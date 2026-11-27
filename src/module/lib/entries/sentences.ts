@@ -1,6 +1,7 @@
 import { ACTIVITY_REF } from "./activityActions.js";
 import { actionKeyOf, actionSchema, actionSentence, eventRecord, type ActionWords, type EventRecord } from "./engine.js";
 import { creatureForm, creatureSentence, knownCreature } from "./creatureWords.js";
+import { engineWho } from "./names.js";
 import type { Entry, EntryAction, EntryHome, EntryWho } from "./types.js";
 import { contributedActionText, contributedEventText, contributedTriggerGroups, recognisedTrigger, verbTerms } from "./editorServices.js";
 import { conditionText, readyMadeConditions } from "./conditionVocabulary.js";
@@ -66,7 +67,8 @@ export function friendlyFormula(formula: unknown): string {
     .replace(/\(\(([^()]*)\)\)/g, "($1)");
 }
 
-function subject(who: EntryWho | undefined, home: EntryHome, forUse: boolean): string {
+function subject(stored: EntryWho | undefined, home: EntryHome, forUse: boolean): string {
+  const who = engineWho(stored, home);
   if (who && typeof who === "object" && !Array.isArray(who)) {
     const within = who.within === "reach" ? creatureForm("near", "reach") : creatureForm("near", "feet", { n: who.within });
     const of = creatureSentence(who.of === "origin" ? "origin" : "bearer");
@@ -107,7 +109,7 @@ export function choiceName(label: unknown): string | undefined {
 const choiceText = (id: string) => choiceNames.has(id) ? creatureForm("choice", "named", { name: choiceNames.get(id) }) : creatureSentence("choice", { name: id });
 const target = (to: unknown, fallback: string) => {
   const id = typeof to === "string" && to ? to : fallback;
-  if (id === "self") return creatureSentence(selfHome === "effect" ? "bearer" : "owner");
+  if (id === "self" || id === "bearer") return creatureSentence(selfHome === "effect" ? "bearer" : "owner");
   return knownCreature(id) ? creatureSentence(id) : choiceText(id);
 };
 /** "DC 15", or a formula's words ("the caster's save DC") */
@@ -255,10 +257,10 @@ export function triggerGroups(home: EntryHome, registered: readonly string[]): T
   const time = group(say("Group.time"), of("time"), undefined, true, false);
   const known = new Set(registered);
   const groups: TriggerGroup[] = [];
-  if (home === "effect") groups.push(about[1], about[2], time, uses("bearer", creatureForm("bearer", "use")), uses("origin", creatureForm("origin", "use")), about[0]);
+  if (home === "effect") groups.push(about[1], about[2], time, uses("self", creatureForm("bearer", "use")), uses("origin", creatureForm("origin", "use")), about[0]);
   else {
     groups.push(uses("this", subject("this", home, true)));
-    if (home === "item") groups.push(uses("owner", creatureForm("owner", "use")));
+    if (home === "item") groups.push(uses("self", creatureForm("owner", "use")));
     groups.push(...about, time);
   }
   groups.push(group(say("Group.other"), of("other"), undefined, true, false));

@@ -183,6 +183,7 @@ export function actorsFor(spec: unknown, run: ActionRun, fallback: "self" | "tar
   const which = typeof spec === "string" ? spec : fallback;
   switch (which) {
     case "self": return [found.actor ?? context.actor];
+    case "source":
     case "attacker":
     case "event.actor": return context.workflow?.actor ? [context.workflow.actor] : [];
     // Who takes an action entry (MidiQOL.entries.takeAction: pulling a creature out)

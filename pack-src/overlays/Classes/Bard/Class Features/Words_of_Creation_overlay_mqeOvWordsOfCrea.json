@@ -30,7 +30,7 @@
         {
           "id": "second",
           "on": "use.completed",
-          "who": "owner",
+          "who": "self",
           "label": "Words of Creation",
           "if": "['power-word-heal', 'power-word-kill'].includes(use.item?.system?.identifier)",
           "do": [

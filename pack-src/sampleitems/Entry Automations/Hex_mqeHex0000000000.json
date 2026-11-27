@@ -347,7 +347,7 @@
             {
               "id": "hex.damage",
               "on": "hit",
-              "if": "event.actor?.uuid === entry.origin.actor?.uuid",
+              "if": "source.actor?.uuid === origin.actor?.uuid",
               "do": [
                 {
                   "damage": "1d6",
@@ -425,7 +425,7 @@
             {
               "id": "hex.damage",
               "on": "hit",
-              "if": "event.actor?.uuid === entry.origin.actor?.uuid",
+              "if": "source.actor?.uuid === origin.actor?.uuid",
               "do": [
                 {
                   "damage": "1d6",
@@ -503,7 +503,7 @@
             {
               "id": "hex.damage",
               "on": "hit",
-              "if": "event.actor?.uuid === entry.origin.actor?.uuid",
+              "if": "source.actor?.uuid === origin.actor?.uuid",
               "do": [
                 {
                   "damage": "1d6",
@@ -581,7 +581,7 @@
             {
               "id": "hex.damage",
               "on": "hit",
-              "if": "event.actor?.uuid === entry.origin.actor?.uuid",
+              "if": "source.actor?.uuid === origin.actor?.uuid",
               "do": [
                 {
                   "damage": "1d6",
@@ -659,7 +659,7 @@
             {
               "id": "hex.damage",
               "on": "hit",
-              "if": "event.actor?.uuid === entry.origin.actor?.uuid",
+              "if": "source.actor?.uuid === origin.actor?.uuid",
               "do": [
                 {
                   "damage": "1d6",
@@ -737,7 +737,7 @@
             {
               "id": "hex.damage",
               "on": "hit",
-              "if": "event.actor?.uuid === entry.origin.actor?.uuid",
+              "if": "source.actor?.uuid === origin.actor?.uuid",
               "do": [
                 {
                   "damage": "1d6",

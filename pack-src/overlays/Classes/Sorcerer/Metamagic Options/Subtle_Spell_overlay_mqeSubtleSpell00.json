@@ -48,7 +48,7 @@
         {
           "id": "subtle",
           "label": "Subtle Spell",
-          "who": "owner",
+          "who": "self",
           "offer": "casting",
           "group": "metamagic",
           "cost": {

@@ -48,7 +48,7 @@
         {
           "id": "careful",
           "label": "Careful Spell",
-          "who": "owner",
+          "who": "self",
           "offer": "casting",
           "group": "metamagic",
           "cost": {

@@ -2,6 +2,7 @@ import { i18n, MODULE_ID } from "../../midi-qol.js";
 import { actionKeyOf, actionProblems, actionSchema, entryChecks, eventRecord, registeredActionKeys, registeredEvents, type ActionField } from "../lib/entries/engine.js";
 import { creatureLabel, creatureSentence, knownCreature } from "../lib/entries/creatureWords.js";
 import { addWorldTerm, askTermWords, termName } from "../lib/entries/vocabulary.js";
+import { storedWho, storedWhoName } from "../lib/entries/names.js";
 import { describeRuleFor, itemOfEffect, matchesRole, ruleFor, unusedRuleFor } from "../lib/entries/rules.js";
 import type { Entry, EntryAction, EntryHome, EntryWho } from "../lib/entries/types.js";
 import { choiceName, conditionInWords, conditionPresets, entrySentence, triggerGroups } from "../lib/entries/sentences.js";
@@ -100,7 +101,7 @@ function locateAction(root: EntryAction[], path: string): { list: EntryAction[],
   }
   return Number.isInteger(index) && list[index] !== undefined ? { list, index } : undefined;
 }
-const WHO_CHOICES = ["", "this", "owner", "bearer", "origin", NEAR];
+const WHO_CHOICES = ["", "this", "self", "origin", NEAR];
 
 /** A select's value for a stored value none of its options is; an effectRef's "everything this item applied" */
 const CUSTOM = "__custom__";
@@ -662,7 +663,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     const events = registeredEvents().sort((a, b) => a.id.localeCompare(b.id));
     const on = entry ? (Array.isArray(entry.on) ? entry.on : [entry.on]) : [];
     const unknownEvents = on.filter(id => !events.some(e => e.id === id));
-    const who = entry?.who;
+    const who = storedWho(entry?.who);
     const near = isPlain(who) && "within" in who ? who as Extract<EntryWho, { within: unknown }> : undefined;
     // A list (an action's takers) or anything else the select can't show: kept, edited as JSON
     const whoCustom = who !== undefined && typeof who !== "string" && !near;
@@ -717,7 +718,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
         ...unknownEvents.map(id => ({ value: id, label: `${id} ?`, selected: true }))],
       who: [...WHO_CHOICES, ...(whoCustom ? [CUSTOM] : [])].map(value => value === CUSTOM
         ? { value, label: i18n("midi-qol.EntryEditor.Custom"), selected: true }
-        : { ...option(value, "Who", whoCustom ? CUSTOM : near ? NEAR : typeof who === "string" ? who : ""), ...(value ? { label: creatureLabel(value) } : {}) }),
+        : { ...option(value, "Who", whoCustom ? CUSTOM : near ? NEAR : typeof who === "string" ? who : ""), ...(value ? { label: game.i18n?.has(`midi-qol.Creature.${value}.who`) ? i18n(`midi-qol.Creature.${value}.who`) : creatureLabel(value) } : {}) }),
       whoJson: whoCustom ? JSON.stringify(who) : undefined,
       near: near ? { within: near.within, of: near.of, filter: near.filter ?? "" } : undefined,
       offers: OFFERS.map(value => option(value, "Offer", entry?.offer)),
@@ -796,7 +797,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
             picker: this.#at === at && this.#picker === index ? triggerGroups(this.#subject(h), registered).map(group => ({
               label: group.label,
               choices: group.choices.map(choice => ({ ...choice, condition: choice.if, index, home: at, setsWho: choice.who !== undefined,
-                selected: on.includes(choice.event) && (choice.who === undefined || (who ?? (this.#subject(h) === "effect" ? "bearer" : "this")) === choice.who || (!choice.who && who === undefined))
+                selected: on.includes(choice.event) && (choice.who === undefined || storedWhoName(who ?? (this.#subject(h) === "effect" ? "bearer" : "this")) === storedWhoName(choice.who) || (!choice.who && who === undefined))
                   && (!choice.if || String(entry.if ?? "").replace(/\s+/g, "").includes(choice.if.replace(/\s+/g, ""))) }))
             })) : undefined
           };
@@ -1025,8 +1026,8 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
         ...addKindDefs(root).map(def => ({ action: "addWhat", kind: `x:${def.id}`, label: i18n(def.label), hint: def.hint ? i18n(def.hint) : "" })),
         ...recipeChoices("step")],
       reactions: [{ action: "addWhat", kind: "reaction", label: say("Add.reaction"), hint: say("Add.reactionHint") }, ...recipeChoices("reaction")],
-      triggers: [...recipeChoices("trigger", "option"), blank("triggers", { on: "hit", who: "owner" })],
-      bonuses: [...recipeChoices("bonus"), blank("bonuses", { on: "roll.preResult", who: "owner", offer: "ask", do: [{ bonus: { kind: "add", formula: "1d4" }, rolls: ["attack"] }] })],
+      triggers: [...recipeChoices("trigger", "option"), blank("triggers", { on: "hit", who: "self" })],
+      bonuses: [...recipeChoices("bonus"), blank("bonuses", { on: "roll.preResult", who: "self", offer: "ask", do: [{ bonus: { kind: "add", formula: "1d4" }, rolls: ["attack"] }] })],
       effects: [kind("self")]
     };
     const adds = !working || itemAt < 0 ? [] : Object.entries(menus).map(([id, choices]) => ({ id, label: say(`Add.${id}`), open: this.#sectionMenu === id, choices,
@@ -2250,7 +2251,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     // Who an action is for / goes to: the use's target, yourself, the attacker, or the entry's choice of targets
     // A field's own labelled list (the use action's targets) before the shared who words
     if ((field.path === "for" || field.path === "to") && typeof field.options !== "function") {
-      const listed = field.type === "select" && Array.isArray(field.options) ? field.options as string[] : ["", "target", "self", "attacker"];
+      const listed = field.type === "select" && Array.isArray(field.options) ? field.options as string[] : ["", "target", "self", "source"];
       const own = this.#cardsChoice;
       return [...listed.map(v => ({ value: v, label: knownCreature(v || "default") ? creatureLabel(v || "default") : optionLabel(field.path, v) })),
         ...(own ? [{ value: own.id, label: creatureLabel("choice", { name: own.name }) }] : [])];
@@ -2484,7 +2485,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     const whoKind = String(data.who ?? "");
     if (whoKind === NEAR) {
       const within = String(data.within ?? "") === "reach" ? "reach" as const : Number(data.within) || 5;
-      entry.who = { within, of: String(data.of || "bearer"), ...(data.filter ? { filter: String(data.filter) } : {}) };
+      entry.who = { within, of: String(data.of || "self"), ...(data.filter ? { filter: String(data.filter) } : {}) };
     } else if (whoKind === CUSTOM) {
       try { entry.who = JSON.parse(String(data.whoJson ?? "")) as EntryWho; } catch { /* kept as it was */ }
     } else entry.who = (whoKind || undefined) as EntryWho | undefined;
@@ -2928,7 +2929,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     else if (on.length > 1) on = on.filter(e => e !== id);
     draft.entry.on = on.length === 1 ? on[0] : on;
     const who = target.dataset.who;
-    if (who !== undefined) draft.entry.who = who && who !== (this.#subject() === "effect" ? "bearer" : "this") ? who as EntryWho : undefined;
+    if (who !== undefined) draft.entry.who = who && storedWhoName(who) !== storedWhoName(this.#subject() === "effect" ? "bearer" : "this") ? who as EntryWho : undefined;
     // A term's condition comes with it
     const condition = target.dataset.if;
     if (condition && !String(draft.entry.if ?? "").replace(/\s+/g, "").includes(condition.replace(/\s+/g, "")))

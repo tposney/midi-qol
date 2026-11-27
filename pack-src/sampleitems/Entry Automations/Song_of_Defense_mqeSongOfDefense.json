@@ -76,7 +76,7 @@
           "on": "damaging",
           "offer": "reaction",
           "activity": "mqeSongDefense00",
-          "if": "bearer.appliedEffects.some(e => e.name === 'Bladesong')",
+          "if": "self.actor.appliedEffects.some(e => e.name === 'Bladesong')",
           "do": [
             {
               "damageChange": {

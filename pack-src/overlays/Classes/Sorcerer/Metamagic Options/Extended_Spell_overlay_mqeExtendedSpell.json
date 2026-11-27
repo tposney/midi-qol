@@ -72,7 +72,7 @@
         {
           "id": "extended",
           "label": "Extended Spell",
-          "who": "owner",
+          "who": "self",
           "offer": "casting",
           "group": "metamagic",
           "cost": {

@@ -48,7 +48,7 @@
         {
           "id": "empowered",
           "label": "Empowered Spell",
-          "who": "owner",
+          "who": "self",
           "offer": "ask",
           "group": "metamagic",
           "cost": {

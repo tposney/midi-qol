@@ -48,7 +48,7 @@
         {
           "id": "distant",
           "label": "Distant Spell",
-          "who": "owner",
+          "who": "self",
           "offer": "casting",
           "group": "metamagic",
           "cost": {

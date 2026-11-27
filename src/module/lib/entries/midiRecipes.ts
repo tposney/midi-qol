@@ -7,7 +7,7 @@ const SPELL = "tags.use.kind === 'spell'";
 export const MIDI_RECIPES: readonly Recipe[] = [
   {
     id: "extraDamage", homes: ["item", "activity", "effect"],
-    entry: home => ({ on: "use.hit", ...(home === "item" ? { who: "owner" as const } : home === "effect" ? { who: "bearer" as const } : {}), if: "!!tags.use.attack", do: [{ damage: "1d6", to: "target" }] })
+    entry: home => ({ on: "use.hit", ...(home === "item" ? { who: "self" as const } : home === "effect" ? { who: "self" as const } : {}), if: "!!tags.use.attack", do: [{ damage: "1d6", to: "target" }] })
   },
   {
     id: "damageWhenHit", homes: ["effect"],
@@ -15,7 +15,7 @@ export const MIDI_RECIPES: readonly Recipe[] = [
   },
   {
     id: "rollBonus", homes: ["item", "activity"],
-    entry: () => ({ on: "roll.preResult", who: "owner", offer: "ask", do: [{ bonus: { kind: "add", formula: "1d4" }, rolls: ["attack", "save", "check"] }] })
+    entry: () => ({ on: "roll.preResult", who: "self", offer: "ask", do: [{ bonus: { kind: "add", formula: "1d4" }, rolls: ["attack", "save", "check"] }] })
   },
   {
     id: "saveEachTurn", homes: ["effect"],
@@ -35,11 +35,11 @@ export const MIDI_RECIPES: readonly Recipe[] = [
   },
   {
     id: "changeSpell", homes: ["item"],
-    entry: () => ({ on: "use.configure", who: "owner", if: SPELL, offer: "casting", group: "metamagic", cost: { amount: 1, from: ["metamagic-adept", "font-of-magic"], label: "midi-qol.Metamagic.SorceryPoints" }, do: [{ change: { range: "@value * 2" } }] })
+    entry: () => ({ on: "use.configure", who: "self", if: SPELL, offer: "casting", group: "metamagic", cost: { amount: 1, from: ["metamagic-adept", "font-of-magic"], label: "midi-qol.Metamagic.SorceryPoints" }, do: [{ change: { range: "@value * 2" } }] })
   },
   {
     id: "breakFree", homes: ["effect"],
-    entry: () => ({ on: "action", label: "Break free", who: ["bearer", { within: "reach", of: "bearer" }], do: [{ check: { ability: "str", skill: "ath", dc: "@entry.origin.dc" }, then: [{ end: true }] }] })
+    entry: () => ({ on: "action", label: "Break free", who: ["self", { within: "reach", of: "self" }], do: [{ check: { ability: "str", skill: "ath", dc: "@entry.origin.dc" }, then: [{ end: true }] }] })
   },
   {
     id: "table", homes: ["item", "activity", "effect"],

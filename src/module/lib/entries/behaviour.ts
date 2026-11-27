@@ -1,4 +1,5 @@
 import type { Entry, EntryAction, EntryWho } from "./types.js";
+import { engineWho } from "./names.js";
 
 /*
  * What an item does, arranged by how each behaviour starts (the item view's model:
@@ -253,7 +254,7 @@ export function namedActivity(condition: string | undefined): { activity: string
 }
 
 function watchOf(who: EntryWho | EntryWho[] | undefined, home: RowSource["home"]): Watch {
-  const first = Array.isArray(who) ? who[0] : who;
+  const first = engineWho(Array.isArray(who) ? who[0] : who, home);
   if (first && typeof first === "object") return "near";
   if (first === "owner" || first === "bearer" || first === "origin" || first === "this") return first;
   return home === "effect" ? "bearer" : "this";

@@ -179,7 +179,7 @@
         {
           "id": "menacing",
           "on": "use.hit",
-          "who": "owner",
+          "who": "self",
           "offer": "ask",
           "group": "maneuver",
           "activity": "mqeMenaceDamage0",

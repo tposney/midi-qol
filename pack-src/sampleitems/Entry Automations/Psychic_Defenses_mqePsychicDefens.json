@@ -51,7 +51,7 @@
         {
           "id": "defenses",
           "on": "roll.preRoll",
-          "who": "owner",
+          "who": "self",
           "if": "event.kind === 'save' && ['charmed', 'frightened'].some(s => !!tags.use?.statuses?.has(s))",
           "do": [
             {

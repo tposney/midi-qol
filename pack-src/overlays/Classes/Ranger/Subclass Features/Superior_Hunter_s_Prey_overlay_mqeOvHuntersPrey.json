@@ -30,7 +30,7 @@
         {
           "id": "prey",
           "on": "use.target.each",
-          "who": "owner",
+          "who": "self",
           "offer": "ask",
           "limit": {
             "per": "turn"

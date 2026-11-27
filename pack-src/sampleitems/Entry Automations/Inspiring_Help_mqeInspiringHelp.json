@@ -101,7 +101,7 @@
             {
               "id": "help.spent",
               "on": "use.end",
-              "who": "bearer",
+              "who": "self",
               "do": [
                 {
                   "end": true
@@ -111,7 +111,7 @@
             {
               "id": "help.damage",
               "on": "use.hit",
-              "who": "bearer",
+              "who": "self",
               "offer": "ask",
               "label": "Inspiring Help (+1d6 damage)",
               "if": "!!tags.use.attack",

@@ -33,13 +33,13 @@
           "on": "damaging",
           "who": {
             "within": 5,
-            "of": "bearer",
-            "filter": "event.creature?.uuid !== bearer?.uuid"
+            "of": "self",
+            "filter": "event.creature?.uuid !== self.actor?.uuid"
           },
           "offer": "reaction",
           "activity": "Hjm3PZRt6NdVXiFa",
           "label": "Interception: reduce the damage",
-          "if": "!!tags.use.attack && canSee(bearer, use.token) && holding(bearer, 'shield', 'simple', 'martial')",
+          "if": "!!tags.use.attack && canSee(self.actor, use.token) && holding(self.actor, 'shield', 'simple', 'martial')",
           "do": [
             {
               "damageChange": {

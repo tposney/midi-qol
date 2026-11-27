@@ -228,7 +228,7 @@
                     "ability": "wis",
                     "dc": "@entry.origin.dc"
                   },
-                  "by": "attacker",
+                  "by": "source",
                   "label": "Sanctuary",
                   "else": [
                     {

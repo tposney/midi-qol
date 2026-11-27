@@ -161,7 +161,7 @@
                 {
                   "modifier": "advantage",
                   "rolls": "attack",
-                  "for": "attacker",
+                  "for": "source",
                   "label": "Shining Smite"
                 }
               ]

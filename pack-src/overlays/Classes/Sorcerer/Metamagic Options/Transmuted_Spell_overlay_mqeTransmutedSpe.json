@@ -48,7 +48,7 @@
         {
           "id": "transmuted",
           "label": "Transmuted Spell",
-          "who": "owner",
+          "who": "self",
           "offer": "casting",
           "group": "metamagic",
           "cost": {

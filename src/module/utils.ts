@@ -6498,7 +6498,9 @@ function addConditionCreatures(rollData: Record<string, unknown>, data: Paramete
     const targetDoc = tokenOf(docOf(data.target))?.document ?? docOf(data.target);
     conditionCreature(target, targetDoc, (targetDoc?.actor ?? (data.target instanceof Actor ? data.target : undefined)) as Actor.Implementation | undefined, self);
   }
-  const effectOrigin = data.effect?.origin;
+  const known = data.origin;
+  if (known) lazy("origin", () => creature(docOf(known), known));
+  const effectOrigin = known ? undefined : data.effect?.origin;
   if (effectOrigin) lazy("origin", () => {
     let found: unknown;
     try { found = fromUuidSync(effectOrigin, { strict: false }); } catch { found = undefined; }
@@ -6522,6 +6524,8 @@ export function createConditionData(data: {
   effect?: ActiveEffect.Implementation,
   /** The creature whose condition this is, when it isn't the one using the activity: a reactor, an effect's bearer */
   self?: TokenOrDocument | Actor.Implementation,
+  /** The creature whose use applied the effect the condition is on, when the caller knows it (else `effect`'s origin) */
+  origin?: Actor.Implementation,
 }) {
   const actor = data.workflow?.actor ?? data.actor;
   let item: Item.Implementation | undefined;

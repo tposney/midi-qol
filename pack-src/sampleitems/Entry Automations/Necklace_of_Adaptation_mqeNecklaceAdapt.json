@@ -70,7 +70,7 @@
         {
           "id": "adaptation",
           "on": "roll.preRoll",
-          "who": "owner",
+          "who": "self",
           "if": "event.kind === 'save' && !!tags.use?.statuses?.has('poisoned')",
           "do": [
             {

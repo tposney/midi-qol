@@ -154,7 +154,7 @@
               "id": "escape",
               "label": "Escape (Athletics)",
               "on": "action",
-              "who": "bearer",
+              "who": "self",
               "if": "config.escape === 'check'",
               "do": [
                 {
@@ -177,7 +177,7 @@
               "id": "escape-grapple",
               "label": "Escape the grapple (Athletics or Acrobatics)",
               "on": "action",
-              "who": "bearer",
+              "who": "self",
               "if": "config.escape === 'grapple'",
               "do": [
                 {
@@ -289,7 +289,7 @@
               "id": "escape",
               "label": "Escape (Athletics)",
               "on": "action",
-              "who": "bearer",
+              "who": "self",
               "if": "config.escape === 'check'",
               "do": [
                 {
@@ -312,7 +312,7 @@
               "id": "escape-grapple",
               "label": "Escape the grapple (Athletics or Acrobatics)",
               "on": "action",
-              "who": "bearer",
+              "who": "self",
               "if": "config.escape === 'grapple'",
               "do": [
                 {
@@ -431,7 +431,7 @@
           "offer": "ask",
           "label": "Engulf",
           "description": "midi-qol.Overlay.Engulf.Offer",
-          "if": "config.engulfByMoving && !inside(event.creatureToken) && fitsInside(event.creatureToken, bearer)",
+          "if": "config.engulfByMoving && !inside(event.creatureToken) && fitsInside(event.creatureToken, self.actor)",
           "do": [
             {
               "save": "activity:5o0Bh8PQaojx5XMx",

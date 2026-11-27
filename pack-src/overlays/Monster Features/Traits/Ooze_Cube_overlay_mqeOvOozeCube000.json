@@ -62,7 +62,7 @@
           "id": "walked-in",
           "on": "spaceEntered",
           "label": "Engulfed on entering",
-          "if": "!inside(event.creatureToken) && fitsInside(event.creatureToken, bearer)",
+          "if": "!inside(event.creatureToken) && fitsInside(event.creatureToken, self.actor)",
           "do": [
             {
               "save": "activity:5o0Bh8PQaojx5XMx",

@@ -12,6 +12,7 @@ import { addTally, tallyValues, type TallyRecord } from "./limits.js";
 import { currentKept, keepRecord, keepStamp, limitKey, limitStamp, selectGroups, spendStoredLimit, withinLimit, type CombatPosition, type KeptRecord, type StoredLimit } from "./limits.js";
 import type { Entry, EntryAction, EntryHome, EntryWho, FoundEntry } from "./types.js";
 import { loadedVocabularies, registerVocabulary } from "./vocabulary.js";
+import { engineWho } from "./names.js";
 import { addEconomy, entryConditionExtras } from "./conditionData.js";
 import { hasRules, itemOfEffect, matchesRole, ruleFor } from "./rules.js";
 import { askEntryChoice, conditionChoices, type ChoiceDeclaration, type ChoiceSubjects, type ChoiceValue } from "../choices.js";
@@ -254,6 +255,9 @@ const defaultWho = (home: EntryHome): EntryWho => home === "effect" ? "bearer" :
 
 /** A list of whos (an `action` entry: the bearer or someone near) is collected as its home's default; its taker is checked against the list */
 function found(entry: Entry, home: EntryHome, document: FoundEntry["document"], actor: Actor.Implementation | undefined): FoundEntry {
+  // Stored names (self) as the engine collects by them
+  const own = engineWho(entry.who, home);
+  if (own !== entry.who) entry = { ...entry, who: own };
   const who = Array.isArray(entry.who) ? defaultWho(home) : entry.who ?? defaultWho(home);
   return { entry, home, document, who, actor };
 }
@@ -778,6 +782,8 @@ export function conditionDataFor(f: FoundEntry, context: EventContext): Record<s
   const data = createConditionData({
     workflow: context.workflow, actor: f.actor ?? context.actor, activity: context.activity, item: context.item,
     ...(context.target ? { target: context.target } : {}),
+    // The creature that has the entry, and whose use applied its effect
+    ...(f.actor ? { self: f.actor } : {}), ...(effect ? { origin: originActor(effect) } : {}),
     extraData: {
       ...extra,
       tallies: tallyValues(storedTallies(f.actor ?? context.actor), Object.values(currentStamps(context))),

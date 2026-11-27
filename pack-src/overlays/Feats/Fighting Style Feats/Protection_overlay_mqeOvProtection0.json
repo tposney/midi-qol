@@ -40,7 +40,7 @@
               "id": "protected",
               "on": "attacked",
               "label": "Protected",
-              "if": "nearby({ within: 5 }).some(a => a.uuid === entry.origin?.actor?.uuid)",
+              "if": "nearby({ within: 5 }).some(a => a.uuid === origin?.actor?.uuid)",
               "do": [
                 {
                   "bonus": {
@@ -70,13 +70,13 @@
           "on": "attacked",
           "who": {
             "within": 5,
-            "of": "bearer",
-            "filter": "event.creature?.uuid !== bearer?.uuid"
+            "of": "self",
+            "filter": "event.creature?.uuid !== self.actor?.uuid"
           },
           "offer": "reaction",
           "activity": "8RRNln3LeSbeDlnn",
           "label": "Protection: interpose your Shield",
-          "if": "canSee(bearer, use.token) && holding(bearer, 'shield')",
+          "if": "canSee(self.actor, use.token) && holding(self.actor, 'shield')",
           "do": [
             {
               "bonus": {

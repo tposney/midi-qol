@@ -48,7 +48,7 @@
         {
           "id": "seeking",
           "label": "Seeking Spell",
-          "who": "owner",
+          "who": "self",
           "offer": "ask",
           "group": "metamagic",
           "cost": {

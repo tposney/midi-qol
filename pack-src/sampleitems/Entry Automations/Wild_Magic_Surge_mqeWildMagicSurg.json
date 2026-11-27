@@ -28,7 +28,7 @@
         {
           "id": "surge",
           "on": "use.end",
-          "who": "owner",
+          "who": "self",
           "offer": "ask",
           "limit": {
             "per": "turn"

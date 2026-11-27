@@ -48,7 +48,7 @@
         {
           "id": "quickened",
           "label": "Quickened Spell",
-          "who": "owner",
+          "who": "self",
           "offer": "casting",
           "group": "metamagic",
           "cost": {

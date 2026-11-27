@@ -159,8 +159,8 @@
           "on": "attacked",
           "who": {
             "within": 5,
-            "of": "bearer",
-            "filter": "event.creature?.uuid !== bearer?.uuid"
+            "of": "self",
+            "filter": "event.creature?.uuid !== self.actor?.uuid"
           },
           "offer": "reaction",
           "activity": "KZLj6yQjI7Ps1KkW",
@@ -169,7 +169,7 @@
           "do": [
             {
               "retarget": {
-                "to": "bearer"
+                "to": "self"
               },
               "label": "Arrow-Catching Shield"
             }

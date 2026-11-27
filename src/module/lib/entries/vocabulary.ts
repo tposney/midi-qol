@@ -6,6 +6,7 @@ import { conditionProblem, splitTop, type ConditionPhraseDef } from "./condition
 import type { RecognisedTrigger, VerbTerm } from "./editorServices.js";
 import { describeActions, describeEvents, type ActionSentence, type ActionWords, type EventWording } from "./engine.js";
 import { registerRecipe, type Recipe } from "./recipes.js";
+import { storedWhoName } from "./names.js";
 import type { TriggerGroup } from "./sentences.js";
 import type { Entry, EntryAction, EntryHome } from "./types.js";
 
@@ -221,18 +222,18 @@ function triggerGroups(home: EntryHome, registered: readonly string[]): TriggerG
   return [...triggers].map(([source, terms]) => ({
     label: loaded.get(source)?.label ?? source,
     choices: terms.filter(t => registered.includes(t.of) && (!t.homes || t.homes.includes(home)))
-      .map(t => ({ event: t.of, who: t.who ?? "", ...(t.if ? { if: t.if } : {}), label: text(t.when, t.id) }))
+      .map(t => ({ event: t.of, who: storedWhoName(t.who ?? ""), ...(t.if ? { if: t.if } : {}), label: text(t.when, t.id) }))
   })).filter(group => group.choices.length);
 }
 
 /** The term whose event and who are the entry's and whose condition is one of the entry's (the one saying most) */
 function recognise(entry: Entry, home: EntryHome): RecognisedTrigger | undefined {
   if (typeof entry.on !== "string") return undefined;
-  const who = typeof entry.who === "string" ? entry.who : entry.who === undefined ? "" : undefined;
+  const who = typeof entry.who === "string" ? storedWhoName(entry.who) : entry.who === undefined ? "" : undefined;
   const pieces = typeof entry.if === "string" ? splitTop(entry.if, "&&") : [];
   let best: { term: VocabularyTrigger, at: number } | undefined;
   for (const term of [...triggers.values()].flat()) {
-    if (term.of !== entry.on || (term.who ?? "") !== who || (term.homes && !term.homes.includes(home))) continue;
+    if (term.of !== entry.on || storedWhoName(term.who ?? "") !== who || (term.homes && !term.homes.includes(home))) continue;
     const at = term.if ? pieces.findIndex(piece => squeeze(piece) === squeeze(term.if!)) : -1;
     if (term.if && at < 0) continue;
     if (!best || (term.if && !best.term.if)) best = { term, at };

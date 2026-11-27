@@ -164,6 +164,7 @@ export async function directRoll(actor: Actor.Implementation, kind: "save" | "ch
 /** Who `by` names: the use's actor ("attacker", "event.actor"), the entry's holder ("bearer", "self") */
 function rollerOf(run: ActionRun): Actor.Implementation | undefined {
   switch (run.action.by) {
+    case "source":
     case "attacker":
     case "event.actor": return run.context.workflow?.actor ?? undefined;
     case "bearer":

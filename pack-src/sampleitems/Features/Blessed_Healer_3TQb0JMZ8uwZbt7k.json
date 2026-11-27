@@ -23,7 +23,7 @@
         {
           "id": "blessed-healer",
           "on": "use.end",
-          "who": "owner",
+          "who": "self",
           "if": "!!tags.use.spellSlot && tags.use.healedOthers > 0",
           "do": [
             {

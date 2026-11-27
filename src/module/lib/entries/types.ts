@@ -7,14 +7,15 @@
 export type EntryWho =
   /** Uses of this item or activity (the default on an activity or item) */
   | "this"
-  /** Any use by the item's owner */
+  /** The creature that has the entry: any use by an item's owner; an effect's bearer (the default on an effect) */
+  | "self"
+  /** As midi-next wrote `self` before (names.ts) */
   | "owner"
-  /** The effect's bearer (the default on an effect) */
   | "bearer"
   /** The creature whose use applied the effect */
   | "origin"
   /** Someone near: the event is about a creature within `within` feet of the bearer (or of the effect's origin); `filter` an expression */
-  | { within: number | "reach", of: "bearer" | "origin" | string, filter?: string };
+  | { within: number | "reach", of: "self" | "bearer" | "origin" | string, filter?: string };
 
 export interface EntryLimit { per: "turn" | "round" | "use" | "effect", max?: number }
 

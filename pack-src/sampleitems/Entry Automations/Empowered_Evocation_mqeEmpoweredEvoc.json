@@ -139,7 +139,7 @@
         {
           "id": "empoweredEvocation",
           "on": "use.damageRolled",
-          "who": "owner",
+          "who": "self",
           "limit": {
             "per": "use"
           },

@@ -272,10 +272,10 @@
               "label": "Break free (Athletics)",
               "on": "action",
               "who": [
-                "bearer",
+                "self",
                 {
                   "within": "reach",
-                  "of": "bearer"
+                  "of": "self"
                 }
               ],
               "do": [

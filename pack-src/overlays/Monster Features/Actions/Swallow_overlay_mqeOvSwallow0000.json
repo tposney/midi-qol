@@ -288,7 +288,7 @@
         {
           "id": "regurgitate",
           "on": "damaged",
-          "if": "config.regurgitate > 0 && inside(use.token, bearer)",
+          "if": "config.regurgitate > 0 && inside(use.token, self.actor)",
           "label": "Regurgitation",
           "do": [
             {
@@ -301,7 +301,7 @@
                 "ability": "con",
                 "dc": "@config.regurgitateDC"
               },
-              "by": "bearer",
+              "by": "self",
               "label": "Regurgitation",
               "else": [
                 {

@@ -96,8 +96,8 @@ const rows = (): Row[] => [
 
   ["RollKinds", "event", "[{kinds}].includes(event.kind)", [{ name: "kinds", type: "multiselect", options: options("RollKind", ["attack", "save", "check", "skill", "tool", "damage", "death", "concentration"]) }], { also: ["event.kind === '{kinds}'"] }],
   ["TakesType", "event", "(event.damage.applied.{type} ?? 0) > 0", [select("type", "damageTypes")]],
-  ["AttackerIsCaster", "event", "event.actor.uuid === entry.origin.actor.uuid"],
-  ["IsBearer", "event", "event.creature.uuid === bearer.uuid"]
+  ["AttackerIsCaster", "event", "source.actor.uuid === origin.actor.uuid", [], { also: ["event.actor.uuid === entry.origin.actor.uuid"] }],
+  ["IsBearer", "event", "event.creature.uuid === self.actor.uuid", [], { also: ["event.creature.uuid === bearer.uuid"] }]
 ];
 
 let midiDefs: ConditionPhraseDef[] | undefined;

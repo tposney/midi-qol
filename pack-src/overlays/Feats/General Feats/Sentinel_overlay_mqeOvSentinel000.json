@@ -33,11 +33,11 @@
           "on": "use.hit",
           "who": {
             "within": 5,
-            "of": "bearer",
-            "filter": "event.creature?.uuid !== bearer?.uuid"
+            "of": "self",
+            "filter": "event.creature?.uuid !== self.actor?.uuid"
           },
           "label": "Sentinel: Opportunity Attack",
-          "if": "(use.workflow?.hitTargets?.documents ?? []).some(t => t.actor?.uuid !== bearer?.uuid)",
+          "if": "(use.workflow?.hitTargets?.documents ?? []).some(t => t.actor?.uuid !== self.actor?.uuid)",
           "do": [
             {
               "opportunityAttack": true
@@ -49,8 +49,8 @@
           "on": "gainsCondition",
           "who": {
             "within": 5,
-            "of": "bearer",
-            "filter": "event.creature?.uuid !== bearer?.uuid"
+            "of": "self",
+            "filter": "event.creature?.uuid !== self.actor?.uuid"
           },
           "label": "Sentinel: Opportunity Attack",
           "if": "event.status === 'disengaged'",
@@ -63,7 +63,7 @@
         {
           "id": "halt",
           "on": "use.target.hit",
-          "who": "owner",
+          "who": "self",
           "label": "Sentinel: Halt",
           "if": "tags.use.reaction === 'isOpportunity'",
           "do": [
