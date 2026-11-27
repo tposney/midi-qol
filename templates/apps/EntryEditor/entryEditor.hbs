@@ -30,6 +30,8 @@
         <div class="midi-qol-entry-choice-line"><i class="fa-solid fa-layer-group"></i> {{matches}}</div>
         {{#if base}}<div class="hint">{{base}}</div>{{/if}}
         {{#if baseChanged}}<div class="midi-qol-entry-warnings">{{localize "midi-qol.Overlay.Part.BaseChanged"}}</div>{{/if}}
+        {{#if reach}}<div class="hint midi-qol-entry-overlay-reach">{{reach}}</div>{{/if}}
+        {{#if limits.length}}<ul class="midi-qol-entry-warnings midi-qol-entry-overlay-limits">{{#each limits}}<li>{{this}}</li>{{/each}}</ul>{{/if}}
         {{#if shows}}
         <div class="midi-qol-entry-overlay-shows">
             {{#each shows}}<button type="button" data-action="overlayShow" data-show="{{value}}" class="{{#if active}}active{{/if}}" aria-pressed="{{#if active}}true{{else}}false{{/if}}">{{label}}</button>{{/each}}

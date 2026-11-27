@@ -11,7 +11,7 @@ import { activityOvertimeEntries, overtimeEntries } from "../lib/entries/overtim
 import { ACTIVITY_REF } from "../lib/entries/activityActions.js";
 import { ConditionEditor } from "./ConditionEditor.js";
 import { ConditionBuilder } from "./ConditionBuilder.js";
-import { adoptOverlay, overlayModeOf, overlayNoteFor, overlaysOn, type OverlayMode, overlayBase, overlaySummary, setOverlayChange, setOverlayOpener, workingItem, writeOverlayFrom, type OverlaySummary } from "../lib/entries/overlays.js";
+import { overlayReach, adoptOverlay, overlayModeOf, overlayNoteFor, overlaysOn, type OverlayMode, overlayBase, overlaySummary, setOverlayChange, setOverlayOpener, workingItem, writeOverlayFrom, type OverlaySummary } from "../lib/entries/overlays.js";
 import { mergeOverlay, type OverlayMarks } from "../lib/entries/overlayMerge.js";
 import { conditionText } from "../lib/entries/conditionVocabulary.js";
 import { behaviourItem, buildBehaviour, classify, namedActivity, type Launch, type OptionalBonusRoll, type Row, type UseNode } from "../lib/entries/behaviour.js";
@@ -2663,6 +2663,38 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     return !!item && !!game.user?.isGM && item.isOwner && !(item.pack && game.packs?.get(item.pack)?.locked);
   }
 
+  /**
+   * What of the working copy an overlay can't say, as it stands: a row of the base changed (the overlay only adds, so
+   * the base's still runs beside it) or removed, an activity or effect of the base removed.
+   */
+  #overlayLimits(): string[] {
+    const base = this.#overlay?.base;
+    if (!base) return [];
+    const say = (key: string, data: Record<string, string>) => game.i18n?.format(`midi-qol.Overlay.Part.Limit.${key}`, data) ?? key;
+    const limits: string[] = [];
+    const activities = (doc: Item.Implementation) => (doc.system as { activities?: { get(id: string): EntryDocument | undefined, contents?: { id: string, name?: string }[] } }).activities;
+    const seen = new Set<string>();
+    for (const home of this.#homes) {
+      const id = (home.document as { id?: string | null }).id ?? "";
+      const baseDoc = home.kind === "item" ? base as unknown as EntryDocument : home.kind === "activity" ? activities(base)?.get(id) : base.effects.get(id) as unknown as EntryDocument | undefined;
+      seen.add(`${home.kind}:${id}`);
+      if (!baseDoc) continue;
+      const drafts = home.drafts.map(draft => this.#entryForSave(draft));
+      for (const entry of entriesOfDocument(baseDoc)) {
+        const now = drafts.find(d => d.id === entry.id);
+        const name = entry.label || entry.id;
+        if (!now) limits.push(say("RowRemoved", { name, home: home.label }));
+        else if (JSON.stringify(now) !== JSON.stringify(entry)) limits.push(say("RowChanged", { name, home: home.label }));
+      }
+    }
+    const working = this.#root;
+    if (working) {
+      for (const activity of activities(base)?.contents ?? []) if (!activities(working)?.get(activity.id)) limits.push(say("PartRemoved", { name: activity.name || activity.id }));
+      for (const effect of base.effects) if (!working.effects.get(effect.id!)) limits.push(say("PartRemoved", { name: effect.name }));
+    }
+    return limits;
+  }
+
   async #overlayContext() {
     const item = this.#overlay?.item;
     if (!item) return undefined;
@@ -2681,6 +2713,9 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
       baseChanged: summary.baseChanged,
       editable: this.#overlayEditable(),
       working: this.#overlayWorking(),
+      // What saving will reach, and what of the edit an overlay can't say
+      reach: this.#overlayWorking() ? game.i18n?.format("midi-qol.Overlay.Part.Reach", { n: String(overlayReach(item)) }) : "",
+      limits: this.#overlayWorking() ? this.#overlayLimits() : [],
       count: summary.groups.reduce((n, group) => n + group.rows.length, 0),
       shows: this.#overlay?.base ? OVERLAY_SHOWS.map(value => ({ value, label: say(`Show.${value}`), active: value === this.#overlay?.show })) : undefined,
       groups: summary.groups.map(group => ({

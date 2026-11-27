@@ -119,6 +119,15 @@ function overlayFor(item: Item.Implementation): OverlaySource | undefined {
   }).at(-1);
 }
 
+/** How many items in the world the overlay acts on now (actors' items, and unlinked tokens' on any scene) */
+export function overlayReach(overlay: Item.Implementation): number {
+  const actors = new Set<Actor.Implementation>(game.actors ?? []);
+  for (const scene of game.scenes ?? []) for (const token of scene.tokens) if (!token.actorLink && token.actor) actors.add(token.actor);
+  let count = 0;
+  for (const actor of actors) for (const item of actor.items) if (overlayItemFor(item) === overlay && overlayStands(item)) count++;
+  return count;
+}
+
 /** Whether an overlay may act on the item: overlays on for it, and nothing else automating it */
 function overlayStands(item: Item.Implementation): boolean {
   return overlaysApply(item) && !automatedBy(item);
@@ -558,8 +567,9 @@ function editAsOverlay(item: Item.Implementation): void {
  * item's compendium source), to open in the entry editor as the item it makes.
  */
 export async function overlayToEdit(item: Item.Implementation): Promise<Item.Implementation | undefined> {
-  const sourceUuid = item._stats?.compendiumSource;
-  const base = sourceUuid ? await fromUuid(sourceUuid).catch(() => null) as Item.Implementation | null : null;
+  // A compendium's own item is its own base (an overlay for it without holding a copy)
+  const sourceUuid = item.pack ? item.uuid : item._stats?.compendiumSource;
+  const base = item.pack ? item : sourceUuid ? await fromUuid(sourceUuid).catch(() => null) as Item.Implementation | null : null;
   const system = item.system as { identifier?: string, source?: { rules?: string } };
   const identifier = system.identifier || (base?.system as { identifier?: string } | undefined)?.identifier;
   if (!base || !identifier) {
@@ -624,7 +634,15 @@ export async function saveAsOverlay(item: Item.Implementation): Promise<Item.Imp
 export function watchOverlayAuthoring(): void {
   Hooks.on("getHeaderControlsItemSheet5e", (app: foundry.applications.api.DocumentSheetV2<Item>, controls: foundry.applications.api.ApplicationV2.HeaderControlsEntry[]) => {
     const item = app.document as Item.Implementation;
-    if (!game.user?.isGM || !item._stats?.compendiumSource || item.getFlag(MODULE_ID, "overlay")) return;
+    if (!game.user?.isGM || item.getFlag(MODULE_ID, "overlay")) return;
+    // A compendium's item: an overlay for it, started from the item itself
+    if (item.pack) {
+      const make: foundry.applications.api.ApplicationV2.HeaderControlsEntry & { onClick: () => void } = {
+        label: "midi-qol.Overlay.MakeFor", icon: "fa-solid fa-layer-group", action: "midiMakeOverlay", onClick: () => editAsOverlay(item) };
+      controls.push(make);
+      return;
+    }
+    if (!item._stats?.compendiumSource) return;
     controls.push({
       label: "midi-qol.Overlay.Save",
       icon: "fa-solid fa-layer-group",
