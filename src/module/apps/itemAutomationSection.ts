@@ -18,15 +18,15 @@ export function registerItemAutomationSection() {
     const tab = html.querySelector<HTMLElement>('section.tab[data-tab="description"]');
     if (!tab) return;
     tab.querySelector(".midi-qol-item-automation")?.remove();
-    const homes = new EntryEditor(item as unknown as ConstructorParameters<typeof EntryEditor>[0]).summary();
+    const summary = new EntryEditor(item as unknown as ConstructorParameters<typeof EntryEditor>[0]).summary();
     const overlayItem = item.parent instanceof Actor ? overlayItemFor(item as Item.Implementation) : undefined;
-    if (!homes.length && !overlayItem) return;
+    if (!summary && !overlayItem) return;
     const world = i18n(overlaysOn() ? "midi-qol.OverlayItems.On" : "midi-qol.OverlayItems.Off");
     const overlay = overlayItem ? {
       name: overlayItem.name, mode: overlayModeOf(item as Item.Implementation),
       modes: { default: i18n("midi-qol.OverlayItems.Default").replace("{world}", world), enable: i18n("midi-qol.OverlayItems.Enable"), disable: i18n("midi-qol.OverlayItems.Disable") }
     } : undefined;
-    const content = await foundry.applications.handlebars.renderTemplate(TEMPLATE, { homes, overlay, canEdit: canEditEntries(item) });
+    const content = await foundry.applications.handlebars.renderTemplate(TEMPLATE, { ...summary, overlay, canEdit: canEditEntries(item) });
     const holder = document.createElement("div");
     holder.innerHTML = content;
     const section = holder.firstElementChild as HTMLElement | null;

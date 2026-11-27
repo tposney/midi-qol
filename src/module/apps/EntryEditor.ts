@@ -710,8 +710,8 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
         ...(this.#addWhatOpen ? addKindDefs(this.#root).map(def => ({ value: `x:${def.id}`, label: i18n(def.label), hint: def.hint ? i18n(def.hint) : "" })) : [])] } : undefined,
       showRuns: this.#showRuns,
       views: VIEWS.map(value => ({ value, label: i18n(`midi-qol.EntryEditor.View.${value}`), active: value === this.#view })),
-      sentences: this.#view === "sentence" ? this.#sentences() : undefined,
-      behaviour: this.#view === "sentence" ? this.#behaviour() : undefined,
+      // The rows are built once: placed by the model for an item, else listed home by home
+      ...this.#viewContext(),
       json: draft ? draft.raw.json ?? JSON.stringify(this.#entryForSave(draft), null, 2) : "",
       entry,
       events: [...events.map(e => ({ value: e.id, label: `${e.label} (${e.id})${e.only === "effect" ? ` ${i18n("midi-qol.EntryEditor.EffectsOnly")}` : ""}`, selected: on.includes(e.id) })),
@@ -753,6 +753,9 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     const said = (focus: string) => parts.filter(part => (part as { focus?: string }).focus === focus).map(part => part.text).join(" ").trim();
     return { when: said("on") || i18n("midi-qol.ItemView.Pane.NoTrigger"), if: said("if") || i18n("midi-qol.ItemView.Pane.NoCondition") };
   }
+
+  /** For the type of #sentences' result only (a private method can't be named in a type) */
+  _sentencesType() { return this.#sentences(); }
 
   /** Every home's entries as sentences, each part naming its home, its entry and the form field that edits it */
   #sentences() {
@@ -815,10 +818,19 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
    * activities they launch nested in them, reactions, triggers, roll bonuses, effects. Each row is its home's own
    * sentence (its chips edit it as ever), placed by the model. Undefined for a document that isn't an item's.
    */
-  #behaviour() {
+  /** The sentence view's rows, built once: the item placed by its behaviour model, or (no item) each home's list */
+  #viewContext() {
+    if (this.#view !== "sentence") return { sentences: undefined, behaviour: undefined };
+    const homes = this.#sentences();
+    const behaviour = this.#behaviour(homes);
+    return { sentences: behaviour ? undefined : homes, behaviour };
+  }
+
+  #behaviour(homes: ReturnType<EntryEditor["_sentencesType"]>) {
     const root = this.#root;
     if (!root) return undefined;
-    const homes = this.#sentences();
+    // Each home's rows by entry id (a model row names its home and entry)
+    const rowsById = homes.map(home => new Map(home.sentences.map(sentence => [sentence.id, sentence])));
     const say = (key: string, data: Record<string, string> = {}) => game.i18n?.format(`midi-qol.ItemView.${key}`, data) ?? key;
     const idOf = (h: Home) => (h.document as { id?: string | null }).id ?? undefined;
     const homeAt = (kind: EntryHome, id?: string) => this.#homes.findIndex(h => h.kind === kind && (kind === "item" || idOf(h) === id));
@@ -915,7 +927,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
       return [{ ...first, parts }, ...more];
     };
     const row = (r: Row): RowContext | undefined => {
-      const sentence = homes[homeAt(r.source.home, r.source.homeId)]?.sentences.find(s => s.id === r.source.entryId);
+      const sentence = rowsById[homeAt(r.source.home, r.source.homeId)]?.get(r.source.entryId);
       if (!sentence) return undefined;
       // A step the item holds for one activity: that condition is why it is drawn here, not something to read
       const named = r.source.home === "item" && r.kind === "step" ? namedActivity(r.entry.if) : undefined;
@@ -1068,16 +1080,29 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
    * macros and what was added to activities. An activity with nothing of midi's is left to dnd5e's own list.
    */
   summary() {
-    const homes = this.#sentences().map(home => {
+    const homes = this.#sentences();
+    const sheetHomes = homes.map(home => {
       const card = home.card && (home.card.branches.some(b => b.added) || home.card.macros.length || home.card.region) ? home.card : undefined;
       const settings = home.settings?.fields.map(f => ({ label: f.label, shown: f.isSelect ? f.options.find(o => o.selected)?.label ?? String(f.value ?? "")
         : f.isCheckbox ? i18n(f.checked ? "Yes" : "No") : String(f.value ?? "") }));
       return { label: home.label, single: home.single, sentences: home.sentences, card, settings, automations: home.automations, effectSummary: home.effectSummary };
     });
     // Effects' summaries go with the rest of midi's automation, never alone (a plain item with effects shows nothing)
-    const content = (home: typeof homes[number]) => home.sentences.length || home.card || home.settings?.length || home.automations.length;
-    if (!homes.some(content)) return [];
-    return homes.filter(home => content(home) || home.effectSummary);
+    const content = (home: typeof sheetHomes[number]) => home.sentences.length || home.card || home.settings?.length || home.automations.length;
+    if (!sheetHomes.some(content)) return undefined;
+    // An item: as the editor draws it, by how each behaviour starts (the same model), what isn't midi's left out
+    const view = this.#behaviour(homes);
+    if (!view) return { homes: sheetHomes.filter(home => content(home) || home.effectSummary) };
+    type Block = (typeof view.sections)[number]["blocks"][number];
+    const midis = (block: Block): boolean => {
+      const card = block.card as { branches?: { added?: unknown }[], macros?: unknown[], region?: unknown, stepsBefore?: unknown[], stepsAfter?: unknown[] } | undefined;
+      const inCard = !!card && (!!card.branches?.some(b => b.added) || !!card.macros?.length || !!card.region || !!card.stepsBefore?.length || !!card.stepsAfter?.length);
+      return !!block.rows.length || inCard || !!block.trigger || !!(block.enchanted as unknown[] | undefined)?.length || !!(block.lines as unknown[] | undefined)?.length
+        || !!(block.automations as unknown[] | undefined)?.length || !!block.effectSummary || block.launches.some(l => !l.block || midis(l.block));
+    };
+    const sections = view.sections.map(section => ({ ...section, blocks: section.blocks.filter(midis) })).filter(section => section.blocks.length || section.rows.length);
+    const item = sheetHomes[homes.findIndex(home => this.#homes[home.home]?.kind === "item")];
+    return { view: { sections, macro: view.macro, settings: item?.settings ?? [], automations: view.header?.automations ?? [], choices: view.header?.choices ?? [] } };
   }
 
   /* An effect's own data in the form view: what it gives, how long, its changes (editable) */
