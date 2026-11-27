@@ -138,6 +138,14 @@ describe("activity cards", () => {
     expect(areaSaveActivity("a1", "Area Save", true)).toMatchObject({ type: "save", midiProperties: { automationOnly: true, confirmTargets: "never" } });
   });
 
+  it("the edited damage parts are the whole list: a part left out is removed, the others keep their place", () => {
+    const data = { type: "damage", damage: { parts: [{ number: 1, denomination: 6, types: ["fire"] }, { number: 2, denomination: 8, types: ["cold"] }, { number: 1, denomination: 4, types: ["acid"] }] } } as any;
+    expect(activityUpdate(data, { parts: [{ formula: "1d6", types: ["fire"] }, { formula: "1d4", types: ["acid"] }] })["damage.parts"])
+      .toMatchObject([{ number: 1, denomination: 6, types: ["fire"] }, { number: 1, denomination: 4, types: ["acid"] }]);
+    expect((activityUpdate(data, { parts: [{ formula: "1d6", types: ["fire"] }, { formula: "1d4", types: ["acid"] }] })["damage.parts"] as unknown[]).length).toBe(2);
+    expect(activityUpdate(data, { parts: [] })["damage.parts"]).toEqual([]);
+  });
+
   it("basics: a spell's activation, duration and concentration on the spell; an activity's own with override; uses consumed", () => {
     const current = { activation: "action", activationValue: null, durationValue: "1", durationUnits: "minute", concentration: true, usesPeriod: "", usesMax: "", recharge: "" };
     const onSpell = basicsUpdate(current, { ...current, activation: "bonus", concentration: false }, { activationOnItem: true, durationOnItem: true, usesOnItem: false, itemProperties: ["vocal", "concentration"] });

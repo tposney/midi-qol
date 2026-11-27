@@ -1780,7 +1780,6 @@
   "midi-qol.EntryEditor.OnUse.named": "la macro « {name} »",
   "midi-qol.EntryEditor.OnUse.step": "Puis exécuter {what} : {when}",
   "midi-qol.EntryEditor.OnUse.when": "Quand",
-  "midi-qol.EntryEditor.Open": "Entrées",
   "midi-qol.EntryEditor.OverTime": "OverTime, tel que midi le lit",
   "midi-qol.EntryEditor.OverTimeHint": "Les modifications OverTime de cet effet, lues comme des entrées (lecture seule). Modifiez-les dans les modifications de l'effet ; leur conversion en entrées arrivera avec la conversion par midi des anciennes formes.",
   "midi-qol.EntryEditor.PickTrigger": "Quand…",

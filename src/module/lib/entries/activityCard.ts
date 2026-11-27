@@ -421,9 +421,9 @@ export function activityUpdate(data: ActivityData, edits: CardEdits): Record<str
   if (edits.onSave !== undefined && edits.onSave !== (data.damage?.onSave ?? "half")) update["damage.onSave"] = edits.onSave;
   if (edits.includeBase !== undefined && edits.includeBase !== !!data.damage?.includeBase) update["damage.includeBase"] = edits.includeBase;
   if (edits.parts) {
-    const parts = (data.damage?.parts ?? []).map((part, i) => {
+    // The edited list is the whole list: a part past its end was removed
+    const parts = (data.damage?.parts ?? []).slice(0, edits.parts.length).map((part, i) => {
       const edit = edits.parts![i];
-      if (!edit) return part;
       let next = edit.formula === partFormula(part) ? part : partWithFormula(part, edit.formula);
       if (!same(edit.types, part.types ?? [])) next = { ...next, types: edit.types };
       // How it grows (a spell's slot, a cantrip's level): "" none, "whole" each step, "half" every other step

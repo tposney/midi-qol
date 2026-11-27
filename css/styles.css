@@ -2769,3 +2769,9 @@ fieldset.midi-qol-use-options .midi-qol-use-options-cost { opacity: 0.8; }
 .midi-qol-entry-editor .midi-qol-view-add-bar button.active, .midi-qol-entry-editor .midi-qol-view-section-add.active { outline: 2px solid var(--color-warm-2, #c9593f); }
 .midi-qol-entry-editor .midi-qol-view-section-add { margin-left: 8px; padding: 0 6px; }
 .midi-qol-entry-editor .midi-qol-view-add-blank { opacity: 0.75; }
+.midi-qol-editor-sections:empty { display: none; }
+.midi-qol-editor-section { margin-top: 8px; }
+.midi-qol-view-block.midi-qol-view-removed > :not(.midi-qol-view-head):not(.hint) { display: none; }
+.midi-qol-view-block.midi-qol-view-removed .midi-qol-view-name { text-decoration: line-through; opacity: 0.6; }
+.midi-qol-entry-sentence-row .midi-qol-entry-remove { opacity: 0.55; }
+.midi-qol-entry-sentence-row .midi-qol-entry-remove:hover { opacity: 1; }
