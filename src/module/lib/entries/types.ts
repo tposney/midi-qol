@@ -71,6 +71,8 @@ export interface FoundEntry {
   who: EntryWho;
   /** The actor the entry belongs to (the effect's bearer, the item's owner) */
   actor?: Actor.Implementation;
+  /** Where the entry comes from: a registered rule's source (an overlay's: "midi-qol", "world"...); absent: the document's own */
+  source?: string;
   /** A near entry (`who: { within }`): the creature the event is about, its token, how far */
   near?: { creature: Actor.Implementation, token: TokenDocument.Implementation, distance: number };
 }

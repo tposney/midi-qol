@@ -5,6 +5,7 @@ import { evalReactionActivationCondition, isActivityType, maxCastLevel, reaction
 import type { ResponseContributor } from "./service.js";
 import { TroubleShooter } from "../../apps/TroubleShooter.js";
 import { eventDataFor } from "../../lib/entries/responseEvents.js";
+import { allItemEntries } from "../../lib/entries/engine.js";
 import { readsSubject, subjectView, withinReach } from "../../lib/subjectReactions.js";
 
 /*
@@ -13,14 +14,9 @@ import { readsSubject, subjectView, withinReach } from "../../lib/subjectReactio
  * attack hit). Moved from utils doReactions (M3 stage 4). Its condition also has `event` and `event` (M15 4f), as an
  * entry's has; the activity is still used on the reacting player's client (its slot, its targets), not as an entry.
  */
-/** The activities an item's entries name as their cost (`activity`) */
+/** The activities an item's entries name as their cost (`activity`), an overlay's entries included */
 function entryCostActivities(item: Item.Implementation): Set<string> {
-  const ids = new Set<string>();
-  const add = (entries: unknown) => { if (Array.isArray(entries)) for (const entry of entries) if (typeof entry?.activity === "string") ids.add(entry.activity); };
-  add(item.getFlag("midi-qol", "entries"));
-  // @ts-expect-error no dnd5e-types
-  for (const activity of item.system.activities ?? []) add(activity.midiEntries);
-  return ids;
+  return new Set(allItemEntries(item).map(f => f.entry.activity).filter((id): id is string => typeof id === "string"));
 }
 
 export const midiItemReactions: ResponseContributor = {

@@ -18,7 +18,7 @@ import type { PromptControlContributor } from "../../services/promptControls/ser
 import type { EntryAction } from "./types.js";
 import { raiseDealsDamage } from "./bearerEvents.js";
 import { entryActivity } from "./activityActions.js";
-import { collectEntries, conditionDataFor, entryHolds, holds, limitAllows, registerAction, registerEvent, runEvent, spendEntryLimit, type ActionRun, type EventContext } from "./engine.js";
+import { collectEntries, conditionDataFor, entryHolds, holds, limitAllows, originActor, registerAction, registerEvent, runEvent, spendEntryLimit, type ActionRun, type EventContext } from "./engine.js";
 
 /*
  * M15 stage 4a: the use events and the target events, and the actions that contribute to a use. A use event is
@@ -194,6 +194,16 @@ export function actorsFor(spec: unknown, run: ActionRun, fallback: "self" | "tar
     case "inside": {
       const token = tokenFor(found.actor ?? context.actor);
       return token ? insideOf(token).map(t => t.actor).filter((a): a is Actor.Implementation => !!a) : [];
+    }
+    // The creature the event is about: a near entry's (the one beside its holder), else the event's
+    case "event.creature": {
+      const creature = found.near?.creature ?? (context.event as { creature?: Actor.Implementation } | undefined)?.creature;
+      return creature ? [creature] : [];
+    }
+    // Whoever applied the entry's effect
+    case "origin": {
+      const origin = found.document instanceof ActiveEffect ? originActor(found.document as ActiveEffect.Implementation) : undefined;
+      return origin ? [origin] : [];
     }
     case "target": {
       if (context.target?.actor) return [context.target.actor];

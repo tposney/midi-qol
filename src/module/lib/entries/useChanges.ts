@@ -380,6 +380,8 @@ async function effectAction(run: ActionRun) {
     const data = source.toObject() as ActiveEffect.CreateData & Record<string, unknown>;
     delete data._id;
     Object.assign(data, { origin: item?.uuid, transfer: false, disabled: false });
+    // expiry: dnd5e's expiry event for the copy (Protection's "sourceStart": until the start of its origin's next turn)
+    if (typeof run.action.expiry === "string" && run.action.expiry) foundry.utils.setProperty(data, "duration.expiry", run.action.expiry);
     // dependsOn "concentration": lasts while the actor concentrates on the use's item; not applied without it
     if (run.action.dependsOn === "concentration") {
       const used = run.context.workflow?.item?.uuid;

@@ -19,7 +19,7 @@ import { configValues, entryItem } from "./config.js";
  * - `outcome`: this target's TargetOutcome, `outcomes` every target's (by token uuid);
  * - `entry.origin`: the use that applied the effect (actor, item, activity, spellLevel, dc), `entry.owner`;
  * - `actor.economy`: the actor's action, bonus action and reaction this turn (`used`, `left`);
- * - helpers `nearby({ within, of, filter })`, `canSee(a, b)`, `dice.duplicates(roll, faces)`.
+ * - helpers `nearby({ within, of, filter })`, `canSee(a, b)`, `holding(a, ...kinds)`, `dice.duplicates(roll, faces)`.
  * - `near` (a near entry): `{ token, distance, ally }`, the creature the event is about (ally: its disposition is the holder's).
  */
 
@@ -110,6 +110,25 @@ function canSeeHelper(a: TokenLike, b: TokenLike): boolean {
   }
 }
 
+/** The kinds `holding` knows: dnd5e's weapon types by category, a shield, any weapon */
+const HELD_KINDS: Record<string, (type: string, itemType: string) => boolean> = {
+  shield: (type, itemType) => itemType === "equipment" && type === "shield",
+  weapon: (_type, itemType) => itemType === "weapon",
+  simple: (type, itemType) => itemType === "weapon" && type.startsWith("simple"),
+  martial: (type, itemType) => itemType === "weapon" && type.startsWith("martial")
+};
+
+/** `holding(a, ...kinds)`: a (a token, an actor) has an equipped item of one of the kinds (shield, weapon, simple, martial); no kinds: a shield or a weapon */
+function holdingHelper(a: TokenLike, ...kinds: string[]): boolean {
+  const actor = a instanceof Actor ? a as Actor.Implementation : tokenDocumentOf(a)?.actor;
+  if (!actor) return false;
+  const tests = (kinds.length ? kinds : ["shield", "weapon"]).map(kind => HELD_KINDS[kind]).filter(test => !!test);
+  return actor.items.some(item => {
+    const system = item.system as { equipped?: boolean, type?: { value?: string } };
+    return system.equipped === true && tests.some(test => test(system.type?.value ?? "", item.type));
+  });
+}
+
 function insideHelper(a: TokenLike, b?: TokenLike): boolean {
   const inner = tokenDocumentOf(a);
   const carrier = inner ? insideWhom(inner) : undefined;
@@ -156,6 +175,7 @@ export function entryConditionExtras(f: FoundEntry, context: EventContext, apply
   const extra: Record<string, unknown> = {
     nearby: nearbyFor(f.near?.token ?? f.actor ?? context.actor),
     canSee: canSeeHelper,
+    holding: holdingHelper,
     // inside(a): a is inside some creature; inside(a, b): a is inside b (swallowed, engulfed: interactions/carried.ts)
     inside: insideHelper,
     // fitsInside(a, b): a fits in the room left inside b

@@ -78,6 +78,7 @@ export function registerMidiActionSchemas() {
     { path: "what.statuses", label: "midi-qol.Entries.Field.filterStatuses", type: "multiselect", options: { list: "statuses" } },
     { path: "what.fromTypes", label: "midi-qol.Entries.Field.filterFromTypes", type: "multiselect", options: { list: "creatureTypes" } },
     { path: "what.changes", label: "midi-qol.Entries.Field.filterChanges", type: "list" },
+    { path: "expiry", label: "midi-qol.Entries.Field.expiry", type: "select", options: ["", "sourceStart", "sourceEnd", "targetStart", "targetEnd", "turnStart", "turnEnd"] },
     TO(["self", "target", "event.creature", "origin", "anyone", "inside"])], initial: "apply" });
   setActionSchema("end", { fields: [{ path: "end", label: "midi-qol.Entries.Field.end", type: "boolean" }], initial: true });
   setActionSchema("fails", { fields: [

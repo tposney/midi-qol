@@ -202,8 +202,9 @@ function enchantmentEntries(item: Item.Implementation, actor: Actor.Implementati
     const own = entriesOf(effect.getFlag(MODULE_ID, "entries"));
     if (!own.length && hasRules()) {
       const applying = (applyingActivity(effect) as { item?: Item.Implementation } | undefined)?.item;
-      const rule = applying && applying !== item ? ruleFor(applying)?.rule : undefined;
-      for (const role of rule?.effects ?? []) if (matchesRole(effect, role.match)) own.push(...entriesOf(role.entries));
+      const registered = applying && applying !== item ? ruleFor(applying) : undefined;
+      const fromRule = (registered?.rule.effects ?? []).filter(role => matchesRole(effect, role.match)).flatMap(role => entriesOf(role.entries));
+      list.push(...fromRule.map(entry => ({ ...found(entry, "item", effect, actor), source: registered!.source })));
     }
     list.push(...own.map(entry => found(entry, "item", effect, actor)));
   }
@@ -216,15 +217,59 @@ function itemEntries(item: Item.Implementation, actor: Actor.Implementation | un
   list.push(...enchantmentEntries(item, actor));
   // @ts-expect-error no dnd5e-types
   for (const activity of item.system.activities ?? []) list.push(...activityEntryList(activity).map(entry => found(entry, "activity", activity, actor)));
-  const rule = hasRules() ? ruleFor(item)?.rule : undefined;
-  if (rule) {
-    list.push(...entriesOf(rule.entries).map(entry => found(entry, "item", item, actor)));
+  const registered = hasRules() ? ruleFor(item) : undefined;
+  if (registered) {
+    const { rule, source } = registered;
+    list.push(...entriesOf(rule.entries).map(entry => ({ ...found(entry, "item", item, actor), source })));
     // @ts-expect-error no dnd5e-types
     for (const activity of item.system.activities ?? []) {
-      for (const role of rule.activities ?? []) if (matchesRole(activity, role.match)) list.push(...entriesOf(role.entries).map(entry => found(entry, "activity", activity, actor)));
+      for (const role of rule.activities ?? []) if (matchesRole(activity, role.match)) list.push(...entriesOf(role.entries).map(entry => ({ ...found(entry, "activity", activity, actor), source })));
     }
   }
   return list;
+}
+
+/**
+ * Every entry an item has, wherever it comes from: its own, its activities', its active enchantments', its effects'
+ * (what they do once applied), and a registered rule's or overlay's for any of them (`source`). What
+ * MidiQOL.entries.of(item) reports, and what anything asking "does this item have entries for X" reads: the item's
+ * flags alone miss an overlay's, which are never written to the item.
+ */
+export function allItemEntries(item: Item.Implementation): FoundEntry[] {
+  const actor = item.actor ?? undefined;
+  const list = itemEntries(item, actor);
+  for (const effect of item.effects) {
+    if ((effect.type as string) === "enchantment") continue;
+    list.push(...effectEntries(effect, actor));
+  }
+  return list;
+}
+
+/** An item's entries as MidiQOL.entries.of(item) reports them */
+export interface ItemEntryView {
+  id: string;
+  /** Its events */
+  on: string[];
+  home: EntryHome;
+  /** The document holding it (the item, an activity, an effect) */
+  document: string;
+  who: EntryWho;
+  /** Offered how (ask, reaction, toggle...); absent: automatic */
+  offer?: string;
+  /** The activity it names as its cost, if any */
+  activity?: string;
+  /** "own" (stored on the item), else the rule's or overlay's source */
+  source: string;
+  entry: Entry;
+}
+
+export function itemEntryViews(item: Item.Implementation): ItemEntryView[] {
+  return allItemEntries(item).map(f => ({
+    id: f.entry.id, on: [f.entry.on].flat().filter((on): on is string => typeof on === "string"), home: f.home,
+    document: documentUuid(f.document), who: f.who,
+    ...(f.entry.offer ? { offer: f.entry.offer } : {}), ...(typeof f.entry.activity === "string" ? { activity: f.entry.activity } : {}),
+    source: f.source ?? "own", entry: f.entry
+  }));
 }
 
 /** Other forms read as entries on an activity (Trigger Activity): id → reader */
@@ -256,19 +301,23 @@ export function registerEffectEntryReader(id: string, reader: (effect: ActiveEff
   return () => { effectReaders.delete(id); };
 }
 
-function effectEntries(effect: ActiveEffect.Implementation, actor: Actor.Implementation): FoundEntry[] {
-  const list = entriesOf(effect.getFlag(MODULE_ID, "entries"));
+function effectEntries(effect: ActiveEffect.Implementation, actor: Actor.Implementation | undefined): FoundEntry[] {
+  const own = entriesOf(effect.getFlag(MODULE_ID, "entries"));
+  const list = own.map(entry => found(entry, "effect", effect, actor));
   // M11: a registered rule's entries for this effect's role, through the item it belongs to or was applied by
-  const rule = hasRules() && !list.length ? ruleFor(itemOfEffect(effect))?.rule : undefined;
-  for (const role of rule?.effects ?? []) if (matchesRole(effect, role.match)) list.push(...entriesOf(role.entries));
-  for (const reader of effectReaders.entries()) {
+  const registered = hasRules() && !own.length ? ruleFor(itemOfEffect(effect)) : undefined;
+  for (const role of registered?.rule.effects ?? []) {
+    if (matchesRole(effect, role.match)) list.push(...entriesOf(role.entries).map(entry => ({ ...found(entry, "effect", effect, actor), source: registered!.source })));
+  }
+  // Readers need the bearer (an item's effect not yet applied has none)
+  if (actor) for (const reader of effectReaders.entries()) {
     try {
-      list.push(...reader.value(effect, actor));
+      list.push(...reader.value(effect, actor).map(entry => found(entry, "effect", effect, actor)));
     } catch (err) {
       console.warn(`midi-qol | entry reader ${reader.id} failed for ${effect.name}`, err);
     }
   }
-  return list.map(entry => found(entry, "effect", effect, actor));
+  return list;
 }
 
 const listens = (entry: Entry, eventId: string) => [entry.on].flat().includes(eventId);
@@ -999,5 +1048,9 @@ export function registerMidiEntryActions() {
 export const entriesApi = {
   registerEvent, registerAction, collect: collectEntries, run: runEvent, state: entryState, toggles: listToggles, setToggle, editToggles,
   events: () => events.entries().map(entry => entry.id),
+  /** Every entry an item has, an overlay's included (`source`) */
+  of: (item: Item.Implementation) => itemEntryViews(item),
+  /** The events an item's entries are on */
+  eventsOf: (item: Item.Implementation) => [...new Set(itemEntryViews(item).flatMap(view => view.on))],
   actions: () => actions.entries().map(entry => entry.id)
 };

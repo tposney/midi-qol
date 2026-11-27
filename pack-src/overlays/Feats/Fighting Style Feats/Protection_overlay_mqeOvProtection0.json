@@ -1,0 +1,107 @@
+{
+  "name": "Protection (overlay)",
+  "type": "feat",
+  "img": "icons/skills/melee/shield-block-fire-orange.webp",
+  "_id": "mqeOvProtection0",
+  "_key": "!items!mqeOvProtection0",
+  "folder": "mqeFoldFightSty0",
+  "ownership": {
+    "default": 0
+  },
+  "system": {
+    "description": {
+      "value": "<p><em>Overlay (midi-qol):</em> when a creature you can see attacks a target other than you within 5 feet of you, you are offered your reaction to interpose your Shield, if you hold one: the attack has Disadvantage, and the target is Protected until the start of your next turn: attack rolls against it have Disadvantage while you remain within 5 feet of it. It changes no item: midi applies it to any item with the identifier <code>protection</code> (2024 rules) that nothing else automates.</p>",
+      "chatFlavor": ""
+    },
+    "identifier": "protection-overlay",
+    "source": {
+      "rules": "2024"
+    },
+    "activities": {}
+  },
+  "effects": [
+    {
+      "_id": "mqeProtectedEff0",
+      "_key": "!items.effects!mqeOvProtection0.mqeProtectedEff0",
+      "name": "Protected",
+      "img": "icons/skills/melee/shield-block-fire-orange.webp",
+      "type": "base",
+      "system": {
+        "changes": []
+      },
+      "disabled": false,
+      "transfer": false,
+      "statuses": [],
+      "description": "<p>Attack rolls against this creature have Disadvantage while the creature protecting it remains within 5 feet of it.</p>",
+      "flags": {
+        "midi-qol": {
+          "entries": [
+            {
+              "id": "protected",
+              "on": "attacked",
+              "label": "Protected",
+              "if": "nearby({ within: 5 }).some(a => a.uuid === entry.origin?.actor?.uuid)",
+              "do": [
+                {
+                  "bonus": {
+                    "kind": "mode",
+                    "mode": "disadvantage"
+                  },
+                  "rolls": "attack",
+                  "label": "Protection"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "flags": {
+    "midi-qol": {
+      "overlay": {
+        "identifier": "protection",
+        "rules": "2024",
+        "version": "1"
+      },
+      "entries": [
+        {
+          "id": "protect",
+          "on": "attacked",
+          "who": {
+            "within": 5,
+            "of": "bearer",
+            "filter": "event.creature?.uuid !== bearer?.uuid"
+          },
+          "offer": "reaction",
+          "activity": "8RRNln3LeSbeDlnn",
+          "label": "Protection: interpose your Shield",
+          "if": "canSee(bearer, use.token) && holding(bearer, 'shield')",
+          "do": [
+            {
+              "bonus": {
+                "kind": "mode",
+                "mode": "disadvantage"
+              },
+              "rolls": "attack",
+              "label": "Protection"
+            },
+            {
+              "effect": "apply",
+              "what": "Protected",
+              "to": "event.creature",
+              "expiry": "sourceStart"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "_stats": {
+    "compendiumSource": null,
+    "duplicateSource": null,
+    "coreVersion": "14.360",
+    "systemId": "dnd5e",
+    "systemVersion": "6.1.0"
+  }
+}

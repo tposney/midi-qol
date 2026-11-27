@@ -405,6 +405,7 @@ export function entryCompletions(): Record<string, Completion> {
     targets: prop("object[]", "The use's targets' roll data"),
     nearby: fn("({ within, of, filter }) => Actor[]", "Creatures within a distance"),
     canSee: fn("(a, b) => boolean", "Whether one creature sees another"),
+    holding: fn("(creature, ...kinds) => boolean", "Whether a creature holds an equipped shield, weapon, simple or martial weapon (no kinds: a shield or a weapon)"),
     inside: fn("(token, holder?) => boolean", "Whether a creature is inside another (swallowed, engulfed)"),
     fitsInside: fn("(token, holder) => boolean", "Whether a creature fits inside another"),
     dice: prop("object", "Dice helpers", { duplicates: fn("(roll, faces?) => boolean", "Whether a roll has two dice showing the same") })

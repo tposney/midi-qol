@@ -186,7 +186,8 @@ export function actionText(action: EntryAction, context: SentenceContext): strin
     case "effect": {
       if (a.effect === "remove" && a.what && typeof a.what === "object" && !("origin" in a.what)) return effectFilterWords(part(a.what), target(a.to, "self"));
       const what = a.what && typeof a.what === "object" ? say("Action.effect.applied") : String(a.what ?? "?");
-      return say(a.effect === "remove" ? "Action.effect.remove" : "Action.effect.apply", { what, to: target(a.to, "self") });
+      const words = say(a.effect === "remove" ? "Action.effect.remove" : "Action.effect.apply", { what, to: target(a.to, "self") });
+      return a.effect !== "remove" && typeof a.expiry === "string" && a.expiry ? `${words} ${say(`Action.effect.until.${a.expiry}`)}` : words;
     }
     case "end": return say("Action.end");
     case "fails": {
