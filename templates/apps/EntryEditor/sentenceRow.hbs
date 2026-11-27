@@ -18,7 +18,7 @@
                 {{#each picker}}
                 <div class="midi-qol-entry-picker-group">{{label}}</div>
                 <div class="midi-qol-entry-picker-choices">
-                    {{#each choices}}<button type="button" class="{{#if selected}}active{{/if}}" data-action="setTrigger" data-home="{{home}}" data-index="{{index}}" data-event="{{event}}" {{#if setsWho}}data-who="{{who}}"{{/if}}>{{label}}</button>{{/each}}
+                    {{#each choices}}<button type="button" class="{{#if selected}}active{{/if}}" data-action="setTrigger" data-home="{{home}}" data-index="{{index}}" data-event="{{event}}" {{#if setsWho}}data-who="{{who}}"{{/if}} {{#if condition}}data-if="{{condition}}"{{/if}}>{{label}}</button>{{/each}}
                 </div>
                 {{/each}}
             </div>

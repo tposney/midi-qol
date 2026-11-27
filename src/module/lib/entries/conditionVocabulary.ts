@@ -58,6 +58,17 @@ const rows = (): Row[] => [
   ["UseReaction", "use", "tags.use.reaction === '{trigger}'", [{ name: "trigger", type: "select", options: triggers() }]],
 
   ["Trigger", "reaction", "reaction === '{trigger}'", [{ name: "trigger", type: "select", options: triggers() }]],
+  // Who is who (the same names in every condition): the source uses the activity, the target is who it is done to
+  ["SourceSelf", "who", "source.isSelf"],
+  ["SourceAlly", "who", "source.isAlly"],
+  ["SourceSeen", "who", "source.isSeen"],
+  ["SourceSees", "who", "source.seesYou"],
+  ["SourceWithin", "who", "source.distance <= {feet}", [number("feet", 30)]],
+  ["TargetSelf", "who", "target.isSelf"],
+  ["TargetAlly", "who", "target.isAlly"],
+  ["TargetSeen", "who", "target.isSeen"],
+  ["TargetSeesYou", "who", "target.seesYou"],
+  ["TargetWithinYou", "who", "target.distance <= {feet}", [number("feet", 5)]],
   ["SubjectSelf", "reaction", "subject.isSelf"],
   ["SubjectAlly", "reaction", "subject.isAlly"],
   ["SubjectSeen", "reaction", "subject.canSee"],

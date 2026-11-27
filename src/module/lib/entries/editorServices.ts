@@ -1,5 +1,5 @@
 import { defineService, entries, register, reportServiceProblem } from "../../api/services.js";
-import type { EntryAction, EntryHome } from "./types.js";
+import type { Entry, EntryAction, EntryHome } from "./types.js";
 import type { SentenceContext, TriggerGroup } from "./sentences.js";
 import type { Recipe } from "./recipes.js";
 import { MIDI_EFFECT_PRESETS } from "./effectPresets.js";
@@ -38,8 +38,12 @@ export interface EntryWordingContributor {
   /** Condition phrases: known shapes of condition, worded, with places to fill */
   conditions?(): readonly ConditionPhraseDef[];
 }
+/** An entry's trigger read as a named term: its words, its step lead-in, and what of the entry's condition it doesn't say */
+export interface RecognisedTrigger { label: string, step?: string, rest: string }
 export interface EntryTriggersContributor {
   groups(home: EntryHome, registered: readonly string[]): readonly TriggerGroup[];
+  /** A term that says the entry's event, who and part of its condition at once (a vocabulary's trigger) */
+  recognise?(entry: Entry, home: EntryHome): RecognisedTrigger | undefined;
 }
 export interface EntryOptionsContributor {
   lists(): Record<string, readonly FieldOption[]>;
@@ -167,6 +171,10 @@ export function conditionPhraseDefs(): ConditionPhraseDef[] {
   const key = defs.map(d => `${d.id}\u0000${d.pattern}\u0000${d.label}`).join("\u0001");
   if (phraseDefs?.key !== key) phraseDefs = { key, defs };
   return phraseDefs.defs;
+}
+
+export function recognisedTrigger(entry: Entry, home: EntryHome): RecognisedTrigger | undefined {
+  return ask<EntryTriggersContributor, RecognisedTrigger>("entryTriggers", p => p.recognise?.(entry, home))[0]?.result;
 }
 
 export function contributedTriggerGroups(home: EntryHome, registered: readonly string[]): TriggerGroup[] {

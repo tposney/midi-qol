@@ -2,6 +2,7 @@ import { MODULE_ID } from "../../../midi-qol.js";
 import { automatedBy, registerRule, ruleFor, ruleFromOverlay, type OverlayChange, type OverlayFlag } from "./rules.js";
 import type { Entry } from "./types.js";
 import { invalidateEntryHomes } from "./engine.js";
+import { mergeOverlay } from "./overlayMerge.js";
 
 /*
  * M11c-2 (plan ~/Documents/midi-next-M11-plan-2026-11-22.md): an overlay's data part, stored (user, 2026-11-22). An
@@ -201,6 +202,51 @@ export async function applyOverlayData(item: Item.Implementation): Promise<boole
     }
     await item.update(update);
   }
+  return true;
+}
+
+/** The matching overlay's name and version, for an item's view */
+export function overlayNoteFor(item: Item.Implementation): { name: string, version: string, stands: boolean, uuid: string } | undefined {
+  const found = item.parent instanceof Actor ? overlayFor(item) : undefined;
+  return found ? { name: found.item.name ?? "", version: versionOf(found.item), stands: overlayStands(item), uuid: found.item.uuid ?? "" } : undefined;
+}
+
+/**
+ * "Make it mine": what its overlay gives an actor's item becomes the item's own (the changed fields written, the
+ * overlay's entries stored on the item, its activities and its effects, what the overlay added kept), and overlays
+ * are switched off for it. False when no overlay is acting on the item.
+ */
+export async function adoptOverlay(item: Item.Implementation): Promise<boolean> {
+  if (!(item.parent instanceof Actor) || !overlayStands(item)) return false;
+  const found = overlayFor(item);
+  if (!found) return false;
+  type Stored = Record<string, unknown>;
+  const { merged, marks } = mergeOverlay(item.toObject() as unknown as Stored, found.item.toObject() as unknown as Stored);
+  const gone = () => new foundry.data.operators.ForcedDeletion();
+  const own = () => ({ [`flags.${MODULE_ID}.overlayPart`]: gone(), "flags.dnd5e.dependentOn": gone() });
+  const isPart = (flags: unknown) => (flags as Record<string, { overlayPart?: unknown } | undefined> | undefined)?.[MODULE_ID]?.overlayPart === true;
+  // What the overlay added is the item's own before its marker goes (the marker's dependents go with it)
+  const mergedEffects = (merged.effects as Stored[] | undefined) ?? [];
+  const effectUpdates: Stored[] = [];
+  for (const effect of item.effects) {
+    const update: Stored = isPart(effect.flags) ? own() : {};
+    if (marks.entries.some(key => key.startsWith(`effect:${effect.id}:`)))
+      update[`flags.${MODULE_ID}.entries`] = ((mergedEffects.find(e => e._id === effect.id)?.flags as Stored | undefined)?.[MODULE_ID] as Stored | undefined)?.entries;
+    if (Object.keys(update).length) effectUpdates.push({ _id: effect.id, ...update });
+  }
+  if (effectUpdates.length) await item.updateEmbeddedDocuments("ActiveEffect", effectUpdates as ActiveEffect.UpdateData[]);
+  const update: Stored = { [`flags.${MODULE_ID}.overlayMode`]: "disable" };
+  const mergedActivities = ((merged.system as Stored | undefined)?.activities ?? {}) as Record<string, Stored>;
+  for (const activity of ((item.system as { activities?: Iterable<{ id: string, flags?: unknown }> }).activities ?? [])) {
+    if (isPart(activity.flags)) for (const [key, value] of Object.entries(own())) update[`system.activities.${activity.id}.${key}`] = value;
+    if (marks.entries.some(key => key.startsWith(`activity:${activity.id}:`))) update[`system.activities.${activity.id}.midiEntries`] = mergedActivities[activity.id]?.midiEntries;
+  }
+  for (const change of marks.changes) update[change.key] = change.value;
+  if (marks.entries.some(key => key.startsWith("item:"))) update[`flags.${MODULE_ID}.entries`] = ((merged.flags as Stored | undefined)?.[MODULE_ID] as Stored | undefined)?.entries;
+  // The parts first (still under the marker, in one update with the switch), then the marker
+  await item.update(update);
+  const markers = item.effects.contents.filter(e => typeof e.getFlag(MODULE_ID, "overlayPart") === "object").map(e => e.id!);
+  if (markers.length) await item.deleteEmbeddedDocuments("ActiveEffect", markers);
   return true;
 }
 

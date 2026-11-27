@@ -86,6 +86,7 @@ import { registerTriggerEntries } from "./module/lib/entries/triggerEntries.js";
 import { registerServiceEvents } from "./module/lib/entries/serviceEvents.js";
 import { registerRedirection } from "./module/lib/entries/redirection.js";
 import { rulesApi } from "./module/lib/entries/rules.js";
+import { loadVocabularies, registerVocabularySetting } from "./module/lib/entries/vocabulary.js";
 import { applyOverlayData, applyOverlayDataToWorld, registerOverlay, registerOverlayPack, registerOverlayPacks, registerOverlayPackSetting, registerWorldOverlays, saveAsOverlay, unregisterOverlayPack, watchOverlayAuthoring, watchOverlayData, watchOverlayPackMenu, automationReport } from "./module/lib/entries/overlays.js";
 import { definePresentersService } from "./module/services/presenters/service.js";
 import { cueForViewer, registerCues } from "./module/lib/cues.js";
@@ -818,6 +819,7 @@ Hooks.once('init', async function () {
   registerRemindersSetting();
   registerLayoutSettings();
   registerOverlayPackSetting();
+  registerVocabularySetting();
   setupUserSettings();
   registerChecklistSetting();
   registerTurnHudConfig();
@@ -1255,6 +1257,7 @@ Hooks.once('ready', function () {
   } });
   // M11: the overlay compendiums (midi's and modules' by their manifest, the GM's marked ones) as rules, on every
   // client, and the world's own (world items flagged midi-qol.overlay); then their data parts on the world's actors
+  void loadVocabularies().catch(err => console.warn("midi-qol | vocabularies", err));
   watchOverlayData();
   watchOverlayPackMenu();
   void registerOverlayPacks()

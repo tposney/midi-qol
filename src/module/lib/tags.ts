@@ -24,6 +24,8 @@ export interface TagContext {
   workflow: Workflow;
   /** The target's TokenDocument, for a target, relation or result tag */
   target?: TokenDocument.Implementation;
+  /** The condition data the tag is being read from, when it is read from a condition */
+  data?: Record<string, unknown>;
 }
 
 export interface TagDefinition {
@@ -49,6 +51,11 @@ export function registerTag(name: string, definition: TagDefinition, source = "m
   registry.set(name, { ...definition, name, source });
 }
 
+/** A source's tags removed (a vocabulary reloaded) */
+export function unregisterTags(source: string): void {
+  for (const [name, tag] of registry) if (tag.source === source) registry.delete(name);
+}
+
 export function tagDefinition(name: string): Readonly<RegisteredTag> | undefined { return registry.get(name); }
 export function tagNames(): string[] { return [...registry.keys()]; }
 /** Tags a module replaced: midi's or another module's (for the TroubleShooter) */
@@ -69,10 +76,10 @@ function restored(snapshot: TagSnapshot): TagValue {
 }
 
 /** A tag's value for a use (and target); undefined for an unknown tag or one that needs a target it wasn't given */
-export function tagValue(workflow: Workflow, name: string, target?: TokenDocument.Implementation): TagValue {
+export function tagValue(workflow: Workflow, name: string, target?: TokenDocument.Implementation, data?: Record<string, unknown>): TagValue {
   const tag = registry.get(name);
   if (!tag || (tag.perTarget && !target)) return undefined;
-  const context: TagContext = { workflow, target };
+  const context: TagContext = { workflow, target, data };
   if (tag.kind === "derived") return tag.compute(context);
   const targetUuid = target?.uuid ?? "";
   const kept = workflow.tagSnapshots.find(snapshot => snapshot.tag === name && snapshot.target === targetUuid);
@@ -86,13 +93,13 @@ export function tagValue(workflow: Workflow, name: string, target?: TokenDocumen
  * The tags as condition data: `tags.target.size`, `tags.use.properties.has("hvy")`; each worked out when read.
  * Names are `group.name`; a deeper name (`my-module.marked.by`) nests.
  */
-export function tagsView(workflow: Workflow, target?: TokenDocument.Implementation): Record<string, unknown> {
+export function tagsView(workflow: Workflow, target?: TokenDocument.Implementation, data?: Record<string, unknown>): Record<string, unknown> {
   const view: Record<string, unknown> = {};
   for (const name of registry.keys()) {
     const parts = name.split(".");
     let node = view;
     for (const part of parts.slice(0, -1)) node = (node[part] ??= {}) as Record<string, unknown>;
-    Object.defineProperty(node, parts.at(-1)!, { get: () => tagValue(workflow, name, target), enumerable: true, configurable: true });
+    Object.defineProperty(node, parts.at(-1)!, { get: () => tagValue(workflow, name, target, data), enumerable: true, configurable: true });
   }
   return view;
 }

@@ -1,8 +1,8 @@
 import { ACTIVITY_REF } from "./activityActions.js";
-import { nearWhoKey } from "./activityCard.js";
-import { actionKeyOf, actionSchema } from "./engine.js";
+import { actionKeyOf, actionSchema, actionSentence, eventRecord, type ActionWords, type EventRecord } from "./engine.js";
+import { creatureForm, creatureSentence, knownCreature } from "./creatureWords.js";
 import type { Entry, EntryAction, EntryHome, EntryWho } from "./types.js";
-import { contributedActionText, contributedEventText, contributedTriggerGroups } from "./editorServices.js";
+import { contributedActionText, contributedEventText, contributedTriggerGroups, recognisedTrigger } from "./editorServices.js";
 import { conditionText, readyMadeConditions } from "./conditionVocabulary.js";
 
 /*
@@ -36,21 +36,7 @@ const or = (items: string[]) => list(items, say("Or"));
 const and = (items: string[]) => list(items, say("And"));
 
 /** Events about a use (their subject is the use, not a creature) */
-const USE_EVENT = (id: string) => id.startsWith("use.") || id === "cover" || id === "perception";
-
-/** `{ effect: "remove", what: <filter> }` in words (lib/entries/effectFilter.ts): Dispel Magic, Remove Curse... */
-function effectFilterWords(f: Record<string, unknown>, to: string): string {
-  const names = (key: string, table: string) => (Array.isArray(f[key]) ? f[key] as string[] : []).map(id => labelOf(table, id));
-  if (f.spell) {
-    const level = f.maxLevel === undefined ? "" : friendlyFormula(f.maxLevel);
-    return say(level ? "Action.effectFilter.spells" : "Action.effectFilter.allSpells", { level, to }) + (f.check ? ` ${say("Action.effectFilter.check")}` : "");
-  }
-  const statuses = names("statuses", "conditionTypes");
-  const from = names("fromTypes", "creatureTypes");
-  if (statuses.length) return say(from.length ? "Action.effectFilter.statusesFrom" : "Action.effectFilter.statuses", { to, statuses: or(statuses), from: or(from) });
-  const changes = Array.isArray(f.changes) ? (f.changes as string[]).join(", ") : "";
-  return say("Action.effectFilter.changes", { to, changes });
-}
+const USE_EVENT = (id: string) => eventRecord(id).about === "use" || id.startsWith("use.");
 
 /** The conditions offered as ready-made (the form's "add a common condition"): the phrases with nothing to fill */
 export function conditionPresets(): { value: string, label: string }[] {
@@ -82,14 +68,14 @@ export function friendlyFormula(formula: unknown): string {
 
 function subject(who: EntryWho | undefined, home: EntryHome, forUse: boolean): string {
   if (who && typeof who === "object" && !Array.isArray(who)) {
-    const within = who.within === "reach" ? say("Subject.reach") : say("Subject.feet", { n: who.within });
-    const of = say(`Subject.${who.of === "origin" ? "origin" : "bearer"}`);
-    return say(forUse ? "Use.near" : "Subject.near", { within, of });
+    const within = who.within === "reach" ? creatureForm("near", "reach") : creatureForm("near", "feet", { n: who.within });
+    const of = creatureSentence(who.of === "origin" ? "origin" : "bearer");
+    return forUse ? creatureForm("near", "use", { within, of }) : creatureSentence("near", { within, of });
   }
   const role = typeof who === "string" ? who : home === "effect" ? "bearer" : "this";
-  if (forUse) return say(role === "this" ? `Use.this.${home === "activity" ? "activity" : "item"}` : `Use.${role}`);
+  if (forUse) return creatureForm(role, role === "this" && home === "activity" ? "useActivity" : "use");
   // A creature's event on an item or activity is its owner's
-  return say(`Subject.${role === "this" ? "owner" : role}`);
+  return creatureSentence(role);
 }
 
 /** The trigger of one event for a who: "the bearer is hit", "this activity's use hits" */
@@ -97,8 +83,8 @@ export function triggerText(eventId: string, who: EntryWho | undefined, home: En
   const s = subject(who, home, USE_EVENT(eventId));
   const contributed = contributedEventText(eventId, s, home);
   if (contributed) return contributed;
-  if (!has(`Event.${eventId}`)) return eventId;
-  return say(`Event.${eventId}`, { s });
+  const record = eventRecord(eventId);
+  return record.sentence ? record.sentence.replace(/\{s\}/g, s) : record.label;
 }
 
 function whoText(who: EntryWho | EntryWho[] | undefined, home: EntryHome): string {
@@ -118,11 +104,11 @@ export function choiceName(label: unknown): string | undefined {
   const at = label.lastIndexOf(": ");
   return (at >= 0 ? label.slice(at + 2) : label).trim() || undefined;
 }
-const choiceText = (id: string) => choiceNames.has(id) ? say("To.choiceNamed", { name: choiceNames.get(id) }) : say("To.choice", { name: id });
+const choiceText = (id: string) => choiceNames.has(id) ? creatureForm("choice", "named", { name: choiceNames.get(id) }) : creatureSentence("choice", { name: id });
 const target = (to: unknown, fallback: string) => {
   const id = typeof to === "string" && to ? to : fallback;
-  if (id === "self") return say(selfHome === "effect" ? "Subject.bearer" : "Subject.owner");
-  return has(`To.${id}`) ? say(`To.${id}`) : choiceText(id);
+  if (id === "self") return creatureSentence(selfHome === "effect" ? "bearer" : "owner");
+  return knownCreature(id) ? creatureSentence(id) : choiceText(id);
 };
 /** "DC 15", or a formula's words ("the caster's save DC") */
 const dcText = (dc: unknown) => Number.isNumeric(dc) ? say("Dc", { dc }) : friendlyFormula(dc ?? "?");
@@ -145,127 +131,30 @@ function rollSpec(spec: unknown, check: boolean, context: SentenceContext): stri
   return say(check ? "Action.check" : "Action.save", { ability: skills ? `${abilities} (${skills})` : abilities, dc: dcText(dc) });
 }
 
+let wordsContext: SentenceContext = { home: "item" };
+const words: ActionWords = {
+  say: (key, data = {}) => game.i18n?.format(key, data as Record<string, string>) ?? key,
+  has: key => !!game.i18n?.has(key),
+  formula: friendlyFormula,
+  creature: target,
+  label: labelOf,
+  rolls,
+  activity: ref => activityName(ref, wordsContext),
+  rollSpec: (spec, check) => rollSpec(spec, check, wordsContext),
+  or, and,
+  get atUse() { return atUse; }
+};
+
 /** What one action does, in words */
 export function actionText(action: EntryAction, context: SentenceContext): string {
   const key = actionKeyOf(action);
   const a = action as Record<string, unknown>;
-  const part = (value: unknown) => (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
   // A module's wording first (entryWording)
   const contributed = contributedActionText(action, key, context);
   if (contributed) return contributed;
-  switch (key) {
-    case "damage":
-      if (a.damage === "activity") return say("Action.damageActivity", { to: target(a.to, "target") });
-      return say("Action.damage", { formula: friendlyFormula(a.damage), type: a.type ? labelOf("damageTypes", a.type) : "", to: target(a.to, atUse ? "target" : "self") }).replace(/\s+/g, " ");
-    case "heal": return say("Action.heal", { formula: friendlyFormula(a.heal), to: target(a.to, atUse ? "target" : "self") });
-    case "bonus": {
-      const b = part(a.bonus);
-      const kind = has(`Action.bonus.${b.kind}`) ? String(b.kind) : "other";
-      return say(`Action.bonus.${kind}`, { formula: friendlyFormula(b.formula ?? ""), mode: b.mode ?? "", keep: b.keep ?? "", kind: b.kind ?? "", rolls: rolls(a.rolls) });
-    }
-    case "modifier": {
-      const who = a.for ? ` ${say("For", { who: target(a.for, "self") })}` : "";
-      return say(has(`Action.modifier.${a.modifier}`) ? `Action.modifier.${a.modifier}` : "Action.modifier.other", { modifier: a.modifier, value: a.value ?? "", rolls: rolls(a.rolls) }) + who;
-    }
-    case "damageChange": {
-      const c = part(a.damageChange);
-      const what = c.multiplier !== undefined ? say("Action.damageChange.multiplier", { n: friendlyFormula(c.multiplier) })
-        : say(has(`Action.damageChange.${c.stage}`) ? `Action.damageChange.${c.stage}` : "Action.damageChange.other", { amount: friendlyFormula(c.amount ?? ""), stage: c.stage ?? "" });
-      const types = Array.isArray(c.types) && c.types.length ? ` (${and(c.types.map(t => labelOf("damageTypes", t)))})` : "";
-      return what + types + (a.for ? ` ${say("For", { who: target(a.for, "target") })}` : "");
-    }
-    case "transfer": {
-      const t = part(a.transfer);
-      const amount = t.amount === undefined || t.amount === "all" ? say("Action.transfer.all") : t.amount === "half" ? say("Action.transfer.half") : friendlyFormula(t.amount);
-      return say(t.keep ? "Action.transfer.copy" : "Action.transfer.move", { amount, to: say(`Action.transfer.to.${has(`Action.transfer.to.${t.to}`) ? t.to : "origin"}`) });
-    }
-    case "retarget": {
-      const r = typeof a.retarget === "string" ? { to: a.retarget } : part(a.retarget);
-      return say(`Action.retarget.${has(`Action.retarget.${r.to}`) ? r.to : "choose"}`) + (r.orLose ? ` ${say("Action.retarget.orLose")}` : "");
-    }
-    case "effect": {
-      if (a.effect === "remove" && a.what && typeof a.what === "object" && !("origin" in a.what)) return effectFilterWords(part(a.what), target(a.to, "self"));
-      const what = a.what && typeof a.what === "object" ? say("Action.effect.applied") : String(a.what ?? "?");
-      const words = say(a.effect === "remove" ? "Action.effect.remove" : "Action.effect.apply", { what, to: target(a.to, "self") });
-      return a.effect !== "remove" && typeof a.expiry === "string" && a.expiry ? `${words} ${say(`Action.effect.until.${a.expiry}`)}` : words;
-    }
-    case "end": return say("Action.end");
-    case "fails": {
-      const which = a.fails === "triggering" ? "triggering" : "use";
-      const forList = [a.for ?? []].flat().map(String);
-      if (!forList.length) return say(`Action.fails.${which}`);
-      return say(`Action.fails.${which}For`, { who: and(forList.map(f => f === "self" ? target("self", "self") : say("Action.fails.forTargets"))) });
-    }
-    case "abort": return say("Action.abort", { reason: a.abort ? `: ${a.abort}` : "" });
-    case "save": {
-      const by = a.by ? `${target(a.by, "self")}: ` : "";
-      const damage = a.damage ? ` ${say("Action.saveDamage", { formula: friendlyFormula(a.damage), type: a.type ? labelOf("damageTypes", a.type) : "" }).replace(/\s+/g, " ")}` : "";
-      return by + rollSpec(a.save, false, context) + damage;
-    }
-    case "check": return (a.by ? `${target(a.by, "self")}: ` : "") + rollSpec(a.check, true, context);
-    case "use": {
-      if (!a.to && !a.near) return say("Action.use", { activity: activityName(a.use, context) });
-      // The card's Then line's words (one set for both)
-      const card = (key: string, data: Record<string, string> = {}) => game.i18n?.format(`midi-qol.EntryEditor.${key}`, data) ?? key;
-      const near = part(a.near);
-      const to = String(a.to ?? "targets");
-      const targets = to === "near"
-        ? card("Activity.Then.near", { max: friendlyFormula(near.max ?? 1), who: card(nearWhoKey(near.disposition)), within: String(near.within ?? 30) })
-        : to === "target" ? say("Action.useTo.target")
-        : card(`Activity.Then.to.${["targets", "hitTargets", "missedTargets", "failedSaves", "saveTargets", "self", "retarget"].includes(to) ? to : "targets"}`);
-      const chain = a.chain ? `, ${card("Activity.Then.chain", { n: friendlyFormula(a.chain) })}` : "";
-      return say("Action.useOn", { activity: activityName(a.use, context), targets }) + chain;
-    }
-    case "moveArea": {
-      const m = part(a.moveArea);
-      return say(m.teleport ? "Action.moveArea.teleport" : "Action.moveArea.move", { n: friendlyFormula(m.within ?? 30) });
-    }
-    case "move": {
-      const m = part(a.move);
-      if (m.place === "outside") return a.to ? say("Action.move.outsideWho", { who: target(a.to, "target") }) : say("Action.move.outside");
-      if (m.place === "inside" || m.place === "beside")
-        return say(`Action.move.${m.place}`, { who: target(a.to, "target"), from: say(`Action.move.from.${has(`Action.move.from.${m.from}`) ? m.from : "user"}`) });
-      const kind = m.pull !== undefined ? "pull" : m.slide !== undefined ? "slide" : "push";
-      const from = say(`Action.move.from.${has(`Action.move.from.${m.from}`) ? m.from : "user"}`);
-      return say(`Action.move.${kind}`, { who: target(a.to, "target"), n: friendlyFormula(m[kind] ?? "?"), from });
-    }
-    case "opportunityAttack": return say("Action.opportunityAttack");
-    case "restoreSlots": {
-      const r = part(a.restoreSlots);
-      if (r.level !== undefined) return say("Action.restoreSlots.level", { level: friendlyFormula(r.level) });
-      return say(r.maxLevel ? "Action.restoreSlots.totalMax" : "Action.restoreSlots.total", { total: friendlyFormula(r.total ?? 1), max: String(r.maxLevel ?? "") });
-    }
-    case "roll": return say("Action.roll", { formula: friendlyFormula(a.roll), name: String(a.as ?? "roll") });
-    case "tally": return say("Action.tally", { n: friendlyFormula(a.add ?? 1), name: String(a.tally), per: say(`Action.tallyPer.${a.per === "round" ? "round" : "turn"}`) });
-    case "grantAttacks": {
-      const g = part(a.grantAttacks);
-      const filter = has(`Action.grantAttacks.filter.${g.filter}`) ? say(`Action.grantAttacks.filter.${g.filter}`) : String(g.filter ?? say("Action.grantAttacks.filter.weapon"));
-      const kind = g.kind ? say(`Action.grantAttacks.kind.${g.kind}`) : say("Action.grantAttacks.kind.use");
-      return say(g.spends ? "Action.grantAttacks.spends" : "Action.grantAttacks.free", { n: friendlyFormula(g.count ?? 1), filter, kind, spends: g.spends ? say(`Action.grantAttacks.kind.${g.spends}`) : "" });
-    }
-    case "cover":
-      if (typeof a.cover === "string") return say("Action.cover.level", { level: say(`Cover.${a.cover}`) });
-      return say("Action.cover.ignore", { levels: and([part(a.cover).ignore ?? []].flat().map(l => say(`Cover.${l}`))) });
-    case "perception": return say(part(a.perception).invisible === false ? "Action.perception.noInvisible" : "Action.perception.other");
-    case "state": return say("Action.state", { pairs: Object.entries(part(a.state)).map(([k, v]) => `${k} ${v}`).join(", ") });
-    case "change": return say("Action.change", { what: Object.entries(part(a.change)).map(([k, v]) => {
-      if (k === "damageDie") return say("Change.damageDieTo", { die: String(v) });
-      if (k === "damageType") return say("Change.damageTypeTo", { from: or([part(v).from ?? []].flat().map(t => labelOf("damageTypes", t))), to: friendlyFormula(part(v).to ?? "?") });
-      return `${has(`Change.${k}`) ? say(`Change.${k}`) : k} ${typeof v === "object" ? JSON.stringify(v) : friendlyFormula(v)}`;
-    }).join(", ") });
-    case "macro": {
-      const name = typeof a.macro === "string" && a.macro.trim() ? a.macro.trim() : "ItemMacro";
-      if (name === "ItemMacro") return say("Action.macroItem");
-      if (name === "ActivityMacro") return say("Action.macroActivity");
-      return say("Action.macro", { name: name.replace(/^Macro\./, "") });
-    }
-    case "table": {
-      const found = part(part(a.table).find);
-      if (typeof found.name === "string" && found.name) return say("Action.tableFind", { name: found.name });
-      return say("Action.table", { formula: friendlyFormula(part(a.table).formula ?? "?") });
-    }
-    default: return key ? actionSchema(key).label : "?";
-  }
+  const sentence = key ? actionSentence(key) : undefined;
+  wordsContext = context;
+  return sentence?.(a, words, context) ?? (key ? actionSchema(key).label : "?");
 }
 
 function actionLines(actions: EntryAction[], indent: number, path: string | undefined, context: SentenceContext, lead?: string): SentenceLine[] {
@@ -303,13 +192,17 @@ export function entrySentence(entry: Entry, context: SentenceContext): EntrySent
   const events = [entry.on ?? []].flat().filter(Boolean);
   atUse = events.length > 0 && events.every(id => USE_EVENT(id));
   const first: SentencePart[] = [];
+  let term: ReturnType<typeof recognisedTrigger>;
   if (events.length === 1 && events[0] === "action") {
     first.push(text(say("Button")), { text: entry.label || entry.id, kind: "when", focus: "on" }, text(say("ForWho")), { text: whoText(entry.who, context.home), kind: "who", focus: "who" });
   } else {
     const who = Array.isArray(entry.who) ? entry.who[0] : entry.who;
-    first.push(text(say("When")), { text: events.length ? or(events.map(id => triggerText(id, who, context.home))) : "?", kind: "when", focus: "on" });
+    // A vocabulary's trigger says the event, who and part of the condition at once
+    term = recognisedTrigger(entry, context.home);
+    first.push(text(say("When")), { text: term?.label ?? (events.length ? or(events.map(id => triggerText(id, who, context.home))) : "?"), kind: "when", focus: "on" });
   }
-  if (entry.if) first.push(text(say("If")), ...condition(entry.if, "if"));
+  const rest = term ? term.rest : entry.if;
+  if (rest) first.push(text(say("If")), ...condition(rest, "if"));
   const lines: SentenceLine[] = [{ indent: 0, parts: first }];
   if (entry.choose) {
     const choose = entry.choose as { kind?: string, max?: unknown, label?: string };
@@ -327,51 +220,42 @@ export function entrySentence(entry: Entry, context: SentenceContext): EntrySent
 }
 
 /** The triggers the picker offers where an entry lives: groups of (event, who) by what an author looks for */
-export interface TriggerChoice { event: string, who?: string, label: string }
+/** `if`: a condition the trigger brings with it (a vocabulary's term) */
+export interface TriggerChoice { event: string, who?: string, if?: string, label: string }
 export interface TriggerGroup { label: string, choices: TriggerChoice[] }
 
-const USE_EVENTS = ["use.configure", "use.targeted", "use.attack", "use.hit", "use.missed", "use.damageRoll", "use.damageRolled", "use.saves", "use.effects", "use.end"];
-const ROLL_EVENTS = ["roll.preRoll", "roll.preResult", "roll.postResult"];
-const HAPPENS = ["targeted", "attacked", "hit", "missed", "damaging", "damaged", "healing", "bloodied", "droppedToZero", "dies", "saveRequested", "saveFailed", "saveSucceeded"];
-const DOES = ["attacks", "casts", "dealsDamage"];
-
 export function triggerGroups(home: EntryHome, registered: readonly string[]): TriggerGroup[] {
-  const known = new Set(registered);
+  const records = registered.map(eventRecord).filter(r => !r.only || r.only === home);
+  const of = (name: string) => records.filter(r => r.group === name);
   // A group that names the subject lists what happens to it ("is hit"); the others the whole trigger
-  const short = (event: string, full: string) => {
-    const template = game.i18n?.localize(`midi-qol.Sentence.Event.${event}`) ?? "";
-    return template.startsWith("{s} ") ? template.slice(4) : full;
-  };
-  const group = (label: string, events: string[], who: string | undefined, keepWho = false, subjectNamed = true): TriggerGroup => ({
+  const short = (record: EventRecord, full: string) => record.sentence?.startsWith("{s} ") ? record.sentence.slice(4) : full;
+  const group = (label: string, events: EventRecord[], who: string | undefined, keepWho = false, subjectNamed = true): TriggerGroup => ({
     label,
-    choices: events.filter(id => known.has(id)).map(event => {
-      const full = triggerText(event, who as EntryWho | undefined, home);
-      return { event, ...(keepWho ? {} : { who: who ?? "" }), label: subjectNamed ? short(event, full) : full };
+    choices: events.map(record => {
+      const full = triggerText(record.id, who as EntryWho | undefined, home);
+      return { event: record.id, ...(keepWho ? {} : { who: who ?? "" }), label: subjectNamed ? short(record, full) : full };
     })
   });
+  const creature = creatureSentence(home === "effect" ? "bearer" : "owner");
+  const uses = (who: string, s: string) => group(say("Group.use", { s }), of("use"), who);
+  const about = [group(say("Group.rolls", { s: creature }), of("rolls"), undefined, true), group(say("Group.happens", { s: creature }), of("happens"), undefined, true),
+    group(say("Group.does", { s: creature }), of("does"), undefined, true)];
+  const time = group(say("Group.time"), of("time"), undefined, true, false);
+  const known = new Set(registered);
   const groups: TriggerGroup[] = [];
-  if (home === "effect") {
-    groups.push(group(say("Group.happens", { s: say("Subject.bearer") }), HAPPENS, undefined, true));
-    groups.push(group(say("Group.does", { s: say("Subject.bearer") }), DOES, undefined, true));
-    groups.push(group(say("Group.time"), ["turnStart", "turnEnd", "originTurnStart", "originTurnEnd", "roundStart", "ended"], undefined, true, false));
-    groups.push(group(say("Group.use", { s: say("Use.bearer") }), USE_EVENTS, "bearer"));
-    groups.push(group(say("Group.use", { s: say("Use.origin") }), USE_EVENTS, "origin"));
-    groups.push(group(say("Group.rolls", { s: say("Subject.bearer") }), ROLL_EVENTS, undefined, true));
-  } else {
-    groups.push(group(say("Group.use", { s: subject("this", home, true) }), USE_EVENTS, "this"));
-    if (home === "item") groups.push(group(say("Group.use", { s: say("Use.owner") }), USE_EVENTS, "owner"));
-    groups.push(group(say("Group.rolls", { s: say("Subject.owner") }), ROLL_EVENTS, undefined, true));
-    groups.push(group(say("Group.happens", { s: say("Subject.owner") }), HAPPENS, undefined, true));
-    groups.push(group(say("Group.does", { s: say("Subject.owner") }), DOES, undefined, true));
-    groups.push(group(say("Group.time"), ["turnStart", "turnEnd", "roundStart"], undefined, true, false));
+  if (home === "effect") groups.push(about[1], about[2], time, uses("bearer", creatureForm("bearer", "use")), uses("origin", creatureForm("origin", "use")), about[0]);
+  else {
+    groups.push(uses("this", subject("this", home, true)));
+    if (home === "item") groups.push(uses("owner", creatureForm("owner", "use")));
+    groups.push(...about, time);
   }
-  groups.push(group(say("Group.other"), ["action", "cover", "perception"], undefined, true, false));
+  groups.push(group(say("Group.other"), of("other"), undefined, true, false));
   // Modules' groups (entryTriggers): only events that are registered
   for (const added of contributedTriggerGroups(home, registered))
     groups.push({ label: added.label, choices: added.choices.filter(c => known.has(c.event)) });
   // Anything registered that no group names (a module's event)
   const grouped = new Set(groups.flatMap(g => g.choices.map(c => c.event)));
-  const rest = registered.filter(id => !grouped.has(id) && (home === "effect" || !["ended", "originTurnStart", "originTurnEnd"].includes(id)));
+  const rest = records.filter(r => !grouped.has(r.id));
   if (rest.length) groups.push(group(say("Group.more"), rest, undefined, true, false));
   return groups.filter(g => g.choices.length);
 }

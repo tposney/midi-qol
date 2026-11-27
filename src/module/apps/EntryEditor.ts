@@ -1,5 +1,6 @@
 import { i18n, MODULE_ID } from "../../midi-qol.js";
-import { actionKeyOf, actionProblems, actionSchema, entryChecks, registeredActionKeys, registeredEvents, type ActionField } from "../lib/entries/engine.js";
+import { actionKeyOf, actionProblems, actionSchema, entryChecks, eventRecord, registeredActionKeys, registeredEvents, type ActionField } from "../lib/entries/engine.js";
+import { creatureLabel, creatureSentence, knownCreature } from "../lib/entries/creatureWords.js";
 import { describeRuleFor, itemOfEffect, matchesRole, ruleFor, unusedRuleFor } from "../lib/entries/rules.js";
 import type { Entry, EntryAction, EntryHome, EntryWho } from "../lib/entries/types.js";
 import { choiceName, conditionInWords, conditionPresets, entrySentence, triggerGroups } from "../lib/entries/sentences.js";
@@ -8,11 +9,11 @@ import { activityOvertimeEntries, overtimeEntries } from "../lib/entries/overtim
 import { ACTIVITY_REF } from "../lib/entries/activityActions.js";
 import { ConditionEditor } from "./ConditionEditor.js";
 import { ConditionBuilder } from "./ConditionBuilder.js";
-import { overlayBase, overlaySummary, setOverlayChange, setOverlayOpener, workingItem, writeOverlayFrom, type OverlaySummary } from "../lib/entries/overlays.js";
+import { adoptOverlay, overlayModeOf, overlayNoteFor, overlaysOn, type OverlayMode, overlayBase, overlaySummary, setOverlayChange, setOverlayOpener, workingItem, writeOverlayFrom, type OverlaySummary } from "../lib/entries/overlays.js";
 import { mergeOverlay, type OverlayMarks } from "../lib/entries/overlayMerge.js";
 import { conditionText } from "../lib/entries/conditionVocabulary.js";
-import { behaviourItem, buildBehaviour, namedActivity, type Launch, type OptionalBonusRoll, type Row, type UseNode } from "../lib/entries/behaviour.js";
-import { activityCardContributor, addKindDefs, basicsFieldDefs, contributedActivityCard, effectPresetDefs, optionList, targetPresetDefs, type BasicsFieldDef, contributedEventText } from "../lib/entries/editorServices.js";
+import { behaviourItem, buildBehaviour, classify, namedActivity, type Launch, type OptionalBonusRoll, type Row, type UseNode } from "../lib/entries/behaviour.js";
+import { recognisedTrigger, activityCardContributor, addKindDefs, basicsFieldDefs, contributedActivityCard, effectPresetDefs, optionList, targetPresetDefs, type BasicsFieldDef, contributedEventText } from "../lib/entries/editorServices.js";
 import { automationNotes } from "../lib/entries/automations.js";
 import { configOptions, type ConfigField } from "../lib/entries/config.js";
 import { effectAction, mainBranch, newEffectData, type NewEffect } from "../lib/entries/activityCard.js";
@@ -75,7 +76,6 @@ const BEFORE_OUTCOMES = new Set(["use.configure", "use.targeted", "use.attack", 
 /** Every card's own condition */
 const CONDITION_FIELD: ActionField = { path: "if", label: "midi-qol.EntryEditor.Field.if", type: "condition" };
 /** Events that mean something only on an effect (its ending, its origin's turn) */
-const EFFECT_ONLY = new Set(["ended", "originTurnStart", "originTurnEnd"]);
 
 type TableRowData = { range?: number[], label?: string, do?: EntryAction[] } & Record<string, unknown>;
 /** A table action's rows (its inline rows; none for a world table) */
@@ -212,7 +212,7 @@ export function effectSummary(document: unknown): { statuses: string, changes: s
 /** A listed value's words: the field's own (Entries.Option.<path>.<value>), else shared (Entries.Option.<value>), else the value */
 function optionLabel(path: string, value: string): string {
   for (const key of [`midi-qol.Entries.Option.${path}.${value}`, `midi-qol.Entries.Option.${value}`]) if (game.i18n?.has(key)) return i18n(key);
-  return value;
+  return ["by", "to", "for"].includes(path) && knownCreature(value) ? creatureSentence(value) : value;
 }
 
 /** The part of an entry a sentence chip edits: who, its condition, its choice, or one action (by its card's path) */
@@ -303,6 +303,8 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
   #focus: string | undefined;
   /** Sentence view: the part of the open entry a chip opened (who, if, choose, action:<path>); the rest is hidden */
   #only: string | undefined;
+  /** The pane's closed-by-default sections the user has opened */
+  #paneOpen = new Set<string>();
   /** The activity home whose card's fields are open */
   #cardOpen: number | undefined;
   /** Which of them: a chip's field shown in place, under the line it is on ("all": the whole block) */
@@ -312,6 +314,8 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
   #onUse: { rows: OnUseRow[], stored: string } | undefined;
   /** "+ add what it does" open */
   #addWhatOpen = false;
+  /** The section whose "+" menu is open (uses, reactions, triggers, bonuses, effects) */
+  #sectionMenu: string | undefined;
   /** The side pane open on the current home's own parts (its choices, settings, an effect's changes) */
   #pane = false;
   /**
@@ -497,6 +501,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
       moveEntry: EntryEditor.#onMoveEntry,
       editCondition: EntryEditor.#onEditCondition,
       editHome: EntryEditor.#onEditEffect,
+      sectionAdd: EntryEditor.#onSectionAdd,
       editTrigger: EntryEditor.#onEditTrigger,
       closePane: EntryEditor.#onClosePane,
       buildCondition: EntryEditor.#onBuildCondition,
@@ -508,6 +513,9 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
       editEntry: EntryEditor.#onEditEntry,
       setTrigger: EntryEditor.#onSetTrigger,
       closePicker: EntryEditor.#onClosePicker,
+      pickTrigger: EntryEditor.#onPickTrigger,
+      adoptOverlay: EntryEditor.#onAdoptOverlay,
+      openItemOverlay: EntryEditor.#onOpenItemOverlay,
       showRecipes: EntryEditor.#onShowRecipes,
       addRow: EntryEditor.#onAddRow,
       removeRow: EntryEditor.#onRemoveRow,
@@ -679,6 +687,9 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
       homeChoiceRows: (this.#view === "form" || this.#pane) && home.choices !== undefined ? this.#homeChoiceRows(home) : undefined,
       homeChoicesProblem: home.choicesProblem,
       ifPresets: conditionPresets(),
+      paneWords: entry ? this.#paneWords(draft, home) : undefined,
+      paneOpen: { more: this.#paneOpen.has("more"),
+        offered: this.#paneOpen.has("offered") || !!(entry?.offer || entry?.cost || entry?.limit || entry?.activity) },
       hasEntry: !!entry,
       jsonView: this.#jsonView,
       sentenceView: this.#view === "sentence",
@@ -686,6 +697,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
         first: this.#selected === 0, last: this.#selected >= home.drafts.length - 1 } : undefined,
       sheetHead: await this.#sheetHeadContext(),
       overlay: this.#view === "sentence" ? await this.#overlayContext() : undefined,
+      itemOverlay: this.#view === "sentence" ? this.#itemOverlayContext() : undefined,
       addWhat: this.#root ? { open: this.#addWhatOpen, kinds: [...NEW_KINDS.map(k => ({ value: k,
         label: i18n(`midi-qol.EntryEditor.AddWhat.${k}`), hint: i18n(`midi-qol.EntryEditor.AddWhat.${k}Hint`) })),
         ...(this.#addWhatOpen ? addKindDefs(this.#root).map(def => ({ value: `x:${def.id}`, label: i18n(def.label), hint: def.hint ? i18n(def.hint) : "" })) : [])] } : undefined,
@@ -695,11 +707,11 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
       behaviour: this.#view === "sentence" ? this.#behaviour() : undefined,
       json: draft ? draft.raw.json ?? JSON.stringify(this.#entryForSave(draft), null, 2) : "",
       entry,
-      events: [...events.map(e => ({ value: e.id, label: `${e.label} (${e.id})${EFFECT_ONLY.has(e.id) ? ` ${i18n("midi-qol.EntryEditor.EffectsOnly")}` : ""}`, selected: on.includes(e.id) })),
+      events: [...events.map(e => ({ value: e.id, label: `${e.label} (${e.id})${e.only === "effect" ? ` ${i18n("midi-qol.EntryEditor.EffectsOnly")}` : ""}`, selected: on.includes(e.id) })),
         ...unknownEvents.map(id => ({ value: id, label: `${id} ?`, selected: true }))],
       who: [...WHO_CHOICES, ...(whoCustom ? [CUSTOM] : [])].map(value => value === CUSTOM
         ? { value, label: i18n("midi-qol.EntryEditor.Custom"), selected: true }
-        : option(value, "Who", whoCustom ? CUSTOM : near ? NEAR : typeof who === "string" ? who : "")),
+        : { ...option(value, "Who", whoCustom ? CUSTOM : near ? NEAR : typeof who === "string" ? who : ""), ...(value ? { label: creatureLabel(value) } : {}) }),
       whoJson: whoCustom ? JSON.stringify(who) : undefined,
       near: near ? { within: near.within, of: near.of, filter: near.filter ?? "" } : undefined,
       offers: OFFERS.map(value => option(value, "Offer", entry?.offer)),
@@ -719,12 +731,20 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
       choice: draft ? this.#choiceContext(draft) : undefined,
       problems: draft?.problems ?? [],
       // Not wrong, but likely a mistake: an effect-only event on an item or activity
-      warnings: this.#document instanceof ActiveEffect ? [] : on.filter(id => EFFECT_ONLY.has(id))
+      warnings: this.#document instanceof ActiveEffect ? [] : on.filter(id => eventRecord(id).only === "effect")
         .map(id => game.i18n?.format("midi-qol.EntryEditor.Warning.EffectOnly", { id }) ?? id),
       overtime: this.#overtimeShown(),
       saveLabel: this.#overlayWorking() ? i18n("midi-qol.Overlay.Part.SaveOverlay") : i18n("midi-qol.EntryEditor.Save"),
       canSave: (!this.#overlay || this.#overlay.show === "overlay" || (this.#overlayWorking() && this.#overlayEditable())) && this.#homes.every(h => !h.choicesProblem && !h.settings?.problem && h.drafts.every(d => !d.problems.length))
     };
+  }
+
+  /** The pane's section leads: the entry's trigger and condition as the sentence says them */
+  #paneWords(draft: Draft, home: Home) {
+    const activities = [...((this.#item()?.system as { activities?: Iterable<{ id: string, name?: string }> } | undefined)?.activities ?? [])];
+    const parts = entrySentence(this.#entryForSave(draft), { home: this.#subject(home), activities }).lines.flatMap(line => line.parts);
+    const said = (focus: string) => parts.filter(part => (part as { focus?: string }).focus === focus).map(part => part.text).join(" ").trim();
+    return { when: said("on") || i18n("midi-qol.ItemView.Pane.NoTrigger"), if: said("if") || i18n("midi-qol.ItemView.Pane.NoCondition") };
   }
 
   /** Every home's entries as sentences, each part naming its home, its entry and the form field that edits it */
@@ -769,8 +789,9 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
             lines: sentence.lines.map(line => ({ indent: line.indent * 22, parts: line.parts.map(part => ({ ...part, index, home: at })) })),
             picker: this.#at === at && this.#picker === index ? triggerGroups(this.#subject(h), registered).map(group => ({
               label: group.label,
-              choices: group.choices.map(choice => ({ ...choice, index, home: at, setsWho: choice.who !== undefined,
-                selected: on.includes(choice.event) && (choice.who === undefined || (who ?? (this.#subject(h) === "effect" ? "bearer" : "this")) === choice.who) }))
+              choices: group.choices.map(choice => ({ ...choice, condition: choice.if, index, home: at, setsWho: choice.who !== undefined,
+                selected: on.includes(choice.event) && (choice.who === undefined || (who ?? (this.#subject(h) === "effect" ? "bearer" : "this")) === choice.who || (!choice.who && who === undefined))
+                  && (!choice.if || String(entry.if ?? "").replace(/\s+/g, "").includes(choice.if.replace(/\s+/g, ""))) }))
             })) : undefined
           };
         }).filter((_sentence, index) => !(h.card && isBranchEntry(this.#entryForSave(h.drafts[index]))))
@@ -874,10 +895,10 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
       const events = [r.entry.on ?? []].flat();
       let parts = first.parts;
       if (chipAt === 1 && events.length === 1 && events[0] !== "action") {
-        const stepKey = `midi-qol.Sentence.Step.${events[0]}`;
+        const step = recognisedTrigger(r.entry, r.source.home)?.step ?? eventRecord(String(events[0])).step;
         // midi's own wording only: a module's wording of the event stays as it wrote it
         const own = contributedEventText(String(events[0]), "", r.source.home) === undefined;
-        if (r.kind === "step" && r.step && own && game.i18n?.has(stepKey)) parts = [{ ...parts[1], text: i18n(stepKey) }, ...parts.slice(2)];
+        if (r.kind === "step" && r.step && own && step) parts = [{ ...parts[1], text: step }, ...parts.slice(2)];
         else if (r.kind === "bonus") parts = [word(say("Lead.bonus")), ...parts.slice(1)];
         else if (r.kind === "option") parts = [...parts, word(say("Lead.option"))];
       }
@@ -984,11 +1005,33 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
       for (const s of sections) { s.blocks = s.blocks.flatMap(block => prune(block) ?? []); s.rows = s.rows.filter(keepRow); }
     }
     const kept = sections.filter(s => s.blocks.length || s.rows.length);
+    // What can be added, by the section it will appear in: the kinds of use, a reaction, and the item's recipes placed
+    // by what they make (a trigger, an option, a roll bonus); a blank row of the section's kind last
+    const working = !this.#overlay || this.#overlay.show === "overlay" || this.#overlayWorking();
+    type Choice = { action: string, label: string, hint?: string, kind?: string, recipe?: string, home?: number, preset?: string };
+    const kind = (k: string): Choice => ({ action: "addWhat", kind: k, label: i18n(`midi-qol.EntryEditor.AddWhat.${k}`), hint: i18n(`midi-qol.EntryEditor.AddWhat.${k}Hint`) });
+    const itemRecipes = recipesFor("item").map(r => ({ r, made: classify({ id: "x", ...r.entry("item") } as Entry, "item").kind }));
+    const recipeChoices = (...kinds: string[]): Choice[] => itemRecipes.filter(x => kinds.includes(x.made)).map(({ r }) => ({ action: "useRecipe", recipe: r.id, home: itemAt,
+      label: game.i18n?.has(`midi-qol.Recipe.${r.id}.Label`) ? i18n(`midi-qol.Recipe.${r.id}.Label`) : r.id, hint: game.i18n?.has(`midi-qol.Recipe.${r.id}.Hint`) ? i18n(`midi-qol.Recipe.${r.id}.Hint`) : "" }));
+    const blank = (section: string, preset: Partial<Entry>): Choice => ({ action: "add", home: itemAt, preset: JSON.stringify(preset), label: say(`Add.blank.${section}`), hint: say("Add.blankHint") });
+    const menus: Record<string, Choice[]> = {
+      uses: [...["attack", "save", "damage", "healing", "area"].map(kind),
+        ...addKindDefs(root).map(def => ({ action: "addWhat", kind: `x:${def.id}`, label: i18n(def.label), hint: def.hint ? i18n(def.hint) : "" })),
+        ...recipeChoices("step")],
+      reactions: [{ action: "addWhat", kind: "reaction", label: say("Add.reaction"), hint: say("Add.reactionHint") }, ...recipeChoices("reaction")],
+      triggers: [...recipeChoices("trigger", "option"), blank("triggers", { on: "hit", who: "owner" })],
+      bonuses: [...recipeChoices("bonus"), blank("bonuses", { on: "roll.preResult", who: "owner", offer: "ask", do: [{ bonus: { kind: "add", formula: "1d4" }, rolls: ["attack"] }] })],
+      effects: [kind("self")]
+    };
+    const adds = !working || itemAt < 0 ? [] : Object.entries(menus).map(([id, choices]) => ({ id, label: say(`Add.${id}`), open: this.#sectionMenu === id, choices,
+      shown: kept.some(sec => sec.id === id) }));
+    const addOf = (id: string) => adds.find(a => a.id === id);
     const header = homes[itemAt];
     return {
       changed: changedIn("item"),
       header: header ? { home: itemAt, notice: header.notice, ruleSentences: header.ruleSentences, choices: header.choices, settings: header.settings, automations: header.automations, recipes: header.recipes } : undefined,
-      sections: kept,
+      sections: kept.map(sec => ({ ...sec, add: addOf(sec.id) })),
+      adds, blankHome: itemAt,
       macro: model.macro.map(launch)
     };
   }
@@ -1074,6 +1117,45 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     this.#pane = true;
     this.#expanded = false;
     this.render();
+  }
+
+  /** An actor's item an overlay matches: the overlay's name, whether it applies to this item, and what can be done about it */
+  #itemOverlayContext() {
+    const item = this.#root;
+    if (!(item instanceof Item) || !(item.parent instanceof Actor) || this.#overlay) return undefined;
+    const note = overlayNoteFor(item as Item.Implementation);
+    if (!note) return undefined;
+    const mode = overlayModeOf(item as Item.Implementation);
+    const world = i18n(overlaysOn() ? "midi-qol.OverlayItems.On" : "midi-qol.OverlayItems.Off");
+    const labels: Record<OverlayMode, string> = { default: i18n("midi-qol.OverlayItems.Default").replace("{world}", world), enable: i18n("midi-qol.OverlayItems.Enable"), disable: i18n("midi-qol.OverlayItems.Disable") };
+    return { label: game.i18n?.format("midi-qol.ItemView.Overlay.Label", { name: note.name, version: note.version }) ?? note.name, stands: note.stands,
+      modes: (["default", "enable", "disable"] as OverlayMode[]).map(value => ({ value, label: labels[value], selected: value === mode })) };
+  }
+
+  /** The same view on the item again: its overlay came, went or became its own */
+  async #reopen() {
+    const item = this.#root;
+    await this.close({ discard: true } as Parameters<EntryEditor["close"]>[0]);
+    if (item) void new EntryEditor(item as unknown as ConstructorParameters<typeof EntryEditor>[0], { view: "sentence" }).render({ force: true });
+  }
+
+  static async #onAdoptOverlay(this: EntryEditor) {
+    const item = this.#root;
+    if (!(item instanceof Item)) return;
+    const note = overlayNoteFor(item as Item.Implementation);
+    if (!note?.stands) return;
+    const ok = await foundry.applications.api.DialogV2.confirm({
+      window: { title: i18n("midi-qol.ItemView.Overlay.Adopt") },
+      content: `<p>${game.i18n?.format("midi-qol.ItemView.Overlay.AdoptConfirm", { name: note.name, item: item.name ?? "" }) ?? ""}</p>`
+    });
+    if (!ok) return;
+    if (await adoptOverlay(item as Item.Implementation)) await this.#reopen();
+  }
+
+  static async #onOpenItemOverlay(this: EntryEditor) {
+    const note = this.#root instanceof Item ? overlayNoteFor(this.#root as Item.Implementation) : undefined;
+    const overlay = note ? await fromUuid(note.uuid) : undefined;
+    if (overlay instanceof Item) void new EntryEditor(overlay as unknown as ConstructorParameters<typeof EntryEditor>[0], { view: "sentence" }).render({ force: true });
   }
 
   static #onClosePane(this: EntryEditor) {
@@ -2027,6 +2109,16 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
 
   async _onRender(context: object, options: object) {
     await super._onRender(context, options);
+    this.element.querySelectorAll<HTMLDetailsElement>("details[data-pane]").forEach(details => details.addEventListener("toggle", () => {
+      const id = details.dataset.pane ?? "";
+      if (details.open) this.#paneOpen.add(id); else this.#paneOpen.delete(id);
+    }));
+    this.element.querySelector<HTMLSelectElement>("[data-midi-overlay-mode]")?.addEventListener("change", event => {
+      event.stopPropagation();
+      const item = this.#root, mode = (event.currentTarget as HTMLSelectElement).value as OverlayMode;
+      if (!(item instanceof Item)) return;
+      void (mode === "default" ? item.unsetFlag(MODULE_ID, "overlayMode") : item.setFlag(MODULE_ID, "overlayMode", mode)).then(() => this.#reopen());
+    });
     const name = this.#focus;
     this.#focus = undefined;
     if (!name) return;
@@ -2152,8 +2244,8 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     if ((field.path === "for" || field.path === "to") && typeof field.options !== "function") {
       const listed = field.type === "select" && Array.isArray(field.options) ? field.options as string[] : ["", "target", "self", "attacker"];
       const own = this.#cardsChoice;
-      return [...listed.map(v => ({ value: v, label: game.i18n?.has(`midi-qol.EntryEditor.Who.${v || "default"}`) ? i18n(`midi-qol.EntryEditor.Who.${v || "default"}`) : optionLabel(field.path, v) })),
-        ...(own ? [{ value: own.id, label: game.i18n?.format("midi-qol.EntryEditor.Who.choice", { name: own.name }) ?? own.name }] : [])];
+      return [...listed.map(v => ({ value: v, label: knownCreature(v || "default") ? creatureLabel(v || "default") : optionLabel(field.path, v) })),
+        ...(own ? [{ value: own.id, label: creatureLabel("choice", { name: own.name }) }] : [])];
     }
     switch (field.type) {
       case "select":
@@ -2441,7 +2533,10 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     this.#recipes = undefined;
     let n = this.#drafts.length + 1;
     while (this.#drafts.some(d => d.entry.id === `entry${n}`)) n++;
-    this.#drafts.push(this.#draftOf({ id: `entry${n}`, on: this.#subject() === "effect" ? "hit" : "use.hit", do: [] }));
+    // A section's blank row starts as that section's kind (its event, whom it watches, how it is offered)
+    const preset = target.dataset.preset ? JSON.parse(target.dataset.preset) as Partial<Entry> : {};
+    this.#drafts.push(this.#draftOf({ id: `entry${n}`, on: this.#subject() === "effect" ? "hit" : "use.hit", do: [], ...preset }));
+    this.#sectionMenu = undefined;
     this.#selected = this.#drafts.length - 1;
     // In sentences: straight to what it reacts to
     if (this.#view === "sentence") this.#picker = this.#selected;
@@ -2696,6 +2791,12 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     this.render();
   }
 
+  /** The pane's "change" on its trigger: the open entry's picker, the pane left open */
+  static #onPickTrigger(this: EntryEditor) {
+    this.#picker = this.#picker === this.#selected ? undefined : this.#selected;
+    this.render();
+  }
+
   static #onClosePicker(this: EntryEditor) {
     this.#picker = undefined;
     this.#recipes = undefined;
@@ -2711,6 +2812,14 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
   }
 
   /** A recipe's entry added to its home, under a free id */
+  static #onSectionAdd(this: EntryEditor, _event: Event, target: HTMLElement) {
+    const section = target.dataset.section;
+    this.#sectionMenu = this.#sectionMenu === section ? undefined : section;
+    this.#recipes = undefined;
+    this.#picker = undefined;
+    this.render();
+  }
+
   static #onToggleAddWhat(this: EntryEditor) {
     this.#addWhatOpen = !this.#addWhatOpen;
     this.render();
@@ -2722,12 +2831,16 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     const kind = target.dataset.kind ?? "";
     // midi's kinds, or a registered one (addKinds service)
     const registered = kind.startsWith("x:") && item ? addKindDefs(item).find(def => def.id === kind.slice(2)) : undefined;
-    if (!item || (!registered && !NEW_KINDS.includes(kind as NewKind))) return;
+    if (!item || (!registered && kind !== "reaction" && !NEW_KINDS.includes(kind as NewKind))) return;
     const spell = String(item.type) === "spell";
+    this.#sectionMenu = undefined;
     let made: { activities: readonly Record<string, unknown>[], effects?: readonly Record<string, unknown>[] };
     if (registered) {
       try { made = registered.make({ item, spell, randomID: () => foundry.utils.randomID() }); }
       catch (err) { console.warn(`midi-qol | addKinds ${registered.id}: make() failed`, err); return; }
+    } else if (kind === "reaction") {
+      // A reaction: an activity taken as a reaction, its trigger a condition to set (starting at "it is hit")
+      made = { activities: [{ _id: foundry.utils.randomID(), type: "utility", name: i18n("midi-qol.ItemView.Add.reactionName"), activation: { type: "reaction", override: true }, useConditionText: 'reaction === "isHit"' }] };
     } else made = newActivityData(kind as NewKind, { activity: foundry.utils.randomID(), effect: foundry.utils.randomID(), save: foundry.utils.randomID() }, { name: item.name, spell, img: item.img ?? undefined });
     if (made.effects?.length) await item.createEmbeddedDocuments("ActiveEffect", made.effects as never[], { keepId: true });
     // Activities without an id get one (the first is the one the editor reopens on)
@@ -2780,6 +2893,10 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     draft.entry.on = on.length === 1 ? on[0] : on;
     const who = target.dataset.who;
     if (who !== undefined) draft.entry.who = who && who !== (this.#subject() === "effect" ? "bearer" : "this") ? who as EntryWho : undefined;
+    // A term's condition comes with it
+    const condition = target.dataset.if;
+    if (condition && !String(draft.entry.if ?? "").replace(/\s+/g, "").includes(condition.replace(/\s+/g, "")))
+      draft.entry.if = draft.entry.if ? `${condition} && ${draft.entry.if}` : condition;
     // A button needs a name
     if (id === "action" && !draft.entry.label) draft.entry.label = draft.entry.id;
     for (const d of this.#drafts) d.problems = this.#problemsOf(d);

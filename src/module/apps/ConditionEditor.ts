@@ -377,8 +377,15 @@ export function entryCompletions(): Record<string, Completion> {
     if (rest.length) tags[group].children![rest.join(".")] = prop(definition?.kind ?? "tag", definition?.label ?? name);
   }
   const creature = { token: prop("TokenDocument", "Its token"), actor: prop("Actor", "Its actor"), uuid: prop("string", "Its token's uuid") };
+  const relations = (_it: string) => ({ ...creature, isSelf: prop("boolean", "It is the creature whose condition this is"), isAlly: prop("boolean", "Same disposition as you"),
+    isSeen: prop("boolean", "You can see it"), seesYou: prop("boolean", "It can see you"), distance: prop("number", "Feet from you"),
+    raceOrType: prop("string", "Its race (a character) or creature type"), sizeRank: prop("number", "Its size, tiny 0 to gargantuan 5") });
   return {
     tags: prop("object", "Named facts about the use, its target and its result", tags),
+    // The creatures of a condition, by the same names everywhere (utils addConditionCreatures)
+    source: prop("object", "The creature using the activity now (the attacker, the caster): its roll data, and how it stands to you", relations("it")),
+    self: prop("object", "The creature whose condition this is: a reactor, an effect's bearer; the source itself in a use's own condition", relations("it")),
+    origin: prop("object", "The creature whose use applied the effect this condition is on", relations("it")),
     reaction: prop("string", "The reaction trigger being asked about: isHit, isAttacked, preAttack, isDamaged, isSave, isCast, isOpportunity…"),
     subject: prop("object", "A reaction's trigger is about this creature (the one attacked, hit, saving or casting)", {
       ...creature, isSelf: prop("boolean", "It is the reacting creature"), isAlly: prop("boolean", "Same disposition as the reacting creature"),

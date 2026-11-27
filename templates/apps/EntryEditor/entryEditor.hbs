@@ -14,6 +14,14 @@
     <span class="midi-qol-entry-views-gap"></span>
     <button type="button" data-action="showRuns" class="{{#if showRuns}}active{{/if}}" data-tooltip="{{localize "midi-qol.EntryEditor.LastRunsHint"}}"><i class="fa-solid fa-clock-rotate-left"></i> {{localize "midi-qol.EntryEditor.LastRuns"}}</button>
 </nav>
+{{#with itemOverlay}}
+<div class="midi-qol-view-overlay-bar {{#unless stands}}off{{/unless}}">
+    <i class="fa-solid fa-layer-group"></i> <span class="midi-qol-view-overlay-name">{{label}}</span>
+    <select data-midi-overlay-mode aria-label="{{localize "midi-qol.OverlayItems.Item"}}" data-tooltip="{{localize "midi-qol.OverlayItems.Item"}}">{{#each modes}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select>
+    <button type="button" data-action="openItemOverlay"><i class="fa-solid fa-pen"></i> {{localize "midi-qol.ItemView.Overlay.Edit"}}</button>
+    <button type="button" data-action="adoptOverlay" {{#unless stands}}disabled{{/unless}} data-tooltip="{{localize "midi-qol.ItemView.Overlay.AdoptHint"}}"><i class="fa-solid fa-file-import"></i> {{localize "midi-qol.ItemView.Overlay.Adopt"}}</button>
+</div>
+{{/with}}
 {{#if sentenceView}}
 <div class="midi-qol-view-body {{#if pane}}with-pane{{/if}}">
 <section class="midi-qol-entry-sentences scrollable">
@@ -71,23 +79,26 @@
     {{#each behaviour.changed}}<div class="midi-qol-entry-line midi-qol-view-changed">{{text}}</div>{{/each}}
     {{#each behaviour.sections}}
     <section class="midi-qol-view-section midi-qol-view-{{id}}">
-        <h4 class="midi-qol-view-section-label">{{label}}{{#if hint}} <span class="hint">{{hint}}</span>{{/if}}</h4>
+        <h4 class="midi-qol-view-section-label">{{label}}{{#if hint}} <span class="hint">{{hint}}</span>{{/if}}{{#if add}}<button type="button" class="midi-qol-view-section-add {{#if add.open}}active{{/if}}" data-action="sectionAdd" data-section="{{id}}" data-tooltip="{{localize "midi-qol.ItemView.Add.Label"}} {{add.label}}" aria-label="{{localize "midi-qol.ItemView.Add.Label"}} {{add.label}}"><i class="fa-solid fa-plus"></i></button>{{/if}}</h4>
+        {{#with add}}{{#if open}}<div class="midi-qol-entry-picker midi-qol-entry-recipes midi-qol-view-add-menu">
+            {{#each choices}}<button type="button" data-action="{{action}}" {{#if kind}}data-kind="{{kind}}"{{/if}} {{#if recipe}}data-recipe="{{recipe}}"{{/if}} {{#if preset}}data-preset="{{preset}}"{{/if}} data-home="{{home}}"><strong>{{label}}</strong><span>{{hint}}</span></button>{{/each}}
+        </div>{{/if}}{{/with}}
         {{#if warning}}<div class="midi-qol-entry-warnings">{{warning}}</div>{{/if}}
         {{#each blocks}}{{> "modules/midi-qol/templates/apps/EntryEditor/useBlock.hbs"}}{{/each}}
         {{#if rows.length}}<div class="midi-qol-entry-home midi-qol-view-rows" data-home="{{@root.behaviour.header.home}}">{{#each rows}}{{> "modules/midi-qol/templates/apps/EntryEditor/sentenceRow.hbs"}}{{/each}}</div>{{/if}}
     </section>
     {{/each}}
-    {{#with behaviour.header}}
-    <div class="midi-qol-entry-home-buttons" data-home="{{home}}">
-        <button type="button" data-action="showRecipes" data-home="{{home}}"><i class="fa-solid fa-plus"></i> {{localize "midi-qol.EntryEditor.AddRecipe"}}</button>
-        <button type="button" data-action="add" data-home="{{home}}"><i class="fa-solid fa-plus"></i> {{localize "midi-qol.EntryEditor.AddBlank"}}</button>
+    {{#if behaviour.adds.length}}
+    <div class="midi-qol-view-add-bar">
+        <span class="midi-qol-view-lab">{{localize "midi-qol.ItemView.Add.Label"}}</span>
+        {{#each behaviour.adds}}<button type="button" data-action="sectionAdd" data-section="{{id}}" class="{{#if open}}active{{/if}}"><i class="fa-solid fa-plus"></i> {{label}}</button>{{/each}}
+        <span class="midi-qol-entry-views-gap"></span>
+        <button type="button" class="midi-qol-view-add-blank" data-action="add" data-home="{{behaviour.blankHome}}" data-tooltip="{{localize "midi-qol.ItemView.Add.moreHint"}}"><i class="fa-solid fa-plus"></i> {{localize "midi-qol.ItemView.Add.more"}}</button>
     </div>
-    {{#if recipes}}
-    <div class="midi-qol-entry-picker midi-qol-entry-recipes">
-        {{#each recipes}}<button type="button" data-action="useRecipe" data-home="{{home}}" data-recipe="{{id}}"><strong>{{label}}</strong><span>{{hint}}</span></button>{{/each}}
-    </div>
+    {{#each behaviour.adds}}{{#if open}}{{#unless shown}}<div class="midi-qol-entry-picker midi-qol-entry-recipes midi-qol-view-add-menu">
+            {{#each choices}}<button type="button" data-action="{{action}}" {{#if kind}}data-kind="{{kind}}"{{/if}} {{#if recipe}}data-recipe="{{recipe}}"{{/if}} {{#if preset}}data-preset="{{preset}}"{{/if}} data-home="{{home}}"><strong>{{label}}</strong><span>{{hint}}</span></button>{{/each}}
+        </div>{{/unless}}{{/if}}{{/each}}
     {{/if}}
-    {{/with}}
     {{else}}
     {{#each sentences}}
     <div class="midi-qol-entry-home {{#unless (or sentences.length card automations.length settings effectSummary notice ruleSentences.length)}}empty{{/unless}}" data-home="{{home}}">
@@ -122,7 +133,7 @@
     </div>
     {{/each}}
     {{/if}}
-    {{#if addWhat}}
+    {{#unless behaviour}}{{#if addWhat}}
     <div class="midi-qol-entry-add-what">
         <button type="button" data-action="toggleAddWhat" class="{{#if addWhat.open}}active{{/if}}"><i class="fa-solid fa-plus"></i> {{localize "midi-qol.EntryEditor.AddWhat.button"}}</button>
         {{#if addWhat.open}}
@@ -131,7 +142,7 @@
         </div>
         {{/if}}
     </div>
-    {{/if}}
+    {{/if}}{{/unless}}
 </section>
 {{#if pane}}
 <aside class="midi-qol-view-pane scrollable">

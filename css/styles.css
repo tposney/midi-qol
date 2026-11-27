@@ -2726,6 +2726,20 @@ fieldset.midi-qol-use-options .midi-qol-use-options-cost { opacity: 0.8; }
 .midi-qol-entry-editor .midi-qol-view-head .midi-qol-entry-edit { flex: 0 0 auto; width: auto; }
 .midi-qol-entry-editor .midi-qol-view-pane .form-group { flex-direction: column; align-items: stretch; gap: 2px; }
 .midi-qol-entry-editor .midi-qol-view-pane .form-group > label { flex: none; max-width: none; font-size: var(--font-size-12); }
+.midi-qol-entry-editor .midi-qol-view-pane .form-group:has(> .midi-qol-entry-condition) { flex-direction: row; flex-wrap: wrap; align-items: flex-start; }
+.midi-qol-entry-editor .midi-qol-view-pane .form-group:has(> .midi-qol-entry-condition) > label { flex: 0 0 100%; }
+.midi-qol-entry-editor .midi-qol-view-pane .form-group:has(> .midi-qol-entry-condition) > :is(textarea, input) { flex: 1 1 0; min-width: 0; }
+.midi-qol-entry-editor .midi-qol-pane-section { margin: 8px 0 2px; padding-bottom: 1px; border-bottom: 1px solid var(--color-border-light-2, #999); font-size: var(--font-size-13); }
+.midi-qol-entry-editor .midi-qol-pane-words { display: flex; align-items: center; gap: 6px; font-style: italic; margin-bottom: 2px; }
+.midi-qol-entry-editor .midi-qol-pane-words > span { flex: 1 1 auto; }
+.midi-qol-entry-editor .midi-qol-pane-words > button { flex: 0 0 auto; width: auto; font-style: normal; }
+.midi-qol-entry-editor .midi-qol-view-pane .form-group > label.midi-qol-pane-dup { display: none; }
+.midi-qol-entry-editor .midi-qol-view-overlay-bar { display: flex; align-items: center; gap: 6px; margin: 4px 0; padding: 3px 6px; border: 1px solid var(--color-border-light-2, #999); border-radius: 4px; }
+.midi-qol-entry-editor .midi-qol-view-overlay-bar.off .midi-qol-view-overlay-name { text-decoration: line-through; opacity: 0.7; }
+.midi-qol-entry-editor .midi-qol-view-overlay-bar .midi-qol-view-overlay-name { flex: 1 1 auto; }
+.midi-qol-entry-editor .midi-qol-view-overlay-bar :is(select, button) { flex: 0 0 auto; width: auto; }
+.midi-qol-entry-editor .midi-qol-pane-more { margin-top: 8px; }
+.midi-qol-entry-editor .midi-qol-pane-more > summary { cursor: pointer; font-weight: bold; font-size: var(--font-size-13); }
 /* The expression editor's status: the condition in words, what can't be read, names it isn't given */
 .condition-editor .condition-editor-status { font-size: var(--font-size-12); margin: 4px 0; min-height: 1.4em; }
 .condition-editor .condition-editor-reads { font-style: italic; }
@@ -2741,3 +2755,9 @@ fieldset.midi-qol-use-options .midi-qol-use-options-cost { opacity: 0.8; }
 .midi-qol-entry-editor .midi-qol-view-changed { border-left: 4px solid var(--midi-view-added, #3fae6c); padding-left: 6px; font-size: var(--font-size-13); }
 .midi-qol-entry-editor .midi-qol-view-mark { font-size: var(--font-size-11); letter-spacing: 0.06em; text-transform: uppercase; color: var(--midi-view-added, #3fae6c); }
 .midi-qol-entry-editor .midi-qol-view-set { border-left: 4px solid var(--color-border-highlight, #c9593f); padding-left: 6px; }
+/* What can be added, by the section it will appear in */
+.midi-qol-entry-editor .midi-qol-view-add-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; }
+.midi-qol-entry-editor .midi-qol-view-add-bar button, .midi-qol-entry-editor .midi-qol-view-section-add { flex: 0 0 auto; width: auto; min-height: 0; line-height: 1.8; font-size: var(--font-size-12); }
+.midi-qol-entry-editor .midi-qol-view-add-bar button.active, .midi-qol-entry-editor .midi-qol-view-section-add.active { outline: 2px solid var(--color-warm-2, #c9593f); }
+.midi-qol-entry-editor .midi-qol-view-section-add { margin-left: 8px; padding: 0 6px; }
+.midi-qol-entry-editor .midi-qol-view-add-blank { opacity: 0.75; }

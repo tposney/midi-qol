@@ -6436,6 +6436,77 @@ function itemConditionData(item: Item.Implementation) {
   return itemData;
 }
 
+/** A value of a condition's data worked out when first read, then kept (most conditions read few of them) */
+function lazyValue(object: object, key: string, make: () => unknown): void {
+  let made: unknown, done = false;
+  Object.defineProperty(object, key, { get: () => { if (!done) { made = make(); done = true; } return made; },
+    set: (value: unknown) => { made = value; done = true; }, enumerable: true, configurable: true });
+}
+
+/**
+ * A creature as a condition names it, with how it stands to `self` (the creature whose condition it is), worked out
+ * when read: isSelf, isAlly (the same disposition), isSeen (self sees it), seesYou (it sees self), distance (feet).
+ */
+function conditionCreature(view: Record<string, unknown>, doc: TokenDocument.Implementation | undefined, creature: Actor.Implementation | undefined,
+  self: { doc?: TokenDocument.Implementation, actor?: Actor.Implementation }): Record<string, unknown> {
+  const define = (key: string, get: () => unknown) => { if (!(key in view)) lazyValue(view, key, get); };
+  const isSelf = (!!doc && doc === self.doc) || (!!creature && creature === self.actor);
+  define("token", () => doc);
+  define("uuid", () => doc?.uuid);
+  define("raceOrType", () => creature ? raceOrType(creature) : "");
+  define("typeOrRace", () => creature ? typeOrRace(creature) : "");
+  define("sizeRank", () => sizeRankOf(creature));
+  define("isSelf", () => isSelf);
+  define("isAlly", () => isSelf || (!!doc && !!self.doc && doc.disposition === self.doc.disposition));
+  const sees = (viewer: TokenDocument.Implementation | undefined, seen: TokenDocument.Implementation | undefined) => {
+    if (isSelf) return true;
+    if (!viewer || !seen) return false;
+    try { return canSee(viewer, seen); } catch { return false; }
+  };
+  define("isSeen", () => sees(self.doc, doc));
+  define("seesYou", () => sees(doc, self.doc));
+  define("distance", () => isSelf ? 0 : doc?.object && self.doc?.object && doc.parent === self.doc.parent ? getDistance(self.doc.object, doc.object, { wallsBlock: false }) : -1);
+  return view;
+}
+
+/**
+ * The creatures of a condition, by the same names wherever one is evaluated:
+ * - `source`: the creature using the activity now (the attacker, the caster); the top-level roll data is its own;
+ * - `target`: the creature it is done to (the condition's target, as before, with how it stands to `self`);
+ * - `self`: the creature whose condition this is (`data.self`: a reactor, an effect's bearer), else the source;
+ * - `origin`: the creature whose use applied the effect the condition is on (`data.effect`).
+ */
+function addConditionCreatures(rollData: Record<string, unknown>, data: Parameters<typeof createConditionData>[0], actor: Actor.Implementation | undefined): void {
+  const docOf = (ref: unknown): TokenDocument.Implementation | undefined => {
+    if (!ref) return undefined;
+    try { return tokenFor(ref as Parameters<typeof tokenFor>[0]); } catch { return undefined; }
+  };
+  const sourceDoc = data.workflow?.token?.document ?? docOf(data.token) ?? docOf(actor);
+  const selfDoc = data.self ? docOf(data.self) : sourceDoc;
+  const selfActor = (data.self instanceof Actor ? data.self : selfDoc?.actor) ?? (data.self ? undefined : actor);
+  const self = { ...(selfDoc ? { doc: selfDoc } : {}), ...(selfActor ? { actor: selfActor as Actor.Implementation } : {}) };
+  const creature = (doc: TokenDocument.Implementation | undefined, of: Actor.Implementation | undefined) =>
+    conditionCreature({ actor: of, ...(of?.getRollData() ?? {}) }, doc, of, self);
+  // Made when first read: most conditions read none of them
+  const lazy = (key: string, make: () => unknown) => lazyValue(rollData, key, make);
+  // An NPC's roll data has a `source` of its own (its book): the creature takes the name (nothing reads the book here)
+  lazy("source", () => creature(sourceDoc, actor));
+  lazy("self", () => self.doc === sourceDoc && self.actor === actor ? rollData.source : creature(selfDoc, selfActor as Actor.Implementation | undefined));
+  const target = rollData.target as Record<string, unknown> | undefined;
+  if (target && data.target) {
+    const targetDoc = tokenOf(docOf(data.target))?.document ?? docOf(data.target);
+    conditionCreature(target, targetDoc, (targetDoc?.actor ?? (data.target instanceof Actor ? data.target : undefined)) as Actor.Implementation | undefined, self);
+  }
+  const effectOrigin = data.effect?.origin;
+  if (effectOrigin) lazy("origin", () => {
+    let found: unknown;
+    try { found = fromUuidSync(effectOrigin, { strict: false }); } catch { found = undefined; }
+    while (found && !(found instanceof Actor) && (found as { parent?: unknown }).parent) found = (found as { parent?: unknown }).parent;
+    const originActor = found instanceof Actor ? found as Actor.Implementation : undefined;
+    return originActor ? creature(docOf(originActor), originActor) : undefined;
+  });
+}
+
 export function createConditionData(data: {
   workflow?: Workflow,
   target?: TokenOrDocument | Actor | string,
@@ -6448,6 +6519,8 @@ export function createConditionData(data: {
   options?: any | undefined,
   token?: TokenOrDocument, // pretty sure this never actually gets passed but eh
   effect?: ActiveEffect.Implementation,
+  /** The creature whose condition this is, when it isn't the one using the activity: a reactor, an effect's bearer */
+  self?: TokenOrDocument | Actor.Implementation,
 }) {
   const actor = data.workflow?.actor ?? data.actor;
   let item: Item.Implementation | undefined;
@@ -6473,8 +6546,9 @@ export function createConditionData(data: {
   rollData.actor.typeOrRace = actor ? typeOrRace(actor) : "";
   // Sizes compared as numbers (dnd5e's actorSizes numerical: tiny 0 ... gargantuan 5): `target.sizeRank <= actor.sizeRank`
   rollData.actor.sizeRank = sizeRankOf(actor);
-  rollData.items = actor?.items?.map(i => itemConditionData(i)) ?? [];
-  rollData.equippedItems = rollData.items.filter(i => i.equipped) ?? [];
+  // Every item's roll data: costly, and few conditions ask (read when first asked for)
+  lazyValue(rollData, "items", () => actor?.items?.map(i => itemConditionData(i)) ?? []);
+  lazyValue(rollData, "equippedItems", () => (rollData.items as { equipped?: boolean }[]).filter(i => i.equipped));
   rollData.worldTime = game.time?.worldTime;
   try {
     if (data.target) {
@@ -6496,8 +6570,9 @@ export function createConditionData(data: {
         rollData.target.raceOrType = theTarget.actor ? raceOrType(theTargetActor) : "";
         rollData.target.typeOrRace = theTarget.actor ? typeOrRace(theTargetActor) : "";
         rollData.target.sizeRank = sizeRankOf(theTargetActor);
-        rollData.target.items = theTargetActor?.items?.map(i => itemConditionData(i)) ?? [];
-        rollData.target.equippedItems = rollData.target.items.filter(i => i.equipped) ?? [];
+        const conditionTarget = rollData.target;
+        lazyValue(conditionTarget, "items", () => theTargetActor?.items?.map(i => itemConditionData(i as Item.Implementation)) ?? []);
+        lazyValue(conditionTarget, "equippedItems", () => (conditionTarget.items as { equipped?: boolean }[]).filter(i => i.equipped));
         rollData.target.saved = data.workflow?.saves.has(theTarget);
         rollData.target.failedSave = data.workflow?.failedSaves.has(theTarget);
         rollData.target.superSaver = data.workflow?.superSavers.has(theTarget);
@@ -6543,7 +6618,7 @@ export function createConditionData(data: {
       const workflow = data.workflow;
       const tagTarget = data.target ? tokenFor(data.target) : undefined;
       rollData.choices = workflow.choices;
-      Object.defineProperty(rollData, "tags", { get: () => tagsView(workflow, tagTarget), enumerable: false, configurable: true });
+      Object.defineProperty(rollData, "tags", { get: () => tagsView(workflow, tagTarget, rollData), enumerable: false, configurable: true });
     }
     if (!data.activity && data.workflow) data.activity = data.workflow.activity;
     if (data.activity) {
@@ -6573,6 +6648,7 @@ export function createConditionData(data: {
     rollData.CONST = {};
     let exclusions: string[] = ["DOCUMENT_TYPES"];
     Object.keys(CONST).forEach(key => !exclusions.includes(key) && (rollData.CONST[key] = CONST[key]));
+    addConditionCreatures(rollData, data, actor ?? undefined);
     //Only here to avoid deprecation warnings - remove when we get to v14
     // Other modules add their own data, e.g. world state an item's conditions refer to.
     Hooks.callAll("midi-qol.conditionData", rollData, data);

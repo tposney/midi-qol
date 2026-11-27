@@ -11,6 +11,8 @@ import { unTimedExecuteAsGM } from "../../GMAction.js";
 import { addTally, tallyValues, type TallyRecord } from "./limits.js";
 import { currentKept, keepRecord, keepStamp, limitKey, limitStamp, selectGroups, spendStoredLimit, withinLimit, type CombatPosition, type KeptRecord, type StoredLimit } from "./limits.js";
 import type { Entry, EntryAction, EntryHome, EntryWho, FoundEntry } from "./types.js";
+import { MIDI_EVENTS } from "./eventVocabulary.js";
+import { MIDI_ACTION_SENTENCES } from "./actionSentences.js";
 import { addEconomy, entryConditionExtras } from "./conditionData.js";
 import { hasRules, itemOfEffect, matchesRole, ruleFor } from "./rules.js";
 import { askEntryChoice, conditionChoices, type ChoiceDeclaration, type ChoiceSubjects, type ChoiceValue } from "../choices.js";
@@ -62,8 +64,29 @@ export interface ActionRun {
 export type ActionResult = { success?: boolean } | void;
 export type ActionHandler = (run: ActionRun) => ActionResult | Promise<ActionResult>;
 
+/**
+ * An event's words, said once for every place it is shown. Each a lang key or text; one not given is read from
+ * `midi-qol.Event.<id>.label` / `.sentence` / `.step`.
+ */
+export interface EventWording {
+  /** In a list: "Is hit" */
+  label?: string;
+  /** As a trigger, `{s}` its subject: "{s} is hit" */
+  sentence?: string;
+  /** Leading a step of a use: "on a hit" */
+  step?: string;
+  /** The picker's group: use, rolls, happens, does, time, other */
+  group?: string;
+  /** What `{s}` is: a use, or a creature (the default) */
+  about?: "use" | "creature";
+  /** Only for entries that live here */
+  only?: EntryHome;
+}
+export interface EventRecord { id: string, label: string, sentence?: string, step?: string, group?: string, about: "use" | "creature", only?: EntryHome }
+
 export interface EventDefinition {
   label?: string;
+  wording?: EventWording;
   /** Collects the entries for the event; the default collects by `who` (this, owner, bearer) */
   collect?: (context: EventContext, eventId: string) => FoundEntry[];
 }
@@ -94,7 +117,32 @@ export interface ActionField {
 /** `initial`: the action's own value when a card is switched to it (`end: true`, `bonus: { kind: "add" }`) */
 export interface ActionSchema { fields: readonly ActionField[], initial?: unknown }
 
-const actions = new Registry<ActionHandler, { schema?: ActionSchema, label?: string }>();
+/** The words a sentence is made of, given to an action's sentence */
+export interface ActionWords {
+  /** A lang key's text, its places filled */
+  say(key: string, data?: Record<string, unknown>): string;
+  has(key: string): boolean;
+  /** A formula with midi's references in words */
+  formula(value: unknown): string;
+  /** A creature an action names ("target", "self", an entry's choice), or the fallback's when it names none */
+  creature(id: unknown, fallback: string): string;
+  /** A CONFIG.DND5E table's label for an id ("damageTypes", "fire") */
+  label(table: string, id: unknown): string;
+  /** Kinds of roll: "attack rolls or saves" */
+  rolls(value: unknown): string;
+  /** One of the item's activities by its reference */
+  activity(ref: unknown): string;
+  /** A save or check: "a DC 15 Dexterity save" */
+  rollSpec(spec: unknown, check: boolean): string;
+  or(items: string[]): string;
+  and(items: string[]): string;
+  /** The entry runs at a use's events: what it does goes to the use's targets by default */
+  atUse: boolean;
+}
+/** An action in words; undefined leaves it to the action's label */
+export type ActionSentence = (action: Record<string, unknown>, words: ActionWords, context: { home: EntryHome, activities?: { id: string, name?: string }[] }) => string | undefined;
+
+const actions = new Registry<ActionHandler, { schema?: ActionSchema, label?: string, sentence?: ActionSentence }>();
 const CONTROL_KEYS = new Set(["if", "then", "else"]);
 
 export function registerEvent(id: string, definition: EventDefinition = {}): () => void {
@@ -102,9 +150,45 @@ export function registerEvent(id: string, definition: EventDefinition = {}): () 
   return () => { events.delete(id); };
 }
 
-export function registerAction(key: string, handler: ActionHandler, options: { priority?: number, schema?: ActionSchema, label?: string } = {}): () => void {
-  actions.set(key, handler, { priority: options.priority }, { schema: options.schema, label: options.label });
+const eventWordings = new Map<string, EventWording>();
+/** The words of events registered elsewhere (midi's own: eventVocabulary.ts), in the order the picker lists them */
+export function describeEvents(wordings: Readonly<Record<string, EventWording>>): void {
+  for (const [id, wording] of Object.entries(wordings)) eventWordings.set(id, wording);
+}
+
+function eventRecordOf(id: string, definition: EventDefinition | undefined): EventRecord {
+  const wording = { ...eventWordings.get(id), ...definition?.wording };
+  const word = (name: "label" | "sentence" | "step") => {
+    for (const key of [wording[name], `midi-qol.Event.${id}.${name}`]) {
+      if (!key) continue;
+      if (game.i18n?.has(key)) return game.i18n.localize(key);
+      if (key === wording[name]) return key;
+    }
+    return undefined;
+  };
+  return {
+    id, label: word("label") ?? definition?.label ?? id, sentence: word("sentence"), step: word("step"), group: wording.group,
+    about: wording.about ?? "creature", only: wording.only
+  };
+}
+
+/** An event's words, registered or not */
+export function eventRecord(id: string): EventRecord {
+  return eventRecordOf(id, events.get(id)?.value);
+}
+
+export function registerAction(key: string, handler: ActionHandler, options: { priority?: number, schema?: ActionSchema, label?: string, sentence?: ActionSentence } = {}): () => void {
+  actions.set(key, handler, { priority: options.priority }, { schema: options.schema, label: options.label, sentence: options.sentence ?? actionSentences.get(key) });
   return () => { actions.delete(key); };
+}
+
+const actionSentences = new Map<string, ActionSentence>();
+/** The sentences of actions registered elsewhere (midi's own: actionSentences.ts) */
+export function describeActions(sentences: Readonly<Record<string, ActionSentence>>): void {
+  for (const [key, sentence] of Object.entries(sentences)) actionSentences.set(key, sentence);
+}
+export function actionSentence(key: string): ActionSentence | undefined {
+  return actions.get(key)?.meta.sentence ?? actionSentences.get(key);
 }
 
 /** M32d: a schema (and label) for an action already registered (midi's own, attached in one place: actionSchemas.ts) */
@@ -125,12 +209,10 @@ export function actionSchema(key: string): { schema?: ActionSchema, label: strin
 export function actionKeyOf(action: EntryAction): string | undefined { return actionKey(action); }
 
 /** M32d: the registered events (id and label) and action keys, for the entry editor */
-export function registeredEvents(): { id: string, label: string }[] {
-  return events.entries().map(entry => {
-    const key = `midi-qol.Entries.Event.${entry.id}`;
-    const localized = game.i18n?.has(key) ? game.i18n.localize(key) : undefined;
-    return { id: entry.id, label: localized ?? entry.value.label ?? entry.id };
-  });
+export function registeredEvents(): EventRecord[] {
+  const order = [...eventWordings.keys()];
+  const at = (id: string) => { const index = order.indexOf(id); return index < 0 ? order.length : index; };
+  return events.entries().map(entry => eventRecordOf(entry.id, entry.value)).sort((a, b) => at(a.id) - at(b.id));
 }
 
 export function registeredActionKeys(): string[] {
@@ -1031,6 +1113,8 @@ async function chooseAsked<T extends { found: FoundEntry, conditionData?: Record
 /* midi's built-in actions (stage 1); the rest come with stage 2 */
 
 export function registerMidiEntryActions() {
+  describeEvents(MIDI_EVENTS);
+  describeActions(MIDI_ACTION_SENTENCES);
   registerAction("tally", tallyAction);
   registerEvent("turnStart", { label: "The bearer's turn starts" });
   registerEvent("turnEnd", { label: "The bearer's turn ends" });
