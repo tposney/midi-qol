@@ -6,6 +6,7 @@
                     <div class="midi-qol-entry-line" style="padding-left: {{indent}}px">{{#each parts}}{{#if kind}}<button type="button" class="midi-qol-entry-chip {{kind}} {{#if code}}code{{/if}}" data-action="focusPart" data-home="{{home}}" data-index="{{index}}" data-focus="{{focus}}">{{text}}</button>{{else}}<span>{{text}}</span>{{/if}} {{/each}}</div>
                     {{/each}}
                     {{#if options}}<div class="midi-qol-entry-options">{{options}}</div>{{/if}}
+                    {{#if runMark}}{{#unless run}}<div class="midi-qol-entry-run-mark {{runMark.outcome}}" data-tooltip="{{runMark.tip}}"><i class="fa-solid {{#if runMark.ran}}fa-circle-check{{else}}fa-circle-minus{{/if}}"></i> {{runMark.time}}</div>{{/unless}}{{/if}}
                     {{#if run}}<div class="midi-qol-entry-run"><i class="fa-solid fa-clock-rotate-left"></i> {{run}}</div>{{/if}}
                     {{#if problems.length}}<ul class="midi-qol-entry-problems">{{#each problems}}<li>{{this}}</li>{{/each}}</ul>{{/if}}
                 </div>

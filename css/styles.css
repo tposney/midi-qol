@@ -2302,6 +2302,9 @@ body.midi-qol-hide-gambit-mirrors .gps-dialog-mirror:not(.midi-qol-gambit-shown)
 .midi-qol-entry-editor .midi-qol-entry-home.empty .midi-qol-entry-choice-line, .midi-qol-entry-editor .midi-qol-entry-home.empty .midi-qol-entry-recipes { flex: 0 0 100%; }
 .midi-qol-entry-editor .midi-qol-entry-views-gap { flex: 1; }
 .midi-qol-entry-editor .midi-qol-entry-run { font-size: var(--font-size-12); opacity: 0.9; }
+.midi-qol-entry-editor .midi-qol-entry-run-mark { font-size: var(--font-size-12); opacity: 0.7; }
+.midi-qol-entry-editor .midi-qol-entry-run-mark.ran { color: var(--color-level-success, #18520b); opacity: 1; }
+.midi-qol-entry-editor .midi-qol-view-resources { margin: 0 0 0.3rem; }
 .midi-qol-entry-editor .midi-qol-entry-row { display: flex; gap: 6px; align-items: center; margin-bottom: 4px; }
 .midi-qol-entry-editor .midi-qol-entry-row label { display: flex; gap: 4px; align-items: center; flex: 0 0 auto; }
 .midi-qol-entry-editor .midi-qol-entry-row input[type="number"] { width: 4em; flex: 0 0 auto; }

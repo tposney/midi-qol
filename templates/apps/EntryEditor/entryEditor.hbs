@@ -59,6 +59,7 @@
     </div>
     {{/with}}
     {{#if behaviour}}
+    {{#if behaviour.resources}}<div class="midi-qol-entry-line midi-qol-view-resources"><span class="midi-qol-view-lab">{{localize "midi-qol.ItemView.Resources.Label"}}</span> <span>{{behaviour.resources}}</span></div>{{/if}}
     {{#with behaviour.header}}
     <div class="midi-qol-entry-home midi-qol-view-header" data-home="{{home}}">
         {{#if notice}}<div class="midi-qol-entry-choice-line midi-qol-entry-rule-notice"><i class="fa-solid fa-layer-group"></i> {{notice}}</div>{{/if}}

@@ -761,19 +761,25 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
   #sentences() {
     const activities = [...((this.#item()?.system as { activities?: Iterable<{ id: string, name?: string }> } | undefined)?.activities ?? [])];
     const registered = registeredEvents().map(e => e.id);
-    const checks = this.#showRuns ? entryChecks() : [];
+    const checks = entryChecks();
     const eventLabels = new Map(registeredEvents().map(e => [e.id, e.label]));
     const rootUuid = this.#root?.uuid;
     /** The entry's latest check: on the document itself, or on an applied copy of this item's effect */
+    const checkOf = (h: Home, id: string) => checks.findLast(c => c.entry === id && (c.document === h.document.uuid
+      || (h.kind === "effect" && !!rootUuid && c.name === h.document.name && !!c.origin?.startsWith(rootUuid))));
+    const runText = (check: NonNullable<ReturnType<typeof checkOf>>) => game.i18n?.format(`midi-qol.EntryEditor.Run.${check.outcome}`, {
+      time: new Date(check.at).toLocaleTimeString(), event: eventLabels.get(check.event) ?? check.event,
+      actions: (check.actions ?? []).map(key => actionSchema(key).label).join(", ") || "—"
+    }) ?? check.outcome;
     const lastRun = (h: Home, id: string): string | undefined => {
       if (!this.#showRuns) return undefined;
-      const check = checks.findLast(c => c.entry === id && (c.document === h.document.uuid
-        || (h.kind === "effect" && !!rootUuid && c.name === h.document.name && !!c.origin?.startsWith(rootUuid))));
-      if (!check) return i18n("midi-qol.EntryEditor.Run.none");
-      return game.i18n?.format(`midi-qol.EntryEditor.Run.${check.outcome}`, {
-        time: new Date(check.at).toLocaleTimeString(), event: eventLabels.get(check.event) ?? check.event,
-        actions: (check.actions ?? []).map(key => actionSchema(key).label).join(", ") || "—"
-      });
+      const check = checkOf(h, id);
+      return check ? runText(check) : i18n("midi-qol.EntryEditor.Run.none");
+    };
+    /** What became of the row the last time its event came up: a mark on the row, the rest in its tooltip */
+    const runMark = (h: Home, id: string) => {
+      const check = checkOf(h, id);
+      return check ? { outcome: check.outcome, ran: check.outcome === "ran", time: new Date(check.at).toLocaleTimeString(), tip: runText(check) } : undefined;
     };
     return this.#homes.map((h, at) => {
       const kind = h.kind;
@@ -795,7 +801,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
           return {
             index, home: at, id: entry.id, number: index + 1, problems: draft.problems, options: sentence.options,
             expanded: this.#expanded && this.#at === at && this.#selected === index,
-            run: lastRun(h, entry.id),
+            run: lastRun(h, entry.id), runMark: runMark(h, entry.id),
             lines: sentence.lines.map(line => ({ indent: line.indent * 22, parts: line.parts.map(part => ({ ...part, index, home: at })) })),
             picker: this.#at === at && this.#picker === index ? triggerGroups(this.#subject(h), registered).map(group => ({
               label: group.label,
@@ -1047,12 +1053,43 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     const addOf = (id: string) => adds.find(a => a.id === id);
     const header = homes[itemAt];
     return {
+      resources: this.#resourcesLine(),
       changed: changedIn("item"),
       header: header ? { home: itemAt, notice: header.notice, ruleSentences: header.ruleSentences, choices: header.choices, settings: header.settings, automations: header.automations, recipes: header.recipes } : undefined,
       sections: kept.map(sec => ({ ...sec, add: addOf(sec.id) })),
       adds, blankHome: itemAt,
       macro: model.macro.map(launch)
     };
+  }
+
+  /** The item's pools on one line: its uses, how they come back, what spends them, and what its rows spend of other pools */
+  #resourcesLine(): string | undefined {
+    const root = this.#root;
+    if (!root) return undefined;
+    const say = (key: string, data: Record<string, string> = {}) => game.i18n?.format(`midi-qol.ItemView.Resources.${key}`, data) ?? key;
+    const periods = (CONFIG as unknown as { DND5E?: { limitedUsePeriods?: Record<string, { label?: string }> } }).DND5E?.limitedUsePeriods ?? {};
+    type Uses = { max?: unknown, recovery?: { period?: string }[] };
+    type Spender = { id: string, name?: string, uses?: Uses, consumption?: { targets?: { type?: string, target?: string, value?: unknown }[] } };
+    const system = root.system as { uses?: Uses, activities?: Iterable<Spender> };
+    const back = (uses: Uses | undefined) => {
+      const list = (uses?.recovery ?? []).map(r => periods[r.period ?? ""]?.label).filter((l): l is string => !!l).map(l => i18n(l));
+      return list.length ? `, ${say("Back", { periods: list.join(", ") })}` : "";
+    };
+    const parts: string[] = [];
+    const activities = [...(system.activities ?? [])];
+    if (system.uses?.max) {
+      const spenders = activities.flatMap(a => (a.consumption?.targets ?? []).filter(t => t.type === "itemUses" && (!t.target || t.target === root.id))
+        .map(t => `${a.name || root.name} (${String(t.value ?? 1)})`));
+      parts.push(say("Pool", { max: String(system.uses.max) }) + back(system.uses) + (spenders.length ? ` · ${say("SpentBy", { list: spenders.join(", ") })}` : ""));
+    }
+    // An activity's own uses
+    for (const activity of activities) if (activity.uses?.max) parts.push(say("ActivityPool", { name: activity.name || root.name || "", max: String(activity.uses.max) }) + back(activity.uses));
+    // What its rows spend of another pool (Sorcery Points)
+    for (const home of this.#homes) for (const draft of home.drafts) {
+      const cost = draft.entry.cost;
+      if (cost?.amount) parts.push(say("Costs", { name: draft.entry.label || draft.entry.id, n: String(cost.amount), pool: cost.label ? i18n(cost.label) : (cost.from ?? []).join(", ") }));
+    }
+    return parts.length ? parts.join(" · ") : undefined;
   }
 
   #automations(h: Home) {
