@@ -1,5 +1,6 @@
 import { entries, serviceProblems, type ServiceProblem } from "../api/services.js";
 import { automationReport } from "../lib/entries/overlays.js";
+import { removeWorldTerm, vocabularyReport, type VocabularyTermRow } from "../lib/entries/vocabulary.js";
 import { setSetting, unmetSettingNeeds } from "../services/settingNeeds/service.js";
 import { chooseJsonFile } from "../lib/fileDialogs.js";
 import { i18n, i18nFormat, systemConcentrationId } from "../../midi-qol.js";
@@ -77,7 +78,8 @@ export class TroubleShooter extends HandlebarsApplicationMixin(ApplicationV2) {
       refresh: TroubleShooter.#onRefresh,
       clear: TroubleShooter.#onClear,
       overwrite: TroubleShooter.#onOverwrite,
-      reviewModules: TroubleShooter.#onReviewModules
+      reviewModules: TroubleShooter.#onReviewModules,
+      removeTerm: TroubleShooter.#onRemoveTerm
     }
   };
 
@@ -229,6 +231,13 @@ export class TroubleShooter extends HandlebarsApplicationMixin(ApplicationV2) {
     this.overWriteMidiSettings();
   }
 
+  static async #onRemoveTerm(this: TroubleShooter, _event: Event, target: HTMLElement) {
+    const { kind, id } = target.dataset;
+    if (!kind || !id || !game.user?.isGM) return;
+    await removeWorldTerm(kind as VocabularyTermRow["kind"], id);
+    this.render();
+  }
+
   static #onReviewModules(event) {
     event.preventDefault();
     event.stopPropagation();
@@ -352,6 +361,7 @@ export class TroubleShooter extends HandlebarsApplicationMixin(ApplicationV2) {
     ]
     // M11: what automates each actor's items, and the registered overlays (live, not part of the exported data)
     context.automation = await automationReport();
+    context.vocabulary = { ...vocabularyReport(), canRemove: !!game.user?.isGM };
     // V12-only:
     context.tabs = this.#getTabs();
     return context;

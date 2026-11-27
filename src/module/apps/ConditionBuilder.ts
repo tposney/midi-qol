@@ -2,6 +2,7 @@ import { asGroup, buildCondition, conditionProblem, conditionWords, isGroup, par
   type ConditionGroup, type ConditionNode, type ConditionPhraseDef, type SlotValue } from "../lib/entries/conditionPhrases.js";
 import { conditionWording, slotOptions } from "../lib/entries/conditionVocabulary.js";
 import { conditionPhraseDefs } from "../lib/entries/editorServices.js";
+import { addWorldTerm, askTermWords, termName } from "../lib/entries/vocabulary.js";
 import { ConditionEditor } from "./ConditionEditor.js";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
@@ -51,6 +52,7 @@ export class ConditionBuilder extends HandlebarsApplicationMixin(ApplicationV2) 
       toggleJoin: ConditionBuilder.#onToggleJoin,
       addGroup: ConditionBuilder.#onAddGroup,
       editCode: ConditionBuilder.#onEditCode,
+      nameThis: ConditionBuilder.#onNameThis,
       save: ConditionBuilder.#onSave
     }
   };
@@ -134,7 +136,9 @@ export class ConditionBuilder extends HandlebarsApplicationMixin(ApplicationV2) 
       codeValue: CODE,
       words: expression ? conditionWords(parseCondition(expression, this.#defs), this.#defs, conditionWording()).text : say("Empty"),
       expression,
-      problem: problem ? say("Problem", { problem }) : ""
+      problem: problem ? say("Problem", { problem }) : "",
+      // The GM names a condition of several pieces: a fact in the world's vocabulary
+      canName: !!game.user?.isGM && !problem && this.#root.parts.length > 1
     });
   }
 
@@ -218,6 +222,20 @@ export class ConditionBuilder extends HandlebarsApplicationMixin(ApplicationV2) 
       },
       onCancel: () => { }
     }).render({ force: true });
+  }
+
+  /** The whole condition named: a fact in the world's vocabulary, and the condition becomes that fact */
+  static async #onNameThis(this: ConditionBuilder) {
+    this.#readForm();
+    const value = this.value;
+    if (!value || conditionProblem(value)) return;
+    const words = await askTermWords(say("NameTitle"), say("NameHint"));
+    if (!words) return;
+    const name = `world.${termName(words)}`;
+    await addWorldTerm({ fact: { name, label: words, value } });
+    this.#defs = conditionPhraseDefs();
+    this.#root = asGroup(parseCondition(`tags.${name}`, this.#defs));
+    if (this.rendered) this.render();
   }
 
   static #onSave(this: ConditionBuilder) {

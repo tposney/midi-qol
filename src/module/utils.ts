@@ -12,7 +12,7 @@ import { askBonusDecision } from "./lib/bonusDecisions.js";
 import { budget, reset as resetBudget, spend as spendBudget } from "./services/economy/ledger.js";
 import { onTurnEvent } from "./lib/turnEvents.js";
 import { shownTokenName } from "./services/tokenNames/service.js";
-import { tagsView } from "./lib/tags.js";
+import { dataTagsView, tagsView } from "./lib/tags.js";
 import { checkRange, type RangeCheckResult } from "./services/range/service.js";
 import { queryUser } from "./lib/midiQueries.js";
 import { computeDistance } from "./services/distance/provider.js";
@@ -6620,7 +6620,7 @@ export function createConditionData(data: {
       const tagTarget = data.target ? tokenFor(data.target) : undefined;
       rollData.choices = workflow.choices;
       Object.defineProperty(rollData, "tags", { get: () => tagsView(workflow, tagTarget, rollData), enumerable: false, configurable: true });
-    }
+    } else Object.defineProperty(rollData, "tags", { get: () => dataTagsView(rollData), enumerable: false, configurable: true });
     if (!data.activity && data.workflow) data.activity = data.workflow.activity;
     if (data.activity) {
       rollData.activity = data.activity;

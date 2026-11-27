@@ -86,6 +86,7 @@ import { registerTriggerEntries } from "./module/lib/entries/triggerEntries.js";
 import { registerServiceEvents } from "./module/lib/entries/serviceEvents.js";
 import { registerRedirection } from "./module/lib/entries/redirection.js";
 import { rulesApi } from "./module/lib/entries/rules.js";
+import { registerMidiVocabulary } from "./module/lib/entries/midiVocabulary.js";
 import { loadVocabularies, registerVocabularySetting } from "./module/lib/entries/vocabulary.js";
 import { applyOverlayData, applyOverlayDataToWorld, registerOverlay, registerOverlayPack, registerOverlayPacks, registerOverlayPackSetting, registerWorldOverlays, saveAsOverlay, unregisterOverlayPack, watchOverlayAuthoring, watchOverlayData, watchOverlayPackMenu, automationReport } from "./module/lib/entries/overlays.js";
 import { definePresentersService } from "./module/services/presenters/service.js";
@@ -669,6 +670,7 @@ Hooks.once('init', async function () {
   defineTokenNamesService();
   registerMidiIssueContributors();
   registerMidiEntryActions();
+  registerMidiVocabulary();
   watchEntryHomes();
   registerOvertimeEntries();
   registerUseEvents();

@@ -11,8 +11,7 @@ import { unTimedExecuteAsGM } from "../../GMAction.js";
 import { addTally, tallyValues, type TallyRecord } from "./limits.js";
 import { currentKept, keepRecord, keepStamp, limitKey, limitStamp, selectGroups, spendStoredLimit, withinLimit, type CombatPosition, type KeptRecord, type StoredLimit } from "./limits.js";
 import type { Entry, EntryAction, EntryHome, EntryWho, FoundEntry } from "./types.js";
-import { MIDI_EVENTS } from "./eventVocabulary.js";
-import { MIDI_ACTION_SENTENCES } from "./actionSentences.js";
+import { loadedVocabularies, registerVocabulary } from "./vocabulary.js";
 import { addEconomy, entryConditionExtras } from "./conditionData.js";
 import { hasRules, itemOfEffect, matchesRole, ruleFor } from "./rules.js";
 import { askEntryChoice, conditionChoices, type ChoiceDeclaration, type ChoiceSubjects, type ChoiceValue } from "../choices.js";
@@ -1113,8 +1112,6 @@ async function chooseAsked<T extends { found: FoundEntry, conditionData?: Record
 /* midi's built-in actions (stage 1); the rest come with stage 2 */
 
 export function registerMidiEntryActions() {
-  describeEvents(MIDI_EVENTS);
-  describeActions(MIDI_ACTION_SENTENCES);
   registerAction("tally", tallyAction);
   registerEvent("turnStart", { label: "The bearer's turn starts" });
   registerEvent("turnEnd", { label: "The bearer's turn ends" });
@@ -1130,7 +1127,10 @@ export function registerMidiEntryActions() {
 }
 
 export const entriesApi = {
-  registerEvent, registerAction, collect: collectEntries, run: runEvent, state: entryState, toggles: listToggles, setToggle, editToggles,
+  registerEvent, registerAction,
+  /** A module's terms in one call: its events' and actions' words, its recipes, and its facts, triggers and verbs */
+  registerVocabulary, vocabularies: loadedVocabularies,
+  collect: collectEntries, run: runEvent, state: entryState, toggles: listToggles, setToggle, editToggles,
   events: () => events.entries().map(entry => entry.id),
   /** Every entry an item has, an overlay's included (`source`) */
   of: (item: Item.Implementation) => itemEntryViews(item),

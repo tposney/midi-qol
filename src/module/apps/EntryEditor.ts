@@ -1,6 +1,7 @@
 import { i18n, MODULE_ID } from "../../midi-qol.js";
 import { actionKeyOf, actionProblems, actionSchema, entryChecks, eventRecord, registeredActionKeys, registeredEvents, type ActionField } from "../lib/entries/engine.js";
 import { creatureLabel, creatureSentence, knownCreature } from "../lib/entries/creatureWords.js";
+import { addWorldTerm, askTermWords, termName } from "../lib/entries/vocabulary.js";
 import { describeRuleFor, itemOfEffect, matchesRole, ruleFor, unusedRuleFor } from "../lib/entries/rules.js";
 import type { Entry, EntryAction, EntryHome, EntryWho } from "../lib/entries/types.js";
 import { choiceName, conditionInWords, conditionPresets, entrySentence, triggerGroups } from "../lib/entries/sentences.js";
@@ -13,7 +14,7 @@ import { adoptOverlay, overlayModeOf, overlayNoteFor, overlaysOn, type OverlayMo
 import { mergeOverlay, type OverlayMarks } from "../lib/entries/overlayMerge.js";
 import { conditionText } from "../lib/entries/conditionVocabulary.js";
 import { behaviourItem, buildBehaviour, classify, namedActivity, type Launch, type OptionalBonusRoll, type Row, type UseNode } from "../lib/entries/behaviour.js";
-import { recognisedTrigger, activityCardContributor, addKindDefs, basicsFieldDefs, contributedActivityCard, effectPresetDefs, optionList, targetPresetDefs, type BasicsFieldDef, contributedEventText } from "../lib/entries/editorServices.js";
+import { recognisedTrigger, verbTerms, activityCardContributor, addKindDefs, basicsFieldDefs, contributedActivityCard, effectPresetDefs, optionList, targetPresetDefs, type BasicsFieldDef, contributedEventText } from "../lib/entries/editorServices.js";
 import { automationNotes } from "../lib/entries/automations.js";
 import { configOptions, type ConfigField } from "../lib/entries/config.js";
 import { effectAction, mainBranch, newEffectData, type NewEffect } from "../lib/entries/activityCard.js";
@@ -68,6 +69,7 @@ type Home = { document: EntryDocument, kind: EntryHome, label: string, runByArea
 type Draft = { entry: Entry, raw: { do: string, choose: string, json?: string }, problems: string[] };
 
 const NEAR = "near";
+const VERB_KIND = "verb:";
 /** Actions whose then / else run on their roll's result */
 const BRANCHING = new Set(["save", "check"]);
 /** A use's steps that come before its outcomes (the hit or miss, the saves' results): drawn above a card's branches */
@@ -514,6 +516,8 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
       setTrigger: EntryEditor.#onSetTrigger,
       closePicker: EntryEditor.#onClosePicker,
       pickTrigger: EntryEditor.#onPickTrigger,
+      nameTrigger: EntryEditor.#onNameTrigger,
+      nameActions: EntryEditor.#onNameActions,
       adoptOverlay: EntryEditor.#onAdoptOverlay,
       openItemOverlay: EntryEditor.#onOpenItemOverlay,
       showRecipes: EntryEditor.#onShowRecipes,
@@ -688,6 +692,8 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
       homeChoicesProblem: home.choicesProblem,
       ifPresets: conditionPresets(),
       paneWords: entry ? this.#paneWords(draft, home) : undefined,
+      canNameActions: !!game.user?.isGM && !!entry?.do?.length,
+      canNameTrigger: !!game.user?.isGM && typeof entry?.on === "string" && typeof (entry.who ?? "") === "string",
       paneOpen: { more: this.#paneOpen.has("more"),
         offered: this.#paneOpen.has("offered") || !!(entry?.offer || entry?.cost || entry?.limit || entry?.activity) },
       hasEntry: !!entry,
@@ -2195,7 +2201,9 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     // The For / To lists offer the entry's own choice by name
     const own = this.#choiceOf(draft);
     this.#cardsChoice = own && own.declaration.kind === "targets" && own.id ? { id: own.id, name: own.name } : undefined;
-    const kinds = registeredActionKeys().sort().map(key => ({ value: key, label: actionSchema(key).label }));
+    // A vocabulary's verbs after midi's kinds: choosing one writes its actions in place
+    const kinds = [...registeredActionKeys().sort().map(key => ({ value: key, label: actionSchema(key).label })),
+      ...verbTerms().map(verb => ({ value: `${VERB_KIND}${verb.id}`, label: verb.label }))];
     const cards: object[] = [];
     const walk = (actions: EntryAction[], prefix: string | undefined, depth: number, branch?: string) => {
       actions.forEach((action, i) => {
@@ -2336,6 +2344,11 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
       const key = actionKeyOf(action);
       const kind = data[`act.${path}.kind`];
       // A new kind: a fresh action of that kind (its condition and label kept)
+      if (typeof kind === "string" && kind.startsWith(VERB_KIND)) {
+        const verb = verbTerms().find(v => v.id === kind.slice(VERB_KIND.length));
+        if (verb) at.list.splice(at.index, 1, ...verb.make());
+        continue;
+      }
       if (typeof kind === "string" && kind && kind !== key) {
         const initial = actionSchema(kind).schema?.initial;
         at.list[at.index] = { ...(action.if ? { if: action.if as string } : {}), ...(action.label ? { label: action.label } : {}), [kind]: initial === undefined ? "" : foundry.utils.deepClone(initial) };
@@ -2792,6 +2805,29 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
   }
 
   /** The pane's "change" on its trigger: the open entry's picker, the pane left open */
+  /** The row's trigger, who and condition named: a trigger in the world's vocabulary (the row reads by it from then on) */
+  static async #onNameTrigger(this: EntryEditor) {
+    const draft = this.#drafts[this.#selected];
+    const entry = draft ? this.#entryForSave(draft) : undefined;
+    if (!entry || typeof entry.on !== "string") return;
+    const words = await askTermWords(i18n("midi-qol.ItemView.Pane.NameThisTitle"), i18n("midi-qol.ItemView.Pane.NameThisHint"));
+    if (!words) return;
+    await addWorldTerm({ trigger: { id: `world.${termName(words)}`, when: words, of: entry.on,
+      ...(typeof entry.who === "string" ? { who: entry.who } : {}), ...(entry.if ? { if: entry.if } : {}) } });
+    this.render();
+  }
+
+  /** What the row does, named: a verb in the world's vocabulary (these actions as they are; the row reads by it) */
+  static async #onNameActions(this: EntryEditor) {
+    const draft = this.#drafts[this.#selected];
+    const actions = draft ? this.#entryForSave(draft).do : undefined;
+    if (!actions?.length) return;
+    const words = await askTermWords(i18n("midi-qol.ItemView.Pane.NameActionsTitle"), i18n("midi-qol.ItemView.Pane.NameActionsHint"));
+    if (!words) return;
+    await addWorldTerm({ verb: { id: `world.${termName(words)}`, label: words, do: foundry.utils.deepClone(actions) } });
+    this.render();
+  }
+
   static #onPickTrigger(this: EntryEditor) {
     this.#picker = this.#picker === this.#selected ? undefined : this.#selected;
     this.render();

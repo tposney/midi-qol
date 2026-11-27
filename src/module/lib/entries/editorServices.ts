@@ -1,5 +1,6 @@
 import { defineService, entries, register, reportServiceProblem } from "../../api/services.js";
 import type { Entry, EntryAction, EntryHome } from "./types.js";
+import type { ActionWords } from "./engine.js";
 import type { SentenceContext, TriggerGroup } from "./sentences.js";
 import type { Recipe } from "./recipes.js";
 import { MIDI_EFFECT_PRESETS } from "./effectPresets.js";
@@ -35,11 +36,22 @@ export interface EntryWordingContributor {
   action?(action: EntryAction, key: string | undefined, context: SentenceContext): string | undefined;
   /** An event in words; `subject` is who it happens to, already worded ("the bearer", "this activity") */
   event?(eventId: string, subject: string, home: EntryHome): string | undefined;
+  /** Verbs: named runs of actions (a vocabulary's), offered where an action is chosen and read back by name */
+  verbs?(): readonly VerbTerm[];
   /** Condition phrases: known shapes of condition, worded, with places to fill */
   conditions?(): readonly ConditionPhraseDef[];
 }
 /** An entry's trigger read as a named term: its words, its step lead-in, and what of the entry's condition it doesn't say */
 export interface RecognisedTrigger { label: string, step?: string, rest: string }
+export interface VerbTerm {
+  id: string;
+  /** In the list of what an action can be */
+  label: string;
+  /** Its actions, with its places at their defaults */
+  make(): EntryAction[];
+  /** The actions from `at` on read as this verb: its words and how many actions it says */
+  read(actions: readonly EntryAction[], at: number, words: ActionWords): { text: string, count: number } | undefined;
+}
 export interface EntryTriggersContributor {
   groups(home: EntryHome, registered: readonly string[]): readonly TriggerGroup[];
   /** A term that says the entry's event, who and part of its condition at once (a vocabulary's trigger) */
@@ -171,6 +183,10 @@ export function conditionPhraseDefs(): ConditionPhraseDef[] {
   const key = defs.map(d => `${d.id}\u0000${d.pattern}\u0000${d.label}`).join("\u0001");
   if (phraseDefs?.key !== key) phraseDefs = { key, defs };
   return phraseDefs.defs;
+}
+
+export function verbTerms(): VerbTerm[] {
+  return ask<EntryWordingContributor, readonly VerbTerm[]>("entryWording", p => p.verbs?.()).flatMap(a => [...a.result]);
 }
 
 export function recognisedTrigger(entry: Entry, home: EntryHome): RecognisedTrigger | undefined {

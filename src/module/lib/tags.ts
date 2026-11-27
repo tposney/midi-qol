@@ -35,6 +35,8 @@ export interface TagDefinition {
   /** Needs a target */
   perTarget?: boolean;
   compute: (context: TagContext) => TagValue;
+  /** Its value from condition data alone, where there is no use (a vocabulary's fact) */
+  fromData?: (data: Record<string, unknown>) => TagValue;
 }
 
 interface RegisteredTag extends TagDefinition { name: string, source: string }
@@ -100,6 +102,19 @@ export function tagsView(workflow: Workflow, target?: TokenDocument.Implementati
     let node = view;
     for (const part of parts.slice(0, -1)) node = (node[part] ??= {}) as Record<string, unknown>;
     Object.defineProperty(node, parts.at(-1)!, { get: () => tagValue(workflow, name, target, data), enumerable: true, configurable: true });
+  }
+  return view;
+}
+
+/** The tags that need no use, for a condition read outside one */
+export function dataTagsView(data: Record<string, unknown>): Record<string, unknown> {
+  const view: Record<string, unknown> = {};
+  for (const [name, tag] of registry) {
+    if (!tag.fromData) continue;
+    const parts = name.split(".");
+    let node = view;
+    for (const part of parts.slice(0, -1)) node = (node[part] ??= {}) as Record<string, unknown>;
+    Object.defineProperty(node, parts.at(-1)!, { get: () => tag.fromData!(data), enumerable: true, configurable: true });
   }
   return view;
 }

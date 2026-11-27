@@ -23,10 +23,19 @@ describe("midi's event vocabulary", () => {
     expect(ids.filter(id => !lang[`midi-qol.Creature.${id}.sentence`])).toEqual([]);
   });
   it("the vocabulary files use the public route, not the editor's internals", () => {
-    for (const file of ["eventVocabulary", "actionSentences"]) {
+    for (const file of ["eventVocabulary", "actionSentences", "midiRecipes", "midiVocabulary"]) {
       const source = readFileSync(`src/module/lib/entries/${file}.ts`, "utf8");
       const imports = [...source.matchAll(/^import (type )?.* from "([^"]+)";$/gm)].filter(m => !m[1]).map(m => m[2]);
       expect(imports.filter(path => /sentences|apps\/|editorServices/.test(path))).toEqual([]);
+    }
+  });
+  it("midi registers what it says by the call a module uses", () => {
+    const own = readFileSync("src/module/lib/entries/midiVocabulary.ts", "utf8");
+    expect(own).toContain("registerVocabulary(\"midi-qol\"");
+    // No private route left: the engine and the sentence code never name midi's own vocabulary
+    for (const file of ["engine", "sentences", "recipes"]) {
+      const source = readFileSync(`src/module/lib/entries/${file}.ts`, "utf8");
+      expect(source).not.toMatch(/MIDI_EVENTS|MIDI_ACTION_SENTENCES|MIDI_RECIPES|eventVocabulary\.js|actionSentences\.js|midiRecipes\.js/);
     }
   });
 });

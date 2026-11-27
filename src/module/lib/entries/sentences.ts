@@ -2,7 +2,7 @@ import { ACTIVITY_REF } from "./activityActions.js";
 import { actionKeyOf, actionSchema, actionSentence, eventRecord, type ActionWords, type EventRecord } from "./engine.js";
 import { creatureForm, creatureSentence, knownCreature } from "./creatureWords.js";
 import type { Entry, EntryAction, EntryHome, EntryWho } from "./types.js";
-import { contributedActionText, contributedEventText, contributedTriggerGroups, recognisedTrigger } from "./editorServices.js";
+import { contributedActionText, contributedEventText, contributedTriggerGroups, recognisedTrigger, verbTerms } from "./editorServices.js";
 import { conditionText, readyMadeConditions } from "./conditionVocabulary.js";
 
 /*
@@ -159,11 +159,23 @@ export function actionText(action: EntryAction, context: SentenceContext): strin
 
 function actionLines(actions: EntryAction[], indent: number, path: string | undefined, context: SentenceContext, lead?: string): SentenceLine[] {
   const lines: SentenceLine[] = [];
+  const verbs = verbTerms();
+  let said = 0;
   actions.forEach((action, i) => {
+    if (i < said) return;
     const at = path === undefined ? `${i}` : `${path}_${i}`;
     const parts: SentencePart[] = [];
     if (i === 0 && lead) parts.push(text(lead));
     else if (i > 0) parts.push(text(say("AndThen")));
+    // A vocabulary's verb says a run of actions at once (the one saying most)
+    wordsContext = context;
+    const verb = verbs.map(v => v.read(actions, i, words)).filter(read => !!read).sort((a, b) => b.count - a.count)[0];
+    if (verb) {
+      said = i + verb.count;
+      parts.push({ text: verb.text, kind: "what", focus: `act.${at}.kind` });
+      lines.push({ indent, parts });
+      return;
+    }
     parts.push({ text: actionText(action, context), kind: "what", focus: `act.${at}.kind` });
     if (action.if) parts.push(text(say("If")), ...condition(action.if, `act.${at}.f.if`));
     lines.push({ indent, parts });

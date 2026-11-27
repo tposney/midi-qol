@@ -25,6 +25,33 @@
                 <div style="text-align: center">{{localize "midi-qol.TroubleShooter.Automation.NoOverlays"}}</div>
             {{/if}}
         </div>
+        <div class="midi-qol-box">
+            {{#if vocabulary.terms.length}}
+                <table>
+                    <th style="text-align: center" colspan="5">{{localize "midi-qol.TroubleShooter.Vocabulary.Title"}}</th>
+                    <tr>
+                        <th>{{localize "midi-qol.TroubleShooter.Vocabulary.Term"}}</th>
+                        <th>{{localize "midi-qol.TroubleShooter.Vocabulary.Words"}}</th>
+                        <th>{{localize "midi-qol.TroubleShooter.Vocabulary.Stands"}}</th>
+                        <th>{{localize "midi-qol.TroubleShooter.Automation.Source"}}</th>
+                        <th></th>
+                    </tr>
+                    {{#each vocabulary.terms as |term|}}
+                        <tr>
+                            <td>{{localize (concat "midi-qol.TroubleShooter.Vocabulary.Kind." term.kind)}}: {{term.id}}</td>
+                            <td>{{term.words}}</td>
+                            <td><code>{{term.stands}}</code></td>
+                            <td>{{term.from}}</td>
+                            <td>{{#if term.world}}{{#if ../vocabulary.canRemove}}<button type="button" data-action="removeTerm" data-kind="{{term.kind}}" data-id="{{term.id}}" data-tooltip="{{localize "midi-qol.TroubleShooter.Vocabulary.Remove"}}"><i class="fa-solid fa-trash"></i></button>{{/if}}{{/if}}</td>
+                        </tr>
+                    {{/each}}
+                </table>
+            {{else}}
+                <div style="text-align: center">{{localize "midi-qol.TroubleShooter.Vocabulary.None"}}</div>
+            {{/if}}
+            {{#each vocabulary.sources as |s|}}<div>{{localize "midi-qol.TroubleShooter.Vocabulary.Source" from=s.from events=s.events actions=s.actions recipes=s.recipes terms=s.terms}}</div>{{/each}}
+            {{#each vocabulary.problems as |p|}}<div><strong>{{p.from}}</strong>: {{p.problem}}</div>{{/each}}
+        </div>
         {{#each automation.actors as |actor|}}
             <div class="midi-qol-box">
                 <table>

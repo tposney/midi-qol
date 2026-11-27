@@ -10,6 +10,7 @@
   </fieldset>
 </div>
 <footer class="form-footer">
+  {{#if canName}}<button type="button" data-action="nameThis" data-tooltip="{{localize "midi-qol.ConditionBuilder.NameTip"}}"><i class="fa-solid fa-tag" inert></i> {{localize "midi-qol.ConditionBuilder.Name"}}</button>{{/if}}
   <button type="button" data-action="save"><i class="fa-solid fa-check" inert></i> {{localize "midi-qol.ConditionBuilder.Save"}}</button>
 </footer>
 </div>

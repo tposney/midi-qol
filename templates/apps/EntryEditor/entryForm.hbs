@@ -44,7 +44,7 @@
         {{else}}
         <div class="form-group {{#if only}}midi-qol-part-hidden{{/if}}"><label>{{localize "midi-qol.ItemView.Pane.Name"}}</label><input type="text" name="label" value="{{entry.label}}"></div>
         <h5 class="midi-qol-pane-section {{#if only}}midi-qol-part-hidden{{/if}}">{{localize "midi-qol.ItemView.Pane.When"}}</h5>
-        <div class="midi-qol-pane-words {{#if only}}midi-qol-part-hidden{{/if}}"><span>{{paneWords.when}}</span> <button type="button" data-action="pickTrigger"><i class="fa-solid fa-bolt"></i> {{localize "midi-qol.ItemView.Pane.Change"}}</button></div>
+        <div class="midi-qol-pane-words {{#if only}}midi-qol-part-hidden{{/if}}"><span>{{paneWords.when}}</span> <button type="button" data-action="pickTrigger"><i class="fa-solid fa-bolt"></i> {{localize "midi-qol.ItemView.Pane.Change"}}</button>{{#if canNameTrigger}} <button type="button" data-action="nameTrigger" data-tooltip="{{localize "midi-qol.ItemView.Pane.NameThisTip"}}"><i class="fa-solid fa-tag"></i> {{localize "midi-qol.ItemView.Pane.NameThis"}}</button>{{/if}}</div>
         <h5 class="midi-qol-pane-section {{#if only}}midi-qol-part-hidden{{/if}}">{{localize "midi-qol.ItemView.Pane.Who"}}</h5>
         <div class="form-group {{#if (and only (not (eq only "who")))}}midi-qol-part-hidden{{/if}}"><label class="midi-qol-pane-dup">{{localize "midi-qol.EntryEditor.Field.who"}}</label>
             <select name="who">{{#each who}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select></div>
@@ -129,6 +129,7 @@
             </div>
             {{/each}}
             <button type="button" data-action="addAction" class="{{#if only}}midi-qol-part-hidden{{/if}}"><i class="fa-solid fa-plus"></i> {{localize "midi-qol.EntryEditor.AddAction"}}</button>
+            {{#if canNameActions}}<button type="button" data-action="nameActions" class="{{#if only}}midi-qol-part-hidden{{/if}}" data-tooltip="{{localize "midi-qol.ItemView.Pane.NameActionsTip"}}"><i class="fa-solid fa-tag"></i> {{localize "midi-qol.ItemView.Pane.NameThis"}}</button>{{/if}}
             {{else}}
             <textarea name="do" rows="10" spellcheck="false">{{rawDo}}</textarea>
             {{/if}}
