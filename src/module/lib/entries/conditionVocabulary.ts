@@ -69,10 +69,6 @@ const rows = (): Row[] => [
   ["TargetSeen", "who", "target.isSeen"],
   ["TargetSeesYou", "who", "target.seesYou"],
   ["TargetWithinYou", "who", "target.distance <= {feet}", [number("feet", 5)]],
-  ["SubjectSelf", "reaction", "subject.isSelf"],
-  ["SubjectAlly", "reaction", "subject.isAlly"],
-  ["SubjectSeen", "reaction", "subject.canSee"],
-  ["SubjectWithin", "reaction", "subject.distance <= {feet}", [number("feet", 30)]],
 
   ["TargetType", "target", "target.raceOrType.includes('{type}')", [select("type", "creatureTypes")], { not: "TargetNotType" }],
   ["CreatureType", "target", "raceOrType.includes('{type}')", [select("type", "creatureTypes")]],

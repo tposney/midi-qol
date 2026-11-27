@@ -365,7 +365,7 @@ const prop = (detail: string, info: string, children?: Record<string, Completion
 const fn = (detail: string, info: string): Completion => ({ type: "function", detail, info });
 
 /**
- * What entries, reactions and tags add to a condition (lib/entries/conditionData.ts, lib/subjectReactions.ts), the tags
+ * What entries, reactions and tags add to a condition (lib/entries/conditionData.ts, lib/reactionReach.ts), the tags
  * from their registry so a module's are offered as soon as it registers them.
  */
 export function entryCompletions(): Record<string, Completion> {
@@ -387,9 +387,6 @@ export function entryCompletions(): Record<string, Completion> {
     self: prop("object", "The creature whose condition this is: a reactor, an effect's bearer; the source itself in a use's own condition", relations("it")),
     origin: prop("object", "The creature whose use applied the effect this condition is on", relations("it")),
     reaction: prop("string", "The reaction trigger being asked about: isHit, isAttacked, preAttack, isDamaged, isSave, isCast, isOpportunity…"),
-    subject: prop("object", "A reaction's trigger is about this creature (the one attacked, hit, saving or casting)", {
-      ...creature, isSelf: prop("boolean", "It is the reacting creature"), isAlly: prop("boolean", "Same disposition as the reacting creature"),
-      canSee: prop("boolean", "The reacting creature sees it"), distance: prop("number", "Feet from the reacting creature") }),
     use: prop("object", "The use the entry acts in", {
       workflow: prop("Workflow", "Its workflow"), activity: prop("Activity", "Its activity"), item: prop("Item", "Its item"), actor: prop("Actor", "Its user"),
       token: prop("TokenDocument", "Its user's token"), spellLevel: prop("number", "The level it is cast at"), targets: prop("TokenDocument[]", "Its targets"),

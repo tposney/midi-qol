@@ -273,6 +273,22 @@ const reactionTriggerField: BasicsFieldsContributor = {
   }
 };
 
+/** The basics chip's "for itself / for creatures within its reach" (a reaction's midiProperties.reactsFor, lib/reactionReach.ts) */
+const reactsForField: BasicsFieldsContributor = {
+  fields: activity => {
+    const a = activity as { activation?: { type?: string }, midiProperties?: { reactsFor?: string } };
+    if (a.activation?.type !== "reaction") return [];
+    const say = (key: string) => game.i18n?.localize(`midi-qol.ReactsFor.${key}`) ?? key;
+    return [{
+      id: "midi-qol.reactsFor", label: game.i18n?.localize("midi-qol.SHARED.FIELDS.midiProperties.reactsFor.label") ?? "Reacts for", type: "select",
+      options: [{ value: "self", label: say("self") }, { value: "reach", label: say("reach") }],
+      read: act => (act as typeof a).midiProperties?.reactsFor === "reach" ? "reach" : "self",
+      text: value => game.i18n?.format("midi-qol.ReactsFor.Text", { who: say(String(value || "self")) }),
+      update: value => ({ activity: { "midiProperties.reactsFor": value === "reach" ? "reach" : "self" } })
+    }];
+  }
+};
+
 /** midi's own contributors: dnd5e's lists and statuses, and the activity card for any type */
 export function registerMidiEditorContributors() {
   register("effectPresets", "midi-qol.effects", { presets: () => MIDI_EFFECT_PRESETS }, { label: "Midi-QOL: common effects" });
@@ -292,4 +308,5 @@ export function registerMidiEditorContributors() {
   }, { label: "Midi-QOL: dnd5e's lists" });
   register("activityCards", "midi-qol.activities", { types: ["*"], card: activityCard }, { label: "Midi-QOL: activities" });
   register("basicsFields", "midi-qol.reactionTrigger", reactionTriggerField, { label: "Midi-QOL: reaction triggers" });
+  register("basicsFields", "midi-qol.reactsFor", reactsForField, { label: "Midi-QOL: who a reaction reacts for" });
 }

@@ -2105,6 +2105,10 @@
           "label": "Target Confirmation",
           "hint": "Confirm targets before rolling"
         },
+        "reactsFor": {
+          "label": "Reacts for",
+          "hint": "Itself: its reaction is asked only about its own creature. Creatures within its reach: also when the trigger happens to another creature within its range (Counterspell, Protective Field); its condition's target is that creature."
+        },
         "autoTargetType": {
           "label": "AoE Target Type",
           "hint": "Midi will only target tokens of the specified type when using AoE templates"
@@ -4341,6 +4345,9 @@
   "midi-qol.EntryEditor.Activity.Basics.Trigger.isMoved": "it moves",
   "midi-qol.EntryEditor.Activity.Basics.Trigger.isOpportunity": "a creature leaves its reach",
   "midi-qol.EntryEditor.Activity.Basics.Trigger.isCast": "a creature within its range casts a spell",
+  "midi-qol.ReactsFor.self": "itself",
+  "midi-qol.ReactsFor.reach": "creatures within its reach",
+  "midi-qol.ReactsFor.Text": "for {who}",
   "midi-qol.BonusPrompt.Targets": "Targets (up to {max})",
   "midi-qol.BonusPrompt.Dice": "Dice to reroll (up to {max})",
   "midi-qol.DiceReroll.Title": "Reroll dice",
@@ -4403,13 +4410,6 @@
   "midi-qol.Sentence.Condition.Applies": "the use {applies|doesn't apply} {statuses}",
   "midi-qol.Sentence.Condition.UseReaction": "the use {is|is not} a reaction to: {trigger}",
   "midi-qol.Sentence.Condition.Trigger": "the trigger {is|is not}: {trigger}",
-  "midi-qol.Sentence.Condition.SubjectSelf": "that creature {is|is not} you",
-  "midi-qol.Sentence.Condition.SubjectSelfNot": "it happens to another creature",
-  "midi-qol.Sentence.Condition.SubjectAlly": "that creature {is|is not} your ally",
-  "midi-qol.Sentence.Condition.SubjectAllyNot": "that creature is not your ally",
-  "midi-qol.Sentence.Condition.SubjectSeen": "you {can|can't} see that creature",
-  "midi-qol.Sentence.Condition.SubjectSeenNot": "you can't see that creature",
-  "midi-qol.Sentence.Condition.SubjectWithin": "that creature {is|is not} within {feet} ft of you",
   "midi-qol.Sentence.Condition.CreatureType": "the creature {is|isn't} {type}",
   "midi-qol.Sentence.Condition.CreatureTypeNot": "the creature isn't {type}",
   "midi-qol.Sentence.Condition.CreatureTypes": "the creature {is|isn't} {types}",

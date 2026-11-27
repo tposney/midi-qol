@@ -5314,9 +5314,9 @@ export async function doReactions(targetRef: TokenOrDocument | string, triggerTo
 
     if (checkIncapacitated(target.actor, debugEnabled > 0, false)) return noResult;
     if (hasNoReactionsMarker(target.actor)) return noResult;
-    // Another creature's trigger (lib/subjectReactions.ts): its reactions about others only, no AC bonuses of its own
-    const subjectToken = options.subject instanceof TokenDocument ? options.subject : undefined;
-    const aboutOther = subjectToken && subjectToken !== target.document ? subjectToken : undefined;
+    // Another creature's trigger (lib/reactionReach.ts): its reactions about others only, no AC bonuses of its own
+    const aboutToken = options.about instanceof TokenDocument ? options.about : undefined;
+    const aboutOther = aboutToken && aboutToken !== target.document ? aboutToken : undefined;
     let player = playerFor(tokenFor(target));
     const usedReaction = hasUsedReaction(target.actor);
     if (getReactionSetting(player) === "none") return noResult;
@@ -5332,7 +5332,7 @@ export async function doReactions(targetRef: TokenOrDocument | string, triggerTo
       // The reactions service's contributors (midi's own: services/responses/provider.ts), each candidate once, only
       // those that could change the result
       reactionQuery = { workflow: options.workflow, target: target.document, actor: target.actor, triggerType, trigger: reactionTriggerLabelFor(triggerType), eventId: eventOfTrigger(triggerType), triggeringRoll, usedReaction, options,
-        ...(aboutOther ? { subject: aboutOther } : {}) };
+        ...(aboutOther ? { about: aboutOther } : {}) };
       const found = await collectResponses(reactionQuery);
       for (const { contributor, candidate } of found) {
         // Contract 2: an offer (not a whole activity) is shown in the same prompt and taken here
@@ -5389,7 +5389,7 @@ export async function doReactions(targetRef: TokenOrDocument | string, triggerTo
     const seen = attacker && attacker !== target ? canSee(target, attacker, { forceVision: true }) : true;
     const named = reveals({ subject: "attacker", user: player, caster: workflow?.actor ?? undefined, target: target.actor, seen });
     const itemName = named ? (options.item?.name ?? "unknown") : i18n("midi-qol.UnseenSource");
-    // About another creature (lib/subjectReactions.ts): it is named with what happens to it, and the reactor can react
+    // About another creature (lib/reactionReach.ts): it is named with what happens to it, and the reactor can react
     // (a cast's prompt already names the reactor)
     const aboutKey = `midi-qol.reactionAbout.${reactionTriggerLabelFor(triggerType)}`;
     const reactionFlavor = aboutOther && game.i18n?.has(aboutKey)
@@ -6263,7 +6263,8 @@ export async function evalReactionActivationCondition(workflow: Workflow, condit
 export async function evalActivationCondition(workflow: Workflow | undefined, condition: string | undefined | boolean, target?: TokenOrDocument, options: any = {}): Promise<boolean> {
   if (condition === undefined || condition === "" || condition === true) return true;
   if (condition === false) return false;
-  const conditionData = createConditionData({ workflow, target, actor: workflow?.actor, extraData: options?.extraData, item: options.item });
+  // options.self: the creature whose condition this is (a reactor), when it isn't the one using the activity
+  const conditionData = createConditionData({ workflow, target, actor: workflow?.actor, extraData: options?.extraData, item: options.item, ...(options.self ? { self: options.self } : {}) });
   options.errorReturn ??= true;
   const returnValue = await evalCondition(condition, conditionData, options);
   return returnValue;

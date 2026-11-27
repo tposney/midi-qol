@@ -6,7 +6,7 @@ import type { ResponseContributor } from "./service.js";
 import { TroubleShooter } from "../../apps/TroubleShooter.js";
 import { eventDataFor } from "../../lib/entries/responseEvents.js";
 import { allItemEntries } from "../../lib/entries/engine.js";
-import { readsSubject, subjectView, withinReach } from "../../lib/subjectReactions.js";
+import { reactsForOthers, withinReach } from "../../lib/reactionReach.js";
 
 /*
  * midi's own reaction contributor: the creature's items with a reaction activity it can use now (attuned, prepared,
@@ -20,11 +20,11 @@ function entryCostActivities(item: Item.Implementation): Set<string> {
 }
 
 export const midiItemReactions: ResponseContributor = {
-  // Reactions about another creature: those whose condition reads `subject`, within reach (lib/subjectReactions.ts)
+  // Reactions about another creature: those that react for creatures within their reach (lib/reactionReach.ts)
   aboutOthers: true,
-  async for({ target, usedReaction, triggerType, options, eventId, subject }) {
+  async for({ target, usedReaction, triggerType, options, eventId, about }) {
     if (!target.actor) return [];
-    const other = subject && subject !== target ? subject : undefined;
+    const other = about && about !== target ? about : undefined;
     const reactions: Activity[] = [];
     const maxLevel = maxCastLevel(target.actor);
     const items = target.actor.items;
@@ -97,14 +97,15 @@ export const midiItemReactions: ResponseContributor = {
           const canUse = await checked._prepareUsageUpdates(config, { returnErrors: true });
           if (canUse instanceof Array) continue; // insufficient uses available
           // Another creature's trigger: only a reaction about another creature that reaches it
-          if (other && !(readsSubject(reactionCondition) && withinReach(forwarded ?? activity, target, other))) continue;
+          if (other && !((reactsForOthers(activity) || reactsForOthers(forwarded)) && withinReach(forwarded ?? activity, target, other))) continue;
           // If no condition is specified, default to requiring isHit
           if (!reactionCondition) {
             reactionCondition = 'reaction === "isHit"';
           }
-          // The event and its event (M15 4f: attack total and AC, the save, the damage worked out) as entries see them
-          const returnvalue = await evalReactionActivationCondition(options.workflow, reactionCondition, target, { async: true,
-            extraData: { reaction: reactionTriggerLabelFor(triggerType), eventId, subject: subjectView(target, other),
+          // `self` the reacting creature, `target` the one the trigger is about; the event (M15 4f: attack total and AC,
+          // the save, the damage worked out) as entries see it
+          const returnvalue = await evalReactionActivationCondition(options.workflow, reactionCondition, other ?? target, { async: true, self: target,
+            extraData: { reaction: reactionTriggerLabelFor(triggerType), eventId,
               event: eventDataFor(options.workflow, other ?? target, eventId) ?? options?.event ?? {} } });
           if (debugEnabled > 0) warn(`for ${target.actor.name} ${theItem.name} using condition ${reactionCondition} condition ${returnvalue}`, options.workflow?.conditionData);
           if (!returnvalue) continue;

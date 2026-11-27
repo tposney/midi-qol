@@ -204,6 +204,7 @@ function midiTabContext(app: ActivitySheetApp, context) {
   context.midiStatusOptions = Object.fromEntries(CONFIG.statusEffects.map(status => [status.id, i18n(status.name ?? status.id)])
     .sort((a, b) => a[1].localeCompare(b[1], game.i18n?.lang)));
   context.specialDurationOptions = specialDurationChoices;
+  context.isReaction = app.activity.activation?.type === "reaction";
   context.ConfirmTargetOptions = Object.entries(confirmTargetOptions).map(([value, label]) => ({ value, label }));
   if (app.activity.forcedTargetConfirmation) {
     context.ConfirmTargetOptions = context.ConfirmTargetOptions.filter(o => o.value === app.activity.forcedTargetConfirmation);

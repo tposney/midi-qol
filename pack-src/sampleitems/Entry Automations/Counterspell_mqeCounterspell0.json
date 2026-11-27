@@ -129,7 +129,7 @@
           "requireIdentification": false,
           "requireMagic": false
         },
-        "useConditionText": "reaction === \"isCast\" && !subject.isSelf && subject.canSee && [...(item.properties ?? [])].some(p => [\"vocal\", \"somatic\", \"material\"].includes(p))",
+        "useConditionText": "reaction === \"isCast\" && !source.isSelf && source.isSeen && [...(item.properties ?? [])].some(p => [\"vocal\", \"somatic\", \"material\"].includes(p))",
         "useConditionReason": "",
         "effectConditionText": "",
         "otherActivityId": null,
@@ -164,6 +164,7 @@
           "forceRollDialog": "default",
           "forceDamageDialog": "default",
           "confirmTargets": "default",
+          "reactsFor": "reach",
           "autoTargetType": "any",
           "targetCondition": "",
           "autoTargetAction": "default",

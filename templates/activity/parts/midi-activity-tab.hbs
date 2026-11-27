@@ -6,6 +6,9 @@
     <fieldset>
       {{ formField fields.useConditionText value=source.useConditionText }}
       {{ formField fields.useConditionReason value=source.useConditionReason }}
+      {{#if isReaction}}
+        {{ formField fields.midiProperties.fields.reactsFor value=source.midiProperties.reactsFor localize=true }}
+      {{/if}}
       {{ formField fields.effectConditionText value=source.effectConditionText }}
       {{ formField fields.midiProperties.fields.chooseEffects value=source.midiProperties.chooseEffects input=@root.inputs.createCheckboxInput }}
       {{ formField fields.midiProperties.fields.toggleEffect value=source.midiProperties.toggleEffect input=@root.inputs.createCheckboxInput }}

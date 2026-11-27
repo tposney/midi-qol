@@ -58,6 +58,9 @@ function sharedFields(): Fields {
       forceRollDialog: new StringField({ name: "forceRollDialog", initial: "default" }),
       forceDamageDialog: new StringField({ name: "forceDamageDialog", initial: "default" }),
       confirmTargets: new StringField({ name: "confirmTargets", initial: "default", required: true, blank: false }),
+      // A reaction's creatures: its own (self), or also another within its reach (reach: Counterspell; lib/reactionReach.ts)
+      reactsFor: new StringField({ name: "reactsFor", initial: "self", required: true, blank: false,
+        choices: { self: "midi-qol.ReactsFor.self", reach: "midi-qol.ReactsFor.reach" } }),
       autoTargetType: new StringField({ name: "autoTargetType", initial: "any", required: true, blank: false }),
       // Which of the creatures an area (placed, or of its range) takes may be affected, and its region's rules: a condition about `target`
       targetCondition: new StringField({ name: "targetCondition", initial: "" }),

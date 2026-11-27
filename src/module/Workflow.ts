@@ -1,5 +1,5 @@
 import { tokenFor } from "./lib/tokenResolver.js";
-import { subjectReactors } from "./lib/subjectReactions.js";
+import { reactorsFor } from "./lib/reactionReach.js";
 import { activityTargetFilter } from "./lib/targetFilter.js";
 import { nearCandidates, pickNearTargets, resolveTriggerActivity, type ChainState, type NearDisposition, type TriggerSpec } from "./lib/chain.js";
 import { queryUser } from "./lib/midiQueries.js";
@@ -3091,16 +3091,16 @@ export class Workflow {
     const replaced = this.replacedPort("askReactions");
     const askOf = (reactor: TokenOrDocument | string, reactorOptions: any) => (replaced ?? doReactions)(reactor, triggerTokenUuid, triggeringRoll, triggerType, reactorOptions) as Promise<ReactionResult>;
     // The trigger's creature's own reactions (unless `ownReactions: false`: a creature casting), then the others' about
-    // it (lib/subjectReactions.ts: Protective Field, Counterspell)
+    // it (lib/reactionReach.ts: Protective Field, Counterspell)
     const ask = async (): Promise<ReactionResult> => {
       const own: ReactionResult = options.ownReactions === false ? {} : await askOf(target, options);
-      const subject = tokenFor(target);
-      if (subject && !this.aborted) {
+      const about = tokenFor(target);
+      if (about && !this.aborted) {
         const { reactionTicket: _ticket, failedSaveBonus: _bonus, ownReactions: _own, ...others } = options;
-        for (const reactor of subjectReactors(subject)) {
+        for (const reactor of reactorsFor(about)) {
           if (this.aborted) break;
-          try { await askOf(reactor, { ...others, subject }); }
-          catch (err) { console.warn(`midi-qol | ${triggerType} reactions of ${reactor.name} about ${subject.name}`, err); }
+          try { await askOf(reactor, { ...others, about }); }
+          catch (err) { console.warn(`midi-qol | ${triggerType} reactions of ${reactor.name} about ${about.name}`, err); }
         }
       }
       return own;

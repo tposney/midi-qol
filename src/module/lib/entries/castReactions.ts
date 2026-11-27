@@ -8,8 +8,8 @@ import { i18nFormat } from "../../../midi-qol.js";
  * Reacting to a spell being cast (Counterspell):
  * - after the preamble of a spell's casting (its slot spent, nothing rolled; lib/useCause.ts isCasting: not a leap, a
  *   chain's arc, an effect's tick or an area's turn use), the reaction step "reactioncast" asks the creatures with a
- *   reaction about another creature (its condition reads `reaction === "isCast"` and `subject`, the caster)
- *   within that activity's reach of the caster (lib/subjectReactions.ts, as for every trigger), the caster as its
+ *   reaction for creatures within its reach (its condition reads `reaction === "isCast"`; `source` and `target`
+ *   are the caster) within that activity's reach of the caster (lib/reactionReach.ts, as for every trigger), the caster as its
  *   target; the reaction's use knows the use it answers (as every reaction's: doReactions sets
  *   workflowOptions.reactionTrigger, triggeringWorkflowId and triggeringUserId);
  * - `{ fails: "triggering" | "use" }`: that use (or, with "use", the event's own use) fails: it goes no further (no
@@ -23,7 +23,7 @@ import { i18nFormat } from "../../../midi-qol.js";
 export const REACTION_CAST = "reactioncast";
 const FAIL_USE_QUERY = "failUse";
 
-/** After a spell's preamble: the creatures with an isCast reaction about it (its condition reads `subject`, the caster) within its reach */
+/** After a spell's preamble: the creatures with an isCast reaction for creatures within its reach that reaches it */
 export async function offerCastReactions(workflow: Workflow): Promise<void> {
   const caster = workflow.token?.document ?? (workflow.token as unknown as TokenDocument.Implementation | undefined);
   if (!caster?.uuid || !caster.parent) return;
