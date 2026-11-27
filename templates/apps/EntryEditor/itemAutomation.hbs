@@ -32,7 +32,7 @@
     {{/inline}}
     {{#with view}}
     {{#each settings}}<div class="midi-qol-item-automation-line">{{localize label}}: <strong>{{shown}}</strong></div>{{/each}}
-    {{#each choices}}<div class="midi-qol-item-automation-line">{{this}}</div>{{/each}}
+    {{#each choices}}<div class="midi-qol-item-automation-line">{{localize "midi-qol.ItemView.FirstChoose"}} {{this}}</div>{{/each}}
     {{#each automations}}<div class="midi-qol-item-automation-line"><i class="fa-solid fa-code"></i> {{title}}: {{#each when}}{{this}}{{#unless @last}}; {{/unless}}{{/each}}</div>{{/each}}
     {{#each sections}}
     <div class="midi-qol-item-automation-home" data-section="{{id}}">

@@ -9,9 +9,9 @@
         </span>
         {{else}}
         <input type="text" class="midi-qol-condition-code" name="{{name}}" value="{{source}}" spellcheck="false" placeholder="{{localize "midi-qol.ConditionBuilder.CodeRow"}}">
-        <button type="button" class="unbutton control-button" data-action="editCode" data-path="{{path}}" data-tooltip="{{localize "midi-qol.ConditionBuilder.EditCode"}}"><i class="fa-solid fa-code" inert></i></button>
+        <button type="button" class="unbutton control-button" data-action="editCode" data-path="{{path}}" data-tooltip="{{localize "midi-qol.EntryEditor.EditCondition"}}"><i class="fa-solid fa-code" inert></i></button>
         {{/if}}
-        <button type="button" class="unbutton control-button midi-qol-condition-remove" data-action="removeRow" data-path="{{path}}" data-tooltip="{{localize "midi-qol.ConditionBuilder.Remove"}}"><i class="fa-solid fa-xmark" inert></i></button>
+        <button type="button" class="unbutton control-button midi-qol-condition-remove" data-action="removeRow" data-path="{{path}}" data-tooltip="{{localize "midi-qol.EntryEditor.Remove"}}"><i class="fa-solid fa-xmark" inert></i></button>
     </div>
     {{/each}}
     <div class="midi-qol-condition-add">

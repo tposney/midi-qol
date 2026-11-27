@@ -9,6 +9,7 @@ import { choiceName, conditionInWords, conditionPresets, entrySentence, triggerG
 import { recipe, recipesFor } from "../lib/entries/recipes.js";
 import { activityOvertimeEntries, overtimeEntries } from "../lib/entries/overtime.js";
 import { ACTIVITY_REF } from "../lib/entries/activityActions.js";
+import { rowsOf, locateAction, CUSTOM, APPLIED, TEXT_TYPES, isPlain, isPrimitive, shownValue, parsedValue, getByPath, deleteByPath, setByPath, optionLabel, onlyPart, chipFields, chipField, cardFieldName, type TableRowData, type FieldOption } from "./entryEditorFields.js";
 import { ConditionEditor } from "./ConditionEditor.js";
 import { ConditionBuilder } from "./ConditionBuilder.js";
 import { overlayReach, adoptOverlay, overlayModeOf, overlayNoteFor, overlaysOn, type OverlayMode, overlayBase, overlaySummary, setOverlayChange, setOverlayOpener, workingItem, writeOverlayFrom, type OverlaySummary } from "../lib/entries/overlays.js";
@@ -80,111 +81,7 @@ const BEFORE_OUTCOMES = new Set(["use.configure", "use.targeted", "use.attack", 
 const CONDITION_FIELD: ActionField = { path: "if", label: "midi-qol.EntryEditor.Field.if", type: "condition" };
 /** Events that mean something only on an effect (its ending, its origin's turn) */
 
-type TableRowData = { range?: number[], label?: string, do?: EntryAction[] } & Record<string, unknown>;
-/** A table action's rows (its inline rows; none for a world table) */
-function rowsOf(action: unknown): TableRowData[] | undefined {
-  const rows = getByPath(action, "table.rows");
-  return Array.isArray(rows) ? rows as TableRowData[] : undefined;
-}
-
-/** An action by its card path (`0`, `0_then_1`, a table row's `0_row2_1`): the list it is in and its index */
-function locateAction(root: EntryAction[], path: string): { list: EntryAction[], index: number } | undefined {
-  const parts = path.split("_");
-  let list = root;
-  let index = Number(parts[0]);
-  for (let i = 1; i < parts.length; i += 2) {
-    const row = /^row(\d+)$/.exec(parts[i]);
-    const nested = row ? rowsOf(list[index])?.[Number(row[1])]?.do : (list[index] as Record<string, unknown> | undefined)?.[parts[i]];
-    if (!Array.isArray(nested)) return undefined;
-    list = nested as EntryAction[];
-    index = Number(parts[i + 1]);
-  }
-  return Number.isInteger(index) && list[index] !== undefined ? { list, index } : undefined;
-}
 const WHO_CHOICES = ["", "this", "self", "origin", NEAR];
-
-/** A select's value for a stored value none of its options is; an effectRef's "everything this item applied" */
-const CUSTOM = "__custom__";
-const APPLIED = "__applied__";
-/** Field types whose widget is a text box: a value they can't show is its JSON there */
-const TEXT_TYPES = new Set<ActionField["type"]>(["string", "formula", "condition", "number", "list", "pairs"]);
-const isPlain = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
-const isPrimitive = (v: unknown) => ["string", "number", "boolean"].includes(typeof v);
-type FieldOption = { value: string, label: string };
-
-/** How a stored value shows in its field's widget: the widget's value; `custom` when the widget can't show it */
-function shownValue(field: ActionField, value: unknown, options: readonly FieldOption[] = []): { text: string | boolean, custom: boolean } {
-  const plain = (text: string | boolean) => ({ text, custom: false });
-  const custom = () => ({ text: TEXT_TYPES.has(field.type) ? JSON.stringify(value) : CUSTOM, custom: true });
-  if (value === undefined || value === null) return plain(field.type === "boolean" ? false : "");
-  switch (field.type) {
-    case "boolean": return plain(!!value);
-    case "number": return typeof value === "number" ? plain(String(value)) : custom();
-    case "list": return [value].flat().every(isPrimitive) ? plain([value].flat().join(", ")) : custom();
-    case "pairs": return isPlain(value) && Object.values(value).every(isPrimitive)
-      ? plain(Object.entries(value).map(([k, v]) => `${k}: ${v}`).join(", ")) : custom();
-    case "tristate": return typeof value === "boolean" ? plain(String(value)) : custom();
-    case "effectRef":
-      if (isPlain(value) && "origin" in value) return plain(APPLIED);
-      return typeof value === "string" && options.some(o => o.value === value) ? plain(value) : custom();
-    case "select":
-    case "activity":
-      return typeof value === "string" && (value === "" || options.some(o => o.value === value)) ? plain(value) : custom();
-    default: return typeof value === "string" || typeof value === "number" ? plain(String(value)) : custom();
-  }
-}
-
-/** A widget's text read back as the field's value (undefined: nothing) */
-function parsedValue(field: ActionField, text: string, wasCustom: boolean): unknown {
-  // "+1" stays text: a signed number adds, a plain one sets (state)
-  const numeric = (v: string): unknown => field.numeric && Number.isNumeric(v) && !/^[+-]/.test(v.trim()) ? Number(v) : v;
-  if (wasCustom && TEXT_TYPES.has(field.type)) {
-    try { return JSON.parse(text); } catch { /* typed over: read as the field's own kind */ }
-  }
-  switch (field.type) {
-    case "number": return text.trim() === "" || Number.isNaN(Number(text)) ? undefined : Number(text);
-    case "list": return text.split(",").map(v => v.trim()).filter(Boolean);
-    case "pairs": {
-      const pairs: Record<string, unknown> = {};
-      for (const part of text.split(",")) {
-        const at = part.indexOf(":");
-        const name = at > 0 ? part.slice(0, at).trim() : "";
-        if (name) pairs[name] = numeric(part.slice(at + 1).trim());
-      }
-      return pairs;
-    }
-    case "tristate": return text === "true" ? true : text === "false" ? false : undefined;
-    case "effectRef": return text === APPLIED ? { origin: "this item" } : text || undefined;
-    default: return text === "" ? undefined : numeric(text);
-  }
-}
-
-/** A value by path; undefined through anything that isn't an object (a `cover` level has no `ignore`) */
-function getByPath(target: unknown, path: string): unknown {
-  let at = target;
-  for (const part of path.split(".")) {
-    if (!isPlain(at)) return undefined;
-    at = at[part];
-  }
-  return at;
-}
-
-function deleteByPath(target: Record<string, unknown>, path: string) {
-  const parts = path.split(".");
-  const parent = parts.length > 1 ? getByPath(target, parts.slice(0, -1).join(".")) : target;
-  if (isPlain(parent)) delete parent[parts.at(-1)!];
-}
-
-/** Sets a value by path, making an object of anything on the way that isn't one (a `cover` level given an `ignore`) */
-function setByPath(target: Record<string, unknown>, path: string, value: unknown) {
-  const parts = path.split(".");
-  let at = target;
-  for (const part of parts.slice(0, -1)) {
-    if (!isPlain(at[part])) at[part] = {};
-    at = at[part] as Record<string, unknown>;
-  }
-  at[parts.at(-1)!] = value;
-}
 
 /** An effect's changes as stored, and where (dnd5e 6 / Foundry 14: system.changes; before: changes) */
 function changesOf(effect: ActiveEffect.Implementation): { rows: Record<string, unknown>[], path: string, stored: string } {
@@ -210,57 +107,6 @@ export function effectSummary(document: unknown): { statuses: string, changes: s
   const lasting = effect._source.duration as { value?: number | null, rounds?: number | null, seconds?: number | null, turns?: number | null } | undefined;
   const duration = lasting?.value || lasting?.rounds || lasting?.seconds || lasting?.turns ? effect.duration?.label ?? "" : "";
   return statuses || changes.length || duration ? { statuses, changes, duration } : undefined;
-}
-
-/** A listed value's words: the field's own (Entries.Option.<path>.<value>), else shared (Entries.Option.<value>), else the value */
-function optionLabel(path: string, value: string): string {
-  for (const key of [`midi-qol.Entries.Option.${path}.${value}`, `midi-qol.Entries.Option.${value}`]) if (game.i18n?.has(key)) return i18n(key);
-  return ["by", "to", "for"].includes(path) && knownCreature(value) ? creatureSentence(value) : value;
-}
-
-/** The part of an entry a sentence chip edits: who, its condition, its choice, or one action (by its card's path) */
-function onlyPart(focus: string): string | undefined {
-  if (["who", "if", "choose"].includes(focus)) return focus;
-  const action = /^act\.([^.]+)\./.exec(focus);
-  return action ? `action:${action[1]}` : undefined;
-}
-
-/** Of a card's fields, the ones a chip edits (its data-field): what its in-place editor shows */
-function chipFields(fields: Record<string, unknown>, field: string): Record<string, unknown> {
-  if ("contributed" in fields) return { contributed: fields.contributed };
-  // What happens to the target: the roll, and that roll's own fields
-  if (field === "roll") return { roll: fields.roll, save: fields.save, check: fields.check };
-  if (field === "target") return { target: fields.target };
-  if (field === "newEffect") return { newEffect: fields.newEffect };
-  if (field === "area") return { area: fields.area };
-  if (field === "basics") return { basics: fields.basics };
-  if (field === "weapon") return { weapon: fields.weapon };
-  if (field === "trigger") return { trigger: fields.trigger };
-  if (field.startsWith("onuse.")) return { onUse: fields.onUse };
-  if (field.startsWith("area.")) return { areaGroup: fields.areaGroup };
-  if (field === "save") return { save: fields.save };
-  if (field === "dc") return fields.save ? { save: fields.save } : { check: fields.check };
-  if (field === "check") return { check: fields.check };
-  if (field === "healing") return { healing: fields.healing };
-  const part = /^part\.(\d+)$/.exec(field);
-  if (part) {
-    const row = (fields.parts as { i: number }[] | undefined)?.find(p => p.i === Number(part[1]));
-    return row ? { parts: [row] } : { empty: true };
-  }
-  const effect = /^effect\.(.+)$/.exec(field);
-  if (effect) {
-    const row = (fields.effects as { id: string }[] | undefined)?.find(e => e.id === effect[1]);
-    return row ? { effects: [{ ...row, removable: true }] } : { empty: true };
-  }
-  return { empty: true };
-}
-
-/** The card field a built-in part edits (its chip's data-field) */
-function cardFieldName(part: string): string {
-  if (part.startsWith("part.")) return `card.${part}.formula`;
-  if (part.startsWith("effect.")) return `card.${part}`;
-  const named: Record<string, string> = { trigger: "trigger.activity", target: "target.preset", roll: "rollKind", save: "saveAbility", check: "checkAbility", dc: "dcCalculation", healing: "healing.formula" };
-  return `card.${named[part] ?? part}`;
 }
 
 /** Whether the user may edit a document's entries: GMs; its owners when the world allows players */
@@ -787,7 +633,9 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
       try { choices = h.choices ? JSON.parse(h.choices) : []; } catch { /* shown as a problem in the form */ }
       return {
         home: at, label: h.label, single: this.#homes.length === 1, effect: kind === "effect", notice: this.#ruleNotice(h), ruleSentences: this.#ruleSentences(h, activities),
-        choices: (Array.isArray(choices) ? choices : []).map(c => game.i18n?.format("midi-qol.EntryEditor.ChoiceLine", { label: c.label ?? c.id ?? "?", kind: c.kind ?? "?" }) ?? ""),
+        // What the use asks first: its name and what kind of thing is chosen
+        choices: (Array.isArray(choices) ? choices : []).map(c => game.i18n?.format("midi-qol.EntryEditor.ChoiceLine", { label: c.label ?? c.id ?? "?",
+          kind: c.kind && game.i18n?.has(`midi-qol.EntryEditor.ChoiceKind.${c.kind}`) ? i18n(`midi-qol.EntryEditor.ChoiceKind.${c.kind}`) : c.kind ?? "?" }) ?? ""),
         recipes: this.#recipes === at ? recipesFor(kind).map(r => ({ id: r.id, home: at, label: i18n(`midi-qol.Recipe.${r.id}.Label`), hint: i18n(`midi-qol.Recipe.${r.id}.Hint`) })) : undefined,
         card: h.card ? this.#cardContext(h, at) : undefined,
         effectSummary: h.kind === "effect" ? effectSummary(h.document) : undefined,
@@ -884,7 +732,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     };
     type LaunchContext = { lead: string, name: string, note: string, block?: BlockContext };
     type RowContext = typeof homes[number]["sentences"][number] & { rowKind: string, replaces: boolean, launches: LaunchContext[], mark?: string };
-    type BlockContext = Record<string, unknown> & { rows: RowContext[], launches: LaunchContext[], mark?: string, changed?: { text: string }[], card?: { stepsBefore?: RowContext[], stepsAfter?: RowContext[] } };
+    type BlockContext = Record<string, unknown> & { rows: RowContext[], launches: LaunchContext[], mark?: string, changed?: { text: string }[], card?: Record<string, unknown> & { stepsBefore?: RowContext[], stepsAfter?: RowContext[] } };
     // An overlay drawn as the item it makes: what it added and changed
     const marks = this.#overlay?.marks;
     // Added: what the base doesn't have (so what is added while editing is marked before it is saved)
@@ -896,7 +744,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
       effect: (id: string) => !!baseStored && !baseStored.effects.some(f => f.id === id) };
     const summaryRows = (this.#overlay?.summary?.groups ?? []).flatMap(group => group.rows);
     const shown = (value: unknown): string => value === undefined || value === null || value === "" ? "—" : typeof value === "boolean" ? i18n(value ? "Yes" : "No") : typeof value === "object" ? JSON.stringify(value) : String(value);
-    const changedIn = (homeId: string) => (marks?.changes ?? []).filter(c => c.home === homeId).map(c => {
+    const changedIn = (homeId: string, skip?: ReadonlySet<string>) => (marks?.changes ?? []).filter(c => c.home === homeId && !skip?.has(c.key)).map(c => {
       const row = summaryRows.find(r => r.key === c.key);
       const read = (value: unknown) => row?.condition && typeof value === "string" && value ? conditionText(value).text : shown(value);
       return { text: say("Changed", { field: row?.label ?? c.path, base: read(c.base), value: read(c.value) }) };
@@ -949,9 +797,29 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
         mark: added.entry(`${r.source.home}:${r.source.homeId ?? ""}:${r.source.entryId}`) ? "added" : undefined };
     };
     const rows = (list: Row[]) => list.flatMap(r => row(r) ?? []);
+    const editableOverlay = this.#overlayEditable();
+    /** An overlay's changed fields on the chips that show them: the base's value, and whether the change can be taken back there */
+    const onChips = (homeId: string, card: { when?: { field?: string }[], branches?: { builtIn: { field?: string }[] }[], targeting?: unknown, basics?: unknown, then?: unknown, region?: unknown } | undefined) => {
+      const chips: Record<string, { was: string, index?: number, revert: boolean }> = {};
+      const keys = new Set<string>();
+      if (!card) return { chips, keys };
+      const drawn = new Set<string>([...(card.when ?? []).map(c => c.field ?? ""), ...(card.branches ?? []).flatMap(b => b.builtIn.map(c => c.field ?? "")),
+        ...(card.targeting ? ["target"] : []), ...(card.basics ? ["basics"] : []), ...(card.then ? ["trigger"] : []), ...(card.region ? ["area"] : [])]);
+      for (const c of (marks?.changes ?? []).filter(change => change.home === homeId)) {
+        const field = chipField(c.path);
+        if (!field || !drawn.has(field)) continue;
+        const row = summaryRows.find(r => r.key === c.key);
+        const was = row?.condition && typeof c.base === "string" && c.base ? conditionText(c.base).text : shown(c.base);
+        // Several fields behind one chip: their base values together, taken back from the list of changes
+        chips[field] = chips[field] ? { was: `${chips[field].was}, ${was}`, revert: false } : { was, index: row?.index, revert: editableOverlay && row?.index !== undefined };
+        keys.add(c.key);
+      }
+      return { chips, keys };
+    };
     function use(node: UseNode, nested = false): BlockContext {
       const at = homeAt("activity", node.activityId);
       const home = homes[at];
+      const chipChanges = onChips(node.activityId, home?.card);
       const activity = activityOf(node.activityId);
       const reaction = activity?.activation === "reaction";
       const read = reaction && activity?.condition ? conditionText(activity.condition) : undefined;
@@ -961,7 +829,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
       const shownValue = (e: Enchanted) => /(ConditionText|[cC]ondition)$/.test(e.path) && typeof e.value === "string" && e.value ? conditionText(e.value).text
         : e.value === "true" || e.value === "false" ? i18n(e.value === "true" ? "Yes" : "No") : String(e.value ?? "");
       return {
-        home: at, nested, label: nameOf(node.activityId), changed: changedIn(node.activityId),
+        home: at, nested, label: nameOf(node.activityId), changed: changedIn(node.activityId, chipChanges.keys),
         mark: added.activity(node.activityId) ? "added" : undefined,
         note: [...(runByArea(at) ? [say("RunByArea")] : []), ...(nested ? [say("OnlyFromHere")] : [])].join(" · "),
         cost: activation ? i18n(config.activityActivationTypes?.[activation]?.label ?? activation) : "",
@@ -970,7 +838,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
         // What an overlay's marker sets on this activity (the trigger is said on its own line)
         enchanted: set.filter(e => e.path !== "useConditionText").map(e => ({ text: say("SetField", { name: e.by, field: fieldLabel(node.activityId, e.path), value: shownValue(e) }) })),
         // With a card, the steps go inside it: what comes before the roll above its outcomes, the rest below them
-        card: home?.card ? { ...home.card, stepsBefore: rows(node.steps.filter(r => BEFORE_OUTCOMES.has(r.step ?? ""))), stepsAfter: rows(node.steps.filter(r => !BEFORE_OUTCOMES.has(r.step ?? ""))) } : undefined,
+        card: home?.card ? { ...home.card, changedChips: chipChanges.chips, stepsBefore: rows(node.steps.filter(r => BEFORE_OUTCOMES.has(r.step ?? ""))), stepsAfter: rows(node.steps.filter(r => !BEFORE_OUTCOMES.has(r.step ?? ""))) } : undefined,
         choices: home?.choices, automations: home?.automations, recipes: home?.recipes, canAdd: at >= 0,
         rows: home?.card ? [] : rows(node.steps), launches: node.launches.map(launch)
       };
@@ -1024,8 +892,9 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
         const card = block.card ? { ...block.card, stepsBefore: (block.card.stepsBefore ?? []).filter(keepRow), stepsAfter: (block.card.stepsAfter ?? []).filter(keepRow) } : undefined;
         const steps = (card?.stepsBefore?.length ?? 0) + (card?.stepsAfter?.length ?? 0);
         if (block.mark === "added") return block;
-        if (!rows.length && !launches.length && !steps && !block.changed?.length) return undefined;
-        return { ...block, rows, launches, card: steps ? card : undefined, lines: [], effectSummary: undefined, automations: [], choices: [], canAdd: false };
+        const onChips = Object.keys((block.card?.changedChips as object | undefined) ?? {}).length;
+        if (!rows.length && !launches.length && !steps && !block.changed?.length && !onChips) return undefined;
+        return { ...block, rows, launches, card: steps || onChips ? card : undefined, lines: [], effectSummary: undefined, automations: [], choices: [], canAdd: false };
       };
       for (const s of sections) { s.blocks = s.blocks.flatMap(block => prune(block) ?? []); s.rows = s.rows.filter(keepRow); }
     }
@@ -2315,7 +2184,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     if ((field.path === "for" || field.path === "to") && typeof field.options !== "function") {
       const listed = field.type === "select" && Array.isArray(field.options) ? field.options as string[] : ["", "target", "self", "source"];
       const own = this.#cardsChoice;
-      return [...listed.map(v => ({ value: v, label: knownCreature(v || "default") ? creatureLabel(v || "default") : optionLabel(field.path, v) })),
+      return [...listed.map(v => ({ value: v, label: !v ? i18n("midi-qol.EntryEditor.Default") : knownCreature(v) ? creatureLabel(v) : optionLabel(field.path, v) })),
         ...(own ? [{ value: own.id, label: creatureLabel("choice", { name: own.name }) }] : [])];
     }
     switch (field.type) {

@@ -107,7 +107,7 @@ export class ConditionBuilder extends HandlebarsApplicationMixin(ApplicationV2) 
 
   #groupContext(group: ConditionGroup, path: string, depth: number): Record<string, unknown> {
     return {
-      path, joiner: group.kind, joinLabel: say(group.kind === "all" ? "And" : "Or"), canGroup: depth < MAX_DEPTH,
+      path, joiner: group.kind, joinLabel: game.i18n?.localize(`midi-qol.Sentence.${group.kind === "all" ? "And" : "Or"}`) ?? group.kind, canGroup: depth < MAX_DEPTH,
       rows: group.parts.map((part, index) => {
         const at = path ? `${path}.${index}` : String(index);
         const base = { path: at, first: index === 0 };

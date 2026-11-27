@@ -62,7 +62,7 @@ export const MIDI_ACTION_SENTENCES: Readonly<Record<string, ActionSentence>> = {
   transfer: sentence(a => {
     const t = part(a.transfer);
     const amount = t.amount === undefined || t.amount === "all" ? say("Action.transfer.all") : t.amount === "half" ? say("Action.transfer.half") : friendlyFormula(t.amount);
-    return say(t.keep ? "Action.transfer.copy" : "Action.transfer.move", { amount, to: say(`Action.transfer.to.${has(`Action.transfer.to.${t.to}`) ? t.to : "origin"}`) });
+    return say(t.keep ? "Action.transfer.copy" : "Action.transfer.move", { amount, to: has(`Action.transfer.to.${t.to}`) ? say(`Action.transfer.to.${t.to}`) : target(t.to === "bearer" ? "bearer" : "origin", "origin") });
   }),
   retarget: sentence(a => {
     const r = typeof a.retarget === "string" ? { to: a.retarget } : part(a.retarget);
@@ -132,7 +132,7 @@ export const MIDI_ACTION_SENTENCES: Readonly<Record<string, ActionSentence>> = {
     return say("Action.roll", { formula: friendlyFormula(a.roll), name: String(a.as ?? "roll") });
   }),
   tally: sentence(a => {
-    return say("Action.tally", { n: friendlyFormula(a.add ?? 1), name: String(a.tally), per: say(`Action.tallyPer.${a.per === "round" ? "round" : "turn"}`) });
+    return say("Action.tally", { n: friendlyFormula(a.add ?? 1), name: String(a.tally), per: say(`Per.${a.per === "round" ? "round" : "turn"}`) });
   }),
   grantAttacks: sentence(a => {
     const g = part(a.grantAttacks);

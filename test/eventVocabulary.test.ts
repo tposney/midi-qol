@@ -19,7 +19,7 @@ describe("midi's event vocabulary", () => {
     expect(bare).toEqual([]);
   });
   it("the creatures a sentence names have a sentence form", () => {
-    const ids = ["this", "owner", "bearer", "origin", "near", "target", "attacker", "event.actor", "event.creature", "anyone", "choice"];
+    const ids = ["this", "owner", "bearer", "origin", "near", "target", "source", "event.creature", "anyone", "choice"];
     expect(ids.filter(id => !lang[`midi-qol.Creature.${id}.sentence`])).toEqual([]);
   });
   it("the vocabulary files use the public route, not the editor's internals", () => {

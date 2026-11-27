@@ -1,7 +1,7 @@
 <div class="midi-qol-activity-card">
     <div class="midi-qol-entry-line midi-qol-activity-when">
         <span>{{#if runByArea}}{{localize "midi-qol.EntryEditor.Activity.WhenRunByArea"}}{{else}}{{localize "midi-qol.EntryEditor.Activity.When"}}{{/if}}</span>
-        {{#each when}}<button type="button" class="midi-qol-entry-chip builtin" data-action="editActivity" data-home="{{home}}" data-field="{{field}}" data-place="when">{{text}}</button> {{/each}}
+        {{#each when}}<button type="button" class="midi-qol-entry-chip builtin" data-action="editActivity" data-home="{{home}}" data-field="{{field}}" data-place="when">{{text}}</button>{{#with (lookup ../changedChips field)}}<span class="midi-qol-view-was" data-tooltip="{{localize "midi-qol.ItemView.WasTip"}}"><s>{{was}}</s>{{#if revert}} <button type="button" class="midi-qol-entry-edit" data-action="overlayRemoveChange" data-index="{{index}}" data-tooltip="{{localize "midi-qol.Overlay.Part.Remove"}}" aria-label="{{localize "midi-qol.Overlay.Part.Remove"}}"><i class="fa-solid fa-rotate-left"></i></button>{{/if}}</span>{{/with}} {{/each}}
         <span class="midi-qol-entry-views-gap"></span>
         <button type="button" class="midi-qol-activity-sheet" data-action="openActivitySheet" data-home="{{home}}" data-tooltip="{{localize "midi-qol.EntryEditor.Activity.Sheet"}}" aria-label="{{localize "midi-qol.EntryEditor.Activity.Sheet"}}"><i class="fa-solid fa-up-right-from-square"></i></button>
     </div>
@@ -16,7 +16,7 @@
     {{/if}}
     {{#if targeting}}
     <div class="midi-qol-entry-line midi-qol-activity-target"><span>{{localize "midi-qol.EntryEditor.Activity.Targets"}}</span>
-        <button type="button" class="midi-qol-entry-chip builtin" data-action="editActivity" data-home="{{home}}" data-field="target" data-place="target">{{targeting.text}}</button></div>
+        <button type="button" class="midi-qol-entry-chip builtin" data-action="editActivity" data-home="{{home}}" data-field="target" data-place="target">{{targeting.text}}</button>{{#with (lookup changedChips "target")}}<span class="midi-qol-view-was" data-tooltip="{{localize "midi-qol.ItemView.WasTip"}}"><s>{{was}}</s>{{#if revert}} <button type="button" class="midi-qol-entry-edit" data-action="overlayRemoveChange" data-index="{{index}}" data-tooltip="{{localize "midi-qol.Overlay.Part.Remove"}}" aria-label="{{localize "midi-qol.Overlay.Part.Remove"}}"><i class="fa-solid fa-rotate-left"></i></button>{{/if}}</span>{{/with}}</div>
     {{#if (eq popover.place "target")}}
     <div class="midi-qol-card-popover">
         {{#with popover.fields}}{{> "modules/midi-qol/templates/apps/EntryEditor/cardFields.hbs"}}{{/with}}
@@ -27,7 +27,7 @@
     </div>
     {{/if}}
     {{/if}}
-    {{#if basics}}<div class="midi-qol-activity-basics"><button type="button" class="midi-qol-entry-chip builtin" data-action="editActivity" data-home="{{home}}" data-field="basics" data-place="basics">{{basics}}</button></div>{{/if}}
+    {{#if basics}}<div class="midi-qol-activity-basics"><button type="button" class="midi-qol-entry-chip builtin" data-action="editActivity" data-home="{{home}}" data-field="basics" data-place="basics">{{basics}}</button>{{#with (lookup changedChips "basics")}}<span class="midi-qol-view-was" data-tooltip="{{localize "midi-qol.ItemView.WasTip"}}"><s>{{was}}</s>{{#if revert}} <button type="button" class="midi-qol-entry-edit" data-action="overlayRemoveChange" data-index="{{index}}" data-tooltip="{{localize "midi-qol.Overlay.Part.Remove"}}" aria-label="{{localize "midi-qol.Overlay.Part.Remove"}}"><i class="fa-solid fa-rotate-left"></i></button>{{/if}}</span>{{/with}}</div>{{/if}}
     {{#if (eq popover.place "basics")}}
     <div class="midi-qol-card-popover">
         {{#with popover.fields}}{{> "modules/midi-qol/templates/apps/EntryEditor/cardFields.hbs"}}{{/with}}
@@ -39,7 +39,7 @@
     {{#if midi}}<div class="midi-qol-activity-basics hint">{{localize "midi-qol.EntryEditor.Activity.Midi"}} {{midi}}</div>{{/if}}
     {{#if region}}
     <div class="midi-qol-activity-region">
-        <div class="midi-qol-activity-region-line"><button type="button" class="midi-qol-entry-chip builtin" data-action="editActivity" data-home="{{region.home}}" data-field="area" data-place="area">{{region.text}}</button>
+        <div class="midi-qol-activity-region-line"><button type="button" class="midi-qol-entry-chip builtin" data-action="editActivity" data-home="{{region.home}}" data-field="area" data-place="area">{{region.text}}</button>{{#with (lookup changedChips "area")}}<span class="midi-qol-view-was" data-tooltip="{{localize "midi-qol.ItemView.WasTip"}}"><s>{{was}}</s>{{#if revert}} <button type="button" class="midi-qol-entry-edit" data-action="overlayRemoveChange" data-index="{{index}}" data-tooltip="{{localize "midi-qol.Overlay.Part.Remove"}}" aria-label="{{localize "midi-qol.Overlay.Part.Remove"}}"><i class="fa-solid fa-rotate-left"></i></button>{{/if}}</span>{{/with}}
             <button type="button" class="midi-qol-branch-add" data-action="addAreaGroup" data-home="{{region.home}}" data-tooltip="{{localize "midi-qol.EntryEditor.Activity.Area.add"}}" aria-label="{{localize "midi-qol.EntryEditor.Activity.Area.add"}}"><i class="fa-solid fa-plus"></i></button></div>
         <ul>
             {{#each region.groups}}<li><button type="button" class="midi-qol-entry-chip builtin" data-action="editActivity" data-home="{{home}}" data-field="area.{{index}}" data-place="area">{{text}}</button></li>{{/each}}
@@ -61,7 +61,7 @@
     <div class="midi-qol-activity-branch" data-branch="{{branch}}">
         <div class="midi-qol-entry-line midi-qol-activity-branch-line">
             <span class="midi-qol-branch-what"><strong>{{label}}</strong>
-            {{#each builtIn}}<button type="button" class="midi-qol-entry-chip builtin" data-action="editActivity" data-home="{{home}}" data-field="{{field}}" data-place="{{../branch}}">{{text}}</button>{{#unless @last}}, {{/unless}}{{/each}}
+            {{#each builtIn}}<button type="button" class="midi-qol-entry-chip builtin" data-action="editActivity" data-home="{{home}}" data-field="{{field}}" data-place="{{../branch}}">{{text}}</button>{{#with (lookup ../../changedChips field)}}<span class="midi-qol-view-was" data-tooltip="{{localize "midi-qol.ItemView.WasTip"}}"><s>{{was}}</s>{{#if revert}} <button type="button" class="midi-qol-entry-edit" data-action="overlayRemoveChange" data-index="{{index}}" data-tooltip="{{localize "midi-qol.Overlay.Part.Remove"}}" aria-label="{{localize "midi-qol.Overlay.Part.Remove"}}"><i class="fa-solid fa-rotate-left"></i></button>{{/if}}</span>{{/with}}{{#unless @last}}, {{/unless}}{{/each}}
             {{#if nothing}}<span class="hint">{{localize "midi-qol.EntryEditor.Activity.Nothing"}}</span>{{/if}}</span>
             <span class="midi-qol-branch-buttons"><button type="button" class="midi-qol-branch-add" data-action="editActivity" data-home="{{home}}" data-field="newEffect" data-place="{{branch}}" data-tooltip="{{localize "midi-qol.EntryEditor.Activity.AddEffect"}}" aria-label="{{localize "midi-qol.EntryEditor.Activity.AddEffect"}}"><i class="fa-solid fa-wand-sparkles"></i></button>
             <button type="button" class="midi-qol-branch-add midi-qol-branch-add-action" data-action="addToBranch" data-home="{{home}}" data-branch="{{branch}}" data-tooltip="{{localize "midi-qol.EntryEditor.Activity.Add"}}" aria-label="{{localize "midi-qol.EntryEditor.Activity.Add"}}"><i class="fa-solid fa-plus"></i></button></span>
@@ -112,7 +112,7 @@
     </div>
     {{/if}}
     {{#if then}}
-    <div class="midi-qol-activity-macro"><i class="fa-solid fa-link"></i> <button type="button" class="midi-qol-entry-chip builtin" data-action="editActivity" data-home="{{then.home}}" data-field="trigger" data-place="then">{{then.text}}</button></div>
+    <div class="midi-qol-activity-macro"><i class="fa-solid fa-link"></i> <button type="button" class="midi-qol-entry-chip builtin" data-action="editActivity" data-home="{{then.home}}" data-field="trigger" data-place="then">{{then.text}}</button>{{#with (lookup changedChips "trigger")}}<span class="midi-qol-view-was" data-tooltip="{{localize "midi-qol.ItemView.WasTip"}}"><s>{{was}}</s>{{#if revert}} <button type="button" class="midi-qol-entry-edit" data-action="overlayRemoveChange" data-index="{{index}}" data-tooltip="{{localize "midi-qol.Overlay.Part.Remove"}}" aria-label="{{localize "midi-qol.Overlay.Part.Remove"}}"><i class="fa-solid fa-rotate-left"></i></button>{{/if}}</span>{{/with}}</div>
     {{else if canTrigger}}
     <button type="button" class="midi-qol-onuse-add" data-action="addTrigger" data-home="{{home}}"><i class="fa-solid fa-link"></i> {{localize "midi-qol.EntryEditor.Activity.Then.add"}}</button>
     {{/if}}

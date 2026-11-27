@@ -5,7 +5,7 @@
             <div class="midi-qol-home-choice">
                 <div class="form-group"><label>{{localize "midi-qol.EntryEditor.Choice.kind"}}</label><div class="form-fields"><select name="hc.{{i}}.kind">{{#each kinds}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select>
                     <button type="button" class="midi-qol-branch-add" data-action="removeHomeChoice" data-index="{{i}}" data-tooltip="{{localize "midi-qol.EntryEditor.Remove"}}"><i class="fa-solid fa-trash"></i></button></div></div>
-                <div class="form-group"><label>{{localize "midi-qol.EntryEditor.Choice.label"}}</label><div class="form-fields"><input type="text" name="hc.{{i}}.label" value="{{label}}">
+                <div class="form-group"><label>{{localize "midi-qol.EntryEditor.Field.label"}}</label><div class="form-fields"><input type="text" name="hc.{{i}}.label" value="{{label}}">
                     <input type="text" name="hc.{{i}}.id" value="{{id}}" class="midi-qol-home-choice-id" data-tooltip="{{localize "midi-qol.EntryEditor.Choice.idHint"}}"></div></div>
                 {{#if isOption}}{{#unless source}}<div class="form-group"><label>{{localize "midi-qol.EntryEditor.Choice.options"}}</label><div class="form-fields"><input type="text" name="hc.{{i}}.options" value="{{options}}"></div></div>{{/unless}}{{/if}}
                 <div class="form-group"><label>{{localize "midi-qol.EntryEditor.Choice.howMany"}}</label><div class="form-fields">

@@ -5,7 +5,7 @@
     {{#if mark}}<div class="midi-qol-view-mark">{{localize "midi-qol.ItemView.Added"}}</div>{{/if}}
     {{#each changed}}<div class="midi-qol-entry-line midi-qol-view-changed">{{text}}</div>{{/each}}
     {{#each enchanted}}<div class="midi-qol-entry-line midi-qol-view-set"><i class="fa-solid fa-layer-group"></i> {{text}}</div>{{/each}}
-    {{#each choices}}<div class="midi-qol-entry-choice-line">{{this}}</div>{{/each}}
+    {{#each choices}}<div class="midi-qol-entry-line midi-qol-entry-choice-line"><span class="midi-qol-view-lab">{{localize "midi-qol.ItemView.FirstChoose"}}</span> <span>{{this}}</span></div>{{/each}}
     {{#each lines}}<div class="midi-qol-entry-line"><span class="midi-qol-view-lab">{{lab}}</span> <span>{{text}}</span></div>{{/each}}
     {{#with effectSummary}}<div class="midi-qol-entry-effect-summary"><button type="button" class="midi-qol-entry-edit" data-action="editEffect" data-home="{{../home}}" data-tooltip="{{localize "midi-qol.EntryEditor.Effect.Edit"}}" aria-label="{{localize "midi-qol.EntryEditor.Effect.Edit"}}"><i class="fa-solid fa-pen"></i></button>{{#if statuses}}<div>{{localize "midi-qol.EntryEditor.Effect.Statuses"}} {{statuses}}</div>{{/if}}{{#each changes}}<div><code>{{this}}</code></div>{{/each}}{{#if duration}}<div class="hint">{{localize "midi-qol.EntryEditor.Effect.Lasts"}} {{duration}}</div>{{/if}}</div>{{/with}}
     {{> "modules/midi-qol/templates/apps/EntryEditor/automationNotes.hbs"}}

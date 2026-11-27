@@ -4,7 +4,9 @@
  * entry watches, .use ("a use by the bearer"). One form missing reads as the other.
  */
 
-const key = (id: string, form: string) => `midi-qol.Creature.${id}.${form}`;
+/** The creature using the activity has one wording, whichever of its names an entry stores */
+const worded = (id: string) => id === "attacker" || id === "event.actor" ? "source" : id;
+const key = (id: string, form: string) => `midi-qol.Creature.${worded(id)}.${form}`;
 const has = (id: string, form: string) => !!game.i18n?.has(key(id, form));
 const word = (id: string, form: string, data: Record<string, unknown> = {}) => game.i18n?.format(key(id, form), data as Record<string, string>) ?? id;
 
