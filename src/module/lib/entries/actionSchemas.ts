@@ -45,7 +45,7 @@ export function registerMidiActionSchemas() {
     initial: { count: 2, filter: "unarmed" } });
   setActionSchema("damage", { fields: [
     { path: "damage", label: "midi-qol.Entries.Field.formula", type: "formula" },
-    { path: "type", label: "DND5E.DamageType", type: "select", options: { list: "damageTypes" } },
+    { path: "type", label: "DND5E.DamageType", type: "select", options: { list: "damageTypes" }, choice: "damageType" },
     TO(["target", "self", "event.creature"]), LABEL], initial: "1d6" });
   setActionSchema("heal", { fields: [
     { path: "heal", label: "midi-qol.Entries.Field.formula", type: "formula" },
@@ -84,6 +84,14 @@ export function registerMidiActionSchemas() {
   setActionSchema("fails", { fields: [
     { path: "fails", label: "midi-qol.Entries.Field.fails", type: "select", options: ["triggering", "use"] },
     { path: "for", label: "midi-qol.Entries.Field.failsFor", type: "multiselect", options: ["targets", "self"] }], initial: "triggering" });
+  setActionSchema("ask", { fields: [
+    { path: "ask.id", label: "midi-qol.EntryEditor.Choice.idHint", type: "string" },
+    { path: "ask.label", label: "midi-qol.Entries.Field.label", type: "string" },
+    { path: "ask.options", label: "midi-qol.EntryEditor.Choice.options", type: "list" }], initial: { id: "choice", options: [] } });
+  setActionSchema("enchant", { fields: [
+    { path: "enchant", label: "midi-qol.Entries.Field.enchantItem", type: "string" },
+    { path: "effect", label: "midi-qol.Entries.Field.enchantEffect", type: "string" },
+    { path: "remove", label: "midi-qol.Entries.Field.enchantRemove", type: "boolean" }], initial: "" });
   setActionSchema("abort", { fields: [{ path: "abort", label: "midi-qol.Entries.Field.reason", type: "string" }] });
   setActionSchema("retarget", { fields: [
     { path: "retarget.to", label: "midi-qol.Entries.Field.to", type: "select", options: ["self", "bearer", "choose", "none"] },
@@ -92,7 +100,7 @@ export function registerMidiActionSchemas() {
     { path: "transfer.to", label: "midi-qol.Entries.Field.to", type: "select", options: ["origin", "bearer", "pool"] },
     { path: "transfer.amount", label: "midi-qol.Entries.Field.amount", type: "string" },
     { path: "transfer.keep", label: "midi-qol.Entries.Field.keep", type: "boolean" },
-    { path: "transfer.type", label: "DND5E.DamageType", type: "select", options: { list: "damageTypes", include: ["none"] } }, LABEL], initial: { to: "origin" } });
+    { path: "transfer.type", label: "DND5E.DamageType", type: "select", options: { list: "damageTypes", include: ["none"] }, choice: "damageType" }, LABEL], initial: { to: "origin" } });
   const BY: ActionField = { path: "by", label: "midi-qol.Entries.Field.by", type: "select", options: ["", "attacker", "bearer"] };
   setActionSchema("save", { fields: [
     { path: "save", label: "midi-qol.Entries.Field.save", type: "rollSpec" }, BY,
@@ -153,6 +161,15 @@ export function registerMidiActionSchemas() {
     { path: "change.school", label: "midi-qol.Entries.Field.school", type: "select", options: { list: "spellSchools" } },
     { path: "change.spellLevel", label: "midi-qol.Entries.Field.spellLevel", type: "formula" },
     { path: "change.damageType.from", label: "midi-qol.Entries.Field.damageTypeFrom", type: "multiselect", options: { list: "damageTypes" } },
-    { path: "change.damageType.to", label: "midi-qol.Entries.Field.damageTypeTo", type: "select", options: { list: "damageTypes" } },
-    { path: "change.damageDie", label: "midi-qol.Entries.Field.damageDie", type: "number" }], initial: {} });
+    { path: "change.damageType.to", label: "midi-qol.Entries.Field.damageTypeTo", type: "select", options: { list: "damageTypes" }, choice: "damageType" },
+    { path: "change.damageDie", label: "midi-qol.Entries.Field.damageDie", type: "number" }], initial: {},
+    aspects: [
+      { path: "change.activation", label: "midi-qol.Entries.Aspect.activation", initial: "bonus" },
+      { path: "change.range", label: "midi-qol.Entries.Aspect.range", initial: "@value * 2" },
+      { path: "change.duration", label: "midi-qol.Entries.Aspect.duration", initial: "@value * 2" },
+      { path: "change.components", label: "midi-qol.Entries.Aspect.components", initial: "none" },
+      { path: "change.school", label: "midi-qol.Entries.Aspect.school", initial: "evo" },
+      { path: "change.spellLevel", label: "midi-qol.Entries.Aspect.spellLevel", initial: "+1" },
+      { path: "change.damageType", label: "midi-qol.Entries.Aspect.damageType", initial: { to: "force" } },
+      { path: "change.damageDie", label: "midi-qol.Entries.Aspect.damageDie", initial: 12 }] });
 }

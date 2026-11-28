@@ -1,4 +1,4 @@
-import { i18n, MODULE_ID } from "../../midi-qol.js";
+import { i18n, MODULE_ID, specialDurationChoices } from "../../midi-qol.js";
 import type { ActionField } from "../lib/entries/engine.js";
 import type { Entry, EntryHome } from "../lib/entries/types.js";
 import type { OverlaySummary } from "../lib/entries/overlays.js";
@@ -44,7 +44,7 @@ export type Home = { document: EntryDocument, kind: EntryHome, label: string,
   /** The item's automation settings: the owner's values and the fields (JSON) as edited, and as read */
   settings?: { values: Record<string, unknown>, stored: string, spec: string, specStored: string, problem?: string },
   /** An effect's changes as edited (key, type, value; their other fields kept), where they are stored, and as read */
-  changes?: { rows: Record<string, unknown>[], path: string, stored: string } };
+  changes?: { rows: Record<string, unknown>[], path: string, stored: string, ends: string[], endsStored: string } };
 
 export type Draft = { entry: Entry, raw: { do: string, choose: string, json?: string }, problems: string[] };
 
@@ -66,16 +66,32 @@ export const CONDITION_FIELD: ActionField = { path: "if", label: "midi-qol.Entry
 export const WHO_CHOICES = ["", "this", "self", "origin", NEAR];
 
 /** An effect's changes as stored, and where (dnd5e 6 / Foundry 14: system.changes; before: changes) */
-export function changesOf(effect: ActiveEffect.Implementation): { rows: Record<string, unknown>[], path: string, stored: string } {
+export function changesOf(effect: ActiveEffect.Implementation): { rows: Record<string, unknown>[], path: string, stored: string, ends: string[], endsStored: string } {
   const source = effect._source as { system?: { changes?: unknown[] }, changes?: unknown[] };
   const path = Array.isArray(source.system?.changes) ? "system.changes" : "changes";
   const rows = foundry.utils.deepClone((path === "system.changes" ? source.system!.changes : source.changes) ?? []) as Record<string, unknown>[];
-  return { rows, path, stored: JSON.stringify(rows) };
+  // What else ends it: DAE's special durations
+  const ends = [...((effect._source.flags as { dae?: { specialDuration?: string[] } } | undefined)?.dae?.specialDuration ?? [])];
+  return { rows, path, stored: JSON.stringify(rows), ends, endsStored: JSON.stringify(ends) };
 }
 
 export const CHANGE_MODES: Record<string, string> = { "0": "custom", "1": "×", "2": "+", "3": "≤", "4": "≥", "5": "=", custom: "custom", multiply: "×", add: "+", downgrade: "≤", upgrade: "≥", override: "=" };
 
 /** What an effect does while it lasts: its statuses, its changes, how long */
+/** A change's key as the system labels its field (an item's for an enchantment or an item's effect, else an actor's), else the key */
+export function changeLabel(effect: ActiveEffect.Implementation, key: string): string {
+  const path = key.replace(/^system\./, "");
+  if (path === key) return key;
+  type Model = { schema?: { getField(path: string): { label?: string } | undefined } };
+  const onItem = (effect.type as string) === "enchantment";
+  const models = Object.values((onItem ? CONFIG.Item.dataModels : CONFIG.Actor.dataModels) as unknown as Record<string, Model>);
+  for (const model of models) {
+    const label = model.schema?.getField(path)?.label;
+    if (label) return i18n(label);
+  }
+  return path;
+}
+
 export function effectSummary(document: unknown): { statuses: string, changes: string[], duration: string } | undefined {
   if (!(document instanceof ActiveEffect)) return undefined;
   const effect = document as ActiveEffect.Implementation & { system?: { changes?: unknown[] }, duration?: { label?: string } };
@@ -84,10 +100,13 @@ export function effectSummary(document: unknown): { statuses: string, changes: s
     return status?.name ? i18n(status.name) : id;
   }).join(", ");
   const raw = (effect.system?.changes ?? (effect as { changes?: unknown[] }).changes ?? []) as { key?: string, mode?: number, type?: string, value?: unknown }[];
-  const changes = raw.filter(c => c.key).map(c => `${c.key!.replace(/^system\./, "")} ${CHANGE_MODES[String(c.type ?? c.mode ?? "2")] ?? ""} ${String(c.value ?? "")}`.replace(/\s+/g, " ").trim());
+  const changes = raw.filter(c => c.key).map(c => `${changeLabel(effect, c.key!)} ${CHANGE_MODES[String(c.type ?? c.mode ?? "2")] ?? ""} ${String(c.value ?? "")}`.replace(/\s+/g, " ").trim());
   // Only an effect that has a duration says how long ("None" says nothing)
   const lasting = effect._source.duration as { value?: number | null, rounds?: number | null, seconds?: number | null, turns?: number | null } | undefined;
-  const duration = lasting?.value || lasting?.rounds || lasting?.seconds || lasting?.turns ? effect.duration?.label ?? "" : "";
+  // With what else ends it (DAE's special durations, by their labels)
+  const special = ((effect.flags as { dae?: { specialDuration?: string[] } }).dae?.specialDuration ?? []).map(id => specialDurationChoices[id] ?? id);
+  const duration = [lasting?.value || lasting?.rounds || lasting?.seconds || lasting?.turns ? effect.duration?.label ?? "" : "",
+    ...(special.length ? [i18n("midi-qol.EntryEditor.Effect.Until").replace("{what}", special.join(", "))] : [])].filter(Boolean).join(", ");
   return statuses || changes.length || duration ? { statuses, changes, duration } : undefined;
 }
 
@@ -138,7 +157,9 @@ export class EditorState {
   /** Sentence view: the part of the open entry a chip opened (who, if, choose, action:<path>); the rest is hidden */
   only: string | undefined;
   /** The pane's closed-by-default sections the user has opened */
-  paneOpen = new Set<string>();
+  /** Optional fields chosen from an "Add an option" list and not yet filled in, of the entry in the pane */
+  revealed = new Set<string>();
+  revealedFor: Draft | undefined;
   /** The activity home whose card's fields are open */
   cardOpen: number | undefined;
   /** Which of them: a chip's field shown in place, under the line it is on ("all": the whole block) */
@@ -166,7 +187,7 @@ export class EditorState {
   get drafts(): Draft[] { return this.homes[this.at].drafts; }
 
   /** The entry's own choice of targets while its action cards are built (For / To can name it) */
-  cardsChoice: { id: string, name: string } | undefined;
+  cardsChoice: { id: string, name: string, kind: string } | undefined;
 
   /** The sheet's header edits: name, image, description */
   sheetEdits: { name?: string, img?: string, description?: string } = {};

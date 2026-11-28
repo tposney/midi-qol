@@ -1,5 +1,5 @@
 import { i18n, MODULE_ID } from "../../midi-qol.js";
-import { actionSchema, entryChecks, eventRecord, registeredEvents } from "../lib/entries/engine.js";
+import { actionSchema, applyingActivity, entryChecks, eventRecord, registeredEvents } from "../lib/entries/engine.js";
 import { storedWhoName } from "../lib/entries/names.js";
 import { describeRuleFor, itemOfEffect, matchesRole, ruleFor, unusedRuleFor } from "../lib/entries/rules.js";
 import type { Entry, EntryHome } from "../lib/entries/types.js";
@@ -92,6 +92,7 @@ export function sentences(ed: EditorState) {
       // What the use asks first: its name and what kind of thing is chosen
       choices: (Array.isArray(choices) ? choices : []).map(c => game.i18n?.format("midi-qol.EntryEditor.ChoiceLine", { label: c.label ?? c.id ?? "?",
         kind: c.kind && game.i18n?.has(`midi-qol.EntryEditor.ChoiceKind.${c.kind}`) ? i18n(`midi-qol.EntryEditor.ChoiceKind.${c.kind}`) : c.kind ?? "?" }) ?? ""),
+      recipesOpen: ed.recipes === at,
       recipes: ed.recipes === at ? recipesFor(kind).map(r => ({ id: r.id, home: at, label: i18n(`midi-qol.Recipe.${r.id}.Label`), hint: i18n(`midi-qol.Recipe.${r.id}.Hint`) })) : undefined,
       card: h.card ? cardContext(ed, h, at) : undefined,
       effectSummary: h.kind === "effect" ? effectSummary(h.document) : undefined,
@@ -138,14 +139,16 @@ export function viewContext(ed: EditorState) {
 
 export function behaviourContext(ed: EditorState, homes: ReturnType<typeof sentences>) {
   const root = ed.root;
-  if (!root) return undefined;
+  // An effect that is no item's (on an actor): drawn as an item of that one effect, so it reads as any effect does
+  const lone = !root && ed.document instanceof ActiveEffect ? ed.document as ActiveEffect.Implementation : undefined;
+  if (!root && !lone) return undefined;
   // Each home's rows by entry id (a model row names its home and entry)
   const rowsById = homes.map(home => new Map(home.sentences.map(sentence => [sentence.id, sentence])));
   const say = (key: string, data: Record<string, string> = {}) => game.i18n?.format(`midi-qol.ItemView.${key}`, data) ?? key;
   const idOf = (h: Home) => (h.document as { id?: string | null }).id ?? undefined;
   const homeAt = (kind: EntryHome, id?: string) => ed.homes.findIndex(h => h.kind === kind && (kind === "item" || idOf(h) === id));
   // The item as stored, its activities' fields as prepared (what an overlay's marker sets is in use), its entries as edited
-  const stored = root.toObject() as unknown as Record<string, unknown> & { system?: { activities?: Record<string, Record<string, unknown>> } };
+  const stored = (root ? root.toObject() : { name: lone!.name, type: "feat", system: { activities: {} }, flags: {}, effects: [lone!.toObject()] }) as unknown as Record<string, unknown> & { system?: { activities?: Record<string, Record<string, unknown>> } };
   const plain = (value: unknown): unknown => value && typeof value === "object" && "toObject" in value && typeof value.toObject === "function" ? value.toObject() : foundry.utils.deepClone(value);
   for (const h of ed.homes) {
     const id = idOf(h);
@@ -162,10 +165,15 @@ export function behaviourContext(ed: EditorState, homes: ReturnType<typeof sente
   const model = buildBehaviour(item);
 
   const activityOf = (id: string) => item.activities.find(a => a.id === id);
+  const from = (at: number): string | undefined => {
+    const document = ed.homes[at]?.document;
+    const other = document instanceof ActiveEffect ? applyingActivity(document)?.item : undefined;
+    return other && other !== root ? other.name : undefined;
+  };
   // Fields of an activity an enabled enchantment on the item sets (an overlay's marker): in use whatever the item stores
   type Enchanted = { path: string, by: string, value: unknown };
   const enchanted = new Map<string, Enchanted[]>();
-  for (const effect of root.effects as Iterable<{ type?: string, disabled?: boolean, name?: string, system?: { changes?: { key?: string, value?: unknown }[] } }>) {
+  for (const effect of (root?.effects ?? []) as Iterable<{ type?: string, disabled?: boolean, name?: string, system?: { changes?: { key?: string, value?: unknown }[] } }>) {
     if (effect.type !== "enchantment" || effect.disabled) continue;
     for (const change of effect.system?.changes ?? []) {
       const found = /^system\.activities\.([^.]+)\.(.+)$/.exec(change.key ?? "");
@@ -287,6 +295,20 @@ export function behaviourContext(ed: EditorState, homes: ReturnType<typeof sente
     const conditionBy = set.find(e => e.path === "useConditionText")?.by;
     const shownValue = (e: Enchanted) => /(ConditionText|[cC]ondition)$/.test(e.path) && typeof e.value === "string" && e.value ? conditionText(e.value).text
       : e.value === "true" || e.value === "false" ? i18n(e.value === "true" ? "Yes" : "No") : String(e.value ?? "");
+    // The effects it alone applies: each in the branch that applies it, in place of its chip; one no branch names, below
+    const own = ownEffects(node.activityId);
+    type Branch = Record<string, unknown> & { builtIn?: { field?: string }[] };
+    const inBranch = new Set<unknown>();
+    const stored = (home?.card as { branches?: Branch[] } | undefined)?.branches ?? [];
+    // A save's effect keeps its chip: "also on a save" is the activity's, not the effect's
+    const keepChip = stored.some(b => b.branch === "saveSucceeded");
+    const branches = stored.map(b => {
+      // Once: in the first branch that applies it
+      const inside = own.filter(l => !inBranch.has(l) && b.builtIn?.some(c => c.field === `effect.${l.block?.effectId}`));
+      if (!inside.length) return b;
+      inside.forEach(l => inBranch.add(l));
+      return { ...b, nothing: false, builtIn: keepChip ? b.builtIn : b.builtIn?.filter(c => !inside.some(l => c.field === `effect.${l.block?.effectId}`)), effectBlocks: inside.map(l => l.block) };
+    });
     return {
       home: at, nested, ...removal(at), label: nameOf(node.activityId), changed: changedIn(node.activityId, chipChanges.keys),
       mark: added.activity(node.activityId) ? "added" : undefined,
@@ -297,9 +319,11 @@ export function behaviourContext(ed: EditorState, homes: ReturnType<typeof sente
       // What an overlay's marker sets on this activity (the trigger is said on its own line)
       enchanted: set.filter(e => e.path !== "useConditionText").map(e => ({ text: say("SetField", { name: e.by, field: fieldLabel(node.activityId, e.path), value: shownValue(e) }) })),
       // With a card, the steps go inside it: what comes before the roll above its outcomes, the rest below them
-      card: home?.card ? { ...home.card, changedChips: chipChanges.chips, stepsBefore: rows(node.steps.filter(r => BEFORE_OUTCOMES.has(r.step ?? ""))), stepsAfter: rows(node.steps.filter(r => !BEFORE_OUTCOMES.has(r.step ?? ""))) } : undefined,
-      choices: home?.choices, automations: home?.automations, recipes: home?.recipes, canAdd: at >= 0,
-      rows: home?.card ? [] : rows(node.steps), launches: node.launches.map(launch)
+      card: home?.card ? { ...home.card, branches, changedChips: chipChanges.chips, stepsBefore: rows(node.steps.filter(r => BEFORE_OUTCOMES.has(r.step ?? ""))), stepsAfter: rows(node.steps.filter(r => !BEFORE_OUTCOMES.has(r.step ?? ""))) } : undefined,
+      choices: home?.choices, automations: home?.automations, recipes: home?.recipes, recipesOpen: home?.recipesOpen, canAdd: at >= 0,
+      // Its rules: none yet, or drawn at their step in its card
+      rules: !node.steps.length ? "none" : home?.card ? "inCard" : "",
+      rows: home?.card ? [] : rows(node.steps), launches: [...own.filter(l => !inBranch.has(l)), ...node.launches.map(launch)]
     };
   }
   const known = (key: string, fallback: string) => game.i18n?.has(`midi-qol.ItemView.${key}`) ? say(key) : fallback;
@@ -314,33 +338,46 @@ export function behaviourContext(ed: EditorState, homes: ReturnType<typeof sente
     if (uses) return say("Count.itemUses", { item: uses[1] });
     return Number.isNumeric(count) ? say("Count.times", { n: count }) : known(`Count.${count}`, count);
   };
-  const effects = model.effects.map((e): BlockContext => {
+  type EffectNode = typeof model.effects[number];
+  const effectBlock = (e: EffectNode, inside = false): BlockContext => {
     const at = homeAt("effect", e.effectId);
     const home = homes[at];
     const effect = item.effects.find(f => f.id === e.effectId);
     const lines = [
-      ...(e.appliedBy.length ? [{ lab: say("AppliedBy"), text: e.appliedBy.map(nameOf).join(", ") }] : []),
+      ...(e.appliedBy.length && !inside ? [{ lab: say("AppliedBy"), text: e.appliedBy.map(nameOf).join(", ") }] : []),
+      // An enchantment or effect another item put here: whose it is
+      ...(from(at) ? [{ lab: say("AppliedBy"), text: from(at)! }] : []),
       ...(effect?.optionalBonuses ?? []).map(bonus => ({ lab: say("OnItsRolls"), text: [
         say("OptionalBonus", { label: bonus.label || bonus.name, rolls: bonus.rolls.map(bonusRoll).join("; ") }),
         ...(bonus.count ? [bonusCount(bonus.count)] : []),
         ...(bonus.condition ? [`${i18n("midi-qol.Sentence.If")} ${conditionText(bonus.condition).text}`] : [])
       ].join(" · ") }))
     ];
-    return { home: at, ...removal(at), label: effect?.name ?? e.effectId, lines, mark: added.effect(e.effectId) ? "added" : undefined, effectSummary: home?.effectSummary, automations: home?.automations, recipes: home?.recipes, canAdd: at >= 0,
+    return { home: at, nested: inside, effectId: e.effectId, ...removal(at), label: effect?.name ?? e.effectId, lines, mark: added.effect(e.effectId) ? "added" : undefined, effectSummary: home?.effectSummary, automations: home?.automations, recipes: home?.recipes, recipesOpen: home?.recipesOpen, rules: e.rows.length ? "" : "none", canAdd: at >= 0,
       rows: rows(e.rows), launches: e.launches.map(launch) };
-  });
+  };
+  const worthShowing = (e: BlockContext) => !!lone || e.rows.length || e.launches.length || e.effectSummary || (e.lines as unknown[]).length;
+  // An effect one activity alone applies is drawn once, inside that activity's block (what using it gives), not under Effects
+  const placed = new Set<string>();
+  function ownEffects(activityId: string): LaunchContext[] {
+    return model.effects.filter(e => e.appliedBy.length === 1 && e.appliedBy[0] === activityId && !from(homeAt("effect", e.effectId)))
+      .map(e => effectBlock(e, true)).filter(worthShowing)
+      .map(block => { placed.add(block.effectId as string); return { lead: "", name: "", note: "", block }; });
+  }
   const itemAt = homeAt("item");
   const section = (id: string, more: { blocks?: BlockContext[], rows?: RowContext[], warning?: string }) => ({ id, label: say(`Section.${id}`), blocks: more.blocks ?? [], rows: more.rows ?? [], warning: more.warning });
   const reactions = model.reactions.flatMap(r => r.use ? [use(r.use)] : []);
+  const uses = model.uses.map(node => use(node));
+  const unreached = model.unreached.map(node => use(node));
   const sections = [
-    section("uses", { blocks: model.uses.map(node => use(node)) }),
+    section("uses", { blocks: uses }),
     section("reactions", { blocks: reactions, rows: rows(model.reactions.flatMap(r => r.row ? [r.row] : [])) }),
     section("triggers", { rows: rows(model.triggers) }),
     section("bonuses", { rows: rows(model.bonuses) }),
-    section("effects", { blocks: effects.filter(e => e.rows.length || e.launches.length || e.effectSummary || (e.lines as unknown[]).length) }),
+    section("effects", { blocks: model.effects.filter(e => !placed.has(e.effectId)).map(e => effectBlock(e)).filter(worthShowing) }),
     section("always", { rows: rows(model.always) }),
     section("anyUse", { rows: rows(model.anyUse) }),
-    section("unreached", { blocks: model.unreached.map(node => use(node)), warning: say(model.ammunition ? "UnreachedAmmunition" : model.hasMacro ? "UnreachedMacro" : "Unreached") })
+    section("unreached", { blocks: unreached, warning: say(model.ammunition ? "UnreachedAmmunition" : model.hasMacro ? "UnreachedMacro" : "Unreached") })
   ].filter(s => s.blocks.length || s.rows.length);
   // "Changes only": what the overlay adds or changes, in its place (a block kept for what is inside it)
   if (ed.overlay?.show === "changes") {
@@ -369,7 +406,7 @@ export function behaviourContext(ed: EditorState, homes: ReturnType<typeof sente
   const blank = (section: string, preset: Partial<Entry>): Choice => ({ action: "add", home: itemAt, preset: JSON.stringify(preset), label: say(`Add.blank.${section}`), hint: say("Add.blankHint") });
   const menus: Record<string, Choice[]> = {
     uses: [...["attack", "save", "damage", "healing", "area"].map(kind),
-      ...addKindDefs(root).map(def => ({ action: "addWhat", kind: `x:${def.id}`, label: i18n(def.label), hint: def.hint ? i18n(def.hint) : "" })),
+      ...(root ? addKindDefs(root) : []).map(def => ({ action: "addWhat", kind: `x:${def.id}`, label: i18n(def.label), hint: def.hint ? i18n(def.hint) : "" })),
       ...recipeChoices("step")],
     reactions: [{ action: "addWhat", kind: "reaction", label: say("Add.reaction"), hint: say("Add.reactionHint") }, ...recipeChoices("reaction")],
     triggers: [...recipeChoices("trigger", "option"), blank("triggers", { on: "hit", who: "self" })],

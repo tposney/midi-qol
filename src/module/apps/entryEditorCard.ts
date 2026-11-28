@@ -1,11 +1,12 @@
-import { i18n } from "../../midi-qol.js";
+import { i18n, specialDurationChoices } from "../../midi-qol.js";
 import { conditionInWords, entrySentence } from "../lib/entries/sentences.js";
 import { chipFields } from "./entryEditorFields.js";
 import { activityCardContributor, basicsFieldDefs, contributedActivityCard, effectPresetDefs, optionList, targetPresetDefs, type BasicsFieldDef } from "../lib/entries/editorServices.js";
 import { configOptions, type ConfigField } from "../lib/entries/config.js";
 import { mainBranch, newEffectData, basicsUpdate, type Basics, type BasicsWhere, AREA_TRIGGERS, areaGroups, areaSaveActivity, areaView, editedRegion, type AreaGroup, editedWeapon, SEEN_PRESETS, weaponUpdate, type DamagePart, hasTrigger, TRIGGER_DISPOSITIONS, TRIGGER_ROLL_AS, TRIGGER_TARGETS, type TriggerEdits, convertActivity, editedTargeting, FROM_YOU_SHAPES, moveBranchEntry, POINT_SHAPES, ROLL_KINDS, TARGET_PRESETS, targetingUpdate, targetPreset, type RollKind, type TargetPreset, type Targeting, activityCard, activityUpdate, isBranchEntry, partFormula, type ActivityData, type BuiltInPart, type CardText } from "../lib/entries/activityCard.js";
 import { configSettings, onUseMacroOptions } from "../settings.js";
-import { type Home, effectSummary, isActivity, type EditorState } from "./entryEditorState.js";
+import { changeOffersFor } from "../lib/entries/useChangeOffers.js";
+import { type Home, changeLabel, effectSummary, isActivity, type EditorState } from "./entryEditorState.js";
 import { cardMacros } from "./entryEditorView.js";
 import { editedItem, entryForSave } from "./entryEditorHomes.js";
 
@@ -17,9 +18,18 @@ export function effectEditorContext(ed: EditorState, h: Home) {
   const summary = effectSummary(h.document);
   const types = Object.keys((CONST as unknown as { ACTIVE_EFFECT_CHANGE_TYPES?: Record<string, number> }).ACTIVE_EFFECT_CHANGE_TYPES
     ?? { custom: 0, multiply: 1, add: 2, downgrade: 3, upgrade: 4, override: 5 });
+  const effect = h.document instanceof ActiveEffect ? h.document : undefined;
+  const ends = h.changes?.ends ?? [];
+  const until = i18n("midi-qol.EntryEditor.Effect.Until").replace("{what}", ends.map(id => specialDurationChoices[id] ?? id).join(", "));
   return {
-    home: ed.at, statuses: summary?.statuses ?? "", duration: summary?.duration ?? "",
+    // How long, where that says more than the "lasts until" field below it
+    home: ed.at, statuses: summary?.statuses ?? "", duration: summary?.duration === until ? "" : summary?.duration ?? "",
+    // "Lasts until": the special durations, with one stored that is no longer known
+    endsLabel: `${i18n("midi-qol.EntryEditor.Effect.Lasts")} ${i18n("midi-qol.EntryEditor.Effect.Until").replace("{what}", "").trim()}`,
+    ends: [...Object.entries(specialDurationChoices), ...ends.filter(id => !(id in specialDurationChoices)).map(id => [id, id])]
+      .map(([value, label]) => ({ value, label, selected: ends.includes(value) })).sort((a, b) => a.label.localeCompare(b.label)),
     changes: (h.changes?.rows ?? []).map((row, i) => ({ i, key: String(row.key ?? ""), value: String(row.value ?? ""),
+      name: effect && row.key && changeLabel(effect, String(row.key)) !== row.key ? changeLabel(effect, String(row.key)) : "",
       types: types.map(t => ({ value: t, label: t, selected: String(row.type ?? "add") === t })) }))
   };
 }
@@ -27,6 +37,7 @@ export function effectEditorContext(ed: EditorState, h: Home) {
 export function readChanges(ed: EditorState, data: Record<string, unknown>) {
   const h = ed.homes[ed.at];
   if (!h?.changes) return;
+  if ("chg.ends" in data) h.changes.ends = [data["chg.ends"] ?? []].flat().map(String).filter(Boolean);
   h.changes.rows.forEach((row, i) => {
     for (const field of ["key", "type", "value"]) if (`chg.${i}.${field}` in data) row[field] = String(data[`chg.${i}.${field}`] ?? "");
   });
@@ -206,13 +217,17 @@ export function cardText(ed: EditorState): CardText {
     },
     typeLabel: (kind, id) => kind === "creature"
       ? label(CONFIG.DND5E.creatureTypes as Record<string, { label?: string }>, id)
-      : label(CONFIG.Item.typeLabels as Record<string, string>, id),
+      : i18n(label(CONFIG.Item.typeLabels as Record<string, string>, id)).toLowerCase(),
     say: (key, data) => {
       const full = `midi-qol.EntryEditor.${key}`;
       const known = game.i18n?.has(full) ? full : key.startsWith("Activity.Type.") ? "midi-qol.EntryEditor.Activity.Used" : full;
       return data ? game.i18n?.format(known, data) ?? known : i18n(known);
     },
-    condition: conditionInWords
+    condition: conditionInWords,
+    ownItemName: key => {
+      const items = [...(item?.actor?.items ?? [])] as { name?: string, system?: { identifier?: string } }[];
+      return items.find(i => i.system?.identifier === key || i.name === key)?.name;
+    }
   };
 }
 
@@ -224,6 +239,18 @@ export function cardContext(ed: EditorState, h: Home, at: number) {
   const chip = (part: BuiltInPart) => ({ ...part, home: at });
   // An activity whose work is its area: its empty "for each target" says nothing
   const shownBranches = model.region ? model.branches.filter(b => b.builtIn.length || h.drafts.some(d => isBranchEntry(entryForSave(d)) === b.branch)) : model.branches;
+  // Effects of the item a rule of the activity applies: listed with those the activity applies itself
+  const itemEffects = [...(editedItem(ed)?.effects ?? [])];
+  const ruled = new Set<string>();
+  const collect = (actions: unknown) => {
+    for (const a of (Array.isArray(actions) ? actions : []) as Record<string, unknown>[]) {
+      const effect = a?.effect === "apply" && typeof a.what === "string" ? itemEffects.find(e => e.name === a.what || e.id === a.what) : undefined;
+      if (effect?.name) ruled.add(effect.name);
+      collect(a?.then); collect(a?.else);
+    }
+  };
+  for (const d of h.drafts) collect(entryForSave(d).do);
+  const byRule: BuiltInPart[] = [...ruled].map(name => ({ kind: "effect", text: i18n("midi-qol.EntryEditor.Activity.ByRule").replace("{name}", name) }));
   const branches = shownBranches.map(b => {
     const index = h.drafts.findIndex(d => isBranchEntry(entryForSave(d)) === b.branch);
     const entry = index >= 0 ? entryForSave(h.drafts[index]) : undefined;
@@ -232,8 +259,9 @@ export function cardContext(ed: EditorState, h: Home, at: number) {
     const condition = sentence?.lines[0]?.parts.slice(2) ?? [];
     const lines = sentence ? [...(condition.length ? [{ indent: 0, parts: condition }] : []), ...sentence.lines.slice(1)] : [];
     return {
-      branch: b.branch, home: at, label: i18n(`midi-qol.EntryEditor.ActivityBranch.${b.branch}`),
-      builtIn: b.builtIn.map(chip), nothing: !b.builtIn.length && !lines.length,
+      branch: b.branch, home: at, // An enchant activity's effects are its enchantments, on an item: never "for each target"
+      label: data.type === "enchant" && b.branch === "each" ? `${i18n("DND5E.ENCHANTMENT.Label")}:` : i18n(`midi-qol.EntryEditor.ActivityBranch.${b.branch}`),
+      builtIn: [...b.builtIn, ...(b.branch === "each" ? byRule : [])].map(chip), nothing: !b.builtIn.length && !lines.length,
       added: entry ? {
         index, problems: h.drafts[index].problems,
         lines: lines.map(line => ({ indent: line.indent * 22, parts: line.parts.map(part => ({ ...part, index, home: at })) })),
@@ -246,6 +274,8 @@ export function cardContext(ed: EditorState, h: Home, at: number) {
   const basics = [basicsText(basicsEdited(ed, h)), ...basicsExtra(h).map(f => f.text).filter(Boolean)].filter(Boolean).join(" · ")
     || i18n("midi-qol.EntryEditor.Activity.Basics.none");
   const opened = ed.cardOpen === at ? { ...openFields(ed, h, data), home: at } : undefined;
+  // What the open chip can be made to differ by a rule ("in some cases")
+  const sometimes = (field: string | undefined) => changeOffersFor(field).map(offer => ({ id: offer.id, home: at, part: field?.startsWith("part.") ? Number(field.slice(5)) : 0, label: i18n(`midi-qol.ItemView.Sometimes.${offer.id}`) }));
   const all = ed.cardField === "all" || !ed.cardField;
   const area = areaView(data, text);
   const region = area ? { text: area.text, groups: area.groups.map((g, index) => ({ text: g, index, home: at })), other: area.other, dnd5e: area.dnd5e, home: at } : undefined;
@@ -253,8 +283,8 @@ export function cardContext(ed: EditorState, h: Home, at: number) {
   const runByArea = !!h.runByArea;
   return { home: at, runByArea, onUse: onUseRows(ed, at), when: model.when.map(chip), branches, basics: runByArea ? undefined : basics, targeting: model.targeting && !runByArea ? chip(model.targeting) : undefined,
     then: model.then ? chip(model.then) : undefined, canTrigger: !model.then && activities.length > 1, midi: midiProperties(h), region, macros: cardMacros(ed, h),
-    open: opened && all ? { ...opened, newEffect: undefined } : undefined,
-    popover: opened && !all ? { place: ed.cardPlace, fields: { ...chipFields(opened, ed.cardField!), home: at, noAdd: true } } : undefined };
+    open: opened && all ? { ...opened, newEffect: undefined, sometimes: sometimes("all") } : undefined,
+    popover: opened && !all ? { place: ed.cardPlace, fields: { ...chipFields(opened, ed.cardField!), home: at, noAdd: true, sometimes: sometimes(ed.cardField) } } : undefined };
 }
 
 /** The item's on-use macros as phrases: "Then run the item's macro after active effects" */
@@ -290,7 +320,8 @@ export function midiProperties(h: Home): string {
   const parts: string[] = [];
   for (const [key, field] of Object.entries(fields)) {
     // Trigger Activity is the card's Then line
-    if (key.startsWith("triggeredActivity")) continue;
+    // and its identifier is for whoever writes the item, not what the activity does
+    if (key.startsWith("triggeredActivity") || key === "identifier") continue;
     const value = plain(activity.midiProperties?.[key]);
     const initial = plain(typeof field.initial === "function" ? (field.initial as () => unknown)() : field.initial);
     if (!field.label || (empty(value) && empty(initial)) || JSON.stringify(value) === JSON.stringify(initial)) continue;
@@ -399,7 +430,14 @@ export function cardFields(ed: EditorState, h: Home, data: ActivityData) {
         number: part.scaling?.number ?? 1, on: !!part.scaling?.mode
       } })) : undefined,
     healing: data.healing ? { formula: partFormula(data.healing), types: healingTypes.map(t => option(t.id, t.label, (data.healing!.types ?? []).includes(t.id))) } : undefined,
-    effects: (data.effects ?? []).map(e => ({ id: e._id, name: cardText(ed).effectName(e._id), onSave: !!e.onSave, canOnSave: save })),
+    // With what the effect does, as its own block says it, and that block's edit button
+    effects: (data.effects ?? []).map(e => {
+      const effect = editedItem(ed)?.effects.get(e._id);
+      const block = effect ? ed.homes.findIndex(home => home.document === effect) : -1;
+      // One this activity alone applies is drawn in its block, just below: not said again here
+      const appliers = [...((editedItem(ed)?.system as { activities?: Iterable<{ effects?: { _id?: string }[] }> } | undefined)?.activities ?? [])].filter(a => a.effects?.some(f => f._id === e._id)).length;
+      return { id: e._id, name: cardText(ed).effectName(e._id), onSave: !!e.onSave, canOnSave: save, summary: appliers > 1 ? effectSummary(effect) : undefined, block, hasBlock: block >= 0 };
+    }),
     newEffect: newEffectContext(ed, data),
     basics: basicsContext(ed, h),
     onUse: onUseFields(ed),

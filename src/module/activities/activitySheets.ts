@@ -178,6 +178,7 @@ function sharedContext(app: ActivitySheetApp, context: AnyMutableObject) {
   const activity = app.activity;
   context.hasDamage = activity.damage;
   context.isSummons = isActivityType(activity, "summon");
+  context.isEnchant = isActivityType(activity, "enchant");
   context.consumesHP = activity.consumption?.targets?.some(t => t.target === "attributes.hp.value");
   context.hasAreaTarget = !!activity.target?.template?.type;
   // Region-behaviour panel only for real area or emanation templates (areaTargetTypes): not an emanation with no template

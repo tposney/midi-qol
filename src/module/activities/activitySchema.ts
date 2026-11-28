@@ -69,6 +69,8 @@ function sharedFields(): Fields {
       otherActivityCompatible: new BooleanField({ name: "otherActivityCompatible", initial: true }),
       otherActivityAsParentType: new BooleanField({ name: "otherActivityAsParentType", initial: true, required: false }),
       identifier: new StringField({ name: "identifier", initial: "", required: false }),
+      // An enchant activity: the user's item (identifier, else name) its enchantment goes on when used; blank: dnd5e's drop
+      enchantItem: new StringField({ name: "enchantItem", initial: "", required: false }),
       displayActivityName: new BooleanField({ name: "displayActivityName", initial: false }),
       rollMode: new StringField({ name: "rollMode", initial: "default", required: true, blank: false }),
       chooseEffects: new BooleanField({ name: "chooseEffects", initial: false }),

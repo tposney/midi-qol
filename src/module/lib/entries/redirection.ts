@@ -3,7 +3,7 @@ import { applyTokenDamage, playerForActor } from "../../utils.js";
 import { configSettings } from "../../settings.js";
 import { getDistance } from "../../services/distance/service.js";
 import { askUser, registerRequestHandler, type IncomingRequest } from "../requests.js";
-import { entryState, originActor, registerAction, runEvent, setEntryState, type ActionRun } from "./engine.js";
+import { chosenOr, entryState, originActor, registerAction, runEvent, setEntryState, type ActionRun } from "./engine.js";
 import { addTargetDamageChange, targetContext } from "./useEvents.js";
 
 /*
@@ -238,7 +238,8 @@ async function transferAction(run: ActionRun) {
     const other = holder ? tokenOfActor(holder, target.parent) : to === "origin" || to === "bearer" ? undefined : fromUuidSync(to, { strict: false });
     if (!(other instanceof TokenDocument) || moved <= 0) return;
     // The other creature's share: one type, or the target's types in proportion
-    const detail = spec.type ? [{ type: spec.type, value: moved, properties: new Set<string>() }]
+    const type = chosenOr(run, spec.type);
+    const detail = typeof type === "string" && type ? [{ type, value: moved, properties: new Set<string>() }]
       : byType.map(([type, value], i) => ({ type, value: i === 0 ? moved - byType.slice(1).reduce((n, [, v]) => n + Math.floor(v * moved / total), 0) : Math.floor(value * moved / total), properties: new Set<string>() }));
     await applyTokenDamage(detail, moved, new Set([other as TokenDocument.Implementation]), undefined, new Set(), { forceApply: true, label: "defaultDamage", existingDamage: [], superSavers: new Set(), semiSuperSavers: new Set() });
   }

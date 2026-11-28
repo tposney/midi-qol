@@ -29,7 +29,7 @@ const sizes = (): PhraseOption[] => {
   return SIZES.map((id, rank) => ({ value: String(rank), label: game.i18n?.localize(config[id]?.label ?? id) ?? id }));
 };
 
-type Row = [id: string, group: string, pattern: string, slots?: ConditionSlot[], extra?: { not?: string, also?: string[] }];
+type Row = [id: string, group: string, pattern: string, slots?: ConditionSlot[], extra?: { not?: string, also?: string[], unlisted?: true }];
 
 /** midi's phrases: [id (its wording's key), group, pattern, slots, the negated wording's key and other spellings] */
 const rows = (): Row[] => [
@@ -71,7 +71,8 @@ const rows = (): Row[] => [
   ["TargetWithinYou", "who", "target.distance <= {feet}", [number("feet", 5)]],
 
   ["TargetType", "target", "target.raceOrType.includes('{type}')", [select("type", "creatureTypes")], { not: "TargetNotType" }],
-  ["CreatureType", "target", "raceOrType.includes('{type}')", [select("type", "creatureTypes")]],
+  // One type: read, but the list of types is what is offered
+  ["CreatureType", "target", "raceOrType.includes('{type}')", [select("type", "creatureTypes")], { unlisted: true }],
   ["CreatureTypes", "target", "[{types}].includes(raceOrType)", [many("types", "creatureTypes")]],
   ["TargetSize", "target", "tags.target.sizeRank >= {size}", [{ name: "size", type: "select", options: sizes(), default: "3" }]],
   ["TargetSizeMax", "target", "tags.target.sizeRank <= {size}", [{ name: "size", type: "select", options: sizes(), default: "3" }]],
@@ -83,9 +84,10 @@ const rows = (): Row[] => [
   ["FromUser", "target", "tags.target.fromUser.has('{identifier}')", [{ name: "identifier", type: "text" }]],
   ["Chosen", "target", "target.chosen", [], { not: "NotChosen" }],
   ["Charge", "target", "tags.target.charge >= {distance}", [number("distance", 20)]],
-  ["Within", "target", "tags.relation.distance <= {feet}", [number("feet", 30)]],
-  ["SeesTarget", "target", "tags.relation.canSee"],
-  ["TargetSees", "target", "tags.relation.targetCanSee"],
+  // Between the source and its target: for the user's own use the same as target.distance / isSeen / seesYou, which are offered
+  ["Within", "target", "tags.relation.distance <= {feet}", [number("feet", 30)], { unlisted: true }],
+  ["SeesTarget", "target", "tags.relation.canSee", [], { unlisted: true }],
+  ["TargetSees", "target", "tags.relation.targetCanSee", [], { unlisted: true }],
 
   ["Hit", "result", "tags.result.hit"],
   ["Critical", "result", "tags.result.critical"],
@@ -96,6 +98,8 @@ const rows = (): Row[] => [
 
   ["RollKinds", "event", "[{kinds}].includes(event.kind)", [{ name: "kinds", type: "multiselect", options: options("RollKind", ["attack", "save", "check", "skill", "tool", "damage", "death", "concentration"]) }], { also: ["event.kind === '{kinds}'"] }],
   ["TakesType", "event", "(event.damage.applied.{type} ?? 0) > 0", [select("type", "damageTypes")]],
+  ["Picked", "event", "choices.{id} === '{value}'", [{ name: "id", type: "text" }, { name: "value", type: "text" }]],
+  ["Chose", "event", "choices.{id}", [{ name: "id", type: "text" }], { also: ["!!choices.{id}"] }],
   ["AttackerIsCaster", "event", "source.actor.uuid === origin.actor.uuid", [], { also: ["event.actor.uuid === entry.origin.actor.uuid"] }],
   ["IsBearer", "event", "event.creature.uuid === self.actor.uuid", [], { also: ["event.creature.uuid === bearer.uuid"] }]
 ];
@@ -108,7 +112,7 @@ export function midiConditionPhrases(): ConditionPhraseDef[] {
     // The negative is in the wording ({is|is not}); a label without the two forms may have its negated words apart
     const label = words(id);
     const not = extra?.not ?? `${id}Not`;
-    return { id, group, pattern, label, ...(!VERB_FORMS.test(label) && has(not) ? { negatedLabel: words(not) } : {}), ...(slots?.length ? { slots } : {}), ...(extra?.also ? { also: extra.also } : {}) };
+    return { id, group, pattern, label, ...(!VERB_FORMS.test(label) && has(not) ? { negatedLabel: words(not) } : {}), ...(slots?.length ? { slots } : {}), ...(extra?.also ? { also: extra.also } : {}), ...(extra?.unlisted ? { unlisted: true } : {}) };
   });
   return midiDefs;
 }
@@ -139,7 +143,7 @@ export function conditionText(expression: string): { text: string, known: boolea
 
 /** Phrases with nothing to fill, as ready-made conditions (the form's "add a common condition") */
 export function readyMadeConditions(): { value: string, label: string }[] {
-  return conditionPhraseDefs().filter(def => !def.slots?.length).flatMap(def => [{ value: def.pattern, label: phraseLabel(def, false).text },
+  return conditionPhraseDefs().filter(def => !def.slots?.length && !def.unlisted).flatMap(def => [{ value: def.pattern, label: phraseLabel(def, false).text },
     // With its opposite, where the wording has one
     ...(phraseLabel(def, true).own ? [{ value: /===/.test(def.pattern) ? def.pattern.replace("===", "!==") : `!${def.pattern}`, label: phraseLabel(def, true).text }] : [])]);
 }

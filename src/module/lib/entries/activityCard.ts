@@ -57,7 +57,7 @@ export interface ActivityData {
   /** Registered targeting presets to read it with */
   targetPresets?: readonly TargetPresetDef[];
   /** midi's properties (as stored): the card reads and writes its Trigger Activity */
-  midiProperties?: TriggerProps;
+  midiProperties?: TriggerProps & { enchantItem?: string };
 }
 
 /** Trigger Activity's stored fields (the activity's midiProperties) */
@@ -182,6 +182,8 @@ export interface CardText {
   say(key: string, data?: Record<string, string>): string;
   /** A condition in words where midi knows it, else as written (absent: as written) */
   condition?(expression: string): string;
+  /** An item of the owner's by identifier or name: its name (absent or unowned: undefined) */
+  ownItemName?(key: string): string | undefined;
 }
 
 const DC_FIELD = "dc";
@@ -348,11 +350,18 @@ function activityCardOf(data: ActivityData, t: CardText): ActivityCardModel {
         branches: [{ branch: "each", builtIn: [] }]
       };
     }
-    case "enchant":
+    case "enchant": {
+      // Its user's item named (several: the user picks): placed when used; else dropped on the card, onto an item of the type it allows
+      const own = (data.midiProperties?.enchantItem ?? "").split(",").map(n => n.trim()).filter(Boolean);
+      const allowed = data.restrictions?.type ? t.typeLabel("item", data.restrictions.type) : "";
+      const pretty = (key: string) => t.ownItemName?.(key) ?? key.split("-").map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+      // "*": any of the user's it may enchant, by the type it allows
+      const named = own.includes("*") ? allowed : own.map(pretty).join("/");
       return {
-        when: [{ kind: "none", text: t.say("Activity.Enchants", { what: data.restrictions?.type ? t.typeLabel("item", data.restrictions.type) : t.say("Activity.AnItem") }) }],
+        when: [{ kind: "none", text: named ? t.say("Activity.EnchantsOwn", { item: named }) : t.say("Activity.Enchants", { what: allowed || t.say("Activity.AnItem") }) }],
         branches: [{ branch: "each", builtIn: effects(data, t, () => true) }]
       };
+    }
     case "forward":
       return {
         when: [{ kind: "none", text: t.say("Activity.Forwards", { activity: (data.activity?.id && t.activityName(data.activity.id)) || "?" }) }],

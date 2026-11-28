@@ -175,6 +175,7 @@
                 {{#if removable}}<button type="button" data-action="removeEffect" data-home="{{../home}}" data-id="{{id}}"><i class="fa-solid fa-trash"></i> {{localize "midi-qol.EntryEditor.Activity.RemoveEffect"}}</button>{{/if}}
             </div>
         </div>
+        {{#with summary}}<div class="midi-qol-entry-effect-summary">{{#if ../hasBlock}}<button type="button" class="midi-qol-entry-edit" data-action="editEffect" data-home="{{../block}}" data-tooltip="{{localize "midi-qol.EntryEditor.Effect.Edit"}}" aria-label="{{localize "midi-qol.EntryEditor.Effect.Edit"}}"><i class="fa-solid fa-pen"></i></button>{{/if}}{{#if statuses}}<div>{{localize "midi-qol.EntryEditor.Effect.Statuses"}} {{statuses}}</div>{{/if}}{{#each changes}}<div><code>{{this}}</code></div>{{/each}}{{#if duration}}<div class="hint">{{localize "midi-qol.EntryEditor.Effect.Lasts"}} {{duration}}</div>{{/if}}</div>{{/with}}
         {{/each}}
         {{#if newEffect}}
         <div class="form-group">
@@ -198,4 +199,9 @@
         </div>
         {{#if newEffect.canRepeat}}<div class="form-group"><label></label><div class="form-fields"><label class="checkbox"><input type="checkbox" name="card.new.repeat" {{#if newEffect.repeat}}checked{{/if}}> {{localize "midi-qol.EntryEditor.Activity.RepeatSave"}}</label></div></div>{{/if}}
         <button type="button" data-action="confirmEffect" data-home="{{home}}"><i class="fa-solid fa-plus"></i> {{localize "midi-qol.EntryEditor.Activity.AddEffectConfirm"}}</button>
+        {{/if}}
+        {{#if sometimes.length}}
+        <div class="midi-qol-card-sometimes"><span class="hint">{{localize "midi-qol.ItemView.Sometimes.Label"}}</span>
+            {{#each sometimes}}<button type="button" data-action="addSometimes" data-home="{{home}}" data-offer="{{id}}" data-part="{{part}}"><i class="fa-solid fa-code-branch"></i> {{label}}</button>{{/each}}
+        </div>
         {{/if}}

@@ -2,6 +2,7 @@ import { configSettings } from "../settings.js";
 import { expireMyEffects } from "../utils.js";
 import { setStepRun } from "../steps/steps.js";
 import { Workflow, workflowStepHost, type WorkflowState } from "../Workflow.js";
+import { placeOwnEnchantment } from "../lib/entries/useChanges.js";
 
 /** midi's steps (M5): the effects. Moved from Workflow's WorkflowState_<name> methods; `this` is `workflow`. */
 export function registerEffectsSteps(): void {
@@ -34,6 +35,7 @@ export function registerEffectsSteps(): void {
     if (configSettings.allowUseMacro && workflow.workflowOptions.noTargetOnUseMacro !== true) await workflow.triggerTargetMacros(["postTargetEffectApplication"], workflow.targets);
     const selfEffects = await workflow.applySelfEffects(fx, ammo, ammoTargets, data);
     await workflow.applyCESelfEffect(fx, data, selfEffects);
+    await placeOwnEnchantment(workflow);
     return "midi-qol.RollFinished";
   });
 }

@@ -24,9 +24,11 @@
             <legend>{{localize "midi-qol.EntryEditor.Effect.Title"}}</legend>
             {{#if statuses}}<div>{{localize "midi-qol.EntryEditor.Effect.Statuses"}} {{statuses}}</div>{{/if}}
             {{#if duration}}<div class="hint">{{localize "midi-qol.EntryEditor.Effect.Lasts"}} {{duration}}</div>{{/if}}
+            <div class="form-group"><label>{{endsLabel}}</label><div class="form-fields"><multi-select name="chg.ends">{{#each ends}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</multi-select></div></div>
             <div class="midi-qol-entry-changes">
                 {{#each changes}}
                 <div class="midi-qol-entry-change">
+                    {{#if name}}<label>{{name}}</label>{{/if}}
                     <input type="text" name="chg.{{i}}.key" value="{{key}}" title="{{key}}" placeholder="system.attributes.ac.bonus">
                     <select name="chg.{{i}}.type">{{#each types}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select>
                     <input type="text" name="chg.{{i}}.value" value="{{value}}">

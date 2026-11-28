@@ -18,6 +18,7 @@
         {{formGroup click.field value=click.value disabled=click.disabled localize=true}}
         {{#if click.note}}<p class="hint">{{click.note}}</p>{{/if}}
         {{/if}}
+        {{#if skipDead}}{{formGroup skipDead.field value=skipDead.value name="skipDefeated" localize=true}}{{/if}}
         {{#if reminders}}{{formGroup reminders.field value=reminders.value localize=true}}{{/if}}
         {{#each hubSettings}}{{formGroup field value=value disabled=disabled localize=true}}{{/each}}
     </fieldset>

@@ -52,6 +52,11 @@ export interface EventContext {
   offers?: "automatic" | "asks" | "near" | "casting";
 }
 
+/** A value that may name what an entry's choice picked ("@choices.<id>"): the pick, else the value as it is */
+export function chosenOr(run: ActionRun, value: unknown): unknown {
+  return typeof value === "string" && value.startsWith("@choices.") ? foundry.utils.getProperty(run.conditionData, value.slice(1)) : value;
+}
+
 export interface ActionRun {
   /** The event the entry runs at */
   eventId: string;
@@ -114,9 +119,20 @@ export interface ActionField {
   options?: readonly string[] | (() => readonly { value: string, label: string }[]) | { list: string, include?: readonly string[] };
   /** string / formula / pairs: a value that reads as a number is stored as one */
   numeric?: boolean;
+  /** select: also takes what the entry's own choice of this kind picked ("@choices.<entry id>": `chosenOr` when it runs) */
+  choice?: string;
 }
 /** `initial`: the action's own value when a card is switched to it (`end: true`, `bonus: { kind: "add" }`) */
-export interface ActionSchema { fields: readonly ActionField[], initial?: unknown }
+export interface ActionSchema {
+  fields: readonly ActionField[];
+  initial?: unknown;
+  /**
+   * An action of separate things, any of them optional (Change the use): its card asks which, and shows only the fields
+   * at or under each chosen one's `path`; `initial`: the thing's value when chosen
+   */
+  aspects?: readonly ActionAspect[];
+}
+export interface ActionAspect { path: string, label: string, initial: unknown }
 
 /** The words a sentence is made of, given to an action's sentence */
 export interface ActionWords {
@@ -248,7 +264,7 @@ function actionKey(action: EntryAction): string | undefined {
 
 /* Homes */
 
-function entriesOf(source: unknown): Entry[] {
+export function entriesOf(source: unknown): Entry[] {
   return Array.isArray(source) ? source.filter((entry): entry is Entry => !!entry && typeof entry === "object" && typeof entry.id === "string" && Array.isArray(entry.do)) : [];
 }
 
@@ -965,7 +981,7 @@ export async function takeEntry(eventId: string, f: FoundEntry, context: EventCo
   if (pools === false) return { entry: f.entry.id, document: documentUuid(f.document), actions: ran };
   // Its own choice, asked as it is taken (or kept from earlier) and kept on the use as choices[<entry id>]; closed, it is not taken
   if (f.entry.choose && context.workflow && await holds(f.entry.choose.if as string | undefined, conditionData)) {
-    const value = kept ? kept.value as ChoiceValue : await askEntryChoice({ label: f.entry.label ?? f.entry.id, kind: "option", ...f.entry.choose, id: f.entry.id } as ChoiceDeclaration, context.workflow, choiceSubjects(context));
+    const value = kept ? kept.value as ChoiceValue : await askEntryChoice({ label: f.entry.label ?? f.entry.id, kind: "option", ...f.entry.choose, id: f.entry.id } as ChoiceDeclaration, context.workflow, choiceSubjects(context), f.entry.label);
     // Closed, or nothing picked of a list: the entry is not taken
     if (value === undefined || (Array.isArray(value) && !value.length && f.entry.choose.kind === "conditions")) {
       await refundEntryPools(pools);
@@ -1118,8 +1134,26 @@ async function chooseAsked<T extends { found: FoundEntry, conditionData?: Record
 }
 /* midi's built-in actions (stage 1); the rest come with stage 2 */
 
+/**
+ * `{ ask: { id, label?, options } }`: the player picks one of the options when the action runs (an entry's own `choose`
+ * is asked as the entry is taken: this one after what came before it, a failed save's "then you may"). Kept on the use
+ * as choices[<id>] for the actions after it; closed: nothing picked.
+ */
+async function askAction(run: ActionRun) {
+  const spec = run.action.ask as { id?: string, label?: string, options?: unknown[] } | undefined;
+  const workflow = run.context.workflow;
+  if (!spec?.id || !workflow || !Array.isArray(spec.options) || !spec.options.length) return { success: false };
+  const label = spec.label || run.found.entry.label || spec.id;
+  const value = await askEntryChoice({ kind: "option", ...spec, label, id: spec.id } as ChoiceDeclaration, workflow, choiceSubjects(run.context), label);
+  if (value === undefined) return { success: false };
+  workflow.setChoice(spec.id, value);
+  run.conditionData.choices = { ...((run.conditionData.choices ?? {}) as Record<string, unknown>), [spec.id]: value };
+  return { success: true };
+}
+
 export function registerMidiEntryActions() {
   registerAction("tally", tallyAction);
+  registerAction("ask", askAction);
   registerEvent("turnStart", { label: "The bearer's turn starts" });
   registerEvent("turnEnd", { label: "The bearer's turn ends" });
   registerEvent("roundStart", { label: "A round starts (for each creature in the combat)" });

@@ -1765,7 +1765,6 @@
   "midi-qol.EntryEditor.Limit.round": "Par round",
   "midi-qol.EntryEditor.Limit.turn": "Par tour",
   "midi-qol.EntryEditor.Limit.use": "Par utilisation",
-  "midi-qol.EntryEditor.MoreOptions": "Plus d'options ({n})",
   "midi-qol.EntryEditor.MoveDown": "Descendre",
   "midi-qol.EntryEditor.MoveUp": "Monter",
   "midi-qol.EntryEditor.None": "Aucune entrée pour l'instant : ajoutez-en une.",

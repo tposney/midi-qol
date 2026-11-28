@@ -34,6 +34,11 @@ export const MIDI_RECIPES: readonly Recipe[] = [
     entry: () => ({ on: "damaging", do: [{ transfer: { to: "origin", amount: "half" } }] })
   },
   {
+    // Toll the Dead: bigger dice against a target missing hit points
+    id: "damageDice", homes: ["item", "activity"],
+    entry: home => ({ on: "use.targeted", ...(home === "item" ? { who: "self" as const } : {}), if: "targets.some(t => t.attributes.hp.value < t.attributes.hp.max)", do: [{ change: { damageDie: 12 } }] })
+  },
+  {
     id: "changeSpell", homes: ["item"],
     entry: () => ({ on: "use.configure", who: "self", if: SPELL, offer: "casting", group: "metamagic", cost: { amount: 1, from: ["metamagic-adept", "font-of-magic"], label: "midi-qol.Metamagic.SorceryPoints" }, do: [{ change: { range: "@value * 2" } }] })
   },

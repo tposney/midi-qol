@@ -1,7 +1,7 @@
         <div class="midi-qol-entry-sentence {{#if problems.length}}invalid{{/if}} {{#if rowKind}}midi-qol-view-{{rowKind}}{{/if}} {{#if expanded}}selected{{/if}} {{#if mark}}midi-qol-view-{{mark}}{{/if}}">
             <div class="midi-qol-entry-sentence-row">
                 <span class="midi-qol-entry-number">{{#if rowKind}}{{#if replaces}}<i class="fa-solid fa-right-left" data-tooltip="{{localize "midi-qol.ItemView.Instead"}}"></i>{{else}}▸{{/if}}{{else}}{{number}}{{/if}}</span>
-                <div class="midi-qol-entry-lines">
+                <div class="midi-qol-entry-lines" data-action="editEntry" data-home="{{home}}" data-index="{{index}}">
                     {{#each lines}}
                     <div class="midi-qol-entry-line" style="padding-left: {{indent}}px">{{#each parts}}{{#if kind}}<button type="button" class="midi-qol-entry-chip {{kind}} {{#if code}}code{{/if}}" data-action="focusPart" data-home="{{home}}" data-index="{{index}}" data-focus="{{focus}}">{{text}}</button>{{else}}<span>{{text}}</span>{{/if}} {{/each}}</div>
                     {{/each}}
@@ -10,7 +10,6 @@
                     {{#if run}}<div class="midi-qol-entry-run"><i class="fa-solid fa-clock-rotate-left"></i> {{run}}</div>{{/if}}
                     {{#if problems.length}}<ul class="midi-qol-entry-problems">{{#each problems}}<li>{{this}}</li>{{/each}}</ul>{{/if}}
                 </div>
-                <button type="button" class="midi-qol-entry-edit" data-action="editEntry" data-home="{{home}}" data-index="{{index}}" data-tooltip="{{localize "midi-qol.EntryEditor.Edit"}}" aria-label="{{localize "midi-qol.EntryEditor.Edit"}}" aria-expanded="{{#if expanded}}true{{else}}false{{/if}}"><i class="fa-solid {{#if expanded}}fa-chevron-up{{else}}fa-pen{{/if}}"></i></button>
                 <button type="button" class="midi-qol-entry-edit midi-qol-entry-remove" data-action="remove" data-home="{{home}}" data-index="{{index}}" data-tooltip="{{localize "midi-qol.EntryEditor.Remove"}}" aria-label="{{localize "midi-qol.EntryEditor.Remove"}}"><i class="fa-solid fa-trash"></i></button>
             </div>
             {{#if picker}}

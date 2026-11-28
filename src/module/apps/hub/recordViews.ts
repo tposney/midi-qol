@@ -7,7 +7,8 @@ import { recordEvents, recordKnowledge, type RecordEvent } from "../../services/
  * user's targets in Around me. Nothing shows without a provider's answer.
  */
 
-const MAX_LINES = 6;
+// The card floats over the canvas: room for a busy round
+const MAX_LINES = 12;
 
 /** A damage type's label (the record keeps dnd5e's id) */
 const damageTypeLabel = (t: string) => i18n((CONFIG.DND5E.damageTypes as Record<string, { label?: string } | undefined>)[t]?.label ?? t);
@@ -26,14 +27,34 @@ function line(event: RecordEvent): string {
   }
 }
 
-/** "Since your last turn", on the creature's turn */
-export function sinceLastTurnHtml(token: TokenDocument.Implementation | undefined): string {
-  if (!token?.uuid) return "";
+/** The events as totals, in the words of their lines: damage and healing summed, attacks and saves counted by result, effects named */
+function totals(events: RecordEvent[]): string {
+  const say = (key: string) => i18n(`midi-qol.Record.${key}`);
+  const sum = (kind: RecordEvent["kind"]) => events.filter(e => e.kind === kind).reduce((n, e) => n + (e.amount ?? 0), 0);
+  const counted = (kind: RecordEvent["kind"], fallback: string) => {
+    const by = new Map<string, number>();
+    for (const e of events.filter(e => e.kind === kind)) by.set(e.outcome ?? fallback, (by.get(e.outcome ?? fallback) ?? 0) + 1);
+    return [...by].map(([outcome, n]) => `${say(`Result.${outcome}`)}${n > 1 ? ` ×${n}` : ""}`).join(", ");
+  };
+  const named = (kind: RecordEvent["kind"]) => [...new Set(events.filter(e => e.kind === kind).map(e => e.effect ?? "").filter(Boolean))].join(", ");
+  const parts: string[] = [];
+  if (sum("damaged")) parts.push(say("Damaged").replace("{n}", String(sum("damaged"))).replace("{type}", "").replace(/\s+/g, " "));
+  if (sum("healed")) parts.push(say("Healed").replace("{n}", String(sum("healed"))));
+  if (counted("attacked", "miss")) parts.push(say("Attacked").replace("{result}", counted("attacked", "miss")));
+  if (counted("saved", "failure")) parts.push(say("Saved").replace("{result}", counted("saved", "failure")));
+  if (named("effectGained")) parts.push(say("Gained").replace("{name}", named("effectGained")));
+  if (named("effectEnded")) parts.push(say("Ended").replace("{name}", named("effectEnded")));
+  return parts.join(" · ");
+}
+
+/** "Since your last turn", on the creature's turn: how many things, and the card that says them (totals, then each) */
+export function sinceLastTurn(token: TokenDocument.Implementation | undefined): { count: number, card: string } | undefined {
+  if (!token?.uuid) return undefined;
   const events = recordEvents({ subject: token.uuid, since: "lastTurn" });
-  if (!events.length) return "";
+  if (!events.length) return undefined;
   const shown = events.slice(-MAX_LINES).map(e => `<li>${escape(line(e))}</li>`).join("");
   const more = events.length > MAX_LINES ? `<li class="hint">${escape(i18n("midi-qol.Reminders.More").replace("{n}", String(events.length - MAX_LINES)))}</li>` : "";
-  return `<details class="midi-hub-since" open><summary>${escape(i18n("midi-qol.Record.Since"))}</summary><ul>${shown}${more}</ul></details>`;
+  return { count: events.length, card: `<div class="midi-hub-card midi-hub-since"><strong>${escape(i18n("midi-qol.Record.Since"))}</strong><div class="midi-hub-card-totals">${escape(totals(events))}</div><ul>${shown}${more}</ul></div>` };
 }
 
 /** What is known about each of the user's targets (Around me) */

@@ -13,7 +13,7 @@ import {
 import type { Workflow } from "../../Workflow.js";
 import { isUseEvent, useDamageAction } from "./useEvents.js";
 import { useActivityAction } from "./triggerEntries.js";
-import { actionRollAction, activityRollAction, byRollAction, isActivityRef } from "./activityActions.js";
+import { actionRollAction, activityRollAction, byRollAction, isActivityRef, toRollAction } from "./activityActions.js";
 import { originView } from "./conditionData.js";
 import { applyingActivity, originActor, registerAction, registerEffectEntryReader, registerEvent, type ActionRun } from "./engine.js";
 import type { Entry, EntryAction } from "./types.js";
@@ -393,6 +393,7 @@ export function registerOvertimeEntries() {
   // An activity ref uses that activity; at an action the taker rolls; otherwise an effect's tick
   const rollAction = (kind: "save" | "check") => (run: ActionRun) => isActivityRef(run.action[kind]) ? activityRollAction(run, kind)
     : run.action.by ? byRollAction(run, kind)
+    : isUseEvent(run.eventId) && typeof run.action.to === "string" && typeof run.action[kind] === "object" ? toRollAction(run, kind)
     : run.eventId === "action" ? actionRollAction(run, kind) : tickAction(kind)(run);
   registerAction("save", rollAction("save"), { priority: 10 });
   registerAction("check", rollAction("check"), { priority: 10 });

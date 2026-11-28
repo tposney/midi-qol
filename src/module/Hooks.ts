@@ -17,7 +17,7 @@ import { damageActiveHas, untargetDeadTokens, untargetAllTokens, midiCustomEffec
 import { releaseForcedNormalKeys } from "./lib/rollKeys.js";
 import { computeAdvantageFlagsSync } from "./lib/RollModifierTracker.js";
 import { checkRule, configSettings, dragDropTargeting } from "./settings.js";
-import { checkWounded, checkDeleteTemplate, preUpdateItemActorOnUseMacro, zeroHPExpiry, deathSaveHook } from "./patching.js";
+import { checkWounded, checkDeleteTemplate, preUpdateItemActorOnUseMacro, zeroHPExpiry, incapacitatedExpiry, deathSaveHook } from "./patching.js";
 import { TroubleShooter } from "./apps/TroubleShooter.js";
 import { Workflow } from "./Workflow.js";
 import { ActorOnUseMacrosConfig } from "./apps/ActorOnUseMacroConfig.js";
@@ -58,6 +58,14 @@ export let readyHooks = async () => {
   });
 
 
+  // A condition gained (or switched back on) may incapacitate: the Incapacitated special duration
+  Hooks.on("createActiveEffect", effect => {
+    if (game.user?.isActiveGM && effect.parent instanceof Actor && effect.statuses.size) void incapacitatedExpiry(effect.parent);
+  });
+  Hooks.on("updateActiveEffect", (effect, changes) => {
+    if (game.user?.isActiveGM && effect.parent instanceof Actor && effect.statuses.size && (changes as { disabled?: boolean }).disabled === false) void incapacitatedExpiry(effect.parent);
+  });
+
   // Handle updates to the characters HP
   // Note: Wounded/dead status is now handled by _onUpdate wrapper in patching.ts
   // This hook handles zeroHPExpiry and concentration removal
@@ -67,6 +75,7 @@ export let readyHooks = async () => {
     const temphpUpdate = foundry.utils.getProperty(update, "system.attributes.hp.temp");
     if (hpUpdate !== undefined || temphpUpdate !== undefined) {
       await zeroHPExpiry(actor, update, options, user);
+      await incapacitatedExpiry(actor);
       // @ts-expect-error no dnd5e-types
       if (actor.system.attributes.hp.value <= 0 && configSettings.removeConcentration) {
         // @ts-expect-error no dnd5e-types

@@ -66,6 +66,7 @@
             <span class="midi-qol-branch-buttons"><button type="button" class="midi-qol-branch-add" data-action="editActivity" data-home="{{home}}" data-field="newEffect" data-place="{{branch}}" data-tooltip="{{localize "midi-qol.EntryEditor.Activity.AddEffect"}}" aria-label="{{localize "midi-qol.EntryEditor.Activity.AddEffect"}}"><i class="fa-solid fa-wand-sparkles"></i></button>
             <button type="button" class="midi-qol-branch-add midi-qol-branch-add-action" data-action="addToBranch" data-home="{{home}}" data-branch="{{branch}}" data-tooltip="{{localize "midi-qol.EntryEditor.Activity.Add"}}" aria-label="{{localize "midi-qol.EntryEditor.Activity.Add"}}"><i class="fa-solid fa-plus"></i></button></span>
         </div>
+        {{#each effectBlocks}}{{> "modules/midi-qol/templates/apps/EntryEditor/useBlock.hbs"}}{{/each}}
         {{#if (eq ../popover.place branch)}}
     <div class="midi-qol-card-popover">
         {{#with ../popover.fields}}{{> "modules/midi-qol/templates/apps/EntryEditor/cardFields.hbs"}}{{/with}}

@@ -2,7 +2,7 @@ import { i18n } from "../../midi-qol.js";
 import { setUserSetting, userSettingValue } from "../lib/userSettings.js";
 import { CLICK_TO_ATTACK_SETTING, clickToAttackAllowed } from "../services/clickToAttack/service.js";
 import { REMINDERS_SETTING } from "./hub/reminders.js";
-import { AROUND_SETTING, KEYS_SETTING, LAYOUT_SETTING, SCALE_SETTING } from "./hub/layout.js";
+import { AROUND_SETTING, KEYS_SETTING, LAYOUT_SETTING, SCALE_SETTING, TURN_CARD_SETTING } from "./hub/layout.js";
 import {
   HUD_ROLES, PLAYER_ROLES, cycleHud, hudApi, hudChoice, hudChoices, hudProvider, playerChoice, setHudChoice, tableChoice,
   type HudProvider, type HudRole, type HudSettings, type HudTool
@@ -69,6 +69,9 @@ function inUse(userId: string): { provider: HudProvider, roles: HudRole[] }[] {
   }
   return found;
 }
+
+const SKIP_DEAD_CONFIG = "combatTrackerConfig";
+const SKIP_DEAD = "skipDefeated";
 
 export class TurnHudConfig extends HandlebarsApplicationMixin(ApplicationV2) {
   static DEFAULT_OPTIONS = {
@@ -146,9 +149,13 @@ export class TurnHudConfig extends HandlebarsApplicationMixin(ApplicationV2) {
     const reminders = remindersSetting ? { field: fieldFor(remindersSetting), value: settingValue(remindersSetting, userId) } : undefined;
     // The hub's layout and keys
     // TODO (M17): the hub's settings move to a combat settings tab (or wherever that is decided)
-    const hubSettings = [LAYOUT_SETTING, SCALE_SETTING, KEYS_SETTING, AROUND_SETTING].map(key => settingConfig(`midi-qol.${key}`)).filter(Boolean)
+    const hubSettings = [LAYOUT_SETTING, SCALE_SETTING, KEYS_SETTING, AROUND_SETTING, TURN_CARD_SETTING].map(key => settingConfig(`midi-qol.${key}`)).filter(Boolean)
       .map(setting => ({ field: fieldFor(setting!), value: settingValue(setting!, userId), disabled: !editable(setting, userId) }));
-    return { ...context, userField, userId, roles, click, reminders, hubSettings, hudTabs: tabs.map(t => ({ ...t, active: t.id === active })), credits, ownSettings };
+    // The GM's: core's Skip Defeated (the combat tracker's own setting, shown where turns are run from)
+    const trackerConfig = game.settings?.settings.get(`core.${SKIP_DEAD_CONFIG}`) as { type?: { schema?: { fields?: Record<string, foundry.data.fields.DataField.Any> } } } | undefined;
+    const skipField = trackerConfig?.type?.schema?.fields?.[SKIP_DEAD];
+    const skipDead = isGM && skipField ? { field: skipField, value: !!(game.settings?.get("core", SKIP_DEAD_CONFIG as never) as Record<string, unknown> | undefined)?.[SKIP_DEAD] } : undefined;
+    return { ...context, skipDead, userField, userId, roles, click, reminders, hubSettings, hudTabs: tabs.map(t => ({ ...t, active: t.id === active })), credits, ownSettings };
   }
 
   static async #onChange(this: TurnHudConfig, event: Event, _form: HTMLFormElement, formData: { object: Record<string, unknown> }) {
@@ -158,6 +165,12 @@ export class TurnHudConfig extends HandlebarsApplicationMixin(ApplicationV2) {
     if (name === USER_FIELD) {
       this.#userId = String(value);
       return void this.render();
+    }
+    if (name === SKIP_DEAD) {
+      if (!game.user?.isGM) return;
+      const config = game.settings?.get("core", SKIP_DEAD_CONFIG as never) as Record<string, unknown>;
+      await game.settings?.set("core", SKIP_DEAD_CONFIG as never, { ...config, [SKIP_DEAD]: !!value } as never);
+      return;
     }
     const role = HUD_ROLES.find(r => choiceName(r) === name);
     if (role) {

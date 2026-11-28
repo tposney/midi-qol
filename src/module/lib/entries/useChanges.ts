@@ -3,7 +3,7 @@ import { i18n } from "../../../midi-qol.js";
 import type { Activity } from "../../../globals.js";
 import { unTimedExecuteAsGM } from "../../GMAction.js";
 import { rollTable, type TableDeclaration } from "../tables.js";
-import { conditionDataFor, registerAction, runActions, type ActionRun } from "./engine.js";
+import { applyingActivity, conditionDataFor, registerAction, runActions, type ActionRun } from "./engine.js";
 import type { Workflow } from "../../Workflow.js";
 import type { FoundEntry } from "./types.js";
 import type { EntryAction } from "./types.js";
@@ -416,8 +416,106 @@ export async function runActivityActions(workflow: Workflow, id: string, list: r
   return ran;
 }
 
+type EnchantActivity = Activity & {
+  applyEnchantment(profile: string, item: Item.Implementation, options: { chatMessage?: unknown, concentration?: ActiveEffect.Implementation, strict?: boolean }): Promise<ActiveEffect.Implementation | null>;
+  canEnchant(item: Item.Implementation): unknown[] | undefined;
+  availableEnchantments?: { _id?: string | null }[];
+};
+
+/** An item of the owner's by identifier, base item or name */
+const isItem = (item: Item.Implementation, wanted: string) => {
+  const system = item.system as { identifier?: string, type?: { baseItem?: string } };
+  return system.identifier === wanted || system.type?.baseItem === wanted || item.name === wanted;
+};
+
+/**
+ * The owner's items an enchantment may go on: those named (identifiers, base items or names, comma separated), or with
+ * "*" every item the activity may enchant (dnd5e's restrictions)
+ */
+export function ownItems(actor: Actor.Implementation, wanted: string, activity?: Activity): Item.Implementation[] {
+  const names = wanted.split(",").map(n => n.trim()).filter(Boolean);
+  const allowed = (item: Item.Implementation) => !activity || !(activity as EnchantActivity).canEnchant(item)?.length;
+  // @ts-expect-error no dnd5e-types
+  const enchantable: Set<string> | undefined = CONFIG.DND5E.activityTypes.enchant?.documentClass?.enchantableTypes;
+  if (names.includes(ANY_ITEM)) return actor.items.filter(i => (enchantable?.has(i.type) ?? true) && allowed(i));
+  return actor.items.filter(i => names.some(n => isItem(i, n)) && (names.length === 1 || allowed(i)));
+}
+export const ANY_ITEM = "*";
+
+/** Which of several items: asked of the user (the action's name as the question) */
+async function askItem(items: Item.Implementation[], title: string): Promise<Item.Implementation | undefined> {
+  if (items.length < 2) return items[0];
+  const options = items.map(i => `<option value="${i.id}">${foundry.utils.escapeHTML(i.name ?? "")}</option>`).join("");
+  const data = await foundry.applications.api.DialogV2.input({
+    window: { title },
+    content: `<div class="form-group"><label>${i18n("midi-qol.Entries.Action.enchant")}</label><select name="item">${options}</select></div>`,
+    rejectClose: false
+  }) as { item?: string } | null;
+  return data?.item ? items.find(i => i.id === data.item) : undefined;
+}
+
+/**
+ * An enchant activity's enchantment (by name, default the first that applies at its level) put on an item of the
+ * actor's, without dnd5e's drop, replacing one the activity put there before; several items that fit: the user picks.
+ * It ends with an effect the activity's item put on the actor (dnd5e's dependentOn). False: no such item or enchantment.
+ */
+export async function placeEnchantment(activity: Activity, actor: Actor.Implementation, wanted: string, effectName?: string): Promise<boolean> {
+  const enchanter = activity as EnchantActivity;
+  const profiles = enchanter.availableEnchantments ?? enchanter.effects;
+  const profile = profiles.find(e => !!e._id && (!effectName || enchanter.item.effects.get(e._id)?.name === effectName))?._id;
+  const items = ownItems(actor, wanted, activity);
+  if (!profile || !items.length) return false;
+  const item = await askItem(items, activity.name ?? activity.item.name ?? "");
+  // Closed without choosing: nothing placed, nothing wrong
+  if (!item) return true;
+  const mine = (e: ActiveEffect.Implementation) => applyingActivity(e)?.uuid === enchanter.uuid;
+  // One item at a time: its enchantment comes off whichever of the actor's items had it
+  for (const other of actor.items) {
+    const earlier = other.effects.filter(e => (e.type as string) === "enchantment" && mine(e)).map(e => e.id!);
+    if (earlier.length) await other.deleteEmbeddedDocuments("ActiveEffect", earlier);
+  }
+  const from = enchanter.item.uuid;
+  const lasting = actor.effects.find(e => (e.type as string) !== "enchantment" && (mine(e) || (typeof e.origin === "string" && (e.origin === from || e.origin.startsWith(`${from}.`)))));
+  await enchanter.applyEnchantment(profile, item, { ...(lasting ? { concentration: lasting } : {}), strict: true });
+  return true;
+}
+
+const enchantMissing = (name: string, item: string) => ui.notifications?.warn(i18n("midi-qol.Entries.Enchant.Missing").replace("{name}", name).replace("{item}", item));
+
+/** An enchant activity that names the user's item to enchant (its `enchantItem`): placed as its effects are applied */
+export async function placeOwnEnchantment(workflow: Workflow): Promise<void> {
+  const activity = workflow.activity as (Activity & { midiProperties?: { enchantItem?: string } }) | undefined;
+  const wanted = activity?.type === "enchant" ? activity.midiProperties?.enchantItem?.trim() : "";
+  if (!activity || !wanted || !workflow.actor) return;
+  if (!await placeEnchantment(activity, workflow.actor, wanted)) enchantMissing(activity.name ?? "", wanted);
+}
+
+/**
+ * `enchant: "<identifier or name>"`: an enchantment of the use's enchant activity (else the entry's item's) put on that
+ * item of the owner's. `effect`: which enchantment, by name. `remove: true` takes the activity's enchantment off.
+ */
+async function enchantAction(run: ActionRun) {
+  const wanted = run.action.enchant;
+  const actor = run.found.actor;
+  if (typeof wanted !== "string" || !wanted || !actor) return;
+  const used = run.context.workflow?.activity as Activity | undefined;
+  // @ts-expect-error no dnd5e-types
+  const own: Activity | undefined = entryItem(run)?.system.activities?.getByType?.("enchant")[0];
+  const activity = (used as { type?: string } | undefined)?.type === "enchant" ? used : own;
+  if (run.action.remove === true) {
+    for (const item of activity ? ownItems(actor, wanted) : []) {
+      const ids = item.effects.filter(e => (e.type as string) === "enchantment" && applyingActivity(e)?.uuid === activity!.uuid).map(e => e.id!);
+      if (ids.length) await item.deleteEmbeddedDocuments("ActiveEffect", ids);
+    }
+    return;
+  }
+  const effect = typeof run.action.effect === "string" ? run.action.effect : undefined;
+  if (!activity || !await placeEnchantment(activity, actor, wanted, effect)) enchantMissing(run.found.entry.label ?? run.found.entry.id, wanted);
+}
+
 export function registerUseChanges() {
   registerAction("change", changeAction);
+  registerAction("enchant", enchantAction);
   registerAction("effect", effectAction);
   registerRequestHandler(END_EFFECT_REQUEST, answerEndEffect);
   registerAction("table", tableAction);

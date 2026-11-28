@@ -16,7 +16,7 @@ import { initHiding } from "./lib/hiding.js";
 import { log, i18n, error, i18nFormat, warn, debugEnabled, GameSystemConfig, MODULE_ID, getStaticID, MIDI_IMPLYING_STATUSES } from "../midi-qol.js";
 import { saveDisplayMode } from "./lib/saveVisibility.js";
 import { configSettings, checkRule, checkMechanic, safeGetGameSetting, safeSetGameSetting, playerControlsInvisibleTokens } from "./settings.js";
-import { bonusDialog, createConditionData, displayDSNForRoll, expireRollEffect, getCriticalDamage, getDeadStatus, getOptionalCountRemainingShortFlag, getUnconsciousStatus, getVitalityDeadStatus, getWoundedStatus, hasUsedAction, hasUsedBonusAction, hasUsedReaction, midiRenderRoll, notificationNotify, removeActionUsed, removeBonusActionUsed, removeReactionUsed, tokenForActor, expireEffects, DSNMarkDiceDisplayed, evalAllConditionsAsync, hasCondition, MidiOptions, getVitalityItem, checkMagicResistanceAndVulnerability, isAutoFastForward, FastForwardRollType, buildRollChoices, selectBestRollChoice, getTokenPerimeterPolygon, closestPointOnPerimeter, measurePointDistance, setUserInitiatedTarget, dnd5eRollType, updateUserTargets, isEffectExpired, processTurnOverTime, toggleStatus, isActivityType, getTokenDocument, speakerFor, isMessageMode, queueActorEffects } from "./utils.js";
+import { bonusDialog, checkIncapacitated, createConditionData, displayDSNForRoll, expireRollEffect, getCriticalDamage, getDeadStatus, getOptionalCountRemainingShortFlag, getUnconsciousStatus, getVitalityDeadStatus, getWoundedStatus, hasUsedAction, hasUsedBonusAction, hasUsedReaction, midiRenderRoll, notificationNotify, removeActionUsed, removeBonusActionUsed, removeReactionUsed, tokenForActor, expireEffects, DSNMarkDiceDisplayed, evalAllConditionsAsync, hasCondition, MidiOptions, getVitalityItem, checkMagicResistanceAndVulnerability, isAutoFastForward, FastForwardRollType, buildRollChoices, selectBestRollChoice, getTokenPerimeterPolygon, closestPointOnPerimeter, measurePointDistance, setUserInitiatedTarget, dnd5eRollType, updateUserTargets, isEffectExpired, processTurnOverTime, toggleStatus, isActivityType, getTokenDocument, speakerFor, isMessageMode, queueActorEffects } from "./utils.js";
 import { computeActivityTemplateTargets } from "./activities/activityHelpers.js";
 import { installedModules } from "./setupModules.js";
 import { OnUseMacro, OnUseMacros } from "./apps/Item.js";
@@ -131,8 +131,23 @@ function onceForSubject<K extends Hooks.HookName>(name: K, subject: Actor.Implem
   return id;
 }
 
+/**
+ * With core's Skip Defeated on, also skipped (core skips whoever `isDefeated`): a creature at 0 hit points that makes no
+ * death saves (an NPC, whatever marks it, or nothing), and one that makes them once it has failed three.
+ */
+function isDefeatedWrapper(this: Combatant.Implementation, wrapped: () => boolean): boolean {
+  if (wrapped()) return true;
+  if (!this.parent?.settings?.skipDefeated) return false;
+  const actor = this.actor as unknown as { type?: string, system?: { attributes?: { hp?: { value?: number, max?: number }, death?: { failure?: number } }, traits?: { important?: boolean } } } | null;
+  const hp = actor?.system?.attributes?.hp;
+  if (!hp || !(Number(hp.max) > 0) || Number(hp.value) > 0) return false;
+  const savesFromDeath = actor?.type === "character" || !!actor?.system?.traits?.important;
+  return !savesFromDeath || Number(actor?.system?.attributes?.death?.failure ?? 0) >= 3;
+}
+
 export function initPatching() {
   libWrapper = globalThis.libWrapper;
+  libWrapper.register(MODULE_ID, "CONFIG.Combatant.documentClass.prototype.isDefeated", isDefeatedWrapper, "WRAPPER");
   // At init: core's interaction manager keeps the click handlers a token or layer had when drawn, and the first scene is
   // drawn before ready (wrapped later, tokens on it never call the wrapper until redrawn).
   // User-initiated targeting detection — set flag so targetToken hook can distinguish user clicks from programmatic targeting.
@@ -2541,6 +2556,22 @@ export function getItemEffectsToDelete(args: { actor: Actor.Implementation, orig
     console.warn(message, err);
     TroubleShooter.recordError(err, message);
     return [];
+  }
+}
+
+/**
+ * The Incapacitated special duration: once the actor is incapacitated (the condition, one that brings it, or 0 hit
+ * points) its effects with it end, and so do such enchantments on its items (an enchantment is its item's, not one of
+ * the actor's applied effects)
+ */
+export async function incapacitatedExpiry(actor: Actor.Implementation) {
+  if (!checkIncapacitated(actor, false)) return;
+  const ends = (effect: ActiveEffect.Implementation) => !!effect.flags?.dae?.specialDuration?.includes("isIncapacitated");
+  const effects = actor.appliedEffects.filter(ends);
+  if (effects.length) await expireEffects(actor, effects, { "expiry-reason": "midi-qol:isIncapacitated" });
+  for (const item of actor.items) {
+    const enchantments = item.effects.filter(e => (e.type as string) === "enchantment" && ends(e)).map(e => e.id!);
+    if (enchantments.length) await item.deleteEmbeddedDocuments("ActiveEffect", enchantments);
   }
 }
 

@@ -18,7 +18,7 @@ import type { PromptControlContributor } from "../../services/promptControls/ser
 import type { EntryAction } from "./types.js";
 import { raiseDealsDamage } from "./bearerEvents.js";
 import { entryActivity } from "./activityActions.js";
-import { collectEntries, conditionDataFor, entryHolds, holds, limitAllows, originActor, registerAction, registerEvent, runEvent, spendEntryLimit, type ActionRun, type EventContext } from "./engine.js";
+import { chosenOr, collectEntries, conditionDataFor, entryHolds, holds, limitAllows, originActor, registerAction, registerEvent, runEvent, spendEntryLimit, type ActionRun, type EventContext } from "./engine.js";
 
 /*
  * M15 stage 4a: the use events and the target events, and the actions that contribute to a use. A use event is
@@ -290,7 +290,7 @@ async function damageSelfNow(run: ActionRun, formula: string, actor: Actor.Imple
   if (!token) return;
   const amount = Math.max(0, Math.floor(await rolled(formula, run.conditionData)));
   if (!amount) return;
-  const type = typeof run.action.type === "string" ? run.action.type : "none";
+  const type = String(chosenOr(run, run.action.type) || "none");
   await applyTokenDamage([{ type, value: amount, properties: new Set<string>() }], amount, new Set([token]), undefined, new Set(),
     { forceApply: true, label: "defaultDamage", existingDamage: [], superSavers: new Set(), semiSuperSavers: new Set() });
 }
@@ -324,7 +324,8 @@ export async function useDamageAction(run: ActionRun, healing: boolean) {
     }
     return;
   }
-  const type = typeof run.action.type === "string" ? run.action.type : healing ? "healing" : undefined;
+  const picked = chosenOr(run, run.action.type);
+  const type = typeof picked === "string" && picked ? picked : healing ? "healing" : undefined;
   // `critical: false`: never critical (default: as the use's damage roll); healing never is
   contributionsOf(workflow).damage.push({ role: "midi-qol.entries", formula, damageType: type, label: labelOf(run), targets: targetUuids,
     ...(run.action.critical === false || healing ? { critical: false as const } : {}) });

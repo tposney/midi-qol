@@ -38,7 +38,7 @@ function effectFilterWords(f: Record<string, unknown>, to: string): string {
 export const MIDI_ACTION_SENTENCES: Readonly<Record<string, ActionSentence>> = {
   damage: sentence(a => {
     if (a.damage === "activity") return say("Action.damageActivity", { to: target(a.to, "target") });
-    return say("Action.damage", { formula: friendlyFormula(a.damage), type: a.type ? labelOf("damageTypes", a.type) : "", to: target(a.to, w.atUse ? "target" : "self") }).replace(/\s+/g, " ");
+    return say("Action.damage", { formula: friendlyFormula(a.damage), type: a.type ? (String(a.type).startsWith("@") ? friendlyFormula(a.type) : labelOf("damageTypes", a.type)) : "", to: target(a.to, w.atUse ? "target" : "self") }).replace(/\s+/g, " ");
   }),
   heal: sentence(a => {
     return say("Action.heal", { formula: friendlyFormula(a.heal), to: target(a.to, w.atUse ? "target" : "self") });
@@ -83,6 +83,13 @@ export const MIDI_ACTION_SENTENCES: Readonly<Record<string, ActionSentence>> = {
     if (!forList.length) return say(`Action.fails.${which}`);
     return say(`Action.fails.${which}For`, { who: and(forList.map(f => f === "self" ? target("self", "self") : say("Action.fails.forTargets"))) });
   }),
+  // Worded as an entry's own choice is
+  ask: sentence(a => {
+    const spec = (a.ask ?? {}) as { label?: string, options?: unknown[] };
+    const options = (spec.options ?? []).map(o => typeof o === "string" ? o : (o as { label?: string, value?: string }).label ?? (o as { value?: string }).value ?? "");
+    return [say("Choose"), say("Choice.option", { label: spec.label ?? "" }), ...(options.length ? [say("Choice.From", { options: or(options) })] : [])].join(" ");
+  }),
+  enchant: sentence(a => say(a.remove === true ? "Action.enchantRemove" : "Action.enchant", { item: String(a.enchant || "?"), effect: a.effect ? ` (${a.effect})` : "" })),
   abort: sentence(a => {
     return say("Action.abort", { reason: a.abort ? `: ${a.abort}` : "" });
   }),

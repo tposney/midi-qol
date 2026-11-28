@@ -122,7 +122,7 @@ export class ConditionBuilder extends HandlebarsApplicationMixin(ApplicationV2) 
   override async _prepareContext(options: foundry.applications.api.ApplicationV2.RenderOptions) {
     const context = await super._prepareContext(options);
     const groups = new Map<string, { label: string, phrases: { value: string, label: string }[] }>();
-    for (const def of this.#defs) {
+    for (const def of this.#defs.filter(d => !d.unlisted)) {
       const id = def.group ?? "other";
       const key = `midi-qol.Sentence.Condition.Group.${id}`;
       if (!groups.has(id)) groups.set(id, { label: game.i18n?.has(key) ? game.i18n.localize(key) : id, phrases: [] });

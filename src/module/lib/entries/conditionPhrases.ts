@@ -38,6 +38,8 @@ export interface ConditionPhraseDef {
   /** Other spellings read as this phrase */
   also?: readonly string[];
   slots?: readonly ConditionSlot[];
+  /** Read and worded where a condition has it, but not offered: a listed phrase says the same in the usual case */
+  unlisted?: boolean;
 }
 
 export type ConditionNode =

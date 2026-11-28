@@ -195,10 +195,10 @@ function readForm(declarations: ChoiceDeclaration[], data: Record<string, unknow
 const REMEMBERABLE: readonly ChoiceKind[] = ["damageType", "option", "ability", "skill", "creatureType"];
 
 /** Ask the choices; undefined when the dialog was closed. Answers ticked "Remember this choice" are kept for the actor */
-async function askChoices(declarations: ChoiceDeclaration[], workflow: Workflow, subjects?: ChoiceSubjects): Promise<Record<string, ChoiceValue> | undefined> {
+async function askChoices(declarations: ChoiceDeclaration[], workflow: Workflow, subjects?: ChoiceSubjects, title?: string): Promise<Record<string, ChoiceValue> | undefined> {
   for (;;) {
     const data = await foundry.applications.api.DialogV2.input({
-      window: { title: `${workflow.activity?.name ?? workflow.item?.name ?? ""}: ${game.i18n?.localize(`${MODULE_ID}.Choices.Title`)}` },
+      window: { title: title || `${workflow.activity?.name ?? workflow.item?.name ?? ""}: ${game.i18n?.localize(`${MODULE_ID}.Choices.Title`)}` },
       content: choicesForm(declarations, workflow, subjects),
       ok: { label: game.i18n?.localize(`${MODULE_ID}.Choices.Confirm`) ?? "OK" },
       rejectClose: false
@@ -225,10 +225,10 @@ async function askChoices(declarations: ChoiceDeclaration[], workflow: Workflow,
  * M15 stage 6: an entry's own choice (`choose`), asked when the entry is taken: its value, or undefined when the
  * dialog was closed. `choose.if` (an expression, checked by the caller) says when it is asked at all.
  */
-export async function askEntryChoice(declaration: ChoiceDeclaration, workflow: Workflow, subjects?: ChoiceSubjects): Promise<ChoiceValue | undefined> {
+export async function askEntryChoice(declaration: ChoiceDeclaration, workflow: Workflow, subjects?: ChoiceSubjects, title?: string): Promise<ChoiceValue | undefined> {
   const remembered = REMEMBERABLE.includes(declaration.kind) ? rememberedChoice(workflow.actor, activityChoiceKey(workflow.activity, declaration.id)) : undefined;
   if (remembered && validChoice(declaration, remembered.value, workflow)) return remembered.value;
-  const answers = await askChoices([declaration], workflow, subjects);
+  const answers = await askChoices([declaration], workflow, subjects, title);
   return answers?.[declaration.id];
 }
 

@@ -10,6 +10,7 @@ import { hudChanged } from "../../services/turnModel/hud.js";
 export const LAYOUT_SETTING = "hubLayout";
 export const KEYS_SETTING = "hubKeys";
 export const AROUND_SETTING = "hubAroundMe";
+export const TURN_CARD_SETTING = "hubTurnCard";
 export const SCALE_SETTING = "hubScale";
 const LAYOUTS = ["normal", "compact", "tablet"] as const;
 
@@ -43,6 +44,14 @@ export function registerLayoutSettings() {
     type: Boolean,
     default: false,
     onChange: () => void hudChanged()
+  } as never);
+  game.settings?.register("midi-qol", TURN_CARD_SETTING as never, {
+    name: "midi-qol.HubTurnCard.Name",
+    hint: "midi-qol.HubTurnCard.Hint",
+    scope: "user",
+    config: false,
+    type: Boolean,
+    default: false
   } as never);
   game.settings?.register("midi-qol", KEYS_SETTING as never, {
     name: "midi-qol.HubKeys.Name",
@@ -97,4 +106,5 @@ export function hubKey(element: HTMLElement, event: KeyboardEvent): boolean {
 }
 
 /** The Around me tab is shown (a user setting, off by default) */
+export const turnCardOn = () => game.settings?.get("midi-qol", TURN_CARD_SETTING as never) === true;
 export const aroundMeOn = () => game.settings?.get("midi-qol", AROUND_SETTING as never) === true;

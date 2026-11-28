@@ -18,8 +18,11 @@ import { resolveOverlay, showOverlay, overlayWorking, itemOverlayContext, overla
 import { paneWords, sentences, viewContext, behaviourContext, automations, overtimeShown } from "./entryEditorView.js";
 import { effectEditorContext, readChanges, settingsContext, readSettings, activitySource, cardUpdate, activityNow, targetingUpdates, saveConverted, cardContext, weaponUpdates, areaGroupsOf, homeChoiceRows, homeChoicesFromFields, areaUpdates, basicsUpdatesOf, createNewEffects, readCard } from "./entryEditorCard.js";
 import { editorSections } from "../lib/entries/editorSections.js";
+import { CHANGE_OFFERS } from "../lib/entries/useChangeOffers.js";
 import { readSections, saveSections, sectionContext, sectionProblems, sectionView, SECTION_PART, SECTION_TEMPLATE } from "./entryEditorSections.js";
-import { actionsOf, choiceContext, actionCards, readActionCards } from "./entryEditorEntry.js";
+import { rulesInWords, type RulesGroup } from "../lib/entries/rulesSummary.js";
+import { drawRulesSummary } from "./rulesSummary.js";
+import { actionsOf, choiceContext, choiceValues, CHOICE_LISTS, actionCards, paneOptions, readActionCards } from "./entryEditorEntry.js";
 
 /*
  * M32d (plan ~/Documents/midi-next-M32-plan-2026-11-22.md): the entry editor. A document's entries (an activity's
@@ -77,7 +80,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     // Opened from a button, beside the item's own sheet: not a sheet to configure; the item sheet (EntrySheet) is
     sheetConfig: false, ownershipConfig: false, canImport: false,
     window: { title: "midi-qol.EntryEditor.Title", resizable: true, contentClasses: ["standard-form"] },
-    position: { width: 760, height: 640 },
+    position: { width: 1040, height: 800 },
     form: { submitOnChange: true, closeOnSubmit: false, handler: EntryEditor.#onChange },
     actions: {
       select: EntryEditor.#onSelect,
@@ -85,6 +88,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
       remove: EntryEditor.#onRemove,
       removeHome: EntryEditor.#onRemoveHome,
       removeDamagePart: EntryEditor.#onRemoveDamagePart,
+      addSometimes: EntryEditor.#onAddSometimes,
       addAction: EntryEditor.#onAddAction,
       removeAction: EntryEditor.#onRemoveAction,
       moveAction: EntryEditor.#onMoveAction,
@@ -165,6 +169,10 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
   async _onFirstRender(context: Parameters<foundry.applications.api.DocumentSheetV2<foundry.abstract.Document.Any>["_onFirstRender"]>[0], options: Parameters<foundry.applications.api.DocumentSheetV2<foundry.abstract.Document.Any>["_onFirstRender"]>[1]) {
     await super._onFirstRender(context, options);
     if (!this.isItemSheet) delete (this.document as unknown as { apps: Record<string, unknown> }).apps[this.id];
+    // Opened on an activity or an effect: its block shown and marked
+    const at = this.ed.homes.findIndex(h => h.document === this.#opened || (!!h.document.uuid && h.document.uuid === this.#opened?.uuid));
+    const block = at > 0 || (at === 0 && !(this.#opened instanceof Item)) ? this.element.querySelector<HTMLElement>(`.midi-qol-view-block[data-home="${at}"]`) : null;
+    if (block) { block.classList.add("midi-qol-view-opened"); block.scrollIntoView({ block: "center" }); }
   }
 
   /** An overlay drawn as the item it makes, or its base, is read: only the overlay item itself is edited here */
@@ -267,8 +275,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
       paneWords: entry ? paneWords(this.ed, draft, home) : undefined,
       canNameActions: !!game.user?.isGM && !!entry?.do?.length,
       canNameTrigger: !!game.user?.isGM && typeof entry?.on === "string" && typeof (entry.who ?? "") === "string",
-      paneOpen: { more: this.ed.paneOpen.has("more"),
-        offered: this.ed.paneOpen.has("offered") || !!(entry?.offer || entry?.cost || entry?.limit || entry?.activity) },
+      paneOptions: draft ? paneOptions(this.ed, draft) : undefined,
       hasEntry: !!entry,
       jsonView: this.ed.jsonView,
       sentenceView: this.ed.view === "sentence",
@@ -577,6 +584,25 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     this.render();
   }
 
+  /** "Different in some cases" on an open chip: a rule changing that part of the use, its pane open on the condition to set */
+  static #onAddSometimes(this: EntryEditor, _event: Event, target: HTMLElement) {
+    const offer = CHANGE_OFFERS.find(o => o.id === target.dataset.offer);
+    const h = this.ed.homes[Number(target.dataset.home ?? -1)];
+    if (!offer || !h?.card) return;
+    const die = activityNow(this.ed, h).damage?.parts?.[Number(target.dataset.part ?? 0)]?.denomination;
+    goHome(this.ed, target);
+    let id = offer.id;
+    for (let n = 2; this.ed.drafts.some(d => d.entry.id === id); n++) id = `${offer.id}${n}`;
+    this.ed.drafts.push(draftOf(this.ed, { id, on: offer.on, do: [{ change: offer.change(typeof die === "number" ? die : undefined) }] }));
+    this.ed.selected = this.ed.drafts.length - 1;
+    this.ed.cardOpen = this.ed.cardField = this.ed.cardPlace = undefined;
+    this.ed.picker = this.ed.recipes = undefined;
+    this.ed.expanded = true;
+    this.ed.only = undefined;
+    this.ed.focus = "if";
+    this.render();
+  }
+
   static #onRemoveDamagePart(this: EntryEditor, _event: Event, target: HTMLElement) {
     const h = this.ed.homes[Number(target.dataset.home ?? this.ed.at)];
     const index = Number(target.dataset.index);
@@ -621,9 +647,18 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     const slot = this.element.querySelector<HTMLElement>("[data-editor-sections]");
     this.element.querySelectorAll<HTMLElement>(`[data-application-part^="${SECTION_PART}"]`).forEach(pane => { if (slot && pane.parentElement !== slot) slot.append(pane); });
     this.#readSectionFields(true);
-    this.element.querySelectorAll<HTMLDetailsElement>("details[data-pane]").forEach(details => details.addEventListener("toggle", () => {
-      const id = details.dataset.pane ?? "";
-      if (details.open) this.ed.paneOpen.add(id); else this.ed.paneOpen.delete(id);
+    // "Add an option": the chosen field is shown (it was in the form all along) and stays shown through re-renders
+    this.element.querySelectorAll<HTMLSelectElement>("select[data-add-option]").forEach(select => select.addEventListener("change", event => {
+      event.stopPropagation();
+      const chosen = select.selectedOptions[0];
+      if (!chosen?.value) return;
+      this.ed.revealed.add(chosen.value);
+      const row = this.element.querySelector<HTMLElement>(`[data-option="${CSS.escape(chosen.value)}"]`);
+      if (row) row.hidden = false;
+      chosen.remove();
+      select.value = "";
+      if (select.options.length < 2) select.closest<HTMLElement>(".midi-qol-entry-add-option")?.remove();
+      row?.querySelector<HTMLElement>("input, select, textarea, multi-select")?.focus();
     }));
     this.element.querySelector<HTMLSelectElement>("[data-midi-overlay-mode]")?.addEventListener("change", event => {
       event.stopPropagation();
@@ -729,6 +764,14 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
         if (kind === "conditions") next.from = text("chooseFrom").split(",").map(id => id.trim().toLowerCase()).filter(Boolean);
         else delete next.from;
         if (Array.isArray(next.from) && !next.from.length) delete next.from;
+        // What may be chosen: ticked from the kind's list, or an option choice's own values (a labelled option keeps its label)
+        const listed = CHOICE_LISTS[kind] ? "chooseOptions" in data ? ([] as unknown[]).concat(data.chooseOptions ?? []).map(String).filter(Boolean) : undefined
+          : kind === "option" && "chooseOptionsText" in data ? text("chooseOptionsText").split(",").map(v => v.trim()).filter(Boolean) : undefined;
+        if (kind !== choice.kind) delete next.options;
+        else if (listed && JSON.stringify(listed) !== JSON.stringify(choiceValues(choice.options))) {
+          const labelled = (Array.isArray(choice.options) ? choice.options : []).filter(o => o && typeof o === "object") as { value?: string }[];
+          next.options = listed.length ? listed.map(v => labelled.find(o => o.value === v) ?? v) : undefined;
+        }
         for (const key of Object.keys(next)) if (next[key] === undefined) delete next[key];
         // A number field's value stays a number
         for (const key of ["min", "max"]) if (typeof next[key] === "string" && Number.isNumeric(next[key])) next[key] = Number(next[key]);
@@ -756,8 +799,8 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     this.ed.drafts.push(draftOf(this.ed, { id: `entry${n}`, on: subject(this.ed) === "effect" ? "hit" : "use.hit", do: [], ...preset }));
     this.ed.sectionMenu = undefined;
     this.ed.selected = this.ed.drafts.length - 1;
-    // In sentences: straight to what it reacts to
-    if (this.ed.view === "sentence") this.ed.picker = this.ed.selected;
+    // In sentences: straight to what it reacts to, its pane beside it
+    if (this.ed.view === "sentence") { this.ed.picker = this.ed.selected; this.ed.expanded = true; this.ed.only = undefined; }
     this.render();
   }
 
@@ -946,8 +989,10 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     const same = this.ed.selected === index;
     this.ed.selected = index;
     if (focus === "on") {
+      // Its trigger's choices under the row; the row's pane stays open beside them
       this.ed.picker = this.ed.picker === index && same ? undefined : index;
-      this.ed.expanded = false;
+      this.ed.expanded = true;
+      this.ed.only = undefined;
     } else {
       // Its form opens under the sentence with only the part clicked shown (All fields shows the rest)
       this.ed.expanded = true;
@@ -973,7 +1018,8 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     goHome(this.ed, target);
     this.ed.only = undefined;
     const index = Number(target.dataset.index ?? 0);
-    this.ed.expanded = !(this.ed.expanded && this.ed.selected === index);
+    // A row being edited always has its pane (closed by the pane's own close)
+    this.ed.expanded = true;
     this.ed.selected = index;
     this.ed.picker = undefined;
     this.render();
@@ -1087,6 +1133,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     this.ed.selected = this.ed.drafts.length - 1;
     this.ed.recipes = undefined;
     this.ed.picker = undefined;
+    if (this.ed.view === "sentence") { this.ed.expanded = true; this.ed.only = undefined; }
     this.render();
   }
 
@@ -1150,6 +1197,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
       Object.assign(changes, targeting.activity);
       if (Object.keys(targeting.item).length) await (home.document as { item?: Item.Implementation }).item?.update(targeting.item);
       if (home.changes && JSON.stringify(home.changes.rows) !== home.changes.stored) changes[home.changes.path] = home.changes.rows.filter(row => String(row.key ?? "").trim());
+      if (home.changes && JSON.stringify(home.changes.ends) !== home.changes.endsStored) changes["flags.dae.specialDuration"] = home.changes.ends;
       if (home.settings) {
         if (JSON.stringify(home.settings.values) !== home.settings.stored) changes[`flags.${MODULE_ID}.config`] = home.settings.values;
         if (home.settings.spec !== home.settings.specStored) changes[`flags.${MODULE_ID}.configSpec`] = JSON.parse(home.settings.spec || "[]");
@@ -1255,6 +1303,8 @@ export async function offerAsRollBonus(activity: EntryDocument & { id?: string |
   void new EntryEditor(activity).render({ force: true });
 }
 
+const SHEET_WIDTH = 720;
+
 /** The system's own sheet for an item whose sheet is midi's (EntrySheet) */
 function systemSheet(item: Item.Implementation): { render(options: object): unknown } | undefined {
   const classes = (CONFIG.Item as unknown as { sheetClasses?: Record<string, Record<string, { cls: unknown, id: string }>> }).sheetClasses?.[String(item.type)] ?? {};
@@ -1283,21 +1333,36 @@ export function registerEntryEditorControls() {
   setOverlayOpener(overlay => void new EntryEditor(overlay as unknown as EntryDocument, { view: "sentence" }).render({ force: true }));
   // A sheet's header button swaps it for the events view of its document, where the sheet was (the editor's swaps back)
   type Sheet = { window: Parameters<typeof headerSwitch>[0]["window"], position: { left?: number | null, top?: number | null }, close(): Promise<unknown> };
-  const swap = (app: Sheet, document: EntryDocument) => headerSwitch(app, "fa-solid fa-diagram-project", "midi-qol.EntryEditor.ToEvents", () => {
+  const toEvents = (app: Sheet, document: EntryDocument) => {
     const { left, top } = app.position;
     void new EntryEditor(document, { view: "sentence", position: { left, top } }).render({ force: true });
     void app.close();
-  });
+  };
+  const swap = (app: Sheet, document: EntryDocument) => headerSwitch(app, "fa-solid fa-diagram-project", "midi-qol.EntryEditor.ToEvents", () => toEvents(app, document));
+  // The document's rules in words on the system's sheets, which have no place for them: an item's by its activities and by its effects
+  const summary = (app: Sheet & { element?: HTMLElement }, document: EntryDocument, places: (groups: RulesGroup[]) => { selector: string, groups: RulesGroup[] }[]) => {
+    if (!app.element) return;
+    let groups: RulesGroup[] = [];
+    try { groups = rulesInWords(document as unknown as Parameters<typeof rulesInWords>[0]); } catch (err) { console.warn("midi-qol | rules summary", err); }
+    drawRulesSummary(app.element, places(groups), () => toEvents(app, document));
+  };
   // Items and effects
   Hooks.on("renderDocumentSheetV2", (app: foundry.applications.api.DocumentSheetV2.Any) => {
     const document = app.document;
     if (app instanceof EntryEditor || !(document instanceof Item || document instanceof ActiveEffect) || !canEditEntries(document)) return;
     swap(app as unknown as Sheet, document as unknown as EntryDocument);
+    // The system's item sheet opens narrow and can't be resized: wider, however it was opened
+    if (document instanceof Item && Number(app.position.width) < SHEET_WIDTH) app.setPosition({ width: SHEET_WIDTH });
+    summary(app as unknown as Sheet, document as unknown as EntryDocument, groups => document instanceof Item
+      ? [{ selector: '.tab[data-tab="activities"]', groups: groups.filter(g => !g.effect) }, { selector: '.tab[data-tab="effects"]', groups: groups.filter(g => g.effect) }]
+      : [{ selector: '.tab[data-tab="changes"]', groups }]);
   });
   // dnd5e's ActivitySheet: its activity
   Hooks.on("renderActivitySheet", app => {
     const sheet = app as Sheet & { activity?: EntryDocument & { item?: { isOwner?: boolean } } };
-    if (sheet.activity && canEditEntries(sheet.activity.item)) swap(sheet, sheet.activity);
+    if (!sheet.activity || !canEditEntries(sheet.activity.item)) return;
+    swap(sheet, sheet.activity);
+    summary(sheet, sheet.activity, groups => [{ selector: '.tab[data-tab="effect"]', groups }]);
   });
   // onClick: Foundry 14's header controls (fvtt-types 13 doesn't have it)
   type Control = foundry.applications.api.ApplicationV2.HeaderControlsEntry & { onClick: () => void };

@@ -1,0 +1,260 @@
+{
+  "name": "Elemental Attunement",
+  "type": "feat",
+  "_id": "mqeElemAttune000",
+  "img": "icons/magic/fire/flame-burning-fist-strike.webp",
+  "system": {
+    "description": {
+      "value": "<p><em>Automation (midi-qol entries):</em> Imbue Elements spends 1 Focus Point and for 10 minutes enchants your Unarmed Strike: 10 feet more reach, and when it hits you may deal acid, cold, fire, lightning or thunder damage instead (close the question for no change). With an element you may then choose to push or pull the target 5 or 10 feet (close the question for no save); it resists with a Strength save against your Wisdom save DC. It ends early if you are incapacitated (the enchantment's own expiry).</p><p>No rules text (not SRD; Player's Handbook (2024)). Needs an Unarmed Strike item (identifier <code>unarmed-strike</code>) and Monk's Focus.</p>",
+      "chatFlavor": ""
+    },
+    "source": {
+      "custom": "",
+      "rules": "2024",
+      "revision": 1,
+      "license": "",
+      "book": "Player's Handbook (2024)"
+    },
+    "type": {
+      "value": "class",
+      "subtype": ""
+    },
+    "requirements": "Monk 3 (Warrior of the Elements)",
+    "identifier": "elemental-attunement",
+    "uses": {
+      "spent": 0,
+      "max": "",
+      "recovery": []
+    },
+    "activities": {
+      "mqeElemImbue0000": {
+        "type": "enchant",
+        "name": "Imbue Elements",
+        "_id": "mqeElemImbue0000",
+        "sort": 0,
+        "img": "icons/magic/fire/flame-burning-fist-strike.webp",
+        "activation": {
+          "type": "special",
+          "value": null,
+          "override": false,
+          "condition": "At the start of your turn"
+        },
+        "consumption": {
+          "scaling": {
+            "allowed": false
+          },
+          "spellSlot": false,
+          "targets": [
+            {
+              "type": "itemUses",
+              "target": "monks-focus",
+              "value": "1",
+              "scaling": {}
+            }
+          ]
+        },
+        "description": {
+          "chatFlavor": ""
+        },
+        "duration": {
+          "units": "minute",
+          "value": "10",
+          "concentration": false,
+          "override": false
+        },
+        "effects": [
+          {
+            "_id": "mqeElemStrikes00",
+            "level": {
+              "min": null,
+              "max": null
+            },
+            "riders": {
+              "activity": [],
+              "effect": [],
+              "item": []
+            }
+          }
+        ],
+        "range": {
+          "units": "self",
+          "override": false
+        },
+        "target": {
+          "template": {
+            "contiguous": false,
+            "units": "ft",
+            "type": ""
+          },
+          "affects": {
+            "choice": false,
+            "count": "",
+            "type": "self"
+          },
+          "override": false,
+          "prompt": false
+        },
+        "uses": {
+          "spent": 0,
+          "recovery": [],
+          "max": ""
+        },
+        "enchant": {
+          "identifier": ""
+        },
+        "restrictions": {
+          "allowMagical": true,
+          "categories": [],
+          "properties": [],
+          "type": "weapon"
+        },
+        "midiProperties": {
+          "forceConsumeDialog": "never",
+          "confirmTargets": "never",
+          "otherActivityCompatible": false,
+          "identifier": "imbue-elements",
+          "enchantItem": "unarmed-strike"
+        },
+        "otherActivityId": "none"
+      }
+    }
+  },
+  "effects": [
+    {
+      "_id": "mqeElemStrikes00",
+      "name": "Elemental Strikes",
+      "img": "icons/magic/fire/flame-burning-fist-strike.webp",
+      "type": "enchantment",
+      "transfer": false,
+      "disabled": false,
+      "statuses": [],
+      "system": {
+        "changes": [
+          {
+            "key": "system.range.reach",
+            "value": "15",
+            "priority": 20,
+            "type": "upgrade"
+          }
+        ]
+      },
+      "duration": {},
+      "description": "<p>On your Unarmed Strike for 10 minutes, or until you are incapacitated: its reach is 15 feet. When it hits you may deal acid, cold, fire, lightning or thunder damage instead; with an element the target makes a Strength save against your Wisdom save DC, and on a failure you may push or pull it up to 10 feet.</p>",
+      "flags": {
+        "midi-qol": {
+          "entries": [
+            {
+              "id": "element",
+              "on": "use.damageRolled",
+              "label": "Elemental Strike: damage type",
+              "if": "tags.use.attack",
+              "choose": {
+                "kind": "damageType",
+                "options": [
+                  "acid",
+                  "cold",
+                  "fire",
+                  "lightning",
+                  "thunder"
+                ],
+                "label": "Elemental Strike: damage type"
+              },
+              "do": [
+                {
+                  "change": {
+                    "damageType": {
+                      "to": "@choices.element"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "id": "move",
+              "on": "use.end",
+              "label": "Elemental Strike: move the target",
+              "if": "tags.use.attack && choices.element",
+              "choose": {
+                "kind": "option",
+                "options": [
+                  "Push 5 ft",
+                  "Push 10 ft",
+                  "Pull 5 ft",
+                  "Pull 10 ft"
+                ],
+                "label": "Elemental Strike: move the target"
+              },
+              "do": [
+                {
+                  "save": {
+                    "ability": "str",
+                    "dc": "@abilities.wis.dc"
+                  },
+                  "to": "target",
+                  "label": "Elemental Strike",
+                  "else": [
+                    {
+                      "move": {
+                        "push": 5
+                      },
+                      "if": "choices.move === 'Push 5 ft'"
+                    },
+                    {
+                      "move": {
+                        "push": 10
+                      },
+                      "if": "choices.move === 'Push 10 ft'"
+                    },
+                    {
+                      "move": {
+                        "pull": 5
+                      },
+                      "if": "choices.move === 'Pull 5 ft'"
+                    },
+                    {
+                      "move": {
+                        "pull": 10
+                      },
+                      "if": "choices.move === 'Pull 10 ft'"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "dae": {
+          "specialDuration": [
+            "isIncapacitated"
+          ]
+        }
+      },
+      "_key": "!items.effects!mqeElemAttune000.mqeElemStrikes00"
+    }
+  ],
+  "folder": "mqsEntryFolder00",
+  "ownership": {
+    "default": 0
+  },
+  "flags": {
+    "dnd5e": {
+      "riders": {
+        "activity": [],
+        "effect": []
+      }
+    },
+    "cat": {
+      "automation": {
+        "version": "15.0.0"
+      }
+    }
+  },
+  "_stats": {
+    "compendiumSource": null,
+    "duplicateSource": null,
+    "coreVersion": "14.360",
+    "systemId": "dnd5e",
+    "systemVersion": "6.1.0"
+  },
+  "_key": "!items!mqeElemAttune000"
+}

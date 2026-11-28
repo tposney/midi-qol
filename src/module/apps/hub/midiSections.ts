@@ -1,6 +1,6 @@
 import { addSet, ammunitionOf, clearHand, handsOf, heldIn, isShield, MAIN, MAX_SETS, MIN_SETS, OFF, pickUpThrown, placeInHand, removeSet, saveHands, switchHands } from "../../services/hands.js";
 import { aroundMeOn } from "./layout.js";
-import { knowledgeHtml, sinceLastTurnHtml } from "./recordViews.js";
+import { knowledgeHtml, sinceLastTurn } from "./recordViews.js";
 import { explorationHtml, outOfCombatActions, outOfCombatHtml } from "./outOfCombat.js";
 import { reminders, remindersOn } from "./reminders.js";
 import { aroundMeHtml } from "./aroundMe.js";
@@ -679,12 +679,20 @@ export function registerMidiHubSections() {
       if (!model.isTurn) {
         return next?.tokenId === token?.id ? `<div class="midi-hub-ondeck">${escape(i18n("midi-qol.Hub.OnDeck"))}</div>` : nextLine;
       }
-      const unused = model.checklist.filter(i => i.phase === "end").map(i => `<div class="midi-hub-note midi-hub-note-unused">${escape(i.label)}</div>`).join("");
+      // What happened and what is left: a count each, said on a card above the hub (hover; a click keeps it open), so the hub keeps its height
+      const chip = (cls: string, icon: string, count: number, card: string) => `<a class="midi-hub-chip ${cls}" data-hub-action="card" data-tooltip-html="${escape(card)}" data-tooltip-direction="UP"><i class="fa-solid ${icon}"></i> ${count}</a>`;
+      const since = sinceLastTurn(token);
+      const unused = model.checklist.filter(i => i.phase === "end").map(i => `<div class="midi-hub-note-unused">${escape(i.label)}</div>`);
       // Reminders, when the player has them on (off by default)
-      const reminded = remindersOn() ? reminders(actor, token, model).map(r => `<div class="midi-hub-note midi-hub-reminder"><i class="fa-solid fa-lightbulb"></i> ${escape(r)}</div>`).join("") : "";
-      return `<div class="midi-hub-turn"><div class="midi-hub-yourturn">${escape(i18n("midi-qol.Hub.YourTurn"))}</div>${nextLine}${sinceLastTurnHtml(token)}${unused}${reminded}
+      const reminded = remindersOn() ? reminders(actor, token, model).map(r => `<div class="midi-hub-reminder"><i class="fa-solid fa-lightbulb"></i> ${escape(r)}</div>`) : [];
+      const notes = [...unused, ...reminded];
+      return `<div class="midi-hub-turn"><div class="midi-hub-turn-line"><span class="midi-hub-yourturn">${escape(i18n("midi-qol.Hub.YourTurn"))}</span>
+        ${since ? chip("midi-hub-since-chip", "fa-clock-rotate-left", since.count, since.card) : ""}${notes.length ? chip("midi-hub-notes-chip", "fa-lightbulb", notes.length, `<div class="midi-hub-card">${notes.join("")}</div>`) : ""}</div>${nextLine}
         ${owner || gm ? `<button type="button" class="midi-hub-endturn" data-hub-action="endTurn"><i class="fa-solid fa-forward"></i> ${escape(i18n("midi-qol.Checklist.EndTurn"))}</button>` : ""}</div>`;
     },
-    actions: { endTurn: async ({ token }) => { await combatOfToken(token)?.nextTurn(); } }
+    actions: {
+      endTurn: async ({ token }) => { await combatOfToken(token)?.nextTurn(); },
+      card: (_ctx, target) => { game.tooltip?.activate(target, { html: target.dataset.tooltipHtml ?? "", direction: "UP", locked: true } as never); }
+    }
   });
 }

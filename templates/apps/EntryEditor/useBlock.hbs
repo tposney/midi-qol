@@ -11,17 +11,15 @@
     {{#with effectSummary}}<div class="midi-qol-entry-effect-summary"><button type="button" class="midi-qol-entry-edit" data-action="editEffect" data-home="{{../home}}" data-tooltip="{{localize "midi-qol.EntryEditor.Effect.Edit"}}" aria-label="{{localize "midi-qol.EntryEditor.Effect.Edit"}}"><i class="fa-solid fa-pen"></i></button>{{#if statuses}}<div>{{localize "midi-qol.EntryEditor.Effect.Statuses"}} {{statuses}}</div>{{/if}}{{#each changes}}<div><code>{{this}}</code></div>{{/each}}{{#if duration}}<div class="hint">{{localize "midi-qol.EntryEditor.Effect.Lasts"}} {{duration}}</div>{{/if}}</div>{{/with}}
     {{> "modules/midi-qol/templates/apps/EntryEditor/automationNotes.hbs"}}
     {{#with card}}{{> "modules/midi-qol/templates/apps/EntryEditor/activityCard.hbs"}}{{/with}}
-    {{#each rows}}{{> "modules/midi-qol/templates/apps/EntryEditor/sentenceRow.hbs"}}{{/each}}
-    {{#each launches}}{{> "modules/midi-qol/templates/apps/EntryEditor/launch.hbs"}}{{/each}}
     {{#if canAdd}}
-    <div class="midi-qol-entry-home-buttons">
-        <button type="button" data-action="showRecipes" data-home="{{home}}"><i class="fa-solid fa-plus"></i> {{localize "midi-qol.EntryEditor.AddRecipe"}}</button>
-        <button type="button" data-action="add" data-home="{{home}}"><i class="fa-solid fa-plus"></i> {{localize "midi-qol.EntryEditor.AddBlank"}}</button>
-    </div>
-    {{#if recipes}}
+    <div class="midi-qol-entry-line midi-qol-view-rules-head"><span class="midi-qol-view-lab">{{localize "midi-qol.ItemView.Rules.Label"}}</span><button type="button" class="midi-qol-view-section-add {{#if recipesOpen}}active{{/if}}" data-action="showRecipes" data-home="{{home}}" data-tooltip="{{localize "midi-qol.ItemView.Rules.Add"}}" aria-label="{{localize "midi-qol.ItemView.Rules.Add"}}" aria-expanded="{{#if recipesOpen}}true{{else}}false{{/if}}"><i class="fa-solid fa-plus"></i></button>{{#if (eq rules "none")}} <span class="hint">{{localize "midi-qol.ItemView.Rules.None"}}</span>{{/if}}{{#if (eq rules "inCard")}} <span class="hint">{{localize "midi-qol.ItemView.Rules.InCard"}}</span>{{/if}}</div>
+    {{#if recipesOpen}}
     <div class="midi-qol-entry-picker midi-qol-entry-recipes">
+        <button type="button" class="midi-qol-view-rule-blank" data-action="add" data-home="{{home}}"><strong><i class="fa-solid fa-plus"></i> {{localize "midi-qol.ItemView.Rules.Scratch"}}</strong><span>{{localize "midi-qol.ItemView.Rules.ScratchHint"}}</span></button>
         {{#each recipes}}<button type="button" data-action="useRecipe" data-home="{{home}}" data-recipe="{{id}}"><strong>{{label}}</strong><span>{{hint}}</span></button>{{/each}}
     </div>
     {{/if}}
     {{/if}}
+    {{#each rows}}{{> "modules/midi-qol/templates/apps/EntryEditor/sentenceRow.hbs"}}{{/each}}
+    {{#each launches}}{{> "modules/midi-qol/templates/apps/EntryEditor/launch.hbs"}}{{/each}}
 </div>

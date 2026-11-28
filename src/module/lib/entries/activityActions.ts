@@ -212,6 +212,20 @@ export async function byRollAction(run: ActionRun, kind: "save" | "check"): Prom
   return success === undefined ? undefined : { success };
 }
 
+/**
+ * `save` / `check` with `{ ability, skill?, dc }` and a `to` at a use's event: those creatures roll (the use's target
+ * against the user's DC), failing if any of them fails. Without `to` the entry's bearer rolls, as on its turn.
+ */
+export async function toRollAction(run: ActionRun, kind: "save" | "check"): Promise<{ success?: boolean } | void> {
+  const spec = run.action[kind];
+  if (!spec || typeof spec !== "object" || typeof run.action.to !== "string") return;
+  const label = typeof run.action.label === "string" ? run.action.label : (run.found.document as { name?: string }).name ?? run.found.entry.id;
+  const results: (boolean | undefined)[] = [];
+  for (const actor of actorsFor(run.action.to, run, "target")) results.push(await rollBy(actor, kind, spec as DirectSpec, run.conditionData, `${actor.name}: ${label}`));
+  const rolled = results.filter(r => r !== undefined);
+  return rolled.length ? { success: rolled.every(Boolean) } : undefined;
+}
+
 /** `save` / `check` with `{ ability, skill?, dc }` at an action: the taker rolls */
 export async function actionRollAction(run: ActionRun, kind: "save" | "check"): Promise<{ success?: boolean } | void> {
   const spec = run.action[kind];

@@ -2275,6 +2275,7 @@ body.midi-qol-hide-gambit-mirrors .gps-dialog-mirror:not(.midi-qol-gambit-shown)
 .midi-qol-entry-editor .midi-qol-entry-action-head { display: flex; gap: 6px; align-items: center; margin-bottom: 4px; }
 .midi-qol-entry-editor .midi-qol-entry-action-head select { flex: 1; }
 .midi-qol-entry-editor .midi-qol-entry-action-head button { flex: 0 0 auto; width: auto; }
+.midi-qol-entry-editor .midi-qol-entry-aspect { border-left: 2px solid var(--color-border-light-2, #999); padding-left: 6px; margin-bottom: 6px; }
 /* M32e: a use's card, waiting for players */
 .midi-qol-card-waiting { margin-top: 4px; padding: 2px 4px; font-size: var(--font-size-12); font-style: italic; border-top: 1px dashed var(--color-border-light-2, #999); }
 .midi-qol-entry-editor .midi-qol-entry-warnings { color: var(--color-level-warning, #b67500); margin: 0 0 6px; }
@@ -2290,7 +2291,7 @@ body.midi-qol-hide-gambit-mirrors .gps-dialog-mirror:not(.midi-qol-gambit-shown)
 .midi-qol-entry-editor .midi-qol-entry-home-label { margin: 6px 0 0; font-weight: bold; border-bottom: 1px solid var(--color-border-light-2, #999); }
 .midi-qol-entry-editor .midi-qol-entry-home-label .hint { font-weight: normal; font-size: var(--font-size-12); opacity: 0.8; }
 .midi-qol-entry-editor .midi-qol-entry-choice-line { font-size: var(--font-size-13); font-style: italic; }
-.midi-qol-entry-editor .midi-qol-entry-home-buttons { display: flex; gap: 6px; }
+.midi-qol-entry-editor .midi-qol-entry-home-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
 .midi-qol-entry-editor .midi-qol-entry-home-buttons button { flex: 0 0 auto; width: auto; min-height: 0; line-height: 1.6; font-size: var(--font-size-12); }
 .midi-qol-entry-editor .midi-qol-entry-recipes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 0; }
 .midi-qol-entry-editor .midi-qol-entry-recipes button { display: flex; flex-direction: column; align-items: flex-start; height: auto; min-height: 0; padding: 6px 8px; text-align: left; white-space: normal; line-height: 1.3; }
@@ -2376,7 +2377,9 @@ body.midi-qol-hide-gambit-mirrors .gps-dialog-mirror:not(.midi-qol-gambit-shown)
 .midi-qol-entry-editor .midi-qol-activity-basics { font-size: var(--font-size-12, 12px); margin-top: -0.1rem; }
 .midi-qol-entry-editor .midi-qol-activity-region ul, .midi-qol-item-automation ul { margin: 0.1rem 0 0.2rem 1.2rem; padding: 0; }
 .midi-qol-entry-editor .midi-qol-entry-effect-summary { margin: 0.1rem 0 0.3rem; }
-.midi-qol-entry-editor .midi-qol-entry-change { display: grid; grid-template-columns: minmax(0, 1fr) 6.5rem 6rem auto; gap: 0.25rem; align-items: center; margin: 0.15rem 0; }
+.midi-qol-entry-editor .midi-qol-entry-change { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr) auto; gap: 0.25rem; align-items: center; margin: 0.15rem 0 0.5rem; }
+.midi-qol-entry-editor .midi-qol-entry-change > label, .midi-qol-entry-editor .midi-qol-entry-change > input[name$=".key"] { grid-column: 1 / -1; }
+.midi-qol-entry-editor .midi-qol-entry-change > label { font-weight: bold; }
 .midi-qol-entry-editor .midi-qol-entry-change button { width: auto; }
 .midi-qol-entry-editor .midi-qol-entry-effect-summary { position: relative; padding-right: 2.2rem; }
 .midi-qol-entry-editor .midi-qol-entry-effect-summary .midi-qol-entry-edit { position: absolute; right: 0; top: 0; }
@@ -2410,8 +2413,9 @@ body.midi-qol-hide-gambit-mirrors .gps-dialog-mirror:not(.midi-qol-gambit-shown)
 /* The JSON view's box fills the tab */
 .midi-qol-entry-editor .midi-qol-entry-form:has(> textarea[name="json"]) { display: flex; flex-direction: column; }
 .midi-qol-entry-editor .midi-qol-entry-form > textarea[name="json"] { flex: 1; width: 100%; min-height: 12rem; resize: none; box-sizing: border-box; }
-.midi-qol-entry-editor .midi-qol-entry-more { margin: 0.25rem 0 0.15rem; }
-.midi-qol-entry-editor .midi-qol-entry-more > summary { cursor: pointer; font-size: var(--font-size-12); opacity: 0.8; }
+.midi-qol-entry-editor .midi-qol-entry-optional[hidden] { display: none; }
+.midi-qol-entry-editor .midi-qol-entry-add-option { margin-top: 0.25rem; }
+.midi-qol-entry-editor .midi-qol-entry-add-option > label { opacity: 0.8; }
 .midi-qol-entry-editor .midi-qol-card-popover button[data-action="removeAreaGroup"] { margin-top: 0.5rem; }
 .midi-qol-entry-editor .midi-qol-home-choice { border-bottom: 1px dashed var(--color-border-light-2, #999); padding-bottom: 0.3rem; margin-bottom: 0.3rem; }
 .midi-qol-entry-editor .midi-qol-home-choice-id { flex: 0 0 8rem; font-family: var(--font-mono, monospace); }
@@ -2649,8 +2653,14 @@ fieldset.midi-qol-use-options .midi-qol-use-options-cost { opacity: 0.8; }
 .midi-qol-hub.midi-hub-layout-tablet .midi-hub-filter { padding: 0.35rem 0.6rem; }
 .midi-qol-hub.midi-hub-layout-tablet button { min-height: 40px; }
 .midi-qol-hub.midi-hub-keys .midi-hub-use[data-key]::after { content: attr(data-key); position: absolute; right: 2px; top: 0; font-size: 0.65rem; text-shadow: 0 0 3px #000; color: #fff; }
-.midi-qol-hub .midi-hub-since { font-size: 0.8rem; margin: 2px 0; }
-.midi-qol-hub .midi-hub-since ul { margin: 0; padding-left: 1rem; }
+.midi-qol-hub .midi-hub-turn-line { display: flex; gap: 0.4rem; align-items: center; }
+.midi-qol-hub .midi-hub-turn-line .midi-hub-chip { cursor: pointer; }
+.midi-qol-hub .midi-hub-notes-chip { color: var(--color-level-warning, #c9a227); }
+/* A hub card: in core's tooltip, above the hub */
+.midi-hub-card { text-align: left; max-width: 26rem; }
+.midi-hub-card ul { margin: 0.2rem 0 0; padding-left: 1rem; }
+.midi-hub-card .midi-hub-card-totals { margin-top: 0.15rem; }
+.midi-hub-card .midi-hub-note-unused { color: var(--color-level-warning, #c9a227); }
 /* lib/stackPicker.ts: the tokens of a stack to pick from, one row each */
 .midi-qol-stack-picker {
   position: fixed;
@@ -2746,8 +2756,6 @@ fieldset.midi-qol-use-options .midi-qol-use-options-cost { opacity: 0.8; }
 .midi-qol-entry-editor .midi-qol-view-overlay-bar.off .midi-qol-view-overlay-name { text-decoration: line-through; opacity: 0.7; }
 .midi-qol-entry-editor .midi-qol-view-overlay-bar .midi-qol-view-overlay-name { flex: 1 1 auto; }
 .midi-qol-entry-editor .midi-qol-view-overlay-bar :is(select, button) { flex: 0 0 auto; width: auto; }
-.midi-qol-entry-editor .midi-qol-pane-more { margin-top: 8px; }
-.midi-qol-entry-editor .midi-qol-pane-more > summary { cursor: pointer; font-weight: bold; font-size: var(--font-size-13); }
 /* The expression editor's status: the condition in words, what can't be read, names it isn't given */
 .condition-editor .condition-editor-status { font-size: var(--font-size-12); margin: 4px 0; min-height: 1.4em; }
 .condition-editor .condition-editor-reads { font-style: italic; }
@@ -2775,3 +2783,15 @@ fieldset.midi-qol-use-options .midi-qol-use-options-cost { opacity: 0.8; }
 .midi-qol-view-block.midi-qol-view-removed .midi-qol-view-name { text-decoration: line-through; opacity: 0.6; }
 .midi-qol-entry-sentence-row .midi-qol-entry-remove { opacity: 0.55; }
 .midi-qol-entry-sentence-row .midi-qol-entry-remove:hover { opacity: 1; }
+.midi-qol-entry-sentence-row .midi-qol-entry-lines[data-action="editEntry"] { cursor: pointer; }
+.midi-qol-entry-editor .midi-qol-view-rules-head { margin-top: 4px; }
+.midi-qol-entry-editor .midi-qol-view-block.midi-qol-view-opened { outline: 2px solid rgba(190, 120, 30, 0.8); outline-offset: 2px; }
+.midi-qol-rules-summary { margin: 8px 0; padding: 6px 8px; border: 1px solid var(--color-border-light-2, #999); border-radius: 4px; font-size: var(--font-size-13); }
+.midi-qol-rules-summary-head { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+.midi-qol-rules-summary-head .midi-qol-rules-summary-open { flex: 0 0 auto; width: auto; margin-left: auto; height: auto; line-height: 1.4; padding: 1px 8px; font-size: var(--font-size-12); }
+.midi-qol-rules-summary-holder { margin: 6px 0 2px; font-weight: bold; }
+.midi-qol-rules-summary-list { margin: 0; padding-left: 18px; }
+.midi-qol-rules-summary-list li { margin-bottom: 4px; }
+.midi-qol-entry-editor .midi-qol-entry-recipes .midi-qol-view-rule-blank { grid-column: 1 / -1; border-style: dashed; }
+.midi-qol-card-sometimes { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+.midi-qol-card-sometimes button { flex: 0 0 auto; width: auto; min-height: 0; line-height: 1.8; font-size: var(--font-size-12); }

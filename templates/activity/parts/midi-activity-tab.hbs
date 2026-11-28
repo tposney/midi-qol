@@ -93,6 +93,9 @@
         {{ formField fields.removeChatButtons value=../source.midiProperties.removeChatButtons options=../RemoveChatButtonsOptions localize=true}}
         {{ formField fields.displayActivityName value=../source.midiProperties.displayActivityName input=@root.inputs.createCheckboxInput }}
         {{ formField fields.identifier value=../source.midiProperties.identifier placeholder=../placeholderIdentifier }}
+        {{#if ../isEnchant}}
+          {{ formField fields.enchantItem value=../source.midiProperties.enchantItem label="midi-qol.Entries.Action.enchant" localize=true }}
+        {{/if}}
         {{ formField fields.autoConsume value=../source.midiProperties.autoConsume input=@root.inputs.createCheckboxInput}}
         {{ formField fields.forceConsumeDialog value=../source.midiProperties.forceConsumeDialog options=../ConsumeDialogOptions localize=true}}
         {{ formField fields.forceRollDialog value=../source.midiProperties.forceRollDialog options=../RollDialogOptions localize=true}}

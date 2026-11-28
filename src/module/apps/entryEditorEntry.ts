@@ -1,5 +1,5 @@
 import { i18n } from "../../midi-qol.js";
-import { actionKeyOf, actionSchema, registeredActionKeys, type ActionField } from "../lib/entries/engine.js";
+import { actionKeyOf, actionSchema, registeredActionKeys, type ActionAspect, type ActionField } from "../lib/entries/engine.js";
 import { creatureLabel, knownCreature } from "../lib/entries/creatureWords.js";
 import type { EntryAction } from "../lib/entries/types.js";
 import { choiceName } from "../lib/entries/sentences.js";
@@ -33,6 +33,12 @@ export function choiceOf(ed: EditorState, draft: Draft): { declaration: Record<s
   return { declaration: record, id, name: choiceName(record.label) ?? id };
 }
 
+/** A choice of one of a dnd5e list: the list its options are of */
+export const CHOICE_LISTS: Record<string, string> = { damageType: "damageTypes", ability: "abilities", skill: "skills", creatureType: "creatureTypes" };
+/** A choice's listed options as values (an option may be { value, label }) */
+export const choiceValues = (options: unknown): string[] =>
+  (Array.isArray(options) ? options : []).map(o => typeof o === "string" ? o : String((o as { value?: unknown })?.value ?? "")).filter(Boolean);
+
 /** The choice's fields: what is chosen, its label, how many, how long it is kept */
 export function choiceContext(ed: EditorState, draft: Draft) {
   const choice = choiceOf(ed, draft)?.declaration ?? {};
@@ -43,6 +49,10 @@ export function choiceContext(ed: EditorState, draft: Draft) {
     has: !!kind,
     kinds: ["", "targets", "option", "conditions", "damageType", "ability", "skill", "creatureType", "number", "allocate"].map(k => option(k, i18n(`midi-qol.EntryEditor.ChoiceKind.${k || "none"}`), k === kind)),
     isConditions: kind === "conditions",
+    // Which of the list may be chosen (none ticked: all of it); an option choice's own values
+    listOptions: CHOICE_LISTS[kind] ? optionList(CHOICE_LISTS[kind]).map(o => option(o.value, o.label, choiceValues(choice.options).includes(o.value))) : undefined,
+    isOption: kind === "option",
+    optionsText: choiceValues(choice.options).join(", "),
     from: Array.isArray(choice.from) ? choice.from.join(", ") : "",
     label: typeof choice.label === "string" ? choice.label : "",
     min: choice.min ?? "", max: choice.max ?? "",
@@ -50,16 +60,50 @@ export function choiceContext(ed: EditorState, draft: Draft) {
   };
 }
 
+/** A value that says something: not unset, empty, false or an empty list / object */
+function filled(value: unknown): boolean {
+  return !(value === undefined || value === null || value === "" || value === false || (Array.isArray(value) && !value.length)
+    || (typeof value === "object" && !Array.isArray(value) && !Object.keys(value as object).length));
+}
+const under = (field: ActionField, aspect: ActionAspect) => field.path === aspect.path || field.path.startsWith(`${aspect.path}.`);
+/** A card's "which thing" selects are named by the thing's place in its schema's list; the one that adds a thing */
+export const ASPECT_NEW = "new";
+
+/** The optional fields shown though empty: chosen from an "Add an option" list, for the entry now in the pane */
+export function revealedOf(ed: EditorState, draft: Draft | undefined): Set<string> {
+  if (ed.revealedFor !== draft) { ed.revealed.clear(); ed.revealedFor = draft; }
+  return ed.revealed;
+}
+
+/** The entry's own optional fields (how it is offered, its storage): each shown when in use or chosen; `add`: the others, to choose from */
+export function paneOptions(ed: EditorState, draft: Draft) {
+  const entry = draft.entry;
+  const revealed = revealedOf(ed, draft);
+  const used: Record<string, boolean> = {
+    offer: !!entry?.offer, activity: !!entry?.activity, cost: !!entry?.cost, limit: !!entry?.limit,
+    group: !!(entry?.group || entry?.groupLimit || entry?.stacks), on: false, id: false
+  };
+  const shown: Record<string, boolean> = {};
+  const add: { value: string, label: string }[] = [];
+  for (const [id, inUse] of Object.entries(used)) {
+    shown[id] = inUse || revealed.has(`pane|${id}`);
+    if (!shown[id]) add.push({ value: `pane|${id}`, label: i18n(`midi-qol.EntryEditor.Field.${id}`) });
+  }
+  return { shown, add };
+}
+
 export function actionCards(ed: EditorState, draft: Draft) {
   const list = actionsOf(draft);
   if (!list) return undefined;
   // The For / To lists offer the entry's own choice by name
   const own = choiceOf(ed, draft);
-  ed.cardsChoice = own && own.declaration.kind === "targets" && own.id ? { id: own.id, name: own.name } : undefined;
+  ed.cardsChoice = own && typeof own.declaration.kind === "string" && own.id ? { id: own.id, name: own.name, kind: own.declaration.kind } : undefined;
   // A vocabulary's verbs after midi's kinds: choosing one writes its actions in place
   const kinds = [...registeredActionKeys().sort().map(key => ({ value: key, label: actionSchema(key).label })),
     ...verbTerms().map(verb => ({ value: `${VERB_KIND}${verb.id}`, label: verb.label }))];
   const cards: object[] = [];
+  const revealed = revealedOf(ed, draft);
+  const optionOf = (path: string, field: ActionField) => `act|${path}|${field.path}`;
   const walk = (actions: EntryAction[], prefix: string | undefined, depth: number, branch?: string) => {
     actions.forEach((action, i) => {
       const path = prefix === undefined ? `${i}` : `${prefix}_${branch}_${i}`;
@@ -68,17 +112,25 @@ export function actionCards(ed: EditorState, draft: Draft) {
       const branches = !!key && BRANCHING.has(key);
       const hasBranches = !!action && typeof action === "object" && ("then" in action || "else" in action);
       const all = schema && (branches || !hasBranches) ? [...schema.fields, CONDITION_FIELD] : undefined;
-      // Its main field and the fields in use first; the others under "More options" (still in the form)
-      const inUse = (field: ActionField) => {
-        const value = getByPath(action, field.path);
-        return !(value === undefined || value === null || value === "" || value === false || (Array.isArray(value) && !value.length)
-          || (typeof value === "object" && !Array.isArray(value) && !Object.keys(value as object).length));
-      };
-      const shown = all?.filter((field, n) => n === 0 || inUse(field));
+      // Its main field and the fields in use; the others in the form but not shown until chosen from "Add an option"
+      const inUse = (field: ActionField) => filled(getByPath(action, field.path));
+      // An action of separate things: each one in use is a "which" select and its fields; one more select adds a thing
+      const things = all ? schema?.aspects ?? [] : [];
+      const used = things.filter(aspect => filled(getByPath(action, aspect.path)));
+      const option = (aspect: ActionAspect, selected: boolean) => ({ value: aspect.path, label: i18n(aspect.label), selected });
+      const free = things.filter(aspect => !used.includes(aspect));
+      const aspects = used.map(aspect => ({
+        name: `act.${path}.aspect.${things.indexOf(aspect)}`,
+        options: [option(aspect, true), ...free.map(a => option(a, false))],
+        fields: all!.filter(field => under(field, aspect)).map(field => fieldContext(ed, path, field, action, key))
+      }));
+      const aspectAdd = free.length ? { name: `act.${path}.aspect.${ASPECT_NEW}`, first: !used.length, options: free.map(a => option(a, false)) } : undefined;
+      const plain = all?.filter(field => !things.some(aspect => under(field, aspect)));
+      const shown = plain?.filter((field, n) => (n === 0 && !things.length) || inUse(field) || revealed.has(optionOf(path, field)));
       const fields = shown?.map(field => fieldContext(ed, path, field, action, key));
-      const more = all?.filter(field => !shown!.includes(field)).map(field => fieldContext(ed, path, field, action, key));
+      const more = plain?.filter(field => !shown!.includes(field)).map(field => ({ ...fieldContext(ed, path, field, action, key), option: optionOf(path, field) }));
       cards.push({
-        path, key, depth, indent: depth * 16, branchLabel: i === 0 && (branch === "then" || branch === "else") ? i18n(`midi-qol.EntryEditor.Branch.${branch}`) : undefined,
+        path, key, depth, form: !!fields, aspects, aspectAdd, indent: depth * 16, branchLabel: i === 0 && (branch === "then" || branch === "else") ? i18n(`midi-qol.EntryEditor.Branch.${branch}`) : undefined,
         first: i === 0, last: i === actions.length - 1, canBranch: branches && !!fields, canAddRow: key === "table" && !!fields,
         kinds: kinds.map(k => ({ ...k, selected: k.value === key })), fields, more, json: fields ? undefined : JSON.stringify(action, null, 2)
       });
@@ -103,7 +155,7 @@ export function fieldOptions(ed: EditorState, field: ActionField): FieldOption[]
   // A field's own labelled list (the use action's targets) before the shared who words
   if ((field.path === "for" || field.path === "to") && typeof field.options !== "function") {
     const listed = field.type === "select" && Array.isArray(field.options) ? field.options as string[] : ["", "target", "self", "source"];
-    const own = ed.cardsChoice;
+    const own = ed.cardsChoice?.kind === "targets" ? ed.cardsChoice : undefined;
     return [...listed.map(v => ({ value: v, label: !v ? i18n("midi-qol.EntryEditor.Default") : knownCreature(v) ? creatureLabel(v) : optionLabel(field.path, v) })),
       ...(own ? [{ value: own.id, label: creatureLabel("choice", { name: own.name }) }] : [])];
   }
@@ -112,7 +164,10 @@ export function fieldOptions(ed: EditorState, field: ActionField): FieldOption[]
     case "multiselect": {
       const options = field.options;
       if (typeof options === "function") return [...options()];
-      if (options && "list" in options) return [...(options.include ?? []).map(value => ({ value, label: i18n(`midi-qol.Entries.Option.${value}`) })), ...optionList(options.list)];
+      // What the entry's own choice picked, where the field takes one
+      const chosen = field.choice && ed.cardsChoice?.kind === field.choice
+        ? [{ value: `@choices.${ed.cardsChoice.id}`, label: i18n("midi-qol.EntryEditor.Chosen").replace("{name}", ed.cardsChoice.name) }] : [];
+      if (options && "list" in options) return [...chosen, ...(options.include ?? []).map(value => ({ value, label: i18n(`midi-qol.Entries.Option.${value}`) })), ...optionList(options.list)];
       return (options ?? []).map(v => ({ value: v, label: v ? optionLabel(field.path, v) : i18n("midi-qol.EntryEditor.Default") }));
     }
     case "activity": return activityOptions(ed);
@@ -209,6 +264,16 @@ export function readActionCards(ed: EditorState, draft: Draft, data: Record<stri
     const schema = key ? actionSchema(key).schema : undefined;
     // What the widgets showed: the action before any of this card's fields is written (two fields can share a key)
     const before = foundry.utils.deepClone(action);
+    // A thing switched to another, taken away (the blank choice) or added: the old one's value goes, the new one starts at its initial
+    (schema?.aspects ?? []).forEach((aspect, n) => {
+      const chosen = data[`act.${path}.aspect.${n}`];
+      if (typeof chosen !== "string" || chosen === aspect.path) return;
+      deleteByPath(action, aspect.path);
+      const next = schema!.aspects!.find(a => a.path === chosen);
+      if (next && !filled(getByPath(action, next.path))) setByPath(action, next.path, foundry.utils.deepClone(next.initial));
+    });
+    const added = schema?.aspects?.find(a => a.path === data[`act.${path}.aspect.${ASPECT_NEW}`]);
+    if (added && !filled(getByPath(action, added.path))) setByPath(action, added.path, foundry.utils.deepClone(added.initial));
     for (const field of [...(schema?.fields ?? []), CONDITION_FIELD]) {
       const name = `act.${path}.f.${field.path}`;
       if (field.type === "rollSpec") { readRollSpec(ed, action, field, name, data, key === "check"); continue; }

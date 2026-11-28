@@ -7,7 +7,7 @@ import { hudApi } from "../../services/turnModel/hud.js";
 import { useOrPrime } from "../../services/clickToAttack/service.js";
 import { averageBonus, clearHighlights, coordinationLines, hitChance, showHighlights, validTargets } from "./targetHighlight.js";
 import { reveals } from "../../services/revealPolicy/service.js";
-import { applyLayout, hubKey } from "./layout.js";
+import { applyLayout, hubKey, turnCardOn } from "./layout.js";
 
 /*
  * M27: midi's hub (plan ~/Documents/midi-next-M27-plan-2026-11-24.md): the one place a creature's turn is run from,
@@ -132,6 +132,19 @@ export class MidiHub extends ApplicationV2 {
     content.innerHTML = result;
   }
 
+  /** A turn's start, for the player who asked: what happened since the last one, on its card for a few seconds */
+  #turnShown = "";
+  #showTurnCard() {
+    const combat = game.combat;
+    const chip = this.element.querySelector<HTMLElement>(".midi-hub-since-chip");
+    const turn = combat ? `${combat.id}.${combat.round}.${combat.turn}.${this.token?.id ?? ""}` : "";
+    if (!turnCardOn() || !this.#model?.isTurn || !chip || !turn || turn === this.#turnShown) return;
+    this.#turnShown = turn;
+    game.tooltip?.activate(chip, { html: chip.dataset.tooltipHtml ?? "", direction: "UP" } as never);
+    // Unless the pointer has since moved it elsewhere
+    window.setTimeout(() => { if (game.tooltip?.element === this.element.querySelector(".midi-hub-since-chip") || game.tooltip?.element === chip) game.tooltip?.deactivate(); }, 5000);
+  }
+
   /** A window takes the interface's colour scheme, as core's pop-outs do */
   async _onRender(context: object, options: object) {
     await super._onRender?.(context as never, options as never);
@@ -139,6 +152,7 @@ export class MidiHub extends ApplicationV2 {
     this.#previewing = "";
     clearHighlights();
     applyLayout(this.element);
+    this.#showTurnCard();
     this.element.classList.toggle("midi-hub-is-docked", !MidiHub.windowed);
     if (!MidiHub.windowed) return;
     this.element.classList.remove("theme-light", "theme-dark");

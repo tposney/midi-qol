@@ -58,6 +58,7 @@ function condition(expression: string, focus: string): SentencePart[] {
 /** A formula's midi references in words ("@entry.origin.dc" → "the caster's save DC") */
 export function friendlyFormula(formula: unknown): string {
   return String(formula)
+    .replace(/@abilities\.(\w+)\.dc\b/g, (_m, ability) => say("Ref.AbilityDc", { ability: labelOf("abilities", ability) }))
     .replace(/@entry\.origin\.dc\b/g, say("Ref.OriginDc"))
     .replace(/@entry\.origin\.spellLevel\b/g, say("Ref.OriginSpellLevel"))
     .replace(/@entry\.counts\.(\w+)/g, (_m, name) => say("Ref.Count", { name }))
@@ -219,8 +220,12 @@ export function entrySentence(entry: Entry, context: SentenceContext): EntrySent
   if (rest) first.push(text(say("If")), ...condition(rest, "if"));
   const lines: SentenceLine[] = [{ indent: 0, parts: first }];
   if (entry.choose) {
-    const choose = entry.choose as { kind?: string, max?: unknown, label?: string };
-    lines.push({ indent: 0, parts: [text(say("Choose")), { text: say(has(`Choice.${choose.kind}`) ? `Choice.${choose.kind}` : "Choice.other", { max: friendlyFormula(choose.max ?? "?"), label: choose.label ?? "", kind: choose.kind ?? "" }), kind: "who", focus: "choose" }] });
+    const choose = entry.choose as { kind?: string, max?: unknown, label?: string, options?: (string | { value: string, label?: string })[], from?: string[] };
+    // What may be picked, where the choice lists it
+    const table = ({ damageType: "damageTypes", ability: "abilities", skill: "skills", creatureType: "creatureTypes", conditions: "conditionTypes" } as Record<string, string>)[choose.kind ?? ""];
+    const offered = (choose.options ?? choose.from ?? []).map(o => typeof o === "string" ? (table ? labelOf(table, o) : o) : o.label ?? o.value);
+    lines.push({ indent: 0, parts: [text(say("Choose")), { text: say(has(`Choice.${choose.kind}`) ? `Choice.${choose.kind}` : "Choice.other", { max: friendlyFormula(choose.max ?? "?"), label: choose.label ?? "", kind: choose.kind ?? "" }), kind: "who", focus: "choose" },
+      ...(offered.length ? [text(say("Choice.From", { options: or(offered) }))] : [])] });
   }
   lines.push(...actionLines(entry.do ?? [], 0, undefined, context));
   const options: string[] = [];
