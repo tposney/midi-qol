@@ -3,7 +3,7 @@ import { unTimedExecuteAsGM } from "../../GMAction.js";
 import { configSettings } from "../../settings.js";
 import { lockableFor, lockableOf, updateLockable } from "./locks.js";
 import { isWorldTargetable, worldTarget, type WorldTarget } from "./worldTarget.js";
-import { addConfigPart, compactRow, configForm, CONFIG_PARTS, numberInput, statusLine, textInput } from "./configSection.js";
+import { addConfigPart, compactRow, configForm, CONFIG_PARTS, numberInput, statusLine } from "./configSection.js";
 
 /*
  * M9 stage 1b (plan ~/Documents/midi-next-M9-world-interactions-plan-2026-11-29.md, 3e A, decided 2026-11-29): attacking
@@ -24,8 +24,9 @@ export interface ObjectProfile {
   hp: { value?: number, max: number };
   /** Damage threshold: a hit dealing less does nothing */
   dt?: number;
-  /** Damage modification by type (dnd5e's traits.dm: -5 slashing), or as the config's text ("slashing: -5, piercing: -5") */
-  dm?: Record<string, number> | string;
+  /** Damage modification (dnd5e's traits.dm): one amount for the chosen types ("all": every damage type), as the
+   * config saves it; by type ({ slashing: -5 }); or as text ("-5": all damage; "slashing: -5, piercing: -3") */
+  dm?: DamageModification | Record<string, number> | string;
   di?: string[]; dr?: string[]; dv?: string[];
   /** At 0 HP: open (a lock holder: open, lock broken), destroy (deleted), none */
   onZero?: "open" | "destroy" | "none";
@@ -42,6 +43,8 @@ export type ObjectMaterial = keyof typeof OBJECT_MATERIALS;
 /** 2024 DMG Object Hit Points by size, fragile or resilient */
 export const OBJECT_SIZES = { tinyFragile: 2, tinyResilient: 5, smallFragile: 3, smallResilient: 10, mediumFragile: 4, mediumResilient: 18, largeFragile: 5, largeResilient: 27 } as const;
 export type ObjectSize = keyof typeof OBJECT_SIZES;
+
+export interface DamageModification { types?: string[], amount?: number }
 
 export interface ObjectDefaults {
   applies(doc: WorldTarget): boolean;
@@ -83,7 +86,7 @@ export function objectProfile(ref: unknown): ObjectProfile | undefined {
   profile.hp = { max: profile.hp.max, value: Math.clamp(profile.hp.value ?? profile.hp.max, 0, profile.hp.max) };
   // Objects are immune to poison and psychic damage: none chosen, those
   if (!profile.di?.length) profile.di = [...OBJECT_IMMUNE];
-  profile.dm = typeof profile.dm === "string" ? parseModification(profile.dm) : profile.dm;
+  profile.dm = modificationByType(profile.dm, damageTypeIds());
   return profile;
 }
 
@@ -97,14 +100,35 @@ function withPreset(own: Partial<ObjectProfile> | undefined): Partial<ObjectProf
 }
 
 /** "slashing: -5, piercing: -3" as damage modification by type */
-export function parseModification(text: string): Record<string, number> {
+export function parseModification(text: string, allTypes: string[] = []): Record<string, number> {
   const out: Record<string, number> = {};
   for (const part of text.split(/[,;]/)) {
+    const bare = part.trim().match(/^([+-]?\d+)$/);
+    if (bare) { for (const type of allTypes) out[type] = Number(bare[1]); continue; }
     const match = part.trim().match(/^([a-z]+)\s*[:=]?\s*([+-]?\d+)$/i);
-    if (match) out[match[1].toLowerCase()] = Number(match[2]);
+    if (match) {
+      const type = match[1].toLowerCase();
+      if (type === "all") for (const each of allTypes) out[each] = Number(match[2]);
+      else out[type] = Number(match[2]);
+    }
   }
   return out;
 }
+
+/** Damage modification in any of its forms as an amount by damage type ("all" or no types chosen: every type) */
+export function modificationByType(dm: ObjectProfile["dm"], allTypes: string[]): Record<string, number> {
+  if (!dm) return {};
+  if (typeof dm === "string") return parseModification(dm, allTypes);
+  if ("amount" in dm || "types" in dm) {
+    const { types = [], amount } = dm as DamageModification;
+    if (typeof amount !== "number" || !amount) return {};
+    const chosen = !types.length || types.includes("all") ? allTypes : types;
+    return Object.fromEntries(chosen.map(type => [type, amount]));
+  }
+  return dm as Record<string, number>;
+}
+
+const damageTypeIds = () => Object.keys((CONFIG as unknown as { DND5E: { damageTypes: Record<string, unknown> } }).DND5E.damageTypes);
 
 /** Whether a use may target objects: its target affects objects, or it is an attack, weapon or spell (the rule, on by
  * default: any attack may target an object; user, 2026-11-29) */
@@ -288,13 +312,21 @@ function onRenderObjectConfig(app: { document?: WorldTarget }, html: HTMLElement
   const damageTypes = Object.entries((CONFIG as unknown as { DND5E: { damageTypes: Record<string, { label: string }> } }).DND5E.damageTypes)
     .map(([value, { label }]) => ({ value, label: game.i18n?.localize(label) ?? label }));
   const types = (path: "di" | "dr" | "dv") => fields.createMultiSelectInput({ name: name(path), options: damageTypes, value: own[path] ?? [] });
-  const dm = typeof own.dm === "object" && own.dm ? Object.entries(own.dm).map(([t, n]) => `${t}: ${n}`).join(", ") : own.dm;
+  // One amount for the chosen types; a stored by-type or text form is shown as its first amount over its types
+  const byType = modificationByType(own.dm, damageTypeIds());
+  const dmAmount = Object.values(byType)[0];
+  const dmTypes = Object.keys(byType).length === damageTypeIds().length ? ["all"] : Object.keys(byType);
+  const dmTypesInput = fields.createMultiSelectInput({ name: name("dm.types"), value: dmTypes,
+    options: [{ value: "all", label: say("dmAll") }, ...damageTypes] });
+  const dmAmountInput = numberInput(name("dm.amount"), dmAmount, "-5");
+  dmAmountInput.removeAttribute("min");
   const more = document.createElement("details");
   const summary = document.createElement("summary");
   const immune = (own.di?.length ? own.di : OBJECT_IMMUNE).map(t => damageTypes.find(d => d.value === t)?.label ?? t).join(", ");
   summary.textContent = say("more", { immune });
   more.append(summary,
-    compactRow(say("reduction"), [say("dt"), numberInput(name("dt"), own.dt)], [say("dm"), textInput(name("dm"), dm, say("dmHint"))]),
+    compactRow(say("reduction"), [say("dt"), numberInput(name("dt"), own.dt)], [say("dm"), dmAmountInput]),
+    fields.createFormGroup({ label: say("dmTypes"), hint: say("dmHint"), input: dmTypesInput }),
     fields.createFormGroup({ label: say("di"), hint: say("diHint"), input: types("di") }),
     fields.createFormGroup({ label: say("dr"), input: types("dr") }),
     fields.createFormGroup({ label: say("dv"), input: types("dv") }),
