@@ -88,19 +88,6 @@ function getPlayerNPCNameHideNPCNAmes(token: TokenOrDocument): string | undefine
   const actorFlags: any = foundry.utils.getProperty(token.actor ?? {}, "flags.hide-npc-names");
   if (actorFlags?.nameHiddenOverride === true) return actorFlags.replacementNameOverride as string;
   if (actorFlags?.nameHiddenOverride === false) return undefined;
-  /*
-    hideHostile: "hideHostileNames",
-    hideNeutral: "hideNeutralNames",
-    hideFriendly: "hideFriendlyNames",
-    hideSecret: "hideSecretNames",
-    hostileNameReplacement: "hostileNameReplacement",
-    neutralNameReplacement: "neutralNameReplacement",
-    friendlyNameReplacement: "friendlyNameReplacement",
-    secretNameReplacement: "secretNameReplacement",
-    tokenHiddenSuffix: "tokenHiddenSuffix",
-    hideParts: "hideParts",
-    showOnActorDirectory: "showOnActorDirectory"
-  */
   if (actorFlags === undefined) {
     let hideSetting: boolean;
     switch ((token instanceof TokenDocument ? token : token.document).disposition) {

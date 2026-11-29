@@ -133,9 +133,9 @@ export class MidiSounds {
   }
 
   /**
-   * M18: the selectors a cue plays, in order, each the first of its alternatives that has a sound (the action type, else
-   * "attack"; the damage type, else "damage"). The attack's own sound is with the roll under Dice So Nice, else with its
-   * result, as the old hooks played it.
+   * The selectors a cue plays, in order, each the first of its alternatives that has a sound (the action type, else
+   * "attack"; the damage type, else "damage"). The attack's own sound plays with the roll under Dice So Nice, else with
+   * its result.
    */
   static selectorsFor(cue: Cue): string[][] {
     const attack = [cue.tags.actionType ?? "", "attack"].filter(Boolean);
@@ -159,7 +159,6 @@ export class MidiSounds {
     },
     play: async cue => {
       const override = cue.presentation?.sound;
-      // The player's volume (Presentation volume)
       const volume = cue.viewer?.volume ?? 1;
       if (volume <= 0) return;
       if (override && typeof override === "object") return MidiSounds.playSpec({ playlistName: override.playlist, soundName: override.sound }, false, volume);
@@ -170,7 +169,7 @@ export class MidiSounds {
     }
   };
 
-  /** M18: the sounds are the default sound presenter (MidiSounds.presenter), on cues; the four hooks are gone */
+  /** Registers MidiSounds.presenter as the default sound presenter. */
   static midiSoundsReadyHooks() {
     registerPresenter("presenters", "midi-qol.sounds", MidiSounds.presenter, { label: "Midi-QOL: Midi Sound Settings", priority: -10 });
   }

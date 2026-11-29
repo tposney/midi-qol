@@ -6,10 +6,8 @@ interface ConditionBuilderOptions {
 }
 declare const ConditionBuilder_base: import("fvtt-types/src/foundry/client/applications/api/handlebars-application.mjs").default.Mix<typeof import("fvtt-types/src/foundry/client/applications/api/application.mjs").default>;
 /**
- * A condition built from phrases (lib/entries/conditionPhrases.ts), as filter builders draw one: a group is a box
- * whose rows are joined by one "and" or "or" (shown between them: click to switch the group), a group inside a group
- * a box inside it, the negative inside a phrase's own wording. A piece no phrase fits is a row of expression. What it
- * writes is the expression, as ever.
+ * A condition built from phrases (lib/entries/conditionPhrases.ts): a group is a box whose rows share one "and" or
+ * "or", nested groups are nested boxes, and a piece no phrase fits is a row of expression. It writes the expression.
  */
 export declare class ConditionBuilder extends ConditionBuilder_base {
     #private;

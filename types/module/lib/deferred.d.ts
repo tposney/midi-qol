@@ -29,7 +29,7 @@ export interface DeferredUse {
     /** The concentration it holds (an effect uuid) */
     concentration?: string;
 }
-/** The uses readied now */
+/** The uses readied now. */
 export declare function deferredUses(filter?: {
     actor?: Actor.Implementation;
 }): DeferredUse[];

@@ -2,9 +2,8 @@ import { fieldFor, type SettingConfig } from "./TurnHudConfig.js";
 import { configSettings } from "../settings.js";
 
 /*
- * The hidden-ground cue's settings (each player's own): on/off, style, colour, opacity, in one window opened from
- * Configure Settings (midi-qol: Hidden ground). Saved as they change; style, colour and opacity are greyed while the
- * cue is off. For the GM, also the table's "occlude upper floor surfaces" (midi's stored optionalRules.surfaceOcclusion).
+ * The hidden-ground cue's per-player settings, saved as they change. The GM also gets the world's
+ * optionalRules.surfaceOcclusion ("occlude upper floor surfaces").
  */
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;

@@ -20,8 +20,7 @@ import { askEntryChoice, conditionChoices, type ChoiceDeclaration, type ChoiceSu
 import { askOfferChoices, costAllows, editToggles, listToggles, offerOption, payEntryConsumption, payEntryPools, refundEntryPools, setToggle, spendEntryCost, toggleOn, type PoolReceipt } from "./offers.js";
 
 /*
- * M15 stage 1: the entry engine (plan ~/Documents/midi-next-M15-plan-2026-11-20.md). A event is raised with the actor
- * it is about; the engine collects the entries for it by `who` from their homes (the use's activity and item, the
+ * The entry engine. An event is raised with the actor it is about; the engine collects the entries for it by `who` from their homes (the use's activity and item, the
  * actor's items, its applied effects), keeps those whose `if` holds and whose limit allows, one per group unless they
  * stack, and runs each one's actions in order: every action is a registered handler (a contribution to a service or a
  * step change) with its own `if`, and save/check/use run `then`/`else` on their result.
@@ -99,7 +98,7 @@ export interface EventDefinition {
 
 const events = new Registry<EventDefinition>();
 /**
- * M32d: how the entry editor shows an action: its fields by path in the action (`bonus.formula`); keys it doesn't name
+ * How the entry editor shows an action: its fields by path in the action (`bonus.formula`); keys it doesn't name
  * are kept. An action without a schema is edited as JSON.
  */
 export interface ActionField {
@@ -208,7 +207,7 @@ export function actionSentence(key: string): ActionSentence | undefined {
   return actions.get(key)?.meta.sentence ?? actionSentences.get(key);
 }
 
-/** M32d: a schema (and label) for an action already registered (midi's own, attached in one place: actionSchemas.ts) */
+/** A schema (and label) for an action already registered (midi's own, attached in one place: actionSchemas.ts) */
 export function setActionSchema(key: string, schema: ActionSchema, label?: string): void {
   const entry = actions.get(key);
   if (!entry) return;
@@ -225,7 +224,7 @@ export function actionSchema(key: string): { schema?: ActionSchema, label: strin
 /** The registered action an action object names (its highest-priority key) */
 export function actionKeyOf(action: EntryAction): string | undefined { return actionKey(action); }
 
-/** M32d: the registered events (id and label) and action keys, for the entry editor */
+/** The registered events (id and label) and action keys, for the entry editor */
 export function registeredEvents(): EventRecord[] {
   const order = [...eventWordings.keys()];
   const at = (id: string) => { const index = order.indexOf(id); return index < 0 ? order.length : index; };
@@ -236,7 +235,7 @@ export function registeredActionKeys(): string[] {
   return actions.entries().map(entry => entry.id).filter(id => !CONTROL_KEYS.has(id));
 }
 
-/** M32d: what is wrong with an action list (not a list, an action naming no registered action), for the editor */
+/** What is wrong with an action list (not a list, an action naming no registered action), for the editor */
 export function actionProblems(list: unknown): string[] {
   if (!Array.isArray(list)) return ["the actions must be a list"];
   const problems: string[] = [];
@@ -313,7 +312,7 @@ function enchantmentEntries(item: Item.Implementation, actor: Actor.Implementati
   return list;
 }
 
-/** An item's own entries and its activities', or (M11) a registered rule's for its identifier when it has none */
+/** An item's own entries and its activities', or a registered rule's for its identifier when it has none */
 function itemEntries(item: Item.Implementation, actor: Actor.Implementation | undefined): FoundEntry[] {
   const list = entriesOf(item.getFlag(MODULE_ID, "entries")).map(entry => found(entry, "item", item, actor));
   list.push(...enchantmentEntries(item, actor));
@@ -406,7 +405,7 @@ export function registerEffectEntryReader(id: string, reader: (effect: ActiveEff
 function effectEntries(effect: ActiveEffect.Implementation, actor: Actor.Implementation | undefined): FoundEntry[] {
   const own = entriesOf(effect.getFlag(MODULE_ID, "entries"));
   const list = own.map(entry => found(entry, "effect", effect, actor));
-  // M11: a registered rule's entries for this effect's role, through the item it belongs to or was applied by
+  // A registered rule's entries for this effect's role, through the item it belongs to or was applied by
   const registered = hasRules() && !own.length ? ruleFor(itemOfEffect(effect)) : undefined;
   for (const role of registered?.rule.effects ?? []) {
     if (matchesRole(effect, role.match)) list.push(...entriesOf(role.entries).map(entry => ({ ...found(entry, "effect", effect, actor), source: registered!.source })));
@@ -425,7 +424,7 @@ function effectEntries(effect: ActiveEffect.Implementation, actor: Actor.Impleme
 const listens = (entry: Entry, eventId: string) => [entry.on].flat().includes(eventId);
 
 /**
- * M11b: an effect's own entries for an event, run for its bearer: `ended` (the effect was deleted or disabled), from
+ * An effect's own entries for an event, run for its bearer: `ended` (the effect was deleted or disabled), from
  * the effect as it was. Conditions, limits and offers as any event.
  */
 export async function runEffectEvent(eventId: string, effect: ActiveEffect.Implementation, actor: Actor.Implementation, event: Record<string, unknown> = {}): Promise<EntryRunResult[]> {
@@ -467,7 +466,7 @@ function collectByWho(context: EventContext, eventId: string): FoundEntry[] {
   return list.filter(f => listens(f.entry, eventId));
 }
 
-/* Near (stage 4c): entries with `who: { within, of, filter }` on the creatures around the one the event is about */
+/* Near: entries with `who: { within, of, filter }` on the creatures around the one the event is about */
 
 /** Bumped whenever an item, effect or actor changes: the near holders are found again */
 let homesGeneration = 0;
@@ -931,7 +930,7 @@ export async function runEvent(eventId: string, context: EventContext): Promise<
     if (kept && context.offers && context.offers !== "automatic") continue;
     const ask = (offer === "ask" || offer === "reaction") && !kept;
     if (context.offers === "automatic" && ask) continue;
-    // A near holder's ask or reaction (Arrow-Catching Shield) is never in this creature's reaction prompt: asked of the holder (M29)
+    // A near holder's ask or reaction (Arrow-Catching Shield) is never in this creature's reaction prompt: asked of the holder
     const nearOffer = ask && !!f.actor && f.actor !== context.actor;
     if (context.offers === "asks" && offer !== "ask" && !nearOffer) continue;
     if (context.offers === "near" && !nearOffer) continue;
@@ -1132,7 +1131,7 @@ async function chooseAsked<T extends { found: FoundEntry, conditionData?: Record
   }
   return taken;
 }
-/* midi's built-in actions (stage 1); the rest come with stage 2 */
+/* midi's built-in actions */
 
 /**
  * `{ ask: { id, label?, options } }`: the player picks one of the options when the action runs (an entry's own `choose`

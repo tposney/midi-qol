@@ -1978,7 +1978,7 @@ export declare class EntryEditor extends EntryEditor_base<foundry.abstract.Docum
     _toggleDisabled(disabled: boolean): void;
     _onRender(context: object, options: object): Promise<void>;
 }
-/** M32d step 4: what "Offer as a roll bonus" asks for, as an entry on the activity (the activity its cost) */
+/** What "Offer as a roll bonus" asks for, as an entry on the activity (the activity its cost) */
 export interface RollBonusOffer {
     label: string;
     rolls: string[];

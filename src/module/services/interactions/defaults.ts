@@ -7,8 +7,7 @@ import { applyStatusCondition } from "../../utils.js";
 import { registerInteraction, type InteractionContext } from "./registry.js";
 
 /*
- * M8d: midi's default interactions, each registered as another module's would be (2024 rules). They use dnd5e's own
- * statuses and rolls: Hide is dnd5e's Hiding status (lib/hiding.ts), Stabilize dnd5e's Stable status with the death
+ * midi's default interactions (2024 rules), using dnd5e's statuses and rolls: Hide is dnd5e's Hiding status (lib/hiding.ts), Stabilize dnd5e's Stable status with the death
  * saves reset as dnd5e does, Help an effect with midi's advantage flags and dnd5e's source-turn expiry.
  */
 

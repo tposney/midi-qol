@@ -22,7 +22,7 @@ export function setupDamageCardMessage() {
     const { BooleanField, ForeignDocumentField, StringField } = foundry.data.fields;
 
     MidiDamageMessageData = class extends base {
-        // defined by defineSchema below; declared so the compiler can see them
+        // Schema fields, declared for the compiler.
         declare playerView: boolean;
         declare doHits: boolean;
         declare autoApplyDamage: string;
@@ -46,7 +46,7 @@ export function setupDamageCardMessage() {
             };
         }
 
-        /** Cards from before the merged card stored `player`; an old player card shows players their view. Remove with dnd5e 6.2. */
+        /** Older cards store `player` for `playerView`. Remove with dnd5e 6.2. */
         static migrateData(source: Record<string, unknown>) {
             if (source.player !== undefined && source.playerView === undefined) source.playerView = source.player;
             return super.migrateData(source);

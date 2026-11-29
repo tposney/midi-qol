@@ -3,7 +3,7 @@ import type { CoverLevel } from "../../services/cover/service.js";
 import { registerAction, registerEvent, type ActionRun } from "./engine.js";
 
 /*
- * M15 stage 6 (spike run 2: "a service's question is an event"): entries answer the cover and perception questions
+ * Entries answer the cover and perception questions
  * for a use, raised when its targets are set (useEvents: post PreambleComplete) and kept on the use for midi's
  * synchronous checks to read.
  * - `cover`: on a target's effect, `{ cover: "half" | "threeQuarters" | "total" }` is cover it has from this use (at

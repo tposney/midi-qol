@@ -88,7 +88,6 @@ export class TroubleShooter extends HandlebarsApplicationMixin(ApplicationV2) {
     footer: {template: "templates/generic/form-footer.hbs"}
   }
 
-  // V12 version:
   tabGroups = {
     sheet: "summary"
   }
@@ -136,7 +135,7 @@ export class TroubleShooter extends HandlebarsApplicationMixin(ApplicationV2) {
     for (let error of TroubleShooter.data.errors) {
       error.timeString = `${new Date(error.timestamp).toLocaleDateString()} - ${new Date(error.timestamp).toLocaleTimeString()}`;
     }
-    // Midi Settings Summary fields now all need to be a string. Older versions had booleans etc there so force them to string
+    // Shown as strings; older exported data has booleans here
     const midiSummary = TroubleShooter.data.summary.midiSettings;
     Object.keys(midiSummary).forEach(key => {
       if (typeof midiSummary[key] !== "string") midiSummary[key] = `${midiSummary[key]}`;
@@ -265,7 +264,7 @@ export class TroubleShooter extends HandlebarsApplicationMixin(ApplicationV2) {
       no: { label: "Cancel", icon: "fa-solid fa-xmark", default: true }
     });
     if (overwrite !== true) return false;
-    await exportSettingsToJSON(); // Just a safety net saving of the settings
+    await exportSettingsToJSON(); // a backup before changing them
     await importSettingsFromJSON(TroubleShooter.data.midiSettings);
     Hooks.callAll("midi-qol.ConfigSettingsChanged");
     return true;
@@ -337,15 +336,13 @@ export class TroubleShooter extends HandlebarsApplicationMixin(ApplicationV2) {
         label: "midi-qol.TroubleShooter.ReviewModules"
       }
     ]
-    // M11: what automates each actor's items, and the registered overlays (live, not part of the exported data)
+    // Live, not part of the exported data
     context.automation = await automationReport();
     context.vocabulary = { ...vocabularyReport(), canRemove: !!game.user?.isGM };
-    // V12-only:
     context.tabs = this.#getTabs();
     return context;
   }
 
-  // V12-only:
   #getTabs() {
     const tabs: Record<string, { id: string, group: string, label: string, active?: boolean, cssClass?: string }> = {
       summary: {id: "summary", group: "sheet", label: "midi-qol.TroubleShooter.Tabs.summary"},
@@ -363,7 +360,6 @@ export class TroubleShooter extends HandlebarsApplicationMixin(ApplicationV2) {
     return tabs;
   }
 
-  // V12-only (I think):
   async _preparePartContext(partId, context) {
     if (Object.keys(context.tabs).includes(partId)) {
       context.tab = context.tabs[partId];
@@ -460,7 +456,7 @@ export class TroubleShooter extends HandlebarsApplicationMixin(ApplicationV2) {
       data.summary.moduleSettings["Token Magic FX Auto Hide Template Elements "] = safeGetGameSetting("tokenmagic", "autohideTemplateElements");
     } else data.summary.moduleSettings["Token Magic FX"] = i18n("midi-qol.Inactive");
 
-    // SelectOptionValue can be string or {label, hint} — extract the label string for display
+    // A SelectOptionValue is a string or {label, hint}
     const optLabel = (v: any): string => typeof v === "string" ? v : v?.label ?? "";
 
     data.summary.midiSettings = {};
@@ -478,7 +474,6 @@ export class TroubleShooter extends HandlebarsApplicationMixin(ApplicationV2) {
     data.summary.midiSettings["Add Fake GM Dice"] = `${configSettings.addFakeDice}`;
     data.summary.knownModules = {};
     let tempModules = {};
-    // Find modules by id
     checkedModuleList.forEach(matcher => {
       const modules = game.modules.filter(m => !!m.id.match(matcher)) ?? [];
       if (modules.length > 0) {
@@ -630,7 +625,6 @@ export class TroubleShooter extends HandlebarsApplicationMixin(ApplicationV2) {
           break;
       }
     }
-    // Check Incompatible modules
     data.summary.incompatible = Object.keys(data.modules)
       .filter(key => data.modules[key].incompatible && game.modules.get(key)?.active)
       .map(key => ({ key, title: data.modules[key].title }));
@@ -649,7 +643,7 @@ export class TroubleShooter extends HandlebarsApplicationMixin(ApplicationV2) {
           key,
           title: data.modules[key].title,
           active: data.modules[key].active,
-          moduleVersion: data.modules[key].version, //versionString,
+          moduleVersion: data.modules[key].version,
           foundryVersion: data.modules[key].compatibility
         }
       });
@@ -899,8 +893,7 @@ export class TroubleShooter extends HandlebarsApplicationMixin(ApplicationV2) {
   public static checkVolumetricTemplates(data: TroubleShooterData) {
     if (!game.modules.get("levelsvolumetrictemplates")?.active) return;
     if (configSettings.autoTarget === "none") return;
-    // lvt's "Target on Placement" pass runs unfiltered 100ms after region creation, overwriting
-    // midi's filtered targets.
+    // lvt's "Target on Placement" runs unfiltered 100ms after region creation, overwriting midi's filtered targets
     if (safeGetGameSetting("levelsvolumetrictemplates", "targetOnPlacement")) {
       data.problems.push({
         moduleId: "levelsvolumetrictemplates",
@@ -982,7 +975,6 @@ export class TroubleShooter extends HandlebarsApplicationMixin(ApplicationV2) {
   public static checkAutoAnimations(data: TroubleShooterData) {
   }
 
-  // Check for tokens with no actors
   public static checkNoActorTokens(data: TroubleShooterData) {
     const problemTokens = canvas.tokens?.placeables.filter(token => !token.actor);
     if (problemTokens?.length) {
@@ -1003,7 +995,7 @@ export class TroubleShooter extends HandlebarsApplicationMixin(ApplicationV2) {
 
 }
 
-/** M32b: the midi settings modules need (the settingNeeds service) that aren't met, each with its Auto Fix */
+/** The midi settings modules need (the settingNeeds service) that aren't met, each with its Auto Fix */
 function settingNeedsAsProblems(): ProblemSpec[] {
   const show = (value: unknown) => typeof value === "string" ? value : JSON.stringify(value);
   return unmetSettingNeeds().map(({ contributor, need, value }) => {
@@ -1067,10 +1059,8 @@ interface TroubleShooterData {
 
 
 function removeIpAddressAndHostName(inputString) {
-  // Regular expression to match URLs
   const urlRegex = /(?:https?|ftp):\/\/([a-zA-Z0-9.-]+)(?::\d+)?(\/[^\s]*)?/gi;
 
-  // Replace each matched URL with a sanitised version
   const sanitisedString = inputString.replace(urlRegex, (match, hostname) => {
     return match.replaceAll(hostname, "<address>")
   });

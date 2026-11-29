@@ -1,7 +1,7 @@
 /*
- * Ports (M2 stage 4; deprecated in M5b, until 15.1.0): how a step's waits were carried out. Saves now go through the
- * saveRequests service, reactions through the reaction steps, and the damage card is a direct call; a port a module
- * replaced (Workflow.defaultPorts, workflow.setPort) still takes effect with a warning (Workflow#replacedPort). No Foundry here.
+ * Ports (deprecated, until 15.1.0): saves go through the saveRequests service, reactions through the reaction steps,
+ * and the damage card is a direct call. A port a module replaced (Workflow.defaultPorts, workflow.setPort) still takes
+ * effect with a warning (Workflow#replacedPort). No Foundry here.
  */
 
 export interface WorkflowPorts {

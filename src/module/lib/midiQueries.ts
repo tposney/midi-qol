@@ -6,9 +6,8 @@ const mapOptions = (value: unknown, fn: typeof encodeWorkflowOptions) => fn === 
   ? encodeRolls(mapPayload(value, fn)) : decodeRolls(mapPayload(value, fn));
 
 /*
- * midi's GM actions and commands to a user over Foundry's user queries (M5, plan
- * ~/Documents/midi-next-M5-gm-queries-plan-2026-11-19.md), in place of socketlib: one query, `midi-qol.call`, names
- * the socketlib handler to run. The socketlib names stay for other modules' MidiQOL.socket() calls.
+ * midi's GM actions and commands to a user over Foundry's user queries, in place of socketlib: one query,
+ * `midi-qol.call`, names the socketlib handler to run. The socketlib names stay for other modules' MidiQOL.socket() calls.
  * A handler is called as socketlib called it: its arguments, with `this.socketdata.userId` the caller.
  */
 

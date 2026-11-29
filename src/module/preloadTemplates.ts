@@ -11,7 +11,6 @@ export async function preloadTemplates() {
     "modules/midi-qol/templates/other-damage-roll.html",
     "modules/midi-qol/templates/roll-base.html",
     "modules/midi-qol/templates/roll.html",
-    // "modules/midi-qol/templates/roll-options.html",
     "modules/midi-qol/templates/saves.html",
     "modules/midi-qol/templates/tooltip.html",
     "modules/midi-qol/templates/tooltip-extras.html",
@@ -82,8 +81,7 @@ export async function preloadTemplates() {
     "modules/midi-qol/templates/apps/ConfigPanel/rows/showItemDetails.hbs",
     "modules/midi-qol/templates/apps/ConfigPanel/rows/templateSnapping.hbs"
   ];
-  // `midi.section` is referenced by name from usage-card.hbs, so it needs a registered alias the way
-  // dnd5e registers its own card partials as `dnd5e.card-face` and friends.
+  // usage-card.hbs references `midi.section` by name, so it needs a registered alias (as dnd5e's `dnd5e.card-face`).
   return foundry.applications.handlebars.loadTemplates({
     ...Object.fromEntries(templatePaths.map(p => [p, p])),
     "midi.section": "modules/midi-qol/templates/chat/section.hbs"

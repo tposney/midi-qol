@@ -3,8 +3,7 @@ import type { EntryHome, EntryWho } from "./types.js";
 /*
  * The creatures of an entry by the names used everywhere (source, target, self, origin). An entry is stored with
  * `who: "self"` (the creature that has it: an item's owner, an effect's bearer) and `to` / `for` / `by: "source"`
- * (the creature using the activity); what midi-next wrote before (owner, bearer, attacker, event.actor) reads the same.
- *
+ * (the creature using the activity); the older names (owner, bearer, attacker, event.actor) still read the same.
  * Pure: no Foundry.
  */
 

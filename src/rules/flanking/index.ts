@@ -11,7 +11,7 @@ import { markFlanking } from "./marking.js";
 import { declareRule, ruleId, ruleValue } from "../registry.js";
 
 /*
- * Optional rule checkFlanking (M30). A melee attack on one target is flanking (its attacker has an ally opposite:
+ * Optional rule checkFlanking. A melee attack on one target is flanking (its attacker has an ally opposite:
  * the flanking modes) or against a flanked target (surrounded: the flanked modes). The rule answers as the attack roll
  * is made, through the roll's own services: advantage (rollModifiers) or a fixed bonus (rollBonuses, an automatic
  * before-roll part), as the Flanking bonus setting says. It marks the Flanking / Flanked statuses (markers for display
@@ -64,7 +64,7 @@ async function decide(workflow: Workflow): Promise<Verdict> {
   if (!target) return undefined;
   const flanked = isFlankedMode();
   if (!flanked && !isFlankingMode()) return undefined;
-  // The statuses are markers: marked for an advantage attack (as before), not for a fixed bonus
+  // The statuses are markers: marked for an advantage attack, not for a fixed bonus
   const yes = bonusSetting() === "advantage"
     ? await markFlanking(token, target)
     : flanked ? await computeFlankedStatus(target) : !!token && await computeFlankingStatus(token, target);

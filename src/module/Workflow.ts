@@ -156,7 +156,7 @@ export function jsonSafe(value: unknown): unknown {
   return kept.length ? Object.fromEntries(kept) : undefined;
 }
 
-/** A step a use ran (M25: its trace) */
+/** A step a use ran (its trace) */
 export interface TraceStep {
   step: string;
   /** The step it went on to (midi-qol.Suspend while it waits) */
@@ -272,9 +272,9 @@ class CardStateStore {
   loadedContributions: DamageContribution[] = [];
 
   /**
-   * The use's damage from its contributions' messages (M13): the card holds none of the damage they do. A message gone
-   * (deleted) takes its damage with it; the card's rolls are left for damage never in a message (a card from before
-   * them). Copies: the messages' rolls are theirs. A contribution's untargeted rolls were also bonus damage.
+   * The use's damage from its contributions' messages: the card holds none of the damage they do. A deleted message
+   * takes its damage with it; the card's rolls are left for damage never in a message. Copies: the messages' rolls are
+   * theirs. A contribution's untargeted rolls were also bonus damage.
    */
   #loadDamageMessages(ids: Record<string, string> | undefined): void {
     const entries = Object.entries(ids ?? {});
@@ -385,14 +385,14 @@ class CardStateStore {
     this.#write({ "system.midi.state.workflowClass": name });
   }
 
-  /** The flow the workflow follows (M2): written with the card's next flush */
+  /** The flow the workflow follows: written with the card's next flush */
   setFlow(id: string | undefined): void {
     if (!id || this.#cache.get("flow") === id) return;
     this.#cache.set("flow", id);
     this.#write({ "system.midi.state.flow": id });
   }
 
-  /** The step the workflow is in (M2): written with the card's next flush */
+  /** The step the workflow is in: written with the card's next flush */
   setStep(id: string | undefined): void {
     if (!id || this.#cache.get("step") === id) return;
     this.#cache.set("step", id);
@@ -498,7 +498,6 @@ class CardStateStore {
   }
 }
 
-/** A reason shown on the attack roll: a bonus part (value) or the source of advantage. */
 /** A reason the attack roll shows: flanking, a target-granted bonus, or a roll bonus added to the formula (rollBonuses preRoll) */
 export interface AttackModifier { kind: "flanking" | "flanked" | "granted" | "bonus", label: string, value?: string, advantage?: boolean, disadvantage?: boolean,
   /** The image shown for it (a contributor's); else one by kind */
@@ -528,8 +527,7 @@ let stepHostOf: (workflow: Workflow) => WorkflowStepHost;
 const stepForwarders = new WeakSet<Function>();
 export function workflowStepHost(workflow: Workflow): WorkflowStepHost { return stepHostOf(workflow); }
 
-/** M29: a redirection of the use (lib/entries/redirection.ts) */
-/** M20: a use held for the GM at a hold point (lib/holds.ts) */
+/** A use held for the GM at a hold point (lib/holds.ts) */
 export interface UseHold {
   /** "attack" | "saves" | "damage" | "effects" */
   point: string;
@@ -540,7 +538,7 @@ export interface UseHold {
   /** What the hold keeps (a deferred use: the concentration it holds) */
   data?: Record<string, unknown>;
 }
-/** M20: the GM's change to one target's outcome at a hold */
+/** The GM's change to one target's outcome at a hold */
 export interface GmTargetEdit {
   /** The target's TokenDocument uuid */
   uuid: string;
@@ -551,7 +549,7 @@ export interface GmTargetEdit {
   amount?: number;
 }
 /**
- * M20: the GM's changes to a use's outcome at a hold. A list per target, not an object keyed by uuid: a card update
+ * The GM's changes to a use's outcome at a hold. A list per target, not an object keyed by uuid: a card update
  * reads the dots in a key as a path
  */
 export interface GmEdits {
@@ -559,6 +557,7 @@ export interface GmEdits {
   targets?: GmTargetEdit[];
 }
 
+/** A redirection of the use (lib/entries/redirection.ts) */
 export interface UseRedirection {
   /** TokenDocument uuids: the target redirected, and the new one (none: dropped, or at a hit, missed) */
   from: string;
@@ -569,7 +568,7 @@ export interface UseRedirection {
   at: string;
 }
 
-/** M32c: an optional add the roller ticks in dnd5e's roll dialog: their own (no approval, no other spender), a part of the formula */
+/** An optional add the roller ticks in dnd5e's roll dialog: their own (no approval, no other spender), a part of the formula */
 function rollDialogOffer(c: OfferedBonus): boolean {
   return c.effect.kind === "add" && !c.apply && !c.approve && !c.approver && !c.spender && !c.scaling && !c.inputs?.length && !c.configure;
 }
@@ -587,10 +586,9 @@ export function authorRolls(kind: "attack" | "damage" | "utility", mode: string,
 
 export class Workflow {
   /*
-   * M5 (plan ~/Documents/midi-next-M5-steps-as-data-plan-2026-11-19.md): midi's steps are registered steps with a run
-   * of their own (workflowSteps/). `WorkflowState_<name>` is each one's forwarder, for old callers: it runs the step
-   * (the flow's variant, if it has one) and returns the next step's forwarder, as the method did, with a deprecation
-   * warning. One function per name, so comparing `currentAction` with it still works (no warning).
+   * midi's steps are registered steps with a run of their own (workflowSteps/). `WorkflowState_<name>` is each one's
+   * forwarder for old callers: it runs the step (the flow's variant, if any) and returns the next step's forwarder,
+   * with a deprecation warning. One function per name, so comparing `currentAction` with it still works (no warning).
    */
   declare WorkflowState_Suspend: StateMethod;
   declare WorkflowState_NoAction: StateMethod;
@@ -720,8 +718,8 @@ export class Workflow {
 
   /**
    * This user's use of `activity` stopped for that roll, the most recent if several: a roll started without a use (a
-   * sheet button, a macro, another module) is its roll, as the card's button would make it (14.6.15/14.7.1; midi-next:
-   * the roll wraps, attack, damage and utility alike). Matched before the roll, so midi's advantage, bonuses, ammunition
+   * sheet button, a macro, another module) is its roll, as the card's button would make it (attack, damage and utility
+   * alike). Matched before the roll, so midi's advantage, bonuses, ammunition
    * and pre-roll macros apply. Not while a roll dialog is open for the actor: that roll is already under way.
    */
   static awaitingRoll(activity: { uuid?: string | null }, kind: "attack" | "damage" | "utility"): Workflow | undefined {
@@ -781,7 +779,7 @@ export class Workflow {
   async whileExecuting<T>(fn: () => Promise<T>): Promise<T> {
     this.executingStates += 1;
     try {
-      // A card button's roll is the use's: its dice fixed with the use's (M25)
+      // A card button's roll is the use's: its dice fixed with the use's
       return await withFixedDice(this.workflowOptions?.fixedDice, fn);
     } finally {
       this.executingStates -= 1;
@@ -1056,7 +1054,7 @@ export class Workflow {
     return this.activity?.actor!;
   }
 
-  /** @deprecated (M2): the same flag as `aborted`; the two used to be separate and read in different places */
+  /** @deprecated the same flag as `aborted` */
   get abort(): boolean { return this.aborted; }
   set abort(value: boolean | undefined) { this.aborted = !!value; }
 
@@ -1166,7 +1164,7 @@ export class Workflow {
   /** The use's templates (regions): replace the array to change it, a change in place isn't stored */
   get templateUuids(): string[] { return this.#persisted.scalar<string[]>("templateUuids", []); }
   /**
-   * The use's choices (M28, lib/choices.ts) by id: those the Choices step stored, and dnd5e's own damage type pick
+   * The use's choices (lib/choices.ts) by id: those the Choices step stored, and dnd5e's own damage type pick
    * (`damageType`, read from the rolls) unless the activity declares a choice of that id
    */
   get choices(): Record<string, ChoiceValue> {
@@ -1181,19 +1179,19 @@ export class Workflow {
     const kept = this.#persisted.scalar<StoredChoice[]>("choices", []).filter(choice => choice.id !== id);
     this.#persisted.setScalar("choices", [...kept, { id, value }]);
   }
-  /** M29: the use's redirections, in order: a target replaced by another (`to`), or dropped / missed (`to` absent) */
-  /** M20: where the use is held for the GM (lib/holds.ts), stored on its card; undefined when it isn't */
+  /** Where the use is held for the GM (lib/holds.ts), stored on its card; undefined when it isn't */
   get hold(): UseHold | undefined { return this.#persisted.scalar<UseHold | undefined>("hold", undefined) ?? undefined; }
   set hold(hold: UseHold | undefined) { if (!this.readOnly) this.#persisted.setScalar("hold", hold); }
-  /** M20: the hold points released (the hold step, run again, goes on) */
+  /** The hold points released (the hold step, run again, goes on) */
   get holdsReleased(): readonly string[] { return this.#persisted.scalar<string[]>("holdsReleased", []); }
   releaseHoldPoint(point: string): void { if (!this.readOnly && !this.holdsReleased.includes(point)) this.#persisted.setScalar("holdsReleased", [...this.holdsReleased, point]); }
-  /** M20: the GM's changes to the outcome (lib/holds.ts) */
+  /** The GM's changes to the outcome (lib/holds.ts) */
   get gmEdits(): GmEdits { return this.#persisted.scalar<GmEdits | undefined>("gmEdits", undefined) ?? {}; }
   set gmEdits(edits: GmEdits) { if (!this.readOnly) this.#persisted.setScalar("gmEdits", edits); }
 
+  /** The use's redirections, in order: a target replaced by another (`to`), or dropped / missed (`to` absent) */
   get redirections(): readonly UseRedirection[] { return this.#persisted.scalar<UseRedirection[]>("redirections", []); }
-  /** M29: `from` is replaced by `to` in the use (dropped from it when absent), and the change recorded */
+  /** `from` is replaced by `to` in the use (dropped from it when absent), and the change recorded */
   redirect(from: TokenDocument.Implementation, to: TokenDocument.Implementation | undefined, record: Omit<UseRedirection, "from" | "to">): void {
     if (this.readOnly || !from.uuid) return;
     const replace = (set: TokenDocumentSet) => new TokenDocumentSet(set.documents.flatMap(doc => doc === from ? (to && !set.has(to) ? [to] : []) : [doc]));
@@ -1202,12 +1200,12 @@ export class Workflow {
     if (this.hitTargetsEC.has(from)) this.hitTargetsEC = new TokenDocumentSet(this.hitTargetsEC.documents.filter(doc => doc !== from));
     this.noteRedirection({ from: from.uuid, ...(to?.uuid ? { to: to.uuid } : {}), ...record });
   }
-  /** M29: a redirection recorded without changing the targets (a hit turned into a miss: Mirror Image's duplicate) */
+  /** A redirection recorded without changing the targets (a hit turned into a miss: Mirror Image's duplicate) */
   noteRedirection(record: UseRedirection): void {
     if (this.readOnly) return;
     this.#persisted.setScalar("redirections", [...this.redirections, record]);
   }
-  /** Snapshot tags fixed at the use's resolution (M26, lib/tags.ts) */
+  /** Snapshot tags fixed at the use's resolution (lib/tags.ts) */
   get tagSnapshots(): readonly TagSnapshot[] { return this.#persisted.scalar<TagSnapshot[]>("tagSnapshots", []); }
   recordTagSnapshot(snapshot: TagSnapshot): void {
     if (this.readOnly) return;
@@ -1255,7 +1253,7 @@ export class Workflow {
   #damageList: DamageListEntry[] = [];
   #targetDamage: Record<string, DamageListEntry[]> | undefined;
   // A rebuilt use's damage lists, worked out when first read: from its damage cards (as applied), and for a use whose
-  // damage step was reached, the targets no card records as the rolls would do now (reconstructDamageLists; user, 2026-11-20)
+  // damage step was reached, the targets no card records as the rolls would do now (reconstructDamageLists)
   #damageFromCards = false;
   #damageReached = false;
   /** Each target's damage record from the damage application */
@@ -1332,7 +1330,7 @@ export class Workflow {
     this.#currentStep = Workflow.stepIdOf(currentAction) ?? (typeof currentAction === "string" ? currentAction : undefined);
     if (this.#currentStep === "midi-qol.SavesComplete") this.#savesResolved = true;
     this.#persisted.setClass(this.constructor.name);
-    // Recorded for M2's flows; a rebuilt workflow still works out where it waits from its card (cardResumePoint)
+    // Recorded for the flows; a rebuilt workflow still works out where it waits from its card (cardResumePoint)
     this.#persisted.setStep(this.#currentStep);
     this.#persisted.setFlow(this.flowId);
   }
@@ -1357,8 +1355,8 @@ export class Workflow {
   static flowId = "midi-qol.standard";
 
   /*
-   * The ports (M2 stage 4) are deprecated (M5b): saves go through the saveRequests service, reactions through the reaction
-   * steps, and the damage card is a direct call. A port a module replaced (Workflow.defaultPorts, workflow.setPort)
+   * The ports are deprecated: saves go through the saveRequests service, reactions through the reaction steps, and the
+   * damage card is a direct call. A port a module replaced (Workflow.defaultPorts, workflow.setPort)
    * still takes effect, with a warning, until 15.1.0.
    */
   static readonly #builtinPorts: WorkflowPorts = {
@@ -1896,7 +1894,7 @@ export class Workflow {
   set advantageSaves(advantageSaves: Set<TokenOrDocument> | undefined) { this.#advantageSaves = new TokenDocumentSet(advantageSaves ?? []); }
   get disadvantageSaves(): TokenDocumentSet { return this.#disadvantageSaves; }
   set disadvantageSaves(disadvantageSaves: Set<TokenOrDocument> | undefined) { this.#disadvantageSaves = new TokenDocumentSet(disadvantageSaves ?? []); }
-  /** The saves this use waits for, by token uuid (M5b: the saveRequests providers' and the chat card's answers) */
+  /** The saves this use waits for, by token uuid (the saveRequests providers' and the chat card's answers) */
   pendingSaves = new PendingSaves();
 
   #onUseMacros: OnUseMacros | undefined;
@@ -2158,7 +2156,6 @@ export class Workflow {
   }
   set bonusDamageTotal(value: number | undefined) { this.#assign("bonusDamageTotal", this.#persisted.rolls("bonusDamageRolls"), value); }
   needsHitTargetsDisplayed: boolean = true;
-  // TODO: Type this
   conditionData: any | undefined;
   /** The target whose granted attack bonus is already in the attack roll, so checkHits doesn't add it again. */
   grantedAttackBonusInRollUuid: string | null | undefined;
@@ -2167,15 +2164,14 @@ export class Workflow {
   macroPass: string | undefined;
   tag: string | undefined;
   activeDefenceDC: number | undefined;
-  /** What midi's damage calculation actually applied, per target uuid. Set by `processDamageRoll`. */
   /** What the damage calculation applied that the card shows, by token uuid (set once it has run) */
   midiTargetDetail: Record<string, { uncannyDodge?: unknown, uncannyDodgeIcon?: unknown }> | undefined;
-  /** Each target's damage entries, one per damage list (other damage may have its own), by token uuid (processDamageRoll); not stored */
-  targetSaveDetails: Record<string, SaveDetails> | undefined;  // Per-target SaveDetails for attribution tracking
+  /** Per-target SaveDetails for attribution tracking */
+  targetSaveDetails: Record<string, SaveDetails> | undefined;
 
-  /** Get save rolls keyed by target UUID - derived from targetSaveDetails */
   // A rebuilt workflow's save rolls, from its card (#restoreFromCard), until it processes saves of its own
   #restoredSaves: Record<string, Roll> | undefined;
+  /** Save rolls by target uuid, from targetSaveDetails */
   get tokenSaves(): Record<string, Roll> | undefined {
     if (!this.targetSaveDetails) return this.#restoredSaves;
     const result: Record<string, Roll> = {};
@@ -2199,19 +2195,16 @@ export class Workflow {
   attackMode: string | undefined;
   itemUsesReaction: boolean | undefined;
   itemUsesBonusAction: boolean | undefined;
-  /** The bonus action and reaction checks, deferred until after dnd5e's usage dialog (useChecks.economyChecks) */
   /** The use options offered and paid (services/useOptions) */
   useOptions: import("./services/useOptions/registry.js").UseOptionsState | undefined;
+  /** The bonus action and reaction checks, deferred until after dnd5e's usage dialog (useChecks.economyChecks) */
   deferredEconomy: { options: import("./activities/useChecks.js").EconomyCheckOptions, usage: import("../globals.js").ActivityUseConfiguration } | undefined;
   /** The range check's answer (its attacking token a TokenDocument, as the range contract carries) */
   rangeDetails: RangeCheckResult | undefined;
 
   sequenceId?: string;
-  targetACModifiers: Map<string, number> = new Map(); // Map of actor uuid to AC modifier, used for active defences
+  targetACModifiers: Map<string, number> = new Map(); // actor uuid to AC modifier, for active defences
 
-  // Does this do anything?
-
-  // TODO: these
   rollOptions: WorkflowRollOptions;
   castData: {
     castLevel?: number;
@@ -2219,7 +2212,6 @@ export class Workflow {
     saveDC?: number;
   } | undefined;
 
-  // TODO: type options
   constructor(
     actor: Actor.Implementation | null /* Actor5e*/,
     activity: Activity | null,
@@ -2237,7 +2229,7 @@ export class Workflow {
       const card = this.#ownCard();
       if (card) {
         this.#persisted.load(card);
-        // The damage contributions' rolls, from their messages (M13 stage 2)
+        // The damage contributions' rolls, from their messages
         this.#contributions = this.#persisted.loadedContributions;
         // The use's item and activity, scaled, with what the use changed in them: the activity's item is the item
         const use = restoredUse(card);
@@ -2617,7 +2609,7 @@ export class Workflow {
   }
 
   #stepRoll: { event?: WorkflowEvent } | undefined;
-  /** A step is awaiting a roll it started (M2 stage 5): the roll's resume is the step's answer */
+  /** A step is awaiting a roll it started: the roll's resume is the step's answer */
   get inStepRoll(): boolean { return !!this.#stepRoll; }
 
   /**
@@ -2674,24 +2666,22 @@ export class Workflow {
     const expectedCount = Number(activity?.target?.template?.count) || 1;
     const placed = placedTemplateCount(templates.map(tDoc => (tDoc._id && canvas.scene?.regions.get(tDoc._id)?.uuid) || tDoc.uuid).filter((uuid): uuid is string => !!uuid));
     if (placed < expectedCount) {
-      // Incomplete placement: delete any templates placed so far
+      // Incomplete placement: the templates placed so far go
       for (const tDoc of templates) {
         try { await tDoc.delete(); } catch (e) { /* template may already be gone */ }
       }
       return false;
     }
 
-    // Set midi-qol flags on each template and register cleanup
-    // v14: resolve proxy MeasuredTemplateDocuments to actual RegionDocuments
+    // A MeasuredTemplateDocument is a proxy: its RegionDocument is stored
     for (const tDoc of templates) {
       const regionDoc = tDoc._id ? canvas.scene?.regions.get(tDoc._id) : undefined;
       const docToStore = regionDoc ?? tDoc;
-      if (docToStore.uuid) this.templateUuid = docToStore.uuid;  // setter pushes to array + persists
+      if (docToStore.uuid) this.templateUuid = docToStore.uuid;  // adds to templateUuids
       await this.setupTemplateCleanup(docToStore);
     }
     this.placedTemplateCount = placed;
-    // Auto-target before attaching region behaviors so attachToken "target" resolution
-    // sees the template targets rather than the stale pre-template selection
+    // Before region behaviours are attached, so attachToken "target" sees the template's targets, not the earlier selection
     this.selectAllTemplateTargets(activity);
     for (const tDoc of templates) {
       const regionDoc = tDoc._id ? canvas.scene?.regions.get(tDoc._id) : undefined;
@@ -2710,7 +2700,7 @@ export class Workflow {
   }
 
   /**
-   * A person drives this use, so its template's targets are shown as the player's (user-targets plan stage 2). Not a
+   * A person drives this use, so its template's targets are shown as the player's. Not a
    * use given its targets, one started by completeActivityUse or attack per target (a sequence), a trap or over-time.
    */
   get showsTargetsToUser(): boolean {
@@ -2734,7 +2724,6 @@ export class Workflow {
 
   async setupTemplateCleanup(templateDocument: MeasuredTemplateDocument | RegionDocument.Implementation): Promise<boolean> {
     if (!templateDocument) return false;
-    // Both MeasuredTemplateDocument and RegionDocument inherit setFlag/getFlag from Document base
     const flagDoc = templateDocument as MeasuredTemplateDocument | RegionDocument.Implementation;
 
     if (configSettings.autoRemoveInstantaneousTemplate &&
@@ -2742,9 +2731,8 @@ export class Workflow {
       return false;
     }
 
-    // Concentration deferred: the effect does not exist yet, so neither link to a stale one from
-    // an earlier cast of the same item nor fall through to the non-concentration deletion effect.
-    // beginDeferredConcentration links every template in templateUuids once it has the effect.
+    // Concentration deferred: no effect yet, so neither an earlier cast's concentration nor the non-concentration
+    // removal effect; beginDeferredConcentration links every template once it has the effect
     if (this.deferredConcentration) return true;
 
     const concentrationEffect = getConcentrationEffect(this.actor, this.item);
@@ -2757,7 +2745,7 @@ export class Workflow {
       return false;
     }
 
-    // Check if effect already exists (e.g., from a previous cast)
+    // An earlier cast's effect
     const templateString = " " + i18n("midi-qol.MeasuredTemplate");
     const existingEffect = this.actor?.effects.find(
       ef => ef.name === (this.item.name + templateString)
@@ -2854,9 +2842,7 @@ export class Workflow {
         // Named after the step (midi's or a module's): a module's step has hooks and passes as midi's do
         pass: async (prePost, step) => {
           const result = await this.callOnUseMacrosForAction(prePost, step as string);
-          // M15 stage 4: the use and target events of this pass
           await raiseUseEvents(this, prePost, step);
-          // M18: its presentation cues
           raiseStepCues(this, prePost, step);
           const presenting = stepPresentationWait(this, prePost, step);
           if (presenting) await presenting;
@@ -2962,7 +2948,7 @@ export class Workflow {
   /** The step changes this use was assembled from (for the trace: who changed each step) */
   #stepChangeList: StepChange[] = [];
   #trace: TraceStep[] = [];
-  /** The steps this use ran, in order (M25: lib/useTrace.ts builds the whole trace from it and the outcome) */
+  /** The steps this use ran, in order (lib/useTrace.ts builds the whole trace from it and the outcome) */
   get trace(): readonly TraceStep[] { return this.#trace; }
 
   /** A step ran: when, how long, where it went on to, and the step changes that acted on it (inserted, replaced, wrapped) */
@@ -3075,7 +3061,7 @@ export class Workflow {
       return own;
     };
     if (!id) return ask();
-    // A step's context gives TokenDocuments (proposal section 18): the target as given goes only to midi's own ask
+    // A step's context gives TokenDocuments: the target as given goes only to midi's own ask
     return (await this.runInlineStep(id, ask, { reaction: { target: tokenFor(target), triggerTokenUuid, triggeringRoll, triggerType, options } })) ?? {};
   }
 
@@ -3189,7 +3175,7 @@ export class Workflow {
     Workflow.#rollWaiters.delete(this);
   }
 
-  /** Ends the roll waits of uses left unrolled: a deleted card, another use by the actor (not a turn change: user, 2026-11-19). */
+  /** Ends the roll waits of uses left unrolled: a deleted card, another use by the actor (not a turn change). */
   static endRollWaits(matches: (workflow: Workflow) => boolean = () => true) {
     for (const workflow of [...Workflow.#rollWaiters]) if (matches(workflow)) workflow.endRollWait();
   }
@@ -3304,7 +3290,7 @@ export class Workflow {
   get saveTargetsDisplayed() { return Workflow.#deprecatedField("saveTargetsDisplayed") ? !!this.saveDisplayData?.length : undefined; }
   get allOtherEffectTargets() { return Workflow.#deprecatedField("allOtherEffectTargets") ? new TokenDocumentSet(this.targets) : undefined; }
 
-  /** The ammunition as it was when its last piece was spent and deleted (on the card); cards before 14.6.9 kept a flag */
+  /** The ammunition as it was when its last piece was spent and deleted (on the card); older cards' flag is still read */
   get spentAmmunitionData(): Item.CreateData | undefined {
     return this.#persisted.scalar<Item.CreateData | undefined>("ammunitionData", undefined) ?? storedMidiFlag(this.chatCard, "ammunitionData");
   }
@@ -3475,7 +3461,7 @@ export class Workflow {
     this.activationFails = new TokenDocumentSet();
     this.otherActivationFails = new TokenDocumentSet();
     let targetsToUse = this.targets.documents;
-    // Special case for target affects not specified an no targets selected when rolled - assume user has selected new targets so use those
+    // No target type and no targets when rolled: the user's targets selected since
     if (this.activity.target?.affects?.type === "" && targetsToUse.length == 0)
       targetsToUse = new TokenDocumentSet(game.user?.targets).documents;
     // The ammunition's effects apply by its own effect condition and save, not the other activity's.
@@ -3532,7 +3518,7 @@ export class Workflow {
     if (this.forceApplyEffects) {
       this.otherEffectTargets = this.targets;
     } else if ((this.otherActivityOrAmmunition?.save || this.otherActivityOrAmmunition?.check) && this.activity.attack) {
-      // check saves when selecting the effects to apply - deal with always apply effects
+      // With an effect condition the condition decides, not the save
       this.otherEffectTargets = this.otherEffectActivationCondition ? allHits : within(allHits, this.failedSaves);
     } else if (this.otherActivityOrAmmunition?.save || this.otherActivityOrAmmunition?.check) this.otherEffectTargets = this.failedSaves;
     else if (this.activity.attack) {
@@ -3547,15 +3533,12 @@ export class Workflow {
     ammunitionEffectTargets = within(ammunitionEffectTargets, ammunitionActivationMatches);
     const ammunitionEffectTargetsOnSave = within(hits, ammunitionActivationMatches);
 
-    // Check consumption for other activity effects if not already checked
-    // This handles the case where other activity has effects but no save and no damage
+    // The other activity's consumption, if not checked yet (it has effects but no save or damage)
     if (this.otherActivity && this.otherEffectTargets.documents.length > 0) {
       const otherConsumedFlag = this.otherConsumed;
       if (otherConsumedFlag === false) {
-        // Consumption was already declined - skip other effects
         this.otherEffectTargets = new TokenDocumentSet();
       } else if (otherConsumedFlag === undefined && isMidiActivityType(this.otherActivity) && hasConsumption(this.otherActivity)) {
-        // Consumption not yet checked and other activity has consumption - check now
         const consumptionSuccess = await this.checkOtherActivityConsumption();
         if (!consumptionSuccess) {
           this.otherEffectTargets = new TokenDocumentSet();
@@ -3567,13 +3550,13 @@ export class Workflow {
 
   /** False when effects are not applied: item effects off, or a preActiveEffects macro halted them */
   async effectsMayApply(): Promise<boolean> {
-    if (configSettings.autoItemEffects === "off" && !this.forceApplyEffects) return false; // TODO see if there is a better way to do this.
+    if (configSettings.autoItemEffects === "off" && !this.forceApplyEffects) return false;
 
     // TODO look at macros being per activity rather than per item
     if (this.activity.item) {
       if (configSettings.allowUseMacro && this.workflowOptions.noOnUseMacro !== true) {
         let results: any[] = await this.callMacros(this.activity.item, this.onUseMacros?.getMacros("preActiveEffects"), "OnUse", "preActiveEffects");
-        // Special check for return of {haltEffectsApplication: true} from item macro
+        // A macro returning {haltEffectsApplication: true} stops the effects
         if (results.some(r => r?.haltEffectsApplication))
           return false;
         results = await this.callMacros(this.ammunition, this.ammunitionOnUseMacros?.getMacros("preActiveEffects"), "OnUse", "preActiveEffects");
@@ -3587,24 +3570,20 @@ export class Workflow {
   /** The effects to apply: resolved from the activities' profiles, chosen, split between self and targets */
   async effectsResolve(ammunition: Awaited<ReturnType<Workflow["effectsMatchTargets"]>>["ammunition"], ammunitionEffectTargets: TokenDocumentSet) {
     this.effectTargetsSelected();
-    // no item, not auto effects or not module skip
     let useCE: string = configSettings.autoCEEffects;
     if (this.activity.midiProperties?.autoCEEffects && this.activity.midiProperties.autoCEEffects !== "default") {
       useCE = this.activity.midiProperties.autoCEEffects;
     }
     let ceEffect = getCEEffectByName(this.activity.name);
     if (!ceEffect) ceEffect = getCEEffectByName(this.activity.item.name);
-    /*
-     * An activity's effects, resolved from their dnd5e 6 profiles and split by onSave. Not
-     * applicableEffects: that drops onSave. A profile names a local effect or, by uuid, a standalone
-     * one such as a compendium effect, which only resolves asynchronously.
-     */
     // An effect the use's region applies on entry reaches the creatures in the area through the region, not from the use as well
     const regionBehavior = this.activity.regionBehavior as { enabled?: boolean, rules?: { trigger: string, action: string, targetId: string }[] } | undefined;
     const regionRules = this.templateUuids.some(uuid => uuid.includes(".Region.")) && regionBehavior?.enabled ? regionBehavior.rules ?? [] : [];
     const regionEffectIds = new Set<string>(regionRules.filter(rule => rule.action === "applyEffect" && rule.trigger === "entry").map(rule => rule.targetId));
     const chosenEffect = chosenEffectId(this);
-    const resolveEffects = async (activity: Activity | undefined | null) => {
+    // An activity's effects from their profiles, split by onSave (applicableEffects drops onSave). A profile may name a
+    // standalone effect by uuid (a compendium effect), which only resolves asynchronously.
+    const resolveEffects =async (activity: Activity | undefined | null) => {
       const resolved = { applied: [] as ActiveEffect.Implementation[], onSave: [] as ActiveEffect.Implementation[] };
       if (!activity) return resolved;
       // A Select Form transform's effects are its forms; dnd5e applies the chosen one.
@@ -3617,7 +3596,7 @@ export class Workflow {
         // @ts-expect-error no dnd5e-types
         if (!effect || effect.transfer || effect.type === "enchantment") continue;
         if (activity === this.activity && effect.id && regionEffectIds.has(effect.id)) continue;
-        // A choice of the activity's effects (M28): only the chosen one
+        // A choice of the activity's effects: only the chosen one
         if (activity === this.activity && chosenEffect !== undefined && effect.id !== chosenEffect) continue;
         (profile.onSave === true ? resolved.onSave : resolved.applied).push(effect);
       }
@@ -3633,10 +3612,10 @@ export class Workflow {
     const ammunitionResolved = await resolveEffects(ammunition);
     let ammunitionEffects = ammunitionResolved.applied;
     let onSaveAmmunitionEffects = ammunitionResolved.onSave;
-    if (chosenEffect === undefined && activityEffects.length > 0 && this.effectTargets.count > 0 && this.activity.midiProperties?.chooseEffects) { // WIP
+    if (chosenEffect === undefined && activityEffects.length > 0 && this.effectTargets.count > 0 && this.activity.midiProperties?.chooseEffects) {
       activityEffects = await this.chooseEffects(activityEffects, { activity: this.activity, activityUuid: this.activity.uuid, isOtherActivity: false });
     }
-    if (otherActivityEffects.length > 0 && this.otherEffectTargets.count > 0 && this.otherActivity?.midiProperties?.chooseEffects) { // WIP
+    if (otherActivityEffects.length > 0 && this.otherEffectTargets.count > 0 && this.otherActivity?.midiProperties?.chooseEffects) {
       otherActivityEffects = await this.chooseEffects(otherActivityEffects, { activity: this.otherActivity, activityUuid: this.otherActivity.uuid, isOtherActivity: true });
     }
     if (ammunitionEffects.length > 0 && ammunitionEffectTargets.count > 0 && ammunition?.midiProperties?.chooseEffects) {
@@ -3682,9 +3661,9 @@ export class Workflow {
       "flags": {
         "dae": { transfer: false },
         "midi-qol": {
-          // With the applying save's DC (M15: a repeated save uses the DC as it was applied)
+          // With the applying save's DC: a repeated save uses the DC as it was applied
           castData: this.appliedCastData(),
-          // The use's choices go with the effects it applies (M28): read on later turns, after the card is gone
+          // The use's choices go with the effects it applies: read on later turns, after the card is gone
           ...(Object.keys(this.choices).length ? { choices: this.choices } : {})
         }
       }
@@ -3703,12 +3682,9 @@ export class Workflow {
       spellLevel: this.spellLevel,
       concentrationUuid: origin,
       toggleEffect: this.activity.midiProperties?.toggleEffect,
-      // Is this used?
       tokenUuid: this.tokenUuid,
-      // Is this used?
       actorUuid: this.actor.uuid,
       whisper: false,
-      // Is this used?
       workflowOptions: this.workflowOptions,
       context: {
         damageComponents: {},
@@ -3755,7 +3731,6 @@ export class Workflow {
           }, {});
       }
 
-      // Check for activity effects or ce effects
       if (this.forceApplyEffects || this.effectTargets.has(token)) {
         if (hasActivityEffects && (!ceTargetEffect || ["none", "both", "itempri"].includes(useCE))) {
           let selectedEffects = activityEffects;
@@ -3779,7 +3754,6 @@ export class Workflow {
             if (this.activity.midiProperties?.toggleEffect && targetHasEffect) {
               await CEToggleEffect({ effectName: ceEffect.name, uuid: targetActorUuid, origin });
             } else {
-              // Check stacking status
               let removeExisting = (["none", "noneName"].includes(ceEffect.flags?.dae?.stackable ?? "none"));
               const hasExisting = await CEHasEffectApplied({ effectName: ceEffect.name, uuid: targetActorUuid })
               if (removeExisting && hasExisting) {
@@ -3856,7 +3830,6 @@ export class Workflow {
     const { ammunition } = ammo;
     const { ammunitionEffectTargets } = ammoTargets;
     const { doEffectsData } = data;
-    //Now do self effects
     let selfEffects: ActiveEffect.Implementation[] = [];
     if (this.effectTargets.documents.length > 0) selfEffects = activitySelfEffects;
     else selfEffects = activitySelfAllEffect;
@@ -3890,7 +3863,7 @@ export class Workflow {
         if (this.activity.midiProperties?.toggleEffect && actorHasEffect) {
           CEToggleEffect({ effectName: this.activity.name, uuid: actorUuid, origin });
         } else {
-          // Check stacking status
+          // Not stackable: the existing one goes
           if ((ceEffect!.flags?.dae?.stackable ?? "none") === "none" && await CEHasEffectApplied({ effectName: this.activity.name, uuid: actorUuid })) {
             await CERemoveEffect({ effectName: this.activity.name, uuid: actorUuid, origin });
           }
@@ -4149,8 +4122,7 @@ export class Workflow {
   /** Card progress: effects applied (Apply and Remove), all of the activity's templates placed */
   async finishCardProgress() {
     {
-      // The attack-button strip that used to live here is now `midiButtonVisibility`, which reaches
-      // the same answer from `message.rolls` and re-reads the policy per viewer.
+      // Attack buttons are hidden by `midiButtonVisibility`, from `message.rolls`, per viewer
       const progress: Record<string, boolean> = {};
       if (configSettings.autoItemEffects === "applyRemove"
         && (this.activity.target?.affects.type !== "" || this.targets.count !== 0)) progress.effectsApplied = true;
@@ -4171,19 +4143,18 @@ export class Workflow {
           sc.setFlag("dnd5e", "dependentOn", origin.uuid);
         }
       } else {
-        // need to create an effect to remove the summoned creatures
         const activityDuration = this.activity.duration;
         let effectData: ActiveEffect.CreateData;
         const summonString = i18n("DND5E.ActionSumm") + ": ";
         let effect = this.item.actor?.effects.find(ef => ef.name === (summonString + this.item.name));
-        if (effect) { // effect already applied
+        if (effect) {
           for (let sc of this.summonedCreatures) {
             //@ts-expect-error
             sc.setFlag("dnd5e", "dependentOn", effect.uuid);
           }
-        } else { // add an effect which will cause the summoned creature to be deleted
+        } else { // its removal deletes the summoned creatures
           effectData = {
-            origin: this.item.uuid, //flag the effect as associated to the spell being cast
+            origin: this.item.uuid,
             disabled: false,
             img: this.item.img,
             name: summonString + this.item.name,
@@ -4198,7 +4169,7 @@ export class Workflow {
           const inCombat = !!(game.combat?.turns.some(combatant => combatant.token?.id === selfTarget?.id));
           const converted = convertDuration(activityDuration, inCombat);
           if (converted.type === "none" || activityDuration?.units === "inst") {
-            // Permanent/special duration - no expiry. dnd5e summons are often instantaneous (e.g. find familiar)
+            // No expiry: many dnd5e summons are instantaneous (Find Familiar)
             effectData.start = { time: game.time?.worldTime ?? 0, round: game.combat?.round ?? 0, turn: game.combat?.turn ?? 0 };
           } else if (converted.type === "seconds") {
             effectData.duration = { value: Math.max(converted.seconds ?? 1, 1), units: "seconds" };
@@ -4229,8 +4200,7 @@ export class Workflow {
       let origin = getConcentrationEffect(this.actor, this.item);
       if (origin) {
         await origin.setFlag("midi-qol", "transformedActorUuids", this.transformedActorUuids);
-        // Also set the flag on the polymorphed actors' concentration effects,
-        // since the player controls the polymorphed form and concentration breaks there
+        // And on the transformed actors' concentration: the player controls that form, and concentration breaks there
         if (this.transformedActors) {
           for (const polyActor of this.transformedActors) {
             const polyConcentration = getConcentrationEffect(polyActor, this.item);
@@ -4240,7 +4210,6 @@ export class Workflow {
           }
         }
       } else {
-        // need to create an effect to remove the summoned creatures
         const activityDuration = this.activity.duration;
         let effectData: ActiveEffect.CreateData;
         const transformString = i18n("DND5E.TRANSFORM.Action.Transform") + ": ";
@@ -4248,9 +4217,9 @@ export class Workflow {
         if (effect) {
           const transformedUuids = effect.getFlag("midi-qol", "transformedActorUuids") ?? [];
           await effect.setFlag("midi-qol", "transformedActorUuids", [...transformedUuids, ...this.transformedActorUuids]);
-        } else { // add an effect which will cause the summoned creature to be deleted
+        } else { // its removal undoes the transformations
           effectData = {
-            origin: this.item.uuid, //flag the effect as associated to the spell being cast
+            origin: this.item.uuid,
             disabled: false,
             img: this.item.img,
             name: transformString + this.item.name,
@@ -4265,7 +4234,7 @@ export class Workflow {
           }
           const inCombat = !!(game.combat?.turns.some(combatant => combatant.token?.id === selfTarget?.id));
           if (activityDuration?.units === "inst") {
-            // This seems wrong, however lots of dnd5e summons activities have a duration of inst - e.g. find familiar
+            // No expiry: many dnd5e activities are instantaneous (Find Familiar)
             effectData.start = { time: game.time?.worldTime ?? 0, round: game.combat?.round ?? 0, turn: game.combat?.turn ?? 0 };
             //@ts-expect-error CONFIG.DND5E
           } else if (CONFIG.DND5E.permanentTimePeriods[activityDuration.units]) {
@@ -4315,25 +4284,21 @@ export class Workflow {
     this.attackRollModifierTracker.reset();
     this.attackReasons = [];
 
-    // Add workflowOptions and rollOptions attribution first (before flag-based checks)
     if (this.workflowOptions?.advantage) {
       this.attackRollModifierTracker.advantage.add("workflowOptions", i18n("midi-qol.WorkflowOptions"));
     }
     if (this.workflowOptions?.disadvantage) {
       this.attackRollModifierTracker.disadvantage.add("workflowOptions", i18n("midi-qol.WorkflowOptions"));
     }
-    // A use called as a critical or fumble (midiOptions.isCritical / isFumble: prepareUse set them, the reset above
-    // cleared them since 13.0.42, so the attack and its damage were rolled as normal)
+    // A use called as a critical or fumble (midiOptions.isCritical / isFumble, set by prepareUse): set again after the reset
     if (this.workflowOptions?.isCritical) this.attackRollModifierTracker.critical.setOverride(true, "activity.use", i18n("midi-qol.ActivityUse"));
     if (this.workflowOptions?.isFumble) this.attackRollModifierTracker.fumble.setOverride(true, "activity.use", i18n("midi-qol.ActivityUse"));
     // Flanking: the optional rule's contributors give its advantage or bonus as the roll is made (src/rules/flanking)
 
-    // This should never happen
     if (!this.actor) return;
 
     const actType = this.activity.actionType || "none";
 
-    // Determine ability for weapon attacks (mwak/rwak use str/dex)
     let attackAbility: string | undefined;
     if (["mwak", "rwak"].includes(actType)) {
       // @ts-expect-error no dnd5e-types
@@ -4342,7 +4307,7 @@ export class Workflow {
       if (!attackAbility) attackAbility = this.activity.item?.system.properties?.has("fin") ? "dex" : "str";
     }
 
-    // Use computeAttackAdvantage for flag-based checks (actor flags + target grants)
+    // Flag-based checks (actor flags and target grants)
     await computeAttackAdvantage(
       this.actor,
       actType,
@@ -4360,31 +4325,21 @@ export class Workflow {
   }
 
   async processCriticalFlags() {
-    if (!this.actor) return; // in case a damage only workflow caused this.
-    /*
-    * Target grants flags for critical:
-    * flags.midi-qol.grants.critical.all
-    * flags.midi-qol.grants.critical.mwak/rwak/msak/rsak/other
-    * flags.midi-qol.grants.critical.range
-    * flags.midi-qol.grants.noCritical.all
-    * flags.midi-qol.grants.noCritical.mwak/rwak/msak/rsak/other
-    */
+    if (!this.actor) return; // a damage-only workflow
+    // Target grants: flags.midi-qol.grants.critical.all/.<actionType>/.range, grants.noCritical.all/.<actionType>
     const attackType = this.activity?.actionType;
     const trackerHadCritical = this.attackRollModifierTracker.critical.isForced;
     const trackerHadNoCritical = this.attackRollModifierTracker.critical.isSuppressed;
 
-    // Check target grants.critical and grants.noCritical
-    // For multiple targets: crit if ANY target grants crit, no crit if ALL targets grant noCrit
+    // A critical if any target grants one; none only if every target grants noCritical
     if (this.hitTargets.count >= 1) {
-      // grants.critical - check if ANY target has this flag
       for (const target of this.hitTargets.documents) {
         if (!target?.actor) continue;
         const targetName = target?.name ?? target?.actor?.name ?? "";
         const grants = target?.actor?.flags[MODULE_ID]?.grants?.critical ?? {};
         const fails = target?.actor?.flags[MODULE_ID]?.fail?.critical ?? {};
 
-        // Special case: grants.critical.range
-        // Measured to a target with a canvas token (getDistance gives -1 for one with no canvas token)
+        // grants.critical.range: measured to a target with a canvas token (getDistance gives -1 for one with no canvas token)
         const drawn = this.hitTargets.placeableOf(target);
         if (Number.isNumeric(grants.range) && drawn && getDistance(drawn, this.token, { wallsBlock: false }) <= Number(grants.range)) {
           this.attackRollModifierTracker.critical.force('grants.critical.range', `${getFlagDisplayName('grants.critical.range')} (${targetName})`);
@@ -4393,7 +4348,6 @@ export class Workflow {
         if (grants || fails) {
           const conditionData = createConditionData({ workflow: this, target, actor: this.actor });
 
-          // Check grants.critical.all and grants.critical.{attackType}
           if (await evalAllConditionsAsync(target.actor, midiFlag(`grants.critical.all`), conditionData)) {
             this.attackRollModifierTracker.critical.force('grants.critical.all', `${getFlagDisplayName('grants.critical.all')} (${targetName})`);
           }
@@ -4408,10 +4362,9 @@ export class Workflow {
             this.attackRollModifierTracker.critical.suppress('fail.critical', `${getFlagDisplayName('fail.critical')} (${targetName})`);
           }
         }
-        if (this.attackRollModifierTracker.critical.isForced) break; // Found a target that grants crit, no need to check more
+        if (this.attackRollModifierTracker.critical.isForced) break;
       }
 
-      // grants.noCritical - check if ALL targets have this flag
       let allTargetsGrantNoCrit = true;
       const noCritTargets: string[] = [];
       let noCritFlag = "grants.noCritical.all";
@@ -4438,7 +4391,7 @@ export class Workflow {
 
     this.#persistAttackTracker();
 
-    // Update roll with attribution and regenerate HTML if crit/noCrit flags changed
+    // The roll's attribution again when the flags changed the critical
     const criticalChanged = this.attackRollModifierTracker.critical.isForced !== trackerHadCritical;
     const noCriticalChanged = this.attackRollModifierTracker.critical.isSuppressed !== trackerHadNoCritical;
     if (this.attackRoll && (criticalChanged || noCriticalChanged)) addAttribution(this.attackRoll, this.attackAttribution);
@@ -4486,10 +4439,7 @@ export class Workflow {
   }
 
   async checkTargetAdvantage() {
-    // Note: Target grants flags and actor noAdvantage/noDisadvantage flags
-    // are now handled by computeAttackAdvantage in checkAttackAdvantage()
-    // This method only handles special rules that require game logic
-
+    // Target grants and noAdvantage/noDisadvantage flags: computeAttackAdvantage (checkAttackAdvantage)
     if (!this.item) return;
     if (!this.targets?.count) return;
     const actionType = this.activity.actionType ?? "";
@@ -4546,7 +4496,7 @@ export class Workflow {
           targetMacroOptions(target))
         );
       }
-      // 13.0.39 isDamaged Hook is always called inside processDamageRoll, so don't do it here
+      // The isDamaged hook is called inside processDamageRoll
       if (wasHit && triggerList.includes("isHit")) {
         result.push(...await this.callMacros(this.item,
           actorOnUseMacros?.getMacros("isHit"),
@@ -4647,22 +4597,20 @@ export class Workflow {
     for (let target of this.targets.documents) {
       const expiryReason: string[] = [];
       const appliedEffects = getAppliedEffects(target.actor, { includeEnchantments: true });
-      if (!appliedEffects) continue; // nothing to expire
+      if (!appliedEffects) continue;
       const expiredEffects: (string | null)[] = appliedEffects.filter(ef => {
         let wasExpired = false;
         const specialDuration = ef.flags?.dae?.specialDuration;
         if (!specialDuration) return false;
         const wasAttacked = this.activity.attack;
-        //TODO this test will fail for damage only workflows - need to check the damage rolled instead
+        // TODO wrong for damage-only workflows: should check the damage rolled
         const wasHit = (this.item ? wasAttacked : true) && (this.hitTargets?.has(target) || this.hitTargetsEC?.has(target));
         const wasDamaged = this.damageList
-          // consider removing this - by having it here hand editing hp wont expire effects
-          // but any damage application by an item will get picked up in applyTokenDamageMany
-          // so this is only relevant if you are not auto applying damage
+          // Only matters without auto-applied damage: applyTokenDamageMany expires on applied damage
           && (this.hitTargets.has(target) || this.hitTargetsEC.has(target))
           && (this.damageList.find(dl => dl.targetUuid === target.uuid && dl.hpDamage > 0));
         const wasHealed = this.damageList && (this.damageList.find(dl => dl.targetUuid === target.uuid && dl.hpDamage < 0))
-        //TODO this is going to grab all the special damage types as well which is no good.
+        // TODO this also counts the special damage types
         if (wasAttacked && expireList.includes("isAttacked") && specialDuration.includes("isAttacked")) {
           wasExpired = true;
           expiryReason.push("isAttacked")
@@ -4680,13 +4628,12 @@ export class Workflow {
           wasExpired = true;
           expiryReason.push("isMissed")
         }
-        // If auto applying damage can do a better test when damage application has been calculdated
+        // With auto-applied damage the application tests this
         if (wasDamaged && expireList.includes("isDamaged") && !configSettings.autoApplyDamage.toLocaleLowerCase().includes("yes")
           && specialDuration.includes("isDamaged")) {
           wasExpired = true;
           expiryReason.push("isDamaged");
         }
-        // If auto applying damage can do a better test when damage application has been calculdated
         if (wasHealed && expireList.includes("isHealed") && !configSettings.autoApplyDamage.toLocaleLowerCase().includes("yes")
           && specialDuration.includes("isHealed")) {
           wasExpired = true;
@@ -5011,7 +4958,6 @@ export class Workflow {
     let macroActivity: Activity | undefined = this.activity;
     const actorToUse = (options.actor as Actor.Implementation | undefined) ?? this.actor;
 
-    // Resolve entity from UUID if provided
     if (uuid?.length > 0) {
       const macroEntity = await fromUuid(uuid) as any;
       if (macroEntity) {
@@ -5026,7 +4972,6 @@ export class Workflow {
       }
     }
 
-    // Handle otherActivityOnly option
     if (options.otherActivityOnly) {
       if (!this.activity.otherActivity) return undefined;
       if (name !== "ActivityMacro" && !name.startsWith("ActivityMacro-")) return undefined;
@@ -5058,7 +5003,6 @@ export class Workflow {
   private async resolveItemMacroCall(name: string, context: CallMacroContext): Promise<ResolvedMacro | undefined> {
     const { uuid, macroItem, actorToUse } = context;
 
-    // Try standard resolution first
     const resolved = await resolveItemMacro(name, { actor: actorToUse, originItem: macroItem as Item.Implementation });
     if (resolved) {
       return {
@@ -5069,7 +5013,7 @@ export class Workflow {
       };
     }
 
-    // DAE itemData fallback - look for item data stored in effect flags
+    // DAE fallback: item data stored in effect flags
     if (actorToUse instanceof Actor && uuid) {
       const itemData = DAE.getActorItemData(actorToUse, uuid) as Item.InitializedData | undefined;
       const command = itemData ? DAE.getItemMacroCommand(itemData) : undefined;
@@ -5094,7 +5038,7 @@ export class Workflow {
   private async resolveActivityMacroCall(name: string, context: CallMacroContext): Promise<ResolvedMacro | undefined> {
     const { macroItem, macroActivity } = context;
 
-    // Workflow-specific guard: ActivityMacro-id must match current activity
+    // ActivityMacro-id must match the current activity
     if (name.startsWith("ActivityMacro-")) {
       const activityId = name.split("-").slice(1).join("-");
       if (!macroActivity || activityId !== macroActivity?.id) return undefined;
@@ -5133,13 +5077,7 @@ export class Workflow {
     return { item: context.macroItem, macroActivity: context.macroActivity, macro };
   }
 
-  /**
-   * Create a Macro instance from macro data and execute it with the given scope.
-   * @param resolved - The resolved macro specification
-   * @param workflowContext - Workflow context data passed to macro as args[0] and midiData
-   * @param options - Call options
-   * @param rolledItem - The item that was rolled to trigger this macro
-   */
+  /** Execute a resolved macro; `workflowContext` is its args[0] and midiData */
   private executeMacroWithScope(
     resolved: ResolvedMacro,
     workflowContext: MidiMacroData,
@@ -5203,14 +5141,12 @@ export class Workflow {
     options: AnyObject
   ): Promise<any> {
     try {
-      // Phase 1: Parse and resolve context
       const context = await this.parseCallMacroContext(macroName, item, options);
       if (!context) return undefined;
 
       const { name, actorToUse } = context;
       let resolved: ResolvedMacro | undefined;
 
-      // Phase 2: Resolve macro based on type
       if (name.startsWith("function.")) {
         resolved = this.resolveFunctionMacro(name, context);
       } else if (name.startsWith(MQItemMacroLabel) || name.startsWith("ItemMacro")) {
@@ -5218,7 +5154,7 @@ export class Workflow {
       } else if (name.startsWith(MQActivityMacroLabel) || name.startsWith("ActivityMacro")) {
         resolved = await this.resolveActivityMacroCall(name, context);
       } else {
-        // World/compendium macro - show error if not found
+        // World or compendium macro
         resolved = await this.resolveWorldMacro(name, context);
         if (!resolved) {
           const message = `Could not find macro ${name}`;
@@ -5228,18 +5164,15 @@ export class Workflow {
         }
       }
 
-      // ItemMacro/ActivityMacro may return undefined for expected reasons
-      // (e.g., ActivityMacro-id not matching current activity)
+      // Undefined is expected for an ItemMacro/ActivityMacro (an ActivityMacro-id for another activity)
       if (!resolved) return undefined;
 
-      // Update macroData with source info
       if (resolved.sourceItemUuid) {
         macroData.sourceItemUuid = resolved.sourceItemUuid;
       }
       macroData.speaker = this.speaker;
       macroData.actor = actorToUse;
 
-      // Phase 3: Execute
       return this.executeMacroWithScope(resolved, macroData, options, item);
     } catch (err) {
       TroubleShooter.recordError(err, "callMacro: Error evaluating macro");
@@ -5258,8 +5191,7 @@ export class Workflow {
   async displayUtilityRolls() {
     const chatMessage = this.chatCard;
     let section: MidiCardSection | undefined;
-    if (chatMessage) { // display the utility roll
-      // Display roll name if available, otherwise default to utility activity type title
+    if (chatMessage) {
       const rollString = this.activity?.roll?.name || i18n("DND5E.UTILITY.Title");
       section = { label: rollString, rollType: "utility" };
       if (debugEnabled > 0) warn("displayUtilityRoll |", this.utilityRoll)
@@ -5268,14 +5200,13 @@ export class Workflow {
     await this.performThrottledUpdate(chatMessage, this.#sectionUpdate("utility", section, {}));
   }
 
-  // `_displayOptions.GMOnlyAttackRoll` is no longer used: the card's hit result is worked out from its records
+  // `_displayOptions.GMOnlyAttackRoll` is ignored: the card's hit result is worked out from its records
   async displayAttackRoll(_displayOptions: { GMOnlyAttackRoll?: boolean } = {}) {
     // @ts-expect-error CONFIG.Dice.D20Roll not typed
     const ADV_MODE: { DISADVANTAGE: number, NORMAL: number, ADVANTAGE: number } = CONFIG.Dice.D20Roll.ADV_MODE;
     const chatMessage = this.chatCard;
     let section: MidiCardSection | undefined;
-    if (chatMessage) { // display the attack roll
-      // Determine attack label based on attackRollModifierTracker.advantageMode
+    if (chatMessage) {
       let attackString: string;
       const mode = this.attackRoll?.options?.advantageMode ?? this.attackRollModifierTracker.advantageMode ?? ADV_MODE.NORMAL;
       if (mode === ADV_MODE.ADVANTAGE) {
@@ -5285,15 +5216,12 @@ export class Workflow {
       } else {
         attackString = i18n("DND5E.Attack");
       }
-      if (configSettings.addFakeDice) // addFakeDice => roll 2d20 always - don't show advantage/disadvantage or players will know the 2nd d20 is fake
+      if (configSettings.addFakeDice) // addFakeDice always rolls 2d20: showing advantage would give the fake die away
         attackString = i18n("DND5E.Attack");
 
-      // Named, not stored: the attack roll is already in `message.rolls`, and so are its attributions,
-      // so the card renders both from there rather than carrying a second copy.
+      // Only named: the roll and its attributions are in `message.rolls`; hit/crit classes are added at render
+      // (ChatMessageMidi._applyAttackRollHighlight)
       section = { label: attackString, rollType: "attack" };
-
-      // Success/failure/critical/fumble classes are applied at render time
-      // by ChatMessageMidi._applyAttackRollHighlight, not baked into content.
       if (debugEnabled > 0) warn("displayAttackRoll |", this.attackRoll)
     }
     // The damage button is already showing, so it takes its label with the roll that decides a critical.
@@ -5422,7 +5350,6 @@ export class Workflow {
 
   async displayHits(whisper = false, showHits = true) {
     this.needsHitTargetsDisplayed = false;
-    // if (["", undefined].includes(this.activity.target?.affects?.type)) return; This does not work for lots of srd items
     const templateData = {
       attackType: this.item.name ?? "",
       attackTotal: this.attackTotal,
@@ -5555,7 +5482,6 @@ export class Workflow {
       noDamageText,
       saveDisplayFlavor: await this.computeSaveDisplayFlavor(rollDC, rollType, { rollAbilities, rollSkills, rollTools }),
       saves: this.saveDisplayData,
-      // TODO force roll damage
     }
     const chatMessage = this.chatCard;
 
@@ -5572,9 +5498,8 @@ export class Workflow {
       noDamageText,
       saveDisplayFlavor: this.saveDisplayFlavor,
       saves: this.saveDisplayData,
-      // TODO force roll damage
     }
-    let chatMessage = this.chatCard; // XXX await asyncGetCachedDocument(this.itemCardUuid);
+    let chatMessage = this.chatCard;
     if (chatMessage) {
       templateData.saveDisplayFlavor = this.saveDisplayFlavor;
       if (this.workflowType !== "DamageOnlyWorkflow") {
@@ -5659,7 +5584,7 @@ export class Workflow {
     let messageRolls: Roll[] = [];
     if (this.attackRoll) messageRolls.push(this.attackRoll);
     if (this.utilityRoll) messageRolls.push(this.utilityRoll);
-    // Damage a damage message holds is the message's (M13 stage 3): the card keeps only damage not in one yet
+    // Damage a damage message holds is the message's: the card keeps only damage not in one yet
     const held = this.#damageKeysInMessages();
     if (this.damageRolls && !held.has("activity")) messageRolls.push(...this.damageRolls);
     if (this.bonusDamageRolls) messageRolls.push(...this.bonusDamageRolls.filter(roll => {
@@ -5690,11 +5615,7 @@ export class Workflow {
     return !linked.some(message => message.speaker?.token === tokenId && message.rolls?.[0]?.total === roll.total);
   }
 
-  /**
-   * Gets an auto-roll for a friendly target if applicable
-   * @param saveDetails The save details object with isFriendly flag
-   * @returns A promise that resolves to a roll if the target should auto-pass/fail, null otherwise
-   */
+  /** A friendly target's automatic pass or fail roll, null when it rolls normally */
   protected getFriendlyTargetRoll(
     saveDetails: { isFriendly: boolean }
   ): Promise<Roll> | null {
@@ -5703,14 +5624,12 @@ export class Workflow {
 
     if (!saveDetails.isFriendly) return null;
 
-    // Check for auto-fail on friendly targets
     // @ts-expect-error no dnd5e-types
     const descriptionIncludesAutoFail = this.item.system.description?.value?.toLowerCase().includes(i18n("midi-qol.autoFailFriendly")?.toLowerCase());
     if (descriptionIncludesAutoFail || this.activity.friendlySave === "friendlyFail") {
       return new BasicRoll("-1").evaluate();
     }
 
-    // Check for auto-success on friendly targets
     if (this.activity.friendlySave === "friendlySuccess") {
       return new BasicRoll("99").evaluate();
     }
@@ -5718,12 +5637,7 @@ export class Workflow {
     return null;
   }
 
-  /**
-   * Gets the portrait image for a target token
-   * Handles player portrait preference and video thumbnail generation
-   * @param target The target token
-   * @returns Promise resolving to the image URL string
-   */
+  /** A target's portrait image (player portrait preference, video thumbnails) */
   protected async getTargetPortraitImage(target: TokenOrDocument): Promise<string> {
     const document = tokenFor(target);
     return document ? tokenPortrait(document) : target.actor?.img ?? "";
@@ -5761,14 +5675,8 @@ export class Workflow {
   }
 
   /**
-   * Applies concentration save bonus if applicable
-   * Only applies when item has isConcentrationCheck flag and target has concentrationSaveBonus
-   * @param target The target token
-   * @param saveRoll The original save roll
-   * @param resultDC The save DC
-   * @param isCritical Whether the roll was a critical
-   * @param isFumble Whether the roll was a fumble
-   * @returns Updated roll info or null if no bonus applies
+   * The save with the target's concentrationSaveBonus added, for an item flagged isConcentrationCheck; null when no
+   * bonus applies
    */
   protected async applyConcentrationSaveBonus(
     target: TokenOrDocument,
@@ -5799,13 +5707,8 @@ export class Workflow {
   }
 
   /**
-   * Builds and stores save display entry for a target
-   * Handles advantage/disadvantage display, cover bonus, and roll rendering
-   * @param target The target token
-   * @param saveRoll The save roll result
-   * @param saved Whether the target saved
-   * @param rollDC The save DC (or undefined if no DC)
-   * @param coverSaveBonus Computed cover bonus (for label when no cover status); total cover displays as ∞
+   * Build and store a target's save display entry (advantage, cover, roll HTML). `coverSaveBonus` is the module cover
+   * above status cover; total cover shows as ∞.
    */
   protected async buildSaveDisplayEntry(
     target: TokenOrDocument,
@@ -5824,19 +5727,15 @@ export class Workflow {
     const midiChosenId: string | undefined = saveRoll.options?.midiChosenId;
     const targetDocUuid = tokenFor(target)?.uuid ?? "none";
 
-    // Tagged so the roll can be found on the card: `rollType` the way every other midi roll is
-    // tagged, and the target uuid because saves are per-target and the card has no other way back.
+    // Tagged so the roll can be found on the card: saves are per target, and the uuid is the only way back
     foundry.utils.setProperty(saveRoll, `options.${MODULE_ID}.rollType`, "save");
     foundry.utils.setProperty(saveRoll, `options.${MODULE_ID}.targetUuid`, targetDocUuid);
 
-    // Retrieve the per-target saveDetails for attribution tracking
     const saveDetails = this.targetSaveDetails?.[targetDocUuid];
-
-    // Store the save roll in targetSaveDetails (tokenSaves getter reads from here)
+    // tokenSaves reads it from here
     if (saveDetails) saveDetails.saveRoll = saveRoll;
 
-    // Use the tracker for the actually-chosen ability/skill/tool when multiple choices were available
-    // Reconstruct tracker if needed (tracker may be a plain object after socketlib transfer)
+    // The chosen ability/skill/tool's tracker, rebuilt when socketlib transfer left a plain object
     let chosenTracker: RollModifierTracker | undefined;
     if (midiChosenId && saveDetails?.advantageByChoice) {
       const chosenData = saveDetails.advantageByChoice[midiChosenId];
@@ -5844,7 +5743,6 @@ export class Workflow {
         if (chosenData.tracker instanceof RollModifierTracker) {
           chosenTracker = chosenData.tracker;
         } else {
-          // Reconstruct from plain object and cache for future access
           chosenTracker = new RollModifierTracker();
           chosenTracker.restore(chosenData.tracker);
           chosenData.tracker = chosenTracker;
@@ -5860,8 +5758,7 @@ export class Workflow {
     const title = getAdvantageModeTitle(mode);
     const attributionTooltip = await renderAttributionTooltip(advMode?.attribution ?? {}, title);
 
-    // Determine cover label from effective cover (status + module delta)
-    // coverSaveBonus is the delta above status; add status back for display purposes
+    // coverSaveBonus is the delta above status cover: add status back for the label
     //@ts-expect-error no dnd5e-types
     const statusSaveCover: number = target.actor?.system?.attributes?.ac?.cover ?? 0;
     const totalSaveCover = statusSaveCover + coverSaveBonus;
@@ -5878,7 +5775,7 @@ export class Workflow {
       saveAttribution: advMode?.attribution && !foundry.utils.isEmpty(advMode.attribution) ? attributionTriples(advMode.attribution) : undefined
     });
 
-    // Build save tooltip showing breakdown: "15 = 1d20(12) + 3 vs DC 14"
+    // "15 = 1d20(12) + 3 vs DC 14"
     let saveTooltip: string | undefined;
     if (rollDC !== undefined) {
       if (!isFinite(saveRollTotal)) {
@@ -5908,8 +5805,8 @@ export class Workflow {
       rollDetail: "",
       rollHTML,
       id: target.id ?? "",
-      modifierTracker: saveDetails?.modifierTracker,  // Store per-target modifierTracker for attribution
-      attributionTooltip: foundry.utils.escapeHTML(attributionTooltip),  // Escaped for data-tooltip-html, always shown
+      modifierTracker: saveDetails?.modifierTracker,
+      attributionTooltip: foundry.utils.escapeHTML(attributionTooltip),  // for data-tooltip-html
       hasAttribution: Object.keys(advMode?.attribution ?? {}).length > 0,
       coverLabel,
       saveTooltip,
@@ -5917,13 +5814,7 @@ export class Workflow {
     });
   }
 
-  /**
-   * Determines roll settings for a target's save roll
-   * @param target The target token
-   * @param flagRollType The roll type for module settings (save/check/skill/tool)
-   * @param simulate Whether this is a simulation (disables prompts and modules)
-   * @returns Object with player, roll settings, and module flags
-   */
+  /** Who rolls a target's save and how; `simulate` turns off prompts and roll modules */
   protected determineTargetRollSettings(
     target: TokenOrDocument,
     flagRollType: string | undefined,
@@ -5978,13 +5869,8 @@ export class Workflow {
   }
 
   /**
-   * Calculates the cover save bonus for a DEX save target.
-   * dnd5e already bakes the status cover bonus into the DEX save via prepareAbilities(),
-   * so this returns only the delta above status cover from module-computed cover.
-   * @param target The target token
-   * @param template The measured template (for area effects)
-   * @param rollAbility The ability being used for the save
-   * @returns The extra cover bonus to add to the save (above what dnd5e already includes)
+   * The extra cover bonus to a DEX save: dnd5e already adds status cover (prepareAbilities), so only module cover
+   * above it.
    */
   protected async calculateCoverSaveBonus(
     target: TokenOrDocument,
@@ -6001,10 +5887,9 @@ export class Workflow {
     let statusCoverBonus: number = targetActor?.system?.attributes?.ac?.cover ?? 0;
     if (hasCoverTotal(targetActor, this.token, this.activity)) statusCoverBonus = TOTAL_COVER;
 
-    // Get the raw module-computed cover bonus
     let moduleCoverBonus = 0;
 
-    // Determine the cover origin point: explicit coverOrigin > templateCoverOrigin > template placeable > caster token
+    // Cover origin: coverOrigin > templateCoverOrigin > template placeable > caster token
     let position: { x: number, y: number } | undefined;
     let originElevation: number = this.token ? tokenSourceElevation(this.token) : 0;
 
@@ -6012,7 +5897,7 @@ export class Workflow {
       position = { x: this.workflowOptions.coverOrigin.x, y: this.workflowOptions.coverOrigin.y };
       originElevation = this.workflowOptions.coverOrigin.elevation ?? originElevation;
     } else if (templateCoverOrigin) {
-      // v14: pre-computed cover origin from template/region shape data
+      // Pre-computed from the template/region shape
       position = { x: templateCoverOrigin.x, y: templateCoverOrigin.y };
       originElevation = templateCoverOrigin.elevation ?? originElevation;
     } else if (template) {
@@ -6029,7 +5914,6 @@ export class Workflow {
       // From a point (coverOrigin, the template's origin): the cover provider measures from it, the caster making it
       moduleCoverBonus = computeCoverBonus(this.token, target, this.activity, { origin: { x: position.x, y: position.y, elevation: originElevation } });
     } else if (this.token) {
-      // Direct targeting (no template) — cover from caster position
       moduleCoverBonus = computeCoverBonus(this.token, target, this.activity);
     }
     // An entry's cover for the target counts as at least that much; cover the use's entries ignore is none (status too)
@@ -6040,27 +5924,19 @@ export class Workflow {
 
     // Spell Sniper ignores 1/2 3/4 cover for ranged spell attacks
     if (this.activity.actionType === "rsak" && this.actor.flags?.dnd5e?.spellSniper && effectiveCoverBonus !== TOTAL_COVER) {
-      // If actor has status cover, dnd5e already added it — we need to negate it
+      // dnd5e already added status cover: negate it
       return -statusCoverBonus;
     }
     if (effectiveCoverBonus === TOTAL_COVER) {
       if (this.activity.midiProperties?.ignoreFullCover) {
-        // Downgrade total cover to three-quarters
         return Math.max(THREE_QUARTERS_COVER - statusCoverBonus, 0);
       }
       return TOTAL_COVER;
     }
-    // dnd5e already includes status cover in the DEX save bonus.
-    // Return only the delta: how much module cover exceeds status cover.
     return Math.max(moduleCoverBonus - statusCoverBonus, 0);
   }
 
-  /**
-   * Determines if a save roll is a critical success (natural 20) or fumble (natural 1)
-   * @param saveRoll The save roll to check
-   * @param fallbackTotal Fallback total if dice results can't be read
-   * @returns Object with isCritical and isFumble booleans
-   */
+  /** Whether a save roll is a critical or a fumble; `fallbackTotal` when its dice can't be read */
   protected determineCriticalOrFumble(saveRoll: Roll | undefined, fallbackTotal: number): { isCritical: boolean; isFumble: boolean } {
     if (!saveRoll?.terms) {
       return { isCritical: false, isFumble: false };
@@ -6079,15 +5955,10 @@ export class Workflow {
     return { isCritical, isFumble };
   }
 
-  /**
-   * Updates the advantageSaves and disadvantageSaves sets based on the roll result
-   * @param target The target token
-   * @param result The roll result array
-   */
+  /** advantageSaves and disadvantageSaves from the target's roll */
   protected updateAdvantageTrackingFromRoll(target: TokenOrDocument, result: Roll[]): void {
     const advantageMode = result[0]?.options?.advantageMode;
     if (advantageMode !== undefined) {
-      // Standard dnd5e roll with advantageMode
       if (advantageMode === 1) this.advantageSaves.add(target);
       else this.advantageSaves.delete(target);
       if (advantageMode === -1) this.disadvantageSaves.add(target);
@@ -6101,17 +5972,13 @@ export class Workflow {
       if (result[0]?.terms?.[0]?.options?.disadvantage) this.disadvantageSaves.add(target);
       else this.disadvantageSaves.delete(target);
     }
-    // If both advantage and disadvantage, they cancel out
     if (this.advantageSaves.has(target) && this.disadvantageSaves.has(target)) {
       this.advantageSaves.delete(target);
       this.disadvantageSaves.delete(target);
     }
   }
 
-  /**
-   * Determines the roll type, action, and related properties based on the save activity
-   * @returns Object containing rollAction, rollType, rollAbilities, rollSkills, rollTools, and flagRollType
-   */
+  /** The save activity's roll type, roll method and its abilities, skills or tools */
   protected determineRollTypeAndAction(): {
     rollAction: ((config?: AnyObject, dialog?: AnyObject, message?: AnyObject) => Promise<Roll[] | null>) | undefined;
     rollType: string | undefined;
@@ -6155,11 +6022,9 @@ export class Workflow {
         rollAction = CONFIG.Actor.documentClass.prototype.rollAbilityCheck;
         flagRollType = "check";
       } else {
-        // Classify entries as skills or tools
         const skills = associatedArray.filter(id => !!GameSystemConfig.skills[id]);
 
         if (skills.length > 0 && skills.length === associatedArray.length) {
-          // All entries are skills
           rollType = "skill";
           rollSkills = skills;
           const ability = this.saveActivity?.getAbility?.(skills[0]);
@@ -6168,7 +6033,6 @@ export class Workflow {
           // @ts-expect-error no dnd5e-types
           rollAction = CONFIG.Actor.documentClass.prototype.rollSkill;
         } else if (skills.length === 0) {
-          // All entries are tools
           // @ts-expect-error no dnd5e-types
           rollAction = CONFIG.Actor.documentClass.prototype.rollToolCheck;
           rollType = "tool";
@@ -6203,13 +6067,9 @@ export class Workflow {
     return { rollAction, rollType, rollAbilities, rollSkills, rollTools, flagRollType };
   }
 
-  /**
-   * Build a Monks Token Bar save request for a target
-   */
+  /** A Monk's TokenBar save request for a target */
   buildMonksTokenBarRequest(target: TokenOrDocument, saveDetails: AnyMutableObject): MonksTokenBarRequest {
-    // Monks TokenBar's getTokenEntries reads: token, advantage, disadvantage, request, fastForward.
-    // dc/showdc are read from the top-level options (2nd arg to requestRoll), not per-token.
-    // We don't pass fastForward — let Monks use its own bypass-roll-dialog setting instead.
+    // dc/showdc are requestRoll's top-level options, not per token. No fastForward: Monk's own bypass-dialog setting decides.
     return {
       token: target.id ?? "",
       advantage: saveDetails.advantage as boolean | undefined,
@@ -6217,12 +6077,8 @@ export class Workflow {
     };
   }
 
-  /**
-   * Build a Flash Rolls 5e save request for a target
-   */
+  /** A Flash Rolls 5e save request for a target (dispatchFlashRollsSaves joins them into one requestRoll) */
   buildFlashRollsRequest(target: TokenOrDocument, saveDetails: AnyMutableObject): FlashRollsRequest {
-    // dispatchFlashRollsSaves aggregates these into a single FlashAPI.requestRoll call,
-    // reading only: token, advantage, disadvantage from per-target entries.
     return {
       token: target.id ?? "",
       advantage: saveDetails.advantage as boolean | undefined,
@@ -6230,9 +6086,7 @@ export class Workflow {
     };
   }
 
-  /**
-   * Build an Epic Rolls 5e save request for a target
-   */
+  /** An Epic Rolls 5e save request for a target */
   buildEpicRollsRequest(target: TokenOrDocument, saveDetails: AnyMutableObject): EpicRollsRequest {
     return {
       actorUuid: (target.actor as Actor).uuid ?? "",
@@ -6241,9 +6095,7 @@ export class Workflow {
     };
   }
 
-  /**
-   * Dispatch save requests to Monks Token Bar
-   */
+  /** Send save requests to Monk's TokenBar */
   dispatchMonksTokenBarSaves(
     monkRequestsPlayer: MonksTokenBarRequest[],
     monkRequestsGM: MonksTokenBarRequest[],
@@ -6268,7 +6120,7 @@ export class Workflow {
 
     const showdc = challengeVisibleToPlayers(this.actor);
 
-    // MTB requestRoll options only reads: request, silent, rollmode, dc, showdc, callback
+    // requestRoll reads only request, silent, rollmode, dc, showdc, callback
     const buildRequestData = (tokenData: MonksTokenBarRequest[], rollMode: string): AnyMutableObject => {
       const requestData: AnyMutableObject = {
         tokenData,
@@ -6284,13 +6136,13 @@ export class Workflow {
     };
 
     if (!whisper) {
-      // monks-tokenbar uses the legacy roll-mode vocabulary ("roll" = public) — translate at the boundary.
+      // monks-tokenbar takes legacy roll mode names ("roll" = public)
       const rollMode = ((this.activity.midiProperties?.rollMode ?? "default") !== "default")
         ? toLegacyRollMode(this.activity.midiProperties!.rollMode)
         : "roll";
       timedExecuteAsGM("monksTokenBarSaves", buildRequestData(monkRequests, rollMode));
     } else {
-      // Whisper mode - send GM and player requests separately with different roll modes
+      // Whispered: GM and player requests separately, each with its roll mode
       const playerRollMode = ((this.activity.midiProperties?.rollMode ?? "default") !== "default")
         ? toLegacyRollMode(this.activity.midiProperties!.rollMode)
         : "roll";
@@ -6303,9 +6155,7 @@ export class Workflow {
     }
   }
 
-  /**
-   * Dispatch save requests to Flash Rolls 5e
-   */
+  /** Send save requests to Flash Rolls 5e */
   dispatchFlashRollsSaves(
     flashRequestsPlayer: FlashRollsRequest[],
     flashRequestsGM: FlashRollsRequest[],
@@ -6318,7 +6168,6 @@ export class Workflow {
     const flashRequests = flashRequestsPlayer.concat(flashRequestsGM);
     if (flashRequests.length === 0) return;
 
-    // Determine Flash Token Bar requestType
     let flashRequestType: string;
     if (rollType === "save") {
       flashRequestType = "savingthrow";
@@ -6329,7 +6178,7 @@ export class Workflow {
     } else if (rollType === "tool") {
       flashRequestType = "tool";
     } else {
-      flashRequestType = "savingthrow"; // default
+      flashRequestType = "savingthrow";
     }
 
     // A tool or skill check also lists the ability it is rolled with; its key is the tool or skill (https://gitlab.com/tposney/midi-qol/-/issues/1575).
@@ -6348,7 +6197,7 @@ export class Workflow {
       disadvantage: flashRequests.some(r => r.disadvantage) || undefined,
       skipRollDialog: true,
       sendAsRequest: true,
-      // flash-rolls-5e uses the legacy roll-mode vocabulary ("roll" = public) — translate at the boundary.
+      // flash-rolls-5e takes legacy roll mode names ("roll" = public)
       rollMode: ((this.activity.midiProperties?.rollMode ?? "default") !== "default")
         ? toLegacyRollMode(this.activity.midiProperties!.rollMode)
         : "roll",
@@ -6360,9 +6209,7 @@ export class Workflow {
     timedExecuteAsGM("flashTokenBarSaves", flashRequest);
   }
 
-  /**
-   * Dispatch save requests to Epic Rolls 5e
-   */
+  /** Send save requests to Epic Rolls 5e */
   dispatchEpicRollsSaves(
     rerRequestsPlayer: EpicRollsRequest[],
     rerRequestsGM: EpicRollsRequest[],
@@ -6420,9 +6267,7 @@ export class Workflow {
     });
   }
 
-  /**
-   * Create a player chat save request with timeout handling
-   */
+  /** A player's chat save request, taken over when Player save timeout runs out */
   createPlayerChatSaveRequest(
     target: TokenOrDocument,
     player: User,
@@ -6446,7 +6291,6 @@ export class Workflow {
     const saveDisplay = saveDisplayMode();
     const { key: requestId, promise } = this.pendingSaves.wait(target, { rollType, abilities: rollAbilities, skills: rollSkills, tools: rollTools });
     {
-      // Set a timeout for taking over the roll
       if (configSettings.playerSaveTimeout > 0) {
         this.pendingSaves.setTimeout(requestId, setTimeout(async () => {
           // Taken: a late roll by the player doesn't answer it meanwhile
@@ -6470,7 +6314,7 @@ export class Workflow {
                   forUserId: player.id
                 }
               });
-              // The GM's roll answers it (it used to be dropped, leaving the save waiting)
+              // The GM's roll answers it
               resolve(result);
             } else {
               let config: AnyMutableObject = {
@@ -6483,9 +6327,9 @@ export class Workflow {
                   advantage: saveDetails.advantage,
                   disadvantage: saveDetails.disadvantage,
                   mapKeys: false,
-                  // Timeout: auto-resolve with best choice, patching.ts handles multi-choice auto-selection
+                  // Timed out: patching.ts picks the best of several choices
                   fastForward: true,
-                  recomputeAdvantage: true, // compute advantage/disadvantage from flags in roll function
+                  recomputeAdvantage: true, // advantage from flags, in the roll
                   saveItemUuid: this.saveItem?.uuid,
                   saveActivityUuid: this.saveActivity?.uuid,
                   failBonusesWithReactions: saveDetails.failBonusesWithReactions,
@@ -6506,7 +6350,7 @@ export class Workflow {
                 //@ts-expect-error no dnd5e types
                 if (!tool) tool = target.actor?.items.find(i => i.type === "tool" && i.system.type.baseItem === rollTool);
                 if (!tool) {
-                  // No tool of the requested type - auto fail
+                  // No tool of the requested type: fails
                   resolve([await new BasicRoll("-1").evaluate()]);
                   return;
                 } else {
@@ -6565,9 +6409,7 @@ export class Workflow {
     }
   }
 
-  /**
-   * Create a standard socketlib save roll
-   */
+  /** A save rolled by its owner, a GM or this user */
   createStandardSaveRoll(
     target: TokenOrDocument,
     saveDetails: SaveDetails,
@@ -6577,16 +6419,13 @@ export class Workflow {
     simulate: boolean
   ): Promise<Roll[] | Roll | null> {
     const { rollType, rollAbilities = [] } = saveDetails;
-    // Validate abilities for save/check types
     if (rollType === "save" && rollAbilities.length === 0) {
       console.warn(`midi-qol | createStandardSaveRoll called with rollType=save but no abilities`);
       return Promise.resolve(null);
     }
-    // Find a player owner for the roll if possible
     let owner = playerFor(target);
-    if (!owner?.isGM && owner?.active) showRoll = true; // Always show player save rolls
+    if (!owner?.isGM && owner?.active) showRoll = true; // player save rolls are always shown
     if (!owner?.active) owner = preferredActiveGM();
-    // Fall back to rolling as the current user
     if (!owner) owner = game.user;
 
     let rollMode = owner?.isGM ? this.defaultSaveMessageMode() : this.playerSaveMessageMode();
@@ -6604,8 +6443,8 @@ export class Workflow {
     const showTargetDC = true;
     const data = { saveDetails, displayOptions: { fastForward: simulate || !showRollDialog, chatMessage: showRoll, rollMode, showTargetDC } };
     if (!owner || owner.isSelf) return rollAbility(data) as Promise<Roll[] | Roll | null>;
-    // Another client (a GM's): through the request core (M5b), with its deadline. On time-out, disconnect or error midi
-    // rolls it here without prompts, so one GM leaving no longer fails every target's save.
+    // Another client (a GM's): through the request core, with its deadline. On time-out, disconnect or error it is
+    // rolled here without prompts, so a GM leaving doesn't fail every target's save.
     const what = [...rollAbilities, ...(saveDetails.rollSkills ?? []), ...(saveDetails.rollTools ?? [])].map(key => String(key).toUpperCase()).join("/");
     return askUser<Roll[] | Roll | null>(owner, {
       owner: this,
@@ -6665,8 +6504,7 @@ export class Workflow {
   }
 
   /**
-   * A player's save through the request core (M3 stage 5; rules: ~/Documents/midi-request-redesign-plan-2026-11-10.md).
-   * Their roll dialog shows this client's deadline (Player save timeout); confirming it claims the request, after which
+   * A player's save through the request core. Their roll dialog shows this client's deadline (Player save timeout); confirming it claims the request, after which
    * the roll is waited for. A GM answers from the player list. When the deadline passes the save is made without them,
    * non-interactively: here if this client owns the creature, else by a GM, shown as the player's roll would have
    * been; with no GM connected, here unattended (no prompts).
@@ -6706,9 +6544,7 @@ export class Workflow {
     });
   }
 
-  /**
-   * Process a single target's save result - determine if saved, apply bonuses, update tracking sets
-   */
+  /** One target's save result: whether it saved, its bonuses and reactions, the save sets */
   async processTargetSaveResult(
     target: TokenOrDocument,
     result: Roll[],
@@ -6722,7 +6558,7 @@ export class Workflow {
     let { isFumble, isCritical } = this.determineCriticalOrFumble(saveRolls[0], saveRollTotal);
     const coverSaveBonus = await this.calculateCoverSaveBonus(target, template, rollAbility, templateCoverOrigin);
     if (coverSaveBonus > 0 && coverSaveBonus < TOTAL_COVER && saveRolls[0]) {
-      // Inject cover bonus into the roll so it's visible in the roll tooltip
+      // In the roll, so its tooltip shows it
       const OperatorTerm = foundry.dice.terms.OperatorTerm;
       const NumericTerm = foundry.dice.terms.NumericTerm;
       saveRolls[0].terms.push(
@@ -6735,7 +6571,7 @@ export class Workflow {
       saveRollTotal += coverSaveBonus;
     }
 
-    // Adjust the save dc if something changed it during the roll
+    // The DC as the roll left it (something may have changed it)
     let resultDC = rollDC ?? 0;
     // @ts-expect-error no dnd5e-types
     if (Number.isNumeric(result[0]?.options.target)) resultDC = result[0]!.options.target;
@@ -6759,16 +6595,16 @@ export class Workflow {
 
     this.updateSaveFailSets(target, saved);
 
-    // M15 4f: saveSucceeded / saveFailed, sharing the reaction prompt
+    // saveSucceeded / saveFailed, sharing the reaction prompt
     const provokes = this.provokesReactions;
-    // M32a step 3: a failed save's bonuses go in the same request as its reactions, answered on the player's client
+    // A failed save's bonuses go in the same request as its reactions, answered on the player's client
     // (bonuses first, the save re-checked, the reactions only if it still fails); the roll left them for this
     // (failBonusesWithReactions), as it does when its roller doesn't see the DC
     const failBonus = !saved && provokes ? await this.failedSaveBonusSpec(target, result, rollType ?? "", rollAbility ?? "", resultDC) : undefined;
     const answer = await targetEvent(this, tokenFor(target), saved ? "saveSucceeded" : "saveFailed", { total: saveRollTotal, dc: resultDC, saved, critical: isCritical, fumble: isFumble },
       provokes ? () => this.askReactionsStep(target, this.tokenUuid, this.attackRoll, saved ? "reactionsavesuccess" : "reactionsavefail",
         { workflow: this, activity: this.activity, item: this.item, ...(failBonus ? { failedSaveBonus: failBonus } : {}), ...(context.reactionTicket ? { reactionTicket: context.reactionTicket } : {}) }) : undefined);
-    // M32a step 4: answered (or nothing to ask): the rest in target order
+    // Answered (or nothing to ask): the rest in target order
     context.reactionTicket?.settle();
     await context.order?.turn();
     let failBonusesAsked = false;
@@ -6783,7 +6619,7 @@ export class Workflow {
     }
     if (isCritical) this.criticalSaves = this.criticalSaves.add(target);
 
-    // Trigger target macros that might modify the roll
+    // Target macros may change the roll
     if (configSettings.allowUseMacro && this.workflowOptions.noTargetOnUseMacro !== true) {
       const rollResults = await this.triggerTargetMacros(["isSave", "isSaveSuccess", "isSaveFailure"], new Set([target]), { saved }) as Record<string, Roll[]>;
       const newRolls = rollResults[tokenFor(target)?.uuid ?? ""];
@@ -6795,10 +6631,9 @@ export class Workflow {
       }
     }
 
-    // Apply fail bonuses if the save failed
     // @ts-expect-error no dnd5e-types
     if (!(result[0] instanceof D20Roll)) result[0] = D20Roll.fromRoll(result[0]);
-    // Not asked with the reactions (reactions off for its player, a creature that can't react): asked on their own; a roll
+    // Fail bonuses not asked with the reactions (reactions off for its player, a creature that can't react): asked on their own; a roll
     // that left them for the reactions (provokes) didn't ask them itself
     // @ts-expect-error no dnd5e-types
     if (!saved && !failBonusesAsked && (provokes || !Number.isNumeric(result[0].options.target))) {
@@ -6813,14 +6648,13 @@ export class Workflow {
 
     if (isFumble) this.fumbleSaves = this.fumbleSaves.add(target);
     if (isCritical) this.criticalSaves = this.criticalSaves.add(target);
-    // Use only the actually-chosen ability (from midiChosenId or rollAbility), not all abilities from the activity
+    // Only the chosen ability, not every ability of the activity
     const saveAbilities = rollAbility ? new Set([rollAbility]) : this.saveActivity?.save?.ability;
     if (await this.checkSuperSaver(target, saveAbilities))
       this.superSavers = this.superSavers.add(target);
     if (await this.checkSemiSuperSaver(target, saveAbilities))
       this.semiSuperSavers = this.semiSuperSavers.add(target);
 
-    // Apply concentration save bonus if applicable
     const concentrationResult = await this.applyConcentrationSaveBonus(target, saveRolls[0], resultDC, isCritical, isFumble);
     if (concentrationResult) {
       saveRolls[0] = concentrationResult.saveRoll;
@@ -6834,9 +6668,7 @@ export class Workflow {
     await this.buildSaveDisplayEntry(target, saveRolls[0], saved, rollDC, coverSaveBonus);
   }
 
-  /**
-   * Update the saves and failedSaves sets based on whether the target saved
-   */
+  /** Put the target in saves or failedSaves */
   updateSaveFailSets(target: TokenOrDocument, saved: boolean): void {
     if (saved) {
       this.saves = this.saves.add(target);
@@ -6853,7 +6685,7 @@ export class Workflow {
   }
 
   /**
-   * M32a step 3: what a failed save's bonus part sends with its reactions, when it has fail bonuses on offer (fail flags
+   * What a failed save's bonus part sends with its reactions, when it has fail bonuses on offer (fail flags
    * or a rollBonuses contributor's after-failure bonus); none: the reactions alone
    */
   async failedSaveBonusSpec(target: TokenOrDocument, result: Roll[], rollType: string, rollAbility: string, dc: number):
@@ -6868,9 +6700,7 @@ export class Workflow {
     return { result: JSON.stringify(result[0].toJSON()), rollType, selector: failAbilityFlags ? `fail.${rollAbility}` : "fail.all", dc };
   }
 
-  /**
-   * Apply fail bonuses (flags.midi-qol.save.fail) if the save failed
-   */
+  /** Offer a failed save's fail bonuses (flags.midi-qol.save.fail, rollBonuses contributors) */
   async applyFailedSaveBonuses(
     target: TokenOrDocument,
     result: Roll[],
@@ -6888,19 +6718,17 @@ export class Workflow {
       if (!offered.length) return null;
     }
 
-    // If the roll fails and there is a flags.midi-qol.save.fail then apply the bonus
     let owner = playerFor(target);
     if (!owner?.active) owner = game.users?.find((u: User) => u.isGM && u.active);
     if (!owner) return null;
 
-    // The ability's own fail flags when it has any, else the general ones (one rule for both paths: the player's used
-    // to prefer fail.all when an actor had both)
+    // The ability's own fail flags when it has any, else the general ones (the same rule on both paths)
     const selector = failAbilityFlagsLength ? `fail.${rollAbility}` : "fail.all";
     let newRoll: Roll;
     if (owner?.isGM && game.user?.isGM) {
       newRoll = await bonusCheck(target.actor!, result[0], rollType, selector, { system: { origin: this.itemCardId } });
     } else {
-      // Asked through the request core (M5b): its deadline, after which (or on the GM's "skip" from the player list, or a
+      // Asked through the request core: its deadline, after which (or on the GM's "skip" from the player list, or a
       // disconnect) the roll stands
       newRoll = await askUser<Roll>(owner, {
         owner: this,
@@ -6921,9 +6749,7 @@ export class Workflow {
     return { saveRolls: updatedSaveRolls, saveRollTotal };
   }
 
-  /**
-   * Compute module integration settings for save rolls (Monks TB, Flash Rolls, Epic Rolls)
-   */
+  /** Which roll modules (Monk's TokenBar, Flash Rolls, Epic Rolls) take players' saves */
   computeModuleIntegrationSettings(simulate: boolean, flagRollType: string): {
     flags: ModuleIntegrationFlags;
     requests: ModuleIntegrationRequests;
@@ -6950,10 +6776,8 @@ export class Workflow {
   }
 
   /**
-   * Build SaveDetails for a target, including magic resistance/vulnerability and advantage checks.
-   * When multiple choices are available (abilities, skills, or tools), pre-computes advantage
-   * for each option and stores results in saveDetails.advantageByChoice.
-   * A roll is always ONE type, so a single map suffices.
+   * A target's SaveDetails, with magic resistance and advantage. With several choices (abilities, skills or tools)
+   * each one's advantage is in advantageByChoice.
    */
   async buildSaveDetailsForTarget(
     target: TokenOrDocument,
@@ -7015,17 +6839,14 @@ export class Workflow {
 
     const defaultId = isSkillOrTool ? choiceIds[0] : (this.saveActivity!.save?.ability?.first() ?? checkAbility ?? "");
     const defaultData = preComputedMap[defaultId ?? ""];
-    // tracker is always a RollModifierTracker instance here (before socketlib serialization)
     saveDetails.modifierTracker = defaultData?.tracker instanceof RollModifierTracker ? defaultData.tracker : undefined;
     saveDetails.advantage = defaultData?.hasAdvantage;
     saveDetails.disadvantage = defaultData?.hasDisadvantage;
     saveDetails.isConcentrationCheck = isConcentrationCheck;
 
-    // A roll is always ONE type (save, skill check, or tool check), so one map covers its choices.
-    // tracker.toJSON() is called automatically during socketlib transmission; GMAction reconstructs.
+    // A roll is one type, so one map covers its choices. Trackers go through socketlib as toJSON(); GMAction rebuilds them.
     if (choiceIds.length > 1) saveDetails.advantageByChoice = preComputedMap;
 
-    // Check for friendly target auto-fail/success from activity settings
     if (saveDetails.isFriendly && saveDetails.modifierTracker) {
       // @ts-expect-error no dnd5e-types
       const descriptionIncludesAutoFail = this.item.system.description?.value?.toLowerCase().includes(i18n("midi-qol.autoFailFriendly")?.toLowerCase());
@@ -7036,16 +6857,13 @@ export class Workflow {
       }
     }
 
-    // Update advantage/disadvantage tracking sets
     if (saveDetails.advantage && !saveDetails.disadvantage) this.advantageSaves = this.advantageSaves.add(target);
     else if (saveDetails.disadvantage && !saveDetails.advantage) this.disadvantageSaves.add(target);
 
     return saveDetails;
   }
 
-  /**
-   * Normalize roll results to ensure they are all Roll[] arrays
-   */
+  /** Each result as a Roll[] */
   normalizeRollResults(results: (Roll | Roll[] | null)[], D20Roll: typeof Roll): Roll[][] {
     const normalized: Roll[][] = [];
     for (let i = 0; i < results.length; i++) {
@@ -7090,9 +6908,9 @@ export class Workflow {
     const requestCards: Array<Promise<ChatMessage | undefined> | undefined> = [];
     let promises: Promise<Roll[] | Roll | null>[] = [];
     const { rollAction, rollType, rollAbilities, rollSkills, rollTools, flagRollType } = this.determineRollTypeAndAction();
-    if (!rollAction) return; // No save or check configured on activity
+    if (!rollAction) return;
 
-    // Validate that abilities are set for save types (checks can be plain d20 with no ability)
+    // A check can be a plain d20 with no ability; a save can't
     if (rollType === "save" && rollAbilities.length === 0) {
       console.warn(`midi-qol | ${this.item.name} ${this.saveActivity?.name} has a save activity but no ability configured`);
       return;
@@ -7100,7 +6918,7 @@ export class Workflow {
 
     const { flags: moduleFlags } = this.computeModuleIntegrationSettings(simulate, flagRollType ?? "");
     const { playerMonksTB, playerFlashTB, playerEpicRolls } = moduleFlags;
-    // Each target's save, asked of the saveRequests service once every target is set up (M5b); a friendly auto result has its roll
+    // Each target's save, asked of the saveRequests service once every target is set up; a friendly auto result has its roll
     const slots: ({ request: SaveRequest } | { friendly: Promise<Roll[] | Roll | null> })[] = [];
     // @ts-expect-error no dnd5e-types
     const isMagicSave = this.item.type === "spell" || this.activity.midiProperties?.magicEffect;
@@ -7108,7 +6926,7 @@ export class Workflow {
     try {
       let actorDisposition: number;
       if (this.token && this.token.document?.disposition !== undefined) actorDisposition = this.token.document.disposition;
-      else { // no token to use so make a guess
+      else { // no token: a guess
         // @ts-expect-error no dnd5e-types
         actorDisposition = this.actor.type === "npc" ? -1 : 1;
       }
@@ -7118,12 +6936,11 @@ export class Workflow {
         // Every save gets a message, linked to the card; each viewer's "Summarize chat cards" decides whether it
         // shows in the log or folds into the card.
         const showRoll = !simulate;
-        // M15 4f: saveRequested, sharing the reaction prompt
+        // saveRequested, sharing the reaction prompt
         const provokes = !this.item.flags?.[MODULE_ID]?.noProvokeReaction && !this.workflowOptions.noProvokeReaction;
         await targetEvent(this, tokenFor(target), "saveRequested", { dc: rollDC, rollType },
           provokes ? () => this.askReactionsStep(target, this.tokenUuid, this.attackRoll ?? new Roll(""), "reactionsave", { workflow: this, activity: this.activity, item: this.item }) : undefined);
 
-        // Build save details for this target
         const saveDetails = await this.buildSaveDetailsForTarget(target, {
           rollDC,
           rollType,
@@ -7135,12 +6952,10 @@ export class Workflow {
           actorDisposition
         });
 
-        // Determine roll settings for this target
         const { player, showRollDialog, GMprompt, gmMonksTB, gmFlashTB, gmRER, playerChat } =
           this.determineTargetRollSettings(target, flagRollType, simulate);
 
         this.saveDetails = saveDetails;
-        // Store per-target saveDetails for later retrieval during result processing
         const targetUuid = tokenFor(target)?.uuid;
         if (targetUuid && this.targetSaveDetails) this.targetSaveDetails[targetUuid] = saveDetails;
         // preTargetSave: modules and target macros may change saveDetails/tracker before the roll. Every target, as its
@@ -7192,7 +7007,7 @@ export class Workflow {
     }
 
     // The saveRequests service asks each provider once with its targets; a player's save not asked through the request
-    // core goes on the player list here, as it always did
+    // core goes on the player list here
     const toAsk = slots.flatMap(slot => "request" in slot ? [slot.request] : []);
     // The providers' listeners (roll messages, Monk's TokenBar updates, Flash Rolls' hook), until every save is in
     const listeners = new Map<string, { hook: string, id: number }>();
@@ -7218,25 +7033,21 @@ export class Workflow {
     }
     (await Promise.all(requestCards)).forEach(chatMessage => chatMessage?.delete());
     if (toAsk.some(request => settingsProviderFor(request) === MIDI_SAVE_PROVIDERS.epic)) await busyWait(10);
-    // Keep saveDetails for the last target (used for attribution tracking)
     const results = this.normalizeRollResults(rawResults, D20Roll);
     this.saveResults = results.filter(r => !!r).flat();
 
-    // Get template for area target saves (also when templateUuid is set explicitly via midiOptions)
-    // v14: templates are backed by Regions — resolve either type for cover origin
+    // The template's cover origin (templateUuid may also come from midiOptions); a template may be a Region
     let template: foundry.canvas.placeables.MeasuredTemplate.Implementation | undefined | null;
     let templateCoverOrigin: { x: number, y: number, elevation?: number } | undefined;
     if (this.templateUuid) {
       const doc = await fromUuid(this.templateUuid);
       if (doc?.documentName === "Region") {
-        // v14 Region-backed template: extract cover origin from shape data
         const regionDoc = doc as RegionDocument.Implementation;
         const origin = regionShapeOrigin(regionDoc);
         if (origin) templateCoverOrigin = { ...origin, elevation: regionDoc.elevation?.bottom ?? 0 };
       } else {
         const templateDoc = doc as MeasuredTemplateDocument | null;
         template = templateDoc?.object ?? undefined;
-        // If we have a placeable, compute cover origin from it
         if (template) {
           templateCoverOrigin = foundry.utils.duplicate(template.center);
           const dimensions = canvas.dimensions;
@@ -7249,8 +7060,8 @@ export class Workflow {
       }
     }
 
-    // Process each target's save result. M32a step 4: every target runs up to its reaction answer at once (the asks
-    // batched: one request per user, a section per creature), then each finishes in target order
+    // Every target runs up to its reaction answer at once (the asks batched: one request per user, a section per
+    // creature), then each finishes in target order
     const processContext = { rollDC, rollAbility: rollAbilities[0], rollType, template, templateCoverOrigin, D20Roll };
     const saveTargets = [...allHitTargets].filter(target => !!target.actor);
     const batch = new ReactionBatch(saveTargets.length, this);
@@ -7260,9 +7071,8 @@ export class Workflow {
     const work: Promise<void>[] = [];
     let i = 0;
     for (let target of allHitTargets) {
-      if (!target.actor) continue; // these were skipped when doing the rolls so they can be skipped now
+      if (!target.actor) continue; // skipped when rolling too
 
-      // Ensure we have a valid result array
       if (!results[i]?.[0] || results[i]?.[0]?.total === undefined) {
         const message = `Token ${target.name} could not roll save/check assuming 1`;
         error(message, target);
@@ -7277,7 +7087,7 @@ export class Workflow {
           ? [tmpResult]
           : [new D20Roll("1").evaluateSync()];
 
-      // Update rollAbility to the actually-chosen ability from the roll's midiChosenId
+      // The ability the roll chose
       //@ts-expect-error midiChosenId is a custom roll option
       const midiChosenId: string | undefined = result[0]?.options?.midiChosenId;
       if (midiChosenId) processContext.rollAbility = midiChosenId;
@@ -7345,7 +7155,7 @@ export class Workflow {
       if (!key.startsWith("token")) continue;
       if (!mflags[key].roll) continue;
       const requestId = key.replace("token", "");
-      if (!mflags[key].reveal) continue; // Must be showing the roll
+      if (!mflags[key].reveal) continue;
       const pendingKey = this.pendingSaves.keyForToken(requestId, message.speaker?.scene);
       if (pendingKey) {
         let roll: Roll.Any;
@@ -7391,13 +7201,13 @@ export class Workflow {
       await asyncHooksCallAll(`midi-qol.${healedDamaged}`, hookTarget(token), { item: this.item, workflow: this, damageItem: damages, ditem: damages });
       if (healedDamaged === "isDamaged") await raiseDamaged(this, tokenFor(token), damages as unknown as Record<string, unknown>);
       const actorOnUseMacros = foundry.utils.getProperty(token.actor ?? {}, midiFlag(`onUseMacroParts`)) as OnUseMacros ?? new OnUseMacros();
-      // It seems applyTokenDamageMany without a this gets through to here - so a silly guard in place TODO come back and fix this properly
+      // TODO applyTokenDamageMany can get here without a workflow `this`: guarded, not fixed
       if (this.callMacros) await this.callMacros(this.item,
         actorOnUseMacros?.getMacros(healedDamaged),
         "TargetOnUse",
         healedDamaged,
         targetMacroOptions(token));
-      healedDamaged = damages.hpDamage < 0 ? "isHealed" : "isDamaged";  //recalculate what the total damage and trigger the correct special duration expiration.
+      healedDamaged = damages.hpDamage < 0 ? "isHealed" : "isDamaged";  // macros may have changed the damage
       const expiredEffects = getAppliedEffects(token?.actor, { includeEnchantments: true }).filter(ef => {
         const specialDuration = ef.flags?.dae?.specialDuration;
         if (!specialDuration) return false;
@@ -7411,7 +7221,7 @@ export class Workflow {
         });
       }
     }
-    // Call the preDamageApplication hook which can change the damage
+    // preDamageApplication macros may change the damage
     if (configSettings.allowUseMacro && this.item.flags) {
       await this.callMacros(this.item, this.onUseMacros?.getMacros("preDamageApplication"), "OnUse", "preDamageApplication");
       if (this.ammunition) await this.callMacros(this.ammunition, this.ammunitionOnUseMacros?.getMacros("preDamageApplication"), "OnUse", "preDamageApplication", damages);
@@ -7509,7 +7319,6 @@ export class Workflow {
       criticalThreshold = Math.min(criticalThreshold, targetCrit);
     }
 
-    // Determine natural critical/fumble from thresholds
     const naturalCritical = critFumbleDiceRoll >= criticalThreshold;
     if (naturalCritical) {
       this.attackRollModifierTracker.critical.setNatural('naturalCrit', `${i18n("DND5E.Roll")} >= ${criticalThreshold}`);
@@ -7528,7 +7337,6 @@ export class Workflow {
       this.attackRollModifierTracker.fumble.setNatural('naturalFumble', `${i18n("DND5E.Roll")} <= ${fumbleTarget}`);
     }
 
-    // Evaluate actor critical/fumble flags using tracker
     const actionType = this.activity?.actionType;
     const actorCriticalFlags: CriticalModifierFlags = {
       criticalFlags: actionType ? ["critical.all", `critical.${actionType}`] : ["critical.all"],
@@ -7538,9 +7346,7 @@ export class Workflow {
     };
     await computeCriticalModifiers(this.actor!, actorCriticalFlags, this.attackRollModifierTracker, { workflow: this, actionType });
 
-    // Evaluate target grants.fumble and grants.noFumble flags
-    // Note: grants.critical/noCritical are checked in processCriticalFlags on hitTargets
-    // because you only get crit bonus from targets you actually hit
+    // Target grants.fumble/noFumble; grants.critical/noCritical wait for the hit targets (processCriticalFlags)
     if (this.targets.count >= 1) {
       const targetGrantsFumbleFlags: CriticalModifierFlags = {
         criticalFlags: [],
@@ -7549,7 +7355,7 @@ export class Workflow {
         noFumbleFlags: []
       };
 
-      // grants.fumble - check if ANY target has this flag
+      // A fumble if any target grants one; none only if every target grants noFumble
       for (const target of this.targets.documents) {
         if (target?.actor) {
           const targetName = target?.name ?? target?.actor?.name ?? "";
@@ -7558,8 +7364,6 @@ export class Workflow {
         }
       }
 
-      // grants.noFumble - check if ALL targets have this flag
-      // Only check if we have a fumble (natural or forced)
       if (naturalFumble || this.attackRollModifierTracker.fumble.isForced) {
         let allTargetsGrantNoFumble = true;
         const noFumbleTargets: string[] = [];
@@ -7595,9 +7399,8 @@ export class Workflow {
     if (this.isCritical || this.isFumble) addAttribution(this.attackRoll, this.attackAttribution);
   }
 
-  // Builds a [optionalKeys, flagOwners] tuple for the rolling actor + item enchantments.
-  // flagOwners maps full flag paths (e.g. "flags.midi-qol.optional.dragonSlayer") to the item
-  // when an enchantment on the rolling item is the source of that key. Actor keys take precedence.
+  // The optional flag keys of the actor and the item's enchantments; `owners` maps a full flag path to the item when an
+  // enchantment supplies it. Actor keys win.
   private collectOptionalFlagSources(): { keys: string[], owners: Record<string, any> } {
     const actorOptional = this.actor.flags?.[MODULE_ID]?.optional ?? {};
     const itemOptional = (this.item?.flags?.[MODULE_ID]?.optional ?? {}) as Record<string, any>;
@@ -7616,12 +7419,14 @@ export class Workflow {
   /** The damage dice of this use's damage step, thrown together (Dice So Nice): set while collecting */
   #damageThrow: Roll[] | undefined;
 
-  /** damageContributions' rolls this use, each its own damage message (the untargeted ones are also bonus damage) */
-  /** The damageContributions rolled for this use: key = contributor and its position (roles can repeat), role = its message's label */
+  /**
+   * The damageContributions rolled for this use, each its own damage message (the untargeted ones are also bonus
+   * damage): key = contributor and its position (roles can repeat), role = its message's label
+   */
   #contributions: DamageContribution[] = [];
 
   /**
-   * The damageContributions service's damage (M2 stage 8): each contribution rolled with the use's roll data; without
+   * The damageContributions service's damage: each contribution rolled with the use's roll data; without
    * targets it joins the bonus damage (every target hit), with targets it goes to those targets only
    * (addTargetedDamageBonus); each is its own damage message (createDamageMessages).
    */
@@ -7664,7 +7469,7 @@ export class Workflow {
   set #damageMessageIds(ids: Record<string, string>) {
     this.#persisted.setScalar("damageMessages", ids, ids => Object.entries(ids).map(([key, id]) => ({ key, id })));
   }
-  /** A damage-only workflow's messages on another use's card (D2): kept here, the card's state is that use's */
+  /** A damage-only workflow's messages on another use's card: kept here, the card's state is that use's */
   #foreignDamageMessageIds: Record<string, string> = {};
   #damageMessagesSync: Promise<void> | undefined;
 
@@ -7688,24 +7493,24 @@ export class Workflow {
   }
 
   /**
-   * M2 stage 8: the use's damage as dnd5e damage messages, one per contribution (the activity's, the other activity's or
-   * the ammunition's, bonus damage), origin the use card, so dnd5e and other modules find them
-   * (getAssociatedRolls("damage"), damage message readers). They are folded into the use card (an empty summary, the
-   * card shows the damage as before) and hidden in the log; with dnd5e's chat card summaries off none are made (they
-   * would show as cards beside midi's). A contribution changed later (a bonus after the saves) updates its message.
+   * The use's damage as dnd5e damage messages, one per contribution (the activity's, the other activity's or the
+   * ammunition's, bonus damage), origin the use card, so dnd5e and other modules find them
+   * (getAssociatedRolls("damage"), damage message readers). They are folded into the use card (an empty summary; the
+   * card shows the damage) and hidden in the log. A contribution changed later (a bonus after the saves) updates its
+   * message.
    */
   async createDamageMessages(): Promise<void> {
     const card = this.chatCard;
-    // Made whatever dnd5e's chat card summaries setting: off, they show in the log as dnd5e's own (user, M13 D1 b)
+    // Made whatever dnd5e's chat card summaries setting: off, they show in the log as dnd5e's own
     if (this.readOnly || !card?.id) return;
-    // A damage-only workflow adding to another use's card adds its own messages to it (user, M13 D2): keyed by the
+    // A damage-only workflow adding to another use's card adds its own messages to it: keyed by the
     // workflow, role module, kept here (the card's state is the other use's)
     const owns = this.ownsCard;
     const ids = owns ? { ...this.#damageMessageIds } : this.#foreignDamageMessageIds;
     const TargetsField = globalThis.dnd5e?.dataModels?.chatMessage?.fields?.TargetsField;
     const targets = TargetsField ? TargetsField.getDescriptors(this.hitTargets.documents) : [];
     const other = this.otherDamageRolls ?? [];
-    // The ammunition's rolls are tagged options.midi-qol.ammunition (rolls/damage.ts); this read options.midiAmmunition, so never matched
+    // The ammunition's rolls are tagged options.midi-qol.ammunition (rolls/damage.ts)
     const otherRole = other.some(roll => !!foundry.utils.getProperty(roll, `options.${MODULE_ID}.ammunition`)) ? "ammunition" : "other";
     // midi's own damage is keyed by its role; a module's contributions by contributor (two may share a role)
     const contributions = [
@@ -7750,7 +7555,7 @@ export class Workflow {
       }
       if (owns) this.#damageMessageIds = ids;
     }
-    // The card no longer holds the damage its messages do (M13 stage 3)
+    // The card doesn't hold the damage its messages do
     if (owns) {
       this.#persistRolls();
       await this.performThrottledUpdate(card, {});
@@ -7792,7 +7597,7 @@ export class Workflow {
   #deferredDamageBonuses = false;
 
   /**
-   * rollBonuses decision 4: a use with saves offers contributors' damage bonuses once the saves are known (here, as
+   * A use with saves offers contributors' damage bonuses once the saves are known (here, as
    * the damage is calculated), so a bonus can depend on who saved; the damage is worked out again with the new roll.
    */
   async offerDeferredDamageBonuses(): Promise<void> {
@@ -7815,17 +7620,17 @@ export class Workflow {
     }
   }
 
-  /** rollBonuses' damage bonuses for particular targets (stage 9), added to those targets' damage by midi's damageModifiers contributor */
+  /** rollBonuses' damage bonuses for particular targets, added to those targets' damage by midi's damageModifiers contributor */
   targetedDamageBonuses: { targets: string[], amount: number, type: string, label: string }[] = [];
   addTargetedDamageBonus(bonus: { targets: string[], amount: number, type: string, label: string }): void {
     this.targetedDamageBonuses.push(bonus);
   }
 
   /**
-   * rollBonuses' preRoll phase (stage 7): bonuses that add to the formula are collected before the roll and become
-   * parts of it (attackRollParts), so they show in the roll and dnd5e doubles their dice on a critical. M32b: optional
-   * ones too, chosen before the roll (the actor's standing choices, the rest asked of its owner in one prompt), as the
-   * damage adds are (M15 5d).
+   * rollBonuses' preRoll phase: bonuses that add to the formula are collected before the roll and become parts of it
+   * (attackRollParts), so they show in the roll and dnd5e doubles their dice on a critical. Optional ones are chosen
+   * before the roll too (the actor's standing choices, the rest asked of its owner in one prompt), as the damage adds
+   * are.
    */
   async collectPreRollBonuses(kind: "attack", options: { inDialog?: boolean } = {}): Promise<void> {
     const query = this.rollBonusQuery(kind);
@@ -7837,7 +7642,7 @@ export class Workflow {
     if (optional.length) {
       const standing = applyStandingChoices(this.actor, optional, false);
       chosen.push(...standing.apply);
-      // M32c: dnd5e's roll dialog will show: the roller's own adds are ticked there, in the formula
+      // dnd5e's roll dialog will show: the roller's own adds are ticked there, in the formula
       const inDialog = options.inDialog ? standing.ask.filter(rollDialogOffer) : [];
       this.#dialogOffers[kind] = inDialog;
       standing.ask = standing.ask.filter(c => !inDialog.includes(c));
@@ -7856,13 +7661,13 @@ export class Workflow {
     this.#preRollBonuses[kind] = taken;
   }
 
-  /** Damage bonuses offered before the damage roll (M15 5d), taken or not: not offered again after it */
+  /** Damage bonuses offered before the damage roll, taken or not: not offered again after it */
   #beforeDamageOffered = new Set<string>();
   /** Those taken: parts of the damage roll (damageRollParts), settled after it */
   beforeDamageBonuses: OfferedBonus[] = [];
 
   /**
-   * Damage choices before the damage roll (M15 5d; proposal 13b part 2): the damage adds the use's bonuses offer (not
+   * Damage choices before the damage roll: the damage adds the use's bonuses offer (not
    * those that react to the dice, `needsRoll`, nor targeted or several-type ones) are chosen now: automatic ones and
    * those the actor's standing choices apply, the rest asked of the actor's owner in one prompt. Each taken becomes a
    * part of the damage roll; the after-roll ask leaves them out. Optional flags stay after the roll.
@@ -7870,7 +7675,7 @@ export class Workflow {
   async chooseDamageBonusesBeforeRoll(options: { inDialog?: boolean } = {}): Promise<OfferedBonus[]> {
     this.beforeDamageBonuses = [];
     this.#dialogOffers.damage = [];
-    // Saves still to come: contributors' damage bonuses wait until they are known (decision 4, offerDeferredDamageBonuses)
+    // Saves still to come: contributors' damage bonuses wait until they are known (offerDeferredDamageBonuses)
     if (this.hasSave && !this.#savesResolved) return [];
     const query = this.rollBonusQuery("damage");
     const zero = new Roll("0");
@@ -7881,7 +7686,7 @@ export class Workflow {
     if (!offered.length) return [];
     for (const c of offered) this.#beforeDamageOffered.add(c.id);
     const standing = applyStandingChoices(this.actor, offered.filter(c => c.optional), !!this.isCritical);
-    // M32c: dnd5e's damage dialog will show: the adds that are parts of its first roll are ticked there
+    // dnd5e's damage dialog will show: the adds that are parts of its first roll are ticked there
     const inDialog = options.inDialog ? standing.ask.filter(c => rollDialogOffer(c) && (c.damageTypes?.length ?? 0) <= 1
       && !(c.effect.kind === "add" && (c.effect.damageType || c.effect.critical === "never"))) : [];
     this.#dialogOffers.damage = inDialog;
@@ -7897,7 +7702,7 @@ export class Workflow {
     const ctx = { query, phase: "preRoll" as const, roll: zero };
     for (let c of chosen) {
       if (!(await approveBonus(c, ctx))) continue;
-      // Several types (M32c): the remembered one, else asked; then its own typed roll
+      // Several types: the remembered one, else asked; then its own typed roll
       if (c.effect.kind === "add" && !c.effect.damageType && (c.damageTypes?.length ?? 0) > 1) {
         const type = await chooseDamageType(c.damageTypes!, c.label, this.actor, bonusDamageTypeKey(standingKey(c)));
         if (type) c = { ...c, effect: { ...c.effect, damageType: type } };
@@ -7907,7 +7712,7 @@ export class Workflow {
     return this.beforeDamageBonuses;
   }
 
-  /** M32c: the optional adds offered in dnd5e's roll dialog for this roll, and the ones ticked there as it was built */
+  /** The optional adds offered in dnd5e's roll dialog for this roll, and the ones ticked there as it was built */
   #dialogOffers: { attack?: OfferedBonus[], damage?: OfferedBonus[] } = {};
   #dialogTicked: { attack?: Set<string>, damage?: Set<string> } = {};
   dialogOffers(kind: "attack" | "damage"): readonly OfferedBonus[] { return this.#dialogOffers[kind] ?? []; }
@@ -7957,7 +7762,7 @@ export class Workflow {
     foundry.utils.setProperty(roll, `flags.${MODULE_ID}.optionalsUsed`, used);
   }
 
-  /** Offered before the damage roll already (5d) */
+  /** Offered before the damage roll already */
   offeredBeforeDamage(id: string): boolean { return this.#beforeDamageOffered.has(id); }
 
   /** After the roll: the preRoll bonuses it carries are recorded as used, their costs spent and their onChosen run. */
@@ -8016,12 +7821,11 @@ export class Workflow {
     const bonusFlags = flagsFor("attack.all", attackBonus);
 
     const target = this.targets.count === 1 ? this.targets.documents[0]! : undefined;
-    // Use the AC captured at roll time (matches what checkHits will compare against via computeTargetAC). Falls back to
-    // live ac.value when no descriptor exists.
+    // The AC captured at roll time, as checkHits compares (computeTargetAC); live ac.value without a descriptor
     // @ts-expect-error no dnd5e-types
     const targetAC = target ? getTargetDescriptor(target.actor?.uuid ?? "", this.targetDescriptors)?.ac ?? target.actor?.system.attributes.ac.value : undefined;
     const missed = () => this.isFumble || (this.attackRoll!.total ?? 0) < targetAC;
-    // One after-roll ask (M15 5c): when this user sees hit or miss at once, the before-result bonuses and the after-result
+    // One after-roll ask: when this user sees hit or miss at once, the before-result bonuses and the after-result
     // ones for that result are offered together; separate only when the result is hidden from them
     const user = game.user ?? undefined;
     const oneAsk = !!target && targetAC !== undefined && !!user
@@ -8067,7 +7871,7 @@ export class Workflow {
           if (newRoll) this.setAttackRoll(newRoll);
         }
       } else {
-        // A hit: the after-result bonuses that say they are for a success (stage 3d, `when`)
+        // A hit: the after-result bonuses that say they are for a success (`when`)
         const candidates = (await collectBonusCandidates(bonusQuery, "postResult", this.attackRoll!, { success: true, isCritical: this.isCritical }))
           .filter(candidate => candidate.when === "success" || candidate.when === "any");
         if (candidates.length > 0) {
@@ -8103,7 +7907,7 @@ export class Workflow {
     const candidates = damageRolls[0] && !deferContributors
       ? (await collectBonusCandidates(bonusQuery, "postResult", damageRolls[0])).filter(c => !this.offeredBeforeDamage(c.id)) : [];
     if (bonusFlags.length > 0 || candidates.length > 0) {
-      // TODO dnd3 work out what this means for multiple rolls
+      // TODO what this means for several damage rolls
       const displayBonusRolls: boolean | undefined = bonusFlags.reduce((acc: boolean | undefined, flag: string) => (acc || (foundry.utils.getProperty(flagOwners[flag] ?? this.actor ?? {}, `${flag}.displayBonusRolls`) as boolean)), undefined)
         ?? checkMechanic("displayBonusRolls") as boolean;
       await this.flushCardWrites(); // a person decides next
@@ -8118,7 +7922,7 @@ export class Workflow {
     const allTargetDescriptors = this.targetDescriptors;
     for (let targetToken of this.targets.documents) {
       let targetActor = targetToken.actor;
-      if (!targetActor) continue; // tokens without actors are an abomination and we refuse to deal with them.
+      if (!targetActor) continue;
       const targetDescriptor = getTargetDescriptor(targetActor.uuid ?? "", allTargetDescriptors);
       // null AC means coverTotal — no modifier to compute; cover is handled via status in checkHits
       if (targetDescriptor?.ac != null) {
@@ -8132,7 +7936,6 @@ export class Workflow {
     let isHit = true;
     let isHitEC = false;
 
-    // check for a hit/critical/fumble
     if (this.activity.target?.affects?.type === "self") {
       this.targets = await getOrCreateTokenForActorAsSet(this.actor);
       this.hitTargets = new TokenDocumentSet(this.targets)
@@ -8141,22 +7944,21 @@ export class Workflow {
     this.hitDisplayData = {};
     // The challengeModeArmor rule: hits checked against EC and AC (src/rules/challengeModeArmor.ts)
     const challengeModeArmorSet = challengeArmorOn();
-    // A queue: a target an entry redirects the attack to (M29) is checked next, with the same roll
+    // A queue: a target an entry redirects the attack to is checked next, with the same roll
     const queue = [...this.targets.documents];
     while (queue.length) {
       const targetDocument = queue.shift()!;
-      // M29: an entry at its hit sent the attack to nothing (Mirror Image's duplicate): a miss, whatever is worked out after
+      // An entry at its hit sent the attack to nothing (Mirror Image's duplicate): a miss, whatever is worked out after
       let missedByRedirect = false;
       // No canvas token (another scene or level): its actor's AC, with no cover or reactions
       const drawnToken = this.targets.placeableOf(targetDocument);
       const targetToken: TokenOrDocument = drawnToken ?? targetDocument;
       let targetName = configSettings.useTokenNames && targetToken.name ? targetToken.name : targetToken.actor?.name;
       let targetActor = targetToken.actor;
-      if (!targetActor) continue; // tokens without actors are an abomination and we refuse to deal with them.
+      if (!targetActor) continue;
       let targetACMod = (targetActor.uuid ? this.targetACModifiers.get(targetActor.uuid) : undefined) ?? 0;
       let attackBonus = 0;
 
-      // Vehicle AC override
       let vehicleACOverride: number | undefined;
       const wjVehicle = installedModules.get("wjmais") ? foundry.utils.getProperty(targetActor, "flags.wjmais.crew.min") != null : false;
       // @ts-expect-error no dnd5e-types
@@ -8183,7 +7985,6 @@ export class Workflow {
       isHitEC = false;
       let attackTotal = this.attackTotal;
 
-      // Evaluate ignoreCover flags
       const noCoverFlag = this.actor.flags?.[MODULE_ID]?.ignoreCover;
       let ignoreCover = false;
       if (noCoverFlag) {
@@ -8201,9 +8002,8 @@ export class Workflow {
         ignoreCover ||= await evalAllConditionsAsync(this.actor, `flags.dnd5e.sharpShooter`, conditionData);
       }
 
-      // Compute effective AC: reconciles status cover with module cover (status as minimum),
-      // applies attack-specific reductions (ignoreFullCover, sharpShooter, spellSniper, ignoreCover),
-      // and incorporates targetACMod.
+      // Status cover as the minimum of module cover, less the attack's reductions (ignoreFullCover, sharpShooter,
+      // spellSniper, ignoreCover), plus targetACMod
       let acResult = this.token && drawnToken
         ? computeTargetAC(this.token, drawnToken, this.activity, { ignoreCover, targetACMod, entryCover: entryCoverFor(this, tokenFor(targetToken)) })
         : undefined;
@@ -8215,7 +8015,7 @@ export class Workflow {
       // Already in the attack roll for a single target (attackRollParts)
       const midiFlagsAttackBonus = this.grantedAttackBonusInRollUuid === targetActor.uuid ? undefined : targetActor.flags?.[MODULE_ID]?.grants?.attack?.bonus;
       // The auto successes and failures in force, in the order they apply (the last decides): the attacker's (dnd5e's roll
-      // fields, then midi's flag for every roll), then those the target grants (14.7.1)
+      // fields, then midi's flag for every roll), then those the target grants
       const forcedResults = async (): Promise<{ flag: string, hit: boolean }[]> => {
         const conditionData = createConditionData({ workflow: this, target: targetToken, actor: this.actor });
         const actionType = this.activity.actionType;
@@ -8257,7 +8057,7 @@ export class Workflow {
             foundry.utils.setProperty(this.actor, `flags.midi.evaluated.grants.attack.bonus.${this.activity.actionType}`, { value: attackBonus, effects: [`${targetActor.name}`] });
           }
         }
-        // M15 4f: the attacked event (the target's entries; its asks in the reaction prompt): before the result
+        // The attacked event (the target's entries; its asks in the reaction prompt): before the result
         const provokes = !this.item.flags?.[MODULE_ID]?.noProvokeReaction && !this.workflowOptions.noProvokeReaction;
         const askAttacked = !challengeModeArmorSet && !!this.attackRoll && provokes;
         const attackedResult = this.attackRoll
@@ -8267,7 +8067,7 @@ export class Workflow {
               return this.askReactionsStep(targetToken, this.tokenUuid, this.attackRoll, "reactionattacked", { activity: this.activity, item: this.item, workflow: this, workflowOptions });
             } : undefined)
           : undefined;
-        // M29: an entry at attacked redirected the attack: the new target is checked in this one's place
+        // An entry at attacked redirected the attack: the new target is checked in this one's place
         const redirectedAtAttack = takeRetarget(this, targetDocument);
         if (redirectedAtAttack) {
           const to = applyRetarget(this, targetDocument, redirectedAtAttack);
@@ -8280,20 +8080,19 @@ export class Workflow {
         else {
           if (attackedResult) {
             const result = attackedResult;
-            if (result?.ac && isFinite(targetAC)) { // result.ac is a newAC total from optional bonus dialog; don't override total cover (Infinity)
+            if (result?.ac && isFinite(targetAC)) { // result.ac: a new AC total from the bonus dialog; total cover (Infinity) stays
               //@ts-expect-error no dnd5e-types
               const preReactionRawAC: number = targetToken.actor?.system.attributes.ac?.value ?? 10;
               reactionACDelta = result.ac - preReactionRawAC;
               reactionItemName = result.name;
               targetAC = result.ac + (acResult?.appliedCoverDelta ?? 0) + targetACMod;
             } else if (result?.uuid && isFinite(targetAC)) {
-              // Spell reaction (e.g. Shield) was used but didn't return ac directly.
-              // The actor's AC has been updated by the reaction workflow — recompute effective AC.
+              // A spell reaction (Shield) changed the actor's AC without returning it: recompute
               const postReactionACResult = this.token && drawnToken
                 ? computeTargetAC(this.token, drawnToken, this.activity, { ignoreCover, targetACMod, entryCover: entryCoverFor(this, tokenFor(targetToken)) })
                 : undefined;
               if (postReactionACResult && postReactionACResult.effectiveAC !== targetAC) {
-                // Show the reaction's contribution separately: restore pre-reaction baseAC and track the delta
+                // The reaction's part shown separately: pre-reaction baseAC plus the delta
                 const preReactionBaseAC = acResult?.baseAC ?? postReactionACResult.baseAC;
                 reactionACDelta = postReactionACResult.baseAC - preReactionBaseAC;
                 postReactionACResult.baseAC = preReactionBaseAC;
@@ -8314,15 +8113,14 @@ export class Workflow {
           isHit = forcedHit;
           isHitEC = false;
         }
-        // check to see if the roll hit the target
         if ((isHit || isHitEC) && this.activity.attack && this.attackRoll && targetToken !== null) {
           const workflowOptions = foundry.utils.mergeObject(this.workflowOptions, { sourceActorUuid: this.actor.uuid, sourceItemUuid: this.item.uuid }, { inplace: false, overwrite: true });
-          // reaction is the same as reactionhit to accomodate the existing reaction workflow; the hit event shares its prompt
+          // "reaction" is reactionhit; the hit event shares its prompt
           const result = await targetEvent(this, targetDocument, "hit", { roll: this.attackRoll, attackTotal, ac: targetAC, critical: this.isCritical },
             provokes ? () => this.askReactionsStep(targetToken, this.tokenUuid, this.attackRoll, "reaction", { activity: this.activity, item: this.item, workflow: this, workflowOptions }) : undefined);
-          if (!Workflow.findWorkflow(this.id)) // workflow has been removed - bail out
+          if (!Workflow.findWorkflow(this.id)) // removed meanwhile
             return;
-          // M29: an entry at hit redirected it: to another target (checked next, the same roll), or to none (a miss)
+          // An entry at hit redirected it: to another target (checked next, the same roll), or to none (a miss)
           const redirectedAtHit = takeRetarget(this, targetDocument);
           if (redirectedAtHit?.to === "none") {
             if (targetDocument.uuid) this.noteRedirection({ from: targetDocument.uuid, label: redirectedAtHit.label, at: "hit" });
@@ -8332,8 +8130,7 @@ export class Workflow {
             if (to) queue.unshift(to);
             continue;
           }
-          // targetAC already has cover, flanking, and targetACMod from computeTargetAC (via acResult.effectiveAC)
-          // Only update if the hit reaction returned a new AC total
+          // targetAC already has cover, flanking and targetACMod (computeTargetAC); changed only by a reaction's new AC
           if (result?.ac) {
             //@ts-expect-error no dnd5e-types
             const preReactionRawAC: number = targetToken.actor?.system.attributes.ac?.value ?? 10;
@@ -8341,7 +8138,7 @@ export class Workflow {
             reactionItemName = result.name;
             targetAC = result.ac + (acResult?.appliedCoverDelta ?? 0);
           } else if (result?.uuid) {
-            // Spell reaction was used but didn't return ac directly — recompute effective AC.
+            // A spell reaction changed the AC without returning it: recompute
             const postReactionACResult = this.token && drawnToken
               ? computeTargetAC(this.token, drawnToken, this.activity, { ignoreCover, targetACMod, entryCover: entryCoverFor(this, tokenFor(targetToken)) })
               : undefined;
@@ -8410,11 +8207,9 @@ export class Workflow {
       if (isHit) this.hitTargets = this.hitTargets.add(targetToken);
       if (isHitEC) this.hitTargetsEC = this.hitTargetsEC.add(targetToken);
       if (isHit || isHitEC) await this.processCriticalFlags();
-      // acBonus flag is no longer set by computeCoverBonus — nothing to clear.
 
       if (game.user?.isGM) log(`${this.speaker?.alias} Rolled a ${this.attackTotal + attackBonus} to hit ${targetName} 's AC of ${targetAC} ${isHit ? "hitting" : "missing"}`);
-      // Log the hit on the target
-      let attackType = ""; //item?.name ? i18n(item.name) : "Attack";
+      let attackType = "";
 
       let hitSymbol = "fa-blank"
       let isHitResult = "miss";
@@ -8807,7 +8602,6 @@ export class ActiveDefenceWorkflow extends Workflow {
       this.activeDefenceRolls = {};
       this.isCritical = false;
       this.isFumble = false;
-      // Get the attack bonus for the attack
 
       await this.displayAttackRoll();
       await this.checkActiveAttacks(false, this.attackRoll);
@@ -8822,7 +8616,7 @@ export class ActiveDefenceWorkflow extends Workflow {
         if (this.activeDefenceRolls[rollKey]) {
           adRoll = this.activeDefenceRolls[rollKey];
 
-          let attackType = ""; //item?.name ? i18n(item.name) : "Attack";
+          let attackType = "";
           const isHit = this.hitTargets.has(targetToken);
           let hitSymbol = "fa-blank"
               let isHitResult = "miss";
@@ -8863,12 +8657,10 @@ export class ActiveDefenceWorkflow extends Workflow {
           let hitStyle = "";
 
           const img = await tokenPortrait(targetTokenDocument);
-          // Why?
           let acBonusString: string | undefined;
           const acDisplay = `${adRoll.total}${acBonusString ?? ""}`;
           const bonusAC = 0;
           let attackBonus = (this.activeDefenceDC ?? 0) - configSettings.optionalRules.activeDefenceModifier;
-          // Compute cover bonus and apply
           const targetUuid = targetTokenDocument.uuid;
           this.hitDisplayData ??= {};
           if (targetUuid) this.hitDisplayData[targetUuid] = {
@@ -8916,7 +8708,7 @@ export class ActiveDefenceWorkflow extends Workflow {
     let promises: Promise<any>[] = [];
     // Active defence rolls are for the targets with a canvas token; results are read back in the same order below
     for (let target of this.targets.tokens) {
-      if (!target.actor) continue;  // no actor means multi levels or bugged actor - but we won't roll a save
+      if (!target.actor) continue;
       const targetActor = target.actor;
       const targetActorSystem = target.actor.system;
       // Already in the attack roll for a single target (attackRollParts)
@@ -8997,12 +8789,11 @@ export class ActiveDefenceWorkflow extends Workflow {
             flags: { [MODULE_ID]: { rollFor: player.id } } }, { messageMode: defenceMessageMode() });
           return result;
         };
-        // Asked through the request core (M5b): its deadline, the GM's "roll for them" from the player list, and on
-        // time-out or disconnect the roll made for them (one way to answer, where there were a socket reply and a
-        // chat listener with a timer each side)
+        // Asked through the request core: its deadline, the GM's "roll for them" from the player list, and on time-out
+        // or disconnect the roll made for them
         promises.push(requestPCActiveDefence(player, target.actor, this.item.name, tokenFor(target)?.uuid ?? undefined,
           { formula, rollOptions: options, bonus: dcMod, coverBonus, rollForThem, owner: this }));
-      } else {  // must be a GM so can do the roll direct
+      } else {  // a GM's: rolled here
         promises.push(
           new Promise(async (resolve) => {
             const result = await (new D20Roll(formula, {}, options)).evaluate();
@@ -9016,7 +8807,7 @@ export class ActiveDefenceWorkflow extends Workflow {
     var results = await Promise.all(promises);
     let i = 0;
     for (let target of this.targets.tokens) {
-      if (!target.actor) continue; // these were skipped when doing the rolls so they can be skipped now
+      if (!target.actor) continue; // skipped when rolling too
       if (!results[i]) {
         const message = `Token ${target?.name} ${tokenFor(target)?.uuid}, "could not roll active defence assuming 1`;
         error(message, target);
@@ -9028,12 +8819,10 @@ export class ActiveDefenceWorkflow extends Workflow {
       this.isFumble = result.dice[0].total >= criticalTarget; // save fumbled so critical hit
       this.isCritical = result.dice[0].total <= fumbleTarget; // save critical so fumbled attack
       this.activeDefenceRolls ??= {};
-      // do Reactions for active defence
       let isHit = this.isCritical || rollTotal < (this.activeDefenceDC ?? 0);
-      // check to see if the roll hit the target
       if (isHit && this.activity.attack && this.attackRoll && target !== null && !foundry.utils.getProperty(this, `item.flags.${MODULE_ID}.noProvokeReaction`) && !this.workflowOptions.noProvokeReaction) {
         const workflowOptions = foundry.utils.mergeObject(this.workflowOptions, { sourceActorUuid: this.actor.uuid, sourceItemUuid: this.item.uuid }, { inplace: false, overwrite: true });
-        // reaction is the same as reactionhit to accomodate the existing reaction workflow
+        // "reaction" is reactionhit
         let reaction: {
           name?: string;
           uuid?: string;
@@ -9048,8 +8837,6 @@ export class ActiveDefenceWorkflow extends Workflow {
           const acChange = target.actor.system.attributes.ac.value - savedAC;
           rollTotal += (reaction.ac ?? 0) + acChange; // deal with bonus ac if any.
           results[i] = await new BasicRoll(`${rollTotal}`, {}, { type: "activeDefence" }).evaluate();
-
-          // if (coverBonus === TOTAL_COVER) isHit = false; // bonusAC will only be TOTAL_COVER if cover bonus checking is enabled.
         }
       } else if (!isHit && this.activity.attack && this.attackRoll && target !== null && !foundry.utils.getProperty(this, `item.flags.${MODULE_ID}.noProvokeReaction`)) {
         const workflowOptions = foundry.utils.mergeObject(this.workflowOptions, { sourceActorUuid: this.actor.uuid, sourceItemUuid: this.item.uuid }, { inplace: false, overwrite: true });
@@ -9168,8 +8955,8 @@ export class DamageOnlyWorkflow extends Workflow {
         },
       }
     }
-    // Create a synthetic item with a single damage activity - activity is needed for displaying the activity card if required
-    if (options.item || options.itemData) { // use any item data passed in
+    // A synthetic item with one damage activity: the card needs an activity
+    if (options.item || options.itemData) {
       let itemData: any = options.item ? options.item.toObject() : options.itemData;
       if (itemData.system?.activities) delete itemData.system.activities;
       itemData = foundry.utils.mergeObject(itemData, extraItemData, { inplace: false });
@@ -9189,10 +8976,9 @@ export class DamageOnlyWorkflow extends Workflow {
     // @ts-expect-error no dnd5e-types
     super(actor, theItem.system.activities.contents[0], ChatMessage.getSpeaker({ token, actor }), new Set(theTargets), { event: shiftOnlyEvent as KeyboardEvent, workflowOptions: { noOnUseMacro: true } });
     this.damageOnly = true;
-    // Do the supplied damageRoll
     this.flavor = options.flavor;
     this.defaultDamageType = GameSystemConfig.damageTypes[damageType]?.label ?? damageType;
-    // Since this could to be the same item don't roll the on use macro, since this could loop forever
+    // It may be the same item: its onUse macro would loop
     if (this.item) foundry.utils.setProperty(this.item, midiFlag(`onUseMacroName`), null);
     this.stateTransitionCount = 0;
 
@@ -9232,13 +9018,12 @@ export class TrapWorkflow extends Workflow {
     super(actor, activity, speakerFor({ actor }), new Set(targets ?? []), { event, storeWorkflow: false });
     this.targetsPassedToConstructor = targets !== undefined;
     if (templateLocation) this.templateLocation = templateLocation;
-    // Use fastForwardAttack/fastForwardDamage instead of shiftOnlyEvent to skip dialogs
-    // Clear any event passed to constructor - it lacks target property that dnd5e's buildPost expects
+    // Dialogs skipped by fastForward options, not an event: a passed event lacks the target dnd5e's buildPost expects
     this.rollOptions.event = undefined;
     this.rollOptions.fastForwardAttack = true;
     this.rollOptions.fastForwardDamage = true;
     this.suspended = false;
-    // Its targets go with its use, not through the player's (user-targets plan stage 2): a trap leaves those alone
+    // Its targets go with its use, not through the player's: a trap leaves those alone
     const targetsToUse = this.targetsPassedToConstructor && targets?.length ? new Set(targets) : undefined;
     // @ts-expect-error no dnd5e-types
     this.activity.use({ configure: false, workflow: this, midiOptions: { workflowOptions: this.workflowOptions, ...(targetsToUse ? { targetsToUse } : {}) } }, {}, {})
@@ -9307,8 +9092,8 @@ export class DummyWorkflow extends Workflow {
   }
   async simulateAttack(target: Token.Implementation) {
     this.targets = new Set([target]);
-    await this.checkAttackAdvantage(); // resets tracker internally
-    // A simulated attack spends no ammunition (dnd5e 6.1's arguments: the guard never matched with the old ones)
+    await this.checkAttackAdvantage(); // resets the tracker
+    // A simulated attack spends no ammunition
     const hookId = Hooks.on("dnd5e.rollAttack", (_rolls, { ammoUpdate, subject }) => {
       if (!ammoUpdate || !subject || !isRollOf(subject, this.activity)) return;
       // @ts-expect-error no dnd5e-types
@@ -9348,11 +9133,11 @@ type WorkflowConstructorOptions = InexactPartial<{
 // `workflowOptions`
 export type WorkflowOptions = InexactPartial<{
   advantage: boolean;
-  /** A preview (MidiQOL.preview, M16): the rules are asked as for a use that has not started; nothing rolls or writes */
+  /** A preview (MidiQOL.preview): the rules are asked as for a use that has not started; nothing rolls or writes */
   preview: boolean;
-  /** Every die the use rolls shows this face (M25: tests, examples): "min", "average", "max" or a position 0–1 in the die's range */
+  /** Every die the use rolls shows this face (tests, examples): "min", "average", "max" or a position 0–1 in the die's range */
   fixedDice: FixedDice;
-  /** The activity's choices (M28), by id: not asked */
+  /** The activity's choices, by id: not asked */
   choices: Record<string, ChoiceValue>;
   /** A chain of triggered uses so far (Trigger Activity with a chain limit: Chromatic Orb's leaps) */
   chain: import("./lib/chain.js").ChainState;
@@ -9360,21 +9145,15 @@ export type WorkflowOptions = InexactPartial<{
   damageTypeChoice: string;
   /** The targets were chosen by an area (a region's rule): the activity's own target count and range don't apply */
   areaTargets: boolean;
-  /** M18: the use's presentation override ("none": no cues presented) */
+  /** The use's presentation override ("none": no cues presented) */
   presentation: "none" | import("./lib/cues.js").Cue["presentation"];
   allowIncapacitated: boolean;
   /**
-   * Caller-supplied control over per-target attack splitting: true forces it on, false off,
-   * absent falls through to the activity flag and the world setting. The pre-13 item-based
-   * implementation passed false into each iteration of its own loop to stop it re-splitting.
-   * Nothing has written it since that implementation was replaced (68664c1f, 2024-11-10), so
-   * the sole remaining read — activityHelpers.requiresTargetConfirmation — is vestigial.
+   * Per-target attack splitting: true forces it on, false off; absent, the activity flag and the world setting decide.
+   * Nothing sets it; only activityHelpers.requiresTargetConfirmation reads it.
    */
   attackPerTarget: boolean;
-  /**
-   * Status, not control: this invocation is one iteration of a per-target attack roll. Set by
-   * AttackActivity via setProperty. Distinct from attackPerTarget above, which is an input.
-   */
+  /** Status, not control: this use is one iteration of a per-target attack (set by AttackActivity) */
   rollAttackPerTarget: boolean;
   /** One target's use of an attack per target: its index among `count`, and the ammunition the first chose. */
   attackSplit: { index: number, count: number, ammunition?: string };
@@ -9589,7 +9368,7 @@ function activeDiceTotal(term: foundry.dice.terms.DiceTerm | undefined, counted 
 
 /**
  * damageModifiers contributor "midi-qol.targetedBonuses": a use's damage bonuses chosen for particular targets
- * (rollBonuses stage 9), each added to its targets' damage only.
+ * (rollBonuses), each added to its targets' damage only.
  */
 export const targetedDamageBonusContributor = {
   stage: "bonus" as const,

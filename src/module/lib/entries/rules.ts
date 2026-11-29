@@ -5,10 +5,10 @@ import { byPriority, sourceOn } from "./sources.js";
 export * from "./sources.js";
 
 /*
- * M11a (plan ~/Documents/midi-next-M11-plan-2026-11-22.md): rules as data. A rule is entries keyed by an item's
- * identifier (with its ruleset and type when it says), registered by a source (midi, a module, a world script):
- * `MidiQOL.rules.register(source, rule)`. The entry engine collects a matching rule's entries as the item's own (its
- * activities' and effects' by role), for items nothing else automates (one automation per item, user 2026-11-19).
+ * Rules as data. A rule is entries keyed by an item's identifier (with its ruleset and type when it says), registered
+ * by a source (midi, a module, a world script): `MidiQOL.rules.register(source, rule)`. The entry engine collects a
+ * matching rule's entries as the item's own (its activities' and effects' by role), for items nothing else automates
+ * (one automation per item).
  */
 
 export interface RoleMatch { type?: string; name?: string; status?: string; identifier?: string; id?: string }
@@ -76,7 +76,7 @@ export function automatedBy(item: ItemLike): string | undefined {
   if (midi?.onUseMacroName?.trim()) return "macro";
   if (midi?.entries?.length) return "entries";
   const activities = (item.system as { activities?: Iterable<{ midiEntries?: unknown[] }> }).activities;
-  // What an overlay added (M11c-2) is the overlay's, not the item's own
+  // What an overlay added is the overlay's, not the item's own
   const own = (flags: unknown) => !(flags as Record<string, { overlayPart?: unknown } | undefined> | undefined)?.["midi-qol"]?.overlayPart;
   for (const activity of activities ?? []) if (activity.midiEntries?.length && own((activity as { flags?: unknown }).flags)) return "entries";
   // An enchantment on the item is something done to it, not its own automation: enchanting a weapon leaves its rule on
@@ -146,7 +146,7 @@ export function describeRuleFor(item: ItemLike): { source: string, identifier: s
   return found ? { source: found.source, identifier: found.rule.identifier } : undefined;
 }
 
-/* Overlays (11c): an item that holds only the difference, keyed by identifier */
+/* Overlays: an item that holds only the difference, keyed by identifier */
 
 export interface OverlayFlag {
   identifier: string, rules?: "2014" | "2024", type?: string, version?: string,

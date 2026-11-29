@@ -1,14 +1,12 @@
 import { V14RegionDocument } from "../../globals.js";
 /**
- * A custom RegionBehaviorType that runs activities for tokens entering/exiting a region or on their turns. Effects
- * applied while inside are dnd5e's `applyActiveEffect` behaviour, created alongside (see `_attachRegionActivityBehavior`).
+ * `midi-qol.regionActivity`: runs activities for tokens entering/exiting a region or on their turns. Effects applied
+ * while inside are dnd5e's `applyActiveEffect` behaviour, created alongside (see `_attachRegionActivityBehavior`).
  *
- * Each rule is { trigger, action, targetUuid } where:
+ * Each rule is { trigger, action, targetUuid }:
  * - trigger: "entry" | "exit" | "turnStart" | "turnEnd"
  * - action: "useActivity"
- * - targetUuid: full UUID of the activity
- *
- * Registration: CONFIG.RegionBehavior.dataModels["midi-qol.regionActivity"]
+ * - targetUuid: the activity's UUID
  */
 export declare class MidiRegionActivityBehaviorType extends foundry.data.regionBehaviors.RegionBehaviorType {
     static LOCALIZATION_PREFIXES: string[];
@@ -346,19 +344,9 @@ export declare class MidiRegionActivityBehaviorType extends foundry.data.regionB
     /** Extract a stable short key from an activity UUID. */
     _activityKeyFromUuid(activityUuid: string): string;
     /**
-     * Once-per-turn tracking stored on the Combat document.
-     *
-     * Why the Combat document:
-     * - Only exists during combat (which is exactly when "once per turn" matters)
-     * - Persists through page reloads (unlike a runtime Map)
-     * - Automatically cleaned up when combat ends (unlike actor flags)
-     * - No pollution of actor or behavior documents
-     *
-     * Flag path: `flags.midi-qol.regionTriggers.{behaviorId}.{tokenId}-{activityKey}`. The token, not its actor: unlinked
-     * tokens of one actor share the actor's id.
-     * Flag value: `"{round}.{turn}"` — identifies the specific combatant turn.
-     * The behaviorId scopes entries per-cast so re-casting after concentration drop
-     * creates a new namespace with no stale data.
+     * Once-per-turn tracking on the Combat document: it exists only in combat, survives reloads and goes with the combat.
+     * Flag `flags.midi-qol.regionTriggers.{behaviorId}.{tokenId}-{activityKey}` = `"{round}.{turn}"`. The token, not its
+     * actor: unlinked tokens of one actor share the actor's id. The behaviour id scopes entries to one cast.
      */
     _hasTriggeredThisTurn(token: TokenDocument.Implementation, activityUuid: string, turn?: string): boolean;
     _markTriggeredThisTurn(token: TokenDocument.Implementation, activityUuid: string, turn?: string): Promise<void>;

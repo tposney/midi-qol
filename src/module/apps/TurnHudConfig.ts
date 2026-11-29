@@ -9,18 +9,13 @@ import {
 } from "../services/turnModel/hud.js";
 
 /*
- * The Player settings window (Configure Settings: midi-qol, Player settings; also the switcher and
- * MidiQOL.hud.openSettings()): midi's settings that are each player's own, in groups by what they are about, with the
- * HUDs. A player sees and sets their own; a GM their own, and any player's from the list at the top. The settings of
- * midi's hub show only while midi's hub is that player's combat HUD (the turn checklist only while it is not: the hub
- * shows the turn itself).
+ * The Player settings window (MidiQOL.hud.openSettings()): midi's per-player settings and the HUDs. A GM also edits
+ * any player's. The hub's settings show only while the hub is that player's combat HUD, the turn checklist's only
+ * while it is not (the hub shows the turn itself).
  *
- * M7b: the HUDs, one choice per player. Their combat HUD ("Table default" follows the GM's); the party and turn
- * order HUDs, the table's (the same on every client: the GM chooses them here or in midi's config, players see them).
- * Then the settings of the HUDs in use, as each described them when it registered (tabs of registered settings drawn as
- * Foundry's settings form draws them, world settings only for the GM; a module's tabs shown once, a tab with roles only
- * while one of them uses that module), its tools, its credit. Saved as they change. Opened from Configure Settings
- * (midi-qol: Turn HUD), midi's config, the switcher, or MidiQOL.hud.openSettings().
+ * The combat HUD is per player ("Table default" follows the GM's); the party and turn order HUDs are the table's.
+ * Then each HUD in use's registered settings (world settings only for the GM; a module's tabs once), tools and
+ * credit. Saved as they change.
  */
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
@@ -178,8 +173,7 @@ export class TurnHudConfig extends HandlebarsApplicationMixin(ApplicationV2) {
       this.#own.push(() => h.provider.openSettings?.());
       return { index: this.#own.length - 1, label: h.provider.label };
     });
-    // The GM's: core's Skip Defeated (the combat tracker's own setting, shown where turns are run from)
-    // core registers it as a SchemaField: its fields are the setting's parts
+    // The GM's: core's combat tracker Skip Defeated, a part of a SchemaField setting
     const trackerConfig = game.settings?.settings.get(`core.${SKIP_DEAD_CONFIG}`) as { type?: { fields?: Record<string, foundry.data.fields.DataField.Any> } } | undefined;
     const skipField = trackerConfig?.type?.fields?.[SKIP_DEAD];
     const skipDead = isGM && skipField ? { field: skipField, value: !!(game.settings?.get("core", SKIP_DEAD_CONFIG as never) as Record<string, unknown> | undefined)?.[SKIP_DEAD] } : undefined;

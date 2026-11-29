@@ -15,7 +15,7 @@ import { checklistFor, type ChecklistItem } from "../../lib/checklist.js";
 import { legendaryState } from "../multiattack/legendary.js";
 
 /*
- * M7a: the turn model (proposal section 9; plan ~/Documents/midi-next-M7-plan-2026-11-23.md). One read of what a HUD
+ * The turn model: one read of what a HUD
  * shows for a creature, computed by midi's services (the ledger, movement, cost and issues, interactions, the request
  * core) and cached: midi's bar, an Argon adapter, any HUD reads the same legality. Recomputed lazily after a change
  * that matters (the actor, its items and effects, the combat's turn, targets, the token's position), announced once per
@@ -35,7 +35,7 @@ export interface WindowState { used: number, max: number, exhausted: boolean, tr
 
 export interface ActivityCell {
   uuid: string;
-  /** M21b: allowed next by the creature's open Multiattack */
+  /** Allowed next by the creature's open Multiattack */
   multiattack?: boolean;
   itemUuid: string;
   itemName: string;
@@ -78,16 +78,16 @@ export interface TurnModel {
     granted: AttackGrant[];
     objectInteraction: { tracked: boolean, used: boolean };
     movement?: MovementState;
-    /** M21b: the creature's Multiattack opened this turn: attacks left (null: unbounded), uses made, the activities allowed next and used */
+    /** The creature's Multiattack opened this turn: attacks left (null: unbounded), uses made, the activities allowed next and used */
     multiattack?: MultiattackState;
-    /** M21 stage 2: dnd5e's legendary action uses, for a creature that has them */
+    /** dnd5e's legendary action uses, for a creature that has them */
     legendary?: { max: number, value: number };
   };
   activities: ActivityCell[];
   interactions: { self: InteractionOffer[], target: InteractionOffer[], targetUuid?: string };
   /** Requests waiting on this creature (saves, reactions, offers) */
   pending: number;
-  /** M22b: the turn checklist: `start` items (now), `end` items (before ending) */
+  /** The turn checklist: `start` items (now), `end` items (before ending) */
   checklist: ChecklistItem[];
   computedAt: number;
 }
@@ -176,7 +176,6 @@ export async function buildTurnModel(ref: TokenRef): Promise<TurnModel | undefin
       ...(target?.uuid ? { targetUuid: target.uuid } : {})
     },
     pending: actor.uuid ? requestsFor(actor.uuid).length : 0,
-    // M22b: the turn checklist (start: now; end: before ending)
     checklist: checklistFor(actor),
     computedAt: Date.now()
   };

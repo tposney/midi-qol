@@ -124,7 +124,6 @@ export async function contestedRoll(data: {
   let player2 = playerFor(targetToken);
   if (!player2?.active) player2 = preferredActiveGM();
   if (!player1 || !player2) return { result: undefined, rolls: [] };
-  // Normalize roll types for SaveDetails
   const normalizeRollType = (rt: string): string => {
     if (rt === "abil" || rt === "test") return "check";
     return rt.trim();
@@ -149,7 +148,6 @@ export async function contestedRoll(data: {
     anchor: "saves", position: "after", kind: CONTEST_NOTE_KIND, data: contestData
   }) : undefined;
 
-  // Build SaveDetails for each participant
   const buildContestedSaveDetails = (
     actorUuid: string,
     rollType: string,
@@ -200,7 +198,7 @@ export async function contestedRoll(data: {
     targetRollOptions
   );
 
-  // Each side's player is asked through the request core (M5b), as a save is: its deadline, the GM answering from the
+  // Each side's player is asked through the request core, as a save is: its deadline, the GM answering from the
   // player list (rolled for them, or on the GM's screen), and on time-out or disconnect the GM (or, with none, this
   // client without prompts) rolls it for them
   const contestRoll = (user: User.Implementation, saveDetails: typeof sourceSaveDetails, rollOptions: typeof sourceRollOptions, actorUuid?: string, tokenUuid?: string) => {

@@ -1,9 +1,6 @@
 export declare function heightIntersects(targetDocument: TokenDocument.Implementation, flankerDocument: TokenDocument.Implementation): boolean;
 export declare function findPotentialFlankers(target: Token.Implementation): Token[];
-/**
- * Compute the centroid (average pixel position) of a token's occupied hex centers.
- * Falls back to the token document's center if the grid is not hexagonal or offsets can't be obtained.
- */
+/** The average of a token's occupied hex centers; its center on other grids. */
 export declare function getHexCentroid(target: Token.Implementation): {
     x: number;
     y: number;

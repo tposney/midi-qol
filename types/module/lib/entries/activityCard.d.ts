@@ -294,8 +294,7 @@ export type TargetPreset = "self" | "touch" | "one" | "several" | "point" | "fro
 export declare const TARGET_PRESETS: readonly TargetPreset[];
 export declare const POINT_SHAPES: string[];
 export declare const FROM_YOU_SHAPES: string[];
-/** The preset a targeting reads as; data no preset describes exactly is "custom" (never forced into one) */
-/** midi's preset for the targeting, else the first registered one that recognises it, else custom */
+/** midi's preset for the targeting, else the first registered one that recognises it, else "custom" (never forced into one) */
 export declare function targetPreset(t: Targeting, extra?: readonly TargetPresetDef[]): TargetPreset;
 /** What the targeting says: "one creature within 60 ft", "a 20 ft sphere at a point within 150 ft" */
 export declare function targetingText(tg: Targeting, t: CardText, extra?: readonly TargetPresetDef[]): string;

@@ -3,11 +3,10 @@ import type { Workflow } from "../../Workflow.js";
 import { defineService, entries, reportServiceProblem } from "../../api/services.js";
 
 /*
- * saveRequests (M5b, plan ~/Documents/midi-next-M5b-plan-2026-11-19.md): how each target's save is rolled. A provider is
- * picked per target (user 2026-11-19): another module's provider that claims the target, else the one today's settings
- * name (playerRollSaves for a player's creature, rollNPCSaves / rollNPCLinkedSaves for the GM's). A provider is asked once
- * with all of its targets, so a module that rolls a batch (Monk's TokenBar, Flash Rolls, Epic Rolls) sends one request.
- * A provider that is not available is replaced by midi's own roll, reported to the TroubleShooter.
+ * saveRequests: how each target's save is rolled. A provider is picked per target: a module's provider that claims it,
+ * else the one the settings name (playerRollSaves, rollNPCSaves / rollNPCLinkedSaves). Each provider is asked once with
+ * all its targets, so batch rollers (Monk's TokenBar, Flash Rolls, Epic Rolls) send one request. An unavailable
+ * provider is replaced by midi's own roll and reported to the TroubleShooter.
  *
  *   MidiQOL.services.register("saveRequests", "my-module.saves", {
  *     claims: request => request.target.actor?.hasPlayerOwner,
@@ -64,7 +63,7 @@ export const MIDI_SAVE_PROVIDERS = {
 } as const;
 const MIDI_IDS = new Set<string>(Object.values(MIDI_SAVE_PROVIDERS));
 
-/** The midi provider today's settings choose for a request (the order the routing always had: first match wins) */
+/** The midi provider the settings choose for a request (first match wins) */
 export function settingsProviderFor(request: SaveRequest): string {
   const { player, GMprompt, playerChat } = request.playerInfo;
   const { playerMonksTB, playerFlashTB, playerEpicRolls, gmMonksTB, gmFlashTB, gmRER } = request.moduleFlags;

@@ -6,7 +6,7 @@ import { ASK_ONLY_CHOICES, REACTION_CHOICES, setStandingChoice, standingChoiceOp
 import type { IncomingRequest } from "./requests.js";
 
 /*
- * M32a step 3 (plan ~/Documents/midi-next-M32-plan-2026-11-22.md): a failed save's bonuses and its saveFailed reactions
+ * A failed save's bonuses and its saveFailed reactions
  * in one request and one prompt, answered on the player's client. The bonuses are applied first (the bonus engine, so a
  * reroll's dice are on the player's screen), the save is re-checked against its DC, and the ticked reactions are taken
  * only if it still fails (a reaction dropped spends nothing). The answer carries the changed roll.

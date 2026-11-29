@@ -10,10 +10,7 @@ import { activityHasAreaTarget, activityTargetsSelf, getOrCreateTokenForActor, v
 import { preTemplateTargets, requiresTargetConfirmation } from "./activityHelpers.js";
 import { useStandIns } from "../services/interactions/objectSurface.js";
 
-/*
- * A use's targets: set up from the caller, the player and the activity; confirmed.
- * (M14: from MidiActivityMixin.ts, midi's activity class layer until then.)
- */
+/* A use's targets: set up from the caller, the player and the activity; confirmed. */
 
 export async function setupTargets(activity: MidiActivity, config: ActivityUseConfiguration, dialog: RollDialogConfig, message: RollMessageConfig): Promise<boolean> {
   if (!config.workflow) {
@@ -26,7 +23,7 @@ export async function setupTargets(activity: MidiActivity, config: ActivityUseCo
   const hasTargetsToUse = memberCount(config.midiOptions?.targetsToUse) > 0 && !activityHasAreaTarget(activity);
   const isSelfTargetActivity = activityTargetsSelf(activity);
   // The player's targets are the use's targets only where the player decides (confirmation) or the use took the
-  // player's targets: an automated use (given its targets) and self-targeting leave them alone (M2 stage 7)
+  // player's targets: an automated use (given its targets) and self-targeting leave them alone
   let syncUserTargets = false;
   if (!isSelfTargetActivity && (requiresTargetConfirmation(activity, config.midiOptions ?? {})
     || configSettings.enforceSingleWeaponTarget)) {
@@ -42,13 +39,11 @@ export async function setupTargets(activity: MidiActivity, config: ActivityUseCo
     // Confirmation was shown: the user's final selection, keeping given targets with no canvas token (it can't show them)
     workflow.setTargets(validTargetTokens(hasTargetsToUse ? userTargetsKeepingUndrawn(config.midiOptions!.targetsToUse) : new Set(game.user?.targets)));
   } else if (hasTargetsToUse) {
-    // No confirmation needed — set workflow targets directly from the provided Set
-    // to avoid race conditions with game.user.targets being changed by concurrent effects.
+    // Straight from the given set: game.user.targets may be changed by concurrent effects
     workflow.setTargets(validTargetTokens(config.midiOptions!.targetsToUse!));
     // Given its targets: later states keep them rather than re-reading the user's, which another use can change meanwhile.
     workflow.workflowOptions.ignoreUserTargets = true;
   } else {
-    // No targetsToUse and no confirmation — use current user targets or self-target.
     let selfTarget = activityTargetsSelf(activity);
     // @ts-expect-error no dnd5e-types
     if (activity.item.type === "tool" && !activity.target?.affects.type)
@@ -56,9 +51,8 @@ export async function setupTargets(activity: MidiActivity, config: ActivityUseCo
     if (!selfTarget) {
       // The use took the player's targets (unless told to ignore them)
       syncUserTargets = !config.midiOptions?.ignoreUserTargets;
-      // Use the target snapshot captured at the start of use() (before any await points)
-      // to avoid a race condition where concurrent workflows clear game.user.targets
-      // via updateUserTargets([]) during async gaps.
+      // The snapshot taken at the start of use(), before any await: concurrent workflows may clear
+      // game.user.targets (updateUserTargets([])) during async gaps
       const snapshotUuids = config.midiOptions?.workflowOptions?.preSelectedTargetUuids;
       const ignoreUser = config.midiOptions?.ignoreUserTargets;
       const userTargets = snapshotUuids?.length ? new TokenDocumentSet(snapshotUuids) : ignoreUser ? new Set<Token.Implementation>() : new Set(game.user?.targets);
@@ -85,7 +79,6 @@ export async function setupTargets(activity: MidiActivity, config: ActivityUseCo
     const standIns = (await useStandIns(activity as never, tokenFor(activity.actor) ?? undefined)).filter(token => !workflow.targets.documents.includes(token));
     if (standIns.length) workflow.setTargets(new Set([...workflow.targets.documents, ...standIns]));
   }
-  // remove selection of un-targetable targets TODO
   if (canvas.scene && syncUserTargets) {
     const tokensIdsToUse: Array<string | null> = workflow.targets.tokens.filter(t => isValidTarget(t, { standIns: true })).map(t => t.id);
     updateUserTargets(tokensIdsToUse);

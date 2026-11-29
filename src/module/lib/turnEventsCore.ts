@@ -1,7 +1,7 @@
 import { Registry } from "../api/registry.js";
 
 /*
- * The turn-event dispatcher's core (M4 stage 1; lib/turnEvents.ts wires it to Foundry's combat): handlers per event,
+ * The turn-event dispatcher's core (lib/turnEvents.ts wires it to Foundry's combat): handlers per event,
  * run one after another in priority order, each awaited and isolated (a handler that throws is reported and the next
  * runs) unless it is `detached` (started in its turn, not waited for: a handler that asks a player or runs long), each
  * awaited at most `cap` ms (a slower one is reported and left running: core awaits the dispatcher before its

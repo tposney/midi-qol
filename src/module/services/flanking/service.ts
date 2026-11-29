@@ -14,7 +14,7 @@ import { defineService, reportServiceProblem } from "../../api/services.js";
  * Answers true or false, or undefined to leave that question to the next provider (midi's geometry, while the rule is on).
  */
 
-/** TokenDocuments (section 18: no canvas Token crosses a contract); a provider wanting geometry uses `.object` */
+/** TokenDocuments (no canvas Token crosses a contract); a provider wanting geometry uses `.object` */
 export interface FlankingQuery {
   attacker: TokenDocument.Implementation;
   target: TokenDocument.Implementation;

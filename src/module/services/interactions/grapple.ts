@@ -14,18 +14,13 @@ import { withMonksMovementAllowed } from "../../../workarounds/monksTokenBar.js"
 import { registerInteraction, type InteractionContext } from "./registry.js";
 
 /*
- * M8d (3): Grapple and Shove (2024: each replaces one attack of the Attack action). The target makes a Strength or
- * Dexterity save (its better) against 8 + your Strength modifier + your proficiency bonus, asked of its owner through
- * the request core. A grapple is dnd5e's Grappled status on the target, recording its grappler and the DC, and a
- * Grappling effect on the grappler; each is `dependentOn` the other (dnd5e's dependents registry, which works across
- * actors: a `dependents` entry on another actor counts only when its origin is the parent effect), so ending either
- * ends the grapple (deleted by the active GM). It ends
- * when the grappled creature escapes (an action: Athletics or Acrobatics against the DC), the grappler lets go (free),
- * the grappler is incapacitated, or the two are no longer within the grappler's reach (a teleport, forced movement).
- * The grappler's own moves drag the creature along, each foot costing one more unless it is Tiny or two sizes smaller
- * (recorded with the move, as standing up from prone); the extra is the grappler's flags.midi-qol.movement.dragCost per foot (1;
- * features change it). Shove: a push of 5 ft or Prone. With CAT active, its grapple
- * is used instead when chosen (Grapples made by), with its own Escape.
+ * Grapple and Shove (2024: each replaces one attack). The target saves Str or Dex (its better) against
+ * 8 + Str mod + prof. A grapple is dnd5e's Grappled status on the target (recording grappler and DC) and a Grappling
+ * effect on the grappler, each `dependentOn` the other: dnd5e's dependents registry works across actors (an entry on
+ * another actor counts only when its origin is the parent effect), so ending either ends both. It ends on escape,
+ * release, the grappler incapacitated, or the two out of the grappler's reach. The grappler's moves drag the creature,
+ * each foot costing flags.midi-qol.movement.dragCost more unless it is Tiny or two sizes smaller. With CAT active and
+ * chosen, CAT's grapple (and Escape) is used instead.
  */
 
 const SIZES = ["tiny", "sm", "med", "lg", "huge", "grg"];
@@ -83,7 +78,6 @@ async function grapple(context: InteractionContext) {
   const grappledUuid = `${actor.uuid}.ActiveEffect.${statusId("grappled")}`;
   const [holding] = await grappler.createEmbeddedDocuments("ActiveEffect", [{
     name: say("Grapple.grappling", { name: target.name ?? "" }), img: "systems/dnd5e/icons/svg/statuses/grappled.svg", origin: grappler.uuid, transfer: false,
-    // dnd5e's dependents registry (works across actors): either ending ends the other
     flags: { [MODULE_ID]: { grappling: { target: target.uuid } }, dnd5e: { dependentOn: grappledUuid } }
   } as never]);
   await applyStatusCondition(actor, "grappled", { prepare: data => {
@@ -142,16 +136,15 @@ type Waypoint = { x?: number, y?: number, action?: string, [key: string]: unknow
 interface PlannedMove { method?: string, origin?: { x: number, y: number }, passed?: { waypoints?: readonly Waypoint[] }, pending?: { waypoints?: readonly Waypoint[] }, autoRotate?: boolean, showRuler?: boolean, constrainOptions?: object }
 
 /**
- * The grappler's own move drags its grappled creatures: refused and made again as one move of them all (Scene#moveTokens,
- * one update), each creature taking the same path with the forced action, so nothing sees them apart. Made here when
- * this user owns them all (Ctrl+Z works), else by the GM (a player doesn't own the creature it drags); the movement
- * budget was checked on this client first (preMoveToken, movement.ts).
+ * The grappler's own move is refused and made again as one move of it and its dragged creatures (Scene#moveTokens, one
+ * update), each taking the same path with the forced action. Made here when this user owns them all (so Ctrl+Z works),
+ * else by the GM; the movement budget was already checked on this client (movement.ts).
  */
 function onPreMove(token: TokenDocument.Implementation, move: PlannedMove, options: { midiDrag?: boolean, midiOpportunity?: object }): boolean | void {
   if (options.midiDrag || ["undo", "paste", "config"].includes(move.method ?? "")) return;
   const waypoints = [...(move.passed?.waypoints ?? []), ...(move.pending?.waypoints ?? [])];
   if (!waypoints.length || waypoints.some(w => isForcedAction(w.action, token))) return;
-  // Those inside it (swallowed, engulfed) go with it too, through whatever it passes
+  // Those inside it (swallowed, engulfed) go too, through walls and tokens
   const inside = insideOf(token);
   const dragged = [...new Set([...grappledBy(token).filter(t => t.parent === token.parent), ...inside])];
   if (!dragged.length || !token.parent) return;
@@ -181,17 +174,12 @@ async function onMoved(token: TokenDocument.Implementation, _movement: unknown, 
   if (!user?.isSelf) return;
   for (const target of grappledBy(token))
     if (target.actor && footprintDistance(token, target) > meleeReach(token.actor) + 1e-6) await endGrapple(target.actor);
-  // A grappled creature moved away (forced): out of its grappler's reach
   const mark = markOf(token.actor);
   const grappler = mark ? tokenFor(mark.by) : undefined;
   if (mark && grappler && token.actor && footprintDistance(grappler, token) > meleeReach(grappler.actor) + 1e-6) await endGrapple(token.actor);
 }
 
-/**
- * The extra feet each foot of dragging costs the creature: flags.midi-qol.movement.dragCost, 1 by default (2024 rules), a number
- * features change with an ordinary effect change (override 0: no extra cost; the Grappler feat's Fast Wrestler, a
- * monk's feature). Never below 0.
- */
+/** Extra feet per foot of dragging: flags.midi-qol.movement.dragCost, default 1, never below 0 (override 0: Fast Wrestler) */
 export function dragCostOf(actor: Actor.Implementation | null | undefined): number {
   const stored = foundry.utils.getProperty(actor ?? {}, `flags.${MODULE_ID}.movement.dragCost`);
   const value = stored === undefined || stored === null || stored === "" ? 1 : Number(stored);
@@ -208,7 +196,6 @@ export function dragCostFor(token: TokenDocument.Implementation): number {
   return costlyDrags(token).length ? dragCostOf(token.actor) : 0;
 }
 
-/** Dragging: each foot of the grappler's own move costs one more, unless the creature is Tiny or two sizes smaller */
 function onPreUpdate(token: TokenDocument.Implementation, changed: { _movementHistory?: { cost?: number | null, action?: string }[] }, options: { isUndo?: boolean }) {
   if (options.isUndo || !changed._movementHistory) return;
   const perFoot = dragCostFor(token);

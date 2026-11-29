@@ -1,6 +1,6 @@
 /**
  * midi's usage card as dnd5e's usage message sub-type: dnd5e renders the card face, midi adds hits, saves,
- * advantage presentation and the damage tray. Design notes: dnd5e-v6-checklist, M13.
+ * advantage presentation and the damage tray.
  */
 
 import { saveSucceeded } from "../services/outcomeRules/service.js";
@@ -73,13 +73,12 @@ export function midiButtonVisibility(message: Dnd5eChatMessage | undefined, acti
     allRemoved: done,
     savesResolved: !!progress.savesResolved,
     teleported: !!progress.teleported,
-    // M20: held for the GM (the GM reviews it in the hold panel)
-    // The Confirm Roll Button's hold (kind "confirm") shows its confirm buttons instead
+    // Held for the GM's review in the hold panel; a "confirm" hold shows its confirm buttons instead
     held: !done && midi.state?.hold?.kind === "gm",
     heldReview: !done && midi.state?.hold?.kind === "gm" && !!game.user?.isGM,
-    // M22a: a readied use (deferred): Release (at the user's targets) and Drop, for its owner or the GM
+    // A readied (deferred) use: Release (at the user's targets) and Drop, for its owner or the GM
     readied: !done && midi.state?.hold?.kind === "deferred",
-    // Every template the use places is on the card (cards before 14.6.9 recorded it in progress)
+    // Every template the use places is on the card; older cards set progress.templatesPlaced
     templatesPlaced: !!progress.templatesPlaced || (activityHasAreaTarget(activity)
       && placedTemplateCount(midi.state?.templateUuids) >= (Number(activity?.target?.template?.count) || 1))
   };
@@ -215,7 +214,7 @@ export function setupUsageCardMessage() {
         // The card of the workflow this use was started from (Workflow.executingCardFor); deleted with it.
         origin: new ForeignDocumentField(foundry.documents.BaseChatMessage),
         midi: new SchemaField({
-          // Stored only when set (MidiActivityMixin._createUsageMessage): absent is false
+          // Stored only when set (activities/usageCard.ts, dnd5e.preCreateUsageMessage): absent is false
           ...Object.fromEntries(["hasAttack", "hasDamage", "hasEffects", "condensed", "mergeCardMulti",
             "confirmAttackDamage", "hideItemDetails"].map(key => [key, new BooleanField({ required: false, initial: undefined })])),
           // Absent is true
@@ -397,11 +396,10 @@ export function setupUsageCardMessage() {
     }
 
     /**
-     * dnd5e 6 folds the card's save and check messages into it as summaries for viewers with "Summarize chat cards"
-     * on. On a midi card that summary is midi's saves section (style "midi": dnd5e's summaries of the saves and checks it
-     * has a result row for are dropped, others kept) or dnd5e's per-roll summaries, with midi's section keeping only saves that have none:
-     * other modules' saves reach midi without a linked message.
-     * With the setting off neither is drawn and the messages show in the log. Returns the save targets to omit.
+     * dnd5e 6 folds a card's save and check messages into it as summaries ("Summarize chat cards"). Style "midi": midi's
+     * saves section replaces the summaries it has a result row for. Style "dnd5e": dnd5e's summaries, with midi's rows
+     * only for saves that have none (other modules' saves arrive without a linked message). With the setting off neither
+     * is drawn and the messages show in the log. Returns the save targets to omit.
      */
     #applySaveSummaries(context: Record<string, any>, saveRows: any[]): Set<string> | "all" {
       if (!this.midi) return new Set();
@@ -410,8 +408,7 @@ export function setupUsageCardMessage() {
         return "all";
       }
       if (configSettings.saveSummaryStyle !== "dnd5e") {
-        // midi's section stands in for the summaries of the saves and checks it shows a result for (a save rolled from the
-        // card's button among them, #saveRows); any other summary is dnd5e's to show.
+        // Saves rolled from the card's button count (#saveRows)
         const shown = new Set(saveRows
           .filter((save: any) => save?.saveClass || (save?.rollTotal != null && save.rollTotal !== ""))
           .map((save: any) => save?.target?.document?.uuid).filter(Boolean));
@@ -423,10 +420,9 @@ export function setupUsageCardMessage() {
     }
 
     /**
-     * The saves section's rows: midi's targets from the records, each with its result and roll, a roll kept on the card
-     * (another module's, or one midi changed) or else the card's linked save or check message for the token. With
-     * Auto Check Saves off a save rolled from the card's button gives its token's row, or a row for a creature that
-     * wasn't a target (Save summary style: midi). Older cards stored their rows.
+     * The saves section's rows: the records' targets with their results and rolls (cardSaveRoll). With Auto Check Saves
+     * off and style "midi", a save rolled from the card's button gives its token a row, target or not. Older cards
+     * stored their rows.
      */
     async #saveRows(): Promise<any[]> {
       const data = this.midi?.sections?.saves?.data;
@@ -504,7 +500,6 @@ export function setupUsageCardMessage() {
         // No rolls to render from — a card mid-workflow, or one whose rolls were pruned.
         if (!renderer || !rolls.length) { out[name] = { ...section, html: section.html ?? "" }; continue; }
         const html = await renderer(rolls as Roll[]);
-        // The attribution icon goes on the label
         const label = `${section.label ?? ""}${await renderRollAttributionIcon(rolls[0])}`;
         out[name] = { ...section, label, html };
       }
@@ -544,7 +539,7 @@ export function setupUsageCardMessage() {
         const document = fromUuidSync(record.uuid);
         if (!(document instanceof TokenDocument)) continue;
         const npc = !document.actor?.hasPlayerOwner;
-        // The reveal policy (M19): hit or miss, and the AC, for this user
+        // The reveal policy: hit or miss, and the AC, for this user
         const caster = cardActor(this.parent as ChatMessage.Implementation);
         const target = document.actor ?? undefined;
         const hitShown = reveals({ subject: "hitResult", caster, target });

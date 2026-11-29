@@ -5,8 +5,7 @@ import { defineMultiattackService, type MultiattackProvider, type MultiattackSta
 import { isMultiattackItem, multiattackItem, multiattackPlan, spellInfo, type PlanSource } from "./plans.js";
 
 /*
- * M21b: midi's multiattack provider (service.ts; M21 plan, 21b). Using the Multiattack feature (its activity) opens its plan for the turn,
- * on the feature (flags.midi-qol.multiattackRun, stamped with the combat, round and turn: a later turn closes it; out of
+ * midi's multiattack provider. Using the Multiattack feature opens its plan for the turn, on the feature (flags.midi-qol.multiattackRun, stamped with the combat, round and turn: a later turn closes it; out of
  * combat it lasts until the next Multiattack). While it is open, a use that fits the plan costs no action (a cost
  * contributor, so charging, issues and the turn model agree) and is recorded in it; the run sheet lists what's left as
  * buttons, each a normal use. Each use's targets, hit and damage are added when it completes.

@@ -17,15 +17,11 @@ type ActivityChoiceContext = {
 export declare class MidiActivityChoiceDialog extends ActivityChoiceDialog {
     _prepareActivityContext: (activity: Activity) => ActivityChoiceContext;
     element: HTMLElement;
-    /** The item's offerable activities after midi's usability filter and the module prune hook.
-     *  Returns the surviving choice contexts as dnd5e prepares them ({id, name, img, sort, uses}), sorted. Single source of truth
-     *  for "which activities can be used" — shared by the dialog and the item-use entry points so the
-     *  prompt-vs-autoselect-vs-skip decision matches exactly what the dialog would display. */
+    /** The item's usable activities after midi's filter and the `midi-qol.itemUseActivitySelect` prune hook, as dnd5e's
+     *  choice contexts, sorted. The dialog and the item-use entry points both decide from this. */
     static getActivities(item: Item.Implementation): Promise<ActivityChoiceContext[]>;
-    /** Resolve the activity to use for an item, applying the prune hook exactly once:
-     *  - 0 survivors  → null (caller should skip rolling the item)
-     *  - 1 survivor   → that Activity directly, no dialog (unless chooseActivity forces the prompt)
-     *  - 2+ survivors → render the picker and resolve to the chosen Activity (or null if dismissed) */
+    /** The activity to use: null when none survives (skip the item), the only one without a dialog unless
+     *  chooseActivity, else the one picked (null if dismissed). */
     static create(item: Item.Implementation, { chooseActivity, ...options }?: {
         chooseActivity?: boolean;
     } & Record<string, unknown>): Promise<any>;

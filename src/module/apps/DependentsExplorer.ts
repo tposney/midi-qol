@@ -11,12 +11,12 @@ interface DependentInfo {
   icon: string;
   exists: boolean;
   hasItemParent?: boolean;
-  // Owner info for Items and ActiveEffects
+  // The Actor/Item an Item or ActiveEffect belongs to
   ownerUuid?: string;
   ownerName?: string;
   ownerIcon?: string;
   ownerExists?: boolean;
-  // Grandparent info when owner is an Item
+  // The Actor of an owning Item
   grandparentUuid?: string;
   grandparentName?: string;
   grandparentIcon?: string;
@@ -30,12 +30,11 @@ interface DependentEntry {
   parentIcon: string;
   parentExists: boolean;
   hasItemParent?: boolean;
-  // Owner info for Items and ActiveEffects (the Actor/Item they belong to)
+  // As DependentInfo
   ownerUuid?: string;
   ownerName?: string;
   ownerIcon?: string;
   ownerExists?: boolean;
-  // Grandparent info when owner is an Item (the Actor the Item belongs to)
   grandparentUuid?: string;
   grandparentName?: string;
   grandparentIcon?: string;
@@ -52,21 +51,17 @@ interface TypeSection {
   count: number;
 }
 
-/** Throttle delay for rendering after registry changes */
 const RENDER_THROTTLE_MS = 100;
-/** Debounce delay for search input */
 const SEARCH_DEBOUNCE_MS = 300;
 
 export class DependentsExplorer extends HandlebarsApplicationMixin(ApplicationV2) {
   #searchFilter: string = "";
   #collapsedSections: Set<string> = new Set();
   #hookIds: Map<string, number> = new Map();
-  // Cache of processed entries by parent UUID for incremental updates
+  // By parent UUID, updated incrementally
   #entriesCache: Map<string, DependentEntry> = new Map();
   #cacheValid: boolean = false;
-  // Throttled render to batch rapid UI updates
   #throttledRender = foundry.utils.throttle(() => this.render({ force: true }), RENDER_THROTTLE_MS);
-  // Debounced search render to avoid cursor issues
   #debouncedSearchRender = foundry.utils.debounce(() => this.#renderSearchResults(), SEARCH_DEBOUNCE_MS);
 
   static override DEFAULT_OPTIONS: foundry.applications.api.ApplicationV2.DefaultOptions = {
@@ -92,7 +87,6 @@ export class DependentsExplorer extends HandlebarsApplicationMixin(ApplicationV2
   static override PARTS = {
     main: {
       template: "modules/midi-qol/templates/apps/DependentsExplorer/dependentsExplorer.hbs",
-      // Preserve scroll position during re-render
       scrollable: [".sections-list"]
     }
   };
@@ -104,7 +98,6 @@ export class DependentsExplorer extends HandlebarsApplicationMixin(ApplicationV2
   async _prepareContext(options: any) {
     const context: any = await super._prepareContext(options);
 
-    // Rebuild cache if invalid
     if (!this.#cacheValid) {
       this.#rebuildCache();
     }
@@ -113,9 +106,7 @@ export class DependentsExplorer extends HandlebarsApplicationMixin(ApplicationV2
     const filter = this.#searchFilter.toLowerCase();
 
     for (const entry of this.#entriesCache.values()) {
-      // Filter by name
       if (filter && !entry.parentName.toLowerCase().includes(filter)) {
-        // Check if any dependent matches the filter
         const hasMatchingDependent = entry.dependents.some(dep =>
           dep.name.toLowerCase().includes(filter)
         );
@@ -128,13 +119,11 @@ export class DependentsExplorer extends HandlebarsApplicationMixin(ApplicationV2
       entriesByType.get(entry.parentType)!.push(entry);
     }
 
-    // Build sections from all types
     const sections: TypeSection[] = [];
 
     for (const [type, entries] of entriesByType) {
       if (entries.length === 0) continue;
 
-      // Sort entries by name
       entries.sort((a, b) => a.parentName.localeCompare(b.parentName));
 
       sections.push({
@@ -147,7 +136,6 @@ export class DependentsExplorer extends HandlebarsApplicationMixin(ApplicationV2
       });
     }
 
-    // Sort sections alphabetically by label
     sections.sort((a, b) => a.label.localeCompare(b.label));
 
     context.sections = sections;
@@ -197,12 +185,11 @@ export class DependentsExplorer extends HandlebarsApplicationMixin(ApplicationV2
   async _onFirstRender(context: any, options: any): Promise<void> {
     await super._onFirstRender(context, options);
 
-    // Register hook to listen for registry changes
     this.#hookIds.set("registryChanged", Hooks.on("midi-qol.dependentsRegistryChanged", (event: RegistryChangeEvent) => {
       this.#handleRegistryChange(event);
     }));
 
-    // Register hooks to listen for document updates (for display changes like counters)
+    // Shown details (counters) change with the documents
     this.#hookIds.set("updateItem", Hooks.on("updateItem", (doc: any) => {
       this.#handleDocumentUpdate(doc.uuid);
     }));
@@ -222,9 +209,7 @@ export class DependentsExplorer extends HandlebarsApplicationMixin(ApplicationV2
   }
 
   #isDocumentInCache(uuid: string): boolean {
-    // Check if document is a parent
     if (this.#entriesCache.has(uuid)) return true;
-    // Check if document is a dependent
     for (const entry of this.#entriesCache.values()) {
       if (entry.dependents.some(d => d.uuid === uuid)) return true;
     }
@@ -232,7 +217,6 @@ export class DependentsExplorer extends HandlebarsApplicationMixin(ApplicationV2
   }
 
   #refreshDocumentInCache(uuid: string) {
-    // If it's a parent, rebuild the parent entry
     if (this.#entriesCache.has(uuid)) {
       const entry = this.#entriesCache.get(uuid)!;
       const dependentUuids = entry.dependents.map(d => d.uuid);
@@ -241,7 +225,6 @@ export class DependentsExplorer extends HandlebarsApplicationMixin(ApplicationV2
         this.#entriesCache.set(uuid, newEntry);
       }
     }
-    // If it's a dependent, rebuild that dependent's info in all entries that contain it
     for (const entry of this.#entriesCache.values()) {
       const depIndex = entry.dependents.findIndex(d => d.uuid === uuid);
       if (depIndex !== -1) {
@@ -267,7 +250,6 @@ export class DependentsExplorer extends HandlebarsApplicationMixin(ApplicationV2
         break;
       case "clear":
       case "deleteDependents":
-        // These require full cache rebuild
         this.#cacheValid = false;
         break;
     }
@@ -275,11 +257,10 @@ export class DependentsExplorer extends HandlebarsApplicationMixin(ApplicationV2
   }
 
   #addToCache(parentUuid: string, dependentUuid: string) {
-    if (!this.#cacheValid) return; // Cache will be rebuilt on next render
+    if (!this.#cacheValid) return; // rebuilt on next render
 
     const existingEntry = this.#entriesCache.get(parentUuid);
     if (existingEntry) {
-      // Check if dependent already exists
       if (!existingEntry.dependents.some(d => d.uuid === dependentUuid)) {
         const depInfo = this.#buildDependentInfo(dependentUuid);
         if (depInfo) {
@@ -287,7 +268,6 @@ export class DependentsExplorer extends HandlebarsApplicationMixin(ApplicationV2
         }
       }
     } else {
-      // New parent - build the full entry
       const entry = this.#buildParentEntry(parentUuid, [dependentUuid]);
       if (entry) {
         this.#entriesCache.set(parentUuid, entry);
@@ -296,12 +276,11 @@ export class DependentsExplorer extends HandlebarsApplicationMixin(ApplicationV2
   }
 
   #removeFromCache(parentUuid: string, dependentUuid: string) {
-    if (!this.#cacheValid) return; // Cache will be rebuilt on next render
+    if (!this.#cacheValid) return; // rebuilt on next render
 
     const existingEntry = this.#entriesCache.get(parentUuid);
     if (existingEntry) {
       existingEntry.dependents = existingEntry.dependents.filter(d => d.uuid !== dependentUuid);
-      // Remove parent entry if no dependents left
       if (existingEntry.dependents.length === 0) {
         this.#entriesCache.delete(parentUuid);
       }
@@ -312,7 +291,6 @@ export class DependentsExplorer extends HandlebarsApplicationMixin(ApplicationV2
     const doc = fromUuidSync(uuid, { strict: false }) as any;
     const docType = doc?.documentName ?? "Unknown";
 
-    // Get owner info for Items and ActiveEffects
     let depOwnerUuid: string | undefined;
     let depOwnerName: string | undefined;
     let depOwnerIcon: string | undefined;
@@ -330,7 +308,6 @@ export class DependentsExplorer extends HandlebarsApplicationMixin(ApplicationV2
         depOwnerIcon = this.#getDocumentIcon(owner);
         depOwnerExists = true;
 
-        // If owner is an Item, get its parent (the Actor)
         if (owner.documentName === "Item" && owner.parent) {
           const grandparent = owner.parent;
           depGrandparentUuid = grandparent.uuid;
@@ -382,7 +359,6 @@ export class DependentsExplorer extends HandlebarsApplicationMixin(ApplicationV2
       .map(uuid => this.#buildDependentInfo(uuid))
       .filter((d): d is DependentInfo => d !== null);
 
-    // Get owner info for Items and ActiveEffects
     let ownerUuid: string | undefined;
     let ownerName: string | undefined;
     let ownerIcon: string | undefined;
@@ -400,7 +376,6 @@ export class DependentsExplorer extends HandlebarsApplicationMixin(ApplicationV2
         ownerIcon = this.#getDocumentIcon(owner);
         ownerExists = true;
 
-        // If owner is an Item, get its parent (the Actor)
         if (owner.documentName === "Item" && owner.parent) {
           const grandparent = owner.parent;
           grandparentUuid = grandparent.uuid;
@@ -433,7 +408,6 @@ export class DependentsExplorer extends HandlebarsApplicationMixin(ApplicationV2
   async _onRender(context: any, options: any): Promise<void> {
     await super._onRender(context, options);
 
-    // Set up search input handler
     const searchInput = this.element.querySelector('input[name="search-filter"]') as HTMLInputElement;
     if (searchInput) {
       searchInput.addEventListener("input", this.#onSearchInput.bind(this));
@@ -443,7 +417,6 @@ export class DependentsExplorer extends HandlebarsApplicationMixin(ApplicationV2
   async _onClose(options: any): Promise<void> {
     await super._onClose(options);
 
-    // Unregister all hooks when the app is closed
     for (const [hookName, hookId] of this.#hookIds.entries()) {
       if (hookName === "registryChanged") {
         Hooks.off("midi-qol.dependentsRegistryChanged", hookId);
@@ -458,17 +431,15 @@ export class DependentsExplorer extends HandlebarsApplicationMixin(ApplicationV2
   #onSearchInput(event: Event) {
     const input = event.target as HTMLInputElement;
     this.#searchFilter = input.value;
-    // Debounce the render to avoid cursor position issues
+    // Debounced: rendering on every key loses the cursor position
     this.#debouncedSearchRender();
   }
 
   #renderSearchResults() {
-    // Store cursor position before render
     const searchInput = this.element.querySelector('input[name="search-filter"]') as HTMLInputElement;
     const cursorPosition = searchInput?.selectionStart ?? this.#searchFilter.length;
 
     this.render({ force: true }).then(() => {
-      // Restore cursor position after render
       const newSearchInput = this.element.querySelector('input[name="search-filter"]') as HTMLInputElement;
       if (newSearchInput) {
         newSearchInput.setSelectionRange(cursorPosition, cursorPosition);
@@ -479,7 +450,6 @@ export class DependentsExplorer extends HandlebarsApplicationMixin(ApplicationV2
   static #onClearFilter(this: DependentsExplorer, event: Event, target: HTMLElement) {
     this.#searchFilter = "";
     this.render({ force: true }).then(() => {
-      // Focus the search input after clearing
       const searchInput = this.element.querySelector('input[name="search-filter"]') as HTMLInputElement;
       searchInput?.focus();
     });

@@ -5,7 +5,7 @@ import { tokenFor } from "../../lib/tokenResolver.js";
 import { configSettings } from "../../settings.js";
 
 /*
- * M7b: the HUD registry, by role. A HUD registers a provider for one role: the combat HUD (the action bar: it replaces
+ * The HUD registry, by role. A HUD registers a provider for one role: the combat HUD (the action bar: it replaces
  * Foundry's hotbar), the party HUD (portraits of the party), the turn order HUD (alongside Foundry's combat tracker). A
  * module can provide several (DAS HUD: all three), and each role can come from a different module (Monk's TokenBar for
  * the party, Argon for combat).

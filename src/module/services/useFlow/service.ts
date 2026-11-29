@@ -3,7 +3,7 @@ import type { Activity } from "../../../globals.js";
 import type { Workflow } from "../../Workflow.js";
 
 /*
- * useFlow (contributors; M30): which flow a use runs. Before a use starts its contributors may claim it, highest
+ * useFlow (contributors): which flow a use runs. Before a use starts its contributors may claim it, highest
  * priority first; the first claim gives the workflow class (its static flowId names the flow's steps), else the
  * caller's class (usage.midi.workflowClass, MidiQOL.workflowClass). midi's claims: active defence (an optional rule,
  * src/rules/activeDefence) and saves before damage.

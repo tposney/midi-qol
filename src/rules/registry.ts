@@ -2,7 +2,7 @@ import { configSettings } from "../module/settings.js";
 import { providers } from "../module/api/services.js";
 
 /*
- * M30: midi's optional rules as contributors or providers of its services, each registered under `midi-qol.rule.<id>`
+ * midi's optional rules as contributors or providers of its services, each registered under `midi-qol.rule.<id>`
  * (`id`: the rule's key in the Optional rules settings). A rule stays registered when switched off and is unavailable
  * (its `available` reads the setting, so a change applies at once); a module can unregister one, or register its own
  * under another id. The call sites ask services, never the setting.
@@ -11,16 +11,15 @@ import { providers } from "../module/api/services.js";
  *     settings: [{ key: "nearbyFoe", type: "number", label, value }] }]
  *   MidiQOL.optionalRules.set("nearbyFoe", "nearbyFoe", 5)
  *
- * A rule declares its settings (RuleSettingSpec), so a configuration panel can be drawn from the rules (M17).
+ * A rule declares its settings (RuleSettingSpec), so a configuration panel can be drawn from the rules.
  */
 
 type OptionalRules = typeof configSettings.optionalRules;
 export type RuleSetting = keyof OptionalRules;
 
 /**
- * A setting a rule declares, so a configuration panel can be drawn from the rules alone (M17's panel; the Optional rules
- * tab meanwhile). midi's rules keep their values in ConfigSettings.optionalRules (`key` its key there); a module's rule
- * supplies `get` and `set` for its own storage.
+ * A setting a rule declares. midi's rules keep their values in ConfigSettings.optionalRules (`key` its key there); a
+ * module's rule supplies `get` and `set` for its own storage.
  */
 export interface RuleSettingSpec {
   key: string;

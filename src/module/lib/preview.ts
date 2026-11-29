@@ -12,7 +12,7 @@ import { previewFlow } from "../steps/api.js";
 import { attackBonusSources, labelD20Parts, type BonusSource } from "./rollParts.js";
 
 /*
- * M16: what a use would do, before it is made (MidiQOL.preview): range, cover and AC, advantage and its sources, the
+ * What a use would do, before it is made (MidiQOL.preview): range, cover and AC, advantage and its sources, the
  * attack's make-up, the save's DC, the cost and what blocks it, the steps it would run. Nothing is rolled or written.
  * The rules are asked as for the use, through a stand-in workflow per target (a DummyWorkflow with no card, so it
  * stores nothing), filled the way a use fills it: sight (setupCanSeeSense), long range (the range check), flanking and

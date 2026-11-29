@@ -6,7 +6,7 @@ import { outcomes, type TargetOutcome } from "./outcomes.js";
 import { useTrace, type UseTrace } from "./useTrace.js";
 
 /*
- * The author test kit (M23 d): "use this with these dice, give me the outcome". A real use (documents change as in
+ * The author test kit: "use this with these dice, give me the outcome". A real use (documents change as in
  * play): its targets given, nothing consumed, no dialogs, every roll made at once with the dice given; the outcome per
  * target and the use's trace. Dice another client rolls (a player's requested save) are that client's.
  */

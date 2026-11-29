@@ -7,14 +7,13 @@ import { i18nFormat } from "../../../midi-qol.js";
 /*
  * Reacting to a spell being cast (Counterspell):
  * - after the preamble of a spell's casting (its slot spent, nothing rolled; lib/useCause.ts isCasting: not a leap, a
- *   chain's arc, an effect's tick or an area's turn use), the reaction step "reactioncast" asks the creatures with a
- *   reaction for creatures within its reach (its condition reads `reaction === "isCast"`; `source` and `target`
- *   are the caster) within that activity's reach of the caster (lib/reactionReach.ts, as for every trigger), the caster as its
- *   target; the reaction's use knows the use it answers (as every reaction's: doReactions sets
- *   workflowOptions.reactionTrigger, triggeringWorkflowId and triggeringUserId);
- * - `{ fails: "triggering" | "use" }`: that use (or, with "use", the event's own use) fails: it goes no further (no
- *   attack, save, damage or effects), its card kept and marked with why, and what dnd5e consumed for it handed back
- *   (Workflow#fail; the rules: "the slot isn't expended"; the action used to cast it stays spent). Run where that use runs: asked of its user's client when it isn't here.
+ *   chain's arc, an effect's tick or an area's turn use), the reaction step "reactioncast" asks the creatures with an
+ *   isCast reaction (`source` and `target` are the caster) whose activity reaches the caster (lib/reactionReach.ts),
+ *   the caster as its target; doReactions sets workflowOptions.reactionTrigger, triggeringWorkflowId and
+ *   triggeringUserId on the reaction's use;
+ * - `{ fails: "triggering" | "use" }`: that use (or, with "use", the event's own use) fails: no attack, save, damage
+ *   or effects, its card kept and marked with why, and what dnd5e consumed handed back (Workflow#fail; "the slot
+ *   isn't expended"; the action stays spent). Runs where that use runs: asked of its user's client when not here.
  * - `{ fails: "triggering" | "use", for: "targets" | "self" | [...] }`: that use has no effect on those creatures
  *   (the entry's own use's targets, or its holder): they are dropped from its targets (Workflow#redirect) and its card
  *   says so (Protective Field: the attack or area that triggered it does nothing to those in the field).

@@ -4,11 +4,7 @@ export declare function grappledBy(token: TokenDocument.Implementation): TokenDo
 export declare function grappleDC(actor: Actor.Implementation): number;
 /** Ends the creature's grapple on it (its Grappled; the grappler's Grappling goes with it) */
 export declare function endGrapple(actor: Actor.Implementation): Promise<void>;
-/**
- * The extra feet each foot of dragging costs the creature: flags.midi-qol.movement.dragCost, 1 by default (2024 rules), a number
- * features change with an ordinary effect change (override 0: no extra cost; the Grappler feat's Fast Wrestler, a
- * monk's feature). Never below 0.
- */
+/** Extra feet per foot of dragging: flags.midi-qol.movement.dragCost, default 1, never below 0 (override 0: Fast Wrestler) */
 export declare function dragCostOf(actor: Actor.Implementation | null | undefined): number;
 /** The creatures whose drag costs the grappler extra: those it grapples, unless Tiny or two sizes smaller */
 export declare function costlyDrags(token: TokenDocument.Implementation): TokenDocument.Implementation[];

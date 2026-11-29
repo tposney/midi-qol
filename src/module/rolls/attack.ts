@@ -20,15 +20,11 @@ import { Workflow } from "../Workflow.js";
 import { isRollOf } from "./common.js";
 
 /*
- * midi's attack roll (M13): a libWrapper MIXED wrap (attacking again after the use, a blocked roll: no dnd5e roll) on
- * dnd5e's AttackActivity#rollAttack around dnd5e's roll, in place
- * of the methods graft.ts installed; Attack's own getters are installed on dnd5e's Attack class (installAttackRolls).
- * dnd5e 6.1's roll hooks are synchronous, so the async work (reactions, isPreAttacked macros, the pre-attack hooks and
- * macros, ammunition confirmation, bonuses, Dice So Nice, resuming the workflow) stays in the wrap. The per-roll hook
- * listeners are registered when the roll starts so they run after other modules' (cover modules adjust AC first) and
- * are guarded by the roll's subject.
+ * MIXED wrap on AttackActivity#rollAttack: attacking again after the use and a blocked roll make no dnd5e roll.
+ * dnd5e 6.1's roll hooks are synchronous, so the async work stays in the wrap. The per-roll hook listeners are
+ * registered when the roll starts, so they run after other modules' (cover modules adjust AC first), and are guarded
+ * by the roll's subject.
  */
-
 
 /** The Attack activity properties these functions read (midi's schema fields and its Attack getters, below) */
 interface AttackActivityLike extends Activity {
@@ -251,14 +247,12 @@ async function midiRollAttack(activity: AttackActivityLike, wrapped: RollAttack,
     if (debugEnabled > 0) warn("rollAttack | Called", config, dialog, message);
     if (workflow) workflow.rollOptions.rollToggle = heldKeys(config.event).toggle;
 
-    // No workflow: dnd5e's roll
     if (!await configureAttackRoll(activity, config)) return await wrapped(config, dialog, message) ?? [];
     if (!workflow || workflow.aborted) return [];
     if (configSettings.allowUseMacro && workflow.workflowOptions.noOnUseMacro !== true) {
       await workflow.callMacros(workflow.item, workflow.onUseMacros?.getMacros("preAttackRoll"), "OnUse", "preAttackRoll");
       if (workflow.ammunition) await workflow.callMacros(workflow.ammunition, workflow.ammunitionOnUseMacros?.getMacros("preAttackRoll"), "OnUse", "preAttackRoll");
     }
-    // Ensure config.event is set for dnd5e key handling
     config.event ??= workflow.rollOptions.event;
 
     let requiresAmmoConfirmation = false;
@@ -276,16 +270,14 @@ async function midiRollAttack(activity: AttackActivityLike, wrapped: RollAttack,
     // The caller's dialog setting is not used for attacks
     dialog.configure = decideRollDialog({ force: forceRollDialog, toggle: !!workflow.rollOptions?.rollToggle,
       fastForward: isAutoFastForward("attack", { workflow }) });
-    // Ammo confirmation always requires dialog
     if (requiresAmmoConfirmation) dialog.configure = true;
 
-    // A caller can name the attack mode up front - automation and macros have no user to ask.
-    // dnd5e validates it against the item's own attackModes and falls back to the first one, so
-    // an unrecognised mode degrades to a normal attack rather than reinstating the prompt.
+    // A caller (automation, a macro) can name the attack mode. dnd5e falls back to the item's first mode for an
+    // unknown one, so it becomes a normal attack rather than a prompt.
     const suppliedAttackMode = config.midiOptions?.workflowOptions?.attackMode;
     if (suppliedAttackMode) config.attackMode = suppliedAttackMode;
 
-    // Thrown weapons normally require dialog to choose attack mode, but respect forceRollDialog="never"
+    // Thrown weapons need the dialog to choose the attack mode, unless forceRollDialog is "never"
     // @ts-expect-error no dnd5e-types
     if (activity.item?.system.properties.has("thr") && forceRollDialog !== "never" && !suppliedAttackMode) dialog.configure = true;
 
@@ -296,7 +288,6 @@ async function midiRollAttack(activity: AttackActivityLike, wrapped: RollAttack,
       if (!isRollOf(rollConfig?.subject, activity)) return true;
       if (workflow.aborted) return false;
       if (configSettings.checkTwoHanded && ["twoHanded", "offhand"].includes(rollConfig.attackMode)) {
-        // check equipment - shield other weapons for equipped status
         // @ts-expect-error no dnd5e-types
         if (activity.actor.system.attributes.ac?.shield > 0) {
           ui.notifications?.warn(i18n("midi-qol.TwoHandedShieldWarning"));
@@ -305,7 +296,6 @@ async function midiRollAttack(activity: AttackActivityLike, wrapped: RollAttack,
         }
       } else if (!rollConfig.attackMode && dialogConfig.options?.attackModeOptions?.length) dialogConfig.configure = true;
 
-      // Apply roll modifiers (auto-fail/success, min/max) for attack rolls
       const actType = activity.actionType;
       const attackModifierFlags: RollModifierFlags = {
         failFlags: ["fail.all"],
@@ -320,8 +310,7 @@ async function midiRollAttack(activity: AttackActivityLike, wrapped: RollAttack,
         computeRollModifiers(activity.actor!, attackModifierFlags, workflow.attackRollModifierTracker, { workflow });
         applyRollModifiers(workflow.attackRollModifierTracker, rollConfig, dialogConfig);
       }
-      // A single target's flanking and granted attack bonuses, labelled in the roll; the reasons go with the roll
-      // for its display (ChatMessageMidi)
+      // A single target's flanking and granted attack bonuses, labelled; the reasons go with the roll for its display
       const { parts: extraParts, modifiers } = workflow.attackRollParts() ?? { parts: [], modifiers: [] };
       for (const roll of rollConfig.rolls ?? []) {
         if (extraParts.length) roll.parts = [...(roll.parts ?? []), ...extraParts];
@@ -334,9 +323,8 @@ async function midiRollAttack(activity: AttackActivityLike, wrapped: RollAttack,
       }
       return true;
     });
-    // dnd5e adds its own parts when it builds each roll (with or without the dialog, and again when the dialog
-    // rebuilds it): label them then, so the roll's display can name every term, with the effects behind the
-    // combined roll bonus
+    // dnd5e adds its parts on every build (with or without the dialog, and on each dialog rebuild): label them here so
+    // the display can name every term and the effects behind the combined roll bonus
     hookIds["dnd5e.postBuildAttackRollConfig"] = Hooks.on("dnd5e.postBuildAttackRollConfig", (process, rollConfig) => {
       const subject = process?.subject as { uuid?: string } | undefined;
       if (subject?.uuid && subject.uuid !== activity.uuid) return;
@@ -363,7 +351,6 @@ async function midiRollAttack(activity: AttackActivityLike, wrapped: RollAttack,
       if (rolls?.length === 0) return false;
       // @ts-expect-error no dnd5e-types
       if (configSettings.checkTwoHanded && ["twoHanded", "offhand"].includes(rolls?.[0]?.options?.attackMode)) {
-        // check equipment - shield other weapons for equipped status
         // @ts-expect-error no dnd5e-types
         if (activity.actor.system.attributes.ac?.shield > 0) {
           ui.notifications?.warn(i18n("midi-qol.TwoHandedShieldWarning"));
@@ -388,21 +375,20 @@ async function midiRollAttack(activity: AttackActivityLike, wrapped: RollAttack,
       }
       return true;
     });
-    // Capture target descriptors last, after all other modules have had a chance to modify AC (e.g. cover)
+    // Last, after other modules (cover) have changed AC
     hookIds["dnd5e.postRollConfiguration"] = Hooks.on("dnd5e.postRollConfiguration", (_rolls, rollConfig, _dialog, messageConfig) => {
       if (!isRollOf(rollConfig?.subject, activity) || !isAttackRoll(rollConfig)) return true;
       const targetDescriptors = foundry.utils.getProperty(messageConfig, "data.system.targets") as DND5ETargetDescriptor[] | undefined;
-      // Don't mutate td.ac — it's a shared reference with the chat message data.
-      // null AC (coverTotal) is handled downstream in checkHits() as auto-miss.
+      // td.ac is shared with the chat message data: don't change it. A null AC (total cover) is a miss in checkHits.
       if (targetDescriptors) workflow.targetDescriptors = targetDescriptors;
     });
-    // Active defence resolves by triggering saving throws and returns early
-    if (workflow.useActiveDefence) message.create = false; // go through the roll process but don't show the attack roll.
+    // Active defence resolves by saving throws: roll, but don't show the attack roll
+    if (workflow.useActiveDefence) message.create = false;
 
     message.create ??= config.midiOptions.chatMessage;
     // A mode the caller named (workflowOptions.attackMode or versatile, config.attackMode)
     const callerAttackMode = config.attackMode;
-    // dnd5e's last used mode for this activity, else the activity's own; an off-hand activity stays off-hand (14.6.15)
+    // dnd5e's last used mode for this activity, else the activity's own; an off-hand activity stays off-hand
     const lastAttackMode: string | undefined = (activity.item.flags as { dnd5e?: { last?: Record<string, { attackMode?: string }> } }).dnd5e?.last?.[activity.id ?? ""]?.attackMode;
     const keepsLastMode = !activity.attackMode?.endsWith("offhand") || !!lastAttackMode?.endsWith("offhand");
     const usualMode = (keepsLastMode ? lastAttackMode : undefined) ?? activity.attackMode ?? "oneHanded";
@@ -428,8 +414,8 @@ async function midiRollAttack(activity: AttackActivityLike, wrapped: RollAttack,
       else delete last.attackMode;
     }) : undefined;
     setMessageTargets(message, workflow);
-    // rollBonuses' automatic preRoll bonuses join the formula (attackRollParts)
-    // Optional ones: in dnd5e's roll dialog when it shows (M32c), else asked first
+    // Automatic preRoll bonuses join the formula (attackRollParts); optional ones go in dnd5e's dialog when it shows,
+    // else are asked first
     await workflow.collectPreRollBonuses("attack", { inDialog: dialogShown(dialog.configure, config.event) });
     try {
       rolls = await workflow.keepRollMessageFlags(activity, () => wrapped(config, dialog, message));
@@ -458,10 +444,8 @@ async function midiRollAttack(activity: AttackActivityLike, wrapped: RollAttack,
       if (storedData) workflow.ammunition = new Item.implementation(storedData, { parent: activity.actor });
     } else workflow.ammunition = activity.ammunitionItem;
     /*
-     * Resolve from workflow.ammunition, not the live item. When the last piece is spent and the ammunition has
-     * uses.autoDestroy, dnd5e deletes the item during the attack roll — the live lookup is then empty, but
-     * workflow.ammunition has just been rebuilt from the copy stashed on the chat card. Reading the live item here
-     * would drop the ammunition's activity on exactly the shot that used the last piece.
+     * From workflow.ammunition, not the live item: with uses.autoDestroy dnd5e deletes the last piece during the roll,
+     * and workflow.ammunition was rebuilt from the copy kept on the card.
      */
     workflow.ammunitionActivity = activity.ammunitionActivity ?? findAmmunitionActivity(workflow.ammunition);
     if (activity.ammunition) activity.update({ ammunition: activity.ammunitionItem?.id ?? "" });
@@ -470,7 +454,6 @@ async function midiRollAttack(activity: AttackActivityLike, wrapped: RollAttack,
     if (workflow.workflowOptions?.attackRollDSN !== false) await displayDSNForRoll(rolls[0], "attackRollD20", undefined, undefined, workflow.actor);
     await workflow.setAttackRoll(rolls[0]);
     rolls[0] = await workflow.processAttackRollBonusFlags();
-    // Always add attribution to roll for indicator/tooltip display
     addAttribution(rolls[0], workflow.attackAttribution);
     await workflow.setAttackRoll(rolls[0]);
     if (debugEnabled > 0) warn("rollAttack | setAttackRolls completed ", rolls, `workflow is suspended ${workflow.suspended}`);
@@ -513,7 +496,6 @@ async function configureAttackRoll(activity: Activity, config: RollProcessConfig
     return false;
   }
   await workflow.checkAttackAdvantage();
-  // Process keyboard modifiers (ctrl/alt for advantage/disadvantage) after flag processing
   if (await callActivityHooks(activity, "midi-qol.preAttackRollConfig", workflow) === false) {
     console.warn("midi-qol | attack roll blocked by preAttackRollConfig hook");
     return false;
@@ -523,13 +505,12 @@ async function configureAttackRoll(activity: Activity, config: RollProcessConfig
     if (workflow.ammunition) await workflow.callMacros(workflow.ammunition, workflow.ammunitionOnUseMacros?.getMacros("preAttackRollConfig"), "OnUse", "preAttackRollConfig");
   }
 
-  // Set config advantage/disadvantage from tracker (after all hooks/macros have had a chance to modify)
+  // After every hook and macro that may change it
   applyTrackerAdvantage(config, workflow.attackRollModifierTracker);
 
   workflow.attackRollCount += 1;
   if (workflow.attackRollCount > 1) workflow.damageRollCount = 0;
 
-  // create an options object to pass to the roll.
   config.midiOptions = foundry.utils.mergeObject(config.midiOptions, {
     chatMessage: (["TrapWorkflow", "Workflow"].includes(workflow.workflowType)) ? false : config.midiOptions.chatMessage,
     fastForward: workflow.workflowOptions?.fastForwardAttack ?? workflow.rollOptions.fastForwardAttack ?? config.midiOptions.fastForward,
@@ -537,7 +518,7 @@ async function configureAttackRoll(activity: Activity, config: RollProcessConfig
   }, { insertKeys: true, overwrite: true });
   if (workflow.rollOptions.rollToggle) config.midiOptions.fastForward = !config.midiOptions.fastForward;
 
-  // Setup labels for advantage reminder
+  // Labels for Advantage Reminder
   const advantageLabels = Array.from(workflow.advReminderAttackAdvAttribution).filter(s => s.startsWith("ADV:")).map(s => s.replace("ADV:", ""));
   if (advantageLabels.length > 0) foundry.utils.setProperty(config.midiOptions, "dialogOptions.adv-reminder.advantageLabels", advantageLabels);
   const disadvantageLabels = Array.from(workflow.advReminderAttackAdvAttribution).filter(s => s.startsWith("DIS:")).map(s => s.replace("DIS:", ""));
@@ -550,7 +531,7 @@ async function configureAttackRoll(activity: Activity, config: RollProcessConfig
   return true;
 }
 
-/** Attack's own getters (were members of midi's Attack class), installed on dnd5e's Attack class */
+/** midi's getters, installed on dnd5e's Attack class */
 const attackGetters: Record<string, PropertyDescriptor & ThisType<AttackActivityLike>> = {
   actionType: {
     get(this: AttackActivityLike) {
@@ -609,7 +590,7 @@ export function installAttackRolls(): void {
   const attackClass = CONFIG.DND5E.activityTypes.attack?.documentClass as { prototype: object } | undefined;
   if (!attackClass) return;
   for (const [name, descriptor] of Object.entries(attackGetters)) Object.defineProperty(attackClass.prototype, name, { ...descriptor, configurable: true });
-  // Was a static of midi's Attack class (MidiQOL.activityTypes.attack.attackAgain)
+  // Deprecated MidiQOL.activityTypes.attack.attackAgain
   Object.defineProperty(attackClass, "attackAgain", {
     configurable: true, writable: true,
     value: (activity: Activity, workflow: Workflow | undefined, event?: Event) => {
@@ -619,19 +600,12 @@ export function installAttackRolls(): void {
   });
 }
 
-/* The attack roll's advantage and bonus labels (M14: from AttackActivity.ts) */
-
 /**
- * Compute attack advantage/disadvantage from actor flags and target grants flags.
- * This handles the flag-based advantage checks for attacks.
- * Special rules (flanking, invisible, nearby foe, heavy weapons) are handled separately in Workflow.
- *
- * @param actor - The attacking actor
- * @param actionType - The action type (mwak, rwak, msak, rsak, etc.)
- * @param options - MidiOptions including workflow, target info
- * @param abilityId - Optional ability ID for ability-based attack flags (e.g., "str", "dex")
- * @param tracker - Optional existing RollModifierTracker to populate
- * @returns RollModifierTracker with attack advantage attribution
+ * Attack advantage/disadvantage from the attacker's flags and the first target's grants flags. Special rules
+ * (flanking, invisible, nearby foe, heavy weapons) are in Workflow.
+ * @param actionType - mwak, rwak, msak, rsak...
+ * @param abilityId - for ability attack flags (`advantage.attack.str`)
+ * @param tracker - an existing tracker to add to
  */
 export async function computeAttackAdvantage(
   actor: Actor.Implementation,
@@ -642,17 +616,14 @@ export async function computeAttackAdvantage(
 ): Promise<RollModifierTracker> {
   tracker ??= new RollModifierTracker();
 
-  // Spell school for school-specific attack flags
   // @ts-expect-error no dnd5e-types
   const attackSchool: string | undefined = options.item?.system?.school;
 
-  // Define attack advantage flags
   const attackFlags: AdvantageFlags = {
     advantageFlags: [
       "advantage.all",
       "advantage.attack.all",
       `advantage.attack.${actionType}`,
-      // Include ability-based attack flags if abilityId is provided
       ...(abilityId ? [`advantage.attack.${abilityId}`] : []),
       ...(attackSchool ? [`advantage.attack.school.${attackSchool}`] : [])
     ],
@@ -681,7 +652,7 @@ export async function computeAttackAdvantage(
     ...(options.workflow?.activity ? { systemRules: { category: "attack" as const, item: options.workflow.activity.item,
       // @ts-expect-error no dnd5e-types
       rollData: options.workflow.activity.getRollData({ roll: { ability: abilityId, attackMode: options.workflow.attackMode } }) } } : {}),
-    // Target grants flags (checked on target actor)
+    // Checked on the target
     sourceAdvantageFlags: [
       "grants.advantage.all",
       "grants.advantage.attack.all",
@@ -706,7 +677,6 @@ export async function computeAttackAdvantage(
     ]
   };
 
-  // For attacks, the entity that grants advantage/disadvantage is the defender (target)
   const targetToken = options.workflow?.targets?.documents[0];
   const targetActor = targetToken?.actor ?? undefined;
 

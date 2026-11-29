@@ -6,9 +6,8 @@ import { Workflow } from "../Workflow.js";
 import { dialogByProperty } from "./damage.js";
 
 /*
- * midi's formula roll (M13): a libWrapper MIXED wrap (a roll blocked by midi-qol.preFormulaRoll is not made) on dnd5e's
- * UtilityActivity#rollFormula, in place of the method
- * graft.ts installed. Without a workflow it is dnd5e's roll (it used to log an error and not roll).
+ * MIXED wrap on UtilityActivity#rollFormula: a roll blocked by midi-qol.preFormulaRoll is not made. Without a workflow
+ * it is dnd5e's roll.
  */
 
 type RollFormula = (config?: RollProcessConfig, dialog?: RollDialogConfig, message?: RollMessageConfig) => Promise<Roll[] | undefined>;
@@ -32,7 +31,7 @@ async function rollFormulaWrapper(this: Activity, wrapped: RollFormula, config: 
     return;
   }
   const keys = heldKeys(config.event);
-  // A held key shows the dialog unless Force damage dialog is "never" (as for damage; it used to test "always")
+  // A held key shows the dialog unless Force damage dialog is "never", as for damage
   if (keys.normal || keys.advantage || keys.disadvantage) dialog.configure = this.midiProperties?.forceDamageDialog !== "never";
   else if (dialog.configure === undefined) dialog.configure = dialogByProperty(this, config);
   if (workflow.rollOptions?.rollToggle) dialog.configure = !dialog.configure;

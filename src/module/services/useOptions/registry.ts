@@ -3,8 +3,8 @@ import type { Activity, ActivityUseConfiguration } from "../../../globals.js";
 import type { Workflow } from "../../Workflow.js";
 
 /*
- * M27: use options. Choices a player makes as a use starts (Metamagic on a spell; later Heavy Weapon Mastery, a weapon's
- * mastery, a manoeuvre chosen before the attack), each changing this use only and paying its own cost. A provider says
+ * Use options: choices a player makes as a use starts (Metamagic on a spell, a weapon's mastery, a manoeuvre chosen
+ * before the attack), each changing this use only and paying its own cost. A provider says
  * what it offers a use; midi asks before dnd5e's use (offers can be async), shows them as a section of dnd5e's usage
  * dialog (or a small prompt when no dialog is shown), and applies the chosen ones after the dialog, on the use's own
  * copy, before the bonus action and reaction checks and before anything is consumed. A provider's apply pays its cost

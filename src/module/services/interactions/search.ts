@@ -5,10 +5,8 @@ import { endHide, hiddenDC, hidingCondition, DEFAULT_DC as HIDE_DC } from "../..
 import { reachReason, type InteractionContext, type InteractionTarget, type InteractionTargetKind } from "./registry.js";
 
 /*
- * M9 stage 1 (plan ~/Documents/midi-next-M9-world-interactions-plan-2026-11-29.md, 3c): Search. One check finds what
- * the searcher can reach under Search's rule (its range and sight row on the Interactions tab: darkness and walls hide
- * a place as they hide a creature) among everything the `searchables` contributors offer: midi's hidden creatures and
- * door traps, a module's traps, hidden objects, containers.
+ * Search. One check finds what the searcher can reach under Search's rule (range and sight: darkness and walls hide a
+ * place as they hide a creature) among everything the `searchables` contributors offer.
  *   MidiQOL.services.register("searchables", "my-module.traps", { candidates: searcher => [...] });
  * The 2024 Search is a Wisdom check: Insight, Medicine, Perception or Survival, the searcher's choice. A candidate says
  * which of them can find it (default Perception) and its DC; found when the total meets the DC with one of its skills.
@@ -107,8 +105,6 @@ export async function runSearch(context: InteractionContext): Promise<false | un
   }
   return undefined;
 }
-
-/* midi's contributors */
 
 /** Hiding enemies (dnd5e's Hiding status): found, they stop hiding */
 const hiddenCreatures: SearchablesContributor = {

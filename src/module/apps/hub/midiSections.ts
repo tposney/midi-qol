@@ -27,7 +27,7 @@ import { useOrPrime } from "../../services/clickToAttack/service.js";
 import type { Activity } from "../../../globals.js";
 
 /*
- * M27: midi's own hub sections. Left: the creature's state and its economy. Centre: its bar (the user's own, else the
+ * midi's own hub sections. Left: the creature's state and its economy. Centre: its bar (the user's own, else the
  * sheet's favourites and its attacks), the tabs of everything else, and an NPC's Multiattack. Right: what's waiting
  * (requests, readied uses, the GM's holds, legendary and lair offers) and the turn (End turn, with what's unused).
  * Cost marks: one shape and colour per cost, on the pips and on every button that spends it.
@@ -75,10 +75,10 @@ const isAttack = (cell: ActivityCell) => cell.type === "attack";
 /** A bar or tab entry: an item (one button; its choices) or one activity */
 interface Entry { uuid: string, item: boolean, cells: ActivityCell[] }
 
-/** What the hub offers: what midi's chooser lists (no module-hidden activity), no unprepared spell, no after-cast
- * activity (those are in the Active group while their spell runs) */
 /** A metamagic option's feature: chosen when a spell is cast (an entry offered at casting), not a use of its own */
 const isMetamagic = (cell: ActivityCell) => isCastingOption(itemOf(cell));
+/** What the hub offers: what midi's chooser lists (no module-hidden activity), no unprepared spell, no after-cast
+ * activity (those are in the Active group while their spell runs) */
 const offered = (model: TurnModel) => model.activities.filter(c => !c.hidden && !c.unprepared && !c.afterCast && !isMetamagic(c) && !isMultiattackItem(itemOf(c) as Item.Implementation));
 
 /** A running spell's after-cast activity (Spiritual Weapon's attack, Flaming Sphere's Ram) */
@@ -346,10 +346,6 @@ function spellsHtml(ctx: HubContext): string {
   }).join("");
 }
 
-/** The drawer: a tab's contents or a cost filter's (everything with that cost, a row per category), above the bar */
-/** The hands (M27): the active set's main hand (its attack; empty, the unarmed strike) and off hand (its attack, a
- * shield, or taken by a two-handed weapon), each a drop target with a clear button; the other sets small, a click
- * switches (the object interaction in combat), right-click removes one; + adds a set */
 /**
  * A creature with Multiattack: its button at the start of the bar, left of the weapon sets (the hub keeps its layout);
  * while one is running, how many attacks are left and the attacks allowed now, beside it
@@ -366,6 +362,9 @@ function multiattackHtml({ actor, model }: HubContext): string {
     data-tooltip-html="${escape(tip)}" data-tooltip-direction="UP" aria-label="${escape(own.itemName)}"><i class="fa-solid fa-burst"></i>${run?.attacksLeft ? `<span class="midi-hub-multi-left">${run.attacksLeft}</span>` : ""}</button>${run && !run.complete ? allowed.map(c => useButton(c)).join("") : ""}</span>`;
 }
 
+/** The hands: the active set's main hand (its attack; empty, the unarmed strike) and off hand (its attack, a
+ * shield, or taken by a two-handed weapon), each a drop target with a clear button; the other sets small, a click
+ * switches (the object interaction in combat), right-click removes one; + adds a set */
 function handsHtml(ctx: HubContext): string {
   const actor = ctx.actor;
   const hands = handsOf(actor);
@@ -421,6 +420,7 @@ function handsHtml(ctx: HubContext): string {
     ${slot(MAIN, mainBody, !!main, main)}${slot(OFF, offBody, !!off && !blocked, off)}<span class="midi-hub-hand-sets">${others}${add}</span></span>`;
 }
 
+/** The drawer: a tab's contents or a cost filter's (everything with that cost, a row per category), above the bar */
 function drawerHtml(ctx: HubContext): string {
   let title = "";
   let body = "";

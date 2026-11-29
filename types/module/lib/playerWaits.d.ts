@@ -2,8 +2,8 @@
  * Waits on players: a save, check, reaction or bonus a workflow is waiting for a player to answer. The client running
  * the workflow (the holder) keeps each wait and how to settle it; the GMs are told about it and show it in the player
  * list (playerWaitsUI.ts), where a GM can answer for the player. Players are told only who is waiting on what kind of
- * prompt: their own waits always (their badge brings their prompts forward), everyone's with playerWaitShowPlayers. The first answer wins: the player's, the GM's or the
- * timeout's. Other modules use the same API (MidiQOL.playerWaits) for their own prompts.
+ * prompt: their own waits always, everyone's with playerWaitShowPlayers. The first answer wins: the player's, the GM's
+ * or the timeout's. Other modules use the same API (MidiQOL.playerWaits) for their own prompts.
  */
 /** midi's own kinds; other modules may use their own. */
 export type WaitKind = "save" | "check" | "defence" | "reaction" | "bonus" | "contest" | (string & {});
@@ -37,7 +37,7 @@ export interface WaitSpec<T> {
     keepDialogs?: boolean;
     /** What began the wait (a workflow): its waits end with it (endPlayerWaitsOwnedBy). */
     owner?: object;
-    /** M32e: the use's card it waits for (default: the owner's itemCardUuid) */
+    /** The use's card it waits for (default: the owner's itemCardUuid). */
     cardUuid?: string;
 }
 export interface WaitInfo {
@@ -56,7 +56,7 @@ export interface WaitInfo {
     /** The player disconnected while it was pending: it waits for the GM. */
     offline: boolean;
     source?: string;
-    /** M32e: the use's card it waits for (its "waiting for" line) */
+    /** The use's card it waits for (its "waiting for" line). */
     cardUuid?: string;
     /** The choice the player's own prompt defaults to (a roll dialog's default button), shown first to the GM */
     defaultChoice?: WaitChoice;

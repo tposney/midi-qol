@@ -92,13 +92,13 @@ function sharedFields(): Fields {
       }), { initial: [] }),
     }),
     isOverTimeFlag: new BooleanField({ name: "isOverTimeFlag", initial: false }),
-    // The activity's changes to its use's steps (steps/api.ts, the activity layer), as data; left out unless set
+    // The activity's changes to its use's steps (steps/api.ts), as data; left out unless set
     midiSteps: new ArrayField(new ObjectField(), { required: false, initial: undefined }),
-    // The activity's choices (M28, lib/choices.ts), asked in the Choices step; left out unless set
+    // The activity's choices (lib/choices.ts), asked in the Choices step; left out unless set
     midiChoices: new ArrayField(new ObjectField(), { required: false, initial: undefined }),
-    // The activity's entries (M15, lib/entries): what it does at events, as data; left out unless set
+    // The activity's entries (lib/entries): what it does at events, as data; left out unless set
     midiEntries: new ArrayField(new ObjectField(), { required: false, initial: undefined }),
-    // The activity's random table (M28, lib/tables.ts), rolled in the RollTable step; left out unless set
+    // The activity's random table (lib/tables.ts), rolled in the RollTable step; left out unless set
     midiTable: new ObjectField({ required: false, initial: undefined }),
     overTimeProperties: new SchemaField({
       // `default` is not a field option, so no initial value: unset reads as "start" (kept as stored data has it)
@@ -282,22 +282,18 @@ export class MidiConditionField extends globalThis.dnd5e.dataModels.fields.Formu
     });
   }
 
-  /**
-   * Override _toInput to wrap the text input with a condition editor button.
-   * The button opens the ConditionEditor which provides autocomplete for condition expressions.
-   */
+  /** The text input with a button opening the ConditionEditor (autocomplete for conditions). */
   _toInput(config: any): HTMLElement {
     // A plain text input: Foundry 14 draws formula fields with its dice Formula Editor (the λ button), not for conditions
     const input = foundry.applications.fields.createTextInput(config) as HTMLInputElement;
 
     if (!configSettings.conditionEditorEnabled) return input;
 
-    // Create wrapper container
     const wrapper = document.createElement("div");
     wrapper.classList.add("midi-condition-field-wrapper");
     wrapper.appendChild(input);
 
-    // Create editor button using data-action pattern (event listeners don't survive Handlebars outerHTML serialization)
+    // data-action, not a listener: listeners don't survive Handlebars outerHTML serialization
     const fieldName = config.name ?? this.name;
     const fieldLabel = this.label ?? config.name ?? this.name;
     const button = document.createElement("button");

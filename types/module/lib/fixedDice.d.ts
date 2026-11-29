@@ -1,6 +1,6 @@
 /** "min" / "average" / "max", or a position in the die's range: 0 the lowest face, 1 the highest */
 export type DicePosition = "min" | "average" | "max" | number;
-/** Faces per die size, in the order rolled (M23 test kit): `{ faces: { d20: [17, 4] }, rest: "average" }` */
+/** Faces per die size, in the order rolled:`{ faces: { d20: [17, 4] }, rest: "average" }` */
 export interface DiceScript {
     /** A face, or faces in the order rolled; past the last face the die follows `rest` */
     faces: Partial<Record<`d${number}`, number | number[]>>;

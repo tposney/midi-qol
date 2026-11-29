@@ -573,15 +573,6 @@ export declare function sentences(ed: EditorState): {
         }[] | undefined;
     }[];
 }[];
-/**
- * Other automation on a home's document (entryAutomations) that isn't a step of using the item: auras, combat, rests.
- * A macro run during a use is drawn in each activity's card instead (an item without activities keeps it here).
- */
-/**
- * The item by how each behaviour starts (lib/entries/behaviour.ts): uses with what is added at their steps and the
- * activities they launch nested in them, reactions, triggers, roll bonuses, effects. Each row is its home's own
- * sentence (its chips edit it as ever), placed by the model. Undefined for a document that isn't an item's.
- */
 /** The sentence view's rows, built once: the item placed by its behaviour model, or (no item) each home's list */
 export declare function viewContext(ed: EditorState): {
     sentences: {
@@ -1265,6 +1256,11 @@ export type BlockContext = Record<string, unknown> & {
         stepsAfter?: RowContext[];
     };
 };
+/**
+ * The item by how each behaviour starts (lib/entries/behaviour.ts): uses with what is added at their steps and the
+ * activities they launch nested in them, reactions, triggers, roll bonuses, effects. Each row is its home's own
+ * sentence, placed by the model. Undefined for a document that isn't an item's.
+ */
 export declare function behaviourContext(ed: EditorState, homes: ReturnType<typeof sentences>): {
     resources: string | undefined;
     changed: {
@@ -1368,6 +1364,10 @@ export declare function behaviourContext(ed: EditorState, homes: ReturnType<type
 } | undefined;
 /** The item's pools on one line: its uses, how they come back, what spends them, and what its rows spend of other pools */
 export declare function resourcesLine(ed: EditorState): string | undefined;
+/**
+ * Other automation on a home's document (entryAutomations) that isn't a step of using the item: auras, combat, rests.
+ * A macro run during a use is drawn in each activity's card instead (an item without activities keeps it here).
+ */
 export declare function automations(ed: EditorState, h: Home): {
     title: string;
     source: string;
@@ -1400,7 +1400,7 @@ export declare function cardMacros(ed: EditorState, h: Home): {
     code?: string;
 }[];
 /**
- * M32d step 3: an effect's OverTime and ActivityOverTime changes as the entries midi reads them as (read only: their
- * values are worked out against the bearer as they are read, so a saved copy would fix them; conversion is M24's)
+ * An effect's OverTime and ActivityOverTime changes as the entries midi reads them as. Read only: their values are
+ * worked out against the bearer as they are read, so a saved copy would fix them.
  */
 export declare function overtimeShown(ed: EditorState): string | undefined;

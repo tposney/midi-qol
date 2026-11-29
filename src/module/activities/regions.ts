@@ -11,16 +11,14 @@ import { sideBand, type BarrierSide, type ShapeFacts } from "../lib/barrierGeome
 import { activityTargetCondition } from "../lib/targetFilter.js";
 
 /*
- * An activity's regions: the emanation it places around its user, and the behaviours (rules, light, attachment) it gives a region.
- * (M14: from MidiActivityMixin.ts, midi's activity class layer until then.)
+ * An activity's regions: the emanation it places around its user, and the behaviours (rules, light, attachment) it
+ * gives a region.
  */
 
 /**
- * Apply optional region update + region behavior creation. GMs run locally; non-GMs send
- * a single batched socket call. We gate on isGM because RegionDocument#canUserModify can
- * report "update" permission for the player who just placed the template (Foundry grants
- * owner perms to the creator), but creating embedded RegionBehaviors requires scene-level
- * write which only GMs have — checking update perms gives a false positive there.
+ * Applies an optional region update and creates region behaviours: locally for a GM, else in one socket call. Gated on
+ * isGM, not canUserModify: the player who placed the template owns the region, but creating embedded RegionBehaviors
+ * needs scene write, which only GMs have.
  */
 export async function writeRegion(
   regionDoc: any,
@@ -43,8 +41,6 @@ export async function writeRegion(
   });
 }
 
-// Region update deferred from placeEmanationTemplate, consumed by
-// attachRegionActivityBehavior later in the same use flow (same activity clone)
 export async function resolveAttachTokenId(activity: MidiActivity, workflow: Workflow | undefined, mode: "caster" | "target"): Promise<string | undefined> {
   if (mode === "caster") return (workflow?.token ?? tokenOf(tokenFor(activity.actor)))?.document.id ?? undefined;
   const fromWorkflow = workflow?.targets.tokens ?? [];
@@ -105,16 +101,14 @@ export async function placeEmanationTemplate(activity: MidiActivity, workflow: W
 
       if (regionDoc) {
         const regionUpdate: Record<string, any> = {};
-        // Token attachment is resolved in attachRegionActivityBehavior, which runs
-        // after template targeting so attachToken "target" sees the template targets.
-        // Apply configured region visibility (default ALWAYS from compat shim)
+        // Token attachment is resolved in attachRegionActivityBehavior, after template targeting, so attachToken
+        // "target" sees the template's targets
         const rbConfig = activity.regionBehavior;
         if (rbConfig?.enabled && rbConfig.regionVisibility !== undefined) {
           regionUpdate.visibility = rbConfig.regionVisibility;
         }
-        // Defer the GM round-trip: attachRegionActivityBehavior runs later in the
-        // same use flow and will batch activity update with behavior creation into one
-        // socket call.
+        // Deferred to attachRegionActivityBehavior (later in the same use, same activity clone), which sends it with
+        // the behaviours in one socket call
         if (Object.keys(regionUpdate).length) {
           activity._pendingRegionUpdate = regionUpdate;
         }
@@ -129,15 +123,6 @@ export async function placeEmanationTemplate(activity: MidiActivity, workflow: W
   }
 }
 
-/**
- * Attach a MidiRegionActivityBehaviorType to a RegionDocument.
- * If `regionBehavior.enabled` is set on activity activity, uses the stored config.
- * Otherwise falls back to auto-deriving from the overtime sibling activity.
- * @param regionDoc The Region to attach the behavior to
- * @param workflow The current workflow
- * @param overTimeActivity The activity with isOverTimeFlag (may differ from `activity` if `activity` is the Cast activity)
- * @param castLevel The spell level from the usage message (set by dnd5e's _prepareUsageScaling before _usageChatContext)
- */
 /**
  * The damage type a region's uses roll a part with several types as (dnd5e's Spirit Guardians: necrotic or radiant):
  * the cast's own choice of one, else the caster's answer, asked once as the region is made. None: the uses ask.
@@ -203,10 +188,15 @@ async function chooseBarrierSide(activity: MidiActivity, regionDoc: RegionDocume
   }
 }
 
+/**
+ * Gives a region midi's behaviours: from the activity's `regionBehavior` when enabled, else derived from the overtime
+ * activity.
+ * @param overTimeActivity The activity with isOverTimeFlag (not `activity` when that is the Cast activity)
+ * @param castLevel The spell level from the usage message (set by dnd5e's _prepareUsageScaling)
+ */
 export async function attachRegionActivityBehavior(activity: MidiActivity, regionDoc: RegionDocument.Implementation, workflow: Workflow, overTimeActivity: any, castLevel?: number) {
   const rbConfig = activity.regionBehavior;
-  // Collect behaviors to attach and any region update; writeRegion() batches them
-  // into a single GM round-trip (or runs locally if the user has permission).
+  // writeRegion() sends the behaviours and region update in one GM round-trip
   const behaviors: any[] = [];
   let regionUpdate: any | undefined;
   // A cast that rolls against the creatures in the area has dealt with those already inside.
@@ -227,8 +217,7 @@ export async function attachRegionActivityBehavior(activity: MidiActivity, regio
     });
   };
 
-  // If explicitly configured on activity activity, use stored config
-  // Convert portable IDs/identifiers from the activity schema to full UUIDs for the behavior type
+  // The stored config's ids/identifiers become UUIDs for the behaviour type.
   // The cast's target condition holds for the creatures its rules affect later; target.chosen: those it was given
   const targetCondition = activityTargetCondition(activity);
   const chosenUuids = targetCondition ? (workflow?.preSelectedTargets?.documents ?? []).map(document => document.uuid).filter((uuid): uuid is string => !!uuid) : [];
@@ -286,17 +275,16 @@ export async function attachRegionActivityBehavior(activity: MidiActivity, regio
       },
     });
 
-    // Set region restriction if a wall restriction type is selected
     if (rbConfig.wallRestriction && rbConfig.wallRestriction !== "none") {
       regionUpdate = { restriction: { enabled: true, type: rbConfig.wallRestriction, priority: 0 } };
     }
   } else if (overTimeActivity) {
-    // Fallback: auto-derive from overtime activity (existing logic, kept for backward compat)
+    // Derived from the overtime activity
     const overTimeProps = overTimeActivity.overTimeProperties;
     const triggerTurnStart = overTimeProps?.turnChoice === "start";
     const triggerTurnEnd = overTimeProps?.turnChoice === "end";
 
-    // Collect dontApply effect UUIDs from the item — these are entry/exit effects
+    // The item's dontApply effects are the entry/exit effects
     const effectUuids: string[] = [];
     for (const effect of activity.item?.effects ?? []) {
       if (!effect?.id) continue;
@@ -329,7 +317,6 @@ export async function attachRegionActivityBehavior(activity: MidiActivity, regio
     });
   }
 
-  // Attach light behavior if configured on activity activity
   const lightConfig = activity.regionLight;
   if (lightConfig?.enabled && (lightConfig.dim > 0 || lightConfig.bright > 0)) {
     behaviors.push({
@@ -381,17 +368,15 @@ export async function attachRegionActivityBehavior(activity: MidiActivity, regio
     regionUpdate = { ...(regionUpdate ?? {}), visibility };
   }
 
-  // Merge in any update deferred from placeEmanationTemplate (attachment / visibility)
+  // The update deferred by placeEmanationTemplate
   const pendingUpdate = activity._pendingRegionUpdate;
   if (pendingUpdate) {
     regionUpdate = { ...pendingUpdate, ...(regionUpdate ?? {}) };
     delete activity._pendingRegionUpdate;
   }
 
-  // Resolve token attachment for all template types. "default" preserves the
-  // pre-attachToken behavior: auto-placed emanations follow the caster, all other
-  // templates are stationary. Attachment configures the region itself, so it
-  // applies regardless of regionBehavior.enabled (which only gates the behavior rules).
+  // "default": auto-placed emanations follow the caster, other templates are stationary. Attachment is the region's
+  // own, so regionBehavior.enabled (which gates only the rules) doesn't apply
   const attachMode = activity.regionBehavior?.attachToken ?? "default";
   const effectiveAttachMode = attachMode === "default"
     ? (activityHasAutoPlaceTemplate(activity) ? "caster" : undefined)

@@ -131,30 +131,30 @@ export class ConfigSettings {
   enforceBonusActions = "none";
   /** The action already used this turn: as Enforce reactions (displayOnly: tracked, nothing asked) */
   enforceActions = "displayOnly";
-  /** M6: the movement budget: not checked, shown, a warning past it, or a move past it refused (the GM's moves never) */
+  /** The movement budget: not checked, shown, a warning past it, or a move past it refused (the GM's moves never) */
   enforceMovement = "displayOnly";
-  /** M6c: a creature leaving a hostile's reach offers the hostile an opportunity attack (the move split there) */
+  /** A creature leaving a hostile's reach offers the hostile an opportunity attack (the move split there) */
   opportunityAttacks = "none";
-  /** M6d: which provider pushes and pulls: auto (CAT's when CAT is active, else midi's), midi-qol, cat */
+  /** Which provider pushes and pulls: auto (CAT's when CAT is active, else midi's), midi-qol, cat */
   forcedMovementProvider = "auto";
-  /** M6: standing up from prone costs half the creature's speed in combat (combat) or nothing (none) */
+  /** Standing up from prone costs half the creature's speed in combat (combat) or nothing (none) */
   proneStanding = "combat";
-  /** M8: interactions (Hide, Search, Stabilize, Help, Grapple / Shove) on the Token HUD and to macros */
+  /** Interactions (Hide, Search, Stabilize, Help, Grapple / Shove) on the Token HUD and to macros */
   interactions = true;
-  /** M8: doors and the free object interaction (a fourth economy kind); off by default */
+  /** Doors and the free object interaction (a fourth economy kind) */
   objectInteractions = false;
-  // M21: Combat tab: creatures' Multiattack run (midi's provider), and its run sheet
+  // Creatures' Multiattack run (midi's provider), and its run sheet
   multiattack = true;
   multiattackRunSheet = true;
-  // M21 stage 2: legendary and lair actions offered to the GM; Legendary Resistance as a roll bonus (ask, auto, off)
+  // Legendary and lair actions offered to the GM; Legendary Resistance as a roll bonus (ask, auto, off)
   legendaryActions = true;
   lairActions = true;
   legendaryResistance = "ask";
-  /** M8: who makes grapples: auto (CAT's when CAT is active), midi-qol, cat */
+  /** Who makes grapples: auto (CAT's when CAT is active), midi-qol, cat */
   grappleProvider = "auto";
-  /** M7b: the table's HUD per role (a player's "Table default"): a registered HUD's id, foundry (combat: the hotbar), none */
-  /** M7: click to attack (a HUD's primed attack, Alt+click, the Attack interaction); off by default */
+  /** Click to attack (a HUD's primed attack, Alt+click, the Attack interaction) */
   clickToAttack = false;
+  /** The table's HUD per role (a player's "Table default"): a registered HUD's id, foundry (combat: the hotbar), none */
   hudDefaultCombat = "foundry";
   hudDefaultParty = "none";
   hudDefaultTurnOrder = "none";
@@ -291,19 +291,12 @@ export const GATED_RULES_OFF = {
   hiddenAdvantage: "none", invisAdvantage: "none", maxDRValue: false, nearbyAllyRanged: 0, nearbyFoe: 0, optionalCritRule: -1, vitalityItem: ""
 } as const;
 
-/**
- * Reset all midi-qol settings to their default values.
- * This resets ConfigSettings and all game.settings (except tracking/stats settings).
- * @returns Promise that resolves when settings have been saved
- */
+/** Resets ConfigSettings and midi's world settings to their defaults (not PreferredGM, tracking data or sounds). */
 export async function resetConfigSettingsToDefaults(): Promise<void> {
-  // Reset ConfigSettings to defaults
   const defaultSettings = new ConfigSettings();
   await game.settings.set("midi-qol", "ConfigSettings", defaultSettings);
   configSettings = defaultSettings;
 
-  // Reset world-scoped game.settings to defaults
-  // PreferredGM is intentionally not reset - user preference
   await game.settings.set("midi-qol", "showGM", false);
   await game.settings.set("midi-qol", "ForceHideRoll", true);
   await game.settings.set("midi-qol", "DragDropTarget", false);
@@ -313,8 +306,6 @@ export async function resetConfigSettingsToDefaults(): Promise<void> {
   await game.settings.set("midi-qol", "ChatCardUpdates", "milestones");
   await game.settings.set("midi-qol", "Debug", "None");
   await game.settings.set("midi-qol", "UseWeakReferences", false);
-  // last-run-version, instanceId are intentionally not reset - tracking data
-  // MidiSoundSettings is intentionally not reset - separate configuration
 
   Hooks.callAll("midi-qol.ConfigSettingsChanged");
   ui.notifications?.info("midi-qol | Settings reset to defaults");
@@ -357,9 +348,7 @@ export const CheckedAuthorsList = [
 ]
 
 export function collectSettingData() {
-  // Create a copy of configSettings without deprecated properties
   const cleanConfigSettings = { ...configSettings };
-  // Remove deprecated properties that have been migrated
   //@ts-expect-error deprecated property
   delete cleanConfigSettings.displaySaveDC;
 
@@ -462,34 +451,24 @@ function migrateGmRollHiding(cs: any) {
   delete cs.gmHide3dDice;
 }
 
-/**
- * Migrates the deprecated displaySaveDC setting to dnd5e challengeVisibility.
- * Modifies the configSettings object in place, removing the deprecated field.
- * @param configSettingsToMigrate - The configSettings object to migrate (will be modified)
- * @param source - The source of the migration: "startup" for world load, "import" for settings import
- */
+/** Moves the stored displaySaveDC to dnd5e's challengeVisibility (the more restrictive of the two), in place. */
 async function migrateDisplaySaveDC(configSettingsToMigrate: any, source: "startup" | "import" = "startup") {
   const oldMidiDisplaySaveDC = configSettingsToMigrate.displaySaveDC;
   const currentDnd5eVisibility = safeGetGameSetting("dnd5e", "challengeVisibility") as string;
 
-  // Determine most restrictive: if midi was false (hide DC) OR dnd5e is "none", result is "none"
   let newVisibility = currentDnd5eVisibility;
   if (oldMidiDisplaySaveDC === false || currentDnd5eVisibility === "none") {
     newVisibility = "none";
   }
 
-  // Check if we need to change the dnd5e setting
   const needsChange = newVisibility !== currentDnd5eVisibility;
 
-  // Apply the change if needed
   if (needsChange) {
     await game.settings.set("dnd5e", "challengeVisibility", newVisibility);
   }
 
-  // Remove the deprecated field
   delete configSettingsToMigrate.displaySaveDC;
 
-  // Show migration chat message if GM
   if (game.user === game.users?.activeGM) {
     const sourceText = source === "import"
       ? "The imported settings contained"
@@ -521,18 +500,14 @@ export async function importSettingsFromJSON(json) {
   if (typeof json === "string")
     json = JSON.parse(json);
 
-  // Extract modules data before unwrapping TroubleShooter format
-  let savedModules = json.modules;  // Regular export or TroubleShooter top-level
+  let savedModules = json.modules;
   if (json.midiSettings) {
-    // TroubleShooter format — prefer top-level modules (has settings/incompatible augmentation)
-    // but fall back to midiSettings.modules for newer regular exports
+    // A TroubleShooter export: its top-level modules carry settings and incompatibilities
     savedModules = savedModules ?? json.midiSettings.modules;
-    json = json.midiSettings;  // existing unwrap
+    json = json.midiSettings;
   }
-  // Also check unwrapped json.modules for regular settings exports
   savedModules = savedModules ?? json.modules;
 
-  // Handle migration of deprecated displaySaveDC field
   const importedConfigSettings = removeOldValues(json.configSettings);
   if (importedConfigSettings.displaySaveDC !== undefined) {
     await migrateDisplaySaveDC(importedConfigSettings, "import");
@@ -688,7 +663,7 @@ export let fetchParams = () => {
   //@ts-expect-error legacy boolean value
   if (configSettings.autoItemEffects === false) configSettings.autoItemEffects = "off";
   if (configSettings.playerDamageCard === undefined) configSettings.playerDamageCard = "none";
-  // Roll statistics moved to the Midi Roll Statistics module (15.0), which takes its mode from what is stored here: an
+  // Roll statistics are the Midi Roll Statistics module's, which takes its mode from what is stored here: an
   // older world's two switches become that mode, left on the stored settings for it to read
   const legacyStats = configSettings as unknown as { rollStatistics?: string, keepRollStats?: boolean, playerStatsOnly?: boolean };
   if (!legacyStats.rollStatistics && legacyStats.keepRollStats !== undefined) legacyStats.rollStatistics = !legacyStats.keepRollStats ? "off" : legacyStats.playerStatsOnly ? "players" : "all";
@@ -717,7 +692,7 @@ export let fetchParams = () => {
   if (configSettings.highlightSuccess === undefined) configSettings.highlightSuccess = true;
   if (configSettings.highLightCriticalAttackOnly === undefined) configSettings.highLightCriticalAttackOnly = false;
   configSettings.optionalRules = foundry.utils.mergeObject(new ConfigSettings().optionalRules, configSettings.optionalRules ?? {}, { overwrite: true, insertKeys: true, insertValues: true });
-  // Was read and defaulted under a capitalised key the Rules tab never set (its checkbox saved an unticked false); carry it over once.
+  // Stored under a capitalised key by older versions; carried over once.
   if ("ActiveDefenceDC" in configSettings.optionalRules) {
     configSettings.optionalRules.activeDefenceDC = !!Reflect.get(configSettings.optionalRules, "ActiveDefenceDC");
     Reflect.deleteProperty(configSettings.optionalRules, "ActiveDefenceDC");
@@ -732,7 +707,7 @@ export let fetchParams = () => {
   // Simbul's Cover Calculator has no Foundry 14 release
   if (String(configSettings.optionalRules.wallsBlockRange) === "simbuls-cover-calculator") configSettings.optionalRules.wallsBlockRange = "center";
   if (String(configSettings.optionalRules.coverCalculation) === "simbuls-cover-calculator") configSettings.optionalRules.coverCalculation = "none";
-  // Alternative Token Visibility's cover moved to Alternative Token Cover long ago: a stored choice of it did nothing
+  // Alternative Token Visibility has no cover (Alternative Token Cover has)
   if (String(configSettings.optionalRules.wallsBlockRange) === "tokenvisibility") configSettings.optionalRules.wallsBlockRange = "center";
   if (String(configSettings.optionalRules.coverCalculation) === "tokenvisibility") configSettings.optionalRules.coverCalculation = "none";
   //@ts-expect-error legacy boolean value
@@ -753,25 +728,23 @@ export let fetchParams = () => {
   if (!configSettings.optionalRules.invisAdvantage) configSettings.optionalRules.invisAdvantage = "RAW2024";
   //@ts-expect-error legacy boolean value
   if (configSettings.optionalRules.invisAdvantage === true) configSettings.optionalRules.invisAdvantage = "RAW2014";
-  // Migrate old "RAW" to "RAW2014"
   if (configSettings.optionalRules.invisAdvantage === "RAW") configSettings.optionalRules.invisAdvantage = "RAW2014";
   // "effect" (Check 'Hidden' Status: hidden from everyone) became the per-observer rule (lib/hiding.ts)
   if (!configSettings.optionalRules.hiddenAdvantage || configSettings.optionalRules.hiddenAdvantage === "effect") configSettings.optionalRules.hiddenAdvantage = "perObserver";
   //@ts-expect-error legacy nonexistent value
   if (configSettings.optionalRules.activeDefenceShowGM === true) {
-    // old setting replaced with new
     configSettings.optionalRules.activeDefenceShow = "gm";
     //@ts-expect-error legacy nonexistent value
     delete configSettings.optionalRules.activeDefenceShowGM;
   }
-  // Foundry 14 message modes replace the roll modes the panel used to offer.
+  // A stored roll mode becomes its Foundry 14 message mode.
   const legacyMode = { publicroll: "public", gmroll: "gm", blindroll: "blind", selfroll: "self" }[configSettings.optionalRules.activeDefenceShow];
   if (legacyMode) configSettings.optionalRules.activeDefenceShow = legacyMode;
   if (typeof configSettings.confirmAttackDamage !== "string") configSettings.confirmAttackDamage = "none";
   if (typeof configSettings.requireMagical !== "string" && configSettings.requireMagical !== true) configSettings.requireMagical = "off";
   if (typeof configSettings.requireMagical !== "string" && configSettings.requireMagical === true) configSettings.requireMagical = "nonspell";
 
-  // The Optional rules switch is gone (15.0): a world stored with it off has each rule it gated off
+  // A world stored with the retired Optional rules switch off has each rule it gated off
   const stored = configSettings as unknown as { optionalRulesEnabled?: boolean };
   if (typeof configSettings.optionalRules.nearbyFoe !== "number") configSettings.optionalRules.nearbyFoe = stored.optionalRulesEnabled ? 5 : 0;
   if (stored.optionalRulesEnabled === false) Object.assign(configSettings.optionalRules, GATED_RULES_OFF);
@@ -807,7 +780,7 @@ export let fetchParams = () => {
   if (configSettings.confirmAmmunition === undefined) configSettings.confirmAmmunition = false;
   if (configSettings.gmConfirmAmmunition === undefined) configSettings.gmConfirmAmmunition = false;
   if (configSettings.playerRollSaves === "noneDialog") configSettings.playerRollSaves = "noneDialogPrivate";
-  // Removed: one damage card now serves the GM and the players
+  // Retired: one damage card serves the GM and the players
   Reflect.deleteProperty(configSettings, "hidePlayerDamageCard");
   //@ts-expect-error have removed the definition
   if (configSettings.averageNPCDamage !== undefined) {
@@ -818,7 +791,7 @@ export let fetchParams = () => {
   // The retired EnableWorkflow: a device that had it off reads true again (CAT still checks it)
   if (game.settings.get("midi-qol", "EnableWorkflow") !== true) void game.settings.set("midi-qol", "EnableWorkflow", true);
   //@ts-expect-error legacy boolean value
-  if (configSettings.optionalRules.challengeModeArmor === true) { // old settings
+  if (configSettings.optionalRules.challengeModeArmor === true) {
     //@ts-expect-error legacy value
     if (configSettings.optionalRules.challengeModeArmorScale)
       configSettings.optionalRules.challengeModeArmor = "scale";
@@ -835,12 +808,11 @@ export let fetchParams = () => {
   }
   if (configSettings.midiDeadCondition === undefined) configSettings.midiDeadCondition = "none";
   if (configSettings.midiUnconsciousCondition === undefined) configSettings.midiUnconsciousCondition = "none";
-  // Fix for typo in en.json
-  // should those be deleted entirely?
+  // Stored values with a misspelling
   if (configSettings.autoTarget === "wallsBlockIgnoreIncapcitated") configSettings.autoTarget = "wallsBlockIgnoreIncapacitated";
   if (configSettings.autoTarget === "wallsBlockIgnoreIncapacitated") configSettings.autoTarget = "wallsBlockIgnoreIncapacitated";
   if (configSettings.autoTarget === "alwaysIgnoreIncapcitated") configSettings.autoTarget = "alwaysIgnoreIncapacitated";
-  // Removed setting (midi always applies the damage detail); kept readable for macros, never saved.
+  // Retired (midi always applies the damage detail); readable for macros, never saved.
   Object.defineProperty(configSettings, "useDamageDetail", {
     configurable: true, enumerable: false,
     get() {
@@ -962,7 +934,6 @@ export let fetchParams = () => {
     });
   }
 
-  // Migration: displaySaveDC -> dnd5e challengeVisibility
   //@ts-expect-error legacy property that's been removed from ConfigSettings
   if (configSettings.displaySaveDC !== undefined && game.user === game.users?.activeGM) {
     Hooks.once("ready", async () => {
@@ -1276,10 +1247,8 @@ export const ignoreTraitsOptionsBase = {
   }
 };
 
-// For backwards compatibility
 export const ignoreTraitsOptions = ignoreTraitsOptionsBase;
 
-// Category labels for damage-type specific options
 export const ignoreTraitsCategoryLabels = {
   idi: "midi-qol.SHARED.FIELDS.midiProperties.ignoreTraits.idi.short",
   idr: "midi-qol.SHARED.FIELDS.midiProperties.ignoreTraits.idr.short",
@@ -1289,16 +1258,11 @@ export const ignoreTraitsCategoryLabels = {
   ddi: "midi-qol.SHARED.FIELDS.midiProperties.ignoreTraits.ddi.short"
 };
 
-/**
- * Get ignore traits options including damage-type specific options.
- * Returns options in format: { value, label, group? }
- * Values are either "idi" (all) or "idi.fire" (specific damage type)
- */
+/** Ignore traits options: a category for all damage ("idi") and one per damage type ("idi.fire"). */
 export function getIgnoreTraitsOptions(): { value: string, label: string, group?: string }[] {
   const options: { value: string, label: string, group?: string }[] = [];
   const damageTypes = CONFIG.DND5E?.damageTypes ?? {};
 
-  // Add base "all" options first
   for (const [key, entry] of Object.entries(ignoreTraitsOptionsBase)) {
     options.push({
       value: key,
@@ -1307,7 +1271,6 @@ export function getIgnoreTraitsOptions(): { value: string, label: string, group?
     });
   }
 
-  // Add damage-type specific options for each category
   for (const [category, categoryEntry] of Object.entries(ignoreTraitsOptionsBase)) {
     const categoryLabel = i18n(ignoreTraitsCategoryLabels[category] ?? categoryEntry.label);
     for (const [dt, dtConfig] of Object.entries(damageTypes)) {
@@ -1333,7 +1296,7 @@ export const aoeTargetTypeOptions = keysToOptionsObj("AoETargetTypeOptions", [
   "notNeutral",
   "hostile",
   "notHostile",
-  "Friendly", //grr
+  "Friendly",
   "notFriendly"
 ]);
 
@@ -1577,8 +1540,6 @@ export const consumeConfigOptions = keysToOptionsObj("ConfigDialogOptions", [
 ]);
 
 export const registerSettings = function () {
-  // Workflow token sets read as canvas tokens until MidiQOL.setTokenDocumentSets(true) (TokenDocumentSet document mode);
-  // read once at init, so a change needs a reload. Removed in 14.8.0: sets then always read as TokenDocuments.
   game.settings.register("midi-qol", "EntryEditorView", {
     scope: "client",
     type: String,
@@ -1607,6 +1568,7 @@ export const registerSettings = function () {
     default: false
   });
 
+  // Workflow token sets read as canvas tokens unless on (MidiQOL.setTokenDocumentSets); read once at init
   game.settings.register("midi-qol", "tokenDocumentSets", {
     scope: "world",
     type: Boolean,
@@ -1615,9 +1577,6 @@ export const registerSettings = function () {
     requiresReload: true
   });
 
-  // ========================================
-  // Hidden settings (config: false) - registered first
-  // ========================================
 
   game.settings.register("midi-qol", "ConfigSettings", {
     scope: "world",
@@ -1665,9 +1624,6 @@ export const registerSettings = function () {
     requiresReload: true
   });
 
-  // ========================================
-  // Visible settings (config: true)
-  // ========================================
 
   registerHiddenGroundCueSetting();
   registerInsideLookSetting();
@@ -1697,9 +1653,9 @@ export const registerSettings = function () {
   });
 
 
-  // Player preferences are "user" settings: they follow the player to any device (user, 2026-11-21). Those that were
-  // "client" before are copied from this device once (migrateClientToUserSettings)
-  // M15 5b (user, 2026-11-21): per player, offers are shown even when they can't change the result
+  // Player preferences are "user" settings: they follow the player to any device. Former "client" ones are copied from
+  // this device once (migrateClientToUserSettings)
+  // Bonus offers are shown even when they can't change the result
   game.settings.register("midi-qol", "ShowAllBonusOffers", {
     name: "midi-qol.ShowAllBonusOffers.Name",
     hint: "midi-qol.ShowAllBonusOffers.Hint",
@@ -1710,7 +1666,7 @@ export const registerSettings = function () {
     type: Boolean
   });
 
-  // M18 (lib/cues.ts): per player, each channel's presenters in the order to try them (unlisted ones after, by priority)
+  // Per player (lib/cues.ts): each channel's presenters in the order to try them (unlisted ones after, by priority)
   game.settings.register("midi-qol", "PresenterOrder", {
     name: "midi-qol.PresenterOrder.Name",
     hint: "midi-qol.PresenterOrder.Hint",
@@ -1720,7 +1676,7 @@ export const registerSettings = function () {
     type: Object
   });
 
-  // M18 stage 2: a use waits (at most this many seconds) for its animations before damage and effects; 0: never
+  // A use waits (at most this many seconds) for its animations before damage and effects; 0: never
   game.settings.register("midi-qol", "PresentationWait", {
     name: "midi-qol.PresentationWait.Name",
     hint: "midi-qol.PresentationWait.Hint",
@@ -1731,7 +1687,7 @@ export const registerSettings = function () {
     range: { min: 0, max: 10, step: 0.5 }
   });
 
-  // M18 stage 2: each player's presentation preferences (presenters read them as cue.viewer)
+  // Each player's presentation preferences (presenters read them as cue.viewer)
   game.settings.register("midi-qol", "PresentationVolume", {
     name: "midi-qol.PresentationVolume.Name",
     hint: "midi-qol.PresentationVolume.Hint",
@@ -1760,8 +1716,7 @@ export const registerSettings = function () {
     onChange: () => syncVisualsFlag()
   });
 
-  // Retired (it switched nothing off): still registered, hidden and always true, because CAT's troubleshooter reads the
-  // setting and its name. To be deleted once CAT no longer asks for it.
+  // Retired: registered, hidden and always true, because CAT's troubleshooter reads it. Delete once CAT stops asking.
   game.settings.register("midi-qol", "EnableWorkflow", {
     name: "midi-qol.EnableWorkflow.Name",
     scope: "client",
@@ -1842,8 +1797,7 @@ export const registerSettings = function () {
     // A player sees their own; a GM everyone's
     restricted: false
   });
-  // Then the hidden ground window and the authoring settings. Target confirmation is each
-  // player's own, edited from the Player settings window (its window: apps/TargetConfirmationConfig.ts)
+  // Target confirmation is per player, edited from the Player settings window
   registerHiddenGroundCueMenu();
   game.settings.registerMenu("midi-qol", "authoringMenu", {
     name: "midi-qol.Authoring.Menu.Name",
@@ -1856,7 +1810,6 @@ export const registerSettings = function () {
 
 
 
-  // Register wizard launcher if the wizard module is installed and active
   if (game.modules.get("midi-qol-setup-wizard")?.active) {
     game.settings.registerMenu("midi-qol", "launchSetupWizard", {
       name: "midi-qol.LaunchSetupWizard.Name",
@@ -1931,7 +1884,6 @@ export const registerSettings = function () {
     restricted: true
   });
 
-  // Hide the Dependents Explorer button for non-GM clients
   Hooks.on("renderSettingsConfig", (app, html) => {
     if (game.user?.isGM) return;
     const element = html instanceof HTMLElement ? html : html[0];
@@ -1969,7 +1921,7 @@ const MOVED_TO_USER = ["TargetConfirmation", "AutoRemoveTargets", "ForceHideRoll
 
 /**
  * A player's value of a setting that moved from this device to the player: copied once, when the player has no value
- * of their own yet. The device's copy stays (other worlds on this server, on midi 14.x, read it).
+ * of their own yet. The device's copy stays (other worlds on older midi read it).
  */
 export async function migrateClientToUserSettings(): Promise<void> {
   const userStore = game.settings?.storage.get("user") as { getSetting?(key: string, user: string | null): unknown } | undefined;
@@ -2005,8 +1957,7 @@ export function safeGetGameSetting(moduleName: string, settingName: string): any
   else return undefined;
 }
 
-// Setter companion to safeGetGameSetting — sets only registered settings, and accepts loose key names
-// (fvtt-types' KeyFor<"core"> lags v14, e.g. "messageMode"). Returns the set promise or undefined.
+/** Sets a setting only if registered; loose key names, as fvtt-types lags v14 ("messageMode"). */
 export function safeSetGameSetting(moduleName: string, settingName: string, value: unknown): Promise<unknown> | undefined {
   // @ts-expect-error
   if (game.settings.settings.get(`${moduleName}.${settingName}`))
@@ -2015,18 +1966,11 @@ export function safeSetGameSetting(moduleName: string, settingName: string, valu
   else return undefined;
 }
 
-/**
- * Helper to check if save DCs should be displayed, based on dnd5e's challengeVisibility setting.
- * Replaces the deprecated midi-qol displaySaveDC setting.
- * @param actor Optional actor to check ownership for "player" visibility setting.
- *              When visibility is "player", DC is only shown if the actor has player ownership.
- * @returns true if DCs should be shown, false if hidden
- */
+/** Whether save DCs are shown, by dnd5e's challengeVisibility ("player": only for a player-owned actor, or none given). */
 export function shouldDisplaySaveDC(actor?: Actor): boolean {
   const visibility = safeGetGameSetting("dnd5e", "challengeVisibility");
   if (visibility === "none") return false;
   if (visibility === "all") return true;
-  // "player" - only show DC if actor is player-owned (or no actor specified for backwards compat)
   return !actor || (actor as any).hasPlayerOwner;
 }
 

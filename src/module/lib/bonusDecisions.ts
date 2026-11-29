@@ -4,7 +4,7 @@ import { askUser, registerRequestHandler, type IncomingRequest } from "./request
 
 /*
  * An optional bonus offered inside a roll that answers a request (a player's requested save or concentration roll):
- * decided under the requester's save deadline, and on the player list where a GM can skip it (user, 2026-11-19). The
+ * decided under the requester's save deadline, and on the player list where a GM can skip it. The
  * request the roll answers was claimed when the roll was confirmed, so it has no deadline of its own by then; the
  * player's client asks the requester to hold a "bonus" request for the decision, whose countdown the bonus dialog shows.
  * Timed out or skipped: the dialog closes and the roll stands with what was chosen so far.

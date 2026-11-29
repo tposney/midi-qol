@@ -27,7 +27,7 @@ export interface EntryDocument {
 /** The same entries three ways: read as sentences, as a form, as JSON */
 export type View = "sentence" | "form" | "json";
 
-/** The views offered; "form" is still accepted when opening: the sentence view with its pane open (the old form view) */
+/** The views offered; "form" is still accepted when opening: the sentence view with its pane open */
 export const VIEWS: readonly View[] = ["sentence", "json"];
 
 export type OverlayShow = "result" | "changes" | "base" | "overlay";
@@ -77,7 +77,6 @@ export function changesOf(effect: ActiveEffect.Implementation): { rows: Record<s
 
 export const CHANGE_MODES: Record<string, string> = { "0": "custom", "1": "×", "2": "+", "3": "≤", "4": "≥", "5": "=", custom: "custom", multiply: "×", add: "+", downgrade: "≤", upgrade: "≥", override: "=" };
 
-/** What an effect does while it lasts: its statuses, its changes, how long */
 /** A change's key as the system labels its field (an item's for an enchantment or an item's effect, else an actor's), else the key */
 export function changeLabel(effect: ActiveEffect.Implementation, key: string): string {
   const path = key.replace(/^system\./, "");
@@ -92,6 +91,7 @@ export function changeLabel(effect: ActiveEffect.Implementation, key: string): s
   return path;
 }
 
+/** What an effect does while it lasts: its statuses, its changes, how long */
 export function effectSummary(document: unknown): { statuses: string, changes: string[], duration: string } | undefined {
   if (!(document instanceof ActiveEffect)) return undefined;
   const effect = document as ActiveEffect.Implementation & { system?: { changes?: unknown[] }, duration?: { label?: string } };

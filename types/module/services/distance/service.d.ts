@@ -8,9 +8,8 @@ export interface DistanceOptions {
     includeElevation?: boolean;
 }
 /**
- * Why two tokens can't be measured. `blocked`: walls block. The others: there is nothing to measure between them.
- * `noPosition`: no token (midi's token for an actor with none on the scene sits at the prototype's 0,0);
- * `notDrawn`: on the viewed scene but not on the canvas (another level), which midi can only measure on the canvas.
+ * Why two tokens can't be measured. `blocked`: walls block. `noPosition`: no token (an actor's stand-in token sits at
+ * the prototype's 0,0). `notDrawn`: on the viewed scene but not on the canvas (another level).
  */
 export type UnmeasurableReason = "noCanvas" | "noPosition" | "differentScene" | "notDrawn" | "blocked";
 export type TokenMeasure = {
@@ -22,14 +21,11 @@ export type TokenMeasure = {
 };
 /** getDistance / computeDistance for tokens that can't be measured: out of any range, as `d <= range` and `d > range` both read it */
 export declare const UNMEASURABLE_DISTANCE: number;
-/**
- * The distance between two tokens (Tokens, TokenDocuments or uuids), as getDistance measures it, or why it can't be
- * measured: walls block, or the tokens are on different scenes, not on the canvas, or one has no token.
- */
+/** The distance between two tokens (Tokens, TokenDocuments or uuids), as getDistance measures it, or why it can't be */
 export declare function measureTokens(t1: unknown, t2: unknown, options?: DistanceOptions): TokenMeasure;
 /**
  * -1 when walls block; UNMEASURABLE_DISTANCE (Infinity) when the tokens can't be measured (measureTokens says why).
- * Asks the distance service's provider (midi's own measure, midiDistance, unless another module provides one).
+ * Asks the distance service's provider.
  */
 export declare function getDistance(t1: any, t2: any, options?: DistanceOptions): number;
 export interface DistanceQuery {

@@ -1,7 +1,7 @@
 import { defineService, reportServiceProblem } from "../../api/services.js";
 
 /*
- * combatRecord (single; M23): what happened in a combat and what is known about creatures, for the hub's "since my last
+ * combatRecord (single): what happened in a combat and what is known about creatures, for the hub's "since my last
  * turn" and knowledge card. A module records it (Encounter Chronicle) and decides what knowledge it keeps; midi's own
  * provider is a stub that keeps the current session in memory.
  *

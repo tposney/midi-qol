@@ -7,7 +7,7 @@ import { spacesEntered, type Rect } from "../spaceEntry.js";
 import { collectEntries, registerAction, registerEvent, runEvent, type ActionRun, type EventContext } from "./engine.js";
 
 /*
- * M6c/d: movement events and actions.
+ * Movement events and actions.
  * - entersReach / leavesReach: raised for the bearer when a creature enters or leaves its reach by its own movement in
  *   a running combat (not forced movement, not a teleport), with the mover as event.creature (its token
  *   event.creatureToken, also the event's target). The move is split at that space (services/economy/opportunity.ts),
@@ -101,7 +101,6 @@ async function amount(value: unknown, run: ActionRun): Promise<number> {
   catch { return 0; }
 }
 
-/** `{ move: { push | pull | slide, angle?, from? }, to? }` */
 /** The area the use placed (a region on Foundry 14) */
 function useArea(run: ActionRun): RegionDocument.Implementation | undefined {
   const area = (run.context.workflow as { template?: unknown } | undefined)?.template;

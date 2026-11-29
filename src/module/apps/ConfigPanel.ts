@@ -275,7 +275,7 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
       initial: "overview",
       labelPrefix: "midi-qol.Config.Tabs"
     }
-  // This is silly, but for now there's some types-thinks "mandatory" fields 
+  // fvtt-types marks fields mandatory that aren't
   } as unknown as Record<string, foundry.applications.api.ApplicationV2.TabsConfiguration>
 
   get title() {
@@ -405,15 +405,14 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
       RecordAOOOptions: recordAOOOptions,
       EnforceReactionsOptions: EnforceReactionsOptions,
       EnforceMovementOptions: EnforceMovementOptions,
-      // M7b: the table's HUD per role
-      // A HUD stored whose module is off stays chosen (saving the panel must not change it)
+      // The table's HUD per role; one whose module is off stays chosen, so saving doesn't change it
       HudRoles: HUD_ROLES.map(role => {
         const stored = String((configSettings as unknown as Record<string, unknown>)[ROLE_DEFAULT_KEY[role]] ?? "") || tableChoice(role);
         const choices = hudChoices(role);
         return { role, name: ROLE_DEFAULT_KEY[role], label: i18n(`midi-qol.Hud.Role.${role}`), hint: i18n(`midi-qol.Hud.RoleHint.${role}`),
           choices: stored in choices ? choices : { ...choices, [stored]: stored }, selected: stored };
       }),
-      // M9: each interaction's range and sight (the interactionReach setting), with what it defaults to
+      // Each interaction's range and sight (the interactionReach setting), with what it defaults to
       InteractionReach: registeredInteractions().map(({ id, label }) => {
         const rule = reachRule(id);
         return { id, label, mode: typeof rule.range === "number" ? "feet" : rule.range, feet: typeof rule.range === "number" ? rule.range : "", sight: rule.sight };
@@ -479,7 +478,7 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
         return acc;
       }, { "": i18n("None") } as Record<string, string>),
     };
-    // Settings other modules registered (M4a): by module and group, each field named by its place in the list
+    // Settings other modules registered: by module and group, each field named by its place in the list
     const groups = new Map<string, { title: string, settings: object[] }>();
     registeredSettings().forEach((declaration, index) => {
       const title = `${game.modules.get(declaration.module)?.title ?? declaration.module}: ${declaration.group}`;
@@ -511,7 +510,6 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
     this.activeTab = tab;
   }
 
-  // V12-only (I think): does not seem to be
   async _preparePartContext(partId, context) {
     // @ts-expect-error shhh
     const partContext = await super._preparePartContext(partId, context);
@@ -637,7 +635,7 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
     for (const path of Object.keys(realData)) if (path.startsWith(`${GAME_SETTING}.`)) delete realData[path];
     delete realData.midiRegistered;
     for (const path of Object.keys(realData)) if (path.startsWith("midiRegistered.")) delete realData[path];
-    // M9: the interactions' rows, stored apart (the interactionReach setting); a row left at its default is not stored
+    // The interactions' rows, stored apart (the interactionReach setting); a row left at its default is not stored
     const reachRows = (foundry.utils.expandObject(realData) as { midiInteractionReach?: Record<string, { id?: string, mode?: string, feet?: number | string, sight?: boolean }> }).midiInteractionReach;
     if (reachRows && game.user?.can("SETTINGS_MODIFY")) {
       const stored = { ...storedReach() };
@@ -664,13 +662,12 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
       needReload = true;
     }
 
-    // Handle dnd5e attackRollVisibility setting separately
+    // dnd5e's own settings, not midi's config
     if (realData.dnd5eAttackRollVisibility !== undefined) {
       await game.settings.set("dnd5e", "attackRollVisibility", realData.dnd5eAttackRollVisibility);
       delete realData.dnd5eAttackRollVisibility;
     }
 
-    // Handle dnd5e challengeVisibility setting separately
     if (realData.dnd5eChallengeVisibility !== undefined) {
       await game.settings.set("dnd5e", "challengeVisibility", realData.dnd5eChallengeVisibility);
       delete realData.dnd5eChallengeVisibility;

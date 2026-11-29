@@ -1,12 +1,4 @@
-/**
- * Midi-qol specific completions injected into macro-autocomplete via hook.
- *
- * Registers a "macro-autocomplete.ready" hook handler that injects:
- * - MidiQOL namespace (all API functions)
- * - workflow top-level variable (tracker, targets, hitTargets, etc.)
- * - scope midi-specific fields (workflow, macroPass, hitTargets, etc.)
- * - args[0] midi-specific info
- */
+// midi's completions for macro-autocomplete: the MidiQOL namespace, workflow, midi's scope fields and args[0].
 
 interface CompletionEntry {
   type?: string;
@@ -433,14 +425,8 @@ const MIDI_COMPLETIONS: CompletionNode = {
   },
 };
 
-/**
- * Scope entries from executeMacroWithScope() in Workflow.ts.
- * Foundry's Macro#executeScript destructures {speaker, actor, token} from scope
- * and spreads remaining keys as top-level variables in the macro.
- *
- * Each entry with a `ref` shares children/instanceChildren with that tree entry.
- * Entries already in the tree (workflow, item, args) are not overwritten.
- */
+// The scope executeMacroWithScope() (Workflow.ts) passes. `ref`: shares that tree entry's children. Entries already in
+// the tree (workflow, item, args) are not overwritten.
 const MIDI_SCOPE_MAP: Array<{ key: string; detail: string; info: string; ref?: string }> = [
   { key: "workflow", detail: "Workflow", info: "The midi-qol workflow instance" },
   { key: "rolledActivity", detail: "Activity", info: "The activity that was rolled/used", ref: "activity" },
@@ -454,10 +440,7 @@ const MIDI_SCOPE_MAP: Array<{ key: string; detail: string; info: string; ref?: s
   { key: "midiData", detail: "MidiMacroData", info: "Full midi macro data object (same as args[0] and scope.midiData)" },
 ];
 
-/**
- * args[0] / midiData: the full MidiMacroData from getMacroData().
- * All fields from Workflow.getMacroData() plus tag/macroPass/speaker added by callMacros/callMacro.
- */
+// args[0] / midiData: Workflow.getMacroData() plus tag/macroPass/speaker added by callMacros/callMacro.
 const MIDI_ARGS0: CompletionEntry = {
   type: "property", detail: "MidiMacroData", info: "Midi-qol macro data (from workflow.getMacroData())",
   children: {
@@ -572,17 +555,10 @@ const MIDI_ARGS0: CompletionEntry = {
 };
 
 /**
- * Inject midi-qol completions into macro-autocomplete.
- * Called at module load time. Registers a handler for
- * "macro-autocomplete.ready" which fires when macro-autocomplete initializes.
- *
- * Foundry's Macro#executeScript destructures {speaker, actor, token} from scope
- * and spreads remaining scope keys as additional top-level variables.
- * So actor/token/speaker are already provided by core - midi doesn't re-add them.
- * But item, activity, workflow, etc. are spread from scope and available as top-level vars.
+ * Adds midi's completions to macro-autocomplete on its "macro-autocomplete.ready" hook. Core's Macro#executeScript
+ * provides actor/token/speaker and spreads the other scope keys (item, activity, workflow...) as top-level variables.
  */
 export function injectMidiCompletions(): void {
-  // Register hook - macro-autocomplete fires this after it initializes
   (Hooks as any).on("macro-autocomplete.ready", ({ tree, rebuildSignatureMap, schemaToCompletions, mergeCompletions, classToCompletions,
     registerCategoryConfigs, registerBlockColours, registerScopeMergeKeys }: {
     tree: CompletionNode;
@@ -596,7 +572,7 @@ export function injectMidiCompletions(): void {
   }) => {
     console.log("midi-qol | Injecting midi-qol completions into macro-autocomplete");
 
-    // Register visual editor (Blockly) configuration
+    // Blockly visual editor
     registerCategoryConfigs?.({
       activity: { display: "activity", colour: "#e76f51", order: 10 },
       workflow: { display: "workflow", colour: "#e63946", order: 13 },
@@ -624,14 +600,11 @@ export function injectMidiCompletions(): void {
 
     const cfg = (globalThis as any).CONFIG;
 
-    // Inject MidiQOL namespace
     tree.MidiQOL = MIDI_COMPLETIONS.MidiQOL;
 
-    // Inject workflow top-level variable (spread from scope by Foundry)
     tree.workflow = MIDI_COMPLETIONS.workflow;
 
-    // Enrich item entry with midi-specific info (merge, don't replace — macro-autocomplete
-    // already enriched tree.item with document schema, runtime data, and prototype methods)
+    // Merge, not replace: macro-autocomplete already filled tree.item from the schema and prototype.
     if (!tree.item) {
       tree.item = { type: "variable", detail: "Item", info: "Item being used (available in midi-qol macros, spread from scope)", children: {} };
     }
@@ -652,8 +625,7 @@ export function injectMidiCompletions(): void {
       });
     }
 
-    // Inject activity as top-level variable (spread from scope by Foundry)
-    // Properties from dnd5e Activity + midi-qol MidiActivityMixin
+    // dnd5e Activity + MidiActivityMixin
     const ACTIVITY_CHILDREN: CompletionNode = {
       // Core identification
       name: { type: "property", detail: "string", info: "Activity name" },
@@ -889,29 +861,25 @@ export function injectMidiCompletions(): void {
       children: ACTIVITY_CHILDREN,
     };
 
-    // Register Activity as a PascalCase class entry so type resolution works
-    // (e.g., "Collection<Activity>" in for-of loops resolves to Activity's instance members)
+    // So "Collection<Activity>" in a for-of resolves to Activity's members.
     tree.Activity = {
       type: "class", detail: "Activity", info: "dnd5e Activity base class",
       instanceChildren: ACTIVITY_CHILDREN,
     };
 
-    // Point workflow.activity to the full ACTIVITY_CHILDREN so the namespace
-    // block and sidebar show all activity properties (not just the abbreviated set)
+    // The full set, not workflow's abbreviated one.
     if (tree.workflow?.children?.activity) {
       tree.workflow.children.activity.children = ACTIVITY_CHILDREN;
     }
 
-    // Register Workflow as a top-level class entry so typed_var blocks and type
-    // resolution (e.g., for-of loops yielding Workflow) can access workflow properties
+    // For typed_var blocks and type resolution of values typed Workflow.
     tree.Workflow = {
       type: "class", detail: "Workflow", info: "midi-qol Workflow class",
       instanceChildren: tree.workflow?.children ?? {},
     };
 
-    // Dynamically inject instance methods from runtime class prototypes
+    // Instance methods from the runtime prototypes
     if (classToCompletions && mergeCompletions) {
-      // Item instance methods
       const itemCls = cfg?.Item?.documentClass;
       if (itemCls) {
         const walked = classToCompletions(itemCls);
@@ -919,8 +887,7 @@ export function injectMidiCompletions(): void {
         mergeCompletions({ children: tree.item.instanceChildren }, walked.instanceChildren);
       }
 
-      // Activity instance methods — walk from CONFIG.DND5E.activityTypes to get
-      // MidiActivityMixin methods (use, rollDamage, setupTargets, etc.)
+      // The configured activity classes, to include MidiActivityMixin's methods.
       const activityTypes = cfg?.DND5E?.activityTypes;
       if (activityTypes && typeof activityTypes === "object") {
         for (const entry of Object.values(activityTypes) as any[]) {
@@ -929,7 +896,6 @@ export function injectMidiCompletions(): void {
             const walked = classToCompletions(ActCls);
             if (!tree.activity.instanceChildren) tree.activity.instanceChildren = {};
             mergeCompletions({ children: tree.activity.instanceChildren }, walked.instanceChildren);
-            // Also merge into the PascalCase Activity class entry for type resolution
             if (!tree.Activity.instanceChildren) tree.Activity.instanceChildren = {};
             mergeCompletions({ children: tree.Activity.instanceChildren }, walked.instanceChildren);
           }
@@ -937,7 +903,6 @@ export function injectMidiCompletions(): void {
       }
     }
 
-    // Inject item system schema completions if available
     if (schemaToCompletions && mergeCompletions) {
       const itemDataModels = cfg?.Item?.dataModels;
       if (itemDataModels && typeof itemDataModels === "object" && tree.item?.children?.system) {
@@ -950,23 +915,19 @@ export function injectMidiCompletions(): void {
       }
     }
 
-    // Augment args[0] with full MidiMacroData structure
     if (tree.args?.children) {
       tree.args.children["0"] = MIDI_ARGS0;
     }
 
-    // Set midiData tree entry before scope loop (so loop's !tree[key] check skips it)
+    // Before the scope loop, so its !tree[key] check skips it.
     tree.midiData = {
       type: "variable", detail: "MidiMacroData", info: "Full midi macro data object (same as args[0] and scope.midiData)",
       children: MIDI_ARGS0.children,
     };
 
-    // Inject all scope entries as top-level variables and into scope.children.
-    // This mirrors executeMacroWithScope() in Workflow.ts — Foundry's Macro#executeScript
-    // destructures {speaker, actor, token} and spreads the rest as top-level vars.
+    // Each scope entry as scope.xxx and as a top-level variable, as executeMacroWithScope() provides them.
     for (const { key, detail, info, ref } of MIDI_SCOPE_MAP) {
       const source = ref ? tree[ref] : undefined;
-      // Add to scope.children for `scope.xxx` completion
       if (tree.scope?.children) {
         tree.scope.children[key] = {
           type: "property", detail, info,
@@ -974,8 +935,6 @@ export function injectMidiCompletions(): void {
           ...(source?.instanceChildren && { instanceChildren: source.instanceChildren }),
         };
       }
-      // Create top-level variable entry if it doesn't already exist.
-      // Entries with a `ref` share children/instanceChildren with the referenced entry.
       if (!tree[key]) {
         tree[key] = {
           type: "variable", detail, info,
@@ -985,9 +944,7 @@ export function injectMidiCompletions(): void {
       }
     }
 
-    // Inject rich chrisPremades (CPR) completions — replaces the shallow
-    // objectToCompletions walk with properly typed function signatures
-    // extracted from the CPR source map.
+    // Typed CPR signatures, in place of macro-autocomplete's shallow object walk.
     if (mergeCompletions && (globalThis as any).chrisPremades) {
       const fn = (detail: string, info: string): CompletionEntry => ({ type: "function", detail, info });
       const prop = (detail: string, info: string): CompletionEntry => ({ type: "property", detail, info });

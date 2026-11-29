@@ -6,11 +6,11 @@ import type { MidiActivity } from "./midiActivity.js";
 import { applyUseOptions, hasUseOptions, refundUseOptions, renderUseOptions } from "../services/useOptions/registry.js";
 
 /*
- * M27: midi's work after dnd5e's usage dialog, before anything is consumed. dnd5e's use runs _prepareUsageScaling right
- * after the dialog (or where it would be), on the use's own item copy, and the card and consumption use the activity it
- * leaves; so what depends on what the player chose there runs here: the chosen use options are applied and paid, then
- * the bonus action and reaction checks (deferred by prepareUse). A refusal stops the use at
- * dnd5e.preActivityConsumption, before any cost is spent (the options' costs refunded).
+ * midi's work after dnd5e's usage dialog, before anything is consumed. dnd5e runs _prepareUsageScaling right after the
+ * dialog, on the use's own item copy, and the card and consumption use the activity it leaves; so what depends on the
+ * player's choices runs here: the chosen use options are applied and paid, then the bonus action and reaction checks
+ * (deferred by prepareUse). A refusal stops the use at dnd5e.preActivityConsumption, before any cost is spent (the
+ * options' costs refunded).
  */
 
 type ScalingConfig = ActivityUseConfiguration & { midiAfterDialog?: boolean, midiStopUse?: boolean };

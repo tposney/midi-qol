@@ -1,5 +1,5 @@
 import { defineService } from "../../api/services.js";
-/** TokenDocuments (section 18: no canvas Token crosses a contract); a provider wanting geometry uses `.object` */
+/** TokenDocuments (no canvas Token crosses a contract); a provider wanting geometry uses `.object` */
 export interface FlankingQuery {
     attacker: TokenDocument.Implementation;
     target: TokenDocument.Implementation;

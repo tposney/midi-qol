@@ -10,15 +10,13 @@ import { meetsTargetCondition } from "../lib/targetFilter.js";
 const { ArrayField, BooleanField, NumberField, SchemaField, StringField } = foundry.data.fields;
 
 /**
- * A custom RegionBehaviorType that runs activities for tokens entering/exiting a region or on their turns. Effects
- * applied while inside are dnd5e's `applyActiveEffect` behaviour, created alongside (see `_attachRegionActivityBehavior`).
+ * `midi-qol.regionActivity`: runs activities for tokens entering/exiting a region or on their turns. Effects applied
+ * while inside are dnd5e's `applyActiveEffect` behaviour, created alongside (see `_attachRegionActivityBehavior`).
  *
- * Each rule is { trigger, action, targetUuid } where:
+ * Each rule is { trigger, action, targetUuid }:
  * - trigger: "entry" | "exit" | "turnStart" | "turnEnd"
  * - action: "useActivity"
- * - targetUuid: full UUID of the activity
- *
- * Registration: CONFIG.RegionBehavior.dataModels["midi-qol.regionActivity"]
+ * - targetUuid: the activity's UUID
  */
 // @ts-expect-error fvtt-types RegionBehaviorType generic constraints
 export class MidiRegionActivityBehaviorType extends foundry.data.regionBehaviors.RegionBehaviorType {
@@ -94,10 +92,6 @@ export class MidiRegionActivityBehaviorType extends foundry.data.regionBehaviors
     };
   }
 
-  /* ---------------------------------------- */
-  /*  Helpers                                 */
-  /* ---------------------------------------- */
-
   _passesDispositionFilter(token: TokenDocument.Implementation): boolean {
     const self = this as any;
     const filter = self.dispositionFilter as number;
@@ -146,19 +140,9 @@ export class MidiRegionActivityBehaviorType extends foundry.data.regionBehaviors
   }
 
   /**
-   * Once-per-turn tracking stored on the Combat document.
-   *
-   * Why the Combat document:
-   * - Only exists during combat (which is exactly when "once per turn" matters)
-   * - Persists through page reloads (unlike a runtime Map)
-   * - Automatically cleaned up when combat ends (unlike actor flags)
-   * - No pollution of actor or behavior documents
-   *
-   * Flag path: `flags.midi-qol.regionTriggers.{behaviorId}.{tokenId}-{activityKey}`. The token, not its actor: unlinked
-   * tokens of one actor share the actor's id.
-   * Flag value: `"{round}.{turn}"` — identifies the specific combatant turn.
-   * The behaviorId scopes entries per-cast so re-casting after concentration drop
-   * creates a new namespace with no stale data.
+   * Once-per-turn tracking on the Combat document: it exists only in combat, survives reloads and goes with the combat.
+   * Flag `flags.midi-qol.regionTriggers.{behaviorId}.{tokenId}-{activityKey}` = `"{round}.{turn}"`. The token, not its
+   * actor: unlinked tokens of one actor share the actor's id. The behaviour id scopes entries to one cast.
    */
   _hasTriggeredThisTurn(token: TokenDocument.Implementation, activityUuid: string, turn?: string): boolean {
     if (!activityUuid) return false;
@@ -183,10 +167,6 @@ export class MidiRegionActivityBehaviorType extends foundry.data.regionBehaviors
     // @ts-expect-error dynamic flag key
     await combat.setFlag(MODULE_ID, flagPath, turn ?? `${combat.round}.${combat.turn}`);
   }
-
-  /* ---------------------------------------- */
-  /*  Unified Rule Execution                  */
-  /* ---------------------------------------- */
 
   /** `turn` ("round.turn") is the turn a turn event belongs to: turn end fires once the combat has moved on. */
   async _executeRulesForTrigger(token: TokenDocument.Implementation, trigger: string, turn?: string): Promise<void> {
@@ -221,10 +201,6 @@ export class MidiRegionActivityBehaviorType extends foundry.data.regionBehaviors
       }
     }
   }
-
-  /* ---------------------------------------- */
-  /*  Event Handlers                          */
-  /* ---------------------------------------- */
 
   declare sourceActorUuid: string;
   declare activationEntry: boolean;
@@ -311,10 +287,6 @@ export class MidiRegionActivityBehaviorType extends foundry.data.regionBehaviors
 
     await this._executeRulesForTrigger(token, "turnEnd", `${event.data.round}.${event.data.turn}`);
   }
-
-  /* ---------------------------------------- */
-  /*  Effect & Activity Execution             */
-  /* ---------------------------------------- */
 
   /** The copies of an effect this behaviour applied to an actor. */
   _appliedEffects(actor: Actor.Implementation, effectUuid: string): ActiveEffect.Implementation[] {
@@ -406,10 +378,7 @@ export class MidiRegionActivityBehaviorType extends foundry.data.regionBehaviors
   async _dispatchTrigger(triggerData: { activityUuid: string, targetUuids: string[], castLevel: number, sourceActorUuid: string, damageType?: string }): Promise<void> {
     const sourceActorUuid = triggerData.sourceActorUuid;
 
-    // Resolve the source actor's player owner so the triggered activity is attributed
-    // to them (chat author, speaker, rolls). Dispatch directly to that user when
-    // possible to avoid a redundant GM hop. playerForActor returns an active player
-    // owner if one exists, else falls back to preferredActiveGM.
+    // Run on the source actor's player owner (chat author, speaker, rolls) if one is active, else the GM
     const sourceActor = sourceActorUuid ? fromActorUuid(sourceActorUuid) : null;
     const asUser = sourceActor ? playerForActor(sourceActor) : undefined;
 
@@ -445,9 +414,7 @@ export class MidiRegionActivityBehaviorType extends foundry.data.regionBehaviors
     }
     if (!targetTokens.size) return;
 
-    // _triggerActivity has already dispatched us to the correct client (source
-    // actor's owner if online, else GM). Run completeActivityUse locally — chat
-    // messages, rolls, and speaker attribution come from whichever user is here.
+    // Already on the right client (_dispatchTrigger)
     await completeActivityUse(activity as any, {
       midiOptions: {
         targetsToUse: targetTokens,
@@ -461,10 +428,6 @@ export class MidiRegionActivityBehaviorType extends foundry.data.regionBehaviors
       create: true,
     });
   }
-
-  /* ---------------------------------------- */
-  /*  Static Event Registration               */
-  /* ---------------------------------------- */
 
   static events = {
     [CONST.REGION_EVENTS.BEHAVIOR_ACTIVATED]: this._onBehaviorActivated,
@@ -498,9 +461,7 @@ export function excludeRegionSourceEffect(effect: ActiveEffect.Implementation, d
   if (caster && effect.parent?.uuid === caster.uuid) return false;
 }
 
-/* ---------------------------------------- */
-/*  Moving a region each turn               */
-/* ---------------------------------------- */
+// Moving a region each turn
 
 const COMPASS: Record<string, { x: number, y: number, label: string }> = {
   nw: { x: -1, y: -1, label: "↖" }, n: { x: 0, y: -1, label: "↑" }, ne: { x: 1, y: -1, label: "↗" },

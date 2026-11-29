@@ -1,8 +1,7 @@
 /*
- * midi's damage messages (Workflow.createDamageMessages, M2 stage 8): dnd5e damage messages folded into the use card,
- * which holds no damage of its own and draws theirs (cardDamageRolls, M13 stage 3). Their summary template renders
- * nothing (the card draws them), which is what makes dnd5e hide them in the log; with dnd5e's chat card summaries off
- * they show in the log (M13 D1 b).
+ * midi's damage messages (Workflow.createDamageMessages): dnd5e damage messages folded into the use card, which holds
+ * no damage of its own and draws theirs (cardDamageRolls). Their summary template renders nothing, which is what makes
+ * dnd5e hide them in the log; with dnd5e's chat card summaries off they show in the log.
  */
 const MODULE_ID = "midi-qol";
 export const DAMAGE_SUMMARY_TEMPLATE = "modules/midi-qol/templates/chat/damage-summary.hbs";

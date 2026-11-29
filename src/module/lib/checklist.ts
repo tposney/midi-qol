@@ -9,7 +9,7 @@ import { tokenFor } from "./tokenResolver.js";
 import { systemConcentrationId } from "../../midi-qol.js";
 
 /*
- * M22b: the turn checklist (plan ~/Documents/midi-next-M20-M22-plan-2026-11-24.md). What a creature's owner should know
+ * The turn checklist: what a creature's owner should know
  * at its turn: at the start, what happens now or is pending (saves or effects that run at this boundary, requests
  * waiting, readied uses, concentration, conditions that limit it, effects about to end); before ending, what it hasn't
  * used (action, bonus action, movement) and what runs at the end. Contributors add items (MidiQOL.checklist.register);

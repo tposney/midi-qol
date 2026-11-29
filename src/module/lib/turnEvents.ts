@@ -3,9 +3,8 @@ import { TroubleShooter } from "../apps/TroubleShooter.js";
 import { EventDispatcher, TURN_EVENTS, type HandlerOptions, type EventHandler, type TurnEventName } from "./turnEventsCore.js";
 
 /*
- * The turn-event dispatcher (M4 stage 1; plan ~/Documents/midi-next-M4-plan-2026-11-20.md): one place that says a
- * combatant's turn or a round started or ended, raised once, for midi (over-time effects, the economy's resets, M15's
- * triggers) and for modules (MidiQOL.turnEvents.on).
+ * The turn-event dispatcher: one place that says a combatant's turn or a round started or ended, raised once, for midi
+ * (over-time effects, the economy's resets, triggers) and for modules (MidiQOL.turnEvents.on).
  *
  * It rides core's own combat lifecycle rather than working turns out from updates: core's active GM runs
  * Combat#_onStartTurn / _onEndTurn / _onStartRound / _onEndRound for every boundary a change crosses (several turns or

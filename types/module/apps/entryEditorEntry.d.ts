@@ -4,10 +4,6 @@ import { type FieldOption } from "./entryEditorFields.js";
 import { type Draft, type EditorState } from "./entryEditorState.js";
 /** The parsed action list, or undefined while its JSON doesn't parse */
 export declare function actionsOf(draft: Draft): EntryAction[] | undefined;
-/**
- * M32d step 2 (and the follow-up): each action as a card, its nested then / else actions (a save's or check's) as
- * cards under it, each card's path its place (`0`, `0_then_1`); an action without a schema is its own JSON
- */
 /** The entry's own choice as parsed from its JSON: its key (the entry's id) and its name for the actions' For / To lists */
 export declare function choiceOf(ed: EditorState, draft: Draft): {
     declaration: Record<string, unknown>;
@@ -56,6 +52,10 @@ export declare function paneOptions(ed: EditorState, draft: Draft): {
         label: string;
     }[];
 };
+/**
+ * Each action as a card, a save's or check's then / else actions as cards under it, each card's path its place
+ * (`0`, `0_then_1`); an action without a schema is its own JSON
+ */
 export declare function actionCards(ed: EditorState, draft: Draft): object[] | undefined;
 /** The choices of a field shown as a select; undefined for the others */
 export declare function fieldOptions(ed: EditorState, field: ActionField): FieldOption[] | undefined;

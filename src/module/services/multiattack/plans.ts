@@ -8,7 +8,7 @@ import { MultiattackPlanEditor, registerMultiattackSection } from "../../apps/mu
 import { activityRef, bindPlan, parseMultiattack, planRefs, resolvePlan, slug, tokenize, type MultiattackPlan, type PlanItem } from "../../lib/multiattack.js";
 
 /*
- * M21a: a creature's Multiattack plan (M21 plan, 21a). Looked up in order:
+ * A creature's Multiattack plan, looked up in order:
  *   1. the GM's own plan for this creature (world setting multiattackPlans, keyed by the creature's compendium source so
  *      every copy and later import shares it; a creature with no source by its actor uuid);
  *   2. the multiattackPlans service's providers, higher priority first: a module's own, then the books' table
@@ -129,7 +129,7 @@ function missingRefs(plan: MultiattackPlan, known: { refs: Set<string>, items: S
   }))];
 }
 
-/** The English texts to read: the description, Babele's original (unverified path, from DAS's note), the source item's */
+/** The English texts to read: the description, Babele's original (path unverified), the source item's */
 function textsOf(item: Item.Implementation): string[] {
   const flags = (item as Described).flags ?? {};
   const babele = [foundry.utils.getProperty(flags, "babele.originalPayload.description"), foundry.utils.getProperty(flags, "babele.originalPayload.system.description.value")];
@@ -221,7 +221,7 @@ export async function multiattackPlan(actor: Actor.Implementation | null | undef
   const names = items.filter(i => !/^multiattack/.test(i.identifier ?? "")).map(i => i.name);
   const known = knownRefs(items);
   const skipped: string[] = [];
-  // Each item reference made this creature's exact activities, once, as the plan is chosen (lib bindPlan)
+  // Item references bound to this creature's exact activities
   const bind = (plan: MultiattackPlan) => bindPlan(plan, items, spellInfo);
   const done = (plan: MultiattackPlan, source: PlanSource, provider?: string): PlanLookup =>
     ({ plan: fillText(plan, item, names), source, ...(provider ? { provider } : {}), item, key, ...(skipped.length ? { skipped } : {}) });
@@ -260,9 +260,7 @@ export async function multiattackPlan(actor: Actor.Implementation | null | undef
 
 export function setupMultiattackPlans() {
   setupMultiattackSheet();
-  // M21c: the old Multiattack Automation sample's copies, offered for removal once
   setupSampleRetirement();
-  // M21 stage 2: legendary and lair actions, Legendary Resistance
   setupLegendary();
   registerMultiattackSection();
   game.settings?.register("midi-qol", SETTING, { scope: "world", config: false, type: Object, default: {} });
@@ -277,14 +275,14 @@ export const multiattackApi = {
   item: multiattackItem,
   parse: parseMultiattack,
   resolve: resolvePlan,
-  // M21b: the open run (this turn's), opening one (as using Multiattack does), the run sheet
+  // This turn's open run
   open: (actor: Actor.Implementation) => openRun(actor)?.run,
-  // The active multiattack provider's state (midi's or a replacement's)
+  // The active provider's state (midi's or a replacement's)
   state: multiattackState,
   start: openMultiattack,
   sheet: (actor: Actor.Implementation) => MultiattackRunSheet.show(actor),
   edit: (actor: Actor.Implementation) => MultiattackPlanEditor.open(actor),
-  // M21c: copies of the retired Multiattack Automation sample, and removing them
+  // Copies of the retired Multiattack Automation sample
   sampleCopies: () => sampleCopies().map(h => h.actor),
   removeSampleCopies: () => removeSampleCopies()
 };

@@ -369,30 +369,30 @@ export const midiLoadApi = {
   contestedRoll,
   createConditionData,
   createDamageDetail,
-  // A use card's damage rolls of some types: from its damage messages (M13 stage 3; the card holds none of their damage)
+  // A use card's damage rolls of some types, from its damage messages (the card holds none of their damage)
   cardDamageRolls,
-  // midi's activity functions (M14 D3: were methods on midi's activity classes): the activity first
+  // midi's activity functions: the activity first
   useAs, confirmTargets, setupTargets,
   // An activity's region behaviours on a region (the use's template does this); a teleport's plan, as its card button
   attachRegionActivityBehavior, planTeleport,
-  // The test harness (M25): fixed dice for code outside a use (a use takes workflowOptions.fixedDice); the author test
-  // kit (M23): run(activity, { targets, dice }) is a use with those dice and its outcome per target
+  // The test harness: fixed dice for code outside a use (a use takes workflowOptions.fixedDice); the author test kit:
+  // run(activity, { targets, dice }) is a use with those dice and its outcome per target
   testing: { fixedDice: withFixedDice, run: runTestUse },
-  // A use's trace (M25): its inputs, steps with who changed them, and outcome; saved as a JSON file
+  // A use's trace: its inputs, steps with who changed them, and outcome; saved as a JSON file
   useTrace, saveUseTrace, outcomes, why, preview,
-  // The turn-event dispatcher (M4): turn and round starts and ends, combat start and end, raised once
+  // The turn-event dispatcher: turn and round starts and ends, combat start and end, raised once
   turnEvents: turnEventsApi,
-  // The action economy ledger (M4): each budget kind's window, spend, refund, reset
+  // The action economy ledger: each budget kind's window, spend, refund, reset
   economy: economyApi,
-  // Tags (M26): named facts about a use and its targets that conditions read; modules add or replace them
-  // The reveal policy (M19): may this user learn this (DCs, save and hit results, AC, names, table results)
+  // Tags: named facts about a use and its targets that conditions read; modules add or replace them
+  // The reveal policy: may this user learn this (DCs, save and hit results, AC, names, table results)
   reveals,
-  // M18 stage 2: a cue as a user may know it (hidden tokens, a private use, resistances and hit points per the reveal policy)
+  // A cue as a user may know it (hidden tokens, a private use, resistances and hit points per the reveal policy)
   cueForViewer,
   tags: { register: registerTag, get: tagValue, names: tagNames, definition: tagDefinition, replaced: replacedTags, view: tagsView },
-  // The settings registry (M4a): every setting declared once; modules register their own (shown in the panel's Modules tab)
+  // The settings registry: every setting declared once; modules register their own (shown in the panel's Modules tab)
   settings: { ...settingsApi, migrateClientToUser: migrateClientToUserSettings },
-  // The activity-type table (M24): each type's capabilities and the steps that act for it; as Markdown for the guide
+  // The activity-type table: each type's capabilities and the steps that act for it; as Markdown for the guide
   activityTypeSteps, activityTypeStepsMarkdown,
   decodeWorkflowOptions,
   encodeWorkflowOptions,
@@ -490,20 +490,20 @@ export const midiLoadApi = {
   actorEffectsSettled,
   queueActorEffects,
   tokenForActor,
-  // M8: interactions (Hide, Search, Help, Grapple; a module adds doors, locks, objects): register, available, run
+  // Interactions (Hide, Search, Help, Grapple; a module adds doors, locks, objects): register, available, run
   interactions: { ...interactionsApi, config: { form: configForm, row: compactRow, status: statusLine, number: numberInput, text: textInput, check: checkInput, addPart: addConfigPart, parts: CONFIG_PARTS } },
   targets: { userInitiated: () => _userInitiatedTarget },
   hands: handsApi,
-  // M7: the turn model a HUD reads (economy, movement, things to use with reasons, interactions, pending)
+  // The turn model a HUD reads (economy, movement, things to use with reasons, interactions, pending)
   turnModel: turnModelApi,
   hud: hudApi,
-  // M7: click to attack (prime an attack, then click a token; Alt+click; the midi-qol.claimClick hook)
+  // Click to attack (prime an attack, then click a token; Alt+click; the midi-qol.claimClick hook)
   attack: clickToAttackApi,
   useOptions: useOptionsApi,
   optionalRules: optionalRulesApi,
   // Picking and rerolling dice: the picker helpers, and reroll(rolls, { max, keep, actor }) asking the roller (diceReroll service)
   dice: { choices: diceChoices, suggestLow: suggestLowChoices, pick: pickDice, reroll: rerollDice, rerollChosen, controlHTML: diceControlHTML, wire: wireDicePickers },
-  // M21: a creature's Multiattack plan (the GM's, registered ones, midi's table from the books, the text parsed, a guess)
+  // A creature's Multiattack plan (the GM's, registered ones, midi's table from the books, the text parsed, a guess)
   multiattack: multiattackApi,
   holds: { ...holdsApi, open: () => HoldPanel.open() },
   hub: hubApi,
@@ -587,11 +587,11 @@ function setupActivities() {
   installAfterUseDialog();
   installActivitySheets();
   installActivityCreation(adoptedActivityTypes);
-  // dnd5e's classes, as midi uses them (were midi's classes until M14)
+  // dnd5e's classes, as midi uses them
   onActivityTypeAdopted(type => { globalThis.MidiQOL.activityTypes[type] = GameSystemConfig.activityTypes[type]; });
   // Every type whose policy is automated (midi's, a module's); a policy registered later adopts its type then
   adoptAutomatedTypes();
-  // midi's activity classes are gone (M14): their mixin is kept as a deprecated pass-through
+  // midi's activity mixin, kept as a deprecated pass-through
   Object.defineProperty(globalThis.MidiQOL.activityTypes, "MidiActivityMixin", { configurable: true, enumerable: false, get: () => {
     deprecation("midi-qol | MidiQOL.activityTypes.MidiActivityMixin is deprecated: midi's behaviour is on dnd5e's own activity classes; for a type of your own use MidiQOL.registerActivityPolicy",
       { since: "15.0.0", until: "15.1.0", once: true });
@@ -602,7 +602,7 @@ function setupActivities() {
   onActivityTypeAdopted(() => { if (activityTypesInstalled) installCardActions(GameSystemConfig.activityTypes); });
   activityTypesInstalled = true;
   installUsageButtons();
-  // midi's attack, formula and summon placement wraps (M13): those types' own methods
+  // midi's attack, formula and summon placement wraps: those types' own methods
   installAttackRolls();
   installFormulaAndPlacement();
 }
@@ -626,7 +626,7 @@ Hooks.once('init', async function () {
   defineRollModifiersService();
   defineOutcomeServices();
   registerAttackRollRules();
-  // M30: optional rules as rule units (src/rules)
+  // Optional rules as rule units (src/rules)
   registerNearbyFoeRule();
   registerInvisAdvantageRule();
   registerHiddenAdvantageRule();
@@ -699,7 +699,7 @@ Hooks.once('init', async function () {
   registerMidiConditionPhrases();
   defineEntryAutomationsService();
   registerMidiAutomationReaders();
-  // After every action is registered (M32d)
+  // After every action is registered
   registerMidiActionSchemas();
   setupLedgerEvents();
   defineRangeService();
@@ -708,17 +708,17 @@ Hooks.once('init', async function () {
   defineTokenVisualsService();
   defineMultiattackPlansService();
   defineMidiMultiattack();
-  // M20: the GM's hold points (steps, step changes, queries, the damage changes)
+  // The GM's hold points (steps, step changes, queries, the damage changes)
   registerHolds();
   setupHoldPanel();
-  // M22a: deferred uses (Readied Actions)
+  // Deferred uses (Readied Actions)
   registerDeferredUses();
   defineDeferredTriggersService();
   registerDeferredTriggers();
-  // M22b: the turn checklist (contributors, panel)
+  // The turn checklist (contributors, panel)
   setupChecklist();
   setupChecklistPanel();
-  // M27: midi's hub (a HUD provider; its sections)
+  // midi's hub (a HUD provider; its sections)
   setupHub();
   registerTokenVisualProviders();
   setupTokenVisuals();
@@ -1251,7 +1251,7 @@ Hooks.once('ready', function () {
       if (!workflow.readOnly && !workflow.aborted && workflow.executingStates > 0 && workflow.activity?.uuid === activityUuid) return true;
     return false;
   } });
-  // M11: the overlay compendiums (midi's and modules' by their manifest, the GM's marked ones) as rules, on every
+  // The overlay compendiums (midi's and modules' by their manifest, the GM's marked ones) as rules, on every
   // client, and the world's own (world items flagged midi-qol.overlay); then their data parts on the world's actors
   void loadVocabularies().catch(err => console.warn("midi-qol | vocabularies", err));
   watchOverlayData();
@@ -1293,7 +1293,7 @@ Hooks.once('ready', function () {
   ceInterface = game.modules.get("dfreds-convenient-effects")?.api;
 
   // Make midi-qol targets hoverable
-  // TODO: Does this work? Consider moving away from jquery
+  // TODO: move away from jQuery
   $(document).on("mouseover", ".midi-qol-target-name", (e) => {
     const tokenId = e.currentTarget.id
     const tokenObj = canvas.tokens?.get(tokenId)
@@ -1385,9 +1385,9 @@ function midiSetupApi(humanoid: string[], InvisibleDisadvantageVisionModes: stri
     collectSettingData,
     computeTargetsFromTemplates,
     configSettings: () => { return configSettings },
-    /** The 14.x release whose deprecation state midi-next matches (M5's compatibility line) */
+    /** The 14.x release whose deprecation state midi-next matches (the compatibility line) */
     compatibilityLine,
-    /** How targets' saves are asked (M5b): the provider midi's settings pick for a request, the service call, midi's own providers */
+    /** How targets' saves are asked: the provider midi's settings pick for a request, the service call, midi's own providers */
     saveRequests: { providerFor: settingsProviderFor, request: requestSaves, midiProvider: (id: string) => midiSaveProviders[id], providers: MIDI_SAVE_PROVIDERS, PendingSaves },
     debouncedUpdate: (document: ChatMessage.Implementation, updates: ChatMessage.UpdateData) => {
       if (!deprecation("midi-qol | MidiQOL.debouncedUpdate is deprecated and will be removed in 14.8.0: use ChatMessage#update.", { since: "14.6.9", until: "14.8.0", once: true }))
@@ -1635,7 +1635,7 @@ function setupMidiFlags() {
   daeFieldBrowserFields.push(`flags.${MODULE_ID}.noOpportunityAttacks`);
   booleanFormula(`flags.${MODULE_ID}.ignoreDisengage`);
   daeFieldBrowserFields.push(`flags.${MODULE_ID}.ignoreDisengage`);
-  // M6/M8 movement rule values, changed by features' effects: extra feet per foot of dragging a grappled creature
+  // Movement rule values, changed by features' effects: extra feet per foot of dragging a grappled creature
   // (1 by default; 0: none), the movement standing up from prone takes (half the speed by default; Athlete: 5)
   // The Light property's extra attacks each turn (1 by default; 0: none)
   untyped(`flags.${MODULE_ID}.actions.offhandAttacks`);
@@ -2219,7 +2219,6 @@ const MQMacros = [
   }
 ]
 
-// TODO: Examine what's needed here
 export async function createMidiMacros() {
   if (game.user?.isGM) {
     for (let macroSpec of MQMacros) {
@@ -2328,7 +2327,7 @@ export function addMidiStatusEffects(statusEffects: typeof CONFIG.statusEffects 
     if (statusEffects.find(e => e._id === getStaticID(id))) continue;
     statusEffects.push({ id, _id: getStaticID(id), name: i18n(`midi-qol.Status.${id}`), img });
   }
-  // M6: Dashing (one more speed this turn; the movement budget reads it) and Disengaged (no opportunity attacks), until the turn's end
+  // Dashing (one more speed this turn; the movement budget reads it) and Disengaged (no opportunity attacks), until the turn's end
   for (const [id, img] of [["dashing", "icons/svg/wingfoot.svg"], ["disengaged", "icons/svg/door-exit.svg"]] as const) {
     if (statusEffects.find(e => e._id === getStaticID(id))) continue;
     statusEffects.push({

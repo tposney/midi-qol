@@ -1,6 +1,6 @@
 /*
  * What a rollModifiers contributor says about a roll, and how that lands on midi's RollModifierTracker.
- * Pure: no Foundry globals (test/purity.test.ts).
+ * Pure: no Foundry globals.
  */
 
 export type RollKind = "attack" | "save" | "check" | "skill" | "tool" | "death" | "concentration";

@@ -1,8 +1,8 @@
 /*
- * M15: an entry's limit and group, pure (no Foundry globals). A per-turn or per-round limit is a count stamped with
+ * An entry's limit and group, pure (no Foundry globals). A per-turn or per-round limit is a count stamped with
  * the combat, round and turn it was spent in: a stale stamp counts as zero and is dropped on the next write, so the
- * record resets when the turn or round does and cleans itself up. Outside combat there are no turns: per-turn and
- * per-round limits don't apply (as M4 charges no action outside combat).
+ * record resets when the turn or round does. Outside combat per-turn and per-round limits don't apply (as no action
+ * is charged outside combat).
  */
 import type { EntryLimit } from "./types.js";
 

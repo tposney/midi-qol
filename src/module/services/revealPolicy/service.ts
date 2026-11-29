@@ -2,10 +2,8 @@ import { defineService, reportServiceProblem } from "../../api/services.js";
 import { configSettings, safeGetGameSetting } from "../../settings.js";
 
 /*
- * revealPolicy (single; M19): one place that decides what a user may learn of a use. midi's display settings are its
- * default provider (dnd5e's challenge visibility for DCs and NPC results, Auto Check Saves for save results and how much
- * of them, Auto Check Hit for hit or miss); a module's provider decides instead, or answers undefined to leave a
- * question to midi's settings.
+ * revealPolicy (single): what a user may learn of a use. midi's display settings are the default provider (dnd5e's
+ * challenge visibility, Auto Check Saves, Auto Check Hit); a provider answering undefined leaves it to them.
  *
  *   MidiQOL.services.register("revealPolicy", "my-module", {
  *     reveals: ({ subject, user, target }) => subject === "ac" ? user.isGM || target?.hasPlayerOwner : undefined
@@ -16,7 +14,7 @@ import { configSettings, safeGetGameSetting } from "../../settings.js";
  * result), "attacker" (what acts on a creature, for its reaction prompt: by default, unless the creature can't see it),
  * "resistances" (a target's resistances, immunities and vulnerabilities as its damage shows them) and "hpState" (the
  * hit points a target lost or gained: by default its owners, and others as Player Damage Card shows them), and
- * "hiddenAttacker" (a hidden token acting: by default only its owners; M18 stage 2, asked per viewer by the cues).
+ * "hiddenAttacker" (a hidden token acting: by default only its owners; asked per viewer by the cues).
  * Names are the tokenNames service's. `saveDetail` says how much of a visible save is shown.
  */
 
@@ -33,7 +31,7 @@ export interface RevealQuery {
   /** The target has a player owner (saves: a player character's result) */
   playerOwned?: boolean;
   card?: ChatMessage.Implementation;
-  /** "attacker" (M32a): the target can see the creature acting on it */
+  /** "attacker": the target can see the creature acting on it */
   seen?: boolean;
 }
 

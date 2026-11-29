@@ -1,5 +1,5 @@
 /*
- * M31 (plan ~/Documents/midi-next-M31-plan-2026-11-22.md): the types other modules may build against, gathered for
+ * The types other modules may build against, gathered for
  * the @midi-qol/types package (npm run types). Type-only: nothing here runs. Names other modules may rely on are listed
  * in docs/surface.json; their shapes are versioned by MIDI_API_VERSION.
  */

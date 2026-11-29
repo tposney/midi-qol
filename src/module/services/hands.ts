@@ -6,27 +6,16 @@ import { budget, spend } from "./economy/ledger.js";
 import { attacksMax } from "./economy/cost.js";
 
 /*
- * M27 hands (plan ~/Documents/midi-next-M27-hands-plan-2026-11-26.md): the weapon sets a creature switches between, as
- * Argon's and DAS's, each a main hand and an off hand. The active set is what it holds: the hub's bar starts with it
- * (the main hand attacks, the off hand is its off-hand attack or its shield). Stored on the actor
- * (`flags.midi-qol.hands`, item ids), seeded from what it has until first changed: a character's equipped weapons and
- * shield, then a ranged weapon; an NPC's action and bonus-action weapons, one set per pair.
+ * Hands: the weapon sets a creature switches between (as Argon's and DAS's), each a main hand and an off hand; the
+ * active set is what it holds. Stored on the actor (`flags.midi-qol.hands`, item ids), seeded until first changed: a
+ * character's equipped weapons and shield, then a ranged weapon; an NPC's action and bonus-action weapons, one set per pair.
  *
- * Switching (MidiQOL.hands.switch, the hub, the next/previous set keys) is the interaction `midi-qol.hands`: in combat
- * the free object interaction (a second costs the action). A character's switch equips the set's items and unequips the
- * other sets' items, nothing else; an NPC's only changes which set is shown.
+ * Switching is the interaction `midi-qol.hands`. A character's switch equips the set's items and unequips the other
+ * sets' items; an NPC's only changes which set is shown. Cost: donning or doffing a shield is the Utilize action;
+ * changing a single weapon during the Attack action is free while an attack has a draw or stow left (2024 rules);
+ * otherwise the free object interaction.
  *
- * Hand rules: a two-handed weapon takes both hands; a shield is held in the off hand; the main hand is filled first.
- *
- * Stage 2 rules: an attack with a held weapon is made as it is held (handsAttackMode: the off hand's weapon off-hand,
- * a versatile main-hand weapon two-handed while the off hand is free, one-handed otherwise). A switch's cost: one that
- * dons or doffs a shield is the Utilize action; one that changes a single weapon during the Attack action, while an
- * attack made in it has no draw or stow of its own yet, is free (2024: equip or unequip one weapon with each attack);
- * otherwise the free object interaction (the action once that is used).
- *
- * Stage 3: a hand shows the ammunition its weapon uses (dnd5e's last for the attack, else the first that fits) and how
- * much is left. A held weapon thrown (attack mode thrown / thrown-offhand) leaves the hand until picked up (the hub's
- * slot; in combat the object interaction); the end of a combat gives them back. A stack (quantity over 1) stays in hand.
+ * A thrown weapon leaves the hand until picked up; a combat's end gives it back. A stack (quantity over 1) stays in hand.
  */
 
 /** A set: its main hand and off hand (item ids) */
@@ -95,7 +84,6 @@ export function heldIn(actor: Actor.Implementation, hands: Hands = handsOf(actor
   const away = new Set(hands.thrown ?? []);
   const main = mainId && !away.has(mainId) ? actor.items.get(mainId) : undefined;
   const off = offId && !away.has(offId) ? actor.items.get(offId) : undefined;
-  // A thrown weapon's slot: out of hand, waiting to be picked up
   const thrownMain = mainId && away.has(mainId) ? actor.items.get(mainId) : undefined;
   const thrownOff = offId && away.has(offId) ? actor.items.get(offId) : undefined;
   return { main, off, blocked: isTwoHanded(main), thrownMain, thrownOff };
@@ -270,8 +258,7 @@ export function registerHands() {
       if (!actor) return false;
       const hands = handsOf(actor);
       if (!hands.sets[options.index as number]) return false;
-      // A draw or stow the Attack action allows: one of its attacks' allowance used
-      // The subject's own combat, whichever combat is being viewed
+      // A free switch uses one attack's draw/stow allowance; the subject's own combat, not the one being viewed
       if (combatOfToken(subject) && switchCost(actor, options.index as number).free)
         await spend(actor, "action", { count: 0, counters: { attackDraws: Number(budget(actor, "action").counters.attackDraws ?? 0) + 1 } });
       await activate(actor, hands, options.index as number);
@@ -308,7 +295,7 @@ async function onAttackRolled(workflow: { actor?: Actor.Implementation | null, i
   await saveHands(actor, { ...copyOf(hands), thrown: [...(hands.thrown ?? []), item.id] });
 }
 
-/** Stage 3's watches: thrown weapons leave the hand; a combat's end gives them back (the active GM) */
+/** Thrown weapons leave the hand; a combat's end gives them back (the active GM) */
 export function watchThrownWeapons() {
   Hooks.on("midi-qol.AttackRollComplete" as never, ((workflow: Parameters<typeof onAttackRolled>[0]) => { void onAttackRolled(workflow).catch(err => console.warn("midi-qol | hands", err)); }) as never);
   Hooks.on("deleteCombat", (combat: Combat.Implementation) => {

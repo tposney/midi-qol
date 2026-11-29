@@ -1,5 +1,5 @@
 /*
- * The request core (midi-next M3 stage 3; rules: ~/Documents/midi-request-redesign-plan-2026-11-10.md). A request asks
+ * The request core. A request asks
  * someone to decide (a player's reaction, a save) and waits. The requester owns it and its deadline; the first answer
  * wins (the player, a GM, the time-out, a disconnect) and says how. The deadline covers deciding only: once the player
  * claims the request (has decided and is acting on it), it waits for the result without a limit. Pure: the clock is

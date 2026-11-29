@@ -1,4 +1,4 @@
-/* M6: the movement budget's pure parts (unit-tested) */
+/* The movement budget's pure parts (unit-tested) */
 
 /** Allowed and remaining for a speed, the movement spent and the dashes taken */
 export function movementBudget(spent: number, speed: number, dashes: number): { allowed: number, remaining: number } {

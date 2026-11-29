@@ -137,7 +137,6 @@ export class ModuleReviewDialog extends HandlebarsApplicationMixin(ApplicationV2
       return;
     }
 
-    // Get current module configuration and enable checked modules
     const moduleConfig = game.settings.get("core", "moduleConfiguration") as Record<string, boolean>;
     let changed = false;
     for (const id of moduleIds) {

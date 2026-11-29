@@ -8,7 +8,7 @@ import { validTargets } from "./targetHighlight.js";
 import { hubSections, registerHubSection } from "./sections.js";
 
 /*
- * M27: midi's hub as a HUD provider (the combat role: docked, it replaces the hotbar), its sections, and the GM's
+ * midi's hub as a HUD provider (the combat role: docked, it replaces the hotbar), its sections, and the GM's
  * legendary and lair offers shown in it while it runs (else their dialog).
  */
 
@@ -94,7 +94,7 @@ export function setupHub() {
     });
   };
   Hooks.on("renderRollModifyDialog" as never, ((app: Dockable) => dock(app)) as never);
-  // Stage 3: dnd5e's roll dialogs (attack, damage, saves) with midi's sections in them, docked there too
+  // dnd5e's roll dialogs (attack, damage, saves) with midi's sections in them, docked there too
   Hooks.on("renderRollConfigurationDialog" as never, ((app: Dockable) => dock(app)) as never);
   Hooks.on("midi-qol.incomingRequestsChanged" as never, (() => {
     for (const request of incomingRequests()) if (request.window) dock(foundry.applications.instances.get(request.window.id) as never);

@@ -2,7 +2,7 @@ import { defineService } from "../../api/services.js";
 import type { Cue, ViewerPreferences } from "../../lib/cues.js";
 export type PresenterChannel = "visual" | "sound" | "text";
 export declare const PRESENTER_CHANNELS: readonly PresenterChannel[];
-/** What a visual presenter's play may return besides a promise (stage 2) */
+/** What a visual presenter's play may return besides a promise */
 export interface PresentationPlay {
     /** Resolves when the impact has landed: a use waiting for animations waits for it (capped) */
     landed?: Promise<unknown>;

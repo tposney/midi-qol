@@ -2,7 +2,7 @@ import { i18n } from "../../../midi-qol.js";
 import { registerAction, type ActionRun } from "./engine.js";
 
 /*
- * Spell slots and dice an entry rolls (the survey's "restoring spell slots, refunds, costs that depend on the result"):
+ * Spell slots and dice an entry rolls:
  * - `{ roll: "1d4", as: "name" }`: the formula rolled (shown in chat); later actions of the entry read the total as
  *   `rolls.name` in their `if` (Boon of Spell Recall's d4 matching the slot's level).
  * - `{ restoreSlots: { level } }`: one spent slot of that level back (a formula: `@tags.use.spellSlot`).

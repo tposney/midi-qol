@@ -2,19 +2,16 @@ import { defineService, entries, providers, reportServiceProblem } from "../../a
 import { safeGetGameSetting } from "../../settings.js";
 
 /*
- * tokenVisuals (contributors; M33): what an effect shows on its bearer's token. Effects say what is seen, not how:
+ * tokenVisuals (contributors): what an effect shows on its bearer's token. Effects say what is seen, not how:
  *
  *   flags.midi-qol.visuals: [{ kind: "duplicates", count: "3 - @state.duplicates.destroyed" }, { kind: "glow", color: "#40a0ff" }]
  *
- * Kinds: duplicates (`count` images), blur, glow, shield, shimmer. `count`: a number or a formula; `@state` is the
- * effect's entry state (flags.midi-qol.entryState), so a count follows what the effect's entries record. A count of 0
- * or less shows nothing. `color`: a CSS colour (for JB2A, a colour name). `file`: a Sequencer database path or file
- * (Sequencer only). The same kind from two effects is shown once, with the larger count.
+ * Kinds: duplicates, blur, glow, shield, shimmer. `count`: a number or a formula over the effect's entry state
+ * (`@state`); 0 or less shows nothing. `color`: a CSS colour (for JB2A, a colour name). `file`: a Sequencer database
+ * path or file. The same kind from two effects is shown once, with the larger count.
  *
- * midi works out each token's visuals from its actor's applied effects whenever an effect changes, the token is drawn
- * or the provider changes, and asks the provider to show exactly those. Providers reconcile (add, change, remove what
- * the token shows), so undo, expiry and effects deleted by other modules need nothing more. A token a user can't see
- * shows nothing to that user.
+ * Visuals are recomputed from the actor's applied effects whenever an effect changes, the token is drawn or the
+ * provider changes. Providers reconcile to exactly what they are given, so undo, expiry and deletions need nothing more.
  *
  *   MidiQOL.services.register("tokenVisuals", "my-module", {
  *     kinds: ["duplicates"],
@@ -22,10 +19,8 @@ import { safeGetGameSetting } from "../../settings.js";
  *   }, { priority: 30, available: () => game.modules.get("my-module")?.active });
  *
  * show() is called on every client: a provider that writes documents acts only for the active GM.
- * Several providers work side by side: each visual goes to the highest priority provider that is available, not
- * switched off (setting TokenVisualsOff: the providers not to use) and draws its kind (midi's: Token Magic FX,
- * Sequencer, then its own drawing); a visual with a `file` goes only to one that plays files. So a table with Token
- * Magic FX and Sequencer gets each kind from whichever draws it, and a provider is asked to show only its share.
+ * Each visual goes to the highest priority available provider that draws its kind and isn't switched off (setting
+ * TokenVisualsOff); one with a `file` only to a provider that plays files. A provider is shown only its share.
  */
 
 export const TOKEN_VISUAL_KINDS = ["duplicates", "blur", "glow", "shield", "shimmer"] as const;
@@ -145,7 +140,6 @@ export function refreshTokenVisuals(token: TokenDocument.Implementation, force =
   if (!uuid) return Promise.resolve();
   const run = async () => {
     const usable = usableTokenVisualProviders();
-    // Each visual to the provider that draws it
     const shares = new Map<string, TokenVisual[]>();
     for (const visual of tokenVisuals(token)) {
       const by = tokenVisualProviderFor(visual, usable);

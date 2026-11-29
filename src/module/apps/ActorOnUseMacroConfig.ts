@@ -12,7 +12,6 @@ export class ActorOnUseMacrosConfig extends HandlebarsApplicationMixin(Applicati
     this.document = options.document;
   }
 
-  // old "form" "active-effect-sheet" "sheet"
   static override PARTS = {
     dialog: {
       id: "dialog-onuse-config",
@@ -21,7 +20,6 @@ export class ActorOnUseMacrosConfig extends HandlebarsApplicationMixin(Applicati
     }
   }
 
-  // TODO: dragDrop? dropSelector .key
   static override DEFAULT_OPTIONS: foundry.applications.api.ApplicationV2.DefaultOptions = {
     window: {
       resizable: false,

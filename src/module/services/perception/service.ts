@@ -4,9 +4,8 @@ import { _canSenseModes, canSeePoints } from "../../utils.js";
 
 /*
  * The perception service: which detection modes an observer senses a target with, whether a hiding target is hidden
- * from an observer, and which detection modes are imprecise (no Invisible disadvantage for them). midi's provider
- * ("midi-qol", priority 0) is today's code; with no selector the highest priority available provider is used, so a
- * module takes over with `MidiQOL.services.register("perception", "my-module", provider, { priority: 10, available })`.
+ * from an observer, and which detection modes are imprecise (no Invisible disadvantage for them). midi's provider has
+ * priority 0; with no selector the highest priority available provider is used, so a module takes over with `MidiQOL.services.register("perception", "my-module", provider, { priority: 10, available })`.
  * Each answer of undefined (or a missing optional method) falls back to midi's answer.
  * The calls are synchronous: they run inside Foundry's detection tests (lib/hiding.ts) and midi's sync checks.
  */

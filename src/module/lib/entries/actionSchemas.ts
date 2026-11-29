@@ -1,9 +1,8 @@
 import { setActionSchema, type ActionField } from "./engine.js";
 
 /*
- * M32d: the entry editor's forms for midi's own actions (format spike, "The format"). Actions whose values are
- * the OverTime conversion of an action save (actionSave) are edited as JSON; a value a field's widget
- * can't show is kept, and shown as JSON in that field.
+ * The entry editor's forms for midi's own actions. An OverTime action save (actionSave) is edited as JSON; a value
+ * a field's widget can't show is kept and shown as JSON in that field.
  */
 
 const say = (key: string) => game.i18n?.localize(key) ?? key;

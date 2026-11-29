@@ -1,8 +1,7 @@
 /*
- * M27 further features: the hub's layouts, per user (the Turn HUD window): normal, compact (smaller buttons and
- * portrait) or tablet (large touch targets); its size (a percentage scaling all of it: text, icons, spacing); and keys (off by default): while the hub runs, 1-9 and 0 use the bar's
- * buttons and Shift+1-9 open its tabs, in place of the hotbar's number keys the hub replaces. Each keyed button shows its
- * number.
+ * The hub's layouts, per user (the Turn HUD window): normal, compact or tablet; its size (a percentage scaling all of
+ * it); and keys (off by default): while the hub runs, 1-9 and 0 use the bar's buttons and Shift+1-9 open its tabs, in
+ * place of the hotbar's number keys.
  */
 
 import { hudChanged } from "../../services/turnModel/hud.js";

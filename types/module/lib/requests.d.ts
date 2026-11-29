@@ -36,7 +36,6 @@ export declare function askUser<T>(user: User.Implementation, spec: AskSpec<T>):
 export declare function settleRequest(id: string, value: unknown, how?: SettledHow): boolean;
 export declare function heldRequests(): MidiRequest<unknown>[];
 export declare function requestsFor(actorUuid: string): MidiRequest<unknown>[];
-/** A request on the asked client: its deadline (shown, owned by the requester), claim, and whether it was settled for them. */
 /** What a request is, as the asked client knows it (the hub's inbox) */
 export interface IncomingMeta {
     type: string;
@@ -75,6 +74,7 @@ export declare function askRollInline(request: IncomingRequest | undefined, titl
 type Presenter = (request: IncomingRequest, choice: InlineChoice) => Promise<string[] | undefined> | undefined;
 /** The hub (while it runs) answers inline choices; returns how to stop */
 export declare function registerRequestPresenter(fn: Presenter): () => void;
+/** A request on the asked client: its deadline (shown, owned by the requester), claim, and whether it was settled for them. */
 export declare class IncomingRequest {
     #private;
     readonly id: string;
@@ -82,7 +82,6 @@ export declare class IncomingRequest {
     readonly meta: IncomingMeta;
     /** The window answering it (its countdown's), for the inbox to bring forward */
     window: HTMLElement | undefined;
-    /** Started (the inbox's order) */
     readonly started: number;
     constructor(id: string, holderId: string, remaining: number, meta?: IncomingMeta);
     /** The time left as of now, by what the requester last said (on asking, pause, resume); paused: it doesn't run down. */

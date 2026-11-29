@@ -2,11 +2,10 @@ import type { Workflow } from "../Workflow.js";
 import { Registry } from "../api/registry.js";
 
 /*
- * Flows: the order a kind of use meets the steps (steps.ts), and the coarse steps a module inserts around (M2; plan
- * ~/Documents/midi-next-M2-plan-2026-11-18.md). A workflow class names its flow (Workflow.flowId); the card records it.
- * The steps still choose what follows them (which can depend on settings: saves before or after the damage roll), so a
- * flow's `steps` are the steps it can visit, in their usual order; the abort steps belong to every flow. M3's
- * insert/replace anchors on step ids. No Foundry here.
+ * Flows: the order a kind of use meets the steps, and the coarse steps a module inserts around. A workflow class names
+ * its flow (Workflow.flowId); the card records it. The steps still choose what follows them (which can depend on
+ * settings: saves before or after the damage roll), so a flow's `steps` are the steps it can visit, in their usual
+ * order; the abort steps belong to every flow. No Foundry here.
  */
 
 export interface Flow {
@@ -52,11 +51,11 @@ export function coarseStepOf(stepId: string): string | undefined {
 const flows = new Registry<Flow>();
 
 /**
- * A flow's own implementation of a step (M5): the same step id, hooks, passes and module changes, another `run`.
- * `base()` runs the step's own implementation, as `super.WorkflowState_<name>()` did in the subclass that overrode it.
+ * A flow's own implementation of a step: the same step id, hooks, passes and module changes, another `run`.
+ * `base()` runs the step's own implementation.
  */
-// A flow runs its own kind of workflow (a trap flow a TrapWorkflow): a variant names that kind. Method syntax, so a
-// variant for a subclass is accepted where one for any Workflow is stored
+// A variant names its flow's kind of workflow (a trap flow a TrapWorkflow). Method syntax, so a variant for a
+// subclass is accepted where one for any Workflow is stored
 export type FlowVariant<W extends Workflow = Workflow> = { run(ctx: { workflow: W, base(): Promise<unknown> }): unknown }["run"];
 const variants = new Map<string, Map<string, FlowVariant>>();
 

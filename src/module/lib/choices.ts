@@ -6,7 +6,7 @@ import { activityChoiceKey, rememberChoice, rememberCheckbox, rememberedChoice }
 import { conditionsPresent } from "./entries/conditionRemoval.js";
 
 /*
- * Choices (M28 data half; shapes ~/Documents/midi-next-waveB-shapes-2026-11-20.md): named choices an activity declares
+ * Choices: named choices an activity declares
  * (`midiChoices`), asked once in the `midi-qol.Choices` step after target confirmation, before any roll; supplied by a
  * caller (`workflowOptions.choices`) or, for an NPC with no player owner, its default. Stored on the use (the card's
  * `state.choices`), copied to the effects it applies (`flags.midi-qol.choices`), read by conditions (`choices.<id>`).
@@ -30,7 +30,7 @@ export interface ChoiceDeclaration {
   from?: string[];
   /** allocate: a formula over the activity's roll data ("2 + @item.level") */
   total?: string;
-  /** M15: kept per actor (declared, not read: every list-like choice can be remembered by the player, 5e) */
+  /** Kept per actor (declared, not read: every list-like choice can be remembered by the player) */
   remember?: "standing";
 }
 
@@ -166,7 +166,6 @@ function choicesForm(declarations: ChoiceDeclaration[], workflow: Workflow, subj
       default: {
         const options = choiceOptions(declaration, workflow, subjects).map(option =>
           `<option value="${escape(option.value)}" ${option.value === declaration.default ? "selected" : ""}>${escape(option.label)}</option>`).join("");
-        // A list-like choice can be remembered for the actor (M15 5e)
         return `<div class="form-group"><label>${label}</label><select name="${name}">${options}</select></div>${rememberCheckbox(`${name}-remember`)}`;
       }
     }
@@ -222,7 +221,7 @@ async function askChoices(declarations: ChoiceDeclaration[], workflow: Workflow,
 }
 
 /**
- * M15 stage 6: an entry's own choice (`choose`), asked when the entry is taken: its value, or undefined when the
+ * An entry's own choice (`choose`), asked when the entry is taken: its value, or undefined when the
  * dialog was closed. `choose.if` (an expression, checked by the caller) says when it is asked at all.
  */
 export async function askEntryChoice(declaration: ChoiceDeclaration, workflow: Workflow, subjects?: ChoiceSubjects, title?: string): Promise<ChoiceValue | undefined> {
@@ -246,7 +245,6 @@ export async function resolveChoices(workflow: Workflow): Promise<boolean> {
     const kept = workflow.choices[declaration.id];
     if (kept !== undefined) continue;
     const given = supplied[declaration.id];
-    // The player's remembered answer (M15 5e), while it is still a valid one
     const remembered = REMEMBERABLE.includes(declaration.kind) ? rememberedChoice(workflow.actor, activityChoiceKey(workflow.activity, declaration.id)) : undefined;
     if (given !== undefined && validChoice(declaration, given, workflow)) answers[declaration.id] = given;
     else if (remembered && validChoice(declaration, remembered.value, workflow)) answers[declaration.id] = remembered.value;

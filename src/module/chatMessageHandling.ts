@@ -21,12 +21,8 @@ export let colorChatMessageHandler = (message: ChatMessage.Implementation, html:
   return true;
 }
 
-// TODO think about monks tb on preUpdateChatMessage?
-// Also should ideally be async.
 export function checkOverTimeSaves(message: ChatMessage.Implementation, data: ChatMessage.CreateData, options: ChatMessage.Database.PreCreateOptions, user: string) {
-  // "death" is deliberately excluded: 6.0 files death saves under the "save" sub-type, where the old
-  // flag gave them their own string, so testing the sub-type alone would newly trigger over-time
-  // effects on death saves.
+  // dnd5e 6 files death saves under the "save" sub-type; they must not trigger over-time effects.
   if (!message.rolls?.length || !["skill", "save", "ability", "tool"].includes(dnd5eRollType(message) ?? "")) return true;
   let actor: Actor.Implementation | null = message.speakerActor;
   if (message.speaker.token) {
@@ -41,7 +37,6 @@ export function checkOverTimeSaves(message: ChatMessage.Implementation, data: Ch
     }
     return true;
   }
-  // Check that it is the actor's turn
   let activeCombatants = game.combats?.combats.map(combat => combat.combatant?.token?.id)
   const isTurn = activeCombatants?.includes(speakerFor({ actor })?.token);
   const inCombat = isInCombat(actor);
@@ -88,7 +83,7 @@ export let hideRollRender = (msg: ChatMessage.Implementation, html: HTMLElement,
     if (!game.user?.isGM && !msg.isAuthor && msg.whisper.indexOf(game.user?.id ?? "") === -1) {
       if (debugEnabled > 0) warn("hideRollRender | hiding message", msg.whisper);
       html.style.display = "none";
-      // It seems that html.remove() can get called before the message is rendered to the dom?
+      // Deferred: the message may not be in the DOM yet.
       setTimeout(() => { html.remove() }, 10);
     }
   }
@@ -103,19 +98,16 @@ export let hideRollUpdate = (message: ChatMessage.Implementation, data: ChatMess
 
 export let hideStuffHandler = (message: ChatMessage.Implementation, html: HTMLElement, data: ChatMessage.MessageData | undefined) => {
   if (debugEnabled > 1) debug("hideStuffHandler message: ", message.id, message)
-  // A roll forced blind by midi's settings is not shown to players at all
   if (foundry.utils.getProperty(message, "flags.midi-qol.forcedBlind") && !game.user?.isGM) {
     html.style.display = "none";
     return;
   }
-  // Hide rolls which are blind and not the GM if force hide is true
   if ((forceHideRoll && message.blind && !game.user?.isGM)
-    // gmHide marks the extra attack/damage messages the old GM attack/damage cards option posted
+    // gmHide: extra attack/damage messages posted by the old GM attack/damage cards option, still in chat logs
     || (foundry.utils.getProperty(message, "flags.midi-qol.gmHide") && game.user?.isGM)) {
     html.style.display = "none";
     return;
   }
-  // If force hide rolls and you are not the author/target of a whisper roll hide it.
   if (forceHideRoll
     && !(game.user?.isGM && nsaFlag)
     && message.whisper.length > 0 && !message.whisper.includes(game.user?.id ?? "")
@@ -123,9 +115,6 @@ export let hideStuffHandler = (message: ChatMessage.Implementation, html: HTMLEl
     html.style.display = "none";
     return;
   }
-  // Blind-roll dice replacement and obscured-result masking now run in
-  // ChatMessageMidi.maskHiddenRolls. This hook fires before the card body exists, so anything
-  // reaching into .message-content from here matches nothing. What stays is whole-message hiding,
-  // which acts on the message element itself and is unaffected.
+  // Masking inside the card is ChatMessageMidi.maskHiddenRolls: this hook fires before the card body exists.
   return true;
 }

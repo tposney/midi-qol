@@ -1,7 +1,7 @@
 import { tokenVisualsService, type TokenVisual, type TokenVisualsProvider } from "./service.js";
 
 /*
- * midi's tokenVisuals providers (M33). Token Magic FX and Sequencer store what they draw (token flags, persistent
+ * midi's tokenVisuals providers. Token Magic FX and Sequencer store what they draw (token flags, persistent
  * effects), so everyone sees it and it survives a reload: the active GM writes. midi's own drawing is made on each
  * client from the effects and writes nothing.
  */

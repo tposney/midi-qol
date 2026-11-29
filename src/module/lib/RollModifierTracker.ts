@@ -1,7 +1,5 @@
 import { tokenFor, tokenOf } from "./tokenResolver.js";
-/**
- * Tracks roll modifiers: advantage/disadvantage, auto-fail/success, min/max with attribution.
- */
+// Roll modifiers with attribution: advantage/disadvantage, crit/fumble, auto-fail/success, min/max.
 
 import { RollDialogConfig, RollProcessConfig } from "../../globals.js";
 import { GameSystemConfig, i18n, i18nFormat } from "../../midi-qol.js";
@@ -10,13 +8,11 @@ import { conditionModeSources } from "../../rules/conditionRules.js";
 import { createConditionData, evalAllConditions, evalAllConditionsAsync, tokenForActor, MidiOptions } from "../utils.js";
 import { ADVANTAGE, DISADVANTAGE, NORMAL } from "./rollKeys.js";
 
-/** Attribution types for roll modifier tracking */
 export type AdvantageAttributionType = 'ADV' | 'DIS' | 'NOADV' | 'NODIS' | 'CRIT' | 'NOCRIT' | 'FUMBLE' | 'NOFUMBLE' | 'SUCCESS' | 'FAIL' | 'MIN' | 'MAX';
 
-/** Attribution map: type -> source -> displayName */
+/** type -> source -> displayName */
 export type AdvantageAttributionMap = Partial<Record<AdvantageAttributionType, Record<string, string>>>;
 
-/** Callback type for adding attributions */
 type AttributionCallback = (type: AdvantageAttributionType, source: string, displayName: string) => void;
 
 export interface RollModifierFlags {
@@ -42,30 +38,26 @@ export interface RollModifierResult {
   min: number | undefined;
 }
 
-// Interface for advantage/disadvantage flag configuration
 export interface AdvantageFlags {
   advantageFlags: string[];
   disadvantageFlags: string[];
   systemRollModeFields: string[];
-  // dnd5e advantage rules (`dnd5e.advantage` changes) for this roll, filtered by its roll data
+  /** dnd5e advantage rules (`dnd5e.advantage` changes) for this roll, filtered by its roll data */
   systemRules?: { category: "save" | "check" | "attack", rollData: object, item?: Item.Implementation };
-  // Actor noAdvantage/noDisadvantage flags (prevent advantage/disadvantage on actor's own rolls)
   noAdvantageFlags?: string[];
   noDisadvantageFlags?: string[];
-  // Source actor grants flags (checked on workflow.actor, e.g., caster)
+  /** Grants flags checked on the source actor (workflow.actor, e.g. the caster) */
   sourceAdvantageFlags?: string[];
   sourceDisadvantageFlags?: string[];
   sourceNoAdvantageFlags?: string[];
   sourceNoDisadvantageFlags?: string[];
 }
 
-// Helper to get flag path with midi-qol prefix
 function midiFlag(flag: string): string {
   return `flags.midi-qol.${flag}`;
 }
 
-
-// Helper to resolve a short key (e.g., "mwak", "str", "acr") to a human-readable label
+// A short key ("mwak", "str", "acr") as a label
 function resolveKeyLabel(key: string): string {
   if (key === "all") return "All";
   const abilityLabel = GameSystemConfig.abilities?.[key]?.label;
@@ -82,27 +74,26 @@ function resolveKeyLabel(key: string): string {
   return key;
 }
 
-// Helper to get a human-readable display name for a midi-qol flag path
+/** A label for a midi-qol flag path (without `flags.midi-qol.`). */
 export function getFlagDisplayName(flag: string): string {
   const fieldName = rollFieldName(flag);
   if (fieldName) return fieldName;
 
-  // Tier 1: Check DAE localizationMap (covers ~95% of template-generated flags)
+  // DAE's localizationMap covers most template-generated flags
   const lmEntry = globalThis.DAE?.localizationMap?.[midiFlag(flag)];
   if (lmEntry?.name) return lmEntry.name;
 
   if (!game.i18n) return flag;
 
-  // Tier 2: Check for exact flagTemplate i18n key
   const exactKey = `midi-qol.flagTemplate.${flag}.name`;
   const exactResult = game.i18n.localize(exactKey);
   if (exactResult !== exactKey) {
-    // If the template contains {label} but we have no label segment, strip the placeholder
+    // No label segment to fill {label} with
     if (exactResult.includes("{label}")) return exactResult.replace(/\s*\(\{label\}\)/, "");
     return exactResult;
   }
 
-  // Tier 3: Split on last "." and try prefix template + resolved label
+  // The template for the prefix, labelled with the last segment
   const lastDot = flag.lastIndexOf(".");
   if (lastDot > 0) {
     const prefix = flag.substring(0, lastDot);
@@ -115,19 +106,15 @@ export function getFlagDisplayName(flag: string): string {
     }
   }
 
-  // Tier 4: Fallback to raw flag
   return flag;
 }
 
-/**
- * Build attribution display name, prefixing with active effect name(s) if available.
- * Format: "Effect Name - flag display" when an effect set the flag, otherwise just "flag display".
- */
+// "Effect Name - flag display" when effects set the flag, else the flag display.
 function getAttributionDisplayName(actor: Actor.Implementation, flag: string, flagDisplayName: string): string {
   const evalKey = `flags.midi-qol.${flag}`.replace("flags.midi-qol.", "flags.midi.evaluated.");
   const result = foundry.utils.getProperty(actor, `${evalKey}.effects`);
   const effectNames: string[] = Array.isArray(result) ? result : [];
-  // Filter out the generic "flag" entry which means it was set directly, not by an effect
+  // "flag": set directly, not by an effect
   const realEffects = effectNames.filter(name => name !== "flag");
   if (realEffects.length > 0) {
     const uniqueNames = [...new Set(realEffects)];
@@ -135,10 +122,6 @@ function getAttributionDisplayName(actor: Actor.Implementation, flag: string, fl
   }
   return flagDisplayName;
 }
-
-// ─────────────────────────────────────────────────────────────────
-// AdvantageDisadvantageTracker Class
-// ─────────────────────────────────────────────────────────────────
 
 type AdvantageType = 'ADV' | 'DIS';
 type SuppressionType = 'NOADV' | 'NODIS';
@@ -221,16 +204,10 @@ export class AdvantageDisadvantageTracker {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────
-// CriticalFumbleTracker Class
-// ─────────────────────────────────────────────────────────────────
-
 type CritType = 'CRIT' | 'FUMBLE';
 type NoCritType = 'NOCRIT' | 'NOFUMBLE';
 
-/**
- * Tracks critical or fumble state with attribution.
- */
+/** Critical or fumble state, with attribution. */
 export class CriticalFumbleTracker {
   #natural = false;
   #forced = false;
@@ -247,11 +224,6 @@ export class CriticalFumbleTracker {
     this.#addAttribution = addAttribution;
   }
 
-  // ─────────────────────────────────────────────────────────────────
-  // State Inspection
-  // ─────────────────────────────────────────────────────────────────
-
-  /** Get complete state snapshot */
   get get(): Readonly<{ natural: boolean; forced: boolean; suppressed: boolean; override: boolean | undefined }> {
     return {
       natural: this.#natural,
@@ -261,83 +233,46 @@ export class CriticalFumbleTracker {
     };
   }
 
-  // ─────────────────────────────────────────────────────────────────
-  // Query Methods
-  // ─────────────────────────────────────────────────────────────────
-
-  /** Whether natural crit/fumble occurred from dice */
+  /** From the dice */
   get isNatural(): boolean { return this.#natural; }
 
-  /** Whether forced by a flag */
+  /** By a flag */
   get isForced(): boolean { return this.#forced; }
 
-  /** Whether suppressed by a blocking flag */
   get isSuppressed(): boolean { return this.#suppressed; }
 
-  /** Whether override is set */
   get hasOverride(): boolean { return this.#override !== undefined; }
 
-  /** Get override value (undefined if not set) */
   get overrideValue(): boolean | undefined { return this.#override; }
 
-  /**
-   * Computed final state.
-   * Priority: override > suppressed > (natural || forced)
-   */
+  /** override, else not when suppressed, else natural or forced */
   get isActive(): boolean {
     if (this.#override !== undefined) return this.#override;
     if (this.#suppressed) return false;
     return this.#natural || this.#forced;
   }
 
-  // ─────────────────────────────────────────────────────────────────
-  // Mutation Methods
-  // ─────────────────────────────────────────────────────────────────
-
-  /**
-   * Set natural crit/fumble from dice roll.
-   * @param source - Source identifier for attribution
-   * @param displayName - Human-readable display name
-   */
   setNatural(source: string, displayName?: string): void {
     this.#natural = true;
     this.#addAttribution(this.#type, source, displayName ?? source);
   }
 
-  /**
-   * Force crit/fumble from a flag.
-   * @param source - Source identifier for attribution
-   * @param displayName - Human-readable display name
-   */
   force(source: string, displayName?: string): void {
     this.#forced = true;
     this.#addAttribution(this.#type, source, displayName ?? source);
   }
 
-  /**
-   * Suppress (prevent) crit/fumble.
-   * @param source - Source identifier for attribution
-   * @param displayName - Human-readable display name
-   */
   suppress(source: string, displayName?: string): void {
     this.#suppressed = true;
     this.#addAttribution(this.#noType, source, displayName ?? source);
   }
 
-  /**
-   * Override crit/fumble state absolutely.
-   * @param value - true to force, false to prevent
-   * @param source - Source identifier for attribution
-   * @param displayName - Human-readable display name
-   */
+  /** Wins over everything else: true forces, false prevents */
   setOverride(value: boolean, source: string, displayName?: string): void {
     this.#override = value;
     this.#addAttribution(value ? this.#type : this.#noType, source, displayName ?? source);
   }
 
-  /**
-   * Reset all state to initial values.
-   */
   reset(): void {
     this.#natural = false;
     this.#forced = false;
@@ -345,7 +280,6 @@ export class CriticalFumbleTracker {
     this.#override = undefined;
   }
 
-  /** Restore state from serialized data */
   restore(state: { natural: boolean; forced: boolean; suppressed: boolean; override: boolean | undefined }): void {
     this.#natural = state.natural;
     this.#forced = state.forced;
@@ -354,13 +288,7 @@ export class CriticalFumbleTracker {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────
-// RollValueTracker Class
-// ─────────────────────────────────────────────────────────────────
-
-/**
- * Tracks roll value modifiers: auto-fail, auto-success, min, max.
- */
+/** Auto-fail, auto-success, min and max, with attribution. */
 export class RollValueTracker {
   #autoFail = false;
   #autoSuccess = false;
@@ -373,11 +301,6 @@ export class RollValueTracker {
     this.#addAttribution = addAttribution;
   }
 
-  // ─────────────────────────────────────────────────────────────────
-  // State Inspection
-  // ─────────────────────────────────────────────────────────────────
-
-  /** Get complete state snapshot */
   get get(): Readonly<{ willFail: boolean; willSucceed: boolean; minValue: number; maxValue: number }> {
     return {
       willFail: this.#autoFail,
@@ -387,10 +310,6 @@ export class RollValueTracker {
     };
   }
 
-  // ─────────────────────────────────────────────────────────────────
-  // Query Methods
-  // ─────────────────────────────────────────────────────────────────
-
   get willFail(): boolean { return this.#autoFail; }
   get willSucceed(): boolean { return this.#autoSuccess; }
   get minValue(): number { return this.#min; }
@@ -398,36 +317,17 @@ export class RollValueTracker {
   get hasMin(): boolean { return this.#min > -Infinity; }
   get hasMax(): boolean { return this.#max < Infinity; }
 
-  // ─────────────────────────────────────────────────────────────────
-  // Mutation Methods
-  // ─────────────────────────────────────────────────────────────────
-
-  /**
-   * Set auto-fail for this roll.
-   * @param source - Source identifier for attribution
-   * @param displayName - Human-readable display name
-   */
   fail(source: string, displayName?: string): void {
     this.#autoFail = true;
     this.#addAttribution('FAIL', source, displayName ?? source);
   }
 
-  /**
-   * Set auto-success for this roll.
-   * @param source - Source identifier for attribution
-   * @param displayName - Human-readable display name
-   */
   succeed(source: string, displayName?: string): void {
     this.#autoSuccess = true;
     this.#addAttribution('SUCCESS', source, displayName ?? source);
   }
 
-  /**
-   * Set minimum roll value (only if higher than current).
-   * @param value - Minimum roll value
-   * @param source - Source identifier for attribution
-   * @param displayName - Human-readable display name
-   */
+  /** Raises the minimum; a lower value is ignored */
   min(value: number, source: string, displayName?: string): void {
     if (value > this.#min) {
       this.#min = value;
@@ -435,23 +335,13 @@ export class RollValueTracker {
     }
   }
 
-  /**
-   * Force set minimum roll value, ignoring current value.
-   * @param value - Minimum roll value
-   * @param source - Source identifier for attribution
-   * @param displayName - Human-readable display name
-   */
+  /** Sets the minimum, even lower than the current one */
   forceMin(value: number, source: string, displayName?: string): void {
     this.#min = value;
     this.#addAttribution('MIN', source, displayName ?? `${source} (${value})`);
   }
 
-  /**
-   * Set maximum roll value (only if lower than current).
-   * @param value - Maximum roll value
-   * @param source - Source identifier for attribution
-   * @param displayName - Human-readable display name
-   */
+  /** Lowers the maximum; a higher value is ignored */
   max(value: number, source: string, displayName?: string): void {
     if (value < this.#max) {
       this.#max = value;
@@ -459,20 +349,12 @@ export class RollValueTracker {
     }
   }
 
-  /**
-   * Force set maximum roll value, ignoring current value.
-   * @param value - Maximum roll value
-   * @param source - Source identifier for attribution
-   * @param displayName - Human-readable display name
-   */
+  /** Sets the maximum, even higher than the current one */
   forceMax(value: number, source: string, displayName?: string): void {
     this.#max = value;
     this.#addAttribution('MAX', source, displayName ?? `${source} (${value})`);
   }
 
-  /**
-   * Reset all state to initial values.
-   */
   reset(): void {
     this.#autoFail = false;
     this.#autoSuccess = false;
@@ -480,7 +362,6 @@ export class RollValueTracker {
     this.#max = Infinity;
   }
 
-  /** Restore state from serialized data */
   restore(state: { willFail: boolean; willSucceed: boolean; minValue: number; maxValue: number }): void {
     this.#autoFail = state.willFail;
     this.#autoSuccess = state.willSucceed;
@@ -489,15 +370,7 @@ export class RollValueTracker {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────
-// RollModifierTracker Class
-// ─────────────────────────────────────────────────────────────────
-
 export class RollModifierTracker {
-
-  // ─────────────────────────────────────────────────────────────────
-  // Sub-trackers
-  // ─────────────────────────────────────────────────────────────────
 
   readonly advantage: AdvantageDisadvantageTracker;
   readonly disadvantage: AdvantageDisadvantageTracker;
@@ -505,17 +378,9 @@ export class RollModifierTracker {
   readonly fumble: CriticalFumbleTracker;
   readonly modifiers: RollValueTracker;
 
-  // ─────────────────────────────────────────────────────────────────
-  // Attribution
-  // ─────────────────────────────────────────────────────────────────
-
   #attribution: AdvantageAttributionMap = {};
   /** "${type}:${source}", the legacy and adv-reminder format */
   #attributionKeys: Set<string> = new Set();
-
-  // ─────────────────────────────────────────────────────────────────
-  // Advantage verdict inputs besides midi's sources
-  // ─────────────────────────────────────────────────────────────────
 
   /** The roll's dnd5e roll mode fields and advantage rules, which dnd5e combines with midi's sources */
   #dnd5e: { actor: Actor.Implementation, fields: string[], rules?: AdvantageFlags["systemRules"] } | undefined;
@@ -526,7 +391,6 @@ export class RollModifierTracker {
 
   constructor() {
 
-    // Create sub-trackers with bound attribution method
     const addAttr = this.addAttribution.bind(this);
     this.advantage = new AdvantageDisadvantageTracker('ADV', addAttr, () => this.#sides().advantage);
     this.disadvantage = new AdvantageDisadvantageTracker('DIS', addAttr, () => this.#sides().disadvantage);
@@ -535,40 +399,26 @@ export class RollModifierTracker {
     this.modifiers = new RollValueTracker(addAttr);
   }
 
-  // ─────────────────────────────────────────────────────────────────
-  // Attribution Methods
-  // ─────────────────────────────────────────────────────────────────
-
-  /**
-   * Add an attribution entry.
-   * @param type - Attribution type (ADV, DIS, NOADV, NODIS, CRIT, etc.)
-   * @param source - Source identifier (e.g., 'flanking', 'invisible')
-   * @param displayName - Human-readable display name
-   */
+  /** `source`: an identifier such as 'flanking' */
   addAttribution(type: AdvantageAttributionType, source: string, displayName: string): void {
     this.#attribution[type] ??= {};
     this.#attribution[type]![source] = displayName;
     this.#attributionKeys.add(`${type}:${source}`);
   }
 
-  /** Get the attribution map */
   get attribution(): AdvantageAttributionMap {
     return this.#attribution;
   }
 
-  /** Get legacy Set format: "${type}:${displayName}" */
+  /** "${type}:${source}" */
   get legacyAttribution(): Set<string> {
     return this.#attributionKeys;
   }
 
-  /** Get legacy Set format for adv-reminder: "${type}:${source}" */
+  /** "${type}:${source}", adv-reminder's format */
   get advReminderAttribution(): Set<string> {
     return this.#attributionKeys;
   }
-
-  // ─────────────────────────────────────────────────────────────────
-  // Combined Mode
-  // ─────────────────────────────────────────────────────────────────
 
   /** midi's sources as dnd5e's advantage counts */
   get counts(): AdvantageCounts {
@@ -661,37 +511,22 @@ export class RollModifierTracker {
     else if (mode === DISADVANTAGE) this.addAttribution("DIS", source, displayName);
   }
 
-  // ─────────────────────────────────────────────────────────────────
-  // Convenience Getters (delegate to sub-trackers)
-  // ─────────────────────────────────────────────────────────────────
-
-  /** Check if there's effective advantage */
   get hasAdvantage(): true | undefined {
     return this.advantage.isActive;
   }
 
-  /** Check if there's effective disadvantage */
   get hasDisadvantage(): true | undefined {
     return this.disadvantage.isActive;
   }
 
-  /** Computed final critical state */
   get isCritical(): boolean {
     return this.critical.isActive;
   }
 
-  /** Computed final fumble state */
   get isFumble(): boolean {
     return this.fumble.isActive;
   }
 
-  // ─────────────────────────────────────────────────────────────────
-  // Utility Methods
-  // ─────────────────────────────────────────────────────────────────
-
-  /**
-   * Reset all state to initial values.
-   */
   reset(): void {
     this.advantage.reset();
     this.disadvantage.reset();
@@ -705,11 +540,6 @@ export class RollModifierTracker {
     this.#savedVerdict = undefined;
   }
 
-  // ─────────────────────────────────────────────────────────────────
-  // Serialization
-  // ─────────────────────────────────────────────────────────────────
-
-  /** Serialize tracker state to a plain object for persistence */
   toJSON(): object {
     return {
       advantage: this.advantage.get,
@@ -724,7 +554,6 @@ export class RollModifierTracker {
     };
   }
 
-  /** Restore tracker state from serialized data */
   restore(data: ReturnType<RollModifierTracker["toJSON"]> & Record<string, any>): void {
     if (!data) return;
     if (data.advantage) this.advantage.restore(data.advantage);
@@ -760,8 +589,7 @@ function advantageFlagChecks(flags: AdvantageFlags, tracker: RollModifierTracker
 
 /** Who the flags are read from and with what condition data: the roller, and the opponent for grants */
 function advantageFlagContext(actor: Actor.Implementation, options: MidiOptions) {
-  // The opposing entity that grants advantage/disadvantage.
-  // For attacks: the defender. For saves: the caster. Falls back to actor's own token.
+  // The grantor: the defender for an attack, the caster for a save
   const grantsActor = options.grantsActor ?? options.workflow?.actor;
   const grantsToken = options.grantsToken ?? (grantsActor ? tokenOf(tokenFor(grantsActor)) : undefined);
   const item = options.item ?? options.itemUuid ?? options.saveItem ?? options.saveItemUuid;
@@ -901,15 +729,7 @@ function attributeDnd5eSources(actor: Actor.Implementation, flags: AdvantageFlag
   }
 }
 
-/**
- * Evaluate roll modifier flags and populate the tracker with autoFail/autoSuccess/min/max.
- * This is the flag evaluation step - call applyRollModifiers afterwards to apply to config.
- *
- * @param actor - The actor to evaluate flags for
- * @param flags - The flags to evaluate (failFlags, successFlags, minFlags, maxFlags)
- * @param tracker - The RollModifierTracker to populate
- * @param options - Additional options including workflow for condition evaluation
- */
+/** Evaluates fail/success/min/max flags into the tracker; applyRollModifiers then applies them to the config. */
 export function computeRollModifiers(
   actor: Actor.Implementation,
   flags: RollModifierFlags,
@@ -918,7 +738,7 @@ export function computeRollModifiers(
 ): void {
   const conditionData = createConditionData({ workflow: options?.workflow, actor, target: tokenOf(tokenFor(actor)) });
 
-  // Evaluate auto-fail: the dnd5e roll fields, then midi flags
+  // The dnd5e roll fields, then midi flags
   const failField = (flags.fieldPaths ?? []).find(path => evalAllConditions(actor, `system.${path}.fail`, conditionData, false));
   if (failField) tracker.modifiers.fail(`${failField}.fail`, rollFieldName(`${failField}.fail`) ?? `${failField}.fail`);
   else for (const flag of flags.failFlags) {
@@ -928,7 +748,6 @@ export function computeRollModifiers(
     }
   }
 
-  // Evaluate auto-success: the dnd5e roll fields, then midi flags
   const successField = (flags.fieldPaths ?? []).find(path => evalAllConditions(actor, `system.${path}.success`, conditionData, false));
   if (successField) tracker.modifiers.succeed(`${successField}.success`, rollFieldName(`${successField}.success`) ?? `${successField}.success`);
   else for (const flag of flags.successFlags) {
@@ -938,7 +757,6 @@ export function computeRollModifiers(
     }
   }
 
-  // Evaluate max flags
   for (const flag of flags.maxFlags) {
     const value = evalAllConditions(actor, midiFlag(flag), conditionData, Infinity);
     if (typeof value !== "boolean" && Number.isNumeric(value)) {
@@ -947,7 +765,6 @@ export function computeRollModifiers(
     }
   }
 
-  // Evaluate min flags
   for (const flag of flags.minFlags) {
     const value = evalAllConditions(actor, midiFlag(flag), conditionData, -Infinity);
     if (typeof value !== "boolean" && Number.isNumeric(value)) {
@@ -958,14 +775,8 @@ export function computeRollModifiers(
 }
 
 /**
- * Apply roll modifiers from tracker state to the roll config.
- * Call computeRollModifiers first to populate the tracker, or set values directly.
- * Returns the modifier results so callers can check autoFail/autoSuccess.
- *
- * @param tracker - The RollModifierTracker with populated state
- * @param config - The roll config to modify
- * @param dialog - The dialog config to modify
- * @param options - Values for auto-fail (default 1) and auto-success (default 99)
+ * Applies the tracker's fail/success/min/max to the roll config (an auto result skips the dialog) and returns them.
+ * @param options - the roll's value for auto-fail (default 1) and auto-success (default 99)
  */
 export function applyRollModifiers(
   tracker: RollModifierTracker,
@@ -976,7 +787,6 @@ export function applyRollModifiers(
   const failValue = options?.failValue ?? 1;
   const successValue = options?.successValue ?? 99;
 
-  // Get values from tracker
   const autoFail = tracker.modifiers.willFail;
   const autoSuccess = tracker.modifiers.willSucceed;
   const max = tracker.modifiers.maxValue;
@@ -989,7 +799,6 @@ export function applyRollModifiers(
     min: min === -Infinity ? undefined : min
   };
 
-  // Apply modifiers to roll config
   config.rolls ??= [];
   if (!config.rolls.length) {
     config.rolls.push({ options: {} });
@@ -1016,15 +825,7 @@ export function applyRollModifiers(
   return result;
 }
 
-/**
- * Evaluate critical/fumble modifier flags and populate the tracker.
- * Handles actor flags for critical/noCritical/fumble/noFumble.
- *
- * @param actor - The actor to evaluate flags for
- * @param flags - The flags to evaluate
- * @param tracker - The RollModifierTracker to populate
- * @param options - Additional options including workflow for condition evaluation
- */
+/** Evaluates the actor's critical/noCritical/fumble/noFumble flags into the tracker. */
 export async function computeCriticalModifiers(
   actor: Actor.Implementation,
   flags: CriticalModifierFlags,
@@ -1033,7 +834,6 @@ export async function computeCriticalModifiers(
 ): Promise<void> {
   const conditionData = createConditionData({ workflow: options?.workflow, actor, target: tokenOf(tokenFor(actor)) });
 
-  // Evaluate critical flags - force critical
   for (const flag of flags.criticalFlags) {
     if (await evalAllConditionsAsync(actor, midiFlag(flag), conditionData, false)) {
       tracker.critical.force(flag, getFlagDisplayName(flag));
@@ -1041,7 +841,6 @@ export async function computeCriticalModifiers(
     }
   }
 
-  // Evaluate noCritical flags - suppress critical
   for (const flag of flags.noCriticalFlags) {
     if (await evalAllConditionsAsync(actor, midiFlag(flag), conditionData, false)) {
       tracker.critical.suppress(flag, getFlagDisplayName(flag));
@@ -1049,7 +848,6 @@ export async function computeCriticalModifiers(
     }
   }
 
-  // Evaluate fumble flags - force fumble
   for (const flag of flags.fumbleFlags) {
     if (await evalAllConditionsAsync(actor, midiFlag(flag), conditionData, false)) {
       tracker.fumble.force(flag, getFlagDisplayName(flag));
@@ -1057,7 +855,6 @@ export async function computeCriticalModifiers(
     }
   }
 
-  // Evaluate noFumble flags - suppress fumble
   for (const flag of flags.noFumbleFlags) {
     if (await evalAllConditionsAsync(actor, midiFlag(flag), conditionData, false)) {
       tracker.fumble.suppress(flag, getFlagDisplayName(flag));
@@ -1066,16 +863,7 @@ export async function computeCriticalModifiers(
   }
 }
 
-/**
- * Evaluate target grants critical/fumble flags and populate the tracker.
- * Handles grants.critical, grants.noCritical, grants.fumble, grants.noFumble.
- *
- * @param targetActor - The target actor to evaluate grants flags on
- * @param targetName - Display name for attribution
- * @param flags - The grants flags to evaluate
- * @param tracker - The RollModifierTracker to populate
- * @param options - Additional options including workflow and source actor for condition evaluation
- */
+/** Evaluates a target's grants.critical/noCritical/fumble/noFumble flags into the tracker, attributed to targetName. */
 export async function computeTargetCriticalModifiers(
   targetActor: Actor.Implementation,
   targetName: string,
@@ -1089,7 +877,6 @@ export async function computeTargetCriticalModifiers(
     target: tokenOf(tokenFor(targetActor))
   });
 
-  // Evaluate grants.critical flags
   for (const flag of flags.criticalFlags) {
     if (await evalAllConditionsAsync(targetActor, midiFlag(flag), conditionData, false)) {
       tracker.critical.force(flag, `${getFlagDisplayName(flag)} (${targetName})`);
@@ -1097,7 +884,6 @@ export async function computeTargetCriticalModifiers(
     }
   }
 
-  // Evaluate grants.noCritical flags
   for (const flag of flags.noCriticalFlags) {
     if (await evalAllConditionsAsync(targetActor, midiFlag(flag), conditionData, false)) {
       tracker.critical.suppress(flag, `${getFlagDisplayName(flag)} (${targetName})`);
@@ -1105,7 +891,6 @@ export async function computeTargetCriticalModifiers(
     }
   }
 
-  // Evaluate grants.fumble flags
   for (const flag of flags.fumbleFlags) {
     if (await evalAllConditionsAsync(targetActor, midiFlag(flag), conditionData, false)) {
       tracker.fumble.force(flag, `${getFlagDisplayName(flag)} (${targetName})`);
@@ -1113,7 +898,6 @@ export async function computeTargetCriticalModifiers(
     }
   }
 
-  // Evaluate grants.noFumble flags
   for (const flag of flags.noFumbleFlags) {
     if (await evalAllConditionsAsync(targetActor, midiFlag(flag), conditionData, false)) {
       tracker.fumble.suppress(flag, `${getFlagDisplayName(flag)} (${targetName})`);
@@ -1123,18 +907,10 @@ export async function computeTargetCriticalModifiers(
 }
 
 /**
- * Hand midi's advantage verdict to dnd5e without discarding the system's own.
- *
- * dnd5e 6.0 derives advantage from `D20RollModificationField` and then merges the caller's config
- * over the top, so writing a falsy value here silently erases native advantage. midi's tracker has
- * three states and only two are ours to assert: granted, denied (a `noAdvantage`/`noDisadvantage`
- * flag), and no opinion.
- *
- * No opinion must leave the key completely untouched. Assigning `undefined` is not neutral —
- * `mergeObject` treats it as an own key and it overwrites native advantage as surely as `false`.
- * Deleting is not neutral either: called from a `preRoll*` hook the key already holds the value
- * dnd5e derived, and before the call it may hold an explicit request from the caller. Either way
- * it is not ours to discard.
+ * Hands midi's advantage verdict to dnd5e without discarding dnd5e's own. dnd5e merges the caller's config over the
+ * advantage it derives, so a falsy value erases native advantage. Each side is granted, denied, or left untouched:
+ * `undefined` is an own key to `mergeObject` and overwrites like `false`, and deleting would drop dnd5e's derived
+ * value (in a `preRoll*` hook) or the caller's request.
  */
 export function applyTrackerAdvantage(config: RollProcessConfig, tracker: RollModifierTracker): void {
   const claims = tracker.claims;

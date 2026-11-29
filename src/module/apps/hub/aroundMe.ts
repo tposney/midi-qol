@@ -7,7 +7,7 @@ import { coverFor } from "../../services/cover/service.js";
 import { tokenFor } from "../../lib/tokenResolver.js";
 
 /*
- * M27 further features: the hub's Around me tab. Threats (who has me in reach and could take an opportunity attack as
+ * The hub's Around me tab. Threats (who has me in reach and could take an opportunity attack as
  * I leave it; whose effects mark me), where I stand (the light, my cover against my target, hidden creatures I can
  * perceive) and helping (allies in reach of my healing and of Help; my effects on others and how long they last; who
  * my concentration holds). Only what this user's tokens can see, so nothing hidden is told.

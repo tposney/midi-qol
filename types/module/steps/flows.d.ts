@@ -12,8 +12,8 @@ export declare function insertAnchor(id: string, side: "before" | "after"): stri
 /** The coarse step a fine step belongs to. */
 export declare function coarseStepOf(stepId: string): string | undefined;
 /**
- * A flow's own implementation of a step (M5): the same step id, hooks, passes and module changes, another `run`.
- * `base()` runs the step's own implementation, as `super.WorkflowState_<name>()` did in the subclass that overrode it.
+ * A flow's own implementation of a step: the same step id, hooks, passes and module changes, another `run`.
+ * `base()` runs the step's own implementation.
  */
 export type FlowVariant<W extends Workflow = Workflow> = {
     run(ctx: {

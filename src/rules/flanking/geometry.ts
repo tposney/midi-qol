@@ -1,6 +1,6 @@
 /*
  * midi's flanking geometry: the "midi-qol" provider of the flanking service (service.ts). Reads the canvas (positions,
- * sizes, dispositions, the grid) and asks rules.ts for the geometry.
+ * sizes, dispositions, the grid); the pure geometry is math.ts.
  */
 import { crossesOppositeSides, opposedByAngle } from "./math.js";
 import { currentFlankingMode, isFlankedMode } from "./index.js";
@@ -17,63 +17,40 @@ export function heightIntersects(targetDocument: TokenDocument.Implementation, f
   const targetElevation = target.elevation;
   const flankerElevation = flanker.elevation;
   const targetTopElevation = targetElevation + Math.max(target.height, target.width) * (canvas.dimensions?.distance ?? 5);
-  const flankerTopElevation = flankerElevation + Math.min(flanker.height, flanker.width) * (canvas.dimensions?.distance ?? 5); // assume t2 is trying to make itself small
-  /* This is for requiring the centers to intersect the height range 
-     Which is an alternative rule possiblity
-  const flankerCenter = (flankerElevation + flankerTopElevation) / 2;
-  if (flankerCenter >= targetElevation || flankerCenter <= targetTopElevation) return true;
-  return false;
-  */
+  const flankerTopElevation = flankerElevation + Math.min(flanker.height, flanker.width) * (canvas.dimensions?.distance ?? 5); // the flanker makes itself small
   if (flankerTopElevation < targetElevation || flankerElevation > targetTopElevation) return false;
   return true;
 }
 /**
- * Check if a grid cell (identified by pixel coordinates of a point within it) is adjacent to a target token,
- * using purely geometric bounding-box distance. This avoids measurement-mode-dependent calculations
- * (center vs perimeter) that cause inconsistencies with diagonal adjacency under different grid diagonal settings.
- *
- * @param cellPoint - A point within the candidate grid cell (e.g. a token's grid-square center)
- * @param target - The target token to check adjacency against
- * @param maxDistCells - Maximum distance in grid cells (1 for adjacent/5ft, 2 for reach/10ft)
- * @returns true if the cell's bounding box is within maxDistCells of the target's bounding box
+ * Whether the grid cell containing `cellPoint` is within `maxDistCells` (1 adjacent, 2 reach) of the target, by
+ * bounding boxes: measured distances (center vs perimeter) disagree on diagonals under different diagonal rules.
  */
 function isCellAdjacentToToken(cellPoint: { x: number; y: number }, target: Token.Implementation, maxDistCells: number = 1): boolean {
   if (!canvas?.grid) return false;
   const gridW = canvas.grid.sizeX;
   const gridH = canvas.grid.sizeY;
 
-  // Get the cell's top-left from the point, then compute its bounding box
   const cellTopLeft = canvas.grid.getTopLeftPoint(cellPoint);
   const cellLeft = cellTopLeft.x;
   const cellTop = cellTopLeft.y;
   const cellRight = cellLeft + gridW;
   const cellBottom = cellTop + gridH;
 
-  // Target bounding box
   const targetPos = tokenSourcePosition(target);
   const targetLeft = targetPos.x;
   const targetTop = targetPos.y;
   const targetRight = targetPos.x + targetPos.width * gridW;
   const targetBottom = targetPos.y + targetPos.height * gridH;
 
-  // Compute the gap between the two bounding boxes along each axis
   const dx = Math.max(0, cellLeft - targetRight, targetLeft - cellRight);
   const dy = Math.max(0, cellTop - targetBottom, targetTop - cellBottom);
 
-  // For adjacent cells (maxDistCells=1), gap must be 0 (touching/overlapping)
-  // For reach cells (maxDistCells=2), gap must be at most 1 grid cell
   const maxGap = (maxDistCells - 1) * Math.max(gridW, gridH);
-  // Use Chebyshev-style check: both dx and dy must be within maxGap
-  // (since grid adjacency is 8-directional, not Euclidean)
+  // Chebyshev: grid adjacency is 8-directional
   return dx <= maxGap && dy <= maxGap;
 }
 
-/**
- * Get the distance between two tokens for flanking purposes.
- * On gridless scenes, always uses perimeter measurement so that tokens
- * whose borders are close together are correctly identified as adjacent,
- * even when their centers are far apart (e.g. large tokens).
- */
+/** Distance between two tokens for flanking; perimeter measurement on gridless scenes, so large tokens can be adjacent. */
 function getFlankingDistance(t1: Token.Implementation, t2: Token.Implementation): number {
   const gridDist = canvas?.dimensions?.distance ?? 5;
   const fudge = configSettings.gridlessFudge ?? 0;
@@ -94,7 +71,7 @@ export function findPotentialFlankers(target: Token.Implementation) {
   let reachAllies: Token.Implementation[];
 
   if (isGridless) {
-    // On gridless, use perimeter-based distance for finding nearby flankers
+    // Perimeter distance, so large tokens with close borders are adjacent
     const canvasPlaceables = canvas?.tokens?.placeables ?? [];
     const allNearby = canvasPlaceables.filter(t => {
       if (!isValidTarget(t)) return false;
@@ -133,10 +110,7 @@ export function findPotentialFlankers(target: Token.Implementation) {
   return allies;
 }
 
-/**
- * Compute the centroid (average pixel position) of a token's occupied hex centers.
- * Falls back to the token document's center if the grid is not hexagonal or offsets can't be obtained.
- */
+/** The average of a token's occupied hex centers; its center on other grids. */
 export function getHexCentroid(target: Token.Implementation): { x: number; y: number } {
   if (!canvas?.grid?.isHexagonal) return tokenSourceCenter(target);
   const offsets = target.document.getOccupiedGridSpaceOffsets(tokenSourcePosition(target));
@@ -150,17 +124,12 @@ export function getHexCentroid(target: Token.Implementation): { x: number; y: nu
   return { x: sumX / offsets.length, y: sumY / offsets.length };
 }
 
-/**
- * Angle-based flanking test: checks if token and ally are >= 150° apart
- * as seen from a reference point (centroid for hex, center for gridless).
- * Used for hex grids and gridless scenes where ray-through-edges doesn't apply.
- */
+/** Hex and gridless flanking: token and ally at least 150° apart around the target (hex centroid, else center). */
 function isAngleFlanking(
   token: Token.Implementation,
   ally: Token.Implementation,
   target: Token.Implementation
 ): boolean {
-  // Use hex centroid for hex grids, target center for gridless
   const referencePoint = canvas?.grid?.isHexagonal ? getHexCentroid(target) : tokenSourceCenter(target);
   const tokenCenter = tokenSourceCenter(token);
   const allyCenter = tokenSourceCenter(ally);
@@ -168,7 +137,6 @@ function isAngleFlanking(
 }
 
 
-// TODO: Can definitely probably clean this up some
 /** midi's flanked geometry: the "midi-qol" provider of the flanking service */
 export async function midiFlankedStatus(target: Token.Implementation): Promise<boolean> {
   if (!isFlankedMode()) return false;
@@ -200,9 +168,7 @@ export async function midiFlankedStatus(target: Token.Implementation): Promise<b
       const tokenCanFlank = await evalCondition(token.actor.flags[MODULE_ID]?.canFlank, conditionData, undefined);
       if (tokenCanFlank === false) continue;
     }
-    // Loop through each square covered by attacker and ally
-    // Use geometric bounding-box adjacency instead of distancePointToken to avoid
-    // measurement-mode-dependent distance calculations (center vs perimeter)
+    // Bounding-box adjacency, not distancePointToken: independent of the measurement mode (center vs perimeter)
     const tokenPos = tokenSourcePosition(token);
     const tokenStartX = -Math.max(0, tokenPos.width / 2 - 0.5);
     const tokenStartY = -Math.max(0, tokenPos.height / 2 - 0.5);
@@ -262,14 +228,11 @@ export async function midiFlankedStatus(target: Token.Implementation): Promise<b
   return false;
 }
 
-// TODO Can definitely probably clean this up
 /** midi's flanking geometry: the "midi-qol" provider of the flanking service */
 export async function midiFlankingStatus(token: Token.Implementation, target: Token.Implementation): Promise<boolean> {
   if (currentFlankingMode() === "off") return false;
   if (!canvas) return false;
   if (!token) return false;
-  // For the target see how many square between this token and any friendly targets
-  // Find all tokens hostile to the target
   if (!target) return false;
   if (!heightIntersects(target.document, token.document)) return false;
   let range = 1;
@@ -279,7 +242,6 @@ export async function midiFlankingStatus(token: Token.Implementation, target: To
   }
   const flankingDistance = getFlankingDistance(token, target);
   if (flankingDistance < 0 || flankingDistance > range * (canvas.dimensions?.distance ?? 5)) return false;
-  // an enemy's enemies are my friends.
   const allies = findPotentialFlankers(target)
 
   if (!token.document.disposition) return false; // Neutral tokens can't get flanking
@@ -292,9 +254,7 @@ export async function midiFlankingStatus(token: Token.Implementation, target: To
   const targetY = targetPos.y;
   const targetBox = { x: targetX, y: targetY, width: targetPos.width * gridW, height: targetPos.height * gridH };
 
-  // Loop through each square covered by attacker and ally
-  // Use geometric bounding-box adjacency instead of distancePointToken to avoid
-  // measurement-mode-dependent distance calculations (center vs perimeter)
+  // Bounding-box adjacency, not distancePointToken: independent of the measurement mode (center vs perimeter)
   const tokenPos = tokenSourcePosition(token);
   const tokenStartX = -Math.max(0, tokenPos.width / 2 - 0.5);
   const tokenStartY = -Math.max(0, tokenPos.height / 2 - 0.5);

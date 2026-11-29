@@ -15,7 +15,7 @@ import type { FoundEntry } from "./types.js";
 import { actorsFor, withActivityModifiers } from "./useEvents.js";
 
 /*
- * M15 stage 6: actions that run an activity, and the `action` event.
+ * Actions that run an activity, and the `action` event.
  * - `save: "activity:<id>"` / `check: "activity:<id>"` (and `use` outside a use's events): the activity (of the entry's item; an effect's: the item that
  *   applied it) used against the subject: the event's target, else the use's hit targets (else its targets), else
  *   the effect's bearer. Nothing is consumed. `then` if every subject saved, `else` if any failed (Petrifying Bite's

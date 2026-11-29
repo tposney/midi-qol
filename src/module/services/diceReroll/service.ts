@@ -12,12 +12,10 @@ import { playerForActor, refreshRollTotal } from "../../utils.js";
  * damage rolls, a module's "reroll up to N dice"). Who rolled picks the dice: midi's provider asks the roller's user,
  * here or on their client through the request core (the lowest dice suggested, and taken when nobody answers in
  * time); a module can provide its own picker. The reroll keeps the new result, the higher or the lower. A player
- * choosing has a countdown (the player timeout unless `timeout` says otherwise; `false`: none), and the GM sees the wait in the player list (reroll the suggested
- * dice or keep the roll for them).
+ * choosing has a countdown (the player timeout unless `timeout` says otherwise; `false`: none), and the GM sees the
+ * wait in the player list.
  *
  *   const rolls = await MidiQOL.dice.reroll(workflow.damageRolls, { max: 3, actor: workflow.actor, title: "Empowered Spell" });
- *   const rolls = await MidiQOL.dice.reroll([roll], { max: 1, keep: "higher", allow: die => die.result <= 2 });
- *   const keys = await MidiQOL.dice.pick(rolls, { max: 2 });   // only asked; MidiQOL.dice.rerollChosen(rolls, keys) rerolls
  *
  * A die is keyed "roll-die-result": the roll's index in the list, the term's index in roll.dice and the result's index
  * in that term, which stay valid on a copy.

@@ -40,8 +40,7 @@ export declare function choiceName(label: unknown): string | undefined;
 export declare function actionText(action: EntryAction, context: SentenceContext): string;
 /** An entry as a sentence */
 export declare function entrySentence(entry: Entry, context: SentenceContext): EntrySentence;
-/** The triggers the picker offers where an entry lives: groups of (event, who) by what an author looks for */
-/** `if`: a condition the trigger brings with it (a vocabulary's term) */
+/** A trigger the picker offers; `if`: a condition the trigger brings with it (a vocabulary's term) */
 export interface TriggerChoice {
     event: string;
     who?: string;
@@ -52,4 +51,5 @@ export interface TriggerGroup {
     label: string;
     choices: TriggerChoice[];
 }
+/** The triggers the picker offers where an entry lives: groups of (event, who) by what an author looks for */
 export declare function triggerGroups(home: EntryHome, registered: readonly string[]): TriggerGroup[];

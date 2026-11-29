@@ -6,8 +6,7 @@ import { getTokenDocument } from "../../utils.js";
 import { footprintDistance } from "../economy/opportunity.js";
 
 /*
- * forcedMovement (single; M6d): a creature moved without using its own movement (pushed, pulled, slid). In dnd5e's form:
- * forced movement is a movement action that costs none of the creature's movement (dnd5e's `fall`, Foundry's
+ * forcedMovement (single): a creature moved without using its own movement (pushed, pulled, slid). Forced movement is a movement action that costs none of the creature's movement (dnd5e's `fall`, Foundry's
  * `displace`, CAT's `catForce`, midi's `forced`), so Foundry records it at no cost and it never provokes
  * (movement.ts isForcedAction). The provider makes the move: midi's own, or CAT's slideToken when CAT is active
  * (registered by midi for CAT until CAT registers it itself), so CAT's slide pass and grapple handling run.

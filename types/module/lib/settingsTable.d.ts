@@ -4,7 +4,7 @@ export interface MidiSettingEntry {
     hint?: string;
     /** The settings panel's context name for the choices (a `selectOptions` in its template) */
     choices?: string;
-    /** The tab it was on before the 2026-11 reorganisation (the panel's search finds it by that tab's name) */
+    /** Its tab before the reorganisation: the panel's search still finds it by that tab's name */
     was?: string;
     /** How the panel draws it (absent: no row of its own) */
     control?: "checkbox" | "select" | "multiselect" | "number" | "text";

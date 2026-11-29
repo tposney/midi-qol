@@ -9,7 +9,7 @@ import { planView } from "./planView.js";
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
 /*
- * M21b: the run sheet of a creature's open Multiattack: the plan in plain words, the uses made (target, hit or miss,
+ * The run sheet of a creature's open Multiattack: the plan in plain words, the uses made (target, hit or miss,
  * damage) and a button for each activity the plan still allows. A button is a normal use of that activity (its own
  * dialogs, targeting and card); the sheet follows the run as uses are recorded, and says when it is complete.
  */

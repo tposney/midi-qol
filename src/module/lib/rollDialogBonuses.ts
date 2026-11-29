@@ -3,7 +3,7 @@ import { attributionMapToArray, computeTargetAC } from "../utils.js";
 import { reveals } from "../services/revealPolicy/service.js";
 
 /*
- * M32c (plan ~/Documents/midi-next-M32-plan-2026-11-22.md; proposal 13b part 2): the optional bonuses a roll takes
+ * The optional bonuses a roll takes
  * before it is rolled, ticked in dnd5e's own roll dialog when it shows. midi's section is part of the dialog's form, so
  * a tick rebuilds the rolls as any of its fields does: dnd5e's build hook adds the ticked adds as parts of the first
  * roll (the formula shown updates), and the roll made is built the same way. After the roll the workflow takes the
@@ -28,7 +28,7 @@ function kindOf(app: DialogLike): Kind | undefined {
 const field = (index: number) => `midiBonus-${index}`;
 
 /**
- * M27 stage 3: the attack's why, above dnd5e's fields: what gives advantage or disadvantage (the workflow's
+ * The attack's why, above dnd5e's fields: what gives advantage or disadvantage (the workflow's
  * attribution, as the card's tooltip) and each target's AC with cover where the reveal policy lets this user see it
  */
 function whyHTML(workflow: Workflow): string {

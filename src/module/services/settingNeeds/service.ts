@@ -2,7 +2,7 @@ import { defineService, entries, reportServiceProblem } from "../../api/services
 import { configSettings, safeGetGameSetting, safeSetGameSetting } from "../../settings.js";
 
 /*
- * settingNeeds (contributors; M32b): the midi settings a module needs. The TroubleShooter lists each that isn't met as a
+ * settingNeeds (contributors): the midi settings a module needs. The TroubleShooter lists each that isn't met as a
  * problem, with the module's reason and an Auto Fix, in place of a module keeping its own list of midi settings (CAT's
  * requiredSettings for midi-qol).
  *

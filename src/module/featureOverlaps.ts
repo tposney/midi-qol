@@ -89,7 +89,7 @@ const FEATURE_OVERLAPS: FeatureOverlap[] = [
       await game.settings?.set(MIDI, "ConfigSettings", { ...configSettings, averageDamage });
     await safeSetGameSetting("custom-dnd5e", "use-average-damage", "neither");
   } },
-  // M6c: each offers (or takes) an opportunity attack on the same move; the fix keeps midi's
+  // Each offers (or takes) an opportunity attack on the same move; the fix keeps midi's
   { id: "opportunityAttacks", sides: [
     { source: MIDI, setting: "midi-qol.OpportunityAttacks.Name", keys: ["midi-qol.ConfigSettings"], active: () => configSettings.opportunityAttacks === "prompt" },
     { source: "gambits-premades", setting: "midi-qol.Overlaps.Settings.gambitOpportunity", keys: ["gambits-premades.Enable Opportunity Attack"],

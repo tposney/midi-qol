@@ -12,8 +12,8 @@ export interface UseIssue {
     kind?: BudgetKindId;
     /** What it does; absent: the economy policy of its kind (or show) */
     policy?: EconomyPolicy;
-    /** Where a use acts on it: "use" (absent; before the use, useChecks), "validate" (the ValidateRoll step), "roll" (its
-     * roll); a budget issue (kind) is the economy checks', after dnd5e's usage dialog */
+    /** Where a use acts on it: "use" (default, before the use), "validate" (ValidateRoll step), "roll"; a budget issue is
+     * acted on after dnd5e's usage dialog */
     actedOn?: "use" | "validate" | "roll";
 }
 export interface IssueQuery {

@@ -3,8 +3,8 @@ import type { Workflow } from "../../Workflow.js";
 import { type SaveRequest, type SaveRequestContext, type SaveRequestEntry, type SaveRequestProvider, MIDI_SAVE_PROVIDERS, saveRequestsService } from "./service.js";
 
 /*
- * midi's own saveRequests providers (M5b). Each is one of the routes a save always had, asking through the workflow's
- * request builders; settings pick them (service.ts settingsProviderFor).
+ * midi's own saveRequests providers, asking through the workflow's request builders; the settings pick them
+ * (settingsProviderFor).
  */
 
 /** A save answered by a module that rolls a batch: waited for until the module's answer matches it (by token) */
@@ -32,13 +32,13 @@ const split = <T>(requests: SaveRequest[], build: (request: SaveRequest) => T) =
 });
 
 /*
- * No deadline for Monk's TokenBar or Flash Rolls (user, 2026-11-19, M5b D2): the save waits for the module's roll. A GM
+ * No deadline for Monk's TokenBar or Flash Rolls: the save waits for the module's roll. A GM
  * can roll it for the player from the chat log. With no GM connected, a GM-side request can't be sent.
  */
 const monks: SaveRequestProvider = {
   request(requests, context) {
     const { workflow } = context;
-    // Revealed rolls come as updates to Monk's message; a roll by the token answers it too, as it always did
+    // Revealed rolls come as updates to Monk's message; a roll by the token answers it too
     context.listen("updateChatMessage", "monks", workflow.monksSavingCheck.bind(workflow));
     listenForRollMessages(context);
     const entries = requests.map(r => ({ promise: pending(workflow, r) }));
@@ -82,7 +82,7 @@ const chat: SaveRequestProvider = {
   }
 };
 
-/** A connected player's creature: their own roll dialog, through the request core (M3) */
+/** A connected player's creature: their own roll dialog, through the request core */
 const player: SaveRequestProvider = {
   request(requests, { workflow }) {
     return requests.map(r => ({ promise: workflow.askPlayerSave(r.target, r.playerInfo.player!, r.saveDetails, r.rollInfo, r.displayOptions), asked: true }));

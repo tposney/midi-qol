@@ -15,14 +15,11 @@ import { setDamageRollMinTerms } from "../activities/activityHelpers.js";
 import { isRollOf } from "./common.js";
 
 /*
- * midi's damage roll (M13): a libWrapper MIXED wrap (some paths don't roll: a blocked roll, a re-roll after the use, an
- * aborted use) on each activity type's `rollDamage` (dnd5e's own, Heal's and Save's
- * overrides included) around dnd5e's roll, in place of the methods graft.ts installed. dnd5e 6.1 has no awaited roll
- * hook, so midi's async work before and after the roll (pre-roll hooks and macros, the dialog decision, max/min and
- * reroll flags, bonus prompts, Dice So Nice, other and ammunition damage, resuming the workflow) stays here; what used
- * to be midi's `getDamageConfig` (damage rules, roll modifiers, ammunition properties, Save's critical) is a
- * `dnd5e.preRollDamage` handler registered at init, so it runs before other modules' handlers, as it did, and only for
- * real rolls (dnd5e also calls getDamageConfig for labels and enrichers).
+ * MIXED wrap on each activity type's `rollDamage` (Heal's and Save's overrides included): some paths don't roll (a
+ * blocked roll, a re-roll after the use, an aborted use). dnd5e 6.1 has no awaited roll hook, so midi's async work
+ * before and after the roll stays in the wrap. The synchronous configuration (damage rules, roll modifiers, ammunition
+ * properties, Save's critical) is a `dnd5e.preRollDamage` handler registered at init, so it runs before other modules'
+ * handlers and only for real rolls (dnd5e also calls getDamageConfig for labels and enrichers).
  */
 
 type RollDamage = (config?: RollProcessConfig, dialog?: RollDialogConfig, message?: RollMessageConfig) => Promise<Roll[] | void>;
@@ -59,8 +56,7 @@ function fastForwardByDefault(_activity: Activity, config: RollProcessConfig, me
 export function rollDamageWrapper(type: string) {
   return async function (this: Activity, wrapped: RollDamage, config: RollProcessConfig = {}, dialog: RollDialogConfig = {}, message: RollMessageConfig = {}) {
     config ??= {};
-    // The workflow's options for every type (user, 2026-11-19, M13 D3: Damage, Heal and Save card buttons used to
-    // start with empty options, so the workflow's never applied)
+    // The workflow's options for every type, card buttons included
     if (config.workflow) config.midiOptions ??= config.workflow.workflowOptions ?? {};
     config.midiOptions ??= {};
     message = BEFORE_ROLL[type]?.(this, config, message ?? {}) ?? message ?? {};
@@ -132,12 +128,12 @@ async function midiRollDamage(activity: Activity, wrapped: RollDamage, config: R
             else workflow.targetDescriptors.push(targetDetails);
           }
         }
-        // The damage bonuses chosen before the roll (M15 5d) are parts of it
+        // The damage bonuses chosen before the roll are parts of it
         if (rollConfig.rolls) workflow.addDamageBonusParts(rollConfig.rolls as { parts?: string[], data?: object, options?: Record<string, unknown> }[]);
         if (keys.critical) rollConfig.isCritical = true;
         else if (keys.normal) rollConfig.isCritical = false;
         else if (!dialogConfig.configure) rollConfig.isCritical ||= rollConfig.midiOptions?.isCritical;
-        // A choice of damage types needs the dialog, unless the use's choices made it (M28)
+        // A choice of damage types needs the dialog, unless the use's choices made it
         if (applyDamageTypeChoice(workflow, rollConfig.rolls ?? [])) { /* chosen */ }
         // Given to the use: a region's cast chose it once for every use the region runs
         else if (applyGivenDamageType(workflow, rollConfig.rolls ?? [])) { /* given */ }
@@ -164,8 +160,7 @@ async function midiRollDamage(activity: Activity, wrapped: RollDamage, config: R
       setMessageTargets(message, workflow);
       // The workflow's attack mode as of the roll (hooks and macros above may change it); dnd5e builds the roll data from it
       config.attackMode = workflow.attackMode;
-      // Damage choices before the roll (M15 5d): the use's own damage roll only
-      // Those that can be parts of the roll: in dnd5e's damage dialog when it shows (M32c)
+      // The use's own damage roll only; bonuses that can be parts of the roll go in dnd5e's dialog when it shows
       if (config.midiOptions?.updateWorkflow !== false) await workflow.chooseDamageBonusesBeforeRoll({ inDialog: dialogShown(dialog.configure, config.event) });
       try {
         result = await workflow.keepRollMessageFlags(activity, () => wrapped(config, dialog, message));
@@ -183,11 +178,9 @@ async function midiRollDamage(activity: Activity, wrapped: RollDamage, config: R
       result = await postProcessDamageRoll(activity, config, result);
       if (config.midiOptions?.updateWorkflow !== false) await workflow.setDamageRolls(result);
     }
-    // Ammunition counts here too: it is no longer resolved as otherActivity, and rollOtherDamage
-    // sources from it when the item has no other activity of its own.
+    // Ammunition is not resolved as otherActivity; rollOtherDamage rolls it too.
     if ((activity.otherActivity ?? activity.ammunitionActivity) && workflow.otherActivity !== activity
       && config.midiOptions?.updateWorkflow !== false) {
-      // Check if we need to defer rolling until after consumption is confirmed
       if (!deferOtherDamage(activity, config, dialog)) otherResult = await rollOtherDamage(activity, config, dialog);
     }
     if (config.midiOptions?.updateWorkflow !== false) {
@@ -316,7 +309,6 @@ async function rollOtherDamageSource(activity: Activity, source: Activity, isAmm
       rolls = rolls.map(roll => new (game.system as Dnd5eSystem).dice.DamageRoll(roll.formula, {}, {}));
     }
   }
-  // Apply parent activity type to damage properties if configured
   if (rolls && activity.otherActivityAsParentType) {
     rolls.forEach(r => {
       const properties = new Set<string>((r.options as { properties?: string[] }).properties ?? []);
@@ -355,9 +347,8 @@ function damageRollModifiers(activity: Activity, damageTypes: string[]): string[
 }
 
 /**
- * What midi's getDamageConfig did, now on dnd5e.preRollDamage (registered at init: before other modules' handlers):
- * Save's critical settings, the ammunition's properties, roll modifiers and magical damage for every activity damage
- * roll; for a workflow's roll, the attacker's damage rules and the workflow's roll state.
+ * dnd5e.preRollDamage handler: Save's critical settings, the ammunition's properties, roll modifiers and magical damage
+ * for every activity damage roll; for a workflow's roll, the attacker's damage rules and the workflow's roll state.
  */
 function configureDamageRoll(rollConfig: RollProcessConfig): void {
   const activity = rollConfig.subject as Activity | undefined;
@@ -387,7 +378,6 @@ function configureDamageRoll(rollConfig: RollProcessConfig): void {
     if (rollConfig.midiOptions?.updateWorkflow !== false) workflow.addDamageRules(rollConfig.applicationOptions);
     if (workflow.workflowType === "TrapWorkflow") workflow.rollOptions.fastForward = true;
     if (workflow.currentStep !== "midi-qol.WaitForDamageRoll" && workflow.noAutoAttack) {
-      // TODO NW check this allow damage roll to go ahead if it's an ordinary roll
       workflow.currentAction = "midi-qol.WaitForDamageRoll";
     }
     if (workflow.currentStep !== "midi-qol.WaitForDamageRoll") {
@@ -472,7 +462,7 @@ async function postProcessDamageRoll(activity: Activity, config: RollProcessConf
         || (damageFlags?.["reroll-kl"] && (sumRolls(result2) < sumRolls(result)))) {
         [result, result2] = [result2, result];
       }
-      // display roll not being used.
+      // Show the discarded roll
       if (workflow.workflowOptions?.damageRollDSN !== false)
         await Promise.all(result2.map(r => displayDSNForRoll(r, "damageRoll", undefined, undefined, activity.actor)));
       // @ts-expect-error no dnd5e-types

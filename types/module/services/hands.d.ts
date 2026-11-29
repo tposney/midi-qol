@@ -65,7 +65,7 @@ export declare function registerHands(): void;
 export declare function pickUpThrown(token: TokenDocument.Implementation, itemId: string): Promise<{
     done: boolean;
 }>;
-/** Stage 3's watches: thrown weapons leave the hand; a combat's end gives them back (the active GM) */
+/** Thrown weapons leave the hand; a combat's end gives them back (the active GM) */
 export declare function watchThrownWeapons(): void;
 /** The next / previous set keys: the controlled token's (unbound by default) */
 export declare function registerHandsKeys(): void;

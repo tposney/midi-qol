@@ -92,28 +92,28 @@ export declare class ConfigSettings {
     enforceBonusActions: string;
     /** The action already used this turn: as Enforce reactions (displayOnly: tracked, nothing asked) */
     enforceActions: string;
-    /** M6: the movement budget: not checked, shown, a warning past it, or a move past it refused (the GM's moves never) */
+    /** The movement budget: not checked, shown, a warning past it, or a move past it refused (the GM's moves never) */
     enforceMovement: string;
-    /** M6c: a creature leaving a hostile's reach offers the hostile an opportunity attack (the move split there) */
+    /** A creature leaving a hostile's reach offers the hostile an opportunity attack (the move split there) */
     opportunityAttacks: string;
-    /** M6d: which provider pushes and pulls: auto (CAT's when CAT is active, else midi's), midi-qol, cat */
+    /** Which provider pushes and pulls: auto (CAT's when CAT is active, else midi's), midi-qol, cat */
     forcedMovementProvider: string;
-    /** M6: standing up from prone costs half the creature's speed in combat (combat) or nothing (none) */
+    /** Standing up from prone costs half the creature's speed in combat (combat) or nothing (none) */
     proneStanding: string;
-    /** M8: interactions (Hide, Search, Stabilize, Help, Grapple / Shove) on the Token HUD and to macros */
+    /** Interactions (Hide, Search, Stabilize, Help, Grapple / Shove) on the Token HUD and to macros */
     interactions: boolean;
-    /** M8: doors and the free object interaction (a fourth economy kind); off by default */
+    /** Doors and the free object interaction (a fourth economy kind) */
     objectInteractions: boolean;
     multiattack: boolean;
     multiattackRunSheet: boolean;
     legendaryActions: boolean;
     lairActions: boolean;
     legendaryResistance: string;
-    /** M8: who makes grapples: auto (CAT's when CAT is active), midi-qol, cat */
+    /** Who makes grapples: auto (CAT's when CAT is active), midi-qol, cat */
     grappleProvider: string;
-    /** M7b: the table's HUD per role (a player's "Table default"): a registered HUD's id, foundry (combat: the hotbar), none */
-    /** M7: click to attack (a HUD's primed attack, Alt+click, the Attack interaction); off by default */
+    /** Click to attack (a HUD's primed attack, Alt+click, the Attack interaction) */
     clickToAttack: boolean;
+    /** The table's HUD per role (a player's "Table default"): a registered HUD's id, foundry (combat: the hotbar), none */
     hudDefaultCombat: string;
     hudDefaultParty: string;
     hudDefaultTurnOrder: string;
@@ -252,11 +252,7 @@ export declare const GATED_RULES_OFF: {
     readonly optionalCritRule: -1;
     readonly vitalityItem: "";
 };
-/**
- * Reset all midi-qol settings to their default values.
- * This resets ConfigSettings and all game.settings (except tracking/stats settings).
- * @returns Promise that resolves when settings have been saved
- */
+/** Resets ConfigSettings and midi's world settings to their defaults (not PreferredGM, tracking data or sounds). */
 export declare function resetConfigSettingsToDefaults(): Promise<void>;
 export declare const checkedModuleList: (string | RegExp)[];
 export declare const CheckedAuthorsList: string[];
@@ -321,28 +317,28 @@ export declare function collectSettingData(): {
         enforceBonusActions: string;
         /** The action already used this turn: as Enforce reactions (displayOnly: tracked, nothing asked) */
         enforceActions: string;
-        /** M6: the movement budget: not checked, shown, a warning past it, or a move past it refused (the GM's moves never) */
+        /** The movement budget: not checked, shown, a warning past it, or a move past it refused (the GM's moves never) */
         enforceMovement: string;
-        /** M6c: a creature leaving a hostile's reach offers the hostile an opportunity attack (the move split there) */
+        /** A creature leaving a hostile's reach offers the hostile an opportunity attack (the move split there) */
         opportunityAttacks: string;
-        /** M6d: which provider pushes and pulls: auto (CAT's when CAT is active, else midi's), midi-qol, cat */
+        /** Which provider pushes and pulls: auto (CAT's when CAT is active, else midi's), midi-qol, cat */
         forcedMovementProvider: string;
-        /** M6: standing up from prone costs half the creature's speed in combat (combat) or nothing (none) */
+        /** Standing up from prone costs half the creature's speed in combat (combat) or nothing (none) */
         proneStanding: string;
-        /** M8: interactions (Hide, Search, Stabilize, Help, Grapple / Shove) on the Token HUD and to macros */
+        /** Interactions (Hide, Search, Stabilize, Help, Grapple / Shove) on the Token HUD and to macros */
         interactions: boolean;
-        /** M8: doors and the free object interaction (a fourth economy kind); off by default */
+        /** Doors and the free object interaction (a fourth economy kind) */
         objectInteractions: boolean;
         multiattack: boolean;
         multiattackRunSheet: boolean;
         legendaryActions: boolean;
         lairActions: boolean;
         legendaryResistance: string;
-        /** M8: who makes grapples: auto (CAT's when CAT is active), midi-qol, cat */
+        /** Who makes grapples: auto (CAT's when CAT is active), midi-qol, cat */
         grappleProvider: string;
-        /** M7b: the table's HUD per role (a player's "Table default"): a registered HUD's id, foundry (combat: the hotbar), none */
-        /** M7: click to attack (a HUD's primed attack, Alt+click, the Attack interaction); off by default */
+        /** Click to attack (a HUD's primed attack, Alt+click, the Attack interaction) */
         clickToAttack: boolean;
+        /** The table's HUD per role (a player's "Table default"): a registered HUD's id, foundry (combat: the hotbar), none */
         hudDefaultCombat: string;
         hudDefaultParty: string;
         hudDefaultTurnOrder: string;
@@ -586,11 +582,7 @@ export declare const ignoreTraitsCategoryLabels: {
     idm: string;
     ddi: string;
 };
-/**
- * Get ignore traits options including damage-type specific options.
- * Returns options in format: { value, label, group? }
- * Values are either "idi" (all) or "idi.fire" (specific damage type)
- */
+/** Ignore traits options: a category for all damage ("idi") and one per damage type ("idi.fire"). */
 export declare function getIgnoreTraitsOptions(): {
     value: string;
     label: string;
@@ -647,21 +639,16 @@ export declare const consumeConfigOptions: Record<string, string>;
 export declare const registerSettings: () => void;
 /**
  * A player's value of a setting that moved from this device to the player: copied once, when the player has no value
- * of their own yet. The device's copy stays (other worlds on this server, on midi 14.x, read it).
+ * of their own yet. The device's copy stays (other worlds on older midi read it).
  */
 export declare function migrateClientToUserSettings(): Promise<void>;
 /** Show animations off and Reduced motion, mirrored on the user (the client running a use leaves them out of the
  * broadcast animations they shouldn't get) */
 export declare function syncVisualsFlag(): void;
 export declare function safeGetGameSetting(moduleName: string, settingName: string): any | undefined;
+/** Sets a setting only if registered; loose key names, as fvtt-types lags v14 ("messageMode"). */
 export declare function safeSetGameSetting(moduleName: string, settingName: string, value: unknown): Promise<unknown> | undefined;
-/**
- * Helper to check if save DCs should be displayed, based on dnd5e's challengeVisibility setting.
- * Replaces the deprecated midi-qol displaySaveDC setting.
- * @param actor Optional actor to check ownership for "player" visibility setting.
- *              When visibility is "player", DC is only shown if the actor has player ownership.
- * @returns true if DCs should be shown, false if hidden
- */
+/** Whether save DCs are shown, by dnd5e's challengeVisibility ("player": only for a player-owned actor, or none given). */
 export declare function shouldDisplaySaveDC(actor?: Actor): boolean;
 /** Turn workflow token sets' document mode on or off (a world setting: every client, after a reload) */
 export declare function setTokenDocumentSets(enabled: boolean, { reload }?: {

@@ -1,6 +1,6 @@
 /**
  * midi's usage card as dnd5e's usage message sub-type: dnd5e renders the card face, midi adds hits, saves,
- * advantage presentation and the damage tray. Design notes: dnd5e-v6-checklist, M13.
+ * advantage presentation and the damage tray.
  */
 import { Activity, Dnd5eChatMessage } from "../../globals.js";
 /**

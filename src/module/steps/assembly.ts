@@ -1,8 +1,7 @@
 /*
- * Step assembly (M3 stage 1; plan ~/Documents/midi-next-M3-plan-2026-11-18.md): a use's changes to its flow, per
- * anchor step, from the layers that ask for them: global changes (registered by modules, with a `when` already
- * evaluated by the caller), the item's and the activity's (stored data, stage 2b) and the call (completeActivityUse's
- * `steps`). Narrowest wins. Within a layer, the higher priority first, then the order the changes were made. Pure.
+ * Step assembly: a use's changes to its flow, per anchor step, from the layers that ask for them: global changes
+ * (registered by modules, with a `when` already evaluated by the caller), the item's and the activity's (stored data)
+ * and the call (completeActivityUse's `steps`). Narrowest wins. Within a layer, the higher priority first, then the order the changes were made. Pure.
  */
 
 /** Narrowest wins: a module's global change, then the item's, the activity's, the call's (completeActivityUse). */

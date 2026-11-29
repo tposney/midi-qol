@@ -12,12 +12,11 @@ export { meleeReach };
 import { isDisengaged, isForcedAction, speedFor } from "./movement.js";
 
 /*
- * M6c: opportunity attacks. A creature leaving a hostile's reach by its own movement provokes; the move is split there
- * (decision 1: no regions): it is refused in preMoveToken and made again in two parts, up to the last space in reach,
- * the attack offered through midi's reaction prompt, then the rest (unless the mover can no longer move). Each part is
- * its own movement, so Ctrl+Z gives each back. Not provoking:
- *  - forced movement and teleports: a movement action costing none of its movement (isForcedAction: dnd5e's fall,
- *    Foundry's displace, CAT's catForce, midi's forced: its push and pull), undo, `midiOpportunity: { provokes: false }`;
+ * Opportunity attacks. A creature leaving a hostile's reach by its own movement provokes. The move is refused in
+ * preMoveToken and made again in two parts: up to the last space in reach, the attack offered through the reaction
+ * prompt, then the rest (unless the mover can no longer move). Each part is its own movement, so Ctrl+Z gives each back.
+ * Not provoking:
+ *  - forced movement and teleports (isForcedAction), undo, `midiOpportunity: { provokes: false }`;
  *  - Disengaged (midi's status, Gambit's oaImmunity) unless the reactor has flags.midi-qol.ignoreDisengage;
  *  - flags.midi-qol.noOpportunityAttacks on the mover: a condition with the reactor as `target`, `movementAction` and
  *    `attackedThisTurn` (the mover attacked the reactor this turn: Mobile, Fancy Footwork), true for always (Flyby:
@@ -95,7 +94,7 @@ export function possibleReactors(mover: TokenDocument.Implementation): { token: 
 /** A creature whose reach matters to a move: an opportunity attack on leaving it, its own reach events */
 interface Watcher {
   token: TokenDocument.Implementation, reach: number, attacks: boolean, enters: boolean, leaves: boolean,
-  /** M22a: a readied use watching this distance around its readier (lib/deferredTriggers.ts) */
+  /** A readied use watching this distance around its readier (lib/deferredTriggers.ts) */
   readied?: MovementWatch, key?: string
 }
 export interface Crossing { index: number, leaving: Watcher[], entering: Watcher[] }

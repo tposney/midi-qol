@@ -5,7 +5,7 @@ import { beginPlayerWait, type PlayerWait, type WaitChoice, type WaitChoiceSpec 
 import { MidiRequest, RequestRegistry, type SettledHow } from "./requests/core.js";
 
 /*
- * Requests between clients (midi-next M3 stage 3; plan ~/Documents/midi-next-M3-plan-2026-11-18.md). The requester asks
+ * Requests between clients. The requester asks
  * a user through Foundry's User#query and holds the request (lib/requests/core.ts): its deadline, the first answer,
  * clean-up. The asked client runs the handler registered for the request's type and shows the requester's deadline
  * (display only). Messages about a request (pause, resume, claim, settled) are queries too. A GM can answer for the
@@ -130,7 +130,6 @@ export function requestsFor(actorUuid: string): MidiRequest<unknown>[] {
   return held.forActor(actorUuid);
 }
 
-/** A request on the asked client: its deadline (shown, owned by the requester), claim, and whether it was settled for them. */
 /** What a request is, as the asked client knows it (the hub's inbox) */
 export interface IncomingMeta { type: string, label?: string, kind?: string, actorUuid?: string }
 
@@ -176,13 +175,13 @@ export function registerRequestPresenter(fn: Presenter): () => void {
   return () => { if (presenter === fn) presenter = undefined; };
 }
 
+/** A request on the asked client: its deadline (shown, owned by the requester), claim, and whether it was settled for them. */
 export class IncomingRequest {
   readonly id: string;
   readonly holderId: string;
   readonly meta: IncomingMeta;
   /** The window answering it (its countdown's), for the inbox to bring forward */
   window: HTMLElement | undefined;
-  /** Started (the inbox's order) */
   readonly started = Date.now();
   /** Time left as last told by the requester (on asking, then on each pause and resume), and when */
   #toldRemaining: number;

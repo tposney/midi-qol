@@ -5,15 +5,15 @@ import { tokenFor } from "../../lib/tokenResolver.js";
 import { handsOf, isTwoHanded, MAIN, OFF, saveHands, switchHands, wieldable, type Hands } from "../hands.js";
 
 /*
- * M7d: Argon (Combat HUD: enhancedcombathud with enhancedcombathud-dnd5e) as a combat HUD in midi's registry, registered by
- * midi on its behalf (a proof that a HUD midi doesn't own can show midi's turn model).
+ * Argon (Combat HUD: enhancedcombathud with enhancedcombathud-dnd5e) as a combat HUD in midi's registry, registered by
+ * midi on its behalf.
  * - Shown and hidden through Argon's own switch (ui.ARGON.enabled), bound to the token midi gives.
  * - While another combat HUD (or none) is chosen, Argon's "always on" doesn't bring it back on a token's control; with
  *   Foundry's hotbar chosen, Argon behaves as it does without midi.
  * - Its item buttons are greyed, with midi's reasons on a badge, when midi's turn model says they can't be used now; its own
  *   buttons (Dash, Dodge..., the spell and feature drawers) when their panel's action is spent. Its action pips read midi's
  *   action flags; a turn model change redraws the pips and the marks.
- * - M27 hands stage 4: Argon's weapon sets are midi's hands. midi writes its first three sets and the one in hand to
+ * - Argon's weapon sets are midi's hands. midi writes its first three sets and the one in hand to
  *   Argon's flags (enhancedcombathud.weaponSets / activeWeaponSet) whenever they change; a set Argon switches to is
  *   midi's switch (its cost in combat: refused, Argon is put back); a slot Argon fills or empties is saved to the hands
  *   (midi's hand rules: a two-handed weapon takes both).
@@ -93,8 +93,6 @@ function markAll() {
   }
   for (const button of argonHud()?._itemButtons ?? []) markButton(button);
 }
-
-/* Hands (stage 4) */
 
 const ARGON_SETS = 3;
 type ArgonSlots = Record<string, { primary?: string | null, secondary?: string | null }>;

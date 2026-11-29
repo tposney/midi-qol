@@ -38,19 +38,19 @@ export const STATE_KEYS = [
   "stepChanges",
   // A move through inserted steps under way (steps/engine.ts StepMove): a use rebuilt while one of them waits resumes it
   "stepMove",
-  // The use's damage messages by contribution key (M13 stage 2): a rebuilt use loads its damage from them
+  // The use's damage messages by contribution key: a rebuilt use loads its damage from them
   "damageMessages",
-  // Snapshot tags fixed at the use's resolution (M26, lib/tags.ts): a list of { tag, target, value }
+  // Snapshot tags fixed at the use's resolution (lib/tags.ts): a list of { tag, target, value }
   "tagSnapshots",
-  // The use's choices (M28, lib/choices.ts): a list of { id, value }
+  // The use's choices (lib/choices.ts): a list of { id, value }
   "choices",
-  // The use's redirections (M29, lib/entries/redirection.ts): a list of { from, to?, label, at }
+  // The use's redirections (lib/entries/redirection.ts): a list of { from, to?, label, at }
   "redirections",
-  // M20: where the use is held (lib/holds.ts): { point, kind, since }, absent when not held
+  // Where the use is held (lib/holds.ts): { point, kind, since }, absent when not held
   "hold",
-  // M20: the hold points already released (a resumed hold step goes on)
+  // The hold points already released (a resumed hold step goes on)
   "holdsReleased",
-  // M20: the GM's changes to the outcome made at a hold (lib/holds.ts GmEdits)
+  // The GM's changes to the outcome made at a hold (lib/holds.ts GmEdits)
   "gmEdits"
 ] as const;
 export type StateKey = typeof STATE_KEYS[number];
@@ -105,7 +105,7 @@ export function cardStateSchema() {
     state: new SchemaField({
       // Workflow class: a card with none recorded is never rebuilt. Where it waits is worked out (Workflow.cardResumePoint)
       workflowClass: str(),
-      // The flow and step the workflow is in (M2, steps/flows.ts, steps/steps.ts); not yet read on rebuild
+      // The flow and step the workflow is in (steps/flows.ts, steps/steps.ts); not yet read on rebuild
       flow: str(), step: str(),
       stepChanges: new ArrayField(new ObjectField(), unset),
       stepMove: new ObjectField({ ...unset, nullable: true }),
@@ -122,7 +122,7 @@ export function cardStateSchema() {
       inCombat: bool(), isTurn: bool(),
       deferredConcentration: new ObjectField({ ...unset, nullable: true }),
       useChanges: new StringField({ ...unset, blank: true, nullable: true }),
-      // The use's damage messages by contribution key (M13 stage 2). A list, not an object keyed by contribution: an update
+      // The use's damage messages by contribution key. A list, not an object keyed by contribution: an update
       // reads dots in a key as a path, and module contribution keys have them
       damageMessages: new ArrayField(new SchemaField({ key: new StringField({ blank: false }), id: new StringField({ blank: false }) }), unset),
       tagSnapshots: new ArrayField(new ObjectField(), unset),
@@ -178,7 +178,7 @@ export function recordFor(records: CardRecords | undefined, tokenUuid: string): 
 
 /**
  * The other activity's consumption on a card: what it consumed, false when declined or skipped, undefined until settled;
- * and the scaling it was used at. Cards before 14.6.9 kept them as `flags.midi-qol.use.consumed`/`use.otherScaling`.
+ * and the scaling it was used at. Older cards' `flags.midi-qol.use.consumed`/`use.otherScaling` are still read.
  */
 export function cardOtherConsumption(message: ChatMessage.Implementation | undefined | null): { consumed?: object | false, scaling?: number } {
   const state = cardMidi(message).state;
@@ -218,7 +218,7 @@ export function rollsOfType(rolls: readonly Roll[] | undefined, types: string | 
   return (rolls ?? []).filter(roll => wanted.includes(rollTypeOf(roll) ?? ""));
 }
 
-/** midi's damage messages of a use card (M13): its own contributions' and other workflows' (D2), by stored origin */
+/** midi's damage messages of a use card: its own contributions' and other workflows', by stored origin */
 export function cardDamageMessages(card: ChatMessage.Implementation | null | undefined): ChatMessage.Implementation[] {
   return card?.id ? messagesFrom(card.id, "damage").filter(message => message.flags?.["midi-qol"]?.damage) : [];
 }
@@ -227,10 +227,9 @@ export function cardDamageMessages(card: ChatMessage.Implementation | null | und
 const addedByWorkflow = (message: ChatMessage.Implementation) => String(message.flags?.["midi-qol"]?.damage?.key ?? "").startsWith("workflow:");
 
 /**
- * A use card's damage rolls of `types` (M13 stage 3): its damage messages' rolls. A type none of its own messages holds
+ * A use card's damage rolls of `types`: its damage messages' rolls. A type none of its own messages holds
  * comes from the card's rolls: a card from before them, or damage not in a message yet. `drawn`: what the card draws;
- * with dnd5e's chat card summaries off the messages show in the log themselves and the card draws none of their damage
- * (user, M13 D1 b; drawing them always is option a).
+ * with dnd5e's chat card summaries off the messages show in the log themselves and the card draws none of their damage.
  */
 export function cardDamageRolls(card: ChatMessage.Implementation | null | undefined, types: string | readonly string[], options: { drawn?: boolean } = {}): Roll[] {
   if (!card) return [];

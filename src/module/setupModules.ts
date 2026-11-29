@@ -56,7 +56,7 @@ export let setupModules = () => {
         const message = `midi-qol requires ${name} to be of version ${USEFUL_MODULE_VERSIONS[name]} or later, but it is version ${game.modules.get(name)?.version}`;
         error(message);
         TroubleShooter.recordError(new Error(message), message);
-        // midi doesn't use it, so say so where the GM sees it
+        // midi ignores a too-old module, so tell the GM
         const title = game.modules.get(name)?.title ?? name;
         Hooks.once("ready", () => {
           if (game.user?.isGM) ui.notifications?.warn(i18nFormat("midi-qol.ModuleTooOld", { title, version: game.modules.get(name)?.version ?? "?", required: USEFUL_MODULE_VERSIONS[name] }));
@@ -76,7 +76,7 @@ export function dice3dEnabled() {
   return Boolean(installedModules.get("dice-so-nice") && (game.dice3d?.isEnabled?.() ?? game.dice3d?.config?.enabled));
 }
 
-export function checkModules() { // this really should happen in TroubleShooter
+export function checkModules() {
   if (game.user?.isGM && !installedModules.get("socketlib")) {
     ui.notifications?.error("midi-qol.NoSocketLib", {permanent: true, localize: true});
   }

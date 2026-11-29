@@ -2,8 +2,8 @@ import type { Workflow } from "../../Workflow.js";
 import { defineService, entries, reportServiceProblem } from "../../api/services.js";
 
 /*
- * damageContributions (contributors): damage a module adds to a use at its damage step (M2 stage 8; proposal
- * section 11), instead of writing midi's damage stores. Each contribution is rolled when the step runs and becomes its
+ * damageContributions (contributors): damage a module adds to a use at its damage step, instead of
+ * writing midi's damage stores. Each contribution is rolled when the step runs and becomes its
  * own dnd5e damage message (role = the contribution's). Without targets it applies to every target the use hits;
  * with targets (token document uuids) only to those (the damageModifiers bonus stage).
  *
@@ -29,7 +29,7 @@ export interface DamageContribution {
   /** Only these targets (token document uuids); all the use hits when omitted. */
   targets?: readonly string[];
   /**
-   * M15 6b: false: never critical. Otherwise (default) it is critical exactly as the use's own damage roll is, with
+   * false: never critical. Otherwise (default) it is critical exactly as the use's own damage roll is, with
    * the same rules (dnd5e's settings and midi's Critical Damage setting): Hex's die on a critical hit.
    */
   critical?: false;

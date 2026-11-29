@@ -2,8 +2,8 @@ import type { Cue } from "../module/lib/cues.js";
 import type { Presenter } from "../module/services/presenters/service.js";
 
 /*
- * Automated Animations as a visual presenter (M18 stage 2; user 2026-11-25: midi drives it). A plugin given midi's
- * public API, so it can move into Automated Animations unchanged.
+ * Automated Animations as a visual presenter. A plugin given midi's public API, so it can move into Automated
+ * Animations unchanged.
  *
  * Automated Animations (8.0.7) plays from dnd5e's roll hooks, as the roll is made, with the user's targets. For a midi
  * use those animations are stopped (its AutomatedAnimations-WorkflowStart hook) and the presenter plays the use at

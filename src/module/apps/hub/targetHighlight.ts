@@ -6,7 +6,7 @@ import { i18n } from "../../../midi-qol.js";
 import { activityTargetFilter } from "../../lib/targetFilter.js";
 
 /*
- * M27 further features: hovering a use in the hub rings its valid targets on the canvas (in range, of the kind it
+ * Hovering a use in the hub rings its valid targets on the canvas (in range, of the kind it
  * affects, seen by this user); with a target, the preview adds the chance to hit (only where the reveal policy shows
  * the AC) and what allies make possible on it (flanking, a Sneak Attack opening).
  */

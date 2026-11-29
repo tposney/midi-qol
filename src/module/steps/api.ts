@@ -4,7 +4,7 @@ import { COARSE_STEPS, getFlow, insertAnchor } from "./flows.js";
 import { addStepChange, contractGaps, getStep, globalStepChangesFor, isMidiStep, registerStep, removeStepChanges, unregisterStep, type ActivityCapability, type Step, type StepContext, type StepUse } from "./steps.js";
 
 /*
- * MidiQOL.steps (M3): a module registers its steps and changes every use's flow (the global layer; `when` limits a
+ * MidiQOL.steps: a module registers its steps and changes every use's flow (the global layer; `when` limits a
  * change to the uses it applies to). An item stores changes for its uses in `flags.midi-qol.steps`, an activity in its
  * `midiSteps` (data, the same form as a call's). A use's own changes go in its call: completeActivityUse(activity,
  * { midiOptions: { steps: [...] } }). Narrowest wins: call, activity, item, global.

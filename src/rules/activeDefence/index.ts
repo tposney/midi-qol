@@ -6,7 +6,7 @@ import { useFlowService } from "../../module/services/useFlow/service.js";
 import { declareRule, ruleId, ruleOn, ruleValue } from "../registry.js";
 
 /*
- * Optional rule activeDefence (M30): the targets of an attack by the GM's creature roll a defence instead of the
+ * Optional rule activeDefence: the targets of an attack by the GM's creature roll a defence instead of the
  * attacker rolling to hit. A flow choice: the rule claims the use's flow (the useFlow service) and owns the flow's step
  * variants. The attack is still rolled, unseen: its bonus (with any before-roll bonus, flanking's) makes the defence DC
  * with the rule's modifier, and its advantage is reversed for the defender (the workflow's checkActiveAttacks).
@@ -36,7 +36,7 @@ export function registerActiveDefenceRule() {
     return base();
   });
   registerFlowVariant("midi-qol.activeDefence", "midi-qol.AttackRollComplete", async ({ workflow, base }: { workflow: ActiveDefenceWorkflow, base: () => Promise<unknown> }) => {
-    const attackBonus = (workflow.attackRoll?.total ?? 0) - (workflow.attackRoll?.dice[0]?.total ?? 0); // TODO see if there is a better way to work out roll plusses
+    const attackBonus = (workflow.attackRoll?.total ?? 0) - (workflow.attackRoll?.dice[0]?.total ?? 0);
     workflow.activeDefenceDC = configSettings.optionalRules.activeDefenceModifier + attackBonus;
     return base();
   });

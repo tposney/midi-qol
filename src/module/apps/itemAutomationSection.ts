@@ -3,10 +3,9 @@ import { overlayItemFor, overlayModeOf, overlaysOn, type OverlayMode } from "../
 import { i18n } from "../../midi-qol.js";
 
 /*
- * The item sheet's Automation section (dnd5e's Description tab): what midi automates on the item, read as the entry
- * editor's sentences, so an item automated only by entries (Wild Magic Surge) doesn't look empty. Shown only when there
- * is something of midi's; its button opens the entry editor. An item an overlay matches has the overlay's name and a
- * choice of whether it applies (the world setting, always or never), shown even when it doesn't.
+ * The item sheet's Automation section (Description tab): midi's automation as entry editor sentences, so an item
+ * automated only by entries doesn't look empty. An item an overlay matches shows the overlay and whether it applies,
+ * even when it doesn't.
  */
 
 const TEMPLATE = "modules/midi-qol/templates/apps/EntryEditor/itemAutomation.hbs";

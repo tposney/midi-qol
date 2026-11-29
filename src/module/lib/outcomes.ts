@@ -2,7 +2,7 @@ import type { Workflow } from "../Workflow.js";
 import type { DamageDescription } from "../../globals.js";
 
 /*
- * A use's outcome per target (M26; shapes ~/Documents/midi-next-waveB-shapes-2026-11-20.md): a view, worked out when
+ * A use's outcome per target: a view, worked out when
  * read, over what the use already keeps (hit and save sets, the attack and save rolls, the card's targets, the damage
  * list, the effects that name the card), so it reads the same in flight and rebuilt from the card. Read-only.
  */
@@ -31,7 +31,7 @@ export interface TargetOutcome {
   damage?: DamageOutcome;
   /** uuids of the effects the use applied to the target that are still on it */
   effects: string[];
-  /** M29: the target this one replaced (the use was redirected to it), and by what */
+  /** The target this one replaced (the use was redirected to it), and by what */
   redirectedFrom?: { target: string, label: string };
 }
 

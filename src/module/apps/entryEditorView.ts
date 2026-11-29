@@ -17,7 +17,7 @@ import { subject, editedItem, entryForSave } from "./entryEditorHomes.js";
 import { overlayWorking, overlayEditable } from "./entryEditorOverlay.js";
 import { settingsContext, cardContext } from "./entryEditorCard.js";
 
-/* The entry editor's the item view (its sections, blocks and sentences): functions of its state (entryEditorState.ts) */
+/* The entry editor's item view (its sections, blocks and sentences): functions of its state (entryEditorState.ts) */
 
 /**
  * The registered rule's entries that act for a home (the item's, an activity's or an effect's by role), as sentences
@@ -120,15 +120,6 @@ export function sentences(ed: EditorState) {
   });
 }
 
-/**
- * Other automation on a home's document (entryAutomations) that isn't a step of using the item: auras, combat, rests.
- * A macro run during a use is drawn in each activity's card instead (an item without activities keeps it here).
- */
-/**
- * The item by how each behaviour starts (lib/entries/behaviour.ts): uses with what is added at their steps and the
- * activities they launch nested in them, reactions, triggers, roll bonuses, effects. Each row is its home's own
- * sentence (its chips edit it as ever), placed by the model. Undefined for a document that isn't an item's.
- */
 /** The sentence view's rows, built once: the item placed by its behaviour model, or (no item) each home's list */
 export function viewContext(ed: EditorState) {
   if (ed.view !== "sentence") return { sentences: undefined, behaviour: undefined };
@@ -142,6 +133,11 @@ export type LaunchContext = { lead: string, name: string, note: string, block?: 
 export type RowContext = ReturnType<typeof sentences>[number]["sentences"][number] & { rowKind: string, replaces: boolean, launches: LaunchContext[], mark?: string };
 export type BlockContext = Record<string, unknown> & { rows: RowContext[], launches: LaunchContext[], mark?: string, changed?: { text: string }[], card?: Record<string, unknown> & { stepsBefore?: RowContext[], stepsAfter?: RowContext[] } };
 
+/**
+ * The item by how each behaviour starts (lib/entries/behaviour.ts): uses with what is added at their steps and the
+ * activities they launch nested in them, reactions, triggers, roll bonuses, effects. Each row is its home's own
+ * sentence, placed by the model. Undefined for a document that isn't an item's.
+ */
 export function behaviourContext(ed: EditorState, homes: ReturnType<typeof sentences>) {
   const root = ed.root;
   // An effect that is no item's (on an actor): drawn as an item of that one effect, so it reads as any effect does
@@ -459,6 +455,10 @@ export function resourcesLine(ed: EditorState): string | undefined {
   return parts.length ? parts.join(" · ") : undefined;
 }
 
+/**
+ * Other automation on a home's document (entryAutomations) that isn't a step of using the item: auras, combat, rests.
+ * A macro run during a use is drawn in each activity's card instead (an item without activities keeps it here).
+ */
 export function automations(ed: EditorState, h: Home) {
   const hasCards = ed.homes.some(home => home.card);
   return automationNotes(h.document)
@@ -480,8 +480,8 @@ export function cardMacros(ed: EditorState, h: Home) {
 }
 
 /**
- * M32d step 3: an effect's OverTime and ActivityOverTime changes as the entries midi reads them as (read only: their
- * values are worked out against the bearer as they are read, so a saved copy would fix them; conversion is M24's)
+ * An effect's OverTime and ActivityOverTime changes as the entries midi reads them as. Read only: their values are
+ * worked out against the bearer as they are read, so a saved copy would fix them.
  */
 export function overtimeShown(ed: EditorState): string | undefined {
   const effect = ed.document instanceof ActiveEffect ? ed.document as ActiveEffect.Implementation : undefined;

@@ -1,10 +1,10 @@
 import type { BonusCost } from "./rules.js";
 
 /*
- * M15 stage 3b: one bonus session per roll, across its phases (preRoll, preResult, postResult): what was spent (a later
- * bonus must still fit), the service bonuses applied (not offered again), and what the roller was offered and didn't
- * take (not asked again). A bonus that first appears in a later phase (a flag's `.fail.` value after a miss) is still
- * offered. Flags are governed by their counts, as before. Kept in memory for the use's life.
+ * One bonus session per roll, across its phases (preRoll, preResult, postResult): what was spent (a later bonus must
+ * still fit), the service bonuses applied (not offered again), and what was offered and not taken (not asked again).
+ * A bonus first appearing in a later phase (a flag's `.fail.` value after a miss) is still offered. Flags are governed
+ * by their counts. Kept in memory for the use's life.
  */
 
 export interface BonusSession {

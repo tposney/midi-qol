@@ -3,12 +3,6 @@ import { Workflow } from "../Workflow.js";
 import { TargetConfirmationOptions } from "../apps/TargetConfirmation.js";
 import { MidiOptions } from "../utils.js";
 import Token = foundry.canvas.placeables.Token;
-/**
- * Determines if the enforceSingleWeaponTarget setting should apply to this activity.
- * Returns false for emanation/AoE activities that naturally target multiple creatures.
- * @param activity The activity to check
- * @returns true if single target should be enforced
- */
 export declare function attachTokenOptions(selected: string): {
     value: string;
     label: string;
@@ -19,6 +13,7 @@ export declare function templateOriginOptions(selected: string): {
     label: string;
     selected: boolean;
 }[];
+/** Whether the enforceSingleWeaponTarget setting applies to the activity: never to an area, emanation or explicit count. */
 export declare function shouldEnforceSingleTarget(activity: Activity): boolean;
 export declare function removeFlanking(actor: Actor.Implementation): Promise<void>;
 export declare function setDamageRollMinTerms(rolls?: Roll[]): void;
@@ -30,13 +25,9 @@ export declare function doActivityReactions(activity: Activity, workflow: Workfl
 export declare function preActivityConsumptionHook(activity: Activity, usageConfig: ActivityUseConfiguration, messageConfig: RollMessageConfig): boolean;
 export declare function activityConsumptionHook(activity: Activity, usageConfig: ActivityUseConfiguration, messageConfig: RollMessageConfig, updates: unknown): boolean;
 /**
- * Check if an activity's target count is a formula (not a plain number or blank).
- * By the time this runs, prepareFinalData has already evaluated the formula to a number,
- * so we check the raw _source data for the original formula string.
- * If activity.target.override is true, the formula lives on the activity;
- * otherwise it's inherited from the item via _setOverride.
- * A formula-based count means the target count may change with scaling or other roll data,
- * so target confirmation should be deferred until after the consumption dialog.
+ * Whether an activity's target count is a formula (not a plain number or blank), so target confirmation waits until
+ * after the consumption dialog. Read from `_source` (the activity's when `target.override`, else the item's):
+ * prepareFinalData has already evaluated the formula.
  */
 export declare function activityHasScaledTargetCount(activity: Activity): boolean;
 export declare function requiresTargetConfirmation(activity: Activity, options: MidiOptions): boolean;
@@ -52,11 +43,9 @@ export declare function isAoETargetable(targetToken: TokenOrDocument, options?: 
     autoTarget?: string;
 }): boolean;
 /**
- * midi's flags for an activity template region — the marker `isTemplateRegion` tests, the caster
- * token and, when `constrainTemplatePlacement` is on, the range limit `preCreateRegion` enforces.
- *
- * Shared so a region placed interactively (via `dnd5e.createMeasuredTemplate`) and one placed
- * programmatically (via `createActivityTemplateRegions`) carry the same flags.
+ * midi's flags for an activity template region: the marker `isTemplateRegion` tests, the caster token and, with
+ * `constrainTemplatePlacement`, the range limit `preCreateRegion` enforces. The same for a region placed interactively
+ * (`dnd5e.createMeasuredTemplate`) or by `createActivityTemplateRegions`.
  */
 export declare function midiTemplateFlags(activity: any): Record<string, unknown>;
 type Band = {
@@ -131,16 +120,10 @@ export declare function withinAreaReach(region: RegionDocument.Implementation, t
  */
 export declare function isTemplateRegion(region: unknown): boolean;
 /**
- * Create template Regions for an activity at known positions, without the placement UI.
- *
- * dnd5e's `TemplatePlacement.fromActivity` bundles the interactive placement with the region
- * creation, so there is no system API for "put this activity's template here" — which is what a
- * TrapWorkflow and midi's auto-placed templates need. The region data mirrors what
- * `TemplatePlacement.fromActivity` builds, so a template placed this way is indistinguishable from
- * one the player positioned by hand.
- *
- * Sizes go through dnd5e's own `convertLength`, from the activity's units to the scene's, then to
- * pixels. The deprecated `AbilityTemplate` path skipped that conversion.
+ * Creates template Regions for an activity at known positions, without the placement UI (TrapWorkflow, auto-placed
+ * templates): dnd5e's `TemplatePlacement.fromActivity` only places interactively. The region data mirrors what
+ * fromActivity builds, so the result is indistinguishable from a hand-placed one. Sizes go through dnd5e's
+ * `convertLength`, from the activity's units to the scene's, then to pixels.
  */
 export declare function createActivityTemplateRegions(activity: any, placements: {
     x: number;
@@ -155,16 +138,11 @@ export declare function selectTargetsFromTemplates(templates: (foundry.canvas.pl
  */
 export declare function computeActivityTemplateTargets(activity: Activity | undefined, templates: Parameters<typeof computeTargetsFromTemplates>[0]): Token.Implementation[] | undefined;
 /**
- * Returns tokens inside a template without modifying game.user.targets.
- * Accepts a MeasuredTemplate placeable, a MeasuredTemplateDocument, a RegionDocument, or a UUID string.
- * In v14, MeasuredTemplates are backed by Regions — when no placeable is available,
- * falls back to Region-based targeting via testPoint().
- * Handles WalledTemplates, VolumetricTemplates, and standard template targeting.
- * Note: When VolumetricTemplates is active, game.user.targets may be modified as a
- * side effect of computeRegion3d — the returned array is still the authoritative result.
+ * The tokens inside a template (a MeasuredTemplate placeable or document, a RegionDocument, or a UUID), without
+ * setting game.user.targets; Region-based (testPoint) when there is no placeable. Handles WalledTemplates and
+ * VolumetricTemplates; the latter's computeRegion3d may change game.user.targets, but the returned array is the result.
  */
 export declare function computeTargetsFromTemplate(template: foundry.canvas.placeables.MeasuredTemplate.Implementation | MeasuredTemplateDocument | RegionDocument.Implementation | string, selfTokenRef?: TokenOrDocument | string | null | undefined, ignoreSelf?: boolean, AoETargetType?: string, autoTarget?: string): Token.Implementation[];
-/** LOS from the region's shape origin to a token - lvt does no wall checking on v14. */
 /**
  * The point a Region's area spreads from, for wall and cover checks. Not every shape has x/y: an emanation keeps
  * its position on its base token (dnd5e 6's self-centred areas), a polygon in its points; reading them as 0 measured
@@ -175,9 +153,6 @@ export declare function regionShapeOrigin(regionDoc: RegionDocument.Implementati
     y: number;
 } | undefined;
 export declare function computeTargetsFromTemplates(templates: (foundry.canvas.placeables.MeasuredTemplate.Implementation | MeasuredTemplateDocument | RegionDocument.Implementation | string)[], selfTokenRef?: TokenOrDocument | string | null | undefined, ignoreSelf?: boolean, AoETargetType?: string, autoTarget?: string): Token.Implementation[];
-/**
- * Get currently selected tokens in the scene or user's character's tokens.
- * @returns {Token5e[]}
- */
+/** The selected tokens in the scene, else the user's character's tokens. */
 export declare function getSceneTargets(): Token.Implementation[];
 export {};

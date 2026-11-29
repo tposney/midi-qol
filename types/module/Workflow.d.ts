@@ -63,7 +63,7 @@ export type WorkflowOutcome = "ok" | "allMissed" | "invalid" | "split" | "manual
 /** `value` with only what survives JSON (primitives, arrays and plain objects of them); undefined if nothing does */
 /** Plain data only (primitives, arrays of them, plain objects): class instances (an Event, a module's session object) are left out */
 export declare function jsonSafe(value: unknown): unknown;
-/** A step a use ran (M25: its trace) */
+/** A step a use ran (its trace) */
 export interface TraceStep {
     step: string;
     /** The step it went on to (midi-qol.Suspend while it waits) */
@@ -78,7 +78,6 @@ export interface TraceStep {
         layer: string;
     }[];
 }
-/** A reason shown on the attack roll: a bonus part (value) or the source of advantage. */
 /** A reason the attack roll shows: flanking, a target-granted bonus, or a roll bonus added to the formula (rollBonuses preRoll) */
 export interface AttackModifier {
     kind: "flanking" | "flanked" | "granted" | "bonus";
@@ -97,8 +96,7 @@ export interface WorkflowStepHost {
     fileFinished(): void;
 }
 export declare function workflowStepHost(workflow: Workflow): WorkflowStepHost;
-/** M29: a redirection of the use (lib/entries/redirection.ts) */
-/** M20: a use held for the GM at a hold point (lib/holds.ts) */
+/** A use held for the GM at a hold point (lib/holds.ts) */
 export interface UseHold {
     /** "attack" | "saves" | "damage" | "effects" */
     point: string;
@@ -109,7 +107,7 @@ export interface UseHold {
     /** What the hold keeps (a deferred use: the concentration it holds) */
     data?: Record<string, unknown>;
 }
-/** M20: the GM's change to one target's outcome at a hold */
+/** The GM's change to one target's outcome at a hold */
 export interface GmTargetEdit {
     /** The target's TokenDocument uuid */
     uuid: string;
@@ -120,13 +118,14 @@ export interface GmTargetEdit {
     amount?: number;
 }
 /**
- * M20: the GM's changes to a use's outcome at a hold. A list per target, not an object keyed by uuid: a card update
+ * The GM's changes to a use's outcome at a hold. A list per target, not an object keyed by uuid: a card update
  * reads the dots in a key as a path
  */
 export interface GmEdits {
     critical?: boolean;
     targets?: GmTargetEdit[];
 }
+/** A redirection of the use (lib/entries/redirection.ts) */
 export interface UseRedirection {
     /** TokenDocument uuids: the target redirected, and the new one (none: dropped, or at a hit, missed) */
     from: string;
@@ -193,8 +192,8 @@ export declare class Workflow {
     };
     /**
      * This user's use of `activity` stopped for that roll, the most recent if several: a roll started without a use (a
-     * sheet button, a macro, another module) is its roll, as the card's button would make it (14.6.15/14.7.1; midi-next:
-     * the roll wraps, attack, damage and utility alike). Matched before the roll, so midi's advantage, bonuses, ammunition
+     * sheet button, a macro, another module) is its roll, as the card's button would make it (attack, damage and utility
+     * alike). Matched before the roll, so midi's advantage, bonuses, ammunition
      * and pre-roll macros apply. Not while a roll dialog is open for the actor: that roll is already under way.
      */
     static awaitingRoll(activity: {
@@ -263,7 +262,7 @@ export declare class Workflow {
     get ownsCard(): boolean;
     get useActiveDefence(): boolean;
     get actor(): Actor.Implementation;
-    /** @deprecated (M2): the same flag as `aborted`; the two used to be separate and read in different places */
+    /** @deprecated the same flag as `aborted` */
     get abort(): boolean;
     set abort(value: boolean | undefined);
     itemUseComplete: boolean | undefined;
@@ -298,27 +297,27 @@ export declare class Workflow {
     /** The use's templates (regions): replace the array to change it, a change in place isn't stored */
     get templateUuids(): string[];
     /**
-     * The use's choices (M28, lib/choices.ts) by id: those the Choices step stored, and dnd5e's own damage type pick
+     * The use's choices (lib/choices.ts) by id: those the Choices step stored, and dnd5e's own damage type pick
      * (`damageType`, read from the rolls) unless the activity declares a choice of that id
      */
     get choices(): Record<string, ChoiceValue>;
     setChoice(id: string, value: ChoiceValue): void;
-    /** M29: the use's redirections, in order: a target replaced by another (`to`), or dropped / missed (`to` absent) */
-    /** M20: where the use is held for the GM (lib/holds.ts), stored on its card; undefined when it isn't */
+    /** Where the use is held for the GM (lib/holds.ts), stored on its card; undefined when it isn't */
     get hold(): UseHold | undefined;
     set hold(hold: UseHold | undefined);
-    /** M20: the hold points released (the hold step, run again, goes on) */
+    /** The hold points released (the hold step, run again, goes on) */
     get holdsReleased(): readonly string[];
     releaseHoldPoint(point: string): void;
-    /** M20: the GM's changes to the outcome (lib/holds.ts) */
+    /** The GM's changes to the outcome (lib/holds.ts) */
     get gmEdits(): GmEdits;
     set gmEdits(edits: GmEdits);
+    /** The use's redirections, in order: a target replaced by another (`to`), or dropped / missed (`to` absent) */
     get redirections(): readonly UseRedirection[];
-    /** M29: `from` is replaced by `to` in the use (dropped from it when absent), and the change recorded */
+    /** `from` is replaced by `to` in the use (dropped from it when absent), and the change recorded */
     redirect(from: TokenDocument.Implementation, to: TokenDocument.Implementation | undefined, record: Omit<UseRedirection, "from" | "to">): void;
-    /** M29: a redirection recorded without changing the targets (a hit turned into a miss: Mirror Image's duplicate) */
+    /** A redirection recorded without changing the targets (a hit turned into a miss: Mirror Image's duplicate) */
     noteRedirection(record: UseRedirection): void;
-    /** Snapshot tags fixed at the use's resolution (M26, lib/tags.ts) */
+    /** Snapshot tags fixed at the use's resolution (lib/tags.ts) */
     get tagSnapshots(): readonly TagSnapshot[];
     recordTagSnapshot(snapshot: TagSnapshot): void;
     set templateUuids(templateUuids: string[]);
@@ -587,7 +586,7 @@ export declare class Workflow {
     set advantageSaves(advantageSaves: Set<TokenOrDocument> | undefined);
     get disadvantageSaves(): TokenDocumentSet;
     set disadvantageSaves(disadvantageSaves: Set<TokenOrDocument> | undefined);
-    /** The saves this use waits for, by token uuid (M5b: the saveRequests providers' and the chat card's answers) */
+    /** The saves this use waits for, by token uuid (the saveRequests providers' and the chat card's answers) */
     pendingSaves: PendingSaves;
     get onUseMacros(): OnUseMacros | undefined;
     set onUseMacros(onUseMacros: OnUseMacros | undefined);
@@ -691,14 +690,14 @@ export declare class Workflow {
     macroPass: string | undefined;
     tag: string | undefined;
     activeDefenceDC: number | undefined;
-    /** What midi's damage calculation actually applied, per target uuid. Set by `processDamageRoll`. */
     /** What the damage calculation applied that the card shows, by token uuid (set once it has run) */
     midiTargetDetail: Record<string, {
         uncannyDodge?: unknown;
         uncannyDodgeIcon?: unknown;
     }> | undefined;
-    /** Each target's damage entries, one per damage list (other damage may have its own), by token uuid (processDamageRoll); not stored */
+    /** Per-target SaveDetails for attribution tracking */
     targetSaveDetails: Record<string, SaveDetails> | undefined;
+    /** Save rolls by target uuid, from targetSaveDetails */
     get tokenSaves(): Record<string, Roll> | undefined;
     /** A target's save roll (a Token, TokenDocument or token uuid); undefined until it has rolled */
     saveRoll(token: TokenOrDocument | string): Roll | undefined;
@@ -711,9 +710,9 @@ export declare class Workflow {
     attackMode: string | undefined;
     itemUsesReaction: boolean | undefined;
     itemUsesBonusAction: boolean | undefined;
-    /** The bonus action and reaction checks, deferred until after dnd5e's usage dialog (useChecks.economyChecks) */
     /** The use options offered and paid (services/useOptions) */
     useOptions: import("./services/useOptions/registry.js").UseOptionsState | undefined;
+    /** The bonus action and reaction checks, deferred until after dnd5e's usage dialog (useChecks.economyChecks) */
     deferredEconomy: {
         options: import("./activities/useChecks.js").EconomyCheckOptions;
         usage: import("../globals.js").ActivityUseConfiguration;
@@ -756,7 +755,7 @@ export declare class Workflow {
     nameForState(state: WorkflowState | string): string;
     /** Wake a suspended workflow; without an event it re-runs the state it waits in */
     resume(event?: WorkflowEvent): Promise<void | ChatMessage<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType | "midi-qol.damage" | "midi-qol.note"> | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.Any>;
-    /** A step is awaiting a roll it started (M2 stage 5): the roll's resume is the step's answer */
+    /** A step is awaiting a roll it started: the roll's resume is the step's answer */
     get inStepRoll(): boolean;
     /**
      * Start a roll and wait for it inside the step (an auto roll). The roll's resume(event) answers the step instead of
@@ -770,7 +769,7 @@ export declare class Workflow {
     unSuspend(context?: WorkflowContext): Promise<void | ChatMessage<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType | "midi-qol.damage" | "midi-qol.note"> | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.Any>;
     processPlacedTemplates(templates: (MeasuredTemplateDocument | RegionDocument)[], activity?: Activity): Promise<boolean>;
     /**
-     * A person drives this use, so its template's targets are shown as the player's (user-targets plan stage 2). Not a
+     * A person drives this use, so its template's targets are shown as the player's. Not a
      * use given its targets, one started by completeActivityUse or attack per target (a sequence), a trap or over-time.
      */
     get showsTargetsToUser(): boolean;
@@ -790,7 +789,7 @@ export declare class Workflow {
      * (`workflowOptions.steps`), worked out when it first runs a step and stored on the card for a rebuild.
      */
     get assembledSteps(): AssembledSteps;
-    /** The steps this use ran, in order (M25: lib/useTrace.ts builds the whole trace from it and the outcome) */
+    /** The steps this use ran, in order (lib/useTrace.ts builds the whole trace from it and the outcome) */
     get trace(): readonly TraceStep[];
     /**
      * An inline step (a reaction trigger: steps.ts `inline`): `own` is what it does; the use's changes apply. Inserted
@@ -815,7 +814,7 @@ export declare class Workflow {
     ensureRollWait(kind: "attack" | "damage" | "utility"): boolean;
     /** The roll is made, or no longer expected: the wait is no longer shown. The use itself is unchanged. */
     endRollWait(): void;
-    /** Ends the roll waits of uses left unrolled: a deleted card, another use by the actor (not a turn change: user, 2026-11-19). */
+    /** Ends the roll waits of uses left unrolled: a deleted card, another use by the actor (not a turn change). */
     static endRollWaits(matches?: (workflow: Workflow) => boolean): void;
     /**
      * On the client running it: the use was undone while still running or waiting (a roll not made, a save not rolled).
@@ -852,7 +851,7 @@ export declare class Workflow {
     get healingAdjustedOtherDamageTotal(): number | undefined;
     get saveTargetsDisplayed(): boolean | undefined;
     get allOtherEffectTargets(): TokenDocumentSet | undefined;
-    /** The ammunition as it was when its last piece was spent and deleted (on the card); cards before 14.6.9 kept a flag */
+    /** The ammunition as it was when its last piece was spent and deleted (on the card); older cards' flag is still read */
     get spentAmmunitionData(): Item.CreateData | undefined;
     set spentAmmunitionData(data: Item.CreateData | undefined);
     /** What the other activity's use consumed, false when declined or skipped, undefined until settled (on the card) */
@@ -977,11 +976,11 @@ export declare class Workflow {
             whisper: boolean;
             workflowOptions: InexactPartial<{
                 advantage: boolean;
-                /** A preview (MidiQOL.preview, M16): the rules are asked as for a use that has not started; nothing rolls or writes */
+                /** A preview (MidiQOL.preview): the rules are asked as for a use that has not started; nothing rolls or writes */
                 preview: boolean;
-                /** Every die the use rolls shows this face (M25: tests, examples): "min", "average", "max" or a position 0–1 in the die's range */
+                /** Every die the use rolls shows this face (tests, examples): "min", "average", "max" or a position 0–1 in the die's range */
                 fixedDice: FixedDice;
-                /** The activity's choices (M28), by id: not asked */
+                /** The activity's choices, by id: not asked */
                 choices: Record<string, ChoiceValue>;
                 /** A chain of triggered uses so far (Trigger Activity with a chain limit: Chromatic Orb's leaps) */
                 chain: import("./lib/chain.js").ChainState;
@@ -989,21 +988,15 @@ export declare class Workflow {
                 damageTypeChoice: string;
                 /** The targets were chosen by an area (a region's rule): the activity's own target count and range don't apply */
                 areaTargets: boolean;
-                /** M18: the use's presentation override ("none": no cues presented) */
+                /** The use's presentation override ("none": no cues presented) */
                 presentation: "none" | import("./lib/cues.js").Cue["presentation"];
                 allowIncapacitated: boolean;
                 /**
-                 * Caller-supplied control over per-target attack splitting: true forces it on, false off,
-                 * absent falls through to the activity flag and the world setting. The pre-13 item-based
-                 * implementation passed false into each iteration of its own loop to stop it re-splitting.
-                 * Nothing has written it since that implementation was replaced (68664c1f, 2024-11-10), so
-                 * the sole remaining read — activityHelpers.requiresTargetConfirmation — is vestigial.
+                 * Per-target attack splitting: true forces it on, false off; absent, the activity flag and the world setting decide.
+                 * Nothing sets it; only activityHelpers.requiresTargetConfirmation reads it.
                  */
                 attackPerTarget: boolean;
-                /**
-                 * Status, not control: this invocation is one iteration of a per-target attack roll. Set by
-                 * AttackActivity via setProperty. Distinct from attackPerTarget above, which is an input.
-                 */
+                /** Status, not control: this use is one iteration of a per-target attack (set by AttackActivity) */
                 rollAttackPerTarget: boolean;
                 /** One target's use of an attack per target: its index among `count`, and the ammunition the first chose. */
                 attackSplit: {
@@ -1188,13 +1181,7 @@ export declare class Workflow {
      * Resolve a world or compendium macro.
      */
     private resolveWorldMacro;
-    /**
-     * Create a Macro instance from macro data and execute it with the given scope.
-     * @param resolved - The resolved macro specification
-     * @param workflowContext - Workflow context data passed to macro as args[0] and midiData
-     * @param options - Call options
-     * @param rolledItem - The item that was rolled to trigger this macro
-     */
+    /** Execute a resolved macro; `workflowContext` is its args[0] and midiData */
     private executeMacroWithScope;
     /**
      * Create a Macro document from resolved macro data.
@@ -1227,20 +1214,11 @@ export declare class Workflow {
      */
     buildMidiTargetDescriptors(targets: TokenDocument.Implementation[]): CombinedTargetDescriptor[];
     get chatRolls(): Roll[];
-    /**
-     * Gets an auto-roll for a friendly target if applicable
-     * @param saveDetails The save details object with isFriendly flag
-     * @returns A promise that resolves to a roll if the target should auto-pass/fail, null otherwise
-     */
+    /** A friendly target's automatic pass or fail roll, null when it rolls normally */
     protected getFriendlyTargetRoll(saveDetails: {
         isFriendly: boolean;
     }): Promise<Roll> | null;
-    /**
-     * Gets the portrait image for a target token
-     * Handles player portrait preference and video thumbnail generation
-     * @param target The target token
-     * @returns Promise resolving to the image URL string
-     */
+    /** A target's portrait image (player portrait preference, video thumbnails) */
     protected getTargetPortraitImage(target: TokenOrDocument): Promise<string>;
     /**
      * Sculpt Spells and Careful Spell (2024): an area use's creatures targeted before casting are the caster's choice.
@@ -1248,14 +1226,8 @@ export declare class Workflow {
      */
     protected checkSculptOrCarefulSpells(target: TokenOrDocument): boolean;
     /**
-     * Applies concentration save bonus if applicable
-     * Only applies when item has isConcentrationCheck flag and target has concentrationSaveBonus
-     * @param target The target token
-     * @param saveRoll The original save roll
-     * @param resultDC The save DC
-     * @param isCritical Whether the roll was a critical
-     * @param isFumble Whether the roll was a fumble
-     * @returns Updated roll info or null if no bonus applies
+     * The save with the target's concentrationSaveBonus added, for an item flagged isConcentrationCheck; null when no
+     * bonus applies
      */
     protected applyConcentrationSaveBonus(target: TokenOrDocument, saveRoll: Roll, resultDC: number, isCritical: boolean, isFumble: boolean): Promise<{
         saveRoll: Roll;
@@ -1263,22 +1235,11 @@ export declare class Workflow {
         saved: boolean;
     } | null>;
     /**
-     * Builds and stores save display entry for a target
-     * Handles advantage/disadvantage display, cover bonus, and roll rendering
-     * @param target The target token
-     * @param saveRoll The save roll result
-     * @param saved Whether the target saved
-     * @param rollDC The save DC (or undefined if no DC)
-     * @param coverSaveBonus Computed cover bonus (for label when no cover status); total cover displays as ∞
+     * Build and store a target's save display entry (advantage, cover, roll HTML). `coverSaveBonus` is the module cover
+     * above status cover; total cover shows as ∞.
      */
     protected buildSaveDisplayEntry(target: TokenOrDocument, saveRoll: Roll, saved: boolean, rollDC: number | undefined, coverSaveBonus?: number): Promise<void>;
-    /**
-     * Determines roll settings for a target's save roll
-     * @param target The target token
-     * @param flagRollType The roll type for module settings (save/check/skill/tool)
-     * @param simulate Whether this is a simulation (disables prompts and modules)
-     * @returns Object with player, roll settings, and module flags
-     */
+    /** Who rolls a target's save and how; `simulate` turns off prompts and roll modules */
     protected determineTargetRollSettings(target: TokenOrDocument, flagRollType: string | undefined, simulate: boolean): {
         player: User | undefined;
         promptPlayer: boolean;
@@ -1290,39 +1251,22 @@ export declare class Workflow {
         playerChat: boolean;
     };
     /**
-     * Calculates the cover save bonus for a DEX save target.
-     * dnd5e already bakes the status cover bonus into the DEX save via prepareAbilities(),
-     * so this returns only the delta above status cover from module-computed cover.
-     * @param target The target token
-     * @param template The measured template (for area effects)
-     * @param rollAbility The ability being used for the save
-     * @returns The extra cover bonus to add to the save (above what dnd5e already includes)
+     * The extra cover bonus to a DEX save: dnd5e already adds status cover (prepareAbilities), so only module cover
+     * above it.
      */
     protected calculateCoverSaveBonus(target: TokenOrDocument, template: foundry.canvas.placeables.MeasuredTemplate.Implementation | undefined | null, rollAbility: string | undefined | null, templateCoverOrigin?: {
         x: number;
         y: number;
         elevation?: number;
     }): Promise<number>;
-    /**
-     * Determines if a save roll is a critical success (natural 20) or fumble (natural 1)
-     * @param saveRoll The save roll to check
-     * @param fallbackTotal Fallback total if dice results can't be read
-     * @returns Object with isCritical and isFumble booleans
-     */
+    /** Whether a save roll is a critical or a fumble; `fallbackTotal` when its dice can't be read */
     protected determineCriticalOrFumble(saveRoll: Roll | undefined, fallbackTotal: number): {
         isCritical: boolean;
         isFumble: boolean;
     };
-    /**
-     * Updates the advantageSaves and disadvantageSaves sets based on the roll result
-     * @param target The target token
-     * @param result The roll result array
-     */
+    /** advantageSaves and disadvantageSaves from the target's roll */
     protected updateAdvantageTrackingFromRoll(target: TokenOrDocument, result: Roll[]): void;
-    /**
-     * Determines the roll type, action, and related properties based on the save activity
-     * @returns Object containing rollAction, rollType, rollAbilities, rollSkills, rollTools, and flagRollType
-     */
+    /** The save activity's roll type, roll method and its abilities, skills or tools */
     protected determineRollTypeAndAction(): {
         rollAction: ((config?: AnyObject, dialog?: AnyObject, message?: AnyObject) => Promise<Roll[] | null>) | undefined;
         rollType: string | undefined;
@@ -1331,33 +1275,19 @@ export declare class Workflow {
         rollTools: string[];
         flagRollType: string | undefined;
     };
-    /**
-     * Build a Monks Token Bar save request for a target
-     */
+    /** A Monk's TokenBar save request for a target */
     buildMonksTokenBarRequest(target: TokenOrDocument, saveDetails: AnyMutableObject): MonksTokenBarRequest;
-    /**
-     * Build a Flash Rolls 5e save request for a target
-     */
+    /** A Flash Rolls 5e save request for a target (dispatchFlashRollsSaves joins them into one requestRoll) */
     buildFlashRollsRequest(target: TokenOrDocument, saveDetails: AnyMutableObject): FlashRollsRequest;
-    /**
-     * Build an Epic Rolls 5e save request for a target
-     */
+    /** An Epic Rolls 5e save request for a target */
     buildEpicRollsRequest(target: TokenOrDocument, saveDetails: AnyMutableObject): EpicRollsRequest;
-    /**
-     * Dispatch save requests to Monks Token Bar
-     */
+    /** Send save requests to Monk's TokenBar */
     dispatchMonksTokenBarSaves(monkRequestsPlayer: MonksTokenBarRequest[], monkRequestsGM: MonksTokenBarRequest[], rollType: string, rollAbilities: string[], rollSkills: string[], rollDC: number | undefined, whisper: boolean): void;
-    /**
-     * Dispatch save requests to Flash Rolls 5e
-     */
+    /** Send save requests to Flash Rolls 5e */
     dispatchFlashRollsSaves(flashRequestsPlayer: FlashRollsRequest[], flashRequestsGM: FlashRollsRequest[], rollType: string, rollAbilities: string[], rollSkills: string[], rollTools: string[], rollDC: number | undefined): void;
-    /**
-     * Dispatch save requests to Epic Rolls 5e
-     */
+    /** Send save requests to Epic Rolls 5e */
     dispatchEpicRollsSaves(rerRequestsPlayer: EpicRollsRequest[], rerRequestsGM: EpicRollsRequest[], rollType: string, rollDC: number | undefined): void;
-    /**
-     * Create a player chat save request with timeout handling
-     */
+    /** A player's chat save request, taken over when Player save timeout runs out */
     createPlayerChatSaveRequest(target: TokenOrDocument, player: User, saveDetails: AnyMutableObject, rollType: string, rollAbilities: string[], rollSkills: string[], rollTools: string[], rollDC: number | undefined, showRoll: boolean, GMprompt: string, isMagicSave: boolean, rollAction: Function): {
         promise: Promise<Roll[] | Roll | null>;
         requestCard: Promise<ChatMessage | undefined> | undefined;
@@ -1366,9 +1296,7 @@ export declare class Workflow {
     defaultSaveMessageMode(): string;
     /** The message mode of a player's own save roll: the activity's own, else by Player roll saves */
     playerSaveMessageMode(): string;
-    /**
-     * Create a standard socketlib save roll
-     */
+    /** A save rolled by its owner, a GM or this user */
     createStandardSaveRoll(target: TokenOrDocument, saveDetails: SaveDetails, whisper: boolean, showRoll: boolean, showRollDialog: boolean, simulate: boolean): Promise<Roll[] | Roll | null>;
     /** A player's save that wasn't asked through the request core goes on the player list, with the GM's choices (the GM answers for them) */
     withSavePlayerWait(options: SaveRequest, queued: SaveRequestEntry): Promise<Roll[] | Roll | null> | null;
@@ -1379,25 +1307,20 @@ export declare class Workflow {
      */
     gmSaveChoices(saveDetails: SaveDetails, player: User, showRoll: boolean): Record<"roll" | "advantage" | "disadvantage" | "gmRoll", WaitChoiceSpec<Roll[] | Roll | null>>;
     /**
-     * A player's save through the request core (M3 stage 5; rules: ~/Documents/midi-request-redesign-plan-2026-11-10.md).
-     * Their roll dialog shows this client's deadline (Player save timeout); confirming it claims the request, after which
+     * A player's save through the request core. Their roll dialog shows this client's deadline (Player save timeout); confirming it claims the request, after which
      * the roll is waited for. A GM answers from the player list. When the deadline passes the save is made without them,
      * non-interactively: here if this client owns the creature, else by a GM, shown as the player's roll would have
      * been; with no GM connected, here unattended (no prompts).
      */
     askPlayerSave(target: TokenOrDocument, player: User.Implementation, saveDetails: SaveDetails, rollInfo: QueueSaveRollOptions["rollInfo"], displayOptions: QueueSaveRollOptions["displayOptions"]): Promise<Roll[] | Roll | null>;
-    /**
-     * Process a single target's save result - determine if saved, apply bonuses, update tracking sets
-     */
+    /** One target's save result: whether it saved, its bonuses and reactions, the save sets */
     processTargetSaveResult(target: TokenOrDocument, result: Roll[], context: ProcessTargetSaveContext): Promise<void>;
-    /**
-     * Update the saves and failedSaves sets based on whether the target saved
-     */
+    /** Put the target in saves or failedSaves */
     updateSaveFailSets(target: TokenOrDocument, saved: boolean): void;
     /** The use provokes reactions (an item or the use can turn them off) */
     get provokesReactions(): boolean;
     /**
-     * M32a step 3: what a failed save's bonus part sends with its reactions, when it has fail bonuses on offer (fail flags
+     * What a failed save's bonus part sends with its reactions, when it has fail bonuses on offer (fail flags
      * or a rollBonuses contributor's after-failure bonus); none: the reactions alone
      */
     failedSaveBonusSpec(target: TokenOrDocument, result: Roll[], rollType: string, rollAbility: string, dc: number): Promise<{
@@ -1406,25 +1329,19 @@ export declare class Workflow {
         selector: string;
         dc: number;
     } | undefined>;
-    /**
-     * Apply fail bonuses (flags.midi-qol.save.fail) if the save failed
-     */
+    /** Offer a failed save's fail bonuses (flags.midi-qol.save.fail, rollBonuses contributors) */
     applyFailedSaveBonuses(target: TokenOrDocument, result: Roll[], saveRolls: Roll[], rollType: string, rollAbility: string): Promise<{
         saveRolls: Roll[];
         saveRollTotal: number;
     } | null>;
-    /**
-     * Compute module integration settings for save rolls (Monks TB, Flash Rolls, Epic Rolls)
-     */
+    /** Which roll modules (Monk's TokenBar, Flash Rolls, Epic Rolls) take players' saves */
     computeModuleIntegrationSettings(simulate: boolean, flagRollType: string): {
         flags: ModuleIntegrationFlags;
         requests: ModuleIntegrationRequests;
     };
     /**
-     * Build SaveDetails for a target, including magic resistance/vulnerability and advantage checks.
-     * When multiple choices are available (abilities, skills, or tools), pre-computes advantage
-     * for each option and stores results in saveDetails.advantageByChoice.
-     * A roll is always ONE type, so a single map suffices.
+     * A target's SaveDetails, with magic resistance and advantage. With several choices (abilities, skills or tools)
+     * each one's advantage is in advantageByChoice.
      */
     buildSaveDetailsForTarget(target: TokenOrDocument, context: {
         rollDC: number | undefined;
@@ -1436,9 +1353,7 @@ export declare class Workflow {
         isMagicSave: boolean;
         actorDisposition: number;
     }): Promise<SaveDetails>;
-    /**
-     * Normalize roll results to ensure they are all Roll[] arrays
-     */
+    /** Each result as a Roll[] */
     normalizeRollResults(results: (Roll | Roll[] | null)[], D20Roll: typeof Roll): Roll[][];
     /** Rolls the hit targets' saves: this.saves the ones that saved, this.failedSaves the rest */
     checkSaves(whisper?: boolean, simulate?: boolean): Promise<void>;
@@ -1464,7 +1379,7 @@ export declare class Workflow {
     processAttackRoll(): Promise<void>;
     private collectOptionalFlagSources;
     /**
-     * The damageContributions service's damage (M2 stage 8): each contribution rolled with the use's roll data; without
+     * The damageContributions service's damage: each contribution rolled with the use's roll data; without
      * targets it joins the bonus damage (every target hit), with targets it goes to those targets only
      * (addTargetedDamageBonus); each is its own damage message (createDamageMessages).
      */
@@ -1472,11 +1387,11 @@ export declare class Workflow {
     /** The damage rolls changed once their messages exist (a macro, a later bonus): the messages follow, once per change burst */
     syncDamageMessages(): void;
     /**
-     * M2 stage 8: the use's damage as dnd5e damage messages, one per contribution (the activity's, the other activity's or
-     * the ammunition's, bonus damage), origin the use card, so dnd5e and other modules find them
-     * (getAssociatedRolls("damage"), damage message readers). They are folded into the use card (an empty summary, the
-     * card shows the damage as before) and hidden in the log; with dnd5e's chat card summaries off none are made (they
-     * would show as cards beside midi's). A contribution changed later (a bonus after the saves) updates its message.
+     * The use's damage as dnd5e damage messages, one per contribution (the activity's, the other activity's or the
+     * ammunition's, bonus damage), origin the use card, so dnd5e and other modules find them
+     * (getAssociatedRolls("damage"), damage message readers). They are folded into the use card (an empty summary; the
+     * card shows the damage) and hidden in the log. A contribution changed later (a bonus after the saves) updates its
+     * message.
      */
     createDamageMessages(): Promise<void>;
     /** Start collecting the damage step's dice (the activity's, the other activity's, bonus damage) for one throw */
@@ -1486,11 +1401,11 @@ export declare class Workflow {
     /** The damage step's dice in one throw: one roll of all their terms (damage-type flavours kept for DSN's colours) */
     flushDamageThrow(): Promise<void>;
     /**
-     * rollBonuses decision 4: a use with saves offers contributors' damage bonuses once the saves are known (here, as
+     * A use with saves offers contributors' damage bonuses once the saves are known (here, as
      * the damage is calculated), so a bonus can depend on who saved; the damage is worked out again with the new roll.
      */
     offerDeferredDamageBonuses(): Promise<void>;
-    /** rollBonuses' damage bonuses for particular targets (stage 9), added to those targets' damage by midi's damageModifiers contributor */
+    /** rollBonuses' damage bonuses for particular targets, added to those targets' damage by midi's damageModifiers contributor */
     targetedDamageBonuses: {
         targets: string[];
         amount: number;
@@ -1504,10 +1419,10 @@ export declare class Workflow {
         label: string;
     }): void;
     /**
-     * rollBonuses' preRoll phase (stage 7): bonuses that add to the formula are collected before the roll and become
-     * parts of it (attackRollParts), so they show in the roll and dnd5e doubles their dice on a critical. M32b: optional
-     * ones too, chosen before the roll (the actor's standing choices, the rest asked of its owner in one prompt), as the
-     * damage adds are (M15 5d).
+     * rollBonuses' preRoll phase: bonuses that add to the formula are collected before the roll and become parts of it
+     * (attackRollParts), so they show in the roll and dnd5e doubles their dice on a critical. Optional ones are chosen
+     * before the roll too (the actor's standing choices, the rest asked of its owner in one prompt), as the damage adds
+     * are.
      */
     collectPreRollBonuses(kind: "attack", options?: {
         inDialog?: boolean;
@@ -1515,7 +1430,7 @@ export declare class Workflow {
     /** Those taken: parts of the damage roll (damageRollParts), settled after it */
     beforeDamageBonuses: OfferedBonus[];
     /**
-     * Damage choices before the damage roll (M15 5d; proposal 13b part 2): the damage adds the use's bonuses offer (not
+     * Damage choices before the damage roll: the damage adds the use's bonuses offer (not
      * those that react to the dice, `needsRoll`, nor targeted or several-type ones) are chosen now: automatic ones and
      * those the actor's standing choices apply, the rest asked of the actor's owner in one prompt. Each taken becomes a
      * part of the damage roll; the after-roll ask leaves them out. Optional flags stay after the roll.
@@ -1535,7 +1450,7 @@ export declare class Workflow {
     }[]): void;
     /** After the damage roll: the before-roll bonuses are recorded as used, their costs spent and their onChosen run */
     settleBeforeDamageBonuses(roll: Roll | undefined): Promise<void>;
-    /** Offered before the damage roll already (5d) */
+    /** Offered before the damage roll already */
     offeredBeforeDamage(id: string): boolean;
     /** After the roll: the preRoll bonuses it carries are recorded as used, their costs spent and their onChosen run. */
     settlePreRollBonuses(kind: "attack", roll: Roll): Promise<void>;
@@ -1668,11 +1583,11 @@ type WorkflowConstructorOptions = InexactPartial<{
 }>;
 export type WorkflowOptions = InexactPartial<{
     advantage: boolean;
-    /** A preview (MidiQOL.preview, M16): the rules are asked as for a use that has not started; nothing rolls or writes */
+    /** A preview (MidiQOL.preview): the rules are asked as for a use that has not started; nothing rolls or writes */
     preview: boolean;
-    /** Every die the use rolls shows this face (M25: tests, examples): "min", "average", "max" or a position 0–1 in the die's range */
+    /** Every die the use rolls shows this face (tests, examples): "min", "average", "max" or a position 0–1 in the die's range */
     fixedDice: FixedDice;
-    /** The activity's choices (M28), by id: not asked */
+    /** The activity's choices, by id: not asked */
     choices: Record<string, ChoiceValue>;
     /** A chain of triggered uses so far (Trigger Activity with a chain limit: Chromatic Orb's leaps) */
     chain: import("./lib/chain.js").ChainState;
@@ -1680,21 +1595,15 @@ export type WorkflowOptions = InexactPartial<{
     damageTypeChoice: string;
     /** The targets were chosen by an area (a region's rule): the activity's own target count and range don't apply */
     areaTargets: boolean;
-    /** M18: the use's presentation override ("none": no cues presented) */
+    /** The use's presentation override ("none": no cues presented) */
     presentation: "none" | import("./lib/cues.js").Cue["presentation"];
     allowIncapacitated: boolean;
     /**
-     * Caller-supplied control over per-target attack splitting: true forces it on, false off,
-     * absent falls through to the activity flag and the world setting. The pre-13 item-based
-     * implementation passed false into each iteration of its own loop to stop it re-splitting.
-     * Nothing has written it since that implementation was replaced (68664c1f, 2024-11-10), so
-     * the sole remaining read — activityHelpers.requiresTargetConfirmation — is vestigial.
+     * Per-target attack splitting: true forces it on, false off; absent, the activity flag and the world setting decide.
+     * Nothing sets it; only activityHelpers.requiresTargetConfirmation reads it.
      */
     attackPerTarget: boolean;
-    /**
-     * Status, not control: this invocation is one iteration of a per-target attack roll. Set by
-     * AttackActivity via setProperty. Distinct from attackPerTarget above, which is an input.
-     */
+    /** Status, not control: this use is one iteration of a per-target attack (set by AttackActivity) */
     rollAttackPerTarget: boolean;
     /** One target's use of an attack per target: its index among `count`, and the ammunition the first chose. */
     attackSplit: {
@@ -1903,7 +1812,7 @@ export interface AugmentedEvent extends Event {
 }
 /**
  * damageModifiers contributor "midi-qol.targetedBonuses": a use's damage bonuses chosen for particular targets
- * (rollBonuses stage 9), each added to its targets' damage only.
+ * (rollBonuses), each added to its targets' damage only.
  */
 export declare const targetedDamageBonusContributor: {
     stage: "bonus";

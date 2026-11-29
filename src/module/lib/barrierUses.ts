@@ -2,7 +2,7 @@ import { MODULE_ID } from "../../midi-qol.js";
 import type { Activity } from "../../globals.js";
 
 /*
- * A barrier to uses (region barriers plan, part 1 stage 4): a region whose barrier behaviour has `uses` stops uses
+ * A barrier to uses: a region whose barrier behaviour has `uses` stops uses
  * crossing its boundary. A use is stopped between a creature (or an area's origin) on one side and a target on the
  * other: `usesDirection` "both", "into" (from outside to inside) or "out" (from inside to outside). `uses`: "all", or
  * "harmful" (an attack, a save or damage: Shield of the Cavalier's Protective Field lets healing through).

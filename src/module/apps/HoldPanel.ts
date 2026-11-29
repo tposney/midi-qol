@@ -4,10 +4,8 @@ import { dropHold, heldUses, HOLD_POINTS, releaseHold, worldHoldPoints, type Hol
 import type { GmEdits, GmTargetEdit, UseHold } from "../Workflow.js";
 
 /*
- * M20: the GM's hold panel. The uses held for the GM (from their cards: the use may run on a player's client), each
- * with what the GM may change at its point (hit or miss and the critical; a save made or failed; the damage a target
- * takes) and Continue / Drop; above them, where uses are held: every use (the world's points) and the selected
- * tokens' creatures (their own). Opens when a use is held; MidiQOL.holds.open().
+ * The GM's hold panel: uses held for the GM, read from their cards since the use may run on a player's client, with
+ * what may change at that point and Continue / Drop; above them, the world's and the selected creatures' hold points.
  */
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;

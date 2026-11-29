@@ -7,11 +7,9 @@ import { checkIncapacitated } from "../../utils.js";
 import type { BonusCandidate, RollBonusQuery } from "../rollBonuses/service.js";
 
 /*
- * M21 stage 2: legendary creatures (plan ~/Documents/midi-next-M21-plan-2026-11-24.md). All from dnd5e's data: the
- * legendary and lair activation types, each activity's cost (activation.value, spent from resources.legact by dnd5e
- * when the activity is used), the creature's legendary action count and its resets (turn end, encounter start), its
- * lair (resources.lair: 2014 lair actions on its initiative count; 2024 creatures get a legendary action more, which
- * dnd5e adds).
+ * Legendary creatures, all from dnd5e's data: legendary and lair activation types, each activity's cost
+ * (activation.value, spent from resources.legact by dnd5e on use), the legendary action count and its resets, the lair
+ * (resources.lair: lair actions on its initiative count).
  * - Legendary actions: at the end of each other creature's turn the GM is offered, per legendary creature in the
  *   combat with uses left and able to act, its legendary activities it can pay for; one is used as an ordinary use.
  * - Lair actions: once a round, when the combat passes the creature's lair initiative (losing ties), the GM is offered
@@ -98,7 +96,7 @@ async function legendaryAtTurnEnd({ combat, combatant }: TurnEvent) {
     const choices = activitiesOfType(actor, ["legendary"]).filter(a => cost(a) <= left);
     const reason = i18n("midi-qol.Legendary.Reason").replace("{name}", ended).replace("{creature}", actor.name ?? "").replace("{left}", String(left));
     const chosen = await offer(actor, i18n("midi-qol.Legendary.Title").replace("{creature}", actor.name ?? ""), reason, choices);
-    // Chosen in the offer: used without dnd5e's usage dialog (its cost spent as dnd5e spends it)
+    // Without dnd5e's usage dialog; dnd5e still spends the cost
     if (chosen) await chosen.use({}, { configure: false });
   }
 }
@@ -120,7 +118,6 @@ async function offerLair(combat: Combat.Implementation, before: (initiative: num
     await closeOpen();
     const reason = i18n("midi-qol.Lair.Reason").replace("{creature}", actor.name ?? "").replace("{count}", String(count));
     const chosen = await offer(actor, i18n("midi-qol.Lair.Title").replace("{creature}", actor.name ?? ""), reason, choices);
-    // Chosen in the offer: used without dnd5e's usage dialog (its cost spent as dnd5e spends it)
     if (chosen) await chosen.use({}, { configure: false });
   }
 }
@@ -146,8 +143,7 @@ function legendaryResistance(query: RollBonusQuery): BonusCandidate[] | undefine
   const actor = query.actor;
   const legres = resources(actor).legres;
   if (!legres?.max || (legres.value ?? 0) <= 0) return undefined;
-  // An optional bonus already spending the creature's legendary resistances (midi's old sample, a module's or the
-  // GM's own flag counted against @resources.legres): not offered twice
+  // Not offered twice when an optional bonus already spends @resources.legres (an old sample, a module's flag)
   const optional = (actor.flags as { "midi-qol"?: { optional?: Record<string, unknown> } })["midi-qol"]?.optional ?? {};
   if (Object.values(optional).some(bonus => !!bonus && typeof bonus === "object" && String((bonus as { count?: unknown }).count ?? "").includes("legres"))) return undefined;
   const item = actor.items.find(i => (i.system as { identifier?: string }).identifier === "legendary-resistance");

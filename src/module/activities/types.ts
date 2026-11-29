@@ -16,7 +16,7 @@ import type { CardActionHandler } from "./cardActions.js";
 import type { SheetExtras } from "./activitySheets.js";
 
 /*
- * midi's dnd5e activity types (M14: were one file and one class per type): what each adds to dnd5e's own, in one table.
+ * midi's dnd5e activity types: what each adds to dnd5e's own, in one table.
  * Teleport and Transform, which carry features of their own, are teleport.ts and transform.ts.
  */
 
@@ -36,7 +36,7 @@ const TYPES: Record<string, TypeSetup> = {
       effect: { template: "modules/midi-qol/templates/activity/attack-effect.hbs", templates: ["modules/midi-qol/templates/activity/parts/attack-extras.hbs"] },
       context: attackSheetContext
     },
-    // The one sheet wrap (user, 2026-11-20): dnd5e builds the damage parts' type lists while drawing the effect part
+    // The one sheet wrap: dnd5e builds the damage parts' type lists while drawing the effect part
     setup: () => globalThis.libWrapper.register(MODULE_ID, "dnd5e.applications.activity.AttackSheet.prototype._prepareEffectContext", healingDamageTypes, "WRAPPER")
   },
   cast: { setup: () => setCastChecks(async (activity, usage, dialog, message) => !isMidiActivityType(activity) || castPreChecks(activity, usage, dialog, message)) },
@@ -100,7 +100,7 @@ export function setupActivityTypes() {
   onActivityTypeAdopted(type => TYPES[type]?.setup?.());
 }
 
-/** Attack's sheet data (was midi's Attack sheet's _prepareEffectContext) */
+/** Attack's sheet data */
 function attackSheetContext(app: ActivitySheetApp, context: AnyMutableObject) {
   const item = app.item;
   // @ts-expect-error no dnd5e-types
@@ -146,8 +146,7 @@ function cardRollAttack(this: Activity, event: PointerEvent, target: HTMLElement
     attackConfig.midiOptions.advantage = undefined;
     attackConfig.midiOptions.disadvantage = undefined;
     const activity = workflow.activityFor(this);
-    // Update targets if user has selected new ones; preserve existing targets otherwise
-    // (e.g. template-derived targets, programmatic targetsToUse, or no selection)
+    // The user's new targets, if any; otherwise the use's (from a template, targetsToUse) are kept
     const currentTargets = validTargetTokens(new Set(game.user?.targets));
     if (currentTargets.count > 0) workflow.setTargets(currentTargets);
     // @ts-expect-error
@@ -175,11 +174,10 @@ function cardRollAttackAdvantage(this: Activity, event: PointerEvent, target: HT
     const attackConfig: ActivityUseConfiguration = { workflow };
     attackConfig.midiOptions = workflow?.rollOptions ?? {};
     attackConfig.midiOptions.workflowOptions ??= workflow.workflowOptions ?? {};
-    // User explicitly chose advantage — set workflowOptions so checkAttackAdvantage processes it
+    // Through workflowOptions, so checkAttackAdvantage sees the user's choice
     attackConfig.midiOptions.workflowOptions.advantage = true;
     attackConfig.midiOptions.workflowOptions.disadvantage = false;
     const activity = workflow.activityFor(this);
-    // Update targets if user has selected new ones; preserve existing targets otherwise
     const currentTargets = validTargetTokens(new Set(game.user?.targets));
     if (currentTargets.count > 0) workflow.setTargets(currentTargets);
     //@ts-expect-error
@@ -207,11 +205,10 @@ function cardRollAttackDisadvantage(this: Activity, event: PointerEvent, target:
     const attackConfig: any = { workflow };
     attackConfig.midiOptions = workflow?.rollOptions ?? {};
     attackConfig.midiOptions.workflowOptions ??= workflow.workflowOptions ?? {};
-    // User explicitly chose disadvantage — set workflowOptions so checkAttackAdvantage processes it
+    // Through workflowOptions, so checkAttackAdvantage sees the user's choice
     attackConfig.midiOptions.workflowOptions.advantage = false;
     attackConfig.midiOptions.workflowOptions.disadvantage = true;
     const activity = workflow.activityFor(this);
-    // Update targets if user has selected new ones; preserve existing targets otherwise
     const currentTargets = validTargetTokens(new Set(game.user?.targets));
     if (currentTargets.count > 0) workflow.setTargets(currentTargets);
     //@ts-expect-error
@@ -244,8 +241,8 @@ function cardRollDamageCritical(this: Activity, event: PointerEvent, target: HTM
 }
 
 /**
- * midi's checks before a Cast activity hands its use to the spell (M14: were an override of Cast's `use`; run from
- * `dnd5e.preUseLinkedSpell` through the restart, useRelaunch.ts): the hooks, macros and reaction/bonus action
+ * midi's checks before a Cast activity hands its use to the spell (run from `dnd5e.preUseLinkedSpell` through the
+ * restart, useRelaunch.ts): the hooks, macros and reaction/bonus action
  * enforcement of the Cast activity itself, on a temporary workflow. The spell's own workflow then marks the reaction
  * or bonus action as used and skips checking them again. False: the use stops.
  */

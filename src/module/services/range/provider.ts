@@ -16,7 +16,6 @@ export function midiActivityRange(activityIn: Activity, tokenRef: TokenOrDocumen
     if (!canvas || !canvas.scene) return {
       result: "normal",
     }
-    // check that a range is specified at all
     if (!activity.range) return {
       result: "normal",
     };
@@ -30,8 +29,7 @@ export function midiActivityRange(activityIn: Activity, tokenRef: TokenOrDocumen
     }
 
     let actor = token.actor;
-    // look at undefined versus !
-    // Note: currently dnd5e can set value to an empty string instead of a number
+    // dnd5e can set value to an empty string instead of a number
     if (!(activity.range.value || activity.range.reach) && !activity.range.long && activity.range.units !== "touch") return {
       result: "normal",
       reason: "no range specified"
@@ -41,7 +39,7 @@ export function midiActivityRange(activityIn: Activity, tokenRef: TokenOrDocumen
       reason: "self attack",
       range: 0
     };
-    // skip non mwak/rwak/rsak/msak types that do not specify a target type
+    // Not an attack and no creature target type
     if (!allAttackTypes.includes(activity.actionType) && !["creature", "ally", "enemy"].includes(activity.target?.affects.type)) return {
       result: "normal",
       reason: "not an attack"
@@ -49,7 +47,7 @@ export function midiActivityRange(activityIn: Activity, tokenRef: TokenOrDocumen
 
     const attackType = activity.actionType;
     let { normal: range, long: longRange } = activityRanges(activity);
-    if (activity.actor?.system) { // TODO revisit when/if flags move to activities
+    if (activity.actor?.system) {
       let conditionData;
       let rangeBonus = activity.actor?.flags?.[MODULE_ID]?.range?.[attackType] ?? "0"
       rangeBonus = rangeBonus + " + " + (activity.actor?.flags?.[MODULE_ID]?.range?.all ?? "0");
@@ -109,7 +107,7 @@ export function midiActivityRange(activityIn: Activity, tokenRef: TokenOrDocumen
 
     for (let target of targets) {
       if (target === token) continue;
-      // check if target is burrowing
+      // A burrowing (or similar) target can't be targeted
       if (configSettings.optionalRules.wallsBlockRange !== 'none'
         && globalThis.MidiQOL.WallsBlockConditions.some(status => hasCondition(target.actor, status))) {
         return {
@@ -119,7 +117,6 @@ export function midiActivityRange(activityIn: Activity, tokenRef: TokenOrDocumen
           longRange
         }
       }
-      // check the range TODO riview total cover flag and activity as part of midi properties
       const ignoreTotalCover = activity.midiProperties?.ignoreFullCover;
 
       const coverOptions = {
@@ -144,7 +141,7 @@ export function midiActivityRange(activityIn: Activity, tokenRef: TokenOrDocumen
         longRange
       };
 
-      // Fudge factor is applied in getDistance - no additional adjustment needed here
+      // The fudge factor is already applied by the distance service
       const distance = Math.max(0, parseFloat(measured.distance.toFixed(isMetric ? 1 : 0)));
 
       const band = rangeBand(distance, range, longRange);
@@ -199,7 +196,7 @@ export function midiActivityRange(activityIn: Activity, tokenRef: TokenOrDocumen
   }
 
   const { result, reason, range, longRange } = checkRangeFunction(activityIn, attackingToken, targetsIn);
-  if (!canOverride) { // no overrides so just do the check
+  if (!canOverride) {
     if (result === "fail" && reason) {
       if (showWarning) ui.notifications?.warn(reason);
     }
@@ -207,8 +204,7 @@ export function midiActivityRange(activityIn: Activity, tokenRef: TokenOrDocumen
   }
 
   const ownedTokens = canvas.tokens.ownedTokens;
-  // Initial Check
-  // Now we loop through all owned tokens
+  // A range override: any owned token that may attack in its place
   let possibleAttackers = ownedTokens.filter(t => {
     let canOverride = t.actor?.flags?.[MODULE_ID]?.rangeOverride?.attack?.all || t.actor?.flags?.[MODULE_ID]?.rangeOverride?.attack?.[activityIn.actionType];
     if (typeof canOverride === "string") {
@@ -221,6 +217,6 @@ export function midiActivityRange(activityIn: Activity, tokenRef: TokenOrDocumen
 
   const successToken = possibleAttackers.find(attacker => checkRangeFunction(activityIn, attacker, targetsIn).result === "normal");
   if (successToken) return { result: "normal", attackingToken: successToken.document, range, longRange };
-  // TODO come back and fix this: const disToken = possibleAttackers.find(attacker => checkRangeFunction(itemIn, attacker, targetsIn).result === "dis");
+  // TODO: an override attacker at long range ("dis") is not considered
   return { result: "fail", attackingToken: attackingToken.document, range, longRange };
 }

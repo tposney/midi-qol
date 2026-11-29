@@ -13,8 +13,8 @@ import { HoldPanel } from "../apps/HoldPanel.js";
 import { dropDeferred, releaseDeferred } from "../lib/deferred.js";
 
 /*
- * midi's part of a use card: its data at creation (dnd5e's usage message hooks), the buttons shared by every activity type, and the confirm-before-damage step.
- * (M14: from MidiActivityMixin.ts, midi's activity class layer until then.)
+ * midi's part of a use card: its data at creation (dnd5e's usage message hooks), the buttons shared by every activity
+ * type, and the confirm-before-damage step.
  */
 
 export function setupUsageCard() {
@@ -32,9 +32,9 @@ export function setupUsageCard() {
     midiFollowUp: cardFollowUp,
     refundOtherActivity: cardRefundOtherActivity,
     consumeOtherActivity: cardConsumeOtherActivity,
-    // M20: a use held for the GM: the GM's hold panel
+    // A use held for the GM: the GM's hold panel
     midiReviewHold: () => { if (game.user?.isGM) HoldPanel.open(); },
-    // M22a: a readied use released at the user's targets, or dropped (its owner or the GM)
+    // A readied use released at the user's targets, or dropped (its owner or the GM)
     midiReleaseDeferred: async (_event: PointerEvent, _target: HTMLElement, message: ChatMessage.Implementation) => {
       const targets = [...(game.user?.targets ?? [])].map(t => t.document.uuid).filter((u): u is string => !!u);
       const problem = await releaseDeferred(message.uuid ?? "", { targets });
@@ -50,29 +50,24 @@ export function setupUsageCard() {
   registerCardAction("rollCheck", cardRollOtherSave, { whenAbsent: true });
 }
 
-/**
- * Handle the "Place Template" button click from the chat card.
- * Places all templates sequentially and delegates to workflow for validation and processing.
- */
+/** The card's Place Template button: places the templates in turn, then the workflow validates and processes them. */
 export async function cardPlaceTemplate(this: Activity, event: PointerEvent, target: HTMLElement, message: ChatMessage.Implementation) {
-  // `TemplatePlacement.fromActivity` runs the placement UI and creates the Regions itself,
-  // returning them; the deprecated `AbilityTemplate` preview/draw dance is gone.
+  // fromActivity runs the placement UI and creates and returns the Regions
   let templates: MeasuredTemplateDocument[] = [];
   try {
     const created = await globalThis.dnd5e.canvas.TemplatePlacement.fromActivity(this);
     if (created?.length) templates = created as unknown as MeasuredTemplateDocument[];
   } catch (err) {
-    // User cancelled during placement — fall through to validation
+    // Cancelled during placement: validation still runs
   }
 
-  // Find workflow and process (handles count validation, deletion if incomplete)
   const workflow = Workflow.findWorkflow(message.uuid);
   if (!workflow) {
     warn("MidiActivityMixin | #placeTemplate | No workflow found for message", message.uuid);
     return;
   }
 
-  // processPlacedTemplates handles validation, cleanup, and workflow advancement
+  // Validates the count, deletes an incomplete placement and advances the workflow
   await workflow.processPlacedTemplates(templates, this);
 }
 
@@ -104,10 +99,7 @@ export async function cardConfirmDamageRollCancel(this: Activity, event: Pointer
   if (!game.user?.isGM && configSettings.confirmAttackDamage === "gmOnly") {
     return;
   }
-  /* TODO Since workflows are available locally we can use them to cancel the workflow without a socket call
-    const workflow = Workflow.findWorkflow(workflowId);
-    if (workflow) cancelWorkflow(workflowId);
-  */
+  // TODO: a workflow found locally could be cancelled without the query
   const user = game.users?.get(authorId);
   if (user?.active) {
     await queryUser(game.users?.get(authorId ?? ""), "cancelWorkflow", { workflowId, itemCardUuid: message.uuid }).then(result => {
@@ -172,38 +164,33 @@ export async function cardFollowUp(this: Activity, event: PointerEvent, target: 
 }
 
 export async function cardRefundOtherActivity(this: Activity, event: PointerEvent, target: HTMLElement, message: ChatMessage.Implementation) {
-  // Get the other activity from the associated activity on the message
   //@ts-expect-error no dnd5e types
   const activity = message.getAssociatedActivity?.() as Activity | undefined;
   const otherActivity = activity?.otherActivity;
   if (!otherActivity) return;
 
-  // What the other activity's use consumed (mirrors dnd5e's structure)
+  // What the other activity's use consumed (dnd5e's structure)
   const { consumed } = cardOtherConsumption(message);
   if (!consumed || foundry.utils.isEmpty(consumed)) return;
   await otherActivity.refund(consumed);
   // Nothing consumed now: the refund button goes (shouldHideChatButton)
   await message.update({ "system.midi.state.otherConsumed": null } as ChatMessage.UpdateData);
-  // A card made before 14.6.9 kept it in its flags
+  // Older cards keep it in their flags
   if (message.flags[MODULE_ID]?.use?.consumed) await message.update({ [`flags.${MODULE_ID}.use.consumed`]: null } as ChatMessage.UpdateData);
 }
 
 export async function cardConsumeOtherActivity(this: Activity, event: PointerEvent, target: HTMLElement, message: ChatMessage.Implementation) {
-  // Get the other activity from the associated activity on the message
   //@ts-expect-error no dnd5e types
   const activity = message.getAssociatedActivity?.() as Activity | undefined;
   const otherActivity = activity?.otherActivity;
   if (!otherActivity) return;
 
-  // Prepare usage config for consumption
   const otherUsageConfig = otherActivity._prepareUsageConfig({
     consume: { resources: true, spellSlot: false, action: false }
   });
 
-  // Check if consumption would succeed
   const consumptionCheck = await otherActivity._prepareUsageUpdates(otherUsageConfig, { returnErrors: true });
   if (Array.isArray(consumptionCheck) && consumptionCheck.length > 0) {
-    // Consumption would fail - show warning
     ui.notifications?.warn(i18nFormat("midi-qol.otherActivityConsumptionFailed", {
       actorName: otherActivity.actor?.name ?? "Unknown",
       itemName: otherActivity.item?.name ?? "Unknown",
@@ -212,15 +199,14 @@ export async function cardConsumeOtherActivity(this: Activity, event: PointerEve
     return;
   }
 
-  // Consume resources
   const messageConfig: any = { data: {} };
   const consumeResult = await otherActivity.consume(otherUsageConfig, messageConfig);
   if (consumeResult === false) {
-    // Consumption was cancelled by a hook
+    // Cancelled by a hook
     return;
   }
 
-  // Get consumed delta data from messageConfig (not return value)
+  // The consumed delta is in messageConfig, not the return value
   const consumed = getConsumptionData(messageConfig);
 
   // Recorded on the card: the consume button goes and the refund button shows (shouldHideChatButton)
@@ -245,7 +231,7 @@ export async function cardRollOtherSave(this: Activity, event: PointerEvent, tar
 }
 
 /**
- * midi's part of a use card's creation, on dnd5e's hooks (M14; was an override of `_createUsageMessage`).
+ * midi's part of a use card's creation, on dnd5e's hooks.
  * Before: the card's rendering decisions, settled into its system data. They depend on the workflow, which exists now
  * and is gone by the time the card is drawn again after a reload, so they are decided once and stored
  * (`MidiUsageMessageData` reads them back); `midiUsageContext` works them out. A use started from inside another of the
@@ -302,7 +288,7 @@ export function midiUsageContext(activity: MidiActivity, message) {
   let systemCard = message.systemCard ?? false;
   const minimalCard = false;
 
-  // An emanation is placed once the card exists, by the PlaceEmanation step (M14 D1)
+  // An emanation is placed once the card exists, by the PlaceEmanation step
   if (debugEnabled > 0) warn("show item card ", activity, activity.actor, activity.actor?.token, systemCard, workflow);
   let needAttackButton = !getRemoveAttackButtons(activity) || configSettings.mergeCardMulti
     || configSettings.confirmAttackDamage !== "none" ||
@@ -316,7 +302,6 @@ export function midiUsageContext(activity: MidiActivity, message) {
   const isPlayerOwned = activity.item.actor?.hasPlayerOwner;
   const hideItemDetails = (["none", "cardOnly"].includes(configSettings.showItemDetails) || (configSettings.showItemDetails === "pc" && !isPlayerOwned))
     || !configSettings.itemTypeList?.includes(activity.item.type);
-  // Are there any potential effects to apply
   // Read without waiting (the card's creation hook is synchronous): a compendium effect not loaded is its index entry,
   // counted as an effect to apply
   const effects = workflow?.workflowType === "BaseWorkflow"
@@ -324,7 +309,7 @@ export function midiUsageContext(activity: MidiActivity, message) {
       ? fromUuidSync(profile.uuid, { strict: false }) as ActiveEffect.Implementation | null
       : activity.item.effects.get(profile._id ?? "")) : [];
   let hasEffects = effects.some(effect => effect && !effect.transfer && !effect.flags?.dae?.dontApply);
-  // if target type is not blank or there are targets only set hasEffects if we are not going to remove the button later
+  // With a target type or targets: no effects button when it would be removed later
   if (activity.target?.affects.type !== "" || workflow?.targets.count !== 0)
     hasEffects &&= !["applyNoButton", "applyRemove"].includes(configSettings.autoItemEffects);
   let dmgBtnText = (activity.actionType === "heal") ? i18n(HEALING_BUTTON_KEY) : i18n("DND5E.Damage");
@@ -349,9 +334,9 @@ export function midiUsageContext(activity: MidiActivity, message) {
     Attack: i18n("DND5E.Attack"),
     OtherFormula: i18n("DND5E.OtherFormula"),
     displayProperties: configSettings.displayProperties,
-    canCancel: configSettings.undoWorkflow, // TODO enable activity when more testing done.
+    canCancel: configSettings.undoWorkflow,
   };
-  // Attack and Utility had their own versions (M14): an attack card always has its attack, a utility card its formula
+  // An attack card always has its attack, a utility card its formula
   if (activity.type === "attack") midiContextData.hasAttack = !!activity.attack;
   if (activity.type === "utility") midiContextData.hasRollFormula = true;
   // dnd5e 6 draws the card from its data (MidiUsageMessageData), so only these decisions are kept

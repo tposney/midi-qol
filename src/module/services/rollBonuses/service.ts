@@ -12,9 +12,8 @@ import type { PromptControl, PromptControlType } from "../promptControls/service
 import { addCanMatter, canAfford, type BonusCost, type BonusEffect, type BonusPhase, type BonusRollKind, type Outcome } from "./rules.js";
 
 /*
- * rollBonuses (contributors): optional (or automatic) bonuses a module offers on a roll, in phases (design:
- * ~/Documents/midi-next-rollBonuses-design-2026-11-18.md). Stage 2: attack and damage rolls, shown in midi's bonus
- * dialog next to the flags.midi-qol.optional bonuses; flags keep their own path until they become a contributor.
+ * rollBonuses (contributors): optional (or automatic) bonuses a module offers on a roll, in phases, shown in midi's
+ * bonus prompt next to the flags.midi-qol.optional bonuses.
  *
  *   MidiQOL.services.register("rollBonuses", "my-module.bless", {
  *     kinds: ["attack"],
@@ -39,7 +38,7 @@ export interface RollBonusQuery {
   ability?: string;
   skill?: string;
   tool?: string;
-  /** Contract 4 (13a point 6): dnd5e's roll process, dialog and message config of the roll (live: read, don't keep) */
+  /** dnd5e's roll process, dialog and message config of the roll (live: read, don't keep) */
   rollConfig?: { config: object, dialog: object, message: object };
 }
 
@@ -48,14 +47,14 @@ export interface BonusContext {
   phase: BonusPhase;
   roll: Roll;
   outcome?: Outcome;
-  /** Contract 4: what was chosen in the prompt for this bonus (its scaling, inputs, damage type, targets) */
+  /** What was chosen in the prompt for this bonus */
   selection?: BonusSelection;
 }
 
-/** Contract 4: an input shown with a bonus in the prompt (a standard prompt control: services/promptControls) */
+/** An input shown with a bonus in the prompt (a standard prompt control) */
 export type BonusInput = PromptControl & { label: string, type: PromptControlType };
 
-/** Contract 4: what the player chose for a bonus in the prompt */
+/** What the player chose for a bonus in the prompt */
 export interface BonusSelection {
   scaling?: number;
   /** Its inputs' and other prompt controls' values (promptControls), by name */
@@ -67,7 +66,7 @@ export interface BonusSelection {
   dice?: string[];
 }
 
-/** Contract 4: configure's answer for a selection: the bonus as it now is */
+/** configure's answer for a selection: the bonus as it now is */
 export interface BonusConfigured {
   effect?: BonusEffect;
   cost?: BonusCost;
@@ -91,9 +90,9 @@ export interface BonusCandidate {
   priority?: number;
   /** Declared costs; a candidate whose cost does not fit what is available is not offered. midi spends them when chosen. */
   cost?: BonusCost;
-  /** Its onChosen spends the cost itself (as CAT's bonuses do): midi only checks it. */
   /** Its cost is spent only if the roll then succeeds (or fails): Tactical Mind, Peerless Skill, Soul Blades */
   spendIf?: "success" | "failure";
+  /** Its onChosen spends the cost itself (as CAT's bonuses do): midi only checks it. */
   spendsOwnCost?: boolean;
   /**
    * Damage only: the bonus is for these targets (token document uuids), not the whole roll. Its formula is rolled when
@@ -118,7 +117,7 @@ export interface BonusCandidate {
   description?: string;
   /**
    * postResult: on which result it is offered: "failure" (a miss, a failed save), "success" (a hit: a reaction to an
-   * enemy's success) or "any". Absent: as before (the roll's after-result ask, which opens on a failure).
+   * enemy's success) or "any". Absent: the roll's after-result ask, which opens on a failure.
    */
   when?: "failure" | "success" | "any";
   /** Whose resources pay for it (an actor uuid), when not the roller's: a bonus spent by someone else */
@@ -126,20 +125,20 @@ export interface BonusCandidate {
   /** A damage add whose type is chosen when it is taken: the types offered (one: that type) */
   damageTypes?: readonly string[];
   /**
-   * Damage: it reacts to the dice rolled, so it is offered after the damage roll (M15 5d). Without it a damage add is
+   * Damage: it reacts to the dice rolled, so it is offered after the damage roll. Without it a damage add is
    * chosen before the roll and becomes part of it (dnd5e doubles its dice on a critical, keeps its type).
    */
   needsRoll?: boolean;
-  /** Contract 4: spent at a level from `min` (default 1) to `max`; the formula reads it as `@bonus.scaling` */
+  /** Spent at a level from `min` (default 1) to `max`; the formula reads it as `@bonus.scaling` */
   scaling?: { max: number, min?: number, label?: string };
-  /** Contract 4: inputs shown with it; the formula reads them as `@bonus.inputs.<name>` */
+  /** Inputs shown with it; the formula reads them as `@bonus.inputs.<name>` */
   inputs?: readonly BonusInput[];
   /**
-   * Contract 4: the player picks up to `max` creatures: from `candidates` (token document uuids, such as the attack's
-   * hit targets) when given, else those within `range` feet of the roller, by disposition to it
+   * The player picks up to `max` creatures: from `candidates` (token document uuids) when given, else those within
+   * `range` feet of the roller, by disposition to it
    */
   targeting?: { max: number, candidates?: readonly string[], range?: number, disposition?: "ally" | "enemy" | "any", self?: boolean };
-  /** Contract 4: the bonus for a selection, asked as the player changes it (CAT's updateScaling and input formulas) */
+  /** The bonus for a selection, asked as the player changes it (CAT's updateScaling and input formulas) */
   configure?: (selection: BonusSelection, ctx: BonusContext) => BonusConfigured | undefined | Promise<BonusConfigured | undefined>;
 }
 
@@ -156,10 +155,10 @@ declare module "../../api/services.js" {
 export let rollBonusesService: ReturnType<typeof defineService<RollBonusContributor>>;
 
 /**
- * What rollBonuses reads from a candidate, by version: 1 the M1 fields; 2 (M15 stage 3a) chosen bonuses applied in
- * orderForApplication order, a damage `add` with its own damageType or critical as its own damage roll; 3 (stage 3d)
- * `apply`, `iconHTML`, `description`, `when`, `spender`, `damageTypes`; 4 (M32b) `scaling`, `inputs`, `targeting`,
- * `configure`, the selection on the context, a prompt provider's `ask` answering `{ id, selection }`.
+ * What rollBonuses reads from a candidate, by version: 1 the base fields; 2 chosen bonuses applied in
+ * orderForApplication order, a damage `add` with its own damageType or critical as its own damage roll; 3 `apply`,
+ * `iconHTML`, `description`, `when`, `spender`, `damageTypes`; 4 `scaling`, `inputs`, `targeting`, `configure`, the
+ * selection on the context, a prompt provider's `ask` answering `{ id, selection }`.
  */
 export const ROLL_BONUSES_CONTRACT = 4;
 
@@ -192,7 +191,6 @@ async function couldMatter(candidate: BonusCandidate, query: RollBonusQuery, rol
 /** Whether this user sees what decides the roll's result (an attack's target AC, a save's or check's DC), and hasn't asked to see every offer */
 function outcomeVisible(query: RollBonusQuery): boolean {
   const user = game.user ?? undefined;
-  // A table that wants every offer shown (the ShowAllBonusOffers world setting)
   if (!user || safeGetGameSetting("midi-qol", "ShowAllBonusOffers")) return false;
   if (query.kind === "attack") return reveals({ subject: "ac", user, caster: query.actor, target: query.target?.actor ?? undefined });
   if (["save", "check", "skill", "tool"].includes(query.kind))
@@ -201,7 +199,7 @@ function outcomeVisible(query: RollBonusQuery): boolean {
 }
 
 /**
- * The damage type a damage add with several types is taken as: the roller's remembered type (M15 5e) while it is one
+ * The damage type a damage add with several types is taken as: the roller's remembered type while it is one
  * of the types, else asked, with "Remember this choice"
  */
 export async function chooseDamageType(types: readonly string[], label: string, actor?: Actor.Implementation, rememberKey?: string): Promise<string | undefined> {
@@ -234,7 +232,7 @@ export function defineRollBonusesService() {
 /** A contributor's candidate, its id prefixed with the contributor's. */
 export type OfferedBonus = BonusCandidate & {
   contributor: string;
-  /** Contract 4: the prompt's selection, the bonus already configured for it */
+  /** The prompt's selection, the bonus already configured for it */
   selection?: BonusSelection;
   /** A flags.midi-qol.optional bonus: its flag (a flag can offer two values, both withdrawn when one is used) and its name */
   flagKey?: string;
@@ -259,8 +257,7 @@ export async function collectBonusCandidates(query: RollBonusQuery, phase: Bonus
       if (!offeredForResult(candidate, phase, outcome)) continue;
       if (outcome?.isFumble && !candidate.onFumble) continue;
       if (!canAfford(candidate.cost)) continue;
-      // An offer that can't change the result, where the roller can see the outcome (M15 5b, the reveal policy)
-      // (automatic bonuses still apply: the total, and rules reading it, show them)
+      // Skip an optional offer that can't change a result the roller can see (automatic bonuses still apply)
       if (candidate.optional && !await couldMatter(candidate, query, roll, outcome) && outcomeVisible(query)) continue;
       try {
         if (candidate.validate && candidate.validate({ query, phase, roll, outcome }) !== true) continue;
@@ -308,7 +305,6 @@ export async function applyRollMode(roll: Roll, mode: "advantage" | "disadvantag
   return copy;
 }
 
-/** The roll after one bonus's effect, from the roll data of the use. */
 /**
  * A "choose" reroll: the dice picked (the bonus prompt's), else up to `max` below their average, lowest first, rerolled
  * through the diceReroll service, keeping the new, higher or lower result; a copy, the old results kept as rerolled
@@ -322,6 +318,7 @@ async function rerollPickedDice(roll: Roll, effect: Extract<BonusEffect, { kind:
   return rerolled;
 }
 
+/** The roll after one bonus's effect, from the roll data of the use. */
 export async function applyBonusEffect(roll: Roll, effect: BonusEffect, rollData: object, label: string): Promise<Roll> {
   const nameTerms = (bonusRoll: Roll) => {
     for (const term of bonusRoll.terms) if (!(term instanceof foundry.dice.terms.OperatorTerm)) term.options.flavor ||= label;
@@ -430,8 +427,8 @@ export async function applyOfferedBonus(bonus: OfferedBonus, ctx: BonusContext, 
   let roll = ctx.roll;
   if (!(await approveBonus(bonus, ctx))) return roll;
   try {
-    // Contract 4: the prompt's selection, read by the formula as @bonus.scaling / @bonus.inputs.<name>
-    // Without a prompt's selection (a standing choice, a macro's use): its lowest level and its inputs' defaults
+    // The prompt's selection (@bonus.scaling / @bonus.inputs.<name>); without one (a standing choice, a macro's use)
+    // its lowest level and its inputs' defaults
     const selection: BonusSelection | undefined = bonus.selection ?? (bonus.scaling || bonus.inputs?.length
       ? { scaling: bonus.scaling ? bonus.scaling.min ?? 1 : undefined, targets: [],
         inputs: Object.fromEntries((bonus.inputs ?? []).filter(i => i.default !== undefined).map(i => [i.name, i.default!])) }
@@ -476,8 +473,7 @@ export async function applyOfferedBonus(bonus: OfferedBonus, ctx: BonusContext, 
       used.push(bonus.id);
       foundry.utils.setProperty(roll, "flags.midi-qol.optionalsUsed", used);
     }
-    // Paid by its spender when it has one (someone else's resources), else the roller; a cost kept unless the roll
-    // then succeeds (or fails), judged against the roll's DC or AC when it has one
+    // Paid by its spender, else the roller; a spendIf cost only on that result against the roll's DC or AC
     const spender = bonus.spender ? fromUuidSync(bonus.spender) : undefined;
     if (!bonus.spendsOwnCost && spendsNow(bonus.spendIf, roll)) await spendBonusCost(spender instanceof Actor ? spender : ctx.query.actor, bonus.cost, bonus.label);
     await bonus.onChosen?.({ ...ctx, roll });

@@ -38,7 +38,7 @@ export declare const MIDI_SAVE_PROVIDERS: {
     readonly flash: "midi-qol.flash-rolls";
     readonly epic: "midi-qol.epic-rolls";
 };
-/** The midi provider today's settings choose for a request (the order the routing always had: first match wins) */
+/** The midi provider the settings choose for a request (first match wins) */
 export declare function settingsProviderFor(request: SaveRequest): string;
 /**
  * Ask for every request's save: each target's provider (a claiming module's, else the settings'), each provider once with

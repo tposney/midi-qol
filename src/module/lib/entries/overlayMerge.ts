@@ -2,11 +2,9 @@ import type { Entry } from "./types.js";
 
 /*
  * An overlay applied to its base item, as stored data, with what it added and changed marked: the item view draws an
- * overlay as the item it makes (~/Documents/midi-next-item-view-redesign-2026-11-27.md, 3.7). As lib/entries/overlays.ts
- * applies one to an actor's item: its changed fields set, its entries given to the item, to the base's activity of
- * the same type and name and to the base's effect of the same name, the activities and effects the base lacks added.
- *
- * Pure: no Foundry.
+ * overlay as the item it makes. Applied as lib/entries/overlays.ts applies one to an actor's item: its changed fields
+ * set, its entries given to the item, to the base's activity of the same type and name and to the base's effect of
+ * the same name, the activities and effects the base lacks added. Pure: no Foundry.
  */
 
 type Stored = Record<string, unknown>;

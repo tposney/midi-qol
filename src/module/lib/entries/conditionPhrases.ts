@@ -1,5 +1,5 @@
 /*
- * Conditions as phrases. A condition is stored as it always was, an expression; a phrase is a known shape of
+ * Conditions as phrases. A condition is stored as an expression; a phrase is a known shape of
  * expression with places to fill ("the target is {type}" for `target.raceOrType.includes('{type}')`). An expression
  * is read into its `&&` / `||` pieces, each a phrase where one fits and code where none does, so the sentence view
  * words it and the condition builder edits it piece by piece; what no phrase fits is kept as written.

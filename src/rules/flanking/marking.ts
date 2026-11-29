@@ -32,12 +32,10 @@ async function _markFlankingImpl(token?: Token.Implementation | null, target?: T
   const skipAttackerStatus = (configSettings.optionalRules?.flankingBonus ?? "advantage") !== "advantage";
 
   if (isFlankingMode) {
-    // Attacker-side flanking: requires both token and target
     if (!token || token === target) return false;
     const needsFlanking = await computeFlankingStatus(token, target);
     if (skipAttackerStatus) return needsFlanking;
 
-    // Apply flanking status to attacker (advantage mode only)
     if (flankingMode === "ceonly") {
       if (installedModules.get("dfreds-convenient-effects")) {
         let CEFlanking = getFlankingEffect();
@@ -55,11 +53,9 @@ async function _markFlankingImpl(token?: Token.Implementation | null, target?: T
       if (!token.actor?.isOwner) await unTimedExecuteAsGM("toggleStatusEffect", { actorUuid: token.actor?.uuid, statusId: MidiFlanking.id, options: { active: needsFlanking } });
       else await toggleStatus(token.actor, MidiFlanking.id, { active: needsFlanking });
     }
-    // advonly: no status to apply
     return needsFlanking;
 
   } else if (isFlankedMode) {
-    // Target-side flanked: applies status to target
     if (!target.actor) return false;
     const needsFlanked = await computeFlankedStatus(target);
 
@@ -95,42 +91,31 @@ export async function chackFlanking(user: User.Implementation, target: Token.Imp
 
 let flankingHighlightContainer: PIXI.Container | null = null;
 
-/**
- * Get the flanking icon path based on the current flanking mode.
- */
 function getFlankingHighlightIcon(): string {
   const flankingMode = currentFlankingMode();
   const isFlankedMode = ["ceflanked", "ceflankedNoconga", "midiFlanked", "midiFlankedNoConga"].includes(flankingMode);
   return isFlankedMode ? "modules/midi-qol/icons/encirclement.svg" : "icons/svg/sword.svg";
 }
 
-/**
- * Update the flanking highlight overlay. Called when token selection or targeting changes.
- * Highlights grid cells around the current target where an ally could stand to create
- * a flanking condition with the currently selected token using icon sprites.
- */
+/** Redraws the icons on the cells around the target where an ally could stand to flank it with the controlled token. */
 export async function updateFlankingHighlight(): Promise<void> {
   if (!canvas?.grid || !canvas.interface?.grid) return;
 
-  // Clear previous sprites
   if (flankingHighlightContainer) {
     flankingHighlightContainer.destroy({ children: true });
     flankingHighlightContainer = null;
   }
 
-  // Early exits: setting disabled, flanking mode off, gridless (no cells to highlight)
   if (!configSettings.optionalRules?.showFlankingHighlight) return;
   const flankingMode = currentFlankingMode();
   if (!flankingMode || flankingMode === "off") return;
   if (canvas.scene?.grid.type === CONST.GRID_TYPES.GRIDLESS) return;
 
-  // Need exactly one controlled token and one target
   const token = canvas.tokens?.controlled?.[0];
   const target = game.user?.targets?.first();
   if (!token || !target || token === target) return;
   if (!canvas.dimensions) return;
 
-  // Check selected token is within melee range of target (allow reach if equipped)
   const gridDist = canvas.dimensions.distance ?? 5;
   let tokenRange = 1;
   // @ts-expect-error no dnd5e-types
@@ -143,16 +128,14 @@ export async function updateFlankingHighlight(): Promise<void> {
   const gridW = canvas.grid.sizeX ?? 100;
   const gridH = canvas.grid.sizeY ?? 100;
 
-  // Adjacency distance — matches computeFlankingStatus logic
+  // As computeFlankingStatus
   let maxDist = gridDist;
   if (game.settings.get("core", "gridDiagonals") === 1) maxDist *= Math.sqrt(2);
 
-  // Get target's occupied offsets and their centers for adjacency checks
   const targetOffsets = target.document.getOccupiedGridSpaceOffsets();
   const targetOffsetSet = new Set(targetOffsets.map((o: {i: number, j: number}) => `${o.i},${o.j}`));
   const targetCellCenters = targetOffsets.map((o: {i: number, j: number}) => canvas.grid!.getCenterPoint(o));
 
-  // Expand target bounds by 2 cells in each direction to find candidate cells
   const bounds = {
     x: target.x - 2 * gridW,
     y: target.y - 2 * gridH,
@@ -161,12 +144,10 @@ export async function updateFlankingHighlight(): Promise<void> {
   };
   const [i0, j0, i1, j1] = canvas.grid.getOffsetRange(bounds);
 
-  // The target's box for the square-grid opposite-sides test
   const targetBox = canvas.grid.isHexagonal ? undefined
     : { x: target.x, y: target.y, width: target.document.width * gridW, height: target.document.height * gridH };
 
-  // Build token grid points (same multi-square logic as computeFlankingStatus)
-  // Use measurePath against target cell centers for hex-grid compatibility
+  // As computeFlankingStatus; measurePath against cell centers works on hex grids too
   const tokenPoints: { x: number; y: number }[] = [];
   const tokenStartX = -Math.max(0, token.document.width / 2 - 0.5);
   const tokenStartY = -Math.max(0, token.document.height / 2 - 0.5);
@@ -186,20 +167,16 @@ export async function updateFlankingHighlight(): Promise<void> {
   }
   if (tokenPoints.length === 0) return;
 
-  // Hex flanking uses centroid + angle
   const centroid = canvas.grid.isHexagonal ? getHexCentroid(target) : undefined;
 
-  // Collect valid cell positions
   const validCells: { i: number; j: number }[] = [];
   for (let i = i0; i <= i1; i++) {
     for (let j = j0; j <= j1; j++) {
-      // Skip cells occupied by the target
       if (targetOffsetSet.has(`${i},${j}`)) continue;
 
       const cellCenter = canvas.grid.getCenterPoint({ i, j });
 
-      // Check candidate is adjacent to target using measurePath against occupied cell centers
-      // Add small tolerance (1ft) for floating-point imprecision in hex center coordinates
+      // 1ft tolerance for imprecise hex center coordinates
       let isAdjacent = false;
       for (const tc of targetCellCenters) {
         const d = measureGridPath(canvas.grid, [cellCenter, tc])?.distance ?? Infinity;
@@ -210,7 +187,6 @@ export async function updateFlankingHighlight(): Promise<void> {
       let isValid = false;
 
       if (canvas.grid.isHexagonal && centroid) {
-        // Hex flanking: check angle from centroid
         for (const tp of tokenPoints) {
           if (opposedByAngle(centroid, canvas.grid.getCenterPoint(tp), cellCenter)) {
             isValid = true;
@@ -233,7 +209,6 @@ export async function updateFlankingHighlight(): Promise<void> {
 
   if (validCells.length === 0) return;
 
-  // Load the flanking icon texture and place sprites
   const iconPath = getFlankingHighlightIcon();
   let texture: PIXI.Texture;
   try {
@@ -243,7 +218,7 @@ export async function updateFlankingHighlight(): Promise<void> {
   }
   if (!texture?.valid) return;
 
-  // Re-check state after async load — selection/target may have changed
+  // The canvas may have changed during the texture load
   if (!canvas?.interface?.grid) return;
   if (canvas.tokens?.controlled?.[0] !== token) return;
   if (game.user?.targets?.first() !== target) return;

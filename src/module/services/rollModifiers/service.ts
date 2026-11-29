@@ -7,7 +7,7 @@ import { applyRollModifiers, RollKind, RollModifier } from "../../rules/rollModi
 /*
  * rollModifiers (contributors): every registered contributor is asked about each d20 roll midi handles (attacks in a
  * workflow, saves, checks, skills, tools, death saves, concentration) and its answers go on the roll's
- * RollModifierTracker, attributed to it. midi combines them with its own rules as before.
+ * RollModifierTracker, attributed to it. midi combines them with its own rules.
  *
  *   MidiQOL.services.register("rollModifiers", "my-module.help", { for(query) { return [{ effect: "advantage", label: "Help" }]; } });
  */

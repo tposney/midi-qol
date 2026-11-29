@@ -25,10 +25,8 @@ import { drawRulesSummary } from "./rulesSummary.js";
 import { actionsOf, choiceContext, choiceValues, CHOICE_LISTS, actionCards, paneOptions, readActionCards } from "./entryEditorEntry.js";
 
 /*
- * M32d (plan ~/Documents/midi-next-M32-plan-2026-11-22.md): the entry editor. A document's entries (an activity's
- * `midiEntries`, an item's or effect's `flags.midi-qol.entries`) in a list; the selected one as a form for its own
- * fields, its actions and `choose` as JSON (checked as they are typed: an action naming no registered action is
- * flagged), or the whole entry as JSON. Saved only when every entry is valid.
+ * The entry editor: a document's entries (an activity's `midiEntries`, an item's or effect's
+ * `flags.midi-qol.entries`). Saved only when every entry is valid.
  */
 
 const { DocumentSheetV2, HandlebarsApplicationMixin } = foundry.applications.api;
@@ -78,7 +76,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
   static DEFAULT_OPTIONS: foundry.applications.api.DocumentSheetV2.DefaultOptions = {
     tag: "form" as const,
     classes: ["midi-qol", "midi-qol-entry-editor"],
-    // Opened from a button, beside the item's own sheet: not a sheet to configure; the item sheet (EntrySheet) is
+    // Opened beside the item's sheet: not a sheet to configure (EntrySheet is)
     sheetConfig: false, ownershipConfig: false, canImport: false,
     window: { title: "midi-qol.EntryEditor.Title", resizable: true, contentClasses: ["standard-form"] },
     position: { width: 1040, height: 800 },
@@ -371,7 +369,6 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     (this.ed.homes[this.ed.at]?.document as { sheet?: { render(options: object): unknown } }).sheet?.render({ force: true });
   }
 
-  /** The sentence view's effect: opened in the form view, at its own data */
   /** A home's own parts (an effect's changes, its choices, its settings) in the side pane */
   static #onEditEffect(this: EntryEditor, _event: Event, target: HTMLElement) {
     goHome(this.ed, target);
@@ -1026,7 +1023,6 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     this.render();
   }
 
-  /** The pane's "change" on its trigger: the open entry's picker, the pane left open */
   /** The row's trigger, who and condition named: a trigger in the world's vocabulary (the row reads by it from then on) */
   static async #onNameTrigger(this: EntryEditor) {
     const draft = this.ed.drafts[this.ed.selected];
@@ -1186,7 +1182,6 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
       const areaUpdate = areaUpdates(this.ed, home);
       if (areaUpdate.newActivity) await (home.document as { item?: Item.Implementation }).item?.update({ [`system.activities.${areaUpdate.newActivity._id}`]: areaUpdate.newActivity });
       Object.assign(changes, areaUpdate.activity);
-      // The weapon's damage
       const weaponChanges = weaponUpdates(this.ed, home);
       if (Object.keys(weaponChanges).length) await (home.document as { item?: Item.Implementation }).item?.update(weaponChanges);
       // Its basics: the activity's own, or the spell's / item's
@@ -1205,7 +1200,6 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
       }
       if (Object.keys(changes).length) await home.document.update(changes);
     }
-    // Activities and effects removed here
     for (const home of this.ed.homes) if (home.removed) await home.document.delete?.();
     // The item's on-use macros (midi prepares its parts from this string)
     if (this.ed.root && this.ed.onUse && onUseString(this.ed.onUse.rows) !== this.ed.onUse.stored)
@@ -1246,7 +1240,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
   }
 }
 
-/** M32d step 4: what "Offer as a roll bonus" asks for, as an entry on the activity (the activity its cost) */
+/** What "Offer as a roll bonus" asks for, as an entry on the activity (the activity its cost) */
 export interface RollBonusOffer {
   label: string;
   rolls: string[];
@@ -1347,7 +1341,6 @@ export function registerEntryEditorControls() {
     try { groups = rulesInWords(document as unknown as Parameters<typeof rulesInWords>[0]); } catch (err) { console.warn("midi-qol | rules summary", err); }
     drawRulesSummary(app.element, places(groups), () => toEvents(app, document));
   };
-  // Items and effects
   Hooks.on("renderDocumentSheetV2", (app: foundry.applications.api.DocumentSheetV2.Any) => {
     const document = app.document;
     if (app instanceof EntryEditor || !(document instanceof Item || document instanceof ActiveEffect) || !canEditEntries(document)) return;
@@ -1358,7 +1351,6 @@ export function registerEntryEditorControls() {
       ? [{ selector: '.tab[data-tab="activities"]', groups: groups.filter(g => !g.effect) }, { selector: '.tab[data-tab="effects"]', groups: groups.filter(g => g.effect) }]
       : [{ selector: '.tab[data-tab="changes"]', groups }]);
   });
-  // dnd5e's ActivitySheet: its activity
   Hooks.on("renderActivitySheet", app => {
     const sheet = app as Sheet & { activity?: EntryDocument & { item?: { isOwner?: boolean } } };
     if (!sheet.activity || !canEditEntries(sheet.activity.item)) return;

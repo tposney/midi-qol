@@ -33,17 +33,6 @@ export class ItemOnUseMacrosConfig extends HandlebarsApplicationMixin(DocumentSh
     }
   }
 
-  /*
-  New way to store on use macros, maybe:
-  flags.midi-qol.onUseMacros: [
-    {
-      macro: "ItemMacro" or "ActivityMacro-ActivityId" or "Custom"
-      customMacro: "Some Macro" or nullish
-      macroPass: "the selected one of above"
-    }
-  ]
-  */
-
   override async _prepareContext(options) {
     const context = await super._prepareContext(options);
     // @ts-expect-error no dnd5e-types
@@ -63,7 +52,7 @@ export class ItemOnUseMacrosConfig extends HandlebarsApplicationMixin(DocumentSh
         const activityId = currMacro.macroName.split("-").slice(1).join("-");
         // @ts-expect-error no dnd5e-types
         const activityType = this.document.system.activities.get(activityId)?.type;
-        // TODO: dynamically populate based on activity type
+        // TODO: offer only the passes of activityType
         currMacro.macroPassOptions = Workflow.allMacroPasses;
       } else {
         currMacro.macroPassOptions = Workflow.allMacroPasses;

@@ -17,9 +17,9 @@ export type RestartableActivity = MidiActivity & {
     use(usage?: ActivityUseConfiguration, dialog?: RollDialogConfig, message?: RollMessageConfig): Promise<unknown>;
 };
 /**
- * midi's use (M14: was MidiActivityMixin's `use`, installed by graft.ts): calls dnd5e's use with a use key, so midi's
- * preUseActivity listener can cancel it and restart it after midi's pre-use work; returns the restart's result. A
- * chained OVERRIDE, as graft.ts installed it: midi's is next to dnd5e's, so other modules' wraps see each use once.
+ * midi's use: calls dnd5e's use with a use key, so midi's preUseActivity listener can cancel it and restart it after
+ * midi's pre-use work; returns the restart's result. A chained OVERRIDE: midi's is next to dnd5e's, so other modules'
+ * wraps see each use once.
  */
 export declare function installUse(): void;
 export declare function isRelaunched(usage: ActivityUseConfiguration | undefined): boolean;

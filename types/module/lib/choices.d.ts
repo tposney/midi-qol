@@ -20,7 +20,7 @@ export interface ChoiceDeclaration {
     from?: string[];
     /** allocate: a formula over the activity's roll data ("2 + @item.level") */
     total?: string;
-    /** M15: kept per actor (declared, not read: every list-like choice can be remembered by the player, 5e) */
+    /** Kept per actor (declared, not read: every list-like choice can be remembered by the player) */
     remember?: "standing";
 }
 /** One stored answer (a list: ids may have dots, which an update reads as a path) */
@@ -49,7 +49,7 @@ export declare function choiceOptions(declaration: ChoiceDeclaration, workflow: 
 /** A value is one this declaration can take (supplied values are checked, not trusted) */
 export declare function validChoice(declaration: ChoiceDeclaration, value: unknown, workflow: Workflow, subjects?: ChoiceSubjects): value is ChoiceValue;
 /**
- * M15 stage 6: an entry's own choice (`choose`), asked when the entry is taken: its value, or undefined when the
+ * An entry's own choice (`choose`), asked when the entry is taken: its value, or undefined when the
  * dialog was closed. `choose.if` (an expression, checked by the caller) says when it is asked at all.
  */
 export declare function askEntryChoice(declaration: ChoiceDeclaration, workflow: Workflow, subjects?: ChoiceSubjects, title?: string): Promise<ChoiceValue | undefined>;

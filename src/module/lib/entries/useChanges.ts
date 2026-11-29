@@ -16,7 +16,7 @@ import { askUser, registerRequestHandler, type IncomingRequest } from "../reques
 import { MODULE_ID } from "../../../midi-qol.js";
 
 /*
- * M15 stage 4b: the actions that change a use or act for it.
+ * The actions that change a use or act for it.
  * - `change` at `use.configure` changes the use before dnd5e's use runs: on the use's own copy of the item, so only this
  *   use is affected (the copy's source, so dnd5e's scaled copy for an upcast keeps it). `damageType` / `damageDie`
  *   before the damage is rolled (use.configure, use.targeted) change the activity's damage parts, so the damage is

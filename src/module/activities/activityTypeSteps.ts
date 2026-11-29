@@ -3,7 +3,7 @@ import { getFlow, insertAnchor } from "../steps/flows.js";
 import { activityPolicy } from "./activityPrototype.js";
 
 /*
- * The activity-type table (M24): for each dnd5e activity type, what it can do (from its type's fields) and the steps of
+ * The activity-type table: for each dnd5e activity type, what it can do (from its type's fields) and the steps of
  * the standard flow that act for it (each step's `actsOn`). For the "which mechanism" guide (docs/which-mechanism.md,
  * where the table is generated into) and the TroubleShooter.
  */

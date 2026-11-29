@@ -94,7 +94,6 @@ export function modifyDamageBy({
   type: string;
   reason?: string;
 }): {} {
-  //reminder: For use during the isDamaged macro passes ONLY!
   if (!damageItem || foundry.utils.isEmpty(damageItem)) return {};
   if (!value) return {};
   // dnd5e 6.1's damage cards read every entry's `potential`
@@ -142,7 +141,7 @@ export function createDamageDetail({
   return detail;
 }
 
-/** Legacy (workflow.token, MidiQOL.getTokenForActor): the actor's canvas Token, midi's stand-in when none is drawn. midi's code uses tokenOf(tokenFor(actor, { create: true })) */
+/** Legacy (workflow.token, MidiQOL.getTokenForActor): the actor's canvas Token, or midi's stand-in when none is drawn. */
 export function getOrCreateTokenForActor(actor?: Actor.Implementation | null): Token.Implementation | undefined {
   return tokenOf(tokenFor(actor, { create: true }));
 }
@@ -154,12 +153,7 @@ export function getOrCreateTokenForActorAsSet(actor: Actor.Implementation): Set<
   return new Set();
 }
 
-/** 
- * Work out the appropriate multiplier for DamageTypeString on actor
- * If configSettings.damageImmunities are not being checked always return 1
- * 
- */
-
+/** The actor's damage multiplier for a damage type; 1 (healing -1) when damage immunities are not checked. */
 export let getTraitMult = (actor: Actor.Implementation, dmgTypeString: string, item: Item.Implementation, damageProperties: string[] = []): number => {
   dmgTypeString = getDamageType(dmgTypeString) ?? "";
   let totalMult = 1;
@@ -207,7 +201,6 @@ export let getTraitMult = (actor: Actor.Implementation, dmgTypeString: string, i
       const itemProperties = item?.system.properties ?? new Set()
       let bypassTrait = itemProperties.intersection(bypasses).size > 0;
       if (physicalDamage && bypassTrait) continue;
-      // process new custom field versions
       if (!["healing", "temphp"].includes(dmgTypeString)) {
         if (customs.includes(dmgTypeString) || trait.has(dmgTypeString)) {
           totalMult = totalMult * mult;
@@ -262,7 +255,6 @@ export let getTraitMult = (actor: Actor.Implementation, dmgTypeString: string, i
     }
   }
   return totalMult;
-  // Check the custom immunities
 }
 export async function applyTokenDamage(
   damageDetail: DamageDescription[],
@@ -320,7 +312,7 @@ export async function applyTokenDamageMany(
   const entries: TargetDamageEntry[] = targetDamages.map(entry => ({
     token: entry.token,
     totalDamage: entry.totalDamage,
-    // Read when its target is reached, as before the two functions shared applyTargetDamages
+    // Read when its target is reached
     get damageDetail() { return entry.damageDetail.map(de => ({ ...de, value: (de.value ?? de.damage) })) },
   }));
   return applyTargetDamages(entries, item, options, { saveMultiplier: () => 1, uncannyDodge: false });
@@ -471,13 +463,12 @@ export function setupDamageDetails(actorDamage: PreSetupDamageListEntry, actor: 
 
 const DAMAGE_CATEGORIES = ["defaultDamage", "otherDamage", "bonusDamage"] as const;
 
-/** midi's names for the record's fields before 14.7.0, and dnd5e's names for them now */
+/** Deprecated damage entry field names, and the dnd5e fields they map to */
 const RENAMED_DAMAGE_FIELDS = { damageDetail: "calculatedDamages", rawDamageDetail: "damages", calcDamageOptions: "options" } as const;
 
 /**
- * Shims for the fields 14.7.0 renamed or stopped storing on a damage entry, worked out from its one record and
- * warning once. Not enumerable, so copies and the card never carry them. Remove them by deleting this function's
- * body.
+ * Shims, warning once, for damage entry fields renamed or dropped in 14.7.0, worked out from the entry's record.
+ * Not enumerable, so copies and the card never carry them.
  */
 export function withDeprecatedDamageFields<T extends DamageListEntry>(entry: T): T {
   const warn = (field: string, use: string, until = "14.9.0") => foundry.utils.logCompatibilityWarning(
@@ -509,7 +500,7 @@ export function withDeprecatedDamageFields<T extends DamageListEntry>(entry: T):
   shim("healingAdjustedTotalDamage", {
     get(this: DamageListEntry): number {
       warn("healingAdjustedTotalDamage", "hpDamage + tempDamage (what the creature lost; this is the damage before that limit)", "14.8.0");
-      // As before 14.7.0: damage plus healing, not limited to the hit points the creature had
+      // Damage plus healing, not limited to the creature's hit points
       const { amount, healing } = calculateDamageAmounts(this.calculatedDamages);
       const change = Math.max(0, amount) + healing;
       return change > 0 ? Math.floor(change) : Math.ceil(change);
@@ -520,10 +511,8 @@ export function withDeprecatedDamageFields<T extends DamageListEntry>(entry: T):
 }
 
 /**
- * The image of whatever granted uncanny dodge, for the damage tray.
- *
- * Resolved while the damage is being calculated because the flag is a reaction's: it is set during
- * the workflow and gone before anything re-renders.
+ * The image of whatever granted uncanny dodge, for the damage tray. Resolved during damage calculation: the flag is a
+ * reaction's, gone before anything re-renders.
  */
 function uncannyDodgeSourceIcon(actor: Actor.Implementation): string | undefined {
   // dnd5e yields only effects that apply to the actor, so unapplied enchantments are already excluded.
@@ -641,7 +630,7 @@ export function targetDamageRecord(workflow: Workflow, tokenDocument: TokenDocum
         itemType: workflow.item.type,
         save: hasSaved,
         saved: hasSaved,
-        saveMultiplier, // default
+        saveMultiplier,
         semiSuperSaver,
         sourceActorUuid: workflow.actor.uuid ?? undefined,
         itemCardUuid: workflow.itemCardUuid,
@@ -655,11 +644,7 @@ export function targetDamageRecord(workflow: Workflow, tokenDocument: TokenDocum
     const categories: Record<string, string> = { "idi": "immunity", "idr": "resistance", "idv": "vulnerability", "ida": "absorption", "idm": "modification" };
     const ignoreTraits = workflow?.activity?.midiProperties?.ignoreTraits;
     if (ignoreTraits) {
-      /*
-       * Ignore an entire category. "All Damage" traits are stored under the literal "ALL", which
-       * is not a member of damageTypes, so enumerating damage types alone left an all-damage
-       * trait fully in force.
-       */
+      // "All Damage" traits are stored under "ALL", which is not in damageTypes, so it is added too.
       const ignoreWholeCategory = (category: string) => {
         if (!calcDamageOptions.ignore?.[category]) foundry.utils.setProperty(calcDamageOptions, `ignore.${category}`, new Set())
         for (let dt of Object.keys(GameSystemConfig.damageTypes)) {
@@ -677,8 +662,7 @@ export function targetDamageRecord(workflow: Workflow, tokenDocument: TokenDocum
           const [categoryKey, damageType] = trait.split('.');
           const category = categories[categoryKey];
           if (!category) continue;
-          // "ALL" is not offered in the UI - the blanket key covers it - but tolerate it
-          // from hand-edited data or a macro: it is shorthand for every damage type.
+          // Not offered in the UI, but hand-edited data or a macro may use it.
           if (damageType === ALL_DAMAGE_KEY) {
             ignoreWholeCategory(category);
             continue;
@@ -689,11 +673,8 @@ export function targetDamageRecord(workflow: Workflow, tokenDocument: TokenDocum
           }
         }
       }
-      /*
-       * Downgrade immunity to resistance - ignoring an immunity would leave full damage. Only the
-       * types this target is immune to: dnd5e ignores the resistance of a downgraded type that has
-       * no immunity to downgrade.
-       */
+      // Downgrade immunity to resistance, only for types the target is immune to: dnd5e ignores the resistance of a
+      // downgraded type with no immunity.
       // @ts-expect-error no dnd5e-types
       const immunities: Set<string> = actor.system.traits?.di?.value ?? new Set();
       const downgradeTypes = (ignoreTraits.has(DOWNGRADE_IMMUNITY_KEY) || ignoreTraits.has(`${DOWNGRADE_IMMUNITY_KEY}.${ALL_DAMAGE_KEY}`))
@@ -710,7 +691,7 @@ export function targetDamageRecord(workflow: Workflow, tokenDocument: TokenDocum
 
   // One record per target: the raw damage, each entry tagged with its category, and dnd5e's calculation of it
   const calcDamageOptions = buildCalcDamageOptions();
-  // Per category, the record's options are the first category's, as calculated with
+  // Per category: the record keeps the first category's options
   let categoryOptions: CalcDamageOptions | undefined = calcDamageOptions;
   const rawDamage: DamageDescription[] = [];
   let calculated: DamageDescription[] = [];
@@ -746,8 +727,6 @@ export async function processDamageRoll(workflow: Workflow, defaultDamageType: s
   // Every target, with a canvas token or not: damage goes by the token's document and actor
   const hitTargets = workflow.hitTargets.union(workflow.hitTargetsEC);
   const theTargets = workflow.targets.documents;
-  // TODO becomes activity.target.affects.type === "self"
-  // if (activity.target.affects.type === "self") theTargets = await getOrCreateTokenForActorAsSet(actor) || theTargets;
   let effectsToExpire: string[] = [];
   if (hitTargets.count > 0 && workflow.activity.attack) effectsToExpire.push("1Hit");
   if (hitTargets.count > 0 && workflow.activity.damage) effectsToExpire.push("DamageDealt");
@@ -774,8 +753,8 @@ export async function processDamageRoll(workflow: Workflow, defaultDamageType: s
       const isHealing = ("heal" === workflow.activity.actionType) || totalDamage < 0;
       const eventId = isHealing ? "healing" : "damaging";
       const provokes = !!token && !foundry.utils.getProperty(workflow.activity.item, `flags.${MODULE_ID}.noProvokeReaction`) && !workflow?.workflowOptions?.noProvokeReaction;
-      // M15 4f: damaging / healing, sharing the reaction prompt; event.damage is this target's damage worked out (not
-      // applied), only when it has entries for the event
+      // damaging / healing share the reaction prompt; event.damage is this target's damage worked out (not applied),
+      // only when it has entries for the event
       const event: Record<string, unknown> = { total: totalDamage };
       if (hasEventEntries(workflow, tokenDocument, eventId)) {
         const preview = targetDamageRecord(workflow, tokenDocument, totalDamage, hitTargets, defaultSaveMultiplier);
@@ -787,13 +766,7 @@ export async function processDamageRoll(workflow: Workflow, defaultDamageType: s
     const record = targetDamageRecord(workflow, tokenDocument, totalDamage, hitTargets, defaultSaveMultiplier);
     if (!record) continue;
     damagePerActor[actor.uuid] = record;
-    /*
-     * Keep what was actually applied, keyed by target.
-     *
-     * The card cannot recompute this later: uncanny dodge is a reaction, so the flag it reads is
-     * set during the workflow and gone by the time anything re-renders. `processDamageRoll` runs
-     * after the damage is displayed, so this is the only point at which the real answer exists.
-     */
+    // Kept per target: the card cannot recompute it, as uncanny dodge's flag is a reaction's, gone before any re-render.
     if (tokenDocument.uuid) {
       workflow.midiTargetDetail ??= {};
       const { uncannyDodge, uncannyDodgeIcon } = record.options?.midi ?? {};
@@ -1048,7 +1021,6 @@ export function selectBestRollChoice(
 
 export function requestPCSave(ability: string, rollType: string | undefined, player: string, actor: Actor.Implementation | null, options: pcSaveOptions): Promise<ChatMessage.Implementation | undefined> | undefined {
   try {
-    // display a chat message to the user telling them to save
     const actorName = actor?.name ?? "Unknown";
     // Build display string - show all choices if multiple abilities or skills available
     let abilityString: string;
@@ -1091,7 +1063,7 @@ export function requestPCSave(ability: string, rollType: string | undefined, pla
 }
 
 /**
- * A player's Active Defence roll, asked through the request core (M5b): their D20Roll dialog shows the requester's
+ * A player's Active Defence roll, asked through the request core: their D20Roll dialog shows the requester's
  * deadline; on time-out or disconnect, or the GM's "roll for them" from the player list, `rollForThem` makes it.
  */
 export function requestPCActiveDefence(player: User.Implementation, actor: Actor.Implementation, saveItemName: string, tokenUuid: string | undefined,
@@ -1117,8 +1089,7 @@ export function requestPCActiveDefence(player: User.Implementation, actor: Actor
   }, err => { error("requestPCActiveDefence | the defence roll could not be made", err); return {}; });
 }
 
-// ==================== Midi Flag Types ====================
-// Maps flag keys to their value types for effect processing in midiCustomEffect
+// Flag keys' value types, for midiCustomEffect
 export var midiFlagTypes: Record<string, string> = {};
 
 export function setupMidiFlagTypes() {
@@ -1274,17 +1245,8 @@ export function midiCustomEffect(target: foundry.abstract.DataModel.Any, change:
     }
     foundry.utils.setProperty(actor, change.key, macroString);
     return true;
-    /*
-     TODO revisit this if going to allow item macro in flags evaluation
-     else if (change.key.startsWith(`flags.${MODULE_ID}.`) && typeof change.value === "string" && (change.value.trim().includes("ItemMacro") || change.value.trim().includes(MQItemMacroLabel))) {
-       if (originUuid?.includes("Item.")) {
-         const macroString = `ItemMacro.${originUuid}`;
-         foundry.utils.setProperty(actor, change.key, macroString)
-       } else foundry.utils.setProperty(actor, change.key, change.value);
-     } */
   } else if (deferredEvaluation.some(k => change.key?.startsWith(k))) {
-    // v14 AnyField stores values as-is (no auto-coercion), but v13 backward-compat shim's
-    // migrateChangeValue ran JSON.parse converting "0"→0, "1"→1, etc. Handle both.
+    // Values are stored as-is, or JSON-parsed ("0" → 0) by the v13 compatibility migration
     const changeValue = change.value as string | number | boolean;
     if (typeof changeValue === "boolean") foundry.utils.setProperty(actor, change.key, changeValue);
     else if (changeValue === 0) foundry.utils.setProperty(actor, change.key, false);
@@ -1294,7 +1256,6 @@ export function midiCustomEffect(target: foundry.abstract.DataModel.Any, change:
     else if (["false", "0"].includes(changeValue.trim())) foundry.utils.setProperty(actor, change.key, false);
     else foundry.utils.setProperty(actor, change.key, changeValue);
   } else if (change.key.match(/system.traits.*custom/)) {
-    // do the trait application here - think about how to update both trait and bypass
   } else if (typeof change.value === "string" && change.key.startsWith("flags.midi-qol")) {
     let val: any;
     try {
@@ -1351,8 +1312,7 @@ export function replaceAtFields<T>(value: T, context: Record<string, string>, op
 
 /**
  * Run an effect's over-time entries now (MidiQOL.doOverTimeEffect): its turn start's (`startTurn`) or turn end's, or,
- * with `isActionSave`, the answer to a roll from an action save's card (`saveToUse`, `rollFlags`). On the GM; the
- * entries are lib/entries (OverTime read as entries, lib/entries/overtime.ts).
+ * with `isActionSave`, the answer to a roll from an action save's card (`saveToUse`, `rollFlags`). Runs on the GM.
  */
 export async function doOverTimeEffect(actor: Actor.Implementation, effect: ActiveEffect.Implementation, startTurn: boolean = true, options: any = { saveToUse: undefined, rollFlags: undefined, isActionSave: false }) {
   if (game.user?.isGM)
@@ -1408,14 +1368,12 @@ async function getOvertimeActivity(actor: Actor.Implementation, effect: ActiveEf
     return undefined;
   }
   const turnChoice = activity.overTimeProperties?.turnChoice ?? "start";
-  // Check start/end turn
   if (turnChoice === "start" && !startTurn) return undefined;
   if (turnChoice === "end" && startTurn) return undefined;
   return activity;
 
 }
 export async function localActivityOverTimeEffect(actor: Actor.Implementation, effect: ActiveEffect.Implementation, startTurn: boolean = true, options: any = { saveToUse: undefined, rollFlags: undefined, rollMode: undefined }) {
-  // Get the activity
   // @ts-expect-error fvtt-types v14 ActiveEffect
   let changes = effect.system.changes.filter(change => change.key.startsWith(`flags.${MODULE_ID}.ActivityOverTime`)
     && (options.onlyChange === undefined || String(change.value ?? "") === options.onlyChange));
@@ -1428,7 +1386,6 @@ export async function localActivityOverTimeEffect(actor: Actor.Implementation, e
       console.warn(`midi-qol | localActivityOverTime | for actor ${actor} activity ${change.value} not found or not overTime`);
       continue;
     }
-    // Determine which actor should roll the overtime activity
     const rollAsChoice = activity.overTimeProperties?.rollAs ?? "target";
     let rollActor = actor; // default: target actor (the actor bearing the effect)
     if (rollAsChoice === "source") {
@@ -1448,7 +1405,6 @@ export async function localActivityOverTimeEffect(actor: Actor.Implementation, e
     //@ts-expect-error no dnd5e-types
     let overTimeActivity = newItem.system.activities.find(a => a.id === activity.id) as Activity;
 
-    // Check remove Condition
     if ((overTimeActivity.overTimeProperties?.preRemoveConditionText ?? "") !== "" && overTimeActivity.overTimeProperties!.removeConditionBeforeActivity) {
       const conditionData = createConditionData({ actor, workflow: undefined, target: actor, effect });
       if (await evalCondition(activity.overTimeProperties?.preRemoveConditionText ?? "false", conditionData, { async: true })) {
@@ -1459,7 +1415,7 @@ export async function localActivityOverTimeEffect(actor: Actor.Implementation, e
     if ((overTimeActivity?.useCondition ?? "") !== "") {
       const conditionData = createConditionData({ actor, workflow: undefined, target: actor, effect });
       if (!await evalCondition(activity.useCondition ?? "true", conditionData, { async: true, errorReturn: true })) {
-        return; // use condition failed but don't want to thrown an notification warning
+        return; // use condition failed: no warning
       }
     }
     let targetsToUse: Set<Token> | undefined = undefined;
@@ -1473,12 +1429,10 @@ export async function localActivityOverTimeEffect(actor: Actor.Implementation, e
       { configure: overTimeActivity.consumption?.spellSlot === true },
       { create: true }) as Workflow;
 
-    // Check save condition
     if (activity.overTimeProperties?.saveRemoves && overTimeWorkflow?.saves.has(tokenOf(tokenFor(actor, { create: true }))!)) {
       await effect.delete();
       return;
     }
-    // Check remove condition
     if ((activity.overTimeProperties?.postRemoveConditionText ?? "") !== "" && !activity.overTimeProperties!.removeConditionBeforeActivity) {
       const conditionData = createConditionData({ actor, workflow: overTimeWorkflow, target: actor, effect });
       if (await evalCondition(activity.overTimeProperties!.postRemoveConditionText ?? "false", conditionData, { async: true })) {
@@ -1528,7 +1482,6 @@ export async function resolveItemMacro(
   let item: Item.Implementation | undefined;
 
   if (macroSpec === "ItemMacro" || macroSpec === MQItemMacroLabel) {
-    // Use origin item
     item = originItem;
   } else {
     // ItemMacro.itemNameOrUuid
@@ -1578,7 +1531,6 @@ export async function resolveActivityMacro(
   let activity: Activity | undefined;
 
   if (macroSpec === "ActivityMacro" || macroSpec === MQActivityMacroLabel) {
-    // Use origin activity
     activity = originActivity;
     item = originItem;
   } else if (macroSpec.startsWith("ActivityMacro-")) {
@@ -1602,7 +1554,6 @@ export async function resolveActivityMacro(
       // @ts-expect-error no dnd5e-types
       activity = item.system.activities?.contents[0];
     } else if (resolved?.item) {
-      // It's an activity
       activity = resolved;
       item = resolved.item;
     }
@@ -1702,7 +1653,6 @@ export function parseCountAction(value: string, defaultMode: "remove" | "permane
     mode = "permanent";
   }
 
-  // If no action indicator found, use default mode
   if (actionIndex === -1) {
     return { count: Number(working), mode: defaultMode, consecutive };
   }
@@ -1903,7 +1853,6 @@ export async function buildOvertimeItemData(ctx: OvertimeItemBuildContext): Prom
     if (theItem) itemData = theItem.toObject();
   }
 
-  // Build activity data
   // No name or image of its own: the card shows the activity type's, not the item's twice.
   let activityData: any = {
     id: "overtime",
@@ -1921,7 +1870,6 @@ export async function buildOvertimeItemData(ctx: OvertimeItemBuildContext): Prom
     };
   }
 
-  // Set properties on both
   itemData.img = effect.img;
   foundry.utils.setProperty(itemData, "target.affects.type", "self");
   itemData.type = "feat";
@@ -1932,13 +1880,11 @@ export async function buildOvertimeItemData(ctx: OvertimeItemBuildContext): Prom
     foundry.utils.setProperty(itemData, "system.preparation", { mode: "atwill" });
   }
 
-  // Add save/check/skill activity data if not permanent
   if (!isPermanent) {
     const rollActivityData = buildRollActivityData(details);
     Object.assign(activityData, rollActivityData);
   }
 
-  // Configure damage save behavior
   if (activityData.damage) {
     if (damageBeforeSave || saveDamage === "fulldamage") {
       activityData.damage.onSave = "full";
@@ -1949,7 +1895,6 @@ export async function buildOvertimeItemData(ctx: OvertimeItemBuildContext): Prom
     }
   }
 
-  // Set final properties
   itemData.name = label;
   activityData.description = { chat: chatFlavor };
   foundry.utils.setProperty(itemData, "system.description.chat", effect.description ?? "");
@@ -1969,9 +1914,6 @@ export function getEffectStackCount(effect: ActiveEffect.Implementation | undefi
   return Number(stacks) || 1;
 }
 
-/**
- * Parse raw overtime spec string into typed OvertimeDetails
- */
 const OVERTIME_KEYS = new Set(["actionSave", "allowIncapacitated", "applyCondition", "autoRollAttack", "autoRollDamage",
   "chatFlavor", "condition", "damageBeforeSave", "damageRoll", "damageType", "failCount", "fastForwardAttack",
   "fastForwardDamage", "itemName", "killAnim", "label", "macro", "name", "removeCondition", "rollMode", "rollType",
@@ -2012,6 +1954,7 @@ export function splitOvertimeSpec(spec: string): Record<string, string> {
 
 const unquote = (value: string | undefined) => value && /^(["'`]).*\1$/s.test(value) ? value.slice(1, -1) : value;
 
+/** An OverTime spec string parsed into OvertimeDetails */
 export function parseOvertimeDetails(specString: string, rollData: Record<string, any>, effectName: string): OvertimeDetails | null {
   // A spec that is one @reference may hold several fields, so it is substituted before splitting.
   const single = /^\s*@[\w.-]+\s*$/.test(specString);
@@ -2025,20 +1968,16 @@ export function parseOvertimeDetails(specString: string, rollData: Record<string
     raw[key] = replaceAtFields(value, rollData, { blankValue: 0, maxIterations: 3 });
   }
 
-  // Parse turn
   const turn = (raw.turn === "end" ? "end" : "start") as "start" | "end";
 
-  // Parse save ability
   const saveAbilityString = raw.saveAbility ?? "";
   const saveAbility = (saveAbilityString.includes("|") ? saveAbilityString.split("|") : [saveAbilityString])
     .map((s: string) => s.trim().toLowerCase());
 
-  // Parse roll type
   const rollTypeString = raw.rollType ?? (saveAbility[0] ? "save" : "damage");
   const rollType = (rollTypeString.includes("|") ? rollTypeString.split("|") : [rollTypeString])
     .map((s: string) => s.trim().toLowerCase())[0] as "save" | "check" | "skill" | "damage";
 
-  // Parse saveDC
   let saveDC = -1;
   if (raw.saveDC) {
     try {
@@ -2049,7 +1988,6 @@ export function parseOvertimeDetails(specString: string, rollData: Record<string
     }
   }
 
-  // Parse actionSave with validation
   let actionSave: "dialog" | "roll" | undefined = undefined;
   if (raw.actionSave) {
     if (["dialog", "roll"].includes(raw.actionSave)) {
@@ -2062,21 +2000,17 @@ export function parseOvertimeDetails(specString: string, rollData: Record<string
     }
   }
 
-  // Parse count actions
   let saveCount: CountAction | undefined;
   let failCount: CountAction | undefined;
 
-  // Handle saveCount parameter (e.g., saveCount=1, saveCount=2:petrified)
   if (raw.saveCount !== undefined) {
     saveCount = parseCountAction(raw.saveCount, "remove");
   }
-  // Handle failCount parameter
   if (raw.failCount !== undefined) {
     failCount = parseCountAction(raw.failCount, "permanent");
   }
 
-  // Default: if neither saveCount nor failCount is specified and there's a valid saveDC,
-  // remove the effect on a single successful save.
+  // With neither count and a valid saveDC, one successful save removes the effect
   if (saveCount === undefined && failCount === undefined && saveDC > -1) {
     saveCount = { count: 1, mode: "remove", consecutive: false };
   }
@@ -2125,19 +2059,16 @@ export function serializeOvertimeDetails(data: Record<string, any>): string {
 
   if (data.label) parts.push(`label=${data.label}`);
 
-  // Roll configuration
   if (data.rollType && data.rollType !== "save") parts.push(`rollType=${data.rollType}`);
   if (data.saveAbility) parts.push(`saveAbility=${data.saveAbility}`);
   if (data.saveDC !== undefined && data.saveDC !== "" && data.saveDC !== "-1") parts.push(`saveDC=${data.saveDC}`);
   if (data.saveMagic) parts.push(`saveMagic=true`);
 
-  // Damage
   if (data.damageRoll) parts.push(`damageRoll=${data.damageRoll}`);
   if (data.damageType) parts.push(`damageType=${data.damageType}`);
   if (data.damageBeforeSave) parts.push(`damageBeforeSave=true`);
   if (data.saveDamage && data.saveDamage !== "nodamage") parts.push(`saveDamage=${data.saveDamage}`);
 
-  // Count thresholds
   if (data.saveCountEnabled && data.saveCountNum) {
     const countStr = `${data.saveCountNum}${data.saveCountConsecutive ? "c" : ""}${data.saveCountMode === "remove" ? "-" : "+"}${data.saveCountEffectSpec || ""}`;
     parts.push(`saveCount=${countStr}`);
@@ -2147,14 +2078,11 @@ export function serializeOvertimeDetails(data: Record<string, any>): string {
     parts.push(`failCount=${countStr}`);
   }
 
-  // Action save
   if (data.actionSave && data.actionSave !== "none") parts.push(`actionSave=${data.actionSave}`);
 
-  // Conditions
   if (data.applyCondition) parts.push(`applyCondition=${data.applyCondition}`);
   if (data.removeCondition) parts.push(`removeCondition=${data.removeCondition}`);
 
-  // Advanced options — only emit non-defaults
   if (data.macro) parts.push(`macro=${data.macro}`);
   if (data.itemName) parts.push(`itemName=${data.itemName}`);
   if (data.chatFlavor) parts.push(`chatFlavor=${data.chatFlavor}`);
@@ -2229,7 +2157,7 @@ export async function processTurnOverTime(combat: Combat.Implementation, combata
   const actor = combatant?.actor;
   if (!actor) return;
   if (startTurn) removeActionUsed(actor);
-  // The bearer's entries at its turn (M15): OverTime and ActivityOverTime read as entries (lib/entries/overtime.ts)
+  // The bearer's OverTime and ActivityOverTime entries
   await runEvent(startTurn ? "turnStart" : "turnEnd", { actor, combat });
 }
 export async function completeActivityUse(activityRef: Activity | string | undefined,
@@ -2273,8 +2201,8 @@ export async function completeActivityUse(activityRef: Activity | string | undef
   let localRoll = asUser?.id === game.user?.id;
   if (localRoll) {
     return await new Promise((resolve) => {
-      const maxWait = 90; // If the activity usage doesn't complete in 90 seconds then we have a problem
-      // The use's targets travel with the use; the player's targets are left alone (M2 stage 7)
+      const maxWait = 90; // seconds
+      // The use's targets travel with the use; the player's targets are left alone
       if (game.user && memberCount(targetsToUse) === 0 && activityTargetsSelf(activity)) {
         const selfTarget = tokenOf(tokenFor(activity.item.actor));
         if (selfTarget) targetsToUse = new TokenDocumentSet([selfTarget]);
@@ -2284,17 +2212,15 @@ export async function completeActivityUse(activityRef: Activity | string | undef
 
       let abortHookName = `midi-qol.preAbort.${activity?.uuid}`;
       if (!(activity)) {
-        // Magic items create a pseudo item when doing the roll so have to hope we get the right completion
+        // Magic items roll a pseudo item: the generic hook
         abortHookName = "midi-qol.preAbort";
       }
       usage.sequenceId = foundry.utils.randomID();
       let completeHookName = `midi-qol.postCleanup.${activity.uuid}`;
       // @ts-expect-error no clue
       if (!activity || activity.activity?.id || isActivityType(activity, "cast")) {
-        // Magic items create a pseudo item when doing the roll so have to hope we get the right completion
-        // Forward activities and CastActivity won't fire postCleanup with the cast activity's UUID —
-        // the spell workflow fires it with the spell activity's UUID instead.
-        // Use the generic hook and rely on sequenceId gating to match the correct workflow.
+        // Magic items roll a pseudo item; forward and cast activities complete with the spell activity's UUID.
+        // The generic hook, gated on sequenceId, matches the right workflow.
         completeHookName = "midi-qol.postCleanup";
       }
 
@@ -2383,7 +2309,7 @@ export type MidiOptions = {
   activityId?: string;
   /** Rolled for a player by someone who can't act for them (a player, with no GM connected): no optional-bonus prompts */
   unattended?: boolean;
-  /** A save asked through the request core (lib/requests.ts): its roll is the one that claims the request */
+  /** A save asked through the request core: its roll is the one that claims the request */
   requestClaim?: string;
   /** The mode picked in the hub's inbox for a requested roll: applied as dnd5e's dialog applies its button */
   inboxMode?: "normal" | "advantage" | "disadvantage";
@@ -2428,7 +2354,7 @@ export type MidiOptions = {
   saveItem?: Item.Implementation;
   saveItemUuid?: string;
   saveActivityUuid?: string;
-  /** M32a step 3: a failed save's bonuses are asked later, with its saveFailed reactions (not in the roll) */
+  /** A failed save's bonuses are asked later, with its saveFailed reactions (not in the roll) */
   failBonusesWithReactions?: boolean;
   simulate?: boolean;
   // grantsActor/grantsToken: The opposing entity that grants advantage/disadvantage.
@@ -2453,9 +2379,7 @@ export type MidiOptions = {
   rollSkills?: string[];
   /** Multiple tools available for a tool check (e.g., ["thief", "smith"]) */
   rollTools?: string[];
-  /** Pre-computed advantage data per choice (ability/skill/tool), populated by Workflow.ts and deserialized by GMAction.
-   *  A roll is always ONE type, so one object suffices for abilities, skills, or tools.
-   */
+  /** Pre-computed advantage per choice; a roll is one type, so one map serves abilities, skills or tools */
   advantageByChoice?: Record<string, PreComputedAdvantageData>;
 };
 type SerializedMidiOptions = Omit<MidiOptions, "targetsToUse" | "rollAs" | "asUser"> & {
@@ -2480,8 +2404,8 @@ export async function completeItemUse(itemRef: Item.Implementation | string, con
     const selected: Activity = item.system.activities.find(a => a.id === activityId || a.identifier === activityIdentifier)
     if (selected) return completeActivityUse(selected, activityConfig, dialog, message);
   }
+  // Usable activities: no riders, automationOnly, or failed canUse
   // @ts-expect-error no dnd5e-types
-  // Filter usable activities: exclude riders, automationOnly, and activities that fail visibility checks (canUse)
   const activities = item.system.activities?.filter(a =>
     a.canUse !== false &&
     !a.isRider &&
@@ -2505,18 +2429,13 @@ export function untargetAllTokens(combat: Combat.Implementation) {
 
   const previous = combat.turns[prevTurn];
   if ((game.user?.isGM && ["allGM", "all"].includes(autoRemoveTargets)) || (autoRemoveTargets === "all" && canvas.tokens?.controlled.find(t => t.id === previous.token?.id))) {
-    // release current targets
     game.user?.targets.forEach((t: Token) => {
       t.setTarget(false, { releaseOthers: false });
     });
   }
 }
 
-/**
- * Get the vitality item for an actor (a feature with uses that serves as a vitality pool)
- * @param actor The actor to get the vitality item for
- * @returns The vitality item if found, undefined otherwise
- */
+/** The actor's vitality item (a feature whose uses are the vitality pool), if any */
 export function getVitalityItem(actor: Actor.Implementation | null | undefined): Item.Implementation | undefined {
   if (!actor) return undefined;
   const itemName = vitalityItemName();
@@ -2524,11 +2443,7 @@ export function getVitalityItem(actor: Actor.Implementation | null | undefined):
   return actor.items.getName(itemName) ?? undefined;
 }
 
-/**
- * Get the current vitality value for an actor
- * @param actor The actor to get vitality for
- * @returns The current vitality value, or undefined if no vitality system is configured
- */
+/** The actor's current vitality; undefined without a vitality item */
 export function getVitalityValue(actor: Actor.Implementation | null | undefined): number | undefined {
   if (!actor) return undefined;
 
@@ -2541,11 +2456,7 @@ export function getVitalityValue(actor: Actor.Implementation | null | undefined)
   return undefined;
 }
 
-/**
- * Get the maximum vitality value for an actor
- * @param actor The actor to get max vitality for
- * @returns The maximum vitality value, or undefined if no vitality system is configured
- */
+/** The actor's maximum vitality; undefined without a vitality item */
 export function getVitalityMax(actor: Actor.Implementation | null | undefined): number | undefined {
   if (!actor) return undefined;
 
@@ -2558,9 +2469,7 @@ export function getVitalityMax(actor: Actor.Implementation | null | undefined): 
   return undefined;
 }
 
-/**
- * Check if the actor has a vitality system configured
- */
+/** Whether the actor has a vitality item */
 export function hasVitalitySystem(actor: Actor.Implementation | null | undefined): boolean {
   if (!actor) return false;
   return !!getVitalityItem(actor);
@@ -2581,26 +2490,22 @@ export function checkIncapacitated(actorRef?: Actor.Implementation | TokenOrDocu
   // @ts-expect-error no dnd5e-types
   if (actor.system.traits?.ci?.value?.has("incapacitated")) return false;
 
-  // Check vitality system
   const vitality = getVitalityValue(actor as Actor.Implementation);
   if (vitality !== undefined) {
-    // Check vitalityDeathRequires setting: "vitalityOnly" = dead when vitality=0, "vitalityAndHP" = dead when both are 0
+    // "vitalityOnly": dead at 0 vitality; "vitalityAndHP": dead when both are 0
     const deathRequires = configSettings.optionalRules.vitalityDeathRequires || "vitalityOnly";
     // @ts-expect-error no dnd5e-types
     const hpValue = actor?.system.attributes?.hp?.value ?? 0;
     if (deathRequires === "vitalityOnly") {
-      // Dead when vitality reaches 0, regardless of HP
       if (vitality <= 0) {
         status = "dead";
       }
     } else {
-      // Dead only when both vitality and HP are 0
       if (vitality <= 0 && hpValue <= 0) {
         status = "dead";
       }
     }
   } else {
-    // No vitality system - just check HP
     // @ts-expect-error no dnd5e-types
     if (!actor.system?.attributes?.hp?.value) {
       (debug("No hp attribute for ", actor));
@@ -2637,16 +2542,9 @@ export function checkDistance(t1: any, t2: any, distance: number, options: { wal
   return 0 <= dist && dist <= distance;
 }
 
-// ==================== PERIMETER DISTANCE HELPERS ====================
-// These functions compute the minimum distance between token perimeters (actual shapes)
-// rather than between grid square centers. Supports all v13 token shapes:
-// rectangles, hexagonal polygons, circles, and ellipses.
+// Perimeter distances: between token shapes (rectangle, hex, circle, ellipse), not grid square centres.
 
-/**
- * Get a token's perimeter as a PIXI.Polygon in world coordinates.
- * Uses token.getShape() for the actual shape (hex, circle, ellipse, rectangle)
- * and translates from local to world coordinates.
- */
+/** A token's shape (token.getShape()) as a PIXI.Polygon in world coordinates */
 export function getTokenPerimeterPolygon(token: Token): PIXI.Polygon {
   const shape = token.getShape();
   const { x, y } = token.document;
@@ -2688,14 +2586,7 @@ function ellipseToPolygon(ellipse: PIXI.Ellipse, segments: number = 24): PIXI.Po
   return new PIXI.Polygon(pts);
 }
 
-/**
- * Find the closest point on a polygon's perimeter to a given point.
- * Uses foundry.utils.closestPointToSegment for each edge.
- * @param polygon - The polygon (in world coordinates, closed or open)
- * @param px - X coordinate of the point
- * @param py - Y coordinate of the point
- * @returns The closest point on the polygon's perimeter
- */
+/** The closest point on a polygon's perimeter (world coordinates, closed or open) to (px, py) */
 export function closestPointOnPerimeter(polygon: PIXI.Polygon, px: number, py: number): { x: number, y: number } {
   const pts = polygon.points;
   const numPts = pts.length;
@@ -2723,12 +2614,7 @@ export function closestPointOnPerimeter(polygon: PIXI.Polygon, px: number, py: n
   return best;
 }
 
-/**
- * Compute the closest points on two polygon perimeters.
- * @param poly1 - First polygon (in world coordinates)
- * @param poly2 - Second polygon (in world coordinates)
- * @returns The closest points on each polygon's perimeter
- */
+/** The closest points on two polygons' perimeters (world coordinates) */
 export function closestPerimeterPoints(poly1: PIXI.Polygon, poly2: PIXI.Polygon): { p1: { x: number, y: number }, p2: { x: number, y: number } } {
   // Quick overlap check using bounding boxes
   const b1 = poly1.getBounds();
@@ -2758,9 +2644,6 @@ export function closestPerimeterPoints(poly1: PIXI.Polygon, poly2: PIXI.Polygon)
   return { p1, p2 };
 }
 
-/**
- * Get the centroid of a polygon.
- */
 function polygonCentroid(poly: PIXI.Polygon): { x: number, y: number } {
   const pts = poly.points;
   let cx = 0, cy = 0;
@@ -2774,9 +2657,7 @@ function polygonCentroid(poly: PIXI.Polygon): { x: number, y: number } {
 
 
 
-/**
- * Options for wall collision checking.
- */
+/** Options for wall collision checks */
 export interface WallCollisionOptions {
   /** Source document for the collision check (typically token document) */
   source?: any;
@@ -2794,19 +2675,14 @@ export interface WallCollisionOptions {
   destTopElevation?: number;
 }
 
-/**
- * Get the vision height fraction for a token, respecting per-token flags and the global setting.
- * Returns the fraction (0-1) of the token's height to use for vision/targeting elevation.
- */
+/** The fraction (0-1) of a token's height used for vision/targeting elevation: its flag, else the setting */
 function getTokenHeightFraction(token: Token.Implementation, flagName: "visionSourceHeight" | "visionTargetHeight"): number {
   const flagValue = foundry.utils.getProperty(token.document, `flags.midi-qol.${flagName}`) as number | undefined;
   if (flagValue != null) return Math.clamp(flagValue, 0, 100) / 100;
   return configSettings.optionalRules.visionTestHeight === "top" ? 1.0 : 0.5;
 }
 
-/**
- * Compute the effective elevation for a token based on its vision height flags/setting.
- */
+/** A token's vision/targeting elevation, from its vision height flag or the setting */
 export function getTokenVisionElevation(token: Token.Implementation, flagName: "visionSourceHeight" | "visionTargetHeight"): number {
   const baseElev = tokenSourceElevation(token);
   const gridDistance = canvas.dimensions?.distance ?? 5;
@@ -2814,10 +2690,7 @@ export function getTokenVisionElevation(token: Token.Implementation, flagName: "
   return baseElev + (depth * gridDistance * getTokenHeightFraction(token, flagName));
 }
 
-/**
- * v14: Check if a region surface blocks the path between two elevated points.
- * Returns false immediately for same-elevation rays (no surface can block).
- */
+/** Whether a region surface blocks the path between two elevated points (never at equal elevations) */
 function checkSurfaceCollision(
   origin: { x: number, y: number },
   dest: { x: number, y: number },
@@ -2826,9 +2699,8 @@ function checkSurfaceCollision(
   const originElev = options.originElevation;
   const destElev = options.destElevation;
   if (originElev === undefined || destElev === undefined || originElev === destElev) return false;
-  // Test rays at bottom, center, and top of token vertical extents.
-  // A surface has openings (e.g. balcony edge) that only some rays pass through.
-  // If ANY ray is clear, the attack has a path and is not blocked.
+  // Rays at the bottom, middle and top of each token: a surface's openings (a balcony edge) may pass only some, and
+  // any clear ray is a path.
   const originTop = options.originTopElevation ?? originElev;
   const destTop = options.destTopElevation ?? destElev;
   const originMid = (originElev + originTop) / 2;
@@ -2858,21 +2730,13 @@ export function collisionLevel(token: Token.Implementation | TokenDocument.Imple
   return canvas?.scene?.levels?.get(document?._source.level) ?? canvas?.level;
 }
 
-/**
- * Check if a wall blocks the path between two points.
- * Respects the wallsBlockRange setting and handles different collision modes.
- *
- * @param origin - Starting point {x, y}
- * @param dest - Destination point {x, y}
- * @param options - Collision check options
- * @returns true if collision detected (path blocked), false if clear
- */
 /** Only walls that block movement give total cover: darkness and sight-only walls (curtains) leave a target attackable */
 function wallBlocksPath(origin: { x: number, y: number }, dest: { x: number, y: number }, source: WallCollisionOptions["source"], level: unknown): boolean {
   // @ts-expect-error v14 collision level not in fvtt-types
   return !!CONFIG.Canvas.polygonBackends.move.testCollision(origin, dest, { source, mode: "any", type: "move", level });
 }
 
+/** Whether walls (per the wallsBlockRange setting) or a region surface block the path from origin to dest */
 export function checkWallCollision(
   origin: { x: number, y: number },
   dest: { x: number, y: number },
@@ -2886,25 +2750,12 @@ export function checkWallCollision(
   // A cover module (AutoCover) has answered for the whole target
   if (coverVisible !== undefined) return !coverVisible;
   blocked = !!wallBlocksPath(origin, dest, source, level);
-  // v14: also check region surface collisions for cross-elevation rays
+  // Region surfaces, for cross-elevation rays
   if (!blocked) blocked = checkSurfaceCollision(origin, dest, options);
   return blocked;
 }
 
-/**
- * Compute the minimum grid distance between two token perimeters.
- * This finds the closest points on each token's bounding rectangle perimeter
- * and measures the grid distance between them.
- *
- * @param t1 - First token (or token reference)
- * @param t2 - Second token (or token reference)
- * @param options - Options for distance calculation
- * @returns The grid distance between perimeters, or -1 if blocked/invalid
- */
-/**
- * Check if two token shapes overlap.
- * Uses bounding box check then centroid containment for convex shapes.
- */
+/** Whether two token shapes overlap: bounding boxes, then centroid containment (convex shapes) */
 export function shapesOverlap(poly1: PIXI.Polygon, poly2: PIXI.Polygon): boolean {
   const b1 = poly1.getBounds();
   const b2 = poly2.getBounds();
@@ -2975,11 +2826,7 @@ export function wallsGiveTotalCover(attacker: Token.Implementation | CoverPoint,
 
 
 
-/**
- * Measure point-to-point distance using the current grid mode.
- * On gridless scenes with griddedGridless enabled, uses the SquareGrid proxy.
- * Otherwise uses canvas.grid.measurePath directly.
- */
+/** Point-to-point distance on the scene's grid; a square grid proxy on gridless scenes with griddedGridless */
 export function measurePointDistance(p1: { x: number, y: number }, p2: { x: number, y: number }): number {
   if (!canvas?.grid) return 0;
   const isGridless = canvas.grid.isGridless;
@@ -3004,37 +2851,11 @@ export function rangeToSceneUnits(value: number | undefined | null, units: strin
 
 
 /**
- * Get the distance between two tokens using the configured measurement method.
- * This is the main token-to-token distance function used throughout midi-qol.
- * It respects the configSettings.optionalRules.distanceMeasurement setting.
- *
- * For token-to-point distance (e.g. template placement), use getPerimeterDistanceToPoint() instead.
- *
- * @param t1 - First token (or token reference)
- * @param t2 - Second token (or token reference)
- * @param options - Options for distance calculation
- * @returns The distance between the tokens, or -1 if invalid/blocked
- */
-/**
- * The committed position of a token, ignoring any movement animation in flight.
- *
- * Both `token.center` and `token.document.x` interpolate while a move animates: measured during a
- * three-square move, document.x reported 3210, 3300 and 3410 before finally reaching 3500, and
- * `move()` itself resolves at 3410 — before arrival. `movement.state` reads "completed" throughout,
- * so it cannot be used as a gate either. Measuring range mid-animation therefore uses a square the
- * token merely passed through, and an attack made straight after moving is rejected as out of range
- * from the *old* position.
- *
- * `_source` holds the destination from the event the database write lands and never interpolates,
- * which is why core reads it too - see Token#checkCollision, which derives its origin as
- * `getMovementOrigin(this.document._source)`.
- *
- * Note this is committed state, not intended state: in the few milliseconds between calling move()
- * and the write landing, `_source` is still the origin, and during an uncommitted drag preview it
- * remains the pre-drag position. Both are the correct answer to "where is this token now".
- *
- * Elevation, width and height animate the same way, and a background tab never applies the drawn
- * position at all: `token.x`/`token.y` read 0 there.
+ * The committed position of a token, ignoring movement animation. `token.center` and `token.document.x` interpolate
+ * while a move animates (`move()` resolves before arrival and `movement.state` reads "completed" throughout), so range
+ * measured then would use a square passed through. `_source` holds the destination once the write lands, as core's
+ * Token#checkCollision reads it; before that, and during a drag preview, it is the old position. Elevation, width and
+ * height animate too, and in a background tab `token.x`/`token.y` read 0.
  */
 export function tokenSourcePosition(tokenRef: any): { x: number, y: number, elevation: number, width: number, height: number } {
   const doc = tokenFor(tokenRef) ?? tokenRef;
@@ -3085,10 +2906,8 @@ function mountOf(token: any): any {
 }
 
 /**
- * Whether an attack is one the range rules bite on: a ranged attack, or a melee weapon being thrown.
- *
- * Shared so the caller deciding whether to check and the branch deciding what a failure means agree
- * about what counts. They did not, and a javelin fell through the gap in both.
+ * Whether range rules apply to an attack: a ranged attack, or a thrown melee weapon. Shared so the decision to check
+ * and the meaning of a failure agree.
  */
 export function isRangeCheckable(activity: Activity): boolean {
   const actionType = activity?.actionType ?? "";
@@ -3099,21 +2918,13 @@ export function isRangeCheckable(activity: Activity): boolean {
 }
 
 /**
- * The normal and long range of an activity, in the activity's own units.
- *
- * An activity that does not set its own range reports `range.value` as the furthest usable
- * distance — for a weapon, its long range — so reading that as the normal range makes the two equal
- * and leaves the long-range disadvantage unreachable: everything beyond normal range is also beyond
- * `range`, and the out-of-range test above it has already returned. Measured, no weapon in the game
- * was ever getting disadvantage past its short range, an archer included. The true pair survives on
- * the item.
- *
- * Spells are unaffected either way: a spell's own range is its real one and it has no long range,
- * so the derived value already agrees.
+ * The normal and long range of an activity, in its own units. An activity without its own range reports `range.value`
+ * as the furthest usable distance (a weapon's long range), which would leave long-range disadvantage unreachable, so
+ * the pair comes from the item. A spell has no long range, so its derived value agrees.
  */
 export function activityRanges(activity: Activity): { normal: number, long: number } {
   const own: any = activity?.range ?? {};
-  // An activity that overrides its range means it; the item's is no longer relevant.
+  // An overridden range is the activity's own
   if (own.override) return { normal: (own.value || own.reach) || 0, long: Number(own.long) || 0 };
   // @ts-expect-error no dnd5e-types
   const item: any = activity?.item?.system?.range;
@@ -3171,7 +2982,7 @@ export function totalCoverTargets(activity: Activity, token: TokenOrDocument | u
   if (!token) return [];
   const tokenDocument = tokenFor(token);
   const others = [...targets].filter(target => tokenFor(target) !== tokenDocument);
-  // A barrier to uses is not cover: no setting or property ignores it (lib/barrierUses.ts)
+  // A barrier to uses is not cover: no setting or property ignores it
   const barred = others.filter(target => !!useBarrierBetween(tokenDocument, tokenFor(target), activity));
   const coverCalculation = configSettings.optionalRules.coverCalculation;
   if (!coverCalculation || coverCalculation === "none" || activity.midiProperties?.ignoreFullCover) return barred;
@@ -3206,10 +3017,7 @@ export function hasCoverTotal(actor: Actor | null | undefined, from?: TokenOrDoc
   return !(target && attacker && sharesInside(target, attacker));
 }
 
-/**
- * Get the effective cover bonus for a target, from any source.
- * Returns the higher of the dnd5e status-based cover and the module-computed cover.
- */
+/** A target's effective cover bonus: the higher of dnd5e's status cover and the cover module's */
 export function getCoverBonus(attacker: TokenOrDocument, target: TokenOrDocument, activity?: Activity): number {
   try {
     return coverFor(attacker, target, { activity: activity instanceof Item ? undefined : activity }).bonus;
@@ -3222,15 +3030,9 @@ export function getCoverBonus(attacker: TokenOrDocument, target: TokenOrDocument
 }
 
 /**
- * A view of a token as though it stood somewhere else.
- *
- * Every cover backend answers for a token at its current position, which is no help to anything
- * asking "what cover would the target have if I attacked from over there?" — a planner choosing
- * between squares, a ruler preview, a macro weighing a move. Moving the token to ask is not an
- * option: it is a document update, it is visible, and it is wrong if anything throws in between.
- *
- * So the token is presented at the position instead. Geometry is overridden and everything else —
- * actor, scene, flags, methods — forwards to the real token, because a backend may read any of it.
+ * A view of a token as though it stood at `position`, to ask a cover backend about another square without moving it
+ * (an update, visible, and wrong if anything throws). Geometry is overridden; everything else forwards to the real
+ * token, as a backend may read any of it.
  */
 export function tokenAtPosition(token: Token.Implementation, position: CoverPosition): Token.Implementation {
   const gridX = canvas?.grid?.sizeX ?? 100;
@@ -3272,16 +3074,6 @@ export function tokenAtPosition(token: Token.Implementation, position: CoverPosi
   return view;
 }
 
-/**
- * Returns the raw cover bonus from the configured cover module.
- * Does NOT check cover statuses, apply attack-specific reductions (sharpshooter, etc.),
- * or reconcile with status-based cover.
- *
- * `options.position` asks the question from a square the attacker is not standing on, in scene
- * pixels and measured from the token's top-left corner as `TokenDocument#x`/`y` are. The configured
- * cover backend still supplies the answer, so a caller planning a move gets the same number the
- * attack will later be resolved with rather than a second opinion of its own.
- */
 type AutoCoverTier = "none" | "half" | "threeQuarters" | "total";
 let autoCoverFailed = false;
 
@@ -3315,6 +3107,11 @@ export function autoCoverTier(attacker: TokenOrDocument | undefined, target: Tok
   }
 }
 
+/**
+ * The raw cover bonus from the configured cover provider: no cover statuses, attack-specific reductions (Sharpshooter...)
+ * or status reconciliation. `options.position` asks from a square the attacker is not on (scene pixels, top-left as
+ * `TokenDocument#x`/`y`), answered by the same backend the attack will use.
+ */
 export function computeCoverBonus(attackerIn: TokenOrDocument | undefined, targetIn: TokenOrDocument, activity?: Activity,
   options: { position?: CoverPosition, origin?: CoverPosition } = {}): number {
   let attacker = tokenFor(attackerIn);
@@ -3327,7 +3124,7 @@ export function computeCoverBonus(attackerIn: TokenOrDocument | undefined, targe
   }
   if (!target) return 0;
   try {
-    // The cover service's active provider (services/cover.ts), chosen by the Cover Calculation setting
+    // The cover service's active provider, chosen by the Cover Calculation setting
     return coverBetween({ attacker: attacker ?? undefined, target, activity, origin: options.origin }).bonus;
   } catch (err) {
     const message = "Error in computeCoverBonus";
@@ -3337,9 +3134,7 @@ export function computeCoverBonus(attackerIn: TokenOrDocument | undefined, targe
   }
 }
 
-/**
- * Result of computing the effective AC for a target in an attack.
- */
+/** A target's effective AC against an attack */
 export interface TargetACResult {
   effectiveAC: number;          // Final AC to compare against attack roll
   baseAC: number;               // ac.value minus status cover
@@ -3363,7 +3158,7 @@ export function computeTargetAC(
   options: {
     ignoreCover?: boolean;
     targetACMod?: number;
-    /** M15: what the entries said about this target's cover from the use (lib/entries/serviceEvents.ts) */
+    /** What the use's entries say about this target's cover */
     entryCover?: EntryCover;
   } = {}
 ): TargetACResult {
@@ -3389,12 +3184,9 @@ export function computeTargetAC(
 
   // Effective cover is the higher of status vs module
   let effectiveCoverBonus = Math.max(statusCoverBonus, moduleCoverBonus);
-  // Delta is what we need to ADD beyond what dnd5e already baked into ac.value
+  // Added beyond the status cover dnd5e already put in ac.value
   let appliedCoverDelta = Math.max(moduleCoverBonus - statusCoverBonus, 0);
 
-  // --- Attack-specific reductions ---
-
-  // ignoreFullCover (midi property on activity)
   if (activity?.midiProperties?.ignoreFullCover) {
     //@ts-expect-error item.type includes dnd5e subtypes
     if (item?.type === "spell") {
@@ -3445,15 +3237,11 @@ export function computeTargetAC(
     appliedCoverDelta = 0;
   }
 
-  // Final AC: start from ac.value (includes status cover except total covere),
-  // add delta (module cover above status), subtract status if cover ignored,
-  // add targetACMod, subtract flanking
+  // ac.value includes status cover, except total cover
   let effectiveAC = acValue + targetACMod;
   if (coverIgnored) {
-    // Remove the status cover baked into ac.value
     effectiveAC -= statusCoverBonus;
   } else {
-    // Add any module cover above the status
     effectiveAC += appliedCoverDelta;
   }
 
@@ -3526,8 +3314,7 @@ export function getAutoRollAttack(workflow?: Workflow): boolean {
  */
 export function dnd5eRollType(source: any): string | undefined {
   switch (source?.type) {
-    // 6.0 files death saves under "save" and distinguishes them by system.type; the old vocabulary
-    // gave them their own string, and midi's callers rely on telling them apart.
+    // dnd5e 6 marks death saves by system.type; midi's callers tell them apart
     case "save": return foundry.utils.getProperty(source, "system.type") === "death" ? "death" : "save";
     // 6.0 posts initiative as a check message
     case "check": if (foundry.utils.getProperty(source, "system.type") === "initiative") return "initiative";
@@ -3540,7 +3327,6 @@ export function dnd5eRollType(source: any): string | undefined {
   }
 }
 
-/** Whether a message is one of dnd5e's roll cards rather than an item/usage card. */
 /** What a chat-card save request asks for: the roll that answers it */
 export type SaveRequestKind = { rollType: string, abilities: string[], skills: string[], tools: string[] };
 
@@ -3563,6 +3349,7 @@ export function rollAnswersRequest(message: ChatMessage.Implementation, kind: Sa
   }
 }
 
+/** Whether a message is one of dnd5e's roll cards rather than an item/usage card */
 export function isDnd5eRollMessage(source: any): boolean {
   return dnd5eRollType(source) !== undefined;
 }
@@ -3645,16 +3432,6 @@ export function getSpeaker(actor: Actor.Implementation) {
   return speaker;
 }
 
-/** 
- * Find tokens nearby
- * @param {number|null} disposition. same(1), opposite(-1), neutral(0), ignore(null) token disposition
- * @param {Token} token The token to search around
- * @param {number} distance in game units to consider near
- * @param {options} canSee Require that the potential target can sense the token
- * @param {options} isSeen Require that the token can sense the potential target
- * @param {options} includeIcapacitated: boolean count incapacitated tokens
- */
-
 function mapTokenString(disposition: string | number): number | null {
   if (typeof disposition === "number") return disposition
   if (disposition.toLocaleLowerCase().trim() === i18n("TOKEN.DISPOSITION.FRIENDLY")?.toLocaleLowerCase()) return 1;
@@ -3689,27 +3466,15 @@ export function findNearbyCount(
 }
 
 /**
- * findNearby
- * @param {number} [disposition]          What disposition to match - one of CONST.TOKEN.DISPOSITIONS
- 
- * @param {string} [disposition]          What disposition to match - one of (localize) Friendly, Neutral, Hostile, Secret, all
- * @param {null} [disposition]            Match any disposition
- * @param {Array<string>} [disposition]   Match any of the dispostion strings
- * @param {Array<number>} [disposition]   Match any of the disposition numbers
- * @param {Token} [token]                 The token to use for the search
- * @param {string} [token]                A token UUID
- * @param {number} [distance]             The distance from token that will match
- * @param {object} [options]
- * @param {number} [options.MaxSize]      Only match tokens whose width * length < MaxSize
- * @param {boolean} [includeIncapacitated]  Should incapacitated actors be include?
- * @param {boolean} [canSee]              Must the potential target be able to see the token?
- * @param {boolean} isSeen                Must the token token be able to see the potential target?
- * @param {boolean} [includeToken]        Include token in the return array?
- * @param {boolean} [relative]            If set, the specified disposition is compared with the token disposition. 
- *  A specified dispostion of HOSTILE and a token disposition of HOSTILE means find tokens whose disposition is FRIENDLY
- 
-*/
-
+ * Tokens within `distance` of a token.
+ * @param disposition A CONST.TOKEN_DISPOSITIONS value, a localized name (Friendly, Neutral, Hostile, Secret, all), an
+ *   array of either, or null for any
+ * @param tokenRef The token or its UUID
+ * @param distance In scene units
+ * @param options maxSize (width * height); includeIncapacitated; canSee: the found token must sense this one; isSeen:
+ *   this token must sense it; includeToken; relative (default true): the disposition is relative to the token's, so
+ *   HOSTILE from a hostile token finds friendly ones
+ */
 export function findNearby(
   disposition: number | string | null | Array<string | number>,
   tokenRef: Token.Implementation | string,
@@ -3899,7 +3664,6 @@ export async function expireMyEffects(this: Workflow, effectsToExpire: string[])
   const missed = !!this.activity?.hasAttack && this.targets.count > 0 && !this.hitTargets.count && !this.hitTargetsEC?.count;
   const expireDamage = effectsToExpire.includes("DamageDealt") && !this.effectsAlreadyExpired.includes("DamageDealt");
   const expireInitiative = effectsToExpire.includes("Initiative") && !this.effectsAlreadyExpired.includes("Initiative");
-  //
   expireAnyAction ||= expireBonusAction || expireReaction || expireTurnAction;
   if (expireAnyAction) effectsToExpire.push("1Action");
   // Recorded as done with 1Action, or a later call in the same workflow expires them again
@@ -3907,7 +3671,6 @@ export async function expireMyEffects(this: Workflow, effectsToExpire: string[])
   if (expireReaction) effectsToExpire.push("Reaction");
   if (expireTurnAction) effectsToExpire.push("Turn Action");
   if (expireMiss) effectsToExpire.push("1Miss");
-  // expire any effects on the actor that require it
   let allEffects = getAppliedEffects(this.actor, { includeEnchantments: true });
   const myExpiredEffects = allEffects?.filter(ef => {
     const specialDuration = foundry.utils.getProperty(ef.flags, "dae.specialDuration") as string[];
@@ -3944,8 +3707,7 @@ export async function expireRollEffect(this: Actor.Implementation, rolltype: str
     if (success === true && specialDuration.includes(`is${rollType}Success`)) return true;
     if (success === true && specialDuration.includes(`is${rollType}Success.${abilityId}`)) return true;
     if (success === false && specialDuration.includes(`is${rollType}Failure`)) return true;
-    // DAE offered "isConcentrationSaveFail" (no -ure) as the dropdown label until dae 14.0.14, so it
-    // never matched here. Effects saved with it still exist in worlds.
+    // Older DAE stored "is…Fail" (no -ure); effects with it still exist
     if (success === false && specialDuration.includes(`is${rollType}Fail`)) return true;
     if (success === false && specialDuration.includes(`is${rollType}Failure.${abilityId}`)) return true;
     return false;
@@ -3959,7 +3721,6 @@ export async function expireRollEffect(this: Actor.Implementation, rolltype: str
   }
 }
 
-// This doesn't actually _need_ to be used anywhere as long as we're strict about things
 /** The members that can be targets (with an actor, not a group…): every member of a token set, with a canvas token or not */
 export function validTargetTokens(tokens?: Iterable<TokenOrDocument>): TokenDocumentSet {
   const members = tokens instanceof TokenDocumentSet ? tokens.documents : [...(tokens ?? [])];
@@ -3997,14 +3758,12 @@ export function actorFromUuid(uuid?: string): any {
   return null;
 }
 
-// TODO: This
 /** A flags.midi-qol.optional bonus's buttons for a roll: its own selector's value and its `.all` value, labelled */
 export function flagBonusButtons(actor: Actor.Implementation, flag: string, flagSelector: string, owner: object | undefined, item: Item | undefined): FlagBonusButton[] {
   const buttons: FlagBonusButton[] = [];
-      let flagData: any = foundry.utils.getProperty(owner ?? {}, flag) as any; // TODO This should be tightened up
+      let flagData: any = foundry.utils.getProperty(owner ?? {}, flag) as any;
   let value: string | undefined = foundry.utils.getProperty(flagData ?? {}, flagSelector) as string;
-  // Skip object values — can happen if a flag key like "damage.save" gets an extra ".all"
-  // appended by DAE deprecation logic, creating a nested object instead of a string
+  // An object when DAE's deprecation logic appended ".all" to a key such as "damage.save"
   if (typeof value === "object") value = undefined;
   let icon = "fas fa-dice-d20";
   if (value !== undefined) {
@@ -4067,8 +3826,6 @@ export function flagBonusButtons(actor: Actor.Implementation, flag: string, flag
         icon = CONFIG.Macro.sidebarIcon;
         labelDetail = value.split(".").slice(1).join(".");
       } else labelDetail = value;
-      // check force condition. if true call the callback and return obj
-
       buttons.push({
         icon: `<i class="${icon}"></i>`,
         label: (flagData?.label ?? "Bonus") + (debugEnabled > 0 ? `: ${labelDetail}` : ""),
@@ -4082,7 +3839,7 @@ export function flagBonusButtons(actor: Actor.Implementation, flag: string, flag
 
 export type FlagBonusButton = { icon: string, label: string, value: string, key: string };
 
-/** M31: what a bonus prompt provider's `open` is given (the dialog data midi's bonus code drives) */
+/** What a bonus prompt provider's `open` is given (the dialog data midi's bonus code drives) */
 export type BonusPromptData = RollModifyDialog["data"];
 
 export class RollModifyDialog extends HandlebarsApplicationMixin(ApplicationV2) {
@@ -4111,13 +3868,13 @@ export class RollModifyDialog extends HandlebarsApplicationMixin(ApplicationV2) 
     /** rollBonuses contributors' optional bonuses, shown after the flag buttons */
     candidates?: OfferedBonus[],
     onCandidate?: (dialog: RollModifyDialog, button: { candidate: OfferedBonus }) => Promise<void>,
-    /** Asked through the request core (M5b): the requester's deadline is shown (its pause asks the requester), and the dialog closes when it is answered for the player */
+    /** Asked through the request core: shows the requester's deadline; closes when answered for the player */
     request?: IncomingRequest,
-    /** M32a step 3: another part's rows shown after the bonuses (a failed save's reactions) */
+    /** Another part's rows shown after the bonuses (a failed save's reactions) */
     responses?: PromptResponses,
     /** The use whose roll it is (none for a roll outside a use) */
     workflow?: Workflow,
-    /** The roll's bonus query and phase (contract 4: a bonus's configure is asked with them) */
+    /** The roll's bonus query and phase, passed to a bonus's configure */
     bonusQuery?: RollBonusQuery,
     bonusPhase?: BonusPhase
   }
@@ -4211,7 +3968,6 @@ export class RollModifyDialog extends HandlebarsApplicationMixin(ApplicationV2) 
 
   _onDiceRollClick(event: Event) {
     event.preventDefault();
-    // Toggle the message flag
     let roll = event.currentTarget as HTMLDivElement;
     this.rollExpanded = !this.rollExpanded
 
@@ -4232,7 +3988,6 @@ export class RollModifyDialog extends HandlebarsApplicationMixin(ApplicationV2) 
     try {
       if (button.callback) {
         await button.callback(this, button);
-        // await this.getData({}; Render will do a get data, doing it twice breaks the button data?
       }
     } catch (err) {
       const message = "midi-qol | Optional flag roll error see console for details ";
@@ -4250,10 +4005,8 @@ export class RollModifyDialog extends HandlebarsApplicationMixin(ApplicationV2) 
   }
 }
 
-// v14's ChatMessage.applyMode takes message-mode strings (public/gm/blind/self/ic), replacing the
-// deprecated ChatMessage.applyRollMode + legacy roll-mode strings. midi still receives legacy
-// rollMode values from dnd5e/core, so map them across using literals (not the deprecated
-// CONST.DICE_ROLL_MODES). undefined and "roll" fall through so applyMode uses the core messageMode default.
+// Legacy roll-mode names (still passed by dnd5e/core) to Foundry 14 message modes, as literals (CONST.DICE_ROLL_MODES
+// is deprecated). "roll" and undefined give undefined, so applyMode uses the core default.
 export function rollModeToMessageMode(rollMode?: string): string | undefined {
   switch (rollMode) {
     case "publicroll": return "public";
@@ -4265,8 +4018,6 @@ export function rollModeToMessageMode(rollMode?: string): string | undefined {
   }
 }
 
-// Normalize any stored/legacy rollMode to a v14 message mode for INTERNAL use. Legacy strings map
-// across; "roll"/undefined → the core messageMode default; v14 values pass through unchanged.
 /** ChatMessage.getSpeaker for any actor or token: Foundry handles unsaved ones, fvtt-types only declares stored documents. */
 export function speakerFor(options: { actor?: Actor.Implementation | null, token?: TokenDocument.Implementation | Token.Implementation | null, scene?: Scene.Implementation | null, alias?: string }): ChatMessage.SpeakerData {
   // @ts-expect-error fvtt-types: getSpeaker accepts unsaved documents
@@ -4278,13 +4029,14 @@ export function isMessageMode(mode: string | undefined): mode is ChatMessage.Mod
   return !!mode && mode in CONFIG.ChatMessage.modes;
 }
 
+/** A stored or legacy roll mode as a message mode; "roll", "default" and undefined give the core default */
 export function toMessageMode(mode?: string): string {
   if (mode === "roll" || mode === undefined || mode === "default") return (safeGetGameSetting("core", "messageMode") as string) ?? "public";
   return rollModeToMessageMode(mode) ?? "public";
 }
 
-// Translate a v14 message mode to the legacy roll-mode vocabulary, ONLY for modules that haven't
-// migrated (e.g. monks-tokenbar, whose public is "roll"). Accepts legacy input too (idempotent).
+// A message mode as a legacy roll mode, for modules that still use them (monks-tokenbar: public is "roll").
+// Legacy input passes through.
 export function toLegacyRollMode(mode?: string): string {
   switch (mode) {
     case "public": case "ic": case "publicroll": case "roll": return "roll";
@@ -4309,7 +4061,7 @@ async function displayBeforeAfterRolls(data: {
   actor: Actor.Implementation
 }) {
   let { originalRoll, newRoll, rollMode, title, player, options, actor } = data;
-  options ??= {};  //TODO match the renderRoll to the roll type
+  options ??= {};
   // The roll's own message data, less what would make this message that roll's (a save's type and its card link)
   const { type: _type, system: _system, ...messageData } = options.messageData ?? {};
   const newRollHTML = await midiRenderRoll(newRoll);
@@ -4378,7 +4130,7 @@ export async function bonusDialog(
   // does not live on the actor. Defaults to actor when not present in the map.
   const flagOwners: Record<string, any> = options.flagOwners ?? {};
   const ownerOf = (flagName: string): any => flagOwners[flagName] ?? this.actor;
-  // A flag's own selector (options.flagSelectors: an attack's fail flags offered with its others in one ask, M15 5c)
+  // A flag's own selector (options.flagSelectors: an attack's fail flags offered with its others in one ask)
   const selectorOf = (flagName: string): string => (options.flagSelectors as Record<string, string> | undefined)?.[flagName] ?? flagSelector;
   const bonusLabel = (flagName: string): string => (foundry.utils.getProperty(ownerOf(flagName) ?? {}, `${flagName}.label`) as string) || flagName.split(".").at(-1) || flagName;
   // The bonuses applied, by name, for the before and after display
@@ -4388,7 +4140,7 @@ export async function bonusDialog(
     for (const term of bonusRoll.terms) if (!(term instanceof foundry.dice.terms.OperatorTerm)) term.options.flavor ||= bonusLabel(flagName);
   };
 
-  /** A flag's button applied to `current` (rollBonuses 6b: the flag candidates' apply): the new roll */
+  /** A flag's button applied to `current`: the new roll */
   const applyFlag = async (button: FlagBonusButton, current: Roll): Promise<Roll> => {
     const flagSelector = selectorOf(button.key);
     let roll: Roll = current;
@@ -4456,7 +4208,6 @@ export async function bonusDialog(
       if (result === undefined && debugEnabled > 0) warn(`bonusDialog | macro ${button.value} return undefined`)
     }
 
-    // do the roll modifications
     if (!resultApplied) switch (button.value) {
       case "reroll": reRoll = await roll!.reroll();
         if (showDiceSoNice) await displayDSNForRoll(reRoll, rollType, rollMode, undefined, this.actor);
@@ -4575,7 +4326,7 @@ export async function bonusDialog(
         break;
     }
 
-    if (showRoll && this.category === "ac") { // TODO do a more general fix for displaying this stuff
+    if (showRoll && this.category === "ac") {
       const newRollHTML = await midiRenderRoll(newRoll);
       const chatData: ChatMessage.CreateData = {
         flavor: i18n("DND5E.ArmorClass"),
@@ -4643,10 +4394,10 @@ export async function bonusDialog(
   const query: RollBonusQuery = bonusQuery ?? { kind: rollType === "attackRoll" ? "attack" : rollType === "damageRoll" ? "damage" : OPTIONAL_AC_KEYS.includes(flagSelector) ? "ac" : "save",
     actor: this.actor, ...(this instanceof Workflow ? { workflow: this } : {}) };
   const candidateContext = (current: Roll) => ({ query, phase: bonusPhase, roll: current });
-  // The roll's session across its phases (stage 3b): what was spent, applied and declined
+  // The roll's session across its phases: what was spent, applied and declined
   const rollCount = this instanceof Workflow ? (rollType === "attackRoll" ? this.attackRollCount : rollType === "damageRoll" ? this.damageRollCount : 0) : 0;
   const session = bonusSession(this, `${rollType}:${rollCount}`);
-  // The flags as candidates (rollBonuses 6b): one per button the prompt shows (a flag's selector value, its .all value),
+  // The flags as candidates: one per button the prompt shows (a flag's selector value, its .all value),
   // applied by the flag's own behaviour (applyFlag), its count spent there
   const flagCandidates = (flagName: string, optional: boolean): OfferedBonus[] =>
     flagBonusButtons(this.actor, flagName, selectorOf(flagName), ownerOf(flagName), this.item).map((button, index) => {
@@ -4664,7 +4415,7 @@ export async function bonusDialog(
     ...(bonusQuery ? automaticCandidates : [])];
   optionalCandidates = [...validFlags.flatMap(flagName => flagCandidates(flagName, true)), ...optionalCandidates]
     .filter(c => !session.declined.has(c.id) && !session.applied.has(c.id));
-  // The roller's standing choices (M15 stage 5a): never and critical-only drop out, always and next apply without asking
+  // The roller's standing choices: never and critical-only drop out, always and next apply without asking
   // A use's own decision (its tracker: a noCritical modifier makes a natural 20 ordinary); the roll's only outside a use
   const critical = this instanceof Workflow ? !!this.isCritical : !!foundry.utils.getProperty(roll, "isCritical");
   const standing = options.preChosen ? undefined : applyStandingChoices(this.actor, optionalCandidates, critical);
@@ -4734,7 +4485,7 @@ export async function bonusDialog(
   };
   let timeout = options.timeout ?? configSettings.reactionTimeout ?? defaultTimeout;
   // Inside a roll answering a request (a player's requested save): the requester holds the decision, on its deadline and
-  // with the GM's skip (lib/bonusDecisions.ts)
+  // with the GM's skip
   const decision = !options.request && options.withinRequest
     ? await askBonusDecision(options.withinRequest, { actorUuid: this.actor?.uuid, tokenUuid: tokenFor(this.actor)?.uuid ?? undefined, label: title })
     : undefined;
@@ -4754,7 +4505,7 @@ export async function bonusDialog(
       if (card?.uuid && this instanceof Workflow && configSettings.undoWorkflow) await unTimedExecuteAsGM("addUndoChatCards", { id: this.id, chatCardUuids: [card.uuid] });
     }
   };
-  // A provider that answers (`ask`, contract 3): the selection applied in the application order, asked again with what is
+  // A provider that answers (`ask`): the selection applied in the application order, asked again with what is
   // left after a reroll or a replacement
   // Chosen already (options.preChosen, the reaction prompt's AC bonus): applied as an answer, no prompt; [] applies the
   // automatic ones only
@@ -4767,7 +4518,7 @@ export async function bonusDialog(
         const ids = await prompter.ask({ title, actor: this.actor, roll: newRoll, rollHTML: visible ? await midiRenderRoll(newRoll) : "Hidden Roll",
           phase: bonusPhase, candidates: optionalCandidates, timeout });
         if (!ids?.length) break;
-        // Contract 4: an answer is an id, or an id with its selection
+        // An answer is an id, or an id with its selection
         const answers = new Map(ids.map(answer => typeof answer === "string" ? [answer, undefined] : [answer.id, answer.selection] as const));
         const picked = orderForApplication(optionalCandidates.filter(c => answers.has(c.id))
           .map(c => answers.get(c.id) ? { ...c, selection: answers.get(c.id) } : c));
@@ -4929,7 +4680,6 @@ export function getOptionalCountRemaining(actor: Actor.Implementation, flag: str
   if (Number.isNumeric(countValue)) return countValue;
   if (["each-round", "each-turn"].includes(countValue) && game.combat) {
     let usedFlag = flag.replace(".count", ".used");
-    // check for the flag
     if (foundry.utils.getProperty(actor, usedFlag) === game.combat.uuid) return 0;
   } else if (["turn"].includes(countValue) && game.combat) {
     let usedFlag = flag.replace(".count", ".used");
@@ -5026,7 +4776,6 @@ export async function removeEffectGranting(actor: Actor.Implementation, changeKe
 }
 
 export function hasEffectGranting(actor: Actor.Implementation, key: string, selector: string, owner?: any) {
-  // Actually check for the flag being set...
   if (getOptionalCountRemainingShortFlag(actor, key, owner) <= 0) return false;
   const source = owner ?? actor;
   let changeKey = `${key}.${selector}`;
@@ -5068,7 +4817,7 @@ export const reactionTypes = {
   "reactionsavesuccess": { prompt: "midi-qol.reactionFlavorSaveSuccess", triggerLabel: "isSaveSuccess" },
   "reactionmoved": { prompt: "midi-qol.reactionFlavorMoved", triggerLabel: "isMoved" },
   "reactionopportunity": { prompt: "midi-qol.reactionFlavorOpportunity", triggerLabel: "isOpportunity" },
-  // A spell being cast near the reactor (lib/entries/castReactions.ts: Counterspell)
+  // A spell being cast near the reactor (Counterspell)
   "reactioncast": { prompt: "midi-qol.reactionFlavorCast", triggerLabel: "isCast" }
 };
 
@@ -5109,7 +4858,7 @@ export async function doReactions(targetRef: TokenOrDocument | string, triggerTo
 
     if (checkIncapacitated(target.actor, debugEnabled > 0, false)) return noResult;
     if (hasNoReactionsMarker(target.actor)) return noResult;
-    // Another creature's trigger (lib/reactionReach.ts): its reactions about others only, no AC bonuses of its own
+    // Another creature's trigger: its reactions about others only, no AC bonuses of its own
     const aboutToken = options.about instanceof TokenDocument ? options.about : undefined;
     const aboutOther = aboutToken && aboutToken !== target.document ? aboutToken : undefined;
     let player = playerFor(tokenFor(target));
@@ -5123,13 +4872,12 @@ export async function doReactions(targetRef: TokenOrDocument | string, triggerTo
     const reactionOffers = new Map<string, ResponseOffer>();
     let reactionQuery: ResponseQuery | undefined;
     try {
-      // The reactions service's contributors (midi's own: services/responses/provider.ts), each candidate once, only
-      // those that could change the result
+      // The reactions service's contributors, each candidate once, only those that could change the result
       reactionQuery = { workflow: options.workflow, target: target.document, actor: target.actor, triggerType, trigger: reactionTriggerLabelFor(triggerType), eventId: eventOfTrigger(triggerType), triggeringRoll, usedReaction, options,
         ...(aboutOther ? { about: aboutOther } : {}) };
       const found = await collectResponses(reactionQuery);
       for (const { contributor, candidate } of found) {
-        // Contract 2: an offer (not a whole activity) is shown in the same prompt and taken here
+        // An offer (not a whole activity) is shown in the same prompt and taken here
         if (candidate.offer) {
           reactionOffers.set(`${contributor}:${candidate.offer.key}`, candidate.offer);
           continue;
@@ -5141,7 +4889,6 @@ export async function doReactions(targetRef: TokenOrDocument | string, triggerTo
         warn(`doReactions ${triggerType} for ${target.actor.name} ${target.name}`, reactions);
       reactionActivityList = reactions.map(activity => {
         return activity.uuid;
-        // magic item details return { "itemName": item.itemName, itemId: item.itemId, "actionName": item.actionName, "img": item.img, "id": item.id, "uuid": item.uuid };
       });
     } catch (err) {
       const message = `midi-qol | fetching reactions`;
@@ -5170,7 +4917,7 @@ export async function doReactions(targetRef: TokenOrDocument | string, triggerTo
       reactionCount += (await acBonusCandidates(target.actor, tokenFor(target)?.uuid ?? undefined, triggerTokenRef, triggerType, acNow, options))?.candidates.length ?? 0;
     }
 
-    // M32a step 3: a failed save's bonuses are asked with its reactions, so the request goes with no reaction on offer
+    // A failed save's bonuses are asked with its reactions, so the request goes with no reaction on offer
     if (options.failedSaveBonus) reactionCount += 1;
     if (reactionCount <= 0) return noResult;
     const workflow: Workflow | undefined = options.workflow ?? Workflow.workflowFor(options?.activity);
@@ -5178,12 +4925,12 @@ export async function doReactions(targetRef: TokenOrDocument | string, triggerTo
     await workflow?.flushCardWrites();
 
     let chatMessage: ChatMessage.Implementation | undefined;
-    // M32a step 5: what acts on the creature, if its user may know (an unseen attacker isn't named, nor its total)
+    // What acts on the creature, if its user may know (an unseen attacker isn't named, nor its total)
     const attacker = triggerTokenUuid ? tokenOf(tokenFor(triggerTokenUuid)) : undefined;
     const seen = attacker && attacker !== target ? canSee(target, attacker, { forceVision: true }) : true;
     const named = reveals({ subject: "attacker", user: player, caster: workflow?.actor ?? undefined, target: target.actor, seen });
     const itemName = named ? (options.item?.name ?? "unknown") : i18n("midi-qol.UnseenSource");
-    // About another creature (lib/reactionReach.ts): it is named with what happens to it, and the reactor can react
+    // About another creature: it is named with what happens to it, and the reactor can react
     // (a cast's prompt already names the reactor)
     const aboutKey = `midi-qol.reactionAbout.${reactionTriggerLabelFor(triggerType)}`;
     const reactionFlavor = aboutOther && game.i18n?.has(aboutKey)
@@ -5198,7 +4945,6 @@ export async function doReactions(targetRef: TokenOrDocument | string, triggerTo
       chatMessage = await ChatMessage.create(chatData) as ChatMessage.Implementation;
     }
     const rollOptions = showReactionAttackRollOptions;
-    // {"none": "Attack Hit", "d20": "d20 roll only", "d20Crit": "d20 + Critical", "all": "Whole Attack Roll"},
 
     let content: string | undefined = reactionFlavor;
     if (named && ["isHit", "isMissed", "isCrit", "isFumble", "isAttacked"].includes(reactionTriggerLabelFor(triggerType))) {
@@ -5221,7 +4967,7 @@ export async function doReactions(targetRef: TokenOrDocument | string, triggerTo
       }
     }
 
-    // Asked through the request core (lib/requests.ts): its deadline is the reaction timeout, a claim (a reaction chosen)
+    // Asked through the request core: its deadline is the reaction timeout, a claim (a reaction chosen)
     // stops it, a GM answers from the player list, a time-out or disconnect is "no reaction"
     const reactingUser = player;
     const offerChoices = [...reactionOffers].map(([key, offer]) => {
@@ -5230,7 +4976,7 @@ export async function doReactions(targetRef: TokenOrDocument | string, triggerTo
     });
     const data = { ...reactionRequestData(target, triggerTokenUuid, content ?? "", triggerType, reactionActivityList, options), reactionOffers: offerChoices };
     const single = () => askReactionUser(reactingUser, data, { owner: options.workflow, actorUuid: target.actor?.uuid ?? undefined, tokenUuid: target.document.uuid ?? undefined, label: content ?? "", what: `${triggerType} for ${target.name}` });
-    // M32a step 4: a save's reactions are batched per event (one request per user, a section per creature)
+    // A save's reactions are batched per event (one request per user, a section per creature)
     const ticket: ReactionTicket | undefined = options.reactionTicket;
     let result: any = ticket ? await ticket.ask({ user: reactingUser, data, single, own: !!options.failedSaveBonus }) : await single();
     if (chatMessage) void chatMessage.delete();
@@ -5265,7 +5011,6 @@ export async function doReactions(targetRef: TokenOrDocument | string, triggerTo
       } while (globalThis.DAE.actionQueue.remaining && count);
       target.actor.reset();
       workflow?.actor.reset();
-      // (target.actor as Actor).prepareData(); // allow for any items applied to the actor - like shield spell
     }
     return result;
   } catch (err) {
@@ -5298,7 +5043,7 @@ function askReactionUser(user: User.Implementation, data: object, about: { owner
   });
 }
 
-/** M32a step 4: several creatures' reactions asked of one user in one request (a section each), answered in order */
+/** Several creatures' reactions asked of one user in one request (a section each), answered in order */
 export function askReactionGroup(user: User.Implementation, sections: object[], about: { owner?: object, label: string }): Promise<ReactionResult[]> {
   const none = () => sections.map((): ReactionResult => ({ name: undefined }));
   const request = askUser<ReactionResult[]>(user, {
@@ -5321,10 +5066,10 @@ export function askReactionGroup(user: User.Implementation, sections: object[], 
 
 export type ReactionResult = { name?: string, uuid?: string, ac?: number, itemName?: string, itemUuid?: string, offerKey?: string, offerKeys?: string[], saveRoll?: string, saveSucceeded?: boolean };
 
-/** A contract 2 offer as the reacting client sees it: chosen, its key goes back to the asking client */
+/** A response offer as the reacting client sees it: chosen, its key goes back to the asking client */
 export type ResponseOfferChoice = { key: string, label: string, img?: string, description?: string, badges?: string[], reaction?: boolean, standingKey?: string, canMatter?: boolean };
 
-/** M32a step 5: the offers a player is shown: those that can't change the outcome only with their Show every bonus offer on */
+/** The offers a player is shown: those that can't change the outcome only with their Show every bonus offer on */
 export function offersThatMatter(offers: ResponseOfferChoice[]): ResponseOfferChoice[] {
   if (safeGetGameSetting(MODULE_ID, "ShowAllBonusOffers")) return offers;
   return offers.filter(offer => offer.canMatter !== false);
@@ -5332,13 +5077,13 @@ export function offersThatMatter(offers: ResponseOfferChoice[]): ResponseOfferCh
 
 /** The request type a reacting client answers (GMAction registers its handler) */
 export const REACTIONS_REQUEST = "midi-qol.reactions";
-/** M32a step 4: several creatures' reactions in one request (one prompt, a section each) */
+/** Several creatures' reactions in one request (one prompt, a section each) */
 export const REACTIONS_GROUP_REQUEST = "midi-qol.reactionGroup";
-/** A player's Active Defence roll, asked through the request core (M5b; GMAction._D20Roll answers it) */
+/** A player's Active Defence roll, asked through the request core (GMAction._D20Roll answers it) */
 export const DEFENCE_REQUEST = "midi-qol.defence";
-/** Optional bonuses after a failed save, asked of the actor's player through the request core (M5b; GMAction._bonusCheck) */
+/** Optional bonuses after a failed save, asked of the actor's player through the request core (GMAction._bonusCheck) */
 export const BONUS_REQUEST = "midi-qol.bonus";
-/** A concentration roll asked of the concentrating creature's player through the request core (M5b; GMAction.rollConcentration) */
+/** A concentration roll asked of the concentrating creature's player through the request core (GMAction.rollConcentration) */
 export const CONCENTRATION_REQUEST = "midi-qol.concentration";
 
 /**
@@ -5435,9 +5180,9 @@ export async function promptReactions(
     ] : [];
     const chosenAC: string[] = [];
     let activityResult: any;
-    // Offers chosen with an activity or AC bonus (M32a): their keys go back to the asking client
+    // Offers chosen with an activity or AC bonus: their keys go back to the asking client
     let otherOffers: string[] = [];
-    // M32a step 2: the creature's standing choices on its rows: never hidden, always/next ticked, no prompt when all decided
+    // The creature's standing choices on its rows: never hidden, always/next ticked, no prompt when all decided
     const standing = reactionStandingRows(actor, reactionActivities, [...reactionOffers, ...acChoices]);
     reactionActivities = reactionActivities.filter(activity => standing.rows.get(activity.uuid)?.choice !== "never");
     const shownOffers = [...reactionOffers, ...acChoices].filter(offer => standing.rows.get(offer.key)?.choice !== "never");
@@ -5499,7 +5244,7 @@ export async function promptReactions(
 }
 
 export function playerFor(target?: TokenOrDocument | null): User | null | undefined {
-  return playerForActor(target?.actor); // just here for syntax checker
+  return playerForActor(target?.actor);
 }
 
 export function playerForActor(actor?: Actor | null): User | undefined {
@@ -5507,25 +5252,24 @@ export function playerForActor(actor?: Actor | null): User | undefined {
   let user: User.Implementation | undefined;
   const OWNERSHIP_LEVELS = CONST.DOCUMENT_OWNERSHIP_LEVELS
   const ownwership = actor.ownership;
-  // find an active user whose character is the actor
+  // An active user with the actor as character, an active owner, an inactive user with it as character, any owner,
+  // an active player with default ownership; else the active GM
   if (actor.hasPlayerOwner) user = game.users?.find(u => u.character?.id === actor?.id && u.active);
-  if (!user) // no controller - find the first owner who is active
+  if (!user)
     user = game.users?.players.find(p => p.active && ownwership[p.id ?? ""] === OWNERSHIP_LEVELS.OWNER)
-  if (!user) // find a non-active owner
+  if (!user)
     user = game.users?.players.find(p => p.character?.id === actor?.id);
-  if (!user) // no controlled - find an owner that is not active
+  if (!user)
     user = game.users?.players.find(p => ownwership[p.id ?? ""] === OWNERSHIP_LEVELS.OWNER)
   if (!user && ownwership.default === OWNERSHIP_LEVELS.OWNER) {
-    // does anyone have default owner permission who is active
     user = game.users?.players.find(p => p.active && ownwership[p.id as string] === OWNERSHIP_LEVELS.INHERIT)
   }
-  // if all else fails it's an active gm.
   if (!user) user = preferredActiveGM() ?? undefined;
   return user;
 }
 
-/** The scene of the actor's token: its own for a token actor; for a linked actor, none when it has a token on the viewed
- *  scene, else the active scene's, else any scene's. Undefined for an actor with no token placed. */
+/** The scene of the actor's token: its own for a token actor; for a linked actor, the viewed scene when it has a token
+ *  there, else the active scene if it is placed there, else any scene it is placed on. Undefined when it isn't placed. */
 function actorTokenScene(actor: Actor.Implementation): Scene.Implementation | undefined {
   if (actor.isToken) return actor.token?.parent ?? undefined;
   if (actor.getActiveTokens(false, true).length) return canvas?.scene ?? undefined;
@@ -5602,7 +5346,7 @@ export async function reactionDialog(
   try {
     let timeout = (options.timeout ?? configSettings.reactionTimeout ?? defaultTimeout);
     return new Promise((resolve, reject) => {
-      // The ticked rows (M32a): offers go back to the asking client, an activity is used here
+      // The ticked rows: offers go back to the asking client, an activity is used here
       const callback = async function (dialog, chosen) {
         const buttons: any[] = (Array.isArray(chosen) ? chosen : [chosen]).filter(Boolean);
         const offerButtons = buttons.filter(b => b.offerKey);
@@ -5619,7 +5363,7 @@ export async function reactionDialog(
           resolve(noResult);
           return;
         }
-        // Only offers (contract 2): the asking client takes them
+        // Only offers: the asking client takes them
         if (!activity) {
           dialog.close();
           resolve({ name: offerButtons[0].name, ...offerPart });
@@ -5663,10 +5407,10 @@ export async function reactionDialog(
           foundry.utils.mergeObject(itemRollOptions, { workflowOptions: { reactionTrigger: reactionTriggerLabelFor(triggerType),
             ...(triggeringWorkflowId ? { triggeringWorkflowId, triggeringUserId: options.triggeringUserId ?? game.user?.id } : {}) } });
           let result: any = noResult;
-          if (activity.item instanceof CONFIG.Item.documentClass) { // a nomral item}
+          if (activity.item instanceof CONFIG.Item.documentClass) {
             const config = { midiOptions: itemRollOptions };
             result = await completeActivityUse(activity, config, {}, { systemCard: false });
-            const workflow = result;  // completeActivityUse returns a workflow when called locally which for reactions it always is
+            const workflow = result;  // a reaction is always used locally, so this is the workflow
             const offersOnly = offerKeys.length ? { name: offerButtons[0].name, ...offerPart } : noResult;
             if (workflow && workflow.currentStep !== "midi-qol.Cleanup") resolve(offersOnly);
             else if (workflow) resolve({ name: workflow.activity.name, uuid: workflow.activity.uuid, itemName: workflow.activity.item.name, itemUuid: activity.item.uuid, ...offerPart })
@@ -5679,7 +5423,7 @@ export async function reactionDialog(
       const noReaction = async function () {
         resolve(noResult);
       }
-      // M32a step 2: every row decided (always / next): taken without a prompt, one reaction at most
+      // Every row decided (always / next): taken without a prompt, one reaction at most
       // chosenByPlayer: rows the player ticked in another prompt (a failed save's), used as chosen (their usage dialogs too)
       const standing: { rows: Map<string, ReactionStandingRow>, skipDialog?: boolean, chosenByPlayer?: boolean } | undefined = options.standing;
       if (standing?.skipDialog) {
@@ -5765,9 +5509,9 @@ export class ReactionDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     /** The reacting token: its name titles the dialog */
     tokenUuid?: string,
     activities: Activity[],
-    /** Contract 2 offers (not whole activities): chosen, the asking client takes them */
+    /** Offers (not whole activities): chosen, the asking client takes them */
     offers?: ResponseOfferChoice[],
-    /** M32a step 2: each row's standing choice, by match key */
+    /** Each row's standing choice, by match key */
     standing?: { rows: Map<string, ReactionStandingRow> },
     title: string,
     content: HTMLElement,
@@ -5802,7 +5546,7 @@ export class ReactionDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 
   _configureRenderParts(options) {
     const parts = super._configureRenderParts(options);
-    // M32a: the bonus prompt's look (rows, ticked and applied)
+    // The bonus prompt's look (rows, ticked and applied)
     if (parts.dialog) {
       parts.dialog.template = "modules/midi-qol/templates/bonus-prompt.hbs";
       parts.dialog.classes = [...(parts.dialog.classes ?? []), "midi-qol-bonus-prompt"];
@@ -5895,7 +5639,7 @@ export class ReactionDialog extends HandlebarsApplicationMixin(ApplicationV2) {
   async submit(button) {
     try {
       this.countdown?.stop();
-      // One button, or the ticked rows (M32a), which share the dialog's callback
+      // One button, or the ticked rows, which share the dialog's callback
       const callback = Array.isArray(button) ? button[0]?.callback ?? this.data.callback : button.callback;
       debug("ReactionDialog submit", Date.now() - this.startTime, callback)
       if (callback) {
@@ -5924,12 +5668,7 @@ export class ReactionDialog extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 }
 
-/**
- * 
- * @param actor the actor to check
- * @param itemRef the item to check. An item, an item uuid or an item name.
- * @returns the concentration effect if present and null otherwise
- */
+/** The actor's concentration effect, for `itemRef` (an item, its uuid or its name) if given; undefined if none */
 export function getConcentrationEffect(actor?: Actor.Implementation | null, itemRef?: Item.Implementation | string): ActiveEffect.Implementation | undefined {
   let item: Item.Implementation | undefined;
   if (!actor) return;
@@ -5938,9 +5677,8 @@ export function getConcentrationEffect(actor?: Actor.Implementation | null, item
     // @ts-expect-error no dnd5e-types
     if (!item) item = actor.concentration.items?.find(i => i.name === itemRef)
   } else item = itemRef;
-  // concentration should not be a passive effect so don't need to do applied effects.
-  // Active ones only, as dnd5e's Actor#concentration counts them: an expired effect awaiting deletion, or a disabled or
-  // suppressed one, is not concentration, and a recast of the same spell must not be linked to it.
+  // Never a transfer effect. Active ones only, as dnd5e's Actor#concentration counts them: an expired, disabled or
+  // suppressed one is not concentration, and a recast of the same spell must not be linked to it.
   if (!item?.id)
     return actor?.effects.find(ef => ef.active && ef.statuses.has(systemConcentrationId));
   else {
@@ -5993,9 +5731,8 @@ function buildEvalSandbox(sandbox: AnyMutableObject, asyncEval: boolean): AnyMut
     extras.contestedRoll = contestedRoll;
     extras.confirm = confirm;
   }
-  // A new object over the caller's data, not a merge into it: merged in place, a second evaluation of the same data
-  // recursed into the Combat the first had left there and threw on its read-only properties (any condition evaluated
-  // twice during a combat failed). The helpers win over same-named data, as with the merge.
+  // A new object over the caller's data, never merged into it: a second evaluation of merged data recurses into the
+  // Combat left there and throws on its read-only properties. The helpers win over same-named data.
   return Object.assign(Object.create(sandbox), extras);
 }
 
@@ -6103,12 +5840,8 @@ export function raceOrType(entity: TokenOrDocument | Actor | string): string {
 }
 
 /**
- * Collects damage types from damage rolls and updates `rollData` if provided,
- * otherwise returns the computed result.
- *
- * @param damageRolls.
- * @param rollData Optional object to which damageTypes and defaultDamageType will be assigned.
- * @returns Void if `rollData` is provided; otherwise an object containing `damageTypes` and `defaultDamageType`.
+ * The damage types of damage rolls, else of an activity: written to `rollData` (damageTypes, defaultDamageType) when
+ * given, else returned.
  */
 export function collectDamageTypes(
   damageRolls: {
@@ -6264,7 +5997,7 @@ function conditionCreature(view: Record<string, unknown>, doc: TokenDocument.Imp
 /**
  * The creatures of a condition, by the same names wherever one is evaluated:
  * - `source`: the creature using the activity now (the attacker, the caster); the top-level roll data is its own;
- * - `target`: the creature it is done to (the condition's target, as before, with how it stands to `self`);
+ * - `target`: the creature it is done to (the condition's target, with how it stands to `self`);
  * - `self`: the creature whose condition this is (`data.self`: a reactor, an effect's bearer), else the source;
  * - `origin`: the creature whose use applied the effect the condition is on (`data.effect`).
  */
@@ -6311,7 +6044,7 @@ export function createConditionData(data: {
   tokenUuid?: string,
   targetUuid?: string,
   options?: any | undefined,
-  token?: TokenOrDocument, // pretty sure this never actually gets passed but eh
+  token?: TokenOrDocument,
   effect?: ActiveEffect.Implementation,
   /** The creature whose condition this is, when it isn't the one using the activity: a reactor, an effect's bearer */
   self?: TokenOrDocument | Actor.Implementation,
@@ -6410,7 +6143,7 @@ export function createConditionData(data: {
       rollData.shouldRollDamage = data.workflow.shouldRollDamage;
       rollData.hasAttack = data.workflow.activity.attack;
       rollData.hasDamage = data.workflow.activity.hasDamage;
-      // Tags (M26), worked out when read: about the target when there is one
+      // Tags, worked out when read: about the target when there is one
       const workflow = data.workflow;
       const tagTarget = data.target ? tokenFor(data.target) : undefined;
       rollData.choices = workflow.choices;
@@ -6445,7 +6178,6 @@ export function createConditionData(data: {
     let exclusions: string[] = ["DOCUMENT_TYPES"];
     Object.keys(CONST).forEach(key => !exclusions.includes(key) && (rollData.CONST[key] = CONST[key]));
     addConditionCreatures(rollData, data, actor ?? undefined);
-    //Only here to avoid deprecation warnings - remove when we get to v14
     // Other modules add their own data, e.g. world state an item's conditions refer to.
     Hooks.callAll("midi-qol.conditionData", rollData, data);
   } catch (err) {
@@ -6541,11 +6273,8 @@ export function evalAllConditions(
 }
 
 /**
- * Check magic resistance and vulnerability for an actor
- * @param actor The actor to check
- * @param rollAbility The ability being used for the save (optional, for ability-specific flags)
- * @param conditionData Condition data for flag evaluation (optional, will be created if not provided)
- * @returns Object with advantage, disadvantage, magicResistance, and magicVulnerability flags
+ * An actor's magic resistance (advantage) and vulnerability (disadvantage): custom traits, the Magic Resistance feature
+ * and midi's flags (`rollAbility` for the ability's own). `conditionData` is created when not given.
  */
 export async function checkMagicResistanceAndVulnerability(
   actor: Actor.Implementation | undefined | null,
@@ -6561,7 +6290,6 @@ export async function checkMagicResistanceAndVulnerability(
     return { advantage: undefined, disadvantage: undefined, magicResistance: false, magicVulnerability: false };
   }
 
-  // Create condition data if not provided
   const effectiveConditionData = conditionData ?? createConditionData({ actor, workflow: undefined, target: actor });
 
   let advantage: boolean | undefined = undefined;
@@ -6572,32 +6300,28 @@ export async function checkMagicResistanceAndVulnerability(
   const mrCustom = (i18n("midi-qol.MagicResistant") ?? "Magic Resistant").trim();
   const mvCustom = (i18n("midi-qol.MagicVulnerable") ?? "Magic Vulnerable").trim();
 
-  // Check magic resistance in custom damage reduction traits
   //@ts-expect-error no dnd5e-types
   if ((actor.system?.traits?.dr?.custom || "").includes(mrCustom)) {
     advantage = true;
   }
 
-  // Check magic resistance as a feature (based on the SRD name as provided by the DnD5e system)
+  // The Magic Resistance feature, by its SRD name
   // @ts-expect-error no dnd5e-types
   if (actor.items?.find(a => a.type === "feat" && a.name === i18n("midi-qol.MagicResistanceFeat")?.trim())) {
     advantage = true;
   }
 
-  // Check magic vulnerability in custom damage vulnerability traits
   //@ts-expect-error no dnd5e-types
   if ((actor.system?.traits?.dv?.custom || "").includes(mvCustom)) {
     disadvantage = true;
   }
 
-  // Check magic resistance flags
   if (await evalAllConditionsAsync(actor, midiFlag(`magicResistance.all`), effectiveConditionData)
     || (rollAbility && await evalAllConditionsAsync(actor, midiFlag(`magicResistance.${rollAbility}`), effectiveConditionData))) {
     advantage = true;
     magicResistance = true;
   }
 
-  // Check magic vulnerability flags
   if (await evalAllConditionsAsync(actor, midiFlag(`magicVulnerability.all`), effectiveConditionData)
     || (rollAbility && await evalAllConditionsAsync(actor, midiFlag(`magicVulnerability.${rollAbility}`), effectiveConditionData))) {
     disadvantage = true;
@@ -6714,7 +6438,7 @@ export async function setActionUsed(actor: Actor.Implementation) {
   await spendBudget(actor, "action");
 }
 
-/** Spend a reaction (a facade over the economy ledger, M4: services/economy/ledger.ts); `active` false closes the window */
+/** Spend a reaction (a facade over the economy ledger); `active` false closes the window */
 export async function setReactionUsed(actor: Actor.Implementation, active: boolean = true) {
   if (!active) return resetBudget(actor, "reaction");
   await spendBudget(actor, "reaction");
@@ -6767,7 +6491,7 @@ export function hasUsedAnyReaction(actor: Actor.Implementation) {
 
 /**
  * Optional bonuses' per-turn counts (`flags.midi-qol.optional.NAME.count` each-turn / each-round / turn), reset on the
- * turn events (M4; core's active GM): each-turn at every turn start, each-round at a round start, turn at the start of
+ * turn events (on core's active GM): each-turn at every turn start, each-round at a round start, turn at the start of
  * the bearer's own turn.
  */
 async function resetOptionalBonusCounts(combat: Combat.Implementation, eventId: "turnStart" | "roundStart", whose: Actor.Implementation | null | undefined) {
@@ -6816,13 +6540,12 @@ async function removeLingeringMarkers(actor: Actor.Implementation, shouldHaveEnd
   }
 }
 
-/** On the turn events (M4, core's active GM): after DAE and core have had their go at expiring the markers */
+/** On the turn events (core's active GM): after DAE and core have had their go at expiring the markers */
 export function setupMarkerChecks() {
   trackPendingDeletes();
-  // A combatant leaving (each one as its combat ends): raised after the system's own exit (dnd5e 6 deletes the
-  // combat's markers there), so midi never deletes one alongside it. Only markers made before it left: a window opened
-  // since (a reaction just after) is not this combat's
-  // When each combatant left (its combat deleted, or it was removed): core starts the exits just before these hooks
+  // A combatant leaving is raised after the system's own exit (dnd5e 6 deletes the combat's markers there), so midi
+  // never deletes one alongside it. Only markers made before it left: a window opened since is not this combat's.
+  // When each combatant left: core starts the exits just before these hooks
   const leftAt = new Map<string, number>();
   Hooks.on("deleteCombat", (combat: Combat.Implementation) => { for (const c of combat.combatants) leftAt.set(c.id ?? "", Date.now()); });
   Hooks.on("deleteCombatant", (combatant: Combatant.Implementation) => { leftAt.set(combatant.id ?? "", Date.now()); });
@@ -6862,8 +6585,6 @@ export async function asyncHooksCallAll(hook: string, ...args): Promise<boolean 
     warn(`asyncHooksCall calling ${hook}`, hookEvents, args)
   }
   for (let entry of Array.from(hookEvents)) {
-    //TODO see if this might be better as a Promises.all - disadvantage is that order is not guaranteed.
-    // NOTE (Michael): That feels fine. Order's never _really_ guaranteed, and `CallAll` should be calling all anyway
     try {
       if (debugEnabled > 1) {
         log(`asyncHooksCall for Hook ${hook} calling`, entry, args)
@@ -6938,9 +6659,6 @@ function hookCall(entry: Hooks.HookedFunction, args: any[]) {
   }
 }
 
-/**
- * Localization map for attribution types
- */
 const attributionTypeLocalization: Record<string, string> = {
   "ADV": "midi-qol.AttribADV",
   "DIS": "midi-qol.AttribDIS",
@@ -6956,11 +6674,7 @@ const attributionTypeLocalization: Record<string, string> = {
   "MAX": "midi-qol.AttribMAX"
 };
 
-/**
- * Convert an AttributionMap to an array of AttributionEntry for display.
- * @param map - The attribution map (type -> source -> displayName)
- * @returns Array of AttributionEntry objects
- */
+/** An AttributionMap (type -> source -> displayName) as AttributionEntry[] */
 export function attributionMapToArray(map: AttributionMap): AttributionEntry[] {
   const entries: AttributionEntry[] = [];
   for (const [type, sources] of Object.entries(map)) {
@@ -6973,24 +6687,15 @@ export function attributionMapToArray(map: AttributionMap): AttributionEntry[] {
   return entries;
 }
 
-/**
- * Add structured attribution to a roll for tooltip display.
- * @param roll - The roll to add attribution to
- * @param attributions - AttributionMap (type -> source -> displayName)
- */
+/** Stores a roll's attributions (type -> source -> displayName) on `roll.options.attributions`, for its tooltip */
 export function addAttribution(roll: Roll, attributions: AttributionMap) {
   if (attributions && Object.keys(attributions).length > 0) {
-    // Convert map to array and store on roll options for tooltip rendering
     const entries = attributionMapToArray(attributions);
     foundry.utils.setProperty(roll, "options.attributions", entries);
   }
 }
 
-/**
- * Get localized title for a resolved d20 advantage mode.
- * @param mode - Resolved roll advantage mode (`-1` DIS, `0` NORMAL, `1` ADV)
- * @returns Localized title string
- */
+/** The localized title for a d20 advantage mode (-1 disadvantage, 0 normal, 1 advantage) */
 export function getAdvantageModeTitle(mode: number | null | undefined): string {
   // @ts-expect-error CONFIG.Dice.D20Roll not typed
   const ADV_MODE: { DISADVANTAGE: number, NORMAL: number, ADVANTAGE: number } = CONFIG.Dice.D20Roll.ADV_MODE;
@@ -7000,25 +6705,8 @@ export function getAdvantageModeTitle(mode: number | null | undefined): string {
 }
 
 /**
- * Render an attribution tooltip HTML from an AttributionMap.
- * @param attributions - The attribution map (type -> source -> displayName)
- * @param title - Optional title for the tooltip (e.g., "Advantage" or "Disadvantage")
- * @returns Promise resolving to the rendered HTML string
- */
-/**
- * The attribution info icon for a roll, built from the entries the roll already carries.
- *
- * `addAttribution` stores the same array on `roll.options.attributions` that
- * `renderAttributionTooltip` derives from the map, so the icon can be produced at render time from
- * the persisted roll instead of being baked into the card. The escaped tooltip is around 550 bytes —
- * on a card whose whole attack section is now 40, it was the largest thing left in it.
- */
-/**
- * A save roll as the saves section shows it: the roll, prefixed with which ability, skill or tool
- * was chosen when the target had a choice.
- *
- * Shared so the card can rebuild it from `message.rolls` instead of storing it — the rendered form
- * measured 1,036 B per target, the largest single field on a save card.
+ * A save roll as the saves section shows it: the roll, prefixed with the ability, skill or tool chosen when the target
+ * had a choice. Shared so the card rebuilds it from `message.rolls` rather than storing it.
  */
 export async function renderSaveRollHTML(roll: Roll | undefined): Promise<string> {
   if (!roll) return "";
@@ -7038,6 +6726,10 @@ export async function renderSaveRollHTML(roll: Roll | undefined): Promise<string
   return html;
 }
 
+/**
+ * The attribution info icon for a roll, from the entries `addAttribution` stored on it, so it is made at render time
+ * rather than stored on the card.
+ */
 export async function renderRollAttributionIcon(roll: Roll | undefined): Promise<string> {
   const stored = roll ? foundry.utils.getProperty(roll, "options.attributions") : undefined;
   const entries: AttributionEntry[] = Array.isArray(stored) ? stored : [];
@@ -7056,6 +6748,7 @@ export async function renderRollAttributionIcon(roll: Roll | undefined): Promise
   return ` <span class="midi-attribution-info" data-tooltip-html="${foundry.utils.escapeHTML(tooltip)}" data-tooltip-direction="DOWN"><i class="fas fa-info-circle"></i></span>`;
 }
 
+/** The attribution tooltip's HTML for an AttributionMap, with an optional title ("Advantage") */
 export async function renderAttributionTooltip(attributions: AttributionMap, title?: string): Promise<string> {
   const entries = attributionMapToArray(attributions);
 
@@ -7132,13 +6825,9 @@ export function midiRenderFormulaRoll(roll: Roll, options?: any) {
 }
 
 /**
- * Render a damage section's rolls as one block rather than one block per roll.
- *
- * dnd5e aggregates damage for display (`CONFIG.DND5E.aggregateDamageDisplay`) and midi follows that
- * flag rather than adding its own: `aggregateDamageRolls` merges the rolls by damage type, and each
- * merged roll's `aggregateTerms()` supplies the breakdown `_simplifyDamageRoll` used to - that method
- * was removed in 6.0. The result is one formula, one total and one icon per damage type, which is
- * what the card showed before the rolls were stored individually.
+ * A damage section's rolls rendered as one block. Follows dnd5e's `CONFIG.DND5E.aggregateDamageDisplay`:
+ * `aggregateDamageRolls` merges the rolls by damage type and each merged roll's `aggregateTerms()` gives its breakdown,
+ * so one formula, one total and one icon per damage type.
  */
 export async function midiRenderAggregatedDamageRolls(rolls: Roll[], template: string, options: any = {}) {
   if (!rolls?.length) return "";
@@ -7234,7 +6923,7 @@ export function rollTermChips(roll: Roll, modifiers: AttackModifier[] = [], reas
   return chips.length ? `<div class="midi-attack-reason-chips">${chips.join("")}</div>` : "";
 }
 
-/** An icon for each effect or rule behind a roll's combined bonus (lib/rollParts.ts), outlined green or red, its value and name as its tooltip */
+/** An icon for each effect or rule behind a roll's combined bonus, outlined green or red, its value and name as its tooltip */
 function bonusSourceIcons(rolls: Roll[]): string[] {
   const esc = foundry.utils.escapeHTML;
   return rolls.flatMap(roll => (foundry.utils.getProperty(roll, `options.${MODULE_ID}.rollBonusSources`) ?? []) as Array<{ label: string, value?: string, img?: string }>)
@@ -7254,7 +6943,6 @@ export async function midiRenderTemplateRoll(roll: Roll | undefined, template: s
   if (advantageMode === 1) advantageModeStr = "advantage";
   else if (advantageMode === -1) advantageModeStr = "disadvantage";
 
-  // Generate attribution tooltip content if there are attributions
   let attributionTooltip = "";
   // @ts-expect-error options.attributions
   const rawAttributions: AttributionEntry[] = roll.options?.attributions ?? [];
@@ -7271,7 +6959,6 @@ export async function midiRenderTemplateRoll(roll: Roll | undefined, template: s
     ));
   }
 
-  // Extract damage type icon for display next to total
   const damageType: string | undefined = roll.options?.type;
   const damageConfig = damageType
     ? (GameSystemConfig.damageTypes[damageType] ?? GameSystemConfig.healingTypes?.[damageType])
@@ -7359,13 +7046,6 @@ export function getChanges(actorOrItem: Actor.Implementation | Item.Implementati
     .sort((a, b) => a.key < b.key ? -1 : 1)
 }
 
-/**
- * 
- * @param token 
- * @param target 
- * 
- * @returns {boolean}
- */
 /** `forceVision` checks a token without sight as if it had sight, whatever *Force vision when checking* is set to. */
 export interface SenseOptions { forceVision?: boolean }
 export function canSense(tokenEntity: TokenOrDocument | string, targetEntity: TokenOrDocument | string, validModes: Array<string> = ["all"], options: SenseOptions = {}): boolean {
@@ -7445,9 +7125,8 @@ export function _canSenseModes(token: Token.Implementation, target: Token.Implem
   }
   if (target.document.hidden) return [];
   if (!token.hasSight && !options.forceVision && !configSettings.optionalRules.invisVision) return ["senseAll"];
-  // Use Foundry's getVisibilityTestPoints() which returns constrained test points
-  // (removes points behind walls/surfaces from the target's own movement origin).
-  // This matches what Foundry's rendering pipeline uses for visibility determination.
+  // Foundry's constrained test points (none behind walls or surfaces from the target's movement origin), as its
+  // rendering uses
   const visTestPoints: Array<{x: number, y: number, elevation?: number}> = target.document.getVisibilityTestPoints?.() ?? [target.center];
   const elevation = target.document.getMovementOrigin?.()?.elevation ?? target.document.elevation ?? 0;
   const levelId: string | undefined = target.document.level;
@@ -7529,7 +7208,7 @@ function senseModesAt(token: Token.Implementation, points: Array<{ x: number, y:
 
   const lightSources = canvas.effects?.lightSources;
   for (const lightSource of (lightSources ?? [])) {
-    if (/*!lightSource.data.vision ||*/ !lightSource.active || lightSource.data.disabled) continue;
+    if (!lightSource.active || lightSource.data.disabled) continue;
     if (!validModes.has(detectionModes.lightPerception?.id ?? DetectionModeCONST.BASIC_MODE_ID) && !validModes.has("all")) continue;
     const result = lightSource.testVisibility && lightSource.testVisibility(config);
     if (result === true) matchedModes.add(detectionModes.lightPerception?.id ?? DetectionModeCONST.BASIC_MODE_ID);
@@ -7569,7 +7248,6 @@ export function tokenForActor(actor: Actor.Implementation | string | undefined |
 }
 
 export async function doConcentrationCheck(actor: Actor.Implementation, saveDC: number) {
-  // actually activity uuids
   //@ts-expect-error no dnd5e-types
   const concentratingOnItemNames = Array.from(actor.concentration.items).map((item) => item.name);
   if (!concentratingOnItemNames.length) concentratingOnItemNames.push("No item");
@@ -7651,7 +7329,6 @@ export async function doConcentrationCheck(actor: Actor.Implementation, saveDC: 
 
 async function _doConcentrationCheck(actor: Actor.Implementation, itemData: Item.CreateData) {
   let result: any;
-  // actor took damage and is concentrating....
   foundry.utils.setProperty(itemData, `flags.${MODULE_ID}.syntheticItem`, true);
   let ownedItem = new CONFIG.Item.documentClass(itemData, { parent: actor });
   ownedItem.prepareData();
@@ -7683,17 +7360,6 @@ export async function displayDSNForRoll(rolls?: Roll | Roll[], rollType?: string
     DSNMarkDiceDisplayed(rolls);
     return;
   }
-  /*
-  "midi-qol.hideRollDetailsOptions": {
-    "none": "None",
-    "detailsDSN": "Roll Formula but show DSN roll",
-    "details": "Roll Formula",
-    "d20Only": "Show attack D20 + Damage total",
-    "hitDamage": "Show Hit/Miss + damage total",
-    "hitCriticalDamage": "Show Hit/Miss/Critical/Fumble + damage total",
-    "d20AttackOnly": "Show attack D20 Only",
-    "all": "Entire Roll"
-  },*/
   const promises: Promise<any>[] = [];
   // The actor's dice appearance comes from the speaker; no message id, as DSN would then recompute visibility from it
   const speaker = actor ? speakerFor({ actor, token: actor.token ?? undefined }) : null;
@@ -7705,7 +7371,7 @@ export async function displayDSNForRoll(rolls?: Roll | Roll[], rollType?: string
       const dice3d = game.dice3d;
       let ghostRoll = false;
       let whisperUsers: User.Implementation[] | null = null;
-      // v14 message mode ("public"|"gm"|"blind"|"self"|"ic"); dnd5e + midi always emit v14 modes here.
+      // A message mode (public/gm/blind/self/ic): dnd5e and midi pass message modes here
       const rollMode = defaultRollMode || (safeGetGameSetting("core", "messageMode") as string);
       let hideRoll = false;
       if (game.user?.isGM) {
@@ -7754,7 +7420,7 @@ export async function displayDSNForRoll(rolls?: Roll | Roll[], rollType?: string
         if (rollMode !== "blind" && game.user) whisperUsers.push(game.user as unknown as User);
       }
       if (!hideRoll) {
-        let displayRoll = Roll.fromData(JSON.parse(JSON.stringify(roll))); // make a copy of the roll
+        let displayRoll = Roll.fromData(JSON.parse(JSON.stringify(roll)));
         if (game.user?.isGM && configSettings.addFakeDice) {
           for (let term of displayRoll.terms) {
             if (term instanceof foundry.dice.terms.Die) {
@@ -7821,7 +7487,7 @@ export function getCriticalDamage() {
 }
 
 /**
- * Whether a token can be a target. An object's stand-in (interactions/objects.ts: hidden, standing in for a door or tile)
+ * Whether a token can be a target. An object's stand-in (hidden, standing in for a door or tile)
  * counts for an explicit target list (`standIns`: the user's targets, a use's targets) and for a use that can target
  * objects (`activity`: its target affects objects, or an attack under the attack-objects rule); not for a scan with
  * neither (nearby creatures, flanking, another module's aura), so it isn't picked up as a creature.
@@ -7958,11 +7624,6 @@ export function getTokenNameExact(entity?: TokenOrDocument): string | undefined 
   return name;
 }
 
-/**
- * Creates a proxy around canvas.grid that makes it behave like a SquareGrid.
- * Used for griddedGridless mode to apply square grid measurement rules to gridless scenes.
- * @returns A proxy that redirects grid methods to SquareGrid.prototype
- */
 /** fvtt-types' BaseGrid#measurePath accepts nothing: measure with the core grid class the grid is */
 export function measureGridPath(grid: foundry.grid.BaseGrid, waypoints: Canvas.Point[]): foundry.grid.BaseGrid.MeasurePathResult | undefined {
   if (grid instanceof foundry.grid.SquareGrid) return grid.measurePath(waypoints, {});
@@ -7971,6 +7632,7 @@ export function measureGridPath(grid: foundry.grid.BaseGrid, waypoints: Canvas.P
   return undefined;
 }
 
+/** canvas.grid behaving as a SquareGrid, for griddedGridless measurement on gridless scenes */
 export function createSquareGridProxy(): foundry.grid.BaseGrid {
   if (!canvas.grid) throw new Error("createSquareGridProxy called without canvas.grid");
   const diagonals = safeGetGameSetting("core", "gridDiagonals");
@@ -8000,7 +7662,6 @@ export function getActivityAutoTargetAction(activity?: Activity): string {
 
 export function getAoETargetType(activity: Activity): string {
   let AoETargetType: string = "any";
-  // think about special = allies, self = all but self and any means everyone.
   const activityTarget = activity.target;
   if (activityTarget) {
     if (activityTarget.affects.type === "ally") AoETargetType = "ally";
@@ -8281,8 +7942,7 @@ export function compactCardContent(content: string): string {
 
 /**
  * The cached updates still to write once `sent` has landed: those queued while it was in flight. Compared by value,
- * arrays included: `diffObject` always finds a rebuilt array different, so arrays (targets, the hits list) stayed
- * cached and every later write sent their old values again, undoing changes made to the card since.
+ * arrays included: `diffObject` always finds a rebuilt array different, so later writes would resend old values.
  */
 function pendingUpdates(sent: object, cache: object): object {
   const sentFlat = foundry.utils.flattenObject(sent);
@@ -8363,7 +8023,7 @@ export function queueUpdate(document: ChatMessage.Implementation, updates: ChatM
  * once (Workflow#performThrottledUpdate).
  */
 export async function throttledUpdate(document: ChatMessage.Implementation, updates: ChatMessage.UpdateData) {
-  if (!document) return; // ChatCard was removed already?;
+  if (!document) return;
   const uuid = document.uuid;
   // A temporary card: nothing to write
   if (!uuid) return document;
@@ -8392,7 +8052,7 @@ export async function settleCardWrites(uuid: string): Promise<void> {
   await cardWrites.get(uuid);
 }
 
-/** The card is gone: writes for it are no longer held */
+/** The card is gone: stop holding writes for it */
 export function forgetDeletingCard(uuid: string): void {
   deletingCards.delete(uuid);
   delete updatesCache[uuid];
@@ -8518,7 +8178,7 @@ export async function processConcentrationRequestMessage(message: ChatMessage.Im
   const user = playerForActor(actor);
   // @ts-expect-error no dnd5e-types
   const gmRoll = () => actor.rollConcentration({ legacy: false, target: dc }, { configure: false }, { create: true, rollMode: "gm" });
-  // The player's roll through the request core (M5b): their dialog shows the deadline; on time-out, disconnect or the
+  // The player's roll through the request core: their dialog shows the deadline; on time-out, disconnect or the
   // GM's choice the GM rolls it here, and a roll the player confirms after that is cancelled (dnd5e's
   // rollConcentration hook ends concentration wherever it's rolled, so two rolls could both count)
   if (user?.active && !user.isSelf) void askUser<unknown>(user, {
@@ -8671,33 +8331,23 @@ export interface ConvertedDuration {
   turns: number | undefined;
 }
 
-/**
- * Converts activity/item duration to effect duration format.
- * Returns seconds for world time tracking, or rounds/turns for combat tracking.
- *
- * @param durationData - Duration with units and value
- * @param inCombat - Whether the actor is currently in combat
- * @returns Converted duration with type, seconds, rounds, and turns
- */
+/** An activity/item duration as an effect duration: seconds for world time, rounds or turns for combat */
 export function convertDuration(
   durationData: { units: string; value: number } | undefined,
   inCombat: boolean
 ): ConvertedDuration {
   const roundTime = CONFIG.time.roundTime ?? 6;
 
-  // No duration or invalid - return minimal duration
   if (!durationData?.units) {
     return { type: "seconds", seconds: 1, rounds: 0, turns: 0 };
   }
 
   const { units, value } = durationData;
 
-  // Handle special/permanent duration types - no expiry
   if (["spec", "perm", "disp", "dstr"].includes(units)) {
     return { type: "none", seconds: undefined, rounds: undefined, turns: undefined };
   }
 
-  // Handle instantaneous - minimal duration
   if (units === "inst") {
     return { type: "seconds", seconds: 1, rounds: 0, turns: 0 };
   }
@@ -8811,9 +8461,7 @@ export function setRangedTargets(tokenToUse: Token.Implementation, targetDetails
     ui.notifications?.warn(`${i18n("midi-qol.noSelection")}`)
     return true;
   }
-  // We have placed an area effect template and we need to check if we over selected
   let dispositions = targetDetails.affects.type === "creature" ? [-1, 0, 1] : targetDetails.affects.type === "ally" ? [tokenToUse.document.disposition] : [-tokenToUse.document.disposition];
-  // release current targets
   game.user?.targets.forEach(t => {
     t.setTarget(false, { releaseOthers: false });
   });
@@ -8822,7 +8470,6 @@ export function setRangedTargets(tokenToUse: Token.Implementation, targetDetails
   let minDist = targetDetails.template.size;
   const targetIds: string[] = [];
   const maxTargets = targetDetails.affects?.count;
-  // TODO (Michael): HERE! RIGHT HERE!
   let ignoreToken = (targetDetails.affects.special ?? "").split(";").some(spec => ["-self"].includes(spec)) ? tokenToUse : null;
   if (canvas.tokens?.placeables && canvas.grid) {
     const canvasTokens = canvas.tokens?.placeables;
@@ -8840,7 +8487,6 @@ export function setRangedTargets(tokenToUse: Token.Implementation, targetDetails
         inRange = inRange && !checkDefeated(target);
       inRange = inRange && (configSettings.rangeTarget === "none" || !hasWallBlockingCondition(target))
       if (inRange) {
-        // if ignoreToken set don't target it.
         if (ignoreToken?.document.uuid === target.document.uuid) {
           inRange = false;
         }
@@ -8859,24 +8505,12 @@ export function setRangedTargets(tokenToUse: Token.Implementation, targetDetails
   return true;
 }
 
-// --- Target save/restore ---
-
 export function updateUserTargets(targetIds: (string | null | undefined)[]) {
   canvas.tokens?.setTargets(targetIds.filter((id): id is string => !!id));
 }
 
-/**
- * Module-level target save/restore for self-target workflows only.
- * - pushTargetSave(): captures targets when depth goes from 0→1
- * - popTargetSave(): restores targets when depth goes from 1→0
- * - clearTargetSave(): discards saved state (called when non-self-target
- *   workflow starts, or when user manually retargets)
- *
- * User-initiated retargeting is detected via libWrapper patches on
- * Token._onClickLeft, Token._onClickRight2, and TokenLayer.selectObjects
- * (registered in patching.ts). These set _userInitiatedTarget = true before
- * the wrapped call, and the targetToken hook checks this flag.
- */
+// Targets saved for self-target workflows, discarded when the user retargets by hand: patching.ts's wrappers of
+// Token._onClickLeft, Token._onClickRight2 and TokenLayer.selectObjects set _userInitiatedTarget for the targetToken hook.
 let _savedTargetIds: (string | null)[] | null = null;
 let _targetSaveDepth = 0;
 
@@ -8890,10 +8524,7 @@ export function clearTargetSave() {
   _targetSaveDepth = 0;
 }
 
-/**
- * Called from the targetToken hook. If the user manually changed targets
- * (via click/right-click/box-select), discard any pending self-target save.
- */
+/** From the targetToken hook: a hand retarget (click, right-click, box select) discards the saved targets */
 export function onUserManualTarget(user: User) {
   if (user === game.user && _userInitiatedTarget) {
     clearTargetSave();
@@ -8910,10 +8541,8 @@ export function getItemFromEffectOrigin(origin: string, alreadyVisited: string[]
     originItem = originDoc.parent;
   } else if (typeof originDoc?.origin === "string") {
     originItem = getItemFromEffectOrigin(originDoc.origin, [...alreadyVisited, origin]);
-    // recursive so @michael can feel fancy
   }
-  // Fallback: if we couldn't resolve to an Item (e.g. grandchild embedded docs on synthetic actors),
-  // try stripping the ActiveEffect or Activity segment to resolve the parent Item directly
+  // Unresolved (grandchild embedded documents on synthetic actors): strip the ActiveEffect or Activity segment
   if (!originItem && (origin.includes(".ActiveEffect.") || origin.includes(".Activity."))) {
     const itemUuid = origin.replace(/\.(?:ActiveEffect|Activity)\.[^.]+$/, "");
     let item = fromUuidSync(itemUuid);
@@ -8964,7 +8593,6 @@ function normalizeWithMap(str: string, options?: DiffOptions): { norm: string[],
 export function diffStringsFull(a: string, b: string, options?: DiffOptions): DiffOp[] {
   if (a === b) return [{ type: "equal", text: a }];
 
-  // Normalize inputs according to options
   const { norm: A, map: mapA } = normalizeWithMap(a, options);
   const { norm: B, map: mapB } = normalizeWithMap(b, options);
   const n = A.length;
@@ -9017,10 +8645,8 @@ export function diffStringsFull(a: string, b: string, options?: DiffOptions): Di
           }
 
           if (xPrev < xx) {
-            // delete
             opsRev.push({ type: "delete", text: substringFromMap(a, mapA, xPrev, xPrev + 1) });
           } else {
-            // insert
             opsRev.push({ type: "insert", text: substringFromMap(b, mapB, yPrev, yPrev + 1) });
           }
 
@@ -9087,12 +8713,6 @@ export function coalesceOps(ops: DiffOp[]): DiffOp[] {
   return final;
 }
 
-/* -------------------- Example --------------------
-const a = "The 🐱\n sat on  the mat.";
-const b = "The 🐶 sits   on a mat!";
-console.log(diffStringsFull(a, b, { ignoreWhitespace: true, ignoreNewlines: true }));
---------------------------------------------------- */
-
 export function getTargetDescriptor<T extends DND5ETargetDescriptor>(uuid: string, targetDescriptors: Array<T> | undefined): T | undefined {
   if (!uuid || !targetDescriptors) return undefined;
   return targetDescriptors?.find(td => td.actor === uuid);
@@ -9117,7 +8737,6 @@ export async function queueActorEffects<T>(actor: Actor.Implementation, fn: () =
   }
 }
 
-/** Deletes the actor's effect `id` if present; another caller deleting it first counts as done. */
 /** Effects this client is deleting (asked, not yet confirmed): another delete of one fails on the server and toasts
  * "does not exist" (DAE expiring a marker and midi's lingering-marker check, both on the active GM) */
 const deleting = new Set<string>();
@@ -9132,6 +8751,7 @@ export function trackPendingDeletes() {
   Hooks.on("deleteActiveEffect", (effect: ActiveEffect.Implementation) => { if (effect.uuid) deleting.delete(effect.uuid); });
 }
 
+/** Deletes the actor's effect `id` if present; another caller deleting it first counts as done. */
 export async function deleteEffectIfPresent(actor: Actor.Implementation, id: string | null) {
   const effect = id ? actor.effects.get(id) : undefined;
   if (!effect || (effect.uuid && deleting.has(effect.uuid))) return;
@@ -9194,7 +8814,7 @@ async function applyStatus(actor: Actor.Implementation, statusId: string,
 
 /**
  * The use's targets as the message's targets (dnd5e's TargetsField descriptors), so dnd5e's use and rolls describe the
- * use's targets rather than reading the player's (M2 stage 7: automated uses don't write game.user.targets). Targets the
+ * use's targets rather than reading the player's (automated uses don't write game.user.targets). Targets the
  * caller put in the message stay.
  */
 export function setMessageTargets<M extends object>(message: M, workflow: { targets?: TokenDocumentSet } | undefined): M {

@@ -1,10 +1,7 @@
 import { MidiActivity } from "./midiActivity.js";
 import { Activity, MidiUsageChatContext } from "../../globals.js";
 export declare function setupUsageCard(): void;
-/**
- * Handle the "Place Template" button click from the chat card.
- * Places all templates sequentially and delegates to workflow for validation and processing.
- */
+/** The card's Place Template button: places the templates in turn, then the workflow validates and processes them. */
 export declare function cardPlaceTemplate(this: Activity, event: PointerEvent, target: HTMLElement, message: ChatMessage.Implementation): Promise<void>;
 export declare function cardRollDamage(this: Activity, event: any, target: any, message: any): Promise<void | Roll<import("fvtt-types/src/utils/index.mjs").EmptyObject>[]> | undefined;
 export declare function cardRollDamageNoCritical(this: Activity, event: any, target: any, message: any): Promise<void | Roll<import("fvtt-types/src/utils/index.mjs").EmptyObject>[]> | undefined;
@@ -22,7 +19,7 @@ export declare function cardConsumeOtherActivity(this: Activity, event: PointerE
 /** A save or check button for another activity's save, on this activity's card: that activity rolls it. */
 export declare function cardRollOtherSave(this: Activity, event: PointerEvent, target: HTMLElement, message: ChatMessage.Implementation): Promise<any>;
 /**
- * midi's part of a use card's creation, on dnd5e's hooks (M14; was an override of `_createUsageMessage`).
+ * midi's part of a use card's creation, on dnd5e's hooks.
  * Before: the card's rendering decisions, settled into its system data. They depend on the workflow, which exists now
  * and is gone by the time the card is drawn again after a reload, so they are decided once and stored
  * (`MidiUsageMessageData` reads them back); `midiUsageContext` works them out. A use started from inside another of the

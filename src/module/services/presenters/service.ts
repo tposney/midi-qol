@@ -2,7 +2,7 @@ import { defineService, entries, reportServiceProblem } from "../../api/services
 import type { Cue, ViewerPreferences } from "../../lib/cues.js";
 
 /*
- * M18 stage 1 (plan ~/Documents/midi-next-M18-plan-2026-11-22.md): presenters show a use's cues: animations (visual),
+ * presenters (contributors) show a use's cues: animations (visual),
  * sounds, text. For each channel the presenters are tried in the user's order (the PresenterOrder setting, default
  * their priority); the first whose `claims` is true plays the cue, the rest of that channel don't. A use's override
  * ("none" for a channel) stops the channel for it.
@@ -14,7 +14,7 @@ import type { Cue, ViewerPreferences } from "../../lib/cues.js";
 export type PresenterChannel = "visual" | "sound" | "text";
 export const PRESENTER_CHANNELS: readonly PresenterChannel[] = ["visual", "sound", "text"];
 
-/** What a visual presenter's play may return besides a promise (stage 2) */
+/** What a visual presenter's play may return besides a promise */
 export interface PresentationPlay {
   /** Resolves when the impact has landed: a use waiting for animations waits for it (capped) */
   landed?: Promise<unknown>;

@@ -5,7 +5,7 @@ import type { EntryAction } from "../lib/entries/types.js";
 import { setStepRun } from "../steps/steps.js";
 import { Workflow, workflowStepHost, type WorkflowState } from "../Workflow.js";
 
-/** midi's steps (M5): the utility (formula) roll. Moved from Workflow's WorkflowState_<name> methods; `this` is `workflow`. */
+/** midi's steps: the utility (formula) roll. */
 export function registerUtilitySteps(): void {
   setStepRun("midi-qol.WaitForUtilityRoll", async ({ workflow }: { workflow: Workflow }): Promise<WorkflowState> => {
     if (!workflow.activity.roll?.formula) return "midi-qol.UtilityRollComplete";
@@ -28,10 +28,10 @@ export function registerUtilitySteps(): void {
     return tableDeclaration(workflow.activity) ? "midi-qol.RollTable" : "midi-qol.WaitForDamageRoll";
   });
 
-  // M28: the activity's random table (lib/tables.ts), after its utility roll; only a use with a table meets it
+  // The activity's random table, after its utility roll; only a use with a table meets it
   setStepRun("midi-qol.RollTable", async ({ workflow }: { workflow: Workflow }): Promise<WorkflowState> => {
     const drawn = await rollUseTable(workflow);
-    // M15: the drawn row's actions, as the activity's
+    // The drawn row's actions run as the activity's
     if (drawn?.do?.length) await runActivityActions(workflow, `table.${tableDeclaration(workflow.activity)?.id}`, drawn.do as EntryAction[]);
     return workflow.activity.roll?.formula ? "midi-qol.WaitForDamageRoll" : workflow.postAttackRollState;
   });

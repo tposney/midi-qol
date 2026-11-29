@@ -2,7 +2,7 @@ import type { Activity, TokenOrDocument } from "../../../globals.js";
 import { defineService } from "../../api/services.js";
 export interface RangeCheckResult {
     result: string;
-    /** A TokenDocument (section 18: no canvas Token crosses a contract) */
+    /** A TokenDocument: no canvas Token crosses a service contract */
     attackingToken?: TokenDocument.Implementation;
     range?: number;
     longRange?: number;

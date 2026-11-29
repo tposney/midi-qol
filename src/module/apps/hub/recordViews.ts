@@ -3,7 +3,7 @@ import { escape } from "./sections.js";
 import { recordEvents, recordKnowledge, type RecordEvent } from "../../services/combatRecord/service.js";
 
 /*
- * M27 with M23's combatRecord service: "since your last turn" in the hub's turn section and what is known about the
+ * From the combatRecord service: "since your last turn" in the hub's turn section and what is known about the
  * user's targets in Around me. Nothing shows without a provider's answer.
  */
 

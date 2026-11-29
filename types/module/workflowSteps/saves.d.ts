@@ -1,2 +1,2 @@
-/** midi's steps (M5): the saves. Moved from Workflow's WorkflowState_<name> methods; `this` is `workflow`. */
+/** midi's steps: the saves. */
 export declare function registerSavesSteps(): void;

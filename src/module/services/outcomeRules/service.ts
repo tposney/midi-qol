@@ -1,7 +1,7 @@
 import { defineService, reportServiceProblem } from "../../api/services.js";
 
 /*
- * M30: two contributors services for rules that decide an outcome once a roll is made (rollModifiers' contributors
+ * Two contributors services for rules that decide an outcome once a roll is made (rollModifiers' contributors
  * answer before the roll):
  *
  * - saveOutcome: whether a save succeeded. midi's answer is total >= DC; a contributor may answer instead (the first

@@ -2,11 +2,7 @@ import { defineService } from "../../api/services.js";
 import type { BonusSelection } from "./service.js";
 import type { BonusPromptData } from "../../utils.js";
 
-/*
- * bonusPrompt (single): the window a roll's optional bonuses are offered in: midi's prompt (rows to tick, applied
- * together); another module can register its own.
- * A provider opens a window over the dialog data midi's bonus code drives (RollModifyDialog's data and handlers).
- */
+/* bonusPrompt (single): the window a roll's optional bonuses are offered in; midi's prompt is the default */
 
 /** What a prompt provider's `ask` is asked: the roll, and the optional bonuses on offer */
 export interface BonusAskRequest {
@@ -22,13 +18,13 @@ export interface BonusAskRequest {
 }
 
 /**
- * A provider either opens a window over midi's dialog data (`open`: the window drives midi's handlers, as midi's two
- * prompts do), or answers a request (`ask`, contract 3): the ids chosen, or null / [] for none. midi applies a
- * selection in the application order, and asks again with what is left after a reroll or a replacement.
+ * A provider either opens a window over midi's dialog data (`open`: the window drives midi's handlers), or answers a
+ * request (`ask`): the ids chosen, or null / [] for none. midi applies a selection in the application order, and asks
+ * again with what is left after a reroll or a replacement.
  */
 export interface BonusPromptProvider {
   open?(data: BonusPromptData): { render(options?: object): unknown };
-  /** Contract 4: an answer may carry the bonus's selection (its scaling, inputs, damage type, targets) */
+  /** An answer may carry the bonus's selection (scaling, inputs, damage type, targets) */
   ask?(request: BonusAskRequest): Promise<readonly (string | { id: string, selection?: BonusSelection })[] | null>;
 }
 

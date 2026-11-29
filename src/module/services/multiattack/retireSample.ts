@@ -1,8 +1,7 @@
 import { i18n } from "../../../midi-qol.js";
 
 /*
- * M21c: midi's old Multiattack Automation sample item is gone (its Multiattack run replaced it: the two together would
- * attack twice). Copies on a world's actors (and unlinked tokens' own items) are found by its identifier; the active
+ * midi's retired Multiattack Automation sample item (with the Multiattack run, the two together would attack twice). Copies on a world's actors (and unlinked tokens' own items) are found by its identifier; the active
  * GM is offered, once per world, to remove them all. With them, midi's old Legendary Resistance sample: its effect
  * (flags.midi-qol.optional.LegRes) would offer Legendary Resistance a second time beside the built-in one; only the
  * effect is removed, the item (the creature's Legendary Resistance and its text) stays.

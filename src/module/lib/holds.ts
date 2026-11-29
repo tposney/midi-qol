@@ -8,7 +8,7 @@ import { register } from "../api/services.js";
 import type { DamageModifierContributor } from "../services/damageModifiers/service.js";
 
 /*
- * M20: the GM's hold (plan ~/Documents/midi-next-M20-M22-plan-2026-11-24.md). A use can stop at a hold point for the
+ * The GM's hold. A use can stop at a hold point for the
  * GM: after its attack roll, after its saves, after its damage roll (before the damage is worked out and applied) and
  * before its effects. A hold is a step inserted by a global step change for the uses that hold there (the world's
  * points, the actor's `flags.midi-qol.gmHold`, the call's `workflowOptions.gmHold`; false: none). Held, the use waits;
@@ -58,7 +58,6 @@ async function runHold(workflow: Workflow, point: HoldPoint): Promise<string> {
   workflow.hold = { point, kind: "gm", since: Date.now() };
   await workflow.flushCardWrites();
   Hooks.callAll("midi-qol.held", workflow, point);
-  // The GM's hold panel opens
   queryEach(game.users?.filter(user => user.isGM && user.active) ?? [], "midiHoldOpened", workflow.itemCardUuid);
   return SUSPEND;
 }

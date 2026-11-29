@@ -1,10 +1,9 @@
 import { availableInteractions, runInteraction, type InteractionOffer } from "./registry.js";
 
 /*
- * M8b: the Token HUD's Interactions palette (Foundry's own palette: a control-icon with data-action togglePalette and a
- * `.palette` list, as the level picker). The HUD's token is the creature acting (a player can open the HUD only on
- * their own tokens): its own interactions, then those against the user's target, if one. One not possible now is
- * listed faint with its reason as the tooltip.
+ * The Token HUD's Interactions palette (Foundry's palette pattern: a control-icon with data-action togglePalette and a
+ * `.palette` list, as the level picker). The HUD's token acts: its own interactions, then those against the user's
+ * target. One not possible now is listed faint with its reason as the tooltip.
  */
 
 const PALETTE = "midiInteractions";

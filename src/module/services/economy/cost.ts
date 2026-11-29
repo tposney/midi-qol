@@ -5,16 +5,14 @@ import { tagValue } from "../../lib/tags.js";
 import { actionFlag, budget, spend, type BudgetKindId, budgetKinds } from "./ledger.js";
 
 /*
- * What a use costs and its charge (M4 stage 3; plan ~/Documents/midi-next-M4-plan-2026-11-20.md).
- * - `cost(activity, workflow)` (MidiQOL.economy.cost): the action, bonus action and reaction a use spends. Midi's base
- *   is today's: a reaction or bonus action as the use checks decided it (an opportunity attack is a reaction), the
- *   action only in combat on the actor's own turn. Cost contributors (MidiQOL.economy.costContributors.register) change it in
- *   priority order: Cunning Action making Dash a bonus action, Quickened Spell.
- * - `chargeUse(workflow)`: spends it on the ledger when the use is under way. A weapon attack's Attack action carries
- *   the attacks it allows (`flags.midi-qol.actions.attacksMax`, Extra Attack 2): the first spends the action and leaves
- *   attacksMax - 1 on the turn window, the next ones spend those. A spell cast with a slot sets the turn window's
- *   `leveledSpell` (the one-slot-per-turn rule, stage 4). A kind already used up is not charged again (as before).
- * Refunds: undo restores the actor as it was before the use (its snapshot is taken before the charge), window included.
+ * What a use costs and its charge.
+ * - `cost(activity, workflow)`: the action, bonus action and reaction a use spends. The base is a reaction or bonus
+ *   action as the use checks decided it (an opportunity attack is a reaction), the action only in combat on the actor's
+ *   own turn. Cost contributors change it in priority order (Cunning Action, Quickened Spell).
+ * - `chargeUse(workflow)`: spends it on the ledger. The first weapon attack spends the action and leaves
+ *   attacksMax - 1 on the turn window for the next ones. A spell cast with a slot sets the turn window's `leveledSpell`
+ *   (one slot per turn). A kind already used up is not charged again.
+ * Undo restores the actor's pre-use snapshot (taken before the charge), window included.
  */
 
 /** What a use costs: midi's three kinds, and any registered kind a cost contributor charges */
@@ -38,7 +36,7 @@ export function registerCostContributor(id: string, contributor: CostContributor
   return () => { contributors.delete(id); };
 }
 
-/** midi's base cost: the rules midi charged by before the ledger */
+/** midi's base cost, before contributors */
 function baseCost(activity: Activity, workflow: Workflow | undefined): UseCost {
   const activation = workflow?.activity?.effectiveActivationType ?? activity.activation?.type;
   if (!workflow) return { action: activation === "action" ? 1 : 0, bonus: activation === "bonus" ? 1 : 0, reaction: activation === "reaction" ? 1 : 0 };
@@ -107,12 +105,10 @@ export function attacksMade(actor: Actor.Implementation): number {
 }
 
 /*
- * Granted attacks (M8; user 2026-11-23: Flurry of Blows, Two-Weapon Fighting, Nick, a monster's bonus attack, as data):
- * a use or entry grants attacks on a kind's turn window: `count` of them, usable by attacks its `filter` allows
- * (unarmed: Unarmed Strikes; light: Light weapons; weapon: any weapon; else an item identifier), each spending `spends`
- * (none: already paid, as Flurry's bonus action; "bonus": Two-Weapon Fighting's off-hand attack). Stored as the window's
- * counter `granted.<filter>.<spends|free>`. An attack use takes a granted attack its filter allows (and whose spend is
- * affordable) before charging the action, so Flurry's Unarmed Strikes leave the action alone.
+ * Granted attacks (Flurry of Blows, Two-Weapon Fighting, Nick): `count` attacks on a kind's window, usable by attacks
+ * `filter` allows (unarmed, light, weapon, or an item identifier), each spending `spends` (none: already paid). Stored
+ * as the window counter `granted.<filter>.<spends|free>`. An attack takes an allowed, affordable grant before charging
+ * the action.
  */
 export interface AttackGrant { kind: BudgetKindId, count: number, filter: string, spends?: BudgetKindId }
 const GRANTED = "granted.";
@@ -158,8 +154,8 @@ const hasNick = (item: Item.Implementation | undefined) =>
   !!(item?.system as { masteryOptions?: { value: string }[] | null } | undefined)?.masteryOptions?.some(o => o.value === "nick");
 
 /**
- * An attack use takes a granted attack its filter allows (its spend affordable): true when it did. The Light property's
- * extra attack made with a Nick weapon is part of the Attack action: it spends nothing (and needs no bonus action left)
+ * Takes an allowed, affordable granted attack; true when it did. The Light extra attack with a Nick weapon is part of
+ * the Attack action and spends nothing.
  */
 async function useGrantedAttack(actor: Actor.Implementation, item: Item.Implementation | undefined): Promise<boolean> {
   const free = (g: AttackGrant) => g.filter.startsWith(OTHER_LIGHT) && hasNick(item);
@@ -170,7 +166,7 @@ async function useGrantedAttack(actor: Actor.Implementation, item: Item.Implemen
   return true;
 }
 
-/** The Light property's extra attacks: flags.midi-qol.actions.offhandAttacks, 1 by default (2024); a feature changes it, 0: none */
+/** The Light property's extra attacks: flags.midi-qol.actions.offhandAttacks, default 1 */
 function offhandAttacks(actor: Actor.Implementation): number {
   const value = actionFlag(actor, "offhandAttacks");
   if (value === undefined || value === null || value === "") return 1;
@@ -179,9 +175,8 @@ function offhandAttacks(actor: Actor.Implementation): number {
 }
 
 /**
- * The Light property (2024, every creature): an Attack action attack with a Light weapon allows, once a turn, an extra
- * attack with a different Light weapon as a bonus action (a Nick weapon: as part of the Attack action). Granted here, so
- * the player just makes it
+ * The Light property: an Attack action attack with a Light weapon grants, once a turn, a bonus action attack with a
+ * different Light weapon.
  */
 async function grantLightExtraAttack(actor: Actor.Implementation, item: Item.Implementation | undefined) {
   if (!grantAllows("light", item) || !item?.id) return;
@@ -211,7 +206,6 @@ export async function chargeUse(workflow: Workflow): Promise<UseCost> {
     if (weaponAttack && turn.window) await spend(actor, "action", { count: 0, counters: { attacks: Number(turn.counters.attacks ?? 0) + 1 } });
   };
   const leveledSpell = workflow.inCombat && workflow.isTurn && Number(tagValue(workflow, "use.spellSlot") ?? 0) > 0;
-  // A granted attack (Flurry of Blows, Two-Weapon Fighting) is used before the action
   if (due.action && weaponAttack && await useGrantedAttack(actor, workflow.item as Item.Implementation | undefined)) {
     if (leveledSpell) await spend(actor, "action", { count: 0, counters: { leveledSpell: true } });
     await countAttack();
@@ -233,10 +227,7 @@ export async function chargeUse(workflow: Workflow): Promise<UseCost> {
   return charged;
 }
 
-/**
- * One attack of the Attack action, outside a use (2024 Grapple and Shove replace one attack): an attack left on the
- * turn window if there is one, else the action, leaving the rest of its attacks (Extra Attack)
- */
+/** Spends one Attack action attack outside a use (Grapple, Shove): one left on the turn window, else the action */
 export async function spendAttack(actor: Actor.Implementation): Promise<void> {
   const turn = budget(actor, "action");
   const attacksLeft = Number(turn.counters.attacksLeft ?? 0);

@@ -5447,7 +5447,7 @@ export declare function recordList(records: CardRecords | undefined): CardRecord
 export declare function recordFor(records: CardRecords | undefined, tokenUuid: string): CardRecord | undefined;
 /**
  * The other activity's consumption on a card: what it consumed, false when declined or skipped, undefined until settled;
- * and the scaling it was used at. Cards before 14.6.9 kept them as `flags.midi-qol.use.consumed`/`use.otherScaling`.
+ * and the scaling it was used at. Older cards' `flags.midi-qol.use.consumed`/`use.otherScaling` are still read.
  */
 export declare function cardOtherConsumption(message: ChatMessage.Implementation | undefined | null): {
     consumed?: object | false;
@@ -5469,13 +5469,12 @@ export declare function cardMidiState(message: ChatMessage.Implementation | unde
 export declare function rollTypeOf(roll: unknown): string | undefined;
 /** The rolls tagged with one of `types` */
 export declare function rollsOfType(rolls: readonly Roll[] | undefined, types: string | readonly string[]): Roll[];
-/** midi's damage messages of a use card (M13): its own contributions' and other workflows' (D2), by stored origin */
+/** midi's damage messages of a use card: its own contributions' and other workflows', by stored origin */
 export declare function cardDamageMessages(card: ChatMessage.Implementation | null | undefined): ChatMessage.Implementation[];
 /**
- * A use card's damage rolls of `types` (M13 stage 3): its damage messages' rolls. A type none of its own messages holds
+ * A use card's damage rolls of `types`: its damage messages' rolls. A type none of its own messages holds
  * comes from the card's rolls: a card from before them, or damage not in a message yet. `drawn`: what the card draws;
- * with dnd5e's chat card summaries off the messages show in the log themselves and the card draws none of their damage
- * (user, M13 D1 b; drawing them always is option a).
+ * with dnd5e's chat card summaries off the messages show in the log themselves and the card draws none of their damage.
  */
 export declare function cardDamageRolls(card: ChatMessage.Implementation | null | undefined, types: string | readonly string[], options?: {
     drawn?: boolean;

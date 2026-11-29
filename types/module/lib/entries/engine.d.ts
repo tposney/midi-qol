@@ -73,7 +73,7 @@ export interface EventDefinition {
     collect?: (context: EventContext, eventId: string) => FoundEntry[];
 }
 /**
- * M32d: how the entry editor shows an action: its fields by path in the action (`bonus.formula`); keys it doesn't name
+ * How the entry editor shows an action: its fields by path in the action (`bonus.formula`); keys it doesn't name
  * are kept. An action without a schema is edited as JSON.
  */
 export interface ActionField {
@@ -161,7 +161,7 @@ export declare function registerAction(key: string, handler: ActionHandler, opti
 /** The sentences of actions registered elsewhere (midi's own: actionSentences.ts) */
 export declare function describeActions(sentences: Readonly<Record<string, ActionSentence>>): void;
 export declare function actionSentence(key: string): ActionSentence | undefined;
-/** M32d: a schema (and label) for an action already registered (midi's own, attached in one place: actionSchemas.ts) */
+/** A schema (and label) for an action already registered (midi's own, attached in one place: actionSchemas.ts) */
 export declare function setActionSchema(key: string, schema: ActionSchema, label?: string): void;
 export declare function actionSchema(key: string): {
     schema?: ActionSchema;
@@ -169,10 +169,10 @@ export declare function actionSchema(key: string): {
 };
 /** The registered action an action object names (its highest-priority key) */
 export declare function actionKeyOf(action: EntryAction): string | undefined;
-/** M32d: the registered events (id and label) and action keys, for the entry editor */
+/** The registered events (id and label) and action keys, for the entry editor */
 export declare function registeredEvents(): EventRecord[];
 export declare function registeredActionKeys(): string[];
-/** M32d: what is wrong with an action list (not a list, an action naming no registered action), for the editor */
+/** What is wrong with an action list (not a list, an action naming no registered action), for the editor */
 export declare function actionProblems(list: unknown): string[];
 export declare function entriesOf(source: unknown): Entry[];
 export declare const activeEnchantment: (effect: ActiveEffect.Implementation) => boolean;
@@ -204,7 +204,7 @@ export declare function itemEntryViews(item: Item.Implementation): ItemEntryView
 export declare function registerActivityEntryReader(id: string, reader: (activity: Activity) => Entry[]): () => void;
 export declare function registerEffectEntryReader(id: string, reader: (effect: ActiveEffect.Implementation, actor: Actor.Implementation) => Entry[]): () => void;
 /**
- * M11b: an effect's own entries for an event, run for its bearer: `ended` (the effect was deleted or disabled), from
+ * An effect's own entries for an event, run for its bearer: `ended` (the effect was deleted or disabled), from
  * the effect as it was. Conditions, limits and offers as any event.
  */
 export declare function runEffectEvent(eventId: string, effect: ActiveEffect.Implementation, actor: Actor.Implementation, event?: Record<string, unknown>): Promise<EntryRunResult[]>;

@@ -5,20 +5,19 @@ import { invalidateEntryHomes } from "./engine.js";
 import { mergeOverlay } from "./overlayMerge.js";
 
 /*
- * M11c-2 (plan ~/Documents/midi-next-M11-plan-2026-11-22.md): an overlay's data part, stored (user, 2026-11-22). An
- * overlay's effect or activity that the base item has (by name; an activity by type and name) only adds entries (the
- * rule); one the base lacks is added to the item once, depending on a marker enchantment on the item that records
- * the overlay and its version: visible among the item's enchantments, and deleting it removes what it added (dnd5e's
- * dependents). A new overlay version replaces the added part. The active GM adds it, when the item is created, when a
- * world overlay is made or changed, and at ready for the world's actors.
+ * An overlay's data part, stored. An overlay's effect or activity that the base item has (by name; an activity by
+ * type and name) only adds entries (the rule); one the base lacks is added to the item once, depending on a marker
+ * enchantment on the item that records the overlay and its version: visible among the item's enchantments, and
+ * deleting it removes what it added (dnd5e's dependents). A new overlay version replaces the added part. The active
+ * GM adds it when the item is created, when a world overlay is made or changed, and at ready for the world's actors.
  *
- * Changed fields (2026-11-25): the overlay's `changes` (fields of the item or of an activity the base has) are the
- * marker's own changes. The marker is an applied enchantment (transfer, on the item), so dnd5e applies them as it
- * prepares the item; nothing of the item's own data is written, and disabling or deleting the marker undoes them.
+ * Changed fields: the overlay's `changes` (fields of the item or of an activity the base has) are the marker's own
+ * changes. The marker is an applied enchantment (transfer, on the item), so dnd5e applies them as it prepares the
+ * item; nothing of the item's own data is written, and disabling or deleting the marker undoes them.
  *
  * On or off: the world setting Overlay items and its source's own switch (lib/entries/rules.ts: sources), which an
- * item's overlayMode (Default / Enable / Disable, on its sheet) overrides. An item overlays don't apply to has no overlay rule, and its marker is disabled (dnd5e suppresses what the
- * marker added); turned back on, the marker is enabled again.
+ * item's overlayMode (Default / Enable / Disable, on its sheet) overrides. An item overlays don't apply to has no
+ * overlay rule, and its marker is disabled (dnd5e suppresses what the marker added); turned back on, it is enabled.
  */
 
 export type OverlayMode = "default" | "enable" | "disable";
@@ -156,7 +155,7 @@ export async function applyOverlayData(item: Item.Implementation): Promise<boole
   if (!found) return false;
   const version = versionOf(found.item);
   const isFound = (e: ActiveEffect.Implementation) => (e.getFlag(MODULE_ID, "overlayPart") as OverlayMarker | undefined)?.overlay === found.item.uuid;
-  // Another overlay's marker (an overlay since replaced or moved, e.g. from the sample pack to the overlays pack): gone, with what it added
+  // Another overlay's marker (an overlay since replaced or moved to another pack): gone, with what it added
   const stale = markers.filter(e => !isFound(e)).map(e => e.id!);
   if (stale.length) {
     await item.deleteEmbeddedDocuments("ActiveEffect", stale);
@@ -288,7 +287,7 @@ function untouchedImport(item: Item.Implementation): boolean {
   return !!stats?.compendiumSource && registeredByUuid.has(currentSource(stats.compendiumSource)) && Math.abs((stats.modifiedTime ?? 0) - (stats.createdTime ?? 0)) < 1000;
 }
 
-/** midi's overlays were in its own packs until they moved to the content module (same ids): an import's old source, as it is now */
+/** An import's source in midi's own packs, as the content module's (same ids) */
 const OLD_OVERLAY_PACKS = ["Compendium.midi-qol.midiqol-sample-items.Item.", "Compendium.midi-qol.midiqol-overlays.Item."];
 const currentSource = (uuid: string) => {
   const old = OLD_OVERLAY_PACKS.find(prefix => uuid.startsWith(prefix));
@@ -456,7 +455,7 @@ export function registerWorldOverlays(): number {
   return count;
 }
 
-/* Authoring (11c-2): save an edited copy of a base item as an overlay */
+/* Authoring: save an edited copy of a base item as an overlay */
 
 /** Play state and what an overlay carries by other means: not compared */
 const ITEM_SKIP = ["identifier", "source", "activities", "description", "container", "quantity", "equipped", "attuned", "prepared", "identified", "uses.spent", "sourceItem", "sourceClass", "advancement"];
@@ -691,7 +690,7 @@ export function watchOverlayAuthoring(): void {
   });
 }
 
-/* The TroubleShooter's automation sources (11c) */
+/* The TroubleShooter's automation sources */
 
 export interface AutomationRow { item: string, identifier?: string, status: string, detail?: string }
 export interface OverlayRow { name: string, source: string, identifier: string, rules?: string, version: string, baseChanged?: boolean, base?: string }

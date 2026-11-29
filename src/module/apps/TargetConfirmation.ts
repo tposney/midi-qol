@@ -14,7 +14,7 @@ import ApplicationV2 = foundry.applications.api.ApplicationV2
 import { WorkflowOptions } from "../Workflow.js";
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 
-const OVERLAY_ALPHA = 0.6; // Texture opacity (0.0 to 1.0)
+const OVERLAY_ALPHA = 0.6;
 const OVERLAY_NAME = "MidiTargetConfirmationMouseOverOverlay";
 
 export class TargetConfirmationDialog extends HandlebarsApplicationMixin(ApplicationV2) {
@@ -47,14 +47,13 @@ export class TargetConfirmationDialog extends HandlebarsApplicationMixin(Applica
       maxTargets = 1;
     }
     this.data = { actor, activity, user, targets: [], options, maxTargets };
-    // Handle alt/ctrl etc keypress when completing the dialog
+    // Carries the alt/ctrl keys pressed when completing the dialog
     this.callback = function (value) {
       foundry.utils.setProperty(options, "workflowOptions.advantage", options.workflowOptions?.advantage);
       foundry.utils.setProperty(options, "workflowOptions.disadvantage", options.workflowOptions?.disadvantage);
       foundry.utils.setProperty(options, "workflowOptions.fastForward", options.workflowOptions?.fastForward);
       return options.callback ? options.callback(value) : value;
     }
-    // Make sure the current targets respect the targeting rules of the activity
     this.validateAndUpdateTargets();
  
     if (isFlankedMode() && game.user?.targets) {
@@ -127,10 +126,9 @@ export class TargetConfirmationDialog extends HandlebarsApplicationMixin(Applica
     const targets = Array.from(game.user?.targets ?? []);
     let validTargets: Array<string | null> = [];
     for (let target of targets) {
-      // Skip invalid targets (the user's own targets: an object's stand-in among them stays)
+      // The user's own targets: an object's stand-in among them stays
       if (!isValidTarget(target, { standIns: true })) continue;
 
-      // Skip non selectable targets
       if (!this.isTargetSelectable(target)) continue;
 
       validTargets.push(target.id);
@@ -143,7 +141,7 @@ export class TargetConfirmationDialog extends HandlebarsApplicationMixin(Applica
     const overlay = token?.mesh?.getChildByName(OVERLAY_NAME);
     if (overlay) {
       token!.mesh?.removeChild(overlay);
-      overlay.destroy(); // Free up memory (shared texture is preserved)
+      overlay.destroy();
     }
   }
 
@@ -157,52 +155,43 @@ export class TargetConfirmationDialog extends HandlebarsApplicationMixin(Applica
       this.removeNotAllowedOverlay(token);
       return;
     }
-    // Only when the control/tool are set for targeting
     if (ui.controls?.control?.name !== "tokens" || ui.controls?.tool?.name !== "target") return;
 
-    // Skip invalid targets, we don't want to give any indication about these tokens
+    // No indication at all for invalid targets
     if (!isValidTarget(token)) return;
 
     if (this.isTargetSelectable(token)) return;
 
-    // Prevent adding multiple copies of the texture
     if (token.mesh?.getChildByName(OVERLAY_NAME)) return;
 
     if (!this.notAllowedTexture || !token.mesh) {
       return;
     }
     const sprite = new PIXI.Sprite(this.notAllowedTexture);
-    
-    // Configure sprite size, opacity, and name anchor
+
     sprite.name = OVERLAY_NAME;
     sprite.alpha = OVERLAY_ALPHA;
-    sprite.tint = 0xFF0000; // Red tint for "not allowed" indication
-    
-    // Align sprite center with token center
+    sprite.tint = 0xFF0000;
+
     sprite.anchor.set(0.5);
     sprite.x = 0;
     sprite.y = 0;
 
-    // Make texture encompass token size
+    // In the mesh's space: undo its scale and rotation
     sprite.width = token.w / token.mesh.scale.x;
     sprite.height = token.h / token.mesh.scale.y;
 
-    // Prevent texture from rotating with token
     sprite.rotation = -Math.toRadians(token.mesh.angle);
-  
-    // Add the texture layer directly to the token container
+
     token.mesh.addChild(sprite);
   }
 
   isTargetSelectable(token: Token.Implementation): boolean {
-      // Skip targets that are not included by workflow options (if present)
       if (this.data.options?.workflowOptions?.includeTargets && !this.data.options.workflowOptions.includeTargets?.includes(token.document.uuid)) return false;
-      // Skip targets that are excluded by workflow options (if present)
       if (this.data.options?.workflowOptions?.excludeTargets && this.data.options.workflowOptions.excludeTargets?.includes(token.document.uuid)) return false;
 
       const actor = this.data.activity.actor;
       const attackerToken = tokenOf(tokenFor(actor));
-      // Skip targets that do not match the activity's target type
       switch (this.data.activity.target?.affects?.type ?? "any") {
         case "enemy":
           if ((attackerToken?.document?.disposition ?? 1) * token.document.disposition >= 0) return false;
@@ -212,7 +201,6 @@ export class TargetConfirmationDialog extends HandlebarsApplicationMixin(Applica
           break;
         default: break;
       }
-      // The activity's target condition
       this.#targetFilter ??= activityTargetFilter(this.data.activity) ?? null;
       if (this.#targetFilter && !this.#targetFilter(token)) return false;
       return true;
@@ -244,7 +232,7 @@ export class TargetConfirmationDialog extends HandlebarsApplicationMixin(Applica
     const actor = this.data.activity.actor;
     const token = tokenOf(tokenFor(actor));
     for (let target of targets) {
-      // Note: no need to revaldiate targets, they are filtered before first render and each time token selection changes
+      // Already validated: before first render and on each targeting change
 
       let img = target.document.texture.src as string;
       if (foundry.helpers.media.VideoHelper.hasVideoExtension(img)) {
@@ -308,14 +296,10 @@ export class TargetConfirmationDialog extends HandlebarsApplicationMixin(Applica
       if (target.document.disposition !== CONST.TOKEN_DISPOSITIONS.SECRET) {
         if (relativeDisposition === CONST.TOKEN_DISPOSITIONS.FRIENDLY) {
           displayedDisposition = i18n("TOKEN.DISPOSITION.FRIENDLY");
-        } /*else if (relativeDisposition === CONST.TOKEN_DISPOSITIONS.NEUTRAL) {
-          displayedDisposition = i18n("TOKEN.DISPOSITION.NEUTRAL");
-        } else if (relativeDisposition === CONST.TOKEN_DISPOSITIONS.HOSTILE) {
-          displayedDisposition = i18n("TOKEN.DISPOSITION.HOSTILE");
-        }*/
+        }
       }
       context.targets.push({
-        name, // : name: game.user.isGM ? getLinkText(target.actor) : getTokenPlayerName(target),
+        name,
         img,
         displayedDisposition,
         details: details.join(" - "),

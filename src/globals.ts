@@ -59,10 +59,10 @@ declare module "fvtt-types/configuration" {
       "catReady": () => void;
       /** Sequencer's module ready */
       "sequencerReady": () => void;
-    /** M6c: return false and the mover's leaving the reactor's reach doesn't provoke */
-    /** M6d: a push, pull or slide about to be made; change `distance` or return false to cancel */
-    /** M8: an interaction was done (Hide, Grapple, a door...) */
-    /** M7: a creature's turn model changed (its actor's uuid): read it again with MidiQOL.turnModel.get */
+    /** Return false and the mover's leaving the reactor's reach doesn't provoke */
+    /** A push, pull or slide about to be made; change `distance` or return false to cancel */
+    /** An interaction was done (Hide, Grapple, a door...) */
+    /** A creature's turn model changed (its actor's uuid): read it again with MidiQOL.turnModel.get */
     "midi-qol.turnModelChanged": (actorUuid: string) => void;
     "midi-qol.handsChanged": (actor: Actor.Implementation, hands: import("./module/services/hands.js").Hands) => void;
     "midi-qol.interaction": (data: { id: string, subject: TokenDocument.Implementation, target?: TokenDocument.Implementation | WallDocument.Implementation | TileDocument.Implementation | RegionDocument.Implementation, result: unknown }) => void;
@@ -73,7 +73,7 @@ declare module "fvtt-types/configuration" {
     "midi-qol.preOpportunityAttack": (mover: TokenDocument.Implementation, reactor: TokenDocument.Implementation, data: { movementAction: string, forced?: boolean }) => boolean | void;
     /** Click to attack: return false to take the click (midi then does nothing) */
     "midi-qol.claimClick": (data: { target: TokenDocument.Implementation, attacker: Actor.Implementation | null | undefined, activity: unknown, event: unknown }) => boolean | void;
-    /** M21b: a creature's Multiattack opened for the turn, on the client that used it (the run sheet opens) */
+    /** A creature's Multiattack opened for the turn, on the client that used it (the run sheet opens) */
     "midi-qol.held": (workflow: import("./module/Workflow.js").Workflow, point: string) => void;
     "midi-qol.holdReleased": (workflow: import("./module/Workflow.js").Workflow, point: string) => void;
     "midi-qol.holdOpened": (card: string) => void;
@@ -104,7 +104,7 @@ declare module "fvtt-types/configuration" {
       "midi-qol.playerWaitsChanged": (waits: playerWaits.WaitInfo[]) => void;
       /** A service's providers or wrappers changed (api/services.ts) */
       "midi-qol.servicesChanged": (serviceId: string) => void;
-      /** A budget kind's window effect created, changed or deleted (M4 economy ledger; read the state with MidiQOL.economy.budget) */
+      /** A budget kind's window effect created, changed or deleted (economy ledger; read the state with MidiQOL.economy.budget) */
       "midi-qol.economyChanged": (event: { actor: Actor.Implementation, kind: string, effect: ActiveEffect.Implementation, change: "created" | "updated" | "deleted" }) => void;
       /** midi's init: register service providers */
       "midi-qol.registerServices": (services: typeof import("./module/api/services.js").servicesApi) => void;
@@ -115,7 +115,7 @@ declare module "fvtt-types/configuration" {
       "dnd5e.postAttackRollConfiguration": (rolls: Roll[], config: RollProcessConfig, dialog: RollDialogConfig, message: RollMessageConfig) => boolean | void;
       "dnd5e.postRollConfiguration": (rolls: Roll[], config: RollProcessConfig, dialog: RollDialogConfig, message: RollMessageConfig) => boolean | void;
       "dnd5e.postBuildSkillRollConfig": (process: RollProcessConfig, config: BasicRollConfig, index: number) => void;
-      // A roll dialog building its rolls (M32c): the dialog, a roll's config, the dialog's form data, the roll's index
+      // A roll dialog building its rolls: the dialog, a roll's config, the dialog's form data, the roll's index
       "dnd5e.buildAttackRollConfig": (app: foundry.applications.api.ApplicationV2, config: BasicRollConfig, formData: foundry.applications.ux.FormDataExtended | undefined, index: number) => void;
       "dnd5e.buildDamageRollConfig": (app: foundry.applications.api.ApplicationV2, config: BasicRollConfig, formData: foundry.applications.ux.FormDataExtended | undefined, index: number) => void;
       "dnd5e.postBuildAbilityCheckRollConfig": (process: RollProcessConfig, config: BasicRollConfig, index: number) => void;
@@ -136,11 +136,7 @@ declare module "fvtt-types/configuration" {
       "dnd5e.rollSkill": (rolls: Roll[], data: { skill?: string, subject?: Actor.Implementation }) => void;
       "dnd5e.preCalculateDamage": (actor: Actor.Implementation, damages: DamageDescription[], options: DamageApplicationOptions) => boolean | void;
       "dnd5e.preConfigureInitiative": (actor: Actor.Implementation, rollConfig: { data: AnyMutableObject, parts: string[], options: D20RollOptions }) => void;
-      /**
-       * dnd5e 6.0 template placement. Templates are Regions now, so the payloads are region data
-       * rather than MeasuredTemplate data. `preCreateActivityTemplate` still exists upstream but
-       * fires only from the deprecated `AbilityTemplate`, which midi no longer uses.
-       */
+      /** dnd5e 6 template placement: templates are Regions, so the payloads are region data. */
       "dnd5e.preCreateMeasuredTemplate": (activity: Activity, placementConfig: Record<string, unknown>) => boolean | void;
       "dnd5e.createMeasuredTemplate": (activity: Activity, regionData: Record<string, any>[]) => boolean | void;
       "dnd5e.postCreateMeasuredTemplate": (activity: Activity, templates: RegionDocument.Implementation[]) => void;
@@ -179,7 +175,7 @@ declare module "fvtt-types/configuration" {
       "midi-qol.preAttackRollConfig": (workflow: Workflow) => Promise<void | boolean>;
       "midi-qol.AttackRollComplete": (workflow: Workflow) => Promise<void | boolean>;
       "midi-qol.DamageRollComplete": (workflow: Workflow) => Promise<void | boolean>;
-      /** M18: a use's cue, as it is raised (lib/cues.ts) */
+      /** A use's cue, as it is raised (lib/cues.ts) */
       "midi-qol.cue": (cue: import("./module/lib/cues.js").Cue) => void;
       "midi-qol.cueReceived": (cue: import("./module/lib/cues.js").Cue) => void;
       /** Automated Animations: a listener may set stopWorkflow (plugins/autoAnimations.ts) */
@@ -227,13 +223,13 @@ declare module "fvtt-types/configuration" {
     "midi-qol.playerControlsInvisibleTokens": boolean;
     "midi-qol.RollStats": Record<string, unknown>;
     "midi-qol.acknowledgedOverlaps": string[];
-    /** M21: the GM's Multiattack plans, by creature key (compendium source, else actor:<uuid>) */
+    /** The GM's Multiattack plans, by creature key (compendium source, else actor:<uuid>) */
     "midi-qol.multiattackPlans": Record<string, import("./module/lib/multiattack.js").MultiattackPlan>;
-    /** M20: the points the GM holds every use at (lib/holds.ts) */
+    /** The points the GM holds every use at (lib/holds.ts) */
     "midi-qol.gmHoldPoints": import("./module/lib/holds.js").HoldPoint[];
-    /** M22b: the player's turn checklist window */
+    /** The player's turn checklist window */
     "midi-qol.turnChecklist": boolean;
-    /** M21c: the GM was offered removing the old Multiattack Automation sample's copies */
+    /** The GM was offered removing the old Multiattack Automation sample's copies */
     "midi-qol.multiattackSampleOffered": boolean;
     "midi-qol.ConfigSettings": typeof configSettings;
     "midi-qol.showGM": boolean;
@@ -245,7 +241,7 @@ declare module "fvtt-types/configuration" {
     "midi-qol.OverlayItems": boolean;
     "midi-qol.DispelEndsWholeSpell": boolean;
     "midi-qol.ShowAllBonusOffers": boolean;
-    /** M18: per player, each channel's presenters in the order to try them */
+    /** Per player, each channel's presenters in the order to try them */
     "midi-qol.PresenterOrder": Partial<Record<"visual" | "sound" | "text", string[]>>;
     "midi-qol.PresentationWait": number;
     "midi-qol.PresentationVolume": number;
@@ -315,7 +311,7 @@ declare module "fvtt-types/configuration" {
           statuses?: string[];
         }
       };
-      // Copied from DAE's `globals.ts` for now
+      // As DAE's `globals.ts`
       dae?: {
         activity?: string;
         activityMacro?: string;
@@ -338,19 +334,19 @@ declare module "fvtt-types/configuration" {
         transfer?: boolean;
       };
       "midi-qol"?: {
-        /** M15: entries (lib/entries) */
+        /** Entries (lib/entries) */
         entries?: import("./module/lib/entries/types.js").Entry[];
-        /** M15: an entry's counts on its effect (saves, fails, used), by entry id */
+        /** An entry's counts on its effect (saves, fails, used), by entry id */
         entryState?: Record<string, Record<string, number>>;
-        /** M33: what the effect shows on its bearer's token (services/tokenVisuals) */
+        /** What the effect shows on its bearer's token (services/tokenVisuals) */
         visuals?: import("./module/services/tokenVisuals/service.js").VisualSpec[];
-        /** M11c-2: added by an overlay (true), or the marker enchantment recording which overlay and version */
+        /** Added by an overlay (true), or the marker enchantment recording which overlay and version */
         overlayPart?: true | { overlay: string, version: string };
         /** The bearer is inside the creature the effect's origin names (services/interactions/carried.ts) */
         inside?: boolean;
         /** An overlay's effect that only says what the base's effect of its name does: never added to the item */
         overlayRole?: boolean;
-        /** M28: the applying use's choices, copied to the effect */
+        /** The applying use's choices, copied to the effect */
         choices?: Record<string, unknown>;
         actionSaveSuccess?: boolean;
         /** Applied by a midi region rule: the region behaviour and the source effect */
@@ -358,7 +354,7 @@ declare module "fvtt-types/configuration" {
         castData?: {
           castLevel?: number;
           baseLevel?: number;
-          /** The applying save's DC (M15: a repeated save uses it) */
+          /** The applying save's DC (a repeated save uses it) */
           saveDC?: number;
         };
         dependentOn?: string; // UUID of parent document (Actor/Item) for midi-qol dependent tracking
@@ -382,11 +378,9 @@ declare module "fvtt-types/configuration" {
     };
     Actor: {
       dnd5e?: {
-        // added by us
+        // midi's
         DamageBonusMacro?: string;
-        // added by us
         spellSniper?: boolean;
-        // added by us
         sharpShooter?: string;
         // dnd5e transformation flags
         isPolymorphed?: boolean;
@@ -394,24 +388,24 @@ declare module "fvtt-types/configuration" {
         previousActorIds?: string[];
       };
       "midi-qol"?: {
-        /** M15: per-turn and per-round entry limits, stamped (lib/entries/limits.ts) */
+        /** Per-turn and per-round entry limits, stamped (lib/entries/limits.ts) */
         entryLimits?: import("./module/lib/entries/limits.js").StoredLimit[];
         /** Entries' choices kept beyond their use (choose.keep), by entry id */
         keptChoices?: import("./module/lib/entries/limits.js").KeptRecord[];
         tallies?: import("./module/lib/entries/limits.js").TallyRecord[];
-        /** M15 stage 4d: entries offered as toggles, by toggle key (lib/entries/offers.ts): on or off */
+        /** Entries offered as toggles, by toggle key (lib/entries/offers.ts): on or off */
         toggles?: Record<string, boolean>;
-        /** M15 stage 5a: standing choices per bonus (services/rollBonuses/standing.ts) */
+        /** Standing choices per bonus (services/rollBonuses/standing.ts) */
         bonusChoices?: import("./module/services/rollBonuses/standing.js").StoredStanding[];
-        /** M15 stage 5e: choices remembered per question (lib/rememberedChoices.ts) */
+        /** Choices remembered per question (lib/rememberedChoices.ts) */
         rememberedChoices?: import("./module/lib/rememberedChoices.js").RememberedChoice[];
-        /** M20: the points the GM holds this creature's uses at (lib/holds.ts) */
+        /** The points the GM holds this creature's uses at (lib/holds.ts) */
         gmHold?: import("./module/lib/holds.js").HoldPoint[];
-        /** M27: the creature's weapon sets and the one in hand (services/hands.ts) */
+        /** The creature's weapon sets and the one in hand (services/hands.ts) */
         hands?: import("./module/services/hands.js").Hands;
         dependentOn?: string; // UUID of parent document for midi-qol dependent tracking
         actions?: {
-          // This really should be structured but actions.reaction is used in other modules and macros
+          // Flat: other modules and macros read actions.reaction
           reaction?: boolean,
           reactionsUsed?: number, 
           reactionsMax?: number;
@@ -651,13 +645,13 @@ declare module "fvtt-types/configuration" {
         itemData?: Item.CreateData;
         /** Damage card: the attacker */
         actorUuid?: string;
-        /** Damage card: what was applied, for its undo; messages predating the prune carry the full socket shape */
+        /** Damage card: what was applied, for its undo; older messages carry the full socket shape */
         undoDamage?: StoredUndoEntry[];
-        /** Damage card format (GMAction DAMAGE_RECORD_VERSION), written from 14.7.0; not read */
+        /** Damage card format (GMAction DAMAGE_RECORD_VERSION); not read */
         damageRecord?: number;
         /** A use's damage message folded into its card (Workflow.createDamageMessages): its role, and its contribution's key */
         damage?: { role: string, key?: string };
-        /** Damage card from 14.7.0: the raw damage lists its entries point to (rawIndex), each once */
+        /** Damage card: the raw damage lists its entries point to (rawIndex), each once */
         rawDamage?: DamageDescriptionObject[][];
         /** The workflow was undone: the card is drawn with the undo colour */
         undone?: boolean;
@@ -677,7 +671,7 @@ declare module "fvtt-types/configuration" {
         isConcentrationCheck?: boolean;
         /** The actor that used the card's activity: read with cardSourceActor (CAT reads the flag) */
         sourceActorUuid?: string;
-        // Read only from cards made before 14.6.9 (the deprecated getters, until 14.8.0): the card's workflow has them now
+        // Older cards' fields, read only by the deprecated getters: the card's workflow has them
         /** @deprecated read the card's workflow */ targets?: { uuid: string; name: string }[];
         /** @deprecated */ hitTargetUuids?: string[];
         /** @deprecated */ hitECTargetUuids?: string[];
@@ -730,18 +724,18 @@ declare module "fvtt-types/configuration" {
         }
       };
       "midi-qol"?: {
-        /** M15: entries (lib/entries) */
+        /** Entries (lib/entries) */
         entries?: import("./module/lib/entries/types.js").Entry[];
         /** The automation's settings fields, and the owner's values (lib/entries/config.ts) */
         configSpec?: import("./module/lib/entries/config.js").ConfigField[];
         config?: Record<string, unknown>;
-        /** M11: an overlay item (only the difference, for items with this identifier: lib/entries/rules.ts) */
+        /** An overlay item (only the difference, for items with this identifier: lib/entries/rules.ts) */
         overlay?: import("./module/lib/entries/rules.js").OverlayFlag;
-        /** M11c-2: added by an overlay (true), or the marker enchantment recording which overlay and version */
+        /** Added by an overlay (true), or the marker enchantment recording which overlay and version */
         overlayPart?: true | { overlay: string, version: string };
         /** Whether overlays apply to this item: the world setting (default), or always / never */
         overlayMode?: "default" | "enable" | "disable";
-        /** M18: the item's presentation override (and per activity), "none" for every channel */
+        /** The item's presentation override (and per activity), "none" for every channel */
         presentation?: "none" | (import("./module/lib/cues.js").Cue["presentation"] & { activities?: Record<string, import("./module/lib/cues.js").Cue["presentation"] | "none"> });
         dependentOn?: string; // UUID of parent document for midi-qol dependent tracking
         onUseMacroParts?: OnUseMacros;
@@ -750,13 +744,12 @@ declare module "fvtt-types/configuration" {
         isConcentrationCheck?: boolean;
         /** An item midi made for a use (an actor without the item, an over-time activity), never stored on the actor */
         syntheticItem?: boolean;
-        // Optional bonus flags applied to the item (e.g. via enchantment effects), checked
-        // alongside the actor's optional flags when the item is used.
+        // Optional bonus flags on the item (e.g. from enchantments), checked with the actor's when it is used
         optional?: Record<string, any>;
         trapWorkflow?: {
           ignoreSelf?: boolean;
         }
-        /** M21b: a Multiattack opened this turn (on the creature's Multiattack feature) */
+        /** A Multiattack opened this turn (on the creature's Multiattack feature) */
         multiattackRun?: import("./module/services/multiattack/run.js").MultiattackRun;
       };
       dae?: {
@@ -792,7 +785,7 @@ declare module "fvtt-types/configuration" {
     }
     // fvtt-types looks flags up by document type ("Token"); the TokenDocument key above doesn't apply
     Token: {
-      /** Token Magic FX's filters on the token (M33's provider reads them to change only what differs) */
+      /** Token Magic FX's filters on the token (the token visuals provider reads them to change only what differs) */
       tokenmagic?: {
         filters?: { tmFilters?: { tmFilterId?: string, tmParams?: Record<string, unknown> } }[];
       };
@@ -804,11 +797,11 @@ declare module "fvtt-types/configuration" {
     }
     User: {
       "midi-qol"?: {
-        /** M27: the user's own hub bar per creature: activity uuids in order (a list: uuids have dots) */
+        /** The user's own hub bar per creature: activity uuids in order (a list: uuids have dots) */
         hubBars?: { actor: string, entries: string[] }[];
-        /** M27: the hub popped out as a window (else docked at the bottom) */
+        /** The hub popped out as a window (else docked at the bottom) */
         hubWindow?: boolean;
-        /** M18 stage 2: the player's Show animations off, mirrored where the client running a use can read it */
+        /** The player's Show animations off, mirrored where the client running a use can read it */
         visualsOff?: boolean;
         /** The player's Reduced motion, mirrored the same way (animations that can't be reduced leave them out) */
         reducedMotion?: boolean;
@@ -848,7 +841,7 @@ declare global {
       "midi-qol.requestEvent": (data: { to: "holder" | "asked", id: string, event: string, how?: string, remaining?: number }) => { ok: boolean, remaining?: number };
       /** lib/midiQueries.ts: one of midi's GM actions or commands to a user (a socketlib handler's name), in place of socketlib */
       "midi-qol.call": (data: { name: string, args: unknown[], userId?: string }) => Promise<unknown>;
-      /** lib/cues.ts (M18): a use's cue, presented on the asked client */
+      /** lib/cues.ts: a use's cue, presented on the asked client */
       "midi-qol.cue": (data: Record<string, unknown>) => Promise<boolean>;
     }
   }
@@ -1015,7 +1008,7 @@ declare global {
     readonly updatesCache: typeof utils.updatesCache;
   }
   interface CONFIG {
-    // Temp, until we use dnd5e-types
+    // Until dnd5e-types
     DND5E: {
       abilities: Record<string, {
         label: string;
@@ -1048,13 +1041,12 @@ declare global {
       }>;
       // Whether the damage card merges its rolls by damage type for display.
       aggregateDamageDisplay: boolean;
-      // This one's added by midi
+      // midi's
       customDamageResistanceTypes: Record<string, string>;
       damageResistanceTypes?: Record<string, { label: string; icon?: string }>;
       damageTypes: Record<string, {
         label: string;
-        // Only healingTypes are localized with a short label today, but dnd5e reads
-        // `config?.labelShort ?? config?.label` off either config, so both carry it.
+        // dnd5e reads `labelShort ?? label` off either config, though only healing types have one
         labelShort?: string;
         icon: string;
         isPhysical?: boolean;
@@ -1160,10 +1152,7 @@ export interface TeleportTokenDestination {
   sceneUuid?: string;
 }
 
-/**
- * Generic constructor type for mixin patterns.
- * Used to type functions that accept a class constructor and return a new class.
- */
+/** A class constructor, for mixins. */
 export type Constructor<T = {}> = abstract new (...args: any[]) => T;
 
 export type DamageApplicationOptions = {
@@ -1289,12 +1278,11 @@ export type PreSetupDamageListEntry = {
   uncannyDodge?: boolean;
 }
 
-/** Per-entry display data for the damage card tooltip. Only cards written before 14.7.0 store it (their stored
- *  list was the raw one, with no `active` markers). */
+/** Per-entry display data for the damage card tooltip, stored only by older cards (raw lists, no `active` markers). */
 export type DamageModDisplay = { type: string; value: number; mods: string[] };
 
 export type DamageListEntry = PreSetupDamageListEntry & {
-  /** Cards before 14.7.0 only */
+  /** Older cards only */
   damageMods?: DamageModDisplay[];
   updateOptions: any;
   details: string[];
@@ -1319,7 +1307,6 @@ export type DamageListEntry = PreSetupDamageListEntry & {
   healingAdjustedTotalDamage?: number;
 }
 
-// Temporary, so that I can at least type them to _something_
 export type ActivitySave = {
   ability: Set<string>;
   bonus?: string;
@@ -1421,7 +1408,7 @@ export interface Activity extends AnyMutableObject {
         formula: string;
       };
     }[];
-    // midi stuff
+    // midi's
     onSave: string;
   };
   range?: {
@@ -1472,11 +1459,10 @@ export interface Activity extends AnyMutableObject {
   rollAttack?(config: RollProcessConfig, dialog: RollDialogConfig, message: RollMessageConfig): Promise<Roll[] | null>;
   rollDamage(config: RollProcessConfig, dialog: RollDialogConfig, message: RollMessageConfig): Promise<Roll[] | void>;
   rollFormula?(config: RollProcessConfig, dialog: RollDialogConfig, message: RollMessageConfig): Promise<Roll[] | void>;
-  // Consumption and scaling methods/properties
   canScale?: boolean;
   _prepareUsageConfig: (config: object) => object;
   _prepareUsageUpdates: (config: object, options?: { returnErrors?: boolean }) => Promise<any>;
-  // consume() method for consuming activity resources - returns consumed delta data or false if cancelled
+  // The consumed delta, or false if cancelled
   consume: (usageConfig: object, messageConfig: object) => Promise<object | false>;
   roll?: {
     formula?: string;
@@ -1581,7 +1567,7 @@ export interface Activity extends AnyMutableObject {
   rollOtherDamage: (config: RollProcessConfig, dialog: RollDialogConfig) => Promise<Roll[] | undefined>;
 }
 
-// 5e definitions, with midi special sauce(?)
+// dnd5e's, with midi's additions
 export type DamageDescription = {
   value: number;
   type: string;
@@ -1710,13 +1696,6 @@ export type RollDialogConfig = {
     window?: { subtitle?: string };
   };
 };
-/**
- * A dnd5e chat message, with the 6.0 accessors fvtt-types does not describe.
- *
- * dnd5e 6.0 moved the item/activity/actor a card came from out of `flags.dnd5e` and behind these
- * accessors on `ChatMessage5e` (`chat-message.mjs`). They are optional here because a world can be
- * running a dnd5e old enough not to have them.
- */
 /** dnd5e roll data as midi reads it: an item's system data is under `item`, a roll's own under `roll` */
 export type Dnd5eRollData = Record<string, unknown> & {
   item?: Record<string, unknown> & { properties?: Iterable<string> };
@@ -1751,6 +1730,7 @@ export type EmanationShapeData = {
   base: { type: string; x: number; y: number; width: number; height: number; shape?: number; rotation?: number };
 };
 
+/** A dnd5e chat message with the dnd5e 6 accessors for the item/activity/actor a card came from (optional: older dnd5e). */
 export type Dnd5eChatMessage = ChatMessage.Implementation & {
   getAssociatedActivity?(options?: { scaled?: boolean }): Activity | undefined;
   getAssociatedActor?(): Actor.Implementation | undefined;
@@ -1761,22 +1741,16 @@ export type Dnd5eChatMessage = ChatMessage.Implementation & {
 };
 
 /**
- * Render options passed down to `ChatMessageDataModel#_prepareContext`.
- *
- * `summary` is the only field the system itself reads — it selects `summaryTemplate` over
- * `template` in `render()`. Left open because the options object is forwarded from `renderHTML`,
- * where callers may add their own.
+ * Render options passed to `ChatMessageDataModel#_prepareContext`. dnd5e reads only `summary` (summaryTemplate over
+ * template); open, as renderHTML's callers may add their own.
  */
 export type ChatMessageRenderOptions = AnyObject & {
   summary?: boolean;
 };
 
 /**
- * The usage-card render context, as midi extends it.
- *
- * dnd5e supplies the rest (item, activity, description, subtitle, buttons, effects, summaries);
- * these are the decisions midi settles when the activity is used and stores on the card, because
- * they depend on a workflow that no longer exists by the time the card is re-rendered.
+ * midi's part of the usage-card render context: decisions settled when the activity is used and stored on the card,
+ * as the workflow may be gone when the card is drawn again. dnd5e supplies the rest.
  */
 export type MidiUsageChatContext = AnyMutableObject & {
   hasAttack?: boolean;
@@ -1829,7 +1803,7 @@ export type ActivityUseConfiguration = InexactPartial<{
   midi: {
     workflowClass: typeof Workflow;
   };
-  /** midi-next spike: a use dnd5e cancelled in preUseActivity and midi started again */
+  /** A use dnd5e cancelled in preUseActivity and midi started again */
   useRelaunch: { relaunched?: boolean; useKey?: string };
   sequenceId: string;
   activity: Activity;
@@ -1903,30 +1877,21 @@ export type ModuleIntegrationFlags = {
   gmRER: boolean;
 };
 
-/** Per-token entry for Monks Token Bar requestRoll.
- *  MTB's getTokenEntries only reads: token, advantage, disadvantage, request, fastForward.
- *  dc/showdc are read from the top-level options, not per-token.
- */
+/** Per-token entry for Monk's Token Bar requestRoll (dc/showdc are top-level options). */
 export type MonksTokenBarRequest = {
   token: string;
   advantage: boolean | undefined;
   disadvantage: boolean | undefined;
 };
 
-/** Per-token entry for Flash Rolls 5e requestRoll.
- *  dispatchFlashRollsSaves aggregates these into a single FlashAPI.requestRoll call,
- *  reading only: token, advantage, disadvantage.
- */
+/** Per-token entry for Flash Rolls 5e requestRoll (dispatchFlashRollsSaves makes one call of them). */
 export type FlashRollsRequest = {
   token: string;
   advantage: boolean | undefined;
   disadvantage: boolean | undefined;
 };
 
-/** Per-token entry for Epic Rolls 5e requestRoll.
- *  dispatchEpicRollsSaves reads: actorUuid, advantage, disadvantage.
- *  DC, showDC, blindRoll etc. are set at the dispatch level from workflow properties.
- */
+/** Per-token entry for Epic Rolls 5e requestRoll (DC, showDC, blindRoll... are set per dispatch). */
 export type EpicRollsRequest = {
   actorUuid: string;
   advantage: boolean | undefined;
@@ -1976,13 +1941,11 @@ export type SaveDetails = {
   cardNote?: { role?: string };
   /** The save roll for this target */
   saveRoll?: Roll;
-  /** Pre-computed advantage/disadvantage per choice (ability/skill/tool), for multi-choice dialogs.
-   *  A roll is always ONE type (save, skill check, or tool check), so one object suffices.
-   */
+  /** Pre-computed advantage per choice, for multi-choice dialogs (a roll is of one type only). */
   advantageByChoice?: Record<string, PreComputedAdvantageData>;
   /** The modifier keys held when the activity was used, for the roll of the creature that used it */
   heldModifiers?: { altKey: boolean; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean };
-  /** M32a step 3: the use provokes reactions, so a failed save's bonuses are asked with its saveFailed reactions, not in the roll */
+  /** The use provokes reactions, so a failed save's bonuses are asked with its saveFailed reactions, not in the roll */
   failBonusesWithReactions?: boolean;
 };
 
@@ -1994,9 +1957,9 @@ export type ProcessTargetSaveContext = {
   template: foundry.canvas.placeables.MeasuredTemplate.Implementation | undefined | null;
   templateCoverOrigin?: { x: number, y: number, elevation?: number };
   D20Roll: typeof Roll;
-  /** M32a step 4: the event's reaction batch ticket (one request per user) */
+  /** The event's reaction batch ticket (one request per user) */
   reactionTicket?: import("./module/lib/reactionBatch.js").ReactionTicket;
-  /** M32a step 4: targets run at once up to their answer, then finish in target order */
+  /** Targets run at once up to their answer, then finish in target order */
   order?: { turn(): Promise<void>, done(): void };
 };
 

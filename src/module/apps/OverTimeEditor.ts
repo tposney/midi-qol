@@ -147,7 +147,6 @@ export class OverTimeEditor extends HandlebarsApplicationMixin(ApplicationV2) {
       autoRollDamage: parseBool(raw.autoRollDamage, true),
       allowIncapacitated: parseBool(raw.allowIncapacitated, false),
       killAnim: parseBool(raw.killAnim, false),
-      // Count fields — defaults
       saveCountEnabled: false,
       saveCountNum: 1,
       saveCountMode: "remove",
@@ -162,7 +161,6 @@ export class OverTimeEditor extends HandlebarsApplicationMixin(ApplicationV2) {
       permanent: false,
     };
 
-    // Parse save count
     if (raw.saveCount !== undefined) {
       data.saveCountEnabled = true;
       const parsed = this.parseCountFields(raw.saveCount);
@@ -172,7 +170,6 @@ export class OverTimeEditor extends HandlebarsApplicationMixin(ApplicationV2) {
       data.saveCountEffectSpec = parsed.effectSpec;
     }
 
-    // Parse fail count
     if (raw.failCount !== undefined) {
       data.failCountEnabled = true;
       const parsed = this.parseCountFields(raw.failCount);
@@ -182,9 +179,8 @@ export class OverTimeEditor extends HandlebarsApplicationMixin(ApplicationV2) {
       data.failCountEffectSpec = parsed.effectSpec;
     }
 
-    // Read permanent flag from effect (runtime state, not part of spec string)
+    // Runtime state on the effect, not in the spec string
     data.permanent = !!(this.effect as any)?.flags?.[MODULE_ID]?.overtime?.permanent;
-    // Progress of an applied effect's save/fail counts (runtime state): what is left until the count's action
     const overtime = (this.effect as any)?.flags?.[MODULE_ID]?.overtime;
     data.onActor = this.effect?.parent instanceof Actor;
     data.savesRemaining = overtime?.savesRemaining ?? data.saveCountNum;
@@ -198,35 +194,30 @@ export class OverTimeEditor extends HandlebarsApplicationMixin(ApplicationV2) {
 
     context.details = this.currentData;
 
-    // Computed visibility flags
     context.isSaveType = ["save", "check", "skill"].includes(this.currentData.rollType);
     context.isSaveRoll = this.currentData.rollType === "save";
     context.isCheckRoll = this.currentData.rollType === "check";
     context.isSkillRoll = this.currentData.rollType === "skill";
     context.showSaveDamage = context.isSaveType && !this.currentData.damageBeforeSave;
 
-    // Selected abilities/skills from saveAbilityString
     const selectedValues = this.currentData.saveAbilityString
       ? this.currentData.saveAbilityString.split("|").map((s: string) => s.trim().toLowerCase())
       : [];
     context.selectedAbilities = selectedValues;
     context.selectedAbility = selectedValues[0] ?? "";
 
-    // Ability options for selectOptions helper (save and check roll types)
     const abilitySelectOptions: Record<string, string> = {};
     for (const [key, value] of Object.entries(CONFIG.DND5E?.abilities ?? {})) {
       abilitySelectOptions[key] = (value as any).label ?? key;
     }
     context.abilitySelectOptions = abilitySelectOptions;
 
-    // Skill options for selectOptions helper (skill roll type)
     const skillSelectOptions: Record<string, string> = {};
     for (const [key, value] of Object.entries(CONFIG.DND5E?.skills ?? {})) {
       skillSelectOptions[key] = (value as any).label ?? key;
     }
     context.skillSelectOptions = skillSelectOptions;
 
-    // Count fields at top level for template access
     context.saveCountEnabled = this.currentData.saveCountEnabled;
     context.saveCountNum = this.currentData.saveCountNum;
     context.saveCountMode = this.currentData.saveCountMode;
@@ -242,7 +233,6 @@ export class OverTimeEditor extends HandlebarsApplicationMixin(ApplicationV2) {
     context.savesRemaining = this.currentData.savesRemaining;
     context.failsRemaining = this.currentData.failsRemaining;
 
-    // Dropdown options
     context.turnOptions = {
       start: "midi-qol.OverTimeEditor.TurnStart",
       end: "midi-qol.OverTimeEditor.TurnEnd"
@@ -255,7 +245,6 @@ export class OverTimeEditor extends HandlebarsApplicationMixin(ApplicationV2) {
       damage: "midi-qol.OverTimeEditor.RollTypeDamage"
     };
 
-    // Build damage type options from dnd5e config
     const damageTypeOptions: Record<string, string> = { "": "None" };
     const damageTypes = CONFIG.DND5E?.damageTypes ?? {};
     for (const [key, value] of Object.entries(damageTypes)) {
@@ -265,7 +254,6 @@ export class OverTimeEditor extends HandlebarsApplicationMixin(ApplicationV2) {
     for (const [key, value] of Object.entries(healingTypes)) {
       damageTypeOptions[key] = (value as any).label ?? key;
     }
-    // Add vitality if registered by midi-qol
     if (GameSystemConfig.damageTypes?.["vitality"]) {
       damageTypeOptions["vitality"] = GameSystemConfig.damageTypes["vitality"].label ?? "Vitality";
     }
@@ -288,8 +276,7 @@ export class OverTimeEditor extends HandlebarsApplicationMixin(ApplicationV2) {
       roll: "midi-qol.OverTimeEditor.ActionSaveRoll"
     };
 
-    // v14 message-mode values (was legacy publicroll/gmroll/blindroll/selfroll). Legacy stored values
-    // are normalized to v14 on access (see doOverTimeEffect) so old over-time effects keep working.
+    // Message modes; stored legacy roll modes (gmroll...) are converted on read (doOverTimeEffect)
     context.rollModeOptions = {
       default: "midi-qol.OverTimeEditor.RollModeDefault",
       public: "midi-qol.OverTimeEditor.RollModePublic",
@@ -336,7 +323,6 @@ export class OverTimeEditor extends HandlebarsApplicationMixin(ApplicationV2) {
   override async _onRender(context: Record<string, any>, options: foundry.applications.api.ApplicationV2.RenderOptions) {
     await super._onRender(context, options);
 
-    // Drag-drop support for itemName and macro fields
     new foundry.applications.ux.DragDrop.implementation({
       dropSelector: "input[name='itemName'], input[name='macro']",
       callbacks: {
@@ -353,7 +339,6 @@ export class OverTimeEditor extends HandlebarsApplicationMixin(ApplicationV2) {
     }
   }
 
-  /** Handle form changes (submitOnChange) — updates internal state and re-renders */
   static async #onFormChange(
     this: OverTimeEditor,
     event: Event | SubmitEvent,
@@ -362,7 +347,7 @@ export class OverTimeEditor extends HandlebarsApplicationMixin(ApplicationV2) {
   ): Promise<void> {
     const data = foundry.utils.expandObject(formData.object) as Record<string, any>;
 
-    // Handle save ability/skill selection (multi-select returns array, single select returns string)
+    // An array from a multi-select, a string from a single one
     if ("saveAbility" in data) {
       const val = data.saveAbility;
       if (Array.isArray(val)) {
@@ -372,13 +357,11 @@ export class OverTimeEditor extends HandlebarsApplicationMixin(ApplicationV2) {
       }
     }
 
-    // Handle renamed field
     if ("saveDC" in data) {
       this.currentData.saveDCRaw = data.saveDC;
     }
 
-    // Direct-mapped fields (form name matches currentData name)
-    // Only update if the field is present in the form data (hidden fields won't be)
+    // Hidden fields are absent from the form data
     const directFields = [
       "turn", "label", "rollType", "saveMagic",
       "damageRoll", "damageType", "damageBeforeSave", "saveDamage",
@@ -400,16 +383,13 @@ export class OverTimeEditor extends HandlebarsApplicationMixin(ApplicationV2) {
     this.render();
   }
 
-  /** Save action — serialize current data and call the callback */
   static async #onSave(this: OverTimeEditor): Promise<void> {
     const data = { ...this.currentData };
-    // Map internal names to what serializeOvertimeDetails expects
     data.saveAbility = data.saveAbilityString;
     data.saveDC = data.saveDCRaw;
 
     const result = serializeOvertimeDetails(data);
 
-    // Update permanent flag on effect only if it changed
     if (this.currentData.permanent !== this.originalPermanent) {
       const flagUpdate: Record<string, any> = {
         [`flags.${MODULE_ID}.overtime.permanent`]: this.currentData.permanent || null

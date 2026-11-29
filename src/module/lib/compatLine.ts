@@ -1,8 +1,7 @@
 /*
- * midi-next's compatibility line (M5; memory midi-next-compat-line): midi-next is 15.x, but stands in for midi-qol
- * 14.x for other modules, so it keeps the 14.x line's deprecations with their 14.x since/until. One internal world
- * setting names the 14.x release whose state it matches. A deprecation warns while the line is before its `until`;
- * at or past it the deprecated thing is gone, as it is in that release. Raising the line follows the 14.x releases.
+ * Compatibility line: midi-next is 15.x but stands in for midi-qol 14.x, so it keeps the 14.x deprecations with their
+ * 14.x since/until. An internal world setting names the 14.x release whose state it matches. A deprecation warns while
+ * the line is before its `until`; at or past it the deprecated thing is gone, as in that release.
  * Deprecations new to midi-next are dated in 15.x and don't depend on the line.
  */
 

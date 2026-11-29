@@ -75,7 +75,7 @@ export declare function cueForViewer(cue: Cue, user: User.Implementation): Cue |
 export declare function raiseCue(cue: Cue): void;
 /**
  * The step pass hook: before damage and effects, the wait (capped; the GM's Wait for animations, off at 0) for what the
- * use's visual presenters have played, unless its rolls are auto fast-forwarded;
+ * use's visual presenters have played, unless its rolls (attack's, else damage's) are auto fast-forwarded;
  * undefined when there is nothing to wait for (the pass then adds no await)
  */
 export declare function stepPresentationWait(workflow: Workflow, prePost: "pre" | "post", step: string | undefined): Promise<void> | undefined;

@@ -2,7 +2,6 @@ import { Activity } from "../../globals.js";
 import { type MidiActivity } from "./midiActivity.js";
 import type { ActivityUseConfiguration } from "../../globals.js";
 export declare function setupTransformActivity(): void;
-/** midi transforms the use's targets (the Transform step; M14 stage 2: was a method of midi's Transform class) */
 /** dnd5e's transform activity: its profiles, settings and mode */
 export type TransformingActivity = MidiActivity & {
     transform?: {
@@ -19,4 +18,5 @@ export type TransformingActivity = MidiActivity & {
     } | undefined): Promise<string | null>;
 };
 export declare function isTransformActivity(activity: Activity | null | undefined): activity is TransformingActivity;
+/** Transforms the use's targets (the Transform step) */
 export declare function transformActor(activity: TransformingActivity, config: ActivityUseConfiguration, message: ChatMessage): Promise<void>;

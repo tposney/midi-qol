@@ -1,11 +1,9 @@
 import { MidiActivity } from "./midiActivity.js";
 import { Workflow } from "../Workflow.js";
 /**
- * Apply optional region update + region behavior creation. GMs run locally; non-GMs send
- * a single batched socket call. We gate on isGM because RegionDocument#canUserModify can
- * report "update" permission for the player who just placed the template (Foundry grants
- * owner perms to the creator), but creating embedded RegionBehaviors requires scene-level
- * write which only GMs have — checking update perms gives a false positive there.
+ * Applies an optional region update and creates region behaviours: locally for a GM, else in one socket call. Gated on
+ * isGM, not canUserModify: the player who placed the template owns the region, but creating embedded RegionBehaviors
+ * needs scene write, which only GMs have.
  */
 export declare function writeRegion(regionDoc: any, ops: {
     update?: Record<string, any>;
@@ -213,4 +211,10 @@ export declare function placeEmanationTemplate(activity: MidiActivity, workflow:
     readonly inCompendium: boolean;
     readonly compendium: CompendiumCollection<"Scene"> | null;
 }>[] | undefined>;
+/**
+ * Gives a region midi's behaviours: from the activity's `regionBehavior` when enabled, else derived from the overtime
+ * activity.
+ * @param overTimeActivity The activity with isOverTimeFlag (not `activity` when that is the Cast activity)
+ * @param castLevel The spell level from the usage message (set by dnd5e's _prepareUsageScaling)
+ */
 export declare function attachRegionActivityBehavior(activity: MidiActivity, regionDoc: RegionDocument.Implementation, workflow: Workflow, overTimeActivity: any, castLevel?: number): Promise<void>;

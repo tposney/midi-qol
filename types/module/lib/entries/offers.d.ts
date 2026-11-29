@@ -88,7 +88,7 @@ export declare function listToggles(actor: Actor.Implementation): {
     label: string;
     on: boolean;
 }[];
-/** The sheet's Toggles and choices control: each toggle entry a checkbox; each standing choice a select (5a); each remembered choice kept or forgotten (5e); saved on the actor */
+/** The sheet's Toggles and choices control: each toggle entry a checkbox; each standing choice a select; each remembered choice kept or forgotten; saved on the actor */
 export declare function editToggles(actor: Actor.Implementation): Promise<void>;
 export declare function registerEntryOffers(): void;
 export {};

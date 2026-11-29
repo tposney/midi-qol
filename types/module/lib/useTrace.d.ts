@@ -12,7 +12,7 @@ export interface UseTraceTarget {
         temp: number;
         newHP: number;
     };
-    /** The outcome record (M26) */
+    /** The outcome record */
     outcome?: TargetOutcome;
 }
 export interface UseTrace {

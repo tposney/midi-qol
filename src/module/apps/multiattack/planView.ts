@@ -13,8 +13,7 @@ type ItemSystem = { identifier?: string, activities?: { contents?: ActivityData[
 
 const unslug = (s: string) => s.replace(/-/g, " ").replace(/\b\w/g, c => c.toUpperCase());
 
-/** The creature's name for a plan reference */
-/** `full`: always name the activity ("Pincer: Attack"), as the editor's picker does */
+/** The creature's name for a plan reference; `full`: always name the activity ("Pincer: Attack") */
 export function refName(actor: Actor.Implementation, ref: PlanRef, { full = false }: { full?: boolean } = {}): string {
   const level = ref.match(/@(\d+)$/)?.[1];
   const bare = ref.replace(/@\d+$/, "");

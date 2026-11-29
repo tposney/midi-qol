@@ -3,10 +3,8 @@ import { checklistFor, type ChecklistItem } from "../lib/checklist.js";
 import { activeHud } from "../services/turnModel/hud.js";
 
 /*
- * M22b: the turn checklist panel. Opens for a creature's owners (players; per-player setting, on by default) when its
- * turn starts: what happens now, and what it hasn't used before ending, with End Turn. Follows the creature while open;
- * closes when the turn moves on. MidiQOL.checklist.open(actor) opens it for anyone (the GM included). Its setting is
- * the user's (it follows them to any browser).
+ * The turn checklist: opens for a creature's player owners when its turn starts and closes when the turn moves on.
+ * MidiQOL.checklist.open(actor) opens it for anyone, the GM included.
  */
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
@@ -63,13 +61,11 @@ export class ChecklistPanel extends HandlebarsApplicationMixin(ApplicationV2) {
 export function registerChecklistSetting() {
   game.settings?.register("midi-qol", SETTING, {
     name: "midi-qol.Checklist.Setting.Name", hint: "midi-qol.Checklist.Setting.Hint",
-    // Each player's own, in the Player settings window
     scope: "user", config: false, type: Boolean, default: true
   });
 }
 
 export function setupChecklistPanel() {
-  // A creature's turn starts: its owners (players) see the checklist
   Hooks.on("combatTurnChange", (combat: Combat.Implementation) => {
     const open = foundry.applications.instances.get("midi-qol-checklist") as ChecklistPanel | undefined;
     const actor = combat.combatant?.actor;
@@ -80,7 +76,6 @@ export function setupChecklistPanel() {
     if (game.settings?.get("midi-qol", SETTING) === false) return;
     ChecklistPanel.open(actor);
   });
-  // Kept up to date while open
   const refresh = () => {
     const open = foundry.applications.instances.get("midi-qol-checklist") as ChecklistPanel | undefined;
     if (open?.rendered) void open.render();

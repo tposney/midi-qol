@@ -1,6 +1,5 @@
 import type { MultiattackPlan, PlanRef } from "../../lib/multiattack.js";
-/** The creature's name for a plan reference */
-/** `full`: always name the activity ("Pincer: Attack"), as the editor's picker does */
+/** The creature's name for a plan reference; `full`: always name the activity ("Pincer: Attack") */
 export declare function refName(actor: Actor.Implementation, ref: PlanRef, { full }?: {
     full?: boolean;
 }): string;

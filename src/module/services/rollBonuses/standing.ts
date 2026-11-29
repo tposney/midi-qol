@@ -2,9 +2,8 @@ import { MODULE_ID } from "../../../midi-qol.js";
 import type { OfferedBonus } from "./service.js";
 
 /*
- * M15 stage 5a (proposal 13b part 1): a standing choice per bonus, per actor, applied before any prompt (user,
- * 2026-11-21: every bonus starts at Ask, so nothing changes until the player picks; set from the prompt's row control
- * and the sheet's Toggles and choices window).
+ * A standing choice per bonus, per actor, applied before any prompt. Every bonus starts at Ask; set from the prompt's
+ * row control and the sheet's Toggles and choices window.
  * - ask: offered as now; always: applied without asking; critical: offered only on a critical, else not;
  *   never: not offered; next: applied on the next roll it is offered for, then back to ask.
  * Someone else's bonus (a spender other than the roller) is its holder's to decide: not changed here.
@@ -68,7 +67,7 @@ export function applyStandingChoices(actor: Actor.Implementation | undefined, op
 }
 
 /*
- * M32a step 2: standing choices on reaction prompt rows (the same store). A reaction row is Ask, Always, Never or Next;
+ * Standing choices on reaction prompt rows (the same store). A reaction row is Ask, Always, Never or Next;
  * a reaction that needs choices of its own (a spell slot, an area, a destination) is Ask or Never only.
  */
 export const REACTION_CHOICES: readonly StandingChoice[] = ["ask", "always", "never", "next"];

@@ -11,8 +11,8 @@ import type { TriggerGroup } from "./sentences.js";
 import type { Entry, EntryAction, EntryHome } from "./types.js";
 
 /*
- * Vocabularies: terms a module or the world adds to what conditions and entries can say, as data
- * (~/Documents/midi-next-sentences-review-2026-11-27.md, 4a). A module names its document in its manifest
+ * Vocabularies: terms a module or the world adds to what conditions and entries can say, as data. A module names its
+ * document in its manifest
  * (`flags.midi-qol.vocabulary`: a JSON file in the module, or the document itself); the world's is the Vocabulary
  * setting.
  *

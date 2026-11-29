@@ -5,7 +5,7 @@ import { getDistance } from "../../services/distance/service.js";
 import type { TurnModel } from "../../services/turnModel/model.js";
 
 /*
- * M27 further features: reminders on the player's turn in the hub, off by default (a user setting in the Turn HUD
+ * Reminders on the player's turn in the hub, off by default (a user setting in the Turn HUD
  * window): a bonus action left with something usable to spend it on; a once-per-turn use not yet used (uses that
  * recover each turn); concentration at risk (enemies with the creature in reach).
  */

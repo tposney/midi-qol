@@ -6,13 +6,13 @@ import { askOffers, offerOption, toggleOn } from "./offers.js";
 import { hasUsedReaction } from "../../utils.js";
 
 /*
- * M15 stage 3e: "offer as a roll bonus". An entry on a roll event (`roll.preRoll`, `roll.preResult`,
+ * Entries offered as roll bonuses. An entry on a roll event (`roll.preRoll`, `roll.preResult`,
  * `roll.postResult`) with a `bonus` action is a rollBonuses candidate, so it has the bonus engine's session, costs,
  * prompt and approval: `offer: "ask"` is optional, "always" automatic; its `activity` is its cost (the activity's
  * uses, else the item's: Lucky's Luck Points); its `limit` is checked when it is offered and spent when it is chosen.
  * `bonus.rolls` names the roll kinds it is for (all when absent). Its `if` is evaluated when the roll's bonuses are
  * collected, with `event.kind` the roll's kind (not yet the roll itself).
- * Stage 4e: `toggle` while on; `reaction` asked as `ask`, costing the reaction too; someone else's entry (a near one,
+ * `toggle` applies while on; `reaction` asked as `ask`, costing the reaction too; someone else's entry (a near one,
  * `who: { within }`) is decided by its holder (asked for ask/reaction, through the request core) and paid by them.
  */
 

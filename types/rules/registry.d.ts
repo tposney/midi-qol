@@ -2,9 +2,8 @@ import { configSettings } from "../module/settings.js";
 type OptionalRules = typeof configSettings.optionalRules;
 export type RuleSetting = keyof OptionalRules;
 /**
- * A setting a rule declares, so a configuration panel can be drawn from the rules alone (M17's panel; the Optional rules
- * tab meanwhile). midi's rules keep their values in ConfigSettings.optionalRules (`key` its key there); a module's rule
- * supplies `get` and `set` for its own storage.
+ * A setting a rule declares. midi's rules keep their values in ConfigSettings.optionalRules (`key` its key there); a
+ * module's rule supplies `get` and `set` for its own storage.
  */
 export interface RuleSettingSpec {
     key: string;

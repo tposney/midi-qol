@@ -4,7 +4,7 @@ import { attributionMapToArray, getTargetDescriptor } from "../utils.js";
 import type { BonusSource, RollChange } from "./rollParts.js";
 
 /*
- * M16: why a use's results came out as they did, as data (MidiQOL.why), for modules, the HUD and the trace. Read from
+ * Why a use's results came out as they did, as data (MidiQOL.why), for modules, the HUD and the trace. Read from
  * what the use already keeps, nothing stored for it: each roll's terms with their labels (lib/rollParts.ts), the
  * sources behind a combined bonus, the advantage attribution, an attack's reasons (flanking, granted bonuses), the
  * target records' AC, and the changes made to a roll after it was made (an optional bonus, a reroll). The GM's view:

@@ -1,7 +1,7 @@
 /*
- * M21: reading a monster's Multiattack description into a plan. Pure (no Foundry).
+ * Reading a monster's Multiattack description into a plan. Pure (no Foundry).
  *
- * The 2024 books and SRD 5.2 write every Multiattack in one house style (survey 2026-11-24: 307 MM, 187 SRD), and link
+ * The 2024 books and SRD 5.2 write every Multiattack in one house style, and link
  * the attacks rather than naming them: `[[/item .mmBite0000000000]]` (item id), `[[/item Rend]]` (item name),
  * `[[/item .mmSpellcasting00.Activity.<id>]]` (an activity), spells as `@UUID[...spells.Item.<id>]{Name}` after
  * "to cast". The sentence families:
@@ -16,8 +16,8 @@
  *     a `[[floor(...)]]` in the text)
  *   makes as many Bite attacks as it has heads                 no fixed count
  *   It can replace one / any / the Claw attack with a use of X / a Bite attack / Spellcasting to cast Y (level 3 version)
- * and a condition on an option ("if it used Hasten this turn"). English only: other languages are served by registered
- * plans keyed by identifiers (M21 plan, 21a), not by this parser.
+ * and a condition on an option ("if it used Hasten this turn"). English only: other languages use registered plans keyed by
+ * identifiers.
  */
 
 /** A reference in the text, before it is matched to the creature's items */
@@ -285,7 +285,7 @@ export function parseMultiattack(html: string, options: ParseOptions = {}): Pars
 
 /*
  * Resolving a parsed plan against the creature: references become what a stored or registered plan holds, so a plan
- * reads the same on a sheet in any language (M21 plan, 21a):
+ * reads the same on a sheet in any language:
  *   an item          its `system.identifier` ("rend"; the slug of its name when it has none)
  *   a cast           "<casting item>><spell>" ("spellcasting>guiding-bolt"), "@<level>" for a level version
  *   any attack       "attack", "attack:melee", "attack:ranged"
@@ -469,7 +469,7 @@ export function resolvePlan(parsed: ParsedPlan, sources: PlanSources): Multiatta
 }
 
 /*
- * Fitting uses into a plan (M21 plan, 21b): while a plan is open, each use made is placed in it, and a use fits when
+ * Fitting uses into a plan: while a plan is open, each use made is placed in it, and a use fits when
  * all the uses so far can still be placed. A use is described by its keys (its activity reference; a cast
  * "<item>><spell>" and the spell; "attack" and "attack:melee"/"attack:ranged" for an attack; "spell" for a spell). A use
  * goes in a group whose refs it matches (its count not yet reached), or replaces one of a group's attacks (a

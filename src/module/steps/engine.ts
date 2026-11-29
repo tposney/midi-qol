@@ -1,6 +1,5 @@
 /*
- * The step engine: runs a flow's steps from a start step until one suspends or the flow ends (M2 stage 4; plan
- * ~/Documents/midi-next-M2-plan-2026-11-18.md). Pure: everything it does to the world goes through its host (the
+ * The step engine: runs a flow's steps from a start step until one suspends or the flow ends. Pure: everything it does to the world goes through its host (the
  * workflow), so Vitest drives it with fake steps.
  *
  * On each move to a new step: the old step's post pass and hook, then the new step's pre pass and hook. A post or pre

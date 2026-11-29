@@ -10,15 +10,11 @@ import { multiattackState } from "../multiattack/service.js";
 import { budget, type BudgetKindId, budgetKinds } from "./ledger.js";
 
 /*
- * Why a use is not legal now (M4 stage 4; plan ~/Documents/midi-next-M4-plan-2026-11-20.md): `issues(activity)`
- * (MidiQOL.economy.issues) asks issue contributors (MidiQOL.economy.issueContributors.register), so the pre-use checks, and later
- * the HUD's greying-out, ask one place. midi's own: the budget (a reaction, bonus action or action already used up, or
- * dnd5e's No Reactions marker), the one-spell-slot-per-turn rule (dnd5e's modern rules), a spell's components
- * (`flags.midi-qol.fail.spell.*`: Silence and the like), incapacitated, a two-handed weapon's attack with a shield equipped.
- * What an issue does is its policy: off (not raised), show (tracked, nothing asked), warn (asked: use anyway?),
- * enforce (refused). An economy issue's comes from the actor type's policy (today's Enforce reactions / bonus actions
- * settings: none = off, display only = show, all or the actor's type = warn; actions and the spell rule: show); a rule
- * issue (components, incapacitated) carries its own.
+ * Why a use is not legal now: `issues(activity)` asks the issue contributors, so pre-use checks and HUDs ask one place.
+ * midi's own: the budget, one spell slot per turn (modern rules), spell components (`flags.midi-qol.fail.spell.*`),
+ * incapacitated, a two-handed attack with a shield.
+ * An issue's policy: off (not raised), show (tracked, nothing asked), warn (use anyway?), enforce (refused). A budget
+ * issue's comes from the Enforce actions / reactions / bonus actions settings; a rule issue carries its own.
  */
 
 export type EconomyPolicy = "off" | "show" | "warn" | "enforce";
@@ -32,8 +28,8 @@ export interface UseIssue {
   kind?: BudgetKindId;
   /** What it does; absent: the economy policy of its kind (or show) */
   policy?: EconomyPolicy;
-  /** Where a use acts on it: "use" (absent; before the use, useChecks), "validate" (the ValidateRoll step), "roll" (its
-   * roll); a budget issue (kind) is the economy checks', after dnd5e's usage dialog */
+  /** Where a use acts on it: "use" (default, before the use), "validate" (ValidateRoll step), "roll"; a budget issue is
+   * acted on after dnd5e's usage dialog */
   actedOn?: "use" | "validate" | "roll";
 }
 
@@ -148,7 +144,7 @@ function incapacitatedIssue({ actor, workflow }: IssueQuery): UseIssue | undefin
   return { id: "incapacitated", label: String(condition), source: "midi-qol.incapacitated", policy: mechanic === "enforce" ? "enforce" : "show", actedOn: "validate" };
 }
 
-/** midi's Check two-handed: a two-handed weapon's attack is refused with a shield (the roll's check, asked up front) */
+/** Check two-handed: a two-handed weapon's attack is refused with a shield equipped */
 function handsIssue({ activity, actor }: IssueQuery): UseIssue | undefined {
   if (!configSettings.checkTwoHanded || activity.type !== "attack") return undefined;
   // @ts-expect-error no dnd5e-types

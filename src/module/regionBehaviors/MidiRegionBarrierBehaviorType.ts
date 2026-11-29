@@ -5,7 +5,6 @@ const { StringField, BooleanField, NumberField } = foundry.data.fields;
 
 /*
  * A barrier: the area stops creatures, sight, light or sound crossing it (Wall of Force, Wall of Stone, a dome).
- * Plan: ~/Documents/midi-next-region-barriers-plan-2026-11-25.md, part 1 stage 1.
  *
  * The region gets real Wall documents, made by the active GM while the behaviour is active: along a line's axis, on a
  * ring's circle, or around the area's outline (lib/barrierGeometry.ts). Each wall carries the region's uuid
@@ -17,10 +16,10 @@ const { StringField, BooleanField, NumberField } = foundry.data.fields;
  * second region beside the walls, shown to everyone, whose rule uses the activity on a creature ending its turn there.
  * It is made, made again and removed with the walls.
  *
- * `uses` / `usesDirection`: uses stopped crossing its boundary, with or without walls (stage 4, lib/barrierUses.ts).
+ * `uses` / `usesDirection`: uses stopped crossing its boundary, with or without walls (lib/barrierUses.ts).
  *
- * Not here: a barrier for some creatures only (terrain, stage 2), one that moves with its caster (stage 3: a wall
- * redrawn at every step is the wrong tool).
+ * Not here: a barrier for some creatures only, or one that moves with its caster (a wall redrawn at every step is the
+ * wrong tool).
  */
 
 type Region = RegionDocument.Implementation & { polygons?: { points: number[] }[], levels?: Iterable<string> };
@@ -74,7 +73,6 @@ export class MidiRegionBarrierBehaviorType extends foundry.data.regionBehaviors.
       sourceItemUuid: new StringField({ initial: "", blank: true }),
       sourceActorUuid: new StringField({ initial: "", blank: true }),
       castLevel: new NumberField({ initial: 0, integer: true, min: 0 }),
-      // Uses stopped crossing its boundary (lib/barrierUses.ts)
       uses: new StringField({ required: true, blank: false, initial: "none", choices: choices("uses", ["none", "harmful", "all"]), label: `${lp}.uses.label`, hint: `${lp}.uses.hint` }),
       usesDirection: new StringField({ required: true, blank: false, initial: "both", choices: choices("usesDirection", ["both", "into", "out"]), label: `${lp}.usesDirection.label` })
     };

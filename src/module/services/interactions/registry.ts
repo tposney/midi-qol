@@ -11,9 +11,7 @@ import { defineService, reportServiceProblem } from "../../api/services.js";
 import { defineObjectSurface, objectAccess } from "./objectSurface.js";
 
 /*
- * M8a: interactions (proposal section 8; plan ~/Documents/midi-next-M8-plan-2026-11-23.md). A creature acts on the
- * world, not only on enemies: Hide, Search, Help, Stabilize, Grapple / Shove, Escape, doors. Each is a registered
- * entry (midi's own defaults are registered as another module's would be):
+ * Interactions: Hide, Search, Help, Stabilize, Grapple / Shove, Escape, doors. midi's own are registered as a module's:
  *
  *   MidiQOL.interactions.register("my-module.peek", {
  *     label: "Peek", icon: "fa-solid fa-eye", targets: "door", range: 5, cost: { action: 1 },
@@ -21,11 +19,9 @@ import { defineObjectSurface, objectAccess } from "./objectSurface.js";
  *     run: async ({ subject, target }) => { ... }
  *   });
  *
- * `targets`: what it acts on (self, a creature, a door). `available` gives the reason it can't be done now, or
- * nothing; the registry adds the common ones (wrong kind of target, out of range, the cost not affordable this turn).
- * `run` does it, or `activity` names an action item's activity to use against the target (its own use charges its
- * cost); a `run` interaction's cost is spent here. Costs are turn costs: only in a running combat. Interactions are offered on the Token HUD (8b) and to macros
- * (`MidiQOL.interactions.run`).
+ * `available` gives the reason it can't be done now; the registry adds the common ones (wrong target kind, out of
+ * range, cost not affordable). `run` does it, or `activity` names an activity used against the target (that use
+ * charges its own cost); a `run` interaction's cost is spent here. Costs apply only in a running combat.
  */
 
 /** midi's kinds, and those a module registers (registerTargetKind) */
@@ -204,10 +200,8 @@ function registerMidiTargetKinds() {
 }
 
 /*
- * Reach: the range and sight rule every interaction is held to (midi's and modules' alike), the interactionReach
- * service (single; midi's provider measures with the kind's points and asks the perception service whether the subject
- * could see them). The GM sets each interaction's range and whether it needs sight, a row each on the Interactions
- * tab (the world setting interactionReach, keyed by interaction id); the definition gives the default.
+ * Reach: the range and sight rule every interaction is held to (interactionReach service, single). The GM's rows
+ * (world setting interactionReach, keyed by interaction id) override the definition's default.
  */
 export type ReachRange = number | "reach" | "any";
 export interface InteractionReachRule { range: ReachRange, sight: boolean }
@@ -287,7 +281,6 @@ function ruleOn(id: string, target: InteractionTarget, kind: InteractionTargetKi
 /** An object only the GM may use */
 const gmOnly = (target: InteractionTarget | undefined, kind: InteractionTargetKind) => !game.user?.isGM && !!objectAccess(target, kind)?.gmOnly;
 
-/** Setup: the reach service, its setting, midi's target kinds */
 export function registerInteractionBasics() {
   reachService = defineService<InteractionReachProvider>("interactionReach", { kind: "single",
     description: "Whether a creature reaches what an interaction acts on: range and sight" });
@@ -297,8 +290,7 @@ export function registerInteractionBasics() {
   defineObjectSurface();
 }
 
-/** Costs are turn costs: checked and spent only in a running combat (as a use's action is) */
-// The token's own combat, whichever combat is being viewed (token.combatant only knows the viewed one)
+// The token's own combat, whichever is viewed (token.combatant only knows the viewed one)
 const inCombat = (token: TokenDocument.Implementation) => !!combatOfToken(token);
 
 const label = (key: string, data?: Record<string, string>) => (data ? game.i18n?.format(key, data) : game.i18n?.localize(key)) ?? key;
@@ -317,7 +309,6 @@ function reasonFor(definition: InteractionDefinition, context: InteractionContex
   }
   for (const [key, count] of Object.entries(costOf(definition, context)) as [BudgetKindId | "object", number][]) {
     if (!count || !subject.actor || !inCombat(subject)) continue;
-    // The free object interaction, else the action
     if (key === "object") {
       if (!trackObjects() || !objectUsed(subject.actor)) continue;
       if (budget(subject.actor, "action").exhausted) return label("midi-qol.Interactions.Reason.object");
@@ -395,7 +386,7 @@ export async function runInteraction(id: string, subjectRef: TargetRef, targetRe
     return { done: !!workflow && !(workflow as { aborted?: boolean }).aborted, result: workflow };
   }
   if (!definition.run) return { done: false, reason: label("midi-qol.Interactions.Reason.unknown") };
-  // As it is before it runs (what it changes may decide it)
+  // Before it runs: what it changes may decide the cost
   const cost = costOf(definition, context);
   const result = await definition.run(context);
   if (result === false) return { done: false };

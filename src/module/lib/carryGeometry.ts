@@ -1,6 +1,6 @@
 /*
  * Where a creature inside another goes, and where it comes out, pure (no Foundry globals). Positions are a token's
- * top-left corner in pixels; sizes are pixels. Plan: ~/Documents/midi-next-region-barriers-plan-2026-11-25.md, part 2.
+ * top-left corner in pixels; sizes are pixels.
  */
 
 export interface Rect { x: number, y: number, width: number, height: number }

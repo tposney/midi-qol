@@ -13,8 +13,8 @@ import { activityHasAreaTarget, activityTargetsSelf, callActivityHooks, canSee, 
 import { activityHasScaledTargetCount, shouldEnforceSingleTarget } from "./activityHelpers.js";
 
 /*
- * The checks a use makes before targeting, before its card and once its card exists: hooks and macros, incapacitation, reaction and bonus action, components, targets, range, cover and sight.
- * (M14: from MidiActivityMixin.ts, midi's activity class layer until then.)
+ * The checks a use makes before targeting, before its card and once its card exists: hooks and macros,
+ * incapacitation, reaction and bonus action, components, targets, range, cover and sight.
  */
 
 export async function setupCanSeeSense(activity: MidiActivity, usage: { workflow?: Workflow }) {
@@ -22,7 +22,7 @@ export async function setupCanSeeSense(activity: MidiActivity, usage: { workflow
   if (!workflow) return;
   // Sight between canvas tokens: a target with no canvas token is neither seen nor sensed
   for (let target of workflow.targets.tokens) {
-    // TODO: This is odd - if `!workflow.token` then `true`, but then we're adding `undefined` to `targetsCanSense`
+    // TODO: inconsistent with no workflow.token: tokenCanSense true, targetCanSense false
     const tokenCanSense = workflow.token ? canSense(workflow.token, target, globalThis.MidiQOL.InvisibleDisadvantageVisionModes, { forceVision: true }) : true;
     const targetCanSense = workflow.token ? canSense(target, workflow.token, globalThis.MidiQOL.InvisibleDisadvantageVisionModes, { forceVision: true }) : false;
     // Per target: the targets that sense the actor (they held the actor's token, set by each target in turn)
@@ -194,7 +194,7 @@ export async function economyChecks(activity: MidiActivity, usage: ActivityUseCo
 
     if (workflow.AoO) workflow.itemUsesReaction = true;
 
-    // The budget issue and its policy (M4): warn asks, enforce refuses, show and off let it go
+    // The budget issue and its policy: warn asks, enforce refuses, show and off let it go
     const [reactionUsed] = workflow.itemUsesReaction && reactingActor.inCombat ? await issues(activity, { workflow, only: ["reactionUsed"] }) : [];
     const reactionPolicy = reactionUsed ? issuePolicy(reactionUsed, reactingActor) : "off";
     if (reactionUsed && reactionPolicy === "enforce") {
@@ -211,17 +211,14 @@ export async function economyChecks(activity: MidiActivity, usage: ActivityUseCo
       });
       if (!shouldRoll) {
         await workflow.performState("midi-qol.Abort");
-        return removeWorkflow(usage.workflow); // user aborted roll TODO should the workflow be deleted?
+        return removeWorkflow(usage.workflow);
       }
     }
   }
 
   workflow.itemUsesBonusAction = false;
-  // needsBonusActionCheck() is deliberately NOT part of activity condition: it is false for
-  // "displayOnly", which would stop itemUsesBonusAction ever being set and so stop the used-
-  // bonus-action marker being applied at all. setBonusActionUsed() already admits "displayOnly"
-  // explicitly, and the reaction branch above gates the same way - only the prompt below is
-  // conditional on needsBonusActionCheck.
+  // needsBonusActionCheck() is deliberately not in the condition: it is false for "displayOnly", so the used-bonus-
+  // action marker would never be applied (setBonusActionUsed admits "displayOnly"). Only the prompt depends on it.
   if (!usage.midiOptions?.workflowOptions?.notBonusAction && options.checkBonusAction && activity.actor?.inCombat) {
     workflow.itemUsesBonusAction = ["bonus"].includes(activity.effectiveActivationType ?? "");
     const [bonusUsed] = workflow.itemUsesBonusAction ? await issues(activity, { workflow, only: ["bonusActionUsed"] }) : [];
@@ -239,7 +236,7 @@ export async function economyChecks(activity: MidiActivity, usage: ActivityUseCo
         content: i18n("midi-qol.EnforceBonusActions.Content")
       });
       if (!shouldRoll) {
-        await workflow.performState("midi-qol.Abort"); // user aborted roll TODO should the workflow be deleted?
+        await workflow.performState("midi-qol.Abort");
         return removeWorkflow(usage.workflow);
       }
     }
@@ -290,47 +287,43 @@ export async function postChatCardChecks(activity: MidiActivity, usage: Activity
   else
     options = foundry.utils.mergeObject(options, usage.midiOptions?.proceedChecks ?? {}, { insertKeys: true, overwrite: true });
   try {
-    // Needs to be after chat card as requires targets
-
+    // After the chat card: needs the targets
     let isEmanationTargeting = activityHasAutoPlaceTemplate(activity) || activityHasEmanationNoTemplate(activity);
     let isAoETargeting = !isEmanationTargeting && activityHasAreaTarget(activity);
     let selfTarget = activityTargetsSelf(activity);
     const inCombat = activity.actor && isInCombat(activity.actor);
-    // M22a: a readied use (deferred) gets its targets when it is released
+    // A readied use (deferred) gets its targets when it is released
     const deferred = !!(usage.midiOptions?.workflowOptions as { deferred?: unknown } | undefined)?.deferred;
     const requiresTargets = !deferred && (configSettings.requiresTargets === "always"
       || (configSettings.requiresTargets === "tokens" && (canvas?.scene?.tokens.size ?? 0) > 0)
       || (configSettings.requiresTargets === "combat" && inCombat));
     let speaker = getSpeaker(activity.actor!);
 
-    let shouldAllowRoll = !options.checkTargets || !requiresTargets // we don't care about targets
-      || (workflow.targets.count > 0) // there are some target selected
-      || (activity.target?.affects.type ?? "") === "" // no target required
+    let shouldAllowRoll = !options.checkTargets || !requiresTargets
+      || (workflow.targets.count > 0)
+      || (activity.target?.affects.type ?? "") === ""
       || selfTarget
-      || isAoETargeting // area effect spell and we will auto target
-      || isEmanationTargeting // range target and will autoTarget
-      || (!activity.attack && !activity.hasDamage && !activity.hasSave); // does not do anything - need to check dynamic effects
+      || isAoETargeting // auto targeted
+      || isEmanationTargeting // auto targeted
+      || (!activity.attack && !activity.hasDamage && !activity.hasSave); // nothing rolled: effects only
 
     if (!shouldAllowRoll) {
       ui.notifications?.warn(i18n("midi-qol.noTargets"));
       return removeWorkflow(workflow);
     }
 
-    // Determine allowed number of targets
-    // Skip count enforcement for scaled target counts — deferred to WorkflowState_AoETargetConfirmation
-    // where the user will have a chance to adjust targets after seeing the scaled count.
+    // A scaled target count is enforced by WorkflowState_AoETargetConfirmation, where the user can adjust the targets
+    // after seeing the scaled count
     let allowedTargets: number;
     const hasExplicitCount = activity.target?.affects?.count && activity.target.affects.count !== "";
     if (hasExplicitCount && !activityHasScaledTargetCount(activity)) {
       allowedTargets = Number(activity.target.affects.count);
     } else if (options.checkTargets && requiresTargets && shouldEnforceSingleTarget(activity)) {
-      // Enforce single target for weapons when the setting is enabled
       allowedTargets = 1;
     } else {
       allowedTargets = Infinity;
     }
 
-    // Check for no targets when creature-type targeting requires them
     const creatureTargetTypes = ["creature", "enemy", "ally", "willing"];
     if (options.checkTargets && requiresTargets && !isEmanationTargeting && !isAoETargeting
         && creatureTargetTypes.includes(activity.target?.affects?.type) && workflow.targets.count === 0) {
@@ -339,7 +332,6 @@ export async function postChatCardChecks(activity: MidiActivity, usage: Activity
       return removeWorkflow(workflow);
     }
 
-    // Check for too many targets
     // An area's targets are the area's: the activity's count doesn't limit them
     if (options.checkTargets && requiresTargets && workflow.targets.count > allowedTargets && !workflow.workflowOptions?.areaTargets) {
       ui.notifications?.warn(i18nFormat("midi-qol.wrongNumberTargets", { allowedTargets }));
@@ -376,13 +368,10 @@ export async function postChatCardChecks(activity: MidiActivity, usage: Activity
 
     if (configSettings.undoWorkflow) await saveUndoData(workflow);
 
-    // if showing a full card we don't want to auto roll attacks or damage.
-    // Check if activity consumes ammunition
     const ammoConsumption = activity.consumption?.targets?.find(t => t.type === "ammo");
     if (ammoConsumption?.target) {
       workflow.ammunition = activity.actor?.items.get(ammoConsumption.target);
     }
-    // Need concentration removal to complete before allowing workflow to continue so have workflow wait for item use to complete
   } catch (err) {
     const message = `postChatCardChecks error for ${activity.actor?.name} ${activity.name} ${activity.uuid}`;
     TroubleShooter.recordError(err, message);

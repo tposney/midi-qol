@@ -96,7 +96,7 @@ export declare function orderForApplication<T extends {
  */
 export declare function maxScaling(base: number, step: number, available: number, cap?: number): number;
 /**
- * M15 stage 5b: whether adding between `min` and `max` to `total` could change success against `target` (total >=
+ * Whether adding between `min` and `max` to `total` could change success against `target` (total >=
  * target succeeds): an add that can't reach the target, or a hit an add can't undo, can't matter.
  */
 export declare function addCanMatter(total: number, target: number, min: number, max: number): boolean;

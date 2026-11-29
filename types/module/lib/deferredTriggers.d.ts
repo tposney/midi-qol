@@ -37,7 +37,6 @@ export declare function offerRelease(use: DeferredUse, subject: TokenDocument.Im
 }): Promise<boolean>;
 /** The readied uses a creature's action sets off, asked about one after another */
 export declare function raiseTrigger(on: DeferredTriggerOn, subject: TokenDocument.Implementation | undefined, reason: string, item?: string): Promise<void>;
-/** The readied uses watching movement on this scene (opportunity.ts checks a move against them) */
 /** A distance around a readier a mover's path is checked against */
 export interface MovementWatch {
     use: DeferredUse;

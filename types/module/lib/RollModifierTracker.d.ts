@@ -1,13 +1,8 @@
-/**
- * Tracks roll modifiers: advantage/disadvantage, auto-fail/success, min/max with attribution.
- */
 import { RollDialogConfig, RollProcessConfig } from "../../globals.js";
 import { MidiOptions } from "../utils.js";
-/** Attribution types for roll modifier tracking */
 export type AdvantageAttributionType = 'ADV' | 'DIS' | 'NOADV' | 'NODIS' | 'CRIT' | 'NOCRIT' | 'FUMBLE' | 'NOFUMBLE' | 'SUCCESS' | 'FAIL' | 'MIN' | 'MAX';
-/** Attribution map: type -> source -> displayName */
+/** type -> source -> displayName */
 export type AdvantageAttributionMap = Partial<Record<AdvantageAttributionType, Record<string, string>>>;
-/** Callback type for adding attributions */
 type AttributionCallback = (type: AdvantageAttributionType, source: string, displayName: string) => void;
 export interface RollModifierFlags {
     failFlags: string[];
@@ -33,6 +28,7 @@ export interface AdvantageFlags {
     advantageFlags: string[];
     disadvantageFlags: string[];
     systemRollModeFields: string[];
+    /** dnd5e advantage rules (`dnd5e.advantage` changes) for this roll, filtered by its roll data */
     systemRules?: {
         category: "save" | "check" | "attack";
         rollData: object;
@@ -40,11 +36,13 @@ export interface AdvantageFlags {
     };
     noAdvantageFlags?: string[];
     noDisadvantageFlags?: string[];
+    /** Grants flags checked on the source actor (workflow.actor, e.g. the caster) */
     sourceAdvantageFlags?: string[];
     sourceDisadvantageFlags?: string[];
     sourceNoAdvantageFlags?: string[];
     sourceNoDisadvantageFlags?: string[];
 }
+/** A label for a midi-qol flag path (without `flags.midi-qol.`). */
 export declare function getFlagDisplayName(flag: string): string;
 type AdvantageType = 'ADV' | 'DIS';
 /**
@@ -84,64 +82,31 @@ export declare class AdvantageDisadvantageTracker {
     }): void;
 }
 type CritType = 'CRIT' | 'FUMBLE';
-/**
- * Tracks critical or fumble state with attribution.
- */
+/** Critical or fumble state, with attribution. */
 export declare class CriticalFumbleTracker {
     #private;
     constructor(type: CritType, addAttribution: AttributionCallback);
-    /** Get complete state snapshot */
     get get(): Readonly<{
         natural: boolean;
         forced: boolean;
         suppressed: boolean;
         override: boolean | undefined;
     }>;
-    /** Whether natural crit/fumble occurred from dice */
+    /** From the dice */
     get isNatural(): boolean;
-    /** Whether forced by a flag */
+    /** By a flag */
     get isForced(): boolean;
-    /** Whether suppressed by a blocking flag */
     get isSuppressed(): boolean;
-    /** Whether override is set */
     get hasOverride(): boolean;
-    /** Get override value (undefined if not set) */
     get overrideValue(): boolean | undefined;
-    /**
-     * Computed final state.
-     * Priority: override > suppressed > (natural || forced)
-     */
+    /** override, else not when suppressed, else natural or forced */
     get isActive(): boolean;
-    /**
-     * Set natural crit/fumble from dice roll.
-     * @param source - Source identifier for attribution
-     * @param displayName - Human-readable display name
-     */
     setNatural(source: string, displayName?: string): void;
-    /**
-     * Force crit/fumble from a flag.
-     * @param source - Source identifier for attribution
-     * @param displayName - Human-readable display name
-     */
     force(source: string, displayName?: string): void;
-    /**
-     * Suppress (prevent) crit/fumble.
-     * @param source - Source identifier for attribution
-     * @param displayName - Human-readable display name
-     */
     suppress(source: string, displayName?: string): void;
-    /**
-     * Override crit/fumble state absolutely.
-     * @param value - true to force, false to prevent
-     * @param source - Source identifier for attribution
-     * @param displayName - Human-readable display name
-     */
+    /** Wins over everything else: true forces, false prevents */
     setOverride(value: boolean, source: string, displayName?: string): void;
-    /**
-     * Reset all state to initial values.
-     */
     reset(): void;
-    /** Restore state from serialized data */
     restore(state: {
         natural: boolean;
         forced: boolean;
@@ -149,13 +114,10 @@ export declare class CriticalFumbleTracker {
         override: boolean | undefined;
     }): void;
 }
-/**
- * Tracks roll value modifiers: auto-fail, auto-success, min, max.
- */
+/** Auto-fail, auto-success, min and max, with attribution. */
 export declare class RollValueTracker {
     #private;
     constructor(addAttribution: AttributionCallback);
-    /** Get complete state snapshot */
     get get(): Readonly<{
         willFail: boolean;
         willSucceed: boolean;
@@ -168,51 +130,17 @@ export declare class RollValueTracker {
     get maxValue(): number;
     get hasMin(): boolean;
     get hasMax(): boolean;
-    /**
-     * Set auto-fail for this roll.
-     * @param source - Source identifier for attribution
-     * @param displayName - Human-readable display name
-     */
     fail(source: string, displayName?: string): void;
-    /**
-     * Set auto-success for this roll.
-     * @param source - Source identifier for attribution
-     * @param displayName - Human-readable display name
-     */
     succeed(source: string, displayName?: string): void;
-    /**
-     * Set minimum roll value (only if higher than current).
-     * @param value - Minimum roll value
-     * @param source - Source identifier for attribution
-     * @param displayName - Human-readable display name
-     */
+    /** Raises the minimum; a lower value is ignored */
     min(value: number, source: string, displayName?: string): void;
-    /**
-     * Force set minimum roll value, ignoring current value.
-     * @param value - Minimum roll value
-     * @param source - Source identifier for attribution
-     * @param displayName - Human-readable display name
-     */
+    /** Sets the minimum, even lower than the current one */
     forceMin(value: number, source: string, displayName?: string): void;
-    /**
-     * Set maximum roll value (only if lower than current).
-     * @param value - Maximum roll value
-     * @param source - Source identifier for attribution
-     * @param displayName - Human-readable display name
-     */
+    /** Lowers the maximum; a higher value is ignored */
     max(value: number, source: string, displayName?: string): void;
-    /**
-     * Force set maximum roll value, ignoring current value.
-     * @param value - Maximum roll value
-     * @param source - Source identifier for attribution
-     * @param displayName - Human-readable display name
-     */
+    /** Sets the maximum, even higher than the current one */
     forceMax(value: number, source: string, displayName?: string): void;
-    /**
-     * Reset all state to initial values.
-     */
     reset(): void;
-    /** Restore state from serialized data */
     restore(state: {
         willFail: boolean;
         willSucceed: boolean;
@@ -228,18 +156,12 @@ export declare class RollModifierTracker {
     readonly fumble: CriticalFumbleTracker;
     readonly modifiers: RollValueTracker;
     constructor();
-    /**
-     * Add an attribution entry.
-     * @param type - Attribution type (ADV, DIS, NOADV, NODIS, CRIT, etc.)
-     * @param source - Source identifier (e.g., 'flanking', 'invisible')
-     * @param displayName - Human-readable display name
-     */
+    /** `source`: an identifier such as 'flanking' */
     addAttribution(type: AdvantageAttributionType, source: string, displayName: string): void;
-    /** Get the attribution map */
     get attribution(): AdvantageAttributionMap;
-    /** Get legacy Set format: "${type}:${displayName}" */
+    /** "${type}:${source}" */
     get legacyAttribution(): Set<string>;
-    /** Get legacy Set format for adv-reminder: "${type}:${source}" */
+    /** "${type}:${source}", adv-reminder's format */
     get advReminderAttribution(): Set<string>;
     /** midi's sources as dnd5e's advantage counts */
     get counts(): AdvantageCounts;
@@ -263,21 +185,12 @@ export declare class RollModifierTracker {
      */
     reconcileWithRoll(mode: number | undefined, dialogShown: boolean): void;
     setFinalMode(mode: number, source: string, displayName: string): void;
-    /** Check if there's effective advantage */
     get hasAdvantage(): true | undefined;
-    /** Check if there's effective disadvantage */
     get hasDisadvantage(): true | undefined;
-    /** Computed final critical state */
     get isCritical(): boolean;
-    /** Computed final fumble state */
     get isFumble(): boolean;
-    /**
-     * Reset all state to initial values.
-     */
     reset(): void;
-    /** Serialize tracker state to a plain object for persistence */
     toJSON(): object;
-    /** Restore tracker state from serialized data */
     restore(data: ReturnType<RollModifierTracker["toJSON"]> & Record<string, any>): void;
 }
 /**
@@ -298,72 +211,33 @@ type AdvantageCounts = {
         suppressed: boolean;
     };
 };
-/**
- * Evaluate roll modifier flags and populate the tracker with autoFail/autoSuccess/min/max.
- * This is the flag evaluation step - call applyRollModifiers afterwards to apply to config.
- *
- * @param actor - The actor to evaluate flags for
- * @param flags - The flags to evaluate (failFlags, successFlags, minFlags, maxFlags)
- * @param tracker - The RollModifierTracker to populate
- * @param options - Additional options including workflow for condition evaluation
- */
+/** Evaluates fail/success/min/max flags into the tracker; applyRollModifiers then applies them to the config. */
 export declare function computeRollModifiers(actor: Actor.Implementation, flags: RollModifierFlags, tracker: RollModifierTracker, options?: {
     workflow?: any;
 }): void;
 /**
- * Apply roll modifiers from tracker state to the roll config.
- * Call computeRollModifiers first to populate the tracker, or set values directly.
- * Returns the modifier results so callers can check autoFail/autoSuccess.
- *
- * @param tracker - The RollModifierTracker with populated state
- * @param config - The roll config to modify
- * @param dialog - The dialog config to modify
- * @param options - Values for auto-fail (default 1) and auto-success (default 99)
+ * Applies the tracker's fail/success/min/max to the roll config (an auto result skips the dialog) and returns them.
+ * @param options - the roll's value for auto-fail (default 1) and auto-success (default 99)
  */
 export declare function applyRollModifiers(tracker: RollModifierTracker, config: RollProcessConfig, dialog: RollDialogConfig, options?: {
     failValue?: number;
     successValue?: number;
 }): RollModifierResult;
-/**
- * Evaluate critical/fumble modifier flags and populate the tracker.
- * Handles actor flags for critical/noCritical/fumble/noFumble.
- *
- * @param actor - The actor to evaluate flags for
- * @param flags - The flags to evaluate
- * @param tracker - The RollModifierTracker to populate
- * @param options - Additional options including workflow for condition evaluation
- */
+/** Evaluates the actor's critical/noCritical/fumble/noFumble flags into the tracker. */
 export declare function computeCriticalModifiers(actor: Actor.Implementation, flags: CriticalModifierFlags, tracker: RollModifierTracker, options?: {
     workflow?: any;
     actionType?: string;
 }): Promise<void>;
-/**
- * Evaluate target grants critical/fumble flags and populate the tracker.
- * Handles grants.critical, grants.noCritical, grants.fumble, grants.noFumble.
- *
- * @param targetActor - The target actor to evaluate grants flags on
- * @param targetName - Display name for attribution
- * @param flags - The grants flags to evaluate
- * @param tracker - The RollModifierTracker to populate
- * @param options - Additional options including workflow and source actor for condition evaluation
- */
+/** Evaluates a target's grants.critical/noCritical/fumble/noFumble flags into the tracker, attributed to targetName. */
 export declare function computeTargetCriticalModifiers(targetActor: Actor.Implementation, targetName: string, flags: CriticalModifierFlags, tracker: RollModifierTracker, options?: {
     workflow?: any;
     grantsActor?: Actor.Implementation;
 }): Promise<void>;
 /**
- * Hand midi's advantage verdict to dnd5e without discarding the system's own.
- *
- * dnd5e 6.0 derives advantage from `D20RollModificationField` and then merges the caller's config
- * over the top, so writing a falsy value here silently erases native advantage. midi's tracker has
- * three states and only two are ours to assert: granted, denied (a `noAdvantage`/`noDisadvantage`
- * flag), and no opinion.
- *
- * No opinion must leave the key completely untouched. Assigning `undefined` is not neutral —
- * `mergeObject` treats it as an own key and it overwrites native advantage as surely as `false`.
- * Deleting is not neutral either: called from a `preRoll*` hook the key already holds the value
- * dnd5e derived, and before the call it may hold an explicit request from the caller. Either way
- * it is not ours to discard.
+ * Hands midi's advantage verdict to dnd5e without discarding dnd5e's own. dnd5e merges the caller's config over the
+ * advantage it derives, so a falsy value erases native advantage. Each side is granted, denied, or left untouched:
+ * `undefined` is an own key to `mergeObject` and overwrites like `false`, and deleting would drop dnd5e's derived
+ * value (in a `preRoll*` hook) or the caller's request.
  */
 export declare function applyTrackerAdvantage(config: RollProcessConfig, tracker: RollModifierTracker): void;
 export {};

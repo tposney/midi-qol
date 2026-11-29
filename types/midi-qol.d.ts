@@ -770,9 +770,9 @@ declare function midiSetupApi(humanoid: string[], InvisibleDisadvantageVisionMod
     collectSettingData: typeof collectSettingData;
     computeTargetsFromTemplates: typeof computeTargetsFromTemplates;
     configSettings: () => import("./module/settings.js").ConfigSettings;
-    /** The 14.x release whose deprecation state midi-next matches (M5's compatibility line) */
+    /** The 14.x release whose deprecation state midi-next matches (the compatibility line) */
     compatibilityLine: typeof compatibilityLine;
-    /** How targets' saves are asked (M5b): the provider midi's settings pick for a request, the service call, midi's own providers */
+    /** How targets' saves are asked: the provider midi's settings pick for a request, the service call, midi's own providers */
     saveRequests: {
         providerFor: typeof settingsProviderFor;
         request: typeof requestSaves;

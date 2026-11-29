@@ -3,7 +3,7 @@ export type EntryWho =
 "this"
 /** The creature that has the entry: any use by an item's owner; an effect's bearer (the default on an effect) */
  | "self"
-/** As midi-next wrote `self` before (names.ts) */
+/** `self` as the engine collects it (names.ts); still read when stored */
  | "owner" | "bearer"
 /** The creature whose use applied the effect */
  | "origin"

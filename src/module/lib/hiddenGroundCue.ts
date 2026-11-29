@@ -66,7 +66,7 @@ let generation = 0;
 const STYLES = ["tint", "dim", "hatch", "outline", "hatchOutline"] as const;
 type CueStyle = typeof STYLES[number];
 
-/** Its window's button (Configure Settings: midi-qol, Hidden ground): registered after midi's own settings button, so listed after it */
+/** Its settings window button; registered after midi's own settings button, so listed after it. */
 export function registerHiddenGroundCueMenu() {
   game.settings?.registerMenu("midi-qol", "hiddenGroundCueMenu", {
     name: "midi-qol.HiddenGroundCue.Menu.Name",
@@ -187,8 +187,10 @@ async function refresh() {
   if (debugLabels) drawLabels(c, debugLabels);
 }
 
-/** The squares on each lower floor (keyed by its elevation) seen through openings where a creature would be hidden. */
-/** Undefined if a newer refresh started meanwhile. */
+/**
+ * The squares on each lower floor (keyed by its elevation) seen through openings where a creature would be hidden.
+ * Undefined if a newer refresh started meanwhile.
+ */
 async function computeHiddenSquares(c: LevelsCanvas, sources: VisionSourceLike[], gen: number, debugLabels?: DebugLabel[]): Promise<Map<number, number[][]> | undefined> {
   const result = new Map<number, number[][]>();
   const scene = c.scene!;

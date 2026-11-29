@@ -1,7 +1,7 @@
 import { Registry } from "../api/registry.js";
 
 /*
- * midi's damage calculation as steps (M2 stage 6): what midi does to a target's damage inside dnd5e's calculation,
+ * midi's damage calculation as steps: what midi does to a target's damage inside dnd5e's calculation,
  * each step registered by id so it can be replaced or turned off. They run in dnd5e's two calculation hooks
  * (preCalculateDamage, then calculateDamage after dnd5e's resistances), in the order the "save / DR order" setting
  * picks. The damageModifiers stages (bonus, flat and percent reduction, complete) are steps here too. No Foundry here.

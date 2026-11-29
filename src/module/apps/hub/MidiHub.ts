@@ -10,12 +10,10 @@ import { reveals } from "../../services/revealPolicy/service.js";
 import { applyLayout, hubKey, turnCardOn } from "./layout.js";
 
 /*
- * M27: midi's hub (plan ~/Documents/midi-next-M27-plan-2026-11-24.md): the one place a creature's turn is run from,
- * for players and (for the selected NPC) the GM. It only displays and launches: it reads the turn model, and every
- * button goes through `activity.use` or an interaction, so other modules' hooks fire as for any use. Its parts are
- * sections (sections.ts). Docked at the bottom (a HUD provider replacing the hotbar) or popped out as a window (the
- * user's choice, a user flag). Hovering a usable button with a target shows the preview (range, cover, advantage and
- * why, the save DC).
+ * midi's hub: where a creature's turn is run from, for players and (for the selected NPC) the GM. It only displays and
+ * launches: it reads the turn model, and every button goes through `activity.use` or an interaction, so other modules'
+ * hooks fire as for any use. Its parts are sections (sections.ts). Docked at the bottom (a HUD provider replacing the
+ * hotbar) or popped out as a window (a user flag).
  */
 
 const { ApplicationV2 } = foundry.applications.api;
@@ -160,7 +158,6 @@ export class MidiHub extends ApplicationV2 {
     if (scheme) this.element.classList.add("themed", `theme-${scheme}`);
   }
 
-  /** Listeners once, on the element (kept across renders: only its content is replaced) */
   /** The inbox's countdowns (data-ends: when, ms), redrawn twice a second while the hub is open */
   #tick: number | undefined;
   #drawCountdowns() {
@@ -169,6 +166,7 @@ export class MidiHub extends ApplicationV2 {
     }
   }
 
+  /** Listeners once, on the element (kept across renders: only its content is replaced) */
   async _onFirstRender(context: object, options: object) {
     await super._onFirstRender?.(context as never, options as never);
     this.#tick = window.setInterval(() => this.#drawCountdowns(), 500);

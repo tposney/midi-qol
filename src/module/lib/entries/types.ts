@@ -1,7 +1,7 @@
 /*
- * M15: the entry format (wave B spike, ~/Documents/midi-next-format-spike-2026-11-20.md "The format"). An entry is
- * data on an activity (`midiEntries`), an item or an effect (`flags.midi-qol.entries`): at a event, for whom, if a
- * condition holds, within a limit, it runs its actions, each a contribution to a service or a step change.
+ * The entry format. An entry is data on an activity (`midiEntries`), an item or an effect (`flags.midi-qol.entries`):
+ * at an event, for whom, if a condition holds, within a limit, it runs its actions, each a contribution to a service
+ * or a step change.
  */
 
 export type EntryWho =
@@ -9,7 +9,7 @@ export type EntryWho =
   | "this"
   /** The creature that has the entry: any use by an item's owner; an effect's bearer (the default on an effect) */
   | "self"
-  /** As midi-next wrote `self` before (names.ts) */
+  /** `self` as the engine collects it (names.ts); still read when stored */
   | "owner"
   | "bearer"
   /** The creature whose use applied the effect */

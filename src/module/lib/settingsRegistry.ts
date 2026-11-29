@@ -3,11 +3,10 @@ import { ConfigSettings, configSettings } from "../settings.js";
 import { MIDI_SETTINGS } from "./settingsTable.js";
 
 /*
- * The settings registry (M4a): every setting midi reads, declared once — midi's stored ConfigSettings (its keys in
+ * The settings registry: every setting midi reads, declared once — midi's stored ConfigSettings (its keys in
  * settingsTable.ts, type and default from the class), midi's own game settings (as Foundry holds them), and the
- * settings modules register for their providers and contributors (MidiQOL.settings.register). The stored config object
- * is unchanged. midi's settings panel shows the registered ones in its Modules tab; the 14.x wizard and a later
- * settings UI (M17) can read the declarations.
+ * settings modules register for their providers and contributors (MidiQOL.settings.register). midi's settings panel
+ * shows the registered ones in its Modules tab.
  */
 
 export type SettingType = "boolean" | "number" | "string" | "object";

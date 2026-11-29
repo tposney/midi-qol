@@ -42,16 +42,11 @@ export declare function ammunitionToSpend(activity: AttackActivityLike, workflow
 /** midi's attack roll and Attack's getters on dnd5e's Attack class; once, from setupActivities */
 export declare function installAttackRolls(): void;
 /**
- * Compute attack advantage/disadvantage from actor flags and target grants flags.
- * This handles the flag-based advantage checks for attacks.
- * Special rules (flanking, invisible, nearby foe, heavy weapons) are handled separately in Workflow.
- *
- * @param actor - The attacking actor
- * @param actionType - The action type (mwak, rwak, msak, rsak, etc.)
- * @param options - MidiOptions including workflow, target info
- * @param abilityId - Optional ability ID for ability-based attack flags (e.g., "str", "dex")
- * @param tracker - Optional existing RollModifierTracker to populate
- * @returns RollModifierTracker with attack advantage attribution
+ * Attack advantage/disadvantage from the attacker's flags and the first target's grants flags. Special rules
+ * (flanking, invisible, nearby foe, heavy weapons) are in Workflow.
+ * @param actionType - mwak, rwak, msak, rsak...
+ * @param abilityId - for ability attack flags (`advantage.attack.str`)
+ * @param tracker - an existing tracker to add to
  */
 export declare function computeAttackAdvantage(actor: Actor.Implementation, actionType: string, options: MidiOptions, abilityId?: string, tracker?: RollModifierTracker): Promise<RollModifierTracker>;
 export {};

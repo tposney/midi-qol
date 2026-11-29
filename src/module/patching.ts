@@ -43,12 +43,10 @@ let libWrapper;
 
 const NumericTerm = foundry.dice.terms.NumericTerm;
 
-// Module-level Set to track actors that should skip concentration checks
-// Used instead of actor flags to avoid database writes and orphaned flags
+// Actors to skip concentration checks for: a set, not a flag, so nothing is written or left behind
 export const skipConcentrationActorUuids = new Set<string | null>();
 
-// Per-actor semaphores to prevent race conditions in checkWounded
-// Multiple concurrent updateActor hooks can fire for the same actor, causing duplicate status effects
+// Per actor, serialising checkWounded: concurrent updateActor hooks for one actor duplicated status effects
 const actorWoundedSemaphores = new Map<string | null, foundry.utils.Semaphore>();
 
 /** A workflow is waiting on a save or check from this actor (by any of its tokens) */
@@ -75,10 +73,6 @@ export async function actorEffectsSettled(actor: Actor.Implementation | null | u
   await getActorWoundedSemaphore(actor.uuid).add(async () => {});
   await queueActorEffects(actor, async () => {});
 }
-
-// ==================== PATCHING ENTRY POINTS ====================
-// These functions are called during module initialization to register libWrapper patches.
-// The helper functions they reference are defined later in this file.
 
 /**
  * Apply the fail/success conditions of the ability a skill or tool roll is built with when that is not the ability the
@@ -151,8 +145,7 @@ export function initPatching() {
   libWrapper.register(MODULE_ID, "CONFIG.Combatant.documentClass.prototype.isDefeated", isDefeatedWrapper, "WRAPPER");
   // At init: core's interaction manager keeps the click handlers a token or layer had when drawn, and the first scene is
   // drawn before ready (wrapped later, tokens on it never call the wrapper until redrawn).
-  // User-initiated targeting detection — set flag so targetToken hook can distinguish user clicks from programmatic targeting.
-  // A token's left click is offered to click to attack first (one wrapper per method for midi)
+  // They mark user-initiated targeting for the targetToken hook; a token's left click is offered to click to attack first
   libWrapper.register(MODULE_ID, "foundry.canvas.placeables.Token.prototype._onClickLeft", tokenClickLeftWrapper, "MIXED");
   libWrapper.register(MODULE_ID, "foundry.canvas.placeables.Token.prototype._onClickRight2", tokenClickRight2Wrapper, "WRAPPER");
   libWrapper.register(MODULE_ID, "foundry.canvas.layers.TokenLayer.prototype.selectObjects", userInitiatedTargetWrapper, "WRAPPER");
@@ -160,22 +153,20 @@ export function initPatching() {
   registerRollPartLabels();
   Hooks.on("dnd5e.postBuildSkillRollConfig", applyChosenAbilityModifiers("skill"));
   Hooks.on("dnd5e.postBuildToolRollConfig", applyChosenAbilityModifiers("tool"));
-  // TODO this needs more work libWrapper.register(MODULE_ID, "CONFIG.Item.documentClass.migrateData", removeMidiProperties, "WRAPPER");
   libWrapper.register(MODULE_ID, "CONFIG.Actor.documentClass.prototype.prepareDerivedData", _prepareDerivedData, "WRAPPER");
   libWrapper.register(MODULE_ID, "foundry.dice.terms.ParentheticalTerm.prototype.toJSON", parentheticalToJSON, "WRAPPER");
-  // For new onUse macros stuff.
   libWrapper.register(MODULE_ID, "CONFIG.Item.documentClass.prototype.prepareData", itemPrepareData, "WRAPPER");
   libWrapper.register(MODULE_ID, "CONFIG.Actor.documentClass.prototype.prepareData", actorPrepareData, "WRAPPER");
   libWrapper.register(MODULE_ID, "CONFIG.Actor.documentClass.prototype.getRollData", actorGetRollData, "WRAPPER");
   libWrapper.register(MODULE_ID, "CONFIG.Actor.documentClass.prototype.toggleStatusEffect", toggleImpliedStatus, "MIXED");
   libWrapper.register(MODULE_ID, "CONFIG.Combat.documentClass.prototype._preUpdate", combatPreUpdate, "WRAPPER");
   Hooks.on("updateCombat", recoverRerolledInitiativeUses);
-  // The turn-event dispatcher (M4) wraps the combat lifecycle; the bearer's entries at its turn (M15: over-time effects
-  // are read as entries) run on its events, uncapped: their saves may wait for a player and settle before core's expiry
+  // The turn-event dispatcher wraps the combat lifecycle; the bearer's entries at its turn (over-time effects are read
+  // as entries) run on its events, uncapped: their saves may wait for a player and settle before core's expiry
   setupTurnEvents();
   onTurnEvent("turnStart", "midi-qol.overTime", ({ combat, combatant }) => combatant ? processTurnOverTime(combat, combatant, true) : undefined, { priority: 100, uncapped: true });
   onTurnEvent("turnEnd", "midi-qol.overTime", ({ combat, combatant }) => combatant ? processTurnOverTime(combat, combatant, false) : undefined, { priority: 100, uncapped: true });
-  // Entries on the effects a creature's uses applied, at its turn (M15), and every combatant's at a round's start
+  // Entries on the effects a creature's uses applied, at its turn, and every combatant's at a round's start
   onTurnEvent("turnStart", "midi-qol.entries.origin", ({ combat, combatant }) => combatant?.actor ? runEvent("originTurnStart", { actor: combatant.actor, combat }).then(() => undefined) : undefined, { priority: 90, uncapped: true });
   onTurnEvent("turnEnd", "midi-qol.entries.origin", ({ combat, combatant }) => combatant?.actor ? runEvent("originTurnEnd", { actor: combatant.actor, combat }).then(() => undefined) : undefined, { priority: 90, uncapped: true });
   onTurnEvent("roundStart", "midi-qol.entries.round", async ({ combat }) => {
@@ -189,17 +180,12 @@ export function initPatching() {
   initConditionRules();
   initHiding();
 
-  // Setup document classes with both dnd5e's DependentDocumentMixin (for flag-based tracking)
-  // and MidiDependentDocumentMixin (for our registry-based tracking of Actor/Item parents)
-  // This allows dnd5e.dependentOn flag to work for all parent types
+  // dnd5e's DependentDocumentMixin (flags.dnd5e.dependentOn) and MidiDependentDocumentMixin (midi's registry), so
+  // dependentOn works for every parent type.
+  // Not on MeasuredTemplate: v14's is a proxy for its Region (same id, other uuid), so both would register the
+  // dependents twice in dnd5e.registry.dependents and ActiveEffect5e._onDelete would delete them twice.
 
-  // v14: MeasuredTemplate is a compat-layer proxy for Region — both share the same ID and flags.
-  // Do NOT apply DependentDocumentMixin to MeasuredTemplate; the Region already handles tracking.
-  // Applying it to both causes duplicate entries in dnd5e.registry.dependents (different UUIDs
-  // for same document: Scene.x.MeasuredTemplate.y vs Scene.x.Region.y), leading to double-delete
-  // when ActiveEffect5e._onDelete cascades via getDependents().forEach(e => e.delete()).
-
-  // Token, AmbientLight need dnd5e's mixin added (not in their base class)
+  // Token and AmbientLight lack dnd5e's mixin
   class MidiTokenDocument extends MidiDependentDocumentMixin(
     globalThis.dnd5e.documents.mixins.DependentDocumentMixin(CONFIG.Token.documentClass)
   ) {
@@ -207,14 +193,13 @@ export function initPatching() {
     _midiVisionTargetFraction: number | undefined;
 
     _getHeightFraction(flagName: string): number {
-      // Token flags (set directly or via active effects targeting the token document)
       const flagValue = this.getFlag("midi-qol", flagName) as number | undefined;
       if (flagValue != null) return Math.clamp(flagValue, 0, 100) / 100;
       return configSettings.optionalRules.visionTestHeight === "top" ? 1.0 : 0.5;
     }
 
-    // Override vision origin elevation based on token flags.midi-qol.visionSourceHeight (0-100%)
-    // or the midi setting. Affects Foundry's rendering and midi's canSee/canSense.
+    // Vision origin at flags.midi-qol.visionSourceHeight (0-100% of the token's height), else midi's setting: for
+    // Foundry's rendering and midi's canSee/canSense
     getVisionOrigin(data: Record<string, any> = {}) {
       const origin = super.getVisionOrigin(data);
       const fraction = this._getHeightFraction("visionSourceHeight");
@@ -227,8 +212,7 @@ export function initPatching() {
       return origin;
     }
 
-    // Override visibility test points elevation based on token flags.midi-qol.visionTargetHeight (0-100%)
-    // or the midi setting. Controls where on this token other tokens test visibility against.
+    // Where others test this token's visibility: flags.midi-qol.visionTargetHeight (0-100%), else midi's setting
     getVisibilityTestPoints(data: Record<string, any> = {}) {
       const points: Array<{ x: number, y: number, elevation: number }> = super.getVisibilityTestPoints(data);
       const fraction = this._getHeightFraction("visionTargetHeight");
@@ -242,10 +226,8 @@ export function initPatching() {
       return points;
     }
 
-    // Detect vision height flag changes and refresh vision.
-    // Covers: direct token.setFlag(), active effects targeting token.flags via
-    // applyActiveEffects → _renderActiveEffectChanges → _onUpdate, and
-    // actor-related updates via _onUpdateBaseActor → _onRelatedUpdate.
+    // A vision height flag change refreshes vision: set directly or by an effect (via _onUpdate), or by an actor
+    // update (_onUpdateBaseActor → _onRelatedUpdate)
     _onRelatedUpdate(update: Record<string, any> = {}, operation: Record<string, any> = {}) {
       super._onRelatedUpdate(update, operation);
       this._refreshVisionIfNeeded();
@@ -270,27 +252,8 @@ export function initPatching() {
   //@ts-expect-error
   CONFIG.Token.documentClass = MidiTokenDocument;
 
-  // TODO: Wall Height integration — commented out pending further testing
-  // When midi's visionSourceHeight flag is set, override losHeight so Wall Height
-  // uses midi's vision elevation for wall checks.
-  // if (game.modules.get("wall-height")?.active) {
-  //   libWrapper.register(MODULE_ID, "CONFIG.Token.objectClass.prototype.losHeight",
-  //     function wallHeightLosHeightWrapper(this: Token.Implementation, wrapped: Function) {
-  //       const flagValue = this.document?.getFlag("midi-qol", "visionSourceHeight") as number | undefined;
-  //       if (flagValue != null) {
-  //         const fraction = Math.clamp(flagValue, 0, 100) / 100;
-  //         const gridDistance = this.scene?.grid?.distance ?? 5;
-  //         const depth = this.document.depth ?? 1;
-  //         return (this.document.elevation ?? 0) + (depth * gridDistance * fraction);
-  //       }
-  //       return wrapped();
-  //     }, "MIXED");
-  // }
+  // TODO: Wall Height ignores visionSourceHeight (its losHeight is not overridden)
 
-  // Fix: when a token with vision is below a surface, the surface should be occluded
-  // (tiles transparent, exposure skipped) even if the token's test points don't fall
-  // within the surface polygon. Without this, tokens on the First Floor have their
-  // vision clipped by the Second Floor Surface if they're not directly underneath it.
   libWrapper.register(MODULE_ID, "foundry.canvas.layers.CanvasOcclusionMask.prototype._updateOccludedSurfaces",
     _updateOccludedSurfacesWrapper, "WRAPPER");
 
@@ -316,8 +279,7 @@ export function initPatching() {
   class MidiWallDocument extends MidiDependentDocumentMixin(CONFIG.Wall.documentClass as unknown as DependentBase) { };
   CONFIG.Wall.documentClass = MidiWallDocument as unknown as typeof CONFIG.Wall.documentClass;
 
-  // ActiveEffect, Item, Actor already have dnd5e's DependentDocumentMixin in their class hierarchy
-  // Just add MidiDependentDocumentMixin for our registry tracking
+  // ActiveEffect, Item and Actor have dnd5e's mixin already
   //@ts-expect-error - Mixin pattern type inference
   class MidiActiveEffect extends MidiDependentDocumentMixin(CONFIG.ActiveEffect.documentClass) { };
   //@ts-expect-error
@@ -334,11 +296,9 @@ export function initPatching() {
   CONFIG.Actor.documentClass = MidiActor;
 }
 
-// Fix surface occlusion for tokens below upper-floor surfaces. Foundry's default only
-// occlude a surface if a token's test points fall inside the surface polygon. This misses
-// tokens on a lower floor that aren't directly underneath the surface. We force-occlude
-// surfaces at or above the current level's top elevation when any vision source is below,
-// while preserving Foundry's geometric test for same-level features (balconies, overhangs).
+// Foundry occludes a surface only when a token's test points fall inside it, so a token on a lower floor not directly
+// under an upper floor's surface had its vision clipped by it. Surfaces at or above the level's top are occluded when
+// any vision source is below; Foundry's test stays for same-level features (balconies, overhangs).
 function _updateOccludedSurfacesWrapper(this: any, wrapped: Function, flags: any) {
   wrapped(flags);
   if (configSettings.optionalRules.surfaceOcclusion === false) return;
@@ -361,10 +321,7 @@ function _updateOccludedSurfacesWrapper(this: any, wrapped: Function, flags: any
   }
 }
 
-/**
- * libWrapper WRAPPER for Token._onClickLeft, Token._onClickRight2, and TokenLayer.selectObjects.
- * Sets _userInitiatedTarget flag so the targetToken hook can distinguish user clicks from programmatic targeting.
- */
+/** Sets _userInitiatedTarget, so the targetToken hook tells a user's click from targeting by code. */
 function userInitiatedTargetWrapper(this: any, wrapped: Function, ...args: any[]) {
   setUserInitiatedTarget(true);
   try {
@@ -391,18 +348,13 @@ function tokenClickRight2Wrapper(this: Token.Implementation, wrapped: Function, 
 }
 
 export function readyPatching() {
-  // Constrain template placement to range / anchor cones to the caster while dragging. Only the
-  // interactive step is wrapped; dnd5e still builds and creates the template regions.
+  // Range limit and cone anchoring while dragging; dnd5e still builds and creates the regions
   libWrapper.register(MODULE_ID, "game.dnd5e.canvas.TemplatePlacement.prototype._place", midiTemplatePlace, "MIXED");
   // dnd5e filters reactions itself (6.1): the cached copy of a spell an item casts is listed once, as the item
   Hooks.on("dnd5e.filterItem", (_sheet: unknown, item: Item.Implementation, filters: Set<string>) =>
     filters.has("reaction") && item.getFlag("dnd5e", "cachedFor") ? false : undefined);
-  // Register _onUpdate wrapper for wounded/dead status handling
-  // This runs AFTER dnd5e's _onUpdate, checking current state rather than stale update data
   libWrapper.register(MODULE_ID, "CONFIG.Actor.documentClass.prototype._onUpdate", actorOnUpdate, "WRAPPER");
-  // This controls whether to display the chat message or not
-  // dnd5e.damageActor handles picking up concentration item rolls
-  // processConcentrationSave handles doing the auto roll for concentration chat messages
+  // Whether the concentration message is shown; processConcentrationRequestMessage auto-rolls it
   libWrapper.register(MODULE_ID, "CONFIG.Actor.documentClass.prototype.challengeConcentration", challengeConcentration, "MIXED")
   libWrapper.register(MODULE_ID, "CONFIG.Combat.documentClass.prototype._preDelete", _preDeleteCombat, "WRAPPER");
 
@@ -440,40 +392,28 @@ export let actorAbilityRollPatching = () => {
   libWrapper.register(MODULE_ID, "CONFIG.Actor.documentClass.prototype.rollToolCheck", rollToolCheck, "MIXED");
 }
 
-// ==================== END PATCHING ENTRY POINTS ====================
-
 /**
- * Wrapper for Actor._onUpdate that handles wounded/dead status.
- * Runs AFTER dnd5e's _onUpdate completes, checking current state.
- * This is more robust than Hooks.on("updateActor") because:
- * 1. We run after dnd5e's status handling is complete
- * 2. We check actual current state, not stale update data
- * 3. Document lifecycle is more serialized than hook callbacks
+ * Wounded/dead status after dnd5e's _onUpdate, from the actor's current state rather than the update data (an
+ * updateActor hook would race dnd5e's own status handling).
  */
 async function actorOnUpdate(this: Actor.Implementation, wrapped: Function, data: object, options: any, userId: string) {
-  // Check if HP is changing - if so, we need to serialize the entire _onUpdate call
-  // to prevent dnd5e's own status handling from racing with itself
   const hpUpdate = foundry.utils.getProperty(data, "system.attributes.hp.value");
   const temphpUpdate = foundry.utils.getProperty(data, "system.attributes.hp.temp");
   const hpChanging = hpUpdate !== undefined || temphpUpdate !== undefined;
 
   if (!hpChanging) {
-    // No HP change - just call wrapped normally
     await wrapped(data, options, userId);
     return;
   }
 
-  // HP is changing - serialize the entire _onUpdate call for this actor
-  // This prevents concurrent HP updates from causing race conditions in dnd5e's status handling
+  // The whole _onUpdate is serialised per actor: concurrent HP updates race dnd5e's status handling
   const semaphore = getActorWoundedSemaphore(this.uuid);
   await semaphore.add(async () => {
-    // Let dnd5e and base Foundry handle their stuff first (now serialized)
     await wrapped(data, options, userId);
 
-    // Only active GM processes wounded/dead status changes
     if (!game.users?.activeGM?.isSelf) return;
 
-    // Skip if vitality update is pending - the updateItem hook will handle it
+    // A pending vitality update: the updateItem hook does it
     if (!options.midiVitalityUpdatePending) {
       await processWoundedStatus(this);
     }
@@ -481,21 +421,14 @@ async function actorOnUpdate(this: Actor.Implementation, wrapped: Function, data
 }
 
 /**
- * Process wounded/dead status based on CURRENT actor state.
- * This function reads the actor's current HP and vitality, not stale update data.
- *
- * IMPORTANT: Callers must acquire the actor's semaphore (via getActorWoundedSemaphore)
- * before calling this function to prevent race conditions.
- *
- * Called from actorOnUpdate (for HP changes) and updateItem hook (for vitality changes).
+ * Wounded/dead status from the actor's current HP and vitality. The caller must hold the actor's semaphore
+ * (getActorWoundedSemaphore).
  */
 export async function processWoundedStatus(actor: Actor.Implementation) {
-  // Read current state - caller is responsible for serialization
   // @ts-expect-error no dnd5e-types
   const attributes = actor.system.attributes;
   if (!attributes?.hp) return;
 
-    // Check for vitality system
     const vitalityItem = getVitalityItem(actor);
     const hasVitality = !!vitalityItem;
 
@@ -522,7 +455,6 @@ export async function processWoundedStatus(actor: Actor.Implementation) {
       needsBeaten = attributes.hp.value <= 0;
     }
 
-    // Handle wounded status
     if (configSettings.addWounded > 0 && configSettings.addWoundedStyle !== "none") {
       const needsWounded = attributes.hp.pct <= configSettings.addWounded && !needsBeaten;
       const woundedStatus = getWoundedStatus();
@@ -531,7 +463,6 @@ export async function processWoundedStatus(actor: Actor.Implementation) {
         TroubleShooter.recordError(new Error(message), "In processWoundedStatus");
         ui.notifications?.warn(`midi-qol | ${message}`);
       } else {
-        // toggleStatusEffect handles both cases gracefully - no need to check first
         await toggleStatus(actor, woundedStatus.id!, {
           overlay: configSettings.addWoundedStyle === "overlay",
           active: needsWounded
@@ -539,7 +470,6 @@ export async function processWoundedStatus(actor: Actor.Implementation) {
       }
     }
 
-    // Handle dead status
     if (hasVitality) {
       const effect = getVitalityDeadStatus();
       if (effect) {
@@ -553,8 +483,7 @@ export async function processWoundedStatus(actor: Actor.Implementation) {
         effect = getUnconsciousStatus();
         useDefeated = configSettings.markPlayerDefeated;
       }
-      // A creature immune to the configured condition (a Specter cannot be Unconscious) would be left
-      // at 0 HP with no marker at all, since the immunity strips it; use the real Dead status instead.
+      // A creature immune to the condition (a Specter can't be Unconscious) would get no marker: Dead instead
       // @ts-expect-error no dnd5e-types
       if (effect?.id && actor.system.traits?.ci?.value?.has?.(effect.id)) {
         effect = CONFIG.statusEffects.find(se => se.id === "dead") ?? effect;
@@ -581,11 +510,7 @@ function isVisible(this: Token.Implementation, wrapped) {
   return isVisible;
 }
 
-/**
- * Link a save, check or tool roll to the card and activity it was rolled for, as dnd5e's own save buttons do:
- * `system.origin` (dnd5e's MessageRegistry, getOriginatingMessage, summaries) and the activity's message sources.
- */
-/** An activity's own save or check bonus as a roll's parts, as dnd5e's card buttons add it (14.6.14) */
+/** An activity's own save or check bonus as a roll's parts, as dnd5e's card buttons add it */
 export function activityBonusRoll(activity: Activity | undefined, type: "save" | "check"): BasicRollConfig | undefined {
   const formula = type === "save" ? activity?.save?.bonus : activity?.check?.bonus;
   if (!activity || !formula) return undefined;
@@ -610,6 +535,10 @@ function addActivityBonus(config: RollProcessConfig, type: "save" | "check"): vo
   }
 }
 
+/**
+ * Link a save, check or tool roll to the card and activity it was rolled for, as dnd5e's own save buttons do:
+ * `system.origin` (dnd5e's MessageRegistry, getOriginatingMessage, summaries) and the activity's message sources.
+ */
 function linkRollToCard(message: AnyMutableObject, midiOptions: MidiOptions | undefined): string | undefined {
   const card = midiOptions?.itemCardUuid ? fromUuidSync(midiOptions.itemCardUuid) : undefined;
   const cardId: string | undefined = midiOptions?.workflow?.itemCardId ?? (card instanceof ChatMessage ? card.id ?? undefined : undefined);
@@ -639,16 +568,10 @@ function overtimeRequestOf(event: Event | undefined): { actorUuid?: string, roll
 }
 
 /**
- * Determines the roll mode for a roll, applying blind roll settings if configured.
- * If the roll should be blind, sets the core rollMode setting temporarily (caller must restore).
- *
- * @param blindRollSettings - Array of IDs that should force blind roll (e.g., configSettings.rollSkillsBlind)
- * @param choiceId - The ability/skill/tool ID being rolled
- * @param messageRollMode - Roll mode from message config (takes priority if already BLIND)
- * @returns The roll mode to use
+ * The roll's message mode (a CONFIG.ChatMessage.modes key, not CONST.DICE_ROLL_MODES) with the blind roll settings
+ * (`blindRollSettings`: ids forced blind, e.g. configSettings.rollSkillsBlind) applied. A forced blind roll sets core's
+ * messageMode setting, which the caller must restore.
  */
-// rollMode here is a v14 message mode (CONFIG.ChatMessage.modes key: public/gm/blind/self), matching
-// what the roll dialog and the activity seed now use — not the legacy CONST.DICE_ROLL_MODES values.
 function applyBlindRollMode(
   blindRollSettings: string[],
   choiceId: string | undefined,
@@ -657,10 +580,8 @@ function applyBlindRollMode(
 ): keyof CONFIG.Dice.RollModes {
   let rollMode: string = messageRollMode ?? safeGetGameSetting("core", "messageMode");
 
-  // If already blind, keep it
   if (rollMode === "blind") return rollMode as keyof CONFIG.Dice.RollModes;
 
-  // Check if this roll should be forced to blind
   const shouldBeBlind = blindRollSettings.includes("all") || blindRollSettings.includes(choiceId ?? "");
   if (shouldBeBlind && ["public", "roll", "gm"].includes(rollMode)) {
     if ((configSettings.blindRollDisplay ?? "hidden") === "obscured") {
@@ -755,7 +676,7 @@ export async function bonusCheck(actor: Actor.Implementation, result: Roll, cate
   };
   const bonusPhase = failure ? "postResult" : "preResult";
   let candidates = await collectBonusCandidates(bonusQuery, bonusPhase, result, failure ? { success: false } : undefined);
-  // One after-roll ask (M15 5c): a roll already failing against a target its roller sees offers its failure bonuses too
+  // One after-roll ask: a roll already failing against a target its roller sees offers its failure bonuses too
   let flagSelectors: Record<string, string> | undefined;
   if (prompt.alsoFail) {
     flagSelectors = Object.fromEntries(bonusFlags.map(flag => [flag, detail ? `${category}.${detail}` : category]));
@@ -863,12 +784,11 @@ function getAdvantageSourceInfo(config: RollProcessConfig): AdvantageSourceInfo 
   const midiDisadvantage = config.midiOptions?.disadvantage;
   const hasMidiOptions = midiAdvantage !== undefined || midiDisadvantage !== undefined;
 
-  // Combine all sources (first defined value wins)
+  // First defined wins
   const advantage = directAdvantage ?? eventAdvantage ?? rollsAdvantage ?? midiAdvantage;
   const disadvantage = directDisadvantage ?? eventDisadvantage ?? rollsDisadvantage ?? midiDisadvantage;
 
-  // Determine if this is from an external module
-  // External = has pre-computed advantage, NO workflowId, AND the matching module is active
+  // External: pre-computed advantage, no workflowId, and the matching module active
   const hasWorkflowId = !!config.midiOptions?.workflowId;
   const hasExternalSource =
     (hasEventAdvantage && !!installedModules.get("monks-tokenbar"))
@@ -876,22 +796,20 @@ function getAdvantageSourceInfo(config: RollProcessConfig): AdvantageSourceInfo 
     // @ts-expect-error Flash Rolls sets config._isFlashRoll on its request rolls
     || (config._isFlashRoll && !!installedModules.get("flash-rolls-5e"));
 
-  // Determine which module provided the advantage/disadvantage based on how it was passed
-  // Only match a specific module if it is actually active
+  // A module only when it is active
   let sourceType: AdvantageSourceType = 'none';
   if (hasEventAdvantage && installedModules.get("monks-tokenbar")) {
-    sourceType = 'monks-tokenbar';  // Monks TokenBar passes event.advantage/disadvantage
+    sourceType = 'monks-tokenbar';
   } else if (hasRolls && !hasWorkflowId && installedModules.get("epic-rolls-5e")) {
-    sourceType = 'epic-rolls-5e';   // Epic Rolls passes rolls[0].options.advantage/disadvantage
+    sourceType = 'epic-rolls-5e';
   // @ts-expect-error Flash Rolls sets config._isFlashRoll on its request rolls
   } else if (config._isFlashRoll && installedModules.get("flash-rolls-5e")) {
-    sourceType = 'flash-rolls-5e';  // Flash Rolls marks its rolls with config._isFlashRoll
+    sourceType = 'flash-rolls-5e';
   } else if (hasDirect || hasMidiOptions) {
-    sourceType = 'midi-qol';        // midi-qol internal (GMAction, character sheet, etc.)
+    sourceType = 'midi-qol';
   }
 
-  // Check if event object exists (for shift key detection)
-  // Monks TokenBar passes the event, Epic Rolls nulls it when fast-forwarding, Flash Rolls doesn't pass it
+  // For the held keys: Monk's TokenBar passes the event, Epic Rolls nulls it when fast-forwarding, Flash Rolls passes none
   const hasEvent = !!config.event;
 
   return {
@@ -906,7 +824,6 @@ function getAdvantageSourceInfo(config: RollProcessConfig): AdvantageSourceInfo 
 }
 
 function getExternalModuleFastForward(sourceInfo: AdvantageSourceInfo, rollType: FastForwardRollType): boolean {
-  // Get the appropriate fast forward setting based on which external module is the source
   switch (sourceInfo.sourceType) {
     case 'monks-tokenbar':
       if (installedModules.get("monks-tokenbar")) {
@@ -946,17 +863,13 @@ function setRollDialogOptions(config: RollProcessConfig, dialog: RollDialogConfi
 
 
 
-/**
- * Applies pre-computed advantage/disadvantage to config if found.
- * Returns true if pre-computed values were found (caller should skip computing from flags).
- */
+/** Applies advantage passed in with the roll; true if there was any (then not computed from flags). */
 function applyPreComputedAdvantage(config: RollProcessConfig): boolean {
   const sourceInfo = getAdvantageSourceInfo(config);
   if (!sourceInfo.hasPreComputed) {
     return false;
   }
 
-  // Apply to config if not already set
   config.advantage ??= sourceInfo.advantage;
   config.disadvantage ??= sourceInfo.disadvantage;
   return true;
@@ -964,10 +877,7 @@ function applyPreComputedAdvantage(config: RollProcessConfig): boolean {
 
 type RollChoiceType = "skill" | "ability" | "tool";
 
-/**
- * Sets up MidiRollChoiceDialog for multi-choice rolls (skill, ability, or tool).
- * Configures dialog options, auto-selects best choice, and wraps buildConfig to capture user selection.
- */
+/** MidiRollChoiceDialog for a roll of several skills, abilities or tools: the best one preselected, the user's choice captured. */
 function setupChoiceDialog(
   actor: Actor.Implementation,
   config: RollProcessConfig,
@@ -1004,9 +914,8 @@ function setupChoiceDialog(
   dialog.options.choiceType = choiceType;
   dialog.options.abilityForChoice = abilityFor;
 
-  // Only set buildConfig when we need to rebuild parts on choice change:
-  // - Skills/tools: Always (dnd5e's pattern expects buildConfig to construct parts)
-  // - Saves/checks: Only if multiple abilities (single ability is fully handled by dnd5e)
+  // buildConfig rebuilds the parts on a choice: always for skills/tools (dnd5e expects it), for saves/checks only with
+  // several abilities
   const needsBuildConfig = (choiceType === "skill" || choiceType === "tool") || hasMultiple;
 
   if (needsBuildConfig) {
@@ -1146,7 +1055,7 @@ async function rerollInitiativeInUpdate(combat: Combat.Implementation, changed: 
  * dependent condition): core finds no document to toggle, so off would do nothing and a toggle would add a second one.
  */
 async function toggleImpliedStatus(this: Actor.Implementation, wrapped, statusId: string, options: Actor.ToggleStatusEffectOptions = {}) {
-  // The reaction and bonus action markers are the economy ledger's windows (M4): toggled through it
+  // The reaction and bonus action markers are the economy ledger's windows: toggled through it
   const budgetToggle = await toggleBudgetStatus(this, statusId, options.active);
   if (budgetToggle !== undefined) return budgetToggle;
   const carriers = Object.entries(MIDI_IMPLYING_STATUSES).filter(([, implied]) => implied === statusId)
@@ -1206,21 +1115,6 @@ function configureDamage(this: CONFIG.Dice.DamageRoll, wrapped, options: any = {
 
   const extras = new Map<foundry.dice.terms.RollTerm, foundry.dice.terms.RollTerm[]>();
   const addExtra = (term: foundry.dice.terms.RollTerm, extra: foundry.dice.terms.RollTerm) => extras.set(term, [...(extras.get(term) ?? []), extra]);
-  /* criticalDamage is one of 
-    "default": "DND5e Settings Only",
-    "maxDamage": "Max Normal Damage",
-    "maxCrit": "Max Critical Dice (flat number)",
-    "maxCritRoll": "Max Critical Dice (roll dice)",
-    "maxAll": "Max All Dice",
-    "doubleDice": "Double Rolled Damage",
-    "explode": "Explode all critical dice",
-    "explodePlayer": "Explode Player critical dice",
-    "explodeGM": "Explode GM crtical dice",
-    "baseDamage": "Only Weapon Extra Critical",
-    "maxBaseRollCrit": "Max base damage and roll critical dice",
-    "bestOfTwo": "Best of two rolls",
-  },
- */
   this.simplify();
 
 
@@ -1394,14 +1288,8 @@ const D20_ROLL_KINDS: Record<D20RollKind["rollType"], D20RollKind> = {
 };
 
 /**
- * midi's handling of a save, ability check, skill or tool roll: advantage and fail/success from its flags (or as passed
- * by another module), a choice of several abilities/skills/tools, request cards, blind rolls, 3D dice, optional
- * bonuses, the chat message and special durations.
- */
-/**
  * A save or check rolled from a button on the usage card of an activity midi automates: dnd5e's handler rolls it and
- * names the card as the save message's origin; midi adds its part (as its own handlers once did): the message mode its
- * save settings choose and, for a save, the workflow, the target's row on the card and the request id it is matched by.
+ * names the card as the save message's origin; midi adds its part: the message mode its save settings choose and, for a save, the workflow, the target's row on the card and the request id it is matched by.
  */
 function applyCardRollOptions(actor: Actor.Implementation, kind: D20RollKind, config: RollProcessConfig & { target?: number }, message: RollMessageConfig) {
   const originId = foundry.utils.getProperty(message, "data.system.origin");
@@ -1409,7 +1297,7 @@ function applyCardRollOptions(actor: Actor.Implementation, kind: D20RollKind, co
   const card = game.messages?.get(originId) as Dnd5eChatMessage | undefined;
   const cardActivity = card?.getAssociatedActivity?.();
   if (!card || !cardActivity || !activityPolicy(cardActivity).automated) return;
-  // v14 message-mode strings (CONFIG.ChatMessage.modes keys) so the value matches the roll dialog's options
+  // Message modes (CONFIG.ChatMessage.modes keys), as the roll dialog's options
   const messageConfig: AnyMutableObject = message;
   // dnd5e's card buttons pass no mode; a caller that chose one (a blind save from a macro) keeps it
   if (messageConfig.rollMode === undefined && messageConfig.messageMode === undefined) {
@@ -1431,12 +1319,17 @@ function applyCardRollOptions(actor: Actor.Implementation, kind: D20RollKind, co
   if (configSettings.autoCheckSaves === "whisper") config.target = undefined;
 }
 
+/**
+ * midi's handling of a save, ability check, skill or tool roll: advantage and fail/success from its flags (or as passed
+ * by another module), a choice of several abilities/skills/tools, request cards, blind rolls, 3D dice, optional
+ * bonuses, the chat message and special durations.
+ */
 async function doD20Roll(this: Actor.Implementation, wrapped, kind: D20RollKind, config: RollProcessConfig & { ability?: string, skill?: string, tool?: string } = {}, dialog: RollDialogConfig = {}, message: RollMessageConfig = {}) {
   const isAbility = kind.rollType === "save" || kind.rollType === "check";
   if (isAbility && config.midiOptions?.target) config.target = config.midiOptions.target;
   if (isAbility && config.midiOptions?.isConcentrationCheck) {
     foundry.utils.setProperty(message, "data.flags.midi-qol.isConcentrationCheck", true);
-    config.midiOptions.isConcentrationCheck = false; // remove the isConcentrationCheck option so we won't infinitely recurse
+    config.midiOptions.isConcentrationCheck = false; // or rollConcentration recurses
     // @ts-expect-error no dnd5e-types
     return this.rollConcentration(config, dialog, message);
   }
@@ -1534,7 +1427,6 @@ async function doD20Roll(this: Actor.Implementation, wrapped, kind: D20RollKind,
 
     let dialogShown = false;
     postRollHookId = onceForSubject(`dnd5e.post${kind.hook}RollConfiguration`, this, 1, (rolls: Roll[], configData: RollProcessConfig, dialogData: RollDialogConfig, messageDetails: RollMessageConfig) => {
-      // record the configured message data for later display
       message = messageDetails;
       // A mode picked in the hub's inbox counts as the dialog's button
       dialogShown = !!dialogData.configure || !!configData.midiOptions?.inboxMode;
@@ -1569,8 +1461,8 @@ async function doD20Roll(this: Actor.Implementation, wrapped, kind: D20RollKind,
       const bonus = kind.bonus(rollId, config);
       // A roll answering a request (a player's requested save): its bonuses are decided under the request's deadline
       const withinRequest = requestForRollClaim(config.midiOptions.requestClaim);
-      // Failing already against a target the roller sees (it is on the roll): one ask with the failure bonuses (5c). Not
-      // when the use asks them later with the creature's saveFailed reactions (M32a step 3)
+      // Failing already against a target the roller sees (it is on the roll): one ask with the failure bonuses. Not
+      // when the use asks them later with the creature's saveFailed reactions
       const failLater = !!config.midiOptions.failBonusesWithReactions;
       const failDetail = () => collectBonusFlags(this, kind.rollType, `fail.${rollId}`).length > 0 ? `fail.${rollId}` : "fail.all";
       // @ts-expect-error no dnd5e-types
@@ -1617,7 +1509,7 @@ async function doD20Roll(this: Actor.Implementation, wrapped, kind: D20RollKind,
       }
       messageData.rolls = [...result];
       const chatMsg = await ChatMessage.create(messageData, { messageMode: isMessageMode(rollMode) ? rollMode : undefined });
-      // dnd5e sets roll.parent in buildPost; replicate here since we bypass buildPost
+      // As dnd5e's buildPost, which this bypasses
       if (chatMsg) result.forEach(r => (r as any).parent = chatMsg);
     }
     // Outside a workflow the roll's own DC decides success; a workflow decides it for its targets (cover, bonuses).
@@ -1677,19 +1569,16 @@ async function rollDeathSave(this: Actor.Implementation, wrapped, config: RollPr
   // Advantage, and in the pre-roll hook fail/success, on one tracker
   const rollModifierTracker = new RollModifierTracker();
   if (!hasPreComputedAdvantage) {
-    // Build death save advantage/disadvantage flags
     const advantageFlags: AdvantageFlags = {
       advantageFlags: ["advantage.all", "advantage.deathSave"],
       disadvantageFlags: ["disadvantage.all", "disadvantage.deathSave"],
-      // Actor noAdvantage/noDisadvantage flags (prevent actor's own advantage/disadvantage)
       noAdvantageFlags: ["noAdvantage.all", "noAdvantage.deathSave"],
       noDisadvantageFlags: ["noDisadvantage.all", "noDisadvantage.deathSave"],
       systemRollModeFields: ["attributes.death.roll.mode"],
       systemRules: { category: "save", rollData: { ...this.getRollData(), roll: { type: "death" } } }
     };
 
-    // Process advantage/disadvantage flags using centralized helper
-    // For death saves, the grants actor is the caster (if any workflow exists)
+    // The grants actor is the workflow's caster, if any
     await computeAdvantageFlags(this, advantageFlags, {
       ...config.midiOptions,
       grantsActor: config.midiOptions.workflow?.actor
@@ -1727,14 +1616,12 @@ async function rollDeathSave(this: Actor.Implementation, wrapped, config: RollPr
   const actor = this;
 
   const preRollHookId = onceForSubject("dnd5e.preRollDeathSave", this, 0, (configData: RollProcessConfig, dialogData: RollDialogConfig, messageData: RollMessageConfig) => {
-    // Merge midiOptions to ensure advantage/disadvantage and other values are preserved
     configData.midiOptions = { ...(configData.midiOptions ?? {}), ...(config.midiOptions ?? {}) };
 
-    // Set advantage/disadvantage on configData so dnd5e rolls 2 dice when appropriate
     if (advantage !== undefined) configData.advantage = advantage;
     if (disadvantage !== undefined) configData.disadvantage = disadvantage;
 
-    // Apply roll modifiers (auto-fail/auto-success) for death saves
+    // Auto-fail/auto-success
     const modifierFlags: RollModifierFlags = {
       failFlags: ["fail.all"],
       successFlags: ["success.all"],
@@ -1765,7 +1652,7 @@ async function rollDeathSave(this: Actor.Implementation, wrapped, config: RollPr
 }
 
 export function deathSaveHook(rolls: Roll[], { chatString, subject: actor }: { chatString: string; updates: Actor.UpdateData; subject: Actor.Implementation }) {
-  // M23: a cue per death save (statistics count it from the cue)
+  // Statistics count death saves from this cue
   if (actor) {
     if (rolls instanceof Roll) rolls = [rolls];
     for (const roll of rolls) {
@@ -1797,15 +1684,12 @@ export async function revertFailedDeathSaves(actor: Actor.Implementation) {
 }
 
 export async function computeAbilityAdvantage(actor: Actor.Implementation, rollType: string, abilityId: string, options: MidiOptions, tracker?: RollModifierTracker, rollKind = "ability"): Promise<{ tracker: RollModifierTracker, magicResistance: boolean, magicVulnerability: boolean }> {
-  // Create RollModifierTracker if not provided (will be discarded by caller if they don't need attribution)
   tracker = tracker ?? new RollModifierTracker();
 
-  // Create a copy of relevant options to avoid modifying the original
   const effectiveOptions = { ...options };
   let magicResistance = false;
   let magicVulnerability = false;
 
-  // Check magic resistance/vulnerability for magic saves first using centralized function
   if (rollType === "save" && options.isMagicSave) {
     const magicCheck = await checkMagicResistanceAndVulnerability(actor, abilityId);
     if (magicCheck.advantage) {
@@ -1818,7 +1702,6 @@ export async function computeAbilityAdvantage(actor: Actor.Implementation, rollT
     magicVulnerability = magicCheck.magicVulnerability;
   }
 
-  // Build advantage/disadvantage flags to check
   const abilityFlags: AdvantageFlags = {
     advantageFlags: [
       "advantage.all",
@@ -1832,7 +1715,6 @@ export async function computeAbilityAdvantage(actor: Actor.Implementation, rollT
       `disadvantage.${rollType}.all`,
       `disadvantage.${rollType}.${abilityId}`,
     ],
-    // Actor noAdvantage/noDisadvantage flags (prevent actor's own advantage/disadvantage)
     noAdvantageFlags: [
       "noAdvantage.all",
       `noAdvantage.${rollType}.all`,
@@ -1861,7 +1743,6 @@ export async function computeAbilityAdvantage(actor: Actor.Implementation, rollT
     abilityFlags.systemRollModeFields.push("attributes.concentration.roll.mode");
   }
 
-  // Add spell school-specific save advantage/disadvantage flags
   // @ts-expect-error .system.school
   const saveSchool = options.workflow?.saveItem?.system?.school;
   if (rollType === "save" && saveSchool) {
@@ -1871,7 +1752,6 @@ export async function computeAbilityAdvantage(actor: Actor.Implementation, rollT
     abilityFlags.noDisadvantageFlags?.push(`noDisadvantage.save.school.${saveSchool}`);
   }
 
-  // Add source actor grants flags for saves and checks
   if (rollType === "save" || rollType === "check") {
     abilityFlags.sourceAdvantageFlags = ["grants.advantage.all", `grants.advantage.${rollType}.all`, `grants.advantage.${rollType}.${abilityId}`];
     abilityFlags.sourceDisadvantageFlags = ["grants.disadvantage.all", `grants.disadvantage.${rollType}.all`, `grants.disadvantage.${rollType}.${abilityId}`];
@@ -1885,8 +1765,7 @@ export async function computeAbilityAdvantage(actor: Actor.Implementation, rollT
     }
   }
 
-  // For saves/checks, the grants actor is the caster (workflow.actor)
-  // Pass tracker to be populated with attribution
+  // The grants actor is the caster (workflow.actor)
   await computeAdvantageFlags(actor, abilityFlags, {
     ...effectiveOptions,
     grantsActor: effectiveOptions.workflow?.actor
@@ -1895,10 +1774,7 @@ export async function computeAbilityAdvantage(actor: Actor.Implementation, rollT
   return { tracker: tracker, magicResistance, magicVulnerability };
 }
 
-/**
- * Roll type handler configuration for buildPreComputedAdvantageMap.
- * Data-driven approach for easy extension to new roll types.
- */
+/** buildPreComputedAdvantageMap's handler per roll type. */
 interface RollTypeHandler {
   computeAdvantage: (actor: Actor.Implementation, id: string, options: MidiOptions, ability?: string) => Promise<RollModifierTracker>;
   getModifierFlags: (actor: Actor.Implementation, id: string, options?: MidiOptions, ability?: string) => RollModifierFlags;
@@ -2007,23 +1883,18 @@ const rollTypeHandlers: Record<string, RollTypeHandler> = {
       return flags;
     }
   },
-  // Concentration saves are ability saves (default CON) with additional concentration-specific flags
+  // Concentration saves are ability saves (the actor's concentration ability, default CON) with concentration flags
   concentration: {
     computeAdvantage: async (actor, id, options) => {
-      // Use actor's configured concentration ability, falling back to passed id or default
       // @ts-expect-error .attributes.concentration
       const abilityId = actor.system?.attributes?.concentration?.ability || id || GameSystemConfig.defaultAbilities?.concentration || "con";
-      // Get the ability save advantage
       const saveResult = await computeAbilityAdvantage(actor, "save", abilityId, options, undefined, "concentration");
       return saveResult.tracker;
     },
     getModifierFlags: (actor, id) => {
-      // Use actor's configured concentration ability, falling back to passed id or default
       // @ts-expect-error .attributes.concentration
       const abilityId = actor.system?.attributes?.concentration?.ability || id || GameSystemConfig.defaultAbilities?.concentration || "con";
-      // Start with ability save modifiers
       const saveModifiers = rollTypeHandlers.save.getModifierFlags(actor, abilityId);
-      // Add concentration-specific modifiers
       return {
         failFlags: saveModifiers.failFlags,
         successFlags: saveModifiers.successFlags,
@@ -2036,17 +1907,8 @@ const rollTypeHandlers: Record<string, RollTypeHandler> = {
 };
 
 /**
- * Build a pre-computed advantage map for multiple roll IDs (abilities, skills, or tools).
- * Each entry contains a full RollModifierTracker with:
- * - Advantage/disadvantage (from the appropriate compute function)
- * - Roll modifiers: fail, success, max, min flags
- *
- * Used by Workflow.ts (checkSaves) and doD20Roll when no pre-computed map is passed.
- *
- * @param actor - The actor making the roll
- * @param rollType - "save", "check", "skill", or "tool"
- * @param rollIds - Array of ability/skill/tool IDs to compute
- * @param options - MidiOptions including workflow context
+ * Advantage per ability, skill or tool id (`rollType` "save", "check", "skill" or "tool"): each a RollModifierTracker
+ * with the advantage and the fail/success/max/min modifiers.
  */
 export async function buildPreComputedAdvantageMap(
   actor: Actor.Implementation,
@@ -2066,10 +1928,8 @@ export async function buildPreComputedAdvantageMap(
 
   for (const id of rollIds) {
     const idAbility = typeof ability === "function" ? ability(id) : ability;
-    // Compute advantage/disadvantage with attribution tracking
     const tracker = await handler.computeAdvantage(actor, id, options, idAbility);
 
-    // Add roll modifiers (fail/success/max/min) to the same tracker
     const modifierFlags = handler.getModifierFlags(actor, id, options, idAbility);
     computeRollModifiers(actor, modifierFlags, tracker, { workflow });
 
@@ -2089,7 +1949,6 @@ export async function buildPreComputedAdvantageMap(
 export async function computeSkillAdvantage(actor: Actor.Implementation, skillId: string, options: MidiOptions, tracker?: RollModifierTracker, ability?: string): Promise<RollModifierTracker> {
   const abilityId = skillToolAbility(actor, "skill", skillId, ability);
 
-  // Build skill advantage/disadvantage flags
   const skillFlags: AdvantageFlags = {
     advantageFlags: [
       "advantage.all",
@@ -2101,7 +1960,6 @@ export async function computeSkillAdvantage(actor: Actor.Implementation, skillId
       "disadvantage.skill.all",
       `disadvantage.skill.${skillId}`
     ],
-    // Actor noAdvantage/noDisadvantage flags (prevent actor's own advantage/disadvantage)
     noAdvantageFlags: [
       "noAdvantage.all",
       "noAdvantage.skill.all",
@@ -2119,22 +1977,19 @@ export async function computeSkillAdvantage(actor: Actor.Implementation, skillId
         // @ts-expect-error no dnd5e-types
         proficient: !!actor.system.skills && dnd5e.dataModels.actor.CommonTemplate.calculateSkillToolProficiency(actor, abilityId, { skill: skillId }).multiplier >= 1 } }
     },
-    // Source grants flags for skills (checked on workflow.actor, e.g., caster)
+    // Checked on workflow.actor (the caster)
     sourceAdvantageFlags: ["grants.advantage.all", "grants.advantage.skill.all", `grants.advantage.skill.${skillId}`],
     sourceDisadvantageFlags: ["grants.disadvantage.all", "grants.disadvantage.skill.all", `grants.disadvantage.skill.${skillId}`],
     sourceNoAdvantageFlags: ["grants.noAdvantage.all", "grants.noAdvantage.skill.all", `grants.noAdvantage.skill.${skillId}`],
     sourceNoDisadvantageFlags: ["grants.noDisadvantage.all", "grants.noDisadvantage.skill.all", `grants.noDisadvantage.skill.${skillId}`]
   };
 
-  // If the skill has an associated ability, also check ability-based flags
   if (abilityId) {
-    // Add skill flags for the ability (e.g., advantage.skill.dex for all dex-based skills)
+    // advantage.skill.dex: every Dexterity skill
     skillFlags.advantageFlags.push(`advantage.skill.${abilityId}`);
     skillFlags.disadvantageFlags.push(`disadvantage.skill.${abilityId}`);
-    // Add noAdvantage/noDisadvantage for ability-based skill
     skillFlags.noAdvantageFlags?.push(`noAdvantage.skill.${abilityId}`);
     skillFlags.noDisadvantageFlags?.push(`noDisadvantage.skill.${abilityId}`);
-    // Add source grants for ability-based skill
     skillFlags.sourceAdvantageFlags?.push(`grants.advantage.skill.${abilityId}`);
     skillFlags.sourceDisadvantageFlags?.push(`grants.disadvantage.skill.${abilityId}`);
     skillFlags.sourceNoAdvantageFlags?.push(`grants.noAdvantage.skill.${abilityId}`);
@@ -2147,8 +2002,6 @@ export async function computeSkillAdvantage(actor: Actor.Implementation, skillId
     skillFlags.noDisadvantageFlags?.push("noDisadvantage.check.all", `noDisadvantage.check.${abilityId}`);
   }
 
-  // For skills, source actor is the caster (workflow.actor) if any
-  // Create RollModifierTracker if not provided
   tracker ??= new RollModifierTracker();
   await computeAdvantageFlags(actor, skillFlags, {
     ...options,
@@ -2159,7 +2012,6 @@ export async function computeSkillAdvantage(actor: Actor.Implementation, skillId
 }
 
 export async function computeToolAdvantage(actor: Actor.Implementation, toolId: string, abilityId: string, options: MidiOptions, tracker?: RollModifierTracker): Promise<RollModifierTracker> {
-  // Build tool advantage/disadvantage flags
   const toolFlags: AdvantageFlags = {
     advantageFlags: [
       "advantage.all",
@@ -2171,7 +2023,6 @@ export async function computeToolAdvantage(actor: Actor.Implementation, toolId: 
       "disadvantage.tool.all",
       `disadvantage.tool.${toolId}`
     ],
-    // Actor noAdvantage/noDisadvantage flags (prevent actor's own advantage/disadvantage)
     noAdvantageFlags: [
       "noAdvantage.all",
       "noAdvantage.tool.all",
@@ -2189,25 +2040,21 @@ export async function computeToolAdvantage(actor: Actor.Implementation, toolId: 
         // @ts-expect-error no dnd5e-types
         proficient: !!actor.system.tools && dnd5e.dataModels.actor.CommonTemplate.calculateSkillToolProficiency(actor, abilityId, { tool: toolId }).multiplier >= 1 } }
     },
-    // Source grants flags for tools (checked on workflow.actor, e.g., caster)
+    // Checked on workflow.actor (the caster)
     sourceAdvantageFlags: ["grants.advantage.all", "grants.advantage.tool.all", `grants.advantage.tool.${toolId}`],
     sourceDisadvantageFlags: ["grants.disadvantage.all", "grants.disadvantage.tool.all", `grants.disadvantage.tool.${toolId}`],
     sourceNoAdvantageFlags: ["grants.noAdvantage.all", "grants.noAdvantage.tool.all", `grants.noAdvantage.tool.${toolId}`],
     sourceNoDisadvantageFlags: ["grants.noDisadvantage.all", "grants.noDisadvantage.tool.all", `grants.noDisadvantage.tool.${toolId}`]
   };
 
-  // If the tool has an associated ability, also check ability check flags
+  // As dnd5e does, the ability's check advantage applies to the tool
   if (abilityId) {
-    // New flag names (preferred)
     toolFlags.advantageFlags.push("advantage.ability.all", "advantage.check.all", `advantage.check.${abilityId}`);
     toolFlags.disadvantageFlags.push("disadvantage.ability.all", "disadvantage.check.all", `disadvantage.check.${abilityId}`);
-    // Add noAdvantage/noDisadvantage for ability-based check
     toolFlags.noAdvantageFlags?.push(`noAdvantage.check.all`, `noAdvantage.check.${abilityId}`);
     toolFlags.noDisadvantageFlags?.push(`noDisadvantage.check.all`, `noDisadvantage.check.${abilityId}`);
   }
 
-  // For tools, source actor is the caster (workflow.actor) if any
-  // Create RollModifierTracker if not provided
   tracker ??= new RollModifierTracker();
   await computeAdvantageFlags(actor, toolFlags, {
     ...options,
@@ -2284,10 +2131,7 @@ function cubeBesideToken(token: Token.Implementation, position: { x: number, y: 
   return { x: along(position.x, width, left, w), y: dy >= 0 ? top + h : top - height };
 }
 
-/**
- * Snap a point for template placement based on the templateSnapping setting.
- * "full" snaps to grid intersections (vertices) only, "half" adds centers and side midpoints.
- */
+/** Template placement snapping: "full" to grid vertices, "half" also to centers and side midpoints. */
 function snapTemplatePosition(point: { x: number; y: number }): { x: number; y: number } {
   if (!canvas?.grid) return point;
   const M = CONST.GRID_SNAPPING_MODES;
@@ -2297,16 +2141,10 @@ function snapTemplatePosition(point: { x: number; y: number }): { x: number; y: 
   return canvas.grid.getSnappedPoint({ x: point.x, y: point.y }, { mode, resolution: 1 });
 }
 
-/**
- * Clamp a point to be within maxRange distance from the token's perimeter.
- * Measures the raw grid distance from the closest perimeter point to the target
- * using canvas.grid.measurePath (respects the scene's diagonal measurement mode).
- * Returns the clamped point, or the original point if within range.
- */
+/** The point pulled within maxRange of the token's perimeter, measured on the grid (its diagonal rule). */
 function clampPointToRange(token: Token.Implementation, targetX: number, targetY: number, maxRange: number): { x: number, y: number, clamped: boolean } {
   if (!canvas?.grid || !canvas.dimensions) return { x: targetX, y: targetY, clamped: false };
 
-  // Find closest point on token perimeter and measure raw grid distance to target
   const poly = getTokenPerimeterPolygon(token);
   const closest = closestPointOnPerimeter(poly, targetX, targetY);
   const distance = measurePointDistance(closest, { x: targetX, y: targetY });
@@ -2314,7 +2152,6 @@ function clampPointToRange(token: Token.Implementation, targetX: number, targetY
     return { x: targetX, y: targetY, clamped: false };
   }
 
-  // Scale the displacement vector so grid-measured distance equals maxRange
   const dx = targetX - closest.x;
   const dy = targetY - closest.y;
   if (dx === 0 && dy === 0) return { x: targetX, y: targetY, clamped: false };
@@ -2327,13 +2164,7 @@ function clampPointToRange(token: Token.Implementation, targetX: number, targetY
   };
 }
 
-/**
- * Calculate the point on a token's border where a ray from center to target intersects.
- * @param token - The token to find the border point on
- * @param targetX - Target X coordinate (e.g., mouse position)
- * @param targetY - Target Y coordinate
- * @returns {x, y} coordinates on the token's border
- */
+/** Where the ray from the token's center towards the target (the pointer) crosses its border. */
 function getTokenBorderPoint(token: Token.Implementation, targetX: number, targetY: number): { x: number, y: number } {
   const centerX = token.center.x;
   const centerY = token.center.y;
@@ -2342,7 +2173,7 @@ function getTokenBorderPoint(token: Token.Implementation, targetX: number, targe
   const pts = poly.points;
   const numPts = pts.length;
 
-  // If target is at center, return the rightmost point on the polygon
+  // At the center: the rightmost point
   if (targetX === centerX && targetY === centerY) {
     let bestX = -Infinity;
     let bestY = centerY;
@@ -2355,7 +2186,6 @@ function getTokenBorderPoint(token: Token.Implementation, targetX: number, targe
     return { x: bestX, y: bestY };
   }
 
-  // Cast ray from center toward target and find first polygon edge intersection
   const a = { x: centerX, y: centerY };
   const b = { x: targetX, y: targetY };
 
@@ -2370,8 +2200,7 @@ function getTokenBorderPoint(token: Token.Implementation, targetX: number, targe
     const intersection = foundry.utils.lineLineIntersection(a, b, c, d, { t1: true });
     if (!intersection) continue;
 
-    // t0 > 0: forward along ray from center toward target
-    // 0 <= t1 <= 1: intersection is on this polygon edge segment
+    // t0 > 0: ahead along the ray; 0 <= t1 <= 1: on this edge
     const t1 = intersection.t1 ?? 0;
     if (intersection.t0 > 0 && t1 >= 0 && t1 <= 1 && intersection.t0 < tMin) {
       tMin = intersection.t0;
@@ -2389,7 +2218,6 @@ export function _prepareDerivedData(this: Actor.Implementation, wrapped, ...args
   try {
     // @ts-expect-error no dnd5e-types
     if (!this.system.abilities?.dex) return;
-    // The optional rule challengeModeArmor: the actor's evasion (EC) and armor (AR) classes (src/rules/challengeModeArmor.ts)
     prepareChallengeArmor(this);
   } catch (err) {
     const message = "midi-qol failed to prepare derived data";
@@ -2400,11 +2228,9 @@ export function _prepareDerivedData(this: Actor.Implementation, wrapped, ...args
 
 function _prepareItem(wrapped, item, ctx) {
   wrapped(item, ctx);
-  // Filter from ctx.activities to preserve dnd5e's visibility filtering (including level limits)
-  // Fixes issue https://gitlab.com/tposney/midi-qol/-/issues/1548: Activity Visibility "Level Limit" ignored when midi-qol is enabled
+  // Filtered from ctx.activities, keeping dnd5e's visibility filtering (level limits)
   if (ctx.activities) {
-    // ctx.activities holds the sheet's prepared context objects, not Activity documents, so the
-    // flag has to be read back off the item - filtering on a.midiProperties never matched anything.
+    // ctx.activities are the sheet's context objects, not Activities: the flag is read off the item
     ctx.activities = ctx.activities.filter((a: { _id: string }) =>
       !item.system.activities?.get(a._id)?.midiProperties?.automationOnly);
   }
@@ -2497,10 +2323,10 @@ export function preUpdateItemActorOnUseMacro(
     const macros = itemOrActor._source.flags?.[MODULE_ID]?.onUseMacroName;
     const macroParts = new OnUseMacros(macros ?? null);
 
-    if (!Array.isArray(macroChanges.items)) { // we have an update from editing the macro changes
+    if (!Array.isArray(macroChanges.items)) { // an edit of the macro changes
       for (let keyString in macroChanges.items as Record<string, OnUseMacro>) {
         let key = Number(keyString);
-        if (Number.isNaN(key)) continue; // just in case
+        if (Number.isNaN(key)) continue;
         if (!macroParts.items[key]) {
           macroParts.items.push(OnUseMacro.parsePart({
             macroName: (macroChanges.items as Record<string, OnUseMacro>)[key]?.macroName ?? "",
@@ -2551,12 +2377,10 @@ export async function zeroHPExpiry(actor: Actor.Implementation, update: Actor.Up
 }
 
 /**
- * Legacy wrapper for processWoundedStatus.
- * Called from Hooks.ts updateItem handler for vitality changes.
+ * processWoundedStatus under the actor's semaphore (serialised with actorOnUpdate).
  * @deprecated Use processWoundedStatus directly for new code.
  */
 export async function checkWounded(actor: Actor.Implementation, _update: Actor.UpdateData, _options: Actor.Database.OnUpdateOptions, _user: string, _vitalityValue?: number) {
-  // Use the per-actor semaphore to serialize with actorOnUpdate
   const semaphore = getActorWoundedSemaphore(actor.uuid);
   await semaphore.add(async () => {
     await processWoundedStatus(actor);
@@ -2568,20 +2392,16 @@ async function setDeadStatus(actor: Actor.Implementation, options: { effect: CON
   if (!effect?.id) return;
 
   if (makeDead) {
-    // Remove unconscious effect before adding dead (if present)
-    // Check for actual effect, not just status (which could come from a rider)
+    // Unconscious off first: the effect, not the status (which may come from a rider)
     const unconsciousEffect = actor.effects.find(e => e.statuses.has("unconscious"));
     if (unconsciousEffect) {
       await toggleStatus(actor, "unconscious", { active: false });
     }
   }
 
-  // toggleStatusEffect handles both cases gracefully:
-  // - active: true when already exists → returns true, no error
-  // - active: false when doesn't exist → returns undefined, no error
+  // undefined when nothing changed (already off)
   const result = await toggleStatus(actor, effect.id, { overlay: (configSettings.addDead === "overlay") || options.overlay, active: makeDead });
 
-  // Only update defeated status if the toggle actually changed something
   if (useDefeated && result !== undefined) {
     const combatants = actorCombatants(actor);
     for (let combatant of combatants) await combatant.update({ defeated: makeDead }, {});
@@ -2594,14 +2414,13 @@ function isStoredActor(actor: Actor.Implementation): actor is Actor.Stored {
 
 /**
  * The actor's combatants in the viewed combat. Looked up by the actor, never by its id: unlinked copies of one NPC
- * share an id, and Foundry looks an unlinked actor up by its token (PR #48).
+ * share an id, and Foundry looks an unlinked actor up by its token.
  */
 export function actorCombatants(actor: Actor.Implementation): Combatant.Implementation[] {
   return isStoredActor(actor) ? game.combat?.getCombatantsByActor(actor) ?? [] : [];
 }
 
 export async function challengeConcentration(this: Actor.Implementation, wrapped, { dc = 10, ability = null } = {}) {
-  // Set.delete() returns true if the uuid was in the set (check + remove in one operation)
   if (skipConcentrationActorUuids.delete(this.uuid)) {
     return;
   }
@@ -2614,7 +2433,7 @@ export async function challengeConcentration(this: Actor.Implementation, wrapped
   if (configSettings.concentrationIncapacitatedConditionCheck && (hasCondition(this, "incapacitated") || this.system.attributes.hp.value <= 0)) return;
   // dnd5e's concentration prompt; midi asks the owner to roll it as it renders (utils processConcentrationRequestMessage)
   if (["chat"].includes(configSettings.doConcentrationCheck)) return wrapped({ dc, ability });
-  // item rolls are picked up when the damage is updated in dnd5e.damageActor
+  // "item": rolled when dnd5e.damageActor updates the damage
   return;
 }
 
@@ -2622,13 +2441,10 @@ export async function checkDeleteTemplate(templateDocument: MeasuredTemplateDocu
   if (user !== game.user?.id) return;
   if (options.undo) return;
 
-  // Cast for flag operations — both document types support getFlag with identical runtime behavior
   const flagDoc = templateDocument as MeasuredTemplateDocument;
 
-  // Cascade delete dependents of this template via MidiDependentsRegistry (only active GM should do this)
-  // v14: Region and MeasuredTemplate share the same ID but have different UUIDs.
-  // Dependents may be tracked under either UUID (e.g., addDependent(template, ...) uses the
-  // MeasuredTemplate UUID), so cascade under both the Region UUID and the MeasuredTemplate UUID.
+  // v14's Region and MeasuredTemplate share an id but not a uuid, and dependents may be registered under either
+  // (addDependent(template, ...) uses the MeasuredTemplate's): both are cascaded
   const templateUuid = templateDocument.uuid;
   if (preferredActiveGM()?.isSelf && templateUuid) {
     await MidiDependentsRegistry.deleteDependents(templateUuid);
@@ -2638,7 +2454,7 @@ export async function checkDeleteTemplate(templateDocument: MeasuredTemplateDocu
     }
   }
 
-  // Check if this template was dependent on a concentration effect - if so, clean up the effect if no more dependents
+  // A concentration effect it depended on ends with its last dependent
   if (options.noConcentrationCheck || configSettings.removeConcentrationEffects === "none") return;
 
   const dependentOn = flagDoc.getFlag("dnd5e", "dependentOn");
@@ -2660,8 +2476,8 @@ export async function checkDeleteTemplate(templateDocument: MeasuredTemplateDocu
 };
 const endingParents = new Set<string | null>();
 
-// This is done as a wrapper so that there is no race condition when hp reaches 0 also trying to remove condition
-// This version will always fire first, remove concentration if needed and complete before the hp update is processed.
+// A wrapper, not a hook, so ending concentration completes before the HP update is processed (which at 0 HP also
+// removes conditions)
 async function _preCreateActiveEffect(this: ActiveEffect.Implementation, wrapped, data: ActiveEffect.CreateData, options: ActiveEffect.Database.PreCreateOptions, user: User.Implementation): Promise<void> {
   try {
     if (!configSettings.concentrationIncapacitatedConditionCheck) return;
@@ -2711,7 +2527,7 @@ export async function doItemUse(this: Item.Implementation, wrapped, config: Acti
   if (this.pack) return;
   const { chooseActivity } = config;
   // @ts-expect-error no dnd5e-types
-  // Filter usable activities: exclude riders, automationOnly, inProgress, and activities that fail visibility checks (canUse)
+  // Not riders, automationOnly, in progress or failing canUse (visibility)
   const activities = this.system.activities?.filter(a =>
     a.canUse !== false &&
     !a.isRider &&
@@ -2719,7 +2535,7 @@ export async function doItemUse(this: Item.Implementation, wrapped, config: Acti
     !a.inProgress
   );
   const attackActivities = activities?.filter(a => isActivityType(a, "attack"));
-  if (attackActivities?.length === 1) { // if there is a single attack activity and no other non-automation activities use it
+  if (attackActivities?.length === 1) {
     const attackActivity = attackActivities[0];
     const extraActivities = activities?.filter(a => a !== attackActivity && a !== attackActivity?.otherActivity);
     if (extraActivities?.length === 0) {
@@ -2770,7 +2586,6 @@ export function processTraits(actor: Actor.Implementation) {
             break;
           case "spell":
             break
-          // "power" type removed in v13
           case "magic":
             break
           case "healing":

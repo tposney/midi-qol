@@ -548,8 +548,7 @@ export const POINT_SHAPES = ["sphere", "cube", "cylinder"];
 export const FROM_YOU_SHAPES = ["cone", "line"];
 const EMANATION_SHAPES = ["radius", "emanationNoTemplate"];
 
-/** The preset a targeting reads as; data no preset describes exactly is "custom" (never forced into one) */
-/** midi's preset for the targeting, else the first registered one that recognises it, else custom */
+/** midi's preset for the targeting, else the first registered one that recognises it, else "custom" (never forced into one) */
 export function targetPreset(t: Targeting, extra: readonly TargetPresetDef[] = []): TargetPreset {
   const own = builtInPreset(t);
   return own !== "custom" ? own : extra.find(def => { try { return def.matches(t); } catch { return false; } })?.id ?? "custom";

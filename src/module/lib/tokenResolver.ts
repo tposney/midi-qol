@@ -3,7 +3,7 @@ import { rememberSyntheticToken, tokenOf } from "./tokenDocumentSet.js";
 export { tokenOf };
 
 /*
- * Section 18, rule 4: one way from anything to its TokenDocument, `tokenFor`, and one from a TokenDocument to its
+ * One way from anything to its TokenDocument, `tokenFor`, and one from a TokenDocument to its
  * canvas Token, `tokenOf` (lib/tokenDocumentSet.ts: it knows midi's stand-in Tokens; Foundry's lazy `object` would
  * build another for a document with no id). midi's code uses only these two; the older helpers (getTokenDocument,
  * getToken, tokenForActor, getOrCreateTokenForActor) remain as wrappers for macros and other modules.

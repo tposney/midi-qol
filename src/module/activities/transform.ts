@@ -11,7 +11,6 @@ export function setupTransformActivity() {
 }
 
 
-/** midi transforms the use's targets (the Transform step; M14 stage 2: was a method of midi's Transform class) */
 /** dnd5e's transform activity: its profiles, settings and mode */
 export type TransformingActivity = MidiActivity & {
   transform?: { mode?: string };
@@ -24,6 +23,7 @@ export function isTransformActivity(activity: Activity | null | undefined): acti
   return !!activity && isActivityType(activity, "transform");
 }
 
+/** Transforms the use's targets (the Transform step) */
 export async function transformActor(activity: TransformingActivity, config: ActivityUseConfiguration, message: ChatMessage) {
   // Every given target, with a canvas token or not (only their actors are used)
   const given = config.midiOptions?.targetsToUse ?? config.workflow?.targets ?? new Set();

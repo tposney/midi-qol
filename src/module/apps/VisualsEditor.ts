@@ -3,9 +3,8 @@ import { TOKEN_VISUAL_KINDS, tokenVisualProviderFor, usableTokenVisualProviders,
 import { canEditEntries } from "./EntryEditor.js";
 
 /*
- * M33: an effect's token visuals (flags.midi-qol.visuals), from the effect sheet's header. A duplicates count is a
- * fixed number, a start less a count the effect's entries keep (Mirror Image: 3 less duplicates › destroyed, written
- * `3 - @state.duplicates.destroyed`), or a formula. Preview shows the visuals on a selected token for a few seconds.
+ * An effect's token visuals (flags.midi-qol.visuals). A duplicates count is a number, a start less a count the
+ * effect's entries keep (Mirror Image: `3 - @state.duplicates.destroyed`), or a formula.
  */
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;

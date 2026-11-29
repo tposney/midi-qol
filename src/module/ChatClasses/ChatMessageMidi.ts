@@ -12,7 +12,6 @@ import { attackRollOf, cardDamageRolls, cardHitResult, cardHitsPending, cardMidi
 import { cardSaveRoll } from "./UsageCardMessage.js";
 import { canSeePlayerOutcome, canSeeSaveResult, cardActor, challengeVisible, saveDetail, saveDisplayMode } from "../lib/saveVisibility.js";
 
-// Damage is auto-applied by midi when autoApplyDamage is one of the "yes*" modes.
 const midiAutoAppliesDamage = () => !!configSettings.autoApplyDamage?.toLowerCase().includes("yes");
 
 // Each damage section's root element is its .dice-roll.
@@ -76,7 +75,7 @@ function defineLegacyCardFlags(flags: Record<string, unknown>, cardUuid: string 
       get() {
         // Read while building the workflow for another read: not a reader's
         if (readingLegacyFlag) return undefined;
-        // Gone in 14.8.0 (the compatibility line): the old flag reads as unset
+        // Past the compatibility line the old flag reads as unset
         if (!warn()) return undefined;
         readingLegacyFlag = true;
         try {
@@ -144,8 +143,6 @@ export let ChatMessageMidi: ReturnType<typeof defineChatMessageMidiClass>;
 export function setupChatMessageMidi() {
   ChatMessageMidi = defineChatMessageMidiClass(globalThis.dnd5e.documents.ChatMessage5e);
   CONFIG.ChatMessage.batchSize = 25;
-  // Not pushed onto dnd5e's array as well — the `TRAY_TYPES` getter below already appends it, and
-  // doing both listed `midi-damage-application` twice (harmless, but it mutates the system's array).
 }
 
 /** What ChatMessageMidi adds to dnd5e's chat message (dnd5e's own methods it overrides keep their types) */
@@ -162,11 +159,11 @@ export interface ChatMessageMidiMembers {
 export type ChatMessageMidiClass = new (...args: ConstructorParameters<ChatMessage.ImplementationClass>) => ChatMessage.Implementation & ChatMessageMidiMembers;
 
 export function defineChatMessageMidiClass(baseClass: ChatMessage.ImplementationClass): ChatMessageMidiClass {
-  return class ChatMessageMidi extends baseClass /*globalThis.dnd5e.documents.ChatMessage5e*/ {
+  return class ChatMessageMidi extends baseClass {
 
     /**
      * Any delete from this client (a macro's card.delete(), a chat clear, undo) waits for each card's write in flight and
-     * drops its queued ones: a write sent meanwhile reached the server after the delete, which logged a TypeError
+     * drops its queued ones, so none reaches the server after the delete
      */
     static async _preDeleteOperation(...args: Parameters<ChatMessage.ImplementationClass["_preDeleteOperation"]>) {
       const allowed = await super._preDeleteOperation(...args);
@@ -181,10 +178,8 @@ export function defineChatMessageMidiClass(baseClass: ChatMessage.Implementation
     }
 
     /**
-     * dnd5e's lookup, then a synthetic item rebuilt from the snapshot midi keeps on the card. Every
-     * dnd5e caller (card context, button actions, effects tray) and `getAssociatedActivity` go through
-     * this. midi does not use dnd5e's own snapshot slot, `system.deltas.deleted`: a refund recreates
-     * everything listed there on the actor.
+     * dnd5e's lookup, else an item rebuilt from the snapshot midi keeps on the card. Not dnd5e's snapshot slot
+     * (`system.deltas.deleted`): a refund recreates everything listed there on the actor.
      */
     getAssociatedItem(options: { scaled?: boolean } = {}): Item.Implementation | undefined {
       // @ts-expect-error no dnd5e-types
@@ -317,14 +312,7 @@ export function defineChatMessageMidiClass(baseClass: ChatMessage.Implementation
       });
     }
 
-    /**
-   * Apply rolled dice damage to the token or tokens which are currently controlled.
-   * This allows for damage to be scaled by a multiplier to account for healing, critical hits, or resistance
-   *
-   * @param {HTMLElement} li      The chat entry which contains the roll data
-   * @param {number} multiplier   A damage multiplier to apply to the rolled damage.
-   * @returns {Promise}
-   */
+    /** Apply the card's damage, times `multiplier`, to the controlled tokens. */
     applyChatCardDamage(li: HTMLElement, multiplier: number) {
       const type = isDnd5eRollMessage(this) ? "roll" : undefined;
       // @ts-expect-error no dnd5e-types
@@ -367,8 +355,8 @@ export function defineChatMessageMidiClass(baseClass: ChatMessage.Implementation
     }
 
     /**
-     * Add critical/fumble/success/failure classes and icons for midi messages.
-     * Used by _enrichChatCard for midi's usage cards. Does not mutate document flags (safe during async super._enrichChatCard).
+     * Critical/fumble/success/failure classes and icons on midi's usage cards. Changes no flags: it runs during dnd5e's
+     * async _enrichChatCard.
      */
     private _highlightMidiRolls(html: HTMLElement) {
       function makeIcon(cls: string) {
@@ -377,10 +365,9 @@ export function defineChatMessageMidiClass(baseClass: ChatMessage.Implementation
         icon.setAttribute("inert", "");
         return icon;
       }
-      // Each d20 roll with its own total: the rendered totals do not line up with `rolls` (damage is
-      // aggregated into one block, and save rolls render inside their target's row).
-      // A save can still fail on a natural 20 or succeed on a 1 (dnd5e's canCrit is false for saves): its natural 20 or 1
-      // is marked only where it agrees with the outcome.
+      // Each d20 roll with its own total: the rendered totals don't line up with `rolls` (damage is aggregated, saves
+      // render in their target's row). A save can fail on a natural 20 or succeed on a 1 (dnd5e's canCrit is false for
+      // saves): its 20 or 1 is marked only where it agrees with the outcome.
       const pairs: [Roll, Element | null | undefined, boolean][] = [];
       const attack = attackRollOf(this);
       if (attack) pairs.push([attack, html.querySelector(".midi-attack-roll .dice-total"), true]);
@@ -435,9 +422,7 @@ export function defineChatMessageMidiClass(baseClass: ChatMessage.Implementation
       for (const formula of Array.from(formulas)) formula.textContent = (formula.textContent ?? "").replace(/\[[^\]]*\]/g, "");
     }
 
-    /**
-     * Strip or adjust classes and icons based on midi highlight/visibility settings.
-     */
+    /** The highlight and visibility settings applied to the classes and icons. */
     private _applyMidiHighlightSettings(html: HTMLElement) {
       const isMidiMessage = !!this.flags?.[MODULE_ID]?.messageType;
       const hideResult = isMidiMessage && !game.user?.isGM && (["whisper", "gmOnly"].includes(configSettings.autoCheckHit) || safeGetGameSetting("dnd5e", "attackRollVisibility") === "none");
@@ -479,9 +464,8 @@ export function defineChatMessageMidiClass(baseClass: ChatMessage.Implementation
     }
 
     /**
-     * dnd5e's card face shows the item's icon and then the activity's. An activity whose image is the item's own (common in
-     * imported content) showed the same picture twice: the activity's is dropped. A different image, or dnd5e's activity
-     * type icon, stays.
+     * dnd5e's card face shows the item's icon, then the activity's: an activity icon that is the item's own image (common
+     * in imported content) is dropped.
      */
     #dropDuplicateActivityIcon(html: HTMLElement) {
       for (const activityIcon of Array.from(html.querySelectorAll<HTMLElement>(".activity-icon"))) {
@@ -492,15 +476,9 @@ export function defineChatMessageMidiClass(baseClass: ChatMessage.Implementation
     }
 
     /**
-     * Mask the dice of a blind roll, and blank an obscured roll's result, for non-GMs.
-     *
-     * Lives here rather than on `renderChatMessageHTML` because core fires that hook inside
-     * `super.renderHTML()`, before dnd5e's subclass fills `.message-content` from the data model.
-     * Measured at hook time on a 6.0 card: `dice-roll=0`, `dice-total=0`; populated by the next
-     * frame. So the masking ran against an empty card and hid nothing — a blind roll's dice were
-     * visible to every player. `_enrichChatCard` runs on both render paths (the model's `getHTML`
-     * and dnd5e's own branch for messages without one) and after midi's highlighting, so this is
-     * the last word on the markup.
+     * Mask the dice of a blind roll, and blank an obscured roll's result, for non-GMs. Not on `renderChatMessageHTML`:
+     * core fires it before dnd5e fills `.message-content` from the data model, so there would be nothing to mask.
+     * `_enrichChatCard` runs on both render paths and after midi's highlighting.
      */
     private maskHiddenRolls(html: HTMLElement) {
       if (game.user?.isGM) return;
@@ -539,11 +517,9 @@ export function defineChatMessageMidiClass(baseClass: ChatMessage.Implementation
       const attackDisplay = configSettings.gmAttackDisplay ?? "full";
       const damageDisplay = configSettings.gmDamageDisplay ?? "full";
 
-      // Attack roll masking
       let attackRollText: string | undefined;
       let hideCritFumble = false;
-      // Located by tag, not position: the card now also carries the save rolls, and a save-only card
-      // has no attack roll at index 0 at all.
+      // By tag, not position: the card carries save rolls too
       const attackRoll = attackRollOf(this) ?? this.rolls[0];
       switch (attackDisplay) {
         case "full":
@@ -583,7 +559,6 @@ export function defineChatMessageMidiClass(baseClass: ChatMessage.Implementation
         removeAll(html, ".midi-attribution-info");
       }
 
-      // Damage roll masking
       if (damageDisplay === "totalOnly") {
         removeAll(html, `${DAMAGE_ROLLS} .dice-formula`);
         removeAll(html, `${DAMAGE_ROLLS} .dice-tooltip`);
@@ -604,14 +579,12 @@ export function defineChatMessageMidiClass(baseClass: ChatMessage.Implementation
         html.querySelectorAll<HTMLButtonElement>('[data-action="rollCheck"]').forEach(el => el.disabled = false);
       }
 
-      // Hide attack/damage buttons for non-authors
       if (!this.isAuthor) {
         hideAll(html, ".midi-qol-attack-buttons");
         hideAll(html, ".midi-qol-damage-buttons");
         hideAll(html, ".midi-qol-otherDamage-button");
       }
 
-      // Target hover/select/show event listeners
       html.querySelectorAll<HTMLLIElement>(".midi-qol-target-select").forEach(el => {
         el.addEventListener("mouseenter", onTargetHover);
         el.addEventListener("mouseleave", onTargetHoverOut);
@@ -619,7 +592,7 @@ export function defineChatMessageMidiClass(baseClass: ChatMessage.Implementation
         el.addEventListener("contextmenu", onTargetShow);
       });
 
-      // Cards rendered before names were set on display carry a second, player copy of each name.
+      // Older cards carry a second, player copy of each name.
       removeAll(html, ".midi-qol-playerTokenName");
       if (game.user?.isGM) {
         // Old separate player damage cards duplicate their GM card. Remove with dnd5e 6.2.
@@ -638,7 +611,6 @@ export function defineChatMessageMidiClass(baseClass: ChatMessage.Implementation
         this.applySaveVisibility(html);
         this.applyAttackVisibility(html);
 
-        // Confirm damage buttons
         if (!this.isAuthor || configSettings.confirmAttackDamage === "gmOnly") {
           hideAll(html, ".midi-qol-confirm-damage-roll-complete-hit");
           hideAll(html, ".midi-qol-confirm-damage-roll-complete-miss");
@@ -765,17 +737,8 @@ export function defineChatMessageMidiClass(baseClass: ChatMessage.Implementation
     }
 
     /*
-     * `options` is not decoration — it carries the data model's rendering decisions, and dropping it
-     * changes what the system draws.
-     *
-     * dnd5e 6.0 calls this from `ChatMessageDataModel#getHTML` as
-     * `_enrichChatCard(element, this._getEnrichmentOptions())`, and every card model that wants no
-     * speaker portrait says so there: `ItemMessageData` and `RollMessageData` both return
-     * `{ avatar: false }`. Taking one parameter and calling `super` with one meant the flag never
-     * arrived, `_enrichHeader` saw `options.avatar !== false`, and drew an avatar the card had asked
-     * it not to. Compact cards have no rule sizing that image, so it rendered at its natural size —
-     * about two hundred and twenty pixels, on dnd5e's own cards as much as midi's, and only when
-     * midi was enabled.
+     * `options` must reach `super`: it is the data model's `_getEnrichmentOptions()`, e.g. `{ avatar: false }`, without
+     * which dnd5e draws a full-size speaker portrait on compact cards.
      */
     _enrichChatCard(html: HTMLElement, options: object = {}): Promise<void> | void {
       if (!this.flags?.[MODULE_ID]?.messageType) {
@@ -798,11 +761,10 @@ export function defineChatMessageMidiClass(baseClass: ChatMessage.Implementation
         return;
       }
       if (debugEnabled > 1) log("Enriching chat card", Date.now(), this.id);
-      this.maskAttackRolls(html); // This has to run first to stop errors when dnd5e enriches the damage rolls
+      this.maskAttackRolls(html); // first: dnd5e's enrichment of the damage rolls errors otherwise
 
       const enriched = this.#enrichSystemCard(html, options);
-      // For usage-type messages, Foundry skips _highlightCriticalSuccessFailure.
-      // Add classes + icons directly for midi messages, then apply midi settings. Before the visibility pass, which removes
+      // Foundry skips _highlightCriticalSuccessFailure for usage messages. Before the visibility pass, which removes
       // what this viewer may not see, highlighting included.
       if (this.flags?.[MODULE_ID]?.messageType) {
         this._highlightMidiRolls(html);
@@ -821,12 +783,8 @@ export function defineChatMessageMidiClass(baseClass: ChatMessage.Implementation
     }
 
     /**
-     * Restore the `data-*` attributes midi's own card carried on its root element.
-     *
-     * They were on `activity-card.hbs`, which is gone — the card root is now `dnd5e.card-face`, a
-     * system partial midi cannot add attributes to. The information is all on `message.system` in
-     * 6.0, but macros and other modules select on these attributes, so they are stamped back on
-     * after render rather than left to break silently.
+     * The card root's `data-*` attributes (actor, item, token, spell level), which macros and other modules select on.
+     * The root is dnd5e's `card-face` partial, which takes no attributes, so they are set after render.
      */
     _addLegacyCardDataset(html: HTMLElement) {
       const card = html.querySelector<HTMLElement>(".chat-card");
@@ -848,11 +806,11 @@ export function defineChatMessageMidiClass(baseClass: ChatMessage.Implementation
       set("data-token-uuid", tokenUuid);
       // @ts-expect-error no dnd5e types for item.system.level
       const level = item?.system?.level;
-      // "power" is a sub-type some systems/modules add; compare as a string so fvtt-types' narrower union does not reject it.
+      // "power" is a sub-type some modules add: compared as a string, as fvtt-types' union lacks it
       if (level !== undefined) set(String(item?.type) === "power" ? "data-power-level" : "data-spell-level", level);
     }
 
-    /** Add CSS marker classes to avoid expensive :has() selectors during layout */
+    /** Marker classes, in place of expensive :has() selectors during layout */
     _addMarkerClasses(html: HTMLElement) {
       if (html.querySelector(".midi-qol-tooltiptext")) {
         html.querySelector(".message-content")?.classList.add("midi-qol-has-tooltip");

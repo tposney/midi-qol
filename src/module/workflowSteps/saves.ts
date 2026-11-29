@@ -7,15 +7,14 @@ import { expireMyEffects, userTargetsKeepingUndrawn } from "../utils.js";
 import { setStepRun } from "../steps/steps.js";
 import { Workflow, workflowStepHost, type WorkflowState } from "../Workflow.js";
 
-/** midi's steps (M5): the saves. Moved from Workflow's WorkflowState_<name> methods; `this` is `workflow`. */
+/** midi's steps: the saves. */
 export function registerSavesSteps(): void {
   setStepRun("midi-qol.WaitForSaves", async ({ workflow }: { workflow: Workflow }): Promise<WorkflowState> => {
     const host = workflowStepHost(workflow);
     if (workflow.damageOnly) return "midi-qol.AllRollsComplete";
-    // If the save is from the other activity, check consumption first
-    // If consumption fails or is cancelled, skip the save entirely
+    // A save from the other activity needs its consumption first; failed or cancelled skips the save
     if (workflow.saveActivity === workflow.otherActivity && workflow.otherActivity) {
-      // For attacks, skip other activity if nothing was hit (don't consume resources for a miss)
+      // No resources spent on a miss
       if (workflow.activity.attack && workflow.hitTargets.count === 0 && workflow.hitTargetsEC.count === 0) {
         host.setOtherConsumption(false);
         workflow.rawOtherDamageDetail = [];
@@ -31,18 +30,18 @@ export function registerSavesSteps(): void {
 
     if (configSettings.allowUseMacro) {
       if (workflow.workflowOptions.noOnUseMacro !== true) await workflow.callMacros(workflow.item, workflow.onUseMacros?.getMacros("preSave"), "OnUse", "preSave");
-      if (workflow.workflowOptions.noTargetOnUseMacro !== true) await workflow.triggerTargetMacros(["isAboutToSave"]); // ??
+      if (workflow.workflowOptions.noTargetOnUseMacro !== true) await workflow.triggerTargetMacros(["isAboutToSave"]);
       if (workflow.ammunition && workflow.workflowOptions.noOnUseMacro !== true) await workflow.callMacros(workflow.ammunition, workflow.ammunitionOnUseMacros?.getMacros("preSave"), "OnUse", "preSave");
     }
-    // Allow editing of targets if there is no attack that has already been processed: for a use the player drives and
-    // was shown the targets of (an automated use's are its own: user-targets plan stage 2)
+    // Targets may be edited between rolls when no attack has been processed, for a use the player drives and was
+    // shown the targets of (an automated use's targets are its own)
     if (workflow.workflowType === "BaseWorkflow" && workflow.showsTargetsToUser && !workflow.activity.attack && workflow.activity.target?.affects.type !== "self") {
       workflow.targets = userTargetsKeepingUndrawn(workflow.targets);
       workflow.hitTargets = new TokenDocumentSet(workflow.targets);
     }
     workflow.failedSaves = new TokenDocumentSet(workflow.hitTargets);
     if (!workflow.hasSave) {
-      workflow.initSaveResults();  // Ensure saveResults is initialized even without a save
+      workflow.initSaveResults();
       return "midi-qol.SavesComplete";
     }
     await workflow.displaySaveTargets();
@@ -50,10 +49,10 @@ export function registerSavesSteps(): void {
     if (configSettings.autoCheckSaves !== "none") {
       await workflow.callMidiHooks("midi-qol.preCheckSaves");
       if (workflow.aborted) return "midi-qol.Abort";
-      // The saveRequests providers listen for their own answers while the saves are out (M5b)
+      // The saveRequests providers listen for their own answers while the saves are out
       try {
         const saveDisplay = saveDisplayMode();
-        // The saveRequests service (checkSaves); a module may still have replaced the deprecated requestSaves port
+        // A module may still have replaced the deprecated requestSaves port
       const replaced = workflow.replacedPort("requestSaves");
       if (replaced) await replaced(workflow, saveDisplay !== "allShow");
       else await workflow.checkSaves(saveDisplay !== "allShow");
@@ -69,7 +68,7 @@ export function registerSavesSteps(): void {
       const saveDisplay = saveDisplayMode();
       if (workflow.ownsCard) await Workflow.removeItemCardButtons(workflow.itemCardUuid, { removeDnd5eSaveButtons: configSettings.autoCheckSaves !== "none" });
       await workflow.displaySaves(saveDisplay === "whisper");
-    } else {// has saves but we are not checking so do nothing with the damage
+    } else {// Saves not checked: nothing done with the damage
       workflow.effectTargets = workflow.failedSaves;
       workflow.outcome = "manualSaves";
       return "midi-qol.RollFinished";

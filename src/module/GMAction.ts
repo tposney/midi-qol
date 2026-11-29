@@ -29,7 +29,7 @@ let traitList = { di: "", dr: "", dv: "", dm: "", da: "" };
 
 export let setupSocket = () => {
   socketlibSocket = withWorkflowOptionsCodec(globalThis.socketlib.registerModule(MODULE_ID));
-  // Each also a Foundry query (M5): midi's own calls use the queries, other modules' MidiQOL.socket() calls socketlib
+  // Each also a Foundry query: midi's own calls use the queries, other modules' MidiQOL.socket() calls socketlib
   const registerSocketAndQuery = (name: string, handler: MidiQueryHandler) => { socketlibSocket.register(name, handler); registerMidiQuery(name, handler); };
   registerSocketAndQuery("_gmSetFlag", _gmSetFlag);
   registerSocketAndQuery("_gmUnsetFlag", _gmUnsetFlag);
@@ -41,7 +41,7 @@ export let setupSocket = () => {
   // The reacting client's answer to a reaction request (utils doReactions): the reaction dialog, its countdown the requester's
   registerRequestHandler(REACTIONS_REQUEST, (data: Parameters<typeof localDoReactions>[0], incoming: IncomingRequest) =>
     localDoReactions({ ...data, options: { ...data.options, incoming } }));
-  // M32a step 4: several creatures' reactions in one prompt
+  // Several creatures' reactions in one prompt
   registerRequestHandler(REACTIONS_GROUP_REQUEST, (data: { sections: ReactionRequestData[] }, incoming: IncomingRequest) =>
     promptReactionGroup(data.sections.map(section => resolveReactionData({ ...section, options: { ...section.options } })), incoming));
   // A player's save asked through the request core (Workflow#askPlayerSave): their roll dialog
@@ -163,7 +163,6 @@ async function removeActionBonusReaction(data: { actorUuid: string }) {
   return;
 }
 
-// Remove a single effect. Allow anyone to call this.
 async function _removeEffect(data: { effectUuid: string }) {
   const effect = fromUuidSync(data.effectUuid) as ActiveEffect.Implementation | undefined;
   if (!effect) return;
@@ -189,7 +188,6 @@ async function confirmDamageRollComplete(data: { workflowId: string, activityUui
   const workflow = Workflow.findWorkflow(data.workflowId);
   const activity = workflow?.activity;
   if (!workflow || workflow.itemCardUuid !== data.itemCardUuid) {
-    // Confirm this needs to be awaited
     Workflow.removeItemCardButtons(data.itemCardUuid, { removeConfirmButtons: true });
     return undefined;
   }
@@ -199,7 +197,6 @@ async function confirmDamageRollComplete(data: { workflowId: string, activityUui
     return "midi-qol | You must roll damage before completing the roll - you can only confirm miss until then";
   }
   if (workflow.hitTargets.count === 0 && workflow.hitTargetsEC.count === 0) {
-    // TODO make sure this needs to be awaited
     return confirmDamageRollCompleteMiss(data);
   }
 
@@ -218,11 +215,9 @@ async function confirmDamageRollCompleteHit(data: { workflowId: string, activity
     workflow.currentStep !== "midi-qol.ConfirmRoll") {
     return "midi-qol | You must roll damage before completing the roll - you can only confirm miss until then";
   }
-  // TODO make sure this needs to be awaited
   workflow.hold = undefined;
   if (workflow.hitTargets.count === workflow.targets.count) {
     return workflow.performState("midi-qol.RollConfirmed")
-    // TODO confirm this needs to be awaited
 
   }
   workflow.hitTargets = new TokenDocumentSet(workflow.targets);
@@ -242,8 +237,6 @@ async function confirmDamageRollCompleteHit(data: { workflowId: string, activity
 async function confirmDamageRollCompleteMiss(data: { workflowId: string, activityUuid: string, itemCardUuid: string }) {
   const workflow = Workflow.findWorkflow(data.workflowId);
   if (!workflow || workflow.itemCardUuid !== data.itemCardUuid) {
-    /* Confirm this needs to be awaited
-    */
     Workflow.removeItemCardButtons(data.itemCardUuid, { removeConfirmButtons: true });
     return undefined;
   }
@@ -260,7 +253,6 @@ async function confirmDamageRollCompleteMiss(data: { workflowId: string, activit
     await workflow.displayHits(workflow.whisperAttackCard, true);
   }
   workflow.hold = undefined;
-  // Make sure this needs to be awaited
   return workflow.performState("midi-qol.RollConfirmed").then(() => Workflow.removeWorkflow(workflow?.id));
 }
 
@@ -286,7 +278,7 @@ async function removeEffects(data: { actorUuid: string; effects: string[]; optio
       warn("removeFunc: remove effects completed")
     }
   };
-  // Using the semaphore queue leads to quite a few potential cases of deadlock - disabling for now
+  // Not through the semaphore queue: it can deadlock
   return removeFunc();
 
 }
@@ -308,13 +300,13 @@ async function removeEffectUuids(data: { actorUuid: string; effects: string[]; o
       warn("removeFunc: remove effects completed")
     }
   };
-  // Using the semaphore queue leads to quite a few potential cases of deadlock - disabling for now
+  // Not through the semaphore queue: it can deadlock
   return removeFunc();
 }
 
 async function createEffects(data: { actorUuid: string, effects: ActiveEffect.CreateData[], options: any }) {
   const actor = fromActorUuid(data.actorUuid);
-  for (let effect of data.effects) { // override default foundry behaviour of blank being transfer
+  for (let effect of data.effects) { // Foundry treats a blank transfer as true
     if (effect.transfer === undefined) effect.transfer = false;
   }
   return await actor?.createEmbeddedDocuments("ActiveEffect", data.effects, data.options);
@@ -356,7 +348,7 @@ export function preferredActiveGM() {
   return game.users?.activeGM ?? null;
 }
 
-/** Run a GM action on a GM's client (a Foundry query, M5): the preferred GM on the caller's scene, the caller if a GM there, a GM there, the preferred GM, else the active GM */
+/** Run a GM action on a GM's client (a Foundry query): the preferred GM on the caller's scene, the caller if a GM there, a GM there, the preferred GM, else the active GM */
 export async function unTimedExecuteAsGM(toDo: string, ...args: unknown[]) {
   const myScene = game.user?.viewedScene;
   const preferredGMId = configSettings.preferredGM ?? "";
@@ -475,7 +467,7 @@ async function _completeItemUse(data: {
   if (actor?.actor) actor = actor.actor;
   if (!actor) return null;
   let ownedItem = new CONFIG.Item.documentClass(itemData, { parent: actor });
-  // prepare item data for socketed events
+  // A socketed item arrives unprepared
   ownedItem.prepareData();
   // @ts-expect-error no dnd5e-types
   ownedItem.prepareFinalAttributes();
@@ -533,7 +525,7 @@ async function deleteEffectsByUuid(data: { effectsToDelete: string[], options: a
 async function deleteEffects(data: { actorUuid: string, effectsToDelete: string[], options: any }) {
   const actor = fromActorUuid(data.actorUuid);
   if (!actor) return;
-  // Check that none of the effects were deleted while we were waiting to execute
+  // Effects may have gone while this waited
   let finalEffectsToDelete = Array.from(actor.allApplicableEffects()).filter(ef => data.effectsToDelete.includes(ef.id!) && !isEffectExpired(ef));
   try {
     if (debugEnabled > 0) warn("_deleteEffects started", actor.name, data.effectsToDelete, finalEffectsToDelete, data.options)
@@ -634,8 +626,7 @@ async function localDoReactions(data: ReactionRequestData) {
   else if (data.options.activity && data.options.item) {
     data.options.activity = data.options.item.system.activities.get(data.options.activity._id);
   }
-  // reactionItemUuidList can't used since magic items don't have a uuid, so must always look them up locally.
-  // M32a step 3: a failed save's bonuses asked with its reactions
+  // A failed save's bonuses asked with its reactions
   if (data.options.failedSaveBonus)
     return promptFailedSave(data.tokenUuid, data.reactionActivityList, data.triggerTokenUuid, data.reactionFlavor, data.triggerType, data.options);
   const result = await promptReactions(data.tokenUuid, data.reactionActivityList, data.triggerTokenUuid, data.reactionFlavor, data.triggerType, data.options)
@@ -672,7 +663,7 @@ async function _D20Roll(params: { request?: string, targetUuid: string, formula:
     // (another module's MidiQOL.socket() call) this client keeps its own
     if (!request && configSettings.playerSaveTimeout > 0) timeoutId = setTimeout(async () => {
       warn(`Roll request for {actor.name}timed out. Doing roll`);
-      params.rollOptions.fastForward = true; // assume player is asleep force roll without dialog
+      params.rollOptions.fastForward = true;
       let result = await new D20Roll(params.formula, {}, params.rollOptions).roll();
       foundry.utils.setProperty(result, "flags.midi-qol.rollType", params.midiType)
       resolve(result ?? {});
@@ -846,7 +837,6 @@ export async function rollAbility(data: {
   const chatMessage = disp?.chatMessage ?? true;
   const rollMode = disp?.rollMode;
 
-  // Normalize request type
   let normalizedRequest = sd.rollType;
   if (normalizedRequest === "abil") normalizedRequest = "check";
   if (normalizedRequest === "test") normalizedRequest = "check";
@@ -857,10 +847,8 @@ export async function rollAbility(data: {
     return {};
   }
 
-  // Build midiOptions for patching.ts
-  // advantage/disadvantage seed computeAdvantageFlags via options.advantage so the
-  // midi-qol.preTargetSave hook's saveDetails.advantage actually applies. The flag is
-  // also kept on the top-level config below for the applyPreComputedAdvantage path.
+  // advantage/disadvantage seed computeAdvantageFlags, so midi-qol.preTargetSave's saveDetails.advantage applies; also
+  // on the top-level config for applyPreComputedAdvantage.
   const midiOptions: MidiOptions = {
     workflowId,
     rollAbilities,
@@ -890,8 +878,7 @@ export async function rollAbility(data: {
     workflowOptions,
   };
 
-  // Reconstruct tracker instances from advantageByChoice - class instances don't survive socketlib
-  // (tracker.toJSON() is called automatically during serialization, so tracker is a plain object after transmission)
+  // Trackers arrive as plain objects (toJSON on the way through socketlib)
   if (advantageByChoice && typeof advantageByChoice === "object") {
     for (const value of Object.values(advantageByChoice)) {
       if (value?.tracker && !(value.tracker instanceof RollModifierTracker)) {
@@ -913,7 +900,6 @@ export async function rollAbility(data: {
     const toolsToTry = rollTools.length > 0 ? rollTools : (tool ? [tool] : []);
     let toolItem: Item.Implementation | undefined;
     let foundToolId: string | undefined;
-    // Try to find a tool item matching any of the requested tools
     for (const toolId of toolsToTry) {
       if (!toolId) continue;
       toolItem = actor.items.get(itemId ?? "") as Item.Implementation | undefined;
@@ -921,7 +907,7 @@ export async function rollAbility(data: {
       if (!toolItem || toolItem.type !== "tool") toolItem = actor.items.find(i => i.type === "tool" && i.system.type.baseItem === toolId) as Item.Implementation | undefined;
       if (toolItem) { foundToolId = toolId; break; }
     }
-    if (!toolItem) { // no tool of any requested type - auto fail
+    if (!toolItem) { // no such tool: fails
       //@ts-expect-error
       return [await new CONFIG.Dice.D20Roll("-1").roll()];
     } else {
@@ -960,12 +946,8 @@ export async function rollAbility(data: {
       countdown?.stop();
       resolve(result ?? {});
     };
-    /*
-     * A failed roll must still settle. This promise is the result of a socketlib request that a
-     * workflow awaits, and a rejection thrown from an async executor is swallowed rather than
-     * rejecting the promise — so an error here used to leave the workflow waiting forever, with
-     * only playerSaveTimeout (off by default) to rescue it. Settling empty matches the no-actor path.
-     */
+    // A failed roll must still settle: a workflow awaits this, and a rejection thrown from an async executor is
+    // swallowed, leaving it waiting forever. Settles empty, as with no actor.
     const fail = (err: unknown) => {
       const msg = `rollAbility | ${normalizedRequest} roll failed for ${actor.name}`;
       TroubleShooter.recordError(err, msg);
@@ -974,8 +956,8 @@ export async function rollAbility(data: {
     };
     const onTimeout = () => {
       warn(`Roll request for ${actor.name} timed out. Doing roll`);
-      dialog.configure = false; // assume player is asleep force roll without dialog
-      // The player's roll dialog is no longer wanted: closed once this roll has settled the request
+      dialog.configure = false;
+      // The player's roll dialog closes once this roll has settled the request
       performRoll().then(result => {
         settle(result);
         _closePlayerRollDialogs({ actorUuid: actor.uuid });
@@ -996,7 +978,7 @@ export async function rollAbility(data: {
         Hooks.off("dnd5e.postRollConfiguration", hookId);
         if (request.settledHow) return false;
         // Hooks can't wait: the roll goes ahead while the claim travels. A claim that loses to the time-out leaves this
-        // roll unused (the redesign's rule 7: a late player roll is ignored), its message shown beside the fallback's
+        // roll unused (a late player roll is ignored), its message shown beside the fallback's
         void request.claim();
       });
       const done = (result?: Roll[] | Roll) => { Hooks.off("dnd5e.postRollConfiguration", hookId); unbind(); settle(result); };
@@ -1038,7 +1020,6 @@ function monksTokenBarSaves(data: {
   rollMode: string;
   dc?: number;
 }) {
-  // MTB requestRoll options only reads: request, silent, rollmode, dc, showdc, callback
   //@ts-expect-error MonksTokenBar
   game.MonksTokenBar?.requestRoll(
     data.tokenData,
@@ -1069,8 +1050,6 @@ function flashTokenBarSaves(data: {
   //@ts-expect-error FlashAPI
   if (typeof FlashAPI !== 'undefined') {
     if (debugEnabled > 0) debug("flashTokenBarSaves | FlashAPI found, calling requestRoll");
-    // FlashAPI.requestRoll reads: requestType, rollKey, actorIds, dc, advantage,
-    // disadvantage, rollMode, skipRollDialog, sendAsRequest, workflowId
     //@ts-expect-error FlashAPI
     FlashAPI.requestRoll({
       requestType: data.requestType,
@@ -1091,11 +1070,6 @@ function flashTokenBarSaves(data: {
 }
 
 /**
- * dnd5e's damage hooks carry the message the damage came from (`origin`, `originatingMessage`); midi's is its card.
- * Attached non-enumerable, on the options object itself: hook handlers' changes still reach the actor update, and the
- * card is not copied into the undo data midi stores.
- */
-/**
  * The damage card's stored values (apply, "=", reverse) set through dnd5e's applyDamage: dnd5e fires preApplyDamage,
  * modifyTokenAttribute and applyDamage and makes the update. `updates` (absolute values) are what later
  * preApplyDamage handlers see and may change, as when midi fired the hook itself. True when the update was made (no
@@ -1109,6 +1083,11 @@ async function applyStoredHP(actor: Actor.Implementation, amount: number, update
   return applied;
 }
 
+/**
+ * dnd5e's damage hooks carry the message the damage came from (`origin`, `originatingMessage`); midi's is its card.
+ * Attached non-enumerable, on the options object itself: hook handlers' changes still reach the actor update, and the
+ * card is not copied into the undo data midi stores.
+ */
 function withDamageOrigin<T>(options: T, undo = false): T {
   const uuid = foundry.utils.getProperty(options as object, "midi.itemCardUuid");
   const card = typeof uuid === "string" ? fromUuidSync(uuid) : undefined;
@@ -1209,25 +1188,16 @@ export interface DamageListContextEntry {
   buttonId: string;
   iconPrefix: string;
   tooltip?: string;
-  // Healing display properties
   isHealing: boolean;
   absRawTotalDamage: number;
   absPlayerViewTotalDamage: number;
-  // Direct vitality damage/healing from damage detail (not overflow)
+  // Direct vitality damage/healing (not overflow)
   vitalityDamage?: number;
   absVitalityDamage?: number;
   vitalityDamageIsHealing?: boolean;
 }
 
-/** Helper to calculate damage amounts from a damage detail array */
-/** Helper to update damage card display elements */
-/**
- * Update damage card display using stored original values.
- * @param html - The chat message HTML element
- * @param actorUuid - The actor's UUID
- * @param undoEntry - The stored damage data
- * @param showUndoMode - If true, show what undo would do (healing to restore); if false, show original damage
- */
+/** A damage card row from its stored values: what undo would do (`showUndoMode`), else the damage as applied. */
 function updateDamageCardDisplay(
   html: HTMLElement,
   actorUuid: string,
@@ -1237,18 +1207,14 @@ function updateDamageCardDisplay(
   const displayUuid = actorUuid.replaceAll(".", "");
   const { oldHP, newHP, oldTempHP, newTempHP, oldVitality, newVitality, oldTempMax, newTempMax } = undoEntry;
 
-  // In undo mode, we're showing what undo would do (restore to old state = healing)
-  // In apply mode, we're showing the original damage
   const isHealing = showUndoMode;
 
-  // For undo mode, use CURRENT actor values as "from" (not stored newHP)
-  // This handles multiple damage applications with multipliers
+  // Undo runs from the actor's current values, not the stored new ones: damage may have been applied again since
   let fromHP: number, toHP: number, fromTempHP: number, toTempHP: number;
   let fromVitality: number | undefined, toVitality: number | undefined;
   let fromTempMax: number | undefined, toTempMax: number | undefined;
 
   if (showUndoMode) {
-    // Undo mode: restore from current state to original old values
     const actor = fromActorUuid(actorUuid);
     // @ts-expect-error no dnd5e types
     fromHP = actor?.system.attributes.hp.value ?? newHP ?? 0;
@@ -1257,14 +1223,12 @@ function updateDamageCardDisplay(
     toHP = oldHP ?? 0;
     toTempHP = oldTempHP ?? 0;
 
-    // Get current tempmax from actor
     if (oldTempMax !== undefined) {
       // @ts-expect-error no dnd5e types
       fromTempMax = actor?.system.attributes.hp.tempmax ?? newTempMax ?? 0;
       toTempMax = oldTempMax;
     }
 
-    // Get current vitality from actor
     const vitalityItem = getVitalityItem(actor);
     if (vitalityItem && oldVitality !== undefined) {
       // @ts-expect-error uses exists on items with uses
@@ -1275,7 +1239,6 @@ function updateDamageCardDisplay(
       toVitality = oldVitality;
     }
   } else {
-    // Apply mode: apply damage from old values to new values
     fromHP = oldHP ?? 0;
     toHP = newHP ?? 0;
     fromTempHP = oldTempHP ?? 0;
@@ -1286,13 +1249,11 @@ function updateDamageCardDisplay(
     toTempMax = newTempMax;
   }
 
-  // Calculate the actual changes from stored values
   const hpDelta = Math.abs((toHP ?? 0) - (fromHP ?? 0));
   const tempHpDelta = Math.abs((toTempHP ?? 0) - (fromTempHP ?? 0));
   const vitalityDelta = Math.abs((toVitality ?? 0) - (fromVitality ?? 0));
   const tempMaxDelta = Math.abs((toTempMax ?? 0) - (fromTempMax ?? 0));
 
-  // Total damage = HP change + TempHP change
   const totalDamage = hpDelta + tempHpDelta;
 
   const hpChanged = hpDelta > 0;
@@ -1309,7 +1270,6 @@ function updateDamageCardDisplay(
   const directVitalitySpan = html.querySelector<HTMLSpanElement>(`#dmg-vit-direct-${displayUuid}`);
   const tempMaxSpan = html.querySelector<HTMLSpanElement>(`#dmg-tempmax-${displayUuid}`);
 
-  // Update total damage display - sum of HP and TempHP changes
   if (totalSpan) {
     const hasDamage = totalDamage > 0;
     totalSpan.classList.toggle("midi-qol-dmg-hidden", !hasDamage && noChange);
@@ -1320,7 +1280,6 @@ function updateDamageCardDisplay(
     if (valueSpan) valueSpan.textContent = String(Math.trunc(totalDamage));
   }
 
-  // Update direct vitality damage display - actual vitality change
   if (directVitalitySpan) {
     directVitalitySpan.classList.toggle("midi-qol-dmg-hidden", !vitalityChanged);
     directVitalitySpan.classList.toggle("midi-qol-dmg-healing", isHealing);
@@ -1330,7 +1289,6 @@ function updateDamageCardDisplay(
     if (valueSpan) valueSpan.textContent = String(Math.trunc(vitalityDelta));
   }
 
-  // Update temp HP display
   if (tempSpan) {
     tempSpan.classList.toggle("midi-qol-dmg-hidden", !tempHpChanged);
     tempSpan.classList.toggle("midi-qol-dmg-healing", (toTempHP ?? 0) > (fromTempHP ?? 0));
@@ -1340,7 +1298,6 @@ function updateDamageCardDisplay(
     if (tempNew) tempNew.textContent = String(Math.trunc(toTempHP ?? 0));
   }
 
-  // Update HP display
   if (hpSpan) {
     hpSpan.classList.toggle("midi-qol-dmg-hidden", !hpChanged);
     hpSpan.classList.toggle("midi-qol-dmg-healing", isHealing);
@@ -1350,7 +1307,6 @@ function updateDamageCardDisplay(
     if (hpNew) hpNew.textContent = String(Math.trunc(toHP ?? 0));
   }
 
-  // Update vitality transition display
   if (vitalitySpan) {
     if (vitalityChanged && fromVitality !== undefined && toVitality !== undefined) {
       vitalitySpan.classList.remove("midi-qol-dmg-hidden");
@@ -1364,7 +1320,7 @@ function updateDamageCardDisplay(
     }
   }
 
-  // Update tempMax (max HP reduction) display
+  // tempmax: a max HP reduction
   if (tempMaxSpan) {
     if (tempMaxChanged && fromTempMax !== undefined && toTempMax !== undefined) {
       tempMaxSpan.classList.remove("midi-qol-dmg-hidden");
@@ -1377,22 +1333,16 @@ function updateDamageCardDisplay(
     }
   }
 
-  // Update no change display
   if (noChangeSpan) {
     noChangeSpan.classList.toggle("midi-qol-dmg-hidden", !noChange);
   }
 }
 
-/**
- * Helper to update the HP status header based on the state of all damage rows.
- * Shows "HP Updated", "HP Not Updated", or "HP Partially Updated (X/Y)" based on applied states.
- * Also updates the data-hp-applied attribute on individual rows.
- */
+/** Marks the actor's row applied or not, then sets the header: HP Updated, Not Updated, or Updated (X/Y). */
 function updateHPStatusHeader(html: HTMLElement, actorUuid?: string, applied?: boolean): void {
-  // If actorUuid is provided, update that specific row's data attribute
   if (actorUuid) {
     const displayUuid = actorUuid.replaceAll(".", "");
-    // -classic matches cards written before the classic template was removed.
+    // -classic: older cards
     const row = html.querySelector<HTMLElement>(`.midi-qol-dmg-row[data-actor-uuid="${displayUuid}"], .midi-qol-dmg-row-classic[data-actor-uuid="${displayUuid}"]`);
     if (row) {
       row.dataset.hpApplied = applied ? "true" : "false";
@@ -1411,7 +1361,7 @@ function updateHPStatusHeader(html: HTMLElement, actorUuid?: string, applied?: b
     }
   });
 
-  // Update the header text (target the span to preserve the caret icon)
+  // The span, keeping the caret icon
   const headerText = html.querySelector<HTMLElement>("#midi-qol-dmg-header .midi-qol-dmg-header-text");
   if (headerText) {
     if (appliedCount === 0) {
@@ -1419,7 +1369,6 @@ function updateHPStatusHeader(html: HTMLElement, actorUuid?: string, applied?: b
     } else if (appliedCount === totalCount) {
       headerText.textContent = i18n("midi-qol.HPUpdated");
     } else {
-      // Partial update - show count
       headerText.textContent = `${i18n("midi-qol.HPUpdated")} (${appliedCount}/${totalCount})`;
     }
   }
@@ -1453,9 +1402,8 @@ export function buildDamageMods(damageDetail?: DamageDescription[], options?: Da
   }));
 }
 
-/** Helper to generate tooltip HTML for a damage item */
 function generateDamageTooltip(damageItem: DamageListEntry, tokenName?: string): string {
-  // Cards before 14.7.0 stored the labels beside a raw list; from 14.7.0 the stored list is the calculated one
+  // Older cards stored the labels beside a raw list
   const entries = damageItem.damageMods ?? buildDamageMods(damageItem.calculatedDamages, damageItem.options);
   const tooltipList = entries.map(e => {
     const mods = (e.mods.length > 0) ? `| ${e.mods.join(",")}` : "";
@@ -1499,10 +1447,7 @@ async function prepareDamageListItems(
   createPromises: boolean = false,
   showNPC: boolean = true,
   doHits: boolean = true,
-  /**
-   * Rebuilding a stored card rather than applying damage. The recompute below reads the actor's
-   * CURRENT state, so re-rendering would subtract the damage again; the stored figures stand.
-   */
+  /** Rebuilding a stored card: the stored figures stand (a recompute from current HP would subtract the damage again). */
   fromStoredData: boolean = false
 ): Promise<void> {
   const damageList = data.damageList;
@@ -1537,8 +1482,8 @@ async function prepareDamageListItems(
         "system.attributes.hp.temp": newTempHP,
         "system.attributes.hp.value": hp.value - deltaHP
       };
-      // Apply tempmax reduction (positive tempMax = reduce max HP); from the stored value, as dnd5e does (the
-      // prepared one includes effects, which would then be stored and added again)
+      // Positive tempMax reduces max HP. From the stored value, as dnd5e does: the prepared one includes effects, which
+      // would then be stored and added again
       // @ts-expect-error no dnd5e-types
       const sourceTempMax: number = actor.system._source?.attributes?.hp?.tempmax ?? 0;
       if (tempMax !== 0) {
@@ -1551,52 +1496,44 @@ async function prepareDamageListItems(
       damageItem.newTempMax = updates["system.attributes.hp.tempmax"] ?? damageItem.oldTempMax;
       damageItem.hpDamage = deltaHP;
       damageItem.tempDamage = deltaTemp;
-      // Include healing and vitality in rawTotalDamage so it displays correctly
       damageItem.rawTotalDamage = rawAmount + rawHealing + rawVitality;
 
-      // Handle vitality system - always record current vitality state for undo support
       const vitalityItem = getVitalityItem(actor);
-      // After the actor update (applyCalculatedDamage resolved)
+      // Run after the actor update (applyCalculatedDamage resolved)
       let vitalityItemUpdate: (() => Promise<unknown>) | undefined;
 
       if (vitalityItem) {
-        // Always record current vitality state so undo can restore it
+        // Vitality is recorded even when unchanged, so undo can restore it
         // @ts-expect-error uses exists on items with uses
         const currentSpent = vitalityItem.system.uses?.spent ?? 0;
         // @ts-expect-error uses exists on items with uses
         const maxUses = vitalityItem.system.uses?.max ?? 0;
 
-        // Record old vitality state for undo support
         damageItem.oldVitalitySpent = currentSpent;
         damageItem.oldVitality = maxUses - currentSpent;
-        // Default new to unchanged - only updated if there's overflow or direct vitality damage
         damageItem.newVitalitySpent = currentSpent;
         damageItem.newVitality = maxUses - currentSpent;
 
         let newSpent = currentSpent;
 
-        // Handle direct vitality damage type (positive = damage, negative = healing)
+        // Vitality damage type: positive damages, negative heals
         if (vitalityDamage !== 0) {
           if (vitalityDamage > 0) {
-            // Vitality damage - increase spent (reduce vitality)
             newSpent = Math.min(maxUses, currentSpent + Math.floor(vitalityDamage));
           } else {
-            // Vitality healing - decrease spent (restore vitality)
             newSpent = Math.max(0, currentSpent + Math.ceil(vitalityDamage));
           }
         }
 
-        // Check for overflow damage when HP reaches 0 (only if not already handling direct vitality damage)
+        // Damage past 0 HP overflows into vitality
         if (updates["system.attributes.hp.value"] <= 0 && amount > 0) {
           const overflowDamage = amount - (hp.temp + hp.value);
 
           if (overflowDamage > 0) {
-            // Add overflow damage to vitality spent
             newSpent = Math.min(maxUses, newSpent + overflowDamage);
           }
         }
 
-        // Update if vitality changed
         if (newSpent !== currentSpent) {
           damageItem.newVitalitySpent = newSpent;
           damageItem.newVitality = maxUses - newSpent;
@@ -1654,8 +1591,8 @@ async function prepareDamageListItems(
     // @ts-expect-error no dnd5e-types
     if (configSettings.usePlayerPortrait && actor.type === "character")
       img = actor.img as string;
-    // An animated token has no still frame for an <img>, and createThumbnail returns a base64 data
-    // URI. Carry the source instead and generate the thumbnail on render (resolveTokenThumbnails).
+    // An animated token: carry the video source, not createThumbnail's base64 data URI; the thumbnail is made on
+    // render (resolveTokenThumbnails).
     let tokenVideoSrc: string | undefined;
     if (foundry.helpers.media.VideoHelper.hasVideoExtension(img)) {
       tokenVideoSrc = img;
@@ -1665,12 +1602,11 @@ async function prepareDamageListItems(
         : "icons/svg/mystery-man.svg";
     }
 
-    // tempDamage is not persisted on the card - derive it from the temp HP figures that are, or a
-    // re-rendered card would show NaN.
+    // tempDamage isn't stored on the card: derived from the temp HP figures, or a redrawn card shows NaN
     const tempDamageApplied = damageItem.tempDamage ?? ((damageItem.oldTempHP ?? 0) - (damageItem.newTempHP ?? 0));
     const playerViewTotalDamage = damageItem.hpDamage + tempDamageApplied;
     const isHealing = (damageItem.rawTotalDamage ?? 0) < 0 || playerViewTotalDamage < 0;
-    // Extract direct vitality damage/healing from damage detail (not overflow) - only if vitality system is enabled
+    // Direct vitality damage/healing (not overflow)
     const vitalityEnabled = !!vitalityItemName();
     const directVitalityDamage = vitalityEnabled ? calculateDamageAmounts(damageItem.damages ?? damageItem.calculatedDamages ?? []).vitality : 0;
     let listItem: DamageListContextEntry = {
@@ -1706,7 +1642,6 @@ async function prepareDamageListItems(
       buttonId: actorUuid,
       // @ts-expect-error no dnd5e-types
       iconPrefix: (data.autoApplyDamage === "yesCardNPC" && actor.type === "character") ? "*" : "",
-      // Healing display properties
       isHealing,
       absRawTotalDamage: Math.abs(damageItem.rawTotalDamage ?? 0),
       absPlayerViewTotalDamage: Math.abs(playerViewTotalDamage),
@@ -1741,16 +1676,16 @@ function showsPlayerView(damageList: DamageListEntry[]): boolean {
   });
 }
 
-/**
- * One damage card serves the GM and the players: each sees their own view of it (DamageCardMessage). It is public
- * when players are shown their view, otherwise whispered to the GMs. A misses card is GM-only.
- */
 /** The id of the card the damage came from, when it is still in the log. */
 function damageCardOrigin(chatCardUuid: string | undefined): string | null {
   const { documentType, id } = (chatCardUuid ? foundry.utils.parseUuid(chatCardUuid) : null) ?? {};
   return documentType === "ChatMessage" && id && game.messages?.has(id) ? id : null;
 }
 
+/**
+ * One damage card serves the GM and the players: each sees their own view of it (DamageCardMessage). It is public
+ * when players are shown their view, otherwise whispered to the GMs. A misses card is GM-only.
+ */
 async function createDamageCard(
   data: {
     damageList: DamageListEntry[];
@@ -1808,7 +1743,6 @@ export let processUndoDamageCard = (message: ChatMessage.Implementation, html: H
   let button = html.querySelector<HTMLButtonElement>("#all-reverse");
   button?.addEventListener("click", (ev) => {
     (async () => {
-      // TODO: Remove the latter after sufficient time has passed
       const undoFlag = message.flags?.[MODULE_ID]?.undoDamage ?? foundry.utils.getProperty(message, "flags.midi-qol.undoDamage") as StoredUndoEntry[];
       const undoDamageData = recoverUndoListFromFlag(message, undoFlag);
       if (undoDamageData) for (let { actorUuid, oldTempHP, oldHP, oldTempMax, newHP, newTempMax, oldDeathFailures, newDeathFailures, options: calcDamageOptions, updateOptions } of undoDamageData) {
@@ -1819,7 +1753,6 @@ export let processUndoDamageCard = (message: ChatMessage.Implementation, html: H
         const reverseButton = html.querySelector<HTMLButtonElement>(`#reverse-${actorUuid.replaceAll(".", "")}`);
         reverseButton?.children[0].classList.remove("midi-qol-enable-damage-button");
         reverseButton?.children[0].classList.add("midi-qol-disable-damage-button");
-        // Reset multiplier to "="
         const multiplierSelect = html.querySelector<HTMLSelectElement>(`#dmg-multiplier-${actorUuid.replaceAll(".", "")}`);
         if (multiplierSelect) multiplierSelect.value = "calc";
         let actor = fromActorUuid(actorUuid);
@@ -1830,7 +1763,6 @@ export let processUndoDamageCard = (message: ChatMessage.Implementation, html: H
         };
         if (newTempMax! - oldTempMax!) updates["system.attributes.hp.tempmax"] = oldTempMax;
         if (oldDeathFailures !== undefined) updates["system.attributes.death.failure"] = oldDeathFailures;
-        // Handle vitality undo - only if actor still has a vitality item
         const undoItem = undoDamageData.find(d => d.actorUuid === actorUuid);
         const vitalityItem = getVitalityItem(actor);
         let vitalityUpdated = false;
@@ -1840,14 +1772,12 @@ export let processUndoDamageCard = (message: ChatMessage.Implementation, html: H
           vitalityUpdated = true;
         }
         if (actor?.isOwner) {
-          // Set midiVitalityUpdatePending if vitality was updated to prevent double checkWounded calls
+          // midiVitalityUpdatePending: the vitality item's update does the wounded check
           const mergedOptions = foundry.utils.mergeObject(calcDamageOptions ?? {}, updateOptions ?? {}, { inplace: false }) as Record<string, unknown>;
           if (vitalityUpdated) mergedOptions.midiVitalityUpdatePending = true;
           const hookOptions = withDamageOrigin((calcDamageOptions ?? {}) as Record<string, unknown>, true);
           if (await applyStoredHP(actor, newHP - oldHP, updates as Record<string, unknown>, hookOptions, mergedOptions)) {
-            // Update display to show what apply would do (original damage display)
             if (undoItem) updateDamageCardDisplay(html, actorUuid, undoItem, false);
-            // Update HP status for this target (reversed = not applied)
             updateHPStatusHeader(html, actorUuid, false);
             await syncFailedDeathSaves(actor, newDeathFailures, oldDeathFailures);
           }
@@ -1860,7 +1790,6 @@ export let processUndoDamageCard = (message: ChatMessage.Implementation, html: H
   button = html.querySelector<HTMLButtonElement>("#all-apply");
   button?.addEventListener("click", (ev) => {
     (async () => {
-      // TODO: Remove the latter after sufficient time has passed
       const undoFlag = message.flags?.[MODULE_ID]?.undoDamage ?? foundry.utils.getProperty(message, "flags.midi-qol.undoDamage") as StoredUndoEntry[];
       const undoDamageData = recoverUndoListFromFlag(message, undoFlag);
       if (undoDamageData) for (let { actorUuid, newHP, newTempHP, newTempMax, oldHP, oldTempMax, oldDeathFailures, newDeathFailures, options: calcDamageOptions, updateOptions } of undoDamageData) {
@@ -1878,7 +1807,6 @@ export let processUndoDamageCard = (message: ChatMessage.Implementation, html: H
         if (newDeathFailures !== undefined) update["system.attributes.death.failure"] = newDeathFailures;
         // dnd5e's amount is the damage applied: the HP lost going from oldHP to newHP
         const amount = (oldHP ?? 0) - (newHP ?? 0);
-        // Handle vitality apply - only if actor still has a vitality item
         const applyItem = undoDamageData.find(d => d.actorUuid === actorUuid);
         const vitalityItem = getVitalityItem(actor);
         let vitalityUpdated = false;
@@ -1887,14 +1815,12 @@ export let processUndoDamageCard = (message: ChatMessage.Implementation, html: H
           await vitalityItem.update({ "system.uses.spent": applyItem.newVitalitySpent });
           vitalityUpdated = true;
         }
-        // Set midiVitalityUpdatePending if vitality was updated to prevent double checkWounded calls
+        // midiVitalityUpdatePending: the vitality item's update does the wounded check
         const options = foundry.utils.mergeObject(calcDamageOptions ?? {}, updateOptions ?? {}, { inplace: false }) as any;
         // The card's vitality is set here: the vitality overflow handling must not add to it
         if (vitalityUpdated) options.midiVitalityUpdatePending = options.midiVitalityHandled = true;
         if (actor?.isOwner && await applyStoredHP(actor, amount, update as Record<string, unknown>, withDamageOrigin(options as Record<string, unknown>), options)) {
-          // Update display to show what undo would do (undo mode)
           if (applyItem) updateDamageCardDisplay(html, actorUuid, applyItem, true);
-          // Update HP status for this target (applied = true)
           updateHPStatusHeader(html, actorUuid, true);
           await syncFailedDeathSaves(actor, oldDeathFailures, newDeathFailures);
         }
@@ -1903,7 +1829,6 @@ export let processUndoDamageCard = (message: ChatMessage.Implementation, html: H
     })();
   })
 
-  // TODO: Remove the latter after sufficient time has passed
   const undoFlag = message.flags?.[MODULE_ID]?.undoDamage ?? foundry.utils.getProperty(message, "flags.midi-qol.undoDamage") as StoredUndoEntry[];
   const undoDamageData = recoverUndoListFromFlag(message, undoFlag);
   undoDamageData?.forEach((undoEntry) => {
@@ -1919,7 +1844,6 @@ export let processUndoDamageCard = (message: ChatMessage.Implementation, html: H
       const otherButton = html.querySelector<HTMLButtonElement>(`#apply-${actorUuid.replaceAll(".", "")}`);
       otherButton?.children[0].classList.remove("midi-qol-disable-damage-button");
       otherButton?.children[0].classList.add("midi-qol-enable-damage-button");
-      // Reset multiplier to "="
       const multiplierSelect = html.querySelector<HTMLSelectElement>(`#dmg-multiplier-${actorUuid.replaceAll(".", "")}`);
       if (multiplierSelect) multiplierSelect.value = "calc";
       (async () => {
@@ -1934,7 +1858,6 @@ export let processUndoDamageCard = (message: ChatMessage.Implementation, html: H
         };
         if (newTempMax! - oldTempMax!) updates["system.attributes.hp.tempmax"] = oldTempMax;
         if (undoEntry.oldDeathFailures !== undefined) updates["system.attributes.death.failure"] = undoEntry.oldDeathFailures;
-        // Handle vitality undo - only if actor still has a vitality item
         const vitalityItem = getVitalityItem(actor);
         let vitalityUpdated = false;
         if (vitalityItem && oldVitalitySpent !== undefined) {
@@ -1943,14 +1866,12 @@ export let processUndoDamageCard = (message: ChatMessage.Implementation, html: H
           vitalityUpdated = true;
         }
         if (actor?.isOwner) {
-          // Set midiVitalityUpdatePending if vitality was updated to prevent double checkWounded calls
+          // midiVitalityUpdatePending: the vitality item's update does the wounded check
           const options = foundry.utils.mergeObject(calcDamageOptions ?? {}, updateOptions ?? {}, { inplace: false }) as Record<string, unknown>;
           if (vitalityUpdated) options.midiVitalityUpdatePending = true;
           const hookOptions = withDamageOrigin((calcDamageOptions ?? {}) as Record<string, unknown>, true);
           if (await applyStoredHP(actor, amount, updates as Record<string, unknown>, hookOptions, options)) {
-            // Update display to show what apply would do (original damage display)
             updateDamageCardDisplay(html, actorUuid, undoEntry, false);
-            // Update HP status for this target (reversed = not applied)
             updateHPStatusHeader(html, actorUuid, false);
             await syncFailedDeathSaves(actor, undoEntry.newDeathFailures, undoEntry.oldDeathFailures);
           }
@@ -1959,7 +1880,6 @@ export let processUndoDamageCard = (message: ChatMessage.Implementation, html: H
       })();
     });
 
-    // Default action of button is to do midi damage
     button = html.querySelector<HTMLButtonElement>(`#apply-${actorUuid.replaceAll(".", "")}`);
     button?.addEventListener("click", (ev) => {
       (ev.currentTarget as HTMLElement)?.children[0].classList.add("midi-qol-disable-damage-button");
@@ -1974,8 +1894,7 @@ export let processUndoDamageCard = (message: ChatMessage.Implementation, html: H
       (async () => {
         let actor = fromActorUuid(actorUuid);
         if (multiplierString === "calc") {
-          // For "=" case, directly apply the stored HP values (like reverse does with old values).
-          // dnd5e's amount is the damage applied: the HP lost going from oldHP to newHP
+          // "=": the stored HP values, as reverse applies the old ones. dnd5e's amount is the damage applied: the HP lost going from oldHP to newHP
           const amount = (oldHP ?? 0) - (newHP ?? 0);
           const updates: Actor.UpdateData = {
             //@ts-expect-error no dnd5e-types
@@ -1984,7 +1903,6 @@ export let processUndoDamageCard = (message: ChatMessage.Implementation, html: H
           };
           if (newTempMax! - oldTempMax!) updates["system.attributes.hp.tempmax"] = newTempMax;
           if (newDeathFailures !== undefined) updates["system.attributes.death.failure"] = newDeathFailures;
-          // Handle vitalityItem apply - only if actor still has a vitality item
           const vitalityItem = getVitalityItem(actor);
           let vitalityUpdated = false;
           if (vitalityItem && newVitalitySpent !== undefined) {
@@ -1992,33 +1910,26 @@ export let processUndoDamageCard = (message: ChatMessage.Implementation, html: H
             await vitalityItem.update({ "system.uses.spent": newVitalitySpent });
             vitalityUpdated = true;
           }
-          // Set midiVitalityUpdatePending if vitality was updated to prevent double checkWounded calls
+          // midiVitalityUpdatePending: the vitality item's update does the wounded check
           const options = foundry.utils.mergeObject(calcDamageOptions ?? {}, updateOptions ?? {}, { inplace: false }) as any;
           // The card's vitality is set here: the vitality overflow handling must not add to it
           if (vitalityUpdated) options.midiVitalityUpdatePending = options.midiVitalityHandled = true;
           if (actor?.isOwner && await applyStoredHP(actor, amount, updates as Record<string, unknown>, withDamageOrigin(options as Record<string, unknown>), options)) {
-            // Update display to show what undo would do (undo mode)
-            updateDamageCardDisplay(html, actorUuid, undoEntry, true);
-            // Update HP status for this target (applied = true)
-            updateHPStatusHeader(html, actorUuid, true);
+              updateDamageCardDisplay(html, actorUuid, undoEntry, true);
+              updateHPStatusHeader(html, actorUuid, true);
             await syncFailedDeathSaves(actor, oldDeathFailures, newDeathFailures);
           }
         } else {
-          // For other multipliers, use applyDamage with the new multiplier
-          // Calculate what vitality will be after applying the multiplied damage
           const applyOptions: DamageApplicationOptions = withMultiplier(mults[multiplierString ?? "x1"] ?? 1);
 
-          // Get current HP before applying
           // @ts-expect-error no dnd5e types
           const preApplyHP = actor?.system.attributes.hp.value ?? 0;
           // @ts-expect-error no dnd5e types
           const preApplyTempHP = actor?.system.attributes.hp.temp ?? 0;
 
-          // Separate vitality and maximum from HP damage
-          // Filter out vitality and maximum from damageDetail for HP application
+          // Vitality and maximum damage are applied separately from HP
           const hpDamageDetail = rawDamageDetail?.filter(d => d.type !== "vitality" && d.type !== "maximum") ?? [];
 
-          // Calculate the multiplied HP damage (excluding vitality)
           const calculatedDamages: DamageDescription[] = foundry.utils.deepClone(actor?.calculateDamage(hpDamageDetail, applyOptions) || []);
           let totalMultipliedHpDamage = 0;
           for (const dmg of calculatedDamages) {
@@ -2028,7 +1939,6 @@ export let processUndoDamageCard = (message: ChatMessage.Implementation, html: H
           }
           totalMultipliedHpDamage = Math.trunc(totalMultipliedHpDamage);
 
-          // Calculate multiplied direct vitality and maximum damage separately
           const multiplier = mults[multiplierString ?? "x1"] ?? 1;
           let multipliedVitalityDamage = 0;
           let multipliedTempMaxDamage = 0;
@@ -2042,7 +1952,6 @@ export let processUndoDamageCard = (message: ChatMessage.Implementation, html: H
           multipliedVitalityDamage = Math.trunc(multipliedVitalityDamage);
           multipliedTempMaxDamage = Math.trunc(multipliedTempMaxDamage);
 
-          // Calculate vitality changes
           const vitalityItem = getVitalityItem(actor);
           // @ts-expect-error uses exists on items with uses
           const currentSpent = vitalityItem?.system.uses?.spent ?? 0;
@@ -2051,14 +1960,13 @@ export let processUndoDamageCard = (message: ChatMessage.Implementation, html: H
           let newSpent = currentSpent;
 
           if (vitalityItem) {
-            // First apply direct vitality damage (positive = damage, negative = healing)
+            // Direct vitality damage first (negative heals), then the HP overflow
             if (multipliedVitalityDamage > 0) {
               newSpent = Math.min(maxUses, currentSpent + multipliedVitalityDamage);
             } else if (multipliedVitalityDamage < 0) {
               newSpent = Math.max(0, currentSpent + multipliedVitalityDamage);
             }
 
-            // Then calculate overflow from HP damage
             if (totalMultipliedHpDamage > 0) {
               const tempAbsorbed = Math.min(preApplyTempHP, totalMultipliedHpDamage);
               const hpAbsorbed = Math.min(preApplyHP, totalMultipliedHpDamage - tempAbsorbed);
@@ -2067,22 +1975,20 @@ export let processUndoDamageCard = (message: ChatMessage.Implementation, html: H
                 newSpent = Math.min(maxUses, newSpent + overflowDamage);
               }
             } else if (totalMultipliedHpDamage < 0) {
-              // Healing case - restore vitality first, then HP
+              // Healing restores vitality first, then HP
               const healingAmount = Math.abs(totalMultipliedHpDamage);
-              const vitalityMissing = newSpent; // newSpent is how much vitality is missing after direct vitality damage
+              const vitalityMissing = newSpent;
               const vitalityRestored = Math.min(vitalityMissing, healingAmount);
 
               if (vitalityRestored > 0) {
                 newSpent = newSpent - vitalityRestored;
 
-                // Adjust the multiplier to reduce healing applied to HP
+                // The multiplier scaled down to the healing left for HP
                 const remainingHealing = healingAmount - vitalityRestored;
                 if (remainingHealing > 0) {
-                  // Scale down the multiplier proportionally
                   const scaleFactor = remainingHealing / healingAmount;
                   applyOptions.multiplier = (applyOptions.multiplier ?? 1) * scaleFactor;
                 } else {
-                  // All healing went to vitality, no HP healing needed
                   applyOptions.multiplier = 0;
                 }
               }
@@ -2097,7 +2003,7 @@ export let processUndoDamageCard = (message: ChatMessage.Implementation, html: H
           }) : undefined;
 
           if (!actor) return;
-          // Apply HP damage (excluding vitality) with flag to prevent hook from also updating vitality
+          // Vitality is updated here, not by the damage hook
           applyOptions.midiVitalityHandled = true;
           const vitalityChanges = !!vitalityItem && newSpent !== currentSpent;
           // One update: the death save failures and the max HP reduction (from the stored value, as dnd5e) with the HP
@@ -2124,15 +2030,13 @@ export let processUndoDamageCard = (message: ChatMessage.Implementation, html: H
             await vitalityItem.update({ "system.uses.spent": newSpent });
           }
 
-          // Update display to show what undo would do (undo mode)
           updateDamageCardDisplay(html, actorUuid, undoEntry, true);
-          // Update HP status for this target (applied = true)
           updateHPStatusHeader(html, actorUuid, true);
         }
       })();
     });
 
-    // Add change listener to multiplier dropdown to preview damage
+    // A multiplier change previews the damage
     const displayUuidForSelect = actorUuid.replaceAll(".", "");
     const multiplierSelect = html.querySelector<HTMLSelectElement>(`#dmg-multiplier-${displayUuidForSelect}`);
     multiplierSelect?.addEventListener("change", async (ev) => {
@@ -2143,7 +2047,6 @@ export let processUndoDamageCard = (message: ChatMessage.Implementation, html: H
       const mults: Record<string, number> = { "-1": -1, "x1": 1, "x0.25": 0.25, "x0.5": 0.5, "x2": 2 };
       const displayUuid = actorUuid.replaceAll(".", "");
 
-      // Get current actor HP values
       // @ts-expect-error no dnd5e types
       const currentHP = actor.system.attributes.hp.value ?? 0;
       // @ts-expect-error no dnd5e types
@@ -2151,12 +2054,11 @@ export let processUndoDamageCard = (message: ChatMessage.Implementation, html: H
       // @ts-expect-error no dnd5e types
       const maxHP = actor.system.attributes.hp.max ?? 0;
 
-      // "=" is what was applied (a card before 14.7.0 kept only the raw damage); another multiplier recalculates as Apply will
+      // "=" is what was applied (an older card kept only the raw damage); another multiplier recalculates as Apply will
       const calculatedDamages: DamageDescription[] = multiplierString === "calc" && !undoEntry.damageMods ? undoEntry.calculatedDamages
         : foundry.utils.deepClone(actor.calculateDamage(rawDamageDetail, multiplierString === "calc" ? copyDamageOptions(calcDamageOptions) : withMultiplier(mults[multiplierString ?? "x1"] ?? 1)) || []);
 
-      // Sum up the damage values and truncate towards 0 (matching how damage is actually applied)
-      // Exclude vitality and maximum from HP total - they're shown separately
+      // Truncated towards 0, as damage is applied; vitality and maximum are shown separately
       let totalDamage = 0;
       let tempHpDamage = 0;
       let multipliedVitalityDamage = 0;
@@ -2172,30 +2074,24 @@ export let processUndoDamageCard = (message: ChatMessage.Implementation, html: H
           totalDamage += dmg.value;
         }
       }
-      // Truncate towards 0 to match actual damage application
       totalDamage = Math.trunc(totalDamage);
       tempHpDamage = Math.trunc(tempHpDamage);
       multipliedVitalityDamage = Math.trunc(multipliedVitalityDamage);
       multipliedTempMaxDamage = Math.trunc(multipliedTempMaxDamage);
 
-      // Calculate new HP/temp HP values
       let newTempHP = currentTempHP;
       let newHP = currentHP;
       const isHealing = totalDamage < 0;
 
       if (tempHpDamage > 0) {
-        // Gaining temp HP - take the higher value
         newTempHP = Math.max(currentTempHP, tempHpDamage);
       }
 
       if (isHealing) {
-        // Healing - first restore vitality, then HP
-        // Note: totalDamage is negative for healing, so we use Math.abs
         let healingRemaining = Math.abs(totalDamage);
-        // Vitality restoration is handled below in the vitality display section
+        // Vitality is restored first: the vitality display below corrects newHP
         newHP = Math.min(maxHP, currentHP + healingRemaining);
       } else {
-        // Damage - first absorb with temp HP, then HP
         let remainingDamage = totalDamage;
         if (currentTempHP > 0 && remainingDamage > 0) {
           const tempAbsorbed = Math.min(currentTempHP, remainingDamage);
@@ -2205,20 +2101,17 @@ export let processUndoDamageCard = (message: ChatMessage.Implementation, html: H
         newHP = Math.max(0, currentHP - remainingDamage);
       }
 
-      // Update display elements
       const totalSpan = html.querySelector<HTMLSpanElement>(`#dmg-total-${displayUuid}`);
       const tempSpan = html.querySelector<HTMLSpanElement>(`#dmg-temp-${displayUuid}`);
       const hpSpan = html.querySelector<HTMLSpanElement>(`#dmg-hp-${displayUuid}`);
       const noChangeSpan = html.querySelector<HTMLSpanElement>(`#dmg-nochange-${displayUuid}`);
       const tempMaxSpan = html.querySelector<HTMLSpanElement>(`#dmg-tempmax-${displayUuid}`);
 
-      // Get current tempmax
       // @ts-expect-error no dnd5e types
       const currentTempMax = actor.system.attributes.hp.tempmax ?? 0;
       const newTempMax = currentTempMax - multipliedTempMaxDamage;
       const tempMaxChanged = multipliedTempMaxDamage !== 0;
 
-      // Get vitality info early to calculate max absorbable damage
       const vitalityItem = getVitalityItem(actor);
       let currentVitality = 0;
       if (vitalityItem) {
@@ -2229,31 +2122,28 @@ export let processUndoDamageCard = (message: ChatMessage.Implementation, html: H
         currentVitality = maxUses - currentSpent;
       }
 
-      // Cap damage display at max absorbable (HP + tempHP + vitality)
+      // Shown at most what HP, temp HP and vitality can absorb
       const maxAbsorbable = currentTempHP + currentHP + currentVitality;
       const cappedDamage = isHealing ? Math.abs(totalDamage) : Math.min(Math.abs(totalDamage), maxAbsorbable);
       const absTotalDamage = Math.trunc(cappedDamage);
 
       const hpChanged = newHP !== currentHP;
       const tempHpChanged = newTempHP !== currentTempHP;
-      // Always show total damage if there's damage to apply (even if HP is already at 0 and damage goes to vitality)
+      // The total shows even at 0 HP (the damage goes to vitality)
       const hasDamageToApply = absTotalDamage > 0;
       const noChange = !hpChanged && !tempHpChanged && !hasDamageToApply && !tempMaxChanged;
 
-      // Update total damage display - show if there's any damage to apply
       if (totalSpan) {
         totalSpan.classList.toggle("midi-qol-dmg-hidden", !hasDamageToApply);
         totalSpan.classList.toggle("midi-qol-dmg-healing", isHealing);
-        // Write the children, never the parent: setting textContent here would discard
-        // .dmg-total-sign/.dmg-total-value, and updateDamageCardDisplay only writes them if present,
-        // so every later refresh would silently skip the total and leave this preview frozen.
+        // The children, never the parent's textContent: that would discard .dmg-total-sign/.dmg-total-value, which
+        // updateDamageCardDisplay writes only if present, freezing the total.
         const signSpan = totalSpan.querySelector<HTMLSpanElement>(".dmg-total-sign");
         if (signSpan) signSpan.textContent = isHealing ? "+" : "-";
         const valueSpan = totalSpan.querySelector<HTMLSpanElement>(".dmg-total-value");
         if (valueSpan) valueSpan.textContent = String(absTotalDamage);
       }
 
-      // Update temp HP display
       if (tempSpan) {
         tempSpan.classList.toggle("midi-qol-dmg-hidden", !tempHpChanged);
         tempSpan.classList.toggle("midi-qol-dmg-healing", newTempHP > currentTempHP);
@@ -2263,7 +2153,6 @@ export let processUndoDamageCard = (message: ChatMessage.Implementation, html: H
         if (tempNew) tempNew.textContent = String(Math.trunc(newTempHP));
       }
 
-      // Update HP display
       if (hpSpan) {
         hpSpan.classList.toggle("midi-qol-dmg-hidden", !hpChanged);
         hpSpan.classList.toggle("midi-qol-dmg-healing", isHealing);
@@ -2273,7 +2162,6 @@ export let processUndoDamageCard = (message: ChatMessage.Implementation, html: H
         if (hpNew) hpNew.textContent = String(Math.trunc(newHP));
       }
 
-      // Update tempMax (max HP reduction) display
       if (tempMaxSpan) {
         tempMaxSpan.classList.toggle("midi-qol-dmg-hidden", !tempMaxChanged);
         const tmOld = tempMaxSpan.querySelector<HTMLSpanElement>(".dmg-tempmax-old");
@@ -2282,12 +2170,10 @@ export let processUndoDamageCard = (message: ChatMessage.Implementation, html: H
         if (tmNew) tmNew.textContent = String(Math.trunc(newTempMax));
       }
 
-      // Update no change display
       if (noChangeSpan) {
         noChangeSpan.classList.toggle("midi-qol-dmg-hidden", !noChange);
       }
 
-      // Update vitality display if actor has vitality
       const vitalitySpan = html.querySelector<HTMLSpanElement>(`#dmg-vitality-${displayUuid}`);
       const directVitalitySpan = html.querySelector<HTMLSpanElement>(`#dmg-vit-direct-${displayUuid}`);
       // @ts-expect-error uses exists on items with uses
@@ -2295,7 +2181,7 @@ export let processUndoDamageCard = (message: ChatMessage.Implementation, html: H
       if (vitalityItem) {
         let newVitality = currentVitality;
 
-        // Apply direct vitality damage first (positive = damage, negative = healing)
+        // Direct vitality damage first (negative heals)
         if (multipliedVitalityDamage > 0) {
           newVitality = Math.max(0, currentVitality - multipliedVitalityDamage);
         } else if (multipliedVitalityDamage < 0) {
@@ -2303,16 +2189,15 @@ export let processUndoDamageCard = (message: ChatMessage.Implementation, html: H
         }
 
         if (isHealing) {
-          // Healing - first restore vitality, then HP
+          // Healing restores vitality first, then HP
           const healingAmount = Math.abs(totalDamage);
           const vitalityMissing = maxVitality - newVitality;
           const vitalityRestored = Math.min(vitalityMissing, healingAmount);
           newVitality = newVitality + vitalityRestored;
-          // Recalculate newHP with remaining healing after vitality restoration
           const remainingHealing = healingAmount - vitalityRestored;
           newHP = Math.min(maxHP, currentHP + remainingHealing);
         } else if (newHP <= 0 && totalDamage > 0) {
-          // Damage - calculate overflow to vitality (only if HP reaches 0)
+          // Overflow past 0 HP to vitality
           const tempAbsorbed = Math.min(currentTempHP, totalDamage);
           const hpAbsorbed = Math.min(currentHP, totalDamage - tempAbsorbed);
           const overflowDamage = totalDamage - tempAbsorbed - hpAbsorbed;
@@ -2324,7 +2209,6 @@ export let processUndoDamageCard = (message: ChatMessage.Implementation, html: H
         const vitalityChanged = newVitality !== currentVitality;
         const vitalityIncrease = newVitality > currentVitality;
 
-        // Update direct vitality damage display (shows multiplied vitality damage)
         if (directVitalitySpan) {
           const hasDirectVitality = multipliedVitalityDamage !== 0;
           const directVitalityIsHealing = multipliedVitalityDamage < 0;
@@ -2336,7 +2220,6 @@ export let processUndoDamageCard = (message: ChatMessage.Implementation, html: H
           if (valueSpan) valueSpan.textContent = String(Math.abs(multipliedVitalityDamage));
         }
 
-        // Update vitality transition display (old → new)
         if (vitalitySpan) {
           vitalitySpan.classList.toggle("midi-qol-dmg-hidden", !vitalityChanged);
           vitalitySpan.classList.toggle("midi-qol-dmg-healing", vitalityIncrease);
@@ -2347,7 +2230,7 @@ export let processUndoDamageCard = (message: ChatMessage.Implementation, html: H
           if (vitNew) vitNew.textContent = String(Math.trunc(newVitality));
         }
 
-        // Update HP display with corrected value after vitality restoration
+        // HP after the vitality restored
         if (isHealing && hpSpan) {
           const hpNew = hpSpan.querySelector<HTMLSpanElement>(".dmg-hp-new");
           if (hpNew) hpNew.textContent = String(Math.trunc(newHP));
@@ -2355,22 +2238,19 @@ export let processUndoDamageCard = (message: ChatMessage.Implementation, html: H
           hpSpan.classList.toggle("midi-qol-dmg-hidden", !hpChangedAfterVitality);
         }
       } else {
-        // No vitality item - hide the displays
         if (vitalitySpan) vitalitySpan.classList.add("midi-qol-dmg-hidden");
         if (directVitalitySpan) directVitalitySpan.classList.add("midi-qol-dmg-hidden");
       }
     });
 
-    // Add token image click to select token and right-click to open actor sheet
+    // A token image: click selects and pans to the token, right-click opens the actor sheet
     const allTokenImgs = html.querySelectorAll<HTMLImageElement>(`img.midi-qol-target-name`);
     allTokenImgs.forEach((img) => {
-      // Get the parent container and check if it has our displayUuid elements
       const parent = img.closest(".midi-qol-tooltip");
       if (!parent) return;
       const hasOurElements = parent.querySelector(`#dmg-total-${actorUuid.replaceAll(".", "")}`);
       if (!hasOurElements) return;
 
-      // Single click to select token and pan to it
       img.addEventListener("click", (ev) => {
         ev.preventDefault();
         ev.stopImmediatePropagation();
@@ -2378,13 +2258,11 @@ export let processUndoDamageCard = (message: ChatMessage.Implementation, html: H
         const token = canvas.tokens?.get(tokenId);
         if (token) {
           token.control({ releaseOthers: !ev.shiftKey });
-          // Pan to the token center
           const center = token.center;
           canvas.animatePan({ x: center.x, y: center.y });
         }
       }, { capture: true });
 
-      // Right-click to open actor sheet
       img.addEventListener("contextmenu", (ev) => {
         ev.preventDefault();
         ev.stopImmediatePropagation();
@@ -2479,14 +2357,11 @@ async function _teleportToken(data: { tokenUuid: string, destination: TeleportTo
   }
   const sameScene = !dest.sceneUuid || destScene.id === originScene.id;
   if (sameScene) {
-    // Same-scene teleport: delegate to _moveToken with teleport: true
     await _moveToken({ tokenUuid: data.tokenUuid, newCenter: { x: dest.x, y: dest.y, elevation: dest.elevation }, options: { teleport: true } });
     return;
   }
-  // Cross-scene teleport following Foundry's TeleportTokenRegionBehaviorType._teleportToken pattern.
-  // Foundry's teleport API is region-based (requires a RegionDocument destination, not coordinates),
-  // so we reimplement the steps here. Review on Foundry version upgrades:
-  // see foundryv13/resources/app/client-esm/data/region-behaviors/teleport-token.mjs
+  // Cross-scene: the steps of Foundry's TeleportTokenRegionBehaviorType._teleportToken, whose API needs a destination
+  // region, not coordinates. Review on Foundry upgrades (client-esm/data/region-behaviors/teleport-token.mjs).
   const targetToken = originToken.object;
   const snappedCenter = canvas.grid.getSnappedPoint({ x: dest.x, y: dest.y }, { mode: CONST.GRID_SNAPPING_MODES.CENTER });
   const topLeft = { x: snappedCenter.x - targetToken.w / 2, y: snappedCenter.y - targetToken.h / 2 };
@@ -2499,7 +2374,6 @@ async function _teleportToken(data: { tokenUuid: string, destination: TeleportTo
     repointCopiedDependentsSource(tokenData.delta, `${destScene.uuid}.Token.${tokenData._id}.Actor.${tokenData.actorId}`,
       path => !!actorEmbeddedByPath(originToken.actor, path));
   }
-  // Create token on destination scene
   const newToken = await TokenDocument.implementation.create(tokenData, { parent: destScene, keepId: true });
   if (!newToken) {
     const message = `teleportToken | failed to create token on destination scene: ${destScene.uuid}`;
@@ -2507,7 +2381,6 @@ async function _teleportToken(data: { tokenUuid: string, destination: TeleportTo
     TroubleShooter.recordError(new Error("teleportToken failed"), message);
     return;
   }
-  // Migrate combatants
   for (const combat of game.combats ?? []) {
     const toUpdate: { _id: string, sceneId: string, tokenId: string }[] = [];
     for (const combatant of combat.combatants) {
@@ -2517,7 +2390,6 @@ async function _teleportToken(data: { tokenUuid: string, destination: TeleportTo
     }
     if (toUpdate.length) await combat.updateEmbeddedDocuments("Combatant", toUpdate);
   }
-  // Delete origin token
   await originToken.delete();
   // Pull the owning user to the destination scene
   const ownerUser = game.users?.find(u => u.active && !u.isGM && u.character?.id === originToken.actorId);
@@ -2572,7 +2444,7 @@ export interface SerializedDamageListEntry extends Omit<DamageListEntry, "option
   options: SerializedDamageOptions;
 }
 
-/** Cards before 14.7.0: midi's names for the record, per-category copies, and damageDetail the raw list */
+/** Older cards: midi's names for the record, per-category copies, and damageDetail the raw list */
 interface LegacySerializedDamageListEntry extends Omit<SerializedDamageListEntry, "calculatedDamages" | "damages" | "options"> {
   damageDetail: DamageDescriptionObject[];
   rawDamageDetail?: DamageDescriptionObject[];
@@ -2580,30 +2452,23 @@ interface LegacySerializedDamageListEntry extends Omit<SerializedDamageListEntry
   damageDetails?: Record<string, DamageDescriptionObject[]>;
 }
 /**
- * The members of a damage-list entry that survive onto `flags.midi-qol.undoDamage`.
- *
- * Single source of truth for both the runtime projection and the types derived from it, so reaching
- * for a member not listed here is a compile error rather than an `undefined` at runtime. Narrower
- * than the socket payload, which feeds createReverseDamageCard and needs the lot.
- *
- * To store another field: add it here. Nothing else needs to change.
+ * The members of a damage-list entry stored on `flags.midi-qol.undoDamage` (narrower than the socket payload), for
+ * both the projection and its types: a member not listed is a compile error. To store another field, add it here.
  */
 const PERSISTED_UNDO_FIELDS = ["actorUuid", "targetUuid", "wasHit",
   "oldHP", "newHP", "oldTempHP", "newTempHP", "oldTempMax", "newTempMax",
   "oldVitality", "newVitality", "oldVitalitySpent", "newVitalitySpent",
   "oldDeathFailures", "newDeathFailures", "hpDamage"] as const;
 
-/** `flags.midi-qol.damageRecord`, written on damage cards from 14.7.0 for a later format change; not read (an entry's format is detected per entry) */
+/** `flags.midi-qol.damageRecord`, written on damage cards for a later format change; not read (each entry's format is detected) */
 export const DAMAGE_RECORD_VERSION = 3;
 
 /** Members carried verbatim; those below need their encoding changed and are handled explicitly. */
 type PersistedUndoFields = Pick<DamageListEntry, typeof PERSISTED_UNDO_FIELDS[number]>;
 
 /**
- * What the card needs beyond the damage entries themselves, so it can be rendered from data.
- *
- * The decisions taken when the damage was applied; everything else is derived or looked up live.
- * Storing them stops a later settings change silently restyling an old card.
+ * The decisions taken when the damage was applied, which the card needs beyond its entries to be drawn from data.
+ * Stored, so a later settings change doesn't restyle an old card.
  */
 export interface DamageCardOptions {
   /** Players are shown the card, through the player view */
@@ -2626,7 +2491,7 @@ export interface PersistedUndoEntry extends PersistedUndoFields {
   updateOptions: any;
 }
 
-/** An entry on a card before 14.7.0: the raw list, with the tooltip's labels and totals beside it */
+/** An entry on an older card: the raw list, with the tooltip's labels and totals beside it */
 interface LegacyPersistedUndoEntry extends Omit<PersistedUndoEntry, "calculatedDamages" | "rawIndex" | "options"> {
   damageDetail: DamageDescriptionObject[];
   rawDamageDetail?: DamageDescriptionObject[];
@@ -2644,36 +2509,26 @@ export type RecoveredUndoEntry = Omit<PersistedUndoEntry, "calculatedDamages" | 
   calculatedDamages: DamageDescription[];
   damages: DamageDescription[];
   options: DamageListEntry["options"];
-  /** Cards before 14.7.0 */
+  /** Older cards */
   damageMods?: DamageModDisplay[];
   totalDamage: number;
   rawTotalDamage: number;
 };
 
-/**
- * Members of `options.midi` that are outputs rather than inputs — midi's own
- * dnd5e.preApplyDamage handler rewrites them on every replay, so a stored copy is never read.
- */
+/** `options.midi` outputs: midi's dnd5e.preApplyDamage handler rewrites them on every replay, so they aren't stored. */
 const RECOMPUTED_MIDI_OPTIONS = ["updates", "amount"];
 
-/**
- * Members of `options.midi` that repeat something already on the message. Dropped on the
- * way out and put back by recoverUndoListFromFlag, so the replay hooks see them unchanged.
- */
+/** `options.midi` members the message already has: not stored, put back by recoverUndoListFromFlag. */
 const DUPLICATED_MIDI_OPTIONS = ["targetUuid", "sourceActorUuid"];
 
 /**
- * `options` scopes midi persists. Other modules add their own (RPG Damage Numbers writes
- * `RPGDN`); those are display state for a card that has already been rendered, so they are not
- * stored. midi's own keys plus dnd5e's DamageApplicationOptions.
+ * The `options` scopes stored: midi's and dnd5e's DamageApplicationOptions. Other modules' (RPG Damage Numbers'
+ * `RPGDN`) are display state for a card already drawn.
  */
 const PERSISTED_DAMAGE_OPTIONS = ["midi", "ignore", "downgrade", "invertHealing", "multiplier",
   "midiIgnoreComputed", "ignoreTarget"];
 
-/**
- * Serialise for storage on the chat message. Runs the socket serialiser then drops what the flag
- * does not need, so this decides only WHICH members survive, never how any of them is encoded.
- */
+/** For storage on the card: the socket serialiser's output, less what the flag doesn't need (never re-encoded). */
 export function prepareDamageListForFlag(damageList: DamageListEntry[]): { undoDamage: PersistedUndoEntry[], rawDamage: DamageDescriptionObject[][] } {
   const rawDamage: DamageDescriptionObject[][] = [];
   const rawKeys: string[] = [];
@@ -2740,18 +2595,16 @@ export async function buildDamageCardContext(
   return templateData;
 }
 
-/**
- * Recover a stored entry, sharing every decoding rule with the socket path. Accepts the full socket
- * shape too, so messages written before the payload was pruned keep working.
- *
- * Puts back the DUPLICATED_MIDI_OPTIONS the flag does not carry - midi's own dnd5e.preApplyDamage
- * handler reads `midi.sourceActorUuid`. Only fills what is absent, so older entries keep theirs.
- */
 /** A use's damage as applied: the entries of its damage cards (shown or hidden), found from its usage card */
 export function useDamageList(useCardId: string): RecoveredUndoEntry[] {
   return messagesFrom(useCardId, DAMAGE_MESSAGE_TYPE).flatMap(message => recoverUndoListFromFlag(message, message.flags?.[MODULE_ID]?.undoDamage ?? []));
 }
 
+/**
+ * Recovers stored entries with the socket path's decoding; older messages' full socket shape works too. Puts back the
+ * DUPLICATED_MIDI_OPTIONS the flag doesn't carry (midi's dnd5e.preApplyDamage handler reads `midi.sourceActorUuid`),
+ * only where absent.
+ */
 function recoverUndoListFromFlag(message: ChatMessage.Implementation,
   damageList: StoredUndoEntry[]): RecoveredUndoEntry[] {
   const flags = message?.flags?.[MODULE_ID];
@@ -2766,7 +2619,7 @@ function recoverUndoListFromFlag(message: ChatMessage.Implementation,
       // No raw list on this card: the recovery falls back to the calculated damage
       serialized = { ...persisted, damages: rawDamage[rawIndex ?? 0] } as SerializedDamageListEntry;
     } else {
-      // Before 14.7.0 the stored damageDetail was the raw list
+      // An older card: its damageDetail is the raw list
       const { damageDetail, rawDamageDetail, calcDamageOptions, damageDetails: _copies, ...legacy } = stored as LegacySerializedDamageListEntry;
       serialized = { ...legacy, calculatedDamages: damageDetail, damages: rawDamageDetail ?? damageDetail, options: calcDamageOptions } as SerializedDamageListEntry;
     }
@@ -2853,9 +2706,6 @@ function recoverDamageDetailFromJSON(damageDetail?: DamageDescriptionObject[]): 
   return (damageDetail ?? []).map(d => ({ ...d, properties: new Set(d.properties) }));
 }
 
-/* ---------------------------------------- */
-/*  Region Behavior Socket Handlers         */
-/* ---------------------------------------- */
 
 async function _midiRegionTriggerActivity(data: {
   activityUuid: string;
@@ -2879,15 +2729,11 @@ async function _advanceCombatRound(this: { socketdata?: { userId?: string } }, d
   return combat.update(data.changed, data.options);
 }
 
-// RegionDocument.update and embedded RegionBehavior creation both require GM-level scene
-// write permission, which players don't have. Batched here so a player-cast region spell
-// (e.g. Spirit Guardians) configures its proxied region in a single socket round-trip.
-// Use the writeRegion() helper in MidiActivityMixin — it skips the socket entirely when
-// the caller already has permission (e.g. GM cast).
-//
-// Race: the region was just created on the caller's client; the create broadcast to this
-// client may arrive after the socketlib message. Foundry socket events are in-order per
-// connection, so the create will arrive — poll briefly until it does.
+// Updating a region and creating its behaviours need scene write permission players lack: one round trip for a
+// player-cast region spell (Spirit Guardians). Called through MidiActivityMixin's writeRegion(), which skips the socket
+// for a caller with permission.
+// The region was just created on the caller's client, and its create broadcast may arrive after this message (socket
+// events are in order per connection, so it will): poll briefly.
 async function _setupRegion(data: { regionUuid: string; update?: any; behaviors?: any[] }) {
   let regionDoc = fromUuidSync(data.regionUuid) as RegionDocument.Implementation | null;
   const deadline = Date.now() + 2000;

@@ -6,7 +6,7 @@ import { i18nFormat } from "../../midi-qol.js";
 import { setStepRun } from "../steps/steps.js";
 import { Workflow, workflowStepHost, type WorkflowState } from "../Workflow.js";
 
-/** midi's steps (M5): abort and cancel. Moved from Workflow's WorkflowState_<name> methods; `this` is `workflow`. */
+/** midi's steps: abort and cancel. */
 export function registerAbortSteps(): void {
   setStepRun("midi-qol.Abort", async ({ workflow }: { workflow: Workflow }): Promise<WorkflowState> => {
     workflow.aborted = true;
@@ -29,7 +29,6 @@ export function registerAbortSteps(): void {
   });
 
   setStepRun("midi-qol.Cancel", async ({ workflow }: { workflow: Workflow }): Promise<WorkflowState> => {
-    // cancel will undo the workflow if it exists
     if (configSettings.undoWorkflow) await unTimedExecuteAsGM("undoTillWorkflow", workflow.uuid, true, true);
     return "midi-qol.Abort"
   });

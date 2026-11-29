@@ -6,19 +6,15 @@ import { redrawInside } from "../../lib/insideLook.js";
 import { besideSpots, freeSpot, insideSpot, ringSpots, spaceCentres, type Rect, type Spot } from "../../lib/carryGeometry.js";
 
 /*
- * A creature inside another (swallowed, engulfed). Plan: ~/Documents/midi-next-region-barriers-plan-2026-11-25.md,
- * part 2, stage 1.
- *
- * Being inside is an effect: one flagged `flags.midi-qol.inside` on the victim (or whose item's rule says so: an
- * overlay's effect of that name, the book's Swallow), whose origin is the swallower's item.
- * While it lasts the victim's token sits centred in the swallower's space and goes where it goes; when the last such
- * effect from that swallower ends, the victim is put on the nearest free space beside it. Nothing else is recorded,
- * so it survives a reload, and identical unlinked monsters are told apart by the token in the origin.
- *  - placed inside when the effect is created, and beside when it goes: the active GM (createActiveEffect /
- *    deleteActiveEffect);
- *  - the swallower's own move takes those inside along in the same move as a grappler's drag (grapple.ts, at no cost);
- *  - any other move of it (forced, a teleport) is followed afterwards (moveToken, on the mover's client).
- *  - while inside it has the Swallowed status (Engulfed, from an engulf item), the GM's; lib/insideLook.ts draws it.
+ * A creature inside another (swallowed, engulfed). Being inside is an effect on the victim flagged
+ * `flags.midi-qol.inside` (or whose item's rule says so), whose origin is the swallower's item. While it lasts the
+ * victim sits centred in the swallower's space and follows it; when the last such effect ends, the victim goes to the
+ * nearest free space beside it. Nothing else is recorded, so it survives a reload; identical unlinked monsters are told
+ * apart by the token in the origin.
+ *  - placed inside/beside by the active GM on effect create/delete;
+ *  - the swallower's own move carries them in the same move (grapple.ts, at no cost); any other move is followed
+ *    afterwards (moveToken, on the mover's client);
+ *  - the victim has the Swallowed (or Engulfed) status meanwhile.
  * `{ move: { place: "inside" | "beside", from? } }` (movementEvents.ts) places a token the same way without the flag.
  */
 
@@ -188,7 +184,6 @@ async function onEffectDeleted(effect: Effect) {
   // Still inside by another effect of the same creature (its bite and its swallow)
   if (carrier && insideWhom(victim) === carrier) return;
   if (carrier && seated(victim, carrier)) await placeBeside(victim, carrier);
-  // Inside no one now: the status goes
   if (!insideWhom(victim) && victim.actor?.statuses.has(insideStatus(effect))) await toggleStatus(victim.actor, insideStatus(effect), { active: false });
 }
 

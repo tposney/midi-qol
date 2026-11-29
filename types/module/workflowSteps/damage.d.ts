@@ -1,2 +1,2 @@
-/** midi's steps (M5): the damage calculation. Moved from Workflow's WorkflowState_<name> methods; `this` is `workflow`. */
+/** midi's steps: the damage calculation. */
 export declare function registerDamageSteps(): void;

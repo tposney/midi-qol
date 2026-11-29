@@ -32,11 +32,8 @@ function animationChoices(): Record<string, string> {
 }
 
 /**
- * A custom RegionBehaviorType that manages an AmbientLight (or a darkness source) at the region center.
- * Creates a light when the region is viewed, repositions it when the region boundary changes,
- * and deletes it when the region is unviewed or deleted.
- *
- * Registration: CONFIG.RegionBehavior.dataModels["midi-qol.regionLight"]
+ * `midi-qol.regionLight`: an AmbientLight (or darkness source) in the region while it is viewed, moved with the
+ * region's boundary, deleted when the region is unviewed or deleted.
  */
 // @ts-expect-error fvtt-types RegionBehaviorType generic constraints
 export class MidiRegionLightBehaviorType extends foundry.data.regionBehaviors.RegionBehaviorType {
@@ -77,10 +74,6 @@ export class MidiRegionLightBehaviorType extends foundry.data.regionBehaviors.Re
         label: `${lp}.lightDocId.label` }),
     };
   }
-
-  /* ---------------------------------------- */
-  /*  Helpers                                 */
-  /* ---------------------------------------- */
 
   /**
    * Where the light goes: inside the region, which clips it (see registerHooks). A single shape's own centre (an
@@ -141,14 +134,7 @@ export class MidiRegionLightBehaviorType extends foundry.data.regionBehaviors.Re
     };
   }
 
-  /* ---------------------------------------- */
-  /*  Event Handlers                          */
-  /* ---------------------------------------- */
-
-  /**
-   * Create an AmbientLight at the region center when the behavior is viewed.
-   * @this {MidiRegionLightBehaviorType}
-   */
+  /** Creates the light when the behaviour is viewed. */
   static async _onBehaviorViewed(this: MidiRegionLightBehaviorType, _event: any): Promise<void> {
     if (!game.user?.isGM) return;
     const self = this as any;
@@ -168,10 +154,7 @@ export class MidiRegionLightBehaviorType extends foundry.data.regionBehaviors.Re
     }
   }
 
-  /**
-   * Destroy the AmbientLight when the behavior is unviewed.
-   * @this {MidiRegionLightBehaviorType}
-   */
+  /** Deletes the light when the behaviour is unviewed. */
   static async _onBehaviorUnviewed(this: MidiRegionLightBehaviorType, _event: any): Promise<void> {
     if (!game.user?.isGM) return;
     const self = this as any;
@@ -184,10 +167,7 @@ export class MidiRegionLightBehaviorType extends foundry.data.regionBehaviors.Re
     }
   }
 
-  /**
-   * Reposition the AmbientLight when the region boundary changes.
-   * @this {MidiRegionLightBehaviorType}
-   */
+  /** Moves the light when the region boundary changes. */
   static async _onRegionBoundary(this: MidiRegionLightBehaviorType, _event: any): Promise<void> {
     if (!game.user?.isGM) return;
     const self = this as any;
@@ -203,10 +183,6 @@ export class MidiRegionLightBehaviorType extends foundry.data.regionBehaviors.Re
     if (!position) return;
     await canvas.scene?.updateEmbeddedDocuments("AmbientLight", [{ _id: lightDocId, ...position, config: self._buildLightConfig(position) }]);
   }
-
-  /* ---------------------------------------- */
-  /*  Clipping to the region                  */
-  /* ---------------------------------------- */
 
   /**
    * Confine a region light (or darkness) to its region: the light's polygon gets the region's outline as a boundary
@@ -233,21 +209,13 @@ export class MidiRegionLightBehaviorType extends foundry.data.regionBehaviors.Re
     });
   }
 
-  /* ---------------------------------------- */
-  /*  Static Event Registration               */
-  /* ---------------------------------------- */
-
   static events = {
     [CONST.REGION_EVENTS.BEHAVIOR_VIEWED]: this._onBehaviorViewed,
     [CONST.REGION_EVENTS.BEHAVIOR_UNVIEWED]: this._onBehaviorUnviewed,
     [CONST.REGION_EVENTS.REGION_BOUNDARY]: this._onRegionBoundary,
   };
 
-  /* ---------------------------------------- */
-  /*  Lifecycle Overrides                     */
-  /* ---------------------------------------- */
-
-  /** Update the light config when behavior system data changes. */
+  /** Updates the light when the behaviour's system data changes. */
   _onUpdate(changed: any, options: any, userId: string): void {
     super._onUpdate(changed, options, userId);
     if (!game.user?.isGM) return;
@@ -269,7 +237,7 @@ export class MidiRegionLightBehaviorType extends foundry.data.regionBehaviors.Re
     }]);
   }
 
-  /** Safety cleanup: delete the light if the behavior is deleted. */
+  /** Deletes the light with the behaviour. */
   _onDelete(options: any, userId: string): void {
     const self = this as any;
     const lightDocId = self.lightDocId as string | null;

@@ -13,8 +13,7 @@ import type { EventContext } from "./engine.js";
 import { configValues, entryItem } from "./config.js";
 
 /*
- * M15 stage 6 (the spike's condition data, "The format"): what an entry's `if` and `@` values read beyond midi's
- * condition data.
+ * What an entry's `if` and `@` values read beyond midi's condition data.
  * - `use`: the current use (activity, item, actor, token, spellLevel, targets, choices, tags);
  * - `outcome`: this target's TargetOutcome, `outcomes` every target's (by token uuid);
  * - `entry.origin`: the use that applied the effect (actor, item, activity, spellLevel, dc), `entry.owner`;
@@ -157,7 +156,7 @@ function economyView(actor: Actor.Implementation | undefined): Record<string, un
     const state = ledger(actor);
     return { action: state.action.used > 0, bonus: state.bonus.used > 0, reaction: state.reaction.used > 0 };
   } });
-  // M6: movement this turn (spent, allowed, remaining, dashes), in combat
+  // Movement this turn (spent, allowed, remaining, dashes), in combat
   Object.defineProperty(view, "movement", { enumerable: true, get: () => actor ? movementState(actor) : undefined });
   Object.defineProperty(view, "left", { enumerable: true, get: () => {
     const state = ledger(actor);
@@ -189,7 +188,7 @@ export function entryConditionExtras(f: FoundEntry, context: EventContext, apply
     const target = context.target?.uuid;
     if (target) extra.outcome = byTarget.get(target) ?? {};
   }
-  // A near entry's creature (M32d): its token, how far, and whether it is the holder's ally (same disposition)
+  // A near entry's creature: its token, how far, and whether it is the holder's ally (same disposition)
   if (f.near) {
     const own = tokenFor(f.actor);
     extra.near = { token: f.near.token, distance: f.near.distance, ally: !!own && own.disposition === f.near.token.disposition };

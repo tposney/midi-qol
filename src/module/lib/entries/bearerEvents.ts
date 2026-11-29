@@ -4,7 +4,7 @@ import { collectEntries, registerEvent, runEffectEvent, runEvent, type EventCont
 import { raiseCreatureCue } from "../cues.js";
 
 /*
- * M15 stage 6: the bearer's events (the spike's "The bearer" row). Raised for the creature itself, its items and
+ * The bearer's events. Raised for the creature itself, its items and
  * applied effects (`who: "bearer"` / `"owner"`), and for near entries about it.
  * - droppedToZero, bloodied: its hit points crossed 0 or half (any change, midi's or not: updateActor with dnd5e's
  *   previous hp); dies: it gained the dead status; gainsCondition: it gained a status (event.status, once per status an
@@ -37,7 +37,7 @@ function onUpdateActor(actor: Actor.Implementation, changes: object, options: Ac
   if (before.value > max / 2 && hp.value <= max / 2 && hp.value > 0) void raise("bloodied", actor, event);
 }
 
-/** M11b: the effect ends (deleted, or disabled: DAE's Mark Expired): its own `ended` entries, on the active GM */
+/** The effect ends (deleted, or disabled: DAE's Mark Expired): its own `ended` entries, on the active GM */
 function onEffectEnded(effect: ActiveEffect.Implementation) {
   if (!game.user?.isActiveGM) return;
   // An enchantment on an owned item ends for the item's owner

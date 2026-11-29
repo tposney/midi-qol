@@ -42,13 +42,13 @@ export declare function actionFlag(actor: Actor.Implementation, name: string): u
 export declare function isTracked(ref: ActorRef, kindId: BudgetKindId): boolean;
 /** The kind whose window `effect` is, if it is one */
 export declare function windowKind(effect: ActiveEffect.Implementation): BudgetKindId | undefined;
+/** A kind's budget for an actor (or a token's actor) */
 export declare function budget(ref: ActorRef, kindId: BudgetKindId): BudgetState;
 /** The ledger for an actor or token: each budget kind's state (MidiQOL.economy.ledger) */
 export declare function ledger(ref: ActorRef): Record<CoreBudgetKindId, BudgetState> & Record<string, BudgetState>;
 /**
- * Spend of a kind (MidiQOL.economy.spend): the window opened, or its count raised in place; `count` 0 only sets
- * `counters` (the turn window's leveledSpell for a bonus action spell). The reaction's and bonus action's pre hooks may
- * cancel (they get the window as it will be); their post hooks follow.
+ * Spends a kind (MidiQOL.economy.spend): opens the window or raises its count; `count` 0 only sets `counters`.
+ * The reaction and bonus action pre hooks may cancel (they get the window as it will be).
  */
 export declare function spend(ref: ActorRef, kindId: BudgetKindId, options?: {
     count?: number;
@@ -59,14 +59,13 @@ export declare function refund(ref: ActorRef, kindId: BudgetKindId): Promise<voi
 /** Close the kind's window (MidiQOL.economy.reset): a rest, or setReactionUsed(actor, false) */
 export declare function reset(ref: ActorRef, kindId: BudgetKindId): Promise<void>;
 /**
- * The windows' document events: `midi-qol.economyChanged` ({ actor, kind, effect, change }: read the state with
- * MidiQOL.economy.budget) on every client, whatever wrote the window (the ledger, the token HUD, expiry, a macro); a
- * window created or its count changed other than through the ledger is warned about on the client that did it.
+ * Fires `midi-qol.economyChanged` ({ actor, kind, effect, change }) on every client whatever wrote the window; a write
+ * not through the ledger is warned about on the client that made it.
  */
 export declare function setupLedgerEvents(): void;
 /**
- * The token HUD's (or actor.toggleStatusEffect's) reaction and bonus action statuses, through the ledger: on spends,
- * off closes the window. Undefined (left to core) for other statuses, or a kind not tracked for this actor.
+ * Routes the reaction and bonus action status toggles through the ledger: on spends, off closes the window.
+ * Undefined (left to core) for other statuses or an untracked kind.
  */
 export declare function toggleBudgetStatus(actor: Actor.Implementation, statusId: string, active: boolean | undefined): Promise<boolean | undefined>;
 export {};

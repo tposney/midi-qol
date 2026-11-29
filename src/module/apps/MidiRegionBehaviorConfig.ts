@@ -1,22 +1,14 @@
 import { i18n } from "../../midi-qol.js";
 
 /**
- * Custom RegionBehaviorConfig sheet for the midi-qol.regionActivity behavior type.
- *
- * The default RegionBehaviorConfig skips the `rules` ArrayField because ArrayField
- * has no `hasFormSupport`. This subclass renders the standard simple fields via the
- * parent's `_getFields()` and adds a dynamic rules section with add/remove rows.
- * Each rule has trigger/action selects and a `<document-tags single>` element for
- * the target UUID (native drag-and-drop support).
- *
- * Rules are maintained as a local working copy (_workingRules) and only persisted
- * to the document on form submit via _prepareSubmitData.
+ * RegionBehaviorConfig for midi-qol.regionActivity. Core's sheet skips the `rules` ArrayField (ArrayField has no
+ * `hasFormSupport`), so rules are edited here as a working copy, saved on submit.
  */
 
 const RegionBehaviorConfig = foundry.applications.sheets.RegionBehaviorConfig;
 
 export class MidiRegionBehaviorConfig extends RegionBehaviorConfig {
-  /** Local working copy of rules, synced from document on first render. */
+  /** Read from the document on first render */
   declare _workingRules: Array<{ trigger: string; action: string; targetUuid: string }>;
 
   static override DEFAULT_OPTIONS: foundry.applications.api.ApplicationV2.DefaultOptions = {
@@ -48,7 +40,6 @@ export class MidiRegionBehaviorConfig extends RegionBehaviorConfig {
   override async _prepareContext(options: any) {
     const context: any = await super._prepareContext(options);
 
-    // Initialize working rules from document source on first render
     if (!this._workingRules) {
       const source = (this as any).document._source;
       const docRules = source.system?.rules ?? [];
@@ -80,7 +71,7 @@ export class MidiRegionBehaviorConfig extends RegionBehaviorConfig {
     return context;
   }
 
-  /** Sync working rules from form inputs before mutations or submit. */
+  /** Before mutations or submit */
   #syncFromForm(): void {
     const form = (this as any).element?.querySelector?.("form") ?? (this as any).element;
     if (!form) return;
@@ -97,10 +88,6 @@ export class MidiRegionBehaviorConfig extends RegionBehaviorConfig {
     }
   }
 
-  /**
-   * Collect rules data from the working copy and merge into the submit data
-   * so the rules ArrayField is properly updated on save.
-   */
   override _prepareSubmitData(event: SubmitEvent, form: HTMLFormElement, formData: any, updateData?: any): Record<string, any> {
     const data: Record<string, any> = super._prepareSubmitData(event, form, formData, updateData);
     this.#syncFromForm();

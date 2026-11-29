@@ -6,7 +6,7 @@ import { planView, refName } from "./planView.js";
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
 /*
- * M21: the GM's Multiattack plan for a creature. The feature's sheet shows the plan in use and where it came from (the
+ * The GM's Multiattack plan for a creature. The feature's sheet shows the plan in use and where it came from (the
  * GM's, a registration, the text read, a guess, none, and why sources were passed over), with Edit, Confirm (a guess)
  * and Reset (the GM's plan). The editor starts from the plan in use; attacks are chosen from the creature's own items
  * and cast activities, never typed. Saved for the creature's compendium source (every copy shares it), else the actor.

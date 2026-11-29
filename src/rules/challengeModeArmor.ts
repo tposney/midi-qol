@@ -7,8 +7,7 @@ import { declareRule, ruleId, ruleOn, ruleValue } from "./registry.js";
  * Optional rule challengeModeArmor (a policy of midi's armour, hit check and damage): a creature has an evasion class
  * (EC) and an armour class (AR). An attack that beats the AC hits; one between EC and AC is a glancing hit: in
  * "challenge" mode the armour reduces its damage by AR, in "scale" modes its damage is scaled by how far into the
- * armour it got. midi's armour preparation, hit check and damage ask this rule. (Later: glancing hits as an
- * attackOutcome answer, rather than a policy of the hit check.)
+ * armour it got. midi's armour preparation, hit check and damage ask this rule.
  */
 
 export const CHALLENGE_ARMOR_RULE = ruleId("challengeModeArmor");
@@ -60,7 +59,7 @@ export function prepareChallengeArmor(actor: Actor.Implementation) {
       // @ts-expect-error no dnd5e-types
       case 'natural': armorAC = (armorDetails.value ?? 10) - actor.system.abilities.dex.mod; break;
       case 'custom': armorAC = equippedArmorAC; break;
-      case 'mage': armorAC = 13; break; // perhaps this should be 10 if mage armor is magic bonus
+      case 'mage': armorAC = 13; break;
       case 'unarmoredMonk': armorAC = 10; break;
       case 'unarmoredBarb': armorAC = 10; break;
       default: armorAC = equippedArmorAC; break;

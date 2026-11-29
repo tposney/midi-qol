@@ -5,7 +5,7 @@ import { configSettings } from "../settings.js";
 import { findAmmunitionActivity } from "./midiActivity.js";
 
 /**
- * What midi does with each activity type, in place of per-type getter overrides on midi's subclasses.
+ * What midi does with each activity type.
  * A type with no policy is not automated: midi runs no workflow for it (dnd5e's `order`, another module's type until
  * it registers one).
  */
@@ -43,7 +43,7 @@ const midiPolicies: Record<string, Partial<ActivityPolicy>> = {
   check: automated({ possibleOtherActivity: true, subsequentActions: none }),
   damage: automated({ possibleOtherActivity: true, subsequentActions: none }),
   enchant: automated(),
-  // dnd5e 6.1's Forward and Save have no follow-up action: none (midi's empty overrides went in M14)
+  // dnd5e 6.1's Forward and Save have no follow-up action
   forward: automated({ triggerable: false, forcedTargetConfirmation: "never", subsequentActions: none }),
   heal: automated({ possibleOtherActivity: true, subsequentActions: none }),
   save: automated({ possibleOtherActivity: true, subsequentActions: none }),
@@ -73,10 +73,7 @@ export function activityPolicy(activityOrType: { type?: string } | string | unde
   return { ...DEFAULT_POLICY, ...(type ? policies.get(type)?.value : undefined) };
 }
 
-/*
- * midi's activity getters, on dnd5e's shared activity data prototype so every activity has them, midi's subclass or not.
- * Each was a getter on MidiActivityMixin (or a per-type override, now the policy above); behaviour is unchanged.
- */
+/* midi's activity getters, on dnd5e's shared activity data prototype so every activity has them. */
 /** The activity properties these getters read and cache. */
 interface MidiActivityLike extends Activity {
   img: string;
@@ -116,7 +113,7 @@ const getters: Record<string, (this: MidiActivityLike) => unknown> = {
   },
   effectiveActivationType() {
     if (this.type !== "cast") return this.activation?.type;
-    // A Cast activity (M14: was its class's getter): its own activation when it overrides it, else the linked spell's
+    // A Cast activity: its own activation when it overrides it, else the linked spell's
     // first usable activity's, else the item's
     // @ts-expect-error no dnd5e-types
     if (this.activation?.override) return this.activation.type;
@@ -132,7 +129,7 @@ const getters: Record<string, (this: MidiActivityLike) => unknown> = {
   identifier() {
     if (this.midiProperties?.identifier) return this.midiProperties.identifier;
     // An activity with no name of its own (dnd5e fills it in with its type's title as it prepares it) is identified by
-    // dnd5e's title for its type ("save"), as midi's prepareData did before dnd5e's (M14)
+    // dnd5e's title for its type ("save")
     if (this._source?.name) return this.name.slugify();
     const metadata = (this.constructor as { metadata?: { dnd5eTitle?: string, title?: string } }).metadata;
     const title = metadata?.dnd5eTitle ?? metadata?.title;
@@ -158,7 +155,6 @@ const getters: Record<string, (this: MidiActivityLike) => unknown> = {
       this._otherActivity?.prepareData();
       return this._otherActivity;
     }
-    // Auto-detect only applies to attack activities
     if (!this.attack) {
       this._otherActivity = null;
       return this._otherActivity;
@@ -221,7 +217,7 @@ export function installActivityPrototype() {
 /**
  * A new activity (an item's add button, `Item5e#createActivity`) pairs with no other activity unless the data says so:
  * `otherActivityId: "none"`. Stored activities without the field keep "unset" (midi works out the pairing). A wrap,
- * not a hook (M14 D2): by `preUpdateItem` the activity's data always has the field, so a duplicated or copied activity
+ * not a hook: by `preUpdateItem` the activity's data always has the field, so a duplicated or copied activity
  * set to unset couldn't be told from a new one; here the caller's data is still as given.
  */
 export function installActivityCreation(types: Set<string>) {
@@ -236,8 +232,8 @@ export function installActivityCreation(types: Set<string>) {
 export const adoptedActivityTypes = new Set<string>();
 
 /**
- * The labels of midi's fields on each type's sheet: midi's localization prefixes around dnd5e's own, in the order
- * midi's activity classes gave them (M14: the classes are gone; their LOCALIZATION_PREFIXES are set on dnd5e's).
+ * The labels of midi's fields on each type's sheet: midi's localization prefixes around dnd5e's own, set on dnd5e's
+ * classes' LOCALIZATION_PREFIXES.
  */
 const LOCALIZATION: Record<string, { before?: string[], after: string[] }> = {
   attack: { after: ["midi-qol.SHARED", "midi-qol.ATTACK"] },
@@ -261,8 +257,8 @@ export function onActivityTypeAdopted(listener: AdoptionListener): void {
 }
 
 /**
- * Every dnd5e activity type whose policy is automated: midi's own (midiPolicies) and any a module registered (M14:
- * adoption follows the policy, not a list of type names). A type with no policy is not automated.
+ * Every dnd5e activity type whose policy is automated: midi's own (midiPolicies) and any a module registered. A type
+ * with no policy is not automated.
  */
 export function adoptAutomatedTypes(): void {
   adoptionOpen = true;

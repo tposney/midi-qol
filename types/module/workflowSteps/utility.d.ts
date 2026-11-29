@@ -1,2 +1,2 @@
-/** midi's steps (M5): the utility (formula) roll. Moved from Workflow's WorkflowState_<name> methods; `this` is `workflow`. */
+/** midi's steps: the utility (formula) roll. */
 export declare function registerUtilitySteps(): void;

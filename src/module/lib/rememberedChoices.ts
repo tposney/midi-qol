@@ -1,7 +1,7 @@
 import { MODULE_ID } from "../../midi-qol.js";
 
 /*
- * M15 stage 5e (user, 2026-11-21): a choice remembered per actor per question, so the player decides once (Elemental
+ * A choice remembered per actor per question, so the player decides once (Elemental
  * Attunement's damage type, a bonus's damage type) or keeps being asked: "Remember this choice" in the prompt; changed or
  * forgotten (Ask each time) in the sheet's Toggles and choices. Stored on the actor as `flags.midi-qol.rememberedChoices`,
  * a list (keys hold dots and uuids), with labels for the window.

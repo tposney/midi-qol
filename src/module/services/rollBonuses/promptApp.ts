@@ -11,10 +11,9 @@ import { bonusControlsFor, promptControlHTML, readPromptControl, wirePromptContr
 import { standingChoice, standingKey, STANDING_CHOICES, wireStandingSelects } from "./standing.js";
 
 /*
- * midi's bonus prompt: a roll's optional bonuses (flags.midi-qol.optional and rollBonuses contributors), ticked
- * together and applied with one Apply, through RollModifyDialog's handlers (so a bonus
- * does the same whichever window offers it). After a reroll or replace it stays open while bonuses remain, with the
- * new roll; otherwise Apply closes it. Skip closes it without applying.
+ * midi's bonus prompt: a roll's optional bonuses ticked together and applied with one Apply, through
+ * RollModifyDialog's handlers (so a bonus does the same whichever window offers it). After a reroll or replace it
+ * stays open with the new roll while bonuses remain; otherwise Apply closes it.
  */
 export class BonusPromptApp extends RollModifyDialog {
   static PARTS = {
@@ -29,7 +28,7 @@ export class BonusPromptApp extends RollModifyDialog {
     const context = await super._prepareContext(options);
     const buttons: Record<string, { label?: string, icon?: string, tooltip?: string, candidate?: OfferedBonus }> = this.data.buttons ?? {};
     const actor = this.data.actor;
-    // The row's standing choice (M15 stage 5a): the roller's own bonuses only (someone else's is its holder's)
+    // Standing choices only for the roller's own bonuses (someone else's is its holder's)
     const standingOf = (candidate: OfferedBonus | undefined) => candidate && actor && (!candidate.spender || candidate.spender === actor.uuid)
       ? { standingKey: standingKey(candidate), standingLabel: candidate.flagLabel ?? candidate.label, choice: standingChoice(actor, standingKey(candidate)) } : {};
     const entries = await Promise.all(Object.entries(buttons).filter(([id]) => id !== "no").map(async ([id, button]) => {
@@ -41,7 +40,7 @@ export class BonusPromptApp extends RollModifyDialog {
       return { id, label: configured?.label ?? button.label, controls, disabled: configured?.disabled, icon: img ? undefined : button.icon, img, tooltip: button.tooltip, badges: cost.badges, exclusive: cost.reaction ? "reaction" : undefined, ...standingOf(button.candidate) };
     }));
     const standingChoices = STANDING_CHOICES.map(value => ({ value, label: game.i18n?.localize(`midi-qol.Standing.${value}`) ?? value }));
-    // M32a step 3: another part's rows (a failed save's reactions), after the bonuses; kept ticked across re-renders
+    // Another part's rows (a failed save's reactions), after the bonuses; kept ticked across re-renders
     const responses: PromptResponses | undefined = this.data.responses;
     if (responses?.rows.length) responses.shown = true;
     const responseEntries = (responses?.rows ?? []).map(row => ({ ...row, id: `resp:${row.id}`, checked: responses?.chosen ? responses.chosen.includes(row.id) : row.checked }));
@@ -68,14 +67,14 @@ export class BonusPromptApp extends RollModifyDialog {
     const responses: PromptResponses | undefined = this.data.responses;
     if (responses) responses.chosen = ticked.filter(id => id.startsWith("resp:")).map(id => id.slice(5));
     const ids = ticked.filter(id => !id.startsWith("resp:"));
-    // Handlers re-render the dialog (new button ids), so take the buttons first; applied in the application order
-    // (replace, reroll, add, outcome; rules orderForApplication), so an add ticked above a reroll isn't rerolled away
+    // Handlers re-render the dialog (new button ids), so take the buttons first; applied in orderForApplication order
+    // so an add ticked above a reroll isn't rerolled away
     const kindOf = (button: { value?: unknown, candidate?: { effect?: { kind?: string } } }) => {
       if (button.candidate?.effect?.kind) return button.candidate.effect.kind;
       const parsed = parseFlagValue(button.value);
       return parsed && "effect" in parsed ? parsed.effect.kind : "rider";
     };
-    // Contract 4: each ticked row as configured for its selection (a disabled one isn't taken)
+    // Each ticked row as configured for its selection; a disabled one isn't taken
     const disabled = (id: string) => { const key = this.data.buttons?.[id]?.candidate?.id; return !!(key && this.#configured.get(key)?.disabled); };
     for (const id of ids) {
       const button = this.data.buttons?.[id];
@@ -102,15 +101,12 @@ export class BonusPromptApp extends RollModifyDialog {
     if (!rerolled || remaining === 0) await this.close();
   }
 
-  /* Contract 4: a row's scaling, inputs, damage type and targets */
+  /* A row's selection: scaling, inputs, damage type and targets */
 
   #selections = new Map<string, BonusSelection>();
   #configured = new Map<string, BonusConfigured>();
 
-  /**
-   * The controls of a row whose bonus has a selection (its scaling, inputs, damage type, targets, and the
-   * promptControls contributors' controls: a reroll's dice), as HTML showing the selection; its first selection kept
-   */
+  /** A row's controls as HTML (its own and promptControls contributors'), showing the selection; the first kept */
   async #controlsFor(candidate: OfferedBonus): Promise<string[] | undefined> {
     const id = candidate.id;
     const controls: string[] = [];
@@ -182,7 +178,6 @@ export class BonusPromptApp extends RollModifyDialog {
     }
     // A picker keeps its max itself (wired first)
     this.#readRow(row);
-    // Changing a row's selection ticks it
     const tick = this.element.querySelector<HTMLInputElement>(`input[name='bonus'][value='${id}']`);
     if (tick && !tick.checked) { tick.checked = true; tick.dispatchEvent(new Event("change")); }
     if (candidate.configure) await this.#configure(candidate.id, candidate, selection, true);
@@ -198,7 +193,7 @@ export class BonusPromptApp extends RollModifyDialog {
       this.#configured.set(id, { disabled: String((err as Error)?.message ?? err) });
     }
     if (!render || !this.rendered) return;
-    // Re-rendered for the new label and cost: the rows ticked stay ticked
+    // Re-render for the new label and cost, keeping the ticks
     const ticked = Array.from(this.element.querySelectorAll<HTMLInputElement>("input[name='bonus']:checked")).map(input => input.value);
     await this.render();
     for (const value of ticked) {

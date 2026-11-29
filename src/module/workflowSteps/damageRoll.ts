@@ -5,7 +5,7 @@ import { activityHasAreaTarget, expireMyEffects, getActivityAutoTargetAction, is
 import { setStepRun } from "../steps/steps.js";
 import { Workflow, workflowStepHost, type WorkflowState } from "../Workflow.js";
 
-/** midi's steps (M5): the damage roll, its confirmation and its bonus damage. Moved from Workflow's WorkflowState_<name> methods; `this` is `workflow`. */
+/** midi's steps: the damage roll, its confirmation and its bonus damage. */
 export function registerDamageRollSteps(): void {
   setStepRun("midi-qol.WaitForDamageRoll", async ({ workflow }: { workflow: Workflow }): Promise<WorkflowState> => {
     const host = workflowStepHost(workflow);
@@ -44,7 +44,7 @@ export function registerDamageRollSteps(): void {
   setStepRun("midi-qol.ConfirmRoll", async ({ workflow }: { workflow: Workflow }): Promise<WorkflowState> => {
     if (configSettings.confirmAttackDamage !== "none" && (workflow.activity.attack || workflow.activity.damage)) {
       await workflow.displayDamageRolls();
-      // M20: the confirm hold, listed in the GM's hold panel; the card's confirm buttons (or the panel) release it
+      // Listed in the GM's hold panel; the card's confirm buttons (or the panel) release it
       if (workflow.hold?.kind !== "confirm") workflow.hold = { point: "confirm", kind: "confirm", since: Date.now() };
       return "midi-qol.Suspend"; // wait for the confirm button
     }
@@ -69,14 +69,14 @@ export function registerDamageRollSteps(): void {
     }
     await workflow.rollAllBonusDamage();
     await workflow.rollDamageContributions();
-    // The damage step's dice, the activity's, the other activity's and the bonus damage's, in one throw
+    // The activity's, the other activity's and the bonus damage's dice in one throw
     await workflow.flushDamageThrow();
     return "midi-qol.DamageRollComplete";
   });
 
   setStepRun("midi-qol.DamageRollComplete", async ({ workflow }: { workflow: Workflow }): Promise<WorkflowState> => {
     await workflow.flushDamageThrow();
-    if (configSettings.allowUseMacro && workflow.workflowOptions.noOnUseMacro !== true) { //
+    if (configSettings.allowUseMacro && workflow.workflowOptions.noOnUseMacro !== true) {
       await workflow.callMacros(workflow.item, workflow.onUseMacros?.getMacros("postDamageRoll"), "OnUse", "postDamageRoll");
       if (workflow.ammunition) await workflow.callMacros(workflow.ammunition, workflow.ammunitionOnUseMacros?.getMacros("postDamageRoll"), "OnUse", "postDamageRoll");
     }

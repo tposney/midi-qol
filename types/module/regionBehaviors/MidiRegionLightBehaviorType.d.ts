@@ -1,11 +1,8 @@
 /** Light and darkness animations, for the animation dropdown. */
 declare function animationChoices(): Record<string, string>;
 /**
- * A custom RegionBehaviorType that manages an AmbientLight (or a darkness source) at the region center.
- * Creates a light when the region is viewed, repositions it when the region boundary changes,
- * and deletes it when the region is unviewed or deleted.
- *
- * Registration: CONFIG.RegionBehavior.dataModels["midi-qol.regionLight"]
+ * `midi-qol.regionLight`: an AmbientLight (or darkness source) in the region while it is viewed, moved with the
+ * region's boundary, deleted when the region is unviewed or deleted.
  */
 export declare class MidiRegionLightBehaviorType extends foundry.data.regionBehaviors.RegionBehaviorType {
     static LOCALIZATION_PREFIXES: string[];
@@ -283,20 +280,11 @@ export declare class MidiRegionLightBehaviorType extends foundry.data.regionBeha
         x: number;
         y: number;
     }): Record<string, any>;
-    /**
-     * Create an AmbientLight at the region center when the behavior is viewed.
-     * @this {MidiRegionLightBehaviorType}
-     */
+    /** Creates the light when the behaviour is viewed. */
     static _onBehaviorViewed(this: MidiRegionLightBehaviorType, _event: any): Promise<void>;
-    /**
-     * Destroy the AmbientLight when the behavior is unviewed.
-     * @this {MidiRegionLightBehaviorType}
-     */
+    /** Deletes the light when the behaviour is unviewed. */
     static _onBehaviorUnviewed(this: MidiRegionLightBehaviorType, _event: any): Promise<void>;
-    /**
-     * Reposition the AmbientLight when the region boundary changes.
-     * @this {MidiRegionLightBehaviorType}
-     */
+    /** Moves the light when the region boundary changes. */
     static _onRegionBoundary(this: MidiRegionLightBehaviorType, _event: any): Promise<void>;
     /**
      * Confine a region light (or darkness) to its region: the light's polygon gets the region's outline as a boundary
@@ -308,9 +296,9 @@ export declare class MidiRegionLightBehaviorType extends foundry.data.regionBeha
         behaviorUnviewed: typeof MidiRegionLightBehaviorType._onBehaviorUnviewed;
         regionBoundary: typeof MidiRegionLightBehaviorType._onRegionBoundary;
     };
-    /** Update the light config when behavior system data changes. */
+    /** Updates the light when the behaviour's system data changes. */
     _onUpdate(changed: any, options: any, userId: string): void;
-    /** Safety cleanup: delete the light if the behavior is deleted. */
+    /** Deletes the light with the behaviour. */
     _onDelete(options: any, userId: string): void;
 }
 export {};

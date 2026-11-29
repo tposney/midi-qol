@@ -19,20 +19,11 @@ export declare let visionPatching: () => void;
 export declare let itemPatching: () => void;
 export declare let actorAbilityRollPatching: () => void;
 /**
- * Process wounded/dead status based on CURRENT actor state.
- * This function reads the actor's current HP and vitality, not stale update data.
- *
- * IMPORTANT: Callers must acquire the actor's semaphore (via getActorWoundedSemaphore)
- * before calling this function to prevent race conditions.
- *
- * Called from actorOnUpdate (for HP changes) and updateItem hook (for vitality changes).
+ * Wounded/dead status from the actor's current HP and vitality. The caller must hold the actor's semaphore
+ * (getActorWoundedSemaphore).
  */
 export declare function processWoundedStatus(actor: Actor.Implementation): Promise<void>;
-/**
- * Link a save, check or tool roll to the card and activity it was rolled for, as dnd5e's own save buttons do:
- * `system.origin` (dnd5e's MessageRegistry, getOriginatingMessage, summaries) and the activity's message sources.
- */
-/** An activity's own save or check bonus as a roll's parts, as dnd5e's card buttons add it (14.6.14) */
+/** An activity's own save or check bonus as a roll's parts, as dnd5e's card buttons add it */
 export declare function activityBonusRoll(activity: Activity | undefined, type: "save" | "check"): BasicRollConfig | undefined;
 export interface Options {
     advantage: boolean | undefined;
@@ -97,17 +88,8 @@ export declare function computeAbilityAdvantage(actor: Actor.Implementation, rol
  */
 export declare function checkActivityAbilities(activity: Activity | undefined, actor: Actor.Implementation | undefined | null): ((id: string) => string | undefined) | undefined;
 /**
- * Build a pre-computed advantage map for multiple roll IDs (abilities, skills, or tools).
- * Each entry contains a full RollModifierTracker with:
- * - Advantage/disadvantage (from the appropriate compute function)
- * - Roll modifiers: fail, success, max, min flags
- *
- * Used by Workflow.ts (checkSaves) and doD20Roll when no pre-computed map is passed.
- *
- * @param actor - The actor making the roll
- * @param rollType - "save", "check", "skill", or "tool"
- * @param rollIds - Array of ability/skill/tool IDs to compute
- * @param options - MidiOptions including workflow context
+ * Advantage per ability, skill or tool id (`rollType` "save", "check", "skill" or "tool"): each a RollModifierTracker
+ * with the advantage and the fail/success/max/min modifiers.
  */
 export declare function buildPreComputedAdvantageMap(actor: Actor.Implementation, rollType: string, rollIds: string[], options: MidiOptions, ability?: string | ((id: string) => string | undefined)): Promise<Record<string, PreComputedAdvantage>>;
 export declare function computeSkillAdvantage(actor: Actor.Implementation, skillId: string, options: MidiOptions, tracker?: RollModifierTracker, ability?: string): Promise<RollModifierTracker>;
@@ -125,14 +107,13 @@ export declare function preUpdateItemActorOnUseMacro(itemOrActor: Actor.Implemen
 export declare function incapacitatedExpiry(actor: Actor.Implementation): Promise<void>;
 export declare function zeroHPExpiry(actor: Actor.Implementation, update: Actor.UpdateData, options: Actor.Database.OnUpdateOptions, user: string): Promise<void>;
 /**
- * Legacy wrapper for processWoundedStatus.
- * Called from Hooks.ts updateItem handler for vitality changes.
+ * processWoundedStatus under the actor's semaphore (serialised with actorOnUpdate).
  * @deprecated Use processWoundedStatus directly for new code.
  */
 export declare function checkWounded(actor: Actor.Implementation, _update: Actor.UpdateData, _options: Actor.Database.OnUpdateOptions, _user: string, _vitalityValue?: number): Promise<void>;
 /**
  * The actor's combatants in the viewed combat. Looked up by the actor, never by its id: unlinked copies of one NPC
- * share an id, and Foundry looks an unlinked actor up by its token (PR #48).
+ * share an id, and Foundry looks an unlinked actor up by its token.
  */
 export declare function actorCombatants(actor: Actor.Implementation): Combatant.Implementation[];
 export declare function challengeConcentration(this: Actor.Implementation, wrapped: any, { dc, ability }?: {

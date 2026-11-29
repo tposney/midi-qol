@@ -22,15 +22,15 @@ export interface BonusAskRequest {
     timeout: number;
 }
 /**
- * A provider either opens a window over midi's dialog data (`open`: the window drives midi's handlers, as midi's two
- * prompts do), or answers a request (`ask`, contract 3): the ids chosen, or null / [] for none. midi applies a
- * selection in the application order, and asks again with what is left after a reroll or a replacement.
+ * A provider either opens a window over midi's dialog data (`open`: the window drives midi's handlers), or answers a
+ * request (`ask`): the ids chosen, or null / [] for none. midi applies a selection in the application order, and asks
+ * again with what is left after a reroll or a replacement.
  */
 export interface BonusPromptProvider {
     open?(data: BonusPromptData): {
         render(options?: object): unknown;
     };
-    /** Contract 4: an answer may carry the bonus's selection (its scaling, inputs, damage type, targets) */
+    /** An answer may carry the bonus's selection (scaling, inputs, damage type, targets) */
     ask?(request: BonusAskRequest): Promise<readonly (string | {
         id: string;
         selection?: BonusSelection;

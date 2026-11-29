@@ -6,7 +6,7 @@ import type { IncomingRequest } from "./requests.js";
 import { safeGetGameSetting } from "../settings.js";
 
 /*
- * M32a step 4 (plan ~/Documents/midi-next-M32-plan-2026-11-22.md): several creatures' reactions asked of one user at
+ * Several creatures' reactions asked of one user at
  * one event, in one prompt with a section per creature. Each creature's reaction rows are one choice of their own (a
  * familiar and its master each have a reaction). The prompt only chooses; each creature's choice is then taken as its
  * own prompt would have (reactionDialog with the chosen rows).

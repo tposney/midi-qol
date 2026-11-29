@@ -2,10 +2,9 @@ import type { TokenOrDocument } from "../../../globals.js";
 import type { SaveRequestKind } from "../../utils.js";
 
 /*
- * The saves a use is waiting for (M5b stage 1b), in place of the workflow's saveRequests / saveRequestKinds / saveTimeouts
- * maps. Keyed by the target's token uuid: Monk's TokenBar and chat cards answer by token id, Flash Rolls and Epic Rolls
- * by actor uuid, so each entry keeps both, and an actor's answer settles one of its tokens' saves (two tokens of one
- * linked actor used to collide, and one save never finished).
+ * The saves a use is waiting for, keyed by the target's token uuid. Monk's TokenBar and chat cards answer by token id,
+ * Flash Rolls and Epic Rolls by actor uuid, so each entry keeps both; an actor's answer settles one of its tokens' saves
+ * (two tokens of one linked actor must not collide).
  */
 
 type SaveResult = Roll[] | Roll | null;

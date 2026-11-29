@@ -1,4 +1,2 @@
-/**
- * Set up hooks for injecting midi-qol buttons into actor sheets
- */
+/** Adds midi's item info and activity buttons to dnd5e's actor sheets. */
 export declare function setupSheetQol(): void;

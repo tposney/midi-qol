@@ -1,15 +1,14 @@
 /*
- * Fixed dice for a use (M25): every die rolled while a use with `workflowOptions.fixedDice` is executing shows the
- * face asked for. Foundry 14 maps every random draw to a face in DiceTerm#mapRandomFace (randomFace and the Mersenne
- * fulfilment method both go through it) and has no per-roll seed, so midi wraps mapRandomFace: a fixed face while a
- * fixed use is executing, the draw otherwise. Code that sets CONFIG.Dice.randomUniform itself (tests) changes the
- * draw only, so a fixed use still shows its faces.
+ * Fixed dice for a use: every die rolled while a use with `workflowOptions.fixedDice` is executing shows the face
+ * asked for. Foundry 14 maps every random draw to a face in DiceTerm#mapRandomFace (randomFace and the Mersenne
+ * fulfilment method both go through it) and has no per-roll seed, so midi wraps mapRandomFace. Code that sets
+ * CONFIG.Dice.randomUniform itself (tests) changes the draw only, so a fixed use still shows its faces.
  */
 
 /** "min" / "average" / "max", or a position in the die's range: 0 the lowest face, 1 the highest */
 export type DicePosition = "min" | "average" | "max" | number;
 
-/** Faces per die size, in the order rolled (M23 test kit): `{ faces: { d20: [17, 4] }, rest: "average" }` */
+/** Faces per die size, in the order rolled:`{ faces: { d20: [17, 4] }, rest: "average" }` */
 export interface DiceScript {
   /** A face, or faces in the order rolled; past the last face the die follows `rest` */
   faces: Partial<Record<`d${number}`, number | number[]>>;

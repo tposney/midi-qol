@@ -19,13 +19,11 @@ import { applyingActivity, originActor, registerAction, registerEffectEntryReade
 import type { Entry, EntryAction } from "./types.js";
 
 /*
- * M15 stage 2, phase A: `flags.midi-qol.OverTime` read as entries (the key stays readable; the OverTime editor still
- * writes it). Each change becomes an entry on its turn event whose `save` action is the tick: today's behaviour
- * (apply and remove conditions, a permanent effect, stacks, the tick's item built from the spec, its card), and whose
- * `then`/`else` are the save and fail counts, kept where they always were (`flags.midi-qol.overtime`), so an effect
- * part-way through its count in a world keeps counting. An action save (`actionSave=`) is also a feature on the
- * bearer (actionFeatures.ts), beside its card or dialog at the turn's start. The asking stays on the old path until stage
- * 2's second step. Phase B runs the tick on the applying activity's own card.
+ * `flags.midi-qol.OverTime` read as entries (the OverTime editor still writes the key). Each change becomes an entry
+ * on its turn event whose `save` action is the tick (conditions applied and removed, a permanent effect, stacks, the
+ * tick's item built from the spec, its card), and whose `then`/`else` are the save and fail counts, kept in
+ * `flags.midi-qol.overtime` so an effect part-way through its count keeps counting. An action save (`actionSave=`) is
+ * also a feature on the bearer (actionFeatures.ts), beside its card or dialog at the turn's start.
  */
 
 /** A converted change's tick: the parsed spec, less what the entry carries (the turn, the counts) */
@@ -47,7 +45,7 @@ function countActions(kind: "saves" | "fails", count: CountAction | undefined, o
     ...(other?.consecutive ? { reset: other.count } : {}) }];
 }
 
-/** An effect's OverTime changes as entries (stage 2 phase A); action saves are left to the old path */
+/** An effect's OverTime changes as entries */
 export function overtimeEntries(effect: ActiveEffect.Implementation, actor: Actor.Implementation): Entry[] {
   const auraFlags = (effect.flags as { ActiveAuras?: { isAura?: boolean, ignoreSelf?: boolean } }).ActiveAuras ?? {};
   if (auraFlags.isAura && auraFlags.ignoreSelf) return [];
@@ -188,8 +186,7 @@ async function runTickUse(actor: Actor.Implementation, effect: ActiveEffect.Impl
   item.prepareData();
   // @ts-expect-error no dnd5e-types
   item.prepareFinalAttributes();
-  // As the old path: the outcome is acted on when the use's rolls are complete (midi-qol.RollComplete), while the
-  // use finishes; the next tick waits for this use to finish (one at a time)
+  // The outcome is acted on at midi-qol.RollComplete, while the use finishes; the next tick waits for this use
   await previousTick;
   let hookId: number | undefined;
   const rollComplete = new Promise<Workflow | undefined>(resolve => {
@@ -202,7 +199,7 @@ async function runTickUse(actor: Actor.Implementation, effect: ActiveEffect.Impl
   });
   let workflow: Workflow | undefined;
   try {
-    // As the old path built them (midi options it reads that MidiOptions doesn't declare)
+    // Includes midi options MidiOptions doesn't declare
     const midiOptions = {
       createWorkflow: true, configureDialog: false, saveDC: tick.saveDC,
       fastForwardAttack: tick.fastForwardAttack, fastForwardDamage: tick.fastForwardDamage,
@@ -225,7 +222,7 @@ async function runTickUse(actor: Actor.Implementation, effect: ActiveEffect.Impl
 
 /**
  * The tick: a use on the bearer, on the applying item's card (its name and image, the entry's label) when that item
- * still exists, else on a card built from the spec as before; a save or a fail picks then/else.
+ * still exists, else on a card built from the spec; a save or a fail picks then/else.
  */
 const tickAction = (kind: TickKind) => async ({ action, found, context }: ActionRun): Promise<{ success?: boolean } | void> => {
   const effect = found.document;
@@ -266,8 +263,8 @@ const tickAction = (kind: TickKind) => async ({ action, found, context }: Action
 };
 
 /**
- * A count: `{ count: "saves" | "fails", max, mode, effect, reset }`. Converted OverTime (`legacy`) counts down where it
- * always did (`flags.midi-qol.overtime.savesRemaining` / `failsRemaining`); reaching it applies `effect` (a status,
+ * A count: `{ count: "saves" | "fails", max, mode, effect, reset }`. Converted OverTime (`legacy`) counts down
+ * `flags.midi-qol.overtime.savesRemaining` / `failsRemaining`; reaching it applies `effect` (a status,
  * effect uuid or macro), then ends the effect (`mode: "remove"`) or makes it permanent. `reset`: a consecutive count of
  * the other kind starts again. `only: "reset"` resets without counting. No `max` on a save: the effect ends unless
  * permanent (a converted spec with only a fail count).
@@ -308,7 +305,6 @@ async function count({ action, found, context }: ActionRun): Promise<void> {
  * An action save (`actionSave=dialog|roll`): the bearer repeats the save by spending its action. Dialog: asked at its
  * turn start; roll: a prompt card at its turn start, the roll from it answered at actionRoll, the cards cleared at its
  * turn end. The effect's tick then runs without a save (the save is the action's), and a success ends the effect.
- * The old engine's per-change logic, unchanged.
  */
 async function actionSave({ action, found, context, eventId }: ActionRun): Promise<void> {
   const effect = found.document;
@@ -373,7 +369,7 @@ async function actionSave({ action, found, context, eventId }: ActionRun): Promi
   else if (removeAfter) await expireEffects(actor, [effect], { "expiry-reason": "midi-qol:overTime" });
 }
 
-/** ActivityOverTime: a use of the named activity (the applying item's, or by uuid), as it always ran */
+/** ActivityOverTime: a use of the named activity (the applying item's, or by uuid) */
 async function activityUse(run: ActionRun): Promise<{ success?: boolean } | void> {
   const { action, found, context, eventId } = run;
   // At a use's event, an activity ref is a trigger (Trigger Activity, lib/entries/triggerEntries.ts)

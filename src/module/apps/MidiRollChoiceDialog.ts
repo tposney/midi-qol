@@ -4,40 +4,32 @@ import { i18n, i18nFormat, GameSystemConfig } from "../../midi-qol.js";
 import { PreComputedAdvantageData } from "../../globals.js";
 import { getToolLabel } from "../utils.js";
 
-/**
- * A choice entry for the dropdown in the roll dialog.
- */
+/** A choice in the roll dialog's dropdown */
 export interface RollChoice {
   value: string;
   label: string;
   modifier: string;
 }
 
-/** Re-export for backward compatibility - canonical type is PreComputedAdvantageData in globals.ts */
+/** Alias of PreComputedAdvantageData (globals.ts) */
 export type PreComputedAdvantage = PreComputedAdvantageData;
 
 /**
- * Custom D20 roll dialog that adds a filtered choice dropdown when multiple
- * abilities or skills are available for a save/check. Follows the same pattern as
- * dnd5e's SkillToolRollConfigurationDialog.
- *
- * The dialog is used via `dialog.applicationClass = MidiRollChoiceDialog` and
- * `dialog.options.rollChoices` / `dialog.options.advantageByChoice`.
- *
- * Set `dialog.options.choiceType` to `"ability"` (default), `"skill"`, or
- * `"tool"` to control which config property the dropdown reads/writes.
+ * A D20 roll dialog with a dropdown of the abilities, skills or tools a save/check may use, as dnd5e's
+ * SkillToolRollConfigurationDialog. Used via `dialog.applicationClass = MidiRollChoiceDialog` with
+ * `dialog.options.rollChoices`, `advantageByChoice` and `choiceType` ("ability" (default), "skill" or "tool").
  */
 //@ts-expect-error D20RollConfigurationDialog is not typed
 const D20RollConfigurationDialog = dnd5e.applications?.dice?.D20RollConfigurationDialog;
 export class MidiRollChoiceDialog extends D20RollConfigurationDialog {
-  // Only here to satisfy the linter
+  // For the linter only
   static get rollType() { return super.rollType; }
 
   get config(): any { return super.config; }
   get message(): any { return super.message; }
   get rolls(): any { return super.rolls; }
 
-  /** Typed access to our custom options (ApplicationV2 options are untyped) */
+  /** midi's options, typed */
   get midiOptions(): { rollChoices: RollChoice[], choiceType: string, advantageByChoice?: Record<string, PreComputedAdvantage>, abilityForChoice?: (id: string) => string | undefined } {
     const opts = (this as any).options;
     return {
@@ -48,17 +40,15 @@ export class MidiRollChoiceDialog extends D20RollConfigurationDialog {
     };
   }
 
-  /** Typed wrapper for ApplicationV2._updateFrame (protected method) */
   private _midiUpdateFrame(options: { window: { title: string } }): void {
     (this as any)._updateFrame(options);
   }
 
-  /** Typed wrapper for ApplicationV2.render with parts */
   private _midiRenderParts(parts: string[]): void {
     (this as any).render({ parts });
   }
 
-  /** Mutable default button override — options are frozen by ApplicationV2, so we track it here instead */
+  /** The default button: ApplicationV2's options are frozen */
   _midiDefaultButton: string | undefined;
 
   /** @override */
@@ -68,11 +58,7 @@ export class MidiRollChoiceDialog extends D20RollConfigurationDialog {
     choiceType: "ability" as "ability" | "skill" | "tool"
   };
 
-  /* -------------------------------------------- */
-  /*  Rendering                                   */
-  /* -------------------------------------------- */
-
-  /** @override — restore focus to autofocus button after partial re-render of buttons part */
+  /** Refocuses the autofocus button after a buttons-only render */
   _syncPartState(partId, newElement, priorElement, state) {
     super._syncPartState(partId, newElement, priorElement, state);
     if (partId === "buttons") {
@@ -80,7 +66,6 @@ export class MidiRollChoiceDialog extends D20RollConfigurationDialog {
     }
   }
 
-  /** @override — read defaultButton from mutable _midiDefaultButton when set, instead of frozen options */
   async _prepareButtonsContext(context, options) {
     context = await super._prepareButtonsContext(context, options);
     const overrideButton = this._midiDefaultButton;
@@ -97,8 +82,7 @@ export class MidiRollChoiceDialog extends D20RollConfigurationDialog {
     context = await super._prepareConfigurationContext(context, options);
     const { rollChoices: choices, choiceType } = this.midiOptions;
 
-    // For skill/tool rolls, add the ability dropdown (replicates SkillToolRollConfigurationDialog)
-    // so the player can change which ability is used for the check.
+    // A skill/tool roll's ability dropdown, as SkillToolRollConfigurationDialog
     if (choiceType === "skill" || choiceType === "tool") {
       context.fields.unshift({
         field: new foundry.data.fields.StringField({
@@ -126,10 +110,6 @@ export class MidiRollChoiceDialog extends D20RollConfigurationDialog {
     return context;
   }
 
-  /* -------------------------------------------- */
-  /*  Event Listeners and Handlers                */
-  /* -------------------------------------------- */
-
   /** @override */
   _onChangeForm(formConfig, event) {
     const { choiceType, advantageByChoice, abilityForChoice } = this.midiOptions;
@@ -144,7 +124,6 @@ export class MidiRollChoiceDialog extends D20RollConfigurationDialog {
     }
     super._onChangeForm(formConfig, event);
 
-    // Handle ability change on skill/tool rolls (replicates SkillToolRollConfigurationDialog)
     if ((choiceType === "skill" || choiceType === "tool") && event.target?.name === "ability") {
       const ability = event.target.value ?? this.config.ability;
       if (this.config.skill) {
@@ -160,14 +139,12 @@ export class MidiRollChoiceDialog extends D20RollConfigurationDialog {
       const newValue = event.target.value;
 
       if (choiceType === "tool") {
-        // Tool change: update config.tool and window title
         this.config.tool = newValue;
         const toolLabel = getToolLabel(newValue);
         const flavor = i18nFormat("DND5E.ToolPromptTitle", { tool: toolLabel });
         foundry.utils.setProperty(this.message, "data.flavor", flavor);
         this._midiUpdateFrame({ window: { title: flavor } });
       } else if (choiceType === "skill") {
-        // Skill change: update config.skill and window title
         this.config.skill = newValue;
         const skillLabel = GameSystemConfig.skills[newValue]?.label ?? "";
         const abilityLabel = GameSystemConfig.abilities[this.config.ability]?.label ?? "";
@@ -175,7 +152,6 @@ export class MidiRollChoiceDialog extends D20RollConfigurationDialog {
         foundry.utils.setProperty(this.message, "data.flavor", flavor);
         this._midiUpdateFrame({ window: { title: flavor } });
       } else {
-        // Ability change (save): update config.ability and window title
         this.config.ability = newValue;
         const abilityLabel = GameSystemConfig.abilities[newValue]?.label ?? "";
         const flavor = i18nFormat("DND5E.SavePromptTitle", { ability: abilityLabel });
@@ -183,37 +159,22 @@ export class MidiRollChoiceDialog extends D20RollConfigurationDialog {
         this._midiUpdateFrame({ window: { title: flavor } });
       }
 
-      // Update advantage/disadvantage from pre-computed object
       const preComputed = advantageByChoice?.[newValue];
       if (preComputed) {
         this._midiDefaultButton = preComputed.defaultButton;
-        // Re-render buttons to reflect new advantage state
         this._midiRenderParts(["buttons"]);
       }
     }
   }
 
-  /* -------------------------------------------- */
-
-  /**
-   * Factory to create a buildConfig callback for rebuilding save roll parts
-   * when the player changes the ability dropdown.
-   *
-   * This follows the same pattern as dnd5e's `_buildSkillToolConfig` callback
-   * used by SkillToolRollConfigurationDialog.
-   */
-  /**
-   * Apply pre-computed advantage/disadvantage to a roll config's options so
-   * that D20Roll.fromConfig → configureModifiers() produces the correct formula.
-   */
+  /** Sets a roll config's advantageMode from pre-computed advantage, for D20Roll.fromConfig → configureModifiers() */
   static applyPreComputedAdvantage(rollConfig: any, preComputed: PreComputedAdvantage | undefined): void {
     if (!preComputed) return;
     // The live tracker (with any held keys), else the values computed before the roll
     const tracker = preComputed.tracker instanceof RollModifierTracker ? preComputed.tracker : undefined;
     const hasAdvantage = tracker ? !!tracker.hasAdvantage : preComputed.hasAdvantage;
     const hasDisadvantage = tracker ? !!tracker.hasDisadvantage : preComputed.hasDisadvantage;
-    // Only override advantageMode if pre-computed flags grant advantage or disadvantage.
-    // If neither, don't set anything - let keyboard modifiers (shift/ctrl) work.
+    // Neither: left to the keyboard modifiers
     if (!hasAdvantage && !hasDisadvantage) return;
 
     rollConfig.options ??= {};
@@ -224,22 +185,15 @@ export class MidiRollChoiceDialog extends D20RollConfigurationDialog {
     } else if (!hasAdvantage && hasDisadvantage) {
       rollConfig.options.advantageMode = ADV_MODE.DISADVANTAGE;
     }
-    // Note: If both hasAdvantage and hasDisadvantage are true, they cancel out - don't override
-    // Clear legacy flags so configureModifiers() uses advantageMode directly
+    // Both: they cancel out. The flags are cleared so configureModifiers() uses advantageMode
     delete rollConfig.options.advantage;
     delete rollConfig.options.disadvantage;
   }
 
   /**
-   * Unified factory to create a buildConfig callback for rebuilding roll parts
-   * when the player changes the dropdown selection.
-   *
-   * - skill/tool: Delegates to dnd5e's actor._buildSkillToolConfig()
-   * - save/check: Custom implementation (dnd5e has no public method for this)
-   *
-   * @param actor - The actor making the roll
-   * @param rollType - "save", "check", "skill", or "tool"
-   * @param advantageByChoice - Pre-computed advantage data keyed by choice ID
+   * A buildConfig callback rebuilding the roll's parts when the dropdown's choice changes: dnd5e's
+   * actor._buildSkillToolConfig() for a skill/tool, midi's own for a save/check (dnd5e has no public method).
+   * @param advantageByChoice - Pre-computed advantage by choice id
    */
   static createBuildConfig(
     actor: Actor.Implementation,
@@ -252,31 +206,27 @@ export class MidiRollChoiceDialog extends D20RollConfigurationDialog {
       let choiceId: string;
 
       if (rollType === "skill" || rollType === "tool") {
-        // Skill/tool: delegate to dnd5e's _buildSkillToolConfig
         const formField = rollType;
         const newChoice = formData?.get?.(formField) ?? processConfig[formField];
         if (!newChoice || typeof newChoice !== "string") return;
 
-        // Compute hostActor for polymorph skill merging (same as dnd5e's _buildSkillTool)
+        // For polymorph skill merging, as dnd5e's _buildSkillTool
         //@ts-expect-error no dnd5e-types
         const hostActor = actor.isPolymorphed && actor.flags?.dnd5e?.transformOptions?.mergeSkills && (rollType === "skill")
           //@ts-expect-error no dnd5e-types
           ? game.actors.get(actor.flags.dnd5e?.originalActor) : null;
 
-        // Call dnd5e's method - it handles parts construction, proficiency, bonuses, and exhaustion
         //@ts-expect-error no dnd5e-types
         actor._buildSkillToolConfig(rollType, hostActor, processConfig, rollConfig, formData, index);
 
         choiceId = newChoice;
 
       } else {
-        // Ability save/check: only rebuild if ability CHANGED via form
-        // (dnd5e pre-constructs parts in #rollD20Test, so we don't rebuild on fast-forward or same ability)
+        // Rebuilt only for an ability changed in the form: dnd5e builds the parts in #rollD20Test
         const formAbility = formData?.get?.("ability") as string | null;
         choiceId = formAbility ?? processConfig.ability;
         if (!choiceId) return;
 
-        // Only rebuild parts if user changed the ability in the dialog
         if (formAbility && formAbility !== processConfig.ability) {
           //@ts-expect-error no dnd5e-types
           const abilityData = actor.system.abilities?.[formAbility];
@@ -308,13 +258,10 @@ export class MidiRollChoiceDialog extends D20RollConfigurationDialog {
         }
       }
 
-      // Apply midi's pre-computed advantage (midi-specific, not in dnd5e)
       // Only for the open dialog's choice: a fast forwarded roll has its mode from dnd5e, with the held keys
       if (formData) MidiRollChoiceDialog.applyPreComputedAdvantage(rollConfig, advantageByChoice?.[choiceId]);
     };
   }
-
-  // Convenience wrappers for backward compatibility and clearer call sites
 
   /** @deprecated Use createBuildConfig(actor, "save", advantageByChoice) instead */
   static createSaveBuildConfig(actor: Actor.Implementation, advantageByChoice?: Record<string, PreComputedAdvantage>) {

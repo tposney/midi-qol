@@ -84,7 +84,6 @@ export class RegionBehaviorEditor extends HandlebarsApplicationMixin(Application
       usesDirectionOptions: barrierOptions("usesDirection", ["both", "into", "out"], barrier?.usesDirection ?? "both"),
     };
 
-    // Wall restriction dropdown — uses Foundry's EDGE_RESTRICTION_TYPES plus "none"
     // @ts-expect-error fvtt-types missing EDGE_RESTRICTION_TYPES
     const edgeTypes: string[] = CONST.EDGE_RESTRICTION_TYPES as string[];
     context.wallRestrictionOptions = [
@@ -96,21 +95,18 @@ export class RegionBehaviorEditor extends HandlebarsApplicationMixin(Application
       })),
     ];
 
-    // Region visibility dropdown — uses core REGION_VISIBILITY options
     context.regionVisibilityOptions = Object.entries(CONST.REGION_VISIBILITY).map(([key, value]) => ({
       value: String(value),
       label: game.i18n?.localize(`REGION.VISIBILITY.${key}.label`) ?? key,
       selected: context.regionVisibility === value,
     }));
 
-    // Disposition dropdown
     context.dispositionOptions = [
       { value: "-1", label: i18n("midi-qol.REGION_BEHAVIOR.disposition.enemies"), selected: String(context.dispositionFilter) === "-1" },
       { value: "0", label: i18n("midi-qol.REGION_BEHAVIOR.disposition.all"), selected: String(context.dispositionFilter) === "0" },
       { value: "1", label: i18n("midi-qol.REGION_BEHAVIOR.disposition.allies"), selected: String(context.dispositionFilter) === "1" },
     ];
 
-    // Trigger choices
     context.triggerChoices = [
       { value: "entry", label: i18n("midi-qol.REGION_BEHAVIOR.triggers.entry") },
       { value: "exit", label: i18n("midi-qol.REGION_BEHAVIOR.triggers.exit") },
@@ -118,14 +114,12 @@ export class RegionBehaviorEditor extends HandlebarsApplicationMixin(Application
       { value: "turnEnd", label: i18n("midi-qol.REGION_BEHAVIOR.triggers.turnEnd") },
     ];
 
-    // Action choices
     context.actionChoices = [
       { value: "useActivity", label: i18n("midi-qol.REGION_BEHAVIOR.actions.useActivity") },
       { value: "applyEffect", label: i18n("midi-qol.REGION_BEHAVIOR.actions.applyEffect") },
       { value: "removeEffect", label: i18n("midi-qol.REGION_BEHAVIOR.actions.removeEffect") },
     ];
 
-    // Target options split by type — activities vs effects
     const activityTargets: { value: string; label: string }[] = [];
     for (const act of item?.system?.activities ?? []) {
       const id = act.identifier || act.midiProperties?.identifier || act.id;
@@ -140,7 +134,6 @@ export class RegionBehaviorEditor extends HandlebarsApplicationMixin(Application
       effectTargets.push({ value: effect.id, label: effect.name || effect.id });
     }
 
-    // Build rules array from working copy, with per-rule target options
     context.rules = this._workingRules.map((rule, index) => ({
       ...rule,
       index,
@@ -152,8 +145,7 @@ export class RegionBehaviorEditor extends HandlebarsApplicationMixin(Application
 
   override async _onRender(context: any, options: any): Promise<void> {
     await super._onRender(context, options);
-    // When the action dropdown changes, sync and re-render so the target dropdown
-    // shows only activities (for useActivity) or effects (for applyEffect/removeEffect)
+    // Re-render on an action change: the target dropdown lists activities or effects by action
     for (const select of Array.from(this.element.querySelectorAll<HTMLSelectElement>("select[name$='.action']"))) {
       select.addEventListener("change", () => {
         this.#syncFromForm();

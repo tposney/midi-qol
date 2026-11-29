@@ -24,7 +24,7 @@ export interface SheetExtras {
     };
     /** Keep dnd5e's activation part (Forward has no time or targeting) */
     keepActivation?: boolean;
-    /** The sheet's CSS classes (replacing dnd5e's, as midi's sheet class did) */
+    /** The sheet's CSS classes (replacing dnd5e's) */
     classes?: string[];
     /** Data for the type's parts, added before they are drawn */
     context?: (app: ActivitySheetApp, context: AnyMutableObject) => void;

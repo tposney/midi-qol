@@ -21,6 +21,7 @@ interface UndoDataDirect {
 }
 export declare function queueUndoDataDirect(undoDataDef: UndoDataDirect): void;
 export declare function _queueUndoDataDirect(undoDataDef: UndoDataDirect): void;
+/** Starts the workflow's undo entry. */
 export declare function saveUndoData(workflow: Workflow): Promise<boolean>;
 export declare function createTargetData(tokenUuid: string | null): {
     tokenUuid: string;
@@ -28,6 +29,7 @@ export declare function createTargetData(tokenUuid: string | null): {
     actorData: Actor.Source | undefined;
     tokenData: TokenDocument.Source | undefined;
 } | undefined;
+/** Snapshots the workflow's actor and token. */
 export declare function startUndoWorkflow(undoData: UndoData): boolean;
 /**
  * Record messages a use produced that aren't linked to its card (another module's rolls, a re-posted card), on its undo
@@ -37,6 +39,10 @@ export declare function addUndoChatCards(data: {
     id?: string;
     chatCardUuids: string[];
 }): void;
+/**
+ * Records the targets after preamble complete, as uuids only: an entry's snapshots can run to megabytes, so the GM's
+ * client looks the documents up itself.
+ */
 export declare function saveTargetsUndoData(workflow: Workflow): Promise<any>;
 /** A message for the most recent undo entry to remove (API). Messages linked to the use's card need not be added. */
 export declare function addUndoChatMessage(message: ChatMessage.Implementation): Promise<void>;

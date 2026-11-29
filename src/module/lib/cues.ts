@@ -8,8 +8,7 @@ import { getTokenDocument, isAutoFastForward } from "../utils.js";
 import { reveals } from "../services/revealPolicy/service.js";
 
 /*
- * M18 stage 1 (plan ~/Documents/midi-next-M18-plan-2026-11-22.md): a use's cues, plain data at its meaningful points,
- * raised from the step passes, presented here and on every other active client (query midi-qol.cue).
+ * A use's cues: plain data at its meaningful points, raised from the step passes, presented here and on every other active client (query midi-qol.cue).
  */
 
 export interface ViewerPreferences {
@@ -217,7 +216,7 @@ function visualAudienceOf(cue: Cue): string[] | undefined {
 export function raiseCue(cue: Cue): void {
   cue.raisedBy ??= game.user?.id;
   cue.visualAudience ??= visualAudienceOf(cue);
-  // Each user gets the cue as they may know it (M18 stage 2), this one too
+  // Each user gets the cue as they may know it, this one too
   const own = game.user ? cueForViewer(cue, game.user) : undefined;
   if (own) {
     Hooks.callAll("midi-qol.cue", own);
@@ -236,12 +235,11 @@ const WAIT_BEFORE = new Set(["midi-qol.AllRollsComplete", "midi-qol.ApplyDynamic
 
 /**
  * The step pass hook: before damage and effects, the wait (capped; the GM's Wait for animations, off at 0) for what the
- * use's visual presenters have played, unless its rolls are auto fast-forwarded;
+ * use's visual presenters have played, unless its rolls (attack's, else damage's) are auto fast-forwarded;
  * undefined when there is nothing to wait for (the pass then adds no await)
  */
 export function stepPresentationWait(workflow: Workflow, prePost: "pre" | "post", step: string | undefined): Promise<void> | undefined {
   if (prePost !== "pre" || !step || !WAIT_BEFORE.has(step) || workflow.readOnly || !canvas?.ready) return undefined;
-  // For now: a use whose rolls are auto fast-forwarded (its attack's, else its damage's) never waits
   if (isAutoFastForward(workflow.activity?.attack ? "attack" : "damage", { workflow })) return undefined;
   const cap = presentationWaitMs();
   return cap ? presentationLanded(workflow.id, cap) : undefined;

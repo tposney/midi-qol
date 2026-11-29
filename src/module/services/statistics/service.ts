@@ -1,10 +1,8 @@
 import { defineService, reportServiceProblem } from "../../api/services.js";
 
 /*
- * statistics (single; M23): who keeps roll statistics. midi feeds it from its cues (lib/statisticsFeed.ts), on the active
- * GM only, while a provider is registered: one event per attack roll, one per use when it ends, each target's damage
- * taken and saves made, concentration and death saves. midi keeps none itself: the Midi Roll Statistics module is the
- * provider (it was midi's own up to 14.x), or any module's.
+ * statistics (single): who keeps roll statistics. midi feeds it (lib/statisticsFeed.ts) on the active GM only, while a
+ * provider is registered. midi keeps none itself: the Midi Roll Statistics module is the provider, or any module's.
  *
  *   MidiQOL.services.register("statistics", "my-module", { record: event => myLog.push(event) }, { priority: 10 });
  */

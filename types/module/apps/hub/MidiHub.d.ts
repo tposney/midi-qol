@@ -28,6 +28,7 @@ export declare class MidiHub extends ApplicationV2 {
     _replaceHTML(result: string, content: HTMLElement): void;
     /** A window takes the interface's colour scheme, as core's pop-outs do */
     _onRender(context: object, options: object): Promise<void>;
+    /** Listeners once, on the element (kept across renders: only its content is replaced) */
     _onFirstRender(context: object, options: object): Promise<void>;
     _onClose(options: object): Promise<void>;
     /** The cell for an activity in the model */

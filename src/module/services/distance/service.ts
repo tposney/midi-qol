@@ -4,9 +4,8 @@ import { getTokenDocument } from "../../utils.js";
 import { midiDistance, unmeasurable } from "./provider.js";
 
 /*
- * distance (single): how far apart two tokens are, as every midi check measures it (range, reach, nearby foes,
- * flanking adjacency, auras). midi's measurement (its measurement mode, height, walls, gridless fudge) is the default
- * provider; another module can provide its own (a 3D or levels-aware measure).
+ * distance (single): how far apart two tokens are, for every midi check (range, reach, nearby foes, flanking, auras).
+ * midi's measurement is the default provider; a module can provide its own (a 3D or levels-aware measure).
  *
  *   MidiQOL.services.register("distance", "my-module", { measure: ({ from, to, options }) => MyGeometry.distance(from, to) }, { priority: 10 });
  *
@@ -24,9 +23,8 @@ export interface DistanceOptions {
 }
 
 /**
- * Why two tokens can't be measured. `blocked`: walls block. The others: there is nothing to measure between them.
- * `noPosition`: no token (midi's token for an actor with none on the scene sits at the prototype's 0,0);
- * `notDrawn`: on the viewed scene but not on the canvas (another level), which midi can only measure on the canvas.
+ * Why two tokens can't be measured. `blocked`: walls block. `noPosition`: no token (an actor's stand-in token sits at
+ * the prototype's 0,0). `notDrawn`: on the viewed scene but not on the canvas (another level).
  */
 export type UnmeasurableReason = "noCanvas" | "noPosition" | "differentScene" | "notDrawn" | "blocked";
 export type TokenMeasure = { ok: true, distance: number } | { ok: false, reason: UnmeasurableReason };
@@ -34,10 +32,7 @@ export type TokenMeasure = { ok: true, distance: number } | { ok: false, reason:
 /** getDistance / computeDistance for tokens that can't be measured: out of any range, as `d <= range` and `d > range` both read it */
 export const UNMEASURABLE_DISTANCE = Infinity;
 
-/**
- * The distance between two tokens (Tokens, TokenDocuments or uuids), as getDistance measures it, or why it can't be
- * measured: walls block, or the tokens are on different scenes, not on the canvas, or one has no token.
- */
+/** The distance between two tokens (Tokens, TokenDocuments or uuids), as getDistance measures it, or why it can't be */
 export function measureTokens(t1: unknown, t2: unknown, options: DistanceOptions = {}): TokenMeasure {
   const reason = unmeasurable(t1, t2);
   if (reason) return { ok: false, reason };
@@ -47,7 +42,7 @@ export function measureTokens(t1: unknown, t2: unknown, options: DistanceOptions
 
 /**
  * -1 when walls block; UNMEASURABLE_DISTANCE (Infinity) when the tokens can't be measured (measureTokens says why).
- * Asks the distance service's provider (midi's own measure, midiDistance, unless another module provides one).
+ * Asks the distance service's provider.
  */
 export function getDistance(t1: any, t2: any, options: DistanceOptions = {}): number {
   return measureDistance(t1, t2, options);

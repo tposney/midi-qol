@@ -30,7 +30,6 @@ import { MidiDependentsRegistry, repointCopiedDependents, tokenHasDependents } f
 export var concentrationCheckItemDisplayName = "Concentration Check";
 
 export let readyHooks = async () => {
-  // Handle removing effects when the token is moved.
   Hooks.on("moveToken", (tokenDocument: TokenDocument.Implementation, movement, operation, user: User.Implementation) => {
     if (!user.isSelf) return;
     const actor = tokenDocument.actor;
@@ -45,13 +44,12 @@ export let readyHooks = async () => {
   Hooks.on("targetToken", foundry.utils.debounce(checkFlanking, 150));
   Hooks.on("targetToken", (user, token, targeted) => onUserManualTarget(user));
 
-  // Flanking visualization — update when token selection, targeting, or position changes
   const debouncedFlankingHighlight = foundry.utils.debounce(updateFlankingHighlight, 150);
   Hooks.on("controlToken", debouncedFlankingHighlight);
   Hooks.on("targetToken", debouncedFlankingHighlight);
   Hooks.on("refreshToken", debouncedFlankingHighlight);
 
-  // v14: deleteMeasuredTemplate hook does NOT fire — only deleteRegion fires.
+  // v14 fires deleteRegion for a template, never deleteMeasuredTemplate
   Hooks.on("deleteRegion", async (regionDoc, options, userId) => {
     if (!isTemplateRegion(regionDoc)) return;
     await checkDeleteTemplate(regionDoc, options, userId);
@@ -66,9 +64,7 @@ export let readyHooks = async () => {
     if (game.user?.isActiveGM && effect.parent instanceof Actor && effect.statuses.size && (changes as { disabled?: boolean }).disabled === false) void incapacitatedExpiry(effect.parent);
   });
 
-  // Handle updates to the characters HP
-  // Note: Wounded/dead status is now handled by _onUpdate wrapper in patching.ts
-  // This hook handles zeroHPExpiry and concentration removal
+  // Zero HP expiry and concentration; wounded/dead is patching.ts's _onUpdate wrapper
   Hooks.on("updateActor", async (actor, update, options: any, user) => {
     if (user !== game.user?.id) return;
     const hpUpdate = foundry.utils.getProperty(update, "system.attributes.hp.value");
@@ -85,32 +81,27 @@ export let readyHooks = async () => {
     }
   });
 
-  // Handle vitality item updates - check wounded/dead status when vitality changes
+  // Wounded/dead when the vitality item's uses change
   Hooks.on("updateItem", async (item, update, options, userId) => {
     if (userId !== game.user?.id) return;
-    // Check if this is a vitality item update (uses.spent changed)
     const spentUpdate = foundry.utils.getProperty(update, "system.uses.spent") as number | undefined;
     if (spentUpdate === undefined) return;
 
     const actor = item.actor;
     if (!actor) return;
 
-    // Check if this item is the vitality item for the actor
     const vitalityItem = getVitalityItem(actor);
     if (!vitalityItem || vitalityItem.id !== item.id) return;
 
-    // Calculate new vitality value
     // @ts-expect-error uses exists on items with uses
     const maxUses = item.system.uses?.max ?? 0;
     const newVitality = maxUses - spentUpdate;
 
-    // Re-check wounded/dead status with the new vitality value
     await checkWounded(actor, {}, {} as any, userId, newVitality);
   });
 
-  //TODO: if/when options are passed to dnd5e.damageActor can use that hook instead and not do any calculations.
-  // Note: Vitality overflow for direct HP edits is NOT handled because the value is clamped before application.
-  // Vitality is only affected through damage application (GMAction.ts or actor.applyDamage()) which has explicit damage amounts.
+  // A direct HP edit never overflows into vitality: the value is clamped before it gets here. Only damage application
+  // (GMAction.ts, actor.applyDamage()) has a damage amount to overflow.
   Hooks.on("preUpdateActor", (actor, changes, options: any, userId) => {
     consumeDamageApplication(changes, options);
     if (userId !== game.user?.id) return true;
@@ -164,13 +155,11 @@ export let readyHooks = async () => {
     }
   })
 
-  // The armour config sheet's EC and AR: the challengeModeArmor rule (src/rules/challengeModeArmor.ts)
-
   Hooks.on("preDeleteActiveEffect", deleteStatusWithCarriers);
 
-  // Handle removal of concentration
+  // Concentration ends with its last dependent; a transform ends with its effect
   Hooks.on("deleteActiveEffect", (deletedEffect, options: any, user) => {
-    if (options.undo) return; // TODO check that this is right
+    if (options.undo) return;
     if (debugEnabled > 0) console.warn("deleteActiveEffect", deletedEffect, options, user);
     if (!preferredActiveGM()?.isSelf) return;
     if (!(deletedEffect.parent instanceof CONFIG.Actor.documentClass)) return;
@@ -186,10 +175,8 @@ export let readyHooks = async () => {
             }
           }
         }
-        // transformedActorUuids stores the ORIGINAL (pre-transform) actor UUIDs.
-        // Find whatever polymorphed form currently exists for each original and revert it.
-        // Skip if the parent actor is being deleted (e.g., revertOriginalForm deletes the polymorphed
-        // actor, cascading to its effects — we don't want to re-enter the revert flow).
+        // transformedActorUuids are the original (pre-transform) actors: revert whatever form each has now. Not while
+        // the parent actor is being deleted (revertOriginalForm deletes the form, cascading to its effects).
         let transformedActorUuids = foundry.utils.getProperty(deletedEffect, "flags.midi-qol.transformedActorUuids") as string[];
         const parentActor = deletedEffect.parent as Actor.Implementation;
         const parentStillExists = parentActor?.id && (parentActor.isToken
@@ -200,14 +187,13 @@ export let readyHooks = async () => {
             let originalActor = await fromUuid(uuid) as Actor.Implementation;
             if (!originalActor) continue;
             const actorsToRevert: Actor.Implementation[] = [];
-            // Search game.actors for linked polymorphed actors referencing this original
             for (const a of game.actors ?? []) {
               //@ts-expect-error isPolymorphed - dnd5e property
               if (a.isPolymorphed && a.getFlag("dnd5e", "originalActor") === originalActor.id) {
                 actorsToRevert.push(a);
               }
             }
-            // Search canvas tokens for unlinked polymorphed actors
+            // Unlinked forms
             if (canvas.ready) {
               for (const token of canvas.scene?.tokens ?? []) {
                 //@ts-expect-error isPolymorphed - dnd5e property
@@ -226,9 +212,7 @@ export let readyHooks = async () => {
                 console.error("Error reverting actor to original form", polyActor, err);
               }
             }
-            // After revert, clean up concentration on the restored original actor.
-            // transformInto() copies effects (including concentration) from original to
-            // polymorphed form, so the original still has its concentration effect.
+            // transformInto() copied concentration to the form, so the original still has its own
             if (actorsToRevert.length > 0) {
               const restoredActor = await fromUuid(uuid) as Actor.Implementation;
               if (restoredActor) {
@@ -253,7 +237,7 @@ export let readyHooks = async () => {
     return changeFunc();
   })
 
-  // Handle deletion of Actors - cascade delete dependents via MidiDependentsRegistry
+  // Deleted documents take their MidiDependentsRegistry dependents with them
   Hooks.on("deleteActor", (deletedActor: Actor.Implementation, options: any, user) => {
     if (!preferredActiveGM()?.isSelf) return;
     if (options.undo) return;
@@ -263,28 +247,24 @@ export let readyHooks = async () => {
   // Animations left by deleted documents (lib/orphanAnimations.ts)
   registerOrphanAnimations();
 
-  // Handle deletion of Items - cascade delete dependents via MidiDependentsRegistry
   Hooks.on("deleteItem", (deletedItem: Item.Implementation, options: any, user) => {
     if (!preferredActiveGM()?.isSelf) return;
     if (options.undo) return;
     if (deletedItem.uuid) MidiDependentsRegistry.deleteDependents(deletedItem.uuid);
   });
 
-  // Handle deletion of AmbientLights - cascade delete dependents via MidiDependentsRegistry
   Hooks.on("deleteAmbientLight", (deletedLight: any, options: any, user) => {
     if (!preferredActiveGM()?.isSelf) return;
     if (options.undo) return;
     MidiDependentsRegistry.deleteDependents(deletedLight.uuid);
   });
 
-  // Handle deletion of Tokens - cascade delete dependents via MidiDependentsRegistry
   Hooks.on("deleteToken", (deletedToken: any, options: any, user) => {
     if (!preferredActiveGM()?.isSelf) return;
     if (options.undo) return;
     MidiDependentsRegistry.deleteDependents(deletedToken.uuid);
   });
 
-  // Tiles and walls
   const deletePlaceableDependents = (uuid: string | null, options: object) => {
     if (!preferredActiveGM()?.isSelf || (options as { undo?: boolean }).undo || !uuid) return;
     MidiDependentsRegistry.deleteDependents(uuid);
@@ -292,9 +272,7 @@ export let readyHooks = async () => {
   Hooks.on("deleteTile", (tile, options) => deletePlaceableDependents(tile.uuid, options));
   Hooks.on("deleteWall", (wall, options) => deletePlaceableDependents(wall.uuid, options));
 
-  // Handle deletion of non-template Regions — cascade delete dependents via MidiDependentsRegistry.
-  // Template-backed regions are handled by checkDeleteTemplate above (which also cascades under
-  // the MeasuredTemplate UUID for v14 compat — see checkDeleteTemplate).
+  // Template regions are checkDeleteTemplate's (it also cascades under the MeasuredTemplate uuid)
   Hooks.on("deleteRegion", (deletedRegion: any, options: any, user) => {
     if (!preferredActiveGM()?.isSelf) return;
     if (options.undo) return;
@@ -315,7 +293,6 @@ export let readyHooks = async () => {
     for (const token of scene.tokens) if (tokenHasDependents(token)) repointCopiedDependents(token.actor);
   });
 
-  // Hooks.on("restCompleted", restManager); I think this means 1.6 is required.
   Hooks.on("dnd5e.restCompleted", restManager);
   Hooks.on("dnd5e.preActivityConsumption", preActivityConsumptionHook);
   Hooks.on("dnd5e.activityConsumption", activityConsumptionHook);
@@ -342,24 +319,22 @@ export async function restManager(actor: Actor.Implementation, result: { longRes
   if (result.longRest && myExpiredEffects.shortRest.length) await expireEffects(actor, myExpiredEffects.shortRest, { "expiry-reason": "midi-qol:shortRest" });
   if (!result.longRest && myExpiredEffects.shortRest.length) await expireEffects(actor, myExpiredEffects.shortRest, { "expiry-reason": "midi-qol:shortRest" });
   if (result.newDay && myExpiredEffects.newDay.length) await expireEffects(actor, myExpiredEffects.newDay, { "expiry-reason": "midi-qol:newDay" });
-  if (foundry.utils.getProperty(actor, "flags.midi-qol.actions.reactionsReset") !== "never") await removeReactionUsed(actor, true); // remove reaction used for a rest
+  if (foundry.utils.getProperty(actor, "flags.midi-qol.actions.reactionsReset") !== "never") await removeReactionUsed(actor, true);
   if (foundry.utils.getProperty(actor, "flags.midi-qol.actions.bonusActionsReset") !== "never") {
     await removeActionUsed(actor, true);
     await removeBonusActionUsed(actor, true);
   }
 }
 
-// Helper to apply a replacement effect - supports status effect IDs, effect UUIDs, and macro specifications
-// Syntax: "statusId" or "effectUuid" or "statusId|overlay" or "effectUuid|overlay"
-// Macro syntax: "function.functionName", "Macro.macroName", "ItemMacro", "ItemMacro.itemNameOrUuid",
-//               "ActivityMacro", "ActivityMacro.uuid"
+/**
+ * Applies a replacement effect: "statusId" or "effectUuid", optionally "|overlay"; or a macro: "function.name",
+ * "Macro.name", "ItemMacro", "ItemMacro.itemNameOrUuid", "ActivityMacro", "ActivityMacro.uuid".
+ */
 export async function applyReplacementEffect(actor: Actor.Implementation, effectSpec: string, effect?: ActiveEffect.Implementation): Promise<void> {
-  // Parse the effect spec for optional parameters using | as separator
   const parts = effectSpec.split("|");
   const effectIdOrUuid = parts[0].trim();
   let overlay = false;
 
-  // Parse optional parameters (e.g., "overlay" or "overlay=true")
   for (let i = 1; i < parts.length; i++) {
     const param = parts[i].trim().toLowerCase();
     if (param === "overlay" || param === "overlay=true") {
@@ -369,19 +344,14 @@ export async function applyReplacementEffect(actor: Actor.Implementation, effect
     }
   }
 
-  // Check if it's a macro specification
   if (effectIdOrUuid.startsWith("function.") || effectIdOrUuid.startsWith("Macro.") ||
     effectIdOrUuid.startsWith("ItemMacro") || effectIdOrUuid.startsWith("ActivityMacro")) {
-    // Execute macro with actor context
     await executeMacroSpec(effectIdOrUuid, actor, effect);
   } else {
-    // Check if it's a status effect ID (from CONFIG.statusEffects)
     const statusEffect = CONFIG.statusEffects.find(se => se.id === effectIdOrUuid);
     if (statusEffect) {
-      // Apply as status effect using toggleStatusEffect
       await toggleStatus(actor, effectIdOrUuid, { active: true, overlay });
     } else {
-      // Assume it's an effect UUID - fetch and apply
       const sourceEffect = await fromUuid(effectIdOrUuid) as ActiveEffect.Implementation | undefined;
       if (sourceEffect) {
         const effectData = sourceEffect.toObject();
@@ -394,15 +364,11 @@ export async function applyReplacementEffect(actor: Actor.Implementation, effect
   }
 }
 
-// Helper to execute a macro specification for replacement effects
-// Supports: "function.functionName", "Macro.macroName", "ItemMacro", "ItemMacro.itemNameOrUuid",
-//           "ActivityMacro", "ActivityMacro.uuid"
 async function executeMacroSpec(macroSpec: string, actor: Actor.Implementation, effect?: ActiveEffect.Implementation): Promise<any> {
   let macro: Macro.Implementation | undefined;
   let macroItem: Item.Implementation | undefined;
   let macroActivity: Activity | undefined;
 
-  // Get the origin item/activity from the effect if available
   let originItem: Item.Implementation | undefined;
   let originActivity: Activity | undefined;
   if (effect?.origin) {
@@ -504,7 +470,7 @@ export function initHooks() {
 
   Hooks.on("combatTurnChange", moveRegionsOnTurnChange);
   // A roll a player left unmade stops being shown as waited for when its card goes. Not on a turn change: like a
-  // save with no time-out, the use can still be completed, so its badge stays (user, 2026-11-19)
+  // save with no time-out, the use can still be completed, so its badge stays
   Hooks.on("deleteChatMessage", (message: ChatMessage.Implementation) => Workflow.endRollWaits(workflow => workflow.itemCardUuid === message.uuid));
 
   Hooks.on("updateCombat", (combat, data, options, user) => {
@@ -515,7 +481,6 @@ export function initHooks() {
 
   Hooks.on("renderChatMessageHTML", (message, html, data) => {
     if (debugEnabled > 1) debug("render message hook ", message.id, message, html, data);
-    // chatDamageButtons(message, html, data); This no longer works since the html is rewritten
     processUndoDamageCard(message, html, data);
     resolveTokenThumbnails(html);
     colorChatMessageHandler(message, html, data);
@@ -524,10 +489,7 @@ export function initHooks() {
     processConcentrationRequestMessage(message, html, data);
   });
 
-  /**
-   * Put a still frame in the <img> for an animated token. The card carries the video's path rather
-   * than a base64 thumbnail; Foundry caches what this generates in game.video.thumbs.
-   */
+  /** A still frame for an animated token's <img>: the card carries the video path; game.video.thumbs caches it. */
   async function resolveTokenThumbnails(html: HTMLElement) {
     for (const img of Array.from(html.querySelectorAll<HTMLImageElement>("img[data-midi-video-src]"))) {
       const src = img.dataset.midiVideoSrc;
@@ -536,7 +498,7 @@ export function initHooks() {
         const thumb = await videoThumbnail(src);
         if (thumb) img.src = thumb;
       } catch (err) {
-        // the placeholder portrait already in the src is a fine outcome
+        // the placeholder portrait stays
         if (debugEnabled > 0) warn("Could not create a token thumbnail for", src, err);
       }
     }
@@ -555,7 +517,6 @@ export function initHooks() {
 
   Hooks.on("applyActiveEffect", midiCustomEffect);
   Hooks.on("preCreateActiveEffect", excludeRegionSourceEffect);
-  // Hooks.on("preCreateActiveEffect", checkImmunity); Disabled in lieu of having effect marked suppressed
   Hooks.on("preUpdateItem", preUpdateItemActorOnUseMacro);
   Hooks.on("preUpdateActor", preUpdateItemActorOnUseMacro);
   setupOptionalBonusResets();
@@ -565,7 +526,7 @@ export function initHooks() {
     return true;
   });
 
-  // Handle start/end of turn, long/short rest auto triggered activities.
+  // Activities triggered at turn start/end and on rests
   Hooks.on("preCreateChatMessage", (message, messageData, options, userId) => {
     //@ts-expect-error no dnd5e-types
     if (!message.system?.activations) return true;
@@ -618,8 +579,7 @@ export function initHooks() {
     //@ts-expect-error
     Hooks.on('tidy5e-sheet.getActivitiesForPlay', (parent, data) => {
       if (data.activities && data.activities instanceof Array) {
-        // Filter out automationOnly activities and rider activities
-        // Also filter by canUse to preserve dnd5e visibility settings (level limits, etc.) - fixes https://gitlab.com/tposney/midi-qol/-/issues/1548
+        // canUse keeps dnd5e's visibility settings (level limits...)
         data.activities = data.activities.filter(activity =>
           activity?.canUse !== false &&
           !activity?.midiProperties?.automationOnly &&
@@ -696,7 +656,7 @@ export function initHooks() {
     api.registerItemHeaderControls?.({
       controls: [
         {
-          icon: "fa-solid fa-gears", // TODO: better icon?
+          icon: "fa-solid fa-gears",
           label: "Midi-QOL",
           async onClickAction() {
             new ItemOnUseMacrosConfig({ document: this.document }).render({ force: true });
@@ -711,7 +671,7 @@ export function initHooks() {
       //@ts-expect-error ApplicationV2.HeaderControlsEntry not properly defined in fvtt-types
       controls.push({
         label: i18n("midi-qol.ActorOnUseMacros"),
-        icon: "fa-solid fa-gears", // TODO: better icon?
+        icon: "fa-solid fa-gears",
         onClick: () => {
           new ActorOnUseMacrosConfig({ document: app.document }).render({ force: true });
         }
@@ -724,12 +684,10 @@ export function initHooks() {
     controls: foundry.applications.api.ApplicationV2.HeaderControlsEntry[]
   ) => {
     if ((game.user?.role ?? CONST.USER_ROLES.PLAYER) < (configSettings.midiPropertiesTabRole ?? CONST.USER_ROLES.PLAYER)) return;
-    // TODO: Localize this to maybe be on-use macros? Needs to be clear it's a midi thing
-    // TODO: permissions
     const title = "Midi-qol";
     controls.push({
       label: title,
-      icon: "fa-solid fa-gears", // TODO: better icon?
+      icon: "fa-solid fa-gears",
       // @ts-expect-error v13-ism
       onClick: () => new ItemOnUseMacrosConfig({ document: app.document }).render({ force: true })
     });
@@ -739,8 +697,6 @@ export function initHooks() {
     if (!dragDropTargeting) return true;
     if (dropData.type !== "Item") return true;
     if (!canvas.grid) return true;
-    // This will work for all grids except gridless
-    // TODO: swap to `getTopLeftPoint` - should simplify some
     let coords = { x: dropData.x, y: dropData.y };
     if (canvas.scene?.grid.type !== CONST.GRID_TYPES.GRIDLESS) {
       coords = canvas.grid.getCenterPoint(coords);
@@ -960,10 +916,9 @@ function computeSourceIgnores({ sourceActor, damages, options }: DamageCalcParam
     //@ts-expect-error no dnd5e types
     const trait = sourceActor.system?.traits?.[traitCode];
     if (!trait?.value?.size) continue;
-    // Already ignored wholesale
     if (options.ignore?.[category] === true) continue;
 
-    // Gone in 14.9.0 (the compatibility line): the old source traits ignore nothing
+    // Past the compatibility line the deprecated source traits ignore nothing
     if (traitCode in DEPRECATED_SOURCE_TRAITS && !deprecation(`midi-qol | system.traits.${traitCode}.value is deprecated: use dnd5e's ${DEPRECATED_SOURCE_TRAITS[traitCode]} effect change (DAE migrates it)`,
       { since: "14.7.0", until: "14.9.0", once: true })) continue;
 
@@ -975,7 +930,7 @@ function computeSourceIgnores({ sourceActor, damages, options }: DamageCalcParam
       if (!trait.value.has(dt) && !trait.value.has("ALL") && !trait.all) continue;
       if (!damages.some(di => di.type === dt)) continue;
 
-      // Ignored immunity is ignored, as dnd5e's rule (before 14.7.0 an immune-only target took half)
+      // Ignored immunity is ignored outright, as dnd5e's rule
       options.ignore?.[category].add(dt);
     }
   }
@@ -1048,8 +1003,6 @@ function applyDamageReduction({ actor, damages, options }: DamageCalcParams): bo
   const specials = Object.keys(actorTraits?.dm?.midi ?? {});
   if (!specials.length) return true;
 
-  // For DRSaveDr, distribute DR proportionally into individual damage entries
-  // so that subsequent saves and resistance/vulnerability see reduced values.
   if (configSettings.saveDROrder === "DRSaveDr") {
     return applyDamageReductionInline({ actor, damages, options }, specials, actorTraits);
   }
@@ -1137,11 +1090,8 @@ function applyDamageReduction({ actor, damages, options }: DamageCalcParams): bo
 }
 
 /**
- * For DRSaveDr mode: distribute DR proportionally across individual damage entries
- * rather than pushing a separate "none" entry. This ensures saves and resistance/vulnerability
- * applied afterward operate on the already-reduced per-type values.
- *
- * Two passes: specific DRs first (non-"all"), then dm.midi.all on remaining values.
+ * DRSaveDr: DR spread proportionally over the damage entries (not a separate "none" entry), so later saves and
+ * resistances see the reduced values. Specific DRs first, then dm.midi.all on what remains.
  */
 function applyDamageReductionInline(
   { actor, damages, options }: DamageCalcParams,
@@ -1179,11 +1129,9 @@ function applyDamageReductionInline(
     return doSyncRoll(dmRoll, `traits.dm.midi.${special}`)?.total ?? 0;
   }
 
-  // --- Pass 1: Specific DRs (non-"all") ---
   const specificSpecials = specials.filter(s => s !== "all");
 
   if (useMaxDR) {
-    // Pick the specific DR with greatest effective impact
     let bestDR = 0;
     let bestSpecial = "";
     let bestMatcher: { match: DamagePredicate; label: string } | undefined;
@@ -1213,7 +1161,7 @@ function applyDamageReductionInline(
       drAllActives.push(i18n(bestMatcher.label));
     }
   } else {
-    // Stack all specific DRs sequentially (each sees values left by previous)
+    // Each sees the values the previous one left
     for (const special of specificSpecials) {
       const dm = computeDR(special);
       if (!dm) continue;
@@ -1228,26 +1176,23 @@ function applyDamageReductionInline(
     }
   }
 
-  // --- Pass 2: dm.midi.all (after specifics) ---
   if (specials.includes("all")) {
     const dm = computeDR("all");
     if (dm) {
       if (useMaxDR) {
-        // Compare effective impact of "all" against already-applied specific DR
         const remaining = damages
           .filter(d => d.value > 0 && !isDRType(d.type) && !GameSystemConfig.healingTypes[d.type] && !isAbsorbed(actorTraits, d, options))
           .reduce((sum, d) => sum + d.value, 0);
         const allImpact = Math.min(Math.abs(dm), remaining);
 
         if (allImpact > totalDRApplied) {
-          // "all" provides more reduction — apply the difference as top-up
+          // "all" reduces more: top up by the difference
           const topUp = -(allImpact - totalDRApplied);
           const applied = distributeProportionally("all (top-up)", topUp, () => true);
           totalDRApplied += Math.abs(applied);
           drAllActives.push(i18n(CUSTOM_RESISTANCE_MATCHERS["all"].label));
         }
       } else {
-        // Stack: apply "all" on remaining values
         const applied = distributeProportionally("all", dm, () => true);
         if (applied) {
           totalDRApplied += Math.abs(applied);
@@ -1257,7 +1202,7 @@ function applyDamageReductionInline(
     }
   }
 
-  // Push display-only entry so the damage card/tooltip shows the DR amount
+  // Display-only entry: the card shows the DR amount
   if (totalDRApplied) {
     const drEntry: DamageDescription = {
       type: "none",
@@ -1278,7 +1223,6 @@ function applyDamageReductionInline(
   return true;
 }
 
-// --- dnd5e calculateDamage hooks ---
 
 /** Whether the Damage Absorption trait's types (or "ALL", which excludes healing) cover this damage, unless bypassed. */
 function absorbsType(absorption: { value?: Set<string>, bypasses?: Set<string> } | undefined, damage: DamageDescription): boolean {
@@ -1385,7 +1329,6 @@ function applyCustomResistances({ actor, damages, options }: DamageCalcParams): 
         if (damage.type === "midi-none") continue;
         if (GameSystemConfig.healingTypes[damage.type]) continue;
         if (trait !== "da" && damage.midiAbsorbed) continue;
-        // Check nested (dnd5e 5.3+) active keys using helper
         if (getDamageActiveFlag(damage, categories[trait])) continue;
         if (getDamageActiveFlag(damage, custom)) continue;
 
@@ -1534,9 +1477,7 @@ Hooks.on("dnd5e.preApplyDamage", (actor, amount, updates, options) => {
   let extraUpdateOptions: Record<string, unknown> | undefined;
   if (updates["system.attributes.hp.temp"]) updates["system.attributes.hp.temp"] = Math.floor(updates["system.attributes.hp.temp"]);
 
-  // Handle vitality overflow when HP reaches 0 (for actor.applyDamage() calls)
-  // Skip if midi-qol already handled vitality (e.g., via workflow with direct vitality damage + overflow)
-  // This hook handles non-midi damage calls (actor.applyDamage()) that need vitality overflow
+  // Vitality overflow for damage midi didn't already overflow (actor.applyDamage() calls)
   const vitalityItem = getVitalityItem(actor);
   if (amount > 0 && vitalityItem && !options.midiVitalityHandled) {
     // @ts-expect-error no dnd5e-types
@@ -1545,7 +1486,6 @@ Hooks.on("dnd5e.preApplyDamage", (actor, amount, updates, options) => {
     const currentTempHP = actor.system.attributes.hp.temp ?? 0;
     const totalHP = currentTempHP + currentHP;
 
-    // Check if damage exceeds total HP (causes overflow into vitality)
     if (amount > totalHP) {
       const overflowDamage = amount - totalHP;
 
@@ -1576,9 +1516,7 @@ Hooks.on("dnd5e.applyDamage", (actor, amount, options) => {
 });
 
 Hooks.on("dnd5e.preRollConcentration", (rollConfig, dialogConfig, messageConfig) => {
-  // Advantage/disadvantage for concentration saves is now handled by rollTypeHandlers["concentration"]
-  // in patching.ts, which composes with the save handler and adds concentration-specific flags.
-  // This hook only needs to handle the noConcentrationCheck workflow option.
+  // Advantage is patching.ts's rollTypeHandlers["concentration"]
   if (rollConfig.workflowOptions?.noConcentrationCheck) return false;
   return true;
 })
@@ -1591,13 +1529,12 @@ Hooks.on("dnd5e.rollConcentration", (rolls, { subject }) => {
     return;
   }
   if (rolls instanceof Roll) rolls = [rolls];
-  // Assume concentration fails if any of the concentration rolls fail.
   let failed = false;
   for (let roll of rolls) {
     // @ts-expect-error no dnd5e-types
     if (roll.isFailure) failed = true;
   }
-  // M23: a cue per concentration save (statistics count it from the cue)
+  // Statistics count concentration saves from this cue
   raiseCreatureCue("concentration.rolled", tokenFor(subject), { actor: subject, outcome: { save: { ability: "con", success: !failed, critical: false, fumble: false } } });
   // The "item" path handles criticalSaves and endConcentration via its own workflow/macros
   if (configSettings.doConcentrationCheck === "item") return;
@@ -1613,22 +1550,8 @@ Hooks.on("dnd5e.rollConcentration", (rolls, { subject }) => {
 
 
 
-// v14: preCreateMeasuredTemplate does NOT fire after the compat layer creates a Region.
-// preCreateRegion fires instead. Filter for template-backed regions and run the same range validation.
-/*
- * Stamp midi's flags onto activity template regions before they are created.
- *
- * This is where `dnd5e.preCreateActivityTemplate` used to do it. That hook fires only from the
- * deprecated `AbilityTemplate`; `dnd5e.createMeasuredTemplate` is the 6.0 equivalent and receives
- * the region data `TemplatePlacement.fromActivity` is about to create. `preCreateRegion` below
- * reads both of these back to enforce the range limit.
- */
-/*
- * Hand midi's placement constraints to `TemplatePlacement` before the placement UI runs.
- *
- * `_place` is wrapped (patching.ts) to apply them while the template is dragged; this is where the
- * values come from. Putting them on the config keeps the wrapper free of activity lookups.
- */
+// midi's placement constraints for `TemplatePlacement`, on its config: the wrapped `_place` (patching.ts) applies them
+// while the template is dragged, without looking up the activity.
 Hooks.on("dnd5e.preCreateMeasuredTemplate", (activity, placementConfig: Record<string, unknown>) => {
   placementConfig.activity = activity;
   const flags = midiTemplateFlags(activity);
@@ -1647,6 +1570,8 @@ Hooks.on("dnd5e.preCreateMeasuredTemplate", (activity, placementConfig: Record<s
   return true;
 });
 
+// midi's flags on an activity's template regions before they are created (dnd5e 6 passes the region data
+// `TemplatePlacement.fromActivity` will create); preCreateRegion reads them back for the range limit.
 Hooks.on("dnd5e.createMeasuredTemplate", (activity, regionData: Record<string, any>[]) => {
   const flags = midiTemplateFlags(activity);
   for (const data of regionData) {
@@ -1679,6 +1604,7 @@ Hooks.on("updateRegion", (region: RegionDocument.Implementation, changes: Record
   region.update({ elevation: wanted } as RegionDocument.UpdateData).catch(err => console.warn("midi-qol | attached area elevation", err));
 });
 
+// The range limit: v14 fires preCreateRegion for a template, never preCreateMeasuredTemplate
 Hooks.on("preCreateRegion", (regionDoc, regionData, options, userId) => {
   if (!isTemplateRegion(regionData)) return true;
   if (userId !== game.user?.id) return true;
@@ -1694,7 +1620,6 @@ Hooks.on("preCreateRegion", (regionDoc, regionData, options, userId) => {
   const token = tokenDoc?.object;
   if (!token) return true;
 
-  // Reconstruct template position from the first region shape
   const shape = regionDoc.shapes?.at?.(0) as any;
   if (!shape) return true;
   const templateX = shape.x as number | undefined;
@@ -1716,7 +1641,6 @@ Hooks.on("preCreateRegion", (regionDoc, regionData, options, userId) => {
 Hooks.on("dnd5e.preRollD20TestV2", (config, dialog) => releaseForcedNormalKeys(config, dialog));
 Hooks.on("dnd5e.preRollDeathSaveV2", (config, dialog) => releaseForcedNormalKeys(config, dialog));
 
-// insert midi initiative changes into the initiative config.
 Hooks.on("dnd5e.preConfigureInitiative", (actor, rollConfig) => {
   let { parts, data, options } = rollConfig;
   //@ts-expect-error no dnd5e-types

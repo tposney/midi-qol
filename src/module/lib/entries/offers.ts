@@ -10,7 +10,7 @@ import { rememberedChoices } from "../rememberedChoices.js";
 import { STANDING_CHOICES, storedStandings, type StandingChoice } from "../../services/rollBonuses/standing.js";
 
 /*
- * M15 stage 4d: offers at use and target events (a roll event's offers are rollBonuses').
+ * Offers at use and target events (a roll event's offers are rollBonuses').
  * - `toggle`: the entry runs while its actor's toggle for it is on (`flags.midi-qol.toggles`, set from the sheet's
  *   Toggles control or MidiQOL.entries.setToggle). Off by default.
  * - `ask`: the entry's actor's owner is asked through the request core (their player when connected, else the GM),
@@ -250,7 +250,7 @@ function offerContent(options: OfferOption[], detail?: string): string {
 /** On the asked client: the dialog, with the requester's countdown; closed when answered for the player */
 async function answerOffer(data: { title: string, options: OfferOption[], detail?: string }, request: IncomingRequest): Promise<OfferAnswer> {
   const none: OfferAnswer = { keys: [], values: {} };
-  // Always its own dialog (user, 2026-11-25): an offer needs what it is about, its cost and what it does, which the
+  // Always its own dialog: an offer needs what it is about, its cost and what it does, which the
   // hub's inbox line can't hold. The inbox lists it (its countdown, Show) as any request with a window.
   const countdown = request.countdown();
   let dialog: foundry.applications.api.DialogV2 | undefined;
@@ -303,7 +303,7 @@ export function listToggles(actor: Actor.Implementation): { key: string, label: 
   return [...seen.values()];
 }
 
-/** The sheet's Toggles and choices control: each toggle entry a checkbox; each standing choice a select (5a); each remembered choice kept or forgotten (5e); saved on the actor */
+/** The sheet's Toggles and choices control: each toggle entry a checkbox; each standing choice a select; each remembered choice kept or forgotten; saved on the actor */
 export async function editToggles(actor: Actor.Implementation): Promise<void> {
   const found = actorToggleEntries(actor);
   const stored = togglesOf(actor);

@@ -2,13 +2,13 @@ import type { Activity } from "../../globals.js";
 import type { BonusCost } from "../services/rollBonuses/rules.js";
 
 /*
- * M32a: the cost badges of a prompt row (a bonus, a reaction activity, an offer), and whether a row spends the
+ * The cost badges of a prompt row (a bonus, a reaction activity, an offer), and whether a row spends the
  * reaction (such rows are one choice: a creature has one reaction).
  */
 
 export interface PromptCost { badges: string[], reaction: boolean }
 
-/** A row a prompt shows for another part (M32a step 3: a failed save's reactions in its bonus prompt) */
+/** A row a prompt shows for another part (a failed save's reactions in its bonus prompt) */
 export interface PromptRow {
   id: string, label: string, img?: string, tooltip?: string, badges: string[], exclusive?: string, checked?: boolean,
   standingKey?: string, standingLabel?: string, choice?: string, choices?: { value: string, label: string }[]
@@ -72,7 +72,7 @@ export function activityCostBadges(activity: Activity): PromptCost {
   return { badges, reaction: type === "reaction" };
 }
 
-/** An offer's declared cost (responses contract 2) */
+/** An offer's declared cost */
 export function offerCostBadges(cost: { actions?: Partial<Record<string, number>> } | undefined): PromptCost {
   const badges: string[] = [];
   let reaction = false;

@@ -30,7 +30,7 @@ interface Watcher {
     attacks: boolean;
     enters: boolean;
     leaves: boolean;
-    /** M22a: a readied use watching this distance around its readier (lib/deferredTriggers.ts) */
+    /** A readied use watching this distance around its readier (lib/deferredTriggers.ts) */
     readied?: MovementWatch;
     key?: string;
 }

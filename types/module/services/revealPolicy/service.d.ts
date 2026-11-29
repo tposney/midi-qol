@@ -11,7 +11,7 @@ export interface RevealQuery {
     /** The target has a player owner (saves: a player character's result) */
     playerOwned?: boolean;
     card?: ChatMessage.Implementation;
-    /** "attacker" (M32a): the target can see the creature acting on it */
+    /** "attacker": the target can see the creature acting on it */
     seen?: boolean;
 }
 export interface SaveDetailQuery {

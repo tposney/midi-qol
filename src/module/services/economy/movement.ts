@@ -11,11 +11,10 @@ import { dragCostFor } from "../interactions/grapple.js";
 export { actionKindOf, movementBudget };
 
 /*
- * M6a: the movement budget. Spent movement is Foundry's: the token's recorded movement history, which core keeps only
- * while its combat is running and clears at the start of each turn, its waypoints carrying their cost (dnd5e's movement
- * actions and terrain: a speed the creature lacks or difficult terrain costs double). Ctrl+Z truncates the history, so an
- * undone move gives its movement back by itself. Allowed is dnd5e's speed for the movement action, one more for each
- * Dash this turn (a counter on the turn window; the Dashing status shows it, and set by hand counts as one).
+ * The movement budget. Spent movement is the token's recorded movement history, which core keeps only while its combat
+ * runs and clears each turn start; waypoints carry their cost (dnd5e terrain and missing speeds included). Ctrl+Z
+ * truncates the history, so an undone move refunds itself. Allowed is the speed for the movement action, plus that
+ * speed again per Dash this turn (a turn window counter; the Dashing status set by hand counts as one).
  */
 
 export interface MovementState {
@@ -50,7 +49,7 @@ export function movementState(ref: MovementRef): MovementState | undefined {
   const spent = history.reduce((sum, waypoint) => sum + (Number.isFinite(waypoint.cost) ? Number(waypoint.cost) : 0), 0);
   const action = String((token as unknown as { movementAction?: string }).movementAction ?? "walk");
   const speed = speedFor(actor, action);
-  // The Dashing status is the dash; the counter, how many (Cunning Action and the action both)
+  // The Dashing status says whether; the counter, how many
   const counted = Number(budget(actor, "action").counters.dashes) || 0;
   const dashes = actor.statuses.has(DASHING) ? Math.max(1, counted) : 0;
   const units = String((actor.system as { attributes?: { movement?: { units?: string } } }).attributes?.movement?.units ?? "ft");
@@ -105,7 +104,7 @@ export function isForcedAction(action: string | undefined | null, token?: TokenD
   catch { return false; }
 }
 
-/* M6b: the budget enforced on a move (preMoveToken, on the moving user's client) */
+/* The budget enforced on a move (preMoveToken, on the moving user's client) */
 
 interface MoveWaypoint { action?: string }
 export interface PlannedMove {
@@ -121,20 +120,20 @@ export type MoveVerdict = { verdict: "free" } | { verdict: "ok" | "warn" | "refu
 export function checkMovement(token: TokenDocument.Implementation, move: PlannedMove, options: { gm?: boolean, policy?: string } = {}): MoveVerdict {
   const policy = options.policy ?? configSettings.enforceMovement ?? "displayOnly";
   const waypoints = [...(move.passed?.waypoints ?? []), ...(move.pending?.waypoints ?? [])];
-  // Never counted: the GM's moves, undo and paste, cost ignored, forced movement and teleports (isForcedAction)
+  // Never counted: GM moves, undo/paste, ignoreCost, forced movement and teleports
   if (options.gm ?? game.user?.isGM) return { verdict: "free" };
   if (["undo", "paste", "config"].includes(move.method ?? "") || move.constrainOptions?.ignoreCost) return { verdict: "free" };
   if (waypoints.some(w => isForcedAction(w.action))) return { verdict: "free" };
   const state = movementState(token);
   if (!state || !["warn", "enforce"].includes(policy)) return { verdict: "free" };
   const cost = (n: number | undefined) => Number.isFinite(n) ? Number(n) : 0;
-  // A prone creature's move stands it up first: half its speed (recorded with the move: prone.ts)
+  // A prone creature stands first for half its speed (prone.ts)
   const standing = standsUp(token, waypoints) ? standCost(token, waypoints.find(w => w.action && w.action !== STAND_ACTION)?.action ?? "walk") ?? 0 : 0;
-  // Dragging a grappled creature: each foot costs one more (recorded with the move: interactions/grapple.ts)
+  // Dragging a grappled creature: each foot costs one more (interactions/grapple.ts)
   const moveCost = cost(move.passed?.cost) + cost(move.pending?.cost);
   const drag = moveCost * dragCostFor(token);
   const total = cost(move.history?.cost ?? state.spent) + moveCost + standing + drag;
-  // The move's movement action decides the speed (a fly after a walk: the fly speed)
+  // The last waypoint's movement action decides the speed
   const action = waypoints.at(-1)?.action ?? state.action;
   const speed = speedFor(token.actor, action);
   const { allowed } = movementBudget(0, speed, state.dashes);

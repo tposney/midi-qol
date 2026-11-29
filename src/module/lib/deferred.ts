@@ -12,8 +12,7 @@ import { completeActivityUse } from "../utils.js";
 import { systemConcentrationId } from "../../midi-qol.js";
 
 /*
- * M22a: deferred uses (plan ~/Documents/midi-next-M20-M22-plan-2026-11-24.md), the service the Readied Actions module
- * builds on. `ready` makes an ordinary use of the activity that pays its cost now (the Ready action through the
+ * Deferred uses, the service the Readied Actions module builds on. `ready` makes an ordinary use of the activity that pays its cost now (the Ready action through the
  * ledger, a spell's slot and materials through dnd5e's own consumption) and then waits before it starts (a step
  * inserted before Start for uses with `workflowOptions.deferred`): before its templates, targets and rolls. Its card
  * records the hold (kind "deferred"), so it lasts across turns and reloads and is listed, released or dropped from any
@@ -62,7 +61,7 @@ const optionsOf = (card: ChatMessage.Implementation | null | undefined): Deferre
   return options?.deferred;
 };
 
-/** The uses readied now */
+/** The uses readied now. */
 export function deferredUses(filter: { actor?: Actor.Implementation } = {}): DeferredUse[] {
   return heldUses().filter(({ hold }) => hold.kind === "deferred").map(({ card, hold }) => {
     const activity = (card as { getAssociatedActivity?: () => Activity | null }).getAssociatedActivity?.() ?? null;

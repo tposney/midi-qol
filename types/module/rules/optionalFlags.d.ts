@@ -6,8 +6,8 @@ export type ParsedFlagValue = {
     macro: string;
 };
 /**
- * The value of an optional bonus key (`flags.midi-qol.optional.NAME.attack.all` etc.), as bonusDialog has always read
- * it: reroll forms, success/fail/critical, `replace <formula>`, `reroll-withBonus <bonus>`, a macro, else a formula to add.
+ * The value of an optional bonus key (`flags.midi-qol.optional.NAME.attack.all` etc.), as bonusDialog reads it:
+ * reroll forms, success/fail/critical, `replace <formula>`, `reroll-withBonus <bonus>`, a macro, else a formula to add.
  */
 export declare function parseFlagValue(value: unknown): ParsedFlagValue | undefined;
 /** What a `count`/`countAlt` value draws on, for the cost model. `every`/absent: nothing. */

@@ -12,9 +12,8 @@ import { useFlowService } from "../services/useFlow/service.js";
 import { registerFlowVariant } from "../steps/flows.js";
 
 /*
- * The flows' own implementations of midi's steps (M5, plan ~/Documents/midi-next-M5-steps-as-data-plan-2026-11-19.md):
- * what the workflow subclasses' WorkflowState_<name> overrides did, under the same step ids, so a flow's steps keep
- * their hooks, passes and module changes. `base()` runs the step's own implementation (the old `super` call).
+ * The flows' own implementations of midi's steps, under the same step ids, so a flow's steps keep their hooks, passes
+ * and module changes. `base()` runs the step's own implementation.
  */
 export function registerFlowVariants(): void {
   // Saves before damage: midi's own claim on a use's flow (below active defence's, which wins for an attack)
@@ -63,7 +62,7 @@ export function registerFlowVariants(): void {
     return "midi-qol.AllRollsComplete";
   });
 
-  // midi-qol.activeDefence: the optional rule's own (src/rules/activeDefence)
+  // midi-qol.activeDefence's variants are registered by its rule
 
   registerFlowVariant("midi-qol.damageOnly", "midi-qol.Start", async ({ workflow, base }: { workflow: DamageOnlyWorkflow, base: () => Promise<unknown> }) => {
     workflow.effectsAlreadyExpired = [];
@@ -96,8 +95,7 @@ export function registerFlowVariants(): void {
     const ruleSource = workflow.item?.actor ?? workflow.actor;
     if (ruleSource && !workflow.targets.documents.some(t => t.actor?.uuid === ruleSource.uuid))
       workflow.addDamageRules(collectDamageRules(ruleSource, workflow.item));
-    if (workflow.actor) { // Hacky process bonus flags
-      // TODO come back and fix this for dnd3
+    if (workflow.actor) {
       if (workflow.useOther) await workflow.setOtherDamageRolls(await workflow.processDamageRollBonusFlags(workflow.otherDamageRolls ?? []));
       else await workflow.setDamageRolls(await workflow.processDamageRollBonusFlags(workflow.damageRolls));
     }
@@ -111,7 +109,7 @@ export function registerFlowVariants(): void {
       // Another workflow's card keeps its hits and targets: only the damage is added
       if (workflow.ownsCard) await workflow.displayHits(whisperCard, false);
       await workflow.displayDamageRolls();
-      // Its damage messages too, on its own card or (user, M13 D2) the use's it adds to: the flow has no damage step
+      // Its damage messages, on its own card or the use's it adds to: the flow has no damage step
       await workflow.createDamageMessages();
     } else {
       await workflow.damageRoll?.toMessage({ flavor: workflow.flavor });
@@ -119,8 +117,6 @@ export function registerFlowVariants(): void {
     workflow.hitTargets = new TokenDocumentSet(workflow.targets);
     workflow.hitTargetsEC = new Set();
     workflow.effectTargets = new TokenDocumentSet(workflow.targets);
-    // TODO change this to the new apply token damage call - sigh
-    //workflow.damageList = await applyTokenDamage(workflow.rawDamageDetail, workflow.damageTotal, workflow.targets, workflow.item, new Set(), { existingDamage: workflow.damageList, superSavers: new Set(), semiSuperSavers: new Set(), workflow: workflow, updateContext: undefined, forceApply: false })
     // Returned, not called: the dispatcher fires AllRollsComplete's pre/post hooks and passes
     return "midi-qol.AllRollsComplete";
   });
@@ -128,7 +124,7 @@ export function registerFlowVariants(): void {
   registerFlowVariant("midi-qol.trap", "midi-qol.Start", async ({ workflow, base }: { workflow: TrapWorkflow, base: () => Promise<unknown> }) => {
     workflow.effectsAlreadyExpired = [];
     if (debugEnabled > 1) debug(" Trapworkflow | WorkflowState_Start ", workflow.item, getActivityAutoTargetAction(workflow.activity), activityHasAreaTarget(workflow.activity), workflow.targets);
-    // don't support the placement of a template
+    // A trap's template is placed at its location, never by the user
     return "midi-qol.AwaitTemplate"
   });
 
@@ -140,8 +136,7 @@ export function registerFlowVariants(): void {
     if (!activityHasAreaTarget(workflow.activity) || !workflow.templateLocation) {
       return "midi-qol.TemplatePlaced";
     }
-    // Regions directly — the deprecated AbilityTemplate skipped dnd5e's unit conversion, which is
-    // why trap templates came out the wrong size.
+    // Regions directly: AbilityTemplate skips dnd5e's unit conversion, giving the wrong size
     const templates = await createActivityTemplateRegions(workflow.activity, [{
       x: workflow.templateLocation?.x || 0,
       y: workflow.templateLocation?.y || 0,
@@ -172,19 +167,18 @@ export function registerFlowVariants(): void {
   });
 
   registerFlowVariant("midi-qol.trap", "midi-qol.ValidateRoll", async ({ workflow, base }: { workflow: TrapWorkflow, base: () => Promise<unknown> }) => {
-    // do pre roll checks
     return "midi-qol.WaitForAttackRoll"
   });
 
   registerFlowVariant("midi-qol.trap", "midi-qol.WaitForAttackRoll", async ({ workflow, base }: { workflow: TrapWorkflow, base: () => Promise<unknown> }) => {
     if (!workflow.activity.attack && !workflow.activity.hasAttack) {
-      // No attack on activity, all targets are hit
+      // No attack: all targets are hit
       workflow.hitTargets = new TokenDocumentSet(workflow.targets);
       workflow.hitTargetsEC = new Set();
       return "midi-qol.WaitForSaves";
     }
     warn("TrapWorkflow | WaitForAttackRoll rolling attack for", workflow.activity.name, "hasAttack:", workflow.activity.hasAttack, "attack:", workflow.activity.attack);
-    // TrapWorkflow has no event - dialog skipping is controlled via rollOptions.fastForwardAttack
+    // No event: rollOptions.fastForwardAttack decides dialog skipping
     workflow.activity.rollAttack?.({ workflow: workflow, midiOptions: { workflowOptions: workflow.workflowOptions } }, {}, {});
     return "midi-qol.Suspend";
   });
@@ -201,14 +195,14 @@ export function registerFlowVariants(): void {
 
   registerFlowVariant("midi-qol.trap", "midi-qol.WaitForSaves", async ({ workflow, base }: { workflow: TrapWorkflow, base: () => Promise<unknown> }) => {
     if (!workflow.activityHasSave) {
-      workflow.saves = new Set(); // no saving throw, so no-one saves
+      workflow.saves = new Set();
       workflow.failedSaves = workflow.hitTargets.union(workflow.hitTargetsEC);
       return "midi-qol.WaitForDamageRoll";
     }
-    // The saveRequests providers listen for their own answers (a trap's chat cards: created, not rendered; M5b)
+    // The saveRequests providers listen for their own answers (a trap's chat cards: created, not rendered)
     try {
       const saveDisplay = saveDisplayMode();
-      // The saveRequests service (checkSaves); a module may still have replaced the deprecated requestSaves port
+      // A module may still have replaced the deprecated requestSaves port
       const replaced = workflow.replacedPort("requestSaves");
       if (replaced) await replaced(workflow, saveDisplay !== "allShow");
       else await workflow.checkSaves(saveDisplay !== "allShow");
@@ -229,7 +223,6 @@ export function registerFlowVariants(): void {
     if (!workflow.activity.hasDamage && !workflow.activity.hasHealing) return "midi-qol.AllRollsComplete";
 
     if (workflow.isFumble) {
-      // fumble means no trap damage/effects
       return "midi-qol.RollFinished";
     }
     if (debugEnabled > 1) debug("TrapWorkflow: Rolling damage ", workflow.rollOptions.event, workflow.spellLevel, workflow.workflowOptions.versatile, workflow.targets, workflow.hitTargets);
@@ -238,7 +231,6 @@ export function registerFlowVariants(): void {
   });
 
   registerFlowVariant("midi-qol.trap", "midi-qol.DamageRollComplete", async ({ workflow, base }: { workflow: TrapWorkflow, base: () => Promise<unknown> }) => {
-    // apply damage to targets plus saves plus immunities
     await workflow.displayDamageRolls();
     if (workflow.isFumble) {
       return "midi-qol.ApplyDynamicEffects"
@@ -253,7 +245,7 @@ export function registerFlowVariants(): void {
   });
 
   registerFlowVariant("midi-qol.trap", "midi-qol.RollFinished", async ({ workflow, base }: { workflow: TrapWorkflow, base: () => Promise<unknown> }) => {
-    // Run the base step here: returning the base method made it a separate state, firing RollFinished's hooks twice
+    // Run the base step here: returning it as a separate state fires RollFinished's hooks twice
     return base();
   });
 }

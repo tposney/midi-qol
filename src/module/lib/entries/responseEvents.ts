@@ -7,11 +7,11 @@ import { entryLabel, offerOption } from "./offers.js";
 import { takeACChange, targetContext } from "./useEvents.js";
 
 /*
- * M15 stage 4f (R1): the target events raised where midi asks for reactions, so one prompt has everything that
- * happens to the creature there. At each site (an attack against it, a hit, a miss, a save, damage):
+ * The target events raised where midi asks for reactions, so one prompt has everything that happens to the creature
+ * there. At each site (an attack against it, a hit, a miss, a save, damage):
  * 1. its always and toggle entries run (they may change the attack roll or its AC);
- * 2. midi's reaction prompt is asked as before; the reactions service's midi-qol.entries contributor adds the
- *    creature's ask and reaction entries for the event as offers (contract 2), taken on this client;
+ * 2. midi's reaction prompt is asked; the reactions service's midi-qol.entries contributor adds the creature's ask
+ *    and reaction entries for the event as offers, taken on this client;
  * 3. when no reaction prompt was shown (the item provokes none, reactions are off for the player), its plain asks are
  *    asked on their own; reaction offers are not.
  * An AC change from an entry (`bonus` with rolls "ac") comes back as the reaction's new AC.
@@ -66,7 +66,7 @@ export async function targetEvent(workflow: Workflow, target: TokenDocument.Impl
     byUse.delete(pendingKey(target, eventId));
   }
   // Its plain asks if no prompt showed them; near holders' asks and reactions either way (asked of the holder). Not when
-  // the answer's bonuses turned a failed save into a success (M32a step 3): the event no longer holds
+  // the answer's bonuses turned a failed save into a success: the event no longer holds
   if (has && !answer?.saveSucceeded) await runEvent(eventId, { ...context, offers: record.presented ? "near" : "asks" });
   const askedAC = takeACChange(workflow, target);
   const change = automaticAC + askedAC;
@@ -79,7 +79,7 @@ export async function targetEvent(workflow: Workflow, target: TokenDocument.Impl
 }
 
 /**
- * M32a step 5: whether an entry's actions could change the outcome, where midi can tell: fixed bonuses added to a roll
+ * Whether an entry's actions could change the outcome, where midi can tell: fixed bonuses added to a roll
  * with a known total and target (attacked/hit/missed: the attack against the AC; saveFailed/saveSucceeded: the save
  * against the DC). A critical hit or a fumble isn't changed by a bonus. undefined: midi can't tell.
  */
@@ -108,7 +108,7 @@ function entryStandingKey(found: { document: unknown, entry: { id: string } }): 
   return identifier ? { standingKey: `entry:${identifier}#${found.entry.id}` } : {};
 }
 
-/** The reactions service's offers from the creature's entries at the trigger's event (contract 2) */
+/** The reactions service's offers from the creature's entries at the trigger's event */
 async function entryResponseOffers(query: ResponseQuery): Promise<ResponseCandidate[]> {
   const eventId = query.eventId ?? EVENT_OF_TRIGGER[query.triggerType];
   const workflow = query.workflow;

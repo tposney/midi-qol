@@ -1,6 +1,6 @@
 /*
  * Where a barrier's walls go, pure (no Foundry globals): the segments `[x0, y0, x1, y1]` (pixels, whole numbers) for an
- * area's shapes. Plan: ~/Documents/midi-next-region-barriers-plan-2026-11-25.md, part 1.
+ * area's shapes.
  *  - a line (dnd5e's wall and line areas: a ray from its origin): its axis;
  *  - a ring: one circle on its radius, the middle of the band;
  *  - anything else: the outline of the area's polygons (a sphere's dome, a cube's cage).

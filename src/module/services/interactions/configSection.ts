@@ -1,8 +1,7 @@
 /*
- * M9 (plan section 11, user 2026-11-29): one "Midi QOL Interactions" section in a placeable's config. A row of
- * toggles at its top (Hidden, Lock, Trap, Breakable...), one per part; a part's fields show only while its toggle is
- * on, and turning it off clears them, so a plain door shows one line. Parts keep their order (hidden 10, lock 20,
- * trap 25, breakable 30; access 15) whichever render hook adds its part first; a module's part takes its own order number.
+ * One "Midi QOL Interactions" section in a placeable's config: a row of toggles, one per part; a part's fields show
+ * only while its toggle is on, and turning it off clears them. Parts are placed by order number, whichever render hook
+ * adds its part first.
  */
 
 export const CONFIG_PARTS = { search: 10, access: 15, lock: 20, trap: 25, object: 30 } as const;
@@ -61,7 +60,6 @@ export function addConfigPart(form: HTMLElement, order: number, part: ConfigPart
   const { fieldset } = part;
   fieldset.dataset.midiPartOrder = String(order);
   fieldset.classList.add("midi-qol-part");
-  // The toggle's name heads the part, so an open part says what it is
   if (!fieldset.querySelector(":scope > legend")) {
     const legend = document.createElement("legend");
     legend.textContent = part.label;

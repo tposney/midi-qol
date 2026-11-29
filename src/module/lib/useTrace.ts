@@ -3,8 +3,8 @@ import { jsonSafe, type Workflow } from "../Workflow.js";
 import { outcomes, type TargetOutcome } from "./outcomes.js";
 
 /*
- * A use's trace (M25): what it was given, the steps it ran with who changed them, and its outcome, as plain data, for
- * tests, examples and bug reports; saveUseTrace writes it to a file (the use recording of the proposal's M20).
+ * A use's trace: what it was given, the steps it ran with who changed them, and its outcome, as plain data, for
+ * tests, examples and bug reports; saveUseTrace writes it to a file.
  */
 
 export interface UseTraceTarget {
@@ -15,7 +15,7 @@ export interface UseTraceTarget {
   failedSave: boolean;
   /** HP and temporary HP the use took (negative: healed) */
   damage?: { hp: number, temp: number, newHP: number };
-  /** The outcome record (M26) */
+  /** The outcome record */
   outcome?: TargetOutcome;
 }
 

@@ -1,8 +1,7 @@
 import { Workflow } from "../../Workflow.js";
 import { type RollModifierContributor, type RollQuery } from "./service.js";
 /**
- * The workflow of an attack query, with the attacker and its first target: as a TokenDocument (proposal section 18), and
- * its canvas Token for the rules that need the canvas (sight, distance, Perceptive), undefined when it isn't drawn.
+ * The workflow of an attack query, with the attacker and its first target: as a TokenDocument, and its canvas Token for the rules that need the canvas (sight, distance, Perceptive), undefined when it isn't drawn.
  */
 export declare function attackContext(query: RollQuery): {
     workflow: Workflow;

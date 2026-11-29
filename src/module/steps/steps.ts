@@ -3,10 +3,9 @@ import { Registry } from "../api/registry.js";
 import type { StepChange } from "./assembly.js";
 
 /*
- * The steps of a use's flow (M2; plan ~/Documents/midi-next-M2-plan-2026-11-18.md). Stage 1: each step is one of the
- * workflow's state methods, `Workflow#WorkflowState_<name>`, registered under the id `midi-qol.<name>`. The step's
- * name is what its hooks and onUse passes are called by (`midi-qol.pre<name>`, `post<name>`), so a step keeps them
- * whatever runs it. No Foundry here: the registry is filled when this module loads.
+ * The steps of a use's flow. midi's are registered as `midi-qol.<name>`; the step's name is what its hooks and onUse
+ * passes are called by (`midi-qol.pre<name>`, `post<name>`), so a step keeps them whatever runs it. No Foundry here:
+ * the registry is filled when this module loads.
  */
 
 export interface Step {
@@ -14,7 +13,7 @@ export interface Step {
   id: string;
   /** The hook and pass name: `pre<name>` / `post<name>`. */
   name: string;
-  /** midi's steps: the name of its `Workflow#WorkflowState_<name>` forwarder (old callers), as their method was. */
+  /** midi's steps: the name of its `Workflow#WorkflowState_<name>` forwarder, for old callers. */
   method?: string;
   /**
    * A module's step: runs with the workflow; returns the step to go to, or nothing to go on with the move it was
@@ -27,12 +26,12 @@ export interface Step {
   marker?: boolean;
   /**
    * Run where something happens inside another step (a reaction trigger), not by the engine: the use's changes apply
-   * (insert around, replace, wrap, remove); midi's own fire no hooks (batch 110's order), inserted steps fire theirs.
+   * (insert around, replace, wrap, remove); midi's own fire no hooks, inserted steps fire theirs.
    * Its result is what the step gives (a reaction's), not a step to go to.
    */
   inline?: boolean;
   /**
-   * What it acts on (M24): the step does its work only for a use whose activity (or its other activity) has one of these;
+   * What it acts on: the step does its work only for a use whose activity (or its other activity) has one of these;
    * for others it passes the use on. Absent: every use. Declared for the activity-type table (activityTypeSteps), not
    * enforced: the step's own run still decides.
    */
@@ -49,8 +48,7 @@ export interface StepContext {
   workflow: Workflow;
   /** For a wrapper: run the step it wraps (and what that returns). */
   next(): Promise<unknown>;
-  /** At a reaction step: who reacts to what (utils doReactions' arguments). */
-  /** The reacting token is a TokenDocument (proposal section 18, rule 1); undefined if it can't be resolved */
+  /** At a reaction step: who reacts to what (doReactions' arguments); `target` undefined if it can't be resolved. */
   reaction?: { target: TokenDocument.Implementation | undefined, triggerTokenUuid?: string | null, triggeringRoll?: unknown, triggerType: string, options: unknown };
 }
 
@@ -62,7 +60,7 @@ export function registerStep(step: Step): void {
   if (step.method) byMethod.set(step.method, step);
 }
 
-/** midi's own step gets its implementation (M5: the workflow's step modules, workflowSteps/), keeping its id and method name */
+/** midi's own step gets its implementation, keeping its id and method name */
 export function setStepRun(id: string, run: NonNullable<Step["run"]>): void {
   const step = getStep(id);
   if (!step) throw new Error(`midi-qol | no step ${id} to implement`);
@@ -73,10 +71,10 @@ export function unregisterStep(id: string): boolean {
   return steps.delete(id);
 }
 
-/** A change to every use's flow (the global layer), optionally only where `when` says. */
 /** What a change's `when` sees: the use, or in a flow preview a stand-in with its activity, item, actor and options */
 export type StepUse = Workflow | { activity: unknown, item: unknown, actor: unknown, workflowOptions: { steps: unknown[] }, flowId: string, preview: true };
 
+/** A change to every use's flow (the global layer), optionally only where `when` says. */
 export type GlobalStepChange = StepChange & { when?: (workflow: StepUse) => boolean };
 const globalChanges: GlobalStepChange[] = [];
 
@@ -150,13 +148,12 @@ export const REACTION_STEPS: Readonly<Record<string, string>> = {
   reactionsave: "midi-qol.reaction.save",
   reactionsavesuccess: "midi-qol.reaction.saveSuccess",
   reactionsavefail: "midi-qol.reaction.saveFail",
-  // A spell being cast (Counterspell): any spell, after its preamble (lib/entries/castReactions.ts)
+  // A spell being cast (Counterspell): any spell, after its preamble
   reactioncast: "midi-qol.reaction.cast"
 };
 const REACTION_ACTS_ON: Readonly<Record<string, readonly ActivityCapability[]>> = {
   preAttack: ["attack"], attacked: ["attack"], hit: ["attack"], missed: ["attack"], damaged: ["damage"], healed: ["healing"],
   save: ["save", "check"], saveSuccess: ["save", "check"], saveFail: ["save", "check"],
-  // Any spell, whatever it does
   cast: ["attack", "damage", "healing", "save", "check", "utilityRoll", "area", "transform"]
 };
 for (const id of Object.values(REACTION_STEPS)) {
@@ -170,7 +167,7 @@ export function isMidiStep(id: string): boolean {
   return !!step && (!!step.method || !!step.inline || !!step.marker);
 }
 
-/** What midi's steps act on (M24; from each step's run, workflowSteps/): steps not listed act for every use */
+/** What midi's steps act on: steps not listed act for every use */
 const ROLLS_DAMAGE: readonly ActivityCapability[] = ["damage", "healing"];
 const SAVES: readonly ActivityCapability[] = ["save", "check"];
 export const STEP_ACTS_ON: Readonly<Record<string, readonly ActivityCapability[]>> = {
@@ -189,10 +186,9 @@ for (const entry of BUILT_IN) {
 }
 
 /**
- * Workflow fields more than one step writes or reads, and which (from the M2 state inventory). M3's step contracts
- * check a replacement step against these. test/sharedFields.test.ts (M31) fails when a step body writes one directly
- * without being listed as a writer. "use" is the code before the first
- * step (MidiActivityMixin.use), "GM" the GM's card actions.
+ * Workflow fields more than one step writes or reads, and which. A replacement step's contract is checked against
+ * these; test/sharedFields.test.ts fails when a step body writes one without being listed as a writer. "use" is the
+ * code before the first step (MidiActivityMixin.use), "GM" the GM's card actions.
  */
 export const SHARED_FIELDS: Readonly<Record<string, { writers: readonly string[], readers: readonly string[] }>> = {
   outcome: { writers: ["dispatcher", "midi-qol.ValidateRoll", "midi-qol.WaitForAttackRoll", "midi-qol.AttackRollComplete", "midi-qol.WaitForSaves", "midi-qol.Abort"], readers: ["midi-qol.RollFinished", "midi-qol.Completed"] },

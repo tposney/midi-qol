@@ -75,7 +75,7 @@ export class SoundConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) 
       "all": context.defaultSubtypes,
     }
     context.itemTypes = Object.keys(itemTypes).reduce((list, key) => {
-      if (!context.subTypes[key]) context.subTypes[key] = { "any": "Any" }; // Add for subtypes we don't know about
+      if (!context.subTypes[key]) context.subTypes[key] = { "any": "Any" };
       list[key] = i18n(itemTypes[key]);
       return list
     }, {});
@@ -124,7 +124,7 @@ export class SoundConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) 
   get requiredPlaylists() {
     const requiredPlayLists: any = {};
     for (let [cek, ce] of Object.entries(midiSoundSettings)) {
-      if (cek === "version") continue; // skip the version entry
+      if (cek === "version") continue;
       for (let te of Object.values(ce as any)) {
         for (let ste of Object.values(te as any)) {
           for (let ee of Object.values(ste as any)) {

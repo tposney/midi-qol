@@ -5,7 +5,7 @@ type TokenMember = Token.Implementation | TokenDocument.Implementation | string;
 /** What reading a token set gives: TokenDocuments, or canvas tokens with document mode off */
 export type TokenSetMember = Token.Implementation | TokenDocument.Implementation;
 
-/** Document mode (world setting tokenDocumentSets, off by default until 14.8.0): a token set iterates its TokenDocuments; off, its canvas tokens */
+/** Document mode (world setting tokenDocumentSets): a token set iterates its TokenDocuments; off, its canvas tokens */
 let documentMode = false;
 export function tokenSetDocumentMode(): boolean {
   return documentMode;
@@ -14,11 +14,9 @@ export function tokenSetDocumentMode(): boolean {
 /** Read once at init: a change takes effect on reload. TokenDocument#document is patched in either mode */
 export function setupTokenSetMode(enabled: boolean) {
   documentMode = enabled;
-  // Gone in 14.9.0 (the compatibility line): a TokenDocument has no `document`
   if (isRemoved("14.9.0") || Object.getOwnPropertyDescriptor(TokenDocument.prototype, "document")) return;
   // Code written for sets of Tokens reads `member.document`: a TokenDocument is its own document, with a warning once per
-  // reading line, named even when it is midi's own (Foundry's `once` keys on the whole stack, so one line reached from many
-  // places would warn many times)
+  // reading line (Foundry's `once` keys on the whole stack, so one line reached from many places would warn many times)
   const warned = new Set<string>();
   Object.defineProperty(TokenDocument.prototype, "document", {
     configurable: true,
@@ -114,8 +112,8 @@ function documentsOf(other: ReadonlySetLike<unknown> | Iterable<unknown>): Token
 const setValues = Set.prototype.values;
 
 /**
- * A workflow's token set: a Set of TokenDocuments (every member, with a canvas token or not; a deleted token stays a member while the workflow is in memory). Members are
- * added, removed and tested as a Token, a TokenDocument or a uuid. Reading it (iteration, `size`, `first()`) gives the
+ * A workflow's token set: a Set of TokenDocuments, with a canvas token or not (a deleted token stays a member while the
+ * workflow is in memory). Members are added, removed and tested as a Token, a TokenDocument or a uuid. Reading it (iteration, `size`, `first()`) gives the
  * canvas tokens, or in document mode every member's TokenDocument; `documents`, `count`, `tokens` and `uuids` are the
  * same in both modes, and midi itself reads only those. Iteration is over the members as it starts (members added
  * meanwhile aren't visited). Copy one with `new TokenDocumentSet(set)`; set algebra (`difference`, `union`,

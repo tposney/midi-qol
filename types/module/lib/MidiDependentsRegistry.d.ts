@@ -1,84 +1,30 @@
-/**
- * Change event types for the registry
- */
 export type RegistryChangeType = "track" | "untrack" | "clear" | "deleteDependents";
-/**
- * Change event data passed to the hook
- */
+/** Passed to the `midi-qol.dependentsRegistryChanged` hook. */
 export interface RegistryChangeEvent {
     type: RegistryChangeType;
     parentUuid?: string;
     dependentUuid?: string;
 }
 /**
- * Registry for midi-qol dependent documents.
- *
- * This registry tracks documents that depend on Actors, Items, or other non-ActiveEffect parents.
- * It works alongside dnd5e's DependentsRegistry but handles the case where parents are not ActiveEffects.
- *
- * Documents use the `flags.dnd5e.dependentOn` flag to specify their parent UUID.
- * The MidiDependentDocumentMixin reads this flag and tracks the document in this registry.
- * When a parent document is deleted, midi-qol's hooks use this registry to find and delete dependents.
+ * Documents whose `flags.dnd5e.dependentOn` names a parent that is not an ActiveEffect (dnd5e's DependentsRegistry
+ * covers those). midi's delete hooks delete the dependents when the parent is deleted.
  */
 export declare class MidiDependentsRegistry {
     #private;
-    /**
-     * Get all dependent documents for a given parent document.
-     * @param document The parent document (Actor, Item, Effect, etc.) or its UUID
-     * @returns Array of dependent documents
-     */
+    /** The dependents of a document (or UUID) that still exist. */
     static get(document: foundry.abstract.Document.Any | string): foundry.abstract.Document.Any[];
-    /**
-     * Track a document as dependent on a parent document.
-     * @param parentUuid UUID of the parent document
-     * @param dependent The dependent document
-     */
     static track(parentUuid: string, dependent: foundry.abstract.Document.Any): void;
-    /**
-     * Stop tracking a document as dependent.
-     * @param parentUuid UUID of the parent document
-     * @param dependent The dependent document to stop tracking
-     */
     static untrack(parentUuid: string, dependent: foundry.abstract.Document.Any): void;
-    /**
-     * Delete all dependents of a parent document.
-     * Called when the parent document is deleted.
-     * @param parentUuid UUID of the deleted parent document
-     */
+    /** Delete all dependents of a deleted parent. */
     static deleteDependents(parentUuid: string): Promise<void>;
-    /**
-     * Clear all entries from the registry.
-     * Useful for cleanup on world/scene change.
-     */
     static clear(): void;
-    /**
-     * Get all parent-dependent relationships in the registry.
-     * @returns Array of {parentUuid, dependentUuids} objects
-     */
     static getAll(): Array<{
         parentUuid: string;
         dependentUuids: string[];
     }>;
-    /**
-     * Check if registry has any entries.
-     */
+    /** Number of parents tracked. */
     static get size(): number;
 }
-/**
- * Mixin that adds midi-qol dependent document tracking to a document class.
- *
- * This mixin reads the `flags.dnd5e.dependentOn` flag (NOT midi-qol.dependentOn) and tracks
- * the document in MidiDependentsRegistry. This allows users to always use the same flag
- * regardless of whether the parent is an Actor, Item, or ActiveEffect.
- *
- * For ActiveEffect parents, dnd5e's own system handles deletion.
- * For Actor/Item parents, midi-qol's delete hooks use MidiDependentsRegistry.
- *
- * @param Base The base document class to wrap.
- * @returns The extended document class with midi-qol dependent tracking
- * @mixin
- */
-/** Minimal interface for document instances used by the mixin — uuid, flags, and name are present on all Foundry documents */
 interface MixinDocumentInstance {
     uuid: string;
     name: string;
@@ -89,6 +35,11 @@ interface MixinDocumentInstance {
     _onUpdate(changed: object, options: object, userId: string): void;
     _onDelete(options: object, userId: string): void;
 }
+/**
+ * Tracks a document's `flags.dnd5e.dependentOn` in MidiDependentsRegistry, so one flag works whatever the parent is
+ * (dnd5e deletes dependents of ActiveEffects itself).
+ * @mixin
+ */
 export declare function MidiDependentDocumentMixin<T extends new (...args: any[]) => MixinDocumentInstance>(Base: T): {
     new (...args: any[]): {
         /** @inheritDoc */

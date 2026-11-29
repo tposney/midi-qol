@@ -4,19 +4,13 @@ import { deprecation } from "../../lib/compatLine.js";
 import { asyncHooksCall, asyncHooksCallAll, createEffectWithId, deleteEffectIfPresent, getBonusActionEffect, getReactionEffect, queueActorEffects } from "../../utils.js";
 
 /*
- * The action economy ledger (M4 stage 2; plan ~/Documents/midi-next-M4-plan-2026-11-20.md, option B agreed 2026-11-20):
- * a budget kind's spends in a window are counted on one window effect on the actor, the kind's marker (reaction:
- * dnd5ereaction000, bonus action: dnd5ebonusaction), made from its status effect. The window ends when the effect
- * expires, by whatever expiry it has (core's at the bearer's turn start, DAE's combat end and short rest, a 1-turn
- * duration for `reactionsReset: "eachTurn"`, or one a module or macro gives it), so resets are effect expiry, never the
- * ledger's. A later spend in the window updates the count in place (the window keeps its start); the effect's changes
- * put the count in the actor's flags (`flags.midi-qol.actions.reactionsUsed` ...), which the ledger reads.
- * Budgets are actor data set by effects: `flags.midi-qol.actions.reactionsMax` (two reactions), `reactionsReset`
- * (eachTurn / rest / never). Writes go through the actor's effect queue (lib: queueActorEffects), so spends on one actor
- * never race; the fixed id keeps one window per kind whoever creates it.
- * A module adds a kind (MidiQOL.economy.registerKind: legendary actions, a class resource spent per turn): its window,
- * flags `flags.midi-qol.actions.<id>`/`<id>Used`/`<id>Max`/`<id>Reset`, its spends, issues and the turn model's view, as
- * the three built in.
+ * The action economy ledger: a budget kind's spends in a window are counted on one window effect on the actor, the
+ * kind's marker (dnd5ereaction000, dnd5ebonusaction), made from its status effect. The window ends when the effect
+ * expires, by whatever expiry it has, so resets are effect expiry, never the ledger's. A later spend updates the count
+ * in place; the effect's changes put the count in `flags.midi-qol.actions.*`, which the ledger reads.
+ * Budgets are actor flags set by effects (`reactionsMax`, `reactionsReset`: eachTurn / rest / never). Writes go through
+ * the actor's effect queue so spends on one actor never race; the fixed id keeps one window per kind.
+ * Modules add kinds with MidiQOL.economy.registerKind (flags `<id>`/`<id>Used`/`<id>Max`/`<id>Reset`).
  */
 
 /** midi's own kinds */
@@ -42,8 +36,7 @@ const bySetting = (setting: () => string) => (actor: Actor.Implementation) =>
   ["all", "displayOnly"].includes(setting()) || setting() === actor.type;
 
 const KINDS: Record<string, BudgetKind> = {
-  // The turn's window: the action, and the turn's counters (attacks left from the Attack action, a leveled spell cast).
-  // Not a status: no token icon, no HUD toggle
+  // The turn's window (action, attacksLeft, leveledSpell). Not a status: no token icon or HUD toggle
   action: {
     id: "action", label: "DND5E.Action", windowId: () => getStaticID("turn"),
     flags: { exhausted: "action", used: "actionsUsed", max: "actionsMax", round: "actionCombatRound", reset: "actionsReset" },
@@ -176,11 +169,9 @@ export function windowKind(effect: ActiveEffect.Implementation): BudgetKindId | 
   return (Object.values(KINDS) as BudgetKind[]).find(kind => kind.windowId() === effect.id)?.id;
 }
 
-/** A kind's budget for an actor (or a token's actor) */
 /**
- * The window's expiry has come at this turn (its owner's turn start, past the turn it opened on: dnd5e's targetStart,
- * core's turnStart), though core's effect registry, which removes it on the active GM a moment after the combat update,
- * hasn't yet: it is closed already, so a spend opens a new one rather than raising a count about to be deleted.
+ * The window's turn-start expiry has come but core's registry (active GM, a moment after the combat update) hasn't
+ * removed it yet: treat it as closed, so a spend opens a new window rather than raising a count about to be deleted.
  */
 function expiryDue(effect: ActiveEffect.Implementation): boolean {
   const combat = game.combat;
@@ -201,17 +192,17 @@ function goneOrTimeout(actor: Actor.Implementation, id: string, ms: number): Pro
   });
 }
 
+/** A kind's budget for an actor (or a token's actor) */
 export function budget(ref: ActorRef, kindId: BudgetKindId): BudgetState {
   const actor = actorOf(ref);
   const kind = KINDS[kindId];
   if (!actor || !kind) return { used: 0, max: 1, exhausted: false, counters: {} };
   const flags = actionFlags(actor);
-  // A window that has ended but not gone (core's or DAE's expiry marked it expired, or it was disabled) is closed: its
-  // changes no longer apply, and a spend replaces it
+  // An ended window still present (expired or disabled) is closed; a spend replaces it
   const effect = actor.effects.get(kind.windowId());
   const window = effect?.active && !expiryDue(effect) ? effect : undefined;
-  // The action's count is the window's alone (an old world's stored `actions.action` flag is not a count): none once it
-  // has ended, though its changes may apply until it is removed
+  // The count comes only from an open window (an old world's stored `actions.action` flag is not a count): an ended
+  // window's changes may still apply until it is removed
   const used = window ? numberOf(flags[kind.flags.used], 0) : 0;
   const max = numberOf(flags[kind.flags.max], kind.defaultMax ?? 1);
   return { used, max, exhausted: used >= max, window, counters: windowCounters(window, kind) };
@@ -248,9 +239,8 @@ function newWindow(actor: Actor.Implementation, kind: BudgetKind, count: number,
 }
 
 /**
- * Spend of a kind (MidiQOL.economy.spend): the window opened, or its count raised in place; `count` 0 only sets
- * `counters` (the turn window's leveledSpell for a bonus action spell). The reaction's and bonus action's pre hooks may
- * cancel (they get the window as it will be); their post hooks follow.
+ * Spends a kind (MidiQOL.economy.spend): opens the window or raises its count; `count` 0 only sets `counters`.
+ * The reaction and bonus action pre hooks may cancel (they get the window as it will be).
  */
 export async function spend(ref: ActorRef, kindId: BudgetKindId, options: { count?: number, counters?: WindowCounters } = {}): Promise<void> {
   const actor = actorOf(ref);
@@ -260,7 +250,7 @@ export async function spend(ref: ActorRef, kindId: BudgetKindId, options: { coun
   const current = budget(actor, kindId);
   const effect = newWindow(actor, kind, current.used + by, { ...current.counters, ...options.counters });
   if (!effect) return;
-  // The hooks by name, as today (and so tools/surface.mjs lists them)
+  // Hook names literal so tools/surface.mjs lists them
   let allowed: boolean | undefined = true;
   if (kindId === "reaction") allowed = await asyncHooksCall("midi-qol.preSetReactionUsed", actor, effect);
   else if (kindId === "bonus") allowed = await asyncHooksCall("midi-qol.preSetBonusActionUsed", actor, effect);
@@ -272,8 +262,7 @@ export async function spend(ref: ActorRef, kindId: BudgetKindId, options: { coun
     // @ts-expect-error fvtt-types v14 ActiveEffect
     if (now.window) await now.window.update({ "system.changes": changes }, LEDGER_WRITE);
     else {
-      // An ended window still there gives way to the new one: one whose expiry has come is being removed by core's
-      // registry (on the active GM): wait for that rather than race it, then remove what is left
+      // An expiring window is being removed by core's registry on the active GM: wait rather than race it
       const ended = actor.effects.get(kind.windowId());
       if (ended && expiryDue(ended)) await goneOrTimeout(actor, ended.id!, 2000);
       await deleteEffectIfPresent(actor, kind.windowId());
@@ -332,9 +321,8 @@ function economyChanged(effect: ActiveEffect.Implementation, change: "created" |
 }
 
 /**
- * The windows' document events: `midi-qol.economyChanged` ({ actor, kind, effect, change }: read the state with
- * MidiQOL.economy.budget) on every client, whatever wrote the window (the ledger, the token HUD, expiry, a macro); a
- * window created or its count changed other than through the ledger is warned about on the client that did it.
+ * Fires `midi-qol.economyChanged` ({ actor, kind, effect, change }) on every client whatever wrote the window; a write
+ * not through the ledger is warned about on the client that made it.
  */
 export function setupLedgerEvents() {
   const byLedger = (options: object) => "midiLedger" in options && options.midiLedger === true;
@@ -350,8 +338,8 @@ export function setupLedgerEvents() {
 }
 
 /**
- * The token HUD's (or actor.toggleStatusEffect's) reaction and bonus action statuses, through the ledger: on spends,
- * off closes the window. Undefined (left to core) for other statuses, or a kind not tracked for this actor.
+ * Routes the reaction and bonus action status toggles through the ledger: on spends, off closes the window.
+ * Undefined (left to core) for other statuses or an untracked kind.
  */
 export async function toggleBudgetStatus(actor: Actor.Implementation, statusId: string, active: boolean | undefined): Promise<boolean | undefined> {
   const kind: BudgetKindId | undefined = statusId === "reaction" ? "reaction" : statusId === "bonusaction" ? "bonus" : undefined;

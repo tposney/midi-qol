@@ -2,8 +2,7 @@
 const MODULE_ID = "midi-qol";
 
 /*
- * Damage midi has calculated, applied through dnd5e's Actor5e#applyDamage (sub-plan:
- * ~/Documents/midi-next-damage-application-subplan-2026-11-18.md, section 3.1).
+ * Damage midi has calculated, applied through dnd5e's Actor5e#applyDamage.
  *
  * - calculateDamage short-circuit: an application carrying PRECALCULATED returns midi's totals; dnd5e's calculation
  *   and the calculate hooks don't run a second time.

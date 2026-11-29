@@ -7,9 +7,7 @@ import { isAfterCast, isSpellRunning } from "../lib/afterCast.js";
 //@ts-expect-error
 const ActivityChoiceDialog = dnd5e.applications?.activity?.ActivityChoiceDialog;
 
-// The post-hook choice list create() computed, keyed by item, so the dialog it opens reuses it in
-// _prepareContext instead of re-running the filter + prune hook. Overwritten on each create(); the
-// WeakMap lets entries be collected with their item.
+// create()'s list, reused by _prepareContext so the prune hook fires once per use
 const pendingChoices = new WeakMap();
 
 /** dnd5e's context for one choice; `uses` from dnd5e 6.1 */
@@ -21,10 +19,8 @@ export class MidiActivityChoiceDialog extends ActivityChoiceDialog {
   declare _prepareActivityContext: (activity: Activity) => ActivityChoiceContext;
   declare element: HTMLElement;
 
-  /** The item's offerable activities after midi's usability filter and the module prune hook.
-   *  Returns the surviving choice contexts as dnd5e prepares them ({id, name, img, sort, uses}), sorted. Single source of truth
-   *  for "which activities can be used" — shared by the dialog and the item-use entry points so the
-   *  prompt-vs-autoselect-vs-skip decision matches exactly what the dialog would display. */
+  /** The item's usable activities after midi's filter and the `midi-qol.itemUseActivitySelect` prune hook, as dnd5e's
+   *  choice contexts, sorted. The dialog and the item-use entry points both decide from this. */
   static async getActivities(item: Item.Implementation) {
     // @ts-expect-error no dnd5e types — item.system.activities / item.flags.dnd5e aren't typed
     const all = [...item.system.activities];
@@ -37,15 +33,12 @@ export class MidiActivityChoiceDialog extends ActivityChoiceDialog {
       })
       // After-cast activities last (their spell not running: greyed below "After casting")
       .sort((a, b) => Number(!!a.afterCast) - Number(!!b.afterCast) || a.sort - b.sort);
-    // Modules may remove entries from `activities` to make them unavailable for this use.
     await asyncHooksCallAll("midi-qol.itemUseActivitySelect", { activities, item });
     return activities;
   }
 
-  /** Resolve the activity to use for an item, applying the prune hook exactly once:
-   *  - 0 survivors  → null (caller should skip rolling the item)
-   *  - 1 survivor   → that Activity directly, no dialog (unless chooseActivity forces the prompt)
-   *  - 2+ survivors → render the picker and resolve to the chosen Activity (or null if dismissed) */
+  /** The activity to use: null when none survives (skip the item), the only one without a dialog unless
+   *  chooseActivity, else the one picked (null if dismissed). */
   static async create(item: Item.Implementation, { chooseActivity, ...options }: { chooseActivity?: boolean } & Record<string, unknown> = {}) {
     const activities = await this.getActivities(item);
     if (activities.length === 0) return null;
@@ -55,7 +48,7 @@ export class MidiActivityChoiceDialog extends ActivityChoiceDialog {
     return super.create(item, options);
   }
 
-  // Only here to satisfy the linter
+  // For the linter only
   get item() { return super.item };
 
   async _prepareContext(options) {
@@ -67,8 +60,7 @@ export class MidiActivityChoiceDialog extends ActivityChoiceDialog {
         `<img src="systems/dnd5e/icons/svg/mouse-left.svg" alt="${i18n("DND5E.Controls.LeftClick")}">`
       );
     }
-    // Reuse the list create() already computed (filter + prune hook fired once); only recompute if
-    // the dialog was constructed by some path that didn't go through create().
+    // Recomputed only when the dialog wasn't opened through create()
     const activities = pendingChoices.get(this.item) ?? await MidiActivityChoiceDialog.getActivities(this.item);
     return {
       ...await super._prepareContext(options),

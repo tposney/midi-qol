@@ -1,7 +1,7 @@
 import { askReactionGroup, type ReactionResult } from "../utils.js";
 
 /*
- * M32a step 4 (plan ~/Documents/midi-next-M32-plan-2026-11-22.md): one reaction request per user per event. The
+ * One reaction request per user per event. The
  * workflow runs every target of an event up to its reaction ask at once, each with a ticket; a ticket's ask waits until
  * every target has asked or finished without asking, then the batch sends one request per user (a section per creature),
  * the users in parallel. A creature asked alone, or one whose request carries a failed save's bonus part (a bonus prompt

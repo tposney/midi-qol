@@ -2,8 +2,7 @@ import { getDistance } from "../services/distance/service.js";
 import type { Activity } from "../../globals.js";
 
 /*
- * Chaining (the survey's "chaining or adding a newly chosen creature after the result": Chain Lightning, Chromatic Orb,
- * Sweeping Attack, Superior Hunter's Prey, Words of Creation): new targets chosen among the creatures near the one the
+ * Chaining (Chain Lightning, Chromatic Orb, Sweeping Attack, Superior Hunter's Prey, Words of Creation): new targets chosen among the creatures near the one the
  * use reached, never one the chain already took. Trigger Activity's "near" targets and entries' `near` choice use it.
  */
 

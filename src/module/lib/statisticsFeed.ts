@@ -3,7 +3,7 @@ import type { TargetOutcome } from "./outcomes.js";
 import { recordStatistic, statisticsProvider } from "../services/statistics/service.js";
 
 /*
- * M23: the statistics service fed from cues (no call from the workflow): on the active GM, which gets every cue in
+ * The statistics service fed from cues (no call from the workflow): on the active GM, which gets every cue in
  * full, while Roll statistics isn't off. An attack roll at its result (its targets' hits and misses); a use when it
  * ends (an immune target's damage counts though no hit points change); each target's damage taken and saves made;
  * death and concentration saves from their creature cues.

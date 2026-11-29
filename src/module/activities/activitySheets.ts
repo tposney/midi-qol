@@ -15,12 +15,12 @@ import { attachTokenOptions, templateOriginOptions } from "./activityHelpers.js"
 import { isMidiActivityType, type MidiActivity } from "./midiActivity.js";
 
 /*
- * midi's additions to dnd5e's activity sheets (M14 stage 3: were midi's sheet classes, installed by graft.ts), with no
- * wrap: midi's parts, actions and clean arrays are data on dnd5e's sheet classes; midi's tab and every part's extra data
- * are added in preRenderActivitySheet (Foundry calls it for each class in a sheet's chain, after the context is prepared
- * and before the parts are drawn; every part's context is that shared context); what midi does after drawing is in
- * renderActivitySheet. A type adds its own parts and data with registerSheetExtras. One wrap stays (user,
- * 2026-11-20): Attack's healing damage types (AttackActivity.ts), which dnd5e builds while drawing the effect part.
+ * midi's additions to dnd5e's activity sheets, with no wrap: midi's parts, actions and clean arrays are data on dnd5e's
+ * sheet classes; midi's tab and every part's extra data are added in preRenderActivitySheet (Foundry calls it for each
+ * class in a sheet's chain, after the context is prepared and before the parts are drawn; every part's context is that
+ * shared context); what midi does after drawing is in renderActivitySheet. A type adds its own parts and data with
+ * registerSheetExtras. One wrap stays: Attack's healing damage types (types.ts), which dnd5e builds while drawing the
+ * effect part.
  */
 
 type MidiStatus = { id: string, specialDuration: string[], onSave: boolean };
@@ -46,7 +46,7 @@ export interface SheetExtras {
   effect?: { template: string, templates: string[] };
   /** Keep dnd5e's activation part (Forward has no time or targeting) */
   keepActivation?: boolean;
-  /** The sheet's CSS classes (replacing dnd5e's, as midi's sheet class did) */
+  /** The sheet's CSS classes (replacing dnd5e's) */
   classes?: string[];
   /** Data for the type's parts, added before they are drawn */
   context?: (app: ActivitySheetApp, context: AnyMutableObject) => void;
@@ -159,7 +159,7 @@ function isMidiSheet(app: unknown): app is ActivitySheetApp {
   return !!app && typeof app === "object" && "activity" in app && isMidiActivityType(app.activity);
 }
 
-/** midi's tab and its sub-tabs (were midi's _getTabs), marked active as dnd5e's are */
+/** midi's tab and its sub-tabs, marked active as dnd5e's are */
 function addMidiTab(app: ActivitySheetApp, context: AnyMutableObject) {
   if (!MIDI_SUB_TABS.includes(app.tabGroups["midi-qol"])) app.tabGroups["midi-qol"] = "modConditions";
   const sub = (id: string, icon: string) => ({ id, group: "midi-qol", icon, label: i18n(`midi-qol.ActivitySheetTabs.${id}`) });
@@ -173,7 +173,7 @@ function addMidiTab(app: ActivitySheetApp, context: AnyMutableObject) {
   context.midiTab = marked["midi-qol"];
 }
 
-/** Data several parts read (was midi's _preparePartContext) */
+/** Data several parts read */
 function sharedContext(app: ActivitySheetApp, context: AnyMutableObject) {
   const activity = app.activity;
   context.hasDamage = activity.damage;
@@ -197,7 +197,7 @@ function triggeredActivityOf(activity: MidiActivity | undefined): MidiActivity |
     ?? (fromUuidSync(id, { strict: false }) as MidiActivity | null) ?? undefined;
 }
 
-/** The midi tab's data (was midi's _prepareMidiQolContext) */
+/** The midi tab's data */
 function midiTabContext(app: ActivitySheetApp, context) {
   context.midiStatuses = statusesOf(app).map(entry => ({ ...entry,
     durations: entry.specialDuration.map(key => ({ key, label: specialDurationChoices[key] ?? key }))
@@ -209,13 +209,11 @@ function midiTabContext(app: ActivitySheetApp, context) {
   context.ConfirmTargetOptions = Object.entries(confirmTargetOptions).map(([value, label]) => ({ value, label }));
   if (app.activity.forcedTargetConfirmation) {
     context.ConfirmTargetOptions = context.ConfirmTargetOptions.filter(o => o.value === app.activity.forcedTargetConfirmation);
-    // Show the effective value, not the stored one, and stop it being edited: the stored value
-    // has no effect while the activity forces a result.
+    // The effective value, read-only: the stored one has no effect while the activity forces a result
     context.confirmTargetsForced = true;
     context.confirmTargetsValue = app.activity.forcedTargetConfirmation;
 }
-// v14 message-mode values (was legacy CONST.DICE_ROLL_MODES). Stored legacy values are migrated
-// to v14 below so the picker matches and re-saves the new value.
+// Message-mode values; a stored legacy roll mode is converted below so the picker matches and saves the new value
 context.RollModeOptions = [
   { value: "default", label: i18n("Default") },
   { value: "public", label: i18n("CHAT.RollPublic") },
@@ -223,7 +221,6 @@ context.RollModeOptions = [
   { value: "blind", label: i18n("CHAT.RollBlind") },
   { value: "self", label: i18n("CHAT.RollSelf") }
 ];
-// Migrate-on-edit: normalize a legacy stored rollMode to its v14 equivalent for display + save.
 const srcMidi = context.source?.midiProperties;
 if (srcMidi && srcMidi.rollMode && srcMidi.rollMode !== "default")
   srcMidi.rollMode = rollModeToMessageMode(srcMidi.rollMode) ?? srcMidi.rollMode;
@@ -279,7 +276,6 @@ context.triggeredActivityRollAsOptions = Object.entries(triggeredActivityRollAsO
 });
 if ((triggeredActivityOf(context.activity))?.isSelfTriggerableOnly) {
   context.triggeredActivityRollAsOptions = context.triggeredActivityRollAsOptions.filter(o => o.value === "self");
-  // adjust target list
 }
 context.ignoreTraitsOptions = getIgnoreTraitsOptions().map((option) => {
   return { ...option, selected: !!midiProperties?.ignoreTraits?.has(option.value) }
@@ -295,7 +291,7 @@ context.overTimeRollAsOptions = [{ value: "target", label: i18n("midi-qol.OVERTI
 context.CEActive = installedModules.get("dfreds-convenient-effects");
 }
 
-/** After drawing (was midi's _onRender): status duration lists; region behaviour on sets the targeting override */
+/** After drawing: status duration lists; region behaviour on sets the targeting override */
 function onRender(app: ActivitySheetApp) {
   app.element.querySelectorAll<HTMLSelectElement>("select[data-midi-status-duration]")
     .forEach(select => select.addEventListener("change", event => addMidiStatusDuration(app, event)));
@@ -384,7 +380,7 @@ function openRegionBehaviorEditor(this: ActivitySheetApp) {
 
 /**
  * DAE's activity macro editor as a header button (green when the activity has a macro). Foundry 14's render hooks pass
- * the application's root element: the old `[elem]` (a jQuery list) threw on every activity sheet render.
+ * the application's root element, not a jQuery list.
  */
 function renderActivitySheetHook(app: unknown, element: HTMLElement) {
   const Editor = globalThis.DAE?.DIMEditor;

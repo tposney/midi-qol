@@ -5,7 +5,7 @@ import { conditionText } from "../lib/entries/conditionVocabulary.js";
 import { type EntryDocument, type OverlayShow, OVERLAY_SHOWS, entriesOfDocument, type EditorState } from "./entryEditorState.js";
 import { load, entryForSave } from "./entryEditorHomes.js";
 
-/* The entry editor's an overlay drawn as the item it makes: functions of its state (entryEditorState.ts) */
+/* The entry editor's overlay, drawn as the item it makes: functions of its state (entryEditorState.ts) */
 
 /** An overlay's base found once (the item it was saved against, else one of its identifier), then what is shown loaded */
 export async function resolveOverlay(ed: EditorState) {

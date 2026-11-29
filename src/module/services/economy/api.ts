@@ -6,16 +6,14 @@ import { cost, costContributorsApi, grantAttacks, grantedAttacks } from "./cost.
 import { economyPolicy, issueContributorsApi, issues } from "./issues.js";
 
 /**
- * MidiQOL.economy (M4): the ledger (each kind's window), spend, refund, reset; what a use costs and why it can't be
- * used now; the actor's policy per kind; cost and issue contributors
+ * MidiQOL.economy: the ledger, spend, refund, reset; what a use costs and why it can't be used now; the actor's policy
+ * per kind; cost and issue contributors
  */
 export const economyApi = {
   ledger, budget, spend, refund, reset, cost, issues, policy: economyPolicy,
-  // M7: budget kinds a module adds (legendary actions...): their windows, spends, issues and the turn model's view
   registerKind: registerBudgetKind, kinds: budgetKinds,
-  // M6: the movement budget, and taking a Dash or Disengage
   movement: movementState, checkMovement, takeDash, takeDisengage, isDisengaged, isForcedAction, standUp,
-  // M8: attacks a use grants (Flurry of Blows, Two-Weapon Fighting), used before the action
+  // Attacks a use grants (Flurry of Blows, Two-Weapon Fighting), used before the action's
   grantAttacks, grantedAttacks,
   opportunity: { meleeReach, footprintDistance, possibleReactors, provokes },
   costContributors: costContributorsApi, issueContributors: issueContributorsApi

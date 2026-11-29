@@ -7,8 +7,7 @@ import { chosenOr, entryState, originActor, registerAction, runEvent, setEntrySt
 import { addTargetDamageChange, targetContext } from "./useEvents.js";
 
 /*
- * M29 redirection (plan ~/Documents/midi-next-M29-plan-2026-11-21.md). `{ retarget: { to, by?, orLose? } }` at a
- * target event (the target the event is about):
+ * Redirection: `{ retarget: { to, by?, orLose? } }` at a target event (the target the event is about):
  * - targeted: the target is replaced in the use at once (the new one then has its own targeted event);
  * - attacked, hit: the replacement waits for the hit check (Workflow.checkHits takes it), which checks the same roll
  *   against the new target, with its own attacked event and reaction window; `to: "none"` at hit is a miss.
@@ -183,7 +182,7 @@ async function stateAction(run: ActionRun) {
   if (counts) counts.counts = { ...state };
 }
 
-/* Transfer damage (29c) */
+/* Transfer damage */
 
 const NOT_DAMAGE = new Set(["healing", "temphp", "midi-none"]);
 

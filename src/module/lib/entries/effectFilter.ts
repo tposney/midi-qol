@@ -7,7 +7,7 @@
  *  - `fromTypes: [...]` (its creator is one of these creature types: Dispel Evil and Good);
  *  - `changes: [...]` (one of its changes' keys starts with one of these: an ability score, the hit point maximum).
  * Every part given must hold. Never the creature's own concentration marker or an item's effect on it. A spell
- * effect whose level isn't known is asked about (the GM decides, user 2026-11-27); an instantaneous spell's effects
+ * effect whose level isn't known is asked about (the GM decides); an instantaneous spell's effects
  * aren't sustained by magic and aren't ended (Sage Advice SA180).
  */
 

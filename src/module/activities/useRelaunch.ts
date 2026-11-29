@@ -9,12 +9,11 @@ import { finishUse, onUseConsumption, onUsePreUse, prepareUse } from "./use.js";
 import { type MidiActivity } from "./midiActivity.js";
 
 /*
- * M10: a use goes through the restart (plan ~/Documents/midi-next-M10-plan-2026-11-19.md; spike
- * midi-next-use-relaunch-spike-2026-11-17.md). midi's `use` (MidiActivityMixin, installed per type) calls dnd5e's use
- * with a use key; midi's dnd5e.preUseActivity listener, registered first, cancels that call and restarts the use after
- * midi's async pre-use work (prepareUse): through the same `use`, marked, so dnd5e's use runs once for every other
- * listener. midi's `use` returns the restart's result. The marked run's listeners are permanent, keyed on the use's
- * workflow; the post-use work (finishUse) follows dnd5e's use.
+ * A use goes through a restart. midi's `use` (installed per type) calls dnd5e's use with a use key; midi's
+ * dnd5e.preUseActivity listener, registered first, cancels that call and restarts the use after midi's async pre-use
+ * work (prepareUse): through the same `use`, marked, so dnd5e's use runs once for every other listener. midi's `use`
+ * returns the restart's result. The marked run's listeners are permanent, keyed on the use's workflow; the post-use
+ * work (finishUse) follows dnd5e's use.
  */
 
 /** One use's working state between midi's pre-use work, dnd5e's use and midi's post-use work. */
@@ -45,9 +44,9 @@ function isRestartable(activity: Activity | undefined): activity is RestartableA
 }
 
 /**
- * midi's use (M14: was MidiActivityMixin's `use`, installed by graft.ts): calls dnd5e's use with a use key, so midi's
- * preUseActivity listener can cancel it and restart it after midi's pre-use work; returns the restart's result. A
- * chained OVERRIDE, as graft.ts installed it: midi's is next to dnd5e's, so other modules' wraps see each use once.
+ * midi's use: calls dnd5e's use with a use key, so midi's preUseActivity listener can cancel it and restart it after
+ * midi's pre-use work; returns the restart's result. A chained OVERRIDE: midi's is next to dnd5e's, so other modules'
+ * wraps see each use once.
  */
 export function installUse() {
   onActivityTypeAdopted(type => {
@@ -79,9 +78,9 @@ export function clearAbandonedUse(...configs: (ActivityUseConfiguration | undefi
 }
 
 /**
- * What a call to midi's use was given, by its use key: the restart runs midi's pre-use work on these, as midi's use
- * always did, not on dnd5e's prepared copies (which carry dnd5e's defaults: `configure: true`, the user's targets on
- * the message). The caller's usage gets the use's workflow from it, as before (macros read `config.workflow`).
+ * What a call to midi's use was given, by its use key: the restart runs midi's pre-use work on these, not on dnd5e's
+ * prepared copies (which carry dnd5e's defaults: `configure: true`, the user's targets on the message). The caller's
+ * usage gets the use's workflow from it (macros read `config.workflow`).
  */
 interface CallerConfigs { usage: ActivityUseConfiguration, dialog: RollDialogConfig, message: RollMessageConfig }
 const callers = new Map<string, CallerConfigs>();
@@ -148,7 +147,7 @@ function onActivityConsumption(activity: Activity, usageConfig: ActivityUseConfi
 }
 
 /**
- * A Cast activity's use (M14: was Cast's own `use` override): midi's use calls dnd5e's Cast use with a use key; this
+ * A Cast activity's use: midi's use calls dnd5e's Cast use with a use key; this
  * cancels it and restarts it, marked, after midi's checks (castPreChecks). The marked run goes on to the spell, whose own
  * use is a new one: the mark is taken off the usage before dnd5e hands it on.
  */

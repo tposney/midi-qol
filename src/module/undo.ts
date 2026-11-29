@@ -57,13 +57,12 @@ export function _queueUndoDataDirect(undoDataDef: UndoDataDirect) {
     let { actorUuid, tokenUuid } = undoEntry;
     const targetData = createTargetData(tokenUuid);
     if (targetData) {
-      // TODO: Verify this works
       undoData.allTargets?.set(actorUuid, targetData);
     }
   }
   addQueueEntry(undoDataQueue, undoData);
 }
-// Called by workflow to start a new undoWorkflow entry
+/** Starts the workflow's undo entry. */
 export async function saveUndoData(workflow: Workflow): Promise<boolean> {
   // Undo is by card: a use has its card by now
   if (!configSettings.undoWorkflow || !workflow.id) return true;
@@ -132,7 +131,7 @@ export function createTargetData(tokenUuid: string | null) {
   return targetData;
 }
 
-// Called to save snapshots of workflow actor/token data
+/** Snapshots the workflow's actor and token. */
 export function startUndoWorkflow(undoData: UndoData): boolean {
   if (!configSettings.undoWorkflow) return true;
   let actor = fromUuidSync(undoData.actorUuid) as Actor.Implementation | TokenDocument.Implementation | null | undefined;
@@ -175,9 +174,10 @@ export function addUndoChatCards(data: { id?: string, chatCardUuids: string[] })
   entry.chatCardUuids = [...new Set([...(entry.chatCardUuids ?? []), ...data.chatCardUuids])];
 }
 
-// Called after preamblecomplete so save references to all targets
-// This is a bit convoluted since we don't want to pass massive data elements over the wire.
-// The total data for an undo entry can be measred in megabytes, so just pass uuids to the gm client and they can look up the tokens/actors
+/**
+ * Records the targets after preamble complete, as uuids only: an entry's snapshots can run to megabytes, so the GM's
+ * client looks the documents up itself.
+ */
 export async function saveTargetsUndoData(workflow: Workflow) {
   if (!workflow.undoData) return;
   workflow.undoData.targets = [];
@@ -233,7 +233,6 @@ export function queueUndoData(data: UndoData): boolean {
 }
 
 export function addQueueEntry(queue: UndoData[], data: UndoData) {
-  // add the item
   let added = false;
   for (let i = 0; i < queue.length; i++) {
     if ((data.serverTime ?? 0) > (queue[i].serverTime ?? 0)) {
@@ -268,7 +267,7 @@ export async function undoTillWorkflow(workflowId: string, undoTarget: boolean, 
     if (undoDataQueue.length > 0 && removeWorkflow) {
       const undoData = undoDataQueue.shift();
       if (undoData) {
-        // This should be unneeded as removing the chat card should trigger removal of the workflow
+        // Removing the card should remove the workflow; this is a backstop
         queryUser(game.users?.get(undoData.userId ?? ""), "removeWorkflow", undoData.id).catch(err => console.warn("midi-qol | removeWorkflow", err));
       }
     }
@@ -353,7 +352,7 @@ async function removeChatCards(messages: ChatMessage.Implementation[]) {
 }
 
 export function getRemoveUndoEffects(effectsData: ActiveEffect.Source[], actor: Actor.Implementation): string[] {
-  if (!effectsData) return []; // should only hapoen for unlinked unmodified
+  if (!effectsData) return []; // unlinked, unmodified
   const effectsToRemove = actor.effects.filter(effect => {
     return !effectsData.some(effectData => effect.id === effectData._id);
   }).map(effect => effect.id!) ?? [];
@@ -361,7 +360,7 @@ export function getRemoveUndoEffects(effectsData: ActiveEffect.Source[], actor: 
 }
 
 function getRemoveUndoItems(itemsData: Item.Source[], actor: Actor.Implementation): string[] {
-  if (!itemsData) return []; // Should only happen for unchanged unlinked actors
+  if (!itemsData) return []; // unlinked, unmodified
   const itemsToRemove = actor.items.filter(item => {
     return !itemsData?.some(itemData => item.id === itemData._id);
   }).map(item => item.id!);
@@ -428,7 +427,6 @@ async function undoSingleTokenActor({ tokenUuid, actorUuid, actorData, tokenData
   }
 
   await daeSettled();
-  // revisit this for v11 and effects not transferred
   const effectsToAdd = (actorData?.effects ?? [])
     .filter(efData => !efData?.flags?.dae?.transfer && !actor.effects.some(effect => efData._id === effect.id));
   if (debugEnabled > 0) warn("undoSingleTokenActor | Effects to add ", actor.name, effectsToAdd);
@@ -461,8 +459,8 @@ async function undoSingleTokenActor({ tokenUuid, actorUuid, actorData, tokenData
     await actor.update(actorChanges, { noConcentrationCheck: true })
   }
   if (tokenDoc) {
-    // Without the actor delta on either side: the snapshot has none, and the actor restore above covers it. (Changes are
-    // flattened, so deleting `delta` from them afterwards never removed its keys.)
+    // Without the actor delta on either side: the snapshot has none, and the actor restore above covers it. Changes are
+    // flattened, so deleting `delta` from them afterwards would not remove its keys.
     tokenChanges = tokenData ? getChanges(snapshotToken(tokenDoc), tokenData) : {};
     if (!foundry.utils.isEmpty(tokenChanges)) {
       // @ts-expect-error extra option silliness

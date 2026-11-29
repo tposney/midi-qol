@@ -1,2 +1,2 @@
-/** midi's steps (M5): abort and cancel. Moved from Workflow's WorkflowState_<name> methods; `this` is `workflow`. */
+/** midi's steps: abort and cancel. */
 export declare function registerAbortSteps(): void;

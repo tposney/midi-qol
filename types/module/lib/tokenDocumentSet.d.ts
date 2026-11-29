@@ -23,8 +23,8 @@ export declare function rememberSyntheticToken(token: Token.Implementation): voi
  */
 export declare function tokenOf(document: TokenDocument.Implementation | null | undefined): Token.Implementation | undefined;
 /**
- * A workflow's token set: a Set of TokenDocuments (every member, with a canvas token or not; a deleted token stays a member while the workflow is in memory). Members are
- * added, removed and tested as a Token, a TokenDocument or a uuid. Reading it (iteration, `size`, `first()`) gives the
+ * A workflow's token set: a Set of TokenDocuments, with a canvas token or not (a deleted token stays a member while the
+ * workflow is in memory). Members are added, removed and tested as a Token, a TokenDocument or a uuid. Reading it (iteration, `size`, `first()`) gives the
  * canvas tokens, or in document mode every member's TokenDocument; `documents`, `count`, `tokens` and `uuids` are the
  * same in both modes, and midi itself reads only those. Iteration is over the members as it starts (members added
  * meanwhile aren't visited). Copy one with `new TokenDocumentSet(set)`; set algebra (`difference`, `union`,

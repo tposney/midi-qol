@@ -10,7 +10,7 @@ import { type Home, changeLabel, effectSummary, isActivity, type EditorState } f
 import { cardMacros } from "./entryEditorView.js";
 import { editedItem, entryForSave } from "./entryEditorHomes.js";
 
-/* The entry editor's an activity's card, an item's settings, an effect's changes: functions of its state (entryEditorState.ts) */
+/* The entry editor's activity card, item settings and effect changes: functions of its state (entryEditorState.ts) */
 
 /* An effect's own data in the form view: what it gives, how long, its changes (editable) */
 
@@ -319,8 +319,7 @@ export function midiProperties(h: Home): string {
   const empty = (v: unknown) => v === undefined || v === null || v === "" || (Array.isArray(v) && !v.length) || (typeof v === "object" && !Array.isArray(v) && !Object.keys(v as object).length);
   const parts: string[] = [];
   for (const [key, field] of Object.entries(fields)) {
-    // Trigger Activity is the card's Then line
-    // and its identifier is for whoever writes the item, not what the activity does
+    // Trigger Activity is the card's Then line; the identifier isn't something the activity does
     if (key.startsWith("triggeredActivity") || key === "identifier") continue;
     const value = plain(activity.midiProperties?.[key]);
     const initial = plain(typeof field.initial === "function" ? (field.initial as () => unknown)() : field.initial);

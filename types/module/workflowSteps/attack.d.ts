@@ -1,2 +1,2 @@
-/** midi's steps (M5): the attack roll and the hits. Moved from Workflow's WorkflowState_<name> methods; `this` is `workflow`. */
+/** midi's steps: the attack roll and the hits. */
 export declare function registerAttackSteps(): void;

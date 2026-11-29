@@ -1,6 +1,6 @@
 import { Activity } from "../../globals.js";
 /**
- * What midi does with each activity type, in place of per-type getter overrides on midi's subclasses.
+ * What midi does with each activity type.
  * A type with no policy is not automated: midi runs no workflow for it (dnd5e's `order`, another module's type until
  * it registers one).
  */
@@ -35,7 +35,7 @@ export declare function installActivityPrototype(): void;
 /**
  * A new activity (an item's add button, `Item5e#createActivity`) pairs with no other activity unless the data says so:
  * `otherActivityId: "none"`. Stored activities without the field keep "unset" (midi works out the pairing). A wrap,
- * not a hook (M14 D2): by `preUpdateItem` the activity's data always has the field, so a duplicated or copied activity
+ * not a hook: by `preUpdateItem` the activity's data always has the field, so a duplicated or copied activity
  * set to unset couldn't be told from a new one; here the caller's data is still as given.
  */
 export declare function installActivityCreation(types: Set<string>): void;
@@ -46,8 +46,8 @@ type AdoptionListener = (type: string) => void;
 /** Install something for every adopted type: those adopted already, and each one adopted later */
 export declare function onActivityTypeAdopted(listener: AdoptionListener): void;
 /**
- * Every dnd5e activity type whose policy is automated: midi's own (midiPolicies) and any a module registered (M14:
- * adoption follows the policy, not a list of type names). A type with no policy is not automated.
+ * Every dnd5e activity type whose policy is automated: midi's own (midiPolicies) and any a module registered. A type
+ * with no policy is not automated.
  */
 export declare function adoptAutomatedTypes(): void;
 /** midi uses dnd5e's activity type `type`: its localization prefixes, then what each installer adds (onActivityTypeAdopted) */

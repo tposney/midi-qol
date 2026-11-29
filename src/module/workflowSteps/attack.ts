@@ -8,7 +8,7 @@ import { expireMyEffects, getAutoRollAttack, getAutoRollDamage, isActivityType, 
 import { setStepRun } from "../steps/steps.js";
 import { Workflow, type WorkflowState } from "../Workflow.js";
 
-/** midi's steps (M5): the attack roll and the hits. Moved from Workflow's WorkflowState_<name> methods; `this` is `workflow`. */
+/** midi's steps: the attack roll and the hits. */
 export function registerAttackSteps(): void {
   setStepRun("midi-qol.WaitForAttackRoll", async ({ workflow }: { workflow: Workflow }): Promise<WorkflowState> => {
     // Attack per target: this use has its targets (template, confirmation) and its cost; each target gets its own use

@@ -20,12 +20,6 @@ import Token = foundry.canvas.placeables.Token;
 // Target types that represent discrete creatures (not areas)
 const creatureTargetTypes = ["creature", "enemy", "ally", "willing"];
 
-/**
- * Determines if the enforceSingleWeaponTarget setting should apply to this activity.
- * Returns false for emanation/AoE activities that naturally target multiple creatures.
- * @param activity The activity to check
- * @returns true if single target should be enforced
- */
 export function attachTokenOptions(selected: string) {
   return ["default", "caster", "target"].map(value => ({
     value,
@@ -42,20 +36,18 @@ export function templateOriginOptions(selected: string) {
   }));
 }
 
+/** Whether the enforceSingleWeaponTarget setting applies to the activity: never to an area, emanation or explicit count. */
 export function shouldEnforceSingleTarget(activity: Activity): boolean {
   if (!configSettings.enforceSingleWeaponTarget) return false;
   if (!allAttackTypes.includes(activity.actionType)) return false;
 
-  // Don't enforce for emanation or AoE targeting - these naturally target multiple creatures
   const isEmanationTargeting = activityHasAutoPlaceTemplate(activity) || activityHasEmanationNoTemplate(activity);
   const isAoETargeting = !isEmanationTargeting && activityHasAreaTarget(activity);
   if (isEmanationTargeting || isAoETargeting) return false;
 
-  // If an explicit target count is set, respect it instead of enforcing single target
   const hasExplicitCount = activity.target?.affects?.count && activity.target.affects.count !== "";
   if (hasExplicitCount) return false;
 
-  // Enforce for creature-like target types, or when there's no target specification at all
   const affectsType = activity.target?.affects?.type;
   return !affectsType || creatureTargetTypes.includes(affectsType);
 }
@@ -65,12 +57,11 @@ export async function removeFlanking(actor: Actor.Implementation): Promise<void>
   if (CEFlanking && CEFlanking.name) await CERemoveEffect({ effectName: CEFlanking.name, uuid: actor.uuid });
 }
 
-//
 export function setDamageRollMinTerms(rolls?: Roll[]) {
   if (rolls && sumRolls(rolls)) {
     for (let roll of rolls) {
       for (let term of roll.terms) {
-        // I don't like the default display and it does not look good for dice so nice - fiddle the results for maximised rolls
+        // A maximised die (min = faces) shows its maximum, for the card and Dice So Nice
         if (term instanceof foundry.dice.terms.Die && term.modifiers.includes(`min${term.faces}`)) {
           for (let result of term.results) {
             result.result = term.faces ?? 1;
@@ -94,7 +85,6 @@ export async function doActivityReactions(activity: Activity, workflow: Workflow
         if (result.name) {
           targetToken.actor?.reset();
           workflow.actor.reset();
-          // targetToken.actor?.prepareData(); // allow for any items applied to the actor - like shield spell
         }
         return result;
       })());
@@ -114,13 +104,9 @@ export function activityConsumptionHook(activity: Activity, usageConfig: Activit
 }
 
 /**
- * Check if an activity's target count is a formula (not a plain number or blank).
- * By the time this runs, prepareFinalData has already evaluated the formula to a number,
- * so we check the raw _source data for the original formula string.
- * If activity.target.override is true, the formula lives on the activity;
- * otherwise it's inherited from the item via _setOverride.
- * A formula-based count means the target count may change with scaling or other roll data,
- * so target confirmation should be deferred until after the consumption dialog.
+ * Whether an activity's target count is a formula (not a plain number or blank), so target confirmation waits until
+ * after the consumption dialog. Read from `_source` (the activity's when `target.override`, else the item's):
+ * prepareFinalData has already evaluated the formula.
  */
 export function activityHasScaledTargetCount(activity: Activity): boolean {
   // @ts-expect-error no dnd5e-types - override is added by dnd5e's _setOverride, _source is raw DataModel source
@@ -129,9 +115,6 @@ export function activityHasScaledTargetCount(activity: Activity): boolean {
     ? activity._source?.target?.affects?.count
     // @ts-expect-error no dnd5e-types
     : activity.item?.system?._source?.target?.affects?.count;
-  // Blank or missing means no explicit count (infinite targets) — not scaled.
-  // A plain numeric string like "3" is already resolved — not scaled.
-  // Anything else is a formula that may depend on roll data — treat as scaled.
   if (typeof sourceCount !== "string" || sourceCount === "") return false;
   return /[^0-9.]/.test(sourceCount);
 }
@@ -145,7 +128,7 @@ function activityRequiresPostTemplateConfirmation(activity: Activity): boolean {
 }
 
 export function requiresTargetConfirmation(activity: Activity, options: MidiOptions): boolean {
-  // fix for very silly value choice in midi properties.
+  // midi properties store "none" as well as "never"
   if (["none", "never"].includes(options.workflowOptions?.targetConfirmation ?? "")) return false;
   if (options.workflowOptions?.targetConfirmation === "always") return true;
   // The targets this use will have: those it was given, else the user's (another use can change the user's meanwhile).
@@ -155,13 +138,8 @@ export function requiresTargetConfirmation(activity: Activity, options: MidiOpti
     : [...targets].map(target => tokenFor(target)).filter((document): document is TokenDocument.Implementation => !!document);
   const targetCount = targetDocuments.length;
   if (["enchant", "summon"].includes(activity.type)) return false;
-  /*
-   * "Choose Targets" (target.affects.choice) means "when targeting an area, can the user choose who
-   * it affects?". dnd5e only renders the checkbox while a template type is set
-   * (shared/fields/field-targets.hbs), so clearing the template type leaves a stored true that is
-   * invisible on the sheet but was still forcing confirmation on every use. Apply it only under the
-   * condition it can be set.
-   */
+  // "Choose Targets" (target.affects.choice) is for areas: dnd5e shows the checkbox only while a template type is set,
+  // so a cleared template type can leave a stored true that is invisible on the sheet
   if (activity.target?.affects?.choice && activity.target?.template?.type) return true;
   if (["", "self", undefined].includes(activity.target?.affects?.type) && ["", undefined, "self"].includes(activity.range?.units)) return false;
   if (activity.target?.affects.type === "self") return false;
@@ -262,9 +240,8 @@ export async function postTemplateConfirmTargets(activity: Activity, options: Mi
     workflow.setTargets(userTargetsKeepingUndrawn(workflow.targets));
     if (needCanSeeSense && isMidiActivityType(workflow.activity)) await setupCanSeeSense(workflow.activity, { workflow });
   }
-  // Only show confirmation here if the activity deferred from pre-template
-  // (i.e. it has a template or scaled target count). Otherwise preTemplateTargets
-  // already handled confirmation and we just need to sync targets.
+  // Confirmed here only when deferred from before the template (a template or a scaled target count); otherwise
+  // preTemplateTargets confirmed them
   if (activityRequiresPostTemplateConfirmation(activity) && requiresTargetConfirmation(activity, options)) {
     await workflow.flushCardWrites(); // a person decides next
     const result = await confirmTargets(activity, "postTemplate", options);
@@ -273,17 +250,14 @@ export async function postTemplateConfirmTargets(activity: Activity, options: Mi
     }
     return result === true;
   }
-  // Only sync targets from game.user.targets when the activity has a template or
-  // scaled target count — these need post-template syncing because dnd5e auto-targets
-  // tokens inside the template. For non-template activities, targets were already set
-  // in setupTargets and must not be overwritten from game.user.targets (which may have
-  // been changed by concurrent effects during the async workflow state transitions).
+  // Re-read from game.user.targets only with a template or scaled count (dnd5e targets the tokens inside the
+  // template); otherwise setupTargets set them, and concurrent effects may have changed the user's since.
   // A use given its targets (workflowOptions.ignoreUserTargets) keeps them: the user's targets may be anyone's by now. An
   // area's targets are the template's, whatever it was given
   const keepGiven = !!workflow.workflowOptions?.ignoreUserTargets && !activityHasAreaTarget(activity);
-  // Targets worked out from the template are the use's already (user-targets plan stage 2). A use the player is shown them
-  // for reads them back, as macros filter a template's targets by editing the player's (MISC Arms of the Astral Self,
-  // Limited Magic Immunity: the plan's "must keep"); one they aren't shown keeps its own
+  // Targets worked out from the template are the use's already. A use the player is shown them for reads them back, as
+  // macros filter a template's targets by editing the player's (MISC Arms of the Astral Self, Limited Magic Immunity);
+  // one they aren't shown keeps its own
   const ownTemplateTargets = workflow.templateTargetsComputed && !workflow.showsTargetsToUser;
   if (activityRequiresPostTemplateConfirmation(activity) && game.user?.targets && !keepGiven && !ownTemplateTargets) {
     await updateTargets();
@@ -295,7 +269,7 @@ export async function resolveTargetConfirmation(activity: Activity, options: Tar
   if (!canvas.tokens?.active) {
     await canvas.tokens?.activate();
   }
-  // TODO looks like fvtt-types is broken for scene controls
+  // fvtt-types' scene controls types don't fit
   const uiControls = ui.controls as any;
   const savedControl = uiControls?.control;
   const savedTool = uiControls?.tool;
@@ -303,12 +277,10 @@ export async function resolveTargetConfirmation(activity: Activity, options: Tar
   const tokenTargetTool = tokenControl?.tools?.target;
   await uiControls?.activate({ control: tokenControl.name, tool: tokenTargetTool.name });
   const wasMaximized = !((activity.actor?.sheet as foundry.applications.api.ApplicationV2)?.minimized);
-  // Hide the sheet that originated the preview
   if (wasMaximized) await activity.actor?.sheet?.minimize();
 
   let targets = new Promise((resolve, reject) => {
-    // no timeout since there is a dialog to close
-    // create target dialog which updates the target display
+    // No timeout: the dialog is closed
     options ??= {};
     options.callback = resolve;
     const dialog = new TargetConfirmationDialog(activity.actor!, activity, game.user!, options);
@@ -343,9 +315,7 @@ function isTokenInside(template: foundry.canvas.placeables.MeasuredTemplate.Impl
   // No backing Region during preview, so derive the band from the template.
   if (!withinBand(templateElevationBand(template.document), token)) return false;
 
-  // TODO: This can be vastly simplified, _IF_ we can assume gridded scenes
-  // Check for center of each square the token uses.
-  // e.g. for large tokens all 4 squares
+  // The centre of each square the token covers (all 4 for a large token)
   const pos = tokenSourcePosition(token);
   const startX = pos.width >= 1 ? 0.5 : (pos.width / 2);
   const startY = pos.height >= 1 ? 0.5 : (pos.height / 2);
@@ -364,13 +334,12 @@ function isTokenInside(template: foundry.canvas.placeables.MeasuredTemplate.Impl
           ty = ty + template.shape.height / 2;
         }
 
-        // If volumetric templates installed always leave targeting to it.
+        // Volumetric templates does its own wall checks
         if (!installedModules.get("levelsvolumetrictemplates")) {
           // @ts-expect-error v14 collision level not in fvtt-types
           contains = !CONFIG.Canvas.polygonBackends.sight.testCollision({ x: tx, y: ty }, { x: currGrid.x + templatePos.x, y: currGrid.y + templatePos.y }, { mode: "any", type: "move", level: collisionLevel(token) })
         }
       }
-      // Check the distance from origin.
       if (contains) return true;
     }
   }
@@ -414,11 +383,9 @@ export function isAoETargetable(targetToken: TokenOrDocument, options: { selfTok
 }
 
 /**
- * midi's flags for an activity template region — the marker `isTemplateRegion` tests, the caster
- * token and, when `constrainTemplatePlacement` is on, the range limit `preCreateRegion` enforces.
- *
- * Shared so a region placed interactively (via `dnd5e.createMeasuredTemplate`) and one placed
- * programmatically (via `createActivityTemplateRegions`) carry the same flags.
+ * midi's flags for an activity template region: the marker `isTemplateRegion` tests, the caster token and, with
+ * `constrainTemplatePlacement`, the range limit `preCreateRegion` enforces. The same for a region placed interactively
+ * (`dnd5e.createMeasuredTemplate`) or by `createActivityTemplateRegions`.
  */
 export function midiTemplateFlags(activity: any): Record<string, unknown> {
   const flags: Record<string, unknown> = { activityTemplate: true };
@@ -426,7 +393,7 @@ export function midiTemplateFlags(activity: any): Record<string, unknown> {
   if (casterToken) flags.sourceTokenUuid = casterToken.document.uuid;
   if (activity?.item) flags.itemUuid = activity.item.uuid;
   if (activity?.actor) flags.actorUuid = activity.actor.uuid;
-  // The use it is placed for (13.0.42 and earlier wrote these too)
+  // The use it is placed for
   if (activity) for (const [key, value] of Object.entries(Workflow.templateWorkflowFlags(activity))) if (value) flags[key] = value;
   const range = activity?.range;
   const rangeUnits = range?.units;
@@ -710,16 +677,10 @@ export function isTemplateRegion(region: unknown): boolean {
 }
 
 /**
- * Create template Regions for an activity at known positions, without the placement UI.
- *
- * dnd5e's `TemplatePlacement.fromActivity` bundles the interactive placement with the region
- * creation, so there is no system API for "put this activity's template here" — which is what a
- * TrapWorkflow and midi's auto-placed templates need. The region data mirrors what
- * `TemplatePlacement.fromActivity` builds, so a template placed this way is indistinguishable from
- * one the player positioned by hand.
- *
- * Sizes go through dnd5e's own `convertLength`, from the activity's units to the scene's, then to
- * pixels. The deprecated `AbilityTemplate` path skipped that conversion.
+ * Creates template Regions for an activity at known positions, without the placement UI (TrapWorkflow, auto-placed
+ * templates): dnd5e's `TemplatePlacement.fromActivity` only places interactively. The region data mirrors what
+ * fromActivity builds, so the result is indistinguishable from a hand-placed one. Sizes go through dnd5e's
+ * `convertLength`, from the activity's units to the scene's, then to pixels.
  */
 export async function createActivityTemplateRegions(
   activity: any,
@@ -826,13 +787,9 @@ export function computeActivityTemplateTargets(
 
 
 /**
- * Returns tokens inside a template without modifying game.user.targets.
- * Accepts a MeasuredTemplate placeable, a MeasuredTemplateDocument, a RegionDocument, or a UUID string.
- * In v14, MeasuredTemplates are backed by Regions — when no placeable is available,
- * falls back to Region-based targeting via testPoint().
- * Handles WalledTemplates, VolumetricTemplates, and standard template targeting.
- * Note: When VolumetricTemplates is active, game.user.targets may be modified as a
- * side effect of computeRegion3d — the returned array is still the authoritative result.
+ * The tokens inside a template (a MeasuredTemplate placeable or document, a RegionDocument, or a UUID), without
+ * setting game.user.targets; Region-based (testPoint) when there is no placeable. Handles WalledTemplates and
+ * VolumetricTemplates; the latter's computeRegion3d may change game.user.targets, but the returned array is the result.
  */
 export function computeTargetsFromTemplate(
   template: foundry.canvas.placeables.MeasuredTemplate.Implementation | MeasuredTemplateDocument
@@ -845,30 +802,24 @@ export function computeTargetsFromTemplate(
   if (!autoTarget) autoTarget = configSettings.autoTarget;
   if (autoTarget === "none") return [];
 
-  // Resolve to a MeasuredTemplate placeable, falling back to RegionDocument for v14
   let mTemplate: foundry.canvas.placeables.MeasuredTemplate.Implementation | undefined;
   let regionDoc: RegionDocument.Implementation | undefined;
 
   if (typeof template === "string") {
     const doc = fromUuidSync(template);
     if (doc?.documentName === "Region") {
-      // Region UUID (v14 native) — use Region targeting directly
       regionDoc = doc as RegionDocument.Implementation;
     } else if (doc) {
       const mtDoc = doc as MeasuredTemplateDocument;
       mTemplate = mtDoc.object ?? undefined;
       if (!mTemplate && mtDoc._id) {
-        // v14 compat: proxy MeasuredTemplateDocument with no placeable — look up backing Region
+        // A proxy MeasuredTemplateDocument with no placeable: its backing Region
         regionDoc = canvas.scene?.regions.get(mtDoc._id) ?? undefined;
       }
     }
   } else if ((template as { documentName?: string })?.documentName === "Region") {
-    /*
-     * A Region document passed directly — including an *unsaved* one. That is what
-     * `canvas.regions.placeRegions` hands to its `onChange` callback on every move during
-     * placement, and `testPoint` is pure geometry, so it answers correctly before the region is
-     * ever saved. This is the live targeting preview.
-     */
+    // Possibly unsaved: `canvas.regions.placeRegions` hands one to `onChange` on every move during placement, and
+    // testPoint is pure geometry. This is the live targeting preview.
     regionDoc = template as unknown as RegionDocument.Implementation;
   } else if (template instanceof MeasuredTemplateDocument) {
     mTemplate = template.object ?? undefined;
@@ -879,7 +830,6 @@ export function computeTargetsFromTemplate(
     mTemplate = template as foundry.canvas.placeables.MeasuredTemplate.Implementation;
   }
 
-  // v14: Region-based targeting when no placeable is available
   if (!mTemplate && regionDoc) {
     return computeTargetsFromRegion(regionDoc, selfTokenRef, ignoreSelf, AoETargetType, autoTarget);
   }
@@ -890,7 +840,7 @@ export function computeTargetsFromTemplate(
   const useWalledTemplates = autoTarget === "walledtemplates"
     && !!game.modules.get("walledtemplates")?.active && !!mTemplate.shape;
   if (!useWalledTemplates) {
-    // For cones/rays during preview, the shape may be stale (computed with old direction)
+    // A cone's or ray's shape may be stale during preview (the old direction)
     const templateType = mTemplate.document.t;
     if (templateType === "cone" || templateType === "ray" || !mTemplate.shape) {
       const { shape } = computeTemplateShapeDistance(mTemplate.document);
@@ -974,12 +924,8 @@ function regionElevationBand(regionDoc: RegionDocument.Implementation): { bottom
   const topInclusive = (regionDoc.elevation as { topInclusive?: boolean } | undefined)?.topInclusive;
   if (Number.isFinite(declaredTop)) return { bottom, top: declaredTop as number, topInclusive };
   const height = regionShapeHeight(regionDoc.shapes?.at?.(0));
-  /*
-   * A region with no declared bottom is unbounded below, and there is no base to measure a derived
-   * height from — `-Infinity + height` is still `-Infinity`, which collapsed the band to
-   * (-Infinity, -Infinity) and excluded every token. dnd5e 6.0's `TemplatePlacement` sets no
-   * elevation at all, so every template region placed through it targeted nobody.
-   */
+  // No declared bottom: unbounded, as there is no base to add a height to (-Infinity + height would exclude every
+  // token). dnd5e 6.0's TemplatePlacement sets no elevation at all.
   if (height === undefined || !Number.isFinite(bottom)) return { bottom, top: Infinity };
   return { bottom, top: bottom + height };
 }
@@ -1029,7 +975,6 @@ function lvtContainedIds(regionDoc: RegionDocument.Implementation | undefined, c
   return api.computeRegion3d(regionDoc, candidates.map(tk => tk.document), false) ?? [];
 }
 
-/** LOS from the region's shape origin to a token - lvt does no wall checking on v14. */
 /**
  * The point a Region's area spreads from, for wall and cover checks. Not every shape has x/y: an emanation keeps
  * its position on its base token (dnd5e 6's self-centred areas), a polygon in its points; reading them as 0 measured
@@ -1066,6 +1011,7 @@ export function regionShapeOrigin(regionDoc: RegionDocument.Implementation): { x
   }
 }
 
+/** A movement wall between the region's shape origin and a token (lvt does no wall checking on v14). */
 function regionWallBlocked(regionDoc: RegionDocument.Implementation, token: Token.Implementation): boolean {
   const origin = regionShapeOrigin(regionDoc);
   if (!origin) return false;
@@ -1078,10 +1024,8 @@ function regionWallBlocked(regionDoc: RegionDocument.Implementation, token: Toke
 }
 
 /**
- * v14 Region-based targeting: returns tokens inside a Region using testPoint().
- * Used when a MeasuredTemplate has been converted to a Region (v14 compat layer)
- * and no MeasuredTemplate placeable is available.
- * Does not support VolumetricTemplates or WalledTemplates (those modules need their own v14 updates).
+ * The tokens inside a Region (testPoint), for a template with no MeasuredTemplate placeable. No WalledTemplates
+ * support.
  */
 function computeTargetsFromRegion(
   regionDoc: RegionDocument.Implementation,
@@ -1121,8 +1065,7 @@ function areaBarred(regionDoc: RegionDocument.Implementation, token: Token.Imple
 }
 
 /**
- * v14 Region-based containment check: mirrors isTokenInside() but uses regionDoc.testPoint().
- * Checks each grid square the token occupies, with optional wall-blocking.
+ * isTokenInside() for a Region: each grid square the token covers, optionally blocked by walls.
  */
 function isTokenInsideRegion(
   regionDoc: RegionDocument.Implementation,
@@ -1147,15 +1090,12 @@ function isTokenInsideRegion(
       const testX = pos.x + x * grid.size!;
       const testY = pos.y + y * grid.size!;
 
-      // Use polygonTree.testPoint with tolerance=1 to include boundary tokens.
-      // regionDoc.testPoint uses Clipper strict containment (boundary = outside),
-      // but MeasuredTemplate.shape.contains was boundary-inclusive. Tolerance of 1px matches that behavior.
-      // Note: Foundry v14's token.testInsideRegion() uses tolerance 0.75 — we intentionally use 1 here
-      // to maintain parity with the legacy isTokenInside() boundary-inclusive behavior.
+      // Tolerance 1 counts the boundary as inside, as isTokenInside() does: regionDoc.testPoint is strict (boundary
+      // outside), and core's token.testInsideRegion() uses 0.75
       let contains = regionDoc.polygonTree.testPoint({ x: testX, y: testY }, 1);
 
       if (contains && wallsBlockTargeting) {
-        // Always check - lvt does no wall checking on v14.
+        // Even with lvt: it does no wall checking on v14
         contains = !CONFIG.Canvas.polygonBackends.sight.testCollision(
           wallOrigin,
           { x: testX, y: testY },
@@ -1197,12 +1137,7 @@ export function computeTargetsFromTemplates(
   return Array.from(allTargetTokens);
 }
 
-/**
- * Get currently selected tokens in the scene or user's character's tokens.
- * @returns {Token5e[]}
- */
-
-
+/** The selected tokens in the scene, else the user's character's tokens. */
 export function getSceneTargets(): Token.Implementation[] {
   return globalThis.dnd5e.utils.getSceneTargets();
 }

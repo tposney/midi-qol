@@ -16,23 +16,14 @@ interface ConditionEditorOptions {
 }
 
 /**
- * Build a static completion tree representing everything available in the
- * condition evaluation sandbox. Derived from createConditionData() and
- * asyncMySafeEval() — assumes a workflow is active, which is the case
- * for all advantage/disadvantage/grants condition flags.
- *
- * Pulls rich type info (children, instanceChildren, staticChildren) from the
- * existing macro-autocomplete tree where available, then overlays
- * condition-specific fields and helper functions.
+ * A completion tree of the condition sandbox (createConditionData() and asyncMySafeEval()), assuming a workflow, as
+ * all advantage/disadvantage/grants flags have. Reuses the macro-autocomplete tree's entries where it has them.
  */
 function buildConditionCompletions(api: any): Record<string, any> {
   const completions: Record<string, any> = {};
   const tree = api.tree;
 
-  /**
-   * Clone a tree entry, preserving children/instanceChildren/staticChildren
-   * references and overlaying extra children and/or overriding top-level fields.
-   */
+  /** A shallow copy of a tree entry with overrides and extra children */
   function cloneWithExtras(
     treeEntry: any,
     overrides?: Record<string, any>,
@@ -46,17 +37,15 @@ function buildConditionCompletions(api: any): Record<string, any> {
     return entry;
   }
 
-  // Actor system schema children — used for root-level and target getRollData() fields
+  // getRollData() fields, at the root and on target
   const actorSystemChildren = tree.actor?.children?.system?.children ?? {};
 
-  // ── Direct properties set by createConditionData ──
   completions.isAttuned = { type: "property", detail: "boolean", info: "Whether the triggering item is attuned" };
   completions.options = { type: "property", detail: "object", info: "Roll options passed to the evaluation" };
   completions.isConcentrationCheck = { type: "property", detail: "boolean", info: "Whether this is a concentration check" };
   completions.isDeathSave = { type: "property", detail: "boolean", info: "Whether this is a death saving throw" };
 
-  // ── actor sub-object — plain object, NOT the full Actor document ──
-  // In createConditionData: rollData.actor = {}; only raceOrType, typeOrRace, isCombatTurn are set
+  // A plain object, not the Actor: createConditionData sets only these three
   completions.actor = {
     type: "property",
     detail: "object",
@@ -68,14 +57,11 @@ function buildConditionCompletions(api: any): Record<string, any> {
     }
   };
 
-  // items/equippedItems arrays
   completions.items = { type: "property", detail: "array", info: "All actor item roll data (array)" };
   completions.equippedItems = { type: "property", detail: "array", info: "Equipped item roll data (array)" };
   completions.worldTime = { type: "property", detail: "number", info: "Current world time (game.time.worldTime)" };
 
-  // ── Target sub-object — getRollData() spread + system getter + condition fields ──
-  // In createConditionData: rollData.target = { get system() {...}, ...theTargetActor.getRollData() }
-  // getRollData() flattens actor.system to root, so target has abilities, attributes, etc. directly
+  // { get system(), ...target.getRollData() }: getRollData() puts abilities, attributes... at its root
   const actorSystemEntry = tree.actor?.children?.system;
   completions.target = {
     type: "property",
@@ -102,7 +88,6 @@ function buildConditionCompletions(api: any): Record<string, any> {
     }
   };
 
-  // Target identity fields at root level
   completions.targetUuid = { type: "property", detail: "string", info: "Target token document UUID" };
   completions.targetId = { type: "property", detail: "string", info: "Target token ID" };
   completions.targetActorUuid = { type: "property", detail: "string", info: "Target actor UUID" };
@@ -110,16 +95,13 @@ function buildConditionCompletions(api: any): Record<string, any> {
   completions.raceOrType = { type: "property", detail: "string", info: "Target's race or creature type" };
   completions.typeOrRace = { type: "property", detail: "string", info: "Target's creature type or race" };
 
-  // Visibility at root level
   completions.canSense = { type: "property", detail: "boolean", info: "Whether actor can sense the target" };
   completions.canSee = { type: "property", detail: "boolean", info: "Whether actor can see the target" };
 
-  // General
   completions.humanoid = { type: "property", detail: "string[]", info: "Array of humanoid race/type strings" };
   completions.tokenUuid = { type: "property", detail: "string", info: "Actor's token document UUID" };
   completions.tokenId = { type: "property", detail: "string", info: "Actor's token ID (deprecated)" };
 
-  // ── Workflow — pull rich children from midiCompletions tree entry ──
   completions.workflow = cloneWithExtras(tree.workflow,
     { info: "The active midi-qol Workflow instance" }
   );
@@ -127,7 +109,6 @@ function buildConditionCompletions(api: any): Record<string, any> {
     { detail: "Workflow", info: "Alias for workflow" }
   );
 
-  // ── Activity — pull rich children from midiCompletions tree entry ──
   completions.activity = cloneWithExtras(tree.activity,
     { info: "The workflow's triggering activity" }
   );
@@ -144,9 +125,7 @@ function buildConditionCompletions(api: any): Record<string, any> {
   completions.hasAttack = { type: "property", detail: "boolean", info: "Whether the activity has an attack roll" };
   completions.hasDamage = { type: "property", detail: "boolean", info: "Whether the activity deals damage" };
 
-  // ── item — item roll data (getRollData().item), NOT the full Item document ──
-  // In createConditionData: rollData.item = data.workflow.item.getRollData().item
-  // This is item.system data spread + name, type, img, etc.
+  // The item's getRollData().item, not the Item
   const itemSystemChildren = tree.item?.children?.system?.children ?? {};
   completions.item = {
     type: "property",
@@ -158,31 +137,25 @@ function buildConditionCompletions(api: any): Record<string, any> {
     }
   };
 
-  // ── Damage type info ──
   completions.damageTypes = { type: "property", detail: "object", info: "Damage types from the roll ({type: true})" };
   completions.defaultDamageType = { type: "property", detail: "object", info: "Default damage type from the roll" };
 
-  // ── Combat fields ──
   completions.combatRound = { type: "property", detail: "number", info: "Current combat round number" };
   completions.combatTurn = { type: "property", detail: "number", info: "Current combat turn number" };
   completions.combatTime = { type: "property", detail: "number", info: "Combat time (round + turn/100)" };
   completions.isCombatTurn = { type: "property", detail: "boolean", info: "Whether it's the actor's combat turn" };
 
-  // ── Constants — pull rich children from global tree ──
   if (tree.CONFIG) completions.CONFIG = cloneWithExtras(tree.CONFIG);
   if (tree.CONST) completions.CONST = cloneWithExtras(tree.CONST);
 
-  // ── Sandbox helper functions (merged by asyncMySafeEval/mySafeEval) ──
-  // Pull function completions from the MidiQOL tree to avoid duplicating detail/info strings.
-  // These are the same functions exported on globalThis.MidiQOL and injected into the condition sandbox.
+  // Sandbox helpers (merged by asyncMySafeEval/mySafeEval)
   const midiChildren = tree.MidiQOL?.children ?? {};
 
-  // Roll — pull rich class info (static + instance methods) from global tree
   completions.Roll = cloneWithExtras(tree.Roll,
     { info: "Foundry Roll class for dice expressions" }
   );
 
-  // Functions shared with MidiQOL namespace — reference tree entries directly
+  // Also on MidiQOL
   for (const fn of [
     "findNearby", "findNearbyCount", "checkNearby", "hasCondition",
     "checkIncapacitated", "canSee", "canSense", "computeDistance",
@@ -191,7 +164,7 @@ function buildConditionCompletions(api: any): Record<string, any> {
     if (midiChildren[fn]) completions[fn] = midiChildren[fn];
   }
 
-  // Functions only available in condition sandbox (not in MidiQOL namespace)
+  // Only in the sandbox
   completions.checkDefeated = {
     type: "function",
     detail: "(actorRef) => 0 | 1",
@@ -212,7 +185,6 @@ function buildConditionCompletions(api: any): Record<string, any> {
     detail: "string",
     info: "UUID of the first user-targeted token (outside workflow context)"
   };
-  // combat — pull rich children from global tree (game.combat runtime data)
   completions.combat = cloneWithExtras(tree.game?.children?.combat ?? tree.combat,
     { detail: "Combat", info: "Active combat encounter (game.combat)" }
   );
@@ -226,8 +198,7 @@ function buildConditionCompletions(api: any): Record<string, any> {
     detail: "(actor) => string",
     info: "Get creature type (NPCs) or race (PCs) of an actor"
   };
-  // getRollData() fields are available at the root level too (abilities, attributes, details, etc.)
-  // Merge actor system schema completions so users can type e.g. abilities.str.mod directly
+  // getRollData() fields are at the root too (abilities.str.mod)
   if (actorSystemChildren) {
     for (const [key, value] of Object.entries(actorSystemChildren as Record<string, any>)) {
       if (!completions[key]) {
@@ -240,27 +211,19 @@ function buildConditionCompletions(api: any): Record<string, any> {
 }
 
 /**
- * Build a Blockly-specific category specification for the condition editor.
- * Organized into: Actor Data, Target Data, Workflow, Combat, Functions.
- * Only includes variables explicitly available in the condition sandbox.
- * Each category maps JS code paths to completion entries used by the
- * Blockly editor to register property/function blocks.
+ * The Blockly editor's categories: JS code paths to completion entries, only what the condition sandbox has.
  */
 function buildBlocklyCategories(api: any): Record<string, Record<string, any>> {
   const midiChildren = api.tree?.MidiQOL?.children ?? {};
-  // getRollData() flattens system data, so actor.abilities.str.mod is correct
-  // (not actor.system.abilities.str.mod) in the condition sandbox
+  // getRollData() puts system data at its root: actor.abilities.str.mod, not actor.system.abilities.str.mod
   const actorSystemChildren = api.tree?.actor?.children?.system?.children ?? {};
 
-  // Item system children for getRollData().item properties — prefer Item5e if available
   const itemSystemChildren = api.tree?.Item5e?.children?.system?.children
     ?? api.tree?.item?.children?.system?.children ?? {};
 
-  // Activity children from the completion tree
   const activityChildren = api.tree?.activity?.children ?? {};
 
-  // Build indexed array children: indices 0-4, each with item system properties
-  // Generates code like items[0].name, equippedItems[2].level, etc.
+  // items[0].name ... equippedItems[4].level
   function buildArrayItemChildren(): Record<string, any> {
     const indexed: Record<string, any> = {};
     for (let i = 0; i <= 4; i++) {
@@ -274,7 +237,6 @@ function buildBlocklyCategories(api: any): Record<string, Record<string, any>> {
     return indexed;
   }
 
-  // Build actor entries: condition-specific leaf fields + namespace blocks for system subtrees
   const actorEntries: Record<string, any> = {
     "actor.raceOrType": { type: "property", detail: "string", info: "Race (PCs) or creature type (NPCs)" },
     "actor.typeOrRace": { type: "property", detail: "string", info: "Creature type (NPCs) or race (PCs)" },
@@ -286,7 +248,7 @@ function buildBlocklyCategories(api: any): Record<string, Record<string, any>> {
     items: { type: "property", detail: "object[]", info: "Actor's items (item.getRollData() format)", children: buildArrayItemChildren() },
     tokenUuid: { type: "property", detail: "string", info: "Actor's token document UUID" },
   };
-  // Add system subtrees as namespace blocks (actor.abilities, actor.attributes, etc.)
+  // System subtrees as namespace blocks (actor.abilities...)
   for (const [key, entry] of Object.entries(actorSystemChildren as Record<string, any>)) {
     const children = entry?.children ?? entry?.instanceChildren;
     if (children && Object.keys(children).length > 0) {
@@ -294,7 +256,6 @@ function buildBlocklyCategories(api: any): Record<string, Record<string, any>> {
     }
   }
 
-  // Build target entries: condition-specific leaf fields + namespace blocks for system subtrees
   const targetEntries: Record<string, any> = {
     "target.canSee": { type: "property", detail: "boolean", info: "Whether target can see the attacker" },
     "target.canSense": { type: "property", detail: "boolean", info: "Whether target can sense the attacker" },
@@ -314,7 +275,6 @@ function buildBlocklyCategories(api: any): Record<string, Record<string, any>> {
     targetUuid: { type: "property", detail: "string", info: "Target token document UUID" },
     typeOrRace: { type: "property", detail: "string", info: "Target's creature type or race" },
   };
-  // Add system subtrees as namespace blocks (target.abilities, target.attributes, etc.)
   for (const [key, entry] of Object.entries(actorSystemChildren as Record<string, any>)) {
     const children = entry?.children ?? entry?.instanceChildren;
     if (children && Object.keys(children).length > 0) {
@@ -487,11 +447,10 @@ export class ConditionEditor extends HandlebarsApplicationMixin(ApplicationV2) {
     const codeMirrorEl = this.element.querySelector("code-mirror") as HTMLElement | null;
     if (!codeMirrorEl) return;
 
-    // Set value programmatically — avoids HTML attribute escaping issues with quotes/special chars.
+    // Set as a property: an attribute would need quotes escaped
     const editorValue = this.originalValue;
     (codeMirrorEl as any).value = editorValue;
 
-    // Inject contextual completions into the code-mirror element via macro-autocomplete API
     const macroAutoComplete = (game as any).modules?.get("macro-autocomplete");
     const api = macroAutoComplete?.api;
     // What entries, reactions and tags add comes from their registries, over the hand-kept base
@@ -534,11 +493,9 @@ export class ConditionEditor extends HandlebarsApplicationMixin(ApplicationV2) {
     this.#watch = setInterval(update, 400);
   }
 
-  /** Read current value from the code-mirror element */
   #getCurrentValue(): string {
     const codeMirrorEl = this.element.querySelector("code-mirror") as HTMLElement | null;
     if (!codeMirrorEl) return this.originalValue;
-    // Foundry's <code-mirror> exposes the value as a property
     return (codeMirrorEl as any).value ?? this.originalValue;
   }
 
@@ -557,7 +514,6 @@ export class ConditionEditor extends HandlebarsApplicationMixin(ApplicationV2) {
       if (!confirmed) return this;
     }
     clearInterval(this.#watch);
-    // Clean up contextual completions
     const api = (game as any).modules?.get("macro-autocomplete")?.api;
     const codeMirrorEl = this.element?.querySelector("code-mirror");
     if (api?.clearContextCompletions && codeMirrorEl) {

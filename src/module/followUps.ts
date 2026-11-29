@@ -54,7 +54,7 @@ export async function addFollowUp(workflow: Workflow, activity: Activity, option
     critical: !!workflow.isCritical,
     used: false
   });
-  // With the run's next card write when the workflow is running (offered as it ends), else at once
+  // Throttled: lands with the running workflow's next card write
   await workflow.performThrottledUpdate(message, { [FOLLOW_UPS]: followUps } as ChatMessage.UpdateData);
   return true;
 }

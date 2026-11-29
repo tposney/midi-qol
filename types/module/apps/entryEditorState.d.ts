@@ -16,7 +16,7 @@ export interface EntryDocument {
 }
 /** The same entries three ways: read as sentences, as a form, as JSON */
 export type View = "sentence" | "form" | "json";
-/** The views offered; "form" is still accepted when opening: the sentence view with its pane open (the old form view) */
+/** The views offered; "form" is still accepted when opening: the sentence view with its pane open */
 export declare const VIEWS: readonly View[];
 export type OverlayShow = "result" | "changes" | "base" | "overlay";
 export declare const OVERLAY_SHOWS: readonly OverlayShow[];
@@ -83,9 +83,9 @@ export declare function changesOf(effect: ActiveEffect.Implementation): {
     endsStored: string;
 };
 export declare const CHANGE_MODES: Record<string, string>;
-/** What an effect does while it lasts: its statuses, its changes, how long */
 /** A change's key as the system labels its field (an item's for an enchantment or an item's effect, else an actor's), else the key */
 export declare function changeLabel(effect: ActiveEffect.Implementation, key: string): string;
+/** What an effect does while it lasts: its statuses, its changes, how long */
 export declare function effectSummary(document: unknown): {
     statuses: string;
     changes: string[];

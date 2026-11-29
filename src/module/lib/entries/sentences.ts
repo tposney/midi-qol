@@ -238,11 +238,11 @@ export function entrySentence(entry: Entry, context: SentenceContext): EntrySent
   return { lines, options: options.join(" · ") };
 }
 
-/** The triggers the picker offers where an entry lives: groups of (event, who) by what an author looks for */
-/** `if`: a condition the trigger brings with it (a vocabulary's term) */
+/** A trigger the picker offers; `if`: a condition the trigger brings with it (a vocabulary's term) */
 export interface TriggerChoice { event: string, who?: string, if?: string, label: string }
 export interface TriggerGroup { label: string, choices: TriggerChoice[] }
 
+/** The triggers the picker offers where an entry lives: groups of (event, who) by what an author looks for */
 export function triggerGroups(home: EntryHome, registered: readonly string[]): TriggerGroup[] {
   const records = registered.map(eventRecord).filter(r => !r.only || r.only === home);
   const of = (name: string) => records.filter(r => r.group === name);

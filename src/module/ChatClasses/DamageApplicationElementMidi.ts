@@ -7,7 +7,6 @@ import { Workflow } from "../Workflow.js";
 import { cardMidiState, cardSourceActor, cardDamageRolls, cardTargetDetail, storedMidiFlag, cardDamageMatches } from "../lib/cardState.js";
 import { CalcDamageOptions, CombinedTargetDescriptor, DamageApplicationOptions, DamageDescription, DamageListEntry, Dnd5eSystem } from "../../globals.js";
 
-// SVG Icons for midi-qol custom change sources (using dnd5e SVGs for consistent styling)
 /** The two fields change-source cycling mutates, viewed generically. */
 type CyclableOptions = { ignore?: Record<string, Set<string> | boolean | undefined>, downgrade?: Set<string> };
 
@@ -131,9 +130,7 @@ export class DamageApplicationElementMidi extends globalThis.dnd5e.applications.
     if (safeGetGameSetting("dnd5e", "autoCollapseChatTrays") !== "manual") this.open = false;
   }
 
-  /**
-   * Override to handle "all" type and midi custom change types for labels
-   */
+  /** Labels for the "all" type and midi's change types too */
   getChangeSourceOptions(type: string, change: string, options: DamageApplicationOptions, isActive: boolean):
     { label: string, mode: string, pressed: string, title: string } {
     let mode = "active";
@@ -158,16 +155,7 @@ export class DamageApplicationElementMidi extends globalThis.dnd5e.applications.
     return { label, mode, title, pressed: mode === "active" ? "false" : mode === "ignore" ? "true" : "mixed" };
   }
 
-  /**
-   * Append midi's custom change-source buttons after the parent builds the entry.
-   *
-   * The signature is positional and dnd5e widened it: 6.0 calls
-   * `buildTargetListEntry(targetList, { uuid, name })`, where the list is now the *first* argument
-   * because entries are grouped into it. Taking the old single-argument form did not fail loudly —
-   * it destructured `uuid` and `name` off the target list, got `undefined` for both, and passed one
-   * argument where two were expected, so every target entry was built against a target that did not
-   * exist.
-   */
+  /** Adds midi's change-source buttons to dnd5e's entry. */
   buildTargetListEntry(targetList: HTMLElement, { uuid, name }: { uuid: string, name?: string }): HTMLLIElement | void {
     const li = super.buildTargetListEntry(targetList, { uuid, name: name && displayTokenName(uuid, name) }) as HTMLLIElement | undefined;
     if (!li) return;
@@ -183,14 +171,9 @@ export class DamageApplicationElementMidi extends globalThis.dnd5e.applications.
   }
 
   /**
-   * Show the active change sources on the target row itself.
-   *
-   * dnd5e 6.0 moved these into a popover on the target pill, opened by *right-clicking* it
-   * (`pointerup` with `button === 2`). Until 5.3 they were inline on the row and one click away, so
-   * midi puts them back — icon only, with the state on hover.
-   *
-   * dnd5e's own `#onPaneInteract` cannot serve these: it cycles whatever is in `#paneState.targets`,
-   * which is only populated when the pane opens. The click is handled here against this row's uuid.
+   * The change sources inline on the target row, icon only with the state on hover: dnd5e 6 shows them only in a
+   * popover opened by right-clicking the pill. dnd5e's `#onPaneInteract` can't handle these clicks: it cycles
+   * `#paneState.targets`, filled only when the pane opens.
    */
   #addInlineChangeSources(
     li: HTMLLIElement,
@@ -201,12 +184,8 @@ export class DamageApplicationElementMidi extends globalThis.dnd5e.applications.
     const pill = li.querySelector("target-pill");
     if (!pill) return;
     pill.querySelector(".midi-inline-changes")?.remove();
-    /*
-     * Borrow dnd5e's own structure — `.target-pane > menu.menu-change-sources > li` inside the pill
-     * — so its styling for these buttons applies as-is: icon sizing, the strike-through when a
-     * source is ignored, the turn-down arrow when downgraded, the pressed colours. Only the pane's
-     * chrome is undone in CSS, because here it is an inline row rather than a floating popover.
-     */
+    // dnd5e's structure (`.target-pane > menu.menu-change-sources > li`), so its button styling applies; midi's CSS
+    // undoes only the popover chrome.
     const row = document.createElement("div");
     row.classList.add("target-pane", "midi-inline-changes");
     const menu = document.createElement("menu");
@@ -217,12 +196,8 @@ export class DamageApplicationElementMidi extends globalThis.dnd5e.applications.
         ? (values ? ["threshold"] : [])
         : Array.from((values ?? []) as Set<string>);
       for (const type of types) {
-        /*
-         * midi's own changes take midi's icon; only dnd5e's take the damage type's. Uncanny dodge
-         * is not a property of the damage type — showing `piercing.svg` for it said nothing about
-         * what applied — so it uses the image of whatever granted it, recorded when the damage was
-         * calculated.
-         */
+        // midi's changes take midi's icon, dnd5e's the damage type's. Uncanny dodge shows the image of what granted
+        // it, recorded when the damage was calculated.
         const midiIcon = change === "uncannyDodge"
           ? (foundry.utils.getProperty(options, "midi.uncannyDodgeIcon") as string | undefined) ?? MIDI_CHANGE_ICONS[change]
           : MIDI_CHANGE_ICONS[change];
@@ -256,13 +231,7 @@ export class DamageApplicationElementMidi extends globalThis.dnd5e.applications.
     pill.append(row);
   }
 
-  /**
-   * The graphic for a change source.
-   *
-   * `dnd5e-icon` fetches its src and parses it as SVG — it exists to tint monochrome system icons
-   * with `--icon-fill`. An item image is full-colour raster and cannot be used that way, so those
-   * render as a plain `<img>` instead.
-   */
+  /** `dnd5e-icon` parses its src as SVG (to tint it), so a raster item image is a plain `<img>`. */
   #changeSourceGraphic(icon: string): { html: string, wrapperClass: string } {
     if (icon.toLowerCase().endsWith(".svg")) {
       return { html: `<dnd5e-icon src="${icon}" inert></dnd5e-icon>`, wrapperClass: "" };
@@ -320,19 +289,14 @@ export class DamageApplicationElementMidi extends globalThis.dnd5e.applications.
   }
 
   /**
-   * dnd5e's per-target options, decorated with midi's save/resistance detail.
-   *
-   * Built on `super` rather than in a private map of midi's own. The old version seeded
-   * `{ multiplier: 1 }`, and `getMergedOptions` resolves `options.multiplier ?? fallback` — so the
-   * multiplier was pinned to 1 and the ×½/×2 buttons had no effect. It also dropped the
-   * `originatingMessage` dnd5e's default carries.
+   * dnd5e's per-target options with midi's save/resistance detail. Built on `super`, which keeps dnd5e's multiplier
+   * and `originatingMessage`: a `multiplier` set here would override the ×½/×2 buttons.
    */
   getTargetOptions(uuid: string): DamageApplicationOptions {
     const options = super.getTargetOptions(uuid) as DamageApplicationOptions;
     const sourceActorUuid = cardSourceActor(this.chatMessage)?.uuid;
     try {
-        // `system.targets`, which MidiUsageMessageData extends with midi's per-target detail. 6.0
-        // passes a token uuid here; an actor uuid covers targets recorded without a token.
+        // dnd5e passes a token uuid; an actor uuid covers targets recorded without a token.
         const targets = (foundry.utils.getProperty(this.chatMessage, "system.targets") ?? []) as Array<CombinedTargetDescriptor>;
         const descriptor = targets.find(target => target.token === uuid || target.actor === uuid);
         if (!descriptor) return options;
@@ -368,7 +332,7 @@ export class DamageApplicationElementMidi extends globalThis.dnd5e.applications.
   // Flag categories for active damage modifiers
   static SET_FLAGS = ["modification", "resistance", "vulnerability", "immunity",
     "absorption", "spell", "magic", "nonmagic", "DR", "uncannyDodge"];
-  static SAVE_FLAGS = ["saved", "superSaver", "semiSuperSaver"]; // Use "all" type for consolidated icon
+  static SAVE_FLAGS = ["saved", "superSaver", "semiSuperSaver"]; // shown as one "all" icon
   static BOOL_FLAGS = ["threshold"];
 
   calculateDamage(actor: Actor.Implementation, options: DamageApplicationOptions) {
@@ -378,7 +342,6 @@ export class DamageApplicationElementMidi extends globalThis.dnd5e.applications.
     const temp = Math.floor(Math.max(0, rawTemp ?? 0));
     const tempMax = rawTempMax ?? 0;
 
-    // Build active object from flag categories
     const active: Record<string, Set<string> | boolean> = {};
     for (const flag of [...DamageApplicationElementMidi.SET_FLAGS, ...DamageApplicationElementMidi.SAVE_FLAGS]) {
       active[flag] = new Set();
@@ -391,7 +354,6 @@ export class DamageApplicationElementMidi extends globalThis.dnd5e.applications.
       for (const damage of damages) {
         const isDRType = ["none", "midi-none"].includes(damage.type);
 
-        // Set flags that use actual damage type
         for (const flag of DamageApplicationElementMidi.SET_FLAGS) {
           if (damage.active?.type?.[flag]) (active[flag] as Set<string>).add(damage.type);
           if (damage.active?.all?.[flag]) (active[flag] as Set<string>).add("ALL");
@@ -400,13 +362,12 @@ export class DamageApplicationElementMidi extends globalThis.dnd5e.applications.
             if ((value as Record<string, unknown>)?.[flag]) (active[flag] as Set<string>).add(special);
           }
         }
-        // Save flags use "all" for consolidated icon, skip DR types
+        // One "all" icon for saves; not for DR types
         if (!isDRType) {
           for (const flag of DamageApplicationElementMidi.SAVE_FLAGS) {
             if (damage.active?.type?.[flag] || damage.active?.all?.[flag]) (active[flag] as Set<string>).add("all");
           }
         }
-        // Boolean flags (threshold is flat)
         for (const flag of DamageApplicationElementMidi.BOOL_FLAGS) {
           if (damage.active?.[flag]) active[flag] = true;
         }

@@ -2,9 +2,8 @@ import type { Entry, EntryAction, EntryWho } from "./types.js";
 import { engineWho } from "./names.js";
 
 /*
- * What an item does, arranged by how each behaviour starts (the item view's model:
- * ~/Documents/midi-next-item-view-redesign-2026-11-27.md). Built from the item as stored, not from where each part is
- * kept:
+ * What an item does, arranged by how each behaviour starts (the item view's model). Built from the item as stored,
+ * not from where each part is kept:
  *   uses        activities a player chooses, each with what is added at its steps and the activities it launches
  *   reactions   reaction activities, and entries offered as a reaction
  *   triggers    what happens when something happens to or near the owner; options the owner may add to another use
@@ -14,9 +13,7 @@ import { engineWho } from "./names.js";
  *   anyUse      steps added to every use of the item (with one chosen activity they are that use's steps)
  *   unreached   activities no player can choose and nothing launches
  * A follow-on activity (one only automation uses) is nested in whatever launches it; one a player can also choose is
- * a link there. Nothing here words anything: rows name their entry, the view words them.
- *
- * Pure: no Foundry.
+ * a link there. Nothing here words anything: rows name their entry, the view words them. Pure: no Foundry.
  */
 
 /** An activity as the model reads it (from the stored item: `behaviourItem`) */

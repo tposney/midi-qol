@@ -1,10 +1,7 @@
 import { adoptedActivityTypes } from "./activityPrototype.js";
 import { Activity, ActivityUseConfiguration, RollDialogConfig, RollMessageConfig } from "../../globals.js";
 
-/*
- * What midi adds to dnd5e's activities: the type midi reads them as, and which types midi uses.
- * (M14: from MidiActivityMixin.ts, midi's activity class layer until then.)
- */
+/* What midi adds to dnd5e's activities: the type midi reads them as, and which types midi uses. */
 
 /** An activity of a type midi uses (adoptActivityType): midi's functions apply to it */
 export function isMidiActivityType(activity: unknown): activity is MidiActivity {
@@ -39,8 +36,6 @@ export type MidiActivity = Activity & {
   isSelfTriggerableOnly?: boolean;
   use?(usage?: ActivityUseConfiguration, dialog?: RollDialogConfig, message?: RollMessageConfig): Promise<unknown>;
 };
-
-/* midi's own activity methods (M14 stage 2: were MidiActivityMixin members, installed on dnd5e's classes by graft.ts) */
 
 /**
  * The activity an ammunition item contributes, if any.

@@ -7,15 +7,14 @@ import { Workflow } from "../../Workflow.js";
 import { rollModifiersService, type RollModifier, type RollModifierContributor, type RollQuery } from "./service.js";
 
 /*
- * midi's own attack-roll rules as rollModifiers contributors (previously inline in Workflow.checkAttackAdvantage), so
- * another module can replace one (unregister it, register its own) or switch it off. The optional rules among them
- * (invisible and hidden attackers, a nearby foe) are rule units in src/rules (M30). Each keeps the attribution key
- * and label it always had: other modules remove some by key (CAT's removeAttackDisadvantage(workflow, "nearbyFoe")).
+ * midi's own attack-roll rules as rollModifiers contributors, so another module can replace one (unregister it,
+ * register its own) or switch it off. The optional rules (invisible and hidden attackers, a nearby foe) are rule units
+ * in src/rules. Attribution keys and labels are stable: other modules remove some by key (CAT's
+ * removeAttackDisadvantage(workflow, "nearbyFoe")).
  */
 
 /**
- * The workflow of an attack query, with the attacker and its first target: as a TokenDocument (proposal section 18), and
- * its canvas Token for the rules that need the canvas (sight, distance, Perceptive), undefined when it isn't drawn.
+ * The workflow of an attack query, with the attacker and its first target: as a TokenDocument, and its canvas Token for the rules that need the canvas (sight, distance, Perceptive), undefined when it isn't drawn.
  */
 export function attackContext(query: RollQuery) {
   const workflow = query.workflow;

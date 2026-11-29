@@ -9,20 +9,16 @@ import { getDistance } from "../services/distance/service.js";
 import { defineService } from "../api/services.js";
 
 /*
- * M22a: what releases a readied use (plan ~/Documents/midi-next-M20-M22-plan-2026-11-24.md, "midi helping with
- * triggers"). A readied use may name its trigger: `{ on, who?, within? }`. midi notices it from its own events, each
- * raised once on one client: a creature's turn start or end (the turn events, on the active GM), its use once resolved
- * (attack, cast, any use: on the user's client), and its move into or out of `within` of the readier (the move
- * watchers, opportunity.ts: the mover is stopped there while it is decided, then goes on). Who: the triggering creature
- * against the readier (hostile, ally, any, or one creature by uuid; never the readier). Reach: `within` feet, else the
- * readied activity's range at the creature. For each match the readier's owner (an active player, the one whose
- * character it is first; else the GM) is asked once through the request core, with the module's prompt (`prompt`: a
- * request handler type) or midi's Release / Hold; a GM can answer from the player list; time out: hold. Released: the
- * triggering creature is the target unless the prompt chose others.
+ * What releases a readied use. A readied use may name its trigger: `{ on, who?, within? }`. Each event is raised once
+ * on one client: a creature's turn start or end (on the active GM), its use once resolved (attack, cast, any use: on
+ * the user's client), and its move into or out of `within` of the readier (opportunity.ts: the mover is stopped there
+ * while it is decided). Who: hostile, ally, any, or one creature by uuid; never the readier. Reach: `within` feet, else
+ * the readied activity's range. For each match the readier's owner (its character's player first, else the GM) is
+ * asked once, with the module's prompt (`prompt`: a request handler type) or midi's Release / Hold; time out: hold.
+ * Released: the triggering creature is the target unless the prompt chose others.
  *
- * deferredTriggers (single service): midi notices the events and asks the active provider what they set off; midi's
- * own (the rules above) is the default. A module replaces it (its own matching, deciding, asking), or wraps it to
- * change one part; the pieces are exported on MidiQOL.deferred (offer, matches, readier) for a provider to reuse.
+ * deferredTriggers (single service): midi's rules above are the default provider. A module replaces or wraps it; the
+ * pieces are on MidiQOL.deferred (offer, matches, readier).
  *
  *   MidiQOL.services.register("deferredTriggers", "my-module", {
  *     async event({ on, subject }) { for (const use of MidiQOL.deferred.list()) if (…) await MidiQOL.deferred.release(use.id, { targets: [subject.uuid] }); },
@@ -148,7 +144,6 @@ export async function raiseTrigger(on: DeferredTriggerOn, subject: TokenDocument
   }
 }
 
-/** The readied uses watching movement on this scene (opportunity.ts checks a move against them) */
 /** A distance around a readier a mover's path is checked against */
 export interface MovementWatch { use: DeferredUse, readier: TokenDocument.Implementation, within: number, enters: boolean, leaves: boolean }
 
@@ -257,7 +252,6 @@ export function registerDeferredTriggers() {
       if (token) await raise({ on, subject: token, reason: i18n(key).replace("{name}", tokenName(token)) });
     }, { detached: true });
   }
-  // A use resolved (on the client that made it)
   Hooks.on("midi-qol.RollComplete" as never, ((workflow: Workflow) => {
     const subject = tokenFor(workflow.token ?? workflow.actor);
     const activity = workflow.activity;

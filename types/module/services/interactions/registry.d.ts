@@ -108,7 +108,6 @@ export declare function reachRule(id: string): InteractionReachRule;
 export declare function setReachRule(id: string, rule: Partial<InteractionReachRule> | null): Promise<void>;
 /** Whether the subject reaches the target under the interaction's rule (or the given one): the reason it doesn't */
 export declare function reachReason(id: string, subject: TokenDocument.Implementation, target: InteractionTarget, kind: InteractionTargetKind, rule?: InteractionReachRule): string | undefined;
-/** Setup: the reach service, its setting, midi's target kinds */
 export declare function registerInteractionBasics(): void;
 /** Whether the subject has anything to do with the target at all (wherever it stands) */
 export declare function hasInteractions(subjectRef: TargetRef, targetRef: TargetRef): boolean;

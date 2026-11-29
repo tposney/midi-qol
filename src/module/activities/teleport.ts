@@ -17,7 +17,7 @@ export function setupTeleportActivity() {
   const sheet = game.system.applications.activity.TeleportSheet;
   if (!base || !sheet) return;
   if (debugEnabled > 0) warn("MidiQOL | TeleportActivity | setupTeleportActivity | Called");
-  // dnd5e lists the card's targets (Targeted/Selected): who teleports, apart from the caster (was midi's class metadata)
+  // dnd5e lists the card's targets (Targeted/Selected): who teleports, apart from the caster
   const metadata: unknown = Reflect.get(base, "metadata");
   Object.defineProperty(base, "metadata", { configurable: true, writable: true,
     value: { ...(metadata && typeof metadata === "object" ? metadata : {}), targetPhase: "pre" } });
@@ -106,8 +106,6 @@ function cardPlanTeleport(this: Activity, event: PointerEvent, target: HTMLEleme
   if (!isTeleportActivity(this)) return;
   return planTeleport(this, { message, listed });
 }
-
-/* The teleport's planning and moves (M14 stage 2: were members of midi's Teleport class) */
 
 export async function autoTeleport(activity: TeleportingActivity, workflow: Workflow) {
   if (activity.midiTeleport?.plan !== "auto" || workflow.workflowOptions?.teleport === "button") return;

@@ -47,10 +47,7 @@ export declare function grantedAttacks(actor: Actor.Implementation): (AttackGran
 export declare function grantAllows(filter: string, item: Item.Implementation | undefined | null): boolean;
 /** Charge the use's cost on the ledger; returns what was charged */
 export declare function chargeUse(workflow: Workflow): Promise<UseCost>;
-/**
- * One attack of the Attack action, outside a use (2024 Grapple and Shove replace one attack): an attack left on the
- * turn window if there is one, else the action, leaving the rest of its attacks (Extra Attack)
- */
+/** Spends one Attack action attack outside a use (Grapple, Shove): one left on the turn window, else the action */
 export declare function spendAttack(actor: Actor.Implementation): Promise<void>;
 /** Whether the actor has an attack left this turn (one left on the turn window, or its action) */
 export declare function canAttack(actor: Actor.Implementation): boolean;

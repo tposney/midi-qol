@@ -1,6 +1,5 @@
-/* The flanking geometry's pure helpers (no Foundry): segment crossing, opposite sides, opposing angles */
 /*
- * Flanking geometry. Pure: no Foundry globals.
+ * Flanking geometry's pure helpers (no Foundry globals).
  * Square grids: two creatures flank a target when a line between their cells crosses opposite sides of its box.
  * Hex grids and gridless: when they stand at least 150° apart around it.
  */

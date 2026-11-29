@@ -19,11 +19,11 @@ import { removeFlanking } from "./activityHelpers.js";
 import { raiseUseConfigure } from "../lib/entries/useEvents.js";
 
 /*
- * A use of an activity (M10's restart, useRelaunch.ts): midi's work before dnd5e's use (prepareUse), during it (onUsePreUse, onUseConsumption) and after it (finishUse); consumption choices; using as another actor.
- * (M14: from MidiActivityMixin.ts, midi's activity class layer until then.)
+ * A use of an activity (the restart is useRelaunch.ts): midi's work before dnd5e's use (prepareUse), during it
+ * (onUsePreUse, onUseConsumption) and after it (finishUse); consumption choices; using as another actor.
  */
 
-/** The player's targets now are the use's pre-selection (user-targets plan stage 3): its snapshot and the workflow's */
+/** The player's targets now are the use's pre-selection: its snapshot and the workflow's */
 export function retakeUserTargets(workflow: Workflow, usage?: ActivityUseConfiguration): void {
   const uuids = Array.from(game.user?.targets ?? []).map(t => t.document.uuid).filter((uuid): uuid is string => !!uuid);
   // setupTargets reads the use's own options; the workflow keeps its merged copy
@@ -43,18 +43,13 @@ export async function useAs(used: MidiActivity, actor: Actor.Implementation | nu
   let item = new CONFIG.Item.documentClass(itemData, { parent: actor });
   item.prepareData();
   //@ts-expect-error no dnd5e-types
-  item.prepareFinalAttributes(); // Since actor prepareData is not being called need to do used here
+  item.prepareFinalAttributes(); // the actor's prepareData doesn't run for it
   // @ts-expect-error no dnd5e-types
   const activity = item.system.activities.get(used.id);
   return activity.use(usage, dialog, message);
 }
 
-/**
- * midi's use (M10, activities/useRelaunch.ts): calls dnd5e's use with a use key, which midi's preUseActivity
- * listener cancels and restarts after midi's pre-use work; returns the restart's result. The restarted call
- * (marked) is dnd5e's use itself, so other listeners see one use.
- */
-
+/** midi's work before dnd5e's use: done (with use()'s result), or the state the restarted use runs on. */
 export async function prepareUse(used: MidiActivity, usage: ActivityUseConfiguration, dialog: RollDialogConfig, message: RollMessageConfig): Promise<{ done: true, result: unknown } | { done: false, state: UseState }> {
   const stop = (result?: unknown) => ({ done: true as const, result });
   if (usage.midiOptions?.rollAs) return stop(await useAs(used, usage.midiOptions.rollAs, usage, dialog, message));
@@ -71,15 +66,15 @@ export async function prepareUse(used: MidiActivity, usage: ActivityUseConfigura
   const interactive = !!usage.event && !usage.workflow && !usage.midiOptions?.workflowOptions?.forceCompletion;
   const offScene = interactive ? await confirmUseOffScene(used.actor) : "here";
   if (offScene === "cancel") return stop();
-  // Copies: a caller may reuse one options object across uses, and used snapshot belongs to used use alone.
+  // Copies: a caller may reuse one options object across uses, and this snapshot belongs to this use alone
   usage.midiOptions = { ...usage.midiOptions };
   usage.midiOptions.workflowOptions = { ...usage.midiOptions.workflowOptions };
   // The view moved to the creature's scene, which clears the user's targets: an attack or creature targets (not an
   // area or self) are confirmed there
   const choosesCreatures = !used.target?.template?.type && (!!used.attack || !["", "self", undefined].includes(used.target?.affects?.type));
   if (offScene === "viewed" && choosesCreatures) usage.midiOptions.workflowOptions.targetConfirmation ??= "always";
-  // Capture current targets before template placement can replace them
-  // The player's targets as the use starts (a use told to ignore them has none from the player)
+  // The player's targets as the use starts, before template placement can replace them (a use told to ignore them has
+  // none)
   const snapshotFromUser = usage.midiOptions.workflowOptions.preSelectedTargetUuids === undefined && !usage.midiOptions.ignoreUserTargets;
   usage.midiOptions.workflowOptions.preSelectedTargetUuids ??= (usage.midiOptions.ignoreUserTargets ? [] : Array.from(game.user?.targets ?? []))
     .map(t => t.document.uuid).filter((uuid): uuid is string => !!uuid);
@@ -96,7 +91,7 @@ export async function prepareUse(used: MidiActivity, usage: ActivityUseConfigura
   if (usage.workflow)
     usage.midiOptions.workflowOptions.autoRollAttack = true;
   if (!(usage.workflow instanceof TrapWorkflow)) {
-    //TODO stupidly the constructor for TrapWorkflow is not compatible with the workflow constructor - will need to clean that up
+    // TODO: TrapWorkflow's constructor is not compatible with Workflow's
     usage.workflow = new workflowClass(activity.actor ?? null, activity, speakerFor({ actor: activity.item.actor }), null, { workflowOptions });
   }
   Workflow.setUse(activity, usage.workflow!);
@@ -122,7 +117,7 @@ export async function prepareUse(used: MidiActivity, usage: ActivityUseConfigura
   if (autoCreateTemplate || emanationNoTemplate || isTrapWorkflow) {
     usage.create ??= {};
     usage.create.measuredTemplate = false;
-    // dnd5e's usage dialog doesn't offer it either (M14: was midi's dialog class): its display option for the section
+    // dnd5e's usage dialog doesn't offer it either: its display option for the section
     dialog.options = foundry.utils.mergeObject(dialog.options ?? {}, { display: { create: { measuredTemplate: false } } }, { inplace: false });
   }
 
@@ -135,7 +130,7 @@ export async function prepareUse(used: MidiActivity, usage: ActivityUseConfigura
   const rollToggle = areMidiKeysPressed(usage.event as AugmentedEvent, "RollToggle");
   if (rollToggle && usage.workflow) {
     foundry.utils.setProperty(usage.workflow, "rollOptions.rollToggle", true);
-    dialog.configure = !dialog.configure; // toggle the configure dialog
+    dialog.configure = !dialog.configure;
   }
   // Synthetic items can't be resolved by uuid, so the card keeps a snapshot to rebuild them from.
   // Not dnd5e's `item.data` flag: dnd5e 6 moves that into `system.deltas.deleted`, and a refund
@@ -143,40 +138,35 @@ export async function prepareUse(used: MidiActivity, usage: ActivityUseConfigura
   if (!activity.item._id || foundry.utils.getProperty(activity.item, `flags.${MODULE_ID}.syntheticItem`))
     foundry.utils.setProperty(message, `data.flags.${MODULE_ID}.itemData`, activity.item.toObject());
   /*
-   * Activity#use begins concentration, and ends the one it replaces, before midi's checks run,
-   * so a use midi then cancels would cost the caster their existing concentration. Take the
-   * player's choice from dnd5e's working copy of the config - after the dialog and dnd5e's own
-   * concentration validation - and begin it once the use can no longer be backed out of
-   * (Workflow#beginDeferredConcentration).
-   * Transform-to-form links the new form to the concentration effect inside Activity#use, so
-   * it is left to dnd5e.
+   * Activity#use begins concentration, and ends the one it replaces, before midi's checks run, so a use midi then
+   * cancels would cost the caster their existing concentration. The player's choice is taken from dnd5e's working copy
+   * of the config (after the dialog and dnd5e's concentration validation) and begun once the use can no longer be
+   * backed out of (Workflow#beginDeferredConcentration). Transform-to-form links the new form to the concentration
+   * effect inside Activity#use, so it is left to dnd5e.
    */
   const deferConcentration = activity.requiresConcentration
     && !safeGetGameSetting("dnd5e", "disableConcentration")
     && !(isActivityType(activity, "transform") && activity.transform?.mode === "form");
   // Stopped after the workflow was made: the caller's config is left without it, so a resubmitted config starts afresh
   const abandon = () => { clearAbandonedUse(usage); return stop(false); };
-  // M15 stage 4: use.configure entries (an abort stops the use before its checks and costs)
+  // use.configure entries (an abort stops the use before its checks and costs)
   if (!await raiseUseConfigure(usage.workflow!, usage)) return abandon();
   if (!await preTargetingChecks(activity, usage, dialog, message)) return abandon();
-  // A preTargeting macro or hook may have set the player's targets: the use takes them (user-targets plan stage 3,
-  // C1). Safe now that automated uses never write the player's targets.
+  // A preTargeting macro or hook may have set the player's targets: the use takes them (automated uses never write
+  // the player's targets)
   if (snapshotFromUser && !memberCount(usage.midiOptions.targetsToUse)) retakeUserTargets(usage.workflow!, usage);
-  // Save/clear targets BEFORE setupTargets changes game.user.targets for self-targeting
   const isSelfTarget = activityTargetsSelf(used)
     // @ts-expect-error item.type includes "tool" at runtime
     || (used.item.type === "tool" && !used.target?.affects?.type);
-  // Self-targeting no longer writes the player's targets (M2 stage 7), so there is nothing to save and restore
   if (isSelfTarget) usage.workflow!.selfTargeted = true;
   if (!await setupTargets(activity, usage, dialog, message)) {
     ui.notifications?.warn(i18n("midi-qol.noTargets"));
     return abandon();
   }
   if (!await preChatChecks(activity, usage, dialog, message, { deferEconomy: true })) return abandon();
-  // M27: the use options to offer in dnd5e's usage dialog (applied after it, afterUseDialog.ts)
+  // The use options to offer in dnd5e's usage dialog (applied after it, afterUseDialog.ts)
   await collectUseOptions(usage.workflow!, activity);
-  // If midiOptions.spellLevel is provided, set the spell slot key so that
-  // dnd5e's _prepareUsageScaling derives the correct scaling from it.
+  // dnd5e's _prepareUsageScaling derives the scaling from the slot key
   if (usage.midiOptions?.spellLevel && activity.item?.type === "spell") {
     usage.spell ??= {} as { slot: string };
     usage.spell.slot = `spell${usage.midiOptions.spellLevel}`;
@@ -184,10 +174,9 @@ export async function prepareUse(used: MidiActivity, usage: ActivityUseConfigura
   return { done: false, state: { usage, dialog, message, activity, deferConcentration } };
 }
 
-/** dnd5e's preUseActivity for used use (its workflow): the scaled activity dnd5e uses, and dnd5e's copy of the usage */
-
+/** dnd5e's preUseActivity for this use (its workflow): the scaled activity dnd5e uses, and dnd5e's copy of the usage */
 export function onUsePreUse(activity: MidiActivity, state: UseState, newActivity: Activity, usageConfig: ActivityUseConfiguration): boolean {
-  // Only activity use's: dnd5e's copy of `usage` keeps its workflow (deepClone keeps class instances). Another use of the
+  // Only this use's: dnd5e's copy of `usage` keeps its workflow (deepClone keeps class instances). Another use of the
   // same activity running meanwhile has its own state.
   if (usageConfig.workflow !== state.usage.workflow) return true;
   state.dnd5eUsageConfig = usageConfig;
@@ -196,22 +185,21 @@ export function onUsePreUse(activity: MidiActivity, state: UseState, newActivity
   return true;
 }
 
-/** dnd5e's activityConsumption for activity use: the activity consumption and the card run on, deferred concentration */
+/** dnd5e's activityConsumption for this use: the activity consumption and the card run on, deferred concentration */
 export function onUseConsumption(activity: MidiActivity, state: UseState, newActivity: Activity, usageConfig: ActivityUseConfiguration): void {
   if (usageConfig.workflow !== state.usage.workflow) return;
   state.usageData = usageConfig;
   usageConfig.workflow!.activity = newActivity;
   usageConfig.activity = newActivity;
-  // Scaling (an upcast) rebuilds the item's activities: consumption and the card run on activity new object, so
+  // Scaling (an upcast) rebuilds the item's activities: consumption and the card run on the new object, so
   // Workflow.workflowFor needs it too (emanation placement, the early filing under the card, template flags)
   Workflow.setUse(newActivity, state.usage.workflow!);
   if (state.deferConcentration && usageConfig.concentration?.begin) {
     state.usage.workflow!.deferredConcentration = { scaling: usageConfig.scaling || undefined, end: usageConfig.concentration.end ?? undefined };
     usageConfig.concentration.begin = false;
   }
-  // The player changed their targets while dnd5e's usage dialog was open: the use takes them, as valid targets (user-
-  // targets plan stage 3, C2). Not an area (its template decides), self, or a use the player doesn't drive. This hook is
-  // synchronous, so there is no confirmation from here.
+  // The player changed their targets while dnd5e's usage dialog was open: the use takes them, as valid targets. Not an
+  // area (its template decides), self, or a use the player doesn't drive. This hook is synchronous, so no confirmation.
   const workflow = state.usage.workflow!;
   if (state.dialog?.configure && workflow.showsTargetsToUser && !workflow.selfTargeted && !activityHasAreaTarget(newActivity)
     && !memberCount(state.usage.midiOptions?.targetsToUse) && canvas?.scene) {
@@ -224,22 +212,22 @@ export function onUseConsumption(activity: MidiActivity, state: UseState, newAct
 }
 
 /**
- * midi's work after dnd5e's use (M10 stage 1): the card's workflow, the checks after the card, templates, undo data,
+ * midi's work after dnd5e's use: the card's workflow, the checks after the card, templates, undo data,
  * the reaction and bonus action markers, cast data, then the workflow's first step. Returns what use() returns.
  */
 export async function finishUse(used: MidiActivity, state: UseState, useResults: any): Promise<unknown> {
   const { usage, dialog, message } = state;
-  // Cleanup skipConcentrationCheck flag in case workflow was interrupted before concentration check
+  // In case the workflow was interrupted before the concentration check
   if (used.actor) skipConcentrationActorUuids.delete(used.actor.uuid);
   if (!usage.workflow) return false;
-  if (!useResults) { // activity use was aborted
+  if (!useResults) { // aborted
     await refundUseOptions(usage.workflow);
     Workflow.removeWorkflow(usage.workflow?.id);
     clearAbandonedUse(usage, state.dnd5eUsageConfig);
     return false;
   }
-  // A use's workflow is registered only once its card exists, under the card's uuid.
-  // Force a few values to be added to the updates cache now we have the chat card.
+  // A use's workflow is registered only once its card exists, under the card's uuid. The self-assignments put the
+  // values in the updates cache now the card exists.
   usage.workflow.itemCardUuid = useResults.message.uuid;
   usage.workflow.id = useResults.message.uuid ?? usage.workflow.id;
   usage.workflow.activity = usage.workflow.activity;
@@ -249,15 +237,14 @@ export async function finishUse(used: MidiActivity, state: UseState, useResults:
   try {
     if (await postChatCardChecks(activity, usage, dialog, message) !== true) return;
     await setupCanSeeSense(activity, usage)
-    // Process any templates placed (via the dialog's checkbox; an emanation is placed by the PlaceEmanation step)
-    // processPlacedTemplates handles validation, cleanup if incomplete, and workflow integration
+    // Templates placed through the dialog's checkbox (an emanation is placed by the PlaceEmanation step)
     const allTemplates = (useResults.templates ?? []).flat() as MeasuredTemplateDocument[];
     if (allTemplates.length > 0) {
       await usage.workflow.processPlacedTemplates(allTemplates, activity);
     }
     if (configSettings.undoWorkflow) await saveUndoData(usage.workflow);
   } catch (err) {
-    // The card exists and the workflow waits for used use: stop it rather than leave it suspended
+    // The card exists and the workflow waits for this use: stop it rather than leave it suspended
     TroubleShooter.recordError(err, `${used.item?.name} use`);
     error(`${used.item?.name} use failed`, err);
     ui.notifications?.error(i18nFormat("midi-qol.UseFailed", { item: used.item?.name ?? "", error: (err as Error)?.message ?? String(err) }));
@@ -285,34 +272,24 @@ export async function finishUse(used: MidiActivity, state: UseState, useResults:
       itemUuid: activity.item.uuid
     };
   }
-  // The use's action, bonus action or reaction on the economy ledger (M4); after castData: the spell slot rule reads the
+  // The use's action, bonus action or reaction on the economy ledger; after castData: the spell slot rule reads the
   // level cast
   await chargeUse(usage.workflow);
-  // M21b: the multiattack provider (midi's: a Multiattack opens its plan; a use that fits it is recorded)
+  // The multiattack provider (midi's: a Multiattack opens its plan; a use that fits it is recorded)
   await multiattackAfterCharge(usage.workflow);
-  // Scaling is now handled by the workflow's activity getter (reads from chat card flags).
   await usage.workflow.performState("midi-qol.Start");
   return useResults;
 }
 
-/**
- * Check if used activity has consumption configured.
- * @returns true if used activity has consumption targets configured
- */
-
+/** Whether the activity has consumption targets. */
 export function hasConsumption(activity: MidiActivity): boolean {
   return (activity.consumption?.targets?.length ?? 0) > 0;
 }
 
-/**
- * Determines whether activity activity should auto-consume resources without showing a dialog.
- * @param workflow - The workflow for getting auto-consume settings
- * @returns true if consumption should be automatic, false if a dialog should be shown
- */
+/** Whether the activity consumes its resources without the dialog (the activity's override, else the setting). */
 export function shouldAutoConsume(activity: MidiActivity, workflow?: Workflow): boolean {
   const forceConsumeDialog = activity.midiProperties?.forceConsumeDialog ?? "default";
 
-  // Check activity-level overrides first
   if (forceConsumeDialog === "always") {
     return false;
   }
@@ -320,7 +297,6 @@ export function shouldAutoConsume(activity: MidiActivity, workflow?: Workflow): 
     return true;
   }
 
-  // Use global setting
   const autoConsumeSetting = autoConsumeResource(workflow);
   // @ts-expect-error no dnd5e-types
   const isSpell = activity.item?.type === "spell";
@@ -334,7 +310,6 @@ export function shouldAutoConsume(activity: MidiActivity, workflow?: Workflow): 
   if (autoConsumeSetting === "item" && isSpell) {
     return false;
   }
-  // "both" means auto-consume
   return true;
 }
 
@@ -344,7 +319,7 @@ export async function checkAutoConsume(activity: MidiActivity, usage: ActivityUs
 
   const consumption = activity._prepareUsageConfig(usage);
   const autoConsume = await activity._prepareUsageUpdates(consumption, { returnErrors: true });
-  // If consumption would fail _prepareUsageUpdates will return an array of errors and on success an object of updates
+  // _prepareUsageUpdates returns an array of errors when consumption would fail, else an object of updates
   if ((autoConsume.length ?? 0) > 0) {
     dialog.configure = true;
     return true;

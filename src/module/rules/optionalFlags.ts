@@ -7,8 +7,8 @@ import type { BonusEffect, BonusPhase, ResourceType } from "../services/rollBonu
 export type ParsedFlagValue = { effect: BonusEffect } | { macro: string };
 
 /**
- * The value of an optional bonus key (`flags.midi-qol.optional.NAME.attack.all` etc.), as bonusDialog has always read
- * it: reroll forms, success/fail/critical, `replace <formula>`, `reroll-withBonus <bonus>`, a macro, else a formula to add.
+ * The value of an optional bonus key (`flags.midi-qol.optional.NAME.attack.all` etc.), as bonusDialog reads it:
+ * reroll forms, success/fail/critical, `replace <formula>`, `reroll-withBonus <bonus>`, a macro, else a formula to add.
  */
 export function parseFlagValue(value: unknown): ParsedFlagValue | undefined {
   if (typeof value === "number") return { effect: { kind: "add", formula: String(value) } };

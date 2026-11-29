@@ -7,13 +7,11 @@ import type { FoundEntry } from "./types.js";
 import { dcOf, takeAction } from "./activityActions.js";
 
 /*
- * An effect's `action` entries its bearer can take (Ensnaring Strike's "Break free"), and its OverTime action saves, are one
- * small feature on the bearer while it has the effect, an activity per entry costing an action: a check or save
- * activity for an entry that rolls one (several skills or abilities: the roll's choice), else a utility whose use
- * takes the entry. The roll's result is the entry's (`then` / `else`). The feature is a dependent of the effect (dnd5e
- * deletes it with the effect), removed while the effect is disabled, and a character's is put in its favourites.
- * Created and removed by the active GM. The turn's card (an `action` entry's buttons, an action save's request) is
- * still posted: the feature is another way to the same roll.
+ * An effect's `action` entries the bearer can take (Ensnaring Strike's "Break free") and its OverTime action saves
+ * become one feature on the bearer, one activity per entry costing an action: a check or save activity for an entry
+ * that rolls one, else a utility whose use takes the entry. The roll's result is the entry's (`then` / `else`).
+ * The feature is a dependent of the effect (dnd5e deletes it with the effect), removed while the effect is disabled,
+ * and favourited on a character. The active GM creates and removes it. The turn's card is still posted.
  */
 
 const FLAG = "actionFeature";

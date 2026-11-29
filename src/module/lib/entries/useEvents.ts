@@ -21,7 +21,7 @@ import { entryActivity } from "./activityActions.js";
 import { chosenOr, collectEntries, conditionDataFor, entryHolds, holds, limitAllows, originActor, registerAction, registerEvent, runEvent, spendEntryLimit, type ActionRun, type EventContext } from "./engine.js";
 
 /*
- * M15 stage 4a: the use events and the target events, and the actions that contribute to a use. A use event is
+ * The use events and the target events, and the actions that contribute to a use. A use event is
  * raised for the use's actor (`who: "this"` / `"owner"`, an effect's bearer); a target event for each target, the
  * target as the actor and the attacker's use as `event.use`. Both are raised from the step passes (USE_EVENTS),
  * `use.configure` from prepareUse and `damaged` with midi's isDamaged.
@@ -263,7 +263,6 @@ async function rolled(formula: string, rollData: Record<string, unknown>): Promi
   return roll.total ?? 0;
 }
 
-/** `{ damage | heal: formula, type?, to? }` at a use event: damage the use deals (its damage step), to the target or every target hit */
 /** Target events after the use's damage is rolled: healing there heals the bearer at once (Black Absorbing Tattoo) */
 const AFTER_DAMAGE = new Set(["damaging", "damaged", "healing"]);
 
@@ -290,6 +289,7 @@ async function damageSelfNow(run: ActionRun, formula: string, actor: Actor.Imple
     { forceApply: true, label: "defaultDamage", existingDamage: [], superSavers: new Set(), semiSuperSavers: new Set() });
 }
 
+/** `{ damage | heal: formula, type?, to? }` at a use event: damage the use deals (its damage step), to the target or every target hit */
 export async function useDamageAction(run: ActionRun, healing: boolean) {
   const workflow = run.context.workflow;
   if (!workflow) return;
@@ -506,7 +506,7 @@ async function abortAction(run: ActionRun) {
   workflow.aborted = true;
 }
 
-/** A damage change for one target of the use (M29 transfer: what moves to another creature or a pool) */
+/** A damage change for one target of the use (a transfer: what moves to another creature or a pool) */
 export function addTargetDamageChange(workflow: Workflow, targetUuid: string, stage: DamageStage, change: DamageChange): void {
   contributionsOf(workflow).damageChanges.push({ targetUuid, stage, change });
 }

@@ -49,14 +49,14 @@ async function placeEmanation(workflow: Workflow): Promise<void> {
 
 /** Start's next step: targets from the emanation, a template to wait for, or straight to confirming targets */
 function afterStart(workflow: Workflow): WorkflowState {
-  // Targets from an emanation with no template: set
+  // An emanation with no template has set the targets
   if (workflow.rangeTargeting) return "midi-qol.AoETargetConfirmation";
   if (debugEnabled > 1) debug("WORKFLOW NONE", getActivityAutoTargetAction(workflow.activity), activityHasAreaTarget(workflow.activity));
   if (workflow.tempTargetConfirmation) return "midi-qol.AwaitTemplate";
   return "midi-qol.AoETargetConfirmation";
 }
 
-/** midi's steps (M5): the preamble: from a new workflow to the end of its pre-roll checks. Moved from Workflow's WorkflowState_<name> methods; `this` is `workflow`. */
+/** midi's steps: the preamble, from a new workflow to the end of its pre-roll checks. */
 export function registerPreambleSteps(): void {
   setStepRun("midi-qol.Suspend", async ({ workflow }: { workflow: Workflow }): Promise<WorkflowState> => {
     const message = `${workflow.workflowName} Workflow ${workflow.id} suspend should never be called`;
@@ -76,8 +76,7 @@ export function registerPreambleSteps(): void {
     return afterStart(workflow);
   });
 
-  // A Transform activity transforms the use's targets (M14: was a _finalizeUsage override). First, where it ran
-  // before; a step, so it can be moved later in the flow (after saves, say)
+  // A Transform activity transforms the use's targets; a step, so it can be moved later in the flow (after saves, say)
   setStepRun("midi-qol.Transform", async ({ workflow }: { workflow: Workflow }): Promise<WorkflowState> => {
     const activity = workflow.activity;
     const card = workflow.chatCard;
@@ -86,8 +85,7 @@ export function registerPreambleSteps(): void {
     return afterStart(workflow);
   });
 
-  // An emanation (a template or range targets around the user) placed once the card exists (M14 D1: a step, not the
-  // card's creation, so it can be changed like any step)
+  // An emanation (a template or range targets around the user), placed once the card exists
   setStepRun("midi-qol.PlaceEmanation", async ({ workflow }: { workflow: Workflow }): Promise<WorkflowState> => {
     await placeEmanation(workflow);
     return afterStart(workflow);
@@ -123,9 +121,6 @@ export function registerPreambleSteps(): void {
   });
 
   setStepRun("midi-qol.AoETargetConfirmation", async ({ workflow }: { workflow: Workflow }): Promise<WorkflowState> => {
-    // postTemplateConfirmTargets uses requiresTargetConfirmation to decide whether to show
-    // the confirmation dialog — covers AoE templates, scaled counts, activity/global settings,
-    // and workflowOptions.targetConfirmation overrides.
     if (!await postTemplateConfirmTargets(workflow.activity, { workflowOptions: workflow.workflowOptions }, workflow)) {
       await workflow.refundConsumption();
       return "midi-qol.Abort";
@@ -143,7 +138,7 @@ export function registerPreambleSteps(): void {
     return choiceDeclarations(workflow.activity).length ? "midi-qol.Choices" : "midi-qol.ValidateRoll";
   });
 
-  // M28: the activity's choices, asked once before any roll (lib/choices.ts)
+  // The activity's choices, asked once before any roll
   setStepRun("midi-qol.Choices", async ({ workflow }: { workflow: Workflow }): Promise<WorkflowState> => {
     if (!await resolveChoices(workflow)) {
       await workflow.refundConsumption();
@@ -167,12 +162,11 @@ export function registerPreambleSteps(): void {
       }
       const attacker = attackingToken?.object ?? undefined;
       if (attacker && workflow.token !== attacker) {
-        // changed the attacking token so update the canSee data
         workflow.token = attacker;
         if (isMidiActivityType(workflow.activity)) await setupCanSeeSense(workflow.activity, { workflow });
       }
     }
-    // Incapacitated: the issue contributor's (economy/issues.ts) decision, warned or refused by its policy
+    // Incapacitated: the issue contributor decides, its policy warns or refuses
     const [incapacitated] = workflow.actor ? await issues(workflow.activity, { workflow, only: ["incapacitated"] }) : [];
     if (incapacitated) {
       logIncapacitatedCheckResult(workflow.actor.name ?? "", incapacitated.label, debugEnabled > 0, true);
@@ -191,7 +185,6 @@ export function registerPreambleSteps(): void {
     }
     await workflow.beginDeferredConcentration();
     if ((!getAutoRollAttack(workflow) && workflow.activity.attack) || isActivityType(workflow.activity, "transform")) {
-      // Not auto rolling so display targets
       const rollMode = safeGetGameSetting("core", "messageMode") as string;
       workflow.whisperAttackCard = configSettings.autoCheckHit === "whisper" || rollMode === "blind" || rollMode === "gm";
       if (workflow.activity.target?.affects?.type !== "self") {

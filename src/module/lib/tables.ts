@@ -5,11 +5,10 @@ import { addCardNote } from "./cardNotes.js";
 import { rowFor, type TableRow } from "./tableRows.js";
 
 /*
- * An activity's random table (M28; shapes ~/Documents/midi-next-waveB-shapes-2026-11-20.md): `midiTable`, drawn in the
- * midi-qol.RollTable step after the utility roll.
+ * An activity's random table: `midiTable`, drawn in the midi-qol.RollTable step after the utility roll.
  * - `table`: a core RollTable by uuid (a world, compendium or module table: nothing of it is kept in midi), drawn as
  *   core draws it (its chat card; a result that is another table drawn in turn). A result's entries
- *   (`TableResult` flags.midi-qol.do) are run from M15.
+ *   (`TableResult` flags.midi-qol.do) are run.
  * - `rows` (with `formula`): inline on the activity, so an item carries its table; the result is shown as a card note.
  * The result is recorded as a choice (`choices[<id>] = { row, label, total }`), read as any choice.
  */
@@ -42,7 +41,7 @@ export function tableDeclaration(activity: Activity | undefined | null): TableDe
 export interface TableDraw extends TableResultChoice { do?: unknown[] }
 
 /**
- * Draw a declared table (the RollTable step, M15's table action): a core table as core draws it (its chat card), inline
+ * Draw a declared table (the RollTable step, an entry's table action): a core table as core draws it (its chat card), inline
  * rows as a card note on the use (whispered per the reveal policy), or a chat message without a use.
  */
 /** A `find` declaration's table: a world table by name, else the first uuid that resolves to a table */
@@ -81,7 +80,7 @@ export async function rollTable(declaration: TableDeclaration, { workflow, rollD
   const row = rowFor(rows, roll.total ?? 0);
   const result: TableDraw = { row, label: rows[row]?.label ?? "", total: roll.total ?? 0, ...(rows[row]?.do ? { do: rows[row].do } : {}) };
   const html = `<div><strong>${foundry.utils.escapeHTML(name)}</strong>: ${result.total}${result.label ? ` — ${foundry.utils.escapeHTML(result.label)}` : ""}</div>`;
-  // The reveal policy (M19): whispered to the users it may be shown to, unless that is everyone
+  // The reveal policy: whispered to the users it may be shown to, unless that is everyone
   const users = game.users?.contents ?? [];
   const shownTo = users.filter(user => reveals({ subject: "tableResult", user, caster: workflow?.actor }));
   const whisper = shownTo.length < users.length ? shownTo.map(user => user.id ?? "") : undefined;

@@ -17,7 +17,7 @@ export interface WindowState {
 }
 export interface ActivityCell {
     uuid: string;
-    /** M21b: allowed next by the creature's open Multiattack */
+    /** Allowed next by the creature's open Multiattack */
     multiattack?: boolean;
     itemUuid: string;
     itemName: string;
@@ -65,9 +65,9 @@ export interface TurnModel {
             used: boolean;
         };
         movement?: MovementState;
-        /** M21b: the creature's Multiattack opened this turn: attacks left (null: unbounded), uses made, the activities allowed next and used */
+        /** The creature's Multiattack opened this turn: attacks left (null: unbounded), uses made, the activities allowed next and used */
         multiattack?: MultiattackState;
-        /** M21 stage 2: dnd5e's legendary action uses, for a creature that has them */
+        /** dnd5e's legendary action uses, for a creature that has them */
         legendary?: {
             max: number;
             value: number;
@@ -81,7 +81,7 @@ export interface TurnModel {
     };
     /** Requests waiting on this creature (saves, reactions, offers) */
     pending: number;
-    /** M22b: the turn checklist: `start` items (now), `end` items (before ending) */
+    /** The turn checklist: `start` items (now), `end` items (before ending) */
     checklist: ChecklistItem[];
     computedAt: number;
 }

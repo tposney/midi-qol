@@ -8,7 +8,7 @@ import { coverFor } from "../services/cover/service.js";
 import { isCasting, useCause } from "./useCause.js";
 
 /*
- * Tags (M26; shapes ~/Documents/midi-next-waveB-shapes-2026-11-20.md): named facts about a use, and about a target where
+ * Tags: named facts about a use, and about a target where
  * they are about one, that conditions and entries read (`tags.target.size`). Each is a registered function; a module
  * adds its own and registering an existing name replaces what it means.
  * - derived: worked out from what the use keeps (its item, activity, rolls, results), the same whenever asked;
@@ -118,8 +118,6 @@ export function dataTagsView(data: Record<string, unknown>): Record<string, unkn
   }
   return view;
 }
-
-/* midi's own tags */
 
 const SIZE_ORDER = ["tiny", "sm", "med", "lg", "huge", "grg"];
 const ATTACK_TYPES = new Set(["mwak", "rwak", "msak", "rsak"]);
@@ -274,18 +272,16 @@ export function registerMidiTags(): void {
     return [...outcomes(workflow).values()].filter(outcome => outcome.target !== own && (outcome.damage?.healed ?? 0) > 0).length;
   }));
   registerTag("use.area", use("Has an area", ({ workflow }) => !!workflow.activity?.target?.template?.type));
-  // A reaction's use: the trigger it answers (isOpportunity, isCast, isHit...: doReactions sets it), else ""
-  // How the use came about (lib/useCause.ts): direct, reaction, triggered, chain, overTime, area
   registerTag("use.cause", use("How it came about: direct, reaction, triggered (Then, an entry's use), chain (a leap), overTime, area (a creature in it)", ({ workflow }) => useCause(workflow)));
   // The casting of a spell, not another use of it (a leap, a lingering area's turn, Moonbeam's move): Counterspell
   registerTag("use.casts", use("The casting of a spell (not a leap, a tick, an area's turn or a slotless activity)", ({ workflow }) => isCasting(workflow)));
+  // doReactions sets reactionTrigger
   registerTag("use.reaction", use("The reaction trigger it answers (isOpportunity, isCast, isHit...)", ({ workflow }) => (workflow.workflowOptions as { reactionTrigger?: string } | undefined)?.reactionTrigger ?? ""));
   registerTag("use.targetsScale", use("A spell whose number of targets rises with the level cast", context => targetsScale(itemOf(context))));
   registerTag("use.costlyMaterial", use("A spell with a material component that has a cost or is consumed", context => {
     const materials = (itemOf(context)?.system as { materials?: { consumed?: boolean, cost?: number | string } } | undefined)?.materials ?? {};
     return itemType(context) === "spell" && (!!materials.consumed || Number(materials.cost) > 0);
   }));
-  // M11 (the viability items' tags)
   registerTag("use.flanking", use("The attack is flanking (the flanking rule)", ({ workflow }) => attackFlanked(workflow)));
   registerTag("use.ammunition", use("The ammunition's identifier", ({ workflow }) => {
     // @ts-expect-error no dnd5e-types

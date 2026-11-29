@@ -54,7 +54,6 @@ export function relabelActivities(ed: EditorState) {
     const rb = (a as AreaOwner).regionBehavior;
     return rb?.enabled ? (rb.rules ?? []).filter(r => r.action === "useActivity").map(r => r.targetId) : [];
   }));
-  // Activities are titled by what they do, named by their own name or, when they have none, the item's
   for (const home of ed.homes) {
     if (home.kind !== "activity") continue;
     const a = home.document as { id?: string | null, identifier?: string, name?: string | null, _source?: { name?: string } };

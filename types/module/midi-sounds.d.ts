@@ -92,14 +92,14 @@ export declare class MidiSounds {
     /** The sound settings' spec for a cue's item keys and a selector (itemRoll, attack, hit, a damage type...) */
     static specForCue(cue: Cue, selector: string): SoundSpec | undefined;
     /**
-     * M18: the selectors a cue plays, in order, each the first of its alternatives that has a sound (the action type, else
-     * "attack"; the damage type, else "damage"). The attack's own sound is with the roll under Dice So Nice, else with its
-     * result, as the old hooks played it.
+     * The selectors a cue plays, in order, each the first of its alternatives that has a sound (the action type, else
+     * "attack"; the damage type, else "damage"). The attack's own sound plays with the roll under Dice So Nice, else with
+     * its result.
      */
     static selectorsFor(cue: Cue): string[][];
     /** midi's sounds as the default sound presenter: Midi Sound Settings' lookups, played on this client */
     static presenter: Presenter;
-    /** M18: the sounds are the default sound presenter (MidiSounds.presenter), on cues; the four hooks are gone */
+    /** Registers MidiSounds.presenter as the default sound presenter. */
     static midiSoundsReadyHooks(): void;
     static createDefaultPlayList(): Promise<Playlist.Implementation | undefined>;
     static setupDetailedSounds(): Promise<void>;

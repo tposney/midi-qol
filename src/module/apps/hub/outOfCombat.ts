@@ -2,7 +2,7 @@ import { i18n } from "../../../midi-qol.js";
 import { escape } from "./sections.js";
 
 /*
- * M27 further features: the hub out of combat. The 2024 exploration actions (Search, Study, Influence, Hide) in the
+ * The hub out of combat. The 2024 exploration actions (Search, Study, Influence, Hide) in the
  * Actions tab, each its skills as buttons (no cost outside combat); in the turn area, light sources with the time left
  * on them (effects that change the token's light). Rests are the character sheet's, not the hub's.
  */

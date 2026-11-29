@@ -5,7 +5,7 @@ import { completeActivityUse } from "../../utils.js";
 import { registerInteraction } from "../interactions/registry.js";
 
 /*
- * M7: click to attack (proposal section 5: an optional feature on the public services). With the Click to attack setting:
+ * Click to attack. With the Click to attack setting:
  * - a HUD primes a use on a creature (MidiQOL.attack.prime(activity): an attack, save, damage or healing with no area, not
  *   on the user; midi's hub does for any such use chosen with no target, DAS HUD on a weapon or attack cell),
  *   and the next left click on a token makes it against that token (midi's use, the token its target); Esc or a right

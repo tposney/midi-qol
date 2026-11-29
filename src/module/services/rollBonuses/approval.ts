@@ -3,11 +3,10 @@ import { askUser, registerRequestHandler, type IncomingRequest } from "../../lib
 import { configSettings } from "../../settings.js";
 
 /*
- * rollBonuses stage 8: approval of a bonus that belongs to someone else (another player's inspiration, an ally's
- * feature). A candidate brings its own `approve` (CAT's request), or names an `approver` actor whose player is asked.
- * M32b: asked through the request core (its deadline is the reaction timeout, shown on the player's dialog; the GM
- * approves or declines for them from the player list). No player online for that actor, or the roller owning it,
- * approves at once; a time-out, a disconnect or an error declines.
+ * Approval of a bonus that belongs to someone else (another player's inspiration, an ally's feature). A candidate
+ * brings its own `approve` (CAT's request), or names an `approver` actor whose player is asked through the request core
+ * (deadline: the reaction timeout; the GM can answer for them from the player list). No player online for that actor,
+ * or the roller owning it, approves at once; a time-out, a disconnect or an error declines.
  */
 
 /** Kept for other modules that ask it directly; midi asks through BONUS_APPROVAL_REQUEST */

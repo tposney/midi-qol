@@ -1,7 +1,7 @@
 import { GameSystemConfig, MODULE_ID, i18n } from "../../midi-qol.js";
 
 /*
- * What makes up a roll's total (M16, the "why"). One rule: every term carries its label as its flavour, and a term that
+ * What makes up a roll's total. One rule: every term carries its label as its flavour, and a term that
  * combines several sources (dnd5e's `@ruleBonus`, the actor's damage bonus) has them named in the roll's
  * `options.midi-qol.rollBonusSources`: each effect change, the sheet's own value and dnd5e's rules. Labelled when dnd5e
  * builds the roll (postBuild…RollConfig), so a rebuilt roll (the dialog) is labelled again. A part a module pushes

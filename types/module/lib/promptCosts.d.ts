@@ -4,7 +4,7 @@ export interface PromptCost {
     badges: string[];
     reaction: boolean;
 }
-/** A row a prompt shows for another part (M32a step 3: a failed save's reactions in its bonus prompt) */
+/** A row a prompt shows for another part (a failed save's reactions in its bonus prompt) */
 export interface PromptRow {
     id: string;
     label: string;
@@ -31,7 +31,7 @@ export interface PromptResponses {
 export declare function bonusCostBadges(cost: BonusCost | undefined): PromptCost;
 /** A reaction activity's cost: its activation, its uses or its item's, a spell's slot level */
 export declare function activityCostBadges(activity: Activity): PromptCost;
-/** An offer's declared cost (responses contract 2) */
+/** An offer's declared cost */
 export declare function offerCostBadges(cost: {
     actions?: Partial<Record<string, number>>;
 } | undefined): PromptCost;

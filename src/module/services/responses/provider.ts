@@ -11,8 +11,8 @@ import { reactsForOthers, withinReach } from "../../lib/reactionReach.js";
 /*
  * midi's own reaction contributor: the creature's items with a reaction activity it can use now (attuned, prepared,
  * a slot or uses left, the reaction not spent unless it costs none) whose reaction condition is met (no condition: the
- * attack hit). Moved from utils doReactions (M3 stage 4). Its condition also has `event` and `event` (M15 4f), as an
- * entry's has; the activity is still used on the reacting player's client (its slot, its targets), not as an entry.
+ * attack hit). Its condition also has `event`, as an entry's has; the activity is used on the reacting player's client
+ * (its slot, its targets), not as an entry.
  */
 /** The activities an item's entries name as their cost (`activity`), an overlay's entries included */
 function entryCostActivities(item: Item.Implementation): Set<string> {
@@ -48,7 +48,6 @@ export const midiItemReactions: ResponseContributor = {
           if (activationType !== "reaction") {
             console.warn(`midi-qol | itemReaction | item ${item.name} ${activity.name} has a reaction type of ${activationType} which is deprecated - please update to reaction and reaction conditions`)
           }
-          // Item uses a reaction and actor has used a reaction.
           if ((activity.activation?.value ?? 1) > 0 && usedReaction) continue; // TODO can't specify 0 cost reactions in dnd5e 4.x - have to find another way
           // @ts-expect-error no dnd5e-types
           if (!item.system.attuned && item.system.attunement === "required") continue;
@@ -56,7 +55,7 @@ export const midiItemReactions: ResponseContributor = {
           // For cast activities, also check the spell's reaction condition from the activity that will be used
           if (isActivityType(activity, "cast") && activity.cachedSpell) {
             const spell = activity.cachedSpell;
-            // Get the first usable activity - this is what spell.use() will use
+            // The first usable activity is what spell.use() uses
             const spellActivity = spell.system?.activities?.filter((a: any) => a.canUse)?.[0];
             const spellCondition = spellActivity?.reactionCondition || "";
             if (reactionCondition && spellCondition) {
@@ -65,7 +64,7 @@ export const midiItemReactions: ResponseContributor = {
               reactionCondition = reactionCondition || spellCondition;
             }
           }
-          // A forward (dnd5e's free casting of a granted spell) is checked as the activity it forwards to (14.6.15)
+          // A forward (dnd5e's free casting of a granted spell) is checked as the activity it forwards to
           // @ts-expect-error no dnd5e-types
           const forwarded = activity.type === "forward" ? theItem.system.activities.get(activity.activity?.id) : undefined;
           if (activity.type === "forward" && !forwarded) continue;
@@ -75,20 +74,17 @@ export const midiItemReactions: ResponseContributor = {
           const isSpell = item.type === "spell";
           if (isSpell) {
             if (configSettings.ignoreSpellReactionRestriction) {
-              // Skip all validation for spells when this setting is enabled
               reactions.push(activity);
               continue;
             }
-            // Filter out unprepared spells
             // @ts-expect-error no dnd5e-types
             if (item.system.prepared === 0 && item.system.method === "spell") continue;
-            // Filter spells that can't be cast due to no available slots of required level
+            // No slot of the required level left
             // @ts-expect-error no dnd5e-types
             if (!forwarded && item.system.level > 0 && !["atwill", "innate"].includes(item.system.method) && item.system.level > maxLevel) continue;
           }
 
-          // Use dnd5e's consumption checks for all items/spells
-          // As dnd5e's forward use: the forwarded activity pays the forward's consumption, not its own
+          // dnd5e's consumption checks; as dnd5e's forward use, the forwarded activity pays the forward's consumption
           const checked = forwarded ?? activity;
           const config = checked._prepareUsageConfig(forwarded
             ? { create: false, cause: { activity: activity.relativeUUID }, consume: { resources: false, spellSlot: false } }
@@ -98,12 +94,11 @@ export const midiItemReactions: ResponseContributor = {
           if (canUse instanceof Array) continue; // insufficient uses available
           // Another creature's trigger: only a reaction about another creature that reaches it
           if (other && !((reactsForOthers(activity) || reactsForOthers(forwarded)) && withinReach(forwarded ?? activity, target, other))) continue;
-          // If no condition is specified, default to requiring isHit
           if (!reactionCondition) {
             reactionCondition = 'reaction === "isHit"';
           }
-          // `self` the reacting creature, `target` the one the trigger is about; the event (M15 4f: attack total and AC,
-          // the save, the damage worked out) as entries see it
+          // `self` the reacting creature, `target` the one the trigger is about; the event (attack total and AC, the
+          // save, the damage worked out) as entries see it
           const returnvalue = await evalReactionActivationCondition(options.workflow, reactionCondition, other ?? target, { async: true, self: target,
             extraData: { reaction: reactionTriggerLabelFor(triggerType), eventId,
               event: eventDataFor(options.workflow, other ?? target, eventId) ?? options?.event ?? {} } });

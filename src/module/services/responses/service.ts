@@ -2,7 +2,7 @@ import type { Workflow } from "../../Workflow.js";
 import { defineService, entries, reportServiceProblem } from "../../api/services.js";
 
 /*
- * reactions (contributors; M3 stage 4): the reactions a creature is offered when something happens to it. A contributor
+ * reactions (contributors): the reactions a creature is offered when something happens to it. A contributor
  * names candidate activities; midi asks the creature's player through the request core (lib/requests.ts). midi's own
  * contributor offers the creature's items with a reaction activity whose reaction condition is met
  * (services/responses/provider.ts). Another module's framework registers its own, and stops prompting itself.
@@ -10,14 +10,14 @@ import { defineService, entries, reportServiceProblem } from "../../api/services
  *   MidiQOL.services.register("responses", "my-module.parry", {
  *     for: ({ actor, trigger }) => trigger === "isHit" ? [{ activityUuid: parryUuid, wouldChange: ({ attackTotal, ac }) => attackTotal < ac + 3 }] : []
  *   });
- * Contract 2: a candidate may be an offer instead of an activity (`{ offer: { key, label, img, take(query) } }`):
+ * A candidate may be an offer instead of an activity (`{ offer: { key, label, img, take(query) } }`):
  * listed in the same prompt, its `take` run on the asking client; it may give back a new AC.
  */
 
 export interface ResponseQuery {
   /** The use it responds to (none for a reaction asked outside a use) */
   workflow: Workflow | undefined;
-  /** The reacting creature's token (a document: midi-next passes TokenDocuments). */
+  /** The reacting creature's token. */
   target: TokenDocument.Implementation;
   actor: Actor.Implementation;
   /** midi's trigger type (reaction, reactionattacked, reactiondamage...). */
@@ -27,7 +27,7 @@ export interface ResponseQuery {
   triggeringRoll?: Roll | null;
   /** The reacting creature has used its reaction this round. */
   usedReaction: boolean;
-  /** Contract 2: the event this is (lib/entries: attacked, hit, missed, saveRequested, saveFailed, saveSucceeded, damaging, healing) */
+  /** The event this is (lib/entries: attacked, hit, missed, saveRequested, saveFailed, saveSucceeded, damaging, healing) */
   eventId?: string;
   /**
    * The creature the trigger is about when it is not the reacting one (an ally attacked: Protective Field; a creature
@@ -40,12 +40,12 @@ export interface ResponseQuery {
 /** What a reaction prompt's choice gives back: a reaction used (name, uuid), a new AC (an AC bonus) */
 export type ResponseAnswer = {
   name?: string, uuid?: string, ac?: number, itemName?: string, itemUuid?: string,
-  /** M32a step 3: a failed save's roll after the bonuses taken in the same prompt (Roll JSON), and whether it now succeeds */
+  /** A failed save's roll after the bonuses taken in the same prompt (Roll JSON), and whether it now succeeds */
   saveRoll?: string, saveSucceeded?: boolean
 };
 
 /**
- * Contract 2: a choice that is not a whole activity (an entry's reaction or ask, an AC bonus). Shown in the reaction
+ * A choice that is not a whole activity (an entry's reaction or ask, an AC bonus). Shown in the reaction
  * prompt beside the activities; `take` runs on the client that asked (the use's), not the reacting player's.
  */
 export interface ResponseOffer {
@@ -56,16 +56,16 @@ export interface ResponseOffer {
   /** The prompt's tooltip */
   description?: string;
   /**
-   * M32a step 5: whether taking it could change the outcome, when the contributor can tell (false: hidden from a player
+   * Whether taking it could change the outcome, when the contributor can tell (false: hidden from a player
    * who hasn't turned on Show every bonus offer); undefined: always shown
    */
   canMatter?: boolean;
-  /** The key of the player's standing choice on it (M32a): one that survives its document being made again (an effect a spell applies each cast); default its contributor and key */
+  /** The key of the player's standing choice on it: one that survives its document being made again (an effect a spell applies each cast); default its contributor and key */
   standingKey?: string;
   /**
    * What responding costs, in the economy's terms (`{ actions: { reaction: 1 } }`; none: free). midi offers it only while
    * the creature can pay; `take` spends it. A response is not only a dnd5e reaction: a free one, a legendary
-   * resistance, later an opportunity attack or a readied use released (M6, M22) are the same kind of offer.
+   * resistance, an opportunity attack or a readied use released are the same kind of offer.
    */
   cost?: { actions?: Partial<Record<"reaction" | "bonus" | "action", number>> };
   take(query: ResponseQuery): Promise<ResponseAnswer | void> | ResponseAnswer | void;
