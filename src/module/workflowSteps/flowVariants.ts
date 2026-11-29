@@ -96,8 +96,8 @@ export function registerFlowVariants(): void {
     if (ruleSource && !workflow.targets.documents.some(t => t.actor?.uuid === ruleSource.uuid))
       workflow.addDamageRules(collectDamageRules(ruleSource, workflow.item));
     if (workflow.actor) {
-      if (workflow.useOther) await workflow.setOtherDamageRolls(await workflow.processDamageRollBonusFlags(workflow.otherDamageRolls ?? []));
-      else await workflow.setDamageRolls(await workflow.processDamageRollBonusFlags(workflow.damageRolls));
+      if (workflow.useOther) await workflow.setOtherDamageRolls(await workflow.offerDamageRollBonuses(workflow.otherDamageRolls ?? []));
+      else await workflow.setDamageRolls(await workflow.offerDamageRollBonuses(workflow.damageRolls));
     }
 
     if (workflow.itemCardUuid) {

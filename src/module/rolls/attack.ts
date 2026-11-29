@@ -453,7 +453,7 @@ async function midiRollAttack(activity: AttackActivityLike, wrapped: RollAttack,
     await workflow.settlePreRollBonuses("attack", rolls[0]);
     if (workflow.workflowOptions?.attackRollDSN !== false) await displayDSNForRoll(rolls[0], "attackRollD20", undefined, undefined, workflow.actor);
     await workflow.setAttackRoll(rolls[0]);
-    rolls[0] = await workflow.processAttackRollBonusFlags();
+    rolls[0] = await workflow.offerAttackRollBonuses();
     addAttribution(rolls[0], workflow.attackAttribution);
     await workflow.setAttackRoll(rolls[0]);
     if (debugEnabled > 0) warn("rollAttack | setAttackRolls completed ", rolls, `workflow is suspended ${workflow.suspended}`);

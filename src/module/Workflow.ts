@@ -41,9 +41,9 @@ import { beginPlayerWait, endPlayerWaitsOwnedBy, rollDialogsFor, trackPlayerWait
 import { installedModules } from "./setupModules.js";
 import { configSettings, autoRemoveTargets, checkMechanic, safeGetGameSetting, useWeakReferences, onUseMacroOptions, chatCardUpdates } from "./settings.js";
 import { challengeVisibleToPlayers, saveDisplayMode } from "./lib/saveVisibility.js";
-import { BONUS_REQUEST, createDamageDetail, reconstructDamageLists, untargetDeadTokens, getAutoRollDamage, isAutoFastForward, getAutoRollAttack, HEALING_BUTTON_KEY, isActivityType, getOrCreateTokenForActorAsSet, doReactions, type ReactionResult, playerFor, requestPCActiveDefence, evalActivationCondition, asyncHooksCallAll, asyncHooksCall, renderSaveRollHTML, getOrCreateTokenForActor, createConditionData, evalCondition, computeCoverBonus, computeTargetAC, TOTAL_COVER, THREE_QUARTERS_COVER, HALF_COVER, hasCoverTotal, isInCombat, displayDSNForRoll, addRollTo, sumRolls, throttledUpdate, getCachedDocument, getUpdatesCache, clearUpdatesCache, getDamageType, getTokenName, tokenPortrait, setRollOperatorEvaluated, evalAllConditions, evalAllConditionsAsync, getAppliedEffects, CEAddEffectWith, getCEEffectByName, CEHasEffectApplied, CERemoveEffect, CEToggleEffect, getActivityDefaultDamageType, activityHasAreaTarget, DSNMarkDiceDisplayed, expectedTemplateCount, placedTemplateCount, getSaveMultiplierForActivity, getActivityAutoTargetAction, activityHasEmanationNoTemplate, completeActivityUse, getActor, getConcentrationEffect, convertDuration, getRemoveAllButtons, requestPCSave, pcSaveOptions, addUpdatesCache, MidiOptions, getOptionalCountRemainingShortFlag, bonusDialog, getTargetDescriptor, queueUpdate, addAttribution, renderAttributionTooltip, getAdvantageModeTitle, resolveItemMacro, resolveActivityMacro, midiFlag, updateUserTargets, getConsumptionData, toMessageMode, toLegacyRollMode, isDnd5eRollMessage, rollAnswersRequest, dnd5eRollType, tokenSourceElevation, applyStatusCondition } from "./utils.js";
+import { BONUS_REQUEST, createDamageDetail, reconstructDamageLists, untargetDeadTokens, getAutoRollDamage, isAutoFastForward, getAutoRollAttack, HEALING_BUTTON_KEY, isActivityType, getOrCreateTokenForActorAsSet, doReactions, type ReactionResult, playerFor, requestPCActiveDefence, evalActivationCondition, asyncHooksCallAll, asyncHooksCall, renderSaveRollHTML, getOrCreateTokenForActor, createConditionData, evalCondition, computeCoverBonus, computeTargetAC, TOTAL_COVER, THREE_QUARTERS_COVER, HALF_COVER, hasCoverTotal, isInCombat, displayDSNForRoll, addRollTo, sumRolls, throttledUpdate, getCachedDocument, getUpdatesCache, clearUpdatesCache, getDamageType, getTokenName, tokenPortrait, setRollOperatorEvaluated, evalAllConditions, evalAllConditionsAsync, getAppliedEffects, CEAddEffectWith, getCEEffectByName, CEHasEffectApplied, CERemoveEffect, CEToggleEffect, getActivityDefaultDamageType, activityHasAreaTarget, DSNMarkDiceDisplayed, expectedTemplateCount, placedTemplateCount, getSaveMultiplierForActivity, getActivityAutoTargetAction, activityHasEmanationNoTemplate, completeActivityUse, getActor, getConcentrationEffect, convertDuration, getRemoveAllButtons, requestPCSave, pcSaveOptions, addUpdatesCache, MidiOptions, getTargetDescriptor, queueUpdate, addAttribution, renderAttributionTooltip, getAdvantageModeTitle, resolveItemMacro, resolveActivityMacro, midiFlag, updateUserTargets, getConsumptionData, toMessageMode, toLegacyRollMode, isDnd5eRollMessage, rollAnswersRequest, dnd5eRollType, tokenSourceElevation, applyStatusCondition } from "./utils.js";
 import { OnUseMacros } from "./apps/Item.js";
-import { bonusCheck, collectBonusFlags, defaultRollOptions, buildPreComputedAdvantageMap, checkActivityAbilities } from "./patching.js";
+import { bonusCheck, defaultRollOptions, buildPreComputedAdvantageMap, checkActivityAbilities } from "./patching.js";
 import { collectRollModifiers } from "./services/rollModifiers/service.js";
 import { collectDamageContributions } from "./services/damageContributions/service.js";
 import { reveals } from "./services/revealPolicy/service.js";
@@ -54,9 +54,11 @@ import { raiseStepCues, stepPresentationWait } from "./lib/cues.js";
 import { stopPresentations } from "./services/presenters/service.js";
 import { coverAnswer, coverLevelFor } from "./services/cover/service.js";
 import { targetEvent } from "./lib/entries/responseEvents.js";
-import { chooseDamageType, collectBonusCandidates, spendBonusCost, type OfferedBonus, type RollBonusQuery } from "./services/rollBonuses/service.js";
+import { chooseDamageType, collectBonusCandidates, spendBonusCost, type BonusPhase, type OfferedBonus, type RollBonusQuery } from "./services/rollBonuses/service.js";
 import { bonusDamageTypeKey } from "./lib/rememberedChoices.js";
 import { approveBonus } from "./services/rollBonuses/approval.js";
+import { offerRollBonuses } from "./services/rollBonuses/offer.js";
+import { OPTIONAL_FLAGS_CONTRIBUTOR } from "./services/rollBonuses/optionalFlags.js";
 import { applyStandingChoices, setStandingChoice, standingKey } from "./services/rollBonuses/standing.js";
 import { askOffers } from "./lib/entries/offers.js";
 import { reportServiceProblem } from "./api/services.js";
@@ -6684,23 +6686,22 @@ export class Workflow {
     return !this.item?.flags?.[MODULE_ID]?.noProvokeReaction && !this.workflowOptions.noProvokeReaction;
   }
 
-  /**
-   * What a failed save's bonus part sends with its reactions, when it has fail bonuses on offer (fail flags
-   * or a rollBonuses contributor's after-failure bonus); none: the reactions alone
-   */
-  async failedSaveBonusSpec(target: TokenOrDocument, result: Roll[], rollType: string, rollAbility: string, dc: number):
-    Promise<{ result: string, rollType: string, selector: string, dc: number } | undefined> {
-    if (!target.actor || !result[0]) return undefined;
-    const failAbilityFlags = collectBonusFlags(target.actor, rollType, `fail.${rollAbility}`).length;
-    if (!failAbilityFlags && !collectBonusFlags(target.actor, rollType, "fail.all").length) {
-      const kind = rollType.startsWith("save") ? "save" : rollType.startsWith("skill") ? "skill" : "check";
-      const offered = await collectBonusCandidates({ kind, actor: target.actor, ability: rollAbility || undefined }, "postResult", result[0], { success: false });
-      if (!offered.length) return undefined;
-    }
-    return { result: JSON.stringify(result[0].toJSON()), rollType, selector: failAbilityFlags ? `fail.${rollAbility}` : "fail.all", dc };
+  /** Whether a failed save or check has bonuses on offer after the failure (fail flags, rollBonuses contributors) */
+  async #failBonusesOffered(actor: Actor.Implementation, result: Roll, rollType: string, rollAbility: string): Promise<boolean> {
+    const kind = rollType.startsWith("save") ? "save" : rollType.startsWith("skill") ? "skill" : "check";
+    const id = rollAbility || undefined;
+    const query: RollBonusQuery = { kind, actor, ...(kind === "skill" ? { skill: id } : { ability: id }) };
+    return (await collectBonusCandidates(query, "postResult", result, { success: false })).length > 0;
   }
 
-  /** Offer a failed save's fail bonuses (flags.midi-qol.save.fail, rollBonuses contributors) */
+  /** What a failed save's bonus part sends with its reactions, when it has fail bonuses on offer; none: the reactions alone */
+  async failedSaveBonusSpec(target: TokenOrDocument, result: Roll[], rollType: string, rollAbility: string, dc: number):
+    Promise<{ result: string, rollType: string, selector: string, dc: number } | undefined> {
+    if (!target.actor || !result[0] || !await this.#failBonusesOffered(target.actor, result[0], rollType, rollAbility)) return undefined;
+    return { result: JSON.stringify(result[0].toJSON()), rollType, selector: `fail.${rollAbility || "all"}`, dc };
+  }
+
+  /** Offer a failed save's fail bonuses (flags.midi-qol.optional.NAME.save.fail, rollBonuses contributors) */
   async applyFailedSaveBonuses(
     target: TokenOrDocument,
     result: Roll[],
@@ -6708,22 +6709,13 @@ export class Workflow {
     rollType: string,
     rollAbility: string
   ): Promise<{ saveRolls: Roll[], saveRollTotal: number } | null> {
-    const failFlagsLength = collectBonusFlags(target.actor!, rollType, "fail.all").length;
-    const failAbilityFlagsLength = collectBonusFlags(target.actor!, rollType, `fail.${rollAbility}`).length;
-
-    if (!failFlagsLength && !failAbilityFlagsLength) {
-      // Without fail flags, only when a rollBonuses contributor offers something after this failure
-      const kind = rollType.startsWith("save") ? "save" : rollType.startsWith("skill") ? "skill" : "check";
-      const offered = await collectBonusCandidates({ kind, actor: target.actor!, ability: rollAbility || undefined }, "postResult", result[0], { success: false });
-      if (!offered.length) return null;
-    }
+    if (!target.actor || !result[0] || !await this.#failBonusesOffered(target.actor, result[0], rollType, rollAbility)) return null;
 
     let owner = playerFor(target);
     if (!owner?.active) owner = game.users?.find((u: User) => u.isGM && u.active);
     if (!owner) return null;
 
-    // The ability's own fail flags when it has any, else the general ones (the same rule on both paths)
-    const selector = failAbilityFlagsLength ? `fail.${rollAbility}` : "fail.all";
+    const selector = `fail.${rollAbility || "all"}`;
     let newRoll: Roll;
     if (owner?.isGM && game.user?.isGM) {
       newRoll = await bonusCheck(target.actor!, result[0], rollType, selector, { system: { origin: this.itemCardId } });
@@ -7399,22 +7391,6 @@ export class Workflow {
     if (this.isCritical || this.isFumble) addAttribution(this.attackRoll, this.attackAttribution);
   }
 
-  // The optional flag keys of the actor and the item's enchantments; `owners` maps a full flag path to the item when an
-  // enchantment supplies it. Actor keys win.
-  private collectOptionalFlagSources(): { keys: string[], owners: Record<string, any> } {
-    const actorOptional = this.actor.flags?.[MODULE_ID]?.optional ?? {};
-    const itemOptional = (this.item?.flags?.[MODULE_ID]?.optional ?? {}) as Record<string, any>;
-    const keys: string[] = Object.keys(actorOptional);
-    const owners: Record<string, any> = {};
-    for (const key of Object.keys(itemOptional)) {
-      if (!(key in actorOptional)) {
-        keys.push(key);
-        owners[`flags.${MODULE_ID}.optional.${key}`] = this.item;
-      }
-    }
-    return { keys, owners };
-  }
-
   #preRollBonuses: { attack?: OfferedBonus[] } = {};
   /** The damage dice of this use's damage step, thrown together (Dice So Nice): set while collecting */
   #damageThrow: Roll[] | undefined;
@@ -7606,11 +7582,12 @@ export class Workflow {
     const roll = this.damageRolls?.[0];
     if (!roll) return;
     const bonusQuery = this.rollBonusQuery("damage");
-    const candidates = await collectBonusCandidates(bonusQuery, "postResult", roll);
+    // The flags were offered with the damage roll
+    const candidates = (await collectBonusCandidates(bonusQuery, "postResult", roll)).filter(c => c.contributor !== OPTIONAL_FLAGS_CONTRIBUTOR);
     if (!candidates.length) return;
     await this.flushCardWrites(); // a person decides next
-    const newRoll = await bonusDialog.bind(this)([], "damage.all", false, `${this.actor.name} - ${i18n("DND5E.Damage")} ${i18n("DND5E.Roll")}`, roll, "damageRoll",
-      { damageRolls: this.damageRolls, bonusQuery, bonusPhase: "postResult", candidates });
+    const newRoll = await offerRollBonuses(roll, { query: bonusQuery, phase: "postResult", candidates, rollType: "damageRoll", showRoll: false,
+      title: `${this.actor.name} - ${i18n("DND5E.Damage")} ${i18n("DND5E.Roll")}` });
     if (newRoll && newRoll !== roll) {
       const rolls = [...this.damageRolls!];
       rolls[0] = newRoll;
@@ -7795,36 +7772,22 @@ export class Workflow {
     };
   }
 
-  async processAttackRollBonusFlags() {
-    let attackBonus = "attack.all";
-    if (this.activity && this.activity.hasAttack) attackBonus = `attack.${this.activity.actionType}`;
-    const failBonus = this.activity && this.activity.hasAttack ? `attack.fail.${this.activity.actionType}` : "attack.fail.all";
-    const { keys: allOptionalKeys, owners: flagOwners } = this.collectOptionalFlagSources();
-    const ownerOfShort = (flag: string): any => flagOwners[`flags.${MODULE_ID}.optional.${flag}`] ?? this.actor;
-    // The optional flags with a value for `all` or `selector` (on a fumble only those that reroll), with uses left
-    const flagsFor = (all: string, selector: string) => allOptionalKeys
-      .filter(flag => {
-        const owner = ownerOfShort(flag);
-        const hasAttackFlag = foundry.utils.getProperty(owner ?? {}, midiFlag(`optional.${flag}.${all}`)) as string ||
-          foundry.utils.getProperty(owner ?? {}, midiFlag(`optional.${flag}.${selector}`)) as string;
-        if (hasAttackFlag === undefined) return false;
-        if (this.isFumble && !hasAttackFlag?.includes("roll")) return false;
-        const flagData = foundry.utils.getProperty(owner ?? {}, midiFlag(`optional.${flag}`)) as any;
-        if (!flagData?.count) return true;
-        return getOptionalCountRemainingShortFlag(this.actor, flag, owner) > 0;
-      })
-      .map(flag => midiFlag(`optional.${flag}`));
-    const displayFor = (flags: string[]): boolean => flags.reduce((acc: boolean | undefined, flag) => (acc || (foundry.utils.getProperty(flagOwners[flag] ?? this.actor ?? {}, `${flag}.displayBonusRolls`) as boolean)), undefined)
-      ?? checkMechanic("displayBonusRolls") as boolean;
+  /** An attack roll's bonuses: before the result, then after it for a miss (or a hit's `when: "success"` ones) */
+  async offerAttackRollBonuses() {
     const title = `${this.actor.name} - ${i18n("DND5E.Attack")} ${i18n("DND5E.Roll")}`;
-    const bonusQuery = this.rollBonusQuery("attack");
-    const bonusFlags = flagsFor("attack.all", attackBonus);
-
+    const query = this.rollBonusQuery("attack");
+    const offer = async (phase: BonusPhase, candidates: OfferedBonus[]) => {
+      if (!candidates.length) return;
+      await this.flushCardWrites(); // a person decides next
+      this.setAttackRoll(await offerRollBonuses(this.attackRoll!, { query, phase, candidates, title, rollType: "attackRoll" }));
+    };
     const target = this.targets.count === 1 ? this.targets.documents[0]! : undefined;
     // The AC captured at roll time, as checkHits compares (computeTargetAC); live ac.value without a descriptor
     // @ts-expect-error no dnd5e-types
     const targetAC = target ? getTargetDescriptor(target.actor?.uuid ?? "", this.targetDescriptors)?.ac ?? target.actor?.system.attributes.ac.value : undefined;
     const missed = () => this.isFumble || (this.attackRoll!.total ?? 0) < targetAC;
+    const afterHit = async () => (await collectBonusCandidates(query, "postResult", this.attackRoll!, { success: true, isCritical: this.isCritical }))
+      .filter(candidate => candidate.when === "success" || candidate.when === "any");
     // One after-roll ask: when this user sees hit or miss at once, the before-result bonuses and the after-result
     // ones for that result are offered together; separate only when the result is hidden from them
     const user = game.user ?? undefined;
@@ -7835,85 +7798,35 @@ export class Workflow {
     if (oneAsk) {
       await this.processAttackRoll();
       provisional = missed();
-      const flagSelectors: Record<string, string> = {};
-      for (const flag of bonusFlags) flagSelectors[flag] = attackBonus;
-      const afterFlags = provisional ? flagsFor("attack.fail.all", failBonus) : [];
-      for (const flag of afterFlags) if (!(flag in flagSelectors)) flagSelectors[flag] = failBonus;
-      const before = await collectBonusCandidates(bonusQuery, "preResult", this.attackRoll!, { isFumble: this.isFumble });
-      const after = (await collectBonusCandidates(bonusQuery, "postResult", this.attackRoll!, provisional ? { success: false, isFumble: this.isFumble } : { success: true, isCritical: this.isCritical }))
-        .filter(candidate => provisional || candidate.when === "success" || candidate.when === "any");
-      const candidates = [...before, ...after.filter(a => !before.some(b => b.id === a.id))];
-      const flags = Object.keys(flagSelectors);
-      if (flags.length > 0 || candidates.length > 0) {
-        await this.flushCardWrites(); // a person decides next
-        const newRoll = await bonusDialog.bind(this)(flags, attackBonus, displayFor(flags), title, this.attackRoll!, "attackRoll", { flagOwners, bonusQuery, bonusPhase: "preResult", candidates, flagSelectors });
-        if (newRoll) this.setAttackRoll(newRoll);
-      }
-    } else {
-      const candidates = await collectBonusCandidates(bonusQuery, "preResult", this.attackRoll!, { isFumble: this.isFumble });
-      if (bonusFlags.length > 0 || candidates.length > 0) {
-        await this.flushCardWrites(); // a person decides next
-        const newRoll = await bonusDialog.bind(this)(bonusFlags, attackBonus, displayFor(bonusFlags), title, this.attackRoll!, "attackRoll", { flagOwners, bonusQuery, bonusPhase: "preResult", candidates })
-        if (newRoll) this.setAttackRoll(newRoll);
-      }
     }
+    const before = await collectBonusCandidates(query, "preResult", this.attackRoll!, { isFumble: this.isFumble });
+    if (oneAsk) {
+      const after = provisional ? await collectBonusCandidates(query, "postResult", this.attackRoll!, { success: false, isFumble: this.isFumble }) : await afterHit();
+      await offer("preResult", [...before, ...after.filter(a => !before.some(b => b.id === a.id))]);
+    } else await offer("preResult", before);
     if (target) {
       await this.processAttackRoll();
       const isMiss = missed();
       // Asked already with the before-result bonuses, for the same result
       if (oneAsk && isMiss === provisional) return this.attackRoll!;
-      if (isMiss) {
-        const failFlags = flagsFor("attack.fail.all", failBonus);
-        const candidates = await collectBonusCandidates(bonusQuery, "postResult", this.attackRoll!, { success: false, isFumble: this.isFumble });
-        if (failFlags.length > 0 || candidates.length > 0) {
-          await this.flushCardWrites(); // a person decides next
-          const newRoll = await bonusDialog.bind(this)(failFlags, failBonus, displayFor(failFlags), title, this.attackRoll, "attackRoll", { flagOwners, bonusQuery, bonusPhase: "postResult", candidates });
-          if (newRoll) this.setAttackRoll(newRoll);
-        }
-      } else {
-        // A hit: the after-result bonuses that say they are for a success (`when`)
-        const candidates = (await collectBonusCandidates(bonusQuery, "postResult", this.attackRoll!, { success: true, isCritical: this.isCritical }))
-          .filter(candidate => candidate.when === "success" || candidate.when === "any");
-        if (candidates.length > 0) {
-          await this.flushCardWrites();
-          const newRoll = await bonusDialog.bind(this)([], attackBonus, checkMechanic("displayBonusRolls") as boolean, title, this.attackRoll, "attackRoll", { flagOwners, bonusQuery, bonusPhase: "postResult", candidates });
-          if (newRoll) this.setAttackRoll(newRoll);
-        }
-      }
+      await offer("postResult", isMiss ? await collectBonusCandidates(query, "postResult", this.attackRoll!, { success: false, isFumble: this.isFumble }) : await afterHit());
     }
     return this.attackRoll!;
   }
 
-  async processDamageRollBonusFlags(damageRolls: Roll[]): Promise<Roll[]> {
-    let damageBonus = "damage.all";
-    const rollMode = safeGetGameSetting("core", "messageMode") as string;
-    const hideDSN = game.user?.isGM && ["self", "blind", "gm"].includes(rollMode);
-    if (this.activity) damageBonus = `damage.${this.activity.actionType}`;
-    const { keys: allOptionalKeys, owners: flagOwners } = this.collectOptionalFlagSources();
-    const ownerOfShort = (flag: string): any => flagOwners[`flags.${MODULE_ID}.optional.${flag}`] ?? this.actor;
-    const bonusFlags = allOptionalKeys
-      .filter(flag => {
-        const owner = ownerOfShort(flag);
-        const hasDamageFlag = foundry.utils.getProperty(owner ?? {}, midiFlag(`optional.${flag}.damage.all`)) !== undefined ||
-          foundry.utils.getProperty(owner ?? {}, midiFlag(`optional.${flag}.${damageBonus}`)) !== undefined;
-        if (!hasDamageFlag) return false;
-        return getOptionalCountRemainingShortFlag(this.actor, flag, owner) > 0;
-      })
-      .map(flag => midiFlag(`optional.${flag}`));
-    const bonusQuery = this.rollBonusQuery("damage");
-    // Contributors' damage bonuses wait until the saves are known (offerDeferredDamageBonuses); flags keep their timing
+  /** A damage roll's bonuses after it is rolled; contributors' wait for the saves when the use has them (offerDeferredDamageBonuses) */
+  async offerDamageRollBonuses(damageRolls: Roll[]): Promise<Roll[]> {
+    if (!damageRolls[0]) return damageRolls;
+    const query = this.rollBonusQuery("damage");
     const deferContributors = this.hasSave && !this.#savesResolved;
     if (deferContributors) this.#deferredDamageBonuses = true;
-    const candidates = damageRolls[0] && !deferContributors
-      ? (await collectBonusCandidates(bonusQuery, "postResult", damageRolls[0])).filter(c => !this.offeredBeforeDamage(c.id)) : [];
-    if (bonusFlags.length > 0 || candidates.length > 0) {
-      // TODO what this means for several damage rolls
-      const displayBonusRolls: boolean | undefined = bonusFlags.reduce((acc: boolean | undefined, flag: string) => (acc || (foundry.utils.getProperty(flagOwners[flag] ?? this.actor ?? {}, `${flag}.displayBonusRolls`) as boolean)), undefined)
-        ?? checkMechanic("displayBonusRolls") as boolean;
-      await this.flushCardWrites(); // a person decides next
-      let newRoll = await bonusDialog.bind(this)(bonusFlags, damageBonus, displayBonusRolls === true, `${this.actor.name} - ${i18n("DND5E.Damage")} ${i18n("DND5E.Roll")}`, damageRolls[0], "damageRoll", { hideDSN, damageRolls, flagOwners, bonusQuery, bonusPhase: "postResult", candidates })
-      if (newRoll) damageRolls[0] = newRoll;
-    }
+    // Deferred: only the flags are asked now
+    const candidates = (await collectBonusCandidates(query, "postResult", damageRolls[0], undefined, deferContributors ? [OPTIONAL_FLAGS_CONTRIBUTOR] : undefined))
+      .filter(c => !this.offeredBeforeDamage(c.id));
+    if (!candidates.length) return damageRolls;
+    await this.flushCardWrites(); // a person decides next
+    damageRolls[0] = await offerRollBonuses(damageRolls[0], { query, phase: "postResult", candidates, rollType: "damageRoll",
+      title: `${this.actor.name} - ${i18n("DND5E.Damage")} ${i18n("DND5E.Roll")}` });
     return damageRolls;
   }
 

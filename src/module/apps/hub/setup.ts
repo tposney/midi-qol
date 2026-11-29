@@ -93,7 +93,7 @@ export function setupHub() {
       placed.set(element, { left: element.offsetLeft, top: element.offsetTop });
     });
   };
-  Hooks.on("renderRollModifyDialog" as never, ((app: Dockable) => dock(app)) as never);
+  Hooks.on("renderBonusPromptApp" as never, ((app: Dockable) => dock(app)) as never);
   // dnd5e's roll dialogs (attack, damage, saves) with midi's sections in them, docked there too
   Hooks.on("renderRollConfigurationDialog" as never, ((app: Dockable) => dock(app)) as never);
   Hooks.on("midi-qol.incomingRequestsChanged" as never, (() => {

@@ -239,11 +239,12 @@ export type OfferedBonus = BonusCandidate & {
   flagLabel?: string;
 };
 
-/** Asks every contributor for the roll's candidates for `phase`, keeping those valid now and affordable. */
-export async function collectBonusCandidates(query: RollBonusQuery, phase: BonusPhase, roll: Roll, outcome?: Outcome): Promise<OfferedBonus[]> {
+/** Asks every contributor (or only those named) for the roll's candidates for `phase`, keeping those valid now and affordable. */
+export async function collectBonusCandidates(query: RollBonusQuery, phase: BonusPhase, roll: Roll, outcome?: Outcome, only?: readonly string[]): Promise<OfferedBonus[]> {
   if (!rollBonusesService) return [];
   const offered: OfferedBonus[] = [];
   for (const { id: contributor, provider } of entries<RollBonusContributor>("rollBonuses")) {
+    if (only && !only.includes(contributor)) continue;
     if (provider.kinds && !provider.kinds.includes(query.kind)) continue;
     let candidates: readonly BonusCandidate[] | undefined;
     try {

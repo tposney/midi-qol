@@ -1,6 +1,6 @@
 import { defineService } from "../../api/services.js";
 import type { BonusSelection } from "./service.js";
-import type { BonusPromptData } from "../../utils.js";
+import type { BonusPromptData } from "./promptApp.js";
 
 /* bonusPrompt (single): the window a roll's optional bonuses are offered in; midi's prompt is the default */
 

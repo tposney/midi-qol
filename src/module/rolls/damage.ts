@@ -478,7 +478,7 @@ async function postProcessDamageRoll(activity: Activity, config: RollProcessConf
         await workflow.throwDamageDice(result);
       } else await Promise.all(result.map(r => displayDSNForRoll(r, "damageRoll", undefined, undefined, activity.actor)));
     }
-    if (config.midiOptions?.addOptionalBonuses !== false) result = await workflow.processDamageRollBonusFlags(result);
+    if (config.midiOptions?.addOptionalBonuses !== false) result = await workflow.offerDamageRollBonuses(result);
     return result;
   } catch (err) {
     const message = `doDamageRoll error for item ${activity?.name} ${activity.uuid}`;

@@ -33,7 +33,7 @@ export type * from "../lib/cues.js";
 export type * from "../lib/outcomes.js";
 export type { AskSpec, IncomingRequest } from "../lib/requests.js";
 export type { WaitSpec, WaitInfo, WaitKind, WaitChoice, PlayerWait } from "../lib/playerWaits.js";
-export type { BonusPromptData } from "../utils.js";
+export type { BonusPromptData } from "../services/rollBonuses/promptApp.js";
 // Interactions: the registry, what Search finds, a config part, and the object services a module provides
 export type * from "../services/interactions/registry.js";
 export type * from "../services/interactions/objectSurface.js";

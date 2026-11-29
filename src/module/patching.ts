@@ -12,11 +12,12 @@ import { runEvent } from "./lib/entries/engine.js";
 import type { IncomingRequest } from "./lib/requests.js";
 import { collectRollModifiers } from "./services/rollModifiers/service.js";
 import { collectBonusCandidates, type BonusRollKind, type RollBonusQuery } from "./services/rollBonuses/service.js";
+import { offerRollBonuses } from "./services/rollBonuses/offer.js";
 import { initHiding } from "./lib/hiding.js";
 import { log, i18n, error, i18nFormat, warn, debugEnabled, GameSystemConfig, MODULE_ID, getStaticID, MIDI_IMPLYING_STATUSES } from "../midi-qol.js";
 import { saveDisplayMode } from "./lib/saveVisibility.js";
 import { configSettings, checkMechanic, safeGetGameSetting, safeSetGameSetting, playerControlsInvisibleTokens } from "./settings.js";
-import { bonusDialog, checkIncapacitated, createConditionData, displayDSNForRoll, expireRollEffect, getCriticalDamage, getDeadStatus, getOptionalCountRemainingShortFlag, getUnconsciousStatus, getVitalityDeadStatus, getWoundedStatus, hasUsedAction, hasUsedBonusAction, hasUsedReaction, midiRenderRoll, notificationNotify, removeActionUsed, removeBonusActionUsed, removeReactionUsed, expireEffects, DSNMarkDiceDisplayed, evalAllConditionsAsync, hasCondition, MidiOptions, getVitalityItem, checkMagicResistanceAndVulnerability, isAutoFastForward, FastForwardRollType, buildRollChoices, selectBestRollChoice, getTokenPerimeterPolygon, closestPointOnPerimeter, measurePointDistance, setUserInitiatedTarget, dnd5eRollType, updateUserTargets, processTurnOverTime, toggleStatus, isActivityType, speakerFor, isMessageMode, queueActorEffects } from "./utils.js";
+import { checkIncapacitated, createConditionData, displayDSNForRoll, expireRollEffect, getCriticalDamage, getDeadStatus, getUnconsciousStatus, getVitalityDeadStatus, getWoundedStatus, hasUsedAction, hasUsedBonusAction, hasUsedReaction, notificationNotify, removeActionUsed, removeBonusActionUsed, removeReactionUsed, expireEffects, DSNMarkDiceDisplayed, evalAllConditionsAsync, hasCondition, MidiOptions, getVitalityItem, checkMagicResistanceAndVulnerability, isAutoFastForward, FastForwardRollType, buildRollChoices, selectBestRollChoice, getTokenPerimeterPolygon, closestPointOnPerimeter, measurePointDistance, setUserInitiatedTarget, dnd5eRollType, updateUserTargets, processTurnOverTime, toggleStatus, isActivityType, speakerFor, isMessageMode, queueActorEffects } from "./utils.js";
 import { passedOverChoice } from "./lib/rollChoice.js";
 import { computeActivityTemplateTargets } from "./activities/activityHelpers.js";
 import { installedModules } from "./setupModules.js";
@@ -638,32 +639,11 @@ export const defaultRollOptions: Options = {
   fastForwardAbility: undefined
 };
 
-export function collectBonusFlags(actor: Actor.Implementation, category: string, detail: string) {
-  const bonusFlags = Object.keys(actor.flags[MODULE_ID]?.optional ?? [])
-    .filter(flag => {
-      const checkFlag = actor.flags[MODULE_ID]!.optional![flag][category];
-      if (checkFlag === undefined) return false;
-      if (detail.startsWith("fail")) {
-        const [_, type] = detail.split(".");
-        return checkFlag.fail && checkFlag.fail[type] ? getOptionalCountRemainingShortFlag(actor, flag) > 0 : false;
-      } else if (!(typeof checkFlag === "string" || checkFlag[detail] || checkFlag["all"] !== undefined)) return false;
-      if (actor.flags[MODULE_ID]!.optional![flag].count === undefined) return true;
-      return getOptionalCountRemainingShortFlag(actor, flag) > 0;
-    })
-    .map(flag => {
-      const checkFlag = actor.flags[MODULE_ID]!.optional![flag][category];
-      if (typeof checkFlag === "string") return `flags.midi-qol.optional.${flag}`;
-      else return `flags.midi-qol.optional.${flag}`;
-    });
-  return bonusFlags;
-}
-
 export async function bonusCheck(actor: Actor.Implementation, result: Roll, category: string, detail = "", messageData: any = {},
-  prompt: { request?: IncomingRequest, withinRequest?: IncomingRequest, alsoFail?: { category: string, detail: string }, responses?: PromptResponses,
+  prompt: { request?: IncomingRequest, withinRequest?: IncomingRequest, alsoFail?: boolean, responses?: PromptResponses,
     rollConfig?: { config: object, dialog: object, message: object } } = {}): Promise<Roll> {
   detail ||= dnd5eRollType(messageData) ?? ""; // death saves -> "death", tool checks -> "tool"
-  let bonusFlags = collectBonusFlags(actor, category, detail);
-  // rollBonuses contributors: before the result, or after a failure ("fail.<subject>")
+  // Before the result, or after a failure ("fail.<subject>")
   const failure = detail.startsWith("fail");
   const subject = failure ? detail.split(".")[1] ?? "all" : detail;
   const kind: BonusRollKind = subject === "death" ? "death" : category.startsWith("skill") ? "skill"
@@ -677,25 +657,11 @@ export async function bonusCheck(actor: Actor.Implementation, result: Roll, cate
   const bonusPhase = failure ? "postResult" : "preResult";
   let candidates = await collectBonusCandidates(bonusQuery, bonusPhase, result, failure ? { success: false } : undefined);
   // One after-roll ask: a roll already failing against a target its roller sees offers its failure bonuses too
-  let flagSelectors: Record<string, string> | undefined;
   if (prompt.alsoFail) {
-    flagSelectors = Object.fromEntries(bonusFlags.map(flag => [flag, detail ? `${category}.${detail}` : category]));
-    for (const flag of collectBonusFlags(actor, prompt.alsoFail.category, prompt.alsoFail.detail))
-      if (!(flag in flagSelectors)) flagSelectors[flag] = `${prompt.alsoFail.category}.${prompt.alsoFail.detail}`;
-    bonusFlags = Object.keys(flagSelectors);
     const failCandidates = await collectBonusCandidates(bonusQuery, "postResult", result, { success: false });
     candidates = [...candidates, ...failCandidates.filter(f => !candidates.some(c => c.id === f.id))];
   }
-  if (bonusFlags.length > 0 || candidates.length > 0) {
-    const data = {
-      actor,
-      roll: result,
-      rollHTML: await midiRenderRoll(result),
-      rollTotal: result.total,
-      category,
-      detail: detail,
-      messageData
-    }
+  if (candidates.length > 0) {
     let title: string | undefined;
     if (GameSystemConfig.abilities[detail]?.label || GameSystemConfig.skills[detail]?.label) {
       if (detail.startsWith("fail")) title = "Failed Save Check";
@@ -717,19 +683,10 @@ export async function bonusCheck(actor: Actor.Implementation, result: Roll, cate
       });
     }
 
-    const displayBonusRolls: boolean = !!(bonusFlags.reduce((returnValue: boolean | undefined, flag: string) => returnValue || (foundry.utils.getProperty(actor ?? {}, `${flag}.displayBonusRolls`) as boolean | undefined), undefined)
-      ?? checkMechanic("displayBonusRolls"));
-    const newRoll = await bonusDialog.bind(data)(
-      bonusFlags,
-      detail ? `${category}.${detail}` : category,
-      displayBonusRolls,
-      `${actor.name} - ${title}`,
-      data.roll,
-      "roll",
+    result = await offerRollBonuses(result, { query: bonusQuery, phase: bonusPhase, candidates, title: `${actor.name} - ${title}`, rollType: "roll",
       // A save or check rolled for a use card is linked to it; the bonus is shown there
-      { messageData, card: game.messages?.get(messageData?.system?.origin?.id ?? messageData?.system?.origin ?? ""), anchor: "saves", bonusQuery, bonusPhase, candidates, request: prompt.request, withinRequest: prompt.withinRequest, flagSelectors, responses: prompt.responses }
-    );
-    if (newRoll) result = newRoll;
+      messageData, card: game.messages?.get(messageData?.system?.origin?.id ?? messageData?.system?.origin ?? ""), anchor: "saves",
+      request: prompt.request, withinRequest: prompt.withinRequest, responses: prompt.responses });
   }
 
   return result;
@@ -1464,18 +1421,16 @@ async function doD20Roll(this: Actor.Implementation, wrapped, kind: D20RollKind,
       // Failing already against a target the roller sees (it is on the roll): one ask with the failure bonuses. Not
       // when the use asks them later with the creature's saveFailed reactions
       const failLater = !!config.midiOptions.failBonusesWithReactions;
-      const failDetail = () => collectBonusFlags(this, kind.rollType, `fail.${rollId}`).length > 0 ? `fail.${rollId}` : "fail.all";
       // @ts-expect-error no dnd5e-types
       const oneAsk = !failLater && !!bonus.failBonuses && Number.isNumeric(result[0].options.target) && result[0].isSuccess === false;
       const rollConfig = { config, dialog, message };
       result[0] = await bonusCheck(this, result[0], bonus.category, bonus.detail, message.data,
-        { withinRequest, rollConfig, ...(oneAsk ? { alsoFail: { category: kind.rollType, detail: failDetail() } } : {}) });
+        { withinRequest, rollConfig, alsoFail: oneAsk });
       DSNMarkDiceDisplayed(result);
       // @ts-expect-error no dnd5e-types
       if (!oneAsk && !failLater && bonus.failBonuses && Number.isNumeric(result[0].options.target) && result[0].isSuccess === false) {
         // A failed roll with optional fail bonuses (flags.midi-qol.optional.NAME.<type>.fail) offers them
-        // bonusCheck also asks rollBonuses contributors, so it runs with or without fail flags
-        result[0] = await bonusCheck(this, result[0], kind.rollType, failDetail(), message.data, { withinRequest, rollConfig });
+        result[0] = await bonusCheck(this, result[0], kind.rollType, `fail.${rollId || "all"}`, message.data, { withinRequest, rollConfig });
         DSNMarkDiceDisplayed(result);
       }
     }

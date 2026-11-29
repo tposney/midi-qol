@@ -8,8 +8,7 @@ import { glancingDamage } from "../rules/challengeModeArmor.js";
 import { saveOutcomeOverride } from "./services/outcomeRules/service.js";
 import { reveals } from "./services/revealPolicy/service.js";
 import type { ReactionTicket } from "./lib/reactionBatch.js";
-import { activityCostBadges, offerCostBadges, wirePickOne, type PromptResponses } from "./lib/promptCosts.js";
-import { askBonusDecision } from "./lib/bonusDecisions.js";
+import { activityCostBadges, offerCostBadges, wirePickOne } from "./lib/promptCosts.js";
 import { budget, reset as resetBudget, spend as spendBudget } from "./services/economy/ledger.js";
 import { onTurnEvent } from "./lib/turnEvents.js";
 import { shownTokenName } from "./services/tokenNames/service.js";
@@ -18,11 +17,8 @@ import { checkRange, type RangeCheckResult } from "./services/range/service.js";
 import { queryUser } from "./lib/midiQueries.js";
 import { computeDistance } from "./services/distance/provider.js";
 import { getDistance } from "./services/distance/service.js";
-import { bonusPromptService } from "./services/rollBonuses/prompt.js";
-import { applyOfferedBonus, collectBonusCandidates, type BonusCost, type BonusPhase, type OfferedBonus, type RollBonusQuery } from "./services/rollBonuses/service.js";
-import { addCosts as addBonusCosts, canAfford as canAffordBonus, orderForApplication } from "./services/rollBonuses/rules.js";
-import { parseFlagValue } from "./rules/optionalFlags.js";
-import { bonusSession } from "./services/rollBonuses/session.js";
+import { collectBonusCandidates, type BonusPhase, type OfferedBonus, type RollBonusQuery } from "./services/rollBonuses/service.js";
+import { offerRollBonuses } from "./services/rollBonuses/offer.js";
 import { DialogCountdown } from "./lib/dialogCountdown.js";
 import { coverAnswer, coverBetween, coverFor, coverLevelFor } from "./services/cover/service.js";
 import type { EntryCover } from "./lib/entries/serviceEvents.js";
@@ -30,7 +26,7 @@ import { sensesModes } from "./services/perception/service.js";
 import { applyDamageRules, collectDamageRules, copyDamageOptions } from "./lib/damageRules.js";
 import type { AttackModifier } from "./Workflow.js";
 import { TokenDocumentSet, hookTarget, memberCount, tokenOf } from "./lib/tokenDocumentSet.js";
-import { recordRollChange, rollBonusLabel } from "./lib/rollParts.js";
+import { rollBonusLabel } from "./lib/rollParts.js";
 import { debug, i18n, error, warn, busyWait, allAttackTypes, debugEnabled, getStaticID, GameSystemConfig, systemConcentrationId, MQItemMacroLabel, MODULE_ID, midiReactionEffect, midiBonusActionEffect, MQActivityMacroLabel, ceInterface, i18nFormat } from "../midi-qol.js";
 import { configSettings, autoRemoveTargets, criticalDamage, criticalDamageGM, checkMechanic, safeGetGameSetting, autoRollDamageOptions, showReactionAttackRollOptions, shouldDisplaySaveDC, DOWNGRADE_IMMUNITY_KEY, ALL_DAMAGE_KEY } from "./settings.js";
 import { log } from "../midi-qol.js";
@@ -38,7 +34,7 @@ import { AttributionEntry, AttributionMap, AttributionType, AugmentedEvent, Dumm
 import { ACTION_SAVE_REQUEST, ACTIVITY_OVERTIME_REQUEST, rollActionSave as rollActionSaveHere, preferredActiveGM, prepareDamageListToJSON, rollAbility, timedAwaitExecuteAsGM, unTimedExecuteAsGM } from "./GMAction.js";
 import { askUser, type IncomingRequest } from "./lib/requests.js";
 import { collectResponses, type ResponseOffer, type ResponseQuery } from "./services/responses/service.js";
-import { applyStandingChoices, setStandingChoice, standingKey, reactionStanding, standingChoiceOptions, wireStandingSelects, ASK_ONLY_CHOICES, REACTION_CHOICES, type StandingChoice } from "./services/rollBonuses/standing.js";
+import { setStandingChoice, standingKey, reactionStanding, standingChoiceOptions, wireStandingSelects, ASK_ONLY_CHOICES, REACTION_CHOICES, type StandingChoice } from "./services/rollBonuses/standing.js";
 import { hasEventEntries, eventOfTrigger, targetEvent } from "./lib/entries/responseEvents.js";
 import { dice3dEnabled, installedModules } from "./setupModules.js";
 import { concentrationCheckItemDisplayName } from "./Hooks.js";
@@ -3758,253 +3754,6 @@ export function actorFromUuid(uuid?: string): any {
   return null;
 }
 
-/** A flags.midi-qol.optional bonus's buttons for a roll: its own selector's value and its `.all` value, labelled */
-export function flagBonusButtons(actor: Actor.Implementation, flag: string, flagSelector: string, owner: object | undefined, item: Item | undefined): FlagBonusButton[] {
-  const buttons: FlagBonusButton[] = [];
-      let flagData: any = foundry.utils.getProperty(owner ?? {}, flag) as any;
-  let value: string | undefined = foundry.utils.getProperty(flagData ?? {}, flagSelector) as string;
-  // An object when DAE's deprecation logic appended ".all" to a key such as "damage.save"
-  if (typeof value === "object") value = undefined;
-  let icon = "fas fa-dice-d20";
-  if (value !== undefined) {
-    let labelDetail;
-    if (typeof value === "string") {
-      labelDetail = Roll.replaceFormulaData(value, actor.getRollData() as Record<string, unknown>);
-      if (value.startsWith("ItemMacro")) {
-        icon = CONFIG.Macro.sidebarIcon;
-        if (value === "ItemMacro")
-          labelDetail = item?.name ?? "Macro";
-        else {
-          const uuid = value.split(".").slice(1).join(".");
-          const item = fromUuidSync(uuid);
-          if (item)
-            labelDetail = item.name;
-          else
-            labelDetail = uuid;
-        }
-      }
-      else if (value.startsWith("function")) {
-        icon = CONFIG.Macro.sidebarIcon;
-        labelDetail = value.split(".").slice(-1);
-      } else if (value.startsWith("Macro")) {
-        icon = CONFIG.Macro.sidebarIcon;
-        labelDetail = value.split(".").slice(1).join(".");
-      }
-    } else labelDetail = `${value}`
-    buttons.push({
-      icon: `<i class="${icon}"></i>`,
-      label: (flagData?.label ?? "Bonus") + ` (${labelDetail})`,
-      value: `${value}`,
-      key: flag
-    });
-  }
-  let selector = flagSelector.split(".");
-  if (selector[selector.length - 1] !== "all") {
-    selector[selector.length - 1] = "all";
-    const allSelector = selector.join(".");
-    value = foundry.utils.getProperty(flagData ?? {}, allSelector) as string | undefined;
-    if (typeof value === "object") value = undefined;
-    if (value !== undefined) {
-      if (typeof value !== "string") value = `${value}`
-      let labelDetail = Roll.replaceFormulaData(value, actor.getRollData() as Record<string, unknown>);
-      if (value.startsWith("ItemMacro")) {
-        icon = CONFIG.Macro.sidebarIcon;
-        if (value === "ItemMacro")
-          labelDetail = item?.name ?? "Macro";
-        else {
-          const uuid = value.split(".").slice(1).join(".");
-          const item = fromUuidSync(uuid) as Item.Implementation | undefined;
-          if (item)
-            labelDetail = item.name;
-          else
-            labelDetail = uuid;
-        }
-      } else if (value.startsWith("function")) {
-        icon = CONFIG.Macro.sidebarIcon;
-        labelDetail = value.split(".").slice(-1).join(".");
-      } else if (value.startsWith("Macro")) {
-        icon = CONFIG.Macro.sidebarIcon;
-        labelDetail = value.split(".").slice(1).join(".");
-      } else labelDetail = value;
-      buttons.push({
-        icon: `<i class="${icon}"></i>`,
-        label: (flagData?.label ?? "Bonus") + (debugEnabled > 0 ? `: ${labelDetail}` : ""),
-        value,
-        key: flag
-      });
-    }
-  }
-  return buttons;
-}
-
-export type FlagBonusButton = { icon: string, label: string, value: string, key: string };
-
-/** What a bonus prompt provider's `open` is given (the dialog data midi's bonus code drives) */
-export type BonusPromptData = RollModifyDialog["data"];
-
-export class RollModifyDialog extends HandlebarsApplicationMixin(ApplicationV2) {
-  rollExpanded: boolean;
-  timeRemaining: number;
-  countdown: DialogCountdown;
-  aborted: boolean = false;
-
-  data: {
-    actor: Actor.Implementation,
-    flags: string[],
-    flagSelector: string,
-    targetObject: any,
-    title: string,
-    content: HTMLElement | string,
-    currentRoll: Roll,
-    rollHTML: string,
-    /** Filled in by the dialog */
-    callback?: () => {},
-    close: () => {},
-    buttons?: any,
-    rollMode: string | undefined,
-    timeout: number,
-    item: Item | undefined,
-    flagOwners?: Record<string, any>,
-    /** rollBonuses contributors' optional bonuses, shown after the flag buttons */
-    candidates?: OfferedBonus[],
-    onCandidate?: (dialog: RollModifyDialog, button: { candidate: OfferedBonus }) => Promise<void>,
-    /** Asked through the request core: shows the requester's deadline; closes when answered for the player */
-    request?: IncomingRequest,
-    /** Another part's rows shown after the bonuses (a failed save's reactions) */
-    responses?: PromptResponses,
-    /** The use whose roll it is (none for a roll outside a use) */
-    workflow?: Workflow,
-    /** The roll's bonus query and phase, passed to a bonus's configure */
-    bonusQuery?: RollBonusQuery,
-    bonusPhase?: BonusPhase
-  }
-
-  constructor(data) {
-    super(data);
-    this.data = data;
-    this.timeRemaining = this.data.timeout;
-    this.rollExpanded = false;
-    if (!data.rollMode) data.rollMode = safeGetGameSetting("core", "messageMode");
-    // The request's deadline when asked through the request core, else this dialog's own
-    this.countdown = data.request?.countdown() ?? new DialogCountdown({ seconds: this.data.timeout ?? 0, onExpire: () => this.close() });
-    data.request?.onSettled(() => { void this.close(); });
-  }
-
-  static PARTS = {
-    dialog: {
-      id: "dialog-optional",
-      classes: ["dialog", "midi-qol", "optional"],
-      template: "modules/midi-qol/templates/dialog.hbs"
-    }
-  };
-
-  static DEFAULT_OPTIONS: foundry.applications.api.ApplicationV2.DefaultOptions = {
-    window: {
-      resizable: true
-    },
-    position: {
-      height: "auto" as "auto",
-      width: 400
-    }
-  };
-
-  get title() {
-    return this.data.title ?? "Dialog";
-  }
-
-  async _onRender(context, options) {
-    await super._onRender(context, options);
-    for (const button of Array.from(this.element.querySelectorAll(".dialog-button"))) {
-      button.addEventListener("click", this._onClickButton.bind(this));
-    }
-    for (const diceRoll of Array.from(this.element.querySelectorAll<HTMLDivElement>(".dice-roll"))) {
-      diceRoll.addEventListener("click", this._onDiceRollClick.bind(this));
-    }
-    this.countdown.attach(this.element);
-  }
-
-  async _prepareContext(options) {
-    const context = await super._prepareContext(options);
-    const flagOwners = this.data.flagOwners ?? {};
-    const ownerOf = (flagName: string): any => flagOwners[flagName] ?? this.data.actor;
-    this.data.flags = this.data.flags.filter(flagName => {
-      const owner = ownerOf(flagName);
-      if ((getOptionalCountRemaining(this.data.actor, `${flagName}.count`, owner)) < 1) return false;
-      return foundry.utils.getProperty(owner, flagName) !== undefined
-    });
-    if (this.data.flags.length === 0 && !this.data.candidates?.length) this.close();
-    this.data.buttons = {};
-    for (const flag of this.data.flags)
-      for (const button of flagBonusButtons(this.data.actor, flag, this.data.flagSelector, ownerOf(flag), this.data.item))
-        this.data.buttons[foundry.utils.randomID()] = { ...button, callback: this.data.callback };
-    for (const candidate of this.data.candidates ?? []) {
-      // A flag's label already carries its value
-      const detail = candidate.flagKey ? "" : candidate.effect.kind === "add" ? ` (${candidate.effect.formula})` : candidate.effect.kind === "replace" ? ` (${candidate.effect.formula})` : "";
-      this.data.buttons[foundry.utils.randomID()] = {
-        icon: candidate.iconHTML ?? '<i class="fas fa-dice-d20"></i>',
-        label: `${candidate.label}${detail}`,
-        ...(candidate.description ? { tooltip: foundry.utils.escapeHTML(candidate.description) } : {}),
-        key: candidate.id,
-        candidate,
-        callback: this.data.onCandidate
-      };
-    }
-    this.data.buttons.no = {
-      icon: '<i class="fas fa-xmark"></i>',
-      label: i18n("Cancel"),
-      callback: () => {
-        this.data.flags = [];
-        this.close();
-      }
-    }
-
-    return {
-      ...context,
-      content: this.data.content, // This is set by the callback
-      buttons: this.data.buttons
-    }
-  }
-
-
-  _onDiceRollClick(event: Event) {
-    event.preventDefault();
-    let roll = event.currentTarget as HTMLDivElement;
-    this.rollExpanded = !this.rollExpanded
-
-    // Expand or collapse tooltips
-    roll?.querySelectorAll(".dice-tooltip")?.forEach(tip => {
-      tip.classList.toggle("expanded", this.rollExpanded);
-    });
-  }
-
-  _onClickButton(event: Event) {
-    // @ts-expect-error I know better
-    const id = event.currentTarget!.dataset?.button;
-    const button = this.data.buttons[id];
-    this.submit(button);
-  }
-
-  async submit(button) {
-    try {
-      if (button.callback) {
-        await button.callback(this, button);
-      }
-    } catch (err) {
-      const message = "midi-qol | Optional flag roll error see console for details ";
-      ui.notifications?.error(message);
-      TroubleShooter.recordError(err, message);
-      error(err);
-    }
-  }
-
-  async close() {
-    this.countdown.stop();
-    if (this.data.close) this.data.close();
-    $(document).off('keydown.chooseDefault');
-    return super.close();
-  }
-}
-
 // Legacy roll-mode names (still passed by dnd5e/core) to Foundry 14 message modes, as literals (CONST.DICE_ROLL_MODES
 // is deprecated). "roll" and undefined give undefined, so applyMode uses the core default.
 export function rollModeToMessageMode(rollMode?: string): string | undefined {
@@ -4051,7 +3800,7 @@ type ChatMessageWithApplyMode = typeof ChatMessage & {
   applyMode(chatData: ChatMessage.CreateData, mode?: string): ChatMessage.CreateData;
 };
 
-async function displayBeforeAfterRolls(data: {
+export async function displayBeforeAfterRolls(data: {
   originalRoll: Roll,
   newRoll: Roll,
   rollMode: string,
@@ -4095,484 +3844,6 @@ async function displayBeforeAfterRolls(data: {
     if (note) return note;
   }
   return await ChatMessage.create<ChatMessage.CreateData>(chatData);
-}
-
-/** The optional AC bonus keys: added to the target's AC, `acOnAttack` when attacked, `acOnHit` once the attack hits */
-const OPTIONAL_AC_KEYS = ["acOnAttack", "acOnHit"];
-/** The window the bonus prompt service picks (midi's own dialog when no provider is registered). */
-function openBonusPrompt(data: BonusPromptData): { render(options?: object): unknown } {
-  return bonusPromptService?.get()?.open?.(data) ?? new RollModifyDialog(data);
-}
-
-export async function bonusDialog(
-  bonusFlags: string[],
-  flagSelector: string,
-  showRoll: boolean,
-  title: string,
-  roll: Roll | undefined,
-  rollType: string,
-  options: any = {}
-): Promise<Roll | undefined> {
-  const showDiceSoNice = !options.hideDSN && dice3dEnabled();
-  if (!roll) return undefined;
-  // rollBonuses contributors' candidates for this roll and phase (options.bonusQuery/bonusPhase); flags keep their own path
-  const bonusQuery: RollBonusQuery | undefined = options.bonusQuery;
-  const bonusPhase: BonusPhase = options.bonusPhase ?? "preResult";
-  let optionalCandidates: OfferedBonus[] = (options.candidates ?? []).filter((c: OfferedBonus) => c.optional);
-  const automaticCandidates: OfferedBonus[] = (options.candidates ?? []).filter((c: OfferedBonus) => !c.optional);
-  if (this instanceof Workflow) options.card ??= this.itemCardUuid;
-  options.anchor ??= rollType === "attackRoll" ? "attack" : rollType === "damageRoll" ? "damage" : "saves";
-  let newRoll = roll;
-  let originalRoll = roll;
-  let rollHTML = await midiRenderRoll(roll);
-  const player = playerForActor(this.actor);
-  // Map full flag path -> owning document (item enchantment) for flags whose data
-  // does not live on the actor. Defaults to actor when not present in the map.
-  const flagOwners: Record<string, any> = options.flagOwners ?? {};
-  const ownerOf = (flagName: string): any => flagOwners[flagName] ?? this.actor;
-  // A flag's own selector (options.flagSelectors: an attack's fail flags offered with its others in one ask)
-  const selectorOf = (flagName: string): string => (options.flagSelectors as Record<string, string> | undefined)?.[flagName] ?? flagSelector;
-  const bonusLabel = (flagName: string): string => (foundry.utils.getProperty(ownerOf(flagName) ?? {}, `${flagName}.label`) as string) || flagName.split(".").at(-1) || flagName;
-  // The bonuses applied, by name, for the before and after display
-  const usedLabels: string[] = options.bonusLabels = [];
-  // A bonus's terms are named after it, so the roll's breakdown says where they came from
-  const nameTerms = (bonusRoll: Roll, flagName: string) => {
-    for (const term of bonusRoll.terms) if (!(term instanceof foundry.dice.terms.OperatorTerm)) term.options.flavor ||= bonusLabel(flagName);
-  };
-
-  /** A flag's button applied to `current`: the new roll */
-  const applyFlag = async (button: FlagBonusButton, current: Roll): Promise<Roll> => {
-    const flagSelector = selectorOf(button.key);
-    let roll: Roll = current;
-    let newRoll: Roll = current;
-    let reRoll: Roll | undefined;
-    let chatMessage: ChatMessage.Implementation | undefined;
-    const undoId = foundry.utils.randomID();
-    const undoData = {
-      id: undoId,
-      userId: player?.id ?? "",
-      userName: player?.name ?? "Gamemaster",
-      itemName: button.label,
-      itemUuid: "",
-      actorUuid: this.actor.uuid,
-      actorName: this.actor.name,
-      isReaction: true
-    }
-    await unTimedExecuteAsGM("queueUndoDataDirect", undoData)
-
-    const buttonOwner = ownerOf(button.key);
-    // @ts-expect-error no dnd5e-types
-    let rollMode = roll.options.rollMode;
-    rollMode = (foundry.utils.getProperty(buttonOwner ?? {}, button.key) as any)?.rollMode ?? rollMode ?? safeGetGameSetting("core", "messageMode");
-    if (!hasEffectGranting(this.actor, button.key, flagSelector, buttonOwner)) return current;
-    let resultApplied = false; // This is just for macro calls
-    let macroToCall: string = "";
-    const allFlagSelector = flagSelector.split(".").slice(0, -1).join(".") + ".all";
-    let specificMacro = false;
-    const possibleMacro = foundry.utils.getProperty(buttonOwner ?? {}, `${button.key}.${flagSelector}`) ||
-      foundry.utils.getProperty(buttonOwner ?? {}, `${button.key}.${allFlagSelector}`);
-    if (possibleMacro && typeof button.value === "string" && (button.value.trim().startsWith("ItemMacro") || button.value.trim().startsWith("Macro") || button.value.trim().startsWith("function"))) {
-      macroToCall = button.value;
-      if (macroToCall.startsWith("Macro.")) macroToCall = macroToCall.replace("Macro.", "");
-      specificMacro = true;
-    } else if ((foundry.utils.getProperty(buttonOwner ?? {}, `${button.key}.macroToCall`) as string)?.trim()) {
-      macroToCall = (foundry.utils.getProperty(buttonOwner ?? {}, `${button.key}.macroToCall`) as string)?.trim();
-    }
-    if (macroToCall) {
-      let result: any;
-      let workflow: Workflow;
-      if (this instanceof Workflow) {
-        workflow = this;
-      } else {
-        const itemUuidOrName = macroToCall.split(".").slice(1).join(".");
-        let item = fromUuidSync(itemUuidOrName);
-        if (!item && this.actor) item = this.actor.items.getName(itemUuidOrName);
-        if (!item && this instanceof Actor) item = this.items.getName(itemUuidOrName);
-        workflow = new DummyWorkflow(this.actor ?? this, {}, ChatMessage.getSpeaker({ actor: this.actor }), [], { item });
-      }
-      const macroData = workflow.getMacroData();
-      macroData.macroPass = `${button.key}.${flagSelector}`;
-      macroData.workflow = workflow;
-      macroData.tag = "optional";
-      macroData.roll = roll;
-
-      result = await workflow.callMacro(workflow?.item, macroToCall, macroData, { roll, bonus: (!specificMacro ? button.value : undefined) });
-      if (typeof result === "string")
-        button.value = result;
-      else if (typeof result === "number")
-        button.value = `${result}`;
-      else if (result instanceof Roll) {
-        newRoll = result;
-        resultApplied = true;
-      }
-      if (result === undefined && debugEnabled > 0) warn(`bonusDialog | macro ${button.value} return undefined`)
-    }
-
-    if (!resultApplied) switch (button.value) {
-      case "reroll": reRoll = await roll!.reroll();
-        if (showDiceSoNice) await displayDSNForRoll(reRoll, rollType, rollMode, undefined, this.actor);
-        newRoll = reRoll; break;
-      case "reroll-query":
-        reRoll = reRoll = await roll!.reroll();
-        if (showDiceSoNice) await displayDSNForRoll(reRoll, rollType, rollMode, undefined, this.actor);
-        const newRollHTML = await midiRenderRoll(reRoll);
-        if (await DialogV2.confirm({
-          window: { title: i18n("midi-qol.ConfirmReroll.Title") },
-          content: `<div class="midi-qol-confirm-reroll"><label>${i18n("midi-qol.ConfirmReroll.Original")}</label>${rollHTML}<label>${i18n("midi-qol.ConfirmReroll.New")}</label>${newRollHTML}</div>`,
-          yes: { default: true },
-          no: { default: false }
-        }))
-          newRoll = reRoll
-        else
-          newRoll = roll!;
-        break;
-      case "reroll-kh": reRoll = await roll!.reroll();
-        if (showDiceSoNice) await displayDSNForRoll(reRoll, rollType === "attackRoll" ? "attackRollD20" : rollType, rollMode, undefined, this.actor);
-        newRoll = reRoll;
-        if (reRoll.total! <= (roll!.total ?? 0)) newRoll = roll!;
-        break;
-      case "reroll-kl": reRoll = await roll!.reroll();
-        newRoll = reRoll;
-        if (reRoll.total! > (roll!.total ?? 0)) newRoll = roll!;
-        if (showDiceSoNice) await displayDSNForRoll(reRoll, rollType === "attackRoll" ? "attackRollD20" : rollType, rollMode, undefined, this.actor);
-        break;
-      case "reroll-max": newRoll = await roll!.reroll({ maximize: true });
-        if (showDiceSoNice) await displayDSNForRoll(newRoll, rollType === "attackRoll" ? "attackRollD20" : rollType, rollMode, undefined, this.actor);
-        break;
-      case "reroll-min": newRoll = await roll!.reroll({ minimize: true });
-        if (showDiceSoNice) await displayDSNForRoll(newRoll, rollType === "attackRoll" ? "attackRollD20" : rollType, rollMode, undefined, this.actor);
-        break;
-
-      case "success":
-        newRoll = newRoll = await roll!.clone().evaluate();
-        //@ts-expect-error
-        newRoll.terms[0].results.forEach(res => res.result = 99);
-        //@ts-expect-error
-        newRoll._total = 99;
-        foundry.utils.setProperty(newRoll, "options", foundry.utils.duplicate(roll!.options))
-        foundry.utils.setProperty(newRoll, "options.success", true);
-        break;
-      case "fail":
-        newRoll = newRoll = await roll!.clone().evaluate();
-        foundry.utils.setProperty(newRoll, "options", foundry.utils.duplicate(roll!.options))
-        foundry.utils.setProperty(newRoll, "options.success", false);
-        //@ts-expect-error
-        newRoll.terms[0].results.forEach(res => res.result = -1);
-        //@ts-expect-error
-        newRoll._total = -1;
-        break;
-      case "critical":
-        foundry.utils.setProperty(newRoll, "options", foundry.utils.duplicate(roll!.options));
-        //@ts-expect-error
-        if (newRoll.options.rollType === "damage") {
-          foundry.utils.setProperty(newRoll, "options.isCritical", true);
-          foundry.utils.setProperty(newRoll, "options.configured", false);
-          newRoll = await newRoll.reroll();
-        } else {
-          const term = newRoll.terms[0] as foundry.dice.terms.Die;
-          const result = term?.results?.find(r => r.active)?.result ?? newRoll.total;
-          foundry.utils.setProperty(term, "options.critical", result);
-          foundry.utils.setProperty(term, "options.criticalSuccess", result);
-          foundry.utils.setProperty(newRoll, "options.criticalSuccess", result);
-        }
-        if (this instanceof Workflow) this.tracker.critical.force(`${button.key}.${flagSelector}`, "Optional bonus");
-        break;
-      default:
-        if (typeof button.value === "string" && button.value.startsWith("replace ")) {
-          const rollParts = button.value.split(" ");
-          newRoll = new Roll(rollParts.slice(1).join(" "), { ...((this.activity ?? this.item ?? this.actor)?.getRollData() ?? {}), ...roll!.data });
-          newRoll = await newRoll.evaluate();
-          if (showDiceSoNice) await displayDSNForRoll(newRoll, rollType, rollMode, undefined, this.actor);
-        } else if (typeof button.value == "string" && button.value.startsWith("reroll-withBonus")) {
-          let bonus = button.value.split("reroll-withBonus ").slice(1).join(" ");
-          if (!bonus.startsWith("+")) bonus = "+" + bonus;
-          //@ts-expect-error
-          newRoll = await new roll.constructor(`${roll.formula} ${bonus}`, { ...((this.activity ?? this.item ?? this.actor)?.getRollData() ?? {}), ...roll.data }).roll();
-          if (showDiceSoNice) await displayDSNForRoll(newRoll, rollType, rollMode, undefined, this.actor);
-        } else if (flagSelector.startsWith("damage.")) {
-          //@ts-expect-error .DamageRoll
-          const DamageRoll = CONFIG.Dice.DamageRoll
-          let rollOptions = foundry.utils.duplicate(roll!.options);
-          if (foundry.utils.getProperty(buttonOwner ?? this.actor ?? this, `${button.key}.criticalDamage`))
-            //@ts-expect-error
-            rollOptions.configured = false;
-          //@ts-expect-error D20Roll
-          newRoll = CONFIG.Dice.D20Roll.fromRoll(roll);
-          const tempRoll = new DamageRoll(`${button.value}`, { ...((this.activity ?? this.item ?? this.actor)?.getRollData() ?? {}), ...roll!.data }, rollOptions);
-          await tempRoll.evaluate();
-          setRollOperatorEvaluated(tempRoll);
-          if (showDiceSoNice) await displayDSNForRoll(tempRoll, rollType, rollMode, undefined, this.actor);
-          newRoll = addRollTo(roll!, tempRoll);
-        } else if (OPTIONAL_AC_KEYS.includes(flagSelector)) {
-          let rollOptions = foundry.utils.duplicate(roll!.options);
-          //@ts-expect-error
-          rollOptions.configured = false;
-          //@ts-expect-error D20Roll
-          newRoll = CONFIG.Dice.D20Roll.fromRoll(roll);
-          const tempRoll = new Roll(`${button.value}`, { ...((this.activity ?? this.item ?? this.actor)?.getRollData() ?? {}), ...roll!.data }, rollOptions);
-          await tempRoll.evaluate();
-          setRollOperatorEvaluated(tempRoll);
-          if (showDiceSoNice) await displayDSNForRoll(tempRoll, rollType, rollMode, undefined, this.actor);
-          nameTerms(tempRoll, button.key);
-          newRoll = addRollTo(roll!, tempRoll);
-        } else {
-          //@ts-expect-error
-          newRoll = CONFIG.Dice.D20Roll.fromRoll(roll);
-          const tempRoll = await (new Roll(`${button.value}`, { ...((this.activity ?? this.item ?? this.actor)?.getRollData() ?? {}), ...roll!.data })).roll();
-          if (showDiceSoNice) await displayDSNForRoll(tempRoll, rollType, rollMode, undefined, this.actor);
-          nameTerms(tempRoll, button.key);
-          newRoll = addRollTo(newRoll, tempRoll);
-        }
-        break;
-    }
-
-    if (showRoll && this.category === "ac") {
-      const newRollHTML = await midiRenderRoll(newRoll);
-      const chatData: ChatMessage.CreateData = {
-        flavor: i18n("DND5E.ArmorClass"),
-        content: `${newRollHTML}`,
-        whisper: [player?.id ?? ""]
-      };
-      (ChatMessage as ChatMessageWithApplyMode).applyMode(chatData, rollModeToMessageMode(rollMode));
-      chatMessage = await ChatMessage.create(chatData);
-    }
-
-    await removeEffectGranting(this.actor, button.key);
-    const optionalsUsed: string[] = foundry.utils.getProperty(newRoll, `flags.${MODULE_ID}.optionalsUsed`) as string[] ?? [];
-    optionalsUsed.push(`${button.key}.${flagSelector}`);
-    foundry.utils.setProperty(newRoll, `flags.${MODULE_ID}.optionalsUsed`, optionalsUsed);
-    if (chatMessage) unTimedExecuteAsGM("addUndoChatCards", { id: undoId, chatCardUuids: [(await chatMessage).uuid] });
-    return newRoll;
-  }
-
-  let parameters: { [key: string]: any } = {};
-  if (!(this instanceof Workflow) && this.optionalBonusEffectsAC) {
-    let sourceToken = (fromUuidSync(this.triggerTokenUuid) as TokenDocument.Implementation | undefined)?.object;
-    const sourceActor = sourceToken?.actor ?? fromUuidSync(this.optionalBonusEffectsAC.workflowOptions?.sourceActorUuid) as Actor.Implementation | undefined;
-    if (!sourceToken && sourceActor) sourceToken = tokenOf(tokenFor(sourceActor, { create: true }));
-    parameters = {
-      ...this.optionalBonusEffectsAC,
-      actor: sourceActor,
-      tokenUuid: sourceToken?.document?.uuid,
-      target: fromUuidSync(this.tokenUuid) as TokenDocument.Implementation | undefined,
-      triggeringRoll: this.roll,
-      triggeringRollTotal: this.rollTotal,
-      triggeringRollHTML: this.rollHTML,
-      options
-    }
-  } else {
-    parameters = {
-      activity: this.activity,
-      item: this.item,
-      actor: this.actor,
-      target: this.targets?.documents[0] && hookTarget(this.targets.documents[0]),
-      options
-    };
-  };
-  const conditionData = createConditionData({ workflow: (this instanceof Workflow ? this : undefined), ...parameters });
-  let validFlags: string[] = [];
-  const forcedFlags: string[] = [];
-  for (let flagName of bonusFlags) {
-    const owner = ownerOf(flagName);
-    if ((getOptionalCountRemaining(this.actor, `${flagName}.count`, owner)) < 1) continue;
-    let activationCondition: string | undefined = foundry.utils.getProperty(owner ?? {}, `${flagName}.activation`) as string;
-    if (activationCondition !== undefined) {
-      activationCondition = await evalCondition(activationCondition, conditionData, { errorReturn: true, async: true });
-      if (!activationCondition) continue;
-    }
-    let forcedCondition: string | undefined = foundry.utils.getProperty(owner ?? {}, `${flagName}.force`) as string;
-    if (forcedCondition !== undefined) {
-      forcedCondition = await evalCondition(forcedCondition, conditionData, { errorReturn: true, async: true });
-      // A forced flag applies without asking (an automatic candidate, below)
-      if (forcedCondition) forcedFlags.push(flagName);
-      continue;
-    }
-    if (foundry.utils.getProperty(owner, flagName) !== undefined) validFlags.push(flagName);
-  }
-  const bonusRollData = (this.activity ?? this.item ?? this.actor)?.getRollData() ?? {};
-  // A roll with flags only (an AC bonus, a save asked without a query) still has a query for its flag candidates
-  const query: RollBonusQuery = bonusQuery ?? { kind: rollType === "attackRoll" ? "attack" : rollType === "damageRoll" ? "damage" : OPTIONAL_AC_KEYS.includes(flagSelector) ? "ac" : "save",
-    actor: this.actor, ...(this instanceof Workflow ? { workflow: this } : {}) };
-  const candidateContext = (current: Roll) => ({ query, phase: bonusPhase, roll: current });
-  // The roll's session across its phases: what was spent, applied and declined
-  const rollCount = this instanceof Workflow ? (rollType === "attackRoll" ? this.attackRollCount : rollType === "damageRoll" ? this.damageRollCount : 0) : 0;
-  const session = bonusSession(this, `${rollType}:${rollCount}`);
-  // The flags as candidates: one per button the prompt shows (a flag's selector value, its .all value),
-  // applied by the flag's own behaviour (applyFlag), its count spent there
-  const flagCandidates = (flagName: string, optional: boolean): OfferedBonus[] =>
-    flagBonusButtons(this.actor, flagName, selectorOf(flagName), ownerOf(flagName), this.item).map((button, index) => {
-      const parsed = parseFlagValue(button.value);
-      return {
-        id: `${flagName}#${selectorOf(flagName)}#${index}`, contributor: "midi-qol.optionalFlags", label: button.label, iconHTML: button.icon,
-        flagKey: flagName, flagLabel: bonusLabel(flagName), phases: [bonusPhase],
-        effect: parsed && "effect" in parsed ? parsed.effect : { kind: "rider" }, optional, spendsOwnCost: true,
-        apply: (ctx: { roll: Roll }) => applyFlag(button, ctx.roll)
-      };
-    });
-  // Service candidates only with a query; the flags always
-  if (!bonusQuery) optionalCandidates = [];
-  const automatic: OfferedBonus[] = [...forcedFlags.map(flagName => flagCandidates(flagName, false)[0]).filter((c): c is OfferedBonus => !!c),
-    ...(bonusQuery ? automaticCandidates : [])];
-  optionalCandidates = [...validFlags.flatMap(flagName => flagCandidates(flagName, true)), ...optionalCandidates]
-    .filter(c => !session.declined.has(c.id) && !session.applied.has(c.id));
-  // The roller's standing choices: never and critical-only drop out, always and next apply without asking
-  // A use's own decision (its tracker: a noCritical modifier makes a natural 20 ordinary); the roll's only outside a use
-  const critical = this instanceof Workflow ? !!this.isCritical : !!foundry.utils.getProperty(roll, "isCritical");
-  const standing = options.preChosen ? undefined : applyStandingChoices(this.actor, optionalCandidates, critical);
-  if (standing) {
-    optionalCandidates = standing.ask;
-    automatic.push(...standing.apply);
-  }
-  // What chosen bonuses have spent this roll: a later one drawing on the same pool must still fit
-  let bonusSpent: BonusCost = session.spent;
-  const tookBonus = (candidate: OfferedBonus) => {
-    if (!candidate.flagKey) session.applied.add(candidate.id);
-    session.spent = bonusSpent;
-  };
-  const stillAffordable = () => { optionalCandidates = optionalCandidates.filter(c => canAffordBonus(c.cost, bonusSpent)); };
-  if (automatic.length) {
-    const before = roll;
-    for (const candidate of orderForApplication(automatic.filter(c => !session.applied.has(c.id)))) {
-      if (!canAffordBonus(candidate.cost, bonusSpent)) continue;
-      roll = newRoll = await applyOfferedBonus(candidate, candidateContext(roll), bonusRollData);
-      bonusSpent = addBonusCosts(bonusSpent, candidate.cost);
-      tookBonus(candidate);
-      usedLabels.push(candidate.flagLabel ?? candidate.label);
-    }
-    if (roll !== before) recordRollChange(roll, before, usedLabels);
-    // Armed for one roll: back to ask once applied
-    for (const candidate of standing?.armed ?? []) if (session.applied.has(candidate.id) || candidate.flagKey)
-      await setStandingChoice(this.actor, standingKey(candidate), "ask", candidate.flagLabel ?? candidate.label);
-    stillAffordable();
-    if (showRoll && roll !== before) {
-      DSNMarkDiceDisplayed(roll);
-      //@ts-expect-error
-      const card = await displayBeforeAfterRolls({ originalRoll: before, newRoll: roll, rollMode: before.options.rollMode ?? safeGetGameSetting("core", "messageMode"), title, player, options, actor: this.actor });
-      if (card?.uuid && this instanceof Workflow && configSettings.undoWorkflow) await unTimedExecuteAsGM("addUndoChatCards", { id: this.id, chatCardUuids: [card.uuid] });
-    }
-  }
-  if (optionalCandidates.length === 0) return roll;
-  // What the dialog's bonuses change is recorded against the roll they were offered on
-  const offeredOn = roll;
-  const offered = optionalCandidates.map(c => c.id);
-  const taken = new Set<string>();
-  const automaticLabels = usedLabels.length;
-  /** A chosen candidate applied: the roll, the budget, the session; a flag's other value withdrawn */
-  const take = async (candidate: OfferedBonus) => {
-    newRoll = await applyOfferedBonus(candidate, candidateContext(newRoll), bonusRollData);
-    roll = newRoll;
-    usedLabels.push(candidate.flagLabel ?? candidate.label);
-    bonusSpent = addBonusCosts(bonusSpent, candidate.cost);
-    tookBonus(candidate);
-    taken.add(candidate.id);
-    // A flag's other value goes with it, and a flag whose count is used up
-    optionalCandidates = optionalCandidates.filter(c => c.id !== candidate.id && (!candidate.flagKey || c.flagKey !== candidate.flagKey)
-      && (!c.flagKey || getOptionalCountRemaining(this.actor, `${c.flagKey}.count`, ownerOf(c.flagKey)) >= 1));
-    stillAffordable();
-  };
-  const onCandidate = async (dialog: RollModifyDialog, button: { candidate: OfferedBonus }) => {
-    await take(button.candidate);
-    dialog.data.candidates = optionalCandidates;
-    if (optionalCandidates.length === 0) {
-      dialog.close();
-      return;
-    }
-    const newRollHTML = await midiRenderRoll(newRoll);
-    const rollMode = options?.rollMode ?? safeGetGameSetting("core", "messageMode");
-    dialog.data.currentRoll = newRoll;
-    dialog.data.content = game.user?.isGM || ["public", "gm", "self"].includes(toMessageMode(rollMode)) ? newRollHTML : "Hidden Roll";
-    dialog.render(true);
-  };
-  let timeout = options.timeout ?? configSettings.reactionTimeout ?? defaultTimeout;
-  // Inside a roll answering a request (a player's requested save): the requester holds the decision, on its deadline and
-  // with the GM's skip
-  const decision = !options.request && options.withinRequest
-    ? await askBonusDecision(options.withinRequest, { actorUuid: this.actor?.uuid, tokenUuid: tokenFor(this.actor)?.uuid ?? undefined, label: title })
-    : undefined;
-  const request: IncomingRequest | undefined = options.request ?? decision?.incoming;
-  /** The prompt is done: dice marked shown, the change recorded, what wasn't taken declined, the before and after shown */
-  const finishPrompt = async () => {
-    // The original roll is dsn displayed before the bonus dialog is called so mark it as displayed
-    DSNMarkDiceDisplayed(originalRoll);
-    // The new roll has had dsn display done for each bonus term/reroll so mark it as displayed
-    DSNMarkDiceDisplayed(newRoll);
-    if (newRoll !== offeredOn) recordRollChange(newRoll, offeredOn, usedLabels.slice(automaticLabels));
-    // Offered and not taken: not asked again in this roll's later phases
-    for (const id of offered) if (!taken.has(id)) session.declined.add(id);
-    if (showRoll && newRoll !== originalRoll) {
-      //@ts-expect-error
-      const card = await displayBeforeAfterRolls({ originalRoll, newRoll, rollMode: originalRoll.options.rollMode, title, player, options, actor: this.actor });
-      if (card?.uuid && this instanceof Workflow && configSettings.undoWorkflow) await unTimedExecuteAsGM("addUndoChatCards", { id: this.id, chatCardUuids: [card.uuid] });
-    }
-  };
-  // A provider that answers (`ask`): the selection applied in the application order, asked again with what is
-  // left after a reroll or a replacement
-  // Chosen already (options.preChosen, the reaction prompt's AC bonus): applied as an answer, no prompt; [] applies the
-  // automatic ones only
-  const preChosen: string[] | undefined = Array.isArray(options.preChosen) ? options.preChosen : undefined;
-  const prompter = preChosen ? { ask: async () => preChosen.splice(0) } : bonusPromptService?.get();
-  if (prompter?.ask) {
-    try {
-      while (optionalCandidates.length) {
-        const visible = game.user?.isGM || ["public", "gm", "self"].includes(toMessageMode(options?.rollMode ?? safeGetGameSetting("core", "messageMode")));
-        const ids = await prompter.ask({ title, actor: this.actor, roll: newRoll, rollHTML: visible ? await midiRenderRoll(newRoll) : "Hidden Roll",
-          phase: bonusPhase, candidates: optionalCandidates, timeout });
-        if (!ids?.length) break;
-        // An answer is an id, or an id with its selection
-        const answers = new Map(ids.map(answer => typeof answer === "string" ? [answer, undefined] : [answer.id, answer.selection] as const));
-        const picked = orderForApplication(optionalCandidates.filter(c => answers.has(c.id))
-          .map(c => answers.get(c.id) ? { ...c, selection: answers.get(c.id) } : c));
-        for (const candidate of picked) if (optionalCandidates.some(c => c.id === candidate.id)) await take(candidate);
-        if (!picked.some(c => c.effect.kind === "reroll" || c.effect.kind === "replace" || c.effect.kind === "mode")) break;
-      }
-    } catch (err) {
-      TroubleShooter.recordError(err, "midi-qol | bonus prompt ask");
-    } finally {
-      decision?.finish();
-    }
-    await finishPrompt();
-    return newRoll;
-  }
-  const chosen = new Promise<Roll>((resolve, reject) => {
-    const onClose = async () => {
-      await finishPrompt();
-      resolve(newRoll);
-    };
-
-    let content: string;
-    let rollMode: any = options?.rollMode ?? safeGetGameSetting("core", "messageMode");
-    if (game.user?.isGM) {
-      content = rollHTML;
-    } else {
-      if (["public", "gm", "self"].includes(toMessageMode(rollMode))) content = rollHTML;
-      else content = "Hidden Roll";
-    }
-    openBonusPrompt(
-      {
-        actor: this.actor,
-        // The flags are among the candidates (flagCandidates); the dialog builds no flag buttons of its own
-        flags: [],
-        flagSelector,
-        targetObject: this,
-        title,
-        content,
-        currentRoll: newRoll,
-        rollHTML,
-        rollMode: rollType,
-        close: onClose,
-        timeout,
-        item: this.item,
-        workflow: this instanceof Workflow ? this : undefined,
-        flagOwners,
-        candidates: optionalCandidates,
-        onCandidate,
-        request,
-        responses: options.responses,
-        bonusQuery,
-        bonusPhase
-      }).render({ force: true });
-  });
-  return chosen.finally(() => decision?.finish());
 }
 
 export function getOptionalCountRemainingShortFlag(actor: Actor.Implementation, flag: string, owner?: any) {
@@ -5120,9 +4391,8 @@ export function reactionStandingRows(actor: Actor.Implementation, activities: Ac
     rows.set(activity.uuid, { standingKey, label: `${item?.name ?? ""}: ${activity.name ?? ""}`, choice: reactionStanding(actor, standingKey, askOnly), askOnly });
   }
   for (const offer of offers) {
-    // An AC flag is the same choice as in the bonus prompt (its flag's name); an AC bonus by its id
-    const flag = offer.key.match(/^ac:flags\.midi-qol\.optional\.([^#]+)#/);
-    const standingKey = flag ? `flag:${flag[1]}` : offer.key.startsWith("ac:") ? offer.key.slice(3) : offer.standingKey ?? `offer:${offer.key}`;
+    // An AC bonus is the same choice as in the bonus prompt (a flag's by its name)
+    const standingKey = offer.standingKey ?? (offer.key.startsWith("ac:") ? offer.key.slice(3) : `offer:${offer.key}`);
     rows.set(offer.key, { standingKey, label: offer.label, choice: reactionStanding(actor, standingKey, false), askOnly: false });
   }
   return { rows };
@@ -5142,7 +4412,6 @@ export async function promptReactions(
     const actor = target?.actor;
     if (!actor) return;
     const usedReaction = hasUsedReaction(actor);
-    const midiFlags: any = foundry.utils.getProperty(actor ?? {}, `flags.${MODULE_ID}`);
     let result;
     let reactionActivities: Activity[] = [];
     enableNotifications(false);
@@ -5163,21 +4432,11 @@ export async function promptReactions(
     const reactionOffers: ResponseOfferChoice[] = offersThatMatter(Array.isArray(options.reactionOffers) ? options.reactionOffers : []);
     // The AC bonuses (optional flags with acOnAttack/acOnHit, rollBonuses' ac candidates) are choices in the same prompt
     const acKey = optionalACKey(triggerType);
-    const validFlags = !usedReaction && midiFlags && acKey ? Object.keys(midiFlags?.optional ?? {})
-      .filter(flag => {
-        if (!midiFlags.optional[flag][acKey]) return false;
-        if (!midiFlags.optional[flag].count) return true;
-        return getOptionalCountRemainingShortFlag(actor, flag) > 0;
-      }).map(flag => `flags.${MODULE_ID}.optional.${flag}`) : [];
     // @ts-expect-error no dnd5e-types
     const acNow = await new Roll(`${actor.system.attributes.ac.value}`).roll();
     const acBonuses = !usedReaction && acKey ? await acBonusCandidates(actor, tokenUuid, triggerTokenUuid, triggerType, acNow, options) : undefined;
-    const forced = (flag: string) => !!foundry.utils.getProperty(actor, `${flag}.force`);
-    const acChoices: ResponseOfferChoice[] = acKey ? [
-      ...validFlags.filter(flag => !forced(flag)).flatMap(flag => flagBonusButtons(actor, flag, acKey, actor, undefined)
-        .map((button, index) => ({ key: `ac:${flag}#${acKey}#${index}`, label: `${i18n("DND5E.AC")}: ${button.label}`, reaction: true }))),
-      ...(acBonuses?.candidates ?? []).filter(c => c.optional).map(c => ({ key: `ac:${c.id}`, label: `${i18n("DND5E.AC")}: ${c.label}`, description: c.description, img: c.img, reaction: true }))
-    ] : [];
+    const acChoices: ResponseOfferChoice[] = (acBonuses?.candidates ?? []).filter(c => c.optional).map(c => ({ key: `ac:${c.id}`, label: `${i18n("DND5E.AC")}: ${c.label}`,
+      description: c.description, img: c.img, reaction: true, standingKey: standingKey(c) }));
     const chosenAC: string[] = [];
     let activityResult: any;
     // Offers chosen with an activity or AC bonus: their keys go back to the asking client
@@ -5208,29 +4467,14 @@ export async function promptReactions(
     const offersPart = otherOffers.length ? { offerKey: otherOffers[0], offerKeys: otherOffers } : {};
     const nothingElse = () => activityResult ?? { name: "None", ...offersPart };
     if (usedReaction) return nothingElse();
-    if (!midiFlags && !acBonuses?.candidates.length) return nothingElse();
     // The chosen AC bonus, and the forced (automatic) ones, applied by the bonus engine with no prompt of its own
-    if ((validFlags.length > 0 || acBonuses?.candidates.length) && acKey) {
-      let acRoll = acNow;
-      const data = {
-        actor,
-        tokenUuid,
-        optionalBonusEffectsAC: options,
-        triggerTokenUuid,
-        roll: acRoll,
-        rollHTML: reactionFlavor,
-        rollTotal: acRoll.total,
-      }
-      let displayBonusRolls: boolean | undefined = validFlags.reduce((acc: boolean | undefined, flag: string) => (acc || (foundry.utils.getProperty(actor ?? {}, `${flag}.displayBonusRolls`) as boolean)), undefined);
-      if (!displayBonusRolls) displayBonusRolls = checkMechanic("displayBonusRolls") as boolean;
-      // @ts-expect-error no dnd5e-types
-      const newAC = await bonusDialog.bind(data)(validFlags, acKey, displayBonusRolls !== false, `${actor.name} - ${i18n("DND5E.AC")} ${actor.system.attributes.ac.value}`, acRoll, "roll", { card: options.itemCardUuid, anchor: "hits", bonusQuery: acBonuses?.query, bonusPhase: acBonuses?.phase, candidates: acBonuses?.candidates, preChosen: chosenAC });
-      const endTime = Date.now();
-      if (debugEnabled > 0) warn("promptReactions | returned via bonus dialog ", endTime - startTime)
+    if (acBonuses?.candidates.length) {
+      const newAC = await offerRollBonuses(acNow, { query: acBonuses.query, phase: acBonuses.phase, candidates: acBonuses.candidates,
+        // @ts-expect-error no dnd5e-types
+        title: `${actor.name} - ${i18n("DND5E.AC")} ${actor.system.attributes.ac.value}`, rollType: "roll", card: options.itemCardUuid, anchor: "hits", preChosen: chosenAC });
+      if (debugEnabled > 0) warn("promptReactions | returned via bonus prompt ", Date.now() - startTime);
       // Only return the AC result if the user actually used an optional bonus (AC changed)
-      if (newAC?.total !== acRoll.total) {
-        return { name: actor.name, uuid: actor.uuid, ...(activityResult ?? {}), ac: newAC?.total, ...offersPart };
-      }
+      if (newAC.total !== acNow.total) return { name: actor.name, uuid: actor.uuid, ...(activityResult ?? {}), ac: newAC.total, ...offersPart };
       return nothingElse();
     }
     const endTime = Date.now();

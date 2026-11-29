@@ -1,21 +1,74 @@
 import { tokenFor } from "../../lib/tokenResolver.js";
-import { RollModifyDialog } from "../../utils.js";
-import { parseFlagValue } from "../../rules/optionalFlags.js";
-import { effectOrder } from "./rules.js";
-import type { OfferedBonus } from "./service.js";
+import { i18n } from "../../../midi-qol.js";
+import { effectOrder, type BonusPhase } from "./rules.js";
+import type { OfferedBonus, RollBonusQuery } from "./service.js";
 import { bonusCostBadges, wirePickOne, type PromptResponses } from "../../lib/promptCosts.js";
 import { bonusDamageTypeKey, rememberedChoice } from "../../lib/rememberedChoices.js";
 import { getDistance } from "../distance/service.js";
 import type { BonusConfigured, BonusSelection } from "./service.js";
 import { bonusControlsFor, promptControlHTML, readPromptControl, wirePromptControls, type PromptControlData } from "../promptControls/service.js";
 import { standingChoice, standingKey, STANDING_CHOICES, wireStandingSelects } from "./standing.js";
+import { DialogCountdown } from "../../lib/dialogCountdown.js";
+import type { IncomingRequest } from "../../lib/requests.js";
+import type { Workflow } from "../../Workflow.js";
+import { TroubleShooter } from "../../apps/TroubleShooter.js";
+
+const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
+
+/** A row of the prompt: a bonus (its candidate), or the prompt's skip */
+export interface BonusPromptButton {
+  icon: string;
+  label: string;
+  tooltip?: string;
+  key?: string;
+  candidate?: OfferedBonus;
+  callback?: (dialog: BonusPromptApp, button: BonusPromptButton) => unknown;
+}
+
+/** What a bonus prompt provider's `open` is given: the roll, its optional bonuses and midi's handlers */
+export interface BonusPromptData {
+  actor: Actor.Implementation;
+  title: string;
+  /** The roll as this user may see it (HTML) */
+  content: string;
+  currentRoll: Roll;
+  rollHTML: string;
+  close: () => unknown;
+  /** Filled in by the prompt */
+  buttons?: Record<string, BonusPromptButton>;
+  timeout: number;
+  item?: Item;
+  candidates: OfferedBonus[];
+  onCandidate: (dialog: BonusPromptApp, button: { candidate: OfferedBonus }) => Promise<void>;
+  /** Asked through the request core: shows the requester's deadline; closes when answered for the player */
+  request?: IncomingRequest;
+  /** Another part's rows shown after the bonuses (a failed save's reactions) */
+  responses?: PromptResponses;
+  /** The use whose roll it is (none for a roll outside a use) */
+  workflow?: Workflow;
+  /** The roll's bonus query and phase, passed to a bonus's configure */
+  bonusQuery: RollBonusQuery;
+  bonusPhase: BonusPhase;
+}
 
 /*
- * midi's bonus prompt: a roll's optional bonuses ticked together and applied with one Apply, through
- * RollModifyDialog's handlers (so a bonus does the same whichever window offers it). After a reroll or replace it
- * stays open with the new roll while bonuses remain; otherwise Apply closes it.
+ * midi's bonus prompt: a roll's optional bonuses ticked together and applied with one Apply, each through the offer's
+ * handler (onCandidate). After a reroll or replace it stays open with the new roll while bonuses remain; otherwise
+ * Apply closes it.
  */
-export class BonusPromptApp extends RollModifyDialog {
+export class BonusPromptApp extends HandlebarsApplicationMixin(ApplicationV2) {
+  data: BonusPromptData;
+  countdown: DialogCountdown;
+  rollExpanded = false;
+
+  constructor(data: BonusPromptData) {
+    super({});
+    this.data = data;
+    // The request's deadline when asked through the request core, else this prompt's own
+    this.countdown = data.request?.countdown() ?? new DialogCountdown({ seconds: data.timeout ?? 0, onExpire: () => this.close() });
+    data.request?.onSettled(() => { void this.close(); });
+  }
+
   static PARTS = {
     dialog: {
       id: "dialog-optional",
@@ -24,9 +77,56 @@ export class BonusPromptApp extends RollModifyDialog {
     }
   };
 
+  static DEFAULT_OPTIONS: foundry.applications.api.ApplicationV2.DefaultOptions = {
+    window: { resizable: true },
+    position: { height: "auto" as "auto", width: 400 }
+  };
+
+  get title() {
+    return this.data.title ?? "Dialog";
+  }
+
+  /** The prompt's rows: a button per candidate, and skip */
+  #buttons(): Record<string, BonusPromptButton> {
+    const buttons: Record<string, BonusPromptButton> = {};
+    for (const candidate of this.data.candidates ?? []) {
+      // A flag's label already carries its value
+      const detail = candidate.flagKey ? "" : candidate.effect.kind === "add" || candidate.effect.kind === "replace" ? ` (${candidate.effect.formula})` : "";
+      buttons[foundry.utils.randomID()] = {
+        icon: candidate.iconHTML ?? '<i class="fas fa-dice-d20"></i>',
+        label: `${candidate.label}${detail}`,
+        ...(candidate.description ? { tooltip: foundry.utils.escapeHTML(candidate.description) } : {}),
+        key: candidate.id,
+        candidate,
+        callback: (dialog, button) => this.data.onCandidate(dialog, button as { candidate: OfferedBonus })
+      };
+    }
+    buttons.no = { icon: '<i class="fas fa-xmark"></i>', label: i18n("Cancel"), callback: () => this.close() };
+    return buttons;
+  }
+
+  /** A row's handler run (Apply runs each ticked row's) */
+  async choose(button: BonusPromptButton) {
+    try {
+      await button.callback?.(this, button);
+    } catch (err) {
+      const message = "midi-qol | roll bonus error see console for details ";
+      ui.notifications?.error(message);
+      TroubleShooter.recordError(err, message);
+      console.error(err);
+    }
+  }
+
+  async close(options?: foundry.applications.api.ApplicationV2.ClosingOptions) {
+    this.countdown.stop();
+    this.data.close?.();
+    return super.close(options);
+  }
+
   async _prepareContext(options) {
     const context = await super._prepareContext(options);
-    const buttons: Record<string, { label?: string, icon?: string, tooltip?: string, candidate?: OfferedBonus }> = this.data.buttons ?? {};
+    if (!this.data.candidates?.length) void this.close();
+    const buttons = this.data.buttons = this.#buttons();
     const actor = this.data.actor;
     // Standing choices only for the roller's own bonuses (someone else's is its holder's)
     const standingOf = (candidate: OfferedBonus | undefined) => candidate && actor && (!candidate.spender || candidate.spender === actor.uuid)
@@ -44,11 +144,18 @@ export class BonusPromptApp extends RollModifyDialog {
     const responses: PromptResponses | undefined = this.data.responses;
     if (responses?.rows.length) responses.shown = true;
     const responseEntries = (responses?.rows ?? []).map(row => ({ ...row, id: `resp:${row.id}`, checked: responses?.chosen ? responses.chosen.includes(row.id) : row.checked }));
-    return { ...context, entries: [...entries, ...responseEntries], standingChoices };
+    return { ...context, content: this.data.content, entries: [...entries, ...responseEntries], standingChoices };
   }
 
   async _onRender(context, options) {
     await super._onRender(context, options);
+    // A roll's dice shown or hidden on a click
+    for (const diceRoll of Array.from(this.element.querySelectorAll<HTMLDivElement>(".dice-roll"))) diceRoll.addEventListener("click", event => {
+      event.preventDefault();
+      this.rollExpanded = !this.rollExpanded;
+      diceRoll.querySelectorAll(".dice-tooltip").forEach(tip => tip.classList.toggle("expanded", this.rollExpanded));
+    });
+    this.countdown.attach(this.element);
     wirePickOne(this.element);
     wirePromptControls(this.element);
     for (const row of Array.from(this.element.querySelectorAll<HTMLElement>("li.midi-qol-prompt-inputs"))) {
@@ -57,7 +164,7 @@ export class BonusPromptApp extends RollModifyDialog {
       row.addEventListener("change", event => void this.#onControl(row, event.target as HTMLInputElement));
     }
     this.element.querySelector("[data-bonus-action='apply']")?.addEventListener("click", () => this.applyTicked());
-    this.element.querySelector("[data-bonus-action='skip']")?.addEventListener("click", () => this.data.buttons?.no?.callback?.());
+    this.element.querySelector("[data-bonus-action='skip']")?.addEventListener("click", () => void this.close());
     wireStandingSelects(this.element, this.data.actor);
   }
 
@@ -69,11 +176,7 @@ export class BonusPromptApp extends RollModifyDialog {
     const ids = ticked.filter(id => !id.startsWith("resp:"));
     // Handlers re-render the dialog (new button ids), so take the buttons first; applied in orderForApplication order
     // so an add ticked above a reroll isn't rerolled away
-    const kindOf = (button: { value?: unknown, candidate?: { effect?: { kind?: string } } }) => {
-      if (button.candidate?.effect?.kind) return button.candidate.effect.kind;
-      const parsed = parseFlagValue(button.value);
-      return parsed && "effect" in parsed ? parsed.effect.kind : "rider";
-    };
+    const kindOf = (button: BonusPromptButton) => button.candidate?.effect?.kind ?? "rider";
     // Each ticked row as configured for its selection; a disabled one isn't taken
     const disabled = (id: string) => { const key = this.data.buttons?.[id]?.candidate?.id; return !!(key && this.#configured.get(key)?.disabled); };
     for (const id of ids) {
@@ -85,16 +188,15 @@ export class BonusPromptApp extends RollModifyDialog {
       button.candidate = { ...button.candidate, selection,
         ...(configured?.effect ? { effect: configured.effect } : {}), ...(configured?.cost ? { cost: configured.cost } : {}) };
     }
-    const chosen = ids.filter(id => !disabled(id)).map(id => this.data.buttons?.[id]).filter(Boolean)
+    const chosen = ids.filter(id => !disabled(id)).map(id => this.data.buttons?.[id]).filter((button): button is BonusPromptButton => !!button)
       .map((button, index) => ({ button, index })).sort((a, b) => (effectOrder(kindOf(a.button)) - effectOrder(kindOf(b.button))) || (a.index - b.index))
       .map(({ button }) => button);
     let rerolled = false;
     for (const button of chosen) {
       if (!this.rendered) break;
-      const value: string = typeof button.value === "string" ? button.value : "";
-      const kind: string | undefined = button.candidate?.effect?.kind;
-      if (value.startsWith("reroll") || value.startsWith("replace") || kind === "reroll" || kind === "replace" || kind === "mode") rerolled = true;
-      await this.submit(button);
+      const kind = kindOf(button);
+      if (kind === "reroll" || kind === "replace" || kind === "mode") rerolled = true;
+      await this.choose(button);
     }
     if (!this.rendered) return;
     const remaining = Object.keys(this.data.buttons ?? {}).filter(id => id !== "no").length;
