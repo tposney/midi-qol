@@ -5,7 +5,8 @@ import type { Activity } from "../../../globals.js";
 import { checkMechanic, configSettings, safeGetGameSetting } from "../../settings.js";
 import { checkIncapacitated, createConditionData, evalCondition, hasNoReactionsMarker } from "../../utils.js";
 import { tagValue } from "../../lib/tags.js";
-import { cost, type UseCost } from "./cost.js";
+import { cost, type UseCost, attackAvailable, isWeaponAttack } from "./cost.js";
+import { multiattackState } from "../multiattack/service.js";
 import { budget, type BudgetKindId, budgetKinds } from "./ledger.js";
 
 /*
@@ -54,10 +55,9 @@ export function registerIssueContributor(id: string, contributor: IssueContribut
   return () => { contributors.delete(id); };
 }
 
-/** The actor's economy policy for a budget kind: from Enforce reactions / Enforce bonus actions; the action: show */
+/** The actor's economy policy for a budget kind: from Enforce actions / reactions / bonus actions */
 export function economyPolicy(actor: Actor.Implementation, kind: BudgetKindId): EconomyPolicy {
-  if (kind === "action") return "show";
-  const setting = kind === "reaction" ? configSettings.enforceReactions : configSettings.enforceBonusActions;
+  const setting = kind === "reaction" ? configSettings.enforceReactions : kind === "action" ? configSettings.enforceActions : configSettings.enforceBonusActions;
   if (setting === "none") return "off";
   if (setting === "displayOnly") return "show";
   if (setting === "all" || setting === actor.type) return "warn";
@@ -96,12 +96,15 @@ const BUDGET_ISSUES: Record<string, { id: string, label: string }> = {
   action: { id: "actionUsed", label: "midi-qol.Economy.ActionUsed" }
 };
 
-function budgetIssues({ actor, cost: due }: IssueQuery): UseIssue[] {
+function budgetIssues({ actor, cost: due, activity, workflow }: IssueQuery): UseIssue[] {
   const raised: UseIssue[] = [];
   for (const { id: kind, label } of budgetKinds()) {
     if (!due[kind]) continue;
     const used = budget(actor, kind).exhausted || (kind === "reaction" && hasNoReactionsMarker(actor));
     if (!used) continue;
+    // The action is spent, but this attack is one of its own (Extra Attack), a granted one, or its Multiattack's next
+    if (kind === "action" && (multiattackState(actor)?.allowed.includes(activity.uuid)
+      || (isWeaponAttack(activity, workflow) && attackAvailable(actor, activity.item as Item.Implementation | undefined)))) continue;
     const own = BUDGET_ISSUES[kind];
     raised.push(own ? { id: own.id, label: i18n(own.label), source: "midi-qol.budget", kind }
       : { id: `${kind}Used`, label: i18n("midi-qol.Economy.KindUsed").replace("{kind}", label), source: "midi-qol.budget", kind });

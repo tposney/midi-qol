@@ -6966,7 +6966,7 @@ export async function removeReactionUsed(actor: Actor.Implementation, force = fa
 }
 
 export function hasUsedAction(actor: Actor.Implementation) {
-  return actor?.getFlag(MODULE_ID, "actions")?.action;
+  return budget(actor, "action").exhausted;
 }
 
 export function hasUsedReaction(actor: Actor.Implementation) {

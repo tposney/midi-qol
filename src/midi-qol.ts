@@ -92,6 +92,7 @@ import { overlayToEdit, applyOverlayData, applyOverlayDataToWorld, registerOverl
 import { definePresentersService } from "./module/services/presenters/service.js";
 import { cueForViewer, registerCues } from "./module/lib/cues.js";
 import { registerActivityActions, takeAction } from "./module/lib/entries/activityActions.js";
+import { registerActionFeatures } from "./module/lib/entries/actionFeatures.js";
 import { registerMacroAction } from "./module/lib/entries/macroAction.js";
 import { registerUseChanges } from "./module/lib/entries/useChanges.js";
 import { registerEntryOffers } from "./module/lib/entries/offers.js";
@@ -677,6 +678,7 @@ Hooks.once('init', async function () {
   registerAreaMoveActions();
   registerTriggerEntries();
   registerActivityActions();
+  registerActionFeatures();
   registerServiceEvents();
   registerRedirection();
   watchOverlayAuthoring();

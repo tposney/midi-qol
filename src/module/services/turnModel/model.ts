@@ -72,6 +72,8 @@ export interface TurnModel {
     windows: Record<BudgetKindId, WindowState>;
     /** Attacks left of the Attack action (Extra Attack) */
     attacksLeft: number;
+    /** The weapon attacks made this turn, whatever paid for them */
+    attacksMade: number;
     granted: AttackGrant[];
     objectInteraction: { tracked: boolean, used: boolean };
     movement?: MovementState;
@@ -159,6 +161,7 @@ export async function buildTurnModel(ref: TokenRef): Promise<TurnModel | undefin
     economy: {
       windows,
       attacksLeft: Number(turn.counters.attacksLeft ?? 0),
+      attacksMade: Number(turn.counters.attacks ?? 0),
       granted: grantedAttacks(actor),
       objectInteraction: { tracked: configSettings.objectInteractions === true, used: !!turn.counters.objectInteraction },
       ...(token ? { movement: movementState(token) } : {}),

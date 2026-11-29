@@ -121,7 +121,7 @@ export async function activityRollAction(run: ActionRun, kind: "save" | "check" 
 }
 
 /** A DC: a number, or a formula over the condition data (`@entry.origin.dc`) */
-function dcOf(value: unknown, conditionData: Record<string, unknown>): number | undefined {
+export function dcOf(value: unknown, conditionData: Record<string, unknown>): number | undefined {
   if (typeof value === "number") return value > 0 ? value : undefined;
   if (typeof value !== "string" || !value.trim()) return undefined;
   try {
@@ -230,7 +230,8 @@ export async function toRollAction(run: ActionRun, kind: "save" | "check"): Prom
 export async function actionRollAction(run: ActionRun, kind: "save" | "check"): Promise<{ success?: boolean } | void> {
   const spec = run.action[kind];
   if (!spec || typeof spec !== "object") return;
-  const success = await directRoll(run.context.actor, kind, spec as DirectSpec, run.conditionData);
+  const given = (run.context.event as { outcome?: boolean } | undefined)?.outcome;
+  const success = given ?? await directRoll(run.context.actor, kind, spec as DirectSpec, run.conditionData);
   return success === undefined ? undefined : { success };
 }
 
@@ -267,7 +268,7 @@ function actionEntries(bearer: Actor.Implementation): FoundEntry[] {
  * Take an action entry (MidiQOL.entries.takeAction): `effect` the effect holding it (or its uuid), `entryId` its id,
  * `taker` who takes it (default the bearer). Spends the taker's action when the economy tracks it.
  */
-export async function takeAction(effectRef: ActiveEffect.Implementation | string, entryId: string, taker?: Actor.Implementation): Promise<boolean> {
+export async function takeAction(effectRef: ActiveEffect.Implementation | string, entryId: string, taker?: Actor.Implementation, options: { spent?: boolean, outcome?: boolean } = {}): Promise<boolean> {
   const effect = typeof effectRef === "string" ? fromUuidSync(effectRef) as ActiveEffect.Implementation | null : effectRef;
   const bearer = effect?.parent instanceof Actor ? effect.parent : undefined;
   if (!effect || !bearer) return false;
@@ -278,10 +279,12 @@ export async function takeAction(effectRef: ActiveEffect.Implementation | string
     ui.notifications?.warn(`${by.name}: ${f.entry.id} is not yours to take`);
     return false;
   }
-  const context: EventContext = { actor: by, event: { bearer, effect, taker: by } };
+  // `outcome`: its roll is already made (the feature's own check or save activity)
+  const context: EventContext = { actor: by, event: { bearer, effect, taker: by, ...(options.outcome === undefined ? {} : { outcome: options.outcome }) } };
   const conditionData = conditionDataFor(f, context);
   if (!await entryHolds(f, conditionData)) return false;
-  if (isTracked(by, "action")) await spend(by, "action");
+  // `spent`: the action is already charged (the bearer's feature, actionFeatures)
+  if (!options.spent && isTracked(by, "action")) await spend(by, "action");
   await takeEntry("action", f, context, conditionData);
   return true;
 }

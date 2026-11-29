@@ -62,7 +62,7 @@ export const SETTINGS_SECTIONS: readonly SettingSectionLayout[] = [
   { tab: "concentration", id: "off", note: "midi-qol.dnd5eConcentrationTrackingDisabled", when: "concentrationDisabled", rows: [] },
   { tab: "concentration", id: "concentration", unless: "concentrationDisabled", rows: ["doConcentrationCheck", "removeConcentration", "concentrationIncapacitatedConditionCheck", "singleConcentrationRoll", "tempHPDamageConcentrationCheck", "removeConcentrationEffects"] },
   { tab: "reactions", id: "reactions", label: "midi-qol.Reactions", note: "midi-qol.DoReactions.Hint", rows: ["doReactions", "gmDoReactions", { key: "reactionTimeout", shownWhen: "doReactions,gmDoReactions" }, { key: "showReactionChatMessage", shownWhen: "doReactions,gmDoReactions" }, { key: "showReactionAttackRoll", shownWhen: "doReactions,gmDoReactions" }, { key: "ignoreSpellReactionRestriction", shownWhen: "doReactions,gmDoReactions" }] },
-  { tab: "combat", id: "economy", label: "midi-qol.Config.Section.economy", rows: ["enforceReactions", "enforceBonusActions"] },
+  { tab: "combat", id: "economy", label: "midi-qol.Config.Section.economy", rows: ["enforceActions", "enforceBonusActions", "enforceReactions"] },
   { tab: "combat", id: "multiattack", label: "midi-qol.Config.Box.multiattack", rows: ["multiattack", { key: "multiattackRunSheet", shownWhen: "multiattack" }] },
   { tab: "combat", id: "legendary", label: "midi-qol.Config.Box.legendary", rows: ["legendaryActions", "lairActions", "legendaryResistance"] },
   { tab: "combat", id: "turns", label: "midi-qol.Config.Section.turns", rows: ["optionalRules.autoRerollInitiative"] },

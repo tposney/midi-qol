@@ -133,6 +133,8 @@ export class ConfigSettings {
   doReactions: string = "all";
   enforceReactions = "none";
   enforceBonusActions = "none";
+  /** The action already used this turn: as Enforce reactions (displayOnly: tracked, nothing asked) */
+  enforceActions = "displayOnly";
   /** M6: the movement budget: not checked, shown, a warning past it, or a move past it refused (the GM's moves never) */
   enforceMovement = "displayOnly";
   /** M6c: a creature leaving a hostile's reach offers the hostile an opportunity attack (the move split there) */
@@ -674,6 +676,7 @@ export let fetchParams = () => {
   if (!configSettings.recordAOO) configSettings.recordAOO = "none";
   if (!configSettings.enforceReactions) configSettings.enforceReactions = "none";
   if (!configSettings.enforceBonusActions) configSettings.enforceBonusActions = "none";
+  if (!configSettings.enforceActions) configSettings.enforceActions = "displayOnly";
   if (!configSettings.enforceMovement) configSettings.enforceMovement = "displayOnly";
   if (!configSettings.opportunityAttacks) configSettings.opportunityAttacks = "none";
   if (!configSettings.forcedMovementProvider) configSettings.forcedMovementProvider = "auto";

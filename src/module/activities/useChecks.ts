@@ -244,6 +244,27 @@ export async function economyChecks(activity: MidiActivity, usage: ActivityUseCo
       }
     }
   }
+
+  // The action (Enforce actions): an attack the Attack action still has, a granted one or its Multiattack's raises nothing
+  if (!usage.midiOptions?.workflowOptions?.notAction && options.checkBonusAction && activity.actor?.inCombat) {
+    const [actionUsed] = await issues(activity, { workflow, only: ["actionUsed"] });
+    const actionPolicy = actionUsed ? issuePolicy(actionUsed, activity.actor) : "off";
+    if (actionUsed && actionPolicy === "enforce") {
+      ui.notifications?.warn(actionUsed.label);
+      await workflow.performState("midi-qol.Abort");
+      return removeWorkflow(usage.workflow);
+    }
+    if (actionUsed && actionPolicy === "warn") {
+      const shouldRoll = await foundry.applications.api.DialogV2.confirm({
+        window: { title: "midi-qol.EnforceActions.Name" },
+        content: i18n("midi-qol.EnforceActions.Content")
+      });
+      if (!shouldRoll) {
+        await workflow.performState("midi-qol.Abort");
+        return removeWorkflow(usage.workflow);
+      }
+    }
+  }
   return true;
 }
 

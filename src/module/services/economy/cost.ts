@@ -69,9 +69,41 @@ export function cost(activity: Activity, workflow?: Workflow): UseCost {
   return current;
 }
 
+/** Features that set the Attack action's attacks, by identifier (the most of those the actor has) */
+export const ATTACK_FEATURES: Record<string, number> = { "extra-attack": 2, "two-extra-attacks": 3, "three-extra-attacks": 4 };
+
+/** The Attack action's attacks: flags.midi-qol.actions.attacksMax, else what the actor's features give (Extra Attack), else 1 */
 export function attacksMax(actor: Actor.Implementation): number {
   const value = Number(actionFlag(actor, "attacksMax"));
-  return Number.isFinite(value) && value >= 1 ? Math.floor(value) : 1;
+  if (Number.isFinite(value) && value >= 1) return Math.floor(value);
+  const identified = (actor as unknown as { identifiedItems?: Map<string, Set<unknown>> }).identifiedItems;
+  let most = 1;
+  for (const [identifier, items] of identified ?? []) {
+    if (!items.size) continue;
+    // The 2014 features are named for their class (extra-attack-fighter); the fighter's one feature grows with its level
+    const attacks = ATTACK_FEATURES[identifier] ?? (identifier.startsWith("extra-attack-") ? 2 : 0);
+    const levels = identifier === "extra-attack-fighter" ? Number((actor as unknown as { classes?: Record<string, { system?: { levels?: number } }> }).classes?.fighter?.system?.levels ?? 0) : 0;
+    most = Math.max(most, attacks, levels >= 20 ? 4 : levels >= 11 ? 3 : 0);
+  }
+  return most;
+}
+
+/** Whether the use is a weapon attack (the kind the Attack action's attacks count) */
+export function isWeaponAttack(activity: Activity | undefined, workflow?: Workflow): boolean {
+  const kind = workflow ? tagValue(workflow, "use.attack") : undefined;
+  return ["mwak", "rwak"].includes(String(kind ?? (activity as { actionType?: string } | undefined)?.actionType ?? ""));
+}
+
+/** Whether an attack with `item` needs no new action: one of the Attack action's is left, or a granted attack allows it */
+export function attackAvailable(actor: Actor.Implementation, item: Item.Implementation | undefined): boolean {
+  const turn = budget(actor, "action");
+  if (turn.window && Number(turn.counters.attacksLeft ?? 0) > 0) return true;
+  return grantedAttacks(actor).some(g => grantAllows(g.filter, item) && (!g.spends || !budget(actor, g.spends).exhausted));
+}
+
+/** The weapon attacks made this turn (the turn window's `attacks` counter) */
+export function attacksMade(actor: Actor.Implementation): number {
+  return Number(budget(actor, "action").counters.attacks ?? 0);
 }
 
 /*
@@ -173,10 +205,16 @@ export async function chargeUse(workflow: Workflow): Promise<UseCost> {
     charged[kind] = due[kind];
   }
   const weaponAttack = ["mwak", "rwak"].includes(String(tagValue(workflow, "use.attack") ?? ""));
+  // Every weapon attack of the turn is counted, whatever pays for it (the window's `attacks`)
+  const countAttack = async () => {
+    const turn = budget(actor, "action");
+    if (weaponAttack && turn.window) await spend(actor, "action", { count: 0, counters: { attacks: Number(turn.counters.attacks ?? 0) + 1 } });
+  };
   const leveledSpell = workflow.inCombat && workflow.isTurn && Number(tagValue(workflow, "use.spellSlot") ?? 0) > 0;
   // A granted attack (Flurry of Blows, Two-Weapon Fighting) is used before the action
   if (due.action && weaponAttack && await useGrantedAttack(actor, workflow.item as Item.Implementation | undefined)) {
     if (leveledSpell) await spend(actor, "action", { count: 0, counters: { leveledSpell: true } });
+    await countAttack();
     return charged;
   }
   if (due.action) {
@@ -191,6 +229,7 @@ export async function chargeUse(workflow: Workflow): Promise<UseCost> {
       if (weaponAttack) await grantLightExtraAttack(actor, workflow.item as Item.Implementation | undefined);
     }
   } else if (leveledSpell) await spend(actor, "action", { count: 0, counters: { leveledSpell: true } });
+  await countAttack();
   return charged;
 }
 

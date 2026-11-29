@@ -133,6 +133,7 @@ export const MIDI_SETTINGS: Record<string, MidiSettingEntry> = {
   "opportunityAttacks": { group: "interactions", label: "midi-qol.OpportunityAttacks.Name", hint: "midi-qol.OpportunityAttacks.Hint", control: "select", choices: "OpportunityAttacksOptions" },
   "enforceMovement": { group: "interactions", label: "midi-qol.EnforceMovement.Name", hint: "midi-qol.EnforceMovement.Hint", control: "select", choices: "EnforceMovementOptions" },
   "enforceBonusActions": { group: "combat", was: "reactions", label: "midi-qol.EnforceBonusActions.Name", hint: "midi-qol.EnforceReactions.Hint", control: "select", choices: "EnforceReactionsOptions" },
+  "enforceActions": { group: "combat", label: "midi-qol.EnforceActions.Name", hint: "midi-qol.EnforceReactions.Hint", control: "select", choices: "EnforceReactionsOptions" },
   "enforceReactions": { group: "combat", was: "reactions", label: "midi-qol.EnforceReactions.Name", control: "select", choices: "EnforceReactionsOptions" },
   "gmDoReactions": { group: "reactions", label: "midi-qol.GMDoReactions.Name", control: "select", choices: "gmDoReactionsOptions" },
   "ignoreSpellReactionRestriction": { group: "reactions", label: "midi-qol.IgnoreSpellReactionRestriction.Name", hint: "midi-qol.IgnoreSpellReactionRestriction.Hint", control: "checkbox" },

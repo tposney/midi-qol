@@ -17,6 +17,7 @@ import { log, i18n, error, i18nFormat, warn, debugEnabled, GameSystemConfig, MOD
 import { saveDisplayMode } from "./lib/saveVisibility.js";
 import { configSettings, checkRule, checkMechanic, safeGetGameSetting, safeSetGameSetting, playerControlsInvisibleTokens } from "./settings.js";
 import { bonusDialog, checkIncapacitated, createConditionData, displayDSNForRoll, expireRollEffect, getCriticalDamage, getDeadStatus, getOptionalCountRemainingShortFlag, getUnconsciousStatus, getVitalityDeadStatus, getWoundedStatus, hasUsedAction, hasUsedBonusAction, hasUsedReaction, midiRenderRoll, notificationNotify, removeActionUsed, removeBonusActionUsed, removeReactionUsed, tokenForActor, expireEffects, DSNMarkDiceDisplayed, evalAllConditionsAsync, hasCondition, MidiOptions, getVitalityItem, checkMagicResistanceAndVulnerability, isAutoFastForward, FastForwardRollType, buildRollChoices, selectBestRollChoice, getTokenPerimeterPolygon, closestPointOnPerimeter, measurePointDistance, setUserInitiatedTarget, dnd5eRollType, updateUserTargets, isEffectExpired, processTurnOverTime, toggleStatus, isActivityType, getTokenDocument, speakerFor, isMessageMode, queueActorEffects } from "./utils.js";
+import { passedOverChoice } from "./lib/rollChoice.js";
 import { computeActivityTemplateTargets } from "./activities/activityHelpers.js";
 import { installedModules } from "./setupModules.js";
 import { OnUseMacro, OnUseMacros } from "./apps/Item.js";
@@ -1611,6 +1612,12 @@ async function doD20Roll(this: Actor.Implementation, wrapped, kind: D20RollKind,
     if (message.create !== false && foundry.utils.getProperty(result, "flags.midi-qol.chatMessageShown") !== true) {
       const messageData: any = foundry.utils.mergeObject({ sound: CONFIG.sounds.dice }, message.data ?? {});
       messageData.speaker = speakerFor({ actor: this, token: this.token ?? undefined });
+      // midi's own pick of a lower bonus: say why
+      const passed = hasMultiple && !userExplicitChoice ? passedOverChoice((dialog.options?.rollChoices ?? []) as { value: string, label: string, modifier: string }[], advantageMap, chosenId) : undefined;
+      if (passed && typeof messageData.flavor === "string") {
+        const reason = i18n(passed.reason === "disadvantage" ? "DND5E.Disadvantage" : "DND5E.Advantage");
+        messageData.flavor += ` <span class="midi-qol-choice-note">(${passed.label} ${passed.modifier}: ${reason})</span>`;
+      }
       messageData.rolls = [...result];
       const chatMsg = await ChatMessage.create(messageData, { messageMode: isMessageMode(rollMode) ? rollMode : undefined });
       // dnd5e sets roll.parent in buildPost; replicate here since we bypass buildPost

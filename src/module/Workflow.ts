@@ -9515,6 +9515,8 @@ export type WorkflowOptions = InexactPartial<{
   noTargetOnUseMacro: boolean;
   noUseWarning: boolean;
   notBonusAction: boolean;
+  /** The use isn't checked against the action already used this turn (Enforce actions) */
+  notAction: boolean;
   notReaction: boolean;
   onlyOnUseItemMacros: boolean;
   other: boolean;

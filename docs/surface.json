@@ -450,6 +450,7 @@
     "displayProperties",
     "doConcentrationCheck",
     "doReactions",
+    "enforceActions",
     "enforceBonusActions",
     "enforceDeathSaves",
     "enforceMovement",

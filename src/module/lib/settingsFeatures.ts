@@ -54,8 +54,8 @@ export const SETTINGS_FEATURES: readonly SettingsFeature[] = [
     { id: "players", label: `${L}.players`, values: { doReactions: "all", gmDoReactions: "none" } },
     { id: "all", label: `${L}.playersAndGM`, values: { doReactions: "all", gmDoReactions: "all" } }] },
   { id: "economy", label: "midi-qol.Config.Section.economy", section: "combat:economy", levels: [
-    { id: "off", label: `${L}.off`, values: { enforceReactions: "none", enforceBonusActions: "none" } },
-    { id: "on", label: `${L}.enforced`, values: { enforceReactions: "all", enforceBonusActions: "all" } }] },
+    { id: "off", label: `${L}.off`, values: { enforceActions: "displayOnly", enforceReactions: "none", enforceBonusActions: "none" } },
+    { id: "on", label: `${L}.enforced`, values: { enforceActions: "all", enforceReactions: "all", enforceBonusActions: "all" } }] },
   { id: "multiattack", label: "midi-qol.Config.Box.multiattack", section: "combat:multiattack", levels: onOff("multiattack") },
   { id: "legendary", label: "midi-qol.Config.Box.legendary", section: "combat:legendary", levels: [
     { id: "off", label: `${L}.off`, values: { legendaryActions: false, lairActions: false } },

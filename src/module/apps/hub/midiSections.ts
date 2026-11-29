@@ -517,7 +517,13 @@ export function registerMidiHubSections() {
       });
       const legendary = model.economy.legendary
         ? `<span class="midi-hub-pips" data-tooltip="${escape(i18n("midi-qol.Hub.Cost.legendary"))}">${Array.from({ length: model.economy.legendary.max }, (_, i) => mark("legendary", i >= model.economy.legendary!.value)).join("")}</span>` : "";
-      const attacks = model.economy.attacksLeft > 0 ? `<span class="midi-hub-badge">${escape(i18n("midi-qol.Hub.AttacksLeft").replace("{n}", String(model.economy.attacksLeft)))}</span>` : "";
+      // An icon per weapon attack made this turn, then a faint one per attack the Attack action still has
+      const { attacksMade, attacksLeft } = model.economy;
+      const said = [[attacksMade, "midi-qol.Hub.AttacksMade"], [attacksLeft, "midi-qol.Hub.AttacksLeft"]].filter(([n]) => Number(n) > 0)
+        .map(([n, key]) => i18n(String(key)).replace("{n}", String(n))).join(", ");
+      const sword = (left: boolean) => `<i class="fa-solid fa-sword${left ? " midi-hub-attack-left" : ""}"></i>`;
+      const attacks = attacksMade + attacksLeft > 0
+        ? `<span class="midi-hub-attacks" data-tooltip="${escape(said)}" aria-label="${escape(said)}">${sword(false).repeat(attacksMade)}${sword(true).repeat(attacksLeft)}</span>` : "";
       return `<div class="midi-hub-economy">${pips.join("")}${legendary}${attacks}</div>`;
     }
   });

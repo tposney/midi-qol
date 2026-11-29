@@ -2472,6 +2472,8 @@ body.midi-qol-attack-primed #board { cursor: crosshair; }
 .midi-qol-hub .midi-hub-note-unused { color: var(--color-level-warning, #c9a227); }
 .midi-qol-hub .midi-hub-economy { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 .midi-qol-hub .midi-hub-pips { display: inline-flex; gap: 3px; }
+.midi-qol-hub .midi-hub-attacks { display: inline-flex; gap: 3px; font-size: 0.75rem; }
+.midi-qol-hub .midi-hub-attack-left { opacity: 0.35; }
 .midi-qol-hub .midi-hub-badge { font-size: 0.7rem; padding: 0 0.3rem; border: 1px solid currentColor; border-radius: 3px; }
 /* Cost marks: one shape and colour per cost; spent ones hollow */
 .midi-qol .midi-hub-mark { display: inline-block; width: 12px; height: 12px; flex: none; }

@@ -23,7 +23,8 @@ import type { Entry, EntryAction } from "./types.js";
  * writes it). Each change becomes an entry on its turn event whose `save` action is the tick: today's behaviour
  * (apply and remove conditions, a permanent effect, stacks, the tick's item built from the spec, its card), and whose
  * `then`/`else` are the save and fail counts, kept where they always were (`flags.midi-qol.overtime`), so an effect
- * part-way through its count in a world keeps counting. Action saves (`actionSave=`) stay on the old path until stage
+ * part-way through its count in a world keeps counting. An action save (`actionSave=`) is also a feature on the
+ * bearer (actionFeatures.ts), beside its card or dialog at the turn's start. The asking stays on the old path until stage
  * 2's second step. Phase B runs the tick on the applying activity's own card.
  */
 
