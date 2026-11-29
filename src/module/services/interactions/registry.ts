@@ -6,6 +6,8 @@ import { getDistance } from "../distance/service.js";
 import { budget, isTracked, spend, type BudgetKindId } from "../economy/ledger.js";
 import { meleeReach } from "../economy/reach.js";
 import { tokenFor, combatOfToken } from "../../lib/tokenResolver.js";
+import { seesPoints, type ScenePoint } from "../perception/service.js";
+import { defineService, reportServiceProblem } from "../../api/services.js";
 
 /*
  * M8a: interactions (proposal section 8; plan ~/Documents/midi-next-M8-plan-2026-11-23.md). A creature acts on the
@@ -25,7 +27,10 @@ import { tokenFor, combatOfToken } from "../../lib/tokenResolver.js";
  * (`MidiQOL.interactions.run`).
  */
 
-export type InteractionTargetKind = "self" | "creature" | "door";
+/** midi's kinds, and those a module registers (registerTargetKind) */
+export type InteractionTargetKind = "self" | "creature" | "door" | "wall" | (string & {});
+/** What an interaction can act on: a creature's token, a door or wall, a tile, a region (a module's kinds) */
+export type InteractionTarget = TokenDocument.Implementation | WallDocument.Implementation | TileDocument.Implementation | RegionDocument.Implementation;
 /**
  * What an interaction costs this turn: the ledger's kinds, and `object`: the free object interaction (the turn window's
  * objectInteraction counter, with the Doors and object interactions setting), or the action once it is used (2024:
@@ -40,8 +45,8 @@ export interface InteractionContext {
   id: string;
   /** The creature acting */
   subject: TokenDocument.Implementation;
-  /** What it acts on: a creature's token, a door (wall), or none for self */
-  target?: TokenDocument.Implementation | WallDocument.Implementation;
+  /** What it acts on: a creature's token, a door (wall), a module's kind of placeable, or none for self */
+  target?: InteractionTarget;
   targetKind: InteractionTargetKind;
   /** Free data from the caller (a choice already made) */
   options: Record<string, unknown>;
@@ -54,8 +59,12 @@ export interface InteractionDefinition {
   /** A tooltip */
   hint?: string;
   targets: InteractionTargetKind | readonly InteractionTargetKind[];
-  /** Feet from the subject to a creature or a door; "reach": the subject's melee reach. None: any distance */
+  /** Feet from the subject to a creature or a door; "reach": the subject's melee reach. None: any distance. The GM's
+   * row for the interaction (the Interactions tab) overrides it. */
   range?: number | "reach";
+  /** The subject must be able to see the target (walls, darkness, its senses: the perception service). Default true
+   * for an interaction with a target, false for one on itself; the GM's row overrides it. */
+  sight?: boolean;
   /** What doing it costs this turn (in a running combat); a function when it depends on what is done (decided before it runs) */
   cost?: InteractionCost | ((context: InteractionContext) => InteractionCost);
   /** The reason it can't be done now (a string), or nothing when it can */
@@ -93,24 +102,194 @@ export function unregisterInteraction(id: string): boolean {
   return interactions.delete(id);
 }
 
-type TargetRef = TokenDocument.Implementation | Token.Implementation | WallDocument.Implementation | null | undefined;
+type TargetRef = InteractionTarget | Token.Implementation | foundry.canvas.placeables.PlaceableObject.Any | null | undefined;
 
-function targetOf(subject: TokenDocument.Implementation, ref: TargetRef): { target?: TokenDocument.Implementation | WallDocument.Implementation, kind: InteractionTargetKind } {
-  if (!ref) return { kind: "self" };
-  if (ref instanceof WallDocument) return { target: ref as WallDocument.Implementation, kind: "door" };
-  const token = tokenFor(ref as TokenDocument.Implementation);
-  if (!token || token === subject) return { kind: "self" };
-  return { target: token, kind: "creature" };
+/**
+ * A kind of thing an interaction can act on. midi registers creature, door and wall; a module registers its own (a
+ * chest tile, a trap region, an item pile token), asked first by priority, so a pile's token is a pile, not a creature.
+ *   MidiQOL.interactions.registerTargetKind("my-module.chest", { claim: ref => isChest(ref) ? ref : undefined, priority: 10 });
+ */
+export interface TargetKindDefinition {
+  /** The document this kind acts on when the reference (a placeable or its document) is one of its kind; else undefined */
+  claim(ref: unknown, subject: TokenDocument.Implementation): InteractionTarget | undefined;
+  /** Where the target is, for range and sight; default: its centre */
+  points?(target: InteractionTarget, subject: TokenDocument.Implementation): ScenePoint[];
+  /** Feet from the subject; default: to the nearest of its points */
+  distance?(subject: TokenDocument.Implementation, target: InteractionTarget): number;
+  /** Its name in the reasons ("only a door"): a lang key */
+  label?: string;
+  priority?: number;
 }
 
-/** Feet from the subject to the target (a door: to its midpoint) */
-function distanceTo(subject: TokenDocument.Implementation, target: TokenDocument.Implementation | WallDocument.Implementation): number {
-  if (target instanceof TokenDocument) return getDistance(subject, target, { wallsBlock: false });
-  const [x0, y0, x1, y1] = (target as WallDocument.Implementation).c;
-  const size = canvas!.grid!.size;
-  const centre = { x: subject._source.x + (subject.width * size) / 2, y: subject._source.y + (subject.height * size) / 2 };
+const targetKinds = new Registry<TargetKindDefinition>();
+
+export function registerTargetKind(id: string, definition: TargetKindDefinition): () => void {
+  targetKinds.set(id, definition, { priority: definition.priority });
+  return () => { targetKinds.delete(id); };
+}
+
+const documentOf = (ref: unknown): unknown => ref instanceof foundry.canvas.placeables.PlaceableObject ? ref.document : ref;
+
+function targetOf(subject: TokenDocument.Implementation, ref: TargetRef): { target?: InteractionTarget, kind: InteractionTargetKind } {
+  if (!ref) return { kind: "self" };
+  for (const { id, value: kind } of targetKinds.entries()) {
+    let target: InteractionTarget | undefined;
+    try { target = kind.claim(documentOf(ref), subject); }
+    catch (err) { reportServiceProblem("interactions", id, "claim() failed", err); continue; }
+    if (target) return target === subject ? { kind: "self" } : { target, kind: id };
+  }
+  return { kind: "self" };
+}
+
+/** The kind a placeable (or its document) is to this subject */
+export function targetKindOf(subject: TokenDocument.Implementation, ref: unknown): InteractionTargetKind {
+  return targetOf(subject, ref as TargetRef).kind;
+}
+
+const centreOf = (subject: TokenDocument.Implementation): ScenePoint => {
+  const size = subject.parent?.grid.size ?? canvas!.grid!.size;
+  return { x: subject._source.x + (subject.width * size) / 2, y: subject._source.y + (subject.height * size) / 2, elevation: subject.elevation };
+};
+
+/** A wall's midpoint, moved a little towards the subject: the wall itself would block a sight ray ending on it */
+const wallMid = (wall: WallDocument.Implementation, subject: TokenDocument.Implementation): ScenePoint => {
+  const [x0, y0, x1, y1] = wall.c;
   const mid = { x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
-  return canvas!.grid!.measurePath([centre, mid] as never, {} as never).distance;
+  const from = centreOf(subject);
+  const dx = from.x - mid.x, dy = from.y - mid.y, len = Math.hypot(dx, dy);
+  const step = len > 0 ? Math.min(2, len) / len : 0;
+  return { x: mid.x + dx * step, y: mid.y + dy * step, elevation: subject.elevation };
+};
+
+function defaultPoints(target: InteractionTarget, subject: TokenDocument.Implementation): ScenePoint[] {
+  if (target instanceof WallDocument) return [wallMid(target as WallDocument.Implementation, subject)];
+  const object = (target as { object?: { center?: { x: number, y: number } } }).object;
+  if (object?.center) return [{ ...object.center, elevation: (target as { elevation?: number }).elevation ?? subject.elevation }];
+  return [];
+}
+
+function kindPoints(kind: InteractionTargetKind, target: InteractionTarget, subject: TokenDocument.Implementation): ScenePoint[] {
+  const definition = targetKinds.get(kind)?.value;
+  try { return definition?.points?.(target, subject) ?? defaultPoints(target, subject); }
+  catch (err) { reportServiceProblem("interactions", kind, "points() failed", err); return defaultPoints(target, subject); }
+}
+
+const measure = (from: ScenePoint, to: ScenePoint) => canvas!.grid!.measurePath([from, to] as never, {} as never).distance;
+
+/** Feet from the subject to the target: the kind's measure, else to the nearest of its points */
+function distanceTo(subject: TokenDocument.Implementation, target: InteractionTarget, kind: InteractionTargetKind): number {
+  const definition = targetKinds.get(kind)?.value;
+  if (definition?.distance) return definition.distance(subject, target);
+  const points = kindPoints(kind, target, subject);
+  if (!points.length) return -1;
+  const from = centreOf(subject);
+  return Math.min(...points.map(point => measure(from, point)));
+}
+
+function registerMidiTargetKinds() {
+  registerTargetKind("door", { label: "midi-qol.Interactions.Target.door", priority: 0,
+    claim: ref => ref instanceof WallDocument && ((ref as WallDocument.Implementation).door ?? 0) > 0 ? ref as WallDocument.Implementation : undefined });
+  registerTargetKind("wall", { label: "midi-qol.Interactions.Target.wall", priority: -1,
+    claim: ref => ref instanceof WallDocument ? ref as WallDocument.Implementation : undefined });
+  registerTargetKind("tile", { label: "midi-qol.Interactions.Target.tile", priority: -2,
+    claim: ref => ref instanceof TileDocument ? ref as TileDocument.Implementation : undefined });
+  // Any other placeable (a drawing, light, sound, note, region): measured to its centre
+  registerTargetKind("placeable", { label: "midi-qol.Interactions.Target.placeable", priority: -20,
+    claim: ref => ref instanceof foundry.abstract.Document && !(ref instanceof TokenDocument) && ref.parent instanceof Scene ? ref as unknown as InteractionTarget : undefined });
+  // Last: any token another kind didn't take
+  registerTargetKind("creature", { label: "midi-qol.Interactions.Target.creature", priority: -10,
+    claim: ref => ref instanceof TokenDocument ? tokenFor(ref as TokenDocument.Implementation) : undefined,
+    points: target => {
+      const token = target as TokenDocument.Implementation;
+      const elevation = token.elevation ?? 0;
+      return (token.getVisibilityTestPoints?.() ?? []).map(p => ({ x: p.x, y: p.y, elevation: p.elevation ?? elevation }));
+    },
+    distance: (subject, target) => getDistance(subject, target as TokenDocument.Implementation, { wallsBlock: false }) });
+}
+
+/*
+ * Reach: the range and sight rule every interaction is held to (midi's and modules' alike), the interactionReach
+ * service (single; midi's provider measures with the kind's points and asks the perception service whether the subject
+ * could see them). The GM sets each interaction's range and whether it needs sight, a row each on the Interactions
+ * tab (the world setting interactionReach, keyed by interaction id); the definition gives the default.
+ */
+export type ReachRange = number | "reach" | "any";
+export interface InteractionReachRule { range: ReachRange, sight: boolean }
+export interface ReachQuery {
+  id: string;
+  subject: TokenDocument.Implementation;
+  target: InteractionTarget;
+  kind: InteractionTargetKind;
+  rule: InteractionReachRule;
+  points: ScenePoint[];
+  /** Feet, from the kind's measure */
+  distance: number;
+}
+export interface InteractionReachProvider {
+  /** Why the subject can't reach the target for this interaction, or nothing when it can */
+  reason(query: ReachQuery): string | undefined;
+}
+
+declare module "../../api/services.js" {
+  interface MidiServices { interactionReach: InteractionReachProvider }
+}
+
+const REACH_SETTING = "interactionReach";
+
+/** The GM's rows: interaction id -> { range, sight } */
+export function storedReach(): Record<string, Partial<InteractionReachRule>> {
+  try { return (game.settings?.get("midi-qol", REACH_SETTING as never) as unknown as Record<string, Partial<InteractionReachRule>>) ?? {}; }
+  catch { return {}; }
+}
+
+/** An interaction's rule as its definition gives it */
+export function defaultReachRule(id: string): InteractionReachRule {
+  const definition = interactions.get(id)?.value;
+  const kinds = definition ? [definition.targets].flat() : [];
+  return { range: definition?.range ?? "any", sight: definition?.sight ?? kinds.some(kind => kind !== "self") };
+}
+
+/** An interaction's rule: the GM's row, else the definition's default */
+export function reachRule(id: string): InteractionReachRule {
+  return { ...defaultReachRule(id), ...storedReach()[id] };
+}
+
+export async function setReachRule(id: string, rule: Partial<InteractionReachRule> | null): Promise<void> {
+  const all = { ...storedReach() };
+  if (rule) all[id] = { ...all[id], ...rule };
+  else delete all[id];
+  await game.settings?.set("midi-qol", REACH_SETTING as never, all as never);
+}
+
+const midiReach: InteractionReachProvider = {
+  reason({ subject, rule, points, distance }) {
+    if (rule.range !== "any") {
+      const feet = rule.range === "reach" ? meleeReach(subject.actor) : rule.range;
+      if (distance < 0 || distance > feet + 1e-6) return label("midi-qol.Interactions.Reason.range", { range: String(feet) });
+    }
+    if (rule.sight && !seesPoints(subject, points)) return label("midi-qol.Interactions.Reason.sight");
+    return undefined;
+  }
+};
+
+let reachService: ReturnType<typeof defineService<InteractionReachProvider>> | undefined;
+
+/** Whether the subject reaches the target under the interaction's rule (or the given one): the reason it doesn't */
+export function reachReason(id: string, subject: TokenDocument.Implementation, target: InteractionTarget, kind: InteractionTargetKind, rule: InteractionReachRule = reachRule(id)): string | undefined {
+  const points = kindPoints(kind, target, subject);
+  const query: ReachQuery = { id, subject, target, kind, rule, points, distance: distanceTo(subject, target, kind) };
+  const provider = reachService?.get();
+  try { return (provider ?? midiReach).reason(query); }
+  catch (err) { reportServiceProblem("interactionReach", "active provider", "reason() failed; midi's is used", err); return midiReach.reason(query); }
+}
+
+/** Setup: the reach service, its setting, midi's target kinds */
+export function registerInteractionBasics() {
+  reachService = defineService<InteractionReachProvider>("interactionReach", { kind: "single",
+    description: "Whether a creature reaches what an interaction acts on: range and sight" });
+  reachService.register("midi-qol", midiReach, { label: "Midi-QOL", priority: 0 });
+  game.settings?.register("midi-qol", REACH_SETTING as never, { scope: "world", config: false, type: Object, default: {} } as never);
+  registerMidiTargetKinds();
 }
 
 /** Costs are turn costs: checked and spent only in a running combat (as a use's action is) */
@@ -125,12 +304,11 @@ const costOf = (definition: InteractionDefinition, context: InteractionContext):
 /** The common reasons, then the interaction's own */
 function reasonFor(definition: InteractionDefinition, context: InteractionContext): string | undefined {
   const kinds = [definition.targets].flat();
-  if (!kinds.includes(context.targetKind)) return label("midi-qol.Interactions.Reason.target", { kind: label(`midi-qol.Interactions.Target.${kinds[0]}`) });
+  if (!kinds.includes(context.targetKind)) return label("midi-qol.Interactions.Reason.target", { kind: label(targetKinds.get(kinds[0])?.value.label ?? `midi-qol.Interactions.Target.${kinds[0]}`) });
   const { subject, target } = context;
-  if (target && definition.range !== undefined) {
-    const range = definition.range === "reach" ? meleeReach(subject.actor) : definition.range;
-    const distance = distanceTo(subject, target);
-    if (distance < 0 || distance > range + 1e-6) return label("midi-qol.Interactions.Reason.range", { range: String(range) });
+  if (target) {
+    const reach = reachReason(context.id, subject, target, context.targetKind);
+    if (reach) return reach;
   }
   for (const [key, count] of Object.entries(costOf(definition, context)) as [BudgetKindId | "object", number][]) {
     if (!count || !subject.actor || !inCombat(subject)) continue;
@@ -210,8 +388,8 @@ export async function runInteraction(id: string, subjectRef: TargetRef, targetRe
   return { done: true, result };
 }
 
-export function registeredInteractions(): { id: string, label: string }[] {
-  return interactions.entries().map(e => ({ id: e.id, label: label(e.value.label) }));
+export function registeredInteractions(): { id: string, label: string, targets: InteractionTargetKind[], range?: number | "reach", sight?: boolean }[] {
+  return interactions.entries().map(e => ({ id: e.id, label: label(e.value.label), targets: [e.value.targets].flat(), range: e.value.range, sight: e.value.sight }));
 }
 
 export const interactionsApi = {
@@ -219,5 +397,8 @@ export const interactionsApi = {
   unregister: unregisterInteraction,
   available: availableInteractions,
   run: runInteraction,
-  list: registeredInteractions
+  list: registeredInteractions,
+  registerTargetKind,
+  targetKind: (subject: TargetRef, ref: TargetRef) => { const token = tokenFor(subject as TokenDocument.Implementation); return token ? targetOf(token, ref).kind : undefined; },
+  reach: { rule: reachRule, defaultRule: defaultReachRule, set: setReachRule, reason: reachReason }
 };

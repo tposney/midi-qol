@@ -1,6 +1,7 @@
 import { MODULE_ID } from "../../../midi-qol.js";
 import { unTimedExecuteAsGM } from "../../GMAction.js";
-import { endHide, markHidden, searchHidden, DEFAULT_DC as HIDE_DC, hiddenDC } from "../../lib/hiding.js";
+import { markHidden, DEFAULT_DC as HIDE_DC } from "../../lib/hiding.js";
+import { defineSearchablesService, registerSearchContributors, runSearch, SEARCH_ID } from "./search.js";
 import { stanchDC } from "../../lib/stanch.js";
 import { applyStatusCondition, getSpeaker } from "../../utils.js";
 import { registerInteraction, type InteractionContext } from "./registry.js";
@@ -37,20 +38,6 @@ async function hide(context: InteractionContext) {
   if (!roll) return false;
   if ((roll.total ?? 0) < HIDE_DC) return;
   await markHidden(actor, roll.total!);
-}
-
-/** Search: a Perception check against each hidden enemy in sight; those found stop hiding */
-async function search(context: InteractionContext) {
-  const { subject } = context;
-  const actor = subject.actor!;
-  const roll = await rollSkill(context, actor, "prc");
-  if (!roll) return false;
-  const total = roll.total ?? 0;
-  const { found, missed } = searchHidden(subject, total);
-  for (const t of found) await endHide(t.actor);
-  const list = (tokens: TokenDocument.Implementation[]) => tokens.map(t => `${t.name} (DC ${hiddenDC(t.actor) ?? HIDE_DC})`).join(", ");
-  if (found.length) await ChatMessage.create({ speaker: getSpeaker(actor), content: `<p>${say("Search.found", { name: actor.name ?? "", found: found.map(t => t.name).join(", ") })}</p>` });
-  if (missed.length) await whisperGM(actor, `<p>${say("Search.missed", { name: actor.name ?? "", total: String(total), missed: list(missed) })}</p>`);
 }
 
 const atZero = (actor: Actor.Implementation | null | undefined) => {
@@ -116,10 +103,12 @@ const disposition = (a: TokenDocument.Implementation, b: TokenDocument.Implement
 export function registerDefaultInteractions() {
   registerInteraction("midi-qol.hide", { label: "midi-qol.Interactions.Hide.name", hint: "midi-qol.Interactions.Hide.hint", icon: "fa-solid fa-user-ninja",
     targets: "self", cost: { action: 1 }, run: hide, priority: 50 });
-  registerInteraction("midi-qol.search", { label: "midi-qol.Interactions.Search.name", hint: "midi-qol.Interactions.Search.hint", icon: "fa-solid fa-magnifying-glass",
-    targets: "self", cost: { action: 1 }, run: search, priority: 49 });
+  defineSearchablesService();
+  registerSearchContributors();
+  registerInteraction(SEARCH_ID, { label: "midi-qol.Interactions.Search.name", hint: "midi-qol.Interactions.Search.hint", icon: "fa-solid fa-magnifying-glass",
+    targets: "self", sight: true, cost: { action: 1 }, run: runSearch, priority: 49 });
   registerInteraction("midi-qol.stabilize", { label: "midi-qol.Interactions.Stabilize.name", hint: "midi-qol.Interactions.Stabilize.hint", icon: "fa-solid fa-kit-medical",
-    targets: "creature", range: 5, cost: { action: 1 }, run: stabilize, priority: 40,
+    targets: "creature", range: 5, sight: false, cost: { action: 1 }, run: stabilize, priority: 40,
     available: ({ target }) => atZero((target as TokenDocument.Implementation).actor) || stanchDC((target as TokenDocument.Implementation).actor) !== undefined ? undefined : say("Stabilize.notDying") });
   registerInteraction("midi-qol.helpCheck", { label: "midi-qol.Interactions.Help.check", hint: "midi-qol.Interactions.Help.checkHint", icon: "fa-solid fa-handshake-angle",
     targets: "creature", cost: { action: 1 }, run: helpCheck, priority: 30,

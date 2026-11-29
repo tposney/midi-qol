@@ -1,6 +1,6 @@
 import { defineService } from "../../api/services.js";
 import { perObserverHidden } from "../../../rules/hiddenAdvantage.js";
-import { _canSenseModes } from "../../utils.js";
+import { _canSenseModes, canSeePoints } from "../../utils.js";
 
 /*
  * The perception service: which detection modes an observer senses a target with, whether a hiding target is hidden
@@ -29,7 +29,15 @@ export interface PerceptionProvider {
   /** Whether a hiding target is hidden from the observer; runs inside detection tests, so it must not change either token. */
   hiddenFrom?(target: TokenDocument.Implementation, observer: TokenDocument.Implementation): boolean | undefined;
   imprecise?(modeId: string): boolean | undefined;
+  /**
+   * Whether the observer could see any of the points (a place, not a token: nothing there is tested, so a hiding or
+   * invisible creature at it doesn't matter): walls, darkness it can't see through, its sight modes. Interactions ask
+   * it for their sight rule (a door, a chest, where a hidden creature is), Search included.
+   */
+  seesPoints?(observer: TokenDocument.Implementation, points: ScenePoint[]): boolean | undefined;
 }
+
+export interface ScenePoint { x: number, y: number, elevation?: number }
 
 const NON_SIGHT_CONSIDERED_SIGHT = ["blindsight"];
 
@@ -53,6 +61,7 @@ interface MidiPerceptionProvider extends PerceptionProvider {
   senses(observer: TokenDocument.Implementation, target: TokenDocument.Implementation, query: SenseQuery): string[];
   hiddenFrom(target: TokenDocument.Implementation, observer: TokenDocument.Implementation): boolean;
   imprecise(modeId: string): boolean;
+  seesPoints(observer: TokenDocument.Implementation, points: ScenePoint[]): boolean;
 }
 
 export const midiPerception: MidiPerceptionProvider = {
@@ -67,7 +76,8 @@ export const midiPerception: MidiPerceptionProvider = {
   imprecise(modeId) {
     const mode: object | undefined = CONFIG.Canvas.detectionModes[modeId];
     return !!mode && "imprecise" in mode && !!mode.imprecise;
-  }
+  },
+  seesPoints: (observer, points) => canSeePoints(observer, points)
 };
 
 declare module "../../api/services.js" {
@@ -79,7 +89,7 @@ export let perceptionService: ReturnType<typeof defineService<PerceptionProvider
 export function definePerceptionService() {
   perceptionService = defineService<PerceptionProvider>("perception", {
     kind: "single",
-    description: "Which detection modes a token senses another with, hiding, imprecise detection modes",
+    description: "Which detection modes a token senses another with, hiding, imprecise detection modes, whether a token could see a place",
   });
   perceptionService.register("midi-qol", midiPerception, { label: "Midi-QOL", priority: 0 });
 }
@@ -98,4 +108,8 @@ export function isHiddenFrom(target: TokenDocument.Implementation, observer: Tok
 
 export function isImprecise(modeId: string): boolean {
   return provider()?.imprecise?.(modeId) ?? midiPerception.imprecise(modeId);
+}
+
+export function seesPoints(observer: TokenDocument.Implementation, points: ScenePoint[]): boolean {
+  return provider()?.seesPoints?.(observer, points) ?? midiPerception.seesPoints(observer, points);
 }

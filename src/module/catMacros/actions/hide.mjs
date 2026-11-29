@@ -3,7 +3,8 @@ import {dialogUtils, documentUtils, effectUtils, tokenUtils} from '../proxy.mjs'
 import {applyStatusCondition} from '../../utils.js';
 import {addCardNote} from '../../lib/cardNotes.js';
 import {Workflow} from '../../Workflow.js';
-import {endHide, hiddenDC, hiddenFrom, hidingCondition, hidingConditionId, inSight, markHidden, passivePerception, searchHidden} from '../../lib/hiding.js';
+import {endHide, hiddenDC, hiddenFrom, hidingCondition, hidingConditionId, markHidden, passivePerception} from '../../lib/hiding.js';
+import {searchHidden} from '../../services/interactions/search.js';
 // 2024 Hide and Search. Hide is a DC 15 Stealth check; on a success the creature gets dnd5e's Hiding condition, carrying
 // the check's total as the DC to find it (flags.midi-qol.hidden.dc). midi treats Hiding as Invisible towards each creature
 // that doesn't perceive the hider (lib/hiding.ts). The activity's configured effect (with CPR before 2.1.8 active,

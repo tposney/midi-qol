@@ -23,6 +23,7 @@ import { actorEmbeddedByPath, repointCopiedDependentsSource } from "./lib/MidiDe
 import { queueUndoData, startUndoWorkflow, _removeMostRecentWorkflow, _undoMostRecentWorkflow, _undoLastUseOf, undoTillWorkflow, _queueUndoDataDirect, addUndoChatCards } from "./undo.js";
 import { TroubleShooter } from "./apps/TroubleShooter.js";
 import { DamageApplicationOptions, DamageDescription, DamageListEntry, DamageModDisplay, MonksTokenBarRequest, MoveTokenOptions, RollDialogConfig, RollMessageConfig, RollProcessConfig, SaveDetails, TeleportTokenDestination } from "../globals.js";
+import { revealChanges, searchFlag } from "./services/interactions/search.js";
 
 export let socketlibSocket: any = undefined;
 let traitList = { di: "", dr: "", dv: "", dm: "", da: "" };
@@ -86,6 +87,7 @@ export let setupSocket = () => {
   registerSocketAndQuery("moveTokenAwayFromPoint", _moveTokenAwayFromPoint);
   registerSocketAndQuery("moveTokensTogether", _moveTokensTogether);
   registerSocketAndQuery("updateDoor", _updateDoor);
+  registerSocketAndQuery("revealSearchFind", _revealSearchFind);
   registerSocketAndQuery("applyDamageToActor", _applyDamageToActor);
   registerSocketAndQuery("teleportToken", _teleportToken);
   registerSocketAndQuery("queueUndoData", queueUndoData);
@@ -2499,6 +2501,13 @@ async function _updateDoor(data: { wallUuid: string, changes: Record<string, unk
   // Only the door's state and midi's door data
   const allowed = Object.fromEntries(Object.entries(data.changes).filter(([key]) => key === "ds" || key.startsWith("flags.midi-qol.door")));
   await wall.update(allowed, data.options ?? {});
+}
+
+/** A Search found a hidden placeable (interactions/search.ts): only one carrying a find DC, and only the reveal's changes */
+async function _revealSearchFind(data: { uuid: string, disposition: number }): Promise<void> {
+  const doc = fromUuidSync(data.uuid) as (foundry.abstract.Document.Any & { flags?: Record<string, unknown>, update(changes: object): Promise<unknown> }) | null;
+  if (!doc || !(doc.parent instanceof Scene) || typeof searchFlag(doc)?.dc !== "number" || typeof data.disposition !== "number") return;
+  await doc.update(revealChanges(doc as never, data.disposition));
 }
 
 /** dnd5e's applyDamage on an actor the asking user can't change (a door trap) */

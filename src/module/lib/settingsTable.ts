@@ -28,6 +28,7 @@ export interface MidiSettingEntry {
   editor?: string;
 }
 
+// GENERATED below this line by tools/settings-layout/layout.py (from its table.json): change that and run it
 export const MIDI_SETTINGS: Record<string, MidiSettingEntry> = {
   "concentrationIncapacitatedConditionCheck": { group: "concentration", label: "midi-qol.ConcentrationIncapacitatedConditionCheck.Name", hint: "midi-qol.ConcentrationIncapacitatedConditionCheck.Hint", control: "checkbox" },
   "doConcentrationCheck": { group: "concentration", label: "midi-qol.DoConcentrationCheck.Name", hint: "midi-qol.DoConcentrationCheck.Hint", control: "select", choices: "DoConcentrationCheckOptions" },

@@ -5,6 +5,8 @@ import { tokenFor } from "../../lib/tokenResolver.js";
 import { configSettings } from "../../settings.js";
 import { getSpeaker } from "../../utils.js";
 import { registerInteraction, type InteractionContext } from "./registry.js";
+import { register } from "../../api/services.js";
+import type { SearchablesContributor } from "./search.js";
 
 /*
  * M8d (4): doors, locks and traps (user, 2026-11-23), with the Doors and object interactions setting. A door's data is
@@ -123,18 +125,36 @@ function door(id: string, definition: Omit<Parameters<typeof registerInteraction
   });
 }
 
+/** Search (3c): an armed door trap with a find DC, not yet found by the searcher's side */
+const doorTraps: SearchablesContributor = {
+  candidates: searcher => {
+    if (!enabled()) return [];
+    return (searcher.parent?.walls.contents ?? []).filter(isDoor).flatMap(wall => {
+      const trap = doorData(wall).trap;
+      const dc = num(trap?.findDC);
+      if (!trap || trap.disarmed || dc === undefined || trap.found?.includes(searcher.disposition)) return [];
+      return [{ id: wall.uuid ?? "", label: say("trapLabel"), dc, skills: ["prc"], target: wall, kind: "door",
+        found: async (finder: TokenDocument.Implementation) => {
+          const now = doorData(wall).trap;
+          await updateDoor(wall, { [`flags.${MODULE_ID}.door.trap.found`]: [...new Set([...(now?.found ?? []), finder.disposition])] });
+        } }];
+    });
+  }
+};
+
 export function registerDoorInteractions() {
-  door("open", { icon: "fa-solid fa-door-open", cost: { object: 1 }, priority: 20,
+  register("searchables", "midi-qol.doorTraps", doorTraps, { label: "Midi-QOL: door traps" });
+  door("open", { sight: false, icon: "fa-solid fa-door-open", cost: { object: 1 }, priority: 20,
     relevant: c => ds(c) === STATES().CLOSED,
     run: c => updateDoor(wallOf(c), { ds: STATES().OPEN }, { midiOpener: c.subject.uuid }) });
-  door("close", { icon: "fa-solid fa-door-closed", cost: { object: 1 }, priority: 19,
+  door("close", { sight: false, icon: "fa-solid fa-door-closed", cost: { object: 1 }, priority: 19,
     relevant: c => ds(c) === STATES().OPEN,
     run: c => updateDoor(wallOf(c), { ds: STATES().CLOSED }) });
-  door("unlock", { icon: "fa-solid fa-key", cost: { object: 1 }, priority: 18,
+  door("unlock", { sight: false, icon: "fa-solid fa-key", cost: { object: 1 }, priority: 18,
     relevant: c => ds(c) === STATES().LOCKED && !!doorData(wallOf(c)).key,
     available: c => hasKey(c.subject.actor, doorData(wallOf(c)).key) ? undefined : say("noKey"),
     run: c => updateDoor(wallOf(c), { ds: STATES().CLOSED }) });
-  door("lock", { icon: "fa-solid fa-lock", cost: { object: 1 }, priority: 17,
+  door("lock", { sight: false, icon: "fa-solid fa-lock", cost: { object: 1 }, priority: 17,
     relevant: c => ds(c) === STATES().CLOSED && !!doorData(wallOf(c)).key && !doorData(wallOf(c)).broken,
     available: c => hasKey(c.subject.actor, doorData(wallOf(c)).key) ? undefined : say("noKey"),
     run: c => updateDoor(wallOf(c), { ds: STATES().LOCKED }) });
@@ -147,7 +167,7 @@ export function registerDoorInteractions() {
       if (!roll) return false;
       if ((roll.total ?? 0) >= dc) await updateDoor(wallOf(c), { ds: STATES().CLOSED });
     } });
-  door("force", { icon: "fa-solid fa-hammer", cost: { action: 1 }, priority: 15,
+  door("force", { sight: false, icon: "fa-solid fa-hammer", cost: { action: 1 }, priority: 15,
     relevant: c => ds(c) === STATES().LOCKED && num(doorData(wallOf(c)).forceDC) !== undefined,
     run: async c => {
       const dc = doorData(wallOf(c)).forceDC!;

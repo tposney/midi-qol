@@ -25,7 +25,7 @@ import { definePromptControlsService } from "./module/services/promptControls/se
 import { defineDiceRerollService, diceChoices, pickDice, rerollChosen, rerollDice, suggestLowChoices } from "./module/services/diceReroll/service.js";
 import { installAfterUseDialog } from "./module/activities/afterUseDialog.js";
 import { isEphemeralToken, tokenFor, tokenOf } from "./module/lib/tokenResolver.js";
-import { interactionsApi } from "./module/services/interactions/registry.js";
+import { interactionsApi, registerInteractionBasics } from "./module/services/interactions/registry.js";
 import { setupTurnModel, turnModelApi } from "./module/services/turnModel/model.js";
 import { hudApi, registerHudSetting, setupHuds } from "./module/services/turnModel/hud.js";
 import { registerTurnHudConfig } from "./module/apps/TurnHudConfig.js";
@@ -730,6 +730,7 @@ Hooks.once('init', async function () {
   setupOpportunityAttacks();
   setupProneStanding();
   setupInteractionsHUD();
+  registerInteractionBasics();
   registerDefaultInteractions();
   registerGrappleInteractions();
   registerDoorInteractions();

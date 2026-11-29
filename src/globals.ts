@@ -65,7 +65,8 @@ declare module "fvtt-types/configuration" {
     /** M7: a creature's turn model changed (its actor's uuid): read it again with MidiQOL.turnModel.get */
     "midi-qol.turnModelChanged": (actorUuid: string) => void;
     "midi-qol.handsChanged": (actor: Actor.Implementation, hands: import("./module/services/hands.js").Hands) => void;
-    "midi-qol.interaction": (data: { id: string, subject: TokenDocument.Implementation, target?: TokenDocument.Implementation | WallDocument.Implementation, result: unknown }) => void;
+    "midi-qol.interaction": (data: { id: string, subject: TokenDocument.Implementation, target?: TokenDocument.Implementation | WallDocument.Implementation | TileDocument.Implementation | RegionDocument.Implementation, result: unknown }) => void;
+    "midi-qol.searchFound": (placeable: foundry.abstract.Document.Any, finder: TokenDocument.Implementation, total: number) => void;
     "midi-qol.preForcedMovement": (request: import("./module/services/forcedMovement/service.js").ForcedMoveRequest) => boolean | void;
     "midi-qol.forcedMovement": (request: import("./module/services/forcedMovement/service.js").ForcedMoveRequest, result: import("./module/services/forcedMovement/service.js").ForcedMoveResult) => void;
     "midi-qol.preOpportunityAttack": (mover: TokenDocument.Implementation, reactor: TokenDocument.Implementation, data: { movementAction: string, forced?: boolean }) => boolean | void;

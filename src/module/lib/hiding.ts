@@ -106,18 +106,3 @@ export async function markHidden(actor: Actor.Implementation, dc: number, option
   });
 }
 
-/** Whether the searcher has a line of sight (or, without vision, a clear line) to the target */
-export function inSight(searcher: TokenDocument.Implementation, target: TokenDocument.Implementation): boolean {
-  const viewer = searcher.object as Token.Implementation | null, other = target.object as Token.Implementation | null;
-  if (!viewer || !other) return false;
-  return !viewer.checkCollision(other.center, { origin: viewer.center, type: viewer.vision ? "sight" : "move", mode: "any" } as never);
-}
-
-/** A Search's result: the hidden enemies in sight it finds (total at least their DC) and those it misses */
-export function searchHidden(searcher: TokenDocument.Implementation, total: number): { found: TokenDocument.Implementation[], missed: TokenDocument.Implementation[] } {
-  const scene = searcher.parent;
-  const candidates = (scene?.tokens.contents ?? []).filter(t => t !== searcher && t.actor && hidingCondition(t.actor)
-    && t.disposition * searcher.disposition === -1 && inSight(searcher, t as TokenDocument.Implementation)) as TokenDocument.Implementation[];
-  const dcOf = (t: TokenDocument.Implementation) => hiddenDC(t.actor) ?? DEFAULT_DC;
-  return { found: candidates.filter(t => total >= dcOf(t)), missed: candidates.filter(t => total < dcOf(t)) };
-}

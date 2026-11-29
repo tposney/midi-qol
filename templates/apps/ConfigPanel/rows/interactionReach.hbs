@@ -1,0 +1,14 @@
+<p class="notes midi-qol-faint">{{localize "midi-qol.Interactions.ReachRows.hint"}}</p>
+<table class="midi-qol-interaction-reach">
+    <thead><tr><th>{{localize "midi-qol.Interactions.ReachRows.interaction"}}</th><th>{{localize "midi-qol.Interactions.ReachRows.range"}}</th><th>{{localize "midi-qol.Interactions.ReachRows.sight"}}</th></tr></thead>
+    <tbody>
+    {{#each InteractionReach}}
+    <tr>
+        <td>{{label}}<input type="hidden" name="midiInteractionReach.{{@index}}.id" value="{{id}}"></td>
+        <td><select name="midiInteractionReach.{{@index}}.mode">{{selectOptions ../InteractionReachModes selected=mode localize=true}}</select>
+            <input type="number" name="midiInteractionReach.{{@index}}.feet" value="{{feet}}" min="0" step="5" style="width: 5em"></td>
+        <td><input type="checkbox" name="midiInteractionReach.{{@index}}.sight" {{checked sight}}></td>
+    </tr>
+    {{/each}}
+    </tbody>
+</table>

@@ -70,6 +70,7 @@ export async function preloadTemplates() {
     "modules/midi-qol/templates/apps/ConfigPanel/rows/gmAttackDisplay.hbs",
     "modules/midi-qol/templates/apps/ConfigPanel/rows/gmDamageDisplay.hbs",
     "modules/midi-qol/templates/apps/ConfigPanel/rows/hudRoles.hbs",
+    "modules/midi-qol/templates/apps/ConfigPanel/rows/interactionReach.hbs",
     "modules/midi-qol/templates/apps/ConfigPanel/rows/importExport.hbs",
     "modules/midi-qol/templates/apps/ConfigPanel/rows/optionalRules_challengeModeArmor.hbs",
     "modules/midi-qol/templates/apps/ConfigPanel/rows/optionalRules_invisAdvantage.hbs",

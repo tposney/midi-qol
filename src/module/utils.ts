@@ -7657,22 +7657,50 @@ function checkVisionSource(tk: Token.Implementation, detectionModes: ReturnType<
   return source;
 }
 export function _canSenseModes(token: Token.Implementation, target: Token.Implementation, validModesParam: Array<string> = ["all"], options: SenseOptions = {}): Array<string> {
-  const detectionModes = CONFIG.Canvas.detectionModes;
-  const DetectionModeCONST = foundry.canvas.perception.DetectionMode;
   if (!token || !target) return ["noToken"];
   if (target.document.hidden || token.document.hidden) return [];
   if (!token.hasSight && !options.forceVision && !configSettings.optionalRules.invisVision) return ["senseAll"];
-  const tokenDetectionModes = checkDetectionModes(token);
-  const vision = checkVisionSource(token, tokenDetectionModes);
-  const matchedModes: Set<string> = new Set();
   // Use Foundry's getVisibilityTestPoints() which returns constrained test points
   // (removes points behind walls/surfaces from the target's own movement origin).
   // This matches what Foundry's rendering pipeline uses for visibility determination.
   const visTestPoints: Array<{x: number, y: number, elevation?: number}> = target.document.getVisibilityTestPoints?.() ?? [target.center];
-  // @ts-expect-error no dnd5e-types for document.level / scene.levels
-  const targetLevel = canvas.scene.levels?.get(target.document.level) ?? canvas.level;
-  const tests = visTestPoints.map(p => ({
-    point: { x: p.x, y: p.y, elevation: p.elevation ?? (target.document.getMovementOrigin?.()?.elevation ?? target.document.elevation ?? 0) },
+  const elevation = target.document.getMovementOrigin?.()?.elevation ?? target.document.elevation ?? 0;
+  const levelId: string | undefined = target.document.level;
+  return senseModesAt(token, visTestPoints.map(p => ({ x: p.x, y: p.y, elevation: p.elevation ?? elevation })), levelId, target, validModesParam);
+}
+
+/**
+ * Whether the observer could see any of these points: its sight detection modes (darkvision, light, see invisibility,
+ * blindsight...) and vision-providing lights, as for a token there, but with nothing there, so a hiding or invisible
+ * creature at the point doesn't matter. Darkness it can't see through blocks it; so do walls. A token without sight
+ * sees everything (midi's rule) unless Force vision when checking (optionalRules.invisVision) is on.
+ */
+export function canSeePoints(observerRef: TokenOrDocument, points: Array<{ x: number, y: number, elevation?: number }>, options: { level?: string, modes?: string[] } = {}): boolean {
+  const token = tokenOf(tokenFor(observerRef));
+  if (!token || !points.length) return false;
+  if (!token.hasSight && !configSettings.optionalRules.invisVision) return true;
+  const levelId: string | undefined = options.level ?? token.document.level;
+  const elevation = token.document.elevation ?? 0;
+  return senseModesAt(token, points.map(p => ({ x: p.x, y: p.y, elevation: p.elevation ?? elevation })), levelId, undefined, options.modes ?? sightModeIds()).length > 0;
+}
+
+/** The detection modes that are sight (and blindsight, which midi counts as sight) */
+export function sightModeIds(): string[] {
+  const detectionModes = CONFIG.Canvas.detectionModes;
+  return Object.keys(detectionModes).filter(d => detectionModes[d].type === foundry.canvas.perception.DetectionMode.DETECTION_TYPES.SIGHT || d === "blindsight");
+}
+
+/** The modes the token detects at the points with (in a level), the target there when there is one */
+function senseModesAt(token: Token.Implementation, points: Array<{ x: number, y: number, elevation: number }>, levelId: string | undefined, target: Token.Implementation | undefined, validModesParam: Array<string>): Array<string> {
+  const detectionModes = CONFIG.Canvas.detectionModes;
+  const DetectionModeCONST = foundry.canvas.perception.DetectionMode;
+  const tokenDetectionModes = checkDetectionModes(token);
+  const vision = checkVisionSource(token, tokenDetectionModes);
+  const matchedModes: Set<string> = new Set();
+  // @ts-expect-error no dnd5e-types for scene.levels
+  const targetLevel = (levelId ? canvas.scene.levels?.get(levelId) : undefined) ?? canvas.level;
+  const tests = points.map(point => ({
+    point,
     level: targetLevel,
     los: new Map() as Map<foundry.canvas.sources.PointVisionSource, boolean>
   }));
@@ -7683,7 +7711,7 @@ export function _canSenseModes(token: Token.Implementation, target: Token.Implem
 
   // Pre-populate the LOS cache by ray casting in the token's level: core tests 360° vision against the
   // vision polygon (misses narrow gaps between walls), and in the level the GM is viewing.
-  const sameLevel = token.document.level === target.document.level;
+  const sameLevel = token.document.level === levelId;
   if (vision) {
     const origin = { x: vision.x, y: vision.y };
     for (const test of tests) {

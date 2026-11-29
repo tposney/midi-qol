@@ -1,4 +1,5 @@
 import { HUD_ROLES, ROLE_DEFAULT_KEY, hudChoices, tableChoice } from "../services/turnModel/hud.js";
+import { defaultReachRule, reachRule, registeredInteractions, storedReach, type ReachRange } from "../services/interactions/registry.js";
 import { SETTINGS_FEATURES, SETTINGS_PROFILES, levelOf, profileOf, sameValue, type SettingsFeature, type SettingsProfile } from "../lib/settingsFeatures.js";
 import { MIDI_SETTINGS } from "../lib/settingsTable.js";
 import { SETTINGS_SECTIONS, SETTINGS_TABS, type SettingRowLayout } from "../lib/settingsLayout.js";
@@ -417,6 +418,12 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
         return { role, name: ROLE_DEFAULT_KEY[role], label: i18n(`midi-qol.Hud.Role.${role}`), hint: i18n(`midi-qol.Hud.RoleHint.${role}`),
           choices: stored in choices ? choices : { ...choices, [stored]: stored }, selected: stored };
       }),
+      // M9: each interaction's range and sight (the interactionReach setting), with what it defaults to
+      InteractionReach: registeredInteractions().map(({ id, label }) => {
+        const rule = reachRule(id);
+        return { id, label, mode: typeof rule.range === "number" ? "feet" : rule.range, feet: typeof rule.range === "number" ? rule.range : "", sight: rule.sight };
+      }),
+      InteractionReachModes: { feet: "midi-qol.Interactions.ReachRows.feet", reach: "midi-qol.Interactions.ReachRows.reach", any: "midi-qol.Interactions.ReachRows.any" },
       OpportunityAttacksOptions: OpportunityAttacksOptions,
       ForcedMovementProviderOptions: ForcedMovementProviderOptions,
       ProneStandingOptions: ProneStandingOptions,
@@ -643,6 +650,21 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
     for (const path of Object.keys(realData)) if (path.startsWith(`${GAME_SETTING}.`)) delete realData[path];
     delete realData.midiRegistered;
     for (const path of Object.keys(realData)) if (path.startsWith("midiRegistered.")) delete realData[path];
+    // M9: the interactions' rows, stored apart (the interactionReach setting); a row left at its default is not stored
+    const reachRows = (foundry.utils.expandObject(realData) as { midiInteractionReach?: Record<string, { id?: string, mode?: string, feet?: number | string, sight?: boolean }> }).midiInteractionReach;
+    if (reachRows && game.user?.can("SETTINGS_MODIFY")) {
+      const stored = { ...storedReach() };
+      for (const row of Object.values(reachRows)) {
+        if (!row.id) continue;
+        const range: ReachRange = row.mode === "reach" ? "reach" : row.mode === "any" ? "any" : Math.max(0, Number(row.feet) || 0);
+        delete stored[row.id];
+        const fallback = defaultReachRule(row.id);
+        if (range !== fallback.range || !!row.sight !== fallback.sight) stored[row.id] = { range, sight: !!row.sight };
+      }
+      await game.settings?.set("midi-qol", "interactionReach" as never, stored as never);
+    }
+    delete realData.midiInteractionReach;
+    for (const path of Object.keys(realData)) if (path.startsWith("midiInteractionReach.")) delete realData[path];
     realData.itemTypeList = configSettings.itemTypeList;
     if (realData.enforceReactions !== "none" && configSettings.enforceReactions !== realData.enforceReactions) {
       needReload = true;
