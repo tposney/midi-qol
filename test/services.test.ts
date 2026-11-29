@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeProviderId, all, defineService, entries, get, isProvider, providers, register, reportServiceProblem, setServiceProblemReporter, unregister, unwrap, wrap } from "../src/module/api/services.js";
+import { activeProviderId, all, defineModuleService, defineService, entries, get, isProvider, providers, register, reportServiceProblem, setServiceProblemReporter, unregister, unwrap, wrap } from "../src/module/api/services.js";
 import { hookCalls } from "./setup.js";
 
 type Answer = () => string;
@@ -107,6 +107,13 @@ describe("definitions", () => {
     const id = fresh();
     expect(() => defineService(id, { kind: "single", description: "again" })).toThrow(/already defined/);
     expect(() => get("test.nothing")).toThrow(/no service/);
+  });
+  it("a module defines its own service under its prefix; midi's ids are refused", () => {
+    const service = defineModuleService<Answer>("test-module.loot", { kind: "single", description: "a module's" });
+    service.register("test-module.own", () => "own");
+    expect(get<Answer>("test-module.loot")?.()).toBe("own");
+    expect(() => defineModuleService("loot", { kind: "single", description: "no prefix" })).toThrow(/prefix/);
+    expect(() => defineModuleService("midi-qol.loot", { kind: "single", description: "midi's" })).toThrow(/prefix/);
   });
 });
 

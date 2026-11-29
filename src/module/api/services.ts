@@ -201,4 +201,14 @@ export function refreshServices() {
   for (const service of services.values()) changed(service);
 }
 
-export const servicesApi = { register, unregister, wrap, unwrap, get, all, entries, isProvider, providers, list, activeProviderId, reportProblem: reportServiceProblem, problems: serviceProblems };
+/**
+ * Another module declares its own service, under its own id prefix ("my-module.loot"), so its providers can be
+ * replaced by other modules as midi's are. midi's ids (no prefix, or "midi-qol.") are refused.
+ */
+export function defineModuleService<P>(id: string, options: { kind: ServiceKind, description: string, selector?: () => string | undefined, contract?: number }) {
+  const prefix = id.includes(".") ? id.slice(0, id.indexOf(".")) : "";
+  if (!prefix || prefix === "midi-qol") throw new Error(`midi-qol | services.define: "${id}" needs the defining module's prefix ("my-module.${id}")`);
+  return defineService<P>(id, options);
+}
+
+export const servicesApi = { define: defineModuleService, register, unregister, wrap, unwrap, get, all, entries, isProvider, providers, list, activeProviderId, reportProblem: reportServiceProblem, problems: serviceProblems };

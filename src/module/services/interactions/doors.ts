@@ -2,6 +2,7 @@ import { MODULE_ID } from "../../../midi-qol.js";
 import { tokenFor } from "../../lib/tokenResolver.js";
 import { configSettings } from "../../settings.js";
 import { lockData, lockFieldset, lockableFor, registerLockable, triggerTrap, type LockData, type LockState } from "./locks.js";
+import { addConfigPart, configForm, CONFIG_PARTS } from "./configSection.js";
 
 /*
  * M8d (4): doors, locks and traps (user, 2026-11-23), with the Doors and object interactions setting. Doors are midi's
@@ -46,6 +47,13 @@ function onUpdateWall(wall: WallDocument.Implementation, changes: { ds?: number 
   void triggerTrap(DOOR_LOCK, wall, openerOf(wall, userId, options)).catch(err => console.error("midi-qol | door trap", err));
 }
 
+/** A spiked door doesn't open from its control (a player's click); forcing it (the interaction) pulls the spikes. The GM may */
+function onPreUpdateWall(wall: WallDocument.Implementation, changes: { ds?: number }, options: { midiOpener?: string }): boolean | void {
+  if (!enabled() || game.user?.isGM || options.midiOpener || changes.ds !== STATES().OPEN || !isDoor(wall) || !doorData(wall).spiked) return;
+  ui.notifications?.warn(game.i18n?.localize("midi-qol.Interactions.Lock.spikedShut") ?? "Spiked shut");
+  return false;
+}
+
 export function registerDoorInteractions() {
   const door = (key: string) => `midi-qol.Interactions.Door.${key}`;
   registerLockable(DOOR_LOCK, {
@@ -57,18 +65,16 @@ export function registerDoorInteractions() {
       findTrap: door("findTrap"), disarm: door("disarm"), trapFound: door("trapFound"), trapLabel: door("trapLabel") }
   });
   Hooks.on("updateWall", (wall, changes, options, userId) => onUpdateWall(wall, changes as never, options as never, userId));
+  Hooks.on("preUpdateWall", (wall, changes, options) => onPreUpdateWall(wall, changes as never, options as never));
   Hooks.on("renderWallConfig", (app, html) => onRenderWallConfig(app as never, html as HTMLElement));
 }
 
-/** The door's lock and trap fields in the wall's config (after the door configuration), saved with its form */
+/** The door's lock and trap fields in the wall's config (midi's Interactions section), saved with its form */
 function onRenderWallConfig(app: { document?: WallDocument.Implementation }, html: HTMLElement) {
   const wall = app.document;
   if (!enabled() || !wall || !isDoor(wall)) return;
-  const body = html.querySelector(".standard-form.scrollable") ?? html.querySelector("form");
-  if (!body || body.querySelector(`[data-midi-lock="${DOOR_LOCK}"]`)) return;
+  const form = configForm(html);
+  if (!form || form.querySelector(`[data-midi-lock="${DOOR_LOCK}"]`)) return;
   const fieldset = lockFieldset(DOOR_LOCK, wall);
-  if (!fieldset) return;
-  const doorFieldset = Array.from(body.querySelectorAll("fieldset")).find(f => f.querySelector("[name='door']"));
-  if (doorFieldset) doorFieldset.after(fieldset);
-  else body.append(fieldset);
+  if (fieldset) addConfigPart(form, CONFIG_PARTS.lock, fieldset);
 }

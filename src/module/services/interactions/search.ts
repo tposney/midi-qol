@@ -4,6 +4,7 @@ import { configSettings } from "../../settings.js";
 import { unTimedExecuteAsGM } from "../../GMAction.js";
 import { endHide, hiddenDC, hidingCondition, DEFAULT_DC as HIDE_DC } from "../../lib/hiding.js";
 import { reachReason, targetKindOf, type InteractionContext, type InteractionTarget, type InteractionTargetKind } from "./registry.js";
+import { addConfigPart, configForm, CONFIG_PARTS } from "./configSection.js";
 
 /*
  * M9 stage 1 (plan ~/Documents/midi-next-M9-world-interactions-plan-2026-11-29.md, 3c): Search. One check finds what
@@ -190,7 +191,7 @@ export function searchHidden(searcher: TokenDocument.Implementation, total: numb
 function onRenderPlaceableConfig(app: { document?: Placeable }, html: HTMLElement) {
   const doc = app.document;
   if (!doc || !game.user?.isGM || configSettings.interactions === false || html.querySelector("[data-midi-search]")) return;
-  const form = html.matches("form") ? html : html.querySelector("form");
+  const form = configForm(html);
   if (!form) return;
   const flag = searchFlag(doc) ?? {};
   const fields = foundry.applications.fields;
@@ -208,12 +209,7 @@ function onRenderPlaceableConfig(app: { document?: Placeable }, html: HTMLElemen
   row("dc", "dcHint", dc);
   row("skills", "skillsHint", fields.createMultiSelectInput({ name: "flags.midi-qol.search.skills", type: "checkboxes", value: flag.skills ?? [],
     options: SEARCH_SKILLS.map(skill => ({ value: skill, label: skillLabel(skill) })) }));
-  const tab = form.querySelector(".tab[data-group='sheet']");
-  const body = tab ?? form.querySelector(".standard-form.scrollable") ?? form.querySelector(".scrollable");
-  const footer = form.querySelector("footer.form-footer");
-  if (body) body.append(fieldset);
-  else if (footer) footer.before(fieldset);
-  else form.append(fieldset);
+  addConfigPart(form, CONFIG_PARTS.search, fieldset);
 }
 
 export function registerSearchContributors() {

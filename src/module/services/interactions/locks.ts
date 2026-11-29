@@ -25,9 +25,12 @@ export interface Trap {
   /** Dispositions that have found it */
   found?: number[];
   disarmed?: boolean;
+  /** The GM's notes: whispered to the GM when it is found or goes off */
+  notes?: string;
 }
 export type LockState = "open" | "closed" | "locked";
-export interface LockData { lockDC?: number, forceDC?: number, key?: string, broken?: boolean, state?: LockState, trap?: Trap }
+/** spiked: wedged shut (iron spikes); it won't open until forced, which pulls the spikes */
+export interface LockData { lockDC?: number, forceDC?: number, key?: string, broken?: boolean, spiked?: boolean, state?: LockState, trap?: Trap }
 
 export const LOCK_ACTIONS = ["open", "close", "unlock", "lock", "pick", "force", "findTrap", "disarm"] as const;
 export type LockAction = typeof LOCK_ACTIONS[number];
@@ -140,11 +143,20 @@ function hasKey(actor: Actor.Implementation | null | undefined, key: string | un
   return actor.items.some(i => (i.system as { identifier?: string }).identifier === wanted || i.name.trim().toLowerCase() === wanted);
 }
 
+/** The trap's notes, whispered to the GM (found, set off) */
+async function whisperNotes(trap: Trap | undefined, key: "notesFound" | "notesTriggered", name: string) {
+  const notes = trap?.notes?.trim();
+  if (!notes) return;
+  await ChatMessage.create({ whisper: game.users!.filter(u => u.isGM).map(u => u.id!),
+    content: `<p>${say(lockKey(key), { name })}</p><p>${foundry.utils.escapeHTML(notes)}</p>` });
+}
+
 /** The holder's trap goes off on the creature: its save, its damage (dnd5e's applyDamage), once unless it resets */
 export async function triggerTrap(prefix: string, target: InteractionTarget, token: TokenDocument.Implementation | undefined) {
   const def = lockables.get(prefix);
   const trap = def && lockData(def, target).trap;
   if (!def || !trap || trap.disarmed) return;
+  await whisperNotes(trap, "notesTriggered", token?.name ?? "");
   if (!trap.resets) await updateLockable(prefix, target, { [`${def.dataPath}.trap.disarmed`]: true });
   const actor = token?.actor;
   if (!actor) return;
@@ -174,13 +186,16 @@ function trapsContributor(prefix: string, def: LockableDefinition): SearchablesC
         const dc = num(trap?.findDC);
         if (!trap || trap.disarmed || dc === undefined || trap.found?.includes(searcher.disposition)) return [];
         return [{ id: target.uuid ?? "", label: say(textKey(def, "trapLabel")), dc, skills: ["prc"], target, kind: def.kind,
-          found: (finder: TokenDocument.Implementation) => markFound(prefix, def, target, finder.disposition) }];
+          found: (finder: TokenDocument.Implementation) => markFound(prefix, def, target, finder) }];
       });
     }
   };
 }
-const markFound = (prefix: string, def: LockableDefinition, target: InteractionTarget, disposition: number) =>
-  updateLockable(prefix, target, { [`${def.dataPath}.trap.found`]: [...new Set([...(lockData(def, target).trap?.found ?? []), disposition])] });
+async function markFound(prefix: string, def: LockableDefinition, target: InteractionTarget, finder: TokenDocument.Implementation) {
+  const trap = lockData(def, target).trap;
+  await updateLockable(prefix, target, { [`${def.dataPath}.trap.found`]: [...new Set([...(trap?.found ?? []), finder.disposition])] });
+  await whisperNotes(trap, "notesFound", finder.name ?? "");
+}
 
 const ICONS: Record<LockAction, string> = {
   open: "fa-solid fa-door-open", close: "fa-solid fa-door-closed", unlock: "fa-solid fa-key", lock: "fa-solid fa-lock",
@@ -209,7 +224,8 @@ export function registerLockable(prefix: string, def: LockableDefinition): () =>
       relevant: c => enabledFor(def) && def.holds(c.target) && definition.relevant(c)
     });
   };
-  action("open", { sight: false, cost: { object: 1 }, relevant: c => state(c) === "closed", run: c => open(c) });
+  action("open", { sight: false, cost: { object: 1 }, relevant: c => state(c) === "closed",
+    available: c => data(c).spiked ? say(lockKey("spikedShut")) : undefined, run: c => open(c) });
   action("close", { sight: false, cost: { object: 1 }, relevant: c => state(c) === "open", run: c => update(c, stateChanges(def, c.target!, "closed")) });
   action("unlock", { sight: false, cost: { object: 1 },
     relevant: c => state(c) === "locked" && !!data(c).key,
@@ -228,13 +244,15 @@ export function registerLockable(prefix: string, def: LockableDefinition): () =>
       if (!roll) return false;
       if ((roll.total ?? 0) >= dc) await update(c, stateChanges(def, c.target!, "closed"));
     } });
+  // A locked one opens with its lock broken; a spiked one opens with the spikes pulled
   action("force", { sight: false, cost: { action: 1 },
-    relevant: c => state(c) === "locked" && num(data(c).forceDC) !== undefined,
+    relevant: c => (state(c) === "locked" || (state(c) === "closed" && !!data(c).spiked)) && num(data(c).forceDC) !== undefined,
     run: async c => {
       const dc = data(c).forceDC!;
       const roll = await skill(c, "ath", dc);
       if (!roll) return false;
-      if ((roll.total ?? 0) >= dc) await open(c, { [`${def.dataPath}.broken`]: true });
+      if ((roll.total ?? 0) < dc) return;
+      await open(c, { ...(state(c) === "locked" ? { [`${def.dataPath}.broken`]: true } : {}), ...(data(c).spiked ? { [`${def.dataPath}.spiked`]: false } : {}) });
     } });
   action("findTrap", { cost: { action: 1 },
     relevant: c => armed(c) && !found(c) && num(trap(c)?.findDC) !== undefined,
@@ -245,7 +263,7 @@ export function registerLockable(prefix: string, def: LockableDefinition): () =>
       const roll = thievesTools(c.subject.actor) && c.options.useTools ? await tools(c, dc) : await skill(c, best, dc);
       if (!roll) return false;
       if ((roll.total ?? 0) < dc) return;
-      await markFound(prefix, def, c.target!, c.subject.disposition);
+      await markFound(prefix, def, c.target!, c.subject);
       await ChatMessage.create({ speaker: getSpeaker(c.subject.actor!), content: `<p>${say(textKey(def, "trapFound"), { name: c.subject.name ?? "" })}</p>`,
         whisper: [game.user!.id, ...game.users!.filter(u => u.isGM).map(u => u.id)] });
     } });
@@ -279,6 +297,7 @@ export function lockFieldset(prefix: string, target: unknown): HTMLFieldSetEleme
   const numberRow = (path: string, key: string, value: unknown) => row(key, `<input type="number" name="${name(path)}" value="${num(value) ?? ""}" min="0" step="1">`);
   const textRow = (path: string, key: string, value: unknown) => row(key, `<input type="text" name="${name(path)}" value="${foundry.utils.escapeHTML(String(value ?? ""))}">`);
   const checkRow = (path: string, key: string, value: unknown) => row(key, `<input type="checkbox" name="${name(path)}" ${value ? "checked" : ""}>`);
+  const notesRow = (path: string, key: string, value: unknown) => `<div class="form-group stacked"><label>${label(key)}</label><textarea name="${name(path)}" rows="2">${foundry.utils.escapeHTML(String(value ?? ""))}</textarea></div>`;
   const dnd5e = (CONFIG as unknown as { DND5E: { abilities: Record<string, { label: string }>, damageTypes: Record<string, { label: string }> } }).DND5E;
   const select = (path: string, key: string, value: unknown, options: Record<string, { label: string }>) =>
     row(key, `<select name="${name(path)}"><option value=""></option>${Object.entries(options).map(([id, o]) => `<option value="${id}" ${id === value ? "selected" : ""}>${o.label}</option>`).join("")}</select>`);
@@ -286,11 +305,12 @@ export function lockFieldset(prefix: string, target: unknown): HTMLFieldSetEleme
   const fieldset = document.createElement("fieldset");
   fieldset.dataset.midiLock = prefix;
   fieldset.innerHTML = `<legend>${label("legend")}</legend>
-    ${numberRow("lockDC", "lockDC", data.lockDC)}${numberRow("forceDC", "forceDC", data.forceDC)}${textRow("key", "key", data.key)}
+    ${numberRow("lockDC", "lockDC", data.lockDC)}${numberRow("forceDC", "forceDC", data.forceDC)}${textRow("key", "key", data.key)}${checkRow("spiked", "spiked", data.spiked)}
     ${numberRow("trap.findDC", "findDC", trap.findDC)}${numberRow("trap.disarmDC", "disarmDC", trap.disarmDC)}
     ${select("trap.save.ability", "saveAbility", trap.save?.ability, dnd5e.abilities)}${numberRow("trap.save.dc", "saveDC", trap.save?.dc)}
     ${textRow("trap.damage.formula", "damage", trap.damage?.formula)}${select("trap.damage.type", "damageType", trap.damage?.type, dnd5e.damageTypes)}
-    ${checkRow("trap.damage.half", "half", trap.damage?.half)}${checkRow("trap.resets", "resets", trap.resets)}${checkRow("trap.disarmed", "disarmed", trap.disarmed)}`;
+    ${checkRow("trap.damage.half", "half", trap.damage?.half)}${checkRow("trap.resets", "resets", trap.resets)}${checkRow("trap.disarmed", "disarmed", trap.disarmed)}
+    ${notesRow("trap.notes", "notes", trap.notes)}`;
   return fieldset;
 }
 

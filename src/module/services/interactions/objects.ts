@@ -3,6 +3,7 @@ import { unTimedExecuteAsGM } from "../../GMAction.js";
 import { configSettings } from "../../settings.js";
 import { lockableFor, lockableOf, updateLockable } from "./locks.js";
 import { isWorldTargetable, worldTarget, type WorldTarget } from "./worldTarget.js";
+import { addConfigPart, configForm, CONFIG_PARTS } from "./configSection.js";
 
 /*
  * M9 stage 1b (plan ~/Documents/midi-next-M9-world-interactions-plan-2026-11-29.md, 3e A, decided 2026-11-29): attacking
@@ -204,7 +205,7 @@ async function breakObject(doc: WorldTarget, profile: ObjectProfile) {
     const def = prefix ? lockableFor(prefix) : undefined;
     if (prefix && def) {
       const opened = def.stateChanges?.(doc, "open") ?? { [`${def.dataPath}.state`]: "open" };
-      await updateLockable(prefix, doc, { ...opened, [`${def.dataPath}.broken`]: true });
+      await updateLockable(prefix, doc, { ...opened, [`${def.dataPath}.broken`]: true, [`${def.dataPath}.spiked`]: false });
     }
   }
   Hooks.callAll("midi-qol.objectBroken", doc, profile);
@@ -242,7 +243,7 @@ export function sweepStandIns(delay = 500) {
 function onRenderObjectConfig(app: { document?: WorldTarget }, html: HTMLElement) {
   const doc = app.document;
   if (!doc || !game.user?.isGM || configSettings.interactions === false || html.querySelector("[data-midi-object]")) return;
-  const form = html.matches("form") ? html : html.querySelector("form");
+  const form = configForm(html);
   if (!form) return;
   const own = storedProfile(doc) ?? {};
   const fields = foundry.applications.fields;
@@ -281,12 +282,7 @@ function onRenderObjectConfig(app: { document?: WorldTarget }, html: HTMLElement
   row("dv", types("dv"));
   row("onZero", fields.createSelectInput({ name: name("onZero"), value: own.onZero ?? "open",
     options: (["open", "destroy", "none"] as const).map(value => ({ value, label: say(`onZero${value.capitalize()}`) })) }));
-  const tab = form.querySelector(".tab[data-group='sheet']");
-  const body = tab ?? form.querySelector(".standard-form.scrollable") ?? form.querySelector(".scrollable");
-  const footer = form.querySelector("footer.form-footer");
-  if (body) body.append(fieldset);
-  else if (footer) footer.before(fieldset);
-  else form.append(fieldset);
+  addConfigPart(form, CONFIG_PARTS.object, fieldset);
 }
 
 export function setupObjects() {
