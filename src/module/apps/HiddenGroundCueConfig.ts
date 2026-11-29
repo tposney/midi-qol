@@ -15,7 +15,8 @@ const OCCLUDE = "surfaceOcclusion";
 const setting = (key: string) => game.settings?.settings.get(`midi-qol.${key}` as never) as SettingConfig | undefined;
 
 export class HiddenGroundCueConfig extends HandlebarsApplicationMixin(ApplicationV2) {
-  static DEFAULT_OPTIONS = {
+  // Typed: declarations can't name the private static handlers it lists
+  static DEFAULT_OPTIONS: foundry.applications.api.ApplicationV2.DefaultOptions = {
     id: "midi-qol-hidden-ground",
     tag: "form" as const,
     classes: ["midi-qol", "midi-qol-hidden-ground"],

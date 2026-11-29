@@ -310,10 +310,9 @@ Hooks.once("init", () => {
   CONFIG.Combat.documentClass = MidiCombat5e;
 });
 
-// Phase 1: ES module load — pure function/class references available immediately
-// @ts-expect-error it'll get populated incrementally
-globalThis.MidiQOL ??= {};
-Object.assign(globalThis.MidiQOL, {
+// Phase 1: ES module load — pure function/class references available immediately. Its type is MidiQOL's (globals.ts),
+// so what other modules are given and what they are told they have can't drift apart
+export const midiLoadApi = {
   apiVersion: MIDI_API_VERSION,
   isRunning,
   services: servicesApi,
@@ -561,7 +560,10 @@ Object.assign(globalThis.MidiQOL, {
     UndoWorkflow,
   },
   logEvaluationData: false,
-});
+};
+// @ts-expect-error it'll get populated incrementally
+globalThis.MidiQOL ??= {};
+Object.assign(globalThis.MidiQOL, midiLoadApi);
 
 // Deprecated top-level app class accessors — use MidiQOL.apps.X instead
 for (const appName of ["ConfigPanel", "TargetConfirmationDialog", "TroubleShooter"] as const) {
@@ -1392,15 +1394,9 @@ import { applyCalculatedDamage, registerDamageApplication } from "./module/damag
 import { bonusPromptService, defineBonusPromptService } from "./module/services/rollBonuses/prompt.js";
 import { BonusPromptApp } from "./module/services/rollBonuses/promptApp.js";
 
-// Add any additional hooks if necessary
-// Phase 2: setup hook — properties that depend on CONFIG, settings, i18n, or game state
-function setupMidiQOLApi() {
-
-  const InvisibleDisadvantageVisionModes = Object.keys(CONFIG.Canvas.detectionModes).filter(dm => !isImprecise(dm));
-
-  const humanoid = ["human", "humanoid", "elven", "elf", "half-elf", "drow", "dwarf", "dwarven", "halfling", "gnome", "tiefling", "orc", "dragonborn", "half-orc"];
-
-  Object.assign(globalThis.MidiQOL, {
+/** Phase 2's members (setup: they need CONFIG, settings, i18n or game state); their type is part of MidiQOL's (globals.ts) */
+function midiSetupApi(humanoid: string[], InvisibleDisadvantageVisionModes: string[]) {
+  return {
     checkRule,
     collectSettingData,
     computeTargetsFromTemplates,
@@ -1442,7 +1438,19 @@ function setupMidiQOLApi() {
     showItemInfo: (item: Item.Implementation) => { return showItemInfo.bind(item)() },
     socket: () => { return new SaferSocket(socketlibSocket) },
     WallsBlockConditions: ["burrow"],
-  });
+  };
+}
+export type MidiSetupApi = ReturnType<typeof midiSetupApi>;
+
+// Add any additional hooks if necessary
+// Phase 2: setup hook — properties that depend on CONFIG, settings, i18n, or game state
+function setupMidiQOLApi() {
+
+  const InvisibleDisadvantageVisionModes = Object.keys(CONFIG.Canvas.detectionModes).filter(dm => !isImprecise(dm));
+
+  const humanoid = ["human", "humanoid", "elven", "elf", "half-elf", "drow", "dwarf", "dwarven", "halfling", "gnome", "tiefling", "orc", "dragonborn", "half-orc"];
+
+  Object.assign(globalThis.MidiQOL, midiSetupApi(humanoid, InvisibleDisadvantageVisionModes));
 
   // Define getters that need live access to settings/game state
   Object.defineProperties(globalThis.MidiQOL, {

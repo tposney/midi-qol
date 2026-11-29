@@ -74,7 +74,8 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     return super.close(options);
   }
 
-  static DEFAULT_OPTIONS = {
+  // Typed: declarations can't name the private static handlers it lists
+  static DEFAULT_OPTIONS: foundry.applications.api.DocumentSheetV2.DefaultOptions = {
     tag: "form" as const,
     classes: ["midi-qol", "midi-qol-entry-editor"],
     // Opened from a button, beside the item's own sheet: not a sheet to configure; the item sheet (EntrySheet) is

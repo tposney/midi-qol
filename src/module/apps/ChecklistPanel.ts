@@ -13,7 +13,8 @@ const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 const SETTING = "turnChecklist" as const;
 
 export class ChecklistPanel extends HandlebarsApplicationMixin(ApplicationV2) {
-  static DEFAULT_OPTIONS = {
+  // Typed: declarations can't name the private static handlers it lists
+  static DEFAULT_OPTIONS: foundry.applications.api.ApplicationV2.DefaultOptions = {
     id: "midi-qol-checklist",
     classes: ["midi-qol", "midi-qol-checklist"],
     window: { title: "midi-qol.Checklist.Title", icon: "fa-solid fa-list-check", resizable: true },

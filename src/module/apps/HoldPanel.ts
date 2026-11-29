@@ -17,7 +17,8 @@ const MULTIPLIERS = [0, 0.5, 1, 2];
 interface TargetRow { uuid: string, name: string, img?: string | null, hit: boolean, saved: boolean, multiplier: number, amount: number }
 
 export class HoldPanel extends HandlebarsApplicationMixin(ApplicationV2) {
-  static DEFAULT_OPTIONS = {
+  // Typed: declarations can't name the private static handlers it lists
+  static DEFAULT_OPTIONS: foundry.applications.api.ApplicationV2.DefaultOptions = {
     id: "midi-qol-holds",
     tag: "form" as const,
     classes: ["midi-qol", "midi-qol-holds"],

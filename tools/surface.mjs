@@ -36,6 +36,8 @@ function objectKeys(text, open) {
 const api = new Set();
 for (const text of Object.values(sources).map(stripComments)) {
   for (const m of text.matchAll(/Object\.assign\(\s*globalThis\.MidiQOL\s*,\s*\{/g)) objectKeys(text, m.index + m[0].length - 1).forEach(k => api.add(k));
+  // The named API objects midi-qol.ts assigns (their types are MidiQOL's): the module-load object and setup's
+  for (const m of text.matchAll(/export const midiLoadApi\s*=\s*\{|function midiSetupApi\([^)]*\)\s*\{\s*return\s*\{/g)) objectKeys(text, m.index + m[0].length - 1).forEach(k => api.add(k));
   for (const m of text.matchAll(/globalThis\.MidiQOL\.([A-Za-z_$][\w$]*)\s*(?:\?\?)?=(?!=)/g)) api.add(m[1]);
 }
 const contract = sources[path.join("module", "api", "contract.ts")] ?? "";

@@ -19,7 +19,8 @@ type Usable = { uuid: string, name?: string | null, img?: string | null, item: I
 export class MultiattackRunSheet extends HandlebarsApplicationMixin(ApplicationV2) {
   static #sheets = new Map<string, MultiattackRunSheet>();
 
-  static DEFAULT_OPTIONS = {
+  // Typed: declarations can't name the private static handlers it lists
+  static DEFAULT_OPTIONS: foundry.applications.api.ApplicationV2.DefaultOptions = {
     classes: ["midi-qol", "midi-qol-multiattack-run"],
     window: { title: "midi-qol.Multiattack.Title", icon: "fa-solid fa-burst", resizable: true },
     position: { width: 400, height: "auto" as const },

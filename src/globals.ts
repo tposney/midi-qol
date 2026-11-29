@@ -1000,205 +1000,30 @@ declare global {
     setBonusActionUsed: typeof utils.setBonusActionUsed;
     setReactionUsed: typeof utils.setReactionUsed;
   }
-  var MidiQOL: {
+  /**
+   * midi's API: its type is the objects midi-qol.ts assigns (midiLoadApi at module load, midiSetupApi at setup), so a
+   * member is declared by being added there and other modules build against what they are given (@midi-qol/types).
+   * Below: the members assigned on their own.
+   */
+  var MidiQOL: typeof import("./midi-qol").midiLoadApi & import("./midi-qol").MidiSetupApi & {
     actionQueue: foundry.utils.Semaphore;
     /** dnd5e's activity type entries (CONFIG.DND5E.activityTypes), whose classes carry midi's members */
     activityTypes: Record<string, { documentClass?: unknown }> & {
       /** Deprecated (15.0.0, until 15.1.0): a pass-through; midi's behaviour is on dnd5e's own classes */
       MidiActivityMixin: <T>(Base: T) => T;
     };
-    activityHasEmanationNoTemplate: typeof utils.activityHasEmanationNoTemplate;
-    actorFromUuid: typeof utils.actorFromUuid;
-    addConcentrationDependent: typeof utils.addConcentrationDependent;
-    addDependent: typeof utils.addDependent;
-    addRollTo: typeof utils.addRollTo;
-    addRollToAsync: typeof utils.addRollToAsync;
-    addUndoChatMessage: typeof undo.addUndoChatMessage;
-    RollModifierTracker: typeof RollModifierTracker;
-    TokenDocumentSet: typeof TokenDocumentSet;
-    applyTokenDamage: typeof utils.applyTokenDamage;
-    canSee: typeof utils.canSee;
-    canSense: typeof utils.canSense;
-    canSenseModes: typeof utils.canSenseModes;
-    checkActivityRange: typeof utils.checkActivityRange;
-    isRangeCheckable: typeof utils.isRangeCheckable;
-    activityRanges: typeof utils.activityRanges;
-    checkDistance: typeof utils.checkDistance;
-    checkIncapacitated: typeof utils.checkIncapacitated;
-    checkNearby: typeof utils.checkNearby;
-    checkRule: typeof checkRule;
-    chooseEffect: typeof utils.chooseEffect;
-    collectSettingData: typeof settings.collectSettingData;
-    exportSettingsToJSON: typeof settings.exportSettingsToJSON;
-    importSettingsFromJSON: typeof settings.importSettingsFromJSON;
-    resetConfigSettingsToDefaults: typeof settings.resetConfigSettingsToDefaults;
-    registerWorkflowOptionsSchema: typeof workflowOptionsCodec.registerWorkflowOptionsSchema;
-    restoreWorkflowTokenSets: typeof utils.restoreWorkflowTokenSets;
-    completeActivityUse: typeof utils.completeActivityUse;
-    completeItemUse: typeof utils.completeItemUse;
-    computeAbilityAdvantage: typeof patching.computeAbilityAdvantage;
-    computeCoverBonus: typeof utils.computeCoverBonus;
-    getCoverBonus: typeof utils.getCoverBonus;
-    highlightTokens: typeof tokenHighlight.highlightTokens;
-    tokenAtPosition: typeof utils.tokenAtPosition;
-    computeDistance: typeof distanceProvider.computeDistance;
-    convertDuration: typeof utils.convertDuration;
-    getDistance: typeof distanceService.getDistance;
-    measureTokens: typeof distanceService.measureTokens;
-    UNMEASURABLE_DISTANCE: typeof distanceService.UNMEASURABLE_DISTANCE;
-    computeSkillAdvantage: typeof patching.computeSkillAdvantage;
-    computeTargetsFromTemplates: typeof computeTargetsFromTemplates;
-    computeToolAdvantage: typeof patching.computeToolAdvantage;
-    ConfigPanel: typeof ConfigPanel;
-    configSettings: () => typeof configSettings;
-    playerWaits: { begin: typeof playerWaits.beginPlayerWait, track: typeof playerWaits.trackPlayerWait, settle: typeof playerWaits.settlePlayerWait, claim: typeof playerWaits.claimPlayerWait, known: typeof playerWaits.knownPlayerWaits, endOwnedBy: typeof playerWaits.endPlayerWaitsOwnedBy };
-    addCardNote: typeof cardNotes.addCardNote;
-    removeCardNote: typeof cardNotes.removeCardNote;
-    registerCardNoteRenderer: typeof cardNotes.registerCardNoteRenderer;
-    cardNoteMessageData: typeof cardNotes.cardNoteMessageData;
-    renderLinkedMessage: typeof cardNotes.renderLinkedMessage;
-    visibleRollTotal: typeof cardNotes.visibleRollTotal;
-    tokenName: typeof tokenNames.tokenName;
-    tokenNameMarkup: typeof tokenNames.tokenNameMarkup;
-    contestedRoll: typeof contestedRollModule.contestedRoll;
-    createConditionData: typeof utils.createConditionData;
-    createDamageDetail: typeof utils.createDamageDetail;
-    decodeWorkflowOptions: typeof workflowOptionsCodec.decodeWorkflowOptions;
-    encodeWorkflowOptions: typeof workflowOptionsCodec.encodeWorkflowOptions;
-    createEffects: typeof createEffects;
-    DamageOnlyWorkflow: typeof DamageOnlyWorkflow;
-    /** @deprecated use ChatMessage#update */
-    debouncedUpdate: typeof utils.throttledUpdate;
-    debug: typeof debug;
-    displayDSNForRoll: typeof utils.displayDSNForRoll;
-    doConcentrationCheck: typeof utils.doConcentrationCheck;
-    doOverTimeEffect: typeof utils.doOverTimeEffect;
-    DummyWorkflow: typeof DummyWorkflow;
-    enableWorkflow: boolean;
-    evalAllConditions: typeof utils.evalAllConditions;
-    evalCondition: typeof utils.evalCondition;
-    fetchParams: typeof settings.fetchParams;
-    findNearby: typeof utils.findNearby;
-    findNearbyCount: typeof utils.findNearbyCount;
-    fromUuidSync: typeof fromUuidSync;
-    getCachedChatMessage: typeof utils.getCachedDocument;
-    getChanges: typeof utils.getChanges;
-    getCheckRollModeFor: typeof utils.getCheckRollModeFor;
-    getConcentrationEffect: typeof utils.getConcentrationEffect;
-    getSaveRollModeFor: typeof utils.getSaveRollModeFor;
-    getItemFromEffectOrigin: typeof utils.getItemFromEffectOrigin;
-    getTokenForActor: typeof utils.getOrCreateTokenForActor;
-    getTokenForActorAsSet: typeof utils.getOrCreateTokenForActorAsSet;
-    getTokenPlayerName: typeof utils.getTokenPlayerName;
-    getTokenPlayerNameForUser: typeof utils.getTokenPlayerNameForUser;
-    getTraitMult: typeof utils.getTraitMult;
-    getUndoQueue: typeof undo.getUndoQueue,
-    getActorWoundedSemaphore: (actorUuid: string) => foundry.utils.Semaphore,
-    getVitalityItem: typeof utils.getVitalityItem,
-    getVitalityMax: typeof utils.getVitalityMax,
-    getVitalityValue: typeof utils.getVitalityValue,
-    hasCondition: typeof utils.hasCondition,
-    hasUsedAction: typeof utils.hasUsedAction,
-    hasUsedBonusAction: typeof utils.hasUsedBonusAction,
-    hasUsedReaction: typeof utils.hasUsedReaction,
-    hasVitalitySystem: typeof utils.hasVitalitySystem,
-    humanoid: string[];
-    incapacitatedConditions: string[];
-    InvisibleDisadvantageVisionModes: string[];
-    isTargetable: typeof utils.isValidTarget;
-    log: typeof log;
+    MQdefaultDamageType: string;
     midiBonusActionEffect: ActiveEffect.Implementation;
-    midiFlags: any;
     midiFlankedEffect: ActiveEffect.Implementation;
     midiFlankingEffect: ActiveEffect.Implementation;
     midiReactionEffect: ActiveEffect.Implementation;
-    midiRenderAttackRoll: typeof utils.midiRenderAttackRoll;
-    midiRenderBonusDamageRoll: typeof utils.midiRenderBonusDamageRoll;
-    midiRenderDamageRoll: typeof utils.midiRenderDamageRoll;
-    midiRenderOtherDamageRoll: typeof utils.midiRenderOtherDamageRoll;
-    midiRenderRoll: typeof utils.midiRenderRoll;
-    MidiDependentsRegistry: typeof MidiDependentsRegistry;
-    MidiSounds: typeof MidiSounds;
-    modifyDamageBy: typeof utils.modifyDamageBy;
-    moveToken: typeof moveToken;
-    moveTokenAwayFromPoint: typeof moveTokenAwayFromPoint;
-    teleportToken: typeof teleportToken;
-    MQdefaultDamageType: string;
-    MQfromActorUuid: typeof utils.fromActorUuid;
-    MQfromUuid: typeof fromUuidSync;
-    MQOnUseOptions: Record<string, string>;
-    playerFor: typeof utils.playerFor;
-    playerForActor: typeof utils.playerForActor;
-    processWoundedStatus: (actor: Actor.Implementation) => Promise<void>;
-    raceOrType: typeof utils.raceOrType;
-    reactionDialog: typeof utils.reactionDialog;
     readonly currentConfigSettings: typeof configSettings;
     readonly midiSoundSettings: Record<string, any>;
-    removeActionUsed: typeof utils.removeActionUsed;
-    removeBonusActionUsed: typeof utils.removeBonusActionUsed;
-    removeEffects: typeof removeEffects;
-    removeHiddenCondition: typeof utils.removeHiddenCondition;
-    removeInvisibleCondition: typeof utils.removeInvisibleCondition;
-    removeMostRecentWorkflow: typeof undo.removeMostRecentWorkflow;
-    removeReactionUsed: typeof utils.removeReactionUsed;
-    requiresTargetConfirmation: typeof requiresTargetConfirmation;
-    resolveTargetConfirmation: typeof resolveTargetConfirmation;
-    safeGetGameSetting: typeof settings.safeGetGameSetting;
-    shouldDisplaySaveDC: typeof settings.shouldDisplaySaveDC;
-    selectTargetsFromTemplates: typeof selectTargetsFromTemplates;
-    setActionUsed: typeof utils.setActionUsed;
-    setBonusActionUsed: typeof utils.setBonusActionUsed;
-    setReactionUsed: typeof utils.setReactionUsed;
-    showItemInfo: (item: Item.Implementation) => Promise<ChatMessage.Implementation | undefined>;
-    showUndoQueue: typeof undo.showUndoQueue;
-    showUndoWorkflowApp: typeof showUndoWorkflowApp;
-    socket: () => SaferSocket;
-    TargetConfirmationDialog: typeof TargetConfirmationDialog;
-    testfunc: (...args: any[]) => void;
-    tokenForActor: typeof utils.tokenForActor;
-    TrapWorkflow: typeof TrapWorkflow;
-    midiPropertiesOptions: {
-      triggeredActivityTargetOptions: any;
-      triggeredActivityRollAsOptions: any;
-    }
-    TroubleShooter: typeof TroubleShooter;
-    typeOrRace: typeof utils.typeOrRace;
-    undoMostRecentWorkflow: typeof undo.undoMostRecentWorkflow;
-    updateEffects: typeof updateEffects;
     readonly updatesCache: typeof utils.updatesCache;
-    UserWorkflow: typeof UserWorkflow;
-    validRollAbility: typeof utils.validRollAbility;
-    WallsBlockConditions: string[];
-    warn: typeof warn;
-    Workflow: typeof Workflow;
-    Workflows: {
-      Workflow: typeof Workflow;
-      DamageOnlyWorkflow: typeof DamageOnlyWorkflow;
-      TrapWorkflow: typeof TrapWorkflow;
-      DummyWorkflow: typeof DummyWorkflow;
-    };
-    ChatClasses: {
-      ChatMessageMidi: typeof ChatMessageMidi,
-      DamageApplicationElementMidi: typeof DamageApplicationElementMidi
-    }
-    apps: {
-      ActorOnUseMacrosConfig: typeof ActorOnUseMacrosConfig,
-      ConditionEditor: typeof ConditionEditor,
-      ConfigPanel: typeof ConfigPanel,
-      DependentsExplorer: typeof DependentsExplorer,
-      ItemOnUseMacrosConfig: typeof ItemOnUseMacrosConfig,
-      MidiActivityChoiceDialog: typeof MidiActivityChoiceDialog,
-      MidiRollChoiceDialog: typeof MidiRollChoiceDialog,
-      ModuleReviewDialog: typeof ModuleReviewDialog,
-      OverTimeEditor: typeof OverTimeEditor,
-      SoundConfigPanel: typeof SoundConfigPanel,
-      TargetConfirmationConfig: typeof TargetConfirmationConfig,
-      TargetConfirmationDialog: typeof TargetConfirmationDialog,
-      TroubleShooter: typeof TroubleShooter,
-      UndoWorkflow: typeof UndoWorkflow,
-    }
-    workflowClass: typeof Workflow,
-    logEvaluationData: boolean,
+    /** Deprecated (13.0.50): MidiQOL.apps.ConfigPanel, .TargetConfirmationDialog, .TroubleShooter */
+    ConfigPanel: typeof ConfigPanel;
+    TargetConfirmationDialog: typeof TargetConfirmationDialog;
+    TroubleShooter: typeof TroubleShooter;
   }
   interface CONFIG {
     // Temp, until we use dnd5e-types

@@ -71,7 +71,8 @@ export class VisualsEditor extends HandlebarsApplicationMixin(ApplicationV2) {
     this.#rows = (effect.getFlag(MODULE_ID, "visuals") ?? []).map(rowOf);
   }
 
-  static DEFAULT_OPTIONS = {
+  // Typed: declarations can't name the private static handlers it lists
+  static DEFAULT_OPTIONS: foundry.applications.api.ApplicationV2.DefaultOptions = {
     tag: "form" as const,
     classes: ["midi-qol", "midi-qol-visuals-editor"],
     window: { title: "midi-qol.VisualsEditor.Title", resizable: true, contentClasses: ["standard-form"] },

@@ -137,6 +137,11 @@ export function viewContext(ed: EditorState) {
   return { sentences: behaviour ? undefined : homes, behaviour };
 }
 
+/** The behaviour view's rows and blocks (exported: they are in behaviourContext's return type, so declarations can name them) */
+export type LaunchContext = { lead: string, name: string, note: string, block?: BlockContext };
+export type RowContext = ReturnType<typeof sentences>[number]["sentences"][number] & { rowKind: string, replaces: boolean, launches: LaunchContext[], mark?: string };
+export type BlockContext = Record<string, unknown> & { rows: RowContext[], launches: LaunchContext[], mark?: string, changed?: { text: string }[], card?: Record<string, unknown> & { stepsBefore?: RowContext[], stepsAfter?: RowContext[] } };
+
 export function behaviourContext(ed: EditorState, homes: ReturnType<typeof sentences>) {
   const root = ed.root;
   // An effect that is no item's (on an actor): drawn as an item of that one effect, so it reads as any effect does
@@ -194,9 +199,6 @@ export function behaviourContext(ed: EditorState, homes: ReturnType<typeof sente
     if (activity && !activity.name && chosen.length === 1 && chosen[0] === activity) return item.name;
     return activity?.name || (title ? i18n(title) : activity?.type) || id;
   };
-  type LaunchContext = { lead: string, name: string, note: string, block?: BlockContext };
-  type RowContext = typeof homes[number]["sentences"][number] & { rowKind: string, replaces: boolean, launches: LaunchContext[], mark?: string };
-  type BlockContext = Record<string, unknown> & { rows: RowContext[], launches: LaunchContext[], mark?: string, changed?: { text: string }[], card?: Record<string, unknown> & { stepsBefore?: RowContext[], stepsAfter?: RowContext[] } };
   // An activity or effect can be removed (at Save), except from what an overlay only draws
   const removable = !ed.overlay || ed.overlay.show === "overlay";
   const removal = (at: number) => removable && at >= 0 && ed.homes[at] && ed.homes[at].kind !== "item" ? { canRemove: true, removed: !!ed.homes[at].removed } : {};

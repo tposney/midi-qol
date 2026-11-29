@@ -103,7 +103,8 @@ const SKIP_DEAD_CONFIG = "combatTrackerConfig";
 const SKIP_DEAD = "skipDefeated";
 
 export class TurnHudConfig extends HandlebarsApplicationMixin(ApplicationV2) {
-  static DEFAULT_OPTIONS = {
+  // Typed: declarations can't name the private static handlers it lists
+  static DEFAULT_OPTIONS: foundry.applications.api.ApplicationV2.DefaultOptions = {
     id: "midi-qol-turn-hud",
     tag: "form" as const,
     classes: ["midi-qol", "midi-qol-turn-hud", "midi-qol-player-settings"],

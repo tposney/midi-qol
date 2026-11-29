@@ -6,10 +6,14 @@
 // annotating dozens of exports. Those specific codes are tolerated here so the declarations still
 // generate cleanly; any OTHER error still fails the build.
 import { spawnSync } from "node:child_process";
+import fs from "node:fs";
 import path from "node:path";
 
 // fvtt-types declaration-emit portability noise: not-portable inferred type / anonymous class member / unnameable name.
 const TOLERATED = new Set(["TS2742", "TS4094", "TS4023"]);
+
+// Emitted fresh: a declaration left from a module since removed or renamed would ship in @midi-qol/types
+fs.rmSync(path.resolve("types"), { recursive: true, force: true });
 
 const binDir = path.resolve("node_modules/.bin");
 const res = spawnSync("tsc", ["--project", "tsconfig.types.json"], {

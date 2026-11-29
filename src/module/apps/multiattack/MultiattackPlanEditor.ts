@@ -48,7 +48,8 @@ const refsOf = (value: unknown): string[] => (Array.isArray(value) ? value : typ
 const emptyOption = (): PlanOption => ({ groups: [{ n: 1, refs: [] }], extra: [] });
 
 export class MultiattackPlanEditor extends HandlebarsApplicationMixin(ApplicationV2) {
-  static DEFAULT_OPTIONS = {
+  // Typed: declarations can't name the private static handlers it lists
+  static DEFAULT_OPTIONS: foundry.applications.api.ApplicationV2.DefaultOptions = {
     tag: "form" as const,
     classes: ["midi-qol", "midi-qol-multiattack-editor"],
     window: { title: "midi-qol.Multiattack.EditorTitle", icon: "fa-solid fa-burst", resizable: true, contentClasses: ["standard-form"] },
