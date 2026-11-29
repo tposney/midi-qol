@@ -107,7 +107,23 @@ async function removeFeature(effect: ActiveEffect.Implementation) {
   if (id) await actor.deleteEmbeddedDocuments("Item", [id]);
 }
 
+/**
+ * Features whose effect is gone (dnd5e's dependent clean-up missed them: seen on unlinked tokens' actors), removed after
+ * any effect of the actor is deleted. Later than dnd5e's own deletion of the dependent, so the two don't both delete one.
+ */
+async function removeOrphanFeatures(actor: Actor.Implementation) {
+  await new Promise(resolve => setTimeout(resolve, 250));
+  const orphans = actor.items.filter(item => {
+    const uuid = effectOf(item);
+    return !!uuid && !fromUuidSync(uuid, { strict: false });
+  }).map(item => item.id!);
+  if (orphans.length) await actor.deleteEmbeddedDocuments("Item", orphans).catch(() => undefined);
+}
+
 export function registerActionFeatures() {
+  Hooks.on("deleteActiveEffect", effect => {
+    if (game.users?.activeGM?.isSelf && effect.parent instanceof Actor) void removeOrphanFeatures(effect.parent as Actor.Implementation);
+  });
   Hooks.on("createActiveEffect", effect => {
     if (game.users?.activeGM?.isSelf) void addFeature(effect);
   });
