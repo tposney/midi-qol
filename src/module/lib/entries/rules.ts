@@ -17,6 +17,8 @@ export interface Rule {
   identifier: string;
   rules?: "2014" | "2024";
   type?: string;
+  /** Only an item with all of these activities (ids): one creature's version of the item, whatever its actor is called */
+  hasActivities?: string[];
   entries?: Entry[];
   activities?: { match: RoleMatch, entries: Entry[] }[];
   /** An effect's role: its entries, and midi flags the effect is read as having (`inside`: carried.ts) */
@@ -56,7 +58,7 @@ export function registerRule(source: string, rule: Rule, { appliesTo }: { applie
   };
 }
 
-const sameScope = (a: Rule, b: Rule) => a.rules === b.rules && a.type === b.type;
+const sameScope = (a: Rule, b: Rule) => a.rules === b.rules && a.type === b.type && String(a.hasActivities ?? "") === String(b.hasActivities ?? "");
 
 export function hasRules(): boolean { return byIdentifier.size > 0; }
 
@@ -64,6 +66,20 @@ type ItemLike = Item.Implementation;
 
 function systemOf(item: ItemLike): { identifier?: string, source?: { rules?: string } } {
   return item.system as { identifier?: string, source?: { rules?: string } };
+}
+
+export interface RuleScope { rules?: string, type?: string, hasActivities?: string[] }
+
+/** Whether a rule's (an overlay's) ruleset, type and activities fit the item */
+export function scopeFits(scope: RuleScope | undefined, item: ItemLike): boolean {
+  return (!scope?.rules || scope.rules === systemOf(item).source?.rules) && (!scope?.type || scope.type === item.type)
+    && (!scope?.hasActivities?.length || scope.hasActivities.every(id => !!(item.system as { activities?: { get(id: string): unknown } }).activities?.get(id)));
+}
+
+/** Of a priority-ordered list, the one that stands: the last, or its source's last one narrowed to the item's activities */
+export function standing<T extends { source: string }>(list: readonly T[], narrowed: (entry: T) => boolean): T | undefined {
+  const last = list.at(-1);
+  return list.filter(entry => entry.source === last?.source && narrowed(entry)).at(-1) ?? last;
 }
 
 /** What automates the item instead of a registered rule, if anything (its own entries, a macro, CAT, CPR) */
@@ -88,23 +104,22 @@ export function automatedBy(item: ItemLike): string | undefined {
 /** The rule for an item (the last registered that matches), unless something else automates it */
 export function ruleFor(item: ItemLike | undefined | null): Registered | undefined {
   if (!item || !byIdentifier.size) return undefined;
-  const { identifier, source } = systemOf(item);
+  const { identifier } = systemOf(item);
   if (!identifier || LEFTOVERS.has(identifier)) return undefined;
   const candidates = byIdentifier.get(identifier);
   if (!candidates?.length || automatedBy(item)) return undefined;
-  const ruleset = source?.rules;
-  const matching = candidates.filter(r => (!r.rule.rules || r.rule.rules === ruleset) && (!r.rule.type || r.rule.type === item.type) && (r.appliesTo ? r.appliesTo(item) : sourceOn(r.source)));
-  return byPriority(matching).at(-1);
+  const matching = candidates.filter(r => scopeFits(r.rule, item) && (r.appliesTo ? r.appliesTo(item) : sourceOn(r.source)));
+  return standing(byPriority(matching), r => !!r.rule.hasActivities?.length);
 }
 
 /** A registered rule the item's other automation keeps from applying: the rule's source, and what automates the item */
 export function unusedRuleFor(item: ItemLike | undefined | null): { source: string, by: string } | undefined {
   if (!item || !byIdentifier.size) return undefined;
   const by = automatedBy(item);
-  const { identifier, source } = systemOf(item);
+  const { identifier } = systemOf(item);
   if (!by || !identifier || LEFTOVERS.has(identifier)) return undefined;
-  const matching = (byIdentifier.get(identifier) ?? []).filter(r => (!r.rule.rules || r.rule.rules === source?.rules) && (!r.rule.type || r.rule.type === item.type));
-  const found = byPriority(matching).at(-1);
+  const matching = (byIdentifier.get(identifier) ?? []).filter(r => scopeFits(r.rule, item));
+  const found = standing(byPriority(matching), r => !!r.rule.hasActivities?.length);
   return found ? { source: found.source, by } : undefined;
 }
 
@@ -149,7 +164,7 @@ export function describeRuleFor(item: ItemLike): { source: string, identifier: s
 /* Overlays: an item that holds only the difference, keyed by identifier */
 
 export interface OverlayFlag {
-  identifier: string, rules?: "2014" | "2024", type?: string, version?: string,
+  identifier: string, rules?: "2014" | "2024", type?: string, hasActivities?: string[], version?: string,
   /** The base it was saved against (save as overlay): a base changed since is reported */
   base?: { uuid: string, modifiedTime?: number },
   /**
@@ -176,7 +191,7 @@ export function ruleFromOverlay(item: ItemLike): Rule | undefined {
     if (list.length || Object.keys(flags).length) effects.push({ match: { name: effect.name }, entries: list, ...(Object.keys(flags).length ? { flags } : {}) });
   }
   const config = item.getFlag("midi-qol", "configSpec");
-  return { identifier: overlay.identifier, rules: overlay.rules, type: overlay.type ?? item.type,
+  return { identifier: overlay.identifier, rules: overlay.rules, type: overlay.type ?? item.type, ...(overlay.hasActivities?.length ? { hasActivities: overlay.hasActivities } : {}),
     entries: entriesOf((item.flags as Record<string, { entries?: unknown[] } | undefined>)["midi-qol"]?.entries), activities, effects,
     ...(Array.isArray(config) && config.length ? { config: config as ConfigField[] } : {}) };
 }

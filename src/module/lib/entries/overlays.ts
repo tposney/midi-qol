@@ -1,5 +1,5 @@
 import { MODULE_ID } from "../../../midi-qol.js";
-import { automatedBy, byPriority, declareSourcePriority, defaultSourcePriority, registerRule, ruleFor, ruleFromOverlay, ruleSources, RULE_SOURCES_SETTING, sourceOn, sourcePriority, storedSources, type OverlayChange, type OverlayFlag, type SourceChoice } from "./rules.js";
+import { automatedBy, byPriority, declareSourcePriority, defaultSourcePriority, registerRule, ruleFor, ruleFromOverlay, ruleSources, scopeFits, standing, RULE_SOURCES_SETTING, sourceOn, sourcePriority, storedSources, type OverlayChange, type OverlayFlag, type SourceChoice } from "./rules.js";
 import type { Entry } from "./types.js";
 import { invalidateEntryHomes } from "./engine.js";
 import { mergeOverlay } from "./overlayMerge.js";
@@ -100,14 +100,13 @@ export function overlayItemFor(item: Item.Implementation): Item.Implementation |
 }
 
 function overlayFor(item: Item.Implementation): OverlaySource | undefined {
-  const system = item.system as { identifier?: string, source?: { rules?: string } };
-  const list = system.identifier ? overlaysByIdentifier.get(system.identifier) : undefined;
-  const matching = list?.filter(o => {
-    const flag = o.item.getFlag(MODULE_ID, "overlay");
-    return (!flag?.rules || flag.rules === system.source?.rules) && (!flag?.type || flag.type === item.type);
-  });
+  const identifier = (item.system as { identifier?: string }).identifier;
+  const list = identifier ? overlaysByIdentifier.get(identifier) : undefined;
+  const flagOf = (o: OverlaySource) => o.item.getFlag(MODULE_ID, "overlay");
+  const matching = list?.filter(o => scopeFits(flagOf(o), item)) ?? [];
+  const narrowed = (o: OverlaySource) => !!flagOf(o)?.hasActivities?.length;
   // Of the sources that are on for the item; with none, the highest all the same (the overlay it would have)
-  return matching?.filter(o => overlaysApply(item, o.source)).at(-1) ?? matching?.at(-1);
+  return standing(matching.filter(o => overlaysApply(item, o.source)), narrowed) ?? standing(matching, narrowed);
 }
 
 /** How many items in the world the overlay acts on now (actors' items, and unlinked tokens' on any scene) */
@@ -250,12 +249,17 @@ export async function adoptOverlay(item: Item.Implementation): Promise<boolean> 
   return true;
 }
 
-/** On the active GM: an item created on an actor gets its overlay's data part; at ready, the world's actors' items */
+/** On the active GM: an item created on an actor, or with its actor, gets its overlay's data part; at ready, the world's actors' items */
 export function watchOverlayData(): void {
   Hooks.on("deleteItem", item => { const uuid = (item as Item.Implementation).uuid; if (uuid) registeredByUuid.get(uuid)?.(); });
   Hooks.on("createItem", item => {
     if (worldOverlayChanged(item as Item.Implementation)) return;
     if (game.user?.isActiveGM && overlaysByIdentifier.size) void applyOverlayData(item as Item.Implementation).catch(err => console.warn("midi-qol | overlay data", err));
+  });
+  // An actor's own items come with it: no createItem for them
+  Hooks.on("createActor", actor => {
+    if (!game.user?.isActiveGM || !overlaysByIdentifier.size || actor.pack) return;
+    void (async () => { for (const item of actor.items) await applyOverlayData(item); })().catch(err => console.warn("midi-qol | overlay data", err));
   });
   Hooks.on("updateItem", (item, change) => {
     if (worldOverlayChanged(item as Item.Implementation)) return;

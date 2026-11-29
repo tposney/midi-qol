@@ -1,6 +1,7 @@
 import { MODULE_ID } from "../../../midi-qol.js";
 import { optionList, type FieldOption } from "./editorServices.js";
 import { itemOfEffect, ruleFor } from "./rules.js";
+import { creatureKeys } from "../creatureKeys.js";
 import type { FoundEntry } from "./types.js";
 
 /*
@@ -34,18 +35,17 @@ export function configSpec(item: ConfigItem): ConfigField[] {
   return Array.isArray(spec) ? (spec as ConfigField[]).filter(f => f && typeof f.key === "string" && f.key) : [];
 }
 
-/** The creature an item belongs to, as a field's byCreature names it */
-function creatureKey(item: ConfigItem): string | undefined {
-  const actor = item instanceof Item ? item.actor : undefined;
-  if (!actor) return undefined;
-  const cat = actor.getFlag("cat" as never, "identifier" as never) as unknown;
-  return typeof cat === "string" && cat ? cat : actor.name?.slugify({ strict: true });
-}
-
-/** A field's default for the item: its creature's, else the field's */
+/**
+ * A field's default for the item: its creature's, else the field's. byCreature names a creature by its compendium
+ * source, that source's actor id (the same in dnd5e's and the book's packs), or its identifier (CAT's, else its name's slug)
+ */
 export function fieldDefault(field: ConfigField, item: ConfigItem): unknown {
-  const key = field.byCreature ? creatureKey(item) : undefined;
-  return key && field.byCreature && key in field.byCreature ? field.byCreature[key] : field.default;
+  const actor = field.byCreature && item instanceof Item ? item.actor : undefined;
+  const byCreature = field.byCreature;
+  if (!actor || !byCreature) return field.default;
+  const keys = creatureKeys(actor).flatMap(key => key.startsWith("id:") ? [key.slice(3)] : [key, key.split(".").at(-1) ?? ""]);
+  const key = keys.find(k => k && k in byCreature);
+  return key ? byCreature[key] : field.default;
 }
 
 /** The item's settings: each field's value, else its default */

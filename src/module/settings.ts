@@ -107,7 +107,7 @@ export class ConfigSettings {
   autoCompleteWorkflow = true;
   saveDROrder = "DRSaveDr";
   autoTarget: string = "none";
-  defaultOtherActivity: string = "auto";
+  defaultOtherActivity: string = "none";
   averageDamage: string = "none";
   checkTwoHanded: boolean = false;
   collapsibleTargets: boolean = false;
