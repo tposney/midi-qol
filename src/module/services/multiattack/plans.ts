@@ -11,8 +11,8 @@ import { activityRef, bindPlan, parseMultiattack, planRefs, resolvePlan, slug, t
  * M21a: a creature's Multiattack plan (M21 plan, 21a). Looked up in order:
  *   1. the GM's own plan for this creature (world setting multiattackPlans, keyed by the creature's compendium source so
  *      every copy and later import shares it; a creature with no source by its actor uuid);
- *   2. the multiattackPlans service's providers, higher priority first: a module's own, then midi's table
- *      (`midi-qol.official`, official.ts, registered as any other module registers);
+ *   2. the multiattackPlans service's providers, higher priority first: a module's own, then the books' table
+ *      (`midi-qol-content.official`, the content module's);
  *   3. the English text parsed: the item's description, Babele's original, the compendium source item's;
  *   4. a guess from the attacks the text links, for the GM to confirm.
  * A plan naming an attack the creature doesn't have (an edited creature) is passed over for the next source, the reason

@@ -22,7 +22,7 @@ const CSS = "css/";
 const ICON = "icons/";
 const CONFIG = "sample-config/";
 const SOUND = "sounds/";
-// Generated data shipped with the module (data/multiattack: npm run plans:multiattack)
+// Generated data shipped with the module, if any (data/)
 const DATA = "data/";
 
 var PACKAGE = JSON.parse(fs.readFileSync("package.json"));

@@ -35,7 +35,6 @@ import { setupArgon } from "./module/services/turnModel/argon.js";
 import { clickToAttackApi, registerClickToAttackSetting, setupClickToAttack } from "./module/services/clickToAttack/service.js";
 import { defineMultiattackPlansService, multiattackApi, setupMultiattackPlans } from "./module/services/multiattack/plans.js";
 // midi's Multiattack table registers as another module would (in midi-qol.registerServices)
-import "./module/services/multiattack/official.js";
 import { defineMidiMultiattack } from "./module/services/multiattack/run.js";
 import { holdsApi, registerHolds } from "./module/lib/holds.js";
 import { HoldPanel, setupHoldPanel } from "./module/apps/HoldPanel.js";

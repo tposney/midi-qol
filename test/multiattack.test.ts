@@ -151,8 +151,9 @@ describe("multiattack parser: whole corpora", () => {
   const corpusDir = new URL("../local/book-corpus/", import.meta.url);
   const books = existsSync(corpusDir) ? readdirSync(corpusDir).filter(f => f.endsWith(".json")) : [];
   it.skipIf(!books.length)("the local book corpus is present (npm run corpus:books)", () => expect(books.length).toBeGreaterThan(0));
-  // Creatures with a hand plan (tools/multiattack-hand.json) are the books' known errors
-  const hand: Record<string, unknown> = JSON.parse(readFileSync(new URL("../tools/multiattack-hand.json", import.meta.url), "utf8"));
+  // Creatures with a hand plan (the content module's tools/multiattack-hand.json) are the books' known errors
+  const handFile = new URL("../../midi-qol-content/tools/multiattack-hand.json", import.meta.url);
+  const hand: Record<string, unknown> = existsSync(handFile) ? JSON.parse(readFileSync(handFile, "utf8")) : {};
   it.each(books)("every Multiattack in %s reads fully (local corpus)", file => {
     const corpus: { actor: string, uuid?: string, desc: string, items?: { name: string, identifier: string | null }[] }[] = JSON.parse(readFileSync(new URL(file, corpusDir), "utf8"))
       .filter((e: { uuid?: string }) => !e.uuid || !hand[e.uuid]);
@@ -262,17 +263,6 @@ describe("multiattack plans: fitting uses", () => {
     expect(fit(wasp, [["sting", "attack"], ["sting", "attack"], ["sting", "attack"]], { evaluate: () => 2 })).toBeNull();
     const hydra = plan({ options: [{ groups: [{ n: { text: "it has heads" }, refs: ["bite"] }], extra: [] }] });
     expect(fit(hydra, Array(7).fill(["bite"]))?.attacksLeft).toBe(Infinity);
-  });
-});
-
-describe("multiattack plans: midi's table registers as another module would", () => {
-  it("official.ts imports only types and registers in midi-qol.registerServices", () => {
-    const source = readFileSync(new URL("../src/module/services/multiattack/official.ts", import.meta.url), "utf8");
-    const imports = [...source.matchAll(/^\s*import\s[^;]*;/gm)].map(m => m[0]);
-    expect(imports.filter(i => !/^\s*import\s+type\s/.test(i))).toEqual([]);
-    expect(source).not.toMatch(/\bimport\s*\(/);
-    expect(source).not.toMatch(/globalThis\.MidiQOL|game\.modules\.get\(["']midi-qol["']\)/);
-    expect(source).toMatch(/Hooks\.once\("midi-qol\.registerServices"/);
   });
 });
 
