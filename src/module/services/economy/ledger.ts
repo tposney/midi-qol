@@ -177,6 +177,30 @@ export function windowKind(effect: ActiveEffect.Implementation): BudgetKindId | 
 }
 
 /** A kind's budget for an actor (or a token's actor) */
+/**
+ * The window's expiry has come at this turn (its owner's turn start, past the turn it opened on: dnd5e's targetStart,
+ * core's turnStart), though core's effect registry, which removes it on the active GM a moment after the combat update,
+ * hasn't yet: it is closed already, so a spend opens a new one rather than raising a count about to be deleted.
+ */
+function expiryDue(effect: ActiveEffect.Implementation): boolean {
+  const combat = game.combat;
+  const expiry = (effect.duration as { expiry?: string | null } | undefined)?.expiry;
+  if (!combat?.started || !expiry || !expiry.endsWith("Start")) return false;
+  const remaining = (effect.duration as { remaining?: number | null }).remaining;
+  if (typeof remaining === "number" && Number.isFinite(remaining) && remaining > 0) return false;
+  return effect.isExpiryEvent("turnStart", { combat, round: combat.round, turn: combat.turn } as never);
+}
+
+/** Resolves once the effect is gone (or after `ms`): its expiry, already under way, removes it */
+function goneOrTimeout(actor: Actor.Implementation, id: string, ms: number): Promise<void> {
+  if (!actor.effects.has(id)) return Promise.resolve();
+  return new Promise(resolve => {
+    const done = () => { clearTimeout(timer); Hooks.off("deleteActiveEffect", hook); resolve(); };
+    const hook = Hooks.on("deleteActiveEffect", (effect: ActiveEffect.Implementation) => { if (effect.id === id && effect.parent === actor) done(); });
+    const timer = setTimeout(done, ms);
+  });
+}
+
 export function budget(ref: ActorRef, kindId: BudgetKindId): BudgetState {
   const actor = actorOf(ref);
   const kind = KINDS[kindId];
@@ -185,9 +209,10 @@ export function budget(ref: ActorRef, kindId: BudgetKindId): BudgetState {
   // A window that has ended but not gone (core's or DAE's expiry marked it expired, or it was disabled) is closed: its
   // changes no longer apply, and a spend replaces it
   const effect = actor.effects.get(kind.windowId());
-  const window = effect?.active ? effect : undefined;
-  // The action's count is the window's alone (an old world's stored `actions.action` flag is not a count)
-  const used = numberOf(flags[kind.flags.used], 0);
+  const window = effect?.active && !expiryDue(effect) ? effect : undefined;
+  // The action's count is the window's alone (an old world's stored `actions.action` flag is not a count): none once it
+  // has ended, though its changes may apply until it is removed
+  const used = window ? numberOf(flags[kind.flags.used], 0) : 0;
   const max = numberOf(flags[kind.flags.max], kind.defaultMax ?? 1);
   return { used, max, exhausted: used >= max, window, counters: windowCounters(window, kind) };
 }
@@ -247,7 +272,10 @@ export async function spend(ref: ActorRef, kindId: BudgetKindId, options: { coun
     // @ts-expect-error fvtt-types v14 ActiveEffect
     if (now.window) await now.window.update({ "system.changes": changes }, LEDGER_WRITE);
     else {
-      // An ended window still there gives way to the new one
+      // An ended window still there gives way to the new one: one whose expiry has come is being removed by core's
+      // registry (on the active GM): wait for that rather than race it, then remove what is left
+      const ended = actor.effects.get(kind.windowId());
+      if (ended && expiryDue(ended)) await goneOrTimeout(actor, ended.id!, 2000);
       await deleteEffectIfPresent(actor, kind.windowId());
       const data = effect.toObject();
       foundry.utils.setProperty(data, "system.changes", changes);
