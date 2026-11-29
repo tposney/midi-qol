@@ -29,6 +29,7 @@ import { interactionsApi, registerInteractionBasics } from "./module/services/in
 import { locksApi } from "./module/services/interactions/locks.js";
 import { registerWorldTargetKeybinding, setupWorldTargets, worldTargetApi } from "./module/services/interactions/worldTarget.js";
 import { objectsApi, setupObjects } from "./module/services/interactions/objects.js";
+import { drawObjectControls, objectControls, setupObjectControls, useObject } from "./module/services/interactions/controls.js";
 import { setupTurnModel, turnModelApi } from "./module/services/turnModel/model.js";
 import { hudApi, registerHudSetting, setupHuds } from "./module/services/turnModel/hud.js";
 import { registerTurnHudConfig } from "./module/apps/TurnHudConfig.js";
@@ -491,7 +492,7 @@ Object.assign(globalThis.MidiQOL, {
   queueActorEffects,
   tokenForActor,
   // M8: interactions (Hide, Search, Help, Grapple, doors...): register, available, run
-  interactions: { ...interactionsApi, locks: locksApi },
+  interactions: { ...interactionsApi, locks: locksApi, use: (ref: unknown, options?: { ask?: boolean }) => useObject(ref, undefined, options), controls: { draw: drawObjectControls, list: objectControls } },
   targets: { world: worldTargetApi },
   objects: objectsApi,
   hands: handsApi,
@@ -741,6 +742,7 @@ Hooks.once('init', async function () {
   registerDoorInteractions();
   setupWorldTargets();
   setupObjects();
+  setupObjectControls();
   setupTurnModel();
   setupHuds();
   setupArgon();

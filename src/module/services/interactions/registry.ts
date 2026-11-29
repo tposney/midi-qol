@@ -8,6 +8,7 @@ import { meleeReach } from "../economy/reach.js";
 import { tokenFor, combatOfToken } from "../../lib/tokenResolver.js";
 import { seesPoints, type ScenePoint } from "../perception/service.js";
 import { defineService, reportServiceProblem } from "../../api/services.js";
+import { accessOf } from "./record.js";
 
 /*
  * M8a: interactions (proposal section 8; plan ~/Documents/midi-next-M8-plan-2026-11-23.md). A creature acts on the
@@ -283,6 +284,17 @@ export function reachReason(id: string, subject: TokenDocument.Implementation, t
   catch (err) { reportServiceProblem("interactionReach", "active provider", "reason() failed; midi's is used", err); return midiReach.reason(query); }
 }
 
+/** An object's access part; a creature has none (its token's flags don't limit Help or Grapple) */
+const objectAccess = (target: InteractionTarget | undefined, kind: InteractionTargetKind) => target && kind !== "creature" ? accessOf(target) : undefined;
+
+/** The interaction's rule on this object: the object's own range (its access part) over the interaction's */
+function ruleOn(id: string, target: InteractionTarget, kind: InteractionTargetKind): InteractionReachRule {
+  const range = objectAccess(target, kind)?.range;
+  return typeof range === "number" ? { ...reachRule(id), range } : reachRule(id);
+}
+/** An object only the GM may use */
+const gmOnly = (target: InteractionTarget | undefined, kind: InteractionTargetKind) => !game.user?.isGM && !!objectAccess(target, kind)?.gmOnly;
+
 /** Setup: the reach service, its setting, midi's target kinds */
 export function registerInteractionBasics() {
   reachService = defineService<InteractionReachProvider>("interactionReach", { kind: "single",
@@ -307,7 +319,7 @@ function reasonFor(definition: InteractionDefinition, context: InteractionContex
   if (!kinds.includes(context.targetKind)) return label("midi-qol.Interactions.Reason.target", { kind: label(targetKinds.get(kinds[0])?.value.label ?? `midi-qol.Interactions.Target.${kinds[0]}`) });
   const { subject, target } = context;
   if (target) {
-    const reach = reachReason(context.id, subject, target, context.targetKind);
+    const reach = reachReason(context.id, subject, target, context.targetKind, ruleOn(context.id, target, context.targetKind));
     if (reach) return reach;
   }
   for (const [key, count] of Object.entries(costOf(definition, context)) as [BudgetKindId | "object", number][]) {
@@ -332,6 +344,29 @@ function reasonFor(definition: InteractionDefinition, context: InteractionContex
   return undefined;
 }
 
+/** The interactions for this kind of target that apply here (none on an object only the GM may use), before reach and cost */
+function relevantTo(subject: TokenDocument.Implementation, target: InteractionTarget | undefined, kind: InteractionTargetKind, options: Record<string, unknown>) {
+  const out: { definition: InteractionDefinition, context: InteractionContext }[] = [];
+  if (gmOnly(target, kind)) return out;
+  for (const { id, value: definition } of interactions.entries()) {
+    if (![definition.targets].flat().includes(kind)) continue;
+    const context: InteractionContext = { id, subject, target, targetKind: kind, options };
+    try { if (definition.relevant && !definition.relevant(context)) continue; }
+    catch (err) { console.warn(`midi-qol | interaction ${id}: relevant failed`, err); continue; }
+    out.push({ definition, context });
+  }
+  return out;
+}
+
+/** Whether the subject has anything to do with the target at all (wherever it stands) */
+export function hasInteractions(subjectRef: TargetRef, targetRef: TargetRef): boolean {
+  if (!interactionsEnabled()) return false;
+  const subject = tokenFor(subjectRef as TokenDocument.Implementation);
+  if (!subject) return false;
+  const { target, kind } = targetOf(subject, targetRef);
+  return !!target && relevantTo(subject, target, kind, {}).length > 0;
+}
+
 /** What the subject is offered against the target (none: itself): every interaction for that kind of target, with the reason it can't be done now */
 export function availableInteractions(subjectRef: TargetRef, targetRef?: TargetRef, options: Record<string, unknown> = {}): InteractionOffer[] {
   if (!interactionsEnabled()) return [];
@@ -339,11 +374,8 @@ export function availableInteractions(subjectRef: TargetRef, targetRef?: TargetR
   if (!subject) return [];
   const { target, kind } = targetOf(subject, targetRef);
   const offers: InteractionOffer[] = [];
-  for (const { id, value: definition } of interactions.entries()) {
-    if (![definition.targets].flat().includes(kind)) continue;
-    const context: InteractionContext = { id, subject, target, targetKind: kind, options };
-    try { if (definition.relevant && !definition.relevant(context)) continue; }
-    catch (err) { console.warn(`midi-qol | interaction ${id}: relevant failed`, err); continue; }
+  for (const { definition, context } of relevantTo(subject, target, kind, options)) {
+    const id = context.id;
     const reason = reasonFor(definition, context);
     offers.push({ id, label: label(definition.label), icon: definition.icon, img: definition.img, hint: definition.hint ? label(definition.hint) : undefined, ...(reason ? { reason } : {}) });
   }
@@ -361,7 +393,7 @@ export async function runInteraction(id: string, subjectRef: TargetRef, targetRe
   const definition = entry.value;
   const { target, kind } = targetOf(subject, targetRef);
   const context: InteractionContext = { id, subject, target, targetKind: kind, options };
-  const reason = reasonFor(definition, context);
+  const reason = gmOnly(target, kind) ? label("midi-qol.Interactions.Reason.unknown") : reasonFor(definition, context);
   if (reason) return { done: false, reason };
   const activity = definition.activity?.(context);
   if (activity) {
@@ -398,6 +430,7 @@ export const interactionsApi = {
   available: availableInteractions,
   run: runInteraction,
   list: registeredInteractions,
+  has: hasInteractions,
   registerTargetKind,
   targetKind: (subject: TargetRef, ref: TargetRef) => { const token = tokenFor(subject as TokenDocument.Implementation); return token ? targetOf(token, ref).kind : undefined; },
   reach: { rule: reachRule, defaultRule: defaultReachRule, set: setReachRule, reason: reachReason }

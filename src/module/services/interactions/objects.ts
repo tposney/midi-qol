@@ -2,13 +2,14 @@ import { MODULE_ID } from "../../../midi-qol.js";
 import { unTimedExecuteAsGM } from "../../GMAction.js";
 import { configSettings } from "../../settings.js";
 import { lockableFor, lockableOf, updateLockable } from "./locks.js";
-import { isWorldTargetable, worldTarget, type WorldTarget } from "./worldTarget.js";
+import { isWorldTargetable, tileBox, worldTarget, type WorldTarget } from "./worldTarget.js";
+import { partOf, partPath } from "./record.js";
 import { addConfigPart, compactRow, configForm, CONFIG_PARTS, numberInput, statusLine } from "./configSection.js";
 
 /*
  * M9 stage 1b (plan ~/Documents/midi-next-M9-world-interactions-plan-2026-11-29.md, 3e A, decided 2026-11-29): attacking
  * an object. Walls, doors and tiles are impervious unless configured (user, 2026-11-29): an attackable placeable carries
- * an object profile (flags.midi-qol.object: AC, hit points, damage threshold, damage modification, resistances,
+ * an object profile (its record's object part, record.ts: AC, hit points, damage threshold, damage modification, resistances,
  * immunities, vulnerabilities, what happens at 0 HP; the "Attackable object" fields of its config), or a module's
  * default for its kind (MidiQOL.objects.registerDefaults). A use that may target objects (its target affects objects, or any attack with the optional rule)
  * adds the user's world target's stand-in to its targets: a hidden, unlinked NPC token of midi's object actor at the
@@ -51,7 +52,6 @@ export interface ObjectDefaults {
   profile(doc: WorldTarget): ObjectProfile;
 }
 
-const FLAG = "object";
 const STAND_IN = "standInFor";
 const ACTOR_FLAG = "objectActor";
 const OBJECT_IMMUNE = ["poison", "psychic"];
@@ -62,7 +62,7 @@ export function registerObjectDefaults(id: string, definition: ObjectDefaults): 
   return () => { defaults.delete(id); };
 }
 
-const storedProfile = (doc: unknown) => foundry.utils.getProperty(doc as object, `flags.${MODULE_ID}.${FLAG}`) as Partial<ObjectProfile> | undefined;
+const storedProfile = (doc: unknown) => partOf<Partial<ObjectProfile>>(doc, "object");
 /** The fields set (a config saved with empty fields leaves nulls, "" and []: those don't override a default) */
 const setFields = (value: unknown): unknown => {
   if (Array.isArray(value) || value === null || typeof value !== "object") return value;
@@ -163,7 +163,7 @@ function centreOf(doc: WorldTarget, from?: { x: number, y: number }): { x: numbe
     if (from && (from.x - mid.x) * nx + (from.y - mid.y) * ny < 0) { nx = -nx; ny = -ny; }
     return { x: mid.x + nx * 2, y: mid.y + ny * 2, elevation: Number.isFinite(bottom) ? bottom! : 0 };
   }
-  if (doc instanceof TileDocument) return { x: doc.x + doc.width / 2, y: doc.y + doc.height / 2, elevation: doc.elevation ?? 0 };
+  if (doc instanceof TileDocument) { const box = tileBox(doc); return { x: box.x + box.width / 2, y: box.y + box.height / 2, elevation: doc.elevation ?? 0 }; }
   const bounds = (doc as unknown as { bounds?: { x: number, y: number, width: number, height: number } }).bounds;
   const bottom = (doc as unknown as { elevation?: { bottom?: number } }).elevation?.bottom;
   return { x: (bounds?.x ?? 0) + (bounds?.width ?? 0) / 2, y: (bounds?.y ?? 0) + (bounds?.height ?? 0) / 2, elevation: Number.isFinite(bottom) ? bottom! : 0 };
@@ -248,8 +248,8 @@ async function breakObject(doc: WorldTarget, profile: ObjectProfile) {
     const prefix = lockableOf(doc);
     const def = prefix ? lockableFor(prefix) : undefined;
     if (prefix && def) {
-      const opened = def.stateChanges?.(doc, "open") ?? { [`${def.dataPath}.state`]: "open" };
-      await updateLockable(prefix, doc, { ...opened, [`${def.dataPath}.broken`]: true, [`${def.dataPath}.spiked`]: false });
+      const opened = def.stateChanges?.(doc, "open") ?? { [partPath("lock", "state")]: "open" };
+      await updateLockable(prefix, doc, { ...opened, [partPath("lock", "broken")]: true, [partPath("lock", "spiked")]: false });
     }
   }
   Hooks.callAll("midi-qol.objectBroken", doc, profile);
@@ -262,7 +262,7 @@ async function onStandInHp(token: TokenDocument.Implementation) {
   const hp = (token.actor?.system as { attributes?: { hp?: { value?: number } } } | undefined)?.attributes?.hp?.value;
   if (!doc || !profile || typeof hp !== "number" || hp === profile.hp.value) return;
   if (doc.parent && !doc.parent.getEmbeddedCollection(doc.documentName).has(doc.id!)) return;
-  await (doc as unknown as { update(changes: object): Promise<unknown> }).update({ [`flags.${MODULE_ID}.${FLAG}.hp.value`]: Math.max(0, hp) });
+  await (doc as unknown as { update(changes: object): Promise<unknown> }).update({ [partPath("object", "hp.value")]: Math.max(0, hp) });
   if (hp <= 0) {
     await token.delete();
     await breakObject(doc, profile);
@@ -292,7 +292,7 @@ function onRenderObjectConfig(app: { document?: WorldTarget }, html: HTMLElement
   const own = storedProfile(doc) ?? {};
   const fields = foundry.applications.fields;
   const say = (key: string, data?: Record<string, string>) => (data ? game.i18n?.format(`midi-qol.Objects.Field.${key}`, data) : game.i18n?.localize(`midi-qol.Objects.Field.${key}`)) ?? key;
-  const name = (path: string) => `flags.${MODULE_ID}.${FLAG}.${path}`;
+  const name = (path: string) => partPath("object", path);
   const fieldset = document.createElement("fieldset");
   fieldset.dataset.midiObject = "true";
   // A preset (material and size) unless the stored AC/HP are its own (custom)

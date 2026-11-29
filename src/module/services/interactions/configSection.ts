@@ -2,10 +2,10 @@
  * M9 (plan section 11, user 2026-11-29): one "Midi QOL Interactions" section in a placeable's config. A row of
  * toggles at its top (Hidden, Lock, Trap, Breakable...), one per part; a part's fields show only while its toggle is
  * on, and turning it off clears them, so a plain door shows one line. Parts keep their order (hidden 10, lock 20,
- * trap 25, breakable 30) whichever render hook adds its part first; a module's part takes its own order number.
+ * trap 25, breakable 30; access 15) whichever render hook adds its part first; a module's part takes its own order number.
  */
 
-export const CONFIG_PARTS = { search: 10, lock: 20, trap: 25, object: 30 } as const;
+export const CONFIG_PARTS = { search: 10, access: 15, lock: 20, trap: 25, object: 30 } as const;
 
 export interface ConfigPart {
   /** The part's fields (its own fieldset, no legend needed: the toggle names it) */

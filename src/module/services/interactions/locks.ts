@@ -6,15 +6,17 @@ import type { SearchablesContributor } from "./search.js";
 import { checkInput, compactRow, numberInput, statusLine, textInput, type ConfigPart } from "./configSection.js";
 import { TrapWorkflow } from "../../Workflow.js";
 import type { Activity } from "../../../globals.js";
+import { inParts, partOf, partPath } from "./record.js";
 
 /*
  * M9 stage 1 (plan ~/Documents/midi-next-M9-world-interactions-plan-2026-11-29.md, 3d): locks and traps as one model
- * any lockable thing carries. Its data (lockDC: thieves' tools to pick it; forceDC: Athletics to force it, breaking the
- * lock; key: an item's identifier or name; trap: findDC, disarmDC, a save, damage, resets) lives at the holder's
- * `dataPath`; its state (open, closed, locked) is the holder's own (a door's ds) or `<dataPath>.state`. Each holder gets
+ * any lockable thing carries. Its data is two parts of the holder's record (record.ts): lock (lockDC: thieves' tools to
+ * pick it; forceDC: Athletics to force it, breaking the lock; key: an item's identifier or name) and trap (findDC,
+ * disarmDC, its item, resets); its state (open, closed, locked) is the holder's own (a door's ds) or the lock part's
+ * `state`. Each holder gets
  * the same interactions (`<prefix>.open/close/unlock/lock/pick/force/findTrap/disarm`), rolls, messages, config fields
  * and Search contributor (its armed traps). midi's doors are one holder (doors.ts); a module's chest another:
- *   MidiQOL.interactions.locks.register("my-module.chest", { kind: "my-module.chest", dataPath: "flags.my-module.chest",
+ *   MidiQOL.interactions.locks.register("my-module.chest", { kind: "my-module.chest",
  *     holds: doc => ..., all: scene => scene.tiles.filter(...) });
  * Opening an armed holder sets its trap off on the opener; so does failing a disarm by 5 or more.
  */
@@ -41,20 +43,18 @@ type LockText = LockAction | "trapFound" | "trapLabel";
 export interface LockableDefinition {
   /** The interaction target kind it is (registerTargetKind) */
   kind: InteractionTargetKind;
-  /** Where its data is on the document ("flags.midi-qol.door") */
-  dataPath: string;
-  /** The document carrying the data when it isn't the placeable (a chest token's container item: dropped on the map,
+  /** The document carrying the record when it isn't the placeable (a chest token's container item: dropped on the map,
    * the item brings its lock and trap); default the placeable */
   source?(target: InteractionTarget): foundry.abstract.Document.Any | undefined;
   /** Whether this document is one (a door, not a plain wall) */
   holds(doc: unknown): boolean;
   /** Its holders on a scene (Search finds their traps) */
   all(scene: Scene.Implementation): InteractionTarget[];
-  /** Its own state (a door's ds); default `<dataPath>.state`, closed when unset */
+  /** Its own state (a door's ds); default the lock part's `state`, closed when unset */
   state?(target: InteractionTarget): LockState;
-  /** The changes that put it in a state (a door's ds); default `<dataPath>.state` */
+  /** The changes that put it in a state (a door's ds); default the lock part's `state` */
   stateChanges?(target: InteractionTarget, state: LockState): Record<string, unknown>;
-  /** Top-level fields of its state a player's change may set through the GM ("ds"); its data path always may */
+  /** Top-level fields of its state a player's change may set through the GM ("ds"); its lock and trap parts always may */
   stateFields?: string[];
   /** It sets its own trap off when it opens, however it is opened (doors: the door control too) */
   triggersOnOpen?: boolean;
@@ -84,17 +84,22 @@ export function lockableOf(doc: unknown): string | undefined {
 }
 
 const sourceOf = (def: LockableDefinition, target: unknown): unknown => def.source?.(target as InteractionTarget) ?? target;
+/** The holder's lock part, with its trap part as `trap` */
 export function lockData(def: LockableDefinition, target: unknown): LockData {
-  return (foundry.utils.getProperty(sourceOf(def, target) as object, def.dataPath) as LockData | undefined) ?? {};
+  const source = sourceOf(def, target);
+  const trap = partOf<Trap>(source, "trap");
+  return { ...(partOf<LockData>(source, "lock") ?? {}), ...(trap ? { trap } : {}) };
 }
 export function lockState(def: LockableDefinition, target: InteractionTarget): LockState {
   return def.state?.(target) ?? lockData(def, target).state ?? "closed";
 }
 const stateChanges = (def: LockableDefinition, target: InteractionTarget, state: LockState) =>
-  def.stateChanges?.(target, state) ?? { [`${def.dataPath}.state`]: state };
+  def.stateChanges?.(target, state) ?? { [LOCK("state")]: state };
 
 type Updatable = { isOwner: boolean, uuid: string, update(changes: object, options?: object): Promise<unknown> };
-const isData = (def: LockableDefinition, key: string) => key === def.dataPath || key.startsWith(`${def.dataPath}.`);
+const LOCK = (field: string) => partPath("lock", field);
+const TRAP = (field: string) => partPath("trap", field);
+const isData = (key: string) => inParts(key, ["lock", "trap"]);
 
 /** A holder's state or data changed (the data on its source), by the GM when this user can't (GMAction updateLockable allows only those) */
 export async function updateLockable(prefix: string, target: InteractionTarget, changes: Record<string, unknown>, options: Record<string, unknown> = {}) {
@@ -110,8 +115,8 @@ export async function updateLockable(prefix: string, target: InteractionTarget, 
 function applyLockChanges(def: LockableDefinition, target: Updatable, changes: Record<string, unknown>, options: Record<string, unknown>, ownerOnly: boolean): Promise<unknown> | false {
   const source = sourceOf(def, target) as Updatable;
   const fields = def.stateFields ?? [];
-  const own = Object.fromEntries(Object.entries(changes).filter(([key]) => fields.includes(key) || (source === target && isData(def, key))));
-  const data = source === target ? {} : Object.fromEntries(Object.entries(changes).filter(([key]) => isData(def, key)));
+  const own = Object.fromEntries(Object.entries(changes).filter(([key]) => fields.includes(key) || (source === target && isData(key))));
+  const data = source === target ? {} : Object.fromEntries(Object.entries(changes).filter(([key]) => isData(key)));
   const docs = [[target, own], [source, data]].filter(([, c]) => Object.keys(c as object).length) as [Updatable, object][];
   if (ownerOnly && docs.some(([doc]) => !doc.isOwner)) return false;
   return Promise.all(docs.map(([doc, c]) => doc.update(c, options)));
@@ -159,7 +164,7 @@ export async function triggerTrap(prefix: string, target: InteractionTarget, tok
   const trap = def && lockData(def, target).trap;
   if (!def || !trap || trap.disarmed) return;
   await whisperNotes(trap, "notesTriggered", token?.name ?? "");
-  if (!trap.resets) await updateLockable(prefix, target, { [`${def.dataPath}.trap.disarmed`]: true });
+  if (!trap.resets) await updateLockable(prefix, target, { [TRAP("disarmed")]: true });
   if (trap.item && token?.uuid) {
     if (game.user?.isGM) await gmRunTrapItem(trap.item, token.uuid);
     else await unTimedExecuteAsGM("runTrapItem", { itemUuid: trap.item, tokenUuid: token.uuid });
@@ -222,7 +227,7 @@ function trapsContributor(prefix: string, def: LockableDefinition): SearchablesC
 }
 async function markFound(prefix: string, def: LockableDefinition, target: InteractionTarget, finder: TokenDocument.Implementation) {
   const trap = lockData(def, target).trap;
-  await updateLockable(prefix, target, { [`${def.dataPath}.trap.found`]: [...new Set([...(trap?.found ?? []), finder.disposition])] });
+  await updateLockable(prefix, target, { [TRAP("found")]: [...new Set([...(trap?.found ?? []), finder.disposition])] });
   await whisperNotes(trap, "notesFound", finder.name ?? "");
 }
 
@@ -281,7 +286,7 @@ export function registerLockable(prefix: string, def: LockableDefinition): () =>
       const roll = await skill(c, "ath", dc);
       if (!roll) return false;
       if ((roll.total ?? 0) < dc) return;
-      await open(c, { ...(state(c) === "locked" ? { [`${def.dataPath}.broken`]: true } : {}), ...(data(c).spiked ? { [`${def.dataPath}.spiked`]: false } : {}) });
+      await open(c, { ...(state(c) === "locked" ? { [LOCK("broken")]: true } : {}), ...(data(c).spiked ? { [LOCK("spiked")]: false } : {}) });
     } });
   action("findTrap", { cost: { action: 1 },
     relevant: c => armed(c) && !found(c) && num(trap(c)?.findDC) !== undefined,
@@ -304,7 +309,7 @@ export function registerLockable(prefix: string, def: LockableDefinition): () =>
       const roll = await tools(c, dc);
       if (!roll) return false;
       const total = roll.total ?? 0;
-      if (total >= dc) await update(c, { [`${def.dataPath}.trap.disarmed`]: true });
+      if (total >= dc) await update(c, { [TRAP("disarmed")]: true });
       else if (total <= dc - 5) await triggerTrap(prefix, c.target!, c.subject);
     } });
   register("searchables", `${prefix}.traps`, trapsContributor(prefix, def), { label: `${prefix}: traps` });
@@ -322,7 +327,7 @@ export function lockConfigParts(prefix: string, target: unknown): { lock: Config
   if (!def) return undefined;
   const data = lockData(def, target);
   const trap = data.trap ?? {};
-  const name = (path: string) => `${def.dataPath}.${path}`;
+  const name = (path: string) => path.startsWith("trap.") ? TRAP(path.slice(5)) : LOCK(path);
   const label = (key: string, values?: Record<string, string>) => say(lockKey(`Field.${key}`), values);
   const holder = target as InteractionTarget;
   const set = (changes: Record<string, unknown>) => updateLockable(prefix, holder, Object.fromEntries(Object.entries(changes).map(([k, v]) => [name(k), v])));

@@ -59,6 +59,16 @@ export function interactionTarget(subject: TokenDocument.Implementation | undefi
   return [...(game.user?.targets ?? [])].map(t => t.document as TokenDocument.Implementation).find(t => t !== subject);
 }
 
+type Box = { x: number, y: number, width: number, height: number };
+/** A tile's rectangle: its position is its anchor (Foundry 14: the centre unless changed), not its top left corner */
+export function tileBox(tile: TileDocument.Implementation): Box {
+  const bounds = (tile.object as { bounds?: Box } | null)?.bounds;
+  if (bounds) return { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height };
+  const anchor = (tile as unknown as { shape?: { anchorX?: number, anchorY?: number } }).shape ?? tile.texture;
+  return { x: tile.x - tile.width * (anchor?.anchorX ?? 0.5), y: tile.y - tile.height * (anchor?.anchorY ?? 0.5), width: tile.width, height: tile.height };
+}
+const inBox = (point: { x: number, y: number }, box: Box) => point.x >= box.x && point.x <= box.x + box.width && point.y >= box.y && point.y <= box.y + box.height;
+
 /** The world-targetable placeable at a canvas point for this user: a hovered door, the top tile, a region it can see */
 export function placeableAt(point: { x: number, y: number }): WorldTarget | undefined {
   const scene = canvas?.scene;
@@ -67,7 +77,7 @@ export function placeableAt(point: { x: number, y: number }): WorldTarget | unde
   if (hovered && (hovered.door ?? 0) > 0) return hovered;
   const isGM = !!game.user?.isGM;
   const tiles = scene.tiles.contents
-    .filter(t => (isGM || !t.hidden) && point.x >= t.x && point.x <= t.x + t.width && point.y >= t.y && point.y <= t.y + t.height)
+    .filter(t => (isGM || !t.hidden) && inBox(point, tileBox(t as TileDocument.Implementation)))
     .sort((a, b) => (b.elevation - a.elevation) || (b.sort - a.sort));
   if (tiles[0]) return tiles[0] as TileDocument.Implementation;
   const regions = scene.regions.contents.filter(r => {
@@ -83,7 +93,6 @@ export function placeableAt(point: { x: number, y: number }): WorldTarget | unde
 const LAYER_NAME = "midiWorldTargets";
 let layer: PIXI.Container | undefined;
 
-type Box = { x: number, y: number, width: number, height: number };
 function boxOf(doc: WorldTarget): Box | undefined {
   const size = canvas?.grid?.size ?? 100;
   if (doc instanceof WallDocument) {
@@ -91,7 +100,7 @@ function boxOf(doc: WorldTarget): Box | undefined {
     const half = size * 0.3;
     return { x: (x0 + x1) / 2 - half, y: (y0 + y1) / 2 - half, width: half * 2, height: half * 2 };
   }
-  if (doc instanceof TileDocument) return { x: doc.x, y: doc.y, width: doc.width, height: doc.height };
+  if (doc instanceof TileDocument) return tileBox(doc);
   const bounds = (doc as unknown as { bounds?: Box }).bounds;
   return bounds ? { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height } : undefined;
 }

@@ -1,4 +1,3 @@
-import { MODULE_ID } from "../../../midi-qol.js";
 import { tokenFor } from "../../lib/tokenResolver.js";
 import { configSettings } from "../../settings.js";
 import { lockConfigParts, lockData, lockableFor, registerLockable, triggerTrap, type LockData, type LockState } from "./locks.js";
@@ -6,7 +5,7 @@ import { addConfigPart, configForm, CONFIG_PARTS } from "./configSection.js";
 
 /*
  * M8d (4): doors, locks and traps (user, 2026-11-23), with the Doors and object interactions setting. Doors are midi's
- * holder of the shared lock and trap model (locks.ts): the data is a midi flag on the wall (flags.midi-qol.door),
+ * holder of the shared lock and trap model (locks.ts): the data is the wall's record (record.ts: its lock and trap parts),
  * edited in the wall's config; the state is the door's own (ds). Opening the door, however it is opened (an
  * interaction, the door control), sets off an armed trap on the creature that opened it, on the active GM.
  */
@@ -57,7 +56,7 @@ function onPreUpdateWall(wall: WallDocument.Implementation, changes: { ds?: numb
 export function registerDoorInteractions() {
   const door = (key: string) => `midi-qol.Interactions.Door.${key}`;
   registerLockable(DOOR_LOCK, {
-    kind: "door", dataPath: `flags.${MODULE_ID}.door`, holds: isDoor, enabled, triggersOnOpen: true, stateFields: ["ds"],
+    kind: "door", holds: isDoor, enabled, triggersOnOpen: true, stateFields: ["ds"],
     all: scene => scene.walls.contents.filter(isDoor),
     state: wall => DS_STATE((wall as WallDocument.Implementation).ds),
     stateChanges: (_wall, state) => ({ ds: STATE_DS(state) }),
