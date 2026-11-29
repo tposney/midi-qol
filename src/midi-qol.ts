@@ -26,10 +26,6 @@ import { defineDiceRerollService, diceChoices, pickDice, rerollChosen, rerollDic
 import { installAfterUseDialog } from "./module/activities/afterUseDialog.js";
 import { isEphemeralToken, tokenFor, tokenOf } from "./module/lib/tokenResolver.js";
 import { interactionsApi, registerInteractionBasics } from "./module/services/interactions/registry.js";
-import { locksApi } from "./module/services/interactions/locks.js";
-import { registerWorldTargetKeybinding, setupWorldTargets, worldTargetApi } from "./module/services/interactions/worldTarget.js";
-import { objectsApi, setupObjects } from "./module/services/interactions/objects.js";
-import { drawObjectControls, objectControls, setupObjectControls, useObject } from "./module/services/interactions/controls.js";
 import { addConfigPart, checkInput, compactRow, configForm, CONFIG_PARTS, numberInput, statusLine, textInput } from "./module/services/interactions/configSection.js";
 import { _userInitiatedTarget } from "./module/utils.js";
 import { setupTurnModel, turnModelApi } from "./module/services/turnModel/model.js";
@@ -52,7 +48,6 @@ import { setupUserSettings } from "./module/lib/userSettings.js";
 import { setupInteractionsHUD } from "./module/services/interactions/hud.js";
 import { registerDefaultInteractions } from "./module/services/interactions/defaults.js";
 import { registerGrappleInteractions } from "./module/services/interactions/grapple.js";
-import { registerDoorInteractions } from "./module/services/interactions/doors.js";
 import { setupMovementActions, setupMovementEnforcement } from "./module/services/economy/movement.js";
 import { TurnHudConfig as PlayerSettingsView } from "./module/apps/TurnHudConfig.js";
 import { registerCardWaits } from "./module/lib/cardWaits.js";
@@ -492,10 +487,9 @@ export const midiLoadApi = {
   actorEffectsSettled,
   queueActorEffects,
   tokenForActor,
-  // M8: interactions (Hide, Search, Help, Grapple, doors...): register, available, run
-  interactions: { ...interactionsApi, locks: locksApi, use: (ref: unknown, options?: { ask?: boolean }) => useObject(ref, undefined, options), controls: { draw: drawObjectControls, list: objectControls }, config: { form: configForm, row: compactRow, status: statusLine, number: numberInput, text: textInput, check: checkInput, addPart: addConfigPart, parts: CONFIG_PARTS } },
-  targets: { world: worldTargetApi, userInitiated: () => _userInitiatedTarget },
-  objects: objectsApi,
+  // M8: interactions (Hide, Search, Help, Grapple; a module adds doors, locks, objects): register, available, run
+  interactions: { ...interactionsApi, config: { form: configForm, row: compactRow, status: statusLine, number: numberInput, text: textInput, check: checkInput, addPart: addConfigPart, parts: CONFIG_PARTS } },
+  targets: { userInitiated: () => _userInitiatedTarget },
   hands: handsApi,
   // M7: the turn model a HUD reads (economy, movement, things to use with reasons, interactions, pending)
   turnModel: turnModelApi,
@@ -743,10 +737,6 @@ Hooks.once('init', async function () {
   registerInteractionBasics();
   registerDefaultInteractions();
   registerGrappleInteractions();
-  registerDoorInteractions();
-  setupWorldTargets();
-  setupObjects();
-  setupObjectControls();
   setupTurnModel();
   setupHuds();
   setupArgon();
@@ -864,7 +854,6 @@ Hooks.once('init', async function () {
   addDiceTermModifiers();
   globalThis.MidiKeyManager = new MidiKeyManager();
   globalThis.MidiKeyManager.initKeyMappings();
-  registerWorldTargetKeybinding();
   registerHandsKeys();
   Hooks.on("error", (...args) => {
     let [message, err] = args;

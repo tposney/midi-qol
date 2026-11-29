@@ -7,6 +7,7 @@ import type { InteractionTarget } from "./registry.js";
  *   objectTargets (contributors): whether a use may target objects beyond what its target says, and the tokens that
  *     stand in for the objects it targets (added to the use's targets);
  *   interactionTarget (single): what the user's interactions act on when it isn't a token (a door, a tile);
+ *     its provider calls the hook midi-qol.interactionTargetChanged(user) when that changes;
  *   interactionAccess (single): an object's own limits on who may use it and from how far, over each interaction's.
  * A stand-in is a token flagged `flags.midi-qol.standInFor` (its object's uuid): midi's targeting counts it only in an
  * explicit target list or for a use that targets objects, hidden or not (utils isValidTarget, _canSenseModes).

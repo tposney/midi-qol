@@ -1,11 +1,8 @@
 import { defineService, entries, register, reportServiceProblem } from "../../api/services.js";
 import { getSpeaker, isAutoFastForward } from "../../utils.js";
 import { configSettings } from "../../settings.js";
-import { unTimedExecuteAsGM } from "../../GMAction.js";
 import { endHide, hiddenDC, hidingCondition, DEFAULT_DC as HIDE_DC } from "../../lib/hiding.js";
-import { reachReason, targetKindOf, type InteractionContext, type InteractionTarget, type InteractionTargetKind } from "./registry.js";
-import { accessOf, partOf, partPath } from "./record.js";
-import { addConfigPart, checkInput, compactRow, configForm, CONFIG_PARTS, numberInput, statusLine } from "./configSection.js";
+import { reachReason, type InteractionContext, type InteractionTarget, type InteractionTargetKind } from "./registry.js";
 
 /*
  * M9 stage 1 (plan ~/Documents/midi-next-M9-world-interactions-plan-2026-11-29.md, 3c): Search. One check finds what
@@ -124,63 +121,6 @@ const hiddenCreatures: SearchablesContributor = {
     }))
 };
 
-interface SearchFlag { dc?: number, skills?: string[], found?: number[] }
-type Placeable = foundry.abstract.Document.Any & { uuid: string, flags?: Record<string, unknown>, hidden?: boolean, door?: number, name?: string | null, isOwner?: boolean };
-export const searchFlag = (doc: { flags?: Record<string, unknown> }) => partOf<SearchFlag>(doc, "search");
-
-/** The scene's placeables of every kind */
-const PLACEABLE_COLLECTIONS = ["tokens", "tiles", "drawings", "lights", "sounds", "notes", "regions", "walls"] as const;
-
-/** Still hidden from the searcher's side: hidden by the GM, a secret door, or (a kind with no hidden state) not yet found by its side */
-export function stillHidden(doc: Placeable, disposition: number): boolean {
-  if (doc instanceof WallDocument) return doc.door === CONST.WALL_DOOR_TYPES.SECRET;
-  if ("hidden" in doc && typeof doc.hidden === "boolean") return doc.hidden;
-  return !searchFlag(doc)?.found?.includes(disposition);
-}
-
-/** What finding it changes: shown (hidden off), a secret door a door; the finder's side recorded. The GM's client
- * makes it when the finder can't (GMAction revealSearchFind, which allows only these changes) */
-export function revealChanges(doc: Placeable, disposition: number): Record<string, unknown> {
-  const changes: Record<string, unknown> = { [partPath("search", "found")]: [...new Set([...(searchFlag(doc)?.found ?? []), disposition])] };
-  if (doc instanceof WallDocument) { if (doc.door === CONST.WALL_DOOR_TYPES.SECRET) changes.door = CONST.WALL_DOOR_TYPES.DOOR; }
-  else if ("hidden" in doc && doc.hidden === true) changes.hidden = false;
-  return changes;
-}
-
-/**
- * Hidden placeables (user, 2026-11-29: any placeable may be searchable, depending on its DC): any token, tile,
- * drawing, light, sound, note, region or wall that carries a search part in its record (record.ts: `{ dc, skills? }`) and is still
- * hidden from the searcher's side: an item pile or chest the GM hid, a secret door, a trap's region, a clue's note.
- * Found, it is revealed as its kind allows (above) and `midi-qol.searchFound` is called (a module does the rest).
- */
-const hiddenPlaceables: SearchablesContributor = {
-  candidates: searcher => {
-    const scene = searcher.parent;
-    if (!scene) return [];
-    const out: SearchCandidate[] = [];
-    for (const name of PLACEABLE_COLLECTIONS) {
-      const collection = (scene as unknown as Record<string, { contents?: Placeable[] } | undefined>)[name];
-      for (const doc of collection?.contents ?? []) {
-        const flag = searchFlag(doc);
-        if (typeof flag?.dc !== "number" || doc === (searcher as unknown) || !stillHidden(doc, searcher.disposition)) continue;
-        out.push({
-          id: doc.uuid,
-          label: (doc instanceof TokenDocument && doc.name) || game.i18n?.localize(doc instanceof WallDocument ? "midi-qol.Interactions.Search.secretDoor" : "midi-qol.Interactions.Search.something") || "something",
-          dc: flag.dc, skills: flag.skills?.length ? flag.skills : ["prc"],
-          target: doc as unknown as InteractionTarget, kind: targetKindOf(searcher, doc),
-          found: async (finder: TokenDocument.Implementation, total: number) => {
-            const changes = revealChanges(doc, finder.disposition);
-            if (doc.isOwner) await (doc as unknown as { update(changes: object): Promise<unknown> }).update(changes);
-            else await unTimedExecuteAsGM("revealSearchFind", { uuid: doc.uuid, disposition: finder.disposition });
-            Hooks.callAll("midi-qol.searchFound", doc, finder, total);
-          }
-        });
-      }
-    }
-    return out;
-  }
-};
-
 /** The hiding enemies a Search's total finds and misses, within Search's reach (the CAT Search macro) */
 export function searchHidden(searcher: TokenDocument.Implementation, total: number): { found: TokenDocument.Implementation[], missed: TokenDocument.Implementation[] } {
   const inReach = hiddenCreatures.candidates(searcher).filter(c => !reachReason(SEARCH_ID, searcher, c.target!, c.kind!));
@@ -188,45 +128,6 @@ export function searchHidden(searcher: TokenDocument.Implementation, total: numb
   return { found: tokens(inReach.filter(c => total >= c.dc)), missed: tokens(inReach.filter(c => total < c.dc)) };
 }
 
-/** A placeable's find DC and skills in its config (midi's Interactions section, the Hidden part), for the GM */
-function onRenderPlaceableConfig(app: { document?: Placeable }, html: HTMLElement) {
-  const doc = app.document;
-  if (!doc || !game.user?.isGM || configSettings.interactions === false || html.querySelector("[data-midi-search]")) return;
-  const form = configForm(html);
-  if (!form) return;
-  const flag = searchFlag(doc) ?? {};
-  const fieldset = document.createElement("fieldset");
-  fieldset.dataset.midiSearch = "true";
-  const skills = foundry.applications.fields.createMultiSelectInput({ name: partPath("search", "skills"), value: flag.skills ?? [],
-    options: SEARCH_SKILLS.map(skill => ({ value: skill, label: skillLabel(skill) })) });
-  fieldset.append(compactRow(say("Search.Field.dc"), numberInput(partPath("search", "dc"), flag.dc)),
-    foundry.applications.fields.createFormGroup({ label: say("Search.Field.skills"), hint: say("Search.Field.skillsHint"), input: skills }));
-  const found = flag.found ?? [];
-  if (found.length) fieldset.append(statusLine(say("Search.Field.foundBy", { sides: found.map(dispositionLabel).join(", ") })));
-  addConfigPart(form, CONFIG_PARTS.search, { fieldset, label: say("Search.Field.toggle"), hint: say("Search.Field.dcHint"), on: typeof flag.dc === "number" });
-  // A creature's token has no access part (registry.ts)
-  if (!(doc instanceof TokenDocument)) accessPart(form, doc);
-}
-
-/** Who may use it and from how far (the record's access part), beside Hidden */
-function accessPart(form: HTMLElement, doc: Placeable) {
-  const access = accessOf(doc) ?? {};
-  const fieldset = document.createElement("fieldset");
-  fieldset.dataset.midiAccess = "true";
-  const core = (key: string) => game.i18n?.localize(key) ?? key;
-  fieldset.append(compactRow(say("Access.toggle"), [core("SCENE.AccessibilityGM"), checkInput(partPath("access", "gmOnly"), access.gmOnly)],
-    [`${core("TOKEN.DetectionRange")} (${core("DND5E.DistFtAbbr")})`, numberInput(partPath("access", "range"), access.range)]));
-  addConfigPart(form, CONFIG_PARTS.access, { fieldset, label: say("Access.toggle"), hint: say("Access.hint"), on: !!access.gmOnly || typeof access.range === "number" });
-}
-
-const dispositionLabel = (disposition: number) => {
-  const key = Object.entries(CONST.TOKEN_DISPOSITIONS).find(([, value]) => value === disposition)?.[0];
-  return key ? game.i18n?.localize(`TOKEN.DISPOSITION.${key}`) ?? key : String(disposition);
-};
-
 export function registerSearchContributors() {
   register("searchables", "midi-qol.hiddenCreatures", hiddenCreatures, { label: "Midi-QOL: hiding creatures" });
-  register("interactionAccess", "midi-qol.record", { access: target => accessOf(target) }, { label: "Midi-QOL: the object's access part" });
-  register("searchables", "midi-qol.hiddenPlaceables", hiddenPlaceables, { label: "Midi-QOL: hidden placeables with a find DC" });
-  Hooks.on("renderPlaceableConfig", (app, html) => onRenderPlaceableConfig(app as never, html as HTMLElement));
 }

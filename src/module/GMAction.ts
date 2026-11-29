@@ -23,9 +23,6 @@ import { actorEmbeddedByPath, repointCopiedDependentsSource } from "./lib/MidiDe
 import { queueUndoData, startUndoWorkflow, _removeMostRecentWorkflow, _undoMostRecentWorkflow, _undoLastUseOf, undoTillWorkflow, _queueUndoDataDirect, addUndoChatCards } from "./undo.js";
 import { TroubleShooter } from "./apps/TroubleShooter.js";
 import { DamageApplicationOptions, DamageDescription, DamageListEntry, DamageModDisplay, MonksTokenBarRequest, MoveTokenOptions, RollDialogConfig, RollMessageConfig, RollProcessConfig, SaveDetails, TeleportTokenDestination } from "../globals.js";
-import { revealChanges, searchFlag } from "./services/interactions/search.js";
-import { gmRunTrapItem, gmUpdateLockable } from "./services/interactions/locks.js";
-import { gmObjectStandIn } from "./services/interactions/objects.js";
 
 export let socketlibSocket: any = undefined;
 let traitList = { di: "", dr: "", dv: "", dm: "", da: "" };
@@ -88,10 +85,6 @@ export let setupSocket = () => {
   registerSocketAndQuery("moveToken", _moveToken);
   registerSocketAndQuery("moveTokenAwayFromPoint", _moveTokenAwayFromPoint);
   registerSocketAndQuery("moveTokensTogether", _moveTokensTogether);
-  registerSocketAndQuery("updateLockable", _updateLockable);
-  registerSocketAndQuery("runTrapItem", (data: { itemUuid: string, tokenUuid: string }) => gmRunTrapItem(data.itemUuid, data.tokenUuid));
-  registerSocketAndQuery("objectStandIn", (data: { uuid: string, from?: { x: number, y: number } }) => gmObjectStandIn(data.uuid, data.from));
-  registerSocketAndQuery("revealSearchFind", _revealSearchFind);
   registerSocketAndQuery("applyDamageToActor", _applyDamageToActor);
   registerSocketAndQuery("teleportToken", _teleportToken);
   registerSocketAndQuery("queueUndoData", queueUndoData);
@@ -2497,21 +2490,6 @@ async function _moveToken(data: { tokenUuid: string, newCenter: { x: number, y: 
   return tokenDocument.move(waypoint, moveOptions);
 }
 
-
-/** A door's state or midi data changed for a player (locking, unlocking, its trap: interactions/doors.ts) */
-/** A lock's state or data changed by a user who can't (interactions/locks.ts): only that holder's state fields and data */
-async function _updateLockable(data: { prefix: string, uuid: string, changes: Record<string, unknown>, options?: Record<string, unknown> }): Promise<void> {
-  const doc = fromUuidSync(data.uuid);
-  if (!doc || !((doc as { parent?: unknown }).parent instanceof Scene)) return;
-  await gmUpdateLockable(data.prefix, doc, data.changes ?? {}, data.options ?? {});
-}
-
-/** A Search found a hidden placeable (interactions/search.ts): only one carrying a find DC, and only the reveal's changes */
-async function _revealSearchFind(data: { uuid: string, disposition: number }): Promise<void> {
-  const doc = fromUuidSync(data.uuid) as (foundry.abstract.Document.Any & { flags?: Record<string, unknown>, update(changes: object): Promise<unknown> }) | null;
-  if (!doc || !(doc.parent instanceof Scene) || typeof searchFlag(doc)?.dc !== "number" || typeof data.disposition !== "number") return;
-  await doc.update(revealChanges(doc as never, data.disposition));
-}
 
 /** dnd5e's applyDamage on an actor the asking user can't change (a door trap) */
 async function _applyDamageToActor(data: { actorUuid: string, damages: { value: number, type: string }[] }): Promise<void> {

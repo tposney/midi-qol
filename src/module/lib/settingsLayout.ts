@@ -74,7 +74,7 @@ export const SETTINGS_SECTIONS: readonly SettingSectionLayout[] = [
   { tab: "interactions", id: "interactions", label: "midi-qol.Config.Box.interactions", rows: ["interactions", { key: "grappleProvider", shownWhen: "interactions" }] },
   { tab: "interactions", id: "interactionReach", label: "midi-qol.Config.Box.interactionReach", shownWhen: "interactions", rows: [{ part: "interactionReach" }] },
   { tab: "interactions", id: "clickToAttack", label: "midi-qol.ClickToAttack.Name", rows: ["clickToAttack"] },
-  { tab: "interactions", id: "objects", label: "midi-qol.Config.Box.objects", rows: ["objectInteractions", "optionalRules.attackObjects"] },
+  { tab: "interactions", id: "objects", label: "midi-qol.Config.Box.objects", rows: ["objectInteractions"] },
   { tab: "interactions", id: "overlap", label: "midi-qol.Config.Section.overlap", rows: [{ setting: "stackPicker" }, { setting: "insideGhost" }] },
   { tab: "chat", id: "cards", label: "midi-qol.Config.Section.cards", rows: ["showItemDetails", "displayProperties", "mergeCardCondensed", "mergeCardMulti", "collapsibleTargets", "coloredBorders", "showFastForward", "rollAlternate", "optionalRules.displayBonusRolls", "addSheetButtons"] },
   { tab: "chat", id: "names", label: "midi-qol.Config.Section.names", rows: ["useTokenNames", "hideNPCNames", "usePlayerPortrait"] },

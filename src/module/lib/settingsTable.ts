@@ -159,7 +159,6 @@ export const MIDI_SETTINGS: Record<string, MidiSettingEntry> = {
   "optionalRules.incapacitated": { group: "rules", label: "midi-qol.Incapacitated.Name", control: "select", choices: "IncapacitatedOptions" },
   "optionalRules.raging": { group: "rules", label: "midi-qol.Raging.Name", hint: "midi-qol.Raging.Hint", choices: "IncapacitatedOptions" },
   "optionalRules.invisAdvantage": { group: "rules", label: "midi-qol.InvisAdvantage.Name", hint: "midi-qol.RAW2014Invisible.Hint", choices: "InvisAdvantageOptions", part: "optionalRules_invisAdvantage" },
-  "optionalRules.attackObjects": { group: "interactions", label: "midi-qol.AttackObjects.Name", hint: "midi-qol.AttackObjects.Hint", control: "checkbox" },
   "optionalRules.invisVision": { group: "rules", label: "midi-qol.InvisVision.Name", hint: "midi-qol.InvisVision.Hint", control: "checkbox" },
   "optionalRules.maxDRValue": { group: "rules", label: "midi-qol.MaxDRValue.Name", control: "checkbox" },
   "optionalRules.nearbyAllyRanged": { group: "rules", label: "midi-qol.NearbyAllyRanged.Name", hint: "midi-qol.NearbyAllyRanged.Hint", control: "number", step: "0.1" },

@@ -246,7 +246,7 @@ export function setupTurnModel() {
   Hooks.on("updateCombat", () => invalidateAll());
   Hooks.on("deleteCombat", () => invalidateAll());
   Hooks.on("targetToken", () => invalidateAll());
-  Hooks.on("midi-qol.worldTargetChanged", () => invalidateAll());
+  Hooks.on("midi-qol.interactionTargetChanged", () => invalidateAll());
 }
 
 export const turnModelApi = { get: getTurnModel, peek: peekTurnModel, build: buildTurnModel };

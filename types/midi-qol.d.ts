@@ -1,7 +1,6 @@
 import { diceControlHTML, wireDicePickers } from "./module/lib/dicePicker.js";
 import { diceChoices, pickDice, rerollChosen, rerollDice, suggestLowChoices } from "./module/services/diceReroll/service.js";
 import { isEphemeralToken, tokenFor, tokenOf } from "./module/lib/tokenResolver.js";
-import { drawObjectControls } from "./module/services/interactions/controls.js";
 import { addConfigPart, compactRow, statusLine } from "./module/services/interactions/configSection.js";
 import "./module/services/multiattack/official.js";
 import { offerRelease, readierOf, whoMatches } from "./module/lib/deferredTriggers.js";
@@ -495,31 +494,6 @@ export declare const midiLoadApi: {
     queueActorEffects: typeof queueActorEffects;
     tokenForActor: typeof tokenForActor;
     interactions: {
-        locks: {
-            register: typeof import("./module/services/interactions/locks.js").registerLockable;
-            rules: {
-                oneAttempt: boolean;
-            };
-            clearTried: (prefix: string, target: import("./module/services/interactions/registry.js").InteractionTarget, actions?: readonly import("./module/services/interactions/locks.js").TriedAction[]) => Promise<void>;
-            data: (prefix: string, target: unknown) => import("./module/services/interactions/locks.js").LockData | undefined;
-            state: (prefix: string, target: import("./module/services/interactions/registry.js").InteractionTarget) => import("./module/services/interactions/locks.js").LockState | undefined;
-            update: typeof import("./module/services/interactions/locks.js").updateLockable;
-            trigger: typeof import("./module/services/interactions/locks.js").triggerTrap;
-            configParts: typeof import("./module/services/interactions/locks.js").lockConfigParts;
-        };
-        use: (ref: unknown, options?: {
-            ask?: boolean;
-        }) => Promise<import("./module/services/interactions/registry.js").InteractionResult | undefined>;
-        controls: {
-            draw: typeof drawObjectControls;
-            list: () => (import("pixi.js").Container<import("pixi.js").DisplayObject> & {
-                midiTarget: import("./module/services/interactions/registry.js").InteractionTarget;
-                midiCentre: {
-                    x: number;
-                    y: number;
-                };
-            })[];
-        };
         config: {
             form: (html: HTMLElement) => HTMLElement | null;
             row: typeof compactRow;
@@ -536,39 +510,23 @@ export declare const midiLoadApi: {
                 readonly object: 30;
             };
         };
-        register: typeof import("./module/services/interactions/registry.js").registerInteraction;
-        unregister: typeof import("./module/services/interactions/registry.js").unregisterInteraction;
-        available: typeof import("./module/services/interactions/registry.js").availableInteractions;
-        run: typeof import("./module/services/interactions/registry.js").runInteraction;
-        list: typeof import("./module/services/interactions/registry.js").registeredInteractions;
-        has: typeof import("./module/services/interactions/registry.js").hasInteractions;
-        registerTargetKind: typeof import("./module/services/interactions/registry.js").registerTargetKind;
-        targetKind: (subject: Token | PlaceableObject.Any | import("./module/services/interactions/registry.js").InteractionTarget | null | undefined, ref: Token | PlaceableObject.Any | import("./module/services/interactions/registry.js").InteractionTarget | null | undefined) => import("./module/services/interactions/registry.js").InteractionTargetKind | undefined;
+        register: typeof import("./module/api/public.js").registerInteraction;
+        unregister: typeof import("./module/api/public.js").unregisterInteraction;
+        available: typeof import("./module/api/public.js").availableInteractions;
+        run: typeof import("./module/api/public.js").runInteraction;
+        list: typeof import("./module/api/public.js").registeredInteractions;
+        has: typeof import("./module/api/public.js").hasInteractions;
+        registerTargetKind: typeof import("./module/api/public.js").registerTargetKind;
+        targetKind: (subject: Token | PlaceableObject.Any | import("./module/api/public.js").InteractionTarget | null | undefined, ref: Token | PlaceableObject.Any | import("./module/api/public.js").InteractionTarget | null | undefined) => import("./module/api/public.js").InteractionTargetKind | undefined;
         reach: {
-            rule: typeof import("./module/services/interactions/registry.js").reachRule;
-            defaultRule: typeof import("./module/services/interactions/registry.js").defaultReachRule;
-            set: typeof import("./module/services/interactions/registry.js").setReachRule;
-            reason: typeof import("./module/services/interactions/registry.js").reachReason;
+            rule: typeof import("./module/api/public.js").reachRule;
+            defaultRule: typeof import("./module/api/public.js").defaultReachRule;
+            set: typeof import("./module/api/public.js").setReachRule;
+            reason: typeof import("./module/api/public.js").reachReason;
         };
     };
     targets: {
-        world: {
-            get: typeof import("./module/services/interactions/worldTarget.js").worldTarget;
-            set: typeof import("./module/services/interactions/worldTarget.js").setWorldTarget;
-            clear: typeof import("./module/services/interactions/worldTarget.js").clearWorldTarget;
-            toggle: typeof import("./module/services/interactions/worldTarget.js").toggleWorldTarget;
-            at: typeof import("./module/services/interactions/worldTarget.js").placeableAt;
-            draw: typeof import("./module/services/interactions/worldTarget.js").drawWorldTargets;
-            interactionTarget: typeof import("./module/services/interactions/objectSurface.js").interactionTarget;
-        };
         userInitiated: () => boolean;
-    };
-    objects: {
-        profile: typeof import("./module/services/interactions/objects.js").objectProfile;
-        registerDefaults: typeof import("./module/services/interactions/objects.js").registerObjectDefaults;
-        isStandIn: (token: unknown) => boolean;
-        standInObject: (token: TokenDocument.Implementation) => import("./module/services/interactions/worldTarget.js").WorldTarget | undefined;
-        targetsObjects: typeof import("./module/services/interactions/objectSurface.js").useTargetsObjects;
     };
     hands: {
         get: typeof import("./module/services/hands.js").handsOf;

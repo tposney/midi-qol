@@ -218,7 +218,6 @@ export declare class ConfigSettings {
         raging: string;
         invisAdvantage: string;
         invisVision: boolean;
-        attackObjects: boolean;
         maxDRValue: boolean;
         nearbyAllyRanged: number;
         nearbyFoe: number;
@@ -449,7 +448,6 @@ export declare function collectSettingData(): {
             raging: string;
             invisAdvantage: string;
             invisVision: boolean;
-            attackObjects: boolean;
             maxDRValue: boolean;
             nearbyAllyRanged: number;
             nearbyFoe: number;

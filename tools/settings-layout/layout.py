@@ -56,7 +56,7 @@ layout=[
  ("interactions","interactions","midi-qol.Config.Box.interactions",["interactions",{"key":"grappleProvider","shownWhen":"interactions"}],{}),
  ("interactions","interactionReach","midi-qol.Config.Box.interactionReach",[{"part":"interactionReach"}],{"shownWhen":"interactions"}),
  ("interactions","clickToAttack","midi-qol.ClickToAttack.Name",["clickToAttack"],{}),
- ("interactions","objects","midi-qol.Config.Box.objects",["objectInteractions",O+"attackObjects"],{}),
+ ("interactions","objects","midi-qol.Config.Box.objects",["objectInteractions"],{}),
  ("interactions","overlap",L+"overlap",[{"setting":"stackPicker"},{"setting":"insideGhost"}],{}),
  ("chat","cards",L+"cards",["showItemDetails","displayProperties","mergeCardCondensed","mergeCardMulti","collapsibleTargets","coloredBorders","showFastForward","rollAlternate",O+"displayBonusRolls","addSheetButtons"],{}),
  ("chat","names",L+"names",["useTokenNames","hideNPCNames","usePlayerPortrait"],{}),
