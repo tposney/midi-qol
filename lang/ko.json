@@ -116,8 +116,6 @@
     "midi-qol.Hint": "Midi-qol에 대한 다양한 작업 설정 구성. 많으니 주의.",
     "midi-qol.CriticalSound.Name": "치명타",
     "midi-qol.FumbleSound.Name": "펌블",
-    "midi-qol.AutoFastForwardAbilityRolls.Name": "빠른 다음 능력치 굴림",
-    "midi-qol.AutoFastForwardAbilityRolls.Hint": "클릭시 능력 판정/내성 굴림을 자동 빨리감기 굴림으로 사용한다",
     "midi-qol.UseCustomSounds.Name": "midi-qol 사용자 지정 사운드 활성화",
     "midi-qol.UseCustomSounds.Hint": "설정될 경우 하단 사운드와 시스템 사운드가 덮어씌워진다.",
     "midi-qol.DebugOptions": {

@@ -242,8 +242,6 @@
   "midi-qol.Dnd5eRollMode.Effect": "{name} (dnd5e roll mode)",
   "midi-qol.WorkflowOptions": "Workflow Options",
   "midi-qol.ActivityUse": "Activity Use",
-  "midi-qol.AutoFastForwardAbilityRolls.Name": "Fast Forward Ability Rolls",
-  "midi-qol.AutoFastForwardAbilityRolls.Hint": "Clicking on an ability to start a check/save or a skill roll will auto fast forward",
   "midi-qol.UseCustomSounds.Name": "Enable midi-qol custom sounds",
   "midi-qol.UseCustomSounds.Hint": "If set will override system sounds. Configure sounds from the 'Configure Midi Custom Sounds' Application",
   "midi-qol.DebugOptions": {

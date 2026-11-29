@@ -349,10 +349,6 @@ export function parseActivityRef(ref: PlanRef): { item: string, activity: string
   const m = ref.match(ACTIVITY_REF);
   return m ? { item: m[1], activity: m[2] } : undefined;
 }
-/** An activity reference made an item reference again (a plan adopted from another creature, whose ids differ) */
-export function unbindRef(ref: PlanRef): PlanRef {
-  return parseActivityRef(ref)?.item ?? ref;
-}
 
 /** An activity that can be one of a Multiattack's uses: it takes an action (dnd5e's default when none is stored) and isn't automation-only */
 export const usable = (activity: PlanActivity) => (activity.activation ?? "action") === "action" && !activity.automationOnly;
@@ -411,21 +407,6 @@ export function bindPlan(plan: MultiattackPlan, items: PlanItem[], spell?: PlanS
 export function planRefs(plan: MultiattackPlan): PlanRef[] {
   return [...plan.options.flatMap(o => [...o.groups.flatMap(g => g.refs), ...o.extra.flatMap(e => e.refs), ...(o.limits ?? []).flatMap(l => l.refs)]),
     ...plan.replace.flatMap(r => [...r.refs, ...(r.of ?? [])])];
-}
-
-/** The plan with every reference changed by `change` (duplicates in a list dropped) */
-export function mapRefs(plan: MultiattackPlan, change: (ref: PlanRef) => PlanRef): MultiattackPlan {
-  const list = (refs: PlanRef[]) => [...new Set(refs.map(change))];
-  return {
-    ...plan,
-    options: plan.options.map(o => ({
-      ...o,
-      groups: o.groups.map(g => ({ ...g, refs: list(g.refs) })),
-      extra: o.extra.map(e => ({ ...e, refs: list(e.refs) })),
-      ...(o.limits ? { limits: o.limits.map(l => ({ ...l, refs: list(l.refs) })) } : {})
-    })),
-    replace: plan.replace.map(r => ({ ...r, refs: list(r.refs), ...(r.of ? { of: list(r.of) } : {}) }))
-  };
 }
 
 export function resolvePlan(parsed: ParsedPlan, sources: PlanSources): MultiattackPlan {

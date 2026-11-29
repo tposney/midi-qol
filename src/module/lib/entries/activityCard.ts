@@ -254,8 +254,6 @@ function effects(data: ActivityData, t: CardText, filter: (onSave: boolean) => b
   return (data.effects ?? []).filter(e => filter(!!e.onSave)).map(e => ({ kind: "effect" as const, field: `effect.${e._id}`, text: t.effectName(e._id) }));
 }
 
-const RULE_TRIGGERS = ["entry", "exit", "turnStart", "turnEnd"];
-
 /** The area's rules, grouped by what they do: "an enemy that enters it or ends its turn in it: uses Spirit Guardians Save" */
 export function cardRegion(data: ActivityData, t: CardText): CardRegion | undefined {
   const view = areaView(data, t);

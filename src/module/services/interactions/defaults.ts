@@ -3,7 +3,7 @@ import { unTimedExecuteAsGM } from "../../GMAction.js";
 import { markHidden, DEFAULT_DC as HIDE_DC } from "../../lib/hiding.js";
 import { defineSearchablesService, registerSearchContributors, runSearch, SEARCH_ID } from "./search.js";
 import { stanchDC } from "../../lib/stanch.js";
-import { applyStatusCondition, getSpeaker } from "../../utils.js";
+import { applyStatusCondition } from "../../utils.js";
 import { registerInteraction, type InteractionContext } from "./registry.js";
 
 /*
@@ -20,10 +20,6 @@ async function rollSkill(context: InteractionContext, actor: Actor.Implementatio
   const roller = actor as unknown as { rollSkill(config: object, dialog?: object): Promise<SkillRoll[] | null> };
   const rolls = await roller.rollSkill({ skill, ...(target ? { target } : {}) });
   return rolls?.[0];
-}
-
-async function whisperGM(actor: Actor.Implementation, content: string) {
-  await ChatMessage.create({ speaker: getSpeaker(actor), content, whisper: game.users!.filter(u => u.isGM).map(u => u.id) });
 }
 
 async function createEffectOn(actor: Actor.Implementation, data: object) {

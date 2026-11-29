@@ -5,7 +5,7 @@ import { setSetting, unmetSettingNeeds } from "../services/settingNeeds/service.
 import { chooseJsonFile } from "../lib/fileDialogs.js";
 import { i18n, i18nFormat, systemConcentrationId } from "../../midi-qol.js";
 import { ModuleReviewDialog } from "./ModuleReviewDialog.js";
-import { autoApplyDamageOptions, autoCEEffectsOptions, autoCheckHitOptions, autoCheckSavesOptions, autoEffectsOptions, autoTargetOptions, CheckedAuthorsList, checkedModuleList, checkMechanic, collectModuleData, collectSettingData, configSettings, coverCalculationOptions, exportSettingsToJSON, fetchParams, importSettingsFromJSON, rangeTargetOptions, safeGetGameSetting } from "../settings.js";
+import { autoApplyDamageOptions, autoCEEffectsOptions, autoCheckHitOptions, autoCheckSavesOptions, autoEffectsOptions, autoTargetOptions, CheckedAuthorsList, checkedModuleList, checkMechanic, collectModuleData, collectSettingData, configSettings, coverCalculationOptions, exportSettingsToJSON, importSettingsFromJSON, rangeTargetOptions, safeGetGameSetting } from "../settings.js";
 import { USEFUL_MODULE_VERSIONS, getModuleVersion, installedModules } from "../setupModules.js";
 import { featureOverlapProblems } from "../featureOverlaps.js";
 import { fillAllRulesText, itemsLackingRulesText } from "../lib/rulesText.js";
@@ -51,12 +51,6 @@ export class TroubleShooter extends HandlebarsApplicationMixin(ApplicationV2) {
     return this;
   }
 
-  // async render(options?) {
-  //   await super.render(options);
-  //   if (options.tab) this._tabs[0].activate(options.tab);
-  //   return this;
-  // }
-
   static override DEFAULT_OPTIONS: foundry.applications.api.ApplicationV2.DefaultOptions = {
     id: "midi-trouble-shooter",
     classes: ["midi-trouble-shooter"],
@@ -93,21 +87,6 @@ export class TroubleShooter extends HandlebarsApplicationMixin(ApplicationV2) {
     modules: {template: "modules/midi-qol/templates/apps/TroubleShooter/modules.hbs"},
     footer: {template: "templates/generic/form-footer.hbs"}
   }
-
-  // V13 version:
-  // static TABS = {
-  //   sheet: {
-  //     tabs: [
-  //       {id: "summary"},
-  //       {id: "common"},
-  //       {id: "problems"},
-  //       {id: "errors"},
-  //       {id: "modules"}
-  //     ],
-  //     initial: "summary",
-  //     labelPrefix: "midi-qol.TroubleShooter.Tabs"
-  //   }
-  // }
 
   // V12 version:
   tabGroups = {
@@ -182,7 +161,6 @@ export class TroubleShooter extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   async _onSubmit(...args): Promise<any> {
-    // error("On Submit", event, options.updateData, options.preventClose, options.preventRender);
     return {};
   }
 
@@ -494,7 +472,6 @@ export class TroubleShooter extends HandlebarsApplicationMixin(ApplicationV2) {
     data.summary.midiSettings["Roll Seperate Attacks per Target"] = `${configSettings.attackPerTarget}`;
     data.summary.midiSettings["Auto Check Saves"] = optLabel(autoCheckSavesOptions[configSettings.autoCheckSaves]);
     data.summary.midiSettings["Auto Apply Damage to Target"] = optLabel(autoApplyDamageOptions[configSettings.autoApplyDamage]);
-    // data.summary.midiSettings["Enable Concentration Automation"] = configSettings.concentrationAutomation;
     data.summary.midiSettings["Expire 1Hit/1Attack/1Action on roll"] = `${checkMechanic("actionSpecialDurationImmediate")}`;
     data.summary.midiSettings["Inapacitated Actors can't Take Actions"] = `${checkMechanic("incapacitated")}`;
     data.summary.midiSettings["Calculate Cover"] = optLabel(coverCalculationOptions[configSettings.optionalRules.coverCalculation]);
@@ -526,16 +503,6 @@ export class TroubleShooter extends HandlebarsApplicationMixin(ApplicationV2) {
     Object.keys(tempModules)
       .sort((m1, m2) => m1 < m2 ? -1 : m1 > m2 ? 1 : 0)
       .forEach(key => { data.summary.knownModules[key] = tempModules[key] });
-    /*
-    checkedModuleList.forEach(moduleId => {
-      const moduleData = game.modules.get(moduleId);
-      if (moduleData)
-        //@ts-expect-error .version
-        foundry.utils.setProperty(data.summary.knownModules, moduleId, { title: moduleData.title, active: moduleData?.active, installed: true, moduleVersion: moduleData?.version, foundryVersion: moduleData.compatibility?.verified });
-      else
-        foundry.utils.setProperty(data.summary.knownModules, moduleId, { title: "Not installed", active: false, installed: false, moduleVersion: ``, foundryVersion: `` });
-    });
-    */
 
     data.modules = collectModuleData();
 
@@ -639,7 +606,6 @@ export class TroubleShooter extends HandlebarsApplicationMixin(ApplicationV2) {
           break;
         case "warpgate":
           foundry.utils.setProperty(data.modules[moduleId], "settings", TroubleShooter.getDetailedSettings(moduleId));
-          // if (game.modules.get("warpgate")?.active) TroubleShooter.checkWarpgateUserPermissions(data);
           break;
         case "wjmaia":
           break;
@@ -690,7 +656,6 @@ export class TroubleShooter extends HandlebarsApplicationMixin(ApplicationV2) {
     data.summary.possibleOutOfDate = Object.keys(data.modules).filter(key => {
       let moduleVersion = data.modules[key].compatibility ?? "0.0.0";
       if (moduleVersion === baseVersion) moduleVersion = maxVersion
-      // if (!data.modules[key].active) return false;
       if (foundry.utils.isNewerVersion(baseVersion, moduleVersion)) return false;
       return foundry.utils.isNewerVersion(gameVersion, moduleVersion)
     }).map(key =>
@@ -863,7 +828,6 @@ export class TroubleShooter extends HandlebarsApplicationMixin(ApplicationV2) {
   public static checkWalledTemplates(data: TroubleShooterData) {
     if (game.modules.get("walledtemplates")?.active) {
       const walledTemplatesTargeting = safeGetGameSetting("walledtemplates", "autotarget-menu") === 'yes' || (safeGetGameSetting("walledtemplates", "autotarget-menu") === 'toggle' && safeGetGameSetting("walledtemplates", "autotarget-enabled"));
-      // const walledTemplatesTargeting = safeGetGameSetting("walledtemplates", "autotarget-enabled");
       const midiTargeting = configSettings.autoTarget !== "walledtemplates" && configSettings.autoTarget !== "none";
 
       if (walledTemplatesTargeting && midiTargeting) {
@@ -873,21 +837,6 @@ export class TroubleShooter extends HandlebarsApplicationMixin(ApplicationV2) {
           problemSummary: "Both walled templates auto targeting and midi's auto targeting are enabled",
           problemDetail: undefined,
           fixer: "Only enable one of the auto targeting options",
-          /*          fixerFunc: async function (app: TroubleShooter) {
-                      if (!game.user?.isGM) {
-                        ui.notifications?.error("midi-qol | You must be a GM to fix walled templates auto target");
-                        return;
-                      }
-                      await game.settings.set("walledtemplates", "autotarget-enabled", true);
-                      await game.settings.set("walledtemplates", "autotarget-menu", "yes");
-                      configSettings.autoTarget = "walledtemplates";
-                      await game.settings.set("midi-qol", "ConfigSettings", configSettings);
-                      //@ts-expect-error reload configure
-                      foundry.applications.settings.SettingsConfig.reloadConfirm({ world: true });
-                      TroubleShooter.data = TroubleShooter.collectTroubleShooterData();
-                      app.render(true)
-                    },
-          */
           fixerId: -1
         });
       } else if (walledTemplatesTargeting && configSettings.autoTarget !== "walledtemplates") {
@@ -1032,41 +981,6 @@ export class TroubleShooter extends HandlebarsApplicationMixin(ApplicationV2) {
 
   public static checkAutoAnimations(data: TroubleShooterData) {
   }
-
-  // public static checkWarpgateUserPermissions(data: TroubleShooterData) {
-  //   if (!game.permissions?.TOKEN_CREATE.includes(1)) {
-  //     const problem: ProblemSpec = {
-  //       moduleId: "warpgate",
-  //       severity: "Warn",
-  //       problemSummary: "Players Do not have permission to create tokens",
-  //       problemDetail: undefined,
-  //       fixer: "Edit player permissions"
-  //     }
-  //     data.problems.push(problem);
-  //   }
-
-  //   if (!game.permissions?.TOKEN_CONFIGURE.includes(1)) {
-  //     const problem: ProblemSpec = {
-  //       moduleId: "warpgate",
-  //       severity: "Warn",
-  //       problemSummary: "Players Do not have permission to configure tokens",
-  //       problemDetail: undefined,
-  //       fixer: "Edit player permissions"
-  //     }
-  //     data.problems.push(problem);
-  //   }
-
-  //   if (!game.permissions?.FILES_BROWSE.includes(1)) {
-  //     const problem: ProblemSpec = {
-  //       moduleId: "warpgate",
-  //       severity: "Warn",
-  //       problemSummary: "Players Do not have permission to browse files",
-  //       problemDetail: undefined,
-  //       fixer: "Edit player permissions"
-  //     }
-  //     data.problems.push(problem);
-  //   }
-  // }
 
   // Check for tokens with no actors
   public static checkNoActorTokens(data: TroubleShooterData) {

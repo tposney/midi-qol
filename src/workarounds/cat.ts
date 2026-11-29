@@ -1,9 +1,6 @@
-import { addNotes } from "../module/catMacros/automationNotes.mjs";
-
 /*
- * CAT (Coven's Automation Toolkit): two workarounds, installed when CAT is ready.
+ * CAT (Coven's Automation Toolkit): a workaround, installed when CAT is ready.
  * - Cast activities (CAT <= 0.1.8): its getOriginActivitySync throws for an item with a cast activity.
- * - Notes on items not on an actor: CAT fires its medkit event only for actor items.
  */
 
 /** The last CAT whose getOriginActivitySync reads `effects` on a cast activity, which has none on dnd5e 6. */
@@ -32,24 +29,8 @@ function castActivityOrigin() {
   };
 }
 
-/**
- * CAT fires its medkit event (where midi's automation-notes macro re-adds an automation's notes block) only for items on
- * an actor; for a sidebar or compendium item midi adds the notes after the medkit applies the automation.
- */
-function actorlessNotes() {
-  const automationUtils = globalThis.cat?.utils.automationUtils;
-  if (!automationUtils) return;
-  const updateItem = automationUtils.updateItem;
-  automationUtils.updateItem = async (item, options) => {
-    const result = await updateItem.call(automationUtils, item, options);
-    if (!item.actor) await addNotes({ document: item });
-    return result;
-  };
-}
-
 export function installCAT(): void {
   Hooks.once("catReady", () => {
     castActivityOrigin();
-    actorlessNotes();
   });
 }

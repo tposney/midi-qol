@@ -89,8 +89,6 @@ const ATTACK = ["WaitForAttackRoll", "AttackRollComplete"];
 const SAVES = ["WaitForSaves", "SavesComplete"];
 const DAMAGE_ROLL = ["WaitForDamageRoll", "ConfirmRoll", "RollConfirmed", "DamageRollStarted", "DamageRollComplete"];
 const TAIL = ["AllRollsComplete", "ApplyDynamicEffects", "RollFinished", "Cleanup", "Completed"];
-/** Every flow can abort or be cancelled. */
-export const ABORT_STEPS: readonly string[] = ids("Abort", "Cancel");
 
 registerFlow({ id: "midi-qol.standard", label: "Standard", steps: ids(...PREAMBLE, ...UTILITY, ...ATTACK, ...DAMAGE_ROLL, ...SAVES, ...TAIL) });
 registerFlow({ id: "midi-qol.savesFirst", label: "Saves before damage", steps: ids(...PREAMBLE, ...UTILITY, ...ATTACK, ...SAVES, ...DAMAGE_ROLL, ...TAIL) });

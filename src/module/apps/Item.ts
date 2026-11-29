@@ -88,6 +88,5 @@ export class OnUseMacroOptions {
 
 export function getCurrentSourceMacros(document: Actor.Implementation): OnUseMacros {
   const macroField = new OnUseMacros(foundry.utils.getProperty(document, "_source.flags.midi-qol.onUseMacroName") ?? null)
-  // const macroField = foundry.utils.getProperty(object, "_source.flags.midi-qol.onUseMacroParts");
   return macroField;
 }

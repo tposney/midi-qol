@@ -105,8 +105,6 @@
 "midi-qol.Hint": "Configura le varie impostazioni del workflow per midi-qol. Sii avvertito, ce ne sono molte",
 "midi-qol.CriticalSoundName": "Colpo Critico",
 "midi-qol.FumbleSoundName": "Fallimento Critico",
-"midi-qol.AutoFastForwardAbilityRolls.Name": "Scorri Rapidamente Tiri Caratteristica",
-"midi-qol.AutoFastForwardAbilityRolls.Hint": "Cliccare su una capacità per avviare una prova/tiro salvezza o un tiro caratteristica avanzato",
 "midi-qol.UseCustomSounds.Name": "Abilita i Suoni Personalizzati di midi-qol",
 "midi-qol.UseCustomSounds.Hint": "Se impostato, sovrascriverà i suoni di sistema. Configura i suoni dall'applicazione 'Configura Suoni Personalizzati di Midi'",
 "midi-qol.DebugOptions": {

@@ -9,12 +9,12 @@ import { skipConcentrationActorUuids } from "../patching.js";
 import { TokenDocumentSet, memberCount } from "../lib/tokenDocumentSet.js";
 import { Activity, ActivityUseConfiguration, RollDialogConfig, RollMessageConfig } from "../../globals.js";
 import { MODULE_ID, debugEnabled, error, i18n, i18nFormat, warn } from "../../midi-qol.js";
-import { ActiveDefenceWorkflow, AugmentedEvent, TrapWorkflow, Workflow, SavesFirstWorkflow } from "../Workflow.js";
+import { AugmentedEvent, TrapWorkflow, Workflow } from "../Workflow.js";
 import { TroubleShooter } from "../apps/TroubleShooter.js";
-import { checkRule, configSettings, safeGetGameSetting } from "../settings.js";
+import { configSettings, safeGetGameSetting } from "../settings.js";
 import { saveUndoData } from "../undo.js";
 import { clearAbandonedUse, type UseState } from "./useRelaunch.js";
-import { activityHasAreaTarget, activityTargetsSelf, activityHasAutoPlaceTemplate, confirmUseOffScene, hasUsedBonusAction, hasUsedReaction, autoConsumeResource, setBonusActionUsed, setReactionUsed, validTargetTokens, activityHasEmanationNoTemplate, areMidiKeysPressed, getActor, toMessageMode, isActivityType, speakerFor } from "../utils.js";
+import { activityHasAreaTarget, activityTargetsSelf, activityHasAutoPlaceTemplate, confirmUseOffScene, autoConsumeResource, validTargetTokens, activityHasEmanationNoTemplate, areMidiKeysPressed, getActor, toMessageMode, isActivityType, speakerFor } from "../utils.js";
 import { removeFlanking } from "./activityHelpers.js";
 import { raiseUseConfigure } from "../lib/entries/useEvents.js";
 
@@ -33,7 +33,6 @@ export function retakeUserTargets(workflow: Workflow, usage?: ActivityUseConfigu
 }
 
 export async function useAs(used: MidiActivity, actor: Actor.Implementation | null | undefined, usage: ActivityUseConfiguration = {}, dialog: RollDialogConfig = {}, message: RollMessageConfig = {}) {
-  // itemData._id = used.item._id;
   actor = getActor(usage.midiOptions?.rollAs);
   if (usage.midiOptions?.rollAs) delete usage.midiOptions.rollAs;
   if (!actor || actor === used.actor || used.isSelfTriggerableOnly) return used.use?.(usage, dialog, message);

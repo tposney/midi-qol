@@ -156,8 +156,6 @@
   "midi-qol.Dnd5eRollMode.Effect": "{name} (Modo de Rolagem do D&D5e)",
   "midi-qol.WorkflowOptions": "Opções de Workflow",
   "midi-qol.ActivityUse": "Uso de Atividade",
-  "midi-qol.AutoFastForwardAbilityRolls.Name": "Avanço Rápido em Rolagens de Atributo",
-  "midi-qol.AutoFastForwardAbilityRolls.Hint": "Clicar em um atributo ou perícia começa uma rolagem automática de Avanço Rápido de teste/salvaguarda.",
   "midi-qol.UseCustomSounds.Name": "Habilitar Sons do Midi QOL",
   "midi-qol.UseCustomSounds.Hint": "Se habilitado, substitui os sons do sistema. Configure os sons em 'Configurar Sons do Midi QOL'.",
   "midi-qol.DebugOptions": {

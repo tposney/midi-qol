@@ -134,8 +134,6 @@
   "midi-qol.Hint": "Configura varios ajustes del flujo de trabajo para midi-qol. Cuidado, hay bastantes",
   "midi-qol.CriticalSound.Name": "Golpe crítico",
   "midi-qol.FumbleSound.Name": "Pifia",
-  "midi-qol.AutoFastForwardAbilityRolls.Name": "Hacer tiradas de característica rápidas",
-  "midi-qol.AutoFastForwardAbilityRolls.Hint": "Al hacer click en una característica para hacer una prueba/TS, se hará una tirada rápida",
   "midi-qol.UseCustomSounds.Name": "Habilitar sonidos personalizados de Midi qol",
   "midi-qol.UseCustomSounds.Hint": "Si se activa, sustituirá a los sonidos del sistema. Configura los sonidos desde la aplicación 'Configure Midi Custom Sounds'",
   "midi-qol.Debug.Name": "Activar la depuración",

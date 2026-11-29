@@ -105,8 +105,6 @@
   "midi-qol.Hint": "Nastaví různá nastavení pracovního procesu Midi-QoL. Upozornění: je jich hodně.",
   "midi-qol.CriticalSoundName": "Kritický zásah",
   "midi-qol.FumbleSoundName": "Selhání",
-  "midi-qol.AutoFastForwardAbilityRolls.Name": "Řešit rychle hody na vlastnosti?",
-  "midi-qol.AutoFastForwardAbilityRolls.Hint": "Kliknutím na vlastnost hodíš na ověření/záchranu/dovednost, hod se pak automaticky vyřeší.",
   "midi-qol.UseCustomSounds.Name": "Mohou být používány vlastní zvuky Midi-QoL?",
   "midi-qol.UseCustomSounds.Hint": "Pokud je zaškrtnuto, přepíše systémové zvuky. Nastavení zvuků proveď v aplikaci 'Nastavení vlastních zvuků Midi'.",
   "midi-qol.DebugOptions": {

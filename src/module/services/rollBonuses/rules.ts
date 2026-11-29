@@ -8,7 +8,6 @@
  */
 
 export type BonusPhase = "preRoll" | "preResult" | "postResult";
-export const BONUS_PHASES: readonly BonusPhase[] = ["preRoll", "preResult", "postResult"];
 
 export type BonusRollKind = "attack" | "damage" | "save" | "check" | "skill" | "tool" | "death" | "concentration" | "ac";
 

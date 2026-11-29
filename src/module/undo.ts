@@ -1,8 +1,8 @@
-import { tokenFor, tokenOf } from "./lib/tokenResolver.js";
+import { tokenFor } from "./lib/tokenResolver.js";
 
 import { queryUser } from "./lib/midiQueries.js";
 import { debugEnabled, error, log, warn, busyWait, MODULE_ID } from "../midi-qol.js";
-import { socketlibSocket, unTimedExecuteAsGM } from "./GMAction.js";
+import { unTimedExecuteAsGM } from "./GMAction.js";
 import { configSettings } from "./settings.js";
 import { getConcentrationEffect, isReactionItem } from "./utils.js";
 import { UndoData, Workflow } from "./Workflow.js";
@@ -226,25 +226,6 @@ export function queueUndoData(data: UndoData): boolean {
       // Not mergeObject: it copies nested objects, losing the snapshot's shared items and effects.
       if (targetData) inProgress.allTargets?.set(undoEntry.actorUuid!, { ...undoEntry, ...targetData });
     }
-    /* This replaces the use of midi-qol concentration data but I'm not sure it's needed
-    //@ts-expect-error
-    let actor = fromUuidSync(undoEntry.actorUuid);
-    if (actor instanceof TokenDocument) actor = actor.actor;
-    for (let effect of actor?.appliedEffects) {
-      const dependents = effect.getDependents();
-      for (let dependent of dependents) {
-        let token;
-        if (dependent instanceof ActiveEffect) dependent = dependent.parent;
-        if (dependent instanceof Actor && dependent.isToken) token = dependent.token;
-        else if (dependent instanceof Actor) token = tokenOf(tokenFor(dependent as Actor.Implementation));
-        if (!token) continue;
-        const targetData = createTargetData(token.uuid)
-        if (targetData && !inProgress.allTargets.get(token.actor.uuid)) {
-          inProgress.allTargets.set(token.actor.uuid, targetData)
-        }
-      }
-    }
-    */
   });
 
   addQueueEntry(undoDataQueue, inProgress);
@@ -488,11 +469,6 @@ async function undoSingleTokenActor({ tokenUuid, actorUuid, actorData, tokenData
       await tokenDoc.update(tokenChanges, { noConcentrationCheck: true })
     }
   }
-}
-
-/** Delete a card, or mark it undone: shown when drawn (midi-qol-undone, coloured from the setting), its content untouched. */
-export async function removeChatCard(chatCard?: ChatMessage.Implementation) {
-  if (chatCard) await removeChatCards([chatCard]);
 }
 
 /**

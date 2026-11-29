@@ -81,8 +81,6 @@ export const MIDI_OPTION_KEYS = new Set([
  * stored, and other keys last for the use only.
  */
 let storeUnregistered = true;
-/** Internal: the change of rule above, when its time comes (and for tests) */
-export function setStoreUnregisteredWorkflowOptions(value: boolean): void { storeUnregistered = value; }
 
 const warned = new Set<string>();
 

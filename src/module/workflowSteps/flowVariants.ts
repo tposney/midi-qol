@@ -6,7 +6,7 @@ import { saveDisplayMode } from "../lib/saveVisibility.js";
 import { TokenDocumentSet } from "../lib/tokenDocumentSet.js";
 import { configSettings, safeGetGameSetting } from "../settings.js";
 import { saveUndoData } from "../undo.js";
-import { activityHasAreaTarget, activityHasEmanationNoTemplate, expireMyEffects, getActivityAutoTargetAction, getAutoRollDamage, processDamageRoll, validTargetTokens } from "../utils.js";
+import { activityHasAreaTarget, activityHasEmanationNoTemplate, expireMyEffects, getActivityAutoTargetAction, getAutoRollDamage, processDamageRoll } from "../utils.js";
 import { Workflow, SavesFirstWorkflow, type DamageOnlyWorkflow, type TrapWorkflow } from "../Workflow.js";
 import { useFlowService } from "../services/useFlow/service.js";
 import { registerFlowVariant } from "../steps/flows.js";
@@ -238,19 +238,6 @@ export function registerFlowVariants(): void {
   });
 
   registerFlowVariant("midi-qol.trap", "midi-qol.DamageRollComplete", async ({ workflow, base }: { workflow: TrapWorkflow, base: () => Promise<unknown> }) => {
-    // If the item does damage, use the same damage type as the item
-    /*
-    let defaultDamageType = getActivityDefaultDamageType(workflow) ?? workflow.defaultDamageType
-    workflow.rawDamageDetail = createDamageDetail({ roll: workflow.damageRolls, activity: workflow.activity, defaultType: defaultDamageType });
-    if (workflow.bonusDamageRolls)
-      workflow.rawBonusDamageDetail = createDamageDetail({ roll: workflow.bonusDamageRolls, activity: workflow.activity, defaultType: defaultDamageType });
-    else
-      workflow.rawBonusDamageDetail = [];
-    if (workflow.otherDamageRolls)
-      workflow.rawOtherDamageDetail = createDamageDetail({ roll: workflow.otherDamageRolls, activity: workflow.activity, defaultType: defaultDamageType });
-    else
-      workflow.rawOtherDamageDetail = [];
-    */
     // apply damage to targets plus saves plus immunities
     await workflow.displayDamageRolls();
     if (workflow.isFumble) {

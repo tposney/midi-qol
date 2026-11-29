@@ -13,7 +13,7 @@ import { activityTargetFilter } from "../lib/targetFilter.js";
 import { TargetConfirmationDialog, TargetConfirmationOptions } from "../apps/TargetConfirmation.js";
 import { configSettings, targetConfirmation } from "../settings.js";
 import { installedModules } from "../setupModules.js";
-import { collisionLevel, getFlankingEffect, CERemoveEffect, sumRolls, computeTemplateShapeDistance, getToken, getTokenDocument, checkActivityRange, checkDefeated, checkIncapacitated, getCoverBonus, hasWallBlockingCondition, isValidTarget, tokenForActor, activityHasAreaTarget, activityHasAutoPlaceTemplate, activityHasEmanationNoTemplate, getActivityAutoTargetAction, getAoETargetType, updateUserTargets, rangeToSceneUnits, tokenSourcePosition, tokenSourceCenter, getTokenVisionElevation, userTargetsKeepingUndrawn, convertLengthTo, MidiOptions } from "../utils.js";
+import { collisionLevel, getFlankingEffect, CERemoveEffect, sumRolls, computeTemplateShapeDistance, checkActivityRange, checkDefeated, checkIncapacitated, getCoverBonus, hasWallBlockingCondition, isValidTarget, activityHasAreaTarget, activityHasAutoPlaceTemplate, activityHasEmanationNoTemplate, getActivityAutoTargetAction, getAoETargetType, updateUserTargets, rangeToSceneUnits, tokenSourcePosition, tokenSourceCenter, getTokenVisionElevation, userTargetsKeepingUndrawn, convertLengthTo, MidiOptions } from "../utils.js";
 import { allAttackTypes } from "../../midi-qol.js";
 import Token = foundry.canvas.placeables.Token;
 
@@ -110,7 +110,6 @@ export function preActivityConsumptionHook(activity: Activity, usageConfig: Acti
 }
 
 export function activityConsumptionHook(activity: Activity, usageConfig: ActivityUseConfiguration, messageConfig: RollMessageConfig, updates: unknown): boolean {
-  // console.error("activityConsumptionHook", activity, usageConfig, messageConfig, updates);
   return true;
 }
 
@@ -138,18 +137,14 @@ export function activityHasScaledTargetCount(activity: Activity): boolean {
 }
 
 function activityRequiresPostTemplateConfirmation(activity: Activity): boolean {
-  // const isRangeTargeting = ["ft", "m"].includes(activity.range?.units) && ["creature", "ally", "enemy"].includes(activity.target?.affects.type);
   if (activity.target?.template?.type) {
     return true;
-    //  } else if (isRangeTargeting) {
-    //    return true;
   }
   if (activityHasScaledTargetCount(activity)) return true;
   return false;
 }
 
 export function requiresTargetConfirmation(activity: Activity, options: MidiOptions): boolean {
-  // if (!activity.item) debugger;
   // fix for very silly value choice in midi properties.
   if (["none", "never"].includes(options.workflowOptions?.targetConfirmation ?? "")) return false;
   if (options.workflowOptions?.targetConfirmation === "always") return true;
@@ -205,14 +200,6 @@ export function requiresTargetConfirmation(activity: Activity, options: MidiOpti
     }
     if (targetConfirmation.targetSelf && activity.target?.affects.type !== "self") {
       let tokenToUse = token;
-      /*
-      if (tokenToUse) {
-        const { result, attackingToken } = checkActivityRange(activity, tokenToUse, new Set(game.user?.targets))
-        if (speaker.token && result === "fail")
-          tokenToUse = undefined; 
-        else tokenToUse = attackingToken;
-      }
-      */
       if (tokenToUse && targets.has(tokenToUse)) {
         if (debugEnabled > 0) warn("target confirmation triggered by has targetConfirmation.targetSelf");
         return true;

@@ -49,9 +49,7 @@ export let dragDropTargeting: boolean;
 /** Retired: roll automation is always supported (how much is automated is the Table settings'). Kept, and true, for modules that still read it */
 export const enableWorkflow = true;
 export let forceHideRoll: boolean;
-export let itemRollButtons: boolean;
 export let midiSoundSettings: any = {};
-export let midiSoundSettingsBackup: any = undefined;
 export let nsaFlag: boolean;
 export let playerControlsInvisibleTokens: boolean = false;
 export let targetConfirmation: typeof defaultTargetConfirmationSettings;
@@ -74,12 +72,10 @@ export const defaultTargetConfirmationSettings = {
 };
 
 export class ConfigSettings {
-  // fullAuto: boolean = false;
   addDead: string = "none";
   addFakeDice: boolean = false;
   addWounded: number = 0;
   addWoundedStyle: string = "none";
-  activityNamePrefix: boolean = true;
   conditionEditorEnabled: boolean = true;
   rulesTextFill: boolean = true;
   rulesTextCompendium: string = "";
@@ -311,7 +307,6 @@ export async function resetConfigSettingsToDefaults(): Promise<void> {
   await game.settings.set("midi-qol", "showGM", false);
   await game.settings.set("midi-qol", "ForceHideRoll", true);
   await game.settings.set("midi-qol", "DragDropTarget", false);
-  // CriticalDamage/CriticalDamageGM/ColoredBorders are now in configSettings (reset above via defaultSettings)
   await game.settings.set("midi-qol", "AutoRemoveTargets", "dead");
   await game.settings.set("midi-qol", "TargetConfirmation", defaultTargetConfirmationSettings);
   await game.settings.set("midi-qol", "playerControlsInvisibleTokens", false);
@@ -371,7 +366,6 @@ export function collectSettingData() {
   let data = {
     configSettings: cleanConfigSettings,
     midiSoundSettings,
-    itemRollButtons,
     autoRemoveTargets,
     coloredBorders,
     criticalDamage,
@@ -550,7 +544,6 @@ export async function importSettingsFromJSON(json) {
   await game.settings.set("midi-qol", "MidiSoundSettings", removeOldValues(json.midiSoundSettings) ?? {});
   await game.settings.set("midi-qol", "TargetConfirmation", removeOldValues(json.targetConfirmation));
 
-  // await game.settings.set("midi-qol", "ItemRollButtons", removeOldValues(json.itemRollButtons));
   // Migrate imported old fast-forward settings into new array format
   if (json.autoFastForwardAbilityRolls) {
     const cs = importedConfigSettings;
@@ -623,7 +616,6 @@ export async function importSettingsFromJSON(json) {
 export let fetchSoundSettings = () => {
   midiSoundSettings = game.settings.get("midi-qol", "MidiSoundSettings") ?? {};
   if (midiSoundSettings.version === undefined) {
-    midiSoundSettingsBackup = foundry.utils.duplicate(midiSoundSettings);
     midiSoundSettings = { "any": midiSoundSettings };
     midiSoundSettings.version = "0.9.48";
   }
@@ -712,9 +704,6 @@ export let fetchParams = () => {
       { since: "midi-qol 14.6.5", until: "midi-qol 14.8" });
   }
   if (configSettings.allowActorUseMacro === undefined) configSettings.allowActorUseMacro = configSettings.allowUseMacro;
-
-  // MidiSounds.setupBasicSounds();
-  // migrateExistingSounds();
 
   if (configSettings.addWounded === undefined) configSettings.addWounded = 0;
   if (configSettings.addWounded > 0 && configSettings.addWoundedStyle === undefined)
@@ -875,7 +864,6 @@ export let fetchParams = () => {
       if (message) chatLog.updateMessage(message);
     });
   }
-  itemRollButtons = false; // game.settings.get("midi-qol", "ItemRollButtons");
 
   // Migrate old fast-forward settings to new granular arrays
   if (!fastForwardMigrationDone) {
@@ -885,7 +873,6 @@ export let fetchParams = () => {
     const oldGmFfAttack: boolean | undefined = typeof configSettings.gmAutoFastForwardAttack === "boolean" ? configSettings.gmAutoFastForwardAttack : undefined;
     //@ts-expect-error checking for old boolean format
     const oldGmFfDamage: boolean | undefined = typeof configSettings.gmAutoFastForwardDamage === "boolean" ? configSettings.gmAutoFastForwardDamage : undefined;
-    let oldAbilityRolls: boolean | undefined;
 
     if (typeof configSettings.autoFastForward === "string") {
       const oldValue = configSettings.autoFastForward as unknown as string;
@@ -906,29 +893,14 @@ export let fetchParams = () => {
       delete configSettings.gmAutoFastForwardDamage;
       needsFastForwardMigration = true;
     }
-    // Migrate standalone AutoFastForwardAbilityRolls setting into the arrays
-    try {
-      oldAbilityRolls = game.settings.get("midi-qol", "AutoFastForwardAbilityRolls") as boolean;
-      if (oldAbilityRolls) {
-        for (const rollType of ["check", "save", "skill", "tool"]) {
-          if (!configSettings.autoFastForward.includes(rollType)) configSettings.autoFastForward.push(rollType);
-          if (!configSettings.gmAutoFastForward.includes(rollType)) configSettings.gmAutoFastForward.push(rollType);
-        }
-        needsFastForwardMigration = true;
-      }
-    } catch (e) {
-      // Setting may not be registered yet or already removed - that's fine
-    }
     if (needsFastForwardMigration) {
       console.warn("midi-qol | Migrated fast-forward settings to granular arrays:",
         `\n  Player autoFastForward: "${oldFastForwardPlayer ?? "(already migrated)"}" → [${configSettings.autoFastForward.join(", ")}]`,
-        `\n  GM gmAutoFastForwardAttack: ${oldGmFfAttack ?? "(already migrated)"}, gmAutoFastForwardDamage: ${oldGmFfDamage ?? "(already migrated)"} → gmAutoFastForward: [${configSettings.gmAutoFastForward.join(", ")}]`,
-        `\n  AutoFastForwardAbilityRolls: ${oldAbilityRolls ?? false}`
+        `\n  GM gmAutoFastForwardAttack: ${oldGmFfAttack ?? "(already migrated)"}, gmAutoFastForwardDamage: ${oldGmFfDamage ?? "(already migrated)"} → gmAutoFastForward: [${configSettings.gmAutoFastForward.join(", ")}]`
       );
       // Defer settings writes until game is ready (fetchParams may be called from init/setup hooks)
       const persistMigration = () => {
         game.settings.set("midi-qol", "ConfigSettings", configSettings);
-        if (oldAbilityRolls) game.settings.set("midi-qol", "AutoFastForwardAbilityRolls", false);
       };
       if (game.ready) persistMigration();
       else Hooks.once("ready", persistMigration);
@@ -937,50 +909,8 @@ export let fetchParams = () => {
   }
   if (!Array.isArray(configSettings.autoFastForward)) configSettings.autoFastForward = [];
   if (!Array.isArray(configSettings.gmAutoFastForward)) configSettings.gmAutoFastForward = [];
+  if (configSettings.preferredGM === undefined) configSettings.preferredGM = "";
 
-  // Migrate standalone PreferredGM setting into configSettings
-  if (configSettings.preferredGM === undefined) {
-    try {
-      const oldPreferredGM = game.settings.get("midi-qol", "PreferredGM") as string;
-      if (oldPreferredGM && oldPreferredGM !== "") {
-        configSettings.preferredGM = oldPreferredGM;
-        console.warn(`midi-qol | Migrated PreferredGM setting "${oldPreferredGM}" into configSettings`);
-        game.settings.set("midi-qol", "ConfigSettings", configSettings);
-      } else {
-        configSettings.preferredGM = "";
-      }
-    } catch (e) {
-      configSettings.preferredGM = "";
-    }
-  }
-
-  // Migrate standalone CriticalDamage/CriticalDamageGM settings into configSettings
-  if (configSettings.criticalDamage === undefined) {
-    try {
-      const oldCriticalDamage = game.settings.get("midi-qol", "CriticalDamage") as string;
-      configSettings.criticalDamage = (!oldCriticalDamage || oldCriticalDamage === "none") ? "default" : oldCriticalDamage;
-      const oldCriticalDamageGM = game.settings.get("midi-qol", "CriticalDamageGM") as string;
-      configSettings.criticalDamageGM = (!oldCriticalDamageGM || oldCriticalDamageGM === "none") ? configSettings.criticalDamage : oldCriticalDamageGM;
-      console.warn(`midi-qol | Migrated CriticalDamage settings into configSettings (player: "${configSettings.criticalDamage}", GM: "${configSettings.criticalDamageGM}")`);
-      game.settings.set("midi-qol", "ConfigSettings", configSettings);
-    } catch (e) {
-      configSettings.criticalDamage = "default";
-      configSettings.criticalDamageGM = "default";
-    }
-  }
-
-  // Migrate standalone ColoredBorders setting into configSettings
-  if (configSettings.coloredBorders === undefined) {
-    try {
-      const oldColoredBorders = game.settings.get("midi-qol", "ColoredBorders") as string;
-      // Normalize "None" (old default) to "none" (matches options keys)
-      configSettings.coloredBorders = (!oldColoredBorders || oldColoredBorders === "None") ? "none" : oldColoredBorders;
-      console.warn(`midi-qol | Migrated ColoredBorders setting "${oldColoredBorders}" into configSettings as "${configSettings.coloredBorders}"`);
-      game.settings.set("midi-qol", "ConfigSettings", configSettings);
-    } catch (e) {
-      configSettings.coloredBorders = "none";
-    }
-  }
 
   autoRemoveTargets = game.settings.get("midi-qol", "AutoRemoveTargets");
   if (autoRemoveTargets === "allGM") {
@@ -1049,19 +979,6 @@ export let fetchParams = () => {
 
   updateFlankingStatusEffects();
   Hooks.callAll("midi-qol.ConfigSettingsChanged");
-}
-
-export function readySettingsSetup() {
-  // Deprecated: PreferredGM has moved to configSettings.preferredGM (shown on GM tab)
-  // Kept registered for migration from old setting value
-  game.settings.register("midi-qol", "PreferredGM", {
-    name: "midi-qol.PreferredGM.Name",
-    hint: "midi-qol.PreferredGM.Hint",
-    scope: "world",
-    default: "",
-    config: false,
-    type: String,
-  });
 }
 
 function keysToOptionsObj(prefix: string, keys: string[]): Record<string, string> {
@@ -1719,13 +1636,6 @@ export const registerSettings = function () {
     config: false
   });
 
-  game.settings.register("midi-qol", "MidiSoundSettings-backup", {
-    scope: "world",
-    type: Object,
-    default: {},
-    config: false
-  });
-
   game.settings.register("midi-qol", "acknowledgedOverlaps", {
     scope: "world",
     default: [],
@@ -1861,16 +1771,6 @@ export const registerSettings = function () {
     onChange: value => { if (value !== true) void game.settings.set("midi-qol", "EnableWorkflow", true); }
   });
 
-  // Deprecated: PreferredGM has moved to configSettings.preferredGM (shown on GM tab)
-  game.settings.register("midi-qol", "PreferredGM", {
-    name: "midi-qol.PreferredGM.Name",
-    hint: "midi-qol.PreferredGM.Hint",
-    scope: "world",
-    default: "",
-    config: false,
-    type: String
-  });
-
   // Unused; still registered because CAT's troubleshooter requires it to be true
   game.settings.register("midi-qol", "ReplaceDefaultActivities", {
     name: "midi-qol.ReplaceDefaultActivities.Name",
@@ -1878,16 +1778,6 @@ export const registerSettings = function () {
     default: true,
     config: false,
     type: Boolean
-  });
-
-  // Deprecated: kept for one version cycle to allow migration of old value into configSettings arrays
-  game.settings.register("midi-qol", "AutoFastForwardAbilityRolls", {
-    name: "midi-qol.AutoFastForwardAbilityRolls.Name",
-    hint: "midi-qol.AutoFastForwardAbilityRolls.Hint",
-    scope: "world",
-    default: false,
-    type: Boolean,
-    config: false,
   });
 
 
@@ -1923,41 +1813,6 @@ export const registerSettings = function () {
     onChange: fetchParams,
     config: false
   });
-
-  // Deprecated: CriticalDamage/CriticalDamageGM have moved to configSettings (shown on Workflow > Damage tab)
-  // Kept registered for migration from old setting values
-  game.settings.register("midi-qol", "CriticalDamageGM", {
-    name: "midi-qol.CriticalDamageGM.Name",
-    scope: "world",
-    default: "none",
-    type: String,
-    config: false,
-    choices: criticalDamageChoices,
-    onChange: fetchParams
-  });
-  game.settings.register("midi-qol", "CriticalDamage", {
-    name: "midi-qol.CriticalDamage.Name",
-    scope: "world",
-    default: "default",
-    type: String,
-    config: false,
-    choices: criticalDamageChoices,
-    onChange: fetchParams
-  });
-
-  // Deprecated: ColoredBorders has moved to configSettings.coloredBorders (shown on Misc tab)
-  // Kept registered for migration from old setting value
-  game.settings.register("midi-qol", "ColoredBorders",
-    {
-      name: "midi-qol.ColoredBorders.Name",
-      hint: "midi-qol.ColoredBorders.Hint",
-      scope: "world",
-      default: "None",
-      type: String,
-      config: false,
-      choices: coloredBordersOptions,
-      onChange: fetchParams
-    });
 
   game.settings.register("midi-qol", "AutoRemoveTargets", {
     name: "midi-qol.AutoRemoveTargets.Name",
@@ -2104,7 +1959,6 @@ export const registerSettings = function () {
     label: "midi-qol.TroubleShooter.Label",
     icon: "fas fa-wrench",
     hint: "midi-qol.TroubleShooter.Hint",
-    // icon: "fas fa-dice-d20",
     type: TroubleShooter,
     restricted: false
   });

@@ -236,11 +236,7 @@ declare module "fvtt-types/configuration" {
     /** M21c: the GM was offered removing the old Multiattack Automation sample's copies */
     "midi-qol.multiattackSampleOffered": boolean;
     "midi-qol.ConfigSettings": typeof configSettings;
-    "midi-qol.CriticalDamage": string;
-    "midi-qol.CriticalDamageGM": string;
     "midi-qol.showGM": boolean;
-    "midi-qol.ColoredBorders": string;
-    "midi-qol.AutoFastForwardAbilityRolls": boolean;
     "midi-qol.AutoRemoveTargets": string;
     "midi-qol.ForceHideRoll": boolean;
     "midi-qol.EnableWorkflow": boolean;
@@ -272,8 +268,6 @@ declare module "fvtt-types/configuration" {
     "midi-qol.EntryEditorPlayers": boolean;
     "midi-qol.EntryEditorView": string;
     "midi-qol.compatibilityLine": string;
-    "midi-qol.PreferredGM": string;
-    "midi-qol.MidiSoundSettings-backup": Record<string, any>;
     "midi-qol.last-run-version": string;
     "midi-qol.instanceId": string;
   }

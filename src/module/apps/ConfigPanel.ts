@@ -11,13 +11,11 @@ import { providers as servicesProviders } from "../api/services.js";
 import { rulesTextCompendiumChoices } from "../lib/rulesText.js";
 import { criticalDamage, criticalDamageChoices, coloredBorders, coloredBordersOptions, importSettingsFromJSON, exportSettingsToJSON, wallsBlockRangeOptionsNew, visionTestHeightOptions, templateOriginHeightOptions, templatePlacedOriginOptions, coverCalculationOptions, hiddenAdvantageOptions, addDeadOptions, rollNPCSavesOptions, playerRollSavesOptions, autoCheckHitOptions, autoTargetOptions, rangeTargetOptions, requiresTargetsOptions, autoCheckSavesOptions, saveSummaryStyleOptions, chatCardSummariesOptions, autoRollDamageOptions, removeButtonsOptions, autoApplyDamageOptions, playerDamageCardOptions, damageImmunitiesOptions, showItemDetailsOptions, doReactionsOptions, gmDoReactionsOptions, autoCEEffectsOptions, showReactionAttackRollOptions, recordAOOOptions, EnforceReactionsOptions, EnforceMovementOptions, OpportunityAttacksOptions, ForcedMovementProviderOptions, ProneStandingOptions, autoEffectsOptions, requireMagicalOptions, gmAttackDisplayOptions, gmDamageDisplayOptions, gmDsnDisplayOptions, blindRollDisplayOptions, checkFlankingOptions, flankingBonusOptions, rollAlternateOptions, consumeResourceOptions, averageDamageOptions, removeConcentrationEffectsOptions, incapacitatedOptions, checkRangeOptions, targetMustBeSeenOptions, invisAdvantageOptions, confirmAttackDamageOptions, legendaryResistanceOptions, challengeModeArmorOptions, saveDROrderOptions, defaultOtherActivityOptions, doConcentrationCheckOptions, activationAutomationOptions, safeGetGameSetting, distanceMeasurementOptions } from "../settings.js"
 import { configSettings } from "../settings.js"
-import { warn, i18n, error, debug, debugEnabled, log, GameSystemConfig, ceInterface, MODULE_ID } from "../../midi-qol.js";
+import { warn, i18n, error, debugEnabled, GameSystemConfig, ceInterface, MODULE_ID } from "../../midi-qol.js";
 import { installedModules } from "../setupModules.js";
 import type { SelectOptions } from "../../globals.js";
 import { withOptionLabel } from "../lib/HandlebarsHelpers.js";
 const { ApplicationV2, DialogV2, HandlebarsApplicationMixin } = foundry.applications.api;
-
-const PATH = "./modules/midi-qol/sample-config/";
 
 const TAB_TEMPLATE = "modules/midi-qol/templates/apps/ConfigPanel/tab.hbs";
 const ROW_TEMPLATES = "modules/midi-qol/templates/apps/ConfigPanel/rows";
@@ -310,10 +308,6 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
         HiddenAdvantageOptions[module.id] = withOptionLabel(HiddenAdvantageOptions[module.id], `${i18n(HiddenAdvantageOptions[module.id])} - ${game.i18n?.format("MODMANAGE.DepNotInstalled", { missing: "" })}`);
       }
     });
-    /*
-    if (configSettings.addWounded > 0 && ["none", undefined].includes(configSettings.addWoundedStyle))
-      configSettings.addWoundedStyle = "normal";
-    */
     const rollNPCSavesOptionsLocalized: SelectOptions = foundry.utils.duplicate(rollNPCSavesOptions);
     for (let key of Object.keys(rollNPCSavesOptions)) {
       const notInstalled = game.i18n?.format("MODMANAGE.DepNotInstalled", { missing: "" }) ?? "";
@@ -508,7 +502,6 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
       context.challengeVisibilityOptions = choices;
       context.challengeVisibilityValue = challengeVisibility;
     }
-    // context.tabs = this.#getTabs();
     if (debugEnabled > 0) warn("Config Panel: getData ", context)
     return context;
   }
@@ -532,9 +525,6 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
       // @ts-expect-error the part's own context
       partContext.gmLabel = i18n("midi-qol.Config.Tabs.gm"); partContext.playerLabel = i18n("midi-qol.Config.Tabs.player");
     }
-    // if (Object.keys(context.tabs).includes(partId)) {
-    //   context.tab = context.tabs[partId];
-    // }
     return partContext;
   }
 
@@ -574,8 +564,6 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
     const reveal = () => { for (const el of revealed) el.hidden = !names(el).some(isOn); };
     for (const name of new Set(revealed.flatMap(names))) control(name)?.addEventListener("change", reveal);
     reveal();
-    // Don't think this was doing anything
-    // html.find(".playlist").change(this._playList.bind(this));
     this.element.querySelector(".itemTypeListEdit")?.addEventListener("click", event => {
       const options = Object.entries(CONFIG.Item.typeLabels).filter(kv => !["backpack", "base"].includes(kv[0])).map(([k, v]) => ({ value: k, label: i18n(v ?? k), selected: configSettings.itemTypeList?.includes(k) }));
       options.sort((a, b) => a.label.compare(b.label));
@@ -628,10 +616,6 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
     await super._preClose(options);
     if (this.configHookId) Hooks.off("midi-qol.ConfigSettingsChanged", this.configHookId);
   }
-
-  // onReset() {
-  //   this.render(true);
-  // }
 
   static async #onSubmit(event, form, formData) {
     const realData = formData.object;
@@ -711,11 +695,6 @@ async function importFromJSONDialog() {
     ui.notifications?.error(i18n("midi-qol.Import.BadFile"));
     return false;
   }
-}
-
-async function fetchConfigFile(filename: string | undefined): Promise<string> {
-  if (!filename) return "{}";
-  return (await fetch(filename)).text();
 }
 
 /**

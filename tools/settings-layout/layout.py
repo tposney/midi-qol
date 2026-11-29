@@ -65,7 +65,7 @@ layout=[
  ("authoring","authoring",None,[{"setting":"OverlayItems"},{"part":"overlaySources"},{"setting":"EntryEditorPlayers"},"conditionEditorEnabled","rulesTextFill","rulesTextCompendium","midiPropertiesTabRole","allowActorUseMacro","allowUseMacro"],{}),
 ]
 tabs=["overview","rolls","workflow","measurement","rules","concentration","reactions","combat","interactions","chat","modules"]
-table=json.load(open(S+"/table.json")); [table.pop(k,None) for k in ("optionalRulesEnabled","rollStatistics","keepRollStats","playerStatsOnly","saveStatsEvery")]
+table=json.load(open(S+"/table.json")); [table.pop(k,None) for k in ("optionalRulesEnabled","rollStatistics")]
 for k in ("midiUnconsciousCondition","midiDeadCondition","addDead","markPlayerDefeated","markNonPlayerDefeated"): table[k]["part"]="deadConditions"; placed_extra=True
 for k in ("autoFastForward","gmAutoFastForward"):
     table[k].update({"label":"midi-qol.AutoFastForward.Name","control":"multiselect","choices":"fastForwardOptions","plain":True}); table[k].pop("part",None)

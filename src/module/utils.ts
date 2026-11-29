@@ -8,7 +8,7 @@ import { glancingDamage } from "../rules/challengeModeArmor.js";
 import { saveOutcomeOverride } from "./services/outcomeRules/service.js";
 import { reveals } from "./services/revealPolicy/service.js";
 import type { ReactionTicket } from "./lib/reactionBatch.js";
-import { activityCostBadges, offerCostBadges, wirePickOne, type PromptResponses, type PromptRow } from "./lib/promptCosts.js";
+import { activityCostBadges, offerCostBadges, wirePickOne, type PromptResponses } from "./lib/promptCosts.js";
 import { askBonusDecision } from "./lib/bonusDecisions.js";
 import { budget, reset as resetBudget, spend as spendBudget } from "./services/economy/ledger.js";
 import { onTurnEvent } from "./lib/turnEvents.js";
@@ -18,7 +18,6 @@ import { checkRange, type RangeCheckResult } from "./services/range/service.js";
 import { queryUser } from "./lib/midiQueries.js";
 import { computeDistance } from "./services/distance/provider.js";
 import { getDistance } from "./services/distance/service.js";
-import { computeFlankedStatus, computeFlankingStatus } from "./services/flanking/service.js";
 import { bonusPromptService } from "./services/rollBonuses/prompt.js";
 import { applyOfferedBonus, collectBonusCandidates, type BonusCost, type BonusPhase, type OfferedBonus, type RollBonusQuery } from "./services/rollBonuses/service.js";
 import { addCosts as addBonusCosts, canAfford as canAffordBonus, orderForApplication } from "./services/rollBonuses/rules.js";
@@ -30,10 +29,10 @@ import type { EntryCover } from "./lib/entries/serviceEvents.js";
 import { sensesModes } from "./services/perception/service.js";
 import { applyDamageRules, collectDamageRules, copyDamageOptions } from "./lib/damageRules.js";
 import type { AttackModifier } from "./Workflow.js";
-import { TokenDocumentSet, hookTarget, memberCount, rememberSyntheticToken, tokenOf } from "./lib/tokenDocumentSet.js";
+import { TokenDocumentSet, hookTarget, memberCount, tokenOf } from "./lib/tokenDocumentSet.js";
 import { recordRollChange, rollBonusLabel } from "./lib/rollParts.js";
 import { debug, i18n, error, warn, busyWait, allAttackTypes, debugEnabled, getStaticID, GameSystemConfig, systemConcentrationId, MQItemMacroLabel, MODULE_ID, midiReactionEffect, midiBonusActionEffect, MQActivityMacroLabel, ceInterface, i18nFormat } from "../midi-qol.js";
-import { configSettings, autoRemoveTargets, checkRule, criticalDamage, criticalDamageGM, checkMechanic, safeGetGameSetting, autoRollDamageOptions, showReactionAttackRollOptions, shouldDisplaySaveDC, DOWNGRADE_IMMUNITY_KEY, ALL_DAMAGE_KEY } from "./settings.js";
+import { configSettings, autoRemoveTargets, criticalDamage, criticalDamageGM, checkMechanic, safeGetGameSetting, autoRollDamageOptions, showReactionAttackRollOptions, shouldDisplaySaveDC, DOWNGRADE_IMMUNITY_KEY, ALL_DAMAGE_KEY } from "./settings.js";
 import { log } from "../midi-qol.js";
 import { AttributionEntry, AttributionMap, AttributionType, AugmentedEvent, DummyWorkflow, jsonSafe, Workflow, WorkflowOptions, WorkflowRollOptions } from "./Workflow.js";
 import { ACTION_SAVE_REQUEST, ACTIVITY_OVERTIME_REQUEST, rollActionSave as rollActionSaveHere, preferredActiveGM, prepareDamageListToJSON, rollAbility, timedAwaitExecuteAsGM, unTimedExecuteAsGM } from "./GMAction.js";
@@ -44,7 +43,6 @@ import { hasEventEntries, eventOfTrigger, targetEvent } from "./lib/entries/resp
 import { dice3dEnabled, installedModules } from "./setupModules.js";
 import { concentrationCheckItemDisplayName } from "./Hooks.js";
 
-import { OnUseMacros } from "./apps/Item.js";
 import { runEvent } from "./lib/entries/engine.js";
 import { TroubleShooter } from "./apps/TroubleShooter.js";
 import { MidiActivityChoiceDialog } from "./apps/MidiActivityChoiceDialog.js";
@@ -79,17 +77,6 @@ export function getDamageType(flavorString: string = ''): string | undefined {
   const allTypes = Object.fromEntries(validDamageTypes.concat(validHealingTypes));
   return allTypes[flavorString.toLowerCase()];
 }
-
-// This doesn't seem to be used anywhere
-// export function getDamageFlavor(damageType): string | undefined {
-//   const validDamageTypes = Object.entries(GameSystemConfig.damageTypes).deepFlatten().concat(Object.entries(GameSystemConfig.healingTypes).deepFlatten())
-//   const allDamageTypeEntries = Object.entries(GameSystemConfig.damageTypes).concat(Object.entries(GameSystemConfig.healingTypes));
-//   if (validDamageTypes.includes(damageType)) {
-//     const damageEntry: any = allDamageTypeEntries?.find(e => e[0] === damageType);
-//     return damageEntry ? damageEntry[1].label : damageType
-//   }
-//   return undefined;
-// }
 
 /**
 *  Modifies the provided damageItem! For use during the isDamaged macro passes.
@@ -207,7 +194,6 @@ export let getTraitMult = (actor: Actor.Implementation, dmgTypeString: string, i
       if (!actor.system.traits) continue;
       // @ts-expect-error no dnd5e-types
       let trait = foundry.utils.deepClone(actor.system.traits[type].value);
-      // trait = trait.map(dt => dt.toLowerCase());
       let customs: string[] = [];
       // @ts-expect-error no dnd5e-types
       if (actor.system.traits[type].custom?.length > 0) {
@@ -295,84 +281,24 @@ export async function applyTokenDamage(
     noConcentrationCheck: false,
   }
 ): Promise<any[]> {
-  let allDamages: Record<string, DamageListEntry> = {};
   damageDetail = damageDetail.map(de => ({ ...de, value: (de.value ?? de.damage) }))
-  let workflow: Workflow | undefined = options.workflow;
-  // A macro running inside the item's use: that use's card (an earlier, finished one would be a guess)
-  if (item && !options.workflow) workflow = Workflow.runningFor(item);
-  // What a successful save does to the damage; applySaves adds Super Saver and Semi Super Saver.
-  const saveMultiplier = workflow?.activity ? getSaveMultiplierForActivity(workflow.activity) : itemSaveMultiplier(item);
-  // No dnd5e damage roll to carry the attacker's rules (ignore immunity, downgrade...): collect them as one would
-  const damageRules = collectDamageRules(workflow?.actor ?? item?.actor, item ?? workflow?.item);
-
   // Every member, matched by document: a caller's sets may hold Tokens or TokenDocuments
   const savers = new TokenDocumentSet(saves);
   const superSavers = new TokenDocumentSet(options.superSavers);
   const semiSuperSavers = new TokenDocumentSet(options.semiSuperSavers);
-  for (let token of new TokenDocumentSet(theTargets).documents) {
-    const actor = token.actor;
-    if (!actor?.uuid) continue;
-    const isHit = true;
-    const saved = savers.has(token);
-    const superSaver = superSavers.has(token);
-    const semiSuperSaver = semiSuperSavers.has(token);
-    const calcDamageOptions = {
-      invertHealing: true,
-      multiplier: 1,
-      midi: {
-        saved,
-        itemType: item?.type,
-        saveMultiplier,
-        isHit: true,
-        superSaver,
-        semiSuperSaver,
-        sourceActorUuid: (workflow?.actor ?? item?.actor)?.uuid ?? undefined,
-        // @ts-expect-error no dnd5e-types
-        uncannyDodge: foundry.utils.getProperty(actor, `flags.${MODULE_ID}.uncanny-dodge`) && item?.hasAttack,
-        // some options for ripper's module
-        save: saved,
-        targetUuid: tokenFor(token)?.uuid ?? "",
-        fumbleSave: false,
-        criticalSave: false,
-        isCritical: false,
-        isFumble: false
-      }
-    };
-    applyDamageRules(calcDamageOptions as CalcDamageOptions, damageRules);
-    const combinedDamage: DamageDescription[] = foundry.utils.deepClone(actor.calculateDamage(damageDetail, calcDamageOptions) || []);
-    const fullDamage = setupDamageDetails({
-      actorId: actor.id!,
-      actorUuid: actor.uuid,
-      options: calcDamageOptions as CalcDamageOptions,
-      critical: false,
-      calculatedDamages: combinedDamage,
-      damages: damageDetail,
-      isHit,
-      saved,
-      sceneId: canvas.scene?.id ?? "",
-      semiSuperSaver,
-      superSaver,
-      totalDamage,
-      targetUuid: tokenFor(token)?.uuid ?? "",
-    }, actor);
-    if (fullDamage) allDamages[actor.uuid] = fullDamage;
-  }
-
-  if (!options.updateOptions?.awaitDamageApplication) {
-    options.updateOptions ??= {};
-    options.updateOptions.awaitDamageApplication = true;
-  }
-  const cardIds: string[] = await timedAwaitExecuteAsGM("createReverseDamageCard", {
-    autoApplyDamage: configSettings.autoApplyDamage,
-    actorId: (workflow?.actor ?? item?.actor)?.id,
-    actorUuid: (workflow?.actor ?? item?.actor)?.uuid,
-    charName: workflow?.token?.name ?? workflow?.actor?.name ?? (item?.actor ? tokenOf(tokenFor(item.actor))?.name ?? item.actor.name : undefined) ?? game.user?.name,
-    damageList: prepareDamageListToJSON(Object.values(allDamages)),
-    chatCardUuid: workflow?.itemCardUuid,
-    updateOptions: options.updateOptions,
-    forceApply: options.forceApply,
+  const targetDamages: TargetDamageEntry[] = new TokenDocumentSet(theTargets).documents.map(token => ({
+    token,
+    damageDetail,
+    totalDamage,
+    saved: savers.has(token),
+    superSaver: superSavers.has(token),
+    semiSuperSaver: semiSuperSavers.has(token),
+  }));
+  // What a successful save does to the damage; applySaves adds Super Saver and Semi Super Saver.
+  return applyTargetDamages(targetDamages, item, options, {
+    saveMultiplier: workflow => workflow?.activity ? getSaveMultiplierForActivity(workflow.activity) : itemSaveMultiplier(item),
+    uncannyDodge: true,
   });
-  return cardIds;
 }
 
 /**
@@ -391,29 +317,61 @@ export async function applyTokenDamageMany(
     forceApply: false,
   }
 ): Promise<any[]> {
+  const entries: TargetDamageEntry[] = targetDamages.map(entry => ({
+    token: entry.token,
+    totalDamage: entry.totalDamage,
+    // Read when its target is reached, as before the two functions shared applyTargetDamages
+    get damageDetail() { return entry.damageDetail.map(de => ({ ...de, value: (de.value ?? de.damage) })) },
+  }));
+  return applyTargetDamages(entries, item, options, { saveMultiplier: () => 1, uncannyDodge: false });
+}
+
+interface TargetDamageEntry {
+  token: TokenOrDocument;
+  damageDetail: DamageDescription[];
+  totalDamage: number;
+  saved?: boolean;
+  superSaver?: boolean;
+  semiSuperSaver?: boolean;
+}
+
+/** applyTokenDamage and applyTokenDamageMany: each target's damage calculated, then one damage card for them all */
+async function applyTargetDamages(
+  targetDamages: TargetDamageEntry[],
+  item: Item.Implementation | null | undefined,
+  options: { workflow?: Workflow, updateOptions?: { awaitDamageApplication?: boolean, [key: string]: unknown }, forceApply?: boolean },
+  rules: { saveMultiplier: (workflow: Workflow | undefined) => number, uncannyDodge: boolean }
+): Promise<any[]> {
   let allDamages: Record<string, DamageListEntry> = {};
   let workflow: Workflow | undefined = options.workflow;
   // A macro running inside the item's use: that use's card (an earlier, finished one would be a guess)
   if (item && !options.workflow) workflow = Workflow.runningFor(item);
+  const saveMultiplier = rules.saveMultiplier(workflow);
+  // No dnd5e damage roll to carry the attacker's rules (ignore immunity, downgrade...): collect them as one would
   const damageRules = collectDamageRules(workflow?.actor ?? item?.actor, item ?? workflow?.item);
 
   for (const entry of targetDamages) {
     const actor = entry.token.actor;
     if (!actor?.uuid) continue;
-    const damageDetail = entry.damageDetail.map(de => ({ ...de, value: (de.value ?? de.damage) }));
+    const damageDetail = entry.damageDetail;
+    const saved = entry.saved ?? false;
+    const superSaver = entry.superSaver ?? false;
+    const semiSuperSaver = entry.semiSuperSaver ?? false;
     const calcDamageOptions = {
       invertHealing: true,
       multiplier: 1,
       midi: {
-        saved: false,
+        saved,
         itemType: item?.type,
-        saveMultiplier: 1,
+        saveMultiplier,
         isHit: true,
-        superSaver: false,
-        semiSuperSaver: false,
+        superSaver,
+        semiSuperSaver,
         sourceActorUuid: (workflow?.actor ?? item?.actor)?.uuid ?? undefined,
-        uncannyDodge: false,
-        save: false,
+        // @ts-expect-error no dnd5e-types
+        uncannyDodge: rules.uncannyDodge && foundry.utils.getProperty(actor, `flags.${MODULE_ID}.uncanny-dodge`) && item?.hasAttack,
+        // some options for ripper's module
+        save: saved,
         targetUuid: tokenFor(entry.token)?.uuid ?? "",
         fumbleSave: false,
         criticalSave: false,
@@ -431,10 +389,10 @@ export async function applyTokenDamageMany(
       calculatedDamages: combinedDamage,
       damages: damageDetail,
       isHit: true,
-      saved: false,
+      saved,
       sceneId: canvas.scene?.id ?? "",
-      semiSuperSaver: false,
-      superSaver: false,
+      semiSuperSaver,
+      superSaver,
       totalDamage: entry.totalDamage,
       targetUuid: tokenFor(entry.token)?.uuid ?? "",
     }, actor);
@@ -458,14 +416,6 @@ export async function applyTokenDamageMany(
   return cardIds;
 }
 
-export interface applyDamageDetails {
-  label: string;
-  damageDetail: any[];
-  damageTotal: number;
-  saves?: Set<Token | TokenDocument>;
-  superSavers?: Set<Token | TokenDocument>;
-  semiSuperSavers?: Set<Token | TokenDocument>;
-}
 /** Whether a damage detail heals: healing, or damage the target absorbs (Damage Absorption). Shared by the damage card's
  * figures and the damage's application so the two agree. */
 export function detailHeals(d: DamageDescription): boolean {
@@ -1295,7 +1245,6 @@ export function midiCustomEffect(target: foundry.abstract.DataModel.Any, change:
       }
     } else if (args[0] === "ItemMacro" || args[0] === MQItemMacroLabel) { // rewrite the ItemMacro if possible
       if (change.effect?.transfer) args[0] = `ItemMacro.${change.effect.parent?.uuid}`;
-      // else if (sourceId) args[0] = `ItemMacro.${sourceId}`;
       else {
         if (originUuid?.includes("Item.")) {
           // An origin on an item's effect (an aura's copy points at the aura) is that item's.
@@ -1373,19 +1322,6 @@ export function midiCustomEffect(target: foundry.abstract.DataModel.Any, change:
   }
   return true;
 }
-
-// Currently unused
-// export function checkImmunity(candidate, data, options, user) {
-//   // Not using this in preference to marking effect unavailable
-//   const parent: Actor | undefined = candidate.parent;
-//   if (!parent || !(parent instanceof CONFIG.Actor.documentClass)) return true;
-
-//   // @ts-expect-error no dnd5e-types
-//   const ci = parent.system.traits?.ci?.value;
-//   const statusId = (data.name ?? (data.label ?? "no effect")).toLocaleLowerCase(); // TODO 11 check this
-//   const returnvalue = !(ci.length && ci.some(c => c === statusId));
-//   return returnvalue;
-// }
 
 /** Untargets the user's targets at 0 hit points; with `only`, just those of them (a finished workflow's targets). */
 export function untargetDeadTokens(only?: Set<TokenOrDocument>) {
@@ -1780,15 +1716,6 @@ export function parseCountAction(value: string, defaultMode: "remove" | "permane
   const effectSpec = working.substring(actionIndex + 1) || undefined; // Everything after - or +
 
   return { count, mode, effectSpec, consecutive };
-}
-
-/**
- * Convert a CountAction back to its action string representation for storage
- * Format: [-+]effectSpec (e.g., "-", "+", "-petrified", "+prone")
- */
-export function countActionToString(action: CountAction): string {
-  const base = (action.consecutive ? "c" : "") + (action.mode === "remove" ? "-" : "+");
-  return action.effectSpec ? `${base}${action.effectSpec}` : base;
 }
 
 /** Parameters for actionSave handler functions */
@@ -2588,8 +2515,6 @@ export async function completeItemUse(itemRef: Item.Implementation | string, con
   if (activities.length === 0) {
     //@ts-expect-error no dnd5e-types
     return item.displayCard(message);
-    // error(`completeItemUse | item ${item.name} ${item.uuid} does not have a suitable activity`);
-    // return undefined;
   }
   // Apply the module prune hook (midi-qol.itemUseActivitySelect) before deciding: create() skips the
   // dialog for a single survivor and returns null (skip the roll) if modules removed them all.
@@ -2729,53 +2654,6 @@ export function logIncapacitatedCheckResult(actorName: string, status: string, l
   const displayString = status === "incapacitated" ? `${actorName} is ${getStatusName(status)}` : `${actorName} is ${getStatusName(status)} and therefore ${getStatusName("incapacitated")}`;
   if (logResult) log(displayString);
   if (warning) ui.notifications?.warn(displayString);
-}
-
-export function getUnitDist(x1: number, y1: number, z1: number, token2): number {
-  if (!canvas.dimensions) return 0;
-  const unitsToPixel = canvas.dimensions.size / canvas.dimensions.distance;
-  z1 = z1 * unitsToPixel;
-  const { x: x2, y: y2 } = tokenSourceCenter(token2);
-  const z2 = tokenSourceElevation(token2) * unitsToPixel;
-
-  const d =
-    Math.sqrt(
-      Math.pow(x2 - x1, 2) + Math.pow(y2 - y1, 2) + Math.pow(z2 - z1, 2)
-    ) / unitsToPixel;
-  return d;
-}
-
-export function distancePointToken({ x, y, elevation = 0 }, token, wallblocking = false): number | undefined {
-  if (!canvas || !canvas.scene) return undefined;
-  let coverACBonus = 0;
-  let tokenTileACBonus = 0;
-
-  if (!canvas.grid || !canvas.dimensions) undefined;
-  if (!token || x === undefined || y === undefined) return undefined;
-  if (!canvas || !canvas.grid || !canvas.dimensions) return undefined;
-  const tokenPos = tokenSourcePosition(token);
-  const tokenCenter = tokenSourceCenter(token);
-  const t2StartX = -Math.max(0, tokenPos.width / 2 - 0.5);
-  const t2StartY = -Math.max(0, tokenPos.height / 2 - 0.5);
-  //  const [row, col] = canvas.grid?.getGridPositionFromPixels(x, y) || [0, 0];
-  //  const [xBase, yBase] = canvas.grid?.getPixelsFromGridPosition(row, col) || [0, 0];
-  let xc, yc;
-  let distance = +Infinity;
-  for (let xStep = t2StartX; xStep < tokenPos.width / 2; xStep += 1) {
-    for (let yStep = t2StartY; yStep < tokenPos.height / 2; yStep += 1) {
-      const xBase = xStep * canvas.grid.size + tokenCenter.x;
-      const yBase = yStep * canvas.grid.size + tokenCenter.y;
-      ({ x: xc, y: yc } = canvas.grid.getCenterPoint({ x: xBase, y: yBase }) || { x: 0, y: 0 });
-      // ({ x: xc, y: yc } = canvas.grid.getCenterPoint.bind(canvas.grid)({ x, y }) || { x: 0, y: 0 });
-      const newDistance = measureGridPath(canvas.grid, [new PIXI.Point(x, y), { x: xc, y: yc }])?.distance ?? Infinity;
-      if (newDistance < 1) {
-        coverACBonus += 1;
-        tokenTileACBonus += 1;
-      }
-      if (newDistance < distance) distance = newDistance;
-    }
-  }
-  return distance;
 }
 
 export function checkDistance(t1: any, t2: any, distance: number, options: { wallsBlock?: boolean, includeCover?: boolean } = { wallsBlock: false, includeCover: true }): boolean {
@@ -3137,23 +3015,6 @@ export function measurePointDistance(p1: { x: number, y: number }, p2: { x: numb
   return measureGridPath(canvas.grid, [p1, p2])?.distance ?? 0;
 }
 
-/**
- * Measure distance from a token to a point using perimeter mode.
- * Finds the closest point on the token's perimeter polygon to the destination point,
- * then measures the grid distance between them.
- */
-function measureTokenToPointPerimeter(token: Token, destPoint: { x: number, y: number }): number {
-  if (!canvas?.grid || !canvas.dimensions) return -1;
-  const poly = getTokenPerimeterPolygon(token);
-
-  // Check if the point is inside the token's perimeter
-  if (poly.contains(destPoint.x, destPoint.y)) return 0;
-
-  // Find closest point on the token perimeter to the destination
-  const closest = closestPointOnPerimeter(poly, destPoint.x, destPoint.y);
-  return measurePointDistance(closest, destPoint);
-}
-
 const SCENE_UNIT_TO_DND5E: Record<string, string> = {
   ft: "ft", feet: "ft", foot: "ft",
   m: "m", meter: "m", meters: "m", metre: "m", metres: "m",
@@ -3164,25 +3025,6 @@ export function rangeToSceneUnits(value: number | undefined | null, units: strin
   const sceneUnit = canvas?.scene?.grid?.units?.toLowerCase() ?? "";
   const sceneUnitDnd = SCENE_UNIT_TO_DND5E[sceneUnit] ?? sceneUnit;
   return convertLengthTo(value, units, sceneUnitDnd);
-}
-
-/**
- * Get the perimeter-based distance from a token to a point, with gridification.
- * This applies the same gridification formula as getDistance in perimeter mode:
- *   distance = gridDistance + max(0, rawDistance - fudgeFactor)
- * Used for template placement range checks and clamping, always measuring from perimeter.
- * @param token - The token to measure from
- * @param point - The destination point
- * @returns The gridified distance, or -1 if invalid, or 0 if point is inside the token
- */
-export function getPerimeterDistanceToPoint(token: Token, point: { x: number, y: number }): number {
-  if (!canvas?.grid || !canvas.dimensions) return -1;
-  const rawDistance = measureTokenToPointPerimeter(token, point);
-  if (rawDistance < 0) return -1;
-  if (rawDistance === 0) return 0;
-  const gridDistance = canvas.dimensions.distance;
-  const fudgeFactor = configSettings.gridlessFudge ?? 0;
-  return gridDistance + Math.max(0, rawDistance - fudgeFactor);
 }
 
 
@@ -4217,7 +4059,6 @@ export function flagBonusButtons(actor: Actor.Implementation, flag: string, flag
     } else labelDetail = `${value}`
     buttons.push({
       icon: `<i class="${icon}"></i>`,
-      //          label: (flagData.label ?? "Bonus") + `  (${foundry.utils.getProperty(flagData, flagSelector) ?? "0"})`,
       label: (flagData?.label ?? "Bonus") + ` (${labelDetail})`,
       value: `${value}`,
       key: flag
@@ -4255,7 +4096,6 @@ export function flagBonusButtons(actor: Actor.Implementation, flag: string, flag
 
       buttons.push({
         icon: `<i class="${icon}"></i>`,
-        //          label: (flagData.label ?? "Bonus") + `  (${foundry.utils.getProperty(flagData, allSelector) ?? "0"})`,
         label: (flagData?.label ?? "Bonus") + (debugEnabled > 0 ? `: ${labelDetail}` : ""),
         value,
         key: flag
@@ -4281,9 +4121,6 @@ export class RollModifyDialog extends HandlebarsApplicationMixin(ApplicationV2) 
     flags: string[],
     flagSelector: string,
     targetObject: any,
-    // rollId: string,
-    // rollTotalId: string,
-    // rollHTMLId: string,
     title: string,
     content: HTMLElement | string,
     currentRoll: Roll,
@@ -4348,8 +4185,6 @@ export class RollModifyDialog extends HandlebarsApplicationMixin(ApplicationV2) 
     for (const button of Array.from(this.element.querySelectorAll(".dialog-button"))) {
       button.addEventListener("click", this._onClickButton.bind(this));
     }
-    // Michael note: I don't think this was doing anything?
-    // document.addEventListener("keydown.chooseDefault", this._onKeyDown.bind(this));
     for (const diceRoll of Array.from(this.element.querySelectorAll<HTMLDivElement>(".dice-roll"))) {
       diceRoll.addEventListener("click", this._onDiceRollClick.bind(this));
     }
@@ -4391,8 +4226,6 @@ export class RollModifyDialog extends HandlebarsApplicationMixin(ApplicationV2) 
       }
     }
 
-    // this.data.content = await midiRenderRoll(this.data.currentRoll);
-    // this.data.content = await this.data.currentRoll.render();
     return {
       ...context,
       content: this.data.content, // This is set by the callback
@@ -4420,23 +4253,12 @@ export class RollModifyDialog extends HandlebarsApplicationMixin(ApplicationV2) 
     this.submit(button);
   }
 
-  // _onKeyDown(event: KeyboardEvent) {
-  //   // Close dialog
-  //   if (event.key === "Escape" || event.key === "Enter") {
-  //     event.preventDefault();
-  //     event.stopPropagation();
-  //     this.close();
-  //   }
-  // }
-
   async submit(button) {
     try {
       if (button.callback) {
         await button.callback(this, button);
         // await this.getData({}; Render will do a get data, doing it twice breaks the button data?
-        // this.render({force: true});
       }
-      // this.close();
     } catch (err) {
       const message = "midi-qol | Optional flag roll error see console for details ";
       ui.notifications?.error(message);
@@ -4612,7 +4434,6 @@ export async function bonusDialog(
     await unTimedExecuteAsGM("queueUndoDataDirect", undoData)
 
     const buttonOwner = ownerOf(button.key);
-    // const rollMode = foundry.utils.getProperty(buttonOwner ?? {}, button.key)?.rollMode ?? safeGetGameSetting("core", "messageMode");
     // @ts-expect-error no dnd5e-types
     let rollMode = roll.options.rollMode;
     rollMode = (foundry.utils.getProperty(buttonOwner ?? {}, button.key) as any)?.rollMode ?? rollMode ?? safeGetGameSetting("core", "messageMode");
@@ -4749,7 +4570,6 @@ export async function bonusDialog(
           if (foundry.utils.getProperty(buttonOwner ?? this.actor ?? this, `${button.key}.criticalDamage`))
             //@ts-expect-error
             rollOptions.configured = false;
-          // rollOptions = { critical: (this.isCritical || this.rollOptions.critical), configured: false };
           //@ts-expect-error D20Roll
           newRoll = CONFIG.Dice.D20Roll.fromRoll(roll);
           const tempRoll = new DamageRoll(`${button.value}`, { ...((this.activity ?? this.item ?? this.actor)?.getRollData() ?? {}), ...roll!.data }, rollOptions);
@@ -5140,7 +4960,6 @@ export function getOptionalCountRemaining(actor: Actor.Implementation, flag: str
     let usedFlag = flag.replace(".count", ".used");
     if (foundry.utils.getProperty(actor, usedFlag) === game.combat.uuid || game.combat?.turns[game.combat?.turn ?? ""]?.actor?.uuid !== actor?.uuid) return 0;
   } else if (countValue === "reaction") {
-    // return await hasUsedReaction(actor)
     return actor.flags?.[MODULE_ID]?.actions?.reactionCombatRound && needsReactionCheck(actor) ? 0 : 1;
   } else if (countValue === "bonusAction") {
     return actor.flags?.[MODULE_ID]?.actions?.bonusActionCombatRound && needsBonusActionCheck(actor) ? 0 : 1;
@@ -5323,7 +5142,6 @@ export async function doReactions(targetRef: TokenOrDocument | string, triggerTo
     if (getReactionSetting(player) === "none") return noResult;
     if (!player || !player.active) player = ChatMessage.getWhisperRecipients("GM").find(u => u.active);
     if (!player) return noResult;
-    // enableNotifications(false);
     let reactions: ReactionItem[] = [];
     let reactionCount = 0;
     let reactionActivityList: ReactionItemReference[] = [];
@@ -5604,7 +5422,6 @@ export async function promptReactions(
     const actor = target?.actor;
     if (!actor) return;
     const usedReaction = hasUsedReaction(actor);
-    // if ( usedReaction && needsReactionCheck(actor)) return false;
     const midiFlags: any = foundry.utils.getProperty(actor ?? {}, `flags.${MODULE_ID}`);
     let result;
     let reactionActivities: Activity[] = [];
@@ -5881,7 +5698,6 @@ export async function reactionDialog(
             else resolve(offersOnly);
           }
         }
-        // actor.reset();
         resolve(noResult)
       };
       // Declined (button, close), or closed because the request was answered for the player: no reaction from here
@@ -6258,7 +6074,6 @@ function mySafeEval(expression: string, sandbox: AnyMutableObject, onErrorReturn
 
 export async function evalReactionActivationCondition(workflow: Workflow, condition: string | undefined | boolean, target: TokenOrDocument, options: any = {}): Promise<boolean> {
   if (options.errorReturn === undefined) options.errorReturn = false
-  // if (condition === undefined || condition === "" || condition === false) return false;
   return evalActivationCondition(workflow, condition, target, options);
 }
 export async function evalActivationCondition(workflow: Workflow | undefined, condition: string | undefined | boolean, target?: TokenOrDocument, options: any = {}): Promise<boolean> {
@@ -6847,7 +6662,6 @@ export function evalCondition(condition: string | number | boolean | undefined, 
 
 export function computeTemplateShapeDistance(templateDocument: MeasuredTemplateDocument) {
   let { x, y, direction, distance } = templateDocument;
-  // let { direction, distance, angle, width } = templateDocument;
   if (!canvas || !canvas.scene) return { shape: undefined, distance: 0 };
   distance ??= 0;
   distance *= canvas.dimensions?.distancePixels ?? 1;
@@ -6901,16 +6715,6 @@ export function getVitalityDeadStatus() {
   let condition = CONFIG.statusEffects.find(efData => efData.id === conditionId);
   if (condition || !ceInterface) return condition;
   return ceInterface.findEffect({ effectId: conditionId?.replace("zce-", "ce-") });
-}
-
-export function ConvenientEffectsHasEffect(effectName: string, actor: Actor.Implementation, ignoreInactive: boolean = true) {
-  if (ignoreInactive) {
-    return CEHasEffectApplied({ effectName, uuid: actor.uuid })
-  } else {
-    const effect = actor.appliedEffects.find(ef => ef.name === effectName);
-    if (!effect) return false;
-    return !!isConvenientEffect(effect);
-  }
 }
 
 export function isInCombat(actor: Actor.Implementation) {
@@ -7076,7 +6880,6 @@ export async function asyncHooksCallAll(hook: string, ...args): Promise<boolean 
     console.log(`DEBUG | midi-qol async Calling ${hook} hook with args:`);
     console.log(args);
   }
-  // console.warn(`DEBUG | midi-qol async Calling ${hook} hook with args:`, ...args);
   const hookEvents = Hooks.events[hook];
   if (debugEnabled > 1) debug("asyncHooksCall", hook, "hookEvents:", hookEvents, args)
   if (!hookEvents) return undefined;
@@ -7120,7 +6923,6 @@ export async function asyncHooksCall(hook: string, ...args): Promise<boolean | u
     console.log(`DEBUG | midi-qol async Calling ${hook} hook with args:`);
     console.log(args);
   }
-  // console.warn(`DEBUG | midi-qol async Calling ${hook} hook with args:`, ...args);
 
   const hookEvents = Hooks.events[hook];
   if (debugEnabled > 1) log("asyncHooksCall", hook, "hookEvents:", hookEvents, args)
@@ -7869,7 +7671,6 @@ export async function doConcentrationCheck(actor: Actor.Implementation, saveDC: 
     }
   }
 
-  // foundry.utils.setProperty(itemData, "name", itemDisplayName);
   return await _doConcentrationCheck(actor, itemData)
 }
 
@@ -8151,15 +7952,6 @@ export function calcTokenCover(attacker: TokenOrDocument, target: TokenOrDocumen
   return coverCalc.targetCover(target);
 }
 
-const MaxNameLength = 20;
-export function getLinkText(entity?: TokenOrDocument | Actor.Implementation | Item.Implementation | null) {
-  if (!entity) return "<unknown>";
-  let name = entity.name ?? "unknown";
-  if (entity instanceof foundry.canvas.placeables.Token && !configSettings.useTokenNames) name = entity.actor?.name ?? name;
-  const uuid = entity instanceof foundry.canvas.placeables.Token ? entity.document.uuid : entity.uuid;
-  if (entity instanceof foundry.canvas.placeables.Token) return `@UUID[${uuid}]{${name.slice(0, MaxNameLength - 5)}}`;
-  return `@UUID[${uuid}]{${name?.slice(0, MaxNameLength - 5)}}`;
-}
 
 /** A token's image on midi's target lists: its actor's portrait for a character with Use Player Portrait; a video as a still */
 export async function tokenPortrait(document: TokenDocument.Implementation): Promise<string> {
@@ -8641,13 +8433,6 @@ export function getUpdatesCache(uuid: string | undefined | null) {
   return updatesCache[uuid] ?? {};
 }
 
-export function addUpdatesCacheFlags(uuid: string | undefined | null, updates: any, prepend = MODULE_ID) {
-  if (!uuid) return;
-  if (prepend) updates = { [prepend]: updates };
-  updates = changedUpdates(uuid, foundry.utils.expandObject({ flags: updates }));
-  updatesCache[uuid] = foundry.utils.mergeObject(updatesCache[uuid] ?? {}, updates, { insertKeys: true, insertValues: true, inplace: false });
-}
-
 export function addUpdatesCache(uuid: string | undefined | null, updates: any) {
   if (!uuid) return;
   const { rolls, ...rest } = foundry.utils.expandObject(updates) as Record<string, unknown>;
@@ -8795,27 +8580,6 @@ export function doSyncRoll(roll: Roll, source: string | undefined) {
     return roll.evaluateSync()
 }
 
-// TODO: See if there's a cleaner way of doing these
-export function setRollMinDiceTerm(roll: Roll, minValue: number, count = 1) {
-  for (const [i, d] of roll.dice.entries()) {
-    if (i >= count) break;
-    d.results.forEach(r => {
-      if (r.result < minValue) r.result = Math.min(minValue, d.faces ?? 1);
-    });
-  };
-  return refreshRollTotal(roll);
-}
-
-export function setRollMaxDiceTerm(roll: Roll, maxValue: number, count = 1) {
-  for (const [i, d] of roll.dice.entries()) {
-    if (i >= count) break;
-    d.results.forEach(r => {
-      if (r.result > maxValue) r.result = Math.max(1, maxValue);
-    });
-  };
-  return refreshRollTotal(roll);
-}
-
 /** A roll's total worked out again after its dice results were changed in place */
 export function refreshRollTotal<T extends Roll>(roll: T): T {
   //@ts-expect-error Roll#_total and _evaluateTotal are protected
@@ -8900,10 +8664,6 @@ export async function CEToggleEffect(options: { effectName?: string, uuid: strin
 
 export function CEHasEffectApplied(options: { effectName: string, uuid: string | null | undefined, effectId?: string, origin?: string }): boolean {
   return !!ceInterface?.hasEffectApplied({ ...options, uuid: options.uuid ?? undefined });
-}
-
-export function isConvenientEffect(effect: ActiveEffect.Implementation): boolean {
-  return !!(effect?.flags?.["dfreds-convenient-effects"]?.isConvenient);
 }
 
 export function getActivityDefaultDamageType(workflow: Workflow): string {
@@ -9158,25 +8918,6 @@ let _targetSaveDepth = 0;
 export let _userInitiatedTarget = false;
 export function setUserInitiatedTarget(value: boolean) { _userInitiatedTarget = value; }
 
-export function pushTargetSave() {
-  if (_targetSaveDepth === 0) {
-    _savedTargetIds = Array.from(game.user?.targets ?? []).map(t => t.id);
-  }
-  _targetSaveDepth++;
-
-}
-
-export function popTargetSave() {
-  _targetSaveDepth--;
-  const willRestore = _targetSaveDepth <= 0 && _savedTargetIds !== null;
-
-  if (willRestore) {
-    updateUserTargets(_savedTargetIds!);
-    _savedTargetIds = null;
-    _targetSaveDepth = 0;
-  }
-}
-
 export function clearTargetSave() {
 
   _savedTargetIds = null;
@@ -9219,8 +8960,6 @@ export function getItemFromEffectOrigin(origin: string, alreadyVisited: string[]
   }
   return originItem;
 }
-
-export type OpType = "equal" | "insert" | "delete" | "replace";
 
 export interface EqualOp { type: "equal"; text: string }
 export interface InsertOp { type: "insert"; text: string }

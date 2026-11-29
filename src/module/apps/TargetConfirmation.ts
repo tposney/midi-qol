@@ -5,8 +5,8 @@ import { markFlanking } from "../../rules/flanking/marking.js";
 import { computeFlankingStatus } from "../services/flanking/service.js";
 import { Activity } from "../../globals.js";
 import { i18n, error, i18nFormat } from "../../midi-qol.js";
-import { checkMechanic, checkRule, configSettings, targetConfirmation } from "../settings.js";
-import { TOTAL_COVER, HALF_COVER, THREE_QUARTERS_COVER, activityHasAreaTarget, checkActivityRange, getCoverBonus, getToken, isInCombat, isValidTarget, tokenForActor, updateUserTargets, getTokenName } from "../utils.js";
+import { checkMechanic, configSettings, targetConfirmation } from "../settings.js";
+import { TOTAL_COVER, HALF_COVER, THREE_QUARTERS_COVER, activityHasAreaTarget, checkActivityRange, getCoverBonus, isInCombat, isValidTarget, updateUserTargets, getTokenName } from "../utils.js";
 import { shouldEnforceSingleTarget } from "../activities/activityHelpers.js";
 import { getTokenPlayerName } from "../utils.js";
 import { TroubleShooter } from "./TroubleShooter.js";
@@ -244,8 +244,6 @@ export class TargetConfirmationDialog extends HandlebarsApplicationMixin(Applica
     const actor = this.data.activity.actor;
     const token = tokenOf(tokenFor(actor));
     for (let target of targets) {
-      // if (maxTargets && data.targets.length >= maxTargets) break;
-
       // Note: no need to revaldiate targets, they are filtered before first render and each time token selection changes
 
       let img = target.document.texture.src as string;

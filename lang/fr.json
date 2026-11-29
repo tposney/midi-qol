@@ -129,8 +129,6 @@
   "midi-qol.Hint": "Configurer les différents paramètres des flux pour midi-qol. Attention, il y en a beaucoup",
   "midi-qol.CriticalSoundName": "Coup critique",
   "midi-qol.FumbleSoundName": "Échec critique",
-  "midi-qol.AutoFastForwardAbilityRolls.Name": "Jets de caractéristique rapide",
-  "midi-qol.AutoFastForwardAbilityRolls.Hint": "Cliquer sur une caractéristique pour commencer un test/sauvegarde ou un jet de compétence lancera un jets rapide",
   "midi-qol.UseCustomSounds.Name": "Activer les sons personnalisés Midi QoL",
   "midi-qol.UseCustomSounds.Hint": "S'il est activé, il remplacera les sons du système par les sons ci-dessous",
   "midi-qol.DebugOptions": {

@@ -72,8 +72,3 @@ export function useBarrierBetween(from: TokenDocument.Implementation | ElevatedP
   }
   return undefined;
 }
-
-/** Whether a token is inside a barrier to uses (the creatures a Protective Field shelters) */
-export function insideUseBarrier(token: TokenDocument.Implementation, region: RegionDocument.Implementation): boolean {
-  return inside(region, pointOf(token));
-}

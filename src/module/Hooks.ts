@@ -13,10 +13,10 @@ import { colorChatMessageHandler, nsaMessageHandler, hideStuffHandler, hideRollU
 import { preferredActiveGM, processUndoDamageCard, whisperRollToPlayer } from "./GMAction.js";
 import { registerOrphanAnimations } from "./lib/orphanAnimations.js";
 import { addViewAsPlayerOption } from "./ChatClasses/DamageCardMessage.js";
-import { damageActiveHas, untargetDeadTokens, untargetAllTokens, midiCustomEffect, removeReactionUsed, removeBonusActionUsed, expireRollEffect, removeActionUsed, setupOptionalBonusResets, clearUpdatesCache, expireEffects, processConcentrationRequestMessage, doConcentrationCheck, completeActivityUse, isAutoFastForward, areMidiKeysPressed, throttledScrollBottom, getVitalityItem, tokenForActor, resolveItemMacro, resolveActivityMacro, doSyncRoll, getTokenPerimeterPolygon, closestPointOnPerimeter, measurePointDistance, onUserManualTarget, toggleStatus, videoThumbnail } from "./utils.js";
+import { damageActiveHas, untargetDeadTokens, untargetAllTokens, midiCustomEffect, removeReactionUsed, removeBonusActionUsed, expireRollEffect, removeActionUsed, setupOptionalBonusResets, clearUpdatesCache, expireEffects, processConcentrationRequestMessage, doConcentrationCheck, completeActivityUse, isAutoFastForward, areMidiKeysPressed, throttledScrollBottom, getVitalityItem, resolveItemMacro, resolveActivityMacro, doSyncRoll, getTokenPerimeterPolygon, closestPointOnPerimeter, measurePointDistance, onUserManualTarget, toggleStatus, videoThumbnail } from "./utils.js";
 import { releaseForcedNormalKeys } from "./lib/rollKeys.js";
 import { computeAdvantageFlagsSync } from "./lib/RollModifierTracker.js";
-import { checkRule, configSettings, dragDropTargeting } from "./settings.js";
+import { configSettings, dragDropTargeting } from "./settings.js";
 import { checkWounded, checkDeleteTemplate, preUpdateItemActorOnUseMacro, zeroHPExpiry, incapacitatedExpiry, deathSaveHook } from "./patching.js";
 import { TroubleShooter } from "./apps/TroubleShooter.js";
 import { Workflow } from "./Workflow.js";
@@ -595,10 +595,8 @@ export function initHooks() {
       //@ts-expect-error
       message.updateSource({ "system.activations": activations });
       const processActivations = async () => {
-        // if (activityList.length > 0) await busyWait(10);
         for (let activity of activityList) {
           await completeActivityUse(activity, { midiOptions: { noUseWarning: true } }, {}, {});
-          // await unTimedExecuteAsGM("completeActivityUse", { activityUuid: activity.uuid, actorUuid: actor.uuid, usage: {}, dialog: {}, message: {} });
         }
       }
       processActivations().catch(err => {
@@ -783,7 +781,6 @@ Hooks.on("dnd5e.preRollDamage", (rollConfig, dialogConfig, messageConfig) => {
     // @ts-expect-error no dnd5e-types
     if (actorSpellBonus) rollConfig.rolls[0].parts.push(actorSpellBonus);
   }
-  // return preRollDamageHook(item, rollConfig)
   return true;
 });
 

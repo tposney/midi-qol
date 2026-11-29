@@ -23,8 +23,6 @@ const EVENT_OF_TRIGGER: Record<string, string> = {
   reactionsave: "saveRequested", reactionsavefail: "saveFailed", reactionsavesuccess: "saveSucceeded", reactiondamage: "damaging", reactionheal: "healing"
 };
 
-export const RESPONSE_EVENTS = [...new Set(Object.values(EVENT_OF_TRIGGER))];
-
 export function eventOfTrigger(triggerType: string): string | undefined { return EVENT_OF_TRIGGER[triggerType]; }
 
 interface Pending { event: Record<string, unknown>, presented: boolean }

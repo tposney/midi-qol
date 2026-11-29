@@ -6,7 +6,7 @@ import { TokenDocumentSet } from "../lib/tokenDocumentSet.js";
 import { configSettings, safeGetGameSetting } from "../settings.js";
 import { expireMyEffects, getAutoRollAttack, getAutoRollDamage, isActivityType, isAutoFastForward } from "../utils.js";
 import { setStepRun } from "../steps/steps.js";
-import { Workflow, workflowStepHost, type WorkflowState } from "../Workflow.js";
+import { Workflow, type WorkflowState } from "../Workflow.js";
 
 /** midi's steps (M5): the attack roll and the hits. Moved from Workflow's WorkflowState_<name> methods; `this` is `workflow`. */
 export function registerAttackSteps(): void {
@@ -121,8 +121,6 @@ export function registerAttackSteps(): void {
         // Nothing to roll, but the effects stage still runs: "apply to self always" effects, its macro passes and hooks
         return "midi-qol.ApplyDynamicEffects";
       }
-      // if (configSettings.autoRollDamage !== "always") return "midi-qol.RollFinished";
-      // else return "midi-qol.WaitForDamageRoll";
     }
     return workflow.postAttackRollState;
   });

@@ -106,8 +106,6 @@
   "midi-qol.Hint": "Konfigurier die verschiedenen Workflow-Einstellungen für Midi-Qol. Sei gewarnt, es gibt viele davon",
   "midi-qol.CriticalSound.Name": "Kritischer Treffer",
   "midi-qol.FumbleSound.Name": "Patzer",
-  "midi-qol.AutoFastForwardAbilityRolls.Name": "Schnellvorlauf-Fertigkeitswürfe",
-  "midi-qol.AutoFastForwardAbilityRolls.Hint": "Klicken auf eine Fähigkeit zum Starten einer Probe oder eines Fertigkeitswurfs / Rettungswurfs führt automatisch zu einem Schnellvorlauf",
   "midi-qol.UseCustomSounds.Name": "Benutzerdefinierte Midi-Qol-Klänge aktivieren",
   "midi-qol.UseCustomSounds.Hint": "Falls eingestellt, werden die Systemgeräusche mit den unten aufgeführten Geräuschen überschrieben",
   "midi-qol.autoCheckHitOptions": {

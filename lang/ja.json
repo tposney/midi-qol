@@ -105,8 +105,6 @@
   "midi-qol.Hint": "Midi-QOLの各種ワークフロー設定を行います。項目が多くあるのでご注意ください。",
   "midi-qol.CriticalSoundName": "クリティカルヒット",
   "midi-qol.FumbleSoundName": "ファンブル",
-  "midi-qol.AutoFastForwardAbilityRolls.Name": "能力値ロールの確認を自動スキップ",
-  "midi-qol.AutoFastForwardAbilityRolls.Hint": "セーヴ/スキル/能力値ロールを開始する能力値をクリックすると、有利/不利などのダイアログをスキップしてロールを行います。Ctrl(Cmd)/Alt/Shiftの修飾キーを併用できます。",
   "midi-qol.UseCustomSounds.Name": "Midi-QOLカスタムサウンドを有効にする",
   "midi-qol.UseCustomSounds.Hint": "有効にすると、システムサウンドを独自のもので上書きします。設定は「Midiカスタムサウンド設定」から行います",
   "midi-qol.DebugOptions": {

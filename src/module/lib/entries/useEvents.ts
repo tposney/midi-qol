@@ -157,11 +157,6 @@ interface UseContributions {
 
 const contributions = new WeakMap<Workflow, UseContributions>();
 
-/** A modifier this use gives an actor's rolls (a use option's: Careful Spell's success on a target's save) */
-export function addUseRollModifier(workflow: Workflow, actorUuid: string, modifier: RollModifier, rolls?: readonly RollKind[]): void {
-  contributionsOf(workflow).modifiers.push({ actorUuid, rolls, modifier });
-}
-
 function contributionsOf(workflow: Workflow): UseContributions {
   let found = contributions.get(workflow);
   if (!found) contributions.set(workflow, found = { modifiers: [], damage: [], damageChanges: [] });
@@ -565,11 +560,6 @@ async function entryRollModifiers(query: RollQuery): Promise<RollModifier[]> {
 function workflowOfDamage(options: { midi?: { itemCardUuid?: string } }): Workflow | undefined {
   const uuid = options?.midi?.itemCardUuid;
   return uuid ? Workflow.getWorkflow(uuid) : undefined;
-}
-
-/** For the tests and the why: what the use's entries contributed */
-export function useContributions(workflow: Workflow): Readonly<UseContributions> | undefined {
-  return contributions.get(workflow);
 }
 
 export function registerUseEvents() {

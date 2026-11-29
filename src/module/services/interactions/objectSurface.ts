@@ -42,7 +42,6 @@ declare module "../../api/services.js" {
   interface MidiServices { objectTargets: ObjectTargetsProvider, interactionTarget: InteractionTargetProvider, interactionAccess: InteractionAccessProvider }
 }
 
-export const STAND_IN_FLAG = "standInFor";
 const OBJECT_TARGETS = ["object", "creatureOrObject", "any"];
 
 export function defineObjectSurface() {

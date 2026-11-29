@@ -99,20 +99,6 @@ export let hideRollRender = (msg: ChatMessage.Implementation, html: HTMLElement,
 
 export let hideRollUpdate = (message: ChatMessage.Implementation, data: ChatMessage.UpdateData, options: ChatMessage.Database.OnUpdateOptions, id: string) => {
   return true;
-  /*
-  if (forceHideRoll && (message.whisper.length > 0 || message.blind)) {
-    if (!game.user?.isGM && ((!message.isAuthor && (message.whisper.indexOf(game.user?.id ?? "") === -1) || message.blind))) {
-      let messageLi = document.querySelector<HTMLLIElement>(`.message[data-message-id=${data._id}]`);
-      if (debugEnabled > 0) warn("hideRollUpdate: Hiding ", message.whisper, messageLi)
-      if (messageLi) messageLi.style.display = "none";
-      if (ui.sidebar?.popouts.chat) {
-        let popoutLi = ui.sidebar.popouts.chat.element.querySelector<HTMLLIElement>(`.message[data-message-id=${data._id}]`)
-        if (popoutLi) popoutLi.style.display = "none";
-      }
-    }
-  }
-  return true;
-  */
 };
 
 export let hideStuffHandler = (message: ChatMessage.Implementation, html: HTMLElement, data: ChatMessage.MessageData | undefined) => {

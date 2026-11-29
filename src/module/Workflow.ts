@@ -26,7 +26,6 @@ import { flowVariant, getFlow } from "./steps/flows.js";
 import { ABORT, runSteps, SUSPEND, type EngineHost, type StepMove } from "./steps/engine.js";
 import { PORT_NAMES, type PortName, type WorkflowPorts } from "./steps/ports.js";
 import { getDistance } from "./services/distance/service.js";
-import { computeFlankedStatus, computeFlankingStatus } from "./services/flanking/service.js";
 import { speakerFor } from "./utils.js";
 import { warn, debug, log, i18n, i18nFormat, busyWait, error, debugEnabled, MQItemMacroLabel, GameSystemConfig, MODULE_ID, MQActivityMacroLabel, MQDamageRollTypes } from "../midi-qol.js";
 import { TeleportOption } from "./activities/teleport.js";
@@ -36,14 +35,13 @@ import { TokenDocumentSet, hookTarget, tokenOf } from "./lib/tokenDocumentSet.js
 import type { TagSnapshot } from "./lib/tags.js";
 import { chosenEffectId, rolledDamageTypeChoice, type ChoiceValue, type StoredChoice } from "./lib/choices.js";
 import { RECORD_SETS, RecordSet, RecordFacts, STATE_KEYS, StateKey, attributionMap, attributionTriples, cardDamageRolls, cardMidi, rollTypeOf, cardOtherConsumption, cardPreSelected, messagesFrom, recordList, recordPath, recordPathOfUuid, storedMidiFlag } from "./lib/cardState.js";
-import { preferredActiveGM, rollAbility, useDamageList, SAVE_REQUEST, socketlibSocket, timedAwaitExecuteAsGM, timedExecuteAsGM, unTimedExecuteAsGM } from "./GMAction.js";
+import { preferredActiveGM, rollAbility, useDamageList, SAVE_REQUEST, timedAwaitExecuteAsGM, timedExecuteAsGM, unTimedExecuteAsGM } from "./GMAction.js";
 import { askUser } from "./lib/requests.js";
 import { beginPlayerWait, endPlayerWaitsOwnedBy, rollDialogsFor, trackPlayerWait, withdrawPlayerWaitsOwnedBy, type PlayerWait, type WaitChoiceSpec } from "./lib/playerWaits.js";
 import { installedModules } from "./setupModules.js";
-import { offerFollowUps } from "./followUps.js";
-import { configSettings, autoRemoveTargets, checkRule, checkMechanic, safeGetGameSetting, useWeakReferences, onUseMacroOptions, chatCardUpdates } from "./settings.js";
+import { configSettings, autoRemoveTargets, checkMechanic, safeGetGameSetting, useWeakReferences, onUseMacroOptions, chatCardUpdates } from "./settings.js";
 import { challengeVisibleToPlayers, saveDisplayMode } from "./lib/saveVisibility.js";
-import { BONUS_REQUEST, createDamageDetail, processDamageRoll, reconstructDamageLists, untargetDeadTokens, checkIncapacitated, getAutoRollDamage, isAutoFastForward, getAutoRollAttack, checkNearby, expireMyEffects, validTargetTokens, userTargetsKeepingUndrawn, HEALING_BUTTON_KEY, isActivityType, getOrCreateTokenForActorAsSet, doReactions, type ReactionResult, playerFor, requestPCActiveDefence, evalActivationCondition, asyncHooksCallAll, asyncHooksCall, renderSaveRollHTML, tokenForActor, getOrCreateTokenForActor, createConditionData, evalCondition, computeCoverBonus, computeTargetAC, TOTAL_COVER, THREE_QUARTERS_COVER, HALF_COVER, hasCoverTotal, isInCombat, displayDSNForRoll, setActionUsed, getTokenDocument, getToken, addRollTo, sumRolls, throttledUpdate, getCachedDocument, getUpdatesCache, clearUpdatesCache, getDamageType, getTokenName, tokenPortrait, setRollOperatorEvaluated, evalAllConditions, evalAllConditionsAsync, getAppliedEffects, CEAddEffectWith, getCEEffectByName, CEHasEffectApplied, CERemoveEffect, CEToggleEffect, getActivityDefaultDamageType, activityHasAreaTarget, DSNMarkDiceDisplayed, expectedTemplateCount, placedTemplateCount, getSaveMultiplierForActivity, checkActivityRange, isRangeCheckable, getActivityAutoTargetAction, activityHasEmanationNoTemplate, completeActivityUse, getActor, getConcentrationEffect, convertDuration, getRemoveAllButtons, requestPCSave, pcSaveOptions, addUpdatesCache, MidiOptions, getOptionalCountRemainingShortFlag, bonusDialog, getTargetDescriptor, queueUpdate, addAttribution, renderAttributionTooltip, getAdvantageModeTitle, resolveItemMacro, resolveActivityMacro, midiFlag, updateUserTargets, getConsumptionData, toMessageMode, toLegacyRollMode, isDnd5eRollMessage, rollAnswersRequest, type SaveRequestKind, dnd5eRollType, tokenSourceElevation, applyStatusCondition } from "./utils.js";
+import { BONUS_REQUEST, createDamageDetail, reconstructDamageLists, untargetDeadTokens, getAutoRollDamage, isAutoFastForward, getAutoRollAttack, HEALING_BUTTON_KEY, isActivityType, getOrCreateTokenForActorAsSet, doReactions, type ReactionResult, playerFor, requestPCActiveDefence, evalActivationCondition, asyncHooksCallAll, asyncHooksCall, renderSaveRollHTML, getOrCreateTokenForActor, createConditionData, evalCondition, computeCoverBonus, computeTargetAC, TOTAL_COVER, THREE_QUARTERS_COVER, HALF_COVER, hasCoverTotal, isInCombat, displayDSNForRoll, addRollTo, sumRolls, throttledUpdate, getCachedDocument, getUpdatesCache, clearUpdatesCache, getDamageType, getTokenName, tokenPortrait, setRollOperatorEvaluated, evalAllConditions, evalAllConditionsAsync, getAppliedEffects, CEAddEffectWith, getCEEffectByName, CEHasEffectApplied, CERemoveEffect, CEToggleEffect, getActivityDefaultDamageType, activityHasAreaTarget, DSNMarkDiceDisplayed, expectedTemplateCount, placedTemplateCount, getSaveMultiplierForActivity, getActivityAutoTargetAction, activityHasEmanationNoTemplate, completeActivityUse, getActor, getConcentrationEffect, convertDuration, getRemoveAllButtons, requestPCSave, pcSaveOptions, addUpdatesCache, MidiOptions, getOptionalCountRemainingShortFlag, bonusDialog, getTargetDescriptor, queueUpdate, addAttribution, renderAttributionTooltip, getAdvantageModeTitle, resolveItemMacro, resolveActivityMacro, midiFlag, updateUserTargets, getConsumptionData, toMessageMode, toLegacyRollMode, isDnd5eRollMessage, rollAnswersRequest, dnd5eRollType, tokenSourceElevation, applyStatusCondition } from "./utils.js";
 import { OnUseMacros } from "./apps/Item.js";
 import { bonusCheck, collectBonusFlags, defaultRollOptions, buildPreComputedAdvantageMap, checkActivityAbilities } from "./patching.js";
 import { collectRollModifiers } from "./services/rollModifiers/service.js";
@@ -62,16 +60,16 @@ import { approveBonus } from "./services/rollBonuses/approval.js";
 import { applyStandingChoices, setStandingChoice, standingKey } from "./services/rollBonuses/standing.js";
 import { askOffers } from "./lib/entries/offers.js";
 import { reportServiceProblem } from "./api/services.js";
-import { saveTargetsUndoData, saveUndoData } from "./undo.js";
+import { saveUndoData } from "./undo.js";
 import { TroubleShooter } from "./apps/TroubleShooter.js";
 import { restoredUse, useChangesJson } from "./lib/useChanges.js";
 import { SECTION_TEMPLATES, USAGE_MESSAGE_TYPE, cardSaveRoll, type MidiCardSection, type SectionName } from "./ChatClasses/UsageCardMessage.js";
-import { activityHasScaledTargetCount, computeActivityTemplateTargets, computeOffLevelTemplateTargets, createActivityTemplateRegions, postTemplateConfirmTargets, regionShapeOrigin, setDamageRollMinTerms } from "./activities/activityHelpers.js";
+import { computeActivityTemplateTargets, computeOffLevelTemplateTargets, regionShapeOrigin, setDamageRollMinTerms } from "./activities/activityHelpers.js";
 import { Activity, Dnd5eChatMessage, ActivitySave, ActivityCheck, ActivityUseConfiguration, DamageDescription, DamageListEntry, TokenOrDocument, DND5ETargetDescriptor, CombinedTargetDescriptor, ActivityEffectData, QueueSaveRollOptions, SaveDetails, ProcessTargetSaveContext, ModuleIntegrationFlags, ModuleIntegrationRequests, MonksTokenBarRequest, FlashRollsRequest, EpicRollsRequest, RollProcessConfig, RollDialogConfig } from "../globals.js";
 import { AnyMutableObject, AnyObject, EmptyObject, InexactPartial } from "fvtt-types/utils";
 import Token = foundry.canvas.placeables.Token;
 import { computeAttackAdvantage } from "./rolls/attack.js";
-import { collectDamageRules, DamageRules, mergeDamageRules, sameDamageRules, storeDamageRules } from "./lib/damageRules.js";
+import { DamageRules, mergeDamageRules, sameDamageRules, storeDamageRules } from "./lib/damageRules.js";
 import { RollModifierTracker, CriticalModifierFlags, computeCriticalModifiers, computeTargetCriticalModifiers, getFlagDisplayName } from "./lib/RollModifierTracker.js";
 
 /**
@@ -2019,9 +2017,6 @@ export class Workflow {
   get damageFlavor() {
     if (isActivityType(this.activity, "heal")) return i18n("midi-qol.BaseHealingFlavor");
     return i18n("midi-qol.BaseDamageFlavor");
-    // See what the reception to a simple header is
-    // if (this.rawDamageDetail?.filter(d => d.damage !== 0).length === 0) return `(${allDamageTypes[this.defaultDamageType ?? "none"].label})`
-    // return `(${this.rawDamageDetail?.filter(d => d.damage !== 0).map(d => allDamageTypes[d.type].label || d.type)})`;
   }
 
   #randomItemId: string | undefined;
@@ -4578,15 +4573,6 @@ export class Workflow {
         );
       }
       // 13.0.39 isDamaged Hook is always called inside processDamageRoll, so don't do it here
-      // If auto applying damage can do a better test when damage application has been calculdated
-      // if (wasDamaged && triggerList.includes("isDamaged") && !configSettings.autoApplyDamage.toLocaleLowerCase().includes("yes")) {
-      //  result.push(...await this.callMacros(this.item,
-      //    actorOnUseMacros?.getMacros("isDamaged"),
-      //    "TargetOnUse",
-      //    "isDamaged",
-      //    targetMacroOptions(target))
-      //  );
-      // }
       if (wasHit && triggerList.includes("isHit")) {
         result.push(...await this.callMacros(this.item,
           actorOnUseMacros?.getMacros("isHit"),
@@ -4852,20 +4838,6 @@ export class Workflow {
     await this.setBonusDamageRolls(validRolls);
     if (this.workflowOptions?.damageRollDSN !== false) await this.throwDamageDice(this.bonusDamageRolls!);
   }
-
-  // TODO: Kill?
-  // macroDataToObject(macroData: any): any {
-  //   const data = macroData
-  //   for (let documentsName of ["targets", "failedSaves", "criticalSaves", "fumbleSaves", "saves", "superSavers", "semiSuperSavers"]) {
-  //     delete data[documentsName];
-  //   }
-  //   data.actorUuid = data.actor?.uuid;
-  //   delete data.actor;
-  //   data.itemUuid = data.item?.uuid;
-  //   delete data.item;
-  //   delete data.workflow;
-  //   return data;
-  // }
 
   getSafeMacroData(item?: Item.Implementation, options: any = {}): MidiMacroData {
     const niceData = this.getMacroData(item, options);
@@ -5517,7 +5489,6 @@ export class Workflow {
     let fullDamageText = "";
     let noDamageText = "";
     let halfDamageText = "";
-    //this.needsHitTargetsDisplayed = false;
     if (this.activity && (this.activity.save || this.activity.check) && (this.activity.damage?.parts.length ?? 0) > 0) {
       switch (getSaveMultiplierForActivity(this.activity)) {
         case 0:
@@ -7524,18 +7495,6 @@ export class Workflow {
     return false;
   }
 
-  // TODO: Kill?
-  // processCustomRoll(customRoll: any) {
-  //   const formula = "1d20";
-  //   const isSave = customRoll.fields.find(e => e[0] === "check");
-  //   if (!isSave) return true;
-  //   const rollEntry = customRoll.entries?.find((e) => e.type === "multiroll");
-  //   let total = rollEntry?.entries?.find((e) => !e.ignored)?.total ?? -1;
-  //   let advantage = rollEntry ? rollEntry.rollState === "highest" : undefined;
-  //   let disadvantage = rollEntry ? rollEntry.rollState === "lowest" : undefined;
-  //   return ({ total, formula, terms: [{ options: { advantage, disadvantage } }] });
-  // }
-
   /** The attack's die as it counts (a min/max such as rolls.attack.min 20 counts) */
   static diceRollOf(roll: Roll): number {
     const term = roll.terms[0];
@@ -8170,7 +8129,6 @@ export class Workflow {
     const candidates = damageRolls[0] && !deferContributors
       ? (await collectBonusCandidates(bonusQuery, "postResult", damageRolls[0])).filter(c => !this.offeredBeforeDamage(c.id)) : [];
     if (bonusFlags.length > 0 || candidates.length > 0) {
-      // this.damamgeRollHTML = $(this.damageRolHTML).find(".dice-roll").remove();
       // TODO dnd3 work out what this means for multiple rolls
       const displayBonusRolls: boolean | undefined = bonusFlags.reduce((acc: boolean | undefined, flag: string) => (acc || (foundry.utils.getProperty(flagOwners[flag] ?? this.actor ?? {}, `${flag}.displayBonusRolls`) as boolean)), undefined)
         ?? checkMechanic("displayBonusRolls") as boolean;
@@ -9053,19 +9011,8 @@ export class ActiveDefenceWorkflow extends Workflow {
         advantageMode,
         target: this.activeDefenceDC
       };
-      /*
-                  if (this.attackRoll && !this.item.flags?.[MODULE_ID]?.noProvokeReaction && !this.workflowOptions.noProvokeReaction) {
-                    const workflowOptions = foundry.utils.mergeObject(this.workflowOptions, { sourceActorUuid: this.actor.uuid, sourceItemUuid: this.item.uuid }, { inplace: false, overwrite: true });
-                    const result = await this.askReactionsStep(targetToken, this.tokenUuid, this.attackRoll, "reactionattacked", { activity: this.activity, item: this.item, workflow: this, workflowOptions });
-                    // TODO what else to do once rolled
-                    // @ts-expect-error no dnd5e-types
-                    targetAC = Number.parseInt(targetActor.system.attributes.ac.value ?? 10) + bonusAC + descriptorMod;
-                  }
-                  isHit = (attackTotal + attackBonus) >= targetAC || this.isCritical;
-      */
 
       let player = playerFor(target);
-      // if (!player || !player.active) player = ChatMessage.getWhisperRecipients("GM").find(u => u.active);
       if (debugEnabled > 0) warn(`checkSaves | Player ${player?.name} controls actor ${target.actor.name} - requesting DC ${this.activeDefenceDC} save`);
       if (player && player.active && !player.isGM && target.actor) {
         const requestId = target.actor.uuid ?? foundry.utils.randomID();
@@ -9086,7 +9033,6 @@ export class ActiveDefenceWorkflow extends Workflow {
           new Promise(async (resolve) => {
             const result = await (new D20Roll(formula, {}, options)).evaluate();
             result.toMessage({ flavor: `${this.item.name} ${i18n("midi-qol.ActiveDefenceString")} ${options.criticalSuccess}/${options.criticalFailure}` }, { messageMode: toMessageMode(configSettings.optionalRules.activeDefenceShow) });
-            // displayDSNForRoll(result, "attackRoll")
             resolve(result);
           })
         );
@@ -9264,7 +9210,6 @@ export class DamageOnlyWorkflow extends Workflow {
     }
     if (!theItem) throw new Error("DamageOnlyWorkflow | could not create synthetic item"); // cannot return before super()
 
-    // theItem.setFlag = async (scope: string, key: string, value: any) => { return theItem };
     theItem.prepareData();
     // @ts-expect-error no dnd5e-types
     theItem.prepareFinalAttributes();
@@ -9333,7 +9278,6 @@ export class TrapWorkflow extends Workflow {
     const targetsToUse = this.targetsPassedToConstructor && targets?.length ? new Set(targets) : undefined;
     // @ts-expect-error no dnd5e-types
     this.activity.use({ configure: false, workflow: this, midiOptions: { workflowOptions: this.workflowOptions, ...(targetsToUse ? { targetsToUse } : {}) } }, {}, {})
-    // this.performState("midi-qol.Start");
     return this;
   }
 
@@ -9417,18 +9361,6 @@ export class DummyWorkflow extends Workflow {
     return this;
   }
 }
-
-// Registry of workflow classes for dynamic lookup (avoids eval)
-// Using a looser type since subclasses have different constructor signatures
-export const WorkflowRegistry: Record<string, new (...args: any[]) => Workflow> = {
-  Workflow,
-  SavesFirstWorkflow,
-  ActiveDefenceWorkflow,
-  UserWorkflow,
-  DamageOnlyWorkflow,
-  TrapWorkflow,
-  DummyWorkflow,
-};
 
 // The classes a card's workflow is rebuilt as: a damage-only workflow's card as a Workflow (its state says damage-only)
 const RESTORABLE_WORKFLOWS: Record<string, typeof Workflow> = { Workflow, SavesFirstWorkflow, ActiveDefenceWorkflow, UserWorkflow, DamageOnlyWorkflow: Workflow };

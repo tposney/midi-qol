@@ -26,13 +26,6 @@ export function storedWho<T extends Who | Who[] | undefined>(who: T): T {
   return who;
 }
 
-/** A creature an action names (`to`, `for`, `by`), as it is stored and shown */
-export function storedCreature(id: string): string {
-  if (id === "attacker" || id === "event.actor") return "source";
-  if (id === "bearer") return "self";
-  return id;
-}
-
 /** A who given as its name ("owner"), as it is stored and shown */
 export function storedWhoName(who: string): string {
   return who === "owner" || who === "bearer" ? "self" : who;

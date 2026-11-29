@@ -15,8 +15,8 @@ import { collectBonusCandidates, type BonusRollKind, type RollBonusQuery } from 
 import { initHiding } from "./lib/hiding.js";
 import { log, i18n, error, i18nFormat, warn, debugEnabled, GameSystemConfig, MODULE_ID, getStaticID, MIDI_IMPLYING_STATUSES } from "../midi-qol.js";
 import { saveDisplayMode } from "./lib/saveVisibility.js";
-import { configSettings, checkRule, checkMechanic, safeGetGameSetting, safeSetGameSetting, playerControlsInvisibleTokens } from "./settings.js";
-import { bonusDialog, checkIncapacitated, createConditionData, displayDSNForRoll, expireRollEffect, getCriticalDamage, getDeadStatus, getOptionalCountRemainingShortFlag, getUnconsciousStatus, getVitalityDeadStatus, getWoundedStatus, hasUsedAction, hasUsedBonusAction, hasUsedReaction, midiRenderRoll, notificationNotify, removeActionUsed, removeBonusActionUsed, removeReactionUsed, tokenForActor, expireEffects, DSNMarkDiceDisplayed, evalAllConditionsAsync, hasCondition, MidiOptions, getVitalityItem, checkMagicResistanceAndVulnerability, isAutoFastForward, FastForwardRollType, buildRollChoices, selectBestRollChoice, getTokenPerimeterPolygon, closestPointOnPerimeter, measurePointDistance, setUserInitiatedTarget, dnd5eRollType, updateUserTargets, isEffectExpired, processTurnOverTime, toggleStatus, isActivityType, getTokenDocument, speakerFor, isMessageMode, queueActorEffects } from "./utils.js";
+import { configSettings, checkMechanic, safeGetGameSetting, safeSetGameSetting, playerControlsInvisibleTokens } from "./settings.js";
+import { bonusDialog, checkIncapacitated, createConditionData, displayDSNForRoll, expireRollEffect, getCriticalDamage, getDeadStatus, getOptionalCountRemainingShortFlag, getUnconsciousStatus, getVitalityDeadStatus, getWoundedStatus, hasUsedAction, hasUsedBonusAction, hasUsedReaction, midiRenderRoll, notificationNotify, removeActionUsed, removeBonusActionUsed, removeReactionUsed, expireEffects, DSNMarkDiceDisplayed, evalAllConditionsAsync, hasCondition, MidiOptions, getVitalityItem, checkMagicResistanceAndVulnerability, isAutoFastForward, FastForwardRollType, buildRollChoices, selectBestRollChoice, getTokenPerimeterPolygon, closestPointOnPerimeter, measurePointDistance, setUserInitiatedTarget, dnd5eRollType, updateUserTargets, processTurnOverTime, toggleStatus, isActivityType, speakerFor, isMessageMode, queueActorEffects } from "./utils.js";
 import { passedOverChoice } from "./lib/rollChoice.js";
 import { computeActivityTemplateTargets } from "./activities/activityHelpers.js";
 import { installedModules } from "./setupModules.js";
@@ -166,7 +166,6 @@ export function initPatching() {
   // For new onUse macros stuff.
   libWrapper.register(MODULE_ID, "CONFIG.Item.documentClass.prototype.prepareData", itemPrepareData, "WRAPPER");
   libWrapper.register(MODULE_ID, "CONFIG.Actor.documentClass.prototype.prepareData", actorPrepareData, "WRAPPER");
-  // I think this can be removed in v13 libWrapper.register(MODULE_ID, "KeyboardManager.prototype._onFocusIn", _onFocusIn, "OVERRIDE");
   libWrapper.register(MODULE_ID, "CONFIG.Actor.documentClass.prototype.getRollData", actorGetRollData, "WRAPPER");
   libWrapper.register(MODULE_ID, "CONFIG.Actor.documentClass.prototype.toggleStatusEffect", toggleImpliedStatus, "MIXED");
   libWrapper.register(MODULE_ID, "CONFIG.Combat.documentClass.prototype._preUpdate", combatPreUpdate, "WRAPPER");
@@ -405,8 +404,6 @@ export function readyPatching() {
   // dnd5e.damageActor handles picking up concentration item rolls
   // processConcentrationSave handles doing the auto roll for concentration chat messages
   libWrapper.register(MODULE_ID, "CONFIG.Actor.documentClass.prototype.challengeConcentration", challengeConcentration, "MIXED")
-  // Moved overtime processing to the updateCombat hook instead.
-  // libWrapper.register(MODULE_ID, "CONFIG.Combat.documentClass.prototype._preUpdate", processOverTime, "WRAPPER");
   libWrapper.register(MODULE_ID, "CONFIG.Combat.documentClass.prototype._preDelete", _preDeleteCombat, "WRAPPER");
 
   libWrapper.register(MODULE_ID, "foundry.applications.ui.Notifications.prototype.notify", notificationNotify, "MIXED");
@@ -1200,7 +1197,6 @@ function configureDamage(this: CONFIG.Dice.DamageRoll, wrapped, options: any = {
     //@ts-expect-error "dnd5e"
     options.critical.powerfulCritical ??= game.settings.get("dnd5e", "criticalDamageMaxDice");
     wrapped({ critical: options.critical });
-    // if (this.data.actorType === configSettings.averageDamage || configSettings.averageDamage === "all") averageDice(this);
     return;
   }
   this.simplify();
@@ -1225,7 +1221,6 @@ function configureDamage(this: CONFIG.Dice.DamageRoll, wrapped, options: any = {
     "bestOfTwo": "Best of two rolls",
   },
  */
-  // if (criticalDamage === "doubleDice") this.options.multiplyNumeric = true;
   this.simplify();
 
 
@@ -1258,7 +1253,6 @@ function configureDamage(this: CONFIG.Dice.DamageRoll, wrapped, options: any = {
           newTerm.options = foundry.utils.deepClone(term.options)
           //@ts-expect-error no dnd5e-types
           newTerm.options.criticalBonusDamage = true;
-          // foundry.utils.setProperty(newTerm.options, "sourceTerm", term);
           addExtra(term, newTerm);
         }
         break;
@@ -1296,7 +1290,6 @@ function configureDamage(this: CONFIG.Dice.DamageRoll, wrapped, options: any = {
         break;
       case "doubleDice":
         if (term instanceof DiceTerm) {
-          //term.alter(cm, cb);
           term.modifiers.push("mx2");
         } else if (term instanceof NumericTerm && this.options.multiplyNumeric) {
           term.number *= cm;
@@ -1311,7 +1304,6 @@ function configureDamage(this: CONFIG.Dice.DamageRoll, wrapped, options: any = {
           newTerm.options = foundry.utils.deepClone(term.options);
           //@ts-expect-error no dnd5e-types
           newTerm.options.criticalBonusDamage = true;
-          // foundry.utils.setProperty(newTerm.options, "sourceTerm", term);
           addExtra(term, newTerm);
         }
         break;
@@ -1322,7 +1314,6 @@ function configureDamage(this: CONFIG.Dice.DamageRoll, wrapped, options: any = {
           newTerm.options = foundry.utils.deepClone(term.options);
           // @ts-expect-error no dnd5e-types
           newTerm.options.criticalBonusDamage = true;
-          // foundry.utils.setProperty(newTerm.options, "sourceTerm", term);
           addExtra(term, newTerm);
         }
         break;
@@ -1349,7 +1340,6 @@ function configureDamage(this: CONFIG.Dice.DamageRoll, wrapped, options: any = {
     this.terms.pop();
   this.resetFormula();
   this.options.configured = true;
-  // if (this.data.actorType === configSettings.averageDamage || configSettings.averageDamage === "all") averageDice(this);
 }
 
 /** What differs between the d20 rolls midi wraps alike: saving throws, ability checks, skills and tools */
@@ -2392,20 +2382,6 @@ function getTokenBorderPoint(token: Token.Implementation, targetX: number, targe
   return result;
 }
 
-/**
- * Get the caster's token from a template's midi-qol flags.
- * The sourceTokenUuid is set by midiTemplateFlags when the template is created.
- * @returns The token, or undefined if not found
- */
-export function getTemplateSourceToken(templateDoc: MeasuredTemplateDocument.Implementation): Token.Implementation | undefined {
-  const midiFlags = templateDoc.flags?.[MODULE_ID] as any;
-  const sourceTokenUuid = midiFlags?.sourceTokenUuid as string | undefined;
-  if (!sourceTokenUuid) return undefined;
-
-  const tokenDoc = fromUuidSync(sourceTokenUuid) as TokenDocument.Implementation | null;
-  return tokenDoc?.object ?? undefined;
-}
-
 
 
 export function _prepareDerivedData(this: Actor.Implementation, wrapped, ...args) {
@@ -2547,31 +2523,6 @@ export function preUpdateItemActorOnUseMacro(
   }
   return true;
 };
-
-export function getItemEffectsToDelete(args: { actor: Actor.Implementation, origin: string, ignore: string[], ignoreTransfer: boolean, options: any }): string[] {
-  warn("getItemEffectsToDelete: started", globalThis.DAE?.actionQueue);
-  let effectsToDelete: string[] | undefined;
-  let { actor, origin, ignore, ignoreTransfer, options } = args;
-  try {
-    if (!actor) {
-      return [];
-    }
-    const actorEffects: ActiveEffect[] | undefined = actor?.appliedEffects;
-    effectsToDelete = actorEffects?.filter(ef => {
-      if (isEffectExpired(ef)) return false;
-      return ef.origin === origin
-        && !(ef.uuid !== null && ignore.includes(ef.uuid))
-        && (!ignoreTransfer || ef.flags?.dae?.transfer !== true)
-    }).map(ef => ef.id!);
-    warn("getItemEffectsToDelete: effectsToDelete ", actor.name, effectsToDelete, options);
-    return effectsToDelete;
-  } catch (err) {
-    const message = `getItemEffectsToDelete item effects failed for ${actor.name} ${origin} ${effectsToDelete}`;
-    console.warn(message, err);
-    TroubleShooter.recordError(err, message);
-    return [];
-  }
-}
 
 /**
  * The Incapacitated special duration: once the actor is incapacitated (the condition, one that brings it, or 0 hit
@@ -2818,17 +2769,13 @@ export function processTraits(actor: Actor.Implementation) {
             trait.bypasses.add("mgc");
             break;
           case "spell":
-            // trait.custom = addCustomTrait(trait.custom, i18n("midi-qol.spell-damage"));
             break
           // "power" type removed in v13
           case "magic":
-            // trait.custom = addCustomTrait(trait.custom, i18n("midi-qol.Magical"));
             break
           case "healing":
-            // trait.custom = addCustomTrait(trait.custom, systemConfig.healingTypes.healing);
             break
           case "temphp":
-            // trait.custom = addCustomTrait(trait.custom, systemConfig.healingTypes.temphp);
             break
           default:
             trait.value.add(traitString);
@@ -2859,7 +2806,6 @@ function actorGetRollData(this: Actor.Implementation, wrapped, ...args) {
   data.flags ??= {};
   data.flags["midi-qol"] = this.flags?.["midi-qol"] ?? {};
   data.midiFlags = data.flags["midi-qol"];
-  // data.items = this.items;
   data.cfg ??= {};
   data.cfg.armorClasses = GameSystemConfig.armorClasses;
   data.cfg.actorSizes = GameSystemConfig.actorSizes;

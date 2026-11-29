@@ -484,7 +484,6 @@ function fieldChanges(now: unknown, base: unknown, prefix: string, skip: readonl
 }
 
 const isOverlayPart = (flags: unknown) => !!(flags as Record<string, { overlayPart?: unknown } | undefined> | undefined)?.[MODULE_ID]?.overlayPart;
-const sameEntries = (a: unknown, b: unknown) => JSON.stringify(a ?? []) === JSON.stringify(b ?? []);
 
 /** What an overlay carries for an item against its base: its changed fields, entries, and the activities and effects the base lacks */
 export interface OverlayDiff {

@@ -67,7 +67,7 @@ export function hiddenFrom(target: TokenDocument.Implementation, viewer: TokenDo
 }
 
 /*
- * M8: Hide and Search, shared by the Hide / Search interactions and the CAT-triggered macros (catMacros/actions/hide.mjs).
+ * M8: Hide and Search, shared by the Hide / Search interactions and the CAT-triggered macros (midi-qol-content: scripts/cat/actions/hide.mjs).
  * A hide is dnd5e's Hiding status with midi's data on it: the find DC (the Stealth total), the card it was reported
  * on, and its end: DAE's 1Attack on the condition itself, unless a separate timer effect carries it (the macros,
  * for CPR's items: the condition and that effect are each other's dnd5e dependents).

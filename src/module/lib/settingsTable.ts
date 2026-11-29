@@ -142,7 +142,6 @@ export const MIDI_SETTINGS: Record<string, MidiSettingEntry> = {
   "recordAOO": { group: "interactions", was: "reactions", label: "midi-qol.RecordAOO.Name", hint: "midi-qol.RecordAOO.Hint", control: "select", choices: "RecordAOOOptions" },
   "showReactionAttackRoll": { group: "reactions", label: "midi-qol.ShowReactionAttackRoll.Name", control: "select", choices: "showReactionAttackRollOptions" },
   "showReactionChatMessage": { group: "reactions", label: "midi-qol.ShowReactionChatMessage.Name", control: "checkbox" },
-  "activityNamePrefix": { group: "retired" },
   "optionalRules.activeDefence": { group: "rules", label: "midi-qol.ActiveDefence.Name", hint: "midi-qol.ActiveDefence.Hint", control: "checkbox" },
   "optionalRules.activeDefenceDC": { group: "rules", label: "midi-qol.ActiveDefenceDC.Name", hint: "midi-qol.ActiveDefenceDC.Hint", control: "checkbox" },
   "optionalRules.activeDefenceModifier": { group: "rules", label: "midi-qol.ActiveDefenceModifier.Name", hint: "midi-qol.ActiveDefenceModifier.Hint", control: "number", step: "0.1" },

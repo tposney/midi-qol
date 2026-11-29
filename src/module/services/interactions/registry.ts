@@ -142,11 +142,6 @@ function targetOf(subject: TokenDocument.Implementation, ref: TargetRef): { targ
   return { kind: "self" };
 }
 
-/** The kind a placeable (or its document) is to this subject */
-export function targetKindOf(subject: TokenDocument.Implementation, ref: unknown): InteractionTargetKind {
-  return targetOf(subject, ref as TargetRef).kind;
-}
-
 const centreOf = (subject: TokenDocument.Implementation): ScenePoint => {
   const size = subject.parent?.grid.size ?? canvas!.grid!.size;
   return { x: subject._source.x + (subject.width * size) / 2, y: subject._source.y + (subject.height * size) / 2, elevation: subject.elevation };

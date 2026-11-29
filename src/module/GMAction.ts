@@ -3,7 +3,7 @@ import { vitalityItemName } from "../rules/vitalityItem.js";
 import { bindRollClaim, registerBonusDecisions } from "./lib/bonusDecisions.js";
 import { afterDamageApplied, applyCalculatedDamage, applyDamageWithOptions } from "./damage/application.js";
 import { type MidiQueryHandler, queryUser, registerMidiQuery } from "./lib/midiQueries.js";
-import { ALL_DAMAGE_KEY, checkRule, configSettings } from "./settings.js";
+import { ALL_DAMAGE_KEY, configSettings } from "./settings.js";
 import { _closePlayerRollDialogs, playerWaitHandlers, rollDialogsFor } from "./lib/playerWaits.js";
 import { DialogCountdown, dialogCountdownOptions } from "./lib/dialogCountdown.js";
 import { withWorkflowOptionsCodec } from "./lib/workflowOptionsCodec.js";
@@ -287,8 +287,6 @@ async function removeEffects(data: { actorUuid: string; effects: string[]; optio
     }
   };
   // Using the semaphore queue leads to quite a few potential cases of deadlock - disabling for now
-  // if (globalThis.DAE?.actionQueue) return globalThis.DAE.actionQueue.add(removeFunc)
-  // else return removeFunc();
   return removeFunc();
 
 }
@@ -311,8 +309,6 @@ async function removeEffectUuids(data: { actorUuid: string; effects: string[]; o
     }
   };
   // Using the semaphore queue leads to quite a few potential cases of deadlock - disabling for now
-  // if (globalThis.DAE?.actionQueue) return globalThis.DAE.actionQueue.add(removeFunc)
-  // else return removeFunc();
   return removeFunc();
 }
 
@@ -578,7 +574,6 @@ async function deleteItemEffects(data: { targets: { tokenUuid?: string; actorUui
         debug("deleteItemEffects: effectsToDelete ", actor.name, effectsToDelete, options)
         if (effectsToDelete?.length > 0) {
           try {
-            // for (let ef of effectsToDelete) ef.delete();
             options = foundry.utils.mergeObject(options ?? {}, { parent: actor, concentrationDeleted: true });
             if (debugEnabled > 0) warn("deleteItemEffects ", actor.name, effectsToDelete, options);
             await deleteAppliedEffects(actor, effectsToDelete, options);
@@ -597,10 +592,6 @@ async function deleteItemEffects(data: { targets: { tokenUuid?: string; actorUui
       TroubleShooter.recordError(err, message);
     }
   }
-  /*
-  if (globalThis.DAE?.actionQueue) return await globalThis.DAE.actionQueue.add(deleteFunc)
-  else return await deleteFunc();
-*/
   return await deleteFunc();
 }
 
@@ -673,12 +664,6 @@ async function _D20Roll(params: { request?: string, targetUuid: string, formula:
     return {};
   }
 
-  /*
-      criticalSuccess: criticalTarget,
-      criticalFailure: fumbleTarget,
-      advantageMode,
-      target: this.activeDefenceDC
-    */
   return new Promise(async (resolve) => {
     let timeoutId;
     //@ts-expect-error D20Roll
@@ -735,8 +720,6 @@ async function _D20Roll(params: { request?: string, targetUuid: string, formula:
       (dialog as { configure?: boolean }).configure = false;
     }
     const rolls = await D20Roll.build(config, dialog, message)
-    // ({ title: data.request, defaultRollMode: data.rollMode, defaultAction: data.options?.advantage });
-    // result = await roll.roll();
     if (timeoutId) clearTimeout(timeoutId);
     // Answered for the player meanwhile (the GM, the time-out): this roll isn't used
     if (request && (request.settledHow || !rolls?.length || !await request.claim())) return resolve({});
@@ -1585,7 +1568,6 @@ async function prepareDamageListItems(
     }
     if (!showNPC && !actor.hasPlayerOwner) continue;
 
-    // let newTempHP = Math.max(0, oldTempHP - tempDamage);
     // @ts-expect-error no dnd5e-types
     if (!fromStoredData && actor.isOwner && (data.autoApplyDamage !== "yesCardNPC" || actor.type !== "character")) {
       // @ts-expect-error no dnd5e-types

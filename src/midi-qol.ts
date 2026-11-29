@@ -119,7 +119,7 @@ import { compatibilityLine, deprecation, isRemoved, removedError, setupCompatibi
 import { UNMEASURABLE_DISTANCE, getDistance, measureTokens } from "./module/services/distance/service.js";
 import { rollFieldLocalizations, rollFieldMappings } from "./module/rollFields.js";
 import "./module/damageAbsorption.js";
-import { registerSettings, fetchParams, configSettings, checkRule, enableWorkflow, fetchSoundSettings, midiSoundSettingsBackup, readySettingsSetup, collectSettingData, exportSettingsToJSON, importSettingsFromJSON, safeGetGameSetting, shouldDisplaySaveDC, triggeredActivityTargetOptions, triggeredActivityRollAsOptions, resetConfigSettingsToDefaults, setTokenDocumentSets, migrateClientToUserSettings, syncVisualsFlag } from './module/settings.js';
+import { registerSettings, fetchParams, configSettings, checkRule, enableWorkflow, fetchSoundSettings,  collectSettingData, exportSettingsToJSON, importSettingsFromJSON, safeGetGameSetting, shouldDisplaySaveDC, triggeredActivityTargetOptions, triggeredActivityRollAsOptions, resetConfigSettingsToDefaults, setTokenDocumentSets, migrateClientToUserSettings, syncVisualsFlag } from './module/settings.js';
 import { decodeWorkflowOptions, encodeWorkflowOptions, registerWorkflowOptionsSchema } from "./module/lib/workflowOptionsCodec.js";
 import { preloadTemplates } from './module/preloadTemplates.js';
 import { checkModules, setupModules } from './module/setupModules.js';
@@ -355,6 +355,10 @@ export const midiLoadApi = {
   computeSkillAdvantage,
   computeToolAdvantage,
   playerWaits: { begin: beginPlayerWait, track: trackPlayerWait, settle: settlePlayerWait, claim: claimPlayerWait, known: knownPlayerWaits, endOwnedBy: endPlayerWaitsOwnedBy },
+  // What an automation module's macros (midi-qol-content's CAT macros) use
+  applyStatusCondition: applyStatusConditionFn, getTokenDocument: getTokenDocumentFn, shouldDisplaySaveDC, stanchDC,
+  hiding: { endHide, hiddenDC, hiddenFrom, hidingCondition, hidingConditionId, markHidden, passivePerception, searchHidden },
+  cardNoteKinds: { influence: INFLUENCE_NOTE_KIND },
   addCardNote,
   removeCardNote,
   registerCardNoteRenderer,
@@ -1286,7 +1290,6 @@ Hooks.once('ready', function () {
       game.settings.set(MODULE_ID, "last-run-version", newVersion);
       // look at sending a new version has been installed.
     }
-    readySettingsSetup();
   }
   Hooks.callAll("midi-qol.ready")
 
@@ -1299,8 +1302,6 @@ Hooks.once('ready', function () {
 
   // @ts-expect-error no types for CE
   ceInterface = game.modules.get("dfreds-convenient-effects")?.api;
-
-  if (midiSoundSettingsBackup) game.settings.set(MODULE_ID, "MidiSoundSettings-backup", midiSoundSettingsBackup)
 
   // Make midi-qol targets hoverable
   // TODO: Does this work? Consider moving away from jquery
@@ -1333,7 +1334,11 @@ import { setupPlayerWaitsUI } from "./module/lib/playerWaitsUI.js";
 import { setupDialogCountdowns } from "./module/lib/dialogCountdown.js";
 import { addCardNote, cardNoteMessageData, registerCardNoteRenderer, removeCardNote, renderLinkedMessage, setupCardContentGuard, visibleRollTotal } from './module/lib/cardNotes.js';
 import { contestedRoll, setupContestNote } from './module/lib/contestedRoll.js';
-import { setupInfluenceNote } from './module/lib/influenceNote.js';
+import { INFLUENCE_NOTE_KIND, setupInfluenceNote } from './module/lib/influenceNote.js';
+import { endHide, hiddenDC, hiddenFrom, hidingCondition, hidingConditionId, markHidden, passivePerception } from './module/lib/hiding.js';
+import { searchHidden } from './module/services/interactions/search.js';
+import { stanchDC } from './module/lib/stanch.js';
+import { applyStatusCondition as applyStatusConditionFn, getTokenDocument as getTokenDocumentFn } from './module/utils.js';
 import { setupTokenNames, tokenName, tokenNameMarkup } from './module/lib/tokenNames.js';
 import { setupCardNoteMessage } from './module/ChatClasses/CardNoteMessage.js';
 import { computeTargetsFromTemplates, requiresTargetConfirmation, resolveTargetConfirmation, selectTargetsFromTemplates, showItemInfo } from './module/activities/activityHelpers.js';
@@ -2224,17 +2229,17 @@ const MQMacros = [
   {
     name: "MidiQOL.showTroubleShooter",
     checkVersion: true,
-    version: "11.0.9",
+    version: "15.0.0",
     permission: { default: 1 },
     commandText: `
-    new MidiQOL.TroubleShooter().render(true)`
+    new MidiQOL.apps.TroubleShooter().render(true)`
   },
   {
     name: "MidiQOL.exportTroubleShooterData",
     checkVersion: true,
-    version: "11.0.9.1",
+    version: "15.0.0",
     permission: { default: 1 },
-    commandText: `MidiQOL.TroubleShooter.exportTroubleShooterData()`
+    commandText: `MidiQOL.apps.TroubleShooter.exportTroubleShooterData()`
   },
   {
     name: "MidiQOL.GMShowPlayerDamageCards",

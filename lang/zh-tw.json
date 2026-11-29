@@ -134,8 +134,6 @@
     "midi-qol.KeyPress": "按鍵按下",
     "midi-qol.WorkflowOptions": "工作流(Workflow)選項",
     "midi-qol.ActivityUse": "活動(Activity)使用",
-    "midi-qol.AutoFastForwardAbilityRolls.Name": "快速能力擲骰",
-    "midi-qol.AutoFastForwardAbilityRolls.Hint": "點擊能力來開始檢定/豁免或技能擲骰時將自動快速擲骰",
     "midi-qol.UseCustomSounds.Name": "啟用 midi-qol 自定義音效",
     "midi-qol.UseCustomSounds.Hint": "若設定，將覆蓋系統音效。請從「配置 Midi 自定義音效」視窗進行設定",
     "midi-qol.DebugOptions": {

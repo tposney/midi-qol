@@ -313,7 +313,6 @@ export function midiUsageContext(activity: MidiActivity, message) {
     || !getRemoveDamageButtons(activity)
     || systemCard
     || configSettings.mergeCardMulti);
-  // not used const sceneId = token?.scene && token.scene.id || canvas.scene?.id;
   const isPlayerOwned = activity.item.actor?.hasPlayerOwner;
   const hideItemDetails = (["none", "cardOnly"].includes(configSettings.showItemDetails) || (configSettings.showItemDetails === "pc" && !isPlayerOwned))
     || !configSettings.itemTypeList?.includes(activity.item.type);
@@ -333,8 +332,6 @@ export function midiUsageContext(activity: MidiActivity, message) {
 
   const midiContextData: MidiUsageChatContext = {
     labels: activity.labels,
-    //@ ts-expect-error TODO needed for abilities translation
-    // config: game.system.config,
     condensed: configSettings.mergeCardCondensed && !!activity.attack,
     hasAttack: !!activity.attack && !minimalCard && (systemCard || needAttackButton || configSettings.confirmAttackDamage !== "none"),
     // @ts-expect-error no dnd5e-types

@@ -667,18 +667,6 @@
   "label": "midi-qol.ShowReactionChatMessage.Name",
   "control": "checkbox"
  },
- "activityNamePrefix": {
-  "group": "retired"
- },
- "keepRollStats": {
-  "group": "retired"
- },
- "playerStatsOnly": {
-  "group": "retired"
- },
- "saveStatsEvery": {
-  "group": "retired"
- },
  "rollStatistics": {
   "group": "misc",
   "label": "midi-qol.RollStatistics.Name",

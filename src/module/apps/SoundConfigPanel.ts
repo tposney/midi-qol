@@ -174,7 +174,6 @@ export class SoundConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) 
         if (!playlists[playlistName][soundName]) {
           playlists[playlistName][soundName] = `${soundName} missing`;
           missingSounds.push(`${playlistName}:${soundName}`);
-          // canSave = false;
         }
       }
     }
@@ -226,7 +225,6 @@ export class SoundConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) 
     event.preventDefault();
     const rowTarget = target.closest("tr");
     rowTarget.remove();
-    // event.currentTarget.requestSubmit();
   }
 
   static async #onSave(this: SoundConfigPanel, event, target) {
@@ -261,7 +259,6 @@ export class SoundConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) 
       }
     }
     if (this.canSave(settings) === false) {
-      // ui.notifications?.warn("Midi Sound Configuration: Some referenced sounds are missing")
       ui.notifications?.warn(`Missing ${this.missingSounds(settings).join("<br>")}`);
     }
     settings.version = "12.4.40";
@@ -274,7 +271,6 @@ export class SoundConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) 
     //@ts-expect-error
     SoundConfigPanel.#onSubmit.bind(this)(event, this.element, new foundry.applications.ux.FormDataExtended(this.element))
     .then(() => this.render({}));
-    // this.render();
   }
   async _onRender(context, options) {
     super._onRender(context, options);
