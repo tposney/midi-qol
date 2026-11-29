@@ -1,7 +1,7 @@
 import type { Workflow } from "../Workflow.js";
 import type { Activity } from "../../globals.js";
 import type { TableResultChoice } from "./tables.js";
-export type ChoiceKind = "damageType" | "option" | "ability" | "skill" | "creatureType" | "number" | "allocate" | "targets";
+export type ChoiceKind = "damageType" | "option" | "ability" | "skill" | "creatureType" | "number" | "allocate" | "targets" | "conditions";
 export type ChoiceValue = string | number | string[] | Record<string, number> | TableResultChoice;
 export interface ChoiceDeclaration {
     id: string;
@@ -16,6 +16,8 @@ export interface ChoiceDeclaration {
     default?: ChoiceValue;
     min?: number;
     max?: number | string;
+    /** conditions: the conditions that may be chosen (all of dnd5e's when absent); offered are those the creatures have */
+    from?: string[];
     /** allocate: a formula over the activity's roll data ("2 + @item.level") */
     total?: string;
     /** M15: kept per actor (declared, not read: every list-like choice can be remembered by the player, 5e) */
@@ -26,6 +28,16 @@ export interface StoredChoice {
     id: string;
     value: ChoiceValue;
 }
+/** The creatures a choice is about, when not the use's targets (an entry at one target's event) */
+export type ChoiceSubjects = readonly (Actor.Implementation | null | undefined)[] | undefined;
+/**
+ * A `conditions` choice's options: of `from` (dnd5e's conditions when it gives none), those a creature it is about
+ * has now. The answer is a list of status ids, at most `max` (any number when absent).
+ */
+export declare function conditionChoices(declaration: Pick<ChoiceDeclaration, "from">, workflow: Workflow, subjects?: ChoiceSubjects): {
+    value: string;
+    label: string;
+}[];
 /** The activity's declarations that are well formed */
 export declare function choiceDeclarations(activity: Activity | undefined | null): ChoiceDeclaration[];
 interface Option {
@@ -33,14 +45,14 @@ interface Option {
     label: string;
 }
 /** The options of a list-like choice */
-export declare function choiceOptions(declaration: ChoiceDeclaration, workflow: Workflow): Option[];
+export declare function choiceOptions(declaration: ChoiceDeclaration, workflow: Workflow, subjects?: ChoiceSubjects): Option[];
 /** A value is one this declaration can take (supplied values are checked, not trusted) */
-export declare function validChoice(declaration: ChoiceDeclaration, value: unknown, workflow: Workflow): value is ChoiceValue;
+export declare function validChoice(declaration: ChoiceDeclaration, value: unknown, workflow: Workflow, subjects?: ChoiceSubjects): value is ChoiceValue;
 /**
  * M15 stage 6: an entry's own choice (`choose`), asked when the entry is taken: its value, or undefined when the
  * dialog was closed. `choose.if` (an expression, checked by the caller) says when it is asked at all.
  */
-export declare function askEntryChoice(declaration: ChoiceDeclaration, workflow: Workflow): Promise<ChoiceValue | undefined>;
+export declare function askEntryChoice(declaration: ChoiceDeclaration, workflow: Workflow, subjects?: ChoiceSubjects, title?: string): Promise<ChoiceValue | undefined>;
 /**
  * The Choices step's work: the activity's choices answered and stored on the use. False when the user closed the
  * dialog (the use is abandoned).
@@ -50,6 +62,10 @@ export declare function resolveChoices(workflow: Workflow): Promise<boolean>;
 export declare function rolledDamageTypeChoice(workflow: Workflow): string | undefined;
 /** A damage type choice from the parts' types sets the roll's type, as dnd5e's picker would; true if one did */
 export declare function applyDamageTypeChoice(workflow: Workflow, rolls: {
+    options?: Record<string, unknown>;
+}[]): boolean;
+/** A damage type given to the use (workflowOptions.damageTypeChoice: a region's cast chose it) for a part that offers it */
+export declare function applyGivenDamageType(workflow: Workflow, rolls: {
     options?: Record<string, unknown>;
 }[]): boolean;
 /** The effect a `source: "effects"` choice chose, if the activity has one answered */

@@ -19,6 +19,9 @@ export declare function midiButtonVisibility(message: Dnd5eChatMessage | undefin
     allRemoved: boolean;
     savesResolved: boolean;
     teleported: boolean;
+    held: boolean;
+    heldReview: boolean;
+    readied: boolean;
     templatesPlaced: boolean;
 };
 /** Registered at init, beside the damage-card model. */

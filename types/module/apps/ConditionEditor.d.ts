@@ -7,6 +7,17 @@ interface ConditionEditorOptions {
     onSubmit: (value: string) => void;
     onCancel: () => void;
 }
+type Completion = {
+    type: string;
+    detail?: string;
+    info?: string;
+    children?: Record<string, Completion>;
+};
+/**
+ * What entries, reactions and tags add to a condition (lib/entries/conditionData.ts, lib/reactionReach.ts), the tags
+ * from their registry so a module's are offered as soon as it registers them.
+ */
+export declare function entryCompletions(): Record<string, Completion>;
 declare const ConditionEditor_base: import("fvtt-types/src/foundry/client/applications/api/handlebars-application.mjs").default.Mix<typeof import("fvtt-types/src/foundry/client/applications/api/application.mjs").default>;
 export declare class ConditionEditor extends ConditionEditor_base {
     #private;
@@ -28,6 +39,8 @@ export declare class ConditionEditor extends ConditionEditor_base {
     get title(): string;
     _prepareContext(options: foundry.applications.api.ApplicationV2.RenderOptions): Promise<Record<string, any>>;
     _onRender(context: Record<string, any>, options: foundry.applications.api.ApplicationV2.RenderOptions): Promise<void>;
+    /** The names a condition may read: what the autocomplete offers, and JavaScript's own; undefined without the autocomplete module */
+    static knownNames(): Set<string> | undefined;
     get hasUnsavedChanges(): boolean;
     close(options?: foundry.applications.api.ApplicationV2.ClosingOptions): Promise<this | void>;
     _preClose(options: any): Promise<void>;

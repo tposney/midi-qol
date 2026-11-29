@@ -8,7 +8,7 @@ import type { MidiCardSection } from "../ChatClasses/UsageCardMessage.js";
  * Workflow scalars stored in `system.midi.state`: only what a rebuilt workflow cannot work out from its card (rolls,
  * activity) and the canvas, or what other readers need (the damage tray's matches).
  */
-export declare const STATE_KEYS: readonly ["isCritical", "isFumble", "templateUuids", "workflowOptions", "saveMults", "damageOnly", "otherConsumed", "otherDeclined", "otherScaling", "ammunitionData", "inCombat", "isTurn", "deferredConcentration", "useChanges", "damageRules", "stepChanges", "stepMove", "damageMessages", "tagSnapshots", "choices", "redirections"];
+export declare const STATE_KEYS: readonly ["isCritical", "isFumble", "templateUuids", "workflowOptions", "saveMults", "damageOnly", "otherConsumed", "otherDeclined", "otherScaling", "ammunitionData", "inCombat", "isTurn", "deferredConcentration", "useChanges", "damageRules", "stepChanges", "stepMove", "damageMessages", "tagSnapshots", "choices", "redirections", "hold", "holdsReleased", "gmEdits"];
 export type StateKey = typeof STATE_KEYS[number];
 /**
  * Workflow token sets: record field, and its old flag name (a uuid array; `targets` was `{uuid, name}`). Macros change them, so they are stored.
@@ -480,6 +480,65 @@ export declare function cardStateSchema(): {
             required: boolean;
             initial: undefined;
         }>, import("fvtt-types/src/utils/index.mjs").AnyMutableObject[], import("fvtt-types/src/utils/index.mjs").AnyMutableObject, import("fvtt-types/src/utils/index.mjs").AnyMutableObject[]>;
+        readonly hold: import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }, import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.AssignmentType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>, import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.InitializedType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>, import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.InitializedType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>>;
+        readonly holdsReleased: import("fvtt-types/src/foundry/common/data/fields.mjs").ArrayField<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedAssignmentType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions>>, {
+            initial: undefined;
+        }>>, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedInitializedType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions>>, {
+            initial: undefined;
+        }>>, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedInitializedType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions>>, {
+            initial: undefined;
+        }>>>, {
+            required: boolean;
+            initial: undefined;
+        }, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedAssignmentType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions>>, {
+            initial: undefined;
+        }>>, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedInitializedType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions>>, {
+            initial: undefined;
+        }>>, import("fvtt-types/src/foundry/common/data/fields.mjs").ArrayField.AssignmentType<import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedAssignmentType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions>>, {
+            initial: undefined;
+        }>>, {
+            required: boolean;
+            initial: undefined;
+        }>, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedInitializedType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions>>, {
+            initial: undefined;
+        }>>[], import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedInitializedType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions>>, {
+            initial: undefined;
+        }>>, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedInitializedType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions>>, {
+            initial: undefined;
+        }>>[]>;
+        readonly gmEdits: import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }, import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.AssignmentType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>, import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.InitializedType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>, import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.InitializedType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>>;
         readonly damageRules: import("fvtt-types/src/foundry/common/data/fields.mjs").SchemaField<{
             readonly downgrade: /*elided*/ any;
             readonly ignore: /*elided*/ any;
@@ -932,6 +991,65 @@ export declare function cardStateSchema(): {
             required: boolean;
             initial: undefined;
         }>, import("fvtt-types/src/utils/index.mjs").AnyMutableObject[], import("fvtt-types/src/utils/index.mjs").AnyMutableObject, import("fvtt-types/src/utils/index.mjs").AnyMutableObject[]>;
+        readonly hold: import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }, import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.AssignmentType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>, import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.InitializedType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>, import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.InitializedType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>>;
+        readonly holdsReleased: import("fvtt-types/src/foundry/common/data/fields.mjs").ArrayField<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedAssignmentType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions>>, {
+            initial: undefined;
+        }>>, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedInitializedType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions>>, {
+            initial: undefined;
+        }>>, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedInitializedType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions>>, {
+            initial: undefined;
+        }>>>, {
+            required: boolean;
+            initial: undefined;
+        }, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedAssignmentType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions>>, {
+            initial: undefined;
+        }>>, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedInitializedType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions>>, {
+            initial: undefined;
+        }>>, import("fvtt-types/src/foundry/common/data/fields.mjs").ArrayField.AssignmentType<import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedAssignmentType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions>>, {
+            initial: undefined;
+        }>>, {
+            required: boolean;
+            initial: undefined;
+        }>, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedInitializedType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions>>, {
+            initial: undefined;
+        }>>[], import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedInitializedType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions>>, {
+            initial: undefined;
+        }>>, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedInitializedType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions>>, {
+            initial: undefined;
+        }>>[]>;
+        readonly gmEdits: import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }, import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.AssignmentType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>, import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.InitializedType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>, import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.InitializedType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>>;
         readonly damageRules: import("fvtt-types/src/foundry/common/data/fields.mjs").SchemaField<{
             readonly downgrade: /*elided*/ any;
             readonly ignore: /*elided*/ any;
@@ -1384,6 +1502,65 @@ export declare function cardStateSchema(): {
             required: boolean;
             initial: undefined;
         }>, import("fvtt-types/src/utils/index.mjs").AnyMutableObject[], import("fvtt-types/src/utils/index.mjs").AnyMutableObject, import("fvtt-types/src/utils/index.mjs").AnyMutableObject[]>;
+        readonly hold: import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }, import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.AssignmentType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>, import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.InitializedType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>, import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.InitializedType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>>;
+        readonly holdsReleased: import("fvtt-types/src/foundry/common/data/fields.mjs").ArrayField<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedAssignmentType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions>>, {
+            initial: undefined;
+        }>>, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedInitializedType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions>>, {
+            initial: undefined;
+        }>>, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedInitializedType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions>>, {
+            initial: undefined;
+        }>>>, {
+            required: boolean;
+            initial: undefined;
+        }, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedAssignmentType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions>>, {
+            initial: undefined;
+        }>>, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedInitializedType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions>>, {
+            initial: undefined;
+        }>>, import("fvtt-types/src/foundry/common/data/fields.mjs").ArrayField.AssignmentType<import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedAssignmentType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions>>, {
+            initial: undefined;
+        }>>, {
+            required: boolean;
+            initial: undefined;
+        }>, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedInitializedType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions>>, {
+            initial: undefined;
+        }>>[], import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedInitializedType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions>>, {
+            initial: undefined;
+        }>>, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedInitializedType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions>>, {
+            initial: undefined;
+        }>>[]>;
+        readonly gmEdits: import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }, import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.AssignmentType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>, import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.InitializedType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>, import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.InitializedType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>>;
         readonly damageRules: import("fvtt-types/src/foundry/common/data/fields.mjs").SchemaField<{
             readonly downgrade: /*elided*/ any;
             readonly ignore: /*elided*/ any;
@@ -1836,6 +2013,65 @@ export declare function cardStateSchema(): {
             required: boolean;
             initial: undefined;
         }>, import("fvtt-types/src/utils/index.mjs").AnyMutableObject[], import("fvtt-types/src/utils/index.mjs").AnyMutableObject, import("fvtt-types/src/utils/index.mjs").AnyMutableObject[]>;
+        readonly hold: import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }, import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.AssignmentType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>, import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.InitializedType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>, import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.InitializedType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>>;
+        readonly holdsReleased: import("fvtt-types/src/foundry/common/data/fields.mjs").ArrayField<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedAssignmentType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions>>, {
+            initial: undefined;
+        }>>, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedInitializedType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions>>, {
+            initial: undefined;
+        }>>, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedInitializedType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions>>, {
+            initial: undefined;
+        }>>>, {
+            required: boolean;
+            initial: undefined;
+        }, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedAssignmentType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions>>, {
+            initial: undefined;
+        }>>, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedInitializedType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions>>, {
+            initial: undefined;
+        }>>, import("fvtt-types/src/foundry/common/data/fields.mjs").ArrayField.AssignmentType<import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedAssignmentType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions>>, {
+            initial: undefined;
+        }>>, {
+            required: boolean;
+            initial: undefined;
+        }>, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedInitializedType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions>>, {
+            initial: undefined;
+        }>>[], import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedInitializedType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions>>, {
+            initial: undefined;
+        }>>, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedInitializedType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions>>, {
+            initial: undefined;
+        }>>[]>;
+        readonly gmEdits: import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }, import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.AssignmentType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>, import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.InitializedType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>, import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.InitializedType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>>;
         readonly damageRules: import("fvtt-types/src/foundry/common/data/fields.mjs").SchemaField<{
             readonly downgrade: /*elided*/ any;
             readonly ignore: /*elided*/ any;

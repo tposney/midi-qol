@@ -37,11 +37,54 @@ export declare function settleRequest(id: string, value: unknown, how?: SettledH
 export declare function heldRequests(): MidiRequest<unknown>[];
 export declare function requestsFor(actorUuid: string): MidiRequest<unknown>[];
 /** A request on the asked client: its deadline (shown, owned by the requester), claim, and whether it was settled for them. */
+/** What a request is, as the asked client knows it (the hub's inbox) */
+export interface IncomingMeta {
+    type: string;
+    label?: string;
+    kind?: string;
+    actorUuid?: string;
+}
+/** A request shown in a choice the asked client's own UI can answer inline (the hub), instead of the handler's dialog */
+export interface InlineChoice {
+    title: string;
+    /** Each a choice; several may be picked when `multiple` */
+    choices: {
+        value: string;
+        label: string;
+        img?: string;
+        hint?: string;
+    }[];
+    multiple?: boolean;
+    /** A None answer (default: shown); off for a roll that must be made */
+    none?: boolean;
+    /** A way to the handler's own dialog instead (default: shown): the presenter answers undefined */
+    dialog?: boolean;
+    /** A line under the title */
+    hint?: string;
+}
+export type RollModeChoice = "normal" | "advantage" | "disadvantage";
+/**
+ * A d20 roll request (a save, a concentration check, a defence roll) asked inline where the client's UI can (the hub):
+ * the mode picked (roll without the dialog), "dialog" (no inline UI, or the player asked for the dialog: the handler's
+ * own), "settled" (answered for the player meanwhile), or "none" when `decline` is offered and taken.
+ */
+export declare function askRollInline(request: IncomingRequest | undefined, title: string, { hint, decline }?: {
+    hint?: string;
+    decline?: boolean;
+}): Promise<RollModeChoice | "dialog" | "settled" | "none">;
+type Presenter = (request: IncomingRequest, choice: InlineChoice) => Promise<string[] | undefined> | undefined;
+/** The hub (while it runs) answers inline choices; returns how to stop */
+export declare function registerRequestPresenter(fn: Presenter): () => void;
 export declare class IncomingRequest {
     #private;
     readonly id: string;
     readonly holderId: string;
-    constructor(id: string, holderId: string, remaining: number);
+    readonly meta: IncomingMeta;
+    /** The window answering it (its countdown's), for the inbox to bring forward */
+    window: HTMLElement | undefined;
+    /** Started (the inbox's order) */
+    readonly started: number;
+    constructor(id: string, holderId: string, remaining: number, meta?: IncomingMeta);
     /** The time left as of now, by what the requester last said (on asking, pause, resume); paused: it doesn't run down. */
     get remaining(): number;
     get paused(): boolean;
@@ -49,6 +92,9 @@ export declare class IncomingRequest {
     get settledHow(): SettledHow | undefined;
     /** A countdown for this request's dialog: display only, the requester decides when time is up. Pausing asks it. */
     countdown(): DialogCountdown | undefined;
+    /** Asked inline by the client's own UI (the hub's inbox) when it takes choices: the picked values; undefined: not
+     * shown there, so the handler shows its own dialog */
+    present(choice: InlineChoice): Promise<string[] | undefined> | undefined;
     /** The player has decided: false when it was already answered for them (drop what they chose). */
     claim(): Promise<boolean>;
     /** Called when the request is answered for the player: close its dialog. */
@@ -57,6 +103,8 @@ export declare class IncomingRequest {
     _sync(paused: boolean, remaining: number): void;
     _end(): void;
 }
+/** What this client is being asked now, oldest first (the hub's inbox) */
+export declare function incomingRequests(): IncomingRequest[];
 /** Pause or resume a request this client holds (the requester's own pause), telling the asked client. */
 export declare function pauseRequest(id: string, paused: boolean): boolean;
 /** Register the queries; before setupPlayerWaits, so a disconnect settles a request before playerWaits sees it. */
@@ -68,4 +116,6 @@ export declare const requestsApi: {
     pause: typeof pauseRequest;
     held: typeof heldRequests;
     for: typeof requestsFor;
+    incoming: typeof incomingRequests;
 };
+export {};

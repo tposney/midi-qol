@@ -12,6 +12,9 @@ export interface UseIssue {
     kind?: BudgetKindId;
     /** What it does; absent: the economy policy of its kind (or show) */
     policy?: EconomyPolicy;
+    /** Where a use acts on it: "use" (absent; before the use, useChecks), "validate" (the ValidateRoll step), "roll" (its
+     * roll); a budget issue (kind) is the economy checks', after dnd5e's usage dialog */
+    actedOn?: "use" | "validate" | "roll";
 }
 export interface IssueQuery {
     activity: Activity;
@@ -25,7 +28,7 @@ export type IssueContributor = (query: IssueQuery) => UseIssue | UseIssue[] | un
 export declare function registerIssueContributor(id: string, contributor: IssueContributor, options?: {
     priority?: number;
 }): () => void;
-/** The actor's economy policy for a budget kind: from Enforce reactions / Enforce bonus actions; the action: show */
+/** The actor's economy policy for a budget kind: from Enforce actions / reactions / bonus actions */
 export declare function economyPolicy(actor: Actor.Implementation, kind: BudgetKindId): EconomyPolicy;
 /** What an issue does for this actor */
 export declare function issuePolicy(issue: UseIssue, actor: Actor.Implementation): EconomyPolicy;

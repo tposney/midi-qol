@@ -77,7 +77,6 @@ export declare class TroubleShooter extends TroubleShooter_base {
     static checkRulesText(data: TroubleShooterData): void;
     static checkAutoAnimations(data: TroubleShooterData): void;
     static checkNoActorTokens(data: TroubleShooterData): void;
-    static checkMidiSettings(data: TroubleShooterData): void;
 }
 interface ProblemSpec {
     moduleId: string | undefined;

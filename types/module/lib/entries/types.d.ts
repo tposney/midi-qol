@@ -1,16 +1,16 @@
 export type EntryWho = 
 /** Uses of this item or activity (the default on an activity or item) */
 "this"
-/** Any use by the item's owner */
- | "owner"
-/** The effect's bearer (the default on an effect) */
- | "bearer"
+/** The creature that has the entry: any use by an item's owner; an effect's bearer (the default on an effect) */
+ | "self"
+/** As midi-next wrote `self` before (names.ts) */
+ | "owner" | "bearer"
 /** The creature whose use applied the effect */
  | "origin"
 /** Someone near: the event is about a creature within `within` feet of the bearer (or of the effect's origin); `filter` an expression */
  | {
     within: number | "reach";
-    of: "bearer" | "origin" | string;
+    of: "self" | "bearer" | "origin" | string;
     filter?: string;
 };
 export interface EntryLimit {
@@ -32,14 +32,27 @@ export interface Entry {
     who?: EntryWho | EntryWho[];
     /** What a card or prompt calls it (an action's button) */
     label?: string;
+    /** What it does, in a line for the prompt that offers it (text or a lang key) */
+    description?: string;
     if?: string;
-    offer?: "always" | "ask" | "reaction" | "toggle";
+    /** "casting": chosen as the use starts (dnd5e's usage dialog, lib/entries/castingOffers.ts), run at its own event */
+    offer?: "always" | "ask" | "reaction" | "toggle" | "casting";
     activity?: string;
+    cost?: EntryCost;
     choose?: Record<string, unknown>;
     limit?: EntryLimit;
     group?: string;
+    /** How many of the group a use may take (default 1): a number or a midi expression; the largest on offer counts */
+    groupLimit?: number | string;
     stacks?: boolean;
     do: EntryAction[];
+}
+/** Uses spent from the actor's items, by identifier and in order (Sorcery Points: Metamagic Adept's, then Font of Magic's) */
+export interface EntryCost {
+    amount: number | string;
+    from: string[];
+    /** What the uses are called ("Sorcery Points"); else the first item's name */
+    label?: string;
 }
 /** Where an entry was found */
 export type EntryHome = "activity" | "item" | "effect" | "registry";
@@ -55,6 +68,8 @@ export interface FoundEntry {
     who: EntryWho;
     /** The actor the entry belongs to (the effect's bearer, the item's owner) */
     actor?: Actor.Implementation;
+    /** Where the entry comes from: a registered rule's source (an overlay's: "midi-qol", "world"...); absent: the document's own */
+    source?: string;
     /** A near entry (`who: { within }`): the creature the event is about, its token, how far */
     near?: {
         creature: Actor.Implementation;

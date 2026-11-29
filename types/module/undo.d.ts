@@ -48,6 +48,16 @@ export declare function undoMostRecentWorkflow(): Promise<any>;
 export declare function removeMostRecentWorkflow(): Promise<any>;
 export declare function undoTillWorkflow(workflowId: string, undoTarget: boolean, removeWorkflow?: boolean): Promise<boolean>;
 export declare function _undoMostRecentWorkflow(): Promise<false | void>;
+/**
+ * The hub's Undo (on the GM's client, where the queue is): the caller's most recent use, only when it is the most recent
+ * use of all (undo is a stack: an older use would undo everyone's newer ones first). A player needs Players may undo
+ * their last use. Returns a reason when refused.
+ */
+export declare function _undoLastUseOf(this: {
+    socketdata?: {
+        userId?: string;
+    };
+} | void): Promise<true | string>;
 export declare function _removeMostRecentWorkflow(): Promise<false | UndoData | undefined>;
 export declare function getRemoveUndoEffects(effectsData: ActiveEffect.Source[], actor: Actor.Implementation): string[];
 /** Delete a card, or mark it undone: shown when drawn (midi-qol-undone, coloured from the setting), its content untouched. */

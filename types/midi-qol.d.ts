@@ -1,5 +1,66 @@
+import { diceControlHTML, wireDicePickers } from "./module/lib/dicePicker.js";
+import { diceChoices, pickDice, rerollChosen, rerollDice, suggestLowChoices } from "./module/services/diceReroll/service.js";
+import { isEphemeralToken, tokenFor, tokenOf } from "./module/lib/tokenResolver.js";
+import { drawObjectControls } from "./module/services/interactions/controls.js";
+import { addConfigPart } from "./module/services/interactions/configSection.js";
+import "./module/services/multiattack/official.js";
+import { offerRelease, readierOf, whoMatches } from "./module/lib/deferredTriggers.js";
+import { TurnHudConfig as PlayerSettingsView } from "./module/apps/TurnHudConfig.js";
+import { EntryEditor, EntrySheet } from "./module/apps/EntryEditor.js";
+import { VisualsEditor } from "./module/apps/VisualsEditor.js";
+import { refreshTokenVisuals, tokenVisuals } from "./module/services/tokenVisuals/service.js";
+import { activityTypeSteps, activityTypeStepsMarkdown } from "./module/activities/activityTypeSteps.js";
+import { reveals } from "./module/services/revealPolicy/service.js";
+import { useTrace, saveUseTrace } from "./module/lib/useTrace.js";
+import { why } from "./module/lib/why.js";
+import { preview } from "./module/lib/preview.js";
+import { overlayToEdit, applyOverlayData, registerOverlay, registerOverlayPack, overlaySources, saveAsOverlay, unregisterOverlayPack, automationReport } from "./module/lib/entries/overlays.js";
+import { cueForViewer } from "./module/lib/cues.js";
+import { takeAction } from "./module/lib/entries/activityActions.js";
+import { outcomes } from "./module/lib/outcomes.js";
+import { registerTag, tagValue, tagNames, tagDefinition, replacedTags, tagsView } from "./module/lib/tags.js";
+import { withFixedDice } from "./module/lib/fixedDice.js";
+import { run as runTestUse } from "./module/lib/testKit.js";
+import { useAs } from "./module/activities/use.js";
+import { confirmTargets, setupTargets } from "./module/activities/useTargets.js";
+import { attachRegionActivityBehavior } from "./module/activities/regions.js";
+import { planTeleport } from "./module/activities/teleport.js";
+import { cardDamageRolls } from "./module/lib/cardState.js";
+import { computeDistance } from "./module/services/distance/provider.js";
+import { compatibilityLine } from './module/lib/compatLine.js';
+import { getDistance, measureTokens } from "./module/services/distance/service.js";
 import "./module/damageAbsorption.js";
-import { RollStats } from './module/RollStats.js';
+import { checkRule, collectSettingData, exportSettingsToJSON, importSettingsFromJSON, safeGetGameSetting, shouldDisplaySaveDC, resetConfigSettingsToDefaults, setTokenDocumentSets, migrateClientToUserSettings } from './module/settings.js';
+import { registerWorkflowOptionsSchema } from "./module/lib/workflowOptionsCodec.js";
+import { computeAbilityAdvantage, computeSkillAdvantage, computeToolAdvantage, processWoundedStatus, getActorWoundedSemaphore, actorEffectsSettled } from './module/patching.js';
+import { MidiDependentsRegistry } from './module/lib/MidiDependentsRegistry.js';
+import { drawnMagicSight } from './module/magicSight.js';
+import { SaferSocket } from './module/GMAction.js';
+import { TrapWorkflow, DamageOnlyWorkflow, Workflow, DummyWorkflow, UserWorkflow } from './module/Workflow.js';
+import { addConcentrationDependent, addRollTo, addRollToAsync, applyTokenDamage, applyTokenDamageMany, canSee, canSense, canSenseModes, checkDistance, checkIncapacitated, checkNearby, chooseEffect, completeItemUse, computeCoverBonus, getCoverBonus, tokenAtPosition, createConditionData, displayDSNForRoll, doConcentrationCheck, doOverTimeEffect, evalAllConditions, evalCondition, findNearby, findNearbyCount, getCachedDocument, getChanges, getConcentrationEffect, getOrCreateTokenForActor, getOrCreateTokenForActorAsSet, getTokenPlayerName, getTokenPlayerNameForUser, hasCondition, hasUsedBonusAction, hasUsedReaction, isValidTarget, midiRenderAttackRoll, midiRenderBonusDamageRoll, midiRenderDamageRoll, midiRenderOtherDamageRoll, midiRenderRoll, fromActorUuid, playerFor, playerForActor, raceOrType, reactionDialog, removeHiddenCondition, removeInvisibleCondition, removeReactionUsed, setActionUsed, setBonusActionUsed, setReactionUsed, hasUsedAction, tokenForActor, typeOrRace, validRollAbility, actorFromUuid, removeActionUsed, removeBonusActionUsed, getCheckRollModeFor, getSaveRollModeFor, completeActivityUse, checkActivityRange, unseenTargets, totalCoverTargets, modifyDamageBy, convertDuration, splitOvertimeSpec, isRangeCheckable, activityRanges, getItemFromEffectOrigin, addDependent, createDamageDetail, activityHasEmanationNoTemplate, getVitalityItem, getVitalityValue, getVitalityMax, hasVitalitySystem, resolveItemMacro, resolveActivityMacro, ReactionDialog, RollModifyDialog, sizeNumeric, restoreWorkflowTokenSets, toggleStatus, queueActorEffects } from "./module/utils.js";
+import { addFollowUp } from './module/followUps.js';
+import { highlightTokens } from './module/lib/tokenHighlight.js';
+import { ConfigPanel } from './module/apps/ConfigPanel.js';
+import { MidiSounds } from './module/midi-sounds.js';
+import { addUndoChatMessage, getUndoQueue, removeMostRecentWorkflow, showUndoQueue, undoMostRecentWorkflow } from './module/undo.js';
+import { UndoWorkflow, showUndoWorkflowApp } from './module/apps/UndoWorkflow.js';
+import { TroubleShooter } from './module/apps/TroubleShooter.js';
+import { TargetConfirmationDialog } from './module/apps/TargetConfirmation.js';
+import { TargetConfirmationConfig } from './module/apps/TargetConfirmationConfig.js';
+import { RollModifierTracker } from './module/lib/RollModifierTracker.js';
+import { TokenDocumentSet, tokenSetDocumentMode } from './module/lib/tokenDocumentSet.js';
+import { OverTimeEditor } from './module/apps/OverTimeEditor.js';
+import { ConditionEditor } from './module/apps/ConditionEditor.js';
+import { ConditionBuilder } from './module/apps/ConditionBuilder.js';
+import { ActorOnUseMacrosConfig } from './module/apps/ActorOnUseMacroConfig.js';
+import { ItemOnUseMacrosConfig } from './module/apps/ItemOnUseMacrosConfig.js';
+import { DependentsExplorer } from './module/apps/DependentsExplorer.js';
+import { MidiActivityChoiceDialog } from './module/apps/MidiActivityChoiceDialog.js';
+import { MidiRollChoiceDialog } from './module/apps/MidiRollChoiceDialog.js';
+import { ModuleReviewDialog } from './module/apps/ModuleReviewDialog.js';
+import { SoundConfigPanel } from './module/apps/SoundConfigPanel.js';
+import { MidiRegionActivityBehaviorType } from './module/regionBehaviors/MidiRegionActivityBehaviorType.js';
+import { MidiRegionLightBehaviorType } from './module/regionBehaviors/MidiRegionLightBehaviorType.js';
 export declare function getCanvas(): foundry.canvas.Canvas | undefined;
 export declare let ceInterface: {
     findEffects: () => ActiveEffect.Implementation[];
@@ -52,7 +113,6 @@ export declare let midiFlags: {
     type?: string;
 }[];
 export declare let allAttackTypes: string[];
-export declare let gameStats: RollStats;
 export declare let MQItemMacroLabel: string;
 export declare let MQActivityMacroLabel: string;
 export declare let MQOnUseOptions: Record<string, string>;
@@ -71,9 +131,700 @@ export declare const MESSAGE_TYPES: {
     ITEM: number;
 };
 export declare let MQDamageRollTypes: string[];
+export declare const midiLoadApi: {
+    apiVersion: string;
+    isRunning: typeof isRunning;
+    services: {
+        define: typeof import("./module/api/services.js").defineModuleService;
+        register: typeof import("./module/api/services.js").register;
+        unregister: typeof import("./module/api/services.js").unregister;
+        wrap: typeof import("./module/api/services.js").wrap;
+        unwrap: typeof import("./module/api/services.js").unwrap;
+        get: typeof import("./module/api/services.js").get;
+        all: typeof import("./module/api/services.js").all;
+        entries: typeof import("./module/api/services.js").entries;
+        isProvider: typeof import("./module/api/services.js").isProvider;
+        providers: typeof import("./module/api/services.js").providers;
+        list: typeof import("./module/api/services.js").list;
+        activeProviderId: typeof import("./module/api/services.js").activeProviderId;
+        reportProblem: typeof import("./module/api/services.js").reportServiceProblem;
+        problems: typeof import("./module/api/services.js").serviceProblems;
+    };
+    coverFor: typeof coverFor;
+    chooseTokens: typeof chooseTokens;
+    registerActivityPolicy: typeof registerActivityPolicy;
+    activityPolicy: typeof activityPolicy;
+    registerCardAction: typeof registerCardAction;
+    registerCardButtonRule: typeof registerCardButtonRule;
+    fillRulesText: typeof fillRulesText;
+    activityHasEmanationNoTemplate: typeof activityHasEmanationNoTemplate;
+    addDependent: typeof addDependent;
+    addConcentrationDependent: typeof addConcentrationDependent;
+    addRollTo: typeof addRollTo;
+    addRollToAsync: typeof addRollToAsync;
+    addUndoChatMessage: typeof addUndoChatMessage;
+    applyTokenDamage: typeof applyTokenDamage;
+    applyTokenDamageMany: typeof applyTokenDamageMany;
+    actorFromUuid: typeof actorFromUuid;
+    canSee: typeof canSee;
+    drawnMagicSight: typeof drawnMagicSight;
+    canSense: typeof canSense;
+    canSenseModes: typeof canSenseModes;
+    checkActivityRange: typeof checkActivityRange;
+    unseenTargets: typeof unseenTargets;
+    totalCoverTargets: typeof totalCoverTargets;
+    isRangeCheckable: typeof isRangeCheckable;
+    activityRanges: typeof activityRanges;
+    checkDistance: typeof checkDistance;
+    checkIncapacitated: typeof checkIncapacitated;
+    checkNearby: typeof checkNearby;
+    chooseEffect: typeof chooseEffect;
+    completeItemUse: typeof completeItemUse;
+    completeActivityUse: typeof completeActivityUse;
+    addFollowUp: typeof addFollowUp;
+    computeAbilityAdvantage: typeof computeAbilityAdvantage;
+    computeCoverBonus: typeof computeCoverBonus;
+    getCoverBonus: typeof getCoverBonus;
+    highlightTokens: typeof highlightTokens;
+    tokenAtPosition: typeof tokenAtPosition;
+    computeDistance: typeof computeDistance;
+    convertDuration: typeof convertDuration;
+    splitOvertimeSpec: typeof splitOvertimeSpec;
+    computeSkillAdvantage: typeof computeSkillAdvantage;
+    computeToolAdvantage: typeof computeToolAdvantage;
+    playerWaits: {
+        begin: typeof beginPlayerWait;
+        track: typeof trackPlayerWait;
+        settle: typeof settlePlayerWait;
+        claim: typeof claimPlayerWait;
+        known: typeof knownPlayerWaits;
+        endOwnedBy: typeof endPlayerWaitsOwnedBy;
+    };
+    addCardNote: typeof addCardNote;
+    removeCardNote: typeof removeCardNote;
+    registerCardNoteRenderer: typeof registerCardNoteRenderer;
+    cardNoteMessageData: typeof cardNoteMessageData;
+    renderLinkedMessage: typeof renderLinkedMessage;
+    visibleRollTotal: typeof visibleRollTotal;
+    tokenName: typeof tokenName;
+    tokenNameMarkup: typeof tokenNameMarkup;
+    contestedRoll: typeof contestedRoll;
+    createConditionData: typeof createConditionData;
+    createDamageDetail: typeof createDamageDetail;
+    cardDamageRolls: typeof cardDamageRolls;
+    useAs: typeof useAs;
+    confirmTargets: typeof confirmTargets;
+    setupTargets: typeof setupTargets;
+    attachRegionActivityBehavior: typeof attachRegionActivityBehavior;
+    planTeleport: typeof planTeleport;
+    testing: {
+        fixedDice: typeof withFixedDice;
+        run: typeof runTestUse;
+    };
+    useTrace: typeof useTrace;
+    saveUseTrace: typeof saveUseTrace;
+    outcomes: typeof outcomes;
+    why: typeof why;
+    preview: typeof preview;
+    turnEvents: {
+        events: readonly ["enterCombat", "combatStart", "roundStart", "turnStart", "turnEnd", "roundEnd", "rewind", "exitCombat", "combatEnd"];
+        on: typeof import("./module/lib/turnEvents.js").onTurnEvent;
+        off: (eventId: import("./module/lib/turnEventsCore.js").TurnEventName, id: string) => boolean;
+        handlers: (eventId: import("./module/lib/turnEventsCore.js").TurnEventName) => string[];
+    };
+    economy: {
+        ledger: typeof import("./module/services/economy/ledger.js").ledger;
+        budget: typeof import("./module/services/economy/ledger.js").budget;
+        spend: typeof import("./module/services/economy/ledger.js").spend;
+        refund: typeof import("./module/services/economy/ledger.js").refund;
+        reset: typeof import("./module/services/economy/ledger.js").reset;
+        cost: typeof import("./module/services/economy/cost.js").cost;
+        issues: typeof import("./module/services/economy/issues.js").issues;
+        policy: typeof import("./module/services/economy/issues.js").economyPolicy;
+        registerKind: typeof import("./module/services/economy/ledger.js").registerBudgetKind;
+        kinds: typeof import("./module/services/economy/ledger.js").budgetKinds;
+        movement: typeof import("./module/services/economy/movement.js").movementState;
+        checkMovement: typeof import("./module/services/economy/movement.js").checkMovement;
+        takeDash: typeof import("./module/services/economy/movement.js").takeDash;
+        takeDisengage: typeof import("./module/services/economy/movement.js").takeDisengage;
+        isDisengaged: typeof import("./module/services/economy/movement.js").isDisengaged;
+        isForcedAction: typeof import("./module/services/economy/movement.js").isForcedAction;
+        standUp: typeof import("./module/services/economy/prone.js").standUp;
+        grantAttacks: typeof import("./module/services/economy/cost.js").grantAttacks;
+        grantedAttacks: typeof import("./module/services/economy/cost.js").grantedAttacks;
+        opportunity: {
+            meleeReach: typeof import("./module/services/economy/reach.js").meleeReach;
+            footprintDistance: typeof import("./module/services/economy/opportunity.js").footprintDistance;
+            possibleReactors: typeof import("./module/services/economy/opportunity.js").possibleReactors;
+            provokes: typeof import("./module/services/economy/opportunity.js").provokes;
+        };
+        costContributors: {
+            register: typeof import("./module/services/economy/cost.js").registerCostContributor;
+            entries: () => string[];
+        };
+        issueContributors: {
+            register: typeof import("./module/services/economy/issues.js").registerIssueContributor;
+            entries: () => string[];
+        };
+    };
+    reveals: typeof reveals;
+    cueForViewer: typeof cueForViewer;
+    tags: {
+        register: typeof registerTag;
+        get: typeof tagValue;
+        names: typeof tagNames;
+        definition: typeof tagDefinition;
+        replaced: typeof replacedTags;
+        view: typeof tagsView;
+    };
+    settings: {
+        migrateClientToUser: typeof migrateClientToUserSettings;
+        register: typeof import("./module/lib/settingsRegistry.js").registerSetting;
+        declarations: typeof import("./module/lib/settingsRegistry.js").declarations;
+        registered: typeof import("./module/lib/settingsRegistry.js").registeredSettings;
+        get: typeof import("./module/lib/settingsRegistry.js").settingValue;
+    };
+    activityTypeSteps: typeof activityTypeSteps;
+    activityTypeStepsMarkdown: typeof activityTypeStepsMarkdown;
+    decodeWorkflowOptions: <T>(options: T) => T;
+    encodeWorkflowOptions: <T>(options: T) => T;
+    createEffects: typeof createEffects;
+    DamageOnlyWorkflow: typeof DamageOnlyWorkflow;
+    debug: (...args: any[]) => void;
+    displayDSNForRoll: typeof displayDSNForRoll;
+    doConcentrationCheck: typeof doConcentrationCheck;
+    doOverTimeEffect: typeof doOverTimeEffect;
+    DummyWorkflow: typeof DummyWorkflow;
+    evalAllConditions: typeof evalAllConditions;
+    evalCondition: typeof evalCondition;
+    findNearby: typeof findNearby;
+    findNearbyCount: typeof findNearbyCount;
+    fromUuidSync: typeof fromUuidSync;
+    getCachedChatMessage: typeof getCachedDocument;
+    getChanges: typeof getChanges;
+    getConcentrationEffect: typeof getConcentrationEffect;
+    getDistance: typeof getDistance;
+    measureTokens: typeof measureTokens;
+    applyCalculatedDamage: typeof applyCalculatedDamage;
+    flows: {
+        get: typeof getFlow;
+        list: typeof allFlows;
+        coarseStepOf: typeof coarseStepOf;
+        /** What a use of `activity` would run (steps/api.ts previewFlow); `flow` defaults to the one the settings pick. */
+        preview: (activity: Activity, options?: {
+            flow?: string;
+            steps?: unknown[];
+        }) => import("./module/steps/api.js").FlowPreview;
+    };
+    steps: {
+        register(step: {
+            id: string;
+            name?: string;
+            reads?: string[];
+            writes?: string[];
+            actsOn?: import("./module/steps/steps.js").ActivityCapability[];
+            run: (ctx: import("./module/steps/steps.js").StepContext) => unknown;
+        }): void;
+        unregister(id: string): boolean;
+        insert(change: {
+            step: string;
+            before?: string;
+            after?: string;
+        } & {
+            when?: (workflow: import("./module/steps/steps.js").StepUse) => boolean;
+            priority?: number;
+            source?: string;
+        }): void;
+        replace(change: {
+            target: string;
+            step: string;
+        } & {
+            when?: (workflow: import("./module/steps/steps.js").StepUse) => boolean;
+            priority?: number;
+            source?: string;
+        }): void;
+        wrap(change: {
+            target: string;
+            wrapper: string;
+        } & {
+            when?: (workflow: import("./module/steps/steps.js").StepUse) => boolean;
+            priority?: number;
+            source?: string;
+        }): void;
+        remove(change: {
+            target: string;
+        } & {
+            when?: (workflow: import("./module/steps/steps.js").StepUse) => boolean;
+            priority?: number;
+            source?: string;
+        }): void;
+        removeChanges(source: string): number;
+        get(id: string): import("./module/steps/steps.js").Step | undefined;
+    };
+    entries: {
+        takeAction: typeof takeAction;
+        registerEvent: typeof import("./module/lib/entries/engine.js").registerEvent;
+        registerAction: typeof import("./module/lib/entries/engine.js").registerAction;
+        registerVocabulary: typeof import("./module/lib/entries/vocabulary.js").registerVocabulary;
+        vocabularies: typeof import("./module/lib/entries/vocabulary.js").loadedVocabularies;
+        registerEditorSection: typeof import("./module/lib/entries/editorSections.js").registerEditorSection;
+        unregisterEditorSection: typeof import("./module/lib/entries/editorSections.js").unregisterEditorSection;
+        editorSections: typeof import("./module/lib/entries/editorSections.js").editorSections;
+        collect: typeof import("./module/lib/entries/engine.js").collectEntries;
+        run: typeof import("./module/lib/entries/engine.js").runEvent;
+        state: typeof import("./module/lib/entries/engine.js").entryState;
+        toggles: typeof import("./module/lib/entries/offers.js").listToggles;
+        setToggle: typeof import("./module/lib/entries/offers.js").setToggle;
+        editToggles: typeof import("./module/lib/entries/offers.js").editToggles;
+        events: () => string[];
+        of: (item: Item.Implementation) => import("./module/lib/entries/engine.js").ItemEntryView[];
+        eventsOf: (item: Item.Implementation) => string[];
+        actions: () => string[];
+    };
+    rules: {
+        registerOverlays: typeof registerOverlayPack;
+        unregisterOverlays: typeof unregisterOverlayPack;
+        registerOverlay: typeof registerOverlay;
+        applyOverlayData: typeof applyOverlayData;
+        saveAsOverlay: typeof saveAsOverlay;
+        overlayToEdit: typeof overlayToEdit;
+        overlaySources: typeof overlaySources;
+        automation: typeof automationReport;
+        report: typeof import("./module/lib/entries/rules.js").rulesReport;
+        register: typeof import("./module/lib/entries/rules.js").registerRule;
+        for: typeof import("./module/lib/entries/rules.js").describeRuleFor;
+        sources: () => {
+            source: string;
+            identifier: string;
+            rules: "2014" | "2024" | undefined;
+            type: string | undefined;
+        }[];
+    };
+    requests: {
+        ask: typeof import("./module/lib/requests.js").askUser;
+        registerHandler: typeof import("./module/lib/requests.js").registerRequestHandler;
+        settle: typeof import("./module/lib/requests.js").settleRequest;
+        pause: typeof import("./module/lib/requests.js").pauseRequest;
+        held: typeof import("./module/lib/requests.js").heldRequests;
+        for: typeof import("./module/lib/requests.js").requestsFor;
+        incoming: typeof import("./module/lib/requests.js").incomingRequests;
+    };
+    damageCalculation: {
+        get: typeof getDamageCalculationStep;
+        register: typeof registerDamageCalculationStep;
+        remove: typeof removeDamageCalculationStep;
+        order: typeof damageCalculationOrder;
+    };
+    UNMEASURABLE_DISTANCE: number;
+    getItemFromEffectOrigin: typeof getItemFromEffectOrigin;
+    getTokenPlayerName: typeof getTokenPlayerName;
+    tokenVisuals: typeof tokenVisuals;
+    refreshTokenVisuals: typeof refreshTokenVisuals;
+    getTokenPlayerNameForUser: typeof getTokenPlayerNameForUser;
+    getTokenForActor: typeof getOrCreateTokenForActor;
+    getTokenForActorAsSet: typeof getOrCreateTokenForActorAsSet;
+    getTraitMult: (actor: Actor.Implementation, dmgTypeString: string, item: Item.Implementation, damageProperties?: string[]) => number;
+    getUndoQueue: typeof getUndoQueue;
+    getActorWoundedSemaphore: typeof getActorWoundedSemaphore;
+    getVitalityItem: typeof getVitalityItem;
+    getVitalityMax: typeof getVitalityMax;
+    getVitalityValue: typeof getVitalityValue;
+    hasCondition: typeof hasCondition;
+    hasUsedAction: typeof hasUsedAction;
+    hasUsedBonusAction: typeof hasUsedBonusAction;
+    hasUsedReaction: typeof hasUsedReaction;
+    hasVitalitySystem: typeof hasVitalitySystem;
+    isTargetable: typeof isValidTarget;
+    log: (...args: any[]) => void;
+    MidiDependentsRegistry: typeof MidiDependentsRegistry;
+    midiRenderRoll: typeof midiRenderRoll;
+    midiRenderAttackRoll: typeof midiRenderAttackRoll;
+    midiRenderDamageRoll: typeof midiRenderDamageRoll;
+    midiRenderBonusDamageRoll: typeof midiRenderBonusDamageRoll;
+    midiRenderOtherDamageRoll: typeof midiRenderOtherDamageRoll;
+    MidiSounds: typeof MidiSounds;
+    MidiRegionActivityBehaviorType: typeof MidiRegionActivityBehaviorType;
+    MidiRegionLightBehaviorType: typeof MidiRegionLightBehaviorType;
+    modifyDamageBy: typeof modifyDamageBy;
+    moveToken: typeof moveToken;
+    moveTokenAwayFromPoint: typeof moveTokenAwayFromPoint;
+    forcedMovement: {
+        push(target: string | Actor<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType> | TokenOrDocument | null | undefined, options: {
+            from: (string | Actor<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType> | TokenOrDocument | null | undefined) | import("./module/services/forcedMovement/service.js").Point;
+            distance: number;
+        }): Promise<import("./module/services/forcedMovement/service.js").ForcedMoveResult>;
+        pull(target: string | Actor<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType> | TokenOrDocument | null | undefined, options: {
+            towards: (string | Actor<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType> | TokenOrDocument | null | undefined) | import("./module/services/forcedMovement/service.js").Point;
+            distance: number;
+        }): Promise<import("./module/services/forcedMovement/service.js").ForcedMoveResult>;
+        slide(target: string | Actor<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType> | TokenOrDocument | null | undefined, options: {
+            angle: number;
+            distance: number;
+        }): Promise<import("./module/services/forcedMovement/service.js").ForcedMoveResult>;
+        move: (request: import("./module/services/forcedMovement/service.js").ForcedMoveRequest) => Promise<import("./module/services/forcedMovement/service.js").ForcedMoveResult>;
+    };
+    MQfromActorUuid: typeof fromActorUuid;
+    MQfromUuid: typeof fromUuidSync;
+    playerFor: typeof playerFor;
+    playerForActor: typeof playerForActor;
+    processWoundedStatus: typeof processWoundedStatus;
+    raceOrType: typeof raceOrType;
+    reactionDialog: typeof reactionDialog;
+    removeActionUsed: typeof removeActionUsed;
+    removeBonusActionUsed: typeof removeBonusActionUsed;
+    removeEffects: typeof removeEffects;
+    removeHiddenCondition: typeof removeHiddenCondition;
+    removeInvisibleCondition: typeof removeInvisibleCondition;
+    removeMostRecentWorkflow: typeof removeMostRecentWorkflow;
+    removeReactionUsed: typeof removeReactionUsed;
+    resolveItemMacro: typeof resolveItemMacro;
+    resolveActivityMacro: typeof resolveActivityMacro;
+    requiresTargetConfirmation: typeof requiresTargetConfirmation;
+    resolveTargetConfirmation: typeof resolveTargetConfirmation;
+    RollModifierTracker: typeof RollModifierTracker;
+    setActionUsed: typeof setActionUsed;
+    setBonusActionUsed: typeof setBonusActionUsed;
+    setReactionUsed: typeof setReactionUsed;
+    sizeNumeric: typeof sizeNumeric;
+    showUndoQueue: typeof showUndoQueue;
+    showUndoWorkflowApp: typeof showUndoWorkflowApp;
+    teleportToken: typeof teleportToken;
+    testfunc: typeof testfunc;
+    toggleStatus: typeof toggleStatus;
+    actorEffectsSettled: typeof actorEffectsSettled;
+    queueActorEffects: typeof queueActorEffects;
+    tokenForActor: typeof tokenForActor;
+    interactions: {
+        locks: {
+            register: typeof import("./module/services/interactions/locks.js").registerLockable;
+            data: (prefix: string, target: unknown) => import("./module/services/interactions/locks.js").LockData | undefined;
+            state: (prefix: string, target: import("./module/services/interactions/registry.js").InteractionTarget) => import("./module/services/interactions/locks.js").LockState | undefined;
+            update: typeof import("./module/services/interactions/locks.js").updateLockable;
+            trigger: typeof import("./module/services/interactions/locks.js").triggerTrap;
+            configParts: typeof import("./module/services/interactions/locks.js").lockConfigParts;
+        };
+        use: (ref: unknown, options?: {
+            ask?: boolean;
+        }) => Promise<import("./module/services/interactions/registry.js").InteractionResult | undefined>;
+        controls: {
+            draw: typeof drawObjectControls;
+            list: () => (import("pixi.js").Container<import("pixi.js").DisplayObject> & {
+                midiTarget: import("./module/services/interactions/registry.js").InteractionTarget;
+                midiCentre: {
+                    x: number;
+                    y: number;
+                };
+            })[];
+        };
+        config: {
+            addPart: typeof addConfigPart;
+            parts: {
+                readonly search: 10;
+                readonly access: 15;
+                readonly lock: 20;
+                readonly trap: 25;
+                readonly object: 30;
+            };
+        };
+        register: typeof import("./module/services/interactions/registry.js").registerInteraction;
+        unregister: typeof import("./module/services/interactions/registry.js").unregisterInteraction;
+        available: typeof import("./module/services/interactions/registry.js").availableInteractions;
+        run: typeof import("./module/services/interactions/registry.js").runInteraction;
+        list: typeof import("./module/services/interactions/registry.js").registeredInteractions;
+        has: typeof import("./module/services/interactions/registry.js").hasInteractions;
+        registerTargetKind: typeof import("./module/services/interactions/registry.js").registerTargetKind;
+        targetKind: (subject: Token | PlaceableObject.Any | import("./module/services/interactions/registry.js").InteractionTarget | null | undefined, ref: Token | PlaceableObject.Any | import("./module/services/interactions/registry.js").InteractionTarget | null | undefined) => import("./module/services/interactions/registry.js").InteractionTargetKind | undefined;
+        reach: {
+            rule: typeof import("./module/services/interactions/registry.js").reachRule;
+            defaultRule: typeof import("./module/services/interactions/registry.js").defaultReachRule;
+            set: typeof import("./module/services/interactions/registry.js").setReachRule;
+            reason: typeof import("./module/services/interactions/registry.js").reachReason;
+        };
+    };
+    targets: {
+        world: {
+            get: typeof import("./module/services/interactions/worldTarget.js").worldTarget;
+            set: typeof import("./module/services/interactions/worldTarget.js").setWorldTarget;
+            clear: typeof import("./module/services/interactions/worldTarget.js").clearWorldTarget;
+            toggle: typeof import("./module/services/interactions/worldTarget.js").toggleWorldTarget;
+            at: typeof import("./module/services/interactions/worldTarget.js").placeableAt;
+            draw: typeof import("./module/services/interactions/worldTarget.js").drawWorldTargets;
+            interactionTarget: typeof import("./module/services/interactions/worldTarget.js").interactionTarget;
+        };
+    };
+    objects: {
+        profile: typeof import("./module/services/interactions/objects.js").objectProfile;
+        registerDefaults: typeof import("./module/services/interactions/objects.js").registerObjectDefaults;
+        isStandIn: (token: unknown) => boolean;
+        standInObject: (token: TokenDocument.Implementation) => import("./module/services/interactions/worldTarget.js").WorldTarget | undefined;
+        targetsObjects: typeof import("./module/services/interactions/objects.js").useTargetsObjects;
+    };
+    hands: {
+        get: typeof import("./module/services/hands.js").handsOf;
+        held: typeof import("./module/services/hands.js").heldIn;
+        ammunition: typeof import("./module/services/hands.js").ammunitionOf;
+        pickUp: typeof import("./module/services/hands.js").pickUpThrown;
+        attackMode: typeof import("./module/services/hands.js").handsAttackMode;
+        switch: typeof import("./module/services/hands.js").switchHands;
+        cycle: typeof import("./module/services/hands.js").cycleHands;
+        place: typeof import("./module/services/hands.js").placeInHand;
+        clear: typeof import("./module/services/hands.js").clearHand;
+        save: typeof import("./module/services/hands.js").saveHands;
+    };
+    turnModel: {
+        get: typeof import("./module/services/turnModel/model.js").getTurnModel;
+        peek: typeof import("./module/services/turnModel/model.js").peekTurnModel;
+        build: typeof import("./module/services/turnModel/model.js").buildTurnModel;
+    };
+    hud: {
+        register: typeof import("./module/services/turnModel/hud.js").registerHud;
+        list: typeof import("./module/services/turnModel/hud.js").listHuds;
+        active: typeof import("./module/services/turnModel/hud.js").activeHud;
+        choice: typeof import("./module/services/turnModel/hud.js").hudChoice;
+        playerChoice: typeof import("./module/services/turnModel/hud.js").playerChoice;
+        tableChoice: typeof import("./module/services/turnModel/hud.js").tableChoice;
+        choose: typeof import("./module/services/turnModel/hud.js").setHudChoice;
+        chooseForTable: typeof import("./module/services/turnModel/hud.js").setTableChoice;
+        cycle: typeof import("./module/services/turnModel/hud.js").cycleHud;
+        token: typeof import("./module/services/turnModel/hud.js").hudToken;
+        refresh: typeof import("./module/services/turnModel/hud.js").hudChanged;
+        roles: typeof import("./module/services/turnModel/hud.js").HUD_ROLES;
+        switcher: (anchor: HTMLElement, role?: import("./module/services/turnModel/hud.js").HudRole) => void;
+        openSettings: () => void;
+    };
+    attack: {
+        prime: typeof import("./module/services/clickToAttack/service.js").primeAttack;
+        cancel: typeof import("./module/services/clickToAttack/service.js").cancelPrimed;
+        enabled: () => boolean;
+        allowed: () => boolean;
+        defaultAttack: typeof import("./module/services/clickToAttack/service.js").defaultAttack;
+        attack: typeof import("./module/services/clickToAttack/service.js").attackTarget;
+    };
+    useOptions: {
+        register: typeof import("./module/services/useOptions/registry.js").registerUseOptions;
+    };
+    optionalRules: {
+        list: () => {
+            on: boolean;
+            registered: boolean;
+            available: boolean;
+            settings: {
+                value: unknown;
+                key: string;
+                type: "boolean" | "number" | "string";
+                label: string;
+                hint?: string;
+                choices?: Record<string, unknown>;
+                default?: unknown;
+                get?(): unknown;
+                set?(value: unknown): Promise<void>;
+            }[];
+            id: string;
+            setting: import("./rules/registry.js").RuleSetting | string;
+            service: string;
+            label: string;
+            mechanic?: boolean;
+        }[];
+        declare: (info: import("./rules/registry.js").RuleInfo) => import("./rules/registry.js").RuleInfo;
+        undeclare: (id: string) => void;
+        set: typeof import("./rules/registry.js").setRuleSetting;
+        on: typeof import("./rules/registry.js").ruleOn;
+        active: typeof import("./rules/registry.js").ruleActive;
+    };
+    dice: {
+        choices: typeof diceChoices;
+        suggestLow: typeof suggestLowChoices;
+        pick: typeof pickDice;
+        reroll: typeof rerollDice;
+        rerollChosen: typeof rerollChosen;
+        controlHTML: typeof diceControlHTML;
+        wire: typeof wireDicePickers;
+    };
+    multiattack: {
+        plan: typeof import("./module/services/multiattack/plans.js").multiattackPlan;
+        providers: () => string[];
+        setPlan: typeof import("./module/services/multiattack/plans.js").setGmPlan;
+        key: typeof import("./module/services/multiattack/plans.js").planKey;
+        keys: typeof import("./module/services/multiattack/plans.js").creatureKeys;
+        item: typeof import("./module/services/multiattack/plans.js").multiattackItem;
+        parse: typeof import("./module/lib/multiattack.js").parseMultiattack;
+        resolve: typeof import("./module/lib/multiattack.js").resolvePlan;
+        open: (actor: Actor.Implementation) => import("./module/services/multiattack/run.js").MultiattackRun | undefined;
+        state: typeof import("./module/services/multiattack/service.js").multiattackState;
+        start: typeof import("./module/services/multiattack/run.js").openMultiattack;
+        sheet: (actor: Actor.Implementation) => import("./module/apps/multiattack/MultiattackRunSheet.js").MultiattackRunSheet;
+        edit: (actor: Actor.Implementation) => Promise<import("./module/apps/multiattack/MultiattackPlanEditor.js").MultiattackPlanEditor>;
+        sampleCopies: () => Actor<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType>[];
+        removeSampleCopies: () => Promise<number>;
+    };
+    holds: {
+        open: () => undefined;
+        points: readonly ["attack", "saves", "damage", "effects"];
+        list: typeof import("./module/lib/holds.js").heldUses;
+        release: typeof import("./module/lib/holds.js").releaseHold;
+        drop: typeof import("./module/lib/holds.js").dropHold;
+        pointsFor: typeof import("./module/lib/holds.js").holdPointsFor;
+        world: typeof import("./module/lib/holds.js").worldHoldPoints;
+        setWorld: (value: import("./module/lib/holds.js").HoldPoint[]) => Promise<("effects" | "damage" | "attack" | "saves")[]>;
+        setActor: (actor: Actor.Implementation, value: import("./module/lib/holds.js").HoldPoint[]) => Promise<Actor<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType> | undefined>;
+    };
+    hub: {
+        sections: {
+            register: typeof import("./module/apps/hub/sections.js").registerHubSection;
+            list: () => string[];
+        };
+        show: (token?: TokenDocument.Implementation) => Promise<void>;
+        running: () => boolean;
+        switchMode: () => Promise<void>;
+        validTargets: typeof import("./module/apps/hub/targetHighlight.js").validTargets;
+    };
+    deferred: {
+        watchesTriggers: boolean;
+        offer: typeof offerRelease;
+        matches: typeof whoMatches;
+        readier: typeof readierOf;
+        ready: typeof import("./module/lib/deferred.js").readyActivity;
+        list: typeof import("./module/lib/deferred.js").deferredUses;
+        release: typeof import("./module/lib/deferred.js").releaseDeferred;
+        drop: typeof import("./module/lib/deferred.js").dropDeferred;
+    };
+    checklist: {
+        open: (actor: Actor.Implementation) => undefined;
+        for: typeof import("./module/lib/checklist.js").checklistFor;
+        register: typeof import("./module/lib/checklist.js").registerChecklistContributor;
+        contributors: () => string[];
+    };
+    tokenFor: typeof tokenFor;
+    tokenOf: typeof tokenOf;
+    isEphemeralToken: typeof isEphemeralToken;
+    TokenDocumentSet: typeof TokenDocumentSet;
+    setTokenDocumentSets: typeof setTokenDocumentSets;
+    tokenDocumentSets: typeof tokenSetDocumentMode;
+    TrapWorkflow: typeof TrapWorkflow;
+    typeOrRace: typeof typeOrRace;
+    undoMostRecentWorkflow: typeof undoMostRecentWorkflow;
+    updateEffects: typeof updateEffects;
+    UserWorkflow: typeof UserWorkflow;
+    validRollAbility: typeof validRollAbility;
+    warn: (...args: any[]) => void;
+    Workflow: typeof Workflow;
+    workflowClass: typeof Workflow;
+    Workflows: {
+        Workflow: typeof Workflow;
+        DamageOnlyWorkflow: typeof DamageOnlyWorkflow;
+        TrapWorkflow: typeof TrapWorkflow;
+        DummyWorkflow: typeof DummyWorkflow;
+    };
+    ChatClasses: {
+        ChatMessageMidi: import("./module/ChatClasses/ChatMessageMidi.js").ChatMessageMidiClass;
+        DamageApplicationElementMidi: typeof DamageApplicationElementMidi;
+    };
+    apps: {
+        ActorOnUseMacrosConfig: typeof ActorOnUseMacrosConfig;
+        ConditionEditor: typeof ConditionEditor;
+        ConditionBuilder: typeof ConditionBuilder;
+        ConfigPanel: typeof ConfigPanel;
+        DependentsExplorer: typeof DependentsExplorer;
+        ItemOnUseMacrosConfig: typeof ItemOnUseMacrosConfig;
+        MidiActivityChoiceDialog: typeof MidiActivityChoiceDialog;
+        MidiRollChoiceDialog: typeof MidiRollChoiceDialog;
+        ModuleReviewDialog: typeof ModuleReviewDialog;
+        OverTimeEditor: typeof OverTimeEditor;
+        ReactionDialog: typeof ReactionDialog;
+        RollModifyDialog: typeof RollModifyDialog;
+        SoundConfigPanel: typeof SoundConfigPanel;
+        TargetConfirmationConfig: typeof TargetConfirmationConfig;
+        TargetConfirmationDialog: typeof TargetConfirmationDialog;
+        TroubleShooter: typeof TroubleShooter;
+        EntryEditor: typeof EntryEditor;
+        EntrySheet: typeof EntrySheet;
+        VisualsEditor: typeof VisualsEditor;
+        PlayerSettingsView: typeof PlayerSettingsView;
+        UndoWorkflow: typeof UndoWorkflow;
+    };
+    logEvaluationData: boolean;
+};
 /** DAE's special durations with midi's, for choosing them outside DAE's effect sheet (activity statuses). */
 export declare let specialDurationChoices: Record<string, string>;
+import { beginPlayerWait, trackPlayerWait, settlePlayerWait, claimPlayerWait, knownPlayerWaits, endPlayerWaitsOwnedBy } from "./module/lib/playerWaits.js";
+import { addCardNote, cardNoteMessageData, registerCardNoteRenderer, removeCardNote, renderLinkedMessage, visibleRollTotal } from './module/lib/cardNotes.js';
+import { contestedRoll } from './module/lib/contestedRoll.js';
+import { tokenName, tokenNameMarkup } from './module/lib/tokenNames.js';
+import { computeTargetsFromTemplates, requiresTargetConfirmation, resolveTargetConfirmation, selectTargetsFromTemplates } from './module/activities/activityHelpers.js';
+import { registerCardAction } from './module/activities/cardActions.js';
+import { registerCardButtonRule } from './module/activities/usageButtons.js';
+import { registerActivityPolicy, activityPolicy } from './module/activities/activityPrototype.js';
 import { MoveTokenOptions, TeleportTokenDestination, TokenOrDocument, SelectOptionValue } from './globals.js';
+import { DamageApplicationElementMidi } from './module/ChatClasses/DamageApplicationElementMidi.js';
+import { fillRulesText } from "./module/lib/rulesText.js";
+import { isRunning } from "./module/api/contract.js";
+import { coverFor } from "./module/services/cover/service.js";
+import { chooseTokens } from "./module/services/targetConfirmation/chooseTokens.js";
+import { allFlows, coarseStepOf, getFlow } from "./module/steps/flows.js";
+import { damageCalculationOrder, getDamageCalculationStep, registerDamageCalculationStep, removeDamageCalculationStep } from "./module/steps/damageCalculation.js";
+import { requestSaves, settingsProviderFor } from "./module/services/saveRequests/service.js";
+import { PendingSaves } from "./module/services/saveRequests/pending.js";
+import type { Activity } from "./globals.js";
+import { applyCalculatedDamage } from "./module/damage/application.js";
+/** Phase 2's members (setup: they need CONFIG, settings, i18n or game state); their type is part of MidiQOL's (globals.ts) */
+declare function midiSetupApi(humanoid: string[], InvisibleDisadvantageVisionModes: string[]): {
+    checkRule: typeof checkRule;
+    collectSettingData: typeof collectSettingData;
+    computeTargetsFromTemplates: typeof computeTargetsFromTemplates;
+    configSettings: () => import("./module/settings.js").ConfigSettings;
+    /** The 14.x release whose deprecation state midi-next matches (M5's compatibility line) */
+    compatibilityLine: typeof compatibilityLine;
+    /** How targets' saves are asked (M5b): the provider midi's settings pick for a request, the service call, midi's own providers */
+    saveRequests: {
+        providerFor: typeof settingsProviderFor;
+        request: typeof requestSaves;
+        midiProvider: (id: string) => import("./module/api/public.js").SaveRequestProvider;
+        providers: {
+            readonly roll: "midi-qol.roll";
+            readonly player: "midi-qol.player";
+            readonly chat: "midi-qol.chat";
+            readonly monks: "midi-qol.monks-tokenbar";
+            readonly flash: "midi-qol.flash-rolls";
+            readonly epic: "midi-qol.epic-rolls";
+        };
+        PendingSaves: typeof PendingSaves;
+    };
+    debouncedUpdate: (document: ChatMessage.Implementation, updates: ChatMessage.UpdateData) => Promise<ChatMessage<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType | "midi-qol.damage" | "midi-qol.note"> | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.Any | undefined>;
+    enableWorkflow: boolean;
+    exportSettingsToJSON: typeof exportSettingsToJSON;
+    fetchParams: () => void;
+    getCheckRollModeFor: typeof getCheckRollModeFor;
+    getSaveRollModeFor: typeof getSaveRollModeFor;
+    humanoid: string[];
+    importSettingsFromJSON: typeof importSettingsFromJSON;
+    incapacitatedConditions: string[];
+    InvisibleDisadvantageVisionModes: string[];
+    midiFlags: {
+        name: string;
+        type?: string;
+    }[];
+    midiPropertiesOptions: {
+        triggeredActivityTargetOptions: {
+            value: string;
+            label: string;
+        }[];
+        triggeredActivityRollAsOptions: {
+            value: string;
+            label: string;
+        }[];
+    };
+    MQOnUseOptions: Record<string, string>;
+    registerWorkflowOptionsSchema: typeof registerWorkflowOptionsSchema;
+    restoreWorkflowTokenSets: typeof restoreWorkflowTokenSets;
+    resetConfigSettingsToDefaults: typeof resetConfigSettingsToDefaults;
+    safeGetGameSetting: typeof safeGetGameSetting;
+    selectTargetsFromTemplates: typeof selectTargetsFromTemplates;
+    shouldDisplaySaveDC: typeof shouldDisplaySaveDC;
+    showItemInfo: (item: Item.Implementation) => Promise<ChatMessage<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType | "midi-qol.damage" | "midi-qol.note"> | undefined>;
+    socket: () => SaferSocket;
+    WallsBlockConditions: string[];
+};
+export type MidiSetupApi = ReturnType<typeof midiSetupApi>;
 export declare function testfunc(...args: any[]): void;
 export declare function moveToken(tokenRef: TokenOrDocument | string, newCenter: {
     x: number;
@@ -108,3 +859,4 @@ export declare const MIDI_IMPLYING_STATUSES: Record<string, string>;
 export declare function addMidiStatusEffects(statusEffects?: typeof CONFIG.statusEffects): void;
 export declare function setupMidiStatusEffects(): void;
 export declare function updateFlankingStatusEffects(): void;
+export {};

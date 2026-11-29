@@ -15,6 +15,11 @@ export interface ResponseQuery {
     usedReaction: boolean;
     /** Contract 2: the event this is (lib/entries: attacked, hit, missed, saveRequested, saveFailed, saveSucceeded, damaging, healing) */
     eventId?: string;
+    /**
+     * The creature the trigger is about when it is not the reacting one (an ally attacked: Protective Field; a creature
+     * casting: Counterspell). Only contributors with `aboutOthers` are asked then (lib/reactionReach.ts).
+     */
+    about?: TokenDocument.Implementation;
     options: any;
 }
 /** What a reaction prompt's choice gives back: a reaction used (name, uuid), a new AC (an AC bonus) */
@@ -68,6 +73,8 @@ export type ResponseCandidate = {
     activityUuid?: undefined;
 });
 export interface ResponseContributor {
+    /** It offers reactions about another creature (query.about); without it, it is asked only about its own creature */
+    aboutOthers?: boolean;
     for(query: ResponseQuery): readonly ResponseCandidate[] | undefined | Promise<readonly ResponseCandidate[] | undefined>;
 }
 declare module "../../api/services.js" {

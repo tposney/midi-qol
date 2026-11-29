@@ -213,13 +213,4 @@ export declare function placeEmanationTemplate(activity: MidiActivity, workflow:
     readonly inCompendium: boolean;
     readonly compendium: CompendiumCollection<"Scene"> | null;
 }>[] | undefined>;
-/**
- * Attach a MidiRegionActivityBehaviorType to a RegionDocument.
- * If `regionBehavior.enabled` is set on activity activity, uses the stored config.
- * Otherwise falls back to auto-deriving from the overtime sibling activity.
- * @param regionDoc The Region to attach the behavior to
- * @param workflow The current workflow
- * @param overTimeActivity The activity with isOverTimeFlag (may differ from `activity` if `activity` is the Cast activity)
- * @param castLevel The spell level from the usage message (set by dnd5e's _prepareUsageScaling before _usageChatContext)
- */
 export declare function attachRegionActivityBehavior(activity: MidiActivity, regionDoc: RegionDocument.Implementation, workflow: Workflow, overTimeActivity: any, castLevel?: number): Promise<void>;

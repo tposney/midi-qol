@@ -27,12 +27,35 @@ export declare function spendStoredLimit(records: readonly StoredLimit[], key: s
 /** The key of an entry on a document */
 export declare function limitKey(documentUuid: string, entryId: string): string;
 /**
- * One entry of a group per event, unless it stacks: the first of a group in order is kept, and later entries of that
- * group only if they say `stacks` (Empowered Spell combines with another Metamagic). Entries with no group all run.
+ * A group's entries per event, unless they stack: the first `room(group)` of a group in order are kept (one by default),
+ * and later entries of that group only if they say `stacks` (Empowered Spell combines with another Metamagic). Entries
+ * with no group all run.
  */
 export declare function selectGroups<T extends {
     entry: {
         group?: string;
         stacks?: boolean;
     };
-}>(found: readonly T[]): T[];
+}>(found: readonly T[], room?: (group: string) => number): T[];
+export interface KeptRecord {
+    key: string;
+    stamp: string;
+    item: string;
+    value: unknown;
+}
+export declare function keepStamp(per: "turn" | "round", combat: CombatPosition | undefined, worldTime: number): string;
+/** The kept value for `key` and `item` under the current stamp */
+export declare function currentKept(records: readonly KeptRecord[], key: string, item: string, stamp: string): {
+    value: unknown;
+} | undefined;
+/** The records after keeping `record`: stale ones (not under a current stamp) dropped, the entry's earlier one replaced */
+export declare function keepRecord(records: readonly KeptRecord[], record: KeptRecord, current: readonly string[]): KeptRecord[];
+export interface TallyRecord {
+    key: string;
+    stamp: string;
+    value: number;
+}
+/** The records after adding to a tally: stale ones dropped, a total under another stamp started again */
+export declare function addTally(records: readonly TallyRecord[], key: string, stamp: string, amount: number, current: readonly string[]): TallyRecord[];
+/** Every current tally by name */
+export declare function tallyValues(records: readonly TallyRecord[], current: readonly string[]): Record<string, number>;

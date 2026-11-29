@@ -7,6 +7,8 @@ import { type ActionRun, type EventContext } from "./engine.js";
 export declare function isUseEvent(eventId: string): boolean;
 /** The context of a use event: the user's */
 export declare function useContext(workflow: Workflow, event?: Record<string, unknown>): EventContext;
+/** The context of the user's event about one target (use.target.*): the use's own entries run, the target as `target` */
+export declare function useTargetContext(workflow: Workflow, target: TokenDocument.Implementation, event?: Record<string, unknown>): EventContext;
 /** The context of a target event: the target is the actor; the user's use is `event.use` */
 export declare function targetContext(workflow: Workflow, target: TokenDocument.Implementation, event?: Record<string, unknown>): EventContext | undefined;
 /** The step pass hook: raise the events of this pass (Workflow's engine host) */
@@ -28,11 +30,14 @@ interface UseContributions {
         change: DamageChange;
     }[];
 }
+/** A modifier this use gives an actor's rolls (a use option's: Careful Spell's success on a target's save) */
+export declare function addUseRollModifier(workflow: Workflow, actorUuid: string, modifier: RollModifier, rolls?: readonly RollKind[]): void;
 /**
  * Whose `for`/`to` names: "self" the entry's actor (the user at a use event, the bearer at a target event),
  * "target" the event's target or else every target of the use, "attacker"/"event.actor" the use's actor.
  */
 export declare function actorsFor(spec: unknown, run: ActionRun, fallback: "self" | "target"): Actor.Implementation[];
+export declare function withActivityModifiers<T>(run: ActionRun, activityUuid: string, actorUuids: string[], use: () => Promise<T>): Promise<T>;
 export declare function useDamageAction(run: ActionRun, healing: boolean): Promise<void>;
 /** A damage change for one target of the use (M29 transfer: what moves to another creature or a pool) */
 export declare function addTargetDamageChange(workflow: Workflow, targetUuid: string, stage: DamageStage, change: DamageChange): void;

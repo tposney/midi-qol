@@ -5,13 +5,23 @@ export type TokenSetMember = Token.Implementation | TokenDocument.Implementation
 export declare function tokenSetDocumentMode(): boolean;
 /** Read once at init: a change takes effect on reload. TokenDocument#document is patched in either mode */
 export declare function setupTokenSetMode(enabled: boolean): void;
+/**
+ * Whether reading `.document` on a TokenDocument warns, from the stack of the read (its first frame the getter): midi's
+ * own code, a macro, or another module running under midi (a midi hook, a macro midi called) reading a member of
+ * midi's sets; not core or dnd5e, nor another module reading a token in its own code (Item Piles' or Sequencer's
+ * `x.document ?? x`: it accepts a Token or a TokenDocument, nothing to change). `caller` keys the once-per-line warning.
+ */
+export declare function documentReadWarns(stack: string[]): {
+    warn: boolean;
+    caller: string;
+};
 /** Record midi's Token for a token never created (an actor with none on the scene), so its document finds it */
 export declare function rememberSyntheticToken(token: Token.Implementation): void;
 /**
  * A member's Token now: its canvas token, else midi's own for a token never created; none on another scene or level, or deleted.
  * A document with no id is midi's own: Foundry's lazy `object` would create another Token for it.
  */
-export declare function tokenOf(document: TokenDocument.Implementation): Token.Implementation | undefined;
+export declare function tokenOf(document: TokenDocument.Implementation | null | undefined): Token.Implementation | undefined;
 /**
  * A workflow's token set: a Set of TokenDocuments (every member, with a canvas token or not; a deleted token stays a member while the workflow is in memory). Members are
  * added, removed and tested as a Token, a TokenDocument or a uuid. Reading it (iteration, `size`, `first()`) gives the

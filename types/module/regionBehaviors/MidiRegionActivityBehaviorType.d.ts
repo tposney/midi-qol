@@ -1,3 +1,4 @@
+import { V14RegionDocument } from "../../globals.js";
 /**
  * A custom RegionBehaviorType that runs activities for tokens entering/exiting a region or on their turns. Effects
  * applied while inside are dnd5e's `applyActiveEffect` behaviour, created alongside (see `_attachRegionActivityBehavior`).
@@ -162,6 +163,43 @@ export declare class MidiRegionActivityBehaviorType extends foundry.data.regionB
             readonly label: "BEHAVIOR.TYPES.midi-qol.regionActivity.FIELDS.dispositionFilter.label";
             readonly hint: "BEHAVIOR.TYPES.midi-qol.regionActivity.FIELDS.dispositionFilter.hint";
         }>, number, number>;
+        targetCondition: import("fvtt-types/src/foundry/common/data/fields.mjs").StringField<{
+            readonly initial: "";
+            readonly blank: true;
+        }, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedAssignmentType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<{
+            readonly initial: "";
+            readonly blank: true;
+        }>>>, string, string>;
+        chosenUuids: import("fvtt-types/src/foundry/common/data/fields.mjs").ArrayField<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedAssignmentType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions>>, {
+            initial: undefined;
+        }>>, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedInitializedType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions>>, {
+            initial: undefined;
+        }>>, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedInitializedType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions>>, {
+            initial: undefined;
+        }>>>, {
+            readonly initial: readonly [];
+        }, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedAssignmentType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions>>, {
+            initial: undefined;
+        }>>, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedInitializedType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions>>, {
+            initial: undefined;
+        }>>, import("fvtt-types/src/foundry/common/data/fields.mjs").ArrayField.AssignmentType<import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedAssignmentType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions>>, {
+            initial: undefined;
+        }>>, {
+            readonly initial: readonly [];
+        }>, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedInitializedType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions>>, {
+            initial: undefined;
+        }>>[], import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedInitializedType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions>>, {
+            initial: undefined;
+        }>>, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedInitializedType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions>>, {
+            initial: undefined;
+        }>>[]>;
+        damageType: import("fvtt-types/src/foundry/common/data/fields.mjs").StringField<{
+            readonly initial: "";
+            readonly blank: true;
+        }, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedAssignmentType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<{
+            readonly initial: "";
+            readonly blank: true;
+        }>>>, string, string>;
         castLevel: import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField<{
             readonly initial: 0;
             readonly integer: true;
@@ -300,6 +338,10 @@ export declare class MidiRegionActivityBehaviorType extends foundry.data.regionB
         }>>>>;
     };
     _passesDispositionFilter(token: TokenDocument.Implementation): boolean;
+    sourceItemUuid: string;
+    targetCondition: string;
+    chosenUuids: string[];
+    _passesTargetCondition(token: TokenDocument.Implementation): boolean;
     _isSourceToken(token: TokenDocument.Implementation): boolean;
     /** Extract a stable short key from an activity UUID. */
     _activityKeyFromUuid(activityUuid: string): string;
@@ -345,11 +387,25 @@ export declare class MidiRegionActivityBehaviorType extends foundry.data.regionB
     _applyEffect(token: TokenDocument.Implementation, effectUuid: string): Promise<void>;
     _removeEffect(token: TokenDocument.Implementation, effectUuid: string): Promise<void>;
     _triggerActivity(token: TokenDocument.Implementation, activityUuid: string): Promise<void>;
+    /** Triggers of one activity within a moment, gathered: each caller waits for the one use that has them all */
+    _batches: Map<string, {
+        uuids: string[];
+        done: Promise<void>;
+    }>;
+    _batchTrigger(key: string, tokenUuid: string, run: (uuids: string[]) => Promise<void>): Promise<void>;
+    _dispatchTrigger(triggerData: {
+        activityUuid: string;
+        targetUuids: string[];
+        castLevel: number;
+        sourceActorUuid: string;
+        damageType?: string;
+    }): Promise<void>;
     static _executeTriggerActivity(data: {
         activityUuid: string;
         targetUuids: string[];
         castLevel: number;
         sourceActorUuid: string;
+        damageType?: string;
     }): Promise<void>;
     static events: {
         behaviorActivated: typeof MidiRegionActivityBehaviorType._onBehaviorActivated;
@@ -366,3 +422,13 @@ export declare class MidiRegionActivityBehaviorType extends foundry.data.regionB
 export declare function excludeRegionSourceEffect(effect: ActiveEffect.Implementation, data: ActiveEffect.CreateData): boolean | void;
 /** `combatTurnChange`: moves the regions whose behaviour moves them on the turn that just started or ended. */
 export declare function moveRegionsOnTurnChange(combat: Combat.Implementation, previous: Combat.HistoryData | undefined, current: Combat.HistoryData): Promise<void>;
+/**
+ * Moves a region's shapes by `offset` (pixels): in grid-sized steps, so tokens the region passes over enter it as well as
+ * those it ends on, or at once (`teleport`: only those where it arrives). Through the GM for a player.
+ */
+export declare function shiftRegion(region: V14RegionDocument, offset: {
+    x: number;
+    y: number;
+}, { teleport }?: {
+    teleport?: boolean;
+}): Promise<void>;

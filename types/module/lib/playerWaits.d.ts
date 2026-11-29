@@ -58,6 +58,8 @@ export interface WaitInfo {
     source?: string;
     /** M32e: the use's card it waits for (its "waiting for" line) */
     cardUuid?: string;
+    /** The choice the player's own prompt defaults to (a roll dialog's default button), shown first to the GM */
+    defaultChoice?: WaitChoice;
 }
 /** A wait begun with beginPlayerWait. */
 export interface PlayerWait<T> {
@@ -74,6 +76,8 @@ export interface PlayerWait<T> {
     readonly active: boolean;
     /** The GM (or a disconnect) is answering: what the player's request returns now is to be ignored. */
     readonly answeredForPlayer: boolean;
+    /** The choice the player's prompt defaults to now (it can change as they change the roll's options), for the GM */
+    setDefault: (choice: WaitChoice | undefined) => void;
 }
 /** Called whenever the waits this client knows about change. */
 export declare function onPlayerWaitsChanged(listener: () => void): void;
@@ -108,6 +112,11 @@ export declare function _closePlayerRollDialogs({ actorUuid }: {
 }): void;
 /** End the waits an owner (a workflow) began and no longer needs: it was removed before they were answered. */
 export declare function endPlayerWaitsOwnedBy(owner: object): void;
+/**
+ * The owner (a use) was stopped, by an undo: its waits end and can no longer be answered (a late answer's claim is
+ * refused), and the roll dialogs the players have open for them close.
+ */
+export declare function withdrawPlayerWaitsOwnedBy(owner: object): void;
 /** A wait of this client's own that its player may dismiss (a roll they won't make). */
 export declare function ownDismissable(id: string): boolean;
 /** Settle a wait on the client holding it. */

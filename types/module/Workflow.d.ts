@@ -1,3 +1,5 @@
+import { type TriggerSpec } from "./lib/chain.js";
+import type { CardActionHandler } from "./activities/cardActions.js";
 import type { RangeCheckResult } from "./services/range/service.js";
 import { type FixedDice } from "./lib/fixedDice.js";
 import { type StepContext } from "./steps/steps.js";
@@ -53,7 +55,7 @@ export type WorkflowState = undefined | string | StateMethod;
 export type StateMethod = () => Promise<WorkflowState>;
 /** What a suspended workflow is woken by (Workflow#resume) */
 export type WorkflowEvent = "attackRolled" | "damageRolled" | "noDamage" | "utilityRolled";
-export type WorkflowOutcome = "ok" | "allMissed" | "invalid" | "split" | "manualSaves" | "cancelled" | "aborted";
+export type WorkflowOutcome = "ok" | "allMissed" | "invalid" | "split" | "manualSaves" | "cancelled" | "aborted" | "failed";
 /**
  * The workflow's stored fields: kept in memory, written to its card (lib/cardState.ts) through the card's update cache.
  * The card is read only when the workflow is rebuilt from it (load). Writing undefined forgets the value.
@@ -83,6 +85,9 @@ export interface AttackModifier {
     label: string;
     value?: string;
     advantage?: boolean;
+    disadvantage?: boolean;
+    /** The image shown for it (a contributor's); else one by kind */
+    img?: string;
 }
 /** What midi's step modules (workflowSteps/) use of a workflow's internals. Not part of MidiQOL's API. */
 export interface WorkflowStepHost {
@@ -93,6 +98,35 @@ export interface WorkflowStepHost {
 }
 export declare function workflowStepHost(workflow: Workflow): WorkflowStepHost;
 /** M29: a redirection of the use (lib/entries/redirection.ts) */
+/** M20: a use held for the GM at a hold point (lib/holds.ts) */
+export interface UseHold {
+    /** "attack" | "saves" | "damage" | "effects" */
+    point: string;
+    /** "gm": the GM's hold; "confirm": the Confirm Roll Button's (the player may release it when the setting allows) */
+    kind: string;
+    /** When it was held (ms) */
+    since: number;
+    /** What the hold keeps (a deferred use: the concentration it holds) */
+    data?: Record<string, unknown>;
+}
+/** M20: the GM's change to one target's outcome at a hold */
+export interface GmTargetEdit {
+    /** The target's TokenDocument uuid */
+    uuid: string;
+    hit?: boolean;
+    saved?: boolean;
+    /** Damage this target takes: scaled by `multiplier`, then `amount` added (negative reduces) */
+    multiplier?: number;
+    amount?: number;
+}
+/**
+ * M20: the GM's changes to a use's outcome at a hold. A list per target, not an object keyed by uuid: a card update
+ * reads the dots in a key as a path
+ */
+export interface GmEdits {
+    critical?: boolean;
+    targets?: GmTargetEdit[];
+}
 export interface UseRedirection {
     /** TokenDocument uuids: the target redirected, and the new one (none: dropped, or at a hit, missed) */
     from: string;
@@ -102,6 +136,11 @@ export interface UseRedirection {
     /** The event it happened at */
     at: string;
 }
+/**
+ * A card roll button's handler, for anyone who may press it: pressed on another user's card whose use waits for that
+ * roll, the roll is that use's (Workflow.askAuthorToRoll); otherwise the handler runs as it always did.
+ */
+export declare function authorRolls(kind: "attack" | "damage" | "utility", mode: string, handler: CardActionHandler): CardActionHandler;
 export declare class Workflow {
     #private;
     WorkflowState_Suspend: StateMethod;
@@ -138,6 +177,8 @@ export declare class Workflow {
     /** Whether a workflow is filed weakly (finished, or Use Weak References), for tests */
     static heldWeakly(id: string): boolean;
     static clearWorkflows(): void;
+    /** Removed this session (removeWorkflow): its card may stay, but the use is not rebuilt or waited on */
+    static wasRemoved(id: string | null | undefined): boolean;
     static addWorkflow(workflow: Workflow): void;
     static setUse(activity: Activity, workflow: Workflow): void;
     /**
@@ -263,6 +304,15 @@ export declare class Workflow {
     get choices(): Record<string, ChoiceValue>;
     setChoice(id: string, value: ChoiceValue): void;
     /** M29: the use's redirections, in order: a target replaced by another (`to`), or dropped / missed (`to` absent) */
+    /** M20: where the use is held for the GM (lib/holds.ts), stored on its card; undefined when it isn't */
+    get hold(): UseHold | undefined;
+    set hold(hold: UseHold | undefined);
+    /** M20: the hold points released (the hold step, run again, goes on) */
+    get holdsReleased(): readonly string[];
+    releaseHoldPoint(point: string): void;
+    /** M20: the GM's changes to the outcome (lib/holds.ts) */
+    get gmEdits(): GmEdits;
+    set gmEdits(edits: GmEdits);
     get redirections(): readonly UseRedirection[];
     /** M29: `from` is replaced by `to` in the use (dropped from it when absent), and the change recorded */
     redirect(from: TokenDocument.Implementation, to: TokenDocument.Implementation | undefined, record: Omit<UseRedirection, "from" | "to">): void;
@@ -560,7 +610,7 @@ export declare class Workflow {
     addSaveAttribution(targetUuid: string, type: AttributionType, source: string, displayName: string): void;
     get advReminderAttackAdvAttribution(): Set<string>;
     set advReminderAttackAdvAttribution(_value: Set<string>);
-    /** @deprecated since 14.6.9: has no effect (optional rules follow the Optional rules setting) */
+    /** @deprecated since 14.6.9: has no effect (each optional rule follows its own setting) */
     get noOptionalRules(): boolean | undefined;
     set noOptionalRules(_value: boolean | undefined);
     undoData: UndoData | undefined;
@@ -590,6 +640,10 @@ export declare class Workflow {
     ammunitionActivity: any | undefined;
     systemCard: boolean | undefined;
     aborted: boolean;
+    /** Why the use failed (Workflow#fail): it stopped as an abort does, its card kept and marked with this */
+    failure: {
+        reason: string;
+    } | undefined;
     workflowName: string | undefined;
     forceApplyEffects: boolean;
     /** How the use ended up, for the stages after it: "ok" unless one of the genuine early exits or every target missed */
@@ -639,17 +693,10 @@ export declare class Workflow {
     set bonusDamageTotal(value: number | undefined);
     needsHitTargetsDisplayed: boolean;
     conditionData: any | undefined;
-    flankingAdvantage: boolean | undefined;
-    /** A fixed flanking bonus for this single-target melee attack, added to the roll (attackRollParts). */
-    flankingRollBonus: {
-        bonus: number;
-        kind: AttackModifier["kind"];
-        label: string;
-    } | undefined;
     /** The target whose granted attack bonus is already in the attack roll, so checkHits doesn't add it again. */
     grantedAttackBonusInRollUuid: string | null | undefined;
-    /** Flanking that gave this attack advantage, shown on the attack roll ("flanking" or "flanked"). */
-    flankingAdvantageKind: AttackModifier["kind"] | undefined;
+    /** The attack's advantage and disadvantage reasons that carry an image (rollModifiers contributors), shown on its roll */
+    attackReasons: AttackModifier[];
     macroPass: string | undefined;
     tag: string | undefined;
     activeDefenceDC: number | undefined;
@@ -673,6 +720,13 @@ export declare class Workflow {
     attackMode: string | undefined;
     itemUsesReaction: boolean | undefined;
     itemUsesBonusAction: boolean | undefined;
+    /** The bonus action and reaction checks, deferred until after dnd5e's usage dialog (useChecks.economyChecks) */
+    /** The use options offered and paid (services/useOptions) */
+    useOptions: import("./services/useOptions/registry.js").UseOptionsState | undefined;
+    deferredEconomy: {
+        options: import("./activities/useChecks.js").EconomyCheckOptions;
+        usage: import("../globals.js").ActivityUseConfiguration;
+    } | undefined;
     /** The range check's answer (its attacking token a TokenDocument, as the range contract carries) */
     rangeDetails: RangeCheckResult | undefined;
     sequenceId?: string;
@@ -760,10 +814,40 @@ export declare class Workflow {
      * them, with the choices the roll dialog offers. Not for a GM's own use.
      */
     waitOnPlayerRoll(kind: "attack" | "damage" | "utility"): void;
+    /**
+     * A roll dialog is opening for the player although the step expected the roll fast-forwarded (a thrown weapon's
+     * attack mode, ammunition, a roll key, an activity forcing it, a choice of damage types): the GM sees the wait as
+     * for any player roll. Called where each roll's dialog decision is final (rolls/attack, damage, formula). True when
+     * it raised the wait: the roll then ends it once made (the step is not one that suspends for the roll, so the
+     * use's next move doesn't).
+     */
+    ensureRollWait(kind: "attack" | "damage" | "utility"): boolean;
     /** The roll is made, or no longer expected: the wait is no longer shown. The use itself is unchanged. */
     endRollWait(): void;
     /** Ends the roll waits of uses left unrolled: a deleted card, another use by the actor (not a turn change: user, 2026-11-19). */
     static endRollWaits(matches?: (workflow: Workflow) => boolean): void;
+    /**
+     * On the client running it: the use was undone while still running or waiting (a roll not made, a save not rolled).
+     * It stops: nothing more is rolled or applied for it, nobody is asked or waited for on its behalf, and the prompts it
+     * opened close. Without this an undone use carried on (a pending save timed out and its damage was applied).
+     * False when the use isn't in memory here or has already finished.
+     */
+    static stopUndone(id: string): Promise<boolean>;
+    /** The use is called off while it waits for a roll: cancelled as its card's cancel does, and its roll dialog closed */
+    cancelWaitingUse(): Promise<void>;
+    /**
+     * A roll button pressed on another user's card (a GM on a player's): if that user's use of the card waits for the
+     * roll, their client makes it, as the GM's choice on the player's wait does. A roll made here would be a second use
+     * or a loose roll, and the author's use would wait for ever. For GMs and owners of the card's actor; false when the
+     * author is away or their use isn't waiting for that roll (the caller goes on as before).
+     */
+    static askAuthorToRoll(card: ChatMessage.Implementation | undefined | null, kind: "attack" | "damage" | "utility", mode: string): Promise<boolean>;
+    /** On the author's client: this client's use of the card, if it waits for that roll, makes it */
+    static rollWaitingUse({ cardUuid, kind, mode }: {
+        cardUuid: string;
+        kind: "attack" | "damage" | "utility";
+        mode: string;
+    }): boolean;
     /** Roll for the player as their roll dialog would: press its button when it is open, else roll without it. */
     rollForPlayer(kind: "attack" | "damage" | "utility", mode: string): Promise<void>;
     _formatAttackTargets(): {
@@ -908,6 +992,12 @@ export declare class Workflow {
                 fixedDice: FixedDice;
                 /** The activity's choices (M28), by id: not asked */
                 choices: Record<string, ChoiceValue>;
+                /** A chain of triggered uses so far (Trigger Activity with a chain limit: Chromatic Orb's leaps) */
+                chain: import("./lib/chain.js").ChainState;
+                /** The damage type a part with several types is rolled as, decided earlier (a region's cast): not asked */
+                damageTypeChoice: string;
+                /** The targets were chosen by an area (a region's rule): the activity's own target count and range don't apply */
+                areaTargets: boolean;
                 /** M18: the use's presentation override ("none": no cues presented) */
                 presentation: "none" | import("./lib/cues.js").Cue["presentation"];
                 allowIncapacitated: boolean;
@@ -963,6 +1053,8 @@ export declare class Workflow {
                 noTargetOnUseMacro: boolean;
                 noUseWarning: boolean;
                 notBonusAction: boolean;
+                /** The use isn't checked against the action already used this turn (Enforce actions) */
+                notAction: boolean;
                 notReaction: boolean;
                 onlyOnUseItemMacros: boolean;
                 other: boolean;
@@ -991,6 +1083,8 @@ export declare class Workflow {
                 overTimeEffectUuid: string;
                 /** An over-time effect's use (utils doOverTimeEffect); CAT reads it too */
                 isOverTime: boolean;
+                /** Launched by another use (a Then activity, a chain, an entry's `use`), not chosen: never a spell's casting */
+                isTriggered: boolean;
                 teleport: TeleportOption;
             }>;
             context: {
@@ -1021,7 +1115,22 @@ export declare class Workflow {
     /** Only the card's own workflow finishes it: a damage-only workflow adding to another use's card leaves that card alone */
     completeCard(): Promise<void>;
     /** The activity's triggered activity, unless it loops, its targets are missing or its condition fails */
+    /** The activity's own Trigger Activity (midiProperties) as a trigger spec, or undefined when it has none */
+    triggerSpecOf(activity?: Activity): TriggerSpec | undefined;
+    /** The activity's own Trigger Activity, run now (entries run it at use.completed; for macros) */
     runTriggeredActivity(): Promise<void>;
+    /**
+     * Use another activity after this use (Trigger Activity, an entry's `use: "activity:<id>"`): at the targets `to`
+     * names (or creatures near the one this use reached), rolled as `rollAs`, if `condition` holds (with the first
+     * target as target). A chain limit lets it trigger again, itself included, never at a creature the chain took.
+     */
+    triggerActivity(spec: TriggerSpec): Promise<void>;
+    /**
+     * The use fails (a Counterspell): it goes no further, as an abort, but its card stays, marked with `reason`, and what
+     * dnd5e consumed for it is handed back (a countered spell's slot isn't expended). Takes effect at the end of the step
+     * it is called in.
+     */
+    fail(reason: string): Promise<void>;
     /**
      * Hand back what dnd5e consumed for this use: an abort deletes the card, where dnd5e keeps the consumption and its
      * Refund button. Idempotent: a workflow can reach more than one abort path.
@@ -1045,7 +1154,6 @@ export declare class Workflow {
     initSaveResults(): void;
     checkAttackAdvantage(): Promise<void>;
     processCriticalFlags(): Promise<void>;
-    checkFlankingAdvantage(): Promise<boolean>;
     /**
      * Parts added to a single-target attack roll before it is rolled, labelled so the roll shows them: a fixed
      * flanking bonus and the target's granted attack bonus (flags.midi-qol.grants.attack.bonus). With several
@@ -1363,8 +1471,6 @@ export declare class Workflow {
     /** The attack's d20 result, or a die replacing the d20 that dnd5e accepts as one (e.g. Custom D&D 5e's 2d10) */
     static d20Of(roll: Roll): number | undefined;
     processAttackRoll(): Promise<void>;
-    recordAttackStats(): void;
-    recordDamageStats(): void;
     private collectOptionalFlagSources;
     /**
      * The damageContributions service's damage (M2 stage 8): each contribution rolled with the use's roll data; without
@@ -1579,6 +1685,12 @@ export type WorkflowOptions = InexactPartial<{
     fixedDice: FixedDice;
     /** The activity's choices (M28), by id: not asked */
     choices: Record<string, ChoiceValue>;
+    /** A chain of triggered uses so far (Trigger Activity with a chain limit: Chromatic Orb's leaps) */
+    chain: import("./lib/chain.js").ChainState;
+    /** The damage type a part with several types is rolled as, decided earlier (a region's cast): not asked */
+    damageTypeChoice: string;
+    /** The targets were chosen by an area (a region's rule): the activity's own target count and range don't apply */
+    areaTargets: boolean;
     /** M18: the use's presentation override ("none": no cues presented) */
     presentation: "none" | import("./lib/cues.js").Cue["presentation"];
     allowIncapacitated: boolean;
@@ -1634,6 +1746,8 @@ export type WorkflowOptions = InexactPartial<{
     noTargetOnUseMacro: boolean;
     noUseWarning: boolean;
     notBonusAction: boolean;
+    /** The use isn't checked against the action already used this turn (Enforce actions) */
+    notAction: boolean;
     notReaction: boolean;
     onlyOnUseItemMacros: boolean;
     other: boolean;
@@ -1662,6 +1776,8 @@ export type WorkflowOptions = InexactPartial<{
     overTimeEffectUuid: string;
     /** An over-time effect's use (utils doOverTimeEffect); CAT reads it too */
     isOverTime: boolean;
+    /** Launched by another use (a Then activity, a chain, an entry's `use`), not chosen: never a spell's casting */
+    isTriggered: boolean;
     teleport: TeleportOption;
 }>;
 export type WorkflowRollOptions = InexactPartial<{

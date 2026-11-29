@@ -5,6 +5,8 @@ export interface TagContext {
     workflow: Workflow;
     /** The target's TokenDocument, for a target, relation or result tag */
     target?: TokenDocument.Implementation;
+    /** The condition data the tag is being read from, when it is read from a condition */
+    data?: Record<string, unknown>;
 }
 export interface TagDefinition {
     group: TagGroup;
@@ -13,6 +15,8 @@ export interface TagDefinition {
     /** Needs a target */
     perTarget?: boolean;
     compute: (context: TagContext) => TagValue;
+    /** Its value from condition data alone, where there is no use (a vocabulary's fact) */
+    fromData?: (data: Record<string, unknown>) => TagValue;
 }
 interface RegisteredTag extends TagDefinition {
     name: string;
@@ -26,6 +30,8 @@ export interface TagSnapshot {
     set?: boolean;
 }
 export declare function registerTag(name: string, definition: TagDefinition, source?: string): void;
+/** A source's tags removed (a vocabulary reloaded) */
+export declare function unregisterTags(source: string): void;
 export declare function tagDefinition(name: string): Readonly<RegisteredTag> | undefined;
 export declare function tagNames(): string[];
 /** Tags a module replaced: midi's or another module's (for the TroubleShooter) */
@@ -37,11 +43,13 @@ export declare function replacedTags(): readonly {
 /** The use has reached the point its snapshot tags are fixed at: its attack roll, saves or damage roll */
 export declare function useResolved(workflow: Workflow): boolean;
 /** A tag's value for a use (and target); undefined for an unknown tag or one that needs a target it wasn't given */
-export declare function tagValue(workflow: Workflow, name: string, target?: TokenDocument.Implementation): TagValue;
+export declare function tagValue(workflow: Workflow, name: string, target?: TokenDocument.Implementation, data?: Record<string, unknown>): TagValue;
 /**
  * The tags as condition data: `tags.target.size`, `tags.use.properties.has("hvy")`; each worked out when read.
  * Names are `group.name`; a deeper name (`my-module.marked.by`) nests.
  */
-export declare function tagsView(workflow: Workflow, target?: TokenDocument.Implementation): Record<string, unknown>;
+export declare function tagsView(workflow: Workflow, target?: TokenDocument.Implementation, data?: Record<string, unknown>): Record<string, unknown>;
+/** The tags that need no use, for a condition read outside one */
+export declare function dataTagsView(data: Record<string, unknown>): Record<string, unknown>;
 export declare function registerMidiTags(): void;
 export {};

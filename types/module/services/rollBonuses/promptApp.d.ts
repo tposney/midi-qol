@@ -15,7 +15,7 @@ export declare class BonusPromptApp extends RollModifyDialog {
             choice: import("./standing.js").StandingChoice;
             id: string;
             label: string | undefined;
-            controls: PromptControl[] | undefined;
+            controls: string[] | undefined;
             disabled: string | undefined;
             icon: string | undefined;
             img: string | undefined;
@@ -28,7 +28,7 @@ export declare class BonusPromptApp extends RollModifyDialog {
             choice?: undefined;
             id: string;
             label: string | undefined;
-            controls: PromptControl[] | undefined;
+            controls: string[] | undefined;
             disabled: string | undefined;
             icon: string | undefined;
             img: string | undefined;
@@ -63,17 +63,3 @@ export declare class BonusPromptApp extends RollModifyDialog {
     /** Applies the ticked bonuses in the order shown, each through its own handler. */
     applyTicked(): Promise<void>;
 }
-interface PromptControl {
-    kind: "number" | "select" | "multi" | "checkbox" | "text" | "targets";
-    name: string;
-    label: string;
-    min?: number;
-    max?: number;
-    value?: string | number | boolean;
-    options?: {
-        value: string;
-        label: string;
-        selected?: boolean;
-    }[];
-}
-export {};

@@ -1,9 +1,3 @@
-/**
- * MidiQOL.contestedRoll, and an example of a card note drawn by its own renderer, written only against the card note
- * API as another module would be (cardNotes.ts): the note's data says who rolls what, its two checks are its messages
- * (roles source/target), and it is drawn per viewer as each check, or who is still to roll, then the result from the
- * checks' current totals. On a card that can't draw notes (stored markup) the note is shown on its own in the log.
- */
 import { TokenOrDocument } from "../../globals.js";
 export declare const CONTEST_NOTE_KIND = "midi-qol.contest";
 export type ContestNoteData = {

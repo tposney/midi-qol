@@ -6,40 +6,16 @@ export declare class ConfigPanel extends ConfigPanel_base {
     constructor(options?: any);
     static DEFAULT_OPTIONS: foundry.applications.api.ApplicationV2.DefaultOptions;
     static PARTS: {
-        tabs: {
-            template: string;
-        };
-        gm: {
-            template: string;
-        };
-        player: {
-            template: string;
-        };
-        workflow: {
-            template: string;
-        };
-        concentration: {
-            template: string;
-        };
-        reactions: {
-            template: string;
-        };
-        misc: {
-            template: string;
-        };
-        mechanics: {
-            template: string;
-        };
-        rules: {
-            template: string;
-        };
-        quick: {
-            template: string;
-        };
         modules: {
             template: string;
         };
         footer: {
+            template: string;
+        };
+        tabs: {
+            template: string;
+        };
+        overview: {
             template: string;
         };
     };
@@ -48,11 +24,21 @@ export declare class ConfigPanel extends ConfigPanel_base {
     _prepareContext(options: any): Promise<any>;
     changeTab(tab: any, group: any, options?: any): void;
     _preparePartContext(partId: any, context: any): Promise<import("fvtt-types/src/foundry/client/applications/api/application.mjs").default.RenderContextOf<this>>;
-    _onSearch(term: any): void;
+    /** Rows of every tab whose words, key or former tab match; every tab is shown while there is a term */
+    _onSearch(term: string): void;
     _onRender(context: any, options: any): Promise<void>;
     selectHover(event: any): void;
     selectHoverOut(event: any): void;
     _preClose(options: any): Promise<void>;
 }
-export declare function applySettings(key: string): Promise<boolean>;
+/**
+ * The authoring settings (how items are written and handled: rules text, the condition editor, macros, overlays, who
+ * may edit rules) in a window of their own, drawn and saved as the panel's tabs are.
+ */
+export declare class AuthoringConfig extends ConfigPanel {
+    static DEFAULT_OPTIONS: foundry.applications.api.ApplicationV2.DefaultOptions;
+    static PARTS: typeof ConfigPanel.PARTS;
+    static TABS: Record<string, foundry.applications.api.ApplicationV2.TabsConfiguration>;
+    get title(): string;
+}
 export {};

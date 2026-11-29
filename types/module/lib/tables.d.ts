@@ -2,9 +2,18 @@ import type { Workflow } from "../Workflow.js";
 import type { Activity } from "../../globals.js";
 import { type TableRow } from "./tableRows.js";
 export type { TableRow };
+/**
+ * `find`: a table the world or a module supplies, found when drawn: a world table named `name`, else the first of `uuids`
+ * that resolves (a module's compendium table: nothing when the module isn't active), else the inline `rows`. So an item
+ * can roll on a table midi mustn't copy (a book's), and say what to do when there is none.
+ */
 export interface TableDeclaration {
     id: string;
     table?: string;
+    find?: {
+        name?: string;
+        uuids?: string[];
+    };
     formula?: string;
     rows?: TableRow[];
 }
@@ -19,10 +28,6 @@ export declare function tableDeclaration(activity: Activity | undefined | null):
 export interface TableDraw extends TableResultChoice {
     do?: unknown[];
 }
-/**
- * Draw a declared table (the RollTable step, M15's table action): a core table as core draws it (its chat card), inline
- * rows as a card note on the use (whispered per the reveal policy), or a chat message without a use.
- */
 export declare function rollTable(declaration: TableDeclaration, { workflow, rollData, name }: {
     workflow?: Workflow;
     rollData?: Record<string, unknown>;

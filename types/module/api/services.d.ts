@@ -99,7 +99,22 @@ export declare function list(): {
 }[];
 /** Forget cached providers, e.g. after a setting that selects one changed. */
 export declare function refreshServices(): void;
+/**
+ * Another module declares its own service, under its own id prefix ("my-module.loot"), so its providers can be
+ * replaced by other modules as midi's are. midi's ids (no prefix, or "midi-qol.") are refused.
+ */
+export declare function defineModuleService<P>(id: string, options: {
+    kind: ServiceKind;
+    description: string;
+    selector?: () => string | undefined;
+    contract?: number;
+}): {
+    register: (providerId: string, provider: P, providerOptions?: ProviderOptions) => void;
+    get: () => P | undefined;
+    all: () => P[];
+};
 export declare const servicesApi: {
+    define: typeof defineModuleService;
     register: typeof register;
     unregister: typeof unregister;
     wrap: typeof wrap;

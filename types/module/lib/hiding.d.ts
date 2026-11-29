@@ -9,5 +9,10 @@ export declare function hiddenDC(actor: Actor.Implementation | null | undefined)
 export declare function passivePerception(actor: Actor.Implementation | null | undefined): number;
 /** Whether a hiding target is hidden from `viewer`: the perception service's answer */
 export declare function hiddenFrom(target: TokenDocument.Implementation, viewer: TokenDocument.Implementation): boolean;
-/** midi's answer (the perception service's default provider) */
-export declare function midiHiddenFrom(target: TokenDocument.Implementation, viewer: TokenDocument.Implementation): boolean;
+/** Ends a hide (its condition; a timer effect goes with it as its dependent) */
+export declare function endHide(actor: Actor.Implementation | null | undefined): Promise<void>;
+/** The creature hides with this DC to find it: an earlier hide ends first */
+export declare function markHidden(actor: Actor.Implementation, dc: number, options?: {
+    card?: string;
+    timer?: ActiveEffect.Implementation;
+}): Promise<void>;

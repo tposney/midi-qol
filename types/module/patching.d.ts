@@ -131,6 +131,12 @@ export declare function getItemEffectsToDelete(args: {
     ignoreTransfer: boolean;
     options: any;
 }): string[];
+/**
+ * The Incapacitated special duration: once the actor is incapacitated (the condition, one that brings it, or 0 hit
+ * points) its effects with it end, and so do such enchantments on its items (an enchantment is its item's, not one of
+ * the actor's applied effects)
+ */
+export declare function incapacitatedExpiry(actor: Actor.Implementation): Promise<void>;
 export declare function zeroHPExpiry(actor: Actor.Implementation, update: Actor.UpdateData, options: Actor.Database.OnUpdateOptions, user: string): Promise<void>;
 /**
  * Legacy wrapper for processWoundedStatus.
@@ -138,6 +144,11 @@ export declare function zeroHPExpiry(actor: Actor.Implementation, update: Actor.
  * @deprecated Use processWoundedStatus directly for new code.
  */
 export declare function checkWounded(actor: Actor.Implementation, _update: Actor.UpdateData, _options: Actor.Database.OnUpdateOptions, _user: string, _vitalityValue?: number): Promise<void>;
+/**
+ * The actor's combatants in the viewed combat. Looked up by the actor, never by its id: unlinked copies of one NPC
+ * share an id, and Foundry looks an unlinked actor up by its token (PR #48).
+ */
+export declare function actorCombatants(actor: Actor.Implementation): Combatant.Implementation[];
 export declare function challengeConcentration(this: Actor.Implementation, wrapped: any, { dc, ability }?: {
     dc?: number | undefined;
     ability?: null | undefined;

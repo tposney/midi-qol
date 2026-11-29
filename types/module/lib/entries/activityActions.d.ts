@@ -3,12 +3,20 @@ import { type ActionRun } from "./engine.js";
 import type { FoundEntry } from "./types.js";
 export declare const ACTIVITY_REF = "activity:";
 export declare function isActivityRef(value: unknown): value is string;
-/** An activity of the entry's item by id, identifier or name */
-export declare function entryActivity(f: FoundEntry, ref: string): Activity | undefined;
-/** `{ save | check: "activity:<id>" }`: the activity used against the subjects, nothing consumed */
-export declare function activityRollAction(run: ActionRun, kind: "save" | "check"): Promise<{
+/**
+ * An activity of the entry's item by id, identifier or name; `itemIdentifier`: of another item of that item's actor (the
+ * Ooze Cube's entry using its Engulf's save)
+ */
+export declare function entryActivity(f: FoundEntry, ref: string, itemIdentifier?: unknown): Activity | undefined;
+/**
+ * `{ save | check | use: "activity:<id>" }`: the activity used against the subjects, nothing consumed (`use` at an
+ * event that isn't the use's: a swallowed creature's damage at its swallower's turn)
+ */
+export declare function activityRollAction(run: ActionRun, kind: "save" | "check" | "use"): Promise<{
     success?: boolean;
 } | void>;
+/** A DC: a number, or a formula over the condition data (`@entry.origin.dc`) */
+export declare function dcOf(value: unknown, conditionData: Record<string, unknown>): number | undefined;
 interface DirectSpec {
     ability?: string | string[];
     skill?: string | string[];
@@ -25,6 +33,13 @@ export declare function rollBy(actor: Actor.Implementation, kind: "save" | "chec
 export declare function byRollAction(run: ActionRun, kind: "save" | "check"): Promise<{
     success?: boolean;
 } | void>;
+/**
+ * `save` / `check` with `{ ability, skill?, dc }` and a `to` at a use's event: those creatures roll (the use's target
+ * against the user's DC), failing if any of them fails. Without `to` the entry's bearer rolls, as on its turn.
+ */
+export declare function toRollAction(run: ActionRun, kind: "save" | "check"): Promise<{
+    success?: boolean;
+} | void>;
 /** `save` / `check` with `{ ability, skill?, dc }` at an action: the taker rolls */
 export declare function actionRollAction(run: ActionRun, kind: "save" | "check"): Promise<{
     success?: boolean;
@@ -33,6 +48,9 @@ export declare function actionRollAction(run: ActionRun, kind: "save" | "check")
  * Take an action entry (MidiQOL.entries.takeAction): `effect` the effect holding it (or its uuid), `entryId` its id,
  * `taker` who takes it (default the bearer). Spends the taker's action when the economy tracks it.
  */
-export declare function takeAction(effectRef: ActiveEffect.Implementation | string, entryId: string, taker?: Actor.Implementation): Promise<boolean>;
+export declare function takeAction(effectRef: ActiveEffect.Implementation | string, entryId: string, taker?: Actor.Implementation, options?: {
+    spent?: boolean;
+    outcome?: boolean;
+}): Promise<boolean>;
 export declare function registerActivityActions(): void;
 export {};

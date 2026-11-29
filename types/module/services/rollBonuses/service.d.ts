@@ -1,6 +1,7 @@
 import type { Activity } from "../../../globals.js";
 import { defineService } from "../../api/services.js";
 import type { Workflow } from "../../Workflow.js";
+import type { PromptControl, PromptControlType } from "../promptControls/service.js";
 import { type BonusCost, type BonusEffect, type BonusPhase, type BonusRollKind, type Outcome } from "./rules.js";
 export type { BonusCost, BonusEffect, BonusPhase, BonusRollKind, Outcome } from "./rules.js";
 export interface RollBonusQuery {
@@ -33,27 +34,21 @@ export interface BonusContext {
     /** Contract 4: what was chosen in the prompt for this bonus (its scaling, inputs, damage type, targets) */
     selection?: BonusSelection;
 }
-/** Contract 4: an input shown with a bonus in the prompt */
-export interface BonusInput {
-    name: string;
+/** Contract 4: an input shown with a bonus in the prompt (a standard prompt control: services/promptControls) */
+export type BonusInput = PromptControl & {
     label: string;
-    /** multi: several of its options (CAT's comboboxMulti), its value a list */
-    type: "number" | "select" | "multi" | "checkbox" | "text";
-    options?: readonly {
-        value: string;
-        label: string;
-    }[];
-    default?: string | number | boolean | readonly string[];
-    min?: number;
-    max?: number;
-}
+    type: PromptControlType;
+};
 /** Contract 4: what the player chose for a bonus in the prompt */
 export interface BonusSelection {
     scaling?: number;
-    inputs: Record<string, string | number | boolean | readonly string[]>;
+    /** Its inputs' and other prompt controls' values (promptControls), by name */
+    inputs: Record<string, unknown>;
     damageType?: string;
     /** Token document uuids picked (targeting) */
     targets: string[];
+    /** The roll's dice picked for a "choose" reroll ("die-result" indices into roll.dice; midi's prompt: inputs.dice) */
+    dice?: string[];
 }
 /** Contract 4: configure's answer for a selection: the bonus as it now is */
 export interface BonusConfigured {
@@ -79,6 +74,8 @@ export interface BonusCandidate {
     /** Declared costs; a candidate whose cost does not fit what is available is not offered. midi spends them when chosen. */
     cost?: BonusCost;
     /** Its onChosen spends the cost itself (as CAT's bonuses do): midi only checks it. */
+    /** Its cost is spent only if the roll then succeeds (or fails): Tactical Mind, Peerless Skill, Soul Blades */
+    spendIf?: "success" | "failure";
     spendsOwnCost?: boolean;
     /**
      * Damage only: the bonus is for these targets (token document uuids), not the whole roll. Its formula is rolled when
@@ -190,5 +187,7 @@ export declare function applyBonusEffect(roll: Roll, effect: BonusEffect, rollDa
  * spent (reported).
  */
 export declare function spendBonusCost(actor: Actor.Implementation, cost: BonusCost | undefined, label: string): Promise<void>;
+/** Whether a `spendIf` bonus's cost is spent now: the roll's result against its target (DC or AC); spent when unknown */
+export declare function spendsNow(spendIf: "success" | "failure" | undefined, roll: Roll): boolean;
 /** Applies a bonus and runs its onChosen; a failure is reported and leaves the roll unchanged. */
 export declare function applyOfferedBonus(bonus: OfferedBonus, ctx: BonusContext, rollData: object): Promise<Roll>;

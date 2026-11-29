@@ -1,4 +1,28 @@
-export type BudgetKindId = "action" | "bonus" | "reaction";
+/** midi's own kinds */
+export type CoreBudgetKindId = "action" | "bonus" | "reaction";
+/** A budget kind: midi's own, or one a module registered */
+export type BudgetKindId = CoreBudgetKindId | (string & {});
+/** What a module gives to add a budget kind */
+export interface BudgetKindDefinition {
+    /** A short id: its window effect's id is made from it, its flags are named after it */
+    id: string;
+    label: string;
+    img?: string;
+    /** The budget when the actor has no `<id>Max` flag (default 1) */
+    max?: number;
+    /** Tracked for this actor (default: always) */
+    tracked?: (actor: Actor.Implementation) => boolean;
+}
+/** Adds a budget kind (MidiQOL.economy.registerKind); returns its removal */
+export declare function registerBudgetKind(definition: BudgetKindDefinition): () => void;
+/** Every budget kind: midi's three, then the registered ones; given an actor, whether each is tracked for it */
+export declare function budgetKinds(ref?: ActorRef): {
+    id: BudgetKindId;
+    label: string;
+    img?: string;
+    core: boolean;
+    tracked?: boolean;
+}[];
 /** A window's counters besides its count: `flags.midi-qol.actions.<name>` (attacksLeft, leveledSpell, objectInteraction) */
 export type WindowCounters = Record<string, number | boolean>;
 export interface BudgetState {
@@ -21,7 +45,7 @@ export declare function windowKind(effect: ActiveEffect.Implementation): BudgetK
 /** A kind's budget for an actor (or a token's actor) */
 export declare function budget(ref: ActorRef, kindId: BudgetKindId): BudgetState;
 /** The ledger for an actor or token: each budget kind's state (MidiQOL.economy.ledger) */
-export declare function ledger(ref: ActorRef): Record<BudgetKindId, BudgetState>;
+export declare function ledger(ref: ActorRef): Record<CoreBudgetKindId, BudgetState> & Record<string, BudgetState>;
 /**
  * Spend of a kind (MidiQOL.economy.spend): the window opened, or its count raised in place; `count` 0 only sets
  * `counters` (the turn window's leveledSpell for a bonus action spell). The reaction's and bonus action's pre hooks may

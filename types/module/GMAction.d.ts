@@ -36,6 +36,9 @@ export declare function initGMActionSetup(): void;
  * roll in that mode, so a private or self roll is whispered to them too; a blind or public one is left as it is.
  */
 export declare function whisperRollToPlayer(message: ChatMessage.Implementation): void;
+/** A mode picked in the hub's inbox: set on each roll as dnd5e's roll dialog sets its button's (_finalizeConfig), after
+ * dnd5e computed one from advantage and disadvantage (applyKeybindings); dnd5e keeps a mode already set */
+export declare function registerInboxRollMode(): void;
 /** The request type a player's client answers with its roll dialog (rollAbility with the request) */
 export declare const SAVE_REQUEST = "midi-qol.save";
 /** An action save's roll (the player confirms using their action, then rolls) */
@@ -53,6 +56,8 @@ export declare function rollAbility(data: {
         forUserId?: string;
         /** Rolled for another player's creature with no GM connected: nobody here may answer its prompts */
         unattended?: boolean;
+        /** Already picked in the hub's inbox (an action save): rolled with that mode, as the dialog's button */
+        inboxMode?: "normal" | "advantage" | "disadvantage";
     };
     request?: string;
     targetUuid?: string;

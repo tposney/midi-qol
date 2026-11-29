@@ -1,18 +1,6 @@
 import { AnyMutableObject, AnyObject, InexactPartial } from "fvtt-types/utils";
 import { OnUseMacros } from "./module/apps/Item";
-import { ActorOnUseMacrosConfig } from "./module/apps/ActorOnUseMacroConfig";
-import { ItemOnUseMacrosConfig } from "./module/apps/ItemOnUseMacrosConfig";
-import { DependentsExplorer } from "./module/apps/DependentsExplorer";
-import { MidiActivityChoiceDialog } from "./module/apps/MidiActivityChoiceDialog";
-import { MidiRollChoiceDialog } from "./module/apps/MidiRollChoiceDialog";
-import { ModuleReviewDialog } from "./module/apps/ModuleReviewDialog";
-import { RollStatsDisplay } from "./module/apps/RollStatsDisplay";
-import { SoundConfigPanel } from "./module/apps/SoundConfigPanel";
-import { TargetConfirmationConfig } from "./module/apps/TargetConfirmationConfig";
-import { UndoWorkflow } from "./module/apps/UndoWorkflow";
-import { OverTimeEditor } from "./module/apps/OverTimeEditor";
-import { ConditionEditor } from "./module/apps/ConditionEditor";
-import { AttributionMap, AugmentedEvent, DamageDescriptionObject, DamageOnlyWorkflow, DummyWorkflow, TrapWorkflow, UndoData, UserWorkflow, Workflow, WorkflowOptions, WorkflowRollOptions } from "./module/Workflow";
+import { AttributionMap, AugmentedEvent, DamageDescriptionObject, UndoData, Workflow, WorkflowOptions, WorkflowRollOptions } from "./module/Workflow";
 import { MidiOptions } from "./module/utils";
 import * as utils from "./module/utils";
 import * as distanceService from "./module/services/distance/service";
@@ -23,25 +11,14 @@ import type * as requestCore from "./module/lib/requests/core";
 import * as tokenNames from "./module/lib/tokenNames";
 import * as contestedRollModule from "./module/lib/contestedRoll";
 import * as tokenHighlight from "./module/lib/tokenHighlight";
-import * as workflowOptionsCodec from "./module/lib/workflowOptionsCodec";
 import * as settings from "./module/settings";
-import { RollStats, Stats } from "./module/RollStats";
 import { checkRule, configSettings, targetConfirmation } from "./module/settings";
-import { SaferSocket, StoredUndoEntry } from "./module/GMAction";
-import * as undo from "./module/undo";
-import * as patching from "./module/patching";
+import { StoredUndoEntry } from "./module/GMAction";
 import { ConfigPanel } from "./module/apps/ConfigPanel";
-import { createEffects, debug, log, moveToken, moveTokenAwayFromPoint, teleportToken, removeEffects, updateEffects, warn } from "./midi-qol";
 import { TargetConfirmationDialog } from "./module/apps/TargetConfirmation";
-import { MidiSounds } from "./module/midi-sounds";
-import { computeTargetsFromTemplates, requiresTargetConfirmation, resolveTargetConfirmation, selectTargetsFromTemplates } from "./module/activities/activityHelpers";
-import { showUndoWorkflowApp } from "./module/apps/UndoWorkflow";
 import { TroubleShooter } from "./module/apps/TroubleShooter";
-import { ChatMessageMidi } from "./module/ChatClasses/ChatMessageMidi";
-import { DamageApplicationElementMidi } from "./module/ChatClasses/DamageApplicationElementMidi";
-import { MidiDependentsRegistry, RegistryChangeEvent } from "./module/lib/MidiDependentsRegistry";
+import { RegistryChangeEvent } from "./module/lib/MidiDependentsRegistry";
 import { RollModifierTracker } from "./module/lib/RollModifierTracker";
-import { TokenDocumentSet } from "./module/lib/tokenDocumentSet";
 declare module "fvtt-types/configuration" {
     interface AssumeHookRan {
         init: never;
@@ -60,6 +37,44 @@ declare module "fvtt-types/configuration" {
             }) => void;
             "dae.ready": (api: any) => void;
             "catReady": () => void;
+            /** Sequencer's module ready */
+            "sequencerReady": () => void;
+            /** M6c: return false and the mover's leaving the reactor's reach doesn't provoke */
+            /** M6d: a push, pull or slide about to be made; change `distance` or return false to cancel */
+            /** M8: an interaction was done (Hide, Grapple, a door...) */
+            /** M7: a creature's turn model changed (its actor's uuid): read it again with MidiQOL.turnModel.get */
+            "midi-qol.turnModelChanged": (actorUuid: string) => void;
+            "midi-qol.handsChanged": (actor: Actor.Implementation, hands: import("./module/services/hands.js").Hands) => void;
+            "midi-qol.interaction": (data: {
+                id: string;
+                subject: TokenDocument.Implementation;
+                target?: TokenDocument.Implementation | WallDocument.Implementation | TileDocument.Implementation | RegionDocument.Implementation;
+                result: unknown;
+            }) => void;
+            "midi-qol.worldTargetChanged": (user: User.Implementation, target: import("./module/services/interactions/worldTarget.js").WorldTarget | undefined) => void;
+            "midi-qol.objectBroken": (placeable: foundry.abstract.Document.Any, profile: import("./module/services/interactions/objects.js").ObjectProfile) => void;
+            "midi-qol.searchFound": (placeable: foundry.abstract.Document.Any, finder: TokenDocument.Implementation, total: number) => void;
+            "midi-qol.preForcedMovement": (request: import("./module/services/forcedMovement/service.js").ForcedMoveRequest) => boolean | void;
+            "midi-qol.forcedMovement": (request: import("./module/services/forcedMovement/service.js").ForcedMoveRequest, result: import("./module/services/forcedMovement/service.js").ForcedMoveResult) => void;
+            "midi-qol.preOpportunityAttack": (mover: TokenDocument.Implementation, reactor: TokenDocument.Implementation, data: {
+                movementAction: string;
+                forced?: boolean;
+            }) => boolean | void;
+            /** Click to attack: return false to take the click (midi then does nothing) */
+            "midi-qol.claimClick": (data: {
+                target: TokenDocument.Implementation;
+                attacker: Actor.Implementation | null | undefined;
+                activity: unknown;
+                event: unknown;
+            }) => boolean | void;
+            /** M21b: a creature's Multiattack opened for the turn, on the client that used it (the run sheet opens) */
+            "midi-qol.held": (workflow: import("./module/Workflow.js").Workflow, point: string) => void;
+            "midi-qol.holdReleased": (workflow: import("./module/Workflow.js").Workflow, point: string) => void;
+            "midi-qol.holdOpened": (card: string) => void;
+            "midi-qol.deferredReady": (workflow: import("./module/Workflow.js").Workflow) => void;
+            "midi-qol.deferredReleased": (workflow: import("./module/Workflow.js").Workflow) => void;
+            "midi-qol.deferredDropped": (id: string) => void;
+            "midi-qol.multiattackOpened": (actor: Actor.Implementation, run: import("./module/services/multiattack/run.js").MultiattackRun) => void;
             /** Condition data being built (createConditionData): add fields an item's conditions can refer to. */
             "midi-qol.conditionData": (conditionData: Record<string, unknown>, data: {
                 workflow?: unknown;
@@ -83,6 +98,8 @@ declare module "fvtt-types/configuration" {
             }[]) => void;
             "dnd5e.activityConsumption": (activity: Activity, usageConfig: ActivityUseConfiguration, messageConfig: RollMessageConfig, updates: unknown) => boolean | void;
             "dnd5e.applyDamage": (actor: Actor.Implementation, amount: number, options: DamageApplicationOptions) => void;
+            /** A sheet filters an item: false hides it */
+            "dnd5e.filterItem": (sheet: unknown, item: Item.Implementation, filters: Set<string>) => false | void;
             "midi-qol.premades.checkHitTarget": (hitCheck: {
                 workflow: unknown;
                 target: Token.Implementation | TokenDocument.Implementation;
@@ -100,6 +117,8 @@ declare module "fvtt-types/configuration" {
             }) => void;
             /** lib/requests.ts: a request this client holds was sent, or settled (how) */
             "midi-qol.requestStarted": (request: requestCore.RequestView) => void;
+            /** What this client is being asked changed (lib/requests.ts incomingRequests) */
+            "midi-qol.incomingRequestsChanged": () => void;
             "midi-qol.requestSettled": (request: requestCore.RequestView, how: requestCore.SettledHow) => void;
             "midi-qol.playerWaitsChanged": (waits: playerWaits.WaitInfo[]) => void;
             /** A service's providers or wrappers changed (api/services.ts) */
@@ -218,11 +237,32 @@ declare module "fvtt-types/configuration" {
             "midi-qol.DamageRollComplete": (workflow: Workflow) => Promise<void | boolean>;
             /** M18: a use's cue, as it is raised (lib/cues.ts) */
             "midi-qol.cue": (cue: import("./module/lib/cues.js").Cue) => void;
+            "midi-qol.cueReceived": (cue: import("./module/lib/cues.js").Cue) => void;
+            /** Automated Animations: a listener may set stopWorkflow (plugins/autoAnimations.ts) */
+            "AutomatedAnimations-WorkflowStart": (data: Record<string, unknown>, animationData: unknown) => void;
+            /** Sequencer: an effect starts / ends (plugins/autoAnimations.ts) */
+            "createSequencerEffect": (effect: {
+                data?: {
+                    moduleName?: string;
+                    persist?: boolean;
+                };
+            }) => void;
+            "endedSequencerEffect": (effect: {
+                data?: {
+                    moduleName?: string;
+                    persist?: boolean;
+                };
+            }) => void;
+            "createSequencerSequence": (sequence: {
+                moduleName?: string;
+                sections?: {
+                    forUsers?(users: string[]): unknown;
+                }[];
+            }) => void;
             "midi-qol.preSetReactionUsed": (actor: Actor.Implementation, effect: ActiveEffect.Implementation) => boolean | void;
             "midi-qol.setReactionUsed": (actor: Actor.Implementation, effect: ActiveEffect.Implementation) => void;
             "midi-qol.preSetBonusActionUsed": (actor: Actor.Implementation, effect: ActiveEffect.Implementation) => boolean | void;
             "midi-qol.setBonusActionUsed": (actor: Actor.Implementation, effect: ActiveEffect.Implementation) => void;
-            "midi-qol.StatsUpdated": () => void;
             "midi-qol.addUndoEntry": (data: UndoData) => void;
             "midi-qol.midiReady": () => void;
             "midi-qol.ready": () => void;
@@ -231,6 +271,8 @@ declare module "fvtt-types/configuration" {
             "midi-qol.dependentsRegistryChanged": (event: RegistryChangeEvent) => void;
             "midi-qol-setup-wizard.launch": () => void;
             "getHeaderControlsItemSheet5e": (app: foundry.applications.api.DocumentSheetV2<Item>, controls: foundry.applications.api.ApplicationV2.HeaderControlsEntry[]) => void;
+            /** dnd5e's item sheet rendered (the item sheet's Automation section) */
+            "renderItemSheet5e": (app: foundry.applications.api.DocumentSheetV2<Item>, html: HTMLElement) => void;
             "getHeaderControlsActivitySheet": (app: foundry.applications.api.Application, buttons: any[]) => void;
             "tidy5e-sheet.ready": (api: any) => void;
             "simplecover5eReady": () => void;
@@ -265,8 +307,16 @@ declare module "fvtt-types/configuration" {
         "dnd5e.chatCardSummary": boolean;
         "midi-qol.MidiSoundSettings": Record<string, any>;
         "midi-qol.playerControlsInvisibleTokens": boolean;
-        "midi-qol.RollStats": Record<string, Stats>;
+        "midi-qol.RollStats": Record<string, unknown>;
         "midi-qol.acknowledgedOverlaps": string[];
+        /** M21: the GM's Multiattack plans, by creature key (compendium source, else actor:<uuid>) */
+        "midi-qol.multiattackPlans": Record<string, import("./module/lib/multiattack.js").MultiattackPlan>;
+        /** M20: the points the GM holds every use at (lib/holds.ts) */
+        "midi-qol.gmHoldPoints": import("./module/lib/holds.js").HoldPoint[];
+        /** M22b: the player's turn checklist window */
+        "midi-qol.turnChecklist": boolean;
+        /** M21c: the GM was offered removing the old Multiattack Automation sample's copies */
+        "midi-qol.multiattackSampleOffered": boolean;
         "midi-qol.ConfigSettings": typeof configSettings;
         "midi-qol.CriticalDamage": string;
         "midi-qol.CriticalDamageGM": string;
@@ -277,10 +327,19 @@ declare module "fvtt-types/configuration" {
         "midi-qol.ForceHideRoll": boolean;
         "midi-qol.EnableWorkflow": boolean;
         "midi-qol.BonusPrompt": string;
+        /** Overlay items apply (world); an item's overlayMode overrides it */
+        "midi-qol.OverlayItems": boolean;
+        "midi-qol.DispelEndsWholeSpell": boolean;
         "midi-qol.ShowAllBonusOffers": boolean;
         /** M18: per player, each channel's presenters in the order to try them */
         "midi-qol.PresenterOrder": Partial<Record<"visual" | "sound" | "text", string[]>>;
+        "midi-qol.PresentationWait": number;
+        "midi-qol.PresentationVolume": number;
+        "midi-qol.PresentationVisuals": boolean;
+        "midi-qol.PresentationReducedMotion": boolean;
         "midi-qol.hiddenGroundCue": boolean;
+        "midi-qol.insideGhost": boolean;
+        "midi-qol.stackPicker": boolean;
         "midi-qol.ownChatCardSummary": string;
         "midi-qol.hiddenGroundCueStyle": string;
         "midi-qol.hiddenGroundCueColor": foundry.data.fields.ColorField<{
@@ -295,6 +354,8 @@ declare module "fvtt-types/configuration" {
         "midi-qol.ReplaceDefaultActivities": boolean;
         "midi-qol.UseWeakReferences": boolean;
         "midi-qol.tokenDocumentSets": boolean;
+        "midi-qol.EntryEditorPlayers": boolean;
+        "midi-qol.EntryEditorView": string;
         "midi-qol.compatibilityLine": string;
         "midi-qol.PreferredGM": string;
         "midi-qol.MidiSoundSettings-backup": Record<string, any>;
@@ -371,11 +432,17 @@ declare module "fvtt-types/configuration" {
                 entries?: import("./module/lib/entries/types.js").Entry[];
                 /** M15: an entry's counts on its effect (saves, fails, used), by entry id */
                 entryState?: Record<string, Record<string, number>>;
+                /** M33: what the effect shows on its bearer's token (services/tokenVisuals) */
+                visuals?: import("./module/services/tokenVisuals/service.js").VisualSpec[];
                 /** M11c-2: added by an overlay (true), or the marker enchantment recording which overlay and version */
                 overlayPart?: true | {
                     overlay: string;
                     version: string;
                 };
+                /** The bearer is inside the creature the effect's origin names (services/interactions/carried.ts) */
+                inside?: boolean;
+                /** An overlay's effect that only says what the base's effect of its name does: never added to the item */
+                overlayRole?: boolean;
                 /** M28: the applying use's choices, copied to the effect */
                 choices?: Record<string, unknown>;
                 actionSaveSuccess?: boolean;
@@ -435,12 +502,19 @@ declare module "fvtt-types/configuration" {
             "midi-qol"?: {
                 /** M15: per-turn and per-round entry limits, stamped (lib/entries/limits.ts) */
                 entryLimits?: import("./module/lib/entries/limits.js").StoredLimit[];
+                /** Entries' choices kept beyond their use (choose.keep), by entry id */
+                keptChoices?: import("./module/lib/entries/limits.js").KeptRecord[];
+                tallies?: import("./module/lib/entries/limits.js").TallyRecord[];
                 /** M15 stage 4d: entries offered as toggles, by toggle key (lib/entries/offers.ts): on or off */
                 toggles?: Record<string, boolean>;
                 /** M15 stage 5a: standing choices per bonus (services/rollBonuses/standing.ts) */
                 bonusChoices?: import("./module/services/rollBonuses/standing.js").StoredStanding[];
                 /** M15 stage 5e: choices remembered per question (lib/rememberedChoices.ts) */
                 rememberedChoices?: import("./module/lib/rememberedChoices.js").RememberedChoice[];
+                /** M20: the points the GM holds this creature's uses at (lib/holds.ts) */
+                gmHold?: import("./module/lib/holds.js").HoldPoint[];
+                /** M27: the creature's weapon sets and the one in hand (services/hands.ts) */
+                hands?: import("./module/services/hands.js").Hands;
                 dependentOn?: string;
                 actions?: {
                     reaction?: boolean;
@@ -778,6 +852,9 @@ declare module "fvtt-types/configuration" {
             "midi-qol"?: {
                 /** M15: entries (lib/entries) */
                 entries?: import("./module/lib/entries/types.js").Entry[];
+                /** The automation's settings fields, and the owner's values (lib/entries/config.ts) */
+                configSpec?: import("./module/lib/entries/config.js").ConfigField[];
+                config?: Record<string, unknown>;
                 /** M11: an overlay item (only the difference, for items with this identifier: lib/entries/rules.ts) */
                 overlay?: import("./module/lib/entries/rules.js").OverlayFlag;
                 /** M11c-2: added by an overlay (true), or the marker enchantment recording which overlay and version */
@@ -785,6 +862,8 @@ declare module "fvtt-types/configuration" {
                     overlay: string;
                     version: string;
                 };
+                /** Whether overlays apply to this item: the world setting (default), or always / never */
+                overlayMode?: "default" | "enable" | "disable";
                 /** M18: the item's presentation override (and per activity), "none" for every channel */
                 presentation?: "none" | (import("./module/lib/cues.js").Cue["presentation"] & {
                     activities?: Record<string, import("./module/lib/cues.js").Cue["presentation"] | "none">;
@@ -800,6 +879,8 @@ declare module "fvtt-types/configuration" {
                 trapWorkflow?: {
                     ignoreSelf?: boolean;
                 };
+                /** M21b: a Multiattack opened this turn (on the creature's Multiattack feature) */
+                multiattackRun?: import("./module/services/multiattack/run.js").MultiattackRun;
             };
             dae?: {
                 macro?: Macro.CreateData;
@@ -830,9 +911,35 @@ declare module "fvtt-types/configuration" {
                 visionTargetHeight?: number;
             };
         };
+        Token: {
+            /** Token Magic FX's filters on the token (M33's provider reads them to change only what differs) */
+            tokenmagic?: {
+                filters?: {
+                    tmFilters?: {
+                        tmFilterId?: string;
+                        tmParams?: Record<string, unknown>;
+                    };
+                }[];
+            };
+        };
         AmbientLightDocument: {
             "midi-qol"?: {
                 dependentOn?: string;
+            };
+        };
+        User: {
+            "midi-qol"?: {
+                /** M27: the user's own hub bar per creature: activity uuids in order (a list: uuids have dots) */
+                hubBars?: {
+                    actor: string;
+                    entries: string[];
+                }[];
+                /** M27: the hub popped out as a window (else docked at the bottom) */
+                hubWindow?: boolean;
+                /** M18 stage 2: the player's Show animations off, mirrored where the client running a use can read it */
+                visualsOff?: boolean;
+                /** The player's Reduced motion, mirrored the same way (animations that can't be reduced leave them out) */
+                reducedMotion?: boolean;
             };
         };
     }
@@ -846,6 +953,10 @@ declare global {
     }
     namespace foundry.data.operators {
         class ForcedDeletion {
+            constructor(value?: unknown);
+        }
+        /** v14: replaces the value at its path whole (an activity changing type, keeping its id) */
+        class ForcedReplacement {
             constructor(value?: unknown);
         }
     }
@@ -867,6 +978,9 @@ declare global {
                 holderId: string;
                 remaining: number;
                 data: object;
+                label?: string;
+                kind?: string;
+                actorUuid?: string;
             }) => Promise<unknown>;
             /** lib/requests.ts: pause/resume/claim to the requester, settled/paused/resumed to the asked client */
             "midi-qol.requestEvent": (data: {
@@ -1028,6 +1142,15 @@ declare global {
             effectUtils: {
                 getOriginActivitySync: (effect: ActiveEffect.Implementation) => unknown;
             };
+            /** CAT 0.1.x: push (positive) or pull (negative, with sourceToken) along a line, short of occupied spaces */
+            tokenUtils?: {
+                slideToken?: (token: TokenDocument.Implementation, options: {
+                    sourceToken?: TokenDocument.Implementation;
+                    distance?: number;
+                    ray?: foundry.canvas.geometry.Ray;
+                    action?: string;
+                }) => Promise<unknown>;
+            };
         };
     } | undefined;
     var MidiDAEEval: {
@@ -1082,7 +1205,12 @@ declare global {
         setBonusActionUsed: typeof utils.setBonusActionUsed;
         setReactionUsed: typeof utils.setReactionUsed;
     };
-    var MidiQOL: {
+    /**
+     * midi's API: its type is the objects midi-qol.ts assigns (midiLoadApi at module load, midiSetupApi at setup), so a
+     * member is declared by being added there and other modules build against what they are given (@midi-qol/types).
+     * Below: the members assigned on their own.
+     */
+    var MidiQOL: typeof import("./midi-qol").midiLoadApi & import("./midi-qol").MidiSetupApi & {
         actionQueue: foundry.utils.Semaphore;
         /** dnd5e's activity type entries (CONFIG.DND5E.activityTypes), whose classes carry midi's members */
         activityTypes: Record<string, {
@@ -1091,207 +1219,18 @@ declare global {
             /** Deprecated (15.0.0, until 15.1.0): a pass-through; midi's behaviour is on dnd5e's own classes */
             MidiActivityMixin: <T>(Base: T) => T;
         };
-        activityHasEmanationNoTemplate: typeof utils.activityHasEmanationNoTemplate;
-        actorFromUuid: typeof utils.actorFromUuid;
-        addConcentrationDependent: typeof utils.addConcentrationDependent;
-        addDependent: typeof utils.addDependent;
-        addRollTo: typeof utils.addRollTo;
-        addRollToAsync: typeof utils.addRollToAsync;
-        addUndoChatMessage: typeof undo.addUndoChatMessage;
-        RollModifierTracker: typeof RollModifierTracker;
-        TokenDocumentSet: typeof TokenDocumentSet;
-        applyTokenDamage: typeof utils.applyTokenDamage;
-        canSee: typeof utils.canSee;
-        canSense: typeof utils.canSense;
-        canSenseModes: typeof utils.canSenseModes;
-        checkActivityRange: typeof utils.checkActivityRange;
-        isRangeCheckable: typeof utils.isRangeCheckable;
-        activityRanges: typeof utils.activityRanges;
-        checkDistance: typeof utils.checkDistance;
-        checkIncapacitated: typeof utils.checkIncapacitated;
-        checkNearby: typeof utils.checkNearby;
-        checkRule: typeof checkRule;
-        chooseEffect: typeof utils.chooseEffect;
-        collectSettingData: typeof settings.collectSettingData;
-        exportSettingsToJSON: typeof settings.exportSettingsToJSON;
-        importSettingsFromJSON: typeof settings.importSettingsFromJSON;
-        resetConfigSettingsToDefaults: typeof settings.resetConfigSettingsToDefaults;
-        registerWorkflowOptionsSchema: typeof workflowOptionsCodec.registerWorkflowOptionsSchema;
-        restoreWorkflowTokenSets: typeof utils.restoreWorkflowTokenSets;
-        completeActivityUse: typeof utils.completeActivityUse;
-        completeItemUse: typeof utils.completeItemUse;
-        computeAbilityAdvantage: typeof patching.computeAbilityAdvantage;
-        computeCoverBonus: typeof utils.computeCoverBonus;
-        getCoverBonus: typeof utils.getCoverBonus;
-        highlightTokens: typeof tokenHighlight.highlightTokens;
-        tokenAtPosition: typeof utils.tokenAtPosition;
-        computeDistance: typeof distanceProvider.computeDistance;
-        convertDuration: typeof utils.convertDuration;
-        getDistance: typeof distanceService.getDistance;
-        measureTokens: typeof distanceService.measureTokens;
-        UNMEASURABLE_DISTANCE: typeof distanceService.UNMEASURABLE_DISTANCE;
-        computeSkillAdvantage: typeof patching.computeSkillAdvantage;
-        computeTargetsFromTemplates: typeof computeTargetsFromTemplates;
-        computeToolAdvantage: typeof patching.computeToolAdvantage;
-        ConfigPanel: typeof ConfigPanel;
-        configSettings: () => typeof configSettings;
-        playerWaits: {
-            begin: typeof playerWaits.beginPlayerWait;
-            track: typeof playerWaits.trackPlayerWait;
-            settle: typeof playerWaits.settlePlayerWait;
-            claim: typeof playerWaits.claimPlayerWait;
-            known: typeof playerWaits.knownPlayerWaits;
-            endOwnedBy: typeof playerWaits.endPlayerWaitsOwnedBy;
-        };
-        addCardNote: typeof cardNotes.addCardNote;
-        removeCardNote: typeof cardNotes.removeCardNote;
-        registerCardNoteRenderer: typeof cardNotes.registerCardNoteRenderer;
-        cardNoteMessageData: typeof cardNotes.cardNoteMessageData;
-        renderLinkedMessage: typeof cardNotes.renderLinkedMessage;
-        visibleRollTotal: typeof cardNotes.visibleRollTotal;
-        tokenName: typeof tokenNames.tokenName;
-        tokenNameMarkup: typeof tokenNames.tokenNameMarkup;
-        contestedRoll: typeof contestedRollModule.contestedRoll;
-        createConditionData: typeof utils.createConditionData;
-        createDamageDetail: typeof utils.createDamageDetail;
-        decodeWorkflowOptions: typeof workflowOptionsCodec.decodeWorkflowOptions;
-        encodeWorkflowOptions: typeof workflowOptionsCodec.encodeWorkflowOptions;
-        createEffects: typeof createEffects;
-        DamageOnlyWorkflow: typeof DamageOnlyWorkflow;
-        /** @deprecated use ChatMessage#update */
-        debouncedUpdate: typeof utils.throttledUpdate;
-        debug: typeof debug;
-        displayDSNForRoll: typeof utils.displayDSNForRoll;
-        doConcentrationCheck: typeof utils.doConcentrationCheck;
-        doOverTimeEffect: typeof utils.doOverTimeEffect;
-        DummyWorkflow: typeof DummyWorkflow;
-        enableWorkflow: boolean;
-        evalAllConditions: typeof utils.evalAllConditions;
-        evalCondition: typeof utils.evalCondition;
-        fetchParams: typeof settings.fetchParams;
-        findNearby: typeof utils.findNearby;
-        findNearbyCount: typeof utils.findNearbyCount;
-        fromUuidSync: typeof fromUuidSync;
-        gameStats: RollStats;
-        getCachedChatMessage: typeof utils.getCachedDocument;
-        getChanges: typeof utils.getChanges;
-        getCheckRollModeFor: typeof utils.getCheckRollModeFor;
-        getConcentrationEffect: typeof utils.getConcentrationEffect;
-        getSaveRollModeFor: typeof utils.getSaveRollModeFor;
-        getItemFromEffectOrigin: typeof utils.getItemFromEffectOrigin;
-        getTokenForActor: typeof utils.getOrCreateTokenForActor;
-        getTokenForActorAsSet: typeof utils.getOrCreateTokenForActorAsSet;
-        getTokenPlayerName: typeof utils.getTokenPlayerName;
-        getTokenPlayerNameForUser: typeof utils.getTokenPlayerNameForUser;
-        getTraitMult: typeof utils.getTraitMult;
-        getUndoQueue: typeof undo.getUndoQueue;
-        getActorWoundedSemaphore: (actorUuid: string) => foundry.utils.Semaphore;
-        getVitalityItem: typeof utils.getVitalityItem;
-        getVitalityMax: typeof utils.getVitalityMax;
-        getVitalityValue: typeof utils.getVitalityValue;
-        hasCondition: typeof utils.hasCondition;
-        hasUsedAction: typeof utils.hasUsedAction;
-        hasUsedBonusAction: typeof utils.hasUsedBonusAction;
-        hasUsedReaction: typeof utils.hasUsedReaction;
-        hasVitalitySystem: typeof utils.hasVitalitySystem;
-        humanoid: string[];
-        incapacitatedConditions: string[];
-        InvisibleDisadvantageVisionModes: string[];
-        isTargetable: typeof utils.isValidTarget;
-        log: typeof log;
+        MQdefaultDamageType: string;
         midiBonusActionEffect: ActiveEffect.Implementation;
-        midiFlags: any;
         midiFlankedEffect: ActiveEffect.Implementation;
         midiFlankingEffect: ActiveEffect.Implementation;
         midiReactionEffect: ActiveEffect.Implementation;
-        midiRenderAttackRoll: typeof utils.midiRenderAttackRoll;
-        midiRenderBonusDamageRoll: typeof utils.midiRenderBonusDamageRoll;
-        midiRenderDamageRoll: typeof utils.midiRenderDamageRoll;
-        midiRenderOtherDamageRoll: typeof utils.midiRenderOtherDamageRoll;
-        midiRenderRoll: typeof utils.midiRenderRoll;
-        MidiDependentsRegistry: typeof MidiDependentsRegistry;
-        MidiSounds: typeof MidiSounds;
-        modifyDamageBy: typeof utils.modifyDamageBy;
-        moveToken: typeof moveToken;
-        moveTokenAwayFromPoint: typeof moveTokenAwayFromPoint;
-        teleportToken: typeof teleportToken;
-        MQdefaultDamageType: string;
-        MQfromActorUuid: typeof utils.fromActorUuid;
-        MQfromUuid: typeof fromUuidSync;
-        MQOnUseOptions: Record<string, string>;
-        playerFor: typeof utils.playerFor;
-        playerForActor: typeof utils.playerForActor;
-        processWoundedStatus: (actor: Actor.Implementation) => Promise<void>;
-        raceOrType: typeof utils.raceOrType;
-        reactionDialog: typeof utils.reactionDialog;
         readonly currentConfigSettings: typeof configSettings;
         readonly midiSoundSettings: Record<string, any>;
-        removeActionUsed: typeof utils.removeActionUsed;
-        removeBonusActionUsed: typeof utils.removeBonusActionUsed;
-        removeEffects: typeof removeEffects;
-        removeHiddenCondition: typeof utils.removeHiddenCondition;
-        removeInvisibleCondition: typeof utils.removeInvisibleCondition;
-        removeMostRecentWorkflow: typeof undo.removeMostRecentWorkflow;
-        removeReactionUsed: typeof utils.removeReactionUsed;
-        requiresTargetConfirmation: typeof requiresTargetConfirmation;
-        resolveTargetConfirmation: typeof resolveTargetConfirmation;
-        safeGetGameSetting: typeof settings.safeGetGameSetting;
-        shouldDisplaySaveDC: typeof settings.shouldDisplaySaveDC;
-        selectTargetsFromTemplates: typeof selectTargetsFromTemplates;
-        setActionUsed: typeof utils.setActionUsed;
-        setBonusActionUsed: typeof utils.setBonusActionUsed;
-        setReactionUsed: typeof utils.setReactionUsed;
-        showItemInfo: (item: Item.Implementation) => Promise<ChatMessage.Implementation | undefined>;
-        showUndoQueue: typeof undo.showUndoQueue;
-        showUndoWorkflowApp: typeof showUndoWorkflowApp;
-        socket: () => SaferSocket;
-        TargetConfirmationDialog: typeof TargetConfirmationDialog;
-        testfunc: (...args: any[]) => void;
-        tokenForActor: typeof utils.tokenForActor;
-        TrapWorkflow: typeof TrapWorkflow;
-        midiPropertiesOptions: {
-            triggeredActivityTargetOptions: any;
-            triggeredActivityRollAsOptions: any;
-        };
-        TroubleShooter: typeof TroubleShooter;
-        typeOrRace: typeof utils.typeOrRace;
-        undoMostRecentWorkflow: typeof undo.undoMostRecentWorkflow;
-        updateEffects: typeof updateEffects;
         readonly updatesCache: typeof utils.updatesCache;
-        UserWorkflow: typeof UserWorkflow;
-        validRollAbility: typeof utils.validRollAbility;
-        WallsBlockConditions: string[];
-        warn: typeof warn;
-        Workflow: typeof Workflow;
-        Workflows: {
-            Workflow: typeof Workflow;
-            DamageOnlyWorkflow: typeof DamageOnlyWorkflow;
-            TrapWorkflow: typeof TrapWorkflow;
-            DummyWorkflow: typeof DummyWorkflow;
-        };
-        ChatClasses: {
-            ChatMessageMidi: typeof ChatMessageMidi;
-            DamageApplicationElementMidi: typeof DamageApplicationElementMidi;
-        };
-        apps: {
-            ActorOnUseMacrosConfig: typeof ActorOnUseMacrosConfig;
-            ConditionEditor: typeof ConditionEditor;
-            ConfigPanel: typeof ConfigPanel;
-            DependentsExplorer: typeof DependentsExplorer;
-            ItemOnUseMacrosConfig: typeof ItemOnUseMacrosConfig;
-            MidiActivityChoiceDialog: typeof MidiActivityChoiceDialog;
-            MidiRollChoiceDialog: typeof MidiRollChoiceDialog;
-            ModuleReviewDialog: typeof ModuleReviewDialog;
-            OverTimeEditor: typeof OverTimeEditor;
-            RollStatsDisplay: typeof RollStatsDisplay;
-            SoundConfigPanel: typeof SoundConfigPanel;
-            TargetConfirmationConfig: typeof TargetConfirmationConfig;
-            TargetConfirmationDialog: typeof TargetConfirmationDialog;
-            TroubleShooter: typeof TroubleShooter;
-            UndoWorkflow: typeof UndoWorkflow;
-        };
-        workflowClass: typeof Workflow;
-        logEvaluationData: boolean;
+        /** Deprecated (13.0.50): MidiQOL.apps.ConfigPanel, .TargetConfirmationDialog, .TroubleShooter */
+        ConfigPanel: typeof ConfigPanel;
+        TargetConfirmationDialog: typeof TargetConfirmationDialog;
+        TroubleShooter: typeof TroubleShooter;
     };
     interface CONFIG {
         DND5E: {
@@ -1318,6 +1257,9 @@ declare global {
                 standard?: boolean;
             }>;
             armorClasses: Record<string, {
+                label: string;
+            }>;
+            creatureTypes: Record<string, {
                 label: string;
             }>;
             consumableTypes: Record<string, {
@@ -1425,6 +1367,8 @@ export interface MoveTokenOptions {
     ignoreTokens?: boolean;
     /** Rotate token to face movement direction (default: false) */
     autoRotate?: boolean;
+    /** The movement action (default midi's "forced": no movement spent, never provokes; "blink" with teleport) */
+    action?: string;
 }
 export interface TeleportTokenDestination {
     /** Center x in canvas pixels */
@@ -1813,12 +1757,17 @@ export interface Activity extends AnyMutableObject {
         triggeredActivityRollAs?: string;
         triggeredActivityConsume?: boolean;
         triggeredActivityConfigure?: boolean;
+        triggeredActivityNearWithin?: number;
+        triggeredActivityNearMax?: string;
+        triggeredActivityNearDisposition?: string;
+        triggeredActivityChainLimit?: string;
         autoConsume: boolean;
         forceConsumeDialog?: string;
         forceRollDialog?: string;
         forceDamageDialog?: string;
         confirmTargets: string;
         autoTargetType: string;
+        targetCondition?: string;
         autoTargetAction?: string;
         automationOnly?: boolean;
         otherActivityCompatible?: boolean;

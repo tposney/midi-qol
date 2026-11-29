@@ -1,14 +1,94 @@
+import { type OverlayChange, type OverlayFlag } from "./rules.js";
+import type { Entry } from "./types.js";
+export type OverlayMode = "default" | "enable" | "disable";
+export declare function overlayModeOf(item: Item.Implementation): OverlayMode;
+/** The world setting (on unless turned off) */
+export declare function overlaysOn(): boolean;
+/** Whether overlays (a source's, when given) apply to the item: its own mode, else the world setting and the source's switch */
+export declare function overlaysApply(item: Item.Implementation, source?: string): boolean;
 /** An overlay item as a rule, and its data part kept for the items it overlays */
 export declare function registerOverlay(item: Item.Implementation, source: string): (() => void) | undefined;
+/** The overlay item that matches the item (whether or not overlays apply to it) */
+export declare function overlayItemFor(item: Item.Implementation): Item.Implementation | undefined;
+/** How many items in the world the overlay acts on now (actors' items, and unlinked tokens' on any scene) */
+export declare function overlayReach(overlay: Item.Implementation): number;
 /** Add (or replace, for a new version) the data part of the overlay matching the item, if it lacks anything */
 export declare function applyOverlayData(item: Item.Implementation): Promise<boolean>;
+/** The matching overlay's name and version, for an item's view */
+export declare function overlayNoteFor(item: Item.Implementation): {
+    name: string;
+    version: string;
+    stands: boolean;
+    uuid: string;
+} | undefined;
+/**
+ * "Make it mine": what its overlay gives an actor's item becomes the item's own (the changed fields written, the
+ * overlay's entries stored on the item, its activities and its effects, what the overlay added kept), and overlays
+ * are switched off for it. False when no overlay is acting on the item.
+ */
+export declare function adoptOverlay(item: Item.Implementation): Promise<boolean>;
 /** On the active GM: an item created on an actor gets its overlay's data part; at ready, the world's actors' items */
 export declare function watchOverlayData(): void;
+/** The world setting changed: rules looked up again; the active GM enables or disables the world's markers */
+export declare function overlaySettingChanged(): Promise<void>;
 export declare function applyOverlayDataToWorld(): Promise<void>;
-/** The world's own overlays (world items flagged midi-qol.overlay), as source "world" */
-/** The overlays in a compendium, registered as rules of `source` (midi's sample pack at ready) */
+/**
+ * The overlays in a compendium, registered as rules of `source` (a module's id; midi's own pack at ready), and their
+ * data parts brought to the world's items (the active GM, once registrations settle)
+ */
 export declare function registerOverlayPack(packId: string, source: string): Promise<number>;
+/** A compendium's overlays no longer registered (the GM unmarked it) */
+export declare function unregisterOverlayPack(packId: string): number;
+export declare const OVERLAY_PACKS_SETTING = "OverlayPacks";
+/** Every overlay compendium registered: those marked in a manifest, then the GM's */
+export declare function registerOverlayPacks(): Promise<number>;
+export interface OverlaySourceRow {
+    id: string;
+    label: string;
+    priority: number;
+    fallback: number;
+    on: boolean;
+}
+/** Every source with an overlay or a rule, highest priority first, for the settings panel */
+export declare function overlaySources(): OverlaySourceRow[];
+/** The panel's rows stored: a source left on at its own priority is not stored */
+export declare function setOverlaySources(rows: {
+    id?: string;
+    priority?: number | string;
+    on?: boolean;
+}[]): Promise<void>;
+export declare function registerOverlayPackSetting(): void;
+/** The GM marks an Item compendium as holding overlays, or not (a manifest's mark can't be changed) */
+export declare function watchOverlayPackMenu(): void;
 export declare function registerWorldOverlays(): number;
+/** What an overlay carries for an item against its base: its changed fields, entries, and the activities and effects the base lacks */
+export interface OverlayDiff {
+    changes: OverlayChange[];
+    /** By activity id: a stub with its entries (the base has the activity), or the whole activity */
+    activities: Record<string, unknown>;
+    effects: ActiveEffect.CreateData[];
+    ownEntries?: Entry[];
+    /** Differences an overlay can't carry (a list can't be one change) */
+    unsaid: string[];
+}
+export declare function overlayDiff(item: Item.Implementation, base: Item.Implementation): OverlayDiff;
+/**
+ * An item in memory that takes writes without saving them: the editor's working copy of an overlay's result. Its
+ * update, flags and effects change its own data only; its activities' updates go through it (dnd5e's updateActivity).
+ */
+export declare function workingItem(data: Record<string, unknown>): Item.Implementation;
+/**
+ * The overlay item rewritten from the item it makes (the editor's working copy) against its base: its changed fields,
+ * entries, and the activities and effects the base lacks; its version raised so overlaid items follow. Returns what it
+ * couldn't carry.
+ */
+export declare function writeOverlayFrom(overlay: Item.Implementation, working: Item.Implementation, base: Item.Implementation): Promise<string[]>;
+export declare function setOverlayOpener(open: (overlay: Item.Implementation) => void): void;
+/**
+ * Edit an item as an overlay: the world's overlay for its identifier (made empty when there is none, against the
+ * item's compendium source), to open in the entry editor as the item it makes.
+ */
+export declare function overlayToEdit(item: Item.Implementation): Promise<Item.Implementation | undefined>;
 /**
  * The difference between an item and its base (its compendium source) as a world overlay item: the item's entries if
  * changed; an effect or activity the base has, as a stub with its entries if they changed; one the base lacks, whole
@@ -43,3 +123,40 @@ export declare function automationReport(): Promise<{
     }[];
     overlays: OverlayRow[];
 }>;
+export interface OverlaySummaryRow {
+    index: number;
+    key: string;
+    path: string;
+    label: string;
+    value: string;
+    condition: boolean;
+}
+export interface OverlaySummary {
+    identifier: string;
+    rules?: string;
+    type?: string;
+    version: string;
+    base?: {
+        name: string;
+        uuid: string;
+    };
+    baseChanged?: boolean;
+    /** Its changed fields: the item's, then each activity's */
+    groups: {
+        label: string;
+        rows: OverlaySummaryRow[];
+    }[];
+    /** What else it carries: activities and effects, whole (the base lacks them) or only their entries */
+    parts: {
+        kind: "activity" | "effect";
+        name: string;
+        whole: boolean | undefined;
+        entries: number;
+    }[];
+    entries: number;
+}
+/** An item the overlay is for: the base it was saved against, else an item of its identifier in the world or dnd5e's packs */
+export declare function overlayBase(overlay: Item.Implementation, flag: OverlayFlag): Promise<Item.Implementation | undefined>;
+export declare function overlaySummary(overlay: Item.Implementation): Promise<OverlaySummary | undefined>;
+/** One changed field of an overlay set (or, with no value, removed); its version raised so overlaid items follow */
+export declare function setOverlayChange(overlay: Item.Implementation, index: number, value: string | undefined): Promise<void>;

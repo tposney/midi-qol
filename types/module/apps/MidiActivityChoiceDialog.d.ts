@@ -10,9 +10,13 @@ type ActivityChoiceContext = {
         value: number;
         max: number;
     } | null;
+    /** Used after its spell is cast (lib/afterCast); `running`: the spell is running */
+    afterCast?: boolean;
+    running?: boolean;
 };
 export declare class MidiActivityChoiceDialog extends ActivityChoiceDialog {
     _prepareActivityContext: (activity: Activity) => ActivityChoiceContext;
+    element: HTMLElement;
     /** The item's offerable activities after midi's usability filter and the module prune hook.
      *  Returns the surviving choice contexts as dnd5e prepares them ({id, name, img, sort, uses}), sorted. Single source of truth
      *  for "which activities can be used" — shared by the dialog and the item-use entry points so the
@@ -27,5 +31,9 @@ export declare class MidiActivityChoiceDialog extends ActivityChoiceDialog {
     } & Record<string, unknown>): Promise<any>;
     get item(): any;
     _prepareContext(options: any): Promise<any>;
+    /** After-cast activities: a divider before them, greyed while their spell isn't running (still usable) */
+    _onRender(context: {
+        activities?: ActivityChoiceContext[];
+    }, options: object): Promise<void>;
 }
 export {};

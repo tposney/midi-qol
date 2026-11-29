@@ -1,12 +1,15 @@
 import type { FoundEntry } from "./types.js";
+import { type PromptControlData } from "../../services/promptControls/service.js";
 export declare const ENTRY_OFFER_REQUEST = "midi-qol.entryOffer";
 export interface OfferOption {
     key: string;
     label: string;
     img?: string;
     description?: string;
+    cost?: string;
     group?: string;
-    stacks?: boolean;
+    stacks?: boolean; /** Shown once it is ticked (the promptControls service) */
+    controls?: PromptControlData[];
 }
 /** An entry's toggle key on its actor: its documents' ids and its id (no dots: a flag key) */
 export declare function toggleKey(f: FoundEntry): string;
@@ -15,6 +18,12 @@ export declare function toggleOn(f: FoundEntry): boolean;
 export declare function setToggle(actor: Actor.Implementation, key: string, on: boolean): Promise<void>;
 /** What an entry is called in a prompt: its label, else its activity's, item's or effect's name */
 export declare function entryLabel(f: FoundEntry): string;
+/**
+ * What a prompt calls an offered entry. An entry a registered rule gives someone's item (their own copy of a feature,
+ * whatever it is called) goes by the item's name, with the entry's label after it when the rule has several entries
+ * for the item; an item's own entry goes by its label.
+ */
+export declare function offerName(f: FoundEntry): string;
 type Usable = {
     id?: string;
     uuid?: string;
@@ -35,12 +44,44 @@ export declare function entryActivity(f: FoundEntry): Usable | undefined;
  * action, no slot); false if dnd5e refused (not enough left; dnd5e says why). Other entries pay after (spendEntryCost).
  */
 export declare function payEntryConsumption(f: FoundEntry): Promise<boolean>;
+type PoolItem = Item.Implementation & {
+    identifier?: string;
+    system: {
+        uses?: {
+            value?: number;
+            max?: number | string | null;
+            spent?: number;
+        };
+    };
+};
+export type PoolReceipt = {
+    item: PoolItem;
+    taken: number;
+}[];
+/** The entry's `cost`: how much, the actor's items it is paid from (those with uses), what is left in them, its name */
+export declare function poolCost(f: FoundEntry): {
+    amount: number;
+    pools: PoolItem[];
+    left: number;
+    label: string;
+    from: string[];
+} | undefined;
+/** Pay the entry's `cost` from its pools in order: what was taken (to give back), false when there isn't enough */
+export declare function payEntryPools(f: FoundEntry): Promise<PoolReceipt | false>;
+export declare function refundEntryPools(receipt: PoolReceipt): Promise<void>;
 /** The entry can be paid for */
 export declare function costAllows(f: FoundEntry): boolean;
 export declare function spendEntryCost(f: FoundEntry): Promise<void>;
 export declare function offerOption(f: FoundEntry, key: string): OfferOption;
 /** Ask the actor's owner which of `options` to take (keys); none on a time-out, a GM's "none" or a disconnect */
-export declare function askOffers(actor: Actor.Implementation, title: string, options: OfferOption[]): Promise<string[]>;
+export declare function askOffers(actor: Actor.Implementation, title: string, options: OfferOption[], detail?: string): Promise<string[]>;
+/** What was taken: its keys, and each taken option's control values (promptControls) */
+export interface OfferAnswer {
+    keys: string[];
+    values: Record<string, Record<string, unknown>>;
+}
+/** The options taken, with the values of their controls */
+export declare function askOfferChoices(actor: Actor.Implementation, title: string, options: OfferOption[], detail?: string): Promise<OfferAnswer>;
 /** The actor's toggles: key, label, on (MidiQOL.entries.toggles) */
 export declare function listToggles(actor: Actor.Implementation): {
     key: string;

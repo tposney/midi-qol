@@ -10,6 +10,8 @@ export interface CountdownOptions {
     onExpire: () => void;
     /** The user paused or resumed it (e.g. pause the matching timer on the client waiting for the answer). */
     onPause?: (paused: boolean) => void;
+    /** Shown in this dialog (the window answering a request, for the hub's inbox to bring forward) */
+    onAttach?: (dialog: HTMLElement) => void;
 }
 export declare class DialogCountdown {
     #private;

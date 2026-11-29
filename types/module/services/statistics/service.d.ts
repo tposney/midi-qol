@@ -1,0 +1,75 @@
+import { defineService } from "../../api/services.js";
+/**
+ * What is counted. attackRoll: one per attack roll, with how many of its targets it hit and missed. use: one per use
+ * that dealt damage or healing or forced saves (when it ends): damage summed over its targets (rolled; applied after
+ * resistances and saves), the most applied to one target, healing apart, kills, saves forced and failed. damageTaken,
+ * saveMade: per target. concentration, deathSave: a creature's own rolls.
+ */
+export type StatEvent = {
+    type: "attackRoll";
+    actorId: string;
+    userId?: string;
+    itemId?: string;
+    itemName: string;
+    natural: number;
+    total: number;
+    critical: boolean;
+    fumble: boolean;
+    advantageMode: number;
+    hits: number;
+    misses: number;
+} | {
+    type: "use";
+    actorId: string;
+    userId?: string;
+    itemId?: string;
+    itemName: string;
+    attack: boolean;
+    critical: boolean;
+    damageRolled: number;
+    damageApplied: number;
+    maxDamage: number;
+    healingDone: number;
+    kills: number;
+    rolledByType: Record<string, number>;
+    appliedByType: Record<string, number>;
+    savesForced: number;
+    savesFailed: number;
+} | {
+    type: "damageTaken";
+    actorId: string;
+    damage: number;
+    healing: number;
+    byType: Record<string, number>;
+} | {
+    type: "saveMade";
+    actorId: string;
+    success: boolean;
+} | {
+    type: "concentration";
+    actorId: string;
+    success: boolean;
+} | {
+    type: "deathSave";
+    actorId: string;
+    successes: number;
+    failures: number;
+};
+export interface StatisticsProvider {
+    /** An event to count (on the active GM) */
+    record(event: StatEvent): unknown;
+    /** Open its display */
+    show?(): unknown;
+    /** The stored statistics changed (the world setting): read them again */
+    reload?(): unknown;
+}
+declare module "../../api/services.js" {
+    interface MidiServices {
+        statistics: StatisticsProvider;
+    }
+}
+export declare let statisticsService: ReturnType<typeof defineService<StatisticsProvider>> | undefined;
+export declare function defineStatisticsService(): void;
+/** The active provider */
+export declare function statisticsProvider(): StatisticsProvider | undefined;
+export declare function recordStatistic(event: StatEvent): void;

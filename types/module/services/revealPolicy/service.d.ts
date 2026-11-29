@@ -1,5 +1,5 @@
 import { defineService } from "../../api/services.js";
-export type RevealSubject = "challenge" | "saveResult" | "hitResult" | "ac" | "tableResult" | "attacker";
+export type RevealSubject = "challenge" | "saveResult" | "hitResult" | "ac" | "tableResult" | "attacker" | "resistances" | "hpState" | "hiddenAttacker";
 export type SaveDetail = "outcome" | "total" | "dice";
 export interface RevealQuery {
     subject: RevealSubject;

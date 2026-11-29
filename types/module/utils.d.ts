@@ -45,7 +45,8 @@ export declare function createDamageDetail({ roll, activity, defaultType }: {
     activity: Activity | null;
     defaultType: string;
 }): DamageDescription[];
-export declare function getOrCreateTokenForActor(actor?: Actor.Implementation): Token | undefined;
+/** Legacy (workflow.token, MidiQOL.getTokenForActor): the actor's canvas Token, midi's stand-in when none is drawn. midi's code uses tokenOf(tokenFor(actor, { create: true })) */
+export declare function getOrCreateTokenForActor(actor?: Actor.Implementation | null): Token.Implementation | undefined;
 export declare function getOrCreateTokenForActorAsSet(actor: Actor.Implementation): Set<Token.Implementation>;
 /**
  * Work out the appropriate multiplier for DamageTypeString on actor
@@ -401,6 +402,8 @@ export type MidiOptions = {
     unattended?: boolean;
     /** A save asked through the request core (lib/requests.ts): its roll is the one that claims the request */
     requestClaim?: string;
+    /** The mode picked in the hub's inbox for a requested roll: applied as dnd5e's dialog applies its button */
+    inboxMode?: "normal" | "advantage" | "disadvantage";
     cardNote?: SaveDetails["cardNote"];
     activityIdentifier?: string;
     advantage?: boolean;
@@ -737,8 +740,12 @@ export declare function checkTargetsSeen(activity: Activity, token: TokenOrDocum
 export declare function totalCoverTargets(activity: Activity, token: TokenOrDocument | undefined, targets: Iterable<TokenOrDocument>): TokenOrDocument[];
 /** Warn about targets with total cover; false if there are any */
 export declare function checkTotalCover(activity: Activity, token: TokenOrDocument | undefined, targets: Iterable<TokenOrDocument>): boolean;
-/** Check if an actor has the coverTotal status (impossible to hit). */
-export declare function hasCoverTotal(actor: Actor | null | undefined): boolean;
+/**
+ * Check if an actor has the coverTotal status (impossible to hit). From `from`: not when one is inside the other, or
+ * both inside the same creature (a swallowed creature's total cover is against those outside); and always when a
+ * barrier to uses (of `activity`'s kind) stands between them
+ */
+export declare function hasCoverTotal(actor: Actor | null | undefined, from?: TokenOrDocument, activity?: Activity | null): boolean;
 /**
  * Get the effective cover bonus for a target, from any source.
  * Returns the higher of the dnd5e status-based cover and the module-computed cover.
@@ -1033,6 +1040,14 @@ export declare const reactionTypes: {
         prompt: string;
         triggerLabel: string;
     };
+    reactionopportunity: {
+        prompt: string;
+        triggerLabel: string;
+    };
+    reactioncast: {
+        prompt: string;
+        triggerLabel: string;
+    };
 };
 export declare function reactionPromptFor(triggerType: string): string;
 export declare function reactionTriggerLabelFor(triggerType: string): string;
@@ -1139,8 +1154,6 @@ export declare class ReactionDialog extends ReactionDialog_base {
             template: string;
         };
     };
-    /** M32a: the bonus prompt's look (rows, ticked and applied) unless the user's Bonus prompt style is classic */
-    get phased(): boolean;
     _configureRenderParts(options: any): Record<string, import("fvtt-types/src/foundry/client/applications/api/handlebars-application.mjs").default.HandlebarsTemplatePart>;
     static DEFAULT_OPTIONS: foundry.applications.api.ApplicationV2.DefaultOptions;
     get title(): string;
@@ -1166,11 +1179,6 @@ export declare class ReactionDialog extends ReactionDialog_base {
         skipLabel: string;
         timeRemaining: number;
         tabs?: Record<string, import("fvtt-types/src/foundry/client/applications/api/application.mjs").default.Tab>;
-    } | {
-        content: HTMLElement;
-        buttons: any;
-        timeRemaining: number;
-        tabs?: Record<string, import("fvtt-types/src/foundry/client/applications/api/application.mjs").default.Tab>;
     }>;
     _onClickButton(event: Event): Promise<void | this> | undefined;
     submit(button: any): Promise<void>;
@@ -1186,6 +1194,8 @@ export declare function getConcentrationEffect(actor?: Actor.Implementation | nu
 export declare function evalReactionActivationCondition(workflow: Workflow, condition: string | undefined | boolean, target: TokenOrDocument, options?: any): Promise<boolean>;
 export declare function evalActivationCondition(workflow: Workflow | undefined, condition: string | undefined | boolean, target?: TokenOrDocument, options?: any): Promise<boolean>;
 export declare function typeOrRace(entity: TokenOrDocument | Actor | string): string;
+/** An actor's size as dnd5e's actorSizes `numerical` (undefined: none known) */
+export declare function sizeRankOf(actor: Actor | null | undefined): number | undefined;
 export declare function sizeNumeric(size: string): number | undefined;
 export declare function raceOrType(entity: TokenOrDocument | Actor | string): string;
 /**
@@ -1229,6 +1239,10 @@ export declare function createConditionData(data: {
     options?: any | undefined;
     token?: TokenOrDocument;
     effect?: ActiveEffect.Implementation;
+    /** The creature whose condition this is, when it isn't the one using the activity: a reactor, an effect's bearer */
+    self?: TokenOrDocument | Actor.Implementation;
+    /** The creature whose use applied the effect the condition is on, when the caller knows it (else `effect`'s origin) */
+    origin?: Actor.Implementation;
 }): any;
 export declare function evalAllConditionsAsync(actorRef: TokenOrDocument | Actor | string | undefined | null, flag: string, conditionData: AnyObject, errorReturn?: any): Promise<any>;
 export declare function evalAllConditions(actorRef: TokenOrDocument | Actor | string, flag: string, conditionData: any, errorReturn?: any): any;
@@ -1275,7 +1289,7 @@ export declare function setBonusActionUsed(actor: Actor.Implementation): Promise
  */
 export declare function removeActionUsed(actor: Actor.Implementation, force?: boolean): Promise<any>;
 export declare function removeReactionUsed(actor: Actor.Implementation, force?: boolean): Promise<void>;
-export declare function hasUsedAction(actor: Actor.Implementation): boolean | undefined;
+export declare function hasUsedAction(actor: Actor.Implementation): boolean;
 export declare function hasUsedReaction(actor: Actor.Implementation): boolean;
 /** dnd5e 6.1's No Reactions marker (an empty effect from its effects compendium), by its source or icon */
 export declare function hasNoReactionsMarker(actor: Actor.Implementation | null | undefined): boolean;
@@ -1373,14 +1387,6 @@ export declare function getFlankingEffect(): ActiveEffect<"base" | import("fvtt-
 export declare function getFlankedEffect(): ActiveEffect<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType> | null | undefined;
 export declare function getReactionEffect(): ActiveEffect<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType> | undefined;
 export declare function getBonusActionEffect(): ActiveEffect<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType> | undefined;
-export declare function markFlanking(token?: Token.Implementation | null, target?: Token.Implementation | null): Promise<boolean>;
-export declare function chackFlanking(user: User.Implementation, target: Token.Implementation, targeted: boolean): Promise<boolean>;
-/**
- * Update the flanking highlight overlay. Called when token selection or targeting changes.
- * Highlights grid cells around the current target where an ally could stand to create
- * a flanking condition with the currently selected token using icon sprites.
- */
-export declare function updateFlankingHighlight(): Promise<void>;
 export declare function getChanges(actorOrItem: Actor.Implementation | Item.Implementation, key: string): any[];
 /**
  *
@@ -1397,18 +1403,46 @@ export declare function canSense(tokenEntity: TokenOrDocument | string, targetEn
 export declare function canSenseModes(tokenEntity: TokenOrDocument | string, targetEntity: TokenOrDocument | string, validModes?: Array<string>, options?: SenseOptions): Array<string>;
 export declare function setupCheckVision(): void;
 export declare function _canSenseModes(token: Token.Implementation, target: Token.Implementation, validModesParam?: Array<string>, options?: SenseOptions): Array<string>;
-export declare function tokensForActor(actorRef: Actor.Implementation | string | undefined | null): Token.Implementation[];
-export declare function tokenForActor(actor: Actor.Implementation | string | undefined | null): Token | undefined;
+/**
+ * Whether the observer could see any of these points: its sight detection modes (darkvision, light, see invisibility,
+ * blindsight...) and vision-providing lights, as for a token there, but with nothing there, so a hiding or invisible
+ * creature at the point doesn't matter. Darkness it can't see through blocks it; so do walls. A token without sight
+ * sees everything (midi's rule) unless Force vision when checking (optionalRules.invisVision) is on.
+ */
+export declare function canSeePoints(observerRef: TokenOrDocument, points: Array<{
+    x: number;
+    y: number;
+    elevation?: number;
+}>, options?: {
+    level?: string;
+    modes?: string[];
+}): boolean;
+/** The detection modes that are sight (and blindsight, which midi counts as sight) */
+export declare function sightModeIds(): string[];
+/** Legacy (MidiQOL.tokenForActor): the actor's drawn canvas Token. midi's code uses tokenOf(tokenFor(actor)) */
+export declare function tokenForActor(actor: Actor.Implementation | string | undefined | null): Token.Implementation | undefined;
 export declare function doConcentrationCheck(actor: Actor.Implementation, saveDC: number): Promise<any>;
 export declare function displayDSNForRoll(rolls?: Roll | Roll[], rollType?: string, defaultRollMode?: string, saveDisplay?: string, actor?: Actor.Implementation | null): Promise<void>;
 export declare function DSNMarkDiceDisplayed(rolls: Roll | Roll[]): void;
 export declare function isReactionItem(item?: Item.Implementation): boolean;
 export declare function getCriticalDamage(): string;
-export declare function isValidTarget(target: TokenOrDocument): boolean;
+/**
+ * Whether a token can be a target. An object's stand-in (interactions/objects.ts: hidden, standing in for a door or tile)
+ * counts for an explicit target list (`standIns`: the user's targets, a use's targets) and for a use that can target
+ * objects (`activity`: its target affects objects, or an attack under the attack-objects rule); not for a scan with
+ * neither (nearby creatures, flanking, another module's aura), so it isn't picked up as a creature.
+ *   MidiQOL.isTargetable(token, { activity })
+ */
+export declare function isValidTarget(target: TokenOrDocument, { standIns, activity }?: {
+    standIns?: boolean;
+    activity?: Activity;
+}): boolean;
 export declare function validRollAbility(rollType: string, ability: string): string | undefined;
 export declare function hasWallBlockingCondition(target: TokenOrDocument): boolean;
 export declare function getActor(actorRef?: Actor.Implementation | TokenOrDocument | string | null): Actor.Implementation | undefined | null;
+/** Legacy (MidiQOL.getTokenDocument): midi's code uses tokenFor */
 export declare function getTokenDocument(tokenRef?: Actor.Implementation | TokenOrDocument | string | null): TokenDocument.Implementation | undefined;
+/** Legacy (MidiQOL.getToken): a canvas Token as given, else tokenOf(tokenFor(ref)), which midi's code uses */
 export declare function getToken(tokenRef?: Actor.Implementation | TokenOrDocument | string | null): Token.Implementation | undefined;
 export declare function getPlaceable(tokenRef?: Actor.Implementation | TokenOrDocument | string | foundry.canvas.placeables.PlaceableObject | undefined): foundry.canvas.placeables.PlaceableObject | undefined | null;
 export declare function calcTokenCover(attacker: TokenOrDocument, target: TokenOrDocument, origin?: CoverPosition): number;
@@ -1431,6 +1465,13 @@ export declare function getActivityAutoTargetAction(activity?: Activity): string
 export declare function getAoETargetType(activity: Activity): string;
 export declare function hasAutoPlaceTemplate(item: Item.Implementation): boolean;
 export declare function activityHasAutoPlaceTemplate(activity: Activity): boolean;
+/**
+ * Whether a use of the activity targets its user: its target is Self, or it has no target and no area, a range of
+ * Self, and is a utility or healing activity. dnd5e's SRD gives such spells (Mirror Image, Blur, False Life) no
+ * target at all. An attack, save or damage activity with a range of Self is left alone: it is for the creature just
+ * hit (Divine Smite, Searing Smite, Ensnaring Strike).
+ */
+export declare function activityTargetsSelf(activity: Activity | undefined | null): boolean;
 export declare function activityHasEmanationNoTemplate(activity: Activity): boolean;
 /** Add bonusRoll to roll. Dice-free rolls are evaluated here; rolls with dice must already be rolled (see addRollToAsync). */
 export declare function addRollTo(roll: Roll, bonusRoll: Roll | Roll.Evaluated<Roll.Any>): Roll;
@@ -1485,7 +1526,7 @@ export declare function deleteAppliedEffects(actor: Actor.Implementation, effect
     disabled: ActiveEffect[];
     itemEffects: ActiveEffect[];
 }>;
-export declare function processConcentrationRequestMessage(message: ChatMessage.Implementation, html: HTMLElement, data: any): Promise<void>;
+export declare function processConcentrationRequestMessage(message: ChatMessage.Implementation, _html: HTMLElement, _data: unknown): Promise<void>;
 export declare function setRollOperatorEvaluated(roll: Roll): Roll<import("fvtt-types/utils").EmptyObject> | undefined;
 export declare function doSyncRoll(roll: Roll, source: string | undefined): Roll.Evaluated<Roll<import("fvtt-types/utils").EmptyObject>>;
 export declare function setRollMinDiceTerm(roll: Roll, minValue: number, count?: number): Roll<import("fvtt-types/utils").EmptyObject>;
@@ -1528,6 +1569,11 @@ export declare function CEHasEffectApplied(options: {
 export declare function isConvenientEffect(effect: ActiveEffect.Implementation): boolean;
 export declare function getActivityDefaultDamageType(workflow: Workflow): string;
 export declare function activityHasAreaTarget(activity?: Activity): boolean;
+/**
+ * The areas placed, of what expectedTemplateCount counts: dnd5e places a spell's several areas (a wall's panels) as one
+ * region with a shape each.
+ */
+export declare function placedTemplateCount(uuids?: readonly string[]): number;
 /** The templates a use of the activity places by hand: none when it has no area or places its own */
 export declare function expectedTemplateCount(activity?: Activity): number;
 export interface ConvertedDuration {
@@ -1552,7 +1598,8 @@ export declare function getSaveRollModeFor(abilityId: string): "public" | "gm" |
 export declare function getCheckRollModeFor(abilityId: string): "public" | "gm" | "blind";
 /** Whether `action`'s keybinding (midi-qol's by default, or another namespace's such as dnd5e's) is held for `event`. */
 export declare function areMidiKeysPressed(event: AugmentedEvent | undefined, action: string, namespace?: string): boolean;
-export declare function setRangedTargets(tokenToUse: Token.Implementation, targetDetails: Activity["target"]): boolean;
+/** `filter`: which of the creatures in range it may take (the activity's target condition) */
+export declare function setRangedTargets(tokenToUse: Token.Implementation, targetDetails: Activity["target"], filter?: (token: TokenOrDocument) => boolean): boolean;
 export declare function updateUserTargets(targetIds: (string | null | undefined)[]): void;
 /** Set by libWrapper patches in patching.ts around user-initiated targeting actions. */
 export declare let _userInitiatedTarget: boolean;
@@ -1595,7 +1642,7 @@ export declare function getTargetDescriptor<T extends DND5ETargetDescriptor>(uui
 export declare const throttledScrollBottom: () => void;
 /** Runs `fn` after midi's earlier fixed-id effect changes for the actor (concurrent ones fail). `fn` must not queue for the same actor. */
 export declare function queueActorEffects<T>(actor: Actor.Implementation, fn: () => Promise<T>): Promise<T>;
-/** Deletes the actor's effect `id` if present; another caller deleting it first counts as done. */
+export declare function trackPendingDeletes(): void;
 export declare function deleteEffectIfPresent(actor: Actor.Implementation, id: string | null): Promise<void>;
 /** Creates an effect keeping its fixed id; another caller creating it first counts as done. */
 export declare function createEffectWithId(actor: Actor.Implementation, data: ActiveEffect.CreateData, options?: {
