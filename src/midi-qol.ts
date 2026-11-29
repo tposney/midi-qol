@@ -26,6 +26,7 @@ import { defineDiceRerollService, diceChoices, pickDice, rerollChosen, rerollDic
 import { installAfterUseDialog } from "./module/activities/afterUseDialog.js";
 import { isEphemeralToken, tokenFor, tokenOf } from "./module/lib/tokenResolver.js";
 import { interactionsApi, registerInteractionBasics } from "./module/services/interactions/registry.js";
+import { locksApi } from "./module/services/interactions/locks.js";
 import { setupTurnModel, turnModelApi } from "./module/services/turnModel/model.js";
 import { hudApi, registerHudSetting, setupHuds } from "./module/services/turnModel/hud.js";
 import { registerTurnHudConfig } from "./module/apps/TurnHudConfig.js";
@@ -488,7 +489,7 @@ Object.assign(globalThis.MidiQOL, {
   queueActorEffects,
   tokenForActor,
   // M8: interactions (Hide, Search, Help, Grapple, doors...): register, available, run
-  interactions: interactionsApi,
+  interactions: { ...interactionsApi, locks: locksApi },
   hands: handsApi,
   // M7: the turn model a HUD reads (economy, movement, things to use with reasons, interactions, pending)
   turnModel: turnModelApi,

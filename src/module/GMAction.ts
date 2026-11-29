@@ -24,6 +24,7 @@ import { queueUndoData, startUndoWorkflow, _removeMostRecentWorkflow, _undoMostR
 import { TroubleShooter } from "./apps/TroubleShooter.js";
 import { DamageApplicationOptions, DamageDescription, DamageListEntry, DamageModDisplay, MonksTokenBarRequest, MoveTokenOptions, RollDialogConfig, RollMessageConfig, RollProcessConfig, SaveDetails, TeleportTokenDestination } from "../globals.js";
 import { revealChanges, searchFlag } from "./services/interactions/search.js";
+import { gmUpdateLockable } from "./services/interactions/locks.js";
 
 export let socketlibSocket: any = undefined;
 let traitList = { di: "", dr: "", dv: "", dm: "", da: "" };
@@ -86,7 +87,7 @@ export let setupSocket = () => {
   registerSocketAndQuery("moveToken", _moveToken);
   registerSocketAndQuery("moveTokenAwayFromPoint", _moveTokenAwayFromPoint);
   registerSocketAndQuery("moveTokensTogether", _moveTokensTogether);
-  registerSocketAndQuery("updateDoor", _updateDoor);
+  registerSocketAndQuery("updateLockable", _updateLockable);
   registerSocketAndQuery("revealSearchFind", _revealSearchFind);
   registerSocketAndQuery("applyDamageToActor", _applyDamageToActor);
   registerSocketAndQuery("teleportToken", _teleportToken);
@@ -2495,12 +2496,11 @@ async function _moveToken(data: { tokenUuid: string, newCenter: { x: number, y: 
 
 
 /** A door's state or midi data changed for a player (locking, unlocking, its trap: interactions/doors.ts) */
-async function _updateDoor(data: { wallUuid: string, changes: Record<string, unknown>, options?: Record<string, unknown> }): Promise<void> {
-  const wall = fromUuidSync(data.wallUuid) as WallDocument.Implementation | null;
-  if (!wall || !((wall.door ?? 0) > 0)) return;
-  // Only the door's state and midi's door data
-  const allowed = Object.fromEntries(Object.entries(data.changes).filter(([key]) => key === "ds" || key.startsWith("flags.midi-qol.door")));
-  await wall.update(allowed, data.options ?? {});
+/** A lock's state or data changed by a user who can't (interactions/locks.ts): only that holder's state fields and data */
+async function _updateLockable(data: { prefix: string, uuid: string, changes: Record<string, unknown>, options?: Record<string, unknown> }): Promise<void> {
+  const doc = fromUuidSync(data.uuid);
+  if (!doc || !((doc as { parent?: unknown }).parent instanceof Scene)) return;
+  await gmUpdateLockable(data.prefix, doc, data.changes ?? {}, data.options ?? {});
 }
 
 /** A Search found a hidden placeable (interactions/search.ts): only one carrying a find DC, and only the reveal's changes */
