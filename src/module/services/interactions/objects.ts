@@ -180,7 +180,19 @@ export async function useStandIn(activity: { type?: string, target?: { affects?:
   const from = subject ? { x: subject.x + (subject.width * size) / 2, y: subject.y + (subject.height * size) / 2 } : undefined;
   const uuid = game.user?.isGM ? await gmObjectStandIn(targetUuid, from) : await unTimedExecuteAsGM("objectStandIn", { uuid: targetUuid, from }) as string | undefined;
   const token = uuid ? fromUuidSync(uuid) : undefined;
-  return token instanceof TokenDocument ? token as TokenDocument.Implementation : undefined;
+  if (!(token instanceof TokenDocument)) return undefined;
+  await drawn(token as TokenDocument.Implementation);
+  return token as TokenDocument.Implementation;
+}
+
+/** A new stand-in's canvas token drawn (up to 2 s): targeting one mid-draw throws in core's target arrows */
+async function drawn(token: TokenDocument.Implementation) {
+  if (token.parent !== canvas?.scene) return;
+  for (let waited = 0; waited < 2000; waited += 50) {
+    const object = token.object as { targetArrows?: unknown } | null;
+    if (object?.targetArrows) return;
+    await new Promise(resolve => setTimeout(resolve, 50));
+  }
 }
 
 /** The object at 0 HP: a lock holder opens with its lock broken, "destroy" deletes it (on the active GM) */
