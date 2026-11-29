@@ -789,6 +789,12 @@
   "choices": "InvisAdvantageOptions",
   "part": "optionalRules_invisAdvantage"
  },
+ "optionalRules.attackObjects": {
+  "group": "interactions",
+  "label": "midi-qol.AttackObjects.Name",
+  "hint": "midi-qol.AttackObjects.Hint",
+  "control": "checkbox"
+ },
  "optionalRules.invisVision": {
   "group": "rules",
   "label": "midi-qol.InvisVision.Name",

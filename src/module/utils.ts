@@ -7658,7 +7658,14 @@ function checkVisionSource(tk: Token.Implementation, detectionModes: ReturnType<
 }
 export function _canSenseModes(token: Token.Implementation, target: Token.Implementation, validModesParam: Array<string> = ["all"], options: SenseOptions = {}): Array<string> {
   if (!token || !target) return ["noToken"];
-  if (target.document.hidden || token.document.hidden) return [];
+  if (token.document.hidden) return [];
+  // An object's stand-in is hidden: it is seen where its object's place is seen (nothing there to hide)
+  if (target.document.hidden && foundry.utils.getProperty(target.document, `flags.${MODULE_ID}.standInFor`)) {
+    if (!token.hasSight && !options.forceVision && !configSettings.optionalRules.invisVision) return ["senseAll"];
+    const elevation = target.document.elevation ?? 0;
+    return senseModesAt(token, [{ ...target.center, elevation }], token.document.level, undefined, validModesParam);
+  }
+  if (target.document.hidden) return [];
   if (!token.hasSight && !options.forceVision && !configSettings.optionalRules.invisVision) return ["senseAll"];
   // Use Foundry's getVisibilityTestPoints() which returns constrained test points
   // (removes points behind walls/surfaces from the target's own movement origin).
@@ -8041,12 +8048,14 @@ export function isValidTarget(target: TokenOrDocument): boolean {
   // Group and (dnd5e 6.1) faction actors are not creatures
   if (["group", "faction"].includes(target.actor.type)) return false;
   if (target.actor.getFlag(MODULE_ID, "neverTarget")) return false;
+  // An object's stand-in (interactions/objects.ts) is hidden but targetable
+  const standIn = !!foundry.utils.getProperty(target instanceof TokenDocument ? target : target.document, `flags.${MODULE_ID}.standInFor`);
   if (target instanceof TokenDocument) {
     if (target.isSecret) return false;
-    if (target.hidden) return false; // hidden tokens are not valid targets
+    if (target.hidden && !standIn) return false; // hidden tokens are not valid targets
   } else {
     if (target.document.isSecret) return false;
-    if (target.document.hidden) return false; // hidden tokens are not valid targets
+    if (target.document.hidden && !standIn) return false; // hidden tokens are not valid targets
   }
   return true;
 }

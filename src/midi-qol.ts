@@ -28,6 +28,7 @@ import { isEphemeralToken, tokenFor, tokenOf } from "./module/lib/tokenResolver.
 import { interactionsApi, registerInteractionBasics } from "./module/services/interactions/registry.js";
 import { locksApi } from "./module/services/interactions/locks.js";
 import { registerWorldTargetKeybinding, setupWorldTargets, worldTargetApi } from "./module/services/interactions/worldTarget.js";
+import { objectsApi, setupObjects } from "./module/services/interactions/objects.js";
 import { setupTurnModel, turnModelApi } from "./module/services/turnModel/model.js";
 import { hudApi, registerHudSetting, setupHuds } from "./module/services/turnModel/hud.js";
 import { registerTurnHudConfig } from "./module/apps/TurnHudConfig.js";
@@ -492,6 +493,7 @@ Object.assign(globalThis.MidiQOL, {
   // M8: interactions (Hide, Search, Help, Grapple, doors...): register, available, run
   interactions: { ...interactionsApi, locks: locksApi },
   targets: { world: worldTargetApi },
+  objects: objectsApi,
   hands: handsApi,
   // M7: the turn model a HUD reads (economy, movement, things to use with reasons, interactions, pending)
   turnModel: turnModelApi,
@@ -738,6 +740,7 @@ Hooks.once('init', async function () {
   registerGrappleInteractions();
   registerDoorInteractions();
   setupWorldTargets();
+  setupObjects();
   setupTurnModel();
   setupHuds();
   setupArgon();

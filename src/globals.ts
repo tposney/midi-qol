@@ -67,6 +67,7 @@ declare module "fvtt-types/configuration" {
     "midi-qol.handsChanged": (actor: Actor.Implementation, hands: import("./module/services/hands.js").Hands) => void;
     "midi-qol.interaction": (data: { id: string, subject: TokenDocument.Implementation, target?: TokenDocument.Implementation | WallDocument.Implementation | TileDocument.Implementation | RegionDocument.Implementation, result: unknown }) => void;
     "midi-qol.worldTargetChanged": (user: User.Implementation, target: import("./module/services/interactions/worldTarget.js").WorldTarget | undefined) => void;
+    "midi-qol.objectBroken": (placeable: foundry.abstract.Document.Any, profile: import("./module/services/interactions/objects.js").ObjectProfile) => void;
     "midi-qol.searchFound": (placeable: foundry.abstract.Document.Any, finder: TokenDocument.Implementation, total: number) => void;
     "midi-qol.preForcedMovement": (request: import("./module/services/forcedMovement/service.js").ForcedMoveRequest) => boolean | void;
     "midi-qol.forcedMovement": (request: import("./module/services/forcedMovement/service.js").ForcedMoveRequest, result: import("./module/services/forcedMovement/service.js").ForcedMoveResult) => void;

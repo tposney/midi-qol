@@ -72,6 +72,12 @@ export function lockableFor(prefix: string): LockableDefinition | undefined {
   return lockables.get(prefix);
 }
 
+/** The lock holder this document is (its prefix), if any */
+export function lockableOf(doc: unknown): string | undefined {
+  for (const [prefix, def] of lockables) if (def.holds(doc)) return prefix;
+  return undefined;
+}
+
 const sourceOf = (def: LockableDefinition, target: unknown): unknown => def.source?.(target as InteractionTarget) ?? target;
 export function lockData(def: LockableDefinition, target: unknown): LockData {
   return (foundry.utils.getProperty(sourceOf(def, target) as object, def.dataPath) as LockData | undefined) ?? {};

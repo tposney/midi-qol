@@ -1,5 +1,6 @@
 import { MODULE_ID } from "../../../midi-qol.js";
 import { configSettings } from "../../settings.js";
+import { _userInitiatedTarget } from "../../utils.js";
 import type { InteractionTarget } from "./registry.js";
 
 /*
@@ -143,11 +144,13 @@ export function drawWorldTargets(): number {
 
 const flagChanged = (changes: object) => foundry.utils.hasProperty(changes, `flags.${MODULE_ID}.${FLAG}`);
 
-function onTargetToken(user: User.Implementation, _token: unknown, targeted: boolean) {
-  // A token targeted by the user's gesture (T, the target tool) without Shift clears the world target; a use setting
-  // its own targets doesn't
+function onTargetToken(user: User.Implementation, token: { document?: unknown } | undefined, targeted: boolean) {
+  // A token the user targets on the canvas (a double right-click, the target tool, a box; T over a token: the
+  // keybinding) without Shift clears the world target; a use setting its own targets doesn't, nor does the world
+  // target's own stand-in (objects.ts) becoming a target
   if (user !== game.user || !targeted || !worldTarget()) return;
-  const gesture = !!game.keyboard?.downKeys.has("KeyT") || (game as unknown as { activeTool?: string }).activeTool === "target";
+  if (foundry.utils.getProperty(token?.document ?? {}, `flags.${MODULE_ID}.standInFor`)) return;
+  const gesture = _userInitiatedTarget;
   const shift = ["ShiftLeft", "ShiftRight"].some(key => game.keyboard?.downKeys.has(key));
   if (gesture && !shift) void clearWorldTarget();
 }
@@ -167,8 +170,11 @@ export function registerWorldTargetKeybinding() {
     onDown: context => {
       if (!canvas?.ready || !enabled()) return false;
       if (!(canvas.activeLayer instanceof foundry.canvas.layers.TokenLayer)) return false;
-      // A hovered token is core's to target
-      if (canvas.tokens?.hover) return false;
+      // A hovered token is core's to target; without Shift it replaces the world target
+      if (canvas.tokens?.hover) {
+        if (!context.isShift && !canvas.tokens.hover.isTargeted && worldTarget()) void clearWorldTarget();
+        return false;
+      }
       const doc = placeableAt(canvas.mousePosition);
       if (!doc) return false;
       void toggleWorldTarget(doc, { releaseOthers: !context.isShift });
@@ -186,7 +192,7 @@ export function setupWorldTargets() {
   });
   Hooks.on("userConnected", () => { drawWorldTargets(); });
   Hooks.on("canvasReady", () => { drawWorldTargets(); });
-  Hooks.on("targetToken", (user, token, targeted) => onTargetToken(user as User.Implementation, token, targeted));
+  Hooks.on("targetToken", (user, token, targeted) => onTargetToken(user as User.Implementation, token as never, targeted));
   for (const type of ["Wall", "Tile", "Region"] as const) {
     Hooks.on(`update${type}`, () => { drawWorldTargets(); });
     Hooks.on(`delete${type}`, (doc: { uuid?: string | null }) => onDeleted(doc));

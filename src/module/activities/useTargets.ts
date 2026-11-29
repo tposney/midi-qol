@@ -8,6 +8,7 @@ import { TroubleShooter } from "../apps/TroubleShooter.js";
 import { configSettings } from "../settings.js";
 import { activityHasAreaTarget, activityTargetsSelf, getOrCreateTokenForActor, validTargetTokens, userTargetsKeepingUndrawn, updateUserTargets, isValidTarget } from "../utils.js";
 import { preTemplateTargets, requiresTargetConfirmation } from "./activityHelpers.js";
+import { useStandIn } from "../services/interactions/objects.js";
 
 /*
  * A use's targets: set up from the caller, the player and the activity; confirmed.
@@ -78,6 +79,11 @@ export async function setupTargets(activity: MidiActivity, config: ActivityUseCo
       workflow.setTargets(new Set(workflow.targets.documents.filter(document => filter(document))));
       ui.notifications?.warn(i18nFormat("midi-qol.TargetCondition.Refused", { names: refused.map(document => document.name).join(", "), activity: activity.name ?? activity.item?.name ?? "" }));
     }
+  }
+  // The user's world target, when the use may target objects (M9 3e): its object stand-in is one of the targets
+  if (!hasTargetsToUse && !isSelfTargetActivity && !config.midiOptions?.ignoreUserTargets) {
+    const standIn = await useStandIn(activity as never, tokenFor(activity.actor) ?? undefined);
+    if (standIn && !workflow.targets.documents.includes(standIn)) workflow.setTargets(new Set([...workflow.targets.documents, standIn]));
   }
   // remove selection of un-targetable targets TODO
   if (canvas.scene && syncUserTargets) {
