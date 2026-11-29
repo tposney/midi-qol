@@ -1,0 +1,15 @@
+{{#if OverlaySources.length}}
+<p class="notes midi-qol-faint">{{localize "midi-qol.OverlaySources.Hint"}}</p>
+<table class="midi-qol-overlay-sources">
+    <thead><tr><th>{{localize "midi-qol.OverlaySources.Source"}}</th><th>{{localize "midi-qol.OverlayItems.On"}}</th><th>{{localize "midi-qol.OverlaySources.Priority"}}</th></tr></thead>
+    <tbody>
+    {{#each OverlaySources}}
+    <tr>
+        <td>{{label}}<input type="hidden" name="midiOverlaySources.{{@index}}.id" value="{{id}}"></td>
+        <td><input type="checkbox" name="midiOverlaySources.{{@index}}.on" {{checked on}}></td>
+        <td><input type="number" name="midiOverlaySources.{{@index}}.priority" value="{{priority}}" placeholder="{{fallback}}" step="1" style="width: 6em"></td>
+    </tr>
+    {{/each}}
+    </tbody>
+</table>
+{{/if}}

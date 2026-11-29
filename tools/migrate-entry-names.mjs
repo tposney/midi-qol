@@ -7,7 +7,7 @@ import path from "node:path";
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const dry = process.argv.includes("--dry");
-const dir = path.resolve(root, process.argv.slice(2).find(a => !a.startsWith("--")) ?? "pack-src");
+const dir = path.resolve(root, process.argv.slice(2).find(a => !a.startsWith("--")) ?? "../midi-qol-content/pack-src");
 const files = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? files(path.join(d, e.name)) : e.name.endsWith(".json") ? [path.join(d, e.name)] : []);
 
 const creature = value => Array.isArray(value) ? value.map(creature) : value === "attacker" || value === "event.actor" ? "source" : value === "bearer" ? "self" : value;

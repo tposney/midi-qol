@@ -1,4 +1,5 @@
 import { HUD_ROLES, ROLE_DEFAULT_KEY, hudChoices, tableChoice } from "../services/turnModel/hud.js";
+import { overlaySources, setOverlaySources } from "../lib/entries/overlays.js";
 import { defaultReachRule, reachRule, registeredInteractions, storedReach, type ReachRange } from "../services/interactions/registry.js";
 import { SETTINGS_FEATURES, SETTINGS_PROFILES, levelOf, profileOf, sameValue, type SettingsFeature, type SettingsProfile } from "../lib/settingsFeatures.js";
 import { MIDI_SETTINGS } from "../lib/settingsTable.js";
@@ -423,6 +424,8 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
         const rule = reachRule(id);
         return { id, label, mode: typeof rule.range === "number" ? "feet" : rule.range, feet: typeof rule.range === "number" ? rule.range : "", sight: rule.sight };
       }),
+      // Who overlays and rules come from: each source's switch and priority (the RuleSources setting)
+      OverlaySources: overlaySources(),
       InteractionReachModes: { feet: "midi-qol.Interactions.ReachRows.feet", reach: "midi-qol.Interactions.ReachRows.reach", any: "midi-qol.Interactions.ReachRows.any" },
       OpportunityAttacksOptions: OpportunityAttacksOptions,
       ForcedMovementProviderOptions: ForcedMovementProviderOptions,
@@ -663,6 +666,10 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
       }
       await game.settings?.set("midi-qol", "interactionReach" as never, stored as never);
     }
+    const sourceRows = (foundry.utils.expandObject(realData) as { midiOverlaySources?: Record<string, { id?: string, priority?: number | string, on?: boolean }> }).midiOverlaySources;
+    if (sourceRows && game.user?.can("SETTINGS_MODIFY")) await setOverlaySources(Object.values(sourceRows));
+    delete realData.midiOverlaySources;
+    for (const path of Object.keys(realData)) if (path.startsWith("midiOverlaySources.")) delete realData[path];
     delete realData.midiInteractionReach;
     for (const path of Object.keys(realData)) if (path.startsWith("midiInteractionReach.")) delete realData[path];
     realData.itemTypeList = configSettings.itemTypeList;

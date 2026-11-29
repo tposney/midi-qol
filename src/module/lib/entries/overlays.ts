@@ -1,5 +1,5 @@
 import { MODULE_ID } from "../../../midi-qol.js";
-import { automatedBy, registerRule, ruleFor, ruleFromOverlay, type OverlayChange, type OverlayFlag } from "./rules.js";
+import { automatedBy, byPriority, declareSourcePriority, defaultSourcePriority, registerRule, ruleFor, ruleFromOverlay, ruleSources, RULE_SOURCES_SETTING, sourceOn, sourcePriority, storedSources, type OverlayChange, type OverlayFlag, type SourceChoice } from "./rules.js";
 import type { Entry } from "./types.js";
 import { invalidateEntryHomes } from "./engine.js";
 import { mergeOverlay } from "./overlayMerge.js";
@@ -16,8 +16,8 @@ import { mergeOverlay } from "./overlayMerge.js";
  * marker's own changes. The marker is an applied enchantment (transfer, on the item), so dnd5e applies them as it
  * prepares the item; nothing of the item's own data is written, and disabling or deleting the marker undoes them.
  *
- * On or off: the world setting Overlay items, which an item's overlayMode (Default / Enable / Disable, on its sheet)
- * overrides. An item overlays don't apply to has no overlay rule, and its marker is disabled (dnd5e suppresses what the
+ * On or off: the world setting Overlay items and its source's own switch (lib/entries/rules.ts: sources), which an
+ * item's overlayMode (Default / Enable / Disable, on its sheet) overrides. An item overlays don't apply to has no overlay rule, and its marker is disabled (dnd5e suppresses what the
  * marker added); turned back on, the marker is enabled again.
  */
 
@@ -34,10 +34,10 @@ export function overlaysOn(): boolean {
   catch { return true; }
 }
 
-/** Whether overlays apply to the item: its own mode, else the world setting */
-export function overlaysApply(item: Item.Implementation): boolean {
+/** Whether overlays (a source's, when given) apply to the item: its own mode, else the world setting and the source's switch */
+export function overlaysApply(item: Item.Implementation, source?: string): boolean {
   const mode = overlayModeOf(item);
-  return mode === "enable" || (mode === "default" && overlaysOn());
+  return mode === "enable" || (mode === "default" && overlaysOn() && (source === undefined || sourceOn(source)));
 }
 
 interface OverlaySource { source: string, item: Item.Implementation }
@@ -57,20 +57,10 @@ function syncRules(identifier: string) {
   const offs: (() => void)[] = [];
   for (const { source, item } of overlaysByIdentifier.get(identifier) ?? []) {
     const rule = ruleFromOverlay(item);
-    if (rule) offs.push(registerRule(source, rule, { appliesTo: overlaysApply }));
+    if (rule) offs.push(registerRule(source, rule, { appliesTo: target => overlaysApply(target, source) }));
   }
   if (offs.length) ruleOffs.set(identifier, offs);
   else ruleOffs.delete(identifier);
-}
-
-/**
- * Which overlay stands when several have an item's identifier: the world's own overlay items, then compendiums the GM
- * marked as overlays (`world:<pack>`), then modules', then midi's; the same rank in the order registered
- */
-function overlayRank(source: string): number {
-  if (source === "world") return 4;
-  if (source.startsWith("world:")) return 3;
-  return source === MODULE_ID ? 1 : 2;
 }
 
 /** An overlay item as a rule, and its data part kept for the items it overlays */
@@ -79,8 +69,8 @@ export function registerOverlay(item: Item.Implementation, source: string): (() 
   if (!rule) return undefined;
   const list = overlaysByIdentifier.get(rule.identifier) ?? [];
   const entry = { source, item };
-  // Kept in rank order (stable): the last is the one that stands (overlayFor, and the rules registry's last)
-  overlaysByIdentifier.set(rule.identifier, [...list.filter(o => o.item.uuid !== item.uuid), entry].sort((a, b) => overlayRank(a.source) - overlayRank(b.source)));
+  // Kept in their sources' priority order: the last is the one that stands (overlayFor, and the rules registry's)
+  overlaysByIdentifier.set(rule.identifier, byPriority([...list.filter(o => o.item.uuid !== item.uuid), entry]));
   syncRules(rule.identifier);
   const unregister = () => {
     const rest = (overlaysByIdentifier.get(rule.identifier) ?? []).filter(o => o !== entry);
@@ -113,10 +103,12 @@ export function overlayItemFor(item: Item.Implementation): Item.Implementation |
 function overlayFor(item: Item.Implementation): OverlaySource | undefined {
   const system = item.system as { identifier?: string, source?: { rules?: string } };
   const list = system.identifier ? overlaysByIdentifier.get(system.identifier) : undefined;
-  return list?.filter(o => {
+  const matching = list?.filter(o => {
     const flag = o.item.getFlag(MODULE_ID, "overlay");
     return (!flag?.rules || flag.rules === system.source?.rules) && (!flag?.type || flag.type === item.type);
-  }).at(-1);
+  });
+  // Of the sources that are on for the item; with none, the highest all the same (the overlay it would have)
+  return matching?.filter(o => overlaysApply(item, o.source)).at(-1) ?? matching?.at(-1);
 }
 
 /** How many items in the world the overlay acts on now (actors' items, and unlinked tokens' on any scene) */
@@ -130,7 +122,7 @@ export function overlayReach(overlay: Item.Implementation): number {
 
 /** Whether an overlay may act on the item: overlays on for it, and nothing else automating it */
 function overlayStands(item: Item.Implementation): boolean {
-  return overlaysApply(item) && !automatedBy(item);
+  return overlaysApply(item, overlayFor(item)?.source) && !automatedBy(item);
 }
 
 /** An item update that may give or take the item's other automation (CPR's, CAT's, a macro, its own entries) */
@@ -296,9 +288,12 @@ function untouchedImport(item: Item.Implementation): boolean {
   return !!stats?.compendiumSource && registeredByUuid.has(currentSource(stats.compendiumSource)) && Math.abs((stats.modifiedTime ?? 0) - (stats.createdTime ?? 0)) < 1000;
 }
 
-/** midi's overlays were in its sample items until they got their own pack (same ids): an import's old source, as it is now */
-const OLD_OVERLAY_PACK = "Compendium.midi-qol.midiqol-sample-items.Item.";
-const currentSource = (uuid: string) => uuid.startsWith(OLD_OVERLAY_PACK) ? `Compendium.midi-qol.midiqol-overlays.Item.${uuid.slice(OLD_OVERLAY_PACK.length)}` : uuid;
+/** midi's overlays were in its own packs until they moved to the content module (same ids): an import's old source, as it is now */
+const OLD_OVERLAY_PACKS = ["Compendium.midi-qol.midiqol-sample-items.Item.", "Compendium.midi-qol.midiqol-overlays.Item."];
+const currentSource = (uuid: string) => {
+  const old = OLD_OVERLAY_PACKS.find(prefix => uuid.startsWith(prefix));
+  return old ? `Compendium.midi-qol-content.midiqol-overlays.Item.${uuid.slice(old.length)}` : uuid;
+};
 
 /** A world overlay made or changed: registered as it now is (every client), its data part brought to the world's items (the active GM) */
 function worldOverlayChanged(item: Item.Implementation): boolean {
@@ -355,7 +350,9 @@ const markedPacks = (): string[] => {
     return Array.isArray(value) ? value.filter((id): id is string => typeof id === "string") : [];
   } catch { return []; }
 };
-const manifestMarked = (pack: CompendiumCollection.Any) => (pack.metadata as { flags?: Record<string, { overlays?: unknown }> }).flags?.[MODULE_ID]?.overlays === true;
+/** `flags.midi-qol.overlays` of a pack in a module's manifest: true, or `{ priority }` (its source's, lib/entries/rules.ts) */
+const manifestMark = (pack: CompendiumCollection.Any) => (pack.metadata as { flags?: Record<string, { overlays?: unknown }> }).flags?.[MODULE_ID]?.overlays;
+const manifestMarked = (pack: CompendiumCollection.Any) => manifestMark(pack) === true || (typeof manifestMark(pack) === "object" && manifestMark(pack) !== null);
 /** Who an overlay compendium's overlays are from: its module (by manifest), else the GM's (`world:<pack>`) */
 const packSource = (pack: CompendiumCollection.Any) => manifestMarked(pack) ? String((pack.metadata as { packageName?: string }).packageName ?? MODULE_ID) : `world:${pack.collection}`;
 
@@ -366,12 +363,51 @@ export async function registerOverlayPacks(): Promise<number> {
   for (const pack of game.packs ?? []) {
     if (pack.documentName !== "Item" || !(manifestMarked(pack) || marked.has(pack.collection))) continue;
     if (!manifestMarked(pack)) gmPacks.add(pack.collection);
+    const priority = Number((manifestMark(pack) as { priority?: unknown } | undefined)?.priority);
+    if (manifestMarked(pack) && Number.isFinite(priority)) declareSourcePriority(packSource(pack), priority);
     count += await registerOverlayPack(pack.collection, packSource(pack)).catch(err => { console.warn(`midi-qol | overlays in ${pack.collection}`, err); return 0; });
   }
   return count;
 }
 
+/** The sources' order or switches changed: overlays in their new order, rules registered again, the world's markers set */
+function sourcesChanged(): void {
+  for (const [identifier, list] of overlaysByIdentifier) {
+    overlaysByIdentifier.set(identifier, byPriority(list));
+    syncRules(identifier);
+  }
+  void overlaySettingChanged();
+}
+
+export interface OverlaySourceRow { id: string, label: string, priority: number, fallback: number, on: boolean }
+
+/** Every source with an overlay or a rule, highest priority first, for the settings panel */
+export function overlaySources(): OverlaySourceRow[] {
+  const ids = new Set([...ruleSources(), ...[...overlaysByIdentifier.values()].flat().map(o => o.source)]);
+  const label = (id: string) => id === "world" ? (game.i18n?.localize("midi-qol.OverlaySources.World") ?? id)
+    : id.startsWith("world:") ? (game.packs?.get(id.slice(6))?.metadata.label ?? id)
+      : (game.modules?.get(id)?.title ?? id);
+  return byPriority([...ids].map(id => ({ source: id })) ).reverse()
+    .map(({ source: id }) => ({ id, label: label(id), priority: sourcePriority(id), fallback: defaultSourcePriority(id), on: sourceOn(id) }));
+}
+
+/** The panel's rows stored: a source left on at its own priority is not stored */
+export async function setOverlaySources(rows: { id?: string, priority?: number | string, on?: boolean }[]): Promise<void> {
+  const stored: Record<string, SourceChoice> = { ...storedSources() };
+  for (const row of rows) {
+    if (!row.id) continue;
+    const choice: SourceChoice = {};
+    const priority = row.priority === "" || row.priority === undefined ? NaN : Number(row.priority);
+    if (Number.isFinite(priority) && priority !== defaultSourcePriority(row.id)) choice.priority = priority;
+    if (!row.on) choice.off = true;
+    if (Object.keys(choice).length) stored[row.id] = choice;
+    else delete stored[row.id];
+  }
+  if (JSON.stringify(stored) !== JSON.stringify(storedSources())) await game.settings?.set(MODULE_ID, RULE_SOURCES_SETTING as never, stored as never);
+}
+
 export function registerOverlayPackSetting(): void {
+  game.settings?.register(MODULE_ID, RULE_SOURCES_SETTING as never, { scope: "world", config: false, type: Object, default: {}, onChange: sourcesChanged } as never);
   game.settings?.register(MODULE_ID, OVERLAY_PACKS_SETTING as never, {
     scope: "world", config: false, type: Array, default: [],
     // Every client: the compendiums marked or unmarked since, registered or not

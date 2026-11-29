@@ -4,7 +4,7 @@ import {automationUtils, itemUtils} from './proxy.mjs';
 // CAT fires the medkit event only for items on an actor; catIntegration calls this for the others.
 export async function addNotes({document: item}) {
     const automation = automationUtils.getCurrentAutomation(item);
-    if (automation?.source !== 'midi-qol' || automation.uuid === item.uuid) return;
+    if (automation?.source !== 'midi-qol-content' || automation.uuid === item.uuid) return;
     const source = await fromUuid(automation.uuid);
     const wrapper = document.createElement('div');
     wrapper.innerHTML = source?.system.description?.value ?? '';

@@ -3,9 +3,10 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { changeValue, mergeOverlay } from "../src/module/lib/entries/overlayMerge.js";
 import { behaviourItem, buildBehaviour } from "../src/module/lib/entries/behaviour.js";
+import { CONTENT_SRC, hasContent } from "./contentSrc.js";
 
 const files = (dir: string): string[] => readdirSync(dir).flatMap(n => { const p = join(dir, n); return statSync(p).isDirectory() ? files(p) : n.endsWith(".json") ? [p] : []; });
-const overlays = files(join(__dirname, "..", "pack-src", "overlays"));
+const overlays = hasContent ? files(join(CONTENT_SRC, "overlays")) : [];
 
 const base = {
   name: "Wall", type: "spell", flags: { "midi-qol": { entries: [{ id: "own", on: "use.end", do: [] }] } },

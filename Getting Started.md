@@ -433,7 +433,7 @@ There are quite a few sources of items and there are certainly others I am not a
 #### Sources of items
 * **The SRD compendiums** A growing number of items in the SRD compendiums come with active effects pre-defined. These are always configured as "transfer effects" which means the effect is created on the actor that has the spell/item. This is usually NOT what you want for use with midi-qol for spells/items.  Simple spells/items can be made usable in midi-qol by changing the effect to no longer has transfer to actor when equipped disabled. The Bless spell is a good example.
 
-* **Midi Sample Items Compendium** A small number of items/spells/features are provided in the sample item's compendium. They are intended to showcase techniques you can use to create your own effects.
+* **Midi Sample Items Compendium** A small number of items/spells/features are provided in the sample item's compendium of the midi-qol Content module (a separate module midi recommends). They are intended to showcase techniques you can use to create your own effects.
 
 * **Cauldron of Plentiful Resources (CPR)**
 

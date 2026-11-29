@@ -13,7 +13,7 @@ const files = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => e
 const sources = [...files(path.join(root, "src")), ...files(path.join(root, "templates"))].filter(f => /\.(ts|js|mjs|hbs|html)$/.test(f)).map(f => fs.readFileSync(f, "utf8"));
 
 // Sample items and overlays name keys too (an offer's label): whole keys only
-for (const file of files(path.join(root, "pack-src")).filter(f => f.endsWith(".json"))) sources.push(fs.readFileSync(file, "utf8").replace(/[`$]/g, ""));
+for (const file of files(path.join(root, "..", "midi-qol-content", "pack-src")).filter(f => f.endsWith(".json"))) sources.push(fs.readFileSync(file, "utf8").replace(/[`$]/g, ""));
 
 const keys = [...fs.readFileSync(path.join(root, "lang/en.json"), "utf8").matchAll(/^\s*"(midi-qol\.[^"]+)":\s*"/gm)].map(m => m[1])
   .filter(key => groups.includes(key.split(".")[1]));

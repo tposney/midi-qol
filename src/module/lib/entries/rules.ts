@@ -1,6 +1,8 @@
 import type { Entry } from "./types.js";
 import type { ConfigField } from "./config.js";
 import { applyingActivity, invalidateEntryHomes } from "./engine.js";
+import { byPriority, sourceOn } from "./sources.js";
+export * from "./sources.js";
 
 /*
  * M11a (plan ~/Documents/midi-next-M11-plan-2026-11-22.md): rules as data. A rule is entries keyed by an item's
@@ -31,6 +33,11 @@ interface Registered {
 }
 
 const byIdentifier = new Map<string, Registered[]>();
+
+/** The sources with a rule registered */
+export function ruleSources(): string[] {
+  return [...new Set([...byIdentifier.values()].flat().map(r => r.source))];
+}
 
 /** Identifiers that are copy leftovers, never matched */
 const LEFTOVERS = new Set(["", "feature", "new-item", "item", "weapon", "spell", "feat"]);
@@ -86,8 +93,8 @@ export function ruleFor(item: ItemLike | undefined | null): Registered | undefin
   const candidates = byIdentifier.get(identifier);
   if (!candidates?.length || automatedBy(item)) return undefined;
   const ruleset = source?.rules;
-  const matching = candidates.filter(r => (!r.rule.rules || r.rule.rules === ruleset) && (!r.rule.type || r.rule.type === item.type) && (r.appliesTo?.(item) ?? true));
-  return matching.at(-1);
+  const matching = candidates.filter(r => (!r.rule.rules || r.rule.rules === ruleset) && (!r.rule.type || r.rule.type === item.type) && (r.appliesTo ? r.appliesTo(item) : sourceOn(r.source)));
+  return byPriority(matching).at(-1);
 }
 
 /** A registered rule the item's other automation keeps from applying: the rule's source, and what automates the item */
@@ -97,7 +104,7 @@ export function unusedRuleFor(item: ItemLike | undefined | null): { source: stri
   const { identifier, source } = systemOf(item);
   if (!by || !identifier || LEFTOVERS.has(identifier)) return undefined;
   const matching = (byIdentifier.get(identifier) ?? []).filter(r => (!r.rule.rules || r.rule.rules === source?.rules) && (!r.rule.type || r.rule.type === item.type));
-  const found = matching.at(-1);
+  const found = byPriority(matching).at(-1);
   return found ? { source: found.source, by } : undefined;
 }
 

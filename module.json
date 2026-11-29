@@ -65,6 +65,13 @@
           "minimum": "14.6.10"
         }
       }
+    ],
+    "recommends": [
+      {
+        "id": "midi-qol-content",
+        "type": "module",
+        "reason": "Sample items, overlays and sample effects for midi-qol"
+      }
     ]
   },
   "documentTypes": {
@@ -78,46 +85,6 @@
       "note": {}
     }
   },
-  "packs": [
-    {
-      "name": "midiqol-sample-items",
-      "label": "MidiQOL Sample Items",
-      "path": "./packs/sampleitems",
-      "module": "world",
-      "type": "Item",
-      "system": "dnd5e",
-      "lang": []
-    },
-    {
-      "name": "midiqol-overlays",
-      "label": "MidiQOL Overlays",
-      "path": "./packs/overlays",
-      "module": "world",
-      "type": "Item",
-      "system": "dnd5e",
-      "lang": [],
-      "flags": { "midi-qol": { "overlays": true } }
-    },
-    {
-      "name": "midiqol-active-effects",
-      "label": "Midi Active Effects",
-      "path": "./packs/activeeffects",
-      "module": "world",
-      "type": "ActiveEffect",
-      "system": "dnd5e",
-      "lang": []
-    }
-  ],
-  "packFolders": [
-    {
-      "name": "Midi Samples",
-      "packs": [
-        "midiqol-sample-items",
-        "midiqol-overlays",
-        "midiqol-active-effects"
-      ]
-    }
-  ],
   "languages": [
     {
       "lang": "en",

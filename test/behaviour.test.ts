@@ -3,17 +3,18 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { behaviourItem, buildBehaviour, classify, entryActivityRefs, namedActivity, optionalBonuses, type BehaviourModel, type UseNode } from "../src/module/lib/entries/behaviour.js";
 import type { Entry } from "../src/module/lib/entries/types.js";
+import { CONTENT_SRC, hasContent } from "./contentSrc.js";
 
-const ROOT = join(__dirname, "..", "pack-src");
+const ROOT = CONTENT_SRC;
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap(name => { const path = join(dir, name); return statSync(path).isDirectory() ? files(path) : name.endsWith(".json") ? [path] : []; });
 }
-const all = files(ROOT);
+const all = hasContent ? files(ROOT) : [];
 const stored = (ending: string) => JSON.parse(readFileSync(all.find(f => f.endsWith(ending))!, "utf8")) as Record<string, unknown>;
 const model = (ending: string) => { const source = stored(ending); return { item: behaviourItem(source), model: buildBehaviour(behaviourItem(source)) }; };
 const entry = (e: Partial<Entry>): Entry => ({ id: "e", on: "use.hit", do: [], ...e });
 
-describe("the behaviour model", () => {
+describe.skipIf(!hasContent)("the behaviour model", () => {
   it("classifies an entry by how it starts", () => {
     expect(classify(entry({ on: "use.saves" }), "activity")).toEqual({ kind: "step", step: "use.saves" });
     expect(classify(entry({ on: "turnStart" }), "effect")).toEqual({ kind: "trigger" });

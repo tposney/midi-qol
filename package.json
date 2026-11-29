@@ -17,8 +17,6 @@
     "tag": "git remote get-url origin | grep -q github.com || { echo 'origin is not GitHub: tags must never reach GitLab'; exit 1; }; git tag -a v$npm_package_version -m \"version $npm_package_version release tag\" && git push origin v$npm_package_version",
     "generate:types": "node scripts/generate-types.mjs",
     "generate:completions": "node scripts/generateFoundryCompletions.js",
-    "compilePacks": "npx gulp compilePacks",
-    "extractPacks": "npx gulp extractPacks",
     "surface": "node tools/surface.mjs",
     "surface:check": "node tools/surface.mjs --check",
     "types": "node scripts/generate-types.mjs && node tools/build-types-package.mjs",

@@ -80,5 +80,5 @@ export const SETTINGS_SECTIONS: readonly SettingSectionLayout[] = [
   { tab: "chat", id: "names", label: "midi-qol.Config.Section.names", rows: ["useTokenNames", "hideNPCNames", "usePlayerPortrait"] },
   { tab: "chat", id: "blind", label: "midi-qol.Config.Section.blind", rows: ["rollChecksBlind", "rollSavesBlind", "rollSkillsBlind", "blindRollDisplay", { setting: "ForceHideRoll" }] },
   { tab: "chat", id: "extras", label: "midi-qol.Config.Section.extras", rows: ["useCustomSounds", { setting: "TokenVisualsOff" }, { setting: "PresentationWait" }] },
-  { tab: "authoring", id: "authoring", rows: [{ setting: "OverlayItems" }, { setting: "EntryEditorPlayers" }, "conditionEditorEnabled", "rulesTextFill", "rulesTextCompendium", "midiPropertiesTabRole", "allowActorUseMacro", "allowUseMacro"] },
+  { tab: "authoring", id: "authoring", rows: [{ setting: "OverlayItems" }, { part: "overlaySources" }, { setting: "EntryEditorPlayers" }, "conditionEditorEnabled", "rulesTextFill", "rulesTextCompendium", "midiPropertiesTabRole", "allowActorUseMacro", "allowUseMacro"] },
 ];
