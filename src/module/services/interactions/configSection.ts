@@ -18,8 +18,9 @@ export interface ConfigPart {
   hint?: string;
 }
 
-/** The section in this config form: placed after the door settings on a wall, else at the end of the sheet's body */
-function sectionOf(form: HTMLElement): HTMLFieldSetElement {
+/** The section in this config form: placed after the door settings on a wall, else at the end of the sheet's body (or of
+ * `within`: an item sheet's details tab) */
+function sectionOf(form: HTMLElement, within?: HTMLElement): HTMLFieldSetElement {
   const existing = form.querySelector<HTMLFieldSetElement>("fieldset[data-midi-interactions]");
   if (existing) return existing;
   const section = document.createElement("fieldset");
@@ -31,7 +32,7 @@ function sectionOf(form: HTMLElement): HTMLFieldSetElement {
   toggles.className = "midi-qol-part-toggles";
   section.append(legend, toggles);
   const doorFieldset = Array.from(form.querySelectorAll("fieldset")).find(f => f.querySelector("[name='door']"));
-  const body = form.querySelector(".tab[data-group='sheet']") ?? form.querySelector(".standard-form.scrollable") ?? form.querySelector(".scrollable");
+  const body = within ?? form.querySelector(".tab[data-group='sheet']") ?? form.querySelector(".standard-form.scrollable") ?? form.querySelector(".scrollable");
   const footer = form.querySelector("footer.form-footer");
   if (doorFieldset) doorFieldset.after(section);
   else if (body) body.append(section);
@@ -50,9 +51,13 @@ function clearFields(fieldset: HTMLElement) {
   }
 }
 
-/** Puts a part in the section with its toggle, in order */
-export function addConfigPart(form: HTMLElement, order: number, part: ConfigPart) {
-  const section = sectionOf(form);
+/**
+ * Puts a part in the section with its toggle, in order. Another module adds its own, or midi's lock and trap parts for
+ * its holder (`MidiQOL.interactions.locks.configParts`):
+ *   MidiQOL.interactions.config.addPart(form, MidiQOL.interactions.config.parts.lock, part, { within: detailsTab });
+ */
+export function addConfigPart(form: HTMLElement, order: number, part: ConfigPart, { within }: { within?: HTMLElement } = {}) {
+  const section = sectionOf(form, within);
   const { fieldset } = part;
   fieldset.dataset.midiPartOrder = String(order);
   fieldset.classList.add("midi-qol-part");

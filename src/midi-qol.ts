@@ -30,6 +30,7 @@ import { locksApi } from "./module/services/interactions/locks.js";
 import { registerWorldTargetKeybinding, setupWorldTargets, worldTargetApi } from "./module/services/interactions/worldTarget.js";
 import { objectsApi, setupObjects } from "./module/services/interactions/objects.js";
 import { drawObjectControls, objectControls, setupObjectControls, useObject } from "./module/services/interactions/controls.js";
+import { addConfigPart, CONFIG_PARTS } from "./module/services/interactions/configSection.js";
 import { setupTurnModel, turnModelApi } from "./module/services/turnModel/model.js";
 import { hudApi, registerHudSetting, setupHuds } from "./module/services/turnModel/hud.js";
 import { registerTurnHudConfig } from "./module/apps/TurnHudConfig.js";
@@ -492,7 +493,7 @@ Object.assign(globalThis.MidiQOL, {
   queueActorEffects,
   tokenForActor,
   // M8: interactions (Hide, Search, Help, Grapple, doors...): register, available, run
-  interactions: { ...interactionsApi, locks: locksApi, use: (ref: unknown, options?: { ask?: boolean }) => useObject(ref, undefined, options), controls: { draw: drawObjectControls, list: objectControls } },
+  interactions: { ...interactionsApi, locks: locksApi, use: (ref: unknown, options?: { ask?: boolean }) => useObject(ref, undefined, options), controls: { draw: drawObjectControls, list: objectControls }, config: { addPart: addConfigPart, parts: CONFIG_PARTS } },
   targets: { world: worldTargetApi },
   objects: objectsApi,
   hands: handsApi,
