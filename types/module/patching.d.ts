@@ -2,7 +2,6 @@ import type { PromptResponses } from "./lib/promptCosts.js";
 import type { IncomingRequest } from "./lib/requests.js";
 import { MidiOptions } from "./utils.js";
 import { PreComputedAdvantage } from "./apps/MidiRollChoiceDialog.js";
-import Token = foundry.canvas.placeables.Token;
 import { Activity, ActivityUseConfiguration, BasicRollConfig, RollDialogConfig, RollMessageConfig, RollProcessConfig } from "../globals.js";
 import { RollModifierTracker } from "./lib/RollModifierTracker.js";
 export declare const skipConcentrationActorUuids: Set<string | null>;
@@ -113,24 +112,11 @@ export declare function checkActivityAbilities(activity: Activity | undefined, a
 export declare function buildPreComputedAdvantageMap(actor: Actor.Implementation, rollType: string, rollIds: string[], options: MidiOptions, ability?: string | ((id: string) => string | undefined)): Promise<Record<string, PreComputedAdvantage>>;
 export declare function computeSkillAdvantage(actor: Actor.Implementation, skillId: string, options: MidiOptions, tracker?: RollModifierTracker, ability?: string): Promise<RollModifierTracker>;
 export declare function computeToolAdvantage(actor: Actor.Implementation, toolId: string, abilityId: string, options: MidiOptions, tracker?: RollModifierTracker): Promise<RollModifierTracker>;
-/**
- * Get the caster's token from a template's midi-qol flags.
- * The sourceTokenUuid is set by midiTemplateFlags when the template is created.
- * @returns The token, or undefined if not found
- */
-export declare function getTemplateSourceToken(templateDoc: MeasuredTemplateDocument.Implementation): Token.Implementation | undefined;
 export declare function _prepareDerivedData(this: Actor.Implementation, wrapped: any, ...args: any[]): void;
 export declare function actorPrepareData(this: Actor.Implementation, wrapped: any): void;
 export declare function itemPrepareData(this: Item.Implementation, wrapped: any): void;
 export declare function prepareOnUseMacroData(actorOrItem: Actor.Implementation | Item.Implementation): void;
 export declare function preUpdateItemActorOnUseMacro(itemOrActor: Actor.Implementation | Item.Implementation, changes: Actor.UpdateData | Item.UpdateData, options: Actor.Database.PreUpdateOperation | Item.Database.PreUpdateOptions, userId: string): boolean;
-export declare function getItemEffectsToDelete(args: {
-    actor: Actor.Implementation;
-    origin: string;
-    ignore: string[];
-    ignoreTransfer: boolean;
-    options: any;
-}): string[];
 /**
  * The Incapacitated special duration: once the actor is incapacitated (the condition, one that brings it, or 0 hit
  * points) its effects with it end, and so do such enchantments on its items (an enchantment is its item's, not one of

@@ -390,14 +390,6 @@ export declare class Workflow {
     addDamageRules(applicationOptions: Parameters<typeof mergeDamageRules>[0]): void;
     /** The use's damage is rolled anew: its rules are that roll's, not an earlier roll's as well */
     clearDamageRules(): void;
-    /**
-     * @deprecated Use workflow.attackRollModifierTracker.critical.isForced instead
-     */
-    get critFlagSet(): boolean;
-    /**
-     * @deprecated Use workflow.attackRollModifierTracker.critical.isSuppressed instead
-     */
-    get noCritFlagSet(): boolean;
     /** The attack's d20 result (-1 with no attack roll, or none counting as a d20) */
     get d20AttackRoll(): number;
     set d20AttackRoll(value: number);
@@ -634,7 +626,6 @@ export declare class Workflow {
     get spellLevel(): number;
     get workflowType(): string;
     setTargets(targets: Set<TokenOrDocument>): void;
-    get saveRolls(): Roll<EmptyObject>[];
     ammunition: Item.Implementation | undefined;
     /** An activity carried by the loaded ammunition. Independent of otherActivity — both can run. */
     ammunitionActivity: any | undefined;
@@ -1618,7 +1609,6 @@ export declare class DamageOnlyWorkflow extends Workflow {
     ready: Promise<void>;
     constructor(actor: Actor.Implementation | null, token: Token.Implementation, damageTotal: number, damageType: string, targets: Token.Implementation[], roll: Roll, options: {
         flavor: string;
-        itemCardId: string;
         itemCardUuid: string;
         damageList: DamageListEntry[];
         /** The damage is the workflow's other damage */
@@ -1663,7 +1653,6 @@ export declare class DummyWorkflow extends Workflow {
     simulateSave(targets: Token.Implementation[]): Promise<this>;
     simulateAttack(target: Token.Implementation): Promise<this>;
 }
-export declare const WorkflowRegistry: Record<string, new (...args: any[]) => Workflow>;
 type WorkflowConstructorOptions = InexactPartial<{
     chatCardUuid: string;
     readOnly: boolean;

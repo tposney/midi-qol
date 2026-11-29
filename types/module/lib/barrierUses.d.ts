@@ -12,5 +12,3 @@ export declare function isHarmfulActivity(activity: Activity | undefined | null)
  * the use's, for a "harmful" barrier (unknown: treated as harmful).
  */
 export declare function useBarrierBetween(from: TokenDocument.Implementation | ElevatedPoint | undefined, to: TokenDocument.Implementation | undefined, activity?: Activity | null): RegionDocument.Implementation | undefined;
-/** Whether a token is inside a barrier to uses (the creatures a Protective Field shelters) */
-export declare function insideUseBarrier(token: TokenDocument.Implementation, region: RegionDocument.Implementation): boolean;

@@ -14,9 +14,6 @@ import * as tokenHighlight from "./module/lib/tokenHighlight";
 import * as settings from "./module/settings";
 import { checkRule, configSettings, targetConfirmation } from "./module/settings";
 import { StoredUndoEntry } from "./module/GMAction";
-import { ConfigPanel } from "./module/apps/ConfigPanel";
-import { TargetConfirmationDialog } from "./module/apps/TargetConfirmation";
-import { TroubleShooter } from "./module/apps/TroubleShooter";
 import { RegistryChangeEvent } from "./module/lib/MidiDependentsRegistry";
 import { RollModifierTracker } from "./module/lib/RollModifierTracker";
 declare module "fvtt-types/configuration" {
@@ -317,11 +314,7 @@ declare module "fvtt-types/configuration" {
         /** M21c: the GM was offered removing the old Multiattack Automation sample's copies */
         "midi-qol.multiattackSampleOffered": boolean;
         "midi-qol.ConfigSettings": typeof configSettings;
-        "midi-qol.CriticalDamage": string;
-        "midi-qol.CriticalDamageGM": string;
         "midi-qol.showGM": boolean;
-        "midi-qol.ColoredBorders": string;
-        "midi-qol.AutoFastForwardAbilityRolls": boolean;
         "midi-qol.AutoRemoveTargets": string;
         "midi-qol.ForceHideRoll": boolean;
         "midi-qol.EnableWorkflow": boolean;
@@ -356,8 +349,6 @@ declare module "fvtt-types/configuration" {
         "midi-qol.EntryEditorPlayers": boolean;
         "midi-qol.EntryEditorView": string;
         "midi-qol.compatibilityLine": string;
-        "midi-qol.PreferredGM": string;
-        "midi-qol.MidiSoundSettings-backup": Record<string, any>;
         "midi-qol.last-run-version": string;
         "midi-qol.instanceId": string;
     }
@@ -1226,10 +1217,6 @@ declare global {
         readonly currentConfigSettings: typeof configSettings;
         readonly midiSoundSettings: Record<string, any>;
         readonly updatesCache: typeof utils.updatesCache;
-        /** Deprecated (13.0.50): MidiQOL.apps.ConfigPanel, .TargetConfirmationDialog, .TroubleShooter */
-        ConfigPanel: typeof ConfigPanel;
-        TargetConfirmationDialog: typeof TargetConfirmationDialog;
-        TroubleShooter: typeof TroubleShooter;
     };
     interface CONFIG {
         DND5E: {

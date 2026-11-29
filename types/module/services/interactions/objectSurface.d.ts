@@ -35,7 +35,6 @@ declare module "../../api/services.js" {
         interactionAccess: InteractionAccessProvider;
     }
 }
-export declare const STAND_IN_FLAG = "standInFor";
 export declare function defineObjectSurface(): void;
 /** Whether a use may target objects: its target affects objects, or a provider's rule says so */
 export declare function useTargetsObjects(activity: UseActivity): boolean;

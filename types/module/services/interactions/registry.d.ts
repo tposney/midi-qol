@@ -75,8 +75,6 @@ export interface TargetKindDefinition {
     priority?: number;
 }
 export declare function registerTargetKind(id: string, definition: TargetKindDefinition): () => void;
-/** The kind a placeable (or its document) is to this subject */
-export declare function targetKindOf(subject: TokenDocument.Implementation, ref: unknown): InteractionTargetKind;
 export type ReachRange = number | "reach" | "any";
 export interface InteractionReachRule {
     range: ReachRange;

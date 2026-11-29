@@ -22,8 +22,6 @@ export declare const inheritableWorkflowOptions: <T>(options: T) => T;
  * module's: stored on the card through a registered schema (its namespace), or, for now, as it is.
  */
 export declare const MIDI_OPTION_KEYS: Set<string>;
-/** Internal: the change of rule above, when its time comes (and for tests) */
-export declare function setStoreUnregisteredWorkflowOptions(value: boolean): void;
 /**
  * The options as a card stores them for a rebuilt workflow: registered namespaces as their schema's data; other
  * modules' keys as they are (with a deprecation warning, once per key) or, once that ends, not at all.

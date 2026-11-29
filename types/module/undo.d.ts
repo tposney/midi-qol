@@ -60,7 +60,5 @@ export declare function _undoLastUseOf(this: {
 } | void): Promise<true | string>;
 export declare function _removeMostRecentWorkflow(): Promise<false | UndoData | undefined>;
 export declare function getRemoveUndoEffects(effectsData: ActiveEffect.Source[], actor: Actor.Implementation): string[];
-/** Delete a card, or mark it undone: shown when drawn (midi-qol-undone, coloured from the setting), its content untouched. */
-export declare function removeChatCard(chatCard?: ChatMessage.Implementation): Promise<void>;
 export declare function undoWorkflow(undoData?: UndoData): Promise<void>;
 export {};

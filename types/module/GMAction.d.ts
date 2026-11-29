@@ -59,21 +59,6 @@ export declare function rollAbility(data: {
         /** Already picked in the hub's inbox (an action save): rolled with that mode, as the dialog's button */
         inboxMode?: "normal" | "advantage" | "disadvantage";
     };
-    request?: string;
-    targetUuid?: string;
-    ability?: string;
-    skill?: string;
-    tool?: string;
-    options?: any;
-    advantage?: boolean;
-    disadvantage?: boolean;
-    isMagicSave?: boolean;
-    isConcentrationCheck?: boolean;
-    rollDC?: number;
-    saveItemUuid?: string;
-    workflowOptions?: object;
-    workflowId?: string;
-    rollMode?: string;
 }, request?: IncomingRequest): Promise<unknown>;
 export interface DamageListContextEntry {
     isCharacter: boolean;

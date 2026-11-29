@@ -67,14 +67,6 @@ export declare function applyTokenDamageMany(targetDamages: {
     damageDetail: DamageDescription[];
     totalDamage: number;
 }[], item: Item.Implementation | null | undefined, options?: any): Promise<any[]>;
-export interface applyDamageDetails {
-    label: string;
-    damageDetail: any[];
-    damageTotal: number;
-    saves?: Set<Token | TokenDocument>;
-    superSavers?: Set<Token | TokenDocument>;
-    semiSuperSavers?: Set<Token | TokenDocument>;
-}
 /** Whether a damage detail heals: healing, or damage the target absorbs (Damage Absorption). Shared by the damage card's
  * figures and the damage's application so the two agree. */
 export declare function detailHeals(d: DamageDescription): boolean;
@@ -151,7 +143,6 @@ export declare function damageChangeHas(damage: DamageDescription, record: "acti
  * As `activity.isLike(type)`, but also for an activity's roll data (a roll's `data.activity`), which has no methods.
  */
 export declare function isActivityType(activity: Activity | null | undefined, type: string): boolean;
-export declare let getSaveMultiplierForItem: (item?: Item.Implementation | null, itemDamageType?: string) => number;
 export interface pcSaveOptions {
     flavor: string;
     requestId: string;
@@ -317,11 +308,6 @@ export declare function parseBool(value: string | undefined, defaultValue: boole
  * @param defaultMode - Default mode if no action specified ("remove" for saves, "permanent" for fails)
  */
 export declare function parseCountAction(value: string, defaultMode: "remove" | "permanent"): CountAction;
-/**
- * Convert a CountAction back to its action string representation for storage
- * Format: [-+]effectSpec (e.g., "-", "+", "-petrified", "+prone")
- */
-export declare function countActionToString(action: CountAction): string;
 /** Parameters for actionSave handler functions */
 export interface ActionSaveContext {
     actor: Actor.Implementation;
@@ -501,12 +487,6 @@ export declare function hasVitalitySystem(actor: Actor.Implementation | null | u
 export declare function checkDefeated(actorRef: Actor.Implementation | TokenOrDocument | string): 0 | 1;
 export declare function checkIncapacitated(actorRef?: Actor.Implementation | TokenOrDocument | string | null, logResult?: boolean, warning?: boolean): string | false;
 export declare function logIncapacitatedCheckResult(actorName: string, status: string, logResult?: boolean, warning?: boolean): void;
-export declare function getUnitDist(x1: number, y1: number, z1: number, token2: any): number;
-export declare function distancePointToken({ x, y, elevation }: {
-    x: any;
-    y: any;
-    elevation?: number | undefined;
-}, token: any, wallblocking?: boolean): number | undefined;
 export declare function checkDistance(t1: any, t2: any, distance: number, options?: {
     wallsBlock?: boolean;
     includeCover?: boolean;
@@ -630,19 +610,6 @@ export declare function measurePointDistance(p1: {
     y: number;
 }): number;
 export declare function rangeToSceneUnits(value: number | undefined | null, units: string | undefined | null): number;
-/**
- * Get the perimeter-based distance from a token to a point, with gridification.
- * This applies the same gridification formula as getDistance in perimeter mode:
- *   distance = gridDistance + max(0, rawDistance - fudgeFactor)
- * Used for template placement range checks and clamping, always measuring from perimeter.
- * @param token - The token to measure from
- * @param point - The destination point
- * @returns The gridified distance, or -1 if invalid, or 0 if point is inside the token
- */
-export declare function getPerimeterDistanceToPoint(token: Token, point: {
-    x: number;
-    y: number;
-}): number;
 /**
  * Get the distance between two tokens using the configured measurement method.
  * This is the main token-to-token distance function used throughout midi-qol.
@@ -1274,7 +1241,6 @@ export declare function getWoundedStatus(): ActiveEffect<"base" | import("fvtt-t
 export declare function getUnconsciousStatus(): ActiveEffect<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType> | CONFIG.StatusEffect | null | undefined;
 export declare function getDeadStatus(): ActiveEffect<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType> | CONFIG.StatusEffect | null | undefined;
 export declare function getVitalityDeadStatus(): ActiveEffect<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType> | CONFIG.StatusEffect | null | undefined;
-export declare function ConvenientEffectsHasEffect(effectName: string, actor: Actor.Implementation, ignoreInactive?: boolean): boolean;
 export declare function isInCombat(actor: Actor.Implementation): boolean;
 /** Spend the action (a facade over the economy ledger's turn window) */
 export declare function setActionUsed(actor: Actor.Implementation): Promise<void>;
@@ -1446,7 +1412,6 @@ export declare function getTokenDocument(tokenRef?: Actor.Implementation | Token
 export declare function getToken(tokenRef?: Actor.Implementation | TokenOrDocument | string | null): Token.Implementation | undefined;
 export declare function getPlaceable(tokenRef?: Actor.Implementation | TokenOrDocument | string | foundry.canvas.placeables.PlaceableObject | undefined): foundry.canvas.placeables.PlaceableObject | undefined | null;
 export declare function calcTokenCover(attacker: TokenOrDocument, target: TokenOrDocument, origin?: CoverPosition): number;
-export declare function getLinkText(entity?: TokenOrDocument | Actor.Implementation | Item.Implementation | null): string;
 /** A token's image on midi's target lists: its actor's portrait for a character with Use Player Portrait; a video as a still */
 export declare function tokenPortrait(document: TokenDocument.Implementation): Promise<string>;
 /** A still of a video, from Foundry's cache of the thumbnails it made */
@@ -1463,7 +1428,6 @@ export declare function measureGridPath(grid: foundry.grid.BaseGrid, waypoints: 
 export declare function createSquareGridProxy(): foundry.grid.BaseGrid;
 export declare function getActivityAutoTargetAction(activity?: Activity): string;
 export declare function getAoETargetType(activity: Activity): string;
-export declare function hasAutoPlaceTemplate(item: Item.Implementation): boolean;
 export declare function activityHasAutoPlaceTemplate(activity: Activity): boolean;
 /**
  * Whether a use of the activity targets its user: its target is Self, or it has no target and no area, a range of
@@ -1509,7 +1473,6 @@ export declare function settleCardWrites(uuid: string): Promise<void>;
 /** The card is gone: writes for it are no longer held */
 export declare function forgetDeletingCard(uuid: string): void;
 export declare function getUpdatesCache(uuid: string | undefined | null): any;
-export declare function addUpdatesCacheFlags(uuid: string | undefined | null, updates: any, prepend?: string): void;
 export declare function addUpdatesCache(uuid: string | undefined | null, updates: any): void;
 export declare function clearUpdatesCache(uuid: string | undefined | null): void;
 /** A card as it will be once its queued changes are written: the stored card when none are queued */
@@ -1529,8 +1492,6 @@ export declare function deleteAppliedEffects(actor: Actor.Implementation, effect
 export declare function processConcentrationRequestMessage(message: ChatMessage.Implementation, _html: HTMLElement, _data: unknown): Promise<void>;
 export declare function setRollOperatorEvaluated(roll: Roll): Roll<import("fvtt-types/utils").EmptyObject> | undefined;
 export declare function doSyncRoll(roll: Roll, source: string | undefined): Roll.Evaluated<Roll<import("fvtt-types/utils").EmptyObject>>;
-export declare function setRollMinDiceTerm(roll: Roll, minValue: number, count?: number): Roll<import("fvtt-types/utils").EmptyObject>;
-export declare function setRollMaxDiceTerm(roll: Roll, maxValue: number, count?: number): Roll<import("fvtt-types/utils").EmptyObject>;
 /** A roll's total worked out again after its dice results were changed in place */
 export declare function refreshRollTotal<T extends Roll>(roll: T): T;
 export declare function addDependent(document: foundry.abstract.Document.Any, dependent: foundry.abstract.Document.Any): Promise<any>;
@@ -1566,7 +1527,6 @@ export declare function CEHasEffectApplied(options: {
     effectId?: string;
     origin?: string;
 }): boolean;
-export declare function isConvenientEffect(effect: ActiveEffect.Implementation): boolean;
 export declare function getActivityDefaultDamageType(workflow: Workflow): string;
 export declare function activityHasAreaTarget(activity?: Activity): boolean;
 /**
@@ -1604,8 +1564,6 @@ export declare function updateUserTargets(targetIds: (string | null | undefined)
 /** Set by libWrapper patches in patching.ts around user-initiated targeting actions. */
 export declare let _userInitiatedTarget: boolean;
 export declare function setUserInitiatedTarget(value: boolean): void;
-export declare function pushTargetSave(): void;
-export declare function popTargetSave(): void;
 export declare function clearTargetSave(): void;
 /**
  * Called from the targetToken hook. If the user manually changed targets
@@ -1613,7 +1571,6 @@ export declare function clearTargetSave(): void;
  */
 export declare function onUserManualTarget(user: User): void;
 export declare function getItemFromEffectOrigin(origin: string, alreadyVisited?: string[]): Item.Implementation | undefined;
-export type OpType = "equal" | "insert" | "delete" | "replace";
 export interface EqualOp {
     type: "equal";
     text: string;

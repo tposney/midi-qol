@@ -26,5 +26,3 @@ export declare function flowVariant(flowId: string | undefined, stepId: string):
 export declare function registerFlow(flow: Flow): void;
 export declare function getFlow(id: string): Flow | undefined;
 export declare function allFlows(): Flow[];
-/** Every flow can abort or be cancelled. */
-export declare const ABORT_STEPS: readonly string[];

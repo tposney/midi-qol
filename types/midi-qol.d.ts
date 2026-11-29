@@ -36,7 +36,7 @@ import { MidiDependentsRegistry } from './module/lib/MidiDependentsRegistry.js';
 import { drawnMagicSight } from './module/magicSight.js';
 import { SaferSocket } from './module/GMAction.js';
 import { TrapWorkflow, DamageOnlyWorkflow, Workflow, DummyWorkflow, UserWorkflow } from './module/Workflow.js';
-import { addConcentrationDependent, addRollTo, addRollToAsync, applyTokenDamage, applyTokenDamageMany, canSee, canSense, canSenseModes, checkDistance, checkIncapacitated, checkNearby, chooseEffect, completeItemUse, computeCoverBonus, getCoverBonus, tokenAtPosition, createConditionData, displayDSNForRoll, doConcentrationCheck, doOverTimeEffect, evalAllConditions, evalCondition, findNearby, findNearbyCount, getCachedDocument, getChanges, getConcentrationEffect, getOrCreateTokenForActor, getOrCreateTokenForActorAsSet, getTokenPlayerName, getTokenPlayerNameForUser, hasCondition, hasUsedBonusAction, hasUsedReaction, isValidTarget, midiRenderAttackRoll, midiRenderBonusDamageRoll, midiRenderDamageRoll, midiRenderOtherDamageRoll, midiRenderRoll, fromActorUuid, playerFor, playerForActor, raceOrType, reactionDialog, removeHiddenCondition, removeInvisibleCondition, removeReactionUsed, setActionUsed, setBonusActionUsed, setReactionUsed, hasUsedAction, tokenForActor, typeOrRace, validRollAbility, actorFromUuid, removeActionUsed, removeBonusActionUsed, getCheckRollModeFor, getSaveRollModeFor, completeActivityUse, checkActivityRange, unseenTargets, totalCoverTargets, modifyDamageBy, convertDuration, splitOvertimeSpec, isRangeCheckable, activityRanges, getItemFromEffectOrigin, addDependent, createDamageDetail, activityHasEmanationNoTemplate, getVitalityItem, getVitalityValue, getVitalityMax, hasVitalitySystem, resolveItemMacro, resolveActivityMacro, ReactionDialog, RollModifyDialog, sizeNumeric, restoreWorkflowTokenSets, toggleStatus, queueActorEffects } from "./module/utils.js";
+import { addConcentrationDependent, addRollTo, addRollToAsync, applyTokenDamage, applyTokenDamageMany, canSee, canSense, canSenseModes, checkDistance, checkIncapacitated, checkNearby, chooseEffect, completeItemUse, computeCoverBonus, getCoverBonus, tokenAtPosition, createConditionData, displayDSNForRoll, doConcentrationCheck, doOverTimeEffect, evalAllConditions, evalCondition, findNearby, findNearbyCount, getCachedDocument, getChanges, getConcentrationEffect, getTokenDocument, getOrCreateTokenForActor, getOrCreateTokenForActorAsSet, getTokenPlayerName, getTokenPlayerNameForUser, hasCondition, hasUsedBonusAction, hasUsedReaction, isValidTarget, midiRenderAttackRoll, midiRenderBonusDamageRoll, midiRenderDamageRoll, midiRenderOtherDamageRoll, midiRenderRoll, fromActorUuid, playerFor, playerForActor, raceOrType, reactionDialog, removeHiddenCondition, removeInvisibleCondition, removeReactionUsed, setActionUsed, setBonusActionUsed, setReactionUsed, hasUsedAction, tokenForActor, typeOrRace, validRollAbility, actorFromUuid, removeActionUsed, removeBonusActionUsed, getCheckRollModeFor, getSaveRollModeFor, completeActivityUse, checkActivityRange, unseenTargets, totalCoverTargets, modifyDamageBy, convertDuration, splitOvertimeSpec, isRangeCheckable, activityRanges, getItemFromEffectOrigin, addDependent, createDamageDetail, activityHasEmanationNoTemplate, getVitalityItem, getVitalityValue, getVitalityMax, hasVitalitySystem, resolveItemMacro, resolveActivityMacro, ReactionDialog, RollModifyDialog, sizeNumeric, restoreWorkflowTokenSets, toggleStatus, queueActorEffects } from "./module/utils.js";
 import { addFollowUp } from './module/followUps.js';
 import { highlightTokens } from './module/lib/tokenHighlight.js';
 import { ConfigPanel } from './module/apps/ConfigPanel.js';
@@ -198,6 +198,23 @@ export declare const midiLoadApi: {
         claim: typeof claimPlayerWait;
         known: typeof knownPlayerWaits;
         endOwnedBy: typeof endPlayerWaitsOwnedBy;
+    };
+    applyStatusCondition: typeof applyStatusConditionFn;
+    getTokenDocument: typeof getTokenDocument;
+    shouldDisplaySaveDC: typeof shouldDisplaySaveDC;
+    stanchDC: typeof stanchDC;
+    hiding: {
+        endHide: typeof endHide;
+        hiddenDC: typeof hiddenDC;
+        hiddenFrom: typeof hiddenFrom;
+        hidingCondition: typeof hidingCondition;
+        hidingConditionId: typeof hidingConditionId;
+        markHidden: typeof markHidden;
+        passivePerception: typeof passivePerception;
+        searchHidden: typeof searchHidden;
+    };
+    cardNoteKinds: {
+        influence: string;
     };
     addCardNote: typeof addCardNote;
     removeCardNote: typeof removeCardNote;
@@ -688,6 +705,8 @@ export declare const midiLoadApi: {
         ChatMessageMidi: import("./module/ChatClasses/ChatMessageMidi.js").ChatMessageMidiClass;
         DamageApplicationElementMidi: typeof DamageApplicationElementMidi;
     };
+    /** Kept at the top level as well as in apps: users are told to open it as MidiQOL.TroubleShooter */
+    TroubleShooter: typeof TroubleShooter;
     apps: {
         ActorOnUseMacrosConfig: typeof ActorOnUseMacrosConfig;
         ConditionEditor: typeof ConditionEditor;
@@ -718,6 +737,10 @@ export declare let specialDurationChoices: Record<string, string>;
 import { beginPlayerWait, trackPlayerWait, settlePlayerWait, claimPlayerWait, knownPlayerWaits, endPlayerWaitsOwnedBy } from "./module/lib/playerWaits.js";
 import { addCardNote, cardNoteMessageData, registerCardNoteRenderer, removeCardNote, renderLinkedMessage, visibleRollTotal } from './module/lib/cardNotes.js';
 import { contestedRoll } from './module/lib/contestedRoll.js';
+import { endHide, hiddenDC, hiddenFrom, hidingCondition, hidingConditionId, markHidden, passivePerception } from './module/lib/hiding.js';
+import { searchHidden } from './module/services/interactions/search.js';
+import { stanchDC } from './module/lib/stanch.js';
+import { applyStatusCondition as applyStatusConditionFn } from './module/utils.js';
 import { tokenName, tokenNameMarkup } from './module/lib/tokenNames.js';
 import { computeTargetsFromTemplates, requiresTargetConfirmation, resolveTargetConfirmation, selectTargetsFromTemplates } from './module/activities/activityHelpers.js';
 import { registerCardAction } from './module/activities/cardActions.js';
@@ -800,11 +823,11 @@ export declare function moveToken(tokenRef: TokenOrDocument | string, newCenter:
     y: number;
     elevation?: number;
     level?: string;
-}, options?: MoveTokenOptions | boolean, legacyOptions?: MoveTokenOptions): Promise<any>;
+}, options?: MoveTokenOptions): Promise<any>;
 export declare function moveTokenAwayFromPoint(targetRef: TokenOrDocument | string, distance: number, point: {
     x: number;
     y: number;
-}, options?: MoveTokenOptions | boolean, legacyCheckCollision?: boolean, legacyOptions?: MoveTokenOptions): Promise<any>;
+}, options?: MoveTokenOptions): Promise<any>;
 export declare function teleportToken(tokenRef: TokenOrDocument | string, destination: TeleportTokenDestination): Promise<any>;
 export declare function createEffects(data: {
     actorUuid: string;

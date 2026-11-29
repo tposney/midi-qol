@@ -1,5 +1,4 @@
 export type BonusPhase = "preRoll" | "preResult" | "postResult";
-export declare const BONUS_PHASES: readonly BonusPhase[];
 export type BonusRollKind = "attack" | "damage" | "save" | "check" | "skill" | "tool" | "death" | "concentration" | "ac";
 /** What a cost draws on. Keys within a type: an item/activity uuid, `spellN`, an attribute path, a die size, an effect key. */
 export type ResourceType = "actions" | "itemUses" | "activityUses" | "spellSlots" | "attribute" | "material" | "hitDice" | "effectCount" | "oncePer";

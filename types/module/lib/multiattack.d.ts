@@ -145,8 +145,6 @@ export declare function parseActivityRef(ref: PlanRef): {
     item: string;
     activity: string;
 } | undefined;
-/** An activity reference made an item reference again (a plan adopted from another creature, whose ids differ) */
-export declare function unbindRef(ref: PlanRef): PlanRef;
 /** An activity that can be one of a Multiattack's uses: it takes an action (dnd5e's default when none is stored) and isn't automation-only */
 export declare const usable: (activity: PlanActivity) => boolean;
 /** An activity a GM may pick for a plan (the editor; named with its item when its item has several): not "special", not automation-only */
@@ -165,8 +163,6 @@ export declare function itemActivities(item: PlanItem): PlanActivity[];
 export declare function bindPlan(plan: MultiattackPlan, items: PlanItem[], spell?: PlanSources["spell"]): MultiattackPlan;
 /** Every reference in a plan */
 export declare function planRefs(plan: MultiattackPlan): PlanRef[];
-/** The plan with every reference changed by `change` (duplicates in a list dropped) */
-export declare function mapRefs(plan: MultiattackPlan, change: (ref: PlanRef) => PlanRef): MultiattackPlan;
 export declare function resolvePlan(parsed: ParsedPlan, sources: PlanSources): MultiattackPlan;
 export interface PlanFit {
     /** The option all the uses fit */

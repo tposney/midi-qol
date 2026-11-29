@@ -9,9 +9,7 @@ export declare let dragDropTargeting: boolean;
 /** Retired: roll automation is always supported (how much is automated is the Table settings'). Kept, and true, for modules that still read it */
 export declare const enableWorkflow = true;
 export declare let forceHideRoll: boolean;
-export declare let itemRollButtons: boolean;
 export declare let midiSoundSettings: any;
-export declare let midiSoundSettingsBackup: any;
 export declare let nsaFlag: boolean;
 export declare let playerControlsInvisibleTokens: boolean;
 export declare let targetConfirmation: typeof defaultTargetConfirmationSettings;
@@ -39,7 +37,6 @@ export declare class ConfigSettings {
     addFakeDice: boolean;
     addWounded: number;
     addWoundedStyle: string;
-    activityNamePrefix: boolean;
     conditionEditorEnabled: boolean;
     rulesTextFill: boolean;
     rulesTextCompendium: string;
@@ -269,7 +266,6 @@ export declare function collectSettingData(): {
         addFakeDice: boolean;
         addWounded: number;
         addWoundedStyle: string;
-        activityNamePrefix: boolean;
         conditionEditorEnabled: boolean;
         rulesTextFill: boolean;
         rulesTextCompendium: string;
@@ -463,7 +459,6 @@ export declare function collectSettingData(): {
         };
     };
     midiSoundSettings: any;
-    itemRollButtons: boolean;
     autoRemoveTargets: string;
     coloredBorders: string;
     criticalDamage: string;
@@ -499,7 +494,6 @@ export declare function exportSettingsToJSON(): void;
 export declare function importSettingsFromJSON(json: any): Promise<void>;
 export declare let fetchSoundSettings: () => void;
 export declare let fetchParams: () => void;
-export declare function readySettingsSetup(): void;
 export declare const criticalDamageChoices: Record<string, string>;
 export declare const coloredBordersOptions: Record<string, string>;
 export declare const autoRemoveTargetsOptions: Record<string, string>;
