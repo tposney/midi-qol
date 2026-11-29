@@ -260,7 +260,7 @@ export class ConfigSettings {
     raging: "warn",
     invisAdvantage: "none",
     invisVision: false,
-    attackObjects: false,
+    attackObjects: true,
     maxDRValue: false,
     nearbyAllyRanged: 0,
     nearbyFoe: 0,

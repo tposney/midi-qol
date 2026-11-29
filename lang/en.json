@@ -1343,7 +1343,7 @@
   "midi-qol.Interactions.Search.found": "{name} finds {found}.",
   "midi-qol.Interactions.Search.missed": "{name} ({skill} {total}) misses: {missed}.",
   "midi-qol.AttackObjects.Name": "Any attack may target an object",
-  "midi-qol.AttackObjects.Hint": "An attack against your world target (a door, a chest) attacks the object: its AC, hit points, damage threshold and immunities. Off: only uses whose target includes objects.",
+  "midi-qol.AttackObjects.Hint": "An attack (weapon or spell) against your world target (a door, a chest) attacks the object: its AC, hit points, damage threshold and immunities. Off: only uses whose target includes objects. Objects are impervious unless given an AC and hit points.",
   "midi-qol.Objects.door": "Door",
   "midi-qol.Objects.object": "Object",
   "midi-qol.Objects.actorName": "Midi-QOL: object stand-in",

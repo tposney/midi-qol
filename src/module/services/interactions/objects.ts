@@ -87,11 +87,12 @@ export function parseModification(text: string): Record<string, number> {
   return out;
 }
 
-/** Whether a use may target objects: its target affects objects, or (the optional rule) it is an attack */
+/** Whether a use may target objects: its target affects objects, or it is an attack, weapon or spell (the rule, on by
+ * default: any attack may target an object; user, 2026-11-29) */
 export function useTargetsObjects(activity: { type?: string, target?: { affects?: { type?: string } } } | undefined): boolean {
   const type = activity?.target?.affects?.type;
   if (type && ["object", "creatureOrObject", "any"].includes(type)) return true;
-  return !!configSettings.optionalRules.attackObjects && activity?.type === "attack";
+  return configSettings.optionalRules.attackObjects !== false && activity?.type === "attack";
 }
 
 export const isObjectStandIn = (token: unknown): boolean =>
