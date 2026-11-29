@@ -8,7 +8,7 @@ import { _closePlayerRollDialogs, playerWaitHandlers, rollDialogsFor } from "./l
 import { DialogCountdown, dialogCountdownOptions } from "./lib/dialogCountdown.js";
 import { withWorkflowOptionsCodec } from "./lib/workflowOptionsCodec.js";
 import { i18n, log, warn, getCanvas, error, debugEnabled, debug, GameSystemConfig, MODULE_ID } from "../midi-qol.js";
-import { BONUS_REQUEST, REACTIONS_GROUP_REQUEST, CONCENTRATION_REQUEST, damageActiveHas, damageChangeHas, DEFENCE_REQUEST, REACTIONS_REQUEST, calculateDamageAmounts, hpChangeFromDetail, getToken, getTokenDocument, gmOverTimeEffect, fromActorUuid, promptReactions, hasUsedAction, hasUsedBonusAction, removeActionUsed, removeBonusActionUsed, removeReactionUsed, ReactionItemReference, isEffectExpired, expireEffects, deleteAppliedEffects, getAppliedEffects, CERemoveEffect, CEAddEffectWith, getActor, completeItemUse, completeActivityUse, localActivityOverTimeEffect, validTargetTokens, hasUsedAnyReaction, getVitalityItem, MidiOptions, tokenSourceCenter, toggleStatus, withDeprecatedDamageFields, speakerFor } from "./utils.js";
+import { BONUS_REQUEST, REACTIONS_GROUP_REQUEST, CONCENTRATION_REQUEST, damageActiveHas, damageChangeHas, DEFENCE_REQUEST, REACTIONS_REQUEST, calculateDamageAmounts, hpChangeFromDetail, gmOverTimeEffect, fromActorUuid, promptReactions, hasUsedAction, hasUsedBonusAction, removeActionUsed, removeBonusActionUsed, removeReactionUsed, ReactionItemReference, isEffectExpired, expireEffects, deleteAppliedEffects, getAppliedEffects, CERemoveEffect, CEAddEffectWith, getActor, completeItemUse, completeActivityUse, localActivityOverTimeEffect, validTargetTokens, hasUsedAnyReaction, getVitalityItem, MidiOptions, tokenSourceCenter, toggleStatus, withDeprecatedDamageFields, speakerFor } from "./utils.js";
 import { askRollInline, registerRequestHandler, type IncomingRequest } from "./lib/requests.js";
 import { promptFailedSave } from "./lib/failedSaveResponse.js";
 import { promptReactionGroup } from "./lib/reactionGroup.js";
@@ -819,54 +819,7 @@ export async function rollAbility(data: {
     /** Already picked in the hub's inbox (an action save): rolled with that mode, as the dialog's button */
     inboxMode?: "normal" | "advantage" | "disadvantage";
   };
-  // Legacy fields from pre-13.0.44 callers
-  request?: string;
-  targetUuid?: string;
-  ability?: string;
-  skill?: string;
-  tool?: string;
-  options?: any;
-  advantage?: boolean;
-  disadvantage?: boolean;
-  isMagicSave?: boolean;
-  isConcentrationCheck?: boolean;
-  rollDC?: number;
-  saveItemUuid?: string;
-  workflowOptions?: object;
-  workflowId?: string;
-  rollMode?: string;
 }, request?: IncomingRequest) {
-  // Backward compatibility: migrate pre-13.0.44 flat argument format to new structure
-  if (!data.saveDetails && data.targetUuid) {
-    foundry.utils.logCompatibilityWarning(
-      "midi-qol | rollAbility called with legacy flat argument format. Use { saveDetails, displayOptions } instead.",
-      { since: "midi-qol 13.0.44", until: "midi-qol 13.1.0" }
-    );
-    data.saveDetails = {
-      actorUuid: data.targetUuid,
-      rollType: data.request ?? "save",
-      rollAbilities: data.ability ? [data.ability] : [],
-      rollSkills: data.skill ? [data.skill] : [],
-      rollTools: data.tool ? [data.tool] : [],
-      advantage: data.advantage,
-      disadvantage: data.disadvantage,
-      isMagicSave: data.isMagicSave ?? false,
-      isConcentrationCheck: data.isConcentrationCheck,
-      isFriendly: false,
-      rollDC: data.rollDC ?? 0,
-      saveItemUuid: data.saveItemUuid ?? "",
-      workflowOptions: data.workflowOptions ?? {},
-      workflowId: data.workflowId ?? "",
-      itemCardUuid: "",
-      itemId: data.options?.itemId ?? "",
-      modifierTracker: undefined,
-    };
-    data.displayOptions = {
-      fastForward: data.options?.fastForward,
-      chatMessage: data.options?.chatMessage ?? data.options?.create,
-      rollMode: data.options?.rollMode ?? data.rollMode,
-    };
-  }
   const sd = data.saveDetails;
   const disp = data.displayOptions;
 

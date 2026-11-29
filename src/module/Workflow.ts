@@ -1472,27 +1472,6 @@ export class Workflow {
     if (this.damageRules) this.#persisted.setScalar("damageRules", undefined, storeDamageRules);
   }
 
-  /**
-   * @deprecated Use workflow.attackRollModifierTracker.critical.isForced instead
-   */
-  get critFlagSet(): boolean {
-    foundry.utils.logCompatibilityWarning(
-      "midi-qol | workflow.critFlagSet is deprecated. Use workflow.attackRollModifierTracker.critical.isForced instead.",
-      { since: "13.0.40", until: "14", once: true }
-    );
-    return this.attackRollModifierTracker.critical.isForced;
-  }
-
-  /**
-   * @deprecated Use workflow.attackRollModifierTracker.critical.isSuppressed instead
-   */
-  get noCritFlagSet(): boolean {
-    foundry.utils.logCompatibilityWarning(
-      "midi-qol | workflow.noCritFlagSet is deprecated. Use workflow.attackRollModifierTracker.critical.isSuppressed instead.",
-      { since: "13.0.40", until: "14", once: true }
-    );
-    return this.attackRollModifierTracker.critical.isSuppressed;
-  }
 
   /*
    * Worked out from the stored rolls, so a rebuilt workflow has them and an edit to a roll shows. Assigning one sets it
@@ -2110,12 +2089,7 @@ export class Workflow {
     this.hitTargetsEC = new Set();
   }
 
-  get saveRolls() {
-    foundry.utils.logCompatibilityWarning("Workflow.saveRolls is deprecated without replacement. Use workflow.tokenSaves instead", { since: "midi-qol 13.0.42", until: "mid-qol 13.1.0" });
-    if (this.tokenSaves)
-      return Object.values(this.tokenSaves);
-    return [];
-  }
+
 
   ammunition: Item.Implementation | undefined;
   /** An activity carried by the loaded ammunition. Independent of otherActivity — both can run. */
@@ -9134,7 +9108,6 @@ export class DamageOnlyWorkflow extends Workflow {
     roll: Roll,
     options: {
       flavor: string,
-      itemCardId: string,
       itemCardUuid: string,
       damageList: DamageListEntry[],
       /** The damage is the workflow's other damage */
@@ -9222,17 +9195,8 @@ export class DamageOnlyWorkflow extends Workflow {
     // Since this could to be the same item don't roll the on use macro, since this could loop forever
     if (this.item) foundry.utils.setProperty(this.item, midiFlag(`onUseMacroName`), null);
     this.stateTransitionCount = 0;
-    if (options.itemCardId)
-      foundry.utils.logCompatibilityWarning(
-        "midi-qol | DamageOnlyWorkflow: itemCardId is deprecated, use itemCardUuid instead",
-        { since: "midi-qol 12.4.32", until: "midi-qol 12.5.0" }
-      );
 
     if (options.itemCardUuid) this.itemCardUuid = options.itemCardUuid;
-    else {
-      const message = game.messages?.get(options.itemCardId);
-      if (message) this.itemCardUuid = message?.uuid;
-    }
     // On another workflow's card it has no card of its own: an id of its own tags the rolls it adds there (addedBy)
     if (this.itemCardUuid && this.itemCardUuid !== "new") this.id = foundry.utils.randomID();
     // Undo is kept by workflow id: one on its own card saves it once the card exists (WorkflowState_Start)

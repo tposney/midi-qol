@@ -1013,10 +1013,6 @@ declare global {
     readonly currentConfigSettings: typeof configSettings;
     readonly midiSoundSettings: Record<string, any>;
     readonly updatesCache: typeof utils.updatesCache;
-    /** Deprecated (13.0.50): MidiQOL.apps.ConfigPanel, .TargetConfirmationDialog, .TroubleShooter */
-    ConfigPanel: typeof ConfigPanel;
-    TargetConfirmationDialog: typeof TargetConfirmationDialog;
-    TroubleShooter: typeof TroubleShooter;
   }
   interface CONFIG {
     // Temp, until we use dnd5e-types

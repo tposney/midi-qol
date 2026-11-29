@@ -928,11 +928,6 @@ export function isActivityType(activity: Activity | null | undefined, type: stri
   return typeof activity.isLike === "function" ? activity.isLike(type) : activity.type === type;
 }
 
-export let getSaveMultiplierForItem = (item?: Item.Implementation | null, itemDamageType?: string) => {
-  console.warn("getSaveMultiplierForItem is deprecated, use getSaveMultiplierForActivity instead");
-  return itemSaveMultiplier(item);
-};
-
 // With no activity to ask: cantrips none (half with Potent Cantrip), anything else the default
 function itemSaveMultiplier(item?: Item.Implementation | null): number {
   if (!item) return 1;
@@ -1978,9 +1973,9 @@ export function getEffectStackCount(effect: ActiveEffect.Implementation | undefi
  * Parse raw overtime spec string into typed OvertimeDetails
  */
 const OVERTIME_KEYS = new Set(["actionSave", "allowIncapacitated", "applyCondition", "autoRollAttack", "autoRollDamage",
-  "chatFlavor", "condition", "damageBeforeSave", "damageRoll", "damageType", "failCount", "failRemove", "fastForwardAttack",
+  "chatFlavor", "condition", "damageBeforeSave", "damageRoll", "damageType", "failCount", "fastForwardAttack",
   "fastForwardDamage", "itemName", "killAnim", "label", "macro", "name", "removeCondition", "rollMode", "rollType",
-  "saveAbility", "saveCount", "saveDamage", "saveDC", "saveMagic", "saveRemove", "turn"]);
+  "saveAbility", "saveCount", "saveDamage", "saveDC", "saveMagic", "turn"]);
 const warnedOvertimeSpecs = new Set<string>();
 
 /**
@@ -2075,29 +2070,9 @@ export function parseOvertimeDetails(specString: string, rollData: Record<string
   if (raw.saveCount !== undefined) {
     saveCount = parseCountAction(raw.saveCount, "remove");
   }
-  // Handle saveRemove parameter (deprecated — use saveCount instead)
-  else if (raw.saveRemove !== undefined) {
-    foundry.utils.logCompatibilityWarning(`midi-qol | parseOvertimeDetails | saveRemove is deprecated, use saveCount instead (saveRemove=${raw.saveRemove})`,
-      { since: "midi-qol 13.0.43", until: "midi-qol 13.1.0" });
-    if (raw.saveRemove === "true" || raw.saveRemove === "1") {
-      saveCount = { count: 1, mode: "remove", consecutive: false };
-    } else if (raw.saveRemove === "false" || raw.saveRemove === "0") {
-      // saveRemove=false means don't remove on save - use "permanent" mode with count 0
-      saveCount = { count: 0, mode: "permanent", consecutive: false };
-    } else {
-      // Otherwise parse as count action (e.g., "2", "3:-", etc.)
-      saveCount = parseCountAction(raw.saveRemove, "remove");
-    }
-  }
   // Handle failCount parameter
   if (raw.failCount !== undefined) {
     failCount = parseCountAction(raw.failCount, "permanent");
-  }
-  // Handle failRemove parameter (deprecated — use failCount instead)
-  else if (raw.failRemove !== undefined) {
-    foundry.utils.logCompatibilityWarning(`midi-qol | parseOvertimeDetails | failRemove is deprecated, use failCount instead (failRemove=${raw.failRemove})`,
-      { since: "midi-qol 13.0.43", until: "midi-qol 13.1.0" });
-    failCount = parseCountAction(raw.failRemove, "permanent");
   }
 
   // Default: if neither saveCount nor failCount is specified and there's a valid saveDC,
@@ -8038,11 +8013,6 @@ export function getAoETargetType(activity: Activity): string {
   return AoETargetType;
 }
 
-export function hasAutoPlaceTemplate(item: Item.Implementation): boolean {
-  // @ts-expect-error no dnd5e-types
-  return item && item.hasAreaTarget && ["self", undefined].includes(item.system.range?.units) && ["radius", "squareRadius"].includes(item.system.target?.type);
-}
-
 export function activityHasAutoPlaceTemplate(activity: Activity) {
   return activity && ["self", undefined].includes(activity.range?.units) && ["radius", "squareRadius"].includes(activity.target?.template.type);
 }
@@ -8854,10 +8824,6 @@ export function setRangedTargets(tokenToUse: Token.Implementation, targetDetails
   const maxTargets = targetDetails.affects?.count;
   // TODO (Michael): HERE! RIGHT HERE!
   let ignoreToken = (targetDetails.affects.special ?? "").split(";").some(spec => ["-self"].includes(spec)) ? tokenToUse : null;
-  if ((targetDetails.affects.special ?? "").split(";").some(spec => "self" === spec)) {
-    foundry.utils.logCompatibilityWarning("midi-qol | target specials includes 'self'. Use '-self' to exclude the caster",
-      { since: "midi-qol 13.0.19", until: "13.1.0" });
-  }
   if (canvas.tokens?.placeables && canvas.grid) {
     const canvasTokens = canvas.tokens?.placeables;
     if (canvasTokens) for (let target of canvasTokens) {

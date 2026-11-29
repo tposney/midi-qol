@@ -535,6 +535,8 @@ export const midiLoadApi = {
     ChatMessageMidi,
     DamageApplicationElementMidi
   },
+  /** Kept at the top level as well as in apps: users are told to open it as MidiQOL.TroubleShooter */
+  TroubleShooter,
   apps: {
     ActorOnUseMacrosConfig,
     ConditionEditor,
@@ -564,20 +566,6 @@ export const midiLoadApi = {
 globalThis.MidiQOL ??= {};
 Object.assign(globalThis.MidiQOL, midiLoadApi);
 
-// Deprecated top-level app class accessors — use MidiQOL.apps.X instead
-for (const appName of ["ConfigPanel", "TargetConfirmationDialog", "TroubleShooter"] as const) {
-  Object.defineProperty(globalThis.MidiQOL, appName, {
-    get() {
-      foundry.utils.logCompatibilityWarning(
-        `MidiQOL.${appName} is deprecated. Use MidiQOL.apps.${appName} instead.`,
-        { since: "midi-qol 13.0.50", until: "midi-qol 13.1.0" }
-      );
-      return globalThis.MidiQOL.apps[appName];
-    },
-    configurable: true,
-    enumerable: true,
-  });
-}
 
 function setupActivities() {
   // @ts-expect-error it'll get populated don't worry
@@ -1522,39 +1510,15 @@ export function testfunc(...args: any[]) {
   console.warn("MidiQOL testfunc called ", ...args)
 }
 
-export async function moveToken(tokenRef: TokenOrDocument | string, newCenter: { x: number, y: number, elevation?: number, level?: string }, options?: MoveTokenOptions | boolean, legacyOptions?: MoveTokenOptions) {
-  // Backward compatibility: moveToken(token, center, animate: boolean, options?)
-  let resolvedOptions: MoveTokenOptions | undefined;
-  if (typeof options === "boolean") {
-    foundry.utils.logCompatibilityWarning("MidiQOL.moveToken: passing 'animate' as a boolean third argument is deprecated. Use options: { animate: false } or { teleport: true } instead.", { since: "13.0.56", until: "14.0.0" });
-    resolvedOptions = { ...legacyOptions, teleport: !options ? true : (legacyOptions?.teleport ?? false) };
-  } else {
-    resolvedOptions = options;
-  }
+export async function moveToken(tokenRef: TokenOrDocument | string, newCenter: { x: number, y: number, elevation?: number, level?: string }, options?: MoveTokenOptions) {
   const tokenUuid = tokenFor(tokenRef)?.uuid;
-  if (tokenUuid) return unTimedExecuteAsGM("moveToken", { tokenUuid, newCenter, options: resolvedOptions });
+  if (tokenUuid) return unTimedExecuteAsGM("moveToken", { tokenUuid, newCenter, options });
 }
 
-export async function moveTokenAwayFromPoint(targetRef: TokenOrDocument | string, distance: number, point: { x: number, y: number }, options?: MoveTokenOptions | boolean, legacyCheckCollision?: boolean, legacyOptions?: MoveTokenOptions) {
-  // Backward compatibility: moveTokenAwayFromPoint(target, distance, point, animate: boolean, checkCollision: boolean, options?)
-  let resolvedOptions: MoveTokenOptions | undefined;
-  if (typeof options === "boolean") {
-    foundry.utils.logCompatibilityWarning("MidiQOL.moveTokenAwayFromPoint: passing 'animate' and 'checkCollision' as positional arguments is deprecated. Use options: { animate, ignoreWalls, ignoreTokens } instead.", { since: "13.0.56", until: "14.0.0" });
-    const animate = options;
-    const checkCollision = legacyCheckCollision ?? false;
-    resolvedOptions = {
-      ...legacyOptions,
-      animate: legacyOptions?.animate ?? animate,
-      teleport: !animate ? true : (legacyOptions?.teleport ?? false),
-      ignoreWalls: legacyOptions?.ignoreWalls ?? !checkCollision,
-      ignoreTokens: legacyOptions?.ignoreTokens ?? !checkCollision,
-    };
-  } else {
-    resolvedOptions = options;
-  }
+export async function moveTokenAwayFromPoint(targetRef: TokenOrDocument | string, distance: number, point: { x: number, y: number }, options?: MoveTokenOptions) {
   const targetUuid = tokenFor(targetRef)?.uuid;
   if (point && targetUuid && distance)
-    return unTimedExecuteAsGM("moveTokenAwayFromPoint", { targetUuid, distance, point, options: resolvedOptions })
+    return unTimedExecuteAsGM("moveTokenAwayFromPoint", { targetUuid, distance, point, options })
 }
 
 export async function teleportToken(tokenRef: TokenOrDocument | string, destination: TeleportTokenDestination) {

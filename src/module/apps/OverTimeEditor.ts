@@ -170,36 +170,12 @@ export class OverTimeEditor extends HandlebarsApplicationMixin(ApplicationV2) {
       data.saveCountMode = parsed.mode;
       data.saveCountConsecutive = parsed.consecutive;
       data.saveCountEffectSpec = parsed.effectSpec;
-    } else if (raw.saveRemove !== undefined) {
-      foundry.utils.logCompatibilityWarning(`midi-qol | OverTimeEditor | saveRemove is deprecated, use saveCount instead (saveRemove=${raw.saveRemove})`,
-        { since: "midi-qol 13.0.43", until: "midi-qol 13.1.0" });
-      if (raw.saveRemove === "true" || raw.saveRemove === "1") {
-        data.saveCountEnabled = true;
-        data.saveCountNum = 1;
-        data.saveCountMode = "remove";
-      } else if (raw.saveRemove !== "false" && raw.saveRemove !== "0") {
-        data.saveCountEnabled = true;
-        const parsed = this.parseCountFields(raw.saveRemove);
-        data.saveCountNum = parsed.count;
-        data.saveCountMode = parsed.mode;
-        data.saveCountConsecutive = parsed.consecutive;
-        data.saveCountEffectSpec = parsed.effectSpec;
-      }
     }
 
     // Parse fail count
     if (raw.failCount !== undefined) {
       data.failCountEnabled = true;
       const parsed = this.parseCountFields(raw.failCount);
-      data.failCountNum = parsed.count;
-      data.failCountMode = parsed.mode;
-      data.failCountConsecutive = parsed.consecutive;
-      data.failCountEffectSpec = parsed.effectSpec;
-    } else if (raw.failRemove !== undefined) {
-      foundry.utils.logCompatibilityWarning(`midi-qol | OverTimeEditor | failRemove is deprecated, use failCount instead (failRemove=${raw.failRemove})`,
-        { since: "midi-qol 13.0.43", until: "midi-qol 13.1.0" });
-      data.failCountEnabled = true;
-      const parsed = this.parseCountFields(raw.failRemove);
       data.failCountNum = parsed.count;
       data.failCountMode = parsed.mode;
       data.failCountConsecutive = parsed.consecutive;
