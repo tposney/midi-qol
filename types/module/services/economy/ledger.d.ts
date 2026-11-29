@@ -42,7 +42,6 @@ export declare function actionFlag(actor: Actor.Implementation, name: string): u
 export declare function isTracked(ref: ActorRef, kindId: BudgetKindId): boolean;
 /** The kind whose window `effect` is, if it is one */
 export declare function windowKind(effect: ActiveEffect.Implementation): BudgetKindId | undefined;
-/** A kind's budget for an actor (or a token's actor) */
 export declare function budget(ref: ActorRef, kindId: BudgetKindId): BudgetState;
 /** The ledger for an actor or token: each budget kind's state (MidiQOL.economy.ledger) */
 export declare function ledger(ref: ActorRef): Record<CoreBudgetKindId, BudgetState> & Record<string, BudgetState>;

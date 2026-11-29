@@ -32,5 +32,7 @@ export type * from "../services/interactions/registry.js";
 export type * from "../services/interactions/objectSurface.js";
 export type { SearchCandidate, SearchablesContributor } from "../services/interactions/search.js";
 export type { ConfigPart } from "../services/interactions/configSection.js";
-export type { Workflow } from "../Workflow.js";
+export type { Workflow, UseHold } from "../Workflow.js";
+export type { CardMidi, CardState, CardRecord, CardRecords, RecordSet, RecordFacts } from "../lib/cardState.js";
+export type { MidiCardSection } from "../ChatClasses/UsageCardMessage.js";
 export { MIDI_API_VERSION } from "./contract.js";

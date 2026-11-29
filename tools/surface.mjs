@@ -82,17 +82,66 @@ for (const text of Object.values(sources).map(stripComments)) {
 
 const sorted = s => [...s].sort((a, b) => a.localeCompare(b));
 // midi's declared ConfigSettings keys (M4a, lib/settingsTable.ts)
+// A usage card's midi data (system.midi): its schema's fields (ChatClasses/UsageCardMessage.ts, lib/cardState.ts).
+// Each object block's top-level keys, a spread `...Object.fromEntries([...names].map(...))` giving its string names.
+function blockKeys(text, open) {
+  const keys = [];
+  let depth = 0;
+  for (let i = open; i < text.length; i++) {
+    const c = text[i];
+    if ("{[(".includes(c)) depth++;
+    else if ("}])".includes(c)) { depth--; if (depth === 0) break; }
+    else if (c === '"' || c === "'" || c === "`") { const q = c; i++; while (i < text.length && text[i] !== q) { if (text[i] === "\\") i++; i++; } }
+    else if (depth === 1 && /[A-Za-z_$]/.test(c) && !/[\w$.]/.test(text[i - 1] ?? "")) {
+      const m = /^([A-Za-z_$][\w$]*)\s*:/.exec(text.slice(i));
+      if (m) keys.push(m[1]);
+      else if (text.startsWith("Object.fromEntries([", i - 0) ) {}
+      i += (m?.[1].length ?? 1) - 1;
+    }
+  }
+  return keys;
+}
+const blockAfter = (text, marker) => { const at = text.indexOf(marker); return at < 0 ? -1 : text.indexOf("{", at + marker.length - 1); };
+const spreadNames = (text, open) => {
+  // `...Object.fromEntries(["a", "b"]...` inside the block, at its top level
+  const end = (() => { let d = 0; for (let i = open; i < text.length; i++) { if ("{[(".includes(text[i])) d++; else if ("}])".includes(text[i]) && --d === 0) return i; } return text.length; })();
+  return [...text.slice(open, end).matchAll(/\.\.\.Object\.fromEntries\(\[([^\]]*)\]/g)].flatMap(m => [...m[1].matchAll(/"([A-Za-z]+)"/g)].map(n => n[1]));
+};
+const usage = stripComments(sources[path.join("module", "ChatClasses", "UsageCardMessage.ts")] ?? "");
+const cardStateText = stripComments(sources[path.join("module", "lib", "cardState.ts")] ?? "");
+const card = new Set();
+{
+  const midiAt = blockAfter(usage, "midi: new SchemaField({");
+  if (midiAt >= 0) for (const key of [...blockKeys(usage, midiAt), ...spreadNames(usage, midiAt)]) card.add(`system.midi.${key}`);
+  const progressAt = blockAfter(usage, "progress: new SchemaField({");
+  if (progressAt >= 0) for (const key of blockKeys(usage, progressAt)) card.add(`system.midi.progress.${key}`);
+  const sectionNames = /SECTION_NAMES = \[([^\]]*)\]/.exec(usage)?.[1] ?? "";
+  for (const m of sectionNames.matchAll(/"([A-Za-z]+)"/g)) card.add(`system.midi.sections.${m[1]}`);
+  for (const key of ["state", "records"]) card.add(`system.midi.${key}`);
+  const stateAt = blockAfter(cardStateText, "state: new SchemaField({");
+  if (stateAt >= 0) for (const key of blockKeys(cardStateText, stateAt)) card.add(`system.midi.state.${key}`);
+  const recordAt = blockAfter(cardStateText, "records: new TypedObjectField(new TypedObjectField(new SchemaField({");
+  if (recordAt >= 0) for (const key of [...blockKeys(cardStateText, recordAt), ...spreadNames(cardStateText, recordAt)]) card.add(`system.midi.records.<scene>.<token>.${key}`);
+  const setsAt = blockAfter(cardStateText, "export const RECORD_SETS = {");
+  if (setsAt >= 0) for (const key of blockKeys(cardStateText, setsAt)) card.add(`system.midi.records.<scene>.<token>.${key}`);
+  card.delete("system.midi.midi");
+  // Every state key the workflow stores must be a field of the card's schema, or the card drops it (M29's redirections did)
+  const stored = /export const STATE_KEYS = \[([\s\S]*?)\] as const/.exec(cardStateText)?.[1] ?? "";
+  const missing = [...stored.matchAll(/"([A-Za-z]+)"/g)].map(m => m[1]).filter(key => !card.has(`system.midi.state.${key}`));
+  if (missing.length) { console.error(`lib/cardState.ts: STATE_KEYS not in the card's schema (cardStateSchema state): ${missing.join(", ")}`); process.exit(1); }
+}
+
 const configKeys = new Set();
 for (const m of (sources[path.join("module", "lib", "settingsTable.ts")] ?? "").matchAll(/^  "([\w.]+)": \{ group/gm)) configKeys.add(m[1]);
 const surface = { apiVersion, api: sorted(api), hooks: sorted(hooks), settings: sorted(settings), configSettings: sorted(configKeys), services: sorted(services),
-  steps: sorted(steps), flows: sorted(flows), entryEvents: sorted(entryEvents), entryActions: sorted(entryActions), tags: sorted(tags), flags: sorted(flags) };
+  steps: sorted(steps), flows: sorted(flows), entryEvents: sorted(entryEvents), entryActions: sorted(entryActions), tags: sorted(tags), flags: sorted(flags), card: sorted(card) };
 const json = JSON.stringify(surface, null, 2) + "\n";
 
 if (process.argv.includes("--check")) {
   const current = fs.existsSync(outFile) ? fs.readFileSync(outFile, "utf8") : "";
   if (current === json) { console.log("docs/surface.json is up to date"); process.exit(0); }
   const old = current ? JSON.parse(current) : {};
-  for (const k of ["api", "hooks", "settings", "configSettings", "services", "steps", "flows", "entryEvents", "entryActions", "tags", "flags"]) {
+  for (const k of ["api", "hooks", "settings", "configSettings", "services", "steps", "flows", "entryEvents", "entryActions", "tags", "flags", "card"]) {
     const before = new Set(old[k] ?? []), after = new Set(surface[k]);
     const added = [...after].filter(x => !before.has(x)), removed = [...before].filter(x => !after.has(x));
     if (added.length || removed.length) console.log(`${k}: +${added.join(", +") || "-"}  -${removed.join(", -") || "-"}`);
@@ -104,4 +153,4 @@ if (process.argv.includes("--check")) {
 fs.mkdirSync(path.dirname(outFile), { recursive: true });
 fs.writeFileSync(outFile, json);
 console.log(`docs/surface.json: ${surface.api.length} exports, ${surface.hooks.length} hooks, ${surface.settings.length} settings, ${surface.configSettings.length} config settings, ${surface.services.length} services, `
-  + `${surface.steps.length} steps, ${surface.flows.length} flows, ${surface.entryEvents.length} entry events, ${surface.entryActions.length} entry actions, ${surface.tags.length} tags, ${surface.flags.length} flag keys`);
+  + `${surface.steps.length} steps, ${surface.flows.length} flows, ${surface.entryEvents.length} entry events, ${surface.entryActions.length} entry actions, ${surface.tags.length} tags, ${surface.flags.length} flag keys, ${surface.card.length} card fields`);

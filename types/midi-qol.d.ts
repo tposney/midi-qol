@@ -2,7 +2,6 @@ import { diceControlHTML, wireDicePickers } from "./module/lib/dicePicker.js";
 import { diceChoices, pickDice, rerollChosen, rerollDice, suggestLowChoices } from "./module/services/diceReroll/service.js";
 import { isEphemeralToken, tokenFor, tokenOf } from "./module/lib/tokenResolver.js";
 import { addConfigPart, compactRow, statusLine } from "./module/services/interactions/configSection.js";
-import "./module/services/multiattack/official.js";
 import { offerRelease, readierOf, whoMatches } from "./module/lib/deferredTriggers.js";
 import { TurnHudConfig as PlayerSettingsView } from "./module/apps/TurnHudConfig.js";
 import { EntryEditor, EntrySheet } from "./module/apps/EntryEditor.js";
@@ -707,6 +706,13 @@ export declare const midiLoadApi: {
     };
     /** Kept at the top level as well as in apps: users are told to open it as MidiQOL.TroubleShooter */
     TroubleShooter: typeof TroubleShooter;
+    /** A usage card's midi data: MidiQOL.cards.data(message), .records, .tokens(message, "hit"), .rolls */
+    cards: {
+        data: typeof import("./module/lib/cardState.js").cardMidi;
+        records: (message: ChatMessage.Implementation | null | undefined) => import("./module/lib/cardState.js").CardRecord[];
+        tokens: (message: ChatMessage.Implementation | null | undefined, set: import("./module/lib/cardState.js").RecordSet) => string[];
+        rolls: (message: ChatMessage.Implementation | null | undefined, types: string | readonly string[]) => Roll[];
+    };
     apps: {
         ActorOnUseMacrosConfig: typeof ActorOnUseMacrosConfig;
         ConditionEditor: typeof ConditionEditor;

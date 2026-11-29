@@ -108,7 +108,7 @@ import { useAs } from "./module/activities/use.js";
 import { confirmTargets, setupTargets } from "./module/activities/useTargets.js";
 import { attachRegionActivityBehavior } from "./module/activities/regions.js";
 import { planTeleport } from "./module/activities/teleport.js";
-import { cardDamageRolls } from "./module/lib/cardState.js";
+import { cardDamageRolls, cardsApi } from "./module/lib/cardState.js";
 import { installFormulaAndPlacement } from "./module/rolls/formula.js";
 import { installAttackRolls } from "./module/rolls/attack.js";
 import { installDamageRolls } from "./module/rolls/damage.js";
@@ -536,6 +536,8 @@ export const midiLoadApi = {
   },
   /** Kept at the top level as well as in apps: users are told to open it as MidiQOL.TroubleShooter */
   TroubleShooter,
+  /** A usage card's midi data: MidiQOL.cards.data(message), .records, .tokens(message, "hit"), .rolls */
+  cards: cardsApi,
   apps: {
     ActorOnUseMacrosConfig,
     ConditionEditor,

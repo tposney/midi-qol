@@ -1,4 +1,5 @@
 import type { MidiCardSection } from "../ChatClasses/UsageCardMessage.js";
+import type { UseHold } from "../Workflow.js";
 /**
  * The workflow's state on its usage card: `system.midi.state` (scalars) and `system.midi.records` (one record per
  * token, keyed by scene id then token id, as a duplicated scene keeps its token ids; a token set is the records with its
@@ -474,6 +475,13 @@ export declare function cardStateSchema(): {
             initial: undefined;
         }>, import("fvtt-types/src/utils/index.mjs").AnyMutableObject[], import("fvtt-types/src/utils/index.mjs").AnyMutableObject, import("fvtt-types/src/utils/index.mjs").AnyMutableObject[]>;
         readonly choices: import("fvtt-types/src/foundry/common/data/fields.mjs").ArrayField<import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField<import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.AssignmentType<import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.DefaultOptions>, import("fvtt-types/src/utils/index.mjs").AnyMutableObject, import("fvtt-types/src/utils/index.mjs").AnyMutableObject>, {
+            required: boolean;
+            initial: undefined;
+        }, import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.AssignmentType<import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.DefaultOptions>, import("fvtt-types/src/utils/index.mjs").AnyMutableObject, import("fvtt-types/src/foundry/common/data/fields.mjs").ArrayField.AssignmentType<import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.AssignmentType<import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.DefaultOptions>, {
+            required: boolean;
+            initial: undefined;
+        }>, import("fvtt-types/src/utils/index.mjs").AnyMutableObject[], import("fvtt-types/src/utils/index.mjs").AnyMutableObject, import("fvtt-types/src/utils/index.mjs").AnyMutableObject[]>;
+        readonly redirections: import("fvtt-types/src/foundry/common/data/fields.mjs").ArrayField<import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField<import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.AssignmentType<import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.DefaultOptions>, import("fvtt-types/src/utils/index.mjs").AnyMutableObject, import("fvtt-types/src/utils/index.mjs").AnyMutableObject>, {
             required: boolean;
             initial: undefined;
         }, import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.AssignmentType<import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.DefaultOptions>, import("fvtt-types/src/utils/index.mjs").AnyMutableObject, import("fvtt-types/src/foundry/common/data/fields.mjs").ArrayField.AssignmentType<import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.AssignmentType<import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.DefaultOptions>, {
@@ -991,6 +999,13 @@ export declare function cardStateSchema(): {
             required: boolean;
             initial: undefined;
         }>, import("fvtt-types/src/utils/index.mjs").AnyMutableObject[], import("fvtt-types/src/utils/index.mjs").AnyMutableObject, import("fvtt-types/src/utils/index.mjs").AnyMutableObject[]>;
+        readonly redirections: import("fvtt-types/src/foundry/common/data/fields.mjs").ArrayField<import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField<import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.AssignmentType<import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.DefaultOptions>, import("fvtt-types/src/utils/index.mjs").AnyMutableObject, import("fvtt-types/src/utils/index.mjs").AnyMutableObject>, {
+            required: boolean;
+            initial: undefined;
+        }, import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.AssignmentType<import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.DefaultOptions>, import("fvtt-types/src/utils/index.mjs").AnyMutableObject, import("fvtt-types/src/foundry/common/data/fields.mjs").ArrayField.AssignmentType<import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.AssignmentType<import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.DefaultOptions>, {
+            required: boolean;
+            initial: undefined;
+        }>, import("fvtt-types/src/utils/index.mjs").AnyMutableObject[], import("fvtt-types/src/utils/index.mjs").AnyMutableObject, import("fvtt-types/src/utils/index.mjs").AnyMutableObject[]>;
         readonly hold: import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField<{
             readonly nullable: true;
             readonly required: boolean;
@@ -1502,6 +1517,13 @@ export declare function cardStateSchema(): {
             required: boolean;
             initial: undefined;
         }>, import("fvtt-types/src/utils/index.mjs").AnyMutableObject[], import("fvtt-types/src/utils/index.mjs").AnyMutableObject, import("fvtt-types/src/utils/index.mjs").AnyMutableObject[]>;
+        readonly redirections: import("fvtt-types/src/foundry/common/data/fields.mjs").ArrayField<import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField<import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.AssignmentType<import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.DefaultOptions>, import("fvtt-types/src/utils/index.mjs").AnyMutableObject, import("fvtt-types/src/utils/index.mjs").AnyMutableObject>, {
+            required: boolean;
+            initial: undefined;
+        }, import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.AssignmentType<import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.DefaultOptions>, import("fvtt-types/src/utils/index.mjs").AnyMutableObject, import("fvtt-types/src/foundry/common/data/fields.mjs").ArrayField.AssignmentType<import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.AssignmentType<import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.DefaultOptions>, {
+            required: boolean;
+            initial: undefined;
+        }>, import("fvtt-types/src/utils/index.mjs").AnyMutableObject[], import("fvtt-types/src/utils/index.mjs").AnyMutableObject, import("fvtt-types/src/utils/index.mjs").AnyMutableObject[]>;
         readonly hold: import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField<{
             readonly nullable: true;
             readonly required: boolean;
@@ -2007,6 +2029,13 @@ export declare function cardStateSchema(): {
             initial: undefined;
         }>, import("fvtt-types/src/utils/index.mjs").AnyMutableObject[], import("fvtt-types/src/utils/index.mjs").AnyMutableObject, import("fvtt-types/src/utils/index.mjs").AnyMutableObject[]>;
         readonly choices: import("fvtt-types/src/foundry/common/data/fields.mjs").ArrayField<import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField<import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.AssignmentType<import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.DefaultOptions>, import("fvtt-types/src/utils/index.mjs").AnyMutableObject, import("fvtt-types/src/utils/index.mjs").AnyMutableObject>, {
+            required: boolean;
+            initial: undefined;
+        }, import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.AssignmentType<import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.DefaultOptions>, import("fvtt-types/src/utils/index.mjs").AnyMutableObject, import("fvtt-types/src/foundry/common/data/fields.mjs").ArrayField.AssignmentType<import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.AssignmentType<import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.DefaultOptions>, {
+            required: boolean;
+            initial: undefined;
+        }>, import("fvtt-types/src/utils/index.mjs").AnyMutableObject[], import("fvtt-types/src/utils/index.mjs").AnyMutableObject, import("fvtt-types/src/utils/index.mjs").AnyMutableObject[]>;
+        readonly redirections: import("fvtt-types/src/foundry/common/data/fields.mjs").ArrayField<import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField<import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.AssignmentType<import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.DefaultOptions>, import("fvtt-types/src/utils/index.mjs").AnyMutableObject, import("fvtt-types/src/utils/index.mjs").AnyMutableObject>, {
             required: boolean;
             initial: undefined;
         }, import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.AssignmentType<import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.DefaultOptions>, import("fvtt-types/src/utils/index.mjs").AnyMutableObject, import("fvtt-types/src/foundry/common/data/fields.mjs").ArrayField.AssignmentType<import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.AssignmentType<import("fvtt-types/src/foundry/common/data/fields.mjs").ObjectField.DefaultOptions>, {
@@ -5455,9 +5484,58 @@ export declare function cardDamageRolls(card: ChatMessage.Implementation | null 
 export declare function attackRollOf(message: {
     rolls?: readonly Roll[];
 } | undefined): Roll | undefined;
-/** midi's data on a usage card (`system.midi`, UsageCardMessage's schema): the workflow's state and records (cardStateSchema) */
+/** A usage card's `system.midi.state` (cardStateSchema): the use's state a rebuilt workflow reads back */
+export interface CardState {
+    /** The workflow's class; a card without one is never rebuilt */
+    workflowClass?: string;
+    /** The flow and step the use is in */
+    flow?: string;
+    step?: string;
+    stepChanges?: object[];
+    stepMove?: object | null;
+    isCritical?: boolean;
+    isFumble?: boolean;
+    templateUuids?: string[];
+    workflowOptions?: Record<string, unknown>;
+    /** What a successful save does to each damage type, for the damage tray */
+    saveMults?: Record<string, unknown>;
+    /** The damage tray's matches were worked out (the records' otherDamage/ammunitionDamage say which tokens) */
+    otherDamageMatched?: boolean;
+    ammunitionDamageMatched?: boolean;
+    damageOnly?: boolean;
+    otherConsumed?: Record<string, unknown> | null;
+    otherDeclined?: boolean;
+    otherScaling?: number | null;
+    ammunitionData?: Record<string, unknown>;
+    inCombat?: boolean;
+    isTurn?: boolean;
+    deferredConcentration?: Record<string, unknown> | null;
+    useChanges?: string | null;
+    /** The use's damage messages by contribution key */
+    damageMessages?: {
+        key: string;
+        id: string;
+    }[];
+    tagSnapshots?: object[];
+    choices?: object[];
+    /** The use's redirections (lib/entries/redirection.ts): { from, to?, label, at } */
+    redirections?: object[];
+    /** Where the use is held (lib/holds.ts): absent when it isn't */
+    hold?: UseHold | null;
+    holdsReleased?: string[];
+    gmEdits?: object | null;
+    damageRules?: {
+        downgrade?: string[];
+        ignore?: Record<string, string[]>;
+    } | null;
+}
+/**
+ * midi's data on a usage card (`system.midi`, UsageCardMessage's schema): the workflow's state and records
+ * (cardStateSchema). Part of midi's public surface (docs/surface.json `card`, @midi-qol/types): read it from the card,
+ * or through MidiQOL.cards; write it only through the workflow.
+ */
 export type CardMidi = {
-    state?: Record<string, any>;
+    state?: CardState;
     records?: CardRecords;
     sections?: Record<string, MidiCardSection | null>;
     progress?: Record<string, boolean>;
@@ -5483,6 +5561,21 @@ export type CardMidi = {
 };
 /** A card's `system.midi`, empty for a message without it */
 export declare function cardMidi(message: ChatMessage.Implementation | null | undefined): CardMidi;
+/**
+ * Reading a usage card's midi data without knowing its layout (MidiQOL.cards):
+ *   MidiQOL.cards.tokens(message, "hit")     // the uuids of the tokens the use hit
+ *   MidiQOL.cards.data(message).state?.isCritical
+ */
+export declare const cardsApi: {
+    /** The card's `system.midi` (empty for a message that isn't a midi usage card) */
+    data: typeof cardMidi;
+    /** Every token's record on the card */
+    records: (message: ChatMessage.Implementation | null | undefined) => CardRecord[];
+    /** The uuids of the tokens in one of the card's sets: targets, hit, hitEC, saved, failedSave, superSaver... */
+    tokens: (message: ChatMessage.Implementation | null | undefined, set: RecordSet) => string[];
+    /** The card's rolls of a type (`options.midi-qol.rollType`: attack, defaultDamage, bonusDamage, otherDamage, utility, save) */
+    rolls: (message: ChatMessage.Implementation | null | undefined, types: string | readonly string[]) => Roll[];
+};
 /**
  * midi's per-target detail for the damage tray's calculation (options.midi), from the card's records and state; older
  * cards held it on dnd5e's `system.targets` entries.
