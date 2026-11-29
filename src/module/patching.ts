@@ -310,6 +310,13 @@ export function initPatching() {
   //@ts-expect-error
   CONFIG.Region.documentClass = MidiRegionDocument;
 
+  // Tiles and walls: dependents of each other or of anything else (a door's tile goes with its wall)
+  type DependentBase = Parameters<typeof MidiDependentDocumentMixin>[0];
+  class MidiTileDocument extends MidiDependentDocumentMixin(CONFIG.Tile.documentClass as unknown as DependentBase) { };
+  CONFIG.Tile.documentClass = MidiTileDocument as unknown as typeof CONFIG.Tile.documentClass;
+  class MidiWallDocument extends MidiDependentDocumentMixin(CONFIG.Wall.documentClass as unknown as DependentBase) { };
+  CONFIG.Wall.documentClass = MidiWallDocument as unknown as typeof CONFIG.Wall.documentClass;
+
   // ActiveEffect, Item, Actor already have dnd5e's DependentDocumentMixin in their class hierarchy
   // Just add MidiDependentDocumentMixin for our registry tracking
   //@ts-expect-error - Mixin pattern type inference

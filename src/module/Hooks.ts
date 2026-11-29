@@ -284,6 +284,14 @@ export let readyHooks = async () => {
     MidiDependentsRegistry.deleteDependents(deletedToken.uuid);
   });
 
+  // Tiles and walls
+  const deletePlaceableDependents = (uuid: string | null, options: object) => {
+    if (!preferredActiveGM()?.isSelf || (options as { undo?: boolean }).undo || !uuid) return;
+    MidiDependentsRegistry.deleteDependents(uuid);
+  };
+  Hooks.on("deleteTile", (tile, options) => deletePlaceableDependents(tile.uuid, options));
+  Hooks.on("deleteWall", (wall, options) => deletePlaceableDependents(wall.uuid, options));
+
   // Handle deletion of non-template Regions — cascade delete dependents via MidiDependentsRegistry.
   // Template-backed regions are handled by checkDeleteTemplate above (which also cascades under
   // the MeasuredTemplate UUID for v14 compat — see checkDeleteTemplate).
