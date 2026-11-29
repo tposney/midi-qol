@@ -9,6 +9,7 @@ import { economyPolicy, issues, type UseIssue } from "../economy/issues.js";
 import { budget, budgetKinds, isTracked, type BudgetKindId } from "../economy/ledger.js";
 import { movementState, type MovementState } from "../economy/movement.js";
 import { availableInteractions, type InteractionOffer } from "../interactions/registry.js";
+import { interactionTarget } from "../interactions/worldTarget.js";
 import { multiattackState, type MultiattackState } from "../multiattack/service.js";
 import { checklistFor, type ChecklistItem } from "../../lib/checklist.js";
 import { legendaryState } from "../multiattack/legendary.js";
@@ -154,7 +155,7 @@ export async function buildTurnModel(ref: TokenRef): Promise<TurnModel | undefin
   const multiattack = multiattackState(actor);
   const activities = await cellsOf(actor);
   for (const cell of activities) if (multiattack?.allowed.includes(cell.uuid)) cell.multiattack = true;
-  const target = [...(game.user?.targets ?? [])].map(t => t.document as TokenDocument.Implementation).find(t => t !== token);
+  const target = interactionTarget(token);
   return {
     actorUuid: actor.uuid ?? "", ...(token?.uuid ? { tokenUuid: token.uuid } : {}),
     inCombat, isTurn,
@@ -245,6 +246,7 @@ export function setupTurnModel() {
   Hooks.on("updateCombat", () => invalidateAll());
   Hooks.on("deleteCombat", () => invalidateAll());
   Hooks.on("targetToken", () => invalidateAll());
+  Hooks.on("midi-qol.worldTargetChanged", () => invalidateAll());
 }
 
 export const turnModelApi = { get: getTurnModel, peek: peekTurnModel, build: buildTurnModel };

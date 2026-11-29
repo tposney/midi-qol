@@ -16,6 +16,7 @@ import type { ActivityCell, TurnModel } from "../../services/turnModel/model.js"
 import { escape, registerHubSection, type HubContext } from "./sections.js";
 import { takeDash, takeDisengage } from "../../services/economy/movement.js";
 import { runInteraction } from "../../services/interactions/registry.js";
+import { interactionTarget } from "../../services/interactions/worldTarget.js";
 import { deferredUses, dropDeferred, releaseDeferred } from "../../lib/deferred.js";
 import { heldUses } from "../../lib/holds.js";
 import { HoldPanel } from "../HoldPanel.js";
@@ -548,7 +549,7 @@ export function registerMidiHubSections() {
       return `<nav class="midi-hub-tabs">${tabs}${chips}</nav>${drawer}${bar}`;
     },
     actions: {
-      interaction: async ({ token }, target) => { if (token && target.dataset.id) await runInteraction(target.dataset.id, token, [...(game.user?.targets ?? [])][0]?.document); },
+      interaction: async ({ token }, target) => { if (token && target.dataset.id) await runInteraction(target.dataset.id, token, interactionTarget(token)); },
       dash: async ({ actor }) => { await takeDash(actor); },
       disengage: async ({ actor }) => { await takeDisengage(actor); },
       choose: async (ctx, target) => { await openChoices(ctx, target); },

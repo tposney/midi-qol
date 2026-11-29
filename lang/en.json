@@ -1342,6 +1342,8 @@
   "midi-qol.Interactions.Search.secretDoor": "a secret door",
   "midi-qol.Interactions.Search.found": "{name} finds {found}.",
   "midi-qol.Interactions.Search.missed": "{name} ({skill} {total}) misses: {missed}.",
+  "midi-qol.WorldTarget.Key.Name": "Target a door, tile or region",
+  "midi-qol.WorldTarget.Key.Hint": "Over a door control, a tile or a region: make it your world target (or release it), as Target does for a token. Shift keeps your token targets.",
   "midi-qol.Interactions.Search.Field.legend": "Midi-QOL: found by searching",
   "midi-qol.Interactions.Search.Field.dc": "Find DC",
   "midi-qol.Interactions.Search.Field.dcHint": "Hidden until a Search within reach meets this DC (a hidden token or tile is shown, a secret door becomes a door). Empty: not searchable.",

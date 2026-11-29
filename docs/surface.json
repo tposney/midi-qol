@@ -201,6 +201,7 @@
     "splitOvertimeSpec",
     "steps",
     "tags",
+    "targets",
     "teleportToken",
     "testfunc",
     "testing",
@@ -360,7 +361,8 @@
     "midi-qol.setup",
     "midi-qol.targetingComplete",
     "midi-qol.turnModelChanged",
-    "midi-qol.workflowRebuilt"
+    "midi-qol.workflowRebuilt",
+    "midi-qol.worldTargetChanged"
   ],
   "settings": [
     "acknowledgedOverlaps",
