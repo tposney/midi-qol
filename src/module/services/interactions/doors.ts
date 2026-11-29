@@ -1,7 +1,7 @@
 import { MODULE_ID } from "../../../midi-qol.js";
 import { tokenFor } from "../../lib/tokenResolver.js";
 import { configSettings } from "../../settings.js";
-import { lockData, lockFieldset, lockableFor, registerLockable, triggerTrap, type LockData, type LockState } from "./locks.js";
+import { lockConfigParts, lockData, lockableFor, registerLockable, triggerTrap, type LockData, type LockState } from "./locks.js";
 import { addConfigPart, configForm, CONFIG_PARTS } from "./configSection.js";
 
 /*
@@ -75,6 +75,8 @@ function onRenderWallConfig(app: { document?: WallDocument.Implementation }, htm
   if (!enabled() || !wall || !isDoor(wall)) return;
   const form = configForm(html);
   if (!form || form.querySelector(`[data-midi-lock="${DOOR_LOCK}"]`)) return;
-  const fieldset = lockFieldset(DOOR_LOCK, wall);
-  if (fieldset) addConfigPart(form, CONFIG_PARTS.lock, fieldset);
+  const parts = lockConfigParts(DOOR_LOCK, wall);
+  if (!parts) return;
+  addConfigPart(form, CONFIG_PARTS.lock, parts.lock);
+  addConfigPart(form, CONFIG_PARTS.trap, parts.trap);
 }

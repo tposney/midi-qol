@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 // A key written twice in en.json keeps only its last text: a second meaning silently replaces the first (2026-11-26:
@@ -23,4 +23,25 @@ describe("en.json keys", () => {
     expect(seen.size).toBeGreaterThan(1000);
     expect(clashes).toEqual([]);
   });
+});
+
+// Foundry expands dotted keys into nested objects, so a key that is a text and also the start of longer keys
+// ("Objects.Field.material" and "Objects.Field.material.wood") loses one of them: the label or every option shows as
+// its raw key (2026-11-29, the object presets)
+describe("lang keys: a text is never also a group", () => {
+  const leaves = (node: unknown, prefix: string, out: Set<string>) => {
+    for (const [key, value] of Object.entries(node as Record<string, unknown>)) {
+      const path = prefix ? `${prefix}.${key}` : key;
+      if (value && typeof value === "object") leaves(value, path, out);
+      else out.add(path);
+    }
+    return out;
+  };
+  for (const file of readdirSync("lang").filter(f => f.endsWith(".json"))) {
+    it(file, () => {
+      const paths = leaves(JSON.parse(readFileSync(`lang/${file}`, "utf8")), "", new Set());
+      const clashes = [...paths].filter(p => p.split(".").some((_, i, parts) => i > 0 && paths.has(parts.slice(0, i).join("."))));
+      expect(clashes).toEqual([]);
+    });
+  }
 });

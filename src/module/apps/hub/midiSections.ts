@@ -444,8 +444,9 @@ function drawerHtml(ctx: HubContext): string {
     body = choicesHtml(ctx.actor);
   } else if (ctx.tab === "actions") {
     title = i18n("midi-qol.Hub.Tab.actions");
-    const offers = [...ctx.model.interactions.self, ...ctx.model.interactions.target].map(o =>
-      `<button type="button" class="midi-hub-action${o.reason ? " midi-hub-unusable" : ""}" data-hub-action="interaction" data-id="${escape(o.id)}" data-tooltip="${escape(o.reason ?? o.hint ?? "")}">${o.icon ? `<i class="${escape(o.icon)}"></i> ` : ""}${escape(i18n(o.label))}</button>`);
+    // A creature's own interactions (Hide, Search) run with no target; the rest against the interaction target
+    const offers = [...ctx.model.interactions.self.map(o => ({ ...o, self: true })), ...ctx.model.interactions.target.map(o => ({ ...o, self: false }))].map(o =>
+      `<button type="button" class="midi-hub-action${o.reason ? " midi-hub-unusable" : ""}" data-hub-action="interaction" data-id="${escape(o.id)}"${o.self ? " data-self" : ""} data-tooltip="${escape(o.reason ?? o.hint ?? "")}">${o.icon ? `<i class="${escape(o.icon)}"></i> ` : ""}${escape(i18n(o.label))}</button>`);
     const own = ctx.model.economy.movement ? [
       `<button type="button" class="midi-hub-action" data-hub-action="dash">${mark("action")} ${escape(i18n("midi-qol.Hub.Dash"))}</button>`,
       `<button type="button" class="midi-hub-action" data-hub-action="disengage">${mark("action")} ${escape(i18n("midi-qol.Hub.Disengage"))}</button>`] : [];
@@ -559,7 +560,11 @@ export function registerMidiHubSections() {
       return `<nav class="midi-hub-tabs">${tabs}${chips}</nav>${drawer}${bar}`;
     },
     actions: {
-      interaction: async ({ token }, target) => { if (token && target.dataset.id) await runInteraction(target.dataset.id, token, interactionTarget(token)); },
+      interaction: async ({ token }, target) => {
+        if (!token || !target.dataset.id) return;
+        const result = await runInteraction(target.dataset.id, token, "self" in target.dataset ? undefined : interactionTarget(token));
+        if (!result.done && result.reason) ui.notifications?.warn(result.reason);
+      },
       dash: async ({ actor }) => { await takeDash(actor); },
       disengage: async ({ actor }) => { await takeDisengage(actor); },
       choose: async (ctx, target) => { await openChoices(ctx, target); },

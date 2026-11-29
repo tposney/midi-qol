@@ -3,7 +3,7 @@ import { unTimedExecuteAsGM } from "../../GMAction.js";
 import { configSettings } from "../../settings.js";
 import { lockableFor, lockableOf, updateLockable } from "./locks.js";
 import { isWorldTargetable, worldTarget, type WorldTarget } from "./worldTarget.js";
-import { addConfigPart, configForm, CONFIG_PARTS } from "./configSection.js";
+import { addConfigPart, compactRow, configForm, CONFIG_PARTS, numberInput, statusLine, textInput } from "./configSection.js";
 
 /*
  * M9 stage 1b (plan ~/Documents/midi-next-M9-world-interactions-plan-2026-11-29.md, 3e A, decided 2026-11-29): attacking
@@ -31,7 +31,17 @@ export interface ObjectProfile {
   onZero?: "open" | "destroy" | "none";
   /** false: never attackable, whatever its kind's default */
   attackable?: boolean;
+  /** A preset (2024 DMG, Breaking Objects): the material gives the AC, the size the hit points; "custom": ac and hp */
+  material?: ObjectMaterial | "custom";
+  size?: ObjectSize;
 }
+
+/** 2024 DMG Object Armor Class by material */
+export const OBJECT_MATERIALS = { cloth: 11, glass: 13, wood: 15, stone: 17, iron: 19, mithral: 21, adamantine: 23 } as const;
+export type ObjectMaterial = keyof typeof OBJECT_MATERIALS;
+/** 2024 DMG Object Hit Points by size, fragile or resilient */
+export const OBJECT_SIZES = { tinyFragile: 2, tinyResilient: 5, smallFragile: 3, smallResilient: 10, mediumFragile: 4, mediumResilient: 18, largeFragile: 5, largeResilient: 27 } as const;
+export type ObjectSize = keyof typeof OBJECT_SIZES;
 
 export interface ObjectDefaults {
   applies(doc: WorldTarget): boolean;
@@ -65,7 +75,7 @@ const setFields = (value: unknown): unknown => {
 /** Its object profile: its kind's default under its own flag; none when it isn't attackable */
 export function objectProfile(ref: unknown): ObjectProfile | undefined {
   if (!isWorldTargetable(ref)) return undefined;
-  const own = setFields(storedProfile(ref)) as Partial<ObjectProfile> | undefined;
+  const own = withPreset(setFields(storedProfile(ref)) as Partial<ObjectProfile> | undefined);
   if (own?.attackable === false) return undefined;
   const base = [...defaults.values()].find(d => d.applies(ref))?.profile(ref);
   if (!base && (typeof own?.ac !== "number" || typeof own?.hp?.max !== "number")) return undefined;
@@ -75,6 +85,15 @@ export function objectProfile(ref: unknown): ObjectProfile | undefined {
   if (!profile.di?.length) profile.di = [...OBJECT_IMMUNE];
   profile.dm = typeof profile.dm === "string" ? parseModification(profile.dm) : profile.dm;
   return profile;
+}
+
+/** A preset's AC and hit points over the fields (a material other than custom, a size) */
+function withPreset(own: Partial<ObjectProfile> | undefined): Partial<ObjectProfile> | undefined {
+  if (!own) return own;
+  const material = own.material && own.material !== "custom" ? OBJECT_MATERIALS[own.material] : undefined;
+  const size = own.material && own.material !== "custom" && own.size ? OBJECT_SIZES[own.size] : undefined;
+  if (material === undefined) return own;
+  return { ...own, ac: material, hp: { ...(own.hp ?? {}), max: size ?? OBJECT_SIZES.mediumResilient } };
 }
 
 /** "slashing: -5, piercing: -3" as damage modification by type */
@@ -248,42 +267,49 @@ function onRenderObjectConfig(app: { document?: WorldTarget }, html: HTMLElement
   if (!form) return;
   const own = storedProfile(doc) ?? {};
   const fields = foundry.applications.fields;
-  const say = (key: string) => game.i18n?.localize(`midi-qol.Objects.Field.${key}`) ?? key;
+  const say = (key: string, data?: Record<string, string>) => (data ? game.i18n?.format(`midi-qol.Objects.Field.${key}`, data) : game.i18n?.localize(`midi-qol.Objects.Field.${key}`)) ?? key;
   const name = (path: string) => `flags.${MODULE_ID}.${FLAG}.${path}`;
   const fieldset = document.createElement("fieldset");
   fieldset.dataset.midiObject = "true";
-  const legend = document.createElement("legend");
-  legend.textContent = say("legend");
-  fieldset.append(legend);
-  const hint = document.createElement("p");
-  hint.className = "hint";
-  hint.textContent = say("hint");
-  fieldset.append(hint);
-  const row = (key: string, input: HTMLElement) => fieldset.append(fields.createFormGroup({ label: say(key), input }));
-  const number = (path: string, value: unknown) => {
-    const input = document.createElement("input");
-    Object.assign(input, { type: "number", name: name(path), min: "0", step: "1", value: typeof value === "number" ? String(value) : "" });
-    return input;
-  };
-  const text = (path: string, value: unknown) => {
-    const input = document.createElement("input");
-    Object.assign(input, { type: "text", name: name(path), value: typeof value === "string" ? value : typeof value === "object" && value ? Object.entries(value).map(([t, n]) => `${t}: ${n}`).join(", ") : "" });
-    return input;
-  };
+  // A preset (material and size) unless the stored AC/HP are its own (custom)
+  const material = own.material ?? (typeof own.ac === "number" || typeof own.hp?.max === "number" ? "custom" : "wood");
+  const materialSelect = fields.createSelectInput({ name: name("material"), value: material,
+    options: [...Object.entries(OBJECT_MATERIALS).map(([value, ac]) => ({ value, label: say("materialOption", { material: say(`materials.${value}`), ac: String(ac) }) })),
+      { value: "custom", label: say("materials.custom") }] });
+  const sizeSelect = fields.createSelectInput({ name: name("size"), value: own.size ?? "mediumResilient",
+    options: Object.entries(OBJECT_SIZES).map(([value, hp]) => ({ value, label: say("sizeOption", { size: say(`sizes.${value}`), hp: String(hp) }) })) });
+  const custom = compactRow(say("custom"), [say("ac"), numberInput(name("ac"), own.ac)], [say("hpMax"), numberInput(name("hp.max"), own.hp?.max)]);
+  const showCustom = () => { const isCustom = materialSelect.value === "custom"; custom.hidden = !isCustom; sizeSelect.disabled = isCustom; };
+  materialSelect.addEventListener("change", showCustom);
+  fieldset.append(fields.createFormGroup({ label: say("material"), input: materialSelect }), fields.createFormGroup({ label: say("size"), input: sizeSelect }), custom);
+  showCustom();
+
+  // The rest, folded: threshold, reduction, damage traits, what happens at 0 HP
   const damageTypes = Object.entries((CONFIG as unknown as { DND5E: { damageTypes: Record<string, { label: string }> } }).DND5E.damageTypes)
     .map(([value, { label }]) => ({ value, label: game.i18n?.localize(label) ?? label }));
   const types = (path: "di" | "dr" | "dv") => fields.createMultiSelectInput({ name: name(path), options: damageTypes, value: own[path] ?? [] });
-  row("ac", number("ac", own.ac));
-  row("hpMax", number("hp.max", own.hp?.max));
-  row("hpValue", number("hp.value", own.hp?.value));
-  row("dt", number("dt", own.dt));
-  row("dm", text("dm", own.dm));
-  row("di", types("di"));
-  row("dr", types("dr"));
-  row("dv", types("dv"));
-  row("onZero", fields.createSelectInput({ name: name("onZero"), value: own.onZero ?? "open",
-    options: (["open", "destroy", "none"] as const).map(value => ({ value, label: say(`onZero${value.capitalize()}`) })) }));
-  addConfigPart(form, CONFIG_PARTS.object, fieldset);
+  const dm = typeof own.dm === "object" && own.dm ? Object.entries(own.dm).map(([t, n]) => `${t}: ${n}`).join(", ") : own.dm;
+  const more = document.createElement("details");
+  const summary = document.createElement("summary");
+  const immune = (own.di?.length ? own.di : OBJECT_IMMUNE).map(t => damageTypes.find(d => d.value === t)?.label ?? t).join(", ");
+  summary.textContent = say("more", { immune });
+  more.append(summary,
+    compactRow(say("reduction"), [say("dt"), numberInput(name("dt"), own.dt)], [say("dm"), textInput(name("dm"), dm, say("dmHint"))]),
+    fields.createFormGroup({ label: say("di"), hint: say("diHint"), input: types("di") }),
+    fields.createFormGroup({ label: say("dr"), input: types("dr") }),
+    fields.createFormGroup({ label: say("dv"), input: types("dv") }),
+    fields.createFormGroup({ label: say("onZero"), input: fields.createSelectInput({ name: name("onZero"), value: own.onZero ?? "open",
+      options: (["open", "destroy", "none"] as const).map(value => ({ value, label: say(`onZero${value.capitalize()}`) })) }) }));
+  fieldset.append(more);
+
+  // What has happened to it: its hit points (kept on the flag, hp.value), repaired by the GM
+  const profile = objectProfile(doc);
+  if (profile && typeof own.hp?.value === "number" && own.hp.value < profile.hp.max) {
+    fieldset.append(statusLine(say("hpStatus", { value: String(profile.hp.value), max: String(profile.hp.max) }),
+      { label: say("repair"), onClick: () => (doc as unknown as { update(c: object): Promise<unknown> }).update({ [name("hp.value")]: null }) }));
+  }
+  const on = !!own.material || typeof own.ac === "number" || typeof own.hp?.max === "number";
+  addConfigPart(form, CONFIG_PARTS.object, { fieldset, label: say("toggle"), hint: say("hint"), on });
 }
 
 export function setupObjects() {

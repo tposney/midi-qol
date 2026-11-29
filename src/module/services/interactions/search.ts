@@ -4,7 +4,7 @@ import { configSettings } from "../../settings.js";
 import { unTimedExecuteAsGM } from "../../GMAction.js";
 import { endHide, hiddenDC, hidingCondition, DEFAULT_DC as HIDE_DC } from "../../lib/hiding.js";
 import { reachReason, targetKindOf, type InteractionContext, type InteractionTarget, type InteractionTargetKind } from "./registry.js";
-import { addConfigPart, configForm, CONFIG_PARTS } from "./configSection.js";
+import { addConfigPart, compactRow, configForm, CONFIG_PARTS, numberInput, statusLine } from "./configSection.js";
 
 /*
  * M9 stage 1 (plan ~/Documents/midi-next-M9-world-interactions-plan-2026-11-29.md, 3c): Search. One check finds what
@@ -187,30 +187,28 @@ export function searchHidden(searcher: TokenDocument.Implementation, total: numb
   return { found: tokens(inReach.filter(c => total >= c.dc)), missed: tokens(inReach.filter(c => total < c.dc)) };
 }
 
-/** A placeable's find DC and skills in its config (every placeable's sheet: the first tab, or the end of the form), for the GM */
+/** A placeable's find DC and skills in its config (midi's Interactions section, the Hidden part), for the GM */
 function onRenderPlaceableConfig(app: { document?: Placeable }, html: HTMLElement) {
   const doc = app.document;
   if (!doc || !game.user?.isGM || configSettings.interactions === false || html.querySelector("[data-midi-search]")) return;
   const form = configForm(html);
   if (!form) return;
   const flag = searchFlag(doc) ?? {};
-  const fields = foundry.applications.fields;
   const fieldset = document.createElement("fieldset");
   fieldset.dataset.midiSearch = "true";
-  const row = (label: string, hint: string, input: HTMLElement) => {
-    const group = fields.createFormGroup({ label: say(`Search.Field.${label}`), hint: say(`Search.Field.${hint}`), input });
-    fieldset.append(group);
-  };
-  const legend = document.createElement("legend");
-  legend.textContent = say("Search.Field.legend");
-  fieldset.append(legend);
-  const dc = document.createElement("input");
-  Object.assign(dc, { type: "number", name: "flags.midi-qol.search.dc", min: "0", step: "1", value: typeof flag.dc === "number" ? String(flag.dc) : "" });
-  row("dc", "dcHint", dc);
-  row("skills", "skillsHint", fields.createMultiSelectInput({ name: "flags.midi-qol.search.skills", type: "checkboxes", value: flag.skills ?? [],
-    options: SEARCH_SKILLS.map(skill => ({ value: skill, label: skillLabel(skill) })) }));
-  addConfigPart(form, CONFIG_PARTS.search, fieldset);
+  const skills = foundry.applications.fields.createMultiSelectInput({ name: "flags.midi-qol.search.skills", value: flag.skills ?? [],
+    options: SEARCH_SKILLS.map(skill => ({ value: skill, label: skillLabel(skill) })) });
+  fieldset.append(compactRow(say("Search.Field.dc"), numberInput("flags.midi-qol.search.dc", flag.dc)),
+    foundry.applications.fields.createFormGroup({ label: say("Search.Field.skills"), hint: say("Search.Field.skillsHint"), input: skills }));
+  const found = flag.found ?? [];
+  if (found.length) fieldset.append(statusLine(say("Search.Field.foundBy", { sides: found.map(dispositionLabel).join(", ") })));
+  addConfigPart(form, CONFIG_PARTS.search, { fieldset, label: say("Search.Field.toggle"), hint: say("Search.Field.dcHint"), on: typeof flag.dc === "number" });
 }
+
+const dispositionLabel = (disposition: number) => {
+  const key = Object.entries(CONST.TOKEN_DISPOSITIONS).find(([, value]) => value === disposition)?.[0];
+  return key ? game.i18n?.localize(`TOKEN.DISPOSITION.${key}`) ?? key : String(disposition);
+};
 
 export function registerSearchContributors() {
   register("searchables", "midi-qol.hiddenCreatures", hiddenCreatures, { label: "Midi-QOL: hiding creatures" });

@@ -24,7 +24,7 @@ import { queueUndoData, startUndoWorkflow, _removeMostRecentWorkflow, _undoMostR
 import { TroubleShooter } from "./apps/TroubleShooter.js";
 import { DamageApplicationOptions, DamageDescription, DamageListEntry, DamageModDisplay, MonksTokenBarRequest, MoveTokenOptions, RollDialogConfig, RollMessageConfig, RollProcessConfig, SaveDetails, TeleportTokenDestination } from "../globals.js";
 import { revealChanges, searchFlag } from "./services/interactions/search.js";
-import { gmUpdateLockable } from "./services/interactions/locks.js";
+import { gmRunTrapItem, gmUpdateLockable } from "./services/interactions/locks.js";
 import { gmObjectStandIn } from "./services/interactions/objects.js";
 
 export let socketlibSocket: any = undefined;
@@ -89,6 +89,7 @@ export let setupSocket = () => {
   registerSocketAndQuery("moveTokenAwayFromPoint", _moveTokenAwayFromPoint);
   registerSocketAndQuery("moveTokensTogether", _moveTokensTogether);
   registerSocketAndQuery("updateLockable", _updateLockable);
+  registerSocketAndQuery("runTrapItem", (data: { itemUuid: string, tokenUuid: string }) => gmRunTrapItem(data.itemUuid, data.tokenUuid));
   registerSocketAndQuery("objectStandIn", (data: { uuid: string, from?: { x: number, y: number } }) => gmObjectStandIn(data.uuid, data.from));
   registerSocketAndQuery("revealSearchFind", _revealSearchFind);
   registerSocketAndQuery("applyDamageToActor", _applyDamageToActor);

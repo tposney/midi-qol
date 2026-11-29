@@ -2811,3 +2811,15 @@ fieldset.midi-qol-use-options .midi-qol-use-options-cost { opacity: 0.8; }
 .midi-qol-player-settings .midi-qol-ps-cell { min-width: 0; display: flex; gap: 0.3rem; align-items: center; min-height: 2rem; }
 .midi-qol-player-settings .midi-qol-ps-cell select, .midi-qol-player-settings .midi-qol-ps-cell input[type="text"], .midi-qol-player-settings .midi-qol-ps-cell range-picker { width: 100%; min-width: 0; }
 .midi-qol-player-settings .midi-qol-ps-cell range-picker input[type="number"] { flex: 0 0 3rem; }
+
+/* M9: the Midi QOL Interactions section of a placeable's config (services/interactions/configSection.ts) */
+.midi-qol-interactions .midi-qol-part-toggles { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; }
+.midi-qol-interactions .midi-qol-part-toggles label.checkbox { display: flex; align-items: center; gap: 0.25rem; }
+.midi-qol-interactions fieldset.midi-qol-part { border: none; border-top: 1px solid var(--color-border, #7a7971); margin: 0.25rem 0 0; padding: 0.25rem 0 0; }
+.midi-qol-interactions fieldset.midi-qol-part[hidden], .midi-qol-interactions .form-group[hidden] { display: none; }
+.midi-qol-interactions .midi-qol-compact .form-fields { flex-wrap: wrap; gap: 0.25rem 0.75rem; justify-content: flex-start; }
+.midi-qol-interactions .midi-qol-cell { display: flex; align-items: center; gap: 0.25rem; }
+.midi-qol-interactions .midi-qol-cell input[type="number"] { width: 3.5rem; flex: none; }
+.midi-qol-interactions details > summary { cursor: pointer; margin: 0.25rem 0; }
+.midi-qol-interactions .midi-qol-status { display: flex; align-items: center; gap: 0.5rem; }
+.midi-qol-interactions fieldset.midi-qol-part > legend { font-size: var(--font-size-13, 0.8125rem); padding: 0 0.25rem; }

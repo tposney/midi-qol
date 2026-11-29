@@ -1,9 +1,11 @@
 import { unTimedExecuteAsGM } from "../../GMAction.js";
-import { rollBy } from "../../lib/entries/activityActions.js";
 import { getSpeaker } from "../../utils.js";
 import { register, unregister } from "../../api/services.js";
 import { registerInteraction, unregisterInteraction, type InteractionContext, type InteractionTarget, type InteractionTargetKind } from "./registry.js";
 import type { SearchablesContributor } from "./search.js";
+import { checkInput, compactRow, numberInput, statusLine, textInput, type ConfigPart } from "./configSection.js";
+import { TrapWorkflow } from "../../Workflow.js";
+import type { Activity } from "../../../globals.js";
 
 /*
  * M9 stage 1 (plan ~/Documents/midi-next-M9-world-interactions-plan-2026-11-29.md, 3d): locks and traps as one model
@@ -19,8 +21,8 @@ import type { SearchablesContributor } from "./search.js";
 
 export interface Trap {
   findDC?: number; disarmDC?: number;
-  save?: { ability?: string, dc?: number };
-  damage?: { formula?: string, type?: string, half?: boolean };
+  /** What it does: an item's uuid (a feature with a save, damage or attack activity), used on whoever sets it off */
+  item?: string;
   resets?: boolean;
   /** Dispositions that have found it */
   found?: number[];
@@ -151,29 +153,56 @@ async function whisperNotes(trap: Trap | undefined, key: "notesFound" | "notesTr
     content: `<p>${say(lockKey(key), { name })}</p><p>${foundry.utils.escapeHTML(notes)}</p>` });
 }
 
-/** The holder's trap goes off on the creature: its save, its damage (dnd5e's applyDamage), once unless it resets */
+/** The holder's trap goes off on the creature: its item's activity used on it (a TrapWorkflow, on the GM), once unless it resets */
 export async function triggerTrap(prefix: string, target: InteractionTarget, token: TokenDocument.Implementation | undefined) {
   const def = lockables.get(prefix);
   const trap = def && lockData(def, target).trap;
   if (!def || !trap || trap.disarmed) return;
   await whisperNotes(trap, "notesTriggered", token?.name ?? "");
   if (!trap.resets) await updateLockable(prefix, target, { [`${def.dataPath}.trap.disarmed`]: true });
-  const actor = token?.actor;
+  if (trap.item && token?.uuid) {
+    if (game.user?.isGM) await gmRunTrapItem(trap.item, token.uuid);
+    else await unTimedExecuteAsGM("runTrapItem", { itemUuid: trap.item, tokenUuid: token.uuid });
+    return;
+  }
+  await ChatMessage.create({ speaker: token?.actor ? getSpeaker(token.actor) : {}, content: `<p>${say(lockKey("trapTriggered"), { name: token?.name ?? "" })}</p>` });
+}
+
+const TRAP_ACTOR = "trapActor";
+const TRAP_SOURCE = "trapSource";
+
+/** midi's trap actor (it uses traps' items), made once (GM) */
+async function trapActor(): Promise<Actor.Implementation | undefined> {
+  const existing = game.actors?.find(a => !!a.getFlag("midi-qol" as never, TRAP_ACTOR as never));
+  if (existing) return existing as Actor.Implementation;
+  const [actor] = await Actor.implementation.createDocuments([{
+    name: game.i18n?.localize("midi-qol.Interactions.Lock.trapActor") ?? "Midi-QOL: traps", type: "npc", img: "icons/svg/trap.svg",
+    flags: { "midi-qol": { [TRAP_ACTOR]: true } }
+  }] as never);
+  return actor as Actor.Implementation | undefined;
+}
+
+/** GMAction runTrapItem: the trap's item (a copy on midi's trap actor, refreshed when the item changes) used on the creature */
+export async function gmRunTrapItem(itemUuid: string, tokenUuid: string): Promise<void> {
+  const source = await fromUuid(itemUuid);
+  const token = fromUuidSync(tokenUuid) as TokenDocument.Implementation | null;
+  if (!(source instanceof Item) || !token?.object) return;
+  const actor = await trapActor();
   if (!actor) return;
-  let saved = false;
-  if (trap.save?.ability && trap.save.dc) saved = (await rollBy(actor, "save", { ability: trap.save.ability, dc: trap.save.dc } as never, {}, `${token.name}: ${say(lockKey("trap"))}`)) === true;
-  let damage = 0;
-  if (trap.damage?.formula) {
-    const roll = await new Roll(trap.damage.formula).evaluate();
-    await roll.toMessage({ speaker: getSpeaker(actor), flavor: say(lockKey("trapDamage"), { name: token.name ?? "" }) });
-    damage = saved ? (trap.damage.half ? Math.floor((roll.total ?? 0) / 2) : 0) : roll.total ?? 0;
+  const stamp = `${source.uuid}@${(source as { _stats?: { modifiedTime?: number } })._stats?.modifiedTime ?? 0}`;
+  let copy: Item.Implementation | undefined = actor.items.find(i => i.getFlag("midi-qol" as never, TRAP_SOURCE as never) === stamp) as Item.Implementation | undefined;
+  if (!copy) {
+    const stale = actor.items.filter(i => String(i.getFlag("midi-qol" as never, TRAP_SOURCE as never) ?? "").startsWith(`${source.uuid}@`));
+    if (stale.length) await actor.deleteEmbeddedDocuments("Item", stale.map(i => i.id!));
+    const data = source.toObject() as { _id?: string, flags?: Record<string, Record<string, unknown>> };
+    delete data._id;
+    foundry.utils.setProperty(data, `flags.midi-qol.${TRAP_SOURCE}`, stamp);
+    copy = (await actor.createEmbeddedDocuments("Item", [data as never]))?.[0] as Item.Implementation | undefined;
   }
-  if (damage > 0) {
-    const applied = [{ value: damage, type: trap.damage?.type || "piercing" }];
-    if (actor.isOwner) await (actor as unknown as { applyDamage(d: object[]): Promise<unknown> }).applyDamage(applied);
-    else await unTimedExecuteAsGM("applyDamageToActor", { actorUuid: actor.uuid, damages: applied });
-  }
-  if (!trap.damage?.formula) await ChatMessage.create({ speaker: getSpeaker(actor), content: `<p>${say(lockKey("trapTriggered"), { name: token.name ?? "" })}</p>` });
+  const activities = (copy?.system as { activities?: { contents: Activity[] } } | undefined)?.activities?.contents ?? [];
+  const activity = activities.find(a => !(a as { midiProperties?: { automationOnly?: boolean } }).midiProperties?.automationOnly) ?? activities[0];
+  if (!activity) return;
+  new TrapWorkflow(actor, activity, [token.object as Token.Implementation]);
 }
 
 /** Search (3c): the holders' armed traps with a find DC, not yet found by the searcher's side */
@@ -286,32 +315,42 @@ export function registerLockable(prefix: string, def: LockableDefinition): () =>
   };
 }
 
-/** The lock and trap fields of a holder's config (a fieldset), saved with its form; `data-midi-lock` is the prefix */
-export function lockFieldset(prefix: string, target: unknown): HTMLFieldSetElement | undefined {
+/** A holder's config parts (midi's Interactions section): its lock (data-midi-lock) and its trap (data-midi-trap), each
+ * with its toggle; saved with the form */
+export function lockConfigParts(prefix: string, target: unknown): { lock: ConfigPart, trap: ConfigPart } | undefined {
   const def = lockables.get(prefix);
   if (!def) return undefined;
   const data = lockData(def, target);
-  const name = (path: string) => `${def.dataPath}.${path}`;
-  const label = (key: string) => say(lockKey(`Field.${key}`));
-  const row = (key: string, input: string) => `<div class="form-group"><label>${label(key)}</label><div class="form-fields">${input}</div></div>`;
-  const numberRow = (path: string, key: string, value: unknown) => row(key, `<input type="number" name="${name(path)}" value="${num(value) ?? ""}" min="0" step="1">`);
-  const textRow = (path: string, key: string, value: unknown) => row(key, `<input type="text" name="${name(path)}" value="${foundry.utils.escapeHTML(String(value ?? ""))}">`);
-  const checkRow = (path: string, key: string, value: unknown) => row(key, `<input type="checkbox" name="${name(path)}" ${value ? "checked" : ""}>`);
-  const notesRow = (path: string, key: string, value: unknown) => `<div class="form-group stacked"><label>${label(key)}</label><textarea name="${name(path)}" rows="2">${foundry.utils.escapeHTML(String(value ?? ""))}</textarea></div>`;
-  const dnd5e = (CONFIG as unknown as { DND5E: { abilities: Record<string, { label: string }>, damageTypes: Record<string, { label: string }> } }).DND5E;
-  const select = (path: string, key: string, value: unknown, options: Record<string, { label: string }>) =>
-    row(key, `<select name="${name(path)}"><option value=""></option>${Object.entries(options).map(([id, o]) => `<option value="${id}" ${id === value ? "selected" : ""}>${o.label}</option>`).join("")}</select>`);
   const trap = data.trap ?? {};
-  const fieldset = document.createElement("fieldset");
-  fieldset.dataset.midiLock = prefix;
-  fieldset.innerHTML = `<legend>${label("legend")}</legend>
-    ${numberRow("lockDC", "lockDC", data.lockDC)}${numberRow("forceDC", "forceDC", data.forceDC)}${textRow("key", "key", data.key)}${checkRow("spiked", "spiked", data.spiked)}
-    ${numberRow("trap.findDC", "findDC", trap.findDC)}${numberRow("trap.disarmDC", "disarmDC", trap.disarmDC)}
-    ${select("trap.save.ability", "saveAbility", trap.save?.ability, dnd5e.abilities)}${numberRow("trap.save.dc", "saveDC", trap.save?.dc)}
-    ${textRow("trap.damage.formula", "damage", trap.damage?.formula)}${select("trap.damage.type", "damageType", trap.damage?.type, dnd5e.damageTypes)}
-    ${checkRow("trap.damage.half", "half", trap.damage?.half)}${checkRow("trap.resets", "resets", trap.resets)}${checkRow("trap.disarmed", "disarmed", trap.disarmed)}
-    ${notesRow("trap.notes", "notes", trap.notes)}`;
-  return fieldset;
+  const name = (path: string) => `${def.dataPath}.${path}`;
+  const label = (key: string, values?: Record<string, string>) => say(lockKey(`Field.${key}`), values);
+  const holder = target as InteractionTarget;
+  const set = (changes: Record<string, unknown>) => updateLockable(prefix, holder, Object.fromEntries(Object.entries(changes).map(([k, v]) => [name(k), v])));
+
+  const lock = document.createElement("fieldset");
+  lock.dataset.midiLock = prefix;
+  lock.append(
+    compactRow(label("dcs"), [label("lockDC"), numberInput(name("lockDC"), data.lockDC)], [label("forceDC"), numberInput(name("forceDC"), data.forceDC)]),
+    compactRow(label("key"), textInput(name("key"), data.key, label("keyHint")), [label("spiked"), checkInput(name("spiked"), data.spiked)]));
+  if (data.broken) lock.append(statusLine(label("brokenStatus"), { label: label("repair"), onClick: () => set({ broken: false }) }));
+
+  const trapSet = document.createElement("fieldset");
+  trapSet.dataset.midiTrap = prefix;
+  const item = foundry.applications.elements.HTMLDocumentTagsElement.create({ name: name("trap.item"), type: "Item", single: true, value: trap.item ? [trap.item] : [] } as never);
+  const notes = document.createElement("textarea");
+  Object.assign(notes, { name: name("trap.notes"), rows: 2, value: trap.notes ?? "", placeholder: label("notesHint") });
+  trapSet.append(
+    compactRow(label("dcs"), [label("findDC"), numberInput(name("trap.findDC"), trap.findDC)], [label("disarmDC"), numberInput(name("trap.disarmDC"), trap.disarmDC)],
+      [label("resets"), checkInput(name("trap.resets"), trap.resets)]),
+    foundry.applications.fields.createFormGroup({ label: label("item"), hint: label("itemHint"), input: item as unknown as HTMLElement }),
+    foundry.applications.fields.createFormGroup({ label: label("notes"), input: notes, stacked: true } as never));
+  const status = [trap.found?.length ? label("foundStatus", { count: String(trap.found.length) }) : "", trap.disarmed ? label("disarmedStatus") : ""].filter(Boolean);
+  if (status.length) trapSet.append(statusLine(status.join(" · "), { label: label("reset"), onClick: () => set({ "trap.found": [], "trap.disarmed": false }) }));
+
+  return {
+    lock: { fieldset: lock, label: label("toggleLock"), on: num(data.lockDC) !== undefined || num(data.forceDC) !== undefined || !!data.key || !!data.spiked || !!data.broken },
+    trap: { fieldset: trapSet, label: label("toggleTrap"), on: num(trap.findDC) !== undefined || num(trap.disarmDC) !== undefined || !!trap.item || !!trap.notes }
+  };
 }
 
 export const locksApi = {
@@ -320,5 +359,5 @@ export const locksApi = {
   state: (prefix: string, target: InteractionTarget) => { const def = lockables.get(prefix); return def ? lockState(def, target) : undefined; },
   update: updateLockable,
   trigger: triggerTrap,
-  fieldset: lockFieldset
+  configParts: lockConfigParts
 };
