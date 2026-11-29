@@ -1,5 +1,6 @@
 import { tokenFor } from "./lib/tokenResolver.js";
 import { sharesInside } from "./services/interactions/carried.js";
+import { useTargetsObjects } from "./services/interactions/objects.js";
 import { useBarrierBetween } from "./lib/barrierUses.js";
 import { defenceMessageMode } from "../rules/activeDefence/index.js";
 import { vitalityItemName } from "../rules/vitalityItem.js";
@@ -8045,16 +8046,18 @@ export function getCriticalDamage() {
 
 /**
  * Whether a token can be a target. An object's stand-in (interactions/objects.ts: hidden, standing in for a door or tile)
- * counts only for an explicit target list (`standIns`: the user's targets, a use's targets), never for a scan (nearby
- * creatures, range or area targeting, flanking, auras), so it is never picked up by anything but the attack on it.
+ * counts for an explicit target list (`standIns`: the user's targets, a use's targets) and for a use that can target
+ * objects (`activity`: its target affects objects, or an attack under the attack-objects rule); not for a scan with
+ * neither (nearby creatures, flanking, another module's aura), so it isn't picked up as a creature.
+ *   MidiQOL.isTargetable(token, { activity })
  */
-export function isValidTarget(target: TokenOrDocument, { standIns = false }: { standIns?: boolean } = {}): boolean {
+export function isValidTarget(target: TokenOrDocument, { standIns = false, activity }: { standIns?: boolean, activity?: Activity } = {}): boolean {
   if (!target.actor) return false; // Tokens without actors are not valid targets
   // Group and (dnd5e 6.1) faction actors are not creatures
   if (["group", "faction"].includes(target.actor.type)) return false;
   if (target.actor.getFlag(MODULE_ID, "neverTarget")) return false;
   const standIn = !!foundry.utils.getProperty(target instanceof TokenDocument ? target : target.document, `flags.${MODULE_ID}.standInFor`);
-  if (standIn && !standIns) return false;
+  if (standIn && !standIns && !(activity && useTargetsObjects(activity as never))) return false;
   if (target instanceof TokenDocument) {
     if (target.isSecret) return false;
     if (target.hidden && !standIn) return false; // hidden tokens are not valid targets
@@ -9101,7 +9104,8 @@ export function setRangedTargets(tokenToUse: Token.Implementation, targetDetails
       const targetDocument: TokenDocument = target.document;
 
       if (maxTargets !== "" && (targetIds.length ?? 0) >= Number(maxTargets)) break;
-      if (!isValidTarget(target)) continue;
+      // A use whose target includes objects reaches an object's stand-in in range
+      if (!isValidTarget(target, { standIns: ["object", "creatureOrObject", "any"].includes(targetDetails.affects?.type ?? "") })) continue;
       const wallsBlock = ["wallsBlock", "wallsBlockIgnoreDefeated", "wallsBlockIgnoreIncapacitated"].includes(configSettings.rangeTarget)
       let inRange = target.actor && dispositions.includes(targetDocument.disposition);
       if (target.actor && ["wallsBlockIgnoreIncapacited", "alwaysIgnoreIncapacitated"].includes(configSettings.rangeTarget))
