@@ -472,6 +472,9 @@ function drawerHtml(ctx: HubContext): string {
   </div>`;
 }
 
+/** Status icons a portrait has room for (two rows of three) */
+const PORTRAIT_STATUSES = 6;
+
 export function registerMidiHubSections() {
   // State: portrait, HP, AC, speed, concentration, conditions, what ends soon
   registerHubSection({
@@ -486,19 +489,26 @@ export function registerMidiHubSections() {
       const hpState = value <= 0 ? "down" : bloodied ? "bloodied" : "healthy";
       const hpIcon = { down: "fa-skull", bloodied: "fa-heart-crack", healthy: "fa-heart" }[hpState];
       const hpTip = [i18n("midi-qol.Hub.HP"), ...(hpState === "bloodied" ? [i18n("midi-qol.Hub.Bloodied")] : [])].join(": ");
-      const conditions = [...actor.statuses].map(id => CONFIG.statusEffects.find(s => s.id === id)).filter(Boolean)
-        .map(s => `<img class="midi-hub-condition" src="${escape(s!.img)}" data-tooltip="${escape(s!.name ? i18n(s!.name) : s!.id)}">`).join("");
+      // Statuses over the portrait, as on a token: what fits, then a count naming the rest
+      const statuses = [...actor.statuses].map(id => CONFIG.statusEffects.find(s => s.id === id)).filter(s => !!s)
+        .map(s => ({ img: s.img, name: s.name ? i18n(s.name) : s.id }));
+      const shown = statuses.length > PORTRAIT_STATUSES ? statuses.slice(0, PORTRAIT_STATUSES - 1) : statuses;
+      const rest = statuses.slice(shown.length);
+      const conditions = shown.map(s => `<img class="midi-hub-condition" src="${escape(s.img)}" data-tooltip="${escape(s.name)}" alt="${escape(s.name)}">`).join("")
+        + (rest.length ? `<span class="midi-hub-condition midi-hub-condition-more" data-tooltip="${escape(rest.map(s => s.name).join(", "))}">+${rest.length}</span>` : "");
       const held = model.checklist.filter(i => i.phase === "start" && (i.kind === "held" || i.kind === "ending"))
         .map(i => `<div class="midi-hub-note midi-hub-note-${i.kind}"><i class="${escape(i.icon ?? "fa-solid fa-circle-info")}"></i> ${escape(i.label)}</div>`).join("");
       return `<div class="midi-hub-state">
-        <img class="midi-hub-portrait" src="${escape(token?.texture?.src ?? actor.img)}" alt="">
+        <div class="midi-hub-portrait-box">
+          <img class="midi-hub-portrait" src="${escape(token?.texture?.src ?? actor.img)}" alt="">
+          <div class="midi-hub-conditions">${conditions}</div>
+        </div>
         <div class="midi-hub-vitals">
           <div class="midi-hub-name">${escape(token?.name ?? actor.name)}</div>
           <div class="midi-hub-hp midi-hub-hp-${hpState}"><span data-tooltip="${escape(hpTip)}"><i class="fa-solid ${hpIcon}"></i> ${value}/${hp.max ?? 0}</span>
             ${hp.temp ? `<span class="midi-hub-hp-temp" data-tooltip="${escape(i18n("midi-qol.Hub.TempHP"))}"><i class="fa-solid fa-shield-alt"></i> ${hp.temp}</span>` : ""}</div>
           <div class="midi-hub-stats"><span data-tooltip="${escape(i18n("midi-qol.Hub.AC"))}"><i class="fa-solid fa-shield-halved"></i> ${sys.attributes?.ac?.value ?? "-"}</span>
             ${model.economy.movement ? `<span data-tooltip="${escape(i18n("midi-qol.Hub.Movement"))}">${mark("movement")} ${model.economy.movement.remaining}/${model.economy.movement.allowed} ${escape(model.economy.movement.units)}</span>` : ""}</div>
-          <div class="midi-hub-conditions">${conditions}</div>
           ${held}
         </div>
       </div>`;
