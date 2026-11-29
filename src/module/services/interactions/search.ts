@@ -226,6 +226,7 @@ const dispositionLabel = (disposition: number) => {
 
 export function registerSearchContributors() {
   register("searchables", "midi-qol.hiddenCreatures", hiddenCreatures, { label: "Midi-QOL: hiding creatures" });
+  register("interactionAccess", "midi-qol.record", { access: target => accessOf(target) }, { label: "Midi-QOL: the object's access part" });
   register("searchables", "midi-qol.hiddenPlaceables", hiddenPlaceables, { label: "Midi-QOL: hidden placeables with a find DC" });
   Hooks.on("renderPlaceableConfig", (app, html) => onRenderPlaceableConfig(app as never, html as HTMLElement));
 }

@@ -22,7 +22,20 @@ export interface LockData {
     spiked?: boolean;
     state?: LockState;
     trap?: Trap;
+    /** Who has tried what (actor uuids by action): with the One attempt rule each gets one try at each */
+    tried?: Partial<Record<TriedAction, string[]>>;
 }
+/** The attempts that are tracked: a roll each, made once per character with the One attempt rule */
+export declare const TRIED_ACTIONS: readonly ["pick", "force", "findTrap", "disarm"];
+export type TriedAction = typeof TRIED_ACTIONS[number];
+/** House rules a module (or the GM's macro) turns on: MidiQOL.interactions.locks.rules.oneAttempt = true. Off: any number of tries */
+export declare const lockRules: {
+    oneAttempt: boolean;
+};
+/** The changes that forget the attempts (all, or some actions') */
+export declare const clearTried: (actions?: readonly TriedAction[]) => {
+    [k: string]: never[];
+};
 export declare const LOCK_ACTIONS: readonly ["open", "close", "unlock", "lock", "pick", "force", "findTrap", "disarm"];
 export type LockAction = typeof LOCK_ACTIONS[number];
 type LockText = LockAction | "trapFound" | "trapLabel";
@@ -75,6 +88,10 @@ export declare function lockConfigParts(prefix: string, target: unknown): {
 } | undefined;
 export declare const locksApi: {
     register: typeof registerLockable;
+    rules: {
+        oneAttempt: boolean;
+    };
+    clearTried: (prefix: string, target: InteractionTarget, actions?: readonly TriedAction[]) => Promise<void>;
     data: (prefix: string, target: unknown) => LockData | undefined;
     state: (prefix: string, target: InteractionTarget) => LockState | undefined;
     update: typeof updateLockable;

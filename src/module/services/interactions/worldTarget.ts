@@ -2,6 +2,8 @@ import { MODULE_ID } from "../../../midi-qol.js";
 import { configSettings } from "../../settings.js";
 import { _userInitiatedTarget } from "../../utils.js";
 import type { InteractionTarget } from "./registry.js";
+import { register } from "../../api/services.js";
+import { interactionTarget } from "./objectSurface.js";
 
 /*
  * M9 stage 1b (plan ~/Documents/midi-next-M9-world-interactions-plan-2026-11-29.md, 3e): one world target per user
@@ -52,12 +54,13 @@ export async function toggleWorldTarget(ref: Ref, options: { releaseOthers?: boo
   return setWorldTarget(ref, options);
 }
 
-/** What an interaction of the subject acts on: its user's world target (on its scene), else the first token target */
-export function interactionTarget(subject: TokenDocument.Implementation | undefined): InteractionTarget | undefined {
-  const world = worldTarget();
-  if (world && (!subject || world.parent === subject.parent)) return world;
-  return [...(game.user?.targets ?? [])].map(t => t.document as TokenDocument.Implementation).find(t => t !== subject);
-}
+/** midi's interactionTarget service: this user's world target, on the subject's scene */
+const targetProvider = {
+  target(subject?: TokenDocument.Implementation): InteractionTarget | undefined {
+    const world = worldTarget();
+    return world && (!subject || world.parent === subject.parent) ? world : undefined;
+  }
+};
 
 type Box = { x: number, y: number, width: number, height: number };
 /** A tile's rectangle: its position is its anchor (Foundry 14: the centre unless changed), not its top left corner */
@@ -193,6 +196,7 @@ export function registerWorldTargetKeybinding() {
 }
 
 export function setupWorldTargets() {
+  register("interactionTarget", "midi-qol.worldTarget", targetProvider, { label: "Midi-QOL: world targets" });
   Hooks.on("updateUser", (user: User.Implementation, changes: object) => {
     if ("active" in changes) drawWorldTargets();
     if (!flagChanged(changes)) return;

@@ -1,4 +1,4 @@
-import type { InteractionTarget } from "./registry.js";
+import { interactionTarget } from "./objectSurface.js";
 export type WorldTarget = WallDocument.Implementation | TileDocument.Implementation | RegionDocument.Implementation;
 type Ref = WorldTarget | foundry.canvas.placeables.PlaceableObject.Any | string | null | undefined;
 export declare const isWorldTargetable: (doc: unknown) => doc is WorldTarget;
@@ -13,8 +13,6 @@ export declare function clearWorldTarget(): Promise<void>;
 export declare function toggleWorldTarget(ref: Ref, options?: {
     releaseOthers?: boolean;
 }): Promise<WorldTarget | undefined>;
-/** What an interaction of the subject acts on: its user's world target (on its scene), else the first token target */
-export declare function interactionTarget(subject: TokenDocument.Implementation | undefined): InteractionTarget | undefined;
 type Box = {
     x: number;
     y: number;

@@ -8,7 +8,7 @@ import { meleeReach } from "../economy/reach.js";
 import { tokenFor, combatOfToken } from "../../lib/tokenResolver.js";
 import { seesPoints, type ScenePoint } from "../perception/service.js";
 import { defineService, reportServiceProblem } from "../../api/services.js";
-import { accessOf } from "./record.js";
+import { defineObjectSurface, objectAccess } from "./objectSurface.js";
 
 /*
  * M8a: interactions (proposal section 8; plan ~/Documents/midi-next-M8-plan-2026-11-23.md). A creature acts on the
@@ -284,9 +284,6 @@ export function reachReason(id: string, subject: TokenDocument.Implementation, t
   catch (err) { reportServiceProblem("interactionReach", "active provider", "reason() failed; midi's is used", err); return midiReach.reason(query); }
 }
 
-/** An object's access part; a creature has none (its token's flags don't limit Help or Grapple) */
-const objectAccess = (target: InteractionTarget | undefined, kind: InteractionTargetKind) => target && kind !== "creature" ? accessOf(target) : undefined;
-
 /** The interaction's rule on this object: the object's own range (its access part) over the interaction's */
 function ruleOn(id: string, target: InteractionTarget, kind: InteractionTargetKind): InteractionReachRule {
   const range = objectAccess(target, kind)?.range;
@@ -302,6 +299,7 @@ export function registerInteractionBasics() {
   reachService.register("midi-qol", midiReach, { label: "Midi-QOL", priority: 0 });
   game.settings?.register("midi-qol", REACH_SETTING as never, { scope: "world", config: false, type: Object, default: {} } as never);
   registerMidiTargetKinds();
+  defineObjectSurface();
 }
 
 /** Costs are turn costs: checked and spent only in a running combat (as a use's action is) */

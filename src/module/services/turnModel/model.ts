@@ -9,7 +9,7 @@ import { economyPolicy, issues, type UseIssue } from "../economy/issues.js";
 import { budget, budgetKinds, isTracked, type BudgetKindId } from "../economy/ledger.js";
 import { movementState, type MovementState } from "../economy/movement.js";
 import { availableInteractions, type InteractionOffer } from "../interactions/registry.js";
-import { interactionTarget } from "../interactions/worldTarget.js";
+import { interactionTarget } from "../interactions/objectSurface.js";
 import { multiattackState, type MultiattackState } from "../multiattack/service.js";
 import { checklistFor, type ChecklistItem } from "../../lib/checklist.js";
 import { legendaryState } from "../multiattack/legendary.js";

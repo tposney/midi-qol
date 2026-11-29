@@ -16,7 +16,7 @@ import type { ActivityCell, TurnModel } from "../../services/turnModel/model.js"
 import { escape, registerHubSection, type HubContext } from "./sections.js";
 import { takeDash, takeDisengage } from "../../services/economy/movement.js";
 import { runInteraction } from "../../services/interactions/registry.js";
-import { interactionTarget } from "../../services/interactions/worldTarget.js";
+import { interactionTarget } from "../../services/interactions/objectSurface.js";
 import { deferredUses, dropDeferred, releaseDeferred } from "../../lib/deferred.js";
 import { heldUses } from "../../lib/holds.js";
 import { HoldPanel } from "../HoldPanel.js";

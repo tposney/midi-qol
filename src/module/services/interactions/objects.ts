@@ -1,6 +1,8 @@
 import { MODULE_ID } from "../../../midi-qol.js";
 import { unTimedExecuteAsGM } from "../../GMAction.js";
 import { configSettings } from "../../settings.js";
+import { register } from "../../api/services.js";
+import { useTargetsObjects } from "./objectSurface.js";
 import { lockableFor, lockableOf, updateLockable } from "./locks.js";
 import { isWorldTargetable, tileBox, worldTarget, type WorldTarget } from "./worldTarget.js";
 import { partOf, partPath } from "./record.js";
@@ -130,13 +132,8 @@ export function modificationByType(dm: ObjectProfile["dm"], allTypes: string[]):
 
 const damageTypeIds = () => Object.keys((CONFIG as unknown as { DND5E: { damageTypes: Record<string, unknown> } }).DND5E.damageTypes);
 
-/** Whether a use may target objects: its target affects objects, or it is an attack, weapon or spell (the rule, on by
- * default: any attack may target an object; user, 2026-11-29) */
-export function useTargetsObjects(activity: { type?: string, target?: { affects?: { type?: string } } } | undefined): boolean {
-  const type = activity?.target?.affects?.type;
-  if (type && ["object", "creatureOrObject", "any"].includes(type)) return true;
-  return configSettings.optionalRules.attackObjects !== false && activity?.type === "attack";
-}
+/** The rule (on by default: any attack, weapon or spell, may target an object; user, 2026-11-29) */
+const attackTargetsObjects = (activity: { type?: string } | undefined) => configSettings.optionalRules.attackObjects !== false && activity?.type === "attack";
 
 export const isObjectStandIn = (token: unknown): boolean =>
   token instanceof TokenDocument && !!(token.getFlag(MODULE_ID as never, STAND_IN as never) as string | undefined);
@@ -217,7 +214,7 @@ export async function gmObjectStandIn(uuid: string, from?: { x: number, y: numbe
 
 /** The stand-in a use by this user adds to its targets: its world target's, when the use may target objects */
 export async function useStandIn(activity: { type?: string, target?: { affects?: { type?: string } } } | undefined, subject?: TokenDocument.Implementation): Promise<TokenDocument.Implementation | undefined> {
-  if (configSettings.interactions === false || !useTargetsObjects(activity)) return undefined;
+  if (configSettings.interactions === false) return undefined;
   const target = worldTarget();
   if (!target || !objectProfile(target) || (subject && target.parent !== subject.parent)) return undefined;
   const targetUuid = target.uuid ?? "";
@@ -345,6 +342,10 @@ function onRenderObjectConfig(app: { document?: WorldTarget }, html: HTMLElement
 }
 
 export function setupObjects() {
+  register("objectTargets", "midi-qol.objects", {
+    applies: attackTargetsObjects,
+    standIns: async (activity, subject) => { const token = await useStandIn(activity, subject); return token ? [token] : []; }
+  }, { label: "Midi-QOL: attackable objects" });
   for (const hook of ["renderWallConfig", "renderTileConfig"] as const)
     Hooks.on(hook, (app, html) => onRenderObjectConfig(app as never, html as HTMLElement));
   const onActor = (actor: Actor.Implementation, changes: object) => {

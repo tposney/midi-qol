@@ -1,3 +1,4 @@
+import { useTargetsObjects } from "./objectSurface.js";
 import { type WorldTarget } from "./worldTarget.js";
 export interface ObjectProfile {
     name?: string;
@@ -60,16 +61,6 @@ export declare function objectProfile(ref: unknown): ObjectProfile | undefined;
 export declare function parseModification(text: string, allTypes?: string[]): Record<string, number>;
 /** Damage modification in any of its forms as an amount by damage type ("all" or no types chosen: every type) */
 export declare function modificationByType(dm: ObjectProfile["dm"], allTypes: string[]): Record<string, number>;
-/** Whether a use may target objects: its target affects objects, or it is an attack, weapon or spell (the rule, on by
- * default: any attack may target an object; user, 2026-11-29) */
-export declare function useTargetsObjects(activity: {
-    type?: string;
-    target?: {
-        affects?: {
-            type?: string;
-        };
-    };
-} | undefined): boolean;
 export declare const isObjectStandIn: (token: unknown) => boolean;
 export declare const standInObject: (token: TokenDocument.Implementation) => WorldTarget | undefined;
 /** GMAction objectStandIn: the placeable's stand-in, made if needed (only for an attackable placeable) */

@@ -1,0 +1,92 @@
+import { all, defineService, get, reportServiceProblem } from "../../api/services.js";
+import type { InteractionTarget } from "./registry.js";
+
+/*
+ * Object interactions: midi's side. midi has no object behaviour of its own (doors, locks, traps, attackable objects,
+ * world targets are a module's: Midi QOL World); it asks these services, and does nothing when none is provided:
+ *   objectTargets (contributors): whether a use may target objects beyond what its target says, and the tokens that
+ *     stand in for the objects it targets (added to the use's targets);
+ *   interactionTarget (single): what the user's interactions act on when it isn't a token (a door, a tile);
+ *   interactionAccess (single): an object's own limits on who may use it and from how far, over each interaction's.
+ * A stand-in is a token flagged `flags.midi-qol.standInFor` (its object's uuid): midi's targeting counts it only in an
+ * explicit target list or for a use that targets objects, hidden or not (utils isValidTarget, _canSenseModes).
+ */
+
+type UseActivity = { type?: string, target?: { affects?: { type?: string } } } | undefined;
+
+export interface ObjectTargetsProvider {
+  /** A use that may target objects though its target doesn't say so (a rule: any attack) */
+  applies?(activity: UseActivity): boolean;
+  /** The stand-in tokens this use adds to its targets (the user's targeted object's) */
+  standIns?(activity: UseActivity, subject?: TokenDocument.Implementation): Promise<TokenDocument.Implementation[]> | TokenDocument.Implementation[];
+}
+export interface InteractionTargetProvider {
+  /** The user's non-token target for the subject's interactions, if any */
+  target(subject?: TokenDocument.Implementation): InteractionTarget | undefined;
+}
+
+/** Who may use an object and from how far, over each interaction's own rule */
+export interface ObjectAccess {
+  /** Only the GM is offered its interactions */
+  gmOnly?: boolean;
+  /** Feet a creature must be within to use it, for every interaction on it */
+  range?: number;
+}
+export interface InteractionAccessProvider {
+  /** The object's access (never asked for a creature) */
+  access(target: InteractionTarget, kind: string): ObjectAccess | undefined;
+}
+
+declare module "../../api/services.js" {
+  interface MidiServices { objectTargets: ObjectTargetsProvider, interactionTarget: InteractionTargetProvider, interactionAccess: InteractionAccessProvider }
+}
+
+export const STAND_IN_FLAG = "standInFor";
+const OBJECT_TARGETS = ["object", "creatureOrObject", "any"];
+
+export function defineObjectSurface() {
+  defineService<ObjectTargetsProvider>("objectTargets", { kind: "contributors", description: "Uses that target objects, and the tokens standing in for them" });
+  defineService<InteractionTargetProvider>("interactionTarget", { kind: "single", description: "The user's non-token target for interactions (a door, a tile)" });
+  defineService<InteractionAccessProvider>("interactionAccess", { kind: "single", description: "An object's own access: GM only, its range" });
+}
+
+function contributors(): ObjectTargetsProvider[] {
+  try { return all<ObjectTargetsProvider>("objectTargets"); } catch { return []; }
+}
+
+/** Whether a use may target objects: its target affects objects, or a provider's rule says so */
+export function useTargetsObjects(activity: UseActivity): boolean {
+  const type = activity?.target?.affects?.type;
+  if (type && OBJECT_TARGETS.includes(type)) return true;
+  return contributors().some(provider => {
+    try { return !!provider.applies?.(activity); }
+    catch (err) { reportServiceProblem("objectTargets", "a provider", "applies() failed", err); return false; }
+  });
+}
+
+/** The stand-ins a use adds to its targets */
+export async function useStandIns(activity: UseActivity, subject?: TokenDocument.Implementation): Promise<TokenDocument.Implementation[]> {
+  if (!useTargetsObjects(activity)) return [];
+  const out: TokenDocument.Implementation[] = [];
+  for (const provider of contributors()) {
+    try { out.push(...(await provider.standIns?.(activity, subject) ?? [])); }
+    catch (err) { reportServiceProblem("objectTargets", "a provider", "standIns() failed", err); }
+  }
+  return out;
+}
+
+/** What an interaction of the subject acts on: the provider's target, else the user's first token target */
+export function interactionTarget(subject: TokenDocument.Implementation | undefined): InteractionTarget | undefined {
+  let provided: InteractionTarget | undefined;
+  try { provided = get<InteractionTargetProvider>("interactionTarget")?.target(subject); }
+  catch (err) { reportServiceProblem("interactionTarget", "active provider", "target() failed", err); }
+  if (provided) return provided;
+  return [...(game.user?.targets ?? [])].map(t => t.document as TokenDocument.Implementation).find(t => t !== subject);
+}
+
+/** An object's access; a creature has none (its token's data doesn't limit Help or Grapple) */
+export function objectAccess(target: InteractionTarget | undefined, kind: string): ObjectAccess | undefined {
+  if (!target || kind === "creature") return undefined;
+  try { return get<InteractionAccessProvider>("interactionAccess")?.access(target, kind); }
+  catch (err) { reportServiceProblem("interactionAccess", "active provider", "access() failed", err); return undefined; }
+}

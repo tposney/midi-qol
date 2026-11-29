@@ -1,6 +1,6 @@
 import { tokenFor } from "./lib/tokenResolver.js";
 import { sharesInside } from "./services/interactions/carried.js";
-import { useTargetsObjects } from "./services/interactions/objects.js";
+import { useTargetsObjects } from "./services/interactions/objectSurface.js";
 import { useBarrierBetween } from "./lib/barrierUses.js";
 import { defenceMessageMode } from "../rules/activeDefence/index.js";
 import { vitalityItemName } from "../rules/vitalityItem.js";

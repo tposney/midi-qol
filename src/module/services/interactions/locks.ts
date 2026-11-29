@@ -34,7 +34,19 @@ export interface Trap {
 }
 export type LockState = "open" | "closed" | "locked";
 /** spiked: wedged shut (iron spikes); it won't open until forced, which pulls the spikes */
-export interface LockData { lockDC?: number, forceDC?: number, key?: string, broken?: boolean, spiked?: boolean, state?: LockState, trap?: Trap }
+export interface LockData { lockDC?: number, forceDC?: number, key?: string, broken?: boolean, spiked?: boolean, state?: LockState, trap?: Trap,
+  /** Who has tried what (actor uuids by action): with the One attempt rule each gets one try at each */
+  tried?: Partial<Record<TriedAction, string[]>> }
+
+/** The attempts that are tracked: a roll each, made once per character with the One attempt rule */
+export const TRIED_ACTIONS = ["pick", "force", "findTrap", "disarm"] as const;
+export type TriedAction = typeof TRIED_ACTIONS[number];
+const isTried = (id: string): id is TriedAction => (TRIED_ACTIONS as readonly string[]).includes(id);
+/** House rules a module (or the GM's macro) turns on: MidiQOL.interactions.locks.rules.oneAttempt = true. Off: any number of tries */
+export const lockRules = { oneAttempt: false };
+const oneAttempt = () => lockRules.oneAttempt === true;
+/** The changes that forget the attempts (all, or some actions') */
+export const clearTried = (actions: readonly TriedAction[] = TRIED_ACTIONS) => Object.fromEntries(actions.map(action => [LOCK(`tried.${action}`), []]));
 
 export const LOCK_ACTIONS = ["open", "close", "unlock", "lock", "pick", "force", "findTrap", "disarm"] as const;
 export type LockAction = typeof LOCK_ACTIONS[number];
@@ -253,9 +265,21 @@ export function registerLockable(prefix: string, def: LockableDefinition): () =>
   const ids: string[] = [];
   const action = (id: LockAction, definition: Omit<Parameters<typeof registerInteraction>[1], "targets" | "label" | "relevant"> & { relevant: (c: InteractionContext) => boolean }) => {
     ids.push(`${prefix}.${id}`);
+    const tracked = isTried(id);
+    const actorId = (c: InteractionContext) => c.subject.actor?.uuid ?? "";
     registerInteraction(`${prefix}.${id}`, {
       label: textKey(def, id), icon: ICONS[id], targets: def.kind, range: 5, priority: base - LOCK_ACTIONS.indexOf(id), ...definition,
-      relevant: c => enabledFor(def) && def.holds(c.target) && definition.relevant(c)
+      relevant: c => enabledFor(def) && def.holds(c.target) && definition.relevant(c),
+      // One attempt (the rule): refused once tried; every attempt that was rolled is recorded on the holder
+      ...(tracked ? {
+        available: c => oneAttempt() && data(c).tried?.[id]?.includes(actorId(c)) ? say(lockKey("tried")) : definition.available?.(c),
+        run: async c => {
+          const before = data(c).tried?.[id] ?? [];
+          const result = await definition.run?.(c);
+          if (result !== false && actorId(c) && !before.includes(actorId(c)) && def.holds(c.target)) await update(c, { [LOCK(`tried.${id}`)]: [...before, actorId(c)] });
+          return result;
+        }
+      } : {})
     });
   };
   action("open", { sight: false, cost: { object: 1 }, relevant: c => state(c) === "closed",
@@ -268,7 +292,7 @@ export function registerLockable(prefix: string, def: LockableDefinition): () =>
   action("lock", { sight: false, cost: { object: 1 },
     relevant: c => state(c) === "closed" && !!data(c).key && !data(c).broken,
     available: c => hasKey(c.subject.actor, data(c).key) ? undefined : say(lockKey("noKey")),
-    run: c => update(c, stateChanges(def, c.target!, "locked")) });
+    run: c => update(c, { ...stateChanges(def, c.target!, "locked"), ...clearTried(["pick", "force"]) }) });
   action("pick", { cost: { action: 1 },
     relevant: c => state(c) === "locked" && num(data(c).lockDC) !== undefined,
     available: c => thievesTools(c.subject.actor) ? undefined : say(lockKey("noTools")),
@@ -288,17 +312,18 @@ export function registerLockable(prefix: string, def: LockableDefinition): () =>
       if ((roll.total ?? 0) < dc) return;
       await open(c, { ...(state(c) === "locked" ? { [LOCK("broken")]: true } : {}), ...(data(c).spiked ? { [LOCK("spiked")]: false } : {}) });
     } });
+  // Offered whether or not there is a trap (the players don't know): the roll shows no DC, and a miss reads as no trap does
   action("findTrap", { cost: { action: 1 },
-    relevant: c => armed(c) && !found(c) && num(trap(c)?.findDC) !== undefined,
+    relevant: c => !found(c),
     run: async c => {
-      const dc = trap(c)!.findDC!;
+      const dc = armed(c) ? num(trap(c)?.findDC) : undefined;
       const skills = (c.subject.actor?.system as { skills?: Record<string, { total?: number }> }).skills ?? {};
       const best = (skills.inv?.total ?? 0) > (skills.prc?.total ?? 0) ? "inv" : "prc";
-      const roll = thievesTools(c.subject.actor) && c.options.useTools ? await tools(c, dc) : await skill(c, best, dc);
+      const roll = thievesTools(c.subject.actor) && c.options.useTools ? await tools(c) : await skill(c, best);
       if (!roll) return false;
-      if ((roll.total ?? 0) < dc) return;
-      await markFound(prefix, def, c.target!, c.subject);
-      await ChatMessage.create({ speaker: getSpeaker(c.subject.actor!), content: `<p>${say(textKey(def, "trapFound"), { name: c.subject.name ?? "" })}</p>`,
+      const finds = dc !== undefined && (roll.total ?? 0) >= dc;
+      if (finds) await markFound(prefix, def, c.target!, c.subject);
+      await ChatMessage.create({ speaker: getSpeaker(c.subject.actor!), content: `<p>${say(finds ? textKey(def, "trapFound") : lockKey("noTrapFound"), { name: c.subject.name ?? "" })}</p>`,
         whisper: [game.user!.id, ...game.users!.filter(u => u.isGM).map(u => u.id)] });
     } });
   action("disarm", { cost: { action: 1 },
@@ -338,6 +363,8 @@ export function lockConfigParts(prefix: string, target: unknown): { lock: Config
     compactRow(label("dcs"), [label("lockDC"), numberInput(name("lockDC"), data.lockDC)], [label("forceDC"), numberInput(name("forceDC"), data.forceDC)]),
     compactRow(label("key"), textInput(name("key"), data.key, label("keyHint")), [label("spiked"), checkInput(name("spiked"), data.spiked)]));
   if (data.broken) lock.append(statusLine(label("brokenStatus"), { label: label("repair"), onClick: () => set({ broken: false }) }));
+  const names = [...new Set(Object.values(data.tried ?? {}).flat())].map(uuid => (fromUuidSync(uuid) as { name?: string } | null)?.name).filter(Boolean);
+  if (names.length) lock.append(statusLine(label("triedStatus", { names: names.join(", ") }), { label: label("reset"), onClick: () => updateLockable(prefix, holder, clearTried()) }));
 
   const trapSet = document.createElement("fieldset");
   trapSet.dataset.midiTrap = prefix;
@@ -360,6 +387,8 @@ export function lockConfigParts(prefix: string, target: unknown): { lock: Config
 
 export const locksApi = {
   register: registerLockable,
+  rules: lockRules,
+  clearTried: (prefix: string, target: InteractionTarget, actions?: readonly TriedAction[]) => updateLockable(prefix, target, clearTried(actions)),
   data: (prefix: string, target: unknown) => { const def = lockables.get(prefix); return def ? lockData(def, target) : undefined; },
   state: (prefix: string, target: InteractionTarget) => { const def = lockables.get(prefix); return def ? lockState(def, target) : undefined; },
   update: updateLockable,

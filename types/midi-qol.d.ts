@@ -2,7 +2,7 @@ import { diceControlHTML, wireDicePickers } from "./module/lib/dicePicker.js";
 import { diceChoices, pickDice, rerollChosen, rerollDice, suggestLowChoices } from "./module/services/diceReroll/service.js";
 import { isEphemeralToken, tokenFor, tokenOf } from "./module/lib/tokenResolver.js";
 import { drawObjectControls } from "./module/services/interactions/controls.js";
-import { addConfigPart } from "./module/services/interactions/configSection.js";
+import { addConfigPart, compactRow, statusLine } from "./module/services/interactions/configSection.js";
 import "./module/services/multiattack/official.js";
 import { offerRelease, readierOf, whoMatches } from "./module/lib/deferredTriggers.js";
 import { TurnHudConfig as PlayerSettingsView } from "./module/apps/TurnHudConfig.js";
@@ -497,6 +497,10 @@ export declare const midiLoadApi: {
     interactions: {
         locks: {
             register: typeof import("./module/services/interactions/locks.js").registerLockable;
+            rules: {
+                oneAttempt: boolean;
+            };
+            clearTried: (prefix: string, target: import("./module/services/interactions/registry.js").InteractionTarget, actions?: readonly import("./module/services/interactions/locks.js").TriedAction[]) => Promise<void>;
             data: (prefix: string, target: unknown) => import("./module/services/interactions/locks.js").LockData | undefined;
             state: (prefix: string, target: import("./module/services/interactions/registry.js").InteractionTarget) => import("./module/services/interactions/locks.js").LockState | undefined;
             update: typeof import("./module/services/interactions/locks.js").updateLockable;
@@ -517,6 +521,12 @@ export declare const midiLoadApi: {
             })[];
         };
         config: {
+            form: (html: HTMLElement) => HTMLElement | null;
+            row: typeof compactRow;
+            status: typeof statusLine;
+            number: (name: string, value: unknown, placeholder?: string) => HTMLInputElement;
+            text: (name: string, value: unknown, placeholder?: string) => HTMLInputElement;
+            check: (name: string, value: unknown) => HTMLInputElement;
             addPart: typeof addConfigPart;
             parts: {
                 readonly search: 10;
@@ -549,15 +559,16 @@ export declare const midiLoadApi: {
             toggle: typeof import("./module/services/interactions/worldTarget.js").toggleWorldTarget;
             at: typeof import("./module/services/interactions/worldTarget.js").placeableAt;
             draw: typeof import("./module/services/interactions/worldTarget.js").drawWorldTargets;
-            interactionTarget: typeof import("./module/services/interactions/worldTarget.js").interactionTarget;
+            interactionTarget: typeof import("./module/services/interactions/objectSurface.js").interactionTarget;
         };
+        userInitiated: () => boolean;
     };
     objects: {
         profile: typeof import("./module/services/interactions/objects.js").objectProfile;
         registerDefaults: typeof import("./module/services/interactions/objects.js").registerObjectDefaults;
         isStandIn: (token: unknown) => boolean;
         standInObject: (token: TokenDocument.Implementation) => import("./module/services/interactions/worldTarget.js").WorldTarget | undefined;
-        targetsObjects: typeof import("./module/services/interactions/objects.js").useTargetsObjects;
+        targetsObjects: typeof import("./module/services/interactions/objectSurface.js").useTargetsObjects;
     };
     hands: {
         get: typeof import("./module/services/hands.js").handsOf;
