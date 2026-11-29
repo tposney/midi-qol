@@ -87,7 +87,7 @@ export async function setupTargets(activity: MidiActivity, config: ActivityUseCo
   }
   // remove selection of un-targetable targets TODO
   if (canvas.scene && syncUserTargets) {
-    const tokensIdsToUse: Array<string | null> = workflow.targets.tokens.filter(t => isValidTarget(t)).map(t => t.id);
+    const tokensIdsToUse: Array<string | null> = workflow.targets.tokens.filter(t => isValidTarget(t, { standIns: true })).map(t => t.id);
     updateUserTargets(tokensIdsToUse);
   }
   return true;

@@ -4145,7 +4145,7 @@ export async function expireRollEffect(this: Actor.Implementation, rolltype: str
 /** The members that can be targets (with an actor, not a group…): every member of a token set, with a canvas token or not */
 export function validTargetTokens(tokens?: Iterable<TokenOrDocument>): TokenDocumentSet {
   const members = tokens instanceof TokenDocumentSet ? tokens.documents : [...(tokens ?? [])];
-  return new TokenDocumentSet(members.filter(token => !!token?.actor && isValidTarget(token)));
+  return new TokenDocumentSet(members.filter(token => !!token?.actor && isValidTarget(token, { standIns: true })));
 }
 
 /**
@@ -8043,13 +8043,18 @@ export function getCriticalDamage() {
   return game.user?.isGM ? criticalDamageGM : criticalDamage;
 }
 
-export function isValidTarget(target: TokenOrDocument): boolean {
+/**
+ * Whether a token can be a target. An object's stand-in (interactions/objects.ts: hidden, standing in for a door or tile)
+ * counts only for an explicit target list (`standIns`: the user's targets, a use's targets), never for a scan (nearby
+ * creatures, range or area targeting, flanking, auras), so it is never picked up by anything but the attack on it.
+ */
+export function isValidTarget(target: TokenOrDocument, { standIns = false }: { standIns?: boolean } = {}): boolean {
   if (!target.actor) return false; // Tokens without actors are not valid targets
   // Group and (dnd5e 6.1) faction actors are not creatures
   if (["group", "faction"].includes(target.actor.type)) return false;
   if (target.actor.getFlag(MODULE_ID, "neverTarget")) return false;
-  // An object's stand-in (interactions/objects.ts) is hidden but targetable
   const standIn = !!foundry.utils.getProperty(target instanceof TokenDocument ? target : target.document, `flags.${MODULE_ID}.standInFor`);
+  if (standIn && !standIns) return false;
   if (target instanceof TokenDocument) {
     if (target.isSecret) return false;
     if (target.hidden && !standIn) return false; // hidden tokens are not valid targets

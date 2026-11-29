@@ -127,8 +127,8 @@ export class TargetConfirmationDialog extends HandlebarsApplicationMixin(Applica
     const targets = Array.from(game.user?.targets ?? []);
     let validTargets: Array<string | null> = [];
     for (let target of targets) {
-      // Skip invalid targets
-      if (!isValidTarget(target)) continue;
+      // Skip invalid targets (the user's own targets: an object's stand-in among them stays)
+      if (!isValidTarget(target, { standIns: true })) continue;
 
       // Skip non selectable targets
       if (!this.isTargetSelectable(target)) continue;
