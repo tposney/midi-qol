@@ -25,17 +25,39 @@ export function setupTokenSetMode(enabled: boolean) {
     get() {
       // Only while warnings are shown: a stack on every read is slow
       if (CONFIG.compatibility.mode === CONST.COMPATIBILITY_MODES.SILENT) return this;
-      // V8 heads the stack with the error's own line; Firefox and Safari don't
+      // Deep enough to see whether midi called the reader
+      const limit = Error.stackTraceLimit;
+      Error.stackTraceLimit = 40;
       const stack = new Error().stack?.split("\n") ?? [];
-      const caller = stack[stack[0]?.startsWith("Error") ? 2 : 1] ?? "";
-      // dnd5e and core read `.document` to accept a Token or a TokenDocument: nothing for them to change
-      if (warned.has(caller) || /\/systems\/|\/scripts\/foundry\.m?js/.test(caller)) return this;
+      Error.stackTraceLimit = limit;
+      const { warn, caller } = documentReadWarns(stack);
+      if (!warn || warned.has(caller)) return this;
       warned.add(caller);
       const gives = documentMode ? "workflow token sets and target hooks give TokenDocuments" : "midi's target hooks give TokenDocuments, as workflow token sets will from 14.8.0";
       foundry.utils.logCompatibilityWarning(`midi-qol | ${gives}: use the member itself, not member.document, or set.tokens for the Tokens. ${caller.trim()}`, { since: "14.6.9", until: "14.9.0" });
       return this;
     }
   });
+}
+
+const MIDI = /\/modules\/midi-qol\//;
+const CORE_OR_SYSTEM = /\/systems\/|\/scripts\/foundry\.m?js/;
+const MODULE = /\/modules\/[^/]+\//;
+
+/**
+ * Whether reading `.document` on a TokenDocument warns, from the stack of the read (its first frame the getter): midi's
+ * own code, a macro, or another module running under midi (a midi hook, a macro midi called) reading a member of
+ * midi's sets; not core or dnd5e, nor another module reading a token in its own code (Item Piles' or Sequencer's
+ * `x.document ?? x`: it accepts a Token or a TokenDocument, nothing to change). `caller` keys the once-per-line warning.
+ */
+export function documentReadWarns(stack: string[]): { warn: boolean, caller: string } {
+  // V8 heads the stack with the error's own line ("Error"); Firefox and Safari don't
+  const frames = stack.filter(line => line.trim() && !/^Error\b/.test(line));
+  const caller = frames[1] ?? "";
+  if (MIDI.test(caller)) return { warn: true, caller };
+  if (CORE_OR_SYSTEM.test(caller)) return { warn: false, caller };
+  if (MODULE.test(caller)) return { warn: frames.slice(2).some(frame => MIDI.test(frame)), caller };
+  return { warn: true, caller };
 }
 
 // midi's tokens for actors with none on the scene: a placeable for a token never created, kept by its document
