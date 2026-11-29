@@ -5,7 +5,7 @@ import { setSetting, unmetSettingNeeds } from "../services/settingNeeds/service.
 import { chooseJsonFile } from "../lib/fileDialogs.js";
 import { i18n, i18nFormat, systemConcentrationId } from "../../midi-qol.js";
 import { ModuleReviewDialog } from "./ModuleReviewDialog.js";
-import { autoApplyDamageOptions, autoCEEffectsOptions, autoCheckHitOptions, autoCheckSavesOptions, autoEffectsOptions, autoTargetOptions, CheckedAuthorsList, checkedModuleList, checkMechanic, collectModuleData, collectSettingData, configSettings, coverCalculationOptions, enableWorkflow, exportSettingsToJSON, fetchParams, importSettingsFromJSON, rangeTargetOptions, safeGetGameSetting } from "../settings.js";
+import { autoApplyDamageOptions, autoCEEffectsOptions, autoCheckHitOptions, autoCheckSavesOptions, autoEffectsOptions, autoTargetOptions, CheckedAuthorsList, checkedModuleList, checkMechanic, collectModuleData, collectSettingData, configSettings, coverCalculationOptions, exportSettingsToJSON, fetchParams, importSettingsFromJSON, rangeTargetOptions, safeGetGameSetting } from "../settings.js";
 import { USEFUL_MODULE_VERSIONS, getModuleVersion, installedModules } from "../setupModules.js";
 import { featureOverlapProblems } from "../featureOverlaps.js";
 import { fillAllRulesText, itemsLackingRulesText } from "../lib/rulesText.js";
@@ -486,7 +486,6 @@ export class TroubleShooter extends HandlebarsApplicationMixin(ApplicationV2) {
     const optLabel = (v: any): string => typeof v === "string" ? v : v?.label ?? "";
 
     data.summary.midiSettings = {};
-    data.summary.midiSettings["Enable Roll Automation Support (Client Setting)"] = `${enableWorkflow}`;
     data.summary.midiSettings["Auto Target on Template Draw"] = optLabel(autoTargetOptions[configSettings.autoTarget]);
     data.summary.midiSettings["Auto Target for Ranged Targets/Spells"] = optLabel(rangeTargetOptions[configSettings.rangeTarget]);
     data.summary.midiSettings["Auto Apply Item Effects"] = optLabel(autoEffectsOptions[configSettings.autoItemEffects]);
@@ -969,7 +968,6 @@ export class TroubleShooter extends HandlebarsApplicationMixin(ApplicationV2) {
     data.problems.push(...featureOverlapProblems());
     data.problems.push(...serviceProblemsAsProblems());
     data.problems.push(...settingNeedsAsProblems());
-    this.checkMidiSettings(data);
     this.checkMidiCoverSettings(data)
     this.checkRollBonusPrompts(data);
     this.checkMidiSaveSettings(data);
@@ -1089,24 +1087,6 @@ export class TroubleShooter extends HandlebarsApplicationMixin(ApplicationV2) {
     }
   }
 
-  public static checkMidiSettings(data: TroubleShooterData) {
-    if (!(safeGetGameSetting("midi-qol", "EnableWorkflow"))) {
-      data.problems.push({
-        moduleId: "midi-qol",
-        severity: "Warn",
-        problemSummary: "Combat automation is disabled",
-        problemDetail: "Also need to check on all player clients",
-        fixerFunc: async function (app: TroubleShooter) {
-          game.settings.set("midi-qol", "EnableWorkflow", true).then(() => {
-            fetchParams();
-            TroubleShooter.data = TroubleShooter.collectTroubleShooterData();
-            app.render({ force: true })
-          });
-        },
-        fixerId: -1
-      });
-    }
-  }
 }
 
 /** M32b: the midi settings modules need (the settingNeeds service) that aren't met, each with its Auto Fix */

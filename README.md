@@ -448,7 +448,7 @@ With dnd5e concentration tracking disabled the tab shows only a notice; midi's c
 | Use Actor portrait in chat cards | Use actor portrait instead of token image for characters |
 | Enable midi-qol custom sounds | Override system sounds; configure them with "Configure Midi Custom Sounds" (see [Custom Sounds](#custom-sounds)) |
 
-Roll statistics (Keep Roll Statistics, Save statistics Every, Player statistics only) are set in the **Show Roll Statistics** app (Configure Settings → midi-qol). (Revived and enhanced in 13.0.43)
+Roll statistics are the **Midi Roll Statistics** module's (see [Roll Statistics](#roll-statistics)); midi-qol has no setting for them.
 
 ### Rules text for sample items
 
@@ -533,7 +533,6 @@ The tab starts with *Rules always applied*, which apply whether or not *Optional
 
 | Setting | Description |
 |---------|-------------|
-| Optional Game Rules | Master toggle for optional rules; the rows from Check Flanking to Vitality Death Requires are shown only when it is on |
 | Check Flanking | Check if you and allies flank opponent. Options: none, Advantage Only, Midi Flanking effect, Midi Flanked effect, Midi Flanked + no conga line, or Convenient Effects variants (if installed). Supports hex grids |
 | Flanking Bonus Type | What benefit flanking gives: Advantage (default) or +1 to +5 added to the attack roll (labelled Flanking or Flanked). Flanking applies to melee attacks against a single target; with *Roll a separate attack per target* each roll counts |
 | Flanking requires target can sense flanker | An ally only counts as a flanker if the target can sense them |
@@ -891,23 +890,18 @@ A creature with dnd5e's *No Reactions* effect is offered no reactions. A reactio
 
 ## Roll Statistics
 
-Track roll data per actor and item (attacks, saves, damage taken by type, concentration and death saves):
-- Attack rolls count
-- Criticals/Fumbles
-- Natural 20s
-- Damage rolled vs applied
-- Session and lifetime stats
+Roll statistics are no longer part of midi-qol: they are kept by the **Midi Roll Statistics** module (`midi-roll-stats`).
+midi-qol reports what happens (attack rolls, uses, damage taken, saves, concentration and death saves) through its
+`statistics` service whenever a module provides one, and keeps nothing itself.
 
-**API:**
-```js
-MidiQOL.gameStats.clearStats()        // Reset all (GM)
-MidiQOL.gameStats.clearActorStats(id) // Clear actor (GM)
-MidiQOL.gameStats.endSession()        // End session (GM)
-MidiQOL.gameStats.showStats()         // Display stats
-MidiQOL.gameStats.statData            // Get raw data
-MidiQOL.gameStats.exportToJSON()      // Download as JSON
-MidiQOL.gameStats.exportToCSV()       // Download as CSV
-```
+A world that used midi-qol's own statistics has its figures and its Roll statistics mode taken over by the module the
+first time a GM loads the world with it enabled.
+
+**The module's API** (`game.modules.get("midi-roll-stats").api`): `stats` (the counts, with `clearStats()`,
+`clearActorStats(id)`, `endSession()`, `exportToJSON()`, `exportToCSV()`), `show()` and `RollStatsDisplay`. Its hook
+`midi-roll-stats.updated` replaces `midi-qol.StatsUpdated`.
+
+**Another module's own statistics:** `MidiQOL.services.register("statistics", "my-module", { record: event => ... })`.
 
 ## Magic Resistance
 
@@ -1288,7 +1282,6 @@ Additional states: `AwaitTemplate`, `TemplatePlaced`, `AoETargetConfirmation`, `
 | `midi-qol.ready` | Foundry ready | - |
 | `midi-qol.midiReady` | Midi-QOL fully ready | - |
 | `midi-qol.ConfigSettingsChanged` | Settings changed | - |
-| `midi-qol.StatsUpdated` | Roll stats updated | - |
 | `midi-qol.addUndoEntry` | Undo entry added | undo data |
 | `midi-qol.removeUndoEntry` | Undo entry removed | undo data |
 | `midi-qol.itemUseActivitySelect` | Activity selection dialog | {activities, item} |

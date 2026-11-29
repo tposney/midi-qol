@@ -1,4 +1,4 @@
-import { tokenFor } from "../tokenResolver.js";
+import { tokenFor, combatOfToken } from "../tokenResolver.js";
 import { doReactions } from "../../utils.js";
 import { forcedMovement, type Point } from "../../services/forcedMovement/service.js";
 import { isForcedAction } from "../../services/economy/movement.js";
@@ -191,7 +191,7 @@ function onMoveToken(token: TokenDocument.Implementation, movement: { method?: s
     }
     if (collectEntries(MOVED, context).length) await runEvent(MOVED, context);
     // Reactions are turn-timed: in a running combat only
-    if ((token.combatant as { combat?: { started?: boolean } } | null)?.combat?.started && token.uuid)
+    if (combatOfToken(token) && token.uuid)
       await doReactions(token, token.uuid, null, "reactionmoved", { event });
   })().catch(err => console.error(`midi-qol | moved entries / reactions of ${token.name}`, err));
 }

@@ -1,12 +1,9 @@
 import { i18n } from "../../midi-qol.js"
 import type { DeepPartial } from "fvtt-types/utils";
 import { defaultTargetConfirmationSettings, targetConfirmation } from "../settings.js";
-import { playerSetting, setPlayerSetting } from "./PlayerSettingsView.js";
+import { setUserSetting, userSettingValue } from "../lib/userSettings.js";
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
-function targetConfirmationSetting() {
-  return game.settings!.settings.get("midi-qol.TargetConfirmation" as never) as unknown as Parameters<typeof playerSetting>[0];
-}
 
 export class TargetConfirmationConfig extends HandlebarsApplicationMixin(ApplicationV2) {
   gridMappings = {
@@ -31,7 +28,7 @@ export class TargetConfirmationConfig extends HandlebarsApplicationMixin(Applica
     super(userId ? { ...options, id: `midi-qol-target-confirmation-config-${userId}` } : options);
     this.userId = userId;
     this.settings = userId
-      ? foundry.utils.mergeObject(foundry.utils.deepClone(defaultTargetConfirmationSettings), (playerSetting(targetConfirmationSetting(), userId) ?? {}) as object, { inplace: false })
+      ? foundry.utils.mergeObject(foundry.utils.deepClone(defaultTargetConfirmationSettings), (userSettingValue("midi-qol.TargetConfirmation", userId) ?? {}) as object, { inplace: false })
       : targetConfirmation;
     this.selectedPosition = this.settings.gridPosition ?? foundry.utils.duplicate(defaultTargetConfirmationSettings.gridPosition);
   }
@@ -95,7 +92,7 @@ export class TargetConfirmationConfig extends HandlebarsApplicationMixin(Applica
 
   async _preClose(options) {
     this.settings.gridPosition = this.selectedPosition;
-    if (this.userId) await setPlayerSetting(targetConfirmationSetting(), this.userId, this.settings);
+    if (this.userId) await setUserSetting("midi-qol.TargetConfirmation", this.settings, this.userId);
     else await game.settings.set("midi-qol", "TargetConfirmation", this.settings);
   }
 

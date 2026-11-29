@@ -66,9 +66,8 @@ let generation = 0;
 const STYLES = ["tint", "dim", "hatch", "outline", "hatchOutline"] as const;
 type CueStyle = typeof STYLES[number];
 
-export function registerHiddenGroundCueSetting() {
-  const redraw = () => { lastKey = ""; schedule(); };
-  // Each player's own, in one window (Configure Settings: midi-qol, Hidden ground)
+/** Its window's button (Configure Settings: midi-qol, Hidden ground): registered after midi's own settings button, so listed after it */
+export function registerHiddenGroundCueMenu() {
   game.settings?.registerMenu("midi-qol", "hiddenGroundCueMenu", {
     name: "midi-qol.HiddenGroundCue.Menu.Name",
     label: "midi-qol.HiddenGroundCue.Menu.Label",
@@ -77,6 +76,10 @@ export function registerHiddenGroundCueSetting() {
     type: HiddenGroundCueConfig as never,
     restricted: false
   });
+}
+
+export function registerHiddenGroundCueSetting() {
+  const redraw = () => { lastKey = ""; schedule(); };
   game.settings?.register("midi-qol", "hiddenGroundCue", {
     name: i18n("midi-qol.HiddenGroundCue.Name"),
     hint: i18n("midi-qol.HiddenGroundCue.Hint"),

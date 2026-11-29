@@ -1,4 +1,5 @@
 import { MODULE_ID, i18n } from "../../midi-qol.js";
+import { combatOfToken } from "../lib/tokenResolver.js";
 import { registerInteraction, runInteraction } from "./interactions/registry.js";
 import { configSettings } from "../settings.js";
 import { budget, spend } from "./economy/ledger.js";
@@ -270,8 +271,8 @@ export function registerHands() {
       const hands = handsOf(actor);
       if (!hands.sets[options.index as number]) return false;
       // A draw or stow the Attack action allows: one of its attacks' allowance used
-      const combatant = (subject as { combatant?: { combat?: { started?: boolean } } | null }).combatant;
-      if (combatant?.combat?.started && switchCost(actor, options.index as number).free)
+      // The subject's own combat, whichever combat is being viewed
+      if (combatOfToken(subject) && switchCost(actor, options.index as number).free)
         await spend(actor, "action", { count: 0, counters: { attackDraws: Number(budget(actor, "action").counters.attackDraws ?? 0) + 1 } });
       await activate(actor, hands, options.index as number);
     }

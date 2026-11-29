@@ -175,7 +175,6 @@ const MIDI_COMPLETIONS: CompletionNode = {
       configSettings: { type: "function", detail: "() => object", info: "Get current midi-qol configuration settings" },
       checkRule: { type: "function", detail: "(rule) => any", info: "Get the value of a configured rule" },
       safeGetGameSetting: { type: "function", detail: "(scope, key) => any", info: "Safely get a game setting" },
-      enableWorkflow: { type: "function", detail: "(workflowType) => boolean", info: "Check if a workflow type is enabled" },
 
       // Vitality system
       hasVitalitySystem: { type: "function", detail: "(actor?) => boolean", info: "Check if actor uses vitality system" },

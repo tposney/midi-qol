@@ -1,8 +1,8 @@
-import { activeProviderId, defineService, entries, reportServiceProblem } from "../../api/services.js";
+import { defineService, entries, providers, reportServiceProblem } from "../../api/services.js";
 import { safeGetGameSetting } from "../../settings.js";
 
 /*
- * tokenVisuals (single; M33): what an effect shows on its bearer's token. Effects say what is seen, not how:
+ * tokenVisuals (contributors; M33): what an effect shows on its bearer's token. Effects say what is seen, not how:
  *
  *   flags.midi-qol.visuals: [{ kind: "duplicates", count: "3 - @state.duplicates.destroyed" }, { kind: "glow", color: "#40a0ff" }]
  *
@@ -22,8 +22,10 @@ import { safeGetGameSetting } from "../../settings.js";
  *   }, { priority: 30, available: () => game.modules.get("my-module")?.active });
  *
  * show() is called on every client: a provider that writes documents acts only for the active GM.
- * Setting TokenVisuals picks the provider; "auto" takes the highest priority available (midi's: Token Magic FX,
- * Sequencer, then its own drawing).
+ * Several providers work side by side: each visual goes to the highest priority provider that is available, not
+ * switched off (setting TokenVisualsOff: the providers not to use) and draws its kind (midi's: Token Magic FX,
+ * Sequencer, then its own drawing); a visual with a `file` goes only to one that plays files. So a table with Token
+ * Magic FX and Sequencer gets each kind from whichever draws it, and a provider is asked to show only its share.
  */
 
 export const TOKEN_VISUAL_KINDS = ["duplicates", "blur", "glow", "shield", "shimmer"] as const;
@@ -49,6 +51,8 @@ export interface TokenVisual {
 export interface TokenVisualsProvider {
   /** The kinds it draws; others are not passed to it */
   kinds: readonly string[];
+  /** It plays a visual's `file` (a Sequencer database path or a file) */
+  files?: boolean;
   /** Make the token show exactly these (an empty list: nothing of midi's) */
   show(token: TokenDocument.Implementation, visuals: readonly TokenVisual[]): void | Promise<void>;
 }
@@ -61,13 +65,28 @@ export let tokenVisualsService: ReturnType<typeof defineService<TokenVisualsProv
 
 export function defineTokenVisualsService() {
   tokenVisualsService = defineService<TokenVisualsProvider>("tokenVisuals", {
-    kind: "single",
-    description: "Draws what effects show on their bearer's token (Mirror Image's duplicates, Blur, a glow)",
-    selector: () => {
-      const chosen = safeGetGameSetting("midi-qol", "TokenVisuals") ?? "auto";
-      return chosen === "auto" ? undefined : chosen;
-    }
+    kind: "contributors",
+    description: "Draws what effects show on their bearer's token (Mirror Image's duplicates, Blur, a glow); each kind by the best provider that draws it"
   });
+}
+
+/** The providers the table has switched off */
+function switchedOff(): Set<string> {
+  const off = safeGetGameSetting("midi-qol", "TokenVisualsOff") as Iterable<string> | undefined;
+  return new Set(off ?? []);
+}
+
+/** The providers that may draw, best first: available and not switched off */
+export function usableTokenVisualProviders(): { id: string, label: string, provider: TokenVisualsProvider }[] {
+  const off = switchedOff();
+  const registered = new Map(entries<TokenVisualsProvider>("tokenVisuals").map(e => [e.id, e.provider]));
+  return providers("tokenVisuals").filter(p => p.available && !off.has(p.id) && registered.has(p.id))
+    .sort((a, b) => b.priority - a.priority).map(p => ({ id: p.id, label: p.label ?? p.id, provider: registered.get(p.id)! }));
+}
+
+/** The provider that draws a visual: the best usable one that draws its kind (and plays its file, when it has one) */
+export function tokenVisualProviderFor(visual: { kind: string, file?: string }, usable = usableTokenVisualProviders()) {
+  return usable.find(p => p.provider.kinds.includes(visual.kind) && (!visual.file || p.provider.files));
 }
 
 /** A visual's count: a number, or a formula over the effect's entry state */
@@ -107,8 +126,8 @@ export function tokenVisuals(token: TokenDocument.Implementation): TokenVisual[]
   return [...byKind.values()];
 }
 
-/** What each token was last asked to show, and by which provider */
-const shown = new Map<string, { providerId?: string, key: string }>();
+/** What each token was last asked to show: each provider's share */
+const shown = new Map<string, { providerIds: string[], key: string }>();
 const queues = new Map<string, Promise<unknown>>();
 
 function providerById(id: string | undefined): TokenVisualsProvider | undefined {
@@ -125,18 +144,26 @@ export function refreshTokenVisuals(token: TokenDocument.Implementation, force =
   const uuid = token.uuid;
   if (!uuid) return Promise.resolve();
   const run = async () => {
-    const providerId = activeProviderId("tokenVisuals");
-    const provider = tokenVisualsService.get();
-    const visuals = provider && providerId ? tokenVisuals(token).filter(v => provider.kinds.includes(v.kind)) : [];
-    const key = JSON.stringify(visuals.map(({ effectUuid, ...visual }) => visual));
-    const last = shown.get(uuid);
-    if (!force && last?.providerId === providerId && last?.key === key) return;
-    if (last?.providerId && last.providerId !== providerId) {
-      const old = providerById(last.providerId);
-      if (old) await show(last.providerId, old, token, []);
+    const usable = usableTokenVisualProviders();
+    // Each visual to the provider that draws it
+    const shares = new Map<string, TokenVisual[]>();
+    for (const visual of tokenVisuals(token)) {
+      const by = tokenVisualProviderFor(visual, usable);
+      if (by) shares.set(by.id, [...(shares.get(by.id) ?? []), visual]);
     }
-    shown.set(uuid, { providerId, key });
-    if (provider && providerId) await show(providerId, provider, token, visuals);
+    const key = JSON.stringify([...shares].map(([id, visuals]) => [id, visuals.map(({ effectUuid, ...visual }) => visual)]));
+    const last = shown.get(uuid);
+    if (!force && last?.key === key) return;
+    // One that drew here before and has no share now clears what it drew
+    for (const id of last?.providerIds ?? []) {
+      const old = shares.has(id) ? undefined : providerById(id);
+      if (old) await show(id, old, token, []);
+    }
+    shown.set(uuid, { providerIds: [...shares.keys()], key });
+    for (const [id, visuals] of shares) {
+      const provider = usable.find(p => p.id === id)?.provider;
+      if (provider) await show(id, provider, token, visuals);
+    }
   };
   const next = (queues.get(uuid) ?? Promise.resolve()).then(run, run);
   queues.set(uuid, next);

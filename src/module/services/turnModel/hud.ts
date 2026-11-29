@@ -54,17 +54,18 @@ export const FOUNDRY_HUD = "foundry";
 export const NO_HUD = "none";
 
 /** The roles a player chooses for themselves (the others are the table's only) */
-export const PLAYER_ROLES: readonly HudRole[] = ["combat"];
-/** The player's choice (a user setting), and the table's per role (midi's config) */
+export const PLAYER_ROLES: readonly HudRole[] = ["combat", "turnOrder"];
+/** The player's choice per role (a user setting each), and the table's per role (midi's config) */
 export const PLAYER_SETTING = "turnHud";
+export const PLAYER_SETTINGS: Partial<Record<HudRole, string>> = { combat: PLAYER_SETTING, turnOrder: "turnOrderHud" };
 export const ROLE_DEFAULT_KEY: Record<HudRole, "hudDefaultCombat" | "hudDefaultParty" | "hudDefaultTurnOrder"> =
   { combat: "hudDefaultCombat", party: "hudDefaultParty", turnOrder: "hudDefaultTurnOrder" };
 
 const huds = new Registry<HudProvider>();
 const roleOf = (provider: HudProvider): HudRole => provider.role ?? "combat";
 
-/** The combat role's choices for a player, kept in step with the registry (core's settings forms read them when opened) */
-const playerChoices: Record<string, string> = {};
+/** Each player role's choices for a player, kept in step with the registry (core's settings forms read them when opened) */
+const playerChoices: Partial<Record<HudRole, Record<string, string>>> = Object.fromEntries(PLAYER_ROLES.map(role => [role, {}]));
 
 /** A role's choices: none (or Foundry's hotbar for combat), the registered HUDs; `withDefault`: a player's, "Table default" first */
 export function hudChoices(role: HudRole, { withDefault = false }: { withDefault?: boolean } = {}): Record<string, string> {
@@ -80,8 +81,11 @@ export function hudChoices(role: HudRole, { withDefault = false }: { withDefault
 }
 
 function updateChoices() {
-  for (const key of Object.keys(playerChoices)) delete playerChoices[key];
-  Object.assign(playerChoices, hudChoices("combat", { withDefault: true }));
+  for (const role of PLAYER_ROLES) {
+    const choices = playerChoices[role]!;
+    for (const key of Object.keys(choices)) delete choices[key];
+    Object.assign(choices, hudChoices(role, { withDefault: true }));
+  }
 }
 
 export function registerHud(id: string, provider: HudProvider): () => void {
@@ -109,8 +113,9 @@ export function tableChoice(role: HudRole): string {
 
 /** The player's own setting for a role: a HUD's id, foundry, none, or default (the table's); the table's roles: default */
 export function playerChoice(role: HudRole = "combat", userId: string = game.userId ?? ""): string {
-  if (!PLAYER_ROLES.includes(role)) return DEFAULT_HUD;
-  return String(userSettingValue(`midi-qol.${PLAYER_SETTING}`, userId) ?? DEFAULT_HUD);
+  const setting = PLAYER_SETTINGS[role];
+  if (!setting) return DEFAULT_HUD;
+  return String(userSettingValue(`midi-qol.${setting}`, userId) ?? DEFAULT_HUD);
 }
 
 /** The choice in effect for a role: the player's, else the table's */
@@ -119,9 +124,10 @@ export function hudChoice(role: HudRole = "combat", userId: string = game.userId
   return own === DEFAULT_HUD ? tableChoice(role) : own;
 }
 
-/** Sets the player's choice (combat), or the table's (party, turn order: the GM only) */
+/** Sets the player's choice (combat, turn order), or the table's (party: the GM only) */
 export async function setHudChoice(id: string, role: HudRole = "combat", userId: string = game.userId ?? "") {
-  if (PLAYER_ROLES.includes(role)) return void await setUserSetting(`midi-qol.${PLAYER_SETTING}`, id, userId);
+  const setting = PLAYER_SETTINGS[role];
+  if (setting) return void await setUserSetting(`midi-qol.${setting}`, id, userId);
   await setTableChoice(id, role);
 }
 
@@ -180,19 +186,21 @@ async function refresh() {
 }
 const later = () => setTimeout(() => void refresh(), 0);
 
-/** The player's combat HUD (init): a user setting, "default" follows the table's */
+/** The player's combat and turn order HUDs (init): a user setting each, "default" follows the table's */
 export function registerHudSetting() {
   updateChoices();
-  game.settings?.register("midi-qol", PLAYER_SETTING as never, {
-    name: "midi-qol.Hud.Role.combat",
-    hint: "midi-qol.Hud.RoleHint.combat",
-    scope: "user",
-    config: false,
-    type: String,
-    choices: playerChoices,
-    default: DEFAULT_HUD,
-    onChange: () => void hudChanged()
-  } as never);
+  for (const role of PLAYER_ROLES) {
+    game.settings?.register("midi-qol", PLAYER_SETTINGS[role] as never, {
+      name: `midi-qol.Hud.Role.${role}`,
+      hint: `midi-qol.Hud.RoleHint.${role}`,
+      scope: "user",
+      config: false,
+      type: String,
+      choices: playerChoices[role],
+      default: DEFAULT_HUD,
+      onChange: () => void hudChanged()
+    } as never);
+  }
 }
 
 export function setupHuds() {

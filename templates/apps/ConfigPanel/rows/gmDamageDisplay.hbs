@@ -1,0 +1,12 @@
+<div class="form-group">
+        <label>{{localize "midi-qol.GMDamageDisplay.Name"}}</label>
+        <div class="form-fields">
+          <select name="gmDamageDisplay" data-dtype="String">
+            {{midiSelectOptions gmDamageDisplayOptions selected=configSettings.gmDamageDisplay localize=true}}
+          </select>
+          <select name="gmDamageDsn" data-dtype="String">
+            {{midiSelectOptions gmDsnDisplayOptions selected=configSettings.gmDamageDsn localize=true}}
+          </select>
+        </div>
+        <div class="notes midi-qol-faint">{{{localize "midi-qol.GMDamageDisplay.Hint"}}}</div>
+      </div>

@@ -507,7 +507,7 @@ Still present, deprecated:
 | --- | --- | --- |
 | `saveRolls` | `tokenSaves`, or `saveRoll(token)` | warns |
 | `noAutoDamage` | `workflowOptions.autoRollDamage = "none"`, or return false from `preDamageRollConfig` | 14.8.0 |
-| `noOptionalRules` | No effect: optional rules follow the *Optional rules* setting | 14.8.0 |
+| `noOptionalRules` | No effect: each optional rule follows its own setting | 14.8.0 |
 | `healingAdjustedDamageTotal` | No replacement | 14.8.0 |
 | `healingAdjustedBonusDamageTotal` | No replacement | 14.8.0 |
 | `healingAdjustedOtherDamageTotal` | No replacement | 14.8.0 |

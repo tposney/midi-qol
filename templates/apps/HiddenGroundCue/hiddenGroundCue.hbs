@@ -2,4 +2,11 @@
     {{#each entries}}
     {{formGroup field value=value disabled=disabled localize=true}}
     {{/each}}
+    {{#if occlude}}
+    <div class="form-group">
+        <label>{{localize "midi-qol.SurfaceOcclusion.Name"}}</label>
+        <div class="form-fields"><input type="checkbox" name="{{occlude.name}}" {{checked occlude.value}}></div>
+        <p class="hint">{{localize "midi-qol.SurfaceOcclusion.Hint"}}</p>
+    </div>
+    {{/if}}
 </div>

@@ -1,0 +1,36 @@
+{{#*inline "midiSettingControl"}}
+{{#if (eq control "checkbox")}}<input type="checkbox" name="{{name}}" data-dtype="Boolean" {{checked value}} />
+{{else if (eq control "select")}}<select name="{{name}}" data-dtype="String">{{#if midiSelect}}{{midiSelectOptions options selected=value localize=localize}}{{else}}{{selectOptions options selected=value localize=localize}}{{/if}}</select>
+{{else if (eq control "multiselect")}}<multi-select name="{{name}}">{{selectOptions options selected=value localize=localize}}</multi-select>
+{{else if (eq control "number")}}<input type="number" name="{{name}}" value="{{value}}"{{#if step}} step="{{step}}"{{/if}}{{#if min}} min="{{min}}"{{/if}}{{#if max}} max="{{max}}"{{/if}} />
+{{else}}<input type="text" name="{{name}}" value="{{value}}"{{#if placeholder}} placeholder="{{placeholder}}"{{/if}} />{{/if}}
+{{/inline}}
+<section id="midi-config-{{tab.id}}" class="tab midi-scrollable-list{{#if tab.active}} active{{/if}}" data-group="{{tab.group}}" data-tab="{{tab.id}}" data-tab-label="{{tabLabel}}">
+    {{#each sections}}
+    <div class="midi-qol-box" data-section="{{id}}"{{#if shownWhen}} data-midi-reveal="{{shownWhen}}"{{/if}}>
+        {{#if label}}<div class="midi-qol-settings heading">{{label}}</div>{{/if}}
+        {{#if note}}<div class="notes midi-qol-faint">{{{note}}}</div>{{/if}}
+        {{#if pairs}}
+        <div class="midi-qol-setting-pairs">
+            <span></span><strong>{{../gmLabel}}</strong><strong>{{../playerLabel}}</strong>
+            {{#each pairs}}
+            <label>{{label}}</label>
+            <div>{{#with gm}}{{> midiSettingControl}}{{/with}}</div>
+            <div>{{#with player}}{{> midiSettingControl}}{{/with}}</div>
+            {{/each}}
+        </div>
+        {{/if}}
+        {{#each rows}}
+        {{#if part}}
+        <div class="midi-qol-setting-part" data-search="{{search}}"{{#if shownWhen}} data-midi-reveal="{{shownWhen}}"{{/if}}>{{> (lookup this "part") @root}}</div>
+        {{else}}
+        <div class="form-group" data-search="{{search}}"{{#if shownWhen}} data-midi-reveal="{{shownWhen}}"{{/if}}>
+            <label>{{label}}</label>
+            {{> midiSettingControl}}
+            {{#if hint}}<div class="notes midi-qol-faint">{{{hint}}}</div>{{/if}}
+        </div>
+        {{/if}}
+        {{/each}}
+    </div>
+    {{/each}}
+</section>

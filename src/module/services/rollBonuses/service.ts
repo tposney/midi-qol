@@ -192,7 +192,7 @@ async function couldMatter(candidate: BonusCandidate, query: RollBonusQuery, rol
 /** Whether this user sees what decides the roll's result (an attack's target AC, a save's or check's DC), and hasn't asked to see every offer */
 function outcomeVisible(query: RollBonusQuery): boolean {
   const user = game.user ?? undefined;
-  // A player who wants every offer shown (the ShowAllBonusOffers user setting)
+  // A table that wants every offer shown (the ShowAllBonusOffers world setting)
   if (!user || safeGetGameSetting("midi-qol", "ShowAllBonusOffers")) return false;
   if (query.kind === "attack") return reveals({ subject: "ac", user, caster: query.actor, target: query.target?.actor ?? undefined });
   if (["save", "check", "skill", "tool"].includes(query.kind))

@@ -349,6 +349,22 @@ function spellsHtml(ctx: HubContext): string {
 /** The hands (M27): the active set's main hand (its attack; empty, the unarmed strike) and off hand (its attack, a
  * shield, or taken by a two-handed weapon), each a drop target with a clear button; the other sets small, a click
  * switches (the object interaction in combat), right-click removes one; + adds a set */
+/**
+ * A creature with Multiattack: its button at the start of the bar, left of the weapon sets (the hub keeps its layout);
+ * while one is running, how many attacks are left and the attacks allowed now, beside it
+ */
+function multiattackHtml({ actor, model }: HubContext): string {
+  const own = (actor.type as string) === "npc" ? model.activities.find(c => isMultiattackItem(itemOf(c) as Item.Implementation)) : undefined;
+  if (!own) return "";
+  const run = model.economy.multiattack;
+  const allowed = run ? model.activities.filter(c => run.allowed.includes(c.uuid)) : [];
+  const left = run?.attacksLeft !== null && run?.attacksLeft !== undefined ? ` (${escape(i18n("midi-qol.Hub.AttacksLeft").replace("{n}", String(run.attacksLeft)))})` : "";
+  const state = run ? `${run.complete ? i18n("midi-qol.Multiattack.Done") : i18n("midi-qol.Hub.AllowedNow") + left}` : "";
+  const tip = [own.usable ? i18n("midi-qol.Multiattack.Title").replace("{name}", own.itemName) : own.reason ?? "", state].filter(Boolean).join("<br>");
+  return `<span class="midi-hub-multiattack"><button type="button" class="midi-hub-multi${own.usable ? "" : " midi-hub-unusable"}${run && !run.complete ? " midi-hub-multi-running" : ""}" data-hub-action="use" data-uuid="${escape(own.uuid)}"
+    data-tooltip-html="${escape(tip)}" data-tooltip-direction="UP" aria-label="${escape(own.itemName)}"><i class="fa-solid fa-burst"></i>${run?.attacksLeft ? `<span class="midi-hub-multi-left">${run.attacksLeft}</span>` : ""}</button>${run && !run.complete ? allowed.map(c => useButton(c)).join("") : ""}</span>`;
+}
+
 function handsHtml(ctx: HubContext): string {
   const actor = ctx.actor;
   const hands = handsOf(actor);
@@ -506,22 +522,6 @@ export function registerMidiHubSections() {
     }
   });
 
-  // An NPC's Multiattack: its own button; while the run is open, the attacks it allows (marked free)
-  registerHubSection({
-    id: "midi-qol.multiattack", area: "center", order: 5,
-    when: ({ actor, model }) => (actor.type as string) === "npc" && model.activities.some(c => isMultiattackItem(itemOf(c) as Item.Implementation)),
-    render: ({ model }) => {
-      const own = model.activities.find(c => isMultiattackItem(itemOf(c) as Item.Implementation))!;
-      const run = model.economy.multiattack;
-      const allowed = run ? model.activities.filter(c => run.allowed.includes(c.uuid)) : [];
-      const left = run?.attacksLeft !== null && run?.attacksLeft !== undefined ? ` (${escape(i18n("midi-qol.Hub.AttacksLeft").replace("{n}", String(run.attacksLeft)))})` : "";
-      return `<div class="midi-hub-multiattack">
-        <button type="button" class="midi-hub-multi${own.usable ? "" : " midi-hub-unusable"}" data-hub-action="use" data-uuid="${escape(own.uuid)}"
-          data-tooltip="${escape(own.usable ? i18n("midi-qol.Multiattack.Title").replace("{name}", "") : own.reason ?? "")}"><i class="fa-solid fa-burst"></i> ${escape(own.itemName)}</button>
-        ${run ? `<span class="midi-hub-label">${run.complete ? escape(i18n("midi-qol.Multiattack.Done")) : escape(i18n("midi-qol.Hub.AllowedNow")) + left}</span>${allowed.map(c => useButton(c)).join("")}` : ""}
-      </div>`;
-    }
-  });
 
   // The bar and the tabs: the user's own bar (drag on, drag to reorder, right-click to remove) or the default
   registerHubSection({
@@ -535,7 +535,7 @@ export function registerMidiHubSections() {
       const onBar = new Set(entries.flatMap(e => e.cells.map(c => c.itemUuid)));
       const granted = itemEntries(offered(ctx.model).filter(c => isGranted(itemOf(c)) && !onBar.has(c.itemUuid)));
       const active = [...ctx.model.activities.filter(runningAfterCast).map(c => useButton(c)), ...granted.map(e => entryButton(e))];
-      const bar = `<div class="midi-hub-bar" data-hub-drop="bar">${handsHtml(ctx)}${active.length ? `<span class="midi-hub-active">${active.join("")}</span>` : ""}${entries.map((e, i) => entryButton(e, { barIndex: i, removable: true })).join("")}
+      const bar = `<div class="midi-hub-bar" data-hub-drop="bar">${multiattackHtml(ctx)}${handsHtml(ctx)}${active.length ? `<span class="midi-hub-active">${active.join("")}</span>` : ""}${entries.map((e, i) => entryButton(e, { barIndex: i, removable: true })).join("")}
           <span class="midi-hub-drop-hint">${escape(i18n(own ? "midi-qol.Hub.DropHere" : "midi-qol.Hub.DropToArrange"))}</span>
           ${own ? `<a class="midi-hub-reset" data-hub-action="resetBar" data-tooltip="${escape(i18n("midi-qol.Hub.ResetBar"))}"><i class="fa-solid fa-rotate-left"></i></a>` : ""}</div>`;
       const drawer = ctx.filter || ctx.tab !== "bar" ? drawerHtml(ctx) : "";

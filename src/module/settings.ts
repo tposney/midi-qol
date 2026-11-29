@@ -1,19 +1,17 @@
 import { overlaySettingChanged } from "./lib/entries/overlays.js";
-import { PlayerSettingsView } from "./apps/PlayerSettingsView.js";
-import { registerHiddenGroundCueSetting } from "./lib/hiddenGroundCue.js";
+import { providers as serviceProviders } from "./api/services.js";
+import { TurnHudConfig } from "./apps/TurnHudConfig.js";
+import { registerHiddenGroundCueMenu, registerHiddenGroundCueSetting } from "./lib/hiddenGroundCue.js";
 import { registerInsideLookSetting } from "./lib/insideLook.js";
 import { registerStackPicker } from "./lib/stackPicker.js";
 import { applyChatCardSummaries, registerChatCardSummariesSetting } from "./lib/chatCardSummaries.js";
 import { registerRulesTextSettings } from "./lib/rulesText.js";
 import { debug, setDebugLevel, i18n, debugEnabled, updateFlankingStatusEffects } from "../midi-qol.js";
-import { statisticsProvider } from "./services/statistics/service.js";
-import { ConfigPanel } from "./apps/ConfigPanel.js"
+import { AuthoringConfig, ConfigPanel } from "./apps/ConfigPanel.js"
 import { DependentsExplorer } from "./apps/DependentsExplorer.js";
 import { ModuleReviewDialog } from "./apps/ModuleReviewDialog.js";
-import { RollStatsDisplay } from "../plugins/statistics/display.js";
 import { SoundConfigPanel } from "./apps/SoundConfigPanel.js";
 import { TroubleShooter } from "./apps/TroubleShooter.js";
-import { TargetConfirmationConfig } from "./apps/TargetConfirmationConfig.js";
 import { Workflow } from "./Workflow.js";
 import type { SelectOptions } from "../globals.js";
 
@@ -48,7 +46,8 @@ export let criticalDamage: string;
 export let criticalDamageGM: string;
 export let chatCardUpdates: string;
 export let dragDropTargeting: boolean;
-export let enableWorkflow: boolean;
+/** Retired: roll automation is always supported (how much is automated is the Table settings'). Kept, and true, for modules that still read it */
+export const enableWorkflow = true;
 export let forceHideRoll: boolean;
 export let itemRollButtons: boolean;
 export let midiSoundSettings: any = {};
@@ -182,10 +181,6 @@ export class ConfigSettings {
   preferredGM: string = "";
   ignoreSpellReactionRestriction: boolean = false;
   itemTypeList: string[] | undefined = undefined;
-  /** Retired (M23): read once by the rollStatistics migration */
-  keepRollStats: boolean = false;
-  /** Roll statistics (M23): off, player characters (and the players), or all creatures */
-  rollStatistics: "off" | "players" | "all" = "off";
   mergeCardCondensed: boolean = false;
   addSheetButtons: boolean = true;
   mergeCardMulti: boolean = false;
@@ -197,12 +192,9 @@ export class ConfigSettings {
   highLightCriticalAttackOnly: boolean = false;
   markPlayerDefeated: boolean = false;
   markNonPlayerDefeated: boolean = false;
-  optionalRulesEnabled: boolean = false;
   paranoidGM: boolean = false;
   playerRollSaves: string = "none";
   playerSaveTimeout: number = 0;
-  /** Retired (M23): read once by the rollStatistics migration */
-  playerStatsOnly: boolean = false;
   rangeTarget: string = "none";
   reactionTimeout: number = 10;
   recordAOO = "none";
@@ -220,8 +212,6 @@ export class ConfigSettings {
   rollSkillsBlind: string[] = [];
   blindRollDisplay: string = "hidden";
   savesBeforeDamage: boolean = false;
-  /** Retired (M23): statistics are saved a few seconds after the last event */
-  saveStatsEvery: number = 20;
   showFastForward: boolean = false;
   showItemDetails: string = "all";
   showReactionAttackRoll: string = "all";
@@ -263,14 +253,14 @@ export class ConfigSettings {
     distanceIncludesHeight: false,
     distanceMeasurement: "center", // "center" = grid square centers, "perimeter" = token perimeters
     mountedUseMountSpace: true,
-    hiddenAdvantage: "perObserver",
+    hiddenAdvantage: "none",
     incapacitated: "nothing",
     raging: "warn",
-    invisAdvantage: "RAW2024",
+    invisAdvantage: "none",
     invisVision: false,
     maxDRValue: false,
     nearbyAllyRanged: 0,
-    nearbyFoe: 5,
+    nearbyFoe: 0,
     optionalCritRule: -1,
     vitalityItem: "", // Item name for vitality pool feature
     vitalityDeadCondition: "dead", // Condition to apply when vitality reaches 0
@@ -289,14 +279,23 @@ export function checkMechanic(mechanic: keyof (typeof configSettings.optionalRul
   return configSettings.optionalRules[mechanic];
 }
 
+/** A rule's value (each rule is on by its own setting: there is no switch over them all) */
 export function checkRule(rule: keyof (typeof configSettings.optionalRules)) {
-  return configSettings.optionalRulesEnabled && configSettings.optionalRules[rule];
+  return configSettings.optionalRules[rule];
 }
 
 /**
+ * The value that means "off" for each rule the retired Optional rules switch gated: what a world that had the switch off
+ * is given once, and what a new world starts with (as when the switch defaulted to off).
+ */
+export const GATED_RULES_OFF = {
+  activeDefence: false, challengeModeArmor: "none", checkFlanking: "off", conditionRules: false, criticalNat20: false, criticalSaves: false,
+  hiddenAdvantage: "none", invisAdvantage: "none", maxDRValue: false, nearbyAllyRanged: 0, nearbyFoe: 0, optionalCritRule: -1, vitalityItem: ""
+} as const;
+
+/**
  * Reset all midi-qol settings to their default values.
- * This resets ConfigSettings, all game.settings (except tracking/stats settings),
- * and ensures EnableWorkflow is set to true.
+ * This resets ConfigSettings and all game.settings (except tracking/stats settings).
  * @returns Promise that resolves when settings have been saved
  */
 export async function resetConfigSettingsToDefaults(): Promise<void> {
@@ -306,13 +305,10 @@ export async function resetConfigSettingsToDefaults(): Promise<void> {
   configSettings = defaultSettings;
 
   // Reset world-scoped game.settings to defaults
-  // Note: EnableWorkflow is explicitly set to true as requested
-  await game.settings.set("midi-qol", "EnableWorkflow", true);
   // PreferredGM is intentionally not reset - user preference
   await game.settings.set("midi-qol", "showGM", false);
   await game.settings.set("midi-qol", "ForceHideRoll", true);
   await game.settings.set("midi-qol", "DragDropTarget", false);
-  // RollStats is intentionally not reset - statistics data
   // CriticalDamage/CriticalDamageGM/ColoredBorders are now in configSettings (reset above via defaultSettings)
   await game.settings.set("midi-qol", "AutoRemoveTargets", "dead");
   await game.settings.set("midi-qol", "TargetConfirmation", defaultTargetConfirmationSettings);
@@ -380,7 +376,6 @@ export function collectSettingData() {
     criticalDamageGM,
     chatCardUpdates,
     dragDropTargeting,
-    enableWorkflow,
     forceHideRoll,
     nsaFlag,
     playerControlsInvisibleTokens,
@@ -587,7 +582,6 @@ export async function importSettingsFromJSON(json) {
   }
   if (json.chatCardUpdates !== undefined) await game.settings.set("midi-qol", "ChatCardUpdates", json.chatCardUpdates);
   await game.settings.set("midi-qol", "DragDropTarget", json.dragDropTargeting);
-  await game.settings.set("midi-qol", "EnableWorkflow", json.enableWorkflow);
   if (json.forceHideRoll !== undefined) {
     if (game.settings.get("midi-qol", "ForceHideRoll") !== json.forceHideRoll) requiresReload = true;
     await game.settings.set("midi-qol", "ForceHideRoll", json.forceHideRoll);
@@ -699,8 +693,10 @@ export let fetchParams = () => {
   //@ts-expect-error legacy boolean value
   if (configSettings.autoItemEffects === false) configSettings.autoItemEffects = "off";
   if (configSettings.playerDamageCard === undefined) configSettings.playerDamageCard = "none";
-  // M23: Keep Roll Statistics + Player statistics only become one setting
-  if (!configSettings.rollStatistics) configSettings.rollStatistics = !configSettings.keepRollStats ? "off" : configSettings.playerStatsOnly ? "players" : "all";
+  // Roll statistics moved to the Midi Roll Statistics module (15.0), which takes its mode from what is stored here: an
+  // older world's two switches become that mode, left on the stored settings for it to read
+  const legacyStats = configSettings as unknown as { rollStatistics?: string, keepRollStats?: boolean, playerStatsOnly?: boolean };
+  if (!legacyStats.rollStatistics && legacyStats.keepRollStats !== undefined) legacyStats.rollStatistics = !legacyStats.keepRollStats ? "off" : legacyStats.playerStatsOnly ? "players" : "all";
   if (configSettings.playerCardDamageDifferent === undefined) configSettings.playerCardDamageDifferent = true;
   if (configSettings.rollAlternate === undefined) configSettings.rollAlternate = "off";
   //@ts-expect-error legacy boolean value
@@ -783,12 +779,11 @@ export let fetchParams = () => {
   if (typeof configSettings.requireMagical !== "string" && configSettings.requireMagical !== true) configSettings.requireMagical = "off";
   if (typeof configSettings.requireMagical !== "string" && configSettings.requireMagical === true) configSettings.requireMagical = "nonspell";
 
-  if (typeof configSettings.optionalRules.nearbyFoe !== "number") {
-    if (configSettings.optionalRulesEnabled)
-      configSettings.optionalRules.nearbyFoe = 5;
-    else
-      configSettings.optionalRules.nearbyFoe = 0;
-  }
+  // The Optional rules switch is gone (15.0): a world stored with it off has each rule it gated off
+  const stored = configSettings as unknown as { optionalRulesEnabled?: boolean };
+  if (typeof configSettings.optionalRules.nearbyFoe !== "number") configSettings.optionalRules.nearbyFoe = stored.optionalRulesEnabled ? 5 : 0;
+  if (stored.optionalRulesEnabled === false) Object.assign(configSettings.optionalRules, GATED_RULES_OFF);
+  Reflect.deleteProperty(configSettings, "optionalRulesEnabled");
   const itemList = Object.keys(CONFIG.Item.typeLabels);
   if (!configSettings.itemTypeList && itemList.length > 0) {
     configSettings.itemTypeList = itemList.filter((type) => !["base", "backpack"].includes(type));
@@ -828,7 +823,8 @@ export let fetchParams = () => {
     delete configSettings.averageNPCDamage;
   }
   if (configSettings.averageDamage === undefined) configSettings.averageDamage = "none";
-  enableWorkflow = game.settings.get("midi-qol", "EnableWorkflow");
+  // The retired EnableWorkflow: a device that had it off reads true again (CAT still checks it)
+  if (game.settings.get("midi-qol", "EnableWorkflow") !== true) void game.settings.set("midi-qol", "EnableWorkflow", true);
   //@ts-expect-error legacy boolean value
   if (configSettings.optionalRules.challengeModeArmor === true) { // old settings
     //@ts-expect-error legacy value
@@ -1560,7 +1556,6 @@ export const consumeResourceOptions = keysToExtendedOptionsObj("ConsumeResourceO
   "both"
 ]);
 
-export const rollStatisticsOptions = keysToOptionsObj("RollStatisticsOptions", ["off", "players", "all"]);
 
 export const averageDamageOptions = keysToExtendedOptionsObj("AverageDamageOptions", [
   "none",
@@ -1671,29 +1666,24 @@ export const registerSettings = function () {
     default: "sentence"
   });
 
-  game.settings.register("midi-qol", "TokenVisuals", {
+  // Token visuals (services/tokenVisuals): every available provider draws the kinds it can; these are not used
+  game.settings.register("midi-qol", "TokenVisualsOff" as never, {
     name: "midi-qol.TokenVisuals.Name",
     hint: "midi-qol.TokenVisuals.Hint",
     scope: "world",
-    type: String,
-    config: true,
-    default: "auto",
-    choices: {
-      auto: "midi-qol.TokenVisuals.auto",
-      "midi-qol.tokenmagic": "Token Magic FX",
-      "midi-qol.sequencer": "Sequencer",
-      "midi-qol.midi": "midi-qol.TokenVisuals.midi",
-      none: "midi-qol.TokenVisuals.none"
-    },
+    config: false,
+    type: new foundry.data.fields.SetField(new foundry.data.fields.StringField({ required: true, blank: false,
+      choices: () => Object.fromEntries(serviceProviders("tokenVisuals").map(p => [p.id, p.label ?? p.id])) })),
+    default: [],
     onChange: () => Hooks.callAll("midi-qol.servicesChanged", "tokenVisuals")
-  });
+  } as never);
 
   game.settings.register("midi-qol", "EntryEditorPlayers", {
     name: "midi-qol.EntryEditorPlayers.Name",
     hint: "midi-qol.EntryEditorPlayers.Hint",
     scope: "world",
     type: Boolean,
-    config: true,
+    config: false,
     default: false
   });
 
@@ -1739,24 +1729,6 @@ export const registerSettings = function () {
     type: Array,
     config: false
   });
-  // M23: the roll statistics (src/plugins/statistics), saved by the active GM
-  game.settings.register("midi-qol", "RollStatistics", {
-    scope: "world",
-    default: {},
-    type: Object,
-    config: false,
-    onChange: () => {
-      void statisticsProvider()?.reload?.();
-      Hooks.callAll("midi-qol.StatsUpdated");
-    }
-  });
-  // 14.x's statistics: kept as they were (their numbers count differently), no longer read
-  game.settings.register("midi-qol", "RollStats", {
-    scope: "world",
-    default: {},
-    type: Object,
-    config: false,
-  });
 
   game.settings.register("midi-qol", "TargetConfirmation", {
     scope: "user",
@@ -1790,12 +1762,14 @@ export const registerSettings = function () {
   registerChatCardSummariesSetting();
   registerRulesTextSettings();
 
+  // The settings panel's Overview: profiles the GM saved (id: its name and a level for each core row)
+  game.settings.register("midi-qol", "SettingsProfiles" as never, { scope: "world", config: false, type: Object, default: {} } as never);
   game.settings.register("midi-qol", "OverlayItems", {
     name: "midi-qol.OverlayItems.Name",
     hint: "midi-qol.OverlayItems.Hint",
     scope: "world",
     default: true,
-    config: true,
+    config: false,
     type: Boolean,
     onChange: () => { void overlaySettingChanged(); }
   });
@@ -1805,7 +1779,7 @@ export const registerSettings = function () {
     hint: "midi-qol.DispelEndsWholeSpell.Hint",
     scope: "world",
     default: false,
-    config: true,
+    config: false,
     type: Boolean
   });
 
@@ -1816,9 +1790,10 @@ export const registerSettings = function () {
   game.settings.register("midi-qol", "ShowAllBonusOffers", {
     name: "midi-qol.ShowAllBonusOffers.Name",
     hint: "midi-qol.ShowAllBonusOffers.Hint",
-    scope: "user",
+    // The table's, in midi's settings panel (Rolls)
+    scope: "world",
     default: false,
-    config: true,
+    config: false,
     type: Boolean
   });
 
@@ -1838,7 +1813,7 @@ export const registerSettings = function () {
     hint: "midi-qol.PresentationWait.Hint",
     scope: "world",
     default: 0,
-    config: true,
+    config: false,
     type: Number,
     range: { min: 0, max: 10, step: 0.5 }
   });
@@ -1849,7 +1824,7 @@ export const registerSettings = function () {
     hint: "midi-qol.PresentationVolume.Hint",
     scope: "user",
     default: 100,
-    config: true,
+    config: false,
     type: Number,
     range: { min: 0, max: 100, step: 5 }
   });
@@ -1858,7 +1833,7 @@ export const registerSettings = function () {
     hint: "midi-qol.PresentationVisuals.Hint",
     scope: "user",
     default: true,
-    config: true,
+    config: false,
     type: Boolean,
     onChange: () => syncVisualsFlag()
   });
@@ -1867,19 +1842,20 @@ export const registerSettings = function () {
     hint: "midi-qol.PresentationReducedMotion.Hint",
     scope: "user",
     default: false,
-    config: true,
+    config: false,
     type: Boolean,
     onChange: () => syncVisualsFlag()
   });
 
+  // Retired (it switched nothing off): still registered, hidden and always true, because CAT's troubleshooter reads the
+  // setting and its name. To be deleted once CAT no longer asks for it.
   game.settings.register("midi-qol", "EnableWorkflow", {
     name: "midi-qol.EnableWorkflow.Name",
-    hint: "midi-qol.EnableWorkflow.Hint",
     scope: "client",
     default: true,
-    config: true,
+    config: false,
     type: Boolean,
-    onChange: fetchParams
+    onChange: value => { if (value !== true) void game.settings.set("midi-qol", "EnableWorkflow", true); }
   });
 
   // Deprecated: PreferredGM has moved to configSettings.preferredGM (shown on GM tab)
@@ -1925,10 +1901,11 @@ export const registerSettings = function () {
   game.settings.register("midi-qol", "ForceHideRoll", {
     name: "midi-qol.ForceHideRoll.Name",
     hint: "midi-qol.ForceHideRoll.Hint",
-    scope: "user",
+    // The table's, in midi's settings panel (Chat & Display)
+    scope: "world",
     default: true,
     type: Boolean,
-    config: true,
+    config: false,
     onChange: fetchParams,
     requiresReload: true
   });
@@ -1936,11 +1913,12 @@ export const registerSettings = function () {
   game.settings.register("midi-qol", "DragDropTarget", {
     name: "midi-qol.DragDropTarget.Name",
     hint: "midi-qol.DragDropTarget.Hint",
-    scope: "world",
+    // Each player's own, in the Player settings window (Targeting)
+    scope: "user",
     default: false,
     type: Boolean,
     onChange: fetchParams,
-    config: true
+    config: false
   });
 
   // Deprecated: CriticalDamage/CriticalDamageGM have moved to configSettings (shown on Workflow > Damage tab)
@@ -1984,7 +1962,7 @@ export const registerSettings = function () {
     scope: "user",
     default: "dead",
     type: String,
-    config: true,
+    config: false,
     choices: autoRemoveTargetsOptions,
     onChange: fetchParams
   });
@@ -1996,25 +1974,29 @@ export const registerSettings = function () {
     type: ConfigPanel as any,
     restricted: true
   });
-
-  // M32e: the players' midi user settings, for the GM
+  // Each player's own midi settings and HUDs (a GM: any player's)
   game.settings.registerMenu("midi-qol", "playerSettings", {
     name: "midi-qol.PlayerSettings.Name",
     label: "midi-qol.PlayerSettings.Label",
     hint: "midi-qol.PlayerSettings.MenuHint",
     icon: "fas fa-users-gear",
-    type: PlayerSettingsView,
+    type: TurnHudConfig as never,
+    // A player sees their own; a GM everyone's
+    restricted: false
+  });
+  // Then the hidden ground window and the authoring settings. Target confirmation is each
+  // player's own, edited from the Player settings window (its window: apps/TargetConfirmationConfig.ts)
+  registerHiddenGroundCueMenu();
+  game.settings.registerMenu("midi-qol", "authoringMenu", {
+    name: "midi-qol.Authoring.Menu.Name",
+    label: "midi-qol.HiddenGroundCue.Menu.Label",
+    hint: "midi-qol.Authoring.Menu.Hint",
+    icon: "fa-solid fa-pen-ruler",
+    type: AuthoringConfig as never,
     restricted: true
   });
 
-  game.settings.registerMenu("midi-qol", "resetSettings", {
-    name: "midi-qol.ResetDefaults.Name",
-    label: "midi-qol.ResetDefaults.Button",
-    hint: "midi-qol.ResetDefaults.Hint",
-    icon: "fas fa-triangle-exclamation",
-    type: ResetSettingsSubmenu,
-    restricted: true
-  });
+
 
   // Register wizard launcher if the wizard module is installed and active
   if (game.modules.get("midi-qol-setup-wizard")?.active) {
@@ -2028,14 +2010,6 @@ export const registerSettings = function () {
     });
   }
 
-  game.settings.registerMenu("midi-qol", "TargetConfirmationConfig", {
-    name: "midi-qol.TargetConfirmationConfig.Name",
-    label: "midi-qol.TargetConfirmationConfig.Name",
-    hint: "midi-qol.TargetConfirmationConfig.Hint",
-    icon: "fas fa-dice-d20",
-    type: TargetConfirmationConfig,
-    restricted: false
-  });
 
   game.settings.registerMenu("midi-qol", "midi-qol-sounds", {
     name: "midi-qol.SoundSettings.Name",
@@ -2046,14 +2020,6 @@ export const registerSettings = function () {
     restricted: true
   });
 
-  game.settings.registerMenu("midi-qol", "showRollStats", {
-    name: "midi-qol.ShowStats",
-    label: "midi-qol.ShowStats",
-    hint: "midi-qol.KeepRollStats.Hint",
-    icon: "fas fa-chart-bar",
-    type: RollStatsDisplay as any,
-    restricted: false
-  });
 
   game.settings.register("midi-qol", "playerControlsInvisibleTokens", {
     name: "midi-qol.playerControlsInvisibleTokens.Name",
@@ -2119,6 +2085,15 @@ export const registerSettings = function () {
         (formGroup as HTMLElement).style.display = "none";
       }
     }
+  });
+
+  game.settings.registerMenu("midi-qol", "resetSettings", {
+    name: "midi-qol.ResetDefaults.Name",
+    label: "midi-qol.ResetDefaults.Button",
+    hint: "midi-qol.ResetDefaults.Hint",
+    icon: "fas fa-triangle-exclamation",
+    type: ResetSettingsSubmenu,
+    restricted: true
   });
 
   game.settings.registerMenu("midi-qol", "troubleShooter", {

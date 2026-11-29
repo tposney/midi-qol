@@ -1,6 +1,5 @@
 import { i18n, MODULE_ID } from "../../midi-qol.js";
-import { activeProviderId, providers } from "../api/services.js";
-import { TOKEN_VISUAL_KINDS, tokenVisualsService, type VisualSpec } from "../services/tokenVisuals/service.js";
+import { TOKEN_VISUAL_KINDS, tokenVisualProviderFor, usableTokenVisualProviders, type VisualSpec } from "../services/tokenVisuals/service.js";
 import { canEditEntries } from "./EntryEditor.js";
 
 /*
@@ -98,9 +97,9 @@ export class VisualsEditor extends HandlebarsApplicationMixin(ApplicationV2) {
 
   async _prepareContext(options) {
     const context = await super._prepareContext(options);
-    const providerId = activeProviderId("tokenVisuals");
-    const provider = tokenVisualsService.get();
-    const providerLabel = providers("tokenVisuals").find(p => p.id === providerId)?.label;
+    // Several providers may draw: each row says which one draws its kind
+    const usable = usableTokenVisualProviders();
+    const providerLabel = usable.map(p => p.label).join(", ") || undefined;
     const counters = effectCounters(this.#effect);
     const used = [...new Set(this.#rows.filter(r => COUNTED.has(r.kind) && r.mode === "less" && r.counter).map(r => r.counter))];
     const files = this.#animationPaths();
@@ -117,7 +116,7 @@ export class VisualsEditor extends HandlebarsApplicationMixin(ApplicationV2) {
         counters: [option("", "—", row.counter), ...counters.concat(row.counter && !counters.includes(row.counter) ? [row.counter] : [])
           .map(c => option(c, c.replace(".", " › "), row.counter))],
         files: files[row.kind] ?? [],
-        unsupported: provider && !provider.kinds.includes(row.kind) ? game.i18n?.format("midi-qol.VisualsEditor.Unsupported", { provider: providerLabel ?? "" }) : ""
+        unsupported: usable.length && !tokenVisualProviderFor({ kind: row.kind }, usable) ? game.i18n?.format("midi-qol.VisualsEditor.Unsupported", { provider: providerLabel ?? "" }) : ""
       })),
       previewCounts: used.map(counter => ({ counter, label: counter.replace(".", " › "), value: this.#preview[counter] ?? 0 })),
       canPreview: this.#rows.length > 0

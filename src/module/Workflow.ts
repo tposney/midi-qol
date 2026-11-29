@@ -1992,13 +1992,13 @@ export class Workflow {
     this.#attackRollModifierTracker.reset();
   }
 
-  /** @deprecated since 14.6.9: has no effect (optional rules follow the Optional rules setting) */
+  /** @deprecated since 14.6.9: has no effect (each optional rule follows its own setting) */
   get noOptionalRules(): boolean | undefined {
-    if (!deprecation("midi-qol | Workflow#noOptionalRules is deprecated and has no effect: optional rules follow the Optional rules setting.", { since: "14.6.9", until: "14.8.0", once: true })) return undefined;
-    return !configSettings.optionalRulesEnabled;
+    if (!deprecation("midi-qol | Workflow#noOptionalRules is deprecated and has no effect: each optional rule follows its own setting.", { since: "14.6.9", until: "14.8.0", once: true })) return undefined;
+    return false;
   }
   set noOptionalRules(_value: boolean | undefined) {
-    deprecation("midi-qol | Workflow#noOptionalRules is deprecated and has no effect: optional rules follow the Optional rules setting.", { since: "14.6.9", until: "14.8.0", once: true });
+    deprecation("midi-qol | Workflow#noOptionalRules is deprecated and has no effect: each optional rule follows its own setting.", { since: "14.6.9", until: "14.8.0", once: true });
   }
   undoData: UndoData | undefined; // Way too big to store. Undos are blanked on reload
 

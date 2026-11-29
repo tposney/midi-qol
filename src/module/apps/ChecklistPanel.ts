@@ -62,7 +62,8 @@ export class ChecklistPanel extends HandlebarsApplicationMixin(ApplicationV2) {
 export function registerChecklistSetting() {
   game.settings?.register("midi-qol", SETTING, {
     name: "midi-qol.Checklist.Setting.Name", hint: "midi-qol.Checklist.Setting.Hint",
-    scope: "user", config: true, type: Boolean, default: true
+    // Each player's own, in the Player settings window
+    scope: "user", config: false, type: Boolean, default: true
   });
 }
 

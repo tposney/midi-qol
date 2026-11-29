@@ -22,7 +22,7 @@ import { declareRule, ruleId, ruleValue } from "../registry.js";
 export const FLANKED_MODES: readonly string[] = ["ceflanked", "ceflankedNoconga", "midiFlanked", "midiFlankedNoConga"];
 export const FLANKING_MODES: readonly string[] = ["advonly", "ceonly", "midiFlanking"];
 
-/** The rule's mode ("off" while optional rules or the rule are off) */
+/** The rule's mode ("off": the rule is off) */
 export function currentFlankingMode(): string {
   const mode = ruleValue("checkFlanking");
   return typeof mode === "string" && mode ? mode : "off";

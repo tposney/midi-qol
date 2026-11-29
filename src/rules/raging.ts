@@ -7,7 +7,7 @@ import { declareRule, ruleId } from "./registry.js";
  * Mechanic raging (2024 Rage): a raging creature can't cast spells. Raging: an applied effect whose origin is an item
  * with the identifier "rage" (dnd5e's Rage gives its effect no status). An issue contributor (MidiQOL.economy.issues):
  * shown wherever issues are (hub, preview, turn model) and acted on as the use starts by the mechanic's level: warn
- * (the default) or enforce; nothing: off. A mechanic: not behind the Optional rules switch.
+ * (the default) or enforce; nothing: off. A mechanic.
  */
 
 export const RAGING_RULE = ruleId("raging");

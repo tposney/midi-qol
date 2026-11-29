@@ -1,0 +1,9 @@
+<div class="form-group">
+      <label>{{localize "midi-qol.RollSkillsBlind.Name"}}</label>
+      <multi-select class="midi-qol-blind-select" name="rollSkillsBlind">
+        {{selectOptions RollSkillsBlindOptions selected=configSettings.rollSkillsBlind localize=true}}
+        {{#each rollSkillsBlind}}
+        <option value "{{id}}" {{selected id ../configSettings.rollSkillsBlind.id}}>{{name}}</option>
+        {{/each}}
+      </multi-select>
+    </div>

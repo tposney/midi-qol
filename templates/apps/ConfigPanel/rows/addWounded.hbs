@@ -1,0 +1,13 @@
+<div class="form-group">
+      <label>{{localize "midi-qol.AddWounded.Name"}}</label>
+      <div class="flexrow 5">
+        <input type="number" style="width:40px;" name="addWounded" value="{{configSettings.addWounded}}" />
+        <select style="margin: 0 5px" name="midiWoundedCondition" data-dtype="String">
+          {{selectOptions StatusEffectOptions selected=configSettings.midiWoundedCondition localize=true}}
+        </select>
+        <select name="addWoundedStyle" data-dtype="String">
+          {{selectOptions AddDeadOptions selected=configSettings.addWoundedStyle localize=true}}
+        </select>
+      </div>
+      <div class="notes midi-qol-faint">{{localize "midi-qol.AddWounded.Hint"}}</div>
+    </div>

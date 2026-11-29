@@ -7,7 +7,7 @@ import { ALL_DAMAGE_KEY, checkRule, configSettings } from "./settings.js";
 import { _closePlayerRollDialogs, playerWaitHandlers, rollDialogsFor } from "./lib/playerWaits.js";
 import { DialogCountdown, dialogCountdownOptions } from "./lib/dialogCountdown.js";
 import { withWorkflowOptionsCodec } from "./lib/workflowOptionsCodec.js";
-import { i18n, log, warn, gameStats, getCanvas, error, debugEnabled, debug, GameSystemConfig, MODULE_ID } from "../midi-qol.js";
+import { i18n, log, warn, getCanvas, error, debugEnabled, debug, GameSystemConfig, MODULE_ID } from "../midi-qol.js";
 import { BONUS_REQUEST, REACTIONS_GROUP_REQUEST, CONCENTRATION_REQUEST, damageActiveHas, damageChangeHas, DEFENCE_REQUEST, REACTIONS_REQUEST, calculateDamageAmounts, hpChangeFromDetail, getToken, getTokenDocument, gmOverTimeEffect, fromActorUuid, promptReactions, hasUsedAction, hasUsedBonusAction, removeActionUsed, removeBonusActionUsed, removeReactionUsed, ReactionItemReference, isEffectExpired, expireEffects, deleteAppliedEffects, getAppliedEffects, CERemoveEffect, CEAddEffectWith, getActor, completeItemUse, completeActivityUse, localActivityOverTimeEffect, validTargetTokens, hasUsedAnyReaction, getVitalityItem, MidiOptions, tokenSourceCenter, toggleStatus, withDeprecatedDamageFields, speakerFor } from "./utils.js";
 import { askRollInline, registerRequestHandler, type IncomingRequest } from "./lib/requests.js";
 import { promptFailedSave } from "./lib/failedSaveResponse.js";
@@ -96,7 +96,6 @@ export let setupSocket = () => {
   registerSocketAndQuery("removeEffectUuids", removeEffectUuids);
   registerSocketAndQuery("removeMostRecentWorkflow", _removeMostRecentWorkflow);
   registerSocketAndQuery("undoLastUseOf", _undoLastUseOf as MidiQueryHandler);
-  registerSocketAndQuery("removeStatsForActorId", removeActorStats);
   registerSocketAndQuery("removeWorkflow", _removeWorkflow);
   registerSocketAndQuery("rollAbility", rollAbility);
   registerSocketAndQuery("rollAbilityV2", rollAbility);
@@ -107,7 +106,6 @@ export let setupSocket = () => {
   registerSocketAndQuery("updateActor", updateActor);
   registerSocketAndQuery("updateEffects", updateEffects);
   registerSocketAndQuery("updateItems", updateItems);
-  registerSocketAndQuery("saveAllStats", GMsaveAllStats)
   registerSocketAndQuery("addUndoChatCards", addUndoChatCards);
   registerSocketAndQuery("removeActionBonusReaction", removeActionBonusReaction);
   registerSocketAndQuery("rollActionSave", rollActionSave);
@@ -342,14 +340,6 @@ async function updateItems(data: { actorUuid: string, updates: Item.UpdateData[]
 async function _toggleStatusEffect(data: { actorUuid: string, statusId: string, options: Actor.ToggleStatusEffectOptions }) {
   const actor = fromActorUuid(data.actorUuid);
   return toggleStatus(actor, data.statusId, data.options);
-}
-
-function removeActorStats(data: { actorId: string }) {
-  return gameStats.GMremoveActorStats(data.actorId)
-}
-
-function GMsaveAllStats() {
-  return gameStats.GMsaveAllStats();
 }
 
 export async function timedExecuteAsGM(toDo: string, data: any) {

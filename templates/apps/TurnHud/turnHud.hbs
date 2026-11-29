@@ -1,27 +1,35 @@
 <div class="midi-qol-turn-hud-body">
-    {{#if userField}}{{formGroup userField value=userId localize=true}}{{/if}}
-    <fieldset>
-        <legend>{{localize "midi-qol.Hud.Roles"}}</legend>
-        {{#each roles}}
-        {{#if readOnly}}
-        <div class="form-group">
-            <label>{{label}}</label>
-            <div class="form-fields"><span>{{shown}}</span></div>
-            <p class="hint">{{hint}}</p>
-        </div>
-        {{else}}
-        {{formGroup field value=value localize=true}}
+    {{#if usersField}}{{formGroup usersField value=others localize=true}}{{/if}}
+    <div class="midi-qol-ps" style="--midi-ps-users: {{columns}}">
+        {{#if usersField}}
+        <div class="midi-qol-ps-row midi-qol-ps-head"><span></span>{{#each users}}<strong>{{name}}</strong>{{/each}}</div>
         {{/if}}
-        {{#if missing}}<p class="hint midi-qol-turn-hud-missing">{{localize "midi-qol.Hud.Missing"}}</p>{{/if}}
+        {{#each groups}}
+        <fieldset data-group="{{id}}">
+            <legend>{{label}}</legend>
+            {{#each rows}}
+            <div class="midi-qol-ps-row">
+                <div class="midi-qol-ps-label">
+                    <label>{{label}}</label>
+                    {{#if hint}}<p class="hint">{{hint}}</p>{{/if}}
+                    {{#if note}}<p class="hint midi-qol-turn-hud-missing">{{note}}</p>{{/if}}
+                </div>
+                {{#each cells}}
+                <div class="midi-qol-ps-cell">
+                    {{#if blank}}<span class="midi-qol-very-faint">—</span>
+                    {{else if object}}
+                    <span class="{{#unless changed}}midi-qol-faint{{/unless}}">{{status}}</span>
+                    <button type="button" class="inline-control icon fa-solid fa-pen" data-action="editObject" data-key="{{key}}" data-user="{{userId}}" data-tooltip="{{localize "midi-qol.PlayerSettings.Edit"}}" aria-label="{{localize "midi-qol.PlayerSettings.Edit"}}"></button>
+                    {{#if changed}}<button type="button" class="inline-control icon fa-solid fa-rotate-left" data-action="resetObject" data-key="{{key}}" data-user="{{userId}}" data-tooltip="{{localize "midi-qol.PlayerSettings.Reset"}}" aria-label="{{localize "midi-qol.PlayerSettings.Reset"}}"></button>{{/if}}
+                    {{else if readOnly}}<span>{{shown}}</span>
+                    {{else}}{{formInput field value=value name=name disabled=disabled localize=true}}{{/if}}
+                </div>
+                {{/each}}
+            </div>
+            {{/each}}
+        </fieldset>
         {{/each}}
-        {{#if click}}
-        {{formGroup click.field value=click.value disabled=click.disabled localize=true}}
-        {{#if click.note}}<p class="hint">{{click.note}}</p>{{/if}}
-        {{/if}}
-        {{#if skipDead}}{{formGroup skipDead.field value=skipDead.value name="skipDefeated" localize=true}}{{/if}}
-        {{#if reminders}}{{formGroup reminders.field value=reminders.value localize=true}}{{/if}}
-        {{#each hubSettings}}{{formGroup field value=value disabled=disabled localize=true}}{{/each}}
-    </fieldset>
+    </div>
     {{#each credits}}<p class="hint midi-qol-turn-hud-credit">{{{this}}}</p>{{/each}}
     {{#each ownSettings}}
     <div class="form-group">
@@ -38,9 +46,23 @@
     <div class="midi-qol-turn-hud-tabs-body">
         {{#each hudTabs}}
         <section class="tab{{#if active}} active{{/if}}" data-group="hud" data-tab="{{id}}">
-            {{#each entries}}
-            {{formGroup field value=value input=input localize=true}}
-            {{/each}}
+            <div class="midi-qol-ps" style="--midi-ps-users: {{@root.columns}}">
+                {{#each entries}}
+                <div class="midi-qol-ps-row">
+                    <div class="midi-qol-ps-label">
+                        <label>{{label}}</label>
+                        {{#if hint}}<p class="hint">{{hint}}</p>{{/if}}
+                    </div>
+                    {{#each cells}}
+                    <div class="midi-qol-ps-cell">
+                        {{#if blank}}<span class="midi-qol-very-faint">—</span>
+                        {{else if html}}{{{html}}}
+                        {{else}}{{formInput field value=value name=name localize=true}}{{/if}}
+                    </div>
+                    {{/each}}
+                </div>
+                {{/each}}
+            </div>
             {{#each tools}}
             <div class="form-group">
                 <label>{{label}}</label>

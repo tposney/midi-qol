@@ -1,7 +1,6 @@
-import { configSettings } from "../settings.js";
 import type { Cue } from "./cues.js";
 import type { TargetOutcome } from "./outcomes.js";
-import { recordStatistic } from "../services/statistics/service.js";
+import { recordStatistic, statisticsProvider } from "../services/statistics/service.js";
 
 /*
  * M23: the statistics service fed from cues (no call from the workflow): on the active GM, which gets every cue in
@@ -92,7 +91,8 @@ function creatureActorId(cue: Cue): string | undefined {
 }
 
 function onCue(cue: Cue): void {
-  if (configSettings.rollStatistics === "off" || !game.users?.activeGM?.isSelf) return;
+  // Fed whenever something keeps statistics (a provider decides what it keeps), from the active GM
+  if (!statisticsProvider() || !game.users?.activeGM?.isSelf) return;
   if (/^attack\.(hit|miss|critical|fumble)$/.test(cue.cue)) return attackEvent(cue);
   if (cue.cue === "use.end") return useEndEvents(cue);
   const save = cue.outcomes[0]?.save;

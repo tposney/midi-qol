@@ -5,7 +5,7 @@ import { configSettings } from "../../settings.js";
 import { getDistance } from "../distance/service.js";
 import { budget, isTracked, spend, type BudgetKindId } from "../economy/ledger.js";
 import { meleeReach } from "../economy/reach.js";
-import { tokenFor } from "../../lib/tokenResolver.js";
+import { tokenFor, combatOfToken } from "../../lib/tokenResolver.js";
 
 /*
  * M8a: interactions (proposal section 8; plan ~/Documents/midi-next-M8-plan-2026-11-23.md). A creature acts on the
@@ -114,7 +114,8 @@ function distanceTo(subject: TokenDocument.Implementation, target: TokenDocument
 }
 
 /** Costs are turn costs: checked and spent only in a running combat (as a use's action is) */
-const inCombat = (token: TokenDocument.Implementation) => !!(token.combatant as { combat?: { started?: boolean } } | null)?.combat?.started;
+// The token's own combat, whichever combat is being viewed (token.combatant only knows the viewed one)
+const inCombat = (token: TokenDocument.Implementation) => !!combatOfToken(token);
 
 const label = (key: string, data?: Record<string, string>) => (data ? game.i18n?.format(key, data) : game.i18n?.localize(key)) ?? key;
 

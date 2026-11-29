@@ -6,7 +6,6 @@ import { DependentsExplorer } from "./module/apps/DependentsExplorer";
 import { MidiActivityChoiceDialog } from "./module/apps/MidiActivityChoiceDialog";
 import { MidiRollChoiceDialog } from "./module/apps/MidiRollChoiceDialog";
 import { ModuleReviewDialog } from "./module/apps/ModuleReviewDialog";
-import { RollStatsDisplay } from "./plugins/statistics/display";
 import { SoundConfigPanel } from "./module/apps/SoundConfigPanel";
 import { TargetConfirmationConfig } from "./module/apps/TargetConfirmationConfig";
 import { UndoWorkflow } from "./module/apps/UndoWorkflow";
@@ -25,7 +24,6 @@ import * as contestedRollModule from "./module/lib/contestedRoll";
 import * as tokenHighlight from "./module/lib/tokenHighlight";
 import * as workflowOptionsCodec from "./module/lib/workflowOptionsCodec";
 import * as settings from "./module/settings";
-import { RollStats } from "./plugins/statistics/rollStats";
 import { checkRule, configSettings, targetConfirmation } from "./module/settings";
 import { SaferSocket, StoredUndoEntry } from "./module/GMAction";
 import * as undo from "./module/undo";
@@ -192,7 +190,6 @@ declare module "fvtt-types/configuration" {
       "midi-qol.setReactionUsed": (actor: Actor.Implementation, effect: ActiveEffect.Implementation) => void;
       "midi-qol.preSetBonusActionUsed": (actor: Actor.Implementation, effect: ActiveEffect.Implementation) => boolean | void;
       "midi-qol.setBonusActionUsed": (actor: Actor.Implementation, effect: ActiveEffect.Implementation) => void;
-      "midi-qol.StatsUpdated": () => void;
       "midi-qol.addUndoEntry": (data: UndoData) => void;
       "midi-qol.midiReady": () => void;
       "midi-qol.ready": () => void;
@@ -227,7 +224,6 @@ declare module "fvtt-types/configuration" {
     "midi-qol.MidiSoundSettings": Record<string, any>;
     "midi-qol.playerControlsInvisibleTokens": boolean;
     "midi-qol.RollStats": Record<string, unknown>;
-    "midi-qol.RollStatistics": import("./plugins/statistics/rollStats").StatsStore | Record<string, never>;
     "midi-qol.acknowledgedOverlaps": string[];
     /** M21: the GM's Multiattack plans, by creature key (compendium source, else actor:<uuid>) */
     "midi-qol.multiattackPlans": Record<string, import("./module/lib/multiattack.js").MultiattackPlan>;
@@ -273,7 +269,6 @@ declare module "fvtt-types/configuration" {
     "midi-qol.tokenDocumentSets": boolean;
     "midi-qol.EntryEditorPlayers": boolean;
     "midi-qol.EntryEditorView": string;
-    "midi-qol.TokenVisuals": string;
     "midi-qol.compatibilityLine": string;
     "midi-qol.PreferredGM": string;
     "midi-qol.MidiSoundSettings-backup": Record<string, any>;
@@ -1083,7 +1078,6 @@ declare global {
     findNearby: typeof utils.findNearby;
     findNearbyCount: typeof utils.findNearbyCount;
     fromUuidSync: typeof fromUuidSync;
-    gameStats: RollStats;
     getCachedChatMessage: typeof utils.getCachedDocument;
     getChanges: typeof utils.getChanges;
     getCheckRollModeFor: typeof utils.getCheckRollModeFor;
@@ -1194,7 +1188,6 @@ declare global {
       MidiRollChoiceDialog: typeof MidiRollChoiceDialog,
       ModuleReviewDialog: typeof ModuleReviewDialog,
       OverTimeEditor: typeof OverTimeEditor,
-      RollStatsDisplay: typeof RollStatsDisplay,
       SoundConfigPanel: typeof SoundConfigPanel,
       TargetConfirmationConfig: typeof TargetConfirmationConfig,
       TargetConfirmationDialog: typeof TargetConfirmationDialog,

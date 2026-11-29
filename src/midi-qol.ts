@@ -17,7 +17,7 @@ import { registerHiddenAdvantageRule } from "./rules/hiddenAdvantage.js";
 import { defineCombatRecordService } from "./module/services/combatRecord/service.js";
 import { registerCombatRecorder } from "./plugins/combatRecorder.js";
 import { registerAutoAnimationsPresenter } from "./plugins/autoAnimations.js";
-import { registerLayoutSettings } from "./module/apps/hub/layout.js";
+import { registerLayoutSettings, setupTrackerPopout } from "./module/apps/hub/layout.js";
 import { registerRemindersSetting } from "./module/apps/hub/reminders.js";
 import { useOptionsApi } from "./module/services/useOptions/registry.js";
 import { diceControlHTML, wireDicePickers } from "./module/lib/dicePicker.js";
@@ -48,7 +48,7 @@ import { registerDefaultInteractions } from "./module/services/interactions/defa
 import { registerGrappleInteractions } from "./module/services/interactions/grapple.js";
 import { registerDoorInteractions } from "./module/services/interactions/doors.js";
 import { setupMovementActions, setupMovementEnforcement } from "./module/services/economy/movement.js";
-import { PlayerSettingsView } from "./module/apps/PlayerSettingsView.js";
+import { TurnHudConfig as PlayerSettingsView } from "./module/apps/TurnHudConfig.js";
 import { registerCardWaits } from "./module/lib/cardWaits.js";
 import { registerMidiActionSchemas } from "./module/lib/entries/actionSchemas.js";
 import { EntryEditor, EntrySheet, registerEntryEditorControls, registerEntrySheet } from "./module/apps/EntryEditor.js";
@@ -134,8 +134,6 @@ import { addConcentrationDependent, addRollTo, addRollToAsync, applyTokenDamage,
 import { addFollowUp } from './module/followUps.js';
 import { highlightTokens } from './module/lib/tokenHighlight.js';
 import { ConfigPanel } from './module/apps/ConfigPanel.js';
-import type { RollStats } from './plugins/statistics/rollStats.js';
-import { registerStatisticsPlugin } from './plugins/statistics/index.js';
 import { defineStatisticsService } from './module/services/statistics/service.js';
 import { registerStatisticsFeed } from './module/lib/statisticsFeed.js';
 import { OnUseMacroOptions } from './module/apps/Item.js';
@@ -160,7 +158,6 @@ import { DependentsExplorer } from './module/apps/DependentsExplorer.js';
 import { MidiActivityChoiceDialog } from './module/apps/MidiActivityChoiceDialog.js';
 import { MidiRollChoiceDialog } from './module/apps/MidiRollChoiceDialog.js';
 import { ModuleReviewDialog } from './module/apps/ModuleReviewDialog.js';
-import { RollStatsDisplay } from './plugins/statistics/display.js';
 import { SoundConfigPanel } from './module/apps/SoundConfigPanel.js';
 import { registerHandlebarsHelpers } from './module/lib/HandlebarsHelpers.js';
 import { MidiRegionActivityBehaviorType } from './module/regionBehaviors/MidiRegionActivityBehaviorType.js';
@@ -268,7 +265,6 @@ Hooks.once("dae.addAutoFields", (addAutoFields: Function, fields: any) => {
   }
 });
 export let allAttackTypes: string[] = []
-export let gameStats: RollStats;
 export let MQItemMacroLabel: string;
 export let MQActivityMacroLabel: string;
 export let MQOnUseOptions: Record<string, string>;
@@ -546,7 +542,6 @@ Object.assign(globalThis.MidiQOL, {
     OverTimeEditor,
     ReactionDialog,
     RollModifyDialog,
-    RollStatsDisplay,
     SoundConfigPanel,
     TargetConfirmationConfig,
     TargetConfirmationDialog,
@@ -820,6 +815,7 @@ Hooks.once('init', async function () {
   registerClickToAttackSetting();
   registerRemindersSetting();
   registerLayoutSettings();
+  setupTrackerPopout();
   registerOverlayPackSetting();
   registerVocabularySetting();
   setupUserSettings();
@@ -857,8 +853,6 @@ Hooks.once('init', async function () {
     let [message, err] = args;
     TroubleShooter.recordError(err, message);
   });
-  // M23: roll statistics, a plugin given midi's public API, fed from the cues
-  gameStats = registerStatisticsPlugin({ services: servicesApi, config: () => configSettings, executeAsGM: (action, data) => timedExecuteAsGM(action, data) });
 });
 //@ts-expect-error
 Hooks.on("dae.modifySpecials", (specKey, specials, _characterSpec) => {
@@ -1409,7 +1403,6 @@ function setupMidiQOLApi() {
     enableWorkflow,
     exportSettingsToJSON,
     fetchParams,
-    gameStats,
     getCheckRollModeFor,
     getSaveRollModeFor,
     humanoid,

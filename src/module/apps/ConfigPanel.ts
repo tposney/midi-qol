@@ -1,18 +1,233 @@
 import { HUD_ROLES, ROLE_DEFAULT_KEY, hudChoices, tableChoice } from "../services/turnModel/hud.js";
+import { SETTINGS_FEATURES, SETTINGS_PROFILES, levelOf, profileOf, sameValue, type SettingsFeature, type SettingsProfile } from "../lib/settingsFeatures.js";
+import { MIDI_SETTINGS } from "../lib/settingsTable.js";
+import { SETTINGS_SECTIONS, SETTINGS_TABS, type SettingRowLayout } from "../lib/settingsLayout.js";
 import { openTurnHudConfig } from "./TurnHudConfig.js";
 import { chooseJsonFile } from "../lib/fileDialogs.js";
 import { registeredSettings, settingValue } from "../lib/settingsRegistry.js";
 import { providers as servicesProviders } from "../api/services.js";
 import { rulesTextCompendiumChoices } from "../lib/rulesText.js";
-import { criticalDamage, criticalDamageChoices, coloredBorders, coloredBordersOptions, importSettingsFromJSON, exportSettingsToJSON, enableWorkflow, wallsBlockRangeOptionsNew, visionTestHeightOptions, templateOriginHeightOptions, templatePlacedOriginOptions, coverCalculationOptions, hiddenAdvantageOptions, addDeadOptions, rollNPCSavesOptions, playerRollSavesOptions, autoCheckHitOptions, autoTargetOptions, rangeTargetOptions, requiresTargetsOptions, autoCheckSavesOptions, saveSummaryStyleOptions, chatCardSummariesOptions, autoRollDamageOptions, removeButtonsOptions, autoApplyDamageOptions, playerDamageCardOptions, damageImmunitiesOptions, showItemDetailsOptions, doReactionsOptions, gmDoReactionsOptions, autoCEEffectsOptions, showReactionAttackRollOptions, recordAOOOptions, EnforceReactionsOptions, EnforceMovementOptions, OpportunityAttacksOptions, ForcedMovementProviderOptions, ProneStandingOptions, autoEffectsOptions, requireMagicalOptions, gmAttackDisplayOptions, gmDamageDisplayOptions, gmDsnDisplayOptions, blindRollDisplayOptions, checkFlankingOptions, flankingBonusOptions, rollAlternateOptions, consumeResourceOptions, averageDamageOptions, rollStatisticsOptions, removeConcentrationEffectsOptions, incapacitatedOptions, checkRangeOptions, targetMustBeSeenOptions, invisAdvantageOptions, confirmAttackDamageOptions, legendaryResistanceOptions, challengeModeArmorOptions, saveDROrderOptions, defaultOtherActivityOptions, doConcentrationCheckOptions, activationAutomationOptions, safeGetGameSetting, distanceMeasurementOptions } from "../settings.js"
+import { criticalDamage, criticalDamageChoices, coloredBorders, coloredBordersOptions, importSettingsFromJSON, exportSettingsToJSON, wallsBlockRangeOptionsNew, visionTestHeightOptions, templateOriginHeightOptions, templatePlacedOriginOptions, coverCalculationOptions, hiddenAdvantageOptions, addDeadOptions, rollNPCSavesOptions, playerRollSavesOptions, autoCheckHitOptions, autoTargetOptions, rangeTargetOptions, requiresTargetsOptions, autoCheckSavesOptions, saveSummaryStyleOptions, chatCardSummariesOptions, autoRollDamageOptions, removeButtonsOptions, autoApplyDamageOptions, playerDamageCardOptions, damageImmunitiesOptions, showItemDetailsOptions, doReactionsOptions, gmDoReactionsOptions, autoCEEffectsOptions, showReactionAttackRollOptions, recordAOOOptions, EnforceReactionsOptions, EnforceMovementOptions, OpportunityAttacksOptions, ForcedMovementProviderOptions, ProneStandingOptions, autoEffectsOptions, requireMagicalOptions, gmAttackDisplayOptions, gmDamageDisplayOptions, gmDsnDisplayOptions, blindRollDisplayOptions, checkFlankingOptions, flankingBonusOptions, rollAlternateOptions, consumeResourceOptions, averageDamageOptions, removeConcentrationEffectsOptions, incapacitatedOptions, checkRangeOptions, targetMustBeSeenOptions, invisAdvantageOptions, confirmAttackDamageOptions, legendaryResistanceOptions, challengeModeArmorOptions, saveDROrderOptions, defaultOtherActivityOptions, doConcentrationCheckOptions, activationAutomationOptions, safeGetGameSetting, distanceMeasurementOptions } from "../settings.js"
 import { configSettings } from "../settings.js"
-import { warn, i18n, error, debug, debugEnabled, log, GameSystemConfig, ceInterface } from "../../midi-qol.js";
+import { warn, i18n, error, debug, debugEnabled, log, GameSystemConfig, ceInterface, MODULE_ID } from "../../midi-qol.js";
 import { installedModules } from "../setupModules.js";
 import type { SelectOptions } from "../../globals.js";
 import { withOptionLabel } from "../lib/HandlebarsHelpers.js";
 const { ApplicationV2, DialogV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
 const PATH = "./modules/midi-qol/sample-config/";
+
+const TAB_TEMPLATE = "modules/midi-qol/templates/apps/ConfigPanel/tab.hbs";
+const ROW_TEMPLATES = "modules/midi-qol/templates/apps/ConfigPanel/rows";
+/** The tabs drawn from the layout: all but the two with templates of their own */
+const LAYOUT_TABS = SETTINGS_TABS.filter(id => id !== "overview" && id !== "modules");
+
+/** A layout row as its template draws it: a setting's control with its label, hint and value, or a template of its own */
+function rowContext(row: SettingRowLayout, context: Record<string, unknown>): Record<string, unknown> | undefined {
+  if ((row.when && !context[row.when]) || (row.unless && context[row.unless])) return undefined;
+  if (row.setting) return gameSettingRow(row);
+  const entry = row.key ? MIDI_SETTINGS[row.key] : undefined;
+  const part = row.part ?? entry?.part;
+  // What the search also finds a row by: its key, and the name of the tab it used to be on
+  const search = [row.key ?? "", entry?.was ? i18n(`midi-qol.Config.Tabs.${entry.was}`) : ""].join(" ").trim();
+  if (part) return { part: `${ROW_TEMPLATES}/${part.replace(/[^A-Za-z0-9]/g, "_")}.hbs`, shownWhen: row.shownWhen, search };
+  if (!row.key || !entry?.control) return undefined;
+  return {
+    name: row.key, label: entry.label ? i18n(entry.label) : row.key, hint: entry.hint ? i18n(entry.hint) : "", control: entry.control,
+    value: foundry.utils.getProperty(configSettings, row.key), options: entry.choices ? foundry.utils.getProperty(context, entry.choices) : undefined,
+    midiSelect: !!entry.midiSelect, localize: !entry.plain, step: entry.step, min: entry.min, max: entry.max, placeholder: entry.placeholder,
+    shownWhen: row.shownWhen, search
+  };
+}
+
+const GAME_SETTING = "midiSetting";
+/** One of midi's own game settings as a row: its control from how it is registered, saved as that setting (not the config) */
+function gameSettingRow(row: SettingRowLayout): Record<string, unknown> | undefined {
+  type Registered = { name?: string, hint?: string, type?: unknown, choices?: Record<string, string>, range?: { min?: number, max?: number, step?: number } };
+  const registered = game.settings?.settings.get(`${MODULE_ID}.${row.setting}` as never) as Registered | undefined;
+  if (!registered) return undefined;
+  const fields = foundry.data.fields;
+  const value = game.settings?.get(MODULE_ID, row.setting as never) as unknown;
+  const choicesOf = (source: unknown) => typeof source === "function" ? (source as () => Record<string, string>)() : source as Record<string, string> | undefined;
+  const set = registered.type instanceof fields.SetField ? registered.type : undefined;
+  const options = set ? choicesOf((set.element as { choices?: unknown }).choices) : choicesOf(registered.choices);
+  const control = set ? "multiselect" : registered.type === Boolean ? "checkbox" : options ? "select" : registered.type === Number ? "number" : "text";
+  return {
+    name: `${GAME_SETTING}.${row.setting}`, label: i18n(registered.name ?? row.setting ?? ""), hint: registered.hint ? i18n(registered.hint) : "", control,
+    value: value instanceof Set ? [...value] : value, options, localize: true, shownWhen: row.shownWhen, search: row.setting,
+    min: registered.range?.min === undefined ? undefined : String(registered.range.min), max: registered.range?.max === undefined ? undefined : String(registered.range.max),
+    step: registered.range?.step === undefined ? undefined : String(registered.range.step)
+  };
+}
+
+/** A tab's sections, each with its rows as drawn */
+function sectionsFor(tab: string, context: Record<string, unknown>) {
+  const asRow = (row: string | SettingRowLayout) => rowContext(typeof row === "string" ? { key: row } : row, context);
+  return SETTINGS_SECTIONS
+    .filter(s => s.tab === tab && (!s.when || context[s.when]) && !(s.unless && context[s.unless]))
+    .map(s => ({
+      id: s.id, label: s.label ? i18n(s.label) : "", note: s.note ? i18n(s.note) : "", shownWhen: s.shownWhen,
+      rows: s.rows.map(asRow).filter(Boolean),
+      pairs: s.pairs?.map(([gm, player]) => ({ label: asRow(player)?.label, gm: asRow(gm), player: asRow(player) }))
+    }));
+}
+
+const PROFILES_SETTING = "SettingsProfiles";
+/** A profile saved from the Overview holds every setting the panel shows, by its control's name (`values`); midi's own: a level per core row */
+type AnyProfile = SettingsProfile & { custom?: boolean, values?: Record<string, unknown> };
+/** midi's profiles, then the world's own (saved from the Overview) */
+function allProfiles(): AnyProfile[] {
+  const saved = (game.settings?.get(MODULE_ID, PROFILES_SETTING as never) ?? {}) as Record<string, { label: string, levels?: Record<string, string>, values?: Record<string, unknown> }>;
+  return [...SETTINGS_PROFILES, ...Object.entries(saved).map(([id, p]) => ({ id: `world.${id}`, label: p.label, levels: p.levels ?? {}, values: p.values, custom: true }))];
+}
+
+/**
+ * The Overview: a view over the panel's own controls. A row's level is read from the controls its values name, and a
+ * level picked sets them (so the tabs show it, and nothing is stored before Save). A profile is a level for several rows.
+ */
+function wireOverview(app: ConfigPanel) {
+  const form = app.element as HTMLElement;
+  const tab = form.querySelector<HTMLElement>("#midi-config-overview");
+  if (!tab) return;
+  type Control = HTMLInputElement | HTMLSelectElement | (HTMLElement & { value: unknown });
+  const control = (key: string) => form.querySelector<Control>(`[name="${key}"]`);
+  const read = (key: string): unknown => {
+    const c = control(key);
+    if (!c) return foundry.utils.getProperty(configSettings, key);
+    if (c instanceof HTMLInputElement && c.type === "checkbox") return c.checked;
+    return c.value;
+  };
+  const write = (key: string, value: unknown) => {
+    const c = control(key);
+    if (!c) return;
+    if (c instanceof HTMLInputElement && c.type === "checkbox") c.checked = !!value;
+    else (c as { value: unknown }).value = Array.isArray(value) ? [...value] : String(value ?? "");
+    c.dispatchEvent(new Event("change", { bubbles: true }));
+  };
+  const feature = (id: string) => SETTINGS_FEATURES.find(f => f.id === id);
+  const levelNow = (id: string) => { const f = feature(id); return f ? levelOf(f, read) : undefined; };
+  const levelLabel = (f: SettingsFeature, id: string | undefined) => i18n(f.levels.find(l => l.id === id)?.label ?? "midi-qol.Overview.Level.custom");
+  const picker = tab.querySelector<HTMLSelectElement>("[data-overview-profile]");
+  const now = tab.querySelector<HTMLElement>("[data-overview-now]");
+  const undo = tab.querySelector<HTMLButtonElement>('[data-overview-action="undo"]');
+  const remove = tab.querySelector<HTMLButtonElement>('[data-overview-action="delete"]');
+  let before: Map<string, unknown> | undefined;
+  let refreshing = false;
+  // Every setting the panel shows, by its control's name, as the form holds it now
+  const formOf = () => (form instanceof HTMLFormElement ? form : form.querySelector("form")) as HTMLFormElement;
+  const allValues = (): Record<string, unknown> => {
+    const data = new foundry.applications.ux.FormDataExtended(formOf()).object as Record<string, unknown>;
+    return Object.fromEntries(Object.entries(data).filter(([name]) => !!control(name)));
+  };
+  /** What a profile would change: a saved one setting by setting, midi's own row by row */
+  const settingLabel = (name: string) => control(name)?.closest(".form-group")?.querySelector("label")?.textContent?.trim() || name;
+  const shownValue = (name: string, value: unknown) => {
+    const c = control(name);
+    const one = (v: unknown) => (c instanceof HTMLSelectElement ? Array.from(c.options).find(o => o.value === String(v))?.text : undefined)
+      ?? c?.querySelector?.(`option[value="${String(v)}"]`)?.textContent ?? (typeof v === "boolean" ? i18n(v ? "Yes" : "No") : String(v ?? ""));
+    return Array.isArray(value) ? value.map(one).join(", ") || "—" : one(value);
+  };
+  const differences = (profile: AnyProfile) => profile.values
+    ? Object.entries(profile.values).filter(([name, value]) => !!control(name) && !sameValue(read(name), value))
+      .map(([name, value]) => ({ label: settingLabel(name), from: shownValue(name, read(name)), to: shownValue(name, value), apply: () => write(name, value), keys: [name] }))
+    : Object.entries(profile.levels).flatMap(([id, level]) => {
+      const f = feature(id);
+      return f && levelNow(id) !== level ? [{ label: i18n(f.label), from: levelLabel(f, levelNow(id)), to: levelLabel(f, level), apply: () => setLevel(f, level), keys: f.levels.flatMap(l => Object.keys(l.values)) }] : [];
+    });
+
+  const refresh = () => {
+    if (refreshing) return;
+    for (const row of Array.from(tab.querySelectorAll<HTMLElement>("[data-feature]"))) {
+      const at = levelNow(row.dataset.feature ?? "");
+      for (const button of Array.from(row.querySelectorAll<HTMLElement>("[data-level]"))) button.classList.toggle("active", button.dataset.level === at);
+      const custom = row.querySelector<HTMLElement>(".midi-qol-overview-custom");
+      if (custom) custom.hidden = !!at;
+    }
+    const profiles = allProfiles();
+    // A saved profile that matches setting for setting, else midi's own by its rows
+    const matched = profiles.find(p => p.values && !differences(p).length)?.id ?? profileOf(profiles.filter(p => !p.values && Object.keys(p.levels).length), levelNow);
+    if (picker && !picker.dataset.chosen) picker.value = matched ?? "";
+    const shown = profiles.find(p => p.id === picker?.value);
+    if (remove) remove.hidden = !shown?.custom;
+    if (now) {
+      const differing = shown ? differences(shown).length : 0;
+      now.textContent = !shown ? i18n("midi-qol.Overview.Profile.None")
+        : differing ? i18n("midi-qol.Overview.Profile.Differs").replace("{n}", String(differing)) : i18n("midi-qol.Overview.Profile.Matches");
+    }
+  };
+  const setLevel = (f: SettingsFeature, levelId: string) => {
+    const level = f.levels.find(l => l.id === levelId);
+    for (const [key, value] of Object.entries(level?.values ?? {})) write(key, value);
+  };
+
+  tab.addEventListener("click", async event => {
+    const target = event.target as HTMLElement;
+    const levelButton = target.closest<HTMLElement>("[data-level]");
+    if (levelButton) {
+      const f = feature(levelButton.closest<HTMLElement>("[data-feature]")?.dataset.feature ?? "");
+      if (f) setLevel(f, levelButton.dataset.level ?? "");
+      return refresh();
+    }
+    const goto = target.closest<HTMLElement>("[data-goto]");
+    if (goto) {
+      const [tabId, sectionId] = (goto.dataset.goto ?? "").split(":");
+      app.changeTab(tabId, "sheet");
+      const section = form.querySelector<HTMLElement>(`#midi-config-${tabId} [data-section="${sectionId}"]`);
+      section?.scrollIntoView({ block: "start" });
+      section?.classList.add("midi-qol-section-shown");
+      window.setTimeout(() => section?.classList.remove("midi-qol-section-shown"), 2000);
+      return;
+    }
+    const action = target.closest<HTMLElement>("[data-overview-action]")?.dataset.overviewAction;
+    const profile = allProfiles().find(p => p.id === picker?.value);
+    if (action === "apply" && profile) {
+      // What it would change, in the panel's own words; unticked ones are left as they are
+      const changes = differences(profile);
+      if (!changes.length) return void ui.notifications?.info(i18n("midi-qol.Overview.Profile.Matches"));
+      const content = `<div class="midi-qol-overview-compare">${changes.map((c, index) => `<label class="checkbox"><input type="checkbox" name="row-${index}" checked> <strong>${foundry.utils.escapeHTML(c.label)}</strong>: ${foundry.utils.escapeHTML(c.from)} → ${foundry.utils.escapeHTML(c.to)}</label>`).join("")}</div>`;
+      const answer = await foundry.applications.api.DialogV2.input({
+        window: { title: profile.custom ? profile.label : i18n(profile.label) }, content, rejectClose: false,
+        ok: { label: i18n("midi-qol.Overview.Profile.Apply") }
+      }) as Record<string, boolean> | null;
+      if (!answer) return;
+      const taken = changes.filter((_, index) => answer[`row-${index}`]);
+      before = new Map(taken.flatMap(c => c.keys).map(key => [key, read(key)]));
+      refreshing = true;
+      try { for (const change of taken) change.apply(); } finally { refreshing = false; }
+      if (undo) undo.disabled = !taken.length;
+    } else if (action === "undo" && before) {
+      for (const [key, value] of before) write(key, value);
+      before = undefined;
+      if (undo) undo.disabled = true;
+    } else if (action === "save") {
+      // Every setting the panel shows, as it stands now (saved or not), under a name
+      const values = allValues();
+      const named = await foundry.applications.api.DialogV2.input({
+        window: { title: i18n("midi-qol.Overview.Profile.SaveAs") }, rejectClose: false,
+        content: `<div class="form-group"><label>${foundry.utils.escapeHTML(i18n("midi-qol.Overview.Profile.Name"))}</label><input type="text" name="name" autofocus></div>`
+      }) as { name?: string } | null;
+      const label = named?.name?.trim();
+      if (!label || !game.user?.isGM) return;
+      const saved = { ...((game.settings?.get(MODULE_ID, PROFILES_SETTING as never) ?? {}) as Record<string, unknown>) };
+      const id = label.slugify({ strict: true }) || foundry.utils.randomID(8);
+      saved[id] = { label, values };
+      await game.settings?.set(MODULE_ID, PROFILES_SETTING as never, saved as never);
+      if (picker && !picker.querySelector(`option[value="world.${id}"]`)) picker.add(new Option(label, `world.${id}`));
+      if (picker) { picker.value = `world.${id}`; picker.dataset.chosen = "1"; }
+    } else if (action === "delete" && profile?.custom && game.user?.isGM) {
+      const saved = { ...((game.settings?.get(MODULE_ID, PROFILES_SETTING as never) ?? {}) as Record<string, unknown>) };
+      delete saved[profile.id.replace(/^world\./, "")];
+      await game.settings?.set(MODULE_ID, PROFILES_SETTING as never, saved as never);
+      picker?.querySelector(`option[value="${profile.id}"]`)?.remove();
+      if (picker) delete picker.dataset.chosen;
+    }
+    refresh();
+  });
+  // A profile picked to look at stays picked; any other control changed: the rows follow it
+  picker?.addEventListener("change", event => { event.stopPropagation(); if (picker.value) picker.dataset.chosen = "1"; else delete picker.dataset.chosen; refresh(); });
+  form.addEventListener("change", event => { if (event.target !== picker) refresh(); });
+  refresh();
+}
 
 export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
   configHookId: number | undefined;
@@ -23,7 +238,7 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
     this.configHookId = Hooks.on("midi-qol.ConfigSettingsChanged", () => {
       this.close();
     });
-    this.activeTab = "gm";
+    this.activeTab = "overview";
     return this;
   }
 
@@ -47,57 +262,27 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static override PARTS = {
     tabs: { template: "templates/generic/tab-navigation.hbs" },
-    gm: { template: "modules/midi-qol/templates/apps/ConfigPanel/gm.hbs" },
-    player: { template: "modules/midi-qol/templates/apps/ConfigPanel/player.hbs" },
-    workflow: { template: "modules/midi-qol/templates/apps/ConfigPanel/workflow.hbs" },
-    concentration: { template: "modules/midi-qol/templates/apps/ConfigPanel/concentration.hbs" },
-    reactions: { template: "modules/midi-qol/templates/apps/ConfigPanel/reactions.hbs" },
-    interactions: { template: "modules/midi-qol/templates/apps/ConfigPanel/interactions.hbs" },
-    combat: { template: "modules/midi-qol/templates/apps/ConfigPanel/combat.hbs" },
-    misc: { template: "modules/midi-qol/templates/apps/ConfigPanel/misc.hbs" },
-    mechanics: { template: "modules/midi-qol/templates/apps/ConfigPanel/mechanics.hbs" },
-    rules: { template: "modules/midi-qol/templates/apps/ConfigPanel/rules.hbs" },
-    quick: { template: "modules/midi-qol/templates/apps/ConfigPanel/quick.hbs" },
+    overview: { template: "modules/midi-qol/templates/apps/ConfigPanel/overview.hbs" },
+    // Every other tab is drawn from the layout (lib/settingsLayout.ts) by one template
+    ...Object.fromEntries(LAYOUT_TABS.map(id => [id, { template: TAB_TEMPLATE }])),
     modules: { template: "modules/midi-qol/templates/apps/ConfigPanel/modules.hbs" },
     footer: { template: "modules/midi-qol/templates/apps/ConfigPanel/footer.hbs" }
   }
 
-  // V13 version:
   static TABS = {
     sheet: {
-      tabs: [
-        {id: "gm"},
-        {id: "player"},
-        {id: "workflow"},
-        {id: "concentration"},
-        {id: "reactions"},
-        {id: "interactions"},
-        {id: "combat"},
-        {id: "misc"},
-        {id: "mechanics"},
-        {id: "rules"},
-        {id: "quick"},
-        {id: "modules"},
-      ],
-      initial: "gm",
+      tabs: SETTINGS_TABS.map(id => ({ id })),
+      initial: "overview",
       labelPrefix: "midi-qol.Config.Tabs"
     }
   // This is silly, but for now there's some types-thinks "mandatory" fields 
   } as unknown as Record<string, foundry.applications.api.ApplicationV2.TabsConfiguration>
-
-  // V12 version:
-  // tabGroups = {
-  //   sheet: "gm"
-  // }
 
   get title() {
     return i18n("midi-qol.ConfigTitle") ?? "Midi-QOL Configuration";
   }
 
   async _prepareContext(options) {
-    if (!enableWorkflow) {
-      ui.notifications?.error("Workflow automation is not enabled")
-    }
     let wallsBlockRangeOptions: SelectOptions = foundry.utils.duplicate(wallsBlockRangeOptionsNew);
     let CoverCalculationOptions: SelectOptions = foundry.utils.duplicate(coverCalculationOptions);
     [{ id: "levelsautocover", name: "'Levels Auto Cover'" }, { id: "simplecover5e", name: "'Simple Cover 5e'" }, { id: "tokencover", name: "'Alternative Token Cover'" }].forEach(module => {
@@ -123,10 +308,6 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
         HiddenAdvantageOptions[module.id] = withOptionLabel(HiddenAdvantageOptions[module.id], `${i18n(HiddenAdvantageOptions[module.id])} - ${game.i18n?.format("MODMANAGE.DepNotInstalled", { missing: "" })}`);
       }
     });
-    let quickSettingsOptions = {};
-    for (let key of Object.keys(quickSettingsDetails)) {
-      quickSettingsOptions[key] = quickSettingsDetails[key].description;
-    }
     /*
     if (configSettings.addWounded > 0 && ["none", undefined].includes(configSettings.addWoundedStyle))
       configSettings.addWoundedStyle = "normal";
@@ -196,8 +377,8 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
     };
     let context: any = {
       configSettings,
-      quickSettings: true,
-      quickSettingsOptions,
+      features: SETTINGS_FEATURES.map(f => ({ id: f.id, label: i18n(f.label), section: f.section, core: !!f.core, levels: f.levels.map(l => ({ id: l.id, label: i18n(l.label) })) })),
+      profiles: allProfiles().map(p => ({ id: p.id, label: p.custom ? p.label : i18n(p.label) })),
       autoCheckHitOptions,
       autoTargetOptions: autoTargetOptionsLocalized,
       defaultOtherActivityOptions,
@@ -229,8 +410,13 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
       EnforceReactionsOptions: EnforceReactionsOptions,
       EnforceMovementOptions: EnforceMovementOptions,
       // M7b: the table's HUD per role
-      HudRoles: HUD_ROLES.map(role => ({ role, name: ROLE_DEFAULT_KEY[role], label: i18n(`midi-qol.Hud.Role.${role}`), hint: i18n(`midi-qol.Hud.RoleHint.${role}`),
-        choices: hudChoices(role), selected: tableChoice(role) })),
+      // A HUD stored whose module is off stays chosen (saving the panel must not change it)
+      HudRoles: HUD_ROLES.map(role => {
+        const stored = String((configSettings as unknown as Record<string, unknown>)[ROLE_DEFAULT_KEY[role]] ?? "") || tableChoice(role);
+        const choices = hudChoices(role);
+        return { role, name: ROLE_DEFAULT_KEY[role], label: i18n(`midi-qol.Hud.Role.${role}`), hint: i18n(`midi-qol.Hud.RoleHint.${role}`),
+          choices: stored in choices ? choices : { ...choices, [stored]: stored }, selected: stored };
+      }),
       OpportunityAttacksOptions: OpportunityAttacksOptions,
       ForcedMovementProviderOptions: ForcedMovementProviderOptions,
       ProneStandingOptions: ProneStandingOptions,
@@ -251,7 +437,6 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
       ConsumeResourceOptions: consumeResourceOptions,
       AddDeadOptions: addDeadOptions,
       AverageDamageOptions: averageDamageOptions,
-      RollStatisticsOptions: rollStatisticsOptions,
       RemoveConcentrationEffectsOptions: removeConcentrationEffectsOptions,
       IncapacitatedOptions: incapacitatedOptions,
       CheckRangeOptions: checkRangeOptions,
@@ -329,42 +514,55 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
     const partContext = await super._preparePartContext(partId, context);
     // @ts-expect-error it's okay
     if (partId in (partContext.tabs ?? {})) partContext.tab = partContext.tabs[partId];
+    if (SETTINGS_SECTIONS.some(section => section.tab === partId)) {
+      // @ts-expect-error the part's own context
+      partContext.sections = sectionsFor(partId, partContext);
+      // @ts-expect-error the part's own context
+      partContext.tabLabel = i18n(`midi-qol.Config.Tabs.${partId}`);
+      // @ts-expect-error the part's own context
+      partContext.gmLabel = i18n("midi-qol.Config.Tabs.gm"); partContext.playerLabel = i18n("midi-qol.Config.Tabs.player");
+    }
     // if (Object.keys(context.tabs).includes(partId)) {
     //   context.tab = context.tabs[partId];
     // }
     return partContext;
   }
 
-  _onSearch(term) {
-    for (let tag of [".midi-qol-box", ".form-group"]) {
-      const elts = Array.from(this.element.querySelectorAll(tag));
-      term = term.toLowerCase().trim();
-      elts.forEach((el) => {
-        // @ts-expect-error
-        if (!term || el.innerText.toLowerCase().includes(term)) {
-          // @ts-expect-error
-          el.style.display = null;
-        } else {
-          // @ts-expect-error
-          el.style.display = "none";
-        }
-      });
+  /** Rows of every tab whose words, key or former tab match; every tab is shown while there is a term */
+  _onSearch(term: string) {
+    const wanted = term.toLowerCase().trim();
+    const root = this.element as HTMLElement;
+    root.classList.toggle("midi-qol-searching", !!wanted);
+    const matches = (el: HTMLElement) => !wanted || `${el.innerText} ${el.dataset.search ?? ""}`.toLowerCase().includes(wanted);
+    for (const box of Array.from(root.querySelectorAll<HTMLElement>("section.tab .midi-qol-box"))) {
+      const rows = Array.from(box.querySelectorAll<HTMLElement>(":scope > .form-group, :scope > .midi-qol-setting-part, :scope > .midi-qol-overview-row"));
+      // A box whose heading matches shows whole; else the rows that match
+      const whole = !rows.length || matches(box.querySelector<HTMLElement>(":scope > .heading") ?? document.createElement("span")) && !!wanted && !!box.querySelector(":scope > .heading");
+      let any = false;
+      for (const row of rows) { const show = whole || matches(row); row.style.display = show ? "" : "none"; any ||= show; }
+      box.style.display = !wanted || any || (!rows.length && matches(box)) ? "" : "none";
     }
+    for (const tab of Array.from(root.querySelectorAll<HTMLElement>("section.tab")))
+      tab.classList.toggle("midi-qol-search-empty", !!wanted && !Array.from(tab.querySelectorAll<HTMLElement>(".midi-qol-box")).some(box => box.style.display !== "none"));
   }
 
   async _onRender(context, options) {
     super._onRender(context, options);
     this.element.querySelector("[data-midi-open-turnhud]")?.addEventListener("click", () => openTurnHudConfig());
-    // A block's options shown only while its switch is on (data-midi-reveal="<the checkbox's name>")
+    // A feature's other settings shown only while its first setting is on (data-midi-reveal="<its name>", or several
+    // names: any of them on). On: a ticked box, a choice other than none / off, a number above 0, some text.
     const form = this.element as HTMLElement;
-    const reveal = () => {
-      for (const el of Array.from(form.querySelectorAll<HTMLElement>("[data-midi-reveal]"))) {
-        const toggle = form.querySelector<HTMLInputElement>(`input[type="checkbox"][name="${el.dataset.midiReveal}"]`);
-        el.hidden = !!toggle && !toggle.checked;
-      }
+    const control = (name: string) => form.querySelector<HTMLInputElement | HTMLSelectElement>(`[name="${name}"]`);
+    const isOn = (name: string) => {
+      const c = control(name);
+      if (!c) return true;
+      if (c instanceof HTMLInputElement && c.type === "checkbox") return c.checked;
+      return !["", "none", "off", "0"].includes(String(c.value).trim());
     };
-    for (const name of new Set(Array.from(form.querySelectorAll<HTMLElement>("[data-midi-reveal]")).map(el => el.dataset.midiReveal)))
-      form.querySelector<HTMLInputElement>(`input[type="checkbox"][name="${name}"]`)?.addEventListener("change", reveal);
+    const names = (el: HTMLElement) => (el.dataset.midiReveal ?? "").split(",").map(n => n.trim()).filter(Boolean);
+    const revealed = Array.from(form.querySelectorAll<HTMLElement>("[data-midi-reveal]"));
+    const reveal = () => { for (const el of revealed) el.hidden = !names(el).some(isOn); };
+    for (const name of new Set(revealed.flatMap(names))) control(name)?.addEventListener("change", reveal);
     reveal();
     // Don't think this was doing anything
     // html.find(".playlist").change(this._playList.bind(this));
@@ -394,10 +592,6 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
         rejectClose: false
       });
     });
-    this.element.querySelector(".optionalRulesEnabled")?.addEventListener("click", event => {
-      configSettings.optionalRulesEnabled = !configSettings.optionalRulesEnabled;
-      this.render({ force: true });
-    });
     this.element.querySelector("#midi-qol-export-config")?.addEventListener("click", exportSettingsToJSON);
     this.element.querySelector("#midi-qol-import-config")?.addEventListener("click", async () => {
       if (await importFromJSONDialog()) this.close();
@@ -406,12 +600,7 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
       elem.addEventListener("mouseenter", this.selectHover.bind(this));
       elem.addEventListener("mouseleave", this.selectHoverOut.bind(this));
     }
-    for (const elem of Array.from(this.element.querySelectorAll(".import-quick-setting"))) {
-      elem.addEventListener("click", async function (event) {
-        const key = event.currentTarget?.id;
-        if (await applySettings.bind(this)(key)) this.close();
-      }.bind(this));
-    }
+    wireOverview(this);
     // @ts-expect-error
     this.element.querySelector('input[type="search"]')?.addEventListener("input", (e) => { this._onSearch(e.currentTarget?.value) });
   }
@@ -445,6 +634,13 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
       const declaration = match ? registeredList[Number(match[1])] : undefined;
       if (declaration && game.user?.can("SETTINGS_MODIFY")) await Reflect.apply(game.settings.set, game.settings, [declaration.module, declaration.key, value]);
     }
+    // midi's own game settings drawn in the panel: each saved as itself, when changed
+    for (const [key, value] of Object.entries((foundry.utils.expandObject(realData) as Record<string, Record<string, unknown>>)[GAME_SETTING] ?? {})) {
+      const now = game.settings?.get(MODULE_ID, key as never) as unknown;
+      if (!sameValue(now, value) && game.user?.can("SETTINGS_MODIFY")) await game.settings?.set(MODULE_ID, key as never, value as never);
+    }
+    delete realData[GAME_SETTING];
+    for (const path of Object.keys(realData)) if (path.startsWith(`${GAME_SETTING}.`)) delete realData[path];
     delete realData.midiRegistered;
     for (const path of Object.keys(realData)) if (path.startsWith("midiRegistered.")) delete realData[path];
     realData.itemTypeList = configSettings.itemTypeList;
@@ -493,277 +689,29 @@ async function fetchConfigFile(filename: string | undefined): Promise<string> {
   return (await fetch(filename)).text();
 }
 
-function showDiffs(current: any, changed: any, flavor: string = "", title: string = ""): Promise<boolean> {
-  const diffs = foundry.utils.diffObject(changed, current, { inner: true });
-  const changes: string[] = [];
-  for (let key of Object.keys(diffs)) {
-    let name: string;
-    if (key.startsWith("gm"))
-      name = key[2].toUpperCase() + key.substring(3);
-    else name = key[0].toUpperCase() + key.substring(1);
-    let longName = i18n("midi-qol." + name + ".Name");
-    if (longName?.startsWith("midi-qol")) longName = name;
-    debug("Show config changes: Name is ", name, key, key.startsWith("gm") ? "GM" : "", i18n(`midi-qol.${name + ".Name"}`))
-    let currentVal = current[key];
-    let changedVal = changed[key];
-    if (typeof currentVal === "object") currentVal = "Object"
-    if (typeof changedVal === "object") changedVal = "Object"
+/**
+ * The authoring settings (how items are written and handled: rules text, the condition editor, macros, overlays, who
+ * may edit rules) in a window of their own, drawn and saved as the panel's tabs are.
+ */
+export class AuthoringConfig extends ConfigPanel {
+  static override DEFAULT_OPTIONS: foundry.applications.api.ApplicationV2.DefaultOptions = {
+    id: "midi-qol-authoring",
+    window: { title: "midi-qol.Authoring.Menu.Name" },
+    position: { width: 720, height: 640 }
+  };
 
-    changes.push(`${key.startsWith("gm") ? "GM " : ""}${longName} <strong>${currentVal} => ${changedVal}</strong>`)
-  }
-  if (changes.length === 0) changes.push(i18n("midi-qol.QuickSettings.NoChanges"));
-  warn("Quick Settings ", changes.join("\n"));
-  const dialogTitle = title !== "" ? `${i18n("midi-qol.Config.Tabs.quick")} - ${title}` : i18n("midi-qol.Config.Tabs.quick");
-  // Closing the dialog is "don't apply"
-  return foundry.applications.api.DialogV2.confirm({
-    classes: ["midi-qol-quick-config"],
-    window: { title: dialogTitle },
-    content: changes.join("<br>"),
-    rejectClose: false,
-    yes: { label: "midi-qol.QuickSettings.Apply", icon: "fa-solid fa-check", default: true },
-    no: { label: "midi-qol.QuickSettings.DontApply", icon: "fa-solid fa-xmark", default: false }
-  }).then(apply => apply === true);
+  static override PARTS = {
+    authoring: { template: TAB_TEMPLATE },
+    footer: { template: "modules/midi-qol/templates/apps/ConfigPanel/footer.hbs" }
+  } as unknown as typeof ConfigPanel.PARTS;
+
+  static override TABS = {
+    sheet: { tabs: [{ id: "authoring" }], initial: "authoring", labelPrefix: "midi-qol.Config.Tabs" }
+  } as unknown as Record<string, foundry.applications.api.ApplicationV2.TabsConfiguration>;
+
+  override get title() { return i18n("midi-qol.Authoring.Menu.Name"); }
 }
 
-let quickSettingsDetails: any = {
-  FullAuto: {
-    description: "Full Automation: As few button presses as possible",
-    shortDescription: "Full Automation",
-    fileName: "midi-qol-full-auto.json",
-  },
-  FullManual: {
-    description: "No Automation: All rolls manual",
-    shortDescription: "No Automation",
-    fileName: "midi-qol-manual.json"
-  },
-  GMAuto: {
-    description: "GM Attack/Damage: Automatic",
-    shortDescription: "GM Attack/Damage: Automatic",
-    configSettings: {
-      gmAutoAttack: true,
-      gmAutoDamage: "onHit",
-      gmAutoFastForward: ["attack", "damage"],
-      gmRemoveButtons: "all",
-      autoItemEffects: "applyRemove",
-      allowUseMacro: true,
-    },
-  },
-  GMManual: {
-    description: "GM Attack/Damage: Manual",
-    shortDescription: "GM Attack/Damage: Manual",
-    configSettings: {
-      gmAutoAttack: false,
-      gmAutoDamage: "none",
-      gmAutoFastForward: [],
-      gmRemoveButtons: "off"
-    },
-  },
-  ShowItemInfo: {
-    description: "Show Item Info in chat card",
-    shortDescription: "Show Item Info",
-    configSettings: {
-      showItemDetails: "all",
-    },
-    codeChecks: (current, settings) => {
-      settings.itemTypeList = Object.keys(CONFIG.Item.typeLabels).filter(key => !["backpack", "base"].includes(key));
-    }
-  },
-  PlayerAuto: {
-    description: "Player Attack/Damage Roll: Automatic",
-    shortDescription: "Player Attack/Damage Roll: Automatic",
-    configSettings: {
-      autoRollAttack: true,
-      autoRollDamage: "onHit",
-      autoFastForward: ["attack", "damage"],
-      removeButtons: "all"
-    },
-  },
-  PlayerManual: {
-    description: "Player Attack/Damage Roll: Manual",
-    shortDescription: "Player Attack/Damage Roll: Manual",
-    configSettings: {
-      autoRollAttack: false,
-      autoRollDamage: "none",
-      autoFastForward: [],
-      removeButtons: "off"
-    },
-  },
-  DamageAuto: {
-    description: "Automatic Hits/Saves/damage application",
-    shortDescription: "Auto. Hits/Saves/dmg. application",
-    configSettings: {
-      autoCheckHit: "all",
-      autoCheckSaves: "all",
-      removeButtons: "all",
-      playerRollSaves: "chat",
-      playerSaveTimeout: 30,
-      rollNPCSaves: "auto",
-      autoTarget: "wallsBlockIgnoreDefeated",
-      rangeTarget: "alwaysIgnoreDefeated",
-      rollNPCLinkedSaves: "auto",
-      autoCEEffects: "cepri",
-      autoItemEffects: "applyRemove",
-      allowUseMacro: true,
-      autoApplyDamage: "yesCard"
-    },
-    codeChecks: (current, settings) => {
-    }
-  },
-  DamageManual: {
-    description: "No Hits/Saves/damage application automation",
-    shortDescription: "No Hits/Saves/dmg. app. automation",
-    configSettings: {
-      autoCheckHit: "none",
-      autoCheckSaves: "none",
-      playerRollSaves: "chat",
-      playerSaveTimeout: 30,
-      rollNPCSaves: "none",
-      autoTarget: "wallsBlockIgnoreDefeated",
-      rangeTarget: "alwaysIgnoreDefeated",
-      rollNPCLinkedSaves: "none",
-      autoCEEffects: "cepri",
-      autoItemEffects: "off",
-      allowUseMacro: true,
-      autoApplyDamage: "none"
-    }
-  },
-  EnableReactions: {
-    description: "Turn on Reaction processing",
-    shortDescription: "Turn on Reaction processing",
-    configSettings: {
-      "doReactions": "all",
-      "gmDoReactions": "all",
-      "reactionTimeout": 30,
-      "showReactionAttackRoll": "all",
-      enforceReactions: "all",
-      recordAOO: "all"
-    },
-    codeChecks: (current, settings) => {
-      let changesMade = false;
-      if (current.autoCheckHit === "none") {
-        settings.autoCheckHit = "whisper";
-        changesMade = true;
-      }
-      if (current.autoCheckSaves === "none") {
-        settings.autoCheckSaves = "whisper";
-        changesMade = true;
-      }
-      if (current.autoApplyDamage === "none") {
-        settings.autoApplyDamage = "noCard";
-        changesMade = true;
-      }
-      if (changesMade) ui.notifications?.warn("midi-qol Some automation enabled to support reaction processing")
-    }
-  },
-  DisableReactions: {
-    description: "Turn off Reaction processing",
-    shortDescription: "Turn off Reaction processing",
-    configSettings: {
-      doReactions: "none",
-      gmDoReactions: "none",
-      reactionTimeout: 0,
-      showReactionAttackRoll: "all",
-      enforceReactions: "none",
-      recordAOO: "none"
-    },
-  },
-  EnableConcentration: {
-    description: "Enable Concentration Automation",
-    shortDescription: "Enable Concentration Automation",
-    configSettings: {
-      removeConcentration: true,
-      singleConcentrationRoll: true,
-    },
-    codeChecks: (current, settings) => {
-      //@ts-expect-error
-      game.settings.set(game.system?.id, "disableConcentration", false);
-    }
-  },
-  NoDamageApplication: {
-    description: "Allow GM to fudge damage application (display but no auto apply)",
-    shortDescription: "Allow GM to fudge damage application",
-    configSettings: {
-      autoApplyDamage: "noCard"
-    }
-  },
-  DisableConcentration: {
-    description: "Disable Concentration Automation",
-    shortDescription: "Disable Concentration Automation",
-    configSettings: {
-      removeConcentration: false,
-      singleConcentrationRoll: false,
-    },
-    codeChecks: (current, settings) => {
-      //@ts-expect-error
-      game.settings.set(game.system?.id, "disableConcentration", true);
-    }
-  },
-
-  SecretSquirrel: {
-    description: "Secret Squirrel: Hide most GM roll info from players",
-    shortDescription: "Secret Squirrel",
-    configSettings: {
-      gmAttackDisplay: "hidden",
-      gmDamageDisplay: "hidden",
-      gmAttackDsn: "none",
-      gmDamageDsn: "none",
-      hideNPCNames: "Unknown Creature",
-      showReactionAttackRoll: "none"
-    },
-    codeChecks: (current, settings) => {
-      if (current.autoCheckHit !== "none") settings.autoCheckHit = "whisper";
-      if (current.autoCheckSaves !== "none") settings.autoCheckSaves = "whisper";
-      if (!installedModules.get("anonymous") && !game.modules.get("hide-npc-names")?.active) ui.notifications?.warn("'Hide NPC Names' is recommended to hide creature names for normal dnd5e rolls");
-      game.settings.set("dnd5e", "challengeVisibility", "none");
-    }
-  },
-  FullDisclosure: {
-    description: "Full Disclosure: Players see the details of all GM rolls and the results",
-    shortDescription: "Full Disclosure",
-    configSettings: {
-      gmAttackDisplay: "full",
-      gmDamageDisplay: "full",
-      gmAttackDsn: "show",
-      gmDamageDsn: "show",
-      showReactionAttackRoll: "all",
-      hideNPCNames: ""
-    },
-    codeChecks: (current, settings) => {
-      if (current.autoCheckHit !== "none") settings.autoCheckHit = "all";
-      if (current.autoCheckSaves !== "none") settings.autoCheckSaves = "allShow";
-      game.settings.set("dnd5e", "challengeVisibility", "all");
-    }
-  }
-}
-
-export async function applySettings(key: string) {
-  let settingsToApply = {};
-  const config = quickSettingsDetails[key];
-
-  if (config.configSettings) {
-    settingsToApply = foundry.utils.duplicate(config.configSettings);
-    if (config.codeChecks) config.codeChecks(configSettings, settingsToApply)
-    if (await showDiffs(configSettings, settingsToApply, "", config.shortDescription)) {
-      settingsToApply = foundry.utils.mergeObject(configSettings, settingsToApply, { overwrite: true, inplace: true });
-      //@ts-expect-error
-      if (game.user?.can("SETTINGS_MODIFY")) game.settings.set("midi-qol", "ConfigSettings", settingsToApply);
-      return true;
-    }
-  } else if (config.fileName) {
-    try {
-      const jsonText = await fetchConfigFile(PATH + config.fileName);
-      const configData = JSON.parse(jsonText);
-      if (await showDiffs(configSettings, configData.configSettings, "", config.shortDescription)) {
-        await importSettingsFromJSON(jsonText);
-        log(`Loaded ${config.fileName}`);
-        return true;
-      }
-    } catch (err) {
-      error("could not load config file", config.fileName, err);
-    }
-  }
-  return false;
-}
 const colorList = [
   `AliceBlue`,
   `AntiqueWhite`,

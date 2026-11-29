@@ -2,7 +2,7 @@ import { MODULE_ID } from "../../../midi-qol.js";
 import { insideOf, registerCarried } from "./carried.js";
 import { unTimedExecuteAsGM } from "../../GMAction.js";
 import { rollBy } from "../../lib/entries/activityActions.js";
-import { tokenFor } from "../../lib/tokenResolver.js";
+import { tokenFor, combatOfToken } from "../../lib/tokenResolver.js";
 import { configSettings } from "../../settings.js";
 import { applyStatusCondition } from "../../utils.js";
 import { canAttack, spendAttack } from "../economy/cost.js";
@@ -49,7 +49,7 @@ export function grappleDC(actor: Actor.Implementation): number {
   return 8 + (system.abilities?.str?.mod ?? 0) + (system.attributes?.prof ?? 0);
 }
 
-const inCombat = (token: TokenDocument.Implementation) => !!(token.combatant as { combat?: { started?: boolean } } | null)?.combat?.started;
+const inCombat = (token: TokenDocument.Implementation) => !!combatOfToken(token);
 const useCAT = () => {
   const chosen = configSettings.grappleProvider ?? "auto";
   const cat = typeof (globalThis as { cat?: { utils?: { tokenUtils?: { grapple?: unknown } } } }).cat?.utils?.tokenUtils?.grapple === "function";

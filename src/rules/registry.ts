@@ -46,24 +46,24 @@ export interface RuleInfo {
   label: string;
   /** The rule's settings, the switch first */
   settings?: RuleSettingSpec[];
-  /** A mechanic (incapacitated, raging): on by its value, not behind the Optional rules switch */
+  /** A mechanic (incapacitated, raging): "nothing" is also off */
   mechanic?: boolean;
 }
 
 const rules = new Map<string, RuleInfo>();
 
-/** The rule's configured value while optional rules are on (undefined while they are off) */
+/** The rule's configured value */
 export function ruleValue<K extends RuleSetting>(setting: K): OptionalRules[K] | undefined {
-  return configSettings.optionalRulesEnabled ? configSettings.optionalRules[setting] : undefined;
+  return configSettings.optionalRules[setting];
 }
 
-/** The rule is on: optional rules on, and its value set ("none", "off", 0, false: off) */
+/** The rule is on: its value set ("none", "off", 0, false: off) */
 export function ruleOn(setting: RuleSetting): boolean {
   const value = ruleValue(setting) as unknown;
   return !!value && value !== "none" && value !== "off";
 }
 
-/** A mechanic's value is set (not behind the Optional rules switch) */
+/** A mechanic's value is set ("nothing" is also off) */
 export function mechanicOn(setting: RuleSetting): boolean {
   const value = configSettings.optionalRules[setting] as unknown;
   return !!value && value !== "none" && value !== "off" && value !== "nothing";

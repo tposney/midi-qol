@@ -5,7 +5,7 @@ import { insideWhom } from "../services/interactions/carried.js";
  * How a creature inside another (swallowed, engulfed: services/interactions/carried.ts) is drawn. Only how the token
  * is drawn on each client, nothing stored, so it follows being inside and ends with it:
  *  - users who don't own it don't see its token (it is in the creature's belly: nobody outside targets it);
- *  - its owner and the GM see it (client setting insideGhost) small and faded over the creature it is in, else as it is.
+ *  - its owner and the GM see it (world setting insideGhost) small and faded over the creature it is in, else as it is.
  * The Swallowed / Engulfed status on it is the GM's (carried.ts), so its icon is the token's own status icon.
  */
 
@@ -53,8 +53,9 @@ export function registerInsideLookSetting() {
   game.settings?.register(MODULE_ID, "insideGhost", {
     name: i18n("midi-qol.InsideGhost.Name"),
     hint: i18n("midi-qol.InsideGhost.Hint"),
-    scope: "client",
-    config: true,
+    // The table's, in midi's settings panel (Movement & Interactions)
+    scope: "world",
+    config: false,
     type: Boolean,
     default: true,
     onChange: () => { for (const token of canvas?.tokens?.placeables ?? []) if (carrierOf(token)) redrawInside(token.document); }

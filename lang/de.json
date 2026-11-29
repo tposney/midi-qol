@@ -164,7 +164,6 @@
   "midi-qol.ForceHideRoll.Name": "Private/Blind/Self-Würfe wirklich verstecken",
   "midi-qol.ForceHideRoll.Hint": "Keine Anzeige für Nicht-Empfänger bei Private/Blind/Self-Würfen. Dank an felix.mueller.86@web.de",
   "midi-qol.EnableWorkflow.Name": "Unterstützung der Wurfautomatisierung aktivieren",
-  "midi-qol.EnableWorkflow.Hint": "Falls aktiviert, kann die Automatisierung von Würfen im Abschnitt Workflow-Einstellungen konfiguriert werden.",
   "midi-qol.magicalProp": "Magical",
   "midi-qol.noDamageSaveProp": "No Dam Save",
   "midi-qol.fullDamageSaveProp": "Full Dam Save",

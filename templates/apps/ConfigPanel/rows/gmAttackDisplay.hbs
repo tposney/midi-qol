@@ -1,0 +1,12 @@
+<div class="form-group">
+        <label>{{localize "midi-qol.GMAttackDisplay.Name"}}</label>
+        <div class="form-fields">
+          <select name="gmAttackDisplay" data-dtype="String">
+            {{midiSelectOptions gmAttackDisplayOptions selected=configSettings.gmAttackDisplay localize=true}}
+          </select>
+          <select name="gmAttackDsn" data-dtype="String">
+            {{midiSelectOptions gmDsnDisplayOptions selected=configSettings.gmAttackDsn localize=true}}
+          </select>
+        </div>
+        <div class="notes midi-qol-faint">{{{localize "midi-qol.GMAttackDisplay.Hint"}}}</div>
+      </div>

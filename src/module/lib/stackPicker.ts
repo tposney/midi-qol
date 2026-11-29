@@ -125,8 +125,9 @@ export function registerStackPicker() {
   game.settings?.register(MODULE_ID, "stackPicker", {
     name: i18n("midi-qol.StackPicker.Name"),
     hint: i18n("midi-qol.StackPicker.SettingHint"),
-    scope: "client",
-    config: true,
+    // The table's, in midi's settings panel (Movement & Interactions)
+    scope: "world",
+    config: false,
     type: Boolean,
     default: true,
     onChange: () => closeStackPicker()

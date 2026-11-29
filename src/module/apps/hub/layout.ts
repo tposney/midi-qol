@@ -11,6 +11,7 @@ export const LAYOUT_SETTING = "hubLayout";
 export const KEYS_SETTING = "hubKeys";
 export const AROUND_SETTING = "hubAroundMe";
 export const TURN_CARD_SETTING = "hubTurnCard";
+export const TRACKER_POPOUT_SETTING = "combatTrackerPopout";
 export const SCALE_SETTING = "hubScale";
 const LAYOUTS = ["normal", "compact", "tablet"] as const;
 
@@ -44,6 +45,15 @@ export function registerLayoutSettings() {
     type: Boolean,
     default: false,
     onChange: () => void hudChanged()
+  } as never);
+  // Each player's own: Foundry's combat tracker popped out as a combat they can see starts
+  game.settings?.register("midi-qol", TRACKER_POPOUT_SETTING as never, {
+    name: "midi-qol.TrackerPopout.Name",
+    hint: "midi-qol.TrackerPopout.Hint",
+    scope: "user",
+    config: false,
+    type: Boolean,
+    default: false
   } as never);
   game.settings?.register("midi-qol", TURN_CARD_SETTING as never, {
     name: "midi-qol.HubTurnCard.Name",
@@ -108,3 +118,17 @@ export function hubKey(element: HTMLElement, event: KeyboardEvent): boolean {
 /** The Around me tab is shown (a user setting, off by default) */
 export const turnCardOn = () => game.settings?.get("midi-qol", TURN_CARD_SETTING as never) === true;
 export const aroundMeOn = () => game.settings?.get("midi-qol", AROUND_SETTING as never) === true;
+
+/**
+ * A combat starting (round 0 to 1), on every client: the player who asked gets Foundry's combat tracker in a window of
+ * its own, unless it is already popped out. Only for a combat they are shown (the viewed scene's, or one with no scene).
+ */
+export function setupTrackerPopout() {
+  Hooks.on("updateCombat", (combat: Combat.Implementation, changed: { round?: number }) => {
+    if (changed.round !== 1 || (combat.previous?.round ?? 0) !== 0 || !combat.started) return;
+    if (game.settings?.get("midi-qol", TRACKER_POPOUT_SETTING as never) !== true) return;
+    if (combat.scene && combat.scene !== canvas?.scene) return;
+    const tracker = ui.combat as unknown as { popout?: { rendered?: boolean }, renderPopout?(): unknown } | undefined;
+    if (!tracker?.popout?.rendered) tracker?.renderPopout?.();
+  });
+}
