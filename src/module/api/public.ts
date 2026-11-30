@@ -28,6 +28,7 @@ export type * from "../services/rollBonuses/rules.js";
 export type * from "../steps/steps.js";
 export type * from "../steps/flows.js";
 export type * from "../lib/entries/types.js";
+export type { EntryHomeProvider } from "../apps/entryEditorState.js";
 export type { ActionField, ActionSchema, EventDefinition, ActionHandler } from "../lib/entries/engine.js";
 export type * from "../lib/cues.js";
 export type * from "../lib/outcomes.js";

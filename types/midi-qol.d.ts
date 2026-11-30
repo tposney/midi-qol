@@ -380,6 +380,7 @@ export declare const midiLoadApi: {
         takeAction: typeof takeAction;
         registerEvent: typeof import("./module/lib/entries/engine.js").registerEvent;
         registerAction: typeof import("./module/lib/entries/engine.js").registerAction;
+        registerHome: typeof import("./module/apps/entryEditorState.js").registerEntryHome;
         registerVocabulary: typeof import("./module/lib/entries/vocabulary.js").registerVocabulary;
         vocabularies: typeof import("./module/lib/entries/vocabulary.js").loadedVocabularies;
         registerEditorSection: typeof import("./module/lib/entries/editorSections.js").registerEditorSection;

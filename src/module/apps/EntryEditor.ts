@@ -12,7 +12,7 @@ import { ConditionBuilder } from "./ConditionBuilder.js";
 import { adoptOverlay, overlayNoteFor, type OverlayMode, setOverlayChange, setOverlayOpener, writeOverlayFrom } from "../lib/entries/overlays.js";
 import { addKindDefs, effectPresetDefs, optionList } from "../lib/entries/editorServices.js";
 import { effectAction, mainBranch, type NewEffect, onUseString, NEW_KINDS, newActivityData, type NewKind, BRANCH_EVENT, branchEntryId, isBranchEntry, partFormula, type ActivityBranch } from "../lib/entries/activityCard.js";
-import { entryRoot, type EntryDocument, type View, VIEWS, type OverlayShow, OVERLAY_SHOWS, NEAR, WHO_CHOICES, effectSummary, canEditEntries, OFFERS, LIMITS, isActivity, entriesOfDocument, EditorState } from "./entryEditorState.js";
+import { entryRoot, type EntryDocument, type View, VIEWS, type OverlayShow, OVERLAY_SHOWS, NEAR, WHO_CHOICES, effectSummary, canEditEntries, OFFERS, LIMITS, isActivity, entriesOfDocument, entryHomeOf, EditorState } from "./entryEditorState.js";
 import { load, homeOf, relabelActivities, dirty, homeKind, subject, goHome, draftOf, problemsOf, editedItem, entryForSave, readSheetHead, sheetUpdate, sheetHeadContext } from "./entryEditorHomes.js";
 import { resolveOverlay, showOverlay, overlayWorking, itemOverlayContext, overlayEditable, overlayContext } from "./entryEditorOverlay.js";
 import { paneWords, sentences, viewContext, behaviourContext, automations, overtimeShown } from "./entryEditorView.js";
@@ -1167,7 +1167,8 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
       if (home.removed) continue;
       const entries = home.drafts.map(d => entryForSave(d));
       const changes: Record<string, unknown> = {};
-      if (JSON.stringify(entries) !== home.stored) changes[home.kind === "activity" ? "midiEntries" : `flags.${MODULE_ID}.entries`] = entries;
+      if (JSON.stringify(entries) !== home.stored)
+        changes[home.kind === "activity" ? "midiEntries" : home.kind === "object" ? entryHomeOf(home.document)!.path : `flags.${MODULE_ID}.entries`] = entries;
       if (home.choices !== home.choicesStored) changes.midiChoices = JSON.parse(home.choices || "[]");
       // Effects the card added exist before anything refers to them
       if (home.card) await createNewEffects(home);

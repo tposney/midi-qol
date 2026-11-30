@@ -3,6 +3,7 @@ import type { Activity } from "../../../globals.js";
 import type { Entry, EntryAction, EntryHome, EntryWho, FoundEntry } from "./types.js";
 import { loadedVocabularies, registerVocabulary } from "./vocabulary.js";
 import { editorSections, registerEditorSection, unregisterEditorSection } from "./editorSections.js";
+import { registerEntryHome } from "../../apps/entryEditorState.js";
 import { editToggles, listToggles, setToggle } from "./offers.js";
 export interface EventContext {
     /** The creature the event is about: the bearer at its turn, the user of a use, the roller of a roll */
@@ -303,6 +304,8 @@ export declare function registerMidiEntryActions(): void;
 export declare const entriesApi: {
     registerEvent: typeof registerEvent;
     registerAction: typeof registerAction;
+    /** A module's documents that hold entries (an object's record): read and saved there by the entry editor */
+    registerHome: typeof registerEntryHome;
     /** A module's terms in one call: its events' and actions' words, its recipes, and its facts, triggers and verbs */
     registerVocabulary: typeof registerVocabulary;
     vocabularies: typeof loadedVocabularies;

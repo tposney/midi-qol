@@ -13,6 +13,7 @@ import { currentKept, keepRecord, keepStamp, limitKey, limitStamp, selectGroups,
 import type { Entry, EntryAction, EntryHome, EntryWho, FoundEntry } from "./types.js";
 import { loadedVocabularies, registerVocabulary } from "./vocabulary.js";
 import { editorSections, registerEditorSection, unregisterEditorSection } from "./editorSections.js";
+import { registerEntryHome } from "../../apps/entryEditorState.js";
 import { engineWho } from "./names.js";
 import { addEconomy, entryConditionExtras } from "./conditionData.js";
 import { hasRules, itemOfEffect, matchesRole, ruleFor } from "./rules.js";
@@ -1168,6 +1169,8 @@ export function registerMidiEntryActions() {
 
 export const entriesApi = {
   registerEvent, registerAction,
+  /** A module's documents that hold entries (an object's record): read and saved there by the entry editor */
+  registerHome: registerEntryHome,
   /** A module's terms in one call: its events' and actions' words, its recipes, and its facts, triggers and verbs */
   registerVocabulary, vocabularies: loadedVocabularies,
   /** A pane in the entry editor: a template at the end of the item view, its fields saved by the editor's Save */

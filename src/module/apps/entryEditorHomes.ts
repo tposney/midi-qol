@@ -2,7 +2,7 @@ import { i18n, MODULE_ID } from "../../midi-qol.js";
 import { actionProblems, registeredEvents } from "../lib/entries/engine.js";
 import type { Entry, EntryHome } from "../lib/entries/types.js";
 import { onUseString, parseOnUse } from "../lib/entries/activityCard.js";
-import { entryRoot, type EntryDocument, type Home, type Draft, changesOf, isActivity, entriesOfDocument, type EditorState } from "./entryEditorState.js";
+import { entryRoot, type EntryDocument, type Home, type Draft, changesOf, isActivity, entriesOfDocument, entryHomeOf, type EditorState } from "./entryEditorState.js";
 import { sectionsDirty } from "./entryEditorSections.js";
 import { cardUpdate, targetingUpdates, weaponUpdates, areaUpdates, basicsUpdatesOf } from "./entryEditorCard.js";
 
@@ -28,7 +28,7 @@ export function load(ed: EditorState, document: EntryDocument) {
 /** A document's home: its entries as stored (drafts), and the activity's card, the item's settings, an effect's changes */
 export function homeOf(ed: EditorState, d: EntryDocument): Home {
   {
-    const kind: EntryHome = isActivity(d) ? "activity" : d instanceof ActiveEffect ? "effect" : "item";
+    const kind: EntryHome = entryHomeOf(d) ? "object" : isActivity(d) ? "activity" : d instanceof ActiveEffect ? "effect" : "item";
     const entries = entriesOfDocument(d);
     const choices = kind === "activity" ? JSON.stringify((d as { midiChoices?: unknown[] }).midiChoices ?? [], null, 2) : undefined;
     const values = kind === "item" ? foundry.utils.deepClone((d.getFlag?.(MODULE_ID, "config") ?? {}) as Record<string, unknown>) : undefined;

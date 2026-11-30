@@ -102,6 +102,19 @@ export declare function isActivity(document: EntryDocument): document is EntryDo
     midiEntries?: unknown[];
     item?: Item.Implementation;
 };
+/**
+ * A module's documents that hold entries elsewhere (Midi QOL World's objects: a placeable's record): the editor reads
+ * and saves them at `path`, as the home kind "object".
+ *   MidiQOL.entries.registerHome("my-module.objects", { claims: doc => doc instanceof TileDocument, path: "flags.my-module.entries" });
+ */
+export interface EntryHomeProvider {
+    claims(document: unknown): boolean;
+    /** Where the document's entries are, from the document (`flags.midi-qol-world.interactable.entries`) */
+    path: string;
+}
+export declare function registerEntryHome(id: string, provider: EntryHomeProvider): () => void;
+/** The provider whose documents these are, if any */
+export declare function entryHomeOf(document: unknown): EntryHomeProvider | undefined;
 export declare function entriesOfDocument(document: EntryDocument): Entry[];
 /**
  * What an open editor holds: its homes and their drafts, what is selected and open, an overlay's base. The editor's

@@ -125,8 +125,32 @@ export function isActivity(document: EntryDocument): document is EntryDocument &
   return "midiEntries" in document || (document as { documentName?: string }).documentName === "Activity";
 }
 
+/**
+ * A module's documents that hold entries elsewhere (Midi QOL World's objects: a placeable's record): the editor reads
+ * and saves them at `path`, as the home kind "object".
+ *   MidiQOL.entries.registerHome("my-module.objects", { claims: doc => doc instanceof TileDocument, path: "flags.my-module.entries" });
+ */
+export interface EntryHomeProvider {
+  claims(document: unknown): boolean;
+  /** Where the document's entries are, from the document (`flags.midi-qol-world.interactable.entries`) */
+  path: string;
+}
+const homeProviders = new Map<string, EntryHomeProvider>();
+export function registerEntryHome(id: string, provider: EntryHomeProvider): () => void {
+  homeProviders.set(id, provider);
+  return () => { homeProviders.delete(id); };
+}
+/** The provider whose documents these are, if any */
+export function entryHomeOf(document: unknown): EntryHomeProvider | undefined {
+  for (const provider of homeProviders.values()) {
+    try { if (provider.claims(document)) return provider; } catch { /* a provider's error: not its document */ }
+  }
+  return undefined;
+}
+
 export function entriesOfDocument(document: EntryDocument): Entry[] {
-  const list = isActivity(document) ? document.midiEntries : document.getFlag?.(MODULE_ID, "entries");
+  const provider = entryHomeOf(document);
+  const list = provider ? foundry.utils.getProperty(document, provider.path) : isActivity(document) ? document.midiEntries : document.getFlag?.(MODULE_ID, "entries");
   return Array.isArray(list) ? foundry.utils.deepClone(list) as Entry[] : [];
 }
 

@@ -3822,6 +3822,7 @@
   "midi-qol.EntryEditor.Home.item": "The item",
   "midi-qol.EntryEditor.Home.activity": "{name}: when used",
   "midi-qol.EntryEditor.Home.effect": "Effect: {name}",
+  "midi-qol.EntryEditor.Home.object": "{name}",
   "midi-qol.EntryEditor.Home.effectHint": "(acts for whoever has it)",
   "midi-qol.EntryEditor.ChoiceLine": "{label} ({kind})",
   "midi-qol.EntryEditor.ChoiceAsks": "Asks the player:",
