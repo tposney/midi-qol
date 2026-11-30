@@ -12,6 +12,8 @@ export interface Rule {
     identifier: string;
     rules?: "2014" | "2024";
     type?: string;
+    /** Only an item with all of these activities (ids): one creature's version of the item, whatever its actor is called */
+    hasActivities?: string[];
     entries?: Entry[];
     activities?: {
         match: RoleMatch;
@@ -39,6 +41,17 @@ export declare function registerRule(source: string, rule: Rule, { appliesTo }?:
 }): () => void;
 export declare function hasRules(): boolean;
 type ItemLike = Item.Implementation;
+export interface RuleScope {
+    rules?: string;
+    type?: string;
+    hasActivities?: string[];
+}
+/** Whether a rule's (an overlay's) ruleset, type and activities fit the item */
+export declare function scopeFits(scope: RuleScope | undefined, item: ItemLike): boolean;
+/** Of a priority-ordered list, the one that stands: the last, or its source's last one narrowed to the item's activities */
+export declare function standing<T extends {
+    source: string;
+}>(list: readonly T[], narrowed: (entry: T) => boolean): T | undefined;
 /** What automates the item instead of a registered rule, if anything (its own entries, a macro, CAT, CPR) */
 export declare function automatedBy(item: ItemLike): string | undefined;
 /** The rule for an item (the last registered that matches), unless something else automates it */
@@ -71,6 +84,7 @@ export interface OverlayFlag {
     identifier: string;
     rules?: "2014" | "2024";
     type?: string;
+    hasActivities?: string[];
     version?: string;
     /** The base it was saved against (save as overlay): a base changed since is reported */
     base?: {

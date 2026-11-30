@@ -1,6 +1,6 @@
 import { defineService } from "../../api/services.js";
 import type { BonusSelection } from "./service.js";
-import type { BonusPromptData } from "../../utils.js";
+import type { BonusPromptData } from "./promptApp.js";
 /** What a prompt provider's `ask` is asked: the roll, and the optional bonuses on offer */
 export interface BonusAskRequest {
     title: string;

@@ -1,12 +1,9 @@
-import { type PromptResponses } from "./lib/promptCosts.js";
 import { type RangeCheckResult } from "./services/range/service.js";
-import { type BonusPhase, type OfferedBonus, type RollBonusQuery } from "./services/rollBonuses/service.js";
 import { DialogCountdown } from "./lib/dialogCountdown.js";
 import type { EntryCover } from "./lib/entries/serviceEvents.js";
 import type { AttackModifier } from "./Workflow.js";
 import { TokenDocumentSet } from "./lib/tokenDocumentSet.js";
 import { AttributionEntry, AttributionMap, AugmentedEvent, Workflow, WorkflowOptions, WorkflowRollOptions } from "./Workflow.js";
-import { type IncomingRequest } from "./lib/requests.js";
 import { type StandingChoice } from "./services/rollBonuses/standing.js";
 import { Activity, ActivityUseConfiguration, CalcDamageOptions, MidiChangeData, DamageDescription, DamageListEntry, PreComputedAdvantageData, PreSetupDamageListEntry, RollDialogConfig, RollMessageConfig, TokenOrDocument, DND5ETargetDescriptor, SaveDetails } from "../globals.js";
 import Token = foundry.canvas.placeables.Token;
@@ -743,75 +740,6 @@ export declare function validTargetTokens(tokens?: Iterable<TokenOrDocument>): T
 export declare function userTargetsKeepingUndrawn(current?: Iterable<TokenOrDocument>): Set<TokenOrDocument>;
 export declare function fromActorUuid(uuid?: string): Actor.Implementation | null;
 export declare function actorFromUuid(uuid?: string): any;
-/** A flags.midi-qol.optional bonus's buttons for a roll: its own selector's value and its `.all` value, labelled */
-export declare function flagBonusButtons(actor: Actor.Implementation, flag: string, flagSelector: string, owner: object | undefined, item: Item | undefined): FlagBonusButton[];
-export type FlagBonusButton = {
-    icon: string;
-    label: string;
-    value: string;
-    key: string;
-};
-/** What a bonus prompt provider's `open` is given (the dialog data midi's bonus code drives) */
-export type BonusPromptData = RollModifyDialog["data"];
-declare const RollModifyDialog_base: import("fvtt-types/src/foundry/client/applications/api/handlebars-application.mjs").default.Mix<typeof import("fvtt-types/src/foundry/client/applications/api/application.mjs").default>;
-export declare class RollModifyDialog extends RollModifyDialog_base {
-    rollExpanded: boolean;
-    timeRemaining: number;
-    countdown: DialogCountdown;
-    aborted: boolean;
-    data: {
-        actor: Actor.Implementation;
-        flags: string[];
-        flagSelector: string;
-        targetObject: any;
-        title: string;
-        content: HTMLElement | string;
-        currentRoll: Roll;
-        rollHTML: string;
-        /** Filled in by the dialog */
-        callback?: () => {};
-        close: () => {};
-        buttons?: any;
-        rollMode: string | undefined;
-        timeout: number;
-        item: Item | undefined;
-        flagOwners?: Record<string, any>;
-        /** rollBonuses contributors' optional bonuses, shown after the flag buttons */
-        candidates?: OfferedBonus[];
-        onCandidate?: (dialog: RollModifyDialog, button: {
-            candidate: OfferedBonus;
-        }) => Promise<void>;
-        /** Asked through the request core: shows the requester's deadline; closes when answered for the player */
-        request?: IncomingRequest;
-        /** Another part's rows shown after the bonuses (a failed save's reactions) */
-        responses?: PromptResponses;
-        /** The use whose roll it is (none for a roll outside a use) */
-        workflow?: Workflow;
-        /** The roll's bonus query and phase, passed to a bonus's configure */
-        bonusQuery?: RollBonusQuery;
-        bonusPhase?: BonusPhase;
-    };
-    constructor(data: any);
-    static PARTS: {
-        dialog: {
-            id: string;
-            classes: string[];
-            template: string;
-        };
-    };
-    static DEFAULT_OPTIONS: foundry.applications.api.ApplicationV2.DefaultOptions;
-    get title(): string;
-    _onRender(context: any, options: any): Promise<void>;
-    _prepareContext(options: any): Promise<{
-        content: string | HTMLElement;
-        buttons: any;
-        tabs?: Record<string, import("fvtt-types/src/foundry/client/applications/api/application.mjs").default.Tab>;
-    }>;
-    _onDiceRollClick(event: Event): void;
-    _onClickButton(event: Event): void;
-    submit(button: any): Promise<void>;
-    close(): Promise<void | this>;
-}
 export declare function rollModeToMessageMode(rollMode?: string): string | undefined;
 /** ChatMessage.getSpeaker for any actor or token: Foundry handles unsaved ones, fvtt-types only declares stored documents. */
 export declare function speakerFor(options: {
@@ -825,7 +753,15 @@ export declare function isMessageMode(mode: string | undefined): mode is ChatMes
 /** A stored or legacy roll mode as a message mode; "roll", "default" and undefined give the core default */
 export declare function toMessageMode(mode?: string): string;
 export declare function toLegacyRollMode(mode?: string): string;
-export declare function bonusDialog(bonusFlags: string[], flagSelector: string, showRoll: boolean, title: string, roll: Roll | undefined, rollType: string, options?: any): Promise<Roll | undefined>;
+export declare function displayBeforeAfterRolls(data: {
+    originalRoll: Roll;
+    newRoll: Roll;
+    rollMode: string;
+    title: string;
+    player: User.Implementation | undefined;
+    options: any;
+    actor: Actor.Implementation;
+}): Promise<ChatMessage<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType | "midi-qol.damage" | "midi-qol.note"> | undefined>;
 export declare function getOptionalCountRemainingShortFlag(actor: Actor.Implementation, flag: string, owner?: any): any;
 export declare function getOptionalCountRemaining(actor: Actor.Implementation, flag: string, owner?: any): any;
 export declare function removeEffectGranting(actor: Actor.Implementation, changeKey: string): Promise<any>;

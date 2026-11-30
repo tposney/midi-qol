@@ -73,7 +73,23 @@ export interface InteractionDefinition {
   run?(context: InteractionContext): Promise<unknown> | unknown;
   /** Listing order (higher first) */
   priority?: number;
+  /**
+   * Several offers of this interaction on one target, each its own label (an object's "Pull the lever", "Examine"):
+   * offered as `<id>#<variant id>`; cost, available and run see the chosen one as `options.variant`
+   */
+  variants?(context: InteractionContext): readonly InteractionVariant[];
 }
+
+/** One of an interaction's offers on a target */
+export interface InteractionVariant {
+  id: string;
+  label: string;
+  icon?: string;
+  img?: string;
+  hint?: string;
+}
+
+const VARIANT = "#";
 
 export interface InteractionOffer {
   id: string;
@@ -328,6 +344,11 @@ function reasonFor(definition: InteractionDefinition, context: InteractionContex
   return undefined;
 }
 
+function variantsOf(definition: InteractionDefinition, context: InteractionContext): readonly InteractionVariant[] {
+  try { return definition.variants?.(context) ?? []; }
+  catch (err) { reportServiceProblem("interactions", context.id, "variants() failed", err); return []; }
+}
+
 /** The interactions for this kind of target that apply here (none on an object only the GM may use), before reach and cost */
 function relevantTo(subject: TokenDocument.Implementation, target: InteractionTarget | undefined, kind: InteractionTargetKind, options: Record<string, unknown>) {
   const out: { definition: InteractionDefinition, context: InteractionContext }[] = [];
@@ -360,6 +381,14 @@ export function availableInteractions(subjectRef: TargetRef, targetRef?: TargetR
   const offers: InteractionOffer[] = [];
   for (const { definition, context } of relevantTo(subject, target, kind, options)) {
     const id = context.id;
+    if (definition.variants) {
+      for (const variant of variantsOf(definition, context)) {
+        const reason = reasonFor(definition, { ...context, options: { ...options, variant: variant.id } });
+        offers.push({ id: `${id}${VARIANT}${variant.id}`, label: label(variant.label), icon: variant.icon ?? definition.icon, img: variant.img ?? definition.img,
+          hint: variant.hint ? label(variant.hint) : undefined, ...(reason ? { reason } : {}) });
+      }
+      continue;
+    }
     const reason = reasonFor(definition, context);
     offers.push({ id, label: label(definition.label), icon: definition.icon, img: definition.img, hint: definition.hint ? label(definition.hint) : undefined, ...(reason ? { reason } : {}) });
   }
@@ -371,12 +400,18 @@ export interface InteractionResult { done: boolean, reason?: string, result?: un
 /** Do an interaction: refused with its reason when it can't be done now */
 export async function runInteraction(id: string, subjectRef: TargetRef, targetRef?: TargetRef, options: Record<string, unknown> = {}): Promise<InteractionResult> {
   if (!interactionsEnabled()) return { done: false, reason: label("midi-qol.Interactions.Reason.off") };
-  const entry = interactions.get(id);
+  // A variant's offer (`<id>#<variant>`): the interaction, told which
+  const split = !interactions.get(id) && id.includes(VARIANT) ? id.lastIndexOf(VARIANT) : -1;
+  const baseId = split >= 0 ? id.slice(0, split) : id;
+  if (split >= 0) options = { ...options, variant: id.slice(split + 1) };
+  const entry = interactions.get(baseId);
   const subject = tokenFor(subjectRef as TokenDocument.Implementation);
   if (!entry || !subject) return { done: false, reason: label("midi-qol.Interactions.Reason.unknown") };
   const definition = entry.value;
   const { target, kind } = targetOf(subject, targetRef);
-  const context: InteractionContext = { id, subject, target, targetKind: kind, options };
+  const context: InteractionContext = { id: baseId, subject, target, targetKind: kind, options };
+  if (definition.variants && !variantsOf(definition, context).some(v => v.id === options.variant))
+    return { done: false, reason: label("midi-qol.Interactions.Reason.unknown") };
   const reason = gmOnly(target, kind) ? label("midi-qol.Interactions.Reason.unknown") : reasonFor(definition, context);
   if (reason) return { done: false, reason };
   const activity = definition.activity?.(context);

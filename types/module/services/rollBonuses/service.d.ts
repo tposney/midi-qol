@@ -173,8 +173,8 @@ export type OfferedBonus = BonusCandidate & {
     flagKey?: string;
     flagLabel?: string;
 };
-/** Asks every contributor for the roll's candidates for `phase`, keeping those valid now and affordable. */
-export declare function collectBonusCandidates(query: RollBonusQuery, phase: BonusPhase, roll: Roll, outcome?: Outcome): Promise<OfferedBonus[]>;
+/** Asks every contributor (or only those named) for the roll's candidates for `phase`, keeping those valid now and affordable. */
+export declare function collectBonusCandidates(query: RollBonusQuery, phase: BonusPhase, roll: Roll, outcome?: Outcome, only?: readonly string[]): Promise<OfferedBonus[]>;
 /**
  * A d20 roll given advantage or disadvantage after it was rolled: a copy whose d20 has a second die (rolled now if it
  * has one) and keeps the higher (advantage) or lower; the other mode already on it cancels to the first die.

@@ -27,7 +27,7 @@ export declare function overlayNoteFor(item: Item.Implementation): {
  * are switched off for it. False when no overlay is acting on the item.
  */
 export declare function adoptOverlay(item: Item.Implementation): Promise<boolean>;
-/** On the active GM: an item created on an actor gets its overlay's data part; at ready, the world's actors' items */
+/** On the active GM: an item created on an actor, or with its actor, gets its overlay's data part; at ready, the world's actors' items */
 export declare function watchOverlayData(): void;
 /** The world setting changed: rules looked up again; the active GM enables or disables the world's markers */
 export declare function overlaySettingChanged(): Promise<void>;

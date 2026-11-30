@@ -22,7 +22,10 @@ type ConfigItem = {
 } | undefined;
 /** The item's settings: its own, else its rule's (an overlay's) */
 export declare function configSpec(item: ConfigItem): ConfigField[];
-/** A field's default for the item: its creature's, else the field's */
+/**
+ * A field's default for the item: its creature's, else the field's. byCreature names a creature by its compendium
+ * source, that source's actor id (the same in dnd5e's and the book's packs), or its identifier (CAT's, else its name's slug)
+ */
 export declare function fieldDefault(field: ConfigField, item: ConfigItem): unknown;
 /** The item's settings: each field's value, else its default */
 export declare function configValues(item: ConfigItem): Record<string, unknown>;

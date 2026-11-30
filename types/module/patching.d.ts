@@ -49,14 +49,10 @@ export interface Options {
     rollType?: string;
 }
 export declare const defaultRollOptions: Options;
-export declare function collectBonusFlags(actor: Actor.Implementation, category: string, detail: string): string[];
 export declare function bonusCheck(actor: Actor.Implementation, result: Roll, category: string, detail?: string, messageData?: any, prompt?: {
     request?: IncomingRequest;
     withinRequest?: IncomingRequest;
-    alsoFail?: {
-        category: string;
-        detail: string;
-    };
+    alsoFail?: boolean;
     responses?: PromptResponses;
     rollConfig?: {
         config: object;

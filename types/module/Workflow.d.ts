@@ -1319,17 +1319,14 @@ export declare class Workflow {
     updateSaveFailSets(target: TokenOrDocument, saved: boolean): void;
     /** The use provokes reactions (an item or the use can turn them off) */
     get provokesReactions(): boolean;
-    /**
-     * What a failed save's bonus part sends with its reactions, when it has fail bonuses on offer (fail flags
-     * or a rollBonuses contributor's after-failure bonus); none: the reactions alone
-     */
+    /** What a failed save's bonus part sends with its reactions, when it has fail bonuses on offer; none: the reactions alone */
     failedSaveBonusSpec(target: TokenOrDocument, result: Roll[], rollType: string, rollAbility: string, dc: number): Promise<{
         result: string;
         rollType: string;
         selector: string;
         dc: number;
     } | undefined>;
-    /** Offer a failed save's fail bonuses (flags.midi-qol.save.fail, rollBonuses contributors) */
+    /** Offer a failed save's fail bonuses (flags.midi-qol.optional.NAME.save.fail, rollBonuses contributors) */
     applyFailedSaveBonuses(target: TokenOrDocument, result: Roll[], saveRolls: Roll[], rollType: string, rollAbility: string): Promise<{
         saveRolls: Roll[];
         saveRollTotal: number;
@@ -1377,7 +1374,6 @@ export declare class Workflow {
     /** The attack's d20 result, or a die replacing the d20 that dnd5e accepts as one (e.g. Custom D&D 5e's 2d10) */
     static d20Of(roll: Roll): number | undefined;
     processAttackRoll(): Promise<void>;
-    private collectOptionalFlagSources;
     /**
      * The damageContributions service's damage: each contribution rolled with the use's roll data; without
      * targets it joins the bonus damage (every target hit), with targets it goes to those targets only
@@ -1469,8 +1465,10 @@ export declare class Workflow {
     };
     /** What rollBonuses contributors are told about this use's attack or damage roll. */
     rollBonusQuery(kind: "attack" | "damage"): RollBonusQuery;
-    processAttackRollBonusFlags(): Promise<Roll<EmptyObject>>;
-    processDamageRollBonusFlags(damageRolls: Roll[]): Promise<Roll[]>;
+    /** An attack roll's bonuses: before the result, then after it for a miss (or a hit's `when: "success"` ones) */
+    offerAttackRollBonuses(): Promise<Roll<EmptyObject>>;
+    /** A damage roll's bonuses after it is rolled; contributors' wait for the saves when the use has them (offerDeferredDamageBonuses) */
+    offerDamageRollBonuses(damageRolls: Roll[]): Promise<Roll[]>;
     recordTargetACModifiers(): void;
     checkHits(options?: {
         workflowOptions?: WorkflowOptions;

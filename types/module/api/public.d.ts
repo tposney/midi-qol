@@ -27,7 +27,7 @@ export type * from "../lib/cues.js";
 export type * from "../lib/outcomes.js";
 export type { AskSpec, IncomingRequest } from "../lib/requests.js";
 export type { WaitSpec, WaitInfo, WaitKind, WaitChoice, PlayerWait } from "../lib/playerWaits.js";
-export type { BonusPromptData } from "../utils.js";
+export type { BonusPromptData } from "../services/rollBonuses/promptApp.js";
 export type * from "../services/interactions/registry.js";
 export type * from "../services/interactions/objectSurface.js";
 export type { SearchCandidate, SearchablesContributor } from "../services/interactions/search.js";

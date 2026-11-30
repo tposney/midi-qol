@@ -54,13 +54,16 @@ export interface EntryCost {
     /** What the uses are called ("Sorcery Points"); else the first item's name */
     label?: string;
 }
-/** Where an entry was found */
-export type EntryHome = "activity" | "item" | "effect" | "registry";
+/**
+ * Where an entry was found. "object": a placeable's (a door, a tile, a region), found by a companion module's events
+ * (Midi QOL World): its actor is the creature using the object, and its limits are kept on that creature.
+ */
+export type EntryHome = "activity" | "item" | "effect" | "registry" | "object";
 /** An entry found for a event: where it came from, and whose it is */
 export interface FoundEntry {
     entry: Entry;
     home: EntryHome;
-    /** The document holding it (activity, item or effect) */
+    /** The document holding it (activity, item, effect, or an object's placeable) */
     document: foundry.abstract.Document.Any | {
         uuid: string;
     };

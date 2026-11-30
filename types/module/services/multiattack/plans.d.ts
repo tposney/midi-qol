@@ -2,6 +2,7 @@ import { openMultiattack } from "./run.js";
 import { multiattackState } from "./service.js";
 import { MultiattackRunSheet } from "../../apps/multiattack/MultiattackRunSheet.js";
 import { MultiattackPlanEditor } from "../../apps/multiattack/MultiattackPlanEditor.js";
+import { creatureKeys } from "../../lib/creatureKeys.js";
 import { parseMultiattack, resolvePlan, type MultiattackPlan } from "../../lib/multiattack.js";
 /** "none": nothing gave a plan (`skipped` says why sources were passed over) */
 export type PlanSource = "gm" | "registered" | "parsed" | "guess" | "none";
@@ -41,8 +42,6 @@ declare module "../../api/services.js" {
 export declare function defineMultiattackPlansService(): void;
 export declare const isMultiattackItem: (item: Item.Implementation) => boolean;
 export declare function multiattackItem(actor: Actor.Implementation | null | undefined): Item.Implementation | undefined;
-/** The creature's keys: its compendium source, then `id:<identifier>` (CAT's actor identifier, else its name's slug; a token's base actor's name too) */
-export declare function creatureKeys(actor: Actor.Implementation): string[];
 export declare const spellInfo: (uuid: string) => {
     name: string | undefined;
     identifier: string | null;

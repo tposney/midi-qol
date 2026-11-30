@@ -45,6 +45,19 @@ export interface InteractionDefinition {
     run?(context: InteractionContext): Promise<unknown> | unknown;
     /** Listing order (higher first) */
     priority?: number;
+    /**
+     * Several offers of this interaction on one target, each its own label (an object's "Pull the lever", "Examine"):
+     * offered as `<id>#<variant id>`; cost, available and run see the chosen one as `options.variant`
+     */
+    variants?(context: InteractionContext): readonly InteractionVariant[];
+}
+/** One of an interaction's offers on a target */
+export interface InteractionVariant {
+    id: string;
+    label: string;
+    icon?: string;
+    img?: string;
+    hint?: string;
 }
 export interface InteractionOffer {
     id: string;

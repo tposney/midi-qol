@@ -6,7 +6,7 @@ export type ParsedFlagValue = {
     macro: string;
 };
 /**
- * The value of an optional bonus key (`flags.midi-qol.optional.NAME.attack.all` etc.), as bonusDialog reads it:
+ * The value of an optional bonus key (`flags.midi-qol.optional.NAME.attack.all` etc.), as the optionalFlags contributor reads it:
  * reroll forms, success/fail/critical, `replace <formula>`, `reroll-withBonus <bonus>`, a macro, else a formula to add.
  */
 export declare function parseFlagValue(value: unknown): ParsedFlagValue | undefined;
@@ -24,7 +24,7 @@ export declare function defaultPhase(selector: string): BonusPhase;
 /** A phase named in `optional.NAME.phase`, else undefined. */
 export declare function flagPhase(value: unknown): BonusPhase | undefined;
 /**
- * The value an optional bonus (the `optional.NAME` object) offers for a roll, as collectBonusFlags matches it: the
+ * The value an optional bonus (the `optional.NAME` object) offers for a roll: the
  * category as a plain string applies to every detail; else the detail's own key, then `all`. Failure bonuses are
  * `<category>.fail.<type>` (type an ability or "all"). Undefined when it offers nothing for this roll.
  */
