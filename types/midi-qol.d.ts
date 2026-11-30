@@ -1,7 +1,8 @@
 import { diceControlHTML, wireDicePickers } from "./module/lib/dicePicker.js";
 import { diceChoices, pickDice, rerollChosen, rerollDice, suggestLowChoices } from "./module/services/diceReroll/service.js";
 import { isEphemeralToken, tokenFor, tokenOf } from "./module/lib/tokenResolver.js";
-import { addConfigPart, compactRow, statusLine } from "./module/services/interactions/configSection.js";
+import { compactRow, registerConfigPart, statusLine } from "./module/services/interactions/configSection.js";
+import { ObjectSettings } from "./module/apps/ObjectSettings.js";
 import { offerRelease, readierOf, whoMatches } from "./module/lib/deferredTriggers.js";
 import { TurnHudConfig as PlayerSettingsView } from "./module/apps/TurnHudConfig.js";
 import { EntryEditor, EntrySheet } from "./module/apps/EntryEditor.js";
@@ -516,19 +517,20 @@ export declare const midiLoadApi: {
     tokenForActor: typeof tokenForActor;
     interactions: {
         config: {
-            form: (html: HTMLElement) => HTMLElement | null;
             row: typeof compactRow;
             status: typeof statusLine;
             number: (name: string, value: unknown, placeholder?: string) => HTMLInputElement;
             text: (name: string, value: unknown, placeholder?: string) => HTMLInputElement;
             check: (name: string, value: unknown) => HTMLInputElement;
-            addPart: typeof addConfigPart;
+            registerPart: typeof registerConfigPart;
+            open: (document: Parameters<typeof ObjectSettings.open>[0]) => ObjectSettings;
             parts: {
                 readonly search: 10;
                 readonly access: 15;
                 readonly lock: 20;
                 readonly trap: 25;
                 readonly object: 30;
+                readonly rules: 40;
             };
         };
         register: typeof import("./module/api/public.js").registerInteraction;

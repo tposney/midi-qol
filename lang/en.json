@@ -1339,6 +1339,8 @@
   "midi-qol.Interactions.Search.found": "{name} finds {found}.",
   "midi-qol.Interactions.Search.missed": "{name} ({skill} {total}) misses: {missed}.",
   "midi-qol.Interactions.Config.legend": "Midi QOL Interactions",
+  "midi-qol.Interactions.Config.open": "Settings",
+  "midi-qol.Interactions.Config.use": "Use {part}",
   "midi-qol.Interactions.Stabilize.name": "Stabilize",
   "midi-qol.Interactions.Stabilize.hint": "Medicine DC 10: a creature at 0 hit points becomes stable",
   "midi-qol.Interactions.Stabilize.notDying": "Only a creature at 0 hit points (or with a wound to stanch)",

@@ -1,93 +1,57 @@
 /*
- * One "Midi QOL Interactions" section in a placeable's config: a row of toggles, one per part; a part's fields show
- * only while its toggle is on, and turning it off clears them. Parts are placed by order number, whichever render hook
- * adds its part first.
+ * The "Midi QOL Interactions" settings of a placeable or an item (a door's lock, trap, breakable, rules...): a window of
+ * their own, opened from a button in the document's config. Each module registers its parts once; the window has a
+ * tab per part that applies, its "Use" checkbox shows the part's fields, and turning it off clears them when saved.
+ *   MidiQOL.interactions.config.registerPart("my-module.lock", { order: MidiQOL.interactions.config.parts.lock,
+ *     label: "Lock", applies: doc => doc instanceof TileDocument, build: doc => ({ fieldset, label: "Lock", on: true }) });
  */
 
-export const CONFIG_PARTS = { search: 10, access: 15, lock: 20, trap: 25, object: 30 } as const;
+export const CONFIG_PARTS = { search: 10, access: 15, lock: 20, trap: 25, object: 30, rules: 40 } as const;
 
 export interface ConfigPart {
-  /** The part's fields (its own fieldset, no legend needed: the toggle names it) */
+  /** The part's fields (its own fieldset, named for its document's data: saved with the window's form) */
   fieldset: HTMLFieldSetElement;
-  /** The toggle's label */
+  /** The tab's label */
   label: string;
   /** Whether the part is in use now (its data is set) */
   on: boolean;
-  /** Its toggle's tooltip */
+  /** What it is for (the tab's tooltip) */
   hint?: string;
 }
 
-/** The section in this config form: placed after the door settings on a wall, else at the end of the sheet's body (or of
- * `within`: an item sheet's details tab) */
-function sectionOf(form: HTMLElement, within?: HTMLElement): HTMLFieldSetElement {
-  const existing = form.querySelector<HTMLFieldSetElement>("fieldset[data-midi-interactions]");
-  if (existing) return existing;
-  const section = document.createElement("fieldset");
-  section.dataset.midiInteractions = "true";
-  section.className = "midi-qol-interactions";
-  const legend = document.createElement("legend");
-  legend.textContent = game.i18n?.localize("midi-qol.Interactions.Config.legend") ?? "Midi QOL Interactions";
-  const toggles = document.createElement("div");
-  toggles.className = "midi-qol-part-toggles";
-  section.append(legend, toggles);
-  const doorFieldset = Array.from(form.querySelectorAll("fieldset")).find(f => f.querySelector("[name='door']"));
-  const body = within ?? form.querySelector(".tab[data-group='sheet']") ?? form.querySelector(".standard-form.scrollable") ?? form.querySelector(".scrollable");
-  const footer = form.querySelector("footer.form-footer");
-  if (doorFieldset) doorFieldset.after(section);
-  else if (body) body.append(section);
-  else if (footer) footer.before(section);
-  else form.append(section);
-  return section;
+export interface ConfigPartDefinition {
+  /** Its place among the tabs (CONFIG_PARTS) */
+  order: number;
+  /** Whether it is offered for this document (and this user) */
+  applies(document: unknown): boolean;
+  /** Its fields for the document, built each time the window draws; none: not shown */
+  build(document: unknown): ConfigPart | undefined | Promise<ConfigPart | undefined>;
+}
+
+const partDefinitions = new Map<string, ConfigPartDefinition>();
+
+/** A part for the settings window; the returned function takes it off again */
+export function registerConfigPart(id: string, definition: ConfigPartDefinition): () => void {
+  partDefinitions.set(id, definition);
+  return () => { partDefinitions.delete(id); };
+}
+
+/** The parts that apply to a document, in order */
+export function configPartsFor(document: unknown): [string, ConfigPartDefinition][] {
+  return [...partDefinitions].filter(([, definition]) => {
+    try { return definition.applies(document); }
+    catch (err) { console.warn(`midi-qol | config part`, err); return false; }
+  }).sort(([, a], [, b]) => a.order - b.order);
 }
 
 /** Empties a part's named fields (turned off: saved empty, so its data goes) */
-function clearFields(fieldset: HTMLElement) {
+export function clearFields(fieldset: HTMLElement) {
   for (const el of Array.from(fieldset.querySelectorAll<HTMLElement & { name?: string, value?: unknown, checked?: boolean }>("[name]"))) {
     if (el instanceof HTMLInputElement && el.type === "checkbox") el.checked = false;
     else if (el instanceof HTMLSelectElement) el.value = "";
     else if (Array.isArray(el.value)) el.value = [];
     else el.value = "";
   }
-}
-
-/**
- * Puts a part in the section with its toggle, in order. Another module adds its own, or midi's lock and trap parts for
- * its holder (`MidiQOL.interactions.locks.configParts`):
- *   MidiQOL.interactions.config.addPart(form, MidiQOL.interactions.config.parts.lock, part, { within: detailsTab });
- */
-export function addConfigPart(form: HTMLElement, order: number, part: ConfigPart, { within }: { within?: HTMLElement } = {}) {
-  const section = sectionOf(form, within);
-  const { fieldset } = part;
-  fieldset.dataset.midiPartOrder = String(order);
-  fieldset.classList.add("midi-qol-part");
-  if (!fieldset.querySelector(":scope > legend")) {
-    const legend = document.createElement("legend");
-    legend.textContent = part.label;
-    fieldset.prepend(legend);
-  }
-  fieldset.hidden = !part.on;
-  const after = Array.from(section.querySelectorAll<HTMLFieldSetElement>(":scope > fieldset[data-midi-part-order]"))
-    .find(other => Number(other.dataset.midiPartOrder) > order);
-  if (after) after.before(fieldset);
-  else section.append(fieldset);
-
-  const toggles = section.querySelector<HTMLElement>(":scope > .midi-qol-part-toggles")!;
-  const label = document.createElement("label");
-  label.className = "checkbox";
-  label.dataset.midiPartOrder = String(order);
-  if (part.hint) label.dataset.tooltip = part.hint;
-  const box = document.createElement("input");
-  box.type = "checkbox";
-  box.checked = part.on;
-  box.dataset.midiPartToggle = String(order);
-  box.addEventListener("change", () => {
-    fieldset.hidden = !box.checked;
-    if (!box.checked) clearFields(fieldset);
-  });
-  label.append(box, document.createTextNode(` ${part.label}`));
-  const next = Array.from(toggles.children).find(other => Number((other as HTMLElement).dataset.midiPartOrder) > order);
-  if (next) next.before(label);
-  else toggles.append(label);
 }
 
 /** A compact row: one label, several labelled inputs side by side */
@@ -145,5 +109,3 @@ export const checkInput = (name: string, value: unknown) => {
   return input;
 };
 
-/** The config's form (the app's root may be the form itself) */
-export const configForm = (html: HTMLElement): HTMLElement | null => html.matches("form") ? html : html.querySelector("form");

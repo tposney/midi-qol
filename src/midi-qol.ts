@@ -26,7 +26,8 @@ import { defineDiceRerollService, diceChoices, pickDice, rerollChosen, rerollDic
 import { installAfterUseDialog } from "./module/activities/afterUseDialog.js";
 import { isEphemeralToken, tokenFor, tokenOf } from "./module/lib/tokenResolver.js";
 import { interactionsApi, registerInteractionBasics } from "./module/services/interactions/registry.js";
-import { addConfigPart, checkInput, compactRow, configForm, CONFIG_PARTS, numberInput, statusLine, textInput } from "./module/services/interactions/configSection.js";
+import { checkInput, compactRow, CONFIG_PARTS, numberInput, registerConfigPart, statusLine, textInput } from "./module/services/interactions/configSection.js";
+import { ObjectSettings, registerObjectSettings } from "./module/apps/ObjectSettings.js";
 import { _userInitiatedTarget } from "./module/utils.js";
 import { setupTurnModel, turnModelApi } from "./module/services/turnModel/model.js";
 import { hudApi, registerHudSetting, setupHuds } from "./module/services/turnModel/hud.js";
@@ -493,7 +494,7 @@ export const midiLoadApi = {
   queueActorEffects,
   tokenForActor,
   // Interactions (Hide, Search, Help, Grapple; a module adds doors, locks, objects): register, available, run
-  interactions: { ...interactionsApi, config: { form: configForm, row: compactRow, status: statusLine, number: numberInput, text: textInput, check: checkInput, addPart: addConfigPart, parts: CONFIG_PARTS } },
+  interactions: { ...interactionsApi, config: { row: compactRow, status: statusLine, number: numberInput, text: textInput, check: checkInput, registerPart: registerConfigPart, open: (document: Parameters<typeof ObjectSettings.open>[0]) => ObjectSettings.open(document), parts: CONFIG_PARTS } },
   targets: { userInitiated: () => _userInitiatedTarget },
   hands: handsApi,
   // The turn model a HUD reads (economy, movement, things to use with reasons, interactions, pending)
@@ -699,6 +700,7 @@ Hooks.once('init', async function () {
   registerCastingOffers();
   registerResponseEvents();
   defineEntryEditorServices();
+  registerObjectSettings();
   // midi's own events are every actor's triggers; a module's are offered where it registers them (registerTriggers)
   registerTriggers("actor", registeredEvents().map(event => event.id));
   registerMidiEditorContributors();

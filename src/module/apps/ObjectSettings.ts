@@ -1,0 +1,183 @@
+import { i18n } from "../../midi-qol.js";
+import { clearFields, configPartsFor, type ConfigPart } from "../services/interactions/configSection.js";
+
+/*
+ * A document's Midi QOL Interactions settings (configSection.ts): a tab per registered part, each with its "Use"
+ * checkbox, saved to the document by the window's own Save. Opened from the button midi adds to the document's config.
+ */
+
+const { ApplicationV2 } = foundry.applications.api;
+
+type Settable = foundry.abstract.Document.Any & { uuid: string, name?: string | null, update(changes: object): Promise<unknown> };
+
+export class ObjectSettings extends ApplicationV2 {
+  static DEFAULT_OPTIONS = {
+    tag: "form",
+    classes: ["midi-qol", "midi-qol-object-settings"],
+    window: { icon: "fa-solid fa-sliders", resizable: true, contentClasses: ["standard-form"] },
+    position: { width: 560, height: "auto" as const },
+    form: { handler: saveSettings, submitOnChange: false, closeOnSubmit: false }
+  };
+
+  static #open = new Map<string, ObjectSettings>();
+
+  /** The document's window, opened (or brought up) */
+  static open(document: Settable): ObjectSettings {
+    const app = ObjectSettings.#open.get(document.uuid) ?? new ObjectSettings(document);
+    void app.render({ force: true });
+    return app;
+  }
+
+  readonly document: Settable;
+  #tab: string | undefined;
+  #hook: number | undefined;
+
+  constructor(document: Settable) {
+    super({ id: `midi-qol-object-settings-${document.uuid.replace(/\./g, "-")}` });
+    this.document = document;
+    ObjectSettings.#open.set(document.uuid, this);
+  }
+
+  get title(): string {
+    const doc = this.document as Settable & { documentName?: string };
+    const name = doc.name || i18n(`DOCUMENT.${doc.documentName ?? ""}`);
+    return `${i18n("midi-qol.Interactions.Config.legend")}: ${name}`;
+  }
+
+  async _renderHTML(): Promise<HTMLElement> {
+    const parts: (ConfigPart & { id: string, order: number })[] = [];
+    for (const [id, definition] of configPartsFor(this.document)) {
+      try {
+        const part = await definition.build(this.document);
+        if (part) parts.push({ ...part, id, order: definition.order });
+      } catch (err) { console.warn(`midi-qol | config part ${id}`, err); }
+    }
+    if (!parts.some(p => p.id === this.#tab)) this.#tab = (parts.find(p => p.on) ?? parts[0])?.id;
+    const root = document.createElement("div");
+    const nav = document.createElement("nav");
+    nav.className = "sheet-tabs tabs midi-qol-part-tabs";
+    const section = document.createElement("section");
+    section.className = "midi-qol-interactions";
+    section.dataset.midiInteractions = "true";
+    const panels = new Map<string, HTMLElement>();
+    const show = (id: string) => {
+      this.#tab = id;
+      for (const [key, panel] of panels) panel.classList.toggle("active", key === id);
+      for (const link of Array.from(nav.children)) link.classList.toggle("active", (link as HTMLElement).dataset.tab === id);
+    };
+    for (const part of parts) {
+      const link = document.createElement("a");
+      link.className = "item";
+      link.dataset.tab = part.id;
+      link.textContent = part.label;
+      if (part.hint) link.dataset.tooltip = part.hint;
+      link.classList.toggle("midi-qol-part-on", part.on);
+      link.addEventListener("click", event => { event.preventDefault(); show(part.id); });
+      nav.append(link);
+
+      const panel = document.createElement("div");
+      panel.className = "tab midi-qol-part-panel";
+      panel.dataset.tab = part.id;
+      const { fieldset } = part;
+      fieldset.classList.add("midi-qol-part");
+      fieldset.dataset.midiPartOrder = String(part.order);
+      fieldset.hidden = !part.on;
+      const use = document.createElement("label");
+      use.className = "checkbox midi-qol-part-use";
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.checked = part.on;
+      box.dataset.midiPartToggle = String(part.order);
+      box.addEventListener("change", () => {
+        fieldset.hidden = !box.checked;
+        link.classList.toggle("midi-qol-part-on", box.checked);
+        if (!box.checked) clearFields(fieldset);
+      });
+      use.append(box, document.createTextNode(` ${i18n("midi-qol.Interactions.Config.use").replace("{part}", part.label)}`));
+      if (part.hint) panel.append(Object.assign(document.createElement("p"), { className: "hint", textContent: part.hint }));
+      panel.prepend(use);
+      panel.append(fieldset);
+      panels.set(part.id, panel);
+      section.append(panel);
+    }
+    const footer = document.createElement("footer");
+    footer.className = "form-footer";
+    const save = document.createElement("button");
+    save.type = "submit";
+    save.innerHTML = `<i class="fa-solid fa-floppy-disk"></i> ${i18n("SETTINGS.Save")}`;
+    footer.append(save);
+    root.append(nav, section, footer);
+    if (this.#tab) show(this.#tab);
+    return root;
+  }
+
+  _replaceHTML(result: HTMLElement, content: HTMLElement) {
+    content.replaceChildren(...Array.from(result.childNodes));
+  }
+
+  async _onFirstRender(context: object, options: object) {
+    await super._onFirstRender(context as never, options as never);
+    // Drawn again when the document changes (a status line's Repair, another user's save)
+    const name = (this.document as { documentName?: string }).documentName;
+    this.#hook = Hooks.on(`update${name}` as never, ((doc: unknown) => { if (doc === this.document) void this.render(); }) as never);
+  }
+
+  _onClose(options: object) {
+    super._onClose(options as never);
+    const name = (this.document as { documentName?: string }).documentName;
+    if (this.#hook !== undefined) Hooks.off(`update${name}` as never, this.#hook);
+    ObjectSettings.#open.delete(this.document.uuid);
+  }
+}
+
+/** The window's Save: its fields to the document */
+async function saveSettings(this: ObjectSettings, _event: Event, _form: HTMLFormElement, formData: { object: Record<string, unknown> }) {
+  await this.document.update(formData.object);
+}
+
+/** Where the button goes in a config: after a wall's door settings, an item's details tab, else the end of the body */
+function placeButton(html: HTMLElement, row: HTMLElement) {
+  const doorFieldset = Array.from(html.querySelectorAll("fieldset")).find(f => f.querySelector("[name='door']"));
+  if (doorFieldset) return doorFieldset.after(row);
+  const body = html.querySelector(".tab[data-tab='details']") ?? html.querySelector(".tab[data-group='sheet']") ?? html.querySelector(".standard-form.scrollable")
+    ?? html.querySelector(".scrollable");
+  const footer = html.querySelector("footer.form-footer");
+  if (body) body.append(row);
+  else if (footer) footer.before(row);
+  else html.append(row);
+}
+
+/** A document sheet whose document has parts: the button opening its settings, with the parts in use beside it */
+function onRenderDocumentSheet(app: { document?: unknown }, html: HTMLElement) {
+  const doc = app.document as Settable | undefined;
+  if (!doc?.uuid || app instanceof ObjectSettings || html.querySelector("[data-midi-object-settings]")) return;
+  const parts = configPartsFor(doc);
+  if (!parts.length) return;
+  const row = document.createElement("div");
+  row.className = "form-group midi-qol-object-settings-row";
+  row.dataset.midiObjectSettings = "true";
+  const label = document.createElement("label");
+  label.textContent = i18n("midi-qol.Interactions.Config.legend");
+  const fields = document.createElement("div");
+  fields.className = "form-fields";
+  const button = document.createElement("button");
+  button.type = "button";
+  button.innerHTML = `<i class="fa-solid fa-sliders"></i> ${i18n("midi-qol.Interactions.Config.open")}`;
+  button.addEventListener("click", event => { event.preventDefault(); ObjectSettings.open(doc); });
+  const inUse = document.createElement("span");
+  inUse.className = "hint";
+  fields.append(button, inUse);
+  row.append(label, fields);
+  placeButton(html, row);
+  void (async () => {
+    const on: string[] = [];
+    for (const [, definition] of parts) {
+      try { const part = await definition.build(doc); if (part?.on) on.push(part.label); } catch { /* shown in the window */ }
+    }
+    inUse.textContent = on.join(", ");
+  })();
+}
+
+export function registerObjectSettings() {
+  Hooks.on("renderDocumentSheetV2" as never, ((app: { document?: unknown }, html: HTMLElement) => onRenderDocumentSheet(app, html)) as never);
+}

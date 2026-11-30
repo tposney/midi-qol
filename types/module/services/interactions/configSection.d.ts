@@ -4,25 +4,32 @@ export declare const CONFIG_PARTS: {
     readonly lock: 20;
     readonly trap: 25;
     readonly object: 30;
+    readonly rules: 40;
 };
 export interface ConfigPart {
-    /** The part's fields (its own fieldset, no legend needed: the toggle names it) */
+    /** The part's fields (its own fieldset, named for its document's data: saved with the window's form) */
     fieldset: HTMLFieldSetElement;
-    /** The toggle's label */
+    /** The tab's label */
     label: string;
     /** Whether the part is in use now (its data is set) */
     on: boolean;
-    /** Its toggle's tooltip */
+    /** What it is for (the tab's tooltip) */
     hint?: string;
 }
-/**
- * Puts a part in the section with its toggle, in order. Another module adds its own, or midi's lock and trap parts for
- * its holder (`MidiQOL.interactions.locks.configParts`):
- *   MidiQOL.interactions.config.addPart(form, MidiQOL.interactions.config.parts.lock, part, { within: detailsTab });
- */
-export declare function addConfigPart(form: HTMLElement, order: number, part: ConfigPart, { within }?: {
-    within?: HTMLElement;
-}): void;
+export interface ConfigPartDefinition {
+    /** Its place among the tabs (CONFIG_PARTS) */
+    order: number;
+    /** Whether it is offered for this document (and this user) */
+    applies(document: unknown): boolean;
+    /** Its fields for the document, built each time the window draws; none: not shown */
+    build(document: unknown): ConfigPart | undefined | Promise<ConfigPart | undefined>;
+}
+/** A part for the settings window; the returned function takes it off again */
+export declare function registerConfigPart(id: string, definition: ConfigPartDefinition): () => void;
+/** The parts that apply to a document, in order */
+export declare function configPartsFor(document: unknown): [string, ConfigPartDefinition][];
+/** Empties a part's named fields (turned off: saved empty, so its data goes) */
+export declare function clearFields(fieldset: HTMLElement): void;
 /** A compact row: one label, several labelled inputs side by side */
 export declare function compactRow(label: string, ...cells: (HTMLElement | [string, HTMLElement])[]): HTMLElement;
 /** A status line under a part (what has happened to it), with an optional reset button */
@@ -33,5 +40,3 @@ export declare function statusLine(text: string, reset?: {
 export declare const numberInput: (name: string, value: unknown, placeholder?: string) => HTMLInputElement;
 export declare const textInput: (name: string, value: unknown, placeholder?: string) => HTMLInputElement;
 export declare const checkInput: (name: string, value: unknown) => HTMLInputElement;
-/** The config's form (the app's root may be the form itself) */
-export declare const configForm: (html: HTMLElement) => HTMLElement | null;

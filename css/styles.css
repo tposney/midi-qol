@@ -2823,3 +2823,11 @@ fieldset.midi-qol-use-options .midi-qol-use-options-cost { opacity: 0.8; }
 .midi-qol-interactions details > summary { cursor: pointer; margin: 0.25rem 0; }
 .midi-qol-interactions .midi-qol-status { display: flex; align-items: center; gap: 0.5rem; }
 .midi-qol-interactions fieldset.midi-qol-part > legend { font-size: var(--font-size-13, 0.8125rem); padding: 0 0.25rem; }
+.midi-qol-object-settings .midi-qol-part-tabs { margin-bottom: 0.5rem; }
+.midi-qol-object-settings .midi-qol-part-tabs .item.midi-qol-part-on { font-weight: bold; }
+.midi-qol-object-settings .midi-qol-part-tabs .item.midi-qol-part-on::after { content: " \25CF"; font-size: 0.6em; vertical-align: middle; }
+.midi-qol-object-settings .midi-qol-part-panel:not(.active) { display: none; }
+.midi-qol-object-settings .midi-qol-part-use { display: flex; align-items: center; gap: 0.25rem; font-weight: bold; }
+.midi-qol-object-settings fieldset.midi-qol-part { border-top: none; }
+.midi-qol-object-settings-row .form-fields { justify-content: flex-start; gap: 0.5rem; }
+.midi-qol-object-settings-row .form-fields button { flex: none; width: auto; }
