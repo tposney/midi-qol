@@ -88,3 +88,21 @@ describe("tallies", () => {
     expect(tallyValues(records, next)).toEqual({ hits: 2 });
   });
 });
+
+describe("day and total limits", () => {
+  it("a day's stamp is the day of game time; a total's never changes", () => {
+    expect(limitStamp("day", undefined, 86400 * 3 + 5)).toBe("day:3");
+    expect(limitStamp("total", undefined)).toBe("total");
+  });
+  it("pruning keeps today's and total records, in or out of combat", () => {
+    const stored: StoredLimit[] = [
+      { key: "a", stamp: "day:2", count: 1 },
+      { key: "b", stamp: "day:3", count: 1 },
+      { key: "c", stamp: "total", count: 2 },
+      { key: "d", stamp: "c1:1", count: 1 }
+    ];
+    expect(pruneLimits(stored, undefined, 86400 * 3).map(r => r.key)).toEqual(["b", "c"]);
+    expect(pruneLimits(stored, combat, 86400 * 3).map(r => r.key)).toEqual(["b", "c"]);
+    expect(spendStoredLimit(stored, "c", "total", undefined, 0).find(r => r.key === "c")?.count).toBe(3);
+  });
+});

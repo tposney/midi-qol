@@ -104,6 +104,7 @@ export let setupSocket = () => {
   registerSocketAndQuery("undoTillWorkflow", undoTillWorkflow);
   registerSocketAndQuery("updateActor", updateActor);
   registerSocketAndQuery("updateEffects", updateEffects);
+  registerSocketAndQuery("setObjectEntryLimits", setObjectEntryLimits);
   registerSocketAndQuery("updateItems", updateItems);
   registerSocketAndQuery("addUndoChatCards", addUndoChatCards);
   registerSocketAndQuery("removeActionBonusReaction", removeActionBonusReaction);
@@ -317,6 +318,15 @@ async function updateEffects(data: { actorUuid: string, updates: ActiveEffect.Up
   let parent: any = fromUuidSync(data.actorUuid);
   if (parent instanceof TokenDocument) parent = parent.actor;
   return parent?.updateEmbeddedDocuments("ActiveEffect", data.updates);
+}
+
+/** An object's entry counts (a scene placeable's flags.midi-qol.entryLimits, nothing else), for a user who can't write it */
+async function setObjectEntryLimits(data: { uuid: string, records: unknown }) {
+  const doc = fromUuidSync(data.uuid) as { parent?: unknown, update(u: object): Promise<unknown> } | null;
+  if (!doc || !(doc.parent instanceof Scene) || !Array.isArray(data.records)) return;
+  const records = data.records.filter((r): r is { key: string, stamp: string, count: number } =>
+    !!r && typeof r.key === "string" && typeof r.stamp === "string" && Number.isFinite(r.count));
+  return doc.update({ "flags.midi-qol.entryLimits": records });
 }
 
 async function updateItems(data: { actorUuid: string, updates: Item.UpdateData[] }) {

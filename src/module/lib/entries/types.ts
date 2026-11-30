@@ -17,7 +17,8 @@ export type EntryWho =
   /** Someone near: the event is about a creature within `within` feet of the bearer (or of the effect's origin); `filter` an expression */
   | { within: number | "reach", of: "self" | "bearer" | "origin" | string, filter?: string };
 
-export interface EntryLimit { per: "turn" | "round" | "use" | "effect", max?: number }
+/** day: a day of game time; total: ever (until reset); an object's entries count on the object, others on their creature */
+export interface EntryLimit { per: "turn" | "round" | "use" | "effect" | "day" | "total", max?: number }
 
 export interface EntryAction {
   /** Run only if this midi expression holds */
@@ -61,7 +62,8 @@ export interface EntryCost {
 
 /**
  * Where an entry was found. "object": a placeable's (a door, a tile, a region), found by a companion module's events
- * (Midi QOL World): its actor is the creature using the object, and its limits are kept on that creature.
+ * (Midi QOL World): its actor is the creature using the object; its limits are kept on the object (a lever that jams
+ * after three pulls, whoever pulls it).
  */
 export type EntryHome = "activity" | "item" | "effect" | "registry" | "object";
 

@@ -664,9 +664,22 @@ function groupRoom(limits: Map<string, number>, context: EventContext): (group: 
   return group => (limits.get(group) ?? 1) - (used?.get(group) ?? 0);
 }
 
-function storedLimits(actor: Actor.Implementation | undefined): StoredLimit[] {
-  const stored = actor?.getFlag(MODULE_ID, "entryLimits");
+type LimitHolder = Actor.Implementation | PlaceableDocument;
+type PlaceableDocument = foundry.abstract.Document.Any & { getFlag(scope: string, key: string): unknown, parent: unknown, uuid: string, isOwner: boolean };
+/** Where an entry's counts are kept: an object's on the object, any other's on its creature */
+function limitHolder(f: FoundEntry): LimitHolder | undefined {
+  return f.home === "object" ? f.document as PlaceableDocument : f.actor;
+}
+function storedLimits(holder: LimitHolder | undefined): StoredLimit[] {
+  const stored = (holder as { getFlag?(scope: string, key: string): unknown } | undefined)?.getFlag?.(MODULE_ID, "entryLimits");
   return Array.isArray(stored) ? stored : [];
+}
+/** An entry holder's counts written (an object's through the GM when the user can't) */
+async function setStoredLimits(holder: LimitHolder, records: StoredLimit[]) {
+  const updates = { [`flags.${MODULE_ID}.entryLimits`]: records };
+  if (holder instanceof Actor) return updateDocument(holder, updates);
+  if (holder.isOwner) return (holder as unknown as { update(u: object): Promise<unknown> }).update(updates);
+  return unTimedExecuteAsGM("setObjectEntryLimits", { uuid: holder.uuid, records });
 }
 
 export function limitAllows(f: FoundEntry, context: EventContext): boolean {
@@ -678,8 +691,8 @@ export function limitAllows(f: FoundEntry, context: EventContext): boolean {
     case "use": return !context.workflow || (useLimits.get(context.workflow)?.get(key) ?? 0) < max;
     case "effect": return !(f.document instanceof ActiveEffect) || (entryState(f.document, f.entry.id).used ?? 0) < max;
     default: {
-      const records = storedLimits(f.actor);
-      return withinLimit(limit, records.find(record => record.key === key), limitStamp(limit.per, combatPosition(context)));
+      const records = storedLimits(limitHolder(f));
+      return withinLimit(limit, records.find(record => record.key === key), limitStamp(limit.per, combatPosition(context), game.time?.worldTime ?? 0));
     }
   }
 }
@@ -704,9 +717,11 @@ export async function spendEntryLimit(f: FoundEntry, context: EventContext): Pro
     }
     default: {
       const combat = combatPosition(context);
-      const stamp = limitStamp(limit.per, combat);
-      if (!stamp || !f.actor) return;
-      await updateDocument(f.actor, { [`flags.${MODULE_ID}.entryLimits`]: spendStoredLimit(storedLimits(f.actor), key, stamp, combat) });
+      const worldTime = game.time?.worldTime ?? 0;
+      const stamp = limitStamp(limit.per, combat, worldTime);
+      const holder = limitHolder(f);
+      if (!stamp || !holder) return;
+      await setStoredLimits(holder, spendStoredLimit(storedLimits(holder), key, stamp, combat, worldTime));
     }
   }
 }

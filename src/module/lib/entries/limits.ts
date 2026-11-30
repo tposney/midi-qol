@@ -12,10 +12,11 @@ export interface LimitRecord { stamp: string, count: number }
 export type StoredLimit = LimitRecord & { key: string };
 
 /** The stamp a limit's count is kept under now; undefined: the limit doesn't apply now (turn/round outside combat) */
-export function limitStamp(per: EntryLimit["per"], combat: CombatPosition | undefined): string | undefined {
+export function limitStamp(per: EntryLimit["per"], combat: CombatPosition | undefined, worldTime = 0): string | undefined {
   switch (per) {
     case "turn": return combat ? `${combat.id}:${combat.round}:${combat.turn}` : undefined;
     case "round": return combat ? `${combat.id}:${combat.round}` : undefined;
+    case "day": return `day:${Math.floor(worldTime / 86400)}`;
     default: return per;
   }
 }
@@ -36,16 +37,15 @@ export function spendLimit(record: LimitRecord | undefined, stamp: string): Limi
   return { stamp, count: usedUnder(record, stamp) + 1 };
 }
 
-/** The stored records whose stamp is still current (this turn's or this round's) */
-export function pruneLimits(records: readonly StoredLimit[], combat: CombatPosition | undefined): StoredLimit[] {
-  if (!combat) return [];
-  const turn = limitStamp("turn", combat), round = limitStamp("round", combat);
-  return records.filter(record => record.stamp === turn || record.stamp === round);
+/** The stored records whose stamp is still current (this turn's, this round's, today's, or a total) */
+export function pruneLimits(records: readonly StoredLimit[], combat: CombatPosition | undefined, worldTime = 0): StoredLimit[] {
+  const current = new Set([limitStamp("turn", combat), limitStamp("round", combat), limitStamp("day", combat, worldTime), "total"].filter(Boolean));
+  return records.filter(record => current.has(record.stamp));
 }
 
 /** The stored records after one more use of `key` under `stamp` (pruned to the current combat event) */
-export function spendStoredLimit(records: readonly StoredLimit[], key: string, stamp: string, combat: CombatPosition | undefined): StoredLimit[] {
-  const kept = pruneLimits(records, combat).filter(record => record.key !== key);
+export function spendStoredLimit(records: readonly StoredLimit[], key: string, stamp: string, combat: CombatPosition | undefined, worldTime = 0): StoredLimit[] {
+  const kept = pruneLimits(records, combat, worldTime).filter(record => record.key !== key);
   return [...kept, { key, ...spendLimit(records.find(record => record.key === key), stamp) }];
 }
 

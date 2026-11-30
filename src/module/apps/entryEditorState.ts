@@ -118,7 +118,7 @@ export function canEditEntries(document: { isOwner?: boolean } | null | undefine
 
 export const OFFERS = ["", "always", "ask", "reaction", "toggle", "casting"];
 
-export const LIMITS = ["", "turn", "round", "use", "effect"];
+export const LIMITS = ["", "turn", "round", "use", "effect", "day", "total"];
 
 /** Whether a document keeps its entries in `midiEntries` (an activity), else in its midi flags */
 export function isActivity(document: EntryDocument): document is EntryDocument & { midiEntries?: unknown[], item?: Item.Implementation } {
