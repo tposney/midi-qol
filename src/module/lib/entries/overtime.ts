@@ -387,11 +387,11 @@ export function registerOvertimeEntries() {
   registerAction("actionSave", actionSave);
   registerAction("use", activityUse);
   registerEffectEntryReader("midi-qol.overtime", overtimeEntries);
-  // An activity ref uses that activity; at an action the taker rolls; otherwise an effect's tick
+  // An activity ref uses that activity; at an action (or on an object: the creature using it) the taker rolls; otherwise an effect's tick
   const rollAction = (kind: "save" | "check") => (run: ActionRun) => isActivityRef(run.action[kind]) ? activityRollAction(run, kind)
     : run.action.by ? byRollAction(run, kind)
     : isUseEvent(run.eventId) && typeof run.action.to === "string" && typeof run.action[kind] === "object" ? toRollAction(run, kind)
-    : run.eventId === "action" ? actionRollAction(run, kind) : tickAction(kind)(run);
+    : run.eventId === "action" || run.found.home === "object" ? actionRollAction(run, kind) : tickAction(kind)(run);
   registerAction("save", rollAction("save"), { priority: 10 });
   registerAction("check", rollAction("check"), { priority: 10 });
   // At a use event, damage the use deals; otherwise the tick's
