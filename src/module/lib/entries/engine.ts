@@ -185,10 +185,17 @@ function eventRecordOf(id: string, definition: EventDefinition | undefined): Eve
     }
     return undefined;
   };
+  const sentence = word("sentence");
   return {
-    id, label: word("label") ?? definition?.label ?? id, sentence: word("sentence"), step: word("step"), group: wording.group,
+    id, label: word("label") ?? (sentence ? labelOf(sentence) : undefined) ?? definition?.label ?? id, sentence, step: word("step"), group: wording.group,
     about: wording.about ?? "creature", only: wording.only
   };
+}
+
+/** A list label from a sentence, for an event given only one: "{s} is opened" → "It is opened" */
+function labelOf(sentence: string): string {
+  const text = sentence.replace(/\{s\}/g, game.i18n?.localize("midi-qol.Creature.it.sentence") ?? "it").trim();
+  return text.charAt(0).toLocaleUpperCase() + text.slice(1);
 }
 
 /** An event's words, registered or not */
