@@ -258,7 +258,7 @@ export function triggerGroups(home: EntryHome, registered: readonly string[]): T
       return { event: record.id, ...(keepWho ? {} : { who: who ?? "" }), label: subjectNamed ? short(record, full) : full };
     })
   });
-  const creature = creatureSentence(home === "effect" ? "bearer" : "owner");
+  const creature = creatureSentence(home === "effect" ? "bearer" : home === "object" ? "object" : "owner");
   const uses = (who: string, s: string) => group(say("Group.use", { s }), of("use"), who);
   const about = [group(say("Group.rolls", { s: creature }), of("rolls"), undefined, true), group(say("Group.happens", { s: creature }), of("happens"), undefined, true),
     group(say("Group.does", { s: creature }), of("does"), undefined, true)];

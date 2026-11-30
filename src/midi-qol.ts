@@ -72,7 +72,8 @@ import { settingsApi } from "./module/lib/settingsRegistry.js";
 import { useTrace, saveUseTrace } from "./module/lib/useTrace.js";
 import { why } from "./module/lib/why.js";
 import { preview } from "./module/lib/preview.js";
-import { entriesApi, registerMidiEntryActions, watchEntryHomes } from "./module/lib/entries/engine.js";
+import { entriesApi, registeredEvents, registerMidiEntryActions, watchEntryHomes } from "./module/lib/entries/engine.js";
+import { registerTriggers } from "./module/lib/entries/triggerTypes.js";
 import { registerOvertimeEntries } from "./module/lib/entries/overtime.js";
 import { registerEntryRollBonuses } from "./module/lib/entries/rollBonuses.js";
 import { registerOptionalFlagBonuses } from "./module/services/rollBonuses/optionalFlags.js";
@@ -698,6 +699,8 @@ Hooks.once('init', async function () {
   registerCastingOffers();
   registerResponseEvents();
   defineEntryEditorServices();
+  // midi's own events are every actor's triggers; a module's are offered where it registers them (registerTriggers)
+  registerTriggers("actor", registeredEvents().map(event => event.id));
   registerMidiEditorContributors();
   registerMidiConditionPhrases();
   defineEntryAutomationsService();

@@ -104,13 +104,16 @@ export declare function isActivity(document: EntryDocument): document is EntryDo
 };
 /**
  * A module's documents that hold entries elsewhere (Midi QOL World's objects: a placeable's record): the editor reads
- * and saves them at `path`, as the home kind "object".
- *   MidiQOL.entries.registerHome("my-module.objects", { claims: doc => doc instanceof TileDocument, path: "flags.my-module.entries" });
+ * and saves them at `path`, as the home kind "object". `typeOf`: the object's type for its triggers (registerTriggers
+ * "object.<type>").
+ *   MidiQOL.entries.registerHome("my-module.objects", { claims: doc => doc instanceof TileDocument, path: "flags.my-module.entries", typeOf: () => "tile" });
  */
 export interface EntryHomeProvider {
     claims(document: unknown): boolean;
     /** Where the document's entries are, from the document (`flags.midi-qol-world.interactable.entries`) */
     path: string;
+    /** Its type ("door", "region"): the editor offers the triggers registered for object.<type> and object */
+    typeOf?(document: unknown): string | undefined;
 }
 export declare function registerEntryHome(id: string, provider: EntryHomeProvider): () => void;
 /** The provider whose documents these are, if any */

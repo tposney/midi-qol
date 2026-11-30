@@ -16,6 +16,7 @@ import { editorSections, registerEditorSection, unregisterEditorSection } from "
 import { entriesOfDocument, registerEntryHome } from "../../apps/entryEditorState.js";
 import { engineWho } from "./names.js";
 import { documentRulesInWords } from "./rulesSummary.js";
+import { registerTriggers, triggersFor } from "./triggerTypes.js";
 import { addEconomy, entryConditionExtras } from "./conditionData.js";
 import { hasRules, itemOfEffect, matchesRole, ruleFor } from "./rules.js";
 import { askEntryChoice, conditionChoices, type ChoiceDeclaration, type ChoiceSubjects, type ChoiceValue } from "../choices.js";
@@ -1197,6 +1198,10 @@ export const entriesApi = {
   registerEvent, registerAction,
   /** A module's documents that hold entries (an object's record): read and saved there by the entry editor */
   registerHome: registerEntryHome,
+  /** Adds events to the triggers the editor offers for a type: actor, actor.<type>, object, object.<type> */
+  registerTriggers,
+  /** The triggers offered for a type */
+  triggersFor,
   /** A registered home's document's rules in words, one line each (an object's config) */
   inWords: (document: foundry.abstract.Document.Any) => documentRulesInWords(document),
   /** A module's terms in one call: its events' and actions' words, its recipes, and its facts, triggers and verbs */

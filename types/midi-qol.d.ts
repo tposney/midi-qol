@@ -12,6 +12,7 @@ import { reveals } from "./module/services/revealPolicy/service.js";
 import { useTrace, saveUseTrace } from "./module/lib/useTrace.js";
 import { why } from "./module/lib/why.js";
 import { preview } from "./module/lib/preview.js";
+import { registerTriggers } from "./module/lib/entries/triggerTypes.js";
 import { overlayToEdit, applyOverlayData, registerOverlay, registerOverlayPack, overlaySources, saveAsOverlay, unregisterOverlayPack, automationReport } from "./module/lib/entries/overlays.js";
 import { cueForViewer } from "./module/lib/cues.js";
 import { takeAction } from "./module/lib/entries/activityActions.js";
@@ -381,6 +382,8 @@ export declare const midiLoadApi: {
         registerEvent: typeof import("./module/lib/entries/engine.js").registerEvent;
         registerAction: typeof import("./module/lib/entries/engine.js").registerAction;
         registerHome: typeof import("./module/apps/entryEditorState.js").registerEntryHome;
+        registerTriggers: typeof registerTriggers;
+        triggersFor: typeof import("./module/lib/entries/triggerTypes.js").triggersFor;
         inWords: (document: foundry.abstract.Document.Any) => string[];
         registerVocabulary: typeof import("./module/lib/entries/vocabulary.js").registerVocabulary;
         vocabularies: typeof import("./module/lib/entries/vocabulary.js").loadedVocabularies;

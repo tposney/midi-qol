@@ -4,6 +4,7 @@ import type { Entry, EntryAction, EntryHome, EntryWho, FoundEntry } from "./type
 import { loadedVocabularies, registerVocabulary } from "./vocabulary.js";
 import { editorSections, registerEditorSection, unregisterEditorSection } from "./editorSections.js";
 import { registerEntryHome } from "../../apps/entryEditorState.js";
+import { registerTriggers, triggersFor } from "./triggerTypes.js";
 import { editToggles, listToggles, setToggle } from "./offers.js";
 export interface EventContext {
     /** The creature the event is about: the bearer at its turn, the user of a use, the roller of a roll */
@@ -306,6 +307,10 @@ export declare const entriesApi: {
     registerAction: typeof registerAction;
     /** A module's documents that hold entries (an object's record): read and saved there by the entry editor */
     registerHome: typeof registerEntryHome;
+    /** Adds events to the triggers the editor offers for a type: actor, actor.<type>, object, object.<type> */
+    registerTriggers: typeof registerTriggers;
+    /** The triggers offered for a type */
+    triggersFor: typeof triggersFor;
     /** A registered home's document's rules in words, one line each (an object's config) */
     inWords: (document: foundry.abstract.Document.Any) => string[];
     /** A module's terms in one call: its events' and actions' words, its recipes, and its facts, triggers and verbs */

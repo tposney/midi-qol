@@ -4,6 +4,7 @@ import { storedWhoName } from "../lib/entries/names.js";
 import { describeRuleFor, itemOfEffect, matchesRole, ruleFor, unusedRuleFor } from "../lib/entries/rules.js";
 import type { Entry, EntryHome } from "../lib/entries/types.js";
 import { entrySentence, triggerGroups } from "../lib/entries/sentences.js";
+import { triggersFor, triggerTypeOf } from "../lib/entries/triggerTypes.js";
 import { recipeHint, recipeLabel, recipesFor } from "../lib/entries/recipes.js";
 import { activityOvertimeEntries, overtimeEntries } from "../lib/entries/overtime.js";
 import { shownValue, chipField } from "./entryEditorFields.js";
@@ -36,6 +37,12 @@ export function ruleSentences(ed: EditorState, h: Home, activities: Parameters<t
     const sentence = entrySentence(entry, { home: subject(ed, h), activities });
     return { lines: sentence.lines.map(line => ({ indent: line.indent, text: line.parts.map(part => part.text).join(" ") })), options: sentence.options };
   });
+}
+
+/** The registered events offered for what the home is on (its actor's type, its object's) */
+function offeredFor(document: unknown, registered: readonly string[]): string[] {
+  const offered = triggersFor(triggerTypeOf(document));
+  return registered.filter(id => offered.has(id));
 }
 
 /** Where an item's automation comes from when not from the item: a registered rule in use, or one its own automation keeps out */
@@ -108,7 +115,7 @@ export function sentences(ed: EditorState) {
           expanded: ed.expanded && ed.at === at && ed.selected === index,
           run: lastRun(h, entry.id), runMark: runMark(h, entry.id),
           lines: sentence.lines.map(line => ({ indent: line.indent * 22, parts: line.parts.map(part => ({ ...part, index, home: at })) })),
-          picker: ed.at === at && ed.picker === index ? triggerGroups(subject(ed, h), registered).map(group => ({
+          picker: ed.at === at && ed.picker === index ? triggerGroups(subject(ed, h), offeredFor(h.document, registered)).map(group => ({
             label: group.label,
             choices: group.choices.map(choice => ({ ...choice, condition: choice.if, index, home: at, setsWho: choice.who !== undefined,
               selected: on.includes(choice.event) && (choice.who === undefined || storedWhoName(who ?? (subject(ed, h) === "effect" ? "bearer" : "this")) === storedWhoName(choice.who) || (!choice.who && who === undefined))
