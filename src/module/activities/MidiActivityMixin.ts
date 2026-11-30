@@ -406,7 +406,11 @@ export let MidiActivityMixin = Base => {
     }
 
     get macro() {
-      return new Macro({ name: this.macroData.name || this.name, command: this.macroData.command, img: this.img, type: "script" });
+      // Built for whoever runs it, as DAE's item macros: core refuses a macro the user has no ownership of
+      return new Macro({
+        name: this.macroData.name || this.name, command: this.macroData.command, img: this.img, type: "script",
+        author: game.user?.id, ownership: { default: CONST.DOCUMENT_OWNERSHIP_LEVELS.OWNER }
+      });
     }
     set macro(macro: Macro) {
       //@ts-expect-error

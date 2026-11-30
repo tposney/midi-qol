@@ -555,7 +555,7 @@ function uncannyDodgeSourceIcon(actor: Actor.Implementation): string | undefined
   // dnd5e yields only effects that apply to the actor, so unapplied enchantments are already excluded.
   for (const effect of actor.allApplicableEffects?.() ?? []) {
     if (!effect.changes?.some(c => c.key === `flags.${MODULE_ID}.uncanny-dodge`)) continue;
-    const origin = effect.origin ? fromUuidSync(effect.origin) : undefined;
+    const origin = effect.origin ? fromUuidSync(effect.origin, { strict: false }) : undefined;
     return (origin instanceof Item ? origin.img : undefined) ?? effect.img ?? undefined;
   }
   return undefined;
@@ -1166,7 +1166,7 @@ export function midiCustomEffect(target: foundry.abstract.DataModel.Any, change:
       }
       const activityUuid = change.effect?.flags?.dae?.activity;
       const activity = activityUuid ? fromUuidSync(activityUuid) as Activity | undefined : undefined;
-      const origin = originUuid ? fromUuidSync(originUuid) : undefined;
+      const origin = originUuid ? fromUuidSync(originUuid, { strict: false }) : undefined;
       const item = origin instanceof Item ? origin : (origin instanceof ActiveEffect && origin.parent instanceof Item ? origin.parent : undefined);
       if (activity?.macro?.command) args[0] = `ActivityMacro.${activityUuid}`;
       else if (item && globalThis.DAE?.getItemMacroCommand(item)) args[0] = "ItemMacro";
@@ -1180,7 +1180,7 @@ export function midiCustomEffect(target: foundry.abstract.DataModel.Any, change:
       // @ts-expect-error no dnd5e-types
       else if (change.effect.transfer) args[0] = `ActivityMacro.${change.effect.parent!.system.activities.contents[0].uuid}`;
       else {
-        const origin = fromUuidSync(change.effect?.origin) as Item.Implementation | ActiveEffect.Implementation | Activity | undefined;
+        const origin = fromUuidSync(change.effect?.origin, { strict: false }) as Item.Implementation | ActiveEffect.Implementation | Activity | undefined;
         if (origin instanceof Item) {
           // @ts-expect-error no dnd5e-types
           const activities = origin.system.activities?.contents;
@@ -1204,7 +1204,7 @@ export function midiCustomEffect(target: foundry.abstract.DataModel.Any, change:
           const activities = item.system.activities?.contents;
           if (activities[0]?.uuid) args[0] = `ActivityMacro.${activities[0].uuid}`;
         } else { // Activity.Name or Activity.identifier
-          const origin = fromUuidSync(change.effect?.origin);
+          const origin = fromUuidSync(change.effect?.origin, { strict: false });
           if (change.effect?.flags.dae?.activity) {
             // @ts-expect-error no dnd5e-types
             const activities: Collection<Activity> = (fromUuidSync(change.effect.flags.dae.activity) as Activity).item.system.activities;
@@ -1227,7 +1227,7 @@ export function midiCustomEffect(target: foundry.abstract.DataModel.Any, change:
           const effectAt = originUuid.indexOf(".ActiveEffect.");
           args[0] = `ItemMacro.${effectAt >= 0 ? originUuid.slice(0, effectAt) : originUuid}`;
         } else {
-          const origin = fromUuidSync(change.effect?.origin) as Item.Implementation | ActiveEffect.Implementation | undefined;
+          const origin = fromUuidSync(change.effect?.origin, { strict: false }) as Item.Implementation | ActiveEffect.Implementation | undefined;
           if (origin instanceof Item) args[0] = `ItemMacro.${origin.uuid}`;
           else if (origin instanceof ActiveEffect) args[0] = `ItemMacro.${origin.origin}`;
         }
@@ -1249,7 +1249,7 @@ export function midiCustomEffect(target: foundry.abstract.DataModel.Any, change:
       const itemUuid = originUuid?.includes("ActiveEffect.") ? originUuid.split(".").slice(0, -2).join(".") : originUuid;
       macroString = `ItemMacro.${itemUuid}`;
     } else {
-      const origin = fromUuidSync(change.effect?.origin) as Item.Implementation | ActiveEffect.Implementation | undefined;
+      const origin = fromUuidSync(change.effect?.origin, { strict: false }) as Item.Implementation | ActiveEffect.Implementation | undefined;
       if (origin instanceof Item) macroString = `ItemMacro.${origin.uuid}`;
       else if (origin instanceof ActiveEffect) macroString = `ItemMacro.${origin.origin}`;
     }
@@ -1380,10 +1380,16 @@ async function getOvertimeActivity(actor: Actor.Implementation, effect: ActiveEf
     activity = effect.parent?.system.activities?.find(a => a.identifier === changeValue);
   }
   if (!activity && effect.origin) {
-    const originItem = getItemFromEffectOrigin(effect.origin);
+    const originItem = getItemFromEffectOrigin(effect.origin, [], actor);
     if (originItem) {
       // @ts-expect-error no dnd5e-types
       activity = originItem.system.activities.find(a => a.identifier === changeValue);
+    } else if (effect.origin.startsWith("Compendium.")) {
+      // No copy of the origin item on the actor: the compendium's
+      const origin = await fromUuid(effect.origin) as Item.Implementation | ActiveEffect.Implementation | Activity | null;
+      const item = origin instanceof Item ? origin : origin?.item ?? origin?.parent;
+      // @ts-expect-error no dnd5e-types
+      if (item instanceof Item) activity = item.system.activities.find(a => a.identifier === changeValue);
     }
   }
   if (!activity) {
@@ -1414,7 +1420,7 @@ export async function localActivityOverTimeEffect(actor: Actor.Implementation, e
     const rollAsChoice = activity.overTimeProperties?.rollAs ?? "target";
     let rollActor = actor; // default: target actor (the actor bearing the effect)
     if (rollAsChoice === "source") {
-      const originItem = getItemFromEffectOrigin(effect.origin ?? "");
+      const originItem = getItemFromEffectOrigin(effect.origin ?? "", [], actor);
       if (originItem?.actor) rollActor = originItem.actor;
     }
 
@@ -2352,7 +2358,7 @@ export async function gmOverTimeEffect(actor: Actor.Implementation, effect: Acti
       }
 
       // Try and find the source actor for the overtime effect so that optional bonuses etc can fire.
-      let origin: any = fromUuidSync(effect.origin);
+      let origin: any = fromUuidSync(effect.origin, { strict: false });
       while (origin && !(origin instanceof Actor)) {
         origin = origin?.parent;
       }
@@ -9087,6 +9093,8 @@ export async function displayDSNForRoll(rolls?: Roll | Roll[], rollType?: string
   const diceUser = dsnDiceUser(actor);
 
   for (let roll of rolls) {
+    // Every die already thrown (marked hidden): nothing to show
+    if (roll.dice.length && roll.dice.every(diceDisplayed)) continue;
     if (dice3dEnabled()) {
       //@ts-expect-error game.dice3d
       const dice3d = game.dice3d;
@@ -9145,6 +9153,7 @@ export async function displayDSNForRoll(rolls?: Roll | Roll[], rollType?: string
         if (game.user?.isGM && configSettings.addFakeDice) {
           for (let term of displayRoll.terms) {
             if (term instanceof foundry.dice.terms.Die) {
+              if (diceDisplayed(term)) continue;
               // for attack rolls only add a d20 if only one was rolled - else it becomes clear what is happening
               if (["attackRoll", "attackRollD20"].includes(rollType ?? "") && term.faces === 20 && term.number !== 1) continue;
               let numExtra = Math.ceil((term.number ?? 1) * Math.random());
@@ -9189,6 +9198,11 @@ function dsnDiceUser(actor?: Actor.Implementation | null): User.Implementation |
     if (users.length === 1) owner = game.users?.get(users[0]);
   }
   return owner ?? game.user;
+}
+
+/** Every result of the die term has been thrown (or is not to be shown). */
+function diceDisplayed(term: foundry.dice.terms.DiceTerm): boolean {
+  return term.results.every(r => foundry.utils.getProperty(r, "hidden") === true);
 }
 
 export function DSNMarkDiceDisplayed(rolls: Roll | Roll[]) {
@@ -10367,10 +10381,12 @@ export function onUserManualTarget(user: User) {
   }
 }
 
-export function getItemFromEffectOrigin(origin: string, alreadyVisited: string[] = []): Item.Implementation | undefined {
+/** The item an effect's origin leads to. `bearer`: the actor with the effect, whose own copy stands in for an origin left inside the compendium it was imported from. */
+export function getItemFromEffectOrigin(origin: string, alreadyVisited: string[] = [], bearer?: Actor.Implementation | null): Item.Implementation | undefined {
   let originItem: Item.Implementation | undefined;
   if (alreadyVisited.includes(origin)) return;
-  const originDoc = fromUuidSync(origin) as ActiveEffect.Implementation | Item.Implementation | Activity | undefined;
+  // Not strict: an origin inside a compendium (an imported creature's effect) can't be read synchronously
+  const originDoc = fromUuidSync(origin, { strict: false }) as ActiveEffect.Implementation | Item.Implementation | Activity | undefined;
   if (originDoc instanceof Item) return originDoc;
   if (originDoc?.item instanceof Item) return originDoc.item;
   if (originDoc?.parent instanceof Item) {
@@ -10383,14 +10399,16 @@ export function getItemFromEffectOrigin(origin: string, alreadyVisited: string[]
   // try stripping the ActiveEffect or Activity segment to resolve the parent Item directly
   if (!originItem && (origin.includes(".ActiveEffect.") || origin.includes(".Activity."))) {
     const itemUuid = origin.replace(/\.(?:ActiveEffect|Activity)\.[^.]+$/, "");
-    let item = fromUuidSync(itemUuid);
+    let item = fromUuidSync(itemUuid, { strict: false });
     // If the UUID contains .Actor. segment (synthetic token), try without it
     if (!(item instanceof Item) && itemUuid.includes(".Actor.")) {
       const withoutActor = itemUuid.replace(/\.Actor\.[^.]+/, "");
-      item = fromUuidSync(withoutActor);
+      item = fromUuidSync(withoutActor, { strict: false });
     }
     if (item instanceof Item) originItem = item;
   }
+  // Item ids survive an import
+  if (!originItem && bearer && origin.startsWith("Compendium.")) originItem = bearer.items.get(/\.Item\.([^.]+)/.exec(origin)?.[1] ?? "");
   return originItem;
 }
 

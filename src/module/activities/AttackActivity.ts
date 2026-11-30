@@ -5,7 +5,7 @@ import { authorRolls, Workflow } from "../Workflow.js";
 import { decideRollDialog, dialogShown, heldKeys } from "../lib/rollKeys.js";
 import { RollModifierTracker, AdvantageFlags, computeAdvantageFlags, computeRollModifiers, applyRollModifiers, RollModifierFlags, applyTrackerAdvantage } from "../lib/RollModifierTracker.js";
 import { MidiOptions } from "../utils.js";
-import { onceForSubject } from "../patching.js";
+import { onceForSubject, throwDiceFor } from "../patching.js";
 import { configSettings, confirmTargetOptions, ammunitionPerTargetOptions } from "../settings.js";
 import { addAttribution, areMidiKeysPressed, callActivityHooks, addUpdatesCache, displayDSNForRoll, getSpeaker, isAutoFastForward, updateUserTargets, validTargetTokens, getToken, tokenSourceCenter } from "../utils.js";
 import { MidiActivityMixin, MidiActivityMixinSheet, findAmmunitionActivity } from "./MidiActivityMixin.js";
@@ -92,7 +92,16 @@ function getEffectiveForceRollDialog(activity: any): "always" | "never" | "defau
   return "default";
 }
 
+async function showAttackDice(rolls: Roll[], workflow: Workflow) {
+  if (workflow.workflowOptions?.attackRollDSN !== false) await displayDSNForRoll(rolls[0], "attackRollD20", undefined, undefined, workflow.actor);
+}
+
 export function setupAttackActivity() {
+  // By the roll's own configuration, never the activity: two rolls of one activity can be open at once
+  Hooks.on("dnd5e.postAttackRollConfiguration", (_rolls: Roll[], config: { workflow?: Workflow }) => {
+    const workflow = config.workflow;
+    if (workflow) throwDiceFor(config, rolls => showAttackDice(rolls, workflow));
+  });
   if (debugEnabled > 0) warn("MidiQOL | AttackActivity | setupAttackActivity | Called");
 
   //@ts-expect-error
@@ -701,7 +710,7 @@ let defineMidiAttackActivityClass = <T extends Activity>(ActivityClass: T) => {
           if (configSettings.allowUseMacro) {
             workflow.ammunitionOnUseMacros = workflow.ammunition?.flags?.[MODULE_ID]?.onUseMacroParts ?? new OnUseMacros();
           }
-          if (workflow.workflowOptions?.attackRollDSN !== false) await displayDSNForRoll(rolls[0], "attackRollD20", undefined, undefined, workflow?.actor);
+          await showAttackDice(rolls, workflow);
           await workflow?.setAttackRoll(rolls[0]);
           rolls[0] = await workflow.processAttackRollBonusFlags();
           // Always add attribution to roll for indicator/tooltip display
