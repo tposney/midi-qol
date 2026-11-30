@@ -204,7 +204,9 @@ export function installActivityPrototype() {
   for (const [name, get] of Object.entries(getters)) Object.defineProperty(proto, name, { get, configurable: true });
   Object.defineProperty(proto, "macro", {
     get(this: MidiActivityLike) {
-      return new Macro({ name: this.macroData.name || this.name, command: this.macroData.command, img: this.img, type: "script" });
+      // Built for whoever runs it, as DAE's item macros: Foundry 14.371 refuses a macro the user has no ownership of
+      return new Macro({ name: this.macroData.name || this.name, command: this.macroData.command, img: this.img, type: "script",
+        author: game.user?.id, ownership: { default: CONST.DOCUMENT_OWNERSHIP_LEVELS.OWNER } });
     },
     set(this: MidiActivityLike, macro: Macro) {
       this.update({ macroData: { name: macro.name, command: macro.command } });
