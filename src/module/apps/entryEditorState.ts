@@ -216,10 +216,6 @@ export class EditorState {
   /** The entry's own choice of targets while its action cards are built (For / To can name it) */
   cardsChoice: { id: string, name: string, kind: string } | undefined;
 
-  /** The sheet's header edits: name, image, description */
-  sheetEdits: { name?: string, img?: string, description?: string } = {};
-  /** The item's sheet (EntrySheet), not an editor beside it */
-  sheet = false;
   /** Other modules' panes (lib/entries/editorSections.ts): each one's fields as edited, and as first drawn */
   sections: Record<string, { values: Record<string, unknown>, stored?: string }> = {};
 }

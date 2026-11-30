@@ -195,14 +195,6 @@ export declare class EditorState {
         name: string;
         kind: string;
     } | undefined;
-    /** The sheet's header edits: name, image, description */
-    sheetEdits: {
-        name?: string;
-        img?: string;
-        description?: string;
-    };
-    /** The item's sheet (EntrySheet), not an editor beside it */
-    sheet: boolean;
     /** Other modules' panes (lib/entries/editorSections.ts): each one's fields as edited, and as first drawn */
     sections: Record<string, {
         values: Record<string, unknown>;

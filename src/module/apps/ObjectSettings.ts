@@ -95,7 +95,8 @@ export class ObjectSettings extends ApplicationV2 {
       });
       use.append(box, document.createTextNode(` ${i18n("midi-qol.Interactions.Config.use").replace("{part}", part.label)}`));
       if (part.hint) panel.append(Object.assign(document.createElement("p"), { className: "hint", textContent: part.hint }));
-      panel.prepend(use);
+      if (part.toggle !== false) panel.prepend(use);
+      else fieldset.hidden = false;
       panel.append(fieldset);
       panels.set(part.id, panel);
       section.append(panel);
@@ -135,10 +136,12 @@ async function saveSettings(this: ObjectSettings, _event: Event, _form: HTMLForm
   await this.document.update(formData.object);
 }
 
-/** Where the button goes in a config: after a wall's door settings, an item's details tab, else the end of the body */
+/** Where the button goes in a config: after a wall's door settings, under an item's description, else the end of the body */
 function placeButton(html: HTMLElement, row: HTMLElement) {
   const doorFieldset = Array.from(html.querySelectorAll("fieldset")).find(f => f.querySelector("[name='door']"));
   if (doorFieldset) return doorFieldset.after(row);
+  const descriptions = html.querySelector(".tab[data-tab='description'] .item-descriptions");
+  if (descriptions) return descriptions.after(row);
   const body = html.querySelector(".tab[data-tab='details']") ?? html.querySelector(".tab[data-group='sheet']") ?? html.querySelector(".standard-form.scrollable")
     ?? html.querySelector(".scrollable");
   const footer = html.querySelector("footer.form-footer");

@@ -52,7 +52,7 @@ import { setupMovementActions, setupMovementEnforcement } from "./module/service
 import { TurnHudConfig as PlayerSettingsView } from "./module/apps/TurnHudConfig.js";
 import { registerCardWaits } from "./module/lib/cardWaits.js";
 import { registerMidiActionSchemas } from "./module/lib/entries/actionSchemas.js";
-import { EntryEditor, EntrySheet, registerEntryEditorControls, registerEntrySheet } from "./module/apps/EntryEditor.js";
+import { EntryEditor, registerEntryEditorControls } from "./module/apps/EntryEditor.js";
 import { VisualsEditor, registerVisualsEditorControls } from "./module/apps/VisualsEditor.js";
 import { registerItemAutomationSection } from "./module/apps/itemAutomationSection.js";
 import { registerRollDialogBonuses } from "./module/lib/rollDialogBonuses.js";
@@ -559,7 +559,6 @@ export const midiLoadApi = {
     TargetConfirmationDialog,
     TroubleShooter,
     EntryEditor,
-    EntrySheet,
     VisualsEditor,
     PlayerSettingsView,
     UndoWorkflow,
@@ -690,7 +689,6 @@ Hooks.once('init', async function () {
   registerCues();
   registerRollDialogBonuses();
   registerEntryEditorControls();
-  registerEntrySheet();
   registerVisualsEditorControls();
   registerItemAutomationSection();
   registerCardWaits();

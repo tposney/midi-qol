@@ -19,16 +19,3 @@ export declare function problemsOf(ed: EditorState, draft: Draft, drafts?: Draft
 export declare function editedItem(ed: EditorState): Item.Implementation | undefined;
 /** The entry as it is saved: its JSON fields parsed, empty fields left out */
 export declare function entryForSave(draft: Draft): Entry;
-export declare function readSheetHead(ed: EditorState, data: Record<string, unknown>): void;
-/** The item update for the header's edits (only what changed) */
-export declare function sheetUpdate(ed: EditorState): Record<string, unknown>;
-/** The sheet's header: the item's image, name and description (as edited) */
-export declare function sheetHeadContext(ed: EditorState): Promise<{
-    name: string;
-    img: import("fvtt-types/src/foundry/common/data/fields.mjs").FilePathField.InitializedType<{
-        categories: ["IMAGE"];
-        initial: (data: unknown) => string;
-    }>;
-    description: string;
-    enriched: string;
-} | undefined>;

@@ -17,6 +17,8 @@ export interface ConfigPart {
   on: boolean;
   /** What it is for (the tab's tooltip) */
   hint?: string;
+  /** false: no "Use" checkbox, always shown (a part that is a view, an item's automation) */
+  toggle?: boolean;
 }
 
 export interface ConfigPartDefinition {

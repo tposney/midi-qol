@@ -68,6 +68,5 @@ export declare class MultiattackPlanEditor extends MultiattackPlanEditor_base {
         tabs?: Record<string, import("fvtt-types/src/foundry/client/applications/api/application.mjs").default.Tab>;
     }>;
 }
-/** The Multiattack feature's sheet: the plan in use, where it came from, Edit / Confirm / Reset (GM only) */
 export declare function registerMultiattackSection(): void;
 export {};

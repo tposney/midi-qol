@@ -73,7 +73,6 @@ export function dirty(ed: EditorState): boolean {
     || (!!h.card?.area && Object.keys(areaUpdates(ed, h).activity).length > 0)
     || ((!!h.card?.basics || !!h.card?.basicsExtra) && (Object.keys(basicsUpdatesOf(ed, h).activity).length > 0 || Object.keys(basicsUpdatesOf(ed, h).item).length > 0)))
     || (!!ed.onUse && onUseString(ed.onUse.rows) !== ed.onUse.stored)
-    || Object.keys(sheetUpdate(ed)).length > 0
     || sectionsDirty(ed)
     || ed.homes.some(h => h.removed)
     || ed.homes.some(h => Object.keys(weaponUpdates(ed, h)).length > 0);
@@ -141,32 +140,4 @@ export function entryForSave(draft: Draft): Entry {
   if (!entry.limit?.per) delete entry.limit;
   if (entry.who === undefined) delete entry.who;
   return entry;
-}
-
-export function readSheetHead(ed: EditorState, data: Record<string, unknown>) {
-  if (!ed.sheet || !ed.root) return;
-  if (typeof data.sheetName === "string") ed.sheetEdits.name = data.sheetName;
-  if (typeof data.img === "string" && data.img) ed.sheetEdits.img = data.img;
-  if (typeof data.sheetDescription === "string") ed.sheetEdits.description = data.sheetDescription;
-}
-
-/** The item update for the header's edits (only what changed) */
-export function sheetUpdate(ed: EditorState): Record<string, unknown> {
-  const item = ed.root;
-  if (!item) return {};
-  const description = String(foundry.utils.getProperty(item, "system.description.value") ?? "");
-  const update: Record<string, unknown> = {};
-  if (ed.sheetEdits.name !== undefined && ed.sheetEdits.name.trim() && ed.sheetEdits.name !== item.name) update.name = ed.sheetEdits.name.trim();
-  if (ed.sheetEdits.img !== undefined && ed.sheetEdits.img !== item.img) update.img = ed.sheetEdits.img;
-  if (ed.sheetEdits.description !== undefined && ed.sheetEdits.description !== description) update["system.description.value"] = ed.sheetEdits.description;
-  return update;
-}
-
-/** The sheet's header: the item's image, name and description (as edited) */
-export async function sheetHeadContext(ed: EditorState) {
-  const item = ed.root;
-  if (!ed.sheet || !item) return undefined;
-  const description = ed.sheetEdits.description ?? String(foundry.utils.getProperty(item, "system.description.value") ?? "");
-  const enriched = await foundry.applications.ux.TextEditor.implementation.enrichHTML(description, { relativeTo: item, rollData: item.getRollData() });
-  return { name: ed.sheetEdits.name ?? item.name, img: ed.sheetEdits.img ?? item.img, description, enriched };
 }

@@ -13,7 +13,7 @@ import { adoptOverlay, overlayNoteFor, type OverlayMode, setOverlayChange, setOv
 import { addKindDefs, effectPresetDefs, optionList } from "../lib/entries/editorServices.js";
 import { effectAction, mainBranch, type NewEffect, onUseString, NEW_KINDS, newActivityData, type NewKind, BRANCH_EVENT, branchEntryId, isBranchEntry, partFormula, type ActivityBranch } from "../lib/entries/activityCard.js";
 import { entryRoot, type EntryDocument, type View, VIEWS, type OverlayShow, OVERLAY_SHOWS, NEAR, WHO_CHOICES, effectSummary, canEditEntries, OFFERS, LIMITS, isActivity, entriesOfDocument, entryHomeOf, EditorState } from "./entryEditorState.js";
-import { load, homeOf, relabelActivities, dirty, homeKind, subject, goHome, draftOf, problemsOf, editedItem, entryForSave, readSheetHead, sheetUpdate, sheetHeadContext } from "./entryEditorHomes.js";
+import { load, homeOf, relabelActivities, dirty, homeKind, subject, goHome, draftOf, problemsOf, editedItem, entryForSave } from "./entryEditorHomes.js";
 import { resolveOverlay, showOverlay, overlayWorking, itemOverlayContext, overlayEditable, overlayContext } from "./entryEditorOverlay.js";
 import { paneWords, sentences, viewContext, behaviourContext, automations, overtimeShown } from "./entryEditorView.js";
 import { effectEditorContext, readChanges, settingsContext, readSettings, activitySource, cardUpdate, activityNow, targetingUpdates, saveConverted, cardContext, weaponUpdates, areaGroupsOf, homeChoiceRows, homeChoicesFromFields, areaUpdates, basicsUpdatesOf, createNewEffects, readCard } from "./entryEditorCard.js";
@@ -40,12 +40,11 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
   /** Everything the editor holds: its parts (entryEditor*.ts) are functions of it */
   readonly ed = new EditorState();
 
-  /** `options.view`: the view to open in (else the user's last); `options.sheet`: the item's sheet (EntrySheet) */
-  constructor(document: EntryDocument, options: { view?: View, sheet?: boolean } & Record<string, unknown> = {}) {
+  /** `options.view`: the view to open in (else the user's last) */
+  constructor(document: EntryDocument, options: { view?: View } & Record<string, unknown> = {}) {
     const { view, ...rest } = options;
     // A document sheet's document: the item an activity or an item's effect belongs to, else the effect itself
     super({ ...rest, document: (entryRoot(document) ?? document) as foundry.abstract.Document.Any });
-    this.ed.sheet = !!options.sheet;
     this.#opened = document;
     load(this.ed, document);
     // An overlay in the world or a compendium; one an actor holds is that actor's item, used as it is
@@ -76,7 +75,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
   static DEFAULT_OPTIONS: foundry.applications.api.DocumentSheetV2.DefaultOptions = {
     tag: "form" as const,
     classes: ["midi-qol", "midi-qol-entry-editor"],
-    // Opened beside the item's sheet: not a sheet to configure (EntrySheet is)
+    // Opened beside the item's sheet: not a sheet to configure
     sheetConfig: false, ownershipConfig: false, canImport: false,
     window: { title: "midi-qol.EntryEditor.Title", resizable: true, contentClasses: ["standard-form"] },
     position: { width: 1040, height: 800 },
@@ -152,22 +151,17 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     return `${i18n("midi-qol.EntryEditor.Title")}: ${this.ed.root?.name ?? this.ed.document.name ?? ""}`;
   }
 
-  /** Whether this is the item's sheet (EntrySheet) rather than an editor opened beside it */
-  get isItemSheet(): boolean {
-    return !!(this.options as { sheet?: boolean }).sheet;
-  }
-
-  /** An editor beside the sheet can be opened more than once for an item; the item's sheet once */
+  /** An editor can be opened more than once for an item */
   _initializeApplicationOptions(options: Parameters<foundry.applications.api.DocumentSheetV2<foundry.abstract.Document.Any>["_initializeApplicationOptions"]>[0]) {
     const initialized = super._initializeApplicationOptions(options);
-    if (!(options as { sheet?: boolean }).sheet) (initialized as { uniqueId?: string }).uniqueId = `${this.constructor.name}-${foundry.utils.randomID()}`;
+    (initialized as { uniqueId?: string }).uniqueId = `${this.constructor.name}-${foundry.utils.randomID()}`;
     return initialized;
   }
 
   /** An editor beside the sheet keeps its drafts as they are: it isn't re-rendered when the item changes (the sheet is) */
   async _onFirstRender(context: Parameters<foundry.applications.api.DocumentSheetV2<foundry.abstract.Document.Any>["_onFirstRender"]>[0], options: Parameters<foundry.applications.api.DocumentSheetV2<foundry.abstract.Document.Any>["_onFirstRender"]>[1]) {
     await super._onFirstRender(context, options);
-    if (!this.isItemSheet) delete (this.document as unknown as { apps: Record<string, unknown> }).apps[this.id];
+    delete (this.document as unknown as { apps: Record<string, unknown> }).apps[this.id];
     // Opened on an activity or an effect: its block shown and marked
     const at = this.ed.homes.findIndex(h => h.document === this.#opened || (!!h.document.uuid && h.document.uuid === this.#opened?.uuid));
     const block = at > 0 || (at === 0 && !(this.#opened instanceof Item)) ? this.element.querySelector<HTMLElement>(`.midi-qol-view-block[data-home="${at}"]`) : null;
@@ -211,11 +205,9 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
   /** The document the editor was opened on (an item, an activity, an effect) */
   #opened: EntryDocument | undefined;
 
-  /** Its own sheet (an item whose sheet is midi's: the system's) */
+  /** Its own sheet */
   #sheet(): { render(options: object): unknown } | undefined {
-    const own = (this.#opened as { sheet?: { render(options: object): unknown } | null } | undefined)?.sheet;
-    if (own && !(own instanceof EntryEditor)) return own;
-    return this.#opened instanceof Item ? systemSheet(this.#opened as Item.Implementation) : undefined;
+    return (this.#opened as { sheet?: { render(options: object): unknown } | null } | undefined)?.sheet ?? undefined;
   }
 
   /** A pane's own button */
@@ -280,7 +272,6 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
       sentenceView: this.ed.view === "sentence",
       pane: this.ed.view === "sentence" && (this.ed.pane || (this.ed.expanded && !!entry)) ? { label: home.label, home: this.ed.pane, entry: this.ed.expanded && !!entry, at: this.ed.at, index: this.ed.selected,
         first: this.ed.selected === 0, last: this.ed.selected >= home.drafts.length - 1 } : undefined,
-      sheetHead: await sheetHeadContext(this.ed),
       overlay: this.ed.view === "sentence" ? await overlayContext(this.ed) : undefined,
       itemOverlay: this.ed.view === "sentence" ? itemOverlayContext(this.ed) : undefined,
       addWhat: this.ed.root ? { open: this.ed.addWhatOpen, kinds: [...NEW_KINDS.map(k => ({ value: k,
@@ -686,7 +677,6 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
   static async #onChange(this: EntryEditor, _event: Event, _form: HTMLFormElement, formData: foundry.applications.ux.FormDataExtended) {
     const draft = this.ed.drafts[this.ed.selected];
     const data = formData.object as Record<string, unknown>;
-    readSheetHead(this.ed, data);
     readSections(this.ed, data);
     readCard(this.ed, data);
     readSettings(this.ed, data);
@@ -1208,8 +1198,6 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     // Other modules' panes: their own saves, and the updates they return
     const paneUpdate = await saveSections(this.ed);
     if (Object.keys(paneUpdate).length) await (this.ed.root ?? this.ed.document).update(paneUpdate);
-    const head = sheetUpdate(this.ed);
-    if (this.ed.root && Object.keys(head).length) await this.ed.root.update(head);
     // An overlay's result: what was edited is in the working copy; the overlay gets its difference from the base
     const o = this.ed.overlay;
     if (o?.base && this.ed.root && overlayWorking(this.ed)) {
@@ -1219,25 +1207,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
       return void this.render();
     }
     this.ed.saved = true;
-    // The item's sheet stays open on what was saved; an editor beside it closes
-    if (!this.isItemSheet) return void await this.close();
-    this.#reloadSaved();
-  }
-
-  /** After a save: everything read again from the item, the same home being edited */
-  #reloadSaved() {
-    const focus = this.ed.homes[this.ed.at]?.document ?? (this.ed.root as unknown as EntryDocument);
-    this.ed.saved = false;
-    this.ed.selected = 0;
-    this.ed.picker = undefined;
-    this.ed.expanded = false;
-    this.ed.only = undefined;
-    this.ed.cardOpen = this.ed.cardField = this.ed.cardPlace = undefined;
-    this.ed.addWhatOpen = false;
-    this.ed.sheetEdits = {};
-    this.ed.sections = {};
-    load(this.ed, this.ed.root ? ((isActivity(focus) ? (this.ed.root.system as { activities?: { get(id: string): EntryDocument | undefined } }).activities?.get(String((focus as { id?: string | null }).id)) : undefined) ?? focus) : focus);
-    void this.render();
+    await this.close();
   }
 }
 
@@ -1301,13 +1271,6 @@ export async function offerAsRollBonus(activity: EntryDocument & { id?: string |
 
 const SHEET_WIDTH = 720;
 
-/** The system's own sheet for an item whose sheet is midi's (EntrySheet) */
-function systemSheet(item: Item.Implementation): { render(options: object): unknown } | undefined {
-  const classes = (CONFIG.Item as unknown as { sheetClasses?: Record<string, Record<string, { cls: unknown, id: string }>> }).sheetClasses?.[String(item.type)] ?? {};
-  const own = Object.values(classes).find(c => c.id.startsWith("dnd5e."))?.cls as (new (options: { document: Item.Implementation }) => { render(options: object): unknown }) | undefined;
-  return own ? new own({ document: item }) : undefined;
-}
-
 /** A button in a window's header, before its controls (once: a window's frame is kept between renders) */
 function headerSwitch(app: { window: { header?: HTMLElement | null, controls?: HTMLElement | null, close?: HTMLElement | null } }, icon: string, label: string, onClick: () => void): void {
   const header = app.window?.header;
@@ -1367,32 +1330,4 @@ export function registerEntryEditorControls() {
       onClick: () => { if (activity) void offerAsRollBonus(activity); } };
     controls.push(offer);
   });
-}
-
-/**
- * The entry editor as an item sheet ("Midi-QOL: Sentences" in Configure Sheet): an item set to it opens in the
- * sentence view, with its image, name and description above; dnd5e's sheet a button away.
- */
-export class EntrySheet extends EntryEditor {
-  constructor(options: { document: Item.Implementation } & Record<string, unknown>) {
-    super(options.document as unknown as EntryDocument, { ...options, sheet: true,
-      classes: ["midi-qol", "midi-qol-entry-editor", "midi-qol-entry-sheet"], sheetConfig: true, ownershipConfig: true,
-      actions: { dnd5eSheet: EntrySheet.#onDnd5eSheet } });
-  }
-
-  /** The header's controls, with dnd5e's sheet */
-  _getHeaderControls() {
-    return [...super._getHeaderControls(), { icon: "fa-solid fa-file-lines", label: "midi-qol.EntryEditor.DnD5eSheet", action: "dnd5eSheet" }];
-  }
-
-  /** dnd5e's own sheet for the item, without changing the item's sheet */
-  static #onDnd5eSheet(this: EntrySheet) {
-    const item = this.document as Item.Implementation;
-    void systemSheet(item)?.render({ force: true });
-  }
-}
-
-/** "Midi-QOL: Sentences" for every item type */
-export function registerEntrySheet() {
-  foundry.applications.apps.DocumentSheetConfig.registerSheet(Item, MODULE_ID, EntrySheet as never, { label: "midi-qol.EntryEditor.SheetLabel", makeDefault: false });
 }

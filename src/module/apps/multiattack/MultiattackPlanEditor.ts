@@ -1,3 +1,4 @@
+import { registerConfigPart } from "../../services/interactions/configSection.js";
 import { i18n } from "../../../midi-qol.js";
 import { activityRef, planRefs, slug, type MultiattackPlan, type PlanGroup, type PlanOption, type PlanReplace } from "../../lib/multiattack.js";
 import { isMultiattackItem, multiattackPlan, planKey, setGmPlan, spellInfo } from "../../services/multiattack/plans.js";
@@ -175,37 +176,34 @@ export class MultiattackPlanEditor extends HandlebarsApplicationMixin(Applicatio
 
 const SECTION = "modules/midi-qol/templates/apps/Multiattack/section.hbs";
 
-/** The Multiattack feature's sheet: the plan in use, where it came from, Edit / Confirm / Reset (GM only) */
-export function registerMultiattackSection() {
-  Hooks.on("renderItemSheet5e", async (app: { document: unknown }, html: HTMLElement) => {
-    const item = app.document;
-    if (!(item instanceof Item) || !game.user?.isGM || !isMultiattackItem(item)) return;
-    const actor = item.parent;
-    if (!(actor instanceof Actor)) return;
-    const tab = html.querySelector<HTMLElement>('section.tab[data-tab="description"]');
-    if (!tab) return;
-    const found = await multiattackPlan(actor);
-    tab.querySelector(".midi-qol-multiattack-section")?.remove();
-    const content = await foundry.applications.handlebars.renderTemplate(SECTION, {
-      source: i18n(`midi-qol.Multiattack.Source.${found?.source ?? "none"}`),
-      provider: found?.provider,
-      skipped: found?.skipped ?? [],
-      view: found?.plan ? planView(actor, found.plan) : undefined,
-      guess: found?.source === "guess",
-      gm: found?.source === "gm"
-    });
-    const holder = document.createElement("div");
-    holder.innerHTML = content;
-    const section = holder.firstElementChild as HTMLElement | null;
-    if (!section) return;
-    const rerender = () => (app as { render?: () => unknown }).render?.();
-    section.querySelector("[data-ma-edit]")?.addEventListener("click", () => { void MultiattackPlanEditor.open(actor); });
-    section.querySelector("[data-ma-confirm]")?.addEventListener("click", async () => { if (found?.plan) { await setGmPlan(actor, found.plan); rerender(); } });
-    section.querySelector("[data-ma-reset]")?.addEventListener("click", async () => { await setGmPlan(actor, null); rerender(); });
-    const descriptions = tab.querySelector(".item-descriptions");
-    if (descriptions) descriptions.after(section);
-    else tab.append(section);
+/** The Multiattack feature's tab in its Midi QOL settings: the plan in use, where it came from, Edit / Confirm / Reset (GM only) */
+async function multiattackPart(item: Item.Implementation) {
+  const actor = item.parent;
+  if (!(actor instanceof Actor)) return undefined;
+  const found = await multiattackPlan(actor);
+  const content = await foundry.applications.handlebars.renderTemplate(SECTION, {
+    source: i18n(`midi-qol.Multiattack.Source.${found?.source ?? "none"}`),
+    provider: found?.provider,
+    skipped: found?.skipped ?? [],
+    view: found?.plan ? planView(actor, found.plan) : undefined,
+    guess: found?.source === "guess",
+    gm: found?.source === "gm"
   });
+  const holder = document.createElement("div");
+  holder.innerHTML = content;
+  const fieldset = holder.firstElementChild as HTMLFieldSetElement | null;
+  if (!fieldset) return undefined;
+  fieldset.querySelector(":scope > legend")?.remove();
+  fieldset.querySelector("[data-ma-edit]")?.addEventListener("click", () => { void MultiattackPlanEditor.open(actor); });
+  fieldset.querySelector("[data-ma-confirm]")?.addEventListener("click", async () => { if (found?.plan) await setGmPlan(actor, found.plan); });
+  fieldset.querySelector("[data-ma-reset]")?.addEventListener("click", async () => { await setGmPlan(actor, null); });
+  return { fieldset, label: i18n("midi-qol.Multiattack.Section"), on: true, toggle: false };
+}
+
+export function registerMultiattackSection() {
+  registerConfigPart("midi-qol.multiattack", { order: 50,
+    applies: doc => !!game.user?.isGM && doc instanceof Item && isMultiattackItem(doc) && doc.parent instanceof Actor,
+    build: doc => multiattackPart(doc as Item.Implementation) });
   // A GM plan saved or reset: open Multiattack sheets redraw
   Hooks.on("updateSetting", (setting: { key?: string }) => {
     if (setting.key !== "midi-qol.multiattackPlans") return;

@@ -5,7 +5,7 @@ import { compactRow, registerConfigPart, statusLine } from "./module/services/in
 import { ObjectSettings } from "./module/apps/ObjectSettings.js";
 import { offerRelease, readierOf, whoMatches } from "./module/lib/deferredTriggers.js";
 import { TurnHudConfig as PlayerSettingsView } from "./module/apps/TurnHudConfig.js";
-import { EntryEditor, EntrySheet } from "./module/apps/EntryEditor.js";
+import { EntryEditor } from "./module/apps/EntryEditor.js";
 import { VisualsEditor } from "./module/apps/VisualsEditor.js";
 import { refreshTokenVisuals, tokenVisuals } from "./module/services/tokenVisuals/service.js";
 import { activityTypeSteps, activityTypeStepsMarkdown } from "./module/activities/activityTypeSteps.js";
@@ -738,7 +738,6 @@ export declare const midiLoadApi: {
         TargetConfirmationDialog: typeof TargetConfirmationDialog;
         TroubleShooter: typeof TroubleShooter;
         EntryEditor: typeof EntryEditor;
-        EntrySheet: typeof EntrySheet;
         VisualsEditor: typeof VisualsEditor;
         PlayerSettingsView: typeof PlayerSettingsView;
         UndoWorkflow: typeof UndoWorkflow;

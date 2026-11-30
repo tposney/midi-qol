@@ -8,10 +8,9 @@ export declare class EntryEditor extends EntryEditor_base<foundry.abstract.Docum
     #private;
     /** Everything the editor holds: its parts (entryEditor*.ts) are functions of it */
     readonly ed: EditorState;
-    /** `options.view`: the view to open in (else the user's last); `options.sheet`: the item's sheet (EntrySheet) */
+    /** `options.view`: the view to open in (else the user's last) */
     constructor(document: EntryDocument, options?: {
         view?: View;
-        sheet?: boolean;
     } & Record<string, unknown>);
     /** Closing with unsaved changes asks first (`options.discard`: no question) */
     close(options?: Record<string, unknown>): Promise<void | this>;
@@ -23,9 +22,7 @@ export declare class EntryEditor extends EntryEditor_base<foundry.abstract.Docum
         };
     };
     get title(): string;
-    /** Whether this is the item's sheet (EntrySheet) rather than an editor opened beside it */
-    get isItemSheet(): boolean;
-    /** An editor beside the sheet can be opened more than once for an item; the item's sheet once */
+    /** An editor can be opened more than once for an item */
     _initializeApplicationOptions(options: Parameters<foundry.applications.api.DocumentSheetV2<foundry.abstract.Document.Any>["_initializeApplicationOptions"]>[0]): import("fvtt-types/src/foundry/client/applications/api/document-sheet.mjs").default.Configuration<import("fvtt-types/src/foundry/common/abstract/document.mjs").default.Any, import("fvtt-types/src/foundry/client/applications/api/document-sheet.mjs").default.Any>;
     /** An editor beside the sheet keeps its drafts as they are: it isn't re-rendered when the item changes (the sheet is) */
     _onFirstRender(context: Parameters<foundry.applications.api.DocumentSheetV2<foundry.abstract.Document.Any>["_onFirstRender"]>[0], options: Parameters<foundry.applications.api.DocumentSheetV2<foundry.abstract.Document.Any>["_onFirstRender"]>[1]): Promise<void>;
@@ -1335,15 +1332,6 @@ export declare class EntryEditor extends EntryEditor_base<foundry.abstract.Docum
             first: boolean;
             last: boolean;
         } | undefined;
-        sheetHead: {
-            name: string;
-            img: import("fvtt-types/src/foundry/common/data/fields.mjs").FilePathField.InitializedType<{
-                categories: ["IMAGE"];
-                initial: (data: unknown) => string;
-            }>;
-            description: string;
-            enriched: string;
-        } | undefined;
         overlay: {
             matches: string;
             base: string;
@@ -1995,17 +1983,3 @@ export declare function offerAsRollBonus(activity: EntryDocument & {
 }): Promise<void>;
 /** The editor's header button on item, effect and activity sheets (GMs and the document's owners) */
 export declare function registerEntryEditorControls(): void;
-/**
- * The entry editor as an item sheet ("Midi-QOL: Sentences" in Configure Sheet): an item set to it opens in the
- * sentence view, with its image, name and description above; dnd5e's sheet a button away.
- */
-export declare class EntrySheet extends EntryEditor {
-    #private;
-    constructor(options: {
-        document: Item.Implementation;
-    } & Record<string, unknown>);
-    /** The header's controls, with dnd5e's sheet */
-    _getHeaderControls(): import("fvtt-types/src/foundry/client/applications/api/application.mjs").default.HeaderControlsEntry[];
-}
-/** "Midi-QOL: Sentences" for every item type */
-export declare function registerEntrySheet(): void;
