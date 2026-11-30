@@ -778,6 +778,7 @@ export declare class EntryEditor extends EntryEditor_base<foundry.abstract.Docum
             }[];
         }[];
         homeLabel: string | undefined;
+        objectHome: boolean;
         activityCard: {
             home: number;
             runByArea: boolean;

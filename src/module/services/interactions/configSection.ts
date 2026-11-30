@@ -19,6 +19,8 @@ export interface ConfigPart {
   hint?: string;
   /** false: no "Use" checkbox, always shown (a part that is a view, an item's automation) */
   toggle?: boolean;
+  /** The document its fields are saved to, when not the window's (a ground tile's lock: on its container item) */
+  document?: foundry.abstract.Document.Any;
 }
 
 export interface ConfigPartDefinition {

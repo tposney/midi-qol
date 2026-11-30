@@ -27,14 +27,16 @@ export declare class ObjectSettings extends ApplicationV2 {
     /** The document's window, opened (or brought up) */
     static open(document: Settable): ObjectSettings;
     readonly document: Settable;
+    /** The parts whose fields save to another document: their fieldset, that document */
+    partDocuments: Map<HTMLElement, Settable>;
     constructor(document: Settable);
     get title(): string;
     _renderHTML(): Promise<HTMLElement>;
     _replaceHTML(result: HTMLElement, content: HTMLElement): void;
-    _onFirstRender(context: object, options: object): Promise<void>;
     _onClose(options: object): void;
 }
 /** The window's Save: its fields to the document */
+/** The window's Save: its fields to the document, a part's that saves elsewhere to its own document */
 declare function saveSettings(this: ObjectSettings, _event: Event, _form: HTMLFormElement, formData: {
     object: Record<string, unknown>;
 }): Promise<void>;

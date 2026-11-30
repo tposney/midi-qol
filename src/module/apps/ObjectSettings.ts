@@ -30,7 +30,11 @@ export class ObjectSettings extends ApplicationV2 {
 
   readonly document: Settable;
   #tab: string | undefined;
-  #hook: number | undefined;
+  #hooks: [string, number][] = [];
+  /** The parts whose fields save to another document: their fieldset, that document */
+  partDocuments = new Map<HTMLElement, Settable>();
+  /** The documents shown (the window's and its parts'): any of them changing redraws it */
+  #shown = new Set<string>();
 
   constructor(document: Settable) {
     super({ id: `midi-qol-object-settings-${document.uuid.replace(/\./g, "-")}` });
@@ -53,6 +57,9 @@ export class ObjectSettings extends ApplicationV2 {
       } catch (err) { console.warn(`midi-qol | config part ${id}`, err); }
     }
     if (!parts.some(p => p.id === this.#tab)) this.#tab = (parts.find(p => p.on) ?? parts[0])?.id;
+    this.partDocuments = new Map(parts.filter(p => p.document).map(p => [p.fieldset, p.document as unknown as Settable]));
+    this.#shown = new Set([this.document.uuid, ...[...this.partDocuments.values()].map(d => d.uuid)]);
+    this.#watch([this.document, ...this.partDocuments.values()]);
     const root = document.createElement("div");
     const nav = document.createElement("nav");
     nav.className = "sheet-tabs tabs midi-qol-part-tabs";
@@ -116,24 +123,34 @@ export class ObjectSettings extends ApplicationV2 {
     content.replaceChildren(...Array.from(result.childNodes));
   }
 
-  async _onFirstRender(context: object, options: object) {
-    await super._onFirstRender(context as never, options as never);
-    // Drawn again when the document changes (a status line's Repair, another user's save)
-    const name = (this.document as { documentName?: string }).documentName;
-    this.#hook = Hooks.on(`update${name}` as never, ((doc: unknown) => { if (doc === this.document) void this.render(); }) as never);
+  /** Drawn again when a document it shows changes (a status line's Repair, another user's save) */
+  #watch(documents: Settable[]) {
+    for (const name of new Set(documents.map(d => (d as { documentName?: string }).documentName ?? ""))) {
+      if (!name || this.#hooks.some(([hook]) => hook === `update${name}`)) continue;
+      const id = Hooks.on(`update${name}` as never, ((doc: { uuid?: string }) => { if (this.rendered && this.#shown.has(doc.uuid ?? "")) void this.render(); }) as never);
+      this.#hooks.push([`update${name}`, id]);
+    }
   }
 
   _onClose(options: object) {
     super._onClose(options as never);
-    const name = (this.document as { documentName?: string }).documentName;
-    if (this.#hook !== undefined) Hooks.off(`update${name}` as never, this.#hook);
+    for (const [hook, id] of this.#hooks) Hooks.off(hook as never, id);
+    this.#hooks = [];
     ObjectSettings.#open.delete(this.document.uuid);
   }
 }
 
 /** The window's Save: its fields to the document */
+/** The window's Save: its fields to the document, a part's that saves elsewhere to its own document */
 async function saveSettings(this: ObjectSettings, _event: Event, _form: HTMLFormElement, formData: { object: Record<string, unknown> }) {
-  await this.document.update(formData.object);
+  const own = { ...formData.object };
+  for (const [fieldset, document] of this.partDocuments) {
+    const names = new Set(Array.from(fieldset.querySelectorAll<HTMLElement & { name?: string }>("[name]")).map(el => el.name ?? ""));
+    const changes = Object.fromEntries(Object.entries(own).filter(([key]) => names.has(key)));
+    for (const key of Object.keys(changes)) delete own[key];
+    if (Object.keys(changes).length) await document.update(changes);
+  }
+  if (Object.keys(own).length) await this.document.update(own);
 }
 
 /** Where the button goes in a config: after a wall's door settings, under an item's description, else the end of the body */

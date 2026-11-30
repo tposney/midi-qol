@@ -12,7 +12,10 @@ export declare function registerOverlay(item: Item.Implementation, source: strin
 export declare function overlayItemFor(item: Item.Implementation): Item.Implementation | undefined;
 /** How many items in the world the overlay acts on now (actors' items, and unlinked tokens' on any scene) */
 export declare function overlayReach(overlay: Item.Implementation): number;
-/** Add (or replace, for a new version) the data part of the overlay matching the item, if it lacks anything */
+/**
+ * Add (or replace, for a new version) the data part of the overlay matching the item, if it lacks anything. One check
+ * at a time per item: settings changes and item updates each start one, and two at once would both change its marker.
+ */
 export declare function applyOverlayData(item: Item.Implementation): Promise<boolean>;
 /** The matching overlay's name and version, for an item's view */
 export declare function overlayNoteFor(item: Item.Implementation): {
