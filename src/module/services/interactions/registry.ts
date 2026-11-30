@@ -26,8 +26,8 @@ import { defineObjectSurface, objectAccess } from "./objectSurface.js";
 
 /** midi's kinds, and those a module registers (registerTargetKind) */
 export type InteractionTargetKind = "self" | "creature" | "door" | "wall" | (string & {});
-/** What an interaction can act on: a creature's token, a door or wall, a tile, a region (a module's kinds) */
-export type InteractionTarget = TokenDocument.Implementation | WallDocument.Implementation | TileDocument.Implementation | RegionDocument.Implementation;
+/** What an interaction acts on: a placeable, or an item the creature carries (a container, by a module's target kind) */
+export type InteractionTarget = TokenDocument.Implementation | WallDocument.Implementation | TileDocument.Implementation | RegionDocument.Implementation | Item.Implementation;
 /**
  * What an interaction costs this turn: the ledger's kinds, and `object`: the free object interaction (the turn window's
  * objectInteraction counter, with the Doors and object interactions setting), or the action once it is used (2024:

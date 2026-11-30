@@ -45,7 +45,7 @@ declare module "fvtt-types/configuration" {
             "midi-qol.interaction": (data: {
                 id: string;
                 subject: TokenDocument.Implementation;
-                target?: TokenDocument.Implementation | WallDocument.Implementation | TileDocument.Implementation | RegionDocument.Implementation;
+                target?: TokenDocument.Implementation | WallDocument.Implementation | TileDocument.Implementation | RegionDocument.Implementation | Item.Implementation;
                 result: unknown;
             }) => void;
             /** An interactionTarget provider calls this when a user's non-token target changes */

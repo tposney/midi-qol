@@ -65,7 +65,7 @@ declare module "fvtt-types/configuration" {
     /** A creature's turn model changed (its actor's uuid): read it again with MidiQOL.turnModel.get */
     "midi-qol.turnModelChanged": (actorUuid: string) => void;
     "midi-qol.handsChanged": (actor: Actor.Implementation, hands: import("./module/services/hands.js").Hands) => void;
-    "midi-qol.interaction": (data: { id: string, subject: TokenDocument.Implementation, target?: TokenDocument.Implementation | WallDocument.Implementation | TileDocument.Implementation | RegionDocument.Implementation, result: unknown }) => void;
+    "midi-qol.interaction": (data: { id: string, subject: TokenDocument.Implementation, target?: TokenDocument.Implementation | WallDocument.Implementation | TileDocument.Implementation | RegionDocument.Implementation | Item.Implementation, result: unknown }) => void;
     /** An interactionTarget provider calls this when a user's non-token target changes */
     "midi-qol.interactionTargetChanged": (user: User.Implementation) => void;
     "midi-qol.preForcedMovement": (request: import("./module/services/forcedMovement/service.js").ForcedMoveRequest) => boolean | void;
