@@ -150,7 +150,8 @@ function placeButton(html: HTMLElement, row: HTMLElement) {
 /** A document sheet whose document has parts: the button opening its settings, with the parts in use beside it */
 function onRenderDocumentSheet(app: { document?: unknown }, html: HTMLElement) {
   const doc = app.document as Settable | undefined;
-  if (!doc?.uuid || app instanceof ObjectSettings || html.querySelector("[data-midi-object-settings]")) return;
+  // Only the document's own config (a wall's, an item's sheet), not other sheets of it (midi's rule editor)
+  if (!doc?.uuid || app !== (doc as { sheet?: unknown }).sheet || html.querySelector("[data-midi-object-settings]")) return;
   const parts = configPartsFor(doc);
   if (!parts.length) return;
   const row = document.createElement("div");
