@@ -18,6 +18,7 @@ import { configSettings } from "../settings.js";
 import { addAttribution, areMidiKeysPressed, callActivityHooks, displayDSNForRoll, getSpeaker, getToken, isAutoFastForward, setMessageTargets, tokenSourceCenter, updateUserTargets } from "../utils.js";
 import { Workflow } from "../Workflow.js";
 import { isRollOf } from "./common.js";
+import { throwDiceFor } from "../patching.js";
 
 /*
  * MIXED wrap on AttackActivity#rollAttack: attacking again after the use and a blocked roll make no dnd5e roll.
@@ -48,6 +49,10 @@ type RollAttack = (config?: RollProcessConfig, dialog?: RollDialogConfig, messag
  * Show the player which token an attack dialog is for: give the attack's targets the targeting reticle and pan the
  * canvas to them (their centre, for several).
  */
+async function showAttackDice(rolls: Roll[], workflow: Workflow) {
+  if (workflow.workflowOptions?.attackRollDSN !== false) await displayDSNForRoll(rolls[0], "attackRollD20", undefined, undefined, workflow.actor);
+}
+
 function showAttackTargets(workflow: Workflow) {
   if (!canvas?.ready) return;
   const tokens = (workflow.targets?.tokens ?? []).map(target => tokenOf(tokenFor(target)))
@@ -349,6 +354,9 @@ async function midiRollAttack(activity: AttackActivityLike, wrapped: RollAttack,
     hookIds["dnd5e.postAttackRollConfiguration"] = Hooks.on("dnd5e.postAttackRollConfiguration", (rolls, rollConfig) => {
       if (!isRollOf(rollConfig?.subject, activity)) return true;
       if (rolls?.length === 0) return false;
+      // The dice are thrown as dnd5e evaluates the roll, before any later prompt on its result
+      const rolling = (rollConfig.workflow ?? workflow) as Workflow | undefined;
+      if (rolling) throwDiceFor(rollConfig, rolls => showAttackDice(rolls, rolling));
       // @ts-expect-error no dnd5e-types
       if (configSettings.checkTwoHanded && ["twoHanded", "offhand"].includes(rolls?.[0]?.options?.attackMode)) {
         // @ts-expect-error no dnd5e-types
@@ -451,7 +459,7 @@ async function midiRollAttack(activity: AttackActivityLike, wrapped: RollAttack,
     if (activity.ammunition) activity.update({ ammunition: activity.ammunitionItem?.id ?? "" });
     if (configSettings.allowUseMacro) workflow.ammunitionOnUseMacros = workflow.ammunition?.flags?.[MODULE_ID]?.onUseMacroParts ?? new OnUseMacros();
     await workflow.settlePreRollBonuses("attack", rolls[0]);
-    if (workflow.workflowOptions?.attackRollDSN !== false) await displayDSNForRoll(rolls[0], "attackRollD20", undefined, undefined, workflow.actor);
+    await showAttackDice(rolls, workflow);
     await workflow.setAttackRoll(rolls[0]);
     rolls[0] = await workflow.offerAttackRollBonuses();
     addAttribution(rolls[0], workflow.attackAttribution);

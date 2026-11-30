@@ -47,7 +47,7 @@ function threats(token: Token.Implementation, actor: Actor.Implementation): stri
   }
   // Effects on me from a hostile creature (Hunter's Mark, Hex): their origin's actor
   for (const effect of actor.appliedEffects) {
-    const origin = typeof effect.origin === "string" ? fromUuidSync(effect.origin) as { actor?: Actor.Implementation, parent?: unknown } | null : null;
+    const origin = typeof effect.origin === "string" ? fromUuidSync(effect.origin, { strict: false }) as { actor?: Actor.Implementation, parent?: unknown } | null : null;
     const source = origin instanceof Actor ? origin : origin?.actor;
     if (!source || source === actor) continue;
     const sourceToken = tokenFor(source)?.object as Token.Implementation | undefined;

@@ -127,6 +127,20 @@ function onceForSubject<K extends Hooks.HookName>(name: K, subject: Actor.Implem
   return id;
 }
 
+// Dice thrown as dnd5e evaluates a roll (keyed by its process config), so before another module's wrapper prompts on the result
+const diceAtEvaluation = new WeakMap<object, (rolls: Roll[]) => Promise<void>>();
+async function buildEvaluate(wrapped: (rolls: Roll[], config: RollProcessConfig, message: RollMessageConfig) => Promise<void>, rolls: Roll[], config: RollProcessConfig = {}, message: RollMessageConfig = {}) {
+  await wrapped(rolls, config, message);
+  const show = diceAtEvaluation.get(config);
+  diceAtEvaluation.delete(config);
+  if (show && config.evaluate !== false) await show(rolls);
+}
+
+/** Throw a roll's dice as dnd5e evaluates it. `config`: the roll's process configuration, as its post-configuration hook reports it. */
+export function throwDiceFor(config: object, show: (rolls: Roll[]) => Promise<void>): void {
+  diceAtEvaluation.set(config, show);
+}
+
 /**
  * With core's Skip Defeated on, also skipped (core skips whoever `isDefeated`): a creature at 0 hit points that makes no
  * death saves (an NPC, whatever marks it, or nothing), and one that makes them once it has failed three.
@@ -387,6 +401,7 @@ export let actorAbilityRollPatching = () => {
 
   log("Patching roll abilities Save/Test/Skill/Tool")
   libWrapper.register(MODULE_ID, "CONFIG.Actor.documentClass.prototype.rollSavingThrow", rollSavingThrow, "MIXED");
+  libWrapper.register(MODULE_ID, "CONFIG.Dice.BasicRoll.buildEvaluate", buildEvaluate, "WRAPPER");
   libWrapper.register(MODULE_ID, "CONFIG.Actor.documentClass.prototype.rollAbilityCheck", rollAbilityCheck, "MIXED");
   libWrapper.register(MODULE_ID, "CONFIG.Actor.documentClass.prototype.rollDeathSave", rollDeathSave, "WRAPPER");
   libWrapper.register(MODULE_ID, "CONFIG.Actor.documentClass.prototype.rollSkill", rollSkill, "MIXED");
@@ -1382,6 +1397,13 @@ async function doD20Roll(this: Actor.Implementation, wrapped, kind: D20RollKind,
       setRollDialogOptions(configData, dialogData, kind.rollType);
     });
 
+    // Saves and checks ghost their 3D dice by the effective save display (an activity's own overrides the setting).
+    // When obscuring, keep the 3D dice animation private so it can't reveal the hidden result to players
+    const showDice = async (rolls: Roll[]) => {
+      const mode: string = message.rollMode ?? safeGetGameSetting("core", "messageMode");
+      const dsnRollMode = foundry.utils.getProperty(message, "data.flags.midi-qol.obscureRoll") ? "blind" : mode;
+      await displayDSNForRoll(rolls, kind.dsnType, dsnRollMode, isAbility ? saveDisplayMode() : undefined, this);
+    };
     let dialogShown = false;
     postRollHookId = onceForSubject(`dnd5e.post${kind.hook}RollConfiguration`, this, 1, (rolls: Roll[], configData: RollProcessConfig, dialogData: RollDialogConfig, messageDetails: RollMessageConfig) => {
       message = messageDetails;
@@ -1395,6 +1417,7 @@ async function doD20Roll(this: Actor.Implementation, wrapped, kind: D20RollKind,
         else if (tracker.modifiers.willSucceed) success = true;
       }
       messageDetails.rollMode = applyBlindRollMode(kind.blindSetting(), rollId, messageDetails.rollMode, messageDetails);
+      throwDiceFor(configData, showDice);
       return true;
     });
 
@@ -1406,10 +1429,8 @@ async function doD20Roll(this: Actor.Implementation, wrapped, kind: D20RollKind,
     const rollMode: keyof CONFIG.Dice.RollModes = message.rollMode ?? safeGetGameSetting("core", "messageMode");
     // @ts-expect-error
     result.forEach(r => r.options.rollMode = rollMode);
-    // Saves and checks ghost their 3D dice by the effective save display (an activity's own overrides the setting).
-    // When obscuring, keep the 3D dice animation private so it can't reveal the hidden result to players
-    const dsnRollMode = foundry.utils.getProperty(message, "data.flags.midi-qol.obscureRoll") ? "blind" : rollMode;
-    await displayDSNForRoll(result, kind.dsnType, dsnRollMode, isAbility ? saveDisplayMode() : undefined, this);
+    // Dice not yet thrown: a roll that skipped dnd5e's evaluation, or a bonus an inner wrapper added
+    await showDice(result);
     DSNMarkDiceDisplayed(result);
     foundry.utils.mergeObject(message.data, { "flags": config.flags ?? {} });
     // Set overtimeActorUuid AFTER message object is replaced by hook and merged

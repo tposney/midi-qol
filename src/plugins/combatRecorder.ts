@@ -150,7 +150,7 @@ export function registerCombatRecorder(api: RecorderApi) {
     const token = api.tokenFor(actor);
     const combat = combatOf(token?.uuid ?? undefined);
     if (!token?.uuid || !combat) return;
-    const origin = typeof effect.origin === "string" ? fromUuidSync(effect.origin) as { actor?: Actor.Implementation } | null : null;
+    const origin = typeof effect.origin === "string" ? fromUuidSync(effect.origin, { strict: false }) as { actor?: Actor.Implementation } | null : null;
     const from = origin instanceof Actor ? origin : origin?.actor;
     push(token.uuid, { kind, effect: effect.name ?? "", source: from && from !== actor ? { uuid: from.uuid ?? undefined, name: from.name ?? "" } : undefined }, combat);
   }

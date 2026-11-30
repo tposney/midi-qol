@@ -171,7 +171,7 @@ async function runTickUse(actor: Actor.Implementation, effect: ActiveEffect.Impl
     foundry.utils.setProperty(itemData, `flags.${MODULE_ID}.onUseMacroName`, tick.macro);
     foundry.utils.setProperty(itemData, `flags.${MODULE_ID}.onUseMacroParts`, new OnUseMacros(tick.macro));
   }
-  let origin: unknown = fromUuidSync(effect.origin ?? "");
+  let origin: unknown = fromUuidSync(effect.origin ?? "", { strict: false });
   while (origin && !(origin instanceof Actor)) origin = (origin as { parent?: unknown }).parent;
   // The applying item's card: its name and image, the entry's label on the activity
   const applyingItem = (applyingActivity(effect) as { item?: Item.Implementation } | undefined)?.item;

@@ -166,7 +166,7 @@ export let readyHooks = async () => {
     if (debugEnabled > 0) warn("deleteActiveEffectHook", deletedEffect, deletedEffect.parent.name, options);
     async function changeFunc() {
       try {
-        let origin = fromUuidSync(deletedEffect.origin as any);
+        let origin = fromUuidSync(deletedEffect.origin as any, { strict: false });
         if (origin instanceof ActiveEffect && !options.noConcentrationCheck && configSettings.removeConcentrationEffects !== "none") {
           // @ts-expect-error no dnd5e-types
           if (origin.statuses?.has(CONFIG.specialStatusEffects.CONCENTRATING) && origin.getDependents()?.length === 0) {
