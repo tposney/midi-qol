@@ -13,7 +13,7 @@ import { currentKept, keepRecord, keepStamp, limitKey, limitStamp, selectGroups,
 import type { Entry, EntryAction, EntryHome, EntryWho, FoundEntry } from "./types.js";
 import { loadedVocabularies, registerVocabulary } from "./vocabulary.js";
 import { editorSections, registerEditorSection, unregisterEditorSection } from "./editorSections.js";
-import { registerEntryHome } from "../../apps/entryEditorState.js";
+import { entriesOfDocument, registerEntryHome } from "../../apps/entryEditorState.js";
 import { engineWho } from "./names.js";
 import { addEconomy, entryConditionExtras } from "./conditionData.js";
 import { hasRules, itemOfEffect, matchesRole, ruleFor } from "./rules.js";
@@ -464,7 +464,17 @@ function collectByWho(context: EventContext, eventId: string): FoundEntry[] {
   if (own) list.push(...itemEntries(own, actor).filter(f => f.who === "this" && !itemEntryIsOwners(f, eventId) && (f.home !== "activity" || f.document === context.activity)));
   for (const item of actor.items) if (itemInUse(item)) list.push(...itemEntries(item, actor).filter(f => itemEntryIsOwners(f, eventId)));
   for (const effect of actor.appliedEffects) list.push(...effectEntries(effect, actor).filter(f => f.who === "bearer"));
+  list.push(...standInObjectEntries(context));
   return list.filter(f => listens(f.entry, eventId));
+}
+
+/** A stand-in's object (a door attacked through its token, flags.midi-qol.standInFor): the object's own rules are its bearer's */
+function standInObjectEntries(context: EventContext): FoundEntry[] {
+  const token = context.target?.actor === context.actor ? context.target : context.actor.token;
+  const uuid = token ? foundry.utils.getProperty(token, `flags.${MODULE_ID}.standInFor`) : undefined;
+  const object = typeof uuid === "string" ? fromUuidSync(uuid, { strict: false }) : undefined;
+  if (!(object instanceof foundry.abstract.Document)) return [];
+  return entriesOfDocument(object as never).map(entry => ({ entry, home: "object" as const, document: object, who: "owner" as const, actor: context.actor }));
 }
 
 /* Near: entries with `who: { within, of, filter }` on the creatures around the one the event is about */

@@ -279,7 +279,8 @@ async function healNow(run: ActionRun, formula: string, actor = run.context.targ
 }
 
 /** Damage to the entry's bearer itself (a feature that costs its user hit points): applied at once, through midi's damage */
-async function damageSelfNow(run: ActionRun, formula: string, actor: Actor.Implementation | undefined, scene: Scene.Implementation | null | undefined) {
+const ATTACKER = new Set(["attacker", "source", "event.actor"]);
+async function damageNow(run: ActionRun, formula: string, actor: Actor.Implementation | undefined, scene: Scene.Implementation | null | undefined) {
   const token = actor ? tokenFor(actor, { scene: scene ?? undefined }) : undefined;
   if (!token) return;
   const amount = Math.max(0, Math.floor(await rolled(formula, run.conditionData)));
@@ -298,8 +299,12 @@ export async function useDamageAction(run: ActionRun, healing: boolean) {
   if (healing && run.context.target && AFTER_DAMAGE.has(run.eventId)) return healNow(run, formula);
   // Healing the entry's bearer itself (Blessed Healer): at once, not part of the use's damage
   if (healing && run.action.to === "self") return healNow(run, formula, (run.found.actor ?? workflow.actor) as Actor.Implementation | undefined);
+  const scene = workflow.token?.document?.parent as Scene.Implementation | null | undefined;
   if (!healing && run.action.to === "self" && formula !== "activity")
-    return damageSelfNow(run, formula, (run.found.actor ?? workflow.actor) as Actor.Implementation | undefined, workflow.token?.document?.parent as Scene.Implementation | null | undefined);
+    return damageNow(run, formula, (run.found.actor ?? workflow.actor) as Actor.Implementation | undefined, scene);
+  // The use's actor, struck back at once (a burning door, a fire shield): not part of the use's damage
+  if (!healing && ATTACKER.has(run.action.to as string) && formula !== "activity" && run.found.actor !== workflow.actor)
+    return damageNow(run, formula, workflow.actor as Actor.Implementation | undefined, scene);
   const targets = targetDocumentsFor(run.action.to, run);
   if (targets && !targets.length) {
     console.warn(`midi-qol | entry ${run.found.entry.id}: damage at ${run.eventId} goes to the use's targets ("to": "target")`);

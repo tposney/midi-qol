@@ -45,7 +45,7 @@ export function registerMidiActionSchemas() {
   setActionSchema("damage", { fields: [
     { path: "damage", label: "midi-qol.Entries.Field.formula", type: "formula" },
     { path: "type", label: "DND5E.DamageType", type: "select", options: { list: "damageTypes" }, choice: "damageType" },
-    TO(["target", "self", "event.creature"]), LABEL], initial: "1d6" });
+    TO(["target", "self", "attacker", "event.creature"]), LABEL], initial: "1d6" });
   setActionSchema("heal", { fields: [
     { path: "heal", label: "midi-qol.Entries.Field.formula", type: "formula" },
     { path: "type", label: "midi-qol.Entries.Field.healingType", type: "select", options: { list: "healingTypes" } },
