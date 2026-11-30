@@ -4,7 +4,7 @@ import { contributedRecipes } from "./editorServices.js";
 /*
  * Entry recipes (the entry editor's "Add from a recipe"): the patterns midi's own sample items use, each a starting
  * entry for where it is added. Data only: the editor gives the entry a free id and opens it for the blanks.
- * Labels: `midi-qol.Recipe.<id>.Label` / `.Hint`.
+ * Labels: the recipe's own `label` / `hint`, else `midi-qol.Recipe.<id>.Label` / `.Hint`.
  */
 
 export interface Recipe {
@@ -12,7 +12,16 @@ export interface Recipe {
   /** Where it makes sense */
   homes: readonly EntryHome[];
   entry: (home: EntryHome) => Omit<Entry, "id">;
+  /** Its name and line in the editor (lang keys or text): a module's own; else `midi-qol.Recipe.<id>.Label` / `.Hint` */
+  label?: string;
+  hint?: string;
 }
+
+const word = (key: string) => game.i18n?.has(key) ? game.i18n.localize(key) : key;
+/** A recipe's name in the editor */
+export const recipeLabel = (r: Recipe) => r.label ? word(r.label) : game.i18n?.has(`midi-qol.Recipe.${r.id}.Label`) ? word(`midi-qol.Recipe.${r.id}.Label`) : r.id;
+/** A recipe's line in the editor */
+export const recipeHint = (r: Recipe) => r.hint ? word(r.hint) : game.i18n?.has(`midi-qol.Recipe.${r.id}.Hint`) ? word(`midi-qol.Recipe.${r.id}.Hint`) : "";
 
 const recipes: Recipe[] = [];
 
@@ -23,7 +32,7 @@ export function recipesFor(home: EntryHome): Recipe[] {
 }
 
 export function recipe(id: string): Recipe | undefined {
-  return (["item", "activity", "effect"] as EntryHome[]).flatMap(home => contributedRecipes(home)).find(r => r.id === id) ?? recipes.find(r => r.id === id);
+  return (["item", "activity", "effect", "object"] as EntryHome[]).flatMap(home => contributedRecipes(home)).find(r => r.id === id) ?? recipes.find(r => r.id === id);
 }
 
 /** A module's recipe (or a replacement of one of midi's, by id) */

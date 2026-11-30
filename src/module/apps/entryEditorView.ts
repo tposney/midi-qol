@@ -4,7 +4,7 @@ import { storedWhoName } from "../lib/entries/names.js";
 import { describeRuleFor, itemOfEffect, matchesRole, ruleFor, unusedRuleFor } from "../lib/entries/rules.js";
 import type { Entry, EntryHome } from "../lib/entries/types.js";
 import { entrySentence, triggerGroups } from "../lib/entries/sentences.js";
-import { recipesFor } from "../lib/entries/recipes.js";
+import { recipeHint, recipeLabel, recipesFor } from "../lib/entries/recipes.js";
 import { activityOvertimeEntries, overtimeEntries } from "../lib/entries/overtime.js";
 import { shownValue, chipField } from "./entryEditorFields.js";
 import { conditionText } from "../lib/entries/conditionVocabulary.js";
@@ -93,7 +93,7 @@ export function sentences(ed: EditorState) {
       choices: (Array.isArray(choices) ? choices : []).map(c => game.i18n?.format("midi-qol.EntryEditor.ChoiceLine", { label: c.label ?? c.id ?? "?",
         kind: c.kind && game.i18n?.has(`midi-qol.EntryEditor.ChoiceKind.${c.kind}`) ? i18n(`midi-qol.EntryEditor.ChoiceKind.${c.kind}`) : c.kind ?? "?" }) ?? ""),
       recipesOpen: ed.recipes === at,
-      recipes: ed.recipes === at ? recipesFor(kind).map(r => ({ id: r.id, home: at, label: i18n(`midi-qol.Recipe.${r.id}.Label`), hint: i18n(`midi-qol.Recipe.${r.id}.Hint`) })) : undefined,
+      recipes: ed.recipes === at ? recipesFor(kind).map(r => ({ id: r.id, home: at, label: recipeLabel(r), hint: recipeHint(r) })) : undefined,
       card: h.card ? cardContext(ed, h, at) : undefined,
       effectSummary: h.kind === "effect" ? effectSummary(h.document) : undefined,
       settings: settingsContext(ed, h, false),
@@ -400,7 +400,7 @@ export function behaviourContext(ed: EditorState, homes: ReturnType<typeof sente
   const kind = (k: string): Choice => ({ action: "addWhat", kind: k, label: i18n(`midi-qol.EntryEditor.AddWhat.${k}`), hint: i18n(`midi-qol.EntryEditor.AddWhat.${k}Hint`) });
   const itemRecipes = recipesFor("item").map(r => ({ r, made: classify({ id: "x", ...r.entry("item") } as Entry, "item").kind }));
   const recipeChoices = (...kinds: string[]): Choice[] => itemRecipes.filter(x => kinds.includes(x.made)).map(({ r }) => ({ action: "useRecipe", recipe: r.id, home: itemAt,
-    label: game.i18n?.has(`midi-qol.Recipe.${r.id}.Label`) ? i18n(`midi-qol.Recipe.${r.id}.Label`) : r.id, hint: game.i18n?.has(`midi-qol.Recipe.${r.id}.Hint`) ? i18n(`midi-qol.Recipe.${r.id}.Hint`) : "" }));
+    label: recipeLabel(r), hint: recipeHint(r) }));
   const blank = (section: string, preset: Partial<Entry>): Choice => ({ action: "add", home: itemAt, preset: JSON.stringify(preset), label: say(`Add.blank.${section}`), hint: say("Add.blankHint") });
   const menus: Record<string, Choice[]> = {
     uses: [...["attack", "save", "damage", "healing", "area"].map(kind),
