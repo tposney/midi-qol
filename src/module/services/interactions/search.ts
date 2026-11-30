@@ -8,12 +8,13 @@ import { reachReason, type InteractionContext, type InteractionTarget, type Inte
  * Search. One check finds what the searcher can reach under Search's rule (range and sight: darkness and walls hide a
  * place as they hide a creature) among everything the `searchables` contributors offer.
  *   MidiQOL.services.register("searchables", "my-module.traps", { candidates: searcher => [...] });
- * The 2024 Search is a Wisdom check: Insight, Medicine, Perception or Survival, the searcher's choice. A candidate says
- * which of them can find it (default Perception) and its DC; found when the total meets the DC with one of its skills.
+ * Search: a Perception or Investigation check, the searcher's choice (the GM's rule, over the 2024 Search's Wisdom
+ * skills). A candidate says which of them can find it (default Perception) and its DC; found when the total meets the
+ * DC with one of its skills.
  */
 
 export const SEARCH_ID = "midi-qol.search";
-export const SEARCH_SKILLS = ["prc", "ins", "med", "sur"] as const;
+export const SEARCH_SKILLS = ["prc", "inv"] as const;
 
 export interface SearchCandidate {
   /** Unique in one search (for the messages) */

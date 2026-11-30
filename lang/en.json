@@ -1334,7 +1334,7 @@
   "midi-qol.Interactions.Hide.name": "Hide",
   "midi-qol.Interactions.Hide.hint": "Stealth DC 15 (out of sight or heavily obscured): hidden until you attack, cast a spell with a Verbal component or are found",
   "midi-qol.Interactions.Search.name": "Search",
-  "midi-qol.Interactions.Search.hint": "Insight, Medicine, Perception or Survival: finds what is hidden within reach that you could see there (hiding enemies, traps, hidden objects)",
+  "midi-qol.Interactions.Search.hint": "Perception or Investigation: finds what is hidden within reach that you could see there (hiding enemies, traps, hidden objects)",
   "midi-qol.Interactions.Search.chooseSkill": "Search with which skill?",
   "midi-qol.Interactions.Search.found": "{name} finds {found}.",
   "midi-qol.Interactions.Search.missed": "{name} ({skill} {total}) misses: {missed}.",
