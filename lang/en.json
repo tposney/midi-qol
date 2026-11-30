@@ -4180,6 +4180,7 @@
   "midi-qol.EntryEditor.Activity.HealingField": "Healing",
   "midi-qol.EntryEditor.Activity.EffectOnSave": "also on a successful save",
   "midi-qol.ItemAutomation.Title": "Automation",
+  "midi-qol.EntryEditor.MissingEffect": "an effect this item no longer has",
   "midi-qol.ItemAutomation.Edit": "Edit",
   "midi-qol.EntryEditor.Settings.Title": "Settings",
   "midi-qol.EntryEditor.Settings.None": "This automation has no settings.",

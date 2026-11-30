@@ -140,8 +140,24 @@ function missingParts(overlay: Item.Implementation, item: Item.Implementation) {
   return { effects, activities };
 }
 
-/** Add (or replace, for a new version) the data part of the overlay matching the item, if it lacks anything */
-export async function applyOverlayData(item: Item.Implementation): Promise<boolean> {
+/** Whether the item is still on its actor (a check queued behind another for an item deleted meanwhile has nothing to do) */
+const stillHeld = (item: Item.Implementation) => item.parent instanceof Actor && item.parent.items.get(item.id!) === item;
+
+const overlayChecks = new Map<string, Promise<boolean>>();
+/**
+ * Add (or replace, for a new version) the data part of the overlay matching the item, if it lacks anything. One check
+ * at a time per item: settings changes and item updates each start one, and two at once would both change its marker.
+ */
+export function applyOverlayData(item: Item.Implementation): Promise<boolean> {
+  const key = item.uuid ?? "";
+  const check = (overlayChecks.get(key) ?? Promise.resolve(false)).catch(() => false)
+    .then(() => stillHeld(item) ? applyOverlayDataNow(item) : false);
+  overlayChecks.set(key, check);
+  void check.finally(() => { if (overlayChecks.get(key) === check) overlayChecks.delete(key); }).catch(() => undefined);
+  return check;
+}
+
+async function applyOverlayDataNow(item: Item.Implementation): Promise<boolean> {
   if (!(item.parent instanceof Actor)) return false;
   const markers = item.effects.contents.filter(e => typeof e.getFlag(MODULE_ID, "overlayPart") === "object");
   // Overlays off for the item, or it has since got other automation: its marker disabled (what it added is
@@ -151,7 +167,15 @@ export async function applyOverlayData(item: Item.Implementation): Promise<boole
   if (toggle.length) await item.updateEmbeddedDocuments("ActiveEffect", toggle);
   if (!allowed) return false;
   const found = overlayFor(item);
-  if (!found) return false;
+  // No overlay fits the item any more (one since narrowed to other activities, or gone): its marker goes, with what it added
+  if (!found) {
+    if (!markers.length) return false;
+    // dnd5e deletes the marker's dependents (what it added) after the delete resolves
+    await item.deleteEmbeddedDocuments("ActiveEffect", markers.map(e => e.id!));
+    const partsLeft = () => item.effects.some(e => (e.getFlag(MODULE_ID, "overlayPart") as unknown) === true);
+    for (let i = 0; i < 40 && partsLeft(); i++) await new Promise(resolve => setTimeout(resolve, 50));
+    return true;
+  }
   const version = versionOf(found.item);
   const isFound = (e: ActiveEffect.Implementation) => (e.getFlag(MODULE_ID, "overlayPart") as OverlayMarker | undefined)?.overlay === found.item.uuid;
   // Another overlay's marker (an overlay since replaced or moved to another pack): gone, with what it added

@@ -208,7 +208,7 @@ export function cardText(ed: EditorState): CardText {
     ability: id => label(CONFIG.DND5E.abilities as Record<string, { label?: string }>, id),
     damageType: id => label({ ...(CONFIG.DND5E.damageTypes as Record<string, { label?: string }>), ...(CONFIG.DND5E.healingTypes as Record<string, { label?: string }>) }, id),
     // An effect added but not yet saved has its name from the card
-    effectName: id => item?.effects.get(id)?.name ?? ed.homes.flatMap(h => h.card?.newEffects ?? []).find(e => e._id === id)?.name ?? id,
+    effectName: id => item?.effects.get(id)?.name ?? ed.homes.flatMap(h => h.card?.newEffects ?? []).find(e => e._id === id)?.name ?? i18n("midi-qol.EntryEditor.MissingEffect"),
     documentName: uuid => (fromUuidSync(uuid, { strict: false }) as { name?: string } | null)?.name ?? undefined,
     activityName: id => {
       // By id, or by identifier as region rules name them
