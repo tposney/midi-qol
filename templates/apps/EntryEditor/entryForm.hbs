@@ -45,6 +45,7 @@
         <div class="form-group {{#if only}}midi-qol-part-hidden{{/if}}"><label>{{localize "midi-qol.ItemView.Pane.Name"}}</label><input type="text" name="label" value="{{entry.label}}"></div>
         <h5 class="midi-qol-pane-section {{#if only}}midi-qol-part-hidden{{/if}}">{{localize "midi-qol.ItemView.Pane.When"}}</h5>
         <div class="midi-qol-pane-words {{#if only}}midi-qol-part-hidden{{/if}}"><span>{{paneWords.when}}</span> <button type="button" data-action="pickTrigger"><i class="fa-solid fa-bolt"></i> {{localize "midi-qol.ItemView.Pane.Change"}}</button>{{#if canNameTrigger}} <button type="button" data-action="nameTrigger" data-tooltip="{{localize "midi-qol.ItemView.Pane.NameThisTip"}}"><i class="fa-solid fa-tag"></i> {{localize "midi-qol.ItemView.Pane.NameThis"}}</button>{{/if}}</div>
+        {{#unless objectHome}}
         <h5 class="midi-qol-pane-section {{#if only}}midi-qol-part-hidden{{/if}}">{{localize "midi-qol.ItemView.Pane.Who"}}</h5>
         <div class="form-group {{#if (and only (not (eq only "who")))}}midi-qol-part-hidden{{/if}}"><label class="midi-qol-pane-dup">{{localize "midi-qol.EntryEditor.Field.who"}}</label>
             <select name="who">{{#each who}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select></div>
@@ -57,6 +58,7 @@
         <div class="form-group {{#if (and only (not (eq only "who")))}}midi-qol-part-hidden{{/if}}"><label>{{localize "midi-qol.EntryEditor.Field.filter"}}</label><input type="text" name="filter" value="{{near.filter}}">
             <button type="button" class="midi-qol-entry-condition" data-action="buildCondition" data-field="filter" data-tooltip="{{localize "midi-qol.ConditionBuilder.Open"}}"><i class="fa-solid fa-list-check"></i></button><button type="button" class="midi-qol-entry-condition" data-action="editCondition" data-field="filter" data-tooltip="{{localize "midi-qol.EntryEditor.EditCondition"}}"><i class="fa-solid fa-code"></i></button></div>
         {{/if}}
+        {{/unless}}
         <h5 class="midi-qol-pane-section {{#if only}}midi-qol-part-hidden{{/if}}">{{localize "midi-qol.ItemView.Pane.If"}}</h5>
         <div class="midi-qol-pane-words {{#if (and only (not (eq only "if")))}}midi-qol-part-hidden{{/if}}"><span>{{paneWords.if}}</span></div>
         <div class="form-group {{#if (and only (not (eq only "if")))}}midi-qol-part-hidden{{/if}}"><label class="midi-qol-pane-dup">{{localize "midi-qol.EntryEditor.Field.if"}}</label><textarea name="if" rows="2" spellcheck="false">{{entry.if}}</textarea>

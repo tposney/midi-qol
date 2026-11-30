@@ -255,6 +255,8 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
         })
       })),
       homeLabel: this.ed.homes.length > 1 ? home.label : undefined,
+      // An object's rules are about the object: no "for whom"
+      objectHome: home.kind === "object",
       activityCard: this.ed.view === "form" && home.card ? cardContext(this.ed, home, this.ed.at) : undefined,
       automations: this.ed.view === "form" ? automations(this.ed, home) : undefined,
       settings: this.ed.view === "form" || this.ed.pane ? settingsContext(this.ed, home, true) : undefined,
