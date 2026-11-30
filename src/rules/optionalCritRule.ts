@@ -17,7 +17,7 @@ const margin: AttackOutcomeContributor = {
 };
 
 export function registerOptionalCritRule() {
-  const rule = declareRule({ id: ruleId("optionalCritRule"), setting: "optionalCritRule", service: "attackOutcome", label: "Critical hits by a margin over the AC",
+  const rule = declareRule({ id: ruleId("optionalCritRule"), setting: "optionalCritRule", service: "attackOutcome", label: "midi-qol.OptionalCritRule.Name",
     settings: [
       { key: "optionalCritRule", type: "number", label: "midi-qol.OptionalCritRule.Name", hint: "midi-qol.OptionalCritRule.Hint", default: -1 },
       { key: "criticalNat20", type: "boolean", label: "midi-qol.CriticalNat20.Name", hint: "midi-qol.CriticalNat20.Hint", default: false }

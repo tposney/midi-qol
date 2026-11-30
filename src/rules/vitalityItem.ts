@@ -14,6 +14,6 @@ export function vitalityItemName(): string | undefined {
 }
 
 export function registerVitalityItemRule() {
-  declareRule({ id: VITALITY_RULE, setting: "vitalityItem", service: "policy", label: "Vitality (an item's uses past 0 hit points)",
+  declareRule({ id: VITALITY_RULE, setting: "vitalityItem", service: "policy", label: "midi-qol.OptionalRuleVitality.Name",
     settings: [{ key: "vitalityItem", type: "string", label: "midi-qol.OptionalRuleVitality.Name", hint: "midi-qol.OptionalRuleVitality.Hint", default: "" }] });
 }

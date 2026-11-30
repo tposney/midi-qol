@@ -1,3 +1,4 @@
+import { i18n } from "../midi-qol.js";
 import { configSettings, hiddenAdvantageOptions } from "../module/settings.js";
 import { installedModules } from "../module/setupModules.js";
 import { HIDING, hiddenDC, passivePerception, DEFAULT_DC } from "../module/lib/hiding.js";
@@ -27,21 +28,22 @@ export function perObserverHidden(target: TokenDocument.Implementation, viewer: 
 const perceptive: RollModifierContributor = {
   async for(query) {
     const context = attackContext(query);
-    if (!context?.firstTarget) return [];
-    const { workflow, actor, firstTarget } = context;
+    const target = context?.targetDocument?.object;
+    if (!context || !target) return [];
+    const { workflow, actor } = context;
     const modifiers: RollModifier[] = [];
     const evaluated = (path: string, effect: string) => foundry.utils.setProperty(actor, `flags.midi.evaluated.${path}`, { value: true, effects: [effect] });
     //@ts-expect-error .api
     const perceptiveApi = game.modules.get("perceptive")?.api;
     const options = { LOS: false, Range: true, Effects: true, Hidden: false, canbeSpotted: true };
-    const tokenSpotted = await perceptiveApi?.isSpottedby(workflow.token, firstTarget, options) ?? true;
-    const targetSpotted = await perceptiveApi?.isSpottedby(firstTarget, workflow.token, options) ?? true;
+    const tokenSpotted = await perceptiveApi?.isSpottedby(workflow.token, target, options) ?? true;
+    const targetSpotted = await perceptiveApi?.isSpottedby(target, workflow.token, options) ?? true;
     if (!tokenSpotted) {
-      modifiers.push({ effect: "advantage", key: "Attacker hidden", label: "Attacker hidden" });
+      modifiers.push({ effect: "advantage", key: "Attacker hidden", label: i18n("midi-qol.HiddenAdvantage.Name") });
       evaluated("advantage.attack.hidden", "Hidden Attacker");
     }
     if (!targetSpotted) {
-      modifiers.push({ effect: "disadvantage", key: "Hidden foe", label: "Hidden foe" });
+      modifiers.push({ effect: "disadvantage", key: "Hidden foe", label: i18n("midi-qol.HiddenAdvantage.Name") });
       evaluated("disadvantage.attack.hidden", "Hidden Defender");
     }
     return modifiers;
@@ -49,7 +51,7 @@ const perceptive: RollModifierContributor = {
 };
 
 export function registerHiddenAdvantageRule() {
-  const rule = declareRule({ id: ruleId("hiddenAdvantage", "perceptive"), setting: "hiddenAdvantage", service: "rollModifiers", label: "Hidden attackers and targets (Perceptive)",
+  const rule = declareRule({ id: ruleId("hiddenAdvantage", "perceptive"), setting: "hiddenAdvantage", service: "rollModifiers", label: "midi-qol.HiddenAdvantage.Name",
     settings: [
       { key: "hiddenAdvantage", type: "string", label: "midi-qol.HiddenAdvantage.Name", hint: "midi-qol.HiddenAdvantage.Hint", choices: hiddenAdvantageOptions, default: "none" },
       { key: "invisVision", type: "boolean", label: "midi-qol.InvisVision.Name", hint: "midi-qol.InvisVision.Hint", default: false }

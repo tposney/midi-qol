@@ -1,4 +1,4 @@
-import { log } from "../midi-qol.js";
+import { i18n, log } from "../midi-qol.js";
 import { invisibilityDenied } from "../module/lib/entries/serviceEvents.js";
 import { hasCondition } from "../module/utils.js";
 import { invisAdvantageOptions } from "../module/settings.js";
@@ -14,26 +14,28 @@ import { declareRule, ruleId, ruleOn, ruleValue } from "./registry.js";
 const invisible: RollModifierContributor = {
   async for(query) {
     const context = attackContext(query);
-    if (!context?.firstTarget) return [];
-    const { workflow, actor, firstTarget } = context;
+    // The sight checks are of canvas tokens: no drawn target, no rule
+    const target = context?.targetDocument?.object;
+    if (!context || !target) return [];
+    const { workflow, actor, targetDocument } = context;
     const modifiers: RollModifier[] = [];
     const evaluated = (path: string, effect: string) => foundry.utils.setProperty(actor, `flags.midi.evaluated.${path}`, { value: true, effects: [effect] });
     // An entry can deny a creature Invisible's benefit (Shining Smite): it is attacked, and attacks, as if seen
     const attackerSeen = invisibilityDenied(workflow, workflow.token?.actor);
-    const targetSeen = invisibilityDenied(workflow, firstTarget.actor);
+    const targetSeen = invisibilityDenied(workflow, targetDocument.actor);
     const invisibleToken = workflow.token && !attackerSeen ? hasCondition(workflow.token.actor as Actor, "invisible") : false;
-    const invisibleTarget = !targetSeen && hasCondition(firstTarget.actor as Actor, "invisible");
+    const invisibleTarget = !targetSeen && hasCondition(targetDocument.actor as Actor, "invisible");
     const isRAW2014 = ruleValue("invisAdvantage") === "RAW2014";
-    const tokenCanPerceive = targetSeen || (isRAW2014 ? workflow.tokenCanSense?.has(firstTarget) : workflow.tokenCanSee?.has(firstTarget));
-    const targetCanPerceive = attackerSeen || (isRAW2014 ? workflow.targetsCanSense?.has(firstTarget) : workflow.targetsCanSee?.has(firstTarget));
+    const tokenCanPerceive = targetSeen || (isRAW2014 ? workflow.tokenCanSense?.has(target) : workflow.tokenCanSee?.has(target));
+    const targetCanPerceive = attackerSeen || (isRAW2014 ? workflow.targetsCanSense?.has(target) : workflow.targetsCanSee?.has(target));
     const invisAdvantage = isRAW2014 ? invisibleToken || !targetCanPerceive : !targetCanPerceive;
     if (invisAdvantage) {
       if (!targetCanPerceive) {
-        modifiers.push({ effect: "advantage", key: "Attacker not detected", label: "Attacker not detected" });
+        modifiers.push({ effect: "advantage", key: "Attacker not detected", label: i18n("midi-qol.InvisAdvantage.Name") });
         evaluated("advantage.attack.invisible", "Attacker not detected");
       }
       if (invisibleToken && isRAW2014) {
-        modifiers.push({ effect: "advantage", key: "Attacker invisible", label: "Attacker invisible" });
+        modifiers.push({ effect: "advantage", key: "Attacker invisible", label: i18n("midi-qol.InvisAdvantage.Name") });
         evaluated("advantage.attack.invisible", "Invisible Attacker");
       }
     }
@@ -41,11 +43,11 @@ const invisible: RollModifierContributor = {
     if (invisDisadvantage) {
       log(`Disadvantage given to ${actor.name} due to invisible target`, invisibleTarget, tokenCanPerceive);
       if (invisibleTarget && isRAW2014) {
-        modifiers.push({ effect: "disadvantage", key: "invisible foe", label: "Invisible foe" });
+        modifiers.push({ effect: "disadvantage", key: "invisible foe", label: i18n("midi-qol.InvisAdvantage.Name") });
         evaluated("disadvantage.attack.invisible", "Invisible Defender");
       }
       if (!tokenCanPerceive) {
-        modifiers.push({ effect: "disadvantage", key: "Defender not detected", label: "Defender not detected" });
+        modifiers.push({ effect: "disadvantage", key: "Defender not detected", label: i18n("midi-qol.InvisAdvantage.Name") });
         evaluated("disadvantage.attack.invisible", "Defender not detected");
       }
     }
@@ -56,7 +58,7 @@ const invisible: RollModifierContributor = {
 export const INVIS_RULE = ruleId("invisAdvantage");
 
 export function registerInvisAdvantageRule() {
-  const rule = declareRule({ id: INVIS_RULE, setting: "invisAdvantage", service: "rollModifiers", label: "Unseen and invisible attackers and targets",
-    settings: [{ key: "invisAdvantage", type: "string", label: "midi-qol.InvisAdvantage.Name", hint: "midi-qol.RAW2014Invisible.Hint", choices: invisAdvantageOptions, default: "none" }] });
+  const rule = declareRule({ id: INVIS_RULE, setting: "invisAdvantage", service: "rollModifiers", label: "midi-qol.InvisAdvantage.Name",
+    settings: [{ key: "invisAdvantage", type: "string", label: "midi-qol.InvisAdvantage.Name", hint: "midi-qol.InvisAdvantage.Hint", choices: invisAdvantageOptions, default: "none" }] });
   rollModifiersService.register(rule.id, invisible, { label: rule.label, available: () => ruleOn("invisAdvantage") });
 }

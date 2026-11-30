@@ -11,6 +11,6 @@ export const MAX_DR_RULE = ruleId("maxDRValue");
 export const largestReductionOnly = () => ruleOn("maxDRValue");
 
 export function registerMaxDRValueRule() {
-  declareRule({ id: MAX_DR_RULE, setting: "maxDRValue", service: "policy", label: "Damage reduction: only the largest applies",
-    settings: [{ key: "maxDRValue", type: "boolean", label: "midi-qol.MaxDRValue.Name", default: false }] });
+  declareRule({ id: MAX_DR_RULE, setting: "maxDRValue", service: "policy", label: "midi-qol.MaxDRValue.Name",
+    settings: [{ key: "maxDRValue", type: "boolean", label: "midi-qol.MaxDRValue.Name", hint: "midi-qol.MaxDRValue.Hint", default: false }] });
 }

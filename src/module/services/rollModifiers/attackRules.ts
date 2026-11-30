@@ -14,14 +14,13 @@ import { rollModifiersService, type RollModifier, type RollModifierContributor, 
  */
 
 /**
- * The workflow of an attack query, with the attacker and its first target: as a TokenDocument, and its canvas Token for the rules that need the canvas (sight, distance, Perceptive), undefined when it isn't drawn.
+ * The workflow of an attack query, with the attacker and its first target (its canvas Token, for the rules that need
+ * the canvas, is `targetDocument.object`: null when it isn't drawn).
  */
 export function attackContext(query: RollQuery) {
   const workflow = query.workflow;
   if (query.kind !== "attack" || !(workflow instanceof Workflow) || !workflow.actor) return undefined;
-  const targetDocument = workflow.targets.documents[0];
-  const firstTarget = targetDocument ? workflow.targets.tokens.find(token => token.document === targetDocument) as Token.Implementation | undefined : undefined;
-  return { workflow, actor: workflow.actor, targetDocument, firstTarget };
+  return { workflow, actor: workflow.actor, targetDocument: workflow.targets.documents[0] };
 }
 
 const longRange: RollModifierContributor = {

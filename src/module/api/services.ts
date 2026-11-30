@@ -189,7 +189,8 @@ export function isProvider(serviceId: string, providerId: string): boolean {
 export function providers(serviceId: string): { id: string, label?: string, priority: number, available: boolean, active: boolean }[] {
   const service = entry(serviceId);
   const active = service.kind === "single" ? activeProviderId(serviceId) : undefined;
-  return service.providers.list().map(p => ({ id: p.id, label: p.meta.label, priority: p.priority, available: isAvailable(p), active: p.id === active }));
+  // A label may be a lang key (a provider registered before translations load, at init)
+  return service.providers.list().map(p => ({ id: p.id, label: p.meta.label && (game.i18n?.localize(p.meta.label) ?? p.meta.label), priority: p.priority, available: isAvailable(p), active: p.id === active }));
 }
 
 export function list(): { id: string, kind: ServiceKind, description: string, contract?: number }[] {

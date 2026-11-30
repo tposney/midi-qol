@@ -101,7 +101,7 @@ const bonus: RollBonusContributor = {
 export const FLANKING_RULE = ruleId("checkFlanking");
 
 export function registerCheckFlankingRule() {
-  const rule = declareRule({ id: FLANKING_RULE, setting: "checkFlanking", service: "rollModifiers", label: "Flanking",
+  const rule = declareRule({ id: FLANKING_RULE, setting: "checkFlanking", service: "rollModifiers", label: "midi-qol.CheckFlanking.Name",
     settings: [
       { key: "checkFlanking", type: "string", label: "midi-qol.CheckFlanking.Name", hint: "midi-qol.CheckFlanking.Hint", choices: checkFlankingOptions, default: "off" },
       { key: "flankingBonus", type: "string", label: "midi-qol.FlankingBonus.Name", hint: "midi-qol.FlankingBonus.Hint", choices: flankingBonusOptions as Record<string, unknown>, default: "advantage" },

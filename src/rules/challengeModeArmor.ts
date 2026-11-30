@@ -88,7 +88,7 @@ export function prepareChallengeArmor(actor: Actor.Implementation) {
 }
 
 export function registerChallengeModeArmorRule() {
-  declareRule({ id: CHALLENGE_ARMOR_RULE, setting: "challengeModeArmor", service: "policy", label: "Challenge mode armour (evasion and armour classes, glancing hits)",
+  declareRule({ id: CHALLENGE_ARMOR_RULE, setting: "challengeModeArmor", service: "policy", label: "midi-qol.ChallengeModeArmor.Name",
     settings: [{ key: "challengeModeArmor", type: "string", label: "midi-qol.ChallengeModeArmor.Name", hint: "midi-qol.ChallengeModeArmor.Hint", choices: challengeModeArmorOptions, default: "none" }] });
   // The armour config sheet shows EC and AR
   //@ts-expect-error not in fvtt-types

@@ -18,7 +18,7 @@ export const ACTIVE_DEFENCE_RULE = ruleId("activeDefence");
 export const defenceMessageMode = () => toMessageMode((ruleValue("activeDefenceShow") as string) || "self");
 
 export function registerActiveDefenceRule() {
-  const rule = declareRule({ id: ACTIVE_DEFENCE_RULE, setting: "activeDefence", service: "useFlow", label: "Active defence (targets roll to defend)",
+  const rule = declareRule({ id: ACTIVE_DEFENCE_RULE, setting: "activeDefence", service: "useFlow", label: "midi-qol.ActiveDefence.Name",
     settings: [
       { key: "activeDefence", type: "boolean", label: "midi-qol.ActiveDefence.Name", hint: "midi-qol.ActiveDefence.Hint", default: false },
       { key: "activeDefenceModifier", type: "number", label: "midi-qol.ActiveDefenceModifier.Name", hint: "midi-qol.ActiveDefenceModifier.Hint", default: 11 },
