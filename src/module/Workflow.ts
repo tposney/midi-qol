@@ -6890,7 +6890,12 @@ export class Workflow {
     if (!this.saveActivity) return;
     // Every hit target rolls, with a canvas token or not, as its Token when it has one: cover, reactions, hooks and target macros need it
     const hitSet = this.hitTargets.union(this.hitTargetsEC);
-    const allHitTargets: TokenOrDocument[] = hitSet.documents.map(document => hitSet.placeableOf(document) ?? document);
+    let allHitTargets: TokenOrDocument[] = hitSet.documents.map(document => hitSet.placeableOf(document) ?? document);
+    // The other activity's own save: only the targets its use condition matches roll it
+    if (this.saveActivity === this.otherActivity && this.otherUseCondition) {
+      await this.buildOtherDamageMatches();
+      allHitTargets = allHitTargets.filter(target => this.otherDamageMatches?.has(target));
+    }
     if (allHitTargets.length === 0) return;
     let rollDC = this.saveActivity?.save?.dc.value ?? this.saveActivity?.check?.dc.value;
     //@ts-expect-error
