@@ -1,6 +1,7 @@
 import { defineService, entries, register, reportServiceProblem } from "../../api/services.js";
 import { getSpeaker, isAutoFastForward } from "../../utils.js";
 import { configSettings } from "../../settings.js";
+import { unTimedExecuteAsGM } from "../../GMAction.js";
 import { endHide, hiddenDC, hidingCondition, DEFAULT_DC as HIDE_DC } from "../../lib/hiding.js";
 import { reachReason, type InteractionContext, type InteractionTarget, type InteractionTargetKind } from "./registry.js";
 
@@ -101,8 +102,11 @@ export async function runSearch(context: InteractionContext): Promise<false | un
   if (found.length) await ChatMessage.create({ speaker: getSpeaker(actor), content: `<p>${say("Search.found", { name: actor.name ?? "", found: found.map(c => c.label).join(", ") })}</p>` });
   if (missed.length) {
     const list = missed.map(c => `${c.label} (DC ${c.dc}${(c.skills ?? ["prc"]).includes(skill) ? "" : `, ${(c.skills ?? ["prc"]).map(skillLabel).join("/")}`})`).join(", ");
-    await ChatMessage.create({ speaker: getSpeaker(actor), whisper: game.users!.filter(u => u.isGM).map(u => u.id!),
-      content: `<p>${say("Search.missed", { name: actor.name ?? "", skill: skillLabel(skill), total: String(total), missed: list })}</p>` });
+    // The GM's log only: made by the GM, so the searcher (a whisper's author sees it) never learns something was missed
+    const chatData = { speaker: getSpeaker(actor), whisper: game.users!.filter(u => u.isGM).map(u => u.id!),
+      content: `<p>${say("Search.missed", { name: actor.name ?? "", skill: skillLabel(skill), total: String(total), missed: list })}</p>` };
+    if (game.user?.isGM) await ChatMessage.create(chatData);
+    else await unTimedExecuteAsGM("createChatMessage", { chatData });
   }
   return undefined;
 }
