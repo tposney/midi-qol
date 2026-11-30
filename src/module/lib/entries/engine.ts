@@ -15,6 +15,7 @@ import { loadedVocabularies, registerVocabulary } from "./vocabulary.js";
 import { editorSections, registerEditorSection, unregisterEditorSection } from "./editorSections.js";
 import { entriesOfDocument, registerEntryHome } from "../../apps/entryEditorState.js";
 import { engineWho } from "./names.js";
+import { documentRulesInWords } from "./rulesSummary.js";
 import { addEconomy, entryConditionExtras } from "./conditionData.js";
 import { hasRules, itemOfEffect, matchesRole, ruleFor } from "./rules.js";
 import { askEntryChoice, conditionChoices, type ChoiceDeclaration, type ChoiceSubjects, type ChoiceValue } from "../choices.js";
@@ -1196,6 +1197,8 @@ export const entriesApi = {
   registerEvent, registerAction,
   /** A module's documents that hold entries (an object's record): read and saved there by the entry editor */
   registerHome: registerEntryHome,
+  /** A registered home's document's rules in words, one line each (an object's config) */
+  inWords: (document: foundry.abstract.Document.Any) => documentRulesInWords(document),
   /** A module's terms in one call: its events' and actions' words, its recipes, and its facts, triggers and verbs */
   registerVocabulary, vocabularies: loadedVocabularies,
   /** A pane in the entry editor: a template at the end of the item view, its fields saved by the editor's Save */

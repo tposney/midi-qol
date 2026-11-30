@@ -75,7 +75,9 @@ function subject(stored: EntryWho | undefined, home: EntryHome, forUse: boolean)
     const of = creatureSentence(who.of === "origin" ? "origin" : "bearer");
     return forUse ? creatureForm("near", "use", { within, of }) : creatureSentence("near", { within, of });
   }
-  const role = typeof who === "string" ? who : home === "effect" ? "bearer" : "this";
+  // An object's rules (a door's) are about the object itself
+  const role = home === "object" && (who === undefined || who === "owner" || who === "this") ? "object"
+    : typeof who === "string" ? who : home === "effect" ? "bearer" : "this";
   if (forUse) return creatureForm(role, role === "this" && home === "activity" ? "useActivity" : "use");
   // A creature's event on an item or activity is its owner's
   return creatureSentence(role);

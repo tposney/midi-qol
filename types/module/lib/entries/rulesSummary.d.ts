@@ -16,3 +16,5 @@ export interface RulesGroup {
  * enchanting item's own copy) is read from its flags, as it will be once applied.
  */
 export declare function rulesInWords(document: Item.Implementation | ActiveEffect.Implementation | Activity): RulesGroup[];
+/** A module's document's entries (an object's rules) in words: one line per rule */
+export declare function documentRulesInWords(document: foundry.abstract.Document.Any): string[];

@@ -3,6 +3,7 @@ import type { Activity } from "../../../globals.js";
 import { allItemEntries, applyingActivity, entriesOf } from "./engine.js";
 import { entrySentence } from "./sentences.js";
 import type { Entry, EntryHome } from "./types.js";
+import { entriesOfDocument, entryHomeOf } from "../../apps/entryEditorState.js";
 
 /* A document's entries in words, for the sheets that have no place for them (the system's item, activity and effect sheets) */
 
@@ -38,4 +39,11 @@ export function rulesInWords(document: Item.Implementation | ActiveEffect.Implem
     groups.get(key)!.rules.push({ lines: sentence.lines.map(line => ({ indent: line.indent, text: line.parts.map(p => p.text).join(" ").replace(/\s+/g, " ").trim() })), options: sentence.options });
   }
   return [...groups.values()];
+}
+
+/** A module's document's entries (an object's rules) in words: one line per rule */
+export function documentRulesInWords(document: foundry.abstract.Document.Any): string[] {
+  const home: EntryHome = entryHomeOf(document) ? "object" : "item";
+  return entriesOfDocument(document as never).map(entry => entrySentence(entry, { home }).lines
+    .map(line => line.parts.map(p => p.text).join(" ")).join(" ").replace(/\s+/g, " ").trim());
 }

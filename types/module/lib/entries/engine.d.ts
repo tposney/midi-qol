@@ -306,6 +306,8 @@ export declare const entriesApi: {
     registerAction: typeof registerAction;
     /** A module's documents that hold entries (an object's record): read and saved there by the entry editor */
     registerHome: typeof registerEntryHome;
+    /** A registered home's document's rules in words, one line each (an object's config) */
+    inWords: (document: foundry.abstract.Document.Any) => string[];
     /** A module's terms in one call: its events' and actions' words, its recipes, and its facts, triggers and verbs */
     registerVocabulary: typeof registerVocabulary;
     vocabularies: typeof loadedVocabularies;

@@ -3519,6 +3519,7 @@
   "midi-qol.Creature.bearer.sentence": "the bearer",
   "midi-qol.Creature.origin.sentence": "the caster",
   "midi-qol.Creature.this.sentence": "the owner",
+  "midi-qol.Creature.object.sentence": "this object",
   "midi-qol.Creature.near.sentence": "a creature within {within} of {of}",
   "midi-qol.Creature.near.reach": "reach",
   "midi-qol.Creature.near.feet": "{n} ft",
