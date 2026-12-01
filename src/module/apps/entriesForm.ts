@@ -65,12 +65,10 @@ function entryFields(): Fields {
   const events = () => Object.fromEntries(registeredEvents().map(e => [e.id, { label: e.label, group: say(`midi-qol.Entries.EventGroup.${e.group ?? "other"}`) }]));
   entrySchema = {
     label: new f.StringField({ ...opt, label: F("label") }),
-    id: new f.StringField({ ...opt, label: F("id") }),
+    description: new f.StringField({ ...opt, label: "midi-qol.Entries.Form.Description" }),
     on: new f.SetField(new f.StringField({ blank: false, choices: events }), { required: false, label: F("on") }),
     who: group(F("who"), whoFields()),
     if: new ConditionField({ ...opt, label: F("if") }),
-    offer: new SelectField({ ...opt, label: F("offer") }, { choices: words("Offer", ["always", "ask", "reaction", "toggle", "casting"]) }),
-    activity: new SelectField({ ...opt, label: F("activity") }, { choices: () => Object.fromEntries(currentActivities.map(a => [a.id, a.name || a.id])) }),
     choose: group(F("choose"), {
       kind: new SelectField({ ...opt, label: "midi-qol.EntryEditor.Choice.kind" }, { choices: words("ChoiceKind", CHOICE_KINDS) }),
       label: new f.StringField({ ...opt, label: F("label") }),
@@ -82,6 +80,8 @@ function entryFields(): Fields {
       keep: group("midi-qol.EntryEditor.Choice.keep", { per: new SelectField({ ...opt, label: "midi-qol.Entries.Form.LimitPer" }, { choices: words("Limit", ["turn", "round"]) }) }),
       if: new ConditionField({ ...opt, label: F("if") })
     }),
+    offer: new SelectField({ ...opt, label: F("offer") }, { choices: words("Offer", ["always", "ask", "reaction", "toggle", "casting"]) }),
+    activity: new SelectField({ ...opt, label: F("activity") }, { choices: () => Object.fromEntries(currentActivities.map(a => [a.id, a.name || a.id])) }),
     cost: group(F("cost"), {
       amount: new FormulaField({ ...opt, label: F("costAmount") }, { numeric: true }),
       from: new ManyField({ ...opt, label: "midi-qol.Entries.Form.CostFrom" }, { choices: actorItemUsesChoices, list: true }),
@@ -94,7 +94,7 @@ function entryFields(): Fields {
     group: new f.StringField({ ...opt, label: F("group") }),
     groupLimit: new FormulaField({ ...opt, label: F("groupLimit") }, { numeric: true }),
     stacks: new f.BooleanField({ required: false, label: F("stacks") }),
-    description: new f.StringField({ ...opt, label: "midi-qol.Entries.Form.Description" })
+    id: new f.StringField({ ...opt, label: F("id") })
   };
   return entrySchema;
 }
@@ -120,10 +120,14 @@ let currentActivities: { id: string, name?: string }[] = [];
 let conditionField: Field | undefined;
 const ifField = (): Field => conditionField ??= new (modelFields().ConditionField)({ required: false, blank: true, label: "midi-qol.EntryEditor.Field.if" });
 
-/** An action's fields: its model's, and the condition every action may have */
+/** An action's fields: its model's, and the condition every action may have (before its label, else last) */
 function actionFields(type: unknown): Fields | undefined {
   const model = typeof type === "string" ? actionModel(type).model : undefined;
-  return model ? { ...model.schema.fields, if: ifField() } : undefined;
+  if (!model) return undefined;
+  const own = Object.entries(model.schema.fields);
+  const at = own.findIndex(([name]) => name === "label");
+  const fields: [string, Field][] = at < 0 ? [...own, ["if", ifField()]] : [...own.slice(0, at), ["if", ifField()], ...own.slice(at)];
+  return Object.fromEntries(fields);
 }
 
 /** A list field whose elements are records: their schema */
@@ -404,11 +408,15 @@ export function mountEntries(container: HTMLElement, host: EntriesHost): void {
     const choose = isObj(entry.choose) ? entry.choose : undefined;
     const own: OwnChoice | undefined = choose && typeof entry.id === "string"
       ? { kind: typeof choose.kind === "string" ? choose.kind : undefined, id: entry.id, label: typeof choose.label === "string" ? choose.label : undefined } : undefined;
-    // `on` is a list in the form, one event stored as a string; who has its own groups (one, or a list)
-    const { who: _who, ...rest } = entryFields();
-    const [first, ...others] = groupsOf(rest, { ...entry, on: [entry.on ?? []].flat() }, String(i), "", own);
-    // An object's rules (a door's) are about the object: no who
-    card.append(first, ...(host.home === "object" ? [] : whoGroups(entry, i)), ...others);
+    // `on` is a list in the form, one event stored as a string; who has its own groups (one, or a list), after the events
+    const { who: _who, ...fields } = entryFields();
+    const names = Object.keys(fields);
+    const split = names.indexOf("on") + 1;
+    const pick = (keys: string[]) => Object.fromEntries(keys.map(k => [k, fields[k]]));
+    const shown = { ...entry, on: [entry.on ?? []].flat() };
+    card.append(...groupsOf(pick(names.slice(0, split)), shown, String(i), "", own),
+      // An object's rules (a door's) are about the object: no who
+      ...(host.home === "object" ? [] : whoGroups(entry, i)), ...groupsOf(pick(names.slice(split)), shown, String(i), "", own));
     card.append(actionList(Array.isArray(entry.do) ? entry.do : [], `${i}.do`, own));
     root.append(card);
   });
