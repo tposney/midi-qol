@@ -4607,11 +4607,6 @@ export class Workflow {
         const wasAttacked = this.activity.attack;
         // TODO wrong for damage-only workflows: should check the damage rolled
         const wasHit = (this.item ? wasAttacked : true) && (this.hitTargets?.has(target) || this.hitTargetsEC?.has(target));
-        const wasDamaged = this.damageList
-          // Only matters without auto-applied damage: applyTokenDamageMany expires on applied damage
-          && (this.hitTargets.has(target) || this.hitTargetsEC.has(target))
-          && (this.damageList.find(dl => dl.targetUuid === target.uuid && dl.hpDamage > 0));
-        const wasHealed = this.damageList && (this.damageList.find(dl => dl.targetUuid === target.uuid && dl.hpDamage < 0))
         // TODO this also counts the special damage types
         if (wasAttacked && expireList.includes("isAttacked") && specialDuration.includes("isAttacked")) {
           wasExpired = true;
@@ -4630,17 +4625,6 @@ export class Workflow {
           wasExpired = true;
           expiryReason.push("isMissed")
         }
-        // With auto-applied damage the application tests this
-        if (wasDamaged && expireList.includes("isDamaged") && !configSettings.autoApplyDamage.toLocaleLowerCase().includes("yes")
-          && specialDuration.includes("isDamaged")) {
-          wasExpired = true;
-          expiryReason.push("isDamaged");
-        }
-        if (wasHealed && expireList.includes("isHealed") && !configSettings.autoApplyDamage.toLocaleLowerCase().includes("yes")
-          && specialDuration.includes("isHealed")) {
-          wasExpired = true;
-          expiryReason.push("isHealed");
-        }
         if (wasHit && expireList.includes("isHit") && specialDuration.includes("isHit")) {
           wasExpired = true;
           expiryReason.push("isHit");
@@ -4653,13 +4637,6 @@ export class Workflow {
         if ((target.actor?.uuid !== this.actor.uuid && expireList.includes("1Reaction") && specialDuration.includes("1Reaction"))) {
           wasExpired = true;
           expiryReason.push("1Reaction");
-        }
-        if (this.rawDamageDetail) for (let dt of this.rawDamageDetail) {
-          if (expireList.includes(`isDamaged`) && (wasDamaged || dt.type === "healing") && specialDuration.includes(`isDamaged.${dt.type}`)) {
-            wasExpired = true;
-            expiryReason.push(`isDamaged.${dt.type}`);
-            break;
-          }
         }
         if (!this.activity) return wasExpired;
         // the save or check of the workflow's save activity (which may be another activity than the one used)
@@ -7204,19 +7181,7 @@ export class Workflow {
         "TargetOnUse",
         healedDamaged,
         targetMacroOptions(token));
-      healedDamaged = damages.hpDamage < 0 ? "isHealed" : "isDamaged";  // macros may have changed the damage
-      const expiredEffects = getAppliedEffects(token?.actor, { includeEnchantments: true }).filter(ef => {
-        const specialDuration = ef.flags?.dae?.specialDuration;
-        if (!specialDuration) return false;
-        return specialDuration.includes(healedDamaged);
-      }).map(ef => ef.uuid)
-      if ((expiredEffects?.length ?? 0) > 0) {
-        await timedAwaitExecuteAsGM("removeEffectUuids", {
-          actorUuid: token.actor?.uuid,
-          effects: expiredEffects,
-          options: { "expiry-reason": `midi-qol:${healedDamaged}` }
-        });
-      }
+      // isDamaged / isHealed effects end after the damage is applied (Hooks.ts expireOnDamage), not here
     }
     // preDamageApplication macros may change the damage
     if (configSettings.allowUseMacro && this.item.flags) {

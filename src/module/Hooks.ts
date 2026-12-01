@@ -5,7 +5,7 @@ import { chackFlanking as checkFlanking, updateFlankingHighlight } from "../rule
 import { saveOutcomeOverride } from "./services/outcomeRules/service.js";
 import { registerDamageCalculationStep, runDamageCalculation } from "./steps/damageCalculation.js";
 import { deprecation } from "./lib/compatLine.js";
-import { afterDamageApplied, consumeDamageApplication, runAfterDamageApplied, stampDamageApplication } from "./damage/application.js";
+import { afterDamageApplied, calculatedDamageTypes, consumeDamageApplication, runAfterDamageApplied, stampDamageApplication } from "./damage/application.js";
 import { applyDamageModifierStage } from "./services/damageModifiers/service.js";
 import { warn, error, debug, i18n, debugEnabled, log, GameSystemConfig, MODULE_ID, getStaticID, MIDI_IMPLYING_STATUSES } from "../midi-qol.js";
 import { excludeRegionSourceEffect, moveRegionsOnTurnChange } from "./regionBehaviors/MidiRegionActivityBehaviorType.js";
@@ -1529,19 +1529,21 @@ Hooks.on("dnd5e.preApplyDamage", (actor, amount, updates, options) => {
 
 Hooks.on("dnd5e.applyDamage", (actor, amount, options) => {
   runAfterDamageApplied(options);
-  void expireOnDamage(actor as Actor.Implementation, Number(amount));
+  void expireOnDamage(actor as Actor.Implementation, Number(amount), calculatedDamageTypes(options));
 });
 
 /**
  * Damage or healing however applied (midi's, dnd5e's buttons, a macro's applyDamage): the actor's effects that end
- * when it is damaged or healed (DAE special durations isDamaged / isHealed). A workflow expires them before it applies
- * its damage; these are the ones still on the actor. `amount` is before clamping, so damage at 0 HP counts.
+ * when it is damaged or healed (DAE special durations isDamaged / isHealed), after the damage is applied: the one place
+ * they end, for a workflow's damage too (it applies through actor.applyDamage). `amount` is before clamping, so damage
+ * at 0 HP counts. `isDamaged.<type>` ends on damage (or healing) of that type.
  */
-async function expireOnDamage(actor: Actor.Implementation, amount: number) {
+async function expireOnDamage(actor: Actor.Implementation, amount: number, types: Set<string>) {
   if (!amount || !actor?.uuid) return;
   const kind = amount > 0 ? "isDamaged" : "isHealed";
+  const ending = new Set([kind, ...[...types].map(type => `isDamaged.${type}`)]);
   const effects = getAppliedEffects(actor, { includeEnchantments: true })
-    .filter(ef => ((ef.flags?.dae?.specialDuration ?? []) as string[]).includes(kind)).map(ef => ef.uuid);
+    .filter(ef => ((ef.flags?.dae?.specialDuration ?? []) as string[]).some(duration => ending.has(duration))).map(ef => ef.uuid);
   if (effects.length) await timedAwaitExecuteAsGM("removeEffectUuids", { actorUuid: actor.uuid, effects, options: { "expiry-reason": `midi-qol:${kind}` } });
 }
 

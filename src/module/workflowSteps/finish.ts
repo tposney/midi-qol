@@ -21,8 +21,6 @@ export function registerFinishSteps(): void {
     // A teleport planned with the workflow: after its effects and damage, before RollComplete
     if (!workflow.aborted && !workflow.damageOnly && isTeleportActivity(workflow.activity)) await autoTeleport(workflow.activity, workflow);
     const specialExpiries = [
-      "isDamaged",
-      "isHealed",
       "1Reaction",
     ];
     await workflow.expireTargetEffects(specialExpiries)

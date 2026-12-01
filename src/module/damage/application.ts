@@ -38,14 +38,32 @@ const pending = new Map<string, CalculatedDamageApplication & { timer: ReturnTyp
 
 type DamageOptions = Record<string | symbol, unknown>;
 
+const DAMAGE_TYPES = Symbol("midi-qol.calculatedDamageTypes");
+
+/** The damage types with a value in the options' last calculation (applyDamage passes its options to calculateDamage) */
+export function calculatedDamageTypes(options: object | undefined): Set<string> {
+  return ((options as DamageOptions | undefined)?.[DAMAGE_TYPES] as Set<string> | undefined) ?? new Set();
+}
+
+function noteDamageTypes(options: DamageOptions, result: unknown) {
+  if (!options || typeof options !== "object" || !Array.isArray(result)) return;
+  const types = new Set((result as { type?: string, value?: number }[]).filter(d => d.type && Number(d.value)).map(d => d.type as string));
+  Object.defineProperty(options, DAMAGE_TYPES, { value: types, enumerable: false, configurable: true });
+}
+
 /** libWrapper MIXED on Actor5e#calculateDamage (a precalculated application never calls dnd5e's). */
 function calculateDamageWrapper(this: Actor.Implementation, wrapped: (damages: object[], options?: object) => unknown, damages: object[], options: DamageOptions = {}) {
   const summary = options?.[PRECALCULATED] as DamageSummary | undefined;
-  if (!summary) return wrapped(damages, options);
+  if (!summary) {
+    const calculated = wrapped(damages, options);
+    noteDamageTypes(options, calculated);
+    return calculated;
+  }
   const result = foundry.utils.deepClone(summary.damages ?? damages) as object[] & Partial<DamageSummary>;
   result.amount = summary.amount;
   result.temp = summary.temp;
   result.tempMax = summary.tempMax;
+  noteDamageTypes(options, result);
   return result;
 }
 

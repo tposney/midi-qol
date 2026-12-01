@@ -12,8 +12,6 @@ export function registerEffectsSteps(): void {
     expireMyEffects.bind(workflow)(["1Action", "1Spell", ...(workflow.attackRoll ? ["1Attack", "1Hit", "1Critical", "1Fumble"] : [])]);
     const ammoTargets = await workflow.effectsSelectTargets(ammo);
     const specialExpiries = [
-      "isDamaged",
-      "isHealed",
       "isSaveSuccess",
       "isSaveFailure",
       "isSave",
