@@ -13,6 +13,8 @@ export declare function getActorWoundedSemaphore(actorUuid: string | null): foun
  * races midi removing unconscious (MidiQOL.actorEffectsSettled).
  */
 export declare function actorEffectsSettled(actor: Actor.Implementation | null | undefined): Promise<void>;
+/** Throw a roll's dice as dnd5e evaluates it. `config`: the roll's process configuration, as its post-configuration hook reports it. */
+export declare function throwDiceFor(config: object, show: (rolls: Roll[]) => Promise<void>): void;
 export declare function initPatching(): void;
 export declare function readyPatching(): void;
 export declare let visionPatching: () => void;

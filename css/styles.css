@@ -2790,8 +2790,8 @@ fieldset.midi-qol-use-options .midi-qol-use-options-cost { opacity: 0.8; }
 :is(#midi-qol-settings, #midi-qol-authoring) .midi-qol-overview-file-buttons > .form-group { flex: 1 1 0; margin: 0; }
 :is(#midi-qol-settings, #midi-qol-authoring) .midi-qol-overview-file-buttons button { width: 100%; }
 .midi-qol-overview-compare { display: flex; flex-direction: column; gap: 0.2rem; max-height: 60vh; overflow-y: auto; }
-/* A long choice never pushes its row wider than the window */
-:is(#midi-qol-settings, #midi-qol-authoring) section.tab .form-group > select { min-width: 0; max-width: 60%; }
+/* A choice is as wide as its widest option (a grid's auto column squeezed it); a very long one stops at 30rem */
+:is(#midi-qol-settings, #midi-qol-authoring) section.tab .form-group > select { width: max-content; min-width: 0; max-width: 30rem; }
 :is(#midi-qol-settings, #midi-qol-authoring) section.tab .form-group { min-width: 0; }
 /* The Player settings window: a label keeps to one or two tight lines; the body scrolls */
 .midi-qol-player-settings .window-content { overflow-y: auto; }
@@ -2826,3 +2826,9 @@ fieldset.midi-qol-use-options .midi-qol-use-options-cost { opacity: 0.8; }
 .midi-qol-object-settings fieldset.midi-qol-part { border-top: none; }
 .midi-qol-object-settings-row .form-fields { justify-content: flex-start; gap: 0.5rem; }
 .midi-qol-object-settings-row .form-fields button { flex: none; width: auto; }
+:is(#midi-qol-settings, #midi-qol-authoring) .midi-qol-interaction-reach tr.midi-qol-reach-section > th { text-align: left; padding-top: 0.6rem; border-bottom: 1px solid var(--color-border-light-2, #999); }
+/* A reach row on one line; the feet box only for a range in feet */
+:is(#midi-qol-settings, #midi-qol-authoring) .midi-qol-reach-range { display: flex; gap: 0.4rem; align-items: center; }
+:is(#midi-qol-settings, #midi-qol-authoring) .midi-qol-reach-range > select { width: max-content; }
+:is(#midi-qol-settings, #midi-qol-authoring) .midi-qol-reach-range > input[type="number"] { width: 5em; flex: none; }
+:is(#midi-qol-settings, #midi-qol-authoring) .midi-qol-reach-range:not(:has(option[value="feet"]:checked)) > input[type="number"] { display: none; }

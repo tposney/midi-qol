@@ -1,6 +1,6 @@
 import { type InteractionContext, type InteractionTarget, type InteractionTargetKind } from "./registry.js";
 export declare const SEARCH_ID = "midi-qol.search";
-export declare const SEARCH_SKILLS: readonly ["prc", "ins", "med", "sur"];
+export declare const SEARCH_SKILLS: readonly ["prc", "inv"];
 export interface SearchCandidate {
     /** Unique in one search (for the messages) */
     id: string;

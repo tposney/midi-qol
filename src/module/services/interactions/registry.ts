@@ -62,6 +62,9 @@ export interface InteractionDefinition {
   /** The subject must be able to see the target (walls, darkness, its senses: the perception service). Default true
    * for an interaction with a target, false for one on itself; the GM's row overrides it. */
   sight?: boolean;
+  /** Interactions doing one thing to different kinds of object (a door's, a chest's Pick the lock) share a reach rule:
+   * one row on the Interactions tab (labelled `label`, a lang key), stored under `id` */
+  reachGroup?: { id: string, label: string };
   /** What doing it costs this turn (in a running combat); a function when it depends on what is done (decided before it runs) */
   cost?: InteractionCost | ((context: InteractionContext) => InteractionCost);
   /** The reason it can't be done now (a string), or nothing when it can */
@@ -255,15 +258,31 @@ export function defaultReachRule(id: string): InteractionReachRule {
   return { range: definition?.range ?? "any", sight: definition?.sight ?? kinds.some(kind => kind !== "self") };
 }
 
-/** An interaction's rule: the GM's row, else the definition's default */
+/** Where an interaction's rule is stored: its reach group, else its own id */
+export function reachKey(id: string): string {
+  return interactions.get(id)?.value.reachGroup?.id ?? id;
+}
+
+/** An interaction's rule: the GM's row (its group's), else the definition's default */
 export function reachRule(id: string): InteractionReachRule {
-  return { ...defaultReachRule(id), ...storedReach()[id] };
+  return { ...defaultReachRule(id), ...storedReach()[reachKey(id)] };
+}
+
+/** The Interactions tab's rows: one per reach group or ungrouped interaction, its rule and default (its first member's) */
+export function reachRows(): { id: string, label: string, targets: InteractionTargetKind[], rule: InteractionReachRule, fallback: InteractionReachRule }[] {
+  const rows = new Map<string, { id: string, label: string, targets: InteractionTargetKind[], rule: InteractionReachRule, fallback: InteractionReachRule }>();
+  for (const { id, value } of interactions.entries()) {
+    const key = reachKey(id);
+    if (!rows.has(key)) rows.set(key, { id: key, label: label(value.reachGroup?.label ?? value.label), targets: [value.targets].flat(), rule: reachRule(id), fallback: defaultReachRule(id) });
+  }
+  return [...rows.values()];
 }
 
 export async function setReachRule(id: string, rule: Partial<InteractionReachRule> | null): Promise<void> {
   const all = { ...storedReach() };
-  if (rule) all[id] = { ...all[id], ...rule };
-  else delete all[id];
+  const key = reachKey(id);
+  if (rule) all[key] = { ...all[key], ...rule };
+  else delete all[key];
   await game.settings?.set("midi-qol", REACH_SETTING as never, all as never);
 }
 

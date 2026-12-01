@@ -34,6 +34,12 @@ export interface InteractionDefinition {
     /** The subject must be able to see the target (walls, darkness, its senses: the perception service). Default true
      * for an interaction with a target, false for one on itself; the GM's row overrides it. */
     sight?: boolean;
+    /** Interactions doing one thing to different kinds of object (a door's, a chest's Pick the lock) share a reach rule:
+     * one row on the Interactions tab (labelled `label`, a lang key), stored under `id` */
+    reachGroup?: {
+        id: string;
+        label: string;
+    };
     /** What doing it costs this turn (in a running combat); a function when it depends on what is done (decided before it runs) */
     cost?: InteractionCost | ((context: InteractionContext) => InteractionCost);
     /** The reason it can't be done now (a string), or nothing when it can */
@@ -116,8 +122,18 @@ declare module "../../api/services.js" {
 export declare function storedReach(): Record<string, Partial<InteractionReachRule>>;
 /** An interaction's rule as its definition gives it */
 export declare function defaultReachRule(id: string): InteractionReachRule;
-/** An interaction's rule: the GM's row, else the definition's default */
+/** Where an interaction's rule is stored: its reach group, else its own id */
+export declare function reachKey(id: string): string;
+/** An interaction's rule: the GM's row (its group's), else the definition's default */
 export declare function reachRule(id: string): InteractionReachRule;
+/** The Interactions tab's rows: one per reach group or ungrouped interaction, its rule and default (its first member's) */
+export declare function reachRows(): {
+    id: string;
+    label: string;
+    targets: InteractionTargetKind[];
+    rule: InteractionReachRule;
+    fallback: InteractionReachRule;
+}[];
 export declare function setReachRule(id: string, rule: Partial<InteractionReachRule> | null): Promise<void>;
 /** Whether the subject reaches the target under the interaction's rule (or the given one): the reason it doesn't */
 export declare function reachReason(id: string, subject: TokenDocument.Implementation, target: InteractionTarget, kind: InteractionTargetKind, rule?: InteractionReachRule): string | undefined;

@@ -25,6 +25,7 @@ export interface RuleInfo {
     /** The service its provider is registered with; "policy": a setting of one of midi's own mechanics (it asks the rule,
      * so it can be switched off, not replaced) */
     service: string;
+    /** A lang key (or text): midi's is its switch setting's name */
     label: string;
     /** The rule's settings, the switch first */
     settings?: RuleSettingSpec[];
@@ -72,6 +73,7 @@ export declare const optionalRulesApi: {
         /** The service its provider is registered with; "policy": a setting of one of midi's own mechanics (it asks the rule,
          * so it can be switched off, not replaced) */
         service: string;
+        /** A lang key (or text): midi's is its switch setting's name */
         label: string;
         /** A mechanic (incapacitated, raging): "nothing" is also off */
         mechanic?: boolean;

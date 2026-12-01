@@ -1326,7 +1326,8 @@ export declare function setUserInitiatedTarget(value: boolean): void;
 export declare function clearTargetSave(): void;
 /** From the targetToken hook: a hand retarget (click, right-click, box select) discards the saved targets */
 export declare function onUserManualTarget(user: User): void;
-export declare function getItemFromEffectOrigin(origin: string, alreadyVisited?: string[]): Item.Implementation | undefined;
+/** The item an effect's origin leads to. `bearer`: the actor with the effect, whose own copy stands in for an origin left inside the compendium it was imported from. */
+export declare function getItemFromEffectOrigin(origin: string, alreadyVisited?: string[], bearer?: Actor.Implementation | null): Item.Implementation | undefined;
 export interface EqualOp {
     type: "equal";
     text: string;

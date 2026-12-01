@@ -1,6 +1,6 @@
 import { HUD_ROLES, ROLE_DEFAULT_KEY, hudChoices, tableChoice } from "../services/turnModel/hud.js";
 import { overlaySources, setOverlaySources } from "../lib/entries/overlays.js";
-import { defaultReachRule, reachRule, registeredInteractions, storedReach, type ReachRange } from "../services/interactions/registry.js";
+import { reachRows, storedReach, type ReachRange } from "../services/interactions/registry.js";
 import { SETTINGS_FEATURES, SETTINGS_PROFILES, levelOf, profileOf, sameValue, type SettingsFeature, type SettingsProfile } from "../lib/settingsFeatures.js";
 import { MIDI_SETTINGS } from "../lib/settingsTable.js";
 import { SETTINGS_SECTIONS, SETTINGS_TABS, type SettingRowLayout } from "../lib/settingsLayout.js";
@@ -229,6 +229,15 @@ function wireOverview(app: ConfigPanel) {
   refresh();
 }
 
+/** The Interactions tab's reach rows in sections: on itself, on a creature, on an object */
+function reachSections() {
+  const rows = reachRows().map(({ id, label, targets, rule }, index) => ({ id, label, index, mode: typeof rule.range === "number" ? "feet" : rule.range,
+    feet: typeof rule.range === "number" ? rule.range : "", sight: rule.sight,
+    section: targets.includes("self") ? "self" : targets.includes("creature") ? "creature" : "object" }));
+  return ["self", "creature", "object"].map(section => ({ label: `midi-qol.Interactions.ReachRows.section.${section}`, rows: rows.filter(row => row.section === section) }))
+    .filter(section => section.rows.length);
+}
+
 export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
   configHookId: number | undefined;
   activeTab: string;
@@ -413,10 +422,7 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
           choices: stored in choices ? choices : { ...choices, [stored]: stored }, selected: stored };
       }),
       // Each interaction's range and sight (the interactionReach setting), with what it defaults to
-      InteractionReach: registeredInteractions().map(({ id, label }) => {
-        const rule = reachRule(id);
-        return { id, label, mode: typeof rule.range === "number" ? "feet" : rule.range, feet: typeof rule.range === "number" ? rule.range : "", sight: rule.sight };
-      }),
+      InteractionReach: reachSections(),
       // Who overlays and rules come from: each source's switch and priority (the RuleSources setting)
       OverlaySources: overlaySources(),
       InteractionReachModes: { feet: "midi-qol.Interactions.ReachRows.feet", reach: "midi-qol.Interactions.ReachRows.reach", any: "midi-qol.Interactions.ReachRows.any" },
@@ -636,14 +642,16 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
     delete realData.midiRegistered;
     for (const path of Object.keys(realData)) if (path.startsWith("midiRegistered.")) delete realData[path];
     // The interactions' rows, stored apart (the interactionReach setting); a row left at its default is not stored
-    const reachRows = (foundry.utils.expandObject(realData) as { midiInteractionReach?: Record<string, { id?: string, mode?: string, feet?: number | string, sight?: boolean }> }).midiInteractionReach;
-    if (reachRows && game.user?.can("SETTINGS_MODIFY")) {
+    const reachForm = (foundry.utils.expandObject(realData) as { midiInteractionReach?: Record<string, { id?: string, mode?: string, feet?: number | string, sight?: boolean }> }).midiInteractionReach;
+    if (reachForm && game.user?.can("SETTINGS_MODIFY")) {
       const stored = { ...storedReach() };
-      for (const row of Object.values(reachRows)) {
+      const defaults = new Map(reachRows().map(row => [row.id, row.fallback]));
+      for (const row of Object.values(reachForm)) {
         if (!row.id) continue;
         const range: ReachRange = row.mode === "reach" ? "reach" : row.mode === "any" ? "any" : Math.max(0, Number(row.feet) || 0);
         delete stored[row.id];
-        const fallback = defaultReachRule(row.id);
+        const fallback = defaults.get(row.id);
+        if (!fallback) continue;
         if (range !== fallback.range || !!row.sight !== fallback.sight) stored[row.id] = { range, sight: !!row.sight };
       }
       await game.settings?.set("midi-qol", "interactionReach" as never, stored as never);
