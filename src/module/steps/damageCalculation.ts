@@ -4,7 +4,8 @@ import { Registry } from "../api/registry.js";
  * midi's damage calculation as steps: what midi does to a target's damage inside dnd5e's calculation,
  * each step registered by id so it can be replaced or turned off. They run in dnd5e's two calculation hooks
  * (preCalculateDamage, then calculateDamage after dnd5e's resistances), in the order the "save / DR order" setting
- * picks. The damageModifiers stages (bonus, flat and percent reduction, complete) are steps here too. No Foundry here.
+ * picks. The damageModifiers stages (bonus, flat and percent reduction, complete) are steps here too. Other modules
+ * add steps with a placement (before/after a step). No Foundry here.
  */
 
 export type DamageCalculationPhase = "pre" | "calculate";
@@ -14,8 +15,16 @@ export type SaveDROrder = "DRSaveDr" | "SaveDRDr" | "SaveDrDR" | string;
 /** A step's run: false cancels the damage application. */
 export type DamageCalculationRun<P> = (params: P) => boolean | void;
 
-/** The steps of each phase, in order, for a save / DR order. */
-export function damageCalculationOrder(phase: DamageCalculationPhase, order: SaveDROrder): string[] {
+/** Where another module's step runs: before or after a step (midi's or another placed one), else at the end of `phase`. */
+export interface DamageCalculationPlacement {
+  /** The phase when the anchor is not in the order (default "calculate"); with an anchor, the anchor's phase wins. */
+  phase?: DamageCalculationPhase;
+  before?: string;
+  after?: string;
+}
+
+/** midi's own steps of each phase, in order, for a save / DR order. */
+function midiOrder(phase: DamageCalculationPhase, order: SaveDROrder): string[] {
   if (phase === "pre") {
     const savesAndDR = order === "DRSaveDr" ? ["midi-qol.damageReduction"]
       : order === "SaveDRDr" ? ["midi-qol.saves", "midi-qol.damageReduction"]
@@ -28,11 +37,28 @@ export function damageCalculationOrder(phase: DamageCalculationPhase, order: Sav
     "midi-qol.challengeModeArmor", "midi-qol.modifiers.complete"];
 }
 
-const steps = new Registry<DamageCalculationRun<any>>();
+const steps = new Registry<DamageCalculationRun<any>, { placement?: DamageCalculationPlacement }>();
 
-/** Register (or replace, by id) a damage calculation step. */
-export function registerDamageCalculationStep<P>(id: string, run: DamageCalculationRun<P>): void {
-  steps.set(id, run);
+/** The steps of each phase, in order, for a save / DR order: midi's, with placed steps put in, in registration order. */
+export function damageCalculationOrder(phase: DamageCalculationPhase, order: SaveDROrder): string[] {
+  const phases: Record<DamageCalculationPhase, string[]> = { pre: midiOrder("pre", order), calculate: midiOrder("calculate", order) };
+  for (const { id, meta: { placement } } of steps.list()) {
+    if (!placement) continue;
+    const anchor = placement.before ?? placement.after;
+    const home = (["pre", "calculate"] as const).find(p => anchor && phases[p].includes(anchor));
+    const list = phases[home ?? placement.phase ?? "calculate"];
+    if (!home) list.push(id);
+    else list.splice(list.indexOf(anchor!) + (placement.before ? 0 : 1), 0, id);
+  }
+  return phases[phase];
+}
+
+/**
+ * Register (or replace, by id) a damage calculation step. midi's ids are already in the order; another id runs only
+ * with a placement. Replacing a step keeps its place unless a new placement is given.
+ */
+export function registerDamageCalculationStep<P>(id: string, run: DamageCalculationRun<P>, placement?: DamageCalculationPlacement): void {
+  steps.set(id, run, {}, { placement: placement ?? steps.get(id)?.meta.placement });
 }
 
 /** A registered step's run (to wrap or restore it). */
@@ -40,7 +66,7 @@ export function getDamageCalculationStep<P>(id: string): DamageCalculationRun<P>
   return steps.get(id)?.value;
 }
 
-/** Turn a step off: it is skipped. */
+/** Turn a step off: it is skipped (a placed step leaves the order). */
 export function removeDamageCalculationStep(id: string): boolean {
   return steps.delete(id);
 }

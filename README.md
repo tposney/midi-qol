@@ -1270,6 +1270,8 @@ Additional states: `AwaitTemplate`, `TemplatePlaced`, `AoETargetConfirmation`, `
 | `midi-qol.dnd5ePreCalculateDamage` | Before damage calculation; args `(actor, damages, options)` | Cancel damage calc |
 | `midi-qol.dnd5eCalculateDamage` | After damage calculation; args `(actor, damages, options)` | Cancel damage calc |
 
+midi's own damage calculation is a list of steps, `MidiQOL.damageCalculation`: `get(id)`, `register(id, run, placement?)`, `remove(id)`, `order(phase, saveDROrder)`. A step is `run({ actor, sourceActor, damages, options })`; returning `false` cancels the damage. Registering one of midi's ids (`order("calculate", "SaveDrDR")` lists them) replaces it in place; a new id runs only with a placement, `{ before: id }` or `{ after: id }` (it follows that step into whichever phase the save/DR order setting puts it), or `{ phase: "pre" | "calculate" }` to run at the end of that phase.
+
 ### Reaction Hooks
 
 | Hook | When | Notes |

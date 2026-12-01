@@ -34,3 +34,24 @@ describe("runDamageCalculation", () => {
     expect(seen).not.toContain("midi-qol.modifiers.complete");
   });
 });
+
+describe("placed steps", () => {
+  it("another module's step runs where it is placed, follows its anchor between phases, and leaves when removed", () => {
+    registerDamageCalculationStep("other.afterDR", () => {}, { after: "midi-qol.damageReduction" });
+    registerDamageCalculationStep("other.beforeComplete", () => {}, { before: "midi-qol.modifiers.complete" });
+    registerDamageCalculationStep("other.chained", () => {}, { after: "other.beforeComplete" });
+    registerDamageCalculationStep("other.preEnd", () => {}, { phase: "pre" });
+    registerDamageCalculationStep("other.unplaced", () => {});
+    const pre = damageCalculationOrder("pre", "DRSaveDr");
+    expect(pre.indexOf("other.afterDR")).toBe(pre.indexOf("midi-qol.damageReduction") + 1);
+    expect(pre.at(-1)).toBe("other.preEnd");
+    const calc = damageCalculationOrder("calculate", "SaveDrDR");
+    expect(calc.indexOf("other.afterDR")).toBe(calc.indexOf("midi-qol.damageReduction") + 1);
+    expect(calc.slice(-3)).toEqual(["other.beforeComplete", "other.chained", "midi-qol.modifiers.complete"]);
+    expect([...pre, ...calc]).not.toContain("other.unplaced");
+    registerDamageCalculationStep("other.afterDR", () => {});
+    expect(damageCalculationOrder("calculate", "SaveDrDR")).toContain("other.afterDR");
+    for (const id of ["other.afterDR", "other.beforeComplete", "other.chained", "other.preEnd", "other.unplaced"]) removeDamageCalculationStep(id);
+    expect(damageCalculationOrder("calculate", "SaveDrDR")).not.toContain("other.afterDR");
+  });
+});
