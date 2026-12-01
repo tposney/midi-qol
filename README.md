@@ -195,7 +195,7 @@ If you prefer to configure settings manually, here's the recommended full automa
 
 | Module | Description |
 |--------|-------------|
-| [**Covens Automation Toolkit (CAT)**](https://github.com/chrisk123999/covens-automation-toolkit) | **Strongly recommended.** midi's CAT integration needs CAT 0.1.8 or later. Midi's sample items that say *Automation requires Coven's Automation Toolkit (CAT)* (Search, Attack, Magic, …) only work with it; without it they still load, but that part of their automation does nothing. Shared automation framework used by CPR 2 and other automation packs. Its CatKit matches items to automations by identifier and updates them; midi registers its own sample items with CAT. See the [CAT wiki](https://github.com/chrisk123999/covens-automation-toolkit/wiki). |
+| [**Covens Automation Toolkit (CAT)**](https://github.com/chrisk123999/covens-automation-toolkit) | **Strongly recommended.** midi's CAT integration needs CAT 0.1.11 or later. Midi's sample items that say *Automation requires Coven's Automation Toolkit (CAT)* (Search, Attack, Magic, …) only work with it; without it they still load, but that part of their automation does nothing. Shared automation framework used by CPR 2 and other automation packs. Its CatKit matches items to automations by identifier and updates them; midi registers its own sample items with CAT. See the [CAT wiki](https://github.com/chrisk123999/covens-automation-toolkit/wiki). |
 | [**Cauldron of Plentiful Resources**](https://foundryvtt.com/packages/chris-premades) | Comprehensive collection of automated spells, class features, and monster abilities. Includes custom roll resolver for in-person games, fancy Eskiemoh animations, and quality-of-life UI extensions. Extends Midi-QOL's workflow API. Has its own [wiki](https://github.com/chrisk123999/chris-premades/wiki). |
 | [**Midi Item Showcase Community**](https://foundryvtt.com/packages/midi-item-showcase-community) | Community-contributed automations from the Posney's Foundry Automation Discord. Growing collection of user-submitted items, spells, and scripts. |
 | [**Gambit's Premades**](https://foundryvtt.com/packages/gambits-premades) | Curated library of automated spells, items, and feats. Handles difficult "3rd party reaction" items like Counterspell, Opportunity Attacks, and Silvery Barbs. Features custom AppV2 dialogs with animated countdown timers for reactions. |
@@ -1095,7 +1095,7 @@ EC and AR come from dnd5e's armor, shield and Dex values, so a magic armor's bon
 
 ## dnd5e 6.1 (midi-qol 14.7)
 
-- midi-qol 14.7 requires dnd5e 6.1 and DAE 14.6.10; worlds on dnd5e 6.0 stay on midi-qol 14.6.x. midi's CAT integration needs CAT 0.1.8.
+- midi-qol 14.7 requires dnd5e 6.1 and DAE 14.6.10; worlds on dnd5e 6.0 stay on midi-qol 14.6.x. midi's CAT integration needs CAT 0.1.11.
 - Ignoring or downgrading a target's immunity, resistance or vulnerability is a dnd5e rule on the attacker's effects. DAE's `system.traits.idi.value`, `idr` and `idv` are deprecated; DAE 14.6.10 migrates them. Ignoring immunity gives full damage to a target that is only immune (it was half).
 - The damage card has one resistance button per damage type; the *All Damage Resistance* button is gone.
 - Workflow token sets and target hooks give canvas Tokens in 14.7 (TokenDocuments after `MidiQOL.setTokenDocumentSets(true)`), always TokenDocuments from 14.8.0; `member.document` on a TokenDocument is removed in 14.9.0. `set.documents`, `set.tokens`, `set.uuids` and `set.count` read the same throughout.

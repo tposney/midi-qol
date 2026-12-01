@@ -283,18 +283,23 @@ async function empowered({document: item, workflow}) {
     if (!selection?.length || !await spend(workflow.actor, cost)) return;
     const rerolls = [];
     for (const key of selection) {
-        const [rollIndex, termIndex, resultIndex] = key.split('-').map(Number);
-        const term = workflow.damageRolls[rollIndex]?.terms[termIndex];
-        const result = term?.results[resultIndex];
-        if (!result) continue;
+        // CAT 0.1.10+ gives a path into the rolls (0.terms.1.results.2, deeper for nested rolls); earlier roll-term-result
+        const path = key.replace(/^(\d+)-(\d+)-(\d+)$/, '$1.terms.$2.results.$3');
+        const term = foundry.utils.getProperty(workflow.damageRolls, path.slice(0, path.lastIndexOf('.results.')));
+        const result = foundry.utils.getProperty(workflow.damageRolls, path);
+        if (!term?.faces || !result) continue;
         const roll = await new Roll('1d' + term.faces).evaluate();
-        rerolls.push({faces: term.faces, original: result.result, roll, rollIndex});
+        rerolls.push({faces: term.faces, original: result.result, roll, path});
         result.result = roll.total;
     }
     if (!rerolls.length) return;
-    for (const rollIndex of new Set(rerolls.map(reroll => reroll.rollIndex))) {
-        const damageRoll = workflow.damageRolls[rollIndex];
-        damageRoll._total = damageRoll._evaluateTotal();
+    // Every roll on a rerolled die's path caches its total, innermost first
+    for (const {path} of rerolls) {
+        const parts = path.split('.');
+        for (let length = parts.length; length > 0; length--) {
+            const roll = foundry.utils.getProperty(workflow.damageRolls, parts.slice(0, length).join('.'));
+            if (roll instanceof Roll) roll._total = roll._evaluateTotal();
+        }
     }
     const messageData = {
         speaker: ChatMessage.implementation.getSpeaker({actor: workflow.actor}),

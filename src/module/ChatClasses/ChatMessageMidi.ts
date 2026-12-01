@@ -148,6 +148,15 @@ export function setupChatMessageMidi() {
 export function defineChatMessageMidiClass(baseClass: ChatMessage.ImplementationClass) {
   return class ChatMessageMidi extends baseClass /*globalThis.dnd5e.documents.ChatMessage5e*/ {
 
+    /** dnd5e 6.1.2 follows `system.origin` for its roll messages only; midi's message types link to their card the same way. */
+    getOriginatingMessage(): ChatMessage.Implementation {
+      // @ts-expect-error no dnd5e-types
+      const originating: ChatMessage.Implementation = super.getOriginatingMessage();
+      if (originating !== this) return originating;
+      const origin = foundry.utils.getProperty(this, "system.origin");
+      return origin instanceof ChatMessage ? origin : this;
+    }
+
     /**
      * dnd5e's lookup, then a synthetic item rebuilt from the snapshot midi keeps on the card. Every
      * dnd5e caller (card context, button actions, effects tray) and `getAssociatedActivity` go through
