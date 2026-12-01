@@ -11,10 +11,12 @@ import { unTimedExecuteAsGM } from "../../GMAction.js";
 import { addTally, tallyValues, type TallyRecord } from "./limits.js";
 import { currentKept, keepRecord, keepStamp, limitKey, limitStamp, selectGroups, spendStoredLimit, withinLimit, type CombatPosition, type KeptRecord, type StoredLimit } from "./limits.js";
 import type { Entry, EntryAction, EntryHome, EntryWho, FoundEntry } from "./types.js";
+import { isEntry, isEntryAction } from "./types.js";
 import { loadedVocabularies, registerVocabulary } from "./vocabulary.js";
 import { editorSections, registerEditorSection, unregisterEditorSection } from "./editorSections.js";
 import { entriesOfDocument, registerEntryHome } from "../../apps/entryEditorState.js";
 import { engineWho } from "./names.js";
+import { migrateAction, migrateEntry } from "./legacyFormat.js";
 import { documentRulesInWords } from "./rulesSummary.js";
 import { registerTriggers, triggersFor } from "./triggerTypes.js";
 import { addEconomy, entryConditionExtras } from "./conditionData.js";
@@ -152,7 +154,7 @@ export interface ActionWords {
   /** One of the item's activities by its reference */
   activity(ref: unknown): string;
   /** A save or check: "a DC 15 Dexterity save" */
-  rollSpec(spec: unknown, check: boolean): string;
+  rollSpec(action: Record<string, unknown>, check: boolean): string;
   or(items: string[]): string;
   and(items: string[]): string;
   /** The entry runs at a use's events: what it does goes to the use's targets by default */
@@ -161,7 +163,10 @@ export interface ActionWords {
 /** An action in words; undefined leaves it to the action's label */
 export type ActionSentence = (action: Record<string, unknown>, words: ActionWords, context: { home: EntryHome, activities?: { id: string, name?: string }[] }) => string | undefined;
 
-const actions = new Registry<ActionHandler, { schema?: ActionSchema, label?: string, sentence?: ActionSentence }>();
+/** An action's data model: its own fields, which the entries form draws (lib/entries/actionModels.ts for midi's) */
+export type ActionModel = typeof foundry.abstract.DataModel<foundry.data.fields.DataSchema, null>;
+type ActionMeta = { schema?: ActionSchema, label?: string, sentence?: ActionSentence, model?: ActionModel, initial?: Record<string, unknown> };
+const actions = new Registry<ActionHandler, ActionMeta>();
 const CONTROL_KEYS = new Set(["if", "then", "else"]);
 
 export function registerEvent(id: string, definition: EventDefinition = {}): () => void {
@@ -203,8 +208,13 @@ export function eventRecord(id: string): EventRecord {
   return eventRecordOf(id, events.get(id)?.value);
 }
 
-export function registerAction(key: string, handler: ActionHandler, options: { priority?: number, schema?: ActionSchema, label?: string, sentence?: ActionSentence } = {}): () => void {
-  actions.set(key, handler, { priority: options.priority }, { schema: options.schema, label: options.label, sentence: options.sentence ?? actionSentences.get(key) });
+/**
+ * An action: its handler, and optionally its data model (`model`, the entries form's fields; `initial`, a new action's
+ * values), its words (`sentence`) and its label. Its stored form is `{ type: key, ...its fields }`.
+ */
+export function registerAction(key: string, handler: ActionHandler, options: { priority?: number, schema?: ActionSchema, label?: string, sentence?: ActionSentence, model?: ActionModel, initial?: Record<string, unknown> } = {}): () => void {
+  actions.set(key, handler, { priority: options.priority }, { schema: options.schema, label: options.label, sentence: options.sentence ?? actionSentences.get(key),
+    model: options.model, initial: options.initial });
   return () => { actions.delete(key); };
 }
 
@@ -223,6 +233,20 @@ export function setActionSchema(key: string, schema: ActionSchema, label?: strin
   if (!entry) return;
   entry.meta.schema = schema;
   if (label) entry.meta.label = label;
+}
+
+/** A model for an action already registered (midi's own: actionModels.ts) */
+export function setActionModel(key: string, model: ActionModel, initial?: Record<string, unknown>): void {
+  const entry = actions.get(key);
+  if (!entry) return;
+  entry.meta.model = model;
+  if (initial) entry.meta.initial = initial;
+}
+
+/** An action's model and a new action's values (its type set) */
+export function actionModel(key: string): { model?: ActionModel, initial: Record<string, unknown> } {
+  const meta = actions.get(key)?.meta;
+  return { model: meta?.model, initial: { type: key, ...foundry.utils.deepClone(meta?.initial ?? {}) } };
 }
 
 export function actionSchema(key: string): { schema?: ActionSchema, label: string } {
@@ -251,9 +275,8 @@ export function actionProblems(list: unknown): string[] {
   const problems: string[] = [];
   const check = (action: unknown, where: string) => {
     if (!action || typeof action !== "object" || Array.isArray(action)) { problems.push(`${where}: not an action`); return; }
-    const keys = Object.keys(action).filter(k => !CONTROL_KEYS.has(k) && !["label", "to", "by", "for"].includes(k));
-    if (!actions.entries().some(entry => !CONTROL_KEYS.has(entry.id) && entry.id in (action as object)))
-      problems.push(`${where}: no registered action among ${keys.join(", ") || "its keys"}`);
+    const type = (action as { type?: unknown }).type;
+    if (typeof type !== "string" || !actionKey(action as EntryAction)) problems.push(`${where}: ${typeof type === "string" ? `no registered action "${type}"` : "no type"}`);
     for (const branch of ["then", "else"] as const) {
       const nested = (action as Record<string, unknown>)[branch];
       if (nested !== undefined) {
@@ -268,16 +291,18 @@ export function actionProblems(list: unknown): string[] {
 
 /** The handler an action names: of its keys that are registered actions, the highest priority (save before damage) */
 function actionKey(action: EntryAction): string | undefined {
-  return actions.entries().find(entry => !CONTROL_KEYS.has(entry.id) && entry.id in action)?.id;
+  return typeof action?.type === "string" && actions.get(action.type) && !CONTROL_KEYS.has(action.type) ? action.type : undefined;
 }
 
 /* Homes */
 
 export function entriesOf(source: unknown): Entry[] {
-  return Array.isArray(source) ? source.filter((entry): entry is Entry => !!entry && typeof entry === "object" && typeof entry.id === "string" && Array.isArray(entry.do)) : [];
+  if (!Array.isArray(source)) return [];
+  const keys = registeredActionKeys();
+  return source.map(entry => migrateEntry(entry, keys)).filter(isEntry);
 }
 
-const defaultWho = (home: EntryHome): EntryWho => home === "effect" ? "bearer" : "this";
+const defaultWho = (home: EntryHome): EntryWho => home === "effect" ? { is: "bearer" } : { is: "this" };
 
 /** A list of whos (an `action` entry: the bearer or someone near) is collected as its home's default; its taker is checked against the list */
 function found(entry: Entry, home: EntryHome, document: FoundEntry["document"], actor: Actor.Implementation | undefined): FoundEntry {
@@ -462,7 +487,7 @@ export function actorEffectEntries(actor: Actor.Implementation, eventId: string)
  * other (attacked, damaging, a roll, a turn): Lucky's disadvantage, a reaction item's offer
  */
 export function itemEntryIsOwners(f: FoundEntry, eventId: string): boolean {
-  return f.who === "owner" || (f.home === "item" && f.entry.who === undefined && !eventId.startsWith("use."));
+  return f.who.is === "owner" || (f.home === "item" && f.entry.who === undefined && !eventId.startsWith("use."));
 }
 
 /** By who: the use's own entries (this), the actor's items (owner), its applied effects (bearer) */
@@ -470,9 +495,9 @@ function collectByWho(context: EventContext, eventId: string): FoundEntry[] {
   const { actor } = context;
   const list: FoundEntry[] = [];
   const own = context.activity?.item ?? context.item;
-  if (own) list.push(...itemEntries(own, actor).filter(f => f.who === "this" && !itemEntryIsOwners(f, eventId) && (f.home !== "activity" || f.document === context.activity)));
+  if (own) list.push(...itemEntries(own, actor).filter(f => f.who.is === "this" && !itemEntryIsOwners(f, eventId) && (f.home !== "activity" || f.document === context.activity)));
   for (const item of actor.items) if (itemInUse(item)) list.push(...itemEntries(item, actor).filter(f => itemEntryIsOwners(f, eventId)));
-  for (const effect of actor.appliedEffects) list.push(...effectEntries(effect, actor).filter(f => f.who === "bearer"));
+  for (const effect of actor.appliedEffects) list.push(...effectEntries(effect, actor).filter(f => f.who.is === "bearer"));
   list.push(...standInObjectEntries(context));
   return list.filter(f => listens(f.entry, eventId));
 }
@@ -483,7 +508,7 @@ function standInObjectEntries(context: EventContext): FoundEntry[] {
   const uuid = token ? foundry.utils.getProperty(token, `flags.${MODULE_ID}.standInFor`) : undefined;
   const object = typeof uuid === "string" ? fromUuidSync(uuid, { strict: false }) : undefined;
   if (!(object instanceof foundry.abstract.Document)) return [];
-  return entriesOfDocument(object as never).map(entry => ({ entry, home: "object" as const, document: object, who: "owner" as const, actor: context.actor }));
+  return entriesOfDocument(object as never).map(entry => ({ entry, home: "object" as const, document: object, who: { is: "owner" as const }, actor: context.actor }));
 }
 
 /* Near: entries with `who: { within, of, filter }` on the creatures around the one the event is about */
@@ -498,8 +523,8 @@ function nearEntriesOf(actor: Actor.Implementation): FoundEntry[] {
   let list = nearHolders.byActor.get(actor);
   if (!list) {
     list = [];
-    for (const item of actor.items) if (itemInUse(item)) list.push(...itemEntries(item, actor).filter(f => typeof f.who === "object"));
-    for (const effect of actor.appliedEffects) list.push(...effectEntries(effect, actor).filter(f => typeof f.who === "object"));
+    for (const item of actor.items) if (itemInUse(item)) list.push(...itemEntries(item, actor).filter(f => f.who.is === "near"));
+    for (const effect of actor.appliedEffects) list.push(...effectEntries(effect, actor).filter(f => f.who.is === "near"));
     nearHolders.byActor.set(actor, list);
   }
   return list;
@@ -526,7 +551,8 @@ function nearEntries(context: EventContext, eventId: string): FoundEntry[] {
     if (!holder) continue;
     for (const f of nearEntriesOf(holder)) {
       if (!listens(f.entry, eventId)) continue;
-      const who = f.who as Exclude<EntryWho, string>;
+      const who = f.who;
+      if (who.is !== "near") continue;
       let from: TokenDocument.Implementation | undefined = holderToken;
       if (who.of === "origin") {
         const origin = f.document instanceof ActiveEffect ? originActor(f.document) : undefined;
@@ -568,7 +594,7 @@ export function actorToggleEntries(actor: Actor.Implementation): FoundEntry[] {
 
 /** An entry runs if its `who` filter (a near entry's) and its `if` hold */
 export async function entryHolds(f: FoundEntry, conditionData: Record<string, unknown>): Promise<boolean> {
-  const filter = typeof f.who === "object" ? f.who.filter : undefined;
+  const filter = f.who.is === "near" ? f.who.filter : undefined;
   return await holds(filter, conditionData) && await holds(f.entry.if, conditionData);
 }
 
@@ -606,7 +632,7 @@ function collectForOrigin(context: EventContext, eventId: string): FoundEntry[] 
     if (!bearer) continue;
     for (const effect of bearer.appliedEffects) {
       if (originActor(effect) !== context.actor) continue;
-      list.push(...effectEntries(effect, bearer).filter(f => f.who === "bearer" && listens(f.entry, eventId)));
+      list.push(...effectEntries(effect, bearer).filter(f => f.who.is === "bearer" && listens(f.entry, eventId)));
     }
   }
   return list;
@@ -892,7 +918,8 @@ export function entryChecks(): readonly EntryCheck[] { return checks; }
 
 /** Run a list of actions for an entry (a table row's, an action's then/else): the keys that ran are added to `ran` */
 export async function runActions(list: readonly EntryAction[], run: Omit<ActionRun, "action">, ran: string[]): Promise<void> {
-  for (const action of list) {
+  // Table rows and drawn results are stored apart from entries
+  for (const action of list.map(a => migrateAction(a, registeredActionKeys())).filter(isEntryAction)) {
     // An entry at several events: an action with `on` runs at that one only
     if (typeof action.on === "string" && action.on !== run.eventId) continue;
     // At a use's event (no one target), an action for the targets with a condition is run for each target its
@@ -921,7 +948,7 @@ async function runAction(action: EntryAction, run: Omit<ActionRun, "action">, ra
   const key = actionKey(action);
   const handler = key ? actions.get(key)?.value : undefined;
   if (!key || !handler) {
-    console.warn(`midi-qol | entry ${run.found.entry.id}: no action ${Object.keys(action).join(", ")}`);
+    console.warn(`midi-qol | entry ${run.found.entry.id}: no action ${String(action.type)}`);
     return;
   }
   let result: ActionResult;

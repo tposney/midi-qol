@@ -47,7 +47,7 @@ export function invisibilityDenied(workflow: Workflow | undefined, actor: Actor.
 
 async function coverAction(run: ActionRun) {
   const workflow = run.context.workflow;
-  const spec = run.action.cover;
+  const spec = run.action.level;
   if (!workflow) return;
   const found = coversOf(workflow);
   if (typeof spec === "string" && LEVELS.includes(spec as CoverLevel)) {
@@ -59,13 +59,13 @@ async function coverAction(run: ActionRun) {
     found.byTarget.set(target.uuid, maxCover(found.byTarget.get(target.uuid) ?? "none", spec as CoverLevel));
     return;
   }
-  const ignore = spec && typeof spec === "object" ? (spec as { ignore?: unknown }).ignore : undefined;
+  const ignore = run.action.ignore;
   for (const level of [ignore ?? []].flat()) if (LEVELS.includes(level as CoverLevel)) found.ignore.add(level as CoverLevel);
 }
 
 async function perceptionAction(run: ActionRun) {
   const workflow = run.context.workflow;
-  const spec = run.action.perception as { invisible?: boolean } | undefined;
+  const spec = typeof run.action.invisible === "boolean" ? { invisible: run.action.invisible } : undefined;
   // The creature the answer is about: the target at a target's event, else the use's user
   const actor = run.context.target?.actor ?? run.context.actor;
   if (!workflow || !spec || typeof spec !== "object" || !actor?.uuid) return;

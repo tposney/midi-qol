@@ -88,7 +88,8 @@ function entryCanMatter(entry: { do?: unknown[] }, event: Record<string, unknown
   if (!actions.length) return undefined;
   let sum = 0;
   for (const action of actions) {
-    const bonus = (action as { bonus?: { kind?: string, formula?: unknown } }).bonus;
+    const bonus = action as { type?: string, kind?: string, formula?: unknown };
+    if (bonus.type !== "bonus") return undefined;
     if (bonus?.kind !== "add" || !Number.isNumeric(bonus.formula)) return undefined;
     sum += Number(bonus.formula);
   }

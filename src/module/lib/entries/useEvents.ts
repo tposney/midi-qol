@@ -1,3 +1,4 @@
+import { bonusEffectOf } from "./actionFields.js";
 import { isCasting } from "../useCause.js";
 import { register } from "../../api/services.js";
 import { unTimedExecuteAsGM } from "../../GMAction.js";
@@ -228,7 +229,7 @@ function rollKinds(value: unknown): readonly RollKind[] | undefined {
 }
 
 function modifierOf(run: ActionRun): RollModifier | undefined {
-  const effect = run.action.modifier as RollModifierEffect;
+  const effect = run.action.mode as RollModifierEffect;
   if (!MODIFIER_EFFECTS.has(effect)) {
     console.warn(`midi-qol | entry ${run.found.entry.id}: unknown modifier ${String(effect)}`);
     return undefined;
@@ -241,14 +242,14 @@ function modifierOf(run: ActionRun): RollModifier | undefined {
 const activityModifiers = new Map<string, { actorUuid: string, rolls?: readonly RollKind[], modifier: RollModifier }[]>();
 
 export async function withActivityModifiers<T>(run: ActionRun, activityUuid: string, actorUuids: string[], use: () => Promise<T>): Promise<T> {
-  const modifier = run.action.rollModifier ? modifierOf({ ...run, action: { ...run.action, modifier: run.action.rollModifier } }) : undefined;
+  const modifier = run.action.rollModifier ? modifierOf({ ...run, action: { ...run.action, mode: run.action.rollModifier } }) : undefined;
   if (!modifier || !activityUuid) return use();
   const rolls = rollKinds(run.action.rolls);
   activityModifiers.set(activityUuid, actorUuids.map(actorUuid => ({ actorUuid, rolls, modifier })));
   try { return await use(); } finally { activityModifiers.delete(activityUuid); }
 }
 
-/** `{ modifier, rolls?, for? }` at a use or target event: on the rolls of the use it names (default: the entry's actor) */
+/** `{ type: "modifier", mode, rolls?, for? }` at a use or target event: on the rolls of the use it names (default: the entry's actor) */
 async function modifierAction(run: ActionRun) {
   const workflow = run.context.workflow;
   if (!workflow || !isUseEvent(run.eventId)) return;
@@ -285,16 +286,16 @@ async function damageNow(run: ActionRun, formula: string, actor: Actor.Implement
   if (!token) return;
   const amount = Math.max(0, Math.floor(await rolled(formula, run.conditionData)));
   if (!amount) return;
-  const type = String(chosenOr(run, run.action.type) || "none");
+  const type = String(chosenOr(run, run.action.damageType) || "none");
   await applyTokenDamage([{ type, value: amount, properties: new Set<string>() }], amount, new Set([token]), undefined, new Set(),
     { forceApply: true, label: "defaultDamage", existingDamage: [], superSavers: new Set(), semiSuperSavers: new Set() });
 }
 
-/** `{ damage | heal: formula, type?, to? }` at a use event: damage the use deals (its damage step), to the target or every target hit */
+/** `{ type: "damage" | "heal", formula, damageType? | healingType?, to? }` at a use event: damage the use deals (its damage step), to the target or every target hit */
 export async function useDamageAction(run: ActionRun, healing: boolean) {
   const workflow = run.context.workflow;
   if (!workflow) return;
-  const formula = healing ? run.action.heal : run.action.damage;
+  const formula = run.action.formula;
   if (typeof formula !== "string") return;
   if (healing && run.context.target && AFTER_DAMAGE.has(run.eventId)) return healNow(run, formula);
   // Healing the entry's bearer itself (Blessed Healer): at once, not part of the use's damage
@@ -324,18 +325,19 @@ export async function useDamageAction(run: ActionRun, healing: boolean) {
     }
     return;
   }
-  const picked = chosenOr(run, run.action.type);
+  const picked = chosenOr(run, healing ? run.action.healingType : run.action.damageType);
   const type = typeof picked === "string" && picked ? picked : healing ? "healing" : undefined;
   // `critical: false`: never critical (default: as the use's damage roll); healing never is
   contributionsOf(workflow).damage.push({ role: "midi-qol.entries", formula, damageType: type, label: labelOf(run), targets: targetUuids,
     ...(run.action.critical === false || healing ? { critical: false as const } : {}) });
 }
 
-/** `{ damageChange: { stage, amount?, multiplier?, types? }, for? }`: a change to the damage a target takes (the event's target, else every target) */
+/** `{ type: "damageChange", stage, amount?, multiplier?, damageTypes?, for? }`: a change to the damage a target takes (the event's target, else every target) */
 async function damageChangeAction(run: ActionRun) {
   const workflow = run.context.workflow;
-  const spec = run.action.damageChange as { stage?: DamageStage, amount?: number | string, multiplier?: number | string, types?: string[] } | undefined;
-  if (!workflow || !spec || typeof spec !== "object") return;
+  const action = run.action as { stage?: DamageStage, amount?: number | string, multiplier?: number | string, damageTypes?: string[] };
+  const spec = { stage: action.stage, amount: action.amount, multiplier: action.multiplier, types: action.damageTypes };
+  if (!workflow) return;
   const stage = spec.stage ?? "complete";
   if (!DAMAGE_STAGES.includes(stage)) {
     console.warn(`midi-qol | entry ${run.found.entry.id}: unknown damage stage ${stage}`);
@@ -392,8 +394,8 @@ function targetRollData(conditionData: Record<string, unknown>, targetUuid: stri
  */
 async function bonusAction(run: ActionRun) {
   const workflow = run.context.workflow;
-  const effect = run.action.bonus as BonusEffect | undefined;
-  if (!workflow || !isUseEvent(run.eventId) || !effect || typeof effect !== "object") return;
+  const effect = bonusEffectOf(run.action);
+  if (!workflow || !isUseEvent(run.eventId) || !effect) return;
   const rolls = rollKinds(run.action.rolls);
   // An AC bonus at a target event: this attack's AC for the target (the reaction site adds it)
   if (rolls?.includes("ac" as RollKind)) {
@@ -447,8 +449,8 @@ function chooseRolls(eventId: string, action: EntryAction, workflow: Workflow | 
 }
 
 const chooseEffect = (action: EntryAction): Extract<BonusEffect, { kind: "reroll" }> | undefined => {
-  const effect = action.bonus as BonusEffect | undefined;
-  return effect && typeof effect === "object" && effect.kind === "reroll" && effect.dice === "choose" ? effect : undefined;
+  const effect = bonusEffectOf(action);
+  return effect && effect.kind === "reroll" && effect.dice === "choose" ? effect : undefined;
 };
 
 /**
@@ -506,7 +508,7 @@ const chosenDiceControl: PromptControlContributor = {
 async function abortAction(run: ActionRun) {
   const workflow = run.context.workflow;
   if (!workflow || !isUseEvent(run.eventId)) return;
-  const reason = typeof run.action.abort === "string" ? run.action.abort : labelOf(run);
+  const reason = typeof run.action.reason === "string" ? run.action.reason : labelOf(run);
   ui.notifications?.warn(`${workflow.activity?.name ?? workflow.item?.name}: ${reason}`);
   workflow.aborted = true;
 }
@@ -545,7 +547,7 @@ async function entryRollModifiers(query: RollQuery): Promise<RollModifier[]> {
   const context: EventContext = { actor: query.actor, workflow: query.workflow, activity: query.activity, item: query.item, event: { kind: query.kind, ability: query.ability, skill: query.skill, tool: query.tool, use: query.workflow } };
   for (const f of collectEntries("roll.preRoll", context)) {
     if ((f.entry.offer ?? "always") !== "always") continue;
-    const actions = f.entry.do.filter(action => "modifier" in action);
+    const actions = f.entry.do.filter(action => action.type === "modifier");
     if (!actions.length || !limitAllows(f, context)) continue;
     const conditionData = conditionDataFor(f, context);
     if (!await entryHolds(f, conditionData)) continue;

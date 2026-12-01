@@ -71,7 +71,7 @@ describe("activity cards", () => {
     const save = { _id: "a1", type: "save", name: "Burn", range: { value: "60" }, effects: [{ _id: "e" }],
       save: { ability: ["dex"], dc: { calculation: "spellcasting" } }, damage: { onSave: "half", parts: [{ number: 3, denomination: 6, types: ["fire"] }] },
       midiProperties: { automationOnly: true },
-      midiEntries: [{ id: "activity-saveFailed", on: "use.target.saveFailed", do: [{ damage: "1" }] }, { id: "other", on: "use.end", do: [] }] };
+      midiEntries: [{ id: "activity-saveFailed", on: "use.target.saveFailed", do: [{ type: "damage", formula: "1" }] }, { id: "other", on: "use.end", do: [] }] };
     const attack = convertActivity(save, "attack", { spell: true }) as any;
     expect(attack._id).toBe("a1");
     expect(attack.type).toBe("attack");
@@ -123,7 +123,7 @@ describe("activity cards", () => {
     expect(mainBranch("attack")).toBe("hit");
     const effect = newEffectData({ _id: "prone", name: "Prone", statuses: ["prone"], duration: { value: 1, units: "minutes" }, repeatSave: true, branch: "saveFailed" }) as any;
     expect(effect).toMatchObject({ _id: "prone", transfer: false, statuses: ["prone"], duration: { value: 1, units: "minutes" } });
-    expect(effect.flags["midi-qol"].entries[0]).toMatchObject({ on: "turnEnd", do: [{ save: "applying", then: [{ end: true }] }] });
+    expect(effect.flags["midi-qol"].entries[0]).toMatchObject({ on: "turnEnd", do: [{ type: "save", applying: true, then: [{ type: "end" }] }] });
   });
 
   it("area rules: grouped (an activity's triggers; an effect while inside) and written back unchanged", () => {

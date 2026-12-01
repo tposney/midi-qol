@@ -12,7 +12,7 @@ export type TableRowData = { range?: number[], label?: string, do?: EntryAction[
 
 /** A table action's rows (its inline rows; none for a world table) */
 export function rowsOf(action: unknown): TableRowData[] | undefined {
-  const rows = getByPath(action, "table.rows");
+  const rows = (action as { type?: string } | undefined)?.type === "table" ? getByPath(action, "rows") : undefined;
   return Array.isArray(rows) ? rows as TableRowData[] : undefined;
 }
 
@@ -120,8 +120,10 @@ export function setByPath(target: Record<string, unknown>, path: string, value: 
 }
 
 /** A listed value's words: the field's own (Entries.Option.<path>.<value>), else shared (Entries.Option.<value>), else the value */
-export function optionLabel(path: string, value: string): string {
-  for (const key of [`midi-qol.Entries.Option.${path}.${value}`, `midi-qol.Entries.Option.${value}`]) if (game.i18n?.has(key)) return i18n(key);
+/** A field's option in words: `midi-qol.Entries.Option.<action>.<field>.<value>`, else shared by field name, else by value */
+export function optionLabel(path: string, value: string, action?: string): string {
+  const keys = [...(action ? [`midi-qol.Entries.Option.${action}.${path}.${value}`] : []), `midi-qol.Entries.Option.${path}.${value}`, `midi-qol.Entries.Option.${value}`];
+  for (const key of keys) if (game.i18n?.has(key)) return i18n(key);
   return ["by", "to", "for"].includes(path) && knownCreature(value) ? creatureSentence(value) : value;
 }
 

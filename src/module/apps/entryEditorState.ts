@@ -1,6 +1,8 @@
+import { migrateEntry } from "../lib/entries/legacyFormat.js";
 import { i18n, MODULE_ID, specialDurationChoices } from "../../midi-qol.js";
-import type { ActionField } from "../lib/entries/engine.js";
+import { registeredActionKeys, type ActionField } from "../lib/entries/engine.js";
 import type { Entry, EntryHome } from "../lib/entries/types.js";
+import { isEntry } from "../lib/entries/types.js";
 import type { OverlaySummary } from "../lib/entries/overlays.js";
 import type { OverlayMarks } from "../lib/entries/overlayMerge.js";
 import type { OnUseRow, CardEdits } from "../lib/entries/activityCard.js";
@@ -154,7 +156,7 @@ export function entryHomeOf(document: unknown): EntryHomeProvider | undefined {
 export function entriesOfDocument(document: EntryDocument): Entry[] {
   const provider = entryHomeOf(document);
   const list = provider ? foundry.utils.getProperty(document, provider.path) : isActivity(document) ? document.midiEntries : document.getFlag?.(MODULE_ID, "entries");
-  return Array.isArray(list) ? foundry.utils.deepClone(list) as Entry[] : [];
+  return Array.isArray(list) ? foundry.utils.deepClone(list).map(entry => migrateEntry(entry, registeredActionKeys())).filter(isEntry) : [];
 }
 
 /**

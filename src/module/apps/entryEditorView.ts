@@ -109,7 +109,7 @@ export function sentences(ed: EditorState) {
         const entry = entryForSave(draft);
         const sentence = entrySentence(entry, { home: subject(ed, h), activities });
         const on = [entry.on ?? []].flat();
-        const who = typeof entry.who === "string" ? entry.who : undefined;
+        const who = entry.who && !Array.isArray(entry.who) && entry.who.is !== "near" ? entry.who.is : undefined;
         return {
           index, home: at, id: entry.id, number: index + 1, problems: draft.problems, options: sentence.options,
           expanded: ed.expanded && ed.at === at && ed.selected === index,
@@ -414,8 +414,8 @@ export function behaviourContext(ed: EditorState, homes: ReturnType<typeof sente
       ...(root ? addKindDefs(root) : []).map(def => ({ action: "addWhat", kind: `x:${def.id}`, label: i18n(def.label), hint: def.hint ? i18n(def.hint) : "" })),
       ...recipeChoices("step")],
     reactions: [{ action: "addWhat", kind: "reaction", label: say("Add.reaction"), hint: say("Add.reactionHint") }, ...recipeChoices("reaction")],
-    triggers: [...recipeChoices("trigger", "option"), blank("triggers", { on: "hit", who: "self" })],
-    bonuses: [...recipeChoices("bonus"), blank("bonuses", { on: "roll.preResult", who: "self", offer: "ask", do: [{ bonus: { kind: "add", formula: "1d4" }, rolls: ["attack"] }] })],
+    triggers: [...recipeChoices("trigger", "option"), blank("triggers", { on: "hit", who: { is: "self" } })],
+    bonuses: [...recipeChoices("bonus"), blank("bonuses", { on: "roll.preResult", who: { is: "self" }, offer: "ask", do: [{ type: "bonus", kind: "add", formula: "1d4", rolls: ["attack"] }] })],
     effects: [kind("self")]
   };
   const adds = !working || itemAt < 0 ? [] : Object.entries(menus).map(([id, choices]) => ({ id, label: say(`Add.${id}`), open: ed.sectionMenu === id, choices,

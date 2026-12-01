@@ -53,9 +53,11 @@ import { setupMovementActions, setupMovementEnforcement } from "./module/service
 import { TurnHudConfig as PlayerSettingsView } from "./module/apps/TurnHudConfig.js";
 import { registerCardWaits } from "./module/lib/cardWaits.js";
 import { registerMidiActionSchemas } from "./module/lib/entries/actionSchemas.js";
+import { registerMidiActionModels } from "./module/lib/entries/actionModels.js";
 import { EntryEditor, registerEntryEditorControls } from "./module/apps/EntryEditor.js";
 import { VisualsEditor, registerVisualsEditorControls } from "./module/apps/VisualsEditor.js";
 import { registerItemAutomationSection } from "./module/apps/itemAutomationSection.js";
+import { registerEntriesPart } from "./module/apps/entriesPart.js";
 import { registerRollDialogBonuses } from "./module/lib/rollDialogBonuses.js";
 import { defineSettingNeedsService } from "./module/services/settingNeeds/service.js";
 import { defineEntryEditorServices, registerMidiEditorContributors } from "./module/lib/entries/editorServices.js";
@@ -693,6 +695,7 @@ Hooks.once('init', async function () {
   registerEntryEditorControls();
   registerVisualsEditorControls();
   registerItemAutomationSection();
+  registerEntriesPart();
   registerCardWaits();
   registerUseChanges();
   registerMacroAction();
@@ -709,6 +712,7 @@ Hooks.once('init', async function () {
   registerMidiAutomationReaders();
   // After every action is registered
   registerMidiActionSchemas();
+  registerMidiActionModels();
   setupLedgerEvents();
   defineRangeService();
   defineBonusPromptService(() => "midi-qol.phased");

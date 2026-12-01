@@ -16,11 +16,11 @@ import { actorsFor, withActivityModifiers } from "./useEvents.js";
 
 /*
  * Actions that run an activity, and the `action` event.
- * - `save: "activity:<id>"` / `check: "activity:<id>"` (and `use` outside a use's events): the activity (of the entry's item; an effect's: the item that
+ * - `{ type: "save" | "check", activity: "<id>" }` (and `use` outside a use's events): the activity (of the entry's item; an effect's: the item that
  *   applied it) used against the subject: the event's target, else the use's hit targets (else its targets), else
  *   the effect's bearer. Nothing is consumed. `then` if every subject saved, `else` if any failed (Petrifying Bite's
  *   second save, Menacing Attack's frightened save).
- * - `save` / `check` `{ ability, skill?, dc }` at an `action` event: rolled by the creature taking the action
+ * - `save` / `check` with `ability`, `skill?`, `dc` at an `action` event: rolled by the creature taking the action
  *   (directRoll), on its owner's client.
  * - `action`: an action a creature can take (Ensnaring Strike's "free", Web's "break"): the effect's `action` entries
  *   are listed on a card at the bearer's turn start; taking one (the card's button, or MidiQOL.entries.takeAction)
@@ -28,10 +28,9 @@ import { actorsFor, withActivityModifiers } from "./useEvents.js";
  *   the bearer, or a near spec (`{ within: "reach", of: "bearer" }`), or a list of both.
  */
 
-export const ACTIVITY_REF = "activity:";
-
-export function isActivityRef(value: unknown): value is string {
-  return typeof value === "string" && value.startsWith(ACTIVITY_REF);
+/** An action naming an activity (`activity`: its id, identifier or name, or "this") */
+export function isActivityRef(action: Record<string, unknown>): boolean {
+  return typeof action.activity === "string" && !!action.activity;
 }
 
 /** The item an entry's activity refs are on: an effect's applying item, else the entry's own */
@@ -60,7 +59,7 @@ function originActorOf(effect: ActiveEffect.Implementation): Actor.Implementatio
  * Ooze Cube's entry using its Engulf's save)
  */
 export function entryActivity(f: FoundEntry, ref: string, itemIdentifier?: unknown): Activity | undefined {
-  const id = ref.startsWith(ACTIVITY_REF) ? ref.slice(ACTIVITY_REF.length) : ref;
+  const id = ref;
   let item = entryItem(f);
   if (typeof itemIdentifier === "string" && itemIdentifier) item = item?.actor?.items.find(i => (i.system as { identifier?: string }).identifier === itemIdentifier);
   // @ts-expect-error no dnd5e-types
@@ -89,11 +88,11 @@ function subjectsOf(run: ActionRun): TokenDocument.Implementation[] {
 }
 
 /**
- * `{ save | check | use: "activity:<id>" }`: the activity used against the subjects, nothing consumed (`use` at an
+ * `{ type: "save" | "check" | "use", activity: "<id>" }`: the activity used against the subjects, nothing consumed (`use` at an
  * event that isn't the use's: a swallowed creature's damage at its swallower's turn)
  */
 export async function activityRollAction(run: ActionRun, kind: "save" | "check" | "use"): Promise<{ success?: boolean } | void> {
-  const ref = run.action[kind] as string;
+  const ref = String(run.action.activity);
   const activity = entryActivity(run.found, ref, run.action.item);
   if (!activity) {
     console.warn(`midi-qol | entry ${run.found.entry.id}: no activity ${ref}`);
@@ -133,6 +132,12 @@ export function dcOf(value: unknown, conditionData: Record<string, unknown>): nu
 }
 
 interface DirectSpec { ability?: string | string[], skill?: string | string[], dc?: unknown }
+
+/** An action's own save or check: its ability or skill and DC */
+function directSpec(action: Record<string, unknown>): DirectSpec | undefined {
+  if (action.ability === undefined && action.skill === undefined) return undefined;
+  return { ability: action.ability as DirectSpec["ability"], skill: action.skill as DirectSpec["skill"], dc: action.dc };
+}
 
 /** A save or check the actor rolls here, against a DC (an action's check, rolled by the creature taking it) */
 export async function directRoll(actor: Actor.Implementation, kind: "save" | "check", spec: DirectSpec, conditionData: Record<string, unknown>): Promise<boolean | undefined> {
@@ -204,48 +209,48 @@ export async function rollBy(actor: Actor.Implementation, kind: "save" | "check"
 
 /** `save` / `check` with `by`: rolled by that creature (rollBy) */
 export async function byRollAction(run: ActionRun, kind: "save" | "check"): Promise<{ success?: boolean } | void> {
-  const spec = run.action[kind];
+  const spec = directSpec(run.action);
   const roller = rollerOf(run);
-  if (!spec || typeof spec !== "object" || !roller) return;
+  if (!spec || !roller) return;
   const label = `${roller.name}: ${typeof run.action.label === "string" ? run.action.label : (run.found.document as { name?: string }).name ?? run.found.entry.id}`;
-  const success = await rollBy(roller, kind, spec as DirectSpec, run.conditionData, label);
+  const success = await rollBy(roller, kind, spec, run.conditionData, label);
   return success === undefined ? undefined : { success };
 }
 
 /**
- * `save` / `check` with `{ ability, skill?, dc }` and a `to` at a use's event: those creatures roll (the use's target
+ * `save` / `check` with `ability`, `skill?`, `dc` and a `to` at a use's event: those creatures roll (the use's target
  * against the user's DC), failing if any of them fails. Without `to` the entry's bearer rolls, as on its turn.
  */
 export async function toRollAction(run: ActionRun, kind: "save" | "check"): Promise<{ success?: boolean } | void> {
-  const spec = run.action[kind];
-  if (!spec || typeof spec !== "object" || typeof run.action.to !== "string") return;
+  const spec = directSpec(run.action);
+  if (!spec || typeof run.action.to !== "string") return;
   const label = typeof run.action.label === "string" ? run.action.label : (run.found.document as { name?: string }).name ?? run.found.entry.id;
   const results: (boolean | undefined)[] = [];
-  for (const actor of actorsFor(run.action.to, run, "target")) results.push(await rollBy(actor, kind, spec as DirectSpec, run.conditionData, `${actor.name}: ${label}`));
+  for (const actor of actorsFor(run.action.to, run, "target")) results.push(await rollBy(actor, kind, spec, run.conditionData, `${actor.name}: ${label}`));
   const rolled = results.filter(r => r !== undefined);
   return rolled.length ? { success: rolled.every(Boolean) } : undefined;
 }
 
-/** `save` / `check` with `{ ability, skill?, dc }` at an action: the taker rolls */
+/** `save` / `check` with `ability`, `skill?`, `dc` at an action: the taker rolls */
 export async function actionRollAction(run: ActionRun, kind: "save" | "check"): Promise<{ success?: boolean } | void> {
-  const spec = run.action[kind];
-  if (!spec || typeof spec !== "object") return;
+  const spec = directSpec(run.action);
+  if (!spec) return;
   const given = (run.context.event as { outcome?: boolean } | undefined)?.outcome;
-  const success = given ?? await directRoll(run.context.actor, kind, spec as DirectSpec, run.conditionData);
+  const success = given ?? await directRoll(run.context.actor, kind, spec, run.conditionData);
   return success === undefined ? undefined : { success };
 }
 
 /* The action event */
 
-const whoList = (f: FoundEntry) => [f.entry.who ?? "bearer"].flat() as unknown[];
+const whoList = (f: FoundEntry) => [f.entry.who ?? { is: "bearer" as const }].flat();
 
 /** Whether `taker` may take the bearer's action entry: the bearer itself, or someone its near spec reaches */
 function mayTake(f: FoundEntry, taker: Actor.Implementation): boolean {
   const bearer = f.actor;
   for (const who of whoList(f)) {
-    if (who === "bearer" && taker === bearer) return true;
-    if (who && typeof who === "object" && "within" in who) {
-      const spec = who as { within: number | "reach", of?: string };
+    if (who.is === "bearer" && taker === bearer) return true;
+    if (who.is === "near") {
+      const spec = who;
       // Measured from the bearer, or from the creature whose use applied the effect (pulling a creature out of a Gelatinous Cube)
       const origin = spec.of === "origin" && f.document instanceof ActiveEffect ? originActorOf(f.document) : undefined;
       const from = tokenFor(origin ?? bearer);

@@ -64,7 +64,7 @@ export function bonusActionHint(item: Item.Implementation | null | undefined, ac
   for (const feature of actor.items) {
     if ((feature.type as string) !== "feat") continue;
     for (const f of itemCastingEntries(feature, actor)) {
-      if (!f.entry.do?.some(action => (action.change as { activation?: string } | undefined)?.activation === "bonus") || !costAllows(f)) continue;
+      if (!f.entry.do?.some(action => action.type === "change" && action.activation === "bonus") || !costAllows(f)) continue;
       const cost = poolCost(f);
       return cost ? i18n("midi-qol.Entries.Casting.BonusHint").replace("{name}", feature.name ?? "").replace("{n}", String(cost.amount)).replace("{label}", cost.label)
         : i18n("midi-qol.Entries.Casting.BonusHintFree").replace("{name}", feature.name ?? "");

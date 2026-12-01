@@ -52,7 +52,7 @@ async function pickOffset(region: V14RegionDocument, within: number): Promise<{ 
 }
 
 async function moveAreaAction(run: ActionRun): Promise<void> {
-  const spec = (run.action.moveArea ?? {}) as MoveAreaSpec;
+  const spec = run.action as MoveAreaSpec;
   const document = run.found.document as { item?: Item.Implementation, parent?: unknown };
   const item = run.context.item ?? (document instanceof Item ? document : document.item ?? (document.parent instanceof Item ? document.parent : undefined));
   if (!item) return;

@@ -24,7 +24,7 @@ import { collectEntries, registerAction, registerEvent, runEvent, type ActionRun
  *   free space next to it (services/interactions/carried.ts), at once and through anything.
  * - `{ move: { place: "outside" }, to? }`: the creatures partly in the use's area (not fully contained: some of their
  *   spaces in it), or `to`, put on the nearest unoccupied space wholly outside it (Protective Field).
- * - `{ opportunityAttack: true }`: the bearer is offered its melee attacks against event.creature as its reaction.
+ * - `{ type: "opportunityAttack" }`: the bearer is offered its melee attacks against event.creature as its reaction.
  * - `{ move: { push | pull | slide: feet, angle?, from? }, to? }`: the subjects pushed away from, or pulled towards,
  *   `from` (user: the use's token, default; bearer; area: the centre of the use's area), or slid at `angle` degrees,
  *   by midi's forcedMovement service (CAT's push when CAT is active). `to`: target (default: the event's target, else
@@ -118,7 +118,7 @@ async function placeOutsideAction(run: ActionRun) {
 }
 
 async function moveAction(run: ActionRun) {
-  const spec = (run.action.move ?? {}) as { push?: unknown, pull?: unknown, slide?: unknown, angle?: unknown, from?: unknown, place?: unknown };
+  const spec = run.action as { push?: unknown, pull?: unknown, slide?: unknown, angle?: unknown, from?: unknown, place?: unknown };
   if (spec.place === "outside") return placeOutsideAction(run);
   const subjects = moveSubjects(run);
   if (!subjects.length) return { success: false };

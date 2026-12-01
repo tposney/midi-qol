@@ -77,8 +77,8 @@ async function restore(actor: Actor.Implementation, chosen: Record<number, numbe
 
 async function restoreSlotsAction(run: ActionRun): Promise<void> {
   const actor = (run.found.actor ?? run.context.actor) as Actor.Implementation | undefined;
-  const spec = run.action.restoreSlots as { level?: unknown, total?: unknown, maxLevel?: unknown } | undefined;
-  if (!actor || !spec || typeof spec !== "object") return;
+  const spec = run.action as { level?: unknown, total?: unknown, maxLevel?: unknown };
+  if (!actor) return;
   if (spec.level !== undefined) {
     const level = await total(spec.level, run.conditionData);
     if (level && level >= 1 && level <= 9) await restore(actor, { [Math.floor(level)]: 1 });
@@ -93,11 +93,12 @@ async function restoreSlotsAction(run: ActionRun): Promise<void> {
   if (chosen) await restore(actor, chosen);
 }
 
-/** `{ roll, as }`: rolled and shown; `rolls.<as>` for the entry's later actions */
+/** `{ type: "roll", formula, as }`: rolled and shown; `rolls.<as>` for the entry's later actions */
 async function rollAction(run: ActionRun): Promise<void> {
-  if (typeof run.action.roll !== "string" || !run.action.roll.trim()) return;
+  const formula = run.action.formula;
+  if (typeof formula !== "string" || !formula.trim()) return;
   const name = typeof run.action.as === "string" && run.action.as ? run.action.as : "roll";
-  const roll = await new Roll(run.action.roll, run.conditionData).evaluate();
+  const roll = await new Roll(formula, run.conditionData).evaluate();
   const label = typeof run.action.label === "string" ? run.action.label : (run.found.document as { name?: string }).name ?? run.found.entry.id;
   const actor = (run.found.actor ?? run.context.actor) as Actor.Implementation | undefined;
   await roll.toMessage({ flavor: label, speaker: ChatMessage.getSpeaker({ actor: actor as never }) });

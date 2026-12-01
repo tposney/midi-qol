@@ -235,9 +235,10 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     const on = entry ? (Array.isArray(entry.on) ? entry.on : [entry.on]) : [];
     const unknownEvents = on.filter(id => !events.some(e => e.id === id));
     const who = storedWho(entry?.who);
-    const near = isPlain(who) && "within" in who ? who as Extract<EntryWho, { within: unknown }> : undefined;
+    const near = who && !Array.isArray(who) && who.is === "near" ? who : undefined;
     // A list (an action's takers) or anything else the select can't show: kept, edited as JSON
-    const whoCustom = who !== undefined && typeof who !== "string" && !near;
+    const whoName = who && !Array.isArray(who) && who.is !== "near" ? who.is : undefined;
+    const whoCustom = who !== undefined && !whoName && !near;
     const option = (value: string, prefix: string, selected: unknown) => ({ value, label: value ? i18n(`midi-qol.EntryEditor.${prefix}.${value}`) : i18n("midi-qol.EntryEditor.Default"), selected: value === (selected ?? "") });
     const item = editedItem(this.ed);
     const home = this.ed.homes[this.ed.at];
@@ -267,7 +268,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
       ifPresets: conditionPresets(),
       paneWords: entry ? paneWords(this.ed, draft, home) : undefined,
       canNameActions: !!game.user?.isGM && !!entry?.do?.length,
-      canNameTrigger: !!game.user?.isGM && typeof entry?.on === "string" && typeof (entry.who ?? "") === "string",
+      canNameTrigger: !!game.user?.isGM && typeof entry?.on === "string" && (entry.who === undefined || (!Array.isArray(entry.who) && entry.who.is !== "near")),
       paneOptions: draft ? paneOptions(this.ed, draft) : undefined,
       hasEntry: !!entry,
       jsonView: this.ed.jsonView,
@@ -289,7 +290,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
         ...unknownEvents.map(id => ({ value: id, label: `${id} ?`, selected: true }))],
       who: [...WHO_CHOICES, ...(whoCustom ? [CUSTOM] : [])].map(value => value === CUSTOM
         ? { value, label: i18n("midi-qol.EntryEditor.Custom"), selected: true }
-        : { ...option(value, "Who", whoCustom ? CUSTOM : near ? NEAR : typeof who === "string" ? who : ""), ...(value ? { label: game.i18n?.has(`midi-qol.Creature.${value}.who`) ? i18n(`midi-qol.Creature.${value}.who`) : creatureLabel(value) } : {}) }),
+        : { ...option(value, "Who", whoCustom ? CUSTOM : near ? NEAR : whoName ?? ""), ...(value ? { label: game.i18n?.has(`midi-qol.Creature.${value}.who`) ? i18n(`midi-qol.Creature.${value}.who`) : creatureLabel(value) } : {}) }),
       whoJson: whoCustom ? JSON.stringify(who) : undefined,
       near: near ? { within: near.within, of: near.of, filter: near.filter ?? "" } : undefined,
       offers: OFFERS.map(value => option(value, "Offer", entry?.offer)),
@@ -563,7 +564,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     this.ed.expanded = true;
     this.ed.picker = undefined;
     this.ed.recipes = undefined;
-    this.#changeActions(list => list.push({ damage: "1d6", type: "fire" }));
+    this.#changeActions(list => list.push({ type: "damage", formula: "1d6", damageType: "fire" }));
   }
 
   /** An activity or effect marked to be deleted at Save, or the mark taken back */
@@ -584,7 +585,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     goHome(this.ed, target);
     let id = offer.id;
     for (let n = 2; this.ed.drafts.some(d => d.entry.id === id); n++) id = `${offer.id}${n}`;
-    this.ed.drafts.push(draftOf(this.ed, { id, on: offer.on, do: [{ change: offer.change(typeof die === "number" ? die : undefined) }] }));
+    this.ed.drafts.push(draftOf(this.ed, { id, on: offer.on, do: [{ type: "change", ...offer.change(typeof die === "number" ? die : undefined) }] }));
     this.ed.selected = this.ed.drafts.length - 1;
     this.ed.cardOpen = this.ed.cardField = this.ed.cardPlace = undefined;
     this.ed.picker = this.ed.recipes = undefined;
@@ -714,10 +715,10 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     const whoKind = String(data.who ?? "");
     if (whoKind === NEAR) {
       const within = String(data.within ?? "") === "reach" ? "reach" as const : Number(data.within) || 5;
-      entry.who = { within, of: String(data.of || "self"), ...(data.filter ? { filter: String(data.filter) } : {}) };
+      entry.who = { is: "near", within, of: String(data.of || "self"), ...(data.filter ? { filter: String(data.filter) } : {}) };
     } else if (whoKind === CUSTOM) {
       try { entry.who = JSON.parse(String(data.whoJson ?? "")) as EntryWho; } catch { /* kept as it was */ }
-    } else entry.who = (whoKind || undefined) as EntryWho | undefined;
+    } else entry.who = whoKind ? { is: whoKind } as EntryWho : undefined;
     entry.label = String(data.label ?? "");
     entry.if = String(data.if ?? "");
     if (data.ifPreset) entry.if = entry.if.trim() ? `${entry.if.trim()} && ${data.ifPreset}` : String(data.ifPreset);
@@ -810,7 +811,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
   }
 
   static #onAddAction(this: EntryEditor) {
-    this.#changeActions(list => list.push({ damage: "1d6", type: "fire" }));
+    this.#changeActions(list => list.push({ type: "damage", formula: "1d6", damageType: "fire" }));
   }
 
   static #onRemoveAction(this: EntryEditor, _event: Event, target: HTMLElement) {
@@ -833,7 +834,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
       const at = locateAction(list, target.dataset.path ?? "");
       if (!at) return;
       const action = at.list[at.index] as Record<string, unknown>;
-      action[branch] = [...(Array.isArray(action[branch]) ? action[branch] as EntryAction[] : []), { effect: "apply", what: "prone", to: "self" }];
+      action[branch] = [...(Array.isArray(action[branch]) ? action[branch] as EntryAction[] : []), { type: "effect", mode: "apply", what: "prone", to: "self" }];
     });
   }
 
@@ -841,8 +842,8 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
   static #onAddRow(this: EntryEditor, _event: Event, target: HTMLElement) {
     this.#changeActions(list => {
       const at = locateAction(list, target.dataset.path ?? "");
-      const table = at ? getByPath(at.list[at.index], "table") : undefined;
-      if (!isPlain(table)) return;
+      const table = at ? at.list[at.index] as Record<string, unknown> : undefined;
+      if (!isPlain(table) || table.type !== "table") return;
       const rows = Array.isArray(table.rows) ? table.rows as TableRowData[] : (table.rows = []) as TableRowData[];
       const next = (rows.at(-1)?.range?.at(-1) ?? 0) + 1;
       rows.push({ range: [next, next], label: "", do: [] });
@@ -860,7 +861,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     this.#changeActions(list => {
       const at = locateAction(list, target.dataset.path ?? "");
       const row = at ? rowsOf(at.list[at.index])?.[Number(target.dataset.row ?? -1)] : undefined;
-      if (row) row.do = [...(Array.isArray(row.do) ? row.do : []), { effect: "apply", what: "prone", to: "self" }];
+      if (row) row.do = [...(Array.isArray(row.do) ? row.do : []), { type: "effect", mode: "apply", what: "prone", to: "self" }];
     });
   }
 
@@ -1023,7 +1024,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     const words = await askTermWords(i18n("midi-qol.ItemView.Pane.NameThisTitle"), i18n("midi-qol.ItemView.Pane.NameThisHint"));
     if (!words) return;
     await addWorldTerm({ trigger: { id: `world.${termName(words)}`, when: words, of: entry.on,
-      ...(typeof entry.who === "string" ? { who: entry.who } : {}), ...(entry.if ? { if: entry.if } : {}) } });
+      ...(entry.who && !Array.isArray(entry.who) && entry.who.is !== "near" ? { who: entry.who.is } : {}), ...(entry.if ? { if: entry.if } : {}) } });
     this.render();
   }
 
@@ -1139,7 +1140,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     else if (on.length > 1) on = on.filter(e => e !== id);
     draft.entry.on = on.length === 1 ? on[0] : on;
     const who = target.dataset.who;
-    if (who !== undefined) draft.entry.who = who && storedWhoName(who) !== storedWhoName(subject(this.ed) === "effect" ? "bearer" : "this") ? who as EntryWho : undefined;
+    if (who !== undefined) draft.entry.who = who && storedWhoName(who) !== storedWhoName(subject(this.ed) === "effect" ? "bearer" : "this") ? { is: who } as EntryWho : undefined;
     // A term's condition comes with it
     const condition = target.dataset.if;
     if (condition && !String(draft.entry.if ?? "").replace(/\s+/g, "").includes(condition.replace(/\s+/g, "")))
@@ -1225,14 +1226,14 @@ export interface RollBonusOffer {
 }
 
 export function rollBonusEntry(activityId: string, offer: RollBonusOffer, id: string): Entry {
-  const bonus = offer.effect === "add" ? { kind: "add", formula: offer.formula || "1d4" }
-    : offer.effect === "reroll" ? { kind: "reroll", keep: "higher" } : { kind: "mode", mode: "advantage" };
+  const bonus = offer.effect === "add" ? { kind: "add", formula: offer.formula || "1d4" } as const
+    : offer.effect === "reroll" ? { kind: "reroll", keep: "higher" } as const : { kind: "mode", mode: "advantage" } as const;
   const filter = offer.for === "allies" ? "near.ally" : offer.for === "enemies" ? "!near.ally" : undefined;
-  const who: EntryWho = offer.for === "self" ? "owner" : { within: offer.range || 30, of: "bearer", ...(filter ? { filter } : {}) };
+  const who: EntryWho = offer.for === "self" ? { is: "owner" } : { is: "near", within: offer.range || 30, of: "bearer", ...(filter ? { filter } : {}) };
   return {
     id, on: offer.when === "after" ? "roll.postResult" : "roll.preResult", who, offer: "ask", activity: activityId,
     ...(offer.label ? { label: offer.label } : {}),
-    do: [{ bonus, rolls: offer.rolls.length ? offer.rolls : ["attack"] }]
+    do: [{ type: "bonus", ...bonus, rolls: offer.rolls.length ? offer.rolls : ["attack"] }]
   };
 }
 

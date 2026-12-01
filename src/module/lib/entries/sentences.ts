@@ -1,4 +1,3 @@
-import { ACTIVITY_REF } from "./activityActions.js";
 import { actionKeyOf, actionSchema, actionSentence, eventRecord, type ActionWords, type EventRecord } from "./engine.js";
 import { creatureForm, creatureSentence, knownCreature } from "./creatureWords.js";
 import { engineWho } from "./names.js";
@@ -70,14 +69,14 @@ export function friendlyFormula(formula: unknown): string {
 
 function subject(stored: EntryWho | undefined, home: EntryHome, forUse: boolean): string {
   const who = engineWho(stored, home);
-  if (who && typeof who === "object" && !Array.isArray(who)) {
+  if (who?.is === "near") {
     const within = who.within === "reach" ? creatureForm("near", "reach") : creatureForm("near", "feet", { n: who.within });
     const of = creatureSentence(who.of === "origin" ? "origin" : "bearer");
     return forUse ? creatureForm("near", "use", { within, of }) : creatureSentence("near", { within, of });
   }
   // An object's rules (a door's) are about the object itself
-  const role = home === "object" && (who === undefined || who === "owner" || who === "this") ? "object"
-    : typeof who === "string" ? who : home === "effect" ? "bearer" : "this";
+  const role = home === "object" && (who === undefined || who.is === "owner" || who.is === "this") ? "object"
+    : who ? who.is : home === "effect" ? "bearer" : "this";
   if (forUse) return creatureForm(role, role === "this" && home === "activity" ? "useActivity" : "use");
   // A creature's event on an item or activity is its owner's
   return creatureSentence(role);
@@ -123,14 +122,15 @@ const rolls = (value: unknown) => {
 };
 
 function activityName(ref: unknown, context: SentenceContext): string {
-  const id = String(ref).startsWith(ACTIVITY_REF) ? String(ref).slice(ACTIVITY_REF.length) : String(ref);
+  const id = String(ref);
   return context.activities?.find(a => a.id === id)?.name || id;
 }
 
-function rollSpec(spec: unknown, check: boolean, context: SentenceContext): string {
-  if (typeof spec === "string" && spec.startsWith(ACTIVITY_REF)) return say(check ? "Action.checkActivity" : "Action.saveActivity", { activity: activityName(spec, context) });
-  if (!spec || typeof spec !== "object") return say(check ? "Action.checkApplying" : "Action.saveApplying");
-  const { ability, skill, dc } = spec as { ability?: string | string[], skill?: string | string[], dc?: unknown };
+/** A save or check action's roll in words: of an activity, the applying save, or its own ability and DC */
+function rollSpec(action: Record<string, unknown>, check: boolean, context: SentenceContext): string {
+  if (typeof action.activity === "string" && action.activity) return say(check ? "Action.checkActivity" : "Action.saveActivity", { activity: activityName(action.activity, context) });
+  if (action.ability === undefined && action.skill === undefined) return say(check ? "Action.checkApplying" : "Action.saveApplying");
+  const { ability, skill, dc } = action as { ability?: string | string[], skill?: string | string[], dc?: unknown };
   const abilities = or([ability ?? []].flat().map(a => labelOf("abilities", a)));
   const skills = or([skill ?? []].flat().map(s => labelOf("skills", s)));
   return say(check ? "Action.check" : "Action.save", { ability: skills ? `${abilities} (${skills})` : abilities, dc: dcText(dc) });
@@ -190,7 +190,7 @@ function actionLines(actions: EntryAction[], indent: number, path: string | unde
       const nested = action[branch];
       if (Array.isArray(nested) && nested.length) lines.push(...actionLines(nested, indent + 1, `${at}_${branch}`, context, say(rolled ? `Branch.${branch}` : `Branch.other.${branch}`)));
     }
-    const rows = key === "table" ? (action as { table?: { rows?: { range?: number[], label?: string, do?: EntryAction[] }[] } }).table?.rows : undefined;
+    const rows = key === "table" ? (action as { rows?: { range?: number[], label?: string, do?: EntryAction[] }[] }).rows : undefined;
     for (const row of rows ?? []) {
       const range = row.range ? (row.range[0] === row.range[1] ? `${row.range[0]}` : `${row.range[0]}–${row.range[1]}`) : "?";
       lines.push({ indent: indent + 1, parts: [text(say("TableRow", { range, label: row.label ?? "" }))] });
@@ -254,7 +254,7 @@ export function triggerGroups(home: EntryHome, registered: readonly string[]): T
   const group = (label: string, events: EventRecord[], who: string | undefined, keepWho = false, subjectNamed = true): TriggerGroup => ({
     label,
     choices: events.map(record => {
-      const full = triggerText(record.id, who as EntryWho | undefined, home);
+      const full = triggerText(record.id, who ? { is: who } as EntryWho : undefined, home);
       return { event: record.id, ...(keepWho ? {} : { who: who ?? "" }), label: subjectNamed ? short(record, full) : full };
     })
   });
@@ -267,7 +267,7 @@ export function triggerGroups(home: EntryHome, registered: readonly string[]): T
   const groups: TriggerGroup[] = [];
   if (home === "effect") groups.push(about[1], about[2], time, uses("self", creatureForm("bearer", "use")), uses("origin", creatureForm("origin", "use")), about[0]);
   else {
-    groups.push(uses("this", subject("this", home, true)));
+    groups.push(uses("this", subject({ is: "this" }, home, true)));
     if (home === "item") groups.push(uses("self", creatureForm("owner", "use")));
     groups.push(...about, time);
   }

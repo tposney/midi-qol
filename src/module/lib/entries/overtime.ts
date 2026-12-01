@@ -40,8 +40,8 @@ function rollDataFor(actor: Actor.Implementation, effect: ActiveEffect.Implement
 
 /** A count reached: the effect spec applied, then the effect ended or made permanent (the spec's `-`, `+`, `c`) */
 function countActions(kind: "saves" | "fails", count: CountAction | undefined, other: CountAction | undefined): EntryAction[] {
-  if (!count) return kind === "saves" ? [{ count: "saves", legacy: true }] : [];
-  return [{ count: kind, legacy: true, max: count.count, mode: count.mode, effect: count.effectSpec,
+  if (!count) return kind === "saves" ? [{ type: "count", counts: "saves" }] : [];
+  return [{ type: "count", counts: kind, max: count.count, mode: count.mode, replacement: count.effectSpec,
     ...(other?.consecutive ? { reset: other.count } : {}) }];
 }
 
@@ -61,7 +61,7 @@ export function overtimeEntries(effect: ActiveEffect.Implementation, actor: Acto
     const multiplyByStacks = !(splitOvertimeSpec(value).damageRoll ?? "").includes("@stackCount");
     if (details.actionSave) {
       // Asked at the bearer's turn start, its cards cleared at turn end, a roll from its card answered (actionRoll)
-      entries.push({ id: `overtime-${index}`, on: ["turnStart", "turnEnd", ACTION_ROLL], do: [{ actionSave: { ...details, multiplyByStacks } }] });
+      entries.push({ id: `overtime-${index}`, on: ["turnStart", "turnEnd", ACTION_ROLL], do: [{ type: "actionSave", details: { ...details, multiplyByStacks } }] });
       return;
     }
     const { turn, saveCount, failCount, actionSave: _actionSave, ...rest } = details;
@@ -70,9 +70,9 @@ export function overtimeEntries(effect: ActiveEffect.Implementation, actor: Acto
     entries.push({
       id: `overtime-${index}`,
       on: turn === "end" ? "turnEnd" : "turnStart",
-      do: [{ save: tick, ...(counted ? {
+      do: [{ type: "save", tick, ...(counted ? {
         then: countActions("saves", saveCount, failCount),
-        else: failCount ? countActions("fails", failCount, saveCount) : saveCount?.consecutive ? [{ count: "saves", legacy: true, reset: saveCount.count, only: "reset" }] : []
+        else: failCount ? countActions("fails", failCount, saveCount) : saveCount?.consecutive ? [{ type: "count", counts: "saves", reset: saveCount.count, only: "reset" }] : []
       } : {}) }]
     });
   });
@@ -85,7 +85,7 @@ export function activityOvertimeEntries(effect: ActiveEffect.Implementation): En
   const changes = (effect.system.changes as { key: string, value: unknown, priority?: number }[])
     .filter(change => change.key.startsWith(`flags.${MODULE_ID}.ActivityOverTime`))
     .sort((a, b) => (a.priority ?? 10) - (b.priority ?? 10));
-  return changes.map((change, index) => ({ id: `activity-overtime-${index}`, on: ["turnStart", "turnEnd"], do: [{ use: String(change.value ?? "") }] }));
+  return changes.map((change, index) => ({ id: `activity-overtime-${index}`, on: ["turnStart", "turnEnd"], do: [{ type: "use", overtime: String(change.value ?? "") }] }));
 }
 
 /** A player's roll from an action save's card (chatMessageHandling), answered by the effect's actionSave entry */
@@ -106,26 +106,25 @@ function numberFrom(value: unknown, rollData: Record<string, any>): number | und
 }
 
 /**
- * The tick an action asks for. Converted OverTime carries its parsed spec. A native action:
- * - `{ save: "applying" }`: the applying activity's save, with the DC recorded when the effect was applied
+ * The tick an action asks for. Converted OverTime carries its parsed spec (`tick`). A native action:
+ * - `{ type: "save", applying: true }`: the applying activity's save, with the DC recorded when the effect was applied
  *   (castData.saveDC; the activity's current DC only when none was recorded);
- * - `{ save: { ability, dc } }`; `{ check: { ability, skill?: [...], dc } }`;
- * - `damage` (a formula), `type`, `onSave` ("half" | "none" | "full"), alone or with a save;
+ * - `{ type: "save", ability, dc }`; `{ type: "check", ability, skill?: [...], dc }`;
+ * - a save's `damage` (a formula), `damageType`, `onSave` ("half" | "none" | "full"); a damage action's `formula`;
  * - `label`, `flavor`, `rollMode`, `killAnim`, `macro` for its card.
  */
 function tickFor(kind: TickKind, action: Record<string, unknown>, effect: ActiveEffect.Implementation, rollData: Record<string, any>): Tick | undefined {
-  const spec = action[kind];
-  if (kind === "save" && spec && typeof spec === "object" && "rollType" in spec) return spec as Tick;
+  if (kind === "save" && action.tick && typeof action.tick === "object") return action.tick as Tick;
   const applying = applyingActivity(effect) as { item?: Item.Implementation, save?: { ability?: Set<string>, dc?: { value?: number } } } | undefined;
   let rollType: Tick["rollType"] = "damage";
   let abilities: string[] = [];
   let dc = -1;
-  if (kind === "save" && (spec === "applying" || spec === true)) {
+  if (kind === "save" && action.applying) {
     rollType = "save";
     abilities = [...(applying?.save?.ability ?? [])];
     dc = effect.flags?.[MODULE_ID]?.castData?.saveDC ?? applying?.save?.dc?.value ?? -1;
-  } else if ((kind === "save" || kind === "check") && spec && typeof spec === "object") {
-    const given = spec as { ability?: string | string[], skill?: string | string[], dc?: unknown };
+  } else if (kind === "save" || kind === "check") {
+    const given = action as { ability?: string | string[], skill?: string | string[], dc?: unknown };
     const skills = [given.skill ?? []].flat();
     rollType = kind === "check" && skills.length ? "skill" : kind;
     abilities = skills.length && kind === "check" ? skills : [given.ability ?? []].flat();
@@ -143,7 +142,7 @@ function tickFor(kind: TickKind, action: Record<string, unknown>, effect: Active
     label: text("label") ?? effect.name, rollType, rollTypeString: rollType, saveAbility: abilities, saveAbilityString: abilities.join("|"),
     saveDC: dc, saveMagic: spell,
     // Its @entry.origin references resolved now: the tick's item has none of the effect's data
-    damageRoll: text("damage")?.replace(/@entry\.origin\.(\w+)/g, (_, key: string) => String(rollData.entry?.origin?.[key] ?? 0)), damageType: text("type") ?? "", damageBeforeSave: false, saveDamage: onSave,
+    damageRoll: text(kind === "damage" ? "formula" : "damage")?.replace(/@entry\.origin\.(\w+)/g, (_, key: string) => String(rollData.entry?.origin?.[key] ?? 0)), damageType: text("damageType") ?? "", damageBeforeSave: false, saveDamage: onSave,
     allowIncapacitated: false, killAnim: !!action.killAnim, macro: text("macro"), chatFlavor: text("flavor") ?? "", rollMode: text("rollMode"),
     fastForwardDamage: true, fastForwardAttack: true, autoRollAttack: true, autoRollDamage: true, multiplyByStacks: false
   };
@@ -263,8 +262,8 @@ const tickAction = (kind: TickKind) => async ({ action, found, context }: Action
 };
 
 /**
- * A count: `{ count: "saves" | "fails", max, mode, effect, reset }`. Converted OverTime (`legacy`) counts down
- * `flags.midi-qol.overtime.savesRemaining` / `failsRemaining`; reaching it applies `effect` (a status,
+ * A count: `{ type: "count", counts: "saves" | "fails", max, mode, replacement, reset }`. Converted OverTime counts down
+ * `flags.midi-qol.overtime.savesRemaining` / `failsRemaining`; reaching it applies `replacement` (a status,
  * effect uuid or macro), then ends the effect (`mode: "remove"`) or makes it permanent. `reset`: a consecutive count of
  * the other kind starts again. `only: "reset"` resets without counting. No `max` on a save: the effect ends unless
  * permanent (a converted spec with only a fail count).
@@ -273,7 +272,7 @@ async function count({ action, found, context }: ActionRun): Promise<void> {
   const effect = found.document;
   if (!(effect instanceof ActiveEffect)) return;
   const actor = (effect.parent instanceof Actor ? effect.parent : context.actor) as Actor.Implementation;
-  const kind = action.count === "fails" ? "fails" : "saves";
+  const kind = action.counts === "fails" ? "fails" : "saves";
   const field = `flags.${MODULE_ID}.overtime.${kind === "saves" ? "savesRemaining" : "failsRemaining"}`;
   const otherField = `flags.${MODULE_ID}.overtime.${kind === "saves" ? "failsRemaining" : "savesRemaining"}`;
   if (action.only === "reset") {
@@ -289,7 +288,7 @@ async function count({ action, found, context }: ActionRun): Promise<void> {
   let remaining = foundry.utils.getProperty(effect, field) as number | undefined;
   remaining = (remaining ?? max) - 1;
   if (remaining <= 0) {
-    if (typeof action.effect === "string" && action.effect) await applyReplacementEffect(actor, action.effect, effect);
+    if (typeof action.replacement === "string" && action.replacement) await applyReplacementEffect(actor, action.replacement, effect);
     if (action.mode === "remove") await expireEffects(actor, [effect], { "expiry-reason": `midi-qol:overTime:${kind === "saves" ? "saveCount" : "failCount"}` });
     else {
       const permanentUpdate: Record<string, unknown> = { [`flags.${MODULE_ID}.overtime.permanent`]: true };
@@ -310,7 +309,7 @@ async function actionSave({ action, found, context, eventId }: ActionRun): Promi
   const effect = found.document;
   if (!(effect instanceof ActiveEffect)) return;
   const actor = found.actor ?? context.actor;
-  const details = action.actionSave as OvertimeDetails & { multiplyByStacks: boolean };
+  const details = action.details as OvertimeDetails & { multiplyByStacks: boolean };
   const isActionSave = eventId === ACTION_ROLL;
   const startTurn = eventId === "turnStart" || isActionSave;
   const endTurn = eventId === "turnEnd";
@@ -373,12 +372,12 @@ async function actionSave({ action, found, context, eventId }: ActionRun): Promi
 async function activityUse(run: ActionRun): Promise<{ success?: boolean } | void> {
   const { action, found, context, eventId } = run;
   // At a use's event, an activity ref is a trigger (Trigger Activity, lib/entries/triggerEntries.ts)
-  if (context.workflow && isActivityRef(action.use) && (isUseEvent(eventId) || eventId === "use.completed")) return useActivityAction(run);
+  if (context.workflow && isActivityRef(action) && (isUseEvent(eventId) || eventId === "use.completed")) return useActivityAction(run);
   // Elsewhere an activity ref is that activity used against the subjects (the effect's bearer)
-  if (isActivityRef(action.use) && !isUseEvent(eventId) && eventId !== "use.completed") return activityRollAction(run, "use");
+  if (isActivityRef(action) && !isUseEvent(eventId) && eventId !== "use.completed") return activityRollAction(run, "use");
   const effect = found.document;
   if (!(effect instanceof ActiveEffect) || (eventId !== "turnStart" && eventId !== "turnEnd")) return;
-  await doActivityOverTimeEffect(found.actor ?? context.actor, effect, eventId === "turnStart", { onlyChange: String(action.use ?? "") });
+  await doActivityOverTimeEffect(found.actor ?? context.actor, effect, eventId === "turnStart", { onlyChange: String(action.overtime ?? "") });
 }
 
 export function registerOvertimeEntries() {
@@ -388,9 +387,9 @@ export function registerOvertimeEntries() {
   registerAction("use", activityUse);
   registerEffectEntryReader("midi-qol.overtime", overtimeEntries);
   // An activity ref uses that activity; at an action (or on an object: the creature using it) the taker rolls; otherwise an effect's tick
-  const rollAction = (kind: "save" | "check") => (run: ActionRun) => isActivityRef(run.action[kind]) ? activityRollAction(run, kind)
+  const rollAction = (kind: "save" | "check") => (run: ActionRun) => isActivityRef(run.action) ? activityRollAction(run, kind)
     : run.action.by ? byRollAction(run, kind)
-    : isUseEvent(run.eventId) && typeof run.action.to === "string" && typeof run.action[kind] === "object" ? toRollAction(run, kind)
+    : isUseEvent(run.eventId) && typeof run.action.to === "string" && !run.action.applying && !run.action.tick ? toRollAction(run, kind)
     : run.eventId === "action" || run.found.home === "object" ? actionRollAction(run, kind) : tickAction(kind)(run);
   registerAction("save", rollAction("save"), { priority: 10 });
   registerAction("check", rollAction("check"), { priority: 10 });

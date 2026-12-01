@@ -687,13 +687,13 @@ export function newEffectData(added: NewEffect): Record<string, unknown> {
     statuses: added.statuses ?? [],
     ...(added.changes?.length ? { system: { changes: added.changes.map(c => ({ phase: "initial", ...c })) } } : {}),
     ...(added.duration ? { duration: { value: added.duration.value, units: added.duration.units } } : {}),
-    flags: added.repeatSave ? { "midi-qol": { entries: [{ id: "repeatSave", on: "turnEnd", label: added.name, do: [{ save: "applying", then: [{ end: true }] }] }] } } : {}
+    flags: added.repeatSave ? { "midi-qol": { entries: [{ id: "repeatSave", on: "turnEnd", label: added.name, do: [{ type: "save", applying: true, then: [{ type: "end" }] }] }] } } : {}
   };
 }
 
 /** A branch other than the main one applies an effect by an entry action (dnd5e's onSave means "also", not "only") */
 export function effectAction(added: NewEffect): EntryAction {
-  return { effect: "apply", what: added._id, to: "target" };
+  return { type: "effect", mode: "apply", what: added._id, to: "target" };
 }
 
 /* Lingering areas (the sentence view's area line): midi's region rules read and written as groups */

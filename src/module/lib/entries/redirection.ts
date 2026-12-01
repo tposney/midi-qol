@@ -125,9 +125,8 @@ const REDIRECT_EVENTS = new Set(["targeted", "attacked", "hit"]);
 async function retargetAction(run: ActionRun) {
   const workflow = run.context.workflow;
   const from = run.context.target;
-  const spec = run.action.retarget as { to?: string, orLose?: boolean } | string | undefined;
-  const toSpec = typeof spec === "string" ? spec : spec?.to;
-  const orLose = typeof spec === "object" && !!spec?.orLose;
+  const toSpec = typeof run.action.to === "string" ? run.action.to : undefined;
+  const orLose = !!run.action.orLose;
   const label = typeof run.action.label === "string" ? run.action.label : (run.found.document as { name?: string }).name ?? run.found.entry.id;
   if (!workflow || !from?.uuid || !toSpec) return;
   if (!REDIRECT_EVENTS.has(run.eventId)) {
@@ -164,12 +163,12 @@ async function retargetAction(run: ActionRun) {
 }
 
 /**
- * `{ state: { key: value } }`: the entry's state on its effect (`@entry.counts.<key>` in its formulas and conditions): a
+ * `{ type: "state", values: { key: value } }`: the entry's state on its effect (`@entry.counts.<key>` in its formulas and conditions): a
  * number sets, "+n" / "-n" adds (Mirror Image's destroyed duplicates).
  */
 async function stateAction(run: ActionRun) {
   const effect = run.found.document;
-  const spec = run.action.state as Record<string, unknown> | undefined;
+  const spec = run.action.values as Record<string, unknown> | undefined;
   if (!(effect instanceof ActiveEffect) || !spec || typeof spec !== "object") return;
   const state = entryState(effect, run.found.entry.id);
   for (const [key, value] of Object.entries(spec)) {
@@ -197,18 +196,19 @@ function poolOf(run: ActionRun): { left: number, spend(n: number): Promise<unkno
 }
 
 /**
- * `{ transfer: { to, amount?, keep?, type? } }` at `damaging`: some of the damage the target is about to take goes
+ * `{ type: "transfer", to, amount?, keep?, damageType? }` at `damaging`: some of the damage the target is about to take goes
  * elsewhere. `to`: "origin" (the effect's origin: Warding Bond's caster), "bearer", a token uuid, or "pool" (the
  * entry's activity's or item's uses: Arcane Ward). `amount`: "all" (default), "half" (rounded down: the target keeps
  * the larger half) or a formula, at most the damage. `keep`: the target still takes it all (Warding Bond's "you take
- * the same amount"). `type`: the type the other creature takes it as ("none": in full, no resistance); else the
+ * the same amount"). `damageType`: the type the other creature takes it as ("none": in full, no resistance); else the
  * target's damage types in proportion, through the other creature's own resistances.
  */
 async function transferAction(run: ActionRun) {
   const workflow = run.context.workflow;
   const target = run.context.target;
-  const spec = run.action.transfer as { to?: string, amount?: string | number, keep?: boolean, type?: string } | undefined;
-  if (!workflow || !target?.uuid || !spec || typeof spec !== "object") return;
+  const action = run.action as { to?: string, amount?: string | number, keep?: boolean, damageType?: string };
+  const spec = { to: action.to, amount: action.amount, keep: action.keep, type: action.damageType };
+  if (!workflow || !target?.uuid) return;
   if (run.eventId !== "damaging") {
     console.warn(`midi-qol | entry ${run.found.entry.id}: transfer at ${run.eventId} (damaging only)`);
     return;

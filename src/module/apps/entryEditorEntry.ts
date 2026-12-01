@@ -3,7 +3,6 @@ import { actionKeyOf, actionSchema, registeredActionKeys, type ActionAspect, typ
 import { creatureLabel, knownCreature } from "../lib/entries/creatureWords.js";
 import type { EntryAction } from "../lib/entries/types.js";
 import { choiceName } from "../lib/entries/sentences.js";
-import { ACTIVITY_REF } from "../lib/entries/activityActions.js";
 import { rowsOf, locateAction, CUSTOM, APPLIED, isPlain, shownValue, parsedValue, getByPath, deleteByPath, setByPath, optionLabel, type FieldOption } from "./entryEditorFields.js";
 import { verbTerms, optionList } from "../lib/entries/editorServices.js";
 import { type Draft, VERB_KIND, BRANCHING, CONDITION_FIELD, type EditorState } from "./entryEditorState.js";
@@ -150,13 +149,13 @@ export function actionCards(ed: EditorState, draft: Draft) {
 }
 
 /** The choices of a field shown as a select; undefined for the others */
-export function fieldOptions(ed: EditorState, field: ActionField): FieldOption[] | undefined {
+export function fieldOptions(ed: EditorState, field: ActionField, key?: string): FieldOption[] | undefined {
   // Who an action is for / goes to: the use's target, yourself, the attacker, or the entry's choice of targets
   // A field's own labelled list (the use action's targets) before the shared who words
   if ((field.path === "for" || field.path === "to") && typeof field.options !== "function") {
     const listed = field.type === "select" && Array.isArray(field.options) ? field.options as string[] : ["", "target", "self", "source"];
     const own = ed.cardsChoice?.kind === "targets" ? ed.cardsChoice : undefined;
-    return [...listed.map(v => ({ value: v, label: !v ? i18n("midi-qol.EntryEditor.Default") : knownCreature(v) ? creatureLabel(v) : optionLabel(field.path, v) })),
+    return [...listed.map(v => ({ value: v, label: !v ? i18n("midi-qol.EntryEditor.Default") : knownCreature(v) ? creatureLabel(v) : optionLabel(field.path, v, key) })),
       ...(own ? [{ value: own.id, label: creatureLabel("choice", { name: own.name }) }] : [])];
   }
   switch (field.type) {
@@ -168,7 +167,7 @@ export function fieldOptions(ed: EditorState, field: ActionField): FieldOption[]
       const chosen = field.choice && ed.cardsChoice?.kind === field.choice
         ? [{ value: `@choices.${ed.cardsChoice.id}`, label: i18n("midi-qol.EntryEditor.Chosen").replace("{name}", ed.cardsChoice.name) }] : [];
       if (options && "list" in options) return [...chosen, ...(options.include ?? []).map(value => ({ value, label: i18n(`midi-qol.Entries.Option.${value}`) })), ...optionList(options.list)];
-      return (options ?? []).map(v => ({ value: v, label: v ? optionLabel(field.path, v) : i18n("midi-qol.EntryEditor.Default") }));
+      return (options ?? []).map(v => ({ value: v, label: v ? optionLabel(field.path, v, key) : i18n("midi-qol.EntryEditor.Default") }));
     }
     case "activity": return activityOptions(ed);
     case "tristate": return [{ value: "true", label: i18n("Yes") }, { value: "false", label: i18n("No") }];
@@ -185,15 +184,15 @@ export function fieldOptions(ed: EditorState, field: ActionField): FieldOption[]
 export function fieldContext(ed: EditorState, path: string, field: ActionField, action: EntryAction, key: string | undefined) {
   const value = getByPath(action, field.path);
   const name = `act.${path}.f.${field.path}`;
-  if (field.type === "rollSpec") return { name, label: field.label, type: field.type, rollSpec: rollSpecContext(ed, name, value, key === "check") };
+  if (field.type === "rollSpec") return { name, label: field.label, type: field.type, rollSpec: rollSpecContext(ed, name, action, key === "check") };
   if (field.type === "multiselect") {
     const chosen = [value ?? []].flat().map(String);
-    const options = fieldOptions(ed, field) ?? [];
+    const options = fieldOptions(ed, field, key) ?? [];
     // A value the list doesn't know (an old custom type) stays chosen and shown
     const unknown = chosen.filter(v => !options.some(o => o.value === v)).map(v => ({ value: v, label: `${v} ?` }));
     return { name, label: field.label, type: "multiselect", options: [...options, ...unknown].map(o => ({ ...o, selected: chosen.includes(o.value) })) };
   }
-  const options = fieldOptions(ed, field);
+  const options = fieldOptions(ed, field, key);
   const shown = shownValue(field, value, options);
   const widget = options ? "select" : shown.custom ? "text" : ["boolean", "number", "condition"].includes(field.type) ? field.type : "text";
   return {
@@ -208,14 +207,14 @@ export function fieldContext(ed: EditorState, path: string, field: ActionField, 
 
 export function activityOptions(ed: EditorState): { value: string, label: string }[] {
   const activities = [...((editedItem(ed)?.system as { activities?: Iterable<{ id: string, name?: string }> } | undefined)?.activities ?? [])];
-  return activities.map(a => ({ value: `${ACTIVITY_REF}${a.id}`, label: a.name ?? a.id }));
+  return activities.map(a => ({ value: a.id, label: a.name ?? a.id }));
 }
 
 /** A save's or check's what: the applying activity's (saves), one of the item's activities, or ability / skill / DC */
-export function rollSpecContext(ed: EditorState, name: string, value: unknown, check: boolean) {
-  const mode = typeof value === "string" && value.startsWith(ACTIVITY_REF) ? "activity"
-    : value && typeof value === "object" ? "custom" : check ? "custom" : "applying";
-  const spec = value && typeof value === "object" ? value as { ability?: string | string[], skill?: string | string[], dc?: unknown } : {};
+export function rollSpecContext(ed: EditorState, name: string, action: Record<string, unknown>, check: boolean) {
+  const mode = typeof action.activity === "string" && action.activity ? "activity"
+    : action.ability !== undefined || action.skill !== undefined ? "custom" : check ? "custom" : "applying";
+  const spec = action as { ability?: string | string[], skill?: string | string[], dc?: unknown };
   const config = (CONFIG as unknown as { DND5E?: { abilities?: Record<string, { label?: string }>, skills?: Record<string, { label?: string }> } }).DND5E ?? {};
   const ability = [spec.ability ?? []].flat()[0] ?? "";
   const skill = [spec.skill ?? []].flat()[0] ?? "";
@@ -224,7 +223,7 @@ export function rollSpecContext(ed: EditorState, name: string, value: unknown, c
     modeName: `${name}.mode`, activityName: `${name}.activity`, abilityName: `${name}.ability`, skillName: `${name}.skill`, dcName: `${name}.dc`,
     check, custom: mode === "custom", activity: mode === "activity",
     modes: modes.map(m => ({ value: m, label: i18n(`midi-qol.EntryEditor.RollSpec.${m}`), selected: m === mode })),
-    activities: activityOptions(ed).map(o => ({ ...o, value: o.value.slice(ACTIVITY_REF.length), selected: value === o.value })),
+    activities: activityOptions(ed).map(o => ({ ...o, selected: action.activity === o.value })),
     abilities: Object.entries(config.abilities ?? {}).map(([k, v]) => ({ value: k, label: i18n(v.label ?? k), selected: k === ability })),
     skills: [{ value: "", label: "—", selected: !skill }, ...Object.entries(config.skills ?? {}).map(([k, v]) => ({ value: k, label: i18n(v.label ?? k), selected: k === skill }))],
     dc: spec.dc ?? ""
@@ -248,7 +247,7 @@ export function readActionCards(ed: EditorState, draft: Draft, data: Record<stri
       try { at.list[at.index] = JSON.parse(json); } catch { draft.problems.push(`do[${path}]: JSON`); }
       continue;
     }
-    const key = actionKeyOf(action);
+    const key = actionKeyOf(action as EntryAction);
     const kind = data[`act.${path}.kind`];
     // A new kind: a fresh action of that kind (its condition and label kept)
     if (typeof kind === "string" && kind.startsWith(VERB_KIND)) {
@@ -258,7 +257,7 @@ export function readActionCards(ed: EditorState, draft: Draft, data: Record<stri
     }
     if (typeof kind === "string" && kind && kind !== key) {
       const initial = actionSchema(kind).schema?.initial;
-      at.list[at.index] = { ...(action.if ? { if: action.if as string } : {}), ...(action.label ? { label: action.label } : {}), [kind]: initial === undefined ? "" : foundry.utils.deepClone(initial) };
+      at.list[at.index] = { type: kind, ...(action.if ? { if: action.if as string } : {}), ...(typeof action.label === "string" ? { label: action.label } : {}), ...(isPlain(initial) ? foundry.utils.deepClone(initial) : {}) };
       continue;
     }
     const schema = key ? actionSchema(key).schema : undefined;
@@ -286,15 +285,17 @@ export function readActionCards(ed: EditorState, draft: Draft, data: Record<stri
         continue;
       }
       if (!(name in data) && field.type !== "boolean") continue;
-      const shown = shownValue(field, getByPath(before, field.path), fieldOptions(ed, field));
+      const shown = shownValue(field, getByPath(before, field.path), fieldOptions(ed, field, key));
       const submitted = field.type === "boolean" ? !!data[name] : String(data[name] ?? "");
       if (submitted === shown.text) continue;
       const value = typeof submitted === "boolean" ? submitted : parsedValue(field, submitted, shown.custom);
       const nothing = value === undefined || value === false && field.type === "boolean" || (Array.isArray(value) && !value.length);
-      if (!nothing) setByPath(action, field.path, value);
-      // the action's own key stays (end: true and the like are its value)
-      else if (field.path === key) action[key] = value ?? "";
-      else deleteByPath(action, field.path);
+      if (nothing) deleteByPath(action, field.path);
+      else {
+        setByPath(action, field.path, value);
+        // A cover level is the target's cover; what a use ignores is the other kind of cover action
+        if (key === "cover") deleteByPath(action, field.path === "level" ? "ignore" : "level");
+      }
     }
     // A table's row cards: the range and text of each, where changed
     if (key === "table") (rowsOf(action) ?? []).forEach((row, k) => {
@@ -309,32 +310,30 @@ export function readActionCards(ed: EditorState, draft: Draft, data: Record<stri
   draft.raw.do = JSON.stringify(list, null, 2);
 }
 
-/** A save's or check's what, read back: only the parts changed (other abilities or keys of a spec are kept) */
-export function readRollSpec(ed: EditorState, action: Record<string, unknown>, field: ActionField, name: string, data: Record<string, unknown>, check: boolean) {
+/** A save's or check's what, read back into the action's own fields: only the parts changed (a list of abilities is kept) */
+export function readRollSpec(ed: EditorState, action: Record<string, unknown>, _field: ActionField, name: string, data: Record<string, unknown>, check: boolean) {
   if (!(`${name}.mode` in data)) return;
-  const stored = getByPath(action, field.path);
-  const was = rollSpecContext(ed, name, stored, check);
+  const was = rollSpecContext(ed, name, action, check);
   const wasMode = was.custom ? "custom" : was.activity ? "activity" : "applying";
   const text = (part: string) => String(data[`${name}.${part}`] ?? "");
   const mode = text("mode");
+  const dc = () => Number.isNumeric(text("dc")) ? Number(text("dc")) : text("dc");
   if (mode !== wasMode) {
-    const value = mode === "applying" ? "applying" : mode === "activity" ? `${ACTIVITY_REF}${text("activity")}`
-      : { ability: text("ability"), ...(text("skill") ? { skill: text("skill") } : {}), dc: Number.isNumeric(text("dc")) ? Number(text("dc")) : text("dc") };
-    return void setByPath(action, field.path, value);
+    for (const key of ["applying", "activity", "ability", "skill", "dc", "tick"]) delete action[key];
+    if (mode === "applying") action.applying = true;
+    else if (mode === "activity") action.activity = text("activity");
+    else Object.assign(action, { ability: text("ability"), ...(text("skill") ? { skill: text("skill") } : {}), dc: dc() });
+    return;
   }
   if (mode === "activity") {
-    if (`${ACTIVITY_REF}${text("activity")}` !== stored) setByPath(action, field.path, `${ACTIVITY_REF}${text("activity")}`);
+    if (text("activity") !== action.activity) action.activity = text("activity");
     return;
   }
   if (mode !== "custom") return;
-  const spec: Record<string, unknown> = isPlain(stored) ? { ...stored } : {};
   const selected = (options: { value: string, selected: boolean }[]) => options.find(o => o.selected)?.value ?? "";
-  let changed = false;
-  if (text("ability") !== selected(was.abilities)) { spec.ability = text("ability"); changed = true; }
+  if (text("ability") !== selected(was.abilities)) action.ability = text("ability");
   if (check && text("skill") !== selected(was.skills)) {
-    if (text("skill")) spec.skill = text("skill"); else delete spec.skill;
-    changed = true;
+    if (text("skill")) action.skill = text("skill"); else delete action.skill;
   }
-  if (text("dc") !== String(was.dc)) { spec.dc = Number.isNumeric(text("dc")) ? Number(text("dc")) : text("dc"); changed = true; }
-  if (changed) setByPath(action, field.path, spec);
+  if (text("dc") !== String(was.dc)) action.dc = dc();
 }

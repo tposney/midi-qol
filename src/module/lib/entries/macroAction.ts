@@ -11,14 +11,14 @@ import { registerAction, type ActionRun } from "./engine.js";
  */
 
 /** The macro's name with nothing given: the item's own */
-export function macroName(action: { macro?: unknown }): string {
-  return typeof action.macro === "string" && action.macro.trim() ? action.macro.trim() : "ItemMacro";
+export function macroName(action: { name?: unknown }): string {
+  return typeof action.name === "string" && action.name.trim() ? action.name.trim() : "ItemMacro";
 }
 
 type ActivityLike = { item?: Item.Implementation, id?: string };
 
 async function macroAction(run: ActionRun) {
-  const name = macroName(run.action as { macro?: unknown });
+  const name = macroName(run.action as { name?: unknown });
   const item = entryItem(run.found) ?? run.context.item;
   const own = (run.found.document as ActivityLike).item ? run.found.document as unknown as Activity : run.context.activity;
   const data = { entryId: run.found.entry.id, entryEvent: run.eventId, target: run.context.target, event: run.context.event };

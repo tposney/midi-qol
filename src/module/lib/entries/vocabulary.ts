@@ -7,6 +7,8 @@ import type { RecognisedTrigger, VerbTerm } from "./editorServices.js";
 import { describeActions, describeEvents, type ActionSentence, type ActionWords, type EventWording } from "./engine.js";
 import { registerRecipe, type Recipe } from "./recipes.js";
 import { storedWhoName } from "./names.js";
+import { migrateAction } from "./legacyFormat.js";
+import { isEntryAction } from "./types.js";
 import type { TriggerGroup } from "./sentences.js";
 import type { Entry, EntryAction, EntryHome } from "./types.js";
 
@@ -25,7 +27,7 @@ import type { Entry, EntryAction, EntryHome } from "./types.js";
  * event, who and condition themselves and is read back by the trigger's name.
  *
  * A verb names a run of actions with places to fill: `{ id: "my-module.shove", label: "shove {to} {feet} ft",
- * do: [{ move: { push: "{feet}" }, to: "{to}" }], slots: { feet: 10, to: "target" } }`. Offered where an action is
+ * do: [{ type: "move", push: "{feet}", to: "{to}" }], slots: { feet: 10, to: "target" } }`. Offered where an action is
  * chosen; an entry keeps the actions themselves and is read back by the verb's words.
  */
 
@@ -178,7 +180,8 @@ export function loadVocabulary(source: string, vocabulary: unknown, label = sour
   for (const verb of Array.isArray(document.verbs) ? document.verbs : []) {
     const id = String(verb?.id ?? "");
     if (!id || typeof verb.label !== "string" || !Array.isArray(verb.do) || !verb.do.length) { record.problems.push(`verb "${id}": needs an id, its words (label) and its actions (do)`); continue; }
-    named.push(verb);
+    // Verbs written before actions were flat
+    named.push({ ...verb, do: verb.do.map((action: unknown) => migrateAction(action)).filter(isEntryAction) });
     record.verbs.push(id);
   }
   verbs.set(source, named);
@@ -229,7 +232,8 @@ function triggerGroups(home: EntryHome, registered: readonly string[]): TriggerG
 /** The term whose event and who are the entry's and whose condition is one of the entry's (the one saying most) */
 function recognise(entry: Entry, home: EntryHome): RecognisedTrigger | undefined {
   if (typeof entry.on !== "string") return undefined;
-  const who = typeof entry.who === "string" ? storedWhoName(entry.who) : entry.who === undefined ? "" : undefined;
+  const one = Array.isArray(entry.who) ? undefined : entry.who;
+  const who = one === undefined ? (entry.who === undefined ? "" : undefined) : one.is === "near" ? undefined : storedWhoName(one.is);
   const pieces = typeof entry.if === "string" ? splitTop(entry.if, "&&") : [];
   let best: { term: VocabularyTrigger, at: number } | undefined;
   for (const term of [...triggers.values()].flat()) {

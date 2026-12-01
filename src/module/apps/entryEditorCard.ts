@@ -244,7 +244,7 @@ export function cardContext(ed: EditorState, h: Home, at: number) {
   const ruled = new Set<string>();
   const collect = (actions: unknown) => {
     for (const a of (Array.isArray(actions) ? actions : []) as Record<string, unknown>[]) {
-      const effect = a?.effect === "apply" && typeof a.what === "string" ? itemEffects.find(e => e.name === a.what || e.id === a.what) : undefined;
+      const effect = a?.type === "effect" && a.mode === "apply" && typeof a.what === "string" ? itemEffects.find(e => e.name === a.what || e.id === a.what) : undefined;
       if (effect?.name) ruled.add(effect.name);
       collect(a?.then); collect(a?.else);
     }

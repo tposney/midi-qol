@@ -20,15 +20,15 @@ describe.skipIf(!hasContent)("the behaviour model", () => {
     expect(classify(entry({ on: "turnStart" }), "effect")).toEqual({ kind: "trigger" });
     expect(classify(entry({ on: "action" }), "effect")).toEqual({ kind: "button" });
     expect(classify(entry({ on: "cover" }), "effect")).toEqual({ kind: "statement" });
-    expect(classify(entry({ on: "roll.preResult", who: "owner", offer: "ask" }), "item")).toEqual({ kind: "bonus" });
-    expect(classify(entry({ on: "hit", who: "owner", offer: "reaction" }), "item")).toEqual({ kind: "reaction" });
-    expect(classify(entry({ on: "use.configure", who: "owner", offer: "casting" }), "item")).toEqual({ kind: "option", step: "use.configure" });
-    expect(classify(entry({ on: "use.hit", who: "owner", offer: "ask" }), "item")).toEqual({ kind: "trigger", step: "use.hit" });
+    expect(classify(entry({ on: "roll.preResult", who: { is: "owner" }, offer: "ask" }), "item")).toEqual({ kind: "bonus" });
+    expect(classify(entry({ on: "hit", who: { is: "owner" }, offer: "reaction" }), "item")).toEqual({ kind: "reaction" });
+    expect(classify(entry({ on: "use.configure", who: { is: "owner" }, offer: "casting" }), "item")).toEqual({ kind: "option", step: "use.configure" });
+    expect(classify(entry({ on: "use.hit", who: { is: "owner" }, offer: "ask" }), "item")).toEqual({ kind: "trigger", step: "use.hit" });
     expect(classify(entry({ on: "use.hit" }), "item")).toEqual({ kind: "step", step: "use.hit" });
   });
 
   it("reads the activities an entry uses, and an activity a condition names", () => {
-    expect(entryActivityRefs(entry({ activity: "cost000000000000", do: [{ damage: "activity" }, { save: "activity:save000000000000", then: [{ use: "follow" }] }] })))
+    expect(entryActivityRefs(entry({ activity: "cost000000000000", do: [{ type: "damage", formula: "activity" }, { type: "save", activity: "save000000000000", then: [{ type: "use", activity: "follow" }] }] })))
       .toEqual(["save000000000000", "follow", "cost000000000000"]);
     expect(namedActivity("use.activity.id === 'ABPaLpY5mrKpB4ou'")).toEqual({ activity: "ABPaLpY5mrKpB4ou" });
     expect(namedActivity("use.activity?.id === \"x\" && target.sizeRank <= actor.sizeRank")).toEqual({ activity: "x", rest: "target.sizeRank <= actor.sizeRank" });
@@ -87,13 +87,13 @@ describe.skipIf(!hasContent)("the behaviour model", () => {
       name: "x", effects: [{ id: "eff0000000000000", name: "Burning", overTime: ["burn"] }],
       activities: [
         { id: "main000000000000", type: "attack", then: "follow", other: "extra00000000000", applies: ["eff0000000000000"],
-          entries: [entry({ id: "late", on: "use.end" }), entry({ id: "early", on: "use.configure" }), entry({ id: "swap", on: "use.target.hit", do: [{ damageChange: { multiplier: 0.5 } }] })] },
-        { id: "follow0000000000", identifier: "follow", type: "save", automationOnly: true, then: "main000000000000", entries: [entry({ id: "loop", on: "use.end", do: [{ use: "activity:follow0000000000" }] })] },
+          entries: [entry({ id: "late", on: "use.end" }), entry({ id: "early", on: "use.configure" }), entry({ id: "swap", on: "use.target.hit", do: [{ type: "damageChange", multiplier: 0.5 }] })] },
+        { id: "follow0000000000", identifier: "follow", type: "save", automationOnly: true, then: "main000000000000", entries: [entry({ id: "loop", on: "use.end", do: [{ type: "use", activity: "follow0000000000" }] })] },
         { id: "extra00000000000", type: "damage" },
         { id: "burn000000000000", identifier: "burn", type: "damage", automationOnly: true },
         { id: "lost000000000000", type: "damage", automationOnly: true }
       ],
-      entries: [entry({ id: "gone", on: "use.hit", do: [{ use: "nothing-here" }] })]
+      entries: [entry({ id: "gone", on: "use.hit", do: [{ type: "use", activity: "nothing-here" }] })]
     });
     const main = m.uses.find(u => u.activityId === "main000000000000")!;
     expect(main.steps.map(r => r.entry.id)).toEqual(["early", "swap", "late"]);
@@ -109,7 +109,7 @@ describe.skipIf(!hasContent)("the behaviour model", () => {
     expect(m.unreached.map(u => u.activityId)).toEqual(["lost000000000000"]);
     expect(m.anyUse[0].launches).toEqual([{ via: "entry", activityId: "nothing-here", missing: true }]);
     // "this" in an entry's use is the entry's own activity: a chosen one, so a link
-    const self = buildBehaviour({ name: "x", effects: [], activities: [{ id: "orb0000000000000", type: "attack", entries: [entry({ id: "leap", on: "use.completed", do: [{ use: "this" }] })] }] });
+    const self = buildBehaviour({ name: "x", effects: [], activities: [{ id: "orb0000000000000", type: "attack", entries: [entry({ id: "leap", on: "use.completed", do: [{ type: "use", activity: "this" }] })] }] });
     expect(self.uses[0].steps[0].launches).toEqual([{ via: "entry", activityId: "orb0000000000000" }]);
   });
 

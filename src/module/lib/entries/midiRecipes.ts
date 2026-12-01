@@ -7,52 +7,52 @@ const SPELL = "tags.use.kind === 'spell'";
 export const MIDI_RECIPES: readonly Recipe[] = [
   {
     id: "extraDamage", homes: ["item", "activity", "effect"],
-    entry: home => ({ on: "use.hit", ...(home === "item" ? { who: "self" as const } : home === "effect" ? { who: "self" as const } : {}), if: "!!tags.use.attack", do: [{ damage: "1d6", to: "target" }] })
+    entry: home => ({ on: "use.hit", ...(home === "item" ? { who: { is: "self" as const } } : home === "effect" ? { who: { is: "self" as const } } : {}), if: "!!tags.use.attack", do: [{ type: "damage", formula: "1d6", to: "target" }] })
   },
   {
     id: "damageWhenHit", homes: ["effect"],
-    entry: () => ({ on: "hit", if: "event.actor?.uuid === entry.origin.actor?.uuid", do: [{ damage: "1d6", to: "target" }] })
+    entry: () => ({ on: "hit", if: "event.actor?.uuid === entry.origin.actor?.uuid", do: [{ type: "damage", formula: "1d6", to: "target" }] })
   },
   {
     id: "rollBonus", homes: ["item", "activity"],
-    entry: () => ({ on: "roll.preResult", who: "self", offer: "ask", do: [{ bonus: { kind: "add", formula: "1d4" }, rolls: ["attack", "save", "check"] }] })
+    entry: () => ({ on: "roll.preResult", who: { is: "self" }, offer: "ask", do: [{ type: "bonus", kind: "add", formula: "1d4", rolls: ["attack", "save", "check"] }] })
   },
   {
     id: "saveEachTurn", homes: ["effect"],
-    entry: () => ({ on: "turnEnd", do: [{ save: "applying", then: [{ end: true }] }] })
+    entry: () => ({ on: "turnEnd", do: [{ type: "save", applying: true, then: [{ type: "end" }] }] })
   },
   {
     id: "damageEachTurn", homes: ["effect"],
-    entry: () => ({ on: "turnStart", do: [{ damage: "1d6", type: "fire" }] })
+    entry: () => ({ on: "turnStart", do: [{ type: "damage", formula: "1d6", damageType: "fire" }] })
   },
   {
     id: "reduceDamage", homes: ["item", "effect"],
-    entry: () => ({ on: "damaging", do: [{ damageChange: { stage: "flatReduction", amount: "5" } }] })
+    entry: () => ({ on: "damaging", do: [{ type: "damageChange", stage: "flatReduction", amount: "5" }] })
   },
   {
     id: "shareDamage", homes: ["effect"],
-    entry: () => ({ on: "damaging", do: [{ transfer: { to: "origin", amount: "half" } }] })
+    entry: () => ({ on: "damaging", do: [{ type: "transfer", to: "origin", amount: "half" }] })
   },
   {
     // Toll the Dead: bigger dice against a target missing hit points
     id: "damageDice", homes: ["item", "activity"],
-    entry: home => ({ on: "use.targeted", ...(home === "item" ? { who: "self" as const } : {}), if: "targets.some(t => t.attributes.hp.value < t.attributes.hp.max)", do: [{ change: { damageDie: 12 } }] })
+    entry: home => ({ on: "use.targeted", ...(home === "item" ? { who: { is: "self" as const } } : {}), if: "targets.some(t => t.attributes.hp.value < t.attributes.hp.max)", do: [{ type: "change", damageDie: 12 }] })
   },
   {
     id: "changeSpell", homes: ["item"],
-    entry: () => ({ on: "use.configure", who: "self", if: SPELL, offer: "casting", group: "metamagic", cost: { amount: 1, from: ["metamagic-adept", "font-of-magic"], label: "midi-qol.Metamagic.SorceryPoints" }, do: [{ change: { range: "@value * 2" } }] })
+    entry: () => ({ on: "use.configure", who: { is: "self" }, if: SPELL, offer: "casting", group: "metamagic", cost: { amount: 1, from: ["metamagic-adept", "font-of-magic"], label: "midi-qol.Metamagic.SorceryPoints" }, do: [{ type: "change", range: "@value * 2" }] })
   },
   {
     id: "breakFree", homes: ["effect"],
-    entry: () => ({ on: "action", label: "Break free", who: ["self", { within: "reach", of: "self" }], do: [{ check: { ability: "str", skill: "ath", dc: "@entry.origin.dc" }, then: [{ end: true }] }] })
+    entry: () => ({ on: "action", label: "Break free", who: [{ is: "self" }, { is: "near", within: "reach", of: "self" }], do: [{ type: "check", ability: "str", skill: "ath", dc: "@entry.origin.dc", then: [{ type: "end" }] }] })
   },
   {
     id: "table", homes: ["item", "activity", "effect"],
-    entry: home => ({ on: home === "effect" ? "turnStart" : "use.end", do: [{ table: { id: "table", formula: "1d20", rows: [{ range: [20, 20], label: "", do: [] }] } }] })
+    entry: home => ({ on: home === "effect" ? "turnStart" : "use.end", do: [{ type: "table", id: "table", formula: "1d20", rows: [{ range: [20, 20], label: "", do: [] }] }] })
   },
   {
     id: "whenEnds", homes: ["effect"],
-    entry: () => ({ on: "ended", do: [{ effect: "apply", what: "prone", to: "self" }] })
+    entry: () => ({ on: "ended", do: [{ type: "effect", mode: "apply", what: "prone", to: "self" }] })
   }
 ];
 

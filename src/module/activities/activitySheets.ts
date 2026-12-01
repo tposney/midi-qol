@@ -1,3 +1,4 @@
+import { mountEntries } from "../apps/entriesForm.js";
 import type { AnyMutableObject } from "fvtt-types/utils";
 import { onActivityTypeAdopted } from "./activityPrototype.js";
 import { i18n, specialDurationChoices } from "../../midi-qol.js";
@@ -58,7 +59,7 @@ export function registerSheetExtras(type: string, extras: SheetExtras) {
   sheetExtras.set(type, extras);
 }
 
-const MIDI_SUB_TABS = ["modConditions", "workflowSettings", "activityManagement", "overtime", "activityMacro"];
+const MIDI_SUB_TABS = ["modConditions", "workflowSettings", "activityManagement", "overtime", "activityMacro", "rules"];
 
 type ClassStatics = { PARTS?: Record<string, { template: string, templates?: string[] }>, CLEAN_ARRAYS?: string[], DEFAULT_OPTIONS?: object };
 
@@ -106,6 +107,7 @@ export function installActivitySheets() {
   Hooks.on("renderActivitySheet", renderActivitySheetHook);
   Hooks.on("renderActivitySheet", showEnchantedFields);
   Hooks.on("renderActivitySheet", showConditionWords);
+  Hooks.on("renderActivitySheet", mountActivityRules);
 }
 
 /** Under each condition field of the sheet: the condition in words, where midi knows any of it (after the enchanted values are in) */
@@ -166,7 +168,7 @@ function addMidiTab(app: ActivitySheetApp, context: AnyMutableObject) {
   const marked = app._markTabs({ "midi-qol": { id: "midi-qol", group: "sheet", icon: "fa-solid fa-sun", label: "midi-qol", tabs: {
     modConditions: sub("modConditions", "fa-solid fa-filter"), workflowSettings: sub("workflowSettings", "fa-solid fa-gears"),
     activityManagement: sub("activityManagement", "fa-solid fa-sitemap"), overtime: sub("overtime", "fa-solid fa-clock"),
-    activityMacro: sub("activityMacro", "fa-solid fa-file-pen")
+    activityMacro: sub("activityMacro", "fa-solid fa-file-pen"), rules: sub("rules", "fa-solid fa-list-check")
   } } });
   context.tabs = { ...(context.tabs ?? {}), "midi-qol": marked["midi-qol"] };
   // midi's tab part reads its own tab (dnd5e sets context.tab in each of its parts, and the context is shared)
@@ -376,6 +378,24 @@ function openConditionBuilder(this: ActivitySheetApp, _event: PointerEvent, targ
 
 function openRegionBehaviorEditor(this: ActivitySheetApp) {
   new RegionBehaviorEditor(this.activity).render({ force: true });
+}
+
+/** The activity's rules (midiEntries), edited in its sheet's Rules tab */
+function mountActivityRules(app: unknown, element: HTMLElement) {
+  if (!isMidiSheet(app)) return;
+  const host = element.querySelector<HTMLElement>(".midi-qol-entries-host");
+  const activity = app.activity;
+  if (!host || !activity) return;
+  const item = app.item;
+  mountEntries(host, {
+    home: "activity",
+    get: (): unknown => foundry.utils.getProperty(activity, "_source.midiEntries") ?? activity.midiEntries,
+    set: entries => activity.update({ midiEntries: entries }),
+    // @ts-expect-error no dnd5e-types
+    activities: [...(item?.system.activities ?? [])].map((a: { id: string, name?: string }) => ({ id: a.id, name: a.name })),
+    effects: (item?.effects.contents ?? []).map(e => ({ id: e.id ?? "", name: e.name })),
+    conditionParent: item?.parent instanceof Actor ? item.parent : item ?? null
+  });
 }
 
 /**

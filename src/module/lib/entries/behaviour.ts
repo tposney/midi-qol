@@ -200,16 +200,14 @@ const OWN_TIME = new Set(["bonus", "reaction", "minute", "hour", "day", "longRes
 const STATEMENTS = new Set(["cover", "perception"]);
 /** Actions that replace an outcome rather than add to it */
 const REPLACING = new Set(["damageChange", "retarget", "fails", "transfer"]);
-const NOT_ACTION_KEYS = new Set(["if", "label", "for", "to", "then", "else", "rolls", "id", "type", "what"]);
-const ACTIVITY_REF = "activity:";
 
 const events = (entry: Entry): string[] => [entry.on ?? []].flat().filter(e => typeof e === "string");
 const isUseEvent = (event: string) => event.startsWith("use.");
 const isRollEvent = (event: string) => event.startsWith("roll.");
 
-/** An action's kind: its first key that isn't a qualifier */
+/** An action's kind: its type */
 export function actionKind(action: EntryAction): string | undefined {
-  return Object.keys(action).find(key => !NOT_ACTION_KEYS.has(key));
+  return typeof action.type === "string" ? action.type : undefined;
 }
 
 function walkActions(actions: EntryAction[] | undefined, visit: (action: EntryAction) => void): void {
@@ -221,23 +219,11 @@ function walkActions(actions: EntryAction[] | undefined, visit: (action: EntryAc
   }
 }
 
-const refOf = (value: unknown): string | undefined => {
-  if (typeof value !== "string" || !value) return undefined;
-  if (value.startsWith(ACTIVITY_REF)) return value.slice(ACTIVITY_REF.length) || undefined;
-  return value;
-};
-
 /** The activities an entry's actions use: `use`, a save or check of an activity, and the activity that is its cost */
 export function entryActivityRefs(entry: Entry): string[] {
   const refs: string[] = [];
   walkActions(entry.do, action => {
-    const use = action.use;
-    if (typeof use === "string") refs.push(refOf(use) ?? "");
-    else if (use && typeof use === "object" && typeof (use as { activity?: unknown }).activity === "string") refs.push(refOf((use as { activity: string }).activity) ?? "");
-    for (const key of ["save", "check"]) {
-      const value = action[key];
-      if (typeof value === "string" && value.startsWith(ACTIVITY_REF)) refs.push(value.slice(ACTIVITY_REF.length));
-    }
+    if (["use", "save", "check"].includes(action.type) && typeof action.activity === "string") refs.push(action.activity);
   });
   if (entry.activity) refs.push(entry.activity);
   return [...new Set(refs.filter(Boolean))];
@@ -252,8 +238,8 @@ export function namedActivity(condition: string | undefined): { activity: string
 
 function watchOf(who: EntryWho | EntryWho[] | undefined, home: RowSource["home"]): Watch {
   const first = engineWho(Array.isArray(who) ? who[0] : who, home);
-  if (first && typeof first === "object") return "near";
-  if (first === "owner" || first === "bearer" || first === "origin" || first === "this") return first;
+  if (first?.is === "near") return "near";
+  if (first?.is === "owner" || first?.is === "bearer" || first?.is === "origin" || first?.is === "this") return first.is;
   return home === "effect" ? "bearer" : "this";
 }
 

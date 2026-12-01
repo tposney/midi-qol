@@ -1,3 +1,4 @@
+import { bonusEffectOf } from "./actionFields.js";
 import { register } from "../../api/services.js";
 import type { BonusCandidate, BonusCost, BonusEffect, BonusPhase, BonusRollKind, RollBonusQuery } from "../../services/rollBonuses/service.js";
 import { collectEntries, conditionDataFor, entryHolds, holds, limitAllows, spendEntryLimit, type EventContext } from "./engine.js";
@@ -69,8 +70,8 @@ async function entryCandidates(query: RollBonusQuery): Promise<BonusCandidate[]>
     const activity = entryActivity(f);
     const item = activity?.item ?? (f.document instanceof Item ? f.document : undefined);
     f.entry.do.forEach((action, index) => {
-      const bonus = action.bonus as BonusEffect | undefined;
-      if (!bonus || typeof bonus !== "object" || !("kind" in bonus)) return;
+      const bonus = bonusEffectOf(action);
+      if (!bonus) return;
       const rolls = action.rolls === undefined ? undefined : [action.rolls].flat() as BonusRollKind[];
       if (rolls && !rolls.includes(query.kind)) return;
       const label = (typeof action.label === "string" ? action.label : undefined) ?? activity?.name ?? (f.document as { name?: string }).name ?? f.entry.id;

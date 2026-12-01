@@ -64,11 +64,11 @@ function failsFor(run: ActionRun, forSpec: string | string[] | undefined): strin
   return [...uuids];
 }
 
-/** `{ fails: "triggering" | "use", for? }` */
+/** `{ type: "fails", which: "triggering" | "use", for? }` */
 async function failsAction(run: ActionRun): Promise<void> {
   const label = typeof run.action.label === "string" ? run.action.label : (run.found.document as { name?: string }).name ?? run.found.entry.id;
   const own = run.context.workflow;
-  const which = run.action.fails;
+  const which = run.action.which;
   const forSpec = run.action.for;
   const forUuids = typeof forSpec === "string" || Array.isArray(forSpec) ? failsFor(run, forSpec as string | string[]) : undefined;
   if (forUuids && !forUuids.length) return;

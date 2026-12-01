@@ -25,7 +25,7 @@ async function count(value: unknown, run: ActionRun): Promise<number> {
 }
 
 async function grantAttacksAction(run: ActionRun) {
-  const spec = (run.action.grantAttacks ?? {}) as { count?: unknown, filter?: string, kind?: string, spends?: string };
+  const spec = run.action as { count?: unknown, filter?: string, kind?: string, spends?: string };
   const actor = run.found.actor ?? run.context.actor;
   const n = await count(spec.count ?? 1, run);
   if (!actor || !(n > 0)) return { success: false };

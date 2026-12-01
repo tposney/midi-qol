@@ -22,13 +22,13 @@ const entryOf = (activity: Activity | null | undefined) => (activity as { flags?
 const labelOf = (f: FoundEntry) => typeof (f.entry as { label?: unknown }).label === "string" ? (f.entry as { label?: string }).label! : f.entry.id;
 
 /** A converted OverTime action save (`actionSave=`): its spec */
-const overtimeSave = (f: FoundEntry) => ((f.entry.do ?? []) as Record<string, unknown>[]).find(action => action.actionSave)?.actionSave as OvertimeDetails | undefined;
+const overtimeSave = (f: FoundEntry) => ((f.entry.do ?? []) as Record<string, unknown>[]).find(action => action.type === "actionSave")?.details as OvertimeDetails | undefined;
 
 /** The entries the bearer itself can take: its `action` entries, and OverTime action saves */
 function bearerActions(effect: ActiveEffect.Implementation, actor: Actor.Implementation): FoundEntry[] {
   const actions = actorEffectEntries(actor, "action").filter(f => f.document === effect).filter(f => {
-    const who = [f.entry.who ?? "bearer"].flat() as unknown[];
-    return who.some(w => w === "bearer" || w === "self");
+    const who = [f.entry.who ?? { is: "bearer" as const }].flat();
+    return who.some(w => w.is === "bearer" || w.is === "self");
   });
   const saves = actorEffectEntries(actor, "turnStart").filter(f => f.document === effect && overtimeSave(f)?.saveDC !== undefined && (overtimeSave(f)?.saveDC ?? -1) > -1);
   return [...actions, ...saves];
@@ -57,7 +57,7 @@ function activityData(f: FoundEntry, effect: ActiveEffect.Implementation, actor:
   }
   const actions = (f.entry.do ?? []) as Record<string, unknown>[];
   for (const kind of ["check", "save"] as const) {
-    const spec = actions.find(action => action[kind] && typeof action[kind] === "object")?.[kind] as { ability?: string | string[], skill?: string | string[], dc?: unknown } | undefined;
+    const spec = actions.find(action => action.type === kind && (action.ability !== undefined || action.skill !== undefined)) as { ability?: string | string[], skill?: string | string[], dc?: unknown } | undefined;
     if (!spec) continue;
     const dc = dcOf(spec.dc, conditionDataFor(f, { actor, event: { bearer: actor, effect, taker: actor } }));
     if (dc === undefined) continue;

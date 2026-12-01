@@ -1,0 +1,174 @@
+import { creatureLabel, knownCreature } from "./creatureWords.js";
+import { optionList } from "./editorServices.js";
+import { setActionModel } from "./engine.js";
+import { modelFields } from "./modelFields.js";
+
+/*
+ * midi's actions as data models: each action's own fields (the flat format: `{ type, ...fields }`), from which the
+ * entries form draws its inputs and reads them back. Labels are lang keys; an option's words are
+ * `midi-qol.Entries.Option.<action>.<field>.<value>`, else `midi-qol.Entries.Option.<field>.<value>`, else
+ * `midi-qol.Entries.Option.<value>`. A field's `choiceKind` lets the form offer the rule's own
+ * choice of that kind: `@choices.<id>` for a damage type, the choice's id for a choice of targets.
+ */
+
+type DataSchema = foundry.data.fields.DataSchema;
+type Choices = () => Record<string, string>;
+
+const has = (key: string) => !!game.i18n?.has(key);
+const say = (key: string) => game.i18n?.localize(key) ?? key;
+const F = (key: string) => `midi-qol.Entries.Field.${key}`;
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+
+/** Fixed values in words, for one action's field */
+function words(action: string, field: string, values: readonly string[], creatures = false): Choices {
+  return () => Object.fromEntries(values.map(value => {
+    for (const key of [`midi-qol.Entries.Option.${action}.${field}.${value}`, `midi-qol.Entries.Option.${field}.${value}`, `midi-qol.Entries.Option.${value}`])
+      if (has(key)) return [value, say(key)];
+    return [value, creatures && knownCreature(value) ? creatureLabel(value) : value];
+  }));
+}
+
+/** A named list's values in words (midi's and modules' entryOptions), with any extra values first */
+const listed = (list: string, include: readonly string[] = []): Choices => () => ({
+  ...Object.fromEntries(include.map(value => [value, has(`midi-qol.Entries.Option.${value}`) ? say(`midi-qol.Entries.Option.${value}`) : value])),
+  ...Object.fromEntries(optionList(list).map(o => [o.value, o.label]))
+});
+
+/** dnd5e's config table's ids in words */
+const configured = (table: string): Choices => () => {
+  const entries: Record<string, { label?: string } | string> = CONFIG.DND5E?.[table] ?? {};
+  return Object.fromEntries(Object.entries(entries).map(([id, v]) => [id, say(typeof v === "string" ? v : v.label ?? id)]));
+};
+
+/** The item being edited: its activities and effects (set by the form while it draws) */
+let edited: { activities: { id: string, name?: string }[], effects: { id: string, name?: string }[] } = { activities: [], effects: [] };
+export function setEditedItem(item: typeof edited): void { edited = item; }
+const activities: Choices = () => Object.fromEntries([["this", say("midi-qol.Entries.Option.activity.this")], ...edited.activities.map(a => [a.id, a.name || a.id])]);
+/** What an effect action applies or removes: the item's effects by name, the statuses, everything the item applied */
+const APPLIED = "__applied__";
+const effectRefs: Choices = () => ({
+  ...Object.fromEntries(edited.effects.map(e => [e.name ?? e.id, e.name ?? e.id])),
+  ...Object.fromEntries(CONFIG.statusEffects.filter(s => s.id).map(s => [s.id, `${say(s.name ?? s.id)} (${say("midi-qol.EntryEditor.Status")})`])),
+  [APPLIED]: say("midi-qol.EntryEditor.AppliedByItem")
+});
+const ROLL_KINDS = ["attack", "damage", "save", "check", "skill", "tool", "ac", "init", "deathSave", "concentration"];
+
+/** The models, made once Foundry's fields exist */
+export function registerMidiActionModels(): void {
+  const f = foundry.data.fields;
+  const { FormulaField, ListField, ManyField, ComboField, SelectField, TriStateField, PairsField } = modelFields();
+  const opt = { required: false, blank: true } as const;
+  const str = (label: string) => new f.StringField({ ...opt, label });
+  const formula = (label: string, numeric = false) => new FormulaField({ ...opt, label }, { numeric });
+  const num = (label: string) => new f.NumberField({ required: false, nullable: true, label });
+  const bool = (label: string) => new f.BooleanField({ required: false, label });
+  const tri = (label: string) => new TriStateField({ ...opt, label });
+  const list = (label: string) => new ListField({ ...opt, label });
+  const many = (label: string, choices: Choices) => new ManyField({ ...opt, label }, { choices });
+  const select = (label: string, choices: Choices, choiceKind?: string) => new SelectField({ ...opt, label }, { choices, choiceKind });
+  /** Whom: one of its words, a choice of targets, or any other name */
+  const whom = (label: string, choices: Choices) => new ComboField({ ...opt, label }, { choices, choiceKind: "targets" });
+  const multi = (label: string, choices: Choices) => new f.SetField(new f.StringField({ blank: false, choices }), { required: false, label });
+  const group = (label: string, fields: DataSchema) => new f.SchemaField(fields, { required: false, label });
+  const to = (action: string, values: readonly string[]) => whom(F("to"), words(action, "to", values, true));
+  const label = () => str(F("label"));
+  const rolls = () => many(F("rolls"), words("roll", "kind", ROLL_KINDS));
+  const model = (key: string, fields: () => DataSchema, initial: Record<string, unknown> = {}) => {
+    class ActionModel extends foundry.abstract.DataModel<DataSchema, null> {
+      static override defineSchema(): DataSchema { return fields(); }
+    }
+    Object.defineProperty(ActionModel, "name", { value: `${key}ActionModel` });
+    setActionModel(key, ActionModel, initial);
+  };
+  const BY = (key: string) => select(F("by"), words(key, "by", ["attacker", "bearer"], true));
+  const MODIFIERS = ["advantage", "disadvantage"];
+  /** A tick's card (an effect's turn): its flavor, roll mode, kill animation and macro */
+  const tickCard = (key: string) => ({ flavor: str(F("flavor")), rollMode: select(F("rollMode"), words(key, "rollMode", ["publicroll", "gmroll", "blindroll", "selfroll"])),
+    killAnim: bool(F("killAnim")), macro: str(F("tickMacro")) });
+  /** A formula, or `{ value, units }` (a range or duration with its own units) */
+  const amount = (label: string, units: Choices) => {
+    const parts = group(label, { value: formula(F("value"), true), units: select(F("units"), units) });
+    return new FormulaField({ ...opt, label }, { numeric: true, shape: value => isObj(value) ? parts : undefined });
+  };
+
+  model("damage", () => ({ formula: formula(F("formula")), damageType: select("DND5E.DamageType", listed("damageTypes"), "damageType"),
+    to: to("damage", ["target", "self", "attacker", "event.creature"]), critical: tri(F("critical")),
+    onSave: select(F("onSave"), words("damage", "onSave", ["half", "none", "full"])), label: label(), ...tickCard("damage") }), { formula: "1d6" });
+  model("heal", () => ({ formula: formula(F("formula")), healingType: select(F("healingType"), listed("healingTypes")),
+    to: to("heal", ["target", "self", "event.creature"]), label: label() }), { formula: "1d6" });
+  model("move", () => ({ push: formula(F("push"), true), pull: formula(F("pull"), true), slide: formula(F("slide"), true), angle: num(F("angle")),
+    place: select(F("place"), words("move", "place", ["inside", "beside", "outside"])), from: select(F("from"), words("move", "from", ["user", "bearer", "area"])),
+    to: to("move", ["target", "self", "event.creature"]) }), { push: 10 });
+  model("opportunityAttack", () => ({}));
+  model("end", () => ({}));
+  model("restoreSlots", () => ({ total: formula(F("slotTotal")), maxLevel: num(F("slotMaxLevel")), level: formula(F("slotLevel")), label: label() }), { total: "1" });
+  model("moveArea", () => ({ within: formula(F("areaWithin"), true), teleport: bool(F("teleport")) }), { within: 30 });
+  model("roll", () => ({ formula: formula(F("formula")), as: str(F("rollAs")), label: label() }), { formula: "1d4" });
+  model("tally", () => ({ name: str(F("tally")), add: formula(F("tallyAdd"), true), per: select(F("tallyPer"), words("tally", "per", ["turn", "round"])) }), { name: "total" });
+  model("grantAttacks", () => ({ count: formula(F("count"), true), filter: select(F("attackFilter"), words("grantAttacks", "filter", ["weapon", "unarmed", "light"])),
+    kind: select(F("window"), words("grantAttacks", "kind", ["action", "bonus", "reaction"])), spends: select(F("spends"), words("grantAttacks", "spends", ["action", "bonus", "reaction"])) }),
+    { count: 2, filter: "unarmed" });
+  model("bonus", () => ({ kind: select(F("kind"), words("bonus", "kind", ["add", "reroll", "mode", "replace", "outcome", "critical"])), formula: formula(F("formula")),
+    damageType: select("DND5E.DamageType", listed("damageTypes"), "damageType"), critical: select(F("critical"), words("bonus", "critical", ["double", "never", "force"])),
+    mode: select(F("mode"), words("bonus", "mode", MODIFIERS)), keep: select(F("keep"), words("bonus", "keep", ["new", "higher", "lower", "ask"])),
+    dice: select(F("dice"), words("bonus", "dice", ["max", "min", "choose"])), max: formula(F("diceMax"), true), addFormula: formula(F("addFormula")),
+    success: tri(F("success")), rolls: rolls(), when: select(F("when"), words("bonus", "when", ["failure", "success"])),
+    spendIf: select(F("spendIf"), words("bonus", "spendIf", ["success", "failure"])), label: label() }), { kind: "add", formula: "1d4" });
+  model("modifier", () => ({ mode: select(F("modifier"), words("modifier", "mode", ["advantage", "disadvantage", "noAdvantage", "noDisadvantage", "critical", "noCritical", "fumble", "noFumble", "success", "fail", "min", "max"])),
+    value: num(F("value")), rolls: rolls(), for: whom(F("for"), words("modifier", "for", ["self", "target", "attacker"], true)), label: label() }), { mode: "advantage" });
+  model("damageChange", () => ({ stage: select(F("stage"), words("damageChange", "stage", ["bonus", "flatReduction", "percentReduction", "complete"])),
+    amount: formula(F("amount")), multiplier: formula(F("multiplier"), true), damageTypes: multi(F("types"), listed("damageTypes")),
+    for: whom(F("for"), words("damageChange", "for", ["target"], true)), label: label() }), { stage: "flatReduction" });
+  const filter = group(F("what"), { spell: bool(F("filterSpell")), maxLevel: formula(F("filterMaxLevel"), true), check: bool(F("filterCheck")),
+    statuses: multi(F("filterStatuses"), listed("statuses")), fromTypes: multi(F("filterFromTypes"), listed("creatureTypes")), changes: list(F("filterChanges")) });
+  model("effect", () => ({ mode: select(F("effectMode"), words("effect", "mode", ["apply", "remove"])),
+    what: new SelectField({ ...opt, label: F("what") }, { choices: effectRefs, stored: { [APPLIED]: { origin: "this item" } },
+      shape: value => isObj(value) && !("origin" in value) ? filter : undefined }),
+    expiry: select(F("expiry"), words("effect", "expiry", ["sourceStart", "sourceEnd", "targetStart", "targetEnd", "turnStart", "turnEnd"])),
+    whole: bool(F("whole")), dependsOn: select(F("dependsOn"), words("effect", "dependsOn", ["concentration"])),
+    to: to("effect", ["self", "target", "event.creature", "origin", "anyone", "inside"]), label: label() }), { mode: "apply", what: "prone" });
+  model("fails", () => ({ which: select(F("fails"), words("fails", "which", ["triggering", "use"])), for: many(F("failsFor"), words("fails", "for", ["targets", "self"], true)), label: label() }),
+    { which: "triggering" });
+  model("ask", () => ({ id: str("midi-qol.EntryEditor.Choice.idHint"), label: label(),
+    kind: select(F("choiceKind"), words("ask", "kind", ["option", "damageType", "ability", "skill", "creatureType", "number", "allocate", "targets", "conditions"])),
+    options: list("midi-qol.EntryEditor.Choice.options"), max: formula(F("choiceMax"), true) }), { id: "choice", kind: "option", options: [] });
+  model("enchant", () => ({ item: str(F("enchantItem")), profile: str(F("enchantEffect")), remove: bool(F("enchantRemove")) }), { item: "" });
+  model("abort", () => ({ reason: str(F("reason")), label: label() }));
+  model("retarget", () => ({ to: whom(F("to"), words("retarget", "to", ["self", "bearer", "choose", "none"], true)), orLose: bool(F("orLose")), label: label() }), { to: "choose" });
+  model("transfer", () => ({ to: whom(F("to"), words("transfer", "to", ["origin", "bearer", "pool"], true)), amount: formula(F("amount")), keep: bool(F("keep")),
+    damageType: select("DND5E.DamageType", listed("damageTypes", ["none"]), "damageType"), label: label() }), { to: "origin" });
+  const rollFields = (key: "save" | "check") => ({
+    applying: bool(F("applying")), activity: select(F("activity"), activities),
+    ability: many("DND5E.Ability", configured("abilities")), ...(key === "check" ? { skill: many("DND5E.Skill", configured("skills")) } : {}),
+    dc: formula(F("dc"), true), by: BY(key), item: str(F("activityItem")), rollModifier: select(F("rollModifier"), words(key, "rollModifier", MODIFIERS)),
+    rolls: rolls(), to: to(key, ["self", "target", "taker", "inside", "event.creature"])
+  });
+  model("save", () => ({ ...rollFields("save"), damage: formula(F("damageOnFail")), damageType: select("DND5E.DamageType", listed("damageTypes"), "damageType"),
+    onSave: select(F("onSave"), words("save", "onSave", ["half", "none", "full"])), label: label(), ...tickCard("save") }), { applying: true });
+  model("check", () => ({ ...rollFields("check"), label: label() }), { ability: "str", dc: 10 });
+  model("use", () => ({ activity: select(F("use"), activities),
+    to: whom(F("useTo"), () => ({ target: say("midi-qol.Entries.Option.use.target"),
+      ...Object.fromEntries(["targets", "hitTargets", "missedTargets", "failedSaves", "saveTargets", "self", "near", "retarget"].map(v => [v, say(`midi-qol.TriggeredActivityTargetOptions.${v}`)])) })),
+    near: group(F("near"), { within: num(F("nearWithin")), max: formula(F("nearMax")),
+      disposition: select(F("nearDisposition"), () => Object.fromEntries(["any", "enemy", "ally"].map(v => [v, say(`midi-qol.Chain.Disposition.${v}`)]))) }),
+    rollAs: select(F("useRollAs"), () => Object.fromEntries(["self", "firstTarget", "firstHitTarget", "firstMissedTarget", "firstSaveTarget", "firstFailedSaveTarget"].map(v => [v, say(`midi-qol.TriggeredActivityRollAsOptions.${v}`)]))),
+    condition: str(F("useCondition")), chain: formula(F("chain")), consume: tri(F("useConsume")), configure: tri(F("useConfigure")),
+    item: str(F("activityItem")), rollModifier: select(F("rollModifier"), words("use", "rollModifier", MODIFIERS)), rolls: rolls(),
+    overtime: str(F("overtime")), label: label() }), { activity: "this" });
+  model("cover", () => ({ level: select(F("cover"), words("cover", "level", ["none", "half", "threeQuarters", "total"])),
+    ignore: multi(F("coverIgnore"), words("cover", "level", ["half", "threeQuarters", "total"])) }), { level: "half" });
+  model("perception", () => ({ invisible: tri(F("invisible")) }));
+  model("macro", () => ({ name: select(F("macro"), listed("macros")) }), { name: "ItemMacro" });
+  model("table", () => ({ id: str(F("tableId")), formula: formula(F("formula")), uuid: str(F("tableUuid")),
+    find: group(F("tableFind"), { name: str(F("tableFindName")), uuids: list(F("tableFindUuids")) }) }), { id: "table", formula: "1d20", rows: [] });
+  model("count", () => ({ counts: select(F("countKind"), words("count", "counts", ["saves", "fails"])), max: num(F("countMax")),
+    mode: select(F("countMode"), words("count", "mode", ["remove"])), replacement: str(F("countEffect")), reset: num(F("countReset")),
+    only: select(F("countOnly"), words("count", "only", ["reset"])) }), { counts: "saves" });
+  model("state", () => ({ values: new PairsField({ ...opt, label: F("state") }) }), { values: {} });
+  model("change", () => ({ activation: select(F("activation"), listed("activationTypes")), range: amount(F("range"), configured("distanceUnits")),
+    duration: amount(F("duration"), configured("timePeriods")),
+    components: multi(F("components"), () => Object.fromEntries(["none", "vocal", "somatic", "material"].map(c => [c, say(`midi-qol.Sentence.Condition.Component.${c}`)]))),
+    school: select(F("school"), listed("spellSchools")), spellLevel: formula(F("spellLevel")),
+    retype: group(F("retype"), { from: multi(F("damageTypeFrom"), listed("damageTypes")), to: select(F("damageTypeTo"), listed("damageTypes"), "damageType") }),
+    damageDie: num(F("damageDie")) }), { damageDie: 12 });
+}

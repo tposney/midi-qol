@@ -22,7 +22,7 @@ export const nextDie = (die?: number): number => DICE.find(d => d > (die ?? 0)) 
 
 export const CHANGE_OFFERS: readonly ChangeOffer[] = [
   { id: "damageDice", chip: "part", on: "use.targeted", change: die => ({ damageDie: nextDie(die) }) },
-  { id: "damageType", chip: "part", on: "use.targeted", change: () => ({ damageType: { to: "force" } }) },
+  { id: "damageType", chip: "part", on: "use.targeted", change: () => ({ retype: { to: "force" } }) },
   { id: "range", chip: "target", on: "use.configure", change: () => ({ range: "@value * 2" }) },
   { id: "activation", chip: "basics", on: "use.configure", change: () => ({ activation: "bonus" }) },
   { id: "duration", chip: "basics", on: "use.configure", change: () => ({ duration: "@value * 2" }) }

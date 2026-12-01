@@ -1,3 +1,4 @@
+import { changeSpec } from "./actionFields.js";
 import { tokenFor } from "../tokenResolver.js";
 import { i18n } from "../../../midi-qol.js";
 import type { Activity } from "../../../globals.js";
@@ -97,7 +98,9 @@ async function useConfigureChange(run: ActionRun, spec: Record<string, unknown>)
   }
   if (Object.keys(updates).length) await changeActivity(activity, updates);
   if (item && spec.components !== undefined) {
-    const remove = spec.components === "none" ? COMPONENTS : [spec.components].flat().map(String);
+    // "none": the spell has no components
+    const listed = [spec.components].flat().map(String);
+    const remove = listed.includes("none") ? COMPONENTS : listed.filter(c => COMPONENTS.includes(c));
     // @ts-expect-error no dnd5e-types
     const properties: Set<string> = item.system.properties;
     const kept = [...properties].filter(p => !remove.includes(p));
@@ -171,10 +174,10 @@ async function damageDieChange(run: ActionRun, die: number) {
 /** Where a damage die can still change: before the use's damage is rolled */
 const BEFORE_DAMAGE = new Set(["use.configure", "use.targeted"]);
 
-/** `{ change: { activation?, range?, duration?, components?, school?, spellLevel?, damageType?, damageDie? } }` */
+/** `{ type: "change", activation?, range?, duration?, components?, school?, spellLevel?, retype?: { from?, to }, damageDie? }` */
 async function changeAction(run: ActionRun) {
-  const spec = run.action.change as Record<string, unknown> | undefined;
-  if (!run.context.workflow || !spec || typeof spec !== "object") return;
+  const spec = changeSpec(run.action);
+  if (!run.context.workflow || !Object.keys(spec).length) return;
   if (spec.damageDie !== undefined) {
     if (BEFORE_DAMAGE.has(run.eventId)) await damageDieChange(run, Number(spec.damageDie));
     else console.warn(`midi-qol | entry ${run.found.entry.id}: change damageDie can't be made at ${run.eventId} (use.configure or use.targeted)`);
@@ -339,7 +342,7 @@ async function removeByFilter(run: ActionRun, actor: Actor.Implementation, spec:
 }
 
 async function effectAction(run: ActionRun) {
-  const mode = run.action.effect;
+  const mode = run.action.mode;
   if (mode !== "apply" && mode !== "remove") return;
   // Several things to apply or remove (a list, or the conditions an entry's choice picked): each in turn
   const list = whatList(run);
@@ -394,12 +397,10 @@ async function effectAction(run: ActionRun) {
   }
 }
 
-/** `{ table: TableDeclaration | uuid }`: drawn, and the drawn row's actions run as this entry's */
+/** `{ type: "table", uuid?, find?, formula?, rows?, id? }`: drawn, and the drawn row's actions run as this entry's */
 async function tableAction(run: ActionRun) {
-  const spec = run.action.table;
-  const declaration: TableDeclaration | undefined = typeof spec === "string" ? { id: run.found.entry.id, table: spec }
-    : spec && typeof spec === "object" ? { id: run.found.entry.id, ...(spec as Omit<TableDeclaration, "id">) } : undefined;
-  if (!declaration) return;
+  const { type: _type, uuid, if: _if, then: _then, else: _else, on: _on, label: _label, ...fields } = run.action;
+  const declaration = { id: run.found.entry.id, ...fields, ...(typeof uuid === "string" ? { table: uuid } : {}) } as TableDeclaration;
   const drawn = await rollTable(declaration, { workflow: run.context.workflow, rollData: run.conditionData, name: (run.found.document as { name?: string }).name });
   if (!drawn?.do?.length) return;
   const ran: string[] = [];
@@ -410,7 +411,7 @@ async function tableAction(run: ActionRun) {
 /** Actions run for a use as its activity's own (a drawn table row of the activity's table) */
 export async function runActivityActions(workflow: Workflow, id: string, list: readonly EntryAction[]): Promise<string[]> {
   const context = useContext(workflow);
-  const found: FoundEntry = { entry: { id, on: "table", do: [...list] }, home: "activity", document: workflow.activity as unknown as FoundEntry["document"], who: "this", actor: workflow.actor };
+  const found: FoundEntry = { entry: { id, on: "table", do: [...list] }, home: "activity", document: workflow.activity as unknown as FoundEntry["document"], who: { is: "this" }, actor: workflow.actor };
   const ran: string[] = [];
   await runActions(list, { eventId: "table", found, context, conditionData: conditionDataFor(found, context) }, ran);
   return ran;
@@ -491,11 +492,11 @@ export async function placeOwnEnchantment(workflow: Workflow): Promise<void> {
 }
 
 /**
- * `enchant: "<identifier or name>"`: an enchantment of the use's enchant activity (else the entry's item's) put on that
- * item of the owner's. `effect`: which enchantment, by name. `remove: true` takes the activity's enchantment off.
+ * `{ type: "enchant", item: "<identifier or name>" }`: an enchantment of the use's enchant activity (else the entry's item's) put on that
+ * item of the owner's. `profile`: which enchantment, by name. `remove: true` takes the activity's enchantment off.
  */
 async function enchantAction(run: ActionRun) {
-  const wanted = run.action.enchant;
+  const wanted = run.action.item;
   const actor = run.found.actor;
   if (typeof wanted !== "string" || !wanted || !actor) return;
   const used = run.context.workflow?.activity as Activity | undefined;
@@ -509,7 +510,7 @@ async function enchantAction(run: ActionRun) {
     }
     return;
   }
-  const effect = typeof run.action.effect === "string" ? run.action.effect : undefined;
+  const effect = typeof run.action.profile === "string" ? run.action.profile : undefined;
   if (!activity || !await placeEnchantment(activity, actor, wanted, effect)) enchantMissing(run.found.entry.label ?? run.found.entry.id, wanted);
 }
 
