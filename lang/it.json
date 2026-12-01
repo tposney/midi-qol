@@ -308,7 +308,7 @@
 "midi-qol.Misses": "Mancati",
 "midi-qol.Saves": "Salvataggi",
 "midi-qol.Damage": "Danno",
-"midi-qol.InvisAdvantage.Name": "Gli attaccanti invisibili/hidei hanno vantaggio/svantaggio negli attacchi",
+"midi-qol.InvisAdvantage.Name": "Non visti o invisibili",
 "midi-qol.InvisAdvantage.Hint": "(Regole come scritte) Gli attaccanti invisibili hanno vantaggio negli attacchi. Svantaggio se il bersaglio è invisibile",
 "midi-qol.InvisAdvantageOptions": {
   "none": "Non applicare",
@@ -317,7 +317,7 @@
 },
 "midi-qol.InvisVision.Name": "Forza la visione durante il controllo",
 "midi-qol.InvisVision.Hint": "Se selezionato, si comporta come se tutti i token avessero la visione abilitata. Non selezionato: i token senza visione possono vedere tutto",
-"midi-qol.HiddenAdvantage.Name": "Attaccanti nascosti hanno vantaggio/svantaggio negli attacchi",
+"midi-qol.HiddenAdvantage.Name": "Nascosti",
 "midi-qol.HiddenAdvantage.Hint": "Attaccanti nascosti hanno vantaggio negli attacchi. Svantaggio se il bersaglio è nascosto",
 "midi-qol.HiddenAdvantageOptions": {
   "none": "Non applicare",
@@ -331,7 +331,8 @@
   "longfail": "gittata bersaglio > gittata lunga: fallimento",
   "longdisadv": "gittata bersaglio > gittata lunga: svantaggio"
 },
-"midi-qol.NearbyFoe.Name": "Gli attacchi a distanza quando un nemico è più vicino di questo hanno svantaggio. 0 disabilita",
+"midi-qol.NearbyFoe.Name": "Nemico vicino",
+"midi-qol.NearbyFoe.Hint": "Gli attacchi a distanza quando un nemico è più vicino di questo hanno svantaggio. 0 disabilita",
 "midi-qol.WallsBlockRange.Name": "I muri bloccano gli attacchi a distanza",
 "midi-qol.WallsBlockRange.Hint1": "No = i muri non bloccano il controllo della gittata",
 "midi-qol.WallsBlockRange.Hint2": "center = controlla dal centro al centro della linea",
@@ -345,7 +346,7 @@
   "tokencover": "Copertura Alternativa dei Token",
   "tokenvisibility": "Visibilità alternativa Token - deprecated"
 },
-"midi-qol.NearbyAllyRanged.Name": "(Regola della Casa) Gli attacchi a distanza contro nemici vicini agli alleati hanno svantaggio.",
+"midi-qol.NearbyAllyRanged.Name": "Alleato vicino",
 "midi-qol.CoverCalculation.Name": "Calcola la Copertura",
 "midi-qol.CoverCalculation.Hint": "Calcola il bonus CA per i bersagli sotto copertura - le impostazioni sono prese dal modulo selezionato",
 "midi-qol.CoverCalculationOptions": {
@@ -354,15 +355,18 @@
   "tokencover": "Copertura Alternativa dei Token",
   "tokenvisibility": "Visibilità alternativa Token - deprecated"
 },
-"midi-qol.NearbyAllyRanged.Hint": "Gli attacchi a distanza con alleati nelle vicinanze (5 piedi) del bersaglio hanno svantaggio per i bersagli più piccoli di questa dimensione (l*l). 0 disabilita",
-"midi-qol.Incapacitated.Name": "I personaggi incapacitati non possono effettuare azioni o reazioni",
+"midi-qol.NearbyAllyRanged.Hint": "(Regola della Casa) Gli attacchi a distanza con alleati nelle vicinanze (5 piedi) del bersaglio hanno svantaggio per i bersagli più piccoli di questa dimensione (l*l). 0 disabilita",
+"midi-qol.Incapacitated.Name": "Azioni da incapacitati",
+"midi-qol.Incapacitated.Hint": "Cosa fa midi quando una creatura incapacitata compie un'azione.",
 "midi-qol.IncapacitatedOptions": {
     "nothing": "Non fare nulla",
     "enforce": "Non imporre alcuna azione",
     "warn": "Pubblica solo un avviso"
   },
-"midi-qol.CriticalSaves.Name": "(Regola della Casa) Successo/Fallimento critico sempre riuscito/fallito per i tiri salvezza",
-"midi-qol.MaxDRValue.Name": "(Regola della Casa) Abilitando questa opzione significa che verrà applicata solo la Riduzione Danno più efficace. Spento significa che la RD si accumula",
+"midi-qol.CriticalSaves.Name": "Tiri salvezza critici",
+"midi-qol.CriticalSaves.Hint": "(Regola della Casa) Un 20 naturale in un tiro salvezza riesce sempre e un 1 naturale fallisce sempre.",
+"midi-qol.MaxDRValue.Name": "Solo la riduzione danno maggiore",
+"midi-qol.MaxDRValue.Hint": "(Regola della Casa) Abilitando questa opzione significa che verrà applicata solo la Riduzione Danno più efficace. Spento significa che la RD si accumula",
 "midi-qol.invisible": "Invisibile",
 "midi-qol.hidden": "Nascosto",
 "midi-qol.DamageCardUndoHeader": "Ann.",
@@ -409,8 +413,8 @@
 "midi-qol.ActiveDefence.Hint": "Invece di far effettuare il tiro 'Per Colpire' al DM, i giocatori effettuano un tiro di difesa.",
 "midi-qol.ActiveDefenceDC.Name": "Mostra CD Difesa Attiva",
 "midi-qol.ActiveDefenceDC.Hint": "Se impostato, la CD di difesa attiva verrà mostrata nella scheda chat",
-"midi-qol.ActiveDefenceShow.Name": "Visualizzazione predefinita per tiri di difesa attiva",
-"midi-qol.ActiveDefenceShow.Hint": "Se impostato su 'Tiro Automatico', il tiro è nascosto al DM secondo le altre impostazioni",
+"midi-qol.ActiveDefenceShow.Name": "Visualizzazione tiri di difesa attiva",
+"midi-qol.ActiveDefenceShow.Hint": "Come vengono mostrati per impostazione predefinita i tiri di difesa attiva. Se impostato su 'Tiro Automatico', il tiro è nascosto al DM secondo le altre impostazioni",
 "midi-qol.ConsumeResource.Name": "Salta il dialogo del consumo di risorse",
 "midi-qol.ConsumeResource.Hint": "Se impostato, salta il dialogo del consumo di risorse (consumo di una risorsa/incantesimo predefinita e posizionamento dei template) a meno che non sia disponibile uno slot per incantesimi del livello corretto, o siano premuti i tasti Vantaggio + Svantaggio durante il clic",
 "midi-qol.ConsumeResourceOptions": {
@@ -419,7 +423,7 @@
   "item": "Auto Consumo Risorse/Usi",
   "both": "Auto Consumo Risorse/Slot Incantesimi"
 },
-"midi-qol.ChallengeModeArmor.Name": "Abilita la Classe Armatura Modalità Sfida",
+"midi-qol.ChallengeModeArmor.Name": "Armatura modalità sfida",
 "midi-qol.ChallengeModeArmorOptions": {
   "none": "Nessuna Classe Armatura Modalità Sfida",
   "challenge": "Classe Armatura Modalità Sfida (Base)",
@@ -478,7 +482,7 @@
   "overlay": "Aggiungi effetto come sovrapposizione",
   "normal": "Aggiungi effetto come icona"
 },
-"midi-qol.AddWounded.Name": "Segna come Ferito quando PF scendono sotto %",
+"midi-qol.AddWounded.Name": "Ferito sotto il % di PF",
 "midi-qol.AddWounded.Hint": "Aggiungi l'Effetto Conveniente Personalizzato 'Ferito' quando i PF sono inferiori alla percentuale specificata di PF massimi. 0 disabilita.",
 "midi-qol.autoFailFriendly": "Fallimento Automatico Amici",
 "midi-qol.RollToggle.Hint": "Attiva/disattiva l'impostazione di tiro veloce/automatico per tiri di attacco/danno/abilità",
@@ -543,7 +547,7 @@
   "4": "Le altre impostazioni aggiungono ulteriori dettagli/complessità"
 },
 "midi-qol.AddRow": "Aggiungi Riga",
-"midi-qol.CheckFlanking.Name": "Controlla il Fiancheggiamento",
+"midi-qol.CheckFlanking.Name": "Fiancheggiamento",
 "midi-qol.CheckFlanking.Hint": "Controlla se tu e i tuoi alleati fiancheggiano l'avversario. Fornisce all'attaccante il vantaggio e/o applica la condizione <strong>Fiancheggiante</strong> all'<h4>attaccante</h4> OPPURE applica la condizione Fiancheggiato al bersaglio",
 "midi-qol.CheckFlankingOptions": {
   "off": "Nessuno",
@@ -565,10 +569,10 @@
   "adv": "Attribuzione del vantaggio",
   "formulaadv": "Formula -> tooltip + attribuzione del vantaggio"
 },
-"midi-qol.OptionalCritRule.Name": "(House Rule) Margine di Tiro Critico",
-"midi-qol.OptionalCritRule.Hint": "I Tiri di Attacco superiori a questa soglia sopra la CA sono critici. -1 disattiva",
-"midi-qol.CriticalNat20.Name": "(House Rule) Consenti colpi critici normali",
-"midi-qol.CriticalNat20.Hint": "Un tiro sopra la soglia critica è comunque un colpo critico anche se non soddisfa i requisiti di margine",
+"midi-qol.OptionalCritRule.Name": "Margine di tiro critico",
+"midi-qol.OptionalCritRule.Hint": "(Regola della Casa) I Tiri di Attacco superiori a questa soglia sopra la CA sono critici. -1 disattiva",
+"midi-qol.CriticalNat20.Name": "Colpi critici normali",
+"midi-qol.CriticalNat20.Hint": "(Regola della Casa) Un tiro sopra la soglia critica è comunque un colpo critico anche se non soddisfa i requisiti di margine",
 "midi-qol.ActorOnUseMacros": "Macro Attore su Utilizzo",
 "midi-qol.MacroPass": "Macro Attore su Utilizzo",
 "midi-qol.MacroName": "Nome Macro",
@@ -591,8 +595,8 @@
 "midi-qol.HighlightSuccess.Hint": "Quando si visualizzano i colpi/mancati, i colpi/tiri salvezza sono in verde e gli mancati/fallimenti nei tiri salvezza in rosso",
 "midi-qol.HighLightCriticalAttackOnly.Name": "Evidenzia solamente colpi o fallimenti critici",
 "midi-qol.HighLightCriticalAttackOnly.Hint": "Sovrascrive evidenziazione in dnd5e dei colpiti e mancati ed evidenzia solamente i tiri dei colpi o fallimenti critici",
-"midi-qol.OptionalRuleVitality.Name": "(House Rule) Pool di Vitalità",
-"midi-qol.OptionalRuleVitality.Hint": "quando impostato su una risorsa, il danno applicato a un bersaglio con 0 PF fa danno alla risorsa della vitalità. Se quella risorsa raggiunge lo 0 il bersaglio è morto",
+"midi-qol.OptionalRuleVitality.Name": "Oggetto vitalità",
+"midi-qol.OptionalRuleVitality.Hint": "(Regola della Casa) quando impostato su una risorsa, il danno applicato a un bersaglio con 0 PF fa danno alla risorsa della vitalità. Se quella risorsa raggiunge lo 0 il bersaglio è morto",
 "midi-qol.AutoRerollInitiative.Name": "Ritira automaticamente l'iniziativa",
 "midi-qol.AutoRerollInitiative.Hint": "Ritira automaticamente l'iniziativa per tutti i combattenti all'inizio di un nuovo round. Attenzione: può interrompere la scadenza degli effetti del round/turno",
 "midi-qol.RollChecksBlind.Name": "Quali controlli delle caratteristiche dei giocatori sono tirati alla cieca",
@@ -1061,7 +1065,8 @@
   "midi-qol.OtherDamageFlavor": "Danno Alternativo",
   "midi-qol.OtherHealingFlavor": "Guarigione Alternativa",
   "midi-qol.RequireAmmunition.Name": "Richiede munizioni disponibili per un Attacco",
-  "midi-qol.CheckTwoHanded.Name": "Richiede nessuno scudo equipaggiato per attacchi a due mani o con mano secondaria",
+  "midi-qol.CheckTwoHanded.Name": "Nessuno scudo per attacchi a due mani",
+  "midi-qol.CheckTwoHanded.Hint": "Richiede nessuno scudo equipaggiato per attacchi a due mani o con mano secondaria",
   "midi-qol.NoAmmunition": "Ci sono 0 {name} nel tuo inventario",
   "midi-qol.NoAmmunitionAvailable": "Non ci sono munizioni nel tuo inventario.",
   "midi-qol.NoAmmunitionSelected": "Devi selezionare le munizioni da usare.",

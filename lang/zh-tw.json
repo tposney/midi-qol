@@ -383,7 +383,8 @@
     "midi-qol.Misses": "未命中",
     "midi-qol.Saves": "豁免檢定",
     "midi-qol.Damage": "傷害",
-    "midi-qol.InvisAdvantage.Name": "看不見/隱形的攻擊者在攻擊時具有優劣勢",
+    "midi-qol.InvisAdvantage.Name": "看不見或隱形",
+    "midi-qol.InvisAdvantage.Hint": "看不見或隱形的攻擊者攻擊時具有優勢；攻擊看不見或隱形的目標時具有劣勢。",
     "midi-qol.RAW2014Invisible.Hint": "<strong>RAW (2014)</strong> 隱形狀態(Condition)一律賦予優勢/劣勢；其他感官（盲視、震動感知）會抵消看不見的優勢/劣勢。",
     "midi-qol.RAW2024Invisible.Hint": "<strong>RAW (2024)</strong> 僅在另一生物無法「看見」你時賦予優勢/劣勢 — 盲視/真實視覺可抵消，但震動感知不行。",
     "midi-qol.InvisAdvantageOptions": {
@@ -394,7 +395,7 @@
     },
     "midi-qol.InvisVision.Name": "檢查時強制視野",
     "midi-qol.InvisVision.Hint": "<strong>勾選</strong>：行為如同所有 Token 均啟用了視野。<br><strong>未勾選</strong>：沒有視野的 Token 可看見所有東西。",
-    "midi-qol.HiddenAdvantage.Name": "躲藏的攻擊者在攻擊時具有優劣勢",
+    "midi-qol.HiddenAdvantage.Name": "躲藏",
     "midi-qol.HiddenAdvantage.Hint": "躲藏的攻擊者具有優勢。若目標處於躲藏狀態(Condition)則具有劣勢。",
     "midi-qol.HiddenAdvantageOptions": {
         "none": "不套用",
@@ -408,7 +409,8 @@
         "longfail": "距離 > 長程：失敗",
         "longdisadv": "距離 > 長程：劣勢"
     },
-    "midi-qol.NearbyFoe.Name": "當敵人近於此距離時，遠程攻擊具有劣勢。0 表示禁用",
+    "midi-qol.NearbyFoe.Name": "鄰近敵人",
+    "midi-qol.NearbyFoe.Hint": "當敵人近於此距離時，遠程攻擊具有劣勢。0 表示禁用",
     "midi-qol.WallsBlockRange.Name": "牆壁阻擋遠程攻擊",
     "midi-qol.WallsBlockRange.Hint": "若掩體模組判定為全面掩護(total cover)，則攻擊被阻擋。",
     "midi-qol.WallsBlockRangeOptionsNew": {
@@ -425,7 +427,7 @@
             "simplecover5e": "使用 Simple Cover 5e 模組計算掩體。"
         }
     },
-    "midi-qol.NearbyAllyRanged.Name": "（房規）對靠近盟友的敵方進行遠程攻擊具有劣勢",
+    "midi-qol.NearbyAllyRanged.Name": "鄰近盟友",
     "midi-qol.CoverCalculation.Name": "計算掩體",
     "midi-qol.CoverCalculation.Hint": "計算掩體內的目標 AC 加成 — 設定取自選定的模組",
     "midi-qol.CoverCalculationOptions": {
@@ -434,15 +436,18 @@
         "levelsautocover": "Levels Auto Cover",
         "tokencover": "Alternative Token Cover"
     },
-    "midi-qol.NearbyAllyRanged.Hint": "當目標附近（5 呎）有盟友且目標小於此尺寸 (w*h) 時，遠程攻擊具有劣勢。0 表示禁用",
-    "midi-qol.Incapacitated.Name": "當失能的角色(Actor)進行行動時，MidiQOL 應",
+    "midi-qol.NearbyAllyRanged.Hint": "（房規）當目標附近（5 呎）有盟友且目標小於此尺寸 (w*h) 時，遠程攻擊具有劣勢。0 表示禁用",
+    "midi-qol.Incapacitated.Name": "失能時的行動",
+    "midi-qol.Incapacitated.Hint": "失能的生物採取行動時 midi 的處理方式。",
     "midi-qol.IncapacitatedOptions": {
         "nothing": "不採取動作",
         "enforce": "強制禁止行動",
         "warn": "僅顯示警告"
     },
-    "midi-qol.CriticalSaves.Name": "（房規）豁免檢定達成重擊/嚴重失誤一律成功/失敗",
-    "midi-qol.MaxDRValue.Name": "（房規）啟用此項表示僅套用最有效的傷害減免。關閉則為減免可疊加",
+    "midi-qol.CriticalSaves.Name": "豁免重擊",
+    "midi-qol.CriticalSaves.Hint": "（房規）豁免檢定擲出自然 20 一律成功，擲出自然 1 一律失敗。",
+    "midi-qol.MaxDRValue.Name": "僅最大傷害減免",
+    "midi-qol.MaxDRValue.Hint": "（房規）啟用此項表示僅套用最有效的傷害減免。關閉則為減免可疊加",
     "midi-qol.DRAllPerDamageDetail.Name": "（房規）DRALL (DR.rwak/...) 會從攻擊傷害與「其他」傷害中「分別」扣除",
     "midi-qol.DRAllPerDamageDetail.Hint": "未勾選表示 DRALL 僅對總傷害套用一次",
     "midi-qol.invisible": "隱形(INVISIBLE)",
@@ -496,8 +501,8 @@
     "midi-qol.ActiveDefence.Hint": "改由玩家進行防禦擲骰，而非 GM 擲骰攻擊。",
     "midi-qol.ActiveDefenceDC.Name": "顯示主動防禦 DC",
     "midi-qol.ActiveDefenceDC.Hint": "若設定，主動防禦 DC 將顯示在聊天卡片中。",
-    "midi-qol.ActiveDefenceShow.Name": "主動防禦擲骰的預設顯示",
-    "midi-qol.ActiveDefenceShow.Hint": "若設為「給自己擲骰」，則對 GM 隱藏。",
+    "midi-qol.ActiveDefenceShow.Name": "主動防禦擲骰顯示",
+    "midi-qol.ActiveDefenceShow.Hint": "主動防禦擲骰的預設顯示方式。若設為「給自己擲骰」，則對 GM 隱藏。",
     "midi-qol.ConsumeResource.Name": "跳過資源消耗對話框",
     "midi-qol.ConsumeResource.Hint": "若設定，將跳過消耗資源/法術位對話框。除非法術位不足或按下了優勢/劣勢鍵。",
     "midi-qol.ConsumeResourceOptions": {
@@ -506,7 +511,7 @@
         "item": "自動消耗資源/次數",
         "both": "自動消耗資源/法術位"
     },
-    "midi-qol.ChallengeModeArmor.Name": "啟用挑戰模式護甲等級 (AC)",
+    "midi-qol.ChallengeModeArmor.Name": "挑戰模式護甲",
     "midi-qol.ChallengeModeArmorOptions": {
         "none": "無挑戰模式護甲",
         "challenge": "挑戰模式護甲 (基礎)",
@@ -563,7 +568,7 @@
         "overlay": "加入效果為覆蓋層",
         "normal": "加入效果為圖示"
     },
-    "midi-qol.AddWounded.Name": "當生命值(HP)低於 % 時加入效果",
+    "midi-qol.AddWounded.Name": "低於 HP % 時受傷",
     "midi-qol.AddWounded.Hint": "低於最大生命值指定百分比時加入狀態(Status)。0 表示禁用。",
     "midi-qol.autoFailFriendly": "友方自動失敗",
     "midi-qol.RollToggle.Hint": "按住時切換攻擊/傷害/能力檢定的快速/自動擲骰設定。",
@@ -622,7 +627,7 @@
     "midi-qol.LaunchSetupWizard.Hint": "開啟 midi-qol 逐步配置嚮導。",
     "midi-qol.SoundSettingsBlurb": "開始使用前...<br>選擇「建立範例播放清單」將建立包含少量音效的清單。",
     "midi-qol.AddRow": "新增行",
-    "midi-qol.CheckFlanking.Name": "檢查夾擊(Flanking)",
+    "midi-qol.CheckFlanking.Name": "夾擊",
     "midi-qol.CheckFlanking.Hint": "檢查你與盟友是否夾擊對手。賦予攻擊者優勢、套用夾擊狀態(Condition)。修改設定可能需要重啟。",
     "midi-qol.CheckFlankingOptions": {
         "off": "無",
@@ -654,10 +659,10 @@
         "adv": "優勢屬性歸因",
         "formulaadv": "公式 -> 工具提示 + 優勢歸因"
     },
-    "midi-qol.OptionalCritRule.Name": "（房規）重擊擲骰差值",
-    "midi-qol.OptionalCritRule.Hint": "攻擊擲骰高於 AC 此數值時視為重擊。-1 表示禁用。",
-    "midi-qol.CriticalNat20.Name": "（房規）允許正常重擊擲骰",
-    "midi-qol.CriticalNat20.Hint": "即使未達差值要求，高於重擊門檻的擲骰仍視為重擊。",
+    "midi-qol.OptionalCritRule.Name": "重擊擲骰差值",
+    "midi-qol.OptionalCritRule.Hint": "（房規）攻擊擲骰高於 AC 此數值時視為重擊。-1 表示禁用。",
+    "midi-qol.CriticalNat20.Name": "正常重擊擲骰",
+    "midi-qol.CriticalNat20.Hint": "（房規）即使未達差值要求，高於重擊門檻的擲骰仍視為重擊。",
     "midi-qol.ActorOnUseMacros": "角色(Actor)使用時 Macro",
     "midi-qol.MacroPass": "Macro 通過(Pass)",
     "midi-qol.MacroName": "Macro 名稱",
@@ -684,8 +689,8 @@
     "midi-qol.HighlightSuccess.Hint": "命中/豁免成功顯示綠色，未命中/失敗顯示紅色。",
     "midi-qol.HighLightCriticalAttackOnly.Name": "僅高亮重擊/嚴重失誤",
     "midi-qol.HighLightCriticalAttackOnly.Hint": "覆蓋 dnd5e 預設高亮，僅對重擊或大失敗進行標註。",
-    "midi-qol.OptionalRuleVitality.Name": "（房規）活力(Vitality)物品",
-    "midi-qol.OptionalRuleVitality.Hint": "設定具有使用次數的物品名稱（區分大小寫）。0 HP 時受損會扣除次數。",
+    "midi-qol.OptionalRuleVitality.Name": "活力物品",
+    "midi-qol.OptionalRuleVitality.Hint": "（房規）設定具有使用次數的物品名稱（區分大小寫）。0 HP 時受損會扣除次數。",
     "midi-qol.OptionalRuleVitalityCondition.Name": "活力耗盡狀態(Condition)",
     "midi-qol.OptionalRuleVitalityCondition.Hint": "活力歸零時套用的狀態。預設為「死亡」。",
     "midi-qol.OptionalRuleVitalityDeathRequires.Name": "活力死亡要求",
@@ -1225,7 +1230,8 @@
     "midi-qol.OtherDamageFlavor": "其他",
     "midi-qol.OtherHealingFlavor": "其他治療",
     "midi-qol.RequireAmmunition.Name": "需備妥彈藥才可擲出攻擊",
-    "midi-qol.CheckTwoHanded.Name": "雙手或副手攻擊時需未裝備盾牌",
+    "midi-qol.CheckTwoHanded.Name": "雙手攻擊時不可持盾",
+    "midi-qol.CheckTwoHanded.Hint": "雙手或副手攻擊時需未裝備盾牌",
     "midi-qol.NoAmmunition": "物品欄中的 {name} 數量為 0",
     "midi-qol.NoAmmunitionAvailable": "物品欄中沒有彈藥。",
     "midi-qol.NoAmmunitionSelected": "你必須選擇使用的彈藥。",

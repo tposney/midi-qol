@@ -311,7 +311,7 @@
   "midi-qol.Misses": "ミス",
   "midi-qol.Saves": "セーヴ",
   "midi-qol.Damage": "ダメージ",
-  "midi-qol.InvisAdvantage.Name": "不可視状態の攻撃に関する有利/不利",
+  "midi-qol.InvisAdvantage.Name": "視認不可・不可視",
   "midi-qol.InvisAdvantage.Hint": "（公式ルールに従う）不可視の攻撃者は攻撃に有利を得られます。また不可視の対象に対する攻撃は不利になります。",
   "midi-qol.InvisAdvantageOptions": {
     "none": "使用しない",
@@ -320,7 +320,7 @@
   },
   "midi-qol.InvisVision.Name": "視覚を強制的に有効にする",
   "midi-qol.InvisVision.Hint": "有効にすると、すべてのコマが視覚を有効化した状態になります。無効の場合、視覚を持たないコマはすべてを見通せます。",
-  "midi-qol.HiddenAdvantage.Name": "隠れ身状態の攻撃に関する有利/不利",
+  "midi-qol.HiddenAdvantage.Name": "隠れ身",
   "midi-qol.HiddenAdvantage.Hint": "隠れ身状態の攻撃者は攻撃に有利が得られます。また隠れ身状態の対象に対する攻撃は不利になります。",
   "midi-qol.HiddenAdvantageOptions": {
     "none": "使用しない",
@@ -334,7 +334,8 @@
     "longfail": "長距離射程より遠いと失敗",
     "longdisadv": "長距離射程より遠いと不利"
   },
-  "midi-qol.NearbyFoe.Name": "この値より近くに敵がいるときの遠隔攻撃は不利を受ける（0で無効）",
+  "midi-qol.NearbyFoe.Name": "近くの敵",
+  "midi-qol.NearbyFoe.Hint": "この値より近くに敵がいるときの遠隔攻撃は不利を受ける（0で無効）",
   "midi-qol.WallsBlockRange.Name": "壁は遠隔攻撃を遮る",
   "midi-qol.WallsBlockRange.Hint1": "なし：壁が遠隔攻撃を遮ることはありません。",
   "midi-qol.WallsBlockRange.Hint2": "中心点：コマの中心と中心を結ぶラインで判断します。",
@@ -348,7 +349,7 @@
     "tokencover": "Alternative Token Cover",
     "tokenvisibility": "Alternative Token Visibility（非推奨）"
   },
-  "midi-qol.NearbyAllyRanged.Name": "（ハウスルール） 味方と隣接する敵への遠隔攻撃は不利を受ける",
+  "midi-qol.NearbyAllyRanged.Name": "近くの味方",
   "midi-qol.CoverCalculation.Name": "遮蔽の計算",
   "midi-qol.CoverCalculation.Hint": "選択したモジュールを用いて対象との遮蔽を判断し、ACボーナスを自動で適用します。",
   "midi-qol.CoverCalculationOptions": {
@@ -357,15 +358,18 @@
     "tokencover": "Alternative Token Cover",
     "tokenvisibility": "Alternative Token Visibility（非推奨）"
   },
-  "midi-qol.NearbyAllyRanged.Hint": "相手がこの値（w*h）より小さい場合、味方の5ft以内にいる対象への遠隔攻撃には不利がつきます。0を指定すると無効になります。",
-  "midi-qol.Incapacitated.Name": "無力状態のアクターはアクションやリアクションができない",
+  "midi-qol.NearbyAllyRanged.Hint": "（ハウスルール）相手がこの値（w*h）より小さい場合、味方の5ft以内にいる対象への遠隔攻撃には不利がつきます。0を指定すると無効になります。",
+  "midi-qol.Incapacitated.Name": "無力状態での行動",
+  "midi-qol.Incapacitated.Hint": "無力状態のクリーチャーがアクションを行ったときのmidiの動作。",
   "midi-qol.IncapacitatedOptions": {
     "nothing": "何もしない",
     "enforce": "アクションの使用禁止",
     "warn": "警告のみ投稿"
   },
-  "midi-qol.CriticalSaves.Name": "（ハウスルール）セーヴ時のクリティカル（ファンブル）は常に成功（失敗）として扱う。",
-  "midi-qol.MaxDRValue.Name": "（ハウスルール）最も効果的なダメージ軽減（DR）のみを適用します。オフの場合はDRを累積して計算します。",
+  "midi-qol.CriticalSaves.Name": "セーヴのクリティカル",
+  "midi-qol.CriticalSaves.Hint": "（ハウスルール）セーヴィング・スローの出目20は常に成功し、出目1は常に失敗します。",
+  "midi-qol.MaxDRValue.Name": "最大のダメージ軽減のみ",
+  "midi-qol.MaxDRValue.Hint": "（ハウスルール）最も効果的なダメージ軽減（DR）のみを適用します。オフの場合はDRを累積して計算します。",
   "midi-qol.invisible": "不可視",
   "midi-qol.hidden": "隠れ身",
   "midi-qol.DamageCardUndoHeader": "戻す",
@@ -412,8 +416,8 @@
   "midi-qol.ActiveDefence.Hint": "GMの命中判定の代わりに、プレイヤーが防御判定を行う選択ルールを使用します。",
   "midi-qol.ActiveDefenceDC.Name": "能動防御難易度を表示",
   "midi-qol.ActiveDefenceDC.Hint": "有効にすると、チャットカードに能動防御の難易度が表示されます",
-  "midi-qol.ActiveDefenceShow.Name": "能動防御ロールのデフォルト表示",
-  "midi-qol.ActiveDefenceShow.Hint": "「セルフロール」に設定すると、他の設定に関わらずGMからロールが隠されます",
+  "midi-qol.ActiveDefenceShow.Name": "能動防御ロールの表示",
+  "midi-qol.ActiveDefenceShow.Hint": "能動防御ロールのデフォルトの表示方法。「セルフロール」に設定すると、他の設定に関わらずGMからロールが隠されます",
   "midi-qol.ConsumeResource.Name": "リソース消費ダイアログをスキップ",
   "midi-qol.ConsumeResource.Hint": "有効にすると、適切なレベルの呪文スロットがない場合や、クリック時に有利＋不利キーが押された場合を除き、リソース消費ダイアログ（標準リソースや呪文スロットの選択＋テンプレート配置）の表示をスキップします。",
   "midi-qol.ConsumeResourceOptions": {
@@ -422,7 +426,7 @@
     "item": "リソース / 使用回数は自動消費",
     "both": "リソース / 使用回数 / 呪文スロットを自動消費"
   },
-  "midi-qol.ChallengeModeArmor.Name": "チャレンジモードACを有効にする",
+  "midi-qol.ChallengeModeArmor.Name": "チャレンジモードAC",
   "midi-qol.ChallengeModeArmorOptions": {
     "none": "チャレンジモードACを使用しない",
     "challenge": "チャレンジモードAC（基本）",
@@ -481,7 +485,7 @@
     "overlay": "大アイコンで効果をつける",
     "normal": "小アイコンで効果を付ける"
   },
-  "midi-qol.AddWounded.Name": "効果を追加（％指定）",
+  "midi-qol.AddWounded.Name": "負傷（HP％以下）",
   "midi-qol.AddWounded.Hint": "HPが指定％以下になったとき、選択したステータスを付与します。0を指定すると無効です。",
   "midi-qol.autoFailFriendly": "友好的なら自動失敗",
   "midi-qol.RollToggle.Hint": "攻撃/ダメージ/能力値判定の一括/自動ロールの切替を行います。",
@@ -546,7 +550,7 @@
     "4": "そのほかのボタンには、より複雑なサウンド設定の例が登録されています。"
   },
   "midi-qol.AddRow": "列の追加",
-  "midi-qol.CheckFlanking.Name": "挟撃オプションを有効にする",
+  "midi-qol.CheckFlanking.Name": "挟撃",
   "midi-qol.CheckFlanking.Hint": "自分と味方によって挟まれた相手を攻撃するとき、有利で判定を行うようにできます。攻撃側に有利をつけ、Convenient Effectsの挟撃効果を適用するのか、もしくは対象にConvenient Effectsの被挟撃効果を適用するのか、どちらで処理するかを指定してください。",
   "midi-qol.CheckFlankingOptions": {
     "off": "なし",
@@ -568,10 +572,10 @@
     "adv": "有利フラグ",
     "formulaadv": "ロール式→ツールチップ＋有利フラグ"
   },
-  "midi-qol.OptionalCritRule.Name": "（ハウスルール）ACとの差分値でクリティカルを判定する",
-  "midi-qol.OptionalCritRule.Hint": "ACをこの値だけ上回った攻撃をクリティカルとして扱います。無効にする場合は“-1”を指定してください。",
-  "midi-qol.CriticalNat20.Name": "（ハウスルール） 通常のクリティカルも併用にする",
-  "midi-qol.CriticalNat20.Hint": "クリティカル閾値を超える出目は、差分値が足りずともクリティカルとして扱われます。",
+  "midi-qol.OptionalCritRule.Name": "AC差分によるクリティカル",
+  "midi-qol.OptionalCritRule.Hint": "（ハウスルール）ACをこの値だけ上回った攻撃をクリティカルとして扱います。無効にする場合は“-1”を指定してください。",
+  "midi-qol.CriticalNat20.Name": "通常のクリティカル",
+  "midi-qol.CriticalNat20.Hint": "（ハウスルール）クリティカル閾値を超える出目は、差分値が足りずともクリティカルとして扱われます。",
   "midi-qol.ActorOnUseMacros": "使用時マクロ（アクター）",
   "midi-qol.MacroPass": "マクロパス",
   "midi-qol.MacroName": "マクロ名",
@@ -596,8 +600,8 @@
   "midi-qol.HighlightSuccess.Hint": "判定の自動化時、ヒットとセーヴ成功は緑色で、ミスとセーヴ失敗は赤色で文字が表示されます。",
   "midi-qol.HighLightCriticalAttackOnly.Name": "クリティカル/ファンブルのみ色を付ける",
   "midi-qol.HighLightCriticalAttackOnly.Hint": "dnd5eの攻撃ヒット及びミスの色付けを上書きして攻撃ロールのクリティカル/ファンブルのみ色を付けます",
-  "midi-qol.OptionalRuleVitality.Name": "（ハウスルール）バイタリティプール",
-  "midi-qol.OptionalRuleVitality.Hint": "リソース（system.resources.primary.valueなど）を指定すると、hp0以降のダメージは指定したリソースを減少させるようになります。それも尽きると対象は死亡します。",
+  "midi-qol.OptionalRuleVitality.Name": "バイタリティアイテム",
+  "midi-qol.OptionalRuleVitality.Hint": "（ハウスルール）リソース（system.resources.primary.valueなど）を指定すると、hp0以降のダメージは指定したリソースを減少させるようになります。それも尽きると対象は死亡します。",
   "midi-qol.AutoRerollInitiative.Name": "イニシアチブの自動再ロール",
   "midi-qol.AutoRerollInitiative.Hint": "新しいラウンドの開始時、すべての戦闘参加者のイニシアチブを自動再ロールします（注意：持続時間のあるアクティブ効果が正常に動作しなくなる可能性があります）。",
   "midi-qol.RollChecksBlind.Name": "結果を表示させない能力値判定",
@@ -1079,7 +1083,8 @@
   "midi-qol.OtherDamageFlavor": "その他のダメージ",
   "midi-qol.OtherHealingFlavor": "その他の回復",
   "midi-qol.RequireAmmunition.Name": "攻撃ロールには有効な矢弾が必要",
-  "midi-qol.CheckTwoHanded.Name": "両手/逆手攻撃のためにはシールド未装備が必要",
+  "midi-qol.CheckTwoHanded.Name": "両手攻撃時はシールド不可",
+  "midi-qol.CheckTwoHanded.Hint": "両手/逆手攻撃のためにはシールド未装備が必要",
   "midi-qol.NoAmmunition": "あなたの所持品には{name}がありません",
   "midi-qol.NoAmmunitionAvailable": "あなたは矢弾を持っていません。",
   "midi-qol.NoAmmunitionSelected": "使用する矢弾を選択してください。",

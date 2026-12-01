@@ -5,8 +5,8 @@ import { attackContext } from "../module/services/rollModifiers/attackRules.js";
 import { declareRule, ruleId, ruleValue } from "./registry.js";
 
 /*
- * Optional rule nearbyAllyRanged: a ranged attack at a target (smaller than the set size, in squares) next to one of
- * its allies: disadvantage.
+ * Optional rule nearbyAllyRanged: a ranged attack at a target (smaller than the set size, in squares) next to one of the
+ * attacker's allies (shooting into melee): disadvantage.
  */
 
 const nearbyAlly: RollModifierContributor = {

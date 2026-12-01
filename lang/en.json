@@ -816,7 +816,7 @@
     "levelsautocover": "Levels Auto Cover",
     "tokencover": "Alternative Token Cover"
   },
-  "midi-qol.NearbyAllyRanged.Hint": "(House rule) Ranged attacks at a target with one of its allies within 5 feet have disadvantage, for targets smaller than this (width × height). 0 disables",
+  "midi-qol.NearbyAllyRanged.Hint": "(House rule) Ranged attacks at a target within 5 feet of one of the attacker's allies have disadvantage, for targets smaller than this (width × height). 0 disables",
   "midi-qol.Incapacitated.Name": "Actions while incapacitated",
   "midi-qol.Incapacitated.Hint": "What midi does when an incapacitated creature takes an action.",
   "midi-qol.Raging.Name": "Spells while raging",
