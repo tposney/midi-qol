@@ -1,7 +1,7 @@
 import { MODULE_ID, getStaticID, i18n } from "../../../midi-qol.js";
 import { configSettings } from "../../settings.js";
 import { deprecation } from "../../lib/compatLine.js";
-import { asyncHooksCall, asyncHooksCallAll, createEffectWithId, deleteEffectIfPresent, getBonusActionEffect, getReactionEffect, queueActorEffects } from "../../utils.js";
+import { asyncHooksCall, asyncHooksCallAll, createEffectWithId, deleteEffectIfPresent, getBonusActionEffect, getReactionEffect, isBeingDeleted, queueActorEffects } from "../../utils.js";
 
 /*
  * The action economy ledger: a budget kind's spends in a window are counted on one window effect on the actor, the
@@ -192,6 +192,15 @@ function goneOrTimeout(actor: Actor.Implementation, id: string, ms: number): Pro
   });
 }
 
+/**
+ * The kind's window, when it is ending (its expiry due on this turn change, or a delete of it under way): waited for, so
+ * the count starts again and nothing updates it as it goes (core's expiry and DAE's run outside the actor's queue)
+ */
+async function settleEndingWindow(actor: Actor.Implementation, kind: BudgetKind) {
+  const ending = actor.effects.get(kind.windowId());
+  if (ending && (expiryDue(ending) || isBeingDeleted(ending))) await goneOrTimeout(actor, ending.id!, 2000);
+}
+
 /** A kind's budget for an actor (or a token's actor) */
 export function budget(ref: ActorRef, kindId: BudgetKindId): BudgetState {
   const actor = actorOf(ref);
@@ -256,6 +265,7 @@ export async function spend(ref: ActorRef, kindId: BudgetKindId, options: { coun
   else if (kindId === "bonus") allowed = await asyncHooksCall("midi-qol.preSetBonusActionUsed", actor, effect);
   if (allowed === false) return;
   await queueActorEffects(actor, async () => {
+    await settleEndingWindow(actor, kind);
     // Counted again in the queue: another spend may have landed since
     const now = budget(actor, kindId);
     const changes = windowChanges(actor, kind, now.used + by, { ...now.counters, ...options.counters });
@@ -281,6 +291,7 @@ export async function refund(ref: ActorRef, kindId: BudgetKindId): Promise<void>
   const kind = KINDS[kindId];
   if (!actor || !kind) return;
   await queueActorEffects(actor, async () => {
+    await settleEndingWindow(actor, kind);
     const now = budget(actor, kindId);
     if (!now.window) return;
     const count = now.used - 1;

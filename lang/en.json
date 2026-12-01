@@ -1349,6 +1349,8 @@
   "midi-qol.Interactions.Stabilize.name": "Stabilize",
   "midi-qol.Interactions.Stabilize.hint": "Medicine DC 10: a creature at 0 hit points becomes stable",
   "midi-qol.Interactions.Stabilize.notDying": "Only a creature at 0 hit points (or with a wound to stanch)",
+  "midi-qol.NoDeathSaves": "{name} makes no death saves (stable)",
+  "midi-qol.AboveZeroHP": "Hit points above 0",
   "midi-qol.Interactions.Help.name": "Helped",
   "midi-qol.Interactions.Help.check": "Help with a check",
   "midi-qol.Interactions.Help.checkHint": "One of your skill proficiencies: the ally's next check with it has advantage, until your next turn",

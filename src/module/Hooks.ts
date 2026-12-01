@@ -10,10 +10,10 @@ import { applyDamageModifierStage } from "./services/damageModifiers/service.js"
 import { warn, error, debug, i18n, debugEnabled, log, GameSystemConfig, MODULE_ID, getStaticID, MIDI_IMPLYING_STATUSES } from "../midi-qol.js";
 import { excludeRegionSourceEffect, moveRegionsOnTurnChange } from "./regionBehaviors/MidiRegionActivityBehaviorType.js";
 import { colorChatMessageHandler, nsaMessageHandler, hideStuffHandler, hideRollUpdate, hideRollRender, checkOverTimeSaves } from "./chatMessageHandling.js";
-import { preferredActiveGM, processUndoDamageCard, whisperRollToPlayer } from "./GMAction.js";
+import { preferredActiveGM, processUndoDamageCard, timedAwaitExecuteAsGM, whisperRollToPlayer } from "./GMAction.js";
 import { registerOrphanAnimations } from "./lib/orphanAnimations.js";
 import { addViewAsPlayerOption } from "./ChatClasses/DamageCardMessage.js";
-import { damageActiveHas, untargetDeadTokens, untargetAllTokens, midiCustomEffect, removeReactionUsed, removeBonusActionUsed, expireRollEffect, removeActionUsed, setupOptionalBonusResets, clearUpdatesCache, expireEffects, processConcentrationRequestMessage, doConcentrationCheck, completeActivityUse, isAutoFastForward, areMidiKeysPressed, throttledScrollBottom, getVitalityItem, resolveItemMacro, resolveActivityMacro, doSyncRoll, getTokenPerimeterPolygon, closestPointOnPerimeter, measurePointDistance, onUserManualTarget, toggleStatus, videoThumbnail } from "./utils.js";
+import { damageActiveHas, untargetDeadTokens, untargetAllTokens, midiCustomEffect, removeReactionUsed, removeBonusActionUsed, expireRollEffect, removeActionUsed, setupOptionalBonusResets, clearUpdatesCache, expireEffects, processConcentrationRequestMessage, doConcentrationCheck, completeActivityUse, isAutoFastForward, areMidiKeysPressed, throttledScrollBottom, getVitalityItem, resolveItemMacro, resolveActivityMacro, doSyncRoll, getAppliedEffects, getTokenPerimeterPolygon, closestPointOnPerimeter, measurePointDistance, onUserManualTarget, toggleStatus, videoThumbnail } from "./utils.js";
 import { releaseForcedNormalKeys } from "./lib/rollKeys.js";
 import { computeAdvantageFlagsSync } from "./lib/RollModifierTracker.js";
 import { configSettings, dragDropTargeting } from "./settings.js";
@@ -1513,7 +1513,21 @@ Hooks.on("dnd5e.preApplyDamage", (actor, amount, updates, options) => {
 
 Hooks.on("dnd5e.applyDamage", (actor, amount, options) => {
   runAfterDamageApplied(options);
+  void expireOnDamage(actor as Actor.Implementation, Number(amount));
 });
+
+/**
+ * Damage or healing however applied (midi's, dnd5e's buttons, a macro's applyDamage): the actor's effects that end
+ * when it is damaged or healed (DAE special durations isDamaged / isHealed). A workflow expires them before it applies
+ * its damage; these are the ones still on the actor. `amount` is before clamping, so damage at 0 HP counts.
+ */
+async function expireOnDamage(actor: Actor.Implementation, amount: number) {
+  if (!amount || !actor?.uuid) return;
+  const kind = amount > 0 ? "isDamaged" : "isHealed";
+  const effects = getAppliedEffects(actor, { includeEnchantments: true })
+    .filter(ef => ((ef.flags?.dae?.specialDuration ?? []) as string[]).includes(kind)).map(ef => ef.uuid);
+  if (effects.length) await timedAwaitExecuteAsGM("removeEffectUuids", { actorUuid: actor.uuid, effects, options: { "expiry-reason": `midi-qol:${kind}` } });
+}
 
 Hooks.on("dnd5e.preRollConcentration", (rollConfig, dialogConfig, messageConfig) => {
   // Advantage is patching.ts's rollTypeHandlers["concentration"]
@@ -1640,6 +1654,13 @@ Hooks.on("preCreateRegion", (regionDoc, regionData, options, userId) => {
 // which still read the keys (Roll Toggle, the dialog's default button); death saves are not a d20Test.
 Hooks.on("dnd5e.preRollD20TestV2", (config, dialog) => releaseForcedNormalKeys(config, dialog));
 Hooks.on("dnd5e.preRollDeathSaveV2", (config, dialog) => releaseForcedNormalKeys(config, dialog));
+// flags.midi-qol.noDeathSaves (Stable, with the condition rules): no death save
+Hooks.on("dnd5e.preRollDeathSaveV2", config => {
+  const subject = (config as { subject?: Actor.Implementation }).subject;
+  if (!subject?.flags?.[MODULE_ID]?.noDeathSaves) return true;
+  ui.notifications?.info(game.i18n?.format("midi-qol.NoDeathSaves", { name: subject.name ?? "" }) ?? "");
+  return false;
+});
 
 Hooks.on("dnd5e.preConfigureInitiative", (actor, rollConfig) => {
   let { parts, data, options } = rollConfig;

@@ -27,7 +27,7 @@ type Flags = Record<string, { barrier?: string } | undefined>;
 
 const SENSES = ["none", "limited", "normal"] as const;
 const sense = (value: string) => value === "normal" ? CONST.WALL_SENSE_TYPES.NORMAL : value === "limited" ? CONST.WALL_SENSE_TYPES.LIMITED : CONST.WALL_SENSE_TYPES.NONE;
-const DIRECTIONS: Record<string, number> = { both: CONST.WALL_DIRECTIONS.BOTH, left: CONST.WALL_DIRECTIONS.LEFT, right: CONST.WALL_DIRECTIONS.RIGHT };
+const DIRECTIONS: Record<string, number> = { both: CONST.EDGE_DIRECTIONS.BOTH, left: CONST.EDGE_DIRECTIONS.LEFT, right: CONST.EDGE_DIRECTIONS.RIGHT };
 
 /** The walls a region's barrier made */
 export function barrierWalls(region: Region): WallDocument.Implementation[] {
@@ -108,7 +108,7 @@ export class MidiRegionBarrierBehaviorType extends foundry.data.regionBehaviors.
       move: this.move ? CONST.WALL_MOVEMENT_TYPES.NORMAL : CONST.WALL_MOVEMENT_TYPES.NONE,
       // What stops sight stops light with it (a wall of stone casts a shadow)
       sight: sense(this.sight), light: sense(this.sight), sound: sense(this.sound),
-      dir: DIRECTIONS[this.direction] ?? CONST.WALL_DIRECTIONS.BOTH,
+      dir: DIRECTIONS[this.direction] ?? CONST.EDGE_DIRECTIONS.BOTH,
       ...(levels.length ? { levels } : {}),
       flags: { [MODULE_ID]: { barrier: region.uuid } }
     })) as unknown as WallDocument.CreateData[];

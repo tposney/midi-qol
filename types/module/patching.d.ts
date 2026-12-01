@@ -103,6 +103,7 @@ export declare function preUpdateItemActorOnUseMacro(itemOrActor: Actor.Implemen
  * the actor's applied effects)
  */
 export declare function incapacitatedExpiry(actor: Actor.Implementation): Promise<void>;
+/** HP set however (damage, healing, a sheet edit): the effects ending at 0 HP (zeroHP), or above it (aboveZeroHP: Stable) */
 export declare function zeroHPExpiry(actor: Actor.Implementation, update: Actor.UpdateData, options: Actor.Database.OnUpdateOptions, user: string): Promise<void>;
 /**
  * processWoundedStatus under the actor's semaphore (serialised with actorOnUpdate).

@@ -2342,14 +2342,14 @@ export async function incapacitatedExpiry(actor: Actor.Implementation) {
   }
 }
 
+/** HP set however (damage, healing, a sheet edit): the effects ending at 0 HP (zeroHP), or above it (aboveZeroHP: Stable) */
 export async function zeroHPExpiry(actor: Actor.Implementation, update: Actor.UpdateData, options: Actor.Database.OnUpdateOptions, user: string) {
   const hpUpdate = foundry.utils.getProperty(update, "system.attributes.hp.value");
-  if (hpUpdate !== 0) return;
-  const expiredEffects: ActiveEffect[] = [];
-  for (let effect of actor.appliedEffects) {
-    if (effect.flags?.dae?.specialDuration?.includes("zeroHP")) expiredEffects.push(effect)
-  }
-  if (expiredEffects.length > 0) await expireEffects(actor, expiredEffects, { "expiry-reason": "midi-qol:zeroHP" })
+  if (typeof hpUpdate !== "number") return;
+  const kind = hpUpdate === 0 ? "zeroHP" : hpUpdate > 0 ? "aboveZeroHP" : undefined;
+  if (!kind) return;
+  const expiredEffects = actor.appliedEffects.filter(effect => effect.flags?.dae?.specialDuration?.includes(kind));
+  if (expiredEffects.length > 0) await expireEffects(actor, expiredEffects, { "expiry-reason": `midi-qol:${kind}` })
 }
 
 /**

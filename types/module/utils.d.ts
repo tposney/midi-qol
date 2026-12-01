@@ -1357,6 +1357,8 @@ export declare const throttledScrollBottom: () => void;
 /** Runs `fn` after midi's earlier fixed-id effect changes for the actor (concurrent ones fail). `fn` must not queue for the same actor. */
 export declare function queueActorEffects<T>(actor: Actor.Implementation, fn: () => Promise<T>): Promise<T>;
 export declare function trackPendingDeletes(): void;
+/** This client has asked to delete the effect and the server hasn't confirmed it yet */
+export declare function isBeingDeleted(effect: ActiveEffect.Implementation): boolean;
 /** Deletes the actor's effect `id` if present; another caller deleting it first counts as done. */
 export declare function deleteEffectIfPresent(actor: Actor.Implementation, id: string | null): Promise<void>;
 /** Creates an effect keeping its fixed id; another caller creating it first counts as done. */

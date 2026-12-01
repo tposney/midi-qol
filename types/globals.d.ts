@@ -539,6 +539,8 @@ declare module "fvtt-types/configuration" {
                 };
                 deathSaveBonus?: number;
                 noDeathSaveFailureFromDamage?: boolean;
+                /** Makes no death saves (Stable, with the condition rules) */
+                noDeathSaves?: boolean;
                 disadvantage?: {
                     ability?: {
                         all?: string;

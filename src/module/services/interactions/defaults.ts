@@ -49,9 +49,7 @@ async function stabilize(context: InteractionContext) {
   const roll = await rollSkill(context, subject.actor!, "med", 10);
   if (!roll) return false;
   if ((roll.total ?? 0) < 10) return;
-  const updates = { "system.attributes.death.success": 0, "system.attributes.death.failure": 0 };
-  if (creature.isOwner) await creature.update(updates as never);
-  else await unTimedExecuteAsGM("updateActor", { actorUuid: creature.uuid, updates });
+  // Stable's own rules (the condition rules) reset its death saves and end it on damage or healing
   await applyStatusCondition(creature, "stable");
 }
 

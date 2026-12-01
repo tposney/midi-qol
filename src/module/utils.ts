@@ -8013,6 +8013,11 @@ export function trackPendingDeletes() {
   Hooks.on("deleteActiveEffect", (effect: ActiveEffect.Implementation) => { if (effect.uuid) deleting.delete(effect.uuid); });
 }
 
+/** This client has asked to delete the effect and the server hasn't confirmed it yet */
+export function isBeingDeleted(effect: ActiveEffect.Implementation): boolean {
+  return !!effect.uuid && deleting.has(effect.uuid);
+}
+
 /** Deletes the actor's effect `id` if present; another caller deleting it first counts as done. */
 export async function deleteEffectIfPresent(actor: Actor.Implementation, id: string | null) {
   const effect = id ? actor.effects.get(id) : undefined;

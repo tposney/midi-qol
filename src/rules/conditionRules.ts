@@ -4,7 +4,8 @@ import { INVIS_RULE } from "./invisAdvantage.js";
 
 // Apply condition rules (optional rule conditionRules): the parts of each condition dnd5e doesn't apply itself.
 // dnd5e applies speed, petrified's resistances, restrained's Dexterity saves, poisoned's checks, exhaustion and the
-// initiative rules. Changes are added to a condition effect as it is created, so a status set by hand works too.
+// initiative rules. Changes (and special durations) are added to a condition effect as it is created, so a status set
+// by hand works too.
 
 type ConditionChange = { key: string, type: string, value: string };
 
@@ -16,9 +17,12 @@ const attackDisadvantage: ConditionChange = { key: "system.rolls.attack.mode", t
 const checkDisadvantage: ConditionChange = { key: "system.rolls.ability.check.mode", type: "add", value: "-1" };
 const failStrDexSaves: ConditionChange[] = ["str", "dex"].map(id => ({ key: `system.abilities.${id}.save.roll.fail`, type: "override", value: "true" }));
 const grantsAdvantage = flag("grants.advantage.attack.all");
+// Set to 0 when the effect starts, not restored when it ends (DAE's macro.actorUpdate). The creature's uuid is written
+// in: @targetUuid is filled only for an effect an activity applies, before these changes are added
+const resetOnStart = (actorUuid: string, key: string): ConditionChange => ({ key: "macro.actorUpdate", type: "custom", value: `${actorUuid} number "0" ${key} false` });
 const critWithin5Feet = flag("grants.critical.range", "5");
 
-function conditionChanges(status: string): ConditionChange[] {
+function conditionChanges(status: string, actorUuid: string): ConditionChange[] {
   switch (status) {
     case "blinded":
       // Covered by the can't-see rules unless they are off
@@ -39,19 +43,34 @@ function conditionChanges(status: string): ConditionChange[] {
       return [attackDisadvantage, grantsAdvantage];
     case "silenced":
       return [flag("fail.spell.vocal")];
+    case "stable":
+      return [resetOnStart(actorUuid, "system.attributes.death.success"), resetOnStart(actorUuid, "system.attributes.death.failure"), flag("noDeathSaves")];
     default:
       return [];
   }
+}
+
+/** When a condition ends of itself (DAE special durations): Stable when the creature takes damage or its hit points
+ * go above 0 (healing or otherwise; isHealed as well would race it deleting the same effect) */
+function conditionDurations(status: string): string[] {
+  return status === "stable" ? ["isDamaged", "aboveZeroHP"] : [];
 }
 
 function addConditionChanges(effect: ActiveEffect.Implementation, data: ActiveEffect.CreateData, options: object, userId: string) {
   if (userId !== game.user?.id || !ruleOn("conditionRules")) return;
   // @ts-expect-error fvtt-types v14 ActiveEffect
   if (effect.type !== "condition" || !(effect.parent instanceof Actor) || effect.flags?.["midi-qol"]?.conditionRules) return;
-  const changes = [...effect.statuses].flatMap(conditionChanges);
-  if (!changes.length) return;
-  // @ts-expect-error fvtt-types v14 ActiveEffect
-  effect.updateSource({ "system.changes": [...effect._source.system.changes, ...changes], "flags.midi-qol.conditionRules": true });
+  const actorUuid = effect.parent.uuid;
+  if (!actorUuid) return;
+  const changes = [...effect.statuses].flatMap(status => conditionChanges(status, actorUuid));
+  const durations = [...effect.statuses].flatMap(conditionDurations);
+  if (!changes.length && !durations.length) return;
+  const special = (effect.flags?.dae?.specialDuration ?? []) as string[];
+  effect.updateSource({
+    // @ts-expect-error fvtt-types v14 ActiveEffect
+    "system.changes": [...effect._source.system.changes, ...changes], "flags.midi-qol.conditionRules": true,
+    ...(durations.length ? { "flags.dae.specialDuration": [...new Set([...special, ...durations])] } : {})
+  });
 }
 
 // dnd5e lists attack disadvantage among its condition effects (poisoned, 2014 exhaustion 3, heavily encumbered) but
