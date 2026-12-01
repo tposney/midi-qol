@@ -8097,7 +8097,8 @@ export class Workflow {
       // @ts-expect-error no dnd5e-types
       if (glancingHitsScale() && !this.isCritical) hitScale = glancingScale(this.attackTotal, targetEC, targetActor?.system.attributes.ac.AR ?? 0);
       if (!this.challengeModeScale) this.challengeModeScale = {};
-      this.challengeModeScale[targetToken.actor?.uuid ?? "dummy"] = hitScale;
+      // By the target's document, as the damage reads it
+      this.challengeModeScale[targetDocument.uuid ?? ""] = hitScale;
       if (this.isCritical && isFinite(targetAC)) isHit = true;
       // Premades decide last (midi-qol.premades.checkHitTarget): a changed AC or critical is tested again, unless an auto
       // success or failure decided the hit; a changed result (isHit, isHitEC) is kept as set

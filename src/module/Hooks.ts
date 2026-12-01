@@ -1417,6 +1417,21 @@ function countsAsDamage(actor: Actor.Implementation, options: DamageApplicationO
     && !["temphp", "maximum", "vitality"].includes(damage.type) && !isAbsorbed(traits, damage, options);
 }
 
+/** Challenge mode armor's AR (rules/challengeModeArmor.ts decides it, per target): the damage reduced by it, to no less than 0 */
+function applyArmorReduction({ actor, damages, options }: DamageCalcParams) {
+  const ar = Number(options.midi?.challengeModeAR ?? 0);
+  if (!(ar > 0)) return true;
+  const total = damages.filter(countsAsDamage(actor, options)).reduce((sum, damage) => sum + damage.value, 0);
+  if (!(total > 0)) return true;
+  const entry: DamageDescription = {
+    type: "none", value: -Math.min(ar, total), active: { multiplier: 1 }, potential: {}, properties: new Set(),
+    allActives: [`${i18n("midi-qol.ChallengeModeArmor.Name")} (AR ${ar})`]
+  };
+  setDamageActiveFlag(entry, "DR");
+  damages.push(entry);
+  return true;
+}
+
 /** midi's damage calculation steps, by id (steps/damageCalculation.ts runs them in the setting's order) */
 const modifierStage = (stage: Parameters<typeof applyDamageModifierStage>[0]) => ({ actor, sourceActor, damages, options }: DamageCalcParams) =>
   applyDamageModifierStage(stage, actor, sourceActor, damages, options, countsAsDamage(actor, options));
@@ -1426,6 +1441,7 @@ registerDamageCalculationStep<DamageCalcParams>("midi-qol.uncannyDodge", applyUn
 registerDamageCalculationStep<DamageCalcParams>("midi-qol.modifiers.bonus", modifierStage("bonus"));
 registerDamageCalculationStep<DamageCalcParams>("midi-qol.saves", applySaves);
 registerDamageCalculationStep<DamageCalcParams>("midi-qol.damageReduction", applyDamageReduction);
+registerDamageCalculationStep<DamageCalcParams>("midi-qol.challengeModeArmor", applyArmorReduction);
 registerDamageCalculationStep<DamageCalcParams>("midi-qol.modifiers.flatReduction", modifierStage("flatReduction"));
 registerDamageCalculationStep<DamageCalcParams>("midi-qol.absorption", noteAbsorbedDamage);
 registerDamageCalculationStep<DamageCalcParams>("midi-qol.restoreAbsorption", restoreAbsorbedDamage);

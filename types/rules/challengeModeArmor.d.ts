@@ -8,8 +8,11 @@ export declare const challengeArmorOn: () => boolean;
 export declare const glancingHitsScale: () => boolean;
 /** A glancing hit's damage scale: how far between EC and AC the attack got, in tenths */
 export declare function glancingScale(attackTotal: number, ec: number, ar: number): number;
-/** A glancing hit's effect on a target's damage: a scale ("scale" modes) or the armour's reduction ("challenge") */
-export declare function glancingDamage(workflow: Workflow, tokenDocument: TokenDocument.Implementation, actor: Actor.Implementation): {
+/**
+ * The armour's effect on an attack's damage to a target: a glancing hit's scale ("scale" modes), and the AR its damage
+ * is reduced by ("challenge": a glancing hit's; "scale": any hit's but a critical's; "scaleNoAR": none)
+ */
+export declare function challengeArmorDamage(workflow: Workflow, tokenDocument: TokenDocument.Implementation, actor: Actor.Implementation): {
     scale: number;
     ar: number;
 };

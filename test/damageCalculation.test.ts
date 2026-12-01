@@ -6,7 +6,7 @@ describe("damageCalculationOrder", () => {
     expect(damageCalculationOrder("pre", "DRSaveDr")).toEqual(["midi-qol.sourceIgnores", "midi-qol.dropUnmatchedOtherDamage", "midi-qol.uncannyDodge",
       "midi-qol.modifiers.bonus", "midi-qol.damageReduction", "midi-qol.modifiers.flatReduction", "midi-qol.absorption"]);
     expect(damageCalculationOrder("calculate", "DRSaveDr")).toEqual(["midi-qol.restoreAbsorption", "midi-qol.saves", "midi-qol.traitMultipliers",
-      "midi-qol.customResistances", "midi-qol.modifiers.percentReduction", "midi-qol.modifiers.complete"]);
+      "midi-qol.customResistances", "midi-qol.modifiers.percentReduction", "midi-qol.challengeModeArmor", "midi-qol.modifiers.complete"]);
   });
   it("saves then DR before resistances", () => {
     expect(damageCalculationOrder("pre", "SaveDRDr")).toContain("midi-qol.saves");
@@ -27,7 +27,7 @@ describe("runDamageCalculation", () => {
     removeDamageCalculationStep("midi-qol.traitMultipliers");
     registerDamageCalculationStep("midi-qol.customResistances", () => { seen.push("replaced"); });
     expect(runDamageCalculation("calculate", "SaveDrDR", {})).toBe(true);
-    expect(seen).toEqual(["midi-qol.restoreAbsorption", "replaced", "midi-qol.modifiers.percentReduction", "midi-qol.damageReduction", "midi-qol.modifiers.complete"]);
+    expect(seen).toEqual(["midi-qol.restoreAbsorption", "replaced", "midi-qol.modifiers.percentReduction", "midi-qol.damageReduction", "midi-qol.challengeModeArmor", "midi-qol.modifiers.complete"]);
     registerDamageCalculationStep("midi-qol.damageReduction", () => false);
     seen.length = 0;
     expect(runDamageCalculation("calculate", "SaveDrDR", {})).toBe(false);

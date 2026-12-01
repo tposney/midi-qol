@@ -1194,6 +1194,8 @@ export type DamageApplicationOptions = {
     uncannyDodge?: boolean;
     /** Image of whatever granted uncanny dodge; resolved while the reaction's effect still exists. */
     uncannyDodgeIcon?: string;
+    /** Challenge mode armor: the AR this damage is reduced by (the challengeModeArmor step) */
+    challengeModeAR?: number;
   };
   midiIgnoreComputed?: boolean;
   midiVitalityHandled?: boolean;

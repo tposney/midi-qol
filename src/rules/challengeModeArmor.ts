@@ -5,9 +5,10 @@ import { declareRule, ruleId, ruleOn, ruleValue } from "./registry.js";
 
 /*
  * Optional rule challengeModeArmor (a policy of midi's armour, hit check and damage): a creature has an evasion class
- * (EC) and an armour class (AR). An attack that beats the AC hits; one between EC and AC is a glancing hit: in
- * "challenge" mode the armour reduces its damage by AR, in "scale" modes its damage is scaled by how far into the
- * armour it got. midi's armour preparation, hit check and damage ask this rule.
+ * (EC) and an armour resistance (AR). An attack that beats the AC hits; one between EC and AC is a glancing hit: in
+ * "challenge" mode the armour reduces its damage by AR; in "scale" modes its damage is scaled by how far into the
+ * armour it got, and in "scale" (not "scaleNoAR") the armour also reduces the damage of every hit but a critical by AR.
+ * midi's armour preparation, hit check and damage ask this rule; the reduction is the challengeModeArmor damage step.
  */
 
 export const CHALLENGE_ARMOR_RULE = ruleId("challengeModeArmor");
@@ -27,13 +28,20 @@ export function glancingScale(attackTotal: number, ec: number, ar: number): numb
   return Math.floor((attackTotal - ec + 1) / (ar + 1) * 10) / 10;
 }
 
-/** A glancing hit's effect on a target's damage: a scale ("scale" modes) or the armour's reduction ("challenge") */
-export function glancingDamage(workflow: Workflow, tokenDocument: TokenDocument.Implementation, actor: Actor.Implementation): { scale: number, ar: number } {
-  if (!workflow.hitTargetsEC?.has(tokenDocument)) return { scale: 1, ar: 0 };
-  if (glancingHitsScale() && workflow.attackRoll) return { scale: workflow.challengeModeScale?.[tokenDocument.uuid ?? "dummy"] ?? 1, ar: 0 };
+/**
+ * The armour's effect on an attack's damage to a target: a glancing hit's scale ("scale" modes), and the AR its damage
+ * is reduced by ("challenge": a glancing hit's; "scale": any hit's but a critical's; "scaleNoAR": none)
+ */
+export function challengeArmorDamage(workflow: Workflow, tokenDocument: TokenDocument.Implementation, actor: Actor.Implementation): { scale: number, ar: number } {
+  const mode = challengeArmorMode();
+  if (mode === "none" || !workflow.attackRoll) return { scale: 1, ar: 0 };
+  const glancing = !!workflow.hitTargetsEC?.has(tokenDocument);
+  const hit = glancing || !!workflow.hitTargets?.has(tokenDocument);
   // @ts-expect-error no dnd5e-types
-  if (challengeArmorMode() === "challenge") return { scale: 1, ar: actor.system.attributes.ac.AR ?? 0 };
-  return { scale: 1, ar: 0 };
+  const ar = Number(actor.system.attributes.ac.AR ?? 0);
+  if (mode === "challenge") return { scale: 1, ar: glancing ? ar : 0 };
+  const scale = glancing ? workflow.challengeModeScale?.[tokenDocument.uuid ?? ""] ?? 1 : 1;
+  return { scale, ar: mode === "scale" && hit && !workflow.isCritical ? ar : 0 };
 }
 
 /** An actor's EC and AR from its armour (midi's derived-data preparation calls this) */

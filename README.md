@@ -1066,8 +1066,14 @@ Variant rule where defenders roll instead of attackers.
 
 Alternative AC system with Evasion Class (EC) and Armor Resistance (AR):
 - Roll < EC: Miss
-- Roll >= EC and <= AC: Glancing blow (damage reduced by AR)
-- Roll > AC: Full hit
+- Roll >= EC and <= AC: Glancing blow
+- Roll > AC (or a critical): Full hit
+
+| Mode | EC / AR | Glancing blow | Full hit |
+|------|---------|---------------|----------|
+| Challenge Mode Armor (Base) | EC = 10 + Dex (as the armor allows) + shield; AR = the rest of the AC | damage less AR | full damage |
+| Challenge Mode Armor (Scaled) | EC = AC without the armor's and shield's bonus; AR = that bonus | damage scaled by how far from EC to AC the attack got, then less AR | damage less AR (none off a critical) |
+| Challenge Mode Armor (Scaled No AR) | as Scaled | damage scaled | full damage |
 
 EC and AR come from dnd5e's armor, shield and Dex values, so a magic armor's bonus counts as armor and is lost under antimagic.
 

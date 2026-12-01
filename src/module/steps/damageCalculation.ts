@@ -25,7 +25,7 @@ export function damageCalculationOrder(phase: DamageCalculationPhase, order: Sav
   }
   return ["midi-qol.restoreAbsorption", ...(order === "DRSaveDr" ? ["midi-qol.saves"] : []), "midi-qol.traitMultipliers",
     "midi-qol.customResistances", "midi-qol.modifiers.percentReduction", ...(order === "SaveDrDR" ? ["midi-qol.damageReduction"] : []),
-    "midi-qol.modifiers.complete"];
+    "midi-qol.challengeModeArmor", "midi-qol.modifiers.complete"];
 }
 
 const steps = new Registry<DamageCalculationRun<any>>();

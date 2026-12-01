@@ -4,7 +4,7 @@ import { useTargetsObjects } from "./services/interactions/objectSurface.js";
 import { useBarrierBetween } from "./lib/barrierUses.js";
 import { defenceMessageMode } from "../rules/activeDefence/index.js";
 import { vitalityItemName } from "../rules/vitalityItem.js";
-import { glancingDamage } from "../rules/challengeModeArmor.js";
+import { challengeArmorDamage } from "../rules/challengeModeArmor.js";
 import { saveOutcomeOverride } from "./services/outcomeRules/service.js";
 import { reveals } from "./services/revealPolicy/service.js";
 import type { ReactionTicket } from "./lib/reactionBatch.js";
@@ -574,8 +574,8 @@ export function targetDamageRecord(workflow: Workflow, tokenDocument: TokenDocum
   hitTargets: TokenDocumentSet, defaultSaveMultiplier: number): TargetDamageRecord | undefined {
   const actor = tokenDocument.actor;
   if (!actor?.uuid) return undefined;
-  // A glancing hit (the challengeModeArmor rule): its damage scaled, or reduced by the armour
-  const { scale: challengeModeScale, ar: challengeModeAR } = glancingDamage(workflow, tokenDocument, actor);
+  // The challengeModeArmor rule: a glancing hit's damage scaled, the armour's reduction (the challengeModeArmor damage step)
+  const { scale: challengeModeScale, ar: challengeModeAR } = challengeArmorDamage(workflow, tokenDocument, actor);
 
   const semiSuperSaver = workflow.semiSuperSavers.has(tokenDocument);
   const superSaver = workflow.superSavers.has(tokenDocument);

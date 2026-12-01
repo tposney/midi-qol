@@ -938,8 +938,8 @@
     "scaleNoAR": "Challenge Mode Armor (Scaled No AR)"
   },
   "midi-qol.ChallengeModeArmor.Hint": "A creature's Evasion Class (EC) is 10 + its Dexterity modifier (as its armor allows) + its shield; its Armor Resistance (AR) is the rest of its AC. An attack that beats AC (or is a critical) hits; one from EC to AC is a glancing blow, its damage reduced by AR; below EC misses.",
-  "midi-qol.ChallengeModeArmorScale.Hint": "EC is the AC without its armor's and shield's bonus; AR is that bonus. An attack that beats AC (or is a critical) hits; one from EC to AC is a glancing blow, doing the share of its damage it got of the way from EC to AC (rounded down to tenths); below EC misses.",
-  "midi-qol.ChallengeModeArmorScaleNoAR.Hint": "The same as Scaled: midi treats the two alike.",
+  "midi-qol.ChallengeModeArmorScale.Hint": "EC is the AC without its armor's and shield's bonus; AR is that bonus. An attack that beats AC (or is a critical) hits; one from EC to AC is a glancing blow, doing the share of its damage it got of the way from EC to AC (rounded down to tenths); below EC misses. Every hit but a critical then does AR less damage.",
+  "midi-qol.ChallengeModeArmorScaleNoAR.Hint": "As Scaled, but AR takes nothing off the damage: a glancing blow is only scaled.",
   "midi-qol.NonSilverPhysical": "Non-Silver Physical",
   "midi-qol.NonAdamantinePhysical": "Non-Adamantine Physical",
   "midi-qol.NonMagicalPhysical": "Non-Magical Physical",
