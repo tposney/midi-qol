@@ -9,7 +9,7 @@ export interface ChainState {
     limit: number;
 }
 export type NearDisposition = "any" | "enemy" | "ally";
-/** What a trigger does (Trigger Activity's fields; an entry's `use: "activity:<id>"` action) */
+/** What a trigger does (Trigger Activity's fields; an entry's `{ type: "use", activity }` action) */
 export interface TriggerSpec {
     /** The activity: "this" (the use's own), an id or identifier on the triggering activity's item, else a UUID */
     activity: string;

@@ -13,6 +13,11 @@ type RulesDocument = (Item.Implementation | ActiveEffect.Implementation) & { upd
 
 const rulesDocument = (doc: unknown): doc is RulesDocument => doc instanceof Item || doc instanceof ActiveEffect;
 
+function hasRules(doc: RulesDocument): boolean {
+  const list: unknown = foundry.utils.getProperty(doc, `flags.${MODULE_ID}.entries`);
+  return Array.isArray(list) && list.length > 0;
+}
+
 function itemOf(doc: RulesDocument): Item.Implementation | undefined {
   if (doc instanceof Item) return doc;
   return doc.parent instanceof Item ? doc.parent : undefined;
@@ -21,7 +26,8 @@ function itemOf(doc: RulesDocument): Item.Implementation | undefined {
 export function registerEntriesPart() {
   registerConfigPart("midi-qol.rules", {
     order: CONFIG_PARTS.rules + 1,
-    applies: doc => rulesDocument(doc) && canEditEntries(doc),
+    // Only where there are rules: an item with nothing of midi's gets no settings button (a first rule: the events view)
+    applies: doc => rulesDocument(doc) && canEditEntries(doc) && hasRules(doc),
     build: doc => {
       if (!rulesDocument(doc)) return undefined;
       const fieldset = document.createElement("fieldset");

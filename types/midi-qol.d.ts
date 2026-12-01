@@ -220,6 +220,7 @@ export declare const midiLoadApi: {
     addCardNote: typeof addCardNote;
     removeCardNote: typeof removeCardNote;
     registerCardNoteRenderer: typeof registerCardNoteRenderer;
+    unregisterCardNoteRenderer: typeof unregisterCardNoteRenderer;
     cardNoteMessageData: typeof cardNoteMessageData;
     renderLinkedMessage: typeof renderLinkedMessage;
     visibleRollTotal: typeof visibleRollTotal;
@@ -401,6 +402,7 @@ export declare const midiLoadApi: {
         of: (item: Item.Implementation) => import("./module/lib/entries/engine.js").ItemEntryView[];
         eventsOf: (item: Item.Implementation) => string[];
         actions: () => string[];
+        fields: () => import("./module/api/public.js").ModelFieldClasses;
     };
     rules: {
         registerOverlays: typeof registerOverlayPack;
@@ -424,6 +426,7 @@ export declare const midiLoadApi: {
     requests: {
         ask: typeof import("./module/lib/requests.js").askUser;
         registerHandler: typeof import("./module/lib/requests.js").registerRequestHandler;
+        unregisterHandler: typeof import("./module/lib/requests.js").unregisterRequestHandler;
         settle: typeof import("./module/lib/requests.js").settleRequest;
         pause: typeof import("./module/lib/requests.js").pauseRequest;
         held: typeof import("./module/lib/requests.js").heldRequests;
@@ -596,6 +599,12 @@ export declare const midiLoadApi: {
         register: typeof import("./module/services/useOptions/registry.js").registerUseOptions;
     };
     optionalRules: {
+        conditions: {
+            register: typeof import("./rules/conditionRules.js").registerConditionRule;
+            get: (status: string) => import("./rules/conditionRules.js").ConditionRule | undefined;
+            remove: (status: string) => boolean;
+            list: () => string[];
+        };
         list: () => {
             on: boolean;
             registered: boolean;
@@ -747,7 +756,7 @@ export declare const midiLoadApi: {
 /** DAE's special durations with midi's, for choosing them outside DAE's effect sheet (activity statuses). */
 export declare let specialDurationChoices: Record<string, string>;
 import { beginPlayerWait, trackPlayerWait, settlePlayerWait, claimPlayerWait, knownPlayerWaits, endPlayerWaitsOwnedBy } from "./module/lib/playerWaits.js";
-import { addCardNote, cardNoteMessageData, registerCardNoteRenderer, removeCardNote, renderLinkedMessage, visibleRollTotal } from './module/lib/cardNotes.js';
+import { addCardNote, cardNoteMessageData, registerCardNoteRenderer, unregisterCardNoteRenderer, removeCardNote, renderLinkedMessage, visibleRollTotal } from './module/lib/cardNotes.js';
 import { contestedRoll } from './module/lib/contestedRoll.js';
 import { endHide, hiddenDC, hiddenFrom, hidingCondition, hidingConditionId, markHidden, passivePerception } from './module/lib/hiding.js';
 import { searchHidden } from './module/services/interactions/search.js';

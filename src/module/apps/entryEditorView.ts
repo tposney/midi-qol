@@ -1,5 +1,5 @@
 import { i18n, MODULE_ID } from "../../midi-qol.js";
-import { actionSchema, applyingActivity, entryChecks, eventRecord, registeredEvents } from "../lib/entries/engine.js";
+import { actionLabel, applyingActivity, entryChecks, eventRecord, registeredEvents } from "../lib/entries/engine.js";
 import { storedWhoName } from "../lib/entries/names.js";
 import { describeRuleFor, itemOfEffect, matchesRole, ruleFor, unusedRuleFor } from "../lib/entries/rules.js";
 import type { Entry, EntryHome } from "../lib/entries/types.js";
@@ -7,7 +7,7 @@ import { entrySentence, triggerGroups } from "../lib/entries/sentences.js";
 import { triggersFor, triggerTypeOf } from "../lib/entries/triggerTypes.js";
 import { recipeHint, recipeLabel, recipesFor } from "../lib/entries/recipes.js";
 import { activityOvertimeEntries, overtimeEntries } from "../lib/entries/overtime.js";
-import { shownValue, chipField } from "./entryEditorFields.js";
+import { chipField } from "./entryEditorFields.js";
 import { conditionText } from "../lib/entries/conditionVocabulary.js";
 import { behaviourItem, buildBehaviour, classify, namedActivity, type Launch, type OptionalBonusRoll, type Row, type UseNode } from "../lib/entries/behaviour.js";
 import { recognisedTrigger, addKindDefs, contributedEventText } from "../lib/entries/editorServices.js";
@@ -78,7 +78,7 @@ export function sentences(ed: EditorState) {
     || (h.kind === "effect" && !!rootUuid && c.name === h.document.name && !!c.origin?.startsWith(rootUuid))));
   const runText = (check: NonNullable<ReturnType<typeof checkOf>>) => game.i18n?.format(`midi-qol.EntryEditor.Run.${check.outcome}`, {
     time: new Date(check.at).toLocaleTimeString(), event: eventLabels.get(check.event) ?? check.event,
-    actions: (check.actions ?? []).map(key => actionSchema(key).label).join(", ") || "—"
+    actions: (check.actions ?? []).map(key => actionLabel(key)).join(", ") || "—"
   }) ?? check.outcome;
   const lastRun = (h: Home, id: string): string | undefined => {
     if (!ed.showRuns) return undefined;

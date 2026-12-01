@@ -74,51 +74,6 @@ export interface EventDefinition {
     /** Collects the entries for the event; the default collects by `who` (this, owner, bearer) */
     collect?: (context: EventContext, eventId: string) => FoundEntry[];
 }
-/**
- * How the entry editor shows an action: its fields by path in the action (`bonus.formula`); keys it doesn't name
- * are kept. An action without a schema is edited as JSON.
- */
-export interface ActionField {
-    path: string;
-    label: string;
-    /**
-     * rollSpec: a save or check's what (the applying activity's, an activity's of the item, or ability / skill / DC);
-     * activity: one of the item's activities ("activity:<id>"); condition: a midi condition (the condition editor);
-     * tristate: yes / no / unset (a false that means something); pairs: a map of names to values ("destroyed: +1");
-     * effectRef: a status, one of the item's effects, or everything the item applied
-     */
-    type: "string" | "formula" | "number" | "boolean" | "select" | "multiselect" | "list" | "rollSpec" | "activity" | "condition" | "tristate" | "pairs" | "effectRef";
-    /**
-     * select / multiselect: its values, a function giving them, or a named list (entryOptions: modules add to it), with
-     * `include` values of the field's own before it (worded midi-qol.Entries.Option.<value>)
-     */
-    options?: readonly string[] | (() => readonly {
-        value: string;
-        label: string;
-    }[]) | {
-        list: string;
-        include?: readonly string[];
-    };
-    /** string / formula / pairs: a value that reads as a number is stored as one */
-    numeric?: boolean;
-    /** select: also takes what the entry's own choice of this kind picked ("@choices.<entry id>": `chosenOr` when it runs) */
-    choice?: string;
-}
-/** `initial`: the action's own value when a card is switched to it (`end: true`, `bonus: { kind: "add" }`) */
-export interface ActionSchema {
-    fields: readonly ActionField[];
-    initial?: unknown;
-    /**
-     * An action of separate things, any of them optional (Change the use): its card asks which, and shows only the fields
-     * at or under each chosen one's `path`; `initial`: the thing's value when chosen
-     */
-    aspects?: readonly ActionAspect[];
-}
-export interface ActionAspect {
-    path: string;
-    label: string;
-    initial: unknown;
-}
 /** The words a sentence is made of, given to an action's sentence */
 export interface ActionWords {
     /** A lang key's text, its places filled */
@@ -135,7 +90,7 @@ export interface ActionWords {
     /** One of the item's activities by its reference */
     activity(ref: unknown): string;
     /** A save or check: "a DC 15 Dexterity save" */
-    rollSpec(spec: unknown, check: boolean): string;
+    rollSpec(action: Record<string, unknown>, check: boolean): string;
     or(items: string[]): string;
     and(items: string[]): string;
     /** The entry runs at a use's events: what it does goes to the use's targets by default */
@@ -149,26 +104,36 @@ export type ActionSentence = (action: Record<string, unknown>, words: ActionWord
         name?: string;
     }[];
 }) => string | undefined;
+/** An action's data model: its own fields, which the entries form draws (lib/entries/actionModels.ts for midi's) */
+export type ActionModel = typeof foundry.abstract.DataModel<foundry.data.fields.DataSchema, null>;
 export declare function registerEvent(id: string, definition?: EventDefinition): () => void;
 /** The words of events registered elsewhere (midi's own: eventVocabulary.ts), in the order the picker lists them */
 export declare function describeEvents(wordings: Readonly<Record<string, EventWording>>): void;
 /** An event's words, registered or not */
 export declare function eventRecord(id: string): EventRecord;
+/**
+ * An action: its handler, and optionally its data model (`model`, the entries form's fields; `initial`, a new action's
+ * values), its words (`sentence`) and its label. Its stored form is `{ type: key, ...its fields }`.
+ */
 export declare function registerAction(key: string, handler: ActionHandler, options?: {
     priority?: number;
-    schema?: ActionSchema;
     label?: string;
     sentence?: ActionSentence;
+    model?: ActionModel;
+    initial?: Record<string, unknown>;
 }): () => void;
 /** The sentences of actions registered elsewhere (midi's own: actionSentences.ts) */
 export declare function describeActions(sentences: Readonly<Record<string, ActionSentence>>): void;
 export declare function actionSentence(key: string): ActionSentence | undefined;
-/** A schema (and label) for an action already registered (midi's own, attached in one place: actionSchemas.ts) */
-export declare function setActionSchema(key: string, schema: ActionSchema, label?: string): void;
-export declare function actionSchema(key: string): {
-    schema?: ActionSchema;
-    label: string;
+/** A model for an action already registered (midi's own: actionModels.ts) */
+export declare function setActionModel(key: string, model: ActionModel, initial?: Record<string, unknown>): void;
+/** An action's model and a new action's values (its type set) */
+export declare function actionModel(key: string): {
+    model?: ActionModel;
+    initial: Record<string, unknown>;
 };
+/** An action's name: its lang key `midi-qol.Entries.Action.<key>`, else the label it was registered with, else its key */
+export declare function actionLabel(key: string): string;
 /** The registered action an action object names (its highest-priority key) */
 export declare function actionKeyOf(action: EntryAction): string | undefined;
 /** The registered events (id and label) and action keys, for the entry editor */
@@ -332,4 +297,6 @@ export declare const entriesApi: {
     /** The events an item's entries are on */
     eventsOf: (item: Item.Implementation) => string[];
     actions: () => string[];
+    /** midi's field classes for an action's model (registerAction's `model`): formulas, lists, combos, conditions... */
+    fields: () => import("./modelFields.js").ModelFieldClasses;
 };

@@ -2337,10 +2337,15 @@ export async function incapacitatedExpiry(actor: Actor.Implementation) {
   const effects = actor.appliedEffects.filter(ends);
   if (effects.length) await expireEffects(actor, effects, { "expiry-reason": "midi-qol:isIncapacitated" });
   for (const item of actor.items) {
-    const enchantments = item.effects.filter(e => (e.type as string) === "enchantment" && ends(e)).map(e => e.id!);
-    if (enchantments.length) await item.deleteEmbeddedDocuments("ActiveEffect", enchantments);
+    // A status bringing incapacitated with it (stunned) is two creates, so this runs twice at once: each enchantment deleted once
+    const enchantments = item.effects.filter(e => (e.type as string) === "enchantment" && ends(e) && !endingEnchantments.has(e.uuid ?? ""));
+    if (!enchantments.length) continue;
+    for (const e of enchantments) endingEnchantments.add(e.uuid ?? "");
+    try { await item.deleteEmbeddedDocuments("ActiveEffect", enchantments.map(e => e.id!)); }
+    finally { for (const e of enchantments) endingEnchantments.delete(e.uuid ?? ""); }
   }
 }
+const endingEnchantments = new Set<string>();
 
 /** HP set however (damage, healing, a sheet edit): the effects ending at 0 HP (zeroHP), or above it (aboveZeroHP: Stable) */
 export async function zeroHPExpiry(actor: Actor.Implementation, update: Actor.UpdateData, options: Actor.Database.OnUpdateOptions, user: string) {

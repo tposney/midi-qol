@@ -6,6 +6,7 @@ export declare const REQUEST_EVENT_QUERY = "midi-qol.requestEvent";
 export type RequestHandler = (data: any, request: IncomingRequest) => unknown;
 /** What the asked client runs for a request of `type`: its return value answers the request. */
 export declare function registerRequestHandler(type: string, handler: RequestHandler): void;
+export declare function unregisterRequestHandler(type: string): boolean;
 export interface AskSpec<T> {
     /** The registered handler (registerRequestHandler) the asked client runs. */
     type: string;
@@ -111,6 +112,7 @@ export declare function setupRequests(): void;
 export declare const requestsApi: {
     ask: typeof askUser;
     registerHandler: typeof registerRequestHandler;
+    unregisterHandler: typeof unregisterRequestHandler;
     settle: typeof settleRequest;
     pause: typeof pauseRequest;
     held: typeof heldRequests;

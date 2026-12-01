@@ -52,7 +52,6 @@ import { registerGrappleInteractions } from "./module/services/interactions/grap
 import { setupMovementActions, setupMovementEnforcement } from "./module/services/economy/movement.js";
 import { TurnHudConfig as PlayerSettingsView } from "./module/apps/TurnHudConfig.js";
 import { registerCardWaits } from "./module/lib/cardWaits.js";
-import { registerMidiActionSchemas } from "./module/lib/entries/actionSchemas.js";
 import { registerMidiActionModels } from "./module/lib/entries/actionModels.js";
 import { EntryEditor, registerEntryEditorControls } from "./module/apps/EntryEditor.js";
 import { VisualsEditor, registerVisualsEditorControls } from "./module/apps/VisualsEditor.js";
@@ -711,7 +710,6 @@ Hooks.once('init', async function () {
   defineEntryAutomationsService();
   registerMidiAutomationReaders();
   // After every action is registered
-  registerMidiActionSchemas();
   registerMidiActionModels();
   setupLedgerEvents();
   defineRangeService();

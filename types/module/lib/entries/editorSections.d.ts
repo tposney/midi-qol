@@ -34,12 +34,14 @@ export interface EditorSection {
      * effect on an actor), made by the editor: for an overlay that is how the change reaches the overlay.
      */
     save?(view: EditorSectionView): object | void | Promise<object | void>;
+    /** Panes are listed higher priority first, then in the order registered (default 0) */
+    priority?: number;
     /** Its buttons (`data-action`), by action name */
     actions?: Record<string, (event: Event, target: HTMLElement, handle: EditorSectionHandle) => void | Promise<void>>;
 }
 export declare function registerEditorSection(section: EditorSection): void;
 export declare function unregisterEditorSection(id: string): boolean;
-/** The registered panes, in the order registered */
+/** The registered panes, higher priority first, then in the order registered */
 export declare function editorSections(): EditorSection[];
 /** A form's data that is a pane's: its fields by name, the pane's id taken off */
 export declare function sectionValues(id: string, data: Record<string, unknown>): Record<string, unknown> | undefined;

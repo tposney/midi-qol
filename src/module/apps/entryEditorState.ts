@@ -1,6 +1,6 @@
 import { migrateEntry } from "../lib/entries/legacyFormat.js";
 import { i18n, MODULE_ID, specialDurationChoices } from "../../midi-qol.js";
-import { registeredActionKeys, type ActionField } from "../lib/entries/engine.js";
+import { registeredActionKeys } from "../lib/entries/engine.js";
 import type { Entry, EntryHome } from "../lib/entries/types.js";
 import { isEntry } from "../lib/entries/types.js";
 import type { OverlaySummary } from "../lib/entries/overlays.js";
@@ -61,7 +61,6 @@ export const BRANCHING = new Set(["save", "check"]);
 export const BEFORE_OUTCOMES = new Set(["use.configure", "use.targeted", "use.attack", "use.saves"]);
 
 /** Every card's own condition */
-export const CONDITION_FIELD: ActionField = { path: "if", label: "midi-qol.EntryEditor.Field.if", type: "condition" };
 
 /** Events that mean something only on an effect (its ending, its origin's turn) */
 

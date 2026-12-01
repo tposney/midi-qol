@@ -1,24 +1,43 @@
+/** Whose events an entry is about */
 export type EntryWho = 
 /** Uses of this item or activity (the default on an activity or item) */
-"this"
+{
+    is: "this";
+}
 /** The creature that has the entry: any use by an item's owner; an effect's bearer (the default on an effect) */
- | "self"
-/** `self` as the engine collects it (names.ts); still read when stored */
- | "owner" | "bearer"
+ | {
+    is: "self";
+}
+/** `self` as the engine collects it (names.ts) */
+ | {
+    is: "owner";
+} | {
+    is: "bearer";
+}
 /** The creature whose use applied the effect */
- | "origin"
+ | {
+    is: "origin";
+}
 /** Someone near: the event is about a creature within `within` feet of the bearer (or of the effect's origin); `filter` an expression */
  | {
+    is: "near";
     within: number | "reach";
     of: "self" | "bearer" | "origin" | string;
     filter?: string;
 };
+export type EntryWhoName = EntryWho["is"];
 /** day: a day of game time; total: ever (until reset); an object's entries count on the object, others on their creature */
 export interface EntryLimit {
     per: "turn" | "round" | "use" | "effect" | "day" | "total";
     max?: number;
 }
+/** An action: its registered type and that action's own fields */
 export interface EntryAction {
+    type: string;
+    /** Run only at this event (an entry on several) */
+    on?: string;
+    /** What a card or prompt calls it */
+    label?: string;
     /** Run only if this midi expression holds */
     if?: string;
     /** save / check / use: actions run on the result */
@@ -26,6 +45,10 @@ export interface EntryAction {
     else?: EntryAction[];
     [key: string]: unknown;
 }
+/** An action: an object with its type */
+export declare function isEntryAction(value: unknown): value is EntryAction;
+/** An entry: an object with an id and a list of actions */
+export declare function isEntry(value: unknown): value is Entry;
 export interface Entry {
     id: string;
     on: string | string[];

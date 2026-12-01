@@ -1,4 +1,4 @@
-import { actionKeyOf, actionSchema, actionSentence, eventRecord, type ActionWords, type EventRecord } from "./engine.js";
+import { actionKeyOf, actionLabel, actionSentence, eventRecord, type ActionWords, type EventRecord } from "./engine.js";
 import { creatureForm, creatureSentence, knownCreature } from "./creatureWords.js";
 import { engineWho } from "./names.js";
 import type { Entry, EntryAction, EntryHome, EntryWho } from "./types.js";
@@ -159,7 +159,7 @@ export function actionText(action: EntryAction, context: SentenceContext): strin
   if (contributed) return contributed;
   const sentence = key ? actionSentence(key) : undefined;
   wordsContext = context;
-  return sentence?.(a, words, context) ?? (key ? actionSchema(key).label : "?");
+  return sentence?.(a, words, context) ?? (key ? actionLabel(key) : "?");
 }
 
 function actionLines(actions: EntryAction[], indent: number, path: string | undefined, context: SentenceContext, lead?: string): SentenceLine[] {

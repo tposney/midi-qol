@@ -1,0 +1,16 @@
+        <div class="midi-qol-entry-toolbar">
+            <button type="button" data-action="remove"><i class="fa-solid fa-trash"></i> {{localize "midi-qol.EntryEditor.Remove"}}</button>
+            {{#if canNameActions}}<button type="button" data-action="nameActions" data-tooltip="{{localize "midi-qol.ItemView.Pane.NameActionsTip"}}"><i class="fa-solid fa-tag"></i> {{localize "midi-qol.ItemView.Pane.NameThis"}}</button>{{/if}}
+        </div>
+        {{#if problems.length}}
+        <ul class="midi-qol-entry-problems">{{#each problems}}<li>{{this}}</li>{{/each}}</ul>
+        {{/if}}
+        {{#if warnings.length}}
+        <ul class="midi-qol-entry-warnings">{{#each warnings}}<li>{{this}}</li>{{/each}}</ul>
+        {{/if}}
+        {{#if jsonView}}
+        <textarea name="json" rows="24" spellcheck="false">{{json}}</textarea>
+        {{else}}
+        <div class="midi-qol-pane-words"><span>{{paneWords.when}}</span> <button type="button" data-action="pickTrigger"><i class="fa-solid fa-bolt"></i> {{localize "midi-qol.ItemView.Pane.Change"}}</button>{{#if canNameTrigger}} <button type="button" data-action="nameTrigger" data-tooltip="{{localize "midi-qol.ItemView.Pane.NameThisTip"}}"><i class="fa-solid fa-tag"></i> {{localize "midi-qol.ItemView.Pane.NameThis"}}</button>{{/if}}</div>
+        <div data-entries-pane></div>
+        {{/if}}

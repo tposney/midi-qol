@@ -36,71 +36,6 @@ export declare class EntryEditor extends EntryEditor_base<foundry.abstract.Docum
     _prepareContext(options: any): Promise<{
         json: string;
         entry: Entry;
-        events: {
-            value: string;
-            label: string;
-            selected: boolean;
-        }[];
-        who: {
-            value: string;
-            label: string;
-            selected: boolean;
-        }[];
-        whoJson: string | undefined;
-        near: {
-            within: number | "reach";
-            of: string;
-            filter: string;
-        } | undefined;
-        offers: {
-            value: string;
-            label: string;
-            selected: boolean;
-        }[];
-        costFrom: string;
-        limits: {
-            value: string;
-            label: string;
-            selected: boolean;
-        }[];
-        activities: {
-            value: string;
-            label: string;
-            selected: boolean;
-        }[];
-        rawDo: string;
-        actionCards: {
-            focusHidden: boolean;
-        }[] | undefined;
-        only: string | undefined;
-        onlyAction: boolean;
-        cardsShown: boolean;
-        rawChoose: string;
-        choice: {
-            has: boolean;
-            kinds: {
-                value: string;
-                label: string;
-                selected: boolean;
-            }[];
-            isConditions: boolean;
-            listOptions: {
-                value: string;
-                label: string;
-                selected: boolean;
-            }[] | undefined;
-            isOption: boolean;
-            optionsText: string;
-            from: string;
-            label: string;
-            min: {};
-            max: {};
-            keeps: {
-                value: string;
-                label: string;
-                selected: boolean;
-            }[];
-        } | undefined;
         problems: string[];
         warnings: string[];
         overtime: string | undefined;
@@ -1304,23 +1239,12 @@ export declare class EntryEditor extends EntryEditor_base<foundry.abstract.Docum
             }[];
         }[] | undefined;
         homeChoicesProblem: string | undefined;
-        ifPresets: {
-            value: string;
-            label: string;
-        }[];
         paneWords: {
             when: string;
             if: string;
         } | undefined;
         canNameActions: boolean;
         canNameTrigger: boolean;
-        paneOptions: {
-            shown: Record<string, boolean>;
-            add: {
-                value: string;
-                label: string;
-            }[];
-        } | undefined;
         hasEntry: boolean;
         jsonView: boolean;
         sentenceView: boolean;

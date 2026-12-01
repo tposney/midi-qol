@@ -1,15 +1,15 @@
 import type { Activity } from "../../../globals.js";
 import { type ActionRun } from "./engine.js";
 import type { FoundEntry } from "./types.js";
-export declare const ACTIVITY_REF = "activity:";
-export declare function isActivityRef(value: unknown): value is string;
+/** An action naming an activity (`activity`: its id, identifier or name, or "this") */
+export declare function isActivityRef(action: Record<string, unknown>): boolean;
 /**
  * An activity of the entry's item by id, identifier or name; `itemIdentifier`: of another item of that item's actor (the
  * Ooze Cube's entry using its Engulf's save)
  */
 export declare function entryActivity(f: FoundEntry, ref: string, itemIdentifier?: unknown): Activity | undefined;
 /**
- * `{ save | check | use: "activity:<id>" }`: the activity used against the subjects, nothing consumed (`use` at an
+ * `{ type: "save" | "check" | "use", activity: "<id>" }`: the activity used against the subjects, nothing consumed (`use` at an
  * event that isn't the use's: a swallowed creature's damage at its swallower's turn)
  */
 export declare function activityRollAction(run: ActionRun, kind: "save" | "check" | "use"): Promise<{
@@ -34,13 +34,13 @@ export declare function byRollAction(run: ActionRun, kind: "save" | "check"): Pr
     success?: boolean;
 } | void>;
 /**
- * `save` / `check` with `{ ability, skill?, dc }` and a `to` at a use's event: those creatures roll (the use's target
+ * `save` / `check` with `ability`, `skill?`, `dc` and a `to` at a use's event: those creatures roll (the use's target
  * against the user's DC), failing if any of them fails. Without `to` the entry's bearer rolls, as on its turn.
  */
 export declare function toRollAction(run: ActionRun, kind: "save" | "check"): Promise<{
     success?: boolean;
 } | void>;
-/** `save` / `check` with `{ ability, skill?, dc }` at an action: the taker rolls */
+/** `save` / `check` with `ability`, `skill?`, `dc` at an action: the taker rolls */
 export declare function actionRollAction(run: ActionRun, kind: "save" | "check"): Promise<{
     success?: boolean;
 } | void>;

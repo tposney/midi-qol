@@ -14,6 +14,8 @@ export interface CalculatedDamageApplication {
     extraUpdates?: Record<string, unknown>;
 }
 type DamageOptions = Record<string | symbol, unknown>;
+/** The damage types with a value in the options' last calculation (applyDamage passes its options to calculateDamage) */
+export declare function calculatedDamageTypes(options: object | undefined): Set<string>;
 export declare function registerDamageApplication(): void;
 /**
  * Applies damage midi has already calculated with dnd5e's applyDamage: dnd5e fires preApplyDamage,

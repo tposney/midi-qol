@@ -21,6 +21,7 @@ export type CardNoteRenderContext = {
 };
 export type CardNoteRenderer = (context: CardNoteRenderContext) => Promise<string> | string;
 export declare function registerCardNoteRenderer(kind: string, renderer: CardNoteRenderer): void;
+export declare function unregisterCardNoteRenderer(kind: string): boolean;
 export declare function setupCardNoteMessage(): void;
 /** The card that draws this note: a usage card drawn from its data. */
 export declare function noteCard(note: ChatMessage.Implementation): ChatMessage.Implementation | undefined;

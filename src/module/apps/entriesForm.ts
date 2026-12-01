@@ -1,10 +1,12 @@
 import { i18n } from "../../midi-qol.js";
 import { actorItemUsesChoices, setEditedItem } from "../lib/entries/actionModels.js";
-import { actionModel, actionSchema, registeredActionKeys, registeredEvents } from "../lib/entries/engine.js";
+import { actionModel, actionLabel, registeredActionKeys, registeredEvents } from "../lib/entries/engine.js";
 import { isShaped, modelFields, readsItself } from "../lib/entries/modelFields.js";
 import { creatureLabel } from "../lib/entries/creatureWords.js";
+import { verbTerms } from "../lib/entries/editorServices.js";
 import type { Entry, EntryHome } from "../lib/entries/types.js";
 import { ConditionEditor } from "./ConditionEditor.js";
+import { ConditionBuilder } from "./ConditionBuilder.js";
 
 /*
  * A document's entries edited in place, drawn from data models: the entry's own fields (entryFields) and each action's
@@ -24,6 +26,12 @@ export interface EntriesHost {
   effects?: { id: string, name?: string }[];
   /** The document a condition's builder reads its data from */
   conditionParent?: Actor.Implementation | Item.Implementation | null;
+  /** One rule shown (an editor's pane): no buttons adding, removing or moving rules */
+  single?: boolean;
+  /** The input to focus once drawn: a stored value's place (`at`, `field`), or an action's type (`type`: its path) */
+  focus?: { at?: string, field?: string, type?: string };
+  /** What the rules are on (the condition builder's title) */
+  label?: string;
   /** The actor whose items item fields offer (the edited item's owner) */
   actor?: Actor.Implementation | null;
 }
@@ -57,6 +65,7 @@ function entryFields(): Fields {
   const events = () => Object.fromEntries(registeredEvents().map(e => [e.id, { label: e.label, group: say(`midi-qol.Entries.EventGroup.${e.group ?? "other"}`) }]));
   entrySchema = {
     label: new f.StringField({ ...opt, label: F("label") }),
+    id: new f.StringField({ ...opt, label: F("id") }),
     on: new f.SetField(new f.StringField({ blank: false, choices: events }), { required: false, label: F("on") }),
     who: group(F("who"), whoFields()),
     if: new ConditionField({ ...opt, label: F("if") }),
@@ -117,6 +126,11 @@ function actionFields(type: unknown): Fields | undefined {
   return model ? { ...model.schema.fields, if: ifField() } : undefined;
 }
 
+/** A list field whose elements are records: their schema */
+function recordList(field: Field): foundry.data.fields.SchemaField.Any | undefined {
+  return field instanceof foundry.data.fields.ArrayField && field.element instanceof foundry.data.fields.SchemaField ? field.element : undefined;
+}
+
 /** The field to draw for a stored value: the field, or the one it is drawn as for a value of another shape */
 const shaped = (field: Field, value: unknown): Field => (isShaped(field) ? field.shapeOf(value) : undefined) ?? field;
 
@@ -125,6 +139,7 @@ function fits(field: Field, value: unknown): boolean {
   if (value === undefined) return true;
   if (readsItself(field)) return field.fits(value);
   if (field instanceof foundry.data.fields.SchemaField) return isObj(value);
+  if (recordList(field)) return Array.isArray(value) && value.every(isObj);
   if (field instanceof foundry.data.fields.SetField) return Array.isArray(value) && value.every(v => typeof v === "string");
   if (field instanceof foundry.data.fields.BooleanField) return typeof value === "boolean";
   if (field instanceof foundry.data.fields.NumberField) return typeof value === "number";
@@ -186,6 +201,18 @@ function groupsOf(fields: Fields, source: Obj, where: string, prefix: string, ow
       groups.push(set);
       continue;
     }
+    // A list of records (an examine's results): each its fields, added and removed
+    const records = recordList(field);
+    if (records) {
+      const set = fieldset("midi-qol-entries-sub", `${esc(i18n(label))}${button("addItem", "fa-plus", { at: where, key }, "midi-qol.Entries.Form.AddItem")}`);
+      (Array.isArray(value) ? value : []).forEach((record, k) => {
+        const one = fieldset("midi-qol-entries-item", button("removeItem", "fa-trash", { at: where, key, item: String(k) }, "midi-qol.Entries.Form.Remove"));
+        one.append(...groupsOf(records.fields, isObj(record) ? record : {}, where, `${key}.${k}.`, own));
+        set.append(one);
+      });
+      groups.push(set);
+      continue;
+    }
     const extra = ownChoiceOption(field, own);
     // A rule's own choice is offered beside the field's choices (midi's fields read their extra choices from `choices`)
     const input = readsItself(field) && Object.keys(extra).length
@@ -210,11 +237,15 @@ const button = (action: string, icon: string, data: Record<string, string>, tool
 const moveButtons = (action: string, data: Record<string, string>) =>
   button(action, "fa-arrow-up", { ...data, dir: "-1" }, "midi-qol.Entries.Form.Up") + button(action, "fa-arrow-down", { ...data, dir: "1" }, "midi-qol.Entries.Form.Down");
 
+/** A vocabulary's verb in the type list: choosing it writes its actions in place */
+const VERB = "verb:";
+
 function typeSelect(path: string, selected?: string): string {
-  const keys = registeredActionKeys().sort((a, b) => actionSchema(a).label.localeCompare(actionSchema(b).label));
+  const keys = registeredActionKeys().sort((a, b) => actionLabel(a).localeCompare(actionLabel(b)));
+  const verbs = verbTerms().map(verb => `<option value="${VERB}${esc(verb.id)}">${esc(verb.label)}</option>`).join("");
   const unknown = selected && !keys.includes(selected) ? `<option value="${esc(selected)}" selected>${esc(selected)}</option>` : "";
   const prompt = selected ? "" : `<option value="">${esc(i18n("midi-qol.Entries.Form.AddAction"))}</option>`;
-  return `<select data-entries-type="${path}" form="${NO_FORM}" aria-label="${esc(i18n("midi-qol.Entries.Form.ActionType"))}">${prompt}${unknown}${keys.map(k => `<option value="${k}" ${k === selected ? "selected" : ""}>${esc(actionSchema(k).label)}</option>`).join("")}</select>`;
+  return `<select data-entries-type="${path}" form="${NO_FORM}" aria-label="${esc(i18n("midi-qol.Entries.Form.ActionType"))}">${prompt}${unknown}${keys.map(k => `<option value="${k}" ${k === selected ? "selected" : ""}>${esc(actionLabel(k))}</option>`).join("")}${verbs}</select>`;
 }
 
 function fieldset(className: string, legend: string): HTMLFieldSetElement {
@@ -310,7 +341,10 @@ function fieldAt(fields: Fields | undefined, key: string, stored: Obj): Field | 
   let within: Fields | undefined = fields;
   let value: unknown = stored;
   for (const part of key.split(".")) {
-    value = isObj(value) ? value[part] : undefined;
+    value = isObj(value) ? value[part] : Array.isArray(value) ? value[Number(part)] : undefined;
+    // An index into a list of records: its element's fields read the rest
+    const records = field ? recordList(field) : undefined;
+    if (records && /^\d+$/.test(part)) { field = records; within = records.fields; continue; }
     const declared = within?.[part];
     field = declared ? shaped(declared, value) : undefined;
     within = field instanceof foundry.data.fields.SchemaField ? field.fields : undefined;
@@ -363,21 +397,26 @@ export function mountEntries(container: HTMLElement, host: EntriesHost): void {
   const root = document.createElement("div");
   root.className = "midi-qol-entries";
   stored.forEach((entry, i) => {
-    const name = [entry.label, entry.id].find(v => typeof v === "string" && v) ?? String(i + 1);
-    const card = fieldset("midi-qol-entries-entry", `${esc(String(name))}${moveButtons("moveEntry", { index: String(i) })}${button("removeEntry", "fa-trash", { index: String(i) }, "midi-qol.Entries.Form.Remove")}`);
+    // One rule (an editor's pane, which names it): its label only; a branch's rule has an id no one wrote
+    const name = host.single ? (typeof entry.label === "string" ? entry.label : "") : [entry.label, entry.id].find(v => typeof v === "string" && v) ?? String(i + 1);
+    const controls = host.single ? "" : `${moveButtons("moveEntry", { index: String(i) })}${button("removeEntry", "fa-trash", { index: String(i) }, "midi-qol.Entries.Form.Remove")}`;
+    const card = fieldset("midi-qol-entries-entry", `${esc(String(name))}${controls}`);
     const choose = isObj(entry.choose) ? entry.choose : undefined;
     const own: OwnChoice | undefined = choose && typeof entry.id === "string"
       ? { kind: typeof choose.kind === "string" ? choose.kind : undefined, id: entry.id, label: typeof choose.label === "string" ? choose.label : undefined } : undefined;
     // `on` is a list in the form, one event stored as a string; who has its own groups (one, or a list)
     const { who: _who, ...rest } = entryFields();
     const [first, ...others] = groupsOf(rest, { ...entry, on: [entry.on ?? []].flat() }, String(i), "", own);
-    card.append(first, ...whoGroups(entry, i), ...others);
+    // An object's rules (a door's) are about the object: no who
+    card.append(first, ...(host.home === "object" ? [] : whoGroups(entry, i)), ...others);
     card.append(actionList(Array.isArray(entry.do) ? entry.do : [], `${i}.do`, own));
     root.append(card);
   });
-  const add = document.createElement("div");
-  add.innerHTML = button("addEntry", "fa-plus", {}, "midi-qol.Entries.Form.AddEntry");
-  root.append(add);
+  if (!host.single) {
+    const add = document.createElement("div");
+    add.innerHTML = button("addEntry", "fa-plus", {}, "midi-qol.Entries.Form.AddEntry");
+    root.append(add);
+  }
   // Each stored entry is an object with an id and actions: what the host keeps
   const save = async () => { await host.set(stored.filter((e): e is Obj & Entry => typeof e.id === "string" && Array.isArray(e.do))); };
 
@@ -398,6 +437,11 @@ export function mountEntries(container: HTMLElement, host: EntriesHost): void {
       if (!Array.isArray(list)) return;
       const index = Number(parts[parts.length - 1]);
       const was: unknown = list[index];
+      if (type.startsWith(VERB)) {
+        const verb = verbTerms().find(v => v.id === type.slice(VERB.length));
+        if (verb) list.splice(index, 1, ...verb.make());
+        return save();
+      }
       const keep = isObj(was) ? { ...(was.if ? { if: was.if } : {}), ...(was.label ? { label: was.label } : {}) } : {};
       list[index] = { ...actionModel(type).initial, ...keep };
       return save();
@@ -415,8 +459,9 @@ export function mountEntries(container: HTMLElement, host: EntriesHost): void {
       value = Number.isFinite(min) ? [min, Number.isFinite(max) ? Math.max(min, max) : min] : undefined;
     } else if (isObj(target)) {
       value = readBy(fieldAt(fieldsFor(where, target), key, target), value);
-      // One event is stored as itself
+      // One event is stored as itself; a rule keeps an id (a blank one is not taken)
       if (key === "on" && Array.isArray(value) && value.length === 1) value = value[0];
+      if (key === "id" && where === String(Number(where)) && empty(value)) return;
     }
     if (Array.isArray(target)) {
       if (value === undefined) target.splice(Number(key), 1);
@@ -434,11 +479,13 @@ export function mountEntries(container: HTMLElement, host: EntriesHost): void {
     if (control.dataset.entriesCondition !== undefined) {
       const input = control.parentElement?.querySelector("textarea");
       if (!input) return;
-      new ConditionEditor({ value: input.value, key: control.dataset.entriesCondition, label: i18n("midi-qol.EntryEditor.Field.if"), parent: host.conditionParent ?? null,
-        onSubmit: (value: string) => { input.value = value; input.dispatchEvent(new Event("change", { bubbles: true })); }, onCancel: () => { } }).render({ force: true });
+      const onSubmit = (value: string) => { input.value = value; input.dispatchEvent(new Event("change", { bubbles: true })); };
+      const parent = host.conditionParent ?? null;
+      if (control.dataset.entriesCondition === "build") new ConditionBuilder({ value: input.value, label: host.label ?? "", parent, onSubmit }).render({ force: true });
+      else new ConditionEditor({ value: input.value, key: input.name, label: i18n("midi-qol.EntryEditor.Field.if"), parent, onSubmit, onCancel: () => { } }).render({ force: true });
       return;
     }
-    const { entriesAction: action, path = "", index = "", dir = "0", row = "", who = "" } = control.dataset;
+    const { entriesAction: action, path = "", index = "", dir = "0", row = "", who = "", at: where = "", key = "", item = "" } = control.dataset;
     const parts = path.split(".");
     const list = path ? at(stored, parts.slice(0, -1).join(".")) : undefined;
     const j = Number(parts[parts.length - 1]);
@@ -482,6 +529,17 @@ export function mountEntries(container: HTMLElement, host: EntriesHost): void {
         rows.push({ range: [Number(lastRange[lastRange.length - 1] ?? 0) + 1, Number(lastRange[lastRange.length - 1] ?? 0) + 1], label: "", do: [] });
         break;
       }
+      case "addItem":
+      case "removeItem": {
+        const target = at(stored, where);
+        if (!isObj(target)) return;
+        const list: unknown = foundry.utils.getProperty(target, key);
+        const items: unknown[] = Array.isArray(list) ? list : [];
+        if (action === "addItem") items.push({});
+        else items.splice(Number(item), 1);
+        store(target, key, items);
+        break;
+      }
       case "removeRow": {
         const table = at(stored, path);
         if (!isObj(table) || !Array.isArray(table.rows)) return;
@@ -493,4 +551,9 @@ export function mountEntries(container: HTMLElement, host: EntriesHost): void {
     return save();
   });
   container.append(root);
+  const { at: where, field, type } = host.focus ?? {};
+  const focused = type !== undefined ? root.querySelector<HTMLElement>(`[data-entries-type="${CSS.escape(type)}"]`)
+    : where !== undefined && field ? root.querySelector<HTMLElement>(`[data-entries-at="${CSS.escape(where)}"][data-entries-field="${CSS.escape(field)}"]`) : null;
+  focused?.scrollIntoView({ block: "center" });
+  focused?.focus();
 }

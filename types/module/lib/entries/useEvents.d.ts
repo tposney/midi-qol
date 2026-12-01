@@ -21,7 +21,7 @@ export declare function raiseDamaged(workflow: Workflow, target: TokenDocument.I
  */
 export declare function actorsFor(spec: unknown, run: ActionRun, fallback: "self" | "target"): Actor.Implementation[];
 export declare function withActivityModifiers<T>(run: ActionRun, activityUuid: string, actorUuids: string[], use: () => Promise<T>): Promise<T>;
-/** `{ damage | heal: formula, type?, to? }` at a use event: damage the use deals (its damage step), to the target or every target hit */
+/** `{ type: "damage" | "heal", formula, damageType? | healingType?, to? }` at a use event: damage the use deals (its damage step), to the target or every target hit */
 export declare function useDamageAction(run: ActionRun, healing: boolean): Promise<void>;
 /** A damage change for one target of the use (a transfer: what moves to another creature or a pool) */
 export declare function addTargetDamageChange(workflow: Workflow, targetUuid: string, stage: DamageStage, change: DamageChange): void;

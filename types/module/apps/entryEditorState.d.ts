@@ -1,4 +1,3 @@
-import type { ActionField } from "../lib/entries/engine.js";
 import type { Entry, EntryHome } from "../lib/entries/types.js";
 import type { OverlaySummary } from "../lib/entries/overlays.js";
 import type { OverlayMarks } from "../lib/entries/overlayMerge.js";
@@ -71,7 +70,6 @@ export declare const BRANCHING: Set<string>;
 /** A use's steps that come before its outcomes (the hit or miss, the saves' results): drawn above a card's branches */
 export declare const BEFORE_OUTCOMES: Set<string>;
 /** Every card's own condition */
-export declare const CONDITION_FIELD: ActionField;
 /** Events that mean something only on an effect (its ending, its origin's turn) */
 export declare const WHO_CHOICES: string[];
 /** An effect's changes as stored, and where (dnd5e 6 / Foundry 14: system.changes; before: changes) */

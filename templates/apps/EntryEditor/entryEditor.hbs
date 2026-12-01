@@ -150,7 +150,7 @@
         <button type="button" data-action="closePane" data-tooltip="{{localize "Close"}}" aria-label="{{localize "Close"}}"><i class="fa-solid fa-xmark"></i></button>
     </div>
     {{#if pane.home}}{{> "modules/midi-qol/templates/apps/EntryEditor/homePane.hbs"}}{{/if}}
-    {{#if pane.entry}}<div class="midi-qol-entry-inline">{{> "modules/midi-qol/templates/apps/EntryEditor/entryForm.hbs"}}</div>{{/if}}
+    {{#if pane.entry}}<div class="midi-qol-entry-inline">{{> "modules/midi-qol/templates/apps/EntryEditor/entryPane.hbs"}}</div>{{/if}}
 </aside>
 {{/if}}
 </div>
@@ -179,7 +179,7 @@
         {{> "modules/midi-qol/templates/apps/EntryEditor/automationNotes.hbs"}}
         {{#with activityCard}}{{> "modules/midi-qol/templates/apps/EntryEditor/activityCard.hbs"}}{{/with}}
         {{#if hasEntry}}
-        {{> "modules/midi-qol/templates/apps/EntryEditor/entryForm.hbs"}}
+        {{> "modules/midi-qol/templates/apps/EntryEditor/entryPane.hbs"}}
         {{else}}
         <p>{{localize "midi-qol.EntryEditor.None"}}</p>
         {{/if}}

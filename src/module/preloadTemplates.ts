@@ -50,7 +50,7 @@ export async function preloadTemplates() {
     "modules/midi-qol/templates/apps/TroubleShooter/summary.hbs",
     "modules/midi-qol/templates/apps/UndoWorkflow/undo-workflow.hbs",
     "modules/midi-qol/templates/chat/note.hbs",
-    "modules/midi-qol/templates/apps/EntryEditor/entryForm.hbs",
+    "modules/midi-qol/templates/apps/EntryEditor/entryPane.hbs",
     "modules/midi-qol/templates/apps/EntryEditor/sentenceRow.hbs",
     "modules/midi-qol/templates/apps/EntryEditor/useBlock.hbs",
     "modules/midi-qol/templates/apps/EntryEditor/launch.hbs",

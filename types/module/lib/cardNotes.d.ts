@@ -2,8 +2,8 @@
  * Adding to a usage card. The card is drawn from its data and its `content` is empty, so splicing text into `content`
  * does nothing; a note is a message linked to the card, drawn by the card where it names (CardNoteMessage.ts).
  */
-export { registerCardNoteRenderer };
-import { registerCardNoteRenderer } from "../ChatClasses/CardNoteMessage.js";
+export { registerCardNoteRenderer, unregisterCardNoteRenderer };
+import { registerCardNoteRenderer, unregisterCardNoteRenderer } from "../ChatClasses/CardNoteMessage.js";
 export type CardNoteOptions = {
     /** A section (attack, hits, damage, otherDamage, bonusDamage, utility, saves), `buttons`, `top` or `bottom` (default). */
     anchor?: string;

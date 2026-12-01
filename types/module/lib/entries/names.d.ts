@@ -1,5 +1,5 @@
 import type { EntryHome, EntryWho } from "./types.js";
-type Who = EntryWho | "self";
+type Who = EntryWho;
 /** A who as the engine collects by it: self is the owner of an item's entry, the bearer of an effect's */
 export declare function engineWho<T extends Who | Who[] | undefined>(who: T, home: EntryHome): T;
 /** A who as it is stored and shown */

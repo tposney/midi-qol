@@ -165,13 +165,17 @@ export function modelFields(): ModelFieldClasses {
       const wrap = document.createElement("div");
       wrap.className = "midi-qol-entries-condition";
       wrap.append(foundry.applications.fields.createTextareaInput({ name: config.name ?? "", value: text(config.value) }));
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "unbutton";
-      button.dataset.entriesCondition = config.name ?? "";
-      button.dataset.tooltip = "midi-qol.ConditionEditor.Title";
-      button.innerHTML = `<i class="fa-solid fa-filter" inert></i>`;
-      wrap.append(button);
+      // The condition builder (phrases) and the condition editor (the expression)
+      for (const [how, icon, tooltip] of [["build", "fa-list-check", "midi-qol.ConditionBuilder.Open"], ["edit", "fa-code", "midi-qol.EntryEditor.EditCondition"]]) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "unbutton";
+        button.dataset.entriesCondition = how;
+        button.dataset.tooltip = tooltip;
+        button.setAttribute("aria-label", game.i18n?.localize(tooltip) ?? tooltip);
+        button.innerHTML = `<i class="fa-solid ${icon}" inert></i>`;
+        wrap.append(button);
+      }
       return wrap;
     }
   }

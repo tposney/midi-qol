@@ -12,6 +12,7 @@ import { addTally, tallyValues, type TallyRecord } from "./limits.js";
 import { currentKept, keepRecord, keepStamp, limitKey, limitStamp, selectGroups, spendStoredLimit, withinLimit, type CombatPosition, type KeptRecord, type StoredLimit } from "./limits.js";
 import type { Entry, EntryAction, EntryHome, EntryWho, FoundEntry } from "./types.js";
 import { isEntry, isEntryAction } from "./types.js";
+import { modelFields } from "./modelFields.js";
 import { loadedVocabularies, registerVocabulary } from "./vocabulary.js";
 import { editorSections, registerEditorSection, unregisterEditorSection } from "./editorSections.js";
 import { entriesOfDocument, registerEntryHome } from "../../apps/entryEditorState.js";
@@ -102,41 +103,6 @@ export interface EventDefinition {
 }
 
 const events = new Registry<EventDefinition>();
-/**
- * How the entry editor shows an action: its fields by path in the action (`bonus.formula`); keys it doesn't name
- * are kept. An action without a schema is edited as JSON.
- */
-export interface ActionField {
-  path: string;
-  label: string;
-  /**
-   * rollSpec: a save or check's what (the applying activity's, an activity's of the item, or ability / skill / DC);
-   * activity: one of the item's activities ("activity:<id>"); condition: a midi condition (the condition editor);
-   * tristate: yes / no / unset (a false that means something); pairs: a map of names to values ("destroyed: +1");
-   * effectRef: a status, one of the item's effects, or everything the item applied
-   */
-  type: "string" | "formula" | "number" | "boolean" | "select" | "multiselect" | "list" | "rollSpec" | "activity" | "condition" | "tristate" | "pairs" | "effectRef";
-  /**
-   * select / multiselect: its values, a function giving them, or a named list (entryOptions: modules add to it), with
-   * `include` values of the field's own before it (worded midi-qol.Entries.Option.<value>)
-   */
-  options?: readonly string[] | (() => readonly { value: string, label: string }[]) | { list: string, include?: readonly string[] };
-  /** string / formula / pairs: a value that reads as a number is stored as one */
-  numeric?: boolean;
-  /** select: also takes what the entry's own choice of this kind picked ("@choices.<entry id>": `chosenOr` when it runs) */
-  choice?: string;
-}
-/** `initial`: the action's own value when a card is switched to it (`end: true`, `bonus: { kind: "add" }`) */
-export interface ActionSchema {
-  fields: readonly ActionField[];
-  initial?: unknown;
-  /**
-   * An action of separate things, any of them optional (Change the use): its card asks which, and shows only the fields
-   * at or under each chosen one's `path`; `initial`: the thing's value when chosen
-   */
-  aspects?: readonly ActionAspect[];
-}
-export interface ActionAspect { path: string, label: string, initial: unknown }
 
 /** The words a sentence is made of, given to an action's sentence */
 export interface ActionWords {
@@ -165,7 +131,7 @@ export type ActionSentence = (action: Record<string, unknown>, words: ActionWord
 
 /** An action's data model: its own fields, which the entries form draws (lib/entries/actionModels.ts for midi's) */
 export type ActionModel = typeof foundry.abstract.DataModel<foundry.data.fields.DataSchema, null>;
-type ActionMeta = { schema?: ActionSchema, label?: string, sentence?: ActionSentence, model?: ActionModel, initial?: Record<string, unknown> };
+type ActionMeta = { label?: string, sentence?: ActionSentence, model?: ActionModel, initial?: Record<string, unknown> };
 const actions = new Registry<ActionHandler, ActionMeta>();
 const CONTROL_KEYS = new Set(["if", "then", "else"]);
 
@@ -212,8 +178,8 @@ export function eventRecord(id: string): EventRecord {
  * An action: its handler, and optionally its data model (`model`, the entries form's fields; `initial`, a new action's
  * values), its words (`sentence`) and its label. Its stored form is `{ type: key, ...its fields }`.
  */
-export function registerAction(key: string, handler: ActionHandler, options: { priority?: number, schema?: ActionSchema, label?: string, sentence?: ActionSentence, model?: ActionModel, initial?: Record<string, unknown> } = {}): () => void {
-  actions.set(key, handler, { priority: options.priority }, { schema: options.schema, label: options.label, sentence: options.sentence ?? actionSentences.get(key),
+export function registerAction(key: string, handler: ActionHandler, options: { priority?: number, label?: string, sentence?: ActionSentence, model?: ActionModel, initial?: Record<string, unknown> } = {}): () => void {
+  actions.set(key, handler, { priority: options.priority }, { label: options.label, sentence: options.sentence ?? actionSentences.get(key),
     model: options.model, initial: options.initial });
   return () => { actions.delete(key); };
 }
@@ -225,14 +191,6 @@ export function describeActions(sentences: Readonly<Record<string, ActionSentenc
 }
 export function actionSentence(key: string): ActionSentence | undefined {
   return actions.get(key)?.meta.sentence ?? actionSentences.get(key);
-}
-
-/** A schema (and label) for an action already registered (midi's own, attached in one place: actionSchemas.ts) */
-export function setActionSchema(key: string, schema: ActionSchema, label?: string): void {
-  const entry = actions.get(key);
-  if (!entry) return;
-  entry.meta.schema = schema;
-  if (label) entry.meta.label = label;
 }
 
 /** A model for an action already registered (midi's own: actionModels.ts) */
@@ -249,10 +207,11 @@ export function actionModel(key: string): { model?: ActionModel, initial: Record
   return { model: meta?.model, initial: { type: key, ...foundry.utils.deepClone(meta?.initial ?? {}) } };
 }
 
-export function actionSchema(key: string): { schema?: ActionSchema, label: string } {
+/** An action's name: its lang key `midi-qol.Entries.Action.<key>`, else the label it was registered with, else its key */
+export function actionLabel(key: string): string {
   const meta = actions.get(key)?.meta;
   const i18nKey = `midi-qol.Entries.Action.${key}`;
-  return { schema: meta?.schema, label: game.i18n?.has(i18nKey) ? game.i18n.localize(i18nKey) : meta?.label ?? key };
+  return game.i18n?.has(i18nKey) ? game.i18n.localize(i18nKey) : meta?.label ?? key;
 }
 
 /** The registered action an action object names (its highest-priority key) */
@@ -1248,5 +1207,7 @@ export const entriesApi = {
   of: (item: Item.Implementation) => itemEntryViews(item),
   /** The events an item's entries are on */
   eventsOf: (item: Item.Implementation) => [...new Set(itemEntryViews(item).flatMap(view => view.on))],
-  actions: () => actions.entries().map(entry => entry.id)
+  actions: () => actions.entries().map(entry => entry.id),
+  /** midi's field classes for an action's model (registerAction's `model`): formulas, lists, combos, conditions... */
+  fields: () => modelFields()
 };

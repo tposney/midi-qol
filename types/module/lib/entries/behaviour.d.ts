@@ -170,7 +170,7 @@ export interface BehaviourModel {
 }
 /** A use's steps, in the order they run */
 export declare const USE_STEPS: readonly ["use.configure", "use.targeted", "use.attack", "use.hit", "use.target.hit", "use.missed", "use.target.missed", "use.damageRoll", "use.damageRolled", "use.saves", "use.target.saveFailed", "use.target.saveSucceeded", "use.target.each", "use.effects", "use.end", "use.completed"];
-/** An action's kind: its first key that isn't a qualifier */
+/** An action's kind: its type */
 export declare function actionKind(action: EntryAction): string | undefined;
 /** The activities an entry's actions use: `use`, a save or check of an activity, and the activity that is its cost */
 export declare function entryActivityRefs(entry: Entry): string[];

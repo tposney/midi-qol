@@ -1,18 +1,15 @@
 import { i18n, MODULE_ID } from "../../midi-qol.js";
-import { eventRecord, registeredEvents } from "../lib/entries/engine.js";
-import { creatureLabel } from "../lib/entries/creatureWords.js";
+import { eventRecord } from "../lib/entries/engine.js";
 import { addWorldTerm, askTermWords, termName } from "../lib/entries/vocabulary.js";
-import { storedWho, storedWhoName } from "../lib/entries/names.js";
+import { storedWhoName } from "../lib/entries/names.js";
 import type { Entry, EntryAction, EntryWho } from "../lib/entries/types.js";
-import { conditionPresets } from "../lib/entries/sentences.js";
 import { recipe } from "../lib/entries/recipes.js";
-import { rowsOf, locateAction, CUSTOM, isPlain, getByPath, onlyPart, cardFieldName, type TableRowData } from "./entryEditorFields.js";
-import { ConditionEditor } from "./ConditionEditor.js";
+import { cardFieldName } from "./entryEditorFields.js";
 import { ConditionBuilder } from "./ConditionBuilder.js";
 import { adoptOverlay, overlayNoteFor, type OverlayMode, setOverlayChange, setOverlayOpener, writeOverlayFrom } from "../lib/entries/overlays.js";
 import { addKindDefs, effectPresetDefs, optionList } from "../lib/entries/editorServices.js";
 import { effectAction, mainBranch, type NewEffect, onUseString, NEW_KINDS, newActivityData, type NewKind, BRANCH_EVENT, branchEntryId, isBranchEntry, partFormula, type ActivityBranch } from "../lib/entries/activityCard.js";
-import { entryRoot, type EntryDocument, type View, VIEWS, type OverlayShow, OVERLAY_SHOWS, NEAR, WHO_CHOICES, effectSummary, canEditEntries, OFFERS, LIMITS, isActivity, entriesOfDocument, entryHomeOf, EditorState } from "./entryEditorState.js";
+import { entryRoot, type EntryDocument, type View, VIEWS, type OverlayShow, OVERLAY_SHOWS, effectSummary, canEditEntries, isActivity, entriesOfDocument, entryHomeOf, EditorState } from "./entryEditorState.js";
 import { load, homeOf, relabelActivities, dirty, homeKind, subject, goHome, draftOf, problemsOf, editedItem, entryForSave } from "./entryEditorHomes.js";
 import { resolveOverlay, showOverlay, overlayWorking, itemOverlayContext, overlayEditable, overlayContext } from "./entryEditorOverlay.js";
 import { paneWords, sentences, viewContext, behaviourContext, automations, overtimeShown } from "./entryEditorView.js";
@@ -22,7 +19,25 @@ import { CHANGE_OFFERS } from "../lib/entries/useChangeOffers.js";
 import { readSections, saveSections, sectionContext, sectionProblems, sectionView, SECTION_PART, SECTION_TEMPLATE } from "./entryEditorSections.js";
 import { rulesInWords, type RulesGroup } from "../lib/entries/rulesSummary.js";
 import { drawRulesSummary } from "./rulesSummary.js";
-import { actionsOf, choiceContext, choiceValues, CHOICE_LISTS, actionCards, paneOptions, readActionCards } from "./entryEditorEntry.js";
+import { mountEntries } from "./entriesForm.js";
+
+/**
+ * A sentence chip's part as the pane form's input: the rule's trigger, who, condition or choice, or an action's type
+ * or condition (`act.<path>.kind` / `.f.<field>`; a path's steps `_then_1`, `_row2_0`)
+ */
+function paneFocus(focus: string): { at?: string, field?: string, type?: string } | undefined {
+  const own: Record<string, string> = { on: "on", who: "who.is", if: "if", choose: "choose.kind" };
+  if (own[focus]) return { at: "0", field: own[focus] };
+  const found = /^act\.([^.]+)\.(kind|f\.(.+))$/.exec(focus);
+  if (!found) return undefined;
+  const [first, ...steps] = found[1].split("_");
+  let path = `0.do.${first}`;
+  for (let i = 0; i < steps.length; i += 2) {
+    const row = /^row(\d+)$/.exec(steps[i]);
+    path += row ? `.rows.${row[1]}.do.${steps[i + 1]}` : `.${steps[i]}.${steps[i + 1]}`;
+  }
+  return found[2] === "kind" ? { type: path } : { at: path, field: found[3] };
+}
 
 /*
  * The entry editor: a document's entries (an activity's `midiEntries`, an item's or effect's
@@ -87,12 +102,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
       removeHome: EntryEditor.#onRemoveHome,
       removeDamagePart: EntryEditor.#onRemoveDamagePart,
       addSometimes: EntryEditor.#onAddSometimes,
-      addAction: EntryEditor.#onAddAction,
-      removeAction: EntryEditor.#onRemoveAction,
-      moveAction: EntryEditor.#onMoveAction,
-      addBranch: EntryEditor.#onAddBranch,
       moveEntry: EntryEditor.#onMoveEntry,
-      editCondition: EntryEditor.#onEditCondition,
       editHome: EntryEditor.#onEditEffect,
       sectionAdd: EntryEditor.#onSectionAdd,
       editTrigger: EntryEditor.#onEditTrigger,
@@ -112,16 +122,11 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
       adoptOverlay: EntryEditor.#onAdoptOverlay,
       openItemOverlay: EntryEditor.#onOpenItemOverlay,
       showRecipes: EntryEditor.#onShowRecipes,
-      addRow: EntryEditor.#onAddRow,
-      removeRow: EntryEditor.#onRemoveRow,
-      addRowAction: EntryEditor.#onAddRowAction,
       showRuns: EntryEditor.#onShowRuns,
       useRecipe: EntryEditor.#onUseRecipe,
       toggleAddWhat: EntryEditor.#onToggleAddWhat,
       addWhat: EntryEditor.#onAddWhat,
       editActivity: EntryEditor.#onEditActivity,
-      allEntryFields: EntryEditor.#onAllEntryFields,
-      doneEntryPart: EntryEditor.#onDoneEntryPart,
       closeActivityField: EntryEditor.#onCloseActivityField,
       addToBranch: EntryEditor.#onAddToBranch,
       addDamagePart: EntryEditor.#onAddDamagePart,
@@ -231,18 +236,8 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     const context = await super._prepareContext(options);
     const draft = this.ed.drafts[this.ed.selected];
     const entry = draft?.entry;
-    const events = registeredEvents().sort((a, b) => a.id.localeCompare(b.id));
     const on = entry ? (Array.isArray(entry.on) ? entry.on : [entry.on]) : [];
-    const unknownEvents = on.filter(id => !events.some(e => e.id === id));
-    const who = storedWho(entry?.who);
-    const near = who && !Array.isArray(who) && who.is === "near" ? who : undefined;
-    // A list (an action's takers) or anything else the select can't show: kept, edited as JSON
-    const whoName = who && !Array.isArray(who) && who.is !== "near" ? who.is : undefined;
-    const whoCustom = who !== undefined && !whoName && !near;
-    const option = (value: string, prefix: string, selected: unknown) => ({ value, label: value ? i18n(`midi-qol.EntryEditor.${prefix}.${value}`) : i18n("midi-qol.EntryEditor.Default"), selected: value === (selected ?? "") });
-    const item = editedItem(this.ed);
     const home = this.ed.homes[this.ed.at];
-    const activities = [...((item?.system as { activities?: Iterable<{ id: string, name?: string }> } | undefined)?.activities ?? [])];
     return {
       ...context,
       list: this.ed.homes.map((h, at) => ({
@@ -265,11 +260,9 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
       homeChoices: this.ed.view === "form" || this.ed.pane ? home.choices : undefined,
       homeChoiceRows: (this.ed.view === "form" || this.ed.pane) && home.choices !== undefined ? homeChoiceRows(home) : undefined,
       homeChoicesProblem: home.choicesProblem,
-      ifPresets: conditionPresets(),
       paneWords: entry ? paneWords(this.ed, draft, home) : undefined,
       canNameActions: !!game.user?.isGM && !!entry?.do?.length,
       canNameTrigger: !!game.user?.isGM && typeof entry?.on === "string" && (entry.who === undefined || (!Array.isArray(entry.who) && entry.who.is !== "near")),
-      paneOptions: draft ? paneOptions(this.ed, draft) : undefined,
       hasEntry: !!entry,
       jsonView: this.ed.jsonView,
       sentenceView: this.ed.view === "sentence",
@@ -286,28 +279,6 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
       ...viewContext(this.ed),
       json: draft ? draft.raw.json ?? JSON.stringify(entryForSave(draft), null, 2) : "",
       entry,
-      events: [...events.map(e => ({ value: e.id, label: `${e.label} (${e.id})${e.only === "effect" ? ` ${i18n("midi-qol.EntryEditor.EffectsOnly")}` : ""}`, selected: on.includes(e.id) })),
-        ...unknownEvents.map(id => ({ value: id, label: `${id} ?`, selected: true }))],
-      who: [...WHO_CHOICES, ...(whoCustom ? [CUSTOM] : [])].map(value => value === CUSTOM
-        ? { value, label: i18n("midi-qol.EntryEditor.Custom"), selected: true }
-        : { ...option(value, "Who", whoCustom ? CUSTOM : near ? NEAR : whoName ?? ""), ...(value ? { label: game.i18n?.has(`midi-qol.Creature.${value}.who`) ? i18n(`midi-qol.Creature.${value}.who`) : creatureLabel(value) } : {}) }),
-      whoJson: whoCustom ? JSON.stringify(who) : undefined,
-      near: near ? { within: near.within, of: near.of, filter: near.filter ?? "" } : undefined,
-      offers: OFFERS.map(value => option(value, "Offer", entry?.offer)),
-      costFrom: (entry?.cost?.from ?? []).join(", "),
-      limits: LIMITS.map(value => option(value, "Limit", entry?.limit?.per)),
-      activities: [{ value: "", label: i18n("midi-qol.EntryEditor.Default"), selected: !entry?.activity },
-        ...activities.map(a => ({ value: a.id, label: a.name ?? a.id, selected: a.id === entry?.activity }))],
-      rawDo: draft?.raw.do ?? "",
-      // A chip's part: only its action card shown (the others stay in the form, hidden, so they are read back unchanged)
-      actionCards: draft ? actionCards(this.ed, draft)?.map(card => ({ ...card,
-        focusHidden: !!this.ed.only && this.ed.only !== `action:${(card as { path?: string }).path}` })) : undefined,
-      only: this.ed.view === "sentence" ? this.ed.only : undefined,
-      onlyAction: this.ed.view === "sentence" && !!this.ed.only?.startsWith("action:"),
-      // An empty list is falsy in Handlebars: whether the list parsed
-      cardsShown: !!draft && actionsOf(draft) !== undefined,
-      rawChoose: draft?.raw.choose ?? "",
-      choice: draft ? choiceContext(this.ed, draft) : undefined,
       problems: draft?.problems ?? [],
       // Not wrong, but likely a mistake: an effect-only event on an item or activity
       warnings: this.ed.document instanceof ActiveEffect ? [] : on.filter(id => eventRecord(id).only === "effect")
@@ -660,6 +631,32 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     });
     const name = this.ed.focus;
     this.ed.focus = undefined;
+    // The selected entry's form (the sentence view's pane), drawn from its data models; a chip's part focused
+    // Drawn once: in the activity card's branch when it is open there, else in the side pane
+    const [pane, ...others] = Array.from(this.element.querySelectorAll<HTMLElement>("[data-entries-pane]"));
+    for (const other of others) other.remove();
+    const draft = this.ed.drafts[this.ed.selected];
+    if (pane && draft) {
+      const item = editedItem(this.ed);
+      const actor = item?.parent instanceof Actor ? item.parent : null;
+      mountEntries(pane, {
+        single: true, home: this.ed.homes[this.ed.at]?.kind ?? "item", label: item?.name ?? "",
+        get: () => [entryForSave(draft)],
+        set: async entries => {
+          const at = this.ed.drafts.indexOf(draft);
+          if (at < 0 || !entries[0]) return;
+          this.ed.drafts[at] = draftOf(this.ed, entries[0]);
+          for (const d of this.ed.drafts) d.problems = problemsOf(this.ed, d);
+          this.render();
+        },
+        // @ts-expect-error no dnd5e-types
+        activities: [...(item?.system.activities ?? [])].map((a: { id: string, name?: string }) => ({ id: a.id, name: a.name })),
+        effects: (item?.effects.contents ?? []).map(e => ({ id: e.id ?? "", name: e.name })),
+        actor, conditionParent: actor ?? item ?? null,
+        focus: name ? paneFocus(name) : undefined
+      });
+      if (name && paneFocus(name)) return;
+    }
     if (!name) return;
     const field = this.element.querySelector<HTMLElement>(`[name="${CSS.escape(name)}"]`);
     field?.scrollIntoView({ block: "center" });
@@ -667,10 +664,11 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
   }
 
   /** Changes the action list of the selected entry (a card's button), then re-checks and re-renders */
-  #changeActions(change: (list: EntryAction[]) => void) {
+  #changeActions(change: (list: unknown[]) => void) {
     const draft = this.ed.drafts[this.ed.selected];
-    const list = draft ? actionsOf(draft) : undefined;
-    if (!draft || !list) return;
+    let list: unknown;
+    try { list = draft ? JSON.parse(draft.raw.do || "[]") : undefined; } catch { list = undefined; }
+    if (!draft || !Array.isArray(list)) return;
     change(list);
     draft.raw.do = JSON.stringify(list, null, 2);
     draft.problems = problemsOf(this.ed, draft);
@@ -707,67 +705,6 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
         draft.problems = [`JSON: ${(err as Error).message}`];
       }
       return void this.render();
-    }
-    const entry = draft.entry;
-    entry.id = String(data.id ?? "").trim();
-    const on = ([] as unknown[]).concat(data.on ?? []).map(String).filter(Boolean);
-    entry.on = on.length === 1 ? on[0] : on;
-    const whoKind = String(data.who ?? "");
-    if (whoKind === NEAR) {
-      const within = String(data.within ?? "") === "reach" ? "reach" as const : Number(data.within) || 5;
-      entry.who = { is: "near", within, of: String(data.of || "self"), ...(data.filter ? { filter: String(data.filter) } : {}) };
-    } else if (whoKind === CUSTOM) {
-      try { entry.who = JSON.parse(String(data.whoJson ?? "")) as EntryWho; } catch { /* kept as it was */ }
-    } else entry.who = whoKind ? { is: whoKind } as EntryWho : undefined;
-    entry.label = String(data.label ?? "");
-    entry.if = String(data.if ?? "");
-    if (data.ifPreset) entry.if = entry.if.trim() ? `${entry.if.trim()} && ${data.ifPreset}` : String(data.ifPreset);
-    entry.offer = (String(data.offer ?? "") || undefined) as Entry["offer"];
-    entry.activity = String(data.activity ?? "");
-    const per = String(data.limitPer ?? "");
-    entry.limit = per ? { per: per as NonNullable<Entry["limit"]>["per"], ...(data.limitMax ? { max: Number(data.limitMax) } : {}) } : undefined;
-    entry.group = String(data.group ?? "");
-    entry.stacks = !!data.stacks;
-    const groupLimit = String(data.groupLimit ?? "").trim();
-    if (groupLimit && entry.group) entry.groupLimit = /^\d+$/.test(groupLimit) ? Number(groupLimit) : groupLimit;
-    else delete entry.groupLimit;
-    // A cost of uses from the owner's items, by identifier and in order
-    const costFrom = String(data.costFrom ?? "").split(",").map(id => id.trim()).filter(Boolean);
-    const costAmount = String(data.costAmount ?? "").trim();
-    if (costFrom.length && costAmount) entry.cost = { ...(entry.cost?.label ? { label: entry.cost.label } : {}), amount: /^\d+$/.test(costAmount) ? Number(costAmount) : costAmount, from: costFrom };
-    else delete entry.cost;
-    // The action cards when the list parses, else its raw JSON
-    if (typeof data.do === "string") draft.raw.do = data.do;
-    else readActionCards(this.ed, draft, data);
-    draft.raw.choose = String(data.choose ?? "");
-    // The choice's fields over its JSON: no kind, no choice
-    if ("chooseKind" in data) {
-      let choice: Record<string, unknown> = {};
-      try { const parsed = draft.raw.choose ? JSON.parse(draft.raw.choose) : {}; if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) choice = parsed; } catch { /* the JSON's problem is reported */ }
-      const kind = String(data.chooseKind ?? "");
-      if (!kind) draft.raw.choose = "";
-      else {
-        const text = (key: string) => String(data[key] ?? "").trim();
-        const keep = text("chooseKeep");
-        const next: Record<string, unknown> = { ...choice, kind, label: text("chooseLabel") || undefined, min: text("chooseMin") || undefined, max: text("chooseMax") || undefined,
-          keep: keep ? { per: keep } : undefined };
-        // The conditions that may be chosen (ids, in the order offered)
-        if (kind === "conditions") next.from = text("chooseFrom").split(",").map(id => id.trim().toLowerCase()).filter(Boolean);
-        else delete next.from;
-        if (Array.isArray(next.from) && !next.from.length) delete next.from;
-        // What may be chosen: ticked from the kind's list, or an option choice's own values (a labelled option keeps its label)
-        const listed = CHOICE_LISTS[kind] ? "chooseOptions" in data ? ([] as unknown[]).concat(data.chooseOptions ?? []).map(String).filter(Boolean) : undefined
-          : kind === "option" && "chooseOptionsText" in data ? text("chooseOptionsText").split(",").map(v => v.trim()).filter(Boolean) : undefined;
-        if (kind !== choice.kind) delete next.options;
-        else if (listed && JSON.stringify(listed) !== JSON.stringify(choiceValues(choice.options))) {
-          const labelled = (Array.isArray(choice.options) ? choice.options : []).filter(o => o && typeof o === "object") as { value?: string }[];
-          next.options = listed.length ? listed.map(v => labelled.find(o => o.value === v) ?? v) : undefined;
-        }
-        for (const key of Object.keys(next)) if (next[key] === undefined) delete next[key];
-        // A number field's value stays a number
-        for (const key of ["min", "max"]) if (typeof next[key] === "string" && Number.isNumeric(next[key])) next[key] = Number(next[key]);
-        draft.raw.choose = JSON.stringify(next);
-      }
     }
     draft.raw.json = undefined;
     for (const d of this.ed.drafts) d.problems = problemsOf(this.ed, d);
@@ -810,61 +747,6 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     this.render();
   }
 
-  static #onAddAction(this: EntryEditor) {
-    this.#changeActions(list => list.push({ type: "damage", formula: "1d6", damageType: "fire" }));
-  }
-
-  static #onRemoveAction(this: EntryEditor, _event: Event, target: HTMLElement) {
-    this.#changeActions(list => { const at = locateAction(list, target.dataset.path ?? ""); at?.list.splice(at.index, 1); });
-  }
-
-  static #onMoveAction(this: EntryEditor, _event: Event, target: HTMLElement) {
-    const step = target.dataset.dir === "up" ? -1 : 1;
-    this.#changeActions(list => {
-      const at = locateAction(list, target.dataset.path ?? "");
-      if (!at || at.index + step < 0 || at.index + step >= at.list.length) return;
-      [at.list[at.index], at.list[at.index + step]] = [at.list[at.index + step], at.list[at.index]];
-    });
-  }
-
-  /** A then / else action under a save or check */
-  static #onAddBranch(this: EntryEditor, _event: Event, target: HTMLElement) {
-    const branch = target.dataset.branch === "else" ? "else" : "then";
-    this.#changeActions(list => {
-      const at = locateAction(list, target.dataset.path ?? "");
-      if (!at) return;
-      const action = at.list[at.index] as Record<string, unknown>;
-      action[branch] = [...(Array.isArray(action[branch]) ? action[branch] as EntryAction[] : []), { type: "effect", mode: "apply", what: "prone", to: "self" }];
-    });
-  }
-
-  /** A row added to a table action, after its last */
-  static #onAddRow(this: EntryEditor, _event: Event, target: HTMLElement) {
-    this.#changeActions(list => {
-      const at = locateAction(list, target.dataset.path ?? "");
-      const table = at ? at.list[at.index] as Record<string, unknown> : undefined;
-      if (!isPlain(table) || table.type !== "table") return;
-      const rows = Array.isArray(table.rows) ? table.rows as TableRowData[] : (table.rows = []) as TableRowData[];
-      const next = (rows.at(-1)?.range?.at(-1) ?? 0) + 1;
-      rows.push({ range: [next, next], label: "", do: [] });
-    });
-  }
-
-  static #onRemoveRow(this: EntryEditor, _event: Event, target: HTMLElement) {
-    this.#changeActions(list => {
-      const at = locateAction(list, target.dataset.path ?? "");
-      if (at) rowsOf(at.list[at.index])?.splice(Number(target.dataset.row ?? -1), 1);
-    });
-  }
-
-  static #onAddRowAction(this: EntryEditor, _event: Event, target: HTMLElement) {
-    this.#changeActions(list => {
-      const at = locateAction(list, target.dataset.path ?? "");
-      const row = at ? rowsOf(at.list[at.index])?.[Number(target.dataset.row ?? -1)] : undefined;
-      if (row) row.do = [...(Array.isArray(row.do) ? row.do : []), { type: "effect", mode: "apply", what: "prone", to: "self" }];
-    });
-  }
-
   /** Last runs shown, or read again */
   static #onShowRuns(this: EntryEditor) {
     this.ed.showRuns = true;
@@ -881,25 +763,6 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     if (this.ed.selected === index) this.ed.selected = to;
     else if (this.ed.selected === to) this.ed.selected = index;
     this.render();
-  }
-
-  /** A condition field's button: midi's condition editor (its autocomplete), its result written back to the field */
-  static #onEditCondition(this: EntryEditor, _event: Event, target: HTMLElement) {
-    const name = target.dataset.field ?? "";
-    const field = this.element.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[name='${name}']`);
-    if (!field) return;
-    const item = editedItem(this.ed);
-    new ConditionEditor({
-      value: field.value, key: name, label: i18n("midi-qol.EntryEditor.Field.if"), parent: item?.parent instanceof Actor ? item.parent : item ?? null,
-      // Found again: the editor may have re-rendered meanwhile
-      onSubmit: (value: string) => {
-        const now = this.element?.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[name='${name}']`);
-        if (!now) return;
-        now.value = value;
-        now.dispatchEvent(new Event("change", { bubbles: true }));
-      },
-      onCancel: () => { }
-    }).render({ force: true });
   }
 
   /** One of an overlay's changed fields: a condition in the builder, anything else as text */
@@ -989,19 +852,8 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
       this.ed.expanded = true;
       this.ed.picker = undefined;
       this.ed.focus = focus;
-      this.ed.only = onlyPart(focus);
+      this.ed.only = undefined;
     }
-    this.render();
-  }
-
-  static #onAllEntryFields(this: EntryEditor) {
-    this.ed.only = undefined;
-    this.render();
-  }
-
-  static #onDoneEntryPart(this: EntryEditor) {
-    this.ed.only = undefined;
-    this.ed.expanded = false;
     this.render();
   }
 
