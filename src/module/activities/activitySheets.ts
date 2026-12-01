@@ -394,7 +394,8 @@ function mountActivityRules(app: unknown, element: HTMLElement) {
     // @ts-expect-error no dnd5e-types
     activities: [...(item?.system.activities ?? [])].map((a: { id: string, name?: string }) => ({ id: a.id, name: a.name })),
     effects: (item?.effects.contents ?? []).map(e => ({ id: e.id ?? "", name: e.name })),
-    conditionParent: item?.parent instanceof Actor ? item.parent : item ?? null
+    conditionParent: item?.parent instanceof Actor ? item.parent : item ?? null,
+    actor: item?.parent instanceof Actor ? item.parent : null
   });
 }
 

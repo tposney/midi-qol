@@ -1,5 +1,5 @@
 import { i18n } from "../../midi-qol.js";
-import { setEditedItem } from "../lib/entries/actionModels.js";
+import { actorItemUsesChoices, setEditedItem } from "../lib/entries/actionModels.js";
 import { actionModel, actionSchema, registeredActionKeys, registeredEvents } from "../lib/entries/engine.js";
 import { isShaped, modelFields, readsItself } from "../lib/entries/modelFields.js";
 import { creatureLabel } from "../lib/entries/creatureWords.js";
@@ -24,6 +24,8 @@ export interface EntriesHost {
   effects?: { id: string, name?: string }[];
   /** The document a condition's builder reads its data from */
   conditionParent?: Actor.Implementation | Item.Implementation | null;
+  /** The actor whose items item fields offer (the edited item's owner) */
+  actor?: Actor.Implementation | null;
 }
 
 type Field = foundry.data.fields.DataField.Any;
@@ -47,7 +49,7 @@ let entrySchema: Fields | undefined;
 function entryFields(): Fields {
   if (entrySchema) return entrySchema;
   const f = foundry.data.fields;
-  const { FormulaField, ListField, SelectField, ConditionField } = modelFields();
+  const { FormulaField, ListField, ManyField, SelectField, ConditionField } = modelFields();
   const opt = { required: false, blank: true } as const;
   const F = (key: string) => `midi-qol.EntryEditor.Field.${key}`;
   const words = (prefix: string, values: string[]) => () => Object.fromEntries(values.map(v => [v, has(`midi-qol.EntryEditor.${prefix}.${v}`) ? say(`midi-qol.EntryEditor.${prefix}.${v}`) : v]));
@@ -73,7 +75,7 @@ function entryFields(): Fields {
     }),
     cost: group(F("cost"), {
       amount: new FormulaField({ ...opt, label: F("costAmount") }, { numeric: true }),
-      from: new ListField({ ...opt, label: "midi-qol.Entries.Form.CostFrom" }),
+      from: new ManyField({ ...opt, label: "midi-qol.Entries.Form.CostFrom" }, { choices: actorItemUsesChoices, list: true }),
       label: new f.StringField({ ...opt, label: F("label") })
     }),
     limit: group(F("limit"), {
@@ -352,7 +354,12 @@ export function mountEntries(container: HTMLElement, host: EntriesHost): void {
   const read = host.get();
   const stored: Obj[] = Array.isArray(read) ? read.filter(isObj).map(entry => foundry.utils.deepClone(entry)) : [];
   currentActivities = host.activities ?? [];
-  setEditedItem({ activities: currentActivities, effects: host.effects ?? [] });
+  const actorItems = (host.actor?.items.contents ?? []).map(item => {
+    const identifier = foundry.utils.getProperty(item, "system.identifier");
+    const uses = Number(foundry.utils.getProperty(item, "system.uses.max")) > 0;
+    return { identifier: typeof identifier === "string" && identifier ? identifier : item.name.slugify({ strict: true }), name: item.name, uses };
+  });
+  setEditedItem({ activities: currentActivities, effects: host.effects ?? [], actorItems });
   const root = document.createElement("div");
   root.className = "midi-qol-entries";
   stored.forEach((entry, i) => {

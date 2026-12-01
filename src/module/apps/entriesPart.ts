@@ -34,7 +34,8 @@ export function registerEntriesPart() {
         // @ts-expect-error no dnd5e-types
         activities: [...(item?.system.activities ?? [])].map((a: { id: string, name?: string }) => ({ id: a.id, name: a.name })),
         effects: (item?.effects.contents ?? []).map(e => ({ id: e.id ?? "", name: e.name })),
-        conditionParent: doc.parent instanceof Actor ? doc.parent : item?.parent instanceof Actor ? item.parent : item ?? null
+        conditionParent: doc.parent instanceof Actor ? doc.parent : item?.parent instanceof Actor ? item.parent : item ?? null,
+        actor: doc.parent instanceof Actor ? doc.parent : item?.parent instanceof Actor ? item.parent : null
       });
       const list = stored();
       return { fieldset, label: i18n("midi-qol.ActivitySheetTabs.rules"), on: Array.isArray(list) && list.length > 0, toggle: false };

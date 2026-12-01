@@ -23,6 +23,8 @@ export const isShaped = (field: unknown): field is ShapedField => !!field && typ
 export interface ModelFieldOptions {
   /** A formula field: a number is stored as a number */
   numeric?: boolean;
+  /** A several-choice field: always stored as a list, one value too */
+  list?: boolean;
   /** Choices (a combo's suggestions, a select's or multi-select's options) */
   choices?: () => Choices;
   /** A select's options that store something other than their value (the effects "this item applied": `{ origin }`) */
@@ -98,7 +100,7 @@ export function modelFields(): ModelFieldClasses {
   class ManyField extends MidiField {
     override read(value: unknown) {
       const list = [value ?? []].flat().map(String).filter(Boolean);
-      return list.length === 1 ? list[0] : list;
+      return list.length === 1 && !this.extra.list ? list[0] : list;
     }
     override fits(value: unknown) { return typeof value === "string" || (Array.isArray(value) && value.every(v => typeof v === "string")); }
     protected override _toInput(config: InputConfig) {

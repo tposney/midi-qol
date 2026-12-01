@@ -41,8 +41,13 @@ const configured = (table: string): Choices => () => {
 };
 
 /** The item being edited: its activities and effects (set by the form while it draws) */
-let edited: { activities: { id: string, name?: string }[], effects: { id: string, name?: string }[] } = { activities: [], effects: [] };
+let edited: { activities: { id: string, name?: string }[], effects: { id: string, name?: string }[], actorItems: { identifier: string, name: string, uses: boolean }[] } = { activities: [], effects: [], actorItems: [] };
 export function setEditedItem(item: typeof edited): void { edited = item; }
+/** The items of the edited item's actor, by identifier (what an item field stores) */
+const itemChoices = (items: typeof edited.actorItems) => Object.fromEntries(items.map(i => [i.identifier, i.name === i.identifier ? i.name : `${i.name} (${i.identifier})`]));
+export const actorItemChoices: Choices = () => itemChoices(edited.actorItems);
+/** The actor's items that have uses (a cost spends them) */
+export const actorItemUsesChoices: Choices = () => itemChoices(edited.actorItems.filter(i => i.uses));
 const activities: Choices = () => Object.fromEntries([["this", say("midi-qol.Entries.Option.activity.this")], ...edited.activities.map(a => [a.id, a.name || a.id])]);
 /** What an effect action applies or removes: the item's effects by name, the statuses, everything the item applied */
 const APPLIED = "__applied__";
@@ -132,7 +137,9 @@ export function registerMidiActionModels(): void {
   model("ask", () => ({ id: str("midi-qol.EntryEditor.Choice.idHint"), label: label(),
     kind: select(F("choiceKind"), words("ask", "kind", ["option", "damageType", "ability", "skill", "creatureType", "number", "allocate", "targets", "conditions"])),
     options: list("midi-qol.EntryEditor.Choice.options"), max: formula(F("choiceMax"), true) }), { id: "choice", kind: "option", options: [] });
-  model("enchant", () => ({ item: str(F("enchantItem")), profile: str(F("enchantEffect")), remove: bool(F("enchantRemove")) }), { item: "" });
+  /** Another item of the actor, by identifier: its items suggested, any typed (an item it doesn't have yet) */
+  const itemRef = (label: string) => new ComboField({ ...opt, label }, { choices: actorItemChoices });
+  model("enchant", () => ({ item: itemRef(F("enchantItem")), profile: str(F("enchantEffect")), remove: bool(F("enchantRemove")) }), { item: "" });
   model("abort", () => ({ reason: str(F("reason")), label: label() }));
   model("retarget", () => ({ to: whom(F("to"), words("retarget", "to", ["self", "bearer", "choose", "none"], true)), orLose: bool(F("orLose")), label: label() }), { to: "choose" });
   model("transfer", () => ({ to: whom(F("to"), words("transfer", "to", ["origin", "bearer", "pool"], true)), amount: formula(F("amount")), keep: bool(F("keep")),
@@ -140,7 +147,7 @@ export function registerMidiActionModels(): void {
   const rollFields = (key: "save" | "check") => ({
     applying: bool(F("applying")), activity: select(F("activity"), activities),
     ability: many("DND5E.Ability", configured("abilities")), ...(key === "check" ? { skill: many("DND5E.Skill", configured("skills")) } : {}),
-    dc: formula(F("dc"), true), by: BY(key), item: str(F("activityItem")), rollModifier: select(F("rollModifier"), words(key, "rollModifier", MODIFIERS)),
+    dc: formula(F("dc"), true), by: BY(key), item: itemRef(F("activityItem")), rollModifier: select(F("rollModifier"), words(key, "rollModifier", MODIFIERS)),
     rolls: rolls(), to: to(key, ["self", "target", "taker", "inside", "event.creature"])
   });
   model("save", () => ({ ...rollFields("save"), damage: formula(F("damageOnFail")), damageType: select("DND5E.DamageType", listed("damageTypes"), "damageType"),
@@ -153,7 +160,7 @@ export function registerMidiActionModels(): void {
       disposition: select(F("nearDisposition"), () => Object.fromEntries(["any", "enemy", "ally"].map(v => [v, say(`midi-qol.Chain.Disposition.${v}`)]))) }),
     rollAs: select(F("useRollAs"), () => Object.fromEntries(["self", "firstTarget", "firstHitTarget", "firstMissedTarget", "firstSaveTarget", "firstFailedSaveTarget"].map(v => [v, say(`midi-qol.TriggeredActivityRollAsOptions.${v}`)]))),
     condition: str(F("useCondition")), chain: formula(F("chain")), consume: tri(F("useConsume")), configure: tri(F("useConfigure")),
-    item: str(F("activityItem")), rollModifier: select(F("rollModifier"), words("use", "rollModifier", MODIFIERS)), rolls: rolls(),
+    item: itemRef(F("activityItem")), rollModifier: select(F("rollModifier"), words("use", "rollModifier", MODIFIERS)), rolls: rolls(),
     overtime: str(F("overtime")), label: label() }), { activity: "this" });
   model("cover", () => ({ level: select(F("cover"), words("cover", "level", ["none", "half", "threeQuarters", "total"])),
     ignore: multi(F("coverIgnore"), words("cover", "level", ["half", "threeQuarters", "total"])) }), { level: "half" });
