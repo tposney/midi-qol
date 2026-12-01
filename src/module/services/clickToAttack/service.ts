@@ -140,6 +140,9 @@ export function setupClickToAttack() {
     icon: "fa-solid fa-sword",
     hint: "midi-qol.ClickToAttack.AttackHint",
     targets: "creature",
+    // The attack's own range, and the workflow's can't-see rules (disadvantage, Target must be seen), decide
+    sight: false,
+    reachSetting: false,
     relevant: ({ subject, target }) => clickToAttackEnabled() && !!target && target !== subject && !!defaultAttack(subject.actor as Actor.Implementation),
     activity: ({ subject }) => defaultAttack(subject.actor as Actor.Implementation)
   });

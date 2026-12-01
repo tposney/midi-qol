@@ -1395,7 +1395,7 @@
   "midi-qol.Interactions.ReachRows.feet": "Feet",
   "midi-qol.Interactions.ReachRows.reach": "Melee reach",
   "midi-qol.Interactions.ReachRows.any": "Any distance",
-  "midi-qol.Interactions.ReachRows.section.self": "On yourself",
+  "midi-qol.Interactions.ReachRows.section.self": "Around yourself",
   "midi-qol.Interactions.ReachRows.section.creature": "On a creature",
   "midi-qol.Interactions.ReachRows.section.object": "On an object",
   "midi-qol.Interactions.Cost.action": "action",

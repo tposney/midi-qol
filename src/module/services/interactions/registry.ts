@@ -65,6 +65,9 @@ export interface InteractionDefinition {
   /** Interactions doing one thing to different kinds of object (a door's, a chest's Pick the lock) share a reach rule:
    * one row on the Interactions tab (labelled `label`, a lang key), stored under `id` */
   reachGroup?: { id: string, label: string };
+  /** Whether the GM sets its range and sight on the Interactions tab. Default: when it acts on a target (one on oneself
+   * is never measured). False when something else decides: an activity's own range, a range the rules fix. */
+  reachSetting?: boolean;
   /** What doing it costs this turn (in a running combat); a function when it depends on what is done (decided before it runs) */
   cost?: InteractionCost | ((context: InteractionContext) => InteractionCost);
   /** The reason it can't be done now (a string), or nothing when it can */
@@ -272,6 +275,7 @@ export function reachRule(id: string): InteractionReachRule {
 export function reachRows(): { id: string, label: string, targets: InteractionTargetKind[], rule: InteractionReachRule, fallback: InteractionReachRule }[] {
   const rows = new Map<string, { id: string, label: string, targets: InteractionTargetKind[], rule: InteractionReachRule, fallback: InteractionReachRule }>();
   for (const { id, value } of interactions.entries()) {
+    if (!(value.reachSetting ?? [value.targets].flat().some(kind => kind !== "self"))) continue;
     const key = reachKey(id);
     if (!rows.has(key)) rows.set(key, { id: key, label: label(value.reachGroup?.label ?? value.label), targets: [value.targets].flat(), rule: reachRule(id), fallback: defaultReachRule(id) });
   }

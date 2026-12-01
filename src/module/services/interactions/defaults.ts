@@ -101,7 +101,7 @@ export function registerDefaultInteractions() {
   defineSearchablesService();
   registerSearchContributors();
   registerInteraction(SEARCH_ID, { label: "midi-qol.Interactions.Search.name", hint: "midi-qol.Interactions.Search.hint", icon: "fa-solid fa-magnifying-glass",
-    targets: "self", sight: true, cost: { action: 1 }, run: runSearch, priority: 49 });
+    targets: "self", sight: true, reachSetting: true, cost: { action: 1 }, run: runSearch, priority: 49 });
   registerInteraction("midi-qol.stabilize", { label: "midi-qol.Interactions.Stabilize.name", hint: "midi-qol.Interactions.Stabilize.hint", icon: "fa-solid fa-kit-medical",
     targets: "creature", range: 5, sight: false, cost: { action: 1 }, run: stabilize, priority: 40,
     available: ({ target }) => atZero((target as TokenDocument.Implementation).actor) || stanchDC((target as TokenDocument.Implementation).actor) !== undefined ? undefined : say("Stabilize.notDying") });

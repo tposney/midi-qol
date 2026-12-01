@@ -40,6 +40,9 @@ export interface InteractionDefinition {
         id: string;
         label: string;
     };
+    /** Whether the GM sets its range and sight on the Interactions tab. Default: when it acts on a target (one on oneself
+     * is never measured). False when something else decides: an activity's own range, a range the rules fix. */
+    reachSetting?: boolean;
     /** What doing it costs this turn (in a running combat); a function when it depends on what is done (decided before it runs) */
     cost?: InteractionCost | ((context: InteractionContext) => InteractionCost);
     /** The reason it can't be done now (a string), or nothing when it can */

@@ -217,10 +217,10 @@ async function onEffectCreated(effect: ActiveEffect.Implementation) {
 
 export function registerGrappleInteractions() {
   registerInteraction("midi-qol.grapple", { label: "midi-qol.Interactions.Grapple.name", hint: "midi-qol.Interactions.Grapple.hint", icon: "fa-solid fa-hands-holding",
-    targets: "creature", range: "reach", sight: false, run: grapple, priority: 45,
+    targets: "creature", range: "reach", sight: false, reachSetting: false, run: grapple, priority: 45,
     available: context => markOf((context.target as TokenDocument.Implementation).actor) ? say("Grapple.already") : targetReason(context) });
   registerInteraction("midi-qol.shove", { label: "midi-qol.Interactions.Shove.name", hint: "midi-qol.Interactions.Shove.hint", icon: "fa-solid fa-hand-back-fist",
-    targets: "creature", range: "reach", sight: false, run: shove, priority: 44, available: targetReason });
+    targets: "creature", range: "reach", sight: false, reachSetting: false, run: shove, priority: 44, available: targetReason });
   registerInteraction("midi-qol.escape", { label: "midi-qol.Interactions.Escape.name", hint: "midi-qol.Interactions.Escape.hint", icon: "fa-solid fa-person-running",
     targets: "self", cost: { action: 1 }, run: escape, priority: 60, relevant: ({ subject }) => !!markOf(subject.actor) });
   registerInteraction("midi-qol.release", { label: "midi-qol.Interactions.Release.name", hint: "midi-qol.Interactions.Release.hint", icon: "fa-solid fa-hand",
