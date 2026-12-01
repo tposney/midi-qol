@@ -32,12 +32,29 @@ function rowContext(row: SettingRowLayout, context: Record<string, unknown>): Re
   const search = [row.key ?? "", entry?.was ? i18n(`midi-qol.Config.Tabs.${entry.was}`) : ""].join(" ").trim();
   if (part) return { part: `${ROW_TEMPLATES}/${part.replace(/[^A-Za-z0-9]/g, "_")}.hbs`, shownWhen: row.shownWhen, search };
   if (!row.key || !entry?.control) return undefined;
+  const value = foundry.utils.getProperty(configSettings, row.key);
+  const options = entry.choices ? foundry.utils.getProperty(context, entry.choices) as Record<string, string> | undefined : undefined;
   return {
     name: row.key, label: entry.label ? i18n(entry.label) : row.key, hint: entry.hint ? i18n(entry.hint) : "", control: entry.control,
-    value: foundry.utils.getProperty(configSettings, row.key), options: entry.choices ? foundry.utils.getProperty(context, entry.choices) : undefined,
+    value, options, choiceHints: entry.choiceHints && options ? choiceHints(entry.choiceHints, options, value, !entry.plain) : undefined,
     midiSelect: !!entry.midiSelect, localize: !entry.plain, step: entry.step, min: entry.min, max: entry.max, placeholder: entry.placeholder,
     shownWhen: row.shownWhen, search
   };
+}
+
+/** A select's choices described, each its label and text (the lang key's child for it), the selected one shown */
+function choiceHints(key: string, options: Record<string, string>, value: unknown, localize: boolean) {
+  return Object.entries(options).filter(([choice]) => game.i18n?.has(`${key}.${choice}`)).map(([choice, label]) =>
+    ({ choice, label: localize ? i18n(label) : label, text: i18n(`${key}.${choice}`), selected: choice === String(value) }));
+}
+
+/** Whichever row's select changes: the description of its new choice shown */
+function wireChoiceHints(form: HTMLElement) {
+  form.addEventListener("change", event => {
+    const select = event.target as HTMLSelectElement | null;
+    const hints = select instanceof HTMLSelectElement ? select.closest(".form-group")?.querySelectorAll<HTMLElement>("[data-choice-hint]") : undefined;
+    for (const hint of Array.from(hints ?? [])) hint.hidden = hint.dataset.choiceHint !== select!.value;
+  });
 }
 
 const GAME_SETTING = "midiSetting";
@@ -603,6 +620,7 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
       elem.addEventListener("mouseleave", this.selectHoverOut.bind(this));
     }
     wireOverview(this);
+    wireChoiceHints(this.element as HTMLElement);
     // @ts-expect-error
     this.element.querySelector('input[type="search"]')?.addEventListener("input", (e) => { this._onSearch(e.currentTarget?.value) });
   }

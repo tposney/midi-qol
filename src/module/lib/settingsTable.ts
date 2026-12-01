@@ -16,6 +16,8 @@ export interface MidiSettingEntry {
   was?: string;
   /** How the panel draws it (absent: no row of its own) */
   control?: "checkbox" | "select" | "multiselect" | "number" | "text";
+  /** select: a lang key whose children, one per choice, describe it: the selected choice's shown under the hint */
+  choiceHints?: string;
   /** select: drawn with midi's option helper (hints on the options); plain: its labels are not lang keys */
   midiSelect?: boolean;
   plain?: boolean;
@@ -180,8 +182,8 @@ export const MIDI_SETTINGS: Record<string, MidiSettingEntry> = {
   "autoRemoveTemplate": { group: "workflow", label: "midi-qol.AutoRemoveTemplate.Name", control: "checkbox" },
   "autoTarget": { group: "workflow", label: "midi-qol.AutoTarget.Name", hint: "midi-qol.AutoTarget.Hint", control: "select", choices: "autoTargetOptions", midiSelect: true },
   "autoUndoTransformations": { group: "workflow", label: "midi-qol.AutoUndoTransformations.Name", hint: "midi-qol.AutoUndoTransformations.Hint", control: "checkbox" },
-  "criticalDamage": { group: "workflow", label: "midi-qol.CriticalDamage.Name", hint: "midi-qol.CriticalDamage.Hint", control: "select", choices: "criticalDamageChoices" },
-  "criticalDamageGM": { group: "workflow", label: "midi-qol.CriticalDamageGM.Name", control: "select", choices: "criticalDamageChoices" },
+  "criticalDamage": { group: "workflow", label: "midi-qol.CriticalDamage.Name", hint: "midi-qol.CriticalDamage.Hint", control: "select", choices: "criticalDamageChoices", choiceHints: "midi-qol.CriticalDamageChoiceHints" },
+  "criticalDamageGM": { group: "workflow", label: "midi-qol.CriticalDamageGM.Name", hint: "midi-qol.CriticalDamageGM.Hint", control: "select", choices: "criticalDamageChoices", choiceHints: "midi-qol.CriticalDamageChoiceHints" },
   "damageImmunities": { group: "workflow", label: "midi-qol.DamageImmunities.Name", hint: "midi-qol.DamageImmunities.Hint", control: "select", choices: "damageImmunitiesOptions" },
   "damageImmunityMultiplier": { group: "workflow", label: "midi-qol.DamageImmunityMultiplier.Name", control: "number", step: "any" },
   "damageResistanceMultiplier": { group: "workflow", label: "midi-qol.DamageResistanceMultiplier.Name", control: "number", step: "any" },

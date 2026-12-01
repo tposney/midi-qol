@@ -2832,3 +2832,6 @@ fieldset.midi-qol-use-options .midi-qol-use-options-cost { opacity: 0.8; }
 :is(#midi-qol-settings, #midi-qol-authoring) .midi-qol-reach-range > select { width: max-content; }
 :is(#midi-qol-settings, #midi-qol-authoring) .midi-qol-reach-range > input[type="number"] { width: 5em; flex: none; }
 :is(#midi-qol-settings, #midi-qol-authoring) .midi-qol-reach-range:not(:has(option[value="feet"]:checked)) > input[type="number"] { display: none; }
+/* A select's description of its selected choice, under the setting's hint */
+:is(#midi-qol-settings, #midi-qol-authoring) .midi-qol-choice-hint { margin: 0.25rem 0 0; padding: 0.2rem 0.5rem; border-left: 2px solid var(--color-border-highlight, #ff6400); color: var(--color-text-primary); }
+:is(#midi-qol-settings, #midi-qol-authoring) .midi-qol-choice-hint[hidden] { display: none; }

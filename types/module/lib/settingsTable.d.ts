@@ -8,6 +8,8 @@ export interface MidiSettingEntry {
     was?: string;
     /** How the panel draws it (absent: no row of its own) */
     control?: "checkbox" | "select" | "multiselect" | "number" | "text";
+    /** select: a lang key whose children, one per choice, describe it: the selected choice's shown under the hint */
+    choiceHints?: string;
     /** select: drawn with midi's option helper (hints on the options); plain: its labels are not lang keys */
     midiSelect?: boolean;
     plain?: boolean;
