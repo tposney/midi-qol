@@ -61,7 +61,7 @@ const ROLL_KINDS = ["attack", "damage", "save", "check", "skill", "tool", "ac", 
 /** The models, made once Foundry's fields exist */
 export function registerMidiActionModels(): void {
   const f = foundry.data.fields;
-  const { FormulaField, ListField, ManyField, ComboField, SelectField, TriStateField, PairsField } = modelFields();
+  const { FormulaField, ListField, ManyField, ComboField, SelectField, TriStateField, PairsField, ConditionField } = modelFields();
   const opt = { required: false, blank: true } as const;
   const str = (label: string) => new f.StringField({ ...opt, label });
   const formula = (label: string, numeric = false) => new FormulaField({ ...opt, label }, { numeric });
@@ -159,7 +159,7 @@ export function registerMidiActionModels(): void {
     near: group(F("near"), { within: num(F("nearWithin")), max: formula(F("nearMax")),
       disposition: select(F("nearDisposition"), () => Object.fromEntries(["any", "enemy", "ally"].map(v => [v, say(`midi-qol.Chain.Disposition.${v}`)]))) }),
     rollAs: select(F("useRollAs"), () => Object.fromEntries(["self", "firstTarget", "firstHitTarget", "firstMissedTarget", "firstSaveTarget", "firstFailedSaveTarget"].map(v => [v, say(`midi-qol.TriggeredActivityRollAsOptions.${v}`)]))),
-    condition: str(F("useCondition")), chain: formula(F("chain")), consume: tri(F("useConsume")), configure: tri(F("useConfigure")),
+    condition: new ConditionField({ ...opt, label: F("useCondition") }), chain: formula(F("chain")), consume: tri(F("useConsume")), configure: tri(F("useConfigure")),
     item: itemRef(F("activityItem")), rollModifier: select(F("rollModifier"), words("use", "rollModifier", MODIFIERS)), rolls: rolls(),
     overtime: str(F("overtime")), label: label() }), { activity: "this" });
   model("cover", () => ({ level: select(F("cover"), words("cover", "level", ["none", "half", "threeQuarters", "total"])),
