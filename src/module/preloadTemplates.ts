@@ -72,7 +72,6 @@ export async function preloadTemplates() {
     "modules/midi-qol/templates/apps/ConfigPanel/rows/interactionReach.hbs",
     "modules/midi-qol/templates/apps/ConfigPanel/rows/overlaySources.hbs",
     "modules/midi-qol/templates/apps/ConfigPanel/rows/importExport.hbs",
-    "modules/midi-qol/templates/apps/ConfigPanel/rows/optionalRules_challengeModeArmor.hbs",
     "modules/midi-qol/templates/apps/ConfigPanel/rows/optionalRules_invisAdvantage.hbs",
     "modules/midi-qol/templates/apps/ConfigPanel/rows/rollChecksBlind.hbs",
     "modules/midi-qol/templates/apps/ConfigPanel/rows/rollSavesBlind.hbs",

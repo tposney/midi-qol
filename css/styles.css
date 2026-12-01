@@ -2835,3 +2835,5 @@ fieldset.midi-qol-use-options .midi-qol-use-options-cost { opacity: 0.8; }
 /* A select's description of its selected choice, under the setting's hint */
 :is(#midi-qol-settings, #midi-qol-authoring) .midi-qol-choice-hint { margin: 0.25rem 0 0; padding: 0.2rem 0.5rem; border-left: 2px solid var(--color-border-highlight, #ff6400); color: var(--color-text-primary); }
 :is(#midi-qol-settings, #midi-qol-authoring) .midi-qol-choice-hint[hidden] { display: none; }
+:is(#midi-qol-settings, #midi-qol-authoring) .midi-qol-hint-items { margin: 0.25rem 0 0; padding-left: 1.2rem; }
+:is(#midi-qol-settings, #midi-qol-authoring) .midi-qol-hint-items > li { margin: 0.1rem 0; }

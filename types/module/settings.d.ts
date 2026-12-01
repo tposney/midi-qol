@@ -628,7 +628,7 @@ export declare const distanceMeasurementOptions: SelectOptions;
 export declare const invisAdvantageOptions: SelectOptions;
 export declare const legendaryResistanceOptions: SelectOptions;
 export declare const confirmAttackDamageOptions: SelectOptions;
-export declare const challengeModeArmorOptions: SelectOptions;
+export declare const challengeModeArmorOptions: Record<string, string>;
 export declare const defaultOtherActivityOptions: SelectOptions;
 export declare const saveDROrderOptions: SelectOptions;
 export declare const doConcentrationCheckOptions: SelectOptions;

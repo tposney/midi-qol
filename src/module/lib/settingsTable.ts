@@ -16,8 +16,14 @@ export interface MidiSettingEntry {
   was?: string;
   /** How the panel draws it (absent: no row of its own) */
   control?: "checkbox" | "select" | "multiselect" | "number" | "text";
-  /** select: a lang key whose children, one per choice, describe it: the selected choice's shown under the hint */
-  choiceHints?: string;
+  /**
+   * select: each choice described, the selected one's shown under the hint (following the select): a lang key whose
+   * children are the choices, or each choice's own lang key. A language with its own hint but none of these (a hint
+   * written to cover every choice) shows just its hint.
+   */
+  choiceHints?: string | Record<string, string>;
+  /** A list under the hint: these children of the lang key, in order; as choiceHints, not under a language's own whole hint */
+  hintItems?: { key: string, items: string[] };
   /** select: drawn with midi's option helper (hints on the options); plain: its labels are not lang keys */
   midiSelect?: boolean;
   plain?: boolean;
@@ -149,15 +155,17 @@ export const MIDI_SETTINGS: Record<string, MidiSettingEntry> = {
   "optionalRules.activeDefenceDC": { group: "rules", label: "midi-qol.ActiveDefenceDC.Name", hint: "midi-qol.ActiveDefenceDC.Hint", control: "checkbox" },
   "optionalRules.activeDefenceModifier": { group: "rules", label: "midi-qol.ActiveDefenceModifier.Name", hint: "midi-qol.ActiveDefenceModifier.Hint", control: "number", step: "0.1" },
   "optionalRules.activeDefenceShow": { group: "rules", label: "midi-qol.ActiveDefenceShow.Name", hint: "midi-qol.ActiveDefenceShow.Hint", control: "select", choices: "messageModes" },
-  "optionalRules.challengeModeArmor": { group: "rules", label: "midi-qol.ChallengeModeArmor.Name", hint: "midi-qol.ChallengeModeArmor.Hint", choices: "ChallengeModeArmorOptions", part: "optionalRules_challengeModeArmor" },
+  "optionalRules.challengeModeArmor": { group: "rules", label: "midi-qol.ChallengeModeArmor.Name", control: "select", choices: "ChallengeModeArmorOptions",
+    choiceHints: { challenge: "midi-qol.ChallengeModeArmor.Hint", scale: "midi-qol.ChallengeModeArmorScale.Hint", scaleNoAR: "midi-qol.ChallengeModeArmorScaleNoAR.Hint" } },
   "optionalRules.checkFlanking": { group: "rules", label: "midi-qol.CheckFlanking.Name", hint: "midi-qol.CheckFlanking.Hint", control: "select", choices: "checkFlankingOptions", midiSelect: true },
   "optionalRules.checkRange": { group: "measurement", was: "rules", label: "midi-qol.CheckRange.Name", control: "select", choices: "CheckRangeOptions" },
-  "optionalRules.conditionRules": { group: "rules", label: "midi-qol.ConditionRules.Name", hint: "midi-qol.ConditionRules.Hint", control: "checkbox" },
+  "optionalRules.conditionRules": { group: "rules", label: "midi-qol.ConditionRules.Name", hint: "midi-qol.ConditionRules.Hint", control: "checkbox",
+    hintItems: { key: "midi-qol.ConditionRules.Rules", items: ["attacker", "attacked", "prone", "critical", "saves", "checks", "silenced", "stable", "blinded"] } },
   "optionalRules.criticalNat20": { group: "rules", label: "midi-qol.CriticalNat20.Name", hint: "midi-qol.CriticalNat20.Hint", control: "checkbox" },
   "optionalRules.criticalSaves": { group: "rules", label: "midi-qol.CriticalSaves.Name", hint: "midi-qol.CriticalSaves.Hint", control: "checkbox" },
   "optionalRules.flankingBonus": { group: "rules", label: "midi-qol.FlankingBonus.Name", hint: "midi-qol.FlankingBonus.Hint", control: "select", choices: "flankingBonusOptions" },
   "optionalRules.flankingRequiresVisibility": { group: "rules", label: "midi-qol.FlankingRequiresVisibility.Name", hint: "midi-qol.FlankingRequiresVisibility.Hint", control: "checkbox" },
-  "optionalRules.hiddenAdvantage": { group: "rules", label: "midi-qol.HiddenAdvantage.Name", hint: "midi-qol.HiddenAdvantage.Hint", control: "select", choices: "HiddenAdvantageOptions" },
+  "optionalRules.hiddenAdvantage": { group: "rules", label: "midi-qol.HiddenAdvantage.Name", hint: "midi-qol.HiddenAdvantage.Hint", control: "select", choices: "HiddenAdvantageOptions", choiceHints: "midi-qol.HiddenAdvantageChoiceHints" },
   "optionalRules.incapacitated": { group: "rules", label: "midi-qol.Incapacitated.Name", hint: "midi-qol.Incapacitated.Hint", control: "select", choices: "IncapacitatedOptions" },
   "optionalRules.raging": { group: "rules", label: "midi-qol.Raging.Name", hint: "midi-qol.Raging.Hint", choices: "IncapacitatedOptions" },
   "optionalRules.invisAdvantage": { group: "rules", label: "midi-qol.InvisAdvantage.Name", hint: "midi-qol.InvisAdvantage.Hint", choices: "InvisAdvantageOptions", part: "optionalRules_invisAdvantage" },

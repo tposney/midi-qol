@@ -8,8 +8,17 @@ export interface MidiSettingEntry {
     was?: string;
     /** How the panel draws it (absent: no row of its own) */
     control?: "checkbox" | "select" | "multiselect" | "number" | "text";
-    /** select: a lang key whose children, one per choice, describe it: the selected choice's shown under the hint */
-    choiceHints?: string;
+    /**
+     * select: each choice described, the selected one's shown under the hint (following the select): a lang key whose
+     * children are the choices, or each choice's own lang key. A language with its own hint but none of these (a hint
+     * written to cover every choice) shows just its hint.
+     */
+    choiceHints?: string | Record<string, string>;
+    /** A list under the hint: these children of the lang key, in order; as choiceHints, not under a language's own whole hint */
+    hintItems?: {
+        key: string;
+        items: string[];
+    };
     /** select: drawn with midi's option helper (hints on the options); plain: its labels are not lang keys */
     midiSelect?: boolean;
     plain?: boolean;

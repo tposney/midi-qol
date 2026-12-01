@@ -1492,7 +1492,7 @@ export const confirmAttackDamageOptions = keysToExtendedOptionsObj("ConfirmAttac
   "GMPlayer"
 ]);
 
-export const challengeModeArmorOptions = keysToExtendedOptionsObj("ChallengeModeArmorOptions", [
+export const challengeModeArmorOptions = keysToOptionsObj("ChallengeModeArmorOptions", [
   "none",
   "challenge",
   "scale",

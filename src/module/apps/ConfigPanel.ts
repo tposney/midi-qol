@@ -33,20 +33,37 @@ function rowContext(row: SettingRowLayout, context: Record<string, unknown>): Re
   if (part) return { part: `${ROW_TEMPLATES}/${part.replace(/[^A-Za-z0-9]/g, "_")}.hbs`, shownWhen: row.shownWhen, search };
   if (!row.key || !entry?.control) return undefined;
   const value = foundry.utils.getProperty(configSettings, row.key);
-  const options = entry.choices ? foundry.utils.getProperty(context, entry.choices) as Record<string, string> | undefined : undefined;
+  const options = entry.choices ? foundry.utils.getProperty(context, entry.choices) as Record<string, string | { label?: string }> | undefined : undefined;
   return {
     name: row.key, label: entry.label ? i18n(entry.label) : row.key, hint: entry.hint ? i18n(entry.hint) : "", control: entry.control,
-    value, options, choiceHints: entry.choiceHints && options ? choiceHints(entry.choiceHints, options, value, !entry.plain) : undefined,
+    value, options, choiceHints: entry.choiceHints && options && detailShown(entry.hint, entry.choiceHints) ? choiceHints(entry.choiceHints, options, value, !entry.plain) : undefined,
+    hintItems: entry.hintItems && detailShown(entry.hint, entry.hintItems.key) ? entry.hintItems.items.map(item => i18n(`${entry.hintItems!.key}.${item}`)) : undefined,
     midiSelect: !!entry.midiSelect, localize: !entry.plain, step: entry.step, min: entry.min, max: entry.max, placeholder: entry.placeholder,
     shownWhen: row.shownWhen, search
   };
 }
 
-/** A select's choices described, each its label and text (the lang key's child for it), the selected one shown */
-function choiceHints(key: string, options: Record<string, string>, value: unknown, localize: boolean) {
-  return Object.entries(options).filter(([choice]) => game.i18n?.has(`${key}.${choice}`)).map(([choice, label]) =>
-    ({ choice, label: localize ? i18n(label) : label, text: i18n(`${key}.${choice}`), selected: choice === String(value) }));
+/** The user's language has this key itself (a string or a group), not only through the English fallback */
+const ownTranslation = (key: string) => foundry.utils.getProperty(game.i18n?.translations ?? {}, key) !== undefined;
+
+/**
+ * A row's details (described choices, a list) under its hint: not when the user's language has its own hint but not
+ * the details, as a hint translated before the details existed covers them itself. Details given as existing keys
+ * (a record) are always shown.
+ */
+function detailShown(hint: string | undefined, details: string | Record<string, string>): boolean {
+  return typeof details !== "string" || ownTranslation(details) || !hint || !ownTranslation(hint);
 }
+
+/** A select's choices described, each its label and text (the key's child for it, or its own key), the selected one shown */
+function choiceHints(keys: string | Record<string, string>, options: Record<string, string | { label?: string }>, value: unknown, localize: boolean) {
+  const keyOf = (choice: string) => typeof keys === "string" ? `${keys}.${choice}` : keys[choice];
+  return Object.entries(options).filter(([choice]) => keyOf(choice) && game.i18n?.has(keyOf(choice)!)).map(([choice, option]) => {
+    const label = typeof option === "string" ? option : option.label ?? choice;
+    return { choice, label: localize ? i18n(label) : label, text: i18n(keyOf(choice)!), selected: choice === String(value) };
+  });
+}
+
 
 /** Whichever row's select changes: the description of its new choice shown */
 function wireChoiceHints(form: HTMLElement) {
