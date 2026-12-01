@@ -7,9 +7,9 @@ import { MODULE_ID } from "../../midi-qol.js";
 import { safeGetGameSetting } from "../settings.js";
 import { hiddenRollView, isObscured } from "../ChatClasses/ChatMessageMidi.js";
 
-export { registerCardNoteRenderer };
+export { registerCardNoteRenderer, unregisterCardNoteRenderer };
 import { getCachedDocument } from "../utils.js";
-import { NOTE_MESSAGE_TYPE, notesOf, registerCardNoteRenderer } from "../ChatClasses/CardNoteMessage.js";
+import { NOTE_MESSAGE_TYPE, notesOf, registerCardNoteRenderer, unregisterCardNoteRenderer } from "../ChatClasses/CardNoteMessage.js";
 import { rendersFromModel } from "../ChatClasses/UsageCardMessage.js";
 import { cardActor } from "./saveVisibility.js";
 

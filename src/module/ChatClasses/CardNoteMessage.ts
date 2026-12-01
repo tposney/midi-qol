@@ -11,6 +11,7 @@
 import { error } from "../../midi-qol.js";
 import { rendersFromModel } from "./UsageCardMessage.js";
 import { Dnd5eChatMessage } from "../../globals.js";
+import { Registry } from "../api/registry.js";
 
 export const NOTE_MESSAGE_TYPE = "midi-qol.note";
 const NOTE_TEMPLATE = "modules/midi-qol/templates/chat/note.hbs";
@@ -30,10 +31,14 @@ export type CardNoteRenderContext = {
 };
 export type CardNoteRenderer = (context: CardNoteRenderContext) => Promise<string> | string;
 
-const renderers = new Map<string, CardNoteRenderer>();
+const renderers = new Registry<CardNoteRenderer>();
 
 export function registerCardNoteRenderer(kind: string, renderer: CardNoteRenderer) {
   renderers.set(kind, renderer);
+}
+
+export function unregisterCardNoteRenderer(kind: string): boolean {
+  return renderers.delete(kind);
 }
 
 export function setupCardNoteMessage() {
@@ -81,7 +86,7 @@ export function setupCardNoteMessage() {
     // Inline rolls were evaluated when the note was written; enriching them here would roll again on every render.
     async _prepareContext() {
       const message = this.parent;
-      const renderer = this.kind ? renderers.get(this.kind) : undefined;
+      const renderer = this.kind ? renderers.get(this.kind)?.value : undefined;
       // Its card, or the message it was added to when that can't draw it (the note is then shown on its own).
       const card = noteCard(message) ?? game.messages?.get((message._source.system as { origin?: string | null } | undefined)?.origin ?? "");
       if (renderer && card) {

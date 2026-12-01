@@ -229,6 +229,7 @@
     "typeOrRace",
     "undoMostRecentWorkflow",
     "UNMEASURABLE_DISTANCE",
+    "unregisterCardNoteRenderer",
     "unseenTargets",
     "updateEffects",
     "useAs",

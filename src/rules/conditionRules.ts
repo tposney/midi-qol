@@ -1,13 +1,15 @@
 import { i18n, MODULE_ID } from "../midi-qol.js";
 import { declareRule, ruleActive, ruleId, ruleOn } from "./registry.js";
 import { INVIS_RULE } from "./invisAdvantage.js";
+import { Registry } from "../module/api/registry.js";
 
 // Apply condition rules (optional rule conditionRules): the parts of each condition dnd5e doesn't apply itself.
 // dnd5e applies speed, petrified's resistances, restrained's Dexterity saves, poisoned's checks, exhaustion and the
 // initiative rules. Changes (and special durations) are added to a condition effect as it is created, so a status set
-// by hand works too.
+// by hand works too. Each condition's rule is registered by status id (MidiQOL.optionalRules.conditions), so a module can
+// give its own status rules or replace midi's.
 
-type ConditionChange = { key: string, type: string, value: string };
+export type ConditionChange = { key: string, type: string, value: string };
 
 const WITHIN_5_FEET = "checkDistance(workflow.rangeDetails?.attackingToken ?? workflow.token, workflow.targets.tokens[0], 5)";
 const BEYOND_5_FEET = "getDistance(workflow.rangeDetails?.attackingToken ?? workflow.token, workflow.targets.tokens[0]) > 5";
@@ -22,39 +24,48 @@ const grantsAdvantage = flag("grants.advantage.attack.all");
 const resetOnStart = (actorUuid: string, key: string): ConditionChange => ({ key: "macro.actorUpdate", type: "custom", value: `${actorUuid} number "0" ${key} false` });
 const critWithin5Feet = flag("grants.critical.range", "5");
 
-function conditionChanges(status: string, actorUuid: string): ConditionChange[] {
-  switch (status) {
-    case "blinded":
-      // Covered by the can't-see rules unless they are off
-      if (ruleActive(INVIS_RULE)) return [];
-      return [attackDisadvantage, grantsAdvantage];
-    case "frightened":
-      return [attackDisadvantage, checkDisadvantage];
-    case "paralyzed":
-    case "unconscious":
-    case "dead":
-      return [...failStrDexSaves, grantsAdvantage, critWithin5Feet];
-    case "petrified":
-    case "stunned":
-      return [...failStrDexSaves, grantsAdvantage];
-    case "prone":
-      return [attackDisadvantage, flag("grants.advantage.attack.all", WITHIN_5_FEET), flag("grants.disadvantage.attack.all", BEYOND_5_FEET)];
-    case "restrained":
-      return [attackDisadvantage, grantsAdvantage];
-    case "silenced":
-      return [flag("fail.spell.vocal")];
-    case "stable":
-      return [resetOnStart(actorUuid, "system.attributes.death.success"), resetOnStart(actorUuid, "system.attributes.death.failure"), flag("noDeathSaves")];
-    default:
-      return [];
-  }
+/**
+ * What a condition does under the rule: changes added to its effect as it is created (given the creature's uuid) and the
+ * DAE special durations that end it. Registered by status id: midi's, a module's own status, or a replacement of midi's.
+ */
+export interface ConditionRule {
+  changes?: (context: { actorUuid: string, effect: ActiveEffect.Implementation }) => ConditionChange[];
+  specialDuration?: string[];
 }
 
-/** When a condition ends of itself (DAE special durations): Stable when the creature takes damage or its hit points
- * go above 0 (healing or otherwise; isHealed as well would race it deleting the same effect) */
-function conditionDurations(status: string): string[] {
-  return status === "stable" ? ["isDamaged", "aboveZeroHP"] : [];
+const conditionRules = new Registry<ConditionRule>();
+
+export function registerConditionRule(status: string, rule: ConditionRule): void {
+  conditionRules.set(status, rule);
 }
+
+const midiConditionRules: Record<string, ConditionRule> = {
+  // Covered by the can't-see rules unless they are off
+  blinded: { changes: () => ruleActive(INVIS_RULE) ? [] : [attackDisadvantage, grantsAdvantage] },
+  frightened: { changes: () => [attackDisadvantage, checkDisadvantage] },
+  paralyzed: { changes: () => [...failStrDexSaves, grantsAdvantage, critWithin5Feet] },
+  unconscious: { changes: () => [...failStrDexSaves, grantsAdvantage, critWithin5Feet] },
+  dead: { changes: () => [...failStrDexSaves, grantsAdvantage, critWithin5Feet] },
+  petrified: { changes: () => [...failStrDexSaves, grantsAdvantage] },
+  stunned: { changes: () => [...failStrDexSaves, grantsAdvantage] },
+  prone: { changes: () => [attackDisadvantage, flag("grants.advantage.attack.all", WITHIN_5_FEET), flag("grants.disadvantage.attack.all", BEYOND_5_FEET)] },
+  restrained: { changes: () => [attackDisadvantage, grantsAdvantage] },
+  silenced: { changes: () => [flag("fail.spell.vocal")] },
+  // Ends when the creature takes damage or its hit points go above 0 (healing or otherwise; isHealed as well would
+  // race it deleting the same effect)
+  stable: {
+    changes: ({ actorUuid }) => [resetOnStart(actorUuid, "system.attributes.death.success"), resetOnStart(actorUuid, "system.attributes.death.failure"), flag("noDeathSaves")],
+    specialDuration: ["isDamaged", "aboveZeroHP"]
+  }
+};
+
+/** MidiQOL.optionalRules.conditions: the rules applied to a condition (by status id) when Apply condition rules is on */
+export const conditionRulesApi = {
+  register: registerConditionRule,
+  get: (status: string) => conditionRules.get(status)?.value,
+  remove: (status: string) => conditionRules.delete(status),
+  list: () => conditionRules.list().map(entry => entry.id)
+};
 
 function addConditionChanges(effect: ActiveEffect.Implementation, data: ActiveEffect.CreateData, options: object, userId: string) {
   if (userId !== game.user?.id || !ruleOn("conditionRules")) return;
@@ -62,8 +73,9 @@ function addConditionChanges(effect: ActiveEffect.Implementation, data: ActiveEf
   if (effect.type !== "condition" || !(effect.parent instanceof Actor) || effect.flags?.["midi-qol"]?.conditionRules) return;
   const actorUuid = effect.parent.uuid;
   if (!actorUuid) return;
-  const changes = [...effect.statuses].flatMap(status => conditionChanges(status, actorUuid));
-  const durations = [...effect.statuses].flatMap(conditionDurations);
+  const rules = [...effect.statuses].flatMap(status => conditionRules.get(status)?.value ?? []);
+  const changes = rules.flatMap(rule => rule.changes?.({ actorUuid, effect }) ?? []);
+  const durations = rules.flatMap(rule => rule.specialDuration ?? []);
   if (!changes.length && !durations.length) return;
   const special = (effect.flags?.dae?.specialDuration ?? []) as string[];
   effect.updateSource({
@@ -150,6 +162,7 @@ export function initConditionRules() {
   // Optional rule conditionRules (a policy of midi's conditions: the 2024 conditions' roll effects as effect changes)
   declareRule({ id: CONDITION_RULES, setting: "conditionRules", service: "policy", label: "midi-qol.ConditionRules.Name",
     settings: [{ key: "conditionRules", type: "boolean", label: "midi-qol.ConditionRules.Name", hint: "midi-qol.ConditionRules.Hint", default: false }] });
+  for (const [status, rule] of Object.entries(midiConditionRules)) registerConditionRule(status, rule);
   Hooks.on("preCreateActiveEffect", addConditionChanges);
   globalThis.libWrapper.register(MODULE_ID, "dnd5e.dataModels.actor.CommonTemplate.prototype.prepareAbilities", prepareAbilities, "WRAPPER");
 }

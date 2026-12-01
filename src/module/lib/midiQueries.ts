@@ -1,5 +1,6 @@
 import { decodeWorkflowOptions, encodeWorkflowOptions, mapPayload } from "./workflowOptionsCodec.js";
 import { decodeRolls, encodeRolls } from "./rollCodec.js";
+import { Registry } from "../api/registry.js";
 
 /** The codec at both ends: workflow options through their schemas, rolls as roll data revived as Rolls */
 const mapOptions = (value: unknown, fn: typeof encodeWorkflowOptions) => fn === encodeWorkflowOptions
@@ -14,7 +15,7 @@ const mapOptions = (value: unknown, fn: typeof encodeWorkflowOptions) => fn === 
 /** A socketlib handler, as registered: any arguments (never[] accepts every handler's own) */
 export type MidiQueryHandler = (this: { socketdata: { userId?: string } }, ...args: never[]) => unknown;
 type Callable = (this: { socketdata: { userId?: string } }, ...args: unknown[]) => unknown;
-const handlers = new Map<string, Callable>();
+const handlers = new Registry<Callable>();
 const QUERY = "midi-qol.call";
 
 /** A handler midi registers with socketlib, run by the midi-qol.call query too */
@@ -22,7 +23,7 @@ export function registerMidiQuery(name: string, handler: MidiQueryHandler): void
   // Called with the arguments its caller passed, as socketlib called it
   handlers.set(name, handler as unknown as Callable);
   CONFIG.queries[QUERY] ??= async (data: { name: string, args: unknown[], userId?: string }) => {
-    const handler = handlers.get(data?.name);
+    const handler = handlers.get(data?.name)?.value;
     if (!handler) throw new Error(`midi-qol | ${data?.name} is not a midi query`);
     const args = (data.args ?? []).map(arg => mapOptions(arg, decodeWorkflowOptions));
     return mapOptions(await handler.call({ socketdata: { userId: data.userId } }, ...args), encodeWorkflowOptions);
@@ -36,7 +37,7 @@ export function registerMidiQuery(name: string, handler: MidiQueryHandler): void
  */
 export async function queryUser(user: User.Implementation | null | undefined, name: string, ...args: unknown[]): Promise<any> {
   if (!user) throw new Error(`midi-qol | ${name}: no user to ask`);
-  const handler = handlers.get(name);
+  const handler = handlers.get(name)?.value;
   if (!handler) throw new Error(`midi-qol | ${name} is not a midi query`);
   const viaServer = !!(CONFIG.debug as { midiQueriesViaServer?: boolean }).midiQueriesViaServer;
   // As a remote call sees them: through the codec (socketlib's wrapper did the same for a call to oneself)

@@ -6,6 +6,7 @@ import { outcomes } from "./outcomes.js";
 import { chargeToward } from "./charge.js";
 import { coverFor } from "../services/cover/service.js";
 import { isCasting, useCause } from "./useCause.js";
+import { Registry } from "../api/registry.js";
 
 /*
  * Tags: named facts about a use, and about a target where
@@ -44,22 +45,22 @@ interface RegisteredTag extends TagDefinition { name: string, source: string }
 /** One stored snapshot (a list: tag names and uuids have dots, which an update reads as a path) */
 export interface TagSnapshot { tag: string, target: string, value: boolean | number | string | string[] | null, set?: boolean }
 
-const registry = new Map<string, RegisteredTag>();
+const registry = new Registry<RegisteredTag>();
 const replaced: { name: string, source: string, by: string }[] = [];
 
 export function registerTag(name: string, definition: TagDefinition, source = "midi-qol"): void {
-  const previous = registry.get(name);
+  const previous = registry.get(name)?.value;
   if (previous && previous.source !== source) replaced.push({ name, source: previous.source, by: source });
   registry.set(name, { ...definition, name, source });
 }
 
 /** A source's tags removed (a vocabulary reloaded) */
 export function unregisterTags(source: string): void {
-  for (const [name, tag] of registry) if (tag.source === source) registry.delete(name);
+  for (const { id, value } of registry.list()) if (value.source === source) registry.delete(id);
 }
 
-export function tagDefinition(name: string): Readonly<RegisteredTag> | undefined { return registry.get(name); }
-export function tagNames(): string[] { return [...registry.keys()]; }
+export function tagDefinition(name: string): Readonly<RegisteredTag> | undefined { return registry.get(name)?.value; }
+export function tagNames(): string[] { return registry.list().map(entry => entry.id); }
 /** Tags a module replaced: midi's or another module's (for the TroubleShooter) */
 export function replacedTags(): readonly { name: string, source: string, by: string }[] { return replaced; }
 
@@ -79,7 +80,7 @@ function restored(snapshot: TagSnapshot): TagValue {
 
 /** A tag's value for a use (and target); undefined for an unknown tag or one that needs a target it wasn't given */
 export function tagValue(workflow: Workflow, name: string, target?: TokenDocument.Implementation, data?: Record<string, unknown>): TagValue {
-  const tag = registry.get(name);
+  const tag = registry.get(name)?.value;
   if (!tag || (tag.perTarget && !target)) return undefined;
   const context: TagContext = { workflow, target, data };
   if (tag.kind === "derived") return tag.compute(context);
@@ -97,7 +98,7 @@ export function tagValue(workflow: Workflow, name: string, target?: TokenDocumen
  */
 export function tagsView(workflow: Workflow, target?: TokenDocument.Implementation, data?: Record<string, unknown>): Record<string, unknown> {
   const view: Record<string, unknown> = {};
-  for (const name of registry.keys()) {
+  for (const { id: name } of registry.list()) {
     const parts = name.split(".");
     let node = view;
     for (const part of parts.slice(0, -1)) node = (node[part] ??= {}) as Record<string, unknown>;
@@ -109,7 +110,7 @@ export function tagsView(workflow: Workflow, target?: TokenDocument.Implementati
 /** The tags that need no use, for a condition read outside one */
 export function dataTagsView(data: Record<string, unknown>): Record<string, unknown> {
   const view: Record<string, unknown> = {};
-  for (const [name, tag] of registry) {
+  for (const { id: name, value: tag } of registry.list()) {
     if (!tag.fromData) continue;
     const parts = name.split(".");
     let node = view;

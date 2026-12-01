@@ -3,6 +3,7 @@ import { decodeRolls, encodeRolls } from "./rollCodec.js";
 import { DialogCountdown } from "./dialogCountdown.js";
 import { beginPlayerWait, type PlayerWait, type WaitChoice, type WaitChoiceSpec } from "./playerWaits.js";
 import { MidiRequest, RequestRegistry, type SettledHow } from "./requests/core.js";
+import { Registry } from "../api/registry.js";
 
 /*
  * Requests between clients. The requester asks
@@ -28,11 +29,15 @@ type RequestEvent =
   | { to: "asked", id: string, event: "paused" | "resumed", remaining: number };
 
 export type RequestHandler = (data: any, request: IncomingRequest) => unknown;
-const handlers = new Map<string, RequestHandler>();
+const handlers = new Registry<RequestHandler>();
 
 /** What the asked client runs for a request of `type`: its return value answers the request. */
 export function registerRequestHandler(type: string, handler: RequestHandler): void {
   handlers.set(type, handler);
+}
+
+export function unregisterRequestHandler(type: string): boolean {
+  return handlers.delete(type);
 }
 
 const held = new RequestRegistry();
@@ -279,7 +284,7 @@ export class IncomingRequest {
 }
 
 async function onRequest({ type, id, holderId, remaining, data, label, kind, actorUuid }: { type: string, id: string, holderId: string, remaining: number, data: object, label?: string, kind?: string, actorUuid?: string }) {
-  const handler = handlers.get(type);
+  const handler = handlers.get(type)?.value;
   if (!handler) throw new Error(`midi-qol | no request handler ${type} on ${game.user?.name}`);
   const request = new IncomingRequest(id, holderId, remaining, { type, label, kind, actorUuid });
   incoming.set(id, request);
@@ -338,4 +343,4 @@ export function setupRequests() {
   });
 }
 
-export const requestsApi = { ask: askUser, registerHandler: registerRequestHandler, settle: settleRequest, pause: pauseRequest, held: heldRequests, for: requestsFor, incoming: incomingRequests };
+export const requestsApi = { ask: askUser, registerHandler: registerRequestHandler, unregisterHandler: unregisterRequestHandler, settle: settleRequest, pause: pauseRequest, held: heldRequests, for: requestsFor, incoming: incomingRequests };

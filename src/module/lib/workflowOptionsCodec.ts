@@ -1,3 +1,5 @@
+import { Registry } from "../api/registry.js";
+
 /**
  * Other modules' data in `workflowOptions`, made to survive serialisation (sockets, chat-card flags) through a
  * Foundry DataModel per namespace. A module declares what `workflowOptions.<namespace>` carries; midi sends the
@@ -11,7 +13,7 @@
 type FieldMap = foundry.data.fields.DataSchema;
 type ModelClass = new (source: object) => foundry.abstract.DataModel.Any;
 
-const models = new Map<string, ModelClass>();
+const models = new Registry<ModelClass>();
 
 /** Declare the data a module keeps under `workflowOptions.<namespace>`: a DataModel class or a schema function. */
 export function registerWorkflowOptionsSchema(namespace: string, schema: ModelClass | (() => FieldMap)) {
@@ -33,7 +35,7 @@ function initialised(model: foundry.abstract.DataModel.Any): Record<string, unkn
 function convert<T>(options: T, toWire: boolean): T {
   if (!models.size || !isPlainObject(options)) return options;
   let out: Record<string, unknown> | undefined;
-  for (const [namespace, Model] of models) {
+  for (const { id: namespace, value: Model } of models.list()) {
     const value = options[namespace];
     if (!isPlainObject(value)) continue;
     try {

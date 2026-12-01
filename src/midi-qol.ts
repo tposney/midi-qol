@@ -11,6 +11,7 @@ import { registerNearbyAllyRangedRule } from "./rules/nearbyAllyRanged.js";
 import { registerCriticalSavesRule } from "./rules/criticalSaves.js";
 import { registerOptionalCritRule } from "./rules/optionalCritRule.js";
 import { optionalRulesApi } from "./rules/registry.js";
+import { conditionRulesApi } from "./rules/conditionRules.js";
 import { registerNearbyFoeRule } from "./rules/nearbyFoe.js";
 import { registerInvisAdvantageRule } from "./rules/invisAdvantage.js";
 import { registerHiddenAdvantageRule } from "./rules/hiddenAdvantage.js";
@@ -364,6 +365,7 @@ export const midiLoadApi = {
   addCardNote,
   removeCardNote,
   registerCardNoteRenderer,
+  unregisterCardNoteRenderer,
   cardNoteMessageData,
   renderLinkedMessage,
   visibleRollTotal,
@@ -503,7 +505,7 @@ export const midiLoadApi = {
   // Click to attack (prime an attack, then click a token; Alt+click; the midi-qol.claimClick hook)
   attack: clickToAttackApi,
   useOptions: useOptionsApi,
-  optionalRules: optionalRulesApi,
+  optionalRules: { ...optionalRulesApi, conditions: conditionRulesApi },
   // Picking and rerolling dice: the picker helpers, and reroll(rolls, { max, keep, actor }) asking the roller (diceReroll service)
   dice: { choices: diceChoices, suggestLow: suggestLowChoices, pick: pickDice, reroll: rerollDice, rerollChosen, controlHTML: diceControlHTML, wire: wireDicePickers },
   // A creature's Multiattack plan (the GM's, registered ones, midi's table from the books, the text parsed, a guess)
@@ -1326,7 +1328,7 @@ import { setupUsageCardMessage } from './module/ChatClasses/UsageCardMessage.js'
 import { setupPlayerWaits, beginPlayerWait, trackPlayerWait, settlePlayerWait, claimPlayerWait, knownPlayerWaits, endPlayerWaitsOwnedBy } from "./module/lib/playerWaits.js";
 import { setupPlayerWaitsUI } from "./module/lib/playerWaitsUI.js";
 import { setupDialogCountdowns } from "./module/lib/dialogCountdown.js";
-import { addCardNote, cardNoteMessageData, registerCardNoteRenderer, removeCardNote, renderLinkedMessage, setupCardContentGuard, visibleRollTotal } from './module/lib/cardNotes.js';
+import { addCardNote, cardNoteMessageData, registerCardNoteRenderer, unregisterCardNoteRenderer, removeCardNote, renderLinkedMessage, setupCardContentGuard, visibleRollTotal } from './module/lib/cardNotes.js';
 import { contestedRoll, setupContestNote } from './module/lib/contestedRoll.js';
 import { INFLUENCE_NOTE_KIND, setupInfluenceNote } from './module/lib/influenceNote.js';
 import { endHide, hiddenDC, hiddenFrom, hidingCondition, hidingConditionId, markHidden, passivePerception } from './module/lib/hiding.js';

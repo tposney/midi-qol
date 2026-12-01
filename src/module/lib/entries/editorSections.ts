@@ -1,3 +1,4 @@
+import { Registry } from "../../api/registry.js";
 /*
  * Panes other modules add to the entry editor (MidiQOL.entries.registerEditorSection): a template drawn at the end of
  * the item view, with fields the editor's Save writes.
@@ -43,26 +44,28 @@ export interface EditorSection {
    * effect on an actor), made by the editor: for an overlay that is how the change reaches the overlay.
    */
   save?(view: EditorSectionView): object | void | Promise<object | void>;
+  /** Panes are listed higher priority first, then in the order registered (default 0) */
+  priority?: number;
   /** Its buttons (`data-action`), by action name */
   actions?: Record<string, (event: Event, target: HTMLElement, handle: EditorSectionHandle) => void | Promise<void>>;
 }
 
-const sections = new Map<string, EditorSection>();
+const sections = new Registry<EditorSection>();
 const ID = /^[\w-]+$/;
 
 export function registerEditorSection(section: EditorSection): void {
   if (!section || !ID.test(section.id ?? "")) throw new Error(`midi-qol | registerEditorSection: "${section?.id}" is not an id (letters, digits, - and _)`);
   if (typeof section.template !== "string" || !section.template) throw new Error(`midi-qol | registerEditorSection: "${section.id}" has no template`);
-  sections.set(section.id, { ...section, label: section.label || section.id });
+  sections.set(section.id, { ...section, label: section.label || section.id }, { priority: section.priority });
 }
 
 export function unregisterEditorSection(id: string): boolean {
   return sections.delete(id);
 }
 
-/** The registered panes, in the order registered */
+/** The registered panes, higher priority first, then in the order registered */
 export function editorSections(): EditorSection[] {
-  return [...sections.values()];
+  return sections.entries().map(entry => entry.value);
 }
 
 /** A form's data that is a pane's: its fields by name, the pane's id taken off */
