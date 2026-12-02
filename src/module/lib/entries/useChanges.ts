@@ -1,4 +1,5 @@
 import { changeSpec } from "./actionFields.js";
+import { areaEffectAction, isAreaEvent } from "./areaEvents.js";
 import { tokenFor } from "../tokenResolver.js";
 import { i18n } from "../../../midi-qol.js";
 import type { Activity } from "../../../globals.js";
@@ -344,6 +345,8 @@ async function removeByFilter(run: ActionRun, actor: Actor.Implementation, spec:
 async function effectAction(run: ActionRun) {
   const mode = run.action.mode;
   if (mode !== "apply" && mode !== "remove") return;
+  // At an area's event, one of the item's effects on the creature in it is the area's to give and take
+  if (isAreaEvent(run.eventId) && await areaEffectAction(run)) return;
   // Several things to apply or remove (a list, or the conditions an entry's choice picked): each in turn
   const list = whatList(run);
   if (list.length !== 1 || list[0] !== run.action.what) {

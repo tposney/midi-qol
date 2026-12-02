@@ -1,4 +1,6 @@
 import { mountEntries, type EntriesView } from "../apps/entriesForm.js";
+import { areaRulesOf, convertRegionRules, regionRuleCount } from "../lib/entries/areaEvents.js";
+import { statusLine } from "../services/interactions/configSection.js";
 import { triggersFor, triggerTypeOf } from "../lib/entries/triggerTypes.js";
 import type { AnyMutableObject } from "fvtt-types/utils";
 import { onActivityTypeAdopted } from "./activityPrototype.js";
@@ -6,7 +8,6 @@ import { i18n, specialDurationChoices } from "../../midi-qol.js";
 import { ConditionEditor } from "../apps/ConditionEditor.js";
 import { ConditionBuilder } from "../apps/ConditionBuilder.js";
 import { conditionText } from "../lib/entries/conditionVocabulary.js";
-import { RegionBehaviorEditor } from "../apps/RegionBehaviorEditor.js";
 import {
   aoeTargetTypeOptions, autoCEEffectsOptions, autoTargetOptions, confirmTargetOptions, consumeConfigOptions, damageConfigOptions,
   getIgnoreTraitsOptions, removeButtonsOptions, rollConfigOptions, triggeredActivityRollAsOptions, triggeredActivityTargetOptions
@@ -74,7 +75,7 @@ export function installActivitySheets() {
   const ActivitySheet: ClassStatics = game.system.applications.activity.ActivitySheet;
   // ApplicationV2 merges each class's own DEFAULT_OPTIONS down its chain: midi's actions on dnd5e's base sheet
   setStatic(ActivitySheet, "DEFAULT_OPTIONS", foundry.utils.mergeObject(ActivitySheet.DEFAULT_OPTIONS ?? {}, {
-    actions: { addMacro, openConditionEditor, openConditionBuilder, openRegionBehaviorEditor, addMidiStatus, deleteMidiStatus, deleteMidiStatusDuration }
+    actions: { addMacro, openConditionEditor, openConditionBuilder, addMidiStatus, deleteMidiStatus, deleteMidiStatusDuration }
   }, { inplace: false }));
   // Each adopted type's sheet: midi's parts and clean arrays
   onActivityTypeAdopted(type => {
@@ -188,6 +189,36 @@ function sharedContext(app: ActivitySheetApp, context: AnyMutableObject) {
   context.showRegionBehaviorPanel = activityHasAreaTarget(activity);
   context.attachTokenOptions = attachTokenOptions(activity.regionBehavior?.attachToken ?? "default");
   context.templateOriginOptions = templateOriginOptions(activity.regionBehavior?.templateOrigin ?? "default");
+  if (context.showRegionBehaviorPanel) context.regionSettings = regionSettingOptions(activity);
+}
+
+/** The choices of the area's settings (its region behaviour and barrier), in words */
+function regionSettingOptions(activity: MidiActivity) {
+  const rb = activity.regionBehavior;
+  const barrier = activity.regionBarrier;
+  const listed = (values: readonly string[], label: (value: string) => string, current: unknown) =>
+    values.map(value => ({ value, label: label(value), selected: String(current) === value }));
+  const region = (key: string) => (value: string) => i18n(`midi-qol.REGION_BEHAVIOR.${key}.${value}`);
+  const barrierChoice = (key: string) => (value: string) => i18n(`BEHAVIOR.TYPES.midi-qol.regionBarrier.FIELDS.${key}.choices.${value}`);
+  const disposition: Record<string, string> = { "-1": "enemies", "0": "all", "1": "allies" };
+  // @ts-expect-error fvtt-types missing EDGE_RESTRICTION_TYPES
+  const edgeTypes: string[] = CONST.EDGE_RESTRICTION_TYPES as string[];
+  return {
+    disposition: listed(["-1", "0", "1"], value => i18n(`midi-qol.REGION_BEHAVIOR.disposition.${disposition[value]}`), rb?.dispositionFilter ?? -1),
+    wallRestriction: listed(["none", ...edgeTypes], value => value === "none" ? i18n("midi-qol.REGION_BEHAVIOR.wallRestriction.none")
+      : game.i18n?.localize(`REGION.RESTRICTION_TYPES.${value}.label`) ?? value, rb?.wallRestriction ?? "none"),
+    visibility: Object.entries(CONST.REGION_VISIBILITY).map(([key, value]) => ({ value: String(value),
+      label: game.i18n?.localize(`REGION.VISIBILITY.${key}.label`) ?? key, selected: (rb?.regionVisibility ?? CONST.REGION_VISIBILITY.ALWAYS) === value })),
+    moveDirection: listed(["away", "choose"], region("moveDirection"), rb?.moveDirection ?? "away"),
+    moveTiming: listed(["start", "end"], region("moveTiming"), rb?.moveTiming ?? "start"),
+    barrier: {
+      sight: listed(["none", "limited", "normal"], barrierChoice("sense"), barrier?.sight ?? "none"),
+      sound: listed(["none", "limited", "normal"], barrierChoice("sense"), barrier?.sound ?? "none"),
+      trace: listed(["auto", "axis", "outline", "middle"], barrierChoice("trace"), barrier?.trace ?? "auto"),
+      uses: listed(["none", "harmful", "all"], barrierChoice("uses"), barrier?.uses ?? "none"),
+      usesDirection: listed(["both", "into", "out"], barrierChoice("usesDirection"), barrier?.usesDirection ?? "both")
+    }
+  };
 }
 
 /** The activity an activity triggers, without waiting (a pre-render hook is synchronous): by id, identifier or uuid */
@@ -377,10 +408,6 @@ function openConditionBuilder(this: ActivitySheetApp, _event: PointerEvent, targ
   }).render({ force: true });
 }
 
-function openRegionBehaviorEditor(this: ActivitySheetApp) {
-  new RegionBehaviorEditor(this.activity).render({ force: true });
-}
-
 /** The activity's rules (midiEntries), edited in its sheet's Rules tab */
 /** Each open sheet's rules layout, kept while it draws again */
 const rulesViews = new WeakMap<object, EntriesView>();
@@ -404,6 +431,21 @@ function mountActivityRules(app: unknown, element: HTMLElement) {
     conditionParent: item?.parent instanceof Actor ? item.parent : item ?? null,
     actor: item?.parent instanceof Actor ? item.parent : null
   });
+  // Area rules still in their first form (regionBehavior.rules) run as they are; offered as rules
+  host.parentElement?.querySelector(".midi-qol-area-rules")?.remove();
+  const first = regionRuleCount(activity);
+  if (first && activity.regionBehavior?.enabled) {
+    const line = statusLine(i18n("midi-qol.Entries.Area.Has").replace("{count}", String(first)),
+      { label: i18n("midi-qol.Entries.Area.Convert"), onClick: () => convertRegionRules(activity) });
+    line.classList.add("midi-qol-area-rules");
+    host.after(line);
+  } else if (!activity.regionBehavior?.enabled && areaRulesOf(activity).length) {
+    // Rules at the area's events do nothing until the area acts
+    const line = statusLine(i18n("midi-qol.Entries.Area.Off"),
+      { label: i18n("midi-qol.Entries.Area.TurnOn"), onClick: () => activity.update({ "regionBehavior.enabled": true, "target.override": true }) });
+    line.classList.add("midi-qol-area-rules");
+    host.after(line);
+  }
 }
 
 /**

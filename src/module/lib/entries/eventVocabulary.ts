@@ -13,6 +13,8 @@ const happens: EventWording = { group: "happens" };
 const does: EventWording = { group: "does" };
 const time: EventWording = { group: "time" };
 const effectTime: EventWording = { group: "time", only: "effect" };
+/** An area's events: for the rules of the activity that placed it */
+const area: EventWording = { group: "happens", about: "use", only: "activity" };
 
 export const MIDI_EVENTS: Readonly<Record<string, EventWording>> = {
   "use.configure": use, "use.targeted": use, "use.attack": use, "use.hit": use, "use.missed": use, "use.damageRoll": use,
@@ -25,5 +27,6 @@ export const MIDI_EVENTS: Readonly<Record<string, EventWording>> = {
   bloodied: happens, droppedToZero: happens, dies: happens, saveRequested: happens, saveFailed: happens, saveSucceeded: happens,
   attacks: does, casts: does, dealsDamage: does,
   turnStart: time, turnEnd: time, originTurnStart: effectTime, originTurnEnd: effectTime, roundStart: time, ended: effectTime,
+  "area.entered": area, "area.left": area, "area.turnStart": area, "area.turnEnd": area,
   action: { group: "other" }, cover: { group: "other", about: "use" }, perception: { group: "other", about: "use" }
 };

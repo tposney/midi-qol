@@ -1,12 +1,12 @@
 import { V14RegionDocument } from "../../globals.js";
 /**
- * `midi-qol.regionActivity`: runs activities for tokens entering/exiting a region or on their turns. Effects applied
- * while inside are dnd5e's `applyActiveEffect` behaviour, created alongside (see `_attachRegionActivityBehavior`).
+ * `midi-qol.regionActivity`: what an area does to the tokens entering or leaving it, or on their turns in it. Once its
+ * filters pass (who it affects, reach, line of effect) it raises the area's event for the rules of the activity that
+ * placed it (`engine`; lib/entries/areaEvents.ts), then runs its own `rules`: the uses midi itself gives an area (an
+ * over-time activity's, a barrier's side), each { trigger, action: "useActivity", targetUuid }. Effects applied while
+ * inside are dnd5e's `applyActiveEffect` behaviour, created alongside (see `attachRegionActivityBehavior`).
  *
- * Each rule is { trigger, action, targetUuid }:
- * - trigger: "entry" | "exit" | "turnStart" | "turnEnd"
- * - action: "useActivity"
- * - targetUuid: the activity's UUID
+ * A region placed before areas had rules has neither `engine` nor anything but `rules`, effects among them.
  */
 export declare class MidiRegionActivityBehaviorType extends foundry.data.regionBehaviors.RegionBehaviorType {
     static LOCALIZATION_PREFIXES: string[];
@@ -142,6 +142,22 @@ export declare class MidiRegionActivityBehaviorType extends foundry.data.regionB
             action: string;
             targetUuid: string;
         }[]>;
+        engine: import("fvtt-types/src/foundry/common/data/fields.mjs").BooleanField<{
+            readonly initial: false;
+        }, import("fvtt-types/src/foundry/common/data/fields.mjs").BooleanField.AssignmentType<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").BooleanField.DefaultOptions, {
+            readonly initial: false;
+        }>>, import("fvtt-types/src/foundry/common/data/fields.mjs").BooleanField.InitializedType<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").BooleanField.DefaultOptions, {
+            readonly initial: false;
+        }>>, import("fvtt-types/src/foundry/common/data/fields.mjs").BooleanField.InitializedType<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").BooleanField.DefaultOptions, {
+            readonly initial: false;
+        }>>>;
+        activityUuid: import("fvtt-types/src/foundry/common/data/fields.mjs").StringField<{
+            readonly initial: "";
+            readonly blank: true;
+        }, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedAssignmentType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<{
+            readonly initial: "";
+            readonly blank: true;
+        }>>>, string, string>;
         dispositionFilter: import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField<{
             readonly initial: -1;
             readonly choices: {
@@ -352,6 +368,11 @@ export declare class MidiRegionActivityBehaviorType extends foundry.data.regionB
     _markTriggeredThisTurn(token: TokenDocument.Implementation, activityUuid: string, turn?: string): Promise<void>;
     /** `turn` ("round.turn") is the turn a turn event belongs to: turn end fires once the combat has moved on. */
     _executeRulesForTrigger(token: TokenDocument.Implementation, trigger: string, turn?: string): Promise<void>;
+    /** The area's use of an activity on a token: once a turn when the area says so */
+    _useActivity(token: TokenDocument.Implementation, activityUuid: string, turn?: string): Promise<void>;
+    region?: RegionDocument.Implementation;
+    activityUuid: string;
+    castLevel: number;
     sourceActorUuid: string;
     activationEntry: boolean;
     moveDistance: number;

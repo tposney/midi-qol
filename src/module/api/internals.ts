@@ -16,6 +16,8 @@ import { editorSections, sectionValues } from "../lib/entries/editorSections.js"
 import { ask, contributedEventText, optionList, recognisedTrigger, refreshCreatureKinds } from "../lib/entries/editorServices.js";
 import { actionLabel, actionProblems, applyingActivity, entryChecks, eventRecord, registeredEvents } from "../lib/entries/engine.js";
 import { convertOvertime, overtimeConversion } from "../lib/entries/overtime.js";
+import { convertRegionRules, regionRuleCount } from "../lib/entries/areaEvents.js";
+import { regionRulesAsEntries } from "../lib/entries/regionRuleEntries.js";
 import { canEditEntries, entriesOfDocument, entryHomeOf, entryRoot, isActivity } from "../lib/entries/homes.js";
 import { engineWho, storedWhoName } from "../lib/entries/names.js";
 import { mergeOverlay } from "../lib/entries/overlayMerge.js";
@@ -53,6 +55,7 @@ export const internals = {
   get automationNotes() { return automationNotes; },
   get canEditEntries() { return canEditEntries; },
   get convertOvertime() { return convertOvertime; },
+  get convertRegionRules() { return convertRegionRules; },
   get overtimeConversion() { return overtimeConversion; },
   get conditionInWords() { return conditionInWords; },
   get conditionText() { return conditionText; },
@@ -85,6 +88,8 @@ export const internals = {
   get overlaySummary() { return overlaySummary; },
   get overlaysOn() { return overlaysOn; },
   get overtimeEntries() { return overtimeEntries; },
+  get regionRuleCount() { return regionRuleCount; },
+  get regionRulesAsEntries() { return regionRulesAsEntries; },
   get recipe() { return recipe; },
   get recipeHint() { return recipeHint; },
   get recipeLabel() { return recipeLabel; },

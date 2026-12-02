@@ -1,0 +1,237 @@
+import type { Activity } from "../../../globals.js";
+import { fromActorUuid } from "../../utils.js";
+import { allItemEntries, collectEntries, registerActivityEntryReader, registerEvent, runEvent, type ActionRun, type EventContext } from "./engine.js";
+import { AREA_EVENTS, isAreaEvent, onArea, regionRulesAsEntries, type AreaTrigger, type RegionRule } from "./regionRuleEntries.js";
+import type { Entry, EntryAction, FoundEntry } from "./types.js";
+
+/*
+ * An area's events: a creature enters the area an activity placed, leaves it, starts or ends its turn in it
+ * (`area.entered`, `area.left`, `area.turnStart`, `area.turnEnd`). Raised by the area's region behaviour
+ * (regionBehaviors/MidiRegionActivityBehaviorType.ts) once its own filters pass (who it affects, reach, line of
+ * effect), for the rules of the activity that placed the area and of its item: the event's actor is the caster, its
+ * target and `event.creature` the creature in the area.
+ *
+ * At these events `{ type: "use", activity }` is the area's use of that activity on the creature (once a turn when the
+ * area says so, creatures arriving together one use, at the level the area was cast at), and `{ type: "effect" }` of
+ * one of the item's effects on that creature is applied as the area's (removed with it). An effect applied on entry by
+ * a rule with no condition, in an area that affects every creature it filters in, is dnd5e's apply-effect behaviour's.
+ *
+ * An area acts on the creatures in it only while the activity's region behaviour is on (`regionBehavior.enabled`): its
+ * settings (who, once a turn) and its rules go together.
+ *
+ * An activity's rules in their first form (`regionBehavior.rules`) are read as these (regionRuleEntries.ts).
+ */
+
+/** What the area's behaviour gives its rules */
+export interface AreaBehaviour {
+  region?: RegionDocument.Implementation;
+  /** The activity that placed the area; the region's own flag (dnd5e's) when not given */
+  activityUuid?: string;
+  sourceActorUuid: string;
+  targetCondition: string;
+  castLevel?: number;
+  _useActivity(token: TokenDocument.Implementation, activityUuid: string, turn?: string): Promise<void>;
+  _applyEffect(token: TokenDocument.Implementation, effectUuid: string): Promise<void>;
+  _removeEffect(token: TokenDocument.Implementation, effectUuid: string): Promise<void>;
+}
+
+/** The area an event is of, by the event's own data */
+const running = new WeakMap<object, { area: AreaBehaviour, turn?: string }>();
+
+type Named = { id?: string, identifier?: string, name?: string, uuid?: string, midiProperties?: { identifier?: string } };
+
+function itemOf(activity: Activity): Item.Implementation | undefined {
+  return (activity as { item?: Item.Implementation }).item;
+}
+
+/** One of the item's activities by what a rule calls it: its identifier, midi's identifier, its id or its name */
+function activityOf(item: Item.Implementation | undefined, ref: unknown, own?: Activity): Activity | undefined {
+  if (ref === "this") return own;
+  // @ts-expect-error no dnd5e-types
+  const activities = [...(item?.system.activities ?? [])] as (Activity & Named)[];
+  return activities.find(a => a.id === ref) ?? activities.find(a => !!ref && [a.identifier, a.midiProperties?.identifier, a.name].includes(ref as string));
+}
+
+/** One of the item's effects by its id or name */
+function effectOf(item: Item.Implementation | undefined, ref: unknown): ActiveEffect.Implementation | undefined {
+  return typeof ref === "string" && ref ? item?.effects.find(e => e.id === ref || e.name === ref) : undefined;
+}
+
+/** The activity that placed an area: the behaviour's own record, else the region's (dnd5e's flag) */
+export function areaActivity(area: Pick<AreaBehaviour, "region" | "activityUuid">): Activity | undefined {
+  const uuid: unknown = area.activityUuid || foundry.utils.getProperty(area.region ?? {}, "flags.dnd5e.activity");
+  return typeof uuid === "string" && uuid ? (fromUuidSync(uuid, { strict: false }) as Activity | null) ?? undefined : undefined;
+}
+
+/** Whether the activity's area acts on the creatures in it (its region behaviour is on): its area rules run only then */
+export const areaActs = (activity: Activity): boolean => !!(activity as { regionBehavior?: { enabled?: boolean } }).regionBehavior?.enabled;
+
+/** An activity's area rules, whether its area acts or not: its own, those its first form is read as, and its item's */
+export function areaRulesOf(activity: Activity): FoundEntry[] {
+  const item = itemOf(activity);
+  if (!item) return [];
+  const id = (activity as Named).id;
+  return allItemEntries(item).filter(f => onArea(f.entry) && (f.home === "activity" ? (f.document as Named).id === id : f.home === "item" && f.document instanceof Item));
+}
+
+/** The area rules an activity's area runs: none while its region behaviour is off */
+export function areaEntries(activity: Activity): FoundEntry[] {
+  return areaActs(activity) ? areaRulesOf(activity) : [];
+}
+
+const toCreature = (action: EntryAction) => action.to === "target" || action.to === "event.creature";
+
+/** An action that applies one of the item's effects to the creature in the area, under no condition */
+function plainApply(entry: Entry, action: EntryAction, item: Item.Implementation | undefined): ActiveEffect.Implementation | undefined {
+  if (entry.if || entry.offer || entry.limit || entry.cost || action.if || action.type !== "effect" || action.mode !== "apply" || !toCreature(action)) return undefined;
+  return effectOf(item, action.what);
+}
+
+/**
+ * The item's effects the area gives a creature as it enters, by a rule with no condition: dnd5e's apply-effect
+ * behaviour applies and removes them when nothing else limits whom (no target condition); the use that placed the
+ * area doesn't apply them as well.
+ */
+export function enteredEffects(activity: Activity): ActiveEffect.Implementation[] {
+  const item = itemOf(activity);
+  const effects = new Set<ActiveEffect.Implementation>();
+  for (const { entry } of areaEntries(activity)) {
+    if (![entry.on].flat().includes(AREA_EVENTS.entry)) continue;
+    for (const action of entry.do) {
+      const effect = plainApply(entry, action, item);
+      if (effect) effects.add(effect);
+    }
+  }
+  return [...effects];
+}
+
+/** An entry that is all dnd5e's: on entry (or leaving) only, each action applying (removing) an effect the area gives on entry */
+function givenByDnd5e(entry: Entry, item: Item.Implementation | undefined, entered: Set<ActiveEffect.Implementation>): boolean {
+  const on = [entry.on].flat();
+  if (on.length !== 1 || !entry.do.length) return false;
+  if (on[0] === AREA_EVENTS.entry) return entry.do.every(action => !!plainApply(entry, action, item));
+  if (on[0] !== AREA_EVENTS.exit || entry.if) return false;
+  return entry.do.every(action => {
+    const effect = action.type === "effect" && action.mode === "remove" && !action.if && toCreature(action) ? effectOf(item, action.what) : undefined;
+    return !!effect && entered.has(effect);
+  });
+}
+
+/** Whether the area needs midi's behaviour for its rules: any that dnd5e's apply-effect behaviour doesn't cover */
+export function areaNeedsRules(activity: Activity, targetCondition: string | undefined): boolean {
+  const found = areaEntries(activity);
+  if (!found.length) return false;
+  if (targetCondition) return true;
+  const entered = new Set(enteredEffects(activity));
+  return found.some(f => !givenByDnd5e(f.entry, itemOf(activity), entered));
+}
+
+/** The activities the area's rules use (their damage types may need choosing once, as the area is made) */
+export function areaUsedActivities(activity: Activity): Activity[] {
+  const used = new Set<Activity>();
+  const walk = (actions: readonly EntryAction[] | undefined) => {
+    for (const action of actions ?? []) {
+      if (action.type === "use") {
+        const target = activityOf(itemOf(activity), action.activity, activity);
+        if (target) used.add(target);
+      }
+      walk(action.then);
+      walk(action.else);
+    }
+  };
+  for (const { entry } of areaEntries(activity)) walk(entry.do);
+  return [...used];
+}
+
+/** The area's event for a creature in it; `turn` ("round.turn") the turn a turn event belongs to */
+export async function raiseAreaEvent(area: AreaBehaviour, token: TokenDocument.Implementation, trigger: string, turn?: string): Promise<void> {
+  const eventId = AREA_EVENTS[trigger as AreaTrigger];
+  const activity = areaActivity(area);
+  const actor = (area.sourceActorUuid ? fromActorUuid(area.sourceActorUuid) : null) ?? (activity as { actor?: Actor.Implementation } | undefined)?.actor;
+  if (!eventId || !activity || !actor || !token.actor) return;
+  const event = { creature: token.actor, creatureToken: token, region: area.region?.uuid, castLevel: area.castLevel ?? 0 };
+  running.set(event, { area, turn });
+  const context: EventContext = { actor, activity, item: itemOf(activity), target: token, event };
+  if (collectEntries(eventId, context).length) await runEvent(eventId, context);
+  // An effect given on entry to those the area's condition lets in goes as they leave, said or not
+  if (trigger === "exit" && area.targetCondition) for (const effect of enteredEffects(activity)) if (effect.uuid) await area._removeEffect(token, effect.uuid);
+}
+
+const areaOf = (run: ActionRun) => run.context.event ? running.get(run.context.event) : undefined;
+
+/** The item a found entry is on */
+function foundItem(f: FoundEntry): Item.Implementation | undefined {
+  const document = f.document as { item?: Item.Implementation };
+  return f.document instanceof Item ? f.document : document.item;
+}
+
+/** `use` at an area's event: the area's use of the activity on the creature. False: not an area's event (the action's usual handler runs) */
+export async function areaUseAction(run: ActionRun): Promise<boolean> {
+  const state = areaOf(run);
+  const token = run.context.target;
+  if (!state || !token) return false;
+  const activity = activityOf(foundItem(run.found), run.action.activity, run.found.home === "activity" ? run.found.document as unknown as Activity : run.context.activity);
+  const uuid = (activity as Named | undefined)?.uuid;
+  if (!uuid) {
+    console.warn(`midi-qol | entry ${run.found.entry.id}: no activity ${String(run.action.activity)}`);
+    return true;
+  }
+  await state.area._useActivity(token, uuid, state.turn);
+  return true;
+}
+
+/** `effect` at an area's event, of one of the item's effects on the creature: applied or removed as the area's. False: the action's usual handler runs */
+export async function areaEffectAction(run: ActionRun): Promise<boolean> {
+  const state = areaOf(run);
+  const token = run.context.target;
+  const { action } = run;
+  if (!state || !token || !toCreature(action) || (action.mode !== "apply" && action.mode !== "remove")) return false;
+  const effect = effectOf(foundItem(run.found), action.what);
+  const uuid = effect?.uuid;
+  if (!effect || !uuid) return false;
+  // dnd5e's apply-effect behaviour gives and takes the effects of entry when nothing else limits whom
+  const activity = areaActivity(state.area);
+  const dnd5es = !state.area.targetCondition && !!activity && enteredEffects(activity).includes(effect);
+  if (dnd5es && ((action.mode === "apply" && run.eventId === AREA_EVENTS.entry && !!plainApply(run.found.entry, action, foundItem(run.found)))
+    || (action.mode === "remove" && run.eventId === AREA_EVENTS.exit))) return true;
+  if (action.mode === "apply") await state.area._applyEffect(token, uuid);
+  else await state.area._removeEffect(token, uuid);
+  return true;
+}
+
+/** An activity's area rules in their first form, as entries (while its area behaviour is on) */
+function regionRuleEntries(activity: Activity): Entry[] {
+  const settings = (activity as { regionBehavior?: { enabled?: boolean, rules?: RegionRule[] } }).regionBehavior;
+  return settings?.enabled ? regionRulesAsEntries(settings.rules) : [];
+}
+
+type RuledActivity = Activity & { regionBehavior?: { enabled?: boolean, rules?: RegionRule[] }, midiEntries?: unknown, update(data: object): Promise<unknown> };
+
+/** How many of the activity's area rules are still in their first form */
+export function regionRuleCount(activity: Activity): number {
+  return regionRulesAsEntries((activity as RuledActivity).regionBehavior?.rules).length;
+}
+
+/** The activity's area rules in their first form written as its own rules (ids `area-<n>`); how many */
+export async function convertRegionRules(activity: Activity): Promise<number> {
+  const ruled = activity as RuledActivity;
+  const converted = regionRulesAsEntries(ruled.regionBehavior?.rules);
+  if (!converted.length) return 0;
+  const stored: unknown = foundry.utils.getProperty(ruled, "_source.midiEntries") ?? ruled.midiEntries;
+  const own = (Array.isArray(stored) ? foundry.utils.deepClone(stored) : []) as { id?: string }[];
+  const taken = new Set(own.map(entry => entry.id));
+  let n = 0;
+  for (const entry of converted) {
+    do { n += 1; } while (taken.has(`area-${n}`));
+    own.push({ ...entry, id: `area-${n}` });
+  }
+  await ruled.update({ midiEntries: own, "regionBehavior.rules": [] });
+  return converted.length;
+}
+
+export { isAreaEvent };
+
+export function registerAreaEvents() {
+  for (const eventId of Object.values(AREA_EVENTS)) registerEvent(eventId);
+  registerActivityEntryReader("midi-qol.regionRules", regionRuleEntries);
+}

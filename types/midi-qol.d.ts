@@ -814,6 +814,7 @@ export declare const midiLoadApi: {
         readonly overtimeConversion: typeof import("./module/lib/entries/overtime.js").overtimeConversion;
         readonly conditionInWords: typeof import("./module/lib/entries/sentences.js").conditionInWords;
         readonly conditionText: typeof import("./module/lib/entries/conditionVocabulary.js").conditionText;
+        readonly convertRegionRules: typeof import("./module/lib/entries/areaEvents.js").convertRegionRules;
         readonly configOptions: typeof import("./module/lib/entries/config.js").configOptions;
         readonly configSettings: import("./module/settings.js").ConfigSettings;
         readonly contributedEventText: typeof import("./module/api/public.js").contributedEventText;
@@ -846,6 +847,8 @@ export declare const midiLoadApi: {
         readonly recipe: typeof import("./module/lib/entries/recipes.js").recipe;
         readonly recipeHint: (r: import("./module/api/public.js").Recipe) => string;
         readonly recipeLabel: (r: import("./module/api/public.js").Recipe) => string;
+        readonly regionRuleCount: typeof import("./module/lib/entries/areaEvents.js").regionRuleCount;
+        readonly regionRulesAsEntries: typeof import("./module/lib/entries/regionRuleEntries.js").regionRulesAsEntries;
         readonly recipesFor: typeof import("./module/lib/entries/recipes.js").recipesFor;
         readonly recognisedTrigger: typeof import("./module/api/public.js").recognisedTrigger;
         readonly register: typeof import("./module/api/services.js").register;

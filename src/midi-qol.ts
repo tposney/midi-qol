@@ -97,6 +97,7 @@ import { registerCastReactions } from "./module/lib/entries/castReactions.js";
 import { registerAreaMoveActions } from "./module/lib/entries/areaMove.js";
 import { registerTriggerEntries } from "./module/lib/entries/triggerEntries.js";
 import { registerServiceEvents } from "./module/lib/entries/serviceEvents.js";
+import { registerAreaEvents } from "./module/lib/entries/areaEvents.js";
 import { registerRedirection } from "./module/lib/entries/redirection.js";
 import { rulesApi } from "./module/lib/entries/rules.js";
 import { registerMidiVocabulary } from "./module/lib/entries/midiVocabulary.js";
@@ -704,6 +705,7 @@ Hooks.once('init', async function () {
   registerTriggerEntries();
   registerActivityActions();
   registerActionFeatures();
+  registerAreaEvents();
   registerServiceEvents();
   registerRedirection();
   watchOverlayAuthoring();

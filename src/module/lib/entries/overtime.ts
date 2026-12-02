@@ -1,4 +1,5 @@
 import { tokenFor, tokenOf } from "../tokenResolver.js";
+import { areaUseAction, isAreaEvent } from "./areaEvents.js";
 import { GameSystemConfig, MODULE_ID, i18n } from "../../../midi-qol.js";
 import { preferredActiveGM } from "../../GMAction.js";
 import { OnUseMacros } from "../../apps/Item.js";
@@ -427,6 +428,8 @@ async function actionSave({ action, found, context, eventId }: ActionRun): Promi
 /** ActivityOverTime: a use of the named activity (the applying item's, or by uuid) */
 async function activityUse(run: ActionRun): Promise<{ success?: boolean } | void> {
   const { action, found, context, eventId } = run;
+  // At an area's event, the area's use of the activity on the creature in it (lib/entries/areaEvents.ts)
+  if (isAreaEvent(eventId) && isActivityRef(action) && await areaUseAction(run)) return;
   // At a use's event, an activity ref is a trigger (Trigger Activity, lib/entries/triggerEntries.ts)
   if (context.workflow && isActivityRef(action) && (isUseEvent(eventId) || eventId === "use.completed")) return useActivityAction(run);
   // Elsewhere an activity ref is that activity used against the subjects (the effect's bearer)

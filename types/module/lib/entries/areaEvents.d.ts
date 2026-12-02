@@ -1,0 +1,46 @@
+import type { Activity } from "../../../globals.js";
+import { type ActionRun } from "./engine.js";
+import { isAreaEvent } from "./regionRuleEntries.js";
+import type { FoundEntry } from "./types.js";
+/** What the area's behaviour gives its rules */
+export interface AreaBehaviour {
+    region?: RegionDocument.Implementation;
+    /** The activity that placed the area; the region's own flag (dnd5e's) when not given */
+    activityUuid?: string;
+    sourceActorUuid: string;
+    targetCondition: string;
+    castLevel?: number;
+    _useActivity(token: TokenDocument.Implementation, activityUuid: string, turn?: string): Promise<void>;
+    _applyEffect(token: TokenDocument.Implementation, effectUuid: string): Promise<void>;
+    _removeEffect(token: TokenDocument.Implementation, effectUuid: string): Promise<void>;
+}
+/** The activity that placed an area: the behaviour's own record, else the region's (dnd5e's flag) */
+export declare function areaActivity(area: Pick<AreaBehaviour, "region" | "activityUuid">): Activity | undefined;
+/** Whether the activity's area acts on the creatures in it (its region behaviour is on): its area rules run only then */
+export declare const areaActs: (activity: Activity) => boolean;
+/** An activity's area rules, whether its area acts or not: its own, those its first form is read as, and its item's */
+export declare function areaRulesOf(activity: Activity): FoundEntry[];
+/** The area rules an activity's area runs: none while its region behaviour is off */
+export declare function areaEntries(activity: Activity): FoundEntry[];
+/**
+ * The item's effects the area gives a creature as it enters, by a rule with no condition: dnd5e's apply-effect
+ * behaviour applies and removes them when nothing else limits whom (no target condition); the use that placed the
+ * area doesn't apply them as well.
+ */
+export declare function enteredEffects(activity: Activity): ActiveEffect.Implementation[];
+/** Whether the area needs midi's behaviour for its rules: any that dnd5e's apply-effect behaviour doesn't cover */
+export declare function areaNeedsRules(activity: Activity, targetCondition: string | undefined): boolean;
+/** The activities the area's rules use (their damage types may need choosing once, as the area is made) */
+export declare function areaUsedActivities(activity: Activity): Activity[];
+/** The area's event for a creature in it; `turn` ("round.turn") the turn a turn event belongs to */
+export declare function raiseAreaEvent(area: AreaBehaviour, token: TokenDocument.Implementation, trigger: string, turn?: string): Promise<void>;
+/** `use` at an area's event: the area's use of the activity on the creature. False: not an area's event (the action's usual handler runs) */
+export declare function areaUseAction(run: ActionRun): Promise<boolean>;
+/** `effect` at an area's event, of one of the item's effects on the creature: applied or removed as the area's. False: the action's usual handler runs */
+export declare function areaEffectAction(run: ActionRun): Promise<boolean>;
+/** How many of the activity's area rules are still in their first form */
+export declare function regionRuleCount(activity: Activity): number;
+/** The activity's area rules in their first form written as its own rules (ids `area-<n>`); how many */
+export declare function convertRegionRules(activity: Activity): Promise<number>;
+export { isAreaEvent };
+export declare function registerAreaEvents(): void;

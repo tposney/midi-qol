@@ -3,27 +3,61 @@
          data-tab="{{ tab.id }}" data-group="{{ tab.group }}">
     <fieldset>
         <legend>{{localize "midi-qol.REGION_BEHAVIOR.header"}}</legend>
-        {{ formField fields.regionBehavior.fields.enabled
-            value=source.regionBehavior.enabled
-            input=@root.inputs.createCheckboxInput }}
         {{ formField fields.regionBehavior.fields.attachToken
             value=source.regionBehavior.attachToken
             options=attachTokenOptions localize=true }}
         {{ formField fields.regionBehavior.fields.templateOrigin
             value=source.regionBehavior.templateOrigin
             options=templateOriginOptions localize=true }}
+        {{ formField fields.regionBehavior.fields.enabled
+            value=source.regionBehavior.enabled
+            input=@root.inputs.createCheckboxInput }}
+        {{#if source.regionBehavior.enabled}}
+        <p class="hint midi-region-rules-hint">{{localize "midi-qol.REGION_BEHAVIOR.rulesHint"}}</p>
+        {{ formField fields.regionBehavior.fields.dispositionFilter
+            value=source.regionBehavior.dispositionFilter options=regionSettings.disposition }}
+        {{ formField fields.regionBehavior.fields.excludeSource
+            value=source.regionBehavior.excludeSource
+            input=@root.inputs.createCheckboxInput }}
+        {{ formField fields.regionBehavior.fields.oncePerTurn
+            value=source.regionBehavior.oncePerTurn
+            input=@root.inputs.createCheckboxInput }}
+        {{ formField fields.regionBehavior.fields.wallRestriction
+            value=source.regionBehavior.wallRestriction options=regionSettings.wallRestriction }}
+        {{ formField fields.regionBehavior.fields.regionVisibility
+            value=source.regionBehavior.regionVisibility options=regionSettings.visibility }}
         <div class="form-group">
-            <label></label>
+            <label>{{localize "midi-qol.SHARED.FIELDS.regionBehavior.moveDistance.label"}}</label>
             <div class="form-fields">
-                <button type="button" class="unbutton control-button"
-                        data-action="openRegionBehaviorEditor"
-                        data-tooltip="midi-qol.REGION_BEHAVIOR.editor.hint"
-                        aria-label="{{localize "midi-qol.REGION_BEHAVIOR.editor.title"}}">
-                    <i class="fas fa-cog"></i>
-                    {{localize "midi-qol.REGION_BEHAVIOR.editor.title"}}
-                </button>
+                {{ formInput fields.regionBehavior.fields.moveDistance value=source.regionBehavior.moveDistance }}
+                {{ formInput fields.regionBehavior.fields.moveDirection value=source.regionBehavior.moveDirection options=regionSettings.moveDirection }}
+                {{ formInput fields.regionBehavior.fields.moveTiming value=source.regionBehavior.moveTiming options=regionSettings.moveTiming }}
             </div>
+            <p class="hint">{{localize "midi-qol.SHARED.FIELDS.regionBehavior.moveDistance.hint"}}</p>
         </div>
+        {{/if}}
+    </fieldset>
+    <fieldset class="midi-region-barrier">
+        <legend>{{localize "midi-qol.REGION_BEHAVIOR.barrier.legend"}}</legend>
+        {{ formField fields.regionBarrier.fields.enabled value=source.regionBarrier.enabled
+            label="midi-qol.REGION_BEHAVIOR.barrier.enabled" hint="midi-qol.REGION_BEHAVIOR.barrier.hint" localize=true
+            input=@root.inputs.createCheckboxInput }}
+        {{#if source.regionBarrier.enabled}}
+        {{ formField fields.regionBarrier.fields.move value=source.regionBarrier.move
+            label="BEHAVIOR.TYPES.midi-qol.regionBarrier.FIELDS.move.label" localize=true
+            input=@root.inputs.createCheckboxInput }}
+        {{ formField fields.regionBarrier.fields.sight value=source.regionBarrier.sight
+            label="BEHAVIOR.TYPES.midi-qol.regionBarrier.FIELDS.sight.label" localize=true options=regionSettings.barrier.sight }}
+        {{ formField fields.regionBarrier.fields.sound value=source.regionBarrier.sound
+            label="BEHAVIOR.TYPES.midi-qol.regionBarrier.FIELDS.sound.label" localize=true options=regionSettings.barrier.sound }}
+        {{ formField fields.regionBarrier.fields.trace value=source.regionBarrier.trace
+            label="BEHAVIOR.TYPES.midi-qol.regionBarrier.FIELDS.trace.label" localize=true options=regionSettings.barrier.trace }}
+        {{ formField fields.regionBarrier.fields.uses value=source.regionBarrier.uses
+            label="BEHAVIOR.TYPES.midi-qol.regionBarrier.FIELDS.uses.label" hint="BEHAVIOR.TYPES.midi-qol.regionBarrier.FIELDS.uses.hint" localize=true
+            options=regionSettings.barrier.uses }}
+        {{ formField fields.regionBarrier.fields.usesDirection value=source.regionBarrier.usesDirection
+            label="BEHAVIOR.TYPES.midi-qol.regionBarrier.FIELDS.usesDirection.label" localize=true options=regionSettings.barrier.usesDirection }}
+        {{/if}}
     </fieldset>
 </section>
 {{/if}}

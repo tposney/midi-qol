@@ -1,4 +1,5 @@
 import { tokenFor, tokenOf } from "../lib/tokenResolver.js";
+import { areaNeedsRules, areaUsedActivities, enteredEffects } from "../lib/entries/areaEvents.js";
 import { MidiActivity } from "./midiActivity.js";
 import { tokenSourceCenter } from "../utils.js";
 import { Activity, EmanationShapeData } from "../../globals.js";
@@ -127,12 +128,10 @@ export async function placeEmanationTemplate(activity: MidiActivity, workflow: W
  * The damage type a region's uses roll a part with several types as (dnd5e's Spirit Guardians: necrotic or radiant):
  * the cast's own choice of one, else the caster's answer, asked once as the region is made. None: the uses ask.
  */
-async function regionDamageType(activity: MidiActivity, rules: { action: string, targetUuid: string }[], workflow: Workflow | undefined): Promise<string | undefined> {
+async function regionDamageType(activity: MidiActivity, used: readonly object[], workflow: Workflow | undefined): Promise<string | undefined> {
   const types = new Set<string>();
-  for (const rule of rules) {
-    if (rule.action !== "useActivity") continue;
-    const used = fromUuidSync(rule.targetUuid, { strict: false }) as { damage?: { parts?: { types?: Set<string> }[] } } | null;
-    for (const part of used?.damage?.parts ?? []) if ((part.types?.size ?? 0) > 1) for (const type of part.types!) types.add(type);
+  for (const usedActivity of used as { damage?: { parts?: { types?: Set<string> }[] } }[]) {
+    for (const part of usedActivity.damage?.parts ?? []) if ((part.types?.size ?? 0) > 1) for (const type of part.types!) types.add(type);
   }
   if (!types.size) return undefined;
   const given = workflow?.workflowOptions?.damageTypeChoice ?? Object.values(workflow?.choices ?? {}).find(v => typeof v === "string" && types.has(v));
@@ -223,60 +222,44 @@ export async function attachRegionActivityBehavior(activity: MidiActivity, regio
   const chosenUuids = targetCondition ? (workflow?.preSelectedTargets?.documents ?? []).map(document => document.uuid).filter((uuid): uuid is string => !!uuid) : [];
   const conditionSystem = targetCondition ? { targetCondition, chosenUuids } : {};
   if (rbConfig?.enabled) {
-    const resolvedRules: Array<{trigger: string, action: string, targetUuid: string}> = [];
-    const effectUuids: string[] = [];
-    const entryEffectIds = new Set((rbConfig.rules ?? []).filter(rule => rule.action === "applyEffect" && rule.trigger === "entry").map(rule => rule.targetId));
-    for (const rule of rbConfig.rules ?? []) {
-      if (rule.action === "useActivity") {
-        // @ts-expect-error no dnd5e types for activities
-        const act = activity.item?.system.activities?.find(
-          // Its identifier (what the region editor stores), midi's identifier, or its id: dnd5e 6 gives every activity an
-          // identifier, so an id compared only when there is none would never match
-          (a: any) => [a.identifier, a.midiProperties?.identifier, a.id].includes(rule.targetId)
-        );
-        if (act) resolvedRules.push({ trigger: rule.trigger, action: rule.action, targetUuid: act.uuid });
-      } else if (rule.action === "applyEffect" || rule.action === "removeEffect") {
-        const effect = activity.item?.effects.get(rule.targetId);
-        if (!effect) continue;
-        // Applied on entry (and removed on exit, implied) is dnd5e's behaviour, unless a target condition limits who; at any
-        // other event the rule is midi's own
-        if (rule.action === "applyEffect" && rule.trigger === "entry" && !targetCondition) effectUuids.push(effect.uuid);
-        else if (rule.action === "applyEffect" && rule.trigger === "entry") {
-          resolvedRules.push({ trigger: "entry", action: "applyEffect", targetUuid: effect.uuid });
-          if (!(rbConfig.rules ?? []).some(other => other.action === "removeEffect" && other.trigger === "exit" && other.targetId === rule.targetId))
-            resolvedRules.push({ trigger: "exit", action: "removeEffect", targetUuid: effect.uuid });
-        }
-        else if (!(rule.action === "removeEffect" && rule.trigger === "exit" && entryEffectIds.has(rule.targetId) && !targetCondition))
-          resolvedRules.push({ trigger: rule.trigger, action: rule.action, targetUuid: effect.uuid });
-      }
+    // What the area does is the activity's rules at the area's events (lib/entries/areaEvents.ts)
+    const settings = rbConfig;
+    const dispositionFilter = settings?.dispositionFilter ?? -1;
+    const excludeSource = settings?.excludeSource ?? true;
+    // An effect given on entry under no condition is dnd5e's behaviour's (applied on entry, removed on exit), unless a
+    // target condition limits whom: then it is midi's, as the rules for any other event are
+    if (!targetCondition) effectBehavior(enteredEffects(activity).map(effect => effect.uuid).filter((uuid): uuid is string => !!uuid), dispositionFilter, excludeSource);
+
+    if (areaNeedsRules(activity, targetCondition)) {
+      // A used activity's damage part with several types: the caster chooses once, now, for every use the region runs
+      const used = areaUsedActivities(activity);
+      const damageType = used.length ? await regionDamageType(activity, used, workflow) : undefined;
+      behaviors.push({
+        type: `${MODULE_ID}.regionActivity` as const,
+        name: `${activity.item?.name ?? "Activity"} Region Activity`,
+        system: {
+          sourceItemUuid: activity.item?.uuid ?? "",
+          sourceActorUuid: activity.actor?.uuid ?? "",
+          rules: [],
+          engine: true,
+          activityUuid: activity.uuid ?? "",
+          dispositionFilter,
+          castLevel: castLevel ?? workflow?.spellLevel ?? 0,
+          ...(damageType ? { damageType } : {}),
+          excludeSource,
+          oncePerTurn: settings?.oncePerTurn ?? true,
+          activationEntry: !castAffectsTargets,
+          wallRestriction: settings?.wallRestriction ?? "none",
+          moveDistance: settings?.moveDistance ?? 0,
+          moveDirection: settings?.moveDirection ?? "away",
+          moveTiming: settings?.moveTiming ?? "start",
+          ...conditionSystem,
+        },
+      });
     }
-    effectBehavior(effectUuids, rbConfig.dispositionFilter ?? -1, rbConfig.excludeSource ?? true);
 
-    // A used activity's damage part with several types: the caster chooses once, now, for every use the region runs
-    const damageType = resolvedRules.some(r => r.action === "useActivity") ? await regionDamageType(activity, resolvedRules, workflow) : undefined;
-    if (resolvedRules.length) behaviors.push({
-      type: `${MODULE_ID}.regionActivity` as const,
-      name: `${activity.item?.name ?? "Activity"} Region Activity`,
-      system: {
-        sourceItemUuid: activity.item?.uuid ?? "",
-        sourceActorUuid: activity.actor?.uuid ?? "",
-        rules: resolvedRules,
-        dispositionFilter: rbConfig.dispositionFilter ?? -1,
-        castLevel: castLevel ?? workflow?.spellLevel ?? 0,
-        ...(damageType ? { damageType } : {}),
-        excludeSource: rbConfig.excludeSource ?? true,
-        oncePerTurn: rbConfig.oncePerTurn ?? true,
-        activationEntry: !castAffectsTargets,
-        wallRestriction: rbConfig.wallRestriction ?? "none",
-        moveDistance: rbConfig.moveDistance ?? 0,
-        moveDirection: rbConfig.moveDirection ?? "away",
-        moveTiming: rbConfig.moveTiming ?? "start",
-        ...conditionSystem,
-      },
-    });
-
-    if (rbConfig.wallRestriction && rbConfig.wallRestriction !== "none") {
-      regionUpdate = { restriction: { enabled: true, type: rbConfig.wallRestriction, priority: 0 } };
+    if (settings?.wallRestriction && settings.wallRestriction !== "none") {
+      regionUpdate = { restriction: { enabled: true, type: settings.wallRestriction, priority: 0 } };
     }
   } else if (overTimeActivity) {
     // Derived from the overtime activity

@@ -6,17 +6,18 @@ import { preferredActiveGM, unTimedExecuteAsGM } from "../GMAction.js";
 import { V14RegionDocument, Activity } from "../../globals.js";
 import { lineOfEffectClear, withinAreaReach } from "../activities/activityHelpers.js";
 import { meetsTargetCondition } from "../lib/targetFilter.js";
+import { raiseAreaEvent } from "../lib/entries/areaEvents.js";
 
 const { ArrayField, BooleanField, NumberField, SchemaField, StringField } = foundry.data.fields;
 
 /**
- * `midi-qol.regionActivity`: runs activities for tokens entering/exiting a region or on their turns. Effects applied
- * while inside are dnd5e's `applyActiveEffect` behaviour, created alongside (see `_attachRegionActivityBehavior`).
+ * `midi-qol.regionActivity`: what an area does to the tokens entering or leaving it, or on their turns in it. Once its
+ * filters pass (who it affects, reach, line of effect) it raises the area's event for the rules of the activity that
+ * placed it (`engine`; lib/entries/areaEvents.ts), then runs its own `rules`: the uses midi itself gives an area (an
+ * over-time activity's, a barrier's side), each { trigger, action: "useActivity", targetUuid }. Effects applied while
+ * inside are dnd5e's `applyActiveEffect` behaviour, created alongside (see `attachRegionActivityBehavior`).
  *
- * Each rule is { trigger, action, targetUuid }:
- * - trigger: "entry" | "exit" | "turnStart" | "turnEnd"
- * - action: "useActivity"
- * - targetUuid: the activity's UUID
+ * A region placed before areas had rules has neither `engine` nor anything but `rules`, effects among them.
  */
 // @ts-expect-error fvtt-types RegionBehaviorType generic constraints
 export class MidiRegionActivityBehaviorType extends foundry.data.regionBehaviors.RegionBehaviorType {
@@ -46,6 +47,10 @@ export class MidiRegionActivityBehaviorType extends foundry.data.regionBehaviors
       }), {
         label: `BEHAVIOR.TYPES.${MODULE_ID}.regionActivity.FIELDS.rules.label`,
       }),
+      // Raises the area's events for the placing activity's rules
+      engine: new BooleanField({ initial: false }),
+      // The activity that placed the area (its rules are the area's)
+      activityUuid: new StringField({ initial: "", blank: true }),
       dispositionFilter: new NumberField({
         initial: -1,
         choices: { [-1]: "Enemies", [0]: "All", [1]: "Allies" },
@@ -172,23 +177,21 @@ export class MidiRegionActivityBehaviorType extends foundry.data.regionBehaviors
   async _executeRulesForTrigger(token: TokenDocument.Implementation, trigger: string, turn?: string): Promise<void> {
     const self = this as any;
     const rules = self.rules as Array<{trigger: string, action: string, targetUuid: string}>;
-    const oncePerTurn = self.oncePerTurn as boolean;
     const actor = token.actor;
     if (!actor) return;
 
+    if (self.engine) {
+      try { await raiseAreaEvent(this, token, trigger, turn); }
+      catch (err) { console.error(`MidiRegionActivity._executeRulesForTrigger | error running the area's rules:`, trigger, err); }
+    }
     for (const rule of rules) {
       if (rule.trigger !== trigger) continue;
       try {
         switch (rule.action) {
           case "useActivity":
-            if (oncePerTurn && this._hasTriggeredThisTurn(token, rule.targetUuid, turn)) {
-              continue;
-            }
-            // Marked first: the activity's workflow can outlast the turn (a save), and its end must not trigger it again.
-            if (oncePerTurn) await this._markTriggeredThisTurn(token, rule.targetUuid, turn);
-            await this._triggerActivity(token, rule.targetUuid);
+            await this._useActivity(token, rule.targetUuid, turn);
             break;
-          // On entry, effects are dnd5e's apply-effect behaviour; these are the rules for other events (a turn's start or end)
+          // A region placed before areas had rules: its effects at other events than entry
           case "applyEffect":
             await this._applyEffect(token, rule.targetUuid);
             break;
@@ -202,6 +205,18 @@ export class MidiRegionActivityBehaviorType extends foundry.data.regionBehaviors
     }
   }
 
+  /** The area's use of an activity on a token: once a turn when the area says so */
+  async _useActivity(token: TokenDocument.Implementation, activityUuid: string, turn?: string): Promise<void> {
+    const oncePerTurn = (this as unknown as { oncePerTurn: boolean }).oncePerTurn;
+    if (oncePerTurn && this._hasTriggeredThisTurn(token, activityUuid, turn)) return;
+    // Marked first: the activity's workflow can outlast the turn (a save), and its end must not trigger it again.
+    if (oncePerTurn) await this._markTriggeredThisTurn(token, activityUuid, turn);
+    await this._triggerActivity(token, activityUuid);
+  }
+
+  declare region?: RegionDocument.Implementation;
+  declare activityUuid: string;
+  declare castLevel: number;
   declare sourceActorUuid: string;
   declare activationEntry: boolean;
   declare moveDistance: number;

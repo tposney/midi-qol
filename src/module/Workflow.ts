@@ -51,6 +51,7 @@ import { reveals } from "./services/revealPolicy/service.js";
 import { raiseDamaged, raiseUseEvents } from "./lib/entries/useEvents.js";
 import { entryCoverFor } from "./lib/entries/serviceEvents.js";
 import { applyRetarget, takeRetarget } from "./lib/entries/redirection.js";
+import { enteredEffects } from "./lib/entries/areaEvents.js";
 import { raiseStepCues, stepPresentationWait } from "./lib/cues.js";
 import { addUseAdapter, runUsePass, runUsePoint, USE_ORDER } from "./steps/usePoints.js";
 import { stopPresentations } from "./services/presenters/service.js";
@@ -3570,9 +3571,8 @@ export class Workflow {
     let ceEffect = getCEEffectByName(this.activity.name);
     if (!ceEffect) ceEffect = getCEEffectByName(this.activity.item.name);
     // An effect the use's region applies on entry reaches the creatures in the area through the region, not from the use as well
-    const regionBehavior = this.activity.regionBehavior as { enabled?: boolean, rules?: { trigger: string, action: string, targetId: string }[] } | undefined;
-    const regionRules = this.templateUuids.some(uuid => uuid.includes(".Region.")) && regionBehavior?.enabled ? regionBehavior.rules ?? [] : [];
-    const regionEffectIds = new Set<string>(regionRules.filter(rule => rule.action === "applyEffect" && rule.trigger === "entry").map(rule => rule.targetId));
+    const regionEffectIds = new Set<string>(this.templateUuids.some(uuid => uuid.includes(".Region."))
+      ? enteredEffects(this.activity).map(effect => effect.id).filter((id): id is string => !!id) : []);
     const chosenEffect = chosenEffectId(this);
     // An activity's effects from their profiles, split by onSave (applicableEffects drops onSave). A profile may name a
     // standalone effect by uuid (a compendium effect), which only resolves asynchronously.
