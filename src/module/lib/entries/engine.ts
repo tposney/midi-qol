@@ -15,7 +15,7 @@ import { isEntry, isEntryAction } from "./types.js";
 import { modelFields } from "./modelFields.js";
 import { loadedVocabularies, registerVocabulary } from "./vocabulary.js";
 import { editorSections, registerEditorSection, unregisterEditorSection } from "./editorSections.js";
-import { entriesOfDocument, registerEntryHome } from "./homes.js";
+import { entriesOfDocument, registerEntryHome, restrictEntryEditing } from "./homes.js";
 import { engineWho } from "./names.js";
 import { documentRulesInWords } from "./rulesSummary.js";
 import { registerTriggers, triggersFor } from "./triggerTypes.js";
@@ -1193,6 +1193,8 @@ export const entriesApi = {
   registerEvent, registerAction,
   /** A module's documents that hold entries (an object's record): read and saved there by the entry editor */
   registerHome: registerEntryHome,
+  /** Keep some documents' rules to the GM (a carried container's): homes.ts */
+  restrictEditing: restrictEntryEditing,
   /** Adds events to the triggers the editor offers for a type: actor, actor.<type>, object, object.<type> */
   registerTriggers,
   /** The triggers offered for a type */

@@ -3,7 +3,7 @@ import type { Activity } from "../../../globals.js";
 import type { Entry, EntryAction, EntryHome, EntryWho, FoundEntry } from "./types.js";
 import { loadedVocabularies, registerVocabulary } from "./vocabulary.js";
 import { editorSections, registerEditorSection, unregisterEditorSection } from "./editorSections.js";
-import { registerEntryHome } from "./homes.js";
+import { registerEntryHome, restrictEntryEditing } from "./homes.js";
 import { registerTriggers, triggersFor } from "./triggerTypes.js";
 import { editToggles, listToggles, setToggle } from "./offers.js";
 export interface EventContext {
@@ -277,6 +277,8 @@ export declare const entriesApi: {
     registerAction: typeof registerAction;
     /** A module's documents that hold entries (an object's record): read and saved there by the entry editor */
     registerHome: typeof registerEntryHome;
+    /** Keep some documents' rules to the GM (a carried container's): homes.ts */
+    restrictEditing: typeof restrictEntryEditing;
     /** Adds events to the triggers the editor offers for a type: actor, actor.<type>, object, object.<type> */
     registerTriggers: typeof registerTriggers;
     /** The triggers offered for a type */

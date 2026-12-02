@@ -10,7 +10,13 @@ export interface EntryDocument {
     delete?(): Promise<unknown>;
     getFlag?(scope: string, key: string): unknown;
 }
-/** Whether the user may edit a document's entries: GMs; its owners when the world allows players */
+/**
+ * Documents whose rules only a GM edits, whatever the world lets players do (a carried container, whose lock a player
+ * must not read or change): the guard answers false for them. Returns the function taking it off.
+ *   MidiQOL.entries.restrictEditing("my-module.containers", doc => doc instanceof Item && doc.type === "container" ? false : undefined);
+ */
+export declare function restrictEntryEditing(id: string, guard: (document: object) => boolean | undefined): () => void;
+/** Whether the user may edit a document's entries: GMs; its owners when the world allows players and no module keeps it to the GM */
 export declare function canEditEntries(document: {
     isOwner?: boolean;
 } | null | undefined): boolean;
