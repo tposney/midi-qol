@@ -14,8 +14,9 @@ describe("midi's event vocabulary", () => {
     expect(steps.filter(([id]) => !lang[`midi-qol.Event.${id}.step`]).map(([id]) => id)).toEqual([]);
   });
   it("a sentence about a subject names it", () => {
+    // An area's events are about one thing only, the area of the activity whose rule it is ("its area")
     const bare = Object.keys(MIDI_EVENTS).filter(id => MIDI_EVENTS[id].group && MIDI_EVENTS[id].group !== "time" && MIDI_EVENTS[id].group !== "other"
-      && !lang[`midi-qol.Event.${id}.sentence`]?.includes("{s}"));
+      && !id.startsWith("area.") && !lang[`midi-qol.Event.${id}.sentence`]?.includes("{s}"));
     expect(bare).toEqual([]);
   });
   it("the creatures a sentence names have a sentence form", () => {

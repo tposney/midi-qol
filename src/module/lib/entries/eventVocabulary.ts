@@ -14,7 +14,7 @@ const does: EventWording = { group: "does" };
 const time: EventWording = { group: "time" };
 const effectTime: EventWording = { group: "time", only: "effect" };
 /** An area's events: for the rules of the activity that placed it */
-const area: EventWording = { group: "happens", about: "use", only: "activity" };
+const area: EventWording = { group: "happens", only: "activity" };
 
 export const MIDI_EVENTS: Readonly<Record<string, EventWording>> = {
   "use.configure": use, "use.targeted": use, "use.attack": use, "use.hit": use, "use.missed": use, "use.damageRoll": use,
