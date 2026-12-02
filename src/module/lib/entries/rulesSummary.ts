@@ -3,11 +3,11 @@ import type { Activity } from "../../../globals.js";
 import { allItemEntries, applyingActivity, entriesOf } from "./engine.js";
 import { entrySentence } from "./sentences.js";
 import type { Entry, EntryHome } from "./types.js";
-import { entriesOfDocument, entryHomeOf } from "../../apps/entryEditorState.js";
+import { entriesOfDocument, entryHomeOf } from "./homes.js";
 
 /* A document's entries in words, for the sheets that have no place for them (the system's item, activity and effect sheets) */
 
-export interface RulesGroup { label: string, effect: boolean, rules: { lines: { indent: number, text: string }[], options: string }[] }
+export interface RulesGroup { label: string, /** What holds these rules (the item, an activity, an effect) */ uuid: string, effect: boolean, rules: { lines: { indent: number, text: string }[], options: string }[] }
 type Holder = { uuid?: string, name?: string | null };
 type Held = { entry: Entry, home: EntryHome, document: Holder };
 
@@ -34,7 +34,7 @@ export function rulesInWords(document: Item.Implementation | ActiveEffect.Implem
     // An enchantment another item put here says whose it is
     const from = h.document instanceof ActiveEffect ? applyingActivity(h.document)?.item : undefined;
     const name = from && from !== item ? `${h.document.name} (${from.name})` : h.document.name ?? "";
-    if (!groups.has(key)) groups.set(key, { label: h.document.uuid === item?.uuid ? "" : name, effect: h.document instanceof ActiveEffect, rules: [] });
+    if (!groups.has(key)) groups.set(key, { uuid: key, label: h.document.uuid === item?.uuid ? "" : name, effect: h.document instanceof ActiveEffect, rules: [] });
     const sentence = entrySentence(h.entry, { home: h.home, activities });
     groups.get(key)!.rules.push({ lines: sentence.lines.map(line => ({ indent: line.indent, text: line.parts.map(p => p.text).join(" ").replace(/\s+/g, " ").trim() })), options: sentence.options });
   }

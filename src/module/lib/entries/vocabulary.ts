@@ -7,8 +7,6 @@ import type { RecognisedTrigger, VerbTerm } from "./editorServices.js";
 import { describeActions, describeEvents, type ActionSentence, type ActionWords, type EventWording } from "./engine.js";
 import { registerRecipe, type Recipe } from "./recipes.js";
 import { storedWhoName } from "./names.js";
-import { migrateAction } from "./legacyFormat.js";
-import { isEntryAction } from "./types.js";
 import type { TriggerGroup } from "./sentences.js";
 import type { Entry, EntryAction, EntryHome } from "./types.js";
 
@@ -180,8 +178,7 @@ export function loadVocabulary(source: string, vocabulary: unknown, label = sour
   for (const verb of Array.isArray(document.verbs) ? document.verbs : []) {
     const id = String(verb?.id ?? "");
     if (!id || typeof verb.label !== "string" || !Array.isArray(verb.do) || !verb.do.length) { record.problems.push(`verb "${id}": needs an id, its words (label) and its actions (do)`); continue; }
-    // Verbs written before actions were flat
-    named.push({ ...verb, do: verb.do.map((action: unknown) => migrateAction(action)).filter(isEntryAction) });
+    named.push(verb);
     record.verbs.push(id);
   }
   verbs.set(source, named);

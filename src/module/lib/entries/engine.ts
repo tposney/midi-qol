@@ -15,9 +15,8 @@ import { isEntry, isEntryAction } from "./types.js";
 import { modelFields } from "./modelFields.js";
 import { loadedVocabularies, registerVocabulary } from "./vocabulary.js";
 import { editorSections, registerEditorSection, unregisterEditorSection } from "./editorSections.js";
-import { entriesOfDocument, registerEntryHome } from "../../apps/entryEditorState.js";
+import { entriesOfDocument, registerEntryHome } from "./homes.js";
 import { engineWho } from "./names.js";
-import { migrateAction, migrateEntry } from "./legacyFormat.js";
 import { documentRulesInWords } from "./rulesSummary.js";
 import { registerTriggers, triggersFor } from "./triggerTypes.js";
 import { addEconomy, entryConditionExtras } from "./conditionData.js";
@@ -131,7 +130,11 @@ export type ActionSentence = (action: Record<string, unknown>, words: ActionWord
 
 /** An action's data model: its own fields, which the entries form draws (lib/entries/actionModels.ts for midi's) */
 export type ActionModel = typeof foundry.abstract.DataModel<foundry.data.fields.DataSchema, null>;
-type ActionMeta = { label?: string, sentence?: ActionSentence, model?: ActionModel, initial?: Record<string, unknown> };
+type ActionMeta = { label?: string, sentence?: ActionSentence, model?: ActionModel, initial?: Record<string, unknown>,
+  /** Which of its sentence templates says it (sentenceTemplates.ts): "kind", "level?,maxLevel?"... */
+  variants?: string,
+  /** The lang keys its sentence templates are under, when not midi's own (a module's: "my-module.Template.myAction") */
+  templates?: string };
 const actions = new Registry<ActionHandler, ActionMeta>();
 const CONTROL_KEYS = new Set(["if", "then", "else"]);
 
@@ -176,11 +179,12 @@ export function eventRecord(id: string): EventRecord {
 
 /**
  * An action: its handler, and optionally its data model (`model`, the entries form's fields; `initial`, a new action's
- * values), its words (`sentence`) and its label. Its stored form is `{ type: key, ...its fields }`.
+ * values), its words (a `sentence` function, or sentence templates in its lang file: `templates` their keys, `variants`
+ * which of them says it; sentenceTemplates.ts) and its label. Its stored form is `{ type: key, ...its fields }`.
  */
-export function registerAction(key: string, handler: ActionHandler, options: { priority?: number, label?: string, sentence?: ActionSentence, model?: ActionModel, initial?: Record<string, unknown> } = {}): () => void {
+export function registerAction(key: string, handler: ActionHandler, options: { priority?: number, label?: string, sentence?: ActionSentence, model?: ActionModel, initial?: Record<string, unknown>, variants?: string, templates?: string } = {}): () => void {
   actions.set(key, handler, { priority: options.priority }, { label: options.label, sentence: options.sentence ?? actionSentences.get(key),
-    model: options.model, initial: options.initial });
+    model: options.model, initial: options.initial, variants: options.variants, templates: options.templates });
   return () => { actions.delete(key); };
 }
 
@@ -194,17 +198,18 @@ export function actionSentence(key: string): ActionSentence | undefined {
 }
 
 /** A model for an action already registered (midi's own: actionModels.ts) */
-export function setActionModel(key: string, model: ActionModel, initial?: Record<string, unknown>): void {
+export function setActionModel(key: string, model: ActionModel, initial?: Record<string, unknown>, variants?: string): void {
   const entry = actions.get(key);
   if (!entry) return;
   entry.meta.model = model;
   if (initial) entry.meta.initial = initial;
+  if (variants) entry.meta.variants = variants;
 }
 
 /** An action's model and a new action's values (its type set) */
-export function actionModel(key: string): { model?: ActionModel, initial: Record<string, unknown> } {
+export function actionModel(key: string): { model?: ActionModel, initial: Record<string, unknown>, variants?: string, templates?: string } {
   const meta = actions.get(key)?.meta;
-  return { model: meta?.model, initial: { type: key, ...foundry.utils.deepClone(meta?.initial ?? {}) } };
+  return { model: meta?.model, initial: { type: key, ...foundry.utils.deepClone(meta?.initial ?? {}) }, variants: meta?.variants, templates: meta?.templates };
 }
 
 /** An action's name: its lang key `midi-qol.Entries.Action.<key>`, else the label it was registered with, else its key */
@@ -256,9 +261,7 @@ function actionKey(action: EntryAction): string | undefined {
 /* Homes */
 
 export function entriesOf(source: unknown): Entry[] {
-  if (!Array.isArray(source)) return [];
-  const keys = registeredActionKeys();
-  return source.map(entry => migrateEntry(entry, keys)).filter(isEntry);
+  return Array.isArray(source) ? source.filter(isEntry) : [];
 }
 
 const defaultWho = (home: EntryHome): EntryWho => home === "effect" ? { is: "bearer" } : { is: "this" };
@@ -877,8 +880,7 @@ export function entryChecks(): readonly EntryCheck[] { return checks; }
 
 /** Run a list of actions for an entry (a table row's, an action's then/else): the keys that ran are added to `ran` */
 export async function runActions(list: readonly EntryAction[], run: Omit<ActionRun, "action">, ran: string[]): Promise<void> {
-  // Table rows and drawn results are stored apart from entries
-  for (const action of list.map(a => migrateAction(a, registeredActionKeys())).filter(isEntryAction)) {
+  for (const action of list.filter(isEntryAction)) {
     // An entry at several events: an action with `on` runs at that one only
     if (typeof action.on === "string" && action.on !== run.eventId) continue;
     // At a use's event (no one target), an action for the targets with a condition is run for each target its

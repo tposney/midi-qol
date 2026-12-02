@@ -25,7 +25,7 @@ export declare class ObjectSettings extends ApplicationV2 {
         };
     };
     /** The document's window, opened (or brought up) */
-    static open(document: Settable): ObjectSettings;
+    static open(document: Settable, tab?: string): ObjectSettings;
     readonly document: Settable;
     /** The parts whose fields save to another document: their fieldset, that document */
     partDocuments: Map<HTMLElement, Settable>;

@@ -19,6 +19,12 @@ interface ConditionEditorOptions {
  * A completion tree of the condition sandbox (createConditionData() and asyncMySafeEval()), assuming a workflow, as
  * all advantage/disadvantage/grants flags have. Reuses the macro-autocomplete tree's entries where it has them.
  */
+/** dnd5e's creature types, as conditions read them (lower case ids) */
+const creatureTypeList = () => Object.keys(CONFIG.DND5E?.creatureTypes ?? {}).join(", ");
+/** What `kinds` holds: the values isA tests for */
+const kindsInfo = (who: string) => `Everything ${who} is, lower case: its type (${creatureTypeList()}), each subtype and its species' name and identifier (elf, high-elf). kinds.has("undead"), or isA("undead")`;
+const isAInfo = () => `Whether a creature is any of these (one of its kinds: ${creatureTypeList()}, a subtype, a species): isA("elf", "fiend") for the condition's creature (the target), isA(source, "undead") for a named one`;
+
 function buildConditionCompletions(api: any): Record<string, any> {
   const completions: Record<string, any> = {};
   const tree = api.tree;
@@ -53,6 +59,7 @@ function buildConditionCompletions(api: any): Record<string, any> {
     children: {
       raceOrType: { type: "property", detail: "string", info: "Race (PCs) or creature type (NPCs)" },
       typeOrRace: { type: "property", detail: "string", info: "Creature type (NPCs) or race (PCs)" },
+      kinds: { type: "property", detail: "Set<string>", info: kindsInfo("it") },
       isCombatTurn: { type: "property", detail: "boolean", info: "Whether it's this actor's combat turn" },
     }
   };
@@ -74,6 +81,7 @@ function buildConditionCompletions(api: any): Record<string, any> {
         : { type: "property", detail: "object", info: "Target actor's system data (getter)" },
       raceOrType: { type: "property", detail: "string", info: "Target's race or creature type" },
       typeOrRace: { type: "property", detail: "string", info: "Target's creature type or race" },
+      kinds: { type: "property", detail: "Set<string>", info: kindsInfo("the target") },
       items: { type: "property", detail: "array", info: "Target's item roll data" },
       equippedItems: { type: "property", detail: "array", info: "Target's equipped item roll data" },
       saved: { type: "property", detail: "boolean", info: "Whether target passed the save" },
@@ -94,6 +102,7 @@ function buildConditionCompletions(api: any): Record<string, any> {
   completions.targetActorId = { type: "property", detail: "string", info: "Target actor ID" };
   completions.raceOrType = { type: "property", detail: "string", info: "Target's race or creature type" };
   completions.typeOrRace = { type: "property", detail: "string", info: "Target's creature type or race" };
+  completions.kinds = { type: "property", detail: "Set<string>", info: kindsInfo("the target") };
 
   completions.canSense = { type: "property", detail: "boolean", info: "Whether actor can sense the target" };
   completions.canSee = { type: "property", detail: "boolean", info: "Whether actor can see the target" };
@@ -188,6 +197,7 @@ function buildConditionCompletions(api: any): Record<string, any> {
   completions.combat = cloneWithExtras(tree.game?.children?.combat ?? tree.combat,
     { detail: "Combat", info: "Active combat encounter (game.combat)" }
   );
+  completions.isA = { type: "function", detail: "(creature?, ...types) => boolean", info: isAInfo() };
   completions.evalRaceOrType = {
     type: "function",
     detail: "(actor) => string",

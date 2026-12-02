@@ -48,4 +48,11 @@ export interface ModelFieldClasses {
 }
 /** The field classes (made once, after Foundry has loaded) */
 export declare function modelFields(): ModelFieldClasses;
+type DataField = foundry.data.fields.DataField.Any;
+/** A list field whose elements are records: their schema */
+export declare function recordList(field: DataField): foundry.data.fields.SchemaField.Any | undefined;
+/** The field to draw for a stored value: the field, or the one it is drawn as for a value of another shape */
+export declare const shaped: (field: DataField, value: unknown) => DataField;
+/** Whether a stored value is one the field's input can show */
+export declare function fits(field: DataField, value: unknown): boolean;
 export {};

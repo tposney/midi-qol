@@ -1,4 +1,4 @@
-import { entryHomeOf } from "../../apps/entryEditorState.js";
+import { entryHomeOf } from "./homes.js";
 
 /*
  * Which triggers the entry editor offers, by what the rule is on. A type is namespaced: `actor.<actor type>`

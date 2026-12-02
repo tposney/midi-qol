@@ -4969,6 +4969,8 @@ function buildEvalSandbox(sandbox: AnyMutableObject, asyncEval: boolean): AnyMut
     nonWorkflowTargetedToken: game.user?.targets.first()?.document.uuid,
     combat: game.combat,
     evalRaceOrType: raceOrType,
+    // The condition's own creature (the target: its kinds) unless one is named first: isA("elf", "fiend"), isA(source, "undead")
+    isA: (...args: unknown[]) => isA(typeof args[0] === "string" || Array.isArray(args[0]) ? sandbox : args.shift(), ...args),
     evalTypeOrRace: typeOrRace,
     evalTypeOrRaceEval: typeOrRace, // legacy alias - sync eval historically only exposed this name
     sizeNumeric,
@@ -5048,6 +5050,16 @@ export async function evalActivationCondition(workflow: Workflow | undefined, co
   return returnValue;
 }
 
+/**
+ * Whether a creature is any of `types`, whatever their case: one of its kinds (its type, a subtype, its species). The
+ * creature: a condition's creature (target, source, actor...: its `kinds`), or a token or actor.
+ */
+export function isA(creature: unknown, ...types: unknown[]): boolean {
+  const held: unknown = creature && typeof creature === "object" && "kinds" in creature ? creature.kinds : undefined;
+  const kinds = held instanceof Set ? held : creature instanceof Actor || creature instanceof TokenDocument || creature instanceof foundry.canvas.placeables.Token ? creatureKinds(creature) : new Set<string>();
+  return types.flat().some(type => typeof type === "string" && kinds.has(type.trim().toLocaleLowerCase()));
+}
+
 export function typeOrRace(entity: TokenOrDocument | Actor | string): string {
   const actor = getActor(entity);
   const systemData = actor?.system;
@@ -5087,6 +5099,24 @@ export function raceOrType(entity: TokenOrDocument | Actor | string): string {
   if (systemData.details.race) return (systemData.details?.race?.name ?? systemData.details?.race)?.toLocaleLowerCase() ?? "";
   // @ts-expect-error no dnd5e-types
   return systemData.details.type?.value?.toLocaleLowerCase() ?? "";
+}
+
+/**
+ * Everything a creature is, lower case: its type, each subtype ("human, shapechanger"), a custom type, and its
+ * species' name and identifier (a condition's `kinds`, what isA tests). dnd5e takes a creature's type from its species
+ * (characters, and NPCs given one), so a human fighter is humanoid and human; raceOrType says only one of them.
+ */
+export function creatureKinds(entity: TokenOrDocument | Actor | string | null | undefined): Set<string> {
+  const kinds = new Set<string>();
+  const add = (value: unknown) => { for (const word of typeof value === "string" ? value.split(",") : []) if (word.trim()) kinds.add(word.trim().toLocaleLowerCase()); };
+  // @ts-expect-error no dnd5e-types
+  const details = (entity ? getActor(entity) : undefined)?.system?.details;
+  add(details?.type?.value);
+  add(details?.type?.subtype);
+  add(details?.type?.custom);
+  add(details?.race?.name ?? details?.race);
+  add(details?.race?.system?.identifier);
+  return kinds;
 }
 
 /**
@@ -5230,6 +5260,7 @@ function conditionCreature(view: Record<string, unknown>, doc: TokenDocument.Imp
   define("uuid", () => doc?.uuid);
   define("raceOrType", () => creature ? raceOrType(creature) : "");
   define("typeOrRace", () => creature ? typeOrRace(creature) : "");
+  define("kinds", () => creatureKinds(creature));
   define("sizeRank", () => sizeRankOf(creature));
   define("isSelf", () => isSelf);
   define("isAlly", () => isSelf || (!!doc && !!self.doc && doc.disposition === self.doc.disposition));
@@ -5323,6 +5354,7 @@ export function createConditionData(data: {
   rollData.actor = {};
   rollData.actor.raceOrType = actor ? raceOrType(actor) : "";
   rollData.actor.typeOrRace = actor ? typeOrRace(actor) : "";
+  rollData.actor.kinds = creatureKinds(actor);
   // Sizes compared as numbers (dnd5e's actorSizes numerical: tiny 0 ... gargantuan 5): `target.sizeRank <= actor.sizeRank`
   rollData.actor.sizeRank = sizeRankOf(actor);
   // Every item's roll data: costly, and few conditions ask (read when first asked for)
@@ -5348,6 +5380,8 @@ export function createConditionData(data: {
         rollData.typeOrRace = theTargetActor ? typeOrRace(theTargetActor) : "";
         rollData.target.raceOrType = theTarget.actor ? raceOrType(theTargetActor) : "";
         rollData.target.typeOrRace = theTarget.actor ? typeOrRace(theTargetActor) : "";
+        // The target's, as raceOrType is: the creature a condition is about
+        rollData.kinds = rollData.target.kinds = creatureKinds(theTargetActor);
         rollData.target.sizeRank = sizeRankOf(theTargetActor);
         const conditionTarget = rollData.target;
         lazyValue(conditionTarget, "items", () => theTargetActor?.items?.map(i => itemConditionData(i as Item.Implementation)) ?? []);

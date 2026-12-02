@@ -1,6 +1,7 @@
 import type { Activity } from "../../../globals.js";
 export interface RulesGroup {
-    label: string;
+    label: string; /** What holds these rules (the item, an activity, an effect) */
+    uuid: string;
     effect: boolean;
     rules: {
         lines: {

@@ -1,4 +1,6 @@
-import { actionKeyOf, actionLabel, actionSentence, eventRecord, type ActionWords, type EventRecord } from "./engine.js";
+import { actionKeyOf, actionLabel, actionModel, actionSentence, eventRecord, type ActionWords, type EventRecord } from "./engine.js";
+import { modelFields, readsItself } from "./modelFields.js";
+import { actionTemplate, blank, readTemplate, templateFields, type TemplatePiece } from "./sentenceTemplates.js";
 import { creatureForm, creatureSentence, knownCreature } from "./creatureWords.js";
 import { engineWho } from "./names.js";
 import type { Entry, EntryAction, EntryHome, EntryWho } from "./types.js";
@@ -150,15 +152,91 @@ const words: ActionWords = {
   get atUse() { return atUse; }
 };
 
-/** What one action does, in words */
+const lang = { has: (key: string) => !!game.i18n?.has(key), say: (key: string) => game.i18n?.localize(key) ?? key };
+
+/** An action's template (sentenceTemplates.ts), where its type has one */
+export function templateOf(action: Record<string, unknown>): TemplatePiece[] | undefined {
+  const { model, variants, templates } = typeof action.type === "string" ? actionModel(action.type) : { model: undefined, variants: undefined, templates: undefined };
+  const template = actionTemplate(action, lang, field => foundry.utils.getProperty(action, field), variants, templates);
+  return template && model && sayable(template, action, model) ? template : undefined;
+}
+
+/** Fields whose words are not their value's or their choices' labels: by action and field (`*`: any action's) */
+const FIELD_WORDS: Record<string, (value: unknown) => string> = {
+  // "the attack roll or the save"
+  "*.rolls": value => rolls(value),
+  // "DC 15", or a formula's words ("the caster's save DC")
+  "save.dc": value => dcText(value),
+  "check.dc": value => dcText(value),
+  "save.by": value => target(value, "self"),
+  "check.by": value => target(value, "self"),
+  "save.activity": value => activityName(value, wordsContext),
+  "check.activity": value => activityName(value, wordsContext),
+  // Everyone it has no effect on
+  "fails.for": value => and([value ?? []].flat().map(who => who === "targets" ? game.i18n?.localize("midi-qol.TemplateWord.fails.for.targets") ?? "targets" : target(who, "self"))),
+  // An effect or status by its name as stored; everything this item applied
+  "effect.what": value => typeof value === "string" ? value || "?" : value ? say("Action.effect.applied") : "?"
+};
+
+/**
+ * A field's value in a template's words: the value's own (`midi-qol.TemplateWord.<type>.<field>.<value>`), the field's
+ * own way, a creature, a condition, a formula, its choices' labels; several joined by "or" (one of them) or "and".
+ */
+function fieldWords(type: string, name: string, field: foundry.data.fields.DataField.Any | undefined, value: unknown, fallback: string | undefined): string {
+  // Text as it is: {to|'the creatures in the area'}
+  if (blank(value) && fallback?.startsWith("'")) return fallback.replace(/^'|'$/g, "");
+  const own = FIELD_WORDS[`${type}.${name}`] ?? FIELD_WORDS[`*.${name}`];
+  if (own) return own(value);
+  const extra = readsItself(field) ? field.extra : undefined;
+  const { FormulaField, ConditionField, ManyField } = modelFields();
+  const creature = extra?.choiceKind === "targets";
+  // At a use's events / otherwise: {to|target/self}
+  // (a creature's only: another field's fallback may hold a "/" of its own)
+  const [use, other = use] = creature ? (fallback ?? "self").split("/") : [fallback ?? ""];
+  const given: unknown = blank(value) ? (atUse ? use : other) : value;
+  if (blank(given)) return "";
+  if (field instanceof ConditionField) return conditionInWords(String(given));
+  const element = field instanceof foundry.data.fields.SetField ? field.element : field;
+  const offered: unknown = element instanceof foundry.data.fields.StringField ? element.choices : undefined;
+  const choices: unknown = extra?.choices?.() ?? (typeof offered === "function" ? offered() : offered);
+  // A select's option that stores something else (the effects "this item applied"): by its option
+  const stored = Object.entries(extra?.stored ?? {}).find(([, kept]) => JSON.stringify(kept) === JSON.stringify(given))?.[0];
+  const one = (v: unknown): string => {
+    const id = String(v);
+    const keys = actionModel(type).templates;
+    const key = keys ? `${keys}.words.${name}.${id}` : `midi-qol.TemplateWord.${type}.${name}.${id}`;
+    if (game.i18n?.has(key)) return game.i18n.localize(key);
+    if (creature || knownCreature(id)) return target(id, id);
+    const picked: unknown = choices && typeof choices === "object" ? (choices as Record<string, unknown>)[id] : undefined;
+    return typeof picked === "string" && !(field instanceof FormulaField) ? picked : friendlyFormula(v);
+  };
+  if (Array.isArray(given)) return (field instanceof ManyField ? or : and)(given.map(one));
+  return one(stored ?? given);
+}
+
+/** Whether a template can say an action: each field it names holds what its field can show (an effect filter can't) */
+function sayable(template: TemplatePiece[], action: Record<string, unknown>, model: { schema: foundry.data.fields.SchemaField.Any }): boolean {
+  return templateFields(template).every(name => {
+    const value: unknown = foundry.utils.getProperty(action, name);
+    const field = model.schema.getField(name);
+    if (value === undefined || value === null || !field) return true;
+    return readsItself(field) ? field.fits(value) : typeof value !== "object" || Array.isArray(value);
+  });
+}
+
+/** What one action does, in words (inside an entry: entrySentence sets whose words these are) */
 export function actionText(action: EntryAction, context: SentenceContext): string {
   const key = actionKeyOf(action);
   const a = action as Record<string, unknown>;
   // A module's wording first (entryWording)
   const contributed = contributedActionText(action, key, context);
   if (contributed) return contributed;
-  const sentence = key ? actionSentence(key) : undefined;
   wordsContext = context;
+  const template = templateOf(a);
+  const model = key ? actionModel(key).model : undefined;
+  if (template && model && key)
+    return readTemplate(template, field => foundry.utils.getProperty(a, field), (field, value, fallback) => fieldWords(key, field, model.schema.getField(field), value, fallback));
+  const sentence = key ? actionSentence(key) : undefined;
   return sentence?.(a, words, context) ?? (key ? actionLabel(key) : "?");
 }
 
@@ -200,14 +278,25 @@ function actionLines(actions: EntryAction[], indent: number, path: string | unde
   return lines;
 }
 
+/**
+ * Whose words a rule's sentences are (who "self" is, whether it runs at a use's events, what its own choice is called):
+ * set before its actions are worded. entrySentence sets it; a view wording a rule's actions one at a time (actionText)
+ * sets it for that rule first.
+ */
+export function sentenceScope(entry: { id?: unknown, on?: unknown, choose?: unknown }, context: SentenceContext): string[] {
+  selfHome = context.home;
+  const ownChoice = entry.choose as { label?: unknown } | undefined;
+  const id = typeof entry.id === "string" ? entry.id : "";
+  const ownName = id ? choiceName(ownChoice?.label) : undefined;
+  choiceNames = new Map(ownName && id ? [[id, ownName]] : []);
+  const events = [entry.on ?? []].flat().filter((event): event is string => typeof event === "string" && !!event);
+  atUse = events.length > 0 && events.every(event => USE_EVENT(event));
+  return events;
+}
+
 /** An entry as a sentence */
 export function entrySentence(entry: Entry, context: SentenceContext): EntrySentence {
-  selfHome = context.home;
-  const ownChoice = (entry as { choose?: { kind?: string, label?: unknown } }).choose;
-  const ownName = entry.id ? choiceName(ownChoice?.label) : undefined;
-  choiceNames = new Map(ownName && entry.id ? [[entry.id, ownName]] : []);
-  const events = [entry.on ?? []].flat().filter(Boolean);
-  atUse = events.length > 0 && events.every(id => USE_EVENT(id));
+  const events = sentenceScope(entry, context);
   const first: SentencePart[] = [];
   let term: ReturnType<typeof recognisedTrigger>;
   if (events.length === 1 && events[0] === "action") {

@@ -3,7 +3,7 @@ import type { Activity } from "../../../globals.js";
 import type { Entry, EntryAction, EntryHome, EntryWho, FoundEntry } from "./types.js";
 import { loadedVocabularies, registerVocabulary } from "./vocabulary.js";
 import { editorSections, registerEditorSection, unregisterEditorSection } from "./editorSections.js";
-import { registerEntryHome } from "../../apps/entryEditorState.js";
+import { registerEntryHome } from "./homes.js";
 import { registerTriggers, triggersFor } from "./triggerTypes.js";
 import { editToggles, listToggles, setToggle } from "./offers.js";
 export interface EventContext {
@@ -113,7 +113,8 @@ export declare function describeEvents(wordings: Readonly<Record<string, EventWo
 export declare function eventRecord(id: string): EventRecord;
 /**
  * An action: its handler, and optionally its data model (`model`, the entries form's fields; `initial`, a new action's
- * values), its words (`sentence`) and its label. Its stored form is `{ type: key, ...its fields }`.
+ * values), its words (a `sentence` function, or sentence templates in its lang file: `templates` their keys, `variants`
+ * which of them says it; sentenceTemplates.ts) and its label. Its stored form is `{ type: key, ...its fields }`.
  */
 export declare function registerAction(key: string, handler: ActionHandler, options?: {
     priority?: number;
@@ -121,16 +122,20 @@ export declare function registerAction(key: string, handler: ActionHandler, opti
     sentence?: ActionSentence;
     model?: ActionModel;
     initial?: Record<string, unknown>;
+    variants?: string;
+    templates?: string;
 }): () => void;
 /** The sentences of actions registered elsewhere (midi's own: actionSentences.ts) */
 export declare function describeActions(sentences: Readonly<Record<string, ActionSentence>>): void;
 export declare function actionSentence(key: string): ActionSentence | undefined;
 /** A model for an action already registered (midi's own: actionModels.ts) */
-export declare function setActionModel(key: string, model: ActionModel, initial?: Record<string, unknown>): void;
+export declare function setActionModel(key: string, model: ActionModel, initial?: Record<string, unknown>, variants?: string): void;
 /** An action's model and a new action's values (its type set) */
 export declare function actionModel(key: string): {
     model?: ActionModel;
     initial: Record<string, unknown>;
+    variants?: string;
+    templates?: string;
 };
 /** An action's name: its lang key `midi-qol.Entries.Action.<key>`, else the label it was registered with, else its key */
 export declare function actionLabel(key: string): string;

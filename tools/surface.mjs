@@ -76,6 +76,8 @@ for (const text of Object.values(sources).map(stripComments)) {
   for (const m of text.matchAll(/registerAction\(\s*["']([\w.-]+)["']/g)) entryActions.add(m[1]);
   for (const m of text.matchAll(/registerTag\(\s*["']([\w.-]+)["']/g)) tags.add(m[1]);
   for (const m of text.matchAll(/flags\.midi-qol\.([A-Za-z][\w-]*(?:\.[A-Za-z][\w-]*)*)/g)) flags.add(m[1].replace(/\.$/, ""));
+  // The same key written with the module id's constant; one built for each of a list (`...attack.${at}`) is listed for "all"
+  for (const m of text.matchAll(/flags\.\$\{MODULE_ID\}\.([A-Za-z][\w-]*(?:\.[A-Za-z][\w-]*)*)(\.\$\{at\})?[`"']/g)) flags.add(m[2] ? `${m[1]}.all` : m[1]);
   for (const m of text.matchAll(/\bmidiFlag\(\s*["'`]([A-Za-z][\w.-]*?)(?:\$\{|["'`])/g)) flags.add(m[1].replace(/\.$/, ""));
   for (const m of text.matchAll(/getFlag\(\s*(?:MODULE_ID|["']midi-qol["'])\s*,\s*["']([\w.-]+)["']/g)) flags.add(m[1]);
 }

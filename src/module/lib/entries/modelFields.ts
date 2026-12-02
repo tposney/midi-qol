@@ -202,3 +202,26 @@ export function modelFields(): ModelFieldClasses {
   classes = { FormulaField, ListField, ManyField, ComboField, SelectField, TriStateField, ConditionField, PairsField };
   return classes;
 }
+
+type DataField = foundry.data.fields.DataField.Any;
+
+/** A list field whose elements are records: their schema */
+export function recordList(field: DataField): foundry.data.fields.SchemaField.Any | undefined {
+  return field instanceof foundry.data.fields.ArrayField && field.element instanceof foundry.data.fields.SchemaField ? field.element : undefined;
+}
+
+/** The field to draw for a stored value: the field, or the one it is drawn as for a value of another shape */
+export const shaped = (field: DataField, value: unknown): DataField => (isShaped(field) ? field.shapeOf(value) : undefined) ?? field;
+
+/** Whether a stored value is one the field's input can show */
+export function fits(field: DataField, value: unknown): boolean {
+  if (value === undefined) return true;
+  if (readsItself(field)) return field.fits(value);
+  if (field instanceof foundry.data.fields.SchemaField) return (!!value && typeof value === "object" && !Array.isArray(value));
+  if (recordList(field)) return Array.isArray(value) && value.every(v => !!v && typeof v === "object" && !Array.isArray(v));
+  if (field instanceof foundry.data.fields.SetField) return Array.isArray(value) && value.every(v => typeof v === "string");
+  if (field instanceof foundry.data.fields.BooleanField) return typeof value === "boolean";
+  if (field instanceof foundry.data.fields.NumberField) return typeof value === "number";
+  if (field instanceof foundry.data.fields.StringField) return typeof value === "string";
+  return false;
+}

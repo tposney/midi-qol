@@ -70,10 +70,12 @@ const rows = (): Row[] => [
   ["TargetSeesYou", "who", "target.seesYou"],
   ["TargetWithinYou", "who", "target.distance <= {feet}", [number("feet", 5)]],
 
-  ["TargetType", "target", "target.raceOrType.includes('{type}')", [select("type", "creatureTypes")], { not: "TargetNotType" }],
-  // One type: read, but the list of types is what is offered
+  // One type (the target's, either way it is written): read, but the list of types is what is offered
+  ["TargetType", "target", "target.raceOrType.includes('{type}')", [select("type", "creatureTypes")], { not: "TargetNotType", unlisted: true }],
   ["CreatureType", "target", "raceOrType.includes('{type}')", [select("type", "creatureTypes")], { unlisted: true }],
-  ["CreatureTypes", "target", "[{types}].includes(raceOrType)", [many("types", "creatureTypes")]],
+  // Any of them among the creature's kinds (isA: its type, subtypes and species): a human fighter is humanoid. The spelling
+  // written before (the whole of raceOrType in a list) is still read in words; it evaluates as it always did
+  ["CreatureTypes", "target", "isA([{types}])", [many("types", "creatureKinds")], { also: ["[{types}].includes(raceOrType)"] }],
   ["TargetSize", "target", "tags.target.sizeRank >= {size}", [{ name: "size", type: "select", options: sizes(), default: "3" }]],
   ["TargetSizeMax", "target", "tags.target.sizeRank <= {size}", [{ name: "size", type: "select", options: sizes(), default: "3" }]],
   ["TargetHas", "target", "tags.target.conditions.has('{status}')", [select("status", "statuses")]],

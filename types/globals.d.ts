@@ -343,7 +343,6 @@ declare module "fvtt-types/configuration" {
         "midi-qol.UseWeakReferences": boolean;
         "midi-qol.tokenDocumentSets": boolean;
         "midi-qol.EntryEditorPlayers": boolean;
-        "midi-qol.EntryEditorView": string;
         "midi-qol.compatibilityLine": string;
         "midi-qol.last-run-version": string;
         "midi-qol.instanceId": string;

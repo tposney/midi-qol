@@ -1540,13 +1540,6 @@ export const consumeConfigOptions = keysToOptionsObj("ConfigDialogOptions", [
 ]);
 
 export const registerSettings = function () {
-  game.settings.register("midi-qol", "EntryEditorView", {
-    scope: "client",
-    type: String,
-    config: false,
-    default: "sentence"
-  });
-
   // Token visuals (services/tokenVisuals): every available provider draws the kinds it can; these are not used
   game.settings.register("midi-qol", "TokenVisualsOff" as never, {
     name: "midi-qol.TokenVisuals.Name",

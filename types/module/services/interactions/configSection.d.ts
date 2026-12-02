@@ -25,6 +25,8 @@ export interface ConfigPartDefinition {
     order: number;
     /** Whether it is offered for this document (and this user) */
     applies(document: unknown): boolean;
+    /** Whether the document's own sheet shows the settings button for it (else: wherever it applies) */
+    button?(document: unknown): boolean;
     /** Its fields for the document, built each time the window draws; none: not shown */
     build(document: unknown): ConfigPart | undefined | Promise<ConfigPart | undefined>;
 }

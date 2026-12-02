@@ -53,13 +53,16 @@ import { setupMovementActions, setupMovementEnforcement } from "./module/service
 import { TurnHudConfig as PlayerSettingsView } from "./module/apps/TurnHudConfig.js";
 import { registerCardWaits } from "./module/lib/cardWaits.js";
 import { registerMidiActionModels } from "./module/lib/entries/actionModels.js";
-import { EntryEditor, registerEntryEditorControls } from "./module/apps/EntryEditor.js";
+import { internals } from "./module/api/internals.js";
+import { registerRulesSummary } from "./module/apps/rulesSummary.js";
 import { VisualsEditor, registerVisualsEditorControls } from "./module/apps/VisualsEditor.js";
-import { registerItemAutomationSection } from "./module/apps/itemAutomationSection.js";
 import { registerEntriesPart } from "./module/apps/entriesPart.js";
+import { ruleProblems } from "./module/lib/entries/entryModel.js";
+import { mountEntries } from "./module/apps/entriesForm.js";
+import { registerOverlayPart } from "./module/apps/overlayPart.js";
 import { registerRollDialogBonuses } from "./module/lib/rollDialogBonuses.js";
 import { defineSettingNeedsService } from "./module/services/settingNeeds/service.js";
-import { defineEntryEditorServices, registerMidiEditorContributors } from "./module/lib/entries/editorServices.js";
+import { defineEntryServices, registerMidiEntryContributors } from "./module/lib/entries/editorServices.js";
 import { registerMidiConditionPhrases } from "./module/lib/entries/conditionVocabulary.js";
 import { defineEntryAutomationsService, registerMidiAutomationReaders } from "./module/lib/entries/automations.js";
 import { defineTokenVisualsService, refreshTokenVisuals, setupTokenVisuals, tokenVisuals } from "./module/services/tokenVisuals/service.js";
@@ -427,7 +430,9 @@ export const midiLoadApi = {
       previewFlow(activity, options, configSettings.savesBeforeDamage ? "midi-qol.savesFirst" : "midi-qol.standard")
   },
   steps: stepsApi,
-  entries: { ...entriesApi, takeAction },
+  /** `problems(list)`: what in a document's rules their schema can't hold (lib/entries/entryModel.ts) */
+  /** `mount(container, host)`: a document's rules edited in place (apps/entriesForm.ts: sentences, or the form) */
+  entries: { ...entriesApi, takeAction, problems: ruleProblems, mount: mountEntries },
   rules: { ...rulesApi, registerOverlays: registerOverlayPack, unregisterOverlays: unregisterOverlayPack, registerOverlay, applyOverlayData, saveAsOverlay, overlayToEdit, overlaySources, automation: automationReport },
   requests: requestsApi,
   damageCalculation: { get: getDamageCalculationStep, register: registerDamageCalculationStep, remove: removeDamageCalculationStep, order: damageCalculationOrder },
@@ -561,12 +566,13 @@ export const midiLoadApi = {
     TargetConfirmationConfig,
     TargetConfirmationDialog,
     TroubleShooter,
-    EntryEditor,
     VisualsEditor,
     PlayerSettingsView,
     UndoWorkflow,
   },
   logEvaluationData: false,
+  /** midi's own functions for modules released with it (api/internals.ts): not a public contract */
+  internals,
 };
 // @ts-expect-error it'll get populated incrementally
 globalThis.MidiQOL ??= {};
@@ -691,21 +697,21 @@ Hooks.once('init', async function () {
   registerStatisticsFeed();
   registerCues();
   registerRollDialogBonuses();
-  registerEntryEditorControls();
+  registerRulesSummary();
   registerVisualsEditorControls();
-  registerItemAutomationSection();
   registerEntriesPart();
+  registerOverlayPart();
   registerCardWaits();
   registerUseChanges();
   registerMacroAction();
   registerEntryOffers();
   registerCastingOffers();
   registerResponseEvents();
-  defineEntryEditorServices();
+  defineEntryServices();
   registerObjectSettings();
   // midi's own events are every actor's triggers; a module's are offered where it registers them (registerTriggers)
   registerTriggers("actor", registeredEvents().map(event => event.id));
-  registerMidiEditorContributors();
+  registerMidiEntryContributors();
   registerMidiConditionPhrases();
   defineEntryAutomationsService();
   registerMidiAutomationReaders();

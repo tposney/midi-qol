@@ -1,4 +1,5 @@
-import { mountEntries } from "../apps/entriesForm.js";
+import { mountEntries, type EntriesView } from "../apps/entriesForm.js";
+import { triggersFor, triggerTypeOf } from "../lib/entries/triggerTypes.js";
 import type { AnyMutableObject } from "fvtt-types/utils";
 import { onActivityTypeAdopted } from "./activityPrototype.js";
 import { i18n, specialDurationChoices } from "../../midi-qol.js";
@@ -381,14 +382,20 @@ function openRegionBehaviorEditor(this: ActivitySheetApp) {
 }
 
 /** The activity's rules (midiEntries), edited in its sheet's Rules tab */
+/** Each open sheet's rules layout, kept while it draws again */
+const rulesViews = new WeakMap<object, EntriesView>();
+
 function mountActivityRules(app: unknown, element: HTMLElement) {
   if (!isMidiSheet(app)) return;
   const host = element.querySelector<HTMLElement>(".midi-qol-entries-host");
   const activity = app.activity;
   if (!host || !activity) return;
   const item = app.item;
+  if (!rulesViews.has(app)) rulesViews.set(app, {});
   mountEntries(host, {
+    view: rulesViews.get(app),
     home: "activity",
+    events: [...triggersFor(triggerTypeOf(activity))],
     get: (): unknown => foundry.utils.getProperty(activity, "_source.midiEntries") ?? activity.midiEntries,
     set: entries => activity.update({ midiEntries: entries }),
     // @ts-expect-error no dnd5e-types

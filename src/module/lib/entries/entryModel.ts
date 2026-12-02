@@ -1,0 +1,146 @@
+import { i18n } from "../../../midi-qol.js";
+import { actorItemUsesChoices, itemActivityChoices } from "./actionModels.js";
+import { actionModel, registeredEvents } from "./engine.js";
+import { fits, modelFields, shaped } from "./modelFields.js";
+import { creatureLabel } from "./creatureWords.js";
+
+/*
+ * A rule's own fields as a schema (what it is called, when, for whom, its condition, choice, cost and limits), beside
+ * its actions' models (actionModels.ts): what the entries form draws and reads a rule with. Made when first asked
+ * for (Foundry's field classes exist only after init).
+ */
+
+type Field = foundry.data.fields.DataField.Any;
+type Fields = foundry.data.fields.DataSchema;
+
+const say = (key: string) => i18n(key);
+const has = (key: string) => !!game.i18n?.has(key);
+
+const CHOICE_KINDS = ["option", "damageType", "ability", "skill", "creatureType", "number", "allocate", "targets", "conditions"];
+
+/** The events the rule being drawn may be on (a host's own list: an object's triggers); none: every registered event */
+let offeredEvents: Set<string> | undefined;
+export function setOfferedEvents(events: readonly string[] | undefined): void { offeredEvents = events ? new Set(events) : undefined; }
+
+let entrySchema: Fields | undefined;
+
+/** The fields of an entry itself */
+export function entryFields(): Fields {
+  if (entrySchema) return entrySchema;
+  const f = foundry.data.fields;
+  const { FormulaField, ListField, ManyField, SelectField, ConditionField } = modelFields();
+  const opt = { required: false, blank: true } as const;
+  const F = (key: string) => `midi-qol.EntryEditor.Field.${key}`;
+  const words = (prefix: string, values: string[]) => () => Object.fromEntries(values.map(v => [v, has(`midi-qol.EntryEditor.${prefix}.${v}`) ? say(`midi-qol.EntryEditor.${prefix}.${v}`) : v]));
+  const group = (label: string, fields: Fields) => new f.SchemaField(fields, { required: false, label });
+  const events = () => Object.fromEntries(registeredEvents().filter(e => !offeredEvents || offeredEvents.has(e.id)).map(e => [e.id, { label: e.label, group: say(`midi-qol.Entries.EventGroup.${e.group ?? "other"}`) }]));
+  entrySchema = {
+    label: new f.StringField({ ...opt, label: F("label") }),
+    description: new f.StringField({ ...opt, label: "midi-qol.Entries.Form.Description" }),
+    on: new f.SetField(new f.StringField({ blank: false, choices: events }), { required: false, label: F("on") }),
+    who: group(F("who"), whoFields()),
+    if: new ConditionField({ ...opt, label: F("if") }),
+    choose: group(F("choose"), {
+      kind: new SelectField({ ...opt, label: "midi-qol.EntryEditor.Choice.kind" }, { choices: words("ChoiceKind", CHOICE_KINDS) }),
+      label: new f.StringField({ ...opt, label: F("label") }),
+      options: new ListField({ ...opt, label: "midi-qol.EntryEditor.Choice.options" }),
+      from: new ListField({ ...opt, label: "midi-qol.EntryEditor.Choice.from" }),
+      min: new f.NumberField({ required: false, nullable: true, label: "midi-qol.EntryEditor.Choice.min" }),
+      max: new FormulaField({ ...opt, label: "midi-qol.EntryEditor.Choice.max" }, { numeric: true }),
+      total: new FormulaField({ ...opt, label: "midi-qol.Entries.Form.ChoiceTotal" }),
+      keep: group("midi-qol.EntryEditor.Choice.keep", { per: new SelectField({ ...opt, label: "midi-qol.Entries.Form.LimitPer" }, { choices: words("Limit", ["turn", "round"]) }) }),
+      if: new ConditionField({ ...opt, label: F("if") })
+    }),
+    offer: new SelectField({ ...opt, label: F("offer") }, { choices: words("Offer", ["always", "ask", "reaction", "toggle", "casting"]) }),
+    activity: new SelectField({ ...opt, label: F("activity") }, { choices: itemActivityChoices }),
+    cost: group(F("cost"), {
+      amount: new FormulaField({ ...opt, label: F("costAmount") }, { numeric: true }),
+      from: new ManyField({ ...opt, label: "midi-qol.Entries.Form.CostFrom" }, { choices: actorItemUsesChoices, list: true }),
+      label: new f.StringField({ ...opt, label: F("label") })
+    }),
+    limit: group(F("limit"), {
+      per: new SelectField({ ...opt, label: "midi-qol.Entries.Form.LimitPer" }, { choices: words("Limit", ["turn", "round", "use", "effect", "day", "total"]) }),
+      max: new f.NumberField({ required: false, nullable: true, integer: true, min: 1, label: "midi-qol.Entries.Form.LimitMax" })
+    }),
+    group: new f.StringField({ ...opt, label: F("group") }),
+    groupLimit: new FormulaField({ ...opt, label: F("groupLimit") }, { numeric: true }),
+    stacks: new f.BooleanField({ required: false, label: F("stacks") }),
+    id: new f.StringField({ ...opt, label: F("id") })
+  };
+  return entrySchema;
+}
+
+let whoSchema: Fields | undefined;
+
+/** One who: whose events (this use, self, origin) or someone near */
+export function whoFields(): Fields {
+  if (whoSchema) return whoSchema;
+  const { FormulaField, SelectField, ConditionField } = modelFields();
+  const opt = { required: false, blank: true } as const;
+  const who = (v: string) => has(`midi-qol.Creature.${v}.who`) ? say(`midi-qol.Creature.${v}.who`) : creatureLabel(v);
+  whoSchema = {
+    is: new SelectField({ ...opt, label: "midi-qol.EntryEditor.Field.who" }, { choices: () => Object.fromEntries(["this", "self", "origin", "near"].map(v => [v, who(v)])) }),
+    within: new FormulaField({ ...opt, label: "midi-qol.EntryEditor.Field.within" }, { numeric: true }),
+    of: new SelectField({ ...opt, label: "midi-qol.EntryEditor.Field.of" }, { choices: () => ({ self: creatureLabel("self"), origin: creatureLabel("origin") }) }),
+    filter: new ConditionField({ ...opt, label: "midi-qol.EntryEditor.Field.filter" })
+  };
+  return whoSchema;
+}
+
+let conditionField: Field | undefined;
+
+const ifField = (): Field => conditionField ??= new (modelFields().ConditionField)({ required: false, blank: true, label: "midi-qol.EntryEditor.Field.if" });
+
+/** An action's fields: its model's, and the condition every action may have (before its label, else last) */
+export function actionFields(type: unknown): Fields | undefined {
+  const model = typeof type === "string" ? actionModel(type).model : undefined;
+  if (!model) return undefined;
+  const own = Object.entries(model.schema.fields);
+  const at = own.findIndex(([name]) => name === "label");
+  const fields: [string, Field][] = at < 0 ? [...own, ["if", ifField()]] : [...own.slice(0, at), ["if", ifField()], ...own.slice(at)];
+  return Object.fromEntries(fields);
+}
+
+/**
+ * What in a document's rules its schema can't hold: a rule that is not one, an action of no registered type, a value
+ * its field can't show (MidiQOL.entries.problems). Keys a model doesn't name are a module's own and are not reported.
+ */
+export function ruleProblems(entries: unknown): string[] {
+  if (!Array.isArray(entries)) return entries === undefined || entries === null ? [] : ["the rules must be a list"];
+  const problems: string[] = [];
+  const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+  const values = (fields: Fields, source: Record<string, unknown>, where: string) => {
+    for (const [name, declared] of Object.entries(fields)) {
+      const value = source[name];
+      if (value === undefined || value === null) continue;
+      const field = shaped(declared, value);
+      if (!fits(field, value)) problems.push(`${where}.${name}: not a value this field holds`);
+      else if (field instanceof foundry.data.fields.SchemaField && isObj(value)) values(field.fields, value, `${where}.${name}`);
+    }
+  };
+  const actions = (list: unknown, where: string) => {
+    if (list === undefined) return;
+    if (!Array.isArray(list)) return void problems.push(`${where}: must be a list`);
+    list.forEach((action, j) => {
+      const here = `${where}[${j}]`;
+      if (!isObj(action)) return void problems.push(`${here}: not an action`);
+      const fields = actionFields(action.type);
+      if (!fields) problems.push(`${here}: ${typeof action.type === "string" ? `no registered action "${action.type}"` : "no type"}`);
+      else values(fields, action, here);
+      actions(action.then, `${here}.then`);
+      actions(action.else, `${here}.else`);
+      if (Array.isArray(action.rows)) action.rows.forEach((row, k) => { if (isObj(row)) actions(row.do, `${here}.rows[${k}].do`); });
+    });
+  };
+  entries.forEach((entry, i) => {
+    const here = `rule ${i + 1}`;
+    if (!isObj(entry)) return void problems.push(`${here}: not a rule`);
+    if (typeof entry.id !== "string" || !entry.id) problems.push(`${here}: no id`);
+    // One event is stored as itself, a who as one or a list: the form's own shapes for them
+    const { on: _on, who: _who, ...fields } = entryFields();
+    values(fields, entry, here);
+    for (const who of [entry.who ?? []].flat()) if (isObj(who)) values(whoFields(), who, `${here}.who`); else problems.push(`${here}.who: not a who`);
+    actions(entry.do, `${here}.do`);
+  });
+  return problems;
+}

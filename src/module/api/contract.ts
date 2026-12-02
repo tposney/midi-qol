@@ -4,7 +4,7 @@
  * independent of midi's release version: major = something listed was removed or changed shape,
  * minor = something was added, patch = behaviour fix with no surface change.
  */
-export const MIDI_API_VERSION = "1.0.0";
+export const MIDI_API_VERSION = "2.0.0";
 
 let running = false;
 

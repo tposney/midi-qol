@@ -1,3 +1,4 @@
+import { type TemplatePiece } from "./sentenceTemplates.js";
 import type { Entry, EntryAction, EntryHome, EntryWho } from "./types.js";
 export type PartKind = "when" | "who" | "what";
 export interface SentencePart {
@@ -36,8 +37,20 @@ export declare function friendlyFormula(formula: unknown): string;
 export declare function triggerText(eventId: string, who: EntryWho | undefined, home: EntryHome): string;
 /** A choice's name for the sentence: its label after any "<feature>: " prefix */
 export declare function choiceName(label: unknown): string | undefined;
-/** What one action does, in words */
+/** An action's template (sentenceTemplates.ts), where its type has one */
+export declare function templateOf(action: Record<string, unknown>): TemplatePiece[] | undefined;
+/** What one action does, in words (inside an entry: entrySentence sets whose words these are) */
 export declare function actionText(action: EntryAction, context: SentenceContext): string;
+/**
+ * Whose words a rule's sentences are (who "self" is, whether it runs at a use's events, what its own choice is called):
+ * set before its actions are worded. entrySentence sets it; a view wording a rule's actions one at a time (actionText)
+ * sets it for that rule first.
+ */
+export declare function sentenceScope(entry: {
+    id?: unknown;
+    on?: unknown;
+    choose?: unknown;
+}, context: SentenceContext): string[];
 /** An entry as a sentence */
 export declare function entrySentence(entry: Entry, context: SentenceContext): EntrySentence;
 /** A trigger the picker offers; `if`: a condition the trigger brings with it (a vocabulary's term) */

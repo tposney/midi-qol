@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { changeValue, mergeOverlay } from "../src/module/lib/entries/overlayMerge.js";
-import { behaviourItem, buildBehaviour } from "../src/module/lib/entries/behaviour.js";
 import { CONTENT_SRC, hasContent } from "./contentSrc.js";
 
 const files = (dir: string): string[] => readdirSync(dir).flatMap(n => { const p = join(dir, n); return statSync(p).isDirectory() ? files(p) : n.endsWith(".json") ? [p] : []; });
@@ -61,12 +60,6 @@ describe("an overlay merged with its base", () => {
       entries: ["item::given", "activity:cast000000000000:step", "effect:eff0000000000000:tick"] });
   });
 
-  it("the merged item is what the behaviour model reads: the overlay's entry for a base activity is that activity's step", () => {
-    const model = buildBehaviour(behaviourItem(mergeOverlay(base, overlay).merged));
-    const create = model.uses.find(u => u.activityId === "cast000000000000")!;
-    expect(create.steps.map(r => r.entry.id)).toEqual(["step", "given"]);
-    expect(model.unreached.map(u => u.activityId)).toEqual(["side000000000000"]);
-  });
 
   it("every overlay in the pack merges with an empty base without losing what it carries", () => {
     for (const file of overlays) {

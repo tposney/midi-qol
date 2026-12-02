@@ -115,7 +115,7 @@ function onPreUndo(token: TokenDocument.Implementation, changed: { _movementHist
 async function onUpdate(token: TokenDocument.Implementation) {
   if (!proneAgain.has(token)) return;
   proneAgain.delete(token);
-  await token.update({ [`flags.midi-qol.-=${FLAG}`]: null } as never);
+  await token.update({ flags: { "midi-qol": { [FLAG]: new foundry.data.operators.ForcedDeletion() } } });
   if (token.actor && !token.actor.statuses.has(PRONE)) await toggleStatus(token.actor, PRONE, { active: true });
 }
 

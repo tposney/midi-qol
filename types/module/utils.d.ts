@@ -972,11 +972,22 @@ export declare class ReactionDialog extends ReactionDialog_base {
 export declare function getConcentrationEffect(actor?: Actor.Implementation | null, itemRef?: Item.Implementation | string): ActiveEffect.Implementation | undefined;
 export declare function evalReactionActivationCondition(workflow: Workflow, condition: string | undefined | boolean, target: TokenOrDocument, options?: any): Promise<boolean>;
 export declare function evalActivationCondition(workflow: Workflow | undefined, condition: string | undefined | boolean, target?: TokenOrDocument, options?: any): Promise<boolean>;
+/**
+ * Whether a creature is any of `types`, whatever their case: one of its kinds (its type, a subtype, its species). The
+ * creature: a condition's creature (target, source, actor...: its `kinds`), or a token or actor.
+ */
+export declare function isA(creature: unknown, ...types: unknown[]): boolean;
 export declare function typeOrRace(entity: TokenOrDocument | Actor | string): string;
 /** An actor's size as dnd5e's actorSizes `numerical` (undefined: none known) */
 export declare function sizeRankOf(actor: Actor | null | undefined): number | undefined;
 export declare function sizeNumeric(size: string): number | undefined;
 export declare function raceOrType(entity: TokenOrDocument | Actor | string): string;
+/**
+ * Everything a creature is, lower case: its type, each subtype ("human, shapechanger"), a custom type, and its
+ * species' name and identifier (a condition's `kinds`, what isA tests). dnd5e takes a creature's type from its species
+ * (characters, and NPCs given one), so a human fighter is humanoid and human; raceOrType says only one of them.
+ */
+export declare function creatureKinds(entity: TokenOrDocument | Actor | string | null | undefined): Set<string>;
 /**
  * The damage types of damage rolls, else of an activity: written to `rollData` (damageTypes, defaultDamageType) when
  * given, else returned.

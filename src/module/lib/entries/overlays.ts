@@ -616,12 +616,16 @@ export async function writeOverlayFrom(overlay: Item.Implementation, working: It
   return diff.unsaid;
 }
 
-/** How an overlay is opened for editing (the entry editor: set by it, which imports this file) */
+/** How an overlay is opened for editing, where something sets it; else its own sheet */
 let openOverlay: ((overlay: Item.Implementation) => void) | undefined;
 export function setOverlayOpener(open: (overlay: Item.Implementation) => void): void { openOverlay = open; }
 
 function editAsOverlay(item: Item.Implementation): void {
-  void overlayToEdit(item).then(overlay => { if (overlay) openOverlay?.(overlay); });
+  void overlayToEdit(item).then(overlay => {
+    if (!overlay) return;
+    if (openOverlay) openOverlay(overlay);
+    else void overlay.sheet?.render(true);
+  });
 }
 
 /**

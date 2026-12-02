@@ -1,4 +1,9 @@
 import type { Entry, EntryHome } from "../lib/entries/types.js";
+/** How a host's entries are shown; the host keeps it between draws */
+export interface EntriesView {
+    layout?: "form" | "sentence";
+    open?: string;
+}
 export interface EntriesHost {
     /** The stored list (the host's source data) */
     get(): unknown;
@@ -27,6 +32,9 @@ export interface EntriesHost {
     label?: string;
     /** The actor whose items item fields offer (the edited item's owner) */
     actor?: Actor.Implementation | null;
+    /** The events a rule here may be on (an object's triggers); none: every registered event. A rule's own stay offered */
+    events?: readonly string[];
+    view?: EntriesView;
 }
 /** The entries of one document, edited in `container` */
 export declare function mountEntries(container: HTMLElement, host: EntriesHost): void;

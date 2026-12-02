@@ -1,6 +1,6 @@
 import { i18n, MODULE_ID } from "../../midi-qol.js";
 import { TOKEN_VISUAL_KINDS, tokenVisualProviderFor, usableTokenVisualProviders, type VisualSpec } from "../services/tokenVisuals/service.js";
-import { canEditEntries } from "./EntryEditor.js";
+import { canEditEntries } from "../lib/entries/homes.js";
 
 /*
  * An effect's token visuals (flags.midi-qol.visuals). A duplicates count is a number, a start less a count the

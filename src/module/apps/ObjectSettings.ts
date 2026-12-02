@@ -3,7 +3,8 @@ import { clearFields, configPartsFor, type ConfigPart } from "../services/intera
 
 /*
  * A document's Midi QOL Interactions settings (configSection.ts): a tab per registered part, each with its "Use"
- * checkbox, saved to the document by the window's own Save. Opened from the button midi adds to the document's config.
+ * checkbox, saved to the document by the window's own Save. Opened from the button midi adds to the document's config
+ * (or a part's own way in: an item's first rule, from its sheet's header menu).
  */
 
 const { ApplicationV2 } = foundry.applications.api;
@@ -22,8 +23,9 @@ export class ObjectSettings extends ApplicationV2 {
   static #open = new Map<string, ObjectSettings>();
 
   /** The document's window, opened (or brought up) */
-  static open(document: Settable): ObjectSettings {
+  static open(document: Settable, tab?: string): ObjectSettings {
     const app = ObjectSettings.#open.get(document.uuid) ?? new ObjectSettings(document);
+    if (tab) app.#tab = tab;
     void app.render({ force: true });
     return app;
   }
@@ -127,7 +129,11 @@ export class ObjectSettings extends ApplicationV2 {
   #watch(documents: Settable[]) {
     for (const name of new Set(documents.map(d => (d as { documentName?: string }).documentName ?? ""))) {
       if (!name || this.#hooks.some(([hook]) => hook === `update${name}`)) continue;
-      const id = Hooks.on(`update${name}` as never, ((doc: { uuid?: string }) => { if (this.rendered && this.#shown.has(doc.uuid ?? "")) void this.render(); }) as never);
+      // A part that saves by itself and draws itself again (rules: `midiQolPart` on its update) leaves the others' unsaved fields alone
+      const id = Hooks.on(`update${name}` as never, ((doc: { uuid?: string }, _changes: object, options: { midiQolPart?: boolean }, userId: string) => {
+        if (options?.midiQolPart && userId === game.user?.id) return;
+        if (this.rendered && this.#shown.has(doc.uuid ?? "")) void this.render();
+      }) as never);
       this.#hooks.push([`update${name}`, id]);
     }
   }
@@ -172,7 +178,7 @@ function onRenderDocumentSheet(app: { document?: unknown }, html: HTMLElement) {
   const doc = app.document as Settable | undefined;
   // Only the document's own config (a wall's, an item's sheet), not other sheets of it (midi's rule editor)
   if (!doc?.uuid || app !== (doc as { sheet?: unknown }).sheet || html.querySelector("[data-midi-object-settings]")) return;
-  const parts = configPartsFor(doc);
+  const parts = configPartsFor(doc).filter(([, definition]) => definition.button?.(doc) ?? true);
   if (!parts.length) return;
   const row = document.createElement("div");
   row.className = "form-group midi-qol-object-settings-row";

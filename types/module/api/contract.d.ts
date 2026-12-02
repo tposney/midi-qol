@@ -4,7 +4,7 @@
  * independent of midi's release version: major = something listed was removed or changed shape,
  * minor = something was added, patch = behaviour fix with no surface change.
  */
-export declare const MIDI_API_VERSION = "1.0.0";
+export declare const MIDI_API_VERSION = "2.0.0";
 /** midi is active and finished its setup (after `midi-qol.midiReady`). An enabled module may still not be running. */
 export declare function isRunning(): boolean;
 export declare function markRunning(): void;

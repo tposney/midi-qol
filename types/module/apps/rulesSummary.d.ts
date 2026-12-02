@@ -1,8 +1,27 @@
-import type { RulesGroup } from "../lib/entries/rulesSummary.js";
+import { type EntryDocument } from "../lib/entries/homes.js";
+import { type RulesGroup } from "../lib/entries/rulesSummary.js";
 /** The rules of a document in words, read-only, with a way to the events view: drawn into the system's sheets */
-export declare function rulesSummaryElement(groups: RulesGroup[], open: () => void): HTMLElement;
+export declare function rulesSummaryElement(groups: RulesGroup[], open: (holders: string[]) => void): HTMLElement;
 /** Into each of the sheet's listed tabs (the first that exists: sheets differ), else the end of its content; redrawn each render */
 export declare function drawRulesSummary(root: HTMLElement, places: {
     selector: string;
     groups: RulesGroup[];
-}[], open: () => void): void;
+}[], open: (holders: string[]) => void): void;
+/** A sheet the summary is drawn in: where it is, and how to leave it */
+export interface RulesSheet {
+    element?: HTMLElement;
+    position: {
+        left?: number | null;
+        top?: number | null;
+        width?: number | null;
+    };
+    close(): Promise<unknown>;
+    changeTab?(tab: string, group: string): void;
+}
+/** `holders`: what holds the rules the summary shows (uuids: the item, activities, effects), in its order */
+type RulesOpener = (sheet: RulesSheet, document: EntryDocument, holders: string[]) => void;
+/** What the summary's button opens, in place of midi's rules form; the returned function puts midi's back */
+export declare function setRulesOpener(open: RulesOpener): () => void;
+/** The document's rules in words on the system's sheets, which have no place for them: an item's by its activities and by its effects */
+export declare function registerRulesSummary(): void;
+export {};
