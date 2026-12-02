@@ -111,7 +111,9 @@ function numberFrom(value: unknown, rollData: Record<string, any>): number | und
  *   (castData.saveDC; the activity's current DC only when none was recorded);
  * - `{ type: "save", ability, dc }`; `{ type: "check", ability, skill?: [...], dc }`;
  * - a save's `damage` (a formula), `damageType`, `onSave` ("half" | "none" | "full"); a damage action's `formula`;
- * - `label`, `flavor`, `rollMode`, `killAnim`, `macro` for its card.
+ * - `label`, `flavor`, `rollMode`, `killAnim`, `macro` for its card;
+ * - `magic` (a magical effect's save; not given: the applying item is a spell), `damageFirst` (damage before the save),
+ *   `incapacitated` (rolled though the bearer is incapacitated), `perStack` (the damage once per stack of the effect).
  */
 function tickFor(kind: TickKind, action: Record<string, unknown>, effect: ActiveEffect.Implementation, rollData: Record<string, any>): Tick | undefined {
   if (kind === "save" && action.tick && typeof action.tick === "object") return action.tick as Tick;
@@ -140,11 +142,11 @@ function tickFor(kind: TickKind, action: Record<string, unknown>, effect: Active
   const text = (key: string) => typeof action[key] === "string" ? action[key] as string : undefined;
   return {
     label: text("label") ?? effect.name, rollType, rollTypeString: rollType, saveAbility: abilities, saveAbilityString: abilities.join("|"),
-    saveDC: dc, saveMagic: spell,
+    saveDC: dc, saveMagic: typeof action.magic === "boolean" ? action.magic : spell,
     // Its @entry.origin references resolved now: the tick's item has none of the effect's data
-    damageRoll: text(kind === "damage" ? "formula" : "damage")?.replace(/@entry\.origin\.(\w+)/g, (_, key: string) => String(rollData.entry?.origin?.[key] ?? 0)), damageType: text("damageType") ?? "", damageBeforeSave: false, saveDamage: onSave,
-    allowIncapacitated: false, killAnim: !!action.killAnim, macro: text("macro"), chatFlavor: text("flavor") ?? "", rollMode: text("rollMode"),
-    fastForwardDamage: true, fastForwardAttack: true, autoRollAttack: true, autoRollDamage: true, multiplyByStacks: false
+    damageRoll: text(kind === "damage" ? "formula" : "damage")?.replace(/@entry\.origin\.(\w+)/g, (_, key: string) => String(rollData.entry?.origin?.[key] ?? 0)), damageType: text("damageType") ?? "", damageBeforeSave: !!action.damageFirst, saveDamage: onSave,
+    allowIncapacitated: !!action.incapacitated, killAnim: !!action.killAnim, macro: text("macro"), chatFlavor: text("flavor") ?? "", rollMode: text("rollMode"),
+    fastForwardDamage: true, fastForwardAttack: true, autoRollAttack: true, autoRollDamage: true, multiplyByStacks: !!action.perStack
   };
 }
 

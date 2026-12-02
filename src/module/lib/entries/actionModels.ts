@@ -92,7 +92,8 @@ export function registerMidiActionModels(): void {
   const MODIFIERS = ["advantage", "disadvantage"];
   /** A tick's card (an effect's turn): its flavor, roll mode, kill animation and macro */
   const tickCard = (key: string) => ({ flavor: str(F("flavor")), rollMode: select(F("rollMode"), words(key, "rollMode", ["publicroll", "gmroll", "blindroll", "selfroll"])),
-    killAnim: bool(F("killAnim")), macro: str(F("tickMacro")) });
+    killAnim: bool(F("killAnim")), macro: str(F("tickMacro")),
+    magic: tri(F("tickMagic")), damageFirst: bool(F("damageFirst")), incapacitated: bool(F("incapacitated")), perStack: bool(F("perStack")) });
   /** A formula, or `{ value, units }` (a range or duration with its own units) */
   const amount = (label: string, units: Choices) => {
     const parts = group(label, { value: formula(F("value"), true), units: select(F("units"), units) });
@@ -160,7 +161,7 @@ export function registerMidiActionModels(): void {
   });
   model("save", () => ({ ...rollFields("save"), damage: formula(F("damageOnFail")), damageType: select("DND5E.DamageType", listed("damageTypes"), "damageType"),
     onSave: select(F("onSave"), words("save", "onSave", ["half", "none", "full"])), label: label(), ...tickCard("save") }), { applying: true }, "activity?,ability?");
-  model("check", () => ({ ...rollFields("check"), label: label() }), { ability: "str", dc: 10 }, "activity?,ability?,skill?");
+  model("check", () => ({ ...rollFields("check"), label: label(), ...tickCard("check") }), { ability: "str", dc: 10 }, "activity?,ability?,skill?");
   model("use", () => ({ activity: select(F("use"), activities), item: itemRef(F("activityItem")),
     to: whom(F("useTo"), () => ({ target: say("midi-qol.Entries.Option.use.target"),
       ...Object.fromEntries(["targets", "hitTargets", "missedTargets", "failedSaves", "saveTargets", "self", "near", "retarget"].map(v => [v, say(`midi-qol.TriggeredActivityTargetOptions.${v}`)])) })),
