@@ -1,6 +1,5 @@
 import { i18n } from "../../midi-qol.js";
 import { configSettings } from "../settings.js";
-import { HiddenGroundCueConfig } from "../apps/HiddenGroundCueConfig.js";
 
 // Shades the squares of lower floors, seen through openings in the viewed level's floor, where a creature
 // standing there would not be shown: the line from the eye is blocked by a floor edge or a lower level's wall.
@@ -65,18 +64,6 @@ let generation = 0;
 
 const STYLES = ["tint", "dim", "hatch", "outline", "hatchOutline"] as const;
 type CueStyle = typeof STYLES[number];
-
-/** Its settings window button; registered after midi's own settings button, so listed after it. */
-export function registerHiddenGroundCueMenu() {
-  game.settings?.registerMenu("midi-qol", "hiddenGroundCueMenu", {
-    name: "midi-qol.HiddenGroundCue.Menu.Name",
-    label: "midi-qol.HiddenGroundCue.Menu.Label",
-    hint: "midi-qol.HiddenGroundCue.Menu.Hint",
-    icon: "fa-solid fa-layer-group",
-    type: HiddenGroundCueConfig as never,
-    restricted: false
-  });
-}
 
 export function registerHiddenGroundCueSetting() {
   const redraw = () => { lastKey = ""; schedule(); };

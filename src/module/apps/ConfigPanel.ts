@@ -5,12 +5,14 @@ import { SETTINGS_FEATURES, SETTINGS_PROFILES, levelOf, profileOf, sameValue, ty
 import { MIDI_SETTINGS } from "../lib/settingsTable.js";
 import { SETTINGS_SECTIONS, SETTINGS_TABS, type SettingRowLayout } from "../lib/settingsLayout.js";
 import { openTurnHudConfig } from "./TurnHudConfig.js";
+import { HiddenGroundCueConfig } from "./HiddenGroundCueConfig.js";
+import { SoundConfigPanel } from "./SoundConfigPanel.js";
 import { chooseJsonFile } from "../lib/fileDialogs.js";
 import { registeredSettings, settingValue } from "../lib/settingsRegistry.js";
 import { providers as servicesProviders } from "../api/services.js";
 import { rulesTextCompendiumChoices } from "../lib/rulesText.js";
 import { criticalDamage, criticalDamageChoices, coloredBorders, coloredBordersOptions, importSettingsFromJSON, exportSettingsToJSON, wallsBlockRangeOptionsNew, visionTestHeightOptions, templateOriginHeightOptions, templatePlacedOriginOptions, coverCalculationOptions, hiddenAdvantageOptions, addDeadOptions, rollNPCSavesOptions, playerRollSavesOptions, autoCheckHitOptions, autoTargetOptions, rangeTargetOptions, requiresTargetsOptions, autoCheckSavesOptions, saveSummaryStyleOptions, chatCardSummariesOptions, autoRollDamageOptions, removeButtonsOptions, autoApplyDamageOptions, playerDamageCardOptions, damageImmunitiesOptions, showItemDetailsOptions, doReactionsOptions, gmDoReactionsOptions, autoCEEffectsOptions, showReactionAttackRollOptions, recordAOOOptions, EnforceReactionsOptions, EnforceMovementOptions, OpportunityAttacksOptions, ForcedMovementProviderOptions, ProneStandingOptions, autoEffectsOptions, requireMagicalOptions, gmAttackDisplayOptions, gmDamageDisplayOptions, gmDsnDisplayOptions, blindRollDisplayOptions, checkFlankingOptions, flankingBonusOptions, rollAlternateOptions, consumeResourceOptions, averageDamageOptions, removeConcentrationEffectsOptions, incapacitatedOptions, checkRangeOptions, targetMustBeSeenOptions, invisAdvantageOptions, confirmAttackDamageOptions, legendaryResistanceOptions, challengeModeArmorOptions, saveDROrderOptions, defaultOtherActivityOptions, doConcentrationCheckOptions, activationAutomationOptions, safeGetGameSetting, distanceMeasurementOptions } from "../settings.js"
-import { configSettings } from "../settings.js"
+import { configSettings, confirmResetSettings } from "../settings.js"
 import { warn, i18n, error, debugEnabled, GameSystemConfig, ceInterface, MODULE_ID } from "../../midi-qol.js";
 import { installedModules } from "../setupModules.js";
 import type { SelectOptions } from "../../globals.js";
@@ -22,9 +24,29 @@ const ROW_TEMPLATES = "modules/midi-qol/templates/apps/ConfigPanel/rows";
 /** The tabs drawn from the layout: all but the two with templates of their own */
 const LAYOUT_TABS = SETTINGS_TABS.filter(id => id !== "overview" && id !== "modules");
 
+/** Windows holding settings of their own, each opened by a button row of the layout (`open`) */
+const SETTINGS_OPENERS: Record<string, { label: string, hint: string, button: string, icon: string, open: () => void }> = {
+  hiddenGround: {
+    label: "midi-qol.HiddenGroundCue.Menu.Name", hint: "midi-qol.HiddenGroundCue.Menu.Hint", button: "midi-qol.HiddenGroundCue.Menu.Label", icon: "fa-solid fa-layer-group",
+    open: () => void new HiddenGroundCueConfig().render({ force: true })
+  },
+  sounds: {
+    label: "midi-qol.SoundSettings.Name", hint: "midi-qol.SoundSettings.Hint", button: "midi-qol.HiddenGroundCue.Menu.Label", icon: "fa-solid fa-volume-high",
+    open: () => void new SoundConfigPanel().render({ force: true })
+  },
+  authoring: {
+    label: "midi-qol.Authoring.Menu.Name", hint: "midi-qol.Authoring.Menu.Hint", button: "midi-qol.HiddenGroundCue.Menu.Label", icon: "fa-solid fa-pen-ruler",
+    open: () => void new AuthoringConfig().render({ force: true })
+  }
+};
+
 /** A layout row as its template draws it: a setting's control with its label, hint and value, or a template of its own */
 function rowContext(row: SettingRowLayout, context: Record<string, unknown>): Record<string, unknown> | undefined {
   if ((row.when && !context[row.when]) || (row.unless && context[row.unless])) return undefined;
+  if (row.open) {
+    const opener = SETTINGS_OPENERS[row.open];
+    return opener && { open: row.open, label: i18n(opener.label), hint: i18n(opener.hint), button: i18n(opener.button), icon: opener.icon, shownWhen: row.shownWhen, search: row.open };
+  }
   if (row.setting) return gameSettingRow(row);
   const entry = row.key ? MIDI_SETTINGS[row.key] : undefined;
   const part = row.part ?? entry?.part;
@@ -587,6 +609,9 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
   async _onRender(context, options) {
     super._onRender(context, options);
     this.element.querySelector("[data-midi-open-turnhud]")?.addEventListener("click", () => openTurnHudConfig());
+    for (const button of Array.from(this.element.querySelectorAll<HTMLElement>("[data-midi-open]")))
+      button.addEventListener("click", () => SETTINGS_OPENERS[button.dataset.midiOpen ?? ""]?.open());
+    this.element.querySelector("#midi-qol-reset-config")?.addEventListener("click", () => void confirmResetSettings());
     // A feature's other settings shown only while its first setting is on (data-midi-reveal="<its name>", or several
     // names: any of them on). On: a ticked box, a choice other than none / off, a number above 0, some text.
     const form = this.element as HTMLElement;
@@ -670,7 +695,9 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
     // midi's own game settings drawn in the panel: each saved as itself, when changed
     for (const [key, value] of Object.entries((foundry.utils.expandObject(realData) as Record<string, Record<string, unknown>>)[GAME_SETTING] ?? {})) {
       const now = game.settings?.get(MODULE_ID, key as never) as unknown;
-      if (!sameValue(now, value) && game.user?.can("SETTINGS_MODIFY")) await game.settings?.set(MODULE_ID, key as never, value as never);
+      if (sameValue(now, value) || !game.user?.can("SETTINGS_MODIFY")) continue;
+      await game.settings?.set(MODULE_ID, key as never, value as never);
+      if ((game.settings?.settings.get(`${MODULE_ID}.${key}` as never) as { requiresReload?: boolean } | undefined)?.requiresReload) needReload = true;
     }
     delete realData[GAME_SETTING];
     for (const path of Object.keys(realData)) if (path.startsWith(`${GAME_SETTING}.`)) delete realData[path];

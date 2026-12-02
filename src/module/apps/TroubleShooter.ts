@@ -5,7 +5,8 @@ import { setSetting, unmetSettingNeeds } from "../services/settingNeeds/service.
 import { chooseJsonFile } from "../lib/fileDialogs.js";
 import { i18n, i18nFormat, systemConcentrationId } from "../../midi-qol.js";
 import { ModuleReviewDialog } from "./ModuleReviewDialog.js";
-import { autoApplyDamageOptions, autoCEEffectsOptions, autoCheckHitOptions, autoCheckSavesOptions, autoEffectsOptions, autoTargetOptions, CheckedAuthorsList, checkedModuleList, checkMechanic, collectModuleData, collectSettingData, configSettings, coverCalculationOptions, exportSettingsToJSON, importSettingsFromJSON, rangeTargetOptions, safeGetGameSetting } from "../settings.js";
+import { DependentsExplorer } from "./DependentsExplorer.js";
+import { autoApplyDamageOptions, autoCEEffectsOptions, autoCheckHitOptions, autoCheckSavesOptions, autoEffectsOptions, autoTargetOptions, CheckedAuthorsList, checkedModuleList, checkMechanic, collectModuleData, debugOptions, collectSettingData, configSettings, coverCalculationOptions, exportSettingsToJSON, importSettingsFromJSON, rangeTargetOptions, safeGetGameSetting } from "../settings.js";
 import { USEFUL_MODULE_VERSIONS, getModuleVersion, installedModules } from "../setupModules.js";
 import { featureOverlapProblems } from "../featureOverlaps.js";
 import { fillAllRulesText, itemsLackingRulesText } from "../lib/rulesText.js";
@@ -73,7 +74,8 @@ export class TroubleShooter extends HandlebarsApplicationMixin(ApplicationV2) {
       clear: TroubleShooter.#onClear,
       overwrite: TroubleShooter.#onOverwrite,
       reviewModules: TroubleShooter.#onReviewModules,
-      removeTerm: TroubleShooter.#onRemoveTerm
+      removeTerm: TroubleShooter.#onRemoveTerm,
+      dependents: () => void new DependentsExplorer().render({ force: true })
     }
   };
 
@@ -235,6 +237,9 @@ export class TroubleShooter extends HandlebarsApplicationMixin(ApplicationV2) {
 
   async _onRender(context, options) {
     super._onRender(context, options);
+    // The GM's diagnostic settings, saved as they change
+    for (const control of Array.from((this.element as HTMLElement).querySelectorAll<HTMLInputElement | HTMLSelectElement>("[data-midi-diagnostics] [name]")))
+      control.addEventListener("change", () => void game.settings?.set("midi-qol", control.name as never, (control instanceof HTMLInputElement ? control.checked : control.value) as never));
     for (let i = 0; i < this._fixerFuncs.length; i++) {
       const id = `#fixer-${i + 1}`;
       const fixerFunc = this._fixerFuncs[i];
@@ -273,6 +278,9 @@ export class TroubleShooter extends HandlebarsApplicationMixin(ApplicationV2) {
   async _prepareContext(options) {
     let context: any = foundry.utils.deepClone(TroubleShooter.data);
     context = foundry.utils.mergeObject(await super._prepareContext(options), context, {inplace: false});
+    if (game.user?.isGM && context.isLocal) context.diagnostics = {
+      debug: game.settings?.get("midi-qol", "Debug"), debugOptions, weakReferences: game.settings?.get("midi-qol", "UseWeakReferences")
+    };
     context.hasIncompatible = context.summary.incompatible.length > 0;
     context.hasOutOfDate = context.summary.outOfDate.length > 0;
     context.hasPossibleOutOfData = context.summary.possibleOutOfDate.length > 0;

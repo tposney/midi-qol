@@ -434,7 +434,6 @@
   "midi-qol.MidiProperties": "Propiedades Midi-qol del elemento",
   "midi-qol.SoundSettings.Name": "Configurar sonidos personalizados de Midi",
   "midi-qol.SoundSettings.Hint": "Configurar sonidos personalizados de midi-qol para las tiradas de elementos",
-  "midi-qol.SoundSettings.Label": "Configurar sonidos personalizados de midi-qol para las tiradas de elementos",
   "midi-qol.SoundSettingsBlurb": {
     "1": "Empezando..."
   },

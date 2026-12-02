@@ -26,7 +26,7 @@
         {{else}}
         <div class="form-group" data-search="{{search}}"{{#if shownWhen}} data-midi-reveal="{{shownWhen}}"{{/if}}>
             <label>{{label}}</label>
-            {{> midiSettingControl}}
+            {{#if open}}<div class="form-fields"><button type="button" data-midi-open="{{open}}"><i class="{{icon}}"></i> {{button}}</button></div>{{else}}{{> midiSettingControl}}{{/if}}
             {{#if (or hint choiceHints hintItems)}}<div class="notes midi-qol-faint">{{{hint}}}{{#if hintItems}}<ul class="midi-qol-hint-items">{{#each hintItems}}<li>{{{this}}}</li>{{/each}}</ul>{{/if}}{{#each choiceHints}}<p class="midi-qol-choice-hint" data-choice-hint="{{choice}}"{{#unless selected}} hidden{{/unless}}><strong>{{label}}</strong>: {{{text}}}</p>{{/each}}</div>{{/if}}
         </div>
         {{/if}}

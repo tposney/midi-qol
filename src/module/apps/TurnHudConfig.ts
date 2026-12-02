@@ -173,6 +173,9 @@ export class TurnHudConfig extends HandlebarsApplicationMixin(ApplicationV2) {
       this.#own.push(() => h.provider.openSettings?.());
       return { index: this.#own.length - 1, label: h.provider.label };
     });
+    // Each player's own marking of hidden lower floors
+    this.#own.push(() => void import("./HiddenGroundCueConfig.js").then(({ HiddenGroundCueConfig }) => new HiddenGroundCueConfig().render({ force: true })));
+    ownSettings.push({ index: this.#own.length - 1, label: i18n("midi-qol.HiddenGroundCue.Menu.Name") });
     // The GM's: core's combat tracker Skip Defeated, a part of a SchemaField setting
     const trackerConfig = game.settings?.settings.get(`core.${SKIP_DEAD_CONFIG}`) as { type?: { fields?: Record<string, foundry.data.fields.DataField.Any> } } | undefined;
     const skipField = trackerConfig?.type?.fields?.[SKIP_DEAD];

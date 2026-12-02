@@ -1,10 +1,8 @@
 {
-    "midi-qol.ResetDefaults.Name": "重設所有設定",
     "midi-qol.ResetDefaults.Title": "將所有設定重設為預設值",
     "midi-qol.ResetDefaults.Content": "這將會把「所有」midi-qol 設定重置。這包含工作流(Workflow)設定與所有遊戲設定。此動作無法復原，確定要繼續嗎？",
     "midi-qol.ResetDefaults.Confirm": "確認重設所有設定",
     "midi-qol.ResetDefaults.Button": "將所有設定重設為預設值",
-    "midi-qol.ResetDefaults.Hint": "將所有 midi-qol 設定重置為預設值",
     "midi-qol.DamageImmunities.Name": "套用傷害免疫",
     "midi-qol.DamageImmunities.Hint": "當使用 midi-qol 傷害按鈕或自動套用傷害時，將計算目標的傷害免疫/易傷/抗性。所有傷害類型都會被檢查。",
     "midi-qol.ShowItemDetails.Name": "在聊天卡片中顯示物品詳情",
@@ -621,7 +619,6 @@
     "midi-qol.EnforceBonusActions.Content": "你在本輪已使用過附贈動作。確定要繼續嗎？",
     "midi-qol.SoundSettings.Name": "配置 Midi 自定義音效",
     "midi-qol.SoundSettings.Hint": "為物品擲骰設定 midi-qol 自定義音效。",
-    "midi-qol.SoundSettings.Label": "配置 Midi 自定義音效",
     "midi-qol.LaunchSetupWizard.Name": "設定嚮導",
     "midi-qol.LaunchSetupWizard.Label": "啟動設定嚮導",
     "midi-qol.LaunchSetupWizard.Hint": "開啟 midi-qol 逐步配置嚮導。",

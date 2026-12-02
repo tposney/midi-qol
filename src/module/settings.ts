@@ -1,23 +1,21 @@
 import { overlaySettingChanged } from "./lib/entries/overlays.js";
 import { providers as serviceProviders } from "./api/services.js";
 import { TurnHudConfig } from "./apps/TurnHudConfig.js";
-import { registerHiddenGroundCueMenu, registerHiddenGroundCueSetting } from "./lib/hiddenGroundCue.js";
+import { registerHiddenGroundCueSetting } from "./lib/hiddenGroundCue.js";
 import { registerInsideLookSetting } from "./lib/insideLook.js";
 import { registerStackPicker } from "./lib/stackPicker.js";
 import { applyChatCardSummaries, registerChatCardSummariesSetting } from "./lib/chatCardSummaries.js";
 import { registerRulesTextSettings } from "./lib/rulesText.js";
 import { debug, setDebugLevel, i18n, debugEnabled, updateFlankingStatusEffects } from "../midi-qol.js";
-import { AuthoringConfig, ConfigPanel } from "./apps/ConfigPanel.js"
-import { DependentsExplorer } from "./apps/DependentsExplorer.js";
+import { ConfigPanel } from "./apps/ConfigPanel.js"
 import { ModuleReviewDialog } from "./apps/ModuleReviewDialog.js";
-import { SoundConfigPanel } from "./apps/SoundConfigPanel.js";
 import { TroubleShooter } from "./apps/TroubleShooter.js";
 import { Workflow } from "./Workflow.js";
 import type { SelectOptions } from "../globals.js";
 
 const { ApplicationV2 } = foundry.applications.api;
 
-// Settings menus that act instead of drawing a window: launch the setup wizard (a hook), confirm a reset
+// A settings menu that acts instead of drawing a window: launch the setup wizard (a hook)
 class LaunchWizardSubmenu extends ApplicationV2 {
   override async render(): Promise<this> {
     Hooks.call("midi-qol-setup-wizard.launch");
@@ -25,17 +23,15 @@ class LaunchWizardSubmenu extends ApplicationV2 {
   }
 }
 
-class ResetSettingsSubmenu extends ApplicationV2 {
-  override async render(): Promise<this> {
-    const confirmed = await foundry.applications.api.DialogV2.confirm({
-      window: { title: i18n("midi-qol.ResetDefaults.Title") },
-      content: `<p>${i18n("midi-qol.ResetDefaults.Content")}</p>`,
-      yes: { label: i18n("midi-qol.ResetDefaults.Confirm") },
-      no: { label: i18n("Cancel") }
-    });
-    if (confirmed) await resetConfigSettingsToDefaults();
-    return this;
-  }
+/** Every midi setting back to its default, once confirmed (the Table settings' Overview) */
+export async function confirmResetSettings(): Promise<void> {
+  const confirmed = await foundry.applications.api.DialogV2.confirm({
+    window: { title: i18n("midi-qol.ResetDefaults.Title") },
+    content: `<p>${i18n("midi-qol.ResetDefaults.Content")}</p>`,
+    yes: { label: i18n("midi-qol.ResetDefaults.Confirm") },
+    no: { label: i18n("Cancel") }
+  });
+  if (confirmed) await resetConfigSettingsToDefaults();
 }
 
 let fastForwardMigrationDone = false;
@@ -1735,7 +1731,7 @@ export const registerSettings = function () {
     scope: "world",
     default: false,
     type: Boolean,
-    config: true,
+    config: false,
     onChange: fetchParams
   });
   
@@ -1790,16 +1786,8 @@ export const registerSettings = function () {
     // A player sees their own; a GM everyone's
     restricted: false
   });
-  // Target confirmation is per player, edited from the Player settings window
-  registerHiddenGroundCueMenu();
-  game.settings.registerMenu("midi-qol", "authoringMenu", {
-    name: "midi-qol.Authoring.Menu.Name",
-    label: "midi-qol.HiddenGroundCue.Menu.Label",
-    hint: "midi-qol.Authoring.Menu.Hint",
-    icon: "fa-solid fa-pen-ruler",
-    type: AuthoringConfig as never,
-    restricted: true
-  });
+  // Target confirmation and the hidden-ground cue are per player, edited from the Player settings window; sounds,
+  // authoring and the reset are reached from the Table settings, the diagnostics from the TroubleShooter
 
 
 
@@ -1815,14 +1803,6 @@ export const registerSettings = function () {
   }
 
 
-  game.settings.registerMenu("midi-qol", "midi-qol-sounds", {
-    name: "midi-qol.SoundSettings.Name",
-    label: "midi-qol.SoundSettings.Label",
-    hint: "midi-qol.SoundSettings.Hint",
-    icon: "fas fa-dice-d20",
-    type: SoundConfigPanel,
-    restricted: true
-  });
 
 
   game.settings.register("midi-qol", "playerControlsInvisibleTokens", {
@@ -1830,7 +1810,7 @@ export const registerSettings = function () {
     hint: "midi-qol.playerControlsInvisibleTokens.Hint",
     scope: "world",
     default: false,
-    config: true,
+    config: false,
     type: Boolean,
     requiresReload: true
   });
@@ -1843,7 +1823,7 @@ export const registerSettings = function () {
     type: String,
     choices: { milestones: "midi-qol.ChatCardUpdates.milestones", everyStep: "midi-qol.ChatCardUpdates.everyStep" },
     onChange: fetchParams,
-    config: true
+    config: false
   });
 
 
@@ -1853,7 +1833,7 @@ export const registerSettings = function () {
     scope: "world",
     default: "None",
     type: String,
-    config: true,
+    config: false,
     choices: debugOptions,
     onChange: fetchParams
   });
@@ -1864,39 +1844,8 @@ export const registerSettings = function () {
     scope: "world",
     default: false,
     type: Boolean,
-    config: true,
+    config: false,
     onChange: fetchParams
-  });
-
-  game.settings.registerMenu("midi-qol", "dependentsExplorer", {
-    name: "midi-qol.DependentsExplorer.Name",
-    label: "midi-qol.DependentsExplorer.Label",
-    icon: "fas fa-sitemap",
-    hint: "midi-qol.DependentsExplorer.Hint",
-    type: DependentsExplorer as any,
-    restricted: true
-  });
-
-  Hooks.on("renderSettingsConfig", (app, html) => {
-    if (game.user?.isGM) return;
-    const element = html instanceof HTMLElement ? html : html[0];
-    if (!element) return;
-    const menuButton = element.querySelector('[data-key="midi-qol.dependentsExplorer"]');
-    if (menuButton) {
-      const formGroup = menuButton.closest(".form-group");
-      if (formGroup) {
-        (formGroup as HTMLElement).style.display = "none";
-      }
-    }
-  });
-
-  game.settings.registerMenu("midi-qol", "resetSettings", {
-    name: "midi-qol.ResetDefaults.Name",
-    label: "midi-qol.ResetDefaults.Button",
-    hint: "midi-qol.ResetDefaults.Hint",
-    icon: "fas fa-triangle-exclamation",
-    type: ResetSettingsSubmenu,
-    restricted: true
   });
 
   game.settings.registerMenu("midi-qol", "troubleShooter", {

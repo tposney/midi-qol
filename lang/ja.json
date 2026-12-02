@@ -542,7 +542,6 @@
   "midi-qol.EnforceBonusActions.Content": "このラウンドのボーナスアクションは使用済です。それでも続行しますか？",
   "midi-qol.SoundSettings.Name": "Midiカスタムサウンド設定",
   "midi-qol.SoundSettings.Hint": "アイテムロール時のMidiカスタムサウンドを設定します。",
-  "midi-qol.SoundSettings.Label": "Midiカスタムサウンド設定",
   "midi-qol.SoundSettingsBlurb": {
     "1": "【はじめに】",
     "2": "「Create Sample playlist」を選択すると、いくつかのサウンドが登録されたプレイリスト「Midi Item Sounds」が作成されます。",

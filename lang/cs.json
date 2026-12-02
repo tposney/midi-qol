@@ -536,7 +536,6 @@
   "midi-qol.EnforceBonusActions.Content": "V tomto kole již byla bonusová akce použita. Chceš pokračovat i tak?",
   "midi-qol.SoundSettings.Name": "Nastavení vlastních zvuků Midi",
   "midi-qol.SoundSettings.Hint": "Nastaví vlastní zvuky Midi-QoL pro hody položek.",
-  "midi-qol.SoundSettings.Label": "Nastavit vlastní zvuky Midi",
   "midi-qol.SoundSettingsBlurb": {
     "1": "Začínáme...",
     "2": "Vyber 'Vytvořit ukázkový playlist', což vytvoří playlist 'Zvuky položek Midi' s několika zvuky",

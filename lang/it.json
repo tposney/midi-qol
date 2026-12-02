@@ -539,7 +539,6 @@
 "midi-qol.EnforceBonusActions.Content": "Hai usato la tua azione bonus in questo round. Vuoi procedere comunque?",
 "midi-qol.SoundSettings.Name": "Configura Suoni Personalizzati Midi",
 "midi-qol.SoundSettings.Hint": "Imposta i suoni personalizzati di Midi-qol per i tiri degli oggetti",
-"midi-qol.SoundSettings.Label": "Configura Suoni Personalizzati Midi",
 "midi-qol.SoundSettingsBlurb": {
   "1": "Per iniziare...",
   "2": "Scegli 'Crea elenco di riproduzione di esempio', che creerà un elenco di riproduzione 'Suoni Oggetti Midi' con alcuni suoni",
