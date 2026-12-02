@@ -1,4 +1,5 @@
 import { bonusEffectOf } from "./actionFields.js";
+import { trace } from "../../api/trace.js";
 import { isCasting } from "../useCause.js";
 import { register } from "../../api/services.js";
 import { unTimedExecuteAsGM } from "../../GMAction.js";
@@ -120,6 +121,8 @@ async function raiseListed(workflow: Workflow, list: EventAt[]): Promise<void> {
   for (const at of list) {
     if (workflow.aborted) return;
     if (at.when && !at.when(workflow)) continue;
+    // Where the use raises the event, whether or not anything has a rule for it
+    trace("event", at.eventId);
     if (!at.targets) {
       const context = useContext(workflow);
       if (anyEntries(at.eventId, context)) await runEvent(at.eventId, context);

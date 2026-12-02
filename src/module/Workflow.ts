@@ -1,4 +1,5 @@
 import { tokenFor } from "./lib/tokenResolver.js";
+import { trace } from "./api/trace.js";
 import { reactorsFor } from "./lib/reactionReach.js";
 import { activityTargetFilter } from "./lib/targetFilter.js";
 import { nearCandidates, pickNearTargets, resolveTriggerActivity, type ChainState, type NearDisposition, type TriggerSpec } from "./lib/chain.js";
@@ -51,6 +52,7 @@ import { raiseDamaged, raiseUseEvents } from "./lib/entries/useEvents.js";
 import { entryCoverFor } from "./lib/entries/serviceEvents.js";
 import { applyRetarget, takeRetarget } from "./lib/entries/redirection.js";
 import { raiseStepCues, stepPresentationWait } from "./lib/cues.js";
+import { addUseAdapter, runUsePass, runUsePoint, USE_ORDER } from "./steps/usePoints.js";
 import { stopPresentations } from "./services/presenters/service.js";
 import { coverAnswer, coverLevelFor } from "./services/cover/service.js";
 import { targetEvent } from "./lib/entries/responseEvents.js";
@@ -2841,16 +2843,8 @@ export class Workflow {
           return true;
         },
         cancelled: () => { this.outcome = "cancelled"; },
-        // Named after the step (midi's or a module's): a module's step has hooks and passes as midi's do
-        pass: async (prePost, step) => {
-          const result = await this.callOnUseMacrosForAction(prePost, step as string);
-          await raiseUseEvents(this, prePost, step);
-          raiseStepCues(this, prePost, step);
-          const presenting = stepPresentationWait(this, prePost, step);
-          if (presenting) await presenting;
-          return result;
-        },
-        hook: (prePost, step) => this.callHooksForAction(prePost, step as string),
+        // Named after the step (midi's or a module's): a module's step has its points as midi's do
+        point: async (prePost, step) => step ? runUsePoint(this, prePost, step, nameOf(step)) : true,
         changes: step => this.assembledSteps.anchors[step],
         flowNext: step => stepAfterInFlow(getFlow(this.flowId)?.steps ?? [], step),
         get move() { return workflow.#stepMove; },
@@ -3022,11 +3016,10 @@ export class Workflow {
       return step.run({ ...extra, workflow: this, next });
     };
     const inserted = async (stepId: string) => {
-      await this.callOnUseMacrosForAction("pre", stepId);
-      if (await this.callHooksForAction("pre", stepId) === false) return;
+      const name = getStep(stepId)?.name ?? stepId;
+      if (!await runUsePoint(this, "pre", stepId, name, true)) return;
       await runModule(stepId, async () => undefined);
-      await this.callOnUseMacrosForAction("post", stepId);
-      await this.callHooksForAction("post", stepId);
+      await runUsePoint(this, "post", stepId, name, true);
     };
     for (const stepId of anchor.before) await inserted(stepId);
     let result: T | undefined;
@@ -3044,6 +3037,7 @@ export class Workflow {
 
   /** A reaction trigger: the reaction step for `triggerType` (REACTION_STEPS), whose default asks the target (doReactions) */
   async askReactionsStep(target: TokenOrDocument | string, triggerTokenUuid: string | null | undefined, triggeringRoll: Roll | null | undefined, triggerType: string, options: any = {}): Promise<ReactionResult> {
+    trace("reaction", triggerType);
     const id = REACTION_STEPS[triggerType];
     const replaced = this.replacedPort("askReactions");
     const askOf = (reactor: TokenOrDocument | string, reactorOptions: any) => (replaced ?? doReactions)(reactor, triggerTokenUuid, triggeringRoll, triggerType, reactorOptions) as Promise<ReactionResult>;
@@ -3555,18 +3549,15 @@ export class Workflow {
     if (configSettings.autoItemEffects === "off" && !this.forceApplyEffects) return false;
 
     // TODO look at macros being per activity rather than per item
-    if (this.activity.item) {
-      if (configSettings.allowUseMacro && this.workflowOptions.noOnUseMacro !== true) {
-        let results: any[] = await this.callMacros(this.activity.item, this.onUseMacros?.getMacros("preActiveEffects"), "OnUse", "preActiveEffects");
-        // A macro returning {haltEffectsApplication: true} stops the effects
-        if (results.some(r => r?.haltEffectsApplication))
-          return false;
-        results = await this.callMacros(this.ammunition, this.ammunitionOnUseMacros?.getMacros("preActiveEffects"), "OnUse", "preActiveEffects");
-        if (results.some(r => r?.haltEffectsApplication))
-          return false;
-      }
-    }
-    return true;
+    if (!this.activity.item) return true;
+    return runUsePass(this, "preActiveEffects", async point => {
+      if (!(configSettings.allowUseMacro && this.workflowOptions.noOnUseMacro !== true)) return;
+      let results: any[] = await this.callMacros(this.activity.item, this.onUseMacros?.getMacros("preActiveEffects"), "OnUse", "preActiveEffects");
+      // A macro returning {haltEffectsApplication: true} stops the effects
+      if (results.some(r => r?.haltEffectsApplication)) return point.cancel();
+      results = await this.callMacros(this.ammunition, this.ammunitionOnUseMacros?.getMacros("preActiveEffects"), "OnUse", "preActiveEffects");
+      if (results.some(r => r?.haltEffectsApplication)) point.cancel();
+    });
   }
 
   /** The effects to apply: resolved from the activities' profiles, chosen, split between self and targets */
@@ -4594,6 +4585,7 @@ export class Workflow {
   }
 
   async expireTargetEffects(expireList: string[]) {
+    trace("expire.targets", expireList.join("+"));
     if (debugEnabled > 0) warn(`expireTargetEffects | ${expireList}`)
     // Every target, with a canvas token or not: a target on another scene or level still has its effects expired
     for (let target of this.targets.documents) {
@@ -7181,13 +7173,14 @@ export class Workflow {
         "TargetOnUse",
         healedDamaged,
         targetMacroOptions(token));
-      // isDamaged / isHealed effects end after the damage is applied (Hooks.ts expireOnDamage), not here
+      // isDamaged / isHealed effects end after the damage is applied (lib/factExpiry.ts), not here
     }
     // preDamageApplication macros may change the damage
-    if (configSettings.allowUseMacro && this.item.flags) {
+    await runUsePass(this, "preDamageApplication", async () => {
+      if (!(configSettings.allowUseMacro && this.item.flags)) return;
       await this.callMacros(this.item, this.onUseMacros?.getMacros("preDamageApplication"), "OnUse", "preDamageApplication");
       if (this.ammunition) await this.callMacros(this.ammunition, this.ammunitionOnUseMacros?.getMacros("preDamageApplication"), "OnUse", "preDamageApplication", damages);
-    }
+    }, { damages: this.damageItem, target: token });
     Object.assign(damages, this.damageItem);
 
   }
@@ -9273,3 +9266,16 @@ function evaluateChainLimit(formula: string | undefined, activity: Activity): nu
     return Number.isFinite(value) ? Number(value) : 0;
   } catch { return 0; }
 }
+
+// What midi itself does at every point of a use (steps/usePoints.ts), in the order it always has
+addUseAdapter("midi-qol.onUse", USE_ORDER.onUse, async ({ workflow, phase, step }) => { await workflow.callOnUseMacrosForAction(phase, step); });
+addUseAdapter("midi-qol.rules", USE_ORDER.rules, async ({ workflow, phase, step, inline }) => { if (!inline) await raiseUseEvents(workflow, phase, step); });
+addUseAdapter("midi-qol.cues", USE_ORDER.cues, async ({ workflow, phase, step, inline }) => {
+  if (inline) return;
+  raiseStepCues(workflow, phase, step);
+  const presenting = stepPresentationWait(workflow, phase, step);
+  if (presenting) await presenting;
+});
+addUseAdapter("midi-qol.hooks", USE_ORDER.hooks, async context => {
+  if (await context.workflow.callHooksForAction(context.phase, context.step) === false) context.cancel();
+});

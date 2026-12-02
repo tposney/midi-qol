@@ -2,39 +2,37 @@ import { tokenFor } from "../tokenResolver.js";
 import type { Workflow } from "../../Workflow.js";
 import { collectEntries, registerEvent, runEffectEvent, runEvent, type EventContext } from "./engine.js";
 import { raiseCreatureCue } from "../cues.js";
+import { onFact } from "../../api/contracts.js";
+import type { HpChanged } from "../worldFacts.js";
 
 /*
  * The bearer's events. Raised for the creature itself, its items and
  * applied effects (`who: "bearer"` / `"owner"`), and for near entries about it.
- * - droppedToZero, bloodied: its hit points crossed 0 or half (any change, midi's or not: updateActor with dnd5e's
- *   previous hp); dies: it gained the dead status; gainsCondition: it gained a status (event.status, once per status an
- *   effect brings: Disengaged for Sentinel). Raised on the active GM, once.
+ * - droppedToZero, bloodied: its hit points crossed 0 or half (any change, midi's or not: the creature.hp.changed
+ *   fact); dies: it gained the dead status; gainsCondition: it gained a status (event.status, once per status an
+ *   effect brings: Disengaged for Sentinel). Raised on the active GM, once; droppedToZero and bloodied on every client,
+ *   each rule run by the client responsible for its creature.
  * - attacks, casts: it makes an attack, casts a spell (raised by its use's steps: useEvents); dealsDamage: its use
  *   damaged someone.
  */
 
-async function raise(eventId: string, actor: Actor.Implementation | null | undefined, event: Record<string, unknown>, workflow?: Workflow): Promise<void> {
+async function raise(eventId: string, actor: Actor.Implementation | null | undefined, event: Record<string, unknown>, workflow?: Workflow, mine = false): Promise<void> {
   if (!actor) return;
-  const context: EventContext = { actor, event, ...(workflow ? { workflow } : {}) };
+  const context: EventContext = { actor, event, ...(workflow ? { workflow } : {}), ...(mine ? { mine } : {}) };
   if (!collectEntries(eventId, context).length) return;
   await runEvent(eventId, context);
 }
 
-function onUpdateActor(actor: Actor.Implementation, changes: object, options: Actor.Database.OnUpdateOptions) {
-  if (!game.user?.isActiveGM) return;
-  // @ts-expect-error no dnd5e-types: dnd5e's _preUpdate keeps the previous hp in the options
-  const before = options.dnd5e?.hp as { value?: number } | undefined;
-  if (before?.value === undefined || foundry.utils.getProperty(changes, "system.attributes.hp.value") === undefined) return;
-  // @ts-expect-error no dnd5e-types
-  const hp = actor.system.attributes?.hp as { value: number, max: number, effectiveMax?: number } | undefined;
-  if (!hp) return;
-  const max = hp.effectiveMax ?? hp.max;
-  const event = { hp: { before: before.value, after: hp.value, max } };
-  if (before.value > 0 && hp.value <= 0) {
-    void raise("droppedToZero", actor, event);
-    raiseCreatureCue("creature.dropped", tokenFor(actor));
+/** Its hit points crossed 0 or half: from the world's fact, on every client, each running the rules of the creatures it is responsible for */
+function onHpChanged({ actorUuid, hp }: Readonly<HpChanged>) {
+  const actor = fromUuidSync(actorUuid, { strict: false });
+  if (!(actor instanceof Actor) || hp.after === hp.before) return;
+  const event = { hp: { before: hp.before, after: hp.after, max: hp.max } };
+  if (hp.before > 0 && hp.after <= 0) {
+    void raise("droppedToZero", actor, event, undefined, true);
+    if (game.user?.isActiveGM) raiseCreatureCue("creature.dropped", tokenFor(actor));
   }
-  if (before.value > max / 2 && hp.value <= max / 2 && hp.value > 0) void raise("bloodied", actor, event);
+  if (hp.before > hp.max / 2 && hp.after <= hp.max / 2 && hp.after > 0) void raise("bloodied", actor, event, undefined, true);
 }
 
 /** The effect ends (deleted, or disabled: DAE's Mark Expired): its own `ended` entries, on the active GM */
@@ -75,7 +73,7 @@ export function registerBearerEvents() {
   registerEvent("attacks", { label: "The bearer makes an attack" });
   registerEvent("casts", { label: "The bearer casts a spell" });
   registerEvent("dealsDamage", { label: "The bearer's use deals damage" });
-  Hooks.on("updateActor", (actor, changes, options) => onUpdateActor(actor, changes, options));
+  onFact<HpChanged>("creature.hp.changed", "midi-qol.bearerEvents", onHpChanged, { on: "all" });
   Hooks.on("createActiveEffect", effect => onCreateEffect(effect));
   registerEvent("ended", { label: "The effect holding the entry ends (deleted or disabled)" });
   Hooks.on("deleteActiveEffect", effect => onEffectEnded(effect));

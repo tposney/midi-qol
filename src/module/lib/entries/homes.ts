@@ -60,8 +60,13 @@ export interface EntryHomeProvider {
   typeOf?(document: unknown): string | undefined;
 }
 const homeProviders = new Map<string, EntryHomeProvider>();
+/** Told when a home is registered (the events' registry adds its documents: engine.ts) */
+let onHomesChanged: (() => void) | undefined;
+export function setEntryHomesListener(listener: () => void): void { onHomesChanged = listener; }
+
 export function registerEntryHome(id: string, provider: EntryHomeProvider): () => void {
   homeProviders.set(id, provider);
+  onHomesChanged?.();
   return () => { homeProviders.delete(id); };
 }
 /** The provider whose documents these are, if any */

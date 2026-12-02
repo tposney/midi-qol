@@ -1,3 +1,4 @@
+import { runUsePass } from "../steps/usePoints.js";
 import { tokenFor, tokenOf } from "../lib/tokenResolver.js";
 import { actorCombatants } from "../patching.js";
 import { MidiActivity } from "./midiActivity.js";
@@ -86,10 +87,11 @@ export async function preTargetingChecks(activity: MidiActivity, usage: Activity
     cancelWorkflow ||= await callActivityHooks(activity, "midi-qol.preTargetingV2", { workflow, usage, dialog, message }) === false;
   }
 
-  if (options.callMacros && configSettings.allowUseMacro) {
-    const results = await workflow?.callMacros(activity.item, workflow?.onUseMacros?.getMacros("preTargeting"), "OnUse", "preTargeting", { usage, dialog, message });
-    cancelWorkflow ||= results?.some(i => i === false) ?? false;
-  }
+  if (workflow && !await runUsePass(workflow, "preTargeting", async point => {
+    if (!(options.callMacros && configSettings.allowUseMacro)) return;
+    const results = await workflow.callMacros(activity.item, workflow.onUseMacros?.getMacros("preTargeting"), "OnUse", "preTargeting", { usage, dialog, message });
+    if (results?.some(i => i === false)) point.cancel();
+  }, { usage, dialog, message })) cancelWorkflow = true;
   if (cancelWorkflow) return removeWorkflow(usage.workflow);
   return true;
 }
@@ -119,9 +121,13 @@ export async function preChatChecks(activity: MidiActivity, usage: ActivityUseCo
     }
   }
 
-  if (options.callMacros && configSettings.allowUseMacro) {
-    const results = await workflow.callMacros(workflow.item, workflow.onUseMacros?.getMacros("preItemRoll"), "OnUse", "preItemRoll", { usage, dialog, message });
-    if (workflow.aborted || results.some(i => i === false)) {
+  {
+    const proceed = await runUsePass(workflow, "preItemRoll", async point => {
+      if (!(options.callMacros && configSettings.allowUseMacro)) return;
+      const results = await workflow.callMacros(workflow.item, workflow.onUseMacros?.getMacros("preItemRoll"), "OnUse", "preItemRoll", { usage, dialog, message });
+      if (results.some(i => i === false)) point.cancel();
+    }, { usage, dialog, message });
+    if ((options.callMacros && configSettings.allowUseMacro && workflow.aborted) || !proceed) {
       console.warn("midi-qol | item roll blocked by preItemRoll macro");
       workflow.aborted = true;
       await workflow.performState("midi-qol.Abort")

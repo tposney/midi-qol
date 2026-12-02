@@ -1,3 +1,4 @@
+import { runUsePass } from "../steps/usePoints.js";
 import { debug, debugEnabled, error } from "../../midi-qol.js";
 import { TroubleShooter } from "../apps/TroubleShooter.js";
 import { saveDisplayMode } from "../lib/saveVisibility.js";
@@ -28,11 +29,12 @@ export function registerSavesSteps(): void {
       }
     }
 
-    if (configSettings.allowUseMacro) {
+    await runUsePass(workflow, "preSave", async () => {
+      if (!configSettings.allowUseMacro) return;
       if (workflow.workflowOptions.noOnUseMacro !== true) await workflow.callMacros(workflow.item, workflow.onUseMacros?.getMacros("preSave"), "OnUse", "preSave");
       if (workflow.workflowOptions.noTargetOnUseMacro !== true) await workflow.triggerTargetMacros(["isAboutToSave"]);
       if (workflow.ammunition && workflow.workflowOptions.noOnUseMacro !== true) await workflow.callMacros(workflow.ammunition, workflow.ammunitionOnUseMacros?.getMacros("preSave"), "OnUse", "preSave");
-    }
+    });
     // Targets may be edited between rolls when no attack has been processed, for a use the player drives and was
     // shown the targets of (an automated use's targets are its own)
     if (workflow.workflowType === "BaseWorkflow" && workflow.showsTargetsToUser && !workflow.activity.attack && workflow.activity.target?.affects.type !== "self") {
@@ -78,10 +80,11 @@ export function registerSavesSteps(): void {
 
   setStepRun("midi-qol.SavesComplete", async ({ workflow }: { workflow: Workflow }): Promise<WorkflowState> => {
     expireMyEffects.bind(workflow)(["1Action", "1Spell"]);
-    if (configSettings.allowUseMacro && workflow.workflowOptions.noOnUseMacro !== true) {
+    await runUsePass(workflow, "postSave", async () => {
+      if (!(configSettings.allowUseMacro && workflow.workflowOptions.noOnUseMacro !== true)) return;
       await workflow.callMacros(workflow.item, workflow.onUseMacros?.getMacros("postSave"), "OnUse", "postSave");
       if (workflow.ammunition) await workflow.callMacros(workflow.ammunition, workflow.ammunitionOnUseMacros?.getMacros("postSave"), "OnUse", "postSave");
-    }
+    });
     return "midi-qol.AllRollsComplete";
   });
 }

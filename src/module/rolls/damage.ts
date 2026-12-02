@@ -1,3 +1,4 @@
+import { runUsePass } from "../steps/usePoints.js";
 import type { Activity, DND5ETargetDescriptor, Dnd5eSystem, RollDialogConfig, RollMessageConfig, RollProcessConfig } from "../../globals.js";
 import { applyDamageTypeChoice, applyGivenDamageType } from "../lib/choices.js";
 import { onActivityTypeAdopted } from "../activities/activityPrototype.js";
@@ -91,12 +92,13 @@ async function midiRollDamage(activity: Activity, wrapped: RollDamage, config: R
       console.warn("midi-qol | Damage roll blocked via pre-hook");
       return;
     }
-    if (configSettings.allowUseMacro) {
+    if (!await runUsePass(workflow, "preDamageRollConfig", async point => {
+      if (!configSettings.allowUseMacro) return;
       const results = await workflow.callMacros(activity.item, workflow.onUseMacros?.getMacros("preDamageRollConfig"), "OnUse", "preDamageRollConfig", { config, dialog, message });
-      if (results?.some(i => i === false)) {
-        console.warn("midi-qol | Damage roll blocked by preDamageRollConfig onUseMacro");
-        return;
-      }
+      if (results?.some(i => i === false)) point.cancel();
+    }, { config, dialog, message })) {
+      console.warn("midi-qol | Damage roll blocked at preDamageRollConfig");
+      return;
     }
     const held = heldKeys(config.event);
     const keys = { normal: held.normal || held.disadvantage, critical: held.advantage };

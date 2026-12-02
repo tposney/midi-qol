@@ -11,9 +11,8 @@ export interface EngineHost {
     takeStop?(): boolean;
     /** A post/pre hook cancelled the use. */
     cancelled(): void;
-    pass(prePost: "pre" | "post", step: string | undefined): Promise<unknown>;
-    /** False cancels. */
-    hook(prePost: "pre" | "post", step: string | undefined): Promise<boolean | undefined>;
+    /** The point before or after a step (its onUse pass, rule events, hooks and other handlers); false cancels. */
+    point(prePost: "pre" | "post", step: string | undefined): Promise<boolean | undefined>;
     /** Run a step; the step it goes to next (SUSPEND to wait). */
     run(step: string | undefined): Promise<string | undefined>;
     /** After a step ran (card writes). */

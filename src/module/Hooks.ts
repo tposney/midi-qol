@@ -1,11 +1,13 @@
+import { DAMAGE_APPLIED_OPTION } from "./lib/worldFacts.js";
 import { tokenFor, tokenOf } from "./lib/tokenResolver.js";
+import { trace } from "./api/trace.js";
 import { raiseCreatureCue } from "./lib/cues.js";
 import { largestReductionOnly } from "../rules/maxDRValue.js";
 import { chackFlanking as checkFlanking, updateFlankingHighlight } from "../rules/flanking/marking.js";
 import { saveOutcomeOverride } from "./services/outcomeRules/service.js";
 import { registerDamageCalculationStep, runDamageCalculation } from "./steps/damageCalculation.js";
 import { deprecation } from "./lib/compatLine.js";
-import { afterDamageApplied, calculatedDamageTypes, consumeDamageApplication, runAfterDamageApplied, stampDamageApplication } from "./damage/application.js";
+import { afterDamageApplied, consumeDamageApplication, runAfterDamageApplied, stampDamageApplication } from "./damage/application.js";
 import { applyDamageModifierStage } from "./services/damageModifiers/service.js";
 import { warn, error, debug, i18n, debugEnabled, log, GameSystemConfig, MODULE_ID, getStaticID, MIDI_IMPLYING_STATUSES } from "../midi-qol.js";
 import { excludeRegionSourceEffect, moveRegionsOnTurnChange } from "./regionBehaviors/MidiRegionActivityBehaviorType.js";
@@ -17,7 +19,7 @@ import { damageActiveHas, untargetDeadTokens, untargetAllTokens, midiCustomEffec
 import { releaseForcedNormalKeys } from "./lib/rollKeys.js";
 import { computeAdvantageFlagsSync } from "./lib/RollModifierTracker.js";
 import { configSettings, dragDropTargeting } from "./settings.js";
-import { checkWounded, checkDeleteTemplate, preUpdateItemActorOnUseMacro, zeroHPExpiry, incapacitatedExpiry, deathSaveHook } from "./patching.js";
+import { checkWounded, checkDeleteTemplate, preUpdateItemActorOnUseMacro, incapacitatedExpiry, deathSaveHook } from "./patching.js";
 import { TroubleShooter } from "./apps/TroubleShooter.js";
 import { Workflow } from "./Workflow.js";
 import { ActorOnUseMacrosConfig } from "./apps/ActorOnUseMacroConfig.js";
@@ -64,13 +66,13 @@ export let readyHooks = async () => {
     if (game.user?.isActiveGM && effect.parent instanceof Actor && effect.statuses.size && (changes as { disabled?: boolean }).disabled === false) void incapacitatedExpiry(effect.parent);
   });
 
-  // Zero HP expiry and concentration; wounded/dead is patching.ts's _onUpdate wrapper
+  // Incapacitated expiry and concentration; wounded/dead is patching.ts's _onUpdate wrapper
   Hooks.on("updateActor", async (actor, update, options: any, user) => {
     if (user !== game.user?.id) return;
     const hpUpdate = foundry.utils.getProperty(update, "system.attributes.hp.value");
     const temphpUpdate = foundry.utils.getProperty(update, "system.attributes.hp.temp");
     if (hpUpdate !== undefined || temphpUpdate !== undefined) {
-      await zeroHPExpiry(actor, update, options, user);
+      // zeroHP / aboveZeroHP end from the creature.hp.changed fact (lib/factExpiry.ts)
       await incapacitatedExpiry(actor);
       // @ts-expect-error no dnd5e-types
       if (actor.system.attributes.hp.value <= 0 && configSettings.removeConcentration) {
@@ -1518,7 +1520,8 @@ Hooks.on("dnd5e.preApplyDamage", (actor, amount, updates, options) => {
       afterDamageApplied(options, () => vitalityItem.update({ "system.uses.spent": newSpent }));
     }
   }
-  stampDamageApplication(updates, options, extraUpdateOptions);
+  // Every client's updateActor then knows the change came through applyDamage (lib/worldFacts.ts)
+  stampDamageApplication(updates, options, { ...extraUpdateOptions, [DAMAGE_APPLIED_OPTION]: true });
 
   if (options.midi) {
     foundry.utils.setProperty(options, "midi.amount", amount);
@@ -1528,24 +1531,9 @@ Hooks.on("dnd5e.preApplyDamage", (actor, amount, updates, options) => {
 });
 
 Hooks.on("dnd5e.applyDamage", (actor, amount, options) => {
+  // isDamaged / isHealed end from the creature.damaged / creature.healed facts (lib/factExpiry.ts)
   runAfterDamageApplied(options);
-  void expireOnDamage(actor as Actor.Implementation, Number(amount), calculatedDamageTypes(options));
 });
-
-/**
- * Damage or healing however applied (midi's, dnd5e's buttons, a macro's applyDamage): the actor's effects that end
- * when it is damaged or healed (DAE special durations isDamaged / isHealed), after the damage is applied: the one place
- * they end, for a workflow's damage too (it applies through actor.applyDamage). `amount` is before clamping, so damage
- * at 0 HP counts. `isDamaged.<type>` ends on damage (or healing) of that type.
- */
-async function expireOnDamage(actor: Actor.Implementation, amount: number, types: Set<string>) {
-  if (!amount || !actor?.uuid) return;
-  const kind = amount > 0 ? "isDamaged" : "isHealed";
-  const ending = new Set([kind, ...[...types].map(type => `isDamaged.${type}`)]);
-  const effects = getAppliedEffects(actor, { includeEnchantments: true })
-    .filter(ef => ((ef.flags?.dae?.specialDuration ?? []) as string[]).some(duration => ending.has(duration))).map(ef => ef.uuid);
-  if (effects.length) await timedAwaitExecuteAsGM("removeEffectUuids", { actorUuid: actor.uuid, effects, options: { "expiry-reason": `midi-qol:${kind}` } });
-}
 
 Hooks.on("dnd5e.preRollConcentration", (rollConfig, dialogConfig, messageConfig) => {
   // Advantage is patching.ts's rollTypeHandlers["concentration"]

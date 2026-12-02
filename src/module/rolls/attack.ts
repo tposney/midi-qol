@@ -1,3 +1,4 @@
+import { runUsePass } from "../steps/usePoints.js";
 import { handsAttackMode } from "../services/hands.js";
 import { tokenFor, tokenOf } from "../lib/tokenResolver.js";
 import { AdvantageFlags, RollModifierTracker, computeAdvantageFlags } from "../lib/RollModifierTracker.js";
@@ -254,10 +255,11 @@ async function midiRollAttack(activity: AttackActivityLike, wrapped: RollAttack,
 
     if (!await configureAttackRoll(activity, config)) return await wrapped(config, dialog, message) ?? [];
     if (!workflow || workflow.aborted) return [];
-    if (configSettings.allowUseMacro && workflow.workflowOptions.noOnUseMacro !== true) {
+    await runUsePass(workflow, "preAttackRoll", async () => {
+      if (!(configSettings.allowUseMacro && workflow.workflowOptions.noOnUseMacro !== true)) return;
       await workflow.callMacros(workflow.item, workflow.onUseMacros?.getMacros("preAttackRoll"), "OnUse", "preAttackRoll");
       if (workflow.ammunition) await workflow.callMacros(workflow.ammunition, workflow.ammunitionOnUseMacros?.getMacros("preAttackRoll"), "OnUse", "preAttackRoll");
-    }
+    });
     config.event ??= workflow.rollOptions.event;
 
     let requiresAmmoConfirmation = false;
@@ -508,10 +510,11 @@ async function configureAttackRoll(activity: Activity, config: RollProcessConfig
     console.warn("midi-qol | attack roll blocked by preAttackRollConfig hook");
     return false;
   }
-  if (configSettings.allowUseMacro && workflow.workflowOptions?.noOnUseMacro !== true) {
+  await runUsePass(workflow, "preAttackRollConfig", async () => {
+    if (!(configSettings.allowUseMacro && workflow.workflowOptions?.noOnUseMacro !== true)) return;
     await workflow.callMacros(workflow.item, workflow.onUseMacros?.getMacros("preAttackRollConfig"), "OnUse", "preAttackRollConfig");
     if (workflow.ammunition) await workflow.callMacros(workflow.ammunition, workflow.ammunitionOnUseMacros?.getMacros("preAttackRollConfig"), "OnUse", "preAttackRollConfig");
-  }
+  });
 
   // After every hook and macro that may change it
   applyTrackerAdvantage(config, workflow.attackRollModifierTracker);

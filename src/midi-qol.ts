@@ -1,5 +1,9 @@
 import { handsApi, registerHands, registerHandsKeys, watchThrownWeapons } from "./module/services/hands.js";
+import { traceApi } from "./module/api/trace.js";
 import { factsApi, interceptionApi } from "./module/api/contracts.js";
+import { USE_ORDER } from "./module/steps/usePoints.js";
+import { PLACES, registerWorldFacts } from "./module/lib/worldFacts.js";
+import { registerFactExpiry } from "./module/lib/factExpiry.js";
 import { registerRagingRule } from "./rules/raging.js";
 import { registerVitalityItemRule } from "./rules/vitalityItem.js";
 import { defineUseFlowService } from "./module/services/useFlow/service.js";
@@ -320,10 +324,13 @@ export const midiLoadApi = {
   apiVersion: MIDI_API_VERSION,
   isRunning,
   services: servicesApi,
-  /** Hear what happened: raised once, after it happened; a handler can't change or cancel it (api/contracts.ts) */
-  facts: factsApi,
+  /** Hear what happened: raised once, after it happened; a handler can't change or cancel it (api/contracts.ts). World facts
+   * (lib/worldFacts.ts) are raised on every client: `on` (one of `places`) says which runs the handler */
+  facts: { ...factsApi, places: PLACES },
   /** Step in at a named point before something happens: its context says what may change (api/contracts.ts) */
-  interception: interceptionApi,
+  interception: { ...interceptionApi, useOrder: USE_ORDER },
+  /** Where midi's own reactions to a use sit, in order as they are reached (api/trace.ts) */
+  trace: traceApi,
   coverFor,
   chooseTokens,
   registerActivityPolicy,
@@ -686,6 +693,8 @@ Hooks.once('init', async function () {
   watchEntryHomes();
   registerOvertimeEntries();
   registerUseEvents();
+  registerWorldFacts();
+  registerFactExpiry();
   registerBearerEvents();
   registerMovementEvents();
   registerEconomyActions();

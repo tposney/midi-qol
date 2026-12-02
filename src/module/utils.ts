@@ -1,4 +1,5 @@
 import { tokenFor } from "./lib/tokenResolver.js";
+import { trace } from "./api/trace.js";
 import { sharesInside } from "./services/interactions/carried.js";
 import { useTargetsObjects } from "./services/interactions/objectSurface.js";
 import { useBarrierBetween } from "./lib/barrierUses.js";
@@ -3652,6 +3653,7 @@ export async function removeTokenConditionEffect(token: Token.Implementation, co
 export async function expireMyEffects(this: Workflow, effectsToExpire: string[]) {
   // Concentration checks are automated system responses, not player actions — don't expire effects.
   if (this.item?.flags?.[MODULE_ID]?.isConcentrationCheck) return;
+  trace("expire.own", effectsToExpire.join("+"));
   const expireHit = effectsToExpire.includes("1Hit") && !this.effectsAlreadyExpired.includes("1Hit");
   const expireCritical = effectsToExpire.includes("1Critical") && !this.effectsAlreadyExpired.includes("1Critical");
   const expireFumble = effectsToExpire.includes("1Fumble") && !this.effectsAlreadyExpired.includes("1Fumble");
@@ -3701,6 +3703,7 @@ export async function expireMyEffects(this: Workflow, effectsToExpire: string[])
 
 export async function expireRollEffect(this: Actor.Implementation, rolltype: string, abilityId: string, success?: boolean) {
   const rollType = rolltype.charAt(0).toUpperCase() + rolltype.slice(1)
+  trace("expire.roll", rollType);
   const expiredEffects = this.appliedEffects?.filter(ef => {
     const specialDuration = ef.flags?.dae?.specialDuration;
     if (!specialDuration) return false;
@@ -4126,6 +4129,7 @@ async function acBonusCandidates(actor: Actor.Implementation, tokenUuid: string 
 }
 
 export async function doReactions(targetRef: TokenOrDocument | string, triggerTokenRef: string | null | undefined, triggeringRoll: Roll | null | undefined, triggerType: string, options: any = {}): Promise<{ name?: string, uuid?: string, ac?: number, itemName?: string }> {
+  trace("reaction.ask", triggerType);
   const triggerTokenUuid = triggerTokenRef ?? undefined;
   const target = tokenOf(tokenFor(targetRef));
   try {

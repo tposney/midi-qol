@@ -38,6 +38,7 @@ export interface EntryHomeProvider {
     /** Its type ("door", "region"): the editor offers the triggers registered for object.<type> and object */
     typeOf?(document: unknown): string | undefined;
 }
+export declare function setEntryHomesListener(listener: () => void): void;
 export declare function registerEntryHome(id: string, provider: EntryHomeProvider): () => void;
 /** The provider whose documents these are, if any */
 export declare function entryHomeOf(document: unknown): EntryHomeProvider | undefined;

@@ -45,10 +45,19 @@ export function calculatedDamageTypes(options: object | undefined): Set<string> 
   return ((options as DamageOptions | undefined)?.[DAMAGE_TYPES] as Set<string> | undefined) ?? new Set();
 }
 
+const DAMAGE_BY_TYPE = Symbol("midi-qol.calculatedDamage");
+
+/** The amounts by type of the options' last calculation */
+export function calculatedDamage(options: object | undefined): Map<string, number> {
+  return ((options as DamageOptions | undefined)?.[DAMAGE_BY_TYPE] as Map<string, number> | undefined) ?? new Map();
+}
+
 function noteDamageTypes(options: DamageOptions, result: unknown) {
   if (!options || typeof options !== "object" || !Array.isArray(result)) return;
-  const types = new Set((result as { type?: string, value?: number }[]).filter(d => d.type && Number(d.value)).map(d => d.type as string));
-  Object.defineProperty(options, DAMAGE_TYPES, { value: types, enumerable: false, configurable: true });
+  const byType = new Map<string, number>();
+  for (const d of result as { type?: string, value?: number }[]) if (d.type && Number(d.value)) byType.set(d.type, (byType.get(d.type) ?? 0) + Number(d.value));
+  Object.defineProperty(options, DAMAGE_TYPES, { value: new Set(byType.keys()), enumerable: false, configurable: true });
+  Object.defineProperty(options, DAMAGE_BY_TYPE, { value: byType, enumerable: false, configurable: true });
 }
 
 /** libWrapper MIXED on Actor5e#calculateDamage (a precalculated application never calls dnd5e's). */

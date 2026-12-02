@@ -1,3 +1,4 @@
+import { receiveWorldFact } from "./lib/worldFacts.js";
 import { tokenFor, tokenOf } from "./lib/tokenResolver.js";
 import { vitalityItemName } from "../rules/vitalityItem.js";
 import { bindRollClaim, registerBonusDecisions } from "./lib/bonusDecisions.js";
@@ -31,6 +32,8 @@ export let setupSocket = () => {
   socketlibSocket = withWorkflowOptionsCodec(globalThis.socketlib.registerModule(MODULE_ID));
   // Each also a Foundry query: midi's own calls use the queries, other modules' MidiQOL.socket() calls socketlib
   const registerSocketAndQuery = (name: string, handler: MidiQueryHandler) => { socketlibSocket.register(name, handler); registerMidiQuery(name, handler); };
+  // A world fact another client raised (lib/worldFacts.ts)
+  socketlibSocket.register("worldFact", receiveWorldFact);
   registerSocketAndQuery("_gmSetFlag", _gmSetFlag);
   registerSocketAndQuery("_gmUnsetFlag", _gmUnsetFlag);
   registerSocketAndQuery("addConvenientEffect", addConvenientEffect);

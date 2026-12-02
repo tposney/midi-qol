@@ -50,6 +50,8 @@ export interface ActionExtension {
 }
 
 const ID = /^[A-Za-z][\w-]*$/;
+/** What every action keeps under its own name (types.ts EntryAction) */
+const RESERVED = new Set(["type", "on", "label", "if", "then", "else"]);
 const extensions = new Map<string, { extension: ActionExtension, source: string, group?: Field, pieces?: TemplatePiece[] }>();
 const say = (text: string) => game.i18n?.has(text) ? game.i18n.localize(text) : text;
 
@@ -59,6 +61,7 @@ export function extensionProblem(extension: unknown): string | undefined {
   if (!e || typeof e !== "object") return "not an object";
   if (typeof e.of !== "string" || !e.of) return "no action (of)";
   if (typeof e.id !== "string" || !ID.test(e.id)) return `its id must be letters, digits, - or _ ("${String(e.id)}")`;
+  if (RESERVED.has(e.id)) return `its id can't be "${e.id}": every action has a value of that name`;
   if (typeof e.fields !== "function" && (!e.fields || typeof e.fields !== "object" || !Object.keys(e.fields).length)) return "no fields";
   if (typeof e.fields !== "function") for (const name of Object.keys(e.fields)) if (!/^[A-Za-z_]\w*$/.test(name)) return `field "${name}": a name of letters, digits and _`;
   return undefined;

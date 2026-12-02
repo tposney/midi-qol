@@ -1,6 +1,7 @@
 import type { Workflow } from "../Workflow.js";
 import { Registry } from "../api/registry.js";
 import type { StepChange } from "./assembly.js";
+import { declareUsePoint } from "./usePoints.js";
 
 /*
  * The steps of a use's flow. midi's are registered as `midi-qol.<name>`; the step's name is what its hooks and onUse
@@ -58,6 +59,11 @@ const byMethod = new Map<string, Step>();
 export function registerStep(step: Step): void {
   steps.set(step.id, step);
   if (step.method) byMethod.set(step.method, step);
+  // midi's inline steps fire nothing; a marker isn't run
+  if (!step.marker && !step.inline) {
+    declareUsePoint("pre", step.name);
+    declareUsePoint("post", step.name);
+  }
 }
 
 /** midi's own step gets its implementation, keeping its id and method name */

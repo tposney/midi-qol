@@ -1,3 +1,4 @@
+import { runUsePass } from "../steps/usePoints.js";
 import { attackEachTarget } from "../rolls/attack.js";
 import { tableDeclaration } from "../lib/tables.js";
 import { error, i18n } from "../../midi-qol.js";
@@ -69,10 +70,11 @@ export function registerAttackSteps(): void {
     await workflow.callMidiHooks("midi-qol.preCheckHits");
     if (workflow.aborted) return "midi-qol.Abort";
 
-    if (configSettings.allowUseMacro && workflow.workflowOptions.noOnUseMacro !== true) {
+    await runUsePass(workflow, "preCheckHits", async () => {
+      if (!(configSettings.allowUseMacro && workflow.workflowOptions.noOnUseMacro !== true)) return;
       await workflow.callMacros(workflow.item, workflow.onUseMacros?.getMacros("preCheckHits"), "OnUse", "preCheckHits");
       if (workflow.ammunition) await workflow.callMacros(workflow.ammunition, workflow.ammunitionOnUseMacros?.getMacros("preCheckHits"), "OnUse", "preCheckHits");
-    }
+    });
 
     await workflow.processAttackRoll();
 
@@ -94,11 +96,12 @@ export function registerAttackSteps(): void {
     await workflow.callMidiHooks("midi-qol.AttackRollComplete");
     if (workflow.aborted) return "midi-qol.Abort";
 
-    if (configSettings.allowUseMacro && workflow.workflowOptions.noOnUseMacro !== true) {
+    await runUsePass(workflow, "postAttackRoll", async () => {
+      if (!(configSettings.allowUseMacro && workflow.workflowOptions.noOnUseMacro !== true)) return;
       await workflow.callMacros(workflow.item, workflow.onUseMacros?.getMacros("postAttackRoll"), "OnUse", "postAttackRoll");
       if (workflow.ammunition) await workflow.callMacros(workflow.ammunition, workflow.ammunitionOnUseMacros?.getMacros("postAttackRoll"), "OnUse", "postAttackRoll");
-      if (workflow.aborted) return "midi-qol.Abort";
-    }
+    });
+    if (workflow.aborted) return "midi-qol.Abort";
 
     if (configSettings.autoCheckHit === "none") {
       workflow.hitTargets = new Set();

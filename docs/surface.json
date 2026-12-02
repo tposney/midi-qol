@@ -225,6 +225,7 @@
     "tokenOf",
     "tokenVisuals",
     "totalCoverTargets",
+    "trace",
     "TrapWorkflow",
     "TroubleShooter",
     "turnEvents",

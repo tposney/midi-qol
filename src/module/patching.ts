@@ -1,4 +1,5 @@
 import { clickToAttackTakes } from "./services/clickToAttack/service.js";
+import { trace } from "./api/trace.js";
 import { prepareChallengeArmor } from "../rules/challengeModeArmor.js";
 import { saveCriticalsCount } from "./services/outcomeRules/service.js";
 import { tokenFor, tokenOf } from "./lib/tokenResolver.js";
@@ -8,7 +9,7 @@ import { requestForRollClaim } from "./lib/bonusDecisions.js";
 import { toggleBudgetStatus } from "./services/economy/ledger.js";
 import { onTurnEvent, setupTurnEvents } from "./lib/turnEvents.js";
 import { registerRollPartLabels } from "./lib/rollParts.js";
-import { runEvent } from "./lib/entries/engine.js";
+import { entryHolderPrepared, entryObjectPrepared, OBJECT_DOCUMENT_NAMES, runEvent } from "./lib/entries/engine.js";
 import type { IncomingRequest } from "./lib/requests.js";
 import { collectRollModifiers } from "./services/rollModifiers/service.js";
 import { collectBonusCandidates, type BonusRollKind, type RollBonusQuery } from "./services/rollBonuses/service.js";
@@ -172,6 +173,10 @@ export function initPatching() {
   libWrapper.register(MODULE_ID, "foundry.dice.terms.ParentheticalTerm.prototype.toJSON", parentheticalToJSON, "WRAPPER");
   libWrapper.register(MODULE_ID, "CONFIG.Item.documentClass.prototype.prepareData", itemPrepareData, "WRAPPER");
   libWrapper.register(MODULE_ID, "CONFIG.Actor.documentClass.prototype.prepareData", actorPrepareData, "WRAPPER");
+  // A module's objects (lib/entries/engine.ts responders): each registers the events its rules answer as it is prepared
+  for (const name of OBJECT_DOCUMENT_NAMES) {
+    if (CONFIG[name as "Wall"]?.documentClass) libWrapper.register(MODULE_ID, `CONFIG.${name}.documentClass.prototype.prepareData`, objectPrepareData, "WRAPPER");
+  }
   libWrapper.register(MODULE_ID, "CONFIG.Actor.documentClass.prototype.getRollData", actorGetRollData, "WRAPPER");
   libWrapper.register(MODULE_ID, "CONFIG.Actor.documentClass.prototype.toggleStatusEffect", toggleImpliedStatus, "MIXED");
   libWrapper.register(MODULE_ID, "CONFIG.Combat.documentClass.prototype._preUpdate", combatPreUpdate, "WRAPPER");
@@ -2258,6 +2263,14 @@ export function actorPrepareData(this: Actor.Implementation, wrapped) {
   // Outside the try: an error in midi's own steps must not stop the actor being prepared.
   wrapped();
   prepareOnUseMacroData(this);
+  // Its items and effects go on the events' registry (lib/entries/engine.ts responders), read after the preparation;
+  // an unlinked token's actor comes here too
+  entryHolderPrepared(this);
+}
+
+export function objectPrepareData(this: foundry.abstract.Document.Any, wrapped: () => void) {
+  wrapped();
+  entryObjectPrepared(this);
 }
 
 export function itemPrepareData(this: Item.Implementation, wrapped) {
@@ -2273,6 +2286,8 @@ export function itemPrepareData(this: Item.Implementation, wrapped) {
   }
   wrapped();
   prepareOnUseMacroData(this);
+  // An item that is also a module's object (a container with its lock)
+  entryObjectPrepared(this);
 }
 
 export function prepareOnUseMacroData(actorOrItem: Actor.Implementation | Item.Implementation) {
@@ -2346,16 +2361,6 @@ export async function incapacitatedExpiry(actor: Actor.Implementation) {
   }
 }
 const endingEnchantments = new Set<string>();
-
-/** HP set however (damage, healing, a sheet edit): the effects ending at 0 HP (zeroHP), or above it (aboveZeroHP: Stable) */
-export async function zeroHPExpiry(actor: Actor.Implementation, update: Actor.UpdateData, options: Actor.Database.OnUpdateOptions, user: string) {
-  const hpUpdate = foundry.utils.getProperty(update, "system.attributes.hp.value");
-  if (typeof hpUpdate !== "number") return;
-  const kind = hpUpdate === 0 ? "zeroHP" : hpUpdate > 0 ? "aboveZeroHP" : undefined;
-  if (!kind) return;
-  const expiredEffects = actor.appliedEffects.filter(effect => effect.flags?.dae?.specialDuration?.includes(kind));
-  if (expiredEffects.length > 0) await expireEffects(actor, expiredEffects, { "expiry-reason": `midi-qol:${kind}` })
-}
 
 /**
  * processWoundedStatus under the actor's semaphore (serialised with actorOnUpdate).

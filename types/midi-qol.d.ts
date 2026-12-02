@@ -151,15 +151,27 @@ export declare const midiLoadApi: {
         reportProblem: typeof import("./module/api/services.js").reportServiceProblem;
         problems: typeof import("./module/api/services.js").serviceProblems;
     };
-    /** Hear what happened: raised once, after it happened; a handler can't change or cancel it (api/contracts.ts) */
+    /** Hear what happened: raised once, after it happened; a handler can't change or cancel it (api/contracts.ts). World facts
+     * (lib/worldFacts.ts) are raised on every client: `on` (one of `places`) says which runs the handler */
     facts: {
+        places: readonly ["gm", "owner", "user", "all"];
         register: typeof import("./module/api/contracts.js").onFact;
         list: () => import("./module/api/contracts.js").Declared[];
     };
     /** Step in at a named point before something happens: its context says what may change (api/contracts.ts) */
     interception: {
+        useOrder: Readonly<{
+            readonly onUse: 400;
+            readonly rules: 300;
+            readonly cues: 200;
+            readonly hooks: 100;
+        }>;
         register: typeof import("./module/api/contracts.js").intercept;
         list: () => import("./module/api/contracts.js").Declared[];
+    };
+    /** Where midi's own reactions to a use sit, in order as they are reached (api/trace.ts) */
+    trace: {
+        listen(listener: import("./module/api/trace.js").TraceListener): () => void;
     };
     coverFor: typeof coverFor;
     chooseTokens: typeof chooseTokens;
@@ -409,6 +421,10 @@ export declare const midiLoadApi: {
         registerEditorSection: typeof import("./module/lib/entries/editorSections.js").registerEditorSection;
         unregisterEditorSection: typeof import("./module/lib/entries/editorSections.js").unregisterEditorSection;
         editorSections: typeof import("./module/lib/entries/editorSections.js").editorSections;
+        listening: typeof import("./module/lib/entries/engine.js").actorListening;
+        responders: typeof import("./module/lib/entries/engine.js").eventResponders;
+        audit: typeof import("./module/lib/entries/engine.js").auditResponders;
+        objectsAnswering: typeof import("./module/lib/entries/engine.js").objectsAnswering;
         collect: typeof import("./module/lib/entries/engine.js").collectEntries;
         run: typeof import("./module/lib/entries/engine.js").runEvent;
         state: typeof import("./module/lib/entries/engine.js").entryState;

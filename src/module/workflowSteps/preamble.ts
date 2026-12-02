@@ -1,3 +1,4 @@
+import { runUsePass } from "../steps/usePoints.js";
 import { tokenFor, tokenOf } from "../lib/tokenResolver.js";
 import { activityTargetFilter } from "../lib/targetFilter.js";
 import { issuePolicy, issues } from "../services/economy/issues.js";
@@ -106,10 +107,11 @@ export function registerPreambleSteps(): void {
   });
 
   setStepRun("midi-qol.TemplatePlaced", async ({ workflow }: { workflow: Workflow }): Promise<WorkflowState> => {
-    if (configSettings.allowUseMacro && workflow.workflowOptions.noOnUseMacro !== true) {
+    await runUsePass(workflow, "templatePlaced", async () => {
+      if (!(configSettings.allowUseMacro && workflow.workflowOptions.noOnUseMacro !== true)) return;
       await workflow.callMacros(workflow.item, workflow.onUseMacros?.getMacros("templatePlaced"), "OnUse", "templatePlaced");
       if (workflow.ammunition) await workflow.callMacros(workflow.ammunition, workflow.ammunitionOnUseMacros?.getMacros("templatePlaced"), "OnUse", "templatePlaced");
-    }
+    });
     if (!workflow.itemCardUuid) return "midi-qol.AoETargetConfirmation";
 
     const chatMessage = workflow.chatCard;

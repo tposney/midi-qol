@@ -1,3 +1,4 @@
+import { runUsePass } from "../steps/usePoints.js";
 import { tokenFor, tokenOf } from "../lib/tokenResolver.js";
 import { registerSheetExtras } from "./activitySheets.js";
 import type { MidiActivity } from "./midiActivity.js";
@@ -223,11 +224,13 @@ export function teleportWorkflowTargets(activity: TeleportingActivity, workflow:
   return descriptors.map(d => tokenOf(tokenFor(d.token))).filter((t): t is Token.Implementation => !!t);
 }
 
-/** Run the item's on-use macros for a teleport pass; true when one returned false (cancel). */
+/** A teleport pass's point (its on-use macros among its handlers); true when cancelled (a macro returned false). */
 export async function callTeleportMacros(activity: TeleportingActivity, workflow: Workflow, pass: "preTeleport" | "postTeleport", options: Record<string, unknown>): Promise<boolean> {
-  if (!configSettings.allowUseMacro || workflow.workflowOptions?.noOnUseMacro === true) return false;
-  const results = await workflow.callMacros(workflow.item, workflow.onUseMacros?.getMacros(pass), "OnUse", pass, options);
-  return results.some(r => r === false);
+  return !await runUsePass(workflow, pass, async point => {
+    if (!configSettings.allowUseMacro || workflow.workflowOptions?.noOnUseMacro === true) return;
+    const results = await workflow.callMacros(workflow.item, workflow.onUseMacros?.getMacros(pass), "OnUse", pass, options);
+    if (results.some(r => r === false)) point.cancel();
+  }, options);
 }
 
 /** Swap: the caster and the target trade places, the target within the teleport distance (and seen, if required). */

@@ -93,7 +93,7 @@ export declare function planTeleport(activity: TeleportingActivity, { message, w
 /** The card's Teleport button goes once the move is made. */
 export declare function recordTeleported(activity: TeleportingActivity, message: ChatMessage.Implementation, workflow: Workflow | undefined): Promise<void>;
 export declare function teleportWorkflowTargets(activity: TeleportingActivity, workflow: Workflow | undefined, message: ChatMessage.Implementation | undefined): Token.Implementation[];
-/** Run the item's on-use macros for a teleport pass; true when one returned false (cancel). */
+/** A teleport pass's point (its on-use macros among its handlers); true when cancelled (a macro returned false). */
 export declare function callTeleportMacros(activity: TeleportingActivity, workflow: Workflow, pass: "preTeleport" | "postTeleport", options: Record<string, unknown>): Promise<boolean>;
 /** Swap: the caster and the target trade places, the target within the teleport distance (and seen, if required). */
 export declare function planSwap(activity: TeleportingActivity, movers: Mover[], maxDistance: number): (TeleportPlan[] & {

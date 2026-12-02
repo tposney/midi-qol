@@ -1,4 +1,6 @@
+import { responsibleHere } from "../responsible.js";
 import { tokenFor } from "../tokenResolver.js";
+import { trace } from "../../api/trace.js";
 import { defineFact, definePoint } from "../../api/contracts.js";
 import { extendAction } from "./actionExtensions.js";
 import { entryControlsFor } from "../../services/promptControls/service.js";
@@ -17,7 +19,7 @@ import { isEntry, isEntryAction } from "./types.js";
 import { modelFields } from "./modelFields.js";
 import { loadedVocabularies, registerVocabulary } from "./vocabulary.js";
 import { editorSections, registerEditorSection, unregisterEditorSection } from "./editorSections.js";
-import { entriesOfDocument, registerEntryHome, restrictEntryEditing } from "./homes.js";
+import { entriesOfDocument, entryHomeOf, registerEntryHome, restrictEntryEditing, setEntryHomesListener } from "./homes.js";
 import { engineWho } from "./names.js";
 import { documentRulesInWords } from "./rulesSummary.js";
 import { registerTriggers, triggersFor } from "./triggerTypes.js";
@@ -49,6 +51,11 @@ export interface EventContext {
   combat?: Combat.Implementation | null;
   /** Only the entries on this document (an effect's uuid): MidiQOL.doOverTimeEffect for one effect */
   only?: string;
+  /**
+   * An event every client is told of (a world fact): only the entries of creatures this client is responsible for
+   * (lib/responsible.ts), so each item, activity and effect is run once, by its owner's client
+   */
+  mine?: boolean;
   /**
    * Which offers run (a reaction event, lib/entries/responseEvents.ts): "automatic" the always and toggle entries
    * (the asks go in the reaction prompt), "asks" the plain asks (no reaction prompt was shown) and the near holders'
@@ -377,7 +384,8 @@ const activityReaders = new Registry<(activity: Activity) => Entry[]>();
 
 export function registerActivityEntryReader(id: string, reader: (activity: Activity) => Entry[]): () => void {
   activityReaders.set(id, reader);
-  return () => { activityReaders.delete(id); };
+  invalidateEntryHomes();
+  return () => { activityReaders.delete(id); invalidateEntryHomes(); };
 }
 
 /** An activity's own entries and those its other forms are read as */
@@ -398,7 +406,8 @@ const effectReaders = new Registry<(effect: ActiveEffect.Implementation, actor: 
 
 export function registerEffectEntryReader(id: string, reader: (effect: ActiveEffect.Implementation, actor: Actor.Implementation) => Entry[]): () => void {
   effectReaders.set(id, reader);
-  return () => { effectReaders.delete(id); };
+  invalidateEntryHomes();
+  return () => { effectReaders.delete(id); invalidateEntryHomes(); };
 }
 
 function effectEntries(effect: ActiveEffect.Implementation, actor: Actor.Implementation | undefined): FoundEntry[] {
@@ -439,11 +448,234 @@ export async function runEffectEvent(eventId: string, effect: ActiveEffect.Imple
   return results;
 }
 
+/*
+ * Responders: for each event, the uuids of the items and effects that may answer it, across the world. A document is
+ * added when its creature is prepared (an unlinked token's creature too), so the registry is complete without any
+ * search; adding again changes nothing. It only says who may answer: at an event the candidates of the creature it
+ * is about are read from the documents themselves, and one that is gone or no longer answers is dropped then. An
+ * event nobody has a rule for is known at once.
+ */
+
+const responders = new Map<string, Set<string>>();
+/** Prepared since last read: their documents are added before the next lookup (never inside the preparation) */
+const pendingActors = new Set<Actor.Implementation>();
+let pendingAll = false;
+let flushQueued = false;
+
+/** The creature was prepared (patching.ts), or something of its changed */
+export function entryHolderPrepared(actor: Actor.Implementation | null | undefined): void {
+  if (!actor) return;
+  pendingActors.add(actor);
+  if (flushQueued) return;
+  flushQueued = true;
+  queueMicrotask(flushResponders);
+}
+
+function addResponder(uuid: string | null | undefined, entries: FoundEntry[]) {
+  addResponderEvents(uuid, entries.map(f => f.entry));
+}
+
+function addResponderEvents(uuid: string | null | undefined, entries: readonly { on?: unknown }[]) {
+  if (!uuid) return;
+  for (const entry of entries) {
+    for (const on of [entry.on].flat()) {
+      if (typeof on !== "string") continue;
+      let set = responders.get(on);
+      if (!set) responders.set(on, set = new Set());
+      set.add(uuid);
+    }
+  }
+}
+
+/*
+ * Objects: a document of an entry home (a module's placeables and what else it keeps rules on) is on the registry too,
+ * by its own uuid, added as it is prepared like any other (patching.ts wraps each kind's preparation). For that its
+ * home must be registered before the world's documents are prepared: at init. A home registered later gets one pass
+ * over what is already loaded.
+ */
+
+const OBJECT_DOCUMENTS = ["Wall", "Tile", "Region", "AmbientLight", "AmbientSound", "Token", "Drawing", "Note", "MeasuredTemplate"] as const;
+let pendingObjects = false;
+
+function addObjectResponder(document: unknown) {
+  if (!entryHomeOf(document)) return;
+  addResponderEvents((document as { uuid?: string | null }).uuid, entriesOfDocument(document as never));
+}
+
+/** A document that may be a home's (a wall, tile, region, item...) was prepared */
+export function entryObjectPrepared(document: unknown): void {
+  try { addObjectResponder(document); } catch (err) { console.warn("midi-qol | object rules not registered", err); }
+}
+
+/** The kinds of scene document whose preparation is watched for objects */
+export const OBJECT_DOCUMENT_NAMES: readonly string[] = OBJECT_DOCUMENTS;
+
+/** A home was registered. After the world's documents were prepared (later than init): those already loaded are added in one pass */
+export function entryHomesChanged(): void {
+  if (!game.scenes) return;
+  pendingObjects = true;
+  if (flushQueued) return;
+  flushQueued = true;
+  queueMicrotask(flushResponders);
+}
+
+setEntryHomesListener(entryHomesChanged);
+
+function addLoadedObjects() {
+  for (const scene of game.scenes ?? []) {
+    for (const collection of Object.values(scene.collections) as Iterable<unknown>[]) {
+      for (const document of collection) addObjectResponder(document);
+    }
+  }
+  for (const item of game.items ?? []) addObjectResponder(item);
+}
+
+/** The documents of entry homes that answer the event, read from them; `under`: a scene's (or any parent's) only (MidiQOL.entries.objectsAnswering) */
+export function objectsAnswering(eventId: string, under?: { uuid?: string | null }): foundry.abstract.Document.Any[] {
+  if (pendingAll || pendingObjects || pendingActors.size) flushResponders();
+  const set = responders.get(eventId);
+  if (!set?.size) return [];
+  const prefix = under?.uuid ? `${under.uuid}.` : "";
+  const list: foundry.abstract.Document.Any[] = [];
+  for (const uuid of set) {
+    if (!uuid.startsWith(prefix)) continue;
+    const document = fromUuidSync(uuid, { strict: false });
+    if (!(document instanceof foundry.abstract.Document)) { set.delete(uuid); continue; }
+    if (!entryHomeOf(document)) continue;
+    if (entriesOfDocument(document as never).some(entry => listens(entry, eventId))) list.push(document);
+    // No longer answers as an object; an item's own rules may still (linksFor decides)
+    else if (!(document instanceof Item)) set.delete(uuid);
+  }
+  return list;
+}
+
+function addActorResponders(actor: Actor.Implementation) {
+  try {
+    for (const item of actor.items) {
+      addResponder(item.uuid, itemEntries(item, actor));
+      addObjectResponder(item);
+    }
+    for (const effect of actor.allApplicableEffects()) addResponder(effect.uuid, effectEntries(effect, actor));
+  } catch (err) {
+    console.warn(`midi-qol | rules of ${actor.name} not registered`, err);
+  }
+}
+
+function flushResponders() {
+  flushQueued = false;
+  if (pendingObjects) {
+    pendingObjects = false;
+    pendingAll = true;
+    try { addLoadedObjects(); } catch (err) { console.warn("midi-qol | object rules not registered", err); }
+  }
+  if (pendingAll) {
+    pendingAll = false;
+    // Rules that come from code changed: every loaded creature's documents are read again (no preparation)
+    for (const actor of game.actors ?? []) pendingActors.add(actor);
+    for (const token of canvas?.scene?.tokens ?? []) if (token.actor) pendingActors.add(token.actor);
+  }
+  if (!pendingActors.size) return;
+  const actors = [...pendingActors];
+  pendingActors.clear();
+  for (const actor of actors) addActorResponders(actor);
+}
+
+interface EventLinks { items: FoundEntry[], effects: FoundEntry[], near: FoundEntry[] }
+const NO_LINKS: EventLinks = Object.freeze({ items: [], effects: [], near: [] }) as EventLinks;
+
+/** The creature's items in use and applied effects that answer the event, from the registry's candidates */
+function linksFor(actor: Actor.Implementation, eventId: string): EventLinks {
+  if (pendingAll || pendingActors.size) flushResponders();
+  const set = responders.get(eventId);
+  if (!set?.size || !actor.uuid) return NO_LINKS;
+  const prefix = `${actor.uuid}.`;
+  const items: FoundEntry[] = [];
+  const effects: FoundEntry[] = [];
+  let applied: ActiveEffect.Implementation[] | undefined;
+  for (const uuid of set) {
+    if (!uuid.startsWith(prefix)) continue;
+    const document = fromUuidSync(uuid, { strict: false });
+    let found: FoundEntry[] = [];
+    if (document instanceof Item) {
+      found = itemEntries(document, actor).filter(f => listens(f.entry, eventId));
+      if (found.length && itemInUse(document)) items.push(...found);
+    } else if (document instanceof ActiveEffect) {
+      found = effectEntries(document, actor).filter(f => listens(f.entry, eventId));
+      if (found.length && (applied ??= actor.appliedEffects).includes(document)) effects.push(...found);
+    }
+    // Gone, or no longer answers this event (an item that is also an object may still, as one)
+    if (!found.length && !(document instanceof Item && entryHomeOf(document) && entriesOfDocument(document as never).some(entry => listens(entry, eventId)))) set.delete(uuid);
+  }
+  if (!items.length && !effects.length) return NO_LINKS;
+  // As a search of the creature would find them: in its items' and applied effects' order
+  if (items.length > 1) {
+    const order = new Map(actor.items.contents.map((item, index) => [item as unknown, index]));
+    items.sort((a, b) => (order.get(itemOfFound(a)) ?? 0) - (order.get(itemOfFound(b)) ?? 0));
+  }
+  if (effects.length > 1 && applied) effects.sort((a, b) => applied.indexOf(a.document as ActiveEffect.Implementation) - applied.indexOf(b.document as ActiveEffect.Implementation));
+  return { items, effects, near: [...items, ...effects].filter(f => f.who.is === "near") };
+}
+
+/** The item a found entry is on: itself, its activity's, its enchantment's */
+function itemOfFound(f: FoundEntry): unknown {
+  const document = f.document as { item?: unknown, parent?: unknown };
+  return document instanceof Item ? document : document.item ?? document.parent;
+}
+
+/** Every entry of the creature's items in use and applied effects, read from them (no registry) */
+function searchActorEntries(actor: Actor.Implementation): { items: FoundEntry[], effects: FoundEntry[] } {
+  const items: FoundEntry[] = [];
+  const effects: FoundEntry[] = [];
+  for (const item of actor.items) if (itemInUse(item)) items.push(...itemEntries(item, actor));
+  for (const effect of actor.appliedEffects) effects.push(...effectEntries(effect, actor));
+  return { items, effects };
+}
+
+/** A link as MidiQOL.entries.listening reports it: the document that answers, by uuid */
+export interface EntryLink { id: string, home: EntryHome, uuid: string, who: EntryWho, source: string }
+
+/** What of the creature's answers which event: its items in use and applied effects (MidiQOL.entries.listening) */
+export function actorListening(actor: Actor.Implementation, eventId?: string): Record<string, EntryLink[]> {
+  const { items, effects } = searchActorEntries(actor);
+  const result: Record<string, EntryLink[]> = {};
+  for (const f of [...items, ...effects]) {
+    for (const on of [f.entry.on].flat()) {
+      if (typeof on !== "string" || (eventId && on !== eventId)) continue;
+      (result[on] ??= []).push({ id: f.entry.id, home: f.home, uuid: documentUuid(f.document), who: f.who, source: f.source ?? "own" });
+    }
+  }
+  return result;
+}
+
+/** The registry itself: per event, the uuids of the items and effects that may answer it, anywhere in the world (MidiQOL.entries.responders) */
+export function eventResponders(eventId?: string): Record<string, string[]> {
+  if (pendingAll || pendingActors.size) flushResponders();
+  const result: Record<string, string[]> = {};
+  for (const [event, set] of responders) if (set.size && (!eventId || event === eventId)) result[event] = [...set];
+  return result;
+}
+
+/**
+ * The registry against a search of the creature (tests): each event either would find, with what differs. Empty when
+ * the registry answers as a search does.
+ */
+export function auditResponders(actor: Actor.Implementation): string[] {
+  const searched = searchActorEntries(actor);
+  const key = (f: FoundEntry) => `${documentUuid(f.document)}#${f.entry.id}`;
+  const events = new Set<string>([...responders.keys(), ...[...searched.items, ...searched.effects].flatMap(f => [f.entry.on].flat()).filter((on): on is string => typeof on === "string")]);
+  const problems: string[] = [];
+  for (const eventId of events) {
+    const expected = [...searched.items, ...searched.effects].filter(f => listens(f.entry, eventId)).map(key);
+    const links = linksFor(actor, eventId);
+    const got = [...links.items, ...links.effects].map(key);
+    if (expected.join("|") !== got.join("|")) problems.push(`${actor.name} ${eventId}: a search finds [${expected.join(", ")}], the registry [${got.join(", ")}]`);
+  }
+  return problems;
+}
+
 /** An actor's applied effects' entries for an event, whatever their who */
 export function actorEffectEntries(actor: Actor.Implementation, eventId: string): FoundEntry[] {
-  const list: FoundEntry[] = [];
-  for (const effect of actor.appliedEffects) list.push(...effectEntries(effect, actor).filter(f => listens(f.entry, eventId)));
-  return list;
+  return [...linksFor(actor, eventId).effects];
 }
 
 /**
@@ -460,8 +692,8 @@ function collectByWho(context: EventContext, eventId: string): FoundEntry[] {
   const list: FoundEntry[] = [];
   const own = context.activity?.item ?? context.item;
   if (own) list.push(...itemEntries(own, actor).filter(f => f.who.is === "this" && !itemEntryIsOwners(f, eventId) && (f.home !== "activity" || f.document === context.activity)));
-  for (const item of actor.items) if (itemInUse(item)) list.push(...itemEntries(item, actor).filter(f => itemEntryIsOwners(f, eventId)));
-  for (const effect of actor.appliedEffects) list.push(...effectEntries(effect, actor).filter(f => f.who.is === "bearer"));
+  const links = linksFor(actor, eventId);
+  list.push(...links.items.filter(f => itemEntryIsOwners(f, eventId)), ...links.effects.filter(f => f.who.is === "bearer"));
   list.push(...standInObjectEntries(context));
   return list.filter(f => listens(f.entry, eventId));
 }
@@ -476,23 +708,6 @@ function standInObjectEntries(context: EventContext): FoundEntry[] {
 }
 
 /* Near: entries with `who: { within, of, filter }` on the creatures around the one the event is about */
-
-/** Bumped whenever an item, effect or actor changes: the near holders are found again */
-let homesGeneration = 0;
-let nearHolders: { generation: number, byActor: WeakMap<Actor.Implementation, FoundEntry[]> } = { generation: -1, byActor: new WeakMap() };
-
-/** An actor's near entries (its items' and applied effects' with an object `who`) */
-function nearEntriesOf(actor: Actor.Implementation): FoundEntry[] {
-  if (nearHolders.generation !== homesGeneration) nearHolders = { generation: homesGeneration, byActor: new WeakMap() };
-  let list = nearHolders.byActor.get(actor);
-  if (!list) {
-    list = [];
-    for (const item of actor.items) if (itemInUse(item)) list.push(...itemEntries(item, actor).filter(f => f.who.is === "near"));
-    for (const effect of actor.appliedEffects) list.push(...effectEntries(effect, actor).filter(f => f.who.is === "near"));
-    nearHolders.byActor.set(actor, list);
-  }
-  return list;
-}
 
 /** The token a event is about: its target, the use's token, else the actor's first on the viewed scene */
 function eventToken(context: EventContext): TokenDocument.Implementation | undefined {
@@ -513,8 +728,7 @@ function nearEntries(context: EventContext, eventId: string): FoundEntry[] {
   for (const holderToken of scene.tokens) {
     const holder = holderToken.actor;
     if (!holder) continue;
-    for (const f of nearEntriesOf(holder)) {
-      if (!listens(f.entry, eventId)) continue;
+    for (const f of linksFor(holder, eventId).near) {
       const who = f.who;
       if (who.is !== "near") continue;
       let from: TokenDocument.Implementation | undefined = holderToken;
@@ -540,7 +754,8 @@ export function collectEntries(eventId: string, context: EventContext): FoundEnt
   const definition = events.get(eventId)?.value;
   const list = (definition?.collect ?? collectByWho)(context, eventId);
   if (!definition?.collect) list.push(...nearEntries(context, eventId));
-  return context.only ? list.filter(f => documentUuid(f.document) === context.only) : list;
+  const found = context.only ? list.filter(f => documentUuid(f.document) === context.only) : list;
+  return context.mine ? found.filter(f => responsibleHere(f.actor ?? context.actor)) : found;
 }
 
 /** An item's entries offered as a use starts (its own, its activities', or its rule's) */
@@ -550,10 +765,8 @@ export function itemCastingEntries(item: Item.Implementation, actor: Actor.Imple
 
 /** The actor's entries offered as toggles (its items in use and applied effects), for the sheet's Toggles control */
 export function actorToggleEntries(actor: Actor.Implementation): FoundEntry[] {
-  const list: FoundEntry[] = [];
-  for (const item of actor.items) if (itemInUse(item)) list.push(...itemEntries(item, actor));
-  for (const effect of actor.appliedEffects) list.push(...effectEntries(effect, actor));
-  return list.filter(f => f.entry.offer === "toggle");
+  const { items, effects } = searchActorEntries(actor);
+  return [...items, ...effects].filter(f => f.entry.offer === "toggle");
 }
 
 /** An entry runs if its `who` filter (a near entry's) and its `if` hold */
@@ -562,13 +775,24 @@ export async function entryHolds(f: FoundEntry, conditionData: Record<string, un
   return await holds(filter, conditionData) && await holds(f.entry.if, conditionData);
 }
 
-/** The near holders are found again (an item, effect or actor changed; a rule was registered) */
-export function invalidateEntryHomes(): void { homesGeneration += 1; }
+/** Rules that come from code changed (a rule, an overlay or a reader registered or removed): loaded creatures are registered again */
+export function invalidateEntryHomes(): void {
+  pendingAll = true;
+  if (flushQueued) return;
+  flushQueued = true;
+  queueMicrotask(flushResponders);
+}
 
+/** An item or effect changed: its creature is registered again (its preparation says so too; a change that reaches none is caught here) */
 export function watchEntryHomes() {
-  const bump = () => { homesGeneration += 1; };
-  for (const hook of ["createItem", "updateItem", "deleteItem", "createActiveEffect", "updateActiveEffect", "deleteActiveEffect", "updateActor", "createToken", "deleteToken", "canvasReady"])
-    Hooks.on(hook as Hooks.HookName, bump);
+  const actorOf = (document: unknown): Actor.Implementation | null | undefined => {
+    let at = document as { parent?: unknown } | null | undefined;
+    while (at && !(at instanceof Actor)) at = at.parent as { parent?: unknown } | null | undefined;
+    return at as Actor.Implementation | null | undefined;
+  };
+  for (const hook of ["createItem", "updateItem", "createActiveEffect", "updateActiveEffect", "updateActor"])
+    Hooks.on(hook as Hooks.HookName, (document: unknown) => entryHolderPrepared(actorOf(document)));
+
 }
 
 /** The activity that applied an effect (dnd5e's system.origin, DAE's flags.dae.activity), while it still exists */
@@ -594,9 +818,8 @@ function collectForOrigin(context: EventContext, eventId: string): FoundEntry[] 
   for (const combatant of combat?.combatants ?? []) {
     const bearer = combatant.actor;
     if (!bearer) continue;
-    for (const effect of bearer.appliedEffects) {
-      if (originActor(effect) !== context.actor) continue;
-      list.push(...effectEntries(effect, bearer).filter(f => f.who.is === "bearer" && listens(f.entry, eventId)));
+    for (const f of linksFor(bearer, eventId).effects) {
+      if (f.who.is === "bearer" && originActor(f.document as ActiveEffect.Implementation) === context.actor) list.push(f);
     }
   }
   return list;
@@ -964,6 +1187,7 @@ async function runAction(stored: EntryAction, run: Omit<ActionRun, "action">, ra
 
 /** Run a event's entries for this context (MidiQOL.entries.run): what ran, in order */
 export async function runEvent(eventId: string, context: EventContext): Promise<EntryRunResult[]> {
+  trace("rules", eventId);
   type Candidate = { found: FoundEntry, conditionData: Record<string, unknown>, entry: Entry, ask: boolean, kept?: { value: unknown }, prepaid?: boolean };
   const candidates: Candidate[] = [];
   // Keep choices being asked: this use's own asks, released once taken or declined
@@ -1097,8 +1321,8 @@ export async function castingOffers(context: EventContext): Promise<CastingOffer
   const own = context.activity?.item ?? context.item;
   const all: FoundEntry[] = [];
   if (own) all.push(...itemEntries(own, actor));
-  for (const item of actor.items) if (item !== own && itemInUse(item)) all.push(...itemEntries(item, actor));
-  for (const effect of actor.appliedEffects) all.push(...effectEntries(effect, actor));
+  const searched = searchActorEntries(actor);
+  all.push(...searched.items.filter(f => !own || itemOfFound(f) !== own), ...searched.effects);
   const events = new Set(all.filter(f => f.entry.offer === "casting").flatMap(f => [f.entry.on].flat()));
   const seen = new Set<string>();
   const list: (Omit<CastingOffer, "groupLimit"> )[] = [];
@@ -1244,6 +1468,14 @@ export const entriesApi = {
   registerVocabulary, vocabularies: loadedVocabularies,
   /** A pane in the entry editor: a template at the end of the item view, its fields saved by the editor's Save */
   registerEditorSection, unregisterEditorSection, editorSections,
+  /** What of a creature's (items, activities, effects, by uuid) answers which event */
+  listening: actorListening,
+  /** The registry: per event, the uuids of the items and effects that may answer it, anywhere in the world */
+  responders: eventResponders,
+  /** The registry checked against a search of the creature: what differs (tests) */
+  audit: auditResponders,
+  /** The documents of entry homes (a module's objects) that answer an event, optionally one scene's */
+  objectsAnswering,
   collect: collectEntries, run: runEvent, state: entryState, toggles: listToggles, setToggle, editToggles,
   events: () => events.entries().map(entry => entry.id),
   /** Every entry an item has, an overlay's included (`source`) */

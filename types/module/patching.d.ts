@@ -94,6 +94,7 @@ export declare function computeSkillAdvantage(actor: Actor.Implementation, skill
 export declare function computeToolAdvantage(actor: Actor.Implementation, toolId: string, abilityId: string, options: MidiOptions, tracker?: RollModifierTracker): Promise<RollModifierTracker>;
 export declare function _prepareDerivedData(this: Actor.Implementation, wrapped: any, ...args: any[]): void;
 export declare function actorPrepareData(this: Actor.Implementation, wrapped: any): void;
+export declare function objectPrepareData(this: foundry.abstract.Document.Any, wrapped: () => void): void;
 export declare function itemPrepareData(this: Item.Implementation, wrapped: any): void;
 export declare function prepareOnUseMacroData(actorOrItem: Actor.Implementation | Item.Implementation): void;
 export declare function preUpdateItemActorOnUseMacro(itemOrActor: Actor.Implementation | Item.Implementation, changes: Actor.UpdateData | Item.UpdateData, options: Actor.Database.PreUpdateOperation | Item.Database.PreUpdateOptions, userId: string): boolean;
@@ -103,8 +104,6 @@ export declare function preUpdateItemActorOnUseMacro(itemOrActor: Actor.Implemen
  * the actor's applied effects)
  */
 export declare function incapacitatedExpiry(actor: Actor.Implementation): Promise<void>;
-/** HP set however (damage, healing, a sheet edit): the effects ending at 0 HP (zeroHP), or above it (aboveZeroHP: Stable) */
-export declare function zeroHPExpiry(actor: Actor.Implementation, update: Actor.UpdateData, options: Actor.Database.OnUpdateOptions, user: string): Promise<void>;
 /**
  * processWoundedStatus under the actor's semaphore (serialised with actorOnUpdate).
  * @deprecated Use processWoundedStatus directly for new code.

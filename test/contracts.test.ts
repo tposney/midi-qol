@@ -81,3 +81,24 @@ describe("interception points", () => {
     expect(interceptionApi.list().find(p => p.id === "test.point.listed")?.description).toBe("about a test");
   });
 });
+
+describe("placed facts", () => {
+  it("a handler runs where its place says, by default the gm's", async () => {
+    let me = "gm";
+    const fact = defineFact<{ owner: string }>("test.fact.placed", "a test", { here: (place, payload) => place === "all" || (place === "owner" ? payload.owner === me : place === me) });
+    const ran: string[] = [];
+    onFact("test.fact.placed", "default", () => { ran.push("default"); });
+    onFact("test.fact.placed", "owner", () => { ran.push("owner"); }, { on: "owner" });
+    onFact("test.fact.placed", "all", () => { ran.push("all"); }, { on: "all" });
+    fact.raise({ owner: "player" });
+    await factsDelivered();
+    expect(ran).toEqual(["default", "all"]);
+    me = "player";
+    ran.length = 0;
+    fact.raise({ owner: "player" });
+    await factsDelivered();
+    expect(ran).toEqual(["owner", "all"]);
+    expect(factsApi.list().find(f => f.id === "test.fact.placed")?.placed).toBe(true);
+    expect(factsApi.list().find(f => f.id === "test.fact.order")?.placed).toBeUndefined();
+  });
+});

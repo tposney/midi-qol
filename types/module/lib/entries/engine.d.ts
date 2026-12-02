@@ -20,6 +20,11 @@ export interface EventContext {
     /** Only the entries on this document (an effect's uuid): MidiQOL.doOverTimeEffect for one effect */
     only?: string;
     /**
+     * An event every client is told of (a world fact): only the entries of creatures this client is responsible for
+     * (lib/responsible.ts), so each item, activity and effect is run once, by its owner's client
+     */
+    mine?: boolean;
+    /**
      * Which offers run (a reaction event, lib/entries/responseEvents.ts): "automatic" the always and toggle entries
      * (the asks go in the reaction prompt), "asks" the plain asks (no reaction prompt was shown) and the near holders'
      * asks and reactions, "near" only those (the creature's own were in its reaction prompt). "casting": only the
@@ -181,6 +186,35 @@ export declare function registerEffectEntryReader(id: string, reader: (effect: A
  * the effect as it was. Conditions, limits and offers as any event.
  */
 export declare function runEffectEvent(eventId: string, effect: ActiveEffect.Implementation, actor: Actor.Implementation, event?: Record<string, unknown>): Promise<EntryRunResult[]>;
+/** The creature was prepared (patching.ts), or something of its changed */
+export declare function entryHolderPrepared(actor: Actor.Implementation | null | undefined): void;
+/** A document that may be a home's (a wall, tile, region, item...) was prepared */
+export declare function entryObjectPrepared(document: unknown): void;
+/** The kinds of scene document whose preparation is watched for objects */
+export declare const OBJECT_DOCUMENT_NAMES: readonly string[];
+/** A home was registered. After the world's documents were prepared (later than init): those already loaded are added in one pass */
+export declare function entryHomesChanged(): void;
+/** The documents of entry homes that answer the event, read from them; `under`: a scene's (or any parent's) only (MidiQOL.entries.objectsAnswering) */
+export declare function objectsAnswering(eventId: string, under?: {
+    uuid?: string | null;
+}): foundry.abstract.Document.Any[];
+/** A link as MidiQOL.entries.listening reports it: the document that answers, by uuid */
+export interface EntryLink {
+    id: string;
+    home: EntryHome;
+    uuid: string;
+    who: EntryWho;
+    source: string;
+}
+/** What of the creature's answers which event: its items in use and applied effects (MidiQOL.entries.listening) */
+export declare function actorListening(actor: Actor.Implementation, eventId?: string): Record<string, EntryLink[]>;
+/** The registry itself: per event, the uuids of the items and effects that may answer it, anywhere in the world (MidiQOL.entries.responders) */
+export declare function eventResponders(eventId?: string): Record<string, string[]>;
+/**
+ * The registry against a search of the creature (tests): each event either would find, with what differs. Empty when
+ * the registry answers as a search does.
+ */
+export declare function auditResponders(actor: Actor.Implementation): string[];
 /** An actor's applied effects' entries for an event, whatever their who */
 export declare function actorEffectEntries(actor: Actor.Implementation, eventId: string): FoundEntry[];
 /**
@@ -196,8 +230,9 @@ export declare function itemCastingEntries(item: Item.Implementation, actor: Act
 export declare function actorToggleEntries(actor: Actor.Implementation): FoundEntry[];
 /** An entry runs if its `who` filter (a near entry's) and its `if` hold */
 export declare function entryHolds(f: FoundEntry, conditionData: Record<string, unknown>): Promise<boolean>;
-/** The near holders are found again (an item, effect or actor changed; a rule was registered) */
+/** Rules that come from code changed (a rule, an overlay or a reader registered or removed): loaded creatures are registered again */
 export declare function invalidateEntryHomes(): void;
+/** An item or effect changed: its creature is registered again (its preparation says so too; a change that reaches none is caught here) */
 export declare function watchEntryHomes(): void;
 /** The activity that applied an effect (dnd5e's system.origin, DAE's flags.dae.activity), while it still exists */
 export declare function applyingActivity(effect: ActiveEffect.Implementation): Activity | undefined;
@@ -315,6 +350,14 @@ export declare const entriesApi: {
     registerEditorSection: typeof registerEditorSection;
     unregisterEditorSection: typeof unregisterEditorSection;
     editorSections: typeof editorSections;
+    /** What of a creature's (items, activities, effects, by uuid) answers which event */
+    listening: typeof actorListening;
+    /** The registry: per event, the uuids of the items and effects that may answer it, anywhere in the world */
+    responders: typeof eventResponders;
+    /** The registry checked against a search of the creature: what differs (tests) */
+    audit: typeof auditResponders;
+    /** The documents of entry homes (a module's objects) that answer an event, optionally one scene's */
+    objectsAnswering: typeof objectsAnswering;
     collect: typeof collectEntries;
     run: typeof runEvent;
     state: typeof entryState;

@@ -8,8 +8,10 @@ function host(script: Record<string, string | undefined | ((h: FakeHost) => stri
   const h: FakeHost = {
     log: [], currentStep: undefined, aborted: false, outcome: "ok", suspended: false, transitions: 0,
     cancelled() { h.outcome = "cancelled"; },
-    async pass(prePost, step) { h.log.push(`pass:${prePost}${step}`); },
-    async hook(prePost, step) { h.log.push(`hook:${prePost}${step}`); return options.hooks?.[`${prePost}${step}`]; },
+    async point(prePost, step) {
+      h.log.push(`pass:${prePost}${step}`, `hook:${prePost}${step}`);
+      return options.hooks?.[`${prePost}${step}`];
+    },
     async run(step) {
       h.log.push(`run:${step}`);
       const next = script[step!];
@@ -80,8 +82,8 @@ describe("runSteps", () => {
 
   it("the abort flag set by a pre pass or hook sends the move to Abort", async () => {
     const h = host({ A: "B", [ABORT]: "C", C: SUSPEND });
-    const hook = h.hook;
-    h.hook = async (prePost, step) => { if (prePost === "pre" && step === "B") h.aborted = true; return hook(prePost, step); };
+    const point = h.point;
+    h.point = async (prePost, step) => { if (prePost === "pre" && step === "B") h.aborted = true; return point(prePost, step); };
     await runSteps(h, "A");
     expect(runs(h)).toEqual(["A", ABORT, "C"]);
   });

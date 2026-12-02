@@ -1,3 +1,4 @@
+import { runUsePass } from "../steps/usePoints.js";
 import { raiseUseCompleted } from "../lib/entries/triggerEntries.js";
 import { tokenFor, tokenOf } from "../lib/tokenResolver.js";
 import { debugEnabled, error, log, warn } from "../../midi-qol.js";
@@ -31,10 +32,11 @@ export function registerFinishSteps(): void {
     await workflow.finishTransformations(selfTarget);
     if (!workflow.damageOnly) {
       await workflow.callMidiHooks("midi-qol.postActiveEffects");
-      if (configSettings.allowUseMacro && workflow.workflowOptions.noOnUseMacro !== true) {
+      await runUsePass(workflow, "postActiveEffects", async () => {
+        if (!(configSettings.allowUseMacro && workflow.workflowOptions.noOnUseMacro !== true)) return;
         await workflow.callMacros(workflow.item, workflow.onUseMacros?.getMacros("postActiveEffects"), "OnUse", "postActiveEffects");
         if (workflow.ammunition) await workflow.callMacros(workflow.ammunition, workflow.ammunitionOnUseMacros?.getMacros("postActiveEffects"), "OnUse", "postActiveEffects");
-      }
+      });
       if (workflow.aborted) return "midi-qol.Abort";
     }
 

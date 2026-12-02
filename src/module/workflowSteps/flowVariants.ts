@@ -1,3 +1,4 @@
+import { runUsePass } from "../steps/usePoints.js";
 import { debug, debugEnabled, MODULE_ID, warn } from "../../midi-qol.js";
 import { createActivityTemplateRegions } from "../activities/activityHelpers.js";
 import { TroubleShooter } from "../apps/TroubleShooter.js";
@@ -27,10 +28,11 @@ export function registerFlowVariants(): void {
 
   registerFlowVariant("midi-qol.savesFirst", "midi-qol.SavesComplete", async ({ workflow, base }: { workflow: SavesFirstWorkflow, base: () => Promise<unknown> }) => {
     expireMyEffects.bind(workflow)(["1Action", "1Spell"]);
-    if (configSettings.allowUseMacro && workflow.workflowOptions.noOnUseMacro !== true) {
+    await runUsePass(workflow, "postSave", async () => {
+      if (!(configSettings.allowUseMacro && workflow.workflowOptions.noOnUseMacro !== true)) return;
       await workflow.callMacros(workflow.item, workflow.onUseMacros?.getMacros("postSave"), "OnUse", "postSave");
       if (workflow.ammunition) await workflow.callMacros(workflow.ammunition, workflow.ammunitionOnUseMacros?.getMacros("postSave"), "OnUse", "postSave");
-    }
+    });
     const hasDamageRoll = workflow.activity.hasDamage || workflow.otherActivity?.hasDamage || workflow.activity.hasHealing || workflow.otherActivity?.hasHealing;
     if (!hasDamageRoll) return "midi-qol.AllRollsComplete";
     if (getAutoRollDamage(workflow) === "always") return "midi-qol.WaitForDamageRoll";
