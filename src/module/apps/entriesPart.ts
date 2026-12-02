@@ -1,5 +1,5 @@
 import { i18n, MODULE_ID } from "../../midi-qol.js";
-import { CONFIG_PARTS, registerConfigPart } from "../services/interactions/configSection.js";
+import { CONFIG_PARTS, isOwnSheet, registerConfigPart } from "../services/interactions/configSection.js";
 import { canEditEntries, entryHomeOf } from "../lib/entries/homes.js";
 import { triggersFor, triggerTypeOf } from "../lib/entries/triggerTypes.js";
 import { mountEntries, type EntriesView } from "./entriesForm.js";
@@ -42,7 +42,7 @@ export function registerEntriesPart() {
   // The document's own sheet's header menu: its rules, where a first one is added
   Hooks.on("getHeaderControlsDocumentSheetV2" as never, ((app: { document?: unknown }, controls: object[]) => {
     const doc = app.document;
-    if (!rulesDocument(doc) || !saved(doc) || !canEditEntries(doc) || app !== doc.sheet) return;
+    if (!rulesDocument(doc) || !saved(doc) || !canEditEntries(doc) || !isOwnSheet(app, doc)) return;
     controls.push({ icon: "fa-solid fa-list-check", label: "midi-qol.Entries.Form.Rules", action: "midiQolRules", onClick: () => ObjectSettings.open(doc, PART) });
   }) as never);
   registerConfigPart(PART, {

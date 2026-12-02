@@ -27,7 +27,7 @@ import { defineDiceRerollService, diceChoices, pickDice, rerollChosen, rerollDic
 import { installAfterUseDialog } from "./module/activities/afterUseDialog.js";
 import { isEphemeralToken, tokenFor, tokenOf } from "./module/lib/tokenResolver.js";
 import { interactionsApi, registerInteractionBasics } from "./module/services/interactions/registry.js";
-import { checkInput, compactRow, CONFIG_PARTS, numberInput, registerConfigPart, statusLine, textInput } from "./module/services/interactions/configSection.js";
+import { checkInput, compactRow, CONFIG_PARTS, isOwnSheet, numberInput, registerConfigPart, statusLine, textInput } from "./module/services/interactions/configSection.js";
 import { ObjectSettings, registerObjectSettings } from "./module/apps/ObjectSettings.js";
 import { _userInitiatedTarget } from "./module/utils.js";
 import { setupTurnModel, turnModelApi } from "./module/services/turnModel/model.js";
@@ -502,7 +502,9 @@ export const midiLoadApi = {
   queueActorEffects,
   tokenForActor,
   // Interactions (Hide, Search, Help, Grapple; a module adds doors, locks, objects): register, available, run
-  interactions: { ...interactionsApi, config: { row: compactRow, status: statusLine, number: numberInput, text: textInput, check: checkInput, registerPart: registerConfigPart, open: (document: Parameters<typeof ObjectSettings.open>[0]) => ObjectSettings.open(document), parts: CONFIG_PARTS } },
+  interactions: { ...interactionsApi, config: { row: compactRow, status: statusLine, number: numberInput, text: textInput, check: checkInput, registerPart: registerConfigPart, open: (document: Parameters<typeof ObjectSettings.open>[0], part?: string) => ObjectSettings.open(document, part), parts: CONFIG_PARTS,
+    /** Whether an application is one of a document's own sheets that take midi's additions (configSection.ts) */
+    isOwnSheet } },
   targets: { userInitiated: () => _userInitiatedTarget },
   hands: handsApi,
   // The turn model a HUD reads (economy, movement, things to use with reasons, interactions, pending)

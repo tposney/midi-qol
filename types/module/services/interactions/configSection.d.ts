@@ -46,3 +46,10 @@ export declare function statusLine(text: string, reset?: {
 export declare const numberInput: (name: string, value: unknown, placeholder?: string) => HTMLInputElement;
 export declare const textInput: (name: string, value: unknown, placeholder?: string) => HTMLInputElement;
 export declare const checkInput: (name: string, value: unknown) => HTMLInputElement;
+/**
+ * Whether an application is one of a document's own sheets that midi adds to (its settings button, its rules in
+ * words...): a sheet registered for the document's type (the system's, a module's: whichever is its default or was
+ * opened beside it), not another window about the document. A sheet class that wants none of midi's additions says
+ * `static midiQolAdditions = false`.
+ */
+export declare function isOwnSheet(app: unknown, document: unknown): boolean;

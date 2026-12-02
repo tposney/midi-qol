@@ -115,3 +115,18 @@ export const checkInput = (name: string, value: unknown) => {
   return input;
 };
 
+
+/**
+ * Whether an application is one of a document's own sheets that midi adds to (its settings button, its rules in
+ * words...): a sheet registered for the document's type (the system's, a module's: whichever is its default or was
+ * opened beside it), not another window about the document. A sheet class that wants none of midi's additions says
+ * `static midiQolAdditions = false`.
+ */
+export function isOwnSheet(app: unknown, document: unknown): boolean {
+  if (!app || typeof app !== "object" || !(document instanceof foundry.abstract.Document)) return false;
+  if ((app.constructor as { midiQolAdditions?: unknown }).midiQolAdditions === false) return false;
+  if (app === (document as { sheet?: unknown }).sheet) return true;
+  const type = (document as { type?: string }).type ?? "base";
+  const registered = (CONFIG as unknown as Record<string, { sheetClasses?: Record<string, Record<string, { cls: abstract new (...args: never[]) => unknown }>> } | undefined>)[document.documentName]?.sheetClasses?.[type] ?? {};
+  return Object.values(registered).some(sheet => app instanceof sheet.cls);
+}

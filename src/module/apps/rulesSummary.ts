@@ -2,6 +2,7 @@ import { i18n } from "../../midi-qol.js";
 import { canEditEntries, type EntryDocument } from "../lib/entries/homes.js";
 import { rulesInWords, type RulesGroup } from "../lib/entries/rulesSummary.js";
 import { ObjectSettings } from "./ObjectSettings.js";
+import { isOwnSheet } from "../services/interactions/configSection.js";
 
 /** The rules of a document in words, read-only, with a way to the events view: drawn into the system's sheets */
 export function rulesSummaryElement(groups: RulesGroup[], open: (holders: string[]) => void): HTMLElement {
@@ -95,8 +96,8 @@ export function registerRulesSummary() {
   };
   Hooks.on("renderDocumentSheetV2", (app: foundry.applications.api.DocumentSheetV2.Any) => {
     const document = app.document;
-    // Only the document's own sheet (not a module's editor of it)
-    if (!(document instanceof Item || document instanceof ActiveEffect) || app !== (document as { sheet?: unknown }).sheet || !canEditEntries(document)) return;
+    // Only the document's own sheets
+    if (!(document instanceof Item || document instanceof ActiveEffect) || !isOwnSheet(app, document) || !canEditEntries(document)) return;
     // The system's item sheet opens narrow and can't be resized: wider, however it was opened
     if (document instanceof Item && Number(app.position.width) < SHEET_WIDTH) app.setPosition({ width: SHEET_WIDTH });
     summary(app as unknown as RulesSheet, document as unknown as EntryDocument, groups => document instanceof Item

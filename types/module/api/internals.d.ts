@@ -19,11 +19,12 @@ import { rulesInWords } from "../lib/entries/rulesSummary.js";
 import { conditionInWords, entrySentence, triggerGroups } from "../lib/entries/sentences.js";
 import { triggerTypeOf, triggersFor } from "../lib/entries/triggerTypes.js";
 import { addWorldTerm, askTermWords, termName } from "../lib/entries/vocabulary.js";
-import { registerConfigPart } from "../services/interactions/configSection.js";
+import { registerConfigPart, isOwnSheet } from "../services/interactions/configSection.js";
 /** Raised when a name here is removed or changes what it means: a module built on another number says so and doesn't load */
 export declare const INTERNALS_VERSION = 1;
 export declare const internals: {
     version: number;
+    readonly isOwnSheet: typeof isOwnSheet;
     /** The creature kinds list swept now (it is otherwise swept in the background, at most once a minute) */
     refreshCreatureKinds: () => Promise<string[]>;
     /** A named option list as the rules form offers it ("creatureKinds", "damageTypes"...) */

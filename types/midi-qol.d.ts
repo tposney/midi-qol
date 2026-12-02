@@ -1,7 +1,7 @@
 import { diceControlHTML, wireDicePickers } from "./module/lib/dicePicker.js";
 import { diceChoices, pickDice, rerollChosen, rerollDice, suggestLowChoices } from "./module/services/diceReroll/service.js";
 import { isEphemeralToken, tokenFor, tokenOf } from "./module/lib/tokenResolver.js";
-import { compactRow, registerConfigPart, statusLine } from "./module/services/interactions/configSection.js";
+import { compactRow, isOwnSheet, registerConfigPart, statusLine } from "./module/services/interactions/configSection.js";
 import { ObjectSettings } from "./module/apps/ObjectSettings.js";
 import { offerRelease, readierOf, whoMatches } from "./module/lib/deferredTriggers.js";
 import { TurnHudConfig as PlayerSettingsView } from "./module/apps/TurnHudConfig.js";
@@ -390,6 +390,7 @@ export declare const midiLoadApi: {
         registerEvent: typeof import("./module/lib/entries/engine.js").registerEvent;
         registerAction: typeof import("./module/lib/entries/engine.js").registerAction;
         registerHome: typeof import("./module/lib/entries/homes.js").registerEntryHome;
+        restrictEditing: typeof import("./module/lib/entries/homes.js").restrictEntryEditing;
         registerTriggers: typeof registerTriggers;
         triggersFor: typeof import("./module/lib/entries/triggerTypes.js").triggersFor;
         inWords: (document: foundry.abstract.Document.Any) => string[];
@@ -532,7 +533,7 @@ export declare const midiLoadApi: {
             text: (name: string, value: unknown, placeholder?: string) => HTMLInputElement;
             check: (name: string, value: unknown) => HTMLInputElement;
             registerPart: typeof registerConfigPart;
-            open: (document: Parameters<typeof ObjectSettings.open>[0]) => ObjectSettings;
+            open: (document: Parameters<typeof ObjectSettings.open>[0], part?: string) => ObjectSettings;
             parts: {
                 readonly search: 10;
                 readonly access: 15;
@@ -541,6 +542,8 @@ export declare const midiLoadApi: {
                 readonly object: 30;
                 readonly rules: 40;
             };
+            /** Whether an application is one of a document's own sheets that take midi's additions (configSection.ts) */
+            isOwnSheet: typeof isOwnSheet;
         };
         register: typeof import("./module/api/public.js").registerInteraction;
         unregister: typeof import("./module/api/public.js").unregisterInteraction;
@@ -760,6 +763,7 @@ export declare const midiLoadApi: {
     /** midi's own functions for modules released with it (api/internals.ts): not a public contract */
     internals: {
         version: number;
+        readonly isOwnSheet: typeof isOwnSheet;
         refreshCreatureKinds: () => Promise<string[]>;
         optionList: typeof import("./module/api/public.js").optionList;
         readonly CONFIG_PARTS: {
