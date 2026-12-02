@@ -141,6 +141,23 @@ function allProfiles(): AnyProfile[] {
  * The Overview: a view over the panel's own controls. A row's level is read from the controls its values name, and a
  * level picked sets them (so the tabs show it, and nothing is stored before Save). A profile is a level for several rows.
  */
+/** A section ("<tab>:<section id>") brought into view on its tab, marked for a moment */
+function showSection(app: ConfigPanel, place: string) {
+  const [tabId, sectionId] = place.split(":");
+  app.changeTab(tabId, "sheet");
+  const section = (app.element as HTMLElement).querySelector<HTMLElement>(`#midi-config-${tabId} [data-section="${sectionId}"]`);
+  section?.scrollIntoView({ block: "start" });
+  section?.classList.add("midi-qol-section-shown");
+  window.setTimeout(() => section?.classList.remove("midi-qol-section-shown"), 2000);
+}
+
+/** The Table settings opened (a GM's), at a section ("<tab>:<section id>") when one is named */
+export async function openSettingsPanel(section?: string): Promise<void> {
+  const panel = new ConfigPanel();
+  await panel.render({ force: true });
+  if (section) showSection(panel, section);
+}
+
 function wireOverview(app: ConfigPanel) {
   const form = app.element as HTMLElement;
   const tab = form.querySelector<HTMLElement>("#midi-config-overview");
@@ -226,13 +243,7 @@ function wireOverview(app: ConfigPanel) {
     }
     const goto = target.closest<HTMLElement>("[data-goto]");
     if (goto) {
-      const [tabId, sectionId] = (goto.dataset.goto ?? "").split(":");
-      app.changeTab(tabId, "sheet");
-      const section = form.querySelector<HTMLElement>(`#midi-config-${tabId} [data-section="${sectionId}"]`);
-      section?.scrollIntoView({ block: "start" });
-      section?.classList.add("midi-qol-section-shown");
-      window.setTimeout(() => section?.classList.remove("midi-qol-section-shown"), 2000);
-      return;
+      return showSection(app, goto.dataset.goto ?? "");
     }
     const action = target.closest<HTMLElement>("[data-overview-action]")?.dataset.overviewAction;
     const profile = allProfiles().find(p => p.id === picker?.value);

@@ -82,6 +82,7 @@ import { defineTokenNamesService } from "./module/services/tokenNames/service.js
 import { settingsApi } from "./module/lib/settingsRegistry.js";
 import { useTrace, saveUseTrace } from "./module/lib/useTrace.js";
 import { why } from "./module/lib/why.js";
+import { applyOverviewLevels, overviewFeatures, overviewProfiles } from "./module/lib/settingsOverview.js";
 import { preview } from "./module/lib/preview.js";
 import { entriesApi, registeredEvents, registerMidiEntryActions, watchEntryHomes } from "./module/lib/entries/engine.js";
 import { registerTriggers } from "./module/lib/entries/triggerTypes.js";
@@ -148,7 +149,7 @@ import { TrapWorkflow, DamageOnlyWorkflow, Workflow, DummyWorkflow, UserWorkflow
 import { addConcentrationDependent, addRollTo, addRollToAsync, applyTokenDamage, applyTokenDamageMany, canSee, canSense, canSenseModes, checkDistance, checkIncapacitated, checkNearby, chooseEffect, completeItemUse, computeCoverBonus, getCoverBonus, tokenAtPosition, createConditionData, throttledUpdate, displayDSNForRoll, doConcentrationCheck, doOverTimeEffect, evalAllConditions, evalCondition, findNearby, findNearbyCount, getCachedDocument, getChanges, getConcentrationEffect, getTokenDocument, getOrCreateTokenForActor, getOrCreateTokenForActorAsSet, getTokenPlayerName, getTokenPlayerNameForUser, getTraitMult, hasCondition, hasUsedBonusAction, hasUsedReaction, isValidTarget, midiRenderAttackRoll, midiRenderBonusDamageRoll, midiRenderDamageRoll, midiRenderOtherDamageRoll, midiRenderRoll, fromActorUuid, playerFor, playerForActor, raceOrType, reactionDialog, removeHiddenCondition, removeInvisibleCondition, removeReactionUsed, setActionUsed, setBonusActionUsed, setReactionUsed, hasUsedAction, tokenForActor, typeOrRace, validRollAbility, actorFromUuid, removeActionUsed, removeBonusActionUsed, getCheckRollModeFor, getSaveRollModeFor, completeActivityUse, checkActivityRange, unseenTargets, totalCoverTargets, modifyDamageBy, convertDuration, splitOvertimeSpec, isRangeCheckable, activityRanges, getItemFromEffectOrigin, addDependent, updatesCache, createDamageDetail, activityHasEmanationNoTemplate, getVitalityItem, getVitalityValue, getVitalityMax, hasVitalitySystem, resolveItemMacro, resolveActivityMacro, setupMidiFlagTypes, initCoverConstants, ReactionDialog, sizeNumeric, restoreWorkflowTokenSets, setupMarkerChecks, setupCheckVision, toggleStatus, queueActorEffects } from "./module/utils.js";
 import { addFollowUp } from './module/followUps.js';
 import { highlightTokens } from './module/lib/tokenHighlight.js';
-import { ConfigPanel } from './module/apps/ConfigPanel.js';
+import { ConfigPanel, openSettingsPanel } from './module/apps/ConfigPanel.js';
 import { defineStatisticsService } from './module/services/statistics/service.js';
 import { registerStatisticsFeed } from './module/lib/statisticsFeed.js';
 import { OnUseMacroOptions } from './module/apps/Item.js';
@@ -413,7 +414,11 @@ export const midiLoadApi = {
   cueForViewer,
   tags: { register: registerTag, get: tagValue, names: tagNames, definition: tagDefinition, replaced: replacedTags, view: tagsView },
   // The settings registry: every setting declared once; modules register their own (shown in the panel's Modules tab)
-  settings: { ...settingsApi, migrateClientToUser: migrateClientToUserSettings },
+  settings: {
+    ...settingsApi, migrateClientToUser: migrateClientToUserSettings,
+    /** The Table settings' Overview: features with their levels, profiles, setting levels, opening the panel at a section */
+    overview: { features: overviewFeatures, profiles: overviewProfiles, apply: applyOverviewLevels, open: openSettingsPanel }
+  },
   // The activity-type table: each type's capabilities and the steps that act for it; as Markdown for the guide
   activityTypeSteps, activityTypeStepsMarkdown,
   decodeWorkflowOptions,
