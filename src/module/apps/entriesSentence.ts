@@ -2,7 +2,7 @@ import { i18n } from "../../midi-qol.js";
 import { fits, recordList } from "../lib/entries/modelFields.js";
 import { templateOf } from "../lib/entries/sentences.js";
 import { shows, templateFields, type TemplatePiece } from "../lib/entries/sentenceTemplates.js";
-import { esc, fieldAt, groupsOf, inputFor, type Fields, type Obj, type OwnChoice, withMore } from "./entriesFields.js";
+import { esc, fieldAt, groupsOf, inputFor, type Fields, type Obj, type OwnChoice, withMore, fieldset } from "./entriesFields.js";
 import { moreFields } from "../lib/entries/actionExtensions.js";
 
 /* The entries form as sentences: a rule's or an action's words (opened by a click), an opened action's inputs in its sentence */
@@ -51,9 +51,16 @@ export function sentenceBody(fields: Fields, action: Obj, path: string, own: Own
     if (!names.some(n => n.startsWith(`${name}.`)) || !(field instanceof foundry.data.fields.SchemaField)) { rest[name] = field; continue; }
     const left = Object.fromEntries(Object.entries(field.fields as Fields).filter(([sub]) => !names.some(n => n === `${name}.${sub}` || n.startsWith(`${name}.${sub}.`))));
     const held: unknown = action[name];
-    under.push(...groupsOf(left, held && typeof held === "object" ? held as Obj : {}, path, `${name}.`, own));
+    if (!Object.keys(left).length) continue;
+    // Under the group's own name, as the form draws it
+    const set = fieldset("midi-qol-entries-sub", esc(i18n(field.label || name)));
+    set.append(...groupsOf(left, held && typeof held === "object" ? held as Obj : {}, path, `${name}.`, own));
+    under.push(set);
   }
-  return [line, ...withMore(rest, action, path, own, moreFields(String(action.type)), opened), ...under];
+  // The seldom wanted last
+  const drawnRest = withMore(rest, action, path, own, moreFields(String(action.type)), opened);
+  const fold = drawnRest.at(-1)?.matches("details.midi-qol-entries-more") ? drawnRest.pop() : undefined;
+  return [line, ...drawnRest, ...under, ...(fold ? [fold] : [])];
 }
 
 /** A rule's or an action's words, opened by a click */
