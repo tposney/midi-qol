@@ -36,7 +36,7 @@ export interface EntriesHost {
   set(entries: Entry[]): Promise<unknown>;
   home: EntryHome;
   /** The activities and effects of the item edited (activity and effect fields' choices) */
-  activities?: { id: string, name?: string }[];
+  activities?: { id: string, name?: string, identifier?: string }[];
   effects?: { id: string, name?: string }[];
   /** The document a condition's builder reads its data from */
   conditionParent?: Actor.Implementation | Item.Implementation | null;

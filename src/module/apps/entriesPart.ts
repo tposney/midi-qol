@@ -107,7 +107,7 @@ export function registerEntriesPart() {
         // What a rule here may be on: its actor's type's triggers, an object's own (registerTriggers)
         events: [...triggersFor(triggerTypeOf(doc))],
         // @ts-expect-error no dnd5e-types
-        activities: [...(item?.system.activities ?? [])].map((a: { id: string, name?: string }) => ({ id: a.id, name: a.name })),
+        activities: [...(item?.system.activities ?? [])].map((a: { id: string, name?: string, identifier?: string }) => ({ id: a.id, name: a.name, identifier: a.identifier })),
         effects: (item?.effects.contents ?? []).map(e => ({ id: e.id ?? "", name: e.name })),
         conditionParent: doc.parent instanceof Actor ? doc.parent : item?.parent instanceof Actor ? item.parent : item ?? null,
         actor: doc.parent instanceof Actor ? doc.parent : item?.parent instanceof Actor ? item.parent : null

@@ -23,7 +23,7 @@ export interface EntrySentence { lines: SentenceLine[], options: string }
 export interface SentenceContext {
   home: EntryHome;
   /** The item's activities, to name one by its id */
-  activities?: { id: string, name?: string }[];
+  activities?: { id: string, name?: string, identifier?: string }[];
 }
 
 const has = (key: string) => !!game.i18n?.has(`midi-qol.Sentence.${key}`);
@@ -124,9 +124,10 @@ const rolls = (value: unknown) => {
   return kinds.length ? or(kinds.map(k => has(`Roll.${k}`) ? say(`Roll.${k}`) : k)) : say("Roll.any");
 };
 
+/** One of the item's activities by a rule's reference to it: its id, else its identifier */
 function activityName(ref: unknown, context: SentenceContext): string {
   const id = String(ref);
-  return context.activities?.find(a => a.id === id)?.name || id;
+  return (context.activities?.find(a => a.id === id) ?? context.activities?.find(a => !!a.identifier && a.identifier === id))?.name || id;
 }
 
 /** A save or check action's roll in words: of an activity, the applying save, or its own ability and DC */
