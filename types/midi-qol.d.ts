@@ -51,7 +51,6 @@ import { TargetConfirmationDialog } from './module/apps/TargetConfirmation.js';
 import { TargetConfirmationConfig } from './module/apps/TargetConfirmationConfig.js';
 import { RollModifierTracker } from './module/lib/RollModifierTracker.js';
 import { TokenDocumentSet, tokenSetDocumentMode } from './module/lib/tokenDocumentSet.js';
-import { OverTimeEditor } from './module/apps/OverTimeEditor.js';
 import { ConditionEditor } from './module/apps/ConditionEditor.js';
 import { ConditionBuilder } from './module/apps/ConditionBuilder.js';
 import { ActorOnUseMacrosConfig } from './module/apps/ActorOnUseMacroConfig.js';
@@ -748,7 +747,6 @@ export declare const midiLoadApi: {
         MidiActivityChoiceDialog: typeof MidiActivityChoiceDialog;
         MidiRollChoiceDialog: typeof MidiRollChoiceDialog;
         ModuleReviewDialog: typeof ModuleReviewDialog;
-        OverTimeEditor: typeof OverTimeEditor;
         ReactionDialog: typeof ReactionDialog;
         BonusPromptApp: typeof BonusPromptApp;
         SoundConfigPanel: typeof SoundConfigPanel;
@@ -785,6 +783,8 @@ export declare const midiLoadApi: {
         readonly askTermWords: typeof import("./module/lib/entries/vocabulary.js").askTermWords;
         readonly automationNotes: typeof import("./module/api/public.js").automationNotes;
         readonly canEditEntries: typeof import("./module/lib/entries/homes.js").canEditEntries;
+        readonly convertOvertime: typeof import("./module/lib/entries/overtime.js").convertOvertime;
+        readonly overtimeConversion: typeof import("./module/lib/entries/overtime.js").overtimeConversion;
         readonly conditionInWords: typeof import("./module/lib/entries/sentences.js").conditionInWords;
         readonly conditionText: typeof import("./module/lib/entries/conditionVocabulary.js").conditionText;
         readonly configOptions: typeof import("./module/lib/entries/config.js").configOptions;

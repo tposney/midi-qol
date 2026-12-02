@@ -8,6 +8,7 @@ import { configOptions } from "../lib/entries/config.js";
 import { editorSections, sectionValues } from "../lib/entries/editorSections.js";
 import { ask, contributedEventText, optionList, recognisedTrigger } from "../lib/entries/editorServices.js";
 import { actionLabel, actionProblems, applyingActivity, entryChecks, eventRecord, registeredEvents } from "../lib/entries/engine.js";
+import { convertOvertime, overtimeConversion } from "../lib/entries/overtime.js";
 import { canEditEntries, entriesOfDocument, entryHomeOf, entryRoot, isActivity } from "../lib/entries/homes.js";
 import { engineWho, storedWhoName } from "../lib/entries/names.js";
 import { mergeOverlay } from "../lib/entries/overlayMerge.js";
@@ -48,6 +49,8 @@ export declare const internals: {
     readonly askTermWords: typeof askTermWords;
     readonly automationNotes: typeof automationNotes;
     readonly canEditEntries: typeof canEditEntries;
+    readonly convertOvertime: typeof convertOvertime;
+    readonly overtimeConversion: typeof overtimeConversion;
     readonly conditionInWords: typeof conditionInWords;
     readonly conditionText: typeof conditionText;
     readonly configOptions: typeof configOptions;

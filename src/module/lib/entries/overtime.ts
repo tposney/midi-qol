@@ -8,8 +8,9 @@ import {
   buildOvertimeItemData, completeItemUse, createConditionData, doActivityOverTimeEffect, evalCondition, expireEffects,
   getEffectStackCount, getOrCreateTokenForActor, handleActionSaveDialog, handleActionSaveRollRequest,
   handleActionSaveRollResponse, overTimeRemoveConditionMet, parseOvertimeDetails, playerForActor, replaceAtFields,
-  splitOvertimeSpec, type ActionSaveContext, type CountAction, type OvertimeDetails
+  parseCountAction, splitOvertimeSpec, type ActionSaveContext, type CountAction, type OvertimeDetails
 } from "../../utils.js";
+import { overtimeAsEntries, type ConvertedEntry } from "./overtimeConvert.js";
 import type { Workflow } from "../../Workflow.js";
 import { isUseEvent, useDamageAction } from "./useEvents.js";
 import { useActivityAction } from "./triggerEntries.js";
@@ -77,6 +78,59 @@ export function overtimeEntries(effect: ActiveEffect.Implementation, actor: Acto
     });
   });
   return entries;
+}
+
+type Change = { key: string, value: unknown };
+const isOvertime = (change: Change) => change.key === `flags.${MODULE_ID}.OverTime` || change.key.startsWith(`flags.${MODULE_ID}.OverTime.`);
+// @ts-expect-error fvtt-types v14 ActiveEffect
+const changesOf = (effect: ActiveEffect.Implementation): Change[] => (effect._source.system?.changes ?? effect.system.changes ?? []) as Change[];
+
+/** How many OverTime changes an effect has (each may be converted to rules) */
+export const overtimeChangeCount = (effect: ActiveEffect.Implementation) => changesOf(effect).filter(isOvertime).length;
+
+/** An effect's OverTime changes as the rules that say the same, and what they can't say (overtimeConvert.ts) */
+export function overtimeConversion(effect: ActiveEffect.Implementation): { entries: ConvertedEntry[], problems: string[] } {
+  const stored: unknown = effect.flags?.[MODULE_ID]?.entries;
+  const taken = new Set((Array.isArray(stored) ? stored : []).map((entry: { id?: unknown }) => String(entry?.id ?? "")));
+  const entries: ConvertedEntry[] = [];
+  const problems: string[] = [];
+  changesOf(effect).filter(isOvertime).forEach(change => {
+    const spec = typeof change.value === "string" ? change.value : String(change.value ?? "");
+    if (/^\s*@[\w.-]+\s*$/.test(spec)) { problems.push(`${spec}: a spec read from data when it runs can't be converted`); return; }
+    const fields = splitOvertimeSpec(spec);
+    let id = "overtime";
+    for (let n = 2; taken.has(id) || taken.has(`${id}-action`); n++) id = `overtime-${n}`;
+    const result = overtimeAsEntries(fields, {
+      save: fields.saveCount !== undefined ? parseCountAction(fields.saveCount, "remove") : undefined,
+      fail: fields.failCount !== undefined ? parseCountAction(fields.failCount, "permanent") : undefined
+    }, id);
+    for (const entry of result.entries) { taken.add(entry.id); entries.push(entry); }
+    problems.push(...result.problems);
+  });
+  return { entries, problems };
+}
+
+/**
+ * An effect's OverTime changes replaced by rules: the rules added to its own, the changes removed. Its counts under way
+ * (`flags.midi-qol.overtime`) are the rules' counts too. Returns what the rules couldn't say; nothing is changed when
+ * no change converts.
+ */
+export async function convertOvertime(effect: ActiveEffect.Implementation): Promise<{ converted: number, problems: string[] }> {
+  const { entries, problems } = overtimeConversion(effect);
+  if (!entries.length) return { converted: 0, problems };
+  const stored: unknown = effect.flags?.[MODULE_ID]?.entries;
+  const update: Record<string, unknown> = {
+    [`flags.${MODULE_ID}.entries`]: [...(Array.isArray(stored) ? stored : []), ...entries],
+    "system.changes": changesOf(effect).filter(change => !isOvertime(change) || /^\s*@[\w.-]+\s*$/.test(String(change.value ?? "")))
+  };
+  await effect.update(update);
+  return { converted: entries.length, problems };
+}
+
+/** An effect's counts under way: saves and fails still to go, made permanent */
+export function overtimeProgress(effect: ActiveEffect.Implementation): { savesRemaining?: number, failsRemaining?: number, permanent?: boolean } | undefined {
+  const progress = effect.flags?.[MODULE_ID]?.overtime as { savesRemaining?: number, failsRemaining?: number, permanent?: boolean } | undefined;
+  return progress && (progress.savesRemaining !== undefined || progress.failsRemaining !== undefined || progress.permanent) ? progress : undefined;
 }
 
 /** An effect's ActivityOverTime changes as entries: each a use of the named activity at the turn it chooses */

@@ -158,7 +158,7 @@ import { setupActivityTypes } from './module/activities/types.js';
 import { RollModifierTracker } from './module/lib/RollModifierTracker.js';
 import { TokenDocumentSet, setupTokenSetMode, tokenSetDocumentMode } from './module/lib/tokenDocumentSet.js';
 import { injectMidiCompletions } from './module/lib/midiCompletions.js';
-import { OverTimeEditor } from './module/apps/OverTimeEditor.js';
+import { convertOvertimeAsked } from './module/apps/entriesPart.js';
 import { ConditionEditor } from './module/apps/ConditionEditor.js';
 import { ConditionBuilder } from './module/apps/ConditionBuilder.js';
 import { ActorOnUseMacrosConfig } from './module/apps/ActorOnUseMacroConfig.js';
@@ -561,7 +561,6 @@ export const midiLoadApi = {
     MidiActivityChoiceDialog,
     MidiRollChoiceDialog,
     ModuleReviewDialog,
-    OverTimeEditor,
     ReactionDialog,
     BonusPromptApp,
     SoundConfigPanel,
@@ -2151,16 +2150,11 @@ function setupMidiFlagEditors(DAEapi: any) {
   if (DAEapi.registerFieldEditor) {
     DAEapi.registerFieldEditor({
       keyMatch: `flags.${MODULE_ID}.OverTime`,
-      editor: async (currentValue: string, context: any) => {
-        return new Promise<string | null>((resolve) => {
-          new OverTimeEditor({
-            value: currentValue,
-            effect: context.effect,
-            parent: context.parent,
-            onSubmit: (newValue: string) => resolve(newValue),
-            onCancel: () => resolve(null),
-          }).render({ force: true });
-        });
+      // An OverTime change is authored as rules: its button offers the effect's OverTime changes as rules (the change is
+      // removed by that; the text stays editable by hand in its row)
+      editor: async (_currentValue: string, context: any) => {
+        if (context.effect instanceof ActiveEffect) await convertOvertimeAsked(context.effect);
+        return null;
       },
       icon: "fas fa-clock",
       tooltip: i18n("midi-qol.OverTimeEditor.Tooltip"),

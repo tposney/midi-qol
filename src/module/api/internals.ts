@@ -15,6 +15,7 @@ import { configOptions } from "../lib/entries/config.js";
 import { editorSections, sectionValues } from "../lib/entries/editorSections.js";
 import { ask, contributedEventText, optionList, recognisedTrigger, refreshCreatureKinds } from "../lib/entries/editorServices.js";
 import { actionLabel, actionProblems, applyingActivity, entryChecks, eventRecord, registeredEvents } from "../lib/entries/engine.js";
+import { convertOvertime, overtimeConversion } from "../lib/entries/overtime.js";
 import { canEditEntries, entriesOfDocument, entryHomeOf, entryRoot, isActivity } from "../lib/entries/homes.js";
 import { engineWho, storedWhoName } from "../lib/entries/names.js";
 import { mergeOverlay } from "../lib/entries/overlayMerge.js";
@@ -51,6 +52,8 @@ export const internals = {
   get askTermWords() { return askTermWords; },
   get automationNotes() { return automationNotes; },
   get canEditEntries() { return canEditEntries; },
+  get convertOvertime() { return convertOvertime; },
+  get overtimeConversion() { return overtimeConversion; },
   get conditionInWords() { return conditionInWords; },
   get conditionText() { return conditionText; },
   get configOptions() { return configOptions; },

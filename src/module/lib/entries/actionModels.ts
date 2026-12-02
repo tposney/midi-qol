@@ -179,7 +179,7 @@ export function registerMidiActionModels(): void {
   model("table", () => ({ uuid: str(F("tableUuid")), find: group(F("tableFind"), { name: str(F("tableFindName")), uuids: list(F("tableFindUuids")) }),
     formula: formula(F("formula")), id: str(F("tableId")) }), { id: "table", formula: "1d20", rows: [] });
   model("count", () => ({ counts: select(F("countKind"), words("count", "counts", ["saves", "fails"])), max: num(F("countMax")),
-    mode: select(F("countMode"), words("count", "mode", ["remove"])), replacement: str(F("countEffect")), reset: num(F("countReset")),
+    mode: select(F("countMode"), words("count", "mode", ["remove", "permanent"])), replacement: str(F("countEffect")), reset: num(F("countReset")),
     only: select(F("countOnly"), words("count", "only", ["reset"])) }), { counts: "saves" });
   model("state", () => ({ values: new PairsField({ ...opt, label: F("state") }) }), { values: {} });
   model("change", () => ({ spellLevel: formula(F("spellLevel")), activation: select(F("activation"), listed("activationTypes")),

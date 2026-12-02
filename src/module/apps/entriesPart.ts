@@ -1,5 +1,6 @@
 import { i18n, MODULE_ID } from "../../midi-qol.js";
-import { CONFIG_PARTS, isOwnSheet, registerConfigPart } from "../services/interactions/configSection.js";
+import { CONFIG_PARTS, isOwnSheet, registerConfigPart, statusLine } from "../services/interactions/configSection.js";
+import { convertOvertime, overtimeChangeCount, overtimeConversion, overtimeProgress } from "../lib/entries/overtime.js";
 import { canEditEntries, entryHomeOf } from "../lib/entries/homes.js";
 import { triggersFor, triggerTypeOf } from "../lib/entries/triggerTypes.js";
 import { mountEntries, type EntriesView } from "./entriesForm.js";
@@ -38,6 +39,46 @@ const rulesViews = new WeakMap<object, EntriesView>();
 
 const PART = "midi-qol.rules";
 
+/** Asks, naming what the rules can't say, then replaces the effect's OverTime changes by rules; opens its Rules part */
+export async function convertOvertimeAsked(effect: ActiveEffect.Implementation): Promise<boolean> {
+  const { entries, problems } = overtimeConversion(effect);
+  if (!entries.length) {
+    ui.notifications?.warn([i18n("midi-qol.Entries.OverTime.Nothing"), ...problems].join(" "));
+    return false;
+  }
+  const list = problems.length ? `<p>${i18n("midi-qol.Entries.OverTime.Problems")}</p><ul>${problems.map(p => `<li>${foundry.utils.escapeHTML(p)}</li>`).join("")}</ul>` : "";
+  const yes = await foundry.applications.api.DialogV2.confirm({ window: { title: i18n("midi-qol.Entries.OverTime.Convert") },
+    content: `<p>${i18n("midi-qol.Entries.OverTime.Ask").replace("{count}", String(entries.length))}</p>${list}` });
+  if (!yes) return false;
+  await convertOvertime(effect);
+  if (typeof effect.uuid === "string") ObjectSettings.open(effect as ActiveEffect.Implementation & { uuid: string }, PART);
+  return true;
+}
+
+/** An effect's OverTime changes (offered as rules) and its counts under way (with their reset) */
+function overtimeLines(effect: ActiveEffect.Implementation): HTMLElement[] {
+  const lines: HTMLElement[] = [];
+  const changes = overtimeChangeCount(effect);
+  if (changes) {
+    const line = statusLine(i18n("midi-qol.Entries.OverTime.Has").replace("{count}", String(changes)),
+      { label: i18n("midi-qol.Entries.OverTime.Convert"), onClick: () => convertOvertimeAsked(effect) });
+    line.dataset.entriesOvertime = "convert";
+    lines.push(line);
+  }
+  const progress = overtimeProgress(effect);
+  if (progress) {
+    const parts = [
+      progress.savesRemaining !== undefined ? `${i18n("midi-qol.OverTimeEditor.SavesRemaining")}: ${progress.savesRemaining}` : "",
+      progress.failsRemaining !== undefined ? `${i18n("midi-qol.OverTimeEditor.FailsRemaining")}: ${progress.failsRemaining}` : "",
+      progress.permanent ? i18n("midi-qol.OverTimeEditor.Permanent") : ""].filter(Boolean);
+    const line = statusLine(parts.join(", "), { label: i18n("midi-qol.Entries.OverTime.Reset"),
+      onClick: () => effect.update({ flags: { [MODULE_ID]: { overtime: new foundry.data.operators.ForcedDeletion() } } }) });
+    line.dataset.entriesOvertime = "progress";
+    lines.push(line);
+  }
+  return lines;
+}
+
 export function registerEntriesPart() {
   // The document's own sheet's header menu: its rules, where a first one is added
   Hooks.on("getHeaderControlsDocumentSheetV2" as never, ((app: { document?: unknown }, controls: object[]) => {
@@ -49,7 +90,7 @@ export function registerEntriesPart() {
     order: CONFIG_PARTS.rules + 1,
     applies: doc => (rulesDocument(doc) && canEditEntries(doc)) || (homeDocument(doc) && !!game.user?.isGM),
     // An item with nothing of midi's gets no settings button
-    button: doc => (rulesDocument(doc) || homeDocument(doc)) && hasRules(doc),
+    button: doc => ((rulesDocument(doc) || homeDocument(doc)) && hasRules(doc)) || (doc instanceof ActiveEffect && overtimeChangeCount(doc) > 0),
     build: doc => {
       if (!rulesDocument(doc) && !homeDocument(doc)) return undefined;
       const fieldset = document.createElement("fieldset");
@@ -73,6 +114,7 @@ export function registerEntriesPart() {
       });
       mount();
       const list = stored();
+      if (doc instanceof ActiveEffect) fieldset.append(...overtimeLines(doc));
       return { fieldset, label: i18n("midi-qol.ActivitySheetTabs.rules"), on: Array.isArray(list) && list.length > 0, toggle: false };
     }
   });

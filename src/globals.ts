@@ -9,7 +9,6 @@ import { ModuleReviewDialog } from "./module/apps/ModuleReviewDialog";
 import { SoundConfigPanel } from "./module/apps/SoundConfigPanel";
 import { TargetConfirmationConfig } from "./module/apps/TargetConfirmationConfig";
 import { UndoWorkflow } from "./module/apps/UndoWorkflow";
-import { OverTimeEditor } from "./module/apps/OverTimeEditor";
 import { ConditionEditor } from "./module/apps/ConditionEditor";
 import { AttributionMap, AugmentedEvent, DamageDescriptionObject, DamageOnlyWorkflow, DummyWorkflow, TrapWorkflow, UndoData, UserWorkflow, Workflow, WorkflowOptions, WorkflowRollOptions } from "./module/Workflow";
 import { MidiOptions } from "./module/utils";

@@ -22,6 +22,16 @@ export const MIDI_RECIPES: readonly Recipe[] = [
     entry: () => ({ on: "turnEnd", do: [{ type: "save", applying: true, then: [{ type: "end" }] }] })
   },
   {
+    // OverTime's actionSave: the creature spends its action on the save
+    id: "saveAsAction", homes: ["effect"],
+    entry: () => ({ on: "action", label: "Break free", do: [{ type: "save", applying: true, then: [{ type: "end" }] }] })
+  },
+  {
+    // OverTime's saveCount / failCount: three of either decides it
+    id: "savesOrFails", homes: ["effect"],
+    entry: () => ({ on: "turnEnd", do: [{ type: "save", applying: true, then: [{ type: "count", counts: "saves", max: 3, mode: "remove" }], else: [{ type: "count", counts: "fails", max: 3, mode: "permanent" }] }] })
+  },
+  {
     id: "damageEachTurn", homes: ["effect"],
     entry: () => ({ on: "turnStart", do: [{ type: "damage", formula: "1d6", damageType: "fire" }] })
   },
