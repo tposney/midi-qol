@@ -1,3 +1,4 @@
+import { extendAction } from "./actionExtensions.js";
 import type { Workflow } from "../../Workflow.js";
 import type { Activity } from "../../../globals.js";
 import type { Entry, EntryAction, EntryHome, EntryWho, FoundEntry } from "./types.js";
@@ -237,6 +238,26 @@ export interface EntryCheck {
 export declare function entryChecks(): readonly EntryCheck[];
 /** Run a list of actions for an entry (a table row's, an action's then/else): the keys that ran are added to `ran` */
 export declare function runActions(list: readonly EntryAction[], run: Omit<ActionRun, "action">, ran: string[]): Promise<void>;
+/** What a handler at the `rule.action` point is given: the action about to run, changeable for this run */
+export interface ActionInterception {
+    readonly type: string;
+    /** A copy of the stored action: what it is changed to is what runs (its `then` and `else` too) */
+    action: EntryAction;
+    readonly eventId: string;
+    readonly entry: Entry;
+    /** The document holding the rule */
+    readonly document: FoundEntry["document"];
+    readonly actor: Actor.Implementation | undefined;
+    readonly context: EventContext;
+    readonly cancelled: boolean;
+    /** The action doesn't run (nor its `then` / `else`) */
+    cancel(): void;
+}
+/** The `rule.action.ran` fact: the action as it ran and its result */
+export interface ActionRan extends Omit<ActionInterception, "cancelled" | "cancel"> {
+    /** What its handler returned: true picked `then`, false `else` */
+    success: boolean | undefined;
+}
 /** Run a event's entries for this context (MidiQOL.entries.run): what ran, in order */
 export declare function runEvent(eventId: string, context: EventContext): Promise<EntryRunResult[]>;
 /**
@@ -275,6 +296,8 @@ export declare function registerMidiEntryActions(): void;
 export declare const entriesApi: {
     registerEvent: typeof registerEvent;
     registerAction: typeof registerAction;
+    /** Fields added to an action another owner registered, with their part of its sentence (actionExtensions.ts) */
+    extendAction: typeof extendAction;
     /** A module's documents that hold entries (an object's record): read and saved there by the entry editor */
     registerHome: typeof registerEntryHome;
     /** Keep some documents' rules to the GM (a carried container's): homes.ts */

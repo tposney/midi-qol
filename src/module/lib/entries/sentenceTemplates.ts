@@ -3,7 +3,8 @@
  * {to|target/self}". One template reads the action in words (readTemplate) and lays out its inputs (the entries form
  * puts each field's own input where the template first names it).
  *
- *   {field}            the field in words; its input when edited (a dotted name reaches into a group: {near.within})
+ *   {field}            the field in words; its input when edited (a dotted name reaches into a group: {near.within},
+ *                      an extension's field: {my-module.animation})
  *   {field|fallback}   the words when the field is blank: a value of the field ("target", a creature; "a/b": a at a
  *                      use's events, b otherwise), or text as it is in quotes ({to|'the creatures in the area'})
  *   {field?}           a flag: no words, only its input; the part in brackets holding it shows when the field is set
@@ -41,7 +42,7 @@ export const blank = (value: unknown) => value === undefined || value === null |
 
 function flat(text: string): TemplatePiece[] {
   return text.split(/(\{[^}]+\})/).filter(Boolean).map(part => {
-    const found = /^\{([\w.]+)([?!])?(?:\|([^}]*))?\}$/.exec(part);
+    const found = /^\{([\w.-]+)([?!])?(?:\|([^}]*))?\}$/.exec(part);
     if (!found) return { text: part };
     return { field: found[1], ...(found[2] === "?" ? { flag: true } : found[2] === "!" ? { blank: true } : {}), ...(found[3] !== undefined ? { fallback: found[3] } : {}) };
   });

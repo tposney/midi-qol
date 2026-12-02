@@ -5,7 +5,8 @@ import { registerTag, unregisterTags, type TagValue } from "../tags.js";
 import { conditionProblem, splitTop, type ConditionPhraseDef } from "./conditionPhrases.js";
 import type { RecognisedTrigger, VerbTerm } from "./editorServices.js";
 import { describeActions, describeEvents, type ActionSentence, type ActionWords, type EventWording } from "./engine.js";
-import { registerRecipe, type Recipe } from "./recipes.js";
+import { registerRecipe, removeRecipes, type Recipe } from "./recipes.js";
+import { extendAction, extensionProblem, removeExtensions, setFormHints, setOptionAdditions, setTemplateOverrides, type ActionExtension, type ActionFormHints } from "./actionExtensions.js";
 import { storedWhoName } from "./names.js";
 import type { TriggerGroup } from "./sentences.js";
 import type { Entry, EntryAction, EntryHome } from "./types.js";
@@ -27,6 +28,13 @@ import type { Entry, EntryAction, EntryHome } from "./types.js";
  * A verb names a run of actions with places to fill: `{ id: "my-module.shove", label: "shove {to} {feet} ft",
  * do: [{ type: "move", push: "{feet}", to: "{to}" }], slots: { feet: 10, to: "target" } }`. Offered where an action is
  * chosen; an entry keeps the actions themselves and is read back by the verb's words.
+ *
+ * Fields add to an action another owner registered: `{ of: "damage", id: "my-module", label: "Animation", fields:
+ * { animation: { kind: "select", choices: ["fire", "ice"] } }, sentence: "[ with the {animation} animation]" }`. The
+ * form draws them, the sentence says them, the action keeps them under the id; what they do is code at the
+ * `rule.action` point. Templates reword an action's own sentence: `{ "damage.other": "hurt {to|target/self} for
+ * {formula}" }`. Form hints keep an action's seldom wanted fields under "More": `{ damage: { more: ["critical"] } }`.
+ * Options add choices to a named list; recipes are whole rules to start from, as data.
  */
 
 export interface VocabularyFact {
@@ -65,16 +73,32 @@ export interface VocabularyVerb {
   /** Its places' values when it is first added */
   slots?: Record<string, string | number | boolean>;
 }
-export interface Vocabulary { label?: string, facts?: VocabularyFact[], triggers?: VocabularyTrigger[], verbs?: VocabularyVerb[] }
+export interface Vocabulary {
+  label?: string, facts?: VocabularyFact[], triggers?: VocabularyTrigger[], verbs?: VocabularyVerb[];
+  /** Fields added to actions (actionExtensions.ts); `id` where their values are kept, the vocabulary's source when not given */
+  fields?: (Omit<ActionExtension, "id"> & { id?: string })[];
+  /** Actions' sentences reworded: `<action type>.<template name>` → a lang key or text */
+  templates?: Record<string, string>;
+  /** Which of an action's fields the form keeps under "More", by action type */
+  form?: Record<string, ActionFormHints>;
+  /** Choices added to named option lists: list → value → label (a lang key or text), or the values */
+  options?: Record<string, Record<string, string> | string[]>;
+  /** Whole rules to start from: `entry` the rule (without its id) as data, or made for where it is added */
+  recipes?: readonly VocabularyRecipe[];
+}
+export interface VocabularyRecipe extends Omit<Recipe, "entry" | "homes"> {
+  /** Where it is offered; everywhere when not given */
+  homes?: readonly EntryHome[];
+  entry: Omit<Entry, "id"> | Recipe["entry"];
+}
 /** What needs code beside the data: registered by a call, not read from a file */
 export interface CodeVocabulary extends Vocabulary {
   /** Its events' words, picker group and what each is about, by event id (the events themselves: registerEvent) */
   events?: Readonly<Record<string, EventWording>>;
   /** Its actions' sentences, by action key (the actions themselves: registerAction) */
   actions?: Readonly<Record<string, ActionSentence>>;
-  recipes?: readonly Recipe[];
 }
-export interface LoadedVocabulary { source: string, label: string, facts: string[], triggers: string[], verbs: string[], problems: string[], events?: number, actions?: number, recipes?: number }
+export interface LoadedVocabulary { source: string, label: string, facts: string[], triggers: string[], verbs: string[], fields: string[], templates: string[], problems: string[], events?: number, actions?: number, recipes?: number }
 
 export const VOCABULARY_SETTING = "Vocabulary";
 const WORLD = "world";
@@ -85,6 +109,7 @@ const loaded = new Map<string, LoadedVocabulary>();
 const phrases = new Map<string, { fact: VocabularyFact, group: string }[]>();
 const triggers = new Map<string, VocabularyTrigger[]>();
 const verbs = new Map<string, VocabularyVerb[]>();
+const recipeIds = new Map<string, string[]>();
 const PLACE = /^\{(\w+)\}$/;
 /** Places whose value is a creature */
 const CREATURE_PLACES = new Set(["to", "for", "by", "who"]);
@@ -145,7 +170,7 @@ function factValue(fact: VocabularyFact, data: Record<string, unknown>): TagValu
 /** A vocabulary's terms registered, replacing what its source gave before */
 export function loadVocabulary(source: string, vocabulary: unknown, label = source): LoadedVocabulary {
   unloadVocabulary(source);
-  const record: LoadedVocabulary = { source, label, facts: [], triggers: [], verbs: [], problems: [] };
+  const record: LoadedVocabulary = { source, label, facts: [], triggers: [], verbs: [], fields: [], templates: [], problems: [] };
   const document = vocabulary && typeof vocabulary === "object" ? vocabulary as Vocabulary : {};
   if (typeof document.label === "string") record.label = text(document.label, label);
   const own: { fact: VocabularyFact, group: string }[] = [];
@@ -182,6 +207,29 @@ export function loadVocabulary(source: string, vocabulary: unknown, label = sour
     record.verbs.push(id);
   }
   verbs.set(source, named);
+  for (const given of Array.isArray(document.fields) ? document.fields : []) {
+    const extension = { ...given, id: given?.id ?? source.replace(/[^\w-]/g, "-") } as ActionExtension;
+    const problem = extensionProblem(extension);
+    if (problem) { record.problems.push(`fields for "${String(given?.of ?? "")}": ${problem}`); continue; }
+    extendAction(extension, vocabularyTagSource(source));
+    record.fields.push(`${extension.of}:${extension.id}`);
+  }
+  const templates = document.templates && typeof document.templates === "object" ? Object.fromEntries(Object.entries(document.templates).filter(([, text]) => typeof text === "string")) : {};
+  setTemplateOverrides(source, templates);
+  record.templates = Object.keys(templates);
+  setFormHints(source, document.form && typeof document.form === "object" ? document.form : undefined);
+  setOptionAdditions(source, document.options && typeof document.options === "object" ? document.options : undefined);
+  const added: string[] = [];
+  for (const given of Array.isArray(document.recipes) ? document.recipes : []) {
+    const id = String(given?.id ?? "");
+    const entry = given?.entry;
+    if (!id || !entry || (typeof entry !== "function" && (typeof entry !== "object" || !Array.isArray(entry.do)))) { record.problems.push(`recipe "${id}": needs an id and its rule (entry, with its actions in do)`); continue; }
+    registerRecipe({ ...given, id, homes: Array.isArray(given.homes) && given.homes.length ? given.homes : ["item", "activity", "effect", "object"],
+      entry: typeof entry === "function" ? entry : () => foundry.utils.deepClone(entry) });
+    added.push(id);
+  }
+  recipeIds.set(source, added);
+  if (added.length) record.recipes = added.length;
   phrases.set(source, own);
   loaded.set(source, record);
   if (record.problems.length) console.warn(`${MODULE_ID} | vocabulary ${source}`, record.problems);
@@ -196,13 +244,17 @@ export function registerVocabulary(source: string, vocabulary: CodeVocabulary, l
   const record = loadVocabulary(source, vocabulary, label);
   if (vocabulary.events) { describeEvents(vocabulary.events); record.events = Object.keys(vocabulary.events).length; }
   if (vocabulary.actions) { describeActions(vocabulary.actions); record.actions = Object.keys(vocabulary.actions).length; }
-  for (const recipe of vocabulary.recipes ?? []) registerRecipe(recipe);
-  if (vocabulary.recipes) record.recipes = vocabulary.recipes.length;
   return record;
 }
 
 export function unloadVocabulary(source: string): void {
   unregisterTags(vocabularyTagSource(source));
+  removeExtensions(vocabularyTagSource(source));
+  setTemplateOverrides(source, undefined);
+  setFormHints(source, undefined);
+  setOptionAdditions(source, undefined);
+  removeRecipes(recipeIds.get(source) ?? []);
+  recipeIds.delete(source);
   phrases.delete(source);
   triggers.delete(source);
   verbs.delete(source);
@@ -322,7 +374,7 @@ export async function loadVocabularies(): Promise<void> {
       const document = typeof named === "string" ? await foundry.utils.fetchJsonWithTimeout(`modules/${module.id}/${named}`) as unknown : named;
       loadVocabulary(module.id, document, module.title);
     } catch (err) {
-      loaded.set(module.id, { source: module.id, label: module.title, facts: [], triggers: [], verbs: [], problems: [`not read: ${err instanceof Error ? err.message : String(err)}`] });
+      loaded.set(module.id, { source: module.id, label: module.title, facts: [], triggers: [], verbs: [], fields: [], templates: [], problems: [`not read: ${err instanceof Error ? err.message : String(err)}`] });
     }
   }
   loadVocabulary(WORLD, worldVocabulary(), text("midi-qol.Vocabulary.World", WORLD));

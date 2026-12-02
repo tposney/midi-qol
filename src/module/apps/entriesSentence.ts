@@ -2,19 +2,20 @@ import { i18n } from "../../midi-qol.js";
 import { fits, recordList } from "../lib/entries/modelFields.js";
 import { templateOf } from "../lib/entries/sentences.js";
 import { shows, templateFields, type TemplatePiece } from "../lib/entries/sentenceTemplates.js";
-import { esc, fieldAt, groupsOf, inputFor, type Fields, type Obj, type OwnChoice } from "./entriesFields.js";
+import { esc, fieldAt, groupsOf, inputFor, type Fields, type Obj, type OwnChoice, withMore } from "./entriesFields.js";
+import { moreFields } from "../lib/entries/actionExtensions.js";
 
 /* The entries form as sentences: a rule's or an action's words (opened by a click), an opened action's inputs in its sentence */
 
 /** An opened action as its sentence, each field's input where its template names it, its other fields under it */
-export function sentenceBody(fields: Fields, action: Obj, path: string, own: OwnChoice | undefined): HTMLElement[] {
+export function sentenceBody(fields: Fields, action: Obj, path: string, own: OwnChoice | undefined, opened: Set<string>): HTMLElement[] {
   const pieces = templateOf(action);
   const names = pieces ? templateFields(pieces) : [];
   const drawn = (name: string) => {
     const field = fieldAt(fields, name, action);
     return field && !(field instanceof foundry.data.fields.SchemaField) && !recordList(field) && fits(field, foundry.utils.getProperty(action, name)) ? field : undefined;
   };
-  if (!pieces || !names.every(drawn)) return groupsOf(fields, action, path, "", own);
+  if (!pieces || !names.every(drawn)) return withMore(fields, action, path, own, moreFields(String(action.type)), opened);
   const line = document.createElement("div");
   line.className = "midi-qol-entries-inline";
   const valueOf = (name: string): unknown => foundry.utils.getProperty(action, name);
@@ -42,8 +43,17 @@ export function sentenceBody(fields: Fields, action: Obj, path: string, own: Own
     }
   };
   add(pieces);
-  const rest = Object.fromEntries(Object.entries(fields).filter(([name]) => !names.some(n => n === name || n.startsWith(`${name}.`))));
-  return [line, ...groupsOf(rest, action, path, "", own)];
+  // What the sentence didn't place: a field, or the fields left of a group it placed some of (an extension's)
+  const under: HTMLElement[] = [];
+  const rest: Fields = {};
+  for (const [name, field] of Object.entries(fields)) {
+    if (names.includes(name)) continue;
+    if (!names.some(n => n.startsWith(`${name}.`)) || !(field instanceof foundry.data.fields.SchemaField)) { rest[name] = field; continue; }
+    const left = Object.fromEntries(Object.entries(field.fields as Fields).filter(([sub]) => !names.some(n => n === `${name}.${sub}` || n.startsWith(`${name}.${sub}.`))));
+    const held: unknown = action[name];
+    under.push(...groupsOf(left, held && typeof held === "object" ? held as Obj : {}, path, `${name}.`, own));
+  }
+  return [line, ...withMore(rest, action, path, own, moreFields(String(action.type)), opened), ...under];
 }
 
 /** A rule's or an action's words, opened by a click */

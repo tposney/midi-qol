@@ -40,3 +40,8 @@ export declare function fieldAt(fields: Fields | undefined, key: string, stored:
 export declare function readBy(field: Field | undefined, raw: unknown): unknown;
 /** Sets or removes a value by path; a parent left empty goes too */
 export declare function store(target: Obj, key: string, value: unknown): undefined;
+/**
+ * An action's field groups with those named in `more` under a "More" fold: open when one of them is set, or while
+ * opened by hand (`opened`: the folds the reader opened, by where their action is; the form's own, kept over redraws)
+ */
+export declare function withMore(fields: Fields, source: Obj, where: string, own: OwnChoice | undefined, more: ReadonlySet<string>, opened: Set<string>): HTMLElement[];

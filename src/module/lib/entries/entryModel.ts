@@ -3,6 +3,7 @@ import { actorItemUsesChoices, itemActivityChoices } from "./actionModels.js";
 import { actionModel, registeredEvents } from "./engine.js";
 import { fits, modelFields, shaped } from "./modelFields.js";
 import { creatureLabel } from "./creatureWords.js";
+import { extensionGroups } from "./actionExtensions.js";
 
 /*
  * A rule's own fields as a schema (what it is called, when, for whom, its condition, choice, cost and limits), beside
@@ -91,14 +92,18 @@ let conditionField: Field | undefined;
 
 const ifField = (): Field => conditionField ??= new (modelFields().ConditionField)({ required: false, blank: true, label: "midi-qol.EntryEditor.Field.if" });
 
-/** An action's fields: its model's, and the condition every action may have (before its label, else last) */
+/**
+ * An action's fields: its model's, the condition every action may have (before its label, else last), and what
+ * extensions add (each a group under its id; one named as a field of the model is left out)
+ */
 export function actionFields(type: unknown): Fields | undefined {
   const model = typeof type === "string" ? actionModel(type).model : undefined;
   if (!model) return undefined;
   const own = Object.entries(model.schema.fields);
   const at = own.findIndex(([name]) => name === "label");
   const fields: [string, Field][] = at < 0 ? [...own, ["if", ifField()]] : [...own.slice(0, at), ["if", ifField()], ...own.slice(at)];
-  return Object.fromEntries(fields);
+  const added = extensionGroups(type as string).filter(([id]) => !fields.some(([name]) => name === id));
+  return Object.fromEntries([...fields, ...added]);
 }
 
 /**

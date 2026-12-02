@@ -1,4 +1,5 @@
 import { defineService, entries, register, reportServiceProblem } from "../../api/services.js";
+import { optionAdditions } from "./actionExtensions.js";
 import type { Entry, EntryAction, EntryHome } from "./types.js";
 import type { ActionWords } from "./engine.js";
 import type { SentenceContext, TriggerGroup } from "./sentences.js";
@@ -126,6 +127,8 @@ export function optionList(listId: string): FieldOption[] {
   const seen = new Map<string, FieldOption>();
   for (const { result } of ask<EntryOptionsContributor, readonly FieldOption[]>("entryOptions", p => p.lists()[listId]))
     for (const option of result) if (!seen.has(option.value)) seen.set(option.value, option);
+  // What vocabularies add (a value a contributor already has keeps the contributor's label)
+  for (const option of optionAdditions(listId)) if (!seen.has(option.value)) seen.set(option.value, option);
   return [...seen.values()];
 }
 

@@ -4,7 +4,10 @@ export declare function setOfferedEvents(events: readonly string[] | undefined):
 export declare function entryFields(): Fields;
 /** One who: whose events (this use, self, origin) or someone near */
 export declare function whoFields(): Fields;
-/** An action's fields: its model's, and the condition every action may have (before its label, else last) */
+/**
+ * An action's fields: its model's, the condition every action may have (before its label, else last), and what
+ * extensions add (each a group under its id; one named as a field of the model is left out)
+ */
 export declare function actionFields(type: unknown): Fields | undefined;
 /**
  * What in a document's rules its schema can't hold: a rule that is not one, an action of no registered type, a value

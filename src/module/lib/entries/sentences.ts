@@ -1,6 +1,7 @@
 import { actionKeyOf, actionLabel, actionModel, actionSentence, eventRecord, type ActionWords, type EventRecord } from "./engine.js";
 import { modelFields, readsItself } from "./modelFields.js";
 import { actionTemplate, blank, readTemplate, templateFields, type TemplatePiece } from "./sentenceTemplates.js";
+import { extensionField, extensionPieces, templateOverride } from "./actionExtensions.js";
 import { creatureForm, creatureSentence, knownCreature } from "./creatureWords.js";
 import { engineWho } from "./names.js";
 import type { Entry, EntryAction, EntryHome, EntryWho } from "./types.js";
@@ -157,8 +158,13 @@ const lang = { has: (key: string) => !!game.i18n?.has(key), say: (key: string) =
 /** An action's template (sentenceTemplates.ts), where its type has one */
 export function templateOf(action: Record<string, unknown>): TemplatePiece[] | undefined {
   const { model, variants, templates } = typeof action.type === "string" ? actionModel(action.type) : { model: undefined, variants: undefined, templates: undefined };
-  const template = actionTemplate(action, lang, field => foundry.utils.getProperty(action, field), variants, templates);
-  return template && model && sayable(template, action, model) ? template : undefined;
+  const type = String(action.type);
+  // A source's rewording first (a vocabulary's templates), by the template's name under the action's own keys
+  const at = `${templates ?? `midi-qol.Template.${type}`}.`;
+  const named = (key: string) => key.startsWith(at) ? templateOverride(type, key.slice(at.length)) : undefined;
+  const reworded = { has: (key: string) => named(key) !== undefined || lang.has(key), say: (key: string) => named(key) ?? lang.say(key) };
+  const template = actionTemplate(action, reworded, field => foundry.utils.getProperty(action, field), variants, templates);
+  return template && model && sayable(template, action, model) ? [...template, ...extensionPieces(type)] : undefined;
 }
 
 /** Fields whose words are not their value's or their choices' labels: by action and field (`*`: any action's) */
@@ -234,10 +240,14 @@ export function actionText(action: EntryAction, context: SentenceContext): strin
   wordsContext = context;
   const template = templateOf(a);
   const model = key ? actionModel(key).model : undefined;
+  const fieldOf = (field: string) => model?.schema.getField(field) ?? (key ? extensionField(key, field) : undefined);
   if (template && model && key)
-    return readTemplate(template, field => foundry.utils.getProperty(a, field), (field, value, fallback) => fieldWords(key, field, model.schema.getField(field), value, fallback));
+    return readTemplate(template, field => foundry.utils.getProperty(a, field), (field, value, fallback) => fieldWords(key, field, fieldOf(field), value, fallback));
   const sentence = key ? actionSentence(key) : undefined;
-  return sentence?.(a, words, context) ?? (key ? actionLabel(key) : "?");
+  const said = sentence?.(a, words, context) ?? (key ? actionLabel(key) : "?");
+  // An action said by a function: what extensions add comes after it
+  const added = key ? extensionPieces(key) : [];
+  return added.length ? `${said}${readTemplate(added, field => foundry.utils.getProperty(a, field), (field, value, fallback) => fieldWords(key ?? "", field, fieldOf(field), value, fallback)).replace(/^(?=\S)/, " ")}` : said;
 }
 
 function actionLines(actions: EntryAction[], indent: number, path: string | undefined, context: SentenceContext, lead?: string): SentenceLine[] {

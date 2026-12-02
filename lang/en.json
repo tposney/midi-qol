@@ -3315,6 +3315,7 @@
   "midi-qol.Entries.Form.AsSentences": "Show as sentences",
   "midi-qol.Entries.Form.AsForm": "Show as a form",
   "midi-qol.Entries.Form.Done": "Done",
+  "midi-qol.Entries.Form.More": "More",
   "midi-qol.Template.end.other": "end this effect",
   "midi-qol.Template.opportunityAttack.other": "make an opportunity attack against the creature (your reaction)",
   "midi-qol.Template.perception.false": "gain nothing from being Invisible",

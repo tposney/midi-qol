@@ -15,5 +15,7 @@ export declare const recipeHint: (r: Recipe) => string;
 /** midi's recipes and the modules' (entryRecipes), a module's replacing midi's of the same id */
 export declare function recipesFor(home: EntryHome): Recipe[];
 export declare function recipe(id: string): Recipe | undefined;
+/** Take recipes away again (a vocabulary unloaded) */
+export declare function removeRecipes(ids: readonly string[]): void;
 /** A module's recipe (or a replacement of one of midi's, by id) */
 export declare function registerRecipe(added: Recipe): void;

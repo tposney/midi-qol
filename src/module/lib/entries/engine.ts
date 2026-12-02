@@ -1,4 +1,6 @@
 import { tokenFor } from "../tokenResolver.js";
+import { defineFact, definePoint } from "../../api/contracts.js";
+import { extendAction } from "./actionExtensions.js";
 import { entryControlsFor } from "../../services/promptControls/service.js";
 import { MODULE_ID } from "../../../midi-qol.js";
 import { Registry } from "../../api/registry.js";
@@ -905,7 +907,41 @@ function perTargetRun(action: EntryAction, run: Omit<ActionRun, "action">): Toke
   return (run.context.workflow.targets as { documents?: TokenDocument.Implementation[] } | undefined)?.documents ?? [];
 }
 
-async function runAction(action: EntryAction, run: Omit<ActionRun, "action">, ran: string[]): Promise<void> {
+/** What a handler at the `rule.action` point is given: the action about to run, changeable for this run */
+export interface ActionInterception {
+  readonly type: string;
+  /** A copy of the stored action: what it is changed to is what runs (its `then` and `else` too) */
+  action: EntryAction;
+  readonly eventId: string;
+  readonly entry: Entry;
+  /** The document holding the rule */
+  readonly document: FoundEntry["document"];
+  readonly actor: Actor.Implementation | undefined;
+  readonly context: EventContext;
+  readonly cancelled: boolean;
+  /** The action doesn't run (nor its `then` / `else`) */
+  cancel(): void;
+}
+/** The `rule.action.ran` fact: the action as it ran and its result */
+export interface ActionRan extends Omit<ActionInterception, "cancelled" | "cancel"> {
+  /** What its handler returned: true picked `then`, false `else` */
+  success: boolean | undefined;
+}
+
+const actionPoint = definePoint<ActionInterception>("rule.action",
+  "A rule's action is about to run. A handler may change the action's values for this run (context.action) or cancel it.", { stopped: context => context.cancelled });
+const actionRan = defineFact<ActionRan>("rule.action.ran", "A rule's action ran: the action as it ran, the rule it belongs to and its result.");
+
+async function runAction(stored: EntryAction, run: Omit<ActionRun, "action">, ran: string[]): Promise<void> {
+  let action = stored;
+  const about = () => ({ type: String(action.type), eventId: run.eventId, entry: run.found.entry, document: run.found.document, actor: run.found.actor, context: run.context });
+  if (actionPoint.intercepted) {
+    let cancelled = false;
+    const context: ActionInterception = { ...about(), action: foundry.utils.deepClone(stored), get cancelled() { return cancelled; }, cancel: () => { cancelled = true; } };
+    await actionPoint.run(context);
+    if (cancelled || !isEntryAction(context.action)) return;
+    action = context.action;
+  }
   const key = actionKey(action);
   const handler = key ? actions.get(key)?.value : undefined;
   if (!key || !handler) {
@@ -921,6 +957,7 @@ async function runAction(action: EntryAction, run: Omit<ActionRun, "action">, ra
   }
   ran.push(key);
   const success = result?.success;
+  if (actionRan.heard) actionRan.raise({ ...about(), action, success });
   if (success === true && action.then) await runActions(action.then, run, ran);
   if (success === false && action.else) await runActions(action.else, run, ran);
 }
@@ -1191,6 +1228,8 @@ export function registerMidiEntryActions() {
 
 export const entriesApi = {
   registerEvent, registerAction,
+  /** Fields added to an action another owner registered, with their part of its sentence (actionExtensions.ts) */
+  extendAction,
   /** A module's documents that hold entries (an object's record): read and saved there by the entry editor */
   registerHome: registerEntryHome,
   /** Keep some documents' rules to the GM (a carried container's): homes.ts */

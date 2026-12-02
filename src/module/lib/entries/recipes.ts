@@ -35,6 +35,11 @@ export function recipe(id: string): Recipe | undefined {
   return (["item", "activity", "effect", "object"] as EntryHome[]).flatMap(home => contributedRecipes(home)).find(r => r.id === id) ?? recipes.find(r => r.id === id);
 }
 
+/** Take recipes away again (a vocabulary unloaded) */
+export function removeRecipes(ids: readonly string[]): void {
+  for (const id of ids) { const at = recipes.findIndex(r => r.id === id); if (at >= 0) recipes.splice(at, 1); }
+}
+
 /** A module's recipe (or a replacement of one of midi's, by id) */
 export function registerRecipe(added: Recipe): void {
   const at = recipes.findIndex(r => r.id === added.id);

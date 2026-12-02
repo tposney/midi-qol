@@ -1,4 +1,5 @@
 import { handsApi, registerHands, registerHandsKeys, watchThrownWeapons } from "./module/services/hands.js";
+import { factsApi, interceptionApi } from "./module/api/contracts.js";
 import { registerRagingRule } from "./rules/raging.js";
 import { registerVitalityItemRule } from "./rules/vitalityItem.js";
 import { defineUseFlowService } from "./module/services/useFlow/service.js";
@@ -319,6 +320,10 @@ export const midiLoadApi = {
   apiVersion: MIDI_API_VERSION,
   isRunning,
   services: servicesApi,
+  /** Hear what happened: raised once, after it happened; a handler can't change or cancel it (api/contracts.ts) */
+  facts: factsApi,
+  /** Step in at a named point before something happens: its context says what may change (api/contracts.ts) */
+  interception: interceptionApi,
   coverFor,
   chooseTokens,
   registerActivityPolicy,

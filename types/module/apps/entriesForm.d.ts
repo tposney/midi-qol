@@ -1,8 +1,10 @@
 import type { Entry, EntryHome } from "../lib/entries/types.js";
 /** How a host's entries are shown; the host keeps it between draws */
+/** `more`: the More folds the reader opened, by where their action is */
 export interface EntriesView {
     layout?: "form" | "sentence";
     open?: string;
+    more?: Set<string>;
 }
 export interface EntriesHost {
     /** The stored list (the host's source data) */

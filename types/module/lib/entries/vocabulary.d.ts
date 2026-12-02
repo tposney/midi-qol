@@ -1,6 +1,7 @@
 import { type ActionSentence, type EventWording } from "./engine.js";
 import { type Recipe } from "./recipes.js";
-import type { EntryAction, EntryHome } from "./types.js";
+import { type ActionExtension, type ActionFormHints } from "./actionExtensions.js";
+import type { Entry, EntryAction, EntryHome } from "./types.js";
 export interface VocabularyFact {
     /** Its name under `tags`: "use.summons" */
     name: string;
@@ -42,6 +43,23 @@ export interface Vocabulary {
     facts?: VocabularyFact[];
     triggers?: VocabularyTrigger[];
     verbs?: VocabularyVerb[];
+    /** Fields added to actions (actionExtensions.ts); `id` where their values are kept, the vocabulary's source when not given */
+    fields?: (Omit<ActionExtension, "id"> & {
+        id?: string;
+    })[];
+    /** Actions' sentences reworded: `<action type>.<template name>` → a lang key or text */
+    templates?: Record<string, string>;
+    /** Which of an action's fields the form keeps under "More", by action type */
+    form?: Record<string, ActionFormHints>;
+    /** Choices added to named option lists: list → value → label (a lang key or text), or the values */
+    options?: Record<string, Record<string, string> | string[]>;
+    /** Whole rules to start from: `entry` the rule (without its id) as data, or made for where it is added */
+    recipes?: readonly VocabularyRecipe[];
+}
+export interface VocabularyRecipe extends Omit<Recipe, "entry" | "homes"> {
+    /** Where it is offered; everywhere when not given */
+    homes?: readonly EntryHome[];
+    entry: Omit<Entry, "id"> | Recipe["entry"];
 }
 /** What needs code beside the data: registered by a call, not read from a file */
 export interface CodeVocabulary extends Vocabulary {
@@ -49,7 +67,6 @@ export interface CodeVocabulary extends Vocabulary {
     events?: Readonly<Record<string, EventWording>>;
     /** Its actions' sentences, by action key (the actions themselves: registerAction) */
     actions?: Readonly<Record<string, ActionSentence>>;
-    recipes?: readonly Recipe[];
 }
 export interface LoadedVocabulary {
     source: string;
@@ -57,6 +74,8 @@ export interface LoadedVocabulary {
     facts: string[];
     triggers: string[];
     verbs: string[];
+    fields: string[];
+    templates: string[];
     problems: string[];
     events?: number;
     actions?: number;

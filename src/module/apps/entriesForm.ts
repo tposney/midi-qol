@@ -1,4 +1,5 @@
 import { i18n } from "../../midi-qol.js";
+import { moreFields } from "../lib/entries/actionExtensions.js";
 import { setEditedItem } from "../lib/entries/actionModels.js";
 import { actionModel, actionLabel, registeredActionKeys } from "../lib/entries/engine.js";
 import { actionFields, entryFields, setOfferedEvents, whoFields } from "../lib/entries/entryModel.js";
@@ -7,7 +8,7 @@ import { actionText, conditionInWords, entrySentence, sentenceScope, type Senten
 import type { Entry, EntryAction, EntryHome } from "../lib/entries/types.js";
 import { ConditionEditor } from "./ConditionEditor.js";
 import { ConditionBuilder } from "./ConditionBuilder.js";
-import { NO_FORM, at, button, empty, esc, fieldAt, fieldset, groupsOf, isObj, jsonGroup, moveButtons, readBy, readInput, say, store, tag, type Fields, type Obj, type OwnChoice } from "./entriesFields.js";
+import { NO_FORM, at, button, empty, esc, fieldAt, fieldset, groupsOf, isObj, jsonGroup, moveButtons, readBy, readInput, say, store, tag, type Fields, type Obj, type OwnChoice, withMore } from "./entriesFields.js";
 import { sentenceBody, sentenceLine } from "./entriesSentence.js";
 
 /*
@@ -26,7 +27,8 @@ import { sentenceBody, sentenceLine } from "./entriesSentence.js";
 interface Draw { own: OwnChoice | undefined, view: EntriesView, context: SentenceContext }
 
 /** How a host's entries are shown; the host keeps it between draws */
-export interface EntriesView { layout?: "form" | "sentence", open?: string }
+/** `more`: the More folds the reader opened, by where their action is */
+export interface EntriesView { layout?: "form" | "sentence", open?: string, more?: Set<string> }
 
 export interface EntriesHost {
   /** The stored list (the host's source data) */
@@ -87,7 +89,7 @@ function actionList(list: unknown[], listPath: string, draw: Draw): HTMLElement 
     const set = closed ? sentenceLine(path, words)
       : fieldset("midi-qol-entries-action", `${typeSelect(path, type ?? "")}${moveButtons("move", { path })}${button("remove", "fa-trash", { path }, "midi-qol.Entries.Form.Remove")}${done}`);
     if (closed) wrapper.classList.add("midi-qol-entries-read");
-    else if (fields && isObj(action)) set.append(...(sentences ? sentenceBody(fields, action, path, own) : groupsOf(fields, action, path, "", own)));
+    else if (fields && isObj(action)) set.append(...(sentences ? sentenceBody(fields, action, path, own, view.more ??= new Set()) : withMore(fields, action, path, own, moreFields(type ?? ""), view.more ??= new Set())));
     else set.append(jsonGroup("midi-qol.Entries.Form.Json", action, { entriesAt: listPath, entriesField: String(j) }));
     if (isObj(action)) {
       for (const branch of ["then", "else"] as const) {
@@ -316,7 +318,7 @@ export function mountEntries(container: HTMLElement, host: EntriesHost): void {
       return true;
     };
     // What was open may no longer be where it was
-    if (action === "removeEntry" || action === "moveEntry" || action === "remove" || action === "move" || action === "removeRow") delete shown.open;
+    if (action === "removeEntry" || action === "moveEntry" || action === "remove" || action === "move" || action === "removeRow") delete shown.open; shown.more?.clear();
     switch (action) {
       case "addEntry": {
         let id = "rule";

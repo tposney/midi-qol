@@ -187,3 +187,23 @@ export function store(target: Obj, key: string, value: unknown) {
     delete parent[parts[n]];
   }
 }
+
+/**
+ * An action's field groups with those named in `more` under a "More" fold: open when one of them is set, or while
+ * opened by hand (`opened`: the folds the reader opened, by where their action is; the form's own, kept over redraws)
+ */
+export function withMore(fields: Fields, source: Obj, where: string, own: OwnChoice | undefined, more: ReadonlySet<string>, opened: Set<string>): HTMLElement[] {
+  const names = Object.keys(fields);
+  const seldom = names.filter(name => more.has(name));
+  if (!seldom.length) return groupsOf(fields, source, where, "", own);
+  const pick = (list: string[]) => Object.fromEntries(list.map(name => [name, fields[name]]));
+  const set = (value: unknown): boolean => value !== undefined && value !== null && value !== "" && value !== false
+    && !(Array.isArray(value) && !value.length) && !(isObj(value) && !Object.values(value).some(set));
+  const fold = document.createElement("details");
+  fold.className = "midi-qol-entries-more";
+  fold.open = opened.has(where) || seldom.some(name => set(source[name]));
+  fold.innerHTML = `<summary>${esc(i18n("midi-qol.Entries.Form.More"))}</summary>`;
+  fold.addEventListener("toggle", () => { if (fold.open) opened.add(where); else opened.delete(where); });
+  fold.append(...groupsOf(pick(seldom), source, where, "", own));
+  return [...groupsOf(pick(names.filter(name => !more.has(name))), source, where, "", own), fold];
+}

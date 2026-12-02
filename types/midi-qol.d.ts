@@ -151,6 +151,16 @@ export declare const midiLoadApi: {
         reportProblem: typeof import("./module/api/services.js").reportServiceProblem;
         problems: typeof import("./module/api/services.js").serviceProblems;
     };
+    /** Hear what happened: raised once, after it happened; a handler can't change or cancel it (api/contracts.ts) */
+    facts: {
+        register: typeof import("./module/api/contracts.js").onFact;
+        list: () => import("./module/api/contracts.js").Declared[];
+    };
+    /** Step in at a named point before something happens: its context says what may change (api/contracts.ts) */
+    interception: {
+        register: typeof import("./module/api/contracts.js").intercept;
+        list: () => import("./module/api/contracts.js").Declared[];
+    };
     coverFor: typeof coverFor;
     chooseTokens: typeof chooseTokens;
     registerActivityPolicy: typeof registerActivityPolicy;
@@ -388,6 +398,7 @@ export declare const midiLoadApi: {
         mount: typeof mountEntries;
         registerEvent: typeof import("./module/lib/entries/engine.js").registerEvent;
         registerAction: typeof import("./module/lib/entries/engine.js").registerAction;
+        extendAction: typeof import("./module/lib/entries/actionExtensions.js").extendAction;
         registerHome: typeof import("./module/lib/entries/homes.js").registerEntryHome;
         restrictEditing: typeof import("./module/lib/entries/homes.js").restrictEntryEditing;
         registerTriggers: typeof registerTriggers;
