@@ -469,7 +469,7 @@ async function midiRollAttack(activity: AttackActivityLike, wrapped: RollAttack,
     await showAttackDice(rolls, workflow);
     await workflow.setAttackRoll(rolls[0]);
     rolls[0] = await workflow.offerAttackRollBonuses();
-    addAttribution(rolls[0], workflow.attackAttribution);
+    addAttribution(rolls[0], workflow.attackRollModifierTracker.attribution);
     await workflow.setAttackRoll(rolls[0]);
     if (debugEnabled > 0) warn("rollAttack | setAttackRolls completed ", rolls, `workflow is suspended ${workflow.suspended}`);
     // resume takes a roll that finished before the workflow suspended (it may still be writing its card)
@@ -525,17 +525,10 @@ async function configureAttackRoll(activity: Activity, config: RollProcessConfig
   if (workflow.attackRollCount > 1) workflow.damageRollCount = 0;
 
   config.midiOptions = foundry.utils.mergeObject(config.midiOptions, {
-    chatMessage: (["TrapWorkflow", "Workflow"].includes(workflow.workflowType)) ? false : config.midiOptions.chatMessage,
     fastForward: workflow.workflowOptions?.fastForwardAttack ?? workflow.rollOptions.fastForwardAttack ?? config.midiOptions.fastForward,
     messageData: { speaker: getSpeaker(activity.actor!) }
   }, { insertKeys: true, overwrite: true });
   if (workflow.rollOptions.rollToggle) config.midiOptions.fastForward = !config.midiOptions.fastForward;
-
-  // Labels for Advantage Reminder
-  const advantageLabels = Array.from(workflow.advReminderAttackAdvAttribution).filter(s => s.startsWith("ADV:")).map(s => s.replace("ADV:", ""));
-  if (advantageLabels.length > 0) foundry.utils.setProperty(config.midiOptions, "dialogOptions.adv-reminder.advantageLabels", advantageLabels);
-  const disadvantageLabels = Array.from(workflow.advReminderAttackAdvAttribution).filter(s => s.startsWith("DIS:")).map(s => s.replace("DIS:", ""));
-  if (disadvantageLabels.length > 0) foundry.utils.setProperty(config.midiOptions, "dialogOptions.adv-reminder.disadvantageLabels", disadvantageLabels);
 
   if (config.midiOptions.fumble === true || config.midiOptions.fumble === false) delete config.midiOptions.fumble;
 

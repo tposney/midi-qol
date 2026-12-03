@@ -843,9 +843,7 @@ export async function processDamageRoll(workflow: Workflow, defaultDamageType: s
         await workflow?.callDamageHooksAndMacros(damageEntry, tokenDocument);
       }
     }
-    // A module may still have replaced the deprecated applyDamageCard port
-    const applyDamageCard = workflow.replacedPort("applyDamageCard") ?? (data => timedAwaitExecuteAsGM("createReverseDamageCard", data));
-    await applyDamageCard({
+    await timedAwaitExecuteAsGM("createReverseDamageCard", {
       autoApplyDamage: configSettings.autoApplyDamage,
       actorId: workflow.actor.id,
       actorUuid: workflow.actor.uuid,
@@ -3319,11 +3317,9 @@ export function isAutoFastForward(rollType: FastForwardRollType, { workflow, use
   if (rollType === "attack") {
     if (workflow?.rollOptions?.fastForwardAttack !== undefined) return workflow.rollOptions.fastForwardAttack;
     if (workflow?.workflowOptions?.autoFastAttack !== undefined) return workflow.workflowOptions.autoFastAttack;
-    if (workflow?.workflowType === "DummyWorkflow") return !!workflow.rollOptions.fastForward;
   } else if (rollType === "damage") {
     if (workflow?.rollOptions?.fastForwardDamage !== undefined) return workflow.rollOptions.fastForwardDamage;
     if (workflow?.workflowOptions?.fastForwardDamage !== undefined) return workflow.workflowOptions.fastForwardDamage;
-    if (workflow?.workflowType === "DummyWorkflow") return !!workflow.rollOptions.fastForwardDamage;
   }
   return (user ?? game.user)?.isGM ? configSettings.gmAutoFastForward.includes(rollType) : configSettings.autoFastForward.includes(rollType);
 }

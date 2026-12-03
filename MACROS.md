@@ -592,12 +592,8 @@ With *Roll a separate attack per target* (or an attack activity's *Attack Roll P
 
 ### DummyWorkflow
 
-For calling workflow functions without a full workflow:
-
-| Method | Description |
-|--------|-------------|
-| `async simulateAttack(target)` | Simulate the attack roll against `target`; sets `workflow.expectedAttackRoll` |
-| `async simulateSave(targets)` | Simulate the targets' saves; sets `expectedSaveRoll` on each entry of `workflow.saveResults`, and returns the workflow |
+A workflow that runs no steps, for working out a use's advantage without using it. `MidiQOL.preview(activity, targets)`
+builds one and returns the attack formula, advantage with its reasons and the chance to hit, without rolling.
 
 Options `advantage`, `disadvantage` and `fastForward` are read from the constructor's options.
 
@@ -1395,6 +1391,26 @@ const workflow = await MidiQOL.completeActivityUse(activity, {
 }, { configure: false }, { create: true });
 // (activity.use() takes tokens instead: midiOptions: { targetsToUse: new Set(targets) })
 ```
+
+From a macro of a use, `workflow.triggerActivity(spec)` uses another activity the way the Trigger Activity setting
+does: at the use's targets, with its condition, loop check and chain limit.
+
+```js
+await workflow.triggerActivity({
+  activity: "burn-damage",    // "this", an id or identifier on the item, or a UUID
+  to: "hitTargets",           // self, targets, hitTargets, missedTargets, failedSaves, saveTargets, near, retarget
+  rollAs: "self",             // self, firstTarget, firstHitTarget, firstMissedTarget, firstSaveTarget, firstFailedSaveTarget
+  condition: "target.attributes.hp.value > 0",  // optional; the first target is `target`
+  consume: true,
+  configure: false
+  // chain: "3"                                          optional: the most uses along a chain
+  // near: { within: 30, max: "1", disposition: "any" }  with to: "near"
+});
+```
+
+The activity's own Trigger Activity still runs when the use completes; its settings are in
+`workflow.activity.midiProperties.triggeredActivity*`, and `await workflow.activity.getTriggeredActivity()` gives the
+activity it names.
 
 ### Programmatic Damage Application Example
 

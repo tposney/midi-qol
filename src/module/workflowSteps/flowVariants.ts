@@ -146,7 +146,6 @@ export function registerFlowVariants(): void {
         workflow.templateUuid = docToStore.uuid;
         await workflow.setupTemplateCleanup(docToStore);
       }
-      workflow.placedTemplateCount = templates.length;
       workflow.selectAllTemplateTargets();
       if (workflow.templateLocation?.removeDelay) {
         const ids: string[] = templates.map(td => td.id as string);
@@ -200,10 +199,7 @@ export function registerFlowVariants(): void {
     // The saveRequests providers listen for their own answers (a trap's chat cards: created, not rendered)
     try {
       const saveDisplay = saveDisplayMode();
-      // A module may still have replaced the deprecated requestSaves port
-      const replaced = workflow.replacedPort("requestSaves");
-      if (replaced) await replaced(workflow, saveDisplay !== "allShow");
-      else await workflow.checkSaves(saveDisplay !== "allShow");
+      await workflow.checkSaves(saveDisplay !== "allShow");
     } catch (err) {
       TroubleShooter.recordError(err, "checkSaves");
     }

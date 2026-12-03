@@ -84,7 +84,7 @@ async function previewTarget(activity: Activity, attacker: Token.Implementation 
   }
   if (activity.attack) {
     await workflow.checkAttackAdvantage();
-    result.advantage = { mode: workflow.attackRollModifierTracker.advantageMode, attribution: attributionMapToArray(workflow.attackAttribution ?? {}) };
+    result.advantage = { mode: workflow.attackRollModifierTracker.advantageMode, attribution: attributionMapToArray(workflow.attackRollModifierTracker.attribution) };
     if (attacker && targetToken) {
       const ac = computeTargetAC(attacker, targetToken, activity);
       result.ac = { effective: ac.effectiveAC, base: ac.baseAC, cover: ac.effectiveCoverBonus, coverIgnored: ac.coverIgnored };

@@ -257,8 +257,6 @@ export async function finishUse(used: MidiActivity, state: UseState, useResults:
     return false;
   }
 
-  usage.workflow.itemUseComplete = true;
-
   usage.workflow.id = useResults.message.uuid;
   const usageData = state.usageData;
   // @ts-expect-error no dnd5e-types

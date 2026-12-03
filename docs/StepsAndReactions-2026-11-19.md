@@ -189,14 +189,3 @@ uses Foundry queries:
 
 Over-time saves still go through socketlib (`rollActionSave`, `localActivityOverTimeEffect`); they move to the request
 core in a later wave.
-
-## Ports (deprecated)
-
-`workflow.ports`, `workflow.setPort` and `MidiQOL.Workflow.defaultPorts` (`requestSaves`, `askReactions`,
-`applyDamageCard`) are deprecated since 14.20.0 and go in 14.22.0. A port a module replaced still runs, with a warning:
-
-| Port | Use instead |
-|---|---|
-| `requestSaves` | a `saveRequests` provider (above) |
-| `askReactions` | the reaction steps and the `reactions` service |
-| `applyDamageCard` | `midi-qol.preTargetDamageApplication`, to change a target's damage |

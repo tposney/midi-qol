@@ -2,15 +2,14 @@ import { tokenFor } from "./lib/tokenResolver.js";
 import { trace } from "./api/trace.js";
 import { reactorsFor } from "./lib/reactionReach.js";
 import { activityTargetFilter } from "./lib/targetFilter.js";
-import { nearCandidates, pickNearTargets, resolveTriggerActivity, type ChainState, type NearDisposition, type TriggerSpec } from "./lib/chain.js";
+import { nearCandidates, pickNearTargets, resolveTriggerActivity, type ChainState, type TriggerSpec } from "./lib/chain.js";
 import { queryUser } from "./lib/midiQueries.js";
 import type { CardActionHandler } from "./activities/cardActions.js";
 import { defenceMessageMode } from "../rules/activeDefence/index.js";
 import { challengeArmorOn, glancingHitsScale, glancingScale } from "../rules/challengeModeArmor.js";
-import { attackCritical, saveOutcomeOverride, saveSucceeded } from "./services/outcomeRules/service.js";
+import { attackCritical, saveOutcomeOverride } from "./services/outcomeRules/service.js";
 import type { RangeCheckResult } from "./services/range/service.js";
 import { ReactionBatch } from "./lib/reactionBatch.js";
-import { isRollOf } from "./rolls/common.js";
 import { withFixedDice, type FixedDice } from "./lib/fixedDice.js";
 import { attachRegionActivityBehavior } from "./activities/regions.js";
 import { hasConsumption, shouldAutoConsume } from "./activities/use.js";
@@ -25,7 +24,6 @@ import { assembleSteps, stepAfterInFlow, type AssembledSteps, type StepChange, t
 import { missingSteps, reportAssembly, useStepChanges } from "./steps/api.js";
 import { flowVariant, getFlow } from "./steps/flows.js";
 import { ABORT, runSteps, SUSPEND, type EngineHost, type StepMove } from "./steps/engine.js";
-import { PORT_NAMES, type PortName, type WorkflowPorts } from "./steps/ports.js";
 import { getDistance } from "./services/distance/service.js";
 import { midiFlagOn, speakerFor } from "./utils.js";
 import { warn, debug, log, i18n, i18nFormat, busyWait, error, debugEnabled, MQItemMacroLabel, GameSystemConfig, MODULE_ID, MQActivityMacroLabel, MQDamageRollTypes } from "../midi-qol.js";
@@ -40,7 +38,7 @@ import { preferredActiveGM, rollAbility, useDamageList, SAVE_REQUEST, timedAwait
 import { askUser } from "./lib/requests.js";
 import { beginPlayerWait, endPlayerWaitsOwnedBy, rollDialogsFor, trackPlayerWait, withdrawPlayerWaitsOwnedBy, type PlayerWait, type WaitChoiceSpec } from "./lib/playerWaits.js";
 import { installedModules } from "./setupModules.js";
-import { configSettings, autoRemoveTargets, checkMechanic, safeGetGameSetting, useWeakReferences, onUseMacroOptions, chatCardUpdates } from "./settings.js";
+import { configSettings, autoRemoveTargets, useWeakReferences, onUseMacroOptions, chatCardUpdates } from "./settings.js";
 import { challengeVisibleToPlayers, saveDisplayMode } from "./lib/saveVisibility.js";
 import { BONUS_REQUEST, healingAdjustedRollTotal, createDamageDetail, reconstructDamageLists, untargetDeadTokens, getAutoRollDamage, isAutoFastForward, getAutoRollAttack, HEALING_BUTTON_KEY, isActivityType, getOrCreateTokenForActorAsSet, doReactions, type ReactionResult, playerFor, requestPCActiveDefence, evalActivationCondition, asyncHooksCallAll, asyncHooksCall, renderSaveRollHTML, getOrCreateTokenForActor, createConditionData, evalCondition, computeCoverBonus, computeTargetAC, TOTAL_COVER, THREE_QUARTERS_COVER, HALF_COVER, hasCoverTotal, isInCombat, displayDSNForRoll, addRollTo, sumRolls, throttledUpdate, getCachedDocument, getUpdatesCache, clearUpdatesCache, getDamageType, getTokenName, tokenPortrait, setRollOperatorEvaluated, evalAllConditions, evalAllConditionsAsync, getAppliedEffects, CEAddEffectWith, getCEEffectByName, CEHasEffectApplied, CERemoveEffect, CEToggleEffect, getActivityDefaultDamageType, activityHasAreaTarget, DSNMarkDiceDisplayed, expectedTemplateCount, placedTemplateCount, getSaveMultiplierForActivity, getActivityAutoTargetAction, activityHasEmanationNoTemplate, completeActivityUse, getActor, getConcentrationEffect, convertDuration, getRemoveAllButtons, requestPCSave, pcSaveOptions, addUpdatesCache, MidiOptions, getTargetDescriptor, queueUpdate, addAttribution, renderAttributionTooltip, getAdvantageModeTitle, resolveItemMacro, resolveActivityMacro, midiFlag, updateUserTargets, getConsumptionData, toMessageMode, toLegacyRollMode, isDnd5eRollMessage, rollAnswersRequest, dnd5eRollType, tokenSourceElevation, applyStatusCondition } from "./utils.js";
 import { OnUseMacros } from "./apps/Item.js";
@@ -78,7 +76,7 @@ import { AnyMutableObject, AnyObject, EmptyObject, InexactPartial } from "fvtt-t
 import Token = foundry.canvas.placeables.Token;
 import { computeAttackAdvantage } from "./rolls/attack.js";
 import { DamageRules, mergeDamageRules, sameDamageRules, storeDamageRules } from "./lib/damageRules.js";
-import { RollModifierTracker, CriticalModifierFlags, computeCriticalModifiers, computeTargetCriticalModifiers, getFlagDisplayName } from "./lib/RollModifierTracker.js";
+import { RollModifierTracker, attributionKeys, CriticalModifierFlags, computeCriticalModifiers, computeTargetCriticalModifiers, getFlagDisplayName } from "./lib/RollModifierTracker.js";
 import { runsMacros, runsTargetMacros, quietProfile } from "./lib/useCause.js";
 import { raiseUseFact } from "./lib/worldFacts.js";
 
@@ -151,11 +149,9 @@ export type WorkflowOutcome = "ok" | "allMissed" | "invalid" | "split" | "manual
 const RECORD_VALUES = ["otherDamage", "ammunitionDamage", "preSelected"] as const;
 
 /**
- * The workflow's stored fields: kept in memory, written to its card (lib/cardState.ts) through the card's update cache.
- * The card is read only when the workflow is rebuilt from it (load). Writing undefined forgets the value.
+ * `value` with only what survives JSON (primitives, arrays and plain objects of them): class instances (an Event, a
+ * module's session object) are left out. Undefined if nothing does.
  */
-/** `value` with only what survives JSON (primitives, arrays and plain objects of them); undefined if nothing does */
-/** Plain data only (primitives, arrays of them, plain objects): class instances (an Event, a module's session object) are left out */
 export function jsonSafe(value: unknown): unknown {
   if (value === null || ["string", "number", "boolean"].includes(typeof value)) return value;
   if (Array.isArray(value)) return value.every(v => jsonSafe(v) === v) ? value : undefined;
@@ -216,6 +212,10 @@ class WorkflowsCopy extends Map<string, Workflow> {
 /** A damageContributions contribution of a use: its key (contributor#n), its message's role and its rolls */
 interface DamageContribution { key: string, role: string, rolls: Roll[] }
 
+/**
+ * The workflow's stored fields: kept in memory, written to its card (lib/cardState.ts) through the card's update cache.
+ * The card is read only when the workflow is rebuilt from it (load). Writing undefined forgets the value.
+ */
 class CardStateStore {
   #cache = new Map<string, unknown>();
   #write: (updates: Record<string, unknown>) => void;
@@ -232,8 +232,7 @@ class CardStateStore {
     return ["attackRollCount", "damageRollCount"].includes(key) ? `system.midi.${key}` : `system.midi.state.${key}`;
   }
 
-  /** What the card holds, for a workflow rebuilt from it: its state, its records' token sets and its rolls */
-  /** Only for a card with a workflow recorded (fromChatCardUuid) */
+  /** What the card holds, for a workflow rebuilt from it (a card with a workflow recorded: fromChatCardUuid): its state, its records' token sets and its rolls */
   load(card: ChatMessage.Implementation): void {
     const midi = cardMidi(card);
     const state = midi.state ?? {};
@@ -671,7 +670,6 @@ export class Workflow {
     }
   }
 
-  static get forceCreate(): boolean { return true };
 
   // Finished workflows (and all of them with Use Weak References) are filed as WeakRefs
   static #workflows: Map<string, WeakRef<Workflow> | Workflow> = new Map();
@@ -991,7 +989,6 @@ export class Workflow {
     return await throttledUpdate(chatCard, updates);
   }
 
-  /** Write the card's queued changes: `displayOnly` when a state ends (only if it changed what the card shows) */
   /** What the use changed in its item and activity (a macro's modified copy), on the card for a rebuilt workflow */
   #syncUseChanges() {
     const card = this.#ownCard();
@@ -1000,6 +997,7 @@ export class Workflow {
     if (json !== this.#persisted.scalar<string | undefined>("useChanges", undefined)) this.#persisted.setScalar("useChanges", json);
   }
 
+  /** Write the card's queued changes: `displayOnly` when a state ends (only if it changed what the card shows) */
   async flushCardWrites(displayOnly = false): Promise<void> {
     if (this.readOnly) return;
     if (displayOnly && !this.#displayQueued) return;
@@ -1086,7 +1084,6 @@ export class Workflow {
   get abort(): boolean { return this.aborted; }
   set abort(value: boolean | undefined) { this.aborted = !!value; }
 
-  itemUseComplete: boolean | undefined = false;
 
   // Not stored: a rebuilt workflow takes its card's speaker's token (#restoreFromCard)
   token: Token.Implementation | undefined;
@@ -1242,7 +1239,6 @@ export class Workflow {
   }
   set templateUuids(templateUuids: string[]) { this.#persisted.setScalar("templateUuids", [...templateUuids]); }
   expectedTemplateCount: number = 0;
-  placedTemplateCount: number = 0;
 
   // Backward compat: templateUuid returns the first template UUID
   get templateUuid(): string {
@@ -1387,52 +1383,6 @@ export class Workflow {
     return (this.constructor as typeof Workflow).flowId;
   }
   static flowId = "midi-qol.standard";
-
-  /*
-   * The ports are deprecated: saves go through the saveRequests service, reactions through the reaction steps, and the
-   * damage card is a direct call. A port a module replaced (Workflow.defaultPorts, workflow.setPort)
-   * still takes effect, with a warning, until 14.22.0.
-   */
-  static readonly #builtinPorts: WorkflowPorts = {
-    requestSaves: (workflow, ...args) => (workflow as Workflow).checkSaves(...(args as [boolean?, boolean?])),
-    askReactions: (...args) => doReactions(...(args as Parameters<typeof doReactions>)),
-    applyDamageCard: data => timedAwaitExecuteAsGM("createReverseDamageCard", data)
-  };
-  static #replacedPorts: Partial<WorkflowPorts> = {};
-  static #portDeprecation(what: string, instead: string): void {
-    deprecation(`midi-qol | ${what} is deprecated: ${instead}`, { since: RELEASES.first, until: RELEASES.renames, once: true });
-  }
-  static readonly #portInstead: Record<PortName, string> = {
-    requestSaves: "register a saveRequests provider (MidiQOL.services.register(\"saveRequests\", ...))",
-    askReactions: "replace or extend the reaction steps (MidiQOL.steps)",
-    applyDamageCard: "change a target's damage in midi-qol.preTargetDamageApplication"
-  };
-  /** @deprecated since 14.20.0: see the ports' replacements (#portInstead). Assigning one of its ports still replaces it. */
-  static readonly defaultPorts: WorkflowPorts = Object.defineProperties({} as WorkflowPorts, Object.fromEntries(PORT_NAMES.map(name => [name, {
-    enumerable: true,
-    get: () => Workflow.#replacedPorts[name] ?? Workflow.#builtinPorts[name],
-    set: (port: WorkflowPorts[typeof name]) => {
-      Workflow.#portDeprecation(`Workflow.defaultPorts.${name}`, Workflow.#portInstead[name]);
-      if (port === Workflow.#builtinPorts[name]) delete Workflow.#replacedPorts[name];
-      else (Workflow.#replacedPorts as Record<PortName, unknown>)[name] = port;
-    }
-  }])));
-  #portOverrides: Partial<WorkflowPorts> = {};
-  /** @deprecated since 14.20.0: this use's ports */
-  get ports(): WorkflowPorts {
-    Workflow.#portDeprecation("workflow.ports", "the saves step, the reaction steps and the damage card are no longer ports");
-    return { ...Workflow.#builtinPorts, ...Workflow.#replacedPorts, ...this.#portOverrides };
-  }
-  /** @deprecated since 14.20.0: carry out one kind of wait differently for this use */
-  setPort<K extends PortName>(name: K, port: WorkflowPorts[K] | undefined): void {
-    Workflow.#portDeprecation(`workflow.setPort("${name}")`, Workflow.#portInstead[name]);
-    if (port) this.#portOverrides[name] = port;
-    else delete this.#portOverrides[name];
-  }
-  /** A port a module replaced (deprecated), for this use or for all; undefined: midi's own code runs */
-  replacedPort<K extends PortName>(name: K): WorkflowPorts[K] | undefined {
-    return (this.#portOverrides[name] ?? Workflow.#replacedPorts[name]) as WorkflowPorts[K] | undefined;
-  }
 
   /**
    * The state a workflow rebuilt from `card` waits in, worked out from the card: what has been placed, rolled and
@@ -1701,7 +1651,13 @@ export class Workflow {
   set targetDescriptors(targetDescriptors: Array<DND5ETargetDescriptor>) {
     if (this.ownsCard) this.#cacheCardUpdates({ "system.targets": targetDescriptors });
   }
-  noAutoAttack: boolean | undefined; // override attack roll for standard care
+  #noAutoAttack: boolean | undefined;
+  /** @deprecated since 14.20.0: never set by midi. Setting it warns; rolls/damage.ts still reads it until 14.21.0 */
+  get noAutoAttack(): boolean | undefined { return this.#noAutoAttack; }
+  set noAutoAttack(value: boolean | undefined) {
+    deprecation("midi-qol | Workflow#noAutoAttack is deprecated: for damage with no attack roll use an activity that has no attack, or MidiQOL.DamageOnlyWorkflow.", { since: "14.20.0", until: "14.21.0", once: true });
+    this.#noAutoAttack = value;
+  }
 
   hitDisplayData: Record<string, {
     ac?: number;
@@ -1965,17 +1921,18 @@ export class Workflow {
     this.#ammunitionOnUseMacros = ammunitionOnUseMacros;
   }
 
-  // Legacy Set - delegates to RollModifierTracker
+  /** @deprecated since 14.20.0: a copy of the tracker's attribution as "${type}:${source}" strings */
   get attackAdvAttribution(): Set<string> {
-    return this.#attackRollModifierTracker.legacyAttribution;
+    deprecation("midi-qol | Workflow#attackAdvAttribution is deprecated: read workflow.tracker.attribution (type, then source, then display name).", { since: "14.20.0", until: "14.21.0", once: true });
+    return attributionKeys(this.#attackRollModifierTracker.attribution);
   }
   set attackAdvAttribution(_value: Set<string>) {
-    this.#attackRollModifierTracker.reset();
+    deprecation("midi-qol | Workflow#attackAdvAttribution is deprecated and assigning it has no effect: change the tracker (workflow.tracker).", { since: "14.20.0", until: "14.21.0", once: true });
   }
 
-  // Structured attack attribution - delegates to attackRollModifierTracker
-  // Uses AttributionMap: type -> source -> displayName for O(1) lookups
+  /** @deprecated since 14.20.0: the tracker's attribution (workflow.tracker.attribution) */
   get attackAttribution(): AttributionMap {
+    deprecation("midi-qol | Workflow#attackAttribution is deprecated: read workflow.tracker.attribution.", { since: "14.20.0", until: "14.24.0", once: true });
     return this.#attackRollModifierTracker.attribution as AttributionMap;
   }
 
@@ -1991,13 +1948,6 @@ export class Workflow {
     const current = foundry.utils.deepClone(this.saveAttribution);
     ((current[targetUuid] ??= {})[type] ??= {})[source] = displayName;
     this.saveAttribution = current;
-  }
-
-  get advReminderAttackAdvAttribution(): Set<string> {
-    return this.#attackRollModifierTracker.advReminderAttribution;
-  }
-  set advReminderAttackAdvAttribution(_value: Set<string>) {
-    this.#attackRollModifierTracker.reset();
   }
 
   /** @deprecated since 14.6.9: has no effect (each optional rule follows its own setting) */
@@ -2063,11 +2013,6 @@ export class Workflow {
   get hasSave(): boolean {
     // A save with no ability is no save, as saveActivity reads it
     return this.hasValidSaveOrCheck(this.activity) || !!this.otherSaveActivity;
-  }
-
-  get otherDamageFormula() {
-    error("workflow.otherDamageFormula is deprecated without replacement.");
-    return "";
   }
 
   get otherUseCondition() {
@@ -2296,7 +2241,6 @@ export class Workflow {
       // isCritical/isFumble default to false via tracker — no explicit reset needed
       this.currentAction = "midi-qol.NoAction";
       this.suspended = true;
-      this.aborted = false;
       if (!this.activity || this instanceof DummyWorkflow) {
         this.id = foundry.utils.randomID();
         this.workflowName = `workflow ${this.id}`;
@@ -2306,20 +2250,8 @@ export class Workflow {
         this.workflowName = `${this.constructor.name} ${workflowName} ${foundry.utils.randomID()}`;
       }
       if (options?.noOptionalRules !== undefined) this.noOptionalRules = options.noOptionalRules;
-      this.attackRollCount = 0;
-      this.damageRollCount = 0;
-      this.advantage = undefined;
-      this.disadvantage = undefined;
-      this.targetsCanSense = new Set();
-      this.targetsCanSee = new Set();
-      this.tokenCanSense = new Set();
-      this.tokenCanSee = new Set();
-      this.rawDamageDetail = [];
-      this.rawOtherDamageDetail = [];
-      this.effectsAlreadyExpired = [];
     }
 
-    this.pendingSaves = new PendingSaves();
     this.forceApplyEffects = false;
     if (options.rollOptions) this.rollOptions = options.rollOptions;
     else this.rollOptions = {};
@@ -2354,7 +2286,6 @@ export class Workflow {
         this.summonedCreatures = createdTokens;
       })
     }
-    this.itemUseComplete = false;
   }
 
   /**
@@ -2418,7 +2349,6 @@ export class Workflow {
   #restoreFromCard() {
     this.suspended = true;
     this.#fromCard = true;
-    this.itemUseComplete = true;
     if (this.#persisted.scalar("isCritical", false)) this.attackRollModifierTracker.critical.setOverride(true, "restored", "Restored from chat card");
     if (this.#persisted.scalar("isFumble", false)) this.attackRollModifierTracker.fumble.setOverride(true, "restored", "Restored from chat card");
     // Where it waits, worked out from the card
@@ -2470,14 +2400,6 @@ export class Workflow {
   public someAutoRollEventKeySet() {
     const event = this.rollOptions.event as AugmentedEvent | undefined;
     return event?.altKey || event?.ctrlKey || event?.metaKey;
-  }
-
-  static async removeItemCardConfirmRollButton(itemCardUuid: string) {
-    const chatMessage = getCachedDocument(itemCardUuid) as ChatMessage.Implementation;
-    const workflow = Workflow.findWorkflow(itemCardUuid);
-    if (!chatMessage) return;
-    const update = { "system.midi.progress": { confirmed: true } } as ChatMessage.UpdateData;
-    return workflow ? await workflow.performThrottledUpdate(chatMessage, update) : await throttledUpdate(chatMessage, update);
   }
 
   static async removeItemCardButtons(itemCardUuid: string | null | undefined, { removeAllButtons = false, removeConfirmButtons = false, removeAllDnd5eButtons = false, removeDnd5eSaveButtons = false, finished = false } = {}) {
@@ -2653,8 +2575,8 @@ export class Workflow {
   /**
    * Start a roll and wait for it inside the step (an auto roll). The roll's resume(event) answers the step instead of
    * resuming the workflow; the step goes on to `stateAfter(event)`, or waits (Suspend) when the roll was cancelled.
+   * @internal
    */
-  /** @internal */
   async rollInStep(roll: () => unknown): Promise<WorkflowState> {
     const stepRoll: { event?: WorkflowEvent } = {};
     this.#stepRoll = stepRoll;
@@ -2718,7 +2640,6 @@ export class Workflow {
       if (docToStore.uuid) this.templateUuid = docToStore.uuid;  // adds to templateUuids
       await this.setupTemplateCleanup(docToStore);
     }
-    this.placedTemplateCount = placed;
     // Before region behaviours are attached, so attachToken "target" sees the template's targets, not the earlier selection
     this.selectAllTemplateTargets(activity);
     for (const tDoc of templates) {
@@ -2846,7 +2767,7 @@ export class Workflow {
     const ADV_MODE: { DISADVANTAGE: number, NORMAL: number, ADVANTAGE: number } = CONFIG.Dice.D20Roll.ADV_MODE;
     const mode = this.attackRoll?.options?.advantageMode ?? this.attackRollModifierTracker.advantageMode ?? ADV_MODE.NORMAL;
     const title = getAdvantageModeTitle(mode);
-    return renderAttributionTooltip(this.attackAttribution ?? {}, title);
+    return renderAttributionTooltip(this.#attackRollModifierTracker.attribution, title);
   }
 
   /**
@@ -3088,8 +3009,7 @@ export class Workflow {
     }
     trace("reaction", triggerType);
     const id = REACTION_STEPS[triggerType];
-    const replaced = this.replacedPort("askReactions");
-    const askOf = (reactor: TokenOrDocument | string, reactorOptions: any) => (replaced ?? doReactions)(reactor, triggerTokenUuid, triggeringRoll, triggerType, reactorOptions) as Promise<ReactionResult>;
+    const askOf = (reactor: TokenOrDocument | string, reactorOptions: any) => doReactions(reactor, triggerTokenUuid, triggeringRoll, triggerType, reactorOptions) as Promise<ReactionResult>;
     // The trigger's creature's own reactions (unless `ownReactions: false`: a creature casting), then the others' about
     // it (lib/reactionReach.ts: Protective Field, Counterspell)
     const ask = async (): Promise<ReactionResult> => {
@@ -3310,18 +3230,6 @@ export class Workflow {
     } else {
       await this.activity.rollFormula!({ workflow: this, midiOptions }, { configure: false }, { create: false });
     }
-  }
-
-  _formatAttackTargets() {
-    const targets = new Map<string, { name: string; img?: string | null; uuid: string; ac: number | string }>();
-    for (const token of this.targets.documents) {
-      const { name } = token;
-      const { img, system, uuid } = token.actor ?? {};
-      // @ts-expect-error no dnd5e-types
-      const ac: number | string = system?.attributes?.ac?.value ?? "";
-      if (uuid && Number.isNumeric(ac)) targets.set(uuid, { name, img, uuid, ac: ac });
-    }
-    return Array.from(targets.values());
   }
 
   // Never read by midi or any known module: kept for macros, worked out when asked. Remove in 14.8.0.
@@ -3923,32 +3831,14 @@ export class Workflow {
     }
   }
 
-  /** The card's buttons removed as the workflow is finished */
-  /** Only the card's own workflow finishes it: a damage-only workflow adding to another use's card leaves that card alone */
+  /**
+   * The card's buttons removed as the workflow is finished. Only the card's own workflow finishes it: a damage-only
+   * workflow adding to another use's card leaves that card alone.
+   */
   async completeCard() {
     if (this.ownsCard && this.chatCard) {
       await Workflow.removeItemCardButtons(this.itemCardUuid, { removeAllButtons: getRemoveAllButtons(this.activity), removeDnd5eSaveButtons: configSettings.autoCheckSaves !== "none", finished: true });
     }
-  }
-
-  /** The activity's triggered activity, unless it loops, its targets are missing or its condition fails */
-  /** The activity's own Trigger Activity (midiProperties) as a trigger spec, or undefined when it has none */
-  triggerSpecOf(activity: Activity = this.activity): TriggerSpec | undefined {
-    const props = activity?.midiProperties;
-    if (!props?.triggeredActivityId || props.triggeredActivityId === "none") return undefined;
-    return {
-      activity: props.triggeredActivityId, to: props.triggeredActivityTargets ?? "targets", rollAs: props.triggeredActivityRollAs ?? "self",
-      condition: props.triggeredActivityConditionText || undefined, consume: props.triggeredActivityConsume ?? true,
-      configure: props.triggeredActivityConfigure ?? true, chain: props.triggeredActivityChainLimit?.trim() || undefined,
-      near: { within: Number(props.triggeredActivityNearWithin ?? 30), max: props.triggeredActivityNearMax || "1",
-        disposition: (props.triggeredActivityNearDisposition ?? "any") as NearDisposition }
-    };
-  }
-
-  /** The activity's own Trigger Activity, run now (entries run it at use.completed; for macros) */
-  async runTriggeredActivity() {
-    const spec = this.triggerSpecOf();
-    if (spec) await this.triggerActivity(spec);
   }
 
   /**
@@ -4356,7 +4246,6 @@ export class Workflow {
       this.attackRollModifierTracker
     );
 
-    await this.checkTargetAdvantage();
     // Long range, flanking, unseen/invisible/hidden, nearby foe and heavy weapon are midi's rollModifiers contributors (services/attackRollRules.ts)
     await collectRollModifiers({
       kind: "attack", actor: this.actor, token: tokenFor(this.token), target: this.targets.documents[0],
@@ -4434,7 +4323,7 @@ export class Workflow {
     // The roll's attribution again when the flags changed the critical
     const criticalChanged = this.attackRollModifierTracker.critical.isForced !== trackerHadCritical;
     const noCriticalChanged = this.attackRollModifierTracker.critical.isSuppressed !== trackerHadNoCritical;
-    if (this.attackRoll && (criticalChanged || noCriticalChanged)) addAttribution(this.attackRoll, this.attackAttribution);
+    if (this.attackRoll && (criticalChanged || noCriticalChanged)) addAttribution(this.attackRoll, this.#attackRollModifierTracker.attribution);
   }
 
   /**
@@ -4476,18 +4365,6 @@ export class Workflow {
     }
     this.grantedAttackBonusInRollUuid = targetActor.uuid;
     return { parts, modifiers };
-  }
-
-  async checkTargetAdvantage() {
-    // Target grants and noAdvantage/noDisadvantage flags: computeAttackAdvantage (checkAttackAdvantage)
-    if (!this.item) return;
-    if (!this.targets?.count) return;
-    const actionType = this.activity.actionType ?? "";
-    const firstTargetDocument = this.targets.documents[0];
-    const firstTarget = tokenOf(tokenFor(firstTargetDocument));
-    if (!firstTargetDocument || !firstTarget) return;
-
-    // A ranged attack at a target beside its ally: the optional rule nearbyAllyRanged (src/rules), a rollModifiers contributor
   }
 
   /**
@@ -5160,12 +5037,6 @@ export class Workflow {
     }
   }
 
-  async removeEffectsButton() {
-    if (!this.itemCardUuid) return;
-    const chatMessage = this.chatCard;
-      return await this.performThrottledUpdate(chatMessage!,
-        { "system.midi.progress": { effectsApplied: true } } as ChatMessage.UpdateData);
-  }
   async displayUtilityRolls() {
     const chatMessage = this.chatCard;
     let section: MidiCardSection | undefined;
@@ -5328,16 +5199,7 @@ export class Workflow {
 
   async displayHits(whisper = false, showHits = true) {
     this.needsHitTargetsDisplayed = false;
-    const templateData = {
-      attackType: this.item.name ?? "",
-      attackTotal: this.attackTotal,
-      oneCard: true,
-      collapsibleTargets: configSettings.collapsibleTargets,
-      showHits,
-      hits: this.hitDisplayData,
-      isGM: game.user?.isGM,
-    };
-    if (debugEnabled > 0) warn("displayHits |", templateData, whisper);
+    if (debugEnabled > 0) warn("displayHits |", this.hitDisplayData, whisper, showHits);
     const chatMessage = this.chatCard;
 
     if (chatMessage) {
@@ -5450,12 +5312,10 @@ export class Workflow {
     let chatMessage = this.chatCard;
     if (chatMessage) {
       templateData.saveDisplayFlavor = this.saveDisplayFlavor;
-      if (this.workflowType !== "DamageOnlyWorkflow") {
-        const section = { label: "", template: SECTION_TEMPLATES.saves,
-          data: this.#saveSectionData(templateData) };
-        this.#persistRolls();
-        await this.performThrottledUpdate(chatMessage, this.#sectionUpdate("saves", section, this.#targetsUpdate()));
-      }
+      const section = { label: "", template: SECTION_TEMPLATES.saves,
+        data: this.#saveSectionData(templateData) };
+      this.#persistRolls();
+      await this.performThrottledUpdate(chatMessage, this.#sectionUpdate("saves", section, this.#targetsUpdate()));
     }
   }
 
@@ -7272,7 +7132,7 @@ export class Workflow {
     if (debugEnabled > 1) debug("processAttackRoll: ", this.diceRoll, this.attackTotal, this.isCritical, this.isFumble);
 
     // The roll's attribution when a crit/fumble occurred
-    if (this.isCritical || this.isFumble) addAttribution(this.attackRoll, this.attackAttribution);
+    if (this.isCritical || this.isFumble) addAttribution(this.attackRoll, this.#attackRollModifierTracker.attribution);
   }
 
   #preRollBonuses: { attack?: OfferedBonus[] } = {};
@@ -8229,22 +8089,6 @@ export class Workflow {
     return this.setDamageRolls([this.convertRollToDamageRoll(roll)]);
   }
 
-  async addDamageRolls(rolls: Array<Roll> | Roll | undefined | null) {
-    if (!rolls) return;
-    if (rolls instanceof Roll) rolls = [rolls];
-    if (!this.damageRolls) this.damageRolls = [];
-    this.damageRolls = this.damageRolls.concat(rolls.map(roll => this.convertRollToDamageRoll(roll)));
-    for (let roll of this.damageRolls) {
-      foundry.utils.setProperty(roll, `options.${MODULE_ID}.rollType`, "defaultDamage");
-      this.#linkRollToCard(roll, "damage");
-      foundry.utils.setProperty(roll, "options.flavor", "");
-    }
-    this.deriveDamage();
-    this.damageDetail = foundry.utils.deepClone(this.rawDamageDetail);
-    this.syncDamageMessages();
-    return;
-  }
-
   /** Detail from the damage rolls; also how a rebuilt workflow gets it back */
   deriveDamage() {
     this.rawDamageDetail = createDamageDetail({ roll: this.damageRolls, activity: this.activity, defaultType: this.defaultDamageType });
@@ -8264,64 +8108,58 @@ export class Workflow {
       .concat(detailOf(rolls.filter(isAmmunition)).map(d => ({ ...d, midiAmmunition: true })));
   }
 
-  async setDamageRolls(rolls: Array<Roll> | Roll | undefined | null) {
+  /**
+   * The use's damage rolls of one kind: rolled if they were not, tagged with their roll type, linked to the card, their
+   * detail worked out again. Nothing clears them. Only the activity's own rolls take the first roll's properties.
+   */
+  async #setRollsOf(kind: "damage" | "bonus" | "other", rolls: Array<Roll> | Roll | undefined | null): Promise<void> {
     if (!rolls) {
-      this.damageRolls = [];
+      if (kind === "damage") { this.damageRolls = []; this.rawDamageDetail = []; }
+      else if (kind === "bonus") { this.bonusDamageRolls = undefined; this.rawBonusDamageDetail = []; }
+      else { this.otherDamageRolls = undefined; this.rawOtherDamageDetail = []; }
       return;
-    };
-
+    }
     if (rolls instanceof Roll) rolls = [rolls];
     const baseRollProperties = rolls[0]?.options?.properties ?? [];
-    rolls.forEach(roll => {
-      setRollOperatorEvaluated(roll);
-    });
-
+    rolls.forEach(roll => setRollOperatorEvaluated(roll));
     for (let i = 0; i < rolls.length; i++) {
       rolls[i] = await rolls[i]; // only here in case someone passes an unawaited roll
       //@ts-expect-error protected
       if (!rolls[i]._evaluated) rolls[i] = await rolls[i].evaluate();
     }
-    for (let i = 1; i < rolls.length; i++) {
-      foundry.utils.setProperty(rolls[i], "options.properties", (rolls[i].options?.properties ?? []).concat(baseRollProperties));
-    }
-    this.damageRolls = rolls;
-    for (let roll of this.damageRolls) {
-      foundry.utils.setProperty(roll, `options.${MODULE_ID}.rollType`, "defaultDamage");
+    if (kind === "damage") {
+      for (let i = 1; i < rolls.length; i++) {
+        foundry.utils.setProperty(rolls[i], "options.properties", (rolls[i].options?.properties ?? []).concat(baseRollProperties));
+      }
+      this.damageRolls = rolls;
+    } else if (kind === "bonus") this.bonusDamageRolls = rolls;
+    else this.otherDamageRolls = rolls;
+    const rollType = { damage: "defaultDamage", bonus: "bonusDamage", other: "otherDamage" }[kind];
+    for (const roll of (kind === "damage" ? this.damageRolls : kind === "bonus" ? this.bonusDamageRolls : this.otherDamageRolls) ?? []) {
+      foundry.utils.setProperty(roll, `options.${MODULE_ID}.rollType`, rollType);
       this.#linkRollToCard(roll, "damage");
-      foundry.utils.setProperty(roll, "options.flavor", "");
+      if (kind === "damage") foundry.utils.setProperty(roll, "options.flavor", "");
     }
-    this.flavor = i18n("DND5E.Damage");
-    this.deriveDamage();
-    this.damageDetail = foundry.utils.deepClone(this.rawDamageDetail);
+    if (kind === "damage") {
+      this.flavor = i18n("DND5E.Damage");
+      this.deriveDamage();
+      this.damageDetail = foundry.utils.deepClone(this.rawDamageDetail);
+    } else if (kind === "bonus") {
+      this.deriveBonusDamage();
+      this.bonusDamageDetail = foundry.utils.deepClone(this.rawBonusDamageDetail);
+    } else {
+      this.deriveOtherDamage();
+      this.otherDamageDetail = foundry.utils.deepClone(this.rawOtherDamageDetail);
+    }
     this.syncDamageMessages();
-    return;
+  }
+
+  async setDamageRolls(rolls: Array<Roll> | Roll | undefined | null) {
+    return this.#setRollsOf("damage", rolls);
   }
 
   async setBonusDamageRolls(rolls: Array<Roll> | Roll | undefined | null) {
-    if (!rolls) {
-      this.bonusDamageRolls = undefined;
-      this.rawBonusDamageDetail = [];
-      return;
-    };
-    if (rolls instanceof Roll) rolls = [rolls];
-    rolls.forEach(roll => {
-      setRollOperatorEvaluated(roll);
-    });
-
-    for (let i = 0; i < rolls.length; i++) {
-      rolls[i] = await rolls[i]; // only here in case someone passes an unawaited roll
-      //@ts-expect-error protected
-      if (!rolls[i]._evaluated) rolls[i] = await rolls[i].evaluate();
-    }
-    this.bonusDamageRolls = rolls;
-    for (let roll of this.bonusDamageRolls) {
-      foundry.utils.setProperty(roll, `options.${MODULE_ID}.rollType`, "bonusDamage");
-      this.#linkRollToCard(roll, "damage");
-    }
-    this.deriveBonusDamage();
-    this.bonusDamageDetail = foundry.utils.deepClone(this.rawBonusDamageDetail);
-    this.syncDamageMessages();
-    return;
+    return this.#setRollsOf("bonus", rolls);
   }
 
   async setBonusDamageRoll(roll: Roll) {
@@ -8329,30 +8167,7 @@ export class Workflow {
   }
 
   async setOtherDamageRolls(rolls: Array<Roll> | Roll | undefined | null) {
-    if (!rolls) {
-      this.otherDamageRolls = undefined;
-      this.rawOtherDamageDetail = [];
-      return;
-    };
-    if (rolls instanceof Roll) rolls = [rolls];
-    rolls.forEach(roll => {
-      setRollOperatorEvaluated(roll);
-    });
-
-    for (let i = 0; i < rolls.length; i++) {
-      rolls[i] = await rolls[i]; // only here in case someone passes an unawaited roll
-      //@ts-expect-error protected
-      if (!rolls[i]._evaluated) rolls[i] = await rolls[i].evaluate();
-    }
-    this.otherDamageRolls = rolls;
-    for (let roll of this.otherDamageRolls) {
-      foundry.utils.setProperty(roll, `options.${MODULE_ID}.rollType`, "otherDamage");
-      this.#linkRollToCard(roll, "damage");
-    }
-    this.deriveOtherDamage();
-    this.otherDamageDetail = foundry.utils.deepClone(this.rawOtherDamageDetail);
-    this.syncDamageMessages();
-    return;
+    return this.#setRollsOf("other", rolls);
   }
 
   async setOtherDamageRoll(roll: Roll) {
@@ -8605,7 +8420,6 @@ export class ActiveDefenceWorkflow extends Workflow {
       let player = playerFor(target);
       if (debugEnabled > 0) warn(`checkSaves | Player ${player?.name} controls actor ${target.actor.name} - requesting DC ${this.activeDefenceDC} save`);
       if (player && player.active && !player.isGM && target.actor) {
-        const requestId = target.actor.uuid ?? foundry.utils.randomID();
         // As the player's own defence roll would have been shown (Active Defence roll display, whispered to them unless blind)
         const rollForThem = async () => {
           const result = await (new D20Roll(formula, {}, options)).evaluate();
@@ -8704,10 +8518,6 @@ export class ActiveDefenceWorkflow extends Workflow {
     await this.setCardSection("attack", section);
   }
 }
-export class UserWorkflow extends Workflow {
-  static get forceCreate() { return true; }
-}
-
 export class DamageOnlyWorkflow extends Workflow {
   static flowId = "midi-qol.damageOnly";
   /** @deprecated use itemCardUuid */
@@ -8826,7 +8636,6 @@ export class DamageOnlyWorkflow extends Workflow {
     });
     return this;
   }
-  static get forceCreate() { return false; }
   get otherDamageFlavor() {
     return this.useOther && this.flavor ? this.flavor : super.otherDamageFlavor;
   }
@@ -8836,7 +8645,6 @@ export class TrapWorkflow extends Workflow {
   static flowId = "midi-qol.trap";
   templateLocation: { x: number, y: number, direction?: number, removeDelay?: number } | undefined;
   targetsPassedToConstructor: boolean;
-  static get forceCreate() { return false; }
   constructor(
     actor: Actor,
     activity: Activity,
@@ -8867,14 +8675,10 @@ export class TrapWorkflow extends Workflow {
     if (this.currentStep === "midi-qol.WaitForDamageRoll") return event === "damageRolled" ? "midi-qol.DamageRollComplete" : this.currentAction;
     return super.stateAfter(event);
   }
-  setDescriptorACModifiers() {
-    throw new Error("Method not implemented.");
-  }
 
 }
 
 export class DummyWorkflow extends Workflow {
-  static get forceCreate() { return false }
   _dummyActor: Actor.Implementation | undefined;
   //@ts-expect-error dnd5e v10
   constructor(actor: globalThis.dnd5e.documents.Actor5e, activity: any, speaker, targets, options: any) {
@@ -8893,56 +8697,10 @@ export class DummyWorkflow extends Workflow {
   async performState(newState: WorkflowState) {
     return super.performState("midi-qol.Suspend");
   }
-  async simulateSave(targets: Token.Implementation[]) {
-    this.targets = new Set(targets);
-    this.hitTargets = new Set(targets)
-    this.initSaveResults();
-    await this.checkSaves(true, true);
-    for (let result of this.saveResults!) {
-      // @ts-expect-error what is happening
-      result.saveAdvantage = result.options.advantageMode === 1;
-      // @ts-expect-error what is happening
-      result.saveDisadvantage = result.options.advantageMode === -1;
-      //@ts-expect-error
-      const D20Roll = CONFIG.Dice.D20Roll;
-      // @ts-expect-error what is happening
-      result.saveRoll = await new D20Roll(result.formula).evaluate();
-      // @ts-expect-error what is happening
-      const maxroll = (await result.saveRoll?.reroll({ maximize: true }))?.total;
-      // @ts-expect-error what is happening
-      const minroll = (await result.saveRoll?.reroll({ minimize: true }))?.total;
-      // @ts-expect-error what is happening
-      result.expectedSaveRoll = ((maxroll || 0) + (minroll || 0)) / 2;
-      // @ts-expect-error what is happening
-      if (result.saveAdvantage) result.expectedSaveRoll += 3.325;
-      // @ts-expect-error what is happening
-      if (result.saveDisadvantage) result.expectedSaveRoll -= 3.325;
-    }
-    return this;
-  }
-  async simulateAttack(target: Token.Implementation) {
-    this.targets = new Set([target]);
-    await this.checkAttackAdvantage(); // resets the tracker
-    // A simulated attack spends no ammunition
-    const hookId = Hooks.on("dnd5e.rollAttack", (_rolls, { ammoUpdate, subject }) => {
-      if (!ammoUpdate || !subject || !isRollOf(subject, this.activity)) return;
-      // @ts-expect-error no dnd5e-types
-      ammoUpdate.quantity = this.actor.items.get(ammoUpdate.id)?.system.quantity ?? ammoUpdate.quantity;
-      ammoUpdate.destroy = false;
-    });
-    try {
-      [this.attackRoll] = await this.activity.rollAttack?.({ midiOptions: { fastForward: true, chatMessage: false, isDummy: true, workflowOptions: this.workflowOptions } }, {}, {}) as Roll[];
-    } catch (err) {
-      TroubleShooter.recordError(err, "simulate attack");
-    } finally {
-      Hooks.off("dnd5e.rollAttack", hookId)
-    }
-    return this;
-  }
 }
 
 // The classes a card's workflow is rebuilt as: a damage-only workflow's card as a Workflow (its state says damage-only)
-const RESTORABLE_WORKFLOWS: Record<string, typeof Workflow> = { Workflow, SavesFirstWorkflow, ActiveDefenceWorkflow, UserWorkflow, DamageOnlyWorkflow: Workflow };
+const RESTORABLE_WORKFLOWS: Record<string, typeof Workflow> = { Workflow, SavesFirstWorkflow, ActiveDefenceWorkflow, UserWorkflow: Workflow, DamageOnlyWorkflow: Workflow };
 
 // `options` arg for Workflow
 type WorkflowConstructorOptions = InexactPartial<{
@@ -9192,8 +8950,10 @@ export interface AugmentedEvent extends Event {
   type: string;
 }
 
-/** The natural roll of a die term: the sum of its kept dice, so a replacement die such as 2d10 counts as a whole. */
-/** The active dice's faces, or with `counted` the values they count as (a minimum or maximum changes those) */
+/**
+ * The natural roll of a die term: its active dice's faces summed, so a replacement die such as 2d10 counts as a whole.
+ * With `counted`, the values they count as (a minimum or maximum changes those).
+ */
 function activeDiceTotal(term: foundry.dice.terms.DiceTerm | undefined, counted = false): number | undefined {
   const active = term?.results?.filter(r => r.active);
   if (!active?.length) return undefined;

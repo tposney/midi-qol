@@ -59,7 +59,7 @@ export const RELEASES = Object.freeze({
   first: "14.20.0",
   /** The step hooks no installed module was found using */
   unusedHooks: "14.21.0",
-  /** The old spellings, ports, and what the 14.7 line ends in 14.8.0 and 14.9.0 */
+  /** The old spellings, and what the 14.7 line ends in 14.8.0 and 14.9.0 */
   renames: "14.22.0",
   /** The hooks and options modules use */
   usedHooks: "14.24.0"

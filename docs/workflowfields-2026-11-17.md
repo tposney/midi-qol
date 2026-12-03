@@ -167,7 +167,7 @@ copy of the targets.
 | `advantage` | yes | boolean | The tracker has advantage (`undefined` with no sources) | `preTargeting`; data from `preAttackRollConfig` |
 | `disadvantage` | yes | boolean | The tracker has disadvantage | `preTargeting`; data from `preAttackRollConfig` |
 | `noAdvantage`, `noDisadvantage` | yes | boolean | Advantage or disadvantage is suppressed | always |
-| `attackAttribution` | yes | object | Attribution map: type, then source, then display name | `preTargeting` (empty); data from `preAttackRollConfig` |
+| `attackAttribution` | yes | object | Deprecated (until 14.24.0): `tracker.attribution`, the map of type, then source, then display name | `preTargeting` (empty); data from `preAttackRollConfig` |
 | `flankingAdvantage` | yes | boolean | Flanking gave advantage | `preAttackRollConfig` |
 | `flankingAdvantageKind` |  | string | `"flanking"` or `"flanked"` | `preAttackRollConfig` |
 | `flankingRollBonus` |  | object | A fixed flanking bonus: `{ bonus, kind, label }` | `preAttackRollConfig` |
@@ -358,7 +358,6 @@ workflow (`defenceRequests` and `defenceTimeouts` are gone).
 | `templateUuid` | yes | string | `templateUuids[0]`, or `""` | as `templateUuids` |
 | `template` | yes | document | The first template's region or template document | as `templateUuids` |
 | `expectedTemplateCount` |  | number | Templates the activity places | `preTargeting` |
-| `placedTemplateCount` |  | number | Templates placed | `preTargeting` (0); data once placed |
 | `needTemplate` |  | boolean | Templates remain to be placed | always |
 | `rangeTargeting` |  | boolean | Targets come from an emanation with no template | always |
 | `tempTargetConfirmation` |  | boolean | Targets come from a template that auto-targets | always |
@@ -409,7 +408,6 @@ In the teleport passes `options.teleport` holds `maxDistance` and `tokens` (`pre
 | `aborted` | yes | boolean | The workflow is aborted; set it to abort | `preTargeting` (false) |
 | `abort` |  | boolean | Active defence only: abort when the attack roll resumes | `preTargeting` (false) |
 | `outcome` | yes | string | How the use ended up; see below | `preTargeting` (`"ok"`) |
-| `itemUseComplete` |  | boolean | dnd5e's use has finished and the card is set up | `preTargeting` (false); true from `postNoAction` |
 | `readOnly` | yes | boolean | A copy of another user's workflow: it does not run or write | always |
 | `damageOnly` | yes | boolean | A damage roll on its own; no effects or use-level passes | always |
 | `useOther` |  | boolean | Damage-only: the damage is shown and stored as other damage | always |
@@ -420,7 +418,7 @@ In the teleport passes `options.teleport` holds `maxDistance` and `tokens` (`pre
 | `itemUsesBonusAction` |  | boolean | The use spends the actor's bonus action | `postNoAction` |
 | `conditionData` | yes | object | The data of the last condition evaluated for the workflow | set when a condition is evaluated |
 | `undoData` |  | object | Undo data, with *Support undoing item rolls* on | `postNoAction` |
-| `noAutoAttack` | yes | boolean | Never set by midi; a macro can set it | `preTargeting` (`undefined`) |
+| `noAutoAttack` | yes | boolean | Deprecated (until 14.21.0). Never set by midi; a macro can set it | `preTargeting` (`undefined`) |
 | `workflowStartTime` |  | number | `Date.now()` when the workflow was made | `preTargeting` |
 
 `outcome` is one of `"ok"`, `"allMissed"`, `"invalid"` (out of range or incapacitated), `"split"`
@@ -484,7 +482,7 @@ Read from what is stored, not stored themselves: `advantageSaves` and `disadvant
 save advantage mode), `attackTotal`, `diceRoll`, `d20AttackRoll` and
 the damage totals. Worked out again when a workflow is rebuilt, not stored: `item`, `activity`,
 `speaker`, `token`, `currentStep` (where it waits), the damage details, `failedSaves` with no save, `tokenSaves`, and the four can-see / can-sense sets (not on a
-read-only copy). A rebuilt workflow is `suspended` with `itemUseComplete` true.
+read-only copy). A rebuilt workflow is `suspended`.
 
 Not kept, so empty on a rebuilt workflow: anything a macro added to the workflow, `undoData`,
 `damageList`, `damageItem`, `targetDamage`, the effect target sets, `hitDisplayData`,
@@ -517,9 +515,9 @@ Still present, deprecated:
 | `noCritFlagSet` | `tracker.critical.isSuppressed` | warns |
 | `unSuspend(context)` | `resume(event)` | 14.8.0 |
 | `uuid` | `id` for the workflow, `itemUuid` for the item | not stated |
-| `otherDamageFormula` | No replacement; returns `""` | not stated |
-| `attackAdvAttribution` | `attackAttribution` (legacy `"type:source"` Set) | not stated |
-| `advReminderAttackAdvAttribution` | `attackAttribution` (Advantage Reminder format) | not stated |
+| `attackAttribution` | `tracker.attribution` | 14.24.0 |
+| `attackAdvAttribution` | `tracker.attribution` (it is a copy as a `"type:source"` Set; assigning it does nothing) | 14.21.0 |
+| `noAutoAttack` | an activity with no attack, or `MidiQOL.DamageOnlyWorkflow` | 14.21.0 |
 | `templateUuid`, `templateId` | `templateUuids` | compatibility aliases |
 
 Removed since the previous version of this page; reading them gives `undefined`:
@@ -570,7 +568,6 @@ unset.
 | `currentStep`, `currentAction` | string, function | `"midi-qol.NoAction"`, `WorkflowState_NoAction` |
 | `suspended` | boolean | true |
 | `aborted` | boolean | false |
-| `itemUseComplete` | boolean | false |
 | `isCritical`, `isFumble` | boolean | false |
 | `forceApplyEffects` | boolean | false |
 | `preSelectedTargets` | `TokenDocumentSet` | The user's current targets |

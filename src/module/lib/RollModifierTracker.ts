@@ -7,11 +7,17 @@ import { rollFieldName } from "../rollFields.js";
 import { conditionModeSources } from "../../rules/conditionRules.js";
 import { createConditionData, evalAllConditions, evalAllConditionsAsync, tokenForActor, MidiOptions } from "../utils.js";
 import { ADVANTAGE, DISADVANTAGE, NORMAL } from "./rollKeys.js";
+import { deprecation } from "./compatLine.js";
 
 export type AdvantageAttributionType = 'ADV' | 'DIS' | 'NOADV' | 'NODIS' | 'CRIT' | 'NOCRIT' | 'FUMBLE' | 'NOFUMBLE' | 'SUCCESS' | 'FAIL' | 'MIN' | 'MAX';
 
 /** type -> source -> displayName */
 export type AdvantageAttributionMap = Partial<Record<AdvantageAttributionType, Record<string, string>>>;
+
+/** An attribution map as the old Set of "${type}:${source}" strings */
+export function attributionKeys(map: AdvantageAttributionMap): Set<string> {
+  return new Set(Object.entries(map).flatMap(([type, sources]) => Object.keys(sources ?? {}).map(source => `${type}:${source}`)));
+}
 
 type AttributionCallback = (type: AdvantageAttributionType, source: string, displayName: string) => void;
 
@@ -379,8 +385,6 @@ export class RollModifierTracker {
   readonly modifiers: RollValueTracker;
 
   #attribution: AdvantageAttributionMap = {};
-  /** "${type}:${source}", the legacy and adv-reminder format */
-  #attributionKeys: Set<string> = new Set();
 
   /** The roll's dnd5e roll mode fields and advantage rules, which dnd5e combines with midi's sources */
   #dnd5e: { actor: Actor.Implementation, fields: string[], rules?: AdvantageFlags["systemRules"] } | undefined;
@@ -403,21 +407,16 @@ export class RollModifierTracker {
   addAttribution(type: AdvantageAttributionType, source: string, displayName: string): void {
     this.#attribution[type] ??= {};
     this.#attribution[type]![source] = displayName;
-    this.#attributionKeys.add(`${type}:${source}`);
   }
 
   get attribution(): AdvantageAttributionMap {
     return this.#attribution;
   }
 
-  /** "${type}:${source}" */
+  /** @deprecated since 14.20.0: a copy of `attribution` as "${type}:${source}" strings; changing it changes nothing */
   get legacyAttribution(): Set<string> {
-    return this.#attributionKeys;
-  }
-
-  /** "${type}:${source}", adv-reminder's format */
-  get advReminderAttribution(): Set<string> {
-    return this.#attributionKeys;
+    deprecation("midi-qol | RollModifierTracker#legacyAttribution is deprecated: read and change tracker.attribution (type, then source, then display name).", { since: "14.20.0", until: "14.21.0", once: true });
+    return attributionKeys(this.#attribution);
   }
 
   /** midi's sources as dnd5e's advantage counts */
@@ -534,7 +533,6 @@ export class RollModifierTracker {
     this.fumble.reset();
     this.modifiers.reset();
     this.#attribution = {};
-    this.#attributionKeys.clear();
     this.#dnd5e = undefined;
     this.#finalMode = undefined;
     this.#savedVerdict = undefined;
@@ -548,7 +546,6 @@ export class RollModifierTracker {
       fumble: this.fumble.get,
       modifiers: this.modifiers.get,
       attribution: this.#attribution,
-      legacyAttribution: Array.from(this.#attributionKeys),
       finalMode: this.#finalMode,
       verdict: this.dnd5eVerdict
     };
@@ -562,7 +559,6 @@ export class RollModifierTracker {
     if (data.fumble) this.fumble.restore(data.fumble);
     if (data.modifiers) this.modifiers.restore(data.modifiers);
     if (data.attribution) this.#attribution = data.attribution;
-    if (data.legacyAttribution) this.#attributionKeys = new Set(data.legacyAttribution);
     if (data.finalMode !== undefined) this.#finalMode = data.finalMode;
     if (data.verdict) this.#savedVerdict = data.verdict;
   }

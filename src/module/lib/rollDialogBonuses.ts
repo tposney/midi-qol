@@ -34,7 +34,7 @@ const field = (index: number) => `midiBonus-${index}`;
 function whyHTML(workflow: Workflow): string {
   const esc = foundry.utils.escapeHTML;
   const say = (key: string) => game.i18n?.localize(key) ?? key;
-  const entries = attributionMapToArray(workflow.attackAttribution ?? {});
+  const entries = attributionMapToArray(workflow.attackRollModifierTracker.attribution);
   const named = (type: string) => entries.filter(e => e.type === type).map(e => e.displayName).filter(Boolean);
   const lines: string[] = [];
   for (const [type, key] of [["ADV", "midi-qol.Hub.Advantage"], ["DIS", "midi-qol.Hub.Disadvantage"], ["NOADV", "midi-qol.RollDialog.NoAdvantage"], ["NODIS", "midi-qol.RollDialog.NoDisadvantage"]] as const) {

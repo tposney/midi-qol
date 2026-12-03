@@ -19,9 +19,9 @@ added or a release is cut. Line numbers are not given: search the source for the
 | Release | Removes |
 |---|---|
 | 14.20.0 | first release. Already gone in it: `flags.midi-qol.deathSaveBonus` and `flags.midi-qol.concentrationSaveBonus` set on an actor directly (an effect using either is mapped to dnd5e's own field and still works); the setting *Add item on use macro to sheet* (`allowUseMacro`), which had become the switch for all onUse macros: macros and the points they run at are always on, and `configSettings().allowUseMacro` stays, always true, for modules that read it |
-| 14.21.0 | the step hooks no installed module was found using (46) |
-| 14.22.0 | the old spellings: reaction label `isSaveFail`, target macro pass `isPreAttacked`, trigger type `reactionhit`; ports; `MidiActivityMixin`; `attackAgain`; everything the 14.7 line ends in 14.8.0 and 14.9.0 |
-| 14.24.0 | the step hooks installed modules use (14), and CAT's `premades` forms (7); the hooks `AttackRollComplete`, `DamageRollComplete`, `RollComplete`; `workflow.<stepMethod>()`; unregistered `workflowOptions` keys on the card; midi's action markers written directly; the use options `noOnUseMacro` and `onlyOnUseItemMacros` |
+| 14.21.0 | the step hooks no installed module was found using (46); `workflow.attackAdvAttribution` and `tracker.legacyAttribution` (the old `"type:source"` Set); `workflow.noAutoAttack` |
+| 14.22.0 | the old spellings: reaction label `isSaveFail`, target macro pass `isPreAttacked`, trigger type `reactionhit`; `MidiActivityMixin`; `attackAgain`; everything the 14.7 line ends in 14.8.0 and 14.9.0 |
+| 14.24.0 | the step hooks installed modules use (14), and CAT's `premades` forms (7); the hooks `AttackRollComplete`, `DamageRollComplete`, `RollComplete`; `workflow.<stepMethod>()`; unregistered `workflowOptions` keys on the card; midi's action markers written directly; the use options `noOnUseMacro` and `onlyOnUseItemMacros`; `workflow.attackAttribution` |
 
 ## Deprecations new to midi-next
 
@@ -38,18 +38,44 @@ added or a release is cut. Line numbers are not given: search the source for the
 | Use options `noOnUseMacro`, `onlyOnUseItemMacros` (Gambit's Premades passes the first) | `workflowOptions.quiet`: `"all"`, `"others"` | 14.20.0 | 14.24.0 | `lib/useCause.ts` `useQuiet` |
 | `Workflow#checkHits` options `noOnuseMacro`, `noTargetOnuseMacro` | `noOnUseMacro`, `noTargetOnUseMacro` | 14.20.0 | 14.22.0 | `Workflow.ts` `checkHits` |
 | Reaction trigger type `reactionhit` | `reaction` | (silent alias) | 14.22.0 | `steps/reactionTriggers.ts` `ALIASES` |
-| Ports on a workflow (`workflow.ports`, replacing a port, `applyDamageCard`...) | the saveRequests service, reaction steps, a use's flow | 14.20.0 | 14.22.0 | `Workflow.ts`, `steps/ports.ts` |
 | `MidiQOL.activityTypes.MidiActivityMixin` | dnd5e's own activity classes | 14.20.0 | 14.22.0 | `midi-qol.ts` |
 | `MidiQOL.activityTypes.attack.attackAgain` | `activity.rollAttack({ workflow })` on a finished use | 14.20.0 | 14.22.0 | `rolls/attack.ts` |
 | `workflow.<stepMethod>()` called directly | registered steps | 14.20.0 | 14.24.0 | `Workflow.ts` |
 | `workflowOptions.<key>` kept on the card for a rebuilt workflow | (see the warning) | 14.20.0 | 14.24.0 | `lib/workflowOptionsCodec.ts` |
 | midi's reaction / bonus action marker created or deleted directly | the economy service's facade | 14.20.0 | 14.24.0 | `services/economy/ledger.ts` |
+| `workflow.attackAttribution` (CAT and Automated Conditions 5e read it) | `workflow.tracker.attribution`: the same map (type, then source, then display name) | 14.20.0 | 14.24.0 | `Workflow.ts` |
+| `workflow.attackAdvAttribution`, `tracker.legacyAttribution` (CAT and Automated Conditions 5e call `.delete()` on the second): now a copy made from the map, so changing it changes nothing | `workflow.tracker.attribution`; add a reason with `tracker.addAttribution(type, source, name)` | 14.20.0 | 14.21.0 | `Workflow.ts`, `lib/RollModifierTracker.ts` |
+| `workflow.noAutoAttack` set by a macro (midi never set it) | an activity with no attack, or `MidiQOL.DamageOnlyWorkflow` | 14.20.0 | 14.21.0 | `Workflow.ts`, read in `rolls/damage.ts` |
 
 A step hook warns only when something is listening to it, once per hook. What replaces a hook narrowed to an item
 or activity (`midi-qol.RollComplete.<uuid>`) and `Hooks.once` is in `FactsAndPoints-2026-12-03.md` (`about`, `once`).
 
-Ports, `MidiActivityMixin` and `attackAgain` were dated "since 15.0.0, until 15.1.0" before the renumbering; they
+`MidiActivityMixin` and `attackAgain` were dated "since 15.0.0, until 15.1.0" before the renumbering; they
 end in 14.22.0 (decided 2026-12-03). The last three rows were "since 15.0.0" with no end date; they end in 14.24.0.
+
+## Removed in 14.20.0 without a deprecation
+
+Nothing called these: midi, its tests, its companion modules, or any module installed on the test servers (CAT, CPR,
+MISC, Gambit's Premades, Automated Conditions 5e among them). What a macro uses instead:
+
+| Removed | Use instead |
+|---|---|
+| `workflow.addDamageRolls(rolls)` | `await workflow.setDamageRolls([...workflow.damageRolls, ...rolls])`; for damage shown as a bonus, `await workflow.setBonusDamageRolls([...(workflow.bonusDamageRolls ?? []), ...rolls])`. Both roll an unrolled roll and give the added rolls the first roll's properties, which `addDamageRolls` did not |
+| `workflow.runTriggeredActivity()`, `workflow.triggerSpecOf()` | `await workflow.triggerActivity(spec)` with `spec` `{ activity, to, rollAs, condition?, consume, configure, chain?, near? }` (the activity's own settings are in `workflow.activity.midiProperties.triggeredActivity*`), or `await workflow.activity.getTriggeredActivity()` and `MidiQOL.completeActivityUse`. The activity's Trigger Activity still runs at `use.completed` |
+| `workflow.removeEffectsButton()` | `await workflow.chatCard.update({ "system.midi.progress.effectsApplied": true })` |
+| `Workflow.removeItemCardConfirmRollButton(cardUuid)` | `await Workflow.removeItemCardButtons(cardUuid, { removeConfirmButtons: true })` |
+| `workflow.placedTemplateCount` (the field: written, never read, 0 on a rebuilt workflow) | `workflow.templateUuids.length` for the templates placed (a spell's several areas are one region: `fromUuidSync(uuid).shapes.length` each); `workflow.needTemplate` for "areas still to place" |
+| `DummyWorkflow#simulateAttack(target)` | `await MidiQOL.preview(activity, targets)`: the formula, advantage with its reasons and the chance to hit, with no roll, dialog or ammunition spent |
+| `DummyWorkflow#simulateSave(targets)` | nothing: it had no caller and no test |
+| `workflow.itemUseComplete` (true from the first point a macro or hook sees the workflow) | `workflow.chatCard` (or `workflow.itemCardUuid`) for "the use's card exists" |
+| `workflow.otherDamageFormula` (returned `""` with an error since 12.4.29) | `workflow.otherActivity?.damage.parts` for the formulas, `workflow.otherDamageRolls` for what was rolled |
+| `workflow._formatAttackTargets()` | `workflow.targetDescriptors` (midi's per-target figures) or dnd5e's `TargetsField.getDescriptors(tokens)` |
+| `MidiQOL.UserWorkflow` (an empty subclass, never constructed by midi) | `MidiQOL.Workflow`. A card that names it is rebuilt as a `Workflow` |
+| `Workflow.forceCreate` (and on its subclasses) | nothing: it was never read |
+| Ports (`workflow.ports`, `workflow.setPort`, `MidiQOL.Workflow.defaultPorts`): new in midi-next, never released | `requestSaves`: a `saveRequests` provider; `askReactions`: the reaction steps and the `reactions` service; `applyDamageCard`: `midi-qol.preTargetDamageApplication` |
+| `workflow.advReminderAttackAdvAttribution`, `tracker.advReminderAttribution` and the `adv-reminder` labels midi put on the attack dialog's options (Advantage Reminder has no dnd5e 6 release and no longer read them) | `workflow.tracker.attribution` |
+| `workflow.checkTargetAdvantage()` (an empty method) | a `rollModifiers` contributor |
+| `TrapWorkflow#setDescriptorACModifiers()` (it only threw) | nothing |
 
 ## Inherited from the 14.7 line: all end in midi-next 14.22.0
 

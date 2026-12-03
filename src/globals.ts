@@ -10,7 +10,7 @@ import { SoundConfigPanel } from "./module/apps/SoundConfigPanel";
 import { TargetConfirmationConfig } from "./module/apps/TargetConfirmationConfig";
 import { UndoWorkflow } from "./module/apps/UndoWorkflow";
 import { ConditionEditor } from "./module/apps/ConditionEditor";
-import { AttributionMap, AugmentedEvent, DamageDescriptionObject, DamageOnlyWorkflow, DummyWorkflow, TrapWorkflow, UndoData, UserWorkflow, Workflow, WorkflowOptions, WorkflowRollOptions } from "./module/Workflow";
+import { AttributionMap, AugmentedEvent, DamageDescriptionObject, DamageOnlyWorkflow, DummyWorkflow, TrapWorkflow, UndoData, Workflow, WorkflowOptions, WorkflowRollOptions } from "./module/Workflow";
 import { MidiOptions } from "./module/utils";
 import * as utils from "./module/utils";
 import * as distanceService from "./module/services/distance/service";

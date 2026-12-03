@@ -95,14 +95,14 @@ export function registerPreambleSteps(): void {
   setStepRun("midi-qol.AwaitTemplate", async ({ workflow }: { workflow: Workflow }): Promise<WorkflowState> => {
     if (debugEnabled > 0) warn("WorkflowState_AwaitTemplate started");
     if (placedTemplateCount(workflow.templateUuids) >= workflow.expectedTemplateCount) {
-      if (debugEnabled > 0) warn("WorkflowState_AwaitTemplate context - template placed", "needTemplate", workflow.needTemplate, "needItemCard", workflow.needItemCard, "itemUseComplete", workflow.itemUseComplete);
+      if (debugEnabled > 0) warn("WorkflowState_AwaitTemplate context - template placed", "needTemplate", workflow.needTemplate, "needItemCard", workflow.needItemCard);
       return "midi-qol.TemplatePlaced";
     }
     if (!workflow.needTemplate) {
-      if (debugEnabled > 0) warn("WorkflowState_AwaitTemplate no template needed", "needTemplate", workflow.needTemplate, "needItemCard", workflow.needItemCard, "itemUseComplete", workflow.itemUseComplete);
+      if (debugEnabled > 0) warn("WorkflowState_AwaitTemplate no template needed", "needTemplate", workflow.needTemplate, "needItemCard", workflow.needItemCard);
       return "midi-qol.AoETargetConfirmation";
     }
-    if (debugEnabled > 0) warn("WorkflowState_AwaitTemplate suspending", "needTemplate", workflow.needTemplate, "needItemCard", workflow.needItemCard, "itemUseComplete", workflow.itemUseComplete);
+    if (debugEnabled > 0) warn("WorkflowState_AwaitTemplate suspending", "needTemplate", workflow.needTemplate, "needItemCard", workflow.needItemCard);
     return "midi-qol.Suspend";
   });
 

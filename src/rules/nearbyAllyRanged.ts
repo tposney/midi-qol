@@ -18,7 +18,7 @@ const nearbyAlly: RollModifierContributor = {
     if ((targetDocument.width ?? 1) * (targetDocument.height ?? 1) >= Number(ruleValue("nearbyAllyRanged"))) return [];
     // TODO include thrown weapons in check
     if (!checkNearby(-1, targetDocument, (canvas?.dimensions?.distance ?? 5))) return [];
-    if (debugEnabled > 0) warn("checkTargetAdvantage | ranged attack with disadvantage because target is near a friend");
+    if (debugEnabled > 0) warn("nearbyAllyRanged | ranged attack with disadvantage because target is near a friend");
     foundry.utils.setProperty(actor, "flags.midi.evaluated.disadvantage.attack.nearbyAlly", { value: true, effects: ["Nearby Ally"] });
     return [{ effect: "disadvantage", key: "nearbyAlly", label: i18n("midi-qol.NearbyAllyRanged.Name") }];
   }
