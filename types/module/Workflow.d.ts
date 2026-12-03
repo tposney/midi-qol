@@ -6,7 +6,6 @@ import { type StepContext } from "./steps/steps.js";
 import { type SaveRequest, type SaveRequestEntry } from "./services/saveRequests/service.js";
 import { PendingSaves } from "./services/saveRequests/pending.js";
 import { type AssembledSteps, type StepChangeInput } from "./steps/assembly.js";
-import { type PortName, type WorkflowPorts } from "./steps/ports.js";
 import { TeleportOption } from "./activities/teleport.js";
 import { TokenDocumentSet } from "./lib/tokenDocumentSet.js";
 import type { TagSnapshot } from "./lib/tags.js";
@@ -58,11 +57,9 @@ export type StateMethod = () => Promise<WorkflowState>;
 export type WorkflowEvent = "attackRolled" | "damageRolled" | "noDamage" | "utilityRolled";
 export type WorkflowOutcome = "ok" | "allMissed" | "invalid" | "split" | "manualSaves" | "cancelled" | "aborted" | "failed";
 /**
- * The workflow's stored fields: kept in memory, written to its card (lib/cardState.ts) through the card's update cache.
- * The card is read only when the workflow is rebuilt from it (load). Writing undefined forgets the value.
+ * `value` with only what survives JSON (primitives, arrays and plain objects of them): class instances (an Event, a
+ * module's session object) are left out. Undefined if nothing does.
  */
-/** `value` with only what survives JSON (primitives, arrays and plain objects of them); undefined if nothing does */
-/** Plain data only (primitives, arrays of them, plain objects): class instances (an Event, a module's session object) are left out */
 export declare function jsonSafe(value: unknown): unknown;
 /** A step a use ran (its trace) */
 export interface TraceStep {
@@ -171,7 +168,6 @@ export declare class Workflow {
     WorkflowState_Completed: StateMethod;
     WorkflowState_Abort: StateMethod;
     WorkflowState_Cancel: StateMethod;
-    static get forceCreate(): boolean;
     /** The workflows in memory, by id: a new Map on each read (one that has been collected is rebuilt by getWorkflow) */
     static get workflows(): Map<string, Workflow>;
     /** Whether a workflow is filed weakly (finished, or Use Weak References), for tests */
@@ -252,6 +248,7 @@ export declare class Workflow {
         anyAuthor?: boolean;
     }): Workflow | undefined;
     performThrottledUpdate(chatCard: ChatMessage.Implementation, updates: ChatMessage.UpdateData): Promise<void | ChatMessage<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType | "midi-qol.damage" | "midi-qol.note"> | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.Any>;
+    /** Write the card's queued changes: `displayOnly` when a state ends (only if it changed what the card shows) */
     flushCardWrites(displayOnly?: boolean): Promise<void>;
     /** Write one section of the card (system.midi.sections), with the workflow's rolls */
     setCardSection(name: SectionName, section: MidiCardSection, extraUpdates?: Record<string, unknown>): Promise<void>;
@@ -266,7 +263,6 @@ export declare class Workflow {
     /** @deprecated the same flag as `aborted` */
     get abort(): boolean;
     set abort(value: boolean | undefined);
-    itemUseComplete: boolean | undefined;
     token: Token.Implementation | undefined;
     get workflowOptions(): WorkflowOptions;
     set workflowOptions(workflowOptions: WorkflowOptions);
@@ -323,7 +319,6 @@ export declare class Workflow {
     recordTagSnapshot(snapshot: TagSnapshot): void;
     set templateUuids(templateUuids: string[]);
     expectedTemplateCount: number;
-    placedTemplateCount: number;
     get templateUuid(): string;
     set templateUuid(templateUuid: string);
     get template(): MeasuredTemplateDocument.Implementation | RegionDocument.Implementation | undefined;
@@ -362,14 +357,6 @@ export declare class Workflow {
     /** The flow this workflow follows (steps/flows.ts) */
     get flowId(): string;
     static flowId: string;
-    /** @deprecated since 14.20.0: see the ports' replacements (#portInstead). Assigning one of its ports still replaces it. */
-    static readonly defaultPorts: WorkflowPorts;
-    /** @deprecated since 14.20.0: this use's ports */
-    get ports(): WorkflowPorts;
-    /** @deprecated since 14.20.0: carry out one kind of wait differently for this use */
-    setPort<K extends PortName>(name: K, port: WorkflowPorts[K] | undefined): void;
-    /** A port a module replaced (deprecated), for this use or for all; undefined: midi's own code runs */
-    replacedPort<K extends PortName>(name: K): WorkflowPorts[K] | undefined;
     /**
      * The state a workflow rebuilt from `card` waits in, worked out from the card: what has been placed, rolled and
      * confirmed. Undefined for a card with no workflow.
@@ -461,7 +448,9 @@ export declare class Workflow {
     set noDisadvantage(value: boolean | undefined);
     get targetDescriptors(): Array<CombinedTargetDescriptor> | undefined;
     set targetDescriptors(targetDescriptors: Array<DND5ETargetDescriptor>);
-    noAutoAttack: boolean | undefined;
+    /** @deprecated since 14.20.0: never set by midi. Setting it warns; rolls/damage.ts still reads it until 14.21.0 */
+    get noAutoAttack(): boolean | undefined;
+    set noAutoAttack(value: boolean | undefined);
     hitDisplayData: Record<string, {
         ac?: number;
         acClass: string;
@@ -597,15 +586,15 @@ export declare class Workflow {
     set onUseMacros(onUseMacros: OnUseMacros | undefined);
     get ammunitionOnUseMacros(): OnUseMacros | undefined;
     set ammunitionOnUseMacros(ammunitionOnUseMacros: OnUseMacros | undefined);
+    /** @deprecated since 14.20.0: a copy of the tracker's attribution as "${type}:${source}" strings */
     get attackAdvAttribution(): Set<string>;
     set attackAdvAttribution(_value: Set<string>);
+    /** @deprecated since 14.20.0: the tracker's attribution (workflow.tracker.attribution) */
     get attackAttribution(): AttributionMap;
     /** Why each target's save had advantage or disadvantage, by token uuid */
     get saveAttribution(): Record<string, AttributionMap>;
     set saveAttribution(saveAttribution: Record<string, AttributionMap>);
     addSaveAttribution(targetUuid: string, type: AttributionType, source: string, displayName: string): void;
-    get advReminderAttackAdvAttribution(): Set<string>;
-    set advReminderAttackAdvAttribution(_value: Set<string>);
     /** @deprecated since 14.6.9: has no effect (each optional rule follows its own setting) */
     get noOptionalRules(): boolean | undefined;
     set noOptionalRules(_value: boolean | undefined);
@@ -621,7 +610,6 @@ export declare class Workflow {
     get useCondition(): string;
     get effectActivationCondition(): string;
     get hasSave(): boolean;
-    get otherDamageFormula(): string;
     get otherUseCondition(): string | undefined;
     get otherEffectActivationCondition(): string | undefined;
     get shouldRollDamage(): boolean;
@@ -737,7 +725,6 @@ export declare class Workflow {
     recordSight(): void;
     someEventKeySet(): boolean | undefined;
     someAutoRollEventKeySet(): boolean | undefined;
-    static removeItemCardConfirmRollButton(itemCardUuid: string): Promise<void | ChatMessage<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType | "midi-qol.damage" | "midi-qol.note"> | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.Any>;
     static removeItemCardButtons(itemCardUuid: string | null | undefined, { removeAllButtons, removeConfirmButtons, removeAllDnd5eButtons, removeDnd5eSaveButtons, finished }?: {
         removeAllButtons?: boolean | undefined;
         removeConfirmButtons?: boolean | undefined;
@@ -765,8 +752,8 @@ export declare class Workflow {
     /**
      * Start a roll and wait for it inside the step (an auto roll). The roll's resume(event) answers the step instead of
      * resuming the workflow; the step goes on to `stateAfter(event)`, or waits (Suspend) when the roll was cancelled.
+     * @internal
      */
-    /** @internal */
     rollInStep(roll: () => unknown): Promise<WorkflowState>;
     /** Where a suspended workflow goes when `event` arrives: by the state it waits in, else that state again */
     stateAfter(event: WorkflowEvent): WorkflowState;
@@ -849,12 +836,6 @@ export declare class Workflow {
     }): boolean;
     /** Roll for the player as their roll dialog would: press its button when it is open, else roll without it. */
     rollForPlayer(kind: "attack" | "damage" | "utility", mode: string): Promise<void>;
-    _formatAttackTargets(): {
-        name: string;
-        img?: string | null;
-        uuid: string;
-        ac: number | string;
-    }[];
     get healingAdjustedDamageTotal(): number | undefined;
     get healingAdjustedBonusDamageTotal(): number | undefined;
     get healingAdjustedOtherDamageTotal(): number | undefined;
@@ -1108,14 +1089,11 @@ export declare class Workflow {
     applySelfEffects(fx: Awaited<ReturnType<Workflow["effectsResolve"]>>, ammo: Awaited<ReturnType<Workflow["effectsMatchTargets"]>>, ammoTargets: Awaited<ReturnType<Workflow["effectsSelectTargets"]>>, data: ReturnType<Workflow["effectsApplicationData"]>): Promise<ActiveEffect.Implementation[]>;
     /** The Convenient Effects self effect */
     applyCESelfEffect(fx: Awaited<ReturnType<Workflow["effectsResolve"]>>, data: ReturnType<Workflow["effectsApplicationData"]>, selfEffects: ActiveEffect.Implementation[]): Promise<void>;
-    /** The card's buttons removed as the workflow is finished */
-    /** Only the card's own workflow finishes it: a damage-only workflow adding to another use's card leaves that card alone */
+    /**
+     * The card's buttons removed as the workflow is finished. Only the card's own workflow finishes it: a damage-only
+     * workflow adding to another use's card leaves that card alone.
+     */
     completeCard(): Promise<void>;
-    /** The activity's triggered activity, unless it loops, its targets are missing or its condition fails */
-    /** The activity's own Trigger Activity (midiProperties) as a trigger spec, or undefined when it has none */
-    triggerSpecOf(activity?: Activity): TriggerSpec | undefined;
-    /** The activity's own Trigger Activity, run now (entries run it at use.completed; for macros) */
-    runTriggeredActivity(): Promise<void>;
     /**
      * Use another activity after this use (Trigger Activity, an entry's `use: "activity:<id>"`): at the targets `to`
      * names (or creatures near the one this use reached), rolled as `rollAs`, if `condition` holds (with the first
@@ -1161,7 +1139,6 @@ export declare class Workflow {
         parts: string[];
         modifiers: AttackModifier[];
     };
-    checkTargetAdvantage(): Promise<void>;
     /**
      * The targets' onUse passes named in `triggerList`, each where it applies to the target, in a fixed order. Each is
      * the target's point (steps/usePoints.ts target.<pass>), its macros midi's own handler there. The points always
@@ -1222,7 +1199,6 @@ export declare class Workflow {
      * Call a macro by name, resolving the macro type and executing it.
      */
     callMacro(item: Item.Implementation | undefined, macroName: string, macroData: MidiMacroData, options: AnyObject): Promise<any>;
-    removeEffectsButton(): Promise<void | ChatMessage<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType | "midi-qol.damage" | "midi-qol.note"> | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.Any>;
     displayUtilityRolls(): Promise<void>;
     displayAttackRoll(_displayOptions?: {
         GMOnlyAttackRoll?: boolean;
@@ -1520,7 +1496,6 @@ export declare class Workflow {
     setUtilityRoll(roll: Roll): Promise<void>;
     convertRollToDamageRoll(roll: Roll.Any): any;
     setDamageRoll(roll: Roll): Promise<void>;
-    addDamageRolls(rolls: Array<Roll> | Roll | undefined | null): Promise<void>;
     /** Detail from the damage rolls; also how a rebuilt workflow gets it back */
     deriveDamage(): void;
     deriveBonusDamage(): void;
@@ -1544,9 +1519,6 @@ export declare class ActiveDefenceWorkflow extends Workflow {
     checkActiveAttacks(whisper: boolean | undefined, roll: CONFIG.Dice.D20Roll, _coverBonus?: number): Promise<void>;
     displayAttackRoll(): Promise<void>;
 }
-export declare class UserWorkflow extends Workflow {
-    static get forceCreate(): boolean;
-}
 export declare class DamageOnlyWorkflow extends Workflow {
     static flowId: string;
     /** @deprecated use itemCardUuid */
@@ -1563,7 +1535,6 @@ export declare class DamageOnlyWorkflow extends Workflow {
         item?: Item;
         storeWorkflow?: boolean;
     });
-    static get forceCreate(): boolean;
     get otherDamageFlavor(): string;
 }
 export declare class TrapWorkflow extends Workflow {
@@ -1575,7 +1546,6 @@ export declare class TrapWorkflow extends Workflow {
         removeDelay?: number;
     } | undefined;
     targetsPassedToConstructor: boolean;
-    static get forceCreate(): boolean;
     constructor(actor: Actor, activity: Activity, targets: Array<Token> | undefined, templateLocation?: {
         x: number;
         y: number;
@@ -1587,16 +1557,12 @@ export declare class TrapWorkflow extends Workflow {
     } | undefined, event?: any, _storeWorkflow?: boolean);
     get workflowType(): string;
     stateAfter(event: WorkflowEvent): WorkflowState;
-    setDescriptorACModifiers(): void;
 }
 export declare class DummyWorkflow extends Workflow {
-    static get forceCreate(): boolean;
     _dummyActor: Actor.Implementation | undefined;
     constructor(actor: globalThis.dnd5e.documents.Actor5e, activity: any, speaker: any, targets: any, options: any);
     get actor(): Actor.Implementation;
     performState(newState: WorkflowState): Promise<void>;
-    simulateSave(targets: Token.Implementation[]): Promise<this>;
-    simulateAttack(target: Token.Implementation): Promise<this>;
 }
 type WorkflowConstructorOptions = InexactPartial<{
     chatCardUuid: string;

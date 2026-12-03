@@ -93,6 +93,7 @@ import { registerOvertimeEntries } from "./module/lib/entries/overtime.js";
 import { registerEntryRollBonuses } from "./module/lib/entries/rollBonuses.js";
 import { registerOptionalFlagBonuses } from "./module/services/rollBonuses/optionalFlags.js";
 import { registerUseEvents } from "./module/lib/entries/useEvents.js";
+import { bridgeContractEvents } from "./module/lib/entries/contractEvents.js";
 import { registerBearerEvents } from "./module/lib/entries/bearerEvents.js";
 import { registerMovementEvents } from "./module/lib/entries/movementEvents.js";
 import { registerEconomyActions } from "./module/lib/entries/economyActions.js";
@@ -719,6 +720,7 @@ Hooks.once('init', async function () {
   registerAreaEvents();
   registerActivityActions();
   registerActionFeatures();
+  bridgeContractEvents();
   registerServiceEvents();
   registerRedirection();
   watchOverlayAuthoring();
@@ -1149,6 +1151,8 @@ Hooks.once("dae.setupComplete", () => {
 Hooks.once("ready", () => {
   // Player preferences that moved from this device to the player (user scope): copied once
   void migrateClientToUserSettings();
+  // Points and facts declared since setup (a module's) that rules already name
+  bridgeContractEvents();
   // can't hook off simple cover ready as it fires too early to be able to call api.setLibraryMode
   // if (configSettings.optionalRules.coverCalculation === "simplecover5e" && game.modules.get("simplecover5e")?.active) {
   //   //@ts-expect-error

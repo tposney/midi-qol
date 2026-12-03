@@ -28,7 +28,7 @@ export declare const RELEASES: Readonly<{
     readonly first: "14.20.0";
     /** The step hooks no installed module was found using */
     readonly unusedHooks: "14.21.0";
-    /** The old spellings, ports, and what the 14.7 line ends in 14.8.0 and 14.9.0 */
+    /** The old spellings, and what the 14.7 line ends in 14.8.0 and 14.9.0 */
     readonly renames: "14.22.0";
     /** The hooks and options modules use */
     readonly usedHooks: "14.24.0";

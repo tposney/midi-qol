@@ -1,0 +1,31 @@
+export interface OnUseLine {
+    macroName: string;
+    option: string;
+}
+type Action = Record<string, unknown>;
+export interface OnUseRule {
+    id: string;
+    on: string | string[];
+    who: {
+        is: "this" | "self";
+    };
+    do: Action[];
+}
+export interface OnUseConversion {
+    rules: OnUseRule[];
+    problems: string[];
+}
+export interface OnUsePasses {
+    use: readonly string[];
+    target: readonly string[]; /** Old target pass names and what they are now */
+    renamed?: Readonly<Record<string, string>>;
+}
+export declare const ON_USE_RULE = "onUse.";
+/**
+ * The rules for a table. `home`: an item's table is about uses of the item; an actor's about any use by the creature
+ * (its use passes) or of it (its target passes). A blank macro name is the item's own macro, as in the table.
+ */
+export declare function onUseRules(lines: readonly OnUseLine[], passes: OnUsePasses, home: "item" | "actor"): OnUseConversion;
+/** The table's lines from its stored text: "[pass]macro,[pass]macro"; no pass is postActiveEffects */
+export declare function onUseLines(text: string): OnUseLine[];
+export {};

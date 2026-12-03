@@ -3285,6 +3285,8 @@
   "midi-qol.Entries.Field.tableFindName": "By name",
   "midi-qol.Entries.Field.tableFindUuids": "Among (uuids)",
   "midi-qol.Entries.Field.tickMacro": "Macro (each tick)",
+  "midi-qol.Entries.Field.macroPass": "Pass the macro is told (macroPass)",
+  "midi-qol.Entries.Field.macroTag": "Tag the macro is told",
   "midi-qol.Entries.Field.tickMagic": "A magical effect's roll (each tick)",
   "midi-qol.Entries.Field.damageFirst": "Damage before the save (each tick)",
   "midi-qol.Entries.Field.incapacitated": "Rolled while incapacitated (each tick)",

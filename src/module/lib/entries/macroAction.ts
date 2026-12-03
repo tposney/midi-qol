@@ -2,12 +2,16 @@ import { tokenFor, tokenOf } from "../tokenResolver.js";
 import type { Activity } from "../../../globals.js";
 import { resolveActivityMacro, resolveItemMacro } from "../../utils.js";
 import { entryItem } from "./config.js";
-import { registerAction, type ActionRun } from "./engine.js";
+import { registerAction, type ActionResult, type ActionRun } from "./engine.js";
 
 /*
  * { macro: "ItemMacro" | "ActivityMacro" | "<world macro name or uuid>" }: an entry runs a macro. During a use it is
  * called as midi's on-use macros are (the workflow's arguments, macroPass "entry.<event>", tag "Entry"); otherwise
- * (an effect's turn end, a region event) the macro runs with the event's data in scope.
+ * (an effect's turn end, a region event) the macro runs with the event's data in scope. `pass` and `tag` say what the
+ * macro is told instead (an on-use macro kept as a rule: its pass, "OnUse").
+ *
+ * What the macro returns comes back: false is the action failing (its `else`), and at a point that can be cancelled
+ * (`on: "point:..."`) cancels it, as an on-use macro returning false does.
  */
 
 /** The macro's name with nothing given: the item's own */
@@ -17,15 +21,26 @@ export function macroName(action: { name?: unknown }): string {
 
 type ActivityLike = { item?: Item.Implementation, id?: string };
 
-async function macroAction(run: ActionRun) {
+/** A macro that returned false: the action failed, and the point it ran at (if it can be) is cancelled */
+function macroResult(run: ActionRun, results: readonly unknown[]): ActionResult {
+  if (!results.some(result => result === false)) return { success: true };
+  const point = run.context.event as { cancel?: () => void } | undefined;
+  if (run.eventId.startsWith("point:") && typeof point?.cancel === "function") point.cancel();
+  return { success: false };
+}
+
+async function macroAction(run: ActionRun): Promise<ActionResult> {
   const name = macroName(run.action as { name?: unknown });
   const item = entryItem(run.found) ?? run.context.item;
   const own = (run.found.document as ActivityLike).item ? run.found.document as unknown as Activity : run.context.activity;
   const data = { entryId: run.found.entry.id, entryEvent: run.eventId, target: run.context.target, event: run.context.event };
   const workflow = run.context.workflow;
   if (workflow) {
-    await workflow.callMacros(item, name, "Entry", `entry.${run.eventId}`, data);
-    return;
+    const told = run.action as { pass?: unknown, tag?: unknown };
+    // A tag with no pass (an on-use macro for every pass): the pass of the point it runs at
+    const atPass = typeof told.tag === "string" ? /^point:(?:use|target)\.(.+)$/.exec(run.eventId)?.[1] : undefined;
+    const pass = typeof told.pass === "string" && told.pass ? told.pass : atPass ?? `entry.${run.eventId}`;
+    return macroResult(run, await workflow.callMacros(item, name, typeof told.tag === "string" && told.tag ? told.tag : "Entry", pass, data));
   }
   let macro: Macro.Implementation | undefined;
   if (name === "ItemMacro" || name.startsWith("ItemMacro.")) {
@@ -36,10 +51,10 @@ async function macroAction(run: ActionRun) {
   } else macro = await globalThis.DAE?.resolveWorldMacro(name);
   if (!macro) {
     console.warn(`midi-qol | entry ${run.found.entry.id}: macro "${name}" not found`);
-    return;
+    return { success: false };
   }
   const actor = run.context.actor;
-  await macro.execute({ actor, token: tokenOf(tokenFor(actor)), item, activity: own, entry: run.found.entry, ...data } as never);
+  return macroResult(run, [await macro.execute({ actor, token: tokenOf(tokenFor(actor)), item, activity: own, entry: run.found.entry, ...data } as never)]);
 }
 
 export function registerMacroAction() {

@@ -193,6 +193,8 @@ export declare function registerEffectEntryReader(id: string, reader: (effect: A
 export declare function runEffectEvent(eventId: string, effect: ActiveEffect.Implementation, actor: Actor.Implementation, event?: Record<string, unknown>): Promise<EntryRunResult[]>;
 /** The creature was prepared (patching.ts), or something of its changed */
 export declare function entryHolderPrepared(actor: Actor.Implementation | null | undefined): void;
+/** Told each event a rule names, once, as the registry first learns of it (those already known at once) */
+export declare function watchEventsNamed(watcher: (eventId: string) => void): () => void;
 /** A document that may be a home's (a wall, tile, region, item...) was prepared */
 export declare function entryObjectPrepared(document: unknown): void;
 /** The kinds of scene document whose preparation is watched for objects */

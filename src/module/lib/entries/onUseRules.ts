@@ -1,0 +1,52 @@
+/*
+ * An on-use macro table (`flags.midi-qol.onUseMacroName` / `onUseMacroParts`: a list of [pass]macro) as the rules that
+ * say the same: each line a rule at the pass's point that runs the macro, told the pass and tag it always was. In the
+ * table's order, which is the order the macros run in. Pure: the table's lines and the pass names in, rules out.
+ */
+
+export interface OnUseLine { macroName: string, option: string }
+type Action = Record<string, unknown>;
+export interface OnUseRule { id: string, on: string | string[], who: { is: "this" | "self" }, do: Action[] }
+export interface OnUseConversion { rules: OnUseRule[], problems: string[] }
+export interface OnUsePasses { use: readonly string[], target: readonly string[], /** Old target pass names and what they are now */ renamed?: Readonly<Record<string, string>> }
+
+export const ON_USE_RULE = "onUse.";
+
+/**
+ * The rules for a table. `home`: an item's table is about uses of the item; an actor's about any use by the creature
+ * (its use passes) or of it (its target passes). A blank macro name is the item's own macro, as in the table.
+ */
+export function onUseRules(lines: readonly OnUseLine[], passes: OnUsePasses, home: "item" | "actor"): OnUseConversion {
+  const rules: OnUseRule[] = [];
+  const problems: string[] = [];
+  const byLower = (names: readonly string[]) => new Map(names.map(name => [name.toLowerCase(), name]));
+  const usePasses = byLower(passes.use);
+  const targetPasses = byLower(passes.target);
+  const renamed = new Map(Object.entries(passes.renamed ?? {}).map(([old, now]) => [old.toLowerCase(), now]));
+  lines.forEach((line, index) => {
+    const option = (line.option ?? "").trim();
+    const name = (line.macroName ?? "").trim() || "ItemMacro";
+    const lower = option.toLowerCase();
+    const id = `${ON_USE_RULE}${index}`;
+    if (lower === "all") {
+      // Every use pass; with no pass given the macro is told the one it runs at
+      rules.push({ id, on: passes.use.map(pass => `point:use.${pass}`), who: { is: home === "item" ? "this" : "self" }, do: [{ type: "macro", name, tag: "OnUse" }] });
+      return;
+    }
+    const use = usePasses.get(lower);
+    const target = targetPasses.get(lower) ?? targetPasses.get((renamed.get(lower) ?? "").toLowerCase());
+    if (use) rules.push({ id, on: `point:use.${use}`, who: { is: home === "item" ? "this" : "self" }, do: [{ type: "macro", name, tag: "OnUse", pass: use }] });
+    // Told the name it was stored under: an old spelling stays the macro's macroPass
+    else if (target) rules.push({ id, on: `point:target.${target}`, who: { is: "self" }, do: [{ type: "macro", name, tag: "TargetOnUse", pass: option }] });
+    else problems.push(`${option || "(no pass)"}: not a pass (${name})`);
+  });
+  return { rules, problems };
+}
+
+/** The table's lines from its stored text: "[pass]macro,[pass]macro"; no pass is postActiveEffects */
+export function onUseLines(text: string): OnUseLine[] {
+  return text.split(",").map(part => part.trim()).filter(Boolean).map(part => {
+    const match = /^(?:\[(.*?)\])?(.*)$/.exec(part);
+    return { option: match?.[1] ?? "postActiveEffects", macroName: (match?.[2] ?? "").trim() };
+  });
+}

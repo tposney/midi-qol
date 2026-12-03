@@ -3,6 +3,8 @@ import { MidiOptions } from "../utils.js";
 export type AdvantageAttributionType = 'ADV' | 'DIS' | 'NOADV' | 'NODIS' | 'CRIT' | 'NOCRIT' | 'FUMBLE' | 'NOFUMBLE' | 'SUCCESS' | 'FAIL' | 'MIN' | 'MAX';
 /** type -> source -> displayName */
 export type AdvantageAttributionMap = Partial<Record<AdvantageAttributionType, Record<string, string>>>;
+/** An attribution map as the old Set of "${type}:${source}" strings */
+export declare function attributionKeys(map: AdvantageAttributionMap): Set<string>;
 type AttributionCallback = (type: AdvantageAttributionType, source: string, displayName: string) => void;
 export interface RollModifierFlags {
     failFlags: string[];
@@ -159,10 +161,8 @@ export declare class RollModifierTracker {
     /** `source`: an identifier such as 'flanking' */
     addAttribution(type: AdvantageAttributionType, source: string, displayName: string): void;
     get attribution(): AdvantageAttributionMap;
-    /** "${type}:${source}" */
+    /** @deprecated since 14.20.0: a copy of `attribution` as "${type}:${source}" strings; changing it changes nothing */
     get legacyAttribution(): Set<string>;
-    /** "${type}:${source}", adv-reminder's format */
-    get advReminderAttribution(): Set<string>;
     /** midi's sources as dnd5e's advantage counts */
     get counts(): AdvantageCounts;
     /** The roll's dnd5e roll mode fields and advantage rules take part in the verdict */

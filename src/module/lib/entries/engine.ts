@@ -481,13 +481,24 @@ function addResponder(uuid: string | null | undefined, entries: FoundEntry[]) {
   addResponderEvents(uuid, entries.map(f => f.entry));
 }
 
+const eventWatchers = new Set<(eventId: string) => void>();
+/** Told each event a rule names, once, as the registry first learns of it (those already known at once) */
+export function watchEventsNamed(watcher: (eventId: string) => void): () => void {
+  eventWatchers.add(watcher);
+  for (const eventId of responders.keys()) watcher(eventId);
+  return () => void eventWatchers.delete(watcher);
+}
+
 function addResponderEvents(uuid: string | null | undefined, entries: readonly { on?: unknown }[]) {
   if (!uuid) return;
   for (const entry of entries) {
     for (const on of [entry.on].flat()) {
       if (typeof on !== "string") continue;
       let set = responders.get(on);
-      if (!set) responders.set(on, set = new Set());
+      if (!set) {
+        responders.set(on, set = new Set());
+        for (const watcher of eventWatchers) watcher(on);
+      }
       set.add(uuid);
     }
   }
@@ -706,7 +717,7 @@ export function actorEffectEntries(actor: Actor.Implementation, eventId: string)
  * other (attacked, damaging, a roll, a turn): Lucky's disadvantage, a reaction item's offer
  */
 export function itemEntryIsOwners(f: FoundEntry, eventId: string): boolean {
-  return f.who.is === "owner" || (f.home === "item" && f.entry.who === undefined && !eventId.startsWith("use."));
+  return f.who.is === "owner" || (f.home === "item" && f.entry.who === undefined && !/^(point:)?use\./.test(eventId));
 }
 
 /** By who: the use's own entries (this), the actor's items (owner), its applied effects (bearer) */

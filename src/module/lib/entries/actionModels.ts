@@ -179,7 +179,8 @@ export function registerMidiActionModels(): void {
   model("cover", () => ({ level: select(F("cover"), words("cover", "level", ["none", "half", "threeQuarters", "total"])),
     ignore: multi(F("coverIgnore"), words("cover", "level", ["half", "threeQuarters", "total"])) }), { level: "half" }, "level?");
   model("perception", () => ({ invisible: tri(F("invisible")) }), {}, "invisible");
-  model("macro", () => ({ name: select(F("macro"), listed("macros")) }), { name: "ItemMacro" }, "name|ItemMacro");
+  // pass, tag: what the macro is told (macroPass, tag) in place of "entry.<event>" and "Entry": an on-use macro kept as a rule
+  model("macro", () => ({ name: select(F("macro"), listed("macros")), pass: str(F("macroPass")), tag: str(F("macroTag")) }), { name: "ItemMacro" }, "name|ItemMacro");
   model("table", () => ({ uuid: str(F("tableUuid")), find: group(F("tableFind"), { name: str(F("tableFindName")), uuids: list(F("tableFindUuids")) }),
     formula: formula(F("formula")), id: str(F("tableId")) }), { id: "table", formula: "1d20", rows: [] });
   model("count", () => ({ counts: select(F("countKind"), words("count", "counts", ["saves", "fails"])), max: num(F("countMax")),
