@@ -1,5 +1,5 @@
 /*
- * Ports (deprecated, until 15.1.0): saves go through the saveRequests service, reactions through the reaction steps,
+ * Ports (deprecated, until 14.22.0): saves go through the saveRequests service, reactions through the reaction steps,
  * and the damage card is a direct call. A port a module replaced (Workflow.defaultPorts, workflow.setPort) still takes
  * effect with a warning (Workflow#replacedPort). No Foundry here.
  */

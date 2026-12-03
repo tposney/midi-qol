@@ -21,6 +21,13 @@ describe("settings registry (M4a)", () => {
   it("every declaration is a ConfigSettings field", () => {
     expect(Object.keys(MIDI_SETTINGS).filter(key => !configKeys.includes(key))).toEqual([]);
   });
+  // A change made to the table by hand and not to the generator's data is lost the next time the generator runs
+  it("the generator's data (tools/settings-layout/table.json) says what the table says", () => {
+    const data = JSON.parse(readFileSync(new URL("../tools/settings-layout/table.json", import.meta.url), "utf8")) as Record<string, Record<string, unknown>>;
+    const drawn = (entry: object) => Object.fromEntries(Object.entries(entry).filter(([field]) => field !== "group" && field !== "was"));
+    const differing = Object.keys(MIDI_SETTINGS).filter(key => JSON.stringify(Object.entries(drawn(data[key] ?? {})).sort()) !== JSON.stringify(Object.entries(drawn(MIDI_SETTINGS[key])).sort()));
+    expect(differing).toEqual([]);
+  });
   it("every declaration has a group", () => {
     expect(Object.entries(MIDI_SETTINGS).filter(([, entry]) => !entry.group).map(([key]) => key)).toEqual([]);
   });

@@ -1,4 +1,6 @@
 import type { SelectOptions } from "../globals.js";
+/** Every midi setting back to its default, once confirmed (the Table settings' Overview) */
+export declare function confirmResetSettings(): Promise<void>;
 /** @deprecated Removed in favor of granular configSettings.autoFastForward[] and configSettings.gmAutoFastForward[] arrays */
 export declare let autoRemoveTargets: string;
 export declare let coloredBorders: string;
@@ -44,6 +46,7 @@ export declare class ConfigSettings {
     midiWoundedCondition: string;
     midiDeadCondition: string;
     midiUnconsciousCondition: string;
+    /** Retired in 14.20.0: onUse macros and the points they run at are always on. Kept, true, for modules that read it */
     allowUseMacro: boolean;
     allowActorUseMacro: boolean;
     attackPerTarget: boolean;
@@ -157,6 +160,8 @@ export declare class ConfigSettings {
     recordAOO: string;
     removeButtons: string;
     removeConcentration: boolean;
+    /** Seconds a use waits for a target's client to run its target point handlers (no UI) */
+    targetOwnerTimeout: number;
     removeConcentrationEffects: string;
     playerRequireAmmunition: boolean;
     gmRequireAmmunition: boolean;
@@ -269,6 +274,7 @@ export declare function collectSettingData(): {
         midiWoundedCondition: string;
         midiDeadCondition: string;
         midiUnconsciousCondition: string;
+        /** Retired in 14.20.0: onUse macros and the points they run at are always on. Kept, true, for modules that read it */
         allowUseMacro: boolean;
         allowActorUseMacro: boolean;
         attackPerTarget: boolean;
@@ -382,6 +388,8 @@ export declare function collectSettingData(): {
         recordAOO: string;
         removeButtons: string;
         removeConcentration: boolean;
+        /** Seconds a use waits for a target's client to run its target point handlers (no UI) */
+        targetOwnerTimeout: number;
         removeConcentrationEffects: string;
         playerRequireAmmunition: boolean;
         gmRequireAmmunition: boolean;

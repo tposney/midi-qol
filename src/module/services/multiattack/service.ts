@@ -3,6 +3,7 @@ import type { Workflow } from "../../Workflow.js";
 import { defineService } from "../../api/services.js";
 import { registerCostContributor } from "../economy/cost.js";
 import { configSettings } from "../../settings.js";
+import { atUsePass } from "../../steps/usePoints.js";
 
 /*
  * multiattack (single): what using a creature's Multiattack does. midi asks the active provider after each use is
@@ -56,7 +57,7 @@ export function defineMultiattackService(midi: MultiattackProvider) {
     if (!cost.action || !actor) return undefined;
     return multiattackService.get()?.free?.({ activity, actor }) ? { ...cost, action: 0 } : undefined;
   });
-  Hooks.on("midi-qol.RollComplete" as never, (async (workflow: Workflow) => { await multiattackService.get()?.completed?.(workflow); }) as never);
+  atUsePass("rollComplete", "midi-qol.multiattack", async workflow => { await multiattackService.get()?.completed?.(workflow); });
 }
 
 export async function multiattackAfterCharge(workflow: Workflow) {

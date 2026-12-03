@@ -27,6 +27,7 @@ import { addEconomy, entryConditionExtras } from "./conditionData.js";
 import { hasRules, itemOfEffect, matchesRole, ruleFor } from "./rules.js";
 import { askEntryChoice, conditionChoices, type ChoiceDeclaration, type ChoiceSubjects, type ChoiceValue } from "../choices.js";
 import { askOfferChoices, costAllows, editToggles, listToggles, offerOption, payEntryConsumption, payEntryPools, refundEntryPools, setToggle, spendEntryCost, toggleOn, type PoolReceipt } from "./offers.js";
+import { belongsToItem } from "../useCause.js";
 
 /*
  * The entry engine. An event is raised with the actor it is about; the engine collects the entries for it by `who` from their homes (the use's activity and item, the
@@ -56,6 +57,11 @@ export interface EventContext {
    * (lib/responsible.ts), so each item, activity and effect is run once, by its owner's client
    */
   mine?: boolean;
+  /**
+   * A quiet use (lib/useCause.ts) and the event is its user's: of the user's rules, only those belonging to this item
+   * (its uuid) answer. Other creatures' rules about it are not the user's and answer as ever
+   */
+  quiet?: string;
   /**
    * Which offers run (a reaction event, lib/entries/responseEvents.ts): "automatic" the always and toggle entries
    * (the asks go in the reaction prompt), "asks" the plain asks (no reaction prompt was shown) and the near holders'
@@ -549,11 +555,28 @@ export function objectsAnswering(eventId: string, under?: { uuid?: string | null
   return list;
 }
 
+/*
+ * Other things an item answers, beside its rules' events: a reader gives the keys (a reaction that names a trigger:
+ * services/responses/provider.ts), and the item is on the registry under each, added as it is prepared like its
+ * rules. keyResponders gives the candidates; whoever asks checks each and says when one no longer answers.
+ */
+const keyReaders = new Map<string, (item: Item.Implementation) => readonly string[]>();
+export function registerResponderKeys(id: string, reader: (item: Item.Implementation) => readonly string[]): void {
+  keyReaders.set(id, reader);
+  invalidateEntryHomes();
+}
+/** The uuids on the registry under a key (the live set: delete a uuid found not to answer) */
+export function keyResponders(key: string): Set<string> | undefined {
+  if (pendingAll || pendingObjects || pendingActors.size) flushResponders();
+  return responders.get(key);
+}
+
 function addActorResponders(actor: Actor.Implementation) {
   try {
     for (const item of actor.items) {
       addResponder(item.uuid, itemEntries(item, actor));
       addObjectResponder(item);
+      for (const reader of keyReaders.values()) addResponderEvents(item.uuid, reader(item).map(on => ({ on })));
     }
     for (const effect of actor.allApplicableEffects()) addResponder(effect.uuid, effectEntries(effect, actor));
   } catch (err) {
@@ -754,7 +777,9 @@ export function collectEntries(eventId: string, context: EventContext): FoundEnt
   const definition = events.get(eventId)?.value;
   const list = (definition?.collect ?? collectByWho)(context, eventId);
   if (!definition?.collect) list.push(...nearEntries(context, eventId));
-  const found = context.only ? list.filter(f => documentUuid(f.document) === context.only) : list;
+  let found = context.only ? list.filter(f => documentUuid(f.document) === context.only) : list;
+  if (context.quiet) found = found.filter(f => !!f.near || (f.actor ?? context.actor) !== context.actor
+    || belongsToItem(context.quiet, f.document instanceof ActiveEffect ? itemOfEffect(f.document)?.uuid ?? documentUuid(f.document) : documentUuid(f.document)));
   return context.mine ? found.filter(f => responsibleHere(f.actor ?? context.actor)) : found;
 }
 
@@ -1151,9 +1176,15 @@ export interface ActionRan extends Omit<ActionInterception, "cancelled" | "cance
   success: boolean | undefined;
 }
 
+/** What a handler may be narrowed to (`about`): the document holding the rule, and the creature it belongs to */
+const RULE_ROLES = {
+  holder: (about: Pick<ActionInterception, "document">) => about.document?.uuid,
+  actor: (about: Pick<ActionInterception, "actor">) => about.actor?.uuid
+};
+
 const actionPoint = definePoint<ActionInterception>("rule.action",
-  "A rule's action is about to run. A handler may change the action's values for this run (context.action) or cancel it.", { stopped: context => context.cancelled });
-const actionRan = defineFact<ActionRan>("rule.action.ran", "A rule's action ran: the action as it ran, the rule it belongs to and its result.");
+  "A rule's action is about to run. A handler may change the action's values for this run (context.action) or cancel it.", { stopped: context => context.cancelled, roles: RULE_ROLES });
+const actionRan = defineFact<ActionRan>("rule.action.ran", "A rule's action ran: the action as it ran, the rule it belongs to and its result.", { roles: RULE_ROLES });
 
 async function runAction(stored: EntryAction, run: Omit<ActionRun, "action">, ran: string[]): Promise<void> {
   let action = stored;

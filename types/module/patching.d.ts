@@ -66,9 +66,7 @@ export declare function addDiceTermModifiers(): void;
 export declare function averageDice(roll: Roll): Roll<import("fvtt-types/utils").EmptyObject>;
 export declare function rollSavingThrow(this: Actor.Implementation, wrapped: any, config?: RollProcessConfig, dialog?: RollDialogConfig, message?: RollMessageConfig): Promise<any>;
 export declare function rollToolCheck(this: Actor.Implementation, wrapped: any, config?: RollProcessConfig, dialog?: RollDialogConfig, message?: RollMessageConfig): Promise<any>;
-export declare function deathSaveHook(rolls: Roll[], { chatString, subject: actor }: {
-    chatString: string;
-    updates: Actor.UpdateData;
+export declare function deathSaveHook(rolls: Roll[], { subject: actor }: {
     subject: Actor.Implementation;
 }): void;
 /** Three failed death saves (rolled, or from damage at 0 HP): midi's dead status replaces unconscious. */

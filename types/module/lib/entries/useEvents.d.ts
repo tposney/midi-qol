@@ -9,6 +9,8 @@ export declare function useContext(workflow: Workflow, event?: Record<string, un
 export declare function useTargetContext(workflow: Workflow, target: TokenDocument.Implementation, event?: Record<string, unknown>): EventContext;
 /** The context of a target event: the target is the actor; the user's use is `event.use` */
 export declare function targetContext(workflow: Workflow, target: TokenDocument.Implementation, event?: Record<string, unknown>): EventContext | undefined;
+/** The user's event of a quiet use: only the used item's own rules among the user's answer it */
+export declare function quietUseContext(workflow: Workflow, eventId: string, context: EventContext): EventContext;
 /** The step pass hook: raise the events of this pass (Workflow's engine host) */
 export declare function raiseUseEvents(workflow: Workflow, prePost: "pre" | "post", step: string | undefined): Promise<void>;
 /** `use.configure`: before the use's checks and targeting; false when an entry aborted it */

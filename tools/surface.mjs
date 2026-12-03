@@ -46,7 +46,9 @@ const apiVersion = contract.match(/MIDI_API_VERSION\s*=\s*"([^"]+)"/)?.[1];
 // Hooks fired by midi
 const hooks = new Set();
 const callers = /(?:Hooks\.callAll|Hooks\.call|callMidiHooks|callCancellableHooks|asyncHooksCallAll|asyncHooksCall|callActivityHooks)\(\s*(?:[^"'`(),]+,\s*)?["'`](midi-qol\.[A-Za-z][\w]*)["'`]/g;
-for (const text of Object.values(sources).map(stripComments)) for (const m of text.matchAll(callers)) hooks.add(m[1]);
+// A hook named in a table that says where it is called (steps/stepHooks.ts COMPLETIONS: `hook: "midi-qol.…"`)
+const tabled = /\bhook:\s*["'`](midi-qol\.[A-Za-z][\w]*)["'`]/g;
+for (const text of Object.values(sources).map(stripComments)) for (const pattern of [callers, tabled]) for (const m of text.matchAll(pattern)) hooks.add(m[1]);
 // Each of midi's steps fires pre<name>/post<name> (steps/steps.ts BUILT_IN; their bodies are in workflowSteps/, M5)
 const stepsSource = sources[path.join("module", "steps", "steps.ts")] ?? "";
 const builtIn = stepsSource.match(/const BUILT_IN[^=]*=\s*\[([\s\S]*?)\];/)?.[1] ?? "";

@@ -4,6 +4,7 @@ import { registerInteraction, runInteraction } from "./interactions/registry.js"
 import { configSettings } from "../settings.js";
 import { budget, spend } from "./economy/ledger.js";
 import { attacksMax } from "./economy/cost.js";
+import { atUsePass } from "../steps/usePoints.js";
 
 /*
  * Hands: the weapon sets a creature switches between (as Argon's and DAS's), each a main hand and an off hand; the
@@ -297,7 +298,7 @@ async function onAttackRolled(workflow: { actor?: Actor.Implementation | null, i
 
 /** Thrown weapons leave the hand; a combat's end gives them back (the active GM) */
 export function watchThrownWeapons() {
-  Hooks.on("midi-qol.AttackRollComplete" as never, ((workflow: Parameters<typeof onAttackRolled>[0]) => { void onAttackRolled(workflow).catch(err => console.warn("midi-qol | hands", err)); }) as never);
+  atUsePass("attackRollComplete", "midi-qol.hands", workflow => { void onAttackRolled(workflow).catch(err => console.warn("midi-qol | hands", err)); });
   Hooks.on("deleteCombat", (combat: Combat.Implementation) => {
     if (!game.user?.isActiveGM) return;
     for (const combatant of combat.combatants) {

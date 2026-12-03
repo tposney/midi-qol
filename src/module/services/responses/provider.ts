@@ -7,6 +7,8 @@ import { TroubleShooter } from "../../apps/TroubleShooter.js";
 import { eventDataFor } from "../../lib/entries/responseEvents.js";
 import { allItemEntries } from "../../lib/entries/engine.js";
 import { reactsForOthers, withinReach } from "../../lib/reactionReach.js";
+import { keyResponders, registerResponderKeys } from "../../lib/entries/engine.js";
+import { REACTION_TRIGGERS } from "../../steps/reactionTriggers.js";
 
 /*
  * midi's own reaction contributor: the creature's items with a reaction activity it can use now (attuned, prepared,
@@ -17,6 +19,59 @@ import { reactsForOthers, withinReach } from "../../lib/reactionReach.js";
 /** The activities an item's entries name as their cost (`activity`), an overlay's entries included */
 function entryCostActivities(item: Item.Implementation): Set<string> {
   return new Set(allItemEntries(item).map(f => f.entry.activity).filter((id): id is string => typeof id === "string"));
+}
+
+/** The triggers asked only by name, and the registry key an item naming one is under */
+const NAMED_LABELS = REACTION_TRIGGERS.filter(trigger => trigger.named).map(trigger => trigger.label);
+const namedKey = (label: string) => `reaction.${label}`;
+
+/**
+ * The named triggers an item's reactions name in their conditions (`reaction === "isCrit"`): of the activities
+ * midiItemReactions would offer (a reaction activation, not a cast's cached spell item), with a cast's spell's and a
+ * forward's activity's conditions, as it reads them
+ */
+export function namedReactionLabels(item: Item.Implementation): string[] {
+  if (item.getFlag("dnd5e", "cachedFor")) return [];
+  // @ts-expect-error no dnd5e-types
+  const activities = item.system.activities as { get(id: string): { reactionCondition?: string } | undefined, [Symbol.iterator](): Iterator<Activity> } | undefined;
+  if (!activities) return [];
+  const named = new Set<string>();
+  for (const activity of activities) {
+    if (!String(activity.effectiveActivationType ?? activity.activation?.type ?? "").includes("reaction")) continue;
+    const forwarded = (activity.type as string) === "forward" ? activities.get((activity as { activity?: { id?: string } }).activity?.id ?? "") : undefined;
+    const conditions = [activity.reactionCondition, forwarded?.reactionCondition,
+      ...((activity as { cachedSpell?: { system?: { activities?: Iterable<{ reactionCondition?: string }> } } }).cachedSpell?.system?.activities ?? [])].map(c => typeof c === "string" ? c : (c as { reactionCondition?: string } | undefined)?.reactionCondition);
+    for (const label of NAMED_LABELS) if (conditions.some(condition => typeof condition === "string" && condition.includes(label))) named.add(label);
+  }
+  return [...named];
+}
+
+/**
+ * Whether one of these creatures has a reaction that names the trigger label: from the responders registry (items
+ * are on it under the triggers they name, added as they are prepared), so the usual answer, nobody, costs a lookup
+ */
+export function namesReactionTrigger(actors: readonly (Actor.Implementation | null | undefined)[], label: string): boolean {
+  const candidates = keyResponders(namedKey(label));
+  if (!candidates?.size) return false;
+  let found = false;
+  for (const uuid of candidates) {
+    const actor = actors.find(a => a?.uuid && uuid.startsWith(`${a.uuid}.`));
+    if (!actor) continue;
+    const item = fromUuidSync(uuid, { strict: false });
+    if (item instanceof Item && namedReactionLabels(item).includes(label)) found = true;
+    else candidates.delete(uuid);
+  }
+  return found;
+}
+
+/** Whether anything at all is on the registry for the trigger (before looking for who is near) */
+export function anyNamesReactionTrigger(label: string): boolean {
+  return !!keyResponders(namedKey(label))?.size;
+}
+
+/** Items are on the registry under the named triggers their reactions name */
+export function registerNamedReactions(): void {
+  registerResponderKeys("midi-qol.namedReactions", item => namedReactionLabels(item).map(namedKey));
 }
 
 export const midiItemReactions: ResponseContributor = {

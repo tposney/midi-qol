@@ -9,6 +9,8 @@ export declare class OnUseMacros {
      */
     static withDefaults(macros: OnUseMacros | undefined, item: Item.Implementation | undefined, activity: Activity | undefined, activityMacroName?: string): OnUseMacros;
     getMacros(currentOption: string | undefined): string;
+    /** The macros stored under exactly this option (not "all") */
+    getMacrosOnly(option: string): string;
     toString(): string;
 }
 export declare class OnUseMacro {

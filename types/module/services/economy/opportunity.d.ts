@@ -18,6 +18,12 @@ export interface OpportunityData {
 }
 /** Whether the mover's leaving the reactor's reach provokes it (the "doesn't provoke" rules above) */
 export declare function provokes(mover: TokenDocument.Implementation, reactor: TokenDocument.Implementation, data: OpportunityData): Promise<boolean>;
+/** midi's "doesn't provoke" rules, handlers of the opportunity.provoke point in this order; a handler of default priority runs after them */
+export declare const OPPORTUNITY_ORDER: Readonly<{
+    readonly disengaged: 300;
+    readonly flags: 200;
+    readonly hooks: 100;
+}>;
 /** The hostiles that could take an opportunity attack at the mover now: in its combat, a reaction left, seeing it, a melee attack */
 export declare function possibleReactors(mover: TokenDocument.Implementation): {
     token: TokenDocument.Implementation;

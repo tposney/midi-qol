@@ -25,6 +25,11 @@ export interface EventContext {
      */
     mine?: boolean;
     /**
+     * A quiet use (lib/useCause.ts) and the event is its user's: of the user's rules, only those belonging to this item
+     * (its uuid) answer. Other creatures' rules about it are not the user's and answer as ever
+     */
+    quiet?: string;
+    /**
      * Which offers run (a reaction event, lib/entries/responseEvents.ts): "automatic" the always and toggle entries
      * (the asks go in the reaction prompt), "asks" the plain asks (no reaction prompt was shown) and the near holders'
      * asks and reactions, "near" only those (the creature's own were in its reaction prompt). "casting": only the
@@ -198,6 +203,9 @@ export declare function entryHomesChanged(): void;
 export declare function objectsAnswering(eventId: string, under?: {
     uuid?: string | null;
 }): foundry.abstract.Document.Any[];
+export declare function registerResponderKeys(id: string, reader: (item: Item.Implementation) => readonly string[]): void;
+/** The uuids on the registry under a key (the live set: delete a uuid found not to answer) */
+export declare function keyResponders(key: string): Set<string> | undefined;
 /** A link as MidiQOL.entries.listening reports it: the document that answers, by uuid */
 export interface EntryLink {
     id: string;

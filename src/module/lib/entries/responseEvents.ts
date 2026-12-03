@@ -1,3 +1,4 @@
+import { reactionTrigger } from "../../steps/reactionTriggers.js";
 import { itemOfEffect } from "./rules.js";
 import { register } from "../../api/services.js";
 import { Workflow } from "../../Workflow.js";
@@ -18,12 +19,8 @@ import { takeACChange, targetContext } from "./useEvents.js";
  */
 
 /** The event each reaction trigger is (critical and fumble: event data on hit and missed); on the query as `event` */
-const EVENT_OF_TRIGGER: Record<string, string> = {
-  reactionattacked: "attacked", reaction: "hit", reactionhit: "hit", reactioncritical: "hit", reactionmissed: "missed", reactionfumble: "missed",
-  reactionsave: "saveRequested", reactionsavefail: "saveFailed", reactionsavesuccess: "saveSucceeded", reactiondamage: "damaging", reactionheal: "healing"
-};
 
-export function eventOfTrigger(triggerType: string): string | undefined { return EVENT_OF_TRIGGER[triggerType]; }
+export function eventOfTrigger(triggerType: string): string | undefined { return reactionTrigger(triggerType)?.event; }
 
 interface Pending { event: Record<string, unknown>, presented: boolean }
 /** The events being raised at a reaction site, by use and `<target uuid>|<event>`: their event, whether the prompt showed their offers */
@@ -111,7 +108,7 @@ function entryStandingKey(found: { document: unknown, entry: { id: string } }): 
 
 /** The reactions service's offers from the creature's entries at the trigger's event */
 async function entryResponseOffers(query: ResponseQuery): Promise<ResponseCandidate[]> {
-  const eventId = query.eventId ?? EVENT_OF_TRIGGER[query.triggerType];
+  const eventId = query.eventId ?? eventOfTrigger(query.triggerType);
   const workflow = query.workflow;
   if (!eventId || !(workflow instanceof Workflow) || !query.target) return [];
   const record = pending.get(workflow)?.get(pendingKey(query.target, eventId));

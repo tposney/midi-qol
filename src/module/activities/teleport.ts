@@ -176,8 +176,9 @@ export async function planTeleport(activity: TeleportingActivity, { message, wor
 
   const config: TeleportConfig = { maxDistance, tokens: movers.map(m => m.token), movers: activity.midiTeleport?.movers ?? "default" };
   if (Hooks.call("dnd5e.preTeleport", activity, config) === false) return;
-  if (await callActivityHooks(activity, "midi-qol.preTeleport", workflow, config) === false) return;
-  if (workflow && await callTeleportMacros(activity, workflow, "preTeleport", { teleport: config })) return;
+  // With a use the hook is a handler of the point use.preTeleport, before the pass's macros
+  const preTeleportHook = async () => await callActivityHooks(activity, "midi-qol.preTeleport", workflow, config) !== false;
+  if (workflow ? await callTeleportMacros(activity, workflow, "preTeleport", { teleport: config }, preTeleportHook) : !await preTeleportHook()) return;
   const kept = movers.filter(m => config.tokens.includes(m.token));
 
   const option = workflow?.workflowOptions?.teleport as TeleportOption | undefined;
@@ -203,8 +204,9 @@ export async function planTeleport(activity: TeleportingActivity, { message, wor
   Hooks.callAll("dnd5e.postTeleport", activity, results);
   if (workflow) workflow.teleportResults = results;
   if (message && results.some(r => r.moved)) await recordTeleported(activity, message, workflow);
-  await callActivityHooks(activity, "midi-qol.postTeleport", workflow, results);
-  if (workflow) await callTeleportMacros(activity, workflow, "postTeleport", { teleport: { ...config, results } });
+  const postTeleportHook = async () => { await callActivityHooks(activity, "midi-qol.postTeleport", workflow, results); return true; };
+  if (workflow) await callTeleportMacros(activity, workflow, "postTeleport", { teleport: { ...config, results } }, postTeleportHook);
+  else await postTeleportHook();
   return results;
 }
 
@@ -224,13 +226,15 @@ export function teleportWorkflowTargets(activity: TeleportingActivity, workflow:
   return descriptors.map(d => tokenOf(tokenFor(d.token))).filter((t): t is Token.Implementation => !!t);
 }
 
-/** A teleport pass's point (its on-use macros among its handlers); true when cancelled (a macro returned false). */
-export async function callTeleportMacros(activity: TeleportingActivity, workflow: Workflow, pass: "preTeleport" | "postTeleport", options: Record<string, unknown>): Promise<boolean> {
+/**
+ * A teleport pass's point (its hook, then its on-use macros, among its handlers); true when cancelled (the hook said no,
+ * or a macro returned false). `hook` answers false to say no.
+ */
+export async function callTeleportMacros(activity: TeleportingActivity, workflow: Workflow, pass: "preTeleport" | "postTeleport", options: Record<string, unknown>, hook?: () => Promise<boolean>): Promise<boolean> {
   return !await runUsePass(workflow, pass, async point => {
-    if (!configSettings.allowUseMacro || workflow.workflowOptions?.noOnUseMacro === true) return;
-    const results = await workflow.callMacros(workflow.item, workflow.onUseMacros?.getMacros(pass), "OnUse", pass, options);
+    const results = await workflow.callPassMacros(pass, { data: options, ammunition: false });
     if (results.some(r => r === false)) point.cancel();
-  }, options);
+  }, options, hook ? async point => { if (!await hook()) point.cancel(); } : undefined);
 }
 
 /** Swap: the caster and the target trade places, the target within the teleport distance (and seen, if required). */

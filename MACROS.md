@@ -142,7 +142,8 @@ Leave an option out and the midi-qol configuration panel's setting applies.
 | `fastForwardDamage` | boolean | Fast forward the damage roll |
 | `isReaction` | boolean | Record the use as a reaction (for undo) |
 | `noConcentrationCheck` | boolean | Skip concentration check |
-| `noOnUseMacro` | boolean | Skip onUse macros |
+| `quiet` | `"others"` \| `"all"` | A use automation launched: the actor's onUse macros and the user's other rules stay out of it; with `"all"` the used item's own onUse macros too (docs/FactsAndPoints) |
+| `noOnUseMacro` | boolean | Deprecated: `quiet: "all"` |
 | `noProvokeReaction` | boolean | Don't provoke reactions |
 | `noTargetOnUseMacro` | boolean | Skip target onUse macros |
 | `targetConfirmation` | string | `"always"` to always confirm targets, `"none"`/`"never"` to skip confirmation; anything else follows the settings |

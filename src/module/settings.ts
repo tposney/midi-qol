@@ -12,6 +12,7 @@ import { ModuleReviewDialog } from "./apps/ModuleReviewDialog.js";
 import { TroubleShooter } from "./apps/TroubleShooter.js";
 import { Workflow } from "./Workflow.js";
 import type { SelectOptions } from "../globals.js";
+import { deprecation } from "./lib/compatLine.js";
 
 const { ApplicationV2 } = foundry.applications.api;
 
@@ -79,6 +80,7 @@ export class ConfigSettings {
   midiWoundedCondition: string = "none";
   midiDeadCondition: string = "none";
   midiUnconsciousCondition: string = "none";
+  /** Retired in 14.20.0: onUse macros and the points they run at are always on. Kept, true, for modules that read it */
   allowUseMacro: boolean = true;
   allowActorUseMacro: boolean = true;
   attackPerTarget: boolean = false;
@@ -194,6 +196,8 @@ export class ConfigSettings {
   recordAOO = "none";
   removeButtons: string = "all";
   removeConcentration: boolean = true;
+  /** Seconds a use waits for a target's client to run its target point handlers (no UI) */
+  targetOwnerTimeout: number = 5;
   removeConcentrationEffects: string = "effects";
   playerRequireAmmunition: boolean = false;
   gmRequireAmmunition: boolean = false;
@@ -608,6 +612,7 @@ export let fetchParams = () => {
   if (!configSettings.doReactions) configSettings.doReactions = "none";
   if (!configSettings.gmDoReactions) configSettings.gmDoReactions = "none";
   if (configSettings.reactionTimeout === undefined) configSettings.reactionTimeout = 0;
+  if (typeof configSettings.targetOwnerTimeout !== "number") configSettings.targetOwnerTimeout = 5;
   if (typeof configSettings.rangeTarget !== "string") configSettings.rangeTarget = "none";
   if (configSettings.showReactionAttackRoll === undefined) configSettings.showReactionAttackRoll = "all";
   //@ts-expect-error type mismatch - this is for legacy true setting
@@ -671,10 +676,11 @@ export let fetchParams = () => {
   if (configSettings.rollAlternate === true) configSettings.rollAlternate = "formula";
   if (["adv", "formulaadv"].includes(configSettings.rollAlternate) && !warnedRollAlternate) {
     warnedRollAlternate = true;
-    foundry.utils.logCompatibilityWarning("midi-qol | Move roll formula to tooltip: the Advantage Attribution options are deprecated. The sources of advantage/disadvantage are shown by the info icon on the roll's label.",
-      { since: "midi-qol 14.6.5", until: "midi-qol 14.8" });
+    deprecation("midi-qol | Move roll formula to tooltip: the Advantage Attribution options are deprecated. The sources of advantage/disadvantage are shown by the info icon on the roll's label.",
+      { since: "14.6.5", until: "14.8.0" });
   }
-  if (configSettings.allowActorUseMacro === undefined) configSettings.allowActorUseMacro = configSettings.allowUseMacro;
+  if (configSettings.allowActorUseMacro === undefined) configSettings.allowActorUseMacro = true;
+  configSettings.allowUseMacro = true;
 
   if (configSettings.addWounded === undefined) configSettings.addWounded = 0;
   if (configSettings.addWounded > 0 && configSettings.addWoundedStyle === undefined)
@@ -812,7 +818,7 @@ export let fetchParams = () => {
   Object.defineProperty(configSettings, "useDamageDetail", {
     configurable: true, enumerable: false,
     get() {
-      foundry.utils.logCompatibilityWarning("MidiQOL.configSettings().useDamageDetail is deprecated: midi always applies the damage detail.", { since: "midi-qol 14.6.5", until: "midi-qol 14.8" });
+      deprecation("midi-qol | MidiQOL.configSettings().useDamageDetail is deprecated: midi always applies the damage detail.", { since: "14.6.5", until: "14.8.0" });
       return true;
     }
   });
@@ -1161,6 +1167,7 @@ export const onUseMacroOptions = keysToExtendedOptionsObj("onUseMacroOptions", [
   "preActiveEffects",
   "postActiveEffects",
   "isTargeted",
+  "preAttack",
   "isPreAttacked",
   "isAttacked",
   "isHit",

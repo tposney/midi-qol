@@ -12,5 +12,7 @@ export declare function registerMidiQuery(name: string, handler: MidiQueryHandle
  * `CONFIG.debug.midiQueriesViaServer` sends a query to oneself through the server too (tests).
  */
 export declare function queryUser(user: User.Implementation | null | undefined, name: string, ...args: unknown[]): Promise<any>;
+/** As queryUser, giving up after `timeout` milliseconds (Foundry's query timeout: it then rejects) */
+export declare function queryUserWithin(user: User.Implementation | null | undefined, name: string, timeout: number | undefined, ...args: unknown[]): Promise<any>;
 /** Each of `users`, not awaited: a broadcast (the player waits' messages); a failure is logged */
 export declare function queryEach(users: Iterable<User.Implementation>, name: string, ...args: unknown[]): void;

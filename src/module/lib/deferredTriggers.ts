@@ -7,6 +7,7 @@ import { tokenFor } from "./tokenResolver.js";
 import { checkActivityRange } from "../utils.js";
 import { getDistance } from "../services/distance/service.js";
 import { defineService } from "../api/services.js";
+import { atUsePass } from "../steps/usePoints.js";
 
 /*
  * What releases a readied use. A readied use may name its trigger: `{ on, who?, within? }`. Each event is raised once
@@ -252,7 +253,7 @@ export function registerDeferredTriggers() {
       if (token) await raise({ on, subject: token, reason: i18n(key).replace("{name}", tokenName(token)) });
     }, { detached: true });
   }
-  Hooks.on("midi-qol.RollComplete" as never, ((workflow: Workflow) => {
+  atUsePass("rollComplete", "midi-qol.deferredTriggers", ((workflow: Workflow) => {
     const subject = tokenFor(workflow.token ?? workflow.actor);
     const activity = workflow.activity;
     if (!subject || !activity) return;

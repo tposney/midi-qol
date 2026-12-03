@@ -1,4 +1,5 @@
 import { Registry } from "../api/registry.js";
+import { RELEASES, deprecation } from "./compatLine.js";
 
 /**
  * Other modules' data in `workflowOptions`, made to survive serialisation (sockets, chat-card flags) through a
@@ -69,7 +70,7 @@ export const MIDI_OPTION_KEYS = new Set([
   "forceCompletion", "forceTemplateTargeting", "formulaDSN", "fumble", "grantsActor", "grantsToken", "ignoreUserTargets",
   "inboxMode", "includeTargets", "isConcentrationCheck", "isCritical", "isDummy", "isFumble", "isMagicSave", "isOverTime", "isReaction",
   "isTriggered", "item", "itemCardUuid", "itemUuid", "noConcentrationCheck", "noOnUseMacro", "noProvokeReaction", "areaTargets",
-  "noTargetOnUseMacro", "noUseWarning", "notAction", "notBonusAction", "notReaction", "onlyOnUseItemMacros", "other",
+  "noTargetOnUseMacro", "noUseWarning", "notAction", "notBonusAction", "notReaction", "onlyOnUseItemMacros", "other", "quiet",
   "overTimeEffectUuid", "parts", "powerLevel", "preSelectedTargetUuids", "presentation", "preview", "proceedChecks", "recomputeAdvantage",
   "requestClaim", "rollAs", "rollAttackPerTarget", "rollOptions", "rollToggle", "rollType", "saveActivityUuid", "saveDC",
   "saveItem", "saveItemUuid", "simulate", "sourceActorUuid", "spellLevel", "steps", "target", "targetConfirmation",
@@ -102,10 +103,10 @@ export function cardWorkflowOptions<T>(options: T): T {
     }
     if (warned.has(key)) continue;
     warned.add(key);
-    foundry.utils.logCompatibilityWarning(`midi-qol | workflowOptions.${key} is kept on the use's chat card for a workflow rebuilt from it, `
+    deprecation(`midi-qol | workflowOptions.${key} is kept on the use's chat card for a workflow rebuilt from it, `
       + `but nothing registered it. A module keeping data there should put it under its own namespace and declare it with `
       + `MidiQOL.registerWorkflowOptionsSchema("<namespace>", schema); options nobody registered will stop being stored.`,
-      { since: "15.0.0", once: true });
+      { since: RELEASES.first, until: RELEASES.usedHooks, once: true });
   }
   return (out ?? encoded) as T;
 }

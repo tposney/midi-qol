@@ -3,6 +3,8 @@ export interface SettingRowLayout {
     part?: string;
     /** One of midi's own game settings (not a key of the stored config): drawn from its registration, saved as that setting */
     setting?: string;
+    /** A button opening a window that holds settings of its own (apps/ConfigPanel.ts SETTINGS_OPENERS) */
+    open?: string;
     shownWhen?: string;
     when?: string;
     unless?: string;

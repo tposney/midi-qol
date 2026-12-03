@@ -8,7 +8,7 @@ export interface ResponseQuery {
     actor: Actor.Implementation;
     /** midi's trigger type (reaction, reactionattacked, reactiondamage...). */
     triggerType: string;
-    /** The reaction condition's `reaction` value: isHit, isMissed, isAttacked, isDamaged, isSaveFail... */
+    /** The reaction condition's `reaction` value: isHit, isMissed, isAttacked, isDamaged, isSaveFailure... */
     trigger: string;
     triggeringRoll?: Roll | null;
     /** The reacting creature has used its reaction this round. */

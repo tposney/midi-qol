@@ -161,7 +161,7 @@ declare module "fvtt-types/configuration" {
       "dnd5e.rollAttack": (rolls: Roll[], data: { subject: Activity | null, ammoUpdate: { id: string, destroy: boolean; quantity: number } | null }) => void;
       "dnd5e.rollConcentration": (rolls: Roll[], data: { subject?: Actor.Implementation }) => void;
       "dnd5e.rollDamage": (rolls: Roll[], data?: { subject?: Activity }) => void;
-      "dnd5e.rollDeathSave": (rolls: Roll[], data: { chatString: string; updates: Actor.UpdateData; subject: Actor.Implementation }) => boolean | void;
+      "dnd5e.rollDeathSave": (rolls: Roll[], data: { chatString?: string; outcome?: "death" | "stable" | "revive" | null; updates: Actor.UpdateData; subject: Actor.Implementation }) => boolean | void;
       "midi-qol.ConfigSettingsChanged": () => void;
       "midi-qol.RollComplete": (workflow: Workflow) => Promise<void>;
       "midi-qol.postCleanup": (workflow: Workflow) => Promise<void | boolean>;
@@ -995,7 +995,7 @@ declare global {
     actionQueue: foundry.utils.Semaphore;
     /** dnd5e's activity type entries (CONFIG.DND5E.activityTypes), whose classes carry midi's members */
     activityTypes: Record<string, { documentClass?: unknown }> & {
-      /** Deprecated (15.0.0, until 15.1.0): a pass-through; midi's behaviour is on dnd5e's own classes */
+      /** Deprecated (14.20.0, until 14.22.0): a pass-through; midi's behaviour is on dnd5e's own classes */
       MidiActivityMixin: <T>(Base: T) => T;
     };
     MQdefaultDamageType: string;

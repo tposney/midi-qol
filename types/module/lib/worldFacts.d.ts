@@ -1,3 +1,5 @@
+import { type UseInPlainTerms } from "./useCause.js";
+import type { Workflow } from "../Workflow.js";
 interface About {
     actorUuid: string;
     userId: string;
@@ -40,6 +42,52 @@ export interface ActivityUsed extends About {
 export interface SpellCast extends ActivityUsed {
     level: number;
 }
+export interface UseFact extends About, UseInPlainTerms {
+    actorUuid: string;
+    /** The use's chat card: MidiQOL.Workflow.getWorkflow(messageUuid) gives the use on the client that ran it */
+    messageUuid?: string;
+    /** Token uuids */
+    targets: string[];
+    hitTargets: string[];
+    failedSaves: string[];
+}
+export type UseCompleted = UseFact;
+export interface UseEnded extends UseFact {
+    aborted: boolean;
+}
+export interface UseAttackRolled extends UseFact {
+    attack: {
+        total: number;
+        critical: boolean;
+        fumble: boolean;
+    };
+}
+export interface UseDamageRolled extends UseFact {
+    damage: {
+        total: number;
+    };
+}
+export interface ConcentrationChanged extends About {
+    effectUuid: string;
+    /** What is concentrated on: the effect's origin (an activity or an item) */
+    originUuid?: string;
+}
+export interface ConcentrationRolled extends About {
+    dc: number;
+    total: number;
+    success: boolean;
+}
+export interface DeathSaveRolled extends About {
+    total: number;
+    success: boolean;
+    critical: boolean;
+    fumble: boolean;
+    /** As they stand after this save (a save that ends them leaves 0) */
+    successes: number;
+    failures: number;
+    /** What the save decided, if anything: three failures, three successes, or a natural 20 */
+    outcome?: "death" | "stable" | "revive";
+}
 export declare const PLACES: readonly ["gm", "owner", "user", "all"];
 export declare const hpChanged: {
     raise(payload: HpChanged): void;
@@ -69,8 +117,42 @@ export declare const spellCast: {
     raise(payload: SpellCast): void;
     readonly heard: boolean;
 };
-/** Another client's fact (GMAction's socket) */
+export declare const useAttackRolled: {
+    raise(payload: UseAttackRolled): void;
+    readonly heard: boolean;
+};
+export declare const useDamageRolled: {
+    raise(payload: UseDamageRolled): void;
+    readonly heard: boolean;
+};
+export declare const useCompleted: {
+    raise(payload: UseFact): void;
+    readonly heard: boolean;
+};
+export declare const useEnded: {
+    raise(payload: UseEnded): void;
+    readonly heard: boolean;
+};
+export declare const concentrationStarted: {
+    raise(payload: ConcentrationChanged): void;
+    readonly heard: boolean;
+};
+export declare const concentrationEnded: {
+    raise(payload: ConcentrationChanged): void;
+    readonly heard: boolean;
+};
+export declare const concentrationRolled: {
+    raise(payload: ConcentrationRolled): void;
+    readonly heard: boolean;
+};
+export declare const deathSaveRolled: {
+    raise(payload: DeathSaveRolled): void;
+    readonly heard: boolean;
+};
+/** Another client's fact */
 export declare function receiveWorldFact(id: string, payload: About): void;
 export declare const DAMAGE_APPLIED_OPTION = "midiDamageApplied";
+/** A use's attack rolled, its damage rolled, the use finished, or the use over: raised by the step, after the hook of the same place */
+export declare function raiseUseFact(id: "use.attackRolled" | "use.damageRolled" | "use.completed" | "use.ended", workflow: Workflow): void;
 export declare function registerWorldFacts(): void;
 export {};

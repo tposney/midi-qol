@@ -209,7 +209,8 @@ declare module "fvtt-types/configuration" {
                 subject?: Activity;
             }) => void;
             "dnd5e.rollDeathSave": (rolls: Roll[], data: {
-                chatString: string;
+                chatString?: string;
+                outcome?: "death" | "stable" | "revive" | null;
                 updates: Actor.UpdateData;
                 subject: Actor.Implementation;
             }) => boolean | void;
@@ -1203,7 +1204,7 @@ declare global {
         activityTypes: Record<string, {
             documentClass?: unknown;
         }> & {
-            /** Deprecated (15.0.0, until 15.1.0): a pass-through; midi's behaviour is on dnd5e's own classes */
+            /** Deprecated (14.20.0, until 14.22.0): a pass-through; midi's behaviour is on dnd5e's own classes */
             MidiActivityMixin: <T>(Base: T) => T;
         };
         MQdefaultDamageType: string;

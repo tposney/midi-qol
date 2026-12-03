@@ -1,3 +1,4 @@
+import { reactionLabels } from "../../steps/reactionTriggers.js";
 import { conditionWords, parseCondition, phraseLabel, VERB_FORMS, type ConditionPhraseDef, type ConditionSlot, type ConditionWording, type PhraseOption } from "./conditionPhrases.js";
 import { conditionPhraseDefs, optionList } from "./editorServices.js";
 import { register } from "../../api/services.js";
@@ -20,8 +21,7 @@ const select = (name: string, list: string): ConditionSlot => ({ name, type: "se
 const many = (name: string, list: string): ConditionSlot => ({ name, type: "multiselect", list });
 const number = (name: string, initial: number): ConditionSlot => ({ name, type: "number", default: initial });
 
-const REACTION_TRIGGERS = ["isHit", "isMissed", "isCrit", "isFumble", "isAttacked", "preAttack", "isTargeted", "isDamaged", "isHealed",
-  "isSave", "isSaveFail", "isSaveSuccess", "isMoved", "isOpportunity", "isCast"];
+const REACTION_TRIGGERS = reactionLabels();
 const triggers = (): PhraseOption[] => REACTION_TRIGGERS.map(value => ({ value, label: game.i18n?.localize(`midi-qol.EntryEditor.Activity.Basics.Trigger.${value}`) ?? value }));
 const SIZES = ["tiny", "sm", "med", "lg", "huge", "grg"];
 const sizes = (): PhraseOption[] => {

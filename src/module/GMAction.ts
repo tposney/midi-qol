@@ -1,4 +1,3 @@
-import { receiveWorldFact } from "./lib/worldFacts.js";
 import { tokenFor, tokenOf } from "./lib/tokenResolver.js";
 import { vitalityItemName } from "../rules/vitalityItem.js";
 import { bindRollClaim, registerBonusDecisions } from "./lib/bonusDecisions.js";
@@ -32,8 +31,6 @@ export let setupSocket = () => {
   socketlibSocket = withWorkflowOptionsCodec(globalThis.socketlib.registerModule(MODULE_ID));
   // Each also a Foundry query: midi's own calls use the queries, other modules' MidiQOL.socket() calls socketlib
   const registerSocketAndQuery = (name: string, handler: MidiQueryHandler) => { socketlibSocket.register(name, handler); registerMidiQuery(name, handler); };
-  // A world fact another client raised (lib/worldFacts.ts)
-  socketlibSocket.register("worldFact", receiveWorldFact);
   registerSocketAndQuery("_gmSetFlag", _gmSetFlag);
   registerSocketAndQuery("_gmUnsetFlag", _gmUnsetFlag);
   registerSocketAndQuery("addConvenientEffect", addConvenientEffect);
@@ -65,12 +62,12 @@ export let setupSocket = () => {
   registerSocketAndQuery("completeItemUse", _completeItemUse);
   registerSocketAndQuery("completeItemUseV2", _completeItemUse);
   registerSocketAndQuery("completeActivityUse", _completeActivityUse);
+  // New with user queries: no socketlib name
+  registerMidiQuery("completeItemUseAs", _completeItemUseAs);
   registerSocketAndQuery("confirmDamageRollComplete", confirmDamageRollComplete);
   registerSocketAndQuery("confirmDamageRollCompleteHit", confirmDamageRollCompleteHit);
   registerSocketAndQuery("confirmDamageRollCompleteMiss", confirmDamageRollCompleteMiss);
   registerSocketAndQuery("cancelWorkflow", cancelWorkflow);
-  // New with user queries: no socketlib name
-  registerMidiQuery("completeItemUseAs", _completeItemUseAs);
   registerSocketAndQuery("rollWaitingUse", Workflow.rollWaitingUse);
   registerSocketAndQuery("stopUndoneWorkflow", Workflow.stopUndone);
   registerSocketAndQuery("createActor", createActor);
@@ -473,10 +470,6 @@ async function _completeActivityUse(data: {
   else return true;
 }
 
-async function _completeItemUse(data: {
-  itemData: any, actorUuid: string, config: any, dialog: any, message: any, workflowData: boolean
-}) {
-  if (!game.user) return null;
 /** An item's use sent to the user it is for (midiOptions.asUser), who chooses its activity; undefined when none was used */
 async function _completeItemUseAs(data: { itemUuid: string, config: any, dialog: any, message: any }) {
   const { itemUuid, config, dialog, message } = data;
@@ -490,6 +483,10 @@ async function _completeItemUseAs(data: { itemUuid: string, config: any, dialog:
   return config.midiOptions?.workflowData ? workflow.getSafeMacroData() : true;
 }
 
+async function _completeItemUse(data: {
+  itemData: any, actorUuid: string, config: any, dialog: any, message: any, workflowData: boolean
+}) {
+  if (!game.user) return null;
   let { itemData, actorUuid, config, dialog, message } = data;
   let actor: any = await fromUuid(actorUuid);
   if (actor?.actor) actor = actor.actor;

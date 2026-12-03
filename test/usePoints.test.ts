@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { intercept, interceptionApi } from "../src/module/api/contracts.js";
-import { addUseAdapter, declareUsePoint, runUsePass, runUsePoint, USE_ORDER, USE_PASSES, type UsePassPoint, type UsePoint } from "../src/module/steps/usePoints.js";
+import { addUseAdapter, atUsePass, declareUsePoint, runTargetPass, runUsePass, runUsePoint, TARGET_PASSES, USE_ORDER, USE_PASSES, type TargetPoint, type UsePassPoint, type UsePoint } from "../src/module/steps/usePoints.js";
 import type { Workflow } from "../src/module/Workflow.js";
 
 const workflow = {} as Workflow;
@@ -78,5 +78,41 @@ describe("the onUse passes as points", () => {
     expect(await runUsePass(workflow, "preTeleport", () => { seen.push("own again"); })).toBe(false);
     expect(seen).toEqual(["own"]);
     first(); after();
+  });
+});
+
+describe("what happens to a target, as points", () => {
+  const target = { actor: { name: "Orc" } } as unknown as TokenDocument.Implementation;
+
+  it("every target pass is declared; a handler is given the target and runs around the target's macros", async () => {
+    const listed = new Map(interceptionApi.list().map(point => [point.id, point.description]));
+    for (const [pass, description] of Object.entries(TARGET_PASSES)) expect(listed.get(`target.${pass}`)).toBe(description);
+    const seen: string[] = [];
+    const before = intercept<TargetPoint>("target.isHit", "t.before", () => { seen.push("before"); }, { priority: USE_ORDER.onUse + 1 });
+    const after = intercept<TargetPoint>("target.isHit", "t.after", context => { seen.push(`after:${context.pass}:${(context.actor as { name?: string } | null)?.name}:${context.target === target}`); });
+    expect(await runTargetPass(workflow, "isHit", target, () => { seen.push("macros"); })).toBe(true);
+    expect(seen).toEqual(["before", "macros", "after:isHit:Orc:true"]);
+    before(); after();
+  });
+});
+
+// Stage J: the hook called beside a pass's macros is a handler of the pass's point, before the macros
+describe("a pass's hook", () => {
+  it("runs before the pass's macros and after midi's own work there; a default handler after both", async () => {
+    const order: string[] = [];
+    const offs = [
+      atUsePass("preCheckHits", "t.midi", () => { order.push("midi"); }),
+      intercept<UsePassPoint>("use.preCheckHits", "t.author", () => { order.push("author"); })
+    ];
+    expect(await runUsePass(workflow, "preCheckHits", () => { order.push("macros"); }, {}, () => { order.push("hook"); })).toBe(true);
+    expect(order).toEqual(["midi", "hook", "macros", "author"]);
+    offs.forEach(off => off());
+  });
+
+  it("a hook that cancels stops the macros; without a hook the point runs as before", async () => {
+    const order: string[] = [];
+    expect(await runUsePass(workflow, "preItemRoll", () => { order.push("macros"); }, {}, point => { order.push("hook"); point.cancel(); })).toBe(false);
+    expect(await runUsePass(workflow, "preItemRoll", () => { order.push("macros"); })).toBe(true);
+    expect(order).toEqual(["hook", "macros"]);
   });
 });

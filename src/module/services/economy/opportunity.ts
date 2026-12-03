@@ -10,6 +10,9 @@ import { ENTERS_REACH, LEAVES_REACH, hasOwnEntries, raiseReachEvent } from "../.
 
 export { meleeReach };
 import { isDisengaged, isForcedAction, speedFor } from "./movement.js";
+import { intercept } from "../../api/contracts.js";
+import { runOpportunity, type OpportunityPoint } from "../../lib/creaturePoints.js";
+import { atUsePass } from "../../steps/usePoints.js";
 
 /*
  * Opportunity attacks. A creature leaving a hostile's reach by its own movement provokes. The move is refused in
@@ -22,6 +25,7 @@ import { isDisengaged, isForcedAction, speedFor } from "./movement.js";
  *    `attackedThisTurn` (the mover attacked the reactor this turn: Mobile, Fancy Footwork), true for always (Flyby:
  *    `movementAction === "fly"`);
  *  - the hook midi-qol.preOpportunityAttack (mover, reactor, data) returning false, for anything else.
+ * Each of the last three is a handler of the point opportunity.provoke (lib/creaturePoints.ts), in that order.
  */
 
 const OPPORTUNITY = "reactionopportunity";
@@ -66,10 +70,27 @@ export interface OpportunityData { movementAction: string, forced?: boolean }
 export async function provokes(mover: TokenDocument.Implementation, reactor: TokenDocument.Implementation, data: OpportunityData): Promise<boolean> {
   const actor = mover.actor, reactorActor = reactor.actor;
   if (!actor || !reactorActor || data.forced) return false;
-  if (isDisengaged(actor) && !(await evalAllConditionsAsync(reactorActor, midiFlag("ignoreDisengage"), createConditionData({ actor: reactorActor, target: mover })))) return false;
-  const conditionData = createConditionData({ actor, target: reactor, extraData: { movementAction: data.movementAction, attackedThisTurn: attackedThisTurn(actor, reactor) } });
-  if (await evalAllConditionsAsync(actor, midiFlag("noOpportunityAttacks"), conditionData)) return false;
-  return Hooks.call("midi-qol.preOpportunityAttack", mover, reactor, data) !== false;
+  return runOpportunity({ mover, reactor, movementAction: data.movementAction, attackedThisTurn: attackedThisTurn(actor, reactor) });
+}
+
+/** midi's "doesn't provoke" rules, handlers of the opportunity.provoke point in this order; a handler of default priority runs after them */
+export const OPPORTUNITY_ORDER = Object.freeze({ disengaged: 300, flags: 200, hooks: 100 });
+
+async function disengagedRule(context: OpportunityPoint) {
+  const actor = context.mover.actor, reactorActor = context.reactor.actor;
+  if (!actor || !reactorActor || !isDisengaged(actor)) return;
+  if (!(await evalAllConditionsAsync(reactorActor, midiFlag("ignoreDisengage"), createConditionData({ actor: reactorActor, target: context.mover })))) context.cancel();
+}
+
+async function noOpportunityAttacksRule(context: OpportunityPoint) {
+  const actor = context.mover.actor;
+  if (!actor) return;
+  const conditionData = createConditionData({ actor, target: context.reactor, extraData: { movementAction: context.movementAction, attackedThisTurn: context.attackedThisTurn } });
+  if (await evalAllConditionsAsync(actor, midiFlag("noOpportunityAttacks"), conditionData)) context.cancel();
+}
+
+function hookRule(context: OpportunityPoint) {
+  if (Hooks.call("midi-qol.preOpportunityAttack", context.mover, context.reactor, { movementAction: context.movementAction }) === false) context.cancel();
 }
 
 /** The hostiles that could take an opportunity attack at the mover now: in its combat, a reaction left, seeing it, a melee attack */
@@ -241,8 +262,11 @@ export const opportunityAttacks: ResponseContributor = {
 };
 
 export function setupOpportunityAttacks() {
+  intercept<OpportunityPoint>("opportunity.provoke", "midi-qol.disengaged", disengagedRule, { priority: OPPORTUNITY_ORDER.disengaged });
+  intercept<OpportunityPoint>("opportunity.provoke", "midi-qol.noOpportunityAttacks", noOpportunityAttacksRule, { priority: OPPORTUNITY_ORDER.flags });
+  intercept<OpportunityPoint>("opportunity.provoke", "midi-qol.hooks", hookRule, { priority: OPPORTUNITY_ORDER.hooks });
   Hooks.on("preMoveToken", (token, move, options) => onPreMove(token, move as unknown as PlannedMove, options as unknown as MidiMoveOptions));
-  Hooks.on("midi-qol.AttackRollComplete", async (workflow) => {
+  atUsePass("attackRollComplete", "midi-qol.opportunity", async workflow => {
     const key = turnKey();
     if (key !== attackedTurn) { attacked.clear(); attackedTurn = key; }
     const uuid = workflow.actor?.uuid;

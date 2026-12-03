@@ -4,6 +4,9 @@ import { factsApi, interceptionApi } from "./module/api/contracts.js";
 import { USE_ORDER } from "./module/steps/usePoints.js";
 import { PLACES, registerWorldFacts } from "./module/lib/worldFacts.js";
 import { registerFactExpiry } from "./module/lib/factExpiry.js";
+import { registerCreatureRules } from "./module/lib/creatureRules.js";
+import { announcedTargetHandlers, registerTargetPlaces } from "./module/lib/targetPlaces.js";
+import { registerNamedReactions } from "./module/services/responses/provider.js";
 import { registerRagingRule } from "./rules/raging.js";
 import { registerVitalityItemRule } from "./rules/vitalityItem.js";
 import { defineUseFlowService } from "./module/services/useFlow/service.js";
@@ -80,9 +83,9 @@ import { turnEventsApi } from "./module/lib/turnEvents.js";
 import { defineRevealPolicyService, reveals } from "./module/services/revealPolicy/service.js";
 import { defineTokenNamesService } from "./module/services/tokenNames/service.js";
 import { settingsApi } from "./module/lib/settingsRegistry.js";
+import { applyOverviewLevels, overviewFeatures, overviewProfiles } from "./module/lib/settingsOverview.js";
 import { useTrace, saveUseTrace } from "./module/lib/useTrace.js";
 import { why } from "./module/lib/why.js";
-import { applyOverviewLevels, overviewFeatures, overviewProfiles } from "./module/lib/settingsOverview.js";
 import { preview } from "./module/lib/preview.js";
 import { entriesApi, registeredEvents, registerMidiEntryActions, watchEntryHomes } from "./module/lib/entries/engine.js";
 import { registerTriggers } from "./module/lib/entries/triggerTypes.js";
@@ -97,8 +100,8 @@ import { registerSlotActions } from "./module/lib/entries/slotActions.js";
 import { registerCastReactions } from "./module/lib/entries/castReactions.js";
 import { registerAreaMoveActions } from "./module/lib/entries/areaMove.js";
 import { registerTriggerEntries } from "./module/lib/entries/triggerEntries.js";
-import { registerServiceEvents } from "./module/lib/entries/serviceEvents.js";
 import { registerAreaEvents } from "./module/lib/entries/areaEvents.js";
+import { registerServiceEvents } from "./module/lib/entries/serviceEvents.js";
 import { registerRedirection } from "./module/lib/entries/redirection.js";
 import { rulesApi } from "./module/lib/entries/rules.js";
 import { registerMidiVocabulary } from "./module/lib/entries/midiVocabulary.js";
@@ -330,7 +333,7 @@ export const midiLoadApi = {
    * (lib/worldFacts.ts) are raised on every client: `on` (one of `places`) says which runs the handler */
   facts: { ...factsApi, places: PLACES },
   /** Step in at a named point before something happens: its context says what may change (api/contracts.ts) */
-  interception: { ...interceptionApi, useOrder: USE_ORDER },
+  interception: { ...interceptionApi, useOrder: USE_ORDER, /** By user: the target points their client answers as the target's owner (lib/targetPlaces.ts) */ ownerHandlers: announcedTargetHandlers },
   /** Where midi's own reactions to a use sit, in order as they are reached (api/trace.ts) */
   trace: traceApi,
   coverFor,
@@ -485,11 +488,11 @@ export const midiLoadApi = {
   MidiRegionActivityBehaviorType,
   MidiRegionLightBehaviorType,
   modifyDamageBy,
-  moveToken,
-  moveTokenAwayFromPoint,
   /** Figures worked out from a damage entry or a use's rolls: amounts, healingAdjusted, healingAdjustedRolls, byCategory, sumRolls */
   damageTotals,
   sumRolls,
+  moveToken,
+  moveTokenAwayFromPoint,
   forcedMovement,
   MQfromActorUuid: fromActorUuid,
   MQfromUuid: fromUuidSync,
@@ -627,7 +630,7 @@ function setupActivities() {
   // midi's activity mixin, kept as a deprecated pass-through
   Object.defineProperty(globalThis.MidiQOL.activityTypes, "MidiActivityMixin", { configurable: true, enumerable: false, get: () => {
     deprecation("midi-qol | MidiQOL.activityTypes.MidiActivityMixin is deprecated: midi's behaviour is on dnd5e's own activity classes; for a type of your own use MidiQOL.registerActivityPolicy",
-      { since: "15.0.0", until: "15.1.0", once: true });
+      { since: RELEASES.first, until: RELEASES.renames, once: true });
     return <T>(Base: T) => Base;
   } });
   installCardActions(GameSystemConfig.activityTypes);
@@ -704,6 +707,9 @@ Hooks.once('init', async function () {
   registerUseEvents();
   registerWorldFacts();
   registerFactExpiry();
+  registerCreatureRules();
+  registerTargetPlaces();
+  registerNamedReactions();
   registerBearerEvents();
   registerMovementEvents();
   registerEconomyActions();
@@ -711,9 +717,9 @@ Hooks.once('init', async function () {
   registerCastReactions();
   registerAreaMoveActions();
   registerTriggerEntries();
+  registerAreaEvents();
   registerActivityActions();
   registerActionFeatures();
-  registerAreaEvents();
   registerServiceEvents();
   registerRedirection();
   watchOverlayAuthoring();
@@ -1256,7 +1262,8 @@ Hooks.once('ready', function () {
     "preActiveEffects": "Before Active Effects",
     "postActiveEffects": "After Active Effects ",
     "isTargeted": "Target is targeted but before item is rolled",
-    "isPreAttacked": "Target is about to be attacked, before reactions",
+    "preAttack": "Target is about to be attacked, before reactions",
+    "isPreAttacked": "Target is about to be attacked, before reactions (old name: use preAttack)",
     "isAttacked": "Target is attacked",
     "isHit": "Target is hit",
     "preTargetSave": "Target is about to roll a saving throw",
@@ -1417,6 +1424,7 @@ import { defineFlankingService } from "./module/services/flanking/service.js";
 import { applyCalculatedDamage, registerDamageApplication } from "./module/damage/application.js";
 import { bonusPromptService, defineBonusPromptService } from "./module/services/rollBonuses/prompt.js";
 import { BonusPromptApp } from "./module/services/rollBonuses/promptApp.js";
+import { RELEASES } from "./module/lib/compatLine.js";
 
 /** Phase 2's members (setup: they need CONFIG, settings, i18n or game state); their type is part of MidiQOL's (globals.ts) */
 function midiSetupApi(humanoid: string[], InvisibleDisadvantageVisionModes: string[]) {
@@ -1430,7 +1438,7 @@ function midiSetupApi(humanoid: string[], InvisibleDisadvantageVisionModes: stri
     /** How targets' saves are asked: the provider midi's settings pick for a request, the service call, midi's own providers */
     saveRequests: { providerFor: settingsProviderFor, request: requestSaves, midiProvider: (id: string) => midiSaveProviders[id], providers: MIDI_SAVE_PROVIDERS, PendingSaves },
     debouncedUpdate: (document: ChatMessage.Implementation, updates: ChatMessage.UpdateData) => {
-      if (!deprecation("midi-qol | MidiQOL.debouncedUpdate is deprecated and will be removed in 14.8.0: use ChatMessage#update.", { since: "14.6.9", until: "14.8.0", once: true }))
+      if (!deprecation("midi-qol | MidiQOL.debouncedUpdate is deprecated: use ChatMessage#update.", { since: "14.6.9", until: "14.8.0", once: true }))
         throw removedError("MidiQOL.debouncedUpdate", "14.8.0", "use ChatMessage#update");
       return throttledUpdate(document, updates);
     },
@@ -1633,13 +1641,13 @@ function applyPendingLocalizations() {
 function setupMidiFlags() {
   const booleanFormula = (flag: string) => midiFlags.push({ name: flag, type: daeBooleanFormulaField });
   const untyped = (flag: string) => midiFlags.push({ name: flag });
+  // A roll formula: DAE (14.6.11) applies its changes as it does a system formula field's, so Add joins formulas
+  const formula = (flag: string) => midiFlags.push({ name: flag, type: globalThis.dnd5e.dataModels.fields.FormulaField });
 
   booleanFormula(`flags.${MODULE_ID}.advantage.all`);
   daeFieldBrowserFields.push(`flags.${MODULE_ID}.advantage.all`);
   booleanFormula(`flags.${MODULE_ID}.disadvantage.all`);
   daeFieldBrowserFields.push(`flags.${MODULE_ID}.disadvantage.all`);
-  // A roll formula: DAE (14.6.11) applies its changes as it does a system formula field's, so Add joins formulas
-  const formula = (flag: string) => midiFlags.push({ name: flag, type: globalThis.dnd5e.dataModels.fields.FormulaField });
   // Global flags not generated by per-key loops
   booleanFormula(`flags.${MODULE_ID}.fail.all`);
   daeFieldBrowserFields.push(`flags.${MODULE_ID}.fail.all`);
@@ -2233,7 +2241,7 @@ const MQMacros = [
   {
     name: "MidiQOL.showTroubleShooter",
     checkVersion: true,
-    version: "15.0.0",
+    version: "14.20.0",
     permission: { default: 1 },
     commandText: `
     new MidiQOL.apps.TroubleShooter().render(true)`
@@ -2241,7 +2249,7 @@ const MQMacros = [
   {
     name: "MidiQOL.exportTroubleShooterData",
     checkVersion: true,
-    version: "15.0.0",
+    version: "14.20.0",
     permission: { default: 1 },
     commandText: `MidiQOL.apps.TroubleShooter.exportTroubleShooterData()`
   },

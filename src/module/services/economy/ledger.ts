@@ -1,6 +1,6 @@
 import { MODULE_ID, getStaticID, i18n } from "../../../midi-qol.js";
 import { configSettings } from "../../settings.js";
-import { deprecation } from "../../lib/compatLine.js";
+import { deprecation, RELEASES } from "../../lib/compatLine.js";
 import { asyncHooksCall, asyncHooksCallAll, createEffectWithId, deleteEffectIfPresent, getBonusActionEffect, getReactionEffect, isBeingDeleted, queueActorEffects } from "../../utils.js";
 
 /*
@@ -320,7 +320,7 @@ const FACADES: Record<BudgetKindId, { label: string, facade: string }> = {
 /** A window written directly (a macro or module creating the marker, or changing its count) */
 function warnDirectWrite(kind: BudgetKindId, verb: string) {
   deprecation(`midi-qol | midi's ${FACADES[kind].label} marker was ${verb} directly: use ${FACADES[kind].facade}, which counts it on the economy ledger and queues the change with the actor's other effect changes`,
-    { since: "15.0.0", once: true });
+    { since: RELEASES.first, until: RELEASES.usedHooks, once: true });
 }
 
 function economyChanged(effect: ActiveEffect.Implementation, change: "created" | "updated" | "deleted") {

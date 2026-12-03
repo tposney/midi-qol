@@ -1,3 +1,4 @@
+import { announcedTargetHandlers } from "./module/lib/targetPlaces.js";
 import { diceControlHTML, wireDicePickers } from "./module/lib/dicePicker.js";
 import { diceChoices, pickDice, rerollChosen, rerollDice, suggestLowChoices } from "./module/services/diceReroll/service.js";
 import { isEphemeralToken, tokenFor, tokenOf } from "./module/lib/tokenResolver.js";
@@ -11,6 +12,7 @@ import { mountEntries } from "./module/apps/entriesForm.js";
 import { refreshTokenVisuals, tokenVisuals } from "./module/services/tokenVisuals/service.js";
 import { activityTypeSteps, activityTypeStepsMarkdown } from "./module/activities/activityTypeSteps.js";
 import { reveals } from "./module/services/revealPolicy/service.js";
+import { applyOverviewLevels, overviewFeatures, overviewProfiles } from "./module/lib/settingsOverview.js";
 import { useTrace, saveUseTrace } from "./module/lib/useTrace.js";
 import { why } from "./module/lib/why.js";
 import { preview } from "./module/lib/preview.js";
@@ -39,10 +41,10 @@ import { MidiDependentsRegistry } from './module/lib/MidiDependentsRegistry.js';
 import { drawnMagicSight } from './module/magicSight.js';
 import { SaferSocket } from './module/GMAction.js';
 import { TrapWorkflow, DamageOnlyWorkflow, Workflow, DummyWorkflow, UserWorkflow } from './module/Workflow.js';
-import { addConcentrationDependent, addRollTo, addRollToAsync, applyTokenDamage, applyTokenDamageMany, canSee, canSense, canSenseModes, checkDistance, checkIncapacitated, checkNearby, chooseEffect, completeItemUse, computeCoverBonus, getCoverBonus, tokenAtPosition, createConditionData, displayDSNForRoll, doConcentrationCheck, doOverTimeEffect, evalAllConditions, evalCondition, findNearby, findNearbyCount, getCachedDocument, getChanges, getConcentrationEffect, getTokenDocument, getOrCreateTokenForActor, getOrCreateTokenForActorAsSet, getTokenPlayerName, getTokenPlayerNameForUser, hasCondition, hasUsedBonusAction, hasUsedReaction, isValidTarget, midiRenderAttackRoll, midiRenderBonusDamageRoll, midiRenderDamageRoll, midiRenderOtherDamageRoll, midiRenderRoll, fromActorUuid, playerFor, playerForActor, raceOrType, reactionDialog, removeHiddenCondition, removeInvisibleCondition, removeReactionUsed, setActionUsed, setBonusActionUsed, setReactionUsed, hasUsedAction, tokenForActor, typeOrRace, validRollAbility, actorFromUuid, removeActionUsed, removeBonusActionUsed, getCheckRollModeFor, getSaveRollModeFor, completeActivityUse, checkActivityRange, unseenTargets, totalCoverTargets, modifyDamageBy, convertDuration, splitOvertimeSpec, isRangeCheckable, activityRanges, getItemFromEffectOrigin, addDependent, createDamageDetail, activityHasEmanationNoTemplate, getVitalityItem, getVitalityValue, getVitalityMax, hasVitalitySystem, resolveItemMacro, resolveActivityMacro, ReactionDialog, sizeNumeric, restoreWorkflowTokenSets, toggleStatus, queueActorEffects } from "./module/utils.js";
+import { addConcentrationDependent, sumRolls, addRollTo, addRollToAsync, applyTokenDamage, applyTokenDamageMany, canSee, canSense, canSenseModes, checkDistance, checkIncapacitated, checkNearby, chooseEffect, completeItemUse, computeCoverBonus, getCoverBonus, tokenAtPosition, createConditionData, displayDSNForRoll, doConcentrationCheck, doOverTimeEffect, evalAllConditions, evalCondition, findNearby, findNearbyCount, getCachedDocument, getChanges, getConcentrationEffect, getTokenDocument, getOrCreateTokenForActor, getOrCreateTokenForActorAsSet, getTokenPlayerName, getTokenPlayerNameForUser, hasCondition, hasUsedBonusAction, hasUsedReaction, isValidTarget, midiRenderAttackRoll, midiRenderBonusDamageRoll, midiRenderDamageRoll, midiRenderOtherDamageRoll, midiRenderRoll, fromActorUuid, playerFor, playerForActor, raceOrType, reactionDialog, removeHiddenCondition, removeInvisibleCondition, removeReactionUsed, setActionUsed, setBonusActionUsed, setReactionUsed, hasUsedAction, tokenForActor, typeOrRace, validRollAbility, actorFromUuid, removeActionUsed, removeBonusActionUsed, getCheckRollModeFor, getSaveRollModeFor, completeActivityUse, checkActivityRange, unseenTargets, totalCoverTargets, modifyDamageBy, convertDuration, splitOvertimeSpec, isRangeCheckable, activityRanges, getItemFromEffectOrigin, addDependent, createDamageDetail, activityHasEmanationNoTemplate, getVitalityItem, getVitalityValue, getVitalityMax, hasVitalitySystem, resolveItemMacro, resolveActivityMacro, ReactionDialog, sizeNumeric, restoreWorkflowTokenSets, toggleStatus, queueActorEffects } from "./module/utils.js";
 import { addFollowUp } from './module/followUps.js';
 import { highlightTokens } from './module/lib/tokenHighlight.js';
-import { ConfigPanel } from './module/apps/ConfigPanel.js';
+import { ConfigPanel, openSettingsPanel } from './module/apps/ConfigPanel.js';
 import { MidiSounds } from './module/midi-sounds.js';
 import { addUndoChatMessage, getUndoQueue, removeMostRecentWorkflow, showUndoQueue, undoMostRecentWorkflow } from './module/undo.js';
 import { UndoWorkflow, showUndoWorkflowApp } from './module/apps/UndoWorkflow.js';
@@ -156,6 +158,8 @@ export declare const midiLoadApi: {
     facts: {
         places: readonly ["gm", "owner", "user", "all"];
         register: typeof import("./module/api/contracts.js").onFact;
+        once: typeof import("./module/api/contracts.js").onceFact;
+        next: typeof import("./module/api/contracts.js").nextFact;
         list: () => import("./module/api/contracts.js").Declared[];
     };
     /** Step in at a named point before something happens: its context says what may change (api/contracts.ts) */
@@ -166,7 +170,9 @@ export declare const midiLoadApi: {
             readonly cues: 200;
             readonly hooks: 100;
         }>;
+        ownerHandlers: typeof announcedTargetHandlers;
         register: typeof import("./module/api/contracts.js").intercept;
+        once: typeof import("./module/api/contracts.js").interceptOnce;
         list: () => import("./module/api/contracts.js").Declared[];
     };
     /** Where midi's own reactions to a use sit, in order as they are reached (api/trace.ts) */
@@ -320,6 +326,13 @@ export declare const midiLoadApi: {
     };
     settings: {
         migrateClientToUser: typeof migrateClientToUserSettings;
+        /** The Table settings' Overview: features with their levels, profiles, setting levels, opening the panel at a section */
+        overview: {
+            features: typeof overviewFeatures;
+            profiles: typeof overviewProfiles;
+            apply: typeof applyOverviewLevels;
+            open: typeof openSettingsPanel;
+        };
         register: typeof import("./module/lib/settingsRegistry.js").registerSetting;
         declarations: typeof import("./module/lib/settingsRegistry.js").declarations;
         registered: typeof import("./module/lib/settingsRegistry.js").registeredSettings;
@@ -503,6 +516,15 @@ export declare const midiLoadApi: {
     MidiRegionActivityBehaviorType: typeof MidiRegionActivityBehaviorType;
     MidiRegionLightBehaviorType: typeof MidiRegionLightBehaviorType;
     modifyDamageBy: typeof modifyDamageBy;
+    /** Figures worked out from a damage entry or a use's rolls: amounts, healingAdjusted, healingAdjustedRolls, byCategory, sumRolls */
+    damageTotals: {
+        amounts: typeof import("./module/utils.js").calculateDamageAmounts;
+        healingAdjusted: typeof import("./module/utils.js").healingAdjustedTotalDamage;
+        healingAdjustedRolls: typeof import("./module/utils.js").healingAdjustedRollTotal;
+        byCategory: typeof import("./module/utils.js").damageDetailsByCategory;
+        sumRolls: typeof sumRolls;
+    };
+    sumRolls: typeof sumRolls;
     moveToken: typeof moveToken;
     moveTokenAwayFromPoint: typeof moveTokenAwayFromPoint;
     forcedMovement: {
@@ -811,10 +833,10 @@ export declare const midiLoadApi: {
         readonly automationNotes: typeof import("./module/api/public.js").automationNotes;
         readonly canEditEntries: typeof import("./module/lib/entries/homes.js").canEditEntries;
         readonly convertOvertime: typeof import("./module/lib/entries/overtime.js").convertOvertime;
+        readonly convertRegionRules: typeof import("./module/lib/entries/areaEvents.js").convertRegionRules;
         readonly overtimeConversion: typeof import("./module/lib/entries/overtime.js").overtimeConversion;
         readonly conditionInWords: typeof import("./module/lib/entries/sentences.js").conditionInWords;
         readonly conditionText: typeof import("./module/lib/entries/conditionVocabulary.js").conditionText;
-        readonly convertRegionRules: typeof import("./module/lib/entries/areaEvents.js").convertRegionRules;
         readonly configOptions: typeof import("./module/lib/entries/config.js").configOptions;
         readonly configSettings: import("./module/settings.js").ConfigSettings;
         readonly contributedEventText: typeof import("./module/api/public.js").contributedEventText;
@@ -844,11 +866,11 @@ export declare const midiLoadApi: {
         readonly overlaySummary: typeof import("./module/lib/entries/overlays.js").overlaySummary;
         readonly overlaysOn: typeof import("./module/lib/entries/overlays.js").overlaysOn;
         readonly overtimeEntries: typeof import("./module/lib/entries/overtime.js").overtimeEntries;
+        readonly regionRuleCount: typeof import("./module/lib/entries/areaEvents.js").regionRuleCount;
+        readonly regionRulesAsEntries: typeof import("./module/lib/entries/regionRuleEntries.js").regionRulesAsEntries;
         readonly recipe: typeof import("./module/lib/entries/recipes.js").recipe;
         readonly recipeHint: (r: import("./module/api/public.js").Recipe) => string;
         readonly recipeLabel: (r: import("./module/api/public.js").Recipe) => string;
-        readonly regionRuleCount: typeof import("./module/lib/entries/areaEvents.js").regionRuleCount;
-        readonly regionRulesAsEntries: typeof import("./module/lib/entries/regionRuleEntries.js").regionRulesAsEntries;
         readonly recipesFor: typeof import("./module/lib/entries/recipes.js").recipesFor;
         readonly recognisedTrigger: typeof import("./module/api/public.js").recognisedTrigger;
         readonly register: typeof import("./module/api/services.js").register;

@@ -1,5 +1,6 @@
 import { Workflow } from "../../Workflow.js";
 import type { ResponseAnswer } from "../../services/responses/service.js";
+/** The event each reaction trigger is (critical and fumble: event data on hit and missed); on the query as `event` */
 export declare function eventOfTrigger(triggerType: string): string | undefined;
 /** The event of a event being raised at a reaction site (reaction conditions read it as `event`) */
 export declare function eventDataFor(workflow: unknown, target: TokenDocument.Implementation | undefined, eventId: string | undefined): Record<string, unknown> | undefined;

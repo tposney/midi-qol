@@ -4,7 +4,7 @@ import type { NearDisposition, TriggerSpec } from "../chain.js";
 import { isActivityRef } from "./activityActions.js";
 import { collectEntries, registerActivityEntryReader, runEvent, type ActionRun } from "./engine.js";
 import type { Entry } from "./types.js";
-import { useContext } from "./useEvents.js";
+import { quietUseContext, useContext } from "./useEvents.js";
 
 /*
  * Trigger Activity as entries: an activity's trigger (midiProperties, still where it is stored and edited) is read as
@@ -75,7 +75,7 @@ export async function useActivityAction(run: ActionRun): Promise<void> {
 /** `use.completed`: the use's card is complete (Trigger Activity's moment); then what earlier events queued */
 export async function raiseUseCompleted(workflow: Workflow): Promise<void> {
   if (workflow.readOnly) return;
-  const context = useContext(workflow);
+  const context = quietUseContext(workflow, "use.completed", useContext(workflow));
   if (collectEntries("use.completed", context).length) await runEvent("use.completed", context);
   const list = queued.get(workflow);
   queued.delete(workflow);

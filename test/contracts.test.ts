@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { defineFact, definePoint, factsApi, factsDelivered, intercept, interceptionApi, onFact } from "../src/module/api/contracts.js";
+import { defineFact, definePoint, dropAbout, factsApi, factsDelivered, factsHeard, intercept, interceptionApi, onFact, onHandlersChanged, pointsPlaced, runPlaced } from "../src/module/api/contracts.js";
 
 describe("facts", () => {
   it("are delivered after the raiser goes on, in the order raised, with a frozen payload", async () => {
@@ -100,5 +100,191 @@ describe("placed facts", () => {
     expect(ran).toEqual(["owner", "all"]);
     expect(factsApi.list().find(f => f.id === "test.fact.placed")?.placed).toBe(true);
     expect(factsApi.list().find(f => f.id === "test.fact.order")?.placed).toBeUndefined();
+  });
+});
+
+describe("placed interception", () => {
+  it("a handler with a place runs only where the point says that place is; the others always", async () => {
+    let owner = false;
+    const point = definePoint<{ seen: string[] }>("test.point.placed", "a test", { here: place => place !== "owner" || owner });
+    const offs = [
+      intercept<{ seen: string[] }>("test.point.placed", "plain", c => { c.seen.push("plain"); }),
+      intercept<{ seen: string[] }>("test.point.placed", "owner", c => { c.seen.push("owner"); }, { on: "owner", priority: 5 })
+    ];
+    expect((await point.run({ seen: [] })).seen).toEqual(["plain"]);
+    owner = true;
+    expect((await point.run({ seen: [] })).seen).toEqual(["owner", "plain"]);
+    expect(pointsPlaced("owner")).toContain("test.point.placed");
+    // Asked by another client: only the placed ones, and a stop is honoured
+    const context = { seen: [] as string[], stop: false };
+    intercept<typeof context>("test.point.placed", "owner2", c => { c.seen.push("owner2"); c.stop = true; }, { on: "owner", priority: 9 });
+    await runPlaced("test.point.placed", "owner", context, c => c.stop);
+    expect(context.seen).toEqual(["owner2"]);
+    for (const off of offs) off();
+  });
+});
+
+// Narrowing (what a hook named with a uuid did), once handlers (Hooks.once) and dropping those that can't run
+describe("roles, once and dropping", () => {
+  interface Used { item: string, targets: string[], use: string }
+  const ROLES = { item: (p: Readonly<Used>) => p.item, target: (p: Readonly<Used>) => p.targets, use: (p: Readonly<Used>) => p.use };
+
+  it("a handler narrowed to a role runs only for that one; every role given must match; a list matches any member", async () => {
+    const fact = defineFact<Used>("test.roles.fact", "a test", { roles: ROLES });
+    const heard: string[] = [];
+    onFact<Used>("test.roles.fact", "sword", p => void heard.push(`sword:${p.use}`), { about: { item: "Item.sword" } });
+    onFact<Used>("test.roles.fact", "orc", p => void heard.push(`orc:${p.use}`), { about: { target: "Token.orc" } });
+    onFact<Used>("test.roles.fact", "both", p => void heard.push(`both:${p.use}`), { about: { item: "Item.sword", target: "Token.orc" } });
+    onFact<Used>("test.roles.fact", "any", p => void heard.push(`any:${p.use}`));
+    fact.raise({ item: "Item.sword", targets: ["Token.goblin"], use: "u1" });
+    fact.raise({ item: "Item.bow", targets: ["Token.goblin", "Token.orc"], use: "u2" });
+    fact.raise({ item: "Item.sword", targets: ["Token.orc"], use: "u3" });
+    await factsDelivered();
+    expect(heard).toEqual(["sword:u1", "any:u1", "orc:u2", "any:u2", "sword:u3", "orc:u3", "both:u3", "any:u3"]);
+    expect(factsApi.list().find(f => f.id === "test.roles.fact")?.roles).toEqual(["item", "target", "use"]);
+  });
+
+  it("a role the fact doesn't have is refused; registered before the fact is declared it is reported then", () => {
+    defineFact<Used>("test.roles.refused", "a test", { roles: ROLES });
+    expect(() => onFact("test.roles.refused", "x", () => undefined, { about: { actor: "Actor.a" } })).toThrow(/no role actor/);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    onFact("test.roles.late", "x", () => undefined, { about: { actor: "Actor.a" } });
+    defineFact<Used>("test.roles.late", "a test", { roles: ROLES });
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+
+  it("narrowing to nothing is refused, and a queued step that throws doesn't stop the facts after it", async () => {
+    const fact = defineFact<Used>("test.roles.empty", "a test", { roles: ROLES });
+    expect(() => onFact("test.roles.empty", "x", () => undefined, { about: { use: undefined as unknown as string } })).toThrow(/about\.use must be a uuid/);
+    expect(() => factsApi.once("test.roles.empty", () => undefined, { about: { item: "" } })).toThrow(/about\.item/);
+    const heard: string[] = [];
+    onFact<Used>("test.roles.empty", "a", p => void heard.push(p.use));
+    dropAbout(undefined as unknown as string);
+    fact.raise({ item: "Item.sword", targets: [], use: "u1" });
+    await factsDelivered();
+    expect(heard).toEqual(["u1"]);
+  });
+
+  it("once: runs the first time it matches, then is gone; its remover takes it out before, and is safe afterwards", async () => {
+    const fact = defineFact<Used>("test.once.fact", "a test", { roles: ROLES });
+    const heard: string[] = [];
+    const stop = factsApi.once<Used>("test.once.fact", p => void heard.push(p.use), { about: { item: "Item.sword" } });
+    fact.raise({ item: "Item.bow", targets: [], use: "u1" });
+    fact.raise({ item: "Item.sword", targets: [], use: "u2" });
+    fact.raise({ item: "Item.sword", targets: [], use: "u3" });
+    await factsDelivered();
+    expect(heard).toEqual(["u2"]);
+    expect(fact.heard).toBe(false);
+    stop(); stop();
+    const never = factsApi.once<Used>("test.once.fact", p => void heard.push(`never:${p.use}`));
+    never();
+    fact.raise({ item: "Item.sword", targets: [], use: "u4" });
+    await factsDelivered();
+    expect(heard).toEqual(["u2"]);
+  });
+
+  it("a point's once handler runs once, narrowed, in its place by priority", async () => {
+    const point = definePoint<Used & { log: string[] }>("test.once.point", "a test", { roles: ROLES });
+    interceptionApi.once<{ log: string[] }>("test.once.point", context => { context.log.push("once"); }, { about: { use: "u1" }, priority: 10 });
+    intercept<{ log: string[] }>("test.once.point", "always", context => { context.log.push("always"); });
+    const run = async (use: string) => (await point.run({ item: "Item.sword", targets: [], use, log: [] })).log;
+    expect(await run("u2")).toEqual(["always"]);
+    expect(await run("u1")).toEqual(["once", "always"]);
+    expect(await run("u1")).toEqual(["always"]);
+  });
+
+  it("dropAbout drops the once handlers narrowed to what is gone (a use, a document and what it holds), after what was already raised; others stay", async () => {
+    const fact = defineFact<Used>("test.drop.fact", "a test", { roles: ROLES });
+    const heard: string[] = [];
+    factsApi.once<Used>("test.drop.fact", p => void heard.push(`ended:${p.use}`), { about: { use: "u1" } });
+    factsApi.once<Used>("test.drop.fact", () => void heard.push("never"), { about: { use: "u1", item: "Item.bow" } });
+    factsApi.once<Used>("test.drop.fact", () => void heard.push("activity"), { about: { item: "Actor.a.Item.sword.Activity.x" } });
+    onFact<Used>("test.drop.fact", "standing", () => void heard.push("standing"), { about: { use: "u1" } });
+    fact.raise({ item: "Item.sword", targets: [], use: "u1" });
+    dropAbout("u1");
+    dropAbout("Actor.a.Item.sword");
+    await factsDelivered();
+    expect(heard).toEqual(["ended:u1", "standing"]);
+    fact.raise({ item: "Item.bow", targets: [], use: "u1" });
+    fact.raise({ item: "Actor.a.Item.sword.Activity.x", targets: [], use: "u9" });
+    await factsDelivered();
+    expect(heard).toEqual(["ended:u1", "standing", "standing"]);
+  });
+
+  it("next: resolves with the payload, or with undefined when the wait is dropped or times out", async () => {
+    vi.useFakeTimers();
+    const fact = defineFact<Used>("test.next.fact", "a test", { roles: ROLES });
+    const got = factsApi.next<Used>("test.next.fact", { about: { use: "u1" } });
+    const dropped = factsApi.next<Used>("test.next.fact", { about: { use: "u2" } });
+    const timed = factsApi.next<Used>("test.next.fact", { about: { use: "u3" }, timeout: 1000 });
+    fact.raise({ item: "Item.sword", targets: [], use: "u1" });
+    dropAbout("u2");
+    await factsDelivered();
+    expect((await got)?.use).toBe("u1");
+    expect(await dropped).toBeUndefined();
+    vi.advanceTimersByTime(1000);
+    expect(await timed).toBeUndefined();
+    expect(fact.heard).toBe(false);
+    vi.useRealTimers();
+  });
+
+  it("a once handler that runs, or is stopped, before its timeout leaves no timer behind", async () => {
+    vi.useFakeTimers();
+    const fact = defineFact<Used>("test.timeout.fact", "a test", { roles: ROLES });
+    factsApi.once<Used>("test.timeout.fact", () => undefined, { timeout: 5000 });
+    fact.raise({ item: "Item.sword", targets: [], use: "u1" });
+    await factsDelivered();
+    expect(vi.getTimerCount()).toBe(0);
+    const stop = factsApi.once<Used>("test.timeout.fact", () => undefined, { timeout: 5000 });
+    expect(vi.getTimerCount()).toBe(1);
+    stop();
+    expect(vi.getTimerCount()).toBe(0);
+    vi.useRealTimers();
+  });
+
+  // Review finding: handlers run for another client's point were neither narrowed nor taken
+  it("handlers run for a place (another client's point) are narrowed and taken as on the point's own client", async () => {
+    definePoint<Used & { log: string[] }>("test.placed.about", "a test", { roles: ROLES, here: () => true });
+    intercept<{ log: string[] }>("test.placed.about", "orc", context => { context.log.push("orc"); }, { on: "owner", about: { target: "Token.orc" } });
+    interceptionApi.once<{ log: string[] }>("test.placed.about", context => { context.log.push("once"); }, { on: "owner" });
+    const run = async (targets: string[]) => { const context = { item: "Item.sword", targets, use: "u1", log: [] as string[] }; await runPlaced("test.placed.about", "owner", context); return context.log; };
+    expect(await run(["Token.goblin"])).toEqual(["once"]);
+    expect(await run(["Token.goblin"])).toEqual([]);
+    expect(await run(["Token.orc"])).toEqual(["orc"]);
+  });
+
+  it("the listeners that tell other clients hear only of what they pass on: fact handlers, and point handlers with a place", () => {
+    const heard: string[] = [];
+    const stop = onHandlersChanged(kind => { heard.push(kind); });
+    const second: string[] = [];
+    const stopSecond = onHandlersChanged(kind => { second.push(kind); });
+    const offFact = onFact("test.listen.fact", "a", () => undefined);
+    const offPlain = intercept("test.listen.point", "plain", () => undefined);
+    const offPlaced = intercept("test.listen.point", "placed", () => undefined, { on: "owner" });
+    expect(heard).toEqual(["fact", "placed"]);
+    offFact(); offPlain(); offPlaced();
+    expect(heard).toEqual(["fact", "placed", "fact", "placed"]);
+    expect(second).toEqual(heard);
+    expect(factsHeard()).not.toContain("test.listen.fact");
+    stop(); stopSecond();
+    onFact("test.listen.fact", "b", () => undefined)();
+    expect(heard).toHaveLength(4);
+  });
+
+  it("a fact that ends what it is about drops the once handlers narrowed to it, heard or not, after delivering to them", async () => {
+    const ended = defineFact<Used>("test.ends.fact", "a test", { roles: ROLES, ends: payload => [payload.use] });
+    const other = defineFact<Used>("test.ends.other", "a test", { roles: ROLES });
+    const heard: string[] = [];
+    factsApi.once<Used>("test.ends.other", () => void heard.push("never"), { about: { use: "u1" } });
+    ended.raise({ item: "Item.sword", targets: [], use: "u1" });
+    other.raise({ item: "Item.sword", targets: [], use: "u1" });
+    await factsDelivered();
+    expect(heard).toEqual([]);
+    expect(other.heard).toBe(false);
+    factsApi.once<Used>("test.ends.fact", p => void heard.push(`ended:${p.use}`), { about: { use: "u2" } });
+    ended.raise({ item: "Item.sword", targets: [], use: "u2" });
+    await factsDelivered();
+    expect(heard).toEqual(["ended:u2"]);
   });
 });

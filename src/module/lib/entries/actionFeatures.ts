@@ -5,6 +5,7 @@ import { addDependent, expireEffects, type OvertimeDetails } from "../../utils.j
 import { actorEffectEntries, conditionDataFor } from "./engine.js";
 import type { FoundEntry } from "./types.js";
 import { dcOf, takeAction } from "./activityActions.js";
+import { atUsePass } from "../../steps/usePoints.js";
 
 /*
  * An effect's `action` entries the bearer can take (Ensnaring Strike's "Break free") and its OverTime action saves
@@ -139,7 +140,7 @@ export function registerActionFeatures() {
     return true;
   });
   // A check or save rolled: its result is the entry's
-  Hooks.on("midi-qol.RollComplete", async (workflow: Workflow) => {
+  atUsePass("rollComplete", "midi-qol.actionFeatures", async (workflow: Workflow) => {
     const activity = workflow.activity;
     const effect = effectOf(activity?.item as Item.Implementation | undefined);
     const entry = entryOf(activity);

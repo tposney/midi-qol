@@ -1,4 +1,4 @@
-import { runUsePass } from "../steps/usePoints.js";
+import { runUsePass, PASS_HOOK_HANDLER, runUsePassBy } from "../steps/usePoints.js";
 import { attackEachTarget } from "../rolls/attack.js";
 import { tableDeclaration } from "../lib/tables.js";
 import { error, i18n } from "../../midi-qol.js";
@@ -65,16 +65,14 @@ export function registerAttackSteps(): void {
   });
 
   setStepRun("midi-qol.AttackRollComplete", async ({ workflow }: { workflow: Workflow }): Promise<WorkflowState> => {
-    if (configSettings.allowUseMacro && workflow.workflowOptions.noTargetOnUseMacro !== true) await workflow.triggerTargetMacros(["isAttacked"]);
+    await workflow.triggerTargetMacros(["isAttacked"]);
     await workflow.processAttackRoll();
-    await workflow.callMidiHooks("midi-qol.preCheckHits");
-    if (workflow.aborted) return "midi-qol.Abort";
-
-    await runUsePass(workflow, "preCheckHits", async () => {
-      if (!(configSettings.allowUseMacro && workflow.workflowOptions.noOnUseMacro !== true)) return;
-      await workflow.callMacros(workflow.item, workflow.onUseMacros?.getMacros("preCheckHits"), "OnUse", "preCheckHits");
-      if (workflow.ammunition) await workflow.callMacros(workflow.ammunition, workflow.ammunitionOnUseMacros?.getMacros("preCheckHits"), "OnUse", "preCheckHits");
+    const beforeHits = await runUsePassBy(workflow, "preCheckHits", () => workflow.callPassMacros("preCheckHits"), {}, async point => {
+      // A hook that aborts the use stops it before the pass's macros
+      await workflow.callMidiHooks("midi-qol.preCheckHits");
+      if (workflow.aborted) point.cancel();
     });
+    if (beforeHits.cancelledBy === PASS_HOOK_HANDLER) return "midi-qol.Abort";
 
     await workflow.processAttackRoll();
 
@@ -93,14 +91,10 @@ export function registerAttackSteps(): void {
     }
     await workflow.expireTargetEffects(["isAttacked"]);
 
-    await workflow.callMidiHooks("midi-qol.AttackRollComplete");
+    await workflow.completionPoint("attackRollComplete");
     if (workflow.aborted) return "midi-qol.Abort";
 
-    await runUsePass(workflow, "postAttackRoll", async () => {
-      if (!(configSettings.allowUseMacro && workflow.workflowOptions.noOnUseMacro !== true)) return;
-      await workflow.callMacros(workflow.item, workflow.onUseMacros?.getMacros("postAttackRoll"), "OnUse", "postAttackRoll");
-      if (workflow.ammunition) await workflow.callMacros(workflow.ammunition, workflow.ammunitionOnUseMacros?.getMacros("postAttackRoll"), "OnUse", "postAttackRoll");
-    });
+    await runUsePass(workflow, "postAttackRoll", () => workflow.callPassMacros("postAttackRoll"));
     if (workflow.aborted) return "midi-qol.Abort";
 
     if (configSettings.autoCheckHit === "none") {

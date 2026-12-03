@@ -88,8 +88,9 @@
  "gmAutoFastForward": {
   "group": "gm",
   "label": "midi-qol.AutoFastForward.Name",
+  "control": "multiselect",
   "choices": "fastForwardOptions",
-  "part": "gmAutoFastForward"
+  "plain": true
  },
  "gmConfirmAmmunition": {
   "group": "gm",
@@ -158,6 +159,9 @@
  "paranoidGM": {
   "group": "internal"
  },
+ "targetOwnerTimeout": {
+  "group": "internal"
+ },
  "activationAutomation": {
   "group": "mechanics",
   "label": "midi-qol.ActivationAutomation.Name",
@@ -168,7 +172,8 @@
  "addDead": {
   "group": "mechanics",
   "label": "midi-qol.AddWounded.Name",
-  "hint": "midi-qol.AddWounded.Hint"
+  "hint": "midi-qol.AddWounded.Hint",
+  "part": "deadConditions"
  },
  "addWounded": {
   "group": "mechanics",
@@ -192,6 +197,7 @@
  "checkTwoHanded": {
   "group": "mechanics",
   "label": "midi-qol.CheckTwoHanded.Name",
+  "hint": "midi-qol.CheckTwoHanded.Hint",
   "control": "checkbox"
  },
  "constrainTemplatePlacement": {
@@ -221,22 +227,26 @@
  "markNonPlayerDefeated": {
   "group": "mechanics",
   "label": "midi-qol.AddWounded.Name",
-  "hint": "midi-qol.AddWounded.Hint"
+  "hint": "midi-qol.AddWounded.Hint",
+  "part": "deadConditions"
  },
  "markPlayerDefeated": {
   "group": "mechanics",
   "label": "midi-qol.AddWounded.Name",
-  "hint": "midi-qol.AddWounded.Hint"
+  "hint": "midi-qol.AddWounded.Hint",
+  "part": "deadConditions"
  },
  "midiDeadCondition": {
   "group": "mechanics",
   "label": "midi-qol.AddWounded.Name",
-  "hint": "midi-qol.AddWounded.Hint"
+  "hint": "midi-qol.AddWounded.Hint",
+  "part": "deadConditions"
  },
  "midiUnconsciousCondition": {
   "group": "mechanics",
   "label": "midi-qol.AddWounded.Name",
-  "hint": "midi-qol.AddWounded.Hint"
+  "hint": "midi-qol.AddWounded.Hint",
+  "part": "deadConditions"
  },
  "midiWoundedCondition": {
   "group": "mechanics",
@@ -339,10 +349,7 @@
   "control": "checkbox"
  },
  "allowUseMacro": {
-  "group": "misc",
-  "label": "midi-qol.AllowUseMacro.Name",
-  "hint": "midi-qol.AllowUseMacro.Hint",
-  "control": "checkbox"
+  "group": "retired"
  },
  "autoCompleteWorkflow": {
   "group": "misc",
@@ -470,8 +477,9 @@
  "autoFastForward": {
   "group": "player",
   "label": "midi-qol.AutoFastForward.Name",
+  "control": "multiselect",
   "choices": "fastForwardOptions",
-  "part": "autoFastForward"
+  "plain": true
  },
  "autoRollAttack": {
   "group": "player",
@@ -703,9 +711,13 @@
  "optionalRules.challengeModeArmor": {
   "group": "rules",
   "label": "midi-qol.ChallengeModeArmor.Name",
-  "hint": "midi-qol.ChallengeModeArmor.Hint",
+  "control": "select",
   "choices": "ChallengeModeArmorOptions",
-  "part": "optionalRules_challengeModeArmor"
+  "choiceHints": {
+   "challenge": "midi-qol.ChallengeModeArmor.Hint",
+   "scale": "midi-qol.ChallengeModeArmorScale.Hint",
+   "scaleNoAR": "midi-qol.ChallengeModeArmorScaleNoAR.Hint"
+  }
  },
  "optionalRules.checkFlanking": {
   "group": "rules",
@@ -725,7 +737,21 @@
   "group": "rules",
   "label": "midi-qol.ConditionRules.Name",
   "hint": "midi-qol.ConditionRules.Hint",
-  "control": "checkbox"
+  "control": "checkbox",
+  "hintItems": {
+   "key": "midi-qol.ConditionRules.Rules",
+   "items": [
+    "attacker",
+    "attacked",
+    "prone",
+    "critical",
+    "saves",
+    "checks",
+    "silenced",
+    "stable",
+    "blinded"
+   ]
+  }
  },
  "optionalRules.criticalNat20": {
   "group": "rules",
@@ -736,6 +762,7 @@
  "optionalRules.criticalSaves": {
   "group": "rules",
   "label": "midi-qol.CriticalSaves.Name",
+  "hint": "midi-qol.CriticalSaves.Hint",
   "control": "checkbox"
  },
  "optionalRules.flankingBonus": {
@@ -755,14 +782,16 @@
   "group": "rules",
   "label": "midi-qol.HiddenAdvantage.Name",
   "hint": "midi-qol.HiddenAdvantage.Hint",
+  "control": "select",
   "choices": "HiddenAdvantageOptions",
-  "control": "select"
+  "choiceHints": "midi-qol.HiddenAdvantageChoiceHints"
  },
  "optionalRules.incapacitated": {
   "group": "rules",
   "label": "midi-qol.Incapacitated.Name",
-  "choices": "IncapacitatedOptions",
-  "control": "select"
+  "hint": "midi-qol.Incapacitated.Hint",
+  "control": "select",
+  "choices": "IncapacitatedOptions"
  },
  "optionalRules.raging": {
   "group": "rules",
@@ -773,7 +802,7 @@
  "optionalRules.invisAdvantage": {
   "group": "rules",
   "label": "midi-qol.InvisAdvantage.Name",
-  "hint": "midi-qol.RAW2014Invisible.Hint",
+  "hint": "midi-qol.InvisAdvantage.Hint",
   "choices": "InvisAdvantageOptions",
   "part": "optionalRules_invisAdvantage"
  },
@@ -786,6 +815,7 @@
  "optionalRules.maxDRValue": {
   "group": "rules",
   "label": "midi-qol.MaxDRValue.Name",
+  "hint": "midi-qol.MaxDRValue.Hint",
   "control": "checkbox"
  },
  "optionalRules.nearbyAllyRanged": {
@@ -798,12 +828,14 @@
  "optionalRules.nearbyFoe": {
   "group": "rules",
   "label": "midi-qol.NearbyFoe.Name",
+  "hint": "midi-qol.NearbyFoe.Hint",
   "control": "number",
   "step": "0.1"
  },
  "optionalRules.optionalCritRule": {
   "group": "rules",
   "label": "midi-qol.OptionalCritRule.Name",
+  "hint": "midi-qol.OptionalCritRule.Hint",
   "control": "number"
  },
  "optionalRules.showFlankingHighlight": {
@@ -919,14 +951,17 @@
   "group": "workflow",
   "label": "midi-qol.CriticalDamage.Name",
   "hint": "midi-qol.CriticalDamage.Hint",
+  "control": "select",
   "choices": "criticalDamageChoices",
-  "control": "select"
+  "choiceHints": "midi-qol.CriticalDamageChoiceHints"
  },
  "criticalDamageGM": {
   "group": "workflow",
   "label": "midi-qol.CriticalDamageGM.Name",
+  "hint": "midi-qol.CriticalDamageGM.Hint",
+  "control": "select",
   "choices": "criticalDamageChoices",
-  "control": "select"
+  "choiceHints": "midi-qol.CriticalDamageChoiceHints"
  },
  "damageImmunities": {
   "group": "workflow",
@@ -997,7 +1032,7 @@
   "group": "workflow",
   "label": "midi-qol.SurfaceOcclusion.Name",
   "hint": "midi-qol.SurfaceOcclusion.Hint",
-  "control": "checkbox"
+  "editor": "hidden ground window"
  },
  "optionalRules.templateOriginHeight": {
   "group": "workflow",

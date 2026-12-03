@@ -27,7 +27,7 @@ export function registerDamageSteps(): void {
       await workflow.performThrottledUpdate(workflow.chatCard, host.targetsUpdate() as ChatMessage.UpdateData);
     }
     // With a damage card, isDamaged waits for the card's calculations
-    if (configSettings.allowUseMacro && workflow.workflowOptions.noTargetOnUseMacro !== true && !configSettings.autoApplyDamage.includes("Card"))
+    if (!configSettings.autoApplyDamage.includes("Card"))
       await workflow.triggerTargetMacros(["isDamaged"], workflow.hitTargets);
     if (debugEnabled > 1) debug("all rolls complete ", foundry.utils.duplicate(workflow.rawDamageDetail));
     return "midi-qol.ApplyDynamicEffects";

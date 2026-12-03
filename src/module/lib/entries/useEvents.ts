@@ -1,6 +1,6 @@
 import { bonusEffectOf } from "./actionFields.js";
 import { trace } from "../../api/trace.js";
-import { isCasting } from "../useCause.js";
+import { isCasting, quietProfile } from "../useCause.js";
 import { register } from "../../api/services.js";
 import { unTimedExecuteAsGM } from "../../GMAction.js";
 import { applyTokenDamage } from "../../utils.js";
@@ -102,6 +102,15 @@ export function targetContext(workflow: Workflow, target: TokenDocument.Implemen
   return { actor, workflow, target, event: { ...event, actor: workflow.actor, token: workflow.token?.document ?? workflow.token, use: workflow } };
 }
 
+/** What midi asks of a use as a contribution, raised as events: answered by every rule, quiet use or not */
+const QUESTIONS = new Set(["cover", "perception"]);
+
+/** The user's event of a quiet use: only the used item's own rules among the user's answer it */
+export function quietUseContext(workflow: Workflow, eventId: string, context: EventContext): EventContext {
+  const itemUuid = workflow.item?.uuid;
+  return itemUuid && !QUESTIONS.has(eventId) && !quietProfile(workflow).otherRules ? { ...context, quiet: itemUuid } : context;
+}
+
 /** Whether any of the actor's homes has an entry for the event (most uses have none: no condition data built) */
 function anyEntries(eventId: string, context: EventContext): boolean {
   return collectEntries(eventId, context).length > 0;
@@ -124,12 +133,13 @@ async function raiseListed(workflow: Workflow, list: EventAt[]): Promise<void> {
     // Where the use raises the event, whether or not anything has a rule for it
     trace("event", at.eventId);
     if (!at.targets) {
-      const context = useContext(workflow);
+      const context = quietUseContext(workflow, at.eventId, useContext(workflow));
       if (anyEntries(at.eventId, context)) await runEvent(at.eventId, context);
       continue;
     }
     for (const target of at.targets(workflow)) {
-      const context = at.asUse ? useTargetContext(workflow, target) : targetContext(workflow, target);
+      // The target's own event (targetContext) is the target's: never quiet
+      const context = at.asUse ? quietUseContext(workflow, at.eventId, useTargetContext(workflow, target)) : targetContext(workflow, target);
       if (context && anyEntries(at.eventId, context)) await runEvent(at.eventId, context);
     }
   }
@@ -137,7 +147,7 @@ async function raiseListed(workflow: Workflow, list: EventAt[]): Promise<void> {
 
 /** `use.configure`: before the use's checks and targeting; false when an entry aborted it */
 export async function raiseUseConfigure(workflow: Workflow, usage: object): Promise<boolean> {
-  const context = useContext(workflow, { usage });
+  const context = quietUseContext(workflow, "use.configure", useContext(workflow, { usage }));
   if (!anyEntries("use.configure", context)) return true;
   await runEvent("use.configure", context);
   return !workflow.aborted;

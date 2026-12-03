@@ -1,4 +1,5 @@
-import { runUsePass } from "../steps/usePoints.js";
+import { onceAtUsePass, runUsePass, type UsePoint, PASS_HOOK_HANDLER, runUsePassBy } from "../steps/usePoints.js";
+import { intercept, interceptOnce } from "../api/contracts.js";
 import { handsAttackMode } from "../services/hands.js";
 import { tokenFor, tokenOf } from "../lib/tokenResolver.js";
 import { AdvantageFlags, RollModifierTracker, computeAdvantageFlags } from "../lib/RollModifierTracker.js";
@@ -11,7 +12,7 @@ import { OnUseMacros } from "../apps/Item.js";
 import { USAGE_MESSAGE_TYPE } from "../ChatClasses/UsageCardMessage.js";
 import { doActivityReactions } from "../activities/activityHelpers.js";
 import { findAmmunitionActivity } from "../activities/midiActivity.js";
-import { deprecation } from "../lib/compatLine.js";
+import { deprecation, RELEASES } from "../lib/compatLine.js";
 import { applyRollModifiers, applyTrackerAdvantage, computeRollModifiers, type RollModifierFlags } from "../lib/RollModifierTracker.js";
 import { decideRollDialog, dialogShown, heldKeys } from "../lib/rollKeys.js";
 import { TokenDocumentSet } from "../lib/tokenDocumentSet.js";
@@ -68,6 +69,12 @@ function showAttackTargets(workflow: Workflow) {
   });
 }
 
+let waiters = 0;
+/** After any use's Cleanup step (the point use.postCleanup); what it returns stops listening. For a wait whose use isn't known yet: it can't be narrowed, so it isn't a once handler */
+function afterCleanup(handler: (workflow: Workflow) => unknown): () => void {
+  return intercept<UsePoint>("use.postCleanup", `midi-qol.attackWait.${++waiters}`, context => handler(context.workflow));
+}
+
 /**
  * Resolves with the workflow started with `sequenceId` when it has cleaned up (`aborted` if it was), or with nothing if
  * its card or the first use's card (`leadCardId`) is deleted first. No timeout: the use may wait at its attack button.
@@ -84,11 +91,11 @@ function workflowFinished(sequenceId: string, leadCardId: string | undefined): P
       if (!cardId && [USAGE_MESSAGE_TYPE].includes(message.type) && (origin?.id ?? origin) === leadCardId) cardId = message.id ?? undefined;
     };
     const onDelete = (message: ChatMessage.Implementation) => { if (message.id === cardId || message.id === leadCardId) done(); };
-    const cleanupId = Hooks.on("midi-qol.postCleanup", onFinish);
+    const offCleanup = afterCleanup(onFinish);
     const createId = Hooks.on("createChatMessage", onCreate);
     const deleteId = Hooks.on("deleteChatMessage", onDelete);
     done = (workflow?: Workflow) => {
-      Hooks.off("midi-qol.postCleanup", cleanupId);
+      offCleanup();
       Hooks.off("createChatMessage", createId);
       Hooks.off("deleteChatMessage", deleteId);
       resolve(workflow);
@@ -100,12 +107,14 @@ function workflowFinished(sequenceId: string, leadCardId: string | undefined): P
 /** Resolves when the workflow's attack is rolled, or it ends or its card is deleted first. No timeout: it waits for the user. */
 function attackRolled(workflow: Workflow): Promise<void> {
   return new Promise(resolve => {
-    const attackId = Hooks.on("midi-qol.AttackRollComplete", async (w: Workflow) => { if (w === workflow) done(); });
-    const cleanupId = Hooks.on("midi-qol.postCleanup", async (w: Workflow) => { if (w === workflow) done(); });
+    // Once, narrowed to this use: whichever comes first stops the other
+    const about = { use: workflow.key };
+    const offAttack = onceAtUsePass("attackRollComplete", about, () => done());
+    const offCleanup = interceptOnce<UsePoint>("use.postCleanup", () => done(), { about });
     const deleteId = Hooks.on("deleteChatMessage", (message: ChatMessage.Implementation) => { if (message.uuid === workflow.itemCardUuid) done(); });
     const done = () => {
-      Hooks.off("midi-qol.AttackRollComplete", attackId);
-      Hooks.off("midi-qol.postCleanup", cleanupId);
+      offAttack();
+      offCleanup();
       Hooks.off("deleteChatMessage", deleteId);
       resolve();
     };
@@ -255,11 +264,7 @@ async function midiRollAttack(activity: AttackActivityLike, wrapped: RollAttack,
 
     if (!await configureAttackRoll(activity, config)) return await wrapped(config, dialog, message) ?? [];
     if (!workflow || workflow.aborted) return [];
-    await runUsePass(workflow, "preAttackRoll", async () => {
-      if (!(configSettings.allowUseMacro && workflow.workflowOptions.noOnUseMacro !== true)) return;
-      await workflow.callMacros(workflow.item, workflow.onUseMacros?.getMacros("preAttackRoll"), "OnUse", "preAttackRoll");
-      if (workflow.ammunition) await workflow.callMacros(workflow.ammunition, workflow.ammunitionOnUseMacros?.getMacros("preAttackRoll"), "OnUse", "preAttackRoll");
-    });
+    await runUsePass(workflow, "preAttackRoll", () => workflow.callPassMacros("preAttackRoll"));
     config.event ??= workflow.rollOptions.event;
 
     let requiresAmmoConfirmation = false;
@@ -459,7 +464,7 @@ async function midiRollAttack(activity: AttackActivityLike, wrapped: RollAttack,
      */
     workflow.ammunitionActivity = activity.ammunitionActivity ?? findAmmunitionActivity(workflow.ammunition);
     if (activity.ammunition) activity.update({ ammunition: activity.ammunitionItem?.id ?? "" });
-    if (configSettings.allowUseMacro) workflow.ammunitionOnUseMacros = workflow.ammunition?.flags?.[MODULE_ID]?.onUseMacroParts ?? new OnUseMacros();
+    workflow.ammunitionOnUseMacros = workflow.ammunition?.flags?.[MODULE_ID]?.onUseMacroParts ?? new OnUseMacros();
     await workflow.settlePreRollBonuses("attack", rolls[0]);
     await showAttackDice(rolls, workflow);
     await workflow.setAttackRoll(rolls[0]);
@@ -491,13 +496,11 @@ async function configureAttackRoll(activity: Activity, config: RollProcessConfig
 
   await doActivityReactions(activity, workflow);
   await busyWait(10);
-  if (configSettings.allowUseMacro && workflow.workflowOptions.noTargetOnUseMacro !== true) {
-    await workflow.triggerTargetMacros(["isPreAttacked"]);
-    if (workflow.aborted) {
-      console.warn(`midi-qol | item ${workflow.item.name ?? ""} roll blocked by isPreAttacked macro`);
-      await workflow.performState("midi-qol.Abort");
-      return false;
-    }
+  await workflow.triggerTargetMacros(["preAttack"]);
+  if (workflow.aborted) {
+    console.warn(`midi-qol | item ${workflow.item.name ?? ""} roll blocked by a preAttack macro`);
+    await workflow.performState("midi-qol.Abort");
+    return false;
   }
 
   // preAttackRoll hooks may modify flags; checkAttackAdvantage() runs after them (below)
@@ -506,15 +509,14 @@ async function configureAttackRoll(activity: Activity, config: RollProcessConfig
     return false;
   }
   await workflow.checkAttackAdvantage();
-  if (await callActivityHooks(activity, "midi-qol.preAttackRollConfig", workflow) === false) {
+  // A hook that says no blocks the attack roll, before the pass's macros
+  const atConfig = await runUsePassBy(workflow, "preAttackRollConfig", () => workflow.callPassMacros("preAttackRollConfig"), {}, async point => {
+    if (await callActivityHooks(activity, "midi-qol.preAttackRollConfig", workflow) === false) point.cancel();
+  });
+  if (atConfig.cancelledBy === PASS_HOOK_HANDLER) {
     console.warn("midi-qol | attack roll blocked by preAttackRollConfig hook");
     return false;
   }
-  await runUsePass(workflow, "preAttackRollConfig", async () => {
-    if (!(configSettings.allowUseMacro && workflow.workflowOptions?.noOnUseMacro !== true)) return;
-    await workflow.callMacros(workflow.item, workflow.onUseMacros?.getMacros("preAttackRollConfig"), "OnUse", "preAttackRollConfig");
-    if (workflow.ammunition) await workflow.callMacros(workflow.ammunition, workflow.ammunitionOnUseMacros?.getMacros("preAttackRollConfig"), "OnUse", "preAttackRollConfig");
-  });
 
   // After every hook and macro that may change it
   applyTrackerAdvantage(config, workflow.attackRollModifierTracker);
@@ -605,7 +607,7 @@ export function installAttackRolls(): void {
   Object.defineProperty(attackClass, "attackAgain", {
     configurable: true, writable: true,
     value: (activity: Activity, workflow: Workflow | undefined, event?: Event) => {
-      deprecation("midi-qol | MidiQOL.activityTypes.attack.attackAgain is deprecated: use activity.rollAttack({ workflow }) on a finished use", { since: "15.0.0", until: "15.1.0", once: true });
+      deprecation("midi-qol | MidiQOL.activityTypes.attack.attackAgain is deprecated: use activity.rollAttack({ workflow }) on a finished use", { since: RELEASES.first, until: RELEASES.renames, once: true });
       return attackAgain(activity, workflow, event);
     }
   });

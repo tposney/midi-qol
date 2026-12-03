@@ -7,6 +7,7 @@ import { configSettings } from "../settings.js";
 import { expireMyEffects, userTargetsKeepingUndrawn } from "../utils.js";
 import { setStepRun } from "../steps/steps.js";
 import { Workflow, workflowStepHost, type WorkflowState } from "../Workflow.js";
+import { runsMacros } from "../lib/useCause.js";
 
 /** midi's steps: the saves. */
 export function registerSavesSteps(): void {
@@ -30,10 +31,9 @@ export function registerSavesSteps(): void {
     }
 
     await runUsePass(workflow, "preSave", async () => {
-      if (!configSettings.allowUseMacro) return;
-      if (workflow.workflowOptions.noOnUseMacro !== true) await workflow.callMacros(workflow.item, workflow.onUseMacros?.getMacros("preSave"), "OnUse", "preSave");
-      if (workflow.workflowOptions.noTargetOnUseMacro !== true) await workflow.triggerTargetMacros(["isAboutToSave"]);
-      if (workflow.ammunition && workflow.workflowOptions.noOnUseMacro !== true) await workflow.callMacros(workflow.ammunition, workflow.ammunitionOnUseMacros?.getMacros("preSave"), "OnUse", "preSave");
+      if (runsMacros(workflow, "preSave")) await workflow.callMacros(workflow.item, workflow.onUseMacros?.getMacros("preSave"), "OnUse", "preSave");
+      await workflow.triggerTargetMacros(["isAboutToSave"]);
+      if (workflow.ammunition && runsMacros(workflow, "preSave")) await workflow.callMacros(workflow.ammunition, workflow.ammunitionOnUseMacros?.getMacros("preSave"), "OnUse", "preSave");
     });
     // Targets may be edited between rolls when no attack has been processed, for a use the player drives and was
     // shown the targets of (an automated use's targets are its own)
@@ -80,11 +80,7 @@ export function registerSavesSteps(): void {
 
   setStepRun("midi-qol.SavesComplete", async ({ workflow }: { workflow: Workflow }): Promise<WorkflowState> => {
     expireMyEffects.bind(workflow)(["1Action", "1Spell"]);
-    await runUsePass(workflow, "postSave", async () => {
-      if (!(configSettings.allowUseMacro && workflow.workflowOptions.noOnUseMacro !== true)) return;
-      await workflow.callMacros(workflow.item, workflow.onUseMacros?.getMacros("postSave"), "OnUse", "postSave");
-      if (workflow.ammunition) await workflow.callMacros(workflow.ammunition, workflow.ammunitionOnUseMacros?.getMacros("postSave"), "OnUse", "postSave");
-    });
+    await runUsePass(workflow, "postSave", () => workflow.callPassMacros("postSave"));
     return "midi-qol.AllRollsComplete";
   });
 }

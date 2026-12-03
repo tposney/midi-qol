@@ -14,6 +14,7 @@ import { type ChoiceValue } from "./lib/choices.js";
 import { type WaitChoiceSpec } from "./lib/playerWaits.js";
 import { type ReactionResult, getOrCreateTokenForActor } from "./utils.js";
 import { OnUseMacros } from "./apps/Item.js";
+import { type CompletionPass } from "./steps/stepHooks.js";
 import { type OfferedBonus, type RollBonusQuery } from "./services/rollBonuses/service.js";
 import { type MidiCardSection, type SectionName } from "./ChatClasses/UsageCardMessage.js";
 import { Activity, ActivitySave, ActivityCheck, DamageDescription, DamageListEntry, TokenOrDocument, DND5ETargetDescriptor, CombinedTargetDescriptor, QueueSaveRollOptions, SaveDetails, ProcessTargetSaveContext, ModuleIntegrationFlags, ModuleIntegrationRequests, MonksTokenBarRequest, FlashRollsRequest, EpicRollsRequest, RollProcessConfig, RollDialogConfig } from "../globals.js";
@@ -343,6 +344,10 @@ export declare class Workflow {
     set targetDamage(targetDamage: Record<string, DamageListEntry[]> | undefined);
     saveDisplayFlavor: string | undefined;
     get id(): string | undefined;
+    /** The use's own key, from its start to its end: what to narrow a handler to (`about: { use: workflow.key }`) before its card, and so its id, exists */
+    readonly key: string;
+    /** Its key and every id it has had: what a handler narrowed to the use may have been given */
+    get ids(): string[];
     set id(id: string | null | undefined);
     get uuid(): string;
     suspended: boolean;
@@ -357,11 +362,11 @@ export declare class Workflow {
     /** The flow this workflow follows (steps/flows.ts) */
     get flowId(): string;
     static flowId: string;
-    /** @deprecated since 15.0.0: see the ports' replacements (#portInstead). Assigning one of its ports still replaces it. */
+    /** @deprecated since 14.20.0: see the ports' replacements (#portInstead). Assigning one of its ports still replaces it. */
     static readonly defaultPorts: WorkflowPorts;
-    /** @deprecated since 15.0.0: this use's ports */
+    /** @deprecated since 14.20.0: this use's ports */
     get ports(): WorkflowPorts;
-    /** @deprecated since 15.0.0: carry out one kind of wait differently for this use */
+    /** @deprecated since 14.20.0: carry out one kind of wait differently for this use */
     setPort<K extends PortName>(name: K, port: WorkflowPorts[K] | undefined): void;
     /** A port a module replaced (deprecated), for this use or for all; undefined: midi's own code runs */
     replacedPort<K extends PortName>(name: K): WorkflowPorts[K] | undefined;
@@ -796,6 +801,10 @@ export declare class Workflow {
      * steps fire their pre/post hooks and passes; their results are ignored (no branching from here).
      */
     runInlineStep<T>(id: string, own: () => Promise<T>, extra?: Partial<StepContext>): Promise<T | undefined>;
+    /** Ask a trigger of this use's target with the use's own options (the named triggers: isTargeted, isCrit, isFumble; askReactionsStep decides whether anyone is asked) */
+    askNamedReaction(target: TokenOrDocument, triggerType: string, triggeringRoll: Roll | null | undefined, options?: {
+        noProvokeReaction?: boolean;
+    }): Promise<ReactionResult>;
     /** A reaction trigger: the reaction step for `triggerType` (REACTION_STEPS), whose default asks the target (doReactions) */
     askReactionsStep(target: TokenOrDocument | string, triggerTokenUuid: string | null | undefined, triggeringRoll: Roll | null | undefined, triggerType: string, options?: any): Promise<ReactionResult>;
     get postAttackRollState(): WorkflowState;
@@ -1032,6 +1041,7 @@ export declare class Workflow {
                 isReaction: boolean;
                 item: Item.Implementation;
                 noConcentrationCheck: boolean;
+                /** @deprecated quiet: "all" */
                 noOnUseMacro: boolean;
                 noProvokeReaction: boolean;
                 noTargetOnUseMacro: boolean;
@@ -1040,8 +1050,11 @@ export declare class Workflow {
                 /** The use isn't checked against the action already used this turn (Enforce actions) */
                 notAction: boolean;
                 notReaction: boolean;
+                /** @deprecated quiet: "others" */
                 onlyOnUseItemMacros: boolean;
                 other: boolean;
+                /** A use automation launched: the user's other automation stays out of it (lib/useCause.ts useQuiet) */
+                quiet: string;
                 parts: string[];
                 rollToggle: boolean;
                 rollType: string;
@@ -1149,9 +1162,27 @@ export declare class Workflow {
         modifiers: AttackModifier[];
     };
     checkTargetAdvantage(): Promise<void>;
+    /**
+     * The targets' onUse passes named in `triggerList`, each where it applies to the target, in a fixed order. Each is
+     * the target's point (steps/usePoints.ts target.<pass>), its macros midi's own handler there. The points always
+     * run; the use's noTargetOnUseMacro leaves only the macros out (lib/useCause.ts runsTargetMacros).
+     */
     triggerTargetMacros(triggerList: string[], targets?: TokenDocumentSet | Set<TokenOrDocument>, options?: {
         saved?: boolean;
     }): Promise<Record<string, unknown[]>>;
+    /**
+     * A use pass's onUse macros, when the use's quiet profile calls them there (lib/useCause.ts): the item's, then its
+     * ammunition's (unless `ammunition: false`), each given `data`; what they returned
+     */
+    callPassMacros(pass: string, options?: {
+        data?: Record<string, unknown>;
+        ammunition?: boolean;
+    }): Promise<unknown[]>;
+    /**
+     * A use's attack, its damage or the use itself is done (steps/stepHooks.ts COMPLETIONS): the point use.<pass>, the
+     * old hook midi's handler there, then, unless the use was aborted there, the fact
+     */
+    completionPoint(pass: CompletionPass): Promise<void>;
     callMidiHooks(...hookNames: string[]): Promise<void>;
     callCancellableHooks(hookName: string): Promise<boolean>;
     expireTargetEffects(expireList: string[]): Promise<void>;
@@ -1225,15 +1256,6 @@ export declare class Workflow {
      * They succeed on the save and take no damage where a save halves it.
      */
     protected checkSculptOrCarefulSpells(target: TokenOrDocument): boolean;
-    /**
-     * The save with the target's concentrationSaveBonus added, for an item flagged isConcentrationCheck; null when no
-     * bonus applies
-     */
-    protected applyConcentrationSaveBonus(target: TokenOrDocument, saveRoll: Roll, resultDC: number, isCritical: boolean, isFumble: boolean): Promise<{
-        saveRoll: Roll;
-        saveRollTotal: number;
-        saved: boolean;
-    } | null>;
     /**
      * Build and store a target's save display entry (advantage, cover, roll HTML). `coverSaveBonus` is the module cover
      * above status cover; total cover shows as ∞.
@@ -1470,10 +1492,19 @@ export declare class Workflow {
     /** A damage roll's bonuses after it is rolled; contributors' wait for the saves when the use has them (offerDeferredDamageBonuses) */
     offerDamageRollBonuses(damageRolls: Roll[]): Promise<Roll[]>;
     recordTargetACModifiers(): void;
-    checkHits(options?: {
+    /**
+     * Work out which targets the attack hits. Called again by a module's reaction that changed the roll or an AC, with
+     * `noTargetOnUseMacro` (the targets were told the first time: neither their macros nor their points run again) and
+     * `noProvokeReaction` (no reactions asked again). `noOnUseMacro` is accepted; checking hits runs none of the use's
+     * own macros. The spellings noOnuseMacro / noTargetOnuseMacro are deprecated.
+     */
+    checkHits(given?: {
         workflowOptions?: WorkflowOptions;
-        noOnuseMacro?: boolean;
+        noOnUseMacro?: boolean;
         noTargetOnUseMacro?: boolean;
+        noProvokeReaction?: boolean; /** @deprecated noOnUseMacro */
+        noOnuseMacro?: boolean; /** @deprecated noTargetOnUseMacro */
+        noTargetOnuseMacro?: boolean;
     }): Promise<void>;
     /**
      * Run one of dnd5e's rolls for `subject`, keeping the flags other modules put on its message config: midi rolls without
@@ -1637,6 +1668,7 @@ export type WorkflowOptions = InexactPartial<{
     isReaction: boolean;
     item: Item.Implementation;
     noConcentrationCheck: boolean;
+    /** @deprecated quiet: "all" */
     noOnUseMacro: boolean;
     noProvokeReaction: boolean;
     noTargetOnUseMacro: boolean;
@@ -1645,8 +1677,11 @@ export type WorkflowOptions = InexactPartial<{
     /** The use isn't checked against the action already used this turn (Enforce actions) */
     notAction: boolean;
     notReaction: boolean;
+    /** @deprecated quiet: "others" */
     onlyOnUseItemMacros: boolean;
     other: boolean;
+    /** A use automation launched: the user's other automation stays out of it (lib/useCause.ts useQuiet) */
+    quiet: string;
     parts: string[];
     rollToggle: boolean;
     rollType: string;

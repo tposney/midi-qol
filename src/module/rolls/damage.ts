@@ -1,4 +1,4 @@
-import { runUsePass } from "../steps/usePoints.js";
+import { PASS_HOOK_HANDLER, runUsePassBy } from "../steps/usePoints.js";
 import type { Activity, DND5ETargetDescriptor, Dnd5eSystem, RollDialogConfig, RollMessageConfig, RollProcessConfig } from "../../globals.js";
 import { applyDamageTypeChoice, applyGivenDamageType } from "../lib/choices.js";
 import { onActivityTypeAdopted } from "../activities/activityPrototype.js";
@@ -88,16 +88,15 @@ async function midiRollDamage(activity: Activity, wrapped: RollDamage, config: R
   let preRollDamageHookId: number | undefined;
   let rollDamageHookId: number | undefined;
   try {
-    if (await callActivityHooks(activity, "midi-qol.preDamageRoll", workflow, activity, config, dialog, message) === false) {
-      console.warn("midi-qol | Damage roll blocked via pre-hook");
-      return;
-    }
-    if (!await runUsePass(workflow, "preDamageRollConfig", async point => {
-      if (!configSettings.allowUseMacro) return;
-      const results = await workflow.callMacros(activity.item, workflow.onUseMacros?.getMacros("preDamageRollConfig"), "OnUse", "preDamageRollConfig", { config, dialog, message });
-      if (results?.some(i => i === false)) point.cancel();
-    }, { config, dialog, message })) {
-      console.warn("midi-qol | Damage roll blocked at preDamageRollConfig");
+    const atConfig = await runUsePassBy(workflow, "preDamageRollConfig", async point => {
+      const results = await workflow.callPassMacros("preDamageRollConfig", { data: { config, dialog, message }, ammunition: false });
+      if (results.some(i => i === false)) point.cancel();
+    }, { config, dialog, message }, async point => {
+      // The hook called here is midi-qol.preDamageRoll: saying no blocks the damage roll, before the pass's macros
+      if (await callActivityHooks(activity, "midi-qol.preDamageRoll", workflow, activity, config, dialog, message) === false) point.cancel();
+    });
+    if (!atConfig.proceed) {
+      console.warn(atConfig.cancelledBy === PASS_HOOK_HANDLER ? "midi-qol | Damage roll blocked via pre-hook" : "midi-qol | Damage roll blocked at preDamageRollConfig");
       return;
     }
     const held = heldKeys(config.event);

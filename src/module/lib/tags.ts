@@ -5,7 +5,7 @@ import { findNearby } from "../utils.js";
 import { outcomes } from "./outcomes.js";
 import { chargeToward } from "./charge.js";
 import { coverFor } from "../services/cover/service.js";
-import { isCasting, useCause } from "./useCause.js";
+import { isCasting, useCause, useQuiet } from "./useCause.js";
 import { Registry } from "../api/registry.js";
 
 /*
@@ -275,6 +275,7 @@ export function registerMidiTags(): void {
   registerTag("use.area", use("Has an area", ({ workflow }) => !!workflow.activity?.target?.template?.type));
   registerTag("use.cause", use("How it came about: direct, reaction, triggered (Then, an entry's use), chain (a leap), overTime, area (a creature in it)", ({ workflow }) => useCause(workflow)));
   // The casting of a spell, not another use of it (a leap, a lingering area's turn, Moonbeam's move): Counterspell
+  registerTag("use.quiet", use("A use automation launched, the user's other automation kept out of it: \"\" (not quiet), others (the used item's own still runs), all (its onUse macros too)", ({ workflow }) => useQuiet(workflow)));
   registerTag("use.casts", use("The casting of a spell (not a leap, a tick, an area's turn or a slotless activity)", ({ workflow }) => isCasting(workflow)));
   // doReactions sets reactionTrigger
   registerTag("use.reaction", use("The reaction trigger it answers (isOpportunity, isCast, isHit...)", ({ workflow }) => (workflow.workflowOptions as { reactionTrigger?: string } | undefined)?.reactionTrigger ?? ""));

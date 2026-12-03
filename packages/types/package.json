@@ -1,6 +1,6 @@
 {
   "name": "@midi-qol/types",
-  "version": "15.0.0",
+  "version": "14.20.0",
   "private": true,
   "description": "TypeScript types for midi-qol's public contract: its services, steps, entries, cues, outcomes and requests",
   "types": "index.d.ts",

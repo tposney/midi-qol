@@ -19,6 +19,7 @@ import { log, i18n, error, i18nFormat, warn, debugEnabled, GameSystemConfig, MOD
 import { saveDisplayMode } from "./lib/saveVisibility.js";
 import { configSettings, checkMechanic, safeGetGameSetting, safeSetGameSetting, playerControlsInvisibleTokens } from "./settings.js";
 import { checkIncapacitated, createConditionData, displayDSNForRoll, expireRollEffect, getCriticalDamage, getDeadStatus, getUnconsciousStatus, getVitalityDeadStatus, getWoundedStatus, hasUsedAction, hasUsedBonusAction, hasUsedReaction, notificationNotify, removeActionUsed, removeBonusActionUsed, removeReactionUsed, expireEffects, DSNMarkDiceDisplayed, evalAllConditionsAsync, hasCondition, MidiOptions, getVitalityItem, checkMagicResistanceAndVulnerability, isAutoFastForward, FastForwardRollType, buildRollChoices, selectBestRollChoice, getTokenPerimeterPolygon, closestPointOnPerimeter, measurePointDistance, setUserInitiatedTarget, dnd5eRollType, updateUserTargets, processTurnOverTime, toggleStatus, isActivityType, speakerFor, isMessageMode, queueActorEffects } from "./utils.js";
+import { runConcentrationCheck, runDeathSave } from "./lib/creaturePoints.js";
 import { passedOverChoice } from "./lib/rollChoice.js";
 import { computeActivityTemplateTargets } from "./activities/activityHelpers.js";
 import { installedModules } from "./setupModules.js";
@@ -408,7 +409,8 @@ export let actorAbilityRollPatching = () => {
   libWrapper.register(MODULE_ID, "CONFIG.Actor.documentClass.prototype.rollSavingThrow", rollSavingThrow, "MIXED");
   libWrapper.register(MODULE_ID, "CONFIG.Dice.BasicRoll.buildEvaluate", buildEvaluate, "WRAPPER");
   libWrapper.register(MODULE_ID, "CONFIG.Actor.documentClass.prototype.rollAbilityCheck", rollAbilityCheck, "MIXED");
-  libWrapper.register(MODULE_ID, "CONFIG.Actor.documentClass.prototype.rollDeathSave", rollDeathSave, "WRAPPER");
+  // MIXED: a handler of the deathSave.roll point may cancel the roll
+  libWrapper.register(MODULE_ID, "CONFIG.Actor.documentClass.prototype.rollDeathSave", rollDeathSave, "MIXED");
   libWrapper.register(MODULE_ID, "CONFIG.Actor.documentClass.prototype.rollSkill", rollSkill, "MIXED");
   libWrapper.register(MODULE_ID, "CONFIG.Actor.documentClass.prototype.rollToolCheck", rollToolCheck, "MIXED");
 }
@@ -1537,8 +1539,8 @@ export async function rollToolCheck(this: Actor.Implementation, wrapped, config:
 }
 
 async function rollDeathSave(this: Actor.Implementation, wrapped, config: RollProcessConfig = {}, dialog: RollDialogConfig = {}, message: RollMessageConfig = {}) {
+  if (!(await runDeathSave(this))) return null;
   config.midiOptions ??= {};
-  const deathSaveBonus = this.flags?.[MODULE_ID]?.deathSaveBonus;
 
   let hasPreComputedAdvantage = false;
   if (!config.midiOptions.recomputeAdvantage) {
@@ -1574,23 +1576,6 @@ async function rollDeathSave(this: Actor.Implementation, wrapped, config: RollPr
   const options: MidiOptions = {};
   if (advantage !== undefined) options.advantage = advantage;
   if (disadvantage !== undefined) options.disadvantage = disadvantage;
-
-  // Only reached when set on the actor directly; effects are mapped by DAE to system.attributes.death.roll.bonus. Remove in 14.6.10.
-  if (deathSaveBonus) {
-    foundry.utils.logCompatibilityWarning(
-      "midi-qol | flags.midi-qol.deathSaveBonus is deprecated; use system.attributes.death.roll.bonus. Setting it on an actor directly stops working in 14.6.10.",
-      { once: true });
-    const conditionData = createConditionData({ workflow: undefined, target: undefined, actor: this });
-    let bonus: any;
-    if (typeof deathSaveBonus === "number") {
-      bonus = deathSaveBonus;
-    } else {
-      bonus = await evalAllConditionsAsync(this, "flags.midi-qol.deathSaveBonus", conditionData);
-    }
-    if (bonus) {
-      options.parts = [bonus];
-    }
-  }
 
   foundry.utils.mergeObject(config.midiOptions, options);
   const blindSaveRoll = configSettings.rollSavesBlind.includes("all") || configSettings.rollSavesBlind.includes("death");
@@ -1632,7 +1617,7 @@ async function rollDeathSave(this: Actor.Implementation, wrapped, config: RollPr
   }
 }
 
-export function deathSaveHook(rolls: Roll[], { chatString, subject: actor }: { chatString: string; updates: Actor.UpdateData; subject: Actor.Implementation }) {
+export function deathSaveHook(rolls: Roll[], { subject: actor }: { subject: Actor.Implementation }) {
   // Statistics count death saves from this cue
   if (actor) {
     if (rolls instanceof Roll) rolls = [rolls];
@@ -1642,7 +1627,7 @@ export function deathSaveHook(rolls: Roll[], { chatString, subject: actor }: { c
       raiseCreatureCue("deathSave.rolled", tokenFor(actor), { actor, outcome: { save: { success: critical || (!fumble && !failure), critical, fumble, total: roll.total ?? undefined } } });
     }
   }
-  if (chatString === "DND5E.DeathSaveFailure") applyFailedDeathSaves(actor);
+  // Three failures: lib/creatureRules.ts, from the deathSave.rolled fact
 }
 
 /** Three failed death saves (rolled, or from damage at 0 HP): midi's dead status replaces unconscious. */
@@ -2410,15 +2395,20 @@ export async function challengeConcentration(this: Actor.Implementation, wrapped
   if (skipConcentrationActorUuids.delete(this.uuid)) {
     return;
   }
-  if (["chatOnly"].includes(configSettings.doConcentrationCheck))
-    return wrapped({ dc, ability });
   // @ts-expect-error no dnd5e-types
   const isConcentrating = this.concentration.effects.size > 0;
+  if (["chatOnly"].includes(configSettings.doConcentrationCheck)) {
+    const asked = isConcentrating ? await runConcentrationCheck(this, dc) : dc;
+    return asked === undefined ? null : wrapped({ dc: asked, ability });
+  }
   if (!isConcentrating) return null;
   // @ts-expect-error no dnd5e-types
   if (configSettings.concentrationIncapacitatedConditionCheck && (hasCondition(this, "incapacitated") || this.system.attributes.hp.value <= 0)) return;
   // dnd5e's concentration prompt; midi asks the owner to roll it as it renders (utils processConcentrationRequestMessage)
-  if (["chat"].includes(configSettings.doConcentrationCheck)) return wrapped({ dc, ability });
+  if (["chat"].includes(configSettings.doConcentrationCheck)) {
+    const asked = await runConcentrationCheck(this, dc);
+    return asked === undefined ? null : wrapped({ dc: asked, ability });
+  }
   // "item": rolled when dnd5e.damageActor updates the damage
   return;
 }

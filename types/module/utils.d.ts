@@ -5,7 +5,7 @@ import type { AttackModifier } from "./Workflow.js";
 import { TokenDocumentSet } from "./lib/tokenDocumentSet.js";
 import { AttributionEntry, AttributionMap, AugmentedEvent, Workflow, WorkflowOptions, WorkflowRollOptions } from "./Workflow.js";
 import { type StandingChoice } from "./services/rollBonuses/standing.js";
-import { Activity, ActivityUseConfiguration, CalcDamageOptions, MidiChangeData, DamageDescription, DamageListEntry, PreComputedAdvantageData, PreSetupDamageListEntry, RollDialogConfig, RollMessageConfig, TokenOrDocument, DND5ETargetDescriptor, SaveDetails } from "../globals.js";
+import { Activity, ActivityUseConfiguration, CalcDamageOptions, MidiChangeData, DamageDescription, DamageDetailsByCategory, DamageListEntry, PreComputedAdvantageData, PreSetupDamageListEntry, RollDialogConfig, RollMessageConfig, TokenOrDocument, DND5ETargetDescriptor, SaveDetails } from "../globals.js";
 import Token = foundry.canvas.placeables.Token;
 import { AnyObject } from "fvtt-types/utils";
 export type ReactionItemReference = {
@@ -26,6 +26,12 @@ export type ReactionItem = {
     baseItem: Item;
 } | Activity;
 export declare function midiFlag(flag: string): string;
+/**
+ * Whether one of midi's true/false flags is on for an actor. Each effect's value is evaluated on its own, so several
+ * effects setting the flag work whatever they combine to on the actor (core adds or joins them); a value set on the
+ * actor directly is evaluated as it stands.
+ */
+export declare function midiFlagOn(actor: Actor.Implementation | null | undefined, flag: string, conditionData?: AnyObject): boolean;
 export declare function getDamageType(flavorString?: string): string | undefined;
 /**
 *  Modifies the provided damageItem! For use during the isDamaged macro passes.
@@ -92,6 +98,23 @@ export declare function setupDamageDetails(actorDamage: PreSetupDamageListEntry,
  * Not enumerable, so copies and the card never carry them.
  */
 export declare function withDeprecatedDamageFields<T extends DamageListEntry>(entry: T): T;
+/** A damage entry's lists by midi's category, as `damageDetails` held them before 14.7.0 */
+export declare function damageDetailsByCategory(entry: Pick<DamageListEntry, "calculatedDamages" | "damages" | "options">): DamageDetailsByCategory;
+/**
+ * Damage plus healing (healing counts as negative) from an entry or its `calculatedDamages`, rounded towards zero and
+ * not limited to the hit points the creature had: `healingAdjustedTotalDamage` before 14.7.0.
+ */
+export declare function healingAdjustedTotalDamage(entry: Pick<DamageListEntry, "calculatedDamages"> | DamageDescription[]): number;
+/** A use's rolls summed with healing as negative and temporary hit points left out: `workflow.healingAdjustedDamageTotal` and its bonus / other forms */
+export declare function healingAdjustedRollTotal(rolls: Roll[] | undefined): number;
+export declare const damageTotals: {
+    /** A calculated list's amounts: { amount, healing, temp, vitality, tempMax } */
+    amounts: typeof calculateDamageAmounts;
+    healingAdjusted: typeof healingAdjustedTotalDamage;
+    healingAdjustedRolls: typeof healingAdjustedRollTotal;
+    byCategory: typeof damageDetailsByCategory;
+    sumRolls: typeof sumRolls;
+};
 type TargetDamageRecord = Omit<PreSetupDamageListEntry, "options"> & {
     options?: CalcDamageOptions;
 };
@@ -767,72 +790,11 @@ export declare function getOptionalCountRemaining(actor: Actor.Implementation, f
 export declare function removeEffectGranting(actor: Actor.Implementation, changeKey: string): Promise<any>;
 export declare function hasEffectGranting(actor: Actor.Implementation, key: string, selector: string, owner?: any): {} | null;
 export declare function maxCastLevel(actor: Actor.Implementation): any;
-export declare const reactionTypes: {
-    reaction: {
-        prompt: string;
-        triggerLabel: string;
-    };
-    reactiontargeted: {
-        prompt: string;
-        triggerLabel: string;
-    };
-    reactionhit: {
-        prompt: string;
-        triggerLabel: string;
-    };
-    reactionmissed: {
-        prompt: string;
-        triggerLabel: string;
-    };
-    reactioncritical: {
-        prompt: string;
-        triggerLabel: string;
-    };
-    reactionfumble: {
-        prompt: string;
-        triggerLabel: string;
-    };
-    reactionheal: {
-        prompt: string;
-        triggerLabel: string;
-    };
-    reactiondamage: {
-        prompt: string;
-        triggerLabel: string;
-    };
-    reactionpreattack: {
-        prompt: string;
-        triggerLabel: string;
-    };
-    reactionattacked: {
-        prompt: string;
-        triggerLabel: string;
-    };
-    reactionsave: {
-        prompt: string;
-        triggerLabel: string;
-    };
-    reactionsavefail: {
-        prompt: string;
-        triggerLabel: string;
-    };
-    reactionsavesuccess: {
-        prompt: string;
-        triggerLabel: string;
-    };
-    reactionmoved: {
-        prompt: string;
-        triggerLabel: string;
-    };
-    reactionopportunity: {
-        prompt: string;
-        triggerLabel: string;
-    };
-    reactioncast: {
-        prompt: string;
-        triggerLabel: string;
-    };
-};
+/** The reaction trigger types with their prompt and label (steps/reactionTriggers.ts) */
+export declare const reactionTypes: Record<string, {
+    prompt: string;
+    triggerLabel: string;
+}>;
 export declare function reactionPromptFor(triggerType: string): string;
 export declare function reactionTriggerLabelFor(triggerType: string): string;
 export declare function doReactions(targetRef: TokenOrDocument | string, triggerTokenRef: string | null | undefined, triggeringRoll: Roll | null | undefined, triggerType: string, options?: any): Promise<{

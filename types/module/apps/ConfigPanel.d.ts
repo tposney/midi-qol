@@ -1,3 +1,5 @@
+/** The Table settings opened (a GM's), at a section ("<tab>:<section id>") when one is named */
+export declare function openSettingsPanel(section?: string): Promise<void>;
 declare const ConfigPanel_base: import("fvtt-types/src/foundry/client/applications/api/handlebars-application.mjs").default.Mix<typeof import("fvtt-types/src/foundry/client/applications/api/application.mjs").default>;
 export declare class ConfigPanel extends ConfigPanel_base {
     #private;

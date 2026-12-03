@@ -1,4 +1,4 @@
-export declare const DAE_REQUIRED_VERSION = "14.6.7";
+export declare const DAE_REQUIRED_VERSION = "14.6.11";
 export declare const USEFUL_MODULE_VERSIONS: {
     "about-time": string;
     ActiveAuras: string;

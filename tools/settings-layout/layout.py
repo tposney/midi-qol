@@ -8,7 +8,8 @@ either by hand: change this file or its data and run it).
   config setting's key, {"setting": "<game setting key>"}, {"part": "<rows/<part>.hbs>"}, or {"open": "<a window of
   apps/ConfigPanel.ts SETTINGS_OPENERS>"}; options: pairs (settings
   drawn side by side), shownWhen / when / unless (reveals).
-- table.json: each config setting's control (label, hint, control, choices, step/min/max ...).
+- table.json: each config setting's control (label, hint, control, choices, choiceHints, hintItems, step/min/max ...): a setting is added or
+  changed here, never in settingsTable.ts (test/settingsRegistry.test.ts fails when the two differ).
 - rows.json: the settings' rows as they were in the old tab templates (labels and hints the table falls back to).
 
 settingsTable.ts keeps its own head (the types, above `export const MIDI_SETTINGS`): only the table is rewritten.
@@ -64,7 +65,7 @@ layout=[
  ("chat","blind",L+"blind",["rollChecksBlind","rollSavesBlind","rollSkillsBlind","blindRollDisplay",{"setting":"ForceHideRoll"},{"setting":"showGM"}],{}),
  ("chat","extras",L+"extras",["useCustomSounds",{"open":"sounds","shownWhen":"useCustomSounds"},{"setting":"TokenVisualsOff"},{"setting":"PresentationWait"}],{}),
  ("chat","authoringWindow",None,[{"open":"authoring"}],{}),
- ("authoring","authoring",None,[{"setting":"OverlayItems"},{"part":"overlaySources"},{"setting":"EntryEditorPlayers"},"conditionEditorEnabled","rulesTextFill","rulesTextCompendium","midiPropertiesTabRole","allowActorUseMacro","allowUseMacro"],{}),
+ ("authoring","authoring",None,[{"setting":"OverlayItems"},{"part":"overlaySources"},{"setting":"EntryEditorPlayers"},"conditionEditorEnabled","rulesTextFill","rulesTextCompendium","midiPropertiesTabRole","allowActorUseMacro"],{}),
 ]
 tabs=["overview","rolls","workflow","measurement","rules","concentration","reactions","combat","interactions","chat","modules"]
 table=json.load(open(S+"/table.json")); [table.pop(k,None) for k in ("optionalRulesEnabled","rollStatistics")]
@@ -102,12 +103,19 @@ for k,e in table.items():
         was=oldrows.get(k,{}).get("tab")
         if was and was!=placed[k]: e["was"]=was
 # emit table
-def ts(v): return json.dumps(v)
+def ts(v):
+    if isinstance(v,dict): return "{ "+", ".join(f"{k}: {ts(x)}" for k,x in v.items())+" }"
+    if isinstance(v,list): return "["+", ".join(ts(x) for x in v)+"]"
+    return json.dumps(v)
 lines=[]
-order=["group","was","label","hint","control","choices","midiSelect","plain","step","min","max","placeholder","part","editor"]
+order=["group","was","label","hint","control","choices","choiceHints","hintItems","midiSelect","plain","step","min","max","placeholder","part","editor"]
+# a list or an object of lang keys goes on a line of its own
+own=lambda e,f: f in ("choiceHints","hintItems") and isinstance(e[f],dict)
 for k,e in table.items():
-    body=", ".join(f"{f}: {ts(e[f])}" for f in order if f in e)
-    lines.append(f"  {ts(k)}: {{ {body} }},")
+    assert not set(e)-set(order), (k,set(e)-set(order))
+    body=", ".join(f"{f}: {ts(e[f])}" for f in order if f in e and not own(e,f))
+    more="".join(f",\n    {f}: {ts(e[f])}" for f in order if f in e and own(e,f))
+    lines.append(f"  {ts(k)}: {{ {body}{more} }},")
 src=open("src/module/lib/settingsTable.ts").read(); head=src[:src.index("export const MIDI_SETTINGS")]
 head=head.replace(''' * Groups: the panel's tabs (gm, player, workflow, concentration, reactions, interactions, combat, misc, mechanics, rules); "rollStats" (the''',''' * Groups: the panel's tabs (lib/settingsLayout.ts: rolls, workflow, measurement, rules, concentration, reactions, combat, interactions, chat); "rollStats" (the''')
 if 'control?:' not in head: head=head.replace('''  /** Edited by its own window, not a panel field */''','''  /** The tab it was on before the 2026-11 reorganisation (the panel's search finds it by that tab's name) */
@@ -143,6 +151,8 @@ export interface SettingRowLayout {
   part?: string;
   /** One of midi's own game settings (not a key of the stored config): drawn from its registration, saved as that setting */
   setting?: string;
+  /** A button opening a window that holds settings of its own (apps/ConfigPanel.ts SETTINGS_OPENERS) */
+  open?: string;
   shownWhen?: string;
   when?: string;
   unless?: string;
@@ -151,8 +161,6 @@ export interface SettingSectionLayout {
   tab: string;
   id: string;
   /** Its heading (a lang key) */
-  /** A button opening a window that holds settings of its own (apps/ConfigPanel.ts SETTINGS_OPENERS) */
-  open?: string;
   label?: string;
   note?: string;
   rows: readonly (string | SettingRowLayout)[];

@@ -3,6 +3,7 @@ import type { Activity } from "../../../globals.js";
 import { configSettings } from "../../settings.js";
 import { completeActivityUse } from "../../utils.js";
 import { registerInteraction } from "../interactions/registry.js";
+import { atUsePass } from "../../steps/usePoints.js";
 
 /*
  * Click to attack. With the Click to attack setting:
@@ -132,7 +133,7 @@ export function clickToAttackTakes(token: Token.Implementation, event: { altKey?
 export function setupClickToAttack() {
   document.addEventListener("keydown", event => { if (event.key === "Escape" && primed) cancelPrimed(); });
   document.addEventListener("contextmenu", () => cancelPrimed(), true);
-  Hooks.on("midi-qol.RollComplete" as never, ((workflow: { activity?: Activity, actor?: Actor.Implementation }) => {
+  atUsePass("rollComplete", "midi-qol.clickToAttack", ((workflow: { activity?: Activity, actor?: Actor.Implementation }) => {
     if (isAttack(workflow.activity) && workflow.actor?.uuid && workflow.activity.uuid) lastAttack.set(workflow.actor.uuid, workflow.activity.uuid);
   }) as never);
   registerInteraction(ATTACK_INTERACTION, {

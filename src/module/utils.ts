@@ -1,3 +1,5 @@
+import { deprecation, RELEASES } from "./lib/compatLine.js";
+import { currentReactionCondition, DEPRECATED_REACTION_LABELS, reactionLabelOf, reactionTrigger, reactionTypeTable } from "./steps/reactionTriggers.js";
 import { tokenFor } from "./lib/tokenResolver.js";
 import { trace } from "./api/trace.js";
 import { sharesInside } from "./services/interactions/carried.js";
@@ -49,6 +51,11 @@ import Token = foundry.canvas.placeables.Token;
 import { AnyMutableObject, AnyObject } from "fvtt-types/utils";
 import { contestedRoll } from "./lib/contestedRoll.js";
 import { addCardNote } from "./lib/cardNotes.js";
+import { intercept } from "./api/contracts.js";
+import type { UsePoint } from "./steps/usePoints.js";
+
+/** completeActivityUse waits in progress: each has its own handler ids */
+let useWaits = 0;
 
 const { ApplicationV2, DialogV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -61,8 +68,6 @@ export function midiFlag(flag: string): string {
   return `flags.${MODULE_ID}.${flag}`;
 }
 
-export function getDamageType(flavorString: string = ''): string | undefined {
-  if (flavorString === '') return "none";
 /**
  * Whether one of midi's true/false flags is on for an actor. Each effect's value is evaluated on its own, so several
  * effects setting the flag work whatever they combine to on the actor (core adds or joins them); a value set on the
@@ -73,6 +78,8 @@ export function midiFlagOn(actor: Actor.Implementation | null | undefined, flag:
   return !!evalAllConditions(actor, midiFlag(flag), conditionData ?? createConditionData({ actor }));
 }
 
+export function getDamageType(flavorString: string = ''): string | undefined {
+  if (flavorString === '') return "none";
   if (GameSystemConfig.damageTypes[flavorString] !== undefined) {
     return flavorString;
   }
@@ -503,8 +510,6 @@ export function withDeprecatedDamageFields<T extends DamageListEntry>(entry: T):
   return entry;
 }
 
-/**
- * The image of whatever granted uncanny dodge, for the damage tray. Resolved during damage calculation: the flag is a
 /*
  * MidiQOL.damageTotals: figures worked out from a damage entry's lists or from a use's rolls. They read plain data
  * only, so they give the same answer for a copy of an entry or one sent over a socket, where the deprecated fields
@@ -551,6 +556,8 @@ export const damageTotals = {
   sumRolls
 };
 
+/**
+ * The image of whatever granted uncanny dodge, for the damage tray. Resolved during damage calculation: the flag is a
  * reaction's, gone before anything re-renders.
  */
 function uncannyDodgeSourceIcon(actor: Actor.Implementation): string | undefined {
@@ -2248,42 +2255,21 @@ export async function completeActivityUse(activityRef: Activity | string | undef
         targetsToUse = new TokenDocumentSet(game.user?.targets);
       }
 
-      let abortHookName = `midi-qol.preAbort.${activity?.uuid}`;
-      if (!(activity)) {
-        // Magic items roll a pseudo item: the generic hook
-        abortHookName = "midi-qol.preAbort";
-      }
       usage.sequenceId = foundry.utils.randomID();
-      let completeHookName = `midi-qol.postCleanup.${activity.uuid}`;
-      // @ts-expect-error no clue
-      if (!activity || activity.activity?.id || isActivityType(activity, "cast")) {
-        // Magic items roll a pseudo item; forward and cast activities complete with the spell activity's UUID.
-        // The generic hook, gated on sequenceId, matches the right workflow.
-        completeHookName = "midi-qol.postCleanup";
-      }
-
-      // Both hooks and the timeout do the same cleanup: unregister hooks, resolve.
+      // The use started here, known by its sequence id: over when it is aborted or has cleaned up (its points), or at the timeout
       let timeoutId: ReturnType<typeof setTimeout> | undefined;
+      const waiting: (() => void)[] = [];
       const cleanupAndResolve = (result: any, source?: string) => {
         if (timeoutId !== undefined) { clearTimeout(timeoutId); timeoutId = undefined; }
-        //@ts-expect-error dynamic hook name
-        Hooks.off(abortHookName, abortHookId);
-        //@ts-expect-error dynamic hook name
-        Hooks.off(completeHookName, completeHookId);
-        if (source && debugEnabled > 0) warn(`completeActivityUse ${source}: ${activity?.item?.name} ${completeHookName}`);
+        for (const stop of waiting.splice(0)) stop();
+        if (source && debugEnabled > 0) warn(`completeActivityUse ${source}: ${activity?.item?.name}`);
         resolve(result);
       };
-
-      //@ts-expect-error dynamic hook name
-      const abortHookId = Hooks.on(abortHookName, (workflow: Workflow) => {
-        if (workflow.sequenceId !== usage.sequenceId) return;
-        cleanupAndResolve(workflow, "preAbort");
-      });
-      //@ts-expect-error dynamic hook name
-      const completeHookId = Hooks.on(completeHookName, (workflow: Workflow) => {
-        if (workflow.sequenceId !== usage.sequenceId) return;
-        cleanupAndResolve(workflow, "postCleanup");
-      });
+      const wait = ++useWaits;
+      for (const [point, source] of [["use.preAbort", "preAbort"], ["use.postCleanup", "postCleanup"]] as const)
+        waiting.push(intercept<UsePoint>(point, `midi-qol.completeUse.${wait}.${source}`, ({ workflow }) => {
+          if (workflow.sequenceId === usage.sequenceId) cleanupAndResolve(workflow, source);
+        }));
       timeoutId = setTimeout(() => {
         cleanupAndResolve(undefined, "timeout");
       }, maxWait * 1000);
@@ -2308,10 +2294,10 @@ export async function completeActivityUse(activityRef: Activity | string | undef
     newUsage.midiOptions ??= {};
     newUsage.midiOptions.targetsToUse = targetsToUse.uuids;
     if (usage.midiOptions.rollAs) newUsage.midiOptions.rollAs = usage.midiOptions.rollAs.uuid ?? undefined;
-    const data = {
-      activityUuid: activity.uuid,
     // By id: a User given as a document doesn't survive being sent
     if (asUser) newUsage.midiOptions.asUser = asUser.id;
+    const data = {
+      activityUuid: activity.uuid,
       actorUuid: activity.item.parent?.uuid,
       usage: newUsage,
       dialog,
@@ -2425,8 +2411,6 @@ export type MidiOptions = {
 type SerializedMidiOptions = Omit<MidiOptions, "targetsToUse" | "rollAs" | "asUser"> & {
   targetsToUse?: string[];
   rollAs?: string;
-}
-
   asUser?: string | null;
 }
 
@@ -2438,6 +2422,8 @@ function useAsUser(midiOptions: MidiOptions): User.Implementation | null | undef
   let asUser: User.Implementation | undefined | null = (typeof midiOptions.asUser === "string") ? game.users?.get(midiOptions.asUser) : midiOptions.asUser;
   if (!asUser?.active && (midiOptions.checkGMstatus && !game.user?.isGM)) asUser = preferredActiveGM();
   return asUser ?? game.user;
+}
+
 export async function completeItemUse(itemRef: Item.Implementation | string, config: ActivityUseConfiguration & { legacy?: boolean, chooseActivity?: boolean } = {}, dialog: RollDialogConfig = {}, message: RollMessageConfig = {}) {
   const item = (typeof itemRef === "string") ? (await fromUuid(itemRef) as Item.Implementation | undefined) : itemRef;
   const { legacy, chooseActivity, ...activityConfig } = config;
@@ -2455,8 +2441,6 @@ export async function completeItemUse(itemRef: Item.Implementation | string, con
     const selected: Activity = item.system.activities.find(a => a.id === activityId || a.identifier === activityIdentifier)
     if (selected) return completeActivityUse(selected, activityConfig, dialog, message);
   }
-  // Usable activities: no riders, automationOnly, or failed canUse
-  // @ts-expect-error no dnd5e-types
   // A use for another user (asUser) is theirs from the start: the whole item use goes to their client, where its
   // activity is chosen. An item only this client has (not the actor's or the world's own) can't be found there: its
   // activity is chosen here and that activity's use is sent.
@@ -2473,6 +2457,8 @@ export async function completeItemUse(itemRef: Item.Implementation | string, con
     remote.midiOptions.asUser = asUser.id;
     return restoreWorkflowTokenSets(await queryUser(asUser, "completeItemUseAs", { itemUuid: item.uuid, config: remote, dialog, message }));
   }
+  // Usable activities: no riders, automationOnly, or failed canUse
+  // @ts-expect-error no dnd5e-types
   const activities = item.system.activities?.filter(a =>
     a.canUse !== false &&
     !a.isRider &&
@@ -4145,33 +4131,14 @@ export function maxCastLevel(actor: Actor.Implementation) {
   return pactLevel;
 }
 
-export const reactionTypes = {
-  "reaction": { prompt: "midi-qol.reactionFlavorHit", triggerLabel: "isHit" },
-  "reactiontargeted": { prompt: "midi-qol.reactionFlavorTargeted", triggerLabel: "isTargeted" },
-  "reactionhit": { prompt: "midi-qol.reactionFlavorHit", triggerLabel: "isHit" },
-  "reactionmissed": { prompt: "midi-qol.reactionFlavorMiss", triggerLabel: "isMissed" },
-  "reactioncritical": { prompt: "midi-qol.reactionFlavorCrit", triggerLabel: "isCrit" },
-  "reactionfumble": { prompt: "midi-qol.reactionFlavorFumble", triggerLabel: "isFumble" },
-  "reactionheal": { prompt: "midi-qol.reactionFlavorHeal", triggerLabel: "isHealed" },
-  "reactiondamage": { prompt: "midi-qol.reactionFlavorDamage", triggerLabel: "isDamaged" },
-  "reactionpreattack": { prompt: "midi-qol.reactionFlavorPreAttack", triggerLabel: "preAttack" },
-  "reactionattacked": { prompt: "midi-qol.reactionFlavorAttacked", triggerLabel: "isAttacked" },
-  "reactionsave": { prompt: "midi-qol.reactionFlavorSave", triggerLabel: "isSave" },
-  "reactionsavefail": { prompt: "midi-qol.reactionFlavorSaveFail", triggerLabel: "isSaveFail" },
-  "reactionsavesuccess": { prompt: "midi-qol.reactionFlavorSaveSuccess", triggerLabel: "isSaveSuccess" },
-  "reactionmoved": { prompt: "midi-qol.reactionFlavorMoved", triggerLabel: "isMoved" },
-  "reactionopportunity": { prompt: "midi-qol.reactionFlavorOpportunity", triggerLabel: "isOpportunity" },
-  // A spell being cast near the reactor (Counterspell)
-  "reactioncast": { prompt: "midi-qol.reactionFlavorCast", triggerLabel: "isCast" }
-};
+/** The reaction trigger types with their prompt and label (steps/reactionTriggers.ts) */
+export const reactionTypes: Record<string, { prompt: string, triggerLabel: string }> = reactionTypeTable();
 
 export function reactionPromptFor(triggerType: string): string {
-  if (reactionTypes[triggerType]) return reactionTypes[triggerType].prompt;
-  return "midi-qol.reactionFlavorAttack";
+  return reactionTrigger(triggerType)?.prompt ?? "midi-qol.reactionFlavorAttack";
 }
 export function reactionTriggerLabelFor(triggerType: string): string {
-  if (reactionTypes[triggerType]) return reactionTypes[triggerType].triggerLabel;
-  return "reactionHit";
+  return reactionLabelOf(triggerType);
 }
 
 /** The optional AC bonus key a reaction phase offers */
@@ -5106,6 +5073,12 @@ function mySafeEval(expression: string, sandbox: AnyMutableObject, onErrorReturn
 
 export async function evalReactionActivationCondition(workflow: Workflow, condition: string | undefined | boolean, target: TokenOrDocument, options: any = {}): Promise<boolean> {
   if (options.errorReturn === undefined) options.errorReturn = false
+  if (typeof condition === "string") {
+    const { condition: current, replaced } = currentReactionCondition(condition);
+    for (const old of replaced)
+      deprecation(`midi-qol | the reaction trigger "${old}" in a reaction condition is now "${DEPRECATED_REACTION_LABELS[old]}": ${options.item?.name ?? "an item"}'s condition still uses the old name`, { since: RELEASES.first, until: RELEASES.renames, once: true });
+    condition = current;
+  }
   return evalActivationCondition(workflow, condition, target, options);
 }
 export async function evalActivationCondition(workflow: Workflow | undefined, condition: string | undefined | boolean, target?: TokenOrDocument, options: any = {}): Promise<boolean> {

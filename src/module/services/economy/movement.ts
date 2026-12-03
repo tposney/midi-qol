@@ -7,6 +7,7 @@ import { actionKindOf, movementBudget } from "./movementRules.js";
 import { registerForcedAction } from "../forcedMovement/service.js";
 import { STAND_ACTION, standCost, standsUp } from "./prone.js";
 import { dragCostFor } from "../interactions/grapple.js";
+import { atUsePass } from "../../steps/usePoints.js";
 
 export { actionKindOf, movementBudget };
 
@@ -80,7 +81,7 @@ export function isDisengaged(actor: Actor.Implementation | null | undefined): bo
 /** A use of a Dash or Disengage activity takes it (dnd5e's Cunning Action, CPR's Dash and Disengage items, a monster's) */
 export function setupMovementActions() {
   registerForcedAction();
-  Hooks.on("midi-qol.RollComplete", async (workflow: { activity?: { name?: string | null, identifier?: string, item?: Item.Implementation }, actor?: Actor.Implementation, aborted?: boolean }) => {
+  atUsePass("rollComplete", "midi-qol.movement", async (workflow: { activity?: { name?: string | null, identifier?: string, item?: Item.Implementation }, actor?: Actor.Implementation, aborted?: boolean }) => {
     if (workflow.aborted || !workflow.actor?.isOwner) return;
     const kind = actionKindOf(workflow.activity);
     if (kind === "dash") await takeDash(workflow.actor);

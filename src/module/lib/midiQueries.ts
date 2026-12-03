@@ -36,6 +36,11 @@ export function registerMidiQuery(name: string, handler: MidiQueryHandler): void
  * `CONFIG.debug.midiQueriesViaServer` sends a query to oneself through the server too (tests).
  */
 export async function queryUser(user: User.Implementation | null | undefined, name: string, ...args: unknown[]): Promise<any> {
+  return queryUserWithin(user, name, undefined, ...args);
+}
+
+/** As queryUser, giving up after `timeout` milliseconds (Foundry's query timeout: it then rejects) */
+export async function queryUserWithin(user: User.Implementation | null | undefined, name: string, timeout: number | undefined, ...args: unknown[]): Promise<any> {
   if (!user) throw new Error(`midi-qol | ${name}: no user to ask`);
   const handler = handlers.get(name)?.value;
   if (!handler) throw new Error(`midi-qol | ${name} is not a midi query`);
@@ -43,7 +48,7 @@ export async function queryUser(user: User.Implementation | null | undefined, na
   // As a remote call sees them: through the codec (socketlib's wrapper did the same for a call to oneself)
   const roundTrip = (value: unknown) => mapOptions(mapOptions(value, encodeWorkflowOptions), decodeWorkflowOptions);
   if (user.isSelf && !viaServer) return roundTrip(await handler.call({ socketdata: { userId: game.user?.id } }, ...args.map(roundTrip)));
-  const result = await user.query(QUERY, { name, args: args.map(arg => mapOptions(arg, encodeWorkflowOptions)), userId: game.user?.id });
+  const result = await user.query(QUERY, { name, args: args.map(arg => mapOptions(arg, encodeWorkflowOptions)), userId: game.user?.id }, timeout === undefined ? undefined : { timeout });
   return mapOptions(result, decodeWorkflowOptions);
 }
 

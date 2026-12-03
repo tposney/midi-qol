@@ -19,6 +19,7 @@ import { actionRollAction, activityRollAction, byRollAction, isActivityRef, toRo
 import { originView } from "./conditionData.js";
 import { applyingActivity, originActor, registerAction, registerEffectEntryReader, registerEvent, type ActionRun } from "./engine.js";
 import type { Entry, EntryAction } from "./types.js";
+import { onceAtUsePass } from "../../steps/usePoints.js";
 
 /*
  * `flags.midi-qol.OverTime` read as entries (the OverTime editor still writes the key). Each change becomes an entry
@@ -242,16 +243,12 @@ async function runTickUse(actor: Actor.Implementation, effect: ActiveEffect.Impl
   item.prepareData();
   // @ts-expect-error no dnd5e-types
   item.prepareFinalAttributes();
-  // The outcome is acted on at midi-qol.RollComplete, while the use finishes; the next tick waits for this use
+  // The outcome is acted on at the point use.rollComplete, while the use finishes; the next tick waits for this use
   await previousTick;
-  let hookId: number | undefined;
+  let stop: (() => void) | undefined;
   const rollComplete = new Promise<Workflow | undefined>(resolve => {
-    hookId = Hooks.on("midi-qol.RollComplete", async (done: Workflow) => {
-      // The use clones the item (activity.use): matched by its id, a random one per tick
-      if ((done.item?.id ?? done.activity?.item?.id) !== item.id) return;
-      if (hookId !== undefined) Hooks.off("midi-qol.RollComplete", hookId);
-      resolve(done);
-    });
+    // Once, narrowed to this tick's item: the use clones it (activity.use), with the same uuid, a random one per tick
+    stop = onceAtUsePass("rollComplete", { item: item.uuid ?? "" }, done => resolve(done));
   });
   let workflow: Workflow | undefined;
   try {
@@ -271,7 +268,7 @@ async function runTickUse(actor: Actor.Implementation, effect: ActiveEffect.Impl
     console.warn("midi-qol | overtime tick | completeItemUse error", err);
     return null;
   } finally {
-    if (hookId !== undefined) Hooks.off("midi-qol.RollComplete", hookId);
+    stop?.();
   }
   return workflow;
 }

@@ -23,7 +23,7 @@ export function registerEffectsSteps(): void {
     const fx = await workflow.effectsResolve(ammo.ammunition, ammoTargets.ammunitionEffectTargets);
     const data = workflow.effectsApplicationData();
     await workflow.applyTargetEffects(fx, ammo, ammoTargets, data);
-    if (configSettings.allowUseMacro && workflow.workflowOptions.noTargetOnUseMacro !== true) await workflow.triggerTargetMacros(["postTargetEffectApplication"], workflow.targets);
+    await workflow.triggerTargetMacros(["postTargetEffectApplication"], workflow.targets);
     const selfEffects = await workflow.applySelfEffects(fx, ammo, ammoTargets, data);
     await workflow.applyCESelfEffect(fx, data, selfEffects);
     await placeOwnEnchantment(workflow);

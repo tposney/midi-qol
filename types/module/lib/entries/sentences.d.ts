@@ -22,6 +22,7 @@ export interface SentenceContext {
     activities?: {
         id: string;
         name?: string;
+        identifier?: string;
     }[];
 }
 /** The conditions offered as ready-made (the form's "add a common condition"): the phrases with nothing to fill */

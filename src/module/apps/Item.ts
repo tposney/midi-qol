@@ -37,6 +37,11 @@ export class OnUseMacros {
     return this.items.filter(x => x.macroName?.length > 0 && (x.option.toLocaleLowerCase() === (currentOption ?? "").toLocaleLowerCase() || x.option === "all")).map(x => x.macroName).toString();
   }
 
+  /** The macros stored under exactly this option (not "all") */
+  public getMacrosOnly(option: string): string {
+    return this.items.filter(x => x.macroName?.length > 0 && x.option.toLocaleLowerCase() === option.toLocaleLowerCase()).map(x => x.macroName).toString();
+  }
+
   public toString() {
     return this.items.map(m => m.toString()).join(',');
   }

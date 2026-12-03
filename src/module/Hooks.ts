@@ -16,6 +16,7 @@ import { preferredActiveGM, processUndoDamageCard, timedAwaitExecuteAsGM, whispe
 import { registerOrphanAnimations } from "./lib/orphanAnimations.js";
 import { addViewAsPlayerOption } from "./ChatClasses/DamageCardMessage.js";
 import { damageActiveHas, untargetDeadTokens, untargetAllTokens, midiCustomEffect, removeReactionUsed, removeBonusActionUsed, expireRollEffect, removeActionUsed, setupOptionalBonusResets, clearUpdatesCache, expireEffects, processConcentrationRequestMessage, doConcentrationCheck, completeActivityUse, isAutoFastForward, areMidiKeysPressed, throttledScrollBottom, getVitalityItem, resolveItemMacro, resolveActivityMacro, doSyncRoll, getAppliedEffects, getTokenPerimeterPolygon, closestPointOnPerimeter, measurePointDistance, onUserManualTarget, toggleStatus, videoThumbnail } from "./utils.js";
+import { runConcentrationCheck } from "./lib/creaturePoints.js";
 import { releaseForcedNormalKeys } from "./lib/rollKeys.js";
 import { computeAdvantageFlagsSync } from "./lib/RollModifierTracker.js";
 import { configSettings, dragDropTargeting } from "./settings.js";
@@ -28,6 +29,7 @@ import { ItemOnUseMacrosConfig } from "./apps/ItemOnUseMacrosConfig.js";
 import { Activity, DamageApplicationOptions, DamageDescription } from "../globals.js";
 import { registerStanchHooks } from "./lib/stanch.js";
 import { MidiDependentsRegistry, repointCopiedDependents, tokenHasDependents } from "./lib/MidiDependentsRegistry.js";
+import { atUsePass } from "./steps/usePoints.js";
 
 export var concentrationCheckItemDisplayName = "Concentration Check";
 
@@ -66,22 +68,8 @@ export let readyHooks = async () => {
     if (game.user?.isActiveGM && effect.parent instanceof Actor && effect.statuses.size && (changes as { disabled?: boolean }).disabled === false) void incapacitatedExpiry(effect.parent);
   });
 
-  // Incapacitated expiry and concentration; wounded/dead is patching.ts's _onUpdate wrapper
-  Hooks.on("updateActor", async (actor, update, options: any, user) => {
-    if (user !== game.user?.id) return;
-    const hpUpdate = foundry.utils.getProperty(update, "system.attributes.hp.value");
-    const temphpUpdate = foundry.utils.getProperty(update, "system.attributes.hp.temp");
-    if (hpUpdate !== undefined || temphpUpdate !== undefined) {
-      // zeroHP / aboveZeroHP end from the creature.hp.changed fact (lib/factExpiry.ts)
-      await incapacitatedExpiry(actor);
-      // @ts-expect-error no dnd5e-types
-      if (actor.system.attributes.hp.value <= 0 && configSettings.removeConcentration) {
-        // @ts-expect-error no dnd5e-types
-        await actor.endConcentration();
-      }
-      return;
-    }
-  });
+  // A change of hit points: the creature.hp.changed fact (lib/factExpiry.ts: zeroHP, aboveZeroHP, isIncapacitated;
+  // lib/creatureRules.ts: concentration ends at 0); wounded/dead is patching.ts's _onUpdate wrapper
 
   // Wounded/dead when the vitality item's uses change
   Hooks.on("updateItem", async (item, update, options, userId) => {
@@ -148,7 +136,7 @@ export let readyHooks = async () => {
       if (configSettings.doConcentrationCheck === "item" && isConcentrationCheck) {
         //@ts-expect-error no dnd5e-types
         const concentrationDc = actor.getConcentrationDC(totalDamage);
-        doConcentrationCheck(actor, concentrationDc);
+        void runConcentrationCheck(actor, concentrationDc).then(dc => dc === undefined ? undefined : doConcentrationCheck(actor, dc));
       }
     } catch (err) {
       error("Error in preUpdateActor", err);
@@ -513,7 +501,7 @@ export function initHooks() {
   });
 
 
-  Hooks.on("midi-qol.RollComplete", async (workflow) => {
+  atUsePass("rollComplete", "midi-qol.debug", workflow => {
     if (debugEnabled > 1) debug("Finished the roll", workflow.activity?.uuid, workflow.id)
   });
 
@@ -1562,10 +1550,7 @@ Hooks.on("dnd5e.rollConcentration", (rolls, { subject }) => {
     // @ts-expect-error no dnd5e-types
     if (roll.isCritical && saveOutcomeOverride({ total: roll.total ?? 0, dc: Number(roll.options.target ?? Infinity), critical: true, fumble: false }) === true) roll.options.success = true;
   }
-  if (configSettings.removeConcentration && failed) {
-    // @ts-expect-error no dnd5e-types
-    subject.endConcentration();
-  }
+  // A failed save ends concentration: lib/creatureRules.ts, from the concentration.rolled fact
 });
 
 
@@ -1660,13 +1645,7 @@ Hooks.on("preCreateRegion", (regionDoc, regionData, options, userId) => {
 // which still read the keys (Roll Toggle, the dialog's default button); death saves are not a d20Test.
 Hooks.on("dnd5e.preRollD20TestV2", (config, dialog) => releaseForcedNormalKeys(config, dialog));
 Hooks.on("dnd5e.preRollDeathSaveV2", (config, dialog) => releaseForcedNormalKeys(config, dialog));
-// flags.midi-qol.noDeathSaves (Stable, with the condition rules): no death save
-Hooks.on("dnd5e.preRollDeathSaveV2", config => {
-  const subject = (config as { subject?: Actor.Implementation }).subject;
-  if (!subject?.flags?.[MODULE_ID]?.noDeathSaves) return true;
-  ui.notifications?.info(game.i18n?.format("midi-qol.NoDeathSaves", { name: subject.name ?? "" }) ?? "");
-  return false;
-});
+// flags.midi-qol.noDeathSaves: a handler of the deathSave.roll point (lib/creatureRules.ts)
 
 Hooks.on("dnd5e.preConfigureInitiative", (actor, rollConfig) => {
   let { parts, data, options } = rollConfig;

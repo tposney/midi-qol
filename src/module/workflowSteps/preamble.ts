@@ -107,11 +107,7 @@ export function registerPreambleSteps(): void {
   });
 
   setStepRun("midi-qol.TemplatePlaced", async ({ workflow }: { workflow: Workflow }): Promise<WorkflowState> => {
-    await runUsePass(workflow, "templatePlaced", async () => {
-      if (!(configSettings.allowUseMacro && workflow.workflowOptions.noOnUseMacro !== true)) return;
-      await workflow.callMacros(workflow.item, workflow.onUseMacros?.getMacros("templatePlaced"), "OnUse", "templatePlaced");
-      if (workflow.ammunition) await workflow.callMacros(workflow.ammunition, workflow.ammunitionOnUseMacros?.getMacros("templatePlaced"), "OnUse", "templatePlaced");
-    });
+    await runUsePass(workflow, "templatePlaced", () => workflow.callPassMacros("templatePlaced"));
     if (!workflow.itemCardUuid) return "midi-qol.AoETargetConfirmation";
 
     const chatMessage = workflow.chatCard;
@@ -150,8 +146,10 @@ export function registerPreambleSteps(): void {
   });
 
   setStepRun("midi-qol.ValidateRoll", async ({ workflow }: { workflow: Workflow }): Promise<WorkflowState> => {
-    if (configSettings.allowUseMacro && workflow.workflowOptions.noTargetOnUseMacro !== true) {
-      await workflow.triggerTargetMacros(["isTargeted"]);
+    await workflow.triggerTargetMacros(["isTargeted"]);
+    if (workflow.aborted) return "midi-qol.Abort";
+    for (const target of workflow.targets.documents) {
+      await workflow.askNamedReaction(target, "reactiontargeted", null);
       if (workflow.aborted) return "midi-qol.Abort";
     }
 

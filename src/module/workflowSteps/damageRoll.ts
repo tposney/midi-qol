@@ -22,11 +22,7 @@ export function registerDamageRollSteps(): void {
       expireMyEffects.bind(workflow)(["1Critical", "1Fumble"])
     }
 
-    await runUsePass(workflow, "preDamageRoll", async () => {
-      if (!(configSettings.allowUseMacro && workflow.workflowOptions.noOnUseMacro !== true)) return;
-      await workflow.callMacros(workflow.item, workflow.onUseMacros?.getMacros("preDamageRoll"), "OnUse", "preDamageRoll");
-      if (workflow.ammunition) await workflow.callMacros(workflow.ammunition, workflow.ammunitionOnUseMacros?.getMacros("preDamageRoll"), "OnUse", "preDamageRoll");
-    });
+    await runUsePass(workflow, "preDamageRoll", () => workflow.callPassMacros("preDamageRoll"));
 
     if (workflow.shouldRollDamage) {
       if (debugEnabled > 0) warn("waitForDamageRoll | rolling damage ", workflow.rollOptions.event, configSettings.autoRollAttack, configSettings.autoFastForward)
@@ -78,12 +74,8 @@ export function registerDamageRollSteps(): void {
 
   setStepRun("midi-qol.DamageRollComplete", async ({ workflow }: { workflow: Workflow }): Promise<WorkflowState> => {
     await workflow.flushDamageThrow();
-    await runUsePass(workflow, "postDamageRoll", async () => {
-      if (!(configSettings.allowUseMacro && workflow.workflowOptions.noOnUseMacro !== true)) return;
-      await workflow.callMacros(workflow.item, workflow.onUseMacros?.getMacros("postDamageRoll"), "OnUse", "postDamageRoll");
-      if (workflow.ammunition) await workflow.callMacros(workflow.ammunition, workflow.ammunitionOnUseMacros?.getMacros("postDamageRoll"), "OnUse", "postDamageRoll");
-    });
-    await workflow.callMidiHooks("midi-qol.DamageRollComplete");
+    await runUsePass(workflow, "postDamageRoll", () => workflow.callPassMacros("postDamageRoll"));
+    await workflow.completionPoint("damageRollComplete");
     if (workflow.aborted) return "midi-qol.Abort";
     if (workflow.hitTargets?.count || workflow.hitTargetsEC?.count) expireMyEffects.bind(workflow)(["1Hit"]);
     expireMyEffects.bind(workflow)(["1Action", "1Attack", "1Spell", "1Critical", "1Fumble"]);

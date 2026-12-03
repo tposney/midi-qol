@@ -1,4 +1,4 @@
-import { runUsePass } from "../steps/usePoints.js";
+import { runUsePass, PASS_HOOK_HANDLER, runUsePassBy } from "../steps/usePoints.js";
 import { tokenFor, tokenOf } from "../lib/tokenResolver.js";
 import { actorCombatants } from "../patching.js";
 import { MidiActivity } from "./midiActivity.js";
@@ -82,16 +82,19 @@ export async function preTargetingChecks(activity: MidiActivity, usage: Activity
     }
   }
 
-  if (options.callHooks) {
+  // A hook that says no cancels the use before the pass's macros, as at every other pass (until 14.20.0 the macros still ran here)
+  const preTargetingHooks = async (point?: { cancel(): void }) => {
+    if (!options.callHooks) return;
     cancelWorkflow = await callActivityHooks(activity, "midi-qol.preTargeting", { activity: activity, token: workflow.token, config: usage, dialog, message }) === false;
     cancelWorkflow ||= await callActivityHooks(activity, "midi-qol.preTargetingV2", { workflow, usage, dialog, message }) === false;
-  }
-
-  if (workflow && !await runUsePass(workflow, "preTargeting", async point => {
-    if (!(options.callMacros && configSettings.allowUseMacro)) return;
-    const results = await workflow.callMacros(activity.item, workflow.onUseMacros?.getMacros("preTargeting"), "OnUse", "preTargeting", { usage, dialog, message });
-    if (results?.some(i => i === false)) point.cancel();
-  }, { usage, dialog, message })) cancelWorkflow = true;
+    if (cancelWorkflow) point?.cancel();
+  };
+  if (!workflow) await preTargetingHooks();
+  else if (!await runUsePass(workflow, "preTargeting", async point => {
+    if (!options.callMacros) return;
+    const results = await workflow.callPassMacros("preTargeting", { data: { usage, dialog, message }, ammunition: false });
+    if (results.some(i => i === false)) point.cancel();
+  }, { usage, dialog, message }, preTargetingHooks)) cancelWorkflow = true;
   if (cancelWorkflow) return removeWorkflow(usage.workflow);
   return true;
 }
@@ -110,25 +113,21 @@ export async function preChatChecks(activity: MidiActivity, usage: ActivityUseCo
   else
     options = foundry.utils.mergeObject(options, usage.midiOptions?.proceedChecks ?? {}, { insertKeys: true, overwrite: true });
 
-  if (options.callHooks) {
-    let hookAbort = await callActivityHooks(activity, "midi-qol.preItemRoll", { activity: activity, token: workflow.token, config: usage, dialog, message }) === false;
-    hookAbort ||= await callActivityHooks(activity, "midi-qol.preItemRollV2", { workflow, usage, dialog, message }) === false;
-    if (hookAbort || workflow.aborted) {
-      console.warn("midi-qol | attack roll blocked by preItemRoll hook");
-      workflow.aborted = true;
-      await workflow.performState("midi-qol.Abort")
-      return removeWorkflow(workflow);
-    }
-  }
-
   {
-    const proceed = await runUsePass(workflow, "preItemRoll", async point => {
-      if (!(options.callMacros && configSettings.allowUseMacro)) return;
-      const results = await workflow.callMacros(workflow.item, workflow.onUseMacros?.getMacros("preItemRoll"), "OnUse", "preItemRoll", { usage, dialog, message });
+    const { proceed, cancelledBy } = await runUsePassBy(workflow, "preItemRoll", async point => {
+      if (!options.callMacros) return;
+      const results = await workflow.callPassMacros("preItemRoll", { data: { usage, dialog, message }, ammunition: false });
       if (results.some(i => i === false)) point.cancel();
-    }, { usage, dialog, message });
-    if ((options.callMacros && configSettings.allowUseMacro && workflow.aborted) || !proceed) {
-      console.warn("midi-qol | item roll blocked by preItemRoll macro");
+    }, { usage, dialog, message }, async point => {
+      // A hook that says no, or aborts the use, stops it before the pass's macros
+      if (!options.callHooks) return;
+      let hookAbort = await callActivityHooks(activity, "midi-qol.preItemRoll", { activity: activity, token: workflow.token, config: usage, dialog, message }) === false;
+      hookAbort ||= await callActivityHooks(activity, "midi-qol.preItemRollV2", { workflow, usage, dialog, message }) === false;
+      if (hookAbort || workflow.aborted) point.cancel();
+    });
+    if ((options.callMacros && workflow.aborted) || !proceed) {
+      const blockedByHook = cancelledBy === PASS_HOOK_HANDLER;
+      console.warn(`midi-qol | ${blockedByHook ? "attack roll blocked by preItemRoll hook" : "item roll blocked by preItemRoll macro"}`);
       workflow.aborted = true;
       await workflow.performState("midi-qol.Abort")
       return removeWorkflow(workflow);

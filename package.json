@@ -1,7 +1,7 @@
 {
   "name": "midi-qol",
   "title": "Midi QOL",
-  "version": "15.0.0",
+  "version": "14.20.0",
   "description": "Automates rolling weapon/spell attacks and applying damage amongst other things",
   "devDir": "dev-deploy/",
   "main": "src/midi-qol.ts",

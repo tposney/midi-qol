@@ -20,7 +20,7 @@ import { rollOtherDamage } from "./rolls/damage.js";
 import { allSteps, getStep, REACTION_STEPS, stepForMethod, type StepContext } from "./steps/steps.js";
 import { MIDI_SAVE_PROVIDERS, requestSaves, settingsProviderFor, type SaveRequest, type SaveRequestEntry } from "./services/saveRequests/service.js";
 import { PendingSaves } from "./services/saveRequests/pending.js";
-import { deprecation, removedError } from "./lib/compatLine.js";
+import { deprecation, removedError, RELEASES } from "./lib/compatLine.js";
 import { assembleSteps, stepAfterInFlow, type AssembledSteps, type StepChange, type StepChangeInput } from "./steps/assembly.js";
 import { missingSteps, reportAssembly, useStepChanges } from "./steps/api.js";
 import { flowVariant, getFlow } from "./steps/flows.js";
@@ -53,7 +53,10 @@ import { entryCoverFor } from "./lib/entries/serviceEvents.js";
 import { applyRetarget, takeRetarget } from "./lib/entries/redirection.js";
 import { enteredEffects } from "./lib/entries/areaEvents.js";
 import { raiseStepCues, stepPresentationWait } from "./lib/cues.js";
-import { addUseAdapter, runUsePass, runUsePoint, USE_ORDER } from "./steps/usePoints.js";
+import { addUseAdapter, runTargetPass, runUsePass, runUsePoint, USE_ORDER } from "./steps/usePoints.js";
+import { anyNamesReactionTrigger, namesReactionTrigger } from "./services/responses/provider.js";
+import { reactionLabelOf, reactionTrigger } from "./steps/reactionTriggers.js";
+import { COMPLETIONS, warnCompletionHook, warnStepHooks, type CompletionPass } from "./steps/stepHooks.js";
 import { stopPresentations } from "./services/presenters/service.js";
 import { coverAnswer, coverLevelFor } from "./services/cover/service.js";
 import { targetEvent } from "./lib/entries/responseEvents.js";
@@ -76,6 +79,8 @@ import Token = foundry.canvas.placeables.Token;
 import { computeAttackAdvantage } from "./rolls/attack.js";
 import { DamageRules, mergeDamageRules, sameDamageRules, storeDamageRules } from "./lib/damageRules.js";
 import { RollModifierTracker, CriticalModifierFlags, computeCriticalModifiers, computeTargetCriticalModifiers, getFlagDisplayName } from "./lib/RollModifierTracker.js";
+import { runsMacros, runsTargetMacros, quietProfile } from "./lib/useCause.js";
+import { raiseUseFact } from "./lib/worldFacts.js";
 
 /**
  * Result of resolving a macro specification in callMacro.
@@ -514,6 +519,24 @@ function asTokenDocumentSet(tokens: Set<TokenOrDocument> | undefined | null): To
   return tokens instanceof TokenDocumentSet ? tokens : new TokenDocumentSet(tokens);
 }
 
+/**
+ * Whether anything listens to a hook now. Read as the entry's descriptor: Foundry keeps the emptied list after
+ * Hooks.off, and reading the entry itself is how midi's awaited hooks are called (what the order tests record).
+ */
+function hookHasListeners(hook: string): boolean {
+  return ((Object.getOwnPropertyDescriptor(Hooks.events, hook)?.value as unknown[] | undefined)?.length ?? 0) > 0;
+}
+
+/** Target passes that were named otherwise (new name → old): still run for macros stored under the old one */
+const DEPRECATED_TARGET_PASSES: Readonly<Record<string, string>> = { preAttack: "isPreAttacked" };
+
+/** A target's pass: its point (target.<pass>), the target's macros midi's handler there; a target with no TokenDocument has no point, only its macros */
+async function targetPass(workflow: Workflow, pass: string, target: TokenOrDocument, macros: () => unknown, data?: Record<string, unknown>): Promise<void> {
+  const document = tokenFor(target);
+  if (document) await runTargetPass(workflow, pass, document, macros, data);
+  else await macros();
+}
+
 /** What a target macro is given: the target's actor, its canvas token (none on another scene or level) and its TokenDocument */
 function targetMacroOptions(target: TokenOrDocument) {
   const tokenDocument = target instanceof TokenDocument ? target : target.document;
@@ -635,10 +658,10 @@ export class Workflow {
       const id = step.id;
       const method = step.method;
       const forwarder = async function (this: Workflow): Promise<WorkflowState> {
-        foundry.utils.logCompatibilityWarning(`midi-qol | workflow.${method}() is deprecated: midi's steps are registered steps. `
+        deprecation(`midi-qol | workflow.${method}() is deprecated: midi's steps are registered steps. `
           + `To run the workflow from a step use workflow.performState("${id}"); to change what a step does use MidiQOL.steps `
           + `(replace, wrap, insert). Comparing workflow.currentAction with it still works; workflow.currentStep is the step's id.`,
-          { since: "15.0.0", once: true });
+          { since: RELEASES.first, until: RELEASES.usedHooks, once: true });
         const next = await this.#runOwn(id);
         return next ? (this.methodForStep(next) ?? next) : undefined;
       };
@@ -1306,9 +1329,15 @@ export class Workflow {
 
   /** Its card's uuid, which it is filed under: undefined for a use until its card exists (a workflow with no card of its own has a generated id) */
   #id: string | undefined;
+  #ids = new Set<string>();
   get id(): string | undefined { return this.#id }
+  /** The use's own key, from its start to its end: what to narrow a handler to (`about: { use: workflow.key }`) before its card, and so its id, exists */
+  readonly key: string = foundry.utils.randomID();
+  /** Its key and every id it has had: what a handler narrowed to the use may have been given */
+  get ids(): string[] { return [this.key, ...this.#ids]; }
   set id(id: string | null | undefined) {
     this.#id = id ?? undefined;
+    if (id) this.#ids.add(id);
     this.#storeUnstored();
   }
 
@@ -1362,7 +1391,7 @@ export class Workflow {
   /*
    * The ports are deprecated: saves go through the saveRequests service, reactions through the reaction steps, and the
    * damage card is a direct call. A port a module replaced (Workflow.defaultPorts, workflow.setPort)
-   * still takes effect, with a warning, until 15.1.0.
+   * still takes effect, with a warning, until 14.22.0.
    */
   static readonly #builtinPorts: WorkflowPorts = {
     requestSaves: (workflow, ...args) => (workflow as Workflow).checkSaves(...(args as [boolean?, boolean?])),
@@ -1371,14 +1400,14 @@ export class Workflow {
   };
   static #replacedPorts: Partial<WorkflowPorts> = {};
   static #portDeprecation(what: string, instead: string): void {
-    deprecation(`midi-qol | ${what} is deprecated: ${instead}`, { since: "15.0.0", until: "15.1.0", once: true });
+    deprecation(`midi-qol | ${what} is deprecated: ${instead}`, { since: RELEASES.first, until: RELEASES.renames, once: true });
   }
   static readonly #portInstead: Record<PortName, string> = {
     requestSaves: "register a saveRequests provider (MidiQOL.services.register(\"saveRequests\", ...))",
     askReactions: "replace or extend the reaction steps (MidiQOL.steps)",
     applyDamageCard: "change a target's damage in midi-qol.preTargetDamageApplication"
   };
-  /** @deprecated since 15.0.0: see the ports' replacements (#portInstead). Assigning one of its ports still replaces it. */
+  /** @deprecated since 14.20.0: see the ports' replacements (#portInstead). Assigning one of its ports still replaces it. */
   static readonly defaultPorts: WorkflowPorts = Object.defineProperties({} as WorkflowPorts, Object.fromEntries(PORT_NAMES.map(name => [name, {
     enumerable: true,
     get: () => Workflow.#replacedPorts[name] ?? Workflow.#builtinPorts[name],
@@ -1389,12 +1418,12 @@ export class Workflow {
     }
   }])));
   #portOverrides: Partial<WorkflowPorts> = {};
-  /** @deprecated since 15.0.0: this use's ports */
+  /** @deprecated since 14.20.0: this use's ports */
   get ports(): WorkflowPorts {
     Workflow.#portDeprecation("workflow.ports", "the saves step, the reaction steps and the damage card are no longer ports");
     return { ...Workflow.#builtinPorts, ...Workflow.#replacedPorts, ...this.#portOverrides };
   }
-  /** @deprecated since 15.0.0: carry out one kind of wait differently for this use */
+  /** @deprecated since 14.20.0: carry out one kind of wait differently for this use */
   setPort<K extends PortName>(name: K, port: WorkflowPorts[K] | undefined): void {
     Workflow.#portDeprecation(`workflow.setPort("${name}")`, Workflow.#portInstead[name]);
     if (port) this.#portOverrides[name] = port;
@@ -1905,17 +1934,16 @@ export class Workflow {
   #onUseMacros: OnUseMacros | undefined;
   get onUseMacros() {
     if (this.#onUseMacros) return this.#onUseMacros;
-    if (configSettings.allowUseMacro) {
-      this.#onUseMacros = new OnUseMacros();
-      const itemOnUseMacros = OnUseMacros.withDefaults(this.item.getFlag(MODULE_ID, "onUseMacroParts"), this.item, this.activity);
-      const actorOnUseMacros = this.actor.getFlag(MODULE_ID, "onUseMacroParts") ?? new OnUseMacros();
-      if (this.workflowOptions?.onlyOnUseItemMacros) {
-        this.#onUseMacros.items = [...itemOnUseMacros.items];
-        this.onUseMacros = this.onUseMacros
-      } else {
-        this.#onUseMacros.items = [...itemOnUseMacros.items, ...actorOnUseMacros.items];
-        this.onUseMacros = this.onUseMacros
-      }
+    this.#onUseMacros = new OnUseMacros();
+    const itemOnUseMacros = OnUseMacros.withDefaults(this.item.getFlag(MODULE_ID, "onUseMacroParts"), this.item, this.activity);
+    const actorOnUseMacros = this.actor.getFlag(MODULE_ID, "onUseMacroParts") ?? new OnUseMacros();
+    // Whether the actor's macros are among them is the quiet profile's; which passes call them, runsMacros
+    if (!quietProfile(this).actorMacros) {
+      this.#onUseMacros.items = [...itemOnUseMacros.items];
+      this.onUseMacros = this.onUseMacros
+    } else {
+      this.#onUseMacros.items = [...itemOnUseMacros.items, ...actorOnUseMacros.items];
+      this.onUseMacros = this.onUseMacros
     }
     return this.#onUseMacros;
   }
@@ -2548,11 +2576,13 @@ export class Workflow {
       return true;
     }
     if (debugEnabled > 1) log(`callHooksForAction | ${prePost} ${this.nameForState(action)}`)
-    return this.callCancellableHooks(`midi-qol.${prePost}${this.nameForState(action)}`);
+    const name = `${prePost}${this.nameForState(action)}`;
+    warnStepHooks(name, [this.item?.uuid, this.activity?.uuid, this.id], hookHasListeners);
+    return this.callCancellableHooks(`midi-qol.${name}`);
   }
   async callOnUseMacrosForAction(prePost: ("pre" | "post"), action: WorkflowState | string): Promise<(DamageBonusMacroResult | any)[]> {
-    if (!configSettings.allowUseMacro || this.workflowOptions.noOnUseMacro === true) {
-      warn(`Calling ${prePost}${this.nameForState(action)} disabled due to macro call settings`);
+    if (!runsMacros(this, `${prePost}${this.nameForState(action)}`, true)) {
+      warn(`Calling ${prePost}${this.nameForState(action)} not done: the use is quiet`);
       return [];
     }
     if (!action) {
@@ -3036,8 +3066,23 @@ export class Workflow {
     return result;
   }
 
+  /** Ask a trigger of this use's target with the use's own options (the named triggers: isTargeted, isCrit, isFumble; askReactionsStep decides whether anyone is asked) */
+  async askNamedReaction(target: TokenOrDocument, triggerType: string, triggeringRoll: Roll | null | undefined, options: { noProvokeReaction?: boolean } = {}): Promise<ReactionResult> {
+    if (!tokenFor(target)?.actor || options.noProvokeReaction || !this.provokesReactions) return {};
+    const workflowOptions = foundry.utils.mergeObject(this.workflowOptions, { sourceActorUuid: this.actor.uuid, sourceItemUuid: this.item?.uuid }, { inplace: false, overwrite: true });
+    return this.askReactionsStep(target, this.tokenUuid, triggeringRoll, triggerType, { activity: this.activity, item: this.item, workflow: this, workflowOptions });
+  }
+
   /** A reaction trigger: the reaction step for `triggerType` (REACTION_STEPS), whose default asks the target (doReactions) */
   async askReactionsStep(target: TokenOrDocument | string, triggerTokenUuid: string | null | undefined, triggeringRoll: Roll | null | undefined, triggerType: string, options: any = {}): Promise<ReactionResult> {
+    // A trigger asked only by name: when the target, or a creature that reacts about it, has a reaction naming it.
+    // Nearly always nobody has: asked of the registry before the creatures around the target are looked for
+    if (reactionTrigger(triggerType)?.named) {
+      const about = tokenFor(target);
+      const label = reactionLabelOf(triggerType);
+      if (!about?.actor || !anyNamesReactionTrigger(label)) return {};
+      if (!namesReactionTrigger([about.actor], label) && !namesReactionTrigger(reactorsFor(about).map(token => token.actor), label)) return {};
+    }
     trace("reaction", triggerType);
     const id = REACTION_STEPS[triggerType];
     const replaced = this.replacedPort("askReactions");
@@ -3279,7 +3324,7 @@ export class Workflow {
   // Never read by midi or any known module: kept for macros, worked out when asked. Remove in 14.8.0.
   /** Whether a deprecated field is still served (warning) or, on a line at or past 14.8.0, gone */
   static #deprecatedField(name: string, use?: string): boolean {
-    return deprecation(`midi-qol | workflow.${name} is deprecated and will be removed in 14.8.0${use ? `: use ${use}` : ""}`, { since: "14.6.9", until: "14.8.0", once: true });
+    return deprecation(`midi-qol | workflow.${name} is deprecated${use ? `: use ${use}` : ""}`, { since: "14.6.9", until: "14.8.0", once: true });
   }
   get healingAdjustedDamageTotal() { return Workflow.#deprecatedField("healingAdjustedDamageTotal", "MidiQOL.damageTotals.healingAdjustedRolls(workflow.damageRolls)") ? healingAdjustedRollTotal(this.damageRolls) : undefined; }
   get healingAdjustedBonusDamageTotal() { return Workflow.#deprecatedField("healingAdjustedBonusDamageTotal", "MidiQOL.damageTotals.healingAdjustedRolls(workflow.bonusDamageRolls)") ? healingAdjustedRollTotal(this.bonusDamageRolls ?? []) : undefined; }
@@ -3552,7 +3597,7 @@ export class Workflow {
     // TODO look at macros being per activity rather than per item
     if (!this.activity.item) return true;
     return runUsePass(this, "preActiveEffects", async point => {
-      if (!(configSettings.allowUseMacro && this.workflowOptions.noOnUseMacro !== true)) return;
+      if (!runsMacros(this, "preActiveEffects")) return;
       let results: any[] = await this.callMacros(this.activity.item, this.onUseMacros?.getMacros("preActiveEffects"), "OnUse", "preActiveEffects");
       // A macro returning {haltEffectsApplication: true} stops the effects
       if (results.some(r => r?.haltEffectsApplication)) return point.cancel();
@@ -4443,124 +4488,84 @@ export class Workflow {
     // A ranged attack at a target beside its ally: the optional rule nearbyAllyRanged (src/rules), a rollModifiers contributor
   }
 
+  /**
+   * The targets' onUse passes named in `triggerList`, each where it applies to the target, in a fixed order. Each is
+   * the target's point (steps/usePoints.ts target.<pass>), its macros midi's own handler there. The points always
+   * run; the use's noTargetOnUseMacro leaves only the macros out (lib/useCause.ts runsTargetMacros).
+   */
   async triggerTargetMacros(triggerList: string[], targets: TokenDocumentSet | Set<TokenOrDocument> = this.targets, options: { saved?: boolean } = {}) {
     let results: Record<string, unknown[]> = {};
+    const noMacros = (pass: string) => !runsTargetMacros(this, pass);
     // Every target, with a canvas token or not (targetMacroOptions)
     for (let target of targets instanceof TokenDocumentSet ? targets.documents : targets) {
-      const uuid = tokenFor(target)?.uuid ?? "";
+      const document = tokenFor(target);
+      const uuid = document?.uuid ?? "";
       results[uuid] = [];
       let result = results[uuid];
       const actorOnUseMacros = target.actor?.flags?.[MODULE_ID]?.onUseMacroParts ?? new OnUseMacros();
-      const wasAttacked = !!this.activity.attack;
-      const wasHit = (this.activity ? wasAttacked : true) && (this.hitTargets?.has(target) || this.hitTargetsEC?.has(target));
-      const wasMissed = (this.activity ? wasAttacked : true) && !this.hitTargets?.has(target) && !this.hitTargetsEC?.has(target);
-      if (this.targets.has(target) && triggerList.includes("isTargeted")) {
-        if (triggerList.includes("isTargeted")) {
-          result.push(...await this.callMacros(this.item,
-            actorOnUseMacros?.getMacros("isTargeted"),
-            "TargetOnUse",
-            "isTargeted",
-            targetMacroOptions(target))
-          );
-        }
-      }
-      if (wasAttacked && triggerList.includes("isPreAttacked")) {
-        result.push(...await this.callMacros(this.item,
-          actorOnUseMacros?.getMacros("isPreAttacked"),
-          "TargetOnUse",
-          "isPreAttacked",
-          targetMacroOptions(target))
-        );
-      }
-
-      if (wasAttacked && triggerList.includes("isAttacked")) {
-        result.push(...await this.callMacros(this.item,
-          actorOnUseMacros?.getMacros("isAttacked"),
-          "TargetOnUse",
-          "isAttacked",
-          targetMacroOptions(target))
-        );
-      }
-      if (triggerList.includes("postTargetEffectApplication")) {
-        result.push(...await this.callMacros(this.item,
-          actorOnUseMacros?.getMacros("postTargetEffectApplication"),
-          "TargetOnUse",
-          "postTargetEffectApplication",
-          targetMacroOptions(target))
-        );
-      }
-      // The isDamaged hook is called inside processDamageRoll
-      if (wasHit && triggerList.includes("isHit")) {
-        result.push(...await this.callMacros(this.item,
-          actorOnUseMacros?.getMacros("isHit"),
-          "TargetOnUse",
-          "isHit",
-          targetMacroOptions(target))
-        );
-      }
-      if (wasMissed && triggerList.includes("isMissed")) {
-        result.push(...await this.callMacros(this.item,
-          actorOnUseMacros?.getMacros("isMissed"),
-          "TargetOnUse",
-          "isMissed",
-          targetMacroOptions(target))
-        );
-      }
-      if (triggerList.includes("preTargetDamageApplication")) {
-        result.push(...await this.callMacros(this.item,
-          actorOnUseMacros?.getMacros("preTargetDamageApplication"),
-          "TargetOnUse",
-          "preTargetDamageApplication",
-          targetMacroOptions(target))
-        );
-      }
-
-      if (this.activityHasSave && triggerList.includes("preTargetSave")) {
-        result.push(...await this.callMacros(this.item,
-          actorOnUseMacros?.getMacros("preTargetSave"),
-          "TargetOnUse",
-          "preTargetSave",
-          targetMacroOptions(target))
-        );
-      }
-
-      if (this.activityHasSave && triggerList.includes("isAboutToSave")) {
-        result.push(...await this.callMacros(this.item,
-          actorOnUseMacros?.getMacros("isAboutToSave"),
-          "TargetOnUse",
-          "isAboutToSave",
-          targetMacroOptions(target))
-        );
-      }
-
-      if (target.actor?.uuid !== this.actor.uuid && triggerList.includes("1Reaction")) {
-      }
-      if (this.activityHasSave && triggerList.includes("isSaveSuccess") && (this.saves.has(target) || options.saved === true)) {
-        result.push(...await this.callMacros(this.item,
-          actorOnUseMacros?.getMacros("isSaveSuccess"),
-          "TargetOnUse",
-          "isSaveSuccess",
-          targetMacroOptions(target))
-        );
-      }
-      if (this.activityHasSave && triggerList.includes("isSaveFailure") && (!this.saves.has(target) || options.saved === false)) {
-        result.push(...await this.callMacros(this.item,
-          actorOnUseMacros?.getMacros("isSaveFailure"),
-          "TargetOnUse",
-          "isSaveFailure",
-          targetMacroOptions(target))
-        );
-      }
-      if (this.activityHasSave && triggerList.includes("isSave")) {
-        result.push(...await this.callMacros(this.item,
-          actorOnUseMacros?.getMacros("isSave"),
-          "TargetOnUse",
-          "isSave",
-          targetMacroOptions(target))
-        );
+      const wasAttacked = () => !!this.activity.attack;
+      const wasHit = () => (this.activity ? wasAttacked() : true) && (this.hitTargets?.has(target) || this.hitTargetsEC?.has(target));
+      const wasMissed = () => (this.activity ? wasAttacked() : true) && !this.hitTargets?.has(target) && !this.hitTargetsEC?.has(target);
+      const hasSave = () => this.activityHasSave;
+      // In this order whatever the list's; whether a pass applies to the target is worked out only for those asked for
+      const passes: [pass: string, applies: () => unknown][] = [
+        ["isTargeted", () => this.targets.has(target)],
+        ["preAttack", wasAttacked],
+        ["isAttacked", wasAttacked],
+        ["postTargetEffectApplication", () => true],
+        ["isHit", wasHit],
+        ["isMissed", wasMissed],
+        ["preTargetDamageApplication", () => true],
+        ["preTargetSave", hasSave],
+        ["isAboutToSave", hasSave],
+        ["isSaveSuccess", () => hasSave() && (this.saves.has(target) || options.saved === true)],
+        ["isSaveFailure", () => hasSave() && (!this.saves.has(target) || options.saved === false)],
+        ["isSave", hasSave]
+      ];
+      for (const [pass, applies] of passes) {
+        const old = DEPRECATED_TARGET_PASSES[pass];
+        if (!(triggerList.includes(pass) || (old && triggerList.includes(old))) || !applies()) continue;
+        const macros = async () => {
+          if (noMacros(pass)) return;
+          // A pass that was named otherwise: macros stored under the old name, and "all" macros, are still told the old name
+          if (old) {
+            if (actorOnUseMacros?.items?.some((macro: { option?: string }) => macro.option?.toLocaleLowerCase() === old.toLocaleLowerCase()))
+              deprecation(`midi-qol | the onUse macro pass "${old}" is now "${pass}": ${target.actor?.name ?? "a target"} still has a macro under the old name`, { since: RELEASES.first, until: RELEASES.renames, once: true });
+            result.push(...await this.callMacros(this.item, actorOnUseMacros?.getMacros(old), "TargetOnUse", old, targetMacroOptions(target)));
+            result.push(...await this.callMacros(this.item, actorOnUseMacros?.getMacrosOnly?.(pass), "TargetOnUse", pass, targetMacroOptions(target)));
+            return;
+          }
+          result.push(...await this.callMacros(this.item, actorOnUseMacros?.getMacros(pass), "TargetOnUse", pass, targetMacroOptions(target)));
+        };
+        await targetPass(this, pass, target, macros);
       }
     }
     return results;
+  }
+
+  /**
+   * A use pass's onUse macros, when the use's quiet profile calls them there (lib/useCause.ts): the item's, then its
+   * ammunition's (unless `ammunition: false`), each given `data`; what they returned
+   */
+  async callPassMacros(pass: string, options: { data?: Record<string, unknown>, ammunition?: boolean } = {}): Promise<unknown[]> {
+    if (!runsMacros(this, pass)) return [];
+    const results: unknown[] = [...await this.callMacros(this.item, this.onUseMacros?.getMacros(pass), "OnUse", pass, options.data)];
+    if (options.ammunition !== false && this.ammunition)
+      results.push(...await this.callMacros(this.ammunition, this.ammunitionOnUseMacros?.getMacros(pass), "OnUse", pass, options.data));
+    return results;
+  }
+
+  /**
+   * A use's attack, its damage or the use itself is done (steps/stepHooks.ts COMPLETIONS): the point use.<pass>, the
+   * old hook midi's handler there, then, unless the use was aborted there, the fact
+   */
+  async completionPoint(pass: CompletionPass): Promise<void> {
+    const { hook, fact } = COMPLETIONS[pass];
+    await runUsePass(this, pass, async () => {
+      warnCompletionHook(pass, [this.item?.uuid, this.activity?.uuid], hookHasListeners);
+      await this.callMidiHooks(hook);
+    });
+    if (!this.aborted) raiseUseFact(fact, this);
   }
 
   async callMidiHooks(...hookNames: string[]): Promise<void> {
@@ -5646,38 +5651,6 @@ export class Workflow {
   }
 
   /**
-   * The save with the target's concentrationSaveBonus added, for an item flagged isConcentrationCheck; null when no
-   * bonus applies
-   */
-  protected async applyConcentrationSaveBonus(
-    target: TokenOrDocument,
-    saveRoll: Roll,
-    resultDC: number,
-    isCritical: boolean,
-    isFumble: boolean
-  ): Promise<{ saveRoll: Roll, saveRollTotal: number, saved: boolean } | null> {
-    if (!this.item.flags?.[MODULE_ID]?.isConcentrationCheck) return null;
-
-    // Only reached when set on the actor directly; effects are mapped by DAE. Remove in 14.6.10.
-    const checkBonus = target.actor?.flags?.[MODULE_ID]?.concentrationSaveBonus;
-    if (!checkBonus) return null;
-    foundry.utils.logCompatibilityWarning(
-      "midi-qol | flags.midi-qol.concentrationSaveBonus is deprecated; use system.attributes.concentration.roll.bonus. Setting it on an actor directly stops working in 14.6.10.",
-      { once: true });
-
-    //@ts-expect-error
-    const D20Roll = CONFIG.Dice.D20Roll as typeof Roll;
-    const rollBonus = await new D20Roll(`${checkBonus}`, target.actor?.getRollData()).evaluate();
-    const newSaveRoll = addRollTo(saveRoll, rollBonus);
-    const newSaveRollTotal = newSaveRoll.total!;
-
-    // A save rule (critical saves) may decide instead of total >= DC
-    const saved = saveSucceeded({ total: newSaveRollTotal, dc: resultDC, critical: !!isCritical, fumble: !!isFumble, actor: target.actor ?? undefined });
-
-    return { saveRoll: newSaveRoll, saveRollTotal: newSaveRollTotal, saved };
-  }
-
-  /**
    * Build and store a target's save display entry (advantage, cover, roll HTML). `coverSaveBonus` is the module cover
    * above status cover; total cover shows as ∞.
    */
@@ -6591,15 +6564,13 @@ export class Workflow {
     if (isCritical) this.criticalSaves = this.criticalSaves.add(target);
 
     // Target macros may change the roll
-    if (configSettings.allowUseMacro && this.workflowOptions.noTargetOnUseMacro !== true) {
-      const rollResults = await this.triggerTargetMacros(["isSave", "isSaveSuccess", "isSaveFailure"], new Set([target]), { saved }) as Record<string, Roll[]>;
-      const newRolls = rollResults[tokenFor(target)?.uuid ?? ""];
-      if (newRolls?.[0] instanceof Roll) {
-        saveRolls = newRolls;
-        saveRollTotal = newRolls.reduce((acc, r) => acc + (r?.total ?? 0), 0);
-        saved = judged(saveRolls, saveRollTotal);
-        ({ isFumble, isCritical } = this.determineCriticalOrFumble(saveRolls[0], saveRollTotal));
-      }
+    const rollResults = await this.triggerTargetMacros(["isSave", "isSaveSuccess", "isSaveFailure"], new Set([target]), { saved }) as Record<string, Roll[]>;
+    const newRolls = rollResults[tokenFor(target)?.uuid ?? ""];
+    if (newRolls?.[0] instanceof Roll) {
+      saveRolls = newRolls;
+      saveRollTotal = newRolls.reduce((acc, r) => acc + (r?.total ?? 0), 0);
+      saved = judged(saveRolls, saveRollTotal);
+      ({ isFumble, isCritical } = this.determineCriticalOrFumble(saveRolls[0], saveRollTotal));
     }
 
     // @ts-expect-error no dnd5e-types
@@ -6625,13 +6596,6 @@ export class Workflow {
       this.superSavers = this.superSavers.add(target);
     if (await this.checkSemiSuperSaver(target, saveAbilities))
       this.semiSuperSavers = this.semiSuperSavers.add(target);
-
-    const concentrationResult = await this.applyConcentrationSaveBonus(target, saveRolls[0], resultDC, isCritical, isFumble);
-    if (concentrationResult) {
-      saveRolls[0] = concentrationResult.saveRoll;
-      saveRollTotal = concentrationResult.saveRollTotal;
-      saved = concentrationResult.saved;
-    }
 
     this.updateSaveFailSets(target, saved);
 
@@ -6928,7 +6892,7 @@ export class Workflow {
         // Token, or its TokenDocument when it has none (another scene or level)
         const saver = tokenOf(tokenFor(target)) ?? tokenFor(target);
         await asyncHooksCallAll("midi-qol.preTargetSave", saver && hookTarget(saver), this, saveDetails);
-        if (saver && configSettings.allowUseMacro && this.workflowOptions.noTargetOnUseMacro !== true) await this.triggerTargetMacros(["preTargetSave"], new Set([saver]));
+        if (saver) await this.triggerTargetMacros(["preTargetSave"], new Set([saver]));
 
         const friendly = this.getFriendlyTargetRoll(saveDetails as { isFriendly: boolean });
         if (friendly) {
@@ -7126,14 +7090,6 @@ export class Workflow {
       if (pendingKey) {
         let roll: Roll.Any;
         try {
-  /** A target's super saver / semi super saver flag for every ability or this one: each effect's condition evaluated on its own */
-  async #saverFlagOn(token: TokenOrDocument, flag: "superSaver" | "semiSuperSaver", ability: string): Promise<boolean> {
-    if (!token.actor?.flags?.[MODULE_ID]?.[flag]) return false;
-    const conditionData = createConditionData({ workflow: this, target: token, actor: this.actor });
-    return !!(await evalAllConditionsAsync(token.actor, midiFlag(`${flag}.all`), conditionData)
-      || await evalAllConditionsAsync(token.actor, midiFlag(`${flag}.${ability}`), conditionData));
-  }
-
           roll = Roll.fromJSON(JSON.stringify(mflags[key].roll));
         } catch (err) {
           roll = foundry.utils.deepClone(mflags[key].roll);
@@ -7163,7 +7119,7 @@ export class Workflow {
 
   async callDamageHooksAndMacros(damages: DamageListEntry, token: TokenOrDocument) {
     this.damageItem = damages;
-    if (configSettings.allowUseMacro && !this.workflowOptions?.noTargetOnUseMacro && this.item.flags) {
+    if (this.item.flags) {
       await this.triggerTargetMacros(["preTargetDamageApplication"], new Set([token]));
     }
     await asyncHooksCallAll(`midi-qol.preTargetDamageApplication`, hookTarget(token), { item: this.item, workflow: this, damageItem: damages, ditem: damages });
@@ -7176,16 +7132,15 @@ export class Workflow {
       if (healedDamaged === "isDamaged") await raiseDamaged(this, tokenFor(token), damages as unknown as Record<string, unknown>);
       const actorOnUseMacros = foundry.utils.getProperty(token.actor ?? {}, midiFlag(`onUseMacroParts`)) as OnUseMacros ?? new OnUseMacros();
       // TODO applyTokenDamageMany can get here without a workflow `this`: guarded, not fixed
-      if (this.callMacros) await this.callMacros(this.item,
-        actorOnUseMacros?.getMacros(healedDamaged),
-        "TargetOnUse",
-        healedDamaged,
-        targetMacroOptions(token));
+      if (this.callMacros) {
+        const macros = () => this.callMacros(this.item, actorOnUseMacros?.getMacros(healedDamaged), "TargetOnUse", healedDamaged, targetMacroOptions(token));
+        await targetPass(this, healedDamaged, token, macros, { damages });
+      }
       // isDamaged / isHealed effects end after the damage is applied (lib/factExpiry.ts), not here
     }
     // preDamageApplication macros may change the damage
     await runUsePass(this, "preDamageApplication", async () => {
-      if (!(configSettings.allowUseMacro && this.item.flags)) return;
+      if (!this.item.flags || !runsMacros(this, "preDamageApplication")) return;
       await this.callMacros(this.item, this.onUseMacros?.getMacros("preDamageApplication"), "OnUse", "preDamageApplication");
       if (this.ammunition) await this.callMacros(this.ammunition, this.ammunitionOnUseMacros?.getMacros("preDamageApplication"), "OnUse", "preDamageApplication", damages);
     }, { damages: this.damageItem, target: token });
@@ -7206,6 +7161,14 @@ export class Workflow {
     if (configSettings.undoWorkflow && this.undoData) unTimedExecuteAsGM("addUndoChatCards", { id: this.undoData.id, chatCardUuids: [message.uuid] });
     this.pendingSaves.answer(key, message.rolls[0]);
     return true;
+  }
+
+  /** A target's super saver / semi super saver flag for every ability or this one: each effect's condition evaluated on its own */
+  async #saverFlagOn(token: TokenOrDocument, flag: "superSaver" | "semiSuperSaver", ability: string): Promise<boolean> {
+    if (!token.actor?.flags?.[MODULE_ID]?.[flag]) return false;
+    const conditionData = createConditionData({ workflow: this, target: token, actor: this.actor });
+    return !!(await evalAllConditionsAsync(token.actor, midiFlag(`${flag}.all`), conditionData)
+      || await evalAllConditionsAsync(token.actor, midiFlag(`${flag}.${ability}`), conditionData));
   }
 
   async checkSuperSaver(token: TokenOrDocument, abilities: Set<string> | undefined): Promise<boolean> {
@@ -7798,7 +7761,19 @@ export class Workflow {
     }
   }
 
-  async checkHits(options: { workflowOptions?: WorkflowOptions, noOnuseMacro?: boolean, noTargetOnUseMacro?: boolean } = {}) {
+  /**
+   * Work out which targets the attack hits. Called again by a module's reaction that changed the roll or an AC, with
+   * `noTargetOnUseMacro` (the targets were told the first time: neither their macros nor their points run again) and
+   * `noProvokeReaction` (no reactions asked again). `noOnUseMacro` is accepted; checking hits runs none of the use's
+   * own macros. The spellings noOnuseMacro / noTargetOnuseMacro are deprecated.
+   */
+  async checkHits(given: { workflowOptions?: WorkflowOptions, noOnUseMacro?: boolean, noTargetOnUseMacro?: boolean, noProvokeReaction?: boolean, /** @deprecated noOnUseMacro */ noOnuseMacro?: boolean, /** @deprecated noTargetOnUseMacro */ noTargetOnuseMacro?: boolean } = {}) {
+    const options = { ...given };
+    for (const [old, now] of [["noOnuseMacro", "noOnUseMacro"], ["noTargetOnuseMacro", "noTargetOnUseMacro"]] as const) {
+      if (given[old] === undefined) continue;
+      deprecation(`midi-qol | Workflow#checkHits: the option ${old} is spelt ${now}`, { since: RELEASES.first, until: RELEASES.renames, once: true });
+      options[now] ??= given[old];
+    }
     let isHit = true;
     let isHitEC = false;
 
@@ -7924,7 +7899,7 @@ export class Workflow {
           }
         }
         // The attacked event (the target's entries; its asks in the reaction prompt): before the result
-        const provokes = !this.item.flags?.[MODULE_ID]?.noProvokeReaction && !this.workflowOptions.noProvokeReaction;
+        const provokes = !options.noProvokeReaction && !this.item.flags?.[MODULE_ID]?.noProvokeReaction && !this.workflowOptions.noProvokeReaction;
         const askAttacked = !challengeModeArmorSet && !!this.attackRoll && provokes;
         const attackedResult = this.attackRoll
           ? await targetEvent(this, targetDocument, "attacked", { roll: this.attackRoll, attackTotal, ac: targetAC, critical: this.isCritical },
@@ -8029,6 +8004,11 @@ export class Workflow {
         // A hit rule (a critical by a margin over the AC) decides the critical
         const ruledCritical = attackCritical({ total: attackTotal, ac: targetAC, critical: !!this.isCritical, targetCount: this.targets.documents.length, workflow: this });
         if (ruledCritical) this.attackRollModifierTracker.critical.setOverride(ruledCritical.critical, ruledCritical.key, ruledCritical.label);
+        if (this.attackRoll && targetToken !== null) {
+          if (isHit && this.isCritical) await this.askNamedReaction(targetToken, "reactioncritical", this.attackRoll, options);
+          else if (!isHit && !isHitEC && this.isFumble) await this.askNamedReaction(targetToken, "reactionfumble", this.attackRoll, options);
+          if (!Workflow.findWorkflow(this.id)) return;
+        }
         hitResultNumeric = this.isCritical ? "++" : !isFinite(targetAC) ? `${attackTotal}/∞` : `${attackTotal}/${Math.abs(attackTotal - targetAC)}`;
       }
 
@@ -8188,8 +8168,12 @@ export class Workflow {
         isHit: ["hit", "critical", "isHitEC"].includes(isHitResult)
       };
     }
-    if (configSettings.allowUseMacro && !options.noTargetOnUseMacro) await this.triggerTargetMacros(["isHit"], this.hitTargets.union(this.hitTargetsEC));
-    if (configSettings.allowUseMacro && !options.noTargetOnUseMacro) await this.triggerTargetMacros(["isMissed"], this.targets.difference(this.hitTargets).difference(this.hitTargetsEC));
+    // Hits checked again by a module's reaction (checkHits({ noTargetOnUseMacro: true })): the targets were told the
+    // first time, so neither their macros nor the points run again
+    if (!options.noTargetOnUseMacro) {
+      await this.triggerTargetMacros(["isHit"], this.hitTargets.union(this.hitTargetsEC));
+      await this.triggerTargetMacros(["isMissed"], this.targets.difference(this.hitTargets).difference(this.hitTargetsEC));
+    }
     this.#persistAttackTracker();
   }
 
@@ -8723,6 +8707,11 @@ export class ActiveDefenceWorkflow extends Workflow {
         }
       }
       isHit = this.isCritical || rollTotal < (this.activeDefenceDC ?? 0);
+      // isCrit / isFumble: of a target with a reaction that names them, as on an attack roll's path
+      if (this.activity.attack && this.attackRoll && target !== null) {
+        if (isHit && this.isCritical) await this.askNamedReaction(target, "reactioncritical", this.attackRoll);
+        else if (!isHit && this.isFumble) await this.askNamedReaction(target, "reactionfumble", this.attackRoll);
+      }
       this.activeDefenceRolls[tokenFor(target)?.uuid ?? ""] = results[i];
       if (isHit)
         this.hitTargets = this.hitTargets.add(target);
@@ -8749,7 +8738,7 @@ export class DamageOnlyWorkflow extends Workflow {
   static flowId = "midi-qol.damageOnly";
   /** @deprecated use itemCardUuid */
   get itemCard(): ChatMessage.Implementation | undefined {
-    if (!deprecation("midi-qol | DamageOnlyWorkflow#itemCard is deprecated and will be removed in 14.8.0: use itemCardUuid.", { since: "14.6.9", until: "14.8.0", once: true })) return undefined;
+    if (!deprecation("midi-qol | DamageOnlyWorkflow#itemCard is deprecated: use itemCardUuid.", { since: "14.6.9", until: "14.8.0", once: true })) return undefined;
     return this.itemCardUuid ? fromUuidSync(this.itemCardUuid) as ChatMessage.Implementation | undefined : undefined;
   }
   ready!: Promise<void>;
@@ -8841,7 +8830,7 @@ export class DamageOnlyWorkflow extends Workflow {
     // @ts-expect-error no dnd5e-types
     theItem.prepareFinalAttributes();
     // @ts-expect-error no dnd5e-types
-    super(actor, theItem.system.activities.contents[0], ChatMessage.getSpeaker({ token, actor }), new Set(theTargets), { event: shiftOnlyEvent as KeyboardEvent, workflowOptions: { noOnUseMacro: true } });
+    super(actor, theItem.system.activities.contents[0], ChatMessage.getSpeaker({ token, actor }), new Set(theTargets), { event: shiftOnlyEvent as KeyboardEvent, workflowOptions: { quiet: "all" } });
     this.damageOnly = true;
     this.flavor = options.flavor;
     this.defaultDamageType = GameSystemConfig.damageTypes[damageType]?.label ?? damageType;
@@ -9052,6 +9041,7 @@ export type WorkflowOptions = InexactPartial<{
   isReaction: boolean;
   item: Item.Implementation;
   noConcentrationCheck: boolean;
+  /** @deprecated quiet: "all" */
   noOnUseMacro: boolean;
   noProvokeReaction: boolean;
   noTargetOnUseMacro: boolean;
@@ -9060,8 +9050,11 @@ export type WorkflowOptions = InexactPartial<{
   /** The use isn't checked against the action already used this turn (Enforce actions) */
   notAction: boolean;
   notReaction: boolean;
+  /** @deprecated quiet: "others" */
   onlyOnUseItemMacros: boolean;
   other: boolean;
+  /** A use automation launched: the user's other automation stays out of it (lib/useCause.ts useQuiet) */
+  quiet: string;
   parts: string[];
   rollToggle: boolean;
   rollType: string;

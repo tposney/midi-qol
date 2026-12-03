@@ -1,3 +1,4 @@
+import { reactionStepTable } from "./reactionTriggers.js";
 import type { Workflow } from "../Workflow.js";
 import { Registry } from "../api/registry.js";
 import type { StepChange } from "./assembly.js";
@@ -144,19 +145,7 @@ const BUILT_IN: readonly (string | [string, Partial<Step>])[] = [
 ];
 
 /** Reaction steps (inline), by midi's trigger type: run where the reaction is asked (Workflow#askReactionsStep). */
-export const REACTION_STEPS: Readonly<Record<string, string>> = {
-  reactionpreattack: "midi-qol.reaction.preAttack",
-  reactionattacked: "midi-qol.reaction.attacked",
-  reaction: "midi-qol.reaction.hit",
-  reactionmissed: "midi-qol.reaction.missed",
-  reactiondamage: "midi-qol.reaction.damaged",
-  reactionheal: "midi-qol.reaction.healed",
-  reactionsave: "midi-qol.reaction.save",
-  reactionsavesuccess: "midi-qol.reaction.saveSuccess",
-  reactionsavefail: "midi-qol.reaction.saveFail",
-  // A spell being cast (Counterspell): any spell, after its preamble
-  reactioncast: "midi-qol.reaction.cast"
-};
+export const REACTION_STEPS: Readonly<Record<string, string>> = reactionStepTable();
 const REACTION_ACTS_ON: Readonly<Record<string, readonly ActivityCapability[]>> = {
   preAttack: ["attack"], attacked: ["attack"], hit: ["attack"], missed: ["attack"], damaged: ["damage"], healed: ["healing"],
   save: ["save", "check"], saveSuccess: ["save", "check"], saveFail: ["save", "check"],

@@ -15,6 +15,7 @@ export interface EntriesHost {
     activities?: {
         id: string;
         name?: string;
+        identifier?: string;
     }[];
     effects?: {
         id: string;

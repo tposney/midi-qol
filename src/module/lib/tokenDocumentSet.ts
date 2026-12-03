@@ -1,5 +1,5 @@
 import Token = foundry.canvas.placeables.Token;
-import { isRemoved } from "./compatLine.js";
+import { deprecation, isRemoved } from "./compatLine.js";
 
 type TokenMember = Token.Implementation | TokenDocument.Implementation | string;
 /** What reading a token set gives: TokenDocuments, or canvas tokens with document mode off */
@@ -32,7 +32,7 @@ export function setupTokenSetMode(enabled: boolean) {
       if (!warn || warned.has(caller)) return this;
       warned.add(caller);
       const gives = documentMode ? "workflow token sets and target hooks give TokenDocuments" : "midi's target hooks give TokenDocuments, as workflow token sets will from 14.8.0";
-      foundry.utils.logCompatibilityWarning(`midi-qol | ${gives}: use the member itself, not member.document, or set.tokens for the Tokens. ${caller.trim()}`, { since: "14.6.9", until: "14.9.0" });
+      deprecation(`midi-qol | ${gives}: use the member itself, not member.document, or set.tokens for the Tokens. ${caller.trim()}`, { since: "14.6.9", until: "14.9.0" });
       return this;
     }
   });

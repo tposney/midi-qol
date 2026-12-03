@@ -1,3 +1,4 @@
+import { raiseUseFact } from "../lib/worldFacts.js";
 import { runUsePass } from "../steps/usePoints.js";
 import { raiseUseCompleted } from "../lib/entries/triggerEntries.js";
 import { tokenFor, tokenOf } from "../lib/tokenResolver.js";
@@ -31,16 +32,11 @@ export function registerFinishSteps(): void {
     await workflow.finishSummonedCreatures(selfTarget);
     await workflow.finishTransformations(selfTarget);
     if (!workflow.damageOnly) {
-      await workflow.callMidiHooks("midi-qol.postActiveEffects");
-      await runUsePass(workflow, "postActiveEffects", async () => {
-        if (!(configSettings.allowUseMacro && workflow.workflowOptions.noOnUseMacro !== true)) return;
-        await workflow.callMacros(workflow.item, workflow.onUseMacros?.getMacros("postActiveEffects"), "OnUse", "postActiveEffects");
-        if (workflow.ammunition) await workflow.callMacros(workflow.ammunition, workflow.ammunitionOnUseMacros?.getMacros("postActiveEffects"), "OnUse", "postActiveEffects");
-      });
+      await runUsePass(workflow, "postActiveEffects", () => workflow.callPassMacros("postActiveEffects"), {}, () => workflow.callMidiHooks("midi-qol.postActiveEffects"));
       if (workflow.aborted) return "midi-qol.Abort";
     }
 
-    await workflow.callMidiHooks("midi-qol.RollComplete");
+    await workflow.completionPoint("rollComplete");
     if (workflow.aborted) return "midi-qol.Abort";
     if (!workflow.damageOnly) await workflow.finishTurnBookkeeping();
     return "midi-qol.Cleanup";
@@ -88,6 +84,8 @@ export function registerFinishSteps(): void {
       await raiseUseCompleted(workflow);
     }
     workflowStepHost(workflow).fileFinished();
+    // The last thing about the use: the fact ends it (once handlers narrowed to it that haven't run are dropped)
+    raiseUseFact("use.ended", workflow);
     return "midi-qol.Suspend";
   });
 }
