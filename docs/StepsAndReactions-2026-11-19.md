@@ -172,7 +172,7 @@ MidiQOL.services.register("saveRequests", "my-module.saves", {
 
 A provider that isn't available, or throws, is replaced by midi's roll and reported to the TroubleShooter. A provider
 that waits for roll messages listens through `context.listen(hook, key, fn)`, removed once every save is in.
-`MidiQOL.saveRequests` has `providerFor(request)` (the settings' choice), `midiProvider(id)` (to hand a target to one of
+`MidiQOL.saveRequests` has `providerFor(request)` (the settings' choice, which the request carries as `request.provider`), `midiProvider(id)` (to hand a target to one of
 midi's) and `providers` (midi's ids). Monk's TokenBar and Flash Rolls have no deadline: the save waits for the
 module's roll, which a GM can make for the player from the chat log.
 

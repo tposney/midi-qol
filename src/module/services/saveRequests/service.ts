@@ -15,7 +15,7 @@ import { defineService, entries, reportServiceProblem } from "../../api/services
  */
 
 /** One target's save: who rolls it, what for, as midi decided before asking (after midi-qol.preTargetSave) */
-export type SaveRequest = Omit<QueueSaveRollOptions, "moduleRequests">;
+export type SaveRequest = QueueSaveRollOptions;
 
 /** What a provider gives for a target: its roll (or rolls), and a request card midi deletes once every save is in */
 export interface SaveRequestEntry {
@@ -63,17 +63,9 @@ export const MIDI_SAVE_PROVIDERS = {
 } as const;
 const MIDI_IDS = new Set<string>(Object.values(MIDI_SAVE_PROVIDERS));
 
-/** The midi provider the settings choose for a request (first match wins) */
+/** The midi provider the settings chose for a request (Workflow#determineTargetRollSettings) */
 export function settingsProviderFor(request: SaveRequest): string {
-  const { player, GMprompt, playerChat } = request.playerInfo;
-  const { playerMonksTB, playerFlashTB, playerEpicRolls, gmMonksTB, gmFlashTB, gmRER } = request.moduleFlags;
-  const gm = !!player?.isGM;
-  if ((!gm && playerMonksTB) || (gm && gmMonksTB)) return MIDI_SAVE_PROVIDERS.monks;
-  if ((!gm && playerFlashTB) || (gm && gmFlashTB)) return MIDI_SAVE_PROVIDERS.flash;
-  if ((!gm && playerEpicRolls) || (gm && gmRER)) return MIDI_SAVE_PROVIDERS.epic;
-  if ((player?.active && playerChat) || (gm && GMprompt === "none")) return MIDI_SAVE_PROVIDERS.chat;
-  if (player && !gm && player.active) return MIDI_SAVE_PROVIDERS.player;
-  return MIDI_SAVE_PROVIDERS.roll;
+  return request.provider ?? MIDI_SAVE_PROVIDERS.roll;
 }
 
 /**

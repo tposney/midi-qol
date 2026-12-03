@@ -72,7 +72,7 @@ import { TroubleShooter } from "./apps/TroubleShooter.js";
 import { restoredUse, useChangesJson } from "./lib/useChanges.js";
 import { SECTION_TEMPLATES, USAGE_MESSAGE_TYPE, cardSaveRoll, type MidiCardSection, type SectionName } from "./ChatClasses/UsageCardMessage.js";
 import { computeActivityTemplateTargets, computeOffLevelTemplateTargets, regionShapeOrigin, setDamageRollMinTerms } from "./activities/activityHelpers.js";
-import { Activity, Dnd5eChatMessage, ActivitySave, ActivityCheck, ActivityUseConfiguration, DamageDescription, DamageListEntry, TokenOrDocument, DND5ETargetDescriptor, CombinedTargetDescriptor, ActivityEffectData, QueueSaveRollOptions, SaveDetails, ProcessTargetSaveContext, ModuleIntegrationFlags, ModuleIntegrationRequests, MonksTokenBarRequest, FlashRollsRequest, EpicRollsRequest, RollProcessConfig, RollDialogConfig } from "../globals.js";
+import { Activity, Dnd5eChatMessage, ActivitySave, ActivityCheck, ActivityUseConfiguration, DamageDescription, DamageListEntry, TokenOrDocument, DND5ETargetDescriptor, CombinedTargetDescriptor, ActivityEffectData, QueueSaveRollOptions, SaveDetails, ProcessTargetSaveContext, MonksTokenBarRequest, FlashRollsRequest, EpicRollsRequest, RollProcessConfig, RollDialogConfig } from "../globals.js";
 import { AnyMutableObject, AnyObject, EmptyObject, InexactPartial } from "fvtt-types/utils";
 import Token = foundry.canvas.placeables.Token;
 import { computeAttackAdvantage } from "./rolls/attack.js";
@@ -5490,58 +5490,29 @@ export class Workflow {
     });
   }
 
-  /** Who rolls a target's save and how; `simulate` turns off prompts and roll modules */
-  protected determineTargetRollSettings(
-    target: TokenOrDocument,
-    flagRollType: string | undefined,
-    simulate: boolean
-  ): {
-    player: User | undefined;
-    promptPlayer: boolean;
-    showRollDialog: boolean;
-    GMprompt: string | boolean | undefined;
-    gmMonksTB: boolean | undefined;
-    gmFlashTB: boolean | undefined;
-    gmRER: boolean | undefined;
-    playerChat: boolean;
-  } {
+  /**
+   * Who rolls a target's save, and the midi provider the settings name to ask for it (saveRequests: a module's provider
+   * may claim it first). The setting is the players', or the GM's for a linked or an unlinked NPC. `simulate` turns off
+   * the roll modules and the GM's prompt.
+   */
+  protected determineTargetRollSettings(target: TokenOrDocument, flagRollType: string | undefined, simulate: boolean
+  ): { player: User | undefined, showRollDialog: boolean, GMprompt: string, provider: string } {
     let player = playerFor(target);
     if (!player || !player.active) player = preferredActiveGM();
-
-    let promptPlayer = !player?.isGM && !(["none", "noneDialogPublic", "noneDialogPrivate", "noneDialogSelf", "noneDialogBlind"].includes(configSettings.playerRollSaves));
-    let showRollDialog = !player?.isGM && ["noneDialogPublic", "noneDialogPrivate", "noneDialogSelf", "noneDialogBlind"].includes(configSettings.playerRollSaves);
-    if (simulate) promptPlayer = false;
-
-    let GMprompt: string | boolean | undefined;
-    let gmMonksTB: boolean | undefined;
-    let gmFlashTB: boolean | undefined;
-    let gmRER: boolean | undefined;
-    const playerChat = !player?.isGM && ["chat"].includes(configSettings.playerRollSaves);
-
-    if (player?.isGM) {
-      const targetDocument = tokenFor(target);
-      const monksTBSetting = targetDocument?.isLinked ? configSettings.rollNPCLinkedSaves === "mtb" : configSettings.rollNPCSaves === "mtb";
-      const flashTBSetting = targetDocument?.isLinked ? configSettings.rollNPCLinkedSaves === "ftb" : configSettings.rollNPCSaves === "ftb";
-      const epicRollsSetting = targetDocument?.isLinked ? configSettings.rollNPCLinkedSaves === "rer" : configSettings.rollNPCSaves === "rer";
-      gmMonksTB = flagRollType !== "tool" && installedModules.get("monks-tokenbar") && monksTBSetting;
-      gmFlashTB = installedModules.get("flash-rolls-5e") && flashTBSetting;
-      gmRER = installedModules.get("epic-rolls-5e") && epicRollsSetting;
-      GMprompt = targetDocument?.isLinked ? configSettings.rollNPCLinkedSaves : configSettings.rollNPCSaves;
-
-      promptPlayer = !["auto", "autoDialog"].includes(GMprompt as string);
-      showRollDialog = GMprompt === "autoDialog";
-
-      if (simulate) {
-        gmMonksTB = false;
-        gmFlashTB = false;
-        GMprompt = false;
-        gmRER = false;
-        promptPlayer = false;
-        showRollDialog = false;
-      }
-    }
-
-    return { player: player ?? undefined, promptPlayer, showRollDialog, GMprompt, gmMonksTB, gmFlashTB, gmRER, playerChat };
+    const gm = !!player?.isGM;
+    const setting: string = !gm ? configSettings.playerRollSaves
+      : tokenFor(target)?.isLinked ? configSettings.rollNPCLinkedSaves : configSettings.rollNPCSaves;
+    const showRollDialog = gm ? !simulate && setting === "autoDialog"
+      : ["noneDialogPublic", "noneDialogPrivate", "noneDialogSelf", "noneDialogBlind"].includes(setting);
+    const GMprompt = gm && !simulate ? setting : "none";
+    const asks = (value: string, moduleId: string) => !simulate && setting === value && !!installedModules.get(moduleId);
+    const provider = asks("mtb", "monks-tokenbar") && flagRollType !== "tool" ? MIDI_SAVE_PROVIDERS.monks
+      : asks("ftb", "flash-rolls-5e") ? MIDI_SAVE_PROVIDERS.flash
+      : asks("rer", "epic-rolls-5e") ? MIDI_SAVE_PROVIDERS.epic
+      : (gm ? GMprompt === "none" : !!player && setting === "chat") ? MIDI_SAVE_PROVIDERS.chat
+      : player && !gm ? MIDI_SAVE_PROVIDERS.player
+      : MIDI_SAVE_PROVIDERS.roll;
+    return { player: player ?? undefined, showRollDialog, GMprompt, provider };
   }
 
   /**
@@ -5958,12 +5929,6 @@ export class Workflow {
     isMagicSave: boolean,
     rollAction: Function
   ): { promise: Promise<Roll[] | Roll | null>, requestCard: Promise<ChatMessage | undefined> | undefined } {
-    const rollAbility = rollAbilities[0];
-    const rollSkill = rollSkills[0];
-    const rollTool = rollTools[0];
-    //@ts-expect-error
-    const BasicRoll = CONFIG.Dice.BasicRoll as typeof Roll;
-
     const saveDisplay = saveDisplayMode();
     const { key: requestId, promise } = this.pendingSaves.wait(target, { rollType, abilities: rollAbilities, skills: rollSkills, tools: rollTools });
     {
@@ -5972,73 +5937,18 @@ export class Workflow {
           // Taken: a late roll by the player doesn't answer it meanwhile
           const resolve = this.pendingSaves.take(requestId);
           if (resolve) {
-            let result: Roll[] | null;
-
             // The DC goes on the roll so dnd5e can tell success from failure; who sees it is decided when the card is shown.
-            const showTargetDC = true;
+            const displayOptions = { fastForward: true, chatMessage: showRoll, showTargetDC: true };
             // A player's client rolls only its own creatures: another player's save is made by a GM, as the player's
             // roll would have been (its mode, its whispers); with no GM connected, here without prompts.
             const owned = !!target.actor?.isOwner;
             if (!game.user?.isGM && (saveDisplay === "allShow" || !owned) && preferredActiveGM()) {
-              result = await timedAwaitExecuteAsGM("rollAbility", {
-                saveDetails,
-                displayOptions: {
-                  fastForward: true,
-                  chatMessage: showRoll,
-                  rollMode: this.playerSaveMessageMode(),
-                  showTargetDC,
-                  forUserId: player.id
-                }
-              });
-              // The GM's roll answers it
-              resolve(result);
+              resolve(await timedAwaitExecuteAsGM("rollAbility", {
+                saveDetails, displayOptions: { ...displayOptions, rollMode: this.playerSaveMessageMode(), forUserId: player.id }
+              }));
             } else {
-              let config: AnyMutableObject = {
-                target: showTargetDC ? rollDC : undefined,
-                ability: rollAbility,
-                skill: rollSkill,
-                midiOptions: {
-                  workflowId: this.id,
-                  itemCardUuid: this.itemCardUuid,
-                  advantage: saveDetails.advantage,
-                  disadvantage: saveDetails.disadvantage,
-                  mapKeys: false,
-                  // Timed out: patching.ts picks the best of several choices
-                  fastForward: true,
-                  recomputeAdvantage: true, // advantage from flags, in the roll
-                  saveItemUuid: this.saveItem?.uuid,
-                  saveActivityUuid: this.saveActivity?.uuid,
-                  failBonusesWithReactions: saveDetails.failBonusesWithReactions,
-                  isConcentrationCheck: saveDetails.isConcentrationCheck,
-                  workflowOptions: saveDetails.workflowOptions,
-                  // Another player's creature, rolled here because no GM is connected: nobody here may answer its prompts
-                  unattended: !owned,
-                  rollAbilities,
-                  rollSkills,
-                  rollTools,
-                  advantageByChoice: saveDetails.advantageByChoice
-                }
-              };
-              let dialog: AnyObject = { ability: rollAbility, skill: rollSkill, tool: rollTool };
-              let message: AnyObject = { create: showRoll };
-              if (rollType === "tool") {
-                let tool = target.actor?.items.get(this.saveActivity?.item.id ?? "");
-                //@ts-expect-error no dnd5e types
-                if (!tool) tool = target.actor?.items.find(i => i.type === "tool" && i.system.type.baseItem === rollTool);
-                if (!tool) {
-                  // No tool of the requested type: fails
-                  resolve([await new BasicRoll("-1").evaluate()]);
-                  return;
-                } else {
-                  //@ts-expect-error no dnd5e-types
-                  config.bonus = tool.system.bonus;
-                  //@ts-expect-error no dnd5e-types
-                  config.prof = tool.system.prof;
-                  config.item = tool;
-                }
-              }
-              result = await rollAction.bind(target.actor)(config, dialog, message);
-              resolve(result);
+              // Timed out: patching.ts picks the best of several choices
+              resolve(await rollAbility({ saveDetails: saveDetails as SaveDetails, displayOptions: { ...displayOptions, unattended: !owned } }) as Roll[] | Roll | null);
             }
           }
         }, (configSettings.playerSaveTimeout || 1) * 1000));
@@ -6046,7 +5956,7 @@ export class Workflow {
     }
 
     const requestCard = requestPCSave(
-      rollAbility ?? "",
+      rollAbilities[0] ?? "",
       rollType,
       player.id!,
       target.actor,
@@ -6406,32 +6316,6 @@ export class Workflow {
     return { saveRolls: updatedSaveRolls, saveRollTotal };
   }
 
-  /** Which roll modules (Monk's TokenBar, Flash Rolls, Epic Rolls) take players' saves */
-  computeModuleIntegrationSettings(simulate: boolean, flagRollType: string): {
-    flags: ModuleIntegrationFlags;
-    requests: ModuleIntegrationRequests;
-  } {
-    const playerMonksTB = !simulate && flagRollType !== "tool" && !!installedModules.get("monks-tokenbar") && configSettings.playerRollSaves === "mtb";
-    const playerFlashTB = !simulate && !!installedModules.get("flash-rolls-5e") && configSettings.playerRollSaves === "ftb";
-    const playerEpicRolls = !simulate && !!installedModules.get("epic-rolls-5e") && configSettings.playerRollSaves === "rer";
-
-    return {
-      flags: {
-        playerMonksTB,
-        playerFlashTB,
-        playerEpicRolls,
-        gmMonksTB: false,  // Set per-target in determineTargetRollSettings
-        gmFlashTB: false,
-        gmRER: false
-      },
-      requests: {
-        monks: { player: [], gm: [] },
-        flash: { player: [], gm: [] },
-        epic: { player: [], gm: [] }
-      }
-    };
-  }
-
   /**
    * A target's SaveDetails, with magic resistance and advantage. With several choices (abilities, skills or tools)
    * each one's advantage is in advantageByChoice.
@@ -6576,8 +6460,6 @@ export class Workflow {
       return;
     }
 
-    const { flags: moduleFlags } = this.computeModuleIntegrationSettings(simulate, flagRollType ?? "");
-    const { playerMonksTB, playerFlashTB, playerEpicRolls } = moduleFlags;
     // Each target's save, asked of the saveRequests service once every target is set up; a friendly auto result has its roll
     const slots: ({ request: SaveRequest } | { friendly: Promise<Roll[] | Roll | null> })[] = [];
     // @ts-expect-error no dnd5e-types
@@ -6612,8 +6494,7 @@ export class Workflow {
           actorDisposition
         });
 
-        const { player, showRollDialog, GMprompt, gmMonksTB, gmFlashTB, gmRER, playerChat } =
-          this.determineTargetRollSettings(target, flagRollType, simulate);
+        const { player, showRollDialog, GMprompt, provider } = this.determineTargetRollSettings(target, flagRollType, simulate);
 
         this.saveDetails = saveDetails;
         const targetUuid = tokenFor(target)?.uuid;
@@ -6646,19 +6527,8 @@ export class Workflow {
             showRollDialog,
             simulate
           },
-          playerInfo: {
-            player,
-            GMprompt: typeof GMprompt === "string" ? GMprompt : "none",
-            playerChat
-          },
-          moduleFlags: {
-            playerMonksTB,
-            playerFlashTB,
-            playerEpicRolls,
-            gmMonksTB: gmMonksTB ?? false,
-            gmFlashTB: gmFlashTB ?? false,
-            gmRER: gmRER ?? false
-          }
+          playerInfo: { player, GMprompt },
+          provider
         } });
       }
     } catch (err) {

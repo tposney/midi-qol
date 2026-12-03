@@ -1866,17 +1866,8 @@ export type SaveDisplayOptions = {
 
 export type SavePlayerInfo = {
   player: User | null | undefined;
+  /** The GM's setting for the target's saves when a GM rolls it, else "none" */
   GMprompt: string;
-  playerChat: boolean;
-};
-
-export type ModuleIntegrationFlags = {
-  playerMonksTB: boolean;
-  playerFlashTB: boolean;
-  playerEpicRolls: boolean;
-  gmMonksTB: boolean;
-  gmFlashTB: boolean;
-  gmRER: boolean;
 };
 
 /** Per-token entry for Monk's Token Bar requestRoll (dc/showdc are top-level options). */
@@ -1898,12 +1889,6 @@ export type EpicRollsRequest = {
   actorUuid: string;
   advantage: boolean | undefined;
   disadvantage: boolean | undefined;
-};
-
-export type ModuleIntegrationRequests = {
-  monks: { player: MonksTokenBarRequest[]; gm: MonksTokenBarRequest[] };
-  flash: { player: FlashRollsRequest[]; gm: FlashRollsRequest[] };
-  epic: { player: EpicRollsRequest[]; gm: EpicRollsRequest[] };
 };
 
 /** Pre-computed advantage data for a single choice (ability/skill/tool) */
@@ -1972,7 +1957,7 @@ export type QueueSaveRollOptions = {
   isMagicSave: boolean;
   displayOptions: SaveDisplayOptions;
   playerInfo: SavePlayerInfo;
-  moduleFlags: ModuleIntegrationFlags;
-  moduleRequests: ModuleIntegrationRequests;
+  /** The midi provider the settings name for this target (MIDI_SAVE_PROVIDERS) */
+  provider: string;
 };
 
