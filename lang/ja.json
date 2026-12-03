@@ -487,7 +487,6 @@
   },
   "midi-qol.AddWounded.Name": "負傷（HP％以下）",
   "midi-qol.AddWounded.Hint": "HPが指定％以下になったとき、選択したステータスを付与します。0を指定すると無効です。",
-  "midi-qol.autoFailFriendly": "友好的なら自動失敗",
   "midi-qol.RollToggle.Hint": "攻撃/ダメージ/能力値判定の一括/自動ロールの切替を行います。",
   "midi-qol.RollToggle.Name": "ロールの切替",
   "midi-qol.KeysVersatile.Hint": "ダメージを「代替ダメージ」でロールします。",

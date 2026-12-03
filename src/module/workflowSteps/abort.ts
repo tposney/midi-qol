@@ -29,7 +29,8 @@ export function registerAbortSteps(): void {
   });
 
   setStepRun("midi-qol.Cancel", async ({ workflow }: { workflow: Workflow }): Promise<WorkflowState> => {
-    if (configSettings.undoWorkflow) await unTimedExecuteAsGM("undoTillWorkflow", workflow.uuid, true, true);
+    // Undo entries are filed under the use's id (its card's uuid)
+    if (configSettings.undoWorkflow && workflow.id) await unTimedExecuteAsGM("undoTillWorkflow", workflow.id, true, true);
     return "midi-qol.Abort"
   });
 }

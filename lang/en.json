@@ -1317,7 +1317,6 @@
   },
   "midi-qol.AddWounded.Name": "Wounded below HP %",
   "midi-qol.AddWounded.Hint": "Add Selected status when HP are less than or equal to specified percentage of max. 0 disables",
-  "midi-qol.autoFailFriendly": "Auto Fail Friendly",
   "midi-qol.RollToggle.Hint": "Toggle fast/auto roll setting for attack/damage/ability Checks while held",
   "midi-qol.RollToggle.Name": "Roll Toggle",
   "midi-qol.KeysVersatile.Hint": "Roll Versatile Damage",

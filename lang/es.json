@@ -492,7 +492,6 @@
     "allitems": "Todos los objetos hacen daño no mágico"
   },
   "midi-qol._comment for translators_DeferText": "El texto de abajo es buscado por midi en el campo onUseMacro de los datos del elemento. Si lo cambias, cada elemento con un onUseMacro tendrá que ser cambiado para que coincida",
-  "midi-qol.autoFailFriendly": "Fallar automáticamente amistoso",
   "midi-qol._comment for translators_ItemMacroText": "El texto de abajo es buscado por midi en el campo onUseMacro de los datos del elemento. Si lo cambias, cada elemento con un onUseMacro tendrá que ser cambiado para que coincida",
   "midi-qol.LateTargeting.Hint": "Cuando se tira con el ataque automático activado, los elementos que no sean AdE, A distancia o de autoapuntado se pausarán y esperarán a que se seleccionen los objetivos. Salir del modo de apuntado en el HUD de los controles",
   "midi-qol.AddDead.Name": "Añadir efecto cuando los PG = 0",

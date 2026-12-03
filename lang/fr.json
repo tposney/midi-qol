@@ -403,7 +403,6 @@
   "midi-qol.AddDead.Name": "Quand PV = 0 : PNJ ajouter Vaincu, PJ ajouter Inconscient de \"Convenient Effect\"",
   "midi-qol.AddWounded.Name": "Blessé sous % de PV",
   "midi-qol.AddWounded.Hint": "Ajout d'un effet personnalisé Convenient Effect 'Blessé' lorsque les PV sont inférieurs au pourcentage spécifié du maximum. 0 désactivé. Vous devez créer vous-même l'effet Convenient Effect personnalisé.",
-  "midi-qol.autoFailFriendly": "Auto-échec des amis",
   "midi-qol.RollToggle.Hint": "Basculer le réglage du jet rapide/automatique pour les tests d'attaque, de dégâts et de caractéristique",
   "midi-qol.RollToggle.Name": "Réglage des jets",
   "midi-qol.KeysVersatile.Hint": "Lancer les dégâts Verstatile",

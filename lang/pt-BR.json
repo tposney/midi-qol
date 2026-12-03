@@ -731,7 +731,6 @@
   },
   "midi-qol.AddWounded.Name": "Ferido abaixo de % de PV",
   "midi-qol.AddWounded.Hint": "Adiciona a condição selecionada quando o PV for menor ou igual à porcentagem especificada do máximo. 0 desativa.",
-  "midi-qol.autoFailFriendly": "Falha Automática Aliado",
   "midi-qol.RollToggle.Hint": "Enquanto a tecla estiver pressionada, alterna as configurações de avanço rápido/rolagem automática para ataques, dano e testes de atributo.",
   "midi-qol.RollToggle.Name": "Alternar Rolagem",
   "midi-qol.KeysVersatile.Hint": "Rolar dano Versátil.",

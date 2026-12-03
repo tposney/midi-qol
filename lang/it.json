@@ -484,7 +484,6 @@
 },
 "midi-qol.AddWounded.Name": "Ferito sotto il % di PF",
 "midi-qol.AddWounded.Hint": "Aggiungi l'Effetto Conveniente Personalizzato 'Ferito' quando i PF sono inferiori alla percentuale specificata di PF massimi. 0 disabilita.",
-"midi-qol.autoFailFriendly": "Fallimento Automatico Amici",
 "midi-qol.RollToggle.Hint": "Attiva/disattiva l'impostazione di tiro veloce/automatico per tiri di attacco/danno/abilità",
 "midi-qol.RollToggle.Name": "Attiva/Disattiva Tiro",
 "midi-qol.KeysVersatile.Hint": "Tira danno versatile",

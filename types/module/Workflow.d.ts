@@ -1537,6 +1537,7 @@ export declare class SavesFirstWorkflow extends Workflow {
     get postAttackRollState(): WorkflowState;
 }
 export declare class ActiveDefenceWorkflow extends Workflow {
+    #private;
     static flowId: string;
     processAttackRoll(): Promise<void>;
     checkHits(): Promise<void>;

@@ -2061,7 +2061,8 @@ export class Workflow {
   }
 
   get hasSave(): boolean {
-    return Boolean(this.activity.save || this.activity.check || this.otherActivity?.save || this.otherActivity?.check || this.otherSaveActivity);
+    // A save with no ability is no save, as saveActivity reads it
+    return this.hasValidSaveOrCheck(this.activity) || !!this.otherSaveActivity;
   }
 
   get otherDamageFormula() {
@@ -2316,7 +2317,6 @@ export class Workflow {
       this.rawDamageDetail = [];
       this.rawOtherDamageDetail = [];
       this.effectsAlreadyExpired = [];
-      if (this.speaker.scene) this.speaker.scene = canvas.scene?.id ?? "";
     }
 
     this.pendingSaves = new PendingSaves();
@@ -2348,6 +2348,9 @@ export class Workflow {
       // Hooks.on + uuid filter rather than Hooks.once: concurrent summon workflows must not consume each other's hook
       this.postSummonHookId = Hooks.on("dnd5e.postSummon", (activity, profile, createdTokens, options) => {
         if (activity?.uuid !== this.activity?.uuid) return;
+        // Two uses of one activity under way: the summon is the use's whose activity this is, when that is known
+        const use = Workflow.workflowFor(activity);
+        if (use && use !== this) return;
         this.summonedCreatures = createdTokens;
       })
     }
@@ -3560,8 +3563,8 @@ export class Workflow {
     if (this.forceApplyEffects) {
       this.otherEffectTargets = this.targets;
     } else if ((this.otherActivityOrAmmunition?.save || this.otherActivityOrAmmunition?.check) && this.activity.attack) {
-      // With an effect condition the condition decides, not the save
-      this.otherEffectTargets = this.otherEffectActivationCondition ? allHits : within(allHits, this.failedSaves);
+      // An effect condition is as well as the save, never instead of it
+      this.otherEffectTargets = within(allHits, this.failedSaves);
     } else if (this.otherActivityOrAmmunition?.save || this.otherActivityOrAmmunition?.check) this.otherEffectTargets = this.failedSaves;
     else if (this.activity.attack) {
       this.otherEffectTargets = allHits;
@@ -3570,7 +3573,7 @@ export class Workflow {
     this.otherEffectTargets = within(this.otherEffectTargets, this.otherActivationMatches!);
 
     let ammunitionEffectTargets = this.forceApplyEffects ? this.targets : hits;
-    if (!this.forceApplyEffects && ammunitionHasSave && !ammunitionEffectCondition)
+    if (!this.forceApplyEffects && ammunitionHasSave)
       ammunitionEffectTargets = within(ammunitionEffectTargets, this.failedSaves);
     ammunitionEffectTargets = within(ammunitionEffectTargets, ammunitionActivationMatches);
     const ammunitionEffectTargetsOnSave = within(hits, ammunitionActivationMatches);
@@ -3869,7 +3872,8 @@ export class Workflow {
     const { ammunitionEffectTargets } = ammoTargets;
     const { doEffectsData } = data;
     let selfEffects: ActiveEffect.Implementation[] = [];
-    if (this.effectTargets.documents.length > 0) selfEffects = activitySelfEffects;
+    // Forced (the card's apply effects button): effectTargets is left empty, the self effects still go on
+    if (this.forceApplyEffects || this.effectTargets.documents.length > 0) selfEffects = activitySelfEffects;
     else selfEffects = activitySelfAllEffect;
     const selfToken = tokenOf(tokenFor(this.actor, { create: true }));
     if (selfEffects.length > 0 && selfToken) {
@@ -3877,7 +3881,7 @@ export class Workflow {
     }
 
     let otherSelfEffects: ActiveEffect.Implementation[] = [];
-    if (this.otherEffectTargets.documents.length > 0) otherSelfEffects = otherActivitySelfEffects;
+    if (this.forceApplyEffects || this.otherEffectTargets.documents.length > 0) otherSelfEffects = otherActivitySelfEffects;
     else otherSelfEffects = otherActivitySelfAllEffects;
     if (otherSelfEffects.length > 0 && selfToken) {
       await globalThis.DAE.doActivityEffects(this.otherActivity, true, [selfToken], otherSelfEffects.map(ef => ef.uuid), doEffectsData)
@@ -3895,15 +3899,17 @@ export class Workflow {
     const { useCE, ceEffect, ceSelfEffect } = fx;
     const { metaData, origin } = data;
     const actorUuid = this.actor?.uuid;
-    if (this.actor && actorUuid && ceSelfEffect && (this.effectTargets.documents.length > 0 || ceEffect!.flags?.dae?.selfTargetAlways)) {
+    if (this.actor && actorUuid && ceSelfEffect && (this.forceApplyEffects || this.effectTargets.documents.length > 0 || ceEffect!.flags?.dae?.selfTargetAlways)) {
       if (["both", "cepri"].includes(useCE) || (useCE === "itempri" && !selfEffects.length)) {
-        const actorHasEffect = this.actor.effects.find(ef => ef.name === this.activity.name);
+        // The effect was found by the activity's name or the item's: used under its own
+        const effectName = ceEffect!.name;
+        const actorHasEffect = this.actor.effects.find(ef => ef.name === effectName);
         if (this.activity.midiProperties?.toggleEffect && actorHasEffect) {
-          CEToggleEffect({ effectName: this.activity.name, uuid: actorUuid, origin });
+          await CEToggleEffect({ effectName: effectName, uuid: actorUuid, origin });
         } else {
           // Not stackable: the existing one goes
-          if ((ceEffect!.flags?.dae?.stackable ?? "none") === "none" && await CEHasEffectApplied({ effectName: this.activity.name, uuid: actorUuid })) {
-            await CERemoveEffect({ effectName: this.activity.name, uuid: actorUuid, origin });
+          if (["none", "noneName"].includes(ceEffect!.flags?.dae?.stackable ?? "none") && await CEHasEffectApplied({ effectName: effectName, uuid: actorUuid })) {
+            await CERemoveEffect({ effectName: effectName, uuid: actorUuid, origin });
           }
           const effectData: ActiveEffect.CreateData = foundry.utils.mergeObject(ceEffect!.toObject(), metaData);
           const concentrationUuid = this.actor.effects.get(this.concentrationId ?? "")?.uuid ?? undefined;
@@ -3911,7 +3917,7 @@ export class Workflow {
           if (concentrationUuid) {
             foundry.utils.setProperty(effectData, "flags.dnd5e.dependentOn", concentrationUuid);
           }
-          await CEAddEffectWith({ effectData, effectName: this.activity.name, uuid: actorUuid, origin, overlay: false });
+          await CEAddEffectWith({ effectData, effectName: effectName, uuid: actorUuid, origin, overlay: false });
         }
       }
     }
@@ -4178,7 +4184,7 @@ export class Workflow {
       if (origin) {
         for (let sc of this.summonedCreatures) {
           //@ts-expect-error
-          sc.setFlag("dnd5e", "dependentOn", origin.uuid);
+          await sc.setFlag("dnd5e", "dependentOn", origin.uuid);
         }
       } else {
         const activityDuration = this.activity.duration;
@@ -4188,7 +4194,7 @@ export class Workflow {
         if (effect) {
           for (let sc of this.summonedCreatures) {
             //@ts-expect-error
-            sc.setFlag("dnd5e", "dependentOn", effect.uuid);
+            await sc.setFlag("dnd5e", "dependentOn", effect.uuid);
           }
         } else { // its removal deletes the summoned creatures
           effectData = {
@@ -4198,9 +4204,7 @@ export class Workflow {
             name: summonString + this.item.name,
             duration: {},
             flags: {
-              dae: {
-                stackable: "noneName"
-              },
+              dae: { stackable: "noneName", expiryMode: "delete" },
               dnd5e: this.casterEffectSource()
             },
           }
@@ -4210,13 +4214,13 @@ export class Workflow {
             // No expiry: many dnd5e summons are instantaneous (Find Familiar)
             effectData.start = { time: game.time?.worldTime ?? 0, round: game.combat?.round ?? 0, turn: game.combat?.turn ?? 0 };
           } else if (converted.type === "seconds") {
-            effectData.duration = { value: Math.max(converted.seconds ?? 1, 1), units: "seconds" };
+            effectData.duration = { value: Math.max(converted.seconds ?? 1, 1), units: "seconds", expiry: null };
             effectData.start = { time: game.time?.worldTime ?? 0 };
           } else if (converted.type === "turns") {
             if ((converted.rounds ?? 0) > 0) {
-              effectData.duration = { value: converted.rounds, units: "rounds" };
+              effectData.duration = { value: converted.rounds, units: "rounds", expiry: null };
             } else {
-              effectData.duration = { value: Math.max(converted.turns ?? 1, 1), units: "turns" };
+              effectData.duration = { value: Math.max(converted.turns ?? 1, 1), units: "turns", expiry: null };
             }
             effectData.start = { round: game.combat?.round ?? 0, turn: game.combat?.turn ?? 0 };
           }
@@ -4224,7 +4228,7 @@ export class Workflow {
           if (effects.length > 0) {
             for (let sc of this.summonedCreatures) {
               //@ts-expect-error
-              sc.setFlag("dnd5e", "dependentOn", effects[0].uuid);
+              await sc.setFlag("dnd5e", "dependentOn", effects[0].uuid);
             }
           }
         }
@@ -4263,9 +4267,7 @@ export class Workflow {
             name: transformString + this.item.name,
             duration: {},
             flags: {
-              dae: {
-                stackable: "noneName"
-              },
+              dae: { stackable: "noneName", expiryMode: "delete" },
               "midi-qol": { transformedActorUuids: this.transformedActorUuids },
               dnd5e: this.casterEffectSource()
             },
@@ -4280,13 +4282,13 @@ export class Workflow {
           } else {
             const convertedDuration = convertDuration(activityDuration, inCombat);
             if (convertedDuration.type === "seconds") {
-              effectData.duration = { value: Math.max(convertedDuration.seconds ?? 1, 1), units: "seconds" };
+              effectData.duration = { value: Math.max(convertedDuration.seconds ?? 1, 1), units: "seconds", expiry: null };
               effectData.start = { time: game.time?.worldTime ?? 0 };
             } else if (convertedDuration.type === "turns") {
               if ((convertedDuration.rounds ?? 0) > 0) {
-                effectData.duration = { value: convertedDuration.rounds, units: "rounds" };
+                effectData.duration = { value: convertedDuration.rounds, units: "rounds", expiry: null };
               } else {
-                effectData.duration = { value: Math.max(convertedDuration.turns ?? 1, 1), units: "turns" };
+                effectData.duration = { value: Math.max(convertedDuration.turns ?? 1, 1), units: "turns", expiry: null };
               }
               effectData.start = { round: game.combat?.round ?? 0, turn: game.combat?.turn ?? 0 };
             }
@@ -5398,39 +5400,9 @@ export class Workflow {
   //TODO refactor this with displaysaves
   async displaySaveTargets(_whisper = false) {
     this.saveDisplayData = [];
-    let rollType: string = "";
-    let rollAbilities: string[] = [];
-    let rollSkills: string[] = [];
-    let rollTools: string[] = [];
-    let rollDC = this.saveActivity?.save?.dc.value ?? this.saveActivity?.check?.dc.value;
-
-    if (this.saveActivity?.save) {
-      rollType = "save";
-      if (this.saveActivity.save.ability instanceof Set) {
-        rollAbilities = Array.from(this.saveActivity.save.ability);
-      } else {
-        const ability = this.saveActivity.save.ability;
-        if (ability) rollAbilities = [ability];
-      }
-    } else if (this.saveActivity?.check) {
-      let skillOrTool = this.saveActivity.check.associated.first();
-      // @ts-expect-error no dnd5e-types
-      if (!skillOrTool && this.item.type === "tool") {
-        // @ts-expect-error no dnd5e-types
-        skillOrTool = this.item.system.type!.baseItem;
-      }
-      if (!skillOrTool) {
-        rollType = "check";
-        const ability = this.saveActivity.check.ability;
-        if (ability) rollAbilities = [ability];
-      } else if (GameSystemConfig.skills[skillOrTool]) {
-        rollType = "skill";
-        rollSkills = [skillOrTool];
-      } else {
-        rollType = "tool";
-        rollTools = [skillOrTool];
-      }
-    }
+    // The same reading as the rolls (checkSaves), so the heading shown before them is the one they give
+    const { rollType = "", rollAbilities, rollSkills, rollTools } = this.determineRollTypeAndAction();
+    const rollDC = this.saveActivity?.save?.dc.value ?? this.saveActivity?.check?.dc.value;
     for (const target of this.targets.documents) {
       const targetDocument = target;
       const img = await tokenPortrait(targetDocument);
@@ -5600,9 +5572,7 @@ export class Workflow {
 
     if (!saveDetails.isFriendly) return null;
 
-    // @ts-expect-error no dnd5e-types
-    const descriptionIncludesAutoFail = this.item.system.description?.value?.toLowerCase().includes(i18n("midi-qol.autoFailFriendly")?.toLowerCase());
-    if (descriptionIncludesAutoFail || this.activity.friendlySave === "friendlyFail") {
+    if (this.activity.friendlySave === "friendlyFail") {
       return new BasicRoll("-1").evaluate();
     }
 
@@ -6773,9 +6743,7 @@ export class Workflow {
     if (choiceIds.length > 1) saveDetails.advantageByChoice = preComputedMap;
 
     if (saveDetails.isFriendly && saveDetails.modifierTracker) {
-      // @ts-expect-error no dnd5e-types
-      const descriptionIncludesAutoFail = this.item.system.description?.value?.toLowerCase().includes(i18n("midi-qol.autoFailFriendly")?.toLowerCase());
-      if (descriptionIncludesAutoFail || this.activity.friendlySave === "friendlyFail") {
+      if (this.activity.friendlySave === "friendlyFail") {
         saveDetails.modifierTracker.addAttribution('FAIL', "friendlyFail", i18n("midi-qol.FriendlyAutoFail"));
       } else if (this.activity.friendlySave === "friendlySuccess") {
         saveDetails.modifierTracker.addAttribution('SUCCESS', "friendlySuccess", i18n("midi-qol.FriendlyAutoSuccess"));
@@ -7806,7 +7774,8 @@ export class Workflow {
       if (targetActor.type === "vehicle" && !wjVehicle) {
         const inMotion = midiFlagOn(targetActor, "inMotion", createConditionData({ workflow: this, target: targetToken, actor: targetActor }));
         // @ts-expect-error no dnd5e-types
-        if (inMotion) vehicleACOverride = Number.parseInt(targetActor.system.attributes.ac.flat ?? 10);
+        // In motion: the vehicle's AC (dnd5e's motionless is that less its Dexterity); ac.flat is 0 unless the AC is flat
+        if (inMotion) vehicleACOverride = Number.parseInt(targetActor.system.attributes.ac.value);
         // @ts-expect-error no dnd5e-types
         else vehicleACOverride = Number.parseInt(targetActor.system.attributes.ac.motionless);
         if (isNaN(vehicleACOverride!)) {
@@ -7892,8 +7861,9 @@ export class Workflow {
             foundry.utils.setProperty(this.actor, "flags.midi.evaluated.grants.attack.bonus.all", { value: attackBonus, effects: [`${targetActor.name}`] });
           }
           if (midiFlagsAttackBonus[this.activity.actionType]) {
+            // Added to .all, as the single target's attack roll and active defence do
             const bonusValue = midiFlagsAttackBonus[this.activity.actionType];
-            attackBonus = Number.isNumeric(bonusValue) ? Number(bonusValue)
+            attackBonus += Number.isNumeric(bonusValue) ? Number(bonusValue)
               : (await (new Roll(`${bonusValue}`, targetActor.getRollData())).evaluate()).total ?? 0;
             foundry.utils.setProperty(this.actor, `flags.midi.evaluated.grants.attack.bonus.${this.activity.actionType}`, { value: attackBonus, effects: [`${targetActor.name}`] });
           }
@@ -7977,7 +7947,7 @@ export class Workflow {
             const preReactionRawAC: number = targetToken.actor?.system.attributes.ac?.value ?? 10;
             reactionACDelta = result.ac - preReactionRawAC;
             reactionItemName = result.name;
-            targetAC = result.ac + (acResult?.appliedCoverDelta ?? 0);
+            targetAC = result.ac + (acResult?.appliedCoverDelta ?? 0) + targetACMod;
           } else if (result?.uuid) {
             // A spell reaction changed the AC without returning it: recompute
             const postReactionACResult = this.token && drawnToken
@@ -7994,7 +7964,7 @@ export class Workflow {
           }
           if (targetEC) targetEC = targetAC - targetAR + targetACMod; // targetEC is always the same as targetAC - targetAR + descriptorMod
           isHit = (attackTotal + attackBonus >= targetAC || this.isCritical) && result?.name !== "missed";
-          if (challengeModeArmorSet) isHit = this.attackTotal >= targetAC || this.isCritical;
+          if (challengeModeArmorSet) isHit = (this.attackTotal > targetAC || this.isCritical) && result?.name !== "missed";
           if (targetEC) isHitEC = challengeModeArmorSet && this.attackTotal <= targetAC && this.attackTotal >= targetEC && isFinite(targetAC);
         } else if ((!isHit && !isHitEC) && this.activity.attack && this.attackRoll && targetToken !== null) {
           const workflowOptions = foundry.utils.mergeObject(this.workflowOptions, { sourceActorUuid: this.actor.uuid, sourceItemUuid: this.item.uuid }, { inplace: false, overwrite: true });
@@ -8062,7 +8032,7 @@ export class Workflow {
       let isHitResult = "miss";
       if (game.user?.isGM && ["hitMiss", "hidden"].includes(configSettings.gmAttackDisplay ?? "full") && (this.isCritical || isHit || isHitEC)) {
         isHitResult = "hit";
-        hitSymbol = "fa-tick";
+        hitSymbol = "fa-check";
       } else if (this.isCritical) {
         isHitResult = "critical";
         hitSymbol = "fa-check-double"
@@ -8155,7 +8125,7 @@ export class Workflow {
         acTooltip,
         //@ts-expect-error no dnd5e-types
         baseAc: targetToken.actor?.system.attributes.ac?.value ?? 10,
-        hitClass: ["hit", "critical", "isHitEC"].includes(isHitResult) ? "success" : "failure",
+        hitClass: ["hit", "critical", "hitEC"].includes(isHitResult) ? "success" : "failure",
         acClass: (targetToken.actor as Actor).hasPlayerOwner ? "" : "midi-qol-npc-ac",
         acIcons,
         hitSymbol,
@@ -8165,7 +8135,7 @@ export class Workflow {
         gmName: getTokenName(targetToken),
         hitResultNumeric,
         attackTotal,
-        isHit: ["hit", "critical", "isHitEC"].includes(isHitResult)
+        isHit: ["hit", "critical", "hitEC"].includes(isHitResult)
       };
     }
     // Hits checked again by a module's reaction (checkHits({ noTargetOnUseMacro: true })): the targets were told the
@@ -8256,7 +8226,7 @@ export class Workflow {
   }
 
   async setDamageRoll(roll: Roll) {
-    this.setDamageRolls([this.convertRollToDamageRoll(roll)]);
+    return this.setDamageRolls([this.convertRollToDamageRoll(roll)]);
   }
 
   async addDamageRolls(rolls: Array<Roll> | Roll | undefined | null) {
@@ -8355,7 +8325,7 @@ export class Workflow {
   }
 
   async setBonusDamageRoll(roll: Roll) {
-    this.setBonusDamageRolls([this.convertRollToDamageRoll(roll)]);
+    return this.setBonusDamageRolls([this.convertRollToDamageRoll(roll)]);
   }
 
   async setOtherDamageRolls(rolls: Array<Roll> | Roll | undefined | null) {
@@ -8386,7 +8356,7 @@ export class Workflow {
   }
 
   async setOtherDamageRoll(roll: Roll) {
-    this.setOtherDamageRolls([this.convertRollToDamageRoll(roll)]);
+    return this.setOtherDamageRolls([this.convertRollToDamageRoll(roll)]);
   }
 
   async chooseEffects(effects: ActiveEffect.Implementation[], options) {
@@ -8438,6 +8408,9 @@ export class ActiveDefenceWorkflow extends Workflow {
     return super.processAttackRoll();
   }
 
+  /** Each target's defence roll, by token uuid: critical (a natural 1 defending) and fumble (a natural 20) */
+  #defenceOutcomes = new Map<string, { critical: boolean, fumble: boolean }>();
+
   async checkHits() {
     if (!this.attackRoll || !this.item) return;
     if (!this.attackRoll?.total) {
@@ -8445,7 +8418,7 @@ export class ActiveDefenceWorkflow extends Workflow {
       return this.performState("midi-qol.Abort");
     }
 
-    this.displayHitTargets(false);
+    await this.displayHitTargets(false);
     // Roll is d20 + AC - 10
     try {
       this.hitTargets = new Set();
@@ -8471,20 +8444,22 @@ export class ActiveDefenceWorkflow extends Workflow {
           const isHit = this.hitTargets.has(targetToken);
           let hitSymbol = "fa-blank"
               let isHitResult = "miss";
+          // Each row shows its own defence roll's natural 1 or 20
+          const outcome = this.#defenceOutcomes.get(rollKey) ?? { critical: false, fumble: false };
           // Inverse hit/miss icons from normal attacks so the result looks the same as with saving throws
-          if (game.user?.isGM && ["hitMiss", "hidden"].includes(configSettings.gmAttackDisplay ?? "full") && (this.isCritical || isHit || isHitEC)) {
+          if (game.user?.isGM && ["hitMiss", "hidden"].includes(configSettings.gmAttackDisplay ?? "full") && (outcome.critical || isHit || isHitEC)) {
             // Failed defence roll
             isHitResult = "miss";
             hitSymbol = "fa-xmark";
-          } else if (this.isCritical) {
+          } else if (outcome.critical) {
             // Fumbled defence roll
             isHitResult = "fumble";
             hitSymbol = "fa-xmarks-lines";
-          } else if (game.user?.isGM && this.isFumble && ["hitMiss", "hidden"].includes(configSettings.gmAttackDisplay ?? "full")) {
+          } else if (game.user?.isGM && outcome.fumble && ["hitMiss", "hidden"].includes(configSettings.gmAttackDisplay ?? "full")) {
             // Successful defence roll
             isHitResult = "hit";
             hitSymbol = "fa-check";
-          } else if (this.isFumble) {
+          } else if (outcome.fumble) {
             // Nat 20 defence roll
             isHitResult = "critical";
             hitSymbol = "fa-check-double";
@@ -8524,7 +8499,7 @@ export class ActiveDefenceWorkflow extends Workflow {
             ac: (targetAC ?? 0) - attackBonus,
             acDisplay,
             baseAc: (targetAC ?? 0) - bonusAC,
-            hitClass: ["hit", "critical", "isHitEC"].includes(isHitResult) ? "success" : "failure",
+            hitClass: ["hit", "critical", "hitEC"].includes(isHitResult) ? "success" : "failure",
             acClass: targetTokenDocument.actor?.hasPlayerOwner ? "" : "midi-qol-npc-ac",
             hitSymbol,
             attackType,
@@ -8607,14 +8582,12 @@ export class ActiveDefenceWorkflow extends Workflow {
         ignoreCover ||= await evalAllConditionsAsync(this.actor, `flags.dnd5e.sharpShooter`, conditionData);
       }
       if (this.token) {
-        const moduleCover = computeCoverBonus(this.token, target, this.activity);
-        //@ts-expect-error no dnd5e-types
-        const statusCover: number = target.actor?.system?.attributes?.ac?.cover ?? 0;
-        // Status cover is already in the target's AC; only add the delta
-        coverBonus = Math.max(moduleCover - statusCover, 0);
+        // Cover as an attack roll's hit check reads it (entries' cover, ignoreFullCover, cover ignored): what it adds to the AC
+        const ac = computeTargetAC(this.token, target, this.activity,
+          { ignoreCover, targetACMod: this.targetACModifiers.get(target.actor.uuid ?? "") ?? 0, entryCover: entryCoverFor(this, tokenFor(target)) });
+        coverBonus = isFinite(ac.effectiveAC) ? ac.effectiveAC - actorAC : TOTAL_COVER;
       }
-      if (ignoreCover && coverBonus < TOTAL_COVER) coverBonus = 0;
-      if (coverBonus) modString += ` + ${coverBonus}`;
+      if (coverBonus) modString += coverBonus < 0 ? ` - ${Math.abs(coverBonus)}` : ` + ${coverBonus}`;
       let formula = `1d20${modString}`;
 
       if (advantageMode === D20Roll.ADV_MODE.ADVANTAGE) {
@@ -8713,6 +8686,7 @@ export class ActiveDefenceWorkflow extends Workflow {
         else if (!isHit && this.isFumble) await this.askNamedReaction(target, "reactionfumble", this.attackRoll);
       }
       this.activeDefenceRolls[tokenFor(target)?.uuid ?? ""] = results[i];
+      this.#defenceOutcomes.set(tokenFor(target)?.uuid ?? "", { critical: this.isCritical, fumble: this.isFumble });
       if (isHit)
         this.hitTargets = this.hitTargets.add(target);
       else {

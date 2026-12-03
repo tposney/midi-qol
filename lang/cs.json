@@ -480,7 +480,6 @@
   },
   "midi-qol.AddWounded.Name": "Zraněný pod % BV",
   "midi-qol.AddWounded.Hint": "Přidá vybraný stav, když BV klesnou pod zadané procento z maxima. 0 deaktivuje.",
-  "midi-qol.autoFailFriendly": "Automaticky selhat u přátel",
   "midi-qol.RollToggle.Hint": "Přepíná rychlé/automatizované házení pro útoky/zásahy/schopnosti při držení.",
   "midi-qol.RollToggle.Name": "Přepínač hodů",
   "midi-qol.KeysVersatile.Hint": "Hod s variabilním zraněním.",

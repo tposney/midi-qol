@@ -945,7 +945,7 @@ The effect ends when the affected creature rolls that skill and reaches the DC, 
 
 ## Item Description Keywords
 
-Save damage comes from the activity's *Damage on save* field (none/half/full); descriptions are no longer read for it. The one keyword still read is "auto fail friendly" (friendly tokens fail the save), which the activity's *Friendly Save* field also sets.
+Save damage comes from the activity's *Damage on save* field (none/half/full); descriptions are no longer read for it, nor for "auto fail friendly": friendly tokens failing the save is the activity's *Friendly Save* field.
 
 ---
 

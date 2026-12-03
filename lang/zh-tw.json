@@ -568,7 +568,6 @@
     },
     "midi-qol.AddWounded.Name": "低於 HP % 時受傷",
     "midi-qol.AddWounded.Hint": "低於最大生命值指定百分比時加入狀態(Status)。0 表示禁用。",
-    "midi-qol.autoFailFriendly": "友方自動失敗",
     "midi-qol.RollToggle.Hint": "按住時切換攻擊/傷害/能力檢定的快速/自動擲骰設定。",
     "midi-qol.RollToggle.Name": "擲骰切換",
     "midi-qol.KeysVersatile.Hint": "擲出雙手傷害",
