@@ -84,7 +84,7 @@ import {
   toMessageMode,
   rollModeToMessageMode,
   tokenSourceCenter,
-  isActivityType, speakerFor } from "../utils.js";
+  isActivityType, speakerFor, evalAllConditionsAsync, midiFlag } from "../utils.js";
 import { activityHasScaledTargetCount, attachTokenOptions, templateOriginOptions, createActivityTemplateRegions, preTemplateTargets, removeFlanking, requiresTargetConfirmation, selectTargetsFromTemplates, setDamageRollMinTerms, shouldEnforceSingleTarget } from "./activityHelpers.js";
 
 export class MidiConditionField extends globalThis.dnd5e.dataModels.fields.FormulaField {
@@ -1685,28 +1685,28 @@ export let MidiActivityMixin = Base => {
         const needsMaterial = this.item.system.properties.has("material");
         //TODO Consider how to disable this check for DamageOnly workflows and trap workflows
         const conditionData = createConditionData({ actor: this.actor, activity: this });
-        const notSpell = await evalCondition(midiFlags?.fail?.spell?.all, conditionData, { errorReturn: false, async: true });
+        const notSpell = await evalAllConditionsAsync(this.actor, midiFlag("fail.spell.all"), conditionData);
         if (notSpell) {
           ui.notifications?.warn("You are unable to cast the spell");
           return removeWorkflow(usage.workflow);
         }
         if (options.checkComponents) {
-          let notVerbal = await evalCondition(midiFlags?.fail?.spell?.verbal, conditionData, { errorReturn: false, async: true });
+          let notVerbal = await evalAllConditionsAsync(this.actor, midiFlag("fail.spell.verbal"), conditionData);
           if (notVerbal && needsVerbal) {
             ui.notifications?.warn("You make no sound and the spell fails");
             return removeWorkflow(usage.workflow);
           }
-          notVerbal = notVerbal || await evalCondition(midiFlags?.fail?.spell?.vocal, conditionData, { errorReturn: false, async: true });
+          notVerbal = notVerbal || await evalAllConditionsAsync(this.actor, midiFlag("fail.spell.vocal"), conditionData);
           if (notVerbal && needsVerbal) {
             ui.notifications?.warn("You make no sound and the spell fails");
             return removeWorkflow(usage.workflow);
           }
-          const notSomatic = await evalCondition(midiFlags?.fail?.spell?.somatic, conditionData, { errorReturn: false, async: true });
+          const notSomatic = await evalAllConditionsAsync(this.actor, midiFlag("fail.spell.somatic"), conditionData);
           if (notSomatic && needsSomatic) {
             ui.notifications?.warn("You can't make the gestures and the spell fails");
             return removeWorkflow(usage.workflow);
           }
-          const notMaterial = await evalCondition(midiFlags?.fail?.spell?.material, conditionData, { errorReturn: false, async: true });
+          const notMaterial = await evalAllConditionsAsync(this.actor, midiFlag("fail.spell.material"), conditionData);
           if (notMaterial && needsMaterial) {
             ui.notifications?.warn("You can't use the material component and the spell fails");
             return removeWorkflow(usage.workflow);

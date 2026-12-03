@@ -34,6 +34,16 @@ export function midiFlag(flag: string): string {
   return `flags.${MODULE_ID}.${flag}`;
 }
 
+/**
+ * Whether one of midi's true/false flags is on for an actor. Each effect's value is evaluated on its own, so several
+ * effects setting the flag work whatever they combine to on the actor (core adds or joins them); a value set on the
+ * actor directly is evaluated as it stands.
+ */
+export function midiFlagOn(actor: Actor.Implementation | null | undefined, flag: string, conditionData?: AnyObject): boolean {
+  if (!actor || foundry.utils.getProperty(actor, midiFlag(flag)) === undefined) return false;
+  return !!evalAllConditions(actor, midiFlag(flag), conditionData ?? createConditionData({ actor }));
+}
+
 export function getDamageType(flavorString: string = ''): string | undefined {
   if (flavorString === '') return "none";
   if (GameSystemConfig.damageTypes[flavorString] !== undefined) {
@@ -304,7 +314,7 @@ export async function applyTokenDamage(
         semiSuperSaver,
         sourceActorUuid: (workflow?.actor ?? item?.actor)?.uuid ?? undefined,
         // @ts-expect-error no dnd5e-types
-        uncannyDodge: foundry.utils.getProperty(actor, `flags.${MODULE_ID}.uncanny-dodge`) && item?.hasAttack,
+        uncannyDodge: item?.hasAttack && midiFlagOn(actor, "uncanny-dodge"),
         // some options for ripper's module
         save: saved,
         targetUuid: getTokenDocument(token)?.uuid ?? "",
@@ -700,7 +710,7 @@ export async function processDamageRoll(workflow: Workflow, defaultDamageType: s
           superSaver,
           targetUuid: tokenDocument.uuid ?? undefined,
           // @ts-expect-error no dnd5e-types
-          uncannyDodge: actor.flags?.[MODULE_ID]?.["uncanny-dodge"] && workflow.item?.hasAttack,
+          uncannyDodge: workflow.item?.hasAttack && midiFlagOn(actor, "uncanny-dodge", createConditionData({ workflow, target: tokenDocument, actor })),
           uncannyDodgeIcon: uncannyDodgeSourceIcon(actor)
         }
       };
@@ -855,8 +865,7 @@ export function getSaveMultiplierForActivity(activity: Activity) {
   let damageOnSave = activity.damage?.onSave;
   // @ts-expect-error no dnd5e-types
   if (activity.item.type === "spell" && activity.item.system.level === 0 && damageOnSave === "none") {
-    const midiFlags = activity.actor?.flags?.[MODULE_ID];
-    if (midiFlags?.potentCantrip) return configSettings.defaultSaveMult;
+    if (midiFlagOn(activity.actor, "potentCantrip")) return configSettings.defaultSaveMult;
   }
   switch (activity.damage.onSave) {
     case "half":
@@ -943,8 +952,7 @@ function itemSaveMultiplier(item?: Item.Implementation | null): number {
   if (!item) return 1;
   // @ts-expect-error no dnd5e-types
   if (item.actor && item.type === "spell" && item.system.level === 0) { // cantrip
-    const midiFlags = item.actor?.flags?.[MODULE_ID];
-    if (midiFlags?.potentCantrip) return configSettings.defaultSaveMult;
+    if (midiFlagOn(item.actor, "potentCantrip")) return configSettings.defaultSaveMult;
     return 0;
   }
   return configSettings.defaultSaveMult;
@@ -8346,8 +8354,7 @@ export async function computeFlankedStatus(target: Token.Implementation): Promis
     }
     if (token.actor?.flags?.[MODULE_ID]?.canFlank !== undefined) {
       const conditionData = createConditionData({ actor: token.actor, token, target });
-      const tokenCanFlank = await evalCondition(token.actor.flags[MODULE_ID]?.canFlank, conditionData, undefined);
-      if (tokenCanFlank === false) continue;
+      if (!await evalAllConditionsAsync(token.actor, midiFlag("canFlank"), conditionData)) continue;
     }
     // Loop through each square covered by attacker and ally
     // Use geometric bounding-box adjacency instead of distancePointToken to avoid
@@ -8476,8 +8483,7 @@ export async function computeFlankingStatus(token: Token.Implementation, target:
     if (hasCondition(actor, "incapacitated")) continue;
     if (ally.actor?.flags?.[MODULE_ID]?.canFlank !== undefined) {
       const conditionData = createConditionData({ actor: ally.actor, token: ally, target });
-      const allyCanFlank = await evalCondition(ally.actor.flags[MODULE_ID]?.canFlank, conditionData, undefined);
-      if (allyCanFlank === false) continue;
+      if (!await evalAllConditionsAsync(ally.actor, midiFlag("canFlank"), conditionData)) continue;
     }
     // Hex grid or gridless: use angle-based flanking instead of ray-edge intersection
     if (canvas.grid?.isHexagonal || canvas.scene?.grid.type === CONST.GRID_TYPES.GRIDLESS) {
@@ -9280,7 +9286,7 @@ export function isValidTarget(target: TokenOrDocument): boolean {
   if (!target.actor) return false; // Tokens without actors are not valid targets
   // Group and (dnd5e 6.1) faction actors are not creatures
   if (["group", "faction"].includes(target.actor.type)) return false;
-  if (target.actor.getFlag(MODULE_ID, "neverTarget")) return false;
+  if (midiFlagOn(target.actor, "neverTarget")) return false;
   if (target instanceof TokenDocument) {
     if (target.isSecret) return false;
     if (target.hidden) return false; // hidden tokens are not valid targets
