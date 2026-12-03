@@ -2704,62 +2704,43 @@ export class Workflow {
       return false;
     }
 
-    // An earlier cast's effect
-    const templateString = " " + i18n("midi-qol.MeasuredTemplate");
-    const existingEffect = this.actor?.effects.find(
-      ef => ef.name === (this.item.name + templateString)
-    );
+    const { effect } = await this.#casterDurationEffect(`${this.item.name} ${i18n("midi-qol.MeasuredTemplate")}`, this.token, { skipUntimed: true });
+    if (!effect?.uuid) return false;
+    await (flagDoc as MeasuredTemplateDocument).setFlag("dnd5e", "dependentOn", effect.uuid);
+    return true;
+  }
 
-    if (existingEffect) {
-      await (flagDoc as MeasuredTemplateDocument).setFlag("dnd5e", "dependentOn", existingEffect.uuid);
-      return true;
-    }
-
-    const activityDuration = this.activity.duration;
-    if (!activityDuration?.units) return false;
-
-    const selfTarget = this.token;
-    const inCombat = (game.combat as Combat)?.turns.some(
-      combatant => combatant.tokenId === selfTarget?.id
-    );
-    const converted = convertDuration(activityDuration, inCombat);
-    if (converted.type === "none") {
-      return false;
-    }
-
+  /**
+   * The caster's effect lasting the activity's duration, whose end undoes what depends on it (a template, summoned
+   * creatures, a transformation): an earlier use's (by name), else made. `skipUntimed`: none when there is nothing to
+   * time; without it the effect is made with no duration (an instantaneous summon: Find Familiar).
+   */
+  async #casterDurationEffect(name: string, selfTarget: { id?: string | null } | undefined,
+    options: { flags?: Record<string, unknown>, skipUntimed?: boolean } = {}
+  ): Promise<{ effect?: ActiveEffect.Implementation, existing: boolean }> {
+    const existing = this.actor.effects.find(ef => ef.name === name);
+    if (existing) return { effect: existing, existing: true };
+    const duration = this.activity.duration;
+    if (options.skipUntimed && !duration?.units) return { existing: false };
+    const inCombat = !!game.combat?.turns.some(combatant => combatant.token?.id === selfTarget?.id);
+    const converted = convertDuration(duration, inCombat);
+    const untimed = converted.type === "none" || (!options.skipUntimed && duration?.units === "inst");
+    if (untimed && options.skipUntimed) return { existing: false };
     const effectData: ActiveEffect.CreateData = {
-      origin: this.item.uuid,
-      disabled: false,
-      img: this.item.img,
-      name: this.item.name + templateString,
-      duration: {},
-      flags: {
-        dae: { stackable: "noneName", expiryMode: "delete" },
-        dnd5e: this.casterEffectSource()
-      },
+      origin: this.item.uuid, disabled: false, img: this.item.img, name, duration: {},
+      flags: { dae: { stackable: "noneName", expiryMode: "delete" }, ...options.flags, dnd5e: this.casterEffectSource() }
     };
-
-    if (converted.type === "seconds") {
-      if (converted.seconds !== undefined) {
-        effectData.duration = { value: converted.seconds, units: "seconds", expiry: null };
-      }
+    if (untimed) effectData.start = { time: game.time?.worldTime ?? 0, round: game.combat?.round ?? 0, turn: game.combat?.turn ?? 0 };
+    else if (converted.type === "seconds") {
+      effectData.duration = { value: Math.max(converted.seconds ?? 1, 1), units: "seconds", expiry: null };
       effectData.start = { time: game.time?.worldTime ?? 0 };
-    } else if (converted.type === "turns") {
-      if ((converted.rounds ?? 0) > 0) {
-        effectData.duration = { value: converted.rounds, units: "rounds", expiry: null };
-      } else if ((converted.turns ?? 0) > 0) {
-        effectData.duration = { value: Math.max(converted.turns ?? 1, 1), units: "turns", expiry: null };
-      }
+    } else {
+      effectData.duration = (converted.rounds ?? 0) > 0 ? { value: converted.rounds, units: "rounds", expiry: null }
+        : { value: Math.max(converted.turns ?? 1, 1), units: "turns", expiry: null };
       effectData.start = { round: game.combat?.round ?? 0, turn: game.combat?.turn ?? 0 };
     }
-
-    const effects = await this.actor.createEmbeddedDocuments("ActiveEffect", [effectData]);
-    if (effects.length > 0) {
-      await (flagDoc as MeasuredTemplateDocument).setFlag("dnd5e", "dependentOn", effects[0].uuid);
-      return true;
-    }
-
-    return false;
+    const [effect] = await this.actor.createEmbeddedDocuments("ActiveEffect", [effectData]);
+    return { effect, existing: false };
   }
 
   async renderAttributionTooltip(): Promise<string> {
@@ -4069,123 +4050,35 @@ export class Workflow {
 
   /** Summoned creatures depend on the concentration, or on an effect lasting the activity's duration */
   async finishSummonedCreatures(selfTarget: ReturnType<typeof getOrCreateTokenForActor> | Token.Implementation | undefined) {
-    if (configSettings.autoRemoveSummonedCreature && this.summonedCreatures && this.summonedCreatures.length > 0) {
-      let origin = getConcentrationEffect(this.actor, this.item);
-      if (origin) {
-        for (let sc of this.summonedCreatures) {
-          //@ts-expect-error
-          await sc.setFlag("dnd5e", "dependentOn", origin.uuid);
-        }
-      } else {
-        const activityDuration = this.activity.duration;
-        let effectData: ActiveEffect.CreateData;
-        const summonString = i18n("DND5E.ActionSumm") + ": ";
-        let effect = this.item.actor?.effects.find(ef => ef.name === (summonString + this.item.name));
-        if (effect) {
-          for (let sc of this.summonedCreatures) {
-            //@ts-expect-error
-            await sc.setFlag("dnd5e", "dependentOn", effect.uuid);
-          }
-        } else { // its removal deletes the summoned creatures
-          effectData = {
-            origin: this.item.uuid,
-            disabled: false,
-            img: this.item.img,
-            name: summonString + this.item.name,
-            duration: {},
-            flags: {
-              dae: { stackable: "noneName", expiryMode: "delete" },
-              dnd5e: this.casterEffectSource()
-            },
-          }
-          const inCombat = !!(game.combat?.turns.some(combatant => combatant.token?.id === selfTarget?.id));
-          const converted = convertDuration(activityDuration, inCombat);
-          if (converted.type === "none" || activityDuration?.units === "inst") {
-            // No expiry: many dnd5e summons are instantaneous (Find Familiar)
-            effectData.start = { time: game.time?.worldTime ?? 0, round: game.combat?.round ?? 0, turn: game.combat?.turn ?? 0 };
-          } else if (converted.type === "seconds") {
-            effectData.duration = { value: Math.max(converted.seconds ?? 1, 1), units: "seconds", expiry: null };
-            effectData.start = { time: game.time?.worldTime ?? 0 };
-          } else if (converted.type === "turns") {
-            if ((converted.rounds ?? 0) > 0) {
-              effectData.duration = { value: converted.rounds, units: "rounds", expiry: null };
-            } else {
-              effectData.duration = { value: Math.max(converted.turns ?? 1, 1), units: "turns", expiry: null };
-            }
-            effectData.start = { round: game.combat?.round ?? 0, turn: game.combat?.turn ?? 0 };
-          }
-          const effects = await this.actor.createEmbeddedDocuments("ActiveEffect", [effectData]);
-          if (effects.length > 0) {
-            for (let sc of this.summonedCreatures) {
-              //@ts-expect-error
-              await sc.setFlag("dnd5e", "dependentOn", effects[0].uuid);
-            }
-          }
-        }
-      }
+    if (!configSettings.autoRemoveSummonedCreature || !this.summonedCreatures?.length) return;
+    // The effect's removal deletes the summoned creatures
+    const origin = getConcentrationEffect(this.actor, this.item)
+      ?? (await this.#casterDurationEffect(`${i18n("DND5E.ActionSumm")}: ${this.item.name}`, selfTarget)).effect;
+    if (!origin) return;
+    for (const sc of this.summonedCreatures) {
+      //@ts-expect-error
+      await sc.setFlag("dnd5e", "dependentOn", origin.uuid);
     }
   }
 
   /** Transformed actors are recorded on the concentration, or on an effect lasting the activity's duration */
   async finishTransformations(selfTarget: ReturnType<typeof getOrCreateTokenForActor> | Token.Implementation | undefined) {
-    if (configSettings.autoUndoTransformations && this.transformedActorUuids && this.transformedActorUuids.length > 0) {
-      let origin = getConcentrationEffect(this.actor, this.item);
-      if (origin) {
-        await origin.setFlag("midi-qol", "transformedActorUuids", this.transformedActorUuids);
-        // And on the transformed actors' concentration: the player controls that form, and concentration breaks there
-        if (this.transformedActors) {
-          for (const polyActor of this.transformedActors) {
-            const polyConcentration = getConcentrationEffect(polyActor, this.item);
-            if (polyConcentration) {
-              await polyConcentration.setFlag("midi-qol", "transformedActorUuids", this.transformedActorUuids);
-            }
-          }
-        }
-      } else {
-        const activityDuration = this.activity.duration;
-        let effectData: ActiveEffect.CreateData;
-        const transformString = i18n("DND5E.TRANSFORM.Action.Transform") + ": ";
-        let effect = this.item.actor?.effects.find(ef => ef.name === (transformString + this.item.name));
-        if (effect) {
-          const transformedUuids = effect.getFlag("midi-qol", "transformedActorUuids") ?? [];
-          await effect.setFlag("midi-qol", "transformedActorUuids", [...transformedUuids, ...this.transformedActorUuids]);
-        } else { // its removal undoes the transformations
-          effectData = {
-            origin: this.item.uuid,
-            disabled: false,
-            img: this.item.img,
-            name: transformString + this.item.name,
-            duration: {},
-            flags: {
-              dae: { stackable: "noneName", expiryMode: "delete" },
-              "midi-qol": { transformedActorUuids: this.transformedActorUuids },
-              dnd5e: this.casterEffectSource()
-            },
-          }
-          const inCombat = !!(game.combat?.turns.some(combatant => combatant.token?.id === selfTarget?.id));
-          if (activityDuration?.units === "inst") {
-            // No expiry: many dnd5e activities are instantaneous (Find Familiar)
-            effectData.start = { time: game.time?.worldTime ?? 0, round: game.combat?.round ?? 0, turn: game.combat?.turn ?? 0 };
-            //@ts-expect-error CONFIG.DND5E
-          } else if (CONFIG.DND5E.permanentTimePeriods[activityDuration.units]) {
-            effectData.start = { time: game.time?.worldTime ?? 0, round: game.combat?.round ?? 0, turn: game.combat?.turn ?? 0 };
-          } else {
-            const convertedDuration = convertDuration(activityDuration, inCombat);
-            if (convertedDuration.type === "seconds") {
-              effectData.duration = { value: Math.max(convertedDuration.seconds ?? 1, 1), units: "seconds", expiry: null };
-              effectData.start = { time: game.time?.worldTime ?? 0 };
-            } else if (convertedDuration.type === "turns") {
-              if ((convertedDuration.rounds ?? 0) > 0) {
-                effectData.duration = { value: convertedDuration.rounds, units: "rounds", expiry: null };
-              } else {
-                effectData.duration = { value: Math.max(convertedDuration.turns ?? 1, 1), units: "turns", expiry: null };
-              }
-              effectData.start = { round: game.combat?.round ?? 0, turn: game.combat?.turn ?? 0 };
-            }
-          }
-          await this.actor.createEmbeddedDocuments("ActiveEffect", [effectData]);
-        }
+    if (!configSettings.autoUndoTransformations || !this.transformedActorUuids?.length) return;
+    const origin = getConcentrationEffect(this.actor, this.item);
+    if (origin) {
+      await origin.setFlag("midi-qol", "transformedActorUuids", this.transformedActorUuids);
+      // And on the transformed actors' concentration: the player controls that form, and concentration breaks there
+      for (const polyActor of this.transformedActors ?? []) {
+        await getConcentrationEffect(polyActor, this.item)?.setFlag("midi-qol", "transformedActorUuids", this.transformedActorUuids);
       }
+      return;
+    }
+    // The effect's removal undoes the transformations
+    const { effect, existing } = await this.#casterDurationEffect(`${i18n("DND5E.TRANSFORM.Action.Transform")}: ${this.item.name}`, selfTarget,
+      { flags: { "midi-qol": { transformedActorUuids: this.transformedActorUuids } } });
+    if (effect && existing) {
+      const transformedUuids = effect.getFlag("midi-qol", "transformedActorUuids") ?? [];
+      await effect.setFlag("midi-qol", "transformedActorUuids", [...transformedUuids, ...this.transformedActorUuids]);
     }
   }
 
