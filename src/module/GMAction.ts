@@ -34,6 +34,7 @@ export let setupSocket = () => {
   socketlibSocket.register("completeItemUse", _completeItemUse);
   socketlibSocket.register("completeItemUseV2", _completeItemUse);
   socketlibSocket.register("completeActivityUse", _completeActivityUse);
+  socketlibSocket.register("completeItemUseAs", _completeItemUseAs);
   socketlibSocket.register("confirmDamageRollComplete", confirmDamageRollComplete);
   socketlibSocket.register("confirmDamageRollCompleteHit", confirmDamageRollCompleteHit);
   socketlibSocket.register("confirmDamageRollCompleteMiss", confirmDamageRollCompleteMiss);
@@ -443,6 +444,19 @@ async function _completeActivityUse(data: {
   const workflow = await completeActivityUse(activityUuid, usage, dialog, message);
   if (workflow && data.usage.midiOptions?.workflowData) return workflow.getSafeMacroData();
   else return true;
+}
+
+/** An item's use sent to the user it is for (midiOptions.asUser), who chooses its activity; undefined when none was used */
+async function _completeItemUseAs(data: { itemUuid: string, config: any, dialog: any, message: any }) {
+  const { itemUuid, config, dialog, message } = data;
+  const item = await fromUuid(itemUuid);
+  if (!game.user || !(item instanceof Item)) return undefined;
+  if (config.midiOptions?.targetsToUse) {
+    config.midiOptions.targetsToUse = new Set(validTargetTokens(new TokenDocumentSet(config.midiOptions.targetsToUse as string[])).documents);
+  }
+  const workflow = await completeItemUse(item, config, dialog, message);
+  if (!(workflow instanceof Workflow)) return undefined;
+  return config.midiOptions?.workflowData ? workflow.getSafeMacroData() : true;
 }
 
 async function _completeItemUse(data: {

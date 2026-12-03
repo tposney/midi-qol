@@ -232,7 +232,7 @@ Uses the activity and resolves when its midi-qol workflow has finished, with the
 | `ignoreUserTargets` | boolean | Don't fall back to the user's targets |
 | `spellLevel` | number | Cast a spell at this level without spending a slot |
 | `rollAs` | Actor | Use the activity as if this actor used it |
-| `asUser` | User \| string | Run the use on this user's client |
+| `asUser` | User \| string | Run the use on this user's client. `completeItemUse` sends the whole item use there, so an activity that has to be chosen is chosen by that user |
 | `checkGMstatus` | boolean | Non-GM clients hand roll to GM client |
 | `workflowOptions` | object | Additional workflow processing options (see `activity.use()` above) |
 

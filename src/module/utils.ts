@@ -2511,12 +2511,7 @@ export async function completeActivityUse(activityRef: Activity | string | undef
   for (const targetUuid of usage.midiOptions.targetUuids ?? []) addTarget(targetUuid);
   const activity = (typeof activityRef === "string") ? fromUuidSync(activityRef) as Activity | undefined : activityRef;
   if (!activity) return;
-  let asUser: User.Implementation | undefined | null = (typeof usage.midiOptions.asUser === "string") ? game.users?.get(usage.midiOptions.asUser) : usage.midiOptions.asUser;
-  const asUserActive = asUser?.active;
-  if (!asUserActive && (usage.midiOptions.checkGMstatus && !game.user?.isGM))
-    asUser = preferredActiveGM();
-  if (!asUser) asUser = game.user;
-  // asUser will be the requested user, a GM user if there is one active or self
+  const asUser = useAsUser(usage.midiOptions);
   foundry.utils.setProperty(usage, "midiOptions.workflowOptions.forceCompletion", true);
   let localRoll = asUser?.id === game.user?.id;
   if (localRoll) {
@@ -2607,6 +2602,8 @@ export async function completeActivityUse(activityRef: Activity | string | undef
     newUsage.midiOptions ??= {};
     newUsage.midiOptions.targetsToUse = targetsToUse.uuids;
     if (usage.midiOptions.rollAs) newUsage.midiOptions.rollAs = usage.midiOptions.rollAs.uuid ?? undefined;
+    // By id: a User given as a document doesn't survive the socket
+    if (asUser) newUsage.midiOptions.asUser = asUser.id;
     const data = {
       activityUuid: activity.uuid,
       actorUuid: activity.item.parent?.uuid,
@@ -2719,6 +2716,17 @@ export type MidiOptions = {
 type SerializedMidiOptions = Omit<MidiOptions, "targetsToUse" | "rollAs" | "asUser"> & {
   targetsToUse?: string[];
   rollAs?: string;
+  asUser?: string | null;
+}
+
+/**
+ * Whose client a use runs on (midiOptions.asUser): the user asked for; when they aren't connected and checkGMstatus
+ * is set (and this user isn't a GM), an active GM; else this user.
+ */
+function useAsUser(midiOptions: MidiOptions): User.Implementation | null | undefined {
+  let asUser: User.Implementation | undefined | null = (typeof midiOptions.asUser === "string") ? game.users?.get(midiOptions.asUser) : midiOptions.asUser;
+  if (!asUser?.active && (midiOptions.checkGMstatus && !game.user?.isGM)) asUser = preferredActiveGM();
+  return asUser ?? game.user;
 }
 
 export async function completeItemUse(itemRef: Item.Implementation | string, config: ActivityUseConfiguration & { legacy?: boolean, chooseActivity?: boolean } = {}, dialog: RollDialogConfig = {}, message: RollMessageConfig = {}) {
@@ -2737,6 +2745,21 @@ export async function completeItemUse(itemRef: Item.Implementation | string, con
     // @ts-expect-error no dnd5e-types
     const selected: Activity = item.system.activities.find(a => a.id === config.midiOptions.activityId || a.identifier === config.midiOptions.activityIdentifier)
     if (selected) return completeActivityUse(selected, activityConfig, dialog, message);
+  }
+  // A use for another user (asUser) is theirs from the start: the whole item use goes to their client, where its
+  // activity is chosen. An item only this client has (not the actor's or the world's own) can't be found there: its
+  // activity is chosen here and that activity's use is sent.
+  const asUser = useAsUser(config.midiOptions);
+  const stored = item.isEmbedded ? item.parent?.items.get(item.id ?? "") : game.items?.get(item.id ?? "");
+  if (asUser && asUser.id !== game.user?.id && stored === item) {
+    const targets = new TokenDocumentSet();
+    const given = config.midiOptions.targetsToUse;
+    if (given) for (const target of given instanceof TokenDocumentSet ? given.documents : given) targets.add(target);
+    const remote = foundry.utils.deepClone(config) as unknown as { midiOptions: SerializedMidiOptions };
+    if (given) remote.midiOptions.targetsToUse = targets.uuids;
+    if (config.midiOptions.rollAs) remote.midiOptions.rollAs = config.midiOptions.rollAs.uuid ?? undefined;
+    remote.midiOptions.asUser = asUser.id;
+    return restoreWorkflowTokenSets(await socketlibSocket.executeAsUser("completeItemUseAs", asUser.id, { itemUuid: item.uuid, config: remote, dialog, message }));
   }
   // @ts-expect-error no dnd5e-types
   // Filter usable activities: exclude riders, automationOnly, and activities that fail visibility checks (canUse)
