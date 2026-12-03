@@ -1213,6 +1213,8 @@ function applyPendingLocalizations() {
 function setupMidiFlags() {
   const booleanFormula = (flag: string) => midiFlags.push({ name: flag, type: daeBooleanFormulaField });
   const untyped = (flag: string) => midiFlags.push({ name: flag });
+  // A roll formula: DAE (14.6.11) applies its changes as it does a system formula field's, so Add joins formulas
+  const formula = (flag: string) => midiFlags.push({ name: flag, type: globalThis.dnd5e.dataModels.fields.FormulaField });
 
   booleanFormula(`flags.${MODULE_ID}.advantage.all`);
   daeFieldBrowserFields.push(`flags.${MODULE_ID}.advantage.all`);
@@ -1311,7 +1313,7 @@ function setupMidiFlags() {
     daeFieldBrowserFields.push(`flags.${MODULE_ID}.grants.fumble.${at}`);
     booleanFormula(`flags.${MODULE_ID}.fail.critical.${at}`);
     daeFieldBrowserFields.push(`flags.${MODULE_ID}.fail.critical.${at}`);
-    untyped(`flags.${MODULE_ID}.grants.attack.bonus.${at}`);
+    formula(`flags.${MODULE_ID}.grants.attack.bonus.${at}`);
     daeFieldBrowserFields.push(`flags.${MODULE_ID}.grants.attack.bonus.${at}`);
     booleanFormula(`flags.${MODULE_ID}.grants.attack.success.${at}`);
     daeFieldBrowserFields.push(`flags.${MODULE_ID}.grants.attack.success.${at}`);
@@ -1326,7 +1328,7 @@ function setupMidiFlags() {
     daeFieldBrowserFields.push(`flags.${MODULE_ID}.grants.max.damage.${at}`);
     untyped(`flags.${MODULE_ID}.grants.min.damage.${at}`);
     daeFieldBrowserFields.push(`flags.${MODULE_ID}.grants.min.damage.${at}`);
-    untyped(`flags.${MODULE_ID}.grants.bonus.damage.${at}`);
+    formula(`flags.${MODULE_ID}.grants.bonus.damage.${at}`);
     daeFieldBrowserFields.push(`flags.${MODULE_ID}.grants.bonus.damage.${at}`);
     untyped(`flags.${MODULE_ID}.optional.NAME.attack.${at}`);
     daeFieldBrowserFields.push(`flags.${MODULE_ID}.optional.NAME.attack.${at}`);
