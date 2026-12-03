@@ -57,6 +57,8 @@ export interface EventContext {
    * (lib/responsible.ts), so each item, activity and effect is run once, by its owner's client
    */
   mine?: boolean;
+  /** Given by a caller that wants what the rules' macros returned (a use's on-use lines): each result, in order */
+  results?: unknown[];
   /**
    * A quiet use (lib/useCause.ts) and the event is its user's: of the user's rules, only those belonging to this item
    * (its uuid) answer. Other creatures' rules about it are not the user's and answer as ever

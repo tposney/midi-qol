@@ -47,6 +47,7 @@ import { collectRollModifiers } from "./services/rollModifiers/service.js";
 import { collectDamageContributions } from "./services/damageContributions/service.js";
 import { reveals } from "./services/revealPolicy/service.js";
 import { raiseDamaged, raiseUseEvents } from "./lib/entries/useEvents.js";
+import { runOnUseLines } from "./lib/entries/onUseRun.js";
 import { entryCoverFor } from "./lib/entries/serviceEvents.js";
 import { applyRetarget, takeRetarget } from "./lib/entries/redirection.js";
 import { enteredEffects } from "./lib/entries/areaEvents.js";
@@ -2517,9 +2518,9 @@ export class Workflow {
     if (debugEnabled > 1) log(`callOnUseMacrosForAction | ${prePost} ${this.nameForState(action)}`)
     const macroPass = `${prePost}${this.nameForState(action)}`;
 
-    if (this.ammunition) await this.callMacros(this.ammunition, this.ammunitionOnUseMacros?.getMacros(macroPass), "OnUse", macroPass);
+    if (this.ammunition) await this.runOnUseMacros(this.ammunition, this.ammunitionOnUseMacros?.getMacros(macroPass), "OnUse", macroPass);
     if (debugEnabled > 1) log(`callOnUseMacrosForAction | ${this.onUseMacros?.getMacros(macroPass)}`)
-    return this.callMacros(this.item, this.onUseMacros?.getMacros(macroPass), "OnUse", macroPass);
+    return this.runOnUseMacros(this.item, this.onUseMacros?.getMacros(macroPass), "OnUse", macroPass);
 
   };
 
@@ -3490,10 +3491,10 @@ export class Workflow {
     if (!this.activity.item) return true;
     return runUsePass(this, "preActiveEffects", async point => {
       if (!runsMacros(this, "preActiveEffects")) return;
-      let results: any[] = await this.callMacros(this.activity.item, this.onUseMacros?.getMacros("preActiveEffects"), "OnUse", "preActiveEffects");
+      let results: any[] = await this.runOnUseMacros(this.activity.item, this.onUseMacros?.getMacros("preActiveEffects"), "OnUse", "preActiveEffects");
       // A macro returning {haltEffectsApplication: true} stops the effects
       if (results.some(r => r?.haltEffectsApplication)) return point.cancel();
-      results = await this.callMacros(this.ammunition, this.ammunitionOnUseMacros?.getMacros("preActiveEffects"), "OnUse", "preActiveEffects");
+      results = await this.runOnUseMacros(this.ammunition, this.ammunitionOnUseMacros?.getMacros("preActiveEffects"), "OnUse", "preActiveEffects");
       if (results.some(r => r?.haltEffectsApplication)) point.cancel();
     });
   }
@@ -4303,11 +4304,11 @@ export class Workflow {
           if (old) {
             if (actorOnUseMacros?.items?.some((macro: { option?: string }) => macro.option?.toLocaleLowerCase() === old.toLocaleLowerCase()))
               deprecation(`midi-qol | the onUse macro pass "${old}" is now "${pass}": ${target.actor?.name ?? "a target"} still has a macro under the old name`, { since: RELEASES.first, until: RELEASES.renames, once: true });
-            result.push(...await this.callMacros(this.item, actorOnUseMacros?.getMacros(old), "TargetOnUse", old, targetMacroOptions(target)));
-            result.push(...await this.callMacros(this.item, actorOnUseMacros?.getMacrosOnly?.(pass), "TargetOnUse", pass, targetMacroOptions(target)));
+            result.push(...await this.runOnUseMacros(this.item, actorOnUseMacros?.getMacros(old), "TargetOnUse", old, targetMacroOptions(target)));
+            result.push(...await this.runOnUseMacros(this.item, actorOnUseMacros?.getMacrosOnly?.(pass), "TargetOnUse", pass, targetMacroOptions(target)));
             return;
           }
-          result.push(...await this.callMacros(this.item, actorOnUseMacros?.getMacros(pass), "TargetOnUse", pass, targetMacroOptions(target)));
+          result.push(...await this.runOnUseMacros(this.item, actorOnUseMacros?.getMacros(pass), "TargetOnUse", pass, targetMacroOptions(target)));
         };
         await targetPass(this, pass, target, macros);
       }
@@ -4321,9 +4322,9 @@ export class Workflow {
    */
   async callPassMacros(pass: string, options: { data?: Record<string, unknown>, ammunition?: boolean } = {}): Promise<unknown[]> {
     if (!runsMacros(this, pass)) return [];
-    const results: unknown[] = [...await this.callMacros(this.item, this.onUseMacros?.getMacros(pass), "OnUse", pass, options.data)];
+    const results: unknown[] = [...await this.runOnUseMacros(this.item, this.onUseMacros?.getMacros(pass), "OnUse", pass, options.data)];
     if (options.ammunition !== false && this.ammunition)
-      results.push(...await this.callMacros(this.ammunition, this.ammunitionOnUseMacros?.getMacros(pass), "OnUse", pass, options.data));
+      results.push(...await this.runOnUseMacros(this.ammunition, this.ammunitionOnUseMacros?.getMacros(pass), "OnUse", pass, options.data));
     return results;
   }
 
@@ -4642,6 +4643,14 @@ export class Workflow {
       workflow: this,
       workflowId: this.id
     }
+  }
+
+  /**
+   * A pass's on-use lines (the names chosen from a table for it) run as rules, each a macro action (lib/entries/
+   * onUseRun.ts): what the macros returned, in the lines' order
+   */
+  runOnUseMacros(item: Item.Implementation | undefined, macros: string | undefined, tag: "OnUse" | "TargetOnUse", pass: string, data?: AnyObject): Promise<any[]> {
+    return runOnUseLines(this, { item, names: (macros ?? "").split(",").map(name => name.trim()).filter(Boolean), tag, pass, data });
   }
 
   async callMacros(
@@ -6853,8 +6862,8 @@ export class Workflow {
       if (healedDamaged === "isDamaged") await raiseDamaged(this, tokenFor(token), damages as unknown as Record<string, unknown>);
       const actorOnUseMacros = foundry.utils.getProperty(token.actor ?? {}, midiFlag(`onUseMacroParts`)) as OnUseMacros ?? new OnUseMacros();
       // TODO applyTokenDamageMany can get here without a workflow `this`: guarded, not fixed
-      if (this.callMacros) {
-        const macros = () => this.callMacros(this.item, actorOnUseMacros?.getMacros(healedDamaged), "TargetOnUse", healedDamaged, targetMacroOptions(token));
+      if (this.runOnUseMacros) {
+        const macros = () => this.runOnUseMacros(this.item, actorOnUseMacros?.getMacros(healedDamaged), "TargetOnUse", healedDamaged, targetMacroOptions(token));
         await targetPass(this, healedDamaged, token, macros, { damages });
       }
       // isDamaged / isHealed effects end after the damage is applied (lib/factExpiry.ts), not here
@@ -6862,8 +6871,8 @@ export class Workflow {
     // preDamageApplication macros may change the damage
     await runUsePass(this, "preDamageApplication", async () => {
       if (!this.item.flags || !runsMacros(this, "preDamageApplication")) return;
-      await this.callMacros(this.item, this.onUseMacros?.getMacros("preDamageApplication"), "OnUse", "preDamageApplication");
-      if (this.ammunition) await this.callMacros(this.ammunition, this.ammunitionOnUseMacros?.getMacros("preDamageApplication"), "OnUse", "preDamageApplication", damages);
+      await this.runOnUseMacros(this.item, this.onUseMacros?.getMacros("preDamageApplication"), "OnUse", "preDamageApplication");
+      if (this.ammunition) await this.runOnUseMacros(this.ammunition, this.ammunitionOnUseMacros?.getMacros("preDamageApplication"), "OnUse", "preDamageApplication", damages);
     }, { damages: this.damageItem, target: token });
     Object.assign(damages, this.damageItem);
 

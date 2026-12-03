@@ -5,12 +5,19 @@
  */
 
 export interface OnUseLine { macroName: string, option: string }
-type Action = Record<string, unknown>;
+type Action = { type: string, [key: string]: unknown };
 export interface OnUseRule { id: string, on: string | string[], who: { is: "this" | "self" }, do: Action[] }
 export interface OnUseConversion { rules: OnUseRule[], problems: string[] }
 export interface OnUsePasses { use: readonly string[], target: readonly string[], /** Old target pass names and what they are now */ renamed?: Readonly<Record<string, string>> }
 
 export const ON_USE_RULE = "onUse.";
+/** The event a use's own lines run at, where its on-use macros always ran: onUse.<pass>, onUse.target.<pass> */
+export const ON_USE_EVENT = "onUse.";
+
+/** One line as a rule at `on`: its macro told `tag` and `pass` */
+export function lineRule(index: number, name: string, on: string | string[], who: "this" | "self", tag: string, pass?: string): OnUseRule {
+  return { id: `${ON_USE_RULE}${index}`, on, who: { is: who }, do: [{ type: "macro", name: name.trim() || "ItemMacro", tag, ...(pass ? { pass } : {}) }] };
+}
 
 /**
  * The rules for a table. `home`: an item's table is about uses of the item; an actor's about any use by the creature

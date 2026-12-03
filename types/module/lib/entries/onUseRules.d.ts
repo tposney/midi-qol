@@ -2,7 +2,10 @@ export interface OnUseLine {
     macroName: string;
     option: string;
 }
-type Action = Record<string, unknown>;
+type Action = {
+    type: string;
+    [key: string]: unknown;
+};
 export interface OnUseRule {
     id: string;
     on: string | string[];
@@ -21,6 +24,10 @@ export interface OnUsePasses {
     renamed?: Readonly<Record<string, string>>;
 }
 export declare const ON_USE_RULE = "onUse.";
+/** The event a use's own lines run at, where its on-use macros always ran: onUse.<pass>, onUse.target.<pass> */
+export declare const ON_USE_EVENT = "onUse.";
+/** One line as a rule at `on`: its macro told `tag` and `pass` */
+export declare function lineRule(index: number, name: string, on: string | string[], who: "this" | "self", tag: string, pass?: string): OnUseRule;
 /**
  * The rules for a table. `home`: an item's table is about uses of the item; an actor's about any use by the creature
  * (its use passes) or of it (its target passes). A blank macro name is the item's own macro, as in the table.

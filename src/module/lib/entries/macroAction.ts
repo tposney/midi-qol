@@ -3,6 +3,7 @@ import type { Activity } from "../../../globals.js";
 import { resolveActivityMacro, resolveItemMacro } from "../../utils.js";
 import { entryItem } from "./config.js";
 import { registerAction, type ActionResult, type ActionRun } from "./engine.js";
+import { ON_USE_EVENT } from "./onUseRules.js";
 
 /*
  * { macro: "ItemMacro" | "ActivityMacro" | "<world macro name or uuid>" }: an entry runs a macro. During a use it is
@@ -11,7 +12,9 @@ import { registerAction, type ActionResult, type ActionRun } from "./engine.js";
  * macro is told instead (an on-use macro kept as a rule: its pass, "OnUse").
  *
  * What the macro returns comes back: false is the action failing (its `else`), and at a point that can be cancelled
- * (`on: "point:..."`) cancels it, as an on-use macro returning false does.
+ * (`on: "point:..."`) cancels it, as an on-use macro returning false does; so does { haltEffectsApplication: true }.
+ * A caller that reads the results itself (a use's on-use lines, lib/entries/onUseRun.ts) gives `context.results`: every
+ * result is added there, and what each means is the caller's (false at preItemRoll, rolls at isSave).
  */
 
 /** The macro's name with nothing given: the item's own */
@@ -23,7 +26,9 @@ type ActivityLike = { item?: Item.Implementation, id?: string };
 
 /** A macro that returned false: the action failed, and the point it ran at (if it can be) is cancelled */
 function macroResult(run: ActionRun, results: readonly unknown[]): ActionResult {
-  if (!results.some(result => result === false)) return { success: true };
+  run.context.results?.push(...results);
+  const halts = (result: unknown) => result === false || (!!result && typeof result === "object" && (result as { haltEffectsApplication?: unknown }).haltEffectsApplication === true);
+  if (!results.some(halts)) return { success: true };
   const point = run.context.event as { cancel?: () => void } | undefined;
   if (run.eventId.startsWith("point:") && typeof point?.cancel === "function") point.cancel();
   return { success: false };
@@ -33,7 +38,9 @@ async function macroAction(run: ActionRun): Promise<ActionResult> {
   const name = macroName(run.action as { name?: unknown });
   const item = entryItem(run.found) ?? run.context.item;
   const own = (run.found.document as ActivityLike).item ? run.found.document as unknown as Activity : run.context.activity;
-  const data = { entryId: run.found.entry.id, entryEvent: run.eventId, target: run.context.target, event: run.context.event };
+  // A use's on-use line: the macro's options are the pass's own data, as ever
+  const data = run.eventId.startsWith(ON_USE_EVENT) ? run.context.event ?? {}
+    : { entryId: run.found.entry.id, entryEvent: run.eventId, target: run.context.target, event: run.context.event };
   const workflow = run.context.workflow;
   if (workflow) {
     const told = run.action as { pass?: unknown, tag?: unknown };

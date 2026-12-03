@@ -1168,6 +1168,11 @@ export declare class Workflow {
     rollAllBonusDamage(): Promise<void>;
     getSafeMacroData(item?: Item.Implementation, options?: any): MidiMacroData;
     getMacroData(item?: Item, options?: any): MidiMacroData;
+    /**
+     * A pass's on-use lines (the names chosen from a table for it) run as rules, each a macro action (lib/entries/
+     * onUseRun.ts): what the macros returned, in the lines' order
+     */
+    runOnUseMacros(item: Item.Implementation | undefined, macros: string | undefined, tag: "OnUse" | "TargetOnUse", pass: string, data?: AnyObject): Promise<any[]>;
     callMacros(item: Item.Implementation | undefined, macros: string | undefined, tag: string, macroPass: string, options?: AnyObject): Promise<any[]>;
     /**
      * Parse the macro name and resolve context from UUID if provided.
