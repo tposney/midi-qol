@@ -9,7 +9,7 @@ import { computePerimeterDistance } from "../../module/services/distance/provide
 import { debugEnabled, MODULE_ID } from "../../midi-qol.js";
 import { checkRule, configSettings } from "../../module/settings.js";
 import { installedModules } from "../../module/setupModules.js";
-import { canSense, CEHasEffectApplied, checkIncapacitated, createConditionData, evalCondition, findNearby, getFlankedEffect, hasCondition, isValidTarget, tokenSourceCenter, tokenSourcePosition } from "../../module/utils.js";
+import { canSense, CEHasEffectApplied, checkIncapacitated, createConditionData, evalAllConditionsAsync, midiFlag, findNearby, getFlankedEffect, hasCondition, isValidTarget, tokenSourceCenter, tokenSourcePosition } from "../../module/utils.js";
 
 export function heightIntersects(targetDocument: TokenDocument.Implementation, flankerDocument: TokenDocument.Implementation): boolean {
   const target = tokenSourcePosition(targetDocument);
@@ -165,8 +165,7 @@ export async function midiFlankedStatus(target: Token.Implementation): Promise<b
     }
     if (token.actor?.flags?.[MODULE_ID]?.canFlank !== undefined) {
       const conditionData = createConditionData({ actor: token.actor, token, target });
-      const tokenCanFlank = await evalCondition(token.actor.flags[MODULE_ID]?.canFlank, conditionData, undefined);
-      if (tokenCanFlank === false) continue;
+      if (!await evalAllConditionsAsync(token.actor, midiFlag("canFlank"), conditionData)) continue;
     }
     // Bounding-box adjacency, not distancePointToken: independent of the measurement mode (center vs perimeter)
     const tokenPos = tokenSourcePosition(token);
@@ -276,8 +275,7 @@ export async function midiFlankingStatus(token: Token.Implementation, target: To
     if (hasCondition(actor, "incapacitated")) continue;
     if (ally.actor?.flags?.[MODULE_ID]?.canFlank !== undefined) {
       const conditionData = createConditionData({ actor: ally.actor, token: ally, target });
-      const allyCanFlank = await evalCondition(ally.actor.flags[MODULE_ID]?.canFlank, conditionData, undefined);
-      if (allyCanFlank === false) continue;
+      if (!await evalAllConditionsAsync(ally.actor, midiFlag("canFlank"), conditionData)) continue;
     }
     // Hex grid or gridless: use angle-based flanking instead of ray-edge intersection
     if (canvas.grid?.isHexagonal || canvas.scene?.grid.type === CONST.GRID_TYPES.GRIDLESS) {

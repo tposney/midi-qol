@@ -63,6 +63,16 @@ export function midiFlag(flag: string): string {
 
 export function getDamageType(flavorString: string = ''): string | undefined {
   if (flavorString === '') return "none";
+/**
+ * Whether one of midi's true/false flags is on for an actor. Each effect's value is evaluated on its own, so several
+ * effects setting the flag work whatever they combine to on the actor (core adds or joins them); a value set on the
+ * actor directly is evaluated as it stands.
+ */
+export function midiFlagOn(actor: Actor.Implementation | null | undefined, flag: string, conditionData?: AnyObject): boolean {
+  if (!actor || foundry.utils.getProperty(actor, midiFlag(flag)) === undefined) return false;
+  return !!evalAllConditions(actor, midiFlag(flag), conditionData ?? createConditionData({ actor }));
+}
+
   if (GameSystemConfig.damageTypes[flavorString] !== undefined) {
     return flavorString;
   }
@@ -358,7 +368,7 @@ async function applyTargetDamages(
         semiSuperSaver,
         sourceActorUuid: (workflow?.actor ?? item?.actor)?.uuid ?? undefined,
         // @ts-expect-error no dnd5e-types
-        uncannyDodge: rules.uncannyDodge && foundry.utils.getProperty(actor, `flags.${MODULE_ID}.uncanny-dodge`) && item?.hasAttack,
+        uncannyDodge: rules.uncannyDodge && item?.hasAttack && midiFlagOn(actor, "uncanny-dodge"),
         // some options for ripper's module
         save: saved,
         targetUuid: tokenFor(entry.token)?.uuid ?? "",
@@ -666,7 +676,7 @@ export function targetDamageRecord(workflow: Workflow, tokenDocument: TokenDocum
         superSaver,
         targetUuid: tokenDocument.uuid ?? undefined,
         // @ts-expect-error no dnd5e-types
-        uncannyDodge: actor.flags?.[MODULE_ID]?.["uncanny-dodge"] && workflow.item?.hasAttack,
+        uncannyDodge: workflow.item?.hasAttack && midiFlagOn(actor, "uncanny-dodge", createConditionData({ workflow, target: tokenDocument, actor })),
         uncannyDodgeIcon: uncannyDodgeSourceIcon(actor)
       }
     };
@@ -852,8 +862,7 @@ export function getSaveMultiplierForActivity(activity: Activity) {
   let damageOnSave = activity.damage?.onSave;
   // @ts-expect-error no dnd5e-types
   if (activity.item.type === "spell" && activity.item.system.level === 0 && damageOnSave === "none") {
-    const midiFlags = activity.actor?.flags?.[MODULE_ID];
-    if (midiFlags?.potentCantrip) return configSettings.defaultSaveMult;
+    if (midiFlagOn(activity.actor, "potentCantrip")) return configSettings.defaultSaveMult;
   }
   switch (activity.damage.onSave) {
     case "half":
@@ -935,8 +944,7 @@ function itemSaveMultiplier(item?: Item.Implementation | null): number {
   if (!item) return 1;
   // @ts-expect-error no dnd5e-types
   if (item.actor && item.type === "spell" && item.system.level === 0) { // cantrip
-    const midiFlags = item.actor?.flags?.[MODULE_ID];
-    if (midiFlags?.potentCantrip) return configSettings.defaultSaveMult;
+    if (midiFlagOn(item.actor, "potentCantrip")) return configSettings.defaultSaveMult;
     return 0;
   }
   return configSettings.defaultSaveMult;
@@ -6849,7 +6857,7 @@ export function isValidTarget(target: TokenOrDocument, { standIns = false, activ
   if (!target.actor) return false; // Tokens without actors are not valid targets
   // Group and (dnd5e 6.1) faction actors are not creatures
   if (["group", "faction"].includes(target.actor.type)) return false;
-  if (target.actor.getFlag(MODULE_ID, "neverTarget")) return false;
+  if (midiFlagOn(target.actor, "neverTarget")) return false;
   const standIn = !!foundry.utils.getProperty(target instanceof TokenDocument ? target : target.document, `flags.${MODULE_ID}.standInFor`);
   if (standIn && !standIns && !(activity && useTargetsObjects(activity as never))) return false;
   if (target instanceof TokenDocument) {

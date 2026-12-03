@@ -27,7 +27,7 @@ import { flowVariant, getFlow } from "./steps/flows.js";
 import { ABORT, runSteps, SUSPEND, type EngineHost, type StepMove } from "./steps/engine.js";
 import { PORT_NAMES, type PortName, type WorkflowPorts } from "./steps/ports.js";
 import { getDistance } from "./services/distance/service.js";
-import { speakerFor } from "./utils.js";
+import { midiFlagOn, speakerFor } from "./utils.js";
 import { warn, debug, log, i18n, i18nFormat, busyWait, error, debugEnabled, MQItemMacroLabel, GameSystemConfig, MODULE_ID, MQActivityMacroLabel, MQDamageRollTypes } from "../midi-qol.js";
 import { TeleportOption } from "./activities/teleport.js";
 import { cardWorkflowOptions, decodeWorkflowOptions, inheritableWorkflowOptions } from "./lib/workflowOptionsCodec.js";
@@ -5530,7 +5530,7 @@ export class Workflow {
       const applied = t.uuid ? this.midiTargetDetail?.[t.uuid] : undefined;
       const uncannyDodge = applied
         ? !!applied.uncannyDodge
-        : !!(t.actor?.flags?.[MODULE_ID]?.["uncanny-dodge"] && this.activity?.attack);
+        : !!this.activity?.attack && midiFlagOn(t.actor, "uncanny-dodge", createConditionData({ workflow: this, target: t, actor: t.actor }));
       const uncannyDodgeIcon = applied?.uncannyDodgeIcon as string | undefined;
       // The card's entry keeps what was recorded at roll time; midi's own detail is always recomputed.
       const recorded = getTargetDescriptor(t.actor?.uuid ?? "", existing);
@@ -7126,6 +7126,14 @@ export class Workflow {
       if (pendingKey) {
         let roll: Roll.Any;
         try {
+  /** A target's super saver / semi super saver flag for every ability or this one: each effect's condition evaluated on its own */
+  async #saverFlagOn(token: TokenOrDocument, flag: "superSaver" | "semiSuperSaver", ability: string): Promise<boolean> {
+    if (!token.actor?.flags?.[MODULE_ID]?.[flag]) return false;
+    const conditionData = createConditionData({ workflow: this, target: token, actor: this.actor });
+    return !!(await evalAllConditionsAsync(token.actor, midiFlag(`${flag}.all`), conditionData)
+      || await evalAllConditionsAsync(token.actor, midiFlag(`${flag}.${ability}`), conditionData));
+  }
+
           roll = Roll.fromJSON(JSON.stringify(mflags[key].roll));
         } catch (err) {
           roll = foundry.utils.deepClone(mflags[key].roll);
@@ -7203,16 +7211,7 @@ export class Workflow {
   async checkSuperSaver(token: TokenOrDocument, abilities: Set<string> | undefined): Promise<boolean> {
     if (!abilities) return false;
     for (let ability of abilities.values()) {
-      const flags = token.actor?.flags?.[MODULE_ID]?.superSaver;
-      if (!flags) return false;
-      if (flags.all) {
-        const flagVal = await evalActivationCondition(this, flags.all, token, { errorReturn: false });
-        if (flagVal) return true;
-      }
-      if (flags[ability]) {
-        const flagVal = await evalActivationCondition(this, flags[ability], token, { errorReturn: false });
-        if (flagVal) return true;
-      }
+      if (await this.#saverFlagOn(token, "superSaver", ability)) return true;
     }
     return false;
   }
@@ -7220,16 +7219,7 @@ export class Workflow {
   async checkSemiSuperSaver(token: TokenOrDocument, abilities: Set<string> | undefined): Promise<boolean> {
     if (!abilities) return false;
     for (let ability of abilities.values()) {
-      const flags = token.actor?.flags?.[MODULE_ID]?.semiSuperSaver;
-      if (!flags) return false;
-      if (flags.all) {
-        const flagVal = await evalActivationCondition(this, flags.all, token, { errorReturn: false });
-        if (flagVal) return true;
-      }
-      if (flags[ability]) {
-        const flagVal = await evalActivationCondition(this, flags[ability], token, { errorReturn: false });
-        if (flagVal) return true;
-      }
+      if (await this.#saverFlagOn(token, "semiSuperSaver", ability)) return true;
     }
     return false;
   }
@@ -7839,7 +7829,7 @@ export class Workflow {
       const wjVehicle = installedModules.get("wjmais") ? foundry.utils.getProperty(targetActor, "flags.wjmais.crew.min") != null : false;
       // @ts-expect-error no dnd5e-types
       if (targetActor.type === "vehicle" && !wjVehicle) {
-        const inMotion = targetActor.flags?.[MODULE_ID]?.inMotion;
+        const inMotion = midiFlagOn(targetActor, "inMotion", createConditionData({ workflow: this, target: targetToken, actor: targetActor }));
         // @ts-expect-error no dnd5e-types
         if (inMotion) vehicleACOverride = Number.parseInt(targetActor.system.attributes.ac.flat ?? 10);
         // @ts-expect-error no dnd5e-types

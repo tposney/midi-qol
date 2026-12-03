@@ -1,7 +1,7 @@
 import { error, warn, log, debugEnabled, i18nFormat } from "../midi-qol.js";
 import { TroubleShooter } from "./apps/TroubleShooter.js";
 
-export const DAE_REQUIRED_VERSION = "14.6.7";
+export const DAE_REQUIRED_VERSION = "14.6.11";
 export const USEFUL_MODULE_VERSIONS = {
   "about-time": "0.0",
   "ActiveAuras": "0.4.13",

@@ -157,24 +157,6 @@ function isDefeatedWrapper(this: Combatant.Implementation, wrapped: () => boolea
 }
 
 export function initPatching() {
-/** midi's flags that hold a roll formula (a bonus a creature grants to attacks or damage against it) */
-const FORMULA_FLAGS = /^grants\.(attack\.bonus|bonus\.damage)\.[^.]+$/;
-let formulaField: foundry.data.fields.DataField.Any | undefined;
-
-/**
- * Effect changes to a formula flag are applied as to a dnd5e formula field, so several Add changes join as a formula
- * ("-4 - 1d4") whatever their order. Core has no field for a flag: it takes the type from the value so far, and a
- * number first (-4) turned later dice (-1d4) into 0.
- */
-function formulaFlagField(this: Actor.Implementation, wrapped: (key: string) => foundry.data.fields.DataField.Any | undefined, key: string) {
-  const field = wrapped(key);
-  // MODULE_ID is read here, not when this file loads (it is imported in a cycle)
-  const prefix = `flags.${MODULE_ID}.`;
-  if (field || typeof key !== "string" || !key.startsWith(prefix) || !FORMULA_FLAGS.test(key.slice(prefix.length))) return field;
-  // @ts-expect-error no dnd5e-types
-  return formulaField ??= new game.dnd5e.dataModels.fields.FormulaField();
-}
-
   libWrapper = globalThis.libWrapper;
   libWrapper.register(MODULE_ID, "CONFIG.Combatant.documentClass.prototype.isDefeated", isDefeatedWrapper, "WRAPPER");
   // At init: core's interaction manager keeps the click handlers a token or layer had when drawn, and the first scene is
@@ -197,7 +179,6 @@ function formulaFlagField(this: Actor.Implementation, wrapped: (key: string) => 
   }
   libWrapper.register(MODULE_ID, "CONFIG.Actor.documentClass.prototype.getRollData", actorGetRollData, "WRAPPER");
   libWrapper.register(MODULE_ID, "CONFIG.Actor.documentClass.prototype.toggleStatusEffect", toggleImpliedStatus, "MIXED");
-  libWrapper.register(MODULE_ID, "CONFIG.Actor.documentClass.prototype.getFieldForProperty", formulaFlagField, "WRAPPER");
   libWrapper.register(MODULE_ID, "CONFIG.Combat.documentClass.prototype._preUpdate", combatPreUpdate, "WRAPPER");
   Hooks.on("updateCombat", recoverRerolledInitiativeUses);
   // The turn-event dispatcher wraps the combat lifecycle; the bearer's entries at its turn (over-time effects are read

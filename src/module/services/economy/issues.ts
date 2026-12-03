@@ -3,7 +3,7 @@ import { Registry } from "../../api/registry.js";
 import type { Workflow } from "../../Workflow.js";
 import type { Activity } from "../../../globals.js";
 import { checkMechanic, configSettings, safeGetGameSetting } from "../../settings.js";
-import { checkIncapacitated, createConditionData, evalCondition, hasNoReactionsMarker } from "../../utils.js";
+import { checkIncapacitated, createConditionData, evalAllConditionsAsync, midiFlag, hasNoReactionsMarker } from "../../utils.js";
 import { tagValue } from "../../lib/tags.js";
 import { cost, type UseCost, attackAvailable, isWeaponAttack } from "./cost.js";
 import { multiattackState } from "../multiattack/service.js";
@@ -123,7 +123,8 @@ async function componentIssues({ activity, actor }: IssueQuery): Promise<UseIssu
   const flags = actor.flags[MODULE_ID]?.fail?.spell;
   if (!flags) return [];
   const conditionData = createConditionData({ actor, activity });
-  const fails = async (key: string) => !!flags[key] && !!await evalCondition(flags[key], conditionData, { errorReturn: false, async: true });
+  // Each effect's condition on its own: several effects setting one component combine to nothing useful on the actor
+  const fails = async (key: string) => flags[key] !== undefined && !!await evalAllConditionsAsync(actor, midiFlag(`fail.spell.${key}`), conditionData);
   // @ts-expect-error no dnd5e-types
   const properties: Set<string> = activity.item?.system.properties ?? new Set();
   const raised: UseIssue[] = [];
