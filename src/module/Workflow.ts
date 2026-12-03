@@ -4518,63 +4518,21 @@ export class Workflow {
 
   getMacroData(item?: Item, options: any = {}): MidiMacroData {
     if (!item) item = this.item;
-    let targets: TokenDocument[] = [];
-    let targetUuids: (string | null)[] = []
-    let failedSaves: TokenDocument[] = [];
-    let criticalSaves: TokenDocument[] = [];
-    let criticalSaveUuids: (string | null)[] = [];
-    let fumbleSaves: TokenDocument[] = [];
-    let fumbleSaveUuids: (string | null)[] = [];
-    let failedSaveUuids: (string | null)[] = [];
-    let hitTargets: TokenDocument[] = [];
-    let hitTargetsEC: TokenDocument[] = [];
-    let hitTargetUuidsEC: (string | null)[] = [];
-    let hitTargetUuids: (string | null)[] = [];
-    let saves: TokenDocument[] = [];
-    let saveUuids: (string | null)[] = [];
-    let superSavers: TokenDocument[] = [];
-    let superSaverUuids: (string | null)[] = [];
-    let semiSuperSavers: TokenDocument[] = [];
-    let semiSuperSaverUuids: (string | null)[] = [];
-    // Every member, with a canvas token or not
-    for (let target of this.targets.documents) {
-      targets.push(target);
-      targetUuids.push(target.uuid);
-    }
-    for (let save of this.saves.documents) {
-      saves.push(save);
-      saveUuids.push(save.uuid);
-    }
-    for (let hit of this.hitTargets.documents) {
-      hitTargets.push(hit);
-      hitTargetUuids.push(hit.uuid);
-    }
-    for (let hit of this.hitTargetsEC.documents) {
-      hitTargetsEC.push(hit);
-      hitTargetUuidsEC.push(hit.uuid);
-    }
-
-    for (let failed of this.failedSaves.documents) {
-      failedSaves.push(failed);
-      failedSaveUuids.push(failed.uuid);
-    }
-    for (let critical of this.criticalSaves.documents) {
-      criticalSaves.push(critical);
-      criticalSaveUuids.push(critical.uuid);
-    }
-    for (let fumble of this.fumbleSaves.documents) {
-      fumbleSaves.push(fumble);
-      fumbleSaveUuids.push(fumble.uuid);
-    }
-    for (let save of this.superSavers.documents) {
-      superSavers.push(save);
-      superSaverUuids.push(save.uuid);
-    };
-    for (let save of this.semiSuperSavers.documents) {
-      semiSuperSavers.push(save);
-      semiSuperSaverUuids.push(save.uuid);
+    // Every member, with a canvas token or not: its documents and, in step with them, their uuids
+    const listOf = (set: TokenDocumentSet) => {
+      const documents = set.documents;
+      return [documents, documents.map(document => document.uuid)] as const;
     };
     const itemData = (item?.toObject(false) ?? {}) as Item.Source & { uuid?: string | null };
+    const [targets, targetUuids] = listOf(this.targets);
+    const [saves, saveUuids] = listOf(this.saves);
+    const [hitTargets, hitTargetUuids] = listOf(this.hitTargets);
+    const [hitTargetsEC, hitTargetUuidsEC] = listOf(this.hitTargetsEC);
+    const [failedSaves, failedSaveUuids] = listOf(this.failedSaves);
+    const [criticalSaves, criticalSaveUuids] = listOf(this.criticalSaves);
+    const [fumbleSaves, fumbleSaveUuids] = listOf(this.fumbleSaves);
+    const [superSavers, superSaverUuids] = listOf(this.superSavers);
+    const [semiSuperSavers, semiSuperSaverUuids] = listOf(this.semiSuperSavers);
     itemData.uuid = item?.uuid; // provide the uuid so the actual item can be recovered
     // Macros reading itemData.actionType get the action type of the activity being used.
     const activity = this.activity;
