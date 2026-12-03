@@ -1,5 +1,5 @@
 /*
- * The entry format. An entry is data on an activity (`midiEntries`), an item or an effect (`flags.midi-qol.entries`):
+ * The entry format. An entry is data on an activity (`midiEntries`), an item, an effect or an actor (`flags.midi-qol.entries`):
  * at an event, for whom, if a condition holds, within a limit, it runs its actions, each a contribution to a service
  * or a step change.
  */
@@ -79,11 +79,12 @@ export interface EntryCost {
 }
 
 /**
- * Where an entry was found. "object": a placeable's (a door, a tile, a region), found by a companion module's events
+ * Where an entry was found. "actor": the creature's own (`flags.midi-qol.entries` on the actor), about the creature
+ * whatever it uses. "object": a placeable's (a door, a tile, a region), found by a companion module's events
  * (Midi QOL World): its actor is the creature using the object; its limits are kept on the object (a lever that jams
  * after three pulls, whoever pulls it).
  */
-export type EntryHome = "activity" | "item" | "effect" | "registry" | "object";
+export type EntryHome = "activity" | "item" | "effect" | "registry" | "object" | "actor";
 
 /** An entry found for a event: where it came from, and whose it is */
 export interface FoundEntry {

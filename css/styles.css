@@ -2621,6 +2621,11 @@ fieldset.midi-qol-use-options .midi-qol-use-options-cost { opacity: 0.8; }
 
 /* Entries form as sentences: a rule or action in words; an opened action's inputs in its sentence */
 .midi-qol-entries .midi-qol-entries-layout { text-align: right; }
+/* A rule's name on the left, its buttons at the right edge (in a column down the rules); a legend's buttons are block-level flex boxes, which stack */
+.midi-qol-entries .midi-qol-entries-layout { display: flex; justify-content: flex-end; }
+.midi-qol-entries .midi-qol-entries-entry > legend { display: flex; align-items: center; gap: 4px; width: 100%; box-sizing: border-box; }
+.midi-qol-entries .midi-qol-entries-entry > legend > button { flex: 0 0 auto; width: auto; }
+.midi-qol-entries .midi-qol-entries-entry > legend > button:first-of-type { margin-left: auto; }
 .midi-qol-entries .midi-qol-entries-line { padding: 2px 0; }
 .midi-qol-entries .midi-qol-entries-line > a { cursor: pointer; }
 .midi-qol-entries .midi-qol-entries-line > a:hover { text-shadow: 0 0 6px var(--color-shadow-primary); }

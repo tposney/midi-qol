@@ -161,6 +161,8 @@ export declare function registeredActionKeys(): string[];
 export declare function actionProblems(list: unknown): string[];
 export declare function entriesOf(source: unknown): Entry[];
 export declare const activeEnchantment: (effect: ActiveEffect.Implementation) => boolean;
+/** The creature's own entries (on the actor): about the creature, whatever it uses */
+export declare function actorOwnEntries(actor: Actor.Implementation): FoundEntry[];
 /**
  * Every entry an item has, wherever it comes from: its own, its activities', its active enchantments', its effects'
  * (what they do once applied), and a registered rule's or overlay's for any of them (`source`). What

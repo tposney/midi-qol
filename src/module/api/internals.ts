@@ -16,6 +16,7 @@ import { editorSections, sectionValues } from "../lib/entries/editorSections.js"
 import { ask, contributedEventText, optionList, recognisedTrigger, refreshCreatureKinds } from "../lib/entries/editorServices.js";
 import { actionLabel, actionProblems, applyingActivity, entryChecks, eventRecord, registeredEvents } from "../lib/entries/engine.js";
 import { convertOvertime, overtimeConversion } from "../lib/entries/overtime.js";
+import { convertOnUse, onUseConversion } from "../lib/entries/onUseConvert.js";
 import { convertRegionRules, regionRuleCount } from "../lib/entries/areaEvents.js";
 import { regionRulesAsEntries } from "../lib/entries/regionRuleEntries.js";
 import { canEditEntries, entriesOfDocument, entryHomeOf, entryRoot, isActivity } from "../lib/entries/homes.js";
@@ -55,6 +56,8 @@ export const internals = {
   get automationNotes() { return automationNotes; },
   get canEditEntries() { return canEditEntries; },
   get convertOvertime() { return convertOvertime; },
+  get convertOnUse() { return convertOnUse; },
+  get onUseConversion() { return onUseConversion; },
   get convertRegionRules() { return convertRegionRules; },
   get overtimeConversion() { return overtimeConversion; },
   get conditionInWords() { return conditionInWords; },

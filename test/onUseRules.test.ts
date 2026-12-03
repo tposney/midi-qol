@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { onUseLines, onUseRules } from "../src/module/lib/entries/onUseRules.js";
+import { onUseLines, onUseRules, onUseText } from "../src/module/lib/entries/onUseRules.js";
 
 const passes = { use: ["preItemRoll", "preAttackRoll", "postActiveEffects"], target: ["preAttack", "isHit", "isSaveFailure"], renamed: { isPreAttacked: "preAttack", isSaveFail: "isSaveFailure" } };
 
@@ -26,9 +26,9 @@ describe("on-use macro tables as rules", () => {
   });
 
   it("all is every use pass; a blank name the item's own macro; the order is the table's", () => {
-    const { rules } = onUseRules([{ option: "all", macroName: "" }, { option: "isHit", macroName: "B" }], passes, "item");
+    const { rules } = onUseRules([{ option: "all", macroName: "" }, { option: "preAttackRoll", macroName: "B" }], passes, "item");
     expect(rules[0].on).toEqual(["point:use.preItemRoll", "point:use.preAttackRoll", "point:use.postActiveEffects"]);
-    expect(rules[0].do[0]).toEqual({ type: "macro", name: "ItemMacro", tag: "OnUse" });
+    expect(rules[0].do[0]).toEqual({ type: "macro", name: "ItemMacro", tag: "OnUse", ownMacro: true });
     expect(rules.map(rule => rule.id)).toEqual(["onUse.0", "onUse.1"]);
   });
 
@@ -36,5 +36,14 @@ describe("on-use macro tables as rules", () => {
     const { rules, problems } = onUseRules([{ option: "preNothing", macroName: "X" }], passes, "item");
     expect(rules).toEqual([]);
     expect(problems).toEqual(["preNothing: not a pass (X)"]);
+  });
+
+  it("what converts and what stays: a target's pass on an item and a pass that isn't one stay in the table", () => {
+    const lines = onUseLines("[preAttackRoll]A,[isHit]B,[damageBonus]C,[postActiveEffects]D");
+    const { rules, problems, converted } = onUseRules(lines, passes, "item");
+    expect(converted).toEqual([0, 3]);
+    expect(rules.map(rule => rule.id)).toEqual(["onUse.0", "onUse.3"]);
+    expect(problems).toHaveLength(2);
+    expect(onUseText(lines.filter((_line, index) => !converted.includes(index)))).toBe("[isHit]B,[damageBonus]C");
   });
 });

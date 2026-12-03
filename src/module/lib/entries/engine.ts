@@ -281,7 +281,7 @@ export function entriesOf(source: unknown): Entry[] {
   return Array.isArray(source) ? source.filter(isEntry) : [];
 }
 
-const defaultWho = (home: EntryHome): EntryWho => home === "effect" ? { is: "bearer" } : { is: "this" };
+const defaultWho = (home: EntryHome): EntryWho => home === "effect" ? { is: "bearer" } : home === "actor" ? { is: "owner" } : { is: "this" };
 
 /** A list of whos (an `action` entry: the bearer or someone near) is collected as its home's default; its taker is checked against the list */
 function found(entry: Entry, home: EntryHome, document: FoundEntry["document"], actor: Actor.Implementation | undefined): FoundEntry {
@@ -324,6 +324,11 @@ function enchantmentEntries(item: Item.Implementation, actor: Actor.Implementati
     list.push(...own.map(entry => found(entry, "item", effect, actor)));
   }
   return list;
+}
+
+/** The creature's own entries (on the actor): about the creature, whatever it uses */
+export function actorOwnEntries(actor: Actor.Implementation): FoundEntry[] {
+  return entriesOf(foundry.utils.getProperty(actor, `flags.${MODULE_ID}.entries`)).map(entry => found(entry, "actor", actor, actor));
 }
 
 /** An item's own entries and its activities', or a registered rule's for its identifier when it has none */
@@ -586,6 +591,7 @@ export function keyResponders(key: string): Set<string> | undefined {
 
 function addActorResponders(actor: Actor.Implementation) {
   try {
+    addResponder(actor.uuid, actorOwnEntries(actor));
     for (const item of actor.items) {
       addResponder(item.uuid, itemEntries(item, actor));
       addObjectResponder(item);
@@ -674,7 +680,7 @@ export interface EntryLink { id: string, home: EntryHome, uuid: string, who: Ent
 export function actorListening(actor: Actor.Implementation, eventId?: string): Record<string, EntryLink[]> {
   const { items, effects } = searchActorEntries(actor);
   const result: Record<string, EntryLink[]> = {};
-  for (const f of [...items, ...effects]) {
+  for (const f of [...actorOwnEntries(actor), ...items, ...effects]) {
     for (const on of [f.entry.on].flat()) {
       if (typeof on !== "string" || (eventId && on !== eventId)) continue;
       (result[on] ??= []).push({ id: f.entry.id, home: f.home, uuid: documentUuid(f.document), who: f.who, source: f.source ?? "own" });
@@ -697,14 +703,18 @@ export function eventResponders(eventId?: string): Record<string, string[]> {
  */
 export function auditResponders(actor: Actor.Implementation): string[] {
   const searched = searchActorEntries(actor);
+  const own = actorOwnEntries(actor);
   const key = (f: FoundEntry) => `${documentUuid(f.document)}#${f.entry.id}`;
-  const events = new Set<string>([...responders.keys(), ...[...searched.items, ...searched.effects].flatMap(f => [f.entry.on].flat()).filter((on): on is string => typeof on === "string")]);
+  const events = new Set<string>([...responders.keys(), ...[...own, ...searched.items, ...searched.effects].flatMap(f => [f.entry.on].flat()).filter((on): on is string => typeof on === "string")]);
   const problems: string[] = [];
   for (const eventId of events) {
     const expected = [...searched.items, ...searched.effects].filter(f => listens(f.entry, eventId)).map(key);
     const links = linksFor(actor, eventId);
     const got = [...links.items, ...links.effects].map(key);
     if (expected.join("|") !== got.join("|")) problems.push(`${actor.name} ${eventId}: a search finds [${expected.join(", ")}], the registry [${got.join(", ")}]`);
+    // The creature's own rules are read from the actor each time; the registry only needs to know the event is named
+    const named = own.some(f => listens(f.entry, eventId));
+    if (named && !responders.get(eventId)?.has(actor.uuid ?? "")) problems.push(`${actor.name} ${eventId}: its own rule names the event, the registry doesn't have the actor under it`);
   }
   return problems;
 }
@@ -729,6 +739,8 @@ function collectByWho(context: EventContext, eventId: string): FoundEntry[] {
   const own = context.activity?.item ?? context.item;
   if (own) list.push(...itemEntries(own, actor).filter(f => f.who.is === "this" && !itemEntryIsOwners(f, eventId) && (f.home !== "activity" || f.document === context.activity)));
   const links = linksFor(actor, eventId);
+  // The creature's own first, then its items' in their order, then its effects'
+  list.push(...actorOwnEntries(actor).filter(f => f.who.is === "owner"));
   list.push(...links.items.filter(f => itemEntryIsOwners(f, eventId)), ...links.effects.filter(f => f.who.is === "bearer"));
   list.push(...standInObjectEntries(context));
   return list.filter(f => listens(f.entry, eventId));
@@ -764,7 +776,8 @@ function nearEntries(context: EventContext, eventId: string): FoundEntry[] {
   for (const holderToken of scene.tokens) {
     const holder = holderToken.actor;
     if (!holder) continue;
-    for (const f of linksFor(holder, eventId).near) {
+    // The holder's own (on the actor), then its items' and effects'
+    for (const f of [...actorOwnEntries(holder).filter(own => own.who.is === "near" && listens(own.entry, eventId)), ...linksFor(holder, eventId).near]) {
       const who = f.who;
       if (who.is !== "near") continue;
       let from: TokenDocument.Implementation | undefined = holderToken;

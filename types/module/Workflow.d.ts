@@ -16,7 +16,7 @@ import { OnUseMacros } from "./apps/Item.js";
 import { type CompletionPass } from "./steps/stepHooks.js";
 import { type OfferedBonus, type RollBonusQuery } from "./services/rollBonuses/service.js";
 import { type MidiCardSection, type SectionName } from "./ChatClasses/UsageCardMessage.js";
-import { Activity, ActivitySave, ActivityCheck, DamageDescription, DamageListEntry, TokenOrDocument, DND5ETargetDescriptor, CombinedTargetDescriptor, QueueSaveRollOptions, SaveDetails, ProcessTargetSaveContext, ModuleIntegrationFlags, ModuleIntegrationRequests, MonksTokenBarRequest, FlashRollsRequest, EpicRollsRequest, RollProcessConfig, RollDialogConfig } from "../globals.js";
+import { Activity, ActivitySave, ActivityCheck, DamageDescription, DamageListEntry, TokenOrDocument, DND5ETargetDescriptor, CombinedTargetDescriptor, QueueSaveRollOptions, SaveDetails, ProcessTargetSaveContext, MonksTokenBarRequest, FlashRollsRequest, EpicRollsRequest, RollProcessConfig, RollDialogConfig } from "../globals.js";
 import { AnyMutableObject, AnyObject, EmptyObject, InexactPartial } from "fvtt-types/utils";
 import Token = foundry.canvas.placeables.Token;
 import { DamageRules, mergeDamageRules } from "./lib/damageRules.js";
@@ -1172,7 +1172,7 @@ export declare class Workflow {
      * A pass's on-use lines (the names chosen from a table for it) run as rules, each a macro action (lib/entries/
      * onUseRun.ts): what the macros returned, in the lines' order
      */
-    runOnUseMacros(item: Item.Implementation | undefined, macros: string | undefined, tag: "OnUse" | "TargetOnUse", pass: string, data?: AnyObject): Promise<any[]>;
+    runOnUseMacros(item: Item.Implementation | undefined, macros: string | undefined, tag: "OnUse" | "TargetOnUse" | "DamageBonus", pass: string, data?: AnyObject): Promise<any[]>;
     callMacros(item: Item.Implementation | undefined, macros: string | undefined, tag: string, macroPass: string, options?: AnyObject): Promise<any[]>;
     /**
      * Parse the macro name and resolve context from UUID if provided.
@@ -1242,16 +1242,16 @@ export declare class Workflow {
      * above status cover; total cover shows as ∞.
      */
     protected buildSaveDisplayEntry(target: TokenOrDocument, saveRoll: Roll, saved: boolean, rollDC: number | undefined, coverSaveBonus?: number): Promise<void>;
-    /** Who rolls a target's save and how; `simulate` turns off prompts and roll modules */
+    /**
+     * Who rolls a target's save, and the midi provider the settings name to ask for it (saveRequests: a module's provider
+     * may claim it first). The setting is the players', or the GM's for a linked or an unlinked NPC. `simulate` turns off
+     * the roll modules and the GM's prompt.
+     */
     protected determineTargetRollSettings(target: TokenOrDocument, flagRollType: string | undefined, simulate: boolean): {
         player: User | undefined;
-        promptPlayer: boolean;
         showRollDialog: boolean;
-        GMprompt: string | boolean | undefined;
-        gmMonksTB: boolean | undefined;
-        gmFlashTB: boolean | undefined;
-        gmRER: boolean | undefined;
-        playerChat: boolean;
+        GMprompt: string;
+        provider: string;
     };
     /**
      * The extra cover bonus to a DEX save: dnd5e already adds status cover (prepareAbilities), so only module cover
@@ -1334,11 +1334,6 @@ export declare class Workflow {
         saveRolls: Roll[];
         saveRollTotal: number;
     } | null>;
-    /** Which roll modules (Monk's TokenBar, Flash Rolls, Epic Rolls) take players' saves */
-    computeModuleIntegrationSettings(simulate: boolean, flagRollType: string): {
-        flags: ModuleIntegrationFlags;
-        requests: ModuleIntegrationRequests;
-    };
     /**
      * A target's SaveDetails, with magic resistance and advantage. With several choices (abilities, skills or tools)
      * each one's advantage is in advantageByChoice.

@@ -1,7 +1,7 @@
 import { factsApi, interceptionApi, intercept, onFact } from "../../api/contracts.js";
 import type { Activity } from "../../../globals.js";
 import type { Workflow } from "../../Workflow.js";
-import { collectEntries, runEvent, watchEventsNamed, type EventContext } from "./engine.js";
+import { collectEntries, registerEvent, runEvent, watchEventsNamed, type EventContext } from "./engine.js";
 import { quietUseContext } from "./useEvents.js";
 
 /*
@@ -69,6 +69,16 @@ function bridge(eventId: string): void {
   }
 }
 
+const worded = new Set<string>();
+/** A point or fact as a trigger reads: what it is, in its description's first sentence, and its id */
+function word(eventId: string, id: string, description: string): void {
+  if (worded.has(eventId)) return;
+  worded.add(eventId);
+  const first = (/^(.*?[^.]{3})(?:\.(?:\s|$)| \(|: )/.exec(description)?.[1] ?? description).trim();
+  const text = `${first.charAt(0).toLocaleLowerCase()}${first.slice(1)} (${id})`;
+  registerEvent(eventId, { wording: { label: text, sentence: text } });
+}
+
 const named = new Set<string>();
 let watching = false;
 
@@ -77,4 +87,7 @@ export function bridgeContractEvents(): void {
   if (!watching) watchEventsNamed(eventId => { if (eventId.startsWith(POINT_EVENT) || eventId.startsWith(FACT_EVENT)) { named.add(eventId); bridge(eventId); } });
   watching = true;
   for (const eventId of named) bridge(eventId);
+  // Every declared point and fact can be chosen as a trigger, with words
+  for (const point of interceptionApi.list()) word(POINT_EVENT + point.id, point.id, point.description);
+  for (const fact of factsApi.list()) word(FACT_EVENT + fact.id, fact.id, fact.description);
 }

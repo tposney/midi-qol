@@ -43,7 +43,7 @@ export function rulesInWords(document: Item.Implementation | ActiveEffect.Implem
 
 /** A module's document's entries (an object's rules) in words: one line per rule */
 export function documentRulesInWords(document: foundry.abstract.Document.Any): string[] {
-  const home: EntryHome = entryHomeOf(document) ? "object" : "item";
+  const home: EntryHome = entryHomeOf(document) ? "object" : document instanceof Actor ? "actor" : "item";
   return entriesOfDocument(document as never).map(entry => entrySentence(entry, { home }).lines
     .map(line => line.parts.map(p => p.text).join(" ")).join(" ").replace(/\s+/g, " ").trim());
 }

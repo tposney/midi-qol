@@ -9,6 +9,7 @@ import { editorSections, sectionValues } from "../lib/entries/editorSections.js"
 import { ask, contributedEventText, optionList, recognisedTrigger } from "../lib/entries/editorServices.js";
 import { actionLabel, actionProblems, applyingActivity, entryChecks, eventRecord, registeredEvents } from "../lib/entries/engine.js";
 import { convertOvertime, overtimeConversion } from "../lib/entries/overtime.js";
+import { convertOnUse, onUseConversion } from "../lib/entries/onUseConvert.js";
 import { convertRegionRules, regionRuleCount } from "../lib/entries/areaEvents.js";
 import { regionRulesAsEntries } from "../lib/entries/regionRuleEntries.js";
 import { canEditEntries, entriesOfDocument, entryHomeOf, entryRoot, isActivity } from "../lib/entries/homes.js";
@@ -52,6 +53,8 @@ export declare const internals: {
     readonly automationNotes: typeof automationNotes;
     readonly canEditEntries: typeof canEditEntries;
     readonly convertOvertime: typeof convertOvertime;
+    readonly convertOnUse: typeof convertOnUse;
+    readonly onUseConversion: typeof onUseConversion;
     readonly convertRegionRules: typeof convertRegionRules;
     readonly overtimeConversion: typeof overtimeConversion;
     readonly conditionInWords: typeof conditionInWords;

@@ -4457,7 +4457,8 @@ export class Workflow {
   }
 
   async rollBonusDamage(damageBonusMacro: string, item: Item.Implementation | undefined = this.item): Promise<Roll[]> {
-    const extraDamages = (await this.callMacros(item, damageBonusMacro, "DamageBonus", "DamageBonus"))?.deepFlatten();
+    // As rule actions, like the on-use lines: what they return is the bonus damage
+    const extraDamages = (await this.runOnUseMacros(item, damageBonusMacro, "DamageBonus", "DamageBonus"))?.deepFlatten();
     if (!extraDamages) return [];
     const rolls: Roll[] = [];
     try {
@@ -4607,7 +4608,7 @@ export class Workflow {
    * A pass's on-use lines (the names chosen from a table for it) run as rules, each a macro action (lib/entries/
    * onUseRun.ts): what the macros returned, in the lines' order
    */
-  runOnUseMacros(item: Item.Implementation | undefined, macros: string | undefined, tag: "OnUse" | "TargetOnUse", pass: string, data?: AnyObject): Promise<any[]> {
+  runOnUseMacros(item: Item.Implementation | undefined, macros: string | undefined, tag: "OnUse" | "TargetOnUse" | "DamageBonus", pass: string, data?: AnyObject): Promise<any[]> {
     return runOnUseLines(this, { item, names: (macros ?? "").split(",").map(name => name.trim()).filter(Boolean), tag, pass, data });
   }
 

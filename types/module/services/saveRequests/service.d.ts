@@ -2,7 +2,7 @@ import type { QueueSaveRollOptions } from "../../../globals.js";
 import type { Workflow } from "../../Workflow.js";
 import { defineService } from "../../api/services.js";
 /** One target's save: who rolls it, what for, as midi decided before asking (after midi-qol.preTargetSave) */
-export type SaveRequest = Omit<QueueSaveRollOptions, "moduleRequests">;
+export type SaveRequest = QueueSaveRollOptions;
 /** What a provider gives for a target: its roll (or rolls), and a request card midi deletes once every save is in */
 export interface SaveRequestEntry {
     promise: Promise<Roll[] | Roll | null> | null;
@@ -38,7 +38,7 @@ export declare const MIDI_SAVE_PROVIDERS: {
     readonly flash: "midi-qol.flash-rolls";
     readonly epic: "midi-qol.epic-rolls";
 };
-/** The midi provider the settings choose for a request (first match wins) */
+/** The midi provider the settings chose for a request (Workflow#determineTargetRollSettings) */
 export declare function settingsProviderFor(request: SaveRequest): string;
 /**
  * Ask for every request's save: each target's provider (a claiming module's, else the settings'), each provider once with

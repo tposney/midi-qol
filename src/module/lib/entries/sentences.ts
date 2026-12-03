@@ -74,12 +74,13 @@ function subject(stored: EntryWho | undefined, home: EntryHome, forUse: boolean)
   const who = engineWho(stored, home);
   if (who?.is === "near") {
     const within = who.within === "reach" ? creatureForm("near", "reach") : creatureForm("near", "feet", { n: who.within });
-    const of = creatureSentence(who.of === "origin" ? "origin" : "bearer");
+    // A creature's own rule (on the actor) is about the creature itself, an effect's about its bearer
+    const of = creatureSentence(who.of === "origin" ? "origin" : home === "actor" ? "owner" : "bearer");
     return forUse ? creatureForm("near", "use", { within, of }) : creatureSentence("near", { within, of });
   }
   // An object's rules (a door's) are about the object itself
   const role = home === "object" && (who === undefined || who.is === "owner" || who.is === "this") ? "object"
-    : who ? who.is : home === "effect" ? "bearer" : "this";
+    : who ? who.is : home === "effect" ? "bearer" : home === "actor" ? "owner" : "this";
   if (forUse) return creatureForm(role, role === "this" && home === "activity" ? "useActivity" : "use");
   // A creature's event on an item or activity is its owner's
   return creatureSentence(role);
@@ -366,6 +367,8 @@ export function triggerGroups(home: EntryHome, registered: readonly string[]): T
   const known = new Set(registered);
   const groups: TriggerGroup[] = [];
   if (home === "effect") groups.push(about[1], about[2], time, uses("self", creatureForm("bearer", "use")), uses("origin", creatureForm("origin", "use")), about[0]);
+  // The creature's own rules: about it and what it uses, no "this item"
+  else if (home === "actor") groups.push(uses("self", creatureForm("owner", "use")), ...about, time);
   else {
     groups.push(uses("this", subject({ is: "this" }, home, true)));
     if (home === "item") groups.push(uses("self", creatureForm("owner", "use")));

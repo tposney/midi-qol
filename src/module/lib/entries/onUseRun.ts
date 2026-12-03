@@ -14,7 +14,7 @@ export interface OnUseRun {
   item: Item.Implementation | undefined;
   /** The lines to run, already chosen for the pass */
   names: readonly string[];
-  tag: "OnUse" | "TargetOnUse";
+  tag: "OnUse" | "TargetOnUse" | "DamageBonus";
   /** What the macros are told (macroPass) */
   pass: string;
   /** The pass's own data: the macros' options */

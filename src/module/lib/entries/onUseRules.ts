@@ -7,7 +7,7 @@
 export interface OnUseLine { macroName: string, option: string }
 type Action = { type: string, [key: string]: unknown };
 export interface OnUseRule { id: string, on: string | string[], who: { is: "this" | "self" }, do: Action[] }
-export interface OnUseConversion { rules: OnUseRule[], problems: string[] }
+export interface OnUseConversion { rules: OnUseRule[], problems: string[], /** The lines (by index) the rules stand for; the others stay in the table */ converted: number[] }
 export interface OnUsePasses { use: readonly string[], target: readonly string[], /** Old target pass names and what they are now */ renamed?: Readonly<Record<string, string>> }
 
 export const ON_USE_RULE = "onUse.";
@@ -26,6 +26,7 @@ export function lineRule(index: number, name: string, on: string | string[], who
 export function onUseRules(lines: readonly OnUseLine[], passes: OnUsePasses, home: "item" | "actor"): OnUseConversion {
   const rules: OnUseRule[] = [];
   const problems: string[] = [];
+  const converted: number[] = [];
   const byLower = (names: readonly string[]) => new Map(names.map(name => [name.toLowerCase(), name]));
   const usePasses = byLower(passes.use);
   const targetPasses = byLower(passes.target);
@@ -38,16 +39,29 @@ export function onUseRules(lines: readonly OnUseLine[], passes: OnUsePasses, hom
     if (lower === "all") {
       // Every use pass; with no pass given the macro is told the one it runs at
       rules.push({ id, on: passes.use.map(pass => `point:use.${pass}`), who: { is: home === "item" ? "this" : "self" }, do: [{ type: "macro", name, tag: "OnUse" }] });
+      converted.push(index);
+      if (!(line.macroName ?? "").trim()) rules.at(-1)!.do[0].ownMacro = true;
       return;
     }
     const use = usePasses.get(lower);
     const target = targetPasses.get(lower) ?? targetPasses.get((renamed.get(lower) ?? "").toLowerCase());
     if (use) rules.push({ id, on: `point:use.${use}`, who: { is: home === "item" ? "this" : "self" }, do: [{ type: "macro", name, tag: "OnUse", pass: use }] });
     // Told the name it was stored under: an old spelling stays the macro's macroPass
+    else if (target && home === "item") problems.push(`${option}: a target's pass, which an item's table never ran (${name})`);
     else if (target) rules.push({ id, on: `point:target.${target}`, who: { is: "self" }, do: [{ type: "macro", name, tag: "TargetOnUse", pass: option }] });
     else problems.push(`${option || "(no pass)"}: not a pass (${name})`);
+    if (rules.at(-1)?.id === id) {
+      converted.push(index);
+      // No name: the used activity's macro if it has one, else the item's, as in the table
+      if (!(line.macroName ?? "").trim()) rules.at(-1)!.do[0].ownMacro = true;
+    }
   });
-  return { rules, problems };
+  return { rules, problems, converted };
+}
+
+/** The table's text for these lines, as it is stored */
+export function onUseText(lines: readonly OnUseLine[]): string {
+  return lines.map(line => `[${line.option}]${line.macroName}`).join(",");
 }
 
 /** The table's lines from its stored text: "[pass]macro,[pass]macro"; no pass is postActiveEffects */

@@ -35,15 +35,22 @@ function macroResult(run: ActionRun, results: readonly unknown[]): ActionResult 
 }
 
 async function macroAction(run: ActionRun): Promise<ActionResult> {
-  const name = macroName(run.action as { name?: unknown });
+  // ownMacro (an on-use line with no name, kept as a rule): the used activity's macro if it has one, else the item's
+  const usedActivity = run.context.activity as { macro?: { command?: string } } | undefined;
+  const name = (run.action as { ownMacro?: unknown }).ownMacro === true && usedActivity?.macro?.command ? "ActivityMacro" : macroName(run.action as { name?: unknown });
   const item = entryItem(run.found) ?? run.context.item;
   const own = (run.found.document as ActivityLike).item ? run.found.document as unknown as Activity : run.context.activity;
   // A use's on-use line: the macro's options are the pass's own data, as ever
+  // The same for a line kept as a rule at the pass's point (it names its tag): the point's data
+  const told = run.action as { pass?: unknown, tag?: unknown };
+  const kept = run.eventId.startsWith("point:") && typeof told.tag === "string";
   const data = run.eventId.startsWith(ON_USE_EVENT) ? run.context.event ?? {}
+    // A target's line: the target, as its macros were always given it
+    : kept && told.tag === "TargetOnUse" && run.context.target ? { actor: run.context.target.actor, token: tokenOf(run.context.target) ?? null, tokenDocument: run.context.target }
+    : kept ? (run.context.event as { data?: Record<string, unknown> } | undefined)?.data ?? {}
     : { entryId: run.found.entry.id, entryEvent: run.eventId, target: run.context.target, event: run.context.event };
   const workflow = run.context.workflow;
   if (workflow) {
-    const told = run.action as { pass?: unknown, tag?: unknown };
     // A tag with no pass (an on-use macro for every pass): the pass of the point it runs at
     const atPass = typeof told.tag === "string" ? /^point:(?:use|target)\.(.+)$/.exec(run.eventId)?.[1] : undefined;
     const pass = typeof told.pass === "string" && told.pass ? told.pass : atPass ?? `entry.${run.eventId}`;

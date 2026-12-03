@@ -832,6 +832,8 @@ export declare const midiLoadApi: {
         readonly automationNotes: typeof import("./module/api/public.js").automationNotes;
         readonly canEditEntries: typeof import("./module/lib/entries/homes.js").canEditEntries;
         readonly convertOvertime: typeof import("./module/lib/entries/overtime.js").convertOvertime;
+        readonly convertOnUse: typeof import("./module/lib/entries/onUseConvert.js").convertOnUse;
+        readonly onUseConversion: typeof import("./module/lib/entries/onUseConvert.js").onUseConversion;
         readonly convertRegionRules: typeof import("./module/lib/entries/areaEvents.js").convertRegionRules;
         readonly overtimeConversion: typeof import("./module/lib/entries/overtime.js").overtimeConversion;
         readonly conditionInWords: typeof import("./module/lib/entries/sentences.js").conditionInWords;
