@@ -479,28 +479,14 @@ export function withDeprecatedDamageFields<T extends DamageListEntry>(entry: T):
   });
   shim("damageDetails", {
     get(this: DamageListEntry): DamageDetailsByCategory {
-      warn("damageDetails", "calculatedDamages / damages (each entry's midiCategory)", "14.8.0");
-      const details: DamageDetailsByCategory = {
-        calcDamageOptions: { combinedDamage: this.options },
-        combinedDamage: this.calculatedDamages,
-        rawcombinedDamage: this.damages,
-        injectedDamage: this.calculatedDamages.filter(d => !d.midiCategory)
-      };
-      for (const category of DAMAGE_CATEGORIES) {
-        details[category] = this.calculatedDamages.filter(d => d.midiCategory === category);
-        details[`raw${category}` as const] = this.damages.filter(d => d.midiCategory === category);
-        details.calcDamageOptions[category] = this.options;
-      }
-      return details;
+      warn("damageDetails", "MidiQOL.damageTotals.byCategory(entry), or calculatedDamages / damages (each entry's midiCategory)", "14.8.0");
+      return damageDetailsByCategory(this);
     }
   });
   shim("healingAdjustedTotalDamage", {
     get(this: DamageListEntry): number {
-      warn("healingAdjustedTotalDamage", "hpDamage + tempDamage (what the creature lost; this is the damage before that limit)", "14.8.0");
-      // Damage plus healing, not limited to the creature's hit points
-      const { amount, healing } = calculateDamageAmounts(this.calculatedDamages);
-      const change = Math.max(0, amount) + healing;
-      return change > 0 ? Math.floor(change) : Math.ceil(change);
+      warn("healingAdjustedTotalDamage", "MidiQOL.damageTotals.healingAdjusted(entry) (hpDamage + tempDamage is what the creature lost, limited to the hit points it had)", "14.8.0");
+      return healingAdjustedTotalDamage(this);
     },
     set(_value: number) { warn("healingAdjustedTotalDamage", "hpDamage / calculatedDamages (setting it changes nothing)", "14.8.0"); }
   });
@@ -509,6 +495,52 @@ export function withDeprecatedDamageFields<T extends DamageListEntry>(entry: T):
 
 /**
  * The image of whatever granted uncanny dodge, for the damage tray. Resolved during damage calculation: the flag is a
+/*
+ * MidiQOL.damageTotals: figures worked out from a damage entry's lists or from a use's rolls. They read plain data
+ * only, so they give the same answer for a copy of an entry or one sent over a socket, where the deprecated fields
+ * (which these compute) are absent.
+ */
+
+/** A damage entry's lists by midi's category, as `damageDetails` held them before 14.7.0 */
+export function damageDetailsByCategory(entry: Pick<DamageListEntry, "calculatedDamages" | "damages" | "options">): DamageDetailsByCategory {
+  const details: DamageDetailsByCategory = {
+    calcDamageOptions: { combinedDamage: entry.options },
+    combinedDamage: entry.calculatedDamages,
+    rawcombinedDamage: entry.damages,
+    injectedDamage: entry.calculatedDamages.filter(d => !d.midiCategory)
+  };
+  for (const category of DAMAGE_CATEGORIES) {
+    details[category] = entry.calculatedDamages.filter(d => d.midiCategory === category);
+    details[`raw${category}` as const] = entry.damages.filter(d => d.midiCategory === category);
+    details.calcDamageOptions[category] = entry.options;
+  }
+  return details;
+}
+
+/**
+ * Damage plus healing (healing counts as negative) from an entry or its `calculatedDamages`, rounded towards zero and
+ * not limited to the hit points the creature had: `healingAdjustedTotalDamage` before 14.7.0.
+ */
+export function healingAdjustedTotalDamage(entry: Pick<DamageListEntry, "calculatedDamages"> | DamageDescription[]): number {
+  const { amount, healing } = calculateDamageAmounts(Array.isArray(entry) ? entry : entry.calculatedDamages);
+  const change = Math.max(0, amount) + healing;
+  return change > 0 ? Math.floor(change) : Math.ceil(change);
+}
+
+/** A use's rolls summed with healing as negative and temporary hit points left out: `workflow.healingAdjustedDamageTotal` and its bonus / other forms */
+export function healingAdjustedRollTotal(rolls: Roll[] | undefined): number {
+  return sumRolls(rolls, "negativeIgnoreTemp");
+}
+
+export const damageTotals = {
+  /** A calculated list's amounts: { amount, healing, temp, vitality, tempMax } */
+  amounts: calculateDamageAmounts,
+  healingAdjusted: healingAdjustedTotalDamage,
+  healingAdjustedRolls: healingAdjustedRollTotal,
+  byCategory: damageDetailsByCategory,
+  sumRolls
+};
+
  * reaction's, gone before anything re-renders.
  */
 function uncannyDodgeSourceIcon(actor: Actor.Implementation): string | undefined {
@@ -2194,12 +2226,7 @@ export async function completeActivityUse(activityRef: Activity | string | undef
   for (const targetUuid of usage.midiOptions.targetUuids ?? []) addTarget(targetUuid);
   const activity = (typeof activityRef === "string") ? fromUuidSync(activityRef) as Activity | undefined : activityRef;
   if (!activity) return;
-  let asUser: User.Implementation | undefined | null = (typeof usage.midiOptions.asUser === "string") ? game.users?.get(usage.midiOptions.asUser) : usage.midiOptions.asUser;
-  const asUserActive = asUser?.active;
-  if (!asUserActive && (usage.midiOptions.checkGMstatus && !game.user?.isGM))
-    asUser = preferredActiveGM();
-  if (!asUser) asUser = game.user;
-  // asUser will be the requested user, a GM user if there is one active or self
+  const asUser = useAsUser(usage.midiOptions);
   foundry.utils.setProperty(usage, "midiOptions.workflowOptions.forceCompletion", true);
   let localRoll = asUser?.id === game.user?.id;
   if (localRoll) {
@@ -2275,6 +2302,8 @@ export async function completeActivityUse(activityRef: Activity | string | undef
     if (usage.midiOptions.rollAs) newUsage.midiOptions.rollAs = usage.midiOptions.rollAs.uuid ?? undefined;
     const data = {
       activityUuid: activity.uuid,
+    // By id: a User given as a document doesn't survive being sent
+    if (asUser) newUsage.midiOptions.asUser = asUser.id;
       actorUuid: activity.item.parent?.uuid,
       usage: newUsage,
       dialog,
@@ -2390,6 +2419,17 @@ type SerializedMidiOptions = Omit<MidiOptions, "targetsToUse" | "rollAs" | "asUs
   rollAs?: string;
 }
 
+  asUser?: string | null;
+}
+
+/**
+ * Whose client a use runs on (midiOptions.asUser): the user asked for; when they aren't connected and checkGMstatus
+ * is set (and this user isn't a GM), an active GM; else this user.
+ */
+function useAsUser(midiOptions: MidiOptions): User.Implementation | null | undefined {
+  let asUser: User.Implementation | undefined | null = (typeof midiOptions.asUser === "string") ? game.users?.get(midiOptions.asUser) : midiOptions.asUser;
+  if (!asUser?.active && (midiOptions.checkGMstatus && !game.user?.isGM)) asUser = preferredActiveGM();
+  return asUser ?? game.user;
 export async function completeItemUse(itemRef: Item.Implementation | string, config: ActivityUseConfiguration & { legacy?: boolean, chooseActivity?: boolean } = {}, dialog: RollDialogConfig = {}, message: RollMessageConfig = {}) {
   const item = (typeof itemRef === "string") ? (await fromUuid(itemRef) as Item.Implementation | undefined) : itemRef;
   const { legacy, chooseActivity, ...activityConfig } = config;
@@ -2409,6 +2449,22 @@ export async function completeItemUse(itemRef: Item.Implementation | string, con
   }
   // Usable activities: no riders, automationOnly, or failed canUse
   // @ts-expect-error no dnd5e-types
+  // A use for another user (asUser) is theirs from the start: the whole item use goes to their client, where its
+  // activity is chosen. An item only this client has (not the actor's or the world's own) can't be found there: its
+  // activity is chosen here and that activity's use is sent.
+  const midiOptions = config.midiOptions ?? {};
+  const asUser = useAsUser(midiOptions);
+  const stored = item.isEmbedded ? item.parent?.items.get(item.id ?? "") : game.items?.get(item.id ?? "");
+  if (asUser && asUser.id !== game.user?.id && stored === item) {
+    const targets = new TokenDocumentSet();
+    const given = midiOptions.targetsToUse;
+    if (given) for (const target of given instanceof TokenDocumentSet ? given.documents : given) targets.add(target);
+    const remote = foundry.utils.deepClone({ ...config, midiOptions }) as unknown as { midiOptions: SerializedMidiOptions };
+    if (given) remote.midiOptions.targetsToUse = targets.uuids;
+    if (midiOptions.rollAs) remote.midiOptions.rollAs = midiOptions.rollAs.uuid ?? undefined;
+    remote.midiOptions.asUser = asUser.id;
+    return restoreWorkflowTokenSets(await queryUser(asUser, "completeItemUseAs", { itemUuid: item.uuid, config: remote, dialog, message }));
+  }
   const activities = item.system.activities?.filter(a =>
     a.canUse !== false &&
     !a.isRider &&

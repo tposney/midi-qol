@@ -232,7 +232,7 @@ Uses the activity and resolves when its midi-qol workflow has finished, with the
 | `ignoreUserTargets` | boolean | Don't fall back to the user's targets |
 | `spellLevel` | number | Cast a spell at this level without spending a slot |
 | `rollAs` | Actor | Use the activity as if this actor used it |
-| `asUser` | User \| string | Run the use on this user's client |
+| `asUser` | User \| string | Run the use on this user's client. `completeItemUse` sends the whole item use there, so an activity that has to be chosen is chosen by that user |
 | `checkGMstatus` | boolean | Non-GM clients hand roll to GM client |
 | `workflowOptions` | object | Additional workflow processing options (see `activity.use()` above) |
 
@@ -760,6 +760,18 @@ damages.push({ value: -5, type: "none", properties: new Set(), active: { multipl
 ```
 
 ---
+
+### Damage totals
+
+`MidiQOL.damageTotals` works figures out from a damage entry (`workflow.damageItem`, an entry of `workflow.damageList`) or from a use's rolls. The functions read plain data, so they also work on a copy of an entry (a spread, `deepClone`, JSON, an entry your module sent over its own socket), where the entry's deprecated fields are absent.
+
+| Function | Gives |
+| --- | --- |
+| `amounts(calculatedDamages)` | `{ amount, healing, temp, vitality, tempMax }`: the list's damage, healing (negative), temporary hit points, vitality and maximum hit point change |
+| `healingAdjusted(damageItem)` | Damage plus healing, rounded towards zero and not limited to the hit points the creature had (30 damage to a creature with 10 hit points is 30; `hpDamage + tempDamage` is 10). Also takes a `calculatedDamages` list. Was `damageItem.healingAdjustedTotalDamage` |
+| `healingAdjustedRolls(rolls)` | Rolls summed with healing as negative and temporary hit points left out. Was `workflow.healingAdjustedDamageTotal` (and the bonus and other forms: pass `workflow.bonusDamageRolls` or `workflow.otherDamageRolls`) |
+| `byCategory(damageItem)` | The entry's lists by midi's category: `defaultDamage`, `otherDamage`, `bonusDamage`, their `raw…` forms, `combinedDamage`, `injectedDamage`. Was `damageItem.damageDetails` |
+| `sumRolls(rolls, countHealing?)` | Rolls summed; `countHealing` is `"positive"` (default), `"negative"`, `"ignore"`, `"negativeIgnoreTemp"` or `"positiveIgnoreTemp"`. Also `MidiQOL.sumRolls` |
 
 ## Workflows and Chat Cards
 

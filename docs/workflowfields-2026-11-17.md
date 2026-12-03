@@ -300,8 +300,8 @@ Deprecated names on an entry, each warning when used:
 | `damageDetail` | `calculatedDamages` | 14.9.0 |
 | `rawDamageDetail` | `damages` | 14.9.0 |
 | `calcDamageOptions` | `options` | 14.9.0 |
-| `damageDetails` | `calculatedDamages` / `damages` filtered by `midiCategory` | 14.8.0 |
-| `healingAdjustedTotalDamage` | `hpDamage + tempDamage` | 14.8.0 |
+| `damageDetails` | `MidiQOL.damageTotals.byCategory(entry)`, or `calculatedDamages` / `damages` filtered by `midiCategory` | 14.8.0 |
+| `healingAdjustedTotalDamage` | `MidiQOL.damageTotals.healingAdjusted(entry)`: damage plus healing, not limited to the creature's hit points (`hpDamage + tempDamage` is what it lost) | 14.8.0 |
 
 `damageSelector` and `damageMods` are gone. The deprecated names are not enumerable: a copy of an
 entry has only the new names.
@@ -508,9 +508,9 @@ Still present, deprecated:
 | `saveRolls` | `tokenSaves`, or `saveRoll(token)` | warns |
 | `noAutoDamage` | `workflowOptions.autoRollDamage = "none"`, or return false from `preDamageRollConfig` | 14.8.0 |
 | `noOptionalRules` | No effect: each optional rule follows its own setting | 14.8.0 |
-| `healingAdjustedDamageTotal` | No replacement | 14.8.0 |
-| `healingAdjustedBonusDamageTotal` | No replacement | 14.8.0 |
-| `healingAdjustedOtherDamageTotal` | No replacement | 14.8.0 |
+| `healingAdjustedDamageTotal` | `MidiQOL.damageTotals.healingAdjustedRolls(workflow.damageRolls)` | 14.8.0 |
+| `healingAdjustedBonusDamageTotal` | `MidiQOL.damageTotals.healingAdjustedRolls(workflow.bonusDamageRolls)` | 14.8.0 |
+| `healingAdjustedOtherDamageTotal` | `MidiQOL.damageTotals.healingAdjustedRolls(workflow.otherDamageRolls)` | 14.8.0 |
 | `saveTargetsDisplayed` | `saveDisplayData.length` | 14.8.0 |
 | `allOtherEffectTargets` | `targets` | 14.8.0 |
 | `critFlagSet` | `tracker.critical.isForced` | warns |
