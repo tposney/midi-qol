@@ -517,33 +517,65 @@ export function withDeprecatedDamageFields<T extends DamageListEntry>(entry: T):
   });
   shim("damageDetails", {
     get(this: DamageListEntry): DamageDetailsByCategory {
-      warn("damageDetails", "calculatedDamages / damages (each entry's midiCategory)", "14.8.0");
-      const details: DamageDetailsByCategory = {
-        calcDamageOptions: { combinedDamage: this.options },
-        combinedDamage: this.calculatedDamages,
-        rawcombinedDamage: this.damages,
-        injectedDamage: this.calculatedDamages.filter(d => !d.midiCategory)
-      };
-      for (const category of DAMAGE_CATEGORIES) {
-        details[category] = this.calculatedDamages.filter(d => d.midiCategory === category);
-        details[`raw${category}` as const] = this.damages.filter(d => d.midiCategory === category);
-        details.calcDamageOptions[category] = this.options;
-      }
-      return details;
+      warn("damageDetails", "MidiQOL.damageTotals.byCategory(entry), or calculatedDamages / damages (each entry's midiCategory)", "14.8.0");
+      return damageDetailsByCategory(this);
     }
   });
   shim("healingAdjustedTotalDamage", {
     get(this: DamageListEntry): number {
-      warn("healingAdjustedTotalDamage", "hpDamage + tempDamage (what the creature lost; this is the damage before that limit)", "14.8.0");
-      // As before 14.7.0: damage plus healing, not limited to the hit points the creature had
-      const { amount, healing } = calculateDamageAmounts(this.calculatedDamages);
-      const change = Math.max(0, amount) + healing;
-      return change > 0 ? Math.floor(change) : Math.ceil(change);
+      warn("healingAdjustedTotalDamage", "MidiQOL.damageTotals.healingAdjusted(entry) (hpDamage + tempDamage is what the creature lost, limited to the hit points it had)", "14.8.0");
+      return healingAdjustedTotalDamage(this);
     },
     set(_value: number) { warn("healingAdjustedTotalDamage", "hpDamage / calculatedDamages (setting it changes nothing)", "14.8.0"); }
   });
   return entry;
 }
+
+/*
+ * MidiQOL.damageTotals: figures worked out from a damage entry's lists or from a use's rolls. They read plain data
+ * only, so they give the same answer for a copy of an entry or one sent over a socket, where the deprecated fields
+ * (which these compute) are absent.
+ */
+
+/** A damage entry's lists by midi's category, as `damageDetails` held them before 14.7.0 */
+export function damageDetailsByCategory(entry: Pick<DamageListEntry, "calculatedDamages" | "damages" | "options">): DamageDetailsByCategory {
+  const details: DamageDetailsByCategory = {
+    calcDamageOptions: { combinedDamage: entry.options },
+    combinedDamage: entry.calculatedDamages,
+    rawcombinedDamage: entry.damages,
+    injectedDamage: entry.calculatedDamages.filter(d => !d.midiCategory)
+  };
+  for (const category of DAMAGE_CATEGORIES) {
+    details[category] = entry.calculatedDamages.filter(d => d.midiCategory === category);
+    details[`raw${category}` as const] = entry.damages.filter(d => d.midiCategory === category);
+    details.calcDamageOptions[category] = entry.options;
+  }
+  return details;
+}
+
+/**
+ * Damage plus healing (healing counts as negative) from an entry or its `calculatedDamages`, rounded towards zero and
+ * not limited to the hit points the creature had: `healingAdjustedTotalDamage` before 14.7.0.
+ */
+export function healingAdjustedTotalDamage(entry: Pick<DamageListEntry, "calculatedDamages"> | DamageDescription[]): number {
+  const { amount, healing } = calculateDamageAmounts(Array.isArray(entry) ? entry : entry.calculatedDamages);
+  const change = Math.max(0, amount) + healing;
+  return change > 0 ? Math.floor(change) : Math.ceil(change);
+}
+
+/** A use's rolls summed with healing as negative and temporary hit points left out: `workflow.healingAdjustedDamageTotal` and its bonus / other forms */
+export function healingAdjustedRollTotal(rolls: Roll[] | undefined): number {
+  return sumRolls(rolls, "negativeIgnoreTemp");
+}
+
+export const damageTotals = {
+  /** A calculated list's amounts: { amount, healing, temp, vitality, tempMax } */
+  amounts: calculateDamageAmounts,
+  healingAdjusted: healingAdjustedTotalDamage,
+  healingAdjustedRolls: healingAdjustedRollTotal,
+  byCategory: damageDetailsByCategory,
+  sumRolls
+};
 
 /**
  * The image of whatever granted uncanny dodge, for the damage tray.

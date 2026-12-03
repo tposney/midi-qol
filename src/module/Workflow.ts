@@ -57,6 +57,7 @@ import {
   activityHasAutoPlaceTemplate,
   addRollTo,
   sumRolls,
+  healingAdjustedRollTotal,
   midiRenderAttackRoll,
   midiRenderDamageRoll,
   midiRenderBonusDamageRoll,
@@ -3223,12 +3224,12 @@ export class Workflow {
   }
 
   // Never read by midi or any known module: kept for macros, worked out when asked. Remove in 14.8.0.
-  static #deprecatedField(name: string) {
-    foundry.utils.logCompatibilityWarning(`midi-qol | workflow.${name} is deprecated and will be removed in 14.8.0`, { since: "14.6.9", until: "14.8.0", once: true });
+  static #deprecatedField(name: string, use?: string) {
+    foundry.utils.logCompatibilityWarning(`midi-qol | workflow.${name} is deprecated and will be removed in 14.8.0${use ? `: use ${use}` : ""}`, { since: "14.6.9", until: "14.8.0", once: true });
   }
-  get healingAdjustedDamageTotal() { Workflow.#deprecatedField("healingAdjustedDamageTotal"); return sumRolls(this.damageRolls, "negativeIgnoreTemp"); }
-  get healingAdjustedBonusDamageTotal() { Workflow.#deprecatedField("healingAdjustedBonusDamageTotal"); return sumRolls(this.bonusDamageRolls ?? [], "negativeIgnoreTemp"); }
-  get healingAdjustedOtherDamageTotal() { Workflow.#deprecatedField("healingAdjustedOtherDamageTotal"); return sumRolls(this.otherDamageRolls ?? [], "negativeIgnoreTemp"); }
+  get healingAdjustedDamageTotal() { Workflow.#deprecatedField("healingAdjustedDamageTotal", "MidiQOL.damageTotals.healingAdjustedRolls(workflow.damageRolls)"); return healingAdjustedRollTotal(this.damageRolls); }
+  get healingAdjustedBonusDamageTotal() { Workflow.#deprecatedField("healingAdjustedBonusDamageTotal", "MidiQOL.damageTotals.healingAdjustedRolls(workflow.bonusDamageRolls)"); return healingAdjustedRollTotal(this.bonusDamageRolls ?? []); }
+  get healingAdjustedOtherDamageTotal() { Workflow.#deprecatedField("healingAdjustedOtherDamageTotal", "MidiQOL.damageTotals.healingAdjustedRolls(workflow.otherDamageRolls)"); return healingAdjustedRollTotal(this.otherDamageRolls ?? []); }
   get saveTargetsDisplayed() { Workflow.#deprecatedField("saveTargetsDisplayed"); return !!this.saveDisplayData?.length; }
   get allOtherEffectTargets() { Workflow.#deprecatedField("allOtherEffectTargets"); return new TokenDocumentSet(this.targets); }
 

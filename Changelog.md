@@ -11,6 +11,7 @@
 * Waiting on players: the GM's list marks the choice the player's roll dialog defaults to (Answer all uses it). *Not rolling* is now *Stop showing*: it only clears the entry; the use still waits for the player's roll.
 * Fixed: with Coven's Automation Toolkit 0.1.10 or later, Empowered Spell (sample item) spent its Sorcery Point and rerolled nothing.
 * midi now needs Coven's Automation Toolkit 0.1.11 and Cauldron of Plentiful Resources 2.1.11 (from 0.1.8 and 2.0.0). With an older one active the GM is told it is too old and midi does not use it.
+* For macro writers: `MidiQOL.damageTotals` gives the figures the deprecated damage fields held, from any damage entry, a copy included: `healingAdjusted(damageItem)` (was `damageItem.healingAdjustedTotalDamage`: damage plus healing, not limited to the creature's hit points, which `hpDamage + tempDamage` is), `healingAdjustedRolls(rolls)` (was `workflow.healingAdjustedDamageTotal` and its bonus and other forms), `byCategory(damageItem)` (was `damageItem.damageDetails`), `amounts(calculatedDamages)`. `MidiQOL.sumRolls` is exported. The deprecated fields still work until 14.8.0 and now name these in their warnings.
 * Verified with dnd5e 6.1.2 and Foundry 14.371. For macro writers: on dnd5e 6.1.2 `getOriginatingMessage()` on a midi damage card or card note still returns its usage card.
 
 ### 14.7.1
