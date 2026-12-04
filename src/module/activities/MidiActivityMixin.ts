@@ -51,7 +51,7 @@ import {
   getSpeaker,
   getToken,
   activityHasAutoPlaceTemplate,
-  confirmUseOffScene,
+  confirmUseOffScene, useNeedsScene,
   hasUsedBonusAction,
   hasUsedReaction,
   autoConsumeResource,
@@ -713,7 +713,7 @@ export let MidiActivityMixin = Base => {
       }
       // A GM's own use (a click, not a macro, reaction or another module's call)
       const interactive = !!usage.event && !usage.workflow && !usage.midiOptions?.workflowOptions?.forceCompletion;
-      const offScene = interactive ? await confirmUseOffScene(this.actor) : "here";
+      const offScene = interactive && useNeedsScene(this) ? await confirmUseOffScene(this.actor) : "here";
       if (offScene === "cancel") return;
       let preUseActivityHookId: number | undefined;
       // dnd5e's copy of `usage`, which midi annotates.

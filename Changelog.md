@@ -1,3 +1,6 @@
+### 14.7.3
+* The "Token on another scene" question a GM gets when using an item for a creature on a scene they aren't viewing is no longer asked for a use that affects only its user: a feature or item that targets self, places no area and isn't a spell.
+
 ### 14.7.2
 * Fixed: on Foundry 14.371, a player using an item whose activity has a macro got "You do not have permission to execute Macro" and the macro did not run.
 * Fixed: a spell that places several areas (Wall of Force's ten panels, from dnd5e's 2024 spells) never finished: the areas were removed as soon as they were placed and the use was left waiting. dnd5e 6.1 places them as one region with a shape each, which midi counted as one area of ten.
