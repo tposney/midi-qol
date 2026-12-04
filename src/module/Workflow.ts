@@ -7287,8 +7287,9 @@ export class Workflow {
 
     const { flags: moduleFlags, requests: moduleRequests } = this.computeModuleIntegrationSettings(simulate, flagRollType ?? "");
     const { playerMonksTB, playerFlashTB, playerEpicRolls } = moduleFlags;
-    // @ts-expect-error no dnd5e-types
-    const isMagicSave = this.item.type === "spell" || this.activity.midiProperties?.magicEffect;
+    // A magical effect (the 2024 rules): a spell's, a magic item's (dnd5e's Magical property), or one its activity marks magical
+    const isMagicSave = !!((this.item.type as string) === "spell" || (this.item.system as { properties?: Set<string> }).properties?.has("mgc")
+      || this.activity.midiProperties?.magicEffect);
 
     try {
       let actorDisposition: number;

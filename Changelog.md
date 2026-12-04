@@ -1,4 +1,5 @@
 ### 14.7.3
+* Fixed: a save forced by a magic item (one with dnd5e's Magical property, such as a Wand of Web) is now a save against magic, as the 2024 rules count a magic item's effects as magical: Magic Resistance and other advantage on saves against magic apply. Before, only spells and activities marked Magic Effect counted.
 * The "Token on another scene" question a GM gets when using an item for a creature on a scene they aren't viewing is no longer asked for a use that affects only its user: a feature or item that targets self, places no area and isn't a spell.
 
 ### 14.7.2
