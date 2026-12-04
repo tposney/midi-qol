@@ -170,6 +170,7 @@ import { TokenDocumentSet, setupTokenSetMode, tokenSetDocumentMode } from './mod
 import { injectMidiCompletions } from './module/lib/midiCompletions.js';
 import { convertOvertimeAsked } from './module/apps/entriesPart.js';
 import { editGivenRules } from './module/apps/givenRulesEditor.js';
+import { rulesFromOnUse } from './module/lib/entries/onUseConvert.js';
 import { ENTRIES_KEY } from './module/lib/entries/givenEntries.js';
 import { ConditionEditor } from './module/apps/ConditionEditor.js';
 import { ConditionBuilder } from './module/apps/ConditionBuilder.js';
@@ -453,7 +454,9 @@ export const midiLoadApi = {
   steps: stepsApi,
   /** `problems(list)`: what in a document's rules their schema can't hold (lib/entries/entryModel.ts) */
   /** `mount(container, host)`: a document's rules edited in place (apps/entriesForm.ts: sentences, or the form) */
-  entries: { ...entriesApi, takeAction, problems: ruleProblems, mount: mountEntries },
+  entries: { ...entriesApi, takeAction, problems: ruleProblems, mount: mountEntries,
+    /** On-use macro text as the rules that say the same, and the effect change giving them (lib/entries/onUseConvert.ts) */
+    fromOnUse: rulesFromOnUse },
   rules: { ...rulesApi, registerOverlays: registerOverlayPack, unregisterOverlays: unregisterOverlayPack, registerOverlay, applyOverlayData, saveAsOverlay, overlayToEdit, overlaySources, automation: automationReport },
   requests: requestsApi,
   damageCalculation: { get: getDamageCalculationStep, register: registerDamageCalculationStep, remove: removeDamageCalculationStep, order: damageCalculationOrder },

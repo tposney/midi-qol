@@ -1,3 +1,4 @@
+import { sameGiver } from "./givenEntries.js";
 import { responsibleHere } from "../responsible.js";
 import { tokenFor } from "../tokenResolver.js";
 import { trace } from "../../api/trace.js";
@@ -287,7 +288,7 @@ const defaultWho = (home: EntryHome): EntryWho => home === "effect" ? { is: "bea
 function found(entry: Entry, home: EntryHome, document: FoundEntry["document"], actor: Actor.Implementation | undefined): FoundEntry {
   // Stored names (self) as the engine collects by them
   const own = engineWho(entry.who, home);
-  if (own !== entry.who) entry = { ...entry, who: own };
+  if (own !== entry.who) entry = sameGiver(entry, { ...entry, who: own });
   const who = Array.isArray(entry.who) ? defaultWho(home) : entry.who ?? defaultWho(home);
   return { entry, home, document, who, actor };
 }

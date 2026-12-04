@@ -2,7 +2,9 @@ import { tokenFor, tokenOf } from "../tokenResolver.js";
 import type { Activity } from "../../../globals.js";
 import { resolveActivityMacro, resolveItemMacro } from "../../utils.js";
 import { entryItem } from "./config.js";
-import { registerAction, type ActionResult, type ActionRun } from "./engine.js";
+import { entryGiver } from "./givenEntries.js";
+import { itemOfEffect } from "./rules.js";
+import { applyingActivity, registerAction, type ActionResult, type ActionRun } from "./engine.js";
 import { ON_USE_EVENT } from "./onUseRules.js";
 
 /*
@@ -34,10 +36,23 @@ function macroResult(run: ActionRun, results: readonly unknown[]): ActionResult 
   return { success: false };
 }
 
+/** "ItemMacro" / "ActivityMacro" in a rule an effect gave, named by uuid: the effect's item, the activity that applied it */
+function givenMacroName(giver: ActiveEffect.Implementation, name: string): string | undefined {
+  if (name === "ActivityMacro") {
+    const activity = applyingActivity(giver);
+    if (activity?.uuid) return `ActivityMacro.${activity.uuid}`;
+  }
+  const item = itemOfEffect(giver) as { uuid?: string } | undefined;
+  return item?.uuid ? `ItemMacro.${item.uuid}` : undefined;
+}
+
 async function macroAction(run: ActionRun): Promise<ActionResult> {
   // ownMacro (an on-use line with no name, kept as a rule): the used activity's macro if it has one, else the item's
   const usedActivity = run.context.activity as { macro?: { command?: string } } | undefined;
-  const name = (run.action as { ownMacro?: unknown }).ownMacro === true && usedActivity?.macro?.command ? "ActivityMacro" : macroName(run.action as { name?: unknown });
+  let name = (run.action as { ownMacro?: unknown }).ownMacro === true && usedActivity?.macro?.command ? "ActivityMacro" : macroName(run.action as { name?: unknown });
+  // A rule an effect's change gave: its own macro is the effect's item's (its applying activity's), whatever item is in use
+  const giver = entryGiver(run.found.entry);
+  if (giver && (name === "ItemMacro" || name === "ActivityMacro")) name = givenMacroName(giver, name) ?? name;
   const told = run.action as { pass?: unknown, tag?: unknown };
   const kept = run.eventId.startsWith("point:") && typeof told.tag === "string";
   // A kept on-use line is called for the item in use, as it was (a creature's line is on a feature of its own)

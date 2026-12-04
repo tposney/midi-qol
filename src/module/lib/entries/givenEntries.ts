@@ -12,6 +12,13 @@ const givers = new WeakMap<Entry, ActiveEffect.Implementation>();
 /** The effect whose change gave the rule */
 export const entryGiver = (entry: Entry): ActiveEffect.Implementation | undefined => givers.get(entry);
 
+/** A copy of a rule (its who as the engine names it) was given by the effect that gave the rule */
+export function sameGiver(entry: Entry, copy: Entry): Entry {
+  const giver = givers.get(entry);
+  if (giver) givers.set(copy, giver);
+  return copy;
+}
+
 const reported = new Set<string>();
 function report(effect: ActiveEffect.Implementation, problem: string): void {
   const message = `midi-qol | ${effect.name} (${effect.uuid}): ${ENTRIES_KEY} change ${problem}`;

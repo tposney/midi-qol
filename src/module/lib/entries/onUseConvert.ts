@@ -46,3 +46,29 @@ export async function convertOnUse(item: Item.Implementation): Promise<{ convert
   await item.update(update);
   return { converted: entries.length, problems };
 }
+
+export interface FromOnUse {
+  rules: OnUseRule[];
+  /** The lines that can't be said as rules, and why */
+  problems: string[];
+  /** An effect change that gives the rules: to the effect's creature, or an enchantment's item */
+  change: { key: string, type: "add", value: OnUseRule[] };
+}
+
+/**
+ * On-use macro text as the rules that say the same (MidiQOL.entries.fromOnUse), for a module moving off
+ * `flags.midi-qol.onUseMacroName`. `text`: a table ("[pass]macro,[pass]macro") or an effect change's value
+ * ("macro, pass"). `home`: "item" (the default for a table): rules about uses of the item they are stored on;
+ * "actor" (the default for a change's value): about the creature that has them, its uses and what is done to it.
+ * `id`: the rules' ids (`<id>`, `<id>.1`...), to keep them apart from another effect's on the same creature.
+ */
+export function rulesFromOnUse(text: string, options: { home?: "item" | "actor", id?: string } = {}): FromOnUse {
+  const table = /^\s*\[/.test(text);
+  const lines = table ? onUseLines(text) : (() => {
+    const [name = "", pass = ""] = text.split(",").map(part => part.trim());
+    return [{ option: pass, macroName: name }];
+  })();
+  const { rules, problems } = onUseRules(lines, PASSES, options.home ?? (table ? "item" : "actor"));
+  if (options.id) rules.forEach((rule, index) => { rule.id = index ? `${options.id}.${index}` : options.id!; });
+  return { rules, problems, change: { key: `flags.${MODULE_ID}.entries`, type: "add", value: rules } };
+}
