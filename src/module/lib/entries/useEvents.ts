@@ -438,6 +438,18 @@ async function bonusAction(run: ActionRun) {
     if (changed.some((roll, index) => roll !== damageRolls[index])) await workflow.setDamageRolls(changed);
     return;
   }
+  // On a target's save once judged (a reroll by a creature nearby): the save the event carries, taken up where it was judged
+  if (rolls?.includes("save" as RollKind) && (run.eventId === "saveFailed" || run.eventId === "saveSucceeded")) {
+    const target = run.context.target;
+    const judged = (run.context.event as { roll?: unknown } | undefined)?.roll;
+    if (!target?.uuid || !(judged instanceof Roll)) return;
+    const byTarget = saveRollChanges.get(workflow) ?? new Map<string, Roll>();
+    const current = byTarget.get(target.uuid) ?? judged;
+    const changed = await applyBonusEffect(current, effect, run.conditionData, labelOf(run));
+    if (changed !== current) byTarget.set(target.uuid, changed);
+    saveRollChanges.set(workflow, byTarget);
+    return;
+  }
   if (rolls && !rolls.includes("attack")) return;
   if (!workflow.attackRoll) {
     console.warn(`midi-qol | entry ${run.found.entry.id}: no attack roll at ${run.eventId} for its bonus`);
@@ -540,6 +552,16 @@ export function takeACChange(workflow: Workflow, target: TokenDocument.Implement
   const change = target.uuid ? byTarget?.get(target.uuid) ?? 0 : 0;
   if (target.uuid) byTarget?.delete(target.uuid);
   return change;
+}
+
+const saveRollChanges = new WeakMap<Workflow, Map<string, Roll>>();
+
+/** The target's save as entries at saveFailed / saveSucceeded changed it (a reroll), taken once */
+export function takeSaveRoll(workflow: Workflow, target: TokenDocument.Implementation): Roll | undefined {
+  const byTarget = saveRollChanges.get(workflow);
+  const roll = target.uuid ? byTarget?.get(target.uuid) : undefined;
+  if (target.uuid) byTarget?.delete(target.uuid);
+  return roll;
 }
 
 /* midi's contributors over the use's contributions */

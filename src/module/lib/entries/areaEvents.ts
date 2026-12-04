@@ -3,6 +3,7 @@ import { fromActorUuid } from "../../utils.js";
 import { allItemEntries, collectEntries, registerActivityEntryReader, registerEvent, runEvent, type ActionRun, type EventContext } from "./engine.js";
 import { AREA_EVENTS, isAreaEvent, onArea, regionRulesAsEntries, type AreaTrigger, type RegionRule } from "./regionRuleEntries.js";
 import type { Entry, EntryAction, FoundEntry } from "./types.js";
+import { activityOf } from "./config.js";
 
 /*
  * An area's events: a creature enters the area an activity placed, leaves it, starts or ends its turn in it
@@ -38,19 +39,14 @@ export interface AreaBehaviour {
 /** The area an event is of, by the event's own data */
 const running = new WeakMap<object, { area: AreaBehaviour, turn?: string }>();
 
-type Named = { id?: string, identifier?: string, name?: string, uuid?: string, midiProperties?: { identifier?: string } };
+type Named = { id?: string, uuid?: string };
 
 function itemOf(activity: Activity): Item.Implementation | undefined {
   return (activity as { item?: Item.Implementation }).item;
 }
 
-/** One of the item's activities by what a rule calls it: its identifier, midi's identifier, its id or its name */
-function activityOf(item: Item.Implementation | undefined, ref: unknown, own?: Activity): Activity | undefined {
-  if (ref === "this") return own;
-  // @ts-expect-error no dnd5e-types
-  const activities = [...(item?.system.activities ?? [])] as (Activity & Named)[];
-  return activities.find(a => a.id === ref) ?? activities.find(a => !!ref && [a.identifier, a.midiProperties?.identifier, a.name].includes(ref as string));
-}
+/** One of the item's activities as an area's rule names it; "this": the activity that placed the area */
+const areaActivityOf = (item: Item.Implementation | undefined, ref: unknown, own?: Activity): Activity | undefined => ref === "this" ? own : activityOf(item, ref);
 
 /** One of the item's effects by its id or name */
 function effectOf(item: Item.Implementation | undefined, ref: unknown): ActiveEffect.Implementation | undefined {
@@ -132,7 +128,7 @@ export function areaUsedActivities(activity: Activity): Activity[] {
   const walk = (actions: readonly EntryAction[] | undefined) => {
     for (const action of actions ?? []) {
       if (action.type === "use") {
-        const target = activityOf(itemOf(activity), action.activity, activity);
+        const target = areaActivityOf(itemOf(activity), action.activity, activity);
         if (target) used.add(target);
       }
       walk(action.then);
@@ -170,7 +166,7 @@ export async function areaUseAction(run: ActionRun): Promise<boolean> {
   const state = areaOf(run);
   const token = run.context.target;
   if (!state || !token) return false;
-  const activity = activityOf(foundItem(run.found), run.action.activity, run.found.home === "activity" ? run.found.document as unknown as Activity : run.context.activity);
+  const activity = areaActivityOf(foundItem(run.found), run.action.activity, run.found.home === "activity" ? run.found.document as unknown as Activity : run.context.activity);
   const uuid = (activity as Named | undefined)?.uuid;
   if (!uuid) {
     console.warn(`midi-qol | entry ${run.found.entry.id}: no activity ${String(run.action.activity)}`);

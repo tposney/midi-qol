@@ -43,7 +43,9 @@ function givenMacroName(giver: ActiveEffect.Implementation, name: string): strin
     if (activity?.uuid) return `ActivityMacro.${activity.uuid}`;
   }
   const item = itemOfEffect(giver) as { uuid?: string } | undefined;
-  return item?.uuid ? `ItemMacro.${item.uuid}` : undefined;
+  if (item?.uuid) return `ItemMacro.${item.uuid}`;
+  // Its item is gone (a potion drunk): named by the effect's origin, the macro is the one in the item data kept for the effect
+  return giver.origin ? `ItemMacro.${giver.origin}|${giver.origin}` : undefined;
 }
 
 async function macroAction(run: ActionRun): Promise<ActionResult> {
@@ -56,7 +58,10 @@ async function macroAction(run: ActionRun): Promise<ActionResult> {
   const told = run.action as { pass?: unknown, tag?: unknown };
   const kept = run.eventId.startsWith("point:") && typeof told.tag === "string";
   // A kept on-use line is called for the item in use, as it was (a creature's line is on a feature of its own)
-  const item = (kept ? run.context.item : undefined) ?? entryItem(run.found) ?? run.context.item;
+  // The use's ammunition's line is called for the ammunition
+  const ruleItem = entryItem(run.found);
+  const ofAmmunition = !!ruleItem && ruleItem === run.context.workflow?.ammunition;
+  const item = (kept && !ofAmmunition ? run.context.item : undefined) ?? ruleItem ?? run.context.item;
   const own = (run.found.document as ActivityLike).item ? run.found.document as unknown as Activity : run.context.activity;
   // A use's on-use line: the macro's options are the pass's own data, as ever
   // The same for a line kept as a rule at the pass's point (it names its tag): the point's data

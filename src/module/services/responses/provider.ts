@@ -6,6 +6,7 @@ import type { ResponseContributor } from "./service.js";
 import { TroubleShooter } from "../../apps/TroubleShooter.js";
 import { eventDataFor } from "../../lib/entries/responseEvents.js";
 import { allItemEntries } from "../../lib/entries/engine.js";
+import { activityOf } from "../../lib/entries/config.js";
 import { reactsForOthers, withinReach } from "../../lib/reactionReach.js";
 import { keyResponders, registerResponderKeys } from "../../lib/entries/engine.js";
 import { REACTION_TRIGGERS } from "../../steps/reactionTriggers.js";
@@ -18,7 +19,7 @@ import { REACTION_TRIGGERS } from "../../steps/reactionTriggers.js";
  */
 /** The activities an item's entries name as their cost (`activity`), an overlay's entries included */
 function entryCostActivities(item: Item.Implementation): Set<string> {
-  return new Set(allItemEntries(item).map(f => f.entry.activity).filter((id): id is string => typeof id === "string"));
+  return new Set(allItemEntries(item).map(f => typeof f.entry.activity === "string" ? activityOf(item, f.entry.activity)?.id : undefined).filter((id): id is string => typeof id === "string"));
 }
 
 /** The triggers asked only by name, and the registry key an item naming one is under */

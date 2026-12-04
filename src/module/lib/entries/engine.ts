@@ -199,6 +199,9 @@ export function eventRecord(id: string): EventRecord {
  * An action: its handler, and optionally its data model (`model`, the entries form's fields; `initial`, a new action's
  * values), its words (a `sentence` function, or sentence templates in its lang file: `templates` their keys, `variants`
  * which of them says it; sentenceTemplates.ts) and its label. Its stored form is `{ type: key, ...its fields }`.
+ * @param key the action's type, as stored in a rule's actions
+ * @param handler runs the action; its result's `success` picks the action's `then` or `else`
+ * @param options `priority`: its order among the registered actions (higher first); `label`; `sentence`; `model`; `initial`; `variants`; `templates`
  */
 export function registerAction(key: string, handler: ActionHandler, options: { priority?: number, label?: string, sentence?: ActionSentence, model?: ActionModel, initial?: Record<string, unknown>, variants?: string, templates?: string } = {}): () => void {
   actions.set(key, handler, { priority: options.priority }, { label: options.label, sentence: options.sentence ?? actionSentences.get(key),
@@ -555,7 +558,11 @@ function addLoadedObjects() {
   for (const item of game.items ?? []) addObjectResponder(item);
 }
 
-/** The documents of entry homes that answer the event, read from them; `under`: a scene's (or any parent's) only (MidiQOL.entries.objectsAnswering) */
+/**
+ * The documents of entry homes that answer the event, read from them; `under`: a scene's (or any parent's) only (MidiQOL.entries.objectsAnswering)
+ * @param eventId the event's id
+ * @param under a scene or other parent: only the documents whose uuid is under its uuid
+ */
 export function objectsAnswering(eventId: string, under?: { uuid?: string | null }): foundry.abstract.Document.Any[] {
   if (pendingAll || pendingObjects || pendingActors.size) flushResponders();
   const set = responders.get(eventId);
@@ -677,7 +684,11 @@ function searchActorEntries(actor: Actor.Implementation): { items: FoundEntry[],
 /** A link as MidiQOL.entries.listening reports it: the document that answers, by uuid */
 export interface EntryLink { id: string, home: EntryHome, uuid: string, who: EntryWho, source: string }
 
-/** What of the creature's answers which event: its items in use and applied effects (MidiQOL.entries.listening) */
+/**
+ * What of the creature's answers which event: its items in use and applied effects (MidiQOL.entries.listening)
+ * @param actor the creature
+ * @param eventId only this event; every event when not given
+ */
 export function actorListening(actor: Actor.Implementation, eventId?: string): Record<string, EntryLink[]> {
   const { items, effects } = searchActorEntries(actor);
   const result: Record<string, EntryLink[]> = {};
@@ -690,7 +701,10 @@ export function actorListening(actor: Actor.Implementation, eventId?: string): R
   return result;
 }
 
-/** The registry itself: per event, the uuids of the items and effects that may answer it, anywhere in the world (MidiQOL.entries.responders) */
+/**
+ * The registry itself: per event, the uuids of the items and effects that may answer it, anywhere in the world (MidiQOL.entries.responders)
+ * @param eventId only this event; every event when not given
+ */
 export function eventResponders(eventId?: string): Record<string, string[]> {
   if (pendingAll || pendingActors.size) flushResponders();
   const result: Record<string, string[]> = {};
@@ -701,6 +715,7 @@ export function eventResponders(eventId?: string): Record<string, string[]> {
 /**
  * The registry against a search of the creature (tests): each event either would find, with what differs. Empty when
  * the registry answers as a search does.
+ * @param actor the creature searched
  */
 export function auditResponders(actor: Actor.Implementation): string[] {
   const searched = searchActorEntries(actor);
@@ -739,6 +754,9 @@ function collectByWho(context: EventContext, eventId: string): FoundEntry[] {
   const list: FoundEntry[] = [];
   const own = context.activity?.item ?? context.item;
   if (own) list.push(...itemEntries(own, actor).filter(f => f.who.is === "this" && !itemEntryIsOwners(f, eventId) && (f.home !== "activity" || f.document === context.activity)));
+  // The use's ammunition: its rules about its own use are about the use it is spent in
+  const ammunition = context.workflow?.ammunition;
+  if (ammunition instanceof Item && ammunition !== own) list.push(...itemEntries(ammunition, actor).filter(f => f.who.is === "this" && f.home !== "activity" && !itemEntryIsOwners(f, eventId)));
   const links = linksFor(actor, eventId);
   // The creature's own first, then its items' in their order, then its effects'
   list.push(...actorOwnEntries(actor).filter(f => f.who.is === "owner"));
@@ -799,7 +817,11 @@ function nearEntries(context: EventContext, eventId: string): FoundEntry[] {
   return list;
 }
 
-/** The entries a event would run for this context, before conditions and limits (MidiQOL.entries.collect) */
+/**
+ * The entries a event would run for this context, before conditions and limits (MidiQOL.entries.collect)
+ * @param eventId the event's id
+ * @param context who and what the event is about: its `actor`, and its use, target and filters (`only`, `mine`, `quiet`) if any
+ */
 export function collectEntries(eventId: string, context: EventContext): FoundEntry[] {
   const definition = events.get(eventId)?.value;
   const list = (definition?.collect ?? collectByWho)(context, eventId);
@@ -895,7 +917,11 @@ async function updateDocument(document: Actor.Implementation | ActiveEffect.Impl
   return unTimedExecuteAsGM("updateEffects", { actorUuid: parent?.uuid, updates: [{ _id: document.id, ...updates }] });
 }
 
-/** An effect's state for an entry: its counts (saves, fails, stages) and uses */
+/**
+ * An effect's state for an entry: its counts (saves, fails, stages) and uses
+ * @param effect the effect holding the rule
+ * @param entryId the rule's id
+ */
 export function entryState(effect: ActiveEffect.Implementation, entryId: string): Record<string, number> {
   const state = effect.getFlag(MODULE_ID, "entryState") as Record<string, Record<string, number>> | undefined;
   return { ...(state?.[entryId] ?? {}) };
@@ -1243,7 +1269,11 @@ async function runAction(stored: EntryAction, run: Omit<ActionRun, "action">, ra
   if (success === false && action.else) await runActions(action.else, run, ran);
 }
 
-/** Run a event's entries for this context (MidiQOL.entries.run): what ran, in order */
+/**
+ * Run a event's entries for this context (MidiQOL.entries.run): what ran, in order
+ * @param eventId the event's id
+ * @param context who and what the event is about: its `actor`, and its use, target and event data if any; `offers` limits which offers run
+ */
 export async function runEvent(eventId: string, context: EventContext): Promise<EntryRunResult[]> {
   trace("rules", eventId);
   type Candidate = { found: FoundEntry, conditionData: Record<string, unknown>, entry: Entry, ask: boolean, kept?: { value: unknown }, prepaid?: boolean };
@@ -1520,7 +1550,10 @@ export const entriesApi = {
   registerTriggers,
   /** The triggers offered for a type */
   triggersFor,
-  /** A registered home's document's rules in words, one line each (an object's config) */
+  /**
+   * A registered home's document's rules in words, one line each (an object's config)
+   * @param document the document whose rules are put in words
+   */
   inWords: (document: foundry.abstract.Document.Any) => documentRulesInWords(document),
   /** A module's terms in one call: its events' and actions' words, its recipes, and its facts, triggers and verbs */
   registerVocabulary, vocabularies: loadedVocabularies,
@@ -1536,9 +1569,15 @@ export const entriesApi = {
   objectsAnswering,
   collect: collectEntries, run: runEvent, state: entryState, toggles: listToggles, setToggle, editToggles,
   events: () => events.entries().map(entry => entry.id),
-  /** Every entry an item has, an overlay's included (`source`) */
+  /**
+   * Every entry an item has, an overlay's included (`source`)
+   * @param item the item whose rules are listed
+   */
   of: (item: Item.Implementation) => itemEntryViews(item),
-  /** The events an item's entries are on */
+  /**
+   * The events an item's entries are on
+   * @param item the item whose rules are read
+   */
   eventsOf: (item: Item.Implementation) => [...new Set(itemEntryViews(item).flatMap(view => view.on))],
   actions: () => actions.entries().map(entry => entry.id),
   /** midi's field classes for an action's model (registerAction's `model`): formulas, lists, combos, conditions... */

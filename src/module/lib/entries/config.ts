@@ -3,6 +3,7 @@ import { optionList, type FieldOption } from "./editorServices.js";
 import { itemOfEffect, ruleFor } from "./rules.js";
 import { creatureKeys } from "../creatureKeys.js";
 import type { FoundEntry } from "./types.js";
+import type { Activity } from "../../../globals.js";
 import { entryGiver } from "./givenEntries.js";
 
 /*
@@ -65,6 +66,16 @@ export function configOptions(field: ConfigField): FieldOption[] {
   if (Array.isArray(options)) return [...options];
   const named = options as { list: string, extra?: readonly FieldOption[] };
   return [...(named.extra ?? []), ...optionList(named.list)];
+}
+
+type NamedActivity = Activity & { name?: string, midiProperties?: { identifier?: string } };
+
+/** An item's activity by what a rule calls it: its id, else its identifier (midi's, when set) or its name */
+export function activityOf(item: Item.Implementation | undefined, ref: unknown): Activity | undefined {
+  if (typeof ref !== "string" || !ref) return undefined;
+  // @ts-expect-error no dnd5e-types
+  const activities = item?.system.activities;
+  return (activities?.get(ref) ?? activities?.find((a: NamedActivity) => [a.identifier, a.midiProperties?.identifier, a.name].includes(ref))) as Activity | undefined;
 }
 
 /** The item an entry belongs to: its own, its activity's, or the item an effect came from */

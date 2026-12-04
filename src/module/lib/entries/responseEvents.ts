@@ -5,7 +5,7 @@ import { Workflow } from "../../Workflow.js";
 import type { ResponseAnswer, ResponseCandidate, ResponseQuery } from "../../services/responses/service.js";
 import { collectEntries, offerableEntries, runEvent, takeEntry } from "./engine.js";
 import { entryLabel, offerOption } from "./offers.js";
-import { takeACChange, targetContext } from "./useEvents.js";
+import { takeACChange, takeSaveRoll, targetContext } from "./useEvents.js";
 
 /*
  * The target events raised where midi asks for reactions, so one prompt has everything that happens to the creature
@@ -65,6 +65,9 @@ export async function targetEvent(workflow: Workflow, target: TokenDocument.Impl
   // Its plain asks if no prompt showed them; near holders' asks and reactions either way (asked of the holder). Not when
   // the answer's bonuses turned a failed save into a success: the event no longer holds
   if (has && !answer?.saveSucceeded) await runEvent(eventId, { ...context, offers: record.presented ? "near" : "asks" });
+  // A save an entry rerolled is the answer's save
+  const saveRoll = takeSaveRoll(workflow, target);
+  if (saveRoll) answer = { ...answer, name: answer?.name ?? target.name ?? "", saveRoll: JSON.stringify(saveRoll) };
   const askedAC = takeACChange(workflow, target);
   const change = automaticAC + askedAC;
   if (change && answer?.ac === undefined) {

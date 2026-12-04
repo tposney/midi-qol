@@ -3,6 +3,7 @@ import { register } from "../../api/services.js";
 import type { BonusCandidate, BonusCost, BonusEffect, BonusPhase, BonusRollKind, RollBonusQuery } from "../../services/rollBonuses/service.js";
 import { collectEntries, conditionDataFor, entryHolds, holds, limitAllows, spendEntryLimit, type EventContext } from "./engine.js";
 import type { FoundEntry } from "./types.js";
+import { activityOf } from "./config.js";
 import { askOffers, offerOption, toggleOn } from "./offers.js";
 import { hasUsedReaction } from "../../utils.js";
 
@@ -27,8 +28,7 @@ function entryActivity(f: FoundEntry): Activityish | undefined {
   const document = f.document as { item?: Item.Implementation, system?: { activities?: { get(id: string): unknown } }, parent?: unknown };
   const item = document instanceof Item ? document : (document.item ?? (document.parent instanceof Item ? document.parent : undefined));
   if (!f.entry.activity) return "item" in document && document.item ? document as Activityish : undefined;
-  // @ts-expect-error no dnd5e-types
-  return item?.system.activities?.get(f.entry.activity) as Activityish | undefined;
+  return activityOf(item as Item.Implementation | undefined, f.entry.activity) as Activityish | undefined;
 }
 
 /** What taking the entry costs: its activity's uses, else its item's (an entry on an item without an activity: the item's) */

@@ -6,6 +6,7 @@ import type { FoundEntry } from "./types.js";
 import { promptControlHTML, readPromptControls, wirePromptControls, type PromptControlData } from "../../services/promptControls/service.js";
 import { actorToggleEntries } from "./engine.js";
 import { ruleFor } from "./rules.js";
+import { activityOf } from "./config.js";
 import { rememberedChoices } from "../rememberedChoices.js";
 import { STANDING_CHOICES, storedStandings, type StandingChoice } from "../../services/rollBonuses/standing.js";
 
@@ -70,13 +71,12 @@ export function offerName(f: FoundEntry): string {
 
 type Usable = { id?: string, uuid?: string, name?: string, img?: string, item?: Item.Implementation, uses?: { max?: number | string | null, value?: number, spent?: number }, update?(data: object): Promise<unknown> };
 
-/** The activity an entry names (`activity`, on the entry's item; an activity home is its own) */
+/** The activity an entry names (`activity`: by id, identifier or name, on the entry's item; an activity home is its own) */
 export function entryActivity(f: FoundEntry): Usable | undefined {
   const document = docOf(f);
   const item = document instanceof Item ? document : document.item ?? (document.parent instanceof Item ? document.parent : undefined);
   if (!f.entry.activity) return document.item ? document as Usable : undefined;
-  // @ts-expect-error no dnd5e-types
-  return item?.system.activities?.get(f.entry.activity) as Usable | undefined;
+  return activityOf(item as Item.Implementation | undefined, f.entry.activity) as Usable | undefined;
 }
 
 /** The entry's activity's own consumption (dnd5e's targets: Font of Magic's uses for a Metamagic option), if it has any */
@@ -292,7 +292,10 @@ async function answerOffer(data: { title: string, options: OfferOption[], detail
   return chosen && typeof chosen === "object" ? chosen : none;
 }
 
-/** The actor's toggles: key, label, on (MidiQOL.entries.toggles) */
+/**
+ * The actor's toggles: key, label, on (MidiQOL.entries.toggles)
+ * @param actor the actor whose items in use and applied effects offer the toggles
+ */
 export function listToggles(actor: Actor.Implementation): { key: string, label: string, on: boolean }[] {
   const stored = togglesOf(actor);
   const seen = new Map<string, { key: string, label: string, on: boolean }>();
@@ -303,7 +306,10 @@ export function listToggles(actor: Actor.Implementation): { key: string, label: 
   return [...seen.values()];
 }
 
-/** The sheet's Toggles and choices control: each toggle entry a checkbox; each standing choice a select; each remembered choice kept or forgotten; saved on the actor */
+/**
+ * The sheet's Toggles and choices control: each toggle entry a checkbox; each standing choice a select; each remembered choice kept or forgotten; saved on the actor
+ * @param actor the actor whose toggles and choices are edited
+ */
 export async function editToggles(actor: Actor.Implementation): Promise<void> {
   const found = actorToggleEntries(actor);
   const stored = togglesOf(actor);

@@ -95,6 +95,7 @@ export function getDamageType(flavorString: string = ''): string | undefined {
 
 /**
 *  Modifies the provided damageItem! For use during the isDamaged macro passes.
+* @param options `damageItem`: the target's damage entry; `value`: the amount added to it (0 adds nothing); `multiplier`: recorded as the added damage's active multiplier; `type`: its damage type; `reason`: text added to the entry's details
 */
 export function modifyDamageBy({
   damageItem,
@@ -125,6 +126,11 @@ export function modifyDamageBy({
   return damageModification;
 }
 
+/**
+ * Damage details from damage rolls, as dnd5e aggregates them by type and properties. A roll without a type takes the
+ * activity's first damage type, else `defaultType`; damage values below 0 count as 0 (healing keeps its sign).
+ * @param options `roll`: the damage roll or rolls; `activity`: supplies the default type; `defaultType`: the type when the activity has none
+ */
 export function createDamageDetail({
   roll,
   activity,
@@ -156,19 +162,31 @@ export function createDamageDetail({
   return detail;
 }
 
-/** Legacy (workflow.token, MidiQOL.getTokenForActor): the actor's canvas Token, or midi's stand-in when none is drawn. */
+/**
+ * Legacy (workflow.token, MidiQOL.getTokenForActor): the actor's canvas Token, or midi's stand-in when none is drawn.
+ * @param actor the actor whose token is wanted
+ */
 export function getOrCreateTokenForActor(actor?: Actor.Implementation | null): Token.Implementation | undefined {
   return tokenOf(tokenFor(actor, { create: true }));
 }
 
-
+/**
+ * The actor's canvas Token (or midi's stand-in when none is drawn) as a one-member set; an empty set when there is neither.
+ * @param actor the actor whose token is wanted
+ */
 export function getOrCreateTokenForActorAsSet(actor: Actor.Implementation): Set<Token.Implementation> {
   const selfTarget = tokenOf(tokenFor(actor, { create: true }));
   if (selfTarget) return new Set([selfTarget]);
   return new Set();
 }
 
-/** The actor's damage multiplier for a damage type; 1 (healing -1) when damage immunities are not checked. */
+/**
+ * The actor's damage multiplier for a damage type; 1 (healing -1) when damage immunities are not checked.
+ * @param actor the creature taking the damage, whose immunities, resistances and vulnerabilities are read
+ * @param dmgTypeString a damage or healing type, by key or label
+ * @param item the item doing the damage: its type and properties decide magical, silvered, adamantine and bypasses
+ * @param damageProperties the damage's own properties: `mgc`, `sil` and `ada` count as the item's do
+ */
 export let getTraitMult = (actor: Actor.Implementation, dmgTypeString: string, item: Item.Implementation, damageProperties: string[] = []): number => {
   dmgTypeString = getDamageType(dmgTypeString) ?? "";
   let totalMult = 1;
@@ -271,6 +289,17 @@ export let getTraitMult = (actor: Actor.Implementation, dmgTypeString: string, i
   }
   return totalMult;
 }
+/**
+ * Calculate the same damage against each target (dnd5e's calculation with midi's save, immunity and damage rules) and
+ * create one damage card for them all, applied as the Auto Apply Damage setting says.
+ * @param damageDetail the damage, one entry per type (see `createDamageDetail`)
+ * @param totalDamage the damage's total, recorded on each target's entry
+ * @param theTargets the tokens taking the damage
+ * @param item the item doing the damage: its properties and save multiplier apply, and a use of it in progress supplies the workflow
+ * @param saves targets that saved
+ * @param options `superSavers`, `semiSuperSavers`: targets with those save rules; `workflow`: the use the damage belongs to; `updateOptions`: passed to the damage application; `forceApply`: apply whatever the setting
+ * @returns the ids of the damage cards created
+ */
 export async function applyTokenDamage(
   damageDetail: DamageDescription[],
   totalDamage: number,
@@ -517,7 +546,10 @@ export function withDeprecatedDamageFields<T extends DamageListEntry>(entry: T):
  * (which these compute) are absent.
  */
 
-/** A damage entry's lists by midi's category, as `damageDetails` held them before 14.7.0 */
+/**
+ * A damage entry's lists by midi's category, as `damageDetails` held them before 14.7.0
+ * @param entry a damage entry, or a plain copy with its `calculatedDamages`, `damages` and `options`
+ */
 export function damageDetailsByCategory(entry: Pick<DamageListEntry, "calculatedDamages" | "damages" | "options">): DamageDetailsByCategory {
   const details: DamageDetailsByCategory = {
     calcDamageOptions: { combinedDamage: entry.options },
@@ -536,6 +568,7 @@ export function damageDetailsByCategory(entry: Pick<DamageListEntry, "calculated
 /**
  * Damage plus healing (healing counts as negative) from an entry or its `calculatedDamages`, rounded towards zero and
  * not limited to the hit points the creature had: `healingAdjustedTotalDamage` before 14.7.0.
+ * @param entry a damage entry, or a list of calculated damages
  */
 export function healingAdjustedTotalDamage(entry: Pick<DamageListEntry, "calculatedDamages"> | DamageDescription[]): number {
   const { amount, healing } = calculateDamageAmounts(Array.isArray(entry) ? entry : entry.calculatedDamages);
@@ -543,7 +576,10 @@ export function healingAdjustedTotalDamage(entry: Pick<DamageListEntry, "calcula
   return change > 0 ? Math.floor(change) : Math.ceil(change);
 }
 
-/** A use's rolls summed with healing as negative and temporary hit points left out: `workflow.healingAdjustedDamageTotal` and its bonus / other forms */
+/**
+ * A use's rolls summed with healing as negative and temporary hit points left out: `workflow.healingAdjustedDamageTotal` and its bonus / other forms
+ * @param rolls the use's damage, bonus damage or other damage rolls
+ */
 export function healingAdjustedRollTotal(rolls: Roll[] | undefined): number {
   return sumRolls(rolls, "negativeIgnoreTemp");
 }
@@ -1366,6 +1402,10 @@ export function replaceAtFields<T>(value: T, context: Record<string, string>, op
 /**
  * Run an effect's over-time entries now (MidiQOL.doOverTimeEffect): its turn start's (`startTurn`) or turn end's, or,
  * with `isActionSave`, the answer to a roll from an action save's card (`saveToUse`, `rollFlags`). Runs on the GM.
+ * @param actor the actor with the effect
+ * @param effect the only effect whose over-time entries run
+ * @param startTurn true runs the turn start's entries, false the turn end's
+ * @param options `isActionSave`: answer an action save; `saveToUse`: the roll made; `rollFlags`: that roll's flags
  */
 export async function doOverTimeEffect(actor: Actor.Implementation, effect: ActiveEffect.Implementation, startTurn: boolean = true, options: any = { saveToUse: undefined, rollFlags: undefined, isActionSave: false }) {
   if (game.user?.isGM)
@@ -1983,6 +2023,7 @@ const warnedOvertimeSpecs = new Set<string>();
  * Split an OverTime spec into its raw fields. A field is `key=` at the start or straight after a "," or "#"; its value
  * runs to the next such field, so commas and "#" inside formulas, conditions and text stay in the value. A value that
  * starts with a quote runs to the matching quote.
+ * @param spec an OverTime change's value, e.g. `turn=end, saveAbility=con, saveDC=15`
  */
 export function splitOvertimeSpec(spec: string): Record<string, string> {
   const fields: Record<string, string> = {};
@@ -2219,6 +2260,16 @@ export async function processTurnOverTime(combat: Combat.Implementation, combata
   // The bearer's OverTime and ActivityOverTime entries
   await runEvent(startTurn ? "turnStart" : "turnEnd", { actor, combat });
 }
+/**
+ * Use an activity and wait for midi's workflow to finish (abort, clean-up, or a 90 s timeout). Runs on the client of
+ * `midiOptions.asUser` when that is another user, else here; the targets are `midiOptions.targetsToUse` and `targetUuids`,
+ * else the user's (or the actor's token for a self-targeted activity).
+ * @param activityRef the activity, or its uuid
+ * @param usage dnd5e's use configuration, with midi's `midiOptions`
+ * @param dialog dnd5e's dialog configuration
+ * @param message dnd5e's message configuration
+ * @returns the finished workflow; undefined when the use was not made, failed, timed out or ran no midi workflow
+ */
 export async function completeActivityUse(activityRef: Activity | string | undefined,
   usage: ActivityUseConfiguration = {},
   dialog: RollDialogConfig = {},
@@ -2328,6 +2379,7 @@ const WORKFLOW_TOKEN_SETS = {
 /**
  * Workflow macro data that crossed a socket carries its token sets as uuid arrays; give it back the workflow's
  * token sets (targets, hitTargets, failedSaves, ...). Other values pass through.
+ * @param data what the socket returned; a plain object is changed in place
  */
 export function restoreWorkflowTokenSets<T>(data: T): T {
   if (foundry.utils.getType(data) !== "Object") return data;
@@ -2370,6 +2422,8 @@ export type MidiOptions = {
   isDummy?: boolean;
   isFumble?: boolean;
   isMagicSave?: boolean;
+  /** Taken from a reaction prompt: the creature's reaction */
+  isReaction?: boolean;
   isTriggered?: boolean;
   item?: Item.Implementation;
   itemCardUuid?: string;
@@ -2433,6 +2487,15 @@ function useAsUser(midiOptions: MidiOptions): User.Implementation | null | undef
   return asUser ?? game.user;
 }
 
+/**
+ * Use an item as `completeActivityUse` does, choosing its activity: `midiOptions.activityId` or `activityIdentifier`,
+ * else the only usable one, else the user picks. An item with no usable activity just shows its card.
+ * @param itemRef the item, or its uuid
+ * @param config dnd5e's use configuration with `midiOptions`; `chooseActivity`: passed to the activity choice dialog
+ * @param dialog dnd5e's dialog configuration
+ * @param message dnd5e's message configuration
+ * @returns the finished workflow, the item card when it has no usable activity, or undefined
+ */
 export async function completeItemUse(itemRef: Item.Implementation | string, config: ActivityUseConfiguration & { legacy?: boolean, chooseActivity?: boolean } = {}, dialog: RollDialogConfig = {}, message: RollMessageConfig = {}) {
   const item = (typeof itemRef === "string") ? (await fromUuid(itemRef) as Item.Implementation | undefined) : itemRef;
   const { legacy, chooseActivity, ...activityConfig } = config;
@@ -2497,7 +2560,10 @@ export function untargetAllTokens(combat: Combat.Implementation) {
   }
 }
 
-/** The actor's vitality item (a feature whose uses are the vitality pool), if any */
+/**
+ * The actor's vitality item (a feature whose uses are the vitality pool), if any
+ * @param actor the actor whose items are searched; none gives undefined
+ */
 export function getVitalityItem(actor: Actor.Implementation | null | undefined): Item.Implementation | undefined {
   if (!actor) return undefined;
   const itemName = vitalityItemName();
@@ -2505,7 +2571,10 @@ export function getVitalityItem(actor: Actor.Implementation | null | undefined):
   return actor.items.getName(itemName) ?? undefined;
 }
 
-/** The actor's current vitality; undefined without a vitality item */
+/**
+ * The actor's current vitality; undefined without a vitality item
+ * @param actor the actor whose vitality is read; none gives undefined
+ */
 export function getVitalityValue(actor: Actor.Implementation | null | undefined): number | undefined {
   if (!actor) return undefined;
 
@@ -2518,7 +2587,10 @@ export function getVitalityValue(actor: Actor.Implementation | null | undefined)
   return undefined;
 }
 
-/** The actor's maximum vitality; undefined without a vitality item */
+/**
+ * The actor's maximum vitality; undefined without a vitality item
+ * @param actor the actor whose vitality is read; none gives undefined
+ */
 export function getVitalityMax(actor: Actor.Implementation | null | undefined): number | undefined {
   if (!actor) return undefined;
 
@@ -2531,7 +2603,10 @@ export function getVitalityMax(actor: Actor.Implementation | null | undefined): 
   return undefined;
 }
 
-/** Whether the actor has a vitality item */
+/**
+ * Whether the actor has a vitality item
+ * @param actor the actor to check; none gives false
+ */
 export function hasVitalitySystem(actor: Actor.Implementation | null | undefined): boolean {
   if (!actor) return false;
   return !!getVitalityItem(actor);
@@ -2545,6 +2620,13 @@ export function checkDefeated(actorRef: Actor.Implementation | TokenOrDocument |
     || hasCondition(actor, configSettings.midiDeadCondition);
 }
 
+/**
+ * Why the actor can't act: "dead" at 0 hit points (or vitality), else its unconscious, dead or incapacitating condition;
+ * false when none applies or the actor is immune to incapacitated.
+ * @param actorRef the actor, its token, or a uuid
+ * @param logResult log the reason found to the console
+ * @param warning show the reason found as a notification
+ */
 export function checkIncapacitated(actorRef?: Actor.Implementation | TokenOrDocument | string | null, logResult: boolean = true, warning: boolean = false): string | false {
   const actor: Actor | null | undefined = getActor(actorRef);
   if (!actor) return false;
@@ -2598,6 +2680,13 @@ export function logIncapacitatedCheckResult(actorName: string, status: string, l
   if (warning) ui.notifications?.warn(displayString);
 }
 
+/**
+ * Whether two tokens are within a distance of each other, as `getDistance` measures it; false when walls block or they can't be measured.
+ * @param t1 the token measured from
+ * @param t2 the token measured to
+ * @param distance the greatest distance that passes, in scene units
+ * @param options `wallsBlock`: fail when walls block; `includeCover`: include cover calculations
+ */
 export function checkDistance(t1: any, t2: any, distance: number, options: { wallsBlock?: boolean, includeCover?: boolean } = { wallsBlock: false, includeCover: true }): boolean {
   const { wallsBlock = false, includeCover = true } = options;
   const dist = getDistance(t1, t2, { wallsBlock, includeCover });
@@ -2970,6 +3059,7 @@ function mountOf(token: any): any {
 /**
  * Whether range rules apply to an attack: a ranged attack, or a thrown melee weapon. Shared so the decision to check
  * and the meaning of a failure agree.
+ * @param activity the activity used: its action type and its item's thrown property are read
  */
 export function isRangeCheckable(activity: Activity): boolean {
   const actionType = activity?.actionType ?? "";
@@ -2983,6 +3073,7 @@ export function isRangeCheckable(activity: Activity): boolean {
  * The normal and long range of an activity, in its own units. An activity without its own range reports `range.value`
  * as the furthest usable distance (a weapon's long range), which would leave long-range disadvantage unreachable, so
  * the pair comes from the item. A spell has no long range, so its derived value agrees.
+ * @param activity the activity whose range is wanted; with an overridden range, its own is used
  */
 export function activityRanges(activity: Activity): { normal: number, long: number } {
   const own: any = activity?.range ?? {};
@@ -2995,7 +3086,13 @@ export function activityRanges(activity: Activity): { normal: number, long: numb
   return { normal, long };
 }
 
-/** Whether an activity's targets are in range: asks the range service's provider (midi's: midiActivityRange) */
+/**
+ * Whether an activity's targets are in range: asks the range service's provider (midi's: midiActivityRange)
+ * @param activityIn the activity being used
+ * @param tokenRef the token using it, or its uuid
+ * @param targetsRef the targets to check, as tokens or uuids
+ * @param showWarning passed to the provider; midi's notifies the user of a failure unless false
+ */
 export function checkActivityRange(activityIn: Activity, tokenRef: TokenOrDocument | string | undefined, targetsRef: Set<TokenOrDocument | string> | undefined, showWarning: boolean = true): RangeCheckResult {
   return checkRange(activityIn, tokenRef, targetsRef, showWarning);
 }
@@ -3017,7 +3114,12 @@ export function initCoverConstants() {
 /** A position to evaluate cover from, in scene pixels, as `TokenDocument#x`/`y` are. */
 export type CoverPosition = { x: number, y: number, elevation?: number };
 
-/** The targets an activity that needs targets it can see is used against that its token can't see */
+/**
+ * The targets an activity that needs targets it can see is used against that its token can't see
+ * @param activity the activity used; without its `targetMustBeSeen` property no target is reported
+ * @param token the token using it; none reports no targets
+ * @param targets the use's targets; the using token is never reported
+ */
 export function unseenTargets(activity: Activity, token: TokenOrDocument | undefined, targets: Iterable<TokenOrDocument>): TokenOrDocument[] {
   if (!activity.midiProperties?.targetMustBeSeen || !token) return [];
   const tokenDocument = tokenFor(token);
@@ -3039,6 +3141,9 @@ export function checkTargetsSeen(activity: Activity, token: TokenOrDocument | un
 /**
  * The targets with total cover, which can't be targeted: with *Cover calculation* set, the Total Cover status, or a cover
  * module's total cover. None with *Ignore total cover*.
+ * @param activity the activity used: its `ignoreFullCover` property and its kind of use barrier are read
+ * @param token the token using it; none reports no targets
+ * @param targets the use's targets; the using token is never reported
  */
 export function totalCoverTargets(activity: Activity, token: TokenOrDocument | undefined, targets: Iterable<TokenOrDocument>): TokenOrDocument[] {
   if (!token) return [];
@@ -3079,7 +3184,12 @@ export function hasCoverTotal(actor: Actor | null | undefined, from?: TokenOrDoc
   return !(target && attacker && sharesInside(target, attacker));
 }
 
-/** A target's effective cover bonus: the higher of dnd5e's status cover and the cover module's */
+/**
+ * A target's effective cover bonus: the higher of dnd5e's status cover and the cover module's
+ * @param attacker the attacking token
+ * @param target the token whose cover is wanted
+ * @param activity the attacking activity, passed to the cover service; an Item is ignored
+ */
 export function getCoverBonus(attacker: TokenOrDocument, target: TokenOrDocument, activity?: Activity): number {
   try {
     return coverFor(attacker, target, { activity: activity instanceof Item ? undefined : activity }).bonus;
@@ -3095,6 +3205,8 @@ export function getCoverBonus(attacker: TokenOrDocument, target: TokenOrDocument
  * A view of a token as though it stood at `position`, to ask a cover backend about another square without moving it
  * (an update, visible, and wrong if anything throws). Geometry is overridden; everything else forwards to the real
  * token, as a backend may read any of it.
+ * @param token the real canvas token, left unchanged
+ * @param position the view's top-left corner in scene pixels; without an elevation the token's is kept
  */
 export function tokenAtPosition(token: Token.Implementation, position: CoverPosition): Token.Implementation {
   const gridX = canvas?.grid?.sizeX ?? 100;
@@ -3173,6 +3285,10 @@ export function autoCoverTier(attacker: TokenOrDocument | undefined, target: Tok
  * The raw cover bonus from the configured cover provider: no cover statuses, attack-specific reductions (Sharpshooter...)
  * or status reconciliation. `options.position` asks from a square the attacker is not on (scene pixels, top-left as
  * `TokenDocument#x`/`y`), answered by the same backend the attack will use.
+ * @param attackerIn the attacking token; may be absent when only `options.origin` is known
+ * @param targetIn the token whose cover is wanted; 0 when it can't be resolved
+ * @param activity the activity used, passed to the cover provider; an Item is deprecated and ignored
+ * @param options `position`: where the attacker is taken to stand; `origin`: a point to measure from instead of the attacker (a template's origin)
  */
 export function computeCoverBonus(attackerIn: TokenOrDocument | undefined, targetIn: TokenOrDocument, activity?: Activity,
   options: { position?: CoverPosition, origin?: CoverPosition } = {}): number {
@@ -3456,10 +3572,22 @@ export function getReactionSetting(player?: User.Implementation | null): string 
   return player.isGM ? configSettings.gmDoReactions : configSettings.doReactions;
 }
 
+/**
+ * The name the current user is shown for a token, as `getTokenPlayerNameForUser` gives it.
+ * @param token the token named
+ * @param checkGM a GM gets the token's own name
+ */
 export function getTokenPlayerName(token: TokenOrDocument, checkGM: boolean = false) {
   if (game.user) return getTokenPlayerNameForUser(game.user, token, checkGM);
   return getTokenName(token);
 }
+/**
+ * The name a user is shown for a token: hidden as the token names service hides it, else the token's name. With no
+ * token, the current user's name.
+ * @param user the user who sees the name
+ * @param token the token named
+ * @param checkGM a GM gets the token's own name
+ */
 export function getTokenPlayerNameForUser(user: User.Implementation, token: TokenOrDocument, checkGM: boolean = false) {
   if (!token) return game.user?.name;
   if (checkGM && user?.isGM) return getTokenName(token);
@@ -3511,6 +3639,13 @@ type FindNearbyOptions = {
   includeToken?: boolean,
   relative?: boolean
 }
+/**
+ * How many tokens `findNearby` finds.
+ * @param disposition as for `findNearby`: a disposition, its localized name, an array of either, or null for any
+ * @param token the token searched around, or its uuid
+ * @param distance in scene units
+ * @param options as for `findNearby`
+ */
 export function findNearbyCount(
   disposition: number | string | null | Array<string | number>,
   token: Token.Implementation | string,
@@ -3590,6 +3725,13 @@ export function findNearby(
   }
 }
 
+/**
+ * Whether `findNearby` finds any token. Dispositions are absolute, not relative, around a neutral token.
+ * @param disposition as for `findNearby`: a disposition, its localized name, or null for any
+ * @param tokenRef the token searched around, or its uuid; none gives false
+ * @param distance in scene units
+ * @param options as for `findNearby`
+ */
 export function checkNearby(
   disposition: number | null | string,
   tokenRef: TokenOrDocument | string | undefined,
@@ -3603,12 +3745,17 @@ export function checkNearby(
   }
 ): boolean {
   const token = tokenOf(tokenFor(tokenRef));
-  const tokenDisposition = token?.document.disposition;
-  if (tokenDisposition === 0) options.relative = false;
   if (!token) return false;
-  return findNearby(disposition, token, distance, options).length !== 0;
+  // The caller's options are left as given
+  return findNearby(disposition, token, distance, token.document.disposition === 0 ? { ...options, relative: false } : options).length !== 0;
 }
 
+/**
+ * 1 when the actor has a status, 0 when not or when it is immune to that condition. Some names also match their
+ * core special status ("dead" matches defeated, "flying" fly, "hiding" hidden).
+ * @param actorRef the actor, its token, or a uuid
+ * @param condition a status id
+ */
 export function hasCondition(
   actorRef: Actor.Implementation | TokenOrDocument | string | undefined | null,
   condition: string
@@ -3667,6 +3814,10 @@ export function hasCondition(
   return 0;
 }
 
+/**
+ * Remove invisibility from a token's actor: midi's Invisible effect and the invisible status.
+ * @param tokenRef the token, or its uuid
+ */
 export async function removeInvisibleCondition(tokenRef?: TokenOrDocument | string) {
   const token = tokenOf(tokenFor(tokenRef));
   if (!token) return;
@@ -3680,6 +3831,10 @@ export async function removeInvisibleCondition(tokenRef?: TokenOrDocument | stri
   if (debugEnabled > 0) log(`Invisibility removed for ${token.name}`)
 }
 
+/**
+ * Remove hiding from a token's actor: the hidden and hiding statuses, midi's Hidden effect, and Perceptive's stealth.
+ * @param tokenRef the token, or its uuid
+ */
 export async function removeHiddenCondition(tokenRef?: TokenOrDocument | string) {
   const token = tokenOf(tokenFor(tokenRef));
   if (!token) return;
@@ -3801,6 +3956,10 @@ export function userTargetsKeepingUndrawn(current?: Iterable<TokenOrDocument>): 
   return new Set<TokenOrDocument>([...(game.user?.targets ?? []), ...notDrawn]);
 }
 
+/**
+ * The actor an actor or token uuid names (a token's actor for a token); null for anything else.
+ * @param uuid an actor or token uuid
+ */
 export function fromActorUuid(uuid?: string): Actor.Implementation | null {
   let doc = fromUuidSync(uuid);
   if (doc instanceof Actor) return doc;
@@ -3808,6 +3967,11 @@ export function fromActorUuid(uuid?: string): Actor.Implementation | null {
   return null;
 }
 
+/**
+ * The actor a uuid belongs to: the actor itself, a token's actor, an owned item's owner, or the actor holding an
+ * effect (on it or on its item); null otherwise.
+ * @param uuid an actor, token, item or effect uuid
+ */
 export function actorFromUuid(uuid?: string): any {
   let doc = fromUuidSync(uuid);
   if (doc instanceof Actor) return doc;
@@ -4180,6 +4344,7 @@ export async function doReactions(targetRef: TokenOrDocument | string, triggerTo
     // Another creature's trigger: its reactions about others only, no AC bonuses of its own
     const aboutToken = options.about instanceof TokenDocument ? options.about : undefined;
     const aboutOther = aboutToken && aboutToken !== target.document ? aboutToken : undefined;
+    const sourceToken = triggerTokenUuid ? tokenFor(triggerTokenUuid) ?? undefined : undefined;
     let player = playerFor(tokenFor(target));
     const usedReaction = hasUsedReaction(target.actor);
     if (getReactionSetting(player) === "none") return noResult;
@@ -4193,7 +4358,7 @@ export async function doReactions(targetRef: TokenOrDocument | string, triggerTo
     try {
       // The reactions service's contributors, each candidate once, only those that could change the result
       reactionQuery = { workflow: options.workflow, target: target.document, actor: target.actor, triggerType, trigger: reactionTriggerLabelFor(triggerType), eventId: eventOfTrigger(triggerType), triggeringRoll, usedReaction, options,
-        ...(aboutOther ? { about: aboutOther } : {}) };
+        ...(aboutOther ? { about: aboutOther } : {}), ...(sourceToken ? { source: sourceToken } : {}) };
       const found = await collectResponses(reactionQuery);
       for (const { contributor, candidate } of found) {
         // An offer (not a whole activity) is shown in the same prompt and taken here
@@ -4535,10 +4700,18 @@ export async function promptReactions(
   }
 }
 
+/**
+ * The user who acts for a token's actor, as `playerForActor` chooses.
+ * @param target the token
+ */
 export function playerFor(target?: TokenOrDocument | null): User | null | undefined {
   return playerForActor(target?.actor);
 }
 
+/**
+ * The user who acts for an actor: a player whose character it is or who owns it, active ones first; else the active GM.
+ * @param actor the actor; none gives undefined
+ */
 export function playerForActor(actor?: Actor | null): User | undefined {
   if (!actor) return undefined;
   let user: User.Implementation | undefined;
@@ -4626,6 +4799,17 @@ async function confirmReactionScene(tokenUuid: string | undefined): Promise<bool
   }
 }
 
+/**
+ * Ask on this client which of an actor's reactions (and response offers) to take, and use a chosen activity here,
+ * targeting the trigger's token (or the actor's own for a self reaction).
+ * @param actor the reacting actor
+ * @param triggerTokenUuid the token whose action triggered the reaction
+ * @param reactionActivities the activities offered
+ * @param rollFlavor text shown in the dialog
+ * @param triggerType the reaction trigger, recorded on the reaction's use
+ * @param options `timeout`: seconds to answer (default the reaction timeout setting); `tokenUuid`: the reacting token; `reactionOffers`: response offers listed too; `workflow`: the triggering use; the rest go into the reaction's `midiOptions`
+ * @returns `{ name: "None" }` when nothing is taken; else the used activity's `name`, `uuid`, `itemName` and `itemUuid`, with `offerKey`/`offerKeys` for chosen offers
+ */
 export async function reactionDialog(
   actor: Actor.Implementation,
   triggerTokenUuid: string | undefined,
@@ -4782,7 +4966,7 @@ export async function reactionDialog(
       }
     });
   } catch (err) {
-    const message = `reaactionDialog error ${actor?.name} ${actor?.uuid} ${triggerTokenUuid}`;
+    const message = `reactionDialog error ${actor?.name} ${actor?.uuid} ${triggerTokenUuid}`;
     TroubleShooter.recordError(err, message);
     throw err;
   }
@@ -4960,7 +5144,11 @@ export class ReactionDialog extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 }
 
-/** The actor's concentration effect, for `itemRef` (an item, its uuid or its name) if given; undefined if none */
+/**
+ * The actor's concentration effect, for `itemRef` (an item, its uuid or its name) if given; undefined if none
+ * @param actor the concentrating actor; none gives undefined
+ * @param itemRef limits the answer to concentration on this item; a name is looked up among the items concentrated on
+ */
 export function getConcentrationEffect(actor?: Actor.Implementation | null, itemRef?: Item.Implementation | string): ActiveEffect.Implementation | undefined {
   let item: Item.Implementation | undefined;
   if (!actor) return;
@@ -5108,6 +5296,10 @@ export function isA(creature: unknown, ...types: unknown[]): boolean {
   return types.flat().some(type => typeof type === "string" && kinds.has(type.trim().toLocaleLowerCase()));
 }
 
+/**
+ * A creature's type in lower case (dnd5e's `details.type.value`), else its race or species name; "" for none.
+ * @param entity the actor, its token, or a uuid
+ */
 export function typeOrRace(entity: TokenOrDocument | Actor | string): string {
   const actor = getActor(entity);
   const systemData = actor?.system;
@@ -5126,6 +5318,10 @@ export function sizeRankOf(actor: Actor | null | undefined): number | undefined 
   return typeof size === "string" ? sizeNumeric(size) : undefined;
 }
 
+/**
+ * A size's dnd5e `numerical` rank (tiny 0 ... gargantuan 5); undefined when the size is unknown.
+ * @param size an actorSizes key ("lg") or its localized label ("Large"), any case
+ */
 export function sizeNumeric(size: string): number | undefined {
   const s = size?.toLowerCase();
   if (!s) return undefined;
@@ -5139,6 +5335,10 @@ export function sizeNumeric(size: string): number | undefined {
   return undefined;
 }
 
+/**
+ * A creature's race or species name in lower case, else its type (dnd5e's `details.type.value`); "" for none.
+ * @param entity the actor, its token, or a uuid
+ */
 export function raceOrType(entity: TokenOrDocument | Actor | string): string {
   const actor = getActor(entity);
   const systemData = actor?.system;
@@ -5363,6 +5563,12 @@ function addConditionCreatures(rollData: Record<string, unknown>, data: Paramete
   });
 }
 
+/**
+ * The data a condition is evaluated against (`evalCondition`): roll data of the activity, item or actor, plus the
+ * target, workflow, effect, combat and creature details; other modules add theirs on `midi-qol.conditionData`.
+ * Stored as the workflow's `conditionData` when one is given.
+ * @param data `workflow`: the use; `actor`, `item`, `activity`, `token`, `tokenUuid`: the user and what it uses (a workflow supplies them); `target`, `targetUuid`: the creature the condition is about; `effect`: the effect the condition is on; `self`: whose condition it is, when not the user's; `origin`: whose use applied `effect`; `extraData`: merged in; `options`: kept as `options`
+ */
 export function createConditionData(data: {
   workflow?: Workflow,
   target?: TokenOrDocument | Actor | string,
@@ -5563,6 +5769,14 @@ export async function evalAllConditionsAsync(
   return returnValue;
 }
 
+/**
+ * Evaluate a flag's value from each of the actor's applied effects that set it (or the actor's own value when none
+ * does), returning the last truthy result. The result and the effects giving it are recorded under `flags.midi.evaluated`.
+ * @param actorRef the actor, its token, or a uuid
+ * @param flag the full key, e.g. `flags.midi-qol.advantage.attack.all`
+ * @param conditionData the data the values are evaluated against (`createConditionData`)
+ * @param errorReturn the result when nothing is truthy, there is no actor, or a value fails to evaluate
+ */
 export function evalAllConditions(
   actorRef: TokenOrDocument | Actor | string,
   flag: string,
@@ -5669,6 +5883,13 @@ export async function checkMagicResistanceAndVulnerability(
   return { advantage, disadvantage, magicResistance, magicVulnerability };
 }
 
+/**
+ * Evaluate a condition expression against condition data, after replacing `@` references (missing ones read 0). A number
+ * or boolean is returned as it is.
+ * @param condition the expression
+ * @param conditionData the data it reads (`createConditionData`)
+ * @param options `errorReturn`: the result for an empty condition or an error; `async`: evaluate asynchronously and return a promise
+ */
 export function evalCondition(condition: string | number | boolean | undefined, conditionData: any, options: any = { errorReturn: false, async: false }): any | Promise<any> {
   if (typeof condition === "number" || typeof condition === "boolean") return condition;
   if (condition === undefined || condition === "" || typeof condition !== "string") return options?.errorReturn;
@@ -5765,18 +5986,28 @@ export function isInCombat(actor: Actor.Implementation) {
   return (combats?.length ?? 0) > 0;
 }
 
-/** Spend the action (a facade over the economy ledger's turn window) */
+/**
+ * Spend the action (a facade over the economy ledger's turn window)
+ * @param actor the actor whose action is spent
+ */
 export async function setActionUsed(actor: Actor.Implementation) {
   await spendBudget(actor, "action");
 }
 
-/** Spend a reaction (a facade over the economy ledger); `active` false closes the window */
+/**
+ * Spend a reaction (a facade over the economy ledger); `active` false closes the window
+ * @param actor the actor whose reaction is spent
+ * @param active false gives the reaction back instead of spending one
+ */
 export async function setReactionUsed(actor: Actor.Implementation, active: boolean = true) {
   if (!active) return resetBudget(actor, "reaction");
   await spendBudget(actor, "reaction");
 }
 
-/** Spend a bonus action (a facade over the economy ledger) */
+/**
+ * Spend a bonus action (a facade over the economy ledger)
+ * @param actor the actor whose bonus action is spent
+ */
 export async function setBonusActionUsed(actor: Actor.Implementation) {
   if (debugEnabled > 0) warn("setBonusActionUsed | starting");
   await spendBudget(actor, "bonus");
@@ -5786,6 +6017,8 @@ export async function setBonusActionUsed(actor: Actor.Implementation) {
  * The action back: `force` closes the turn window now (a rest, a macro); otherwise its own expiry ends it (turn start,
  * combat end), as the reaction and bonus action markers' do: deleting it here as well races core's expiry, which fails
  * the whole expiry batch. An older world's stored action flag is cleared either way.
+ * @param actor the actor whose action is given back
+ * @param force true resets the action budget now
  */
 export async function removeActionUsed(actor: Actor.Implementation, force = false) {
   if (force) await resetBudget(actor, "action");
@@ -5794,6 +6027,12 @@ export async function removeActionUsed(actor: Actor.Implementation, force = fals
   else return await unTimedExecuteAsGM("_gmSetFlag", { base: MODULE_ID, key: "actions.action", value: false, actorUuid: actor.uuid })
 }
 
+/**
+ * The reaction back: `force` resets it now; otherwise the reaction marker's own expiry ends it and only an older
+ * world's stored reaction flag is cleared.
+ * @param actor the actor whose reaction is given back
+ * @param force true resets the reaction budget now
+ */
 export async function removeReactionUsed(actor: Actor.Implementation, force = false) {
   if (debugEnabled > 0) warn("removeReactionUsed | starting", actor);
   if (force) await resetBudget(actor, "reaction"); // otherwise its window ends by its own expiry
@@ -5801,10 +6040,18 @@ export async function removeReactionUsed(actor: Actor.Implementation, force = fa
   if (actor.flags?.[MODULE_ID]?.actions?.reaction) await actor.update({ flags: { [MODULE_ID]: { actions: { reactionsUsed: 0, reactionCombatRound: new foundry.data.operators.ForcedDeletion() } } } });
 }
 
+/**
+ * Whether the actor has no action left (the economy ledger's action budget is spent).
+ * @param actor the actor checked
+ */
 export function hasUsedAction(actor: Actor.Implementation) {
   return budget(actor, "action").exhausted;
 }
 
+/**
+ * Whether the actor has no reaction left (the economy ledger's reaction budget is spent).
+ * @param actor the actor checked
+ */
 export function hasUsedReaction(actor: Actor.Implementation) {
   return budget(actor, "reaction").exhausted;
 }
@@ -5851,9 +6098,19 @@ export function setupOptionalBonusResets() {
   onTurnEvent("roundStart", "midi-qol.optionalBonusCounts", ({ combat }) => resetOptionalBonusCounts(combat, "roundStart", undefined));
 }
 
+/**
+ * Whether the actor has no bonus action left (the economy ledger's bonus action budget is spent).
+ * @param actor the actor checked
+ */
 export function hasUsedBonusAction(actor: Actor.Implementation) {
   return budget(actor, "bonus").exhausted;
 }
+/**
+ * The bonus action back: `force` resets it now and clears the stored bonus action flags; otherwise the bonus action
+ * marker's own expiry ends it and nothing is done.
+ * @param actor the actor whose bonus action is given back
+ * @param force true resets the bonus action budget now
+ */
 export async function removeBonusActionUsed(actor: Actor.Implementation, force = false) {
   if (force) await resetBudget(actor, "bonus"); // otherwise its window ends by its own expiry
   // Safety net flag reset just in case
@@ -6126,25 +6383,49 @@ async function getTooltip(roll: Roll, options: any = {}) {
   return `<div class="dice-tooltip-collapser">${open}${extras}</div></div>`;
 }
 
+/**
+ * A roll's HTML as core renders it.
+ * @param roll the roll
+ */
 export async function midiRenderRoll(roll: Roll) {
   return roll.render();
 }
+/**
+ * An attack roll's HTML as midi's chat card shows it: total, breakdown tooltip and the reasons for its bonuses and advantage.
+ * @param roll the attack roll
+ * @param options `flavor`: replaces the roll's flavour; the roll formula is shown in the tooltip when the setting says so
+ */
 export async function midiRenderAttackRoll(roll: Roll, options?: any) {
   options = foundry.utils.mergeObject(options ?? {}, { tooltipFormula: ["formula", "formulaadv"].includes(configSettings.rollAlternate) });
   return midiRenderTemplateRoll(roll, "modules/midi-qol/templates/attack-roll.html", options)
 }
 
+/**
+ * A damage roll's HTML as midi's chat card shows it.
+ * @param roll the damage roll
+ * @param options `flavor`: replaces the roll's flavour
+ */
 export async function midiRenderDamageRoll(roll: Roll, options?: any) {
   options = foundry.utils.mergeObject(options ?? {}, { tooltipFormula: ["formula", "formulaadv"].includes(configSettings.rollAlternate) });
   let html = midiRenderTemplateRoll(roll, "modules/midi-qol/templates/damage-roll.html", options)
   return html;
 }
 
+/**
+ * An other damage roll's HTML as midi's chat card shows it; resolves to the HTML.
+ * @param roll the other damage roll
+ * @param options `flavor`: replaces the roll's flavour
+ */
 export function midiRenderOtherDamageRoll(roll: Roll, options?: any) {
   options = foundry.utils.mergeObject(options ?? {}, { tooltipFormula: ["formula", "formulaadv"].includes(configSettings.rollAlternate) });
   let html = midiRenderTemplateRoll(roll, "modules/midi-qol/templates/other-damage-roll.html", options);
   return html;
 }
+/**
+ * A bonus damage roll's HTML as midi's chat card shows it; resolves to the HTML.
+ * @param roll the bonus damage roll
+ * @param options `flavor`: replaces the roll's flavour
+ */
 export function midiRenderBonusDamageRoll(roll: Roll, options?: any) {
   options = foundry.utils.mergeObject(options ?? {}, { tooltipFormula: ["formula", "formulaadv"].includes(configSettings.rollAlternate) });
   let html = midiRenderTemplateRoll(roll, "modules/midi-qol/templates/bonus-damage-roll.html", options);
@@ -6364,6 +6645,12 @@ export function getBonusActionEffect() {
 }
 
 
+/**
+ * Copies of the changes in a document's own effects whose key contains `key`, each with its `effect`, sorted by key.
+ * An actor's list leaves out its items' transfer effects.
+ * @param actorOrItem the actor or item whose effects are read
+ * @param key text the change key must contain
+ */
 export function getChanges(actorOrItem: Actor.Implementation | Item.Implementation, key: string) {
   return actorOrItem.effects.contents
     .flat()
@@ -6380,9 +6667,24 @@ export function getChanges(actorOrItem: Actor.Implementation | Item.Implementati
 
 /** `forceVision` checks a token without sight as if it had sight, whatever *Force vision when checking* is set to. */
 export interface SenseOptions { forceVision?: boolean }
+/**
+ * Whether a token senses another by any of the given detection modes (`canSenseModes` finds at least one).
+ * @param tokenEntity the observer, or its uuid
+ * @param targetEntity the token observed, or its uuid
+ * @param validModes detection mode ids to count, or "all"
+ * @param options `forceVision`: check an observer without sight as if it had sight
+ */
 export function canSense(tokenEntity: TokenOrDocument | string, targetEntity: TokenOrDocument | string, validModes: Array<string> = ["all"], options: SenseOptions = {}): boolean {
   return canSenseModes(tokenEntity, targetEntity, validModes, options).length > 0;
 }
+/**
+ * The detection modes by which a token senses another, as the perception service finds them; empty when it senses
+ * nothing or either token is missing.
+ * @param tokenEntity the observer, or its uuid
+ * @param targetEntity the token observed, or its uuid
+ * @param validModes detection mode ids to count, or "all"
+ * @param options `forceVision`: check an observer without sight as if it had sight
+ */
 export function canSenseModes(tokenEntity: TokenOrDocument | string, targetEntity: TokenOrDocument | string, validModes: Array<string> = ["all"], options: SenseOptions = {}): Array<string> {
   const token = tokenOf(tokenFor(tokenEntity));
   const target = tokenOf(tokenFor(targetEntity));
@@ -6574,11 +6876,21 @@ function senseModesAt(token: Token.Implementation, points: Array<{ x: number, y:
 }
 
 
-/** Legacy (MidiQOL.tokenForActor): the actor's drawn canvas Token. midi's code uses tokenOf(tokenFor(actor)) */
+/**
+ * Legacy (MidiQOL.tokenForActor): the actor's drawn canvas Token. midi's code uses tokenOf(tokenFor(actor))
+ * @param actor an actor, or an actor's uuid
+ */
 export function tokenForActor(actor: Actor.Implementation | string | undefined | null): Token.Implementation | undefined {
   return tokenOf(tokenFor(typeof actor === "string" ? fromActorUuid(actor) as Actor.Implementation | null : actor));
 }
 
+/**
+ * Make the actor roll a concentration saving throw, as a use of a temporary item; when the save fails (or the actor is
+ * at 0 hit points) and Remove Concentration is set, its concentration ends.
+ * @param actor the concentrating actor
+ * @param saveDC the save's DC
+ * @returns the check's workflow, or undefined when the use failed
+ */
 export async function doConcentrationCheck(actor: Actor.Implementation, saveDC: number) {
   //@ts-expect-error no dnd5e-types
   const concentratingOnItemNames = Array.from(actor.concentration.items).map((item) => item.name);
@@ -6679,6 +6991,15 @@ async function _doConcentrationCheck(actor: Actor.Implementation, itemData: Item
 }
 
 
+/**
+ * Show rolls with Dice So Nice, if enabled, then mark their dice as shown so the chat message doesn't throw them again.
+ * Dice already shown are skipped; who sees them follows the message mode and, for a GM, midi's dice display settings.
+ * @param rolls the roll or rolls
+ * @param rollType "attackRoll", "attackRollD20" (only the d20 shown), "damageRoll", "save" or "check": picks the GM setting that applies
+ * @param defaultRollMode the message mode; default the core setting
+ * @param saveDisplay for a save or check, an Auto Check Saves value used instead of the setting
+ * @param actor whose dice appearance is used and whose NPC rolls Dice So Nice may hide; default the rolls' card's speaker
+ */
 export async function displayDSNForRoll(rolls?: Roll | Roll[], rollType?: string, defaultRollMode?: string, saveDisplay?: string, actor?: Actor.Implementation | null) {
   if (!rolls) return;
   if (!(rolls instanceof Array)) rolls = [rolls];
@@ -6832,6 +7153,8 @@ export function getCriticalDamage() {
  * objects (`activity`: its target affects objects, or an attack under the attack-objects rule); not for a scan with
  * neither (nearby creatures, flanking, another module's aura), so it isn't picked up as a creature.
  *   MidiQOL.isTargetable(token, { activity })
+ * @param target the token or token document to check
+ * @param options `standIns`: accept an object's stand-in; `activity`: the use, which accepts one when it can target objects
  */
 export function isValidTarget(target: TokenOrDocument, { standIns = false, activity }: { standIns?: boolean, activity?: Activity } = {}): boolean {
   if (!target.actor) return false; // Tokens without actors are not valid targets
@@ -6850,6 +7173,11 @@ export function isValidTarget(target: TokenOrDocument, { standIns = false, activ
   return true;
 }
 
+/**
+ * The ability or skill key a name refers to, by key or localized label in any case; undefined when none matches.
+ * @param rollType "test", "abil" or "save" for an ability, "skill" for a skill
+ * @param ability the key or label
+ */
 export function validRollAbility(rollType: string, ability: string): string | undefined {
   if (typeof ability !== "string") return undefined;
   ability = ability.toLocaleLowerCase().trim();
@@ -6882,7 +7210,10 @@ export function getActor(actorRef?: Actor.Implementation | TokenOrDocument | str
   return null;
 }
 
-/** Legacy (MidiQOL.getTokenDocument): midi's code uses tokenFor */
+/**
+ * Legacy (MidiQOL.getTokenDocument): midi's code uses tokenFor
+ * @param tokenRef an actor, a token, a token document or a uuid, as tokenFor takes
+ */
 export function getTokenDocument(tokenRef?: Actor.Implementation | TokenOrDocument | string | null): TokenDocument.Implementation | undefined {
   return tokenFor(tokenRef);
 }
@@ -7037,6 +7368,10 @@ export function activityTargetsSelf(activity: Activity | undefined | null): bool
   return units === "self";
 }
 
+/**
+ * Whether the activity's area is midi's emanation without a template (`target.template.type` "emanationNoTemplate").
+ * @param activity the activity checked
+ */
 export function activityHasEmanationNoTemplate(activity: Activity) {
   return activity && activity.target?.template.type === "emanationNoTemplate";
 }
@@ -7053,7 +7388,11 @@ function evaluatedForAdding(roll: Roll): Roll {
   return roll.clone().evaluateSync();
 }
 
-/** Add bonusRoll to roll. Dice-free rolls are evaluated here; rolls with dice must already be rolled (see addRollToAsync). */
+/**
+ * Add bonusRoll to roll. Dice-free rolls are evaluated here; rolls with dice must already be rolled (see addRollToAsync).
+ * @param roll the roll added to: the result has its class and options; without one, bonusRoll is returned
+ * @param bonusRoll its terms are appended, after a "+" unless they start with an operator; without one, roll is returned
+ */
 export function addRollTo(roll: Roll, bonusRoll: Roll | Roll.Evaluated<Roll.Any>): Roll {
   const OperatorTerm = foundry.dice.terms.OperatorTerm;
   if (!bonusRoll) return roll;
@@ -7089,13 +7428,23 @@ export function addRollTo(roll: Roll, bonusRoll: Roll | Roll.Evaluated<Roll.Any>
   return newRoll;
 }
 
-/** Add bonusRoll to roll, rolling either one first if it has not been evaluated. */
+/**
+ * Add bonusRoll to roll, rolling either one first if it has not been evaluated.
+ * @param roll the roll added to; an unevaluated one is rolled as a clone
+ * @param bonusRoll the roll whose terms are appended; an unevaluated one is rolled as a clone
+ */
 export async function addRollToAsync(roll: Roll, bonusRoll: Roll | Roll.Evaluated<Roll.Any>): Promise<Roll> {
   if (roll && !isEvaluated(roll)) roll = await roll.clone().evaluate();
   if (bonusRoll && !isEvaluated(bonusRoll)) bonusRoll = await bonusRoll.clone().evaluate();
   return addRollTo(roll, bonusRoll);
 }
 
+/**
+ * Ask which of an item's non-transfer effects marked `flags.dae.dontApply` (all of them with `chooseAll`) to apply,
+ * and apply the chosen one to the workflow's effect targets through DAE.
+ * @param options `actor`, `token`: the effect's source; `item`: the item whose effects are offered; `workflow`: supplies the targets, spell level and concentration; `options.chooseAll`: offer every non-transfer effect; `options.timeout`: seconds before the dialog closes
+ * @returns the effect applied; false when there was none to offer or none was chosen; undefined with no targets
+ */
 export async function chooseEffect({ actor, token, item, workflow, options }: {
   actor: Actor.Implementation;
   token: Token.Implementation;
@@ -7191,6 +7540,12 @@ export async function chooseEffect({ actor, token, item, workflow, options }: {
   return chosenEffect;
 }
 
+/**
+ * Whether a token sees another by a sight detection mode, as the perception service finds; false when either is missing.
+ * @param tokenEntity the observer
+ * @param targetEntity the token observed
+ * @param options `forceVision`: check an observer without sight as if it had sight
+ */
 export function canSee(tokenEntity: TokenOrDocument, targetEntity: TokenOrDocument, options: SenseOptions = {}): boolean {
   const token = tokenOf(tokenFor(tokenEntity));
   const target = tokenOf(tokenFor(targetEntity));
@@ -7198,6 +7553,11 @@ export function canSee(tokenEntity: TokenOrDocument, targetEntity: TokenOrDocume
   return sensesModes(token.document, target.document, { modes: "sight", forceVision: options.forceVision }).length > 0;
 }
 
+/**
+ * The total of damage rolls; rolls of type "midi-none" are left out.
+ * @param rolls the rolls
+ * @param countHealing healing and temporary hit points: "positive" (default) added, "negative" subtracted, "ignore" left out; the "IgnoreTemp" forms leave out temporary hit points
+ */
 export function sumRolls(rolls: Array<Roll> | undefined = [], countHealing?: "ignore" | "negative" | "positive" | "negativeIgnoreTemp" | "positiveIgnoreTemp"): number {
   if (!rolls) return 0;
   if (countHealing === undefined) countHealing = "positive";
@@ -7423,7 +7783,10 @@ export function clearUpdatesCache(uuid: string | undefined | null) {
 const cardClones = new Map<string, { document: ChatMessage.Implementation, updates: object, clone: ChatMessage.Implementation }>();
 let cardClonesHooked = false;
 
-/** A card as it will be once its queued changes are written: the stored card when none are queued */
+/**
+ * A card as it will be once its queued changes are written: the stored card when none are queued
+ * @param uuid the chat message's uuid; none gives undefined
+ */
 export function getCachedDocument(uuid: string | undefined | null) {
   if (!uuid) return undefined;
   const document = fromUuidSync(uuid, { strict: false }) as ChatMessage.Implementation;
@@ -7557,6 +7920,12 @@ export function refreshRollTotal<T extends Roll>(roll: T): T {
   return roll;
 }
 
+/**
+ * Make one document depend on another (dnd5e's `flags.dnd5e.dependentOn`), so it is removed when that one is; through
+ * the GM when this user doesn't own the dependent.
+ * @param document the document depended on
+ * @param dependent the document removed with it
+ */
 export async function addDependent(document: foundry.abstract.Document.Any, dependent: foundry.abstract.Document.Any) {
   if (!document?.uuid) {
     error(`midi-addDependent | document ${document?.name} does not have an uuid`);
@@ -7578,6 +7947,13 @@ export async function addDependent(document: foundry.abstract.Document.Any, depe
   }
 }
 
+/**
+ * Make a document depend on the actor's concentration effect, so it is removed when concentration ends; does nothing
+ * (with a console warning) when the actor isn't concentrating.
+ * @param actorRef the concentrating actor, its token, or a uuid
+ * @param dependent the document removed with the concentration (a Token counts as its document)
+ * @param item the item concentrated on; without it, any concentration effect
+ */
 export async function addConcentrationDependent(actorRef: TokenOrDocument | Actor.Implementation | string, dependent: foundry.abstract.Document.Any, item?: Item.Implementation) {
   if (dependent instanceof foundry.canvas.placeables.Token) dependent = dependent.document;
   if (!dependent.uuid) {
@@ -7671,7 +8047,11 @@ export interface ConvertedDuration {
   turns: number | undefined;
 }
 
-/** An activity/item duration as an effect duration: seconds for world time, rounds or turns for combat */
+/**
+ * An activity/item duration as an effect duration: seconds for world time, rounds or turns for combat
+ * @param durationData dnd5e's duration (`units`, `value`); without units it is 1 second, as instantaneous is
+ * @param inCombat true gives a duration in rounds the type "turns", false "seconds"
+ */
 export function convertDuration(
   durationData: { units: string; value: number } | undefined,
   inCombat: boolean
@@ -7758,14 +8138,24 @@ export function convertDuration(
   return { type: "seconds", seconds, rounds: Math.floor(seconds / roundTime), turns: 0 };
 }
 
+/**
+ * The message mode a save is rolled with: blind when the `rollSavesBlind` setting lists the ability (or all), else gm,
+ * or public when `autoCheckSaves` is allShow
+ * @param abilityId the save's ability
+ */
 export function getSaveRollModeFor(abilityId: string) {
-  if (configSettings.rollChecksBlind.includes("all") || configSettings.rollChecksBlind.includes(abilityId))
+  if (configSettings.rollSavesBlind.includes("all") || configSettings.rollSavesBlind.includes(abilityId))
     return "blind";
   return configSettings.autoCheckSaves !== "allShow" ? "gm" : "public";
 }
 
+/**
+ * The message mode a check is rolled with: blind when the `rollChecksBlind` setting lists the ability (or all), else
+ * gm, or public when `autoCheckSaves` is allShow
+ * @param abilityId the check's ability
+ */
 export function getCheckRollModeFor(abilityId: string) {
-  if (configSettings.rollSavesBlind.includes("all") || configSettings.rollSavesBlind.includes(abilityId))
+  if (configSettings.rollChecksBlind.includes("all") || configSettings.rollChecksBlind.includes(abilityId))
     return "blind";
   return configSettings.autoCheckSaves !== "allShow" ? "gm" : "public";
 }
@@ -7871,7 +8261,12 @@ export function onUserManualTarget(user: User) {
   }
 }
 
-/** The item an effect's origin leads to. `bearer`: the actor with the effect, whose own copy stands in for an origin left inside the compendium it was imported from. */
+/**
+ * The item an effect's origin leads to. `bearer`: the actor with the effect, whose own copy stands in for an origin left inside the compendium it was imported from.
+ * @param origin the origin uuid: an item's, or an activity's or effect's, which is followed to its item
+ * @param alreadyVisited origins already followed; one met again gives undefined, so a loop of origins ends
+ * @param bearer the actor with the effect; its item with the same id answers for a compendium origin
+ */
 export function getItemFromEffectOrigin(origin: string, alreadyVisited: string[] = [], bearer?: Actor.Implementation | null): Item.Implementation | undefined {
   let originItem: Item.Implementation | undefined;
   if (alreadyVisited.includes(origin)) return;
@@ -8069,7 +8464,11 @@ export const throttledScrollBottom = foundry.utils.throttle(() => {
 /** Per actor, midi's latest fixed-id effect change. */
 const actorEffectQueues = new Map<string | null, Promise<unknown>>();
 
-/** Runs `fn` after midi's earlier fixed-id effect changes for the actor (concurrent ones fail). `fn` must not queue for the same actor. */
+/**
+ * Runs `fn` after midi's earlier fixed-id effect changes for the actor (concurrent ones fail). `fn` must not queue for the same actor.
+ * @param actor the actor whose queue is used
+ * @param fn the effect change to run; its result, or its error, is the caller's
+ */
 export async function queueActorEffects<T>(actor: Actor.Implementation, fn: () => Promise<T>): Promise<T> {
   const key = actor.uuid;
   const run = (actorEffectQueues.get(key) ?? Promise.resolve()).catch(() => {}).then(fn);
@@ -8120,7 +8519,12 @@ export async function createEffectWithId(actor: Actor.Implementation, data: Acti
   }
 }
 
-/** actor.toggleStatusEffect, queued; losing a race with another module counts as done. */
+/**
+ * actor.toggleStatusEffect, queued; losing a race with another module counts as done.
+ * @param actor the actor whose status changes; none gives undefined
+ * @param statusId the status's id, as `actor.toggleStatusEffect` takes
+ * @param options `actor.toggleStatusEffect`'s options; a lost race counts as done only with `active` true or false
+ */
 export async function toggleStatus(actor: Actor.Implementation | null | undefined, statusId: string,
   options: Actor.ToggleStatusEffectOptions = {}): Promise<ActiveEffect.Implementation | boolean | undefined> {
   if (!actor) return undefined;
@@ -8131,6 +8535,9 @@ export async function toggleStatus(actor: Actor.Implementation | null | undefine
  * Apply a status to an actor as the condition itself (the document the token HUD creates), not an effect carrying it.
  * `specialDuration` adds to the status's own; `prepare` sets the rest (origin, dependency). A creature that already
  * has the status keeps it.
+ * @param actor the actor given the status; none does nothing
+ * @param statusId a `CONFIG.statusEffects` id; any other does nothing
+ * @param options `specialDuration`: DAE special durations added to the status's own; `prepare`: called with the effect data before it is created
  */
 export async function applyStatusCondition(actor: Actor.Implementation | null | undefined, statusId: string,
   { specialDuration = [], prepare }: { specialDuration?: string[], prepare?: (effectData: ActiveEffect.CreateData) => void } = {}): Promise<void> {

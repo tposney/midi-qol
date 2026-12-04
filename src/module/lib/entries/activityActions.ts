@@ -12,6 +12,7 @@ import { isTracked, spend } from "../../services/economy/ledger.js";
 import { onTurnEvent } from "../turnEvents.js";
 import { actorEffectEntries, applyingActivity, conditionDataFor, entryHolds, registerEvent, takeEntry, type ActionRun, type EventContext } from "./engine.js";
 import type { FoundEntry } from "./types.js";
+import { activityOf } from "./config.js";
 import { actorsFor, withActivityModifiers } from "./useEvents.js";
 
 /*
@@ -62,10 +63,7 @@ export function entryActivity(f: FoundEntry, ref: string, itemIdentifier?: unkno
   const id = ref;
   let item = entryItem(f);
   if (typeof itemIdentifier === "string" && itemIdentifier) item = item?.actor?.items.find(i => (i.system as { identifier?: string }).identifier === itemIdentifier);
-  // @ts-expect-error no dnd5e-types
-  const activities = item?.system.activities;
-  if (!activities) return undefined;
-  return (activities.get(id) ?? activities.find((a: Activity) => a.identifier === id || a.name === id)) as Activity | undefined;
+  return activityOf(item, id);
 }
 
 function documents(set: { documents?: TokenDocument.Implementation[] } | undefined): TokenDocument.Implementation[] {
@@ -272,6 +270,10 @@ function actionEntries(bearer: Actor.Implementation): FoundEntry[] {
 /**
  * Take an action entry (MidiQOL.entries.takeAction): `effect` the effect holding it (or its uuid), `entryId` its id,
  * `taker` who takes it (default the bearer). Spends the taker's action when the economy tracks it.
+ * @param effectRef the effect holding the rule, or its uuid; it must be on an actor (the bearer)
+ * @param entryId the rule's id
+ * @param taker who takes it; the bearer when not given
+ * @param options `spent`: the action is already charged, so none is spent; `outcome`: the result of a roll already made
  */
 export async function takeAction(effectRef: ActiveEffect.Implementation | string, entryId: string, taker?: Actor.Implementation, options: { spent?: boolean, outcome?: boolean } = {}): Promise<boolean> {
   const effect = typeof effectRef === "string" ? fromUuidSync(effectRef) as ActiveEffect.Implementation | null : effectRef;
