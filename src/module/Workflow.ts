@@ -1581,48 +1581,21 @@ export class Workflow {
     this.#persisted.setScalar("isFumble", this.#attackRollModifierTracker.isFumble);
   }
 
-  get advantage(): boolean | undefined {
-    return this.#attackRollModifierTracker.hasAdvantage;
-  }
+  /** Effective advantage / disadvantage: true, false when suppressed, undefined with no sources */
+  get advantage(): boolean | undefined { return this.#attackRollModifierTracker.hasAdvantage; }
+  get disadvantage(): boolean | undefined { return this.#attackRollModifierTracker.hasDisadvantage; }
 
   /**
-   * Backward compatibility setter for advantage.
-   * - `true`: adds one source of advantage
-   * - `false`: clears all advantage sources (preserves suppression)
-   * - `undefined`: resets the entire advantage mode state
+   * Backward compatibility setters. `true` adds one source, `false` clears the side's sources (suppression is
+   * kept), `undefined` resets the whole advantage state.
    */
-  set advantage(value: boolean | undefined) {
-    if (value === true) {
-      this.#attackRollModifierTracker.advantage.add();
-    } else if (value === undefined) {
-      this.#attackRollModifierTracker.reset();
-    } else if (value === false) {
-      this.#attackRollModifierTracker.advantage.clear();
-    }
-  }
+  set advantage(value: boolean | undefined) { this.#setAttackMode("advantage", value); }
+  set disadvantage(value: boolean | undefined) { this.#setAttackMode("disadvantage", value); }
 
-  /**
-   * Backward compatibility getter for disadvantage.
-   * Returns true if there's effective disadvantage, false if suppressed, undefined if no sources.
-   */
-  get disadvantage(): boolean | undefined {
-    return this.#attackRollModifierTracker.hasDisadvantage;
-  }
-
-  /**
-   * Backward compatibility setter for disadvantage.
-   * - `true`: adds one source of disadvantage
-   * - `false`: clears all disadvantage sources (preserves suppression)
-   * - `undefined`: resets the entire advantage mode state
-   */
-  set disadvantage(value: boolean | undefined) {
-    if (value === true) {
-      this.#attackRollModifierTracker.disadvantage.add();
-    } else if (value === undefined) {
-      this.#attackRollModifierTracker.reset();
-    } else if (value === false) {
-      this.#attackRollModifierTracker.disadvantage.clear();
-    }
+  #setAttackMode(side: "advantage" | "disadvantage", value: boolean | undefined) {
+    if (value === true) this.#attackRollModifierTracker[side].add();
+    else if (value === false) this.#attackRollModifierTracker[side].clear();
+    else if (value === undefined) this.#attackRollModifierTracker.reset();
   }
 
   get noAdvantage(): boolean {
@@ -1715,27 +1688,20 @@ export class Workflow {
     if (roll) this.setUtilityRoll(roll);
   }
 
-  get damageRoll(): Roll | undefined {
-    if (!this.damageRolls || this.damageRolls.length === 0) return undefined;
-    let finalRoll = this.damageRolls.slice(1).reduce((rolls, roll) => addRollTo(rolls, roll), this.damageRolls[0]);
-    return finalRoll;
+  /** A list's rolls added into one roll */
+  #combined(rolls: Roll[] | undefined): Roll | undefined {
+    if (!rolls?.length) return undefined;
+    return rolls.slice(1).reduce((sum, roll) => addRollTo(sum, roll), rolls[0]);
   }
+  get damageRoll(): Roll | undefined { return this.#combined(this.damageRolls); }
   set damageRoll(roll: Roll | undefined) {
     if (roll) this.setDamageRoll(roll);
   }
   set bonusDamageRoll(roll: Roll | undefined) {
     if (roll) this.setBonusDamageRoll(roll);
   }
-  get bonusDamageRoll(): Roll | undefined {
-    if (!this.bonusDamageRolls || this.bonusDamageRolls.length === 0) return undefined;
-    let finalRoll = this.bonusDamageRolls.slice(1).reduce((rolls, roll) => addRollTo(rolls, roll), this.bonusDamageRolls[0]);
-    return finalRoll;
-  }
-  get otherDamageRoll(): Roll | undefined {
-    if (!this.otherDamageRolls || this.otherDamageRolls.length === 0) return undefined;
-    let finalRoll = this.otherDamageRolls.slice(1).reduce((rolls, roll) => addRollTo(rolls, roll), this.otherDamageRolls[0]);
-    return finalRoll;
-  }
+  get bonusDamageRoll(): Roll | undefined { return this.#combined(this.bonusDamageRolls); }
+  get otherDamageRoll(): Roll | undefined { return this.#combined(this.otherDamageRolls); }
   set otherDamageRoll(roll: Roll | undefined) {
     if (roll) this.setOtherDamageRoll(roll);
   }
