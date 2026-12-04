@@ -39,7 +39,7 @@ export let statisticsService: ReturnType<typeof defineService<StatisticsProvider
 export function defineStatisticsService() {
   statisticsService = defineService<StatisticsProvider>("statistics", {
     kind: "single",
-    description: "Roll statistics: attacks, damage, saves, damage taken, concentration and death saves"
+    label: "midi-qol.RollStats", description: "midi-qol.Services.About.statistics"
   });
 }
 

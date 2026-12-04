@@ -367,8 +367,8 @@ export function registerVocabularySetting(): void {
 
 /** Every active module's vocabulary (its manifest's `flags.midi-qol.vocabulary`), then the world's */
 export async function loadVocabularies(): Promise<void> {
-  register("entryWording", "midi-qol.vocabulary", { conditions: factPhrases, verbs: () => [...verbs.values()].flat().map(verbTerm) }, { label: "Midi-QOL: vocabularies" });
-  register("entryTriggers", "midi-qol.vocabulary", { groups: triggerGroups, recognise }, { label: "Midi-QOL: vocabularies" });
+  register("entryWording", "midi-qol.vocabulary", { conditions: factPhrases, verbs: () => [...verbs.values()].flat().map(verbTerm) }, { label: "midi-qol.Services.Member.vocabularies" });
+  register("entryTriggers", "midi-qol.vocabulary", { groups: triggerGroups, recognise }, { label: "midi-qol.Services.Member.vocabularies" });
   for (const module of game.modules ?? []) {
     if (!module.active) continue;
     const named = foundry.utils.getProperty(module, `flags.${MODULE_ID}.vocabulary`) as unknown;

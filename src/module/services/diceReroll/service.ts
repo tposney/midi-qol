@@ -257,10 +257,10 @@ export async function rerollDice(rolls: Roll[], options: RerollOptions): Promise
 }
 
 export function defineDiceRerollService() {
-  diceRerollService = defineService<DiceRerollProvider>("diceReroll", {
+  diceRerollService = defineService<DiceRerollProvider>("diceReroll", { step: "attack",
     kind: "single",
-    description: "Picks which dice of a roll (or a use's damage rolls) to reroll: the roller's user, here or on their client"
+    label: "midi-qol.Services.Name.diceReroll", description: "midi-qol.Services.About.diceReroll"
   });
-  diceRerollService.register("midi-qol", midiPicker, { label: "Midi-QOL", priority: 0 });
+  diceRerollService.register("midi-qol", midiPicker, { label: "midi-qol.EntryEditor.Automation.Source.midi", priority: 0 });
   registerRequestHandler(DICE_REQUEST, (data: DicePick, request: IncomingRequest) => pickHere(data, { request }));
 }

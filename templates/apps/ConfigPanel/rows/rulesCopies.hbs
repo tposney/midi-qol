@@ -1,0 +1,7 @@
+{{#each ruleCopies}}
+<div class="form-group" data-midi-copy-row>
+    <label></label>
+    <span data-midi-copy="{{this.mirrors}}" data-midi-readonly></span>
+    <div class="notes midi-qol-faint">{{localize "midi-qol.Services.SetOn"}} {{localize this.tab}}</div>
+</div>
+{{/each}}

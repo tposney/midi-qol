@@ -26,6 +26,6 @@ const nearbyAlly: RollModifierContributor = {
 
 export function registerNearbyAllyRangedRule() {
   const rule = declareRule({ id: ruleId("nearbyAllyRanged"), setting: "nearbyAllyRanged", service: "rollModifiers", label: "midi-qol.NearbyAllyRanged.Name",
-    settings: [{ key: "nearbyAllyRanged", type: "number", label: "midi-qol.NearbyAllyRanged.Name", hint: "midi-qol.NearbyAllyRanged.Hint", default: 0 }] });
+    settings: () => ({nearbyAllyRanged: new foundry.data.fields.NumberField({ label: "midi-qol.NearbyAllyRanged.Name", hint: "midi-qol.NearbyAllyRanged.Hint", initial: 0 })}) });
   rollModifiersService.register(rule.id, nearbyAlly, { label: rule.label, available: () => Number(ruleValue("nearbyAllyRanged") ?? 0) > 0 });
 }

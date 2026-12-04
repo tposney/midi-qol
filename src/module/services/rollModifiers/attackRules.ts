@@ -57,11 +57,11 @@ const heavyWeapon: RollModifierContributor = {
 };
 
 /** midi's attack rules, registered as providers of rollModifiers (midi-qol.<rule>). */
-export const attackRollRules: Record<string, { label: string, contributor: RollModifierContributor }> = {
-  "midi-qol.range": { label: "Long range disadvantage", contributor: longRange },
-  "midi-qol.heavyWeapon": { label: "Heavy weapon disadvantage", contributor: heavyWeapon }
+export const attackRollRules: Record<string, { label: string, contributor: RollModifierContributor, setBy?: readonly string[] }> = {
+  "midi-qol.range": { label: "midi-qol.Services.Member.longRange", contributor: longRange, setBy: ["optionalRules.checkRange"] },
+  "midi-qol.heavyWeapon": { label: "midi-qol.Services.Member.heavyWeapon", contributor: heavyWeapon }
 };
 
 export function registerAttackRollRules() {
-  for (const [id, { label, contributor }] of Object.entries(attackRollRules)) rollModifiersService.register(id, contributor, { label });
+  for (const [id, { label, contributor, setBy }] of Object.entries(attackRollRules)) rollModifiersService.register(id, contributor, { label, ...(setBy ? { setBy } : {}) });
 }

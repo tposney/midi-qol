@@ -120,7 +120,7 @@ export function midiConditionPhrases(): ConditionPhraseDef[] {
 }
 
 export function registerMidiConditionPhrases() {
-  register("entryWording", "midi-qol.conditions", { conditions: midiConditionPhrases }, { label: "Midi-QOL: condition phrases" });
+  register("entryWording", "midi-qol.conditions", { conditions: midiConditionPhrases }, { label: "midi-qol.Services.Member.conditionPhrases" });
 }
 
 /** A slot's choices: its own, else its named list's */

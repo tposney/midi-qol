@@ -79,7 +79,7 @@ export let combatRecordService: ReturnType<typeof defineService<CombatRecordProv
 export function defineCombatRecordService() {
   combatRecordService = defineService<CombatRecordProvider>("combatRecord", {
     kind: "single",
-    description: "What happened in a combat and what is known about creatures (the hub's since my last turn, knowledge)"
+    label: "midi-qol.Services.Name.combatRecord", description: "midi-qol.Services.About.combatRecord"
   });
 }
 

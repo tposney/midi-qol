@@ -1,21 +1,27 @@
-import { defineService, reportServiceProblem } from "../../api/services.js";
+import { defineService, entries, reportServiceProblem } from "../../api/services.js";
 
 /*
- * areaTargets (contributors): which creatures an area contains, for targeting by an area (a template's region, during
- * placement and after). midi asks with the creatures that may be targeted at all (disposition, self, defeated: the
- * activity's and the Auto target setting's rules); the service answers which of them are in the area.
+ * Which creatures an area contains, for targeting by an area (a template's region, during placement and after). midi
+ * asks with the creatures that may be targeted at all (disposition, self, defeated: the activity's and the Auto target
+ * setting's rules); the answer is which of them are in the area. Two services:
  *
- * A contributor may give the whole answer (`contains`) and may change an answer (`adjust`):
- *   - the answer is the highest-priority contributor's `contains` that gives one (undefined: the next one's turn);
- *     midi's own geometry is at priority 0, its use of Levels Volumetric Templates at 10
- *   - every contributor's `adjust` then adds to or removes from it, lowest priority first, so the highest has the
- *     last word
+ * areaTargets (single): the test itself. midi's own goes by the centres of the squares a creature covers; its adapter
+ * for Levels Volumetric Templates is used while that module is active, unless the table chooses otherwise
+ * (configSettings.services.areaTargets.provider). A provider that can't answer (undefined) leaves it to midi's own.
  *
  *   MidiQOL.services.register("areaTargets", "my-module", {
- *     adjust: ({ region, candidates }, inside) => ({ add: candidates.filter(t => myRule(region, t)).map(t => t.id) })
- *   });
+ *     contains: ({ region, candidates }) => candidates.filter(t => MyGeometry.inside(region, t)).map(t => t.id)
+ *   }, { label: "My Module", priority: 20, available: () => game.modules.get("my-module")?.active });
  *
- * Called on every pointer move while an area is placed: answers are synchronous and should be cheap.
+ * areaTargetRules (contributors): changes to that answer, each adding or removing creatures, lowest priority first so
+ * the highest has the last word. midi's own: a creature both sides of a cone pass through is in the cone. A rule
+ * registered `optional` can be switched off in the settings.
+ *
+ *   MidiQOL.services.register("areaTargetRules", "my-module.rule", {
+ *     adjust: ({ region, candidates }, inside) => ({ remove: candidates.filter(t => myException(region, t)).map(t => t.id) })
+ *   }, { label: "My rule", optional: true });
+ *
+ * Asked on every pointer move while an area is placed: answers are synchronous and should be cheap.
  */
 
 export interface AreaTargetsQuery {
@@ -33,60 +39,74 @@ export interface AreaTargetsQuery {
 
 export interface AreaTargetsChange { add?: Iterable<string>, remove?: Iterable<string> }
 
-export interface AreaTargetsContributor {
-  /** The ids of the candidates in the area; undefined to leave the answer to the next contributor */
-  contains?(query: AreaTargetsQuery): Iterable<string> | undefined;
+export interface AreaTargetsProvider {
+  /** The ids of the candidates in the area; undefined when it can't answer (midi's own test answers) */
+  contains(query: AreaTargetsQuery): Iterable<string> | undefined;
+}
+
+export interface AreaTargetRule {
   /** Candidates to add to or remove from the answer (`inside`: the answer so far) */
-  adjust?(query: AreaTargetsQuery, inside: ReadonlySet<string>): AreaTargetsChange | undefined | void;
+  adjust(query: AreaTargetsQuery, inside: ReadonlySet<string>): AreaTargetsChange | undefined | void;
 }
 
 declare module "../../api/services.js" {
-  interface MidiServices { areaTargets: AreaTargetsContributor }
+  interface MidiServices { areaTargets: AreaTargetsProvider, areaTargetRules: AreaTargetRule }
 }
 
-export let areaTargetsService: ReturnType<typeof defineService<AreaTargetsContributor>>;
+/** midi's own provider: the one that answers when the provider in use can't */
+export const MIDI_AREA_TARGETS = "midi-qol";
+
+export let areaTargetsService: ReturnType<typeof defineService<AreaTargetsProvider>>;
+export let areaTargetRulesService: ReturnType<typeof defineService<AreaTargetRule>>;
 
 export function defineAreaTargetsService() {
-  areaTargetsService = defineService<AreaTargetsContributor>("areaTargets", {
+  areaTargetsService = defineService<AreaTargetsProvider>("areaTargets", { step: "targeting",
+    kind: "single",
+    label: "midi-qol.Services.Name.areaTargets", description: "midi-qol.Services.About.areaTargets"
+  });
+  areaTargetRulesService = defineService<AreaTargetRule>("areaTargetRules", { step: "targeting",
     kind: "contributors",
-    description: "Which creatures an area contains: a contributor gives the answer (contains) or changes it (adjust)"
+    label: "midi-qol.Services.Name.areaTargetRules", description: "midi-qol.Services.About.areaTargetRules"
   });
 }
 
 /**
- * The contributors' answer: the first `contains` that gives one, then every `adjust`, last to first. Only candidates
- * are ever in it. A contributor that throws is reported and passed over.
- * @param contributors highest priority first
+ * The answer: the provider's (midi's own when it can't answer), then every rule's change, last to first. Only
+ * candidates are ever in it. A provider or rule that throws is reported and passed over.
+ * @param provider the provider in use
+ * @param own midi's own provider, asked when `provider` gives no answer
+ * @param rules highest priority first
  */
-export function combineAreaTargets(contributors: readonly AreaTargetsContributor[], query: AreaTargetsQuery,
-  problem: (message: string, err: unknown) => void = () => undefined): Set<string> {
+export function combineAreaTargets(provider: AreaTargetsProvider | undefined, own: AreaTargetsProvider | undefined, rules: readonly AreaTargetRule[],
+  query: AreaTargetsQuery, problem: (message: string, err: unknown) => void = () => undefined): Set<string> {
   const candidates = new Set(query.candidates.map(token => token.id).filter((id): id is string => !!id));
   const inside = new Set<string>();
-  for (const contributor of contributors) {
-    if (!contributor?.contains) continue;
+  for (const asked of provider === own ? [provider] : [provider, own]) {
+    if (!asked) continue;
     try {
-      const answer = contributor.contains(query);
+      const answer = asked.contains(query);
       if (answer === undefined) continue;
       for (const id of answer) if (candidates.has(id)) inside.add(id);
       break;
     } catch (err) {
-      problem("contains failed; the next contributor answers", err);
+      problem("contains failed; midi's own test answers", err);
     }
   }
-  for (const contributor of [...contributors].reverse()) {
-    if (!contributor?.adjust) continue;
+  for (const rule of [...rules].reverse()) {
     try {
-      const change = contributor.adjust(query, inside);
+      const change = rule.adjust(query, inside);
       for (const id of change?.add ?? []) if (candidates.has(id)) inside.add(id);
       for (const id of change?.remove ?? []) inside.delete(id);
     } catch (err) {
-      problem("adjust failed; its change is left out", err);
+      problem("a rule's adjust failed; its change is left out", err);
     }
   }
   return inside;
 }
 
-/** The ids of the candidates the area contains: the contributors' answer */
+/** The ids of the candidates the area contains */
 export function areaTargetIds(query: AreaTargetsQuery): Set<string> {
-  return combineAreaTargets(areaTargetsService?.all() ?? [], query, (message, err) => reportServiceProblem("areaTargets", "contributor", message, err));
+  const own = entries("areaTargets").find(entry => entry.id === MIDI_AREA_TARGETS)?.provider;
+  return combineAreaTargets(areaTargetsService?.get() ?? own, own, areaTargetRulesService?.all() ?? [], query,
+    (message, err) => reportServiceProblem("areaTargets", "provider", message, err));
 }

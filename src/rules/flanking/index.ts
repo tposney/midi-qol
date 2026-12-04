@@ -102,11 +102,11 @@ export const FLANKING_RULE = ruleId("checkFlanking");
 
 export function registerCheckFlankingRule() {
   const rule = declareRule({ id: FLANKING_RULE, setting: "checkFlanking", service: "rollModifiers", label: "midi-qol.CheckFlanking.Name",
-    settings: [
-      { key: "checkFlanking", type: "string", label: "midi-qol.CheckFlanking.Name", hint: "midi-qol.CheckFlanking.Hint", choices: checkFlankingOptions, default: "off" },
-      { key: "flankingBonus", type: "string", label: "midi-qol.FlankingBonus.Name", hint: "midi-qol.FlankingBonus.Hint", choices: flankingBonusOptions as Record<string, unknown>, default: "advantage" },
-      { key: "showFlankingHighlight", type: "boolean", label: "midi-qol.ShowFlankingHighlight.Name", hint: "midi-qol.ShowFlankingHighlight.Hint", default: false }
-    ] });
+    settings: () => ({
+      checkFlanking: new foundry.data.fields.StringField({ label: "midi-qol.CheckFlanking.Name", hint: "midi-qol.CheckFlanking.Hint", choices: checkFlankingOptions, initial: "off" }),
+      flankingBonus: new foundry.data.fields.StringField({ label: "midi-qol.FlankingBonus.Name", hint: "midi-qol.FlankingBonus.Hint", choices: flankingBonusOptions, initial: "advantage" }),
+      showFlankingHighlight: new foundry.data.fields.BooleanField({ label: "midi-qol.ShowFlankingHighlight.Name", hint: "midi-qol.ShowFlankingHighlight.Hint", initial: false })
+    }) });
   const on = () => currentFlankingMode() !== "off";
   rollModifiersService.register(rule.id, advantage, { label: rule.label, available: on });
   register("rollBonuses", rule.id, bonus, { label: `${rule.label} bonus`, available: on });
@@ -114,5 +114,5 @@ export function registerCheckFlankingRule() {
   flankingService.register("midi-qol", {
     flanking: ({ attacker, target }) => attacker.object && target.object ? midiFlankingStatus(attacker.object, target.object) : undefined,
     flanked: ({ target }) => target.object ? midiFlankedStatus(target.object) : undefined
-  }, { label: "Midi-QOL", available: on });
+  }, { label: "midi-qol.EntryEditor.Automation.Source.midi", available: on });
 }

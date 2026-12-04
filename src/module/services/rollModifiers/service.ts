@@ -46,9 +46,9 @@ declare module "../../api/services.js" {
 export let rollModifiersService: ReturnType<typeof defineService<RollModifierContributor>>;
 
 export function defineRollModifiersService() {
-  rollModifiersService = defineService<RollModifierContributor>("rollModifiers", {
+  rollModifiersService = defineService<RollModifierContributor>("rollModifiers", { step: "attack",
     kind: "contributors",
-    description: "Advantage, disadvantage, critical, fumble, success/fail and min/max for a d20 roll, with the reason shown"
+    label: "midi-qol.Services.Name.rollModifiers", description: "midi-qol.Services.About.rollModifiers"
   });
 }
 

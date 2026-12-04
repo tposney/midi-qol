@@ -19,7 +19,7 @@ import { registerFlowVariant } from "../steps/flows.js";
 export function registerFlowVariants(): void {
   // Saves before damage: midi's own claim on a use's flow (below active defence's, which wins for an attack)
   useFlowService.register("midi-qol.savesFirst", { for: () => ({ workflowClass: SavesFirstWorkflow }) },
-    { label: "Saves before damage", priority: 10, available: () => !!configSettings.savesBeforeDamage });
+    { label: "midi-qol.Services.Member.savesFirst", priority: 10, available: () => !!configSettings.savesBeforeDamage, setBy: ["savesBeforeDamage"] });
 
   registerFlowVariant("midi-qol.savesFirst", "midi-qol.WaitForSaves", async ({ workflow, base }: { workflow: SavesFirstWorkflow, base: () => Promise<unknown> }) => {
     await base();

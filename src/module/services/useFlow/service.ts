@@ -33,9 +33,9 @@ declare module "../../api/services.js" {
 export let useFlowService: ReturnType<typeof defineService<UseFlowContributor>>;
 
 export function defineUseFlowService() {
-  useFlowService = defineService<UseFlowContributor>("useFlow", {
+  useFlowService = defineService<UseFlowContributor>("useFlow", { step: "use",
     kind: "contributors",
-    description: "Which flow a use runs (active defence, saves before damage, a module's own)"
+    label: "midi-qol.Services.Name.useFlow", description: "midi-qol.Services.About.useFlow"
   });
 }
 

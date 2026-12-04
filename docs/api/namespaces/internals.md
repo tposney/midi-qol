@@ -407,7 +407,7 @@ Defined in `module/api/internals.ts:67`
 ### defineService
 
 ```ts
-defineService(id: string, options: { kind: ServiceKind, description: string, selector?: () => string | undefined, contract?: number }): { register: (providerId: string, provider: P, providerOptions?: ProviderOptions | undefined) => void; get: () => P | undefined; all: () => P[]; }
+defineService(id: string, options: { kind: ServiceKind, label?: string, description: string, selector?: () => string | undefined, contract?: number, settings?: ServiceSettings, step?: ServiceStep, setBy?: readonly string[] }): { register: (providerId: string, provider: P, providerOptions?: ProviderOptions | undefined) => void; get: () => P | undefined; all: () => P[]; }
 ```
 
 *No comment in the source.*
@@ -417,7 +417,7 @@ defineService(id: string, options: { kind: ServiceKind, description: string, sel
 | Name | Type | Description |
 |---|---|---|
 | `id` | `string` |  |
-| `options` | `{ kind: ServiceKind, description: string, selector?: () => string \| undefined, contract?: number }` |  |
+| `options` | `{ kind: ServiceKind, label?: string, description: string, selector?: () => string \| undefined, contract?: number, settings?: ServiceSetting…` |  |
 
 **Returns** `{ register: (providerId: string, provider: P, providerOptions?: ProviderOptions | undefined) => void; get: () => P | undefined; all: () => …`
 

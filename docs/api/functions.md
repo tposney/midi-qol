@@ -754,7 +754,7 @@ A rule's value (each rule is on by its own setting: there is no switch over them
 
 **Returns** `string | number | boolean`
 
-Defined in `module/settings.ts:285`
+Defined in `module/settings.ts:293`
 
 ### chooseEffect
 
@@ -795,14 +795,14 @@ Defined in `module/services/targetConfirmation/chooseTokens.ts:113`
 ### collectSettingData
 
 ```ts
-collectSettingData(): { configSettings: { addDead: string; addFakeDice: boolean; addWounded: number; addWoundedStyle: string; conditionEditorEnabled: boolean; rulesTextFill: boolean; rulesTextCompendium: string; ... 135 more ...; optionalRules: { ...; }; }; ... 12 more ...; flags: {}; }
+collectSettingData(): { configSettings: { addDead: string; addFakeDice: boolean; addWounded: number; addWoundedStyle: string; conditionEditorEnabled: boolean; rulesTextFill: boolean; rulesTextCompendium: string; ... 136 more ...; optionalRules: { ...; }; }; ... 12 more ...; flags: {}; }
 ```
 
 midi's current settings as one object, as the settings export writes them: `configSettings`, the sound settings, the other world settings, and `flags.exportSource` (system, Foundry, dnd5e and midi versions).
 
 **Returns** `{ configSettings: { addDead: string; addFakeDice: boolean; addWounded: number; addWoundedStyle: string; conditionEditorEnabled: boolean; ru…`
 
-Defined in `module/settings.ts:358`
+Defined in `module/settings.ts:366`
 
 ### compatibilityLine
 
@@ -964,7 +964,7 @@ The valid target tokens inside any of the templates, without changing the user's
 
 **Returns** `Token.Implementation[]`
 
-Defined in `module/activities/activityHelpers.ts:1202`
+Defined in `module/activities/activityHelpers.ts:1206`
 
 ### computeToolAdvantage
 
@@ -998,7 +998,7 @@ midi's current settings (ConfigSettings)
 
 **Returns** `ConfigSettings`
 
-Defined in `midi-qol.ts:1480`
+Defined in `midi-qol.ts:1491`
 
 ### confirmTargets
 
@@ -1127,7 +1127,7 @@ Creates effects on an actor, as the GM. Returns false, logging an error, without
 
 **Returns** `Promise<any>`
 
-Defined in `midi-qol.ts:1659`
+Defined in `midi-qol.ts:1670`
 
 ### cueForViewer
 
@@ -1327,7 +1327,7 @@ Save midi's settings (`collectSettingData`) and the modules' versions to `fvtt-m
 
 **Returns** `void`
 
-Defined in `module/settings.ts:410`
+Defined in `module/settings.ts:418`
 
 ### fetchParams
 
@@ -1339,7 +1339,7 @@ Re-read midi's settings from the game settings into `configSettings` and the oth
 
 **Returns** `void`
 
-Defined in `module/settings.ts:616`
+Defined in `module/settings.ts:624`
 
 ### fillRulesText
 
@@ -1897,7 +1897,7 @@ Set midi's world settings from a settings export (or a TroubleShooter export), m
 
 **Returns** `Promise<void>`
 
-Defined in `module/settings.ts:512`
+Defined in `module/settings.ts:520`
 
 ### isEphemeralToken
 
@@ -2134,7 +2134,7 @@ Moves a token, as the GM, so its centre lands at a point (snapped as the token s
 
 **Returns** `Promise<any>`
 
-Defined in `midi-qol.ts:1627`
+Defined in `midi-qol.ts:1638`
 
 ### moveTokenAwayFromPoint
 
@@ -2155,7 +2155,7 @@ Pushes a token, as the GM, a distance further along the line from a point throug
 
 **Returns** `Promise<any>`
 
-Defined in `midi-qol.ts:1639`
+Defined in `midi-qol.ts:1650`
 
 ### MQfromActorUuid
 
@@ -2555,7 +2555,7 @@ Deletes effects from an actor, as the GM, its items' transferred effects include
 
 **Returns** `Promise<any>`
 
-Defined in `midi-qol.ts:1677`
+Defined in `midi-qol.ts:1688`
 
 ### removeHiddenCondition
 
@@ -2659,7 +2659,7 @@ Whether a use of the activity asks the player to confirm its targets: the use's 
 
 **Returns** `boolean`
 
-Defined in `module/activities/activityHelpers.ts:139`
+Defined in `module/activities/activityHelpers.ts:140`
 
 ### resetConfigSettingsToDefaults
 
@@ -2671,7 +2671,7 @@ Resets ConfigSettings and midi's world settings to their defaults (not Preferred
 
 **Returns** `Promise<void>`
 
-Defined in `module/settings.ts:299`
+Defined in `module/settings.ts:307`
 
 ### resolveActivityMacro
 
@@ -2728,7 +2728,7 @@ Shows the Target Confirmation dialog for the activity, with the token targeting 
 
 **Returns** `Promise<boolean>`
 
-Defined in `module/activities/activityHelpers.ts:283`
+Defined in `module/activities/activityHelpers.ts:284`
 
 ### restoreWorkflowTokenSets
 
@@ -2783,7 +2783,7 @@ A setting's value, or undefined when it isn't registered (a module that isn't ac
 
 **Returns** `any | undefined`
 
-Defined in `module/settings.ts:1920`
+Defined in `module/settings.ts:1935`
 
 ### saveUseTrace
 
@@ -2824,7 +2824,7 @@ The tokens inside the templates, as `computeTargetsFromTemplates`, made the user
 
 **Returns** `Token.Implementation[]`
 
-Defined in `module/activities/activityHelpers.ts:778`
+Defined in `module/activities/activityHelpers.ts:779`
 
 ### setActionUsed
 
@@ -2898,7 +2898,7 @@ Turn workflow token sets' document mode on or off (a world setting: every client
 
 **Returns** `Promise<void>`
 
-Defined in `module/settings.ts:1953`
+Defined in `module/settings.ts:1968`
 
 ### setupTargets
 
@@ -2937,7 +2937,7 @@ Whether save DCs are shown, by dnd5e's challengeVisibility ("player": only for a
 
 **Returns** `boolean`
 
-Defined in `module/settings.ts:1941`
+Defined in `module/settings.ts:1956`
 
 ### showItemInfo
 
@@ -2955,7 +2955,7 @@ Posts an item's card to chat, as dnd5e's display card does.
 
 **Returns** `Promise<ChatMessage<"base" | ModuleSubType | "midi-qol.damage" | "midi-qol.note"> | undefined>`
 
-Defined in `midi-qol.ts:1523`
+Defined in `midi-qol.ts:1534`
 
 ### showUndoQueue
 
@@ -3009,7 +3009,7 @@ midi's socketlib socket, wrapped: `executeAsGM` goes through midi's untimed GM c
 
 **Returns** `SaferSocket`
 
-Defined in `midi-qol.ts:1525`
+Defined in `midi-qol.ts:1536`
 
 ### splitOvertimeSpec
 
@@ -3084,7 +3084,7 @@ Teleports a token, as the GM, to a point on its scene or another scene. Does not
 
 **Returns** `Promise<any>`
 
-Defined in `midi-qol.ts:1650`
+Defined in `midi-qol.ts:1661`
 
 ### testfunc
 
@@ -3102,7 +3102,7 @@ Logs its arguments as a console warning.
 
 **Returns** `void`
 
-Defined in `midi-qol.ts:1617`
+Defined in `midi-qol.ts:1628`
 
 ### toggleStatus
 
@@ -3370,7 +3370,7 @@ Updates effects, as the GM, on an actor, a token's actor or an item. Returns fal
 
 **Returns** `Promise<any>`
 
-Defined in `midi-qol.ts:1701`
+Defined in `midi-qol.ts:1712`
 
 ### useAs
 

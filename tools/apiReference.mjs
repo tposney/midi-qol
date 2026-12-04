@@ -8,6 +8,9 @@ import ts from "typescript";
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const surface = JSON.parse(fs.readFileSync(path.join(root, "docs", "surface.json"), "utf8"));
+// A description or label may be a lang key: the reference gives the English text
+const lang = new Map([...fs.readFileSync(path.join(root, "lang", "en.json"), "utf8").matchAll(/^  "((?:[^"\\]|\\.)+)":\s*"((?:[^"\\]|\\.)*)",?\s*$/gm)].map(m => [m[1], JSON.parse(`"${m[2]}"`)]));
+const english = text => typeof text === "string" && lang.has(text) ? lang.get(text) : text;
 
 const configPath = path.join(root, "tsconfig.json");
 const parsed = ts.parseJsonConfigFileContent(ts.readConfigFile(configPath, ts.sys.readFile).config, ts.sys, root);
@@ -227,7 +230,7 @@ for (const file of sources) {
         const second = node.arguments[1];
         let text;
         if (fn === "defineFact" || fn === "definePoint") text = stringOf(second);
-        else if (fn === "defineService") text = propertyString(second, ["description"]);
+        else if (fn === "defineService") text = english(propertyString(second, ["description"]));
         else if (fn === "registerEvent") text = propertyString(second, ["label", "description"]);
         else if (fn === "registerTag") text = propertyString(second, ["label"]) ?? (second && !ts.isObjectLiteralExpression(second) ? firstString(second) : undefined);
         else if (fn === "registerAction" && second) {

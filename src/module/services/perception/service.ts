@@ -86,11 +86,11 @@ declare module "../../api/services.js" {
 export let perceptionService: ReturnType<typeof defineService<PerceptionProvider>> | undefined;
 
 export function definePerceptionService() {
-  perceptionService = defineService<PerceptionProvider>("perception", {
+  perceptionService = defineService<PerceptionProvider>("perception", { step: "targeting",
     kind: "single",
-    description: "Which detection modes a token senses another with, hiding, imprecise detection modes, whether a token could see a place",
+    label: "midi-qol.Entries.Action.perception", description: "midi-qol.Services.About.perception",
   });
-  perceptionService.register("midi-qol", midiPerception, { label: "Midi-QOL", priority: 0 });
+  perceptionService.register("midi-qol", midiPerception, { label: "midi-qol.EntryEditor.Automation.Source.midi", priority: 0 });
 }
 
 function provider(): PerceptionProvider | undefined {

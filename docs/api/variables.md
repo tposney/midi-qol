@@ -124,7 +124,7 @@ humanoid: string[]
 
 Race and creature type names that count as humanoid; condition data has them as `humanoid`
 
-Defined in `midi-qol.ts:1474`
+Defined in `midi-qol.ts:1485`
 
 ### incapacitatedConditions
 
@@ -134,7 +134,7 @@ incapacitatedConditions: string[]
 
 Statuses and effect names that make a creature incapacitated for `checkIncapacitated` and the concentration check on incapacitation
 
-Defined in `midi-qol.ts:1499`
+Defined in `midi-qol.ts:1510`
 
 ### InvisibleDisadvantageVisionModes
 
@@ -144,7 +144,7 @@ InvisibleDisadvantageVisionModes: string[]
 
 The detection modes that are not imprecise: a use's attacker and targets sense each other only through these
 
-Defined in `midi-qol.ts:1474`
+Defined in `midi-qol.ts:1485`
 
 ### logEvaluationData
 
@@ -204,7 +204,7 @@ midiPropertiesOptions: { triggeredActivityTargetOptions: { value: string; label:
 
 The choices for an activity's triggered activity Targets and Roll As fields, as `{ value, label }` lists
 
-Defined in `midi-qol.ts:1504`
+Defined in `midi-qol.ts:1515`
 
 ### midiReactionEffect
 
@@ -294,7 +294,7 @@ WallsBlockConditions: string[]
 
 Statuses whose creatures can't be targeted, by range or by an area, while Walls block range is on
 
-Defined in `midi-qol.ts:1527`
+Defined in `midi-qol.ts:1538`
 
 ### Workflows
 

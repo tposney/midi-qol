@@ -205,6 +205,16 @@
   "hint": "midi-qol.ConstrainTemplatePlacement.Hint",
   "part": "constrainTemplatePlacement"
  },
+ "services": {
+  "group": "services",
+  "part": "services"
+ },
+ "optionalRules.areaConeSpan": {
+  "group": "rules",
+  "label": "midi-qol.AreaConeSpan.Name",
+  "hint": "midi-qol.AreaConeSpan.Hint",
+  "control": "checkbox"
+ },
  "enforceDeathSaves": {
   "group": "mechanics",
   "label": "midi-qol.EnforceDeathSaves.Name",
@@ -795,6 +805,7 @@
   "group": "rules",
   "label": "midi-qol.Raging.Name",
   "hint": "midi-qol.Raging.Hint",
+  "control": "select",
   "choices": "IncapacitatedOptions"
  },
  "optionalRules.invisAdvantage": {
@@ -830,11 +841,18 @@
   "control": "number",
   "step": "0.1"
  },
- "optionalRules.optionalCritRule": {
+ "optionalRules.optionalCritRuleOn": {
   "group": "rules",
   "label": "midi-qol.OptionalCritRule.Name",
   "hint": "midi-qol.OptionalCritRule.Hint",
-  "control": "number"
+  "control": "checkbox"
+ },
+ "optionalRules.optionalCritRule": {
+  "group": "rules",
+  "label": "midi-qol.OptionalCritRule.Margin",
+  "hint": "midi-qol.OptionalCritRule.MarginHint",
+  "control": "number",
+  "min": "0"
  },
  "optionalRules.showFlankingHighlight": {
   "group": "rules",

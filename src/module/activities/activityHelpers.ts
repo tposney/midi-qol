@@ -1,8 +1,9 @@
 import { tokenFor, tokenOf } from "../lib/tokenResolver.js";
 import { lineAxis, segmentCrossesRect, type ShapeFacts } from "../lib/barrierGeometry.js";
 import { coneSpansRect, type ConeFacts } from "../lib/areaSpan.js";
-import { areaTargetIds, type AreaTargetsQuery } from "../services/areaTargets/service.js";
+import { areaTargetIds, MIDI_AREA_TARGETS, type AreaTargetsQuery } from "../services/areaTargets/service.js";
 import { register } from "../api/services.js";
+import { declareRule, ruleId, ruleOn } from "../../rules/registry.js";
 import { useBarrierBetween } from "../lib/barrierUses.js";
 import { stoppedAfterDialog } from "./afterUseDialog.js";
 import { confirmTargets } from "../services/targetConfirmation/service.js";
@@ -1062,7 +1063,7 @@ function computeTargetsFromRegion(
   const candidates = (canvas.tokens?.placeables ?? []).filter(token =>
     token.actor && isAoETargetable(token, { selfToken, ignoreSelf, AoETargetType, autoTarget }));
 
-  // Which of them the area contains: the areaTargets service's contributors (midi's below)
+  // Which of them the area contains: the areaTargets service's provider, then the areaTargetRules (midi's below)
   const ids = areaTargetIds({ region: regionDoc, candidates: candidates.map(token => token.document), source: selfToken?.document, wallsBlock: wallsBlockTargeting, autoTarget });
   return candidates.filter(token => token.id && ids.has(token.id));
 }
@@ -1117,12 +1118,15 @@ function coneSpanAdds(query: AreaTargetsQuery, inside: ReadonlySet<string>): { a
   return add.length ? { add: idsOf(add) } : undefined;
 }
 
-/** midi's contributors to areaTargets: its geometry, its use of Levels Volumetric Templates, and the cone's point */
+/** midi's part in area targeting: its own test, its adapter for Levels Volumetric Templates, and the cone's point as a rule */
 export function registerAreaTargetContributors(): void {
-  register("areaTargets", "midi-qol.geometry", { contains: geometryContains }, { label: "Midi-QOL: squares' centres" });
-  register("areaTargets", "midi-qol.levelsvolumetrictemplates", { contains: volumetricContains },
+  register("areaTargets", MIDI_AREA_TARGETS, { contains: geometryContains }, { label: "midi-qol.Services.AreaTargets.Midi" });
+  register("areaTargets", "levelsvolumetrictemplates", { contains: volumetricContains },
     { priority: 10, available: () => !!installedModules.get("levelsvolumetrictemplates"), label: "Levels Volumetric Templates" });
-  register("areaTargets", "midi-qol.coneSpan", { adjust: coneSpanAdds }, { label: "Midi-QOL: a creature filling a cone's width" });
+  // An optional rule (Placing templates): switched by its setting, as midi's other rules are
+  const rule = declareRule({ id: ruleId("areaConeSpan"), setting: "areaConeSpan", service: "areaTargetRules", label: "midi-qol.AreaConeSpan.Name",
+    settings: () => ({areaConeSpan: new foundry.data.fields.BooleanField({ label: "midi-qol.AreaConeSpan.Name", hint: "midi-qol.AreaConeSpan.Hint", initial: true })}) });
+  register("areaTargetRules", rule.id, { adjust: coneSpanAdds }, { label: rule.label, available: () => ruleOn("areaConeSpan") });
 }
 
 /** An area placed on one side of a barrier to uses leaves out those on the other (lib/barrierUses.ts) */

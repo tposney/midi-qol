@@ -104,9 +104,9 @@ export const midiSaveProviders: Record<string, SaveRequestProvider> = {
 };
 
 export function registerMidiSaveProviders() {
-  saveRequestsService.register(MIDI_SAVE_PROVIDERS.roll, roll, { label: "Midi-QOL: roll" });
-  saveRequestsService.register(MIDI_SAVE_PROVIDERS.player, player, { label: "Midi-QOL: the player's dialog" });
-  saveRequestsService.register(MIDI_SAVE_PROVIDERS.chat, chat, { label: "Midi-QOL: chat card" });
+  saveRequestsService.register(MIDI_SAVE_PROVIDERS.roll, roll, { label: "midi-qol.Services.Member.saveRoll" });
+  saveRequestsService.register(MIDI_SAVE_PROVIDERS.player, player, { label: "midi-qol.Services.Member.saveDialog" });
+  saveRequestsService.register(MIDI_SAVE_PROVIDERS.chat, chat, { label: "midi-qol.Services.Member.saveChat" });
   saveRequestsService.register(MIDI_SAVE_PROVIDERS.monks, monks, { label: "Monk's TokenBar", available: () => !!installedModules.get("monks-tokenbar") });
   saveRequestsService.register(MIDI_SAVE_PROVIDERS.flash, flash, { label: "Flash Rolls 5e", available: () => !!installedModules.get("flash-rolls-5e") });
   saveRequestsService.register(MIDI_SAVE_PROVIDERS.epic, epic, { label: "Epic Rolls 5e", available: () => !!installedModules.get("epic-rolls-5e") });

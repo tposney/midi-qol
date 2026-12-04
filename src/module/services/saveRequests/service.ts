@@ -46,9 +46,9 @@ declare module "../../api/services.js" {
 export let saveRequestsService: ReturnType<typeof defineService<SaveRequestProvider>>;
 
 export function defineSaveRequestsService() {
-  saveRequestsService = defineService<SaveRequestProvider>("saveRequests", {
+  saveRequestsService = defineService<SaveRequestProvider>("saveRequests", { setBy: ["playerRollSaves", "rollNPCSaves", "rollNPCLinkedSaves"], step: "saves",
     kind: "contributors",
-    description: "How a target's save or check is rolled: midi's roll, the player's dialog, a chat card, Monk's TokenBar, Flash Rolls, Epic Rolls"
+    label: "midi-qol.Services.Name.saveRequests", description: "midi-qol.Services.About.saveRequests"
   });
 }
 

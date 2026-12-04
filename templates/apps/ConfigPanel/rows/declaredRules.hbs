@@ -1,0 +1,22 @@
+{{#each declaredRules}}
+<h4>{{localize this.label}}</h4>
+{{#each this.settings}}
+{{#if this.field}}
+{{formGroup this.field name=this.name value=this.value localize=true}}
+{{else}}
+<div class="form-group">
+    <label>{{localize this.label}}</label>
+    {{#if this.choices}}
+    <select name="{{this.name}}" data-dtype="String">{{selectOptions this.choices selected=this.value localize=true}}</select>
+    {{else if (eq this.type "boolean")}}
+    <input type="checkbox" name="{{this.name}}" data-dtype="Boolean" {{checked this.value}} />
+    {{else if (eq this.type "number")}}
+    <input type="number" name="{{this.name}}" value="{{this.value}}" data-dtype="Number" step="any" />
+    {{else}}
+    <input type="text" name="{{this.name}}" value="{{this.value}}" />
+    {{/if}}
+    {{#if this.hint}}<div class="notes midi-qol-faint">{{localize this.hint}}</div>{{/if}}
+</div>
+{{/if}}
+{{/each}}
+{{/each}}

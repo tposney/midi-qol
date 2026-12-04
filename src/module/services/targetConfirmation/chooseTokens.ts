@@ -99,11 +99,11 @@ declare module "../../api/services.js" {
 export let chooseTokensService: ReturnType<typeof defineService<ChooseTokensProvider>>;
 
 export function defineChooseTokensService() {
-  chooseTokensService = defineService<ChooseTokensProvider>("chooseTokens", {
+  chooseTokensService = defineService<ChooseTokensProvider>("chooseTokens", { step: "targeting",
     kind: "single",
-    description: "Ask the user to pick some of a list of tokens"
+    label: "midi-qol.Services.Name.chooseTokens", description: "midi-qol.Services.About.chooseTokens"
   });
-  chooseTokensService.register("midi-qol", midiChooser, { label: "Midi-QOL token chooser" });
+  chooseTokensService.register("midi-qol", midiChooser, { label: "midi-qol.EntryEditor.Automation.Source.midi" });
 }
 
 /**

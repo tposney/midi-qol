@@ -334,5 +334,5 @@ export function showsBonusRolls(candidates: readonly OfferedBonus[]): boolean {
 }
 
 export function registerOptionalFlagBonuses() {
-  register("rollBonuses", OPTIONAL_FLAGS_CONTRIBUTOR, { for: flagCandidates });
+  register("rollBonuses", OPTIONAL_FLAGS_CONTRIBUTOR, { for: flagCandidates }, { label: "midi-qol.Services.Label.optionalFlags" });
 }

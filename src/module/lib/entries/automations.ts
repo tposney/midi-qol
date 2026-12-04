@@ -41,7 +41,7 @@ declare module "../../api/services.js" {
 }
 
 export function defineEntryAutomationsService() {
-  defineService<EntryAutomationsContributor>("entryAutomations", { kind: "contributors", description: "Other automation on an item, activity or effect, described in the entry editor" });
+  defineService<EntryAutomationsContributor>("entryAutomations", { kind: "contributors", label: "midi-qol.Services.Name.entryAutomations", description: "midi-qol.Services.About.entryAutomations" });
 }
 
 /** Every reader's notes for a document */
@@ -150,6 +150,6 @@ function catDescribe(document: object): AutomationNote[] {
 }
 
 export function registerMidiAutomationReaders() {
-  register("entryAutomations", "midi-qol.macros", { describe: midiDescribe }, { label: "Midi-QOL: on-use and item macros" });
+  register("entryAutomations", "midi-qol.macros", { describe: midiDescribe }, { label: "midi-qol.Services.Member.macros" });
   register("entryAutomations", "midi-qol.cat", { describe: catDescribe }, { label: "Coven's Automation Toolkit macros", available: () => !!game.modules?.get("cat")?.active });
 }

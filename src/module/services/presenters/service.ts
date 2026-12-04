@@ -43,7 +43,7 @@ declare module "../../api/services.js" {
 export let presentersService: ReturnType<typeof defineService<Presenter>> | undefined;
 
 export function definePresentersService() {
-  presentersService = defineService<Presenter>("presenters", { kind: "contributors", description: "Animations, sounds and text for a use's cues" });
+  presentersService = defineService<Presenter>("presenters", { kind: "contributors", label: "midi-qol.Services.Name.presenters", description: "midi-qol.Services.About.presenters" });
 }
 
 /** The user's order for a channel: its listed presenters first, in that order, then the rest by priority */

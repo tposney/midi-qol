@@ -212,10 +212,10 @@ async function sequencerShow(token: TokenDocument.Implementation, visuals: reado
 }
 
 export function registerTokenVisualProviders() {
-  tokenVisualsService.register("midi-qol.midi", { kinds: ["duplicates", "blur", "glow"], show: midiShow }, { label: "Midi-QOL (drawn on each client)", priority: 0 });
+  tokenVisualsService.register("midi-qol.midi", { kinds: ["duplicates", "blur", "glow"], show: midiShow }, { label: "midi-qol.Services.Member.drawnHere", priority: 0 });
   tokenVisualsService.register("midi-qol.tokenmagic", { kinds: TM_KINDS, show: tokenMagicShow },
     { label: "Token Magic FX", priority: 20, available: () => !!game.modules.get("tokenmagic")?.active });
   tokenVisualsService.register("midi-qol.sequencer", { kinds: SEQ_KINDS, files: true, show: sequencerShow },
-    { label: "Sequencer (JB2A where it has an animation)", priority: 10, available: () => !!game.modules.get("sequencer")?.active });
+    { label: "midi-qol.Services.Member.sequencer", priority: 10, available: () => !!game.modules.get("sequencer")?.active });
 }
 

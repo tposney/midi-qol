@@ -161,7 +161,7 @@ export const CONDITION_RULES = ruleId("conditionRules");
 export function initConditionRules() {
   // Optional rule conditionRules (a policy of midi's conditions: the 2024 conditions' roll effects as effect changes)
   declareRule({ id: CONDITION_RULES, setting: "conditionRules", service: "policy", label: "midi-qol.ConditionRules.Name",
-    settings: [{ key: "conditionRules", type: "boolean", label: "midi-qol.ConditionRules.Name", hint: "midi-qol.ConditionRules.Hint", default: false }] });
+    settings: () => ({conditionRules: new foundry.data.fields.BooleanField({ label: "midi-qol.ConditionRules.Name", hint: "midi-qol.ConditionRules.Hint", initial: false })}) });
   for (const [status, rule] of Object.entries(midiConditionRules)) registerConditionRule(status, rule);
   Hooks.on("preCreateActiveEffect", addConditionChanges);
   globalThis.libWrapper.register(MODULE_ID, "dnd5e.dataModels.actor.CommonTemplate.prototype.prepareAbilities", prepareAbilities, "WRAPPER");

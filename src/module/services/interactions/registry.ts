@@ -335,8 +335,8 @@ const gmOnly = (target: InteractionTarget | undefined, kind: InteractionTargetKi
 
 export function registerInteractionBasics() {
   reachService = defineService<InteractionReachProvider>("interactionReach", { kind: "single",
-    description: "Whether a creature reaches what an interaction acts on: range and sight" });
-  reachService.register("midi-qol", midiReach, { label: "Midi-QOL", priority: 0 });
+    label: "midi-qol.Services.Name.interactionReach", description: "midi-qol.Services.About.interactionReach" });
+  reachService.register("midi-qol", midiReach, { label: "midi-qol.EntryEditor.Automation.Source.midi", priority: 0 });
   game.settings?.register("midi-qol", REACH_SETTING as never, { scope: "world", config: false, type: Object, default: {} } as never);
   registerMidiTargetKinds();
   defineObjectSurface();

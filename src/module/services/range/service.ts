@@ -40,11 +40,11 @@ declare module "../../api/services.js" {
 export let rangeService: ReturnType<typeof defineService<RangeProvider>>;
 
 export function defineRangeService() {
-  rangeService = defineService<RangeProvider>("range", {
+  rangeService = defineService<RangeProvider>("range", { step: "targeting",
     kind: "single",
-    description: "Whether an activity's targets are in range, at long range or out of reach"
+    label: "midi-qol.Entries.Form.Range", description: "midi-qol.Services.About.range"
   });
-  rangeService.register("midi-qol", { check: ({ activity, token, targets, showWarning }) => midiActivityRange(activity, token, targets, showWarning) }, { label: "Midi-QOL" });
+  rangeService.register("midi-qol", { check: ({ activity, token, targets, showWarning }) => midiActivityRange(activity, token, targets, showWarning) }, { label: "midi-qol.EntryEditor.Automation.Source.midi" });
 }
 
 /** The active provider's answer, or midi's check when it has none. */

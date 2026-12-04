@@ -192,7 +192,7 @@ export function registerCombatRecorder(api: RecorderApi) {
     }
   };
 
-  api.services.register("combatRecord", "midi-qol.combatRecorder", provider, { label: "Midi-QOL: combat recorder", priority: -100 });
+  api.services.register("combatRecord", "midi-qol.combatRecorder", provider, { label: "midi-qol.Services.Member.combatRecorder", priority: -100 });
   Hooks.on("midi-qol.cue" as never, onCue as never);
   Hooks.on("midi-qol.cueReceived" as never, onCue as never);
   Hooks.on("createActiveEffect", (effect: ActiveEffect.Implementation) => onEffect(effect, "effectGained"));

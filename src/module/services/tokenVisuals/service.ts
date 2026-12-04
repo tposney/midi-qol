@@ -61,7 +61,7 @@ export let tokenVisualsService: ReturnType<typeof defineService<TokenVisualsProv
 export function defineTokenVisualsService() {
   tokenVisualsService = defineService<TokenVisualsProvider>("tokenVisuals", {
     kind: "contributors",
-    description: "Draws what effects show on their bearer's token (Mirror Image's duplicates, Blur, a glow); each kind by the best provider that draws it"
+    label: "midi-qol.Services.Name.tokenVisuals", description: "midi-qol.Services.About.tokenVisuals"
   });
 }
 

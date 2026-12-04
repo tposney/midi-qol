@@ -41,7 +41,7 @@ declare module "../../api/services.js" {
 }
 
 export function defineSearchablesService() {
-  defineService<SearchablesContributor>("searchables", { kind: "contributors", description: "What a Search can find: hidden creatures, traps, objects" });
+  defineService<SearchablesContributor>("searchables", { kind: "contributors", label: "midi-qol.Interactions.Search.name", description: "midi-qol.Services.About.searchables" });
 }
 
 /** Everything a search by this searcher could find now: the contributors' candidates within Search's reach */
@@ -134,5 +134,5 @@ export function searchHidden(searcher: TokenDocument.Implementation, total: numb
 }
 
 export function registerSearchContributors() {
-  register("searchables", "midi-qol.hiddenCreatures", hiddenCreatures, { label: "Midi-QOL: hiding creatures" });
+  register("searchables", "midi-qol.hiddenCreatures", hiddenCreatures, { label: "midi-qol.Services.Member.hidingCreatures" });
 }

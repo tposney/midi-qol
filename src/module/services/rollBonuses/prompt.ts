@@ -35,9 +35,9 @@ declare module "../../api/services.js" {
 export let bonusPromptService: ReturnType<typeof defineService<BonusPromptProvider>>;
 
 export function defineBonusPromptService(selector: () => string | undefined) {
-  bonusPromptService = defineService<BonusPromptProvider>("bonusPrompt", {
+  bonusPromptService = defineService<BonusPromptProvider>("bonusPrompt", { step: "attack",
     kind: "single",
-    description: "The window optional roll bonuses are offered in",
+    label: "midi-qol.Services.Name.bonusPrompt", description: "midi-qol.Services.About.bonusPrompt",
     selector
   });
 }

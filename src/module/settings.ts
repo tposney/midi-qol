@@ -100,6 +100,11 @@ export class ConfigSettings {
   autoRemoveTemplate: boolean = true;
   autoRemoveInstantaneousTemplate: boolean = false;
   constrainTemplatePlacement: boolean = false;
+  /**
+   * By service (api/services.ts): the table's choice of provider for a single service with no setting of its own, and the
+   * values of settings its providers or contributors declared without storage of their own (by provider id; "": the service's)
+   */
+  services: Record<string, { provider?: string, settings?: Record<string, Record<string, unknown>> }> = {};
   templateSnapping: string = "full";
   autoRollAttack: boolean = false;
   autoRollDamage: string = "none";
@@ -246,6 +251,7 @@ export class ConfigSettings {
     targetMustBeSeen: "enforce",
     conditionRules: false,
     coverCalculation: "none",
+    areaConeSpan: true,
     criticalNat20: false,
     criticalSaves: false,
     displayBonusRolls: true,
@@ -260,7 +266,9 @@ export class ConfigSettings {
     maxDRValue: false,
     nearbyAllyRanged: 0,
     nearbyFoe: 0,
-    optionalCritRule: -1,
+    optionalCritRuleOn: false,
+    /** The margin while optionalCritRuleOn: an attack this much above the AC is a critical */
+    optionalCritRule: 10,
     vitalityItem: "", // Item name for vitality pool feature
     vitalityDeadCondition: "dead", // Condition to apply when vitality reaches 0
     vitalityDeathRequires: "vitalityOnly", // "vitalityOnly" = dead when vitality=0, "vitalityAndHP" = dead when vitality=0 AND HP=0
@@ -292,7 +300,7 @@ export function checkRule(rule: keyof (typeof configSettings.optionalRules)) {
  */
 export const GATED_RULES_OFF = {
   activeDefence: false, challengeModeArmor: "none", checkFlanking: "off", conditionRules: false, criticalNat20: false, criticalSaves: false,
-  hiddenAdvantage: "none", invisAdvantage: "none", maxDRValue: false, nearbyAllyRanged: 0, nearbyFoe: 0, optionalCritRule: -1, vitalityItem: ""
+  hiddenAdvantage: "none", invisAdvantage: "none", maxDRValue: false, nearbyAllyRanged: 0, nearbyFoe: 0, optionalCritRuleOn: false, vitalityItem: ""
 } as const;
 
 /** Resets ConfigSettings and midi's world settings to their defaults (not PreferredGM, tracking data or sounds). */
@@ -707,6 +715,13 @@ export let fetchParams = () => {
   if (configSettings.showFastForward === undefined) configSettings.showFastForward = true;
   if (configSettings.highlightSuccess === undefined) configSettings.highlightSuccess = true;
   if (configSettings.highLightCriticalAttackOnly === undefined) configSettings.highLightCriticalAttackOnly = false;
+  // The critical margin had no switch of its own: a margin of -1 was off. Its switch is now a setting; a stored -1 is
+  // off with the default margin
+  const storedRules = configSettings.optionalRules as Record<string, unknown> | undefined;
+  if (storedRules && typeof storedRules.optionalCritRule === "number") {
+    if (storedRules.optionalCritRuleOn === undefined) storedRules.optionalCritRuleOn = storedRules.optionalCritRule > -1;
+    if (storedRules.optionalCritRule < 0) delete storedRules.optionalCritRule;
+  }
   configSettings.optionalRules = foundry.utils.mergeObject(new ConfigSettings().optionalRules, configSettings.optionalRules ?? {}, { overwrite: true, insertKeys: true, insertValues: true });
   // Stored under a capitalised key by older versions; carried over once.
   if ("ActiveDefenceDC" in configSettings.optionalRules) {

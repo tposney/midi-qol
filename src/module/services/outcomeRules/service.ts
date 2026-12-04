@@ -48,13 +48,13 @@ export let saveOutcomeService: ReturnType<typeof defineService<SaveOutcomeContri
 export let attackOutcomeService: ReturnType<typeof defineService<AttackOutcomeContributor>>;
 
 export function defineOutcomeServices() {
-  saveOutcomeService = defineService<SaveOutcomeContributor>("saveOutcome", {
+  saveOutcomeService = defineService<SaveOutcomeContributor>("saveOutcome", { step: "saves",
     kind: "contributors",
-    description: "Whether a save succeeded, once rolled (midi's: total >= DC; a rule may decide instead)"
+    label: "midi-qol.Services.Name.saveOutcome", description: "midi-qol.Services.About.saveOutcome"
   });
-  attackOutcomeService = defineService<AttackOutcomeContributor>("attackOutcome", {
+  attackOutcomeService = defineService<AttackOutcomeContributor>("attackOutcome", { step: "hit",
     kind: "contributors",
-    description: "Whether a hit is a critical, at the hit check with the target's AC"
+    label: "midi-qol.Services.Name.attackOutcome", description: "midi-qol.Services.About.attackOutcome"
   });
 }
 

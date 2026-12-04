@@ -94,5 +94,5 @@ async function entryCandidates(query: RollBonusQuery): Promise<BonusCandidate[]>
 
 /** Entries' roll bonuses as a rollBonuses contributor (after the service is defined) */
 export function registerEntryRollBonuses() {
-  register("rollBonuses", "midi-qol.entries", { for: entryCandidates });
+  register("rollBonuses", "midi-qol.entries", { for: entryCandidates }, { label: "midi-qol.Services.Member.rules" });
 }

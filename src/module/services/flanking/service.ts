@@ -40,9 +40,9 @@ declare module "../../api/services.js" {
 export let flankingService: ReturnType<typeof defineService<FlankingProvider>>;
 
 export function defineFlankingService() {
-  flankingService = defineService<FlankingProvider>("flanking", {
+  flankingService = defineService<FlankingProvider>("flanking", { setBy: ["optionalRules.checkFlanking"], step: "attack",
     kind: "single",
-    description: "Whether an attacker flanks a target, and whether a target is flanked"
+    label: "midi-qol.Flanking", description: "midi-qol.Services.About.flanking"
   });
 }
 

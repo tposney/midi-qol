@@ -105,10 +105,10 @@ declare module "../../api/services.js" {
 export let responsesService: ReturnType<typeof defineService<ResponseContributor>>;
 
 export function defineResponsesService() {
-  responsesService = defineService<ResponseContributor>("responses", {
+  responsesService = defineService<ResponseContributor>("responses", { setBy: ["doReactions", "gmDoReactions", "opportunityAttacks"], step: "use",
     kind: "contributors",
     contract: 3,
-    description: "The reactions a creature is offered when it is attacked, hit, missed, damaged or saves: activities, (contract 2) offers that aren't whole activities, and (contract 3) adjusting what the others offered"
+    label: "midi-qol.ItemView.Section.reactions", description: "midi-qol.Services.About.responses"
   });
 }
 

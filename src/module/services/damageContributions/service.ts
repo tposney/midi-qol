@@ -46,9 +46,9 @@ declare module "../../api/services.js" {
 export let damageContributionsService: ReturnType<typeof defineService<DamageContributor>>;
 
 export function defineDamageContributionsService() {
-  damageContributionsService = defineService<DamageContributor>("damageContributions", {
+  damageContributionsService = defineService<DamageContributor>("damageContributions", { step: "damage",
     kind: "contributors",
-    description: "Damage a module adds to a use at its damage step, each its own damage message"
+    label: "midi-qol.Services.Name.damageContributions", description: "midi-qol.Services.About.damageContributions"
   });
 }
 

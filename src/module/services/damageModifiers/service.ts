@@ -40,9 +40,9 @@ declare module "../../api/services.js" {
 export let damageModifiersService: ReturnType<typeof defineService<DamageModifierContributor>>;
 
 export function defineDamageModifiersService() {
-  damageModifiersService = defineService<DamageModifierContributor>("damageModifiers", {
+  damageModifiersService = defineService<DamageModifierContributor>("damageModifiers", { step: "damage",
     kind: "contributors",
-    description: "Damage bonuses and reductions per target, in stages (bonus, flat reduction, percent reduction, complete), shown on the damage card"
+    label: "midi-qol.Services.Name.damageModifiers", description: "midi-qol.Services.About.damageModifiers"
   });
 }
 

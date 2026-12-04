@@ -19,12 +19,12 @@ export const defenceMessageMode = () => toMessageMode((ruleValue("activeDefenceS
 
 export function registerActiveDefenceRule() {
   const rule = declareRule({ id: ACTIVE_DEFENCE_RULE, setting: "activeDefence", service: "useFlow", label: "midi-qol.ActiveDefence.Name",
-    settings: [
-      { key: "activeDefence", type: "boolean", label: "midi-qol.ActiveDefence.Name", hint: "midi-qol.ActiveDefence.Hint", default: false },
-      { key: "activeDefenceModifier", type: "number", label: "midi-qol.ActiveDefenceModifier.Name", hint: "midi-qol.ActiveDefenceModifier.Hint", default: 11 },
-      { key: "activeDefenceShow", type: "string", label: "midi-qol.ActiveDefenceShow.Name", hint: "midi-qol.ActiveDefenceShow.Hint", default: "self",
-        choices: Object.fromEntries(Object.entries(CONFIG.ChatMessage?.modes ?? {}).filter(([mode]) => mode !== "ic").map(([mode, { label }]) => [mode, label])) }
-    ] });
+    settings: () => ({
+      activeDefence: new foundry.data.fields.BooleanField({ label: "midi-qol.ActiveDefence.Name", hint: "midi-qol.ActiveDefence.Hint", initial: false }),
+      activeDefenceModifier: new foundry.data.fields.NumberField({ label: "midi-qol.ActiveDefenceModifier.Name", hint: "midi-qol.ActiveDefenceModifier.Hint", initial: 11 }),
+      activeDefenceShow: new foundry.data.fields.StringField({ label: "midi-qol.ActiveDefenceShow.Name", hint: "midi-qol.ActiveDefenceShow.Hint", initial: "self",
+        choices: Object.fromEntries(Object.entries(CONFIG.ChatMessage?.modes ?? {}).filter(([mode]) => mode !== "ic").map(([mode, { label }]) => [mode, label])) })
+    }) });
   // An attack by the GM's creature runs the active defence flow
   useFlowService.register(rule.id, {
     for: ({ activity }) => game.user?.isGM && activity.attack ? { workflowClass: ActiveDefenceWorkflow } : undefined

@@ -30,12 +30,12 @@ let midiDefault: TargetConfirmationProvider | undefined;
 
 /** `midiConfirm` is midi's dialog (passed in to keep this module free of an import cycle with activityHelpers). */
 export function defineTargetConfirmationService(midiConfirm: (activity: Activity, options: TargetConfirmationOptions) => Promise<boolean>) {
-  targetConfirmationService = defineService<TargetConfirmationProvider>("targetConfirmation", {
+  targetConfirmationService = defineService<TargetConfirmationProvider>("targetConfirmation", { step: "targeting",
     kind: "single",
-    description: "Confirm or change a use's targets before it goes on"
+    label: "midi-qol.TargetConfirmation.Name", description: "midi-qol.Services.About.targetConfirmation"
   });
   midiDefault = { confirm: ({ activity, options }) => midiConfirm(activity, options) };
-  targetConfirmationService.register("midi-qol", midiDefault, { label: "Midi-QOL target confirmation" });
+  targetConfirmationService.register("midi-qol", midiDefault, { label: "midi-qol.EntryEditor.Automation.Source.midi" });
 }
 
 /** The active provider's answer (midi's dialog when no other provider is registered). */

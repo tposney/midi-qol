@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeProviderId, all, defineModuleService, defineService, entries, get, isProvider, providers, register, reportServiceProblem, setServiceProblemReporter, unregister, unwrap, wrap } from "../src/module/api/services.js";
+import { activeProviderId, all, defineModuleService, defineService, entries, get, isProvider, providers, register, reportServiceProblem, setServiceChoices, setServiceProblemReporter, unregister, unwrap, wrap } from "../src/module/api/services.js";
 import { hookCalls } from "./setup.js";
 
 type Answer = () => string;
@@ -149,3 +149,38 @@ describe("wrappers: priority, no provider, failures", () => {
   });
 });
 
+describe("the table's choices", () => {
+  it("a single service with no selector uses the chosen provider while it is available, else the highest priority", () => {
+    const id = fresh();
+    let available = true;
+    register<Answer>(id, "midi", () => "midi");
+    register<Answer>(id, "other", () => "other", { priority: 10 });
+    register<Answer>(id, "adapter", () => "adapter", { priority: 5, available: () => available });
+    setServiceChoices(serviceId => serviceId === id ? { provider: "midi" } : undefined);
+    expect(get<Answer>(id)?.()).toBe("midi");
+    setServiceChoices(serviceId => serviceId === id ? { provider: "adapter" } : undefined);
+    expect(get<Answer>(id)?.()).toBe("adapter");
+    available = false;
+    setServiceChoices(serviceId => serviceId === id ? { provider: "adapter" } : undefined);
+    expect(get<Answer>(id)?.()).toBe("other");
+    setServiceChoices(() => undefined);
+    expect(get<Answer>(id)?.()).toBe("other");
+  });
+
+  it("a service's own selector comes before the table's choice", () => {
+    const id = fresh("single", () => "midi");
+    register<Answer>(id, "midi", () => "midi");
+    register<Answer>(id, "other", () => "other");
+    setServiceChoices(() => ({ provider: "other" }));
+    expect(get<Answer>(id)?.()).toBe("midi");
+    setServiceChoices(() => undefined);
+  });
+
+  it("a reader that throws is as no choice", () => {
+    const id = fresh();
+    register<Answer>(id, "midi", () => "midi");
+    setServiceChoices(() => { throw new Error("settings not ready"); });
+    expect(get<Answer>(id)?.()).toBe("midi");
+    setServiceChoices(() => undefined);
+  });
+});

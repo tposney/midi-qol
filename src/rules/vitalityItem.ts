@@ -15,5 +15,5 @@ export function vitalityItemName(): string | undefined {
 
 export function registerVitalityItemRule() {
   declareRule({ id: VITALITY_RULE, setting: "vitalityItem", service: "policy", label: "midi-qol.OptionalRuleVitality.Name",
-    settings: [{ key: "vitalityItem", type: "string", label: "midi-qol.OptionalRuleVitality.Name", hint: "midi-qol.OptionalRuleVitality.Hint", default: "" }] });
+    settings: () => ({vitalityItem: new foundry.data.fields.StringField({ label: "midi-qol.OptionalRuleVitality.Name", hint: "midi-qol.OptionalRuleVitality.Hint", initial: "" })}) });
 }

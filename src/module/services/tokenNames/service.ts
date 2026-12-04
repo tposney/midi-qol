@@ -63,9 +63,9 @@ function hideNpcNamesShownName({ token }: TokenNameQuery): string | undefined {
 export function defineTokenNamesService() {
   tokenNamesService = defineService<TokenNamesProvider>("tokenNames", {
     kind: "single",
-    description: "The name a user is shown for a token (name hiding)"
+    label: "midi-qol.Services.Name.tokenNames", description: "midi-qol.Services.About.tokenNames"
   });
-  tokenNamesService.register("midi-qol", { shownName: midiShownName }, { label: "Midi-QOL: Anonymous, Hide NPC Names or Hide NPC names", priority: 0 });
+  tokenNamesService.register("midi-qol", { shownName: midiShownName }, { label: "midi-qol.Services.Member.nameHiding", priority: 0 });
 }
 
 /** The active provider's name for `token` shown to `user` (default: this user); undefined: its own name */

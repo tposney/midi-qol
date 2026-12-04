@@ -2,7 +2,7 @@
 
 [midi-qol API](README.md) / Missing comments
 
-548 names have no description in the source.
+546 names have no description in the source.
 
 - MidiQOL.actionQueue
 - MidiQOL.attack.cancel
@@ -172,8 +172,6 @@
 - MidiQOL.rules.sources
 - MidiQOL.saveRequests.midiProvider
 - MidiQOL.saveRequests.PendingSaves
-- MidiQOL.services.list
-- MidiQOL.services.providers
 - MidiQOL.services.register
 - MidiQOL.services.unregister
 - MidiQOL.services.unwrap
@@ -555,7 +553,7 @@
 
 ## Parameters without @param
 
-7 described functions have a parameter with no @param text; 223 more are functions with no description at all.
+9 described functions have a parameter with no @param text; 222 more are functions with no description at all.
 
 ### Described functions
 
@@ -565,6 +563,8 @@
 | `MidiQOL.entries.registerEditorSection` | section | module/lib/entries/editorSections.ts:56 |
 | `MidiQOL.entries.registerHome` | id, provider | module/lib/entries/homes.ts:69 |
 | `MidiQOL.hud.switcher` | role | module/services/turnModel/hud.ts:235 |
+| `MidiQOL.services.hasOwnSelector` | serviceId | module/api/services.ts:337 |
+| `MidiQOL.services.setSetting` | serviceId, memberId, key, value | module/api/services.ts:132 |
 | `MidiQOL.TokenDocumentSet#add` | member | module/lib/tokenDocumentSet.ts:161 |
 | `MidiQOL.TokenDocumentSet#delete` | member | module/lib/tokenDocumentSet.ts:167 |
 | `MidiQOL.TokenDocumentSet#forEach` | callback, thisArg | module/lib/tokenDocumentSet.ts:197 |
@@ -691,15 +691,14 @@
 | `MidiQOL.optionalRules.conditions.get` | status | rules/conditionRules.ts:65 |
 | `MidiQOL.optionalRules.conditions.register` | status, rule | rules/conditionRules.ts:38 |
 | `MidiQOL.optionalRules.conditions.remove` | status | rules/conditionRules.ts:66 |
-| `MidiQOL.optionalRules.undeclare` | id | rules/registry.ts:127 |
+| `MidiQOL.optionalRules.undeclare` | id | rules/registry.ts:162 |
 | `MidiQOL.requests.for` | actorUuid | module/lib/requests.ts:145 |
 | `MidiQOL.requests.unregisterHandler` | type | module/lib/requests.ts:43 |
 | `MidiQOL.rules.register` | source, rule, options | module/lib/entries/rules.ts:47 |
-| `MidiQOL.saveRequests.midiProvider` | id | midi-qol.ts:1484 |
-| `MidiQOL.services.providers` | serviceId | module/api/services.ts:215 |
-| `MidiQOL.services.register` | serviceId, providerId, provider, options | module/api/services.ts:111 |
-| `MidiQOL.services.unregister` | serviceId, providerId | module/api/services.ts:118 |
-| `MidiQOL.services.unwrap` | serviceId, wrapperId | module/api/services.ts:140 |
+| `MidiQOL.saveRequests.midiProvider` | id | midi-qol.ts:1495 |
+| `MidiQOL.services.register` | serviceId, providerId, provider, options | module/api/services.ts:213 |
+| `MidiQOL.services.unregister` | serviceId, providerId | module/api/services.ts:220 |
+| `MidiQOL.services.unwrap` | serviceId, wrapperId | module/api/services.ts:242 |
 | `MidiQOL.steps.get` | id | module/steps/api.ts:64 |
 | `MidiQOL.steps.insert` | change | module/steps/api.ts:45 |
 | `MidiQOL.steps.remove` | change | module/steps/api.ts:54 |

@@ -10,6 +10,6 @@ const criticalSaves: SaveOutcomeContributor = {
 
 export function registerCriticalSavesRule() {
   const rule = declareRule({ id: ruleId("criticalSaves"), setting: "criticalSaves", service: "saveOutcome", label: "midi-qol.CriticalSaves.Name",
-    settings: [{ key: "criticalSaves", type: "boolean", label: "midi-qol.CriticalSaves.Name", hint: "midi-qol.CriticalSaves.Hint", default: false }] });
+    settings: () => ({criticalSaves: new foundry.data.fields.BooleanField({ label: "midi-qol.CriticalSaves.Name", hint: "midi-qol.CriticalSaves.Hint", initial: false })}) });
   saveOutcomeService.register(rule.id, criticalSaves, { label: rule.label, available: () => ruleOn("criticalSaves") });
 }

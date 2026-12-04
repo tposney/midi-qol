@@ -1,0 +1,39 @@
+{{#each serviceBlocks}}
+{{#if this.firstOfStep}}<div class="notes"><strong>{{localize (concat "midi-qol.Config.Step." this.step)}}</strong></div>{{/if}}
+<div class="midi-qol-box" data-service="{{this.id}}">
+<div class="midi-qol-settings heading" data-tooltip="{{this.description}}">{{this.label}}</div>
+{{#if this.ownSetting}}<div class="notes midi-qol-faint">{{localize "midi-qol.Services.OwnSetting"}}</div>{{/if}}
+{{#if this.choice}}
+<div class="form-group">
+    <label>{{localize "midi-qol.Services.Provider"}}</label>
+    <select name="{{this.choice.name}}" data-dtype="String">
+        <option value="" {{#unless this.choice.chosen}}selected{{/unless}}>{{localize "midi-qol.Services.Automatic"}}</option>
+        {{#each this.choice.options}}
+        <option value="{{this.id}}" {{#if (eq this.id ../choice.chosen)}}selected{{/if}}>{{localize this.label}}{{#unless this.available}} - {{localize "midi-qol.Services.NotActive"}}{{/unless}}</option>
+        {{/each}}
+    </select>
+</div>
+{{/if}}
+{{#each this.settings}}
+{{formGroup this.field name=this.name value=this.value localize=true}}
+{{/each}}
+{{#each this.copies}}
+<div class="form-group" data-midi-copy-row><label></label><span data-midi-copy="{{this}}"></span></div>
+{{/each}}
+{{#each this.members}}
+{{#if this.copies.length}}
+{{#each this.copies}}
+<div class="form-group" data-midi-copy-row data-member="{{../id}}"><label></label><span data-midi-copy="{{this}}"></span></div>
+{{/each}}
+{{else}}
+<div class="form-group" data-member="{{this.id}}">
+    <label>{{localize this.label}}{{#unless this.available}} - {{localize "midi-qol.Services.NotActive"}}{{/unless}}</label>
+    <input type="checkbox" disabled data-tooltip="midi-qol.Services.Always" {{checked this.inUse}} />
+</div>
+{{/if}}
+{{#each this.settings}}
+{{formGroup this.field name=this.name value=this.value localize=true}}
+{{/each}}
+{{/each}}
+</div>
+{{/each}}

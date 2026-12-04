@@ -115,5 +115,5 @@ async function adjustOffers(query: ResponseQuery, candidates: readonly ResponseC
 export function registerReactionOffers() {
   registerEvent(REACTION_OFFERS, { label: "The bearer's reaction prompt is made: what it offers (event.reaction: the trigger)" });
   registerAction("reactionOffers", reactionOffersAction);
-  register("responses", "midi-qol.reactionOffers", { aboutOthers: true, adjust: adjustOffers }, { label: "Midi-QOL: rules changing reaction offers" });
+  register("responses", "midi-qol.reactionOffers", { aboutOthers: true, adjust: adjustOffers }, { label: "midi-qol.Services.Member.reactionOffers" });
 }

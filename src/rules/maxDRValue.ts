@@ -12,5 +12,5 @@ export const largestReductionOnly = () => ruleOn("maxDRValue");
 
 export function registerMaxDRValueRule() {
   declareRule({ id: MAX_DR_RULE, setting: "maxDRValue", service: "policy", label: "midi-qol.MaxDRValue.Name",
-    settings: [{ key: "maxDRValue", type: "boolean", label: "midi-qol.MaxDRValue.Name", hint: "midi-qol.MaxDRValue.Hint", default: false }] });
+    settings: () => ({maxDRValue: new foundry.data.fields.BooleanField({ label: "midi-qol.MaxDRValue.Name", hint: "midi-qol.MaxDRValue.Hint", initial: false })}) });
 }

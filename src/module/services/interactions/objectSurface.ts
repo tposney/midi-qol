@@ -45,9 +45,9 @@ declare module "../../api/services.js" {
 const OBJECT_TARGETS = ["object", "creatureOrObject", "any"];
 
 export function defineObjectSurface() {
-  defineService<ObjectTargetsProvider>("objectTargets", { kind: "contributors", description: "Uses that target objects, and the tokens standing in for them" });
-  defineService<InteractionTargetProvider>("interactionTarget", { kind: "single", description: "The user's non-token target for interactions (a door, a tile)" });
-  defineService<InteractionAccessProvider>("interactionAccess", { kind: "single", description: "An object's own access: GM only, its range" });
+  defineService<ObjectTargetsProvider>("objectTargets", { step: "targeting", kind: "contributors", label: "midi-qol.Services.Name.objectTargets", description: "midi-qol.Services.About.objectTargets" });
+  defineService<InteractionTargetProvider>("interactionTarget", { kind: "single", label: "midi-qol.Services.Name.interactionTarget", description: "midi-qol.Services.About.interactionTarget" });
+  defineService<InteractionAccessProvider>("interactionAccess", { kind: "single", label: "midi-qol.Services.Name.interactionAccess", description: "midi-qol.Services.About.interactionAccess" });
 }
 
 function contributors(): ObjectTargetsProvider[] {

@@ -204,7 +204,7 @@ export function registerHolds() {
   registerMidiQuery("midiDropHold", (card: string) => dropHold(card));
   registerMidiQuery("midiHoldOpened", (card: string) => { Hooks.callAll("midi-qol.holdOpened", card); });
   // After the damageModifiers service is defined
-  register("damageModifiers", "midi-qol.gmHold", gmDamage);
+  register("damageModifiers", "midi-qol.gmHold", gmDamage, { label: "midi-qol.Services.Label.gmHold" });
 }
 
 

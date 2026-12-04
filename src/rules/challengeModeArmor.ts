@@ -97,7 +97,7 @@ export function prepareChallengeArmor(actor: Actor.Implementation) {
 
 export function registerChallengeModeArmorRule() {
   declareRule({ id: CHALLENGE_ARMOR_RULE, setting: "challengeModeArmor", service: "policy", label: "midi-qol.ChallengeModeArmor.Name",
-    settings: [{ key: "challengeModeArmor", type: "string", label: "midi-qol.ChallengeModeArmor.Name", hint: "midi-qol.ChallengeModeArmor.Hint", choices: challengeModeArmorOptions, default: "none" }] });
+    settings: () => ({challengeModeArmor: new foundry.data.fields.StringField({ label: "midi-qol.ChallengeModeArmor.Name", hint: "midi-qol.ChallengeModeArmor.Hint", choices: challengeModeArmorOptions, initial: "none" })}) });
   // The armour config sheet shows EC and AR
   //@ts-expect-error not in fvtt-types
   Hooks.on("renderArmorClassConfig", (app: { document?: Actor.Implementation }, html: HTMLElement) => {

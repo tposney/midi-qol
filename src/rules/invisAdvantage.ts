@@ -59,6 +59,6 @@ export const INVIS_RULE = ruleId("invisAdvantage");
 
 export function registerInvisAdvantageRule() {
   const rule = declareRule({ id: INVIS_RULE, setting: "invisAdvantage", service: "rollModifiers", label: "midi-qol.InvisAdvantage.Name",
-    settings: [{ key: "invisAdvantage", type: "string", label: "midi-qol.InvisAdvantage.Name", hint: "midi-qol.InvisAdvantage.Hint", choices: invisAdvantageOptions, default: "none" }] });
+    settings: () => ({invisAdvantage: new foundry.data.fields.StringField({ label: "midi-qol.InvisAdvantage.Name", hint: "midi-qol.InvisAdvantage.Hint", choices: invisAdvantageOptions, initial: "none" })}) });
   rollModifiersService.register(rule.id, invisible, { label: rule.label, available: () => ruleOn("invisAdvantage") });
 }

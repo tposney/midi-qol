@@ -1,4 +1,6 @@
 import { HUD_ROLES, ROLE_DEFAULT_KEY, hudChoices, tableChoice } from "../services/turnModel/hud.js";
+import { declaredRuleRows, serviceBlocks, storedServiceChoices } from "../lib/serviceSettings.js";
+import { optionalRulesApi } from "../../rules/registry.js";
 import { overlaySources, setOverlaySources } from "../lib/entries/overlays.js";
 import { reachRows, storedReach, type ReachRange } from "../services/interactions/registry.js";
 import { SETTINGS_FEATURES, SETTINGS_PROFILES, levelOf, profileOf, sameValue, type SettingsFeature, type SettingsProfile } from "../lib/settingsFeatures.js";
@@ -19,6 +21,8 @@ import type { SelectOptions } from "../../globals.js";
 import { withOptionLabel } from "../lib/HandlebarsHelpers.js";
 const { ApplicationV2, DialogV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
+/** One of midi's own optional rule settings (a rule another module declared keeps its own) */
+const isOwnRuleSetting = (setting: string): boolean => setting in configSettings.optionalRules;
 const TAB_TEMPLATE = "modules/midi-qol/templates/apps/ConfigPanel/tab.hbs";
 const ROW_TEMPLATES = "modules/midi-qol/templates/apps/ConfigPanel/rows";
 /** The tabs drawn from the layout: all but the two with templates of their own */
@@ -563,6 +567,14 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
         value: settingValue(declaration.module, declaration.key) });
     });
     context.registeredGroups = [...groups.values()];
+    // The Services tab: what the table can choose, from the registry as it stands
+    const listedRules = optionalRulesApi.list();
+    context.serviceBlocks = serviceBlocks(listedRules, isOwnRuleSetting, configSettings.services);
+    // Rules other modules declared (MidiQOL.optionalRules.declare): drawn from what they declared
+    context.declaredRules = declaredRuleRows(listedRules, isOwnRuleSetting);
+    context.hasDeclaredRules = context.declaredRules.length > 0;
+    // Targeting rules people know from the Measurement tab: shown at their step, set where they are
+    context.ruleCopies = ["coverCalculation", "wallsBlockRange", "checkRange"].map(key => ({ label: MIDI_SETTINGS[`optionalRules.${key}`]?.label ?? key, mirrors: `optionalRules.${key}`, tab: "midi-qol.Config.Tabs.measurement" }));
     context = foundry.utils.mergeObject(await super._prepareContext(options), context, { inplace: false });
     context.concentrationDisabled =safeGetGameSetting("dnd5e", "disableConcentration");
     const attackRollVisibility = safeGetGameSetting("dnd5e", "attackRollVisibility") as string;
@@ -641,6 +653,31 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
     const reveal = () => { for (const el of revealed) el.hidden = !names(el).some(isOn); };
     for (const name of new Set(revealed.flatMap(names))) control(name)?.addEventListener("change", reveal);
     reveal();
+    // A copy of a control drawn on another tab (data-midi-copy="<its name>"): the control itself again, without a name,
+    // so the form holds one value; changing either changes the other. data-midi-readonly: it only follows.
+    for (const slot of Array.from(form.querySelectorAll<HTMLElement>("[data-midi-copy]"))) {
+      const real = control(slot.dataset.midiCopy ?? "");
+      const row = slot.closest<HTMLElement>("[data-midi-copy-row]");
+      // No such control in this panel (another module's setting, a list of choices): no row
+      if (!real || !(real instanceof HTMLInputElement || real instanceof HTMLSelectElement)) { row?.remove(); continue; }
+      const copy = real.cloneNode(true) as HTMLInputElement | HTMLSelectElement;
+      copy.removeAttribute("name");
+      copy.removeAttribute("id");
+      copy.dataset.midiCopyOf = real.name;
+      if (slot.dataset.midiReadonly !== undefined) copy.disabled = true;
+      const box = (el: HTMLInputElement | HTMLSelectElement): el is HTMLInputElement => el instanceof HTMLInputElement && el.type === "checkbox";
+      const follow = (from: HTMLInputElement | HTMLSelectElement, to: HTMLInputElement | HTMLSelectElement) => {
+        if (box(from) && box(to)) to.checked = from.checked; else to.value = from.value;
+      };
+      follow(real, copy);
+      copy.addEventListener("change", () => { follow(copy, real); real.dispatchEvent(new Event("change", { bubbles: true })); });
+      real.addEventListener("change", () => follow(real, copy));
+      real.addEventListener("input", () => follow(real, copy));
+      slot.replaceWith(copy);
+      // Its own row's label, so both read the same
+      const label = row?.querySelector("label");
+      if (label && !label.textContent?.trim()) label.textContent = real.closest(".form-group")?.querySelector("label")?.textContent?.trim() ?? real.name;
+    }
     this.element.querySelector(".itemTypeListEdit")?.addEventListener("click", event => {
       const options = Object.entries(CONFIG.Item.typeLabels).filter(kv => !["backpack", "base"].includes(kv[0])).map(([k, v]) => ({ value: k, label: i18n(v ?? k), selected: configSettings.itemTypeList?.includes(k) }));
       options.sort((a, b) => a.label.compare(b.label));
@@ -717,6 +754,30 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
     for (const path of Object.keys(realData)) if (path.startsWith(`${GAME_SETTING}.`)) delete realData[path];
     delete realData.midiRegistered;
     for (const path of Object.keys(realData)) if (path.startsWith("midiRegistered.")) delete realData[path];
+    // The Services tab's choices: stored whole (a service's id may hold dots, so they are read from the flat form)
+    const chosen: Record<string, string | undefined> = {};
+    for (const [path, value] of Object.entries(flat))
+      if (path.startsWith("midiServices.")) chosen[path.slice("midiServices.".length)] = typeof value === "string" ? value : undefined;
+    // Other modules' rules: each setting saved by the rule's own setter, when changed
+    const declared = declaredRuleRows(optionalRulesApi.list(), isOwnRuleSetting);
+    for (const rule of declared) for (const setting of rule.settings) {
+      const value = flat[setting.name];
+      if (value === undefined || sameValue(setting.value, value) || !game.user?.can("SETTINGS_MODIFY")) continue;
+      await optionalRulesApi.set(rule.id, setting.key, value);
+    }
+    // Settings a service, provider or contributor declared: each saved through its own storage, when changed
+    const blocks = serviceBlocks(optionalRulesApi.list(), isOwnRuleSetting, configSettings.services);
+    for (const row of blocks.flatMap(block => [...(block.settings ?? []), ...block.members.flatMap(member => member.settings ?? [])])) {
+      const value = flat[row.name];
+      if (value === undefined || sameValue(row.value, value) || !game.user?.can("SETTINGS_MODIFY")) continue;
+      await row.save(value);
+    }
+    // After those: what midi keeps for them is in the same stored object
+    const services = storedServiceChoices(chosen, configSettings.services);
+    delete realData.midiServices;
+    delete realData.midiRule;
+    delete realData.midiServiceSetting;
+    for (const path of Object.keys(realData)) if (path.startsWith("midiServices.") || path.startsWith("midiRule.") || path.startsWith("midiServiceSetting.")) delete realData[path];
     // The interactions' rows, stored apart (the interactionReach setting); a row left at its default is not stored
     const reachForm = (foundry.utils.expandObject(realData) as { midiInteractionReach?: Record<string, { id?: string, mode?: string, feet?: number | string, sight?: boolean }> }).midiInteractionReach;
     if (reachForm && game.user?.can("SETTINGS_MODIFY")) {
@@ -758,6 +819,8 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
     }
 
     let newSettings = foundry.utils.mergeObject(configSettings, realData, { overwrite: true, inplace: false });
+    // Replaced, not merged: a choice taken away is gone
+    newSettings.services = services;
     if (game.user?.can("SETTINGS_MODIFY")) {
       await game.settings.set("midi-qol", "ConfigSettings", newSettings);
       if (needReload) foundry.applications.settings.SettingsConfig.reloadConfirm({world: true});

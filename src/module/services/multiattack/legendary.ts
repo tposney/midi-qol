@@ -166,7 +166,7 @@ export function setupLegendary() {
   onTurnEvent("turnEnd", "midi-qol.legendaryActions", legendaryAtTurnEnd, { detached: true });
   onTurnEvent("turnStart", "midi-qol.lairActions", lairAtTurnStart, { detached: true });
   onTurnEvent("roundEnd", "midi-qol.lairActionsRoundEnd", lairAtRoundEnd, { detached: true });
-  register("rollBonuses", "midi-qol.legendaryResistance", { kinds: ["save"], for: legendaryResistance });
+  register("rollBonuses", "midi-qol.legendaryResistance", { kinds: ["save"], for: legendaryResistance }, { label: "midi-qol.Legendary.Resistance", setBy: ["legendaryResistance"] });
 }
 
 /** The turn model's view: dnd5e's legendary action count, for a creature that has them */

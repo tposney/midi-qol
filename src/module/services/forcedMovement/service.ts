@@ -158,9 +158,9 @@ export const catForcedMovement: ForcedMovementProvider = {
 };
 
 export function defineForcedMovementService() {
-  forcedMovementService = defineService<ForcedMovementProvider>("forcedMovement", {
+  forcedMovementService = defineService<ForcedMovementProvider>("forcedMovement", { setBy: ["forcedMovementProvider"], step: "use",
     kind: "single",
-    description: "Moves a creature without its own movement: push, pull, slide (a movement action costing nothing; never provokes)",
+    label: "midi-qol.Movement.Forced", description: "midi-qol.Services.About.forcedMovement",
     // "auto": the highest priority available (CAT's when CAT is active)
     // A chosen provider that isn't available (CAT not active) falls back to midi's
     selector: () => {
@@ -170,7 +170,7 @@ export function defineForcedMovementService() {
       return entries("forcedMovement").some(p => p.id === chosen) ? chosen : "midi-qol";
     }
   });
-  forcedMovementService.register("midi-qol", midiForcedMovement, { label: "Midi-QOL", priority: 0 });
+  forcedMovementService.register("midi-qol", midiForcedMovement, { label: "midi-qol.EntryEditor.Automation.Source.midi", priority: 0 });
 }
 
 type TokenRef = Parameters<typeof getTokenDocument>[0];

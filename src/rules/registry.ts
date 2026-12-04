@@ -11,15 +11,26 @@ import { providers } from "../module/api/services.js";
  *     settings: [{ key: "nearbyFoe", type: "number", label, value }] }]
  *   MidiQOL.optionalRules.set("nearbyFoe", "nearbyFoe", 5)
  *
- * A rule declares its settings (RuleSettingSpec), so a configuration panel can be drawn from the rules.
+ * A rule declares its settings as a schema (Foundry data fields by key: a field's label, hint, choices and initial are
+ * the setting's), so a configuration panel can be drawn from the rules. midi's keep their values in
+ * ConfigSettings.optionalRules; a module's rule gives `get` and `set` for its own storage:
+ *
+ *   MidiQOL.optionalRules.declare({ id: "my-module.rule", setting: "my-module.rule", service: "rollModifiers", label: "My rule",
+ *     settings: () => ({ on: new foundry.data.fields.BooleanField({ label: "My rule", initial: true }) }),
+ *     get: key => game.settings.get("my-module", key), set: (key, value) => game.settings.set("my-module", key, value) })
+ *
+ * The earlier form, a list of { key, type, label, hint, choices, default, get, set }, is still read.
  */
 
 type OptionalRules = typeof configSettings.optionalRules;
 export type RuleSetting = keyof OptionalRules;
 
+/** Settings as a schema: made when asked for (Foundry's field classes exist only after init) */
+export type SettingsSchema = () => foundry.data.fields.DataSchema;
+
 /**
- * A setting a rule declares. midi's rules keep their values in ConfigSettings.optionalRules (`key` its key there); a
- * module's rule supplies `get` and `set` for its own storage.
+ * A rule's setting as it is listed: from its schema's field, or as the earlier form declared it. midi's rules keep
+ * their values in ConfigSettings.optionalRules (`key` its key there); a module's rule supplies `get` and `set`.
  */
 export interface RuleSettingSpec {
   key: string;
@@ -30,6 +41,8 @@ export interface RuleSettingSpec {
   /** For a select: value → label (or Foundry's select options) */
   choices?: Record<string, unknown>;
   default?: unknown;
+  /** The schema's field, for a form group drawn by Foundry */
+  field?: foundry.data.fields.DataField.Any;
   get?(): unknown;
   set?(value: unknown): Promise<void>;
 }
@@ -44,13 +57,35 @@ export interface RuleInfo {
   service: string;
   /** A lang key (or text): midi's is its switch setting's name */
   label: string;
-  /** The rule's settings, the switch first */
-  settings?: RuleSettingSpec[];
+  /** The rule's settings, the switch first: a schema, or the earlier list form */
+  settings?: SettingsSchema | RuleSettingSpec[];
+  /** A module's rule with a schema: where its values are kept */
+  get?(key: string): unknown;
+  set?(key: string, value: unknown): Promise<void> | void;
   /** A mechanic (incapacitated, raging): "nothing" is also off */
   mechanic?: boolean;
 }
 
 const rules = new Map<string, RuleInfo>();
+
+/** A rule's settings as listed, whichever form declared them */
+export function ruleSettingSpecs(info: RuleInfo): RuleSettingSpec[] {
+  const declared = info.settings;
+  if (!declared) return [];
+  if (Array.isArray(declared)) return declared;
+  const fields = foundry.data.fields;
+  return Object.entries(declared()).map(([key, field]) => {
+    const f = field as foundry.data.fields.DataField.Any & { label?: string, hint?: string, choices?: unknown, initial?: unknown };
+    const choices = typeof f.choices === "function" ? (f.choices as () => unknown)() : f.choices;
+    return {
+      key, field: f, label: f.label ?? key, ...(f.hint ? { hint: f.hint } : {}),
+      type: f instanceof fields.BooleanField ? "boolean" as const : f instanceof fields.NumberField ? "number" as const : "string" as const,
+      ...(choices && typeof choices === "object" ? { choices: choices as Record<string, unknown> } : {}),
+      default: typeof f.initial === "function" ? undefined : f.initial,
+      ...(info.get ? { get: () => info.get!(key) } : {}), ...(info.set ? { set: async (value: unknown) => { await info.set!(key, value); } } : {})
+    };
+  });
+}
 
 /** The rule's configured value */
 export function ruleValue<K extends RuleSetting>(setting: K): OptionalRules[K] | undefined {
@@ -107,7 +142,7 @@ export function ruleSettingValue(spec: RuleSettingSpec): unknown {
  */
 export async function setRuleSetting(ruleIdOrSetting: string, key: string, value: unknown): Promise<void> {
   const info = rules.get(ruleIdOrSetting) ?? [...rules.values()].find(r => r.setting === ruleIdOrSetting);
-  const spec = info?.settings?.find(s => s.key === key);
+  const spec = info ? ruleSettingSpecs(info).find(s => s.key === key) : undefined;
   if (!spec) throw new Error(`midi-qol | no rule setting ${ruleIdOrSetting} ${key}`);
   if (spec.set) return spec.set(value);
   (configSettings.optionalRules as unknown as OptionalRulesStore)[key] = value;
@@ -118,7 +153,7 @@ export const optionalRulesApi = {
   /** The rules with their state and their settings' current values (for a configuration panel) */
   list: () => [...rules.values()].map(info => ({ ...info, on: isMidiSetting(info.setting) ? (info.mechanic ? mechanicOn(info.setting) : ruleOn(info.setting)) : ruleActive(info.id),
     registered: info.service === "policy" || providers(info.service).some(p => p.id === info.id), available: ruleActive(info.id),
-    settings: (info.settings ?? []).map(spec => ({ ...spec, value: ruleSettingValue(spec) })) })),
+    settings: ruleSettingSpecs(info).map(spec => ({ ...spec, value: ruleSettingValue(spec) })) })),
   /**
    * A module's rule: its provider registered by the module; declared here for the list and the panel
    * @param info the rule's id, setting name, service, label and settings; replaces a rule declared with the same id

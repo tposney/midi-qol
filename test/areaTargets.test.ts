@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { coneSides, coneSpansRect } from "../src/module/lib/areaSpan.js";
-import { combineAreaTargets, type AreaTargetsContributor, type AreaTargetsQuery } from "../src/module/services/areaTargets/service.js";
+import { combineAreaTargets, type AreaTargetRule, type AreaTargetsProvider, type AreaTargetsQuery } from "../src/module/services/areaTargets/service.js";
 
 // A 15 ft cone (width = length: 53.13 degrees) pointing along +x from the origin, on 100 px squares
 const cone = { type: "cone", x: 0, y: 0, radius: 300, angle: 53.13, rotation: 0 };
@@ -46,38 +46,38 @@ describe("a cone's point and a creature's space", () => {
   });
 });
 
-describe("areaTargets: the contributors' answer", () => {
+describe("area targeting: the provider's answer, then the rules", () => {
   const query = { candidates: [{ id: "a" }, { id: "b" }, { id: "c" }] } as unknown as AreaTargetsQuery;
   const ids = (set: Set<string>) => [...set].sort();
+  const own: AreaTargetsProvider = { contains: () => ["a", "b"] };
 
-  it("the first contains that answers is the answer; one that says nothing passes it on", () => {
-    const high: AreaTargetsContributor = { contains: () => undefined };
-    const mid: AreaTargetsContributor = { contains: () => ["a"] };
-    const low: AreaTargetsContributor = { contains: () => ["a", "b"] };
-    expect(ids(combineAreaTargets([high, mid, low], query))).toEqual(["a"]);
-    expect(ids(combineAreaTargets([high, low], query))).toEqual(["a", "b"]);
-    expect(ids(combineAreaTargets([high], query))).toEqual([]);
+  it("the provider in use answers; when it can't, midi's own does", () => {
+    expect(ids(combineAreaTargets({ contains: () => ["a"] }, own, [], query))).toEqual(["a"]);
+    expect(ids(combineAreaTargets({ contains: () => undefined }, own, [], query))).toEqual(["a", "b"]);
+    expect(ids(combineAreaTargets(own, own, [], query))).toEqual(["a", "b"]);
+    expect(ids(combineAreaTargets(undefined, undefined, [], query))).toEqual([]);
   });
 
   it("an empty answer is an answer", () => {
-    expect(ids(combineAreaTargets([{ contains: () => [] }, { contains: () => ["a"] }], query))).toEqual([]);
+    expect(ids(combineAreaTargets({ contains: () => [] }, own, [], query))).toEqual([]);
   });
 
-  it("adjust adds and removes, the highest priority last; only candidates are ever in the answer", () => {
-    const base: AreaTargetsContributor = { contains: () => ["a", "zz"] };
-    const adds: AreaTargetsContributor = { adjust: (_q, inside) => ({ add: inside.has("a") ? ["b", "not-a-candidate"] : [] }) };
-    const removes: AreaTargetsContributor = { adjust: () => ({ remove: ["b"] }) };
-    expect(ids(combineAreaTargets([base, adds], query))).toEqual(["a", "b"]);
+  it("rules add and remove, the highest priority last; only candidates are ever in the answer", () => {
+    const base: AreaTargetsProvider = { contains: () => ["a", "zz"] };
+    const adds: AreaTargetRule = { adjust: (_q, inside) => ({ add: inside.has("a") ? ["b", "not-a-candidate"] : [] }) };
+    const removes: AreaTargetRule = { adjust: () => ({ remove: ["b"] }) };
+    expect(ids(combineAreaTargets(base, own, [adds], query))).toEqual(["a", "b"]);
     // removes is the higher priority: it runs after adds
-    expect(ids(combineAreaTargets([removes, base, adds], query))).toEqual(["a"]);
+    expect(ids(combineAreaTargets(base, own, [removes, adds], query))).toEqual(["a"]);
     // the other way round the addition stands
-    expect(ids(combineAreaTargets([adds, base, removes], query))).toEqual(["a", "b"]);
+    expect(ids(combineAreaTargets(base, own, [adds, removes], query))).toEqual(["a", "b"]);
   });
 
-  it("a contributor that throws is reported and passed over", () => {
+  it("a provider or rule that throws is reported and passed over", () => {
     const problems: string[] = [];
-    const broken: AreaTargetsContributor = { contains: () => { throw new Error("x"); }, adjust: () => { throw new Error("y"); } };
-    const result = combineAreaTargets([broken, { contains: () => ["c"] }], query, message => problems.push(message));
+    const broken: AreaTargetsProvider = { contains: () => { throw new Error("x"); } };
+    const brokenRule: AreaTargetRule = { adjust: () => { throw new Error("y"); } };
+    const result = combineAreaTargets(broken, { contains: () => ["c"] }, [brokenRule], query, message => problems.push(message));
     expect(ids(result)).toEqual(["c"]);
     expect(problems).toHaveLength(2);
   });

@@ -34,16 +34,17 @@ layout=[
  ("measurement","cover",L+"cover",[O+"wallsBlockRange",O+"coverCalculation"],{}),
  ("measurement","heights",L+"heights",[O+"visionTestHeight",O+"templateOriginHeight",O+"templatePlacedOrigin",{"open":"hiddenGround"}],{}),
  ("measurement","templates",L+"templates",["constrainTemplatePlacement","templateSnapping"],{}),
- ("rules","wounded",L+"wounded",["addWounded",{"part":"deadConditions"}],{}),
- ("rules","always",None,[O+"incapacitated",O+"targetMustBeSeen",O+"invisVision","checkTwoHanded","enforceDeathSaves",{"setting":"DispelEndsWholeSpell"},{"setting":"playerControlsInvisibleTokens"}],{}),
- ("rules","conditions",L+"conditions",[O+"conditionRules"],{}),
- ("rules","unseen",L+"unseen",[O+"invisAdvantage",O+"hiddenAdvantage"],{}),
- ("rules","nearby",L+"nearby",[O+"nearbyFoe",O+"nearbyAllyRanged"],{}),
+ ("rules","targeting","midi-qol.Config.Step.targeting",[O+"targetMustBeSeen",O+"areaConeSpan",{"part":"rulesCopies"}],{}),
+ ("rules","attack","midi-qol.Config.Step.attack",[O+"invisAdvantage",O+"hiddenAdvantage",O+"invisVision",O+"nearbyFoe",O+"nearbyAllyRanged"],{}),
  ("rules","flanking","midi-qol.Flanking",[O+"checkFlanking",{"key":O+"flankingBonus","shownWhen":O+"checkFlanking"},{"key":O+"flankingRequiresVisibility","shownWhen":O+"checkFlanking"},{"key":O+"showFlankingHighlight","shownWhen":O+"checkFlanking"}],{}),
- ("rules","criticals",L+"criticals",[O+"criticalSaves",O+"optionalCritRule",O+"criticalNat20",O+"maxDRValue"],{}),
  ("rules","activeDefence",L+"activeDefence",[O+"activeDefence",{"key":O+"activeDefenceModifier","shownWhen":O+"activeDefence"},{"key":O+"activeDefenceDC","shownWhen":O+"activeDefence"},{"key":O+"activeDefenceShow","shownWhen":O+"activeDefence"}],{}),
- ("rules","challengeMode",L+"challengeMode",[O+"challengeModeArmor"],{}),
+ ("rules","hit","midi-qol.Config.Step.hit",[O+"optionalCritRuleOn",{"key":O+"optionalCritRule","shownWhen":O+"optionalCritRuleOn"},{"key":O+"criticalNat20","shownWhen":O+"optionalCritRuleOn"}],{}),
+ ("rules","saves","midi-qol.Config.Step.saves",[O+"criticalSaves","enforceDeathSaves"],{}),
+ ("rules","damage","midi-qol.Config.Step.damage",[O+"challengeModeArmor",O+"maxDRValue"],{}),
  ("rules","vitality",L+"vitality",[O+"vitalityItem",{"key":O+"vitalityDeadCondition","shownWhen":O+"vitalityItem"},{"key":O+"vitalityDeathRequires","shownWhen":O+"vitalityItem"}],{}),
+ ("rules","wounded",L+"wounded",["addWounded",{"part":"deadConditions"}],{}),
+ ("rules","use","midi-qol.Config.Step.use",[O+"incapacitated",O+"raging",O+"conditionRules","checkTwoHanded",{"setting":"DispelEndsWholeSpell"},{"setting":"playerControlsInvisibleTokens"}],{}),
+ ("rules","declared","midi-qol.Services.DeclaredRules",[{"part":"declaredRules"}],{"when":"hasDeclaredRules"}),
  ("concentration","off",None,[],{"when":"concentrationDisabled","note":"midi-qol.dnd5eConcentrationTrackingDisabled"}),
  ("concentration","concentration",None,["doConcentrationCheck","removeConcentration","concentrationIncapacitatedConditionCheck","singleConcentrationRoll","tempHPDamageConcentrationCheck","removeConcentrationEffects"],{"unless":"concentrationDisabled"}),
  ("reactions","reactions","midi-qol.Reactions",["doReactions","gmDoReactions",{"key":"reactionTimeout","shownWhen":"doReactions,gmDoReactions"},{"key":"showReactionChatMessage","shownWhen":"doReactions,gmDoReactions"},{"key":"showReactionAttackRoll","shownWhen":"doReactions,gmDoReactions"},{"key":"ignoreSpellReactionRestriction","shownWhen":"doReactions,gmDoReactions"}],{"note":"midi-qol.DoReactions.Hint"}),
@@ -58,6 +59,7 @@ layout=[
  ("interactions","interactions","midi-qol.Config.Box.interactions",["interactions",{"key":"grappleProvider","shownWhen":"interactions"}],{}),
  ("interactions","interactionReach","midi-qol.Config.Box.interactionReach",[{"part":"interactionReach"}],{"shownWhen":"interactions"}),
  ("interactions","clickToAttack","midi-qol.ClickToAttack.Name",["clickToAttack"],{}),
+ ("services","services",None,[{"part":"services"}],{"note":"midi-qol.Services.Blurb"}),
  ("interactions","objects","midi-qol.Config.Box.objects",["objectInteractions"],{}),
  ("interactions","overlap",L+"overlap",[{"setting":"stackPicker"},{"setting":"insideGhost"}],{}),
  ("chat","cards",L+"cards",["showItemDetails","displayProperties","mergeCardCondensed","mergeCardMulti","collapsibleTargets","coloredBorders","showFastForward","rollAlternate",O+"displayBonusRolls","addSheetButtons",{"setting":"ChatCardUpdates"}],{}),
@@ -67,7 +69,7 @@ layout=[
  ("chat","authoringWindow",None,[{"open":"authoring"}],{}),
  ("authoring","authoring",None,[{"setting":"OverlayItems"},{"part":"overlaySources"},{"setting":"EntryEditorPlayers"},"conditionEditorEnabled","rulesTextFill","rulesTextCompendium","midiPropertiesTabRole"],{}),
 ]
-tabs=["overview","rolls","workflow","measurement","rules","concentration","reactions","combat","interactions","chat","modules"]
+tabs=["overview","rolls","workflow","measurement","rules","concentration","reactions","combat","interactions","chat","services","modules"]
 table=json.load(open(S+"/table.json")); [table.pop(k,None) for k in ("optionalRulesEnabled","rollStatistics")]
 for k in ("midiUnconsciousCondition","midiDeadCondition","addDead","markPlayerDefeated","markNonPlayerDefeated"): table[k]["part"]="deadConditions"; placed_extra=True
 for k in ("autoFastForward","gmAutoFastForward"):

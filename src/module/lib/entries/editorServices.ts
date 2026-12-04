@@ -69,10 +69,10 @@ declare module "../../api/services.js" {
 }
 
 export function defineEntryServices() {
-  defineService<EntryWordingContributor>("entryWording", { kind: "contributors", description: "How an entry's actions and events read in the entry editor's sentences" });
-  defineService<EntryTriggersContributor>("entryTriggers", { kind: "contributors", description: "Groups of triggers the entry editor's picker offers" });
-  defineService<EntryOptionsContributor>("entryOptions", { kind: "contributors", description: "Named option lists the entry editor's fields pick from (merged across contributors)" });
-  defineService<EntryRecipesContributor>("entryRecipes", { kind: "contributors", description: "Recipes the entry editor offers where an entry is added" });
+  defineService<EntryWordingContributor>("entryWording", { kind: "contributors", label: "midi-qol.Services.Name.entryWording", description: "midi-qol.Services.About.entryWording" });
+  defineService<EntryTriggersContributor>("entryTriggers", { kind: "contributors", label: "midi-qol.Services.Name.entryTriggers", description: "midi-qol.Services.About.entryTriggers" });
+  defineService<EntryOptionsContributor>("entryOptions", { kind: "contributors", label: "midi-qol.Services.Name.entryOptions", description: "midi-qol.Services.About.entryOptions" });
+  defineService<EntryRecipesContributor>("entryRecipes", { kind: "contributors", label: "midi-qol.Services.Name.entryRecipes", description: "midi-qol.Services.About.entryRecipes" });
 }
 
 /** Each contributor asked in turn (highest priority first); a failing one is reported and skipped */

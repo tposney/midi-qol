@@ -36,6 +36,6 @@ const nearbyFoe: RollModifierContributor = {
 
 export function registerNearbyFoeRule() {
   const rule = declareRule({ id: ruleId("nearbyFoe"), setting: "nearbyFoe", service: "rollModifiers", label: "midi-qol.NearbyFoe.Name",
-    settings: [{ key: "nearbyFoe", type: "number", label: "midi-qol.NearbyFoe.Name", hint: "midi-qol.NearbyFoe.Hint", default: 5 }] });
+    settings: () => ({nearbyFoe: new foundry.data.fields.NumberField({ label: "midi-qol.NearbyFoe.Name", hint: "midi-qol.NearbyFoe.Hint", initial: 5 })}) });
   rollModifiersService.register(rule.id, nearbyFoe, { label: rule.label, available: () => ruleOn("nearbyFoe") });
 }

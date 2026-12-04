@@ -47,12 +47,12 @@ export let multiattackService: ReturnType<typeof defineService<MultiattackProvid
 
 /** Before `midi-qol.registerServices`, with midi's provider (passed in: run.ts imports this file's types) */
 export function defineMultiattackService(midi: MultiattackProvider) {
-  multiattackService = defineService<MultiattackProvider>("multiattack", {
+  multiattackService = defineService<MultiattackProvider>("multiattack", { setBy: ["multiattack"], step: "use",
     kind: "single",
-    description: "What using a creature's Multiattack does: which uses cost no action, what they record, what the HUDs show"
+    label: "midi-qol.Config.Box.multiattack", description: "midi-qol.Services.About.multiattack"
   });
   // The Combat tab's "Run creatures' Multiattack" off: midi's provider is unavailable (a module's still answers)
-  multiattackService.register("midi-qol", midi, { label: "Midi-QOL Multiattack", available: () => configSettings.multiattack !== false });
+  multiattackService.register("midi-qol", midi, { label: "midi-qol.EntryEditor.Automation.Source.midi", available: () => configSettings.multiattack !== false });
   registerCostContributor("midi-qol.multiattack", ({ activity, actor, cost }) => {
     if (!cost.action || !actor) return undefined;
     return multiattackService.get()?.free?.({ activity, actor }) ? { ...cost, action: 0 } : undefined;

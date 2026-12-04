@@ -223,9 +223,9 @@ export async function chooseDamageType(types: readonly string[], label: string, 
 }
 
 export function defineRollBonusesService() {
-  rollBonusesService = defineService<RollBonusContributor>("rollBonuses", {
+  rollBonusesService = defineService<RollBonusContributor>("rollBonuses", { step: "attack",
     kind: "contributors", contract: ROLL_BONUSES_CONTRACT,
-    description: "Bonuses offered on a roll (added dice, rerolls, a changed result), optional or automatic, by phase"
+    label: "midi-qol.ItemView.Section.bonuses", description: "midi-qol.Services.About.rollBonuses"
   });
 }
 

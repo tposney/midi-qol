@@ -103,9 +103,9 @@ export function midiSaveDetail(query: SaveDetailQuery): SaveDetail {
 export function defineRevealPolicyService() {
   revealPolicyService = defineService<RevealPolicyProvider>("revealPolicy", {
     kind: "single",
-    description: "What a user may learn of a use: DCs, save and hit results, AC, names, table results"
+    label: "midi-qol.Services.Name.revealPolicy", description: "midi-qol.Services.About.revealPolicy"
   });
-  revealPolicyService.register("midi-qol", { reveals: midiReveals, saveDetail: midiSaveDetail }, { label: "Midi-QOL: display settings" });
+  revealPolicyService.register("midi-qol", { reveals: midiReveals, saveDetail: midiSaveDetail }, { label: "midi-qol.Services.Member.displaySettings" });
 }
 
 type QueryFor<Q> = Omit<Q, "user"> & { user?: User.Implementation | null };

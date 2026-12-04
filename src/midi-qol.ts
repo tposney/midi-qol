@@ -712,11 +712,11 @@ Hooks.once('init', async function () {
   defineDamageModifiersService();
   defineDamageContributionsService();
   defineResponsesService();
-  responsesService.register("midi-qol.items", midiItemReactions, { label: "Midi-QOL: reaction items" });
-  responsesService.register("midi-qol.opportunityAttacks", opportunityAttacks, { label: "Midi-QOL: opportunity attacks" });
+  responsesService.register("midi-qol.items", midiItemReactions, { label: "midi-qol.Services.Member.reactionItems" });
+  responsesService.register("midi-qol.opportunityAttacks", opportunityAttacks, { label: "midi-qol.OpportunityAttacks.Name" });
   defineSaveRequestsService();
   registerMidiSaveProviders();
-  damageModifiersService.register("midi-qol.targetedBonuses", targetedDamageBonusContributor, { label: "Midi-QOL: bonuses for particular targets" });
+  damageModifiersService.register("midi-qol.targetedBonuses", targetedDamageBonusContributor, { label: "midi-qol.Services.Member.targetedBonuses" });
   defineTargetConfirmationService(resolveTargetConfirmation);
   defineChooseTokensService();
   defineRollBonusesService();
@@ -819,11 +819,22 @@ Hooks.once('init', async function () {
   setupTurnModel();
   setupHuds();
   setupArgon();
-  bonusPromptService.register("midi-qol.phased", { open: data => new BonusPromptApp(data) }, { label: "Phased (tick and apply)" });
+  bonusPromptService.register("midi-qol.phased", { open: data => new BonusPromptApp(data) }, { label: "midi-qol.Services.Member.phasedPrompt" });
   setServiceProblemReporter((serviceId, providerId, message, err) => {
     const text = `midi-qol | ${serviceId} | ${providerId}: ${message}`;
     console.warn(text, err ?? "");
     TroubleShooter.recordError(err instanceof Error ? err : new Error(message), text);
+  });
+  // The table's choices for services are part of midi's settings
+  setServiceChoices(serviceId => configSettings.services?.[serviceId]);
+  // Settings declared without storage of their own are kept there too
+  setServiceSettingsStore({
+    get: (serviceId, memberId, key) => configSettings.services?.[serviceId]?.settings?.[memberId]?.[key],
+    set: async (serviceId, memberId, key, value) => {
+      const stored = ((configSettings.services ??= {})[serviceId] ??= {});
+      ((stored.settings ??= {})[memberId] ??= {})[key] = value;
+      if (game.user?.can("SETTINGS_MODIFY")) await game.settings.set("midi-qol", "ConfigSettings", configSettings);
+    }
   });
   Hooks.on("midi-qol.ConfigSettingsChanged", refreshServices);
   Hooks.callAll("midi-qol.registerServices", servicesApi);
@@ -1435,7 +1446,7 @@ import { MoveTokenOptions, TeleportTokenDestination, TokenOrDocument, SelectOpti
 import { DamageApplicationElementMidi } from './module/ChatClasses/DamageApplicationElementMidi.js';
 import { fillRulesText } from "./module/lib/rulesText.js";
 import { MIDI_API_VERSION, isRunning, markRunning } from "./module/api/contract.js";
-import { refreshServices, servicesApi, setServiceProblemReporter } from "./module/api/services.js";
+import { refreshServices, servicesApi, setServiceChoices, setServiceProblemReporter, setServiceSettingsStore } from "./module/api/services.js";
 import { coverFor, defineCoverService } from "./module/services/cover/service.js";
 import { definePerceptionService, isImprecise } from "./module/services/perception/service.js";
 import { defineRollModifiersService } from "./module/services/rollModifiers/service.js";

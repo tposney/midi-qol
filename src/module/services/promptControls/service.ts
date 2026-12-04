@@ -171,6 +171,6 @@ export function wirePromptControls(root: HTMLElement): void {
 export function definePromptControlsService() {
   promptControlsService = defineService<PromptControlContributor>("promptControls", {
     kind: "contributors",
-    description: "Controls shown in a prompt's row with an offered entry or an optional bonus (the dice of a reroll), read as offer.<name> / @bonus.inputs.<name>"
+    label: "midi-qol.Services.Name.promptControls", description: "midi-qol.Services.About.promptControls"
   });
 }

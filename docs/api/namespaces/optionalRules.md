@@ -41,7 +41,7 @@ A rule's provider is registered and available (a module may have replaced or rem
 
 **Returns** `boolean`
 
-Defined in `rules/registry.ts:87`
+Defined in `rules/registry.ts:122`
 
 ### declare
 
@@ -59,19 +59,19 @@ A module's rule: its provider registered by the module; declared here for the li
 
 **Returns** `RuleInfo`
 
-Defined in `rules/registry.ts:126`
+Defined in `rules/registry.ts:161`
 
 ### list
 
 ```ts
-list(): { on: boolean; registered: boolean; available: boolean; settings: { value: unknown; key: string; type: "string" | "number" | "boolean"; label: string; hint?: string | undefined; choices?: Record<string, unknown> | undefined; default?: unknown; get?(): unknown; set?(value: unknown): Promise<...>; }[]; ... 4 more ...;...
+list(): { on: boolean; registered: boolean; available: boolean; settings: { value: unknown; key: string; type: "string" | "number" | "boolean"; label: string; hint?: string | undefined; choices?: Record<string, unknown> | undefined; default?: unknown; field?: Any | undefined; get?(): unknown; set?(value: unknown): Promise<....
 ```
 
 The rules with their state and their settings' current values (for a configuration panel)
 
 **Returns** `{ on: boolean; registered: boolean; available: boolean; settings: { value: unknown; key: string; type: "string" | "number" | "boolean"; lab…`
 
-Defined in `rules/registry.ts:119`
+Defined in `rules/registry.ts:154`
 
 ### on
 
@@ -89,7 +89,7 @@ The rule is on: its value set ("none", "off", 0, false: off)
 
 **Returns** `boolean`
 
-Defined in `rules/registry.ts:64`
+Defined in `rules/registry.ts:99`
 
 ### set
 
@@ -109,7 +109,7 @@ Sets a rule setting (the GM's: midi's are world settings): its own setter, else 
 
 **Returns** `Promise<void>`
 
-Defined in `rules/registry.ts:108`
+Defined in `rules/registry.ts:143`
 
 ### undeclare
 
@@ -127,4 +127,4 @@ undeclare(id: string): void
 
 **Returns** `void`
 
-Defined in `rules/registry.ts:127`
+Defined in `rules/registry.ts:162`

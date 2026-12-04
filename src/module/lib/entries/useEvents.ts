@@ -638,12 +638,12 @@ export function registerUseEvents() {
   registerAction("damageChange", damageChangeAction);
   registerAction("abort", abortAction);
   registerAction("bonus", bonusAction);
-  register("promptControls", "midi-qol.chosenDice", chosenDiceControl, { label: "Midi-QOL: dice of a reroll" });
+  register("promptControls", "midi-qol.chosenDice", chosenDiceControl, { label: "midi-qol.Services.Member.rerollDice" });
   registerAction("heal", run => useDamageAction(run, true));
-  register("rollModifiers", "midi-qol.entries", { for: entryRollModifiers }, { label: "Midi-QOL: entries" });
+  register("rollModifiers", "midi-qol.entries", { for: entryRollModifiers }, { label: "midi-qol.Services.Member.rules" });
   register("damageContributions", "midi-qol.entries", {
     for: ({ workflow }) => workflow instanceof Workflow ? [...(contributions.get(workflow)?.damage ?? [])] : []
-  }, { label: "Midi-QOL: entries" });
+  }, { label: "midi-qol.Services.Member.rules" });
   register("damageModifiers", "midi-qol.entries", {
     stage: DAMAGE_STAGES,
     for: ({ stage, options }) => {
@@ -652,5 +652,5 @@ export function registerUseEvents() {
       return contributions.get(workflow!)?.damageChanges
         .filter(c => c.stage === stage && (!c.targetUuid || c.targetUuid === targetUuid)).map(c => c.change);
     }
-  }, { label: "Midi-QOL: entries" });
+  }, { label: "midi-qol.Services.Member.rules" });
 }

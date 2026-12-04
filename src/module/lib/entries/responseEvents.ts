@@ -142,5 +142,5 @@ async function entryResponseOffers(query: ResponseQuery): Promise<ResponseCandid
 }
 
 export function registerResponseEvents() {
-  register("responses", "midi-qol.entries", { for: entryResponseOffers }, { label: "Midi-QOL: entries" });
+  register("responses", "midi-qol.entries", { for: entryResponseOffers }, { label: "midi-qol.Services.Member.rules" });
 }

@@ -76,12 +76,12 @@ declare module "../../api/services.js" {
 export let distanceService: ReturnType<typeof defineService<DistanceProvider>>;
 
 export function defineDistanceService() {
-  distanceService = defineService<DistanceProvider>("distance", {
+  distanceService = defineService<DistanceProvider>("distance", { step: "targeting",
     kind: "single",
-    description: "The distance between two tokens, as midi's range, reach and nearby checks measure it"
+    label: "midi-qol.Services.Name.distance", description: "midi-qol.Services.About.distance"
   });
   // midi measures what it was given: a stand-in token for an actor not on the scene has no canvas document
-  distanceService.register("midi-qol", { measure: ({ refs, options }) => midiDistance(refs[0], refs[1], options) }, { label: "Midi-QOL" });
+  distanceService.register("midi-qol", { measure: ({ refs, options }) => midiDistance(refs[0], refs[1], options) }, { label: "midi-qol.EntryEditor.Automation.Source.midi" });
 }
 
 /** The active provider's measure (midi's when it is the provider, or another's answer is undefined). */

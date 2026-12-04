@@ -36,7 +36,7 @@ declare module "../../api/services.js" {
 export function defineSettingNeedsService() {
   defineService<SettingNeedsContributor>("settingNeeds", {
     kind: "contributors",
-    description: "The midi settings a module needs: listed in the TroubleShooter when not met, with an Auto Fix"
+    label: "midi-qol.Services.Name.settingNeeds", description: "midi-qol.Services.About.settingNeeds"
   });
 }
 

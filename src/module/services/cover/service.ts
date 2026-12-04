@@ -128,9 +128,9 @@ declare module "../../api/services.js" {
 export let coverService: ReturnType<typeof defineService<CoverProvider>>;
 
 export function defineCoverService() {
-  coverService = defineService<CoverProvider>("cover", {
+  coverService = defineService<CoverProvider>("cover", { setBy: ["optionalRules.coverCalculation", "optionalRules.wallsBlockRange"], step: "targeting",
     kind: "single",
-    description: "Cover a target has from an attacker or a point",
+    label: "midi-qol.Entries.Field.cover", description: "midi-qol.Services.About.cover",
     // "none" and "dnd5eStatus" pick no provider: only status cover counts
     selector: () => configSettings.optionalRules?.coverCalculation,
   });

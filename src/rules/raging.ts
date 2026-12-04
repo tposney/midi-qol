@@ -28,6 +28,6 @@ function ragingIssue({ activity, actor }: IssueQuery): UseIssue | undefined {
 
 export function registerRagingRule() {
   declareRule({ id: RAGING_RULE, setting: "raging", service: "policy", mechanic: true, label: "midi-qol.Raging.Name",
-    settings: [{ key: "raging", type: "string", label: "midi-qol.Raging.Name", hint: "midi-qol.Raging.Hint", choices: incapacitatedOptions as Record<string, unknown>, default: "warn" }] });
+    settings: () => ({raging: new foundry.data.fields.StringField({ label: "midi-qol.Raging.Name", hint: "midi-qol.Raging.Hint", choices: incapacitatedOptions, initial: "warn" })}) });
   registerIssueContributor(RAGING_RULE, ragingIssue, { priority: 65 });
 }

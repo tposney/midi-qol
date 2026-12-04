@@ -36,7 +36,7 @@ export interface SettingSectionLayout {
 export const SETTINGS_WINDOWS = ["authoring"] as const;
 
 /** The tabs, in order; overview (lib/settingsFeatures.ts) and modules have templates of their own */
-export const SETTINGS_TABS = ["overview", "rolls", "workflow", "measurement", "rules", "concentration", "reactions", "combat", "interactions", "chat", "modules"] as const;
+export const SETTINGS_TABS = ["overview", "rolls", "workflow", "measurement", "rules", "concentration", "reactions", "combat", "interactions", "chat", "services", "modules"] as const;
 
 export const SETTINGS_SECTIONS: readonly SettingSectionLayout[] = [
   { tab: "rolls", id: "rolling", label: "midi-qol.Config.Section.rolling", rows: [{ setting: "ShowAllBonusOffers" }], pairs: [["gmAutoFastForward", "autoFastForward"], ["gmAutoAttack", "autoRollAttack"], ["gmAutoDamage", "autoRollDamage"], ["gmConsumeResource", "consumeResource"], ["gmConfirmAmmunition", "confirmAmmunition"], ["gmRequireAmmunition", "playerRequireAmmunition"], ["gmRemoveButtons", "removeButtons"]] },
@@ -52,16 +52,17 @@ export const SETTINGS_SECTIONS: readonly SettingSectionLayout[] = [
   { tab: "measurement", id: "cover", label: "midi-qol.Config.Section.cover", rows: ["optionalRules.wallsBlockRange", "optionalRules.coverCalculation"] },
   { tab: "measurement", id: "heights", label: "midi-qol.Config.Section.heights", rows: ["optionalRules.visionTestHeight", "optionalRules.templateOriginHeight", "optionalRules.templatePlacedOrigin", { open: "hiddenGround" }] },
   { tab: "measurement", id: "templates", label: "midi-qol.Config.Section.templates", rows: ["constrainTemplatePlacement", "templateSnapping"] },
-  { tab: "rules", id: "wounded", label: "midi-qol.Config.Section.wounded", rows: ["addWounded", { part: "deadConditions" }] },
-  { tab: "rules", id: "always", rows: ["optionalRules.incapacitated", "optionalRules.targetMustBeSeen", "optionalRules.invisVision", "checkTwoHanded", "enforceDeathSaves", { setting: "DispelEndsWholeSpell" }, { setting: "playerControlsInvisibleTokens" }] },
-  { tab: "rules", id: "conditions", label: "midi-qol.Config.Section.conditions", rows: ["optionalRules.conditionRules"] },
-  { tab: "rules", id: "unseen", label: "midi-qol.Config.Section.unseen", rows: ["optionalRules.invisAdvantage", "optionalRules.hiddenAdvantage"] },
-  { tab: "rules", id: "nearby", label: "midi-qol.Config.Section.nearby", rows: ["optionalRules.nearbyFoe", "optionalRules.nearbyAllyRanged"] },
+  { tab: "rules", id: "targeting", label: "midi-qol.Config.Step.targeting", rows: ["optionalRules.targetMustBeSeen", "optionalRules.areaConeSpan", { part: "rulesCopies" }] },
+  { tab: "rules", id: "attack", label: "midi-qol.Config.Step.attack", rows: ["optionalRules.invisAdvantage", "optionalRules.hiddenAdvantage", "optionalRules.invisVision", "optionalRules.nearbyFoe", "optionalRules.nearbyAllyRanged"] },
   { tab: "rules", id: "flanking", label: "midi-qol.Flanking", rows: ["optionalRules.checkFlanking", { key: "optionalRules.flankingBonus", shownWhen: "optionalRules.checkFlanking" }, { key: "optionalRules.flankingRequiresVisibility", shownWhen: "optionalRules.checkFlanking" }, { key: "optionalRules.showFlankingHighlight", shownWhen: "optionalRules.checkFlanking" }] },
-  { tab: "rules", id: "criticals", label: "midi-qol.Config.Section.criticals", rows: ["optionalRules.criticalSaves", "optionalRules.optionalCritRule", "optionalRules.criticalNat20", "optionalRules.maxDRValue"] },
   { tab: "rules", id: "activeDefence", label: "midi-qol.Config.Section.activeDefence", rows: ["optionalRules.activeDefence", { key: "optionalRules.activeDefenceModifier", shownWhen: "optionalRules.activeDefence" }, { key: "optionalRules.activeDefenceDC", shownWhen: "optionalRules.activeDefence" }, { key: "optionalRules.activeDefenceShow", shownWhen: "optionalRules.activeDefence" }] },
-  { tab: "rules", id: "challengeMode", label: "midi-qol.Config.Section.challengeMode", rows: ["optionalRules.challengeModeArmor"] },
+  { tab: "rules", id: "hit", label: "midi-qol.Config.Step.hit", rows: ["optionalRules.optionalCritRuleOn", { key: "optionalRules.optionalCritRule", shownWhen: "optionalRules.optionalCritRuleOn" }, { key: "optionalRules.criticalNat20", shownWhen: "optionalRules.optionalCritRuleOn" }] },
+  { tab: "rules", id: "saves", label: "midi-qol.Config.Step.saves", rows: ["optionalRules.criticalSaves", "enforceDeathSaves"] },
+  { tab: "rules", id: "damage", label: "midi-qol.Config.Step.damage", rows: ["optionalRules.challengeModeArmor", "optionalRules.maxDRValue"] },
   { tab: "rules", id: "vitality", label: "midi-qol.Config.Section.vitality", rows: ["optionalRules.vitalityItem", { key: "optionalRules.vitalityDeadCondition", shownWhen: "optionalRules.vitalityItem" }, { key: "optionalRules.vitalityDeathRequires", shownWhen: "optionalRules.vitalityItem" }] },
+  { tab: "rules", id: "wounded", label: "midi-qol.Config.Section.wounded", rows: ["addWounded", { part: "deadConditions" }] },
+  { tab: "rules", id: "use", label: "midi-qol.Config.Step.use", rows: ["optionalRules.incapacitated", "optionalRules.raging", "optionalRules.conditionRules", "checkTwoHanded", { setting: "DispelEndsWholeSpell" }, { setting: "playerControlsInvisibleTokens" }] },
+  { tab: "rules", id: "declared", label: "midi-qol.Services.DeclaredRules", when: "hasDeclaredRules", rows: [{ part: "declaredRules" }] },
   { tab: "concentration", id: "off", note: "midi-qol.dnd5eConcentrationTrackingDisabled", when: "concentrationDisabled", rows: [] },
   { tab: "concentration", id: "concentration", unless: "concentrationDisabled", rows: ["doConcentrationCheck", "removeConcentration", "concentrationIncapacitatedConditionCheck", "singleConcentrationRoll", "tempHPDamageConcentrationCheck", "removeConcentrationEffects"] },
   { tab: "reactions", id: "reactions", label: "midi-qol.Reactions", note: "midi-qol.DoReactions.Hint", rows: ["doReactions", "gmDoReactions", { key: "reactionTimeout", shownWhen: "doReactions,gmDoReactions" }, { key: "showReactionChatMessage", shownWhen: "doReactions,gmDoReactions" }, { key: "showReactionAttackRoll", shownWhen: "doReactions,gmDoReactions" }, { key: "ignoreSpellReactionRestriction", shownWhen: "doReactions,gmDoReactions" }] },
@@ -76,6 +77,7 @@ export const SETTINGS_SECTIONS: readonly SettingSectionLayout[] = [
   { tab: "interactions", id: "interactions", label: "midi-qol.Config.Box.interactions", rows: ["interactions", { key: "grappleProvider", shownWhen: "interactions" }] },
   { tab: "interactions", id: "interactionReach", label: "midi-qol.Config.Box.interactionReach", shownWhen: "interactions", rows: [{ part: "interactionReach" }] },
   { tab: "interactions", id: "clickToAttack", label: "midi-qol.ClickToAttack.Name", rows: ["clickToAttack"] },
+  { tab: "services", id: "services", note: "midi-qol.Services.Blurb", rows: [{ part: "services" }] },
   { tab: "interactions", id: "objects", label: "midi-qol.Config.Box.objects", rows: ["objectInteractions"] },
   { tab: "interactions", id: "overlap", label: "midi-qol.Config.Section.overlap", rows: [{ setting: "stackPicker" }, { setting: "insideGhost" }] },
   { tab: "chat", id: "cards", label: "midi-qol.Config.Section.cards", rows: ["showItemDetails", "displayProperties", "mergeCardCondensed", "mergeCardMulti", "collapsibleTargets", "coloredBorders", "showFastForward", "rollAlternate", "optionalRules.displayBonusRolls", "addSheetButtons", { setting: "ChatCardUpdates" }] },

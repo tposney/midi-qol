@@ -241,11 +241,11 @@ const midiTriggers: DeferredTriggerProvider = {
 
 /** Before `midi-qol.registerServices` */
 export function defineDeferredTriggersService() {
-  triggersService = defineService<DeferredTriggerProvider>("deferredTriggers", {
+  triggersService = defineService<DeferredTriggerProvider>("deferredTriggers", { step: "use",
     kind: "single",
-    description: "What sets off a readied use: a creature's turn, use or move matched against readied uses, and the owner asked"
+    label: "midi-qol.Services.Name.deferredTriggers", description: "midi-qol.Services.About.deferredTriggers"
   });
-  triggersService.register("midi-qol", midiTriggers, { label: "Midi-QOL readied triggers" });
+  triggersService.register("midi-qol", midiTriggers, { label: "midi-qol.EntryEditor.Automation.Source.midi" });
 }
 
 /** Whether a provider watches triggers now */
