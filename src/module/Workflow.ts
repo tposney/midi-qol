@@ -3616,7 +3616,7 @@ export class Workflow {
       otherActivityEffects, onSaveOtherActivityEffects, ammunitionEffects, onSaveAmmunitionEffects } = fx;
     const { ammunition, ammunitionHasSave } = ammo;
     const { ammunitionEffectTargets, ammunitionEffectTargetsOnSave } = ammoTargets;
-    const { metaData, origin, doEffectsData } = data;
+    const { doEffectsData } = data;
     for (const token of this.targets.documents) {
       const tokenDamages = this.damageList?.find(di => di.targetUuid === token.uuid);
       if (tokenDamages) {
@@ -3648,31 +3648,9 @@ export class Workflow {
             await globalThis.DAE.doActivityEffects(this.activity, true, [token], effectsToApplyUuids, doEffectsData);
           }
         }
-        const targetActorUuid = token.actor?.uuid;
-        if (ceTargetEffect && this.activity.item && token.actor && targetActorUuid) {
-          if (ceEffect && (["both", "cepri", "ceOnly"].includes(useCE) || (useCE === "itempri" && !hasActivityEffects))) {
-            const targetHasEffect = token.actor.effects.find(ef => ef.name === ceEffect.name);
-            if (this.activity.midiProperties?.toggleEffect && targetHasEffect) {
-              await CEToggleEffect({ effectName: ceEffect.name, uuid: targetActorUuid, origin });
-            } else {
-              let removeExisting = (["none", "noneName"].includes(ceEffect.flags?.dae?.stackable ?? "none"));
-              const hasExisting = await CEHasEffectApplied({ effectName: ceEffect.name, uuid: targetActorUuid })
-              if (removeExisting && hasExisting) {
-                await CERemoveEffect({ effectName: ceEffect.name, uuid: targetActorUuid, origin });
-              }
-              const effectData = foundry.utils.mergeObject(ceEffect.toObject(), metaData);
-              if (isInCombat(token.actor) && effectData.duration?.units === "seconds" && (effectData.duration?.value ?? 0) <= 60) {
-                // @ts-expect-error fvtt-types v14 duration
-                effectData.duration = { value: Math.ceil((effectData.duration.value ?? 0) / CONFIG.time.roundTime), units: "rounds" };
-              }
-              const concentrationUuid = this.actor.effects.get(this.concentrationId ?? "")?.uuid ?? undefined;
-              this.recordEffectOrigin(effectData, concentrationUuid);
-              if (concentrationUuid) {
-                foundry.utils.setProperty(effectData, "flags.dnd5e.dependentOn", concentrationUuid);
-              }
-              await CEAddEffectWith({ effectData, effectName: ceEffect.name, uuid: targetActorUuid, origin, overlay: false });
-            }
-          }
+        if (ceTargetEffect && ceEffect && this.activity.item && token.actor
+          && (["both", "cepri", "ceOnly"].includes(useCE) || (useCE === "itempri" && !hasActivityEffects))) {
+          await this.#applyCEEffect(ceEffect, token.actor, data);
         }
       }
 
@@ -3757,30 +3735,35 @@ export class Workflow {
   async applyCESelfEffect(fx: Awaited<ReturnType<Workflow["effectsResolve"]>>, data: ReturnType<Workflow["effectsApplicationData"]>, selfEffects: ActiveEffect.Implementation[]) {
     this.effectTargetsSelected();
     const { useCE, ceEffect, ceSelfEffect } = fx;
+    if (!ceEffect || !ceSelfEffect) return;
+    if (!this.forceApplyEffects && !this.effectTargets.documents.length && !ceEffect.flags?.dae?.selfTargetAlways) return;
+    if (["both", "cepri"].includes(useCE) || (useCE === "itempri" && !selfEffects.length)) await this.#applyCEEffect(ceEffect, this.actor, data);
+  }
+
+  /**
+   * A Convenient Effects effect on an actor, under its own name (it was found by the activity's name or the item's):
+   * toggled when the activity toggles and the actor has it, else added in place of one that does not stack.
+   */
+  async #applyCEEffect(ceEffect: ActiveEffect.Implementation, actor: Actor.Implementation, data: ReturnType<Workflow["effectsApplicationData"]>) {
     const { metaData, origin } = data;
-    const actorUuid = this.actor?.uuid;
-    if (this.actor && actorUuid && ceSelfEffect && (this.forceApplyEffects || this.effectTargets.documents.length > 0 || ceEffect!.flags?.dae?.selfTargetAlways)) {
-      if (["both", "cepri"].includes(useCE) || (useCE === "itempri" && !selfEffects.length)) {
-        // The effect was found by the activity's name or the item's: used under its own
-        const effectName = ceEffect!.name;
-        const actorHasEffect = this.actor.effects.find(ef => ef.name === effectName);
-        if (this.activity.midiProperties?.toggleEffect && actorHasEffect) {
-          await CEToggleEffect({ effectName: effectName, uuid: actorUuid, origin });
-        } else {
-          // Not stackable: the existing one goes
-          if (["none", "noneName"].includes(ceEffect!.flags?.dae?.stackable ?? "none") && await CEHasEffectApplied({ effectName: effectName, uuid: actorUuid })) {
-            await CERemoveEffect({ effectName: effectName, uuid: actorUuid, origin });
-          }
-          const effectData: ActiveEffect.CreateData = foundry.utils.mergeObject(ceEffect!.toObject(), metaData);
-          const concentrationUuid = this.actor.effects.get(this.concentrationId ?? "")?.uuid ?? undefined;
-          this.recordEffectOrigin(effectData, concentrationUuid);
-          if (concentrationUuid) {
-            foundry.utils.setProperty(effectData, "flags.dnd5e.dependentOn", concentrationUuid);
-          }
-          await CEAddEffectWith({ effectData, effectName: effectName, uuid: actorUuid, origin, overlay: false });
-        }
-      }
+    const effectName = ceEffect.name;
+    const uuid = actor.uuid;
+    if (!uuid) return;
+    if (this.activity.midiProperties?.toggleEffect && actor.effects.find(ef => ef.name === effectName)) {
+      await CEToggleEffect({ effectName, uuid, origin });
+      return;
     }
+    if (["none", "noneName"].includes(ceEffect.flags?.dae?.stackable ?? "none") && await CEHasEffectApplied({ effectName, uuid })) {
+      await CERemoveEffect({ effectName, uuid, origin });
+    }
+    const effectData: ActiveEffect.CreateData = foundry.utils.mergeObject(ceEffect.toObject(), metaData);
+    if (isInCombat(actor) && effectData.duration?.units === "seconds" && (effectData.duration?.value ?? 0) <= 60) {
+      effectData.duration = { value: Math.ceil((effectData.duration.value ?? 0) / CONFIG.time.roundTime), units: "rounds" };
+    }
+    const concentrationUuid = this.actor.effects.get(this.concentrationId ?? "")?.uuid ?? undefined;
+    this.recordEffectOrigin(effectData, concentrationUuid);
+    if (concentrationUuid) foundry.utils.setProperty(effectData, "flags.dnd5e.dependentOn", concentrationUuid);
+    await CEAddEffectWith({ effectData, effectName, uuid, origin, overlay: false });
   }
 
   /**
