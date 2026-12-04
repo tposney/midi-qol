@@ -1,28 +1,27 @@
-import type { QueueSaveRollOptions, SaveDetails, TokenOrDocument } from "../../../globals.js";
+import type { QueueSaveRollOptions, SaveDetails, SelectOptions, TokenOrDocument } from "../../../globals.js";
 import { i18nFormat } from "../../../midi-qol.js";
+import { providers } from "../../api/services.js";
 import { preferredActiveGM, rollAbility, SAVE_REQUEST } from "../../GMAction.js";
+import { askUser } from "../../lib/requests.js";
 import { tokenFor } from "../../lib/tokenResolver.js";
 import { configSettings } from "../../settings.js";
-import { CONCENTRATION_REQUEST, dnd5eRollType, playerForActor } from "../../utils.js";
-import { askUser } from "../../lib/requests.js";
-import type { SelectOptions } from "../../../globals.js";
-import { providers } from "../../api/services.js";
 import { installedModules } from "../../setupModules.js";
+import { CONCENTRATION_REQUEST, dnd5eRollType, playerForActor } from "../../utils.js";
 import type { Workflow } from "../../Workflow.js";
 import { MIDI_ROLL_ADAPTERS } from "./ids.js";
-import { epicRolls, flashRolls, monksTokenBar } from "./modules.js";
-import { rollKind } from "./kinds.js";
-import { rollRequest, rollRequestsService } from "./service.js";
-import type { AdapterAnswer, AdapterEntry, AdapterSupport, RollAdapter, RollRequest, RollRequestContext, RollTarget } from "./types.js";
+import { epicRolls, flashRolls, listenForRollMessages, moduleRequest, monksTokenBar, type RollModule } from "./modules.js";
+import { kindRoll, rollRequest, rollRequestsService } from "./service.js";
+import type { AdapterAnswer, AdapterEntry, AdapterSupport, RollAdapter, RollMode, RollRequest, RollRequestContext, RollTarget } from "./types.js";
 
 /*
- * midi's own adapters, asking through the workflow's request builders (a use's saves and checks): each target carries
- * what they need as `options.midi`. The settings name them (Workflow#determineTargetRollSettings).
+ * midi's own adapters. In a use (a workflow) they ask through its request builders, each target carrying what they
+ * need as `options.midi`; without one (a rule's save, a concentration check) the player's dialog and the chat card
+ * ask from the request alone. The settings name them (rollSettingsFor).
  */
 
 export { MIDI_ROLL_ADAPTERS };
 
-/** What midi's adapters read of a target: the workflow's own request */
+/** What midi's adapters read of a target in a use: the workflow's own request */
 export const midiTarget = (target: RollTarget) => target.options?.midi as QueueSaveRollOptions;
 
 function workflowOf(context: RollRequestContext): Workflow {
@@ -30,46 +29,49 @@ function workflowOf(context: RollRequestContext): Workflow {
   return context.workflow as Workflow;
 }
 
-/** A save answered by a module that rolls a batch: waited for until the module's answer matches it (by token) */
-function pending(workflow: Workflow, request: QueueSaveRollOptions): Promise<AdapterAnswer> {
-  return workflow.pendingSaves.wait(request.target).promise;
-}
-
-/** The batch's shared details, from its first target (every target of one request asks the same roll) */
-function shared(requests: QueueSaveRollOptions[]) {
-  const { rollInfo, saveDetails, displayOptions } = requests[0];
-  return { rollType: rollInfo.type ?? "save", abilities: rollInfo.abilities, skills: rollInfo.skills, tools: rollInfo.tools,
-    dc: saveDetails.rollDC as number | undefined, whisper: displayOptions.whisper };
-}
-
-/** Roll messages answer a chat card (and a Monk's TokenBar request, by any roll of the token): created in a trap's flow, rendered otherwise */
-function listenForRollMessages(workflow: Workflow, context: RollRequestContext) {
-  const hook = workflow.flowId === "midi-qol.trap" ? "createChatMessage" : "renderChatMessageHTML";
-  context.listen(hook, "rollMessages", workflow.processSaveRoll.bind(workflow));
-}
-
-const split = <T>(requests: QueueSaveRollOptions[], build: (request: QueueSaveRollOptions) => T) => ({
-  player: requests.filter(r => !r.playerInfo.player?.isGM).map(build),
-  gm: requests.filter(r => !!r.playerInfo.player?.isGM).map(build)
-});
-
 const WORKFLOW_KINDS = ["save", "check", "skill", "tool"];
 const supports = (tools: boolean, kinds = WORKFLOW_KINDS): AdapterSupport => ({ kinds, choices: "many", tools, hiddenDC: true });
 
-/** A module that answers a batch through its own message or hook, matched back to the targets by token or actor */
-function moduleAdapter(listen: (workflow: Workflow, context: RollRequestContext) => void,
-  dispatch: (workflow: Workflow, requests: QueueSaveRollOptions[]) => void, support: AdapterSupport,
-  module: Pick<RollAdapter, "recognises" | "fastForward">): RollAdapter {
+/** A request's target id for a creature: its token's uuid, else its actor's */
+export function saveTargetId(creature: TokenOrDocument | Actor.Implementation): string {
+  return (creature instanceof Actor ? undefined : tokenFor(creature)?.uuid) ?? (creature instanceof Actor ? creature : creature.actor)?.uuid ?? "";
+}
+
+/**
+ * A creature as a request's target: who rolls it and the adapter its setting names (rollSettingsFor, or the caller's)
+ * @param creature its token, or an actor
+ * @param who the user who rolls it (none: midi's automatic roll) and the adapter that asks
+ * @param mode midi's advantage decision
+ * @param options what midi's own adapters need (`midi`)
+ */
+export function rollTargetFor(creature: TokenOrDocument | Actor.Implementation, who: { player?: User | null, adapter?: string },
+  mode: RollMode = "normal", options?: Record<string, unknown>): RollTarget {
+  const tokenUuid = creature instanceof Actor ? undefined : tokenFor(creature)?.uuid ?? undefined;
+  const actor = creature instanceof Actor ? creature : creature.actor;
+  const { player, adapter } = who;
+  return {
+    id: saveTargetId(creature), ...(tokenUuid ? { tokenUuid } : {}), actorUuid: actor?.uuid ?? "",
+    roller: player ? { kind: player.isGM ? "gm" : "player", userId: player.id! } : { kind: "auto" }, mode,
+    ...(adapter ? { adapter } : {}), ...(options ? { options } : {})
+  };
+}
+
+/** A module that answers a batch through its own message or hook, matched back to the use's pending saves */
+function moduleAdapter(module: RollModule, support: AdapterSupport): RollAdapter {
   return {
     supports: support,
-    ...module,
-    send(_request, targets, context) {
+    recognises: config => module.recognises(config),
+    ...(module.fastForward ? { fastForward: () => module.fastForward!() } : {}),
+    send(request, targets, context) {
       const workflow = workflowOf(context);
-      listen(workflow, context);
+      module.listen?.(workflow, context);
       const requests = targets.map(midiTarget);
-      const entries = requests.map(r => ({ answer: pending(workflow, r) }));
-      dispatch(workflow, requests);
-      return entries;
+      const answers = requests.map(r => workflow.withSavePlayerWait(r, workflow.pendingSaves.wait(r.target).promise));
+      const entries = (gm: boolean) => requests.filter(r => !!r.playerInfo.player?.isGM === gm).map(r => moduleRequest(r.target, r.saveDetails));
+      const { abilities = [], skills = [], tools = [] } = request.choices;
+      module.dispatch(workflow, { player: entries(false), gm: entries(true), rollType: request.kind, abilities, skills, tools, dc: request.dc,
+        whisper: request.messageMode !== "public" });
+      return answers.map(answer => ({ answer }));
     }
   };
 }
@@ -78,121 +80,9 @@ function moduleAdapter(listen: (workflow: Workflow, context: RollRequestContext)
  * No deadline for Monk's TokenBar or Flash Rolls: the save waits for the module's roll. A GM
  * can roll it for the player from the chat log. With no GM connected, a GM-side request can't be sent.
  */
-const monks = moduleAdapter((workflow, context) => {
-  // Revealed rolls come as updates to Monk's message; a roll by the token answers it too
-  context.listen("updateChatMessage", "monks", (message: ChatMessage.Implementation, update: ChatMessage.UpdateData) => monksTokenBar.answer(workflow, message, update));
-  listenForRollMessages(workflow, context);
-}, (workflow, requests) => {
-  const { player, gm } = split(requests, r => monksTokenBar.build(r.target, r.saveDetails));
-  const s = shared(requests);
-  monksTokenBar.dispatch(workflow, player, gm, s.rollType, s.abilities, s.skills, s.dc, s.whisper);
-}, supports(false), { recognises: monksTokenBar.recognises, fastForward: monksTokenBar.fastForward });
-
-const flash = moduleAdapter((workflow, context) => {
-  context.listen("flash-rolls-5e.rollComplete", "flash", (data: Parameters<typeof flashRolls.answer>[1]) => flashRolls.answer(workflow, data));
-}, (workflow, requests) => {
-  const { player, gm } = split(requests, r => flashRolls.build(r.target, r.saveDetails));
-  const s = shared(requests);
-  flashRolls.dispatch(workflow, player, gm, s.rollType, s.abilities, s.skills, s.tools, s.dc);
-}, supports(true), { recognises: flashRolls.recognises });
-
-const epic = moduleAdapter(() => { }, (workflow, requests) => {
-  const { player, gm } = split(requests, r => epicRolls.build(r.target, r.saveDetails));
-  const s = shared(requests);
-  epicRolls.dispatch(workflow, player, gm, s.rollType, s.dc);
-}, supports(true), { recognises: epicRolls.recognises });
-
-/** A whispered chat card the player (or, for the GM's creatures with "none", the GM) answers by rolling */
-const chat: RollAdapter = {
-  supports: supports(true, [...WORKFLOW_KINDS, "concentration"]),
-  send(request, targets, context) {
-    if (!context.workflow) return answerFromCard(request, targets, context);
-    const workflow = workflowOf(context);
-    listenForRollMessages(workflow, context);
-    return targets.map(midiTarget).map(r => {
-      const { promise, requestCard } = workflow.createPlayerChatSaveRequest(
-        r.target, r.playerInfo.player!, r.saveDetails, r.rollInfo.type, r.rollInfo.abilities, r.rollInfo.skills, r.rollInfo.tools,
-        r.saveDetails.rollDC as number | undefined, r.displayOptions.showRoll, r.playerInfo.GMprompt, r.isMagicSave, r.rollInfo.action);
-      return { answer: promise, requestCard } as AdapterEntry;
-    });
-  }
-};
-
-/**
- * A roll asked with no workflow (a rule's save by another creature): the player's own dialog through the request core
- * (its deadline; the GM can roll it for them), else rolled for them on the GM's client
- */
-function askPlayerRoll(request: RollRequest, target: RollTarget): Promise<AdapterAnswer> {
-  const user = target.roller.userId ? game.users?.get(target.roller.userId) : undefined;
-  if (!user) return Promise.resolve(null);
-  if (request.kind === "concentration") return askConcentration(request, target, user);
-  const { abilities = [], skills = [], tools = [] } = request.choices;
-  const saveDetails: SaveDetails = {
-    actorUuid: target.actorUuid, advantage: target.mode === "advantage" || undefined, disadvantage: target.mode === "disadvantage" || undefined,
-    modifierTracker: undefined, isFriendly: !!request.tags.friendly, isMagicSave: !!request.tags.magic, isConcentrationCheck: !!request.tags.concentration,
-    rollDC: request.dc, saveItemUuid: request.cause.itemUuid ?? "", workflowId: request.cause.workflowId ?? "", itemCardUuid: "", workflowOptions: {},
-    rollType: request.kind, rollAbilities: abilities, rollSkills: skills, rollTools: tools, itemId: ""
-  };
-  const displayOptions = { fastForward: false, chatMessage: true, showTargetDC: request.showDC };
-  const forPlayer = { saveDetails, displayOptions: { ...displayOptions, fastForward: true, forUserId: user.id ?? undefined } };
-  const rollForThem = () => rollAbility(forPlayer) as Promise<AdapterAnswer>;
-  return askUser<AdapterAnswer>(user, {
-    type: SAVE_REQUEST, data: { saveDetails, displayOptions }, kind: request.kind === "save" ? "save" : "check", actorUuid: target.actorUuid,
-    label: request.cause.label, timeoutMs: request.timeoutMs, fallback: rollForThem,
-    gmChoices: { roll: { label: "midi-qol.PlayerWaits.Choice.normal", value: rollForThem } }
-  }).settled.then(settled => settled.value, () => null);
-}
-
-/** The actor's concentration roll on the GM's client, its dialog as the request's target says (autoDialog) */
-function gmConcentrationRoll(actor: Actor.Implementation, request: RollRequest, dialog: boolean): Promise<AdapterAnswer> {
-  // @ts-expect-error no dnd5e-types
-  return actor.rollConcentration({ legacy: false, target: request.dc }, { configure: dialog }, { create: true, rollMode: "gm" });
-}
-
-/**
- * A concentration roll asked of its player through the request core: their dialog shows the deadline; on time-out,
- * disconnect or the GM's choice the GM rolls it, and a roll the player confirms after that is cancelled (dnd5e's
- * rollConcentration hook ends concentration wherever it's rolled, so two rolls could both count)
- */
-function askConcentration(request: RollRequest, target: RollTarget, user: User.Implementation): Promise<AdapterAnswer> {
-  const actor = fromUuidSync(target.actorUuid, { strict: false }) as Actor.Implementation | null;
-  if (!actor) return Promise.resolve(null);
-  const gmRoll = () => gmConcentrationRoll(actor, request, false);
-  return askUser<AdapterAnswer>(user, {
-    type: CONCENTRATION_REQUEST, data: { actorUuid: target.actorUuid, target: request.dc, create: true, rollMode: "gm" },
-    kind: "concentration", actorUuid: target.actorUuid, tokenUuid: target.tokenUuid, label: request.cause.label,
-    timeoutMs: request.timeoutMs, fallback: gmRoll,
-    gmChoices: { roll: { label: "midi-qol.PlayerWaits.Choice.normal", value: gmRoll } }
-  }).settled.then(settled => settled.value, () => null);
-}
-
-/**
- * A concentration check asked from dnd5e's concentration card, with no workflow: rolled as midi's settings say for
- * its creature (rollRequests: the player's dialog, the card itself, a module that can roll it); otherwise the owner is
- * asked when connected, else the GM rolls it (with the dialog for autoDialog)
- * @param actor the concentrating creature
- * @param token its token, when the card names one
- * @param dc the check's DC
- * @param card the card asking for it, which the chat-card adapter waits on
- */
-export async function requestConcentrationCheck(actor: Actor.Implementation, token: TokenDocument.Implementation | undefined, dc: number, card: ChatMessage.Implementation) {
-  const { player, adapter, showRollDialog } = rollSettingsFor(token ?? actor, false);
-  const actorUuid = actor.uuid ?? "";
-  const target: RollTarget = {
-    id: token?.uuid ?? actorUuid, ...(token?.uuid ? { tokenUuid: token.uuid } : {}), actorUuid,
-    roller: player ? { kind: player.isGM ? "gm" : "player", userId: player.id! } : { kind: "auto" }, mode: "normal", ...(adapter ? { adapter } : {})
-  };
-  const request: RollRequest = {
-    id: foundry.utils.randomID(), kind: "concentration", choices: {}, dc, showDC: true, messageMode: "gm",
-    timeoutMs: (configSettings.playerSaveTimeout ?? 0) * 1000,
-    cause: { label: i18nFormat("midi-qol.PlayerWaits.ConcentrationLabel", { dc }), card: card.uuid ?? undefined },
-    tags: { concentration: true }, targets: [target]
-  };
-  const owner = playerForActor(actor) as User.Implementation | undefined;
-  return rollRequest(request, {
-    autoRoll: () => owner?.active && !owner.isSelf && !owner.isGM ? askConcentration(request, target, owner) : gmConcentrationRoll(actor, request, showRollDialog)
-  });
-}
+const monks = moduleAdapter(monksTokenBar, supports(false));
+const flash = moduleAdapter(flashRolls, supports(true));
+const epic = moduleAdapter(epicRolls, supports(true));
 
 /** Whether a roll message is a roll of the kind: dnd5e marks a concentration roll as a save of type concentration */
 function rollMessageOf(kind: string, message: ChatMessage.Implementation): boolean {
@@ -208,10 +98,9 @@ function rollMessageOf(kind: string, message: ChatMessage.Implementation): boole
  */
 function answerFromCard(request: RollRequest, targets: RollTarget[], context: RollRequestContext): AdapterEntry[] {
   if (!request.cause.card) throw new Error(`midi-qol | the chat card adapter needs a workflow or a card asking for the roll`);
-  const waiting = new Map<string, (answer: AdapterAnswer) => void>();
+  const waiting = new Map<string, (answer: AdapterAnswer | Promise<AdapterAnswer>) => void>();
   context.listen("createChatMessage", `card.${request.id}`, (message: ChatMessage.Implementation) => {
-    if (!rollMessageOf(request.kind, message)) return;
-    const uuid = ChatMessage.getSpeakerActor(message.speaker)?.uuid;
+    const uuid = rollMessageOf(request.kind, message) ? ChatMessage.getSpeakerActor(message.speaker)?.uuid : undefined;
     const resolve = uuid ? waiting.get(uuid) : undefined;
     if (!resolve) return;
     waiting.delete(uuid!);
@@ -220,26 +109,101 @@ function answerFromCard(request: RollRequest, targets: RollTarget[], context: Ro
   return targets.map(target => ({
     answer: new Promise<AdapterAnswer>(resolve => {
       waiting.set(target.actorUuid, resolve);
-      if (request.timeoutMs > 0) setTimeout(() => {
-        if (!waiting.delete(target.actorUuid)) return;
-        const actor = fromUuidSync(target.actorUuid, { strict: false }) as Actor.Implementation | null;
-        const kind = rollKind(request.kind);
-        const choice = kind?.choiceFrom ? request.choices[kind.choiceFrom]?.[0] : undefined;
-        resolve(actor && kind ? kind.roll(actor, { choice, mode: target.mode, dc: request.dc, dialog: { configure: false } }) : null);
-      }, request.timeoutMs);
+      if (request.timeoutMs > 0) setTimeout(() => { if (waiting.delete(target.actorUuid)) resolve(kindRoll(request, target)); }, request.timeoutMs);
     })
   }));
+}
+
+/** A whispered chat card the player (or, for the GM's creatures with "none", the GM) answers by rolling */
+const chat: RollAdapter = {
+  supports: supports(true, [...WORKFLOW_KINDS, "concentration"]),
+  send(request, targets, context) {
+    if (!context.workflow) return answerFromCard(request, targets, context);
+    const workflow = workflowOf(context);
+    listenForRollMessages(workflow, context);
+    return targets.map(midiTarget).map(r => {
+      const { promise, requestCard } = workflow.createPlayerChatSaveRequest(
+        r.target, r.playerInfo.player!, r.saveDetails, r.rollInfo.type, r.rollInfo.abilities, r.rollInfo.skills, r.rollInfo.tools,
+        r.saveDetails.rollDC as number | undefined, r.displayOptions.showRoll, r.playerInfo.GMprompt, r.isMagicSave, r.rollInfo.action);
+      return { answer: workflow.withSavePlayerWait(r, promise), ...(requestCard ? { requestCard } : {}) };
+    });
+  }
+};
+
+/** The actor's concentration roll on the GM's client, with its dialog or not */
+function gmConcentrationRoll(actor: Actor.Implementation, request: RollRequest, dialog: boolean): Promise<AdapterAnswer> {
+  // @ts-expect-error no dnd5e-types
+  return actor.rollConcentration({ legacy: false, target: request.dc }, { configure: dialog }, { create: true, rollMode: "gm" });
+}
+
+/**
+ * A roll asked of the target's player with no workflow, through the request core: their dialog shows the deadline; on
+ * time-out, disconnect or the GM's choice it is rolled for them (a concentration check on the GM's client, where a
+ * roll the player confirms after that is cancelled: dnd5e's rollConcentration hook ends concentration wherever it's
+ * rolled, so two rolls could both count)
+ */
+function askPlayerRoll(request: RollRequest, target: RollTarget): Promise<AdapterAnswer> {
+  const user = target.roller.userId ? game.users?.get(target.roller.userId) : undefined;
+  const actor = fromUuidSync(target.actorUuid, { strict: false }) as Actor.Implementation | null;
+  if (!user || !actor) return Promise.resolve(null);
+  let ask: { type: string, data: object, kind: string, rollForThem: () => Promise<AdapterAnswer> };
+  if (request.kind === "concentration") {
+    ask = { type: CONCENTRATION_REQUEST, data: { actorUuid: target.actorUuid, target: request.dc, create: true, rollMode: "gm" }, kind: "concentration",
+      rollForThem: () => gmConcentrationRoll(actor, request, false) };
+  } else {
+    const { abilities = [], skills = [], tools = [] } = request.choices;
+    const saveDetails: SaveDetails = {
+      actorUuid: target.actorUuid, advantage: target.mode === "advantage" || undefined, disadvantage: target.mode === "disadvantage" || undefined,
+      modifierTracker: undefined, isFriendly: !!request.tags.friendly, isMagicSave: !!request.tags.magic, isConcentrationCheck: !!request.tags.concentration,
+      rollDC: request.dc, saveItemUuid: request.cause.itemUuid ?? "", workflowId: request.cause.workflowId ?? "", itemCardUuid: "", workflowOptions: {},
+      rollType: request.kind, rollAbilities: abilities, rollSkills: skills, rollTools: tools, itemId: ""
+    };
+    const displayOptions = { fastForward: false, chatMessage: true, showTargetDC: request.showDC };
+    const forPlayer = { saveDetails, displayOptions: { ...displayOptions, fastForward: true, forUserId: user.id ?? undefined } };
+    ask = { type: SAVE_REQUEST, data: { saveDetails, displayOptions }, kind: request.kind === "save" ? "save" : "check",
+      rollForThem: () => rollAbility(forPlayer) as Promise<AdapterAnswer> };
+  }
+  return askUser<AdapterAnswer>(user, {
+    type: ask.type, data: ask.data, kind: ask.kind, actorUuid: target.actorUuid, tokenUuid: target.tokenUuid, label: request.cause.label,
+    timeoutMs: request.timeoutMs, fallback: ask.rollForThem,
+    gmChoices: { roll: { label: "midi-qol.PlayerWaits.Choice.normal", value: ask.rollForThem } }
+  }).settled.then(settled => settled.value, () => null);
 }
 
 /** A connected player's creature: their own roll dialog, through the request core */
 const player: RollAdapter = {
   supports: supports(true, [...WORKFLOW_KINDS, "concentration"]),
   send(request, targets, context) {
-    if (!context.workflow) return targets.map(target => ({ answer: askPlayerRoll(request, target), asked: true }));
+    if (!context.workflow) return targets.map(target => ({ answer: askPlayerRoll(request, target) }));
     const workflow = workflowOf(context);
-    return targets.map(midiTarget).map(r => ({ answer: workflow.askPlayerSave(r.target, r.playerInfo.player!, r.saveDetails, r.rollInfo, r.displayOptions), asked: true }));
+    return targets.map(midiTarget).map(r => ({ answer: workflow.askPlayerSave(r.target, r.playerInfo.player!, r.saveDetails, r.rollInfo, r.displayOptions) }));
   }
 };
+
+/**
+ * A concentration check asked from dnd5e's concentration card, with no workflow: rolled as midi's settings say for
+ * its creature (rollRequests: the player's dialog, the card itself, a module that can roll it); otherwise the owner is
+ * asked when connected, else the GM rolls it (with the dialog for autoDialog)
+ * @param actor the concentrating creature
+ * @param token its token, when the card names one
+ * @param dc the check's DC
+ * @param card the card asking for it, which the chat-card adapter waits on
+ */
+export async function requestConcentrationCheck(actor: Actor.Implementation, token: TokenDocument.Implementation | undefined, dc: number, card: ChatMessage.Implementation) {
+  const settings = rollSettingsFor(token ?? actor, false);
+  const request: RollRequest = {
+    id: foundry.utils.randomID(), kind: "concentration", choices: {}, dc, showDC: true, messageMode: "gm",
+    timeoutMs: (configSettings.playerSaveTimeout ?? 0) * 1000,
+    cause: { label: i18nFormat("midi-qol.PlayerWaits.ConcentrationLabel", { dc }), card: card.uuid ?? undefined },
+    tags: { concentration: true }, targets: [rollTargetFor(token ?? actor, settings)]
+  };
+  const owner = playerForActor(actor) as User.Implementation | undefined;
+  return rollRequest(request, {
+    autoRoll: target => owner?.active && !owner.isSelf && !owner.isGM
+      ? askPlayerRoll(request, { ...target, roller: { kind: "player", userId: owner.id! } })
+      : gmConcentrationRoll(actor, request, settings.showRollDialog)
+  });
+}
 
 /** midi rolls it: on the owner's or a GM's client (auto, autoDialog), or here; the workflow's automatic roll */
 export function workflowAutoRoll(workflow: Workflow): (target: RollTarget) => Promise<AdapterAnswer> {

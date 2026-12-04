@@ -39,7 +39,7 @@ export interface RollAnswer extends AdapterEntry {
 }
 
 /** The kind's own roll for a target, with no dialog: midi's automatic roll when the caller gives none */
-async function kindRoll(request: RollRequest, target: RollTarget): Promise<AdapterAnswer> {
+export async function kindRoll(request: RollRequest, target: RollTarget): Promise<AdapterAnswer> {
   const kind = rollKind(request.kind);
   const actor = fromUuidSync(target.actorUuid, { strict: false }) as Actor.Implementation | null;
   if (!kind || !actor) return null;
@@ -82,13 +82,20 @@ export function requestRolls(request: RollRequest, context: RollRequestContext):
   return request.targets.map(target => answers.get(target.id)!);
 }
 
-/** Every target's result once its answer is in, its success decided by midi (saveOutcome) when the request has a DC */
+/**
+ * Every target's result once its answer is in, its success decided by midi (saveOutcome) when the request has a DC.
+ * A target's request card goes as soon as its own answer is in.
+ */
 export async function settleRolls(request: RollRequest, answers: RollAnswer[]): Promise<RollResult[]> {
-  const settled = await Promise.all(answers.map(answer => (answer.answer ?? Promise.resolve(null)).catch(err => {
-    reportServiceProblem("rollRequests", answer.adapter ?? "automatic", "its roll failed", err);
-    return null;
-  })));
-  (await Promise.all(answers.map(answer => answer.requestCard))).forEach(card => card?.delete());
+  const settled = await Promise.all(answers.map(async answer => {
+    try { return await (answer.answer ?? null); }
+    catch (err) {
+      reportServiceProblem("rollRequests", answer.adapter ?? "automatic", "its roll failed", err);
+      return null;
+    } finally {
+      void answer.requestCard?.then(card => card?.delete()).catch(() => { });
+    }
+  }));
   return answers.map((answer, i) => resultFor(answer, settled[i], request.dc, saveSucceeded));
 }
 

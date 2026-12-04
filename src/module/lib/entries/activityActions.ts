@@ -6,6 +6,7 @@ import { configSettings } from "../../settings.js";
 import { saveSucceeded } from "../../services/outcomeRules/service.js";
 import { rollRequest } from "../../services/rollRequests/service.js";
 import { MIDI_ROLL_ADAPTERS } from "../../services/rollRequests/ids.js";
+import { rollTargetFor } from "../../services/rollRequests/adapters.js";
 import { getDistance } from "../../services/distance/service.js";
 import { meleeReach } from "../../services/economy/reach.js";
 import { isTracked, spend } from "../../services/economy/ledger.js";
@@ -188,11 +189,10 @@ export async function rollBy(actor: Actor.Implementation, kind: "save" | "check"
   const skills = [spec.skill ?? []].flat();
   const abilities = [spec.ability ?? []].flat();
   const rollType = kind === "check" && skills.length ? "skill" : kind;
-  const actorUuid = actor.uuid ?? "";
   const [result] = await rollRequest({
     id: foundry.utils.randomID(), kind: rollType, choices: rollType === "skill" ? { skills } : { abilities }, dc, showDC: true,
     messageMode: "public", timeoutMs: (configSettings.playerSaveTimeout ?? 0) * 1000, cause: { label }, tags: {},
-    targets: [{ id: actorUuid, actorUuid, roller: { kind: "player", userId: owner.id! }, mode: "normal", adapter: MIDI_ROLL_ADAPTERS.player }]
+    targets: [rollTargetFor(actor, { player: owner, adapter: MIDI_ROLL_ADAPTERS.player })]
   });
   return result?.success;
 }

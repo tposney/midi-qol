@@ -1,24 +1,77 @@
 import type { AnyMutableObject } from "fvtt-types/utils";
-import type { EpicRollsRequest, FlashRollsRequest, MonksTokenBarRequest, RollProcessConfig, TokenOrDocument } from "../../../globals.js";
+import type { RollModuleRequest, RollProcessConfig, TokenOrDocument } from "../../../globals.js";
 import { debug, debugEnabled, MODULE_ID } from "../../../midi-qol.js";
 import { timedExecuteAsGM } from "../../GMAction.js";
 import { challengeVisibleToPlayers } from "../../lib/saveVisibility.js";
 import { configSettings, safeGetGameSetting } from "../../settings.js";
 import { toLegacyRollMode } from "../../utils.js";
 import type { Workflow } from "../../Workflow.js";
+import type { RollRequestContext } from "./types.js";
 
 /*
- * The roll modules midi's adapters ask (adapters.ts): each one's per-target request, its batch request sent through the
- * GM, and how its answer is matched back to the use's pending saves. Called through these objects, so a test can stand
- * in for a module's dispatch.
+ * The roll modules midi's adapters ask (adapters.ts moduleAdapter): each one's batch request sent through the GM, what
+ * it listens to for its answers and how they are matched back to the use's pending saves. Called through these
+ * objects, so a test can stand in for a module's dispatch.
  */
+
+/** One request of a module's batch: every target of a use asks the same roll; the players' and the GM's are sent apart */
+export interface RollModuleBatch {
+  player: RollModuleRequest[];
+  gm: RollModuleRequest[];
+  /** save, check, skill or tool */
+  rollType: string;
+  abilities: string[];
+  skills: string[];
+  tools: string[];
+  dc: number | undefined;
+  /** The saves are whispered */
+  whisper: boolean;
+}
+
+export interface RollModule {
+  /** Send the batch (through the GM) */
+  dispatch(workflow: Workflow, batch: RollModuleBatch): void;
+  /** Listen for its answers while the request is out (context.listen) */
+  listen?(workflow: Workflow, context: RollRequestContext): void;
+  /** Whether a dnd5e roll config is one of its rolls (rollRequests' recognises) */
+  recognises(config: object): boolean;
+  /** Whether its rolls skip the roll dialog (its own setting) */
+  fastForward?(): boolean;
+}
+
+/**
+ * A target's entry in a module's batch: its token and actor (Monk's TokenBar and Flash Rolls name the token, Epic Rolls
+ * the actor) and midi's advantage decision
+ * @param target the target that saves
+ * @param saveDetails the target's save details; its advantage and disadvantage are sent
+ */
+export function moduleRequest(target: TokenOrDocument, saveDetails: AnyMutableObject): RollModuleRequest {
+  return {
+    token: target.id ?? "",
+    actorUuid: target.actor?.uuid ?? "",
+    advantage: saveDetails.advantage as boolean | undefined,
+    disadvantage: saveDetails.disadvantage as boolean | undefined,
+  };
+}
+
+/** Roll messages answer a chat card (and a Monk's TokenBar request, by any roll of the token): created in a trap's flow, rendered otherwise */
+export function listenForRollMessages(workflow: Workflow, context: RollRequestContext) {
+  const hook = workflow.flowId === "midi-qol.trap" ? "createChatMessage" : "renderChatMessageHTML";
+  context.listen(hook, "rollMessages", workflow.processSaveRoll.bind(workflow));
+}
+
+/** An actor's roll answers one of its tokens' pending saves (two tokens of one linked actor each get one); false: none waits */
+function answerActor(workflow: Workflow, actorUuid: string | undefined, roll: Roll.Any | Roll[] | null): boolean {
+  const [key] = workflow.pendingSaves.keysForActor(actorUuid);
+  return !!key && workflow.pendingSaves.answer(key, roll);
+}
 
 /** The use's roll mode in the legacy names the roll modules take ("roll" = public) */
 const legacyRollMode = (workflow: Workflow) => ((workflow.activity.midiProperties?.rollMode ?? "default") !== "default")
   ? toLegacyRollMode(workflow.activity.midiProperties!.rollMode)
   : "roll";
 
-export const monksTokenBar = {
+export const monksTokenBar: RollModule & { answer(workflow: Workflow, message: ChatMessage.Implementation, update: ChatMessage.UpdateData): boolean } = {
   /** Its rolls carry their advantage on the event */
   recognises(config: object): boolean {
     const event = (config as RollProcessConfig).event as unknown as { advantage?: unknown, disadvantage?: unknown } | undefined;
@@ -29,32 +82,13 @@ export const monksTokenBar = {
   fastForward: (): boolean => !!safeGetGameSetting("monks-tokenbar", "bypass-roll-dialog"),
 
   /**
-   * A Monk's TokenBar save request for a target
-   * @param target the target that saves
-   * @param saveDetails the target's save details; its advantage and disadvantage are sent
+   * Send the batch to Monk's TokenBar: the first ability or skill is requested; the DC is sent when players see it and
+   * saves aren't whispered; whispered, players' and GM's requests are sent separately, the GM's as GM rolls
    */
-  build(target: TokenOrDocument, saveDetails: AnyMutableObject): MonksTokenBarRequest {
+  dispatch(workflow: Workflow, { player, gm, rollType, abilities: rollAbilities, skills: rollSkills, dc: rollDC, whisper }: RollModuleBatch): void {
     // dc/showdc are requestRoll's top-level options, not per token. No fastForward: Monk's own bypass-dialog setting decides.
-    return {
-      token: target.id ?? "",
-      advantage: saveDetails.advantage as boolean | undefined,
-      disadvantage: saveDetails.disadvantage as boolean | undefined,
-    };
-  },
-
-  /**
-   * Send save requests to Monk's TokenBar
-   * @param workflow the use
-   * @param monkRequestsPlayer the requests for players' creatures
-   * @param monkRequestsGM the requests for the GM's creatures
-   * @param rollType save, check or skill
-   * @param rollAbilities the abilities to roll; the first is requested
-   * @param rollSkills the skills to roll; the first is requested
-   * @param rollDC the DC, sent when players see it and saves aren't whispered
-   * @param whisper players' and GM's requests are sent separately, the GM's as GM rolls
-   */
-  dispatch(workflow: Workflow, monkRequestsPlayer: MonksTokenBarRequest[], monkRequestsGM: MonksTokenBarRequest[], rollType: string,
-    rollAbilities: string[], rollSkills: string[], rollDC: number | undefined, whisper: boolean): void {
+    const tokens = (requests: RollModuleRequest[]) => requests.map(({ token, advantage, disadvantage }) => ({ token, advantage, disadvantage }));
+    const monkRequestsPlayer = tokens(player), monkRequestsGM = tokens(gm);
     const monkRequests = monkRequestsPlayer.concat(monkRequestsGM);
     if (monkRequests.length === 0) return;
 
@@ -71,7 +105,7 @@ export const monksTokenBar = {
     const showdc = challengeVisibleToPlayers(workflow.actor);
 
     // requestRoll reads only request, silent, rollmode, dc, showdc, callback
-    const buildRequestData = (tokenData: MonksTokenBarRequest[], rollMode: string): AnyMutableObject => {
+    const buildRequestData = (tokenData: ReturnType<typeof tokens>, rollMode: string): AnyMutableObject => {
       const requestData: AnyMutableObject = { tokenData, request, silent: true, showdc, rollMode };
       if (showdc && "whisper" !== configSettings.autoCheckSaves) requestData.dc = rollDC;
       return requestData;
@@ -84,6 +118,12 @@ export const monksTokenBar = {
       if (monkRequestsPlayer.length > 0) timedExecuteAsGM("monksTokenBarSaves", buildRequestData(monkRequestsPlayer, legacyRollMode(workflow)));
       if (monkRequestsGM.length > 0) timedExecuteAsGM("monksTokenBarSaves", buildRequestData(monkRequestsGM, "gmroll"));
     }
+  },
+
+  /** Revealed rolls come as updates to Monk's message; a roll by the token answers it too */
+  listen(workflow, context) {
+    context.listen("updateChatMessage", "monks", (message: ChatMessage.Implementation, update: ChatMessage.UpdateData) => monksTokenBar.answer(workflow, message, update));
+    listenForRollMessages(workflow, context);
   },
 
   /** Revealed rolls come as updates to Monk's message (updateChatMessage): each answers its token's pending save */
@@ -110,37 +150,13 @@ export const monksTokenBar = {
   }
 };
 
-export const flashRolls = {
+export const flashRolls: RollModule & { answer(workflow: Workflow, data: { actorUuid: string; roll: Roll.Any; total: number }): void } = {
   /** Flash Rolls marks its request rolls */
   recognises: (config: object): boolean => !!(config as { _isFlashRoll?: boolean })._isFlashRoll,
 
-  /**
-   * A Flash Rolls 5e save request for a target (dispatch joins them into one requestRoll)
-   * @param target the target that saves
-   * @param saveDetails the target's save details; its advantage and disadvantage are sent
-   */
-  build(target: TokenOrDocument, saveDetails: AnyMutableObject): FlashRollsRequest {
-    return {
-      token: target.id ?? "",
-      advantage: saveDetails.advantage as boolean | undefined,
-      disadvantage: saveDetails.disadvantage as boolean | undefined,
-    };
-  },
-
-  /**
-   * Send save requests to Flash Rolls 5e
-   * @param workflow the use
-   * @param flashRequestsPlayer the requests for players' creatures
-   * @param flashRequestsGM the requests for the GM's creatures
-   * @param rollType save, check, skill or tool
-   * @param rollAbilities the abilities to roll; the first is the key of a save or check
-   * @param rollSkills the skills to roll; the first is the key of a skill check
-   * @param rollTools the tools to roll; the first is the key of a tool check
-   * @param rollDC the DC sent with the request
-   */
-  dispatch(workflow: Workflow, flashRequestsPlayer: FlashRollsRequest[], flashRequestsGM: FlashRollsRequest[], rollType: string,
-    rollAbilities: string[], rollSkills: string[], rollTools: string[], rollDC: number | undefined): void {
-    const flashRequests = flashRequestsPlayer.concat(flashRequestsGM);
+  /** Send the batch to Flash Rolls 5e: one requestRoll for every target, keyed by the first ability, skill or tool */
+  dispatch(workflow: Workflow, { player, gm, rollType, abilities: rollAbilities, skills: rollSkills, tools: rollTools, dc: rollDC }: RollModuleBatch): void {
+    const flashRequests = player.concat(gm);
     if (flashRequests.length === 0) return;
 
     const types: Record<string, string> = { save: "savingthrow", check: "ability", skill: "skill", tool: "tool" };
@@ -168,23 +184,19 @@ export const flashRolls = {
     timedExecuteAsGM("flashTokenBarSaves", flashRequest);
   },
 
+  listen(workflow, context) {
+    context.listen("flash-rolls-5e.rollComplete", "flash", (data: { actorUuid: string; roll: Roll.Any; total: number }) => flashRolls.answer(workflow, data));
+  },
+
   /** Flash Rolls' rollComplete: the actor's roll answers one of its tokens' pending saves */
-  answer(workflow: Workflow, data: { actorUuid: string; roll: Roll.Any; total: number }) {
-    if (debugEnabled > 0) debug(`flashRolls.answer | Received roll for ${data.actorUuid}`, data);
-    const requestId = data.actorUuid;
-    // An actor's roll answers one of its tokens' saves (two tokens of one linked actor each get one)
-    const [key] = workflow.pendingSaves.keysForActor(requestId);
-    if (!key) {
-      if (debugEnabled > 0) debug(`flashRolls.answer | No pending request for ${requestId}`, workflow.pendingSaves.keys());
-      return;
-    }
+  answer(workflow, data) {
     // Kept on the card: Flash Rolls may delete its save messages once rolled
     foundry.utils.setProperty(data.roll, `options.${MODULE_ID}.external`, "flash-rolls-5e");
-    workflow.pendingSaves.answer(key, data.roll);
+    if (!answerActor(workflow, data.actorUuid, data.roll) && debugEnabled > 0) debug(`flashRolls.answer | No pending request for ${data.actorUuid}`, workflow.pendingSaves.keys());
   }
 };
 
-export const epicRolls = {
+export const epicRolls: RollModule = {
   /** Its rolls carry their advantage in the first roll's options, and no workflow */
   recognises(config: object): boolean {
     const { rolls, midiOptions } = config as RollProcessConfig;
@@ -193,28 +205,11 @@ export const epicRolls = {
   },
 
   /**
-   * An Epic Rolls 5e save request for a target
-   * @param target the target that saves; the request names its actor
-   * @param saveDetails the target's save details; its advantage and disadvantage are sent
-   */
-  build(target: TokenOrDocument, saveDetails: AnyMutableObject): EpicRollsRequest {
-    return {
-      actorUuid: (target.actor as Actor).uuid ?? "",
-      advantage: saveDetails.advantage as boolean | undefined,
-      disadvantage: saveDetails.disadvantage as boolean | undefined,
-    };
-  },
-
-  /**
    * Send save requests to Epic Rolls 5e; its answer settles them (a cancelled request, or an actor with no roll, as a
    * failed save rather than leaving the save waiting)
-   * @param workflow the use
-   * @param rerRequestsPlayer the requests for players' creatures
-   * @param rerRequestsGM the requests for the GM's creatures
-   * @param rollType the roll's type, the first part of Epic Rolls' request type
-   * @param rollDC the DC sent with the request
+   * (the roll's type is the first part of Epic Rolls' request type)
    */
-  dispatch(workflow: Workflow, rerRequestsPlayer: EpicRollsRequest[], rerRequestsGM: EpicRollsRequest[], rollType: string, rollDC: number | undefined): void {
+  dispatch(workflow: Workflow, { player: rerRequestsPlayer, gm: rerRequestsGM, rollType, dc: rollDC }: RollModuleBatch): void {
     //@ts-expect-error
     const BasicRoll = CONFIG.Dice.BasicRoll as typeof Roll;
     const rerRequests = rerRequestsPlayer.concat(rerRequestsGM);
@@ -246,12 +241,8 @@ export const epicRolls = {
     ui.EpicRolls5e.requestRoll(rerRequest).then((rerResult: { canceled: boolean; results: { actor: Actor.Implementation; roll: unknown; }[]; }) => {
       const failed = () => new BasicRoll("-1").evaluateSync({ strict: false });
       if (!rerResult.canceled) {
-        for (const rerRoll of rerResult.results) {
-          // An actor's roll answers one of its tokens' saves (two tokens of one linked actor each get one)
-          const [key] = workflow.pendingSaves.keysForActor(rerRoll.actor?.uuid);
-          if (!key || !rerRoll.roll) continue;
-          workflow.pendingSaves.answer(key, Roll.fromJSON(JSON.stringify(rerRoll.roll)));
-        }
+        for (const rerRoll of rerResult.results)
+          if (rerRoll.roll) answerActor(workflow, rerRoll.actor?.uuid ?? undefined, Roll.fromJSON(JSON.stringify(rerRoll.roll)));
       }
       for (const uuid of rerRequest.actors)
         for (const key of workflow.pendingSaves.keysForActor(uuid)) workflow.pendingSaves.answer(key, failed());

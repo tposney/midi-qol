@@ -1876,22 +1876,9 @@ export type SavePlayerInfo = {
   GMprompt: string;
 };
 
-/** Per-token entry for Monk's Token Bar requestRoll (dc/showdc are top-level options). */
-export type MonksTokenBarRequest = {
+/** A target's entry in a roll module's batch (rollRequests modules.ts): Monk's TokenBar and Flash Rolls name the token, Epic Rolls the actor */
+export type RollModuleRequest = {
   token: string;
-  advantage: boolean | undefined;
-  disadvantage: boolean | undefined;
-};
-
-/** Per-token entry for Flash Rolls 5e requestRoll (dispatchFlashRollsSaves makes one call of them). */
-export type FlashRollsRequest = {
-  token: string;
-  advantage: boolean | undefined;
-  disadvantage: boolean | undefined;
-};
-
-/** Per-token entry for Epic Rolls 5e requestRoll (DC, showDC, blindRoll... are set per dispatch). */
-export type EpicRollsRequest = {
   actorUuid: string;
   advantage: boolean | undefined;
   disadvantage: boolean | undefined;
@@ -1946,8 +1933,7 @@ export type ProcessTargetSaveContext = {
   rollDC: number | undefined;
   rollAbility: string | undefined;
   rollType: string | undefined;
-  // v14: template placeable may not exist (Region-backed); use templateCoverOrigin for cover
-  template: foundry.canvas.placeables.MeasuredTemplate.Implementation | undefined | null;
+  /** Where cover from the use's area is measured (its region's origin) */
   templateCoverOrigin?: { x: number, y: number, elevation?: number };
   D20Roll: typeof Roll;
   /** The event's reaction batch ticket (one request per user) */

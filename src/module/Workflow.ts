@@ -17,9 +17,9 @@ import { isMidiActivityType } from "./activities/midiActivity.js";
 import { setupCanSeeSense } from "./activities/useChecks.js";
 import { rollOtherDamage } from "./rolls/damage.js";
 import { allSteps, getStep, REACTION_STEPS, stepForMethod, type StepContext } from "./steps/steps.js";
-import { requestRolls } from "./services/rollRequests/service.js";
-import { MIDI_ROLL_ADAPTERS, rollSettingsFor, workflowAutoRoll } from "./services/rollRequests/adapters.js";
-import type { AdapterEntry, RollRequest, RollTarget } from "./services/rollRequests/types.js";
+import { rollRequest } from "./services/rollRequests/service.js";
+import { MIDI_ROLL_ADAPTERS, rollSettingsFor, rollTargetFor, saveTargetId, workflowAutoRoll } from "./services/rollRequests/adapters.js";
+import type { RollRequest, RollTarget } from "./services/rollRequests/types.js";
 import { PendingSaves } from "./services/rollRequests/pending.js";
 import { deprecation, removedError, RELEASES } from "./lib/compatLine.js";
 import { assembleSteps, stepAfterInFlow, type AssembledSteps, type StepChange, type StepChangeInput } from "./steps/assembly.js";
@@ -3205,8 +3205,8 @@ export class Workflow {
     if (workflow.currentStep === "midi-qol.Completed" || workflow.currentStep === "midi-qol.Abort") return false;
     workflow.aborted = true;
     workflow.#stopped = true;
-    // Saves asked for are no longer rolled when their time runs out
-    for (const key of workflow.pendingSaves.keys()) workflow.pendingSaves.cancel(key);
+    // Saves asked for are settled with no roll (their request cards go, the use's wait ends); none is rolled at its deadline
+    for (const key of workflow.pendingSaves.keys()) workflow.pendingSaves.answer(key, null);
     workflow.endRollWait();
     withdrawPlayerWaitsOwnedBy(workflow);
     if (workflow.actor?.uuid) for (const dialog of rollDialogsFor(workflow.actor.uuid)) await dialog.close();
@@ -5382,7 +5382,6 @@ export class Workflow {
    */
   protected async calculateCoverSaveBonus(
     target: TokenOrDocument,
-    template: foundry.canvas.placeables.MeasuredTemplate.Implementation | undefined | null,
     rollAbility: string | undefined | null,
     templateCoverOrigin?: { x: number, y: number, elevation?: number }
   ): Promise<number> {
@@ -5397,7 +5396,7 @@ export class Workflow {
 
     let moduleCoverBonus = 0;
 
-    // Cover origin: coverOrigin > templateCoverOrigin > template placeable > caster token
+    // Cover origin: coverOrigin > the area's region > caster token
     let position: { x: number, y: number } | undefined;
     let originElevation: number = this.token ? tokenSourceElevation(this.token) : 0;
 
@@ -5405,17 +5404,8 @@ export class Workflow {
       position = { x: this.workflowOptions.coverOrigin.x, y: this.workflowOptions.coverOrigin.y };
       originElevation = this.workflowOptions.coverOrigin.elevation ?? originElevation;
     } else if (templateCoverOrigin) {
-      // Pre-computed from the template/region shape
       position = { x: templateCoverOrigin.x, y: templateCoverOrigin.y };
       originElevation = templateCoverOrigin.elevation ?? originElevation;
-    } else if (template) {
-      position = foundry.utils.duplicate(template.center);
-      const dimensions = canvas.dimensions;
-      if (template.document.t === "rect") {
-        position.x += (template.document.width ?? 1) / (dimensions?.distance ?? 5) / 2 * (dimensions?.size ?? 100);
-        position.y += (template.document.width ?? 1) / (dimensions?.distance ?? 5) / 2 * (dimensions?.size ?? 100);
-      }
-      originElevation = template.document.elevation;
     }
 
     if (position) {
@@ -5737,13 +5727,11 @@ export class Workflow {
   /**
    * A player's save that wasn't asked through the request core goes on the player list, with the GM's choices (the GM answers for them)
    * @param options the save request: its target, save details, roll and player
-   * @param queued the provider's entry for the request; its promise is returned, tracked or not
+   * @param queuedPromise the adapter's answer for it; returned, tracked or not
    */
-  withSavePlayerWait(options: QueueSaveRollOptions, queued: AdapterEntry): Promise<Roll[] | Roll | null> | null {
+  withSavePlayerWait(options: QueueSaveRollOptions, queuedPromise: Promise<Roll[] | Roll | null>): Promise<Roll[] | Roll | null> {
     const { target, saveDetails, rollInfo, displayOptions, playerInfo: { player } } = options;
-    const queuedPromise = queued.answer;
-    // Asked through the request core: it put the request on the player list itself
-    if (!queuedPromise || queued.asked || !player || player.isGM) return queuedPromise;
+    if (!player || player.isGM) return queuedPromise;
     const what = [...rollInfo.abilities, ...rollInfo.skills, ...rollInfo.tools].map(key => key.toUpperCase()).join("/");
     return trackPlayerWait<Roll[] | Roll | null>({
       kind: rollInfo.type === "save" ? "save" : "check", owner: this,
@@ -5836,13 +5824,13 @@ export class Workflow {
     result: Roll[],
     context: ProcessTargetSaveContext
   ): Promise<void> {
-    const { rollDC, rollAbility, rollType, template, templateCoverOrigin, D20Roll } = context;
+    const { rollDC, rollAbility, rollType, templateCoverOrigin, D20Roll } = context;
 
     let saveRollTotal = result.reduce((acc, r) => acc + r.total!, 0);
     let saveRolls = result;
     this.updateAdvantageTrackingFromRoll(target, result);
     let { isFumble, isCritical } = this.determineCriticalOrFumble(saveRolls[0], saveRollTotal);
-    const coverSaveBonus = await this.calculateCoverSaveBonus(target, template, rollAbility, templateCoverOrigin);
+    const coverSaveBonus = await this.calculateCoverSaveBonus(target, rollAbility, templateCoverOrigin);
     if (coverSaveBonus > 0 && coverSaveBonus < TOTAL_COVER && saveRolls[0]) {
       // In the roll, so its tooltip shows it
       const OperatorTerm = foundry.dice.terms.OperatorTerm;
@@ -6149,6 +6137,32 @@ export class Workflow {
   }
 
   /**
+   * A target's save as a roll request's target: who rolls it, the adapter the settings name, midi's advantage decision,
+   * and what midi's own adapters need (`options.midi`)
+   */
+  protected saveRollTarget(target: TokenOrDocument, saveDetails: SaveDetails, rollInfo: QueueSaveRollOptions["rollInfo"],
+    isMagicSave: boolean, whisper: boolean, simulate: boolean): RollTarget {
+    const settings = this.determineTargetRollSettings(target, simulate);
+    const midi: QueueSaveRollOptions = {
+      target, saveDetails, rollInfo, isMagicSave,
+      displayOptions: { whisper, showRoll: !simulate, showRollDialog: settings.showRollDialog, simulate },
+      playerInfo: { player: settings.player, GMprompt: settings.GMprompt }
+    };
+    const mode = saveDetails.advantage && !saveDetails.disadvantage ? "advantage" : saveDetails.disadvantage && !saveDetails.advantage ? "disadvantage" : "normal";
+    return rollTargetFor(target, { player: simulate ? undefined : settings.player, adapter: settings.adapter }, mode, { midi });
+  }
+
+  /** Where cover from the use's area is measured: its region's origin and floor (a template's uuid read as its region's) */
+  protected templateCoverOrigin(): { x: number, y: number, elevation: number } | undefined {
+    if (!this.templateUuid) return undefined;
+    const doc = fromUuidSync(this.templateUuid, { strict: false });
+    const region = doc instanceof RegionDocument ? doc
+      : doc instanceof MeasuredTemplateDocument && doc.id ? (doc.parent as Scene.Implementation | null)?.regions.get(doc.id) : undefined;
+    const origin = region ? regionShapeOrigin(region) : undefined;
+    return origin && { ...origin, elevation: region?.elevation?.bottom ?? 0 };
+  }
+
+  /**
    * Rolls the hit targets' saves: this.saves the ones that saved, this.failedSaves the rest
    * @param whisper the saves are not shown to everyone; passed to the save providers
    * @param simulate no roll modules, dialogs, GM prompt or roll messages; the card is not written first
@@ -6178,8 +6192,6 @@ export class Workflow {
     const D20Roll = CONFIG.Dice.D20Roll as typeof Roll;
 
     this.saveDC = rollDC;
-    const requestCards: Array<Promise<ChatMessage | undefined> | undefined> = [];
-    let promises: Promise<Roll[] | Roll | null>[] = [];
     const { rollAction, rollType, rollAbilities, rollSkills, rollTools, flagRollType } = this.determineRollTypeAndAction();
     if (!rollAction) return;
 
@@ -6189,11 +6201,12 @@ export class Workflow {
       return;
     }
 
-    // Each target's save, asked of the rollRequests service once every target is set up; a friendly auto result has its roll
-    const slots: ({ target: RollTarget } | { friendly: Promise<Roll[] | Roll | null> })[] = [];
     // @ts-expect-error no dnd5e-types
-    const isMagicSave = this.item.type === "spell" || this.activity.midiProperties?.magicEffect;
-
+    const isMagicSave = !!(this.item.type === "spell" || this.activity.midiProperties?.magicEffect);
+    const rollInfo = { type: rollType ?? "save", abilities: rollAbilities, skills: rollSkills, tools: rollTools, action: rollAction };
+    // Each target's save, asked of the rollRequests service once every target is set up; a friendly target's is fixed
+    const targets: RollTarget[] = [];
+    const fixed = new Map<string, Promise<Roll[] | Roll | null>>();
     try {
       let actorDisposition: number;
       if (this.token && this.token.document?.disposition !== undefined) actorDisposition = this.token.document.disposition;
@@ -6204,27 +6217,14 @@ export class Workflow {
 
       for (let target of allHitTargets) {
         if (!target || !target?.actor) continue;
-        // Every save gets a message, linked to the card; each viewer's "Summarize chat cards" decides whether it
-        // shows in the log or folds into the card.
-        const showRoll = !simulate;
         // saveRequested, sharing the reaction prompt
         const provokes = !this.item.flags?.[MODULE_ID]?.noProvokeReaction && !this.workflowOptions.noProvokeReaction;
         await targetEvent(this, tokenFor(target), "saveRequested", { dc: rollDC, rollType },
           provokes ? () => this.askReactionsStep(target, this.tokenUuid, this.attackRoll ?? new Roll(""), "reactionsave", { workflow: this, activity: this.activity, item: this.item }) : undefined);
 
         const saveDetails = await this.buildSaveDetailsForTarget(target, {
-          rollDC,
-          rollType,
-          rollAbilities,
-          rollSkills,
-          rollTools,
-          flagRollType: flagRollType ?? "",
-          isMagicSave: !!isMagicSave,
-          actorDisposition
+          rollDC, rollType, rollAbilities, rollSkills, rollTools, flagRollType: flagRollType ?? "", isMagicSave, actorDisposition
         });
-
-        const { player, showRollDialog, GMprompt, adapter } = this.determineTargetRollSettings(target, simulate);
-
         this.saveDetails = saveDetails;
         const targetUuid = tokenFor(target)?.uuid;
         if (targetUuid && this.targetSaveDetails) this.targetSaveDetails[targetUuid] = saveDetails;
@@ -6235,112 +6235,39 @@ export class Workflow {
         if (saver) await this.triggerTargetMacros(["preTargetSave"], new Set([saver]));
 
         const friendly = this.getFriendlyTargetRoll(saveDetails as { isFriendly: boolean });
-        if (friendly) {
-          slots.push({ friendly });
-          continue;
-        }
-        const midi: QueueSaveRollOptions = {
-          target,
-          saveDetails,
-          rollInfo: {
-            type: rollType ?? "save",
-            abilities: rollAbilities,
-            skills: rollSkills,
-            tools: rollTools,
-            action: rollAction
-          },
-          isMagicSave: !!isMagicSave,
-          displayOptions: {
-            whisper,
-            showRoll,
-            showRollDialog,
-            simulate
-          },
-          playerInfo: { player, GMprompt }
-        };
-        const tokenUuid = tokenFor(target)?.uuid ?? undefined;
-        const actorUuid = target.actor.uuid ?? "";
-        slots.push({ target: {
-          id: tokenUuid ?? actorUuid,
-          ...(tokenUuid ? { tokenUuid } : {}),
-          actorUuid,
-          roller: simulate || !player ? { kind: "auto" } : { kind: player.isGM ? "gm" : "player", userId: player.id! },
-          mode: saveDetails.advantage && !saveDetails.disadvantage ? "advantage" : saveDetails.disadvantage && !saveDetails.advantage ? "disadvantage" : "normal",
-          ...(adapter ? { adapter } : {}),
-          options: { midi }
-        } });
+        if (friendly) fixed.set(saveTargetId(target), friendly);
+        // Every save gets a message, linked to the card; each viewer's "Summarize chat cards" decides whether it
+        // shows in the log or folds into the card
+        else targets.push(this.saveRollTarget(target, saveDetails, rollInfo, isMagicSave, whisper, simulate));
       }
     } catch (err) {
       TroubleShooter.recordError(err);
       console.warn(err)
     }
 
-    // The rollRequests service asks each adapter once with its targets; a player's save not asked through the request
-    // core goes on the player list here
+    // The rollRequests service asks each adapter once with its targets, listening for their answers until all are in
     const request: RollRequest = {
       id: this.id ?? foundry.utils.randomID(), kind: rollType ?? "save",
       choices: rollType === "skill" ? { skills: rollSkills } : rollType === "tool" ? { tools: rollTools } : { abilities: rollAbilities },
       ...(rollDC !== undefined ? { dc: rollDC } : {}),
       showDC: true, messageMode: whisper ? "gm" : "public", timeoutMs: 0,
       cause: { label: this.activity?.name ?? this.item?.name ?? "", activityUuid: this.activity?.uuid, itemUuid: this.item?.uuid ?? undefined, workflowId: this.id },
-      tags: { magic: !!isMagicSave },
-      targets: slots.flatMap(slot => "target" in slot ? [slot.target] : [])
+      tags: { magic: isMagicSave }, targets
     };
-    // The adapters' listeners (roll messages, Monk's TokenBar updates, Flash Rolls' hook), until every save is in
-    const listeners = new Map<string, { hook: string, id: number }>();
-    const listen = (hook: string, key: string, fn: (...args: never[]) => unknown) => {
-      if (!listeners.has(key)) listeners.set(key, { hook, id: Hooks.on(hook as Hooks.HookName, fn as unknown as Hooks.Function<Hooks.HookName>) });
-    };
-    const answered = requestRolls(request, { workflow: this, listen, autoRoll: workflowAutoRoll(this) });
-    let next = 0;
-    for (const slot of slots) {
-      if ("friendly" in slot) { promises.push(slot.friendly); continue; }
-      const entry = answered[next++];
-      const promise = this.withSavePlayerWait(slot.target.options!.midi as QueueSaveRollOptions, entry);
-      if (promise) promises.push(promise);
-      if (entry.requestCard) requestCards.push(entry.requestCard);
-    }
-
-    if (debugEnabled > 1) debug("check saves: waiting for ", this.pendingSaves.keys())
-    let rawResults: (Roll[] | Roll | null)[];
-    try {
-      rawResults = await Promise.all(promises);
-    } finally {
-      for (const { hook, id } of listeners.values()) Hooks.off(hook as Hooks.HookName, id);
-    }
-    (await Promise.all(requestCards)).forEach(chatMessage => chatMessage?.delete());
-    if (answered.some(answer => answer.adapter === MIDI_ROLL_ADAPTERS.epic)) await busyWait(10);
+    const answered = new Map((await rollRequest(request, { workflow: this, autoRoll: workflowAutoRoll(this) })).map(result => [result.targetId, result]));
+    // Undone while it waited: its saves were settled with no roll
+    if (this.aborted) return;
+    if ([...answered.values()].some(result => result.adapter === MIDI_ROLL_ADAPTERS.epic)) await busyWait(10);
+    const saveTargets = allHitTargets.filter(target => !!target.actor);
+    const rawResults = await Promise.all(saveTargets.map(target => fixed.get(saveTargetId(target))
+      ?? Promise.resolve(answered.get(saveTargetId(target))?.rolls ?? null)));
     const results = this.normalizeRollResults(rawResults, D20Roll);
     this.saveResults = results.filter(r => !!r).flat();
-
-    // The template's cover origin (templateUuid may also come from midiOptions); a template may be a Region
-    let template: foundry.canvas.placeables.MeasuredTemplate.Implementation | undefined | null;
-    let templateCoverOrigin: { x: number, y: number, elevation?: number } | undefined;
-    if (this.templateUuid) {
-      const doc = await fromUuid(this.templateUuid);
-      if (doc?.documentName === "Region") {
-        const regionDoc = doc as RegionDocument.Implementation;
-        const origin = regionShapeOrigin(regionDoc);
-        if (origin) templateCoverOrigin = { ...origin, elevation: regionDoc.elevation?.bottom ?? 0 };
-      } else {
-        const templateDoc = doc as MeasuredTemplateDocument | null;
-        template = templateDoc?.object ?? undefined;
-        if (template) {
-          templateCoverOrigin = foundry.utils.duplicate(template.center);
-          const dimensions = canvas.dimensions;
-          if (template.document.t === "rect") {
-            templateCoverOrigin.x += (template.document.width ?? 1) / (dimensions?.distance ?? 5) / 2 * (dimensions?.size ?? 100);
-            templateCoverOrigin.y += (template.document.width ?? 1) / (dimensions?.distance ?? 5) / 2 * (dimensions?.size ?? 100);
-          }
-          templateCoverOrigin.elevation = template.document.elevation;
-        }
-      }
-    }
+    const templateCoverOrigin = this.templateCoverOrigin();
 
     // Every target runs up to its reaction answer at once (the asks batched: one request per user, a section per
     // creature), then each finishes in target order
-    const processContext = { rollDC, rollAbility: rollAbilities[0], rollType, template, templateCoverOrigin, D20Roll };
-    const saveTargets = [...allHitTargets].filter(target => !!target.actor);
+    const processContext = { rollDC, rollAbility: rollAbilities[0], rollType, templateCoverOrigin, D20Roll };
     const batch = new ReactionBatch(saveTargets.length, this);
     const turns: Promise<void>[] = [];
     const finishers: (() => void)[] = [];

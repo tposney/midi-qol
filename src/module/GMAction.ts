@@ -22,7 +22,7 @@ import { copyDamageOptions } from "./lib/damageRules.js";
 import { actorEmbeddedByPath, repointCopiedDependentsSource } from "./lib/MidiDependentsRegistry.js";
 import { queueUndoData, startUndoWorkflow, _removeMostRecentWorkflow, _undoMostRecentWorkflow, _undoLastUseOf, undoTillWorkflow, _queueUndoDataDirect, addUndoChatCards } from "./undo.js";
 import { TroubleShooter } from "./apps/TroubleShooter.js";
-import { DamageApplicationOptions, DamageDescription, DamageListEntry, DamageModDisplay, MonksTokenBarRequest, MoveTokenOptions, RollDialogConfig, RollMessageConfig, RollProcessConfig, SaveDetails, TeleportTokenDestination } from "../globals.js";
+import { DamageApplicationOptions, DamageDescription, DamageListEntry, DamageModDisplay, RollModuleRequest, MoveTokenOptions, RollDialogConfig, RollMessageConfig, RollProcessConfig, SaveDetails, TeleportTokenDestination } from "../globals.js";
 
 export let socketlibSocket: any = undefined;
 let traitList = { di: "", dr: "", dv: "", dm: "", da: "" };
@@ -1038,7 +1038,7 @@ export async function rollAbility(data: {
 }
 
 function monksTokenBarSaves(data: {
-  tokenData: MonksTokenBarRequest[];
+  tokenData: Omit<RollModuleRequest, "actorUuid">[];
   request: string;
   silent: boolean;
   showdc: boolean;

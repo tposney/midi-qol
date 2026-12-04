@@ -50,12 +50,10 @@ export interface RollRequest {
 /** An adapter's answer for a target */
 export type AdapterAnswer = Roll[] | Roll | null;
 
-/** What an adapter gives for each target it was sent: its answer, and a request card deleted once every answer is in */
+/** What an adapter gives for each target it was sent: its answer, and a request card deleted once that answer is in */
 export interface AdapterEntry {
   answer: Promise<AdapterAnswer> | null;
   requestCard?: Promise<ChatMessage | undefined>;
-  /** Asked through the request core, which puts it on the player list itself */
-  asked?: boolean;
 }
 
 export interface RollResult {
