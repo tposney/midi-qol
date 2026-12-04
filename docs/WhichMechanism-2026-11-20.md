@@ -17,7 +17,7 @@ and requests are in `StepsAndReactions-2026-11-19.md`.
 | decide a mechanic (cover, range, flanking, perception, distance) | a service provider (`MidiQOL.services.register(name, id, provider)` in `midi-qol.registerServices`) | your module |
 | add a bonus or penalty to rolls, prompted or not | the `rollBonuses` service (contributors), or for content the `flags.midi-qol.optional.*` effect keys | module / effect |
 | offer or change reactions | the `reactions` service; reaction steps (`midi-qol.reaction.*`) for how they are asked | your module |
-| ask a player to roll or choose | the request core (`saveRequests`, `MidiQOL.playerWaits`), never a socket of your own | your module |
+| ask a player to roll or choose | the request core (`rollRequests`, `MidiQOL.playerWaits`), never a socket of your own | your module |
 | automate a new activity type | `MidiQOL.registerActivityPolicy(type, policy)` (below) | your module |
 | give your provider a setting | `MidiQOL.settings.register(module, { key, group, label, default })`: your game setting, shown in midi's settings Modules tab | your module |
 | damage over time, a bonus to damage, an advantage flag | the effect keys (`flags.midi-qol.OverTime`, `DamageBonusMacro`, `flags.midi-qol.advantage.*`) | the effect |

@@ -51,7 +51,7 @@ export function registerSavesSteps(): void {
     if (configSettings.autoCheckSaves !== "none") {
       await workflow.callMidiHooks("midi-qol.preCheckSaves");
       if (workflow.aborted) return "midi-qol.Abort";
-      // The saveRequests providers listen for their own answers while the saves are out
+      // The rollRequests adapters listen for their own answers while the saves are out
       try {
         const saveDisplay = saveDisplayMode();
         await workflow.checkSaves(saveDisplay !== "allShow");

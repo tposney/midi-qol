@@ -1963,7 +1963,5 @@ export type QueueSaveRollOptions = {
   isMagicSave: boolean;
   displayOptions: SaveDisplayOptions;
   playerInfo: SavePlayerInfo;
-  /** The midi provider the settings name for this target (MIDI_SAVE_PROVIDERS) */
-  provider: string;
 };
 

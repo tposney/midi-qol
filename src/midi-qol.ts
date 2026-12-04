@@ -714,8 +714,9 @@ Hooks.once('init', async function () {
   defineResponsesService();
   responsesService.register("midi-qol.items", midiItemReactions, { label: "midi-qol.Services.Member.reactionItems" });
   responsesService.register("midi-qol.opportunityAttacks", opportunityAttacks, { label: "midi-qol.OpportunityAttacks.Name" });
-  defineSaveRequestsService();
-  registerMidiSaveProviders();
+  defineRollRequestsService();
+  registerMidiRollAdapters();
+  registerMidiRollKinds();
   damageModifiersService.register("midi-qol.targetedBonuses", targetedDamageBonusContributor, { label: "midi-qol.Services.Member.targetedBonuses" });
   defineTargetConfirmationService(resolveTargetConfirmation);
   defineChooseTokensService();
@@ -1465,9 +1466,11 @@ import { registerBonusApprovalQuery } from "./module/services/rollBonuses/approv
 import { registerDamageMessageSummary } from "./module/damage/messages.js";
 import { defineDamageContributionsService } from "./module/services/damageContributions/service.js";
 import { defineResponsesService, responsesService } from "./module/services/responses/service.js";
-import { defineSaveRequestsService, MIDI_SAVE_PROVIDERS, requestSaves, settingsProviderFor } from "./module/services/saveRequests/service.js";
-import { midiSaveProviders, registerMidiSaveProviders } from "./module/services/saveRequests/providers.js";
-import { PendingSaves } from "./module/services/saveRequests/pending.js";
+import { defineRollRequestsService, requestRolls, rollRequest, settleRolls } from "./module/services/rollRequests/service.js";
+import { MIDI_ROLL_ADAPTERS, midiRollAdapters, registerMidiRollAdapters, workflowAutoRoll } from "./module/services/rollRequests/adapters.js";
+import { registerMidiRollKinds, registerRollKind, rollKind, rollKindIds } from "./module/services/rollRequests/kinds.js";
+import { routeRequest, supportsRequest } from "./module/services/rollRequests/route.js";
+import { PendingSaves } from "./module/services/rollRequests/pending.js";
 import { midiItemReactions } from "./module/services/responses/provider.js";
 import { opportunityAttacks, setupOpportunityAttacks } from "./module/services/economy/opportunity.js";
 import { setupProneStanding } from "./module/services/economy/prone.js";
@@ -1491,8 +1494,12 @@ function midiSetupApi(humanoid: string[], InvisibleDisadvantageVisionModes: stri
     configSettings: () => { return configSettings },
     /** The 14.x release whose deprecation state midi-next matches (the compatibility line) */
     compatibilityLine,
-    /** How targets' saves are asked: the provider midi's settings pick for a request, the service call, midi's own providers */
-    saveRequests: { providerFor: settingsProviderFor, request: requestSaves, midiProvider: (id: string) => midiSaveProviders[id], providers: MIDI_SAVE_PROVIDERS, PendingSaves },
+    /** Roll requests (saves, checks, a module's kinds): a whole request, its parts, the kinds, midi's own adapters */
+    rollRequests: {
+      request: rollRequest, send: requestRolls, settle: settleRolls, route: routeRequest, supports: supportsRequest,
+      registerKind: registerRollKind, kind: rollKind, kinds: rollKindIds,
+      midiAdapter: (id: string) => midiRollAdapters[id], adapters: MIDI_ROLL_ADAPTERS, workflowAutoRoll, PendingSaves
+    },
     debouncedUpdate: (document: ChatMessage.Implementation, updates: ChatMessage.UpdateData) => {
       if (!deprecation("midi-qol | MidiQOL.debouncedUpdate is deprecated: use ChatMessage#update.", { since: "14.6.9", until: "14.8.0", once: true }))
         throw removedError("MidiQOL.debouncedUpdate", "14.8.0", "use ChatMessage#update");

@@ -196,7 +196,7 @@ export function registerFlowVariants(): void {
       workflow.failedSaves = workflow.hitTargets.union(workflow.hitTargetsEC);
       return "midi-qol.WaitForDamageRoll";
     }
-    // The saveRequests providers listen for their own answers (a trap's chat cards: created, not rendered)
+    // The rollRequests adapters listen for their own answers (a trap's chat cards: created, not rendered)
     try {
       const saveDisplay = saveDisplayMode();
       await workflow.checkSaves(saveDisplay !== "allShow");

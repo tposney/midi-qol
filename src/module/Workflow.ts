@@ -17,8 +17,10 @@ import { isMidiActivityType } from "./activities/midiActivity.js";
 import { setupCanSeeSense } from "./activities/useChecks.js";
 import { rollOtherDamage } from "./rolls/damage.js";
 import { allSteps, getStep, REACTION_STEPS, stepForMethod, type StepContext } from "./steps/steps.js";
-import { MIDI_SAVE_PROVIDERS, requestSaves, settingsProviderFor, type SaveRequest, type SaveRequestEntry } from "./services/saveRequests/service.js";
-import { PendingSaves } from "./services/saveRequests/pending.js";
+import { requestRolls } from "./services/rollRequests/service.js";
+import { MIDI_ROLL_ADAPTERS, workflowAutoRoll } from "./services/rollRequests/adapters.js";
+import type { AdapterEntry, RollRequest, RollTarget } from "./services/rollRequests/types.js";
+import { PendingSaves } from "./services/rollRequests/pending.js";
 import { deprecation, removedError, RELEASES } from "./lib/compatLine.js";
 import { assembleSteps, stepAfterInFlow, type AssembledSteps, type StepChange, type StepChangeInput } from "./steps/assembly.js";
 import { missingSteps, reportAssembly, useStepChanges } from "./steps/api.js";
@@ -1919,7 +1921,7 @@ export class Workflow {
   set advantageSaves(advantageSaves: Set<TokenOrDocument> | undefined) { this.#advantageSaves = new TokenDocumentSet(advantageSaves ?? []); }
   get disadvantageSaves(): TokenDocumentSet { return this.#disadvantageSaves; }
   set disadvantageSaves(disadvantageSaves: Set<TokenOrDocument> | undefined) { this.#disadvantageSaves = new TokenDocumentSet(disadvantageSaves ?? []); }
-  /** The saves this use waits for, by token uuid (the saveRequests providers' and the chat card's answers) */
+  /** The saves this use waits for, by token uuid (the rollRequests adapters' and the chat card's answers) */
   pendingSaves = new PendingSaves();
 
   #useLines: OnUseTable | undefined;
@@ -5365,12 +5367,12 @@ export class Workflow {
   }
 
   /**
-   * Who rolls a target's save, and the midi provider the settings name to ask for it (saveRequests: a module's provider
-   * may claim it first). The setting is the players', or the GM's for a linked or an unlinked NPC. `simulate` turns off
-   * the roll modules and the GM's prompt.
+   * Who rolls a target's save, and the adapter the settings name to ask for it (rollRequests: a module's adapter may
+   * claim it first; none: midi's automatic roll). The setting is the players', or the GM's for a linked or an unlinked
+   * NPC. `simulate` turns off the roll modules and the GM's prompt.
    */
-  protected determineTargetRollSettings(target: TokenOrDocument, flagRollType: string | undefined, simulate: boolean
-  ): { player: User | undefined, showRollDialog: boolean, GMprompt: string, provider: string } {
+  protected determineTargetRollSettings(target: TokenOrDocument, simulate: boolean
+  ): { player: User | undefined, showRollDialog: boolean, GMprompt: string, adapter: string | undefined } {
     let player = playerFor(target);
     if (!player || !player.active) player = preferredActiveGM();
     const gm = !!player?.isGM;
@@ -5379,14 +5381,11 @@ export class Workflow {
     const showRollDialog = gm ? !simulate && setting === "autoDialog"
       : ["noneDialogPublic", "noneDialogPrivate", "noneDialogSelf", "noneDialogBlind"].includes(setting);
     const GMprompt = gm && !simulate ? setting : "none";
-    const asks = (value: string, moduleId: string) => !simulate && setting === value && !!installedModules.get(moduleId);
-    const provider = asks("mtb", "monks-tokenbar") && flagRollType !== "tool" ? MIDI_SAVE_PROVIDERS.monks
-      : asks("ftb", "flash-rolls-5e") ? MIDI_SAVE_PROVIDERS.flash
-      : asks("rer", "epic-rolls-5e") ? MIDI_SAVE_PROVIDERS.epic
-      : (gm ? GMprompt === "none" : !!player && setting === "chat") ? MIDI_SAVE_PROVIDERS.chat
-      : player && !gm ? MIDI_SAVE_PROVIDERS.player
-      : MIDI_SAVE_PROVIDERS.roll;
-    return { player: player ?? undefined, showRollDialog, GMprompt, provider };
+    const moduleAdapter: Record<string, string> = { mtb: MIDI_ROLL_ADAPTERS.monks, ftb: MIDI_ROLL_ADAPTERS.flash, rer: MIDI_ROLL_ADAPTERS.epic };
+    const adapter = simulate ? undefined
+      : moduleAdapter[setting] ?? ((gm ? GMprompt === "none" : !!player && setting === "chat") ? MIDI_ROLL_ADAPTERS.chat
+      : player && !gm ? MIDI_ROLL_ADAPTERS.player : undefined);
+    return { player: player ?? undefined, showRollDialog, GMprompt, adapter };
   }
 
   /**
@@ -5988,9 +5987,9 @@ export class Workflow {
    * @param options the save request: its target, save details, roll and player
    * @param queued the provider's entry for the request; its promise is returned, tracked or not
    */
-  withSavePlayerWait(options: SaveRequest, queued: SaveRequestEntry): Promise<Roll[] | Roll | null> | null {
+  withSavePlayerWait(options: QueueSaveRollOptions, queued: AdapterEntry): Promise<Roll[] | Roll | null> | null {
     const { target, saveDetails, rollInfo, displayOptions, playerInfo: { player } } = options;
-    const queuedPromise = queued.promise;
+    const queuedPromise = queued.answer;
     // Asked through the request core: it put the request on the player list itself
     if (!queuedPromise || queued.asked || !player || player.isGM) return queuedPromise;
     const what = [...rollInfo.abilities, ...rollInfo.skills, ...rollInfo.tools].map(key => key.toUpperCase()).join("/");
@@ -6438,8 +6437,8 @@ export class Workflow {
       return;
     }
 
-    // Each target's save, asked of the saveRequests service once every target is set up; a friendly auto result has its roll
-    const slots: ({ request: SaveRequest } | { friendly: Promise<Roll[] | Roll | null> })[] = [];
+    // Each target's save, asked of the rollRequests service once every target is set up; a friendly auto result has its roll
+    const slots: ({ target: RollTarget } | { friendly: Promise<Roll[] | Roll | null> })[] = [];
     // @ts-expect-error no dnd5e-types
     const isMagicSave = this.item.type === "spell" || this.activity.midiProperties?.magicEffect;
 
@@ -6472,7 +6471,7 @@ export class Workflow {
           actorDisposition
         });
 
-        const { player, showRollDialog, GMprompt, provider } = this.determineTargetRollSettings(target, flagRollType, simulate);
+        const { player, showRollDialog, GMprompt, adapter } = this.determineTargetRollSettings(target, simulate);
 
         this.saveDetails = saveDetails;
         const targetUuid = tokenFor(target)?.uuid;
@@ -6488,7 +6487,7 @@ export class Workflow {
           slots.push({ friendly });
           continue;
         }
-        slots.push({ request: {
+        const midi: QueueSaveRollOptions = {
           target,
           saveDetails,
           rollInfo: {
@@ -6505,8 +6504,18 @@ export class Workflow {
             showRollDialog,
             simulate
           },
-          playerInfo: { player, GMprompt },
-          provider
+          playerInfo: { player, GMprompt }
+        };
+        const tokenUuid = tokenFor(target)?.uuid ?? undefined;
+        const actorUuid = target.actor.uuid ?? "";
+        slots.push({ target: {
+          id: tokenUuid ?? actorUuid,
+          ...(tokenUuid ? { tokenUuid } : {}),
+          actorUuid,
+          roller: simulate || !player ? { kind: "auto" } : { kind: player.isGM ? "gm" : "player", userId: player.id! },
+          mode: saveDetails.advantage && !saveDetails.disadvantage ? "advantage" : saveDetails.disadvantage && !saveDetails.advantage ? "disadvantage" : "normal",
+          ...(adapter ? { adapter } : {}),
+          options: { midi }
         } });
       }
     } catch (err) {
@@ -6514,20 +6523,28 @@ export class Workflow {
       console.warn(err)
     }
 
-    // The saveRequests service asks each provider once with its targets; a player's save not asked through the request
+    // The rollRequests service asks each adapter once with its targets; a player's save not asked through the request
     // core goes on the player list here
-    const toAsk = slots.flatMap(slot => "request" in slot ? [slot.request] : []);
-    // The providers' listeners (roll messages, Monk's TokenBar updates, Flash Rolls' hook), until every save is in
+    const request: RollRequest = {
+      id: this.id ?? foundry.utils.randomID(), kind: rollType ?? "save",
+      choices: rollType === "skill" ? { skills: rollSkills } : rollType === "tool" ? { tools: rollTools } : { abilities: rollAbilities },
+      ...(rollDC !== undefined ? { dc: rollDC } : {}),
+      showDC: true, messageMode: whisper ? "gm" : "public", timeoutMs: 0,
+      cause: { label: this.activity?.name ?? this.item?.name ?? "", activityUuid: this.activity?.uuid, itemUuid: this.item?.uuid ?? undefined, workflowId: this.id },
+      tags: { magic: !!isMagicSave },
+      targets: slots.flatMap(slot => "target" in slot ? [slot.target] : [])
+    };
+    // The adapters' listeners (roll messages, Monk's TokenBar updates, Flash Rolls' hook), until every save is in
     const listeners = new Map<string, { hook: string, id: number }>();
     const listen = (hook: string, key: string, fn: (...args: never[]) => unknown) => {
       if (!listeners.has(key)) listeners.set(key, { hook, id: Hooks.on(hook as Hooks.HookName, fn as unknown as Hooks.Function<Hooks.HookName>) });
     };
-    const answered = requestSaves(toAsk, { workflow: this, listen });
+    const answered = requestRolls(request, { workflow: this, listen, autoRoll: workflowAutoRoll(this) });
     let next = 0;
     for (const slot of slots) {
       if ("friendly" in slot) { promises.push(slot.friendly); continue; }
       const entry = answered[next++];
-      const promise = this.withSavePlayerWait(slot.request, entry);
+      const promise = this.withSavePlayerWait(slot.target.options!.midi as QueueSaveRollOptions, entry);
       if (promise) promises.push(promise);
       if (entry.requestCard) requestCards.push(entry.requestCard);
     }
@@ -6540,7 +6557,7 @@ export class Workflow {
       for (const { hook, id } of listeners.values()) Hooks.off(hook as Hooks.HookName, id);
     }
     (await Promise.all(requestCards)).forEach(chatMessage => chatMessage?.delete());
-    if (toAsk.some(request => settingsProviderFor(request) === MIDI_SAVE_PROVIDERS.epic)) await busyWait(10);
+    if (answered.some(answer => answer.adapter === MIDI_ROLL_ADAPTERS.epic)) await busyWait(10);
     const results = this.normalizeRollResults(rawResults, D20Roll);
     this.saveResults = results.filter(r => !!r).flat();
 

@@ -75,7 +75,7 @@ MISC, Gambit's Premades, Automated Conditions 5e among them). What a macro uses 
 | `workflow._formatAttackTargets()` | `workflow.targetDescriptors` (midi's per-target figures) or dnd5e's `TargetsField.getDescriptors(tokens)` |
 | `MidiQOL.UserWorkflow` (an empty subclass, never constructed by midi) | `MidiQOL.Workflow`. A card that names it is rebuilt as a `Workflow` |
 | `Workflow.forceCreate` (and on its subclasses) | nothing: it was never read |
-| Ports (`workflow.ports`, `workflow.setPort`, `MidiQOL.Workflow.defaultPorts`): new in midi-next, never released | `requestSaves`: a `saveRequests` provider; `askReactions`: the reaction steps and the `reactions` service; `applyDamageCard`: `midi-qol.preTargetDamageApplication` |
+| Ports (`workflow.ports`, `workflow.setPort`, `MidiQOL.Workflow.defaultPorts`): new in midi-next, never released | `requestSaves`: a `rollRequests` adapter; `askReactions`: the reaction steps and the `reactions` service; `applyDamageCard`: `midi-qol.preTargetDamageApplication` |
 | `workflow.advReminderAttackAdvAttribution`, `tracker.advReminderAttribution` and the `adv-reminder` labels midi put on the attack dialog's options (Advantage Reminder has no dnd5e 6 release and no longer read them) | `workflow.tracker.attribution` |
 | `workflow.checkTargetAdvantage()` (an empty method) | a `rollModifiers` contributor |
 | `TrapWorkflow#setDescriptorACModifiers()` (it only threw) | nothing |

@@ -188,24 +188,26 @@ const { value, how } = await MidiQOL.requests.ask(user, {
 
 Hooks: `midi-qol.requestStarted(request)`, `midi-qol.requestSettled(request, how)`.
 
-## Saves (the saveRequests service)
+## Saves and checks (the rollRequests service)
 
-Each target's save is rolled by one provider: a module's that claims the target, else the one midi's settings name
-(midi's roll, the player's dialog, a chat card, Monk's TokenBar, Flash Rolls, Epic Rolls). A provider is asked once
-with all of its targets, so a module that rolls a batch sends one request.
+One request per use (docs/RollRequests-2026-12-05.md). Each target goes to one adapter: a module's that claims it and
+can say the request (its `supports`), else the one midi's settings name (the player's dialog, a chat card, Monk's
+TokenBar, Flash Rolls, Epic Rolls); every other target, and the targets of an adapter that is missing or throws, get
+midi's automatic roll (reported to the TroubleShooter). An adapter is asked once with all of its targets.
 
 ```js
-MidiQOL.services.register("saveRequests", "my-module.saves", {
-  claims: request => request.target.actor?.hasPlayerOwner,             // optional: take these targets
-  request: (requests, context) => requests.map(request => ({ promise: myModuleRoll(request) }))
+MidiQOL.services.register("rollRequests", "my-module.rolls", {
+  supports: { kinds: ["save", "check"], choices: "one", tools: false, hiddenDC: true },
+  claims: (request, target) => fromUuidSync(target.actorUuid)?.hasPlayerOwner,   // optional: take these targets
+  send: (request, targets, context) => targets.map(target => ({ answer: myModuleRoll(request, target) }))
 }, { available: () => game.modules.get("my-module")?.active });
 ```
 
-A provider that isn't available, or throws, is replaced by midi's roll and reported to the TroubleShooter. A provider
-that waits for roll messages listens through `context.listen(hook, key, fn)`, removed once every save is in.
-`MidiQOL.saveRequests` has `providerFor(request)` (the settings' choice, which the request carries as `request.provider`), `midiProvider(id)` (to hand a target to one of
-midi's) and `providers` (midi's ids). Monk's TokenBar and Flash Rolls have no deadline: the save waits for the
-module's roll, which a GM can make for the player from the chat log.
+An adapter that waits for roll messages listens through `context.listen(hook, key, fn)`, removed once every answer is
+in. `MidiQOL.rollRequests` has `request(request)` (asked, waited for and decided: results with `success` from the
+saveOutcome service), `registerKind(id, kind)` (a module's own roll), `midiAdapter(id)` (to hand a target to one of
+midi's) and `adapters` (midi's ids). Monk's TokenBar and Flash Rolls have no deadline: the save waits for the module's
+roll, which a GM can make for the player from the chat log.
 
 ## Still socketlib
 
