@@ -4,6 +4,10 @@ interface SoundSpec {
     playlistName: string;
     soundName: string;
 }
+/**
+ * midi's sound effects, all static: plays the playlist sounds the sound settings choose for item uses, attack results
+ * and damage types, and creates the default playlist and sound settings.
+ */
 export declare class MidiSounds {
     static weaponBaseTypes: {};
     static getSound(playListName: string, soundName: string): {
@@ -89,12 +93,17 @@ export declare class MidiSounds {
     }>;
     static getSpecFor(actorType: string, type: string, subtype: string, weaponSubType: string, selector: string): SoundSpec | undefined;
     static playSpec(spec: SoundSpec, broadcast?: boolean, volumeScale?: number): Promise<void | import("fvtt-types/src/foundry/client/audio/sound.mjs").default | null>;
-    /** The sound settings' spec for a cue's item keys and a selector (itemRoll, attack, hit, a damage type...) */
+    /**
+     * The sound settings' spec for a cue's item keys and a selector (itemRoll, attack, hit, a damage type...)
+     * @param cue the cue whose `sound` keys are looked up
+     * @param selector the sound wanted for those keys
+     */
     static specForCue(cue: Cue, selector: string): SoundSpec | undefined;
     /**
      * The selectors a cue plays, in order, each the first of its alternatives that has a sound (the action type, else
      * "attack"; the damage type, else "damage"). The attack's own sound plays with the roll under Dice So Nice, else with
      * its result.
+     * @param cue the cue played
      */
     static selectorsFor(cue: Cue): string[][];
     /** midi's sounds as the default sound presenter: Midi Sound Settings' lookups, played on this client */

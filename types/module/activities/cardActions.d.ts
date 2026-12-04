@@ -12,7 +12,12 @@ export type CardActionNext = (event?: PointerEvent, target?: HTMLElement, messag
 /** As dnd5e's card action handlers, with `next` to hand the click on. */
 export type CardActionHandler = (this: Activity, event: PointerEvent, target: HTMLElement, message: ChatMessage.Implementation, next: CardActionNext) => unknown;
 type InstalledHandler = (this: Activity, event: PointerEvent, target: HTMLElement, message: ChatMessage.Implementation) => unknown;
-/** A handler for a card button's action; `types` limits it to those activity types. Register at init or later. */
+/**
+ * A handler for a card button's action; `types` limits it to those activity types. Register at init or later.
+ * @param action the button's action name
+ * @param handler called as dnd5e's card action handlers, with `next` to hand the click on
+ * @param options `types`: the activity types it is for (default: all); `whenAbsent`: only fills an action nothing else handles; `priority`: higher is asked first
+ */
 export declare function registerCardAction(action: string, handler: CardActionHandler, options?: {
     types?: string[];
     whenAbsent?: boolean;

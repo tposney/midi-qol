@@ -29,4 +29,6 @@ export declare function useDamageAction(run: ActionRun, healing: boolean): Promi
 export declare function addTargetDamageChange(workflow: Workflow, targetUuid: string, stage: DamageStage, change: DamageChange): void;
 /** The AC change waiting for the target (and cleared) */
 export declare function takeACChange(workflow: Workflow, target: TokenDocument.Implementation): number;
+/** The target's save as entries at saveFailed / saveSucceeded changed it (a reroll), taken once */
+export declare function takeSaveRoll(workflow: Workflow, target: TokenDocument.Implementation): Roll | undefined;
 export declare function registerUseEvents(): void;

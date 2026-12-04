@@ -5,12 +5,17 @@ import { PreComputedAdvantage } from "./apps/MidiRollChoiceDialog.js";
 import { Activity, ActivityUseConfiguration, BasicRollConfig, RollDialogConfig, RollMessageConfig, RollProcessConfig } from "../globals.js";
 import { RollModifierTracker } from "./lib/RollModifierTracker.js";
 export declare const skipConcentrationActorUuids: Set<string | null>;
+/**
+ * The one-at-a-time semaphore midi runs an actor's wounded, unconscious and dead status work through; created when first asked for.
+ * @param actorUuid the actor's uuid
+ */
 export declare function getActorWoundedSemaphore(actorUuid: string | null): foundry.utils.Semaphore;
 /**
  * Resolves once midi's status work for the actor on this client is done: the wounded, unconscious and dead changes its
  * HP updates started (they run after the update resolves, on the active GM) and its queued fixed-id effect changes.
  * For a caller changing the actor's effects right after an HP change (a reset deleting every effect), which otherwise
  * races midi removing unconscious (MidiQOL.actorEffectsSettled).
+ * @param actor the actor waited for; without one it resolves at once
  */
 export declare function actorEffectsSettled(actor: Actor.Implementation | null | undefined): Promise<void>;
 /** Throw a roll's dice as dnd5e evaluates it. `config`: the roll's process configuration, as its post-configuration hook reports it. */
@@ -23,6 +28,7 @@ export declare let actorAbilityRollPatching: () => void;
 /**
  * Wounded/dead status from the actor's current HP and vitality. The caller must hold the actor's semaphore
  * (getActorWoundedSemaphore).
+ * @param actor the actor whose statuses are brought up to date
  */
 export declare function processWoundedStatus(actor: Actor.Implementation): Promise<void>;
 /** An activity's own save or check bonus as a roll's parts, as dnd5e's card buttons add it */
@@ -73,6 +79,17 @@ export declare function deathSaveHook(rolls: Roll[], { subject: actor }: {
 export declare function applyFailedDeathSaves(actor: Actor.Implementation): Promise<void>;
 /** Undoes applyFailedDeathSaves: the dead status goes and midi's usual 0 HP handling (unconscious) applies again. */
 export declare function revertFailedDeathSaves(actor: Actor.Implementation): Promise<void>;
+/**
+ * Advantage and disadvantage for an ability save or check, from midi's flags (the actor's and the caster's `grants`),
+ * dnd5e's roll modes, magic resistance for a magic save, and the roll modifier contributors.
+ * @param actor the actor rolling
+ * @param rollType "save" or "check"
+ * @param abilityId the ability rolled
+ * @param options the roll's midiOptions: `workflow` supplies the caster and the save item's school; `isMagicSave` checks magic resistance
+ * @param tracker added to; a new one when not given
+ * @param rollKind "concentration" adds the concentration flags and roll mode
+ * @returns the tracker, and whether magic resistance or vulnerability applied
+ */
 export declare function computeAbilityAdvantage(actor: Actor.Implementation, rollType: string, abilityId: string, options: MidiOptions, tracker?: RollModifierTracker, rollKind?: string): Promise<{
     tracker: RollModifierTracker;
     magicResistance: boolean;
@@ -88,14 +105,30 @@ export declare function checkActivityAbilities(activity: Activity | undefined, a
  * with the advantage and the fail/success/max/min modifiers.
  */
 export declare function buildPreComputedAdvantageMap(actor: Actor.Implementation, rollType: string, rollIds: string[], options: MidiOptions, ability?: string | ((id: string) => string | undefined)): Promise<Record<string, PreComputedAdvantage>>;
+/**
+ * Advantage and disadvantage for a skill check, from midi's skill flags and those of the ability it is rolled with (the
+ * actor's and the caster's `grants`), dnd5e's roll modes, and the roll modifier contributors.
+ * @param actor the actor rolling
+ * @param skillId the skill rolled
+ * @param options the roll's midiOptions: `workflow` supplies the caster
+ * @param tracker added to; a new one when not given
+ * @param ability the ability rolled with, when not the skill's own
+ */
 export declare function computeSkillAdvantage(actor: Actor.Implementation, skillId: string, options: MidiOptions, tracker?: RollModifierTracker, ability?: string): Promise<RollModifierTracker>;
+/**
+ * Advantage and disadvantage for a tool check, from midi's tool flags and those of the ability it is rolled with (the
+ * actor's and the caster's `grants`), dnd5e's roll modes, and the roll modifier contributors.
+ * @param actor the actor rolling
+ * @param toolId the tool rolled
+ * @param abilityId the ability rolled with
+ * @param options the roll's midiOptions: `workflow` supplies the caster
+ * @param tracker added to; a new one when not given
+ */
 export declare function computeToolAdvantage(actor: Actor.Implementation, toolId: string, abilityId: string, options: MidiOptions, tracker?: RollModifierTracker): Promise<RollModifierTracker>;
 export declare function _prepareDerivedData(this: Actor.Implementation, wrapped: any, ...args: any[]): void;
 export declare function actorPrepareData(this: Actor.Implementation, wrapped: any): void;
 export declare function objectPrepareData(this: foundry.abstract.Document.Any, wrapped: () => void): void;
 export declare function itemPrepareData(this: Item.Implementation, wrapped: any): void;
-export declare function prepareOnUseMacroData(actorOrItem: Actor.Implementation | Item.Implementation): void;
-export declare function preUpdateItemActorOnUseMacro(itemOrActor: Actor.Implementation | Item.Implementation, changes: Actor.UpdateData | Item.UpdateData, options: Actor.Database.PreUpdateOperation | Item.Database.PreUpdateOptions, userId: string): boolean;
 /**
  * The Incapacitated special duration: once the actor is incapacitated (the condition, one that brings it, or 0 hit
  * points) its effects with it end, and so do such enchantments on its items (an enchantment is its item's, not one of

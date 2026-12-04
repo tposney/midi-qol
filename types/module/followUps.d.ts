@@ -22,6 +22,9 @@ export declare function followUpTargets(workflow: Workflow, mode?: FollowUpTarge
 /**
  * Offer an activity as a button on the workflow's card, run at `options.targets` (default: the creatures an attack hit,
  * else all the targets; none is allowed). Returns false if the card is missing or the activity is already offered.
+ * @param workflow the workflow whose card gets the button
+ * @param activity the activity offered
+ * @param options `label`: the button's text (default: the activity's name); `targets`: the tokens the activity is run at
  */
 export declare function addFollowUp(workflow: Workflow, activity: Activity, options?: {
     label?: string;

@@ -123,11 +123,17 @@ declare module "../../api/services.js" {
 }
 /** The GM's rows: interaction id -> { range, sight } */
 export declare function storedReach(): Record<string, Partial<InteractionReachRule>>;
-/** An interaction's rule as its definition gives it */
+/**
+ * An interaction's rule as its definition gives it
+ * @param id the interaction's id
+ */
 export declare function defaultReachRule(id: string): InteractionReachRule;
 /** Where an interaction's rule is stored: its reach group, else its own id */
 export declare function reachKey(id: string): string;
-/** An interaction's rule: the GM's row (its group's), else the definition's default */
+/**
+ * An interaction's rule: the GM's row (its group's), else the definition's default
+ * @param id the interaction's id
+ */
 export declare function reachRule(id: string): InteractionReachRule;
 /** The Interactions tab's rows: one per reach group or ungrouped interaction, its rule and default (its first member's) */
 export declare function reachRows(): {
@@ -138,19 +144,41 @@ export declare function reachRows(): {
     fallback: InteractionReachRule;
 }[];
 export declare function setReachRule(id: string, rule: Partial<InteractionReachRule> | null): Promise<void>;
-/** Whether the subject reaches the target under the interaction's rule (or the given one): the reason it doesn't */
+/**
+ * Whether the subject reaches the target under the interaction's rule (or the given one): the reason it doesn't
+ * @param id the interaction's id
+ * @param subject the token of the creature interacting
+ * @param target what the interaction acts on
+ * @param kind the target's kind (creature, door, wall, a module's own): how points and distance are measured
+ * @param rule the range and sight rule checked (default: the interaction's)
+ */
 export declare function reachReason(id: string, subject: TokenDocument.Implementation, target: InteractionTarget, kind: InteractionTargetKind, rule?: InteractionReachRule): string | undefined;
 export declare function registerInteractionBasics(): void;
-/** Whether the subject has anything to do with the target at all (wherever it stands) */
+/**
+ * Whether the subject has anything to do with the target at all (wherever it stands)
+ * @param subjectRef the creature interacting: its token or token document
+ * @param targetRef what it would act on: a document or its placeable
+ */
 export declare function hasInteractions(subjectRef: TargetRef, targetRef: TargetRef): boolean;
-/** What the subject is offered against the target (none: itself): every interaction for that kind of target, with the reason it can't be done now */
+/**
+ * What the subject is offered against the target (none: itself): every interaction for that kind of target, with the reason it can't be done now
+ * @param subjectRef the creature interacting: its token or token document
+ * @param targetRef what it would act on: a document or its placeable; none: the subject itself
+ * @param options passed to each interaction's definition in its context
+ */
 export declare function availableInteractions(subjectRef: TargetRef, targetRef?: TargetRef, options?: Record<string, unknown>): InteractionOffer[];
 export interface InteractionResult {
     done: boolean;
     reason?: string;
     result?: unknown;
 }
-/** Do an interaction: refused with its reason when it can't be done now */
+/**
+ * Do an interaction: refused with its reason when it can't be done now
+ * @param id the interaction's id, or a variant's offer id (`<id>#<variant>`)
+ * @param subjectRef the creature interacting: its token or token document
+ * @param targetRef what it acts on: a document or its placeable; none: the subject itself
+ * @param options passed to the interaction's definition in its context
+ */
 export declare function runInteraction(id: string, subjectRef: TargetRef, targetRef?: TargetRef, options?: Record<string, unknown>): Promise<InteractionResult>;
 export declare function registeredInteractions(): {
     id: string;

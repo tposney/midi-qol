@@ -6,7 +6,11 @@ export declare function overlayModeOf(item: Item.Implementation): OverlayMode;
 export declare function overlaysOn(): boolean;
 /** Whether overlays (a source's, when given) apply to the item: its own mode, else the world setting and the source's switch */
 export declare function overlaysApply(item: Item.Implementation, source?: string): boolean;
-/** An overlay item as a rule, and its data part kept for the items it overlays */
+/**
+ * An overlay item as a rule, and its data part kept for the items it overlays
+ * @param item the overlay item (its `flags.midi-qol.overlay` names the identifier); registering it again replaces its earlier registration
+ * @param source who provides it: "world", or a module's id
+ */
 export declare function registerOverlay(item: Item.Implementation, source: string): (() => void) | undefined;
 /** The overlay item that matches the item (whether or not overlays apply to it) */
 export declare function overlayItemFor(item: Item.Implementation): Item.Implementation | undefined;
@@ -15,6 +19,7 @@ export declare function overlayReach(overlay: Item.Implementation): number;
 /**
  * Add (or replace, for a new version) the data part of the overlay matching the item, if it lacks anything. One check
  * at a time per item: settings changes and item updates each start one, and two at once would both change its marker.
+ * @param item an actor's item; one not on an actor is left alone
  */
 export declare function applyOverlayData(item: Item.Implementation): Promise<boolean>;
 /** The matching overlay's name and version, for an item's view */
@@ -38,9 +43,14 @@ export declare function applyOverlayDataToWorld(): Promise<void>;
 /**
  * The overlays in a compendium, registered as rules of `source` (a module's id; midi's own pack at ready), and their
  * data parts brought to the world's items (the active GM, once registrations settle)
+ * @param packId the Item compendium's id
+ * @param source who provides the overlays: a module's id
  */
 export declare function registerOverlayPack(packId: string, source: string): Promise<number>;
-/** A compendium's overlays no longer registered (the GM unmarked it) */
+/**
+ * A compendium's overlays no longer registered (the GM unmarked it)
+ * @param packId the compendium's id
+ */
 export declare function unregisterOverlayPack(packId: string): number;
 export declare const OVERLAY_PACKS_SETTING = "OverlayPacks";
 /** Every overlay compendium registered: those marked in a manifest, then the GM's */
@@ -90,12 +100,14 @@ export declare function setOverlayOpener(open: (overlay: Item.Implementation) =>
 /**
  * Edit an item as an overlay: the world's overlay for its identifier (made empty when there is none, against the
  * item's compendium source), to open in the entry editor as the item it makes.
+ * @param item the item to overlay: a compendium's own, or one with a compendium source
  */
 export declare function overlayToEdit(item: Item.Implementation): Promise<Item.Implementation | undefined>;
 /**
  * The difference between an item and its base (its compendium source) as a world overlay item: the item's entries if
  * changed; an effect or activity the base has, as a stub with its entries if they changed; one the base lacks, whole
  * (the data part). Saving again for the same identifier updates that overlay and its version. Registered at once.
+ * @param item the changed item; it needs a compendium source to compare with
  */
 export declare function saveAsOverlay(item: Item.Implementation): Promise<Item.Implementation | undefined>;
 export declare function watchOverlayAuthoring(): void;

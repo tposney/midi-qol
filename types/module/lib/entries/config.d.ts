@@ -1,5 +1,6 @@
 import { type FieldOption } from "./editorServices.js";
 import type { FoundEntry } from "./types.js";
+import type { Activity } from "../../../globals.js";
 export interface ConfigField {
     key: string;
     label: string;
@@ -30,6 +31,8 @@ export declare function fieldDefault(field: ConfigField, item: ConfigItem): unkn
 /** The item's settings: each field's value, else its default */
 export declare function configValues(item: ConfigItem): Record<string, unknown>;
 export declare function configOptions(field: ConfigField): FieldOption[];
+/** An item's activity by what a rule calls it: its id, else its identifier (midi's, when set) or its name */
+export declare function activityOf(item: Item.Implementation | undefined, ref: unknown): Activity | undefined;
 /** The item an entry belongs to: its own, its activity's, or the item an effect came from */
 export declare function entryItem(f: FoundEntry): Item.Implementation | undefined;
 export {};

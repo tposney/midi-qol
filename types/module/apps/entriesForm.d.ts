@@ -39,5 +39,9 @@ export interface EntriesHost {
     events?: readonly string[];
     view?: EntriesView;
 }
-/** The entries of one document, edited in `container` */
+/**
+ * The entries of one document, edited in `container`
+ * @param container the element the editor is drawn in
+ * @param host reads and stores the list (`get`, `set`) and says what the editor offers
+ */
 export declare function mountEntries(container: HTMLElement, host: EntriesHost): void;

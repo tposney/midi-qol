@@ -4,7 +4,11 @@ import { MidiRequest, type SettledHow } from "./requests/core.js";
 export declare const REQUEST_QUERY = "midi-qol.request";
 export declare const REQUEST_EVENT_QUERY = "midi-qol.requestEvent";
 export type RequestHandler = (data: any, request: IncomingRequest) => unknown;
-/** What the asked client runs for a request of `type`: its return value answers the request. */
+/**
+ * What the asked client runs for a request of `type`: its return value answers the request.
+ * @param type the request type it answers (an AskSpec's `type`); registering again replaces the handler
+ * @param handler given the request's data and the incoming request (its countdown, claim)
+ */
 export declare function registerRequestHandler(type: string, handler: RequestHandler): void;
 export declare function unregisterRequestHandler(type: string): boolean;
 export interface AskSpec<T> {
@@ -31,9 +35,16 @@ export interface AskSpec<T> {
  * Ask `user` and hold the request. Settles with the user's answer, a GM's choice from the player list, the fallback
  * when the deadline passes, or the fallback when the user leaves (kept for the GM instead, with choices and the
  * *GM answers for players* setting on).
+ * @param user the user asked
+ * @param spec the request: its handler type and data, deadline, fallback, and what a GM can answer with
  */
 export declare function askUser<T>(user: User.Implementation, spec: AskSpec<T>): MidiRequest<T>;
-/** Settle a request this client holds (a GM's answer from a module's own UI). */
+/**
+ * Settle a request this client holds (a GM's answer from a module's own UI).
+ * @param id the held request's id
+ * @param value the answer it settles with
+ * @param how who or what answered, as reported with the settled request; "gm" when not given
+ */
 export declare function settleRequest(id: string, value: unknown, how?: SettledHow): boolean;
 export declare function heldRequests(): MidiRequest<unknown>[];
 export declare function requestsFor(actorUuid: string): MidiRequest<unknown>[];
@@ -105,10 +116,15 @@ export declare class IncomingRequest {
 }
 /** What this client is being asked now, oldest first (the hub's inbox) */
 export declare function incomingRequests(): IncomingRequest[];
-/** Pause or resume a request this client holds (the requester's own pause), telling the asked client. */
+/**
+ * Pause or resume a request this client holds (the requester's own pause), telling the asked client.
+ * @param id the held request's id
+ * @param paused true pauses its deadline, false resumes it
+ */
 export declare function pauseRequest(id: string, paused: boolean): boolean;
 /** Register the queries; before setupPlayerWaits, so a disconnect settles a request before playerWaits sees it. */
 export declare function setupRequests(): void;
+/** Requests between clients: ask a user and hold the request (its deadline, first answer, clean-up); register handlers for a request type */
 export declare const requestsApi: {
     ask: typeof askUser;
     registerHandler: typeof registerRequestHandler;

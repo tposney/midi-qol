@@ -20,7 +20,11 @@ export type CostContributor = (query: CostQuery) => UseCost | undefined;
 export declare function registerCostContributor(id: string, contributor: CostContributor, options?: {
     priority?: number;
 }): () => void;
-/** What `activity` costs `actor` (MidiQOL.economy.cost) */
+/**
+ * What `activity` costs `actor` (MidiQOL.economy.cost)
+ * @param activity the activity used
+ * @param workflow the use's workflow, when there is one: its actor is the one charged
+ */
 export declare function cost(activity: Activity, workflow?: Workflow): UseCost;
 /** Features that set the Attack action's attacks, by identifier (the most of those the actor has) */
 export declare const ATTACK_FEATURES: Record<string, number>;
@@ -39,7 +43,10 @@ export interface AttackGrant {
     spends?: BudgetKindId;
 }
 export declare function grantAttacks(actor: Actor.Implementation, grant: AttackGrant): Promise<void>;
-/** The granted attacks open on the actor's windows */
+/**
+ * The granted attacks open on the actor's windows
+ * @param actor the actor whose windows are read
+ */
 export declare function grantedAttacks(actor: Actor.Implementation): (AttackGrant & {
     key: string;
 })[];

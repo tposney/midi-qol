@@ -26,8 +26,16 @@ export interface ActivityPolicy {
      */
     useRestart: "preUseActivity" | "preUseLinkedSpell" | false;
 }
-/** For a module's own activity type: how midi treats it. Merged over what is registered. */
+/**
+ * For a module's own activity type: how midi treats it. Merged over what is registered.
+ * @param type the activity type
+ * @param policy the policy fields set for it
+ */
 export declare function registerActivityPolicy(type: string, policy: Partial<ActivityPolicy>): void;
+/**
+ * How midi treats an activity type: its registered policy over the defaults (a type with none is not automated).
+ * @param activityOrType an activity, or its type
+ */
 export declare function activityPolicy(activityOrType: {
     type?: string;
 } | string | undefined): ActivityPolicy;

@@ -61,7 +61,10 @@ export declare class TroubleShooter extends TroubleShooter_base {
     _preparePartContext(partId: any, context: any): Promise<any>;
     static collectTroubleShooterData(): TroubleShooterData;
     static checkConcentrationStatusEffects(data: TroubleShooterData): void;
-    /** CAT prompts for its own optional bonuses unless it offers them through midi's rollBonuses service: two prompts on one roll */
+    /**
+     * CAT prompts for its own optional bonuses unless it offers them through midi's rollBonuses service: two prompts on one roll
+     * @param data the TroubleShooter data whose `problems` the problem is added to
+     */
     static checkRollBonusPrompts(data: TroubleShooterData): void;
     static checkMidiCoverSettings(data: TroubleShooterData): void;
     static checkMidiSaveSettings(data: TroubleShooterData): void;
@@ -72,6 +75,7 @@ export declare class TroubleShooter extends TroubleShooter_base {
     /**
      * Chat messages of midi's types that fail their data model (a stored shape no longer valid): Foundry only logs them
      * while the world loads and leaves them out of the chat log, and Clear Chat Log can't remove them.
+     * @param data the TroubleShooter data whose `problems` the problem is added to
      */
     static checkInvalidMidiMessages(data: TroubleShooterData): void;
     static checkRulesText(data: TroubleShooterData): void;

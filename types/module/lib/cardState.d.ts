@@ -5475,6 +5475,9 @@ export declare function cardDamageMessages(card: ChatMessage.Implementation | nu
  * A use card's damage rolls of `types`: its damage messages' rolls. A type none of its own messages holds
  * comes from the card's rolls: a card from before them, or damage not in a message yet. `drawn`: what the card draws;
  * with dnd5e's chat card summaries off the messages show in the log themselves and the card draws none of their damage.
+ * @param card the use card; none gives no rolls
+ * @param types the roll type or types wanted (`options.midi-qol.rollType`), returned in this order
+ * @param options `drawn`: only what the card draws
  */
 export declare function cardDamageRolls(card: ChatMessage.Implementation | null | undefined, types: string | readonly string[], options?: {
     drawn?: boolean;
@@ -5558,7 +5561,10 @@ export type CardMidi = {
     attackRollCount?: number;
     damageRollCount?: number;
 };
-/** A card's `system.midi`, empty for a message without it */
+/**
+ * A card's `system.midi`, empty for a message without it
+ * @param message the chat message to read
+ */
 export declare function cardMidi(message: ChatMessage.Implementation | null | undefined): CardMidi;
 /**
  * Reading a usage card's midi data without knowing its layout (MidiQOL.cards):
@@ -5568,11 +5574,22 @@ export declare function cardMidi(message: ChatMessage.Implementation | null | un
 export declare const cardsApi: {
     /** The card's `system.midi` (empty for a message that isn't a midi usage card) */
     data: typeof cardMidi;
-    /** Every token's record on the card */
+    /**
+     * Every token's record on the card
+     * @param message the usage card's message
+     */
     records: (message: ChatMessage.Implementation | null | undefined) => CardRecord[];
-    /** The uuids of the tokens in one of the card's sets: targets, hit, hitEC, saved, failedSave, superSaver... */
+    /**
+     * The uuids of the tokens in one of the card's sets: targets, hit, hitEC, saved, failedSave, superSaver...
+     * @param message the usage card's message
+     * @param set the set's name
+     */
     tokens: (message: ChatMessage.Implementation | null | undefined, set: RecordSet) => string[];
-    /** The card's rolls of a type (`options.midi-qol.rollType`: attack, defaultDamage, bonusDamage, otherDamage, utility, save) */
+    /**
+     * The card's rolls of a type (`options.midi-qol.rollType`: attack, defaultDamage, bonusDamage, otherDamage, utility, save)
+     * @param message the usage card's message
+     * @param types the roll type, or several
+     */
     rolls: (message: ChatMessage.Implementation | null | undefined, types: string | readonly string[]) => Roll[];
 };
 /**

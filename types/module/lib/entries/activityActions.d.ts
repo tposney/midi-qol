@@ -47,6 +47,10 @@ export declare function actionRollAction(run: ActionRun, kind: "save" | "check")
 /**
  * Take an action entry (MidiQOL.entries.takeAction): `effect` the effect holding it (or its uuid), `entryId` its id,
  * `taker` who takes it (default the bearer). Spends the taker's action when the economy tracks it.
+ * @param effectRef the effect holding the rule, or its uuid; it must be on an actor (the bearer)
+ * @param entryId the rule's id
+ * @param taker who takes it; the bearer when not given
+ * @param options `spent`: the action is already charged, so none is spent; `outcome`: the result of a roll already made
  */
 export declare function takeAction(effectRef: ActiveEffect.Implementation | string, entryId: string, taker?: Actor.Implementation, options?: {
     spent?: boolean;

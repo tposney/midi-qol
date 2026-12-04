@@ -61,9 +61,12 @@ export interface TriggerChoice {
     if?: string;
     label: string;
 }
+/** `advanced`: listed apart, after the others; `select`: one list to choose from (a long run of similar points) */
 export interface TriggerGroup {
     label: string;
     choices: TriggerChoice[];
+    advanced?: boolean;
+    select?: boolean;
 }
 /** The triggers the picker offers where an entry lives: groups of (event, who) by what an author looks for */
 export declare function triggerGroups(home: EntryHome, registered: readonly string[]): TriggerGroup[];

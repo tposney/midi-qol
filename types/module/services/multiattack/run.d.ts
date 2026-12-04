@@ -58,7 +58,10 @@ export declare function openRun(actor: Actor.Implementation | null | undefined):
 export declare function runFit(actor: Actor.Implementation, run: MultiattackRun, extra?: string[]): PlanFit | null;
 /** The creature's activities that may come next in the open run */
 export declare function nextActivities(actor: Actor.Implementation, run: MultiattackRun): ActivityLike[];
-/** Opens the creature's Multiattack for this turn; returns the run */
+/**
+ * Opens the creature's Multiattack for this turn; returns the run
+ * @param actor the creature; no run without a Multiattack item
+ */
 export declare function openMultiattack(actor: Actor.Implementation): Promise<MultiattackRun | undefined>;
 /** The GM changed the creature's plan: this turn's run takes it, keeping the uses made */
 export declare function replanRun(actor: Actor.Implementation): Promise<void>;

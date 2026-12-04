@@ -42,11 +42,20 @@ export declare function replacedTags(): readonly {
 }[];
 /** The use has reached the point its snapshot tags are fixed at: its attack roll, saves or damage roll */
 export declare function useResolved(workflow: Workflow): boolean;
-/** A tag's value for a use (and target); undefined for an unknown tag or one that needs a target it wasn't given */
+/**
+ * A tag's value for a use (and target); undefined for an unknown tag or one that needs a target it wasn't given
+ * @param workflow the use
+ * @param name the tag's registered name (`target.size`)
+ * @param target the target's TokenDocument, for a tag about one
+ * @param data the condition data the tag is read from, passed to its function
+ */
 export declare function tagValue(workflow: Workflow, name: string, target?: TokenDocument.Implementation, data?: Record<string, unknown>): TagValue;
 /**
  * The tags as condition data: `tags.target.size`, `tags.use.properties.has("hvy")`; each worked out when read.
  * Names are `group.name`; a deeper name (`my-module.marked.by`) nests.
+ * @param workflow the use
+ * @param target the target's TokenDocument, for the tags about one
+ * @param data the condition data the tags are read from, passed to their functions
  */
 export declare function tagsView(workflow: Workflow, target?: TokenDocument.Implementation, data?: Record<string, unknown>): Record<string, unknown>;
 /** The tags that need no use, for a condition read outside one */

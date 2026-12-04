@@ -84,6 +84,8 @@ export declare function teleportMovers(activity: TeleportingActivity, targets: T
  * caster (targets), and a GM moves those the user doesn't own. dnd5e's and midi's teleport hooks and midi's
  * preTeleport/postTeleport on-use passes run as for dnd5e's own planning. A use's `midiOptions.teleport`
  * destinations replace the planning and picking.
+ * @param activity the teleport activity used
+ * @param options `message`: the use's card; `workflow`: the use's workflow (default: the message's); `listed`: the tokens the card's targets list shows, in place of the workflow's targets
  */
 export declare function planTeleport(activity: TeleportingActivity, { message, workflow, listed }?: {
     message?: ChatMessage.Implementation;

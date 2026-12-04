@@ -12,6 +12,9 @@ export declare function combineDistanceWithHeight(distance: number, heightDiffer
 /**
  * Shortest distance between two tokens of any size. -1 when walls block; UNMEASURABLE_DISTANCE (Infinity) when they
  * can't be measured (measureTokens says why).
+ * @param t1 the token measured from (a Token, TokenDocument or uuid); its actor's `ignoreWalls` flag is read
+ * @param t2 the token measured to
+ * @param options `wallsBlock`: -1 when walls block; `includeCover`: include cover calculations; `includeElevation`: count the height difference (default: the setting)
  */
 export declare function computeDistance(t1: any, t2: any, options?: {
     wallsBlock?: boolean;

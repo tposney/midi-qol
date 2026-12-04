@@ -5,8 +5,12 @@ type When = {
     priority?: number;
     source?: string;
 };
+/** Register a module's own steps and change the steps every use's flow runs (insert, replace, wrap, remove). */
 export declare const stepsApi: {
-    /** A module's step: `run` returns the step to go to, or nothing to go on with the move it was inserted into. */
+    /**
+     * A module's step: `run` returns the step to go to, or nothing to go on with the move it was inserted into.
+     * @param step `id`: the step's id (not one of midi's); `name`: default the id; `reads`, `writes`: what it reads and writes; `actsOn`: the activity capabilities it acts on; `run`: the step itself
+     */
     register(step: {
         id: string;
         name?: string;
@@ -32,7 +36,10 @@ export declare const stepsApi: {
     remove(change: {
         target: string;
     } & When): void;
-    /** Remove the changes a source made. */
+    /**
+     * Remove the changes a source made.
+     * @param source the `source` the changes were made with
+     */
     removeChanges(source: string): number;
     get(id: string): Step | undefined;
 };

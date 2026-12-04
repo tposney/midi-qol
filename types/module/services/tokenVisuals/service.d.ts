@@ -52,9 +52,16 @@ export declare function tokenVisualProviderFor(visual: {
 } | undefined;
 /** A visual's count: a number, or a formula over the effect's entry state */
 export declare function visualCount(count: number | string, effect: ActiveEffect.Implementation): number | undefined;
-/** What `token` should show: its actor's applied effects' visuals */
+/**
+ * What `token` should show: its actor's applied effects' visuals
+ * @param token the token whose actor's effects are read
+ */
 export declare function tokenVisuals(token: TokenDocument.Implementation): TokenVisual[];
-/** Bring `token` up to date; `force`: even when nothing seems to have changed (it was redrawn) */
+/**
+ * Bring `token` up to date; `force`: even when nothing seems to have changed (it was redrawn)
+ * @param token the token whose visuals are shown
+ * @param force show them even when they are what was last shown
+ */
 export declare function refreshTokenVisuals(token: TokenDocument.Implementation, force?: boolean): Promise<unknown>;
 /** Every token on the canvas */
 export declare function refreshAllTokenVisuals(force?: boolean): Promise<unknown>;

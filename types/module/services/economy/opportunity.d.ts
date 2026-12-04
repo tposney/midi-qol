@@ -1,4 +1,5 @@
 import { type MovementWatch } from "../../lib/deferredTriggers.js";
+import type { Activity } from "../../../globals.js";
 import type { ResponseContributor } from "../responses/service.js";
 import { meleeReach } from "./reach.js";
 export { meleeReach };
@@ -10,13 +11,22 @@ interface Position {
     height?: number;
     level?: string;
 }
-/** Distance between two token footprints, nearest space to nearest space (diagonals by the scene's rule); gridless, edge to edge */
+/**
+ * Distance between two token footprints, nearest space to nearest space (diagonals by the scene's rule); gridless, edge to edge
+ * @param a one footprint: its position, elevation and size in grid spaces
+ * @param b the other footprint
+ */
 export declare function footprintDistance(a: Position, b: Position): number;
 export interface OpportunityData {
     movementAction: string;
     forced?: boolean;
 }
-/** Whether the mover's leaving the reactor's reach provokes it (the "doesn't provoke" rules above) */
+/**
+ * Whether the mover's leaving the reactor's reach provokes it (the "doesn't provoke" rules above)
+ * @param mover the token moving
+ * @param reactor the token whose reach it leaves
+ * @param data `movementAction`: the move's movement action; `forced`: forced movement, which never provokes
+ */
 export declare function provokes(mover: TokenDocument.Implementation, reactor: TokenDocument.Implementation, data: OpportunityData): Promise<boolean>;
 /** midi's "doesn't provoke" rules, handlers of the opportunity.provoke point in this order; a handler of default priority runs after them */
 export declare const OPPORTUNITY_ORDER: Readonly<{
@@ -24,7 +34,10 @@ export declare const OPPORTUNITY_ORDER: Readonly<{
     readonly flags: 200;
     readonly hooks: 100;
 }>;
-/** The hostiles that could take an opportunity attack at the mover now: in its combat, a reaction left, seeing it, a melee attack */
+/**
+ * The hostiles that could take an opportunity attack at the mover now: in its combat, a reaction left, seeing it, a melee attack
+ * @param mover the token moving
+ */
 export declare function possibleReactors(mover: TokenDocument.Implementation): {
     token: TokenDocument.Implementation;
     reach: number;
@@ -50,6 +63,8 @@ export interface Crossing {
  * the first space in it. Leaving first where both happen on one step (the rest is checked again after the split).
  */
 export declare function firstCrossing(path: Position[], watchers: Watcher[], skip?: Set<string>): Crossing | undefined;
-/** midi's opportunity attack offer: the reactor's melee attacks that reach the mover */
+/** An attack an opportunity attack can be: a melee attack made as an Attack action at one creature (not a bonus action's, not an area's) */
+export declare function isOpportunityAttack(activity: Activity): boolean;
+/** midi's opportunity attack offer: the reactor's melee attacks that reach the mover (rules change it at reactionOffers) */
 export declare const opportunityAttacks: ResponseContributor;
 export declare function setupOpportunityAttacks(): void;

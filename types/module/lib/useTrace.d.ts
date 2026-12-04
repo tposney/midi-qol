@@ -37,8 +37,16 @@ export interface UseTrace {
     recordedAt: string;
     midi: string;
 }
+/**
+ * A use's trace as plain data: what it was given, the steps it ran, and its outcome per target.
+ * @param workflow the use traced
+ */
 export declare function useTrace(workflow: Workflow): UseTrace;
-/** The use's trace as a JSON file (the browser's download; `download: false` only returns it, as for a bug report) */
+/**
+ * The use's trace as a JSON file (the browser's download; `download: false` only returns it, as for a bug report)
+ * @param workflow the use to trace
+ * @param options `download`: false returns the file's name and JSON without downloading it
+ */
 export declare function saveUseTrace(workflow: Workflow, { download }?: {
     download?: boolean;
 }): {

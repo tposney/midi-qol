@@ -38,10 +38,15 @@ export declare const MIDI_SAVE_PROVIDERS: {
     readonly flash: "midi-qol.flash-rolls";
     readonly epic: "midi-qol.epic-rolls";
 };
-/** The midi provider the settings chose for a request (Workflow#determineTargetRollSettings) */
+/**
+ * The midi provider the settings chose for a request (Workflow#determineTargetRollSettings)
+ * @param request the request, whose `provider` is read (none: midi's roll)
+ */
 export declare function settingsProviderFor(request: SaveRequest): string;
 /**
  * Ask for every request's save: each target's provider (a claiming module's, else the settings'), each provider once with
  * its batch. Entries come back in the requests' order.
+ * @param requests the saves asked for, one per target
+ * @param context the use's workflow, and `listen` for hooks heard until every save is in
  */
 export declare function requestSaves(requests: SaveRequest[], context: SaveRequestContext): SaveRequestEntry[];

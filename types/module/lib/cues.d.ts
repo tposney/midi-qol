@@ -69,6 +69,8 @@ export declare function cueFor(workflow: Workflow, cue: string): Cue;
  * A cue as `user` may know it, undefined if they get none (a private use's). A hidden source is left out unless they
  * may learn a hidden attacker; a hidden target is left out unless they own it; a target's damage by type (its
  * resistances) and its hit points lost or gained only where the reveal policy lets them learn those.
+ * @param cue the cue as raised
+ * @param user the user it is cut down for; a GM gets it whole
  */
 export declare function cueForViewer(cue: Cue, user: User.Implementation): Cue | undefined;
 /** Present on this client and send to the other active clients */

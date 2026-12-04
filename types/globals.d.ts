@@ -1,5 +1,5 @@
 import { AnyMutableObject, AnyObject, InexactPartial } from "fvtt-types/utils";
-import { OnUseMacros } from "./module/apps/Item";
+import type { OnUseTable } from "./module/lib/onUseTable";
 import { AttributionMap, AugmentedEvent, DamageDescriptionObject, UndoData, Workflow, WorkflowOptions, WorkflowRollOptions } from "./module/Workflow";
 import { MidiOptions } from "./module/utils";
 import * as utils from "./module/utils";
@@ -705,7 +705,7 @@ declare module "fvtt-types/configuration" {
                 noFumble?: Record<string, string>;
                 fumble?: Record<string, string>;
                 onUseMacroName?: string;
-                onUseMacroParts?: OnUseMacros;
+                onUseMacroParts?: OnUseTable;
                 optional?: Record<string, any>;
                 OverTime?: string;
                 potentCantrip?: boolean;
@@ -857,7 +857,7 @@ declare module "fvtt-types/configuration" {
                     activities?: Record<string, import("./module/lib/cues.js").Cue["presentation"] | "none">;
                 });
                 dependentOn?: string;
-                onUseMacroParts?: OnUseMacros;
+                onUseMacroParts?: OnUseTable;
                 onUseMacroName?: string;
                 noProvokeReaction?: boolean;
                 isConcentrationCheck?: boolean;
@@ -1207,13 +1207,21 @@ declare global {
             /** Deprecated (14.20.0, until 14.22.0): a pass-through; midi's behaviour is on dnd5e's own classes */
             MidiActivityMixin: <T>(Base: T) => T;
         };
+        /** The damage type of an untyped damage roll when the use has nothing typed to take one from: "none" (midi's No Type) */
         MQdefaultDamageType: string;
+        /** The bonus action marker effect, built from the `bonusaction` status at ready when bonus actions are enforced */
         midiBonusActionEffect: ActiveEffect.Implementation;
+        /** The Flanked status effect, built at ready and rebuilt when the flanking settings change */
         midiFlankedEffect: ActiveEffect.Implementation;
+        /** The Flanking status effect, built at ready and rebuilt when the flanking settings change */
         midiFlankingEffect: ActiveEffect.Implementation;
+        /** The reaction marker effect, built from the `reaction` status at ready when reactions are enforced */
         midiReactionEffect: ActiveEffect.Implementation;
+        /** midi's current settings (ConfigSettings), read live */
         readonly currentConfigSettings: typeof configSettings;
+        /** The world setting MidiSoundSettings: midi's sound configuration */
         readonly midiSoundSettings: Record<string, any>;
+        /** Changes to chat cards queued but not yet written, by message UUID */
         readonly updatesCache: typeof utils.updatesCache;
     };
     interface CONFIG {

@@ -14,6 +14,8 @@ export interface EntryDocument {
  * Documents whose rules only a GM edits, whatever the world lets players do (a carried container, whose lock a player
  * must not read or change): the guard answers false for them. Returns the function taking it off.
  *   MidiQOL.entries.restrictEditing("my-module.containers", doc => doc instanceof Item && doc.type === "container" ? false : undefined);
+ * @param id the guard's id; registering the same id again replaces it
+ * @param guard given a document a player owns: false keeps its rules to the GM, anything else leaves it alone
  */
 export declare function restrictEntryEditing(id: string, guard: (document: object) => boolean | undefined): () => void;
 /** Whether the user may edit a document's entries: GMs; its owners when the world allows players and no module keeps it to the GM */

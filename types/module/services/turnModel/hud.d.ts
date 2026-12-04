@@ -84,6 +84,7 @@ export declare function registerHudSetting(): void;
 export declare function setupHuds(): void;
 /** A choice or the registry changed: HUDs not in use hidden, those in use shown, the hotbar shown or hidden */
 export declare function hudChanged(): Promise<void>;
+/** The HUD registry by role (combat, party, turn order): register a HUD, and read or set the table's and each player's choice. */
 export declare const hudApi: {
     register: typeof registerHud;
     list: typeof listHuds;
@@ -97,7 +98,10 @@ export declare const hudApi: {
     token: typeof hudToken;
     refresh: typeof hudChanged;
     roles: typeof HUD_ROLES;
-    /** The switcher menu at an element (a HUD's own switcher button); set by apps/TurnHudConfig.ts */
+    /**
+     * The switcher menu at an element (a HUD's own switcher button); set by apps/TurnHudConfig.ts
+     * @param anchor the element the menu opens above; a second call closes an open menu
+     */
     switcher: (anchor: HTMLElement, role?: HudRole) => void;
     /** midi's Turn HUD window; set by apps/TurnHudConfig.ts */
     openSettings: () => void;

@@ -43,5 +43,8 @@ export interface UseWhy {
         type?: string;
     })[];
 }
-/** Why a use's attack, saves and damage came out as they did */
+/**
+ * Why a use's attack, saves and damage came out as they did
+ * @param workflow the use whose rolls are explained
+ */
 export declare function why(workflow: Workflow): UseWhy;

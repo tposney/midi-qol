@@ -26,10 +26,19 @@ export interface DeferredPromptData {
 }
 export declare const DEFAULT_PROMPT = "midi-qol.deferredPrompt";
 export declare const triggerOf: (use: DeferredUse) => DeferredTrigger | undefined;
-/** The readier's token: its card's speaker, else the actor's */
+/**
+ * The readier's token: its card's speaker, else the actor's
+ * @param use the readied use
+ */
 export declare function readierOf(use: DeferredUse): TokenDocument.Implementation | undefined;
 export declare function whoMatches(trigger: DeferredTrigger, readier: TokenDocument.Implementation, subject: TokenDocument.Implementation): boolean;
-/** Ask the readier's owner whether to release now; released at the creature (or the prompt's targets) */
+/**
+ * Ask the readier's owner whether to release now; released at the creature (or the prompt's targets)
+ * @param use the readied use
+ * @param subject the triggering creature's token: the target when released, unless the prompt chose others
+ * @param reason what happened, given to the prompt
+ * @param options `awaitUse`: wait for the released use to finish (up to a minute); `on`, `item`: the trigger and item name given to the prompt
+ */
 export declare function offerRelease(use: DeferredUse, subject: TokenDocument.Implementation | undefined, reason: string, { awaitUse, on, item }?: {
     awaitUse?: boolean;
     on?: DeferredTriggerOn;

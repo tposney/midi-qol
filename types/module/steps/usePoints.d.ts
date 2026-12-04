@@ -24,6 +24,8 @@ export declare const USE_ORDER: Readonly<{
     readonly hooks: 100;
 }>;
 export declare const usePointId: (phase: "pre" | "post", name: string) => string;
+/** A point before or after one of a use's steps (not one of its passes) */
+export declare const isUseStepPoint: (id: string) => boolean;
 /** One of midi's own handlers, on every point of a use */
 export declare function addUseAdapter(id: string, priority: number, handler: Interceptor<UsePoint>): void;
 /** Declare the point before or after the step called `name` */

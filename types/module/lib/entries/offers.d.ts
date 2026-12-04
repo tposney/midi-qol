@@ -37,7 +37,7 @@ type Usable = {
     };
     update?(data: object): Promise<unknown>;
 };
-/** The activity an entry names (`activity`, on the entry's item; an activity home is its own) */
+/** The activity an entry names (`activity`: by id, identifier or name, on the entry's item; an activity home is its own) */
 export declare function entryActivity(f: FoundEntry): Usable | undefined;
 /**
  * An entry whose activity has consumption targets is paid through dnd5e before it runs (its resources only: no
@@ -82,13 +82,19 @@ export interface OfferAnswer {
 }
 /** The options taken, with the values of their controls */
 export declare function askOfferChoices(actor: Actor.Implementation, title: string, options: OfferOption[], detail?: string): Promise<OfferAnswer>;
-/** The actor's toggles: key, label, on (MidiQOL.entries.toggles) */
+/**
+ * The actor's toggles: key, label, on (MidiQOL.entries.toggles)
+ * @param actor the actor whose items in use and applied effects offer the toggles
+ */
 export declare function listToggles(actor: Actor.Implementation): {
     key: string;
     label: string;
     on: boolean;
 }[];
-/** The sheet's Toggles and choices control: each toggle entry a checkbox; each standing choice a select; each remembered choice kept or forgotten; saved on the actor */
+/**
+ * The sheet's Toggles and choices control: each toggle entry a checkbox; each standing choice a select; each remembered choice kept or forgotten; saved on the actor
+ * @param actor the actor whose toggles and choices are edited
+ */
 export declare function editToggles(actor: Actor.Implementation): Promise<void>;
 export declare function registerEntryOffers(): void;
 export {};

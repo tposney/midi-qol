@@ -28,13 +28,19 @@ export type SettingRegistration = Omit<SettingDeclaration, "store" | "module" | 
 /**
  * A module's setting for its provider or contributor: a game setting of the module (Foundry stores and syncs it), shown
  * in midi's settings panel under the module's group. Call at init or setup, as Foundry's own settings.
+ * @param module the registering module's id (not midi-qol)
+ * @param registration the setting: its key, default, group, label, hint and choices; `scope` defaults to world, `type` to the default's
  */
 export declare function registerSetting(module: string, registration: SettingRegistration): SettingDeclaration;
 /** Every declared setting: midi's config keys, midi's game settings, then the modules' */
 export declare function declarations(): SettingDeclaration[];
 /** The settings modules registered (the panel's Modules tab) */
 export declare function registeredSettings(): SettingDeclaration[];
-/** A declared setting's current value */
+/**
+ * A declared setting's current value
+ * @param module midi-qol, or the module that registered the setting
+ * @param key midi's ConfigSettings path, else the game setting's key
+ */
 export declare function settingValue(module: string, key: string): unknown;
 export declare const settingsApi: {
     register: typeof registerSetting;

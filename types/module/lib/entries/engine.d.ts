@@ -65,8 +65,10 @@ export interface EventWording {
     sentence?: string;
     /** Leading a step of a use: "on a hit" */
     step?: string;
-    /** The picker's group: use, rolls, happens, does, time, other */
+    /** The picker's group: use, rolls, happens, does, movement, time, other; the advanced ones: pointUse, pointTarget, pointStep, pointOther, fact */
     group?: string;
+    /** false: never offered as a trigger (a use's own steps) */
+    offered?: false;
     /** What `{s}` is: a use, or a creature (the default) */
     about?: "use" | "creature";
     /** Only for entries that live here */
@@ -80,6 +82,7 @@ export interface EventRecord {
     group?: string;
     about: "use" | "creature";
     only?: EntryHome;
+    offered?: false;
 }
 export interface EventDefinition {
     label?: string;
@@ -128,6 +131,9 @@ export declare function eventRecord(id: string): EventRecord;
  * An action: its handler, and optionally its data model (`model`, the entries form's fields; `initial`, a new action's
  * values), its words (a `sentence` function, or sentence templates in its lang file: `templates` their keys, `variants`
  * which of them says it; sentenceTemplates.ts) and its label. Its stored form is `{ type: key, ...its fields }`.
+ * @param key the action's type, as stored in a rule's actions
+ * @param handler runs the action; its result's `success` picks the action's `then` or `else`
+ * @param options `priority`: its order among the registered actions (higher first); `label`; `sentence`; `model`; `initial`; `variants`; `templates`
  */
 export declare function registerAction(key: string, handler: ActionHandler, options?: {
     priority?: number;
@@ -205,7 +211,11 @@ export declare function entryObjectPrepared(document: unknown): void;
 export declare const OBJECT_DOCUMENT_NAMES: readonly string[];
 /** A home was registered. After the world's documents were prepared (later than init): those already loaded are added in one pass */
 export declare function entryHomesChanged(): void;
-/** The documents of entry homes that answer the event, read from them; `under`: a scene's (or any parent's) only (MidiQOL.entries.objectsAnswering) */
+/**
+ * The documents of entry homes that answer the event, read from them; `under`: a scene's (or any parent's) only (MidiQOL.entries.objectsAnswering)
+ * @param eventId the event's id
+ * @param under a scene or other parent: only the documents whose uuid is under its uuid
+ */
 export declare function objectsAnswering(eventId: string, under?: {
     uuid?: string | null;
 }): foundry.abstract.Document.Any[];
@@ -220,13 +230,21 @@ export interface EntryLink {
     who: EntryWho;
     source: string;
 }
-/** What of the creature's answers which event: its items in use and applied effects (MidiQOL.entries.listening) */
+/**
+ * What of the creature's answers which event: its items in use and applied effects (MidiQOL.entries.listening)
+ * @param actor the creature
+ * @param eventId only this event; every event when not given
+ */
 export declare function actorListening(actor: Actor.Implementation, eventId?: string): Record<string, EntryLink[]>;
-/** The registry itself: per event, the uuids of the items and effects that may answer it, anywhere in the world (MidiQOL.entries.responders) */
+/**
+ * The registry itself: per event, the uuids of the items and effects that may answer it, anywhere in the world (MidiQOL.entries.responders)
+ * @param eventId only this event; every event when not given
+ */
 export declare function eventResponders(eventId?: string): Record<string, string[]>;
 /**
  * The registry against a search of the creature (tests): each event either would find, with what differs. Empty when
  * the registry answers as a search does.
+ * @param actor the creature searched
  */
 export declare function auditResponders(actor: Actor.Implementation): string[];
 /** An actor's applied effects' entries for an event, whatever their who */
@@ -236,7 +254,11 @@ export declare function actorEffectEntries(actor: Actor.Implementation, eventId:
  * other (attacked, damaging, a roll, a turn): Lucky's disadvantage, a reaction item's offer
  */
 export declare function itemEntryIsOwners(f: FoundEntry, eventId: string): boolean;
-/** The entries a event would run for this context, before conditions and limits (MidiQOL.entries.collect) */
+/**
+ * The entries a event would run for this context, before conditions and limits (MidiQOL.entries.collect)
+ * @param eventId the event's id
+ * @param context who and what the event is about: its `actor`, and its use, target and filters (`only`, `mine`, `quiet`) if any
+ */
 export declare function collectEntries(eventId: string, context: EventContext): FoundEntry[];
 /** An item's entries offered as a use starts (its own, its activities', or its rule's) */
 export declare function itemCastingEntries(item: Item.Implementation, actor: Actor.Implementation | undefined): FoundEntry[];
@@ -252,7 +274,11 @@ export declare function watchEntryHomes(): void;
 export declare function applyingActivity(effect: ActiveEffect.Implementation): Activity | undefined;
 /** The actor whose use applied an effect */
 export declare function originActor(effect: ActiveEffect.Implementation): Actor.Implementation | undefined;
-/** An effect's state for an entry: its counts (saves, fails, stages) and uses */
+/**
+ * An effect's state for an entry: its counts (saves, fails, stages) and uses
+ * @param effect the effect holding the rule
+ * @param entryId the rule's id
+ */
 export declare function entryState(effect: ActiveEffect.Implementation, entryId: string): Record<string, number>;
 export declare function setEntryState(effect: ActiveEffect.Implementation, entryId: string, state: Record<string, number>): Promise<void>;
 export declare function limitAllows(f: FoundEntry, context: EventContext): boolean;
@@ -307,7 +333,11 @@ export interface ActionRan extends Omit<ActionInterception, "cancelled" | "cance
     /** What its handler returned: true picked `then`, false `else` */
     success: boolean | undefined;
 }
-/** Run a event's entries for this context (MidiQOL.entries.run): what ran, in order */
+/**
+ * Run a event's entries for this context (MidiQOL.entries.run): what ran, in order
+ * @param eventId the event's id
+ * @param context who and what the event is about: its `actor`, and its use, target and event data if any; `offers` limits which offers run
+ */
 export declare function runEvent(eventId: string, context: EventContext): Promise<EntryRunResult[]>;
 /**
  * Run an entry that was chosen (or runs by itself): its actions, then what taking it spends: its limit, its cost, the
@@ -355,7 +385,10 @@ export declare const entriesApi: {
     registerTriggers: typeof registerTriggers;
     /** The triggers offered for a type */
     triggersFor: typeof triggersFor;
-    /** A registered home's document's rules in words, one line each (an object's config) */
+    /**
+     * A registered home's document's rules in words, one line each (an object's config)
+     * @param document the document whose rules are put in words
+     */
     inWords: (document: foundry.abstract.Document.Any) => string[];
     /** A module's terms in one call: its events' and actions' words, its recipes, and its facts, triggers and verbs */
     registerVocabulary: typeof registerVocabulary;
@@ -379,9 +412,15 @@ export declare const entriesApi: {
     setToggle: typeof setToggle;
     editToggles: typeof editToggles;
     events: () => string[];
-    /** Every entry an item has, an overlay's included (`source`) */
+    /**
+     * Every entry an item has, an overlay's included (`source`)
+     * @param item the item whose rules are listed
+     */
     of: (item: Item.Implementation) => ItemEntryView[];
-    /** The events an item's entries are on */
+    /**
+     * The events an item's entries are on
+     * @param item the item whose rules are read
+     */
     eventsOf: (item: Item.Implementation) => string[];
     actions: () => string[];
     /** midi's field classes for an action's model (registerAction's `model`): formulas, lists, combos, conditions... */

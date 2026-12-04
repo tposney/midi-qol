@@ -47,10 +47,15 @@ export declare const spellInfo: (uuid: string) => {
     identifier: string | null;
 } | undefined;
 export declare function planKey(actor: Actor.Implementation): string;
-/** The GM saves a plan for this creature (every copy with the same source shares it); null removes it */
+/**
+ * The GM saves a plan for this creature (every copy with the same source shares it); null removes it
+ * @param actor the creature
+ * @param plan the plan saved; null removes the saved one
+ */
 export declare function setGmPlan(actor: Actor.Implementation, plan: MultiattackPlan | null): Promise<void>;
 export declare function multiattackPlan(actor: Actor.Implementation | null | undefined): Promise<PlanLookup | undefined>;
 export declare function setupMultiattackPlans(): void;
+/** A creature's Multiattack plan (the GM's, a provider's, parsed from its text or guessed) and its runs: look up, set, start and show them. */
 export declare const multiattackApi: {
     plan: typeof multiattackPlan;
     providers: () => string[];

@@ -21,5 +21,8 @@ export interface OverviewProfile {
 }
 export declare function overviewFeatures(): OverviewFeature[];
 export declare function overviewProfiles(): OverviewProfile[];
-/** Sets features to levels ({ featureId: levelId }), saved at once (a GM); returns the features it changed */
+/**
+ * Sets features to levels ({ featureId: levelId }), saved at once (a GM); returns the features it changed
+ * @param levels the level to set per feature id; unknown features and levels are skipped
+ */
 export declare function applyOverviewLevels(levels: Record<string, string>): Promise<string[]>;

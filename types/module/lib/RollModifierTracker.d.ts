@@ -150,6 +150,10 @@ export declare class RollValueTracker {
         maxValue: number;
     }): void;
 }
+/**
+ * A roll's modifiers and where each came from: advantage and disadvantage, critical and fumble, automatic success or
+ * failure, minimum and maximum.
+ */
 export declare class RollModifierTracker {
     #private;
     readonly advantage: AdvantageDisadvantageTracker;
@@ -158,14 +162,24 @@ export declare class RollModifierTracker {
     readonly fumble: CriticalFumbleTracker;
     readonly modifiers: RollValueTracker;
     constructor();
-    /** `source`: an identifier such as 'flanking' */
+    /**
+     * `source`: an identifier such as 'flanking'
+     * @param type what the source contributes: ADV, DIS, CRIT, FUMBLE...
+     * @param source the source's identifier, the key within its type
+     * @param displayName the source's name as shown
+     */
     addAttribution(type: AdvantageAttributionType, source: string, displayName: string): void;
     get attribution(): AdvantageAttributionMap;
     /** @deprecated since 14.20.0: a copy of `attribution` as "${type}:${source}" strings; changing it changes nothing */
     get legacyAttribution(): Set<string>;
     /** midi's sources as dnd5e's advantage counts */
     get counts(): AdvantageCounts;
-    /** The roll's dnd5e roll mode fields and advantage rules take part in the verdict */
+    /**
+     * The roll's dnd5e roll mode fields and advantage rules take part in the verdict
+     * @param actor the rolling actor, whose system data holds the fields
+     * @param fields paths of the roll mode fields in the actor's system data; added to those already given for this actor
+     * @param rules dnd5e's advantage rules for the roll (category, item, roll data); omitted keeps those already given
+     */
     useDnd5eSources(actor: Actor.Implementation, fields: string[], rules?: AdvantageFlags["systemRules"]): void;
     /** dnd5e's verdict on midi's sources with the roll's own, before held keys: what midi gives the roll config */
     get dnd5eVerdict(): {
@@ -182,6 +196,8 @@ export declare class RollModifierTracker {
     /**
      * The roll as made, where it differs from the verdict: dnd5e adds held keys to the roll after everything else, and
      * the roll dialog's choice replaces it.
+     * @param mode the advantage mode the roll was made with; undefined changes nothing
+     * @param dialogShown the roll dialog was shown, so a difference is its choice rather than held keys
      */
     reconcileWithRoll(mode: number | undefined, dialogShown: boolean): void;
     setFinalMode(mode: number, source: string, displayName: string): void;

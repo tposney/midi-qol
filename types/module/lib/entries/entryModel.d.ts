@@ -12,6 +12,7 @@ export declare function actionFields(type: unknown): Fields | undefined;
 /**
  * What in a document's rules its schema can't hold: a rule that is not one, an action of no registered type, a value
  * its field can't show (MidiQOL.entries.problems). Keys a model doesn't name are a module's own and are not reported.
+ * @param entries the document's stored rules: a list; undefined or null has no problems
  */
 export declare function ruleProblems(entries: unknown): string[];
 export {};

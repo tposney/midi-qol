@@ -9,7 +9,10 @@ export interface Flow {
 export declare const COARSE_STEPS: Readonly<Record<string, readonly string[]>>;
 /** A step an insert anchors on: a coarse step's first fine step (before) or last (after); a fine step itself. */
 export declare function insertAnchor(id: string, side: "before" | "after"): string;
-/** The coarse step a fine step belongs to. */
+/**
+ * The coarse step a fine step belongs to.
+ * @param stepId the fine step's id (`midi-qol.<name>`)
+ */
 export declare function coarseStepOf(stepId: string): string | undefined;
 /**
  * A flow's own implementation of a step: the same step id, hooks, passes and module changes, another `run`.

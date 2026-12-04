@@ -1,5 +1,9 @@
 import type { Activity } from "../../../globals.js";
-/** The tokens `activity` could be used on from `attacker`: none for an area or a space (placed, not clicked) */
+/**
+ * The tokens `activity` could be used on from `attacker`: none for an area or a space (placed, not clicked)
+ * @param activity the activity to be used
+ * @param attacker the token using it: range and disposition are checked against it
+ */
 export declare function validTargets(activity: Activity, attacker: Token.Implementation): Token.Implementation[];
 /** Rings on `tokens` (cleared first) */
 export declare function showHighlights(tokens: Token.Implementation[]): void;

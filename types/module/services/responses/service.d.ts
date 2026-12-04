@@ -20,6 +20,8 @@ export interface ResponseQuery {
      * casting: Counterspell). Only contributors with `aboutOthers` are asked then (lib/reactionReach.ts).
      */
     about?: TokenDocument.Implementation;
+    /** The creature the trigger comes from: the attacker, the mover (an opportunity attack), the caster */
+    source?: TokenDocument.Implementation;
     options: any;
 }
 /** What a reaction prompt's choice gives back: a reaction used (name, uuid), a new AC (an AC bonus) */
@@ -75,7 +77,9 @@ export type ResponseCandidate = {
 export interface ResponseContributor {
     /** It offers reactions about another creature (query.about); without it, it is asked only about its own creature */
     aboutOthers?: boolean;
-    for(query: ResponseQuery): readonly ResponseCandidate[] | undefined | Promise<readonly ResponseCandidate[] | undefined>;
+    for?(query: ResponseQuery): readonly ResponseCandidate[] | undefined | Promise<readonly ResponseCandidate[] | undefined>;
+    /** The candidates every contributor offered (with earlier adjustments): what is offered instead; undefined leaves them */
+    adjust?(query: ResponseQuery, candidates: readonly ResponseCandidate[]): readonly ResponseCandidate[] | undefined | Promise<readonly ResponseCandidate[] | undefined>;
 }
 declare module "../../api/services.js" {
     interface MidiServices {
@@ -84,7 +88,10 @@ declare module "../../api/services.js" {
 }
 export declare let responsesService: ReturnType<typeof defineService<ResponseContributor>>;
 export declare function defineResponsesService(): void;
-/** Every contributor's candidates that could change the result, once each (a failing contributor is reported and skipped). */
+/**
+ * Every contributor's candidates, as the adjusting contributors leave them, that could change the result, once each
+ * (a failing contributor is reported and skipped).
+ */
 export declare function collectResponses(query: ResponseQuery): Promise<{
     contributor: string;
     candidate: ResponseCandidate;

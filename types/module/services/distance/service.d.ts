@@ -21,11 +21,19 @@ export type TokenMeasure = {
 };
 /** getDistance / computeDistance for tokens that can't be measured: out of any range, as `d <= range` and `d > range` both read it */
 export declare const UNMEASURABLE_DISTANCE: number;
-/** The distance between two tokens (Tokens, TokenDocuments or uuids), as getDistance measures it, or why it can't be */
+/**
+ * The distance between two tokens (Tokens, TokenDocuments or uuids), as getDistance measures it, or why it can't be
+ * @param t1 the token measured from
+ * @param t2 the token measured to
+ * @param options `wallsBlock`: blocked when walls block; `includeCover`: include cover calculations; `includeElevation`: count the height difference
+ */
 export declare function measureTokens(t1: unknown, t2: unknown, options?: DistanceOptions): TokenMeasure;
 /**
  * -1 when walls block; UNMEASURABLE_DISTANCE (Infinity) when the tokens can't be measured (measureTokens says why).
  * Asks the distance service's provider.
+ * @param t1 the token measured from
+ * @param t2 the token measured to
+ * @param options `wallsBlock`: -1 when walls block; `includeCover`: include cover calculations; `includeElevation`: count the height difference
  */
 export declare function getDistance(t1: any, t2: any, options?: DistanceOptions): number;
 export interface DistanceQuery {

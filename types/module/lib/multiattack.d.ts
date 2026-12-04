@@ -73,7 +73,11 @@ interface Tokenized {
 }
 /** Links become tokens ⟦n⟧ (refs[n]), tags and entities go, paragraphs end sentences */
 export declare function tokenize(html: string, { names }?: ParseOptions): Tokenized;
-/** The plan in a Multiattack description, or null when nothing in it reads as one */
+/**
+ * The plan in a Multiattack description, or null when nothing in it reads as one
+ * @param html the Multiattack feature's description
+ * @param options `names`: the creature's item names, to find attacks named without a link
+ */
 export declare function parseMultiattack(html: string, options?: ParseOptions): ParsedPlan | null;
 export type PlanRef = string;
 /** A shipped plan holds no text from the books: `true` marks a count rule, condition or notes to read from the creature's own description */

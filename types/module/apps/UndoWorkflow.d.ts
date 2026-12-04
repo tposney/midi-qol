@@ -14,5 +14,6 @@ export declare class UndoWorkflow extends UndoWorkflow_base {
     get title(): string;
     close(options?: {}): Promise<void | this>;
 }
+/** Opens the Undo Workflow window; a player gets a warning that it is the GM's. */
 export declare function showUndoWorkflowApp(): void;
 export {};

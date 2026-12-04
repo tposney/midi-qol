@@ -67,7 +67,10 @@ export declare function conditionPhraseDefs(): ConditionPhraseDef[];
 export declare function verbTerms(): VerbTerm[];
 export declare function recognisedTrigger(entry: Entry, home: EntryHome): RecognisedTrigger | undefined;
 export declare function contributedTriggerGroups(home: EntryHome, registered: readonly string[]): TriggerGroup[];
-/** A named list: every contributor's values, the first label for a value kept */
+/**
+ * A named list: every contributor's values, the first label for a value kept
+ * @param listId the list's name (damageTypes, a module's own)
+ */
 export declare function optionList(listId: string): FieldOption[];
 export declare function contributedRecipes(home: EntryHome): Recipe[];
 /** A sweep now (a test that has just made a creature); resolves with what is stored when it ends */

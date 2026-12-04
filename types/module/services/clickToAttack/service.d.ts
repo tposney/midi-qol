@@ -10,9 +10,16 @@ export declare function registerClickToAttackSetting(): void;
 /** A use a click on a token targets: an attack, save, damage or healing whose prepared target (dnd5e's: the item's
  * unless the activity overrides it) has no area and isn't the user or a space, and whose prepared range isn't Self */
 export declare function clicksTarget(activity: Activity | null | undefined): activity is Activity;
-/** The actor's default attack: its last, else its first equipped weapon's */
+/**
+ * The actor's default attack: its last, else its first equipped weapon's
+ * @param actor the attacker; without one there is no default
+ */
 export declare function defaultAttack(actor: Actor.Implementation | null | undefined): Activity | undefined;
-/** Waits for a click on a token to attack it with this activity (`attackMode`: dnd5e's, e.g. offhand) */
+/**
+ * Waits for a click on a token to attack it with this activity (`attackMode`: dnd5e's, e.g. offhand)
+ * @param activity the activity the click uses
+ * @param options `attackMode`: dnd5e's attack mode for the attack
+ */
 export declare function primeAttack(activity: Activity, { attackMode }?: {
     attackMode?: string;
 }): boolean;
@@ -22,7 +29,12 @@ export declare function useOrPrime(activity: Activity & {
     use?(usage?: object): Promise<unknown>;
 }, usage?: object): Promise<void>;
 export declare function cancelPrimed(): void;
-/** The attack against the target: midi's use, with the target as its only one */
+/**
+ * The attack against the target: midi's use, with the target as its only one
+ * @param activity the activity used
+ * @param target the token attacked
+ * @param options `attackMode`: dnd5e's attack mode for the attack
+ */
 export declare function attackTarget(activity: Activity, target: TokenDocument.Implementation, { attackMode }?: {
     attackMode?: string;
 }): Promise<import("../../Workflow.js").Workflow | undefined>;
@@ -40,6 +52,7 @@ export declare function clickToAttackTakes(token: Token.Implementation, event: {
     };
 } & object): boolean;
 export declare function setupClickToAttack(): void;
+/** Click to attack: prime a use for the next clicked token, cancel it, check the setting, and attack a token with a creature's default attack. */
 export declare const clickToAttackApi: {
     prime: typeof primeAttack;
     cancel: typeof cancelPrimed;

@@ -44,13 +44,23 @@ export declare function addUndoChatCards(data: {
  * client looks the documents up itself.
  */
 export declare function saveTargetsUndoData(workflow: Workflow): Promise<any>;
-/** A message for the most recent undo entry to remove (API). Messages linked to the use's card need not be added. */
+/**
+ * A message for the most recent undo entry to remove (API). Messages linked to the use's card need not be added.
+ * @param message the chat message, or a promise of it
+ */
 export declare function addUndoChatMessage(message: ChatMessage.Implementation): Promise<void>;
+/** Log this client's undo queue and the byte sizes of it and the started-uses queue (the queue is kept on the GM's client). */
 export declare function showUndoQueue(): void;
+/** This client's undo queue, most recent use first; filled only on the GM's client. */
 export declare function getUndoQueue(): UndoData[];
 export declare function queueUndoData(data: UndoData): boolean;
 export declare function addQueueEntry(queue: UndoData[], data: UndoData): void;
+/** Undo the most recent use on the GM's client, with any reactions recorded after it; resolves to false when the queue is empty. */
 export declare function undoMostRecentWorkflow(): Promise<any>;
+/**
+ * Drop the most recent use's undo entry without undoing it (reaction entries after it are dropped too); resolves to the
+ * entry, or false when the queue is empty.
+ */
 export declare function removeMostRecentWorkflow(): Promise<any>;
 export declare function undoTillWorkflow(workflowId: string, undoTarget: boolean, removeWorkflow?: boolean): Promise<boolean>;
 export declare function _undoMostRecentWorkflow(): Promise<false | void>;

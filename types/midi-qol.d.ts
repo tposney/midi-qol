@@ -53,10 +53,9 @@ import { TargetConfirmationDialog } from './module/apps/TargetConfirmation.js';
 import { TargetConfirmationConfig } from './module/apps/TargetConfirmationConfig.js';
 import { RollModifierTracker } from './module/lib/RollModifierTracker.js';
 import { TokenDocumentSet, tokenSetDocumentMode } from './module/lib/tokenDocumentSet.js';
+import { rulesFromOnUse } from './module/lib/entries/onUseConvert.js';
 import { ConditionEditor } from './module/apps/ConditionEditor.js';
 import { ConditionBuilder } from './module/apps/ConditionBuilder.js';
-import { ActorOnUseMacrosConfig } from './module/apps/ActorOnUseMacroConfig.js';
-import { ItemOnUseMacrosConfig } from './module/apps/ItemOnUseMacrosConfig.js';
 import { DependentsExplorer } from './module/apps/DependentsExplorer.js';
 import { MidiActivityChoiceDialog } from './module/apps/MidiActivityChoiceDialog.js';
 import { MidiRollChoiceDialog } from './module/apps/MidiRollChoiceDialog.js';
@@ -101,8 +100,20 @@ export declare let ceInterface: {
     }) => Promise<void>;
 } | undefined;
 export declare let debugEnabled: number;
+/**
+ * Logs to the console with midi's prefix, only when midi's debug level is debug or all.
+ * @param args what to log
+ */
 export declare let debug: (...args: any[]) => void;
+/**
+ * Logs to the console with midi's prefix.
+ * @param args what to log
+ */
 export declare let log: (...args: any[]) => void;
+/**
+ * Logs a console warning with midi's prefix, only when midi's debug level is warn or above.
+ * @param args what to log
+ */
 export declare let warn: (...args: any[]) => void;
 export declare let error: (...args: any[]) => void;
 export declare const MODULE_ID = "midi-qol";
@@ -111,6 +122,7 @@ export declare let i18nFormat: (key: string, data?: {}) => string;
 export declare function getStaticID(id: string): string;
 export declare let setDebugLevel: (debugText: string) => void;
 export declare function busyWait(milliSeconds: number): Promise<unknown>;
+/** The `flags.midi-qol.*` effect change keys midi registers with DAE, each with the field type DAE applies it as */
 export declare let midiFlags: {
     name: string;
     type?: string;
@@ -118,6 +130,7 @@ export declare let midiFlags: {
 export declare let allAttackTypes: string[];
 export declare let MQItemMacroLabel: string;
 export declare let MQActivityMacroLabel: string;
+/** The onUse macro passes with their labels: midi's named passes and a pre/post pair for each workflow state. Filled at ready */
 export declare let MQOnUseOptions: Record<string, string>;
 export declare let GameSystemConfig: typeof CONFIG.DND5E;
 export declare let systemConcentrationId: string;
@@ -221,6 +234,7 @@ export declare const midiLoadApi: {
     splitOvertimeSpec: typeof splitOvertimeSpec;
     computeSkillAdvantage: typeof computeSkillAdvantage;
     computeToolAdvantage: typeof computeToolAdvantage;
+    /** Waits on a player's answer (a save, check, reaction or bonus): begun and settled by the holder, shown to the GMs, who can answer for the player */
     playerWaits: {
         begin: typeof beginPlayerWait;
         track: typeof trackPlayerWait;
@@ -233,6 +247,7 @@ export declare const midiLoadApi: {
     getTokenDocument: typeof getTokenDocument;
     shouldDisplaySaveDC: typeof shouldDisplaySaveDC;
     stanchDC: typeof stanchDC;
+    /** The Hiding condition: a creature's hide and its DC, whom it is hidden from, passive Perception, ending a hide, searching */
     hiding: {
         endHide: typeof endHide;
         hiddenDC: typeof hiddenDC;
@@ -243,6 +258,7 @@ export declare const midiLoadApi: {
         passivePerception: typeof passivePerception;
         searchHidden: typeof searchHidden;
     };
+    /** The kinds of midi's own card notes, by name: `influence`, the Influence action's check */
     cardNoteKinds: {
         influence: string;
     };
@@ -264,6 +280,8 @@ export declare const midiLoadApi: {
     setupTargets: typeof setupTargets;
     attachRegionActivityBehavior: typeof attachRegionActivityBehavior;
     planTeleport: typeof planTeleport;
+    /** The test harness: fixed dice for code outside a use (a use takes workflowOptions.fixedDice); the author test kit:
+     * run(activity, { targets, dice }) is a use with those dice and its outcome per target */
     testing: {
         fixedDice: typeof withFixedDice;
         run: typeof runTestUse;
@@ -316,6 +334,7 @@ export declare const midiLoadApi: {
     };
     reveals: typeof reveals;
     cueForViewer: typeof cueForViewer;
+    /** Tags: named facts about a use and its targets that conditions and entries read; a module registers its own or replaces one */
     tags: {
         register: typeof registerTag;
         get: typeof tagValue;
@@ -324,6 +343,7 @@ export declare const midiLoadApi: {
         replaced: typeof replacedTags;
         view: typeof tagsView;
     };
+    /** The settings registry: every setting declared once; modules register their own (shown in the panel's Modules tab) */
     settings: {
         migrateClientToUser: typeof migrateClientToUserSettings;
         /** The Table settings' Overview: features with their levels, profiles, setting levels, opening the panel at a section */
@@ -360,11 +380,16 @@ export declare const midiLoadApi: {
     getDistance: typeof getDistance;
     measureTokens: typeof measureTokens;
     applyCalculatedDamage: typeof applyCalculatedDamage;
+    /** Flows: the order each kind of use meets the steps, and the coarse steps a module inserts around */
     flows: {
         get: typeof getFlow;
         list: typeof allFlows;
         coarseStepOf: typeof coarseStepOf;
-        /** What a use of `activity` would run (steps/api.ts previewFlow); `flow` defaults to the one the settings pick. */
+        /**
+         * What a use of `activity` would run (steps/api.ts previewFlow); `flow` defaults to the one the settings pick.
+         * @param activity the activity whose use is previewed
+         * @param options `flow`: the id of the flow to preview; `steps`: step changes for the use, as its `workflowOptions.steps`
+         */
         preview: (activity: Activity, options?: {
             flow?: string;
             steps?: unknown[];
@@ -421,6 +446,8 @@ export declare const midiLoadApi: {
         takeAction: typeof takeAction;
         problems: typeof ruleProblems;
         mount: typeof mountEntries;
+        /** On-use macro text as the rules that say the same, and the effect change giving them (lib/entries/onUseConvert.ts) */
+        fromOnUse: typeof rulesFromOnUse;
         registerEvent: typeof import("./module/lib/entries/engine.js").registerEvent;
         registerAction: typeof import("./module/lib/entries/engine.js").registerAction;
         extendAction: typeof import("./module/lib/entries/actionExtensions.js").extendAction;
@@ -450,6 +477,7 @@ export declare const midiLoadApi: {
         actions: () => string[];
         fields: () => import("./module/api/public.js").ModelFieldClasses;
     };
+    /** Rules as data: entries for an item by its identifier, registered by a source; overlay items registered as rules; the automation report */
     rules: {
         registerOverlays: typeof registerOverlayPack;
         unregisterOverlays: typeof unregisterOverlayPack;
@@ -479,6 +507,7 @@ export declare const midiLoadApi: {
         for: typeof import("./module/lib/requests.js").requestsFor;
         incoming: typeof import("./module/lib/requests.js").incomingRequests;
     };
+    /** midi's steps in dnd5e's damage calculation, by id: get, replace or add one, remove one, and the order they run in */
     damageCalculation: {
         get: typeof getDamageCalculationStep;
         register: typeof registerDamageCalculationStep;
@@ -573,6 +602,7 @@ export declare const midiLoadApi: {
     actorEffectsSettled: typeof actorEffectsSettled;
     queueActorEffects: typeof queueActorEffects;
     tokenForActor: typeof tokenForActor;
+    /** Interactions (Hide, Search, Help, Grapple; a module adds doors, locks, objects): register, available, run */
     interactions: {
         config: {
             row: typeof compactRow;
@@ -608,6 +638,7 @@ export declare const midiLoadApi: {
             reason: typeof import("./module/api/public.js").reachReason;
         };
     };
+    /** `userInitiated()`: whether the targeting under way is the user's own (a click, right-click or box select), not code's */
     targets: {
         userInitiated: () => boolean;
     };
@@ -655,6 +686,7 @@ export declare const midiLoadApi: {
     useOptions: {
         register: typeof import("./module/services/useOptions/registry.js").registerUseOptions;
     };
+    /** midi's optional rules as registered providers and contributors: listed with their settings, set, unregistered; `conditions`: the rules applied to a condition */
     optionalRules: {
         conditions: {
             register: typeof import("./rules/conditionRules.js").registerConditionRule;
@@ -689,6 +721,7 @@ export declare const midiLoadApi: {
         on: typeof import("./rules/registry.js").ruleOn;
         active: typeof import("./rules/registry.js").ruleActive;
     };
+    /** Picking and rerolling dice: the picker helpers, and reroll(rolls, { max, keep, actor }) asking the roller (diceReroll service) */
     dice: {
         choices: typeof diceChoices;
         suggestLow: typeof suggestLowChoices;
@@ -715,6 +748,7 @@ export declare const midiLoadApi: {
         sampleCopies: () => Actor<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType>[];
         removeSampleCopies: () => Promise<number>;
     };
+    /** The GM's hold: uses stopped at a hold point (attack, saves, damage, effects) or a Confirm Roll stop; listed, released, dropped; the world's and an actor's points; the panel */
     holds: {
         open: () => undefined;
         points: readonly ["attack", "saves", "damage", "effects"];
@@ -736,6 +770,7 @@ export declare const midiLoadApi: {
         switchMode: () => Promise<void>;
         validTargets: typeof import("./module/apps/hub/targetHighlight.js").validTargets;
     };
+    /** Deferred (readied) uses: ready one, paying its cost now; list, release with targets, or drop them */
     deferred: {
         watchesTriggers: boolean;
         offer: typeof offerRelease;
@@ -746,6 +781,7 @@ export declare const midiLoadApi: {
         release: typeof import("./module/lib/deferred.js").releaseDeferred;
         drop: typeof import("./module/lib/deferred.js").dropDeferred;
     };
+    /** The turn checklist: what a creature's owner should know at its turn's start and before ending it; contributors add items; the panel */
     checklist: {
         open: (actor: Actor.Implementation) => undefined;
         for: typeof import("./module/lib/checklist.js").checklistFor;
@@ -766,12 +802,14 @@ export declare const midiLoadApi: {
     warn: (...args: any[]) => void;
     Workflow: typeof Workflow;
     workflowClass: typeof Workflow;
+    /** midi's workflow classes by name */
     Workflows: {
         Workflow: typeof Workflow;
         DamageOnlyWorkflow: typeof DamageOnlyWorkflow;
         TrapWorkflow: typeof TrapWorkflow;
         DummyWorkflow: typeof DummyWorkflow;
     };
+    /** midi's ChatMessage document class and its damage application element */
     ChatClasses: {
         ChatMessageMidi: import("./module/ChatClasses/ChatMessageMidi.js").ChatMessageMidiClass;
         DamageApplicationElementMidi: typeof DamageApplicationElementMidi;
@@ -785,13 +823,12 @@ export declare const midiLoadApi: {
         tokens: (message: ChatMessage.Implementation | null | undefined, set: import("./module/lib/cardState.js").RecordSet) => string[];
         rolls: (message: ChatMessage.Implementation | null | undefined, types: string | readonly string[]) => Roll[];
     };
+    /** midi's application classes: panels, dialogs and editors */
     apps: {
-        ActorOnUseMacrosConfig: typeof ActorOnUseMacrosConfig;
         ConditionEditor: typeof ConditionEditor;
         ConditionBuilder: typeof ConditionBuilder;
         ConfigPanel: typeof ConfigPanel;
         DependentsExplorer: typeof DependentsExplorer;
-        ItemOnUseMacrosConfig: typeof ItemOnUseMacrosConfig;
         MidiActivityChoiceDialog: typeof MidiActivityChoiceDialog;
         MidiRollChoiceDialog: typeof MidiRollChoiceDialog;
         ModuleReviewDialog: typeof ModuleReviewDialog;
@@ -805,6 +842,7 @@ export declare const midiLoadApi: {
         PlayerSettingsView: typeof PlayerSettingsView;
         UndoWorkflow: typeof UndoWorkflow;
     };
+    /** Set true to have `evalCondition` log each expression with its sandbox, and its result, to the console */
     logEvaluationData: boolean;
     /** midi's own functions for modules released with it (api/internals.ts): not a public contract */
     internals: {
@@ -834,6 +872,7 @@ export declare const midiLoadApi: {
         readonly convertOvertime: typeof import("./module/lib/entries/overtime.js").convertOvertime;
         readonly convertOnUse: typeof import("./module/lib/entries/onUseConvert.js").convertOnUse;
         readonly onUseConversion: typeof import("./module/lib/entries/onUseConvert.js").onUseConversion;
+        readonly onUseTable: typeof import("./module/lib/onUseTable.js").onUseTable;
         readonly convertRegionRules: typeof import("./module/lib/entries/areaEvents.js").convertRegionRules;
         readonly overtimeConversion: typeof import("./module/lib/entries/overtime.js").overtimeConversion;
         readonly conditionInWords: typeof import("./module/lib/entries/sentences.js").conditionInWords;
@@ -927,6 +966,7 @@ declare function midiSetupApi(humanoid: string[], InvisibleDisadvantageVisionMod
     checkRule: typeof checkRule;
     collectSettingData: typeof collectSettingData;
     computeTargetsFromTemplates: typeof computeTargetsFromTemplates;
+    /** midi's current settings (ConfigSettings) */
     configSettings: () => import("./module/settings.js").ConfigSettings;
     /** The 14.x release whose deprecation state midi-next matches (the compatibility line) */
     compatibilityLine: typeof compatibilityLine;
@@ -945,20 +985,24 @@ declare function midiSetupApi(humanoid: string[], InvisibleDisadvantageVisionMod
         };
         PendingSaves: typeof PendingSaves;
     };
-    debouncedUpdate: (document: ChatMessage.Implementation, updates: ChatMessage.UpdateData) => Promise<ChatMessage<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType | "midi-qol.damage" | "midi-qol.note"> | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.Any | undefined>;
+    debouncedUpdate: (document: ChatMessage.Implementation, updates: ChatMessage.UpdateData) => Promise<import("fvtt-types/src/foundry/common/abstract/document.mjs").default.Any | ChatMessage<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType | "midi-qol.damage" | "midi-qol.note"> | undefined>;
     enableWorkflow: boolean;
     exportSettingsToJSON: typeof exportSettingsToJSON;
     fetchParams: () => void;
     getCheckRollModeFor: typeof getCheckRollModeFor;
     getSaveRollModeFor: typeof getSaveRollModeFor;
+    /** Race and creature type names that count as humanoid; condition data has them as `humanoid` */
     humanoid: string[];
     importSettingsFromJSON: typeof importSettingsFromJSON;
+    /** Statuses and effect names that make a creature incapacitated for `checkIncapacitated` and the concentration check on incapacitation */
     incapacitatedConditions: string[];
+    /** The detection modes that are not imprecise: a use's attacker and targets sense each other only through these */
     InvisibleDisadvantageVisionModes: string[];
     midiFlags: {
         name: string;
         type?: string;
     }[];
+    /** The choices for an activity's triggered activity Targets and Roll As fields, as `{ value, label }` lists */
     midiPropertiesOptions: {
         triggeredActivityTargetOptions: {
             value: string;
@@ -976,23 +1020,55 @@ declare function midiSetupApi(humanoid: string[], InvisibleDisadvantageVisionMod
     safeGetGameSetting: typeof safeGetGameSetting;
     selectTargetsFromTemplates: typeof selectTargetsFromTemplates;
     shouldDisplaySaveDC: typeof shouldDisplaySaveDC;
+    /**
+     * Posts an item's card to chat, as dnd5e's display card does.
+     * @param item the item whose card is posted
+     */
     showItemInfo: (item: Item.Implementation) => Promise<ChatMessage<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType | "midi-qol.damage" | "midi-qol.note"> | undefined>;
+    /** midi's socketlib socket, wrapped: `executeAsGM` goes through midi's untimed GM call, the other calls straight to socketlib */
     socket: () => SaferSocket;
+    /** Statuses whose creatures can't be targeted, by range or by an area, while Walls block range is on */
     WallsBlockConditions: string[];
 };
 export type MidiSetupApi = ReturnType<typeof midiSetupApi>;
+/**
+ * Logs its arguments as a console warning.
+ * @param args what to log
+ */
 export declare function testfunc(...args: any[]): void;
+/**
+ * Moves a token, as the GM, so its centre lands at a point (snapped as the token snaps). Does nothing for a token that can't be found.
+ * @param tokenRef the token, its document or UUID
+ * @param newCenter the destination centre in canvas pixels, with an optional elevation and level
+ * @param options how it moves: animate, teleport, ignore walls or tokens, rotate, the movement action (default "forced")
+ */
 export declare function moveToken(tokenRef: TokenOrDocument | string, newCenter: {
     x: number;
     y: number;
     elevation?: number;
     level?: string;
 }, options?: MoveTokenOptions): Promise<any>;
+/**
+ * Pushes a token, as the GM, a distance further along the line from a point through its centre. Does nothing without a token, point or distance.
+ * @param targetRef the token, its document or UUID
+ * @param distance how far, in scene distance units
+ * @param point the point it is pushed away from, in canvas pixels
+ * @param options how it moves, as for `moveToken`
+ */
 export declare function moveTokenAwayFromPoint(targetRef: TokenOrDocument | string, distance: number, point: {
     x: number;
     y: number;
 }, options?: MoveTokenOptions): Promise<any>;
+/**
+ * Teleports a token, as the GM, to a point on its scene or another scene. Does nothing for a token that can't be found.
+ * @param tokenRef the token, its document or UUID
+ * @param destination the centre in canvas pixels, optional elevation, and the scene's UUID when it is another scene
+ */
 export declare function teleportToken(tokenRef: TokenOrDocument | string, destination: TeleportTokenDestination): Promise<any>;
+/**
+ * Creates effects on an actor, as the GM. Returns false, logging an error, without an actor UUID or effects.
+ * @param data `actorUuid`: the actor; `effects`: the effects' data; `options`: creation options (default `{ keepId: true }`)
+ */
 export declare function createEffects(data: {
     actorUuid: string;
     effects: ActiveEffect.CreateData[];
@@ -1000,10 +1076,18 @@ export declare function createEffects(data: {
         keepId: boolean;
     };
 }): Promise<any>;
+/**
+ * Deletes effects from an actor, as the GM, its items' transferred effects included. Returns false, logging an error, without an actor UUID or effects.
+ * @param data `actorUuid`: the actor; `effects`: effect ids, or status ids for status effects
+ */
 export declare function removeEffects(data: {
     actorUuid: string;
     effects: string[];
 }): Promise<any>;
+/**
+ * Updates effects, as the GM, on an actor, a token's actor or an item. Returns false, logging an error, without a UUID or updates.
+ * @param data `actorUuid`: the actor's, token's or item's UUID; `updates`: the effect updates, each with its `_id`
+ */
 export declare function updateEffects(data: {
     actorUuid: string;
     updates: ActiveEffect.UpdateData[];

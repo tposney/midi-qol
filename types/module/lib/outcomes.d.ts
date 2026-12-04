@@ -58,6 +58,9 @@ interface DamageEntryLike {
 }
 /** A target's damage from its damage entries (one per damage list: other damage may have its own). Pure. */
 export declare function damageOutcome(all: readonly DamageEntryLike[]): DamageOutcome | undefined;
-/** Each target's outcome, by TokenDocument uuid */
+/**
+ * Each target's outcome, by TokenDocument uuid
+ * @param workflow the use whose targets are reported
+ */
 export declare function outcomes(workflow: Workflow): Map<string, TargetOutcome>;
 export {};

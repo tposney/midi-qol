@@ -30,15 +30,27 @@ export interface ConfigPartDefinition {
     /** Its fields for the document, built each time the window draws; none: not shown */
     build(document: unknown): ConfigPart | undefined | Promise<ConfigPart | undefined>;
 }
-/** A part for the settings window; the returned function takes it off again */
+/**
+ * A part for the settings window; the returned function takes it off again
+ * @param id the part's id; registering it again replaces the part
+ * @param definition its place among the tabs, the documents it applies to and how its fields are built
+ */
 export declare function registerConfigPart(id: string, definition: ConfigPartDefinition): () => void;
 /** The parts that apply to a document, in order */
 export declare function configPartsFor(document: unknown): [string, ConfigPartDefinition][];
 /** Empties a part's named fields (turned off: saved empty, so its data goes) */
 export declare function clearFields(fieldset: HTMLElement): void;
-/** A compact row: one label, several labelled inputs side by side */
+/**
+ * A compact row: one label, several labelled inputs side by side
+ * @param label the row's label
+ * @param cells the inputs, each alone or as [its caption, the input]
+ */
 export declare function compactRow(label: string, ...cells: (HTMLElement | [string, HTMLElement])[]): HTMLElement;
-/** A status line under a part (what has happened to it), with an optional reset button */
+/**
+ * A status line under a part (what has happened to it), with an optional reset button
+ * @param text the line's text
+ * @param reset the reset button's label and what a click on it does
+ */
 export declare function statusLine(text: string, reset?: {
     label: string;
     onClick: () => unknown;
@@ -51,5 +63,7 @@ export declare const checkInput: (name: string, value: unknown) => HTMLInputElem
  * words...): a sheet registered for the document's type (the system's, a module's: whichever is its default or was
  * opened beside it), not another window about the document. A sheet class that wants none of midi's additions says
  * `static midiQolAdditions = false`.
+ * @param app the application asked about
+ * @param document the document it may be a sheet of
  */
 export declare function isOwnSheet(app: unknown, document: unknown): boolean;

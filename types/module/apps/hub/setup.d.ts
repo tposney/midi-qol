@@ -4,6 +4,7 @@ export declare const HUB_ID = "midi-qol.hub";
 /** The hub runs for this user (chosen as their combat HUD and shown) */
 export declare const hubRunning: () => boolean;
 export declare function setupHub(): void;
+/** midi's hub, the HUD a creature's turn is run from: its sections, showing it for a token, whether it runs, docked or popped out */
 export declare const hubApi: {
     sections: {
         register: typeof registerHubSection;

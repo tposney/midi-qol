@@ -88,6 +88,7 @@ export declare function applyUseOptions(ctx: UseOptionContext & {
 }): Promise<boolean>;
 /** The use stopped before its card: what its options cost is given back */
 export declare function refundUseOptions(workflow: Workflow | undefined): Promise<void>;
+/** Register a provider of use options: choices offered as a use starts that change only that use and pay their own cost. */
 export declare const useOptionsApi: {
     register: typeof registerUseOptions;
 };

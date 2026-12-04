@@ -5,7 +5,10 @@ export type HoldPoint = typeof HOLD_POINTS[number];
 export declare const holdStepId: (point: HoldPoint) => string;
 /** The world's hold points (every use) */
 export declare function worldHoldPoints(): HoldPoint[];
-/** Where a use holds: the call's points (false: none), else the world's and its actor's */
+/**
+ * Where a use holds: the call's points (false: none), else the world's and its actor's
+ * @param use the use: its `workflowOptions.gmHold` and its actor's `flags.midi-qol.gmHold` are read
+ */
 export declare function holdPointsFor(use: StepUse): HoldPoint[];
 /** The uses held now (their cards): newest first */
 export declare function heldUses(): {
@@ -16,9 +19,16 @@ export declare function heldUses(): {
 export declare function mergeTargetEdits(kept: readonly GmTargetEdit[], added: readonly GmTargetEdit[]): GmTargetEdit[];
 /** The GM's changes, applied to the use's outcome (write-through) and kept on its card */
 export declare function applyGmEdits(workflow: Workflow, edits: GmEdits): Promise<void>;
-/** Release a held use (with the GM's changes): run where the use runs (its card's author), else here from its card */
+/**
+ * Release a held use (with the GM's changes): run where the use runs (its card's author), else here from its card
+ * @param card the held use's card uuid
+ * @param edits the GM's changes to the outcome, applied before it goes on: the critical, and per target hit, saved and damage
+ */
 export declare function releaseHold(card: string, edits?: GmEdits): Promise<string | undefined>;
-/** Drop a held use: it is cancelled where it runs */
+/**
+ * Drop a held use: it is cancelled where it runs
+ * @param card the held use's card uuid
+ */
 export declare function dropHold(card: string): Promise<string | undefined>;
 export declare function registerHolds(): void;
 export declare const holdsApi: {

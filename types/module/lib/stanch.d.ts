@@ -14,7 +14,11 @@ interface Stanchable {
 }
 /** An actor's active effects that can be stanched. */
 export declare function stanchableEffects(actor: Actor.Implementation | null | undefined): Stanchable[];
-/** The lowest DC among the effects of `actor` that a check of `skill` can stanch, or undefined. */
+/**
+ * The lowest DC among the effects of `actor` that a check of `skill` can stanch, or undefined.
+ * @param actor the affected creature
+ * @param skill the skill's id; Medicine (`med`) when not given
+ */
 export declare function stanchDC(actor: Actor.Implementation | null | undefined, skill?: string): number | undefined;
 /**
  * A check of `skill` totalling `total` by `roller` (a token) for the effects of `target` (a token): the target itself,

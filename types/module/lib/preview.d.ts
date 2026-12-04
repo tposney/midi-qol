@@ -54,6 +54,11 @@ export interface UsePreview {
 type PreviewOptions = {
     token?: Token.Implementation | TokenDocument.Implementation;
 };
-/** What a use of `activity` against `targets` would do, without making it (MidiQOL.preview) */
+/**
+ * What a use of `activity` against `targets` would do, without making it (MidiQOL.preview)
+ * @param activity the activity that would be used
+ * @param targets the tokens or token documents it would target; the first is the one the issues are checked against
+ * @param options `token`: the attacker's token, else the activity's actor's
+ */
 export declare function preview(activity: Activity, targets?: Iterable<Token.Implementation | TokenDocument.Implementation>, options?: PreviewOptions): Promise<UsePreview>;
 export {};

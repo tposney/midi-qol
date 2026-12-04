@@ -30,9 +30,21 @@ export declare function activityConsumptionHook(activity: Activity, usageConfig:
  * prepareFinalData has already evaluated the formula.
  */
 export declare function activityHasScaledTargetCount(activity: Activity): boolean;
+/**
+ * Whether a use of the activity asks the player to confirm its targets: the use's `targetConfirmation`, the activity's
+ * own setting, else the Target Confirmation settings checked against the use's targets.
+ * @param activity the activity being used
+ * @param options the use's midiOptions: its `workflowOptions` and `targetsToUse` (else the user's targets are read)
+ */
 export declare function requiresTargetConfirmation(activity: Activity, options: MidiOptions): boolean;
 export declare function preTemplateTargets(activity: Activity, options: MidiOptions): Promise<boolean>;
 export declare function postTemplateConfirmTargets(activity: Activity, options: MidiOptions, workflow: Workflow): Promise<boolean>;
+/**
+ * Shows the Target Confirmation dialog for the activity, with the token targeting tool active and the actor's sheet
+ * minimised, and waits for it to close. Returns true when the targets are confirmed.
+ * @param activity the activity being used
+ * @param options the dialog's options, with the use's `workflowOptions`
+ */
 export declare function resolveTargetConfirmation(activity: Activity, options?: TargetConfirmationOptions): Promise<boolean>;
 /** Post the item's card, as dnd5e's own "display card" does. */
 export declare function showItemInfo(this: Item.Implementation): Promise<ChatMessage.Implementation | undefined>;
@@ -131,6 +143,14 @@ export declare function createActivityTemplateRegions(activity: any, placements:
     direction?: number;
     token?: TokenDocument.Implementation;
 }[], extraFlags?: Record<string, unknown>): Promise<RegionDocument.Stored[]>;
+/**
+ * The tokens inside the templates, as `computeTargetsFromTemplates`, made the user's targets.
+ * @param templates the templates: placeables, documents, Regions or UUIDs
+ * @param selfTokenRef the using creature's token, for dispositions and `ignoreSelf`
+ * @param ignoreSelf leave out the self token
+ * @param AoETargetType which dispositions count, relative to the self token ("any", "ally", "enemy", "notAlly"...)
+ * @param autoTarget the Auto target action; default midi's setting
+ */
 export declare function selectTargetsFromTemplates(templates: (foundry.canvas.placeables.MeasuredTemplate.Implementation | MeasuredTemplateDocument | RegionDocument.Implementation | string)[], selfTokenRef?: TokenOrDocument | string | null | undefined, ignoreSelf?: boolean, AoETargetType?: string, autoTarget?: string): Token.Implementation[];
 /**
  * The tokens an activity's templates target, by the activity's own settings: auto-target action,
@@ -152,6 +172,14 @@ export declare function regionShapeOrigin(regionDoc: RegionDocument.Implementati
     x: number;
     y: number;
 } | undefined;
+/**
+ * The valid target tokens inside any of the templates, without changing the user's targets.
+ * @param templates the templates: placeables, documents, Regions or UUIDs
+ * @param selfTokenRef the using creature's token, for dispositions and `ignoreSelf`
+ * @param ignoreSelf leave out the self token
+ * @param AoETargetType which dispositions count, relative to the self token ("any", "ally", "enemy", "notAlly"...)
+ * @param autoTarget the Auto target action (walls block, ignore defeated or incapacitated); default midi's setting
+ */
 export declare function computeTargetsFromTemplates(templates: (foundry.canvas.placeables.MeasuredTemplate.Implementation | MeasuredTemplateDocument | RegionDocument.Implementation | string)[], selfTokenRef?: TokenOrDocument | string | null | undefined, ignoreSelf?: boolean, AoETargetType?: string, autoTarget?: string): Token.Implementation[];
 /** The selected tokens in the scene, else the user's character's tokens. */
 export declare function getSceneTargets(): Token.Implementation[];

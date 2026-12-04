@@ -9,6 +9,9 @@ export declare function standCost(token: TokenDocument.Implementation, action?: 
 export declare function standsUp(token: TokenDocument.Implementation, waypoints: readonly {
     action?: string;
 }[]): boolean;
-/** A prone creature stands where it is (half its speed in combat; free out of combat) */
+/**
+ * A prone creature stands where it is (half its speed in combat; free out of combat)
+ * @param ref the prone creature's token
+ */
 export declare function standUp(ref: TokenDocument.Implementation): Promise<boolean>;
 export declare function setupProneStanding(): void;

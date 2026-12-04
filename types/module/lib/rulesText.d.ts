@@ -4,7 +4,11 @@ export declare function registerRulesTextSettings(): void;
 export declare function rulesTextCompendiumChoices(): Record<string, string>;
 /** A midi sample item whose description says it has no rules text. */
 export declare function lacksRulesText(item: Item.Implementation | undefined | null): boolean;
-/** Fill one item's rules text; returns the match found, or undefined (nothing changed). */
+/**
+ * Fill one item's rules text; returns the match found, or undefined (nothing changed).
+ * @param item an item whose description says it has no rules text; any other is left alone
+ * @param options `notify`: tell the user what was filled, or that nothing was found
+ */
 export declare function fillRulesText(item: Item.Implementation, { notify }?: {
     notify?: boolean | undefined;
 }): Promise<Match | undefined>;

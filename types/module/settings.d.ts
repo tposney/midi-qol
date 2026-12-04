@@ -48,6 +48,7 @@ export declare class ConfigSettings {
     midiUnconsciousCondition: string;
     /** Retired in 14.20.0: onUse macros and the points they run at are always on. Kept, true, for modules that read it */
     allowUseMacro: boolean;
+    /** Retired: the actor on-use macro window is gone (on-use lines are rules) */
     allowActorUseMacro: boolean;
     attackPerTarget: boolean;
     autoApplyDamage: string;
@@ -236,7 +237,10 @@ export declare class ConfigSettings {
 }
 export declare let configSettings: ConfigSettings;
 export declare function checkMechanic(mechanic: keyof (typeof configSettings.optionalRules)): string | number | boolean;
-/** A rule's value (each rule is on by its own setting: there is no switch over them all) */
+/**
+ * A rule's value (each rule is on by its own setting: there is no switch over them all)
+ * @param rule the rule's key in `configSettings.optionalRules`
+ */
 export declare function checkRule(rule: keyof (typeof configSettings.optionalRules)): string | number | boolean;
 /**
  * The value that means "off" for each rule the retired Optional rules switch gated: what a world that had the switch off
@@ -261,6 +265,10 @@ export declare const GATED_RULES_OFF: {
 export declare function resetConfigSettingsToDefaults(): Promise<void>;
 export declare const checkedModuleList: (string | RegExp)[];
 export declare const CheckedAuthorsList: string[];
+/**
+ * midi's current settings as one object, as the settings export writes them: `configSettings`, the sound settings,
+ * the other world settings, and `flags.exportSource` (system, Foundry, dnd5e and midi versions).
+ */
 export declare function collectSettingData(): {
     configSettings: {
         addDead: string;
@@ -276,6 +284,7 @@ export declare function collectSettingData(): {
         midiUnconsciousCondition: string;
         /** Retired in 14.20.0: onUse macros and the points they run at are always on. Kept, true, for modules that read it */
         allowUseMacro: boolean;
+        /** Retired: the actor on-use macro window is gone (on-use lines are rules) */
         allowActorUseMacro: boolean;
         attackPerTarget: boolean;
         autoApplyDamage: string;
@@ -494,9 +503,16 @@ export declare function collectSettingData(): {
     flags: {};
 };
 export declare function collectModuleData(): Record<string, any>;
+/** Save midi's settings (`collectSettingData`) and the modules' versions to `fvtt-midi-qol-settings.json`. */
 export declare function exportSettingsToJSON(): void;
+/**
+ * Set midi's world settings from a settings export (or a TroubleShooter export), migrating older formats. Lists saved
+ * modules that are inactive or older here, and asks for a reload when a setting needs one.
+ * @param json the export, as an object or its JSON text
+ */
 export declare function importSettingsFromJSON(json: any): Promise<void>;
 export declare let fetchSoundSettings: () => void;
+/** Re-read midi's settings from the game settings into `configSettings` and the other setting values, filling defaults and migrating old values. */
 export declare let fetchParams: () => void;
 export declare const criticalDamageChoices: Record<string, string>;
 export declare const coloredBordersOptions: Record<string, string>;
@@ -653,12 +669,24 @@ export declare function migrateClientToUserSettings(): Promise<void>;
 /** Show animations off and Reduced motion, mirrored on the user (the client running a use leaves them out of the
  * broadcast animations they shouldn't get) */
 export declare function syncVisualsFlag(): void;
+/**
+ * A setting's value, or undefined when it isn't registered (a module that isn't active) instead of core's error.
+ * @param moduleName the setting's namespace
+ * @param settingName the setting's key
+ */
 export declare function safeGetGameSetting(moduleName: string, settingName: string): any | undefined;
 /** Sets a setting only if registered; loose key names, as fvtt-types lags v14 ("messageMode"). */
 export declare function safeSetGameSetting(moduleName: string, settingName: string, value: unknown): Promise<unknown> | undefined;
-/** Whether save DCs are shown, by dnd5e's challengeVisibility ("player": only for a player-owned actor, or none given). */
+/**
+ * Whether save DCs are shown, by dnd5e's challengeVisibility ("player": only for a player-owned actor, or none given).
+ * @param actor the actor whose DC it is
+ */
 export declare function shouldDisplaySaveDC(actor?: Actor): boolean;
-/** Turn workflow token sets' document mode on or off (a world setting: every client, after a reload) */
+/**
+ * Turn workflow token sets' document mode on or off (a world setting: every client, after a reload)
+ * @param enabled the mode wanted
+ * @param options `reload`: ask to reload the world afterwards (default true)
+ */
 export declare function setTokenDocumentSets(enabled: boolean, { reload }?: {
     reload?: boolean;
 }): Promise<void>;

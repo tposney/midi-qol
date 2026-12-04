@@ -44,6 +44,7 @@ export declare const catForcedMovement: ForcedMovementProvider;
 export declare function defineForcedMovementService(): void;
 type TokenRef = Parameters<typeof getTokenDocument>[0];
 declare function run(request: ForcedMoveRequest): Promise<ForcedMoveResult>;
+/** Move a creature without using its movement (push, pull, slide), through the forced movement provider (midi's, or CAT's). */
 export declare const forcedMovement: {
     push(target: TokenRef, options: {
         from: TokenRef | Point;

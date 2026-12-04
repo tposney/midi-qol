@@ -85,13 +85,23 @@ export interface TurnModel {
     checklist: ChecklistItem[];
     computedAt: number;
 }
-/** The turn model for a creature, built now */
+/**
+ * The turn model for a creature, built now
+ * @param ref the creature: its actor, its token or a uuid
+ */
 export declare function buildTurnModel(ref: TokenRef): Promise<TurnModel | undefined>;
-/** The creature's turn model: the cached one, else built */
+/**
+ * The creature's turn model: the cached one, else built
+ * @param ref the creature: its actor, its token or a uuid
+ */
 export declare function getTurnModel(ref: TokenRef): Promise<TurnModel | undefined>;
-/** The last model built for the creature, without building one (it may be stale: listen to turnModelChanged) */
+/**
+ * The last model built for the creature, without building one (it may be stale: listen to turnModelChanged)
+ * @param ref the creature: its actor, its token or a uuid
+ */
 export declare function peekTurnModel(ref: TokenRef): TurnModel | undefined;
 export declare function setupTurnModel(): void;
+/** A creature's turn model, what a HUD shows for it (what it can do and what that costs): cached, built when needed, or built now. */
 export declare const turnModelApi: {
     get: typeof getTurnModel;
     peek: typeof peekTurnModel;

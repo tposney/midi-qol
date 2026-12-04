@@ -11,11 +11,17 @@ export interface RegistryChangeEvent {
  */
 export declare class MidiDependentsRegistry {
     #private;
-    /** The dependents of a document (or UUID) that still exist. */
+    /**
+     * The dependents of a document (or UUID) that still exist.
+     * @param document the parent document, or its UUID
+     */
     static get(document: foundry.abstract.Document.Any | string): foundry.abstract.Document.Any[];
     static track(parentUuid: string, dependent: foundry.abstract.Document.Any): void;
     static untrack(parentUuid: string, dependent: foundry.abstract.Document.Any): void;
-    /** Delete all dependents of a deleted parent. */
+    /**
+     * Delete all dependents of a deleted parent.
+     * @param parentUuid UUID of the deleted parent
+     */
     static deleteDependents(parentUuid: string): Promise<void>;
     static clear(): void;
     static getAll(): Array<{

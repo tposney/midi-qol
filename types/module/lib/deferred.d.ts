@@ -29,18 +29,29 @@ export interface DeferredUse {
     /** The concentration it holds (an effect uuid) */
     concentration?: string;
 }
-/** The uses readied now. */
+/**
+ * The uses readied now.
+ * @param filter `actor`: only that actor's readied uses
+ */
 export declare function deferredUses(filter?: {
     actor?: Actor.Implementation;
 }): DeferredUse[];
-/** Ready an activity: its use pays its cost and waits. Resolves to its id (card uuid) once readied, undefined if it never was */
+/**
+ * Ready an activity: its use pays its cost and waits. Resolves to its id (card uuid) once readied, undefined if it never was
+ * @param activity the activity to ready
+ * @param options the DeferredOptions kept with the use (`lapse` defaults to turnStart); `midiOptions`, `usage`, `dialog`, `message`: passed to completeActivityUse
+ */
 export declare function readyActivity(activity: Activity, options?: DeferredOptions & {
     midiOptions?: Record<string, unknown>;
     usage?: Record<string, unknown>;
     dialog?: Record<string, unknown>;
     message?: Record<string, unknown>;
 }): Promise<string | undefined>;
-/** Release a readied use with its targets (token document uuids): run where the use runs */
+/**
+ * Release a readied use with its targets (token document uuids): run where the use runs
+ * @param id the readied use's id (its card's uuid)
+ * @param options `targets`: token document uuids replacing the use's targets; `reaction`: false releases without needing or spending the reaction
+ */
 export declare function releaseDeferred(id: string, options?: {
     targets?: string[];
     reaction?: boolean;

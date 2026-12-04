@@ -10,16 +10,29 @@ export interface DamageCalculationPlacement {
     before?: string;
     after?: string;
 }
-/** The steps of each phase, in order, for a save / DR order: midi's, with placed steps put in, in registration order. */
+/**
+ * The steps of each phase, in order, for a save / DR order: midi's, with placed steps put in, in registration order.
+ * @param phase the phase whose steps are wanted: "pre" or "calculate"
+ * @param order the "save / DR order" setting's value
+ */
 export declare function damageCalculationOrder(phase: DamageCalculationPhase, order: SaveDROrder): string[];
 /**
  * Register (or replace, by id) a damage calculation step. midi's ids are already in the order; another id runs only
  * with a placement. Replacing a step keeps its place unless a new placement is given.
+ * @param id the step's id
+ * @param run the step; returning false cancels the damage application
+ * @param placement the step it runs before or after, else the phase it is put at the end of
  */
 export declare function registerDamageCalculationStep<P>(id: string, run: DamageCalculationRun<P>, placement?: DamageCalculationPlacement): void;
-/** A registered step's run (to wrap or restore it). */
+/**
+ * A registered step's run (to wrap or restore it).
+ * @param id the step's id
+ */
 export declare function getDamageCalculationStep<P>(id: string): DamageCalculationRun<P> | undefined;
-/** Turn a step off: it is skipped (a placed step leaves the order). */
+/**
+ * Turn a step off: it is skipped (a placed step leaves the order).
+ * @param id the step's id
+ */
 export declare function removeDamageCalculationStep(id: string): boolean;
 /** Runs a phase's steps in order; false when one cancels. Unregistered steps are skipped. */
 export declare function runDamageCalculation<P>(phase: DamageCalculationPhase, order: SaveDROrder, params: P): boolean;

@@ -28,11 +28,19 @@ export type IssueContributor = (query: IssueQuery) => UseIssue | UseIssue[] | un
 export declare function registerIssueContributor(id: string, contributor: IssueContributor, options?: {
     priority?: number;
 }): () => void;
-/** The actor's economy policy for a budget kind: from Enforce actions / reactions / bonus actions */
+/**
+ * The actor's economy policy for a budget kind: from Enforce actions / reactions / bonus actions
+ * @param actor the actor; a setting may name its type
+ * @param kind the budget kind
+ */
 export declare function economyPolicy(actor: Actor.Implementation, kind: BudgetKindId): EconomyPolicy;
 /** What an issue does for this actor */
 export declare function issuePolicy(issue: UseIssue, actor: Actor.Implementation): EconomyPolicy;
-/** Why `activity` can't be used now (MidiQOL.economy.issues); `only`: those issue ids */
+/**
+ * Why `activity` can't be used now (MidiQOL.economy.issues); `only`: those issue ids
+ * @param activity the activity to be used
+ * @param options `workflow`: the use's workflow; `target`: the token it would be used on; `only`: the issue ids wanted
+ */
 export declare function issues(activity: Activity, options?: {
     workflow?: Workflow;
     target?: TokenDocument.Implementation;

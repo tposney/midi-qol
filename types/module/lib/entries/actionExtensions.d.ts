@@ -24,7 +24,11 @@ export interface ActionExtension {
 }
 /** What is wrong with an extension as data; nothing when it can be used */
 export declare function extensionProblem(extension: unknown): string | undefined;
-/** Add fields to an action (MidiQOL.entries.extendAction); what it returns takes them away again */
+/**
+ * Add fields to an action (MidiQOL.entries.extendAction); what it returns takes them away again
+ * @param extension the action it adds to, its id, fields and sentence; an invalid one throws
+ * @param source who adds it, for layering and removal by source; the extension's id when not given
+ */
 export declare function extendAction(extension: ActionExtension, source?: string): () => void;
 export declare function removeExtensions(source: string): void;
 /** The groups an action's extensions add to its fields, by extension id */

@@ -73,7 +73,10 @@ export declare function matchesRole(document: {
 export declare function itemOfEffect(effect: ActiveEffect.Implementation): ItemLike | undefined;
 /** A midi flag of an effect: its own, else what its item's rule says of its role (an overlay's effect of that name) */
 export declare function effectFlag(effect: ActiveEffect.Implementation, key: string): unknown;
-/** For MidiQOL.rules.for(item): the rule automating it and its source, or what automates it instead */
+/**
+ * For MidiQOL.rules.for(item): the rule automating it and its source, or what automates it instead
+ * @param item the item asked about
+ */
 export declare function describeRuleFor(item: ItemLike): {
     source: string;
     identifier: string;
@@ -104,7 +107,10 @@ export interface OverlayChange {
 }
 /** An overlay item as a rule: its entries, its activities' (by type and name), its effects' (by name) */
 export declare function ruleFromOverlay(item: ItemLike): Rule | undefined;
-/** For the TroubleShooter: what automates each of the actor's items (a rule's source, or another automation) */
+/**
+ * For the TroubleShooter: what automates each of the actor's items (a rule's source, or another automation)
+ * @param actor the actor whose items are reported
+ */
 export declare function rulesReport(actor: Actor.Implementation): {
     item: string;
     identifier?: string;

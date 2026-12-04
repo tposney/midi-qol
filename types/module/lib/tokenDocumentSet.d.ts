@@ -2,6 +2,7 @@ import Token = foundry.canvas.placeables.Token;
 type TokenMember = Token.Implementation | TokenDocument.Implementation | string;
 /** What reading a token set gives: TokenDocuments, or canvas tokens with document mode off */
 export type TokenSetMember = Token.Implementation | TokenDocument.Implementation;
+/** Whether token sets iterate TokenDocuments (the world setting tokenDocumentSets, read at init) rather than canvas tokens */
 export declare function tokenSetDocumentMode(): boolean;
 /** Read once at init: a change takes effect on reload. TokenDocument#document is patched in either mode */
 export declare function setupTokenSetMode(enabled: boolean): void;
@@ -20,6 +21,7 @@ export declare function rememberSyntheticToken(token: Token.Implementation): voi
 /**
  * A member's Token now: its canvas token, else midi's own for a token never created; none on another scene or level, or deleted.
  * A document with no id is midi's own: Foundry's lazy `object` would create another Token for it.
+ * @param document the member's TokenDocument; none gives none
  */
 export declare function tokenOf(document: TokenDocument.Implementation | null | undefined): Token.Implementation | undefined;
 /**
@@ -42,7 +44,10 @@ export declare class TokenDocumentSet extends Set<TokenSetMember> {
     get tokens(): Token.Implementation[];
     /** Every member's uuid (a token never created has none) */
     get uuids(): string[];
-    /** A member's Token now, if any (tokens) */
+    /**
+     * A member's Token now, if any (tokens)
+     * @param member a Token, TokenDocument or uuid; one not in the set gives undefined
+     */
     placeableOf(member: TokenMember): Token.Implementation | undefined;
     add(member: TokenMember): this;
     delete(member: TokenMember): boolean;

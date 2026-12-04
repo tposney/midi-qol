@@ -13,9 +13,15 @@ export interface BudgetKindDefinition {
     /** Tracked for this actor (default: always) */
     tracked?: (actor: Actor.Implementation) => boolean;
 }
-/** Adds a budget kind (MidiQOL.economy.registerKind); returns its removal */
+/**
+ * Adds a budget kind (MidiQOL.economy.registerKind); returns its removal
+ * @param definition the kind's id, label, image, default budget and which actors it is tracked for
+ */
 export declare function registerBudgetKind(definition: BudgetKindDefinition): () => void;
-/** Every budget kind: midi's three, then the registered ones; given an actor, whether each is tracked for it */
+/**
+ * Every budget kind: midi's three, then the registered ones; given an actor, whether each is tracked for it
+ * @param ref an actor, or a token for its actor
+ */
 export declare function budgetKinds(ref?: ActorRef): {
     id: BudgetKindId;
     label: string;
@@ -42,21 +48,39 @@ export declare function actionFlag(actor: Actor.Implementation, name: string): u
 export declare function isTracked(ref: ActorRef, kindId: BudgetKindId): boolean;
 /** The kind whose window `effect` is, if it is one */
 export declare function windowKind(effect: ActiveEffect.Implementation): BudgetKindId | undefined;
-/** A kind's budget for an actor (or a token's actor) */
+/**
+ * A kind's budget for an actor (or a token's actor)
+ * @param ref the actor, or a token for its actor
+ * @param kindId the budget kind's id
+ */
 export declare function budget(ref: ActorRef, kindId: BudgetKindId): BudgetState;
-/** The ledger for an actor or token: each budget kind's state (MidiQOL.economy.ledger) */
+/**
+ * The ledger for an actor or token: each budget kind's state (MidiQOL.economy.ledger)
+ * @param ref the actor, or a token for its actor
+ */
 export declare function ledger(ref: ActorRef): Record<CoreBudgetKindId, BudgetState> & Record<string, BudgetState>;
 /**
  * Spends a kind (MidiQOL.economy.spend): opens the window or raises its count; `count` 0 only sets `counters`.
  * The reaction and bonus action pre hooks may cancel (they get the window as it will be).
+ * @param ref the actor, or a token for its actor
+ * @param kindId the budget kind's id
+ * @param options `count`: how many are spent (default 1); `counters`: the window's counters to set
  */
 export declare function spend(ref: ActorRef, kindId: BudgetKindId, options?: {
     count?: number;
     counters?: WindowCounters;
 }): Promise<void>;
-/** Give one back (MidiQOL.economy.refund; a use undone): the count lowered, the window closed at none */
+/**
+ * Give one back (MidiQOL.economy.refund; a use undone): the count lowered, the window closed at none
+ * @param ref the actor, or a token for its actor
+ * @param kindId the budget kind's id
+ */
 export declare function refund(ref: ActorRef, kindId: BudgetKindId): Promise<void>;
-/** Close the kind's window (MidiQOL.economy.reset): a rest, or setReactionUsed(actor, false) */
+/**
+ * Close the kind's window (MidiQOL.economy.reset): a rest, or setReactionUsed(actor, false)
+ * @param ref the actor, or a token for its actor
+ * @param kindId the budget kind's id
+ */
 export declare function reset(ref: ActorRef, kindId: BudgetKindId): Promise<void>;
 /**
  * Fires `midi-qol.economyChanged` ({ actor, kind, effect, change }) on every client whatever wrote the window; a write
