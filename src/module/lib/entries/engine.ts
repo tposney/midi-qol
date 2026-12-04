@@ -1074,10 +1074,10 @@ function storedTallies(actor: Actor.Implementation | undefined): TallyRecord[] {
   return Array.isArray(stored) ? stored : [];
 }
 
-/** `{ tally: name, add: formula, per?: "turn" | "round" }`: added to the bearer's running total for this turn (or round) */
+/** `{ type: "tally", name, add: formula, per?: "turn" | "round" }`: added to the bearer's running total for this turn (or round) */
 async function tallyAction(run: ActionRun): Promise<ActionResult> {
   const actor = run.found.actor ?? run.context.actor;
-  const key = typeof run.action.tally === "string" ? run.action.tally.trim() : "";
+  const key = typeof run.action.name === "string" ? run.action.name.trim() : "";
   if (!actor || !key) return { success: false };
   let amount = 0;
   const add = run.action.add ?? 1;
