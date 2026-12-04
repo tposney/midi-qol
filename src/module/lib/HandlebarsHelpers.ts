@@ -71,7 +71,8 @@ function midiSelectOptions(choices: any, options: any): Handlebars.SafeString {
 		if (opt.value === undefined || opt.label === undefined) continue;
 		const sel = selected.includes(String(opt.value)) ? " selected" : "";
 		const hintStr = opt.hint ? ` title="${escapeHTML(opt.hint)}"` : "";
-		parts.push(`<option value="${escapeHTML(String(opt.value))}"${sel}${hintStr}>${escapeHTML(opt.label)}</option>`);
+		const disabled = opt.disabled ? " disabled" : "";
+		parts.push(`<option value="${escapeHTML(String(opt.value))}"${sel}${disabled}${hintStr}>${escapeHTML(opt.label)}</option>`);
 	}
 
 	return new Handlebars.SafeString(parts.join("\n"));
@@ -81,6 +82,7 @@ interface SelectOptionEntry {
 	value: string;
 	label: string;
 	hint?: string;
+	disabled?: boolean;
 }
 
 interface ExtractAttrs {
@@ -102,6 +104,7 @@ function extractOption(obj: Record<string, any>, fallbackValue: any, attrs: Extr
 	const hint = attrs.hintAttr ? obj[attrs.hintAttr] : obj.hint;
 	const entry: SelectOptionEntry = { value, label };
 	if (hint !== undefined && hint !== null) entry.hint = String(hint);
+	if (obj.disabled) entry.disabled = true;
 	return entry;
 }
 

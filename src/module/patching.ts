@@ -1,5 +1,8 @@
 import { clickToAttackTakes } from "./services/clickToAttack/service.js";
 import { removedByOverlay } from "./lib/entries/overlays.js";
+import { entries, reportServiceProblem } from "./api/services.js";
+import { MIDI_ROLL_ADAPTERS } from "./services/rollRequests/ids.js";
+import type { RollAdapter } from "./services/rollRequests/types.js";
 import { trace } from "./api/trace.js";
 import { prepareChallengeArmor } from "../rules/challengeModeArmor.js";
 import { saveCriticalsCount } from "./services/outcomeRules/service.js";
@@ -729,28 +732,34 @@ export async function bonusCheck(actor: Actor.Implementation, result: Roll, cate
 
 /**
  * Extracts pre-computed advantage/disadvantage from roll config.
- * Different modules store advantage in different locations:
+ * Different callers store advantage in different locations:
  *
- * | Source                  | Module              | Location                              |
+ * | Source                  | From                | Location                              |
  * |-------------------------|---------------------|---------------------------------------|
  * | direct                  | Flash Rolls, GMAction| config.advantage/disadvantage        |
  * | event                   | Monks TokenBar      | config.event.advantage/disadvantage   |
  * | rolls                   | Epic Rolls          | config.rolls[0].options.adv/disadv    |
  * | midiOptions             | midi-qol internal   | config.midiOptions.advantage/disadv   |
  *
- * "External" modules are those that don't provide midiOptions.workflowId:
- * - Monks TokenBar, Epic Rolls, Flash Rolls → external (override their fastForward)
- * - GMAction, character sheet rolls → internal (use midi-qol's normal flow)
+ * An available rollRequests adapter that `recognises` the config makes it an external module's roll (its advantage
+ * kept, its fast forward its module's); GMAction and character sheet rolls use midi's normal flow.
  */
-type AdvantageSourceType = 'monks-tokenbar' | 'epic-rolls-5e' | 'flash-rolls-5e' | 'midi-qol' | 'none';
-
 interface AdvantageSourceInfo {
   advantage: boolean | undefined;
   disadvantage: boolean | undefined;
   hasPreComputed: boolean;      // true if any source provided advantage/disadvantage
-  isExternalModule: boolean;    // true if from external module (no workflowId)
-  sourceType: AdvantageSourceType;  // module name that provided the advantage/disadvantage
+  isExternalModule: boolean;    // true if an adapter recognises it as its module's roll
+  /** The adapter that recognised it */
+  adapter?: RollAdapter;
   hasEvent: boolean;            // true if config.event exists (for shift key checking)
+}
+
+/** The available rollRequests adapter whose module made the roll, with its id */
+function recognisedBy(config: RollProcessConfig): { id: string, provider: RollAdapter } | undefined {
+  return entries<RollAdapter>("rollRequests").find(({ id, provider }) => {
+    try { return !!provider.recognises?.(config); }
+    catch (err) { reportServiceProblem("rollRequests", id, "recognises failed", err); return false; }
+  });
 }
 
 function getAdvantageSourceInfo(config: RollProcessConfig): AdvantageSourceInfo {
@@ -760,10 +769,9 @@ function getAdvantageSourceInfo(config: RollProcessConfig): AdvantageSourceInfo 
   const hasDirect = directAdvantage !== undefined || directDisadvantage !== undefined;
 
   // Source 2: Event object (Monks TokenBar sets event.advantage/event.disadvantage)
-  // @ts-expect-error event may have advantage/disadvantage properties
-  const eventAdvantage = config.event?.advantage;
-  // @ts-expect-error event may have advantage/disadvantage properties
-  const eventDisadvantage = config.event?.disadvantage;
+  const event = config.event as unknown as { advantage?: boolean, disadvantage?: boolean } | undefined;
+  const eventAdvantage = event?.advantage;
+  const eventDisadvantage = event?.disadvantage;
   const hasEventAdvantage = eventAdvantage !== undefined || eventDisadvantage !== undefined;
 
   // Source 3: rolls[0].options (Epic Rolls)
@@ -780,56 +788,22 @@ function getAdvantageSourceInfo(config: RollProcessConfig): AdvantageSourceInfo 
   const advantage = directAdvantage ?? eventAdvantage ?? rollsAdvantage ?? midiAdvantage;
   const disadvantage = directDisadvantage ?? eventDisadvantage ?? rollsDisadvantage ?? midiDisadvantage;
 
-  // External: pre-computed advantage, no workflowId, and the matching module active
-  const hasWorkflowId = !!config.midiOptions?.workflowId;
-  const hasExternalSource =
-    (hasEventAdvantage && !!installedModules.get("monks-tokenbar"))
-    || (hasRolls && !hasWorkflowId && !!installedModules.get("epic-rolls-5e"))
-    // @ts-expect-error Flash Rolls sets config._isFlashRoll on its request rolls
-    || (config._isFlashRoll && !!installedModules.get("flash-rolls-5e"));
-
-  // A module only when it is active
-  let sourceType: AdvantageSourceType = 'none';
-  if (hasEventAdvantage && installedModules.get("monks-tokenbar")) {
-    sourceType = 'monks-tokenbar';
-  } else if (hasRolls && !hasWorkflowId && installedModules.get("epic-rolls-5e")) {
-    sourceType = 'epic-rolls-5e';
-  // @ts-expect-error Flash Rolls sets config._isFlashRoll on its request rolls
-  } else if (config._isFlashRoll && installedModules.get("flash-rolls-5e")) {
-    sourceType = 'flash-rolls-5e';
-  } else if (hasDirect || hasMidiOptions) {
-    sourceType = 'midi-qol';
-  }
-
-  // For the held keys: Monk's TokenBar passes the event, Epic Rolls nulls it when fast-forwarding, Flash Rolls passes none
-  const hasEvent = !!config.event;
+  const recognised = recognisedBy(config);
 
   return {
     advantage,
     disadvantage,
     // dnd5e 6 fills rolls[0].options itself when it builds rolls before a save (concentration), so only Epic Rolls' counts.
-    hasPreComputed: hasDirect || hasEventAdvantage || (hasRolls && sourceType === "epic-rolls-5e") || hasMidiOptions,
-    isExternalModule: hasExternalSource,
-    sourceType,
-    hasEvent
+    hasPreComputed: hasDirect || hasEventAdvantage || (hasRolls && recognised?.id === MIDI_ROLL_ADAPTERS.epic) || hasMidiOptions,
+    isExternalModule: !!recognised,
+    ...(recognised ? { adapter: recognised.provider } : {}),
+    // For the held keys: Monk's TokenBar passes the event, Epic Rolls nulls it when fast-forwarding, Flash Rolls passes none
+    hasEvent: !!config.event
   };
 }
 
 function getExternalModuleFastForward(sourceInfo: AdvantageSourceInfo, rollType: FastForwardRollType): boolean {
-  switch (sourceInfo.sourceType) {
-    case 'monks-tokenbar':
-      if (installedModules.get("monks-tokenbar")) {
-        return safeGetGameSetting("monks-tokenbar", "bypass-roll-dialog") as boolean ?? false;
-      }
-      break;
-    case 'flash-rolls-5e':
-    case 'midi-qol':
-    case 'epic-rolls-5e':
-    case 'none':
-    default:
-      return isAutoFastForward(rollType);
-  }
-  return isAutoFastForward(rollType);
+  return sourceInfo.adapter?.fastForward?.() ?? isAutoFastForward(rollType);
 }
 
 function setRollDialogOptions(config: RollProcessConfig, dialog: RollDialogConfig, rollType: FastForwardRollType) {

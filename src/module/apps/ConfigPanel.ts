@@ -17,6 +17,7 @@ import { criticalDamage, criticalDamageChoices, coloredBorders, coloredBordersOp
 import { configSettings, confirmResetSettings } from "../settings.js"
 import { warn, i18n, error, debugEnabled, GameSystemConfig, ceInterface, MODULE_ID } from "../../midi-qol.js";
 import { installedModules } from "../setupModules.js";
+import { withRollAdapters } from "../services/rollRequests/adapters.js";
 import type { SelectOptions } from "../../globals.js";
 import { withOptionLabel } from "../lib/HandlebarsHelpers.js";
 const { ApplicationV2, DialogV2, HandlebarsApplicationMixin } = foundry.applications.api;
@@ -397,35 +398,10 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
         HiddenAdvantageOptions[module.id] = withOptionLabel(HiddenAdvantageOptions[module.id], `${i18n(HiddenAdvantageOptions[module.id])} - ${game.i18n?.format("MODMANAGE.DepNotInstalled", { missing: "" })}`);
       }
     });
-    const rollNPCSavesOptionsLocalized: SelectOptions = foundry.utils.duplicate(rollNPCSavesOptions);
-    for (let key of Object.keys(rollNPCSavesOptions)) {
-      const notInstalled = game.i18n?.format("MODMANAGE.DepNotInstalled", { missing: "" }) ?? "";
-      switch (key) {
-        case "mtb":
-          if (!installedModules.get("monks-tokenbar")) rollNPCSavesOptionsLocalized[key] = withOptionLabel(rollNPCSavesOptions[key], `${i18n(rollNPCSavesOptions[key])} - ${notInstalled}`);
-          break;
-        case "ftb":
-          if (!installedModules.get("flash-rolls-5e")) rollNPCSavesOptionsLocalized[key] = withOptionLabel(rollNPCSavesOptions[key], `${i18n(rollNPCSavesOptions[key])} - ${notInstalled}`);
-          break;
-        case "rer":
-          if (!installedModules.get("epic-rolls-5e")) rollNPCSavesOptionsLocalized[key] = withOptionLabel(rollNPCSavesOptions[key], `${i18n(rollNPCSavesOptions[key])} - ${notInstalled}`);
-      }
-
-    }
-    let playerRollSavesOptionsLocalized: SelectOptions = foundry.utils.duplicate(playerRollSavesOptions);
-    for (let key of Object.keys(playerRollSavesOptions)) {
-      const notInstalled = game.i18n?.format("MODMANAGE.DepNotInstalled", { missing: "" }) ?? "";
-      switch (key) {
-        case "mtb":
-          if (!installedModules.get("monks-tokenbar")) playerRollSavesOptionsLocalized[key] = withOptionLabel(playerRollSavesOptionsLocalized[key], `${i18n(playerRollSavesOptionsLocalized[key])} - ${notInstalled}`);
-          break;
-        case "ftb":
-          if (!installedModules.get("flash-rolls-5e")) playerRollSavesOptionsLocalized[key] = withOptionLabel(playerRollSavesOptionsLocalized[key], `${i18n(playerRollSavesOptionsLocalized[key])} - ${notInstalled}`);
-          break;
-        case "rer":
-          if (!installedModules.get("epic-rolls-5e")) playerRollSavesOptionsLocalized[key] = withOptionLabel(playerRollSavesOptionsLocalized[key], `${i18n(playerRollSavesOptionsLocalized[key])} - ${notInstalled}`);
-      }
-    };
+    // The roll modules (and any module's adapter) are rollRequests adapters, listed by the registry
+    const notInstalled = game.i18n?.format("MODMANAGE.DepNotInstalled", { missing: "" }) ?? "";
+    const rollNPCSavesOptionsLocalized = withRollAdapters(rollNPCSavesOptions, notInstalled);
+    const playerRollSavesOptionsLocalized = withRollAdapters(playerRollSavesOptions, notInstalled);
 
     // Mark CE-dependent options as "not active" when Convenient Effects is not active
     const checkFlankingOptionsLocalized: SelectOptions = foundry.utils.duplicate(checkFlankingOptions);

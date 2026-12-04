@@ -8,6 +8,7 @@ import { ModuleReviewDialog } from "./ModuleReviewDialog.js";
 import { DependentsExplorer } from "./DependentsExplorer.js";
 import { autoApplyDamageOptions, autoCEEffectsOptions, autoCheckHitOptions, autoCheckSavesOptions, autoEffectsOptions, autoTargetOptions, CheckedAuthorsList, checkedModuleList, checkMechanic, collectModuleData, debugOptions, collectSettingData, configSettings, coverCalculationOptions, exportSettingsToJSON, importSettingsFromJSON, rangeTargetOptions, safeGetGameSetting } from "../settings.js";
 import { USEFUL_MODULE_VERSIONS, getModuleVersion, installedModules } from "../setupModules.js";
+import { unavailableSettingAdapters } from "../services/rollRequests/adapters.js";
 import { featureOverlapProblems } from "../featureOverlaps.js";
 import { fillAllRulesText, itemsLackingRulesText } from "../lib/rulesText.js";
 const { ApplicationV2, DialogV2, HandlebarsApplicationMixin } = foundry.applications.api;
@@ -809,24 +810,14 @@ export class TroubleShooter extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   public static checkMidiSaveSettings(data: TroubleShooterData) {
-    if (!installedModules.get("monks-tokenbar")
-      && (configSettings.playerRollSaves === "mtb" || configSettings.rollNPCSaves === "mtb" || configSettings.rollNPCLinkedSaves === "mtb")) {
+    const settings = { playerRollSaves: configSettings.playerRollSaves, rollNPCSaves: configSettings.rollNPCSaves, rollNPCLinkedSaves: configSettings.rollNPCLinkedSaves };
+    for (const { key, adapter, label } of unavailableSettingAdapters(settings)) {
       data.problems.push({
-        moduleId: "monks-tokenbar",
+        moduleId: adapter,
         severity: "Error",
-        problemSummary: "You must enable the 'monks-tokenbar' module to use the 'Monk's Token Bar' option for 'Roll NPC.Player Saves'",
+        problemSummary: `'${key}' asks ${label} for saves, which can't answer (its module is not active): midi rolls them itself`,
         problemDetail: undefined,
-        fixer: "Enable the 'monks-tokenbar' module"
-      });
-    }
-    if (!installedModules.get("flash-rolls-5e")
-      && (configSettings.playerRollSaves === "ftb" || configSettings.rollNPCSaves === "ftb" || configSettings.rollNPCLinkedSaves === "ftb")) {
-      data.problems.push({
-        moduleId: "flash-rolls-5e",
-        severity: "Error",
-        problemSummary: "You must enable the 'flash-rolls-5e' module to use the 'Flash Token Bar' option for 'Roll NPC/Player Saves'",
-        problemDetail: undefined,
-        fixer: "Enable the 'flash-rolls-5e' module"
+        fixer: `Enable ${label}'s module or choose another option for '${key}'`
       });
     }
   }

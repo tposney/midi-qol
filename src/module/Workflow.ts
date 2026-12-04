@@ -18,7 +18,7 @@ import { setupCanSeeSense } from "./activities/useChecks.js";
 import { rollOtherDamage } from "./rolls/damage.js";
 import { allSteps, getStep, REACTION_STEPS, stepForMethod, type StepContext } from "./steps/steps.js";
 import { requestRolls } from "./services/rollRequests/service.js";
-import { MIDI_ROLL_ADAPTERS, workflowAutoRoll } from "./services/rollRequests/adapters.js";
+import { MIDI_ROLL_ADAPTERS, settingAdapter, workflowAutoRoll } from "./services/rollRequests/adapters.js";
 import type { AdapterEntry, RollRequest, RollTarget } from "./services/rollRequests/types.js";
 import { PendingSaves } from "./services/rollRequests/pending.js";
 import { deprecation, removedError, RELEASES } from "./lib/compatLine.js";
@@ -36,13 +36,13 @@ import { TokenDocumentSet, hookTarget, tokenOf } from "./lib/tokenDocumentSet.js
 import type { TagSnapshot } from "./lib/tags.js";
 import { chosenEffectId, rolledDamageTypeChoice, type ChoiceValue, type StoredChoice } from "./lib/choices.js";
 import { RECORD_SETS, RecordSet, RecordFacts, STATE_KEYS, StateKey, attributionMap, attributionTriples, cardDamageRolls, cardMidi, rollTypeOf, cardOtherConsumption, cardPreSelected, messagesFrom, recordList, recordPath, recordPathOfUuid, storedMidiFlag } from "./lib/cardState.js";
-import { preferredActiveGM, rollAbility, useDamageList, SAVE_REQUEST, timedAwaitExecuteAsGM, timedExecuteAsGM, unTimedExecuteAsGM } from "./GMAction.js";
+import { preferredActiveGM, rollAbility, useDamageList, SAVE_REQUEST, timedAwaitExecuteAsGM, unTimedExecuteAsGM } from "./GMAction.js";
 import { askUser } from "./lib/requests.js";
 import { beginPlayerWait, endPlayerWaitsOwnedBy, rollDialogsFor, trackPlayerWait, withdrawPlayerWaitsOwnedBy, type PlayerWait, type WaitChoiceSpec } from "./lib/playerWaits.js";
 import { installedModules } from "./setupModules.js";
 import { configSettings, autoRemoveTargets, useWeakReferences, onUseMacroOptions, chatCardUpdates } from "./settings.js";
 import { challengeVisibleToPlayers, saveDisplayMode } from "./lib/saveVisibility.js";
-import { BONUS_REQUEST, healingAdjustedRollTotal, createDamageDetail, reconstructDamageLists, untargetDeadTokens, getAutoRollDamage, isAutoFastForward, getAutoRollAttack, HEALING_BUTTON_KEY, isActivityType, getOrCreateTokenForActorAsSet, doReactions, type ReactionResult, playerFor, requestPCActiveDefence, evalActivationCondition, asyncHooksCallAll, asyncHooksCall, renderSaveRollHTML, getOrCreateTokenForActor, createConditionData, evalCondition, computeCoverBonus, computeTargetAC, TOTAL_COVER, THREE_QUARTERS_COVER, HALF_COVER, hasCoverTotal, isInCombat, displayDSNForRoll, addRollTo, sumRolls, throttledUpdate, getCachedDocument, getUpdatesCache, clearUpdatesCache, getDamageType, getTokenName, tokenPortrait, setRollOperatorEvaluated, evalAllConditions, evalAllConditionsAsync, getAppliedEffects, CEAddEffectWith, getCEEffectByName, CEHasEffectApplied, CERemoveEffect, CEToggleEffect, getActivityDefaultDamageType, activityHasAreaTarget, DSNMarkDiceDisplayed, expectedTemplateCount, placedTemplateCount, getSaveMultiplierForActivity, getActivityAutoTargetAction, activityHasEmanationNoTemplate, completeActivityUse, getActor, getConcentrationEffect, convertDuration, getRemoveAllButtons, requestPCSave, pcSaveOptions, addUpdatesCache, MidiOptions, getTargetDescriptor, queueUpdate, addAttribution, renderAttributionTooltip, getAdvantageModeTitle, resolveItemMacro, resolveActivityMacro, midiFlag, updateUserTargets, getConsumptionData, toMessageMode, toLegacyRollMode, isDnd5eRollMessage, rollAnswersRequest, dnd5eRollType, tokenSourceElevation, applyStatusCondition } from "./utils.js";
+import { BONUS_REQUEST, healingAdjustedRollTotal, createDamageDetail, reconstructDamageLists, untargetDeadTokens, getAutoRollDamage, isAutoFastForward, getAutoRollAttack, HEALING_BUTTON_KEY, isActivityType, getOrCreateTokenForActorAsSet, doReactions, type ReactionResult, playerFor, requestPCActiveDefence, evalActivationCondition, asyncHooksCallAll, asyncHooksCall, renderSaveRollHTML, getOrCreateTokenForActor, createConditionData, evalCondition, computeCoverBonus, computeTargetAC, TOTAL_COVER, THREE_QUARTERS_COVER, HALF_COVER, hasCoverTotal, isInCombat, displayDSNForRoll, addRollTo, sumRolls, throttledUpdate, getCachedDocument, getUpdatesCache, clearUpdatesCache, getDamageType, getTokenName, tokenPortrait, setRollOperatorEvaluated, evalAllConditions, evalAllConditionsAsync, getAppliedEffects, CEAddEffectWith, getCEEffectByName, CEHasEffectApplied, CERemoveEffect, CEToggleEffect, getActivityDefaultDamageType, activityHasAreaTarget, DSNMarkDiceDisplayed, expectedTemplateCount, placedTemplateCount, getSaveMultiplierForActivity, getActivityAutoTargetAction, activityHasEmanationNoTemplate, completeActivityUse, getActor, getConcentrationEffect, convertDuration, getRemoveAllButtons, requestPCSave, pcSaveOptions, addUpdatesCache, MidiOptions, getTargetDescriptor, queueUpdate, addAttribution, renderAttributionTooltip, getAdvantageModeTitle, resolveItemMacro, resolveActivityMacro, midiFlag, updateUserTargets, getConsumptionData, toMessageMode, isDnd5eRollMessage, rollAnswersRequest, dnd5eRollType, tokenSourceElevation, applyStatusCondition } from "./utils.js";
 import { onUseTable, type OnUseTable } from "./lib/onUseTable.js";
 import { bonusCheck, defaultRollOptions, buildPreComputedAdvantageMap, checkActivityAbilities } from "./patching.js";
 import { collectRollModifiers } from "./services/rollModifiers/service.js";
@@ -74,7 +74,7 @@ import { TroubleShooter } from "./apps/TroubleShooter.js";
 import { restoredUse, useChangesJson } from "./lib/useChanges.js";
 import { SECTION_TEMPLATES, USAGE_MESSAGE_TYPE, cardSaveRoll, type MidiCardSection, type SectionName } from "./ChatClasses/UsageCardMessage.js";
 import { computeActivityTemplateTargets, computeOffLevelTemplateTargets, regionShapeOrigin, setDamageRollMinTerms } from "./activities/activityHelpers.js";
-import { Activity, Dnd5eChatMessage, ActivitySave, ActivityCheck, ActivityUseConfiguration, DamageDescription, DamageListEntry, TokenOrDocument, DND5ETargetDescriptor, CombinedTargetDescriptor, ActivityEffectData, QueueSaveRollOptions, SaveDetails, ProcessTargetSaveContext, MonksTokenBarRequest, FlashRollsRequest, EpicRollsRequest, RollProcessConfig, RollDialogConfig } from "../globals.js";
+import { Activity, Dnd5eChatMessage, ActivitySave, ActivityCheck, ActivityUseConfiguration, DamageDescription, DamageListEntry, TokenOrDocument, DND5ETargetDescriptor, CombinedTargetDescriptor, ActivityEffectData, QueueSaveRollOptions, SaveDetails, ProcessTargetSaveContext, RollProcessConfig, RollDialogConfig } from "../globals.js";
 import { AnyMutableObject, AnyObject, EmptyObject, InexactPartial } from "fvtt-types/utils";
 import Token = foundry.canvas.placeables.Token;
 import { computeAttackAdvantage } from "./rolls/attack.js";
@@ -5381,9 +5381,8 @@ export class Workflow {
     const showRollDialog = gm ? !simulate && setting === "autoDialog"
       : ["noneDialogPublic", "noneDialogPrivate", "noneDialogSelf", "noneDialogBlind"].includes(setting);
     const GMprompt = gm && !simulate ? setting : "none";
-    const moduleAdapter: Record<string, string> = { mtb: MIDI_ROLL_ADAPTERS.monks, ftb: MIDI_ROLL_ADAPTERS.flash, rer: MIDI_ROLL_ADAPTERS.epic };
     const adapter = simulate ? undefined
-      : moduleAdapter[setting] ?? ((gm ? GMprompt === "none" : !!player && setting === "chat") ? MIDI_ROLL_ADAPTERS.chat
+      : settingAdapter(setting) ?? ((gm ? GMprompt === "none" : !!player && setting === "chat") ? MIDI_ROLL_ADAPTERS.chat
       : player && !gm ? MIDI_ROLL_ADAPTERS.player : undefined);
     return { player: player ?? undefined, showRollDialog, GMprompt, adapter };
   }
@@ -5585,242 +5584,6 @@ export class Workflow {
     }
 
     return { rollAction, rollType, rollAbilities, rollSkills, rollTools, flagRollType };
-  }
-
-  /**
-   * A Monk's TokenBar save request for a target
-   * @param target the target that saves
-   * @param saveDetails the target's save details; its advantage and disadvantage are sent
-   */
-  buildMonksTokenBarRequest(target: TokenOrDocument, saveDetails: AnyMutableObject): MonksTokenBarRequest {
-    // dc/showdc are requestRoll's top-level options, not per token. No fastForward: Monk's own bypass-dialog setting decides.
-    return {
-      token: target.id ?? "",
-      advantage: saveDetails.advantage as boolean | undefined,
-      disadvantage: saveDetails.disadvantage as boolean | undefined,
-    };
-  }
-
-  /**
-   * A Flash Rolls 5e save request for a target (dispatchFlashRollsSaves joins them into one requestRoll)
-   * @param target the target that saves
-   * @param saveDetails the target's save details; its advantage and disadvantage are sent
-   */
-  buildFlashRollsRequest(target: TokenOrDocument, saveDetails: AnyMutableObject): FlashRollsRequest {
-    return {
-      token: target.id ?? "",
-      advantage: saveDetails.advantage as boolean | undefined,
-      disadvantage: saveDetails.disadvantage as boolean | undefined,
-    };
-  }
-
-  /**
-   * An Epic Rolls 5e save request for a target
-   * @param target the target that saves; the request names its actor
-   * @param saveDetails the target's save details; its advantage and disadvantage are sent
-   */
-  buildEpicRollsRequest(target: TokenOrDocument, saveDetails: AnyMutableObject): EpicRollsRequest {
-    return {
-      actorUuid: (target.actor as Actor).uuid ?? "",
-      advantage: saveDetails.advantage as boolean | undefined,
-      disadvantage: saveDetails.disadvantage as boolean | undefined,
-    };
-  }
-
-  /**
-   * Send save requests to Monk's TokenBar
-   * @param monkRequestsPlayer the requests for players' creatures
-   * @param monkRequestsGM the requests for the GM's creatures
-   * @param rollType save, check or skill
-   * @param rollAbilities the abilities to roll; the first is requested
-   * @param rollSkills the skills to roll; the first is requested
-   * @param rollDC the DC, sent when players see it and saves aren't whispered
-   * @param whisper players' and GM's requests are sent separately, the GM's as GM rolls
-   */
-  dispatchMonksTokenBarSaves(
-    monkRequestsPlayer: MonksTokenBarRequest[],
-    monkRequestsGM: MonksTokenBarRequest[],
-    rollType: string,
-    rollAbilities: string[],
-    rollSkills: string[],
-    rollDC: number | undefined,
-    whisper: boolean,
-  ): void {
-    const monkRequests = monkRequestsPlayer.concat(monkRequestsGM);
-    if (monkRequests.length === 0) return;
-
-    // MTB request string format: "save:dex", "ability:str", "skill:prc"
-    let request: string | undefined;
-    if (rollType === "save") {
-      request = `save:${rollAbilities[0]}`;
-    } else if (rollType === "check") {
-      request = rollAbilities[0] ? `ability:${rollAbilities[0]}` : `dice:1d20`;
-    } else if (rollType === "skill") {
-      request = `skill:${rollSkills[0]}`;
-    }
-
-    const showdc = challengeVisibleToPlayers(this.actor);
-
-    // requestRoll reads only request, silent, rollmode, dc, showdc, callback
-    const buildRequestData = (tokenData: MonksTokenBarRequest[], rollMode: string): AnyMutableObject => {
-      const requestData: AnyMutableObject = {
-        tokenData,
-        request,
-        silent: true,
-        showdc,
-        rollMode,
-      };
-      if (showdc && "whisper" !== configSettings.autoCheckSaves) {
-        requestData.dc = rollDC;
-      }
-      return requestData;
-    };
-
-    if (!whisper) {
-      // monks-tokenbar takes legacy roll mode names ("roll" = public)
-      const rollMode = ((this.activity.midiProperties?.rollMode ?? "default") !== "default")
-        ? toLegacyRollMode(this.activity.midiProperties!.rollMode)
-        : "roll";
-      timedExecuteAsGM("monksTokenBarSaves", buildRequestData(monkRequests, rollMode));
-    } else {
-      // Whispered: GM and player requests separately, each with its roll mode
-      const playerRollMode = ((this.activity.midiProperties?.rollMode ?? "default") !== "default")
-        ? toLegacyRollMode(this.activity.midiProperties!.rollMode)
-        : "roll";
-      if (monkRequestsPlayer.length > 0) {
-        timedExecuteAsGM("monksTokenBarSaves", buildRequestData(monkRequestsPlayer, playerRollMode));
-      }
-      if (monkRequestsGM.length > 0) {
-        timedExecuteAsGM("monksTokenBarSaves", buildRequestData(monkRequestsGM, "gmroll"));
-      }
-    }
-  }
-
-  /**
-   * Send save requests to Flash Rolls 5e
-   * @param flashRequestsPlayer the requests for players' creatures
-   * @param flashRequestsGM the requests for the GM's creatures
-   * @param rollType save, check, skill or tool
-   * @param rollAbilities the abilities to roll; the first is the key of a save or check
-   * @param rollSkills the skills to roll; the first is the key of a skill check
-   * @param rollTools the tools to roll; the first is the key of a tool check
-   * @param rollDC the DC sent with the request
-   */
-  dispatchFlashRollsSaves(
-    flashRequestsPlayer: FlashRollsRequest[],
-    flashRequestsGM: FlashRollsRequest[],
-    rollType: string,
-    rollAbilities: string[],
-    rollSkills: string[],
-    rollTools: string[],
-    rollDC: number | undefined
-  ): void {
-    const flashRequests = flashRequestsPlayer.concat(flashRequestsGM);
-    if (flashRequests.length === 0) return;
-
-    let flashRequestType: string;
-    if (rollType === "save") {
-      flashRequestType = "savingthrow";
-    } else if (rollType === "check") {
-      flashRequestType = "ability";
-    } else if (rollType === "skill") {
-      flashRequestType = "skill";
-    } else if (rollType === "tool") {
-      flashRequestType = "tool";
-    } else {
-      flashRequestType = "savingthrow";
-    }
-
-    // A tool or skill check also lists the ability it is rolled with; its key is the tool or skill (https://gitlab.com/tposney/midi-qol/-/issues/1575).
-    const flashRollKey = rollType === "skill" ? rollSkills?.[0]
-      : rollType === "tool" ? rollTools?.[0]
-        : rollAbilities?.[0];
-    if (!flashRollKey) {
-      flashRequestType = "custom";
-    }
-    const flashRequest = {
-      requestType: flashRequestType,
-      rollKey: flashRollKey ?? "1d20",
-      actorIds: flashRequests.map(request => request.token),
-      dc: rollDC,
-      advantage: flashRequests.some(r => r.advantage) || undefined,
-      disadvantage: flashRequests.some(r => r.disadvantage) || undefined,
-      skipRollDialog: true,
-      sendAsRequest: true,
-      // flash-rolls-5e takes legacy roll mode names ("roll" = public)
-      rollMode: ((this.activity.midiProperties?.rollMode ?? "default") !== "default")
-        ? toLegacyRollMode(this.activity.midiProperties!.rollMode)
-        : "roll",
-      workflowId: this.id,
-      // Links the save messages to the card, as dnd5e's own save buttons do.
-      originMessageId: this.itemCardId,
-    };
-
-    timedExecuteAsGM("flashTokenBarSaves", flashRequest);
-  }
-
-  /**
-   * Send save requests to Epic Rolls 5e
-   * @param rerRequestsPlayer the requests for players' creatures
-   * @param rerRequestsGM the requests for the GM's creatures
-   * @param rollType the roll's type, the first part of Epic Rolls' request type
-   * @param rollDC the DC sent with the request
-   */
-  dispatchEpicRollsSaves(
-    rerRequestsPlayer: EpicRollsRequest[],
-    rerRequestsGM: EpicRollsRequest[],
-    rollType: string,
-    rollDC: number | undefined
-  ): void {
-    //@ts-expect-error
-    const BasicRoll = CONFIG.Dice.BasicRoll as typeof Roll;
-    const rerRequests = rerRequestsPlayer.concat(rerRequestsGM);
-    if (rerRequests.length === 0) return;
-
-    const rerType = rollType;
-    const abilityOrAssociated = this.saveActivity?.save?.ability.first() ?? this.saveActivity?.check?.associated.first();
-    const type = abilityOrAssociated ? `${rerType}.${abilityOrAssociated}` : "custom";
-    const rerRequest = {
-      actors: rerRequests.map(request => request.actorUuid),
-      contestants: [],
-      type,
-      options: {
-        DC: rollDC,
-        showDC: challengeVisibleToPlayers(this.actor),
-        blindRoll: configSettings.autoCheckSaves === "whisper",
-        showRollResults: false,
-        hideNames: true,
-        noMessage: true,
-        ...(abilityOrAssociated ? {} : { formula: "1d20" }),
-        rollSettings: rerRequests.map(request => ({
-          advantage: request.advantage,
-          disadvantage: request.disadvantage,
-          uuid: request.actorUuid
-        })),
-      }
-    };
-
-    //@ts-expect-error
-    ui.EpicRolls5e.requestRoll(rerRequest).then((rerResult: {
-      canceled: boolean;
-      results: {
-        actor: Actor.Implementation;
-        roll: unknown;
-      }[];
-    }) => {
-      // A cancelled request, or an actor with no roll, counts as a failed save rather than leaving the save waiting.
-      const failed = () => new BasicRoll("-1").evaluateSync({ strict: false });
-      if (!rerResult.canceled) {
-        for (const rerRoll of rerResult.results) {
-          // An actor's roll answers one of its tokens' saves (two tokens of one linked actor each get one)
-          const [key] = this.pendingSaves.keysForActor(rerRoll.actor?.uuid);
-          if (!key || !rerRoll.roll) continue;
-          this.pendingSaves.answer(key, Roll.fromJSON(JSON.stringify(rerRoll.roll)));
-        }
-      }
-      for (const uuid of rerRequest.actors)
-        for (const key of this.pendingSaves.keysForActor(uuid)) this.pendingSaves.answer(key, failed());
-    });
   }
 
   /**
@@ -6655,45 +6418,6 @@ export class Workflow {
       names = await Promise.all(rollTools.map(tool => game.system?.documents.Trait.keyLabel(`tool:${tool}`)));
     } else return "";
     return names.map(name => `${dcLabel} ${name}${suffix}`).join("<br>");
-  }
-
-  monksSavingCheck(message: ChatMessage.Implementation, update: ChatMessage.UpdateData, _options: ChatMessage.Database.OnUpdateOptions, _userId: string) {
-    if (!update.flags || !update.flags["monks-tokenbar"]) return true;
-    const mflags = message.flags["monks-tokenbar"];
-    for (let key of Object.keys(mflags)) {
-      if (!key.startsWith("token")) continue;
-      if (!mflags[key].roll) continue;
-      const requestId = key.replace("token", "");
-      if (!mflags[key].reveal) continue;
-      const pendingKey = this.pendingSaves.keyForToken(requestId, message.speaker?.scene);
-      if (pendingKey) {
-        let roll: Roll.Any;
-        try {
-          roll = Roll.fromJSON(JSON.stringify(mflags[key].roll));
-        } catch (err) {
-          roll = foundry.utils.deepClone(mflags[key].roll);
-        }
-        this.pendingSaves.answer(pendingKey, roll);
-      }
-    }
-    return true;
-  }
-
-  flashSavingCheck(data: { actorUuid: string; roll: Roll.Any; total: number }) {
-    if (debugEnabled > 0) debug(`flashSavingCheck | Received roll for ${data.actorUuid}`, data);
-    if (debugEnabled > 0) debug(`flashSavingCheck | Waiting for:`, this.pendingSaves.keys());
-
-    const requestId = data.actorUuid;
-    // An actor's roll answers one of its tokens' saves (two tokens of one linked actor each get one)
-    const [key] = this.pendingSaves.keysForActor(requestId);
-    if (!key) {
-      if (debugEnabled > 0) debug(`flashSavingCheck | No pending request for ${requestId}`);
-      return;
-    }
-    if (debugEnabled > 0) debug(`flashSavingCheck | Resolving save for ${requestId} with roll total ${data.total}`);
-    // Kept on the card: Flash Rolls may delete its save messages once rolled
-    foundry.utils.setProperty(data.roll, `options.${MODULE_ID}.external`, "flash-rolls-5e");
-    this.pendingSaves.answer(key, data.roll);
   }
 
   async callDamageHooksAndMacros(damages: DamageListEntry, token: TokenOrDocument) {

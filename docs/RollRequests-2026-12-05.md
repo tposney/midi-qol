@@ -1,6 +1,6 @@
 # Roll requests: one standard request, adapters per roller (design, 2026-12-05)
 
-Status: proposed, for approval. Nothing here is built yet.
+Status: approved. Stage 1 (request, routing, automatic roll, kinds, the activity-save caller) and stage 2 (the module adapters out of Workflow.ts into services/rollRequests/modules.ts, `recognises` and `fastForward` replacing getAdvantageSource's module checks, the save settings' drop-downs built from the registered adapters) are built; stage 3 (the other callers) is next.
 
 ## Why
 

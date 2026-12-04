@@ -1116,7 +1116,7 @@ declare global {
   }
 }
 
-export type SelectOptionValue = string | { label: string; hint: string };
+export type SelectOptionValue = string | { label: string; hint: string; disabled?: boolean };
 export type SelectOptions = Record<string, SelectOptionValue>;
 
 /** A Foundry v14 context-menu entry; fvtt-types still describes the v13 shape (name/callback/condition). */

@@ -1,6 +1,10 @@
 import type { QueueSaveRollOptions } from "../../../globals.js";
+import type { SelectOptions } from "../../../globals.js";
+import { providers } from "../../api/services.js";
 import { installedModules } from "../../setupModules.js";
 import type { Workflow } from "../../Workflow.js";
+import { MIDI_ROLL_ADAPTERS } from "./ids.js";
+import { epicRolls, flashRolls, monksTokenBar } from "./modules.js";
 import { rollRequestsService } from "./service.js";
 import type { AdapterAnswer, AdapterEntry, AdapterSupport, RollAdapter, RollRequestContext, RollTarget } from "./types.js";
 
@@ -9,14 +13,7 @@ import type { AdapterAnswer, AdapterEntry, AdapterSupport, RollAdapter, RollRequ
  * what they need as `options.midi`. The settings name them (Workflow#determineTargetRollSettings).
  */
 
-/** midi's adapters, by id */
-export const MIDI_ROLL_ADAPTERS = {
-  player: "midi-qol.player",
-  chat: "midi-qol.chat",
-  monks: "midi-qol.monks-tokenbar",
-  flash: "midi-qol.flash-rolls",
-  epic: "midi-qol.epic-rolls"
-} as const;
+export { MIDI_ROLL_ADAPTERS };
 
 /** What midi's adapters read of a target: the workflow's own request */
 export const midiTarget = (target: RollTarget) => target.options?.midi as QueueSaveRollOptions;
@@ -54,9 +51,11 @@ const supports = (tools: boolean, kinds = WORKFLOW_KINDS): AdapterSupport => ({ 
 
 /** A module that answers a batch through its own message or hook, matched back to the targets by token or actor */
 function moduleAdapter(listen: (workflow: Workflow, context: RollRequestContext) => void,
-  dispatch: (workflow: Workflow, requests: QueueSaveRollOptions[]) => void, support: AdapterSupport): RollAdapter {
+  dispatch: (workflow: Workflow, requests: QueueSaveRollOptions[]) => void, support: AdapterSupport,
+  module: Pick<RollAdapter, "recognises" | "fastForward">): RollAdapter {
   return {
     supports: support,
+    ...module,
     send(_request, targets, context) {
       const workflow = workflowOf(context);
       listen(workflow, context);
@@ -74,27 +73,27 @@ function moduleAdapter(listen: (workflow: Workflow, context: RollRequestContext)
  */
 const monks = moduleAdapter((workflow, context) => {
   // Revealed rolls come as updates to Monk's message; a roll by the token answers it too
-  context.listen("updateChatMessage", "monks", workflow.monksSavingCheck.bind(workflow));
+  context.listen("updateChatMessage", "monks", (message: ChatMessage.Implementation, update: ChatMessage.UpdateData) => monksTokenBar.answer(workflow, message, update));
   listenForRollMessages(workflow, context);
 }, (workflow, requests) => {
-  const { player, gm } = split(requests, r => workflow.buildMonksTokenBarRequest(r.target, r.saveDetails));
+  const { player, gm } = split(requests, r => monksTokenBar.build(r.target, r.saveDetails));
   const s = shared(requests);
-  workflow.dispatchMonksTokenBarSaves(player, gm, s.rollType, s.abilities, s.skills, s.dc, s.whisper);
-}, supports(false));
+  monksTokenBar.dispatch(workflow, player, gm, s.rollType, s.abilities, s.skills, s.dc, s.whisper);
+}, supports(false), { recognises: monksTokenBar.recognises, fastForward: monksTokenBar.fastForward });
 
 const flash = moduleAdapter((workflow, context) => {
-  context.listen("flash-rolls-5e.rollComplete", "flash", workflow.flashSavingCheck.bind(workflow));
+  context.listen("flash-rolls-5e.rollComplete", "flash", (data: Parameters<typeof flashRolls.answer>[1]) => flashRolls.answer(workflow, data));
 }, (workflow, requests) => {
-  const { player, gm } = split(requests, r => workflow.buildFlashRollsRequest(r.target, r.saveDetails));
+  const { player, gm } = split(requests, r => flashRolls.build(r.target, r.saveDetails));
   const s = shared(requests);
-  workflow.dispatchFlashRollsSaves(player, gm, s.rollType, s.abilities, s.skills, s.tools, s.dc);
-}, supports(true));
+  flashRolls.dispatch(workflow, player, gm, s.rollType, s.abilities, s.skills, s.tools, s.dc);
+}, supports(true), { recognises: flashRolls.recognises });
 
 const epic = moduleAdapter(() => { }, (workflow, requests) => {
-  const { player, gm } = split(requests, r => workflow.buildEpicRollsRequest(r.target, r.saveDetails));
+  const { player, gm } = split(requests, r => epicRolls.build(r.target, r.saveDetails));
   const s = shared(requests);
-  workflow.dispatchEpicRollsSaves(player, gm, s.rollType, s.dc);
-}, supports(true));
+  epicRolls.dispatch(workflow, player, gm, s.rollType, s.dc);
+}, supports(true), { recognises: epicRolls.recognises });
 
 /** A whispered chat card the player (or, for the GM's creatures with "none", the GM) answers by rolling */
 const chat: RollAdapter = {
@@ -141,4 +140,27 @@ export function registerMidiRollAdapters() {
   rollRequestsService.register(MIDI_ROLL_ADAPTERS.monks, monks, { label: "Monk's TokenBar", available: () => !!installedModules.get("monks-tokenbar") });
   rollRequestsService.register(MIDI_ROLL_ADAPTERS.flash, flash, { label: "Flash Rolls 5e", available: () => !!installedModules.get("flash-rolls-5e") });
   rollRequestsService.register(MIDI_ROLL_ADAPTERS.epic, epic, { label: "Epic Rolls 5e", available: () => !!installedModules.get("epic-rolls-5e") });
+}
+
+/** The adapters a save setting can name: every registered one except midi's player dialog and chat card (its own choices) */
+const settingAdapters = () => providers("rollRequests").filter(p => p.id !== MIDI_ROLL_ADAPTERS.player && p.id !== MIDI_ROLL_ADAPTERS.chat);
+
+/**
+ * A save setting's choices (playerRollSaves, rollNPCSaves, rollNPCLinkedSaves): midi's own, then each registered
+ * adapter; one that can't answer (its module not active) is listed but can't be chosen.
+ * @param own midi's own choices
+ * @param notAvailable the text added to an adapter that can't answer
+ */
+export function withRollAdapters(own: SelectOptions, notAvailable: string): SelectOptions {
+  return { ...own, ...Object.fromEntries(settingAdapters().map(p => [p.id,
+    { label: p.available ? p.label ?? p.id : `${p.label ?? p.id} - ${notAvailable}`, hint: "", disabled: !p.available }])) };
+}
+
+/** The adapter a save setting's value names, if it names one */
+export const settingAdapter = (setting: string): string | undefined => settingAdapters().some(p => p.id === setting) ? setting : undefined;
+
+/** The save settings that name an adapter that can't answer: the setting's key and the adapter */
+export function unavailableSettingAdapters(settings: Record<string, string>): { key: string, adapter: string, label: string }[] {
+  const unavailable = new Map(settingAdapters().filter(p => !p.available).map(p => [p.id, p.label ?? p.id]));
+  return Object.entries(settings).filter(([, value]) => unavailable.has(value)).map(([key, adapter]) => ({ key, adapter, label: unavailable.get(adapter)! }));
 }

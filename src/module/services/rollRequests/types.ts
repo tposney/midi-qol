@@ -101,6 +101,8 @@ export interface RollAdapter {
   send(request: RollRequest, targets: RollTarget[], context: RollRequestContext): AdapterEntry[];
   /** The request was settled without it (cancelled): close its dialogs and cards */
   cancel?(requestId: string): void;
-  /** Whether a dnd5e roll config is one of its module's rolls */
+  /** Whether a dnd5e roll config is one of its module's rolls: midi then keeps the advantage it carries */
   recognises?(rollConfig: object): boolean;
+  /** Whether its module's rolls skip the roll dialog (the module's own setting); none: midi's fast-forward settings */
+  fastForward?(): boolean;
 }
