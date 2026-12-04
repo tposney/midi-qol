@@ -1,0 +1,159 @@
+# MidiQOL.requests
+
+[midi-qol API](../README.md) / Namespaces / requests
+
+Requests between clients: ask a user and hold the request (its deadline, first answer, clean-up); register handlers for a request type
+
+Defined in `module/lib/requests.ts:362`
+
+## Index
+
+| Name | Summary |
+|---|---|
+| [ask](#ask) | Ask `user` and hold the request. |
+| [for](#for) | *no comment* |
+| [held](#held) | *no comment* |
+| [incoming](#incoming) | What this client is being asked now, oldest first (the hub's inbox) |
+| [pause](#pause) | Pause or resume a request this client holds (the requester's own pause), telling the asked client. |
+| [registerHandler](#registerhandler) | What the asked client runs for a request of `type`: its return value answers the request. |
+| [settle](#settle) | Settle a request this client holds (a GM's answer from a module's own UI). |
+| [unregisterHandler](#unregisterhandler) | *no comment* |
+
+## Functions
+
+### ask
+
+```ts
+ask(user: User.Implementation, spec: AskSpec<T>): MidiRequest<T>
+```
+
+Ask `user` and hold the request. Settles with the user's answer, a GM's choice from the player list, the fallback when the deadline passes, or the fallback when the user leaves (kept for the GM instead, with choices and the *GM answers for players* setting on).
+
+**Parameters**
+
+| Name | Type | Description |
+|---|---|---|
+| `user` | `User.Implementation` | the user asked |
+| `spec` | `AskSpec<T>` | the request: its handler type and data, deadline, fallback, and what a GM can answer with |
+
+**Returns** `MidiRequest<T>`
+
+Defined in `module/lib/requests.ts:87`
+
+### for
+
+```ts
+for(actorUuid: string): MidiRequest<unknown>[]
+```
+
+*No comment in the source.*
+
+**Parameters**
+
+| Name | Type | Description |
+|---|---|---|
+| `actorUuid` | `string` |  |
+
+**Returns** `MidiRequest<unknown>[]`
+
+Defined in `module/lib/requests.ts:145`
+
+### held
+
+```ts
+held(): MidiRequest<unknown>[]
+```
+
+*No comment in the source.*
+
+**Returns** `MidiRequest<unknown>[]`
+
+Defined in `module/lib/requests.ts:141`
+
+### incoming
+
+```ts
+incoming(): IncomingRequest[]
+```
+
+What this client is being asked now, oldest first (the hub's inbox)
+
+**Returns** `IncomingRequest[]`
+
+Defined in `module/lib/requests.ts:313`
+
+### pause
+
+```ts
+pause(id: string, paused: boolean): boolean
+```
+
+Pause or resume a request this client holds (the requester's own pause), telling the asked client.
+
+**Parameters**
+
+| Name | Type | Description |
+|---|---|---|
+| `id` | `string` | the held request's id |
+| `paused` | `boolean` | true pauses its deadline, false resumes it |
+
+**Returns** `boolean`
+
+Defined in `module/lib/requests.ts:339`
+
+### registerHandler
+
+```ts
+registerHandler(type: string, handler: RequestHandler): void
+```
+
+What the asked client runs for a request of `type`: its return value answers the request.
+
+**Parameters**
+
+| Name | Type | Description |
+|---|---|---|
+| `type` | `string` | the request type it answers (an AskSpec's `type`); registering again replaces the handler |
+| `handler` | `RequestHandler` | given the request's data and the incoming request (its countdown, claim) |
+
+**Returns** `void`
+
+Defined in `module/lib/requests.ts:39`
+
+### settle
+
+```ts
+settle(id: string, value: unknown, how?: SettledHow): boolean
+```
+
+Settle a request this client holds (a GM's answer from a module's own UI).
+
+**Parameters**
+
+| Name | Type | Description |
+|---|---|---|
+| `id` | `string` | the held request's id |
+| `value` | `unknown` | the answer it settles with |
+| `how?` | `SettledHow` | who or what answered, as reported with the settled request; "gm" when not given. Default `"gm"` |
+
+**Returns** `boolean`
+
+Defined in `module/lib/requests.ts:137`
+
+### unregisterHandler
+
+```ts
+unregisterHandler(type: string): boolean
+```
+
+*No comment in the source.*
+
+**Parameters**
+
+| Name | Type | Description |
+|---|---|---|
+| `type` | `string` |  |
+
+**Returns** `boolean`
+
+Defined in `module/lib/requests.ts:43`

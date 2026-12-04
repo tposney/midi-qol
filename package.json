@@ -19,6 +19,8 @@
     "generate:completions": "node scripts/generateFoundryCompletions.js",
     "surface": "node tools/surface.mjs",
     "surface:check": "node tools/surface.mjs --check",
+    "api": "node tools/apiReference.mjs",
+    "api:check": "node tools/apiReference.mjs --check",
     "types": "node scripts/generate-types.mjs && node tools/build-types-package.mjs",
     "check:package": "node tools/build-check-package.mjs",
     "test": "vitest run",
