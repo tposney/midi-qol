@@ -344,11 +344,15 @@ export function entrySentence(entry: Entry, context: SentenceContext): EntrySent
 
 /** A trigger the picker offers; `if`: a condition the trigger brings with it (a vocabulary's term) */
 export interface TriggerChoice { event: string, who?: string, if?: string, label: string }
-export interface TriggerGroup { label: string, choices: TriggerChoice[] }
+/** `advanced`: listed apart, after the others; `select`: one list to choose from (a long run of similar points) */
+export interface TriggerGroup { label: string, choices: TriggerChoice[], advanced?: boolean, select?: boolean }
+
+/** The advanced groups (points and facts), in the picker's order; the step points as one list */
+const ADVANCED_GROUPS = ["pointUse", "pointTarget", "pointStep", "pointOther", "fact"] as const;
 
 /** The triggers the picker offers where an entry lives: groups of (event, who) by what an author looks for */
 export function triggerGroups(home: EntryHome, registered: readonly string[]): TriggerGroup[] {
-  const records = registered.map(eventRecord).filter(r => !r.only || r.only === home);
+  const records = registered.map(eventRecord).filter(r => r.offered !== false && (!r.only || r.only === home));
   const of = (name: string) => records.filter(r => r.group === name);
   // A group that names the subject lists what happens to it ("is hit"); the others the whole trigger
   const short = (record: EventRecord, full: string) => record.sentence?.startsWith("{s} ") ? record.sentence.slice(4) : full;
@@ -364,15 +368,16 @@ export function triggerGroups(home: EntryHome, registered: readonly string[]): T
   const about = [group(say("Group.rolls", { s: creature }), of("rolls"), undefined, true), group(say("Group.happens", { s: creature }), of("happens"), undefined, true),
     group(say("Group.does", { s: creature }), of("does"), undefined, true)];
   const time = group(say("Group.time"), of("time"), undefined, true, false);
+  const movement = group(say("Group.movement"), of("movement"), undefined, true, false);
   const known = new Set(registered);
   const groups: TriggerGroup[] = [];
-  if (home === "effect") groups.push(about[1], about[2], time, uses("self", creatureForm("bearer", "use")), uses("origin", creatureForm("origin", "use")), about[0]);
+  if (home === "effect") groups.push(about[1], about[2], movement, time, uses("self", creatureForm("bearer", "use")), uses("origin", creatureForm("origin", "use")), about[0]);
   // The creature's own rules: about it and what it uses, no "this item"
-  else if (home === "actor") groups.push(uses("self", creatureForm("owner", "use")), ...about, time);
+  else if (home === "actor") groups.push(uses("self", creatureForm("owner", "use")), ...about, movement, time);
   else {
     groups.push(uses("this", subject({ is: "this" }, home, true)));
     if (home === "item") groups.push(uses("self", creatureForm("owner", "use")));
-    groups.push(...about, time);
+    groups.push(...about, movement, time);
   }
   groups.push(group(say("Group.other"), of("other"), undefined, true, false));
   // Modules' groups (entryTriggers): only events that are registered
@@ -380,7 +385,11 @@ export function triggerGroups(home: EntryHome, registered: readonly string[]): T
     groups.push({ label: added.label, choices: added.choices.filter(c => known.has(c.event)) });
   // Anything registered that no group names (a module's event)
   const grouped = new Set(groups.flatMap(g => g.choices.map(c => c.event)));
-  const rest = records.filter(r => !grouped.has(r.id));
+  const advanced = new Set<string>(ADVANCED_GROUPS);
+  const rest = records.filter(r => !grouped.has(r.id) && !advanced.has(r.group ?? ""));
   if (rest.length) groups.push(group(say("Group.more"), rest, undefined, true, false));
+  // The points and facts: for authors who know midi's steps
+  for (const id of ADVANCED_GROUPS)
+    groups.push({ ...group(say(`Group.${id}`), of(id).filter(r => !grouped.has(r.id)), undefined, true, false), advanced: true, ...(id === "pointStep" ? { select: true } : {}) });
   return groups.filter(g => g.choices.length);
 }

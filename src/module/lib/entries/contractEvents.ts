@@ -3,6 +3,7 @@ import type { Activity } from "../../../globals.js";
 import type { Workflow } from "../../Workflow.js";
 import { collectEntries, registerEvent, runEvent, watchEventsNamed, type EventContext } from "./engine.js";
 import { quietUseContext } from "./useEvents.js";
+import { isUseStepPoint } from "../../steps/usePoints.js";
 
 /*
  * Any point or fact as a rule's event: `on: "point:use.preAttackRoll"`, `on: "fact:concentration.rolled"`. One
@@ -76,7 +77,8 @@ function word(eventId: string, id: string, description: string): void {
   worded.add(eventId);
   const first = (/^(.*?[^.]{3})(?:\.(?:\s|$)| \(|: )/.exec(description)?.[1] ?? description).trim();
   const text = `${first.charAt(0).toLocaleLowerCase()}${first.slice(1)} (${id})`;
-  registerEvent(eventId, { wording: { label: text, sentence: text } });
+  const group = eventId.startsWith(FACT_EVENT) ? "fact" : isUseStepPoint(id) ? "pointStep" : id.startsWith("use.") ? "pointUse" : id.startsWith("target.") ? "pointTarget" : "pointOther";
+  registerEvent(eventId, { wording: { label: text, sentence: text, group } });
 }
 
 const named = new Set<string>();

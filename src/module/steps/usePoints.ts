@@ -34,6 +34,8 @@ const adapters: Adapter[] = [];
 const points = new Map<string, ReturnType<typeof definePoint<UsePoint>>>();
 
 export const usePointId = (phase: "pre" | "post", name: string) => `use.${phase}${name}`;
+/** A point before or after one of a use's steps (not one of its passes) */
+export const isUseStepPoint = (id: string): boolean => points.has(id);
 
 /** What a handler at a use's point may be narrowed to (`about`): the user's actor and token, the item, the activity, the use, a target's token */
 const USE_ROLES = {

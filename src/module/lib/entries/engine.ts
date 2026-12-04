@@ -103,14 +103,16 @@ export interface EventWording {
   sentence?: string;
   /** Leading a step of a use: "on a hit" */
   step?: string;
-  /** The picker's group: use, rolls, happens, does, time, other */
+  /** The picker's group: use, rolls, happens, does, movement, time, other; the advanced ones: pointUse, pointTarget, pointStep, pointOther, fact */
   group?: string;
+  /** false: never offered as a trigger (a use's own steps) */
+  offered?: false;
   /** What `{s}` is: a use, or a creature (the default) */
   about?: "use" | "creature";
   /** Only for entries that live here */
   only?: EntryHome;
 }
-export interface EventRecord { id: string, label: string, sentence?: string, step?: string, group?: string, about: "use" | "creature", only?: EntryHome }
+export interface EventRecord { id: string, label: string, sentence?: string, step?: string, group?: string, about: "use" | "creature", only?: EntryHome, offered?: false }
 
 export interface EventDefinition {
   label?: string;
@@ -180,7 +182,7 @@ function eventRecordOf(id: string, definition: EventDefinition | undefined): Eve
   const sentence = word("sentence");
   return {
     id, label: word("label") ?? (sentence ? labelOf(sentence) : undefined) ?? definition?.label ?? id, sentence, step: word("step"), group: wording.group,
-    about: wording.about ?? "creature", only: wording.only
+    about: wording.about ?? "creature", only: wording.only, ...(wording.offered === false ? { offered: false as const } : {})
   };
 }
 
