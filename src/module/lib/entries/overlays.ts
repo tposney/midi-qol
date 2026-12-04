@@ -1,8 +1,8 @@
 import { MODULE_ID } from "../../../midi-qol.js";
-import { automatedBy, byPriority, declareSourcePriority, defaultSourcePriority, registerRule, ruleFor, ruleFromOverlay, ruleSources, scopeFits, standing, RULE_SOURCES_SETTING, sourceOn, sourcePriority, storedSources, type OverlayChange, type OverlayFlag, type SourceChoice } from "./rules.js";
+import { automatedBy, byPriority, declareSourcePriority, defaultSourcePriority, registerRule, ruleFor, ruleFromOverlay, ruleSources, scopeFits, standing, RULE_SOURCES_SETTING, sourceOn, sourcePriority, storedSources, type OverlayChange, type OverlayFlag, type SourceChoice, type OverlayRemoval } from "./rules.js";
 import type { Entry } from "./types.js";
 import { invalidateEntryHomes } from "./engine.js";
-import { mergeOverlay } from "./overlayMerge.js";
+import { mergeOverlay, removalMatches, removalsOf } from "./overlayMerge.js";
 
 /*
  * An overlay's data part, stored. An overlay's effect or activity that the base item has (by name; an activity by
@@ -92,7 +92,50 @@ export function registerOverlay(item: Item.Implementation, source: string): (() 
 /** Each registered overlay item's unregister: a deleted world overlay stops applying */
 const registeredByUuid = new Map<string, () => void>();
 
-type OverlayMarker = { overlay: string, version: string };
+/** `removed`: the ids, on this item, of the base's activities and effects the overlay takes away */
+type OverlayMarker = { overlay: string, version: string, removed?: { activities?: string[], effects?: string[] } };
+
+/** Where an activity the overlay takes away is hidden: a level no creature reaches (dnd5e's own visibility, so dnd5e hides it everywhere) */
+const REMOVED_ACTIVITY_LEVEL = "9999";
+
+const markerOf = (effect: { getFlag(scope: string, key: string): unknown }) => {
+  const flag = effect.getFlag(MODULE_ID, "overlayPart");
+  return flag && typeof flag === "object" ? flag as OverlayMarker : undefined;
+};
+
+/**
+ * Whether an effect (or enchantment) of an item is one its overlay takes away: the item's marker, while it acts, names
+ * it. dnd5e's isSuppressed asks (patching.ts), so it is suppressed, not deleted: the overlay off, it is back.
+ */
+export function removedByOverlay(effect: ActiveEffect.Implementation): boolean {
+  const item = effect.parent;
+  if (!(item instanceof Item) || !effect.id) return false;
+  for (const other of item.effects) {
+    if (other === effect || other.disabled) continue;
+    if (markerOf(other)?.removed?.effects?.includes(effect.id)) return true;
+  }
+  return false;
+}
+
+/** The ids of an item's activities and effects its overlay takes away (while its marker acts) */
+export function overlayRemovedParts(item: Item.Implementation): { activities: Set<string>, effects: Set<string> } {
+  const removed = { activities: new Set<string>(), effects: new Set<string>() };
+  for (const effect of item.effects) {
+    const marker = effect.disabled ? undefined : markerOf(effect);
+    for (const id of marker?.removed?.activities ?? []) removed.activities.add(id);
+    for (const id of marker?.removed?.effects ?? []) removed.effects.add(id);
+  }
+  return removed;
+}
+
+/** The item's own activities and effects (not an overlay's parts or marker) that the removals name */
+function partsToRemove(item: Item.Implementation, removes: readonly OverlayRemoval[]) {
+  if (!removes.length) return { activities: [] as string[], effects: [] as string[] };
+  const activities = [...((item.system as { activities?: Iterable<{ id: string, type?: string, name?: string, flags?: unknown }> }).activities ?? [])]
+    .filter(a => !isOverlayPart(a.flags) && removes.some(r => removalMatches(r, "activity", a))).map(a => a.id);
+  const effects = item.effects.contents.filter(e => !isOverlayPart(e.flags) && removes.some(r => removalMatches(r, "effect", e))).map(e => e.id!);
+  return { activities, effects };
+}
 
 function versionOf(overlay: Item.Implementation): string {
   return String(overlay.getFlag(MODULE_ID, "overlay")?.version ?? overlay._stats?.modifiedTime ?? "1");
@@ -207,11 +250,14 @@ async function applyOverlayDataNow(item: Item.Implementation): Promise<boolean> 
   }
   const { effects, activities } = missingParts(found.item, item);
   const changes = (found.item.getFlag(MODULE_ID, "overlay")?.changes ?? []).filter(c => typeof c?.key === "string");
-  if (!effects.length && !activities.length && !changes.length) return false;
+  // What it takes away: its activities hidden by the marker's changes, its effects suppressed while the marker names them
+  const removed = partsToRemove(item, removalsOf(found.item.getFlag(MODULE_ID, "overlay")));
+  if (!effects.length && !activities.length && !changes.length && !removed.activities.length && !removed.effects.length) return false;
+  const hides = removed.activities.map(id => ({ key: `system.activities.${id}.visibility.level.min`, value: REMOVED_ACTIVITY_LEVEL, type: "override" }));
   const [marker] = await item.createEmbeddedDocuments("ActiveEffect", [{
     name: found.item.name ?? "midi overlay", img: found.item.img ?? "icons/svg/aura.svg", type: "enchantment", transfer: true,
-    system: { changes: changes.map(c => ({ key: c.key, value: String(c.value), type: c.type ?? "override", priority: 50 })) },
-    flags: { [MODULE_ID]: { overlayPart: { overlay: found.item.uuid, version } } }
+    system: { changes: [...changes, ...hides].map(c => ({ key: c.key, value: String(c.value), type: c.type ?? "override", priority: 50 })) },
+    flags: { [MODULE_ID]: { overlayPart: { overlay: found.item.uuid, version, ...(removed.activities.length || removed.effects.length ? { removed } : {}) } } }
   } as unknown as ActiveEffect.CreateData]);
   if (!marker?.id) return false;
   // By id, as dnd5e's riders name their enchantment: dnd5e's dependentOrigin looks it up among the item's effects, so
@@ -271,8 +317,12 @@ export async function adoptOverlay(item: Item.Implementation): Promise<boolean> 
   }
   for (const change of marks.changes) update[change.key] = change.value;
   if (marks.entries.some(key => key.startsWith("item:"))) update[`flags.${MODULE_ID}.entries`] = ((merged.flags as Stored | undefined)?.[MODULE_ID] as Stored | undefined)?.entries;
+  // What the overlay takes away is gone from the item for good
+  for (const id of marks.removed.activities) update[`system.activities.${id}`] = gone();
   // The parts first (still under the marker, in one update with the switch), then the marker
   await item.update(update);
+  const removedEffects = marks.removed.effects.filter(id => item.effects.has(id));
+  if (removedEffects.length) await item.deleteEmbeddedDocuments("ActiveEffect", removedEffects);
   const markers = item.effects.contents.filter(e => typeof e.getFlag(MODULE_ID, "overlayPart") === "object").map(e => e.id!);
   if (markers.length) await item.deleteEmbeddedDocuments("ActiveEffect", markers);
   return true;
@@ -531,6 +581,8 @@ export interface OverlayDiff {
   ownEntries?: Entry[];
   /** Differences an overlay can't carry (a list can't be one change) */
   unsaid: string[];
+  /** The base's activities and effects the item no longer has */
+  removes: OverlayRemoval[];
 }
 
 /** Entries the item has that its base doesn't (the same entry, to the letter, is the base's own) */
@@ -572,7 +624,16 @@ export function overlayDiff(item: Item.Implementation, base: Item.Implementation
   }
   const beyond = entriesBeyond(item.getFlag(MODULE_ID, "entries"), base.getFlag(MODULE_ID, "entries"));
   const ownEntries = beyond.length ? beyond : undefined;
-  return { changes, activities, effects, ...(ownEntries ? { ownEntries } : {}), unsaid };
+  // What the base has that the item doesn't: deleted from the item, so the overlay takes it away
+  const removes: OverlayRemoval[] = [];
+  const itemActivities = activitiesOf(item);
+  for (const activity of baseActivities)
+    if (!itemActivities.some(a => (a.type === activity.type && a.name === activity.name) || a.id === activity.id))
+      removes.push({ kind: "activity", name: activity.name ?? "", ...(activity.type ? { type: activity.type } : {}) });
+  for (const effect of base.effects)
+    if (!item.effects.some(e => e.name === effect.name))
+      removes.push({ kind: "effect", name: effect.name ?? "", ...((effect.type as string) === "enchantment" ? { enchantment: true } : {}) });
+  return { changes, activities, effects, ...(ownEntries ? { ownEntries } : {}), unsaid, removes };
 }
 
 /**
@@ -616,7 +677,7 @@ export async function writeOverlayFrom(overlay: Item.Implementation, working: It
   if (overlay.effects.size) await overlay.deleteEmbeddedDocuments("ActiveEffect", overlay.effects.map(e => e.id!));
   if (diff.effects.length) await overlay.createEmbeddedDocuments("ActiveEffect", diff.effects, { keepId: true });
   const update: Record<string, unknown> = {
-    [`flags.${MODULE_ID}.overlay`]: { ...flag, changes: diff.changes, version: Number.isFinite(version) ? String(version + 1) : flag.version },
+    [`flags.${MODULE_ID}.overlay`]: { ...flag, changes: diff.changes, removes: diff.removes, version: Number.isFinite(version) ? String(version + 1) : flag.version },
     [`flags.${MODULE_ID}.entries`]: diff.ownEntries ?? []
   };
   const had = Object.keys((overlay as unknown as { _source: { system?: { activities?: Record<string, unknown> } } })._source.system?.activities ?? {});
@@ -683,8 +744,8 @@ export async function saveAsOverlay(item: Item.Implementation): Promise<Item.Imp
     ui.notifications?.warn(game.i18n?.localize("midi-qol.Overlay.NoIdentifier") ?? "The item has no identifier");
     return undefined;
   }
-  const { changes, activities, effects, ownEntries, unsaid } = overlayDiff(item, base);
-  if (!ownEntries && !effects.length && !Object.keys(activities).length && !changes.length) {
+  const { changes, activities, effects, ownEntries, unsaid, removes } = overlayDiff(item, base);
+  if (!ownEntries && !effects.length && !Object.keys(activities).length && !changes.length && !removes.length) {
     if (unsaid.length) ui.notifications?.warn(`${game.i18n?.localize("midi-qol.Overlay.Unsaid") ?? "An overlay can't carry these changes"}: ${unsaid.join(", ")}`);
     ui.notifications?.info(game.i18n?.localize("midi-qol.Overlay.NoDifference") ?? "No difference from the base item");
     return undefined;
@@ -699,7 +760,7 @@ export async function saveAsOverlay(item: Item.Implementation): Promise<Item.Imp
     name: `${item.name} (overlay)`, type: item.type, img: item.img,
     system: { identifier: `${identifier}-overlay`, source: { rules }, activities, description: { value: "" } },
     effects,
-    flags: { [MODULE_ID]: { overlay: { identifier, ...(rules ? { rules } : {}), version, ...(changes.length ? { changes } : {}), base: { uuid: base.uuid ?? String(sourceUuid), modifiedTime: base._stats?.modifiedTime ?? undefined } },
+    flags: { [MODULE_ID]: { overlay: { identifier, ...(rules ? { rules } : {}), version, ...(changes.length ? { changes } : {}), ...(removes.length ? { removes } : {}), base: { uuid: base.uuid ?? String(sourceUuid), modifiedTime: base._stats?.modifiedTime ?? undefined } },
       ...(ownEntries ? { entries: ownEntries } : {}) } }
   }], { keepId: true });
   const overlay = created[0] as Item.Implementation | undefined;
@@ -803,7 +864,7 @@ export interface OverlaySummary {
   /** Its changed fields: the item's, then each activity's */
   groups: { label: string, rows: OverlaySummaryRow[] }[],
   /** What else it carries: activities and effects, whole (the base lacks them) or only their entries */
-  parts: { kind: "activity" | "effect", name: string, whole: boolean | undefined, entries: number }[],
+  parts: { kind: "activity" | "effect", name: string, whole: boolean | undefined, entries: number, /** Taken away from the base */ removed?: true, enchantment?: boolean }[],
   entries: number
 }
 
@@ -866,6 +927,8 @@ export async function overlaySummary(overlay: Item.Implementation): Promise<Over
     const whole = role ? false : base ? !base.effects.some(e => e.name === effect.name) : undefined;
     parts.push({ kind: "effect", name: effect.name ?? "", whole, entries: effect.getFlag(MODULE_ID, "entries")?.length ?? 0 });
   }
+  for (const removal of removalsOf(flag))
+    parts.push({ kind: removal.kind, name: removal.name, whole: false, entries: 0, removed: true, ...(removal.enchantment ? { enchantment: true } : {}) });
   return {
     identifier: flag.identifier, ...(flag.rules ? { rules: flag.rules } : {}), ...(flag.type ? { type: flag.type } : {}), version: versionOf(overlay),
     ...(base?.uuid ? { base: { name: base.name ?? "", uuid: base.uuid } } : {}),

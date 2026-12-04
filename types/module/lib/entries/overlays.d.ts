@@ -1,4 +1,4 @@
-import { type OverlayChange, type OverlayFlag } from "./rules.js";
+import { type OverlayChange, type OverlayFlag, type OverlayRemoval } from "./rules.js";
 import type { Entry } from "./types.js";
 export type OverlayMode = "default" | "enable" | "disable";
 export declare function overlayModeOf(item: Item.Implementation): OverlayMode;
@@ -12,6 +12,16 @@ export declare function overlaysApply(item: Item.Implementation, source?: string
  * @param source who provides it: "world", or a module's id
  */
 export declare function registerOverlay(item: Item.Implementation, source: string): (() => void) | undefined;
+/**
+ * Whether an effect (or enchantment) of an item is one its overlay takes away: the item's marker, while it acts, names
+ * it. dnd5e's isSuppressed asks (patching.ts), so it is suppressed, not deleted: the overlay off, it is back.
+ */
+export declare function removedByOverlay(effect: ActiveEffect.Implementation): boolean;
+/** The ids of an item's activities and effects its overlay takes away (while its marker acts) */
+export declare function overlayRemovedParts(item: Item.Implementation): {
+    activities: Set<string>;
+    effects: Set<string>;
+};
 /** The overlay item that matches the item (whether or not overlays apply to it) */
 export declare function overlayItemFor(item: Item.Implementation): Item.Implementation | undefined;
 /** How many items in the world the overlay acts on now (actors' items, and unlinked tokens' on any scene) */
@@ -83,6 +93,8 @@ export interface OverlayDiff {
     ownEntries?: Entry[];
     /** Differences an overlay can't carry (a list can't be one change) */
     unsaid: string[];
+    /** The base's activities and effects the item no longer has */
+    removes: OverlayRemoval[];
 }
 export declare function overlayDiff(item: Item.Implementation, base: Item.Implementation): OverlayDiff;
 /**
@@ -166,7 +178,9 @@ export interface OverlaySummary {
         kind: "activity" | "effect";
         name: string;
         whole: boolean | undefined;
-        entries: number;
+        entries: number; /** Taken away from the base */
+        removed?: true;
+        enchantment?: boolean;
     }[];
     entries: number;
 }

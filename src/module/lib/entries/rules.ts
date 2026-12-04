@@ -174,9 +174,12 @@ export interface OverlayFlag {
    * Fields of the item, or of an activity the base has, that the overlay changes: applied to the item as the changes
    * of the overlay's marker enchantment (dnd5e's own: `system.<path>`, `system.activities.<id>.<path>`, `name`)
    */
-  changes?: OverlayChange[]
+  changes?: OverlayChange[],
+  /** What of the base item the overlay takes away: its activities (by type and name), effects and enchantments (by name) */
+  removes?: OverlayRemoval[]
 }
 export interface OverlayChange { key: string, value: string, type?: string }
+export interface OverlayRemoval { kind: "activity" | "effect", name: string, /** An activity's type */ type?: string, /** The effect is an enchantment (for its wording) */ enchantment?: boolean }
 
 /** An overlay item as a rule: its entries, its activities' (by type and name), its effects' (by name) */
 export function ruleFromOverlay(item: ItemLike): Rule | undefined {

@@ -23,7 +23,7 @@ import { regionRulesAsEntries } from "../lib/entries/regionRuleEntries.js";
 import { canEditEntries, entriesOfDocument, entryHomeOf, entryRoot, isActivity } from "../lib/entries/homes.js";
 import { engineWho, storedWhoName } from "../lib/entries/names.js";
 import { mergeOverlay } from "../lib/entries/overlayMerge.js";
-import { adoptOverlay, overlayBase, overlayModeOf, overlayNoteFor, overlayReach, overlaySummary, overlaysOn, setOverlayChange, setOverlayOpener, workingItem, writeOverlayFrom } from "../lib/entries/overlays.js";
+import { adoptOverlay, overlayBase, overlayModeOf, overlayNoteFor, overlayReach, overlayRemovedParts, overlaySummary, overlaysOn, setOverlayChange, setOverlayOpener, workingItem, writeOverlayFrom } from "../lib/entries/overlays.js";
 import { activityOvertimeEntries, overtimeEntries } from "../lib/entries/overtime.js";
 import { recipe, recipeHint, recipeLabel, recipesFor } from "../lib/entries/recipes.js";
 import { describeRuleFor, itemOfEffect, matchesRole, ruleFor, unusedRuleFor } from "../lib/entries/rules.js";
@@ -95,6 +95,7 @@ export const internals = {
   get overlayModeOf() { return overlayModeOf; },
   get overlayNoteFor() { return overlayNoteFor; },
   get overlayReach() { return overlayReach; },
+  get overlayRemovedParts() { return overlayRemovedParts; },
   get overlaySummary() { return overlaySummary; },
   get overlaysOn() { return overlaysOn; },
   get overtimeEntries() { return overtimeEntries; },

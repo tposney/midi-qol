@@ -1,4 +1,5 @@
 import type { Entry } from "./types.js";
+import type { OverlayRemoval } from "./rules.js";
 
 /*
  * An overlay applied to its base item, as stored data, with what it added and changed marked: the item view draws an
@@ -28,6 +29,19 @@ export interface OverlayMarks {
   effects: string[];
   /** Entries the overlay gives: "item::<id>", "activity:<activity id>:<id>", "effect:<effect id>:<id>" */
   entries: string[];
+  /** Ids of the base's activities and effects the overlay takes away */
+  removed: { activities: string[], effects: string[] };
+}
+
+/** Whether a removal names an activity (type and name) or an effect (name) */
+export function removalMatches(removal: OverlayRemoval, kind: "activity" | "effect", part: { type?: unknown, name?: unknown }): boolean {
+  return removal.kind === kind && removal.name === (part.name ?? "") && (kind === "effect" || removal.type === part.type);
+}
+
+/** The overlay flag's removals, as stored */
+export function removalsOf(flag: unknown): OverlayRemoval[] {
+  const list = record(flag).removes;
+  return Array.isArray(list) ? list.filter(r => r && typeof r === "object" && (r.kind === "activity" || r.kind === "effect") && typeof r.name === "string") as OverlayRemoval[] : [];
 }
 
 /** A change's stored text as the value its field takes */
@@ -61,7 +75,7 @@ const entryKey = (home: string, homeId: string, id: string) => `${home}:${homeId
 /** The base item with the overlay applied (a copy: neither is changed), and what the overlay added and changed */
 export function mergeOverlay(base: Stored, overlay: Stored): { merged: Stored, marks: OverlayMarks } {
   const merged = clone(base);
-  const marks: OverlayMarks = { changes: [], activities: [], effects: [], entries: [] };
+  const marks: OverlayMarks = { changes: [], activities: [], effects: [], entries: [], removed: { activities: [], effects: [] } };
   const midi = (doc: Stored) => record(record(doc.flags)["midi-qol"]);
   const flag = record(midi(overlay).overlay);
 
@@ -130,6 +144,19 @@ export function mergeOverlay(base: Stored, overlay: Stored): { merged: Stored, m
       effects.push(clone(effect));
       marks.effects.push(String(effect._id ?? ""));
     }
+  }
+  // What it takes away of the base (never what it added)
+  const removes = removalsOf(flag);
+  for (const [key, raw] of Object.entries(activities)) {
+    if (marks.activities.includes(key) || !removes.some(r => removalMatches(r, "activity", record(raw)))) continue;
+    delete activities[key];
+    marks.removed.activities.push(key);
+  }
+  for (let i = effects.length - 1; i >= 0; i--) {
+    const effect = effects[i];
+    if (marks.effects.includes(String(effect._id ?? "")) || !removes.some(r => removalMatches(r, "effect", effect))) continue;
+    effects.splice(i, 1);
+    marks.removed.effects.unshift(String(effect._id ?? ""));
   }
   // It is the item now, not an overlay
   delete own.overlay;

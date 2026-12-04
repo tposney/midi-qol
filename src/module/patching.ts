@@ -1,4 +1,5 @@
 import { clickToAttackTakes } from "./services/clickToAttack/service.js";
+import { removedByOverlay } from "./lib/entries/overlays.js";
 import { trace } from "./api/trace.js";
 import { prepareChallengeArmor } from "../rules/challengeModeArmor.js";
 import { saveCriticalsCount } from "./services/outcomeRules/service.js";
@@ -203,6 +204,10 @@ export function initPatching() {
   libWrapper.register(MODULE_ID, "CONFIG.Item.documentClass.prototype.getRollData", itemGetRollData, "WRAPPER");
   libWrapper.register(MODULE_ID, "CONFIG.Item.documentClass.prototype.dependentOrigin", itemDependentOrigin, "MIXED");
   libWrapper.register(MODULE_ID, "CONFIG.ActiveEffect.documentClass.prototype._preCreate", _preCreateActiveEffect, "WRAPPER");
+  // An item's effect or enchantment its overlay takes away is suppressed while the overlay acts
+  libWrapper.register(MODULE_ID, "CONFIG.ActiveEffect.documentClass.prototype.isSuppressed", function (this: ActiveEffect.Implementation, wrapped: () => boolean) {
+    return wrapped() || removedByOverlay(this);
+  }, "WRAPPER");
   libWrapper.register(MODULE_ID, "CONFIG.Dice.D20Roll.prototype.configureModifiers", _configureModifiers, "WRAPPER");
   libWrapper.register(MODULE_ID, "dnd5e.applications.actor.BaseActorSheet.prototype._prepareItem", _prepareItem, "WRAPPER");
   initConditionRules();

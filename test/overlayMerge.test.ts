@@ -61,6 +61,20 @@ describe("an overlay merged with its base", () => {
   });
 
 
+  it("what the overlay removes is taken from the base: activities by type and name, effects by name; never what it adds", () => {
+    const removing = { ...overlay, flags: { "midi-qol": { overlay: { identifier: "wall", version: "3", removes: [
+      { kind: "activity", type: "save", name: "" }, { kind: "activity", type: "utility", name: "Other" },
+      { kind: "effect", name: "Burning" }, { kind: "effect", name: "Scorched" }] } } } };
+    const { merged, marks } = mergeOverlay(base, removing);
+    const activities = (merged.system as { activities: Record<string, unknown> }).activities;
+    expect(Object.keys(activities).sort()).toEqual(["cast000000000000", "side000000000000"]);
+    expect(marks.removed).toEqual({ activities: ["other00000000000"], effects: ["eff0000000000000"] });
+    expect((merged.effects as { name: string }[]).map(e => e.name)).toEqual(["Scorched"]);
+    expect(Object.keys(base.system.activities)).toContain("other00000000000");
+  });
+  it("an overlay with no removals removes nothing", () => {
+    expect(mergeOverlay(base, overlay).marks.removed).toEqual({ activities: [], effects: [] });
+  });
   it("every overlay in the pack merges with an empty base without losing what it carries", () => {
     for (const file of overlays) {
       const source = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;

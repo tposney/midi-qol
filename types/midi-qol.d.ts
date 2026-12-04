@@ -904,6 +904,7 @@ export declare const midiLoadApi: {
         readonly overlayModeOf: typeof import("./module/lib/entries/overlays.js").overlayModeOf;
         readonly overlayNoteFor: typeof import("./module/lib/entries/overlays.js").overlayNoteFor;
         readonly overlayReach: typeof import("./module/lib/entries/overlays.js").overlayReach;
+        readonly overlayRemovedParts: typeof import("./module/lib/entries/overlays.js").overlayRemovedParts;
         readonly overlaySummary: typeof import("./module/lib/entries/overlays.js").overlaySummary;
         readonly overlaysOn: typeof import("./module/lib/entries/overlays.js").overlaysOn;
         readonly overtimeEntries: typeof import("./module/lib/entries/overtime.js").overtimeEntries;

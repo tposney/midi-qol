@@ -16,7 +16,7 @@ import { regionRulesAsEntries } from "../lib/entries/regionRuleEntries.js";
 import { canEditEntries, entriesOfDocument, entryHomeOf, entryRoot, isActivity } from "../lib/entries/homes.js";
 import { engineWho, storedWhoName } from "../lib/entries/names.js";
 import { mergeOverlay } from "../lib/entries/overlayMerge.js";
-import { adoptOverlay, overlayBase, overlayModeOf, overlayNoteFor, overlayReach, overlaySummary, overlaysOn, setOverlayChange, setOverlayOpener, workingItem, writeOverlayFrom } from "../lib/entries/overlays.js";
+import { adoptOverlay, overlayBase, overlayModeOf, overlayNoteFor, overlayReach, overlayRemovedParts, overlaySummary, overlaysOn, setOverlayChange, setOverlayOpener, workingItem, writeOverlayFrom } from "../lib/entries/overlays.js";
 import { activityOvertimeEntries, overtimeEntries } from "../lib/entries/overtime.js";
 import { recipe, recipesFor } from "../lib/entries/recipes.js";
 import { describeRuleFor, itemOfEffect, matchesRole, ruleFor, unusedRuleFor } from "../lib/entries/rules.js";
@@ -92,6 +92,7 @@ export declare const internals: {
     readonly overlayModeOf: typeof overlayModeOf;
     readonly overlayNoteFor: typeof overlayNoteFor;
     readonly overlayReach: typeof overlayReach;
+    readonly overlayRemovedParts: typeof overlayRemovedParts;
     readonly overlaySummary: typeof overlaySummary;
     readonly overlaysOn: typeof overlaysOn;
     readonly overtimeEntries: typeof overtimeEntries;
