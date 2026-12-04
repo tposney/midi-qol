@@ -22,7 +22,6 @@ export async function preloadTemplates() {
     "modules/midi-qol/templates/activity/parts/midi-activity-tab.hbs",
     "modules/midi-qol/templates/activity/parts/save-damage.hbs",
     "modules/midi-qol/templates/activity/parts/save-extras.hbs",
-    "modules/midi-qol/templates/apps/ActorOnUseMacroConfig/actorOnUseMacrosConfig.hbs",
     "modules/midi-qol/templates/apps/ConditionBuilder/conditionBuilder.hbs",
     "modules/midi-qol/templates/apps/ConditionBuilder/conditionGroup.hbs",
     "modules/midi-qol/templates/apps/ConditionEditor/conditionEditor.hbs",
