@@ -590,6 +590,7 @@
     "waitForDamageApplication"
   ],
   "services": [
+    "areaTargets",
     "attackOutcome",
     "bonusPrompt",
     "chooseTokens",

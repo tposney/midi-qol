@@ -26,22 +26,22 @@ What a rule's `on` may name, besides `point:<id>` and `fact:<id>`.
 | `leavesReach` | A creature leaves the bearer's reach (its own movement, in combat) | module/lib/entries/movementEvents.ts:200 |
 | `missed` | The bearer is missed by an attack | module/lib/entries/useEvents.ts:627 |
 | `moved` | The creature has moved (event.forced for forced movement) | module/lib/entries/movementEvents.ts:201 |
-| `originTurnEnd` | The turn of the creature whose use applied the effect ends | module/lib/entries/engine.ts:1532 |
-| `originTurnStart` | The turn of the creature whose use applied the effect starts | module/lib/entries/engine.ts:1531 |
+| `originTurnEnd` | The turn of the creature whose use applied the effect ends | module/lib/entries/engine.ts:1550 |
+| `originTurnStart` | The turn of the creature whose use applied the effect starts | module/lib/entries/engine.ts:1549 |
 | `overtime.actionRoll` | The bearer rolls an action save from its card | module/lib/entries/overtime.ts:436 |
 | `perception` | The perception question for a use: whether a creature gains from being Invisible | module/lib/entries/serviceEvents.ts:79 |
 | `reactionOffers` | The bearer's reaction prompt is made: what it offers (event.reaction: the trigger) | module/lib/entries/reactionOffers.ts:116 |
 | `roll.postResult` | After the bearer's roll's result (bonuses) | module/lib/entries/useEvents.ts:636 |
 | `roll.preResult` | The bearer's roll is made, before its result (bonuses) | module/lib/entries/useEvents.ts:635 |
 | `roll.preRoll` | Before the bearer's roll (modifiers and bonuses) | module/lib/entries/useEvents.ts:634 |
-| `roundStart` | A round starts (for each creature in the combat) | module/lib/entries/engine.ts:1530 |
+| `roundStart` | A round starts (for each creature in the combat) | module/lib/entries/engine.ts:1548 |
 | `saveFailed` | The bearer failed its save against a use | module/lib/entries/useEvents.ts:629 |
 | `saveRequested` | The bearer is about to be asked to save against a use | module/lib/entries/useEvents.ts:628 |
 | `saveSucceeded` | The bearer made its save against a use | module/lib/entries/useEvents.ts:630 |
 | `spaceEntered` | Another creature's own move entered the creature's space (once per move) | module/lib/entries/movementEvents.ts:203 |
 | `targeted` | The bearer is targeted by a use | module/lib/entries/useEvents.ts:624 |
-| `turnEnd` | The bearer's turn ends | module/lib/entries/engine.ts:1529 |
-| `turnStart` | The bearer's turn starts | module/lib/entries/engine.ts:1528 |
+| `turnEnd` | The bearer's turn ends | module/lib/entries/engine.ts:1547 |
+| `turnStart` | The bearer's turn starts | module/lib/entries/engine.ts:1546 |
 | `use.attack` | Before the use's attack roll | module/lib/entries/useEvents.ts:610 |
 | `use.completed` | The use's card is complete (when Trigger Activity runs; a use: activity action queued earlier runs then) | module/lib/entries/useEvents.ts:618 |
 | `use.configure` | A use starts, before its checks, targets and costs | module/lib/entries/useEvents.ts:608 |

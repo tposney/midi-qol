@@ -4,7 +4,7 @@
 
 How targets' saves are asked: the provider midi's settings pick for a request, the service call, midi's own providers
 
-Defined in `midi-qol.ts:1480`
+Defined in `midi-qol.ts:1484`
 
 ## Index
 
@@ -34,7 +34,7 @@ midiProvider(id: string): SaveRequestProvider
 
 **Returns** `SaveRequestProvider`
 
-Defined in `midi-qol.ts:1480`
+Defined in `midi-qol.ts:1484`
 
 ### providerFor
 

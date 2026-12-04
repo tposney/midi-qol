@@ -1,5 +1,8 @@
 import { tokenFor, tokenOf } from "../lib/tokenResolver.js";
 import { lineAxis, segmentCrossesRect, type ShapeFacts } from "../lib/barrierGeometry.js";
+import { coneSpansRect, type ConeFacts } from "../lib/areaSpan.js";
+import { areaTargetIds, type AreaTargetsQuery } from "../services/areaTargets/service.js";
+import { register } from "../api/services.js";
 import { useBarrierBetween } from "../lib/barrierUses.js";
 import { stoppedAfterDialog } from "./afterUseDialog.js";
 import { confirmTargets } from "../services/targetConfirmation/service.js";
@@ -1059,19 +1062,67 @@ function computeTargetsFromRegion(
   const candidates = (canvas.tokens?.placeables ?? []).filter(token =>
     token.actor && isAoETargetable(token, { selfToken, ignoreSelf, AoETargetType, autoTarget }));
 
-  if (installedModules.get("levelsvolumetrictemplates")) {
-    const inside = lvtContainedIds(regionDoc, candidates);
-    if (inside) {
-      const band = regionElevationBand(regionDoc);
-      // LVT tests the region's own level; a creature on another level is reached only through an opening (midi's test)
-      return candidates.filter(tk => tk.id && (inside.includes(tk.id) && onRegionLevel(regionDoc, tk)
-        ? withinBand(band, tk) && withinAreaReach(regionDoc, tk.document) && lineOfEffectClear(regionDoc, tk.document)
-        : !onRegionLevel(regionDoc, tk) && isTokenInsideRegion(regionDoc, tk, wallsBlockTargeting))
-        && !(wallsBlockTargeting && regionWallBlocked(regionDoc, tk)));
-    }
-  }
+  // Which of them the area contains: the areaTargets service's contributors (midi's below)
+  const ids = areaTargetIds({ region: regionDoc, candidates: candidates.map(token => token.document), source: selfToken?.document, wallsBlock: wallsBlockTargeting, autoTarget });
+  return candidates.filter(token => token.id && ids.has(token.id));
+}
 
-  return candidates.filter(token => isTokenInsideRegion(regionDoc, token, wallsBlockTargeting) && token.id && !areaBarred(regionDoc, token));
+const tokensOf = (query: AreaTargetsQuery): Token.Implementation[] =>
+  query.candidates.map(document => tokenOf(document)).filter((token): token is Token.Implementation => !!token);
+const idsOf = (tokens: Token.Implementation[]): string[] => tokens.map(token => token.id).filter((id): id is string => !!id);
+
+/** midi's own test: a centre of one of the squares the creature covers is in the area */
+function geometryContains(query: AreaTargetsQuery): string[] {
+  return idsOf(tokensOf(query).filter(token => isTokenInsideRegion(query.region, token, query.wallsBlock) && !areaBarred(query.region, token)));
+}
+
+/** Levels Volumetric Templates' test for the area's own level, midi's for a creature on another; undefined when it can't answer */
+function volumetricContains(query: AreaTargetsQuery): string[] | undefined {
+  const regionDoc = query.region;
+  const candidates = tokensOf(query);
+  const inside = lvtContainedIds(regionDoc, candidates);
+  if (!inside) return undefined;
+  const band = regionElevationBand(regionDoc);
+  // LVT tests the region's own level; a creature on another level is reached only through an opening (midi's test)
+  return idsOf(candidates.filter(tk => tk.id && (inside.includes(tk.id) && onRegionLevel(regionDoc, tk)
+    ? withinBand(band, tk) && withinAreaReach(regionDoc, tk.document) && lineOfEffectClear(regionDoc, tk.document)
+    : !onRegionLevel(regionDoc, tk) && isTokenInsideRegion(regionDoc, tk, query.wallsBlock))
+    && !(query.wallsBlock && regionWallBlocked(regionDoc, tk))));
+}
+
+/**
+ * A cone's point is narrower than a creature: one whose space both sides of the cone pass through fills the cone's
+ * width there and is in it, though its centre (or a share of its space) is not. Never the creature the cone is from,
+ * whose own space the point sits on.
+ */
+function coneSpanAdds(query: AreaTargetsQuery, inside: ReadonlySet<string>): { add: string[] } | undefined {
+  const cones = (query.region.shapes as unknown as ConeFacts[]).filter(shape => shape.type === "cone");
+  const size = canvas.scene?.grid?.size;
+  if (!cones.length || !size) return undefined;
+  const origin = regionShapeOrigin(query.region);
+  const add = tokensOf(query).filter(token => {
+    if (!token.id || inside.has(token.id) || token.document === query.source) return false;
+    const pos = tokenSourcePosition(token);
+    const space = { x: pos.x, y: pos.y, width: pos.width * size, height: pos.height * size };
+    if (!cones.some(cone => coneSpansRect(cone, space))) return false;
+    if (configSettings.optionalRules.wallsBlockRange !== "none" && hasWallBlockingCondition(token)) return false;
+    if (!isValidTarget(token) || !areaReachesToken(query.region, token) || areaBarred(query.region, token)) return false;
+    return !(query.wallsBlock && origin && CONFIG.Canvas.polygonBackends.sight.testCollision(
+      origin,
+      { x: space.x + space.width / 2, y: space.y + space.height / 2 },
+      // @ts-expect-error v14 collision level not in fvtt-types
+      { mode: "any", type: "move", level: collisionLevel(token) }
+    ));
+  });
+  return add.length ? { add: idsOf(add) } : undefined;
+}
+
+/** midi's contributors to areaTargets: its geometry, its use of Levels Volumetric Templates, and the cone's point */
+export function registerAreaTargetContributors(): void {
+  register("areaTargets", "midi-qol.geometry", { contains: geometryContains }, { label: "Midi-QOL: squares' centres" });
+  register("areaTargets", "midi-qol.levelsvolumetrictemplates", { contains: volumetricContains },
+    { priority: 10, available: () => !!installedModules.get("levelsvolumetrictemplates"), label: "Levels Volumetric Templates" });
+  register("areaTargets", "midi-qol.coneSpan", { adjust: coneSpanAdds }, { label: "Midi-QOL: a creature filling a cone's width" });
 }
 
 /** An area placed on one side of a barrier to uses leaves out those on the other (lib/barrierUses.ts) */

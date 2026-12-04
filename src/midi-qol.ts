@@ -728,6 +728,8 @@ Hooks.once('init', async function () {
   // After rollBonuses and flanking are defined: the flanking rule registers with both
   registerCheckFlankingRule();
   defineDistanceService();
+  defineAreaTargetsService();
+  registerAreaTargetContributors();
   registerMidiTags();
   defineRevealPolicyService();
   defineCombatRecordService();
@@ -1443,6 +1445,8 @@ import { defineTargetConfirmationService } from "./module/services/targetConfirm
 import { chooseTokens, defineChooseTokensService } from "./module/services/targetConfirmation/chooseTokens.js";
 import { defineRollBonusesService } from "./module/services/rollBonuses/service.js";
 import { defineDistanceService } from "./module/services/distance/service.js";
+import { defineAreaTargetsService } from "./module/services/areaTargets/service.js";
+import { registerAreaTargetContributors } from "./module/activities/activityHelpers.js";
 import { allFlows, coarseStepOf, getFlow } from "./module/steps/flows.js";
 import { defineRangeService } from "./module/services/range/service.js";
 import { damageCalculationOrder, getDamageCalculationStep, registerDamageCalculationStep, removeDamageCalculationStep } from "./module/steps/damageCalculation.js";

@@ -293,7 +293,7 @@ Resolves once midi's status work for the actor on this client is done: the wound
 
 **Returns** `Promise<void>`
 
-Defined in `module/patching.ts:81`
+Defined in `module/patching.ts:82`
 
 ### actorFromUuid
 
@@ -879,7 +879,7 @@ Advantage and disadvantage for an ability save or check, from midi's flags (the 
 
 **Returns** `Promise<{ tracker: RollModifierTracker, magicResistance: boolean, magicVulnerability: boolean }>`: the tracker, and whether magic resistance or vulnerability applied
 
-Defined in `module/patching.ts:1671`
+Defined in `module/patching.ts:1676`
 
 ### computeCoverBonus
 
@@ -942,7 +942,7 @@ Advantage and disadvantage for a skill check, from midi's skill flags and those 
 
 **Returns** `Promise<RollModifierTracker>`
 
-Defined in `module/patching.ts:1943`
+Defined in `module/patching.ts:1948`
 
 ### computeTargetsFromTemplates
 
@@ -964,7 +964,7 @@ The valid target tokens inside any of the templates, without changing the user's
 
 **Returns** `Token.Implementation[]`
 
-Defined in `module/activities/activityHelpers.ts:1151`
+Defined in `module/activities/activityHelpers.ts:1202`
 
 ### computeToolAdvantage
 
@@ -986,7 +986,7 @@ Advantage and disadvantage for a tool check, from midi's tool flags and those of
 
 **Returns** `Promise<RollModifierTracker>`
 
-Defined in `module/patching.ts:2017`
+Defined in `module/patching.ts:2022`
 
 ### configSettings
 
@@ -998,7 +998,7 @@ midi's current settings (ConfigSettings)
 
 **Returns** `ConfigSettings`
 
-Defined in `midi-qol.ts:1476`
+Defined in `midi-qol.ts:1480`
 
 ### confirmTargets
 
@@ -1127,7 +1127,7 @@ Creates effects on an actor, as the GM. Returns false, logging an error, without
 
 **Returns** `Promise<any>`
 
-Defined in `midi-qol.ts:1655`
+Defined in `midi-qol.ts:1659`
 
 ### cueForViewer
 
@@ -1437,7 +1437,7 @@ The one-at-a-time semaphore midi runs an actor's wounded, unconscious and dead s
 
 **Returns** `foundry.utils.Semaphore`
 
-Defined in `module/patching.ts:67`
+Defined in `module/patching.ts:68`
 
 ### getCachedChatMessage
 
@@ -2134,7 +2134,7 @@ Moves a token, as the GM, so its centre lands at a point (snapped as the token s
 
 **Returns** `Promise<any>`
 
-Defined in `midi-qol.ts:1623`
+Defined in `midi-qol.ts:1627`
 
 ### moveTokenAwayFromPoint
 
@@ -2155,7 +2155,7 @@ Pushes a token, as the GM, a distance further along the line from a point throug
 
 **Returns** `Promise<any>`
 
-Defined in `midi-qol.ts:1635`
+Defined in `midi-qol.ts:1639`
 
 ### MQfromActorUuid
 
@@ -2303,7 +2303,7 @@ Wounded/dead status from the actor's current HP and vitality. The caller must ho
 
 **Returns** `Promise<void>`
 
-Defined in `module/patching.ts:458`
+Defined in `module/patching.ts:463`
 
 ### queueActorEffects
 
@@ -2555,7 +2555,7 @@ Deletes effects from an actor, as the GM, its items' transferred effects include
 
 **Returns** `Promise<any>`
 
-Defined in `midi-qol.ts:1673`
+Defined in `midi-qol.ts:1677`
 
 ### removeHiddenCondition
 
@@ -2659,7 +2659,7 @@ Whether a use of the activity asks the player to confirm its targets: the use's 
 
 **Returns** `boolean`
 
-Defined in `module/activities/activityHelpers.ts:136`
+Defined in `module/activities/activityHelpers.ts:139`
 
 ### resetConfigSettingsToDefaults
 
@@ -2728,7 +2728,7 @@ Shows the Target Confirmation dialog for the activity, with the token targeting 
 
 **Returns** `Promise<boolean>`
 
-Defined in `module/activities/activityHelpers.ts:280`
+Defined in `module/activities/activityHelpers.ts:283`
 
 ### restoreWorkflowTokenSets
 
@@ -2824,7 +2824,7 @@ The tokens inside the templates, as `computeTargetsFromTemplates`, made the user
 
 **Returns** `Token.Implementation[]`
 
-Defined in `module/activities/activityHelpers.ts:775`
+Defined in `module/activities/activityHelpers.ts:778`
 
 ### setActionUsed
 
@@ -2955,7 +2955,7 @@ Posts an item's card to chat, as dnd5e's display card does.
 
 **Returns** `Promise<ChatMessage<"base" | ModuleSubType | "midi-qol.damage" | "midi-qol.note"> | undefined>`
 
-Defined in `midi-qol.ts:1519`
+Defined in `midi-qol.ts:1523`
 
 ### showUndoQueue
 
@@ -3009,7 +3009,7 @@ midi's socketlib socket, wrapped: `executeAsGM` goes through midi's untimed GM c
 
 **Returns** `SaferSocket`
 
-Defined in `midi-qol.ts:1521`
+Defined in `midi-qol.ts:1525`
 
 ### splitOvertimeSpec
 
@@ -3084,7 +3084,7 @@ Teleports a token, as the GM, to a point on its scene or another scene. Does not
 
 **Returns** `Promise<any>`
 
-Defined in `midi-qol.ts:1646`
+Defined in `midi-qol.ts:1650`
 
 ### testfunc
 
@@ -3102,7 +3102,7 @@ Logs its arguments as a console warning.
 
 **Returns** `void`
 
-Defined in `midi-qol.ts:1613`
+Defined in `midi-qol.ts:1617`
 
 ### toggleStatus
 
@@ -3370,7 +3370,7 @@ Updates effects, as the GM, on an actor, a token's actor or an item. Returns fal
 
 **Returns** `Promise<any>`
 
-Defined in `midi-qol.ts:1697`
+Defined in `midi-qol.ts:1701`
 
 ### useAs
 

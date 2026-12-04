@@ -2,7 +2,7 @@
 
 [midi-qol API](README.md) / Missing comments
 
-546 names have no description in the source.
+548 names have no description in the source.
 
 - MidiQOL.actionQueue
 - MidiQOL.attack.cancel
@@ -106,6 +106,7 @@
 - MidiQOL.internals.i18n
 - MidiQOL.internals.isActivity
 - MidiQOL.internals.isOwnSheet
+- MidiQOL.internals.isReactionRule
 - MidiQOL.internals.itemOfEffect
 - MidiQOL.internals.matchesRole
 - MidiQOL.internals.mergeOverlay
@@ -116,6 +117,7 @@
 - MidiQOL.internals.overlayModeOf
 - MidiQOL.internals.overlayNoteFor
 - MidiQOL.internals.overlayReach
+- MidiQOL.internals.overlayRemovedParts
 - MidiQOL.internals.overlaysOn
 - MidiQOL.internals.overlaySummary
 - MidiQOL.internals.overtimeConversion
@@ -553,7 +555,7 @@
 
 ## Parameters without @param
 
-7 described functions have a parameter with no @param text; 221 more are functions with no description at all.
+7 described functions have a parameter with no @param text; 223 more are functions with no description at all.
 
 ### Described functions
 
@@ -579,7 +581,7 @@
 | `MidiQOL.economy.costContributors.register` | id, contributor, options | module/services/economy/cost.ts:34 |
 | `MidiQOL.economy.grantAttacks` | actor, grant | module/services/economy/cost.ts:121 |
 | `MidiQOL.economy.issueContributors.register` | id, contributor, options | module/services/economy/issues.ts:49 |
-| `MidiQOL.entries.registerEvent` | id, definition | module/lib/entries/engine.ts:159 |
+| `MidiQOL.entries.registerEvent` | id, definition | module/lib/entries/engine.ts:165 |
 | `MidiQOL.entries.setToggle` | actor, key, on | module/lib/entries/offers.ts:46 |
 | `MidiQOL.entries.unregisterEditorSection` | id | module/lib/entries/editorSections.ts:62 |
 | `MidiQOL.flows.get` | id | module/steps/flows.ts:79 |
@@ -640,42 +642,44 @@
 | `MidiQOL.internals.i18n` | key | module/api/internals.ts:86 |
 | `MidiQOL.internals.isActivity` | document | module/api/internals.ts:87 |
 | `MidiQOL.internals.isOwnSheet` | app, document | module/api/internals.ts:42 |
-| `MidiQOL.internals.itemOfEffect` | effect | module/api/internals.ts:88 |
-| `MidiQOL.internals.matchesRole` | document, match | module/api/internals.ts:89 |
-| `MidiQOL.internals.mergeOverlay` | base, overlay | module/api/internals.ts:90 |
-| `MidiQOL.internals.mountEntries` | container, host | module/api/internals.ts:91 |
+| `MidiQOL.internals.isReactionRule` | entry | module/api/internals.ts:88 |
+| `MidiQOL.internals.itemOfEffect` | effect | module/api/internals.ts:89 |
+| `MidiQOL.internals.matchesRole` | document, match | module/api/internals.ts:90 |
+| `MidiQOL.internals.mergeOverlay` | base, overlay | module/api/internals.ts:91 |
+| `MidiQOL.internals.mountEntries` | container, host | module/api/internals.ts:92 |
 | `MidiQOL.internals.onUseConversion` | item | module/api/internals.ts:61 |
-| `MidiQOL.internals.overlayBase` | overlay, flag | module/api/internals.ts:93 |
-| `MidiQOL.internals.overlayModeOf` | item | module/api/internals.ts:94 |
-| `MidiQOL.internals.overlayNoteFor` | item | module/api/internals.ts:95 |
-| `MidiQOL.internals.overlayReach` | overlay | module/api/internals.ts:96 |
-| `MidiQOL.internals.overlaySummary` | overlay | module/api/internals.ts:97 |
+| `MidiQOL.internals.overlayBase` | overlay, flag | module/api/internals.ts:94 |
+| `MidiQOL.internals.overlayModeOf` | item | module/api/internals.ts:95 |
+| `MidiQOL.internals.overlayNoteFor` | item | module/api/internals.ts:96 |
+| `MidiQOL.internals.overlayReach` | overlay | module/api/internals.ts:97 |
+| `MidiQOL.internals.overlayRemovedParts` | item | module/api/internals.ts:98 |
+| `MidiQOL.internals.overlaySummary` | overlay | module/api/internals.ts:99 |
 | `MidiQOL.internals.overtimeConversion` | effect | module/api/internals.ts:68 |
-| `MidiQOL.internals.overtimeEntries` | effect, actor | module/api/internals.ts:99 |
-| `MidiQOL.internals.recipe` | id | module/api/internals.ts:102 |
-| `MidiQOL.internals.recipeHint` | r | module/api/internals.ts:103 |
-| `MidiQOL.internals.recipeLabel` | r | module/api/internals.ts:104 |
-| `MidiQOL.internals.recipesFor` | home | module/api/internals.ts:105 |
-| `MidiQOL.internals.recognisedTrigger` | entry, home | module/api/internals.ts:106 |
-| `MidiQOL.internals.regionRuleCount` | activity | module/api/internals.ts:100 |
-| `MidiQOL.internals.regionRulesAsEntries` | rules | module/api/internals.ts:101 |
-| `MidiQOL.internals.register` | serviceId, providerId, provider, options | module/api/internals.ts:107 |
-| `MidiQOL.internals.registerConfigPart` | id, definition | module/api/internals.ts:108 |
-| `MidiQOL.internals.reportServiceProblem` | serviceId, providerId, message, err | module/api/internals.ts:110 |
-| `MidiQOL.internals.ruleFor` | item | module/api/internals.ts:111 |
-| `MidiQOL.internals.rulesInWords` | document | module/api/internals.ts:112 |
-| `MidiQOL.internals.sectionValues` | id, data | module/api/internals.ts:113 |
-| `MidiQOL.internals.setOverlayChange` | overlay, index, value | module/api/internals.ts:114 |
-| `MidiQOL.internals.setOverlayOpener` | open | module/api/internals.ts:115 |
-| `MidiQOL.internals.setRulesOpener` | open | module/api/internals.ts:116 |
-| `MidiQOL.internals.storedWhoName` | who | module/api/internals.ts:118 |
-| `MidiQOL.internals.termName` | words | module/api/internals.ts:119 |
-| `MidiQOL.internals.triggerGroups` | home, registered | module/api/internals.ts:120 |
-| `MidiQOL.internals.triggersFor` | type | module/api/internals.ts:122 |
-| `MidiQOL.internals.triggerTypeOf` | document | module/api/internals.ts:121 |
-| `MidiQOL.internals.unusedRuleFor` | item | module/api/internals.ts:123 |
-| `MidiQOL.internals.workingItem` | data | module/api/internals.ts:124 |
-| `MidiQOL.internals.writeOverlayFrom` | overlay, working, base | module/api/internals.ts:125 |
+| `MidiQOL.internals.overtimeEntries` | effect, actor | module/api/internals.ts:101 |
+| `MidiQOL.internals.recipe` | id | module/api/internals.ts:104 |
+| `MidiQOL.internals.recipeHint` | r | module/api/internals.ts:105 |
+| `MidiQOL.internals.recipeLabel` | r | module/api/internals.ts:106 |
+| `MidiQOL.internals.recipesFor` | home | module/api/internals.ts:107 |
+| `MidiQOL.internals.recognisedTrigger` | entry, home | module/api/internals.ts:108 |
+| `MidiQOL.internals.regionRuleCount` | activity | module/api/internals.ts:102 |
+| `MidiQOL.internals.regionRulesAsEntries` | rules | module/api/internals.ts:103 |
+| `MidiQOL.internals.register` | serviceId, providerId, provider, options | module/api/internals.ts:109 |
+| `MidiQOL.internals.registerConfigPart` | id, definition | module/api/internals.ts:110 |
+| `MidiQOL.internals.reportServiceProblem` | serviceId, providerId, message, err | module/api/internals.ts:112 |
+| `MidiQOL.internals.ruleFor` | item | module/api/internals.ts:113 |
+| `MidiQOL.internals.rulesInWords` | document | module/api/internals.ts:114 |
+| `MidiQOL.internals.sectionValues` | id, data | module/api/internals.ts:115 |
+| `MidiQOL.internals.setOverlayChange` | overlay, index, value | module/api/internals.ts:116 |
+| `MidiQOL.internals.setOverlayOpener` | open | module/api/internals.ts:117 |
+| `MidiQOL.internals.setRulesOpener` | open | module/api/internals.ts:118 |
+| `MidiQOL.internals.storedWhoName` | who | module/api/internals.ts:120 |
+| `MidiQOL.internals.termName` | words | module/api/internals.ts:121 |
+| `MidiQOL.internals.triggerGroups` | home, registered | module/api/internals.ts:122 |
+| `MidiQOL.internals.triggersFor` | type | module/api/internals.ts:124 |
+| `MidiQOL.internals.triggerTypeOf` | document | module/api/internals.ts:123 |
+| `MidiQOL.internals.unusedRuleFor` | item | module/api/internals.ts:125 |
+| `MidiQOL.internals.workingItem` | data | module/api/internals.ts:126 |
+| `MidiQOL.internals.writeOverlayFrom` | overlay, working, base | module/api/internals.ts:127 |
 | `MidiQOL.multiattack.edit` | actor | module/services/multiattack/plans.ts:278 |
 | `MidiQOL.multiattack.item` | actor | module/services/multiattack/plans.ts:72 |
 | `MidiQOL.multiattack.key` | actor | module/services/multiattack/plans.ts:174 |
@@ -691,7 +695,7 @@
 | `MidiQOL.requests.for` | actorUuid | module/lib/requests.ts:145 |
 | `MidiQOL.requests.unregisterHandler` | type | module/lib/requests.ts:43 |
 | `MidiQOL.rules.register` | source, rule, options | module/lib/entries/rules.ts:47 |
-| `MidiQOL.saveRequests.midiProvider` | id | midi-qol.ts:1480 |
+| `MidiQOL.saveRequests.midiProvider` | id | midi-qol.ts:1484 |
 | `MidiQOL.services.providers` | serviceId | module/api/services.ts:215 |
 | `MidiQOL.services.register` | serviceId, providerId, provider, options | module/api/services.ts:111 |
 | `MidiQOL.services.unregister` | serviceId, providerId | module/api/services.ts:118 |

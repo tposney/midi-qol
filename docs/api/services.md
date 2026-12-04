@@ -6,6 +6,7 @@ Replaceable or extendable parts of midi. `MidiQOL.services.register(serviceId, p
 
 | Id | Description | Defined in |
 |---|---|---|
+| `areaTargets` | Which creatures an area contains: a contributor gives the answer (contains) or changes it (adjust) | module/services/areaTargets/service.ts:50 |
 | `attackOutcome` | Whether a hit is a critical, at the hit check with the target's AC | module/services/outcomeRules/service.ts:55 |
 | `bonusPrompt` | The window optional roll bonuses are offered in | module/services/rollBonuses/prompt.ts:38 |
 | `chooseTokens` | Ask the user to pick some of a list of tokens | module/services/targetConfirmation/chooseTokens.ts:102 |

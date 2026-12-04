@@ -8,7 +8,7 @@ What a rule's `do` may contain (`type`). The description is the handler's doc co
 |---|---|---|
 | `abort` | `{ abort: reason }`: the use stops (at use.configure, before anything is spent) | module/lib/entries/useEvents.ts:639 |
 | `actionSave` | An action save (`actionSave=dialog\|roll`): the bearer repeats the save by spending its action. Dialog: asked at its turn start; roll: a prompt card at its turn start, the roll from it answered at actionRoll, the cards cleared at its turn end. The effect's tick then runs without a save (the save is the action's), and a success ends the effect. | module/lib/entries/overtime.ts:438 |
-| `ask` | `{ ask: { id, label?, options } }`: the player picks one of the options when the action runs (an entry's own `choose` is asked as the entry is taken: this one after what came before it, a failed save's "then you may"). Kept on the use as choices[<id>] for the actions after it; closed: nothing picked. | module/lib/entries/engine.ts:1527 |
+| `ask` | `{ ask: { id, label?, options } }`: the player picks one of the options when the action runs (an entry's own `choose` is asked as the entry is taken: this one after what came before it, a failed save's "then you may"). Kept on the use as choices[<id>] for the actions after it; closed: nothing picked. | module/lib/entries/engine.ts:1545 |
 | `bonus` | `{ bonus: BonusEffect, rolls? }` at a use or target event: applied to the use's attack roll as it stands (at `attacked`, a target giving the attacker disadvantage: 2024 Lucky; at `use.missed`, a reroll). A roll event's bonus is a rollBonuses candidate instead (lib/entries/rollBonuses.ts). | module/lib/entries/useEvents.ts:640 |
 | `change` | `{ type: "change", activation?, range?, duration?, components?, school?, spellLevel?, retype?: { from?, to }, damageDie? }` | module/lib/entries/useChanges.ts:521 |
 | `check` | *no description* | module/lib/entries/overtime.ts:447 |
@@ -18,7 +18,7 @@ What a rule's `do` may contain (`type`). The description is the handler's doc co
 | `damageChange` | `{ type: "damageChange", stage, amount?, multiplier?, damageTypes?, for? }`: a change to the damage a target takes (the event's target, else every target) | module/lib/entries/useEvents.ts:638 |
 | `effect` | *no description* | module/lib/entries/useChanges.ts:523 |
 | `enchant` | `{ type: "enchant", item: "<identifier or name>" }`: an enchantment of the use's enchant activity (else the entry's item's) put on that item of the owner's. `profile`: which enchantment, by name. `remove: true` takes the activity's enchantment off. | module/lib/entries/useChanges.ts:522 |
-| `end` | *no description* | module/lib/entries/engine.ts:1534 |
+| `end` | *no description* | module/lib/entries/engine.ts:1552 |
 | `fails` | `{ type: "fails", which: "triggering" \| "use", for? }` | module/lib/entries/castReactions.ts:89 |
 | `grantAttacks` | *no description* | module/lib/entries/economyActions.ts:39 |
 | `heal` | *no description* | module/lib/entries/useEvents.ts:642 |
@@ -35,6 +35,6 @@ What a rule's `do` may contain (`type`). The description is the handler's doc co
 | `save` | *no description* | module/lib/entries/overtime.ts:446 |
 | `state` | `{ type: "state", values: { key: value } }`: the entry's state on its effect (`@entry.counts.<key>` in its formulas and conditions): a number sets, "+n" / "-n" adds (Mirror Image's destroyed duplicates). | module/lib/entries/redirection.ts:252 |
 | `table` | `{ type: "table", uuid?, find?, formula?, rows?, id? }`: drawn, and the drawn row's actions run as this entry's | module/lib/entries/useChanges.ts:525 |
-| `tally` | `{ type: "tally", name, add: formula, per?: "turn" \| "round" }`: added to the bearer's running total for this turn (or round) | module/lib/entries/engine.ts:1526 |
+| `tally` | `{ type: "tally", name, add: formula, per?: "turn" \| "round" }`: added to the bearer's running total for this turn (or round) | module/lib/entries/engine.ts:1544 |
 | `transfer` | `{ type: "transfer", to, amount?, keep?, damageType? }` at `damaging`: some of the damage the target is about to take goes elsewhere. `to`: "origin" (the effect's origin: Warding Bond's caster), "bearer", a token uuid, or "pool" (the entry's activity's or item's uses: Arcane Ward). `amount`: "all" (default), "half" (rounded down: the target keeps the larger half) or a formula, at most the damage. `keep`: the target still takes it all (Warding Bond's "you take the same amount"). `damageType`: the type the other creature takes it as ("none": in full, no resistance); else the target's damage types in proportion, through the other creature's own resistances. | module/lib/entries/redirection.ts:249 |
 | `use` | ActivityOverTime: a use of the named activity (the applying item's, or by uuid) | module/lib/entries/overtime.ts:439 |

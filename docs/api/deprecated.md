@@ -70,7 +70,7 @@
 | `Hook midi-qol.preWaitForUtilityRoll` | the point use.<pass> (steps/stepHooks.ts) |  |
 | `Hook midi-qol.RollComplete` | the point use.<pass> (steps/stepHooks.ts) | globals.ts:164 |
 | `MidiQOL.DamageOnlyWorkflow#itemCard` | use itemCardUuid | module/Workflow.ts:8161 |
-| `MidiQOL.debouncedUpdate` | until 14.8.0 | midi-qol.ts:1481 |
+| `MidiQOL.debouncedUpdate` | until 14.8.0 | midi-qol.ts:1485 |
 | `MidiQOL.RollModifierTracker#legacyAttribution` | since 14.20.0: a copy of `attribution` as "${type}:${source}" strings; changing it changes nothing | module/lib/RollModifierTracker.ts:426 |
 | `MidiQOL.Workflow.getWorkflowByActivityUuid` | workflows are not found by activity uuid: Workflow.workflowFor(activity) during a use, getWorkflow(cardUuid) after | module/Workflow.ts:970 |
 | `MidiQOL.Workflow#abort` | the same flag as `aborted` | module/Workflow.ts:1133 |
