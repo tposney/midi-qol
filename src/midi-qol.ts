@@ -117,6 +117,7 @@ import { registerUseChanges } from "./module/lib/entries/useChanges.js";
 import { registerEntryOffers } from "./module/lib/entries/offers.js";
 import { registerCastingOffers } from "./module/lib/entries/castingOffers.js";
 import { registerResponseEvents } from "./module/lib/entries/responseEvents.js";
+import { registerReactionOffers } from "./module/lib/entries/reactionOffers.js";
 import { outcomes } from "./module/lib/outcomes.js";
 import { registerTag, registerMidiTags, tagValue, tagNames, tagDefinition, replacedTags, tagsView } from "./module/lib/tags.js";
 import { installFixedDice, withFixedDice } from "./module/lib/fixedDice.js";
@@ -235,8 +236,20 @@ export let ceInterface: {
 
 export let debugEnabled = 0;
 // 0 = none, warnings = 1, debug = 2, all = 3
+/**
+ * Logs to the console with midi's prefix, only when midi's debug level is debug or all.
+ * @param args what to log
+ */
 export let debug = (...args: any[]) => { if (debugEnabled > 1) console.log("DEBUG: midi-qol | ", ...args) };
+/**
+ * Logs to the console with midi's prefix.
+ * @param args what to log
+ */
 export let log = (...args: any[]) => console.log("midi-qol | ", ...args);
+/**
+ * Logs a console warning with midi's prefix, only when midi's debug level is warn or above.
+ * @param args what to log
+ */
 export let warn = (...args: any[]) => { if (debugEnabled > 0) console.warn("midi-qol | ", ...args) };
 export let error = (...args: any[]) => console.error("midi-qol | ", ...args);
 // export let allDamageTypes;
@@ -269,6 +282,7 @@ export async function busyWait(milliSeconds: number) {
   return (new Promise(resolve => setTimeout(resolve, milliSeconds)));
 }
 
+/** The `flags.midi-qol.*` effect change keys midi registers with DAE, each with the field type DAE applies it as */
 export let midiFlags: { name: string, type?: string }[] = [];
 // Handle both init orderings: DAE's init may fire before or after midi's init.
 // midiInitComplete tracks whether midi's init has set up GameSystemConfig/allAttackTypes.
@@ -287,6 +301,7 @@ Hooks.once("dae.addAutoFields", (addAutoFields: Function, fields: any) => {
 export let allAttackTypes: string[] = []
 export let MQItemMacroLabel: string;
 export let MQActivityMacroLabel: string;
+/** The onUse macro passes with their labels: midi's named passes and a pre/post pair for each workflow state. Filled at ready */
 export let MQOnUseOptions: Record<string, string>;
 export let GameSystemConfig: typeof CONFIG.DND5E;
 export let systemConcentrationId: string;
@@ -379,10 +394,13 @@ export const midiLoadApi = {
   splitOvertimeSpec,
   computeSkillAdvantage,
   computeToolAdvantage,
+  /** Waits on a player's answer (a save, check, reaction or bonus): begun and settled by the holder, shown to the GMs, who can answer for the player */
   playerWaits: { begin: beginPlayerWait, track: trackPlayerWait, settle: settlePlayerWait, claim: claimPlayerWait, known: knownPlayerWaits, endOwnedBy: endPlayerWaitsOwnedBy },
   // What an automation module's macros (midi-qol-content's CAT macros) use
   applyStatusCondition: applyStatusConditionFn, getTokenDocument: getTokenDocumentFn, shouldDisplaySaveDC, stanchDC,
+  /** The Hiding condition: a creature's hide and its DC, whom it is hidden from, passive Perception, ending a hide, searching */
   hiding: { endHide, hiddenDC, hiddenFrom, hidingCondition, hidingConditionId, markHidden, passivePerception, searchHidden },
+  /** The kinds of midi's own card notes, by name: `influence`, the Influence action's check */
   cardNoteKinds: { influence: INFLUENCE_NOTE_KIND },
   addCardNote,
   removeCardNote,
@@ -402,8 +420,8 @@ export const midiLoadApi = {
   useAs, confirmTargets, setupTargets,
   // An activity's region behaviours on a region (the use's template does this); a teleport's plan, as its card button
   attachRegionActivityBehavior, planTeleport,
-  // The test harness: fixed dice for code outside a use (a use takes workflowOptions.fixedDice); the author test kit:
-  // run(activity, { targets, dice }) is a use with those dice and its outcome per target
+  /** The test harness: fixed dice for code outside a use (a use takes workflowOptions.fixedDice); the author test kit:
+   * run(activity, { targets, dice }) is a use with those dice and its outcome per target */
   testing: { fixedDice: withFixedDice, run: runTestUse },
   // A use's trace: its inputs, steps with who changed them, and outcome; saved as a JSON file
   useTrace, saveUseTrace, outcomes, why, preview,
@@ -416,8 +434,9 @@ export const midiLoadApi = {
   reveals,
   // A cue as a user may know it (hidden tokens, a private use, resistances and hit points per the reveal policy)
   cueForViewer,
+  /** Tags: named facts about a use and its targets that conditions and entries read; a module registers its own or replaces one */
   tags: { register: registerTag, get: tagValue, names: tagNames, definition: tagDefinition, replaced: replacedTags, view: tagsView },
-  // The settings registry: every setting declared once; modules register their own (shown in the panel's Modules tab)
+  /** The settings registry: every setting declared once; modules register their own (shown in the panel's Modules tab) */
   settings: {
     ...settingsApi, migrateClientToUser: migrateClientToUserSettings,
     /** The Table settings' Overview: features with their levels, profiles, setting levels, opening the panel at a section */
@@ -445,9 +464,14 @@ export const midiLoadApi = {
   getDistance,
   measureTokens,
   applyCalculatedDamage,
+  /** Flows: the order each kind of use meets the steps, and the coarse steps a module inserts around */
   flows: {
     get: getFlow, list: allFlows, coarseStepOf,
-    /** What a use of `activity` would run (steps/api.ts previewFlow); `flow` defaults to the one the settings pick. */
+    /**
+     * What a use of `activity` would run (steps/api.ts previewFlow); `flow` defaults to the one the settings pick.
+     * @param activity the activity whose use is previewed
+     * @param options `flow`: the id of the flow to preview; `steps`: step changes for the use, as its `workflowOptions.steps`
+     */
     preview: (activity: Activity, options: { flow?: string, steps?: unknown[] } = {}) =>
       previewFlow(activity, options, configSettings.savesBeforeDamage ? "midi-qol.savesFirst" : "midi-qol.standard")
   },
@@ -457,8 +481,10 @@ export const midiLoadApi = {
   entries: { ...entriesApi, takeAction, problems: ruleProblems, mount: mountEntries,
     /** On-use macro text as the rules that say the same, and the effect change giving them (lib/entries/onUseConvert.ts) */
     fromOnUse: rulesFromOnUse },
+  /** Rules as data: entries for an item by its identifier, registered by a source; overlay items registered as rules; the automation report */
   rules: { ...rulesApi, registerOverlays: registerOverlayPack, unregisterOverlays: unregisterOverlayPack, registerOverlay, applyOverlayData, saveAsOverlay, overlayToEdit, overlaySources, automation: automationReport },
   requests: requestsApi,
+  /** midi's steps in dnd5e's damage calculation, by id: get, replace or add one, remove one, and the order they run in */
   damageCalculation: { get: getDamageCalculationStep, register: registerDamageCalculationStep, remove: removeDamageCalculationStep, order: damageCalculationOrder },
   UNMEASURABLE_DISTANCE,
   getItemFromEffectOrigin,
@@ -528,10 +554,11 @@ export const midiLoadApi = {
   actorEffectsSettled,
   queueActorEffects,
   tokenForActor,
-  // Interactions (Hide, Search, Help, Grapple; a module adds doors, locks, objects): register, available, run
+  /** Interactions (Hide, Search, Help, Grapple; a module adds doors, locks, objects): register, available, run */
   interactions: { ...interactionsApi, config: { row: compactRow, status: statusLine, number: numberInput, text: textInput, check: checkInput, registerPart: registerConfigPart, open: (document: Parameters<typeof ObjectSettings.open>[0], part?: string) => ObjectSettings.open(document, part), parts: CONFIG_PARTS,
     /** Whether an application is one of a document's own sheets that take midi's additions (configSection.ts) */
     isOwnSheet } },
+  /** `userInitiated()`: whether the targeting under way is the user's own (a click, right-click or box select), not code's */
   targets: { userInitiated: () => _userInitiatedTarget },
   hands: handsApi,
   // The turn model a HUD reads (economy, movement, things to use with reasons, interactions, pending)
@@ -540,13 +567,16 @@ export const midiLoadApi = {
   // Click to attack (prime an attack, then click a token; Alt+click; the midi-qol.claimClick hook)
   attack: clickToAttackApi,
   useOptions: useOptionsApi,
+  /** midi's optional rules as registered providers and contributors: listed with their settings, set, unregistered; `conditions`: the rules applied to a condition */
   optionalRules: { ...optionalRulesApi, conditions: conditionRulesApi },
-  // Picking and rerolling dice: the picker helpers, and reroll(rolls, { max, keep, actor }) asking the roller (diceReroll service)
+  /** Picking and rerolling dice: the picker helpers, and reroll(rolls, { max, keep, actor }) asking the roller (diceReroll service) */
   dice: { choices: diceChoices, suggestLow: suggestLowChoices, pick: pickDice, reroll: rerollDice, rerollChosen, controlHTML: diceControlHTML, wire: wireDicePickers },
   // A creature's Multiattack plan (the GM's, registered ones, midi's table from the books, the text parsed, a guess)
   multiattack: multiattackApi,
+  /** The GM's hold: uses stopped at a hold point (attack, saves, damage, effects) or a Confirm Roll stop; listed, released, dropped; the world's and an actor's points; the panel */
   holds: { ...holdsApi, open: () => HoldPanel.open() },
   hub: hubApi,
+  /** Deferred (readied) uses: ready one, paying its cost now; list, release with targets, or drop them */
   deferred: {
     ...deferredApi,
     /** A provider watches readied uses' triggers (the deferredTriggers service: midi's by default) */
@@ -554,6 +584,7 @@ export const midiLoadApi = {
     // The default provider's pieces, for a provider to reuse
     offer: offerRelease, matches: whoMatches, readier: readierOf
   },
+  /** The turn checklist: what a creature's owner should know at its turn's start and before ending it; contributors add items; the panel */
   checklist: { ...checklistApi, open: (actor: Actor.Implementation) => ChecklistPanel.open(actor) },
   // Section 18, rule 4: anything's TokenDocument, and a TokenDocument's canvas Token (lib/tokenResolver.ts)
   tokenFor, tokenOf, isEphemeralToken,
@@ -568,7 +599,9 @@ export const midiLoadApi = {
   warn,
   Workflow,
   workflowClass: Workflow,
+  /** midi's workflow classes by name */
   Workflows: { "Workflow": Workflow, "DamageOnlyWorkflow": DamageOnlyWorkflow, "TrapWorkflow": TrapWorkflow, "DummyWorkflow": DummyWorkflow },
+  /** midi's ChatMessage document class and its damage application element */
   ChatClasses: {
     ChatMessageMidi,
     DamageApplicationElementMidi
@@ -577,6 +610,7 @@ export const midiLoadApi = {
   TroubleShooter,
   /** A usage card's midi data: MidiQOL.cards.data(message), .records, .tokens(message, "hit"), .rolls */
   cards: cardsApi,
+  /** midi's application classes: panels, dialogs and editors */
   apps: {
     ConditionEditor,
     ConditionBuilder,
@@ -595,6 +629,7 @@ export const midiLoadApi = {
     PlayerSettingsView,
     UndoWorkflow,
   },
+  /** Set true to have `evalCondition` log each expression with its sandbox, and its result, to the console */
   logEvaluationData: false,
   /** midi's own functions for modules released with it (api/internals.ts): not a public contract */
   internals,
@@ -739,6 +774,7 @@ Hooks.once('init', async function () {
   registerEntryOffers();
   registerCastingOffers();
   registerResponseEvents();
+  registerReactionOffers();
   defineEntryServices();
   registerObjectSettings();
   // midi's own events are every actor's triggers; a module's are offered where it registers them (registerTriggers)
@@ -1436,6 +1472,7 @@ function midiSetupApi(humanoid: string[], InvisibleDisadvantageVisionModes: stri
     checkRule,
     collectSettingData,
     computeTargetsFromTemplates,
+    /** midi's current settings (ConfigSettings) */
     configSettings: () => { return configSettings },
     /** The 14.x release whose deprecation state midi-next matches (the compatibility line) */
     compatibilityLine,
@@ -1451,11 +1488,15 @@ function midiSetupApi(humanoid: string[], InvisibleDisadvantageVisionModes: stri
     fetchParams,
     getCheckRollModeFor,
     getSaveRollModeFor,
+    /** Race and creature type names that count as humanoid; condition data has them as `humanoid` */
     humanoid,
     importSettingsFromJSON,
+    /** Statuses and effect names that make a creature incapacitated for `checkIncapacitated` and the concentration check on incapacitation */
     incapacitatedConditions: ["incapacitated", "Convenient Effect: Incapacitated", "stunned", "Convenient Effect: Stunned", "paralyzed", "paralysis", "Convenient Effect: Paralyzed", "unconscious", "Convenient Effect: Unconscious", "dead", "Convenient Effect: Dead", "petrified", "Convenient Effect: Petrified"],
+    /** The detection modes that are not imprecise: a use's attacker and targets sense each other only through these */
     InvisibleDisadvantageVisionModes,
     midiFlags,
+    /** The choices for an activity's triggered activity Targets and Roll As fields, as `{ value, label }` lists */
     midiPropertiesOptions: {
       triggeredActivityTargetOptions: Object.entries(triggeredActivityTargetOptions).map(([value, opt]) => {
         return { value, label: i18n(opt) }
@@ -1471,8 +1512,14 @@ function midiSetupApi(humanoid: string[], InvisibleDisadvantageVisionModes: stri
     safeGetGameSetting,
     selectTargetsFromTemplates,
     shouldDisplaySaveDC,
+    /**
+     * Posts an item's card to chat, as dnd5e's display card does.
+     * @param item the item whose card is posted
+     */
     showItemInfo: (item: Item.Implementation) => { return showItemInfo.bind(item)() },
+    /** midi's socketlib socket, wrapped: `executeAsGM` goes through midi's untimed GM call, the other calls straight to socketlib */
     socket: () => { return new SaferSocket(socketlibSocket) },
+    /** Statuses whose creatures can't be targeted, by range or by an area, while Walls block range is on */
     WallsBlockConditions: ["burrow"],
   };
 }
@@ -1559,26 +1606,52 @@ function setupMidiQOLApi() {
   Hooks.callAll("midi-qol.setup", globalThis.MidiQOL);
 }
 
+/**
+ * Logs its arguments as a console warning.
+ * @param args what to log
+ */
 export function testfunc(...args: any[]) {
   console.warn("MidiQOL testfunc called ", ...args)
 }
 
+/**
+ * Moves a token, as the GM, so its centre lands at a point (snapped as the token snaps). Does nothing for a token that can't be found.
+ * @param tokenRef the token, its document or UUID
+ * @param newCenter the destination centre in canvas pixels, with an optional elevation and level
+ * @param options how it moves: animate, teleport, ignore walls or tokens, rotate, the movement action (default "forced")
+ */
 export async function moveToken(tokenRef: TokenOrDocument | string, newCenter: { x: number, y: number, elevation?: number, level?: string }, options?: MoveTokenOptions) {
   const tokenUuid = tokenFor(tokenRef)?.uuid;
   if (tokenUuid) return unTimedExecuteAsGM("moveToken", { tokenUuid, newCenter, options });
 }
 
+/**
+ * Pushes a token, as the GM, a distance further along the line from a point through its centre. Does nothing without a token, point or distance.
+ * @param targetRef the token, its document or UUID
+ * @param distance how far, in scene distance units
+ * @param point the point it is pushed away from, in canvas pixels
+ * @param options how it moves, as for `moveToken`
+ */
 export async function moveTokenAwayFromPoint(targetRef: TokenOrDocument | string, distance: number, point: { x: number, y: number }, options?: MoveTokenOptions) {
   const targetUuid = tokenFor(targetRef)?.uuid;
   if (point && targetUuid && distance)
     return unTimedExecuteAsGM("moveTokenAwayFromPoint", { targetUuid, distance, point, options })
 }
 
+/**
+ * Teleports a token, as the GM, to a point on its scene or another scene. Does nothing for a token that can't be found.
+ * @param tokenRef the token, its document or UUID
+ * @param destination the centre in canvas pixels, optional elevation, and the scene's UUID when it is another scene
+ */
 export async function teleportToken(tokenRef: TokenOrDocument | string, destination: TeleportTokenDestination) {
   const tokenUuid = tokenFor(tokenRef)?.uuid;
   if (tokenUuid) return unTimedExecuteAsGM("teleportToken", { tokenUuid, destination });
 }
 
+/**
+ * Creates effects on an actor, as the GM. Returns false, logging an error, without an actor UUID or effects.
+ * @param data `actorUuid`: the actor; `effects`: the effects' data; `options`: creation options (default `{ keepId: true }`)
+ */
 export async function createEffects(data: { actorUuid: string, effects: ActiveEffect.CreateData[], options: { keepId: boolean } }) {
   const { actorUuid, effects, options = { keepId: true } } = data;
   if (!actorUuid) {
@@ -1593,6 +1666,10 @@ export async function createEffects(data: { actorUuid: string, effects: ActiveEf
   }
 }
 
+/**
+ * Deletes effects from an actor, as the GM, its items' transferred effects included. Returns false, logging an error, without an actor UUID or effects.
+ * @param data `actorUuid`: the actor; `effects`: effect ids, or status ids for status effects
+ */
 export async function removeEffects(data: { actorUuid: string, effects: string[] }) {  // data: {actorUuid, effects: [<effect.ids>]}
   if (!data.actorUuid) {
     error("createEffects failed. Missing actorUuid")
@@ -1613,6 +1690,10 @@ export async function removeEffects(data: { actorUuid: string, effects: string[]
   return unTimedExecuteAsGM("removeEffects", data);
 }
 
+/**
+ * Updates effects, as the GM, on an actor, a token's actor or an item. Returns false, logging an error, without a UUID or updates.
+ * @param data `actorUuid`: the actor's, token's or item's UUID; `updates`: the effect updates, each with its `_id`
+ */
 export async function updateEffects(data: { actorUuid: string, updates: ActiveEffect.UpdateData[] }) {
   if (data.actorUuid && data.updates?.length)
     return unTimedExecuteAsGM("updateEffects", data);

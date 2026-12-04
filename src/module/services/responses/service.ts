@@ -12,6 +12,11 @@ import { defineService, entries, reportServiceProblem } from "../../api/services
  *   });
  * A candidate may be an offer instead of an activity (`{ offer: { key, label, img, take(query) } }`):
  * listed in the same prompt, its `take` run on the asking client; it may give back a new AC.
+ *
+ * Once every contributor has offered, each contributor with `adjust` (contract 3) is given the whole list, in
+ * registration order, and returns what is offered instead: fewer, more or other candidates (War Caster's spells in
+ * place of an opportunity attack, a feature allowing only its own weapon). midi's rules answer here through the
+ * `reactionOffers` event (lib/entries/reactionOffers.ts).
  */
 
 export interface ResponseQuery {
@@ -34,6 +39,8 @@ export interface ResponseQuery {
    * casting: Counterspell). Only contributors with `aboutOthers` are asked then (lib/reactionReach.ts).
    */
   about?: TokenDocument.Implementation;
+  /** The creature the trigger comes from: the attacker, the mover (an opportunity attack), the caster */
+  source?: TokenDocument.Implementation;
   options: any;
 }
 
@@ -86,7 +93,9 @@ export type ResponseCandidate = {
 export interface ResponseContributor {
   /** It offers reactions about another creature (query.about); without it, it is asked only about its own creature */
   aboutOthers?: boolean;
-  for(query: ResponseQuery): readonly ResponseCandidate[] | undefined | Promise<readonly ResponseCandidate[] | undefined>;
+  for?(query: ResponseQuery): readonly ResponseCandidate[] | undefined | Promise<readonly ResponseCandidate[] | undefined>;
+  /** The candidates every contributor offered (with earlier adjustments): what is offered instead; undefined leaves them */
+  adjust?(query: ResponseQuery, candidates: readonly ResponseCandidate[]): readonly ResponseCandidate[] | undefined | Promise<readonly ResponseCandidate[] | undefined>;
 }
 
 declare module "../../api/services.js" {
@@ -98,31 +107,50 @@ export let responsesService: ReturnType<typeof defineService<ResponseContributor
 export function defineResponsesService() {
   responsesService = defineService<ResponseContributor>("responses", {
     kind: "contributors",
-    contract: 2,
-    description: "The reactions a creature is offered when it is attacked, hit, missed, damaged or saves: activities, and (contract 2) offers that aren't whole activities"
+    contract: 3,
+    description: "The reactions a creature is offered when it is attacked, hit, missed, damaged or saves: activities, (contract 2) offers that aren't whole activities, and (contract 3) adjusting what the others offered"
   });
 }
 
-/** Every contributor's candidates that could change the result, once each (a failing contributor is reported and skipped). */
+/** The candidate's identity: its activity, or its contributor's offer key */
+const candidateKey = (contributor: string, candidate: ResponseCandidate) => candidate?.activityUuid ?? (candidate?.offer ? `${contributor}:${candidate.offer.key}` : undefined);
+
+/**
+ * Every contributor's candidates, as the adjusting contributors leave them, that could change the result, once each
+ * (a failing contributor is reported and skipped).
+ */
 export async function collectResponses(query: ResponseQuery): Promise<{ contributor: string, candidate: ResponseCandidate }[]> {
+  const providers = entries<ResponseContributor>("responses").filter(({ provider }) => !query.about || query.about === query.target || provider.aboutOthers);
+  const offered = new Map<ResponseCandidate, string>();
+  for (const { id, provider } of providers) {
+    if (!provider.for) continue;
+    try { for (const candidate of await provider.for(query) ?? []) if (candidate) offered.set(candidate, id); }
+    catch (err) { reportServiceProblem("responses", id, "failed", err); }
+  }
+  let list = [...offered.keys()];
+  for (const { id, provider } of providers) {
+    if (!provider.adjust) continue;
+    try {
+      const adjusted = await provider.adjust(query, list);
+      if (!adjusted) continue;
+      list = adjusted.filter(Boolean);
+      for (const candidate of list) if (!offered.has(candidate)) offered.set(candidate, id);
+    }
+    catch (err) { reportServiceProblem("responses", id, "adjust failed", err); }
+  }
   const found: { contributor: string, candidate: ResponseCandidate }[] = [];
   const seen = new Set<string>();
-  for (const { id, provider } of entries<ResponseContributor>("responses")) {
-    if (query.about && query.about !== query.target && !provider.aboutOthers) continue;
-    let candidates: readonly ResponseCandidate[];
-    try { candidates = await provider.for(query) ?? []; }
-    catch (err) { reportServiceProblem("responses", id, "failed", err); continue; }
-    for (const candidate of candidates) {
-      const key = candidate?.activityUuid ?? (candidate?.offer ? `${id}:${candidate.offer.key}` : undefined);
-      if (!key || seen.has(key)) continue;
-      if (candidate.offer?.cost?.actions?.reaction && query.usedReaction) continue;
-      let changes = true;
-      try { changes = candidate.wouldChange ? !!(await candidate.wouldChange(query)) : true; }
-      catch (err) { reportServiceProblem("responses", id, `wouldChange failed for ${key}`, err); }
-      if (!changes) continue;
-      seen.add(key);
-      found.push({ contributor: id, candidate });
-    }
+  for (const candidate of list) {
+    const id = offered.get(candidate)!;
+    const key = candidateKey(id, candidate);
+    if (!key || seen.has(key)) continue;
+    if (candidate.offer?.cost?.actions?.reaction && query.usedReaction) continue;
+    let changes = true;
+    try { changes = candidate.wouldChange ? !!(await candidate.wouldChange(query)) : true; }
+    catch (err) { reportServiceProblem("responses", id, `wouldChange failed for ${key}`, err); }
+    if (!changes) continue;
+    seen.add(key);
+    found.push({ contributor: id, candidate });
   }
   return found;
 }

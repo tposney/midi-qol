@@ -198,6 +198,9 @@ export async function economyChecks(activity: MidiActivity, usage: ActivityUseCo
     }
 
     if (workflow.AoO) workflow.itemUsesReaction = true;
+    // Taken from a reaction prompt, it is the creature's reaction whatever its casting time (War Caster's spell in
+    // place of an opportunity attack), unless it is a reaction costing none
+    if (usage.midiOptions?.isReaction && (activity.activation?.cost ?? 1) > 0) workflow.itemUsesReaction = true;
 
     // The budget issue and its policy: warn asks, enforce refuses, show and off let it go
     const [reactionUsed] = workflow.itemUsesReaction && reactingActor.inCombat ? await issues(activity, { workflow, only: ["reactionUsed"] }) : [];

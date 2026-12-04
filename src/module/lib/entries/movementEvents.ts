@@ -149,7 +149,7 @@ async function opportunityAttackAction(run: ActionRun) {
   const creature = event?.creatureToken ?? run.found.near?.token ?? run.context.target;
   const bearer = event?.bearerToken ?? tokenFor(run.found.actor ?? run.context.actor, { scene: creature?.parent ?? null, near: creature ?? null });
   if (!creature?.uuid || !bearer) return { success: false };
-  const result = await doReactions(bearer, creature.uuid, null, "reactionopportunity", { opportunity: true });
+  const result = await doReactions(bearer, creature.uuid, null, "reactionopportunity", { opportunity: true, cause: run.eventId });
   return { success: !!result?.name };
 }
 

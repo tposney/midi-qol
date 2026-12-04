@@ -114,6 +114,7 @@ export function registerMidiActionModels(): void {
     from: select(F("from"), words("move", "from", ["user", "bearer", "area"])), to: to("move", ["target", "self", "event.creature"]),
     place: select(F("place"), words("move", "place", ["inside", "beside", "outside"])) }), { push: 10 }, "place,pull?,slide?");
   model("opportunityAttack", () => ({}));
+  model("reactionOffers", () => ({ replace: bool(F("offersReplace")), keep: str(F("offersKeep")), remove: str(F("offersRemove")), add: str(F("offersAdd")) }), { add: "" }, "replace?,keep?,remove?");
   model("end", () => ({}));
   model("restoreSlots", () => ({ level: formula(F("slotLevel")), total: formula(F("slotTotal")), maxLevel: num(F("slotMaxLevel")), label: label() }), { total: "1" }, "level?,maxLevel?");
   model("moveArea", () => ({ within: formula(F("areaWithin"), true), teleport: bool(F("teleport")) }), { within: 30 }, "teleport");

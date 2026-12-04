@@ -96,13 +96,14 @@ step again, then the rest of the inserts, then the step the use was going to.
 
 ### Offering a reaction
 
-midi asks a creature about its reactions when it is attacked, hit, missed, damaged, healed or makes a save. The
-candidates come from the `reactions` service's contributors; midi's own (`midi-qol.items`) offers the creature's
+midi asks a creature about its reactions when it is attacked, hit, missed, damaged, healed, makes a save, when a
+creature leaves its reach (an opportunity attack) or moves, and when a spell is cast near it. The
+candidates come from the `responses` service's contributors; midi's own (`midi-qol.items`) offers the creature's
 reaction items whose reaction condition is met. Register yours and stop prompting yourself:
 
 ```js
 Hooks.once("midi-qol.registerServices", services => {
-  services.register("reactions", "my-module.parry", {
+  services.register("responses", "my-module.parry", {
     for({ target, actor, trigger, workflow }) {
       // target: the reacting token (a TokenDocument); trigger: isHit, isMissed, isAttacked, isDamaged, isSaveFail...
       if (trigger !== "isHit") return [];
@@ -118,6 +119,36 @@ Hooks.once("midi-qol.registerServices", services => {
 ```
 
 midi puts every contributor's candidates in one prompt to the creature's player (or the GM), with the reaction timeout.
+
+### Changing what is offered
+
+After every contributor has offered, each contributor with `adjust` (contract 3) gets the whole list and returns what
+is offered instead (fewer, more or other candidates; `undefined` leaves it). `query.source` is the creature the trigger
+comes from (the attacker, the mover, the caster):
+
+```js
+services.register("responses", "my-module.onlyMagicWeapons", {
+  adjust(query, candidates) {
+    if (query.trigger !== "isOpportunity") return undefined;
+    return candidates.filter(c => !c.activityUuid || fromUuidSync(c.activityUuid)?.item?.system.properties?.has("mgc"));
+  }
+});
+```
+
+Rules do the same at the `reactionOffers` event (raised for the reacting creature while its prompt is made;
+`event.reaction` the trigger, `event.creature` where it comes from, `event.cause` what asked for an opportunity
+attack: `leavesReach`, or a rule's event such as `entersReach`) with the `reactionOffers` action: `replace` drops the
+activities offered, `keep` / `remove` filter them, `add` offers the creature's own activities it can use now. Each
+condition reads `offered.activity`, `offered.item`, `offered.castingTime` and `offered.singleTarget`. War Caster's
+overlay:
+
+```json
+{ "on": "reactionOffers", "if": "event.reaction === 'isOpportunity' && event.cause === 'leavesReach'",
+  "do": [{ "type": "reactionOffers", "add": "offered.item.type === 'spell' && offered.castingTime === 'action' && offered.singleTarget" }] }
+```
+
+Whatever is taken from a reaction prompt is the creature's reaction, whatever its activation: a spell that takes an
+action spends the reaction, not the action.
 
 ### Changing how a reaction is asked
 
