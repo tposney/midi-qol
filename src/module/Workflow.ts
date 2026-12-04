@@ -3327,96 +3327,59 @@ export class Workflow {
 
   /** Activation conditions per target: the activity's, the other activity's and the ammunition's own */
   async effectsMatchTargets() {
-    this.activationMatches = new TokenDocumentSet();
-    this.otherActivationMatches = new TokenDocumentSet();
-    this.activationFails = new TokenDocumentSet();
-    this.otherActivationFails = new TokenDocumentSet();
     let targetsToUse = this.targets.documents;
     // No target type and no targets when rolled: the user's targets selected since
     if (this.activity.target?.affects?.type === "" && targetsToUse.length == 0)
       targetsToUse = new TokenDocumentSet(game.user?.targets).documents;
+    const matched = async (condition: string | undefined) => {
+      const matches = new TokenDocumentSet();
+      const fails = new TokenDocumentSet();
+      for (const token of targetsToUse) {
+        const holds = !condition || await evalActivationCondition(this, condition, token, { async: true, errorReturn: true });
+        (holds ? matches : fails).add(token);
+      }
+      return { matches, fails };
+    };
+    ({ matches: this.activationMatches, fails: this.activationFails } = await matched(this.effectActivationCondition));
+    ({ matches: this.otherActivationMatches, fails: this.otherActivationFails } = await matched(this.otherEffectActivationCondition));
     // The ammunition's effects apply by its own effect condition and save, not the other activity's.
     const ammunition = this.ammunitionActivity && this.ammunitionActivity !== this.otherActivity ? this.ammunitionActivity : undefined;
-    const ammunitionEffectCondition: string | undefined = ammunition?.effectCondition;
     const ammunitionHasSave = !!ammunition && this.otherSaveActivity === ammunition;
-    const ammunitionActivationMatches = new TokenDocumentSet();
-    for (let token of targetsToUse) {
-      if (!ammunitionEffectCondition || await evalActivationCondition(this, ammunitionEffectCondition, token, { async: true, errorReturn: true }))
-        ammunitionActivationMatches.add(token);
-      const effectCondition = this.effectActivationCondition;
-      const otherEffectCondition = this.otherEffectActivationCondition
-      if (effectCondition) {
-        if (await evalActivationCondition(this, effectCondition, token, { async: true, errorReturn: true })) {
-          this.activationMatches.add(token);
-        } else
-          this.activationFails.add(token);
-      } else this.activationMatches.add(token)
-
-      if (otherEffectCondition) {
-        if (await evalActivationCondition(this, otherEffectCondition, token, { async: true, errorReturn: true })) {
-          this.otherActivationMatches.add(token);
-        } else
-          this.otherActivationFails.add(token);
-      } else this.otherActivationMatches.add(token)
-    }
-    return { ammunition, ammunitionEffectCondition, ammunitionHasSave, ammunitionActivationMatches };
+    const ammunitionActivationMatches = (await matched(ammunition?.effectCondition)).matches;
+    return { ammunition, ammunitionHasSave, ammunitionActivationMatches };
   }
 
   /** Which targets get the activity's, the other activity's and the ammunition's effects (applied and on save) */
   async effectsSelectTargets(ammo: Awaited<ReturnType<Workflow["effectsMatchTargets"]>>) {
-    const { ammunitionEffectCondition, ammunitionHasSave, ammunitionActivationMatches } = ammo;
+    const { ammunitionHasSave, ammunitionActivationMatches } = ammo;
+    const forced = this.forceApplyEffects;
     // By document, so targets with no canvas token (another scene or level) get their effects too
     const within = (set: TokenDocumentSet, keep: TokenDocumentSet) => new TokenDocumentSet(set.documents.filter(document => keep.has(document)));
     const allHits = this.hitTargets.union(this.hitTargetsEC);
-    this.effectTargets = new TokenDocumentSet();
-    this.otherEffectTargets = new TokenDocumentSet();
     // "On save" means whatever the save, not whatever the attack: an attack's on-save effects and statuses are for the
     // creatures it hit (all targets for an activity without an attack, or when effects are forced on)
     const hits = this.activity.attack ? allHits : this.targets;
-    this.effectTargetsOnSave = this.forceApplyEffects ? this.activationMatches! : within(hits, this.activationMatches!);
-    this.otherEffectTargetsOnSave = this.forceApplyEffects ? this.otherActivationMatches! : within(hits, this.otherActivationMatches!);
-    if (this.forceApplyEffects) {
-      this.effectTargets = new TokenDocumentSet();
-    } else if ((this.saveActivity?.save || this.saveActivity?.check) && this.activity.attack) {
-      this.effectTargets = within(allHits, this.failedSaves);
-    } else if (this.activity.save || this.activity.check) this.effectTargets = this.failedSaves;
-    else if (this.activity.attack) {
-      this.effectTargets = allHits;
-    } else
-      this.effectTargets = this.targets;
-    this.effectTargets = within(this.effectTargets, this.activationMatches!);
-
-    if (this.forceApplyEffects) {
-      this.otherEffectTargets = this.targets;
-    } else if ((this.otherActivityOrAmmunition?.save || this.otherActivityOrAmmunition?.check) && this.activity.attack) {
-      // An effect condition is as well as the save, never instead of it
-      this.otherEffectTargets = within(allHits, this.failedSaves);
-    } else if (this.otherActivityOrAmmunition?.save || this.otherActivityOrAmmunition?.check) this.otherEffectTargets = this.failedSaves;
-    else if (this.activity.attack) {
-      this.otherEffectTargets = allHits;
-    } else
-      this.otherEffectTargets = this.targets;
-    this.otherEffectTargets = within(this.otherEffectTargets, this.otherActivationMatches!);
-
-    let ammunitionEffectTargets = this.forceApplyEffects ? this.targets : hits;
-    if (!this.forceApplyEffects && ammunitionHasSave)
-      ammunitionEffectTargets = within(ammunitionEffectTargets, this.failedSaves);
-    ammunitionEffectTargets = within(ammunitionEffectTargets, ammunitionActivationMatches);
+    const saves = (activity: Activity | undefined | null) => !!(activity?.save || activity?.check);
+    // Who an activity's effects reach: with a save those who failed it (of those hit, for an attack). An effect
+    // condition is as well as the save, never instead of it
+    const reached = (hasSave: boolean) => !hasSave ? hits : this.activity.attack ? within(allHits, this.failedSaves) : this.failedSaves;
+    this.effectTargetsOnSave = forced ? this.activationMatches! : within(hits, this.activationMatches!);
+    this.otherEffectTargetsOnSave = forced ? this.otherActivationMatches! : within(hits, this.otherActivationMatches!);
+    // Forced (the card's apply effects button): effectTargets is left empty
+    this.effectTargets = forced ? new TokenDocumentSet()
+      : within(reached(saves(this.activity.attack ? this.saveActivity : this.activity)), this.activationMatches!);
+    this.otherEffectTargets = within(forced ? this.targets : reached(saves(this.otherActivityOrAmmunition)), this.otherActivationMatches!);
+    const ammunitionEffectTargets = within(forced ? this.targets : ammunitionHasSave ? within(hits, this.failedSaves) : hits, ammunitionActivationMatches);
     const ammunitionEffectTargetsOnSave = within(hits, ammunitionActivationMatches);
 
     // The other activity's consumption, if not checked yet (it has effects but no save or damage)
     if (this.otherActivity && this.otherEffectTargets.documents.length > 0) {
-      const otherConsumedFlag = this.otherConsumed;
-      if (otherConsumedFlag === false) {
-        this.otherEffectTargets = new TokenDocumentSet();
-      } else if (otherConsumedFlag === undefined && isMidiActivityType(this.otherActivity) && hasConsumption(this.otherActivity)) {
-        const consumptionSuccess = await this.checkOtherActivityConsumption();
-        if (!consumptionSuccess) {
-          this.otherEffectTargets = new TokenDocumentSet();
-        }
-      }
+      const consumed = this.otherConsumed;
+      const declined = consumed === false
+        || (consumed === undefined && isMidiActivityType(this.otherActivity) && hasConsumption(this.otherActivity) && !await this.checkOtherActivityConsumption());
+      if (declined) this.otherEffectTargets = new TokenDocumentSet();
     }
-    return { ammunitionEffectTargets, ammunitionEffectTargetsOnSave };
+    return { ...ammo, ammunitionEffectTargets, ammunitionEffectTargetsOnSave };
   }
 
   /** False when effects are not applied: item effects off, or a preActiveEffects macro halted them */
@@ -3436,7 +3399,7 @@ export class Workflow {
   }
 
   /** The effects to apply: resolved from the activities' profiles, chosen, split between self and targets */
-  async effectsResolve(ammunition: Awaited<ReturnType<Workflow["effectsMatchTargets"]>>["ammunition"], ammunitionEffectTargets: TokenDocumentSet) {
+  async effectsResolve(ammo: Awaited<ReturnType<Workflow["effectsSelectTargets"]>>) {
     this.effectTargetsSelected();
     let useCE: string = configSettings.autoCEEffects;
     if (this.activity.midiProperties?.autoCEEffects && this.activity.midiProperties.autoCEEffects !== "default") {
@@ -3469,52 +3432,28 @@ export class Workflow {
       }
       return resolved;
     };
-    const activityResolved = await resolveEffects(this.activity);
-    let activityEffects = activityResolved.applied;
-    let onSaveActivityEffects = activityResolved.onSave;
-    const otherResolved = await resolveEffects(this.otherActivity);
-    let otherActivityEffects = otherResolved.applied;
-    let onSaveOtherActivityEffects = otherResolved.onSave;
-    // The ammunition's effects, applied with the other activity's (an item's other activity and its ammunition both can)
-    const ammunitionResolved = await resolveEffects(ammunition);
-    let ammunitionEffects = ammunitionResolved.applied;
-    let onSaveAmmunitionEffects = ammunitionResolved.onSave;
-    if (chosenEffect === undefined && activityEffects.length > 0 && this.effectTargets.count > 0 && this.activity.midiProperties?.chooseEffects) {
-      activityEffects = await this.chooseEffects(activityEffects, { activity: this.activity, activityUuid: this.activity.uuid, isOtherActivity: false });
-    }
-    if (otherActivityEffects.length > 0 && this.otherEffectTargets.count > 0 && this.otherActivity?.midiProperties?.chooseEffects) {
-      otherActivityEffects = await this.chooseEffects(otherActivityEffects, { activity: this.otherActivity, activityUuid: this.otherActivity.uuid, isOtherActivity: true });
-    }
-    if (ammunitionEffects.length > 0 && ammunitionEffectTargets.count > 0 && ammunition?.midiProperties?.chooseEffects) {
-      ammunitionEffects = await this.chooseEffects(ammunitionEffects, { activity: ammunition, activityUuid: ammunition.uuid, isOtherActivity: true });
-    }
-    const ceTargetEffect = ceEffect && !(ceEffect?.flags?.dae?.selfTarget || ceEffect?.flags?.dae?.selfTargetAlways);
-    const ceSelfEffect = ceEffect && (ceEffect?.flags?.dae?.selfTarget || ceEffect?.flags?.dae?.selfTargetAlways);
-    // The resolved effects, not the item's: a profile can name an effect that is not on the item.
-    const daeInstalled = !!installedModules.get("dae");
-    const hasActivityEffects = daeInstalled && activityEffects.length > 0;
-    const hasOtherActivityEffects = daeInstalled && otherActivityEffects.length > 0;
     const isSelfEffect = (ef: ActiveEffect.Implementation) => !!(ef.flags?.dae?.selfTarget || ef.flags?.dae?.selfTargetAlways);
-    const ammunitionSelfEffects = [...ammunitionEffects, ...onSaveAmmunitionEffects].filter(isSelfEffect);
-    const ammunitionSelfAllEffects = ammunitionSelfEffects.filter(ef => ef.flags?.dae?.selfTargetAlways);
-    ammunitionEffects = ammunitionEffects.filter(ef => !isSelfEffect(ef));
-    onSaveAmmunitionEffects = onSaveAmmunitionEffects.filter(ef => !isSelfEffect(ef));
-
-    const activitySelfEffects = [...activityEffects, ...onSaveActivityEffects].filter(ef => ef.flags?.dae?.selfTarget || ef.flags?.dae?.selfTargetAlways) ?? [];
-    const activitySelfAllEffect = [...activityEffects, ...onSaveActivityEffects].filter(ef => ef.flags?.dae?.selfTargetAlways) ?? [];
-    const otherActivitySelfEffects = [...otherActivityEffects, ...onSaveOtherActivityEffects].filter(ef => ef.flags?.dae?.selfTarget || ef.flags?.dae?.selfTargetAlways) ?? [];
-    const otherActivitySelfAllEffects = [...otherActivityEffects, ...onSaveOtherActivityEffects].filter(ef => ef.flags?.dae?.selfTargetAlways) ?? [];
-
-    activityEffects = activityEffects.filter(ef => !ef.flags?.dae?.selfTarget && !ef.flags?.dae?.selfTargetAlways);
-    otherActivityEffects = otherActivityEffects.filter(ef => !ef.flags?.dae?.selfTarget && !ef.flags?.dae?.selfTargetAlways);
-    onSaveActivityEffects = onSaveActivityEffects.filter(ef => !ef.flags?.dae?.selfTarget && !ef.flags?.dae?.selfTargetAlways);
-    onSaveOtherActivityEffects = onSaveOtherActivityEffects.filter(ef => !ef.flags?.dae?.selfTarget && !ef.flags?.dae?.selfTargetAlways);
-    return {
-      useCE, ceEffect, ceTargetEffect, ceSelfEffect, daeInstalled, hasActivityEffects, hasOtherActivityEffects,
-      activityEffects, onSaveActivityEffects, otherActivityEffects, onSaveOtherActivityEffects, ammunitionEffects, onSaveAmmunitionEffects,
-      activitySelfEffects, activitySelfAllEffect, otherActivitySelfEffects, otherActivitySelfAllEffects, ammunitionSelfEffects, ammunitionSelfAllEffects
+    // One source's effects: chosen when it asks, then split between the creature using it and the targets.
+    // hasEffects counts those for self too. The resolved effects, not the item's: a profile can name an effect not on the item
+    const lane = async (activity: Activity | undefined | null, targets: TokenDocumentSet, isOtherActivity: boolean) => {
+      let { applied, onSave } = await resolveEffects(activity);
+      if (activity?.midiProperties?.chooseEffects && applied.length > 0 && targets.count > 0 && (isOtherActivity || chosenEffect === undefined)) {
+        applied = await this.chooseEffects(applied, { activity, activityUuid: activity.uuid, isOtherActivity });
+      }
+      const self = [...applied, ...onSave].filter(isSelfEffect);
+      return {
+        activity: activity ?? undefined, hasEffects: applied.length > 0, self, selfAlways: self.filter(ef => ef.flags?.dae?.selfTargetAlways),
+        applied: applied.filter(ef => !isSelfEffect(ef)), onSave: onSave.filter(ef => !isSelfEffect(ef))
+      };
     };
+    const main = await lane(this.activity, this.effectTargets, false);
+    const other = await lane(this.otherActivity, this.otherEffectTargets, true);
+    // The ammunition's effects, applied with the other activity's (an item's other activity and its ammunition both can)
+    const ammunition = await lane(ammo.ammunition, ammo.ammunitionEffectTargets, true);
+    const ceSelfEffect = ceEffect && isSelfEffect(ceEffect);
+    return { useCE, ceEffect, ceTargetEffect: ceEffect && !ceSelfEffect, ceSelfEffect, main, other, ammunition, ammo };
   }
+
 
   /** The use's cast data with the save DC it applied with, when its activity has one */
   appliedCastData(): Workflow["castData"] {
@@ -3576,13 +3515,25 @@ export class Workflow {
   }
 
   /** Each target's effects and statuses: the activity's, the other activity's, the ammunition's, and CE */
-  async applyTargetEffects(fx: Awaited<ReturnType<Workflow["effectsResolve"]>>, ammo: Awaited<ReturnType<Workflow["effectsMatchTargets"]>>, ammoTargets: Awaited<ReturnType<Workflow["effectsSelectTargets"]>>, data: ReturnType<Workflow["effectsApplicationData"]>) {
+  async applyTargetEffects(fx: Awaited<ReturnType<Workflow["effectsResolve"]>>, data: ReturnType<Workflow["effectsApplicationData"]>) {
     this.effectTargetsSelected();
-    const { useCE, ceEffect, ceTargetEffect, daeInstalled, hasActivityEffects, hasOtherActivityEffects, activityEffects, onSaveActivityEffects,
-      otherActivityEffects, onSaveOtherActivityEffects, ammunitionEffects, onSaveAmmunitionEffects } = fx;
-    const { ammunition, ammunitionHasSave } = ammo;
-    const { ammunitionEffectTargets, ammunitionEffectTargetsOnSave } = ammoTargets;
+    const { useCE, ceEffect, ceTargetEffect, main, other, ammunition, ammo } = fx;
     const { doEffectsData } = data;
+    const forced = this.forceApplyEffects;
+    const saves = (activity: Activity | undefined | null) => !!(activity?.save || activity?.check);
+    type Lane = typeof main;
+    // One source on one target: its effects, then its on-save effects, then its statuses and on-save statuses
+    const applyLane = async (lane: Lane, token: TokenDocument.Implementation, on: { effects: boolean, statuses: boolean, onSave: boolean }, afterEffects?: () => Promise<void>) => {
+      if (!lane.activity) return;
+      const apply = async (effects: ActiveEffect.Implementation[]) => {
+        if (effects.length) await globalThis.DAE.doActivityEffects(lane.activity, true, [token], effects.map(ef => ef.uuid), doEffectsData);
+      };
+      if (on.effects) await apply(lane.applied);
+      await afterEffects?.();
+      if (on.onSave) await apply(lane.onSave);
+      if (on.statuses) await this.applyActivityStatuses(lane.activity, token, false);
+      if (on.onSave) await this.applyActivityStatuses(lane.activity, token, true);
+    };
     for (const token of this.targets.documents) {
       const tokenDamages = this.damageList?.find(di => di.targetUuid === token.uuid);
       if (tokenDamages) {
@@ -3597,105 +3548,44 @@ export class Workflow {
             return components;
           }, {});
       }
-
-      if (this.forceApplyEffects || this.effectTargets.has(token)) {
-        if (hasActivityEffects && (!ceTargetEffect || ["none", "both", "itempri"].includes(useCE))) {
-          let selectedEffects = activityEffects;
-          if (!this.forceApplyEffects) {
-            selectedEffects = activityEffects.filter(ef =>
-              this.effectTargets?.has(token) && (
-                !(this.activity.save || this.activity.check)
-                || this.failedSaves.has(token)
-              )
-            );
-          }
-          const effectsToApplyUuids = selectedEffects.map(ef => ef.uuid);
-          if (effectsToApplyUuids?.length > 0) {
-            await globalThis.DAE.doActivityEffects(this.activity, true, [token], effectsToApplyUuids, doEffectsData);
-          }
-        }
-        if (ceTargetEffect && ceEffect && this.activity.item && token.actor
-          && (["both", "cepri", "ceOnly"].includes(useCE) || (useCE === "itempri" && !hasActivityEffects))) {
+      const failed = this.failedSaves.has(token);
+      const reached = forced || this.effectTargets.has(token);
+      await applyLane(main, token, {
+        // Convenient Effects' effect may stand in for the activity's
+        effects: reached && (!ceTargetEffect || ["none", "both", "itempri"].includes(useCE)) && (forced || !saves(this.activity) || failed),
+        statuses: reached, onSave: this.effectTargetsOnSave.has(token)
+      }, async () => {
+        if (reached && ceTargetEffect && ceEffect && this.activity.item && token.actor
+          && (["both", "cepri", "ceOnly"].includes(useCE) || (useCE === "itempri" && !main.hasEffects))) {
           await this.#applyCEEffect(ceEffect, token.actor, data);
         }
-      }
-
-      if (this.effectTargetsOnSave.has(token) && onSaveActivityEffects.length > 0) {
-        const effectsToApplyUuids = onSaveActivityEffects.map(ef => ef.uuid);
-        if (effectsToApplyUuids?.length > 0) {
-          await globalThis.DAE.doActivityEffects(this.activity, true, [token], effectsToApplyUuids, doEffectsData)
-        }
-      }
-      if (this.forceApplyEffects || this.effectTargets.has(token)) await this.applyActivityStatuses(this.activity, token, false);
-      if (this.effectTargetsOnSave.has(token)) await this.applyActivityStatuses(this.activity, token, true);
-      if (this.forceApplyEffects || this.otherEffectTargets.has(token)) {
-        if (hasOtherActivityEffects) {
-          let selectedEffects = otherActivityEffects;
-          if (!this.forceApplyEffects) {
-            selectedEffects = otherActivityEffects.filter(ef =>
-              this.otherActivationMatches?.has(token) && this.otherEffectTargets?.has(token) && (
-                !(this.otherActivity?.save || this.otherActivity?.check)
-                || this.failedSaves.has(token)
-              )
-            );
-          }
-          const effectsToApplyUuids = selectedEffects.map(ef => ef.uuid);
-          if (effectsToApplyUuids?.length > 0) {
-            await globalThis.DAE.doActivityEffects(this.otherActivity, true, [token], effectsToApplyUuids, doEffectsData)
-          }
-        }
-      }
-      if (this.otherEffectTargetsOnSave.has(token) && onSaveOtherActivityEffects.length > 0) {
-        const effectsToApplyUuids = onSaveOtherActivityEffects.map(ef => ef.uuid);
-        if (effectsToApplyUuids?.length > 0) {
-          await globalThis.DAE.doActivityEffects(this.otherActivity, true, [token], effectsToApplyUuids, doEffectsData)
-        }
-      }
-      if (this.otherActivity) {
-        const otherApplies = this.forceApplyEffects || (this.otherActivationMatches?.has(token) && this.otherEffectTargets.has(token)
-          && (!(this.otherActivity.save || this.otherActivity.check) || this.failedSaves.has(token)));
-        if (otherApplies) await this.applyActivityStatuses(this.otherActivity, token, false);
-        if (this.otherEffectTargetsOnSave.has(token)) await this.applyActivityStatuses(this.otherActivity, token, true);
-      }
-      if (ammunition) {
-        const applies = this.forceApplyEffects
-          || (ammunitionEffectTargets.has(token) && (!ammunitionHasSave || this.failedSaves.has(token)));
-        const uuids = [...(applies ? ammunitionEffects : []), ...(ammunitionEffectTargetsOnSave.has(token) ? onSaveAmmunitionEffects : [])].map(ef => ef.uuid);
-        if (daeInstalled && uuids.length) await globalThis.DAE.doActivityEffects(ammunition, true, [token], uuids, doEffectsData);
-        if (applies) await this.applyActivityStatuses(ammunition, token, false);
-        if (ammunitionEffectTargetsOnSave.has(token)) await this.applyActivityStatuses(ammunition, token, true);
-      }
+      });
+      const otherReached = forced || (!!this.otherActivationMatches?.has(token) && this.otherEffectTargets.has(token) && (!saves(this.otherActivity) || failed));
+      await applyLane(other, token, { effects: otherReached, statuses: otherReached, onSave: this.otherEffectTargetsOnSave.has(token) });
+      const ammunitionReached = forced || (ammo.ammunitionEffectTargets.has(token) && (!ammo.ammunitionHasSave || failed));
+      await applyLane(ammunition, token, { effects: ammunitionReached, statuses: ammunitionReached, onSave: ammo.ammunitionEffectTargetsOnSave.has(token) });
     }
   }
 
   /** Self effects: all of them when targets were affected, only "apply to self always" ones when not */
-  async applySelfEffects(fx: Awaited<ReturnType<Workflow["effectsResolve"]>>, ammo: Awaited<ReturnType<Workflow["effectsMatchTargets"]>>, ammoTargets: Awaited<ReturnType<Workflow["effectsSelectTargets"]>>, data: ReturnType<Workflow["effectsApplicationData"]>): Promise<ActiveEffect.Implementation[]> {
+  async applySelfEffects(fx: Awaited<ReturnType<Workflow["effectsResolve"]>>, data: ReturnType<Workflow["effectsApplicationData"]>): Promise<ActiveEffect.Implementation[]> {
     this.effectTargetsSelected();
-    const { daeInstalled, activitySelfEffects, activitySelfAllEffect, otherActivitySelfEffects, otherActivitySelfAllEffects, ammunitionSelfEffects, ammunitionSelfAllEffects } = fx;
-    const { ammunition } = ammo;
-    const { ammunitionEffectTargets } = ammoTargets;
-    const { doEffectsData } = data;
-    let selfEffects: ActiveEffect.Implementation[] = [];
-    // Forced (the card's apply effects button): effectTargets is left empty, the self effects still go on
-    if (this.forceApplyEffects || this.effectTargets.documents.length > 0) selfEffects = activitySelfEffects;
-    else selfEffects = activitySelfAllEffect;
+    const { main, other, ammunition, ammo } = fx;
     const selfToken = tokenOf(tokenFor(this.actor, { create: true }));
-    if (selfEffects.length > 0 && selfToken) {
-      await globalThis.DAE.doActivityEffects(this.activity, true, [selfToken], selfEffects.map(ef => ef.uuid), doEffectsData)
-    }
-
-    let otherSelfEffects: ActiveEffect.Implementation[] = [];
-    if (this.forceApplyEffects || this.otherEffectTargets.documents.length > 0) otherSelfEffects = otherActivitySelfEffects;
-    else otherSelfEffects = otherActivitySelfAllEffects;
-    if (otherSelfEffects.length > 0 && selfToken) {
-      await globalThis.DAE.doActivityEffects(this.otherActivity, true, [selfToken], otherSelfEffects.map(ef => ef.uuid), doEffectsData)
-    }
-    const ammunitionSelf = ammunitionEffectTargets.documents.length > 0 ? ammunitionSelfEffects : ammunitionSelfAllEffects;
-    if (daeInstalled && ammunition && ammunitionSelf.length > 0 && selfToken) {
-      await globalThis.DAE.doActivityEffects(ammunition, true, [selfToken], ammunitionSelf.map(ef => ef.uuid), doEffectsData);
-    }
+    const applySelf = async (lane: typeof main, targetsAffected: boolean) => {
+      const effects = targetsAffected ? lane.self : lane.selfAlways;
+      if (lane.activity && effects.length > 0 && selfToken) {
+        await globalThis.DAE.doActivityEffects(lane.activity, true, [selfToken], effects.map(ef => ef.uuid), data.doEffectsData);
+      }
+      return effects;
+    };
+    // Forced (the card's apply effects button): effectTargets is left empty, the self effects still go on
+    const selfEffects = await applySelf(main, this.forceApplyEffects || this.effectTargets.documents.length > 0);
+    await applySelf(other, this.forceApplyEffects || this.otherEffectTargets.documents.length > 0);
+    await applySelf(ammunition, ammo.ammunitionEffectTargets.documents.length > 0);
     return selfEffects;
   }
+
 
   /** The Convenient Effects self effect */
   async applyCESelfEffect(fx: Awaited<ReturnType<Workflow["effectsResolve"]>>, data: ReturnType<Workflow["effectsApplicationData"]>, selfEffects: ActiveEffect.Implementation[]) {

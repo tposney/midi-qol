@@ -20,11 +20,11 @@ export function registerEffectsSteps(): void {
     await workflow.expireTargetEffects(specialExpiries);
     if (workflow.damageOnly || !await workflow.effectsMayApply()) return "midi-qol.RollFinished";
     if (!workflow.activity.item) return "midi-qol.RollFinished";
-    const fx = await workflow.effectsResolve(ammo.ammunition, ammoTargets.ammunitionEffectTargets);
+    const fx = await workflow.effectsResolve(ammoTargets);
     const data = workflow.effectsApplicationData();
-    await workflow.applyTargetEffects(fx, ammo, ammoTargets, data);
+    await workflow.applyTargetEffects(fx, data);
     await workflow.triggerTargetMacros(["postTargetEffectApplication"], workflow.targets);
-    const selfEffects = await workflow.applySelfEffects(fx, ammo, ammoTargets, data);
+    const selfEffects = await workflow.applySelfEffects(fx, data);
     await workflow.applyCESelfEffect(fx, data, selfEffects);
     await placeOwnEnchantment(workflow);
     return "midi-qol.RollFinished";
