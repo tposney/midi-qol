@@ -2,7 +2,7 @@
   "id": "midi-qol",
   "title": "Midi QOL",
   "description": "Automates rolling weapon/spell attacks and applying damage amongst other things",
-  "version": "14.7.1",
+  "version": "14.7.2",
   "authors": [
     {
       "name": "Tim Posney",
@@ -42,7 +42,7 @@
         "type": "system",
         "compatibility": {
           "minimum": "6.1.0",
-          "verified": "6.1.0",
+          "verified": "6.1.2",
           "maximum": "6.1.999"
         }
       }
@@ -61,7 +61,7 @@
         "type": "module",
         "manifest": "https://github.com/tposney/dae/releases/download/latest-dnd6/module.json",
         "compatibility": {
-          "minimum": "14.6.10"
+          "minimum": "14.6.11"
         }
       }
     ]
@@ -159,7 +159,7 @@
   ],
   "compatibility": {
     "minimum": "14.369",
-    "verified": "14.370",
+    "verified": "14.371",
     "maximum": "14.999"
   },
   "bugs": "https://github.com/tposney/midi-qol/issues",
@@ -168,6 +168,6 @@
   },
   "url": "https://github.com/tposney/midi-qol",
   "manifest": "https://github.com/tposney/midi-qol/releases/download/latest-dnd6/module.json",
-  "download": "https://github.com/tposney/midi-qol/releases/download/v14.7.1/midi-qol-v14.7.1.zip",
+  "download": "https://github.com/tposney/midi-qol/releases/download/v14.7.2/midi-qol-v14.7.2.zip",
   "changelog": "https://github.com/tposney/midi-qol/blob/dnd5e-6.1/Changelog.md"
 }
