@@ -8,7 +8,7 @@ import { Activity, ChatMessageRenderOptions, DamageApplicationOptions, Dnd5eChat
 import { checkRule, configSettings, safeGetGameSetting } from "../settings.js";
 import { getRemoveAllButtons, getRemoveAttackButtons, getRemoveDamageButtons, midiRenderAttackRoll,
   midiRenderDamageRolls, midiRenderOtherDamageRolls, midiRenderBonusDamageRolls, midiRenderFormulaRoll, renderRollAttributionIcon, renderSaveRollHTML,
-  getAdvantageModeTitle, getTokenName, renderAttributionTooltip, tokenPortrait, activityHasAreaTarget, isActivityType } from "../utils.js";
+  getAdvantageModeTitle, getTokenName, renderAttributionTooltip, tokenPortrait, activityHasAreaTarget, countPlacedTemplates, isActivityType } from "../utils.js";
 import { saveDisplayMode } from "../lib/saveVisibility.js";
 import { MODULE_ID, MQDamageRollTypes } from "../../midi-qol.js";
 import { Workflow } from "../Workflow.js";
@@ -70,7 +70,7 @@ export function midiButtonVisibility(message: Dnd5eChatMessage | undefined, acti
     teleported: !!progress.teleported,
     // Every template the use places is on the card (cards before 14.6.9 recorded it in progress)
     templatesPlaced: !!progress.templatesPlaced || (activityHasAreaTarget(activity)
-      && (midi.state?.templateUuids?.length ?? 0) >= (Number(activity?.target?.template?.count) || 1))
+      && countPlacedTemplates(midi.state?.templateUuids) >= (Number(activity?.target?.template?.count) || 1))
   };
 }
 

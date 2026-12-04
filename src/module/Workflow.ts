@@ -82,6 +82,7 @@ import {
   getActivityDefaultDamageType,
   activityHasAreaTarget,
   expectedTemplateCount,
+  countPlacedTemplates,
   getSaveMultiplierForActivity,
   checkActivityRange,
   isRangeCheckable,
@@ -1713,7 +1714,7 @@ export class Workflow {
   }
 
   get needTemplate(): boolean {
-    return this.expectedTemplateCount > 0 && this.templateUuids.length < this.expectedTemplateCount;
+    return this.expectedTemplateCount > 0 && countPlacedTemplates(this.templateUuids) < this.expectedTemplateCount;
   }
 
   get itemUuid(): string | undefined {
@@ -2309,7 +2310,9 @@ export class Workflow {
   async processPlacedTemplates(templates: MeasuredTemplateDocument[], activity?: Activity): Promise<boolean> {
     if (!templates || templates.length === 0) return false;
     const expectedCount = Number(activity?.target?.template?.count) || 1;
-    if (templates.length < expectedCount) {
+    // A spell's several areas may be one region with a shape each
+    const placed = countPlacedTemplates(templates.map(tDoc => (tDoc._id && canvas.scene?.regions.get(tDoc._id)?.uuid) || tDoc.uuid).filter((uuid): uuid is string => !!uuid));
+    if (placed < expectedCount) {
       // Incomplete placement: delete any templates placed so far
       for (const tDoc of templates) {
         try { await tDoc.delete(); } catch (e) { /* template may already be gone */ }
@@ -2325,7 +2328,7 @@ export class Workflow {
       if (docToStore.uuid) this.templateUuid = docToStore.uuid;  // setter pushes to array + persists
       await this.setupTemplateCleanup(docToStore);
     }
-    this.placedTemplateCount = templates.length;
+    this.placedTemplateCount = placed;
     // Auto-target before attaching region behaviors so attachToken "target" resolution
     // sees the template targets rather than the stale pre-template selection
     this.selectAllTemplateTargets(activity);
@@ -2607,7 +2610,7 @@ export class Workflow {
 
   async WorkflowState_AwaitTemplate(): Promise<WorkflowState> {
     if (debugEnabled > 0) warn("WorkflowState_AwaitTemplate started");
-    if (this.templateUuids.length >= this.expectedTemplateCount) {
+    if (countPlacedTemplates(this.templateUuids) >= this.expectedTemplateCount) {
       if (debugEnabled > 0) warn("WorkflowState_AwaitTemplate context - template placed", "needTemplate", this.needTemplate, "needItemCard", this.needItemCard, "itemUseComplete", this.itemUseComplete);
       return this.WorkflowState_TemplatePlaced;
     }

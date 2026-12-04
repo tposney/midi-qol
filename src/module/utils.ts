@@ -4871,10 +4871,9 @@ export function checkNearby(
   }
 ): boolean {
   const token = getToken(tokenRef);
-  const tokenDisposition = token?.document.disposition;
-  if (tokenDisposition === 0) options.relative = false;
   if (!token) return false;
-  return findNearby(disposition, token, distance, options).length !== 0;
+  // The caller's options are left as given
+  return findNearby(disposition, token, distance, token.document.disposition === 0 ? { ...options, relative: false } : options).length !== 0;
 }
 
 export function hasCondition(
@@ -6642,7 +6641,7 @@ export async function reactionDialog(
       dialog.render({ force: true });
     });
   } catch (err) {
-    const message = `reaactionDialog error ${actor?.name} ${actor?.uuid} ${triggerTokenUuid}`;
+    const message = `reactionDialog error ${actor?.name} ${actor?.uuid} ${triggerTokenUuid}`;
     TroubleShooter.recordError(err, message);
     throw err;
   }
@@ -10182,6 +10181,17 @@ export function activityHasAreaTarget(activity?: Activity): boolean {
 }
 
 /** The templates a use of the activity places by hand: none when it has no area or places its own */
+/**
+ * The areas placed, of what expectedTemplateCount counts: dnd5e places a spell's several areas (a wall's panels) as one
+ * region with a shape each.
+ */
+export function countPlacedTemplates(uuids: readonly string[] = []): number {
+  return uuids.reduce((n, uuid) => {
+    const doc = fromUuidSync(uuid);
+    return n + (doc instanceof RegionDocument ? Math.max(doc.shapes.length, 1) : 1);
+  }, 0);
+}
+
 export function expectedTemplateCount(activity?: Activity): number {
   return activity && activityHasAreaTarget(activity) && !activityHasAutoPlaceTemplate(activity) ? Number(activity.target?.template?.count) || 1 : 0;
 }
@@ -10291,13 +10301,13 @@ export function convertDuration(
 }
 
 export function getSaveRollModeFor(abilityId: string) {
-  if (configSettings.rollChecksBlind.includes("all") || configSettings.rollChecksBlind.includes(abilityId))
+  if (configSettings.rollSavesBlind.includes("all") || configSettings.rollSavesBlind.includes(abilityId))
     return "blind";
   return configSettings.autoCheckSaves !== "allShow" ? "gm" : "public";
 }
 
 export function getCheckRollModeFor(abilityId: string) {
-  if (configSettings.rollSavesBlind.includes("all") || configSettings.rollSavesBlind.includes(abilityId))
+  if (configSettings.rollChecksBlind.includes("all") || configSettings.rollChecksBlind.includes(abilityId))
     return "blind";
   return configSettings.autoCheckSaves !== "allShow" ? "gm" : "public";
 }

@@ -162,6 +162,9 @@ async function writeRegion(
   });
 }
 
+/** Activation types taken at their own time, never as part of an attack (auto-pairing skips them) */
+const OWN_TIME = new Set(["bonus", "reaction", "minute", "hour", "day", "longRest", "shortRest", "encounter", "turnStart", "turnEnd", "legendary", "mythic", "lair"]);
+
 /** Clears a cancelled use's state, so a resubmitted config starts afresh. */
 function clearAbandonedUse(...configs: (ActivityUseConfiguration | undefined)[]) {
   for (const config of configs) {
@@ -2403,10 +2406,13 @@ export let MidiActivityMixin = Base => {
         return this._otherActivity as null;
       }
 
-      // Prefer a sole automationOnly candidate, else a sole compatible one; ambiguity means no pairing
+      // Prefer a sole automationOnly candidate, else a sole compatible one; ambiguity means no pairing. Never a check (in
+      // dnd5e's books every check beside an attack is the target's escape) or an activity with its own time (a Stirge's
+      // turn-start damage, a bonus-action Cast)
       const soleCandidate = (filter: (a: any) => boolean) => {
         // @ts-expect-error no dnd5e-types
-        const options = this.item.system.activities.filter(a => filter(a) && a.isOtherActivityCompatible && a.uuid !== this.uuid);
+        const options = this.item.system.activities.filter(a => filter(a) && a.isOtherActivityCompatible && a.uuid !== this.uuid
+          && a.type !== "check" && !OWN_TIME.has(a.activation?.type ?? ""));
         return options.length === 1 ? options[0] : undefined;
       };
       this._otherActivity = soleCandidate(a => a.midiProperties?.automationOnly) ?? soleCandidate(() => true);
