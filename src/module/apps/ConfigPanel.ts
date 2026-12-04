@@ -1,6 +1,6 @@
 import { HUD_ROLES, ROLE_DEFAULT_KEY, hudChoices, tableChoice } from "../services/turnModel/hud.js";
 import { declaredRuleRows, serviceBlocks, storedServiceChoices } from "../lib/serviceSettings.js";
-import { optionalRulesApi } from "../../rules/registry.js";
+import { optionalRulesApi, ruleSchemaControl } from "../../rules/registry.js";
 import { overlaySources, setOverlaySources } from "../lib/entries/overlays.js";
 import { reachRows, storedReach, type ReachRange } from "../services/interactions/registry.js";
 import { SETTINGS_FEATURES, SETTINGS_PROFILES, levelOf, profileOf, sameValue, type SettingsFeature, type SettingsProfile } from "../lib/settingsFeatures.js";
@@ -58,13 +58,19 @@ function rowContext(row: SettingRowLayout, context: Record<string, unknown>): Re
   const search = [row.key ?? "", entry?.was ? i18n(`midi-qol.Config.Tabs.${entry.was}`) : ""].join(" ").trim();
   if (part) return { part: `${ROW_TEMPLATES}/${part.replace(/[^A-Za-z0-9]/g, "_")}.hbs`, shownWhen: row.shownWhen, search };
   if (!row.key || !entry?.control) return undefined;
+  // An optional rule's setting: what it is (label, hint, control, limits) is its rule's schema field's; the table only
+  // says where its row is and how its choices are presented
+  const schema = entry.control === "schema" ? ruleSchemaControl(row.key) : undefined;
+  if (entry.control === "schema" && !schema) return undefined;
+  const label = schema?.label ?? entry.label, hint = schema?.hint ?? entry.hint;
   const value = foundry.utils.getProperty(configSettings, row.key);
-  const options = entry.choices ? foundry.utils.getProperty(context, entry.choices) as Record<string, string | { label?: string }> | undefined : undefined;
+  const options = (entry.choices ? foundry.utils.getProperty(context, entry.choices) : schema?.choices) as Record<string, string | { label?: string }> | undefined;
+  const limit = (own: string | undefined, fromField: number | undefined) => own ?? (fromField === undefined ? undefined : String(fromField));
   return {
-    name: row.key, label: entry.label ? i18n(entry.label) : row.key, hint: entry.hint ? i18n(entry.hint) : "", control: entry.control,
-    value, options, choiceHints: entry.choiceHints && options && detailShown(entry.hint, entry.choiceHints) ? choiceHints(entry.choiceHints, options, value, !entry.plain) : undefined,
-    hintItems: entry.hintItems && detailShown(entry.hint, entry.hintItems.key) ? entry.hintItems.items.map(item => i18n(`${entry.hintItems!.key}.${item}`)) : undefined,
-    midiSelect: !!entry.midiSelect, localize: !entry.plain, step: entry.step, min: entry.min, max: entry.max, placeholder: entry.placeholder,
+    name: row.key, label: label ? i18n(label) : row.key, hint: hint ? i18n(hint) : "", control: schema?.control ?? entry.control,
+    value, options, choiceHints: entry.choiceHints && options && detailShown(hint, entry.choiceHints) ? choiceHints(entry.choiceHints, options, value, !entry.plain) : undefined,
+    hintItems: entry.hintItems && detailShown(hint, entry.hintItems.key) ? entry.hintItems.items.map(item => i18n(`${entry.hintItems!.key}.${item}`)) : undefined,
+    midiSelect: !!entry.midiSelect, localize: !entry.plain, step: limit(entry.step, schema?.step), min: limit(entry.min, schema?.min), max: limit(entry.max, schema?.max), placeholder: entry.placeholder,
     shownWhen: row.shownWhen, search
   };
 }
@@ -574,7 +580,7 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
     context.declaredRules = declaredRuleRows(listedRules, isOwnRuleSetting);
     context.hasDeclaredRules = context.declaredRules.length > 0;
     // Targeting rules people know from the Measurement tab: shown at their step, set where they are
-    context.ruleCopies = ["coverCalculation", "wallsBlockRange", "checkRange"].map(key => ({ label: MIDI_SETTINGS[`optionalRules.${key}`]?.label ?? key, mirrors: `optionalRules.${key}`, tab: "midi-qol.Config.Tabs.measurement" }));
+    context.ruleCopies = ["coverCalculation", "wallsBlockRange", "checkRange"].map(key => ({ label: key, mirrors: `optionalRules.${key}`, tab: "midi-qol.Config.Tabs.measurement" }));
     context = foundry.utils.mergeObject(await super._prepareContext(options), context, { inplace: false });
     context.concentrationDisabled =safeGetGameSetting("dnd5e", "disableConcentration");
     const attackRollVisibility = safeGetGameSetting("dnd5e", "attackRollVisibility") as string;

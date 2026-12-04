@@ -21,7 +21,7 @@ export function registerActiveDefenceRule() {
   const rule = declareRule({ id: ACTIVE_DEFENCE_RULE, setting: "activeDefence", service: "useFlow", label: "midi-qol.ActiveDefence.Name",
     settings: () => ({
       activeDefence: new foundry.data.fields.BooleanField({ label: "midi-qol.ActiveDefence.Name", hint: "midi-qol.ActiveDefence.Hint", initial: false }),
-      activeDefenceModifier: new foundry.data.fields.NumberField({ label: "midi-qol.ActiveDefenceModifier.Name", hint: "midi-qol.ActiveDefenceModifier.Hint", initial: 11 }),
+      activeDefenceModifier: new foundry.data.fields.NumberField({ label: "midi-qol.ActiveDefenceModifier.Name", hint: "midi-qol.ActiveDefenceModifier.Hint", initial: 11, step: 0.1 }),
       activeDefenceShow: new foundry.data.fields.StringField({ label: "midi-qol.ActiveDefenceShow.Name", hint: "midi-qol.ActiveDefenceShow.Hint", initial: "self",
         choices: Object.fromEntries(Object.entries(CONFIG.ChatMessage?.modes ?? {}).filter(([mode]) => mode !== "ic").map(([mode, { label }]) => [mode, label])) })
     }) });

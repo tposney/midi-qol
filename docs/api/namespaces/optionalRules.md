@@ -59,7 +59,7 @@ A module's rule: its provider registered by the module; declared here for the li
 
 **Returns** `RuleInfo`
 
-Defined in `rules/registry.ts:161`
+Defined in `rules/registry.ts:192`
 
 ### list
 
@@ -71,7 +71,7 @@ The rules with their state and their settings' current values (for a configurati
 
 **Returns** `{ on: boolean; registered: boolean; available: boolean; settings: { value: unknown; key: string; type: "string" | "number" | "boolean"; lab…`
 
-Defined in `rules/registry.ts:154`
+Defined in `rules/registry.ts:185`
 
 ### on
 
@@ -127,4 +127,4 @@ undeclare(id: string): void
 
 **Returns** `void`
 
-Defined in `rules/registry.ts:162`
+Defined in `rules/registry.ts:193`

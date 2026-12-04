@@ -1,6 +1,7 @@
 import { MODULE_ID } from "../../midi-qol.js";
 import { ConfigSettings, configSettings } from "../settings.js";
 import { MIDI_SETTINGS } from "./settingsTable.js";
+import { ruleSchemaControl } from "../../rules/registry.js";
 
 /*
  * The settings registry: every setting midi reads, declared once — midi's stored ConfigSettings (its keys in
@@ -48,8 +49,10 @@ function midiConfigDeclarations(): SettingDeclaration[] {
   const defaults = new ConfigSettings();
   return Object.entries(MIDI_SETTINGS).map(([key, entry]) => {
     const value = foundry.utils.getProperty(defaults, key);
+    // An optional rule's setting is described by its rule's schema
+    const schema = entry.control === "schema" ? ruleSchemaControl(key) : undefined;
     return { module: MODULE_ID, key, store: "config" as const, scope: "world" as const, type: typeOf(value), default: value,
-      group: entry.group, label: entry.label, hint: entry.hint };
+      group: entry.group, label: schema?.label ?? entry.label, hint: schema?.hint ?? entry.hint };
   });
 }
 

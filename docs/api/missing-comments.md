@@ -691,7 +691,7 @@
 | `MidiQOL.optionalRules.conditions.get` | status | rules/conditionRules.ts:65 |
 | `MidiQOL.optionalRules.conditions.register` | status, rule | rules/conditionRules.ts:38 |
 | `MidiQOL.optionalRules.conditions.remove` | status | rules/conditionRules.ts:66 |
-| `MidiQOL.optionalRules.undeclare` | id | rules/registry.ts:162 |
+| `MidiQOL.optionalRules.undeclare` | id | rules/registry.ts:193 |
 | `MidiQOL.requests.for` | actorUuid | module/lib/requests.ts:145 |
 | `MidiQOL.requests.unregisterHandler` | type | module/lib/requests.ts:43 |
 | `MidiQOL.rules.register` | source, rule, options | module/lib/entries/rules.ts:47 |

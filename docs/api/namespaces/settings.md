@@ -34,7 +34,7 @@ Every declared setting: midi's config keys, midi's game settings, then the modul
 
 **Returns** `SettingDeclaration[]`
 
-Defined in `module/lib/settingsRegistry.ts:91`
+Defined in `module/lib/settingsRegistry.ts:94`
 
 ### get
 
@@ -53,7 +53,7 @@ A declared setting's current value
 
 **Returns** `unknown`
 
-Defined in `module/lib/settingsRegistry.ts:105`
+Defined in `module/lib/settingsRegistry.ts:108`
 
 ### migrateClientToUser
 
@@ -84,7 +84,7 @@ A module's setting for its provider or contributor: a game setting of the module
 
 **Returns** `SettingDeclaration`
 
-Defined in `module/lib/settingsRegistry.ts:77`
+Defined in `module/lib/settingsRegistry.ts:80`
 
 ### registered
 
@@ -96,4 +96,4 @@ The settings modules registered (the panel's Modules tab)
 
 **Returns** `SettingDeclaration[]`
 
-Defined in `module/lib/settingsRegistry.ts:96`
+Defined in `module/lib/settingsRegistry.ts:99`

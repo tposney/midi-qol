@@ -149,6 +149,37 @@ export async function setRuleSetting(ruleIdOrSetting: string, key: string, value
   await game.settings?.set("midi-qol", "ConfigSettings" as never, configSettings as never);
 }
 
+/** How a schema's field is drawn: its control and what the control needs, from the field itself */
+export interface SchemaControl {
+  label: string;
+  hint?: string;
+  control: "checkbox" | "select" | "number" | "text";
+  choices?: Record<string, unknown>;
+  min?: number;
+  max?: number;
+  step?: number;
+}
+
+/**
+ * One of midi's own optional rule settings as its rule's schema describes it (the settings panel draws its row from this)
+ * @param key the setting's key in ConfigSettings.optionalRules (with or without the "optionalRules." prefix)
+ */
+export function ruleSchemaControl(key: string): SchemaControl | undefined {
+  const name = key.replace(/^optionalRules\./, "");
+  for (const info of rules.values()) {
+    if (!isMidiSetting(info.setting) || Array.isArray(info.settings)) continue;
+    const spec = ruleSettingSpecs(info).find(s => s.key === name);
+    if (!spec) continue;
+    const field = spec.field as { min?: number, max?: number, step?: number } | undefined;
+    return {
+      label: spec.label, ...(spec.hint ? { hint: spec.hint } : {}), ...(spec.choices ? { choices: spec.choices } : {}),
+      control: spec.type === "boolean" ? "checkbox" : spec.choices ? "select" : spec.type === "number" ? "number" : "text",
+      ...(typeof field?.min === "number" ? { min: field.min } : {}), ...(typeof field?.max === "number" ? { max: field.max } : {}), ...(typeof field?.step === "number" ? { step: field.step } : {})
+    };
+  }
+  return undefined;
+}
+
 export const optionalRulesApi = {
   /** The rules with their state and their settings' current values (for a configuration panel) */
   list: () => [...rules.values()].map(info => ({ ...info, on: isMidiSetting(info.setting) ? (info.mechanic ? mechanicOn(info.setting) : ruleOn(info.setting)) : ruleActive(info.id),

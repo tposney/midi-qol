@@ -63,7 +63,7 @@ The Table settings opened (a GM's), at a section ("<tab>:<section id>") when one
 
 **Returns** `Promise<void>`
 
-Defined in `module/apps/ConfigPanel.ts:162`
+Defined in `module/apps/ConfigPanel.ts:168`
 
 ### profiles
 
