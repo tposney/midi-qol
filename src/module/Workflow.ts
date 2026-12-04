@@ -3763,7 +3763,8 @@ export class Workflow {
     const concentrationUuid = this.actor.effects.get(this.concentrationId ?? "")?.uuid ?? undefined;
     this.recordEffectOrigin(effectData, concentrationUuid);
     if (concentrationUuid) foundry.utils.setProperty(effectData, "flags.dnd5e.dependentOn", concentrationUuid);
-    await CEAddEffectWith({ effectData, effectName, uuid, origin, overlay: false });
+    // No name with the data: Convenient Effects would add its own effect by that name and drop what was prepared here
+    await CEAddEffectWith({ effectData, uuid, origin, overlay: false });
   }
 
   /**
