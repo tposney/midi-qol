@@ -894,6 +894,7 @@ export declare const midiLoadApi: {
         readonly eventRecord: typeof import("./module/lib/entries/engine.js").eventRecord;
         readonly i18n: (key: SelectOptionValue) => string;
         readonly isActivity: typeof import("./module/lib/entries/homes.js").isActivity;
+        readonly isReactionRule: typeof import("./module/lib/entries/engine.js").isReactionRule;
         readonly itemOfEffect: typeof import("./module/lib/entries/rules.js").itemOfEffect;
         readonly matchesRole: typeof import("./module/lib/entries/rules.js").matchesRole;
         readonly mergeOverlay: typeof import("./module/lib/entries/overlayMerge.js").mergeOverlay;

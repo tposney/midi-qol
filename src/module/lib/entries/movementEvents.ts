@@ -202,6 +202,6 @@ export function registerMovementEvents() {
   registerEvent(ENTERS_SPACE, { label: "The creature's own move entered another creature's space (once each per move)" });
   registerEvent(SPACE_ENTERED, { label: "Another creature's own move entered the creature's space (once per move)" });
   registerAction("move", moveAction);
-  registerAction("opportunityAttack", opportunityAttackAction);
+  registerAction("opportunityAttack", opportunityAttackAction, { reaction: true });
   Hooks.on("moveToken", (token, movement, _operation, user) => onMoveToken(token, movement as never, user as User.Implementation | undefined));
 }

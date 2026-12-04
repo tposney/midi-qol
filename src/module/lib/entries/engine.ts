@@ -107,12 +107,14 @@ export interface EventWording {
   group?: string;
   /** false: never offered as a trigger (a use's own steps) */
   offered?: false;
+  /** The event is a reaction's (its rules are part of how the creature reacts: reactionOffers) */
+  reaction?: true;
   /** What `{s}` is: a use, or a creature (the default) */
   about?: "use" | "creature";
   /** Only for entries that live here */
   only?: EntryHome;
 }
-export interface EventRecord { id: string, label: string, sentence?: string, step?: string, group?: string, about: "use" | "creature", only?: EntryHome, offered?: false }
+export interface EventRecord { id: string, label: string, sentence?: string, step?: string, group?: string, about: "use" | "creature", only?: EntryHome, offered?: false, reaction?: true }
 
 export interface EventDefinition {
   label?: string;
@@ -151,6 +153,8 @@ export type ActionSentence = (action: Record<string, unknown>, words: ActionWord
 /** An action's data model: its own fields, which the entries form draws (lib/entries/actionModels.ts for midi's) */
 export type ActionModel = typeof foundry.abstract.DataModel<foundry.data.fields.DataSchema, null>;
 type ActionMeta = { label?: string, sentence?: ActionSentence, model?: ActionModel, initial?: Record<string, unknown>,
+  /** The action takes the creature's reaction (an opportunity attack) */
+  reaction?: boolean,
   /** Which of its sentence templates says it (sentenceTemplates.ts): "kind", "level?,maxLevel?"... */
   variants?: string,
   /** The lang keys its sentence templates are under, when not midi's own (a module's: "my-module.Template.myAction") */
@@ -182,7 +186,8 @@ function eventRecordOf(id: string, definition: EventDefinition | undefined): Eve
   const sentence = word("sentence");
   return {
     id, label: word("label") ?? (sentence ? labelOf(sentence) : undefined) ?? definition?.label ?? id, sentence, step: word("step"), group: wording.group,
-    about: wording.about ?? "creature", only: wording.only, ...(wording.offered === false ? { offered: false as const } : {})
+    about: wording.about ?? "creature", only: wording.only, ...(wording.offered === false ? { offered: false as const } : {}),
+    ...(wording.reaction ? { reaction: true as const } : {})
   };
 }
 
@@ -203,11 +208,11 @@ export function eventRecord(id: string): EventRecord {
  * which of them says it; sentenceTemplates.ts) and its label. Its stored form is `{ type: key, ...its fields }`.
  * @param key the action's type, as stored in a rule's actions
  * @param handler runs the action; its result's `success` picks the action's `then` or `else`
- * @param options `priority`: its order among the registered actions (higher first); `label`; `sentence`; `model`; `initial`; `variants`; `templates`
+ * @param options `priority`: its order among the registered actions (higher first); `label`; `sentence`; `model`; `initial`; `variants`; `templates`; `reaction`: it takes the creature's reaction
  */
-export function registerAction(key: string, handler: ActionHandler, options: { priority?: number, label?: string, sentence?: ActionSentence, model?: ActionModel, initial?: Record<string, unknown>, variants?: string, templates?: string } = {}): () => void {
+export function registerAction(key: string, handler: ActionHandler, options: { priority?: number, label?: string, sentence?: ActionSentence, model?: ActionModel, initial?: Record<string, unknown>, variants?: string, templates?: string, reaction?: boolean } = {}): () => void {
   actions.set(key, handler, { priority: options.priority }, { label: options.label, sentence: options.sentence ?? actionSentences.get(key),
-    model: options.model, initial: options.initial, variants: options.variants, templates: options.templates });
+    model: options.model, initial: options.initial, variants: options.variants, templates: options.templates, reaction: options.reaction });
   return () => { actions.delete(key); };
 }
 
@@ -244,6 +249,17 @@ export function actionLabel(key: string): string {
 
 /** The registered action an action object names (its highest-priority key) */
 export function actionKeyOf(action: EntryAction): string | undefined { return actionKey(action); }
+
+/** A rule that is part of how its creature reacts: on a reaction's event, or doing something that takes the reaction (in its then/else too) */
+export function isReactionRule(entry: { on?: unknown, do?: unknown }): boolean {
+  if ([entry.on ?? []].flat().some(id => typeof id === "string" && eventRecord(id).reaction)) return true;
+  const takes = (list: unknown): boolean => Array.isArray(list) && list.some(action => {
+    if (!action || typeof action !== "object") return false;
+    const key = actionKey(action as EntryAction);
+    return (!!key && !!actions.get(key)?.meta.reaction) || takes((action as { then?: unknown }).then) || takes((action as { else?: unknown }).else);
+  });
+  return takes(entry.do);
+}
 
 /** The registered events (id and label) and action keys, for the entry editor */
 export function registeredEvents(): EventRecord[] {

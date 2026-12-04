@@ -14,7 +14,7 @@ import { conditionText } from "../lib/entries/conditionVocabulary.js";
 import { configOptions } from "../lib/entries/config.js";
 import { editorSections, sectionValues } from "../lib/entries/editorSections.js";
 import { ask, contributedEventText, optionList, recognisedTrigger, refreshCreatureKinds } from "../lib/entries/editorServices.js";
-import { actionLabel, actionProblems, applyingActivity, entryChecks, eventRecord, registeredEvents } from "../lib/entries/engine.js";
+import { actionLabel, actionProblems, applyingActivity, entryChecks, eventRecord, isReactionRule, registeredEvents } from "../lib/entries/engine.js";
 import { convertOvertime, overtimeConversion } from "../lib/entries/overtime.js";
 import { convertOnUse, onUseConversion } from "../lib/entries/onUseConvert.js";
 import { onUseTable } from "../lib/onUseTable.js";
@@ -85,6 +85,7 @@ export const internals = {
   get eventRecord() { return eventRecord; },
   get i18n() { return i18n; },
   get isActivity() { return isActivity; },
+  get isReactionRule() { return isReactionRule; },
   get itemOfEffect() { return itemOfEffect; },
   get matchesRole() { return matchesRole; },
   get mergeOverlay() { return mergeOverlay; },

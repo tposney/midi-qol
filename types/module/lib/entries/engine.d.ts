@@ -69,6 +69,8 @@ export interface EventWording {
     group?: string;
     /** false: never offered as a trigger (a use's own steps) */
     offered?: false;
+    /** The event is a reaction's (its rules are part of how the creature reacts: reactionOffers) */
+    reaction?: true;
     /** What `{s}` is: a use, or a creature (the default) */
     about?: "use" | "creature";
     /** Only for entries that live here */
@@ -83,6 +85,7 @@ export interface EventRecord {
     about: "use" | "creature";
     only?: EntryHome;
     offered?: false;
+    reaction?: true;
 }
 export interface EventDefinition {
     label?: string;
@@ -133,7 +136,7 @@ export declare function eventRecord(id: string): EventRecord;
  * which of them says it; sentenceTemplates.ts) and its label. Its stored form is `{ type: key, ...its fields }`.
  * @param key the action's type, as stored in a rule's actions
  * @param handler runs the action; its result's `success` picks the action's `then` or `else`
- * @param options `priority`: its order among the registered actions (higher first); `label`; `sentence`; `model`; `initial`; `variants`; `templates`
+ * @param options `priority`: its order among the registered actions (higher first); `label`; `sentence`; `model`; `initial`; `variants`; `templates`; `reaction`: it takes the creature's reaction
  */
 export declare function registerAction(key: string, handler: ActionHandler, options?: {
     priority?: number;
@@ -143,6 +146,7 @@ export declare function registerAction(key: string, handler: ActionHandler, opti
     initial?: Record<string, unknown>;
     variants?: string;
     templates?: string;
+    reaction?: boolean;
 }): () => void;
 /** The sentences of actions registered elsewhere (midi's own: actionSentences.ts) */
 export declare function describeActions(sentences: Readonly<Record<string, ActionSentence>>): void;
@@ -160,6 +164,11 @@ export declare function actionModel(key: string): {
 export declare function actionLabel(key: string): string;
 /** The registered action an action object names (its highest-priority key) */
 export declare function actionKeyOf(action: EntryAction): string | undefined;
+/** A rule that is part of how its creature reacts: on a reaction's event, or doing something that takes the reaction (in its then/else too) */
+export declare function isReactionRule(entry: {
+    on?: unknown;
+    do?: unknown;
+}): boolean;
 /** The registered events (id and label) and action keys, for the entry editor */
 export declare function registeredEvents(): EventRecord[];
 export declare function registeredActionKeys(): string[];

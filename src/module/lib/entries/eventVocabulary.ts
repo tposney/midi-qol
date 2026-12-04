@@ -31,5 +31,5 @@ export const MIDI_EVENTS: Readonly<Record<string, EventWording>> = {
   moved: movement, entersReach: movement, leavesReach: movement, entersSpace: movement, spaceEntered: movement,
   turnStart: time, turnEnd: time, originTurnStart: effectTime, originTurnEnd: effectTime, roundStart: time, ended: effectTime,
   "area.entered": area, "area.left": area, "area.turnStart": area, "area.turnEnd": area,
-  action: { group: "other" }, reactionOffers: { group: "other" }, cover: { group: "other", about: "use" }, perception: { group: "other", about: "use" }
+  action: { group: "other" }, reactionOffers: { group: "other", reaction: true }, cover: { group: "other", about: "use" }, perception: { group: "other", about: "use" }
 };

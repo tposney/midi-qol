@@ -7,7 +7,7 @@ import { conditionText } from "../lib/entries/conditionVocabulary.js";
 import { configOptions } from "../lib/entries/config.js";
 import { editorSections, sectionValues } from "../lib/entries/editorSections.js";
 import { ask, contributedEventText, optionList, recognisedTrigger } from "../lib/entries/editorServices.js";
-import { actionLabel, actionProblems, applyingActivity, entryChecks, eventRecord, registeredEvents } from "../lib/entries/engine.js";
+import { actionLabel, actionProblems, applyingActivity, entryChecks, eventRecord, isReactionRule, registeredEvents } from "../lib/entries/engine.js";
 import { convertOvertime, overtimeConversion } from "../lib/entries/overtime.js";
 import { convertOnUse, onUseConversion } from "../lib/entries/onUseConvert.js";
 import { onUseTable } from "../lib/onUseTable.js";
@@ -82,6 +82,7 @@ export declare const internals: {
     readonly eventRecord: typeof eventRecord;
     readonly i18n: (key: import("../../globals.js").SelectOptionValue) => string;
     readonly isActivity: typeof isActivity;
+    readonly isReactionRule: typeof isReactionRule;
     readonly itemOfEffect: typeof itemOfEffect;
     readonly matchesRole: typeof matchesRole;
     readonly mergeOverlay: typeof mergeOverlay;
