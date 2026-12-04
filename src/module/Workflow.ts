@@ -7118,35 +7118,42 @@ export class Workflow {
       isHitEC = false;
       let attackTotal = this.attackTotal;
 
-      const noCoverFlag = this.actor.flags?.[MODULE_ID]?.ignoreCover;
-      let ignoreCover = false;
-      if (noCoverFlag) {
-        const conditionData = createConditionData({ workflow: this, target: targetToken, actor: this.actor });
-        ignoreCover ||= await evalAllConditionsAsync(this.actor, midiFlag(`ignoreCover`), conditionData);
-      }
-      if (this.activity.actionType === "rsak" && this.actor.flags?.dnd5e?.spellSniper) {
-        const conditionData = createConditionData({ workflow: this, target: targetToken, actor: this.actor });
-        ignoreCover ||= await evalAllConditionsAsync(this.actor, `flags.dnd5e.spellSniper`, conditionData);
-      }
-      const sharpShooterFlag = this.actor.flags?.[MODULE_ID]?.sharpShooter || this.actor.flags?.dnd5e?.sharpShooter;
-      if (this.activity.actionType === "rwak" && sharpShooterFlag) {
-        const conditionData = createConditionData({ workflow: this, target: targetToken, actor: this.actor });
-        ignoreCover ||= await evalAllConditionsAsync(this.actor, midiFlag(`sharpShooter`), conditionData);
-        ignoreCover ||= await evalAllConditionsAsync(this.actor, `flags.dnd5e.sharpShooter`, conditionData);
-      }
-
+      const ignoreCover = await attackIgnoresCover(this, targetToken);
       // Status cover as the minimum of module cover, less the attack's reductions (ignoreFullCover, sharpShooter,
       // spellSniper, ignoreCover), plus targetACMod
-      let acResult = this.token && drawnToken
+      const computeAC = () => this.token && drawnToken
         ? computeTargetAC(this.token, drawnToken, this.activity, { ignoreCover, targetACMod, entryCover: entryCoverFor(this, tokenFor(targetToken)) })
         : undefined;
+      let acResult = computeAC();
 
       let targetAC = vehicleACOverride ?? acResult?.effectiveAC
         //@ts-expect-error no dnd5e-types
         ?? (Number.parseInt(targetActor.system.attributes.ac.value ?? 10) + targetACMod);
-
-      // Already in the attack roll for a single target (attackRollParts)
-      const midiFlagsAttackBonus = this.grantedAttackBonusInRollUuid === targetActor.uuid ? undefined : targetActor.flags?.[MODULE_ID]?.grants?.attack?.bonus;
+      // The roll against the AC (challenge mode: over it, on the total given), a critical always; and against the EC
+      const beatsAC = (challengeTotal = attackTotal) => (challengeModeArmorSet ? challengeTotal > targetAC : attackTotal + attackBonus >= targetAC) || !!this.isCritical;
+      const beatsEC = (total: number) => challengeModeArmorSet && total <= targetAC && total >= targetEC && isFinite(targetAC);
+      const numericResult = () => this.isCritical ? "++" : !isFinite(targetAC) ? `${attackTotal}/∞` : `${attackTotal}/${Math.abs(attackTotal - targetAC)}`;
+      // A reaction's change to the AC: the new total it returned (the bonus dialog), else recomputed (a spell such as
+      // Shield changed the actor's AC without returning it). The reaction's part is shown apart from the base AC
+      const takeReactionAC = (result: ReactionResult | undefined) => {
+        if (result?.ac) {
+          //@ts-expect-error no dnd5e-types
+          const preReactionRawAC: number = targetToken.actor?.system.attributes.ac?.value ?? 10;
+          reactionACDelta = result.ac - preReactionRawAC;
+          reactionItemName = result.name;
+          targetAC = result.ac + (acResult?.appliedCoverDelta ?? 0) + targetACMod;
+        } else if (result?.uuid) {
+          const postReactionACResult = computeAC();
+          if (postReactionACResult && postReactionACResult.effectiveAC !== targetAC) {
+            const preReactionBaseAC = acResult?.baseAC ?? postReactionACResult.baseAC;
+            reactionACDelta = postReactionACResult.baseAC - preReactionBaseAC;
+            postReactionACResult.baseAC = preReactionBaseAC;
+            acResult = postReactionACResult;
+            targetAC = acResult.effectiveAC;
+            reactionItemName = result.itemName ?? result.name;
+          }
+        }
+      };
       // The auto successes and failures in force, in the order they apply (the last decides): the attacker's (dnd5e's roll
       // fields, then midi's flag for every roll), then those the target grants
       const forcedResults = async (): Promise<{ flag: string, hit: boolean }[]> => {
@@ -7176,30 +7183,13 @@ export class Workflow {
       let reactionACDelta = 0;
       let reactionItemName: string | undefined;
       if (!this.isFumble) {
-        if (midiFlagsAttackBonus) {
-          if (midiFlagsAttackBonus?.all) {
-            const bonusValue = midiFlagsAttackBonus.all;
-            attackBonus = Number.isNumeric(bonusValue) ? Number(bonusValue)
-              : (await (new Roll(`${bonusValue}`, targetActor.getRollData())).evaluate()).total ?? 0;
-            foundry.utils.setProperty(this.actor, "flags.midi.evaluated.grants.attack.bonus.all", { value: attackBonus, effects: [`${targetActor.name}`] });
-          }
-          if (midiFlagsAttackBonus[this.activity.actionType]) {
-            // Added to .all, as the single target's attack roll and active defence do
-            const bonusValue = midiFlagsAttackBonus[this.activity.actionType];
-            attackBonus += Number.isNumeric(bonusValue) ? Number(bonusValue)
-              : (await (new Roll(`${bonusValue}`, targetActor.getRollData())).evaluate()).total ?? 0;
-            foundry.utils.setProperty(this.actor, `flags.midi.evaluated.grants.attack.bonus.${this.activity.actionType}`, { value: attackBonus, effects: [`${targetActor.name}`] });
-          }
-        }
+        attackBonus = await grantedAttackBonus(this, targetActor);
         // The attacked event (the target's entries; its asks in the reaction prompt): before the result
         const provokes = !options.noProvokeReaction && !this.item.flags?.[MODULE_ID]?.noProvokeReaction && !this.workflowOptions.noProvokeReaction;
         const askAttacked = !challengeModeArmorSet && !!this.attackRoll && provokes;
         const attackedResult = this.attackRoll
           ? await targetEvent(this, targetDocument, "attacked", { roll: this.attackRoll, attackTotal, ac: targetAC, critical: this.isCritical },
-            askAttacked ? () => {
-              const workflowOptions = foundry.utils.mergeObject(this.workflowOptions, { sourceActorUuid: this.actor.uuid, sourceItemUuid: this.item.uuid }, { inplace: false, overwrite: true });
-              return this.askReactionsStep(targetToken, this.tokenUuid, this.attackRoll, "reactionattacked", { activity: this.activity, item: this.item, workflow: this, workflowOptions });
-            } : undefined)
+            askAttacked ? () => this.askReactionsStep(targetToken, this.tokenUuid, this.attackRoll, "reactionattacked", reactionOptionsOf(this)) : undefined)
           : undefined;
         // An entry at attacked redirected the attack: the new target is checked in this one's place
         const redirectedAtAttack = takeRetarget(this, targetDocument);
@@ -7210,48 +7200,20 @@ export class Workflow {
         }
         // An entry may have changed the roll (disadvantage after the roll)
         attackTotal = this.attackTotal;
-        if (challengeModeArmorSet) isHit = attackTotal > targetAC || this.isCritical;
-        else {
-          if (attackedResult) {
-            const result = attackedResult;
-            if (result?.ac && isFinite(targetAC)) { // result.ac: a new AC total from the bonus dialog; total cover (Infinity) stays
-              //@ts-expect-error no dnd5e-types
-              const preReactionRawAC: number = targetToken.actor?.system.attributes.ac?.value ?? 10;
-              reactionACDelta = result.ac - preReactionRawAC;
-              reactionItemName = result.name;
-              targetAC = result.ac + (acResult?.appliedCoverDelta ?? 0) + targetACMod;
-            } else if (result?.uuid && isFinite(targetAC)) {
-              // A spell reaction (Shield) changed the actor's AC without returning it: recompute
-              const postReactionACResult = this.token && drawnToken
-                ? computeTargetAC(this.token, drawnToken, this.activity, { ignoreCover, targetACMod, entryCover: entryCoverFor(this, tokenFor(targetToken)) })
-                : undefined;
-              if (postReactionACResult && postReactionACResult.effectiveAC !== targetAC) {
-                // The reaction's part shown separately: pre-reaction baseAC plus the delta
-                const preReactionBaseAC = acResult?.baseAC ?? postReactionACResult.baseAC;
-                reactionACDelta = postReactionACResult.baseAC - preReactionBaseAC;
-                postReactionACResult.baseAC = preReactionBaseAC;
-                acResult = postReactionACResult;
-                targetAC = acResult.effectiveAC;
-                reactionItemName = result.itemName ?? result.name;
-              }
-            }
-          }
-          isHit = (attackTotal + attackBonus) >= targetAC || this.isCritical;
-        }
-        if (!isFinite(targetAC)) isHit = false; // total cover (coverTotal status or TOTAL_COVER from computeCoverBonus)
-
-        if (targetEC) isHitEC = challengeModeArmorSet && attackTotal <= targetAC && attackTotal >= targetEC && isFinite(targetAC);
+        // Total cover (Infinity) stays whatever a reaction did
+        if (!challengeModeArmorSet && isFinite(targetAC)) takeReactionAC(attackedResult);
+        isHit = isFinite(targetAC) && beatsAC(); // total cover: the coverTotal status or TOTAL_COVER from computeCoverBonus
+        if (targetEC) isHitEC = beatsEC(attackTotal);
         // A forced hit or miss decides which reactions (and hit/missed events) are offered, not the roll against AC
         const forcedHit = (await forcedResults()).at(-1)?.hit;
         if (forcedHit !== undefined) {
           isHit = forcedHit;
           isHitEC = false;
         }
-        if ((isHit || isHitEC) && this.activity.attack && this.attackRoll && targetToken !== null) {
-          const workflowOptions = foundry.utils.mergeObject(this.workflowOptions, { sourceActorUuid: this.actor.uuid, sourceItemUuid: this.item.uuid }, { inplace: false, overwrite: true });
+        if ((isHit || isHitEC) && this.activity.attack && this.attackRoll) {
           // "reaction" is reactionhit; the hit event shares its prompt
           const result = await targetEvent(this, targetDocument, "hit", { roll: this.attackRoll, attackTotal, ac: targetAC, critical: this.isCritical },
-            provokes ? () => this.askReactionsStep(targetToken, this.tokenUuid, this.attackRoll, "reaction", { activity: this.activity, item: this.item, workflow: this, workflowOptions }) : undefined);
+            provokes ? () => this.askReactionsStep(targetToken, this.tokenUuid, this.attackRoll, "reaction", reactionOptionsOf(this)) : undefined);
           if (!Workflow.findWorkflow(this.id)) // removed meanwhile
             return;
           // An entry at hit redirected it: to another target (checked next, the same roll), or to none (a miss)
@@ -7265,44 +7227,23 @@ export class Workflow {
             continue;
           }
           // targetAC already has cover, flanking and targetACMod (computeTargetAC); changed only by a reaction's new AC
-          if (result?.ac) {
-            //@ts-expect-error no dnd5e-types
-            const preReactionRawAC: number = targetToken.actor?.system.attributes.ac?.value ?? 10;
-            reactionACDelta = result.ac - preReactionRawAC;
-            reactionItemName = result.name;
-            targetAC = result.ac + (acResult?.appliedCoverDelta ?? 0) + targetACMod;
-          } else if (result?.uuid) {
-            // A spell reaction changed the AC without returning it: recompute
-            const postReactionACResult = this.token && drawnToken
-              ? computeTargetAC(this.token, drawnToken, this.activity, { ignoreCover, targetACMod, entryCover: entryCoverFor(this, tokenFor(targetToken)) })
-              : undefined;
-            if (postReactionACResult && postReactionACResult.effectiveAC !== targetAC) {
-              const preReactionBaseAC = acResult?.baseAC ?? postReactionACResult.baseAC;
-              reactionACDelta = postReactionACResult.baseAC - preReactionBaseAC;
-              postReactionACResult.baseAC = preReactionBaseAC;
-              acResult = postReactionACResult;
-              targetAC = acResult.effectiveAC;
-              reactionItemName = result.itemName ?? result.name;
-            }
-          }
+          takeReactionAC(result);
           if (targetEC) targetEC = targetAC - targetAR + targetACMod; // targetEC is always the same as targetAC - targetAR + descriptorMod
-          isHit = (attackTotal + attackBonus >= targetAC || this.isCritical) && result?.name !== "missed";
-          if (challengeModeArmorSet) isHit = (this.attackTotal > targetAC || this.isCritical) && result?.name !== "missed";
-          if (targetEC) isHitEC = challengeModeArmorSet && this.attackTotal <= targetAC && this.attackTotal >= targetEC && isFinite(targetAC);
-        } else if ((!isHit && !isHitEC) && this.activity.attack && this.attackRoll && targetToken !== null) {
-          const workflowOptions = foundry.utils.mergeObject(this.workflowOptions, { sourceActorUuid: this.actor.uuid, sourceItemUuid: this.item.uuid }, { inplace: false, overwrite: true });
+          isHit = beatsAC(this.attackTotal) && result?.name !== "missed";
+          if (targetEC) isHitEC = beatsEC(this.attackTotal);
+        } else if (this.activity.attack && this.attackRoll) {
           await targetEvent(this, targetDocument, "missed", { roll: this.attackRoll, attackTotal, ac: targetAC, fumble: this.isFumble },
-            provokes ? () => this.askReactionsStep(targetToken, this.tokenUuid, this.attackRoll, "reactionmissed", { activity: this.activity, item: this.item, workflow: this, workflowOptions }) : undefined);
+            provokes ? () => this.askReactionsStep(targetToken, this.tokenUuid, this.attackRoll, "reactionmissed", reactionOptionsOf(this)) : undefined);
         }
         // A hit rule (a critical by a margin over the AC) decides the critical
         const ruledCritical = attackCritical({ total: attackTotal, ac: targetAC, critical: !!this.isCritical, targetCount: this.targets.documents.length, workflow: this });
         if (ruledCritical) this.attackRollModifierTracker.critical.setOverride(ruledCritical.critical, ruledCritical.key, ruledCritical.label);
-        if (this.attackRoll && targetToken !== null) {
+        if (this.attackRoll) {
           if (isHit && this.isCritical) await this.askNamedReaction(targetToken, "reactioncritical", this.attackRoll, options);
           else if (!isHit && !isHitEC && this.isFumble) await this.askNamedReaction(targetToken, "reactionfumble", this.attackRoll, options);
           if (!Workflow.findWorkflow(this.id)) return;
         }
-        hitResultNumeric = this.isCritical ? "++" : !isFinite(targetAC) ? `${attackTotal}/∞` : `${attackTotal}/${Math.abs(attackTotal - targetAC)}`;
+        hitResultNumeric = numericResult();
       }
 
       // An auto success or failure decides the hit whatever the AC; tested again here, as a reaction may have added one
@@ -7335,11 +7276,10 @@ export class Workflow {
         isHit = !!hitCheck.isHit;
         isHitEC = !!hitCheck.isHitEC;
       } else if (retest && !forcedResult) {
-        isHit = isFinite(targetAC) && (attackTotal + attackBonus >= targetAC || this.isCritical);
-        if (challengeModeArmorSet) isHit = isFinite(targetAC) && (this.attackTotal > targetAC || this.isCritical);
-        if (targetEC) isHitEC = challengeModeArmorSet && this.attackTotal <= targetAC && this.attackTotal >= targetEC && isFinite(targetAC);
+        isHit = isFinite(targetAC) && beatsAC(this.attackTotal);
+        if (targetEC) isHitEC = beatsEC(this.attackTotal);
       }
-      if (retest) hitResultNumeric = this.isCritical ? "++" : !isFinite(targetAC) ? `${attackTotal}/∞` : `${attackTotal}/${Math.abs(attackTotal - targetAC)}`;
+      if (retest) hitResultNumeric = numericResult();
       if (missedByRedirect) {
         isHit = false;
         isHitEC = false;
@@ -7349,37 +7289,11 @@ export class Workflow {
       if (isHit || isHitEC) await this.processCriticalFlags();
 
       if (game.user?.isGM) log(`${this.speaker?.alias} Rolled a ${this.attackTotal + attackBonus} to hit ${targetName} 's AC of ${targetAC} ${isHit ? "hitting" : "missing"}`);
-      let attackType = "";
-
-      let hitSymbol = "fa-blank"
-      let isHitResult = "miss";
-      if (game.user?.isGM && ["hitMiss", "hidden"].includes(configSettings.gmAttackDisplay ?? "full") && (this.isCritical || isHit || isHitEC)) {
-        isHitResult = "hit";
-        hitSymbol = "fa-check";
-      } else if (this.isCritical) {
-        isHitResult = "critical";
-        hitSymbol = "fa-check-double"
-      } else if (game.user?.isGM && this.isFumble && ["hitMiss", "hidden"].includes(configSettings.gmAttackDisplay ?? "full")) {
-        isHitResult = "miss";
-        hitSymbol = "fa-xmark";
-      } else if (this.isFumble) {
-        isHitResult = "fumble";
-        hitSymbol = "fa-xmark";
-      } else if (isHit) {
-        isHitResult = "hit";
-        hitSymbol = "fa-check";
-      } else if (isHitEC && glancingHitsScale()) {
-        isHitResult = "hitEC";
-        hitSymbol = "fa-check";
-      } else if (isHitEC) {
-        isHitResult = "hitEC";
-        hitSymbol = "fa-check";
-      } else {
-        isHitResult = "miss";
-        hitSymbol = "fa-xmark";
-      }
-      let hitStyle = "";
-
+      // A GM shown only hit or miss sees neither a critical nor a fumble
+      const [isHitResult, hitSymbol] = gmSeesOnlyHitOrMiss() && (this.isCritical || isHit || isHitEC) ? ["hit", "fa-check"]
+        : this.isCritical ? ["critical", "fa-check-double"]
+        : this.isFumble ? [gmSeesOnlyHitOrMiss() ? "miss" : "fumble", "fa-xmark"]
+        : isHit ? ["hit", "fa-check"] : isHitEC ? ["hitEC", "fa-check"] : ["miss", "fa-xmark"];
       const img = await tokenPortrait(targetDocument);
 
       if (this.isFumble) hitResultNumeric = "--";
@@ -7441,7 +7355,7 @@ export class Workflow {
         target: hookTarget(targetToken),
         actorUuid: targetToken.actor?.uuid,
         uuid: targetUuid,
-        hitStyle,
+        hitStyle: "",
         attackBonus,
         ac: effectiveAC,
         acDisplay,
@@ -7452,7 +7366,7 @@ export class Workflow {
         acClass: (targetToken.actor as Actor).hasPlayerOwner ? "" : "midi-qol-npc-ac",
         acIcons,
         hitSymbol,
-        attackType,
+        attackType: "",
         showAC: true,
         img,
         gmName: getTokenName(targetToken),
@@ -7680,6 +7594,46 @@ export class SavesFirstWorkflow extends Workflow {
 
 }
 
+/** A GM whose attack display is hit or miss only (or hidden) */
+const gmSeesOnlyHitOrMiss = () => !!game.user?.isGM && ["hitMiss", "hidden"].includes(configSettings.gmAttackDisplay ?? "full");
+
+/** What a target's reaction to this use's attack is asked with */
+function reactionOptionsOf(workflow: Workflow) {
+  const workflowOptions = foundry.utils.mergeObject(workflow.workflowOptions, { sourceActorUuid: workflow.actor.uuid, sourceItemUuid: workflow.item.uuid }, { inplace: false, overwrite: true });
+  return { activity: workflow.activity, item: workflow.item, workflow, workflowOptions };
+}
+
+/** Whether the attacker's flags have the attack ignore the target's cover: ignoreCover, Spell Sniper, Sharpshooter */
+async function attackIgnoresCover(workflow: Workflow, target: TokenOrDocument): Promise<boolean> {
+  const actor = workflow.actor;
+  const actionType = workflow.activity?.actionType;
+  const paths: string[] = [];
+  if (actor.flags?.[MODULE_ID]?.ignoreCover) paths.push(midiFlag("ignoreCover"));
+  if (actionType === "rsak" && actor.flags?.dnd5e?.spellSniper) paths.push("flags.dnd5e.spellSniper");
+  if (actionType === "rwak" && (actor.flags?.[MODULE_ID]?.sharpShooter || actor.flags?.dnd5e?.sharpShooter)) paths.push(midiFlag("sharpShooter"), "flags.dnd5e.sharpShooter");
+  if (!paths.length) return false;
+  const conditionData = createConditionData({ workflow, target, actor });
+  for (const path of paths) if (await evalAllConditionsAsync(actor, path, conditionData)) return true;
+  return false;
+}
+
+/**
+ * The attack bonus a target grants (grants.attack.bonus.all plus .<actionType>), noted on the attacker as evaluated;
+ * nothing when it is already in a single target's attack roll (attackRollParts). `sign` -1: as a defence roll counts it.
+ */
+async function grantedAttackBonus(workflow: Workflow, targetActor: Actor.Implementation, sign: 1 | -1 = 1): Promise<number> {
+  const granted = workflow.grantedAttackBonusInRollUuid === targetActor.uuid ? undefined : targetActor.flags?.[MODULE_ID]?.grants?.attack?.bonus;
+  let bonus = 0;
+  if (!granted) return bonus;
+  for (const key of ["all", workflow.activity.actionType]) {
+    const value = granted[key];
+    if (!value) continue;
+    bonus += sign * (Number.isNumeric(value) ? Number(value) : (await new Roll(`${value}`, targetActor.getRollData()).evaluate()).total ?? 0);
+    foundry.utils.setProperty(workflow.actor, `flags.midi.evaluated.grants.attack.bonus.${key}`, { value: bonus, effects: [`${targetActor.name}`] });
+  }
+  return bonus;
+}
+
 export class ActiveDefenceWorkflow extends Workflow {
   static flowId = "midi-qol.activeDefence";
   async processAttackRoll() {
@@ -7707,64 +7661,24 @@ export class ActiveDefenceWorkflow extends Workflow {
 
       await this.displayAttackRoll();
       await this.checkActiveAttacks(false, this.attackRoll);
-      const isHitEC = false;
       // Active defence: the targets with a canvas token (cover, the player asked to roll)
       for (let targetToken of this.targets.tokens) {
-        let targetAC: number | undefined;
         let adRoll: Roll | undefined;
         const targetTokenDocument = tokenFor(targetToken);
         if (!targetTokenDocument) continue;
         const rollKey = targetTokenDocument.uuid ?? "";
         if (this.activeDefenceRolls[rollKey]) {
           adRoll = this.activeDefenceRolls[rollKey];
-
-          let attackType = "";
           const isHit = this.hitTargets.has(targetToken);
-          let hitSymbol = "fa-blank"
-              let isHitResult = "miss";
-          // Each row shows its own defence roll's natural 1 or 20
+          // Each row shows its own defence roll's natural 1 (the attack's critical) or 20 (its fumble). The icons are the
+          // inverse of an attack's, so the result reads as a saving throw's does: a hit is a failed defence
           const outcome = this.#defenceOutcomes.get(rollKey) ?? { critical: false, fumble: false };
-          // Inverse hit/miss icons from normal attacks so the result looks the same as with saving throws
-          if (game.user?.isGM && ["hitMiss", "hidden"].includes(configSettings.gmAttackDisplay ?? "full") && (outcome.critical || isHit || isHitEC)) {
-            // Failed defence roll
-            isHitResult = "miss";
-            hitSymbol = "fa-xmark";
-          } else if (outcome.critical) {
-            // Fumbled defence roll
-            isHitResult = "fumble";
-            hitSymbol = "fa-xmarks-lines";
-          } else if (game.user?.isGM && outcome.fumble && ["hitMiss", "hidden"].includes(configSettings.gmAttackDisplay ?? "full")) {
-            // Successful defence roll
-            isHitResult = "hit";
-            hitSymbol = "fa-check";
-          } else if (outcome.fumble) {
-            // Nat 20 defence roll
-            isHitResult = "critical";
-            hitSymbol = "fa-check-double";
-          } else if (isHit) {
-            // Failed defence roll
-            isHitResult = "miss";
-            hitSymbol = "fa-xmark";
-          } else if (isHitEC && glancingHitsScale()) {
-            // Failed defence roll
-            isHitResult = "miss";
-            hitSymbol = "fa-xmark";
-          } else if (isHitEC) {
-            // Failed defence roll
-            isHitResult = "miss";
-            hitSymbol = "fa-xmark";
-          } else {
-            // Successful defence roll
-            isHitResult = "hit";
-            hitSymbol = "fa-check";
-          }
-          let hitStyle = "";
-
+          const [isHitResult, hitSymbol] = gmSeesOnlyHitOrMiss() && (outcome.critical || isHit) ? ["miss", "fa-xmark"]
+            : outcome.critical ? ["fumble", "fa-xmarks-lines"]
+            : outcome.fumble ? (gmSeesOnlyHitOrMiss() ? ["hit", "fa-check"] : ["critical", "fa-check-double"])
+            : isHit ? ["miss", "fa-xmark"] : ["hit", "fa-check"];
           const img = await tokenPortrait(targetTokenDocument);
-          let acBonusString: string | undefined;
-          const acDisplay = `${adRoll.total}${acBonusString ?? ""}`;
-          const bonusAC = 0;
-          let attackBonus = (this.activeDefenceDC ?? 0) - configSettings.optionalRules.activeDefenceModifier;
+          const attackBonus = (this.activeDefenceDC ?? 0) - configSettings.optionalRules.activeDefenceModifier;
           const targetUuid = targetTokenDocument.uuid;
           this.hitDisplayData ??= {};
           if (targetUuid) this.hitDisplayData[targetUuid] = {
@@ -7772,15 +7686,15 @@ export class ActiveDefenceWorkflow extends Workflow {
             target: hookTarget(targetToken),
             actorUuid: targetTokenDocument.actor?.uuid,
             uuid: targetUuid,
-            hitStyle,
+            hitStyle: "",
             attackBonus,
-            ac: (targetAC ?? 0) - attackBonus,
-            acDisplay,
-            baseAc: (targetAC ?? 0) - bonusAC,
+            ac: -attackBonus,
+            acDisplay: `${adRoll.total}`,
+            baseAc: 0,
             hitClass: ["hit", "critical", "hitEC"].includes(isHitResult) ? "success" : "failure",
             acClass: targetTokenDocument.actor?.hasPlayerOwner ? "" : "midi-qol-npc-ac",
             hitSymbol,
-            attackType,
+            attackType: "",
             showAC: true,
             img: img as string ?? "",
             isHit,
@@ -7815,50 +7729,21 @@ export class ActiveDefenceWorkflow extends Workflow {
       if (!target.actor) continue;
       const targetActor = target.actor;
       const targetActorSystem = target.actor.system;
-      // Already in the attack roll for a single target (attackRollParts)
-      const midiFlagsAttackBonus = this.grantedAttackBonusInRollUuid === targetActor.uuid ? undefined : targetActor.flags?.[MODULE_ID]?.grants?.attack?.bonus;
-
       // TODO: Add in AC Bonus for cover
       // @ts-expect-error no dnd5e-types
       const actorAC = targetActorSystem.attributes.ac.value + (this.targetACModifiers.get(target.actor.uuid) ?? 0);
       let dcMod = actorAC - (22 - configSettings.optionalRules.activeDefenceModifier);
       let modString = `+ ${dcMod}`;
       if (dcMod < 0) modString = `- ${Math.abs(dcMod)}`;
-      let attackBonus = 0;
-      if (midiFlagsAttackBonus) {
-        if (midiFlagsAttackBonus?.all) {
-          const attackBonusRoll = await (new Roll(midiFlagsAttackBonus.all, targetActor.getRollData()))?.evaluate();
-          attackBonus -= attackBonusRoll?.total ?? 0;
-          foundry.utils.setProperty(this.actor, "flags.midi.evaluated.grants.attack.bonus.all", { value: attackBonus, effects: [`${targetActor.name}`] });
-        }
-        if (midiFlagsAttackBonus[this.activity.actionType]) {
-          const attackBonusRoll = await (new Roll(midiFlagsAttackBonus[this.activity.actionType], targetActor.getRollData())).evaluate();
-          attackBonus -= attackBonusRoll?.total ?? 0;
-          foundry.utils.setProperty(this.actor, `flags.midi.evaluated.grants.attack.bonus.${this.activity.actionType}`, { value: attackBonus, effects: [`${targetActor.name}`] });
-        }
-      }
+      // What the target grants the attack counts against its defence roll
+      const attackBonus = await grantedAttackBonus(this, targetActor, -1);
       if (attackBonus < 0)
         modString = `${modString} - ${Math.abs(attackBonus)}`;
       else if (attackBonus > 0)
         modString = `${modString} + ${attackBonus}`;
       dcMod += attackBonus;
       let coverBonus = 0;
-      const noCoverFlag = this.actor.flags?.[MODULE_ID]?.ignoreCover;
-      let ignoreCover = false;
-      if (noCoverFlag) {
-        const conditionData = createConditionData({ workflow: this, target, actor: this.actor });
-        ignoreCover ||= await evalAllConditionsAsync(this.actor, midiFlag(`ignoreCover`), conditionData);
-      }
-      if (this.activity?.actionType === "rsak" && this.actor.flags?.dnd5e?.spellSniper) {
-        const conditionData = createConditionData({ workflow: this, target, actor: this.actor });
-        ignoreCover ||= await evalAllConditionsAsync(this.actor, `flags.dnd5e.spellSniper`, conditionData);
-      }
-      const sharpShooterFlag = this.actor.flags?.[MODULE_ID]?.sharpShooter || this.actor.flags?.dnd5e?.sharpShooter;
-      if (this.activity?.actionType === "rwak" && sharpShooterFlag) {
-        const conditionData = createConditionData({ workflow: this, target, actor: this.actor });
-        ignoreCover ||= await evalAllConditionsAsync(this.actor, midiFlag(`sharpShooter`), conditionData);
-        ignoreCover ||= await evalAllConditionsAsync(this.actor, `flags.dnd5e.sharpShooter`, conditionData);
-      }
+      const ignoreCover = await attackIgnoresCover(this, target);
       if (this.token) {
         // Cover as an attack roll's hit check reads it (entries' cover, ignoreFullCover, cover ignored): what it adds to the AC
         const ac = computeTargetAC(this.token, target, this.activity,
@@ -7921,44 +7806,21 @@ export class ActiveDefenceWorkflow extends Workflow {
       this.isCritical = result.dice[0].total <= fumbleTarget; // save critical so fumbled attack
       this.activeDefenceRolls ??= {};
       let isHit = this.isCritical || rollTotal < (this.activeDefenceDC ?? 0);
-      if (isHit && this.activity.attack && this.attackRoll && target !== null && !foundry.utils.getProperty(this, `item.flags.${MODULE_ID}.noProvokeReaction`) && !this.workflowOptions.noProvokeReaction) {
-        const workflowOptions = foundry.utils.mergeObject(this.workflowOptions, { sourceActorUuid: this.actor.uuid, sourceItemUuid: this.item.uuid }, { inplace: false, overwrite: true });
-        // "reaction" is reactionhit
-        let reaction: {
-          name?: string;
-          uuid?: string;
-          ac?: number;
-        };
-        if (!this.item.flags?.[MODULE_ID]?.noProvokeReaction && !this.workflowOptions.noProvokeReaction) {
-          //@ts-expect-error no dnd5e-types
-          const savedAC = target.actor.system.attributes.ac.value;
-          reaction = await targetEvent(this, tokenFor(target), "hit", { roll: this.attackRoll, defence: results[i], critical: this.isCritical },
-            () => this.askReactionsStep(target, this.tokenUuid, this.attackRoll, "reaction", { activity: this.activity, item: this.item, workflow: this, workflowOptions })) ?? {};
-          //@ts-expect-error no dnd5e-types
-          const acChange = target.actor.system.attributes.ac.value - savedAC;
-          rollTotal += (reaction.ac ?? 0) + acChange; // deal with bonus ac if any.
-          results[i] = await new BasicRoll(`${rollTotal}`, {}, { type: "activeDefence" }).evaluate();
-        }
-      } else if (!isHit && this.activity.attack && this.attackRoll && target !== null && !foundry.utils.getProperty(this, `item.flags.${MODULE_ID}.noProvokeReaction`)) {
-        const workflowOptions = foundry.utils.mergeObject(this.workflowOptions, { sourceActorUuid: this.actor.uuid, sourceItemUuid: this.item.uuid }, { inplace: false, overwrite: true });
-        if (!this.item.flags?.[MODULE_ID]?.noProvokeReaction && !this.workflowOptions.noProvokeReaction) {
-          //@ts-expect-error no dnd5e-types
-          const savedAC = target.actor.system.attributes.ac.value;
-          let reaction: {
-            name?: string;
-            uuid?: string;
-            ac?: number;
-          } = await targetEvent(this, tokenFor(target), "missed", { roll: this.attackRoll, defence: results[i] },
-            () => this.askReactionsStep(target, this.tokenUuid, this.attackRoll, "reactionmissed", { activity: this.activity, item: this.item, workflow: this, workflowOptions })) ?? {};
-          //@ts-expect-error no dnd5e-types
-          const acChange = target.actor.system.attributes.ac.value - savedAC;
-          rollTotal += (reaction.ac ?? 0) + acChange; // deal with bonus ac if any.
-          results[i] = await new BasicRoll(`${rollTotal}`, {}, { type: "activeDefence" }).evaluate();
-        }
+      // The hit or missed event and its reactions ("reaction" is reactionhit): an AC they add goes on the defence roll
+      if (this.activity.attack && this.attackRoll && !this.item.flags?.[MODULE_ID]?.noProvokeReaction && !this.workflowOptions.noProvokeReaction) {
+        //@ts-expect-error no dnd5e-types
+        const savedAC = target.actor.system.attributes.ac.value;
+        const reaction = await targetEvent(this, tokenFor(target), isHit ? "hit" : "missed",
+          { roll: this.attackRoll, defence: results[i], ...(isHit ? { critical: this.isCritical } : {}) },
+          () => this.askReactionsStep(target, this.tokenUuid, this.attackRoll, isHit ? "reaction" : "reactionmissed", reactionOptionsOf(this))) ?? {};
+        //@ts-expect-error no dnd5e-types
+        const acChange = target.actor.system.attributes.ac.value - savedAC;
+        rollTotal += (reaction.ac ?? 0) + acChange;
+        results[i] = await new BasicRoll(`${rollTotal}`, {}, { type: "activeDefence" }).evaluate();
       }
       isHit = this.isCritical || rollTotal < (this.activeDefenceDC ?? 0);
       // isCrit / isFumble: of a target with a reaction that names them, as on an attack roll's path
-      if (this.activity.attack && this.attackRoll && target !== null) {
+      if (this.activity.attack && this.attackRoll) {
         if (isHit && this.isCritical) await this.askNamedReaction(target, "reactioncritical", this.attackRoll);
         else if (!isHit && this.isFumble) await this.askNamedReaction(target, "reactionfumble", this.attackRoll);
       }
