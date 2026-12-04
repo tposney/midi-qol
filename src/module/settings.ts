@@ -1,4 +1,5 @@
 import { overlaySettingChanged } from "./lib/entries/overlays.js";
+import { MIDI_ROLL_ADAPTERS } from "./services/rollRequests/ids.js";
 import { providers as serviceProviders } from "./api/services.js";
 import { TurnHudConfig } from "./apps/TurnHudConfig.js";
 import { registerHiddenGroundCueSetting } from "./lib/hiddenGroundCue.js";
@@ -811,6 +812,9 @@ export let fetchParams = () => {
   if (configSettings.confirmAmmunition === undefined) configSettings.confirmAmmunition = false;
   if (configSettings.gmConfirmAmmunition === undefined) configSettings.gmConfirmAmmunition = false;
   if (configSettings.playerRollSaves === "noneDialog") configSettings.playerRollSaves = "noneDialogPrivate";
+  // The roll modules are rollRequests adapters, chosen by id
+  for (const key of ["playerRollSaves", "rollNPCSaves", "rollNPCLinkedSaves"] as const)
+    configSettings[key] = LEGACY_ROLL_ADAPTERS[configSettings[key]] ?? configSettings[key];
   // Retired: one damage card serves the GM and the players
   Reflect.deleteProperty(configSettings, "hidePlayerDamageCard");
   //@ts-expect-error have removed the definition
@@ -1122,13 +1126,13 @@ export const showItemDetailsOptions = keysToExtendedOptionsObj("showItemDetailsO
   "all"
 ]);
 
+/** The save settings' values for the roll modules before they were rollRequests adapters */
+const LEGACY_ROLL_ADAPTERS: Record<string, string> = { mtb: MIDI_ROLL_ADAPTERS.monks, ftb: MIDI_ROLL_ADAPTERS.flash, rer: MIDI_ROLL_ADAPTERS.epic };
+
 export const rollNPCSavesOptions = keysToExtendedOptionsObj("rollNPCSavesOptions", [
   "none",
   "auto",
-  "autoDialog",
-  "mtb",
-  "ftb",
-  "rer"
+  "autoDialog"
 ]);
 
 export const playerRollSavesOptions = keysToExtendedOptionsObj("playerRollSavesOptions", [
@@ -1138,10 +1142,7 @@ export const playerRollSavesOptions = keysToExtendedOptionsObj("playerRollSavesO
   "noneDialogPrivate",
   "noneDialogSelf",
   "noneDialogBlind",
-  "chat",
-  "mtb",
-  "ftb",
-  "rer"
+  "chat"
 ]);
 
 export const gmAttackDisplayOptions = keysToExtendedOptionsObj("gmAttackDisplayOptions", [
