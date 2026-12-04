@@ -65,7 +65,7 @@ layout=[
  ("chat","blind",L+"blind",["rollChecksBlind","rollSavesBlind","rollSkillsBlind","blindRollDisplay",{"setting":"ForceHideRoll"},{"setting":"showGM"}],{}),
  ("chat","extras",L+"extras",["useCustomSounds",{"open":"sounds","shownWhen":"useCustomSounds"},{"setting":"TokenVisualsOff"},{"setting":"PresentationWait"}],{}),
  ("chat","authoringWindow",None,[{"open":"authoring"}],{}),
- ("authoring","authoring",None,[{"setting":"OverlayItems"},{"part":"overlaySources"},{"setting":"EntryEditorPlayers"},"conditionEditorEnabled","rulesTextFill","rulesTextCompendium","midiPropertiesTabRole","allowActorUseMacro"],{}),
+ ("authoring","authoring",None,[{"setting":"OverlayItems"},{"part":"overlaySources"},{"setting":"EntryEditorPlayers"},"conditionEditorEnabled","rulesTextFill","rulesTextCompendium","midiPropertiesTabRole"],{}),
 ]
 tabs=["overview","rolls","workflow","measurement","rules","concentration","reactions","combat","interactions","chat","modules"]
 table=json.load(open(S+"/table.json")); [table.pop(k,None) for k in ("optionalRulesEnabled","rollStatistics")]

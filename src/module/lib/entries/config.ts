@@ -3,6 +3,7 @@ import { optionList, type FieldOption } from "./editorServices.js";
 import { itemOfEffect, ruleFor } from "./rules.js";
 import { creatureKeys } from "../creatureKeys.js";
 import type { FoundEntry } from "./types.js";
+import { entryGiver } from "./givenEntries.js";
 
 /*
  * An item's automation settings: what its automation lets the item's owner choose (Spirit Guardians' damage type), as
@@ -71,5 +72,8 @@ export function entryItem(f: FoundEntry): Item.Implementation | undefined {
   const document = f.document as { item?: Item.Implementation, parent?: unknown };
   if (document instanceof Item) return document as Item.Implementation;
   if (document instanceof ActiveEffect) return itemOfEffect(document as ActiveEffect.Implementation) as Item.Implementation | undefined;
+  // A creature's rule an effect gave it: the effect's item
+  const giver = document instanceof Actor ? entryGiver(f.entry) : undefined;
+  if (giver) return itemOfEffect(giver) as Item.Implementation | undefined;
   return document.item;
 }

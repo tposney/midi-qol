@@ -41,7 +41,7 @@ import { installedModules } from "./setupModules.js";
 import { configSettings, autoRemoveTargets, useWeakReferences, onUseMacroOptions, chatCardUpdates } from "./settings.js";
 import { challengeVisibleToPlayers, saveDisplayMode } from "./lib/saveVisibility.js";
 import { BONUS_REQUEST, healingAdjustedRollTotal, createDamageDetail, reconstructDamageLists, untargetDeadTokens, getAutoRollDamage, isAutoFastForward, getAutoRollAttack, HEALING_BUTTON_KEY, isActivityType, getOrCreateTokenForActorAsSet, doReactions, type ReactionResult, playerFor, requestPCActiveDefence, evalActivationCondition, asyncHooksCallAll, asyncHooksCall, renderSaveRollHTML, getOrCreateTokenForActor, createConditionData, evalCondition, computeCoverBonus, computeTargetAC, TOTAL_COVER, THREE_QUARTERS_COVER, HALF_COVER, hasCoverTotal, isInCombat, displayDSNForRoll, addRollTo, sumRolls, throttledUpdate, getCachedDocument, getUpdatesCache, clearUpdatesCache, getDamageType, getTokenName, tokenPortrait, setRollOperatorEvaluated, evalAllConditions, evalAllConditionsAsync, getAppliedEffects, CEAddEffectWith, getCEEffectByName, CEHasEffectApplied, CERemoveEffect, CEToggleEffect, getActivityDefaultDamageType, activityHasAreaTarget, DSNMarkDiceDisplayed, expectedTemplateCount, placedTemplateCount, getSaveMultiplierForActivity, getActivityAutoTargetAction, activityHasEmanationNoTemplate, completeActivityUse, getActor, getConcentrationEffect, convertDuration, getRemoveAllButtons, requestPCSave, pcSaveOptions, addUpdatesCache, MidiOptions, getTargetDescriptor, queueUpdate, addAttribution, renderAttributionTooltip, getAdvantageModeTitle, resolveItemMacro, resolveActivityMacro, midiFlag, updateUserTargets, getConsumptionData, toMessageMode, toLegacyRollMode, isDnd5eRollMessage, rollAnswersRequest, dnd5eRollType, tokenSourceElevation, applyStatusCondition } from "./utils.js";
-import { OnUseMacros } from "./apps/Item.js";
+import { onUseTable, type OnUseTable } from "./lib/onUseTable.js";
 import { bonusCheck, defaultRollOptions, buildPreComputedAdvantageMap, checkActivityAbilities } from "./patching.js";
 import { collectRollModifiers } from "./services/rollModifiers/service.js";
 import { collectDamageContributions } from "./services/damageContributions/service.js";
@@ -1888,38 +1888,25 @@ export class Workflow {
   /** The saves this use waits for, by token uuid (the saveRequests providers' and the chat card's answers) */
   pendingSaves = new PendingSaves();
 
-  #onUseMacros: OnUseMacros | undefined;
-  get onUseMacros() {
-    if (this.#onUseMacros) return this.#onUseMacros;
-    this.#onUseMacros = new OnUseMacros();
-    const itemOnUseMacros = OnUseMacros.withDefaults(this.item.getFlag(MODULE_ID, "onUseMacroParts"), this.item, this.activity);
-    const actorOnUseMacros = this.actor.getFlag(MODULE_ID, "onUseMacroParts") ?? new OnUseMacros();
-    // Whether the actor's macros are among them is the quiet profile's; which passes call them, runsMacros
-    if (!quietProfile(this).actorMacros) {
-      this.#onUseMacros.items = [...itemOnUseMacros.items];
-      this.onUseMacros = this.onUseMacros
-    } else {
-      this.#onUseMacros.items = [...itemOnUseMacros.items, ...actorOnUseMacros.items];
-      this.onUseMacros = this.onUseMacros
-    }
-    return this.#onUseMacros;
+  #useLines: OnUseTable | undefined;
+  /**
+   * The use's on-use macro lines (lib/onUseTable.ts): the item's, a blank name its own macro, then its actor's unless
+   * the use's quiet profile leaves them out (which passes call them is runsMacros). As they were when first asked for
+   */
+  get useLines(): OnUseTable {
+    if (this.#useLines) return this.#useLines;
+    const own = onUseTable(this.item).withOwn(this.item, this.activity);
+    return this.#useLines = quietProfile(this).actorMacros ? own.and(onUseTable(this.actor)) : own;
   }
-  set onUseMacros(onUseMacros: OnUseMacros | undefined) {
-    this.#onUseMacros = onUseMacros;
+  /** The ammunition's lines, a blank name its ammunition activity's macro, else its own */
+  get ammunitionLines(): OnUseTable {
+    const activity = this.ammunitionActivity;
+    return onUseTable(this.ammunition).withOwn(this.ammunition, activity, activity ? `ActivityMacro.${activity.uuid}` : undefined);
   }
-
-  #ammunitionOnUseMacros: OnUseMacros | undefined;
-  get ammunitionOnUseMacros() {
-    if (this.#ammunitionOnUseMacros) return this.#ammunitionOnUseMacros;
-    this.#ammunitionOnUseMacros = new OnUseMacros();
-    const ammunitionActivity = this.ammunitionActivity;
-    const ammunitionOnUseMacros = OnUseMacros.withDefaults(this.ammunition?.getFlag(MODULE_ID, "onUseMacroParts"), this.ammunition,
-      ammunitionActivity, ammunitionActivity ? `ActivityMacro.${ammunitionActivity.uuid}` : undefined);
-    this.#ammunitionOnUseMacros.items = ammunitionOnUseMacros.items;
-    return this.#ammunitionOnUseMacros;
-  }
-  set ammunitionOnUseMacros(ammunitionOnUseMacros: OnUseMacros | undefined) {
-    this.#ammunitionOnUseMacros = ammunitionOnUseMacros;
+  /** @deprecated since 14.20.0: on-use macro lines are read as rules; a read-only view of them until 14.22.0 */
+  get onUseMacros(): OnUseTable | undefined {
+    if (!deprecation("midi-qol | workflow.onUseMacros is deprecated: on-use macro lines are rules now (flags.midi-qol.entries)", { since: RELEASES.first, until: RELEASES.renames, once: true })) return undefined;
+    return this.useLines;
   }
 
   /** @deprecated since 14.20.0: a copy of the tracker's attribution as "${type}:${source}" strings */
@@ -2518,9 +2505,9 @@ export class Workflow {
     if (debugEnabled > 1) log(`callOnUseMacrosForAction | ${prePost} ${this.nameForState(action)}`)
     const macroPass = `${prePost}${this.nameForState(action)}`;
 
-    if (this.ammunition) await this.runOnUseMacros(this.ammunition, this.ammunitionOnUseMacros?.getMacros(macroPass), "OnUse", macroPass);
-    if (debugEnabled > 1) log(`callOnUseMacrosForAction | ${this.onUseMacros?.getMacros(macroPass)}`)
-    return this.runOnUseMacros(this.item, this.onUseMacros?.getMacros(macroPass), "OnUse", macroPass);
+    if (this.ammunition) await this.runOnUseMacros(this.ammunition, this.ammunitionLines.getMacros(macroPass), "OnUse", macroPass);
+    if (debugEnabled > 1) log(`callOnUseMacrosForAction | ${this.useLines.getMacros(macroPass)}`)
+    return this.runOnUseMacros(this.item, this.useLines.getMacros(macroPass), "OnUse", macroPass);
 
   };
 
@@ -3491,10 +3478,10 @@ export class Workflow {
     if (!this.activity.item) return true;
     return runUsePass(this, "preActiveEffects", async point => {
       if (!runsMacros(this, "preActiveEffects")) return;
-      let results: any[] = await this.runOnUseMacros(this.activity.item, this.onUseMacros?.getMacros("preActiveEffects"), "OnUse", "preActiveEffects");
+      let results: any[] = await this.runOnUseMacros(this.activity.item, this.useLines.getMacros("preActiveEffects"), "OnUse", "preActiveEffects");
       // A macro returning {haltEffectsApplication: true} stops the effects
       if (results.some(r => r?.haltEffectsApplication)) return point.cancel();
-      results = await this.runOnUseMacros(this.ammunition, this.ammunitionOnUseMacros?.getMacros("preActiveEffects"), "OnUse", "preActiveEffects");
+      results = await this.runOnUseMacros(this.ammunition, this.ammunitionLines.getMacros("preActiveEffects"), "OnUse", "preActiveEffects");
       if (results.some(r => r?.haltEffectsApplication)) point.cancel();
     });
   }
@@ -4275,7 +4262,7 @@ export class Workflow {
       const uuid = document?.uuid ?? "";
       results[uuid] = [];
       let result = results[uuid];
-      const actorOnUseMacros = target.actor?.flags?.[MODULE_ID]?.onUseMacroParts ?? new OnUseMacros();
+      const actorOnUseMacros = onUseTable(target.actor);
       const wasAttacked = () => !!this.activity.attack;
       const wasHit = () => (this.activity ? wasAttacked() : true) && (this.hitTargets?.has(target) || this.hitTargetsEC?.has(target));
       const wasMissed = () => (this.activity ? wasAttacked() : true) && !this.hitTargets?.has(target) && !this.hitTargetsEC?.has(target);
@@ -4302,13 +4289,13 @@ export class Workflow {
           if (noMacros(pass)) return;
           // A pass that was named otherwise: macros stored under the old name, and "all" macros, are still told the old name
           if (old) {
-            if (actorOnUseMacros?.items?.some((macro: { option?: string }) => macro.option?.toLocaleLowerCase() === old.toLocaleLowerCase()))
+            if (actorOnUseMacros.has(old))
               deprecation(`midi-qol | the onUse macro pass "${old}" is now "${pass}": ${target.actor?.name ?? "a target"} still has a macro under the old name`, { since: RELEASES.first, until: RELEASES.renames, once: true });
-            result.push(...await this.runOnUseMacros(this.item, actorOnUseMacros?.getMacros(old), "TargetOnUse", old, targetMacroOptions(target)));
-            result.push(...await this.runOnUseMacros(this.item, actorOnUseMacros?.getMacrosOnly?.(pass), "TargetOnUse", pass, targetMacroOptions(target)));
+            result.push(...await this.runOnUseMacros(this.item, actorOnUseMacros.getMacros(old), "TargetOnUse", old, targetMacroOptions(target)));
+            result.push(...await this.runOnUseMacros(this.item, actorOnUseMacros.getMacrosOnly(pass), "TargetOnUse", pass, targetMacroOptions(target)));
             return;
           }
-          result.push(...await this.runOnUseMacros(this.item, actorOnUseMacros?.getMacros(pass), "TargetOnUse", pass, targetMacroOptions(target)));
+          result.push(...await this.runOnUseMacros(this.item, actorOnUseMacros.getMacros(pass), "TargetOnUse", pass, targetMacroOptions(target)));
         };
         await targetPass(this, pass, target, macros);
       }
@@ -4322,9 +4309,9 @@ export class Workflow {
    */
   async callPassMacros(pass: string, options: { data?: Record<string, unknown>, ammunition?: boolean } = {}): Promise<unknown[]> {
     if (!runsMacros(this, pass)) return [];
-    const results: unknown[] = [...await this.runOnUseMacros(this.item, this.onUseMacros?.getMacros(pass), "OnUse", pass, options.data)];
+    const results: unknown[] = [...await this.runOnUseMacros(this.item, this.useLines.getMacros(pass), "OnUse", pass, options.data)];
     if (options.ammunition !== false && this.ammunition)
-      results.push(...await this.runOnUseMacros(this.ammunition, this.ammunitionOnUseMacros?.getMacros(pass), "OnUse", pass, options.data));
+      results.push(...await this.runOnUseMacros(this.ammunition, this.ammunitionLines.getMacros(pass), "OnUse", pass, options.data));
     return results;
   }
 
@@ -4450,7 +4437,7 @@ export class Workflow {
 
   getDamageBonusMacros(): string | undefined {
     const actorMacros = this.actor.getFlag("dnd5e", "DamageBonusMacro");
-    const itemMacros = this.onUseMacros?.getMacros("damageBonus")
+    const itemMacros = this.useLines.getMacros("damageBonus")
     if (!itemMacros?.length) return actorMacros;
     if (!actorMacros?.length) return itemMacros;
     return `${actorMacros},${itemMacros}`;
@@ -4498,7 +4485,7 @@ export class Workflow {
     const itemMacros = this.getDamageBonusMacros();
     if (itemMacros) rolls.push(...await this.rollBonusDamage(itemMacros));
     if (this.ammunition) {
-      const ammoMacros = this.ammunitionOnUseMacros?.getMacros("damageBonus");
+      const ammoMacros = this.ammunitionLines.getMacros("damageBonus");
       if (ammoMacros?.length) rolls.push(...await this.rollBonusDamage(ammoMacros, this.ammunition));
     }
     // Filter undefined — a macro that throws bubbles up as `undefined` from callMacros' catch
@@ -6689,10 +6676,10 @@ export class Workflow {
       let healedDamaged = damages.hpDamage < 0 ? "isHealed" : "isDamaged";
       await asyncHooksCallAll(`midi-qol.${healedDamaged}`, hookTarget(token), { item: this.item, workflow: this, damageItem: damages, ditem: damages });
       if (healedDamaged === "isDamaged") await raiseDamaged(this, tokenFor(token), damages as unknown as Record<string, unknown>);
-      const actorOnUseMacros = foundry.utils.getProperty(token.actor ?? {}, midiFlag(`onUseMacroParts`)) as OnUseMacros ?? new OnUseMacros();
+      const actorOnUseMacros = onUseTable(token.actor);
       // TODO applyTokenDamageMany can get here without a workflow `this`: guarded, not fixed
       if (this.runOnUseMacros) {
-        const macros = () => this.runOnUseMacros(this.item, actorOnUseMacros?.getMacros(healedDamaged), "TargetOnUse", healedDamaged, targetMacroOptions(token));
+        const macros = () => this.runOnUseMacros(this.item, actorOnUseMacros.getMacros(healedDamaged), "TargetOnUse", healedDamaged, targetMacroOptions(token));
         await targetPass(this, healedDamaged, token, macros, { damages });
       }
       // isDamaged / isHealed effects end after the damage is applied (lib/factExpiry.ts), not here
@@ -6700,8 +6687,8 @@ export class Workflow {
     // preDamageApplication macros may change the damage
     await runUsePass(this, "preDamageApplication", async () => {
       if (!this.item.flags || !runsMacros(this, "preDamageApplication")) return;
-      await this.runOnUseMacros(this.item, this.onUseMacros?.getMacros("preDamageApplication"), "OnUse", "preDamageApplication");
-      if (this.ammunition) await this.runOnUseMacros(this.ammunition, this.ammunitionOnUseMacros?.getMacros("preDamageApplication"), "OnUse", "preDamageApplication", damages);
+      await this.runOnUseMacros(this.item, this.useLines.getMacros("preDamageApplication"), "OnUse", "preDamageApplication");
+      if (this.ammunition) await this.runOnUseMacros(this.ammunition, this.ammunitionLines.getMacros("preDamageApplication"), "OnUse", "preDamageApplication", damages);
     }, { damages: this.damageItem, target: token });
     Object.assign(damages, this.damageItem);
 
@@ -8349,8 +8336,6 @@ export class DamageOnlyWorkflow extends Workflow {
     this.damageOnly = true;
     this.flavor = options.flavor;
     this.defaultDamageType = GameSystemConfig.damageTypes[damageType]?.label ?? damageType;
-    // It may be the same item: its onUse macro would loop
-    if (this.item) foundry.utils.setProperty(this.item, midiFlag(`onUseMacroName`), null);
     this.stateTransitionCount = 0;
 
     if (options.itemCardUuid) this.itemCardUuid = options.itemCardUuid;

@@ -1,7 +1,5 @@
 import { AnyMutableObject, AnyObject, InexactPartial } from "fvtt-types/utils";
-import { OnUseMacros } from "./module/apps/Item";
-import { ActorOnUseMacrosConfig } from "./module/apps/ActorOnUseMacroConfig";
-import { ItemOnUseMacrosConfig } from "./module/apps/ItemOnUseMacrosConfig";
+import type { OnUseTable } from "./module/lib/onUseTable";
 import { DependentsExplorer } from "./module/apps/DependentsExplorer";
 import { MidiActivityChoiceDialog } from "./module/apps/MidiActivityChoiceDialog";
 import { MidiRollChoiceDialog } from "./module/apps/MidiRollChoiceDialog";
@@ -600,7 +598,7 @@ declare module "fvtt-types/configuration" {
         noFumble?: Record<string, string>;
         fumble?: Record<string, string>;
         onUseMacroName?: string;
-        onUseMacroParts?: OnUseMacros;
+        onUseMacroParts?: OnUseTable;
         optional?: Record<string, any>;
         OverTime?: string;
         potentCantrip?: boolean;
@@ -738,7 +736,7 @@ declare module "fvtt-types/configuration" {
         /** The item's presentation override (and per activity), "none" for every channel */
         presentation?: "none" | (import("./module/lib/cues.js").Cue["presentation"] & { activities?: Record<string, import("./module/lib/cues.js").Cue["presentation"] | "none"> });
         dependentOn?: string; // UUID of parent document for midi-qol dependent tracking
-        onUseMacroParts?: OnUseMacros;
+        onUseMacroParts?: OnUseTable;
         onUseMacroName?: string;
         noProvokeReaction?: boolean;
         isConcentrationCheck?: boolean;

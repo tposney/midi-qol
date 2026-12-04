@@ -82,6 +82,7 @@ export class ConfigSettings {
   midiUnconsciousCondition: string = "none";
   /** Retired in 14.20.0: onUse macros and the points they run at are always on. Kept, true, for modules that read it */
   allowUseMacro: boolean = true;
+  /** Retired: the actor on-use macro window is gone (on-use lines are rules) */
   allowActorUseMacro: boolean = true;
   attackPerTarget: boolean = false;
   autoApplyDamage: string = "none";
@@ -679,7 +680,6 @@ export let fetchParams = () => {
     deprecation("midi-qol | Move roll formula to tooltip: the Advantage Attribution options are deprecated. The sources of advantage/disadvantage are shown by the info icon on the roll's label.",
       { since: "14.6.5", until: "14.8.0" });
   }
-  if (configSettings.allowActorUseMacro === undefined) configSettings.allowActorUseMacro = true;
   configSettings.allowUseMacro = true;
 
   if (configSettings.addWounded === undefined) configSettings.addWounded = 0;

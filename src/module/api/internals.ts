@@ -17,6 +17,7 @@ import { ask, contributedEventText, optionList, recognisedTrigger, refreshCreatu
 import { actionLabel, actionProblems, applyingActivity, entryChecks, eventRecord, registeredEvents } from "../lib/entries/engine.js";
 import { convertOvertime, overtimeConversion } from "../lib/entries/overtime.js";
 import { convertOnUse, onUseConversion } from "../lib/entries/onUseConvert.js";
+import { onUseTable } from "../lib/onUseTable.js";
 import { convertRegionRules, regionRuleCount } from "../lib/entries/areaEvents.js";
 import { regionRulesAsEntries } from "../lib/entries/regionRuleEntries.js";
 import { canEditEntries, entriesOfDocument, entryHomeOf, entryRoot, isActivity } from "../lib/entries/homes.js";
@@ -58,6 +59,8 @@ export const internals = {
   get convertOvertime() { return convertOvertime; },
   get convertOnUse() { return convertOnUse; },
   get onUseConversion() { return onUseConversion; },
+  /** A document's on-use macro lines as read (lib/onUseTable.ts) */
+  get onUseTable() { return onUseTable; },
   get convertRegionRules() { return convertRegionRules; },
   get overtimeConversion() { return overtimeConversion; },
   get conditionInWords() { return conditionInWords; },

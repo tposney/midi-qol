@@ -1,4 +1,5 @@
 import { defineService, entries, register, reportServiceProblem } from "../../api/services.js";
+import { onUseLines } from "./onUseRules.js";
 
 /*
  * entryAutomations (contributors): other automation attached to an item, activity or effect, described for the entry
@@ -68,7 +69,8 @@ const flagsOf = (document: object) => ((document as { flags?: Flags }).flags ?? 
 
 function midiDescribe(document: object): AutomationNote[] {
   const flags = flagsOf(document);
-  const parts = (flags["midi-qol"]?.onUseMacroParts as { items?: { macroName?: string, option?: string }[] } | undefined)?.items ?? [];
+  const stored = flags["midi-qol"]?.onUseMacroName;
+  const parts = typeof stored === "string" ? onUseLines(stored) : [];
   const command = (flags.dae?.macro as { command?: string } | undefined)?.command ?? (flags.itemacro?.macro as { command?: string } | undefined)?.command;
   const notes: AutomationNote[] = [];
   for (const part of parts) {

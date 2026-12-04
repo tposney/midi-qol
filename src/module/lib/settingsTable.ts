@@ -97,7 +97,7 @@ export const MIDI_SETTINGS: Record<string, MidiSettingEntry> = {
   "playerUndo": { group: "combat", was: "mechanics", label: "midi-qol.PlayerUndo.Name", control: "checkbox" },
   "waitForDamageApplication": { group: "workflow", was: "mechanics", label: "midi-qol.WaitForDamageApplication.Name", hint: "midi-qol.WaitForDamageApplication.Hint", control: "checkbox" },
   "addSheetButtons": { group: "chat", was: "misc", label: "midi-qol.AddSheetButtons.Name", hint: "midi-qol.AddSheetButtons.Hint", control: "checkbox" },
-  "allowActorUseMacro": { group: "authoring", was: "misc", label: "midi-qol.AllowActorUseMacro.Name", control: "checkbox" },
+  "allowActorUseMacro": { group: "retired" },
   "allowUseMacro": { group: "retired" },
   "autoCompleteWorkflow": { group: "workflow", was: "misc", label: "midi-qol.AutoCompleteWorkflow.Name", hint: "midi-qol.AutoCompleteWorkflow.Hint", control: "checkbox" },
   "collapsibleTargets": { group: "chat", was: "misc", label: "midi-qol.CollapsibleTargets.Name", hint: "midi-qol.CollapsibleTargets.Hint", control: "checkbox" },

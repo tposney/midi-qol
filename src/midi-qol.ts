@@ -156,7 +156,6 @@ import { highlightTokens } from './module/lib/tokenHighlight.js';
 import { ConfigPanel, openSettingsPanel } from './module/apps/ConfigPanel.js';
 import { defineStatisticsService } from './module/services/statistics/service.js';
 import { registerStatisticsFeed } from './module/lib/statisticsFeed.js';
-import { OnUseMacroOptions } from './module/apps/Item.js';
 import { MidiKeyManager } from './module/MidiKeyManager.js';
 import { MidiSounds } from './module/midi-sounds.js';
 import { addUndoChatMessage, getUndoQueue, removeMostRecentWorkflow, showUndoQueue, undoMostRecentWorkflow } from './module/undo.js';
@@ -170,10 +169,10 @@ import { RollModifierTracker } from './module/lib/RollModifierTracker.js';
 import { TokenDocumentSet, setupTokenSetMode, tokenSetDocumentMode } from './module/lib/tokenDocumentSet.js';
 import { injectMidiCompletions } from './module/lib/midiCompletions.js';
 import { convertOvertimeAsked } from './module/apps/entriesPart.js';
+import { editGivenRules } from './module/apps/givenRulesEditor.js';
+import { ENTRIES_KEY } from './module/lib/entries/givenEntries.js';
 import { ConditionEditor } from './module/apps/ConditionEditor.js';
 import { ConditionBuilder } from './module/apps/ConditionBuilder.js';
-import { ActorOnUseMacrosConfig } from './module/apps/ActorOnUseMacroConfig.js';
-import { ItemOnUseMacrosConfig } from './module/apps/ItemOnUseMacrosConfig.js';
 import { DependentsExplorer } from './module/apps/DependentsExplorer.js';
 import { MidiActivityChoiceDialog } from './module/apps/MidiActivityChoiceDialog.js';
 import { MidiRollChoiceDialog } from './module/apps/MidiRollChoiceDialog.js';
@@ -576,12 +575,10 @@ export const midiLoadApi = {
   /** A usage card's midi data: MidiQOL.cards.data(message), .records, .tokens(message, "hit"), .rolls */
   cards: cardsApi,
   apps: {
-    ActorOnUseMacrosConfig,
     ConditionEditor,
     ConditionBuilder,
     ConfigPanel,
     DependentsExplorer,
-    ItemOnUseMacrosConfig,
     MidiActivityChoiceDialog,
     MidiRollChoiceDialog,
     ModuleReviewDialog,
@@ -901,8 +898,8 @@ Hooks.once('init', async function () {
 });
 //@ts-expect-error
 Hooks.on("dae.modifySpecials", (specKey, specials, _characterSpec) => {
+  // Deprecated for rules (flags.midi-qol.entries): still read, no longer offered
   specials[`flags.${MODULE_ID}.onUseMacroName`] = [new StringField(), "custom"];
-  daeFieldBrowserFields.push(`flags.${MODULE_ID}.onUseMacroName`);
   specials[`flags.${MODULE_ID}.optional.NAME.macroToCall`] = [new StringField(), "custom"];
   daeFieldBrowserFields.push(`flags.${MODULE_ID}.optional.NAME.macroToCall`);
   for (let type of ["dm", "da", "di", "dv", "dr"]) {
@@ -985,6 +982,8 @@ Hooks.on("dae.modifySpecials", (specKey, specials, _characterSpec) => {
 Hooks.on("dae.modifyBaseValues", (specKey: string, baseValues, _characterSpec) => {
   baseValues[`flags.${MODULE_ID}.ActivityOverTime`] = [new StringField({ initial: "" }), ""];
   baseValues[`flags.${MODULE_ID}.stanch`] = [new StringField({ initial: "" }), ""];
+  // Rules given by a change: JSON, only ever added
+  baseValues[ENTRIES_KEY] = [new foundry.data.fields.JSONField(), "add"];
 });
 //@ts-expect-error
 Hooks.on("dae.addFieldMappings", (fieldMappings) => {
@@ -1289,7 +1288,6 @@ Hooks.once('ready', function () {
       MQOnUseOptions[`post${camelKey}`] = `After state ${camelKey}`;
     } else error(`post${camelKey} already exists`);
   }
-  OnUseMacroOptions.setOptions(MQOnUseOptions);
   globalThis.MidiQOL.MQOnUseOptions = MQOnUseOptions;
 
   MidiSounds.midiSoundsReadyHooks();
@@ -2167,6 +2165,7 @@ function setupMidiFlags() {
   untyped(`flags.${MODULE_ID}.OverTime`);
   daeFieldBrowserFields.push(`flags.${MODULE_ID}.OverTime`);
   daeFieldBrowserFields.push(`flags.${MODULE_ID}.ActivityOverTime`);
+  daeFieldBrowserFields.push(ENTRIES_KEY);
   daeFieldBrowserFields.push(`flags.${MODULE_ID}.stanch`);
   booleanFormula(`flags.${MODULE_ID}.inMotion`);
   daeFieldBrowserFields.push(`flags.${MODULE_ID}.inMotion`);
@@ -2195,6 +2194,14 @@ function setupMidiFlagEditors(DAEapi: any) {
       },
       icon: "fas fa-clock",
       tooltip: i18n("midi-qol.OverTimeEditor.Tooltip"),
+    });
+
+    // A change giving rules: its rules in the rules form
+    DAEapi.registerFieldEditor({
+      keyMatch: ENTRIES_KEY,
+      editor: async (currentValue: string, context: any) => context.effect instanceof ActiveEffect ? editGivenRules(currentValue, context.effect) : null,
+      icon: "fas fa-scroll",
+      tooltip: i18n("midi-qol.Entries.Given.Tooltip"),
     });
 
     // Register condition expression editor for midi-qol condition flags

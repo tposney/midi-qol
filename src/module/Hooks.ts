@@ -20,12 +20,10 @@ import { runConcentrationCheck } from "./lib/creaturePoints.js";
 import { releaseForcedNormalKeys } from "./lib/rollKeys.js";
 import { computeAdvantageFlagsSync } from "./lib/RollModifierTracker.js";
 import { configSettings, dragDropTargeting } from "./settings.js";
-import { checkWounded, checkDeleteTemplate, preUpdateItemActorOnUseMacro, incapacitatedExpiry, deathSaveHook } from "./patching.js";
+import { checkWounded, checkDeleteTemplate, incapacitatedExpiry, deathSaveHook } from "./patching.js";
 import { TroubleShooter } from "./apps/TroubleShooter.js";
 import { Workflow } from "./Workflow.js";
-import { ActorOnUseMacrosConfig } from "./apps/ActorOnUseMacroConfig.js";
 import { preActivityConsumptionHook, activityConsumptionHook, midiTemplateFlags, isTemplateRegion, templateElevation, clampTemplateElevation, attachedRegionBand } from "./activities/activityHelpers.js";
-import { ItemOnUseMacrosConfig } from "./apps/ItemOnUseMacrosConfig.js";
 import { Activity, DamageApplicationOptions, DamageDescription } from "../globals.js";
 import { registerStanchHooks } from "./lib/stanch.js";
 import { MidiDependentsRegistry, repointCopiedDependents, tokenHasDependents } from "./lib/MidiDependentsRegistry.js";
@@ -507,8 +505,6 @@ export function initHooks() {
 
   Hooks.on("applyActiveEffect", midiCustomEffect);
   Hooks.on("preCreateActiveEffect", excludeRegionSourceEffect);
-  Hooks.on("preUpdateItem", preUpdateItemActorOnUseMacro);
-  Hooks.on("preUpdateActor", preUpdateItemActorOnUseMacro);
   setupOptionalBonusResets();
   Hooks.on("updateCombatant", (combatant, updates, options, user) => {
     if (game.user?.id !== user) return true;
@@ -638,49 +634,6 @@ export function initHooks() {
       }
     ]);
     return;
-  });
-
-  Hooks.once("tidy5e-sheet.ready", api => {
-    if ((game.user?.role ?? CONST.USER_ROLES.PLAYER) < (configSettings.midiPropertiesTabRole ?? CONST.USER_ROLES.PLAYER)) return;
-
-    api.registerItemHeaderControls?.({
-      controls: [
-        {
-          icon: "fa-solid fa-gears",
-          label: "Midi-QOL",
-          async onClickAction() {
-            new ItemOnUseMacrosConfig({ document: this.document }).render({ force: true });
-          }
-        }
-      ]
-    });
-  });
-
-  Hooks.on("getHeaderControlsActorSheetV2", (app, controls) => {
-    if (configSettings.allowActorUseMacro) {
-      //@ts-expect-error ApplicationV2.HeaderControlsEntry not properly defined in fvtt-types
-      controls.push({
-        label: i18n("midi-qol.ActorOnUseMacros"),
-        icon: "fa-solid fa-gears",
-        onClick: () => {
-          new ActorOnUseMacrosConfig({ document: app.document }).render({ force: true });
-        }
-      });
-    }
-  })
-
-  Hooks.on("getHeaderControlsItemSheet5e", (
-    app: foundry.applications.api.DocumentSheetV2<Item>,
-    controls: foundry.applications.api.ApplicationV2.HeaderControlsEntry[]
-  ) => {
-    if ((game.user?.role ?? CONST.USER_ROLES.PLAYER) < (configSettings.midiPropertiesTabRole ?? CONST.USER_ROLES.PLAYER)) return;
-    const title = "Midi-qol";
-    controls.push({
-      label: title,
-      icon: "fa-solid fa-gears",
-      // @ts-expect-error v13-ism
-      onClick: () => new ItemOnUseMacrosConfig({ document: app.document }).render({ force: true })
-    });
   });
 
   Hooks.on('dropCanvasData', function (canvas, dropData: any) {

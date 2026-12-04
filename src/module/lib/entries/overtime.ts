@@ -2,7 +2,6 @@ import { tokenFor, tokenOf } from "../tokenResolver.js";
 import { areaUseAction, isAreaEvent } from "./areaEvents.js";
 import { GameSystemConfig, MODULE_ID, i18n } from "../../../midi-qol.js";
 import { preferredActiveGM } from "../../GMAction.js";
-import { OnUseMacros } from "../../apps/Item.js";
 import { applyReplacementEffect } from "../../Hooks.js";
 import { TroubleShooter } from "../../apps/TroubleShooter.js";
 import {
@@ -224,10 +223,7 @@ async function runTickUse(actor: Actor.Implementation, effect: ActiveEffect.Impl
   }
   foundry.utils.setProperty(itemData.flags ??= {}, "midi-qol.forceCEOff", true);
   if (tick.killAnim) foundry.utils.setProperty(itemData.flags, "autoanimations.killAnim", true);
-  if (tick.macro) {
-    foundry.utils.setProperty(itemData, `flags.${MODULE_ID}.onUseMacroName`, tick.macro);
-    foundry.utils.setProperty(itemData, `flags.${MODULE_ID}.onUseMacroParts`, new OnUseMacros(tick.macro));
-  }
+  if (tick.macro) foundry.utils.setProperty(itemData, `flags.${MODULE_ID}.onUseMacroName`, tick.macro);
   let origin: unknown = fromUuidSync(effect.origin ?? "", { strict: false });
   while (origin && !(origin instanceof Actor)) origin = (origin as { parent?: unknown }).parent;
   // The applying item's card: its name and image, the entry's label on the activity

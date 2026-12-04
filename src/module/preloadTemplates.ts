@@ -35,7 +35,6 @@ export async function preloadTemplates() {
     "modules/midi-qol/templates/apps/Multiattack/section.hbs",
     "modules/midi-qol/templates/apps/Multiattack/editor.hbs",
     "modules/midi-qol/templates/apps/Multiattack/editor-footer.hbs",
-    "modules/midi-qol/templates/apps/ItemOnUseMacrosConfig/itemOnUseMacrosConfig.hbs",
     "modules/midi-qol/templates/apps/SoundConfigPanel/quick.hbs",
     "modules/midi-qol/templates/apps/SoundConfigPanel/sounds.hbs",
     "modules/midi-qol/templates/apps/TargetConfirmation/targetConfirmation.hbs",

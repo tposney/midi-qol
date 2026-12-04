@@ -14,11 +14,11 @@ import { ObjectSettings } from "./ObjectSettings.js";
  * header menu (a first rule).
  */
 
-type RulesDocument = (Item.Implementation | ActiveEffect.Implementation | Actor.Implementation) & { update(data: object): Promise<unknown> };
+type RulesDocument = (Item.Implementation | ActiveEffect.Implementation) & { update(data: object): Promise<unknown> };
 /** A module's document that holds rules (registerHome: Midi QOL World's objects) */
 type HomeDocument = foundry.abstract.Document.Any & { update(data: object): Promise<unknown> };
 
-const rulesDocument = (doc: unknown): doc is RulesDocument => doc instanceof Item || doc instanceof ActiveEffect || doc instanceof Actor;
+const rulesDocument = (doc: unknown): doc is RulesDocument => doc instanceof Item || doc instanceof ActiveEffect;
 const homeDocument = (doc: unknown): doc is HomeDocument => doc instanceof foundry.abstract.Document && !rulesDocument(doc) && !!entryHomeOf(doc);
 /** Where a document's rules are kept */
 const rulesPath = (doc: unknown) => entryHomeOf(doc)?.path ?? `flags.${MODULE_ID}.entries`;
@@ -57,7 +57,7 @@ export async function convertOvertimeAsked(effect: ActiveEffect.Implementation):
 }
 
 /** Asks, naming the lines that stay in the table, then keeps the item's on-use macro lines as rules; opens its Rules part */
-export async function convertOnUseAsked(item: Item.Implementation | Actor.Implementation): Promise<boolean> {
+export async function convertOnUseAsked(item: Item.Implementation): Promise<boolean> {
   const { entries, problems } = onUseConversion(item);
   if (!entries.length) {
     ui.notifications?.warn([i18n("midi-qol.Entries.OnUse.Nothing"), ...problems].join(" "));
@@ -68,12 +68,12 @@ export async function convertOnUseAsked(item: Item.Implementation | Actor.Implem
     content: `<p>${i18n("midi-qol.Entries.OnUse.Ask").replace("{count}", String(entries.length))}</p>${list}` });
   if (!yes) return false;
   await convertOnUse(item);
-  if (typeof item.uuid === "string") ObjectSettings.open(item as (Item.Implementation | Actor.Implementation) & { uuid: string }, PART);
+  if (typeof item.uuid === "string") ObjectSettings.open(item as Item.Implementation & { uuid: string }, PART);
   return true;
 }
 
 /** An item's on-use macro lines, offered as rules */
-function onUseTableLines(item: Item.Implementation | Actor.Implementation): HTMLElement[] {
+function onUseTableLines(item: Item.Implementation): HTMLElement[] {
   const count = onUseLineCount(item);
   if (!count) return [];
   const line = statusLine(i18n("midi-qol.Entries.OnUse.Has").replace("{count}", String(count)),
@@ -118,7 +118,7 @@ export function registerEntriesPart() {
     applies: doc => (rulesDocument(doc) && canEditEntries(doc)) || (homeDocument(doc) && !!game.user?.isGM),
     // An item with nothing of midi's gets no settings button
     button: doc => ((rulesDocument(doc) || homeDocument(doc)) && hasRules(doc)) || (doc instanceof ActiveEffect && overtimeChangeCount(doc) > 0)
-      || ((doc instanceof Item || doc instanceof Actor) && onUseLineCount(doc) > 0),
+      || (doc instanceof Item && onUseLineCount(doc) > 0),
     build: doc => {
       if (!rulesDocument(doc) && !homeDocument(doc)) return undefined;
       const fieldset = document.createElement("fieldset");
@@ -128,7 +128,7 @@ export function registerEntriesPart() {
       if (!rulesViews.has(doc)) rulesViews.set(doc, {});
       const mount = () => mountEntries(fieldset, {
         view: rulesViews.get(doc),
-        home: rulesDocument(doc) ? (doc instanceof ActiveEffect ? "effect" : doc instanceof Actor ? "actor" : "item") : "object",
+        home: rulesDocument(doc) ? (doc instanceof ActiveEffect ? "effect" : "item") : "object",
         get: stored,
         // Saved at once, and only this part drawn again: the window's other parts keep what is not yet saved in them
         set: async entries => { await (doc as { update(data: object, operation?: object): Promise<unknown> }).update({ [path]: entries }, { midiQolPart: true }); mount(); },
@@ -137,13 +137,13 @@ export function registerEntriesPart() {
         // @ts-expect-error no dnd5e-types
         activities: [...(item?.system.activities ?? [])].map((a: { id: string, name?: string, identifier?: string }) => ({ id: a.id, name: a.name, identifier: a.identifier })),
         effects: (item?.effects.contents ?? []).map(e => ({ id: e.id ?? "", name: e.name })),
-        conditionParent: doc instanceof Actor ? doc : doc.parent instanceof Actor ? doc.parent : item?.parent instanceof Actor ? item.parent : item ?? null,
-        actor: doc instanceof Actor ? doc : doc.parent instanceof Actor ? doc.parent : item?.parent instanceof Actor ? item.parent : null
+        conditionParent: doc.parent instanceof Actor ? doc.parent : item?.parent instanceof Actor ? item.parent : item ?? null,
+        actor: doc.parent instanceof Actor ? doc.parent : item?.parent instanceof Actor ? item.parent : null
       });
       mount();
       const list = stored();
       if (doc instanceof ActiveEffect) fieldset.append(...overtimeLines(doc));
-      if (doc instanceof Item || doc instanceof Actor) fieldset.append(...onUseTableLines(doc));
+      if (doc instanceof Item) fieldset.append(...onUseTableLines(doc));
       return { fieldset, label: i18n("midi-qol.ActivitySheetTabs.rules"), on: Array.isArray(list) && list.length > 0, toggle: false };
     }
   });

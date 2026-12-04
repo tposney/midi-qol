@@ -344,9 +344,7 @@
   "control": "checkbox"
  },
  "allowActorUseMacro": {
-  "group": "misc",
-  "label": "midi-qol.AllowActorUseMacro.Name",
-  "control": "checkbox"
+  "group": "retired"
  },
  "allowUseMacro": {
   "group": "retired"

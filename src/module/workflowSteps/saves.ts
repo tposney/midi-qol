@@ -31,9 +31,9 @@ export function registerSavesSteps(): void {
     }
 
     await runUsePass(workflow, "preSave", async () => {
-      if (runsMacros(workflow, "preSave")) await workflow.callMacros(workflow.item, workflow.onUseMacros?.getMacros("preSave"), "OnUse", "preSave");
+      if (runsMacros(workflow, "preSave")) await workflow.callMacros(workflow.item, workflow.useLines.getMacros("preSave"), "OnUse", "preSave");
       await workflow.triggerTargetMacros(["isAboutToSave"]);
-      if (workflow.ammunition && runsMacros(workflow, "preSave")) await workflow.callMacros(workflow.ammunition, workflow.ammunitionOnUseMacros?.getMacros("preSave"), "OnUse", "preSave");
+      if (workflow.ammunition && runsMacros(workflow, "preSave")) await workflow.callMacros(workflow.ammunition, workflow.ammunitionLines.getMacros("preSave"), "OnUse", "preSave");
     });
     // Targets may be edited between rolls when no attack has been processed, for a use the player drives and was
     // shown the targets of (an automated use's targets are its own)

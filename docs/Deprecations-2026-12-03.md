@@ -40,6 +40,9 @@ added or a release is cut. Line numbers are not given: search the source for the
 | Reaction trigger type `reactionhit` | `reaction` | (silent alias) | 14.22.0 | `steps/reactionTriggers.ts` `ALIASES` |
 | `MidiQOL.activityTypes.MidiActivityMixin` | dnd5e's own activity classes | 14.20.0 | 14.22.0 | `midi-qol.ts` |
 | `MidiQOL.activityTypes.attack.attackAgain` | `activity.rollAttack({ workflow })` on a finished use | 14.20.0 | 14.22.0 | `rolls/attack.ts` |
+| `flags.midi-qol.onUseMacroName` (an item's or actor's stored on-use macro table, or an effect change to it) | rules: `flags.midi-qol.entries` (an item's *Convert to rules*; an effect change to `flags.midi-qol.entries`, Add, the rule as JSON) | 14.20.0 | 14.22.0 | `lib/onUseTable.ts` (read as rules until then) |
+| `workflow.onUseMacros` (read only since 14.20.0; `ammunitionOnUseMacros` removed) | rules | 14.20.0 | 14.22.0 | `Workflow.ts` |
+| `actor.flags["midi-qol"].onUseMacroParts` (read only; no longer on items) | rules | 14.20.0 | 14.22.0 | `patching.ts` `deprecatedOnUseParts` |
 | `workflow.<stepMethod>()` called directly | registered steps | 14.20.0 | 14.24.0 | `Workflow.ts` |
 | `workflowOptions.<key>` kept on the card for a rebuilt workflow | (see the warning) | 14.20.0 | 14.24.0 | `lib/workflowOptionsCodec.ts` |
 | midi's reaction / bonus action marker created or deleted directly | the economy service's facade | 14.20.0 | 14.24.0 | `services/economy/ledger.ts` |

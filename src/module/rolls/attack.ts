@@ -8,7 +8,6 @@ import { GameSystemConfig } from "../../midi-qol.js";
 import { MidiOptions } from "../utils.js";
 import type { Activity, ActivityUseConfiguration, DND5ETargetDescriptor, RollDialogConfig, RollMessageConfig, RollProcessConfig } from "../../globals.js";
 import { MODULE_ID, busyWait, debug, debugEnabled, error, i18n, i18nFormat, warn } from "../../midi-qol.js";
-import { OnUseMacros } from "../apps/Item.js";
 import { USAGE_MESSAGE_TYPE } from "../ChatClasses/UsageCardMessage.js";
 import { doActivityReactions } from "../activities/activityHelpers.js";
 import { findAmmunitionActivity } from "../activities/midiActivity.js";
@@ -464,7 +463,6 @@ async function midiRollAttack(activity: AttackActivityLike, wrapped: RollAttack,
      */
     workflow.ammunitionActivity = activity.ammunitionActivity ?? findAmmunitionActivity(workflow.ammunition);
     if (activity.ammunition) activity.update({ ammunition: activity.ammunitionItem?.id ?? "" });
-    workflow.ammunitionOnUseMacros = workflow.ammunition?.flags?.[MODULE_ID]?.onUseMacroParts ?? new OnUseMacros();
     await workflow.settlePreRollBonuses("attack", rolls[0]);
     await showAttackDice(rolls, workflow);
     await workflow.setAttackRoll(rolls[0]);

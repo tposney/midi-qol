@@ -38,6 +38,7 @@ import { ACTION_SAVE_REQUEST, ACTIVITY_OVERTIME_REQUEST, rollActionSave as rollA
 import { askUser, type IncomingRequest } from "./lib/requests.js";
 import { collectResponses, type ResponseOffer, type ResponseQuery } from "./services/responses/service.js";
 import { setStandingChoice, standingKey, reactionStanding, standingChoiceOptions, wireStandingSelects, ASK_ONLY_CHOICES, REACTION_CHOICES, type StandingChoice } from "./services/rollBonuses/standing.js";
+import { ENTRIES_KEY } from "./lib/entries/givenEntries.js";
 import { hasEventEntries, eventOfTrigger, targetEvent } from "./lib/entries/responseEvents.js";
 import { dice3dEnabled, installedModules } from "./setupModules.js";
 import { concentrationCheckItemDisplayName } from "./Hooks.js";
@@ -1156,6 +1157,97 @@ export function setupMidiFlagTypes() {
   }
 }
 
+/**
+ * An effect's onUseMacroName change ("macro, pass") as the table line it stands for ("[pass]macro"): a blank or own
+ * macro name made the effect's activity's or item's. Read when the table is (lib/onUseTable.ts), not as the holder is prepared.
+ */
+export function onUseChangeLine(holder: Actor.Implementation | Item.Implementation, change: { value: unknown, effect?: ActiveEffect.Implementation }): string | undefined {
+  // For passive effects originUuid should point to the parent item, rather than the original item.
+  const originUuid = change.effect?.transfer ? change.effect.parent?.uuid : change.effect?.origin;
+  // v14 AnyField preserves non-string change values; this flag is only meaningful as a string.
+  if (typeof change.value !== "string") return undefined;
+  const args = change.value.split(",")?.map(arg => arg.trim());
+  if (!args[0]) {
+    // A blank macro name is the effect's own macro: its activity's, else its item's, if it has one
+    if (!args[1]) {
+      const message = `onUseMacroName change "${change.value}" on ${change.effect?.name ?? "an effect"} (${holder.name}) has no macro pass and is ignored`;
+      TroubleShooter.recordError(new Error(message), message);
+      return undefined;
+    }
+    const activityUuid = change.effect?.flags?.dae?.activity;
+    const activity = activityUuid ? fromUuidSync(activityUuid) as Activity | undefined : undefined;
+    const origin = originUuid ? fromUuidSync(originUuid, { strict: false }) : undefined;
+    const item = origin instanceof Item ? origin : (origin instanceof ActiveEffect && origin.parent instanceof Item ? origin.parent : undefined);
+    if (activity?.macro?.command) args[0] = `ActivityMacro.${activityUuid}`;
+    else if (item && globalThis.DAE?.getItemMacroCommand(item)) args[0] = "ItemMacro";
+    else {
+      if (debugEnabled > 0) warn(`onUseMacroName change on ${change.effect?.name} (${holder.name}) has a blank macro name and its item has no macro`);
+      return undefined;
+    }
+  }
+  if (args[0] === "ActivityMacro" || args[0] === MQActivityMacroLabel) {
+    if (change.effect?.flags.dae?.activity) args[0] = `ActivityMacro.${change.effect.flags.dae.activity}`;
+    // @ts-expect-error no dnd5e-types
+    else if (change.effect.transfer) args[0] = `ActivityMacro.${change.effect.parent!.system.activities.contents[0].uuid}`;
+    else {
+      const origin = fromUuidSync(change.effect?.origin, { strict: false }) as Item.Implementation | ActiveEffect.Implementation | Activity | undefined;
+      if (origin instanceof Item) {
+        // @ts-expect-error no dnd5e-types
+        const activities = origin.system.activities?.contents;
+        if (activities[0]?.uuid) args[0] = `ActivityMacro.${activities[0].uuid}`;
+      } else if (origin instanceof ActiveEffect) {
+        // @ts-expect-error no dnd5e-types
+        const activities = origin.parent?.system?.activities?.contents;
+        if (activities[0]?.uuid) args[0] = `ActivityMacro.${activities[0].uuid}`;
+      } else if (origin?.item) {
+        args[0] = `ActivityMacro.${change.effect?.origin}`;
+      }
+    }
+  } else if (args[0].startsWith("ActivityMacro") || args[0].startsWith(MQActivityMacroLabel)) {
+    const potentialUuid = args[0].split(".").slice(1).join(".");
+    if (potentialUuid.includes("Activity.")) { // ActivityMacro.activityUuid
+      // since it's already an activity uuid do nothing
+    } else {
+      const item = fromUuidSync(potentialUuid);
+      if (item instanceof Item) {
+        // @ts-expect-error no dnd5e-types
+        const activities = item.system.activities?.contents;
+        if (activities[0]?.uuid) args[0] = `ActivityMacro.${activities[0].uuid}`;
+      } else { // Activity.Name or Activity.identifier
+        const origin = fromUuidSync(change.effect?.origin, { strict: false });
+        if (change.effect?.flags.dae?.activity) {
+          // @ts-expect-error no dnd5e-types
+          const activities: Collection<Activity> = (fromUuidSync(change.effect.flags.dae.activity) as Activity).item.system.activities;
+          const activity = activities.find(a => a.name === potentialUuid || a.identifier === potentialUuid);
+          if (activity?.uuid) args[0] = `ActivityMacro.${activity.uuid}`;
+        } else if (origin instanceof Item) {
+          // @ts-expect-error no dnd5e-types
+          const activities: Activity[] = origin.system.activities?.contents;
+          const activity = activities.find(a => a.name === potentialUuid || a.identifier === potentialUuid);
+          if (activity?.uuid) args[0] = `ActivityMacro.${activity.uuid}`;
+        }
+      }
+    }
+  } else if (args[0] === "ItemMacro" || args[0] === MQItemMacroLabel) { // rewrite the ItemMacro if possible
+    if (change.effect?.transfer) args[0] = `ItemMacro.${change.effect.parent?.uuid}`;
+    else {
+      if (originUuid?.includes("Item.")) {
+        // An origin on an item's effect (an aura's copy points at the aura) is that item's.
+        const effectAt = originUuid.indexOf(".ActiveEffect.");
+        args[0] = `ItemMacro.${effectAt >= 0 ? originUuid.slice(0, effectAt) : originUuid}`;
+      } else {
+        const origin = fromUuidSync(change.effect?.origin, { strict: false }) as Item.Implementation | ActiveEffect.Implementation | undefined;
+        if (origin instanceof Item) args[0] = `ItemMacro.${origin.uuid}`;
+        else if (origin instanceof ActiveEffect) args[0] = `ItemMacro.${origin.origin}`;
+      }
+    }
+  }
+  if (originUuid?.includes("Item.")) {
+    args[0] = `${args[0]}|${originUuid}`;
+  }
+  return `[${args[1]}]${args[0]}`;
+}
+
 export function midiCustomEffect(target: foundry.abstract.DataModel.Any, change: MidiChangeData & { effect?: ActiveEffect.Implementation }, current: unknown, delta: unknown, changes: unknown) {
   // Foundry 14 applies effects to any data model; midi's keys belong on actors and items (enchantments)
   if (!(target instanceof Actor) && !(target instanceof Item)) return true;
@@ -1185,92 +1277,11 @@ export function midiCustomEffect(target: foundry.abstract.DataModel.Any, change:
   // These have trailing data in the change values and should always just be a string
   if (change.key === "flags.dnd5e.DamageBonusMacro") {
     // DAEdnd5e - daeCustom processes these
+  } else if (change.key === ENTRIES_KEY) {
+    // Rules the effect gives: read from the effect after preparation (lib/entries/givenEntries.ts)
+    return true;
   } else if (change.key === `flags.${MODULE_ID}.onUseMacroName`) {
-    // v14 AnyField preserves non-string change values; this flag is only meaningful as a string.
-    if (typeof change.value !== "string") return true;
-    const args = change.value.split(",")?.map(arg => arg.trim());
-    const currentFlag = foundry.utils.getProperty(actor, `flags.${MODULE_ID}.onUseMacroName`) as string ?? "";
-    if (!args[0]) {
-      // A blank macro name is the effect's own macro: its activity's, else its item's, if it has one
-      if (!args[1]) {
-        const message = `onUseMacroName change "${change.value}" on ${change.effect?.name ?? "an effect"} (${actor.name}) has no macro pass and is ignored`;
-        TroubleShooter.recordError(new Error(message), message);
-        return true;
-      }
-      const activityUuid = change.effect?.flags?.dae?.activity;
-      const activity = activityUuid ? fromUuidSync(activityUuid) as Activity | undefined : undefined;
-      const origin = originUuid ? fromUuidSync(originUuid, { strict: false }) : undefined;
-      const item = origin instanceof Item ? origin : (origin instanceof ActiveEffect && origin.parent instanceof Item ? origin.parent : undefined);
-      if (activity?.macro?.command) args[0] = `ActivityMacro.${activityUuid}`;
-      else if (item && globalThis.DAE?.getItemMacroCommand(item)) args[0] = "ItemMacro";
-      else {
-        if (debugEnabled > 0) warn(`onUseMacroName change on ${change.effect?.name} (${actor.name}) has a blank macro name and its item has no macro`);
-        return true;
-      }
-    }
-    if (args[0] === "ActivityMacro" || args[0] === MQActivityMacroLabel) {
-      if (change.effect?.flags.dae?.activity) args[0] = `ActivityMacro.${change.effect.flags.dae.activity}`;
-      // @ts-expect-error no dnd5e-types
-      else if (change.effect.transfer) args[0] = `ActivityMacro.${change.effect.parent!.system.activities.contents[0].uuid}`;
-      else {
-        const origin = fromUuidSync(change.effect?.origin, { strict: false }) as Item.Implementation | ActiveEffect.Implementation | Activity | undefined;
-        if (origin instanceof Item) {
-          // @ts-expect-error no dnd5e-types
-          const activities = origin.system.activities?.contents;
-          if (activities[0]?.uuid) args[0] = `ActivityMacro.${activities[0].uuid}`;
-        } else if (origin instanceof ActiveEffect) {
-          // @ts-expect-error no dnd5e-types
-          const activities = origin.parent?.system?.activities?.contents;
-          if (activities[0]?.uuid) args[0] = `ActivityMacro.${activities[0].uuid}`;
-        } else if (origin?.item) {
-          args[0] = `ActivityMacro.${change.effect?.origin}`;
-        }
-      }
-    } else if (args[0].startsWith("ActivityMacro") || args[0].startsWith(MQActivityMacroLabel)) {
-      const potentialUuid = args[0].split(".").slice(1).join(".");
-      if (potentialUuid.includes("Activity.")) { // ActivityMacro.activityUuid
-        // since it's already an activity uuid do nothing
-      } else {
-        const item = fromUuidSync(potentialUuid);
-        if (item instanceof Item) {
-          // @ts-expect-error no dnd5e-types
-          const activities = item.system.activities?.contents;
-          if (activities[0]?.uuid) args[0] = `ActivityMacro.${activities[0].uuid}`;
-        } else { // Activity.Name or Activity.identifier
-          const origin = fromUuidSync(change.effect?.origin, { strict: false });
-          if (change.effect?.flags.dae?.activity) {
-            // @ts-expect-error no dnd5e-types
-            const activities: Collection<Activity> = (fromUuidSync(change.effect.flags.dae.activity) as Activity).item.system.activities;
-            const activity = activities.find(a => a.name === potentialUuid || a.identifier === potentialUuid);
-            if (activity?.uuid) args[0] = `ActivityMacro.${activity.uuid}`;
-          } else if (origin instanceof Item) {
-            // @ts-expect-error no dnd5e-types
-            const activities: Activity[] = origin.system.activities?.contents;
-            const activity = activities.find(a => a.name === potentialUuid || a.identifier === potentialUuid);
-            if (activity?.uuid) args[0] = `ActivityMacro.${activity.uuid}`;
-          }
-        }
-      }
-    } else if (args[0] === "ItemMacro" || args[0] === MQItemMacroLabel) { // rewrite the ItemMacro if possible
-      if (change.effect?.transfer) args[0] = `ItemMacro.${change.effect.parent?.uuid}`;
-      else {
-        if (originUuid?.includes("Item.")) {
-          // An origin on an item's effect (an aura's copy points at the aura) is that item's.
-          const effectAt = originUuid.indexOf(".ActiveEffect.");
-          args[0] = `ItemMacro.${effectAt >= 0 ? originUuid.slice(0, effectAt) : originUuid}`;
-        } else {
-          const origin = fromUuidSync(change.effect?.origin, { strict: false }) as Item.Implementation | ActiveEffect.Implementation | undefined;
-          if (origin instanceof Item) args[0] = `ItemMacro.${origin.uuid}`;
-          else if (origin instanceof ActiveEffect) args[0] = `ItemMacro.${origin.origin}`;
-        }
-      }
-    }
-    if (originUuid?.includes("Item.")) {
-      args[0] = `${args[0]}|${originUuid}`;
-    }
-    const extraFlag = `[${args[1]}]${args[0]}`;
-    const macroString = (currentFlag?.length > 0) ? [currentFlag, extraFlag].join(",") : extraFlag;
-    foundry.utils.setProperty(actor, `flags.${MODULE_ID}.onUseMacroName`, macroString)
+    // Read from the effect when the table is (lib/onUseTable.ts)
     return true;
   } else if (change.key.startsWith(`flags.${MODULE_ID}.optional.`) && typeof change.value === "string"
     && (change.value.trim() === "ItemMacro" || change.value.trim() === MQItemMacroLabel)) {

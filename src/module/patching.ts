@@ -9,7 +9,8 @@ import { requestForRollClaim } from "./lib/bonusDecisions.js";
 import { toggleBudgetStatus } from "./services/economy/ledger.js";
 import { onTurnEvent, setupTurnEvents } from "./lib/turnEvents.js";
 import { registerRollPartLabels } from "./lib/rollParts.js";
-import { entryHolderPrepared, entryObjectPrepared, OBJECT_DOCUMENT_NAMES, runEvent } from "./lib/entries/engine.js";
+import { activeEnchantment, entryHolderPrepared, entryObjectPrepared, OBJECT_DOCUMENT_NAMES, runEvent } from "./lib/entries/engine.js";
+import { prepareGivenEntries } from "./lib/entries/givenEntries.js";
 import type { IncomingRequest } from "./lib/requests.js";
 import { collectRollModifiers } from "./services/rollModifiers/service.js";
 import { collectBonusCandidates, type BonusRollKind, type RollBonusQuery } from "./services/rollBonuses/service.js";
@@ -23,7 +24,8 @@ import { runConcentrationCheck, runDeathSave } from "./lib/creaturePoints.js";
 import { passedOverChoice } from "./lib/rollChoice.js";
 import { computeActivityTemplateTargets } from "./activities/activityHelpers.js";
 import { installedModules } from "./setupModules.js";
-import { OnUseMacro, OnUseMacros } from "./apps/Item.js";
+import { forgetOnUseTable, onUseTable } from "./lib/onUseTable.js";
+import { deprecation, RELEASES } from "./lib/compatLine.js";
 import { initHiddenGroundCue } from "./lib/hiddenGroundCue.js";
 import { INSIDE_LOOK_WRAPPERS } from "./lib/insideLook.js";
 import { stackPickerAfterClick, tokenLayerClickWrapper } from "./lib/stackPicker.js";
@@ -2240,14 +2242,19 @@ function _configureModifiers(this: Roll /*D20Roll*/, wrapped) {
 
 export function actorPrepareData(this: Actor.Implementation, wrapped) {
   try {
-    foundry.utils.setProperty(this, "flags.midi-qol.onUseMacroName", this._source.flags?.[MODULE_ID]?.onUseMacroName);
+    forgetOnUseTable(this);
     processTraits(this);
   } catch (err) {
     TroubleShooter.recordError(err, `actor prepare data ${this?.name}`);
   }
   // Outside the try: an error in midi's own steps must not stop the actor being prepared.
   wrapped();
-  prepareOnUseMacroData(this);
+  try {
+    deprecatedOnUseParts(this);
+    prepareGivenEntries(this, this.appliedEffects);
+  } catch (err) {
+    TroubleShooter.recordError(err, `actor rules given by effects ${this?.name}`);
+  }
   // Its items and effects go on the events' registry (lib/entries/engine.ts responders), read after the preparation;
   // an unlinked token's actor comes here too
   entryHolderPrepared(this);
@@ -2259,7 +2266,7 @@ export function objectPrepareData(this: foundry.abstract.Document.Any, wrapped: 
 }
 
 export function itemPrepareData(this: Item.Implementation, wrapped) {
-  foundry.utils.setProperty(this, "flags.midi-qol.onUseMacroName", this._source.flags?.[MODULE_ID]?.onUseMacroName);
+  forgetOnUseTable(this);
   // Migrate PascalCase friendlySave values to camelCase
   // @ts-expect-error
   const activities = this.system?.activities;
@@ -2270,61 +2277,24 @@ export function itemPrepareData(this: Item.Implementation, wrapped) {
     }
   }
   wrapped();
-  prepareOnUseMacroData(this);
+  prepareGivenEntries(this, this.effects.filter(activeEnchantment));
   // An item that is also a module's object (a container with its lock)
   entryObjectPrepared(this);
 }
 
-export function prepareOnUseMacroData(actorOrItem: Actor.Implementation | Item.Implementation) {
-  try {
-    const macros = actorOrItem.flags?.[MODULE_ID]?.onUseMacroName;
-    const parts = new OnUseMacros(macros ?? null);
-    foundry.utils.setProperty(actorOrItem, "flags.midi-qol.onUseMacroParts", parts);
-  } catch (err) {
-    const message = `midi-qol | failed to prepare onUse macro data ${actorOrItem?.name}`;
-    console.warn(message, err);
-    TroubleShooter.recordError(err, message);
-  }
+/**
+ * @deprecated since 14.20.0, until 14.22.0: the creature's on-use macro lines as `flags.midi-qol.onUseMacroParts`
+ * (`items`, `getMacros`), read when asked for (lib/onUseTable.ts). Midi no longer reads it; modules that keep their own
+ * passes in the table do.
+ */
+function deprecatedOnUseParts(actor: Actor.Implementation): void {
+  let flags: unknown = foundry.utils.getProperty(actor, `flags.${MODULE_ID}`);
+  if (!flags || typeof flags !== "object") foundry.utils.setProperty(actor, `flags.${MODULE_ID}`, flags = {});
+  Object.defineProperty(flags as object, "onUseMacroParts", { configurable: true, enumerable: false, get: () => {
+    if (!deprecation("midi-qol | flags.midi-qol.onUseMacroParts is deprecated: on-use macro lines are rules now (flags.midi-qol.entries)", { since: RELEASES.first, until: RELEASES.renames, once: true })) return undefined;
+    return onUseTable(actor);
+  } });
 }
-
-export function preUpdateItemActorOnUseMacro(
-  itemOrActor: Actor.Implementation | Item.Implementation,
-  changes: Actor.UpdateData | Item.UpdateData,
-  options: Actor.Database.PreUpdateOperation | Item.Database.PreUpdateOptions,
-  userId: string
-) {
-  try {
-    const macroChanges = changes.flags?.[MODULE_ID]?.onUseMacroParts;
-    if (!macroChanges || foundry.utils.isEmpty(macroChanges)) return true;
-    const macros = itemOrActor._source.flags?.[MODULE_ID]?.onUseMacroName;
-    const macroParts = new OnUseMacros(macros ?? null);
-
-    if (!Array.isArray(macroChanges.items)) { // an edit of the macro changes
-      for (let keyString in macroChanges.items as Record<string, OnUseMacro>) {
-        let key = Number(keyString);
-        if (Number.isNaN(key)) continue;
-        if (!macroParts.items[key]) {
-          macroParts.items.push(OnUseMacro.parsePart({
-            macroName: (macroChanges.items as Record<string, OnUseMacro>)[key]?.macroName ?? "",
-            option: (macroChanges.items as Record<string, OnUseMacro>)[key]?.option ?? ""
-          }));
-          key = macroParts.items.length - 1;
-        }
-        if ((macroChanges.items as Record<string, OnUseMacro>)[keyString].macroName) macroParts.items[key].macroName = (macroChanges.items as Record<string, OnUseMacro>)[keyString].macroName;
-        if ((macroChanges.items as Record<string, OnUseMacro>)[keyString].option) macroParts.items[key].option = (macroChanges.items as Record<string, OnUseMacro>)[keyString].option;
-      }
-    }
-    let macroString = OnUseMacros.parseParts(macroParts).items.map(oum => oum.toString()).join(",");
-    if (changes.flags?.[MODULE_ID]?.onUseMacroName) changes.flags[MODULE_ID].onUseMacroName = macroString;
-    delete changes.flags?.[MODULE_ID]?.onUseMacroParts;
-  } catch (err) {
-    delete changes.flags?.[MODULE_ID]?.onUseMacroParts;
-    const message = `midi-qol | failed in preUpdateItemActor onUse Macro for ${itemOrActor?.name} ${itemOrActor?.uuid}`
-    console.warn(message, err);
-    TroubleShooter.recordError(err, message);
-  }
-  return true;
-};
 
 /**
  * The Incapacitated special duration: once the actor is incapacitated (the condition, one that brings it, or 0 hit
