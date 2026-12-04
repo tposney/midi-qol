@@ -3189,6 +3189,9 @@ export class Workflow {
   #stopped = false;
   #stopRouted = false;
 
+  /** Undone while running or waiting: the undo deals with its card (deletes or marks it) */
+  get undone(): boolean { return this.#stopped; }
+
   /**
    * On the client running it: the use was undone while still running or waiting (a roll not made, a save not rolled).
    * It stops: nothing more is rolled or applied for it, nobody is asked or waited for on its behalf, and the prompts it
@@ -6201,8 +6204,9 @@ export class Workflow {
       return;
     }
 
-    // @ts-expect-error no dnd5e-types
-    const isMagicSave = !!(this.item.type === "spell" || this.activity.midiProperties?.magicEffect);
+    // A magical effect (the 2024 rules): a spell's, a magic item's (dnd5e's Magical property), or one its activity marks magical
+    const isMagicSave = !!((this.item.type as string) === "spell" || (this.item.system as { properties?: Set<string> }).properties?.has("mgc")
+      || this.activity.midiProperties?.magicEffect);
     const rollInfo = { type: rollType ?? "save", abilities: rollAbilities, skills: rollSkills, tools: rollTools, action: rollAction };
     // Each target's save, asked of the rollRequests service once every target is set up; a friendly target's is fixed
     const targets: RollTarget[] = [];

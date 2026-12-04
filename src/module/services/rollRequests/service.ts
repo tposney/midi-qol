@@ -93,7 +93,8 @@ export async function settleRolls(request: RollRequest, answers: RollAnswer[]): 
       reportServiceProblem("rollRequests", answer.adapter ?? "automatic", "its roll failed", err);
       return null;
     } finally {
-      void answer.requestCard?.then(card => card?.delete()).catch(() => { });
+      // Not one already gone (an undone use deletes its messages): the server would report it
+      void answer.requestCard?.then(card => card?.id && game.messages?.has(card.id) ? card.delete() : undefined).catch(() => { });
     }
   }));
   return answers.map((answer, i) => resultFor(answer, settled[i], request.dc, saveSucceeded));

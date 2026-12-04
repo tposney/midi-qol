@@ -13,11 +13,12 @@ export function registerAbortSteps(): void {
     workflow.outcome = workflow.failure ? "failed" : "aborted";
     if (workflow.postSummonHookId) Hooks.off("dnd5e.postSummon", workflow.postSummonHookId);
     if (workflow.itemCardUuid && fromUuidSync(workflow.itemCardUuid)) {
-      // A failed use (Workflow#fail: countered) keeps its card, marked with why; an aborted one is as if never used
+      // A failed use (Workflow#fail: countered) keeps its card, marked with why; an aborted one is as if never used (an
+      // undone one's card is the undo's: it deletes or marks it)
       if (workflow.failure) {
         const text = foundry.utils.escapeHTML(i18nFormat("midi-qol.UseFailedBy", { reason: workflow.failure.reason }));
         await addCardNote(workflow.chatCard, `<p>${text}</p>`, { anchor: "top", key: "midi-qol.failed", cssClass: "midi-qol-use-failed" });
-      } else await Workflow.deleteAbortedCard(workflow.chatCard);
+      } else if (!workflow.undone) await Workflow.deleteAbortedCard(workflow.chatCard);
       clearUpdatesCache(workflow.itemCardUuid);
     }
 
