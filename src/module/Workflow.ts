@@ -4105,65 +4105,51 @@ export class Workflow {
     if (!this.actor) return; // a damage-only workflow
     // Target grants: flags.midi-qol.grants.critical.all/.<actionType>/.range, grants.noCritical.all/.<actionType>
     const attackType = this.activity?.actionType;
-    const trackerHadCritical = this.attackRollModifierTracker.critical.isForced;
-    const trackerHadNoCritical = this.attackRollModifierTracker.critical.isSuppressed;
+    const critical = this.attackRollModifierTracker.critical;
+    const trackerHadCritical = critical.isForced;
+    const trackerHadNoCritical = critical.isSuppressed;
+    const label = (key: string, names: string) => `${getFlagDisplayName(key)} (${names})`;
+    const keyStart = midiFlag("").length;
+    /** The keys of a flag (.all, .<actionType>) whose conditions hold on the target */
+    const held = async (target: TokenDocument.Implementation, flagPath: string): Promise<string[]> => {
+      if (!target.actor) return [];
+      const conditionData = createConditionData({ workflow: this, target, actor: this.actor });
+      const keys: string[] = [];
+      for (const path of attackType ? [`${flagPath}.all`, `${flagPath}.${attackType}`] : [`${flagPath}.all`]) {
+        if (await evalAllConditionsAsync(target.actor, path, conditionData)) keys.push(path.slice(keyStart));
+      }
+      return keys;
+    };
 
     // A critical if any target grants one; none only if every target grants noCritical
     if (this.hitTargets.count >= 1) {
       for (const target of this.hitTargets.documents) {
         if (!target?.actor) continue;
-        const targetName = target?.name ?? target?.actor?.name ?? "";
-        const grants = target?.actor?.flags[MODULE_ID]?.grants?.critical ?? {};
-        const fails = target?.actor?.flags[MODULE_ID]?.fail?.critical ?? {};
-
+        const targetName = target.name ?? target.actor.name ?? "";
         // grants.critical.range: measured to a target with a canvas token (getDistance gives -1 for one with no canvas token)
+        const range = target.actor.flags[MODULE_ID]?.grants?.critical?.range;
         const drawn = this.hitTargets.placeableOf(target);
-        if (Number.isNumeric(grants.range) && drawn && getDistance(drawn, this.token, { wallsBlock: false }) <= Number(grants.range)) {
-          this.attackRollModifierTracker.critical.force('grants.critical.range', `${getFlagDisplayName('grants.critical.range')} (${targetName})`);
+        if (Number.isNumeric(range) && drawn && getDistance(drawn, this.token, { wallsBlock: false }) <= Number(range)) {
+          critical.force('grants.critical.range', label('grants.critical.range', targetName));
         }
-
-        if (grants || fails) {
-          const conditionData = createConditionData({ workflow: this, target, actor: this.actor });
-
-          if (await evalAllConditionsAsync(target.actor, midiFlag(`grants.critical.all`), conditionData)) {
-            this.attackRollModifierTracker.critical.force('grants.critical.all', `${getFlagDisplayName('grants.critical.all')} (${targetName})`);
-          }
-          if (attackType && await evalAllConditionsAsync(target.actor, midiFlag(`grants.critical.${attackType}`), conditionData)) {
-            this.attackRollModifierTracker.critical.force(`grants.critical.${attackType}`, `${getFlagDisplayName(`grants.critical.${attackType}`)} (${targetName})`);
-          }
-
-          // Deprecated fail.critical flags
-          if (await evalAllConditionsAsync(target.actor, midiFlag(`fail.critical.all`), conditionData)
-            || (attackType && await evalAllConditionsAsync(target.actor, midiFlag(`fail.critical.${attackType}`), conditionData))) {
-            console.warn(`midi-qol | processCriticalFlags | ${target.actor.name} flags.${MODULE_ID}.fail.critical is deprecated use flags.${MODULE_ID}.grants.noCritical.all/.attackType instead`);
-            this.attackRollModifierTracker.critical.suppress('fail.critical', `${getFlagDisplayName('fail.critical')} (${targetName})`);
-          }
+        for (const key of await held(target, midiFlag("grants.critical"))) critical.force(key, label(key, targetName));
+        // Deprecated fail.critical flags
+        if ((await held(target, midiFlag("fail.critical"))).length) {
+          console.warn(`midi-qol | processCriticalFlags | ${target.actor.name} flags.${MODULE_ID}.fail.critical is deprecated use flags.${MODULE_ID}.grants.noCritical.all/.attackType instead`);
+          critical.suppress('fail.critical', label('fail.critical', targetName));
         }
-        if (this.attackRollModifierTracker.critical.isForced) break;
+        if (critical.isForced) break;
       }
 
-      let allTargetsGrantNoCrit = true;
-      const noCritTargets: string[] = [];
       let noCritFlag = "grants.noCritical.all";
+      const noCritTargets: string[] = [];
       for (const target of this.hitTargets.documents) {
-        if (!target?.actor) {
-          allTargetsGrantNoCrit = false;
-          break;
-        }
-        const targetName = target?.name ?? target?.actor?.name ?? "";
-        const conditionData = createConditionData({ workflow: this, target, actor: this.actor });
-        const hasNoCritAll = await evalAllConditionsAsync(target.actor, midiFlag(`grants.noCritical.all`), conditionData);
-        const hasNoCritType = attackType && await evalAllConditionsAsync(target.actor, midiFlag(`grants.noCritical.${attackType}`), conditionData);
-        if (!hasNoCritAll && !hasNoCritType) {
-          allTargetsGrantNoCrit = false;
-          break;
-        }
-        if (hasNoCritType) noCritFlag = `grants.noCritical.${attackType}`;
-        noCritTargets.push(targetName);
+        const noCrit = await held(target, midiFlag("grants.noCritical"));
+        if (!noCrit.length) break;
+        if (noCrit.length > 1 || noCrit[0] !== "grants.noCritical.all") noCritFlag = `grants.noCritical.${attackType}`;
+        noCritTargets.push(target.name ?? target.actor?.name ?? "");
       }
-      if (allTargetsGrantNoCrit && this.hitTargets.count > 0) {
-        this.attackRollModifierTracker.critical.suppress(noCritFlag, `${getFlagDisplayName(noCritFlag)} (${noCritTargets.join(", ")})`);
-      }
+      if (noCritTargets.length === this.hitTargets.count) critical.suppress(noCritFlag, label(noCritFlag, noCritTargets.join(", ")));
     }
 
     this.#persistAttackTracker();
