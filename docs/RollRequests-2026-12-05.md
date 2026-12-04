@@ -30,6 +30,9 @@ Adding a fourth roller module means editing four core files, and only an activit
 5. A contest is two requests, one per side.
 6. Kinds of roll are registered, midi's own through the same call as a module's, so a module can add one (a sanity
    save, a custom check).
+7. The settings stay where they are (Workflow settings: who rolls players', NPCs' and linked NPCs' saves). Each is a
+   drop-down of the adapters, built from the registered ones: an adapter whose module isn't installed or active is
+   listed but can't be chosen. A module's own adapter appears in the list when it registers.
 
 ## The three layers
 
@@ -155,9 +158,12 @@ Monk's TokenBar can take one only through a `formula` (its `dice:` request), so 
 For each target, in order:
 
 1. A module adapter that `claims` the target (and `supports` the request).
-2. The adapter the settings name for its roller: player-owned, NPC, linked NPC, GM (today `playerRollSaves`,
-   `rollNPCSaves`, `rollNPCLinkedSaves`), if available and it supports the request. The setting values become adapter
-   ids (the config panel lists registered adapters through `available`, not hard-coded module ids).
+2. The adapter the settings name for its roller: player-owned, NPC, linked NPC, GM (`playerRollSaves`,
+   `rollNPCSaves`, `rollNPCLinkedSaves`, which stay where they are on the config panel), if available and it supports
+   the request. Their drop-downs are built from the registered adapters: each adapter's label, disabled when its
+   `available` is false (a module not installed or not active), so a module's adapter is offered once it registers
+   and no module id is hard-coded in the panel (decision 7). The GM-side choices that are display variants of midi's
+   own roll (`noneDialogPublic`, `noneDialogPrivate`...) stay as options of the automatic roll.
 3. Otherwise, or a setting of "no prompt": the automatic roll.
 
 The core then sends each adapter its targets once (one call per adapter per request). A target the adapter fails
