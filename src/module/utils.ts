@@ -4746,6 +4746,16 @@ function actorTokenScene(actor: Actor.Implementation): Scene.Implementation | un
 }
 
 /**
+ * Whether a use needs its creature's scene to be the one viewed: it can affect something other than its user, places
+ * an area or creatures, or is a spell (other modules' reactions to a casting look at the viewed scene)
+ */
+export function useNeedsScene(activity: Activity | undefined | null): boolean {
+  if (!activity) return true;
+  if (itemIsSpell(activity.item) || ["summon", "cast"].includes(activity.type)) return true;
+  return activityHasAreaTarget(activity) || activity.target?.affects?.type !== "self";
+}
+
+/**
  * A GM using an item for a creature whose token is on a scene they aren't viewing: other modules' reaction checks
  * (Gambit's Premades), animations and placement only look at the scene being viewed. View that scene first ("viewed"),
  * use it anyway ("use"), or don't ("cancel"); "here" when there is nothing to ask.

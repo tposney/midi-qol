@@ -14,7 +14,7 @@ import { TroubleShooter } from "../apps/TroubleShooter.js";
 import { configSettings, safeGetGameSetting } from "../settings.js";
 import { saveUndoData } from "../undo.js";
 import { clearAbandonedUse, type UseState } from "./useRelaunch.js";
-import { activityHasAreaTarget, activityTargetsSelf, activityHasAutoPlaceTemplate, confirmUseOffScene, autoConsumeResource, validTargetTokens, activityHasEmanationNoTemplate, areMidiKeysPressed, getActor, toMessageMode, isActivityType, speakerFor } from "../utils.js";
+import { activityHasAreaTarget, activityTargetsSelf, activityHasAutoPlaceTemplate, confirmUseOffScene, useNeedsScene, autoConsumeResource, validTargetTokens, activityHasEmanationNoTemplate, areMidiKeysPressed, getActor, toMessageMode, isActivityType, speakerFor } from "../utils.js";
 import { removeFlanking } from "./activityHelpers.js";
 import { raiseUseConfigure } from "../lib/entries/useEvents.js";
 
@@ -73,7 +73,7 @@ export async function prepareUse(used: MidiActivity, usage: ActivityUseConfigura
   }
   // A GM's own use (a click, not a macro, reaction or another module's call)
   const interactive = !!usage.event && !usage.workflow && !usage.midiOptions?.workflowOptions?.forceCompletion;
-  const offScene = interactive ? await confirmUseOffScene(used.actor) : "here";
+  const offScene = interactive && useNeedsScene(used) ? await confirmUseOffScene(used.actor) : "here";
   if (offScene === "cancel") return stop();
   // Copies: a caller may reuse one options object across uses, and this snapshot belongs to this use alone
   usage.midiOptions = { ...usage.midiOptions };
