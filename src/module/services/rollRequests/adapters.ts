@@ -1,4 +1,6 @@
-import type { QueueSaveRollOptions } from "../../../globals.js";
+import type { QueueSaveRollOptions, SaveDetails } from "../../../globals.js";
+import { rollAbility, SAVE_REQUEST } from "../../GMAction.js";
+import { askUser } from "../../lib/requests.js";
 import type { SelectOptions } from "../../../globals.js";
 import { providers } from "../../api/services.js";
 import { installedModules } from "../../setupModules.js";
@@ -6,7 +8,7 @@ import type { Workflow } from "../../Workflow.js";
 import { MIDI_ROLL_ADAPTERS } from "./ids.js";
 import { epicRolls, flashRolls, monksTokenBar } from "./modules.js";
 import { rollRequestsService } from "./service.js";
-import type { AdapterAnswer, AdapterEntry, AdapterSupport, RollAdapter, RollRequestContext, RollTarget } from "./types.js";
+import type { AdapterAnswer, AdapterEntry, AdapterSupport, RollAdapter, RollRequest, RollRequestContext, RollTarget } from "./types.js";
 
 /*
  * midi's own adapters, asking through the workflow's request builders (a use's saves and checks): each target carries
@@ -110,10 +112,35 @@ const chat: RollAdapter = {
   }
 };
 
+/**
+ * A roll asked with no workflow (a rule's save by another creature): the player's own dialog through the request core
+ * (its deadline; the GM can roll it for them), else rolled for them on the GM's client
+ */
+function askPlayerRoll(request: RollRequest, target: RollTarget): Promise<AdapterAnswer> {
+  const user = target.roller.userId ? game.users?.get(target.roller.userId) : undefined;
+  if (!user) return Promise.resolve(null);
+  const { abilities = [], skills = [], tools = [] } = request.choices;
+  const saveDetails: SaveDetails = {
+    actorUuid: target.actorUuid, advantage: target.mode === "advantage" || undefined, disadvantage: target.mode === "disadvantage" || undefined,
+    modifierTracker: undefined, isFriendly: !!request.tags.friendly, isMagicSave: !!request.tags.magic, isConcentrationCheck: !!request.tags.concentration,
+    rollDC: request.dc, saveItemUuid: request.cause.itemUuid ?? "", workflowId: request.cause.workflowId ?? "", itemCardUuid: "", workflowOptions: {},
+    rollType: request.kind, rollAbilities: abilities, rollSkills: skills, rollTools: tools, itemId: ""
+  };
+  const displayOptions = { fastForward: false, chatMessage: true, showTargetDC: request.showDC };
+  const forPlayer = { saveDetails, displayOptions: { ...displayOptions, fastForward: true, forUserId: user.id ?? undefined } };
+  const rollForThem = () => rollAbility(forPlayer) as Promise<AdapterAnswer>;
+  return askUser<AdapterAnswer>(user, {
+    type: SAVE_REQUEST, data: { saveDetails, displayOptions }, kind: request.kind === "save" ? "save" : "check", actorUuid: target.actorUuid,
+    label: request.cause.label, timeoutMs: request.timeoutMs, fallback: rollForThem,
+    gmChoices: { roll: { label: "midi-qol.PlayerWaits.Choice.normal", value: rollForThem } }
+  }).settled.then(settled => settled.value, () => null);
+}
+
 /** A connected player's creature: their own roll dialog, through the request core */
 const player: RollAdapter = {
   supports: supports(true),
-  send(_request, targets, context) {
+  send(request, targets, context) {
+    if (!context.workflow) return targets.map(target => ({ answer: askPlayerRoll(request, target), asked: true }));
     const workflow = workflowOf(context);
     return targets.map(midiTarget).map(r => ({ answer: workflow.askPlayerSave(r.target, r.playerInfo.player!, r.saveDetails, r.rollInfo, r.displayOptions), asked: true }));
   }

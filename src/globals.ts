@@ -1914,7 +1914,7 @@ export type SaveDetails = {
   isFriendly: boolean;
   isMagicSave: boolean;
   isConcentrationCheck: boolean | undefined;
-  rollDC: number;
+  rollDC: number | undefined;
   saveItemUuid: string;
   saveActivityUuid?: string;
   workflowId: string;

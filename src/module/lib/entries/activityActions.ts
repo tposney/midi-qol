@@ -2,10 +2,10 @@ import { tokenFor } from "../tokenResolver.js";
 import type { Activity } from "../../../globals.js";
 import type { Workflow } from "../../Workflow.js";
 import { completeActivityUse, playerForActor } from "../../utils.js";
-import { rollAbility, SAVE_REQUEST } from "../../GMAction.js";
-import { askUser } from "../requests.js";
 import { configSettings } from "../../settings.js";
-import type { SaveDetails } from "../../../globals.js";
+import { saveSucceeded } from "../../services/outcomeRules/service.js";
+import { rollRequest } from "../../services/rollRequests/service.js";
+import { MIDI_ROLL_ADAPTERS } from "../../services/rollRequests/ids.js";
 import { getDistance } from "../../services/distance/service.js";
 import { meleeReach } from "../../services/economy/reach.js";
 import { isTracked, spend } from "../../services/economy/ledger.js";
@@ -159,9 +159,9 @@ export async function directRoll(actor: Actor.Implementation, kind: "save" | "ch
       // @ts-expect-error no dnd5e-types
       : await actor.rollAbilityCheck({ ability, target: dc }, { configure: false }, message);
   }
-  const roll = Array.isArray(rolls) ? rolls[0] : rolls;
+  const roll = (Array.isArray(rolls) ? rolls[0] : rolls) as (Roll & { isCritical?: boolean, isFumble?: boolean }) | null | undefined;
   if (!roll) return undefined;
-  return (roll.total ?? 0) >= dc;
+  return saveSucceeded({ total: roll.total ?? 0, dc, critical: !!roll.isCritical, fumble: !!roll.isFumble, actor });
 }
 
 /** Who `by` names: the use's actor ("attacker", "event.actor"), the entry's holder ("bearer", "self") */
@@ -188,21 +188,13 @@ export async function rollBy(actor: Actor.Implementation, kind: "save" | "check"
   const skills = [spec.skill ?? []].flat();
   const abilities = [spec.ability ?? []].flat();
   const rollType = kind === "check" && skills.length ? "skill" : kind;
-  const saveDetails: SaveDetails = {
-    actorUuid: actor.uuid ?? "", advantage: undefined, disadvantage: undefined, modifierTracker: undefined, isFriendly: false,
-    isMagicSave: false, isConcentrationCheck: false, rollDC: dc, saveItemUuid: "", workflowId: "", itemCardUuid: "", workflowOptions: {},
-    rollType, rollAbilities: rollType === "skill" ? [] : abilities, rollSkills: rollType === "skill" ? skills : [], rollTools: [], itemId: ""
-  };
-  const displayOptions = { fastForward: false, chatMessage: true, showTargetDC: true };
-  const forPlayer = { saveDetails, displayOptions: { ...displayOptions, fastForward: true, forUserId: owner.id ?? undefined } };
-  const rolled = await askUser<unknown>(owner, {
-    type: SAVE_REQUEST, data: { saveDetails, displayOptions }, kind: "save", actorUuid: actor.uuid ?? undefined, label,
-    timeoutMs: (configSettings.playerSaveTimeout ?? 0) * 1000,
-    fallback: () => rollAbility(forPlayer),
-    gmChoices: { roll: { label: "midi-qol.PlayerWaits.Choice.normal", value: () => rollAbility(forPlayer) } }
-  }).settled.then(settled => settled.value, () => undefined);
-  const roll = (Array.isArray(rolled) ? rolled[0] : rolled) as { total?: number } | undefined;
-  return roll?.total === undefined ? undefined : roll.total >= dc;
+  const actorUuid = actor.uuid ?? "";
+  const [result] = await rollRequest({
+    id: foundry.utils.randomID(), kind: rollType, choices: rollType === "skill" ? { skills } : { abilities }, dc, showDC: true,
+    messageMode: "public", timeoutMs: (configSettings.playerSaveTimeout ?? 0) * 1000, cause: { label }, tags: {},
+    targets: [{ id: actorUuid, actorUuid, roller: { kind: "player", userId: owner.id! }, mode: "normal", adapter: MIDI_ROLL_ADAPTERS.player }]
+  });
+  return result?.success;
 }
 
 /** `save` / `check` with `by`: rolled by that creature (rollBy) */

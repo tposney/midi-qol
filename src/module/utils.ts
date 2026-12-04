@@ -8,7 +8,7 @@ import { useBarrierBetween } from "./lib/barrierUses.js";
 import { defenceMessageMode } from "../rules/activeDefence/index.js";
 import { vitalityItemName } from "../rules/vitalityItem.js";
 import { challengeArmorDamage } from "../rules/challengeModeArmor.js";
-import { saveOutcomeOverride } from "./services/outcomeRules/service.js";
+import { saveSucceeded } from "./services/outcomeRules/service.js";
 import { reveals } from "./services/revealPolicy/service.js";
 import type { ReactionTicket } from "./lib/reactionBatch.js";
 import { activityCostBadges, offerCostBadges, wirePickOne } from "./lib/promptCosts.js";
@@ -1831,7 +1831,7 @@ export async function handleActionSaveDialog(ctx: ActionSaveContext): Promise<bo
   } else {
     roll = saveResult;
   }
-  const success = roll?.total !== undefined && roll.total >= saveDC;
+  const success = roll?.total !== undefined && saveSucceeded({ total: roll.total, dc: saveDC, critical: !!(roll as { isCritical?: boolean }).isCritical, fumble: !!(roll as { isFumble?: boolean }).isFumble, actor });
   foundry.utils.setProperty(effect, `flags.${MODULE_ID}.actionSaveSuccess`, success === true);
   return true;
 }
@@ -1856,8 +1856,9 @@ export async function handleActionSaveRollResponse(
     return null; // continue to next effect
   }
 
-  const success = options.saveToUse?.options?.success || options.saveToUse?.total >= saveDC
-    || (!!options.saveToUse?.isCritical && saveOutcomeOverride({ total: options.saveToUse.total, dc: saveDC, critical: true, fumble: false }) === true);
+  const saveTotal = options.saveToUse?.total;
+  const success = !!options.saveToUse?.options?.success || (typeof saveTotal === "number"
+    && saveSucceeded({ total: saveTotal, dc: saveDC, critical: !!options.saveToUse?.isCritical, fumble: !!options.saveToUse?.isFumble, actor }));
   if (success !== undefined) {
     const chatCardUuids = effect.getFlag(MODULE_ID, "overtimeChatCardUuids");
     for (let chatcardUuid of chatCardUuids ?? []) {
@@ -1870,7 +1871,7 @@ export async function handleActionSaveRollResponse(
     await expireEffects(actor, [effect], { "expiry-reason": "midi-qol:overTime:actionSave" });
     return effect.id;
   } else {
-    await effect.setFlag(MODULE_ID, "actionSaveSuccess", success === true);
+    await effect.setFlag(MODULE_ID, "actionSaveSuccess", false);
   }
   return effect.id;
 }
