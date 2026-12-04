@@ -3244,6 +3244,11 @@ export class Workflow {
     let otherUsageConfig: ActivityUseConfiguration = this.otherActivity._prepareUsageConfig({
       consume: { resources: true, spellSlot: false, action: false }
     }) as ActivityUseConfiguration;
+    const decline = () => {
+      this.dropOtherActivityDamage();
+      this.#setOtherConsumption(false);
+      return false;
+    };
 
     if (shouldShowDialog) {
       await this.flushCardWrites(); // a person decides next
@@ -3254,20 +3259,8 @@ export class Workflow {
         otherUsageConfig = await DialogClass.create(this.otherActivity, otherUsageConfig, {
           display: { consumption: true, scaling: canScale, concentration: false, creation: false }
         });
-        const messageConfig: any = { data: {} };
-        const consumeResult = await this.otherActivity.consume(otherUsageConfig, messageConfig);
-        if (consumeResult === false) {
-          this.dropOtherActivityDamage();
-          this.#setOtherConsumption(false);
-          return false;
-        }
-        const consumed = getConsumptionData(messageConfig) ?? {};
-        const scaling = otherUsageConfig.scaling;
-        this.#setOtherConsumption(consumed, scaling);
       } catch (e) {
-        this.dropOtherActivityDamage();
-        this.#setOtherConsumption(false);
-        return false;
+        return decline();
       }
     } else {
       const consumptionCheck = await this.otherActivity._prepareUsageUpdates(otherUsageConfig, { returnErrors: true });
@@ -3277,23 +3270,13 @@ export class Workflow {
           itemName: this.item?.name ?? "Unknown",
           activityName: this.activity?.name ?? "Unknown"
         }));
-        this.dropOtherActivityDamage();
-        this.#setOtherConsumption(false);
-        return false;
+        return decline();
       }
-
-      const messageConfig: any = { data: {} };
-      const consumeResult = await this.otherActivity.consume(otherUsageConfig, messageConfig);
-      if (consumeResult === false) {
-        // Consumption was cancelled by a hook
-        this.dropOtherActivityDamage();
-        this.#setOtherConsumption(false);
-        return false;
-      }
-      const consumed = getConsumptionData(messageConfig) ?? {};
-      const scaling = otherUsageConfig.scaling;
-      this.#setOtherConsumption(consumed, scaling);
     }
+    const messageConfig: any = { data: {} };
+    // false: the dialog's choice was refused, or a hook cancelled the consumption
+    if (await this.otherActivity.consume(otherUsageConfig, messageConfig) === false) return decline();
+    this.#setOtherConsumption(getConsumptionData(messageConfig) ?? {}, otherUsageConfig.scaling);
     await this.rollDeferredOtherDamage();
     return true;
   }
@@ -4357,73 +4340,13 @@ export class Workflow {
       const expiryReason: string[] = [];
       const appliedEffects = getAppliedEffects(target.actor, { includeEnchantments: true });
       if (!appliedEffects) continue;
+      const keys = this.#expiryKeys(target, expireList);
       const expiredEffects: (string | null)[] = appliedEffects.filter(ef => {
-        let wasExpired = false;
         const specialDuration = ef.flags?.dae?.specialDuration;
         if (!specialDuration) return false;
-        const wasAttacked = this.activity.attack;
-        // TODO wrong for damage-only workflows: should check the damage rolled
-        const wasHit = (this.item ? wasAttacked : true) && (this.hitTargets?.has(target) || this.hitTargetsEC?.has(target));
-        // TODO this also counts the special damage types
-        if (wasAttacked && expireList.includes("isAttacked") && specialDuration.includes("isAttacked")) {
-          wasExpired = true;
-          expiryReason.push("isAttacked")
-        }
-        const actionType = this.activity?.actionType;
-        if (wasAttacked && expireList.includes("isAttacked") && specialDuration.includes(`isAttacked:${actionType}`)) {
-          wasExpired = true;
-          expiryReason.push(`isAttacked:${actionType}`);
-        }
-        if (wasHit && this.isCritical && expireList.includes("isAttacked") && specialDuration.includes("isHitCritical")) {
-          wasExpired = true;
-          expiryReason.push("isHitCritical")
-        }
-        if (wasAttacked && !wasHit && expireList.includes("isAttacked") && specialDuration.includes("isMissed")) {
-          wasExpired = true;
-          expiryReason.push("isMissed")
-        }
-        if (wasHit && expireList.includes("isHit") && specialDuration.includes("isHit")) {
-          wasExpired = true;
-          expiryReason.push("isHit");
-
-        }
-        if (wasHit && expireList.includes("isHit") && specialDuration.includes(`isHit:${actionType}`)) {
-          wasExpired = true;
-          expiryReason.push(`isHit:${actionType}`);
-        }
-        if ((target.actor?.uuid !== this.actor.uuid && expireList.includes("1Reaction") && specialDuration.includes("1Reaction"))) {
-          wasExpired = true;
-          expiryReason.push("1Reaction");
-        }
-        if (!this.activity) return wasExpired;
-        // the save or check of the workflow's save activity (which may be another activity than the one used)
-        const saveDetails = this.saveActivityDetails;
-        if (!saveDetails) return wasExpired;
-        // only targets whose save was rolled (failedSaves starts as every hit target)
-        const saveRoll = target.uuid ? this.targetSaveDetails?.[target.uuid]?.saveRoll : undefined;
-        if (!saveRoll) return wasExpired;
-        const saved = this.saves.has(target);
-        const failed = !saved && this.failedSaves.has(target);
-        // the ability the target chose, else the save's only one; with several and no choice recorded only the bare keys
-        const offered: string[] = typeof saveDetails.ability === "string" ? [saveDetails.ability] : [...(saveDetails.ability ?? [])];
-        const rollOptions = saveRoll.options;
-        const chosen = rollOptions && "midiChosenId" in rollOptions && typeof rollOptions.midiChosenId === "string" ? rollOptions.midiChosenId : undefined;
-        const abilities = chosen && offered.includes(chosen) ? [chosen] : offered.length === 1 ? offered : [];
-        for (const suffix of ["", ...abilities.map(abl => `.${abl}`)]) {
-          if (expireList.includes("isSaveSuccess") && saved && specialDuration.includes(`isSaveSuccess${suffix}`)) {
-            wasExpired = true;
-            expiryReason.push(`isSaveSuccess${suffix}`);
-          }
-          if (expireList.includes("isSaveFailure") && failed && specialDuration.includes(`isSaveFailure${suffix}`)) {
-            wasExpired = true;
-            expiryReason.push(`isSaveFailure${suffix}`);
-          }
-          if (expireList.includes("isSave") && specialDuration.includes(`isSave${suffix}`)) {
-            wasExpired = true;
-            expiryReason.push(`isSave${suffix}`);
-          }
-        }
-        return wasExpired;
+        const matched = keys.filter(key => specialDuration.includes(key));
+        expiryReason.push(...matched);
+        return matched.length > 0;
       }).map(ef => ef.uuid);
       if (expiredEffects.length > 0) {
         await timedAwaitExecuteAsGM("removeEffectUuids", {
@@ -4433,6 +4356,41 @@ export class Workflow {
         });
       }
     }
+  }
+
+  /** The special durations this use ends on a target, for the events in expireList */
+  #expiryKeys(target: TokenDocument.Implementation, expireList: string[]): string[] {
+    const keys: string[] = [];
+    const wasAttacked = this.activity.attack;
+    // TODO wrong for damage-only workflows: should check the damage rolled
+    const wasHit = (this.item ? wasAttacked : true) && (this.hitTargets?.has(target) || this.hitTargetsEC?.has(target));
+    const actionType = this.activity.actionType;
+    // TODO isAttacked also counts the special damage types
+    if (expireList.includes("isAttacked")) {
+      if (wasAttacked) keys.push("isAttacked", `isAttacked:${actionType}`);
+      if (wasHit && this.isCritical) keys.push("isHitCritical");
+      if (wasAttacked && !wasHit) keys.push("isMissed");
+    }
+    if (wasHit && expireList.includes("isHit")) keys.push("isHit", `isHit:${actionType}`);
+    if (target.actor?.uuid !== this.actor.uuid && expireList.includes("1Reaction")) keys.push("1Reaction");
+    // the save or check of the workflow's save activity (which may be another activity than the one used)
+    const saveDetails = this.saveActivityDetails;
+    // only targets whose save was rolled (failedSaves starts as every hit target)
+    const saveRoll = target.uuid ? this.targetSaveDetails?.[target.uuid]?.saveRoll : undefined;
+    if (!saveDetails || !saveRoll) return keys;
+    const saved = this.saves.has(target);
+    const failed = !saved && this.failedSaves.has(target);
+    // the ability the target chose, else the save's only one; with several and no choice recorded only the bare keys
+    const offered: string[] = typeof saveDetails.ability === "string" ? [saveDetails.ability] : [...(saveDetails.ability ?? [])];
+    const rollOptions = saveRoll.options;
+    const chosen = rollOptions && "midiChosenId" in rollOptions && typeof rollOptions.midiChosenId === "string" ? rollOptions.midiChosenId : undefined;
+    const abilities = chosen && offered.includes(chosen) ? [chosen] : offered.length === 1 ? offered : [];
+    for (const suffix of ["", ...abilities.map(abl => `.${abl}`)]) {
+      if (expireList.includes("isSaveSuccess") && saved) keys.push(`isSaveSuccess${suffix}`);
+      if (expireList.includes("isSaveFailure") && failed) keys.push(`isSaveFailure${suffix}`);
+      if (expireList.includes("isSave")) keys.push(`isSave${suffix}`);
+    }
+    return keys;
   }
 
   getDamageBonusMacros(): string | undefined {
@@ -5072,40 +5030,17 @@ export class Workflow {
   }
 
   computeSaveFlavors(): { fullDamageText: string, halfDamageText: string, noDamageText: string } {
-    let fullDamage: string[] = [];
-    let noDamage: string[] = [];
-    let halfDamage: string[] = [];
-    let fullDamageText = "";
-    let noDamageText = "";
-    let halfDamageText = "";
-    if (this.activity && (this.activity.save || this.activity.check) && (this.activity.damage?.parts.length ?? 0) > 0) {
-      switch (getSaveMultiplierForActivity(this.activity)) {
-        case 0:
-          noDamage.push(`${this.damageFlavor} &#48;`)
-          break;
-        case 1:
-          fullDamage.push(`${this.damageFlavor} &#49;`)
-          break;
-        default:
-          halfDamage.push(`${this.damageFlavor} &frac12;`);
-      }
-    }
-    if (this.otherSaveActivity && (this.otherSaveActivity.damage?.parts.length ?? 0) > 0) {
-      switch (getSaveMultiplierForActivity(this.otherSaveActivity)) {
-        case 0:
-          noDamage.push(`${this.otherDamageFlavor} &#48;`)
-          break;
-        case 1:
-          fullDamage.push(`${this.otherDamageFlavor} &#49;`)
-          break;
-        default:
-          halfDamage.push(`${this.otherDamageFlavor} &frac12;`);
-      }
-    }
-    if (fullDamage.length > 0) fullDamageText = fullDamage.join(", ");
-    if (noDamage.length > 0) noDamageText = noDamage.join(", ");
-    if (halfDamage.length > 0) halfDamageText = halfDamage.join(", ");
-    return { fullDamageText, halfDamageText, noDamageText };
+    const texts: { none: string[], full: string[], half: string[] } = { none: [], full: [], half: [] };
+    const add = (activity: Activity | undefined, flavor: string) => {
+      if (!activity || !((activity.damage?.parts.length ?? 0) > 0)) return;
+      const multiplier = getSaveMultiplierForActivity(activity);
+      if (multiplier === 0) texts.none.push(`${flavor} &#48;`);
+      else if (multiplier === 1) texts.full.push(`${flavor} &#49;`);
+      else texts.half.push(`${flavor} &frac12;`);
+    };
+    if (this.activity?.save || this.activity?.check) add(this.activity, this.damageFlavor);
+    add(this.otherSaveActivity, this.otherDamageFlavor);
+    return { fullDamageText: texts.full.join(", "), halfDamageText: texts.half.join(", "), noDamageText: texts.none.join(", ") };
   }
   //TODO refactor this with displaysaves
   async displaySaveTargets(_whisper = false) {
@@ -6584,44 +6519,28 @@ export class Workflow {
 
 
   async computeSaveDisplayFlavor(rollDC: number | undefined, rollType: string, options: { rollAbilities: string[], rollSkills: string[], rollTools: string[] }): Promise<string> {
-    let { rollAbilities, rollSkills, rollTools } = options;
-    const allHitTargets = this.hitTargets.union(this.hitTargetsEC).documents;
-    let DCString = i18n("DND5E.AbbreviationDC") ?? "DC";
-    if (DCString === "DND5E.AbbreviationDC") DCString = "DC";
-    DCString = `${DCString} ${rollDC}`;
-    if ((rollDC ?? -1) === -1) DCString = "";
+    const { rollAbilities, rollSkills, rollTools } = options;
+    const plural = this.hitTargets.union(this.hitTargetsEC).documents.length > 1;
+    const dcWord = i18n("DND5E.AbbreviationDC");
+    const DCString = (rollDC ?? -1) === -1 ? "" : `${dcWord === "DND5E.AbbreviationDC" ? "DC" : dcWord} ${rollDC}`;
     const dcLabel = `<label class="midi-qol-saveDC">${DCString}</label>`;
-
+    const abilityLabel = (ability: string): string => GameSystemConfig.abilities[ability]?.label ?? ability;
+    let names: string[];
+    let suffix = "";
     if (rollType === "save") {
-      const throwLabel = i18n(allHitTargets.length > 1 ? "midi-qol.saving-throws" : "midi-qol.saving-throw");
-      const lines = rollAbilities.map(ability =>
-        `${dcLabel} ${GameSystemConfig.abilities[ability]?.label ?? ability} ${throwLabel}`
-      );
-      return lines.join("<br>");
+      names = rollAbilities.map(abilityLabel);
+      suffix = ` ${i18n(plural ? "midi-qol.saving-throws" : "midi-qol.saving-throw")}`;
     } else if (rollType === "check") {
-      if (rollAbilities.length === 0) {
-        return `${dcLabel} ${i18n("midi-qol.plain-d20-roll")}:`;
-      }
-      const checkLabel = i18n(allHitTargets.length > 1 ? "midi-qol.ability-checks" : "midi-qol.ability-check");
-      const lines = rollAbilities.map(ability =>
-        `${dcLabel} ${GameSystemConfig.abilities[ability]?.label ?? ability} ${checkLabel}:`
-      );
-      return lines.join("<br>");
+      if (rollAbilities.length === 0) return `${dcLabel} ${i18n("midi-qol.plain-d20-roll")}:`;
+      names = rollAbilities.map(abilityLabel);
+      suffix = ` ${i18n(plural ? "midi-qol.ability-checks" : "midi-qol.ability-check")}:`;
     } else if (rollType === "skill") {
-      const lines = rollSkills.map(skill =>
-        `${dcLabel} ${GameSystemConfig.skills[skill]?.label ?? skill}`
-      );
-      return lines.join("<br>");
+      names = rollSkills.map(skill => GameSystemConfig.skills[skill]?.label ?? skill);
     } else if (rollType === "tool") {
-      const lines: string[] = [];
-      for (const tool of rollTools) {
-        //@ts-expect-error no dnd5e-types
-        const toolLabel = await game.system?.documents.Trait.keyLabel(`tool:${tool}`);
-        lines.push(`${dcLabel} ${toolLabel}`);
-      }
-      return lines.join("<br>");
-    }
-    return "";
+      //@ts-expect-error no dnd5e-types
+      names = await Promise.all(rollTools.map(tool => game.system?.documents.Trait.keyLabel(`tool:${tool}`)));
+    } else return "";
+    return names.map(name => `${dcLabel} ${name}${suffix}`).join("<br>");
   }
 
   monksSavingCheck(message: ChatMessage.Implementation, update: ChatMessage.UpdateData, _options: ChatMessage.Database.OnUpdateOptions, _userId: string) {
