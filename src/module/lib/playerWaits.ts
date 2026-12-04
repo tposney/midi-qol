@@ -145,6 +145,7 @@ const settledIds = new Set<string>();
  * undefined for a GM (they answer on their own screen) or a spec without choices. End it when the player answers or it
  * is no longer needed; the GM's answer arrives through `settled`. The first answer wins: claim the wait (claimPlayerWait)
  * on the player's client before acting on their answer.
+ * @param spec the wait: its kind, the player and creature, what is asked, and the choices the GM can answer with
  */
 export function beginPlayerWait<T>(spec: WaitSpec<T>): PlayerWait<T> | undefined {
   const user = game.users?.get(spec.userId);
@@ -206,6 +207,8 @@ export function beginPlayerWait<T>(spec: WaitSpec<T>): PlayerWait<T> | undefined
  * Track a request that waits on a player. `start` sends the request (given the wait's reference, undefined when it is
  * not tracked) and returns its promise. Returns a promise that settles with the player's answer, or with the value of
  * the choice the GM (or a disconnect) settles it with, whichever comes first.
+ * @param spec the wait, as for beginPlayerWait
+ * @param start sends the request, given the wait's reference (undefined when not tracked); returns the player's answer
  */
 export function trackPlayerWait<T>(spec: WaitSpec<T>, start: (ref: WaitRef | undefined) => Promise<T>): Promise<T> {
   const wait = beginPlayerWait(spec);
@@ -259,7 +262,10 @@ export function _closePlayerRollDialogs({ actorUuid }: { actorUuid: string | nul
   for (const app of rollDialogsFor(actorUuid)) app.close();
 }
 
-/** End the waits an owner (a workflow) began and no longer needs: it was removed before they were answered. */
+/**
+ * End the waits an owner (a workflow) began and no longer needs: it was removed before they were answered.
+ * @param owner the object given as the waits' `owner`
+ */
 export function endPlayerWaitsOwnedBy(owner: object) {
   for (const wait of [...localWaits.values()]) if (wait.owner === owner) wait.end();
 }
@@ -283,7 +289,11 @@ export function ownDismissable(id: string): boolean {
   return !!wait && !wait.done && wait.info.choices.some(choice => choice.id === "dismiss");
 }
 
-/** Settle a wait on the client holding it. */
+/**
+ * Settle a wait on the client holding it.
+ * @param id the wait's id
+ * @param choice the choice to settle it with; one the wait doesn't have settles it with its first
+ */
 export async function settlePlayerWait(id: string, choice: WaitChoice): Promise<boolean> {
   const info = knownWaits.get(id);
   if (localWaits.has(id) || !info) return _settlePlayerWait({ id, choice });
@@ -297,6 +307,7 @@ export async function _settlePlayerWait({ id, choice }: { id: string, choice: Wa
 /**
  * Claim a wait for the player's own answer, before acting on it (using a reaction): false when the GM or a disconnect
  * has already settled it, so the player's answer is dropped.
+ * @param ref the wait's reference, as the request carried it; none (an untracked request) is always claimed
  */
 export async function claimPlayerWait(ref: WaitRef | undefined): Promise<boolean> {
   if (!ref) return true;

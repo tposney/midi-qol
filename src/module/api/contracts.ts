@@ -185,17 +185,32 @@ export function defineFact<P extends object>(id: string, description: string, op
   };
 }
 
-/** Hear a fact (MidiQOL.facts.register); what it returns stops hearing it */
+/**
+ * Hear a fact (MidiQOL.facts.register); what it returns stops hearing it
+ * @param fact the fact's id
+ * @param id the handler's id; registering it again replaces the handler
+ * @param handler called with the fact's frozen payload
+ * @param options `priority`: higher is called first; `on`: the client that runs it for a placed fact (default "gm"); `about`: the roles it is narrowed to
+ */
 export function onFact<P = unknown>(fact: string, id: string, handler: FactHandler<P>, options: FactOptions = {}): () => void {
   return add("fact", fact, factOf(fact), id, handler as FactHandler<never>, options);
 }
 
-/** Hear a fact once (MidiQOL.facts.once), as Hooks.once: removed as it runs; what it returns removes it before then */
+/**
+ * Hear a fact once (MidiQOL.facts.once), as Hooks.once: removed as it runs; what it returns removes it before then
+ * @param fact the fact's id
+ * @param handler called with the fact's frozen payload
+ * @param options as register's, and `timeout`: milliseconds after which a handler that hasn't run is dropped
+ */
 export function onceFact<P = unknown>(fact: string, handler: FactHandler<P>, options: FactOptions & OnceOptions = {}): () => void {
   return add("fact", fact, factOf(fact), `once.${++onces}`, handler as FactHandler<never>, options, {});
 }
 
-/** The next time a fact is raised (MidiQOL.facts.next): its payload, or undefined when the wait is dropped (dropAbout, `timeout`) */
+/**
+ * The next time a fact is raised (MidiQOL.facts.next): its payload, or undefined when the wait is dropped (dropAbout, `timeout`)
+ * @param fact the fact's id
+ * @param options as register's, and `timeout`: milliseconds after which the wait is dropped
+ */
 export function nextFact<P = unknown>(fact: string, options: FactOptions & OnceOptions = {}): Promise<Readonly<P> | undefined> {
   return new Promise(resolve => { add("fact", fact, factOf(fact), `once.${++onces}`, ((payload: Readonly<P>) => resolve(payload)) as FactHandler<never>, options, { gone: () => resolve(undefined) }); });
 }
@@ -240,12 +255,23 @@ export function definePoint<C extends object>(id: string, description: string, o
   };
 }
 
-/** Step in at a point (MidiQOL.interception.register); what it returns steps out */
+/**
+ * Step in at a point (MidiQOL.interception.register); what it returns steps out
+ * @param point the point's id
+ * @param id the handler's id; registering it again replaces the handler
+ * @param handler called with the point's context, and waited for
+ * @param options `priority`: higher runs first; `on`: the client that runs it for a placed point (default: the one running the point); `about`: the roles it is narrowed to
+ */
 export function intercept<C = unknown>(point: string, id: string, handler: Interceptor<C>, options: PointOptions = {}): () => void {
   return add("point", point, pointOf(point), id, handler as Interceptor<never>, options);
 }
 
-/** Step in at a point once (MidiQOL.interception.once): removed as it runs; what it returns removes it before then */
+/**
+ * Step in at a point once (MidiQOL.interception.once): removed as it runs; what it returns removes it before then
+ * @param point the point's id
+ * @param handler called with the point's context, and waited for
+ * @param options as register's, and `timeout`: milliseconds after which a handler that hasn't run is dropped
+ */
 export function interceptOnce<C = unknown>(point: string, handler: Interceptor<C>, options: PointOptions & OnceOptions = {}): () => void {
   return add("point", point, pointOf(point), `once.${++onces}`, handler as Interceptor<never>, options, {});
 }

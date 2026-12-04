@@ -92,14 +92,21 @@ function groupOf(roll: Roll, rollIndex: number): string {
   return label ? i18n(label) : `${roll.formula}${rollIndex ? ` (${rollIndex + 1})` : ""}`;
 }
 
-/** The dice that count (active, not discarded) in the rolls */
+/**
+ * The dice that count (active, not discarded) in the rolls
+ * @param rolls the rolls whose dice are listed
+ */
 export function diceChoices(rolls: Roll[]): DieChoice[] {
   return rolls.flatMap((roll, r) => roll.dice.flatMap((term, die) => term.results.flatMap((result, index) => result.active && !result.discarded
     ? [{ key: `${r}-${die}-${index}`, roll: r, die, index, faces: term.faces ?? 0, result: result.result, label: `d${term.faces}: ${result.result}`, group: groupOf(roll, r) }]
     : [])));
 }
 
-/** The dice worth rerolling: below their average, lowest first, up to `count` */
+/**
+ * The dice worth rerolling: below their average, lowest first, up to `count`
+ * @param choices the dice chosen among
+ * @param count the most keys returned
+ */
 export function suggestLowChoices(choices: DieChoice[], count: number): string[] {
   return choices.filter(d => d.result < (d.faces + 1) / 2)
     .sort((a, b) => a.result / a.faces - b.result / b.faces).slice(0, Math.max(0, count)).map(d => d.key);
@@ -181,7 +188,12 @@ const midiPicker: DiceRerollProvider = {
   }
 };
 
-/** The rolls with the dice of `keys` rerolled (copies; the others returned as they are), keeping the new, higher or lower */
+/**
+ * The rolls with the dice of `keys` rerolled (copies; the others returned as they are), keeping the new, higher or lower
+ * @param rolls the rolls the keys refer to
+ * @param keys the keys of the dice to reroll, as `choices` gives them
+ * @param keep which result counts: the new one, or the higher or lower of old and new
+ */
 export async function rerollChosen(rolls: Roll[], keys: string[], keep: RerollOptions["keep"] = "new"): Promise<Roll[]> {
   const copies = new Map<number, Roll>();
   const copyOf = (r: number) => {
@@ -206,7 +218,11 @@ export async function rerollChosen(rolls: Roll[], keys: string[], keep: RerollOp
   return rolls.map((roll, r) => copies.has(r) ? refreshRollTotal(copies.get(r)!) : roll);
 }
 
-/** Ask the roller which dice (up to `max`) of the rolls to reroll: the keys (none when declined) */
+/**
+ * Ask the roller which dice (up to `max`) of the rolls to reroll: the keys (none when declined)
+ * @param rolls the roll or rolls picked from
+ * @param options `max`: the most dice; `title`, `prompt`: the dialog's text; `actor`: whose roll (their user picks); `allow`: which dice may be picked; `tokenUuid`, `owner`: for the GM's wait chip; `timeout`: seconds a player has
+ */
 export async function pickDice(rolls: Roll | Roll[], options: PickOptions): Promise<string[]> {
   const list = Array.isArray(rolls) ? rolls : [rolls];
   const choices = diceChoices(list).filter(d => options.allow?.(d) ?? true);
@@ -228,7 +244,11 @@ const allowedKeys = (choices: DieChoice[], keys: string[] | undefined, max: numb
   return (keys ?? []).filter(key => allowed.has(key)).slice(0, max);
 };
 
-/** Ask the roller which dice (up to `max`) to reroll, then reroll them: the rolls, changed or as they were */
+/**
+ * Ask the roller which dice (up to `max`) to reroll, then reroll them: the rolls, changed or as they were
+ * @param rolls the rolls picked from
+ * @param options as pick's, and `keep`: the new result, or the higher or lower; `picked`: keys already picked (no one is asked)
+ */
 export async function rerollDice(rolls: Roll[], options: RerollOptions): Promise<Roll[]> {
   const chosen = options.picked
     ? allowedKeys(diceChoices(rolls).filter(d => options.allow?.(d) ?? true), options.picked, Math.max(0, Math.floor(options.max)))

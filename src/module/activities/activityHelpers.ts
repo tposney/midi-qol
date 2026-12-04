@@ -127,6 +127,12 @@ function activityRequiresPostTemplateConfirmation(activity: Activity): boolean {
   return false;
 }
 
+/**
+ * Whether a use of the activity asks the player to confirm its targets: the use's `targetConfirmation`, the activity's
+ * own setting, else the Target Confirmation settings checked against the use's targets.
+ * @param activity the activity being used
+ * @param options the use's midiOptions: its `workflowOptions` and `targetsToUse` (else the user's targets are read)
+ */
 export function requiresTargetConfirmation(activity: Activity, options: MidiOptions): boolean {
   // midi properties store "none" as well as "never"
   if (["none", "never"].includes(options.workflowOptions?.targetConfirmation ?? "")) return false;
@@ -265,6 +271,12 @@ export async function postTemplateConfirmTargets(activity: Activity, options: Mi
   return true;
 }
 
+/**
+ * Shows the Target Confirmation dialog for the activity, with the token targeting tool active and the actor's sheet
+ * minimised, and waits for it to close. Returns true when the targets are confirmed.
+ * @param activity the activity being used
+ * @param options the dialog's options, with the use's `workflowOptions`
+ */
 export async function resolveTargetConfirmation(activity: Activity, options: TargetConfirmationOptions = {}): Promise<boolean> {
   if (!canvas.tokens?.active) {
     await canvas.tokens?.activate();
@@ -752,6 +764,14 @@ export async function createActivityTemplateRegions(
   return await scene.createEmbeddedDocuments("Region", regionData as unknown as RegionDocument.CreateData[]) as unknown as RegionDocument.Stored[];
 }
 
+/**
+ * The tokens inside the templates, as `computeTargetsFromTemplates`, made the user's targets.
+ * @param templates the templates: placeables, documents, Regions or UUIDs
+ * @param selfTokenRef the using creature's token, for dispositions and `ignoreSelf`
+ * @param ignoreSelf leave out the self token
+ * @param AoETargetType which dispositions count, relative to the self token ("any", "ally", "enemy", "notAlly"...)
+ * @param autoTarget the Auto target action; default midi's setting
+ */
 export function selectTargetsFromTemplates(
   templates: (foundry.canvas.placeables.MeasuredTemplate.Implementation | MeasuredTemplateDocument
     | RegionDocument.Implementation | string)[],
@@ -1120,6 +1140,14 @@ function isTokenInsideRegion(
   );
 }
 
+/**
+ * The valid target tokens inside any of the templates, without changing the user's targets.
+ * @param templates the templates: placeables, documents, Regions or UUIDs
+ * @param selfTokenRef the using creature's token, for dispositions and `ignoreSelf`
+ * @param ignoreSelf leave out the self token
+ * @param AoETargetType which dispositions count, relative to the self token ("any", "ally", "enemy", "notAlly"...)
+ * @param autoTarget the Auto target action (walls block, ignore defeated or incapacitated); default midi's setting
+ */
 export function computeTargetsFromTemplates(
   templates: (foundry.canvas.placeables.MeasuredTemplate.Implementation | MeasuredTemplateDocument
     | RegionDocument.Implementation | string)[],

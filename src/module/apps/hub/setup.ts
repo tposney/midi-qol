@@ -121,6 +121,7 @@ export function setupHub() {
   setOfferCloser(() => { for (const offer of hubOffers.splice(0)) offer.resolve(undefined); void MidiHub.shown?.render(); });
 }
 
+/** midi's hub, the HUD a creature's turn is run from: its sections, showing it for a token, whether it runs, docked or popped out */
 export const hubApi = {
   sections: { register: registerHubSection, list: () => hubSections().map(s => s.id) },
   show: (token?: TokenDocument.Implementation) => MidiHub.instance.show(token),

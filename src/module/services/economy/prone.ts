@@ -67,7 +67,10 @@ export function standsUp(token: TokenDocument.Implementation, waypoints: readonl
   return standCost(token, action) !== undefined;
 }
 
-/** A prone creature stands where it is (half its speed in combat; free out of combat) */
+/**
+ * A prone creature stands where it is (half its speed in combat; free out of combat)
+ * @param ref the prone creature's token
+ */
 export async function standUp(ref: TokenDocument.Implementation): Promise<boolean> {
   const token = ref;
   if (!token.actor?.statuses.has(PRONE)) return false;

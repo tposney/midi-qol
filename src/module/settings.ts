@@ -278,7 +278,10 @@ export function checkMechanic(mechanic: keyof (typeof configSettings.optionalRul
   return configSettings.optionalRules[mechanic];
 }
 
-/** A rule's value (each rule is on by its own setting: there is no switch over them all) */
+/**
+ * A rule's value (each rule is on by its own setting: there is no switch over them all)
+ * @param rule the rule's key in `configSettings.optionalRules`
+ */
 export function checkRule(rule: keyof (typeof configSettings.optionalRules)) {
   return configSettings.optionalRules[rule];
 }
@@ -348,6 +351,10 @@ export const CheckedAuthorsList = [
   "ironmonk"
 ]
 
+/**
+ * midi's current settings as one object, as the settings export writes them: `configSettings`, the sound settings,
+ * the other world settings, and `flags.exportSource` (system, Foundry, dnd5e and midi versions).
+ */
 export function collectSettingData() {
   const cleanConfigSettings = { ...configSettings };
   //@ts-expect-error deprecated property
@@ -399,6 +406,7 @@ export function collectModuleData(): Record<string, any> {
   return modules;
 }
 
+/** Save midi's settings (`collectSettingData`) and the modules' versions to `fvtt-midi-qol-settings.json`. */
 export function exportSettingsToJSON() {
   const data = collectSettingData();
   (data as any).modules = collectModuleData();
@@ -496,6 +504,11 @@ async function migrateDisplaySaveDC(configSettingsToMigrate: any, source: "start
   }
 }
 
+/**
+ * Set midi's world settings from a settings export (or a TroubleShooter export), migrating older formats. Lists saved
+ * modules that are inactive or older here, and asks for a reload when a setting needs one.
+ * @param json the export, as an object or its JSON text
+ */
 export async function importSettingsFromJSON(json) {
   let requiresReload = false;
   if (typeof json === "string")
@@ -599,6 +612,7 @@ export let fetchSoundSettings = () => {
 
 // Settings load from several places; the deprecation is reported once per session
 let warnedRollAlternate = false;
+/** Re-read midi's settings from the game settings into `configSettings` and the other setting values, filling defaults and migrating old values. */
 export let fetchParams = () => {
   if (debugEnabled > 1) debug("Fetch Params Loading");
 
@@ -1898,6 +1912,11 @@ export function syncVisualsFlag(): void {
     void user.update({ flags: { "midi-qol": { visualsOff: off, reducedMotion: reduced } } });
 }
 
+/**
+ * A setting's value, or undefined when it isn't registered (a module that isn't active) instead of core's error.
+ * @param moduleName the setting's namespace
+ * @param settingName the setting's key
+ */
 export function safeGetGameSetting(moduleName: string, settingName: string): any | undefined {
   // @ts-expect-error
   if (game.settings.settings.get(`${moduleName}.${settingName}`))
@@ -1915,7 +1934,10 @@ export function safeSetGameSetting(moduleName: string, settingName: string, valu
   else return undefined;
 }
 
-/** Whether save DCs are shown, by dnd5e's challengeVisibility ("player": only for a player-owned actor, or none given). */
+/**
+ * Whether save DCs are shown, by dnd5e's challengeVisibility ("player": only for a player-owned actor, or none given).
+ * @param actor the actor whose DC it is
+ */
 export function shouldDisplaySaveDC(actor?: Actor): boolean {
   const visibility = safeGetGameSetting("dnd5e", "challengeVisibility");
   if (visibility === "none") return false;
@@ -1923,7 +1945,11 @@ export function shouldDisplaySaveDC(actor?: Actor): boolean {
   return !actor || (actor as any).hasPlayerOwner;
 }
 
-/** Turn workflow token sets' document mode on or off (a world setting: every client, after a reload) */
+/**
+ * Turn workflow token sets' document mode on or off (a world setting: every client, after a reload)
+ * @param enabled the mode wanted
+ * @param options `reload`: ask to reload the world afterwards (default true)
+ */
 export async function setTokenDocumentSets(enabled: boolean, { reload = true }: { reload?: boolean } = {}) {
   await game.settings.set("midi-qol", "tokenDocumentSets", !!enabled);
   if (reload) await foundry.applications.settings.SettingsConfig.reloadConfirm({ world: true });

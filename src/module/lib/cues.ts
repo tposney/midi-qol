@@ -171,6 +171,8 @@ function ownsToken(user: User.Implementation, token: TokenDocument.Implementatio
  * A cue as `user` may know it, undefined if they get none (a private use's). A hidden source is left out unless they
  * may learn a hidden attacker; a hidden target is left out unless they own it; a target's damage by type (its
  * resistances) and its hit points lost or gained only where the reveal policy lets them learn those.
+ * @param cue the cue as raised
+ * @param user the user it is cut down for; a GM gets it whole
  */
 export function cueForViewer(cue: Cue, user: User.Implementation): Cue | undefined {
   if (cue.audience && !cue.audience.includes(user.id ?? "")) return undefined;

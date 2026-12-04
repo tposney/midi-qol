@@ -39,7 +39,11 @@ function midiOrder(phase: DamageCalculationPhase, order: SaveDROrder): string[] 
 
 const steps = new Registry<DamageCalculationRun<any>, { placement?: DamageCalculationPlacement }>();
 
-/** The steps of each phase, in order, for a save / DR order: midi's, with placed steps put in, in registration order. */
+/**
+ * The steps of each phase, in order, for a save / DR order: midi's, with placed steps put in, in registration order.
+ * @param phase the phase whose steps are wanted: "pre" or "calculate"
+ * @param order the "save / DR order" setting's value
+ */
 export function damageCalculationOrder(phase: DamageCalculationPhase, order: SaveDROrder): string[] {
   const phases: Record<DamageCalculationPhase, string[]> = { pre: midiOrder("pre", order), calculate: midiOrder("calculate", order) };
   for (const { id, meta: { placement } } of steps.list()) {
@@ -56,17 +60,26 @@ export function damageCalculationOrder(phase: DamageCalculationPhase, order: Sav
 /**
  * Register (or replace, by id) a damage calculation step. midi's ids are already in the order; another id runs only
  * with a placement. Replacing a step keeps its place unless a new placement is given.
+ * @param id the step's id
+ * @param run the step; returning false cancels the damage application
+ * @param placement the step it runs before or after, else the phase it is put at the end of
  */
 export function registerDamageCalculationStep<P>(id: string, run: DamageCalculationRun<P>, placement?: DamageCalculationPlacement): void {
   steps.set(id, run, {}, { placement: placement ?? steps.get(id)?.meta.placement });
 }
 
-/** A registered step's run (to wrap or restore it). */
+/**
+ * A registered step's run (to wrap or restore it).
+ * @param id the step's id
+ */
 export function getDamageCalculationStep<P>(id: string): DamageCalculationRun<P> | undefined {
   return steps.get(id)?.value;
 }
 
-/** Turn a step off: it is skipped (a placed step leaves the order). */
+/**
+ * Turn a step off: it is skipped (a placed step leaves the order).
+ * @param id the step's id
+ */
 export function removeDamageCalculationStep(id: string): boolean {
   return steps.delete(id);
 }

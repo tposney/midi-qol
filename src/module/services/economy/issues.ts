@@ -51,7 +51,11 @@ export function registerIssueContributor(id: string, contributor: IssueContribut
   return () => { contributors.delete(id); };
 }
 
-/** The actor's economy policy for a budget kind: from Enforce actions / reactions / bonus actions */
+/**
+ * The actor's economy policy for a budget kind: from Enforce actions / reactions / bonus actions
+ * @param actor the actor; a setting may name its type
+ * @param kind the budget kind
+ */
 export function economyPolicy(actor: Actor.Implementation, kind: BudgetKindId): EconomyPolicy {
   const setting = kind === "reaction" ? configSettings.enforceReactions : kind === "action" ? configSettings.enforceActions : configSettings.enforceBonusActions;
   if (setting === "none") return "off";
@@ -65,7 +69,11 @@ export function issuePolicy(issue: UseIssue, actor: Actor.Implementation): Econo
   return issue.policy ?? (issue.kind ? economyPolicy(actor, issue.kind) : "show");
 }
 
-/** Why `activity` can't be used now (MidiQOL.economy.issues); `only`: those issue ids */
+/**
+ * Why `activity` can't be used now (MidiQOL.economy.issues); `only`: those issue ids
+ * @param activity the activity to be used
+ * @param options `workflow`: the use's workflow; `target`: the token it would be used on; `only`: the issue ids wanted
+ */
 export async function issues(activity: Activity, options: { workflow?: Workflow, target?: TokenDocument.Implementation, only?: readonly string[] } = {}): Promise<UseIssue[]> {
   const actor = options.workflow?.actor ?? activity.actor;
   if (!actor) return [];

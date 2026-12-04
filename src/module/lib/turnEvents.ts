@@ -134,12 +134,19 @@ export function setupTurnEvents() {
   });
 }
 
-/** MidiQOL.turnEvents: add (or replace, by id) a handler for a event; returns the function that removes it */
+/**
+ * MidiQOL.turnEvents: add (or replace, by id) a handler for a event; returns the function that removes it
+ * @param eventId the turn event's name (one of TURN_EVENTS); an unknown one is warned about
+ * @param id the handler's id, unique per event
+ * @param handler called with the event: its combat, combatant, token, actor, round and turn
+ * @param options `priority`: its place in the order handlers run; `detached`: started, not waited for; `uncapped`: waited for however long it takes
+ */
 export function onTurnEvent(eventId: TurnEventName, id: string, handler: EventHandler<TurnEvent>, options: HandlerOptions = {}): () => void {
   if (!(TURN_EVENTS as readonly string[]).includes(eventId)) console.warn(`midi-qol | turnEvents.on: no event "${eventId}" (${TURN_EVENTS.join(", ")})`);
   return dispatcher.on(eventId, id, handler, options);
 }
 
+/** Handlers for combat turn and round events (turn start and end, round start and end, combat start and end, rewind), raised once on core's active GM. */
 export const turnEventsApi = {
   events: TURN_EVENTS,
   on: onTurnEvent,

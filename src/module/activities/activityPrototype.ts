@@ -61,13 +61,21 @@ const midiPolicies: Record<string, Partial<ActivityPolicy>> = {
 const policies = new Registry<Partial<ActivityPolicy>>();
 for (const [type, policy] of Object.entries(midiPolicies)) policies.set(type, policy);
 
-/** For a module's own activity type: how midi treats it. Merged over what is registered. */
+/**
+ * For a module's own activity type: how midi treats it. Merged over what is registered.
+ * @param type the activity type
+ * @param policy the policy fields set for it
+ */
 export function registerActivityPolicy(type: string, policy: Partial<ActivityPolicy>) {
   policies.set(type, { ...policies.get(type)?.value, ...policy });
   // After midi's setup: an automated type is adopted now (its wraps, sheet and card buttons installed)
   if (adoptionOpen && activityPolicy(type).automated) adoptActivityType(type);
 }
 
+/**
+ * How midi treats an activity type: its registered policy over the defaults (a type with none is not automated).
+ * @param activityOrType an activity, or its type
+ */
 export function activityPolicy(activityOrType: { type?: string } | string | undefined): ActivityPolicy {
   const type = typeof activityOrType === "string" ? activityOrType : activityOrType?.type;
   return { ...DEFAULT_POLICY, ...(type ? policies.get(type)?.value : undefined) };

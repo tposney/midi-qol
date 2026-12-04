@@ -61,7 +61,11 @@ export function lacksRulesText(item: Item.Implementation | undefined | null): bo
   return typeof description === "string" && PLACEHOLDER.test(description);
 }
 
-/** Fill one item's rules text; returns the match found, or undefined (nothing changed). */
+/**
+ * Fill one item's rules text; returns the match found, or undefined (nothing changed).
+ * @param item an item whose description says it has no rules text; any other is left alone
+ * @param options `notify`: tell the user what was filled, or that nothing was found
+ */
 export async function fillRulesText(item: Item.Implementation, { notify = false } = {}): Promise<Match | undefined> {
   if (!lacksRulesText(item) || filling.has(item.uuid)) return;
   filling.add(item.uuid);

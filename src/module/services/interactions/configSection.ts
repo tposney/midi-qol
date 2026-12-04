@@ -36,7 +36,11 @@ export interface ConfigPartDefinition {
 
 const partDefinitions = new Map<string, ConfigPartDefinition>();
 
-/** A part for the settings window; the returned function takes it off again */
+/**
+ * A part for the settings window; the returned function takes it off again
+ * @param id the part's id; registering it again replaces the part
+ * @param definition its place among the tabs, the documents it applies to and how its fields are built
+ */
 export function registerConfigPart(id: string, definition: ConfigPartDefinition): () => void {
   partDefinitions.set(id, definition);
   return () => { partDefinitions.delete(id); };
@@ -60,7 +64,11 @@ export function clearFields(fieldset: HTMLElement) {
   }
 }
 
-/** A compact row: one label, several labelled inputs side by side */
+/**
+ * A compact row: one label, several labelled inputs side by side
+ * @param label the row's label
+ * @param cells the inputs, each alone or as [its caption, the input]
+ */
 export function compactRow(label: string, ...cells: (HTMLElement | [string, HTMLElement])[]): HTMLElement {
   const group = document.createElement("div");
   group.className = "form-group midi-qol-compact";
@@ -83,7 +91,11 @@ export function compactRow(label: string, ...cells: (HTMLElement | [string, HTML
   return group;
 }
 
-/** A status line under a part (what has happened to it), with an optional reset button */
+/**
+ * A status line under a part (what has happened to it), with an optional reset button
+ * @param text the line's text
+ * @param reset the reset button's label and what a click on it does
+ */
 export function statusLine(text: string, reset?: { label: string, onClick: () => unknown }): HTMLElement {
   const line = document.createElement("p");
   line.className = "hint midi-qol-status";
@@ -121,6 +133,8 @@ export const checkInput = (name: string, value: unknown) => {
  * words...): a sheet registered for the document's type (the system's, a module's: whichever is its default or was
  * opened beside it), not another window about the document. A sheet class that wants none of midi's additions says
  * `static midiQolAdditions = false`.
+ * @param app the application asked about
+ * @param document the document it may be a sheet of
  */
 export function isOwnSheet(app: unknown, document: unknown): boolean {
   if (!app || typeof app !== "object" || !(document instanceof foundry.abstract.Document)) return false;

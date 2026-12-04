@@ -75,6 +75,7 @@ export class UndoWorkflow extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 }
 
+/** Opens the Undo Workflow window; a player gets a warning that it is the GM's. */
 export function showUndoWorkflowApp() {
   if (game.user?.isGM) {
     new UndoWorkflow({}).render({force: true});

@@ -33,10 +33,19 @@ export type CardNoteRenderer = (context: CardNoteRenderContext) => Promise<strin
 
 const renderers = new Registry<CardNoteRenderer>();
 
+/**
+ * Registers how card notes of a kind are drawn, replacing any renderer registered for it.
+ * @param kind the notes' `kind`
+ * @param renderer gives a note's HTML for this viewer from its card, data and messages
+ */
 export function registerCardNoteRenderer(kind: string, renderer: CardNoteRenderer) {
   renderers.set(kind, renderer);
 }
 
+/**
+ * Removes the renderer for a kind of card note; its notes then show their `html`. Returns whether one was registered.
+ * @param kind the notes' `kind`
+ */
 export function unregisterCardNoteRenderer(kind: string): boolean {
   return renderers.delete(kind);
 }

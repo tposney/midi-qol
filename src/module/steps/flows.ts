@@ -43,7 +43,10 @@ export function insertAnchor(id: string, side: "before" | "after"): string {
   return `midi-qol.${side === "before" ? fine[0] : fine[fine.length - 1]}`;
 }
 
-/** The coarse step a fine step belongs to. */
+/**
+ * The coarse step a fine step belongs to.
+ * @param stepId the fine step's id (`midi-qol.<name>`)
+ */
 export function coarseStepOf(stepId: string): string | undefined {
   return coarseOf.get(stepId);
 }

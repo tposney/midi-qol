@@ -67,6 +67,9 @@ async function bakeInlineRolls(html: string, card: ChatMessage.Implementation): 
 /**
  * Add a note to a usage card. `target` is the card, its uuid or a workflow; `html` may hold links, inline rolls and
  * enricher text. Returns the note message, or undefined when there is no card.
+ * @param target the card, its uuid or a workflow
+ * @param html the note's text; `[[...]]` inline rolls are evaluated once, with the card's roll data
+ * @param options where the note is drawn, its key, renderer kind and data, and who sees it (CardNoteOptions)
  */
 export async function addCardNote(target: CardTarget, html: string, options: CardNoteOptions = {}): Promise<ChatMessage.Implementation | undefined> {
   const card = resolveCard(target);
@@ -86,7 +89,11 @@ export async function addCardNote(target: CardTarget, html: string, options: Car
   return ChatMessage.create({ type: NOTE_MESSAGE_TYPE, system, speaker: card.speaker, whisper } as ChatMessage.CreateData);
 }
 
-/** Remove the notes with this key that this user may delete. Returns how many were removed. */
+/**
+ * Remove the notes with this key that this user may delete. Returns how many were removed.
+ * @param target the card, its uuid or a workflow
+ * @param key the key the notes were added with
+ */
 export async function removeCardNote(target: CardTarget, key: string): Promise<number> {
   const card = resolveCard(target);
   if (!card) return 0;
@@ -101,6 +108,8 @@ export async function removeCardNote(target: CardTarget, key: string): Promise<n
  * Message data making a message one of a note's own: linked to the note (`system.origin`), so it is hidden in the log,
  * passed to the note's renderer and deleted with the note. `role` is for the renderer. Pass it as a roll's message
  * data, e.g. `actor.rollSkill({ skill }, {}, { data: MidiQOL.cardNoteMessageData(note, "source") })`.
+ * @param note the note message the new message belongs to
+ * @param role the message's part in the note, stored for the note's renderer
  */
 export function cardNoteMessageData(note: ChatMessage.Implementation, role?: string) {
   return { system: { origin: note.id }, flags: { [MODULE_ID]: { cardNote: { role } } } };
@@ -110,6 +119,7 @@ export function cardNoteMessageData(note: ChatMessage.Implementation, role?: str
  * A message as a card draws it (dnd5e's summary), or "" if this viewer may not see it or it is in the log instead
  * (dnd5e's *chat card summaries* off). The card masks it as it masks dnd5e's summaries: a private roll this viewer
  * can't read shows as rolled, a forced-blind one not at all, an obscured one with ?? for its result.
+ * @param message the linked message to draw; none gives ""
  */
 export async function renderLinkedMessage(message: ChatMessage.Implementation | undefined): Promise<string> {
   if (!message?.visible || safeGetGameSetting("dnd5e", "chatCardSummary") === false) return "";
@@ -123,6 +133,7 @@ export async function renderLinkedMessage(message: ChatMessage.Implementation | 
 /**
  * A message's roll total if this viewer may see it: not a private roll they can't see, not hidden, and not one midi
  * shows players obscured (*Blind roll display*). Otherwise undefined.
+ * @param message the message whose first roll's total is wanted
  */
 export function visibleRollTotal(message: ChatMessage.Implementation | undefined): number | undefined {
   if (!message?.visible || hiddenRollView(message) !== "show" || isObscured(message)) return undefined;

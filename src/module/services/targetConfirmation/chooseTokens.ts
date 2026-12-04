@@ -106,7 +106,10 @@ export function defineChooseTokensService() {
   chooseTokensService.register("midi-qol", midiChooser, { label: "Midi-QOL token chooser" });
 }
 
-/** The active provider's choice (midi's dialog by default): the chosen tokens' documents, or null when cancelled. */
+/**
+ * The active provider's choice (midi's dialog by default): the chosen tokens' documents, or null when cancelled.
+ * @param request `tokens`: those offered; `min`, `max`: how many may be chosen (default 1); `title`, `hint`: the dialog's text; `from`: the token distances are shown from; `preselected`: those ticked to start with
+ */
 export async function chooseTokens(request: ChooseTokensRequest): Promise<TokenDocument.Implementation[] | null> {
   const provider = chooseTokensService?.get() ?? midiChooser;
   return provider.choose(request);

@@ -996,13 +996,21 @@ declare global {
       /** Deprecated (14.20.0, until 14.22.0): a pass-through; midi's behaviour is on dnd5e's own classes */
       MidiActivityMixin: <T>(Base: T) => T;
     };
+    /** The damage type of an untyped damage roll when the use has nothing typed to take one from: "none" (midi's No Type) */
     MQdefaultDamageType: string;
+    /** The bonus action marker effect, built from the `bonusaction` status at ready when bonus actions are enforced */
     midiBonusActionEffect: ActiveEffect.Implementation;
+    /** The Flanked status effect, built at ready and rebuilt when the flanking settings change */
     midiFlankedEffect: ActiveEffect.Implementation;
+    /** The Flanking status effect, built at ready and rebuilt when the flanking settings change */
     midiFlankingEffect: ActiveEffect.Implementation;
+    /** The reaction marker effect, built from the `reaction` status at ready when reactions are enforced */
     midiReactionEffect: ActiveEffect.Implementation;
+    /** midi's current settings (ConfigSettings), read live */
     readonly currentConfigSettings: typeof configSettings;
+    /** The world setting MidiSoundSettings: midi's sound configuration */
     readonly midiSoundSettings: Record<string, any>;
+    /** Changes to chat cards queued but not yet written, by message UUID */
     readonly updatesCache: typeof utils.updatesCache;
   }
   interface CONFIG {

@@ -66,7 +66,10 @@ export interface BudgetKindDefinition {
   tracked?: (actor: Actor.Implementation) => boolean;
 }
 
-/** Adds a budget kind (MidiQOL.economy.registerKind); returns its removal */
+/**
+ * Adds a budget kind (MidiQOL.economy.registerKind); returns its removal
+ * @param definition the kind's id, label, image, default budget and which actors it is tracked for
+ */
 export function registerBudgetKind(definition: BudgetKindDefinition): () => void {
   const id = definition.id;
   if (["action", "bonus", "reaction"].includes(id)) throw new Error(`midi-qol | ${id} is a built-in budget kind`);
@@ -78,7 +81,10 @@ export function registerBudgetKind(definition: BudgetKindDefinition): () => void
   return () => { delete KINDS[id]; };
 }
 
-/** Every budget kind: midi's three, then the registered ones; given an actor, whether each is tracked for it */
+/**
+ * Every budget kind: midi's three, then the registered ones; given an actor, whether each is tracked for it
+ * @param ref an actor, or a token for its actor
+ */
 export function budgetKinds(ref?: ActorRef): { id: BudgetKindId, label: string, img?: string, core: boolean, tracked?: boolean }[] {
   const actor = actorOf(ref);
   return Object.values(KINDS).map(kind => ({ id: kind.id, label: i18n(kind.label), img: kind.img, core: ["action", "bonus", "reaction"].includes(kind.id),
@@ -201,7 +207,11 @@ async function settleEndingWindow(actor: Actor.Implementation, kind: BudgetKind)
   if (ending && (expiryDue(ending) || isBeingDeleted(ending))) await goneOrTimeout(actor, ending.id!, 2000);
 }
 
-/** A kind's budget for an actor (or a token's actor) */
+/**
+ * A kind's budget for an actor (or a token's actor)
+ * @param ref the actor, or a token for its actor
+ * @param kindId the budget kind's id
+ */
 export function budget(ref: ActorRef, kindId: BudgetKindId): BudgetState {
   const actor = actorOf(ref);
   const kind = KINDS[kindId];
@@ -217,7 +227,10 @@ export function budget(ref: ActorRef, kindId: BudgetKindId): BudgetState {
   return { used, max, exhausted: used >= max, window, counters: windowCounters(window, kind) };
 }
 
-/** The ledger for an actor or token: each budget kind's state (MidiQOL.economy.ledger) */
+/**
+ * The ledger for an actor or token: each budget kind's state (MidiQOL.economy.ledger)
+ * @param ref the actor, or a token for its actor
+ */
 export function ledger(ref: ActorRef): Record<CoreBudgetKindId, BudgetState> & Record<string, BudgetState> {
   const registered = Object.keys(KINDS).filter(id => !["action", "bonus", "reaction"].includes(id));
   return { action: budget(ref, "action"), bonus: budget(ref, "bonus"), reaction: budget(ref, "reaction"),
@@ -250,6 +263,9 @@ function newWindow(actor: Actor.Implementation, kind: BudgetKind, count: number,
 /**
  * Spends a kind (MidiQOL.economy.spend): opens the window or raises its count; `count` 0 only sets `counters`.
  * The reaction and bonus action pre hooks may cancel (they get the window as it will be).
+ * @param ref the actor, or a token for its actor
+ * @param kindId the budget kind's id
+ * @param options `count`: how many are spent (default 1); `counters`: the window's counters to set
  */
 export async function spend(ref: ActorRef, kindId: BudgetKindId, options: { count?: number, counters?: WindowCounters } = {}): Promise<void> {
   const actor = actorOf(ref);
@@ -285,7 +301,11 @@ export async function spend(ref: ActorRef, kindId: BudgetKindId, options: { coun
   else if (kindId === "bonus") await asyncHooksCallAll("midi-qol.setBonusActionUsed", actor, effect);
 }
 
-/** Give one back (MidiQOL.economy.refund; a use undone): the count lowered, the window closed at none */
+/**
+ * Give one back (MidiQOL.economy.refund; a use undone): the count lowered, the window closed at none
+ * @param ref the actor, or a token for its actor
+ * @param kindId the budget kind's id
+ */
 export async function refund(ref: ActorRef, kindId: BudgetKindId): Promise<void> {
   const actor = actorOf(ref);
   const kind = KINDS[kindId];
@@ -301,7 +321,11 @@ export async function refund(ref: ActorRef, kindId: BudgetKindId): Promise<void>
   });
 }
 
-/** Close the kind's window (MidiQOL.economy.reset): a rest, or setReactionUsed(actor, false) */
+/**
+ * Close the kind's window (MidiQOL.economy.reset): a rest, or setReactionUsed(actor, false)
+ * @param ref the actor, or a token for its actor
+ * @param kindId the budget kind's id
+ */
 export async function reset(ref: ActorRef, kindId: BudgetKindId): Promise<void> {
   const actor = actorOf(ref);
   const kind = KINDS[kindId];

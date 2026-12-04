@@ -125,7 +125,10 @@ export function providerReveals(query: QueryFor<RevealQuery>): boolean | undefin
   }
 }
 
-/** May `query.user` (default: this user) learn `query.subject`: the active provider, else midi's settings */
+/**
+ * May `query.user` (default: this user) learn `query.subject`: the active provider, else midi's settings
+ * @param query `subject`: what would be learned; `user`: who asks; `caster`, `target`: the use's actor and the target; `playerOwned`: the target has a player owner; `card`: the use's card; `seen`: for "attacker", whether the target sees it
+ */
 export function reveals(query: QueryFor<RevealQuery>): boolean {
   const user = query.user ?? game.user;
   if (!user) return false;

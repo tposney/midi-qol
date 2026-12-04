@@ -84,6 +84,10 @@ export function registerDamageApplication() {
  * Applies damage midi has already calculated with dnd5e's applyDamage: dnd5e fires preApplyDamage,
  * modifyTokenAttribute and applyDamage and makes the update; `application` reaches that update. `options` is used as
  * it is (not copied): the hooks get the same object, non-enumerable properties included (the card origin).
+ * @param actor the actor damaged
+ * @param summary what dnd5e's calculateDamage returned: the damages with their totals
+ * @param application update options and extra values for the actor update
+ * @param options dnd5e's applyDamage options
  */
 export async function applyCalculatedDamage(actor: Actor.Implementation, summary: DamageSummary,
   application: CalculatedDamageApplication = {}, options: Record<string, unknown> = {}): Promise<Actor.Implementation> {

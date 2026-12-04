@@ -190,6 +190,9 @@ async function chooseBarrierSide(activity: MidiActivity, regionDoc: RegionDocume
 /**
  * Gives a region midi's behaviours: from the activity's `regionBehavior` when enabled, else derived from the overtime
  * activity.
+ * @param activity The activity used, whose `regionBehavior` is read
+ * @param regionDoc The region given the behaviours
+ * @param workflow The use's workflow (its targets and the caster's token)
  * @param overTimeActivity The activity with isOverTimeFlag (not `activity` when that is the Cast activity)
  * @param castLevel The spell level from the usage message (set by dnd5e's _prepareUsageScaling)
  */

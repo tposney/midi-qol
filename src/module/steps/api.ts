@@ -28,8 +28,12 @@ function addGlobal(change: StepChangeInput & When): void {
   addStepChange({ ...changes[0], when: change.when });
 }
 
+/** Register a module's own steps and change the steps every use's flow runs (insert, replace, wrap, remove). */
 export const stepsApi = {
-  /** A module's step: `run` returns the step to go to, or nothing to go on with the move it was inserted into. */
+  /**
+   * A module's step: `run` returns the step to go to, or nothing to go on with the move it was inserted into.
+   * @param step `id`: the step's id (not one of midi's); `name`: default the id; `reads`, `writes`: what it reads and writes; `actsOn`: the activity capabilities it acts on; `run`: the step itself
+   */
   register(step: { id: string, name?: string, reads?: string[], writes?: string[], actsOn?: ActivityCapability[], run: (ctx: StepContext) => unknown }): void {
     if (isMidiStep(step.id)) throw new Error(`midi-qol | steps: ${step.id} is one of midi's steps`);
     registerStep({ id: step.id, name: step.name ?? step.id, reads: step.reads, writes: step.writes, actsOn: step.actsOn, run: step.run as Step["run"] });
@@ -50,7 +54,10 @@ export const stepsApi = {
   remove(change: { target: string } & When): void {
     addGlobal({ kind: "remove", ...change });
   },
-  /** Remove the changes a source made. */
+  /**
+   * Remove the changes a source made.
+   * @param source the `source` the changes were made with
+   */
   removeChanges(source: string): number {
     return removeStepChanges(source);
   },

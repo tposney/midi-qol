@@ -230,6 +230,9 @@ const addedByWorkflow = (message: ChatMessage.Implementation) => String(message.
  * A use card's damage rolls of `types`: its damage messages' rolls. A type none of its own messages holds
  * comes from the card's rolls: a card from before them, or damage not in a message yet. `drawn`: what the card draws;
  * with dnd5e's chat card summaries off the messages show in the log themselves and the card draws none of their damage.
+ * @param card the use card; none gives no rolls
+ * @param types the roll type or types wanted (`options.midi-qol.rollType`), returned in this order
+ * @param options `drawn`: only what the card draws
  */
 export function cardDamageRolls(card: ChatMessage.Implementation | null | undefined, types: string | readonly string[], options: { drawn?: boolean } = {}): Roll[] {
   if (!card) return [];
@@ -291,7 +294,10 @@ export type CardMidi = {
   attackRollCount?: number, damageRollCount?: number
 };
 
-/** A card's `system.midi`, empty for a message without it */
+/**
+ * A card's `system.midi`, empty for a message without it
+ * @param message the chat message to read
+ */
 export function cardMidi(message: ChatMessage.Implementation | null | undefined): CardMidi {
   return (message?.system as { midi?: CardMidi } | undefined)?.midi ?? {};
 }
@@ -304,12 +310,23 @@ export function cardMidi(message: ChatMessage.Implementation | null | undefined)
 export const cardsApi = {
   /** The card's `system.midi` (empty for a message that isn't a midi usage card) */
   data: cardMidi,
-  /** Every token's record on the card */
+  /**
+   * Every token's record on the card
+   * @param message the usage card's message
+   */
   records: (message: ChatMessage.Implementation | null | undefined): CardRecord[] => recordList(cardMidi(message).records),
-  /** The uuids of the tokens in one of the card's sets: targets, hit, hitEC, saved, failedSave, superSaver... */
+  /**
+   * The uuids of the tokens in one of the card's sets: targets, hit, hitEC, saved, failedSave, superSaver...
+   * @param message the usage card's message
+   * @param set the set's name
+   */
   tokens: (message: ChatMessage.Implementation | null | undefined, set: RecordSet): string[] =>
     recordList(cardMidi(message).records).filter(record => record[set]).map(record => record.uuid),
-  /** The card's rolls of a type (`options.midi-qol.rollType`: attack, defaultDamage, bonusDamage, otherDamage, utility, save) */
+  /**
+   * The card's rolls of a type (`options.midi-qol.rollType`: attack, defaultDamage, bonusDamage, otherDamage, utility, save)
+   * @param message the usage card's message
+   * @param types the roll type, or several
+   */
   rolls: (message: ChatMessage.Implementation | null | undefined, types: string | readonly string[]): Roll[] => rollsOfType(message?.rolls as Roll[] | undefined, types)
 };
 

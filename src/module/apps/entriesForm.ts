@@ -161,7 +161,11 @@ function fieldsFor(where: string, target: Obj): Fields | undefined {
   return actionFields(target.type);
 }
 
-/** The entries of one document, edited in `container` */
+/**
+ * The entries of one document, edited in `container`
+ * @param container the element the editor is drawn in
+ * @param host reads and stores the list (`get`, `set`) and says what the editor offers
+ */
 export function mountEntries(container: HTMLElement, host: EntriesHost): void {
   container.querySelector(":scope > .midi-qol-entries")?.remove();
   const read = host.get();

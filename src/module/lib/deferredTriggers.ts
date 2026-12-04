@@ -52,7 +52,10 @@ export const triggerOf = (use: DeferredUse): DeferredTrigger | undefined => {
   return trigger && typeof trigger === "object" && typeof trigger.on === "string" ? trigger as DeferredTrigger : undefined;
 };
 
-/** The readier's token: its card's speaker, else the actor's */
+/**
+ * The readier's token: its card's speaker, else the actor's
+ * @param use the readied use
+ */
 export function readierOf(use: DeferredUse): TokenDocument.Implementation | undefined {
   const speaker = use.card.speaker;
   const fromCard = speaker?.token ? game.scenes?.get(speaker.scene ?? "")?.tokens.get(speaker.token) : undefined;
@@ -90,7 +93,13 @@ function deciderFor(actor: Actor.Implementation | null | undefined): User.Implem
 /** Readied uses being decided on this client (a use is asked about once at a time) */
 const asking = new Set<string>();
 
-/** Ask the readier's owner whether to release now; released at the creature (or the prompt's targets) */
+/**
+ * Ask the readier's owner whether to release now; released at the creature (or the prompt's targets)
+ * @param use the readied use
+ * @param subject the triggering creature's token: the target when released, unless the prompt chose others
+ * @param reason what happened, given to the prompt
+ * @param options `awaitUse`: wait for the released use to finish (up to a minute); `on`, `item`: the trigger and item name given to the prompt
+ */
 export async function offerRelease(use: DeferredUse, subject: TokenDocument.Implementation | undefined, reason: string,
   { awaitUse = false, on, item }: { awaitUse?: boolean, on?: DeferredTriggerOn, item?: string } = {}): Promise<boolean> {
   if (asking.has(use.id)) return false;

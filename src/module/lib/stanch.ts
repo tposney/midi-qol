@@ -62,7 +62,11 @@ export function stanchableEffects(actor: Actor.Implementation | null | undefined
   return found;
 }
 
-/** The lowest DC among the effects of `actor` that a check of `skill` can stanch, or undefined. */
+/**
+ * The lowest DC among the effects of `actor` that a check of `skill` can stanch, or undefined.
+ * @param actor the affected creature
+ * @param skill the skill's id; Medicine (`med`) when not given
+ */
 export function stanchDC(actor: Actor.Implementation | null | undefined, skill = "med"): number | undefined {
   const dcs = stanchableEffects(actor).filter(({ details }) => details.skill === skill).map(({ details }) => details.dc);
   return dcs.length ? Math.min(...dcs) : undefined;

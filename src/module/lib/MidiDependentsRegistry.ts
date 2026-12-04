@@ -18,7 +18,10 @@ export class MidiDependentsRegistry {
   // parent UUID -> dependent UUIDs
   static #dependents = new Map<string, Set<string>>();
 
-  /** The dependents of a document (or UUID) that still exist. */
+  /**
+   * The dependents of a document (or UUID) that still exist.
+   * @param document the parent document, or its UUID
+   */
   static get(document: foundry.abstract.Document.Any | string): foundry.abstract.Document.Any[] {
     const uuid = typeof document === "string" ? document : document?.uuid;
     if (!uuid) return [];
@@ -50,7 +53,10 @@ export class MidiDependentsRegistry {
     Hooks.callAll("midi-qol.dependentsRegistryChanged", { type: "untrack", parentUuid, dependentUuid: dependent.uuid } as RegistryChangeEvent);
   }
 
-  /** Delete all dependents of a deleted parent. */
+  /**
+   * Delete all dependents of a deleted parent.
+   * @param parentUuid UUID of the deleted parent
+   */
   static async deleteDependents(parentUuid: string): Promise<void> {
     const dependents = this.get(parentUuid);
     if (dependents.length === 0) return;

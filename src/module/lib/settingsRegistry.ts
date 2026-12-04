@@ -71,6 +71,8 @@ function midiGameSettingDeclarations(): SettingDeclaration[] {
 /**
  * A module's setting for its provider or contributor: a game setting of the module (Foundry stores and syncs it), shown
  * in midi's settings panel under the module's group. Call at init or setup, as Foundry's own settings.
+ * @param module the registering module's id (not midi-qol)
+ * @param registration the setting: its key, default, group, label, hint and choices; `scope` defaults to world, `type` to the default's
  */
 export function registerSetting(module: string, registration: SettingRegistration): SettingDeclaration {
   if (module === MODULE_ID) throw new Error("midi-qol | MidiQOL.settings.register is for other modules' settings");
@@ -95,7 +97,11 @@ export function registeredSettings(): SettingDeclaration[] {
   return [...registered.values()];
 }
 
-/** A declared setting's current value */
+/**
+ * A declared setting's current value
+ * @param module midi-qol, or the module that registered the setting
+ * @param key midi's ConfigSettings path, else the game setting's key
+ */
 export function settingValue(module: string, key: string): unknown {
   if (module === MODULE_ID && key in MIDI_SETTINGS) return foundry.utils.getProperty(configSettings, key);
   return game.settings ? Reflect.apply(game.settings.get, game.settings, [module, key]) : undefined;

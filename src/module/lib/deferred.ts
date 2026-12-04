@@ -61,7 +61,10 @@ const optionsOf = (card: ChatMessage.Implementation | null | undefined): Deferre
   return options?.deferred;
 };
 
-/** The uses readied now. */
+/**
+ * The uses readied now.
+ * @param filter `actor`: only that actor's readied uses
+ */
 export function deferredUses(filter: { actor?: Actor.Implementation } = {}): DeferredUse[] {
   return heldUses().filter(({ hold }) => hold.kind === "deferred").map(({ card, hold }) => {
     const activity = (card as { getAssociatedActivity?: () => Activity | null }).getAssociatedActivity?.() ?? null;
@@ -98,7 +101,11 @@ async function runDeferred(workflow: Workflow): Promise<string> {
   return SUSPEND;
 }
 
-/** Ready an activity: its use pays its cost and waits. Resolves to its id (card uuid) once readied, undefined if it never was */
+/**
+ * Ready an activity: its use pays its cost and waits. Resolves to its id (card uuid) once readied, undefined if it never was
+ * @param activity the activity to ready
+ * @param options the DeferredOptions kept with the use (`lapse` defaults to turnStart); `midiOptions`, `usage`, `dialog`, `message`: passed to completeActivityUse
+ */
 export async function readyActivity(activity: Activity, options: DeferredOptions & {
   midiOptions?: Record<string, unknown>, usage?: Record<string, unknown>, dialog?: Record<string, unknown>, message?: Record<string, unknown>
 } = {}): Promise<string | undefined> {
@@ -119,7 +126,11 @@ export async function readyActivity(activity: Activity, options: DeferredOptions
   }
 }
 
-/** Release a readied use with its targets (token document uuids): run where the use runs */
+/**
+ * Release a readied use with its targets (token document uuids): run where the use runs
+ * @param id the readied use's id (its card's uuid)
+ * @param options `targets`: token document uuids replacing the use's targets; `reaction`: false releases without needing or spending the reaction
+ */
 export async function releaseDeferred(id: string, options: { targets?: string[], reaction?: boolean } = {}): Promise<string | undefined> {
   const message = fromUuidSync(id) as ChatMessage.Implementation | null;
   if (!message) return "midi-qol | no such readied use";

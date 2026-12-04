@@ -42,7 +42,10 @@ export function worldHoldPoints(): HoldPoint[] {
   try { return points(game.settings?.get("midi-qol", SETTING)); } catch { return []; }
 }
 
-/** Where a use holds: the call's points (false: none), else the world's and its actor's */
+/**
+ * Where a use holds: the call's points (false: none), else the world's and its actor's
+ * @param use the use: its `workflowOptions.gmHold` and its actor's `flags.midi-qol.gmHold` are read
+ */
 export function holdPointsFor(use: StepUse): HoldPoint[] {
   const options = use.workflowOptions as { gmHold?: unknown } | undefined;
   if (options?.gmHold === false) return [];
@@ -117,7 +120,11 @@ export async function applyGmEdits(workflow: Workflow, edits: GmEdits): Promise<
   if (savesChanged) await workflow.displaySaves();
 }
 
-/** Release a held use (with the GM's changes): run where the use runs (its card's author), else here from its card */
+/**
+ * Release a held use (with the GM's changes): run where the use runs (its card's author), else here from its card
+ * @param card the held use's card uuid
+ * @param edits the GM's changes to the outcome, applied before it goes on: the critical, and per target hit, saved and damage
+ */
 export async function releaseHold(card: string, edits?: GmEdits): Promise<string | undefined> {
   const message = fromUuidSync(card) as ChatMessage.Implementation | null;
   if (!message) return "midi-qol | no such card";
@@ -145,7 +152,10 @@ async function releaseHere(card: string, edits?: GmEdits): Promise<string | unde
   return undefined;
 }
 
-/** Drop a held use: it is cancelled where it runs */
+/**
+ * Drop a held use: it is cancelled where it runs
+ * @param card the held use's card uuid
+ */
 export async function dropHold(card: string): Promise<string | undefined> {
   const message = fromUuidSync(card) as ChatMessage.Implementation | null;
   if (!message) return "midi-qol | no such card";

@@ -60,6 +60,10 @@ function awaitedByWorkflow(actor: Actor.Implementation): boolean {
   return false;
 }
 
+/**
+ * The one-at-a-time semaphore midi runs an actor's wounded, unconscious and dead status work through; created when first asked for.
+ * @param actorUuid the actor's uuid
+ */
 export function getActorWoundedSemaphore(actorUuid: string | null): foundry.utils.Semaphore {
   if (!actorWoundedSemaphores.has(actorUuid)) {
     actorWoundedSemaphores.set(actorUuid, new foundry.utils.Semaphore(1));
@@ -72,6 +76,7 @@ export function getActorWoundedSemaphore(actorUuid: string | null): foundry.util
  * HP updates started (they run after the update resolves, on the active GM) and its queued fixed-id effect changes.
  * For a caller changing the actor's effects right after an HP change (a reset deleting every effect), which otherwise
  * races midi removing unconscious (MidiQOL.actorEffectsSettled).
+ * @param actor the actor waited for; without one it resolves at once
  */
 export async function actorEffectsSettled(actor: Actor.Implementation | null | undefined): Promise<void> {
   if (!actor?.uuid) return;
@@ -448,6 +453,7 @@ async function actorOnUpdate(this: Actor.Implementation, wrapped: Function, data
 /**
  * Wounded/dead status from the actor's current HP and vitality. The caller must hold the actor's semaphore
  * (getActorWoundedSemaphore).
+ * @param actor the actor whose statuses are brought up to date
  */
 export async function processWoundedStatus(actor: Actor.Implementation) {
   // @ts-expect-error no dnd5e-types
@@ -1651,6 +1657,17 @@ export async function revertFailedDeathSaves(actor: Actor.Implementation) {
   await getActorWoundedSemaphore(actor.uuid).add(() => processWoundedStatus(actor));
 }
 
+/**
+ * Advantage and disadvantage for an ability save or check, from midi's flags (the actor's and the caster's `grants`),
+ * dnd5e's roll modes, magic resistance for a magic save, and the roll modifier contributors.
+ * @param actor the actor rolling
+ * @param rollType "save" or "check"
+ * @param abilityId the ability rolled
+ * @param options the roll's midiOptions: `workflow` supplies the caster and the save item's school; `isMagicSave` checks magic resistance
+ * @param tracker added to; a new one when not given
+ * @param rollKind "concentration" adds the concentration flags and roll mode
+ * @returns the tracker, and whether magic resistance or vulnerability applied
+ */
 export async function computeAbilityAdvantage(actor: Actor.Implementation, rollType: string, abilityId: string, options: MidiOptions, tracker?: RollModifierTracker, rollKind = "ability"): Promise<{ tracker: RollModifierTracker, magicResistance: boolean, magicVulnerability: boolean }> {
   tracker = tracker ?? new RollModifierTracker();
 
@@ -1914,6 +1931,15 @@ export async function buildPreComputedAdvantageMap(
   return result;
 }
 
+/**
+ * Advantage and disadvantage for a skill check, from midi's skill flags and those of the ability it is rolled with (the
+ * actor's and the caster's `grants`), dnd5e's roll modes, and the roll modifier contributors.
+ * @param actor the actor rolling
+ * @param skillId the skill rolled
+ * @param options the roll's midiOptions: `workflow` supplies the caster
+ * @param tracker added to; a new one when not given
+ * @param ability the ability rolled with, when not the skill's own
+ */
 export async function computeSkillAdvantage(actor: Actor.Implementation, skillId: string, options: MidiOptions, tracker?: RollModifierTracker, ability?: string): Promise<RollModifierTracker> {
   const abilityId = skillToolAbility(actor, "skill", skillId, ability);
 
@@ -1979,6 +2005,15 @@ export async function computeSkillAdvantage(actor: Actor.Implementation, skillId
   return tracker;
 }
 
+/**
+ * Advantage and disadvantage for a tool check, from midi's tool flags and those of the ability it is rolled with (the
+ * actor's and the caster's `grants`), dnd5e's roll modes, and the roll modifier contributors.
+ * @param actor the actor rolling
+ * @param toolId the tool rolled
+ * @param abilityId the ability rolled with
+ * @param options the roll's midiOptions: `workflow` supplies the caster
+ * @param tracker added to; a new one when not given
+ */
 export async function computeToolAdvantage(actor: Actor.Implementation, toolId: string, abilityId: string, options: MidiOptions, tracker?: RollModifierTracker): Promise<RollModifierTracker> {
   const toolFlags: AdvantageFlags = {
     advantageFlags: [

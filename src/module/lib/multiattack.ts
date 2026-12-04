@@ -257,7 +257,11 @@ function readReplace(sentence: string, refs: RawRef[]): ParsedReplace | null {
   return { n: count.toLowerCase() === "any" ? "any" : countOf(count), refs: using };
 }
 
-/** The plan in a Multiattack description, or null when nothing in it reads as one */
+/**
+ * The plan in a Multiattack description, or null when nothing in it reads as one
+ * @param html the Multiattack feature's description
+ * @param options `names`: the creature's item names, to find attacks named without a link
+ */
 export function parseMultiattack(html: string, options: ParseOptions = {}): ParsedPlan | null {
   const { text, refs, rolls, notes, limits } = tokenize(html, options);
   const plan: ParsedPlan = { options: [], replace: [], unread: [], ...(notes.length ? { notes } : {}) };

@@ -93,7 +93,12 @@ async function previewTarget(activity: Activity, attacker: Token.Implementation 
   return result;
 }
 
-/** What a use of `activity` against `targets` would do, without making it (MidiQOL.preview) */
+/**
+ * What a use of `activity` against `targets` would do, without making it (MidiQOL.preview)
+ * @param activity the activity that would be used
+ * @param targets the tokens or token documents it would target; the first is the one the issues are checked against
+ * @param options `token`: the attacker's token, else the activity's actor's
+ */
 export async function preview(activity: Activity, targets: Iterable<Token.Implementation | TokenDocument.Implementation> = [], options: PreviewOptions = {}): Promise<UsePreview> {
   const documents = [...targets].map(target => tokenFor(target)).filter((document): document is TokenDocument.Implementation => !!document);
   const attacker = tokenOf(tokenFor(options.token)) ?? (activity.actor ? tokenOf(tokenFor(activity.actor, { create: true })) : undefined) ?? undefined;

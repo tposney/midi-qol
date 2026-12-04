@@ -122,7 +122,10 @@ export function contributedTriggerGroups(home: EntryHome, registered: readonly s
   return ask<EntryTriggersContributor, readonly TriggerGroup[]>("entryTriggers", p => p.groups(home, registered)).flatMap(a => [...a.result]);
 }
 
-/** A named list: every contributor's values, the first label for a value kept */
+/**
+ * A named list: every contributor's values, the first label for a value kept
+ * @param listId the list's name (damageTypes, a module's own)
+ */
 export function optionList(listId: string): FieldOption[] {
   const seen = new Map<string, FieldOption>();
   for (const { result } of ask<EntryOptionsContributor, readonly FieldOption[]>("entryOptions", p => p.lists()[listId]))

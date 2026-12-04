@@ -254,7 +254,10 @@ export function storedReach(): Record<string, Partial<InteractionReachRule>> {
   catch { return {}; }
 }
 
-/** An interaction's rule as its definition gives it */
+/**
+ * An interaction's rule as its definition gives it
+ * @param id the interaction's id
+ */
 export function defaultReachRule(id: string): InteractionReachRule {
   const definition = interactions.get(id)?.value;
   const kinds = definition ? [definition.targets].flat() : [];
@@ -266,7 +269,10 @@ export function reachKey(id: string): string {
   return interactions.get(id)?.value.reachGroup?.id ?? id;
 }
 
-/** An interaction's rule: the GM's row (its group's), else the definition's default */
+/**
+ * An interaction's rule: the GM's row (its group's), else the definition's default
+ * @param id the interaction's id
+ */
 export function reachRule(id: string): InteractionReachRule {
   return { ...defaultReachRule(id), ...storedReach()[reachKey(id)] };
 }
@@ -303,7 +309,14 @@ const midiReach: InteractionReachProvider = {
 
 let reachService: ReturnType<typeof defineService<InteractionReachProvider>> | undefined;
 
-/** Whether the subject reaches the target under the interaction's rule (or the given one): the reason it doesn't */
+/**
+ * Whether the subject reaches the target under the interaction's rule (or the given one): the reason it doesn't
+ * @param id the interaction's id
+ * @param subject the token of the creature interacting
+ * @param target what the interaction acts on
+ * @param kind the target's kind (creature, door, wall, a module's own): how points and distance are measured
+ * @param rule the range and sight rule checked (default: the interaction's)
+ */
 export function reachReason(id: string, subject: TokenDocument.Implementation, target: InteractionTarget, kind: InteractionTargetKind, rule: InteractionReachRule = reachRule(id)): string | undefined {
   const points = kindPoints(kind, target, subject);
   const query: ReachQuery = { id, subject, target, kind, rule, points, distance: distanceTo(subject, target, kind) };
@@ -386,7 +399,11 @@ function relevantTo(subject: TokenDocument.Implementation, target: InteractionTa
   return out;
 }
 
-/** Whether the subject has anything to do with the target at all (wherever it stands) */
+/**
+ * Whether the subject has anything to do with the target at all (wherever it stands)
+ * @param subjectRef the creature interacting: its token or token document
+ * @param targetRef what it would act on: a document or its placeable
+ */
 export function hasInteractions(subjectRef: TargetRef, targetRef: TargetRef): boolean {
   if (!interactionsEnabled()) return false;
   const subject = tokenFor(subjectRef as TokenDocument.Implementation);
@@ -395,7 +412,12 @@ export function hasInteractions(subjectRef: TargetRef, targetRef: TargetRef): bo
   return !!target && relevantTo(subject, target, kind, {}).length > 0;
 }
 
-/** What the subject is offered against the target (none: itself): every interaction for that kind of target, with the reason it can't be done now */
+/**
+ * What the subject is offered against the target (none: itself): every interaction for that kind of target, with the reason it can't be done now
+ * @param subjectRef the creature interacting: its token or token document
+ * @param targetRef what it would act on: a document or its placeable; none: the subject itself
+ * @param options passed to each interaction's definition in its context
+ */
 export function availableInteractions(subjectRef: TargetRef, targetRef?: TargetRef, options: Record<string, unknown> = {}): InteractionOffer[] {
   if (!interactionsEnabled()) return [];
   const subject = tokenFor(subjectRef as TokenDocument.Implementation);
@@ -420,7 +442,13 @@ export function availableInteractions(subjectRef: TargetRef, targetRef?: TargetR
 
 export interface InteractionResult { done: boolean, reason?: string, result?: unknown }
 
-/** Do an interaction: refused with its reason when it can't be done now */
+/**
+ * Do an interaction: refused with its reason when it can't be done now
+ * @param id the interaction's id, or a variant's offer id (`<id>#<variant>`)
+ * @param subjectRef the creature interacting: its token or token document
+ * @param targetRef what it acts on: a document or its placeable; none: the subject itself
+ * @param options passed to the interaction's definition in its context
+ */
 export async function runInteraction(id: string, subjectRef: TargetRef, targetRef?: TargetRef, options: Record<string, unknown> = {}): Promise<InteractionResult> {
   if (!interactionsEnabled()) return { done: false, reason: label("midi-qol.Interactions.Reason.off") };
   // A variant's offer (`<id>#<variant>`): the interaction, told which

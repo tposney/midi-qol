@@ -122,7 +122,11 @@ const hiddenCreatures: SearchablesContributor = {
     }))
 };
 
-/** The hiding enemies a Search's total finds and misses, within Search's reach (the CAT Search macro) */
+/**
+ * The hiding enemies a Search's total finds and misses, within Search's reach (the CAT Search macro)
+ * @param searcher the searching creature's token
+ * @param total the Search's roll total, compared with each hider's DC
+ */
 export function searchHidden(searcher: TokenDocument.Implementation, total: number): { found: TokenDocument.Implementation[], missed: TokenDocument.Implementation[] } {
   const inReach = hiddenCreatures.candidates(searcher).filter(c => !reachReason(SEARCH_ID, searcher, c.target!, c.kind!));
   const tokens = (list: SearchCandidate[]) => list.map(c => c.target as TokenDocument.Implementation);

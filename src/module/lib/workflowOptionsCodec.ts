@@ -16,7 +16,11 @@ type ModelClass = new (source: object) => foundry.abstract.DataModel.Any;
 
 const models = new Registry<ModelClass>();
 
-/** Declare the data a module keeps under `workflowOptions.<namespace>`: a DataModel class or a schema function. */
+/**
+ * Declare the data a module keeps under `workflowOptions.<namespace>`: a DataModel class or a schema function.
+ * @param namespace the key under `workflowOptions` the module's data is kept at
+ * @param schema a DataModel class, or a function returning the fields of one
+ */
 export function registerWorkflowOptionsSchema(namespace: string, schema: ModelClass | (() => FieldMap)) {
   if (!(schema.prototype instanceof foundry.abstract.DataModel)) {
     const defineSchema = schema as () => FieldMap;
@@ -50,9 +54,15 @@ function convert<T>(options: T, toWire: boolean): T {
   return (out ?? options) as T;
 }
 
-/** For sending or persisting: registered namespaces become their JSON-safe model source. */
+/**
+ * For sending or persisting: registered namespaces become their JSON-safe model source.
+ * @param options a use's workflowOptions; not changed, a copy is returned when a namespace is converted
+ */
 export const encodeWorkflowOptions = <T>(options: T): T => convert(options, true);
-/** For receiving: registered namespaces are rebuilt through their model. */
+/**
+ * For receiving: registered namespaces are rebuilt through their model.
+ * @param options the workflowOptions as received; not changed, a copy is returned when a namespace is converted
+ */
 export const decodeWorkflowOptions = <T>(options: T): T => convert(options, false);
 /** What a child workflow inherits: exactly what transmission would carry. */
 export const inheritableWorkflowOptions = <T>(options: T): T => decodeWorkflowOptions(encodeWorkflowOptions(options));

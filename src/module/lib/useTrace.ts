@@ -35,6 +35,10 @@ export interface UseTrace {
   midi: string;
 }
 
+/**
+ * A use's trace as plain data: what it was given, the steps it ran, and its outcome per target.
+ * @param workflow the use traced
+ */
 export function useTrace(workflow: Workflow): UseTrace {
   const damageOf = (uuid: string | null) => workflow.damageList.find(entry => entry.targetUuid === uuid);
   const targetOutcomes = outcomes(workflow);
@@ -65,7 +69,11 @@ export function useTrace(workflow: Workflow): UseTrace {
   };
 }
 
-/** The use's trace as a JSON file (the browser's download; `download: false` only returns it, as for a bug report) */
+/**
+ * The use's trace as a JSON file (the browser's download; `download: false` only returns it, as for a bug report)
+ * @param workflow the use to trace
+ * @param options `download`: false returns the file's name and JSON without downloading it
+ */
 export function saveUseTrace(workflow: Workflow, { download = true }: { download?: boolean } = {}): { filename: string, json: string } {
   const json = JSON.stringify(useTrace(workflow), null, 2);
   const filename = `midi-use-${(workflow.item?.name ?? "use").slugify()}-${Date.now()}.json`;

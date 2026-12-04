@@ -35,7 +35,10 @@ export function overviewProfiles(): OverviewProfile[] {
   return SETTINGS_PROFILES.map(p => ({ id: p.id, label: p.label, levels: { ...p.levels }, current: p.id === now }));
 }
 
-/** Sets features to levels ({ featureId: levelId }), saved at once (a GM); returns the features it changed */
+/**
+ * Sets features to levels ({ featureId: levelId }), saved at once (a GM); returns the features it changed
+ * @param levels the level to set per feature id; unknown features and levels are skipped
+ */
 export async function applyOverviewLevels(levels: Record<string, string>): Promise<string[]> {
   if (!game.user?.isGM) return [];
   const next: Record<string, unknown> = { ...configSettings, optionalRules: { ...configSettings.optionalRules } };

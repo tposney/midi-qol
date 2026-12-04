@@ -85,7 +85,10 @@ function naturalOf(roll: Roll | undefined): number | undefined {
   return roll?.dice[0]?.results.find(result => result.active)?.result;
 }
 
-/** Each target's outcome, by TokenDocument uuid */
+/**
+ * Each target's outcome, by TokenDocument uuid
+ * @param workflow the use whose targets are reported
+ */
 export function outcomes(workflow: Workflow): Map<string, TargetOutcome> {
   const result = new Map<string, TargetOutcome>();
   const attackRoll = workflow.attackRoll;

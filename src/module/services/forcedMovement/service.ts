@@ -186,6 +186,7 @@ async function run(request: ForcedMoveRequest): Promise<ForcedMoveResult> {
 
 const doc = (ref: TokenRef) => tokenFor(ref);
 
+/** Move a creature without using its movement (push, pull, slide), through the forced movement provider (midi's, or CAT's). */
 export const forcedMovement = {
   push(target: TokenRef, options: { from: TokenRef | Point, distance: number }) {
     const token = doc(target);

@@ -12,7 +12,11 @@ export interface DieControl { key: string, label: string, group?: string, faces?
 /** Dice Foundry has an icon for (its roll tooltip's): shown as that die with its result, a d100 as two d10s, others as their label */
 const ICON_FACES = new Set([4, 6, 8, 10, 12, 20]);
 
-/** The dice as checkboxes, `chosen` ticked; `max` is kept by wireDicePickers */
+/**
+ * The dice as checkboxes, `chosen` ticked; `max` is kept by wireDicePickers
+ * @param dice the dice to offer, one checkbox each
+ * @param options `max`: how many may be ticked (default 1); `chosen`: keys of the dice ticked at first
+ */
 export function diceControlHTML(dice: DieControl[], { max = 1, chosen = [] as string[] }: { max?: number, chosen?: string[] } = {}): string {
   const groups = [...new Set(dice.map(d => d.group ?? ""))];
   const icon = (faces: number, shown: string | number) => `<span class="midi-qol-die-face d${faces}">${shown}</span>`;
@@ -28,7 +32,11 @@ export function diceControlHTML(dice: DieControl[], { max = 1, chosen = [] as st
   return `<span class="midi-qol-dice-picker" data-max="${max}">${body}</span>`;
 }
 
-/** No more than a picker's max ticked: ticking one more unticks the earliest; `onChange` gets the ticked keys */
+/**
+ * No more than a picker's max ticked: ticking one more unticks the earliest; `onChange` gets the ticked keys
+ * @param root the element holding the pickers
+ * @param onChange called on each change with the picker's ticked keys and the picker
+ */
 export function wireDicePickers(root: HTMLElement, onChange?: (keys: string[], picker: HTMLElement) => void) {
   for (const picker of Array.from(root.querySelectorAll<HTMLElement>(".midi-qol-dice-picker"))) {
     picker.addEventListener("change", event => {

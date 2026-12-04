@@ -139,7 +139,10 @@ async function cellsOf(actor: Actor.Implementation): Promise<ActivityCell[]> {
   return cells;
 }
 
-/** The turn model for a creature, built now */
+/**
+ * The turn model for a creature, built now
+ * @param ref the creature: its actor, its token or a uuid
+ */
 export async function buildTurnModel(ref: TokenRef): Promise<TurnModel | undefined> {
   const token = tokenFor(ref);
   const actor = token?.actor ?? (ref instanceof Actor ? ref as Actor.Implementation : undefined);
@@ -209,7 +212,10 @@ function invalidate(actorUuid: string | undefined | null) {
 }
 const invalidateAll = () => { for (const uuid of [...cache.keys(), ...settled.keys()]) invalidate(uuid); };
 
-/** The creature's turn model: the cached one, else built */
+/**
+ * The creature's turn model: the cached one, else built
+ * @param ref the creature: its actor, its token or a uuid
+ */
 export function getTurnModel(ref: TokenRef): Promise<TurnModel | undefined> {
   const actor = tokenFor(ref)?.actor ?? (ref instanceof Actor ? ref as Actor.Implementation : undefined);
   const key = actor?.uuid;
@@ -222,7 +228,10 @@ export function getTurnModel(ref: TokenRef): Promise<TurnModel | undefined> {
   return built;
 }
 
-/** The last model built for the creature, without building one (it may be stale: listen to turnModelChanged) */
+/**
+ * The last model built for the creature, without building one (it may be stale: listen to turnModelChanged)
+ * @param ref the creature: its actor, its token or a uuid
+ */
 export function peekTurnModel(ref: TokenRef): TurnModel | undefined {
   const key = (tokenFor(ref)?.actor ?? (ref instanceof Actor ? ref as Actor.Implementation : undefined))?.uuid;
   return key ? settled.get(key) : undefined;
@@ -248,4 +257,5 @@ export function setupTurnModel() {
   Hooks.on("midi-qol.interactionTargetChanged", () => invalidateAll());
 }
 
+/** A creature's turn model, what a HUD shows for it (what it can do and what that costs): cached, built when needed, or built now. */
 export const turnModelApi = { get: getTurnModel, peek: peekTurnModel, build: buildTurnModel };

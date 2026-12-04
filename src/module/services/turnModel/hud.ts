@@ -223,11 +223,15 @@ export async function hudChanged() {
   await refresh();
 }
 
+/** The HUD registry by role (combat, party, turn order): register a HUD, and read or set the table's and each player's choice. */
 export const hudApi: {
   register: typeof registerHud, list: typeof listHuds, active: typeof activeHud, choice: typeof hudChoice, playerChoice: typeof playerChoice,
   tableChoice: typeof tableChoice, choose: typeof setHudChoice, chooseForTable: typeof setTableChoice, cycle: typeof cycleHud, token: typeof hudToken, refresh: typeof hudChanged,
   roles: typeof HUD_ROLES,
-  /** The switcher menu at an element (a HUD's own switcher button); set by apps/TurnHudConfig.ts */
+  /**
+   * The switcher menu at an element (a HUD's own switcher button); set by apps/TurnHudConfig.ts
+   * @param anchor the element the menu opens above; a second call closes an open menu
+   */
   switcher: (anchor: HTMLElement, role?: HudRole) => void,
   /** midi's Turn HUD window; set by apps/TurnHudConfig.ts */
   openSettings: () => void

@@ -41,7 +41,10 @@ export function speedFor(actor: Actor.Implementation | null | undefined, action:
   return read(action) || read("walk");
 }
 
-/** The token's movement this turn, while its combat is running (none outside combat: Foundry records no history) */
+/**
+ * The token's movement this turn, while its combat is running (none outside combat: Foundry records no history)
+ * @param ref the token, or an actor for its token
+ */
 export function movementState(ref: MovementRef): MovementState | undefined {
   const token = tokenFor(ref);
   const actor = token?.actor;
@@ -60,19 +63,28 @@ export function movementState(ref: MovementRef): MovementState | undefined {
 export const DASHING = "dashing";
 export const DISENGAGED = "disengaged";
 
-/** A Dash taken: counted on the turn window and the Dashing status set */
+/**
+ * A Dash taken: counted on the turn window and the Dashing status set
+ * @param actor the actor dashing
+ */
 export async function takeDash(actor: Actor.Implementation): Promise<void> {
   const counted = Number(budget(actor, "action").counters.dashes) || 0;
   await spend(actor, "action", { count: 0, counters: { dashes: counted + 1 } });
   if (!actor.statuses.has(DASHING)) await toggleStatus(actor, DASHING, { active: true });
 }
 
-/** A Disengage taken: the Disengaged status until the turn's end */
+/**
+ * A Disengage taken: the Disengaged status until the turn's end
+ * @param actor the actor disengaging
+ */
 export async function takeDisengage(actor: Actor.Implementation): Promise<void> {
   if (!actor.statuses.has(DISENGAGED)) await toggleStatus(actor, DISENGAGED, { active: true });
 }
 
-/** Disengaged: midi's status, or Gambit's Premades' flag (CPR's Disengage items set it) */
+/**
+ * Disengaged: midi's status, or Gambit's Premades' flag (CPR's Disengage items set it)
+ * @param actor the actor asked about; false without one
+ */
 export function isDisengaged(actor: Actor.Implementation | null | undefined): boolean {
   if (!actor) return false;
   return actor.statuses.has(DISENGAGED) || !!foundry.utils.getProperty(actor, "flags.gambits-premades.oaImmunity");
@@ -93,6 +105,8 @@ export function setupMovementActions() {
 /**
  * Forced movement, in dnd5e's form: a movement action that uses none of the creature's movement (costMultiplier 0:
  * dnd5e's fall, Foundry's displace, CAT's catForce, midi's forced) or a teleport. It costs nothing and never provokes.
+ * @param action the movement action's id (a key of CONFIG.Token.movement.actions)
+ * @param token the token moved, given to the action's cost function
  */
 export function isForcedAction(action: string | undefined | null, token?: TokenDocument.Implementation): boolean {
   if (!action) return false;
@@ -117,7 +131,12 @@ export interface PlannedMove {
 }
 export type MoveVerdict = { verdict: "free" } | { verdict: "ok" | "warn" | "refuse", total: number, allowed: number, remaining: number, units: string };
 
-/** A move checked against the budget: free (not counted), within it, or past it (warned or refused, as the setting says) */
+/**
+ * A move checked against the budget: free (not counted), within it, or past it (warned or refused, as the setting says)
+ * @param token the token moving
+ * @param move the planned move: its method, its passed and pending waypoints and their costs
+ * @param options `gm`: whether the mover is a GM (default: this user); `policy`: used in place of the Enforce movement setting
+ */
 export function checkMovement(token: TokenDocument.Implementation, move: PlannedMove, options: { gm?: boolean, policy?: string } = {}): MoveVerdict {
   const policy = options.policy ?? configSettings.enforceMovement ?? "displayOnly";
   const waypoints = [...(move.passed?.waypoints ?? []), ...(move.pending?.waypoints ?? [])];

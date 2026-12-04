@@ -153,7 +153,10 @@ export function effectFlag(effect: ActiveEffect.Implementation, key: string): un
   return undefined;
 }
 
-/** For MidiQOL.rules.for(item): the rule automating it and its source, or what automates it instead */
+/**
+ * For MidiQOL.rules.for(item): the rule automating it and its source, or what automates it instead
+ * @param item the item asked about
+ */
 export function describeRuleFor(item: ItemLike): { source: string, identifier: string } | { automatedBy: string } | undefined {
   const other = automatedBy(item);
   if (other) return { automatedBy: other };
@@ -196,7 +199,10 @@ export function ruleFromOverlay(item: ItemLike): Rule | undefined {
     ...(Array.isArray(config) && config.length ? { config: config as ConfigField[] } : {}) };
 }
 
-/** For the TroubleShooter: what automates each of the actor's items (a rule's source, or another automation) */
+/**
+ * For the TroubleShooter: what automates each of the actor's items (a rule's source, or another automation)
+ * @param actor the actor whose items are reported
+ */
 export function rulesReport(actor: Actor.Implementation): { item: string, identifier?: string, rule?: string, automatedBy?: string }[] {
   return actor.items.contents.map(item => {
     const identifier = systemOf(item).identifier;

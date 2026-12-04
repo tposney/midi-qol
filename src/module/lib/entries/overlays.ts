@@ -62,7 +62,11 @@ function syncRules(identifier: string) {
   else ruleOffs.delete(identifier);
 }
 
-/** An overlay item as a rule, and its data part kept for the items it overlays */
+/**
+ * An overlay item as a rule, and its data part kept for the items it overlays
+ * @param item the overlay item (its `flags.midi-qol.overlay` names the identifier); registering it again replaces its earlier registration
+ * @param source who provides it: "world", or a module's id
+ */
 export function registerOverlay(item: Item.Implementation, source: string): (() => void) | undefined {
   const rule = ruleFromOverlay(item);
   if (!rule) return undefined;
@@ -147,6 +151,7 @@ const overlayChecks = new Map<string, Promise<boolean>>();
 /**
  * Add (or replace, for a new version) the data part of the overlay matching the item, if it lacks anything. One check
  * at a time per item: settings changes and item updates each start one, and two at once would both change its marker.
+ * @param item an actor's item; one not on an actor is left alone
  */
 export function applyOverlayData(item: Item.Implementation): Promise<boolean> {
   const key = item.uuid ?? "";
@@ -341,6 +346,8 @@ export async function applyOverlayDataToWorld(): Promise<void> {
 /**
  * The overlays in a compendium, registered as rules of `source` (a module's id; midi's own pack at ready), and their
  * data parts brought to the world's items (the active GM, once registrations settle)
+ * @param packId the Item compendium's id
+ * @param source who provides the overlays: a module's id
  */
 export async function registerOverlayPack(packId: string, source: string): Promise<number> {
   const pack = game.packs?.get(packId);
@@ -356,7 +363,10 @@ export async function registerOverlayPack(packId: string, source: string): Promi
   return count;
 }
 
-/** A compendium's overlays no longer registered (the GM unmarked it) */
+/**
+ * A compendium's overlays no longer registered (the GM unmarked it)
+ * @param packId the compendium's id
+ */
 export function unregisterOverlayPack(packId: string): number {
   const prefix = `Compendium.${packId}.`;
   const offs = [...registeredByUuid.entries()].filter(([uuid]) => uuid.startsWith(prefix)).map(([, off]) => off);
@@ -631,6 +641,7 @@ function editAsOverlay(item: Item.Implementation): void {
 /**
  * Edit an item as an overlay: the world's overlay for its identifier (made empty when there is none, against the
  * item's compendium source), to open in the entry editor as the item it makes.
+ * @param item the item to overlay: a compendium's own, or one with a compendium source
  */
 export async function overlayToEdit(item: Item.Implementation): Promise<Item.Implementation | undefined> {
   // A compendium's own item is its own base (an overlay for it without holding a copy)
@@ -657,6 +668,7 @@ export async function overlayToEdit(item: Item.Implementation): Promise<Item.Imp
  * The difference between an item and its base (its compendium source) as a world overlay item: the item's entries if
  * changed; an effect or activity the base has, as a stub with its entries if they changed; one the base lacks, whole
  * (the data part). Saving again for the same identifier updates that overlay and its version. Registered at once.
+ * @param item the changed item; it needs a compendium source to compare with
  */
 export async function saveAsOverlay(item: Item.Implementation): Promise<Item.Implementation | undefined> {
   const sourceUuid = item._stats?.compendiumSource;

@@ -31,7 +31,11 @@ type RequestEvent =
 export type RequestHandler = (data: any, request: IncomingRequest) => unknown;
 const handlers = new Registry<RequestHandler>();
 
-/** What the asked client runs for a request of `type`: its return value answers the request. */
+/**
+ * What the asked client runs for a request of `type`: its return value answers the request.
+ * @param type the request type it answers (an AskSpec's `type`); registering again replaces the handler
+ * @param handler given the request's data and the incoming request (its countdown, claim)
+ */
 export function registerRequestHandler(type: string, handler: RequestHandler): void {
   handlers.set(type, handler);
 }
@@ -77,6 +81,8 @@ async function sendEvent(userId: string, event: RequestEvent): Promise<{ ok: boo
  * Ask `user` and hold the request. Settles with the user's answer, a GM's choice from the player list, the fallback
  * when the deadline passes, or the fallback when the user leaves (kept for the GM instead, with choices and the
  * *GM answers for players* setting on).
+ * @param user the user asked
+ * @param spec the request: its handler type and data, deadline, fallback, and what a GM can answer with
  */
 export function askUser<T>(user: User.Implementation, spec: AskSpec<T>): MidiRequest<T> {
     const request = held.add(new MidiRequest<T>({
@@ -122,7 +128,12 @@ export function askUser<T>(user: User.Implementation, spec: AskSpec<T>): MidiReq
   return request;
 }
 
-/** Settle a request this client holds (a GM's answer from a module's own UI). */
+/**
+ * Settle a request this client holds (a GM's answer from a module's own UI).
+ * @param id the held request's id
+ * @param value the answer it settles with
+ * @param how who or what answered, as reported with the settled request; "gm" when not given
+ */
 export function settleRequest(id: string, value: unknown, how: SettledHow = "gm"): boolean {
   return held.get(id)?.settle(value, how) ?? false;
 }
@@ -320,7 +331,11 @@ function onRequestEvent(data: { to: "holder" | "asked", id: string, event: strin
   return { ok: true };
 }
 
-/** Pause or resume a request this client holds (the requester's own pause), telling the asked client. */
+/**
+ * Pause or resume a request this client holds (the requester's own pause), telling the asked client.
+ * @param id the held request's id
+ * @param paused true pauses its deadline, false resumes it
+ */
 export function pauseRequest(id: string, paused: boolean): boolean {
   const request = held.get(id);
   if (!request) return false;
@@ -343,4 +358,5 @@ export function setupRequests() {
   });
 }
 
+/** Requests between clients: ask a user and hold the request (its deadline, first answer, clean-up); register handlers for a request type */
 export const requestsApi = { ask: askUser, registerHandler: registerRequestHandler, unregisterHandler: unregisterRequestHandler, settle: settleRequest, pause: pauseRequest, held: heldRequests, for: requestsFor, incoming: incomingRequests };

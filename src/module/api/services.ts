@@ -33,7 +33,13 @@ const serviceProblemLog = new Map<string, ServiceProblem>();
 /** The problems reported this session, once each with a count (the TroubleShooter lists them as problems) */
 export function serviceProblems(): ServiceProblem[] { return [...serviceProblemLog.values()]; }
 
-/** A provider or contributor failed or gave an answer midi could not use: it is skipped, and the problem recorded. */
+/**
+ * A provider or contributor failed or gave an answer midi could not use: it is skipped, and the problem recorded.
+ * @param serviceId the service's id
+ * @param providerId the provider, contributor or wrapper that failed
+ * @param message what went wrong; recorded once per message, with a count
+ * @param err the error caught, if there was one
+ */
 export function reportServiceProblem(serviceId: string, providerId: string, message: string, err?: unknown) {
   const key = `${serviceId}|${providerId}|${message}`;
   const known = serviceProblemLog.get(key);
@@ -117,6 +123,10 @@ export function unregister(serviceId: string, providerId: string) {
 /**
  * Wrap a single service's active provider: `wrap` gets it and returns the provider to use instead.
  * With `whenAbsent` the wrapper also runs when there is no provider (`next` is then undefined).
+ * @param serviceId the single service's id
+ * @param wrapperId the wrapper's id; registering it again replaces the wrapper
+ * @param wrapFn given the provider it wraps (`next`), returns the provider to use
+ * @param options `priority`: higher wraps outermost; `whenAbsent`: also called when there is no provider
  */
 export function wrap<K extends ServiceId>(serviceId: K, wrapperId: string, wrapFn: (next: MidiServices[K]) => MidiServices[K], options?: WrapperOptions): void;
 export function wrap<P>(serviceId: string, wrapperId: string, wrapFn: (next: P) => P, options?: WrapperOptions): void;
@@ -132,7 +142,10 @@ export function unwrap(serviceId: string, wrapperId: string) {
   service.wrappers.delete(wrapperId);
 }
 
-/** The id of a single service's active provider, before wrappers. */
+/**
+ * The id of a single service's active provider, before wrappers.
+ * @param serviceId the service's id
+ */
 export function activeProviderId(serviceId: string): string | undefined {
   const service = entry(serviceId);
   const selected = service.selector?.();
@@ -143,7 +156,10 @@ export function activeProviderId(serviceId: string): string | undefined {
   return service.providers.entries()[0]?.id;
 }
 
-/** A single service's active provider with its wrappers applied, or undefined when none is available. */
+/**
+ * A single service's active provider with its wrappers applied, or undefined when none is available.
+ * @param serviceId the service's id
+ */
 export function get<K extends ServiceId>(serviceId: K): MidiServices[K] | undefined;
 export function get<P>(serviceId: string): P | undefined;
 export function get<P>(serviceId: string): P | undefined {
@@ -165,7 +181,10 @@ export function get<P>(serviceId: string): P | undefined {
   return provider;
 }
 
-/** Every available provider of a contributors service, highest priority first. */
+/**
+ * Every available provider of a contributors service, highest priority first.
+ * @param serviceId the service's id
+ */
 export function all<K extends ServiceId>(serviceId: K): MidiServices[K][];
 export function all<P>(serviceId: string): P[];
 export function all<P>(serviceId: string): P[] {
@@ -173,7 +192,10 @@ export function all<P>(serviceId: string): P[] {
   return service.providers.entries().map(p => p.value);
 }
 
-/** Every available provider of a contributors service with its id, highest priority first (for attributing answers). */
+/**
+ * Every available provider of a contributors service with its id, highest priority first (for attributing answers).
+ * @param serviceId the service's id
+ */
 export function entries<K extends ServiceId>(serviceId: K): { id: string, provider: MidiServices[K] }[];
 export function entries<P>(serviceId: string): { id: string, provider: P }[];
 export function entries<P>(serviceId: string): { id: string, provider: P }[] {
@@ -181,7 +203,11 @@ export function entries<P>(serviceId: string): { id: string, provider: P }[] {
   return service.providers.entries().map(p => ({ id: p.id, provider: p.value }));
 }
 
-/** Whether `providerId` is the provider midi uses for a single service, e.g. for a module to stand down its own automation. */
+/**
+ * Whether `providerId` is the provider midi uses for a single service, e.g. for a module to stand down its own automation.
+ * @param serviceId the service's id
+ * @param providerId the provider asked about
+ */
 export function isProvider(serviceId: string, providerId: string): boolean {
   return services.has(serviceId) && activeProviderId(serviceId) === providerId;
 }
@@ -205,6 +231,8 @@ export function refreshServices() {
 /**
  * Another module declares its own service, under its own id prefix ("my-module.loot"), so its providers can be
  * replaced by other modules as midi's are. midi's ids (no prefix, or "midi-qol.") are refused.
+ * @param id the service's id, starting with the module's prefix
+ * @param options `kind`: "single" or "contributors"; `description`: what the service does (listed by `list()`); `selector`: for a single service, the provider id the configuration picks; `contract`: the version of what the service reads from its providers
  */
 export function defineModuleService<P>(id: string, options: { kind: ServiceKind, description: string, selector?: () => string | undefined, contract?: number }) {
   const prefix = id.includes(".") ? id.slice(0, id.indexOf(".")) : "";
@@ -212,4 +240,5 @@ export function defineModuleService<P>(id: string, options: { kind: ServiceKind,
   return defineService<P>(id, options);
 }
 
+/** midi's service registry: the behaviours other modules may replace, wrap, extend or use, and modules' own services */
 export const servicesApi = { define: defineModuleService, register, unregister, wrap, unwrap, get, all, entries, isProvider, providers, list, activeProviderId, reportProblem: reportServiceProblem, problems: serviceProblems };

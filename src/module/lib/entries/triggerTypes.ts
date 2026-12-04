@@ -11,7 +11,11 @@ import { entryHomeOf } from "./homes.js";
 
 const lists = new Map<string, Set<readonly string[]>>();
 
-/** Adds the events to the type's triggers; the returned function takes them off again */
+/**
+ * Adds the events to the type's triggers; the returned function takes them off again
+ * @param type what the rule is on: `actor.<actor type>`, `object.<kind>`, or the bare `actor` / `object`
+ * @param eventIds ids of the events to offer for it
+ */
 export function registerTriggers(type: string, eventIds: readonly string[]): () => void {
   const list = [...eventIds];
   if (!lists.has(type)) lists.set(type, new Set());
@@ -22,7 +26,10 @@ export function registerTriggers(type: string, eventIds: readonly string[]): () 
 /** A registered type applies to a rule's type: the same, its kind (actor for actor.npc), or one of a bare kind's types */
 const applies = (registered: string, type: string) => registered === type || type.startsWith(`${registered}.`) || registered.startsWith(`${type}.`);
 
-/** The events offered for a type */
+/**
+ * The events offered for a type
+ * @param type what the rule is on, as given to registerTriggers; its kind's and (for a bare kind) its types' lists count too
+ */
 export function triggersFor(type: string): Set<string> {
   const out = new Set<string>();
   for (const [registered, sets] of lists) if (applies(registered, type)) for (const list of sets) for (const id of list) out.add(id);

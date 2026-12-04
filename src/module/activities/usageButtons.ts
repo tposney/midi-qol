@@ -94,6 +94,10 @@ const buttonRules = new Map<string, Registry<CardButtonRule>>();
  * A hide rule for the card buttons with `action` (another module's own button, or one of midi's). Rules for an action
  * are asked before midi's own rule, higher priority first, then in registration order; the first answer that is not
  * undefined decides. Not asked once the card's buttons are all removed (a finished use).
+ * @param action the buttons' action name
+ * @param id the rule's id; a rule that throws is reported under it
+ * @param rule true hides the button, false shows it, undefined leaves it to the next rule
+ * @param options `priority`: higher is asked first; `available`: false leaves the rule out
  */
 export function registerCardButtonRule(action: string, id: string, rule: CardButtonRule, options: RegistryOptions = {}) {
   let rules = buttonRules.get(action);

@@ -65,7 +65,11 @@ export function installFixedDice(moduleId: string): void {
     }, "MIXED");
 }
 
-/** Run `fn` with every die fixed (nothing fixed when `value` is undefined) */
+/**
+ * Run `fn` with every die fixed (nothing fixed when `value` is undefined)
+ * @param value "min", "average", "max" or a position 0-1 for every die, or a script of faces per die size
+ * @param fn what to run; dice rolled until it settles are fixed
+ */
 export async function withFixedDice<T>(value: FixedDice | undefined, fn: () => Promise<T>): Promise<T> {
   if (value === undefined) return fn();
   active.push(value);

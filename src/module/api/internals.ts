@@ -59,7 +59,10 @@ export const internals = {
   get convertOvertime() { return convertOvertime; },
   get convertOnUse() { return convertOnUse; },
   get onUseConversion() { return onUseConversion; },
-  /** A document's on-use macro lines as read (lib/onUseTable.ts) */
+  /**
+   * A document's on-use macro lines as read (lib/onUseTable.ts)
+   * @param holder the actor or item whose lines are read
+   */
   get onUseTable() { return onUseTable; },
   get convertRegionRules() { return convertRegionRules; },
   get overtimeConversion() { return overtimeConversion; },

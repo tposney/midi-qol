@@ -13,7 +13,11 @@ import { activityTargetFilter } from "../../lib/targetFilter.js";
 
 type AffectsType = string | undefined;
 
-/** The tokens `activity` could be used on from `attacker`: none for an area or a space (placed, not clicked) */
+/**
+ * The tokens `activity` could be used on from `attacker`: none for an area or a space (placed, not clicked)
+ * @param activity the activity to be used
+ * @param attacker the token using it: range and disposition are checked against it
+ */
 export function validTargets(activity: Activity, attacker: Token.Implementation): Token.Implementation[] {
   const target = activity.target as { affects?: { type?: AffectsType }, template?: { type?: string } } | undefined;
   if (target?.template?.type) return [];

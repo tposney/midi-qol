@@ -78,7 +78,13 @@ function restored(snapshot: TagSnapshot): TagValue {
   return snapshot.value === null || Array.isArray(snapshot.value) ? undefined : snapshot.value;
 }
 
-/** A tag's value for a use (and target); undefined for an unknown tag or one that needs a target it wasn't given */
+/**
+ * A tag's value for a use (and target); undefined for an unknown tag or one that needs a target it wasn't given
+ * @param workflow the use
+ * @param name the tag's registered name (`target.size`)
+ * @param target the target's TokenDocument, for a tag about one
+ * @param data the condition data the tag is read from, passed to its function
+ */
 export function tagValue(workflow: Workflow, name: string, target?: TokenDocument.Implementation, data?: Record<string, unknown>): TagValue {
   const tag = registry.get(name)?.value;
   if (!tag || (tag.perTarget && !target)) return undefined;
@@ -95,6 +101,9 @@ export function tagValue(workflow: Workflow, name: string, target?: TokenDocumen
 /**
  * The tags as condition data: `tags.target.size`, `tags.use.properties.has("hvy")`; each worked out when read.
  * Names are `group.name`; a deeper name (`my-module.marked.by`) nests.
+ * @param workflow the use
+ * @param target the target's TokenDocument, for the tags about one
+ * @param data the condition data the tags are read from, passed to their functions
  */
 export function tagsView(workflow: Workflow, target?: TokenDocument.Implementation, data?: Record<string, unknown>): Record<string, unknown> {
   const view: Record<string, unknown> = {};

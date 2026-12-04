@@ -61,6 +61,8 @@ export interface FromOnUse {
  * ("macro, pass"). `home`: "item" (the default for a table): rules about uses of the item they are stored on;
  * "actor" (the default for a change's value): about the creature that has them, its uses and what is done to it.
  * `id`: the rules' ids (`<id>`, `<id>.1`...), to keep them apart from another effect's on the same creature.
+ * @param text the on-use macro text: a table, or an effect change's value
+ * @param options `home`: "item" or "actor", what the rules are about; `id`: the base of the rules' ids
  */
 export function rulesFromOnUse(text: string, options: { home?: "item" | "actor", id?: string } = {}): FromOnUse {
   const table = /^\s*\[/.test(text);

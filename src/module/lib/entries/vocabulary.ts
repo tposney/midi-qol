@@ -239,6 +239,9 @@ export function loadVocabulary(source: string, vocabulary: unknown, label = sour
 /**
  * A module's vocabulary in one call (MidiQOL.entries.registerVocabulary): the data a file can hold, and what needs
  * code. midi's own goes through here (midiVocabulary.ts).
+ * @param source who gives it (a module's id); registering again replaces what the source gave before
+ * @param vocabulary its facts, triggers, verbs, fields, templates, form hints, options and recipes, and its events' and actions' words
+ * @param label the vocabulary's name as shown; the source when not given, the vocabulary's own `label` over both
  */
 export function registerVocabulary(source: string, vocabulary: CodeVocabulary, label = source): LoadedVocabulary {
   const record = loadVocabulary(source, vocabulary, label);

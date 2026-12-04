@@ -67,7 +67,10 @@ export function seedHands(actor: Actor.Implementation): Hands {
   return { sets: [[main?.id ?? null, off?.id ?? null], [ranged?.id ?? null, null]], active: 0 };
 }
 
-/** The creature's hands: stored (items gone or no longer holdable dropped), else seeded */
+/**
+ * The creature's hands: stored (items gone or no longer holdable dropped), else seeded
+ * @param actor the creature
+ */
 export function handsOf(actor: Actor.Implementation): Hands {
   const stored = actor.getFlag(MODULE_ID, "hands");
   if (!stored || !Array.isArray(stored.sets)) return seedHands(actor);
@@ -79,7 +82,12 @@ export function handsOf(actor: Actor.Implementation): Hands {
   return { sets, active, ...(thrown.length ? { thrown } : {}) };
 }
 
-/** What a set holds: its items, and whether the off hand is taken by a two-handed main weapon */
+/**
+ * What a set holds: its items, and whether the off hand is taken by a two-handed main weapon
+ * @param actor the creature
+ * @param hands its hands (default: as stored)
+ * @param index the set (default: the active one)
+ */
 export function heldIn(actor: Actor.Implementation, hands: Hands = handsOf(actor), index = hands.active) {
   const [mainId, offId] = hands.sets[index] ?? [null, null];
   const away = new Set(hands.thrown ?? []);
@@ -90,7 +98,10 @@ export function heldIn(actor: Actor.Implementation, hands: Hands = handsOf(actor
   return { main, off, blocked: isTwoHanded(main), thrownMain, thrownOff };
 }
 
-/** The ammunition a held weapon uses (dnd5e's last for its attack, else the first that fits) and how much is left */
+/**
+ * The ammunition a held weapon uses (dnd5e's last for its attack, else the first that fits) and how much is left
+ * @param item the weapon; undefined unless it uses ammunition
+ */
 export function ammunitionOf(item: Item.Implementation | null | undefined): { name: string, quantity: number } | undefined {
   if (!item || !isWeapon(item) || !sys(item).properties?.has("amm")) return undefined;
   const options = ((item.system as { ammunitionOptions?: { item: Item.Implementation, value: string }[] }).ammunitionOptions ?? []);
@@ -112,6 +123,11 @@ const copyOf = (hands: Hands): Hands => ({ sets: hands.sets.map(set => [set[MAIN
  * An item put in a hand of a set: a two-handed weapon takes both hands, a shield goes to the off hand, the main hand is
  * filled first; moved, not copied, within the set. Undefined when it can't be held there (an off hand behind a
  * two-handed weapon, an item that isn't a weapon or shield).
+ * @param actor the creature whose item it is
+ * @param hands the hands as they are (not changed: a copy is returned)
+ * @param index the set
+ * @param hand the hand asked for: MAIN (0) or OFF (1)
+ * @param itemId the item's id
  */
 export function placeInHand(actor: Actor.Implementation, hands: Hands, index: number, hand: number, itemId: string): Hands | undefined {
   const item = actor.items.get(itemId);
@@ -133,7 +149,13 @@ export function placeInHand(actor: Actor.Implementation, hands: Hands, index: nu
   return next;
 }
 
-/** A hand emptied: an off-hand weapon moves to an emptied main hand (a shield stays) */
+/**
+ * A hand emptied: an off-hand weapon moves to an emptied main hand (a shield stays)
+ * @param actor the creature whose hands they are
+ * @param hands the hands as they are (not changed: a copy is returned)
+ * @param index the set
+ * @param hand the hand emptied: MAIN (0) or OFF (1)
+ */
 export function clearHand(actor: Actor.Implementation, hands: Hands, index: number, hand: number): Hands {
   const next = copyOf(hands);
   const set = next.sets[index];
@@ -163,6 +185,10 @@ export function removeSet(hands: Hands, index: number): Hands {
  * The mode an attack with this weapon is made in, as it is held: the off hand's weapon off-hand (thrown off-hand when
  * thrown), a versatile main-hand weapon two-handed with the off hand free, one-handed otherwise; undefined when it isn't
  * held (or the mode isn't one the attack offers). `current`: the mode the attack would otherwise use.
+ * @param actor the attacker
+ * @param item the weapon attacked with
+ * @param offered the modes the attack offers
+ * @param current the mode the attack would otherwise use; a thrown one stays thrown
  */
 export function handsAttackMode(actor: Actor.Implementation | null | undefined, item: Item.Implementation | null | undefined, offered: string[], current?: string): string | undefined {
   if (!actor || !item?.id || !isWeapon(item)) return undefined;
@@ -197,7 +223,11 @@ function switchCost(actor: Actor.Implementation, index: number): { action?: numb
   return { object: 1 };
 }
 
-/** Switch to a set: the interaction (its cost in combat); with midi's interactions off, at once and free */
+/**
+ * Switch to a set: the interaction (its cost in combat); with midi's interactions off, at once and free
+ * @param token the creature's token
+ * @param index the set switched to
+ */
 export async function switchHands(token: TokenDocument.Implementation, index: number): Promise<{ done: boolean, reason?: string }> {
   if (configSettings.interactions !== false) return runInteraction(HANDS_INTERACTION, token, undefined, { index });
   const actor = token.actor as Actor.Implementation | null;
@@ -213,7 +243,11 @@ async function activate(actor: Actor.Implementation, hands: Hands, index: number
   await equipActive(actor, hands);
 }
 
-/** The next (1) or previous (-1) set */
+/**
+ * The next (1) or previous (-1) set
+ * @param token the creature's token
+ * @param direction 1 for the next set, -1 for the previous
+ */
 export function cycleHands(token: TokenDocument.Implementation, direction: 1 | -1) {
   const actor = token.actor as Actor.Implementation | null;
   if (!actor) return undefined;
@@ -269,7 +303,11 @@ export function registerHands() {
 
 const PICK_UP_INTERACTION = "midi-qol.handsPickUp";
 
-/** A thrown weapon picked up: back in its hand (in combat, the object interaction) */
+/**
+ * A thrown weapon picked up: back in its hand (in combat, the object interaction)
+ * @param token the creature's token
+ * @param itemId the thrown weapon's id
+ */
 export function pickUpThrown(token: TokenDocument.Implementation, itemId: string) {
   if (configSettings.interactions === false) {
     const actor = token.actor as Actor.Implementation | null;
@@ -336,4 +374,5 @@ export function registerHandsKeys() {
   game.keybindings?.register(MODULE_ID, "HandsPrevious", { name: "midi-qol.Hands.PreviousKey", hint: "midi-qol.Hands.KeyHint", editable: [], onDown: cycle(-1) });
 }
 
+/** A creature's weapon sets (main hand and off hand): read, switch, cycle, place and clear them, and thrown weapons picked up. */
 export const handsApi = { get: handsOf, held: heldIn, ammunition: ammunitionOf, pickUp: pickUpThrown, attackMode: handsAttackMode, switch: switchHands, cycle: cycleHands, place: placeInHand, clear: clearHand, save: saveHands };

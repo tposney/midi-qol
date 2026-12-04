@@ -44,13 +44,19 @@ export function hidingConditionId(): string | undefined {
   return typeof id === "string" ? id : undefined;
 }
 
-/** The creature's hide: its Hiding condition */
+/**
+ * The creature's hide: its Hiding condition
+ * @param actor the creature
+ */
 export function hidingCondition(actor: Actor.Implementation | null | undefined) {
   const id = hidingConditionId();
   return id ? actor?.effects.get(id) : undefined;
 }
 
-/** The hide's DC, if the creature has a Hiding condition */
+/**
+ * The hide's DC, if the creature has a Hiding condition
+ * @param actor the creature
+ */
 export function hiddenDC(actor: Actor.Implementation | null | undefined): number | undefined {
   const condition = hidingCondition(actor);
   return condition ? condition.flags?.[MODULE_ID]?.hidden?.dc ?? DEFAULT_DC : undefined;
@@ -61,7 +67,11 @@ export function passivePerception(actor: Actor.Implementation | null | undefined
   return actor?.system.skills?.prc?.passive ?? 0;
 }
 
-/** Whether a hiding target is hidden from `viewer`: the perception service's answer */
+/**
+ * Whether a hiding target is hidden from `viewer`: the perception service's answer
+ * @param target the hiding creature's token
+ * @param viewer the token looking for it
+ */
 export function hiddenFrom(target: TokenDocument.Implementation, viewer: TokenDocument.Implementation): boolean {
   return isHiddenFrom(target, viewer);
 }
@@ -83,13 +93,21 @@ async function deleteEffectsOf(actor: Actor.Implementation, ids: string[]) {
   else await unTimedExecuteAsGM("removeEffects", { actorUuid: actor.uuid, effects: ids, options: {} });
 }
 
-/** Ends a hide (its condition; a timer effect goes with it as its dependent) */
+/**
+ * Ends a hide (its condition; a timer effect goes with it as its dependent)
+ * @param actor the hiding creature; nothing is done for one not hiding
+ */
 export async function endHide(actor: Actor.Implementation | null | undefined): Promise<void> {
   const condition = hidingCondition(actor);
   if (actor && condition?.id) await deleteEffectsOf(actor, [condition.id]);
 }
 
-/** The creature hides with this DC to find it: an earlier hide ends first */
+/**
+ * The creature hides with this DC to find it: an earlier hide ends first
+ * @param actor the creature that hides
+ * @param dc the DC to find it, stored on the condition
+ * @param options `card`: the card the hide was reported on, stored on the condition; `timer`: an effect that ends the hide, instead of its next attack roll
+ */
 export async function markHidden(actor: Actor.Implementation, dc: number, options: { card?: string, timer?: ActiveEffect.Implementation } = {}): Promise<void> {
   const uuid = conditionUuid(actor);
   const old = [hidingCondition(actor), ...actor.effects.filter(e => e !== options.timer && dependsOn(e as ActiveEffect.Implementation, uuid))]

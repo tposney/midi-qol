@@ -709,7 +709,10 @@ export class TroubleShooter extends HandlebarsApplicationMixin(ApplicationV2) {
     }
   }
 
-  /** CAT prompts for its own optional bonuses unless it offers them through midi's rollBonuses service: two prompts on one roll */
+  /**
+   * CAT prompts for its own optional bonuses unless it offers them through midi's rollBonuses service: two prompts on one roll
+   * @param data the TroubleShooter data whose `problems` the problem is added to
+   */
   public static checkRollBonusPrompts(data: TroubleShooterData) {
     if (!game.modules.get("cat")?.active) return;
     const catContributes = entries("rollBonuses").some(({ id }) => id.startsWith("cat."));
@@ -931,6 +934,7 @@ export class TroubleShooter extends HandlebarsApplicationMixin(ApplicationV2) {
   /**
    * Chat messages of midi's types that fail their data model (a stored shape no longer valid): Foundry only logs them
    * while the world loads and leaves them out of the chat log, and Clear Chat Log can't remove them.
+   * @param data the TroubleShooter data whose `problems` the problem is added to
    */
   public static checkInvalidMidiMessages(data: TroubleShooterData) {
     const invalid = invalidMidiMessages();

@@ -24,7 +24,12 @@ const registered = new Registry<CardActionHandler, CardActionMeta>();
 // What installCardActions was given and dnd5e's own actions per type, so a later registration is installed too
 let installed: { activityTypes: Record<string, { documentClass?: unknown }>, base: Map<string, Record<string, InstalledHandler>> } | undefined;
 
-/** A handler for a card button's action; `types` limits it to those activity types. Register at init or later. */
+/**
+ * A handler for a card button's action; `types` limits it to those activity types. Register at init or later.
+ * @param action the button's action name
+ * @param handler called as dnd5e's card action handlers, with `next` to hand the click on
+ * @param options `types`: the activity types it is for (default: all); `whenAbsent`: only fills an action nothing else handles; `priority`: higher is asked first
+ */
 export function registerCardAction(action: string, handler: CardActionHandler, options: { types?: string[], whenAbsent?: boolean, priority?: number } = {}) {
   const id = `${action}|${(options.types ?? []).join()}|${options.whenAbsent ? "absent" : ""}`;
   registered.set(id, handler, { priority: options.priority }, { action, types: options.types, whenAbsent: options.whenAbsent });

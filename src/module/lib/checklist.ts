@@ -34,7 +34,11 @@ export function registerChecklistContributor(id: string, contributor: ChecklistC
   return () => { contributors.delete(id); };
 }
 
-/** The checklist for a creature at a phase (both when none is given) */
+/**
+ * The checklist for a creature at a phase (both when none is given)
+ * @param actor the creature
+ * @param phase `start` or `end` of its turn
+ */
 export function checklistFor(actor: Actor.Implementation, phase?: ChecklistPhase): ChecklistItem[] {
   const phases: ChecklistPhase[] = phase ? [phase] : ["start", "end"];
   const items: ChecklistItem[] = [];

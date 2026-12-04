@@ -127,7 +127,10 @@ async function updateRun(item: Item.Implementation, change: (run: MultiattackRun
   return next;
 }
 
-/** Opens the creature's Multiattack for this turn; returns the run */
+/**
+ * Opens the creature's Multiattack for this turn; returns the run
+ * @param actor the creature; no run without a Multiattack item
+ */
 export async function openMultiattack(actor: Actor.Implementation): Promise<MultiattackRun | undefined> {
   const item = multiattackItem(actor);
   if (!item) return undefined;

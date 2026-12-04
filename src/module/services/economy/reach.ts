@@ -2,7 +2,10 @@ import type { Activity } from "../../../globals.js";
 
 /* A creature's reach: the one measure for opportunity attacks, reach events and entries' `within: "reach"` */
 
-/** The longest reach of the creature's melee attacks (equipped weapons, natural weapons, a feature's attack); 5 ft at least */
+/**
+ * The longest reach of the creature's melee attacks (equipped weapons, natural weapons, a feature's attack); 5 ft at least
+ * @param actor the creature; 5 without one
+ */
 export function meleeReach(actor: Actor.Implementation | null | undefined): number {
   let reach = 5;
   for (const item of actor?.items ?? []) {

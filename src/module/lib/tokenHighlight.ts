@@ -10,6 +10,11 @@ export interface TokenHighlightOptions {
   color?: number;
 }
 
+/**
+ * Draws pulsing rings around tokens, seen only by this client, until `remove()` or the canvas is torn down.
+ * @param tokens the tokens to ring
+ * @param options `color`: the ring colour, default the user's
+ */
 export function highlightTokens(tokens: Iterable<Token.Implementation>, { color }: TokenHighlightOptions = {}): TokenHighlight {
   const ringed = new Set(tokens);
   const ringColor = color ?? Number(game.user?.color ?? 0xff9829);

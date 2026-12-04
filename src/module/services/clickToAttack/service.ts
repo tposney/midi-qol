@@ -65,7 +65,10 @@ export function clicksTarget(activity: Activity | null | undefined): activity is
 }
 const activitiesOf = (item: Item.Implementation) => ((item.system as { activities?: { contents?: Activity[] } }).activities?.contents ?? []) as Activity[];
 
-/** The actor's default attack: its last, else its first equipped weapon's */
+/**
+ * The actor's default attack: its last, else its first equipped weapon's
+ * @param actor the attacker; without one there is no default
+ */
 export function defaultAttack(actor: Actor.Implementation | null | undefined): Activity | undefined {
   if (!actor) return undefined;
   const last = actor.uuid ? lastAttack.get(actor.uuid) : undefined;
@@ -80,7 +83,11 @@ export function defaultAttack(actor: Actor.Implementation | null | undefined): A
   return undefined;
 }
 
-/** Waits for a click on a token to attack it with this activity (`attackMode`: dnd5e's, e.g. offhand) */
+/**
+ * Waits for a click on a token to attack it with this activity (`attackMode`: dnd5e's, e.g. offhand)
+ * @param activity the activity the click uses
+ * @param options `attackMode`: dnd5e's attack mode for the attack
+ */
 export function primeAttack(activity: Activity, { attackMode }: { attackMode?: string } = {}) {
   const actorUuid = activity.actor?.uuid;
   if (!actorUuid || !clicksTarget(activity)) return false;
@@ -103,7 +110,12 @@ export function cancelPrimed() {
   document.body.classList.remove("midi-qol-attack-primed");
 }
 
-/** The attack against the target: midi's use, with the target as its only one */
+/**
+ * The attack against the target: midi's use, with the target as its only one
+ * @param activity the activity used
+ * @param target the token attacked
+ * @param options `attackMode`: dnd5e's attack mode for the attack
+ */
 export async function attackTarget(activity: Activity, target: TokenDocument.Implementation, { attackMode }: { attackMode?: string } = {}) {
   return completeActivityUse(activity, { midiOptions: { targetUuids: [target.uuid],
     workflowOptions: { targetConfirmation: "none", ...(attackMode ? { attackMode } : {}) } } } as never);
@@ -149,4 +161,5 @@ export function setupClickToAttack() {
   });
 }
 
+/** Click to attack: prime a use for the next clicked token, cancel it, check the setting, and attack a token with a creature's default attack. */
 export const clickToAttackApi = { prime: primeAttack, cancel: cancelPrimed, enabled: clickToAttackEnabled, allowed: clickToAttackAllowed, defaultAttack, attack: attackTarget };

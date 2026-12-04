@@ -46,11 +46,15 @@ function baseCost(activity: Activity, workflow: Workflow | undefined): UseCost {
   return {
     reaction: workflow.itemUsesReaction || options.castUsesReaction ? 1 : 0,
     bonus: workflow.itemUsesBonusAction || options.castUsesBonusAction ? 1 : 0,
-    action: workflow.inCombat && workflow.isTurn && !workflow.AoO && activity.activation?.type === "action" ? 1 : 0
+    action: workflow.inCombat && workflow.isTurn && !workflow.AoO && !workflow.itemUsesReaction && activity.activation?.type === "action" ? 1 : 0
   };
 }
 
-/** What `activity` costs `actor` (MidiQOL.economy.cost) */
+/**
+ * What `activity` costs `actor` (MidiQOL.economy.cost)
+ * @param activity the activity used
+ * @param workflow the use's workflow, when there is one: its actor is the one charged
+ */
 export function cost(activity: Activity, workflow?: Workflow): UseCost {
   const actor = workflow?.actor ?? activity.actor;
   let current = baseCost(activity, workflow);
@@ -121,7 +125,10 @@ export async function grantAttacks(actor: Actor.Implementation, grant: AttackGra
   await spend(actor, grant.kind, { count: 0, counters: { [key]: now + Math.floor(grant.count) } });
 }
 
-/** The granted attacks open on the actor's windows */
+/**
+ * The granted attacks open on the actor's windows
+ * @param actor the actor whose windows are read
+ */
 export function grantedAttacks(actor: Actor.Implementation): (AttackGrant & { key: string })[] {
   const out: (AttackGrant & { key: string })[] = [];
   for (const { id: kind } of budgetKinds()) {

@@ -220,4 +220,5 @@ export async function refundUseOptions(workflow: Workflow | undefined): Promise<
   }
 }
 
+/** Register a provider of use options: choices offered as a use starts that change only that use and pay their own cost. */
 export const useOptionsApi = { register: registerUseOptions };

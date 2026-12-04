@@ -161,6 +161,9 @@ const documentOf = (token: TokenOrDocument | undefined) => token instanceof Toke
 /**
  * The cover a target has: its cover statuses and the geometry (coverBetween), whichever is greater. Usable without
  * a workflow. Takes token documents (canvas tokens are accepted); a target that is not drawn has only its status cover.
+ * @param attacker the attacker, or the caster when measuring from `origin`
+ * @param target the token whose cover is wanted
+ * @param options `activity`: the activity used; `origin`: a point to measure from instead of the attacker (a template's origin)
  */
 export function coverFor(attacker: TokenOrDocument | undefined, target: TokenOrDocument, options: { activity?: Activity, origin?: CoverPosition } = {}): CoverAnswer & { from: "status" | "geometry" | "none" } {
   const targetActor = target.actor;

@@ -151,7 +151,10 @@ function showSection(app: ConfigPanel, place: string) {
   window.setTimeout(() => section?.classList.remove("midi-qol-section-shown"), 2000);
 }
 
-/** The Table settings opened (a GM's), at a section ("<tab>:<section id>") when one is named */
+/**
+ * The Table settings opened (a GM's), at a section ("<tab>:<section id>") when one is named
+ * @param section the section shown, as "<tab>:<section id>"
+ */
 export async function openSettingsPanel(section?: string): Promise<void> {
   const panel = new ConfigPanel();
   await panel.render({ force: true });

@@ -33,7 +33,11 @@ const OPPORTUNITY = "reactionopportunity";
 interface Position { x: number, y: number, elevation?: number, width?: number, height?: number, level?: string }
 interface PathWaypoint extends Position { action?: string, intermediate?: boolean, explicit?: boolean, [key: string]: unknown }
 
-/** Distance between two token footprints, nearest space to nearest space (diagonals by the scene's rule); gridless, edge to edge */
+/**
+ * Distance between two token footprints, nearest space to nearest space (diagonals by the scene's rule); gridless, edge to edge
+ * @param a one footprint: its position, elevation and size in grid spaces
+ * @param b the other footprint
+ */
 export function footprintDistance(a: Position, b: Position): number {
   const grid = canvas!.grid!;
   const size = grid.size;
@@ -66,7 +70,12 @@ function attackedThisTurn(mover: Actor.Implementation, reactor: TokenDocument.Im
 
 export interface OpportunityData { movementAction: string, forced?: boolean }
 
-/** Whether the mover's leaving the reactor's reach provokes it (the "doesn't provoke" rules above) */
+/**
+ * Whether the mover's leaving the reactor's reach provokes it (the "doesn't provoke" rules above)
+ * @param mover the token moving
+ * @param reactor the token whose reach it leaves
+ * @param data `movementAction`: the move's movement action; `forced`: forced movement, which never provokes
+ */
 export async function provokes(mover: TokenDocument.Implementation, reactor: TokenDocument.Implementation, data: OpportunityData): Promise<boolean> {
   const actor = mover.actor, reactorActor = reactor.actor;
   if (!actor || !reactorActor || data.forced) return false;
@@ -93,7 +102,10 @@ function hookRule(context: OpportunityPoint) {
   if (Hooks.call("midi-qol.preOpportunityAttack", context.mover, context.reactor, { movementAction: context.movementAction }) === false) context.cancel();
 }
 
-/** The hostiles that could take an opportunity attack at the mover now: in its combat, a reaction left, seeing it, a melee attack */
+/**
+ * The hostiles that could take an opportunity attack at the mover now: in its combat, a reaction left, seeing it, a melee attack
+ * @param mover the token moving
+ */
 export function possibleReactors(mover: TokenDocument.Implementation): { token: TokenDocument.Implementation, reach: number }[] {
   const combat = combatOfToken(mover);
   if (!combat?.started || !mover.actor) return [];
@@ -207,7 +219,7 @@ async function splitMove(mover: TokenDocument.Implementation, path: PathWaypoint
     else await raiseReachEvent(LEAVES_REACH, w.token, mover, { movementAction: action, reach: w.reach });
   }
   for (const w of provoked) {
-    try { await doReactions(w.token, mover.uuid, null, OPPORTUNITY, { opportunity: true }); }
+    try { await doReactions(w.token, mover.uuid, null, OPPORTUNITY, { opportunity: true, cause: LEAVES_REACH }); }
     catch (err) { console.error("midi-qol | opportunity attack", err); }
   }
   for (const w of crossing.entering) {
@@ -247,7 +259,13 @@ function onPreMove(mover: TokenDocument.Implementation, move: PlannedMove, optio
   return false;
 }
 
-/** midi's opportunity attack offer: the reactor's melee attacks that reach the mover */
+/** An attack an opportunity attack can be: a melee attack made as an Attack action at one creature (not a bonus action's, not an area's) */
+export function isOpportunityAttack(activity: Activity): boolean {
+  const target = (activity as { target?: { template?: { type?: string } } }).target;
+  return activity.activation?.type === "action" && !target?.template?.type;
+}
+
+/** midi's opportunity attack offer: the reactor's melee attacks that reach the mover (rules change it at reactionOffers) */
 export const opportunityAttacks: ResponseContributor = {
   for({ actor, triggerType, usedReaction, options }) {
     if (triggerType !== OPPORTUNITY || !options?.opportunity || usedReaction) return [];
@@ -255,7 +273,7 @@ export const opportunityAttacks: ResponseContributor = {
     for (const item of actor.items) {
       const system = item.system as { equipped?: boolean, type?: { value?: string } };
       if ((item.type as string) === "weapon" && system.equipped === false && system.type?.value !== "natural") continue;
-      for (const activity of meleeAttacks(item)) if (activity.uuid) candidates.push({ activityUuid: activity.uuid });
+      for (const activity of meleeAttacks(item)) if (activity.uuid && isOpportunityAttack(activity)) candidates.push({ activityUuid: activity.uuid });
     }
     return candidates;
   }

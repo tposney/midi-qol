@@ -97,7 +97,10 @@ export function visualCount(count: number | string, effect: ActiveEffect.Impleme
   }
 }
 
-/** What `token` should show: its actor's applied effects' visuals */
+/**
+ * What `token` should show: its actor's applied effects' visuals
+ * @param token the token whose actor's effects are read
+ */
 export function tokenVisuals(token: TokenDocument.Implementation): TokenVisual[] {
   const byKind = new Map<string, TokenVisual>();
   for (const effect of token.actor?.appliedEffects ?? []) {
@@ -134,7 +137,11 @@ async function show(providerId: string, provider: TokenVisualsProvider, token: T
   catch (err) { reportServiceProblem("tokenVisuals", providerId, `show() failed for ${token.name}`, err); }
 }
 
-/** Bring `token` up to date; `force`: even when nothing seems to have changed (it was redrawn) */
+/**
+ * Bring `token` up to date; `force`: even when nothing seems to have changed (it was redrawn)
+ * @param token the token whose visuals are shown
+ * @param force show them even when they are what was last shown
+ */
 export function refreshTokenVisuals(token: TokenDocument.Implementation, force = false): Promise<unknown> {
   const uuid = token.uuid;
   if (!uuid) return Promise.resolve();

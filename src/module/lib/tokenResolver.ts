@@ -31,7 +31,10 @@ export interface TokenForOptions {
 const standIns = new WeakMap<Actor.Implementation, TokenDocument.Implementation>();
 const standInDocs = new WeakSet<TokenDocument.Implementation>();
 
-/** Whether the document is midi's in-memory stand-in for an actor with no usable token */
+/**
+ * Whether the document is midi's in-memory stand-in for an actor with no usable token
+ * @param token the TokenDocument to test
+ */
 export function isEphemeralToken(token: TokenDocument.Implementation | null | undefined): boolean {
   return !!token && standInDocs.has(token);
 }
@@ -76,7 +79,11 @@ function pickOne(tokens: TokenDocument.Implementation[], near: TokenForOptions["
   return tokens[0];
 }
 
-/** The TokenDocument for an actor, token, uuid, item or effect (see above) */
+/**
+ * The TokenDocument for an actor, token, uuid, item or effect (see above)
+ * @param ref an actor, token document, canvas Token, item, effect, or a uuid or world actor id
+ * @param options `scene`: only that scene's tokens; `near`: prefer the token nearest this token or point; `create`: midi's stand-in when none is drawn on the viewed scene
+ */
 export function tokenFor(ref: TokenRef, options: TokenForOptions = {}): TokenDocument.Implementation | undefined {
   const found = documentOf(ref);
   if (!found) return undefined;

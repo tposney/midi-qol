@@ -7,6 +7,7 @@ export type TokenSetMember = Token.Implementation | TokenDocument.Implementation
 
 /** Document mode (world setting tokenDocumentSets): a token set iterates its TokenDocuments; off, its canvas tokens */
 let documentMode = false;
+/** Whether token sets iterate TokenDocuments (the world setting tokenDocumentSets, read at init) rather than canvas tokens */
 export function tokenSetDocumentMode(): boolean {
   return documentMode;
 }
@@ -85,6 +86,7 @@ export function rememberSyntheticToken(token: Token.Implementation) {
 /**
  * A member's Token now: its canvas token, else midi's own for a token never created; none on another scene or level, or deleted.
  * A document with no id is midi's own: Foundry's lazy `object` would create another Token for it.
+ * @param document the member's TokenDocument; none gives none
  */
 export function tokenOf(document: TokenDocument.Implementation | null | undefined): Token.Implementation | undefined {
   if (!document) return undefined;
@@ -147,7 +149,10 @@ export class TokenDocumentSet extends Set<TokenSetMember> {
     return this.documents.flatMap(document => document.id && document.uuid ? [document.uuid] : []);
   }
 
-  /** A member's Token now, if any (tokens) */
+  /**
+   * A member's Token now, if any (tokens)
+   * @param member a Token, TokenDocument or uuid; one not in the set gives undefined
+   */
   placeableOf(member: TokenMember): Token.Implementation | undefined {
     const document = toDocument(member);
     return document && super.has(document) ? tokenOf(document) : undefined;

@@ -65,7 +65,10 @@ function whyRoll(roll: Roll, { d20 = true, attribution }: { d20?: boolean, attri
   };
 }
 
-/** Why a use's attack, saves and damage came out as they did */
+/**
+ * Why a use's attack, saves and damage came out as they did
+ * @param workflow the use whose rolls are explained
+ */
 export function why(workflow: Workflow): UseWhy {
   const result: UseWhy = { saves: [], damage: [] };
   const attack = workflow.attackRoll;

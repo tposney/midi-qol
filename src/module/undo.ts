@@ -193,18 +193,23 @@ export async function saveTargetsUndoData(workflow: Workflow) {
   return unTimedExecuteAsGM("queueUndoData", workflow.undoData)
 }
 
-/** A message for the most recent undo entry to remove (API). Messages linked to the use's card need not be added. */
+/**
+ * A message for the most recent undo entry to remove (API). Messages linked to the use's card need not be added.
+ * @param message the chat message, or a promise of it
+ */
 export async function addUndoChatMessage(message: ChatMessage.Implementation) {
   if (message instanceof Promise) message = await message;
   if (configSettings.undoWorkflow && message?.uuid) unTimedExecuteAsGM("addUndoChatCards", { chatCardUuids: [message.uuid] });
 }
 
+/** Log this client's undo queue and the byte sizes of it and the started-uses queue (the queue is kept on the GM's client). */
 export function showUndoQueue() {
   console.log(undoDataQueue);
   log("Undo queue size is ", new TextEncoder().encode(JSON.stringify(undoDataQueue)).length);
   log("Started queue size is ", new TextEncoder().encode(JSON.stringify(startedUndoDataQueue)).length);
 }
 
+/** This client's undo queue, most recent use first; filled only on the GM's client. */
 export function getUndoQueue() {
   return undoDataQueue;
 }
@@ -248,9 +253,14 @@ export function addQueueEntry(queue: UndoData[], data: UndoData) {
   }
 }
 
+/** Undo the most recent use on the GM's client, with any reactions recorded after it; resolves to false when the queue is empty. */
 export async function undoMostRecentWorkflow() {
   return unTimedExecuteAsGM("undoMostRecentWorkflow")
 }
+/**
+ * Drop the most recent use's undo entry without undoing it (reaction entries after it are dropped too); resolves to the
+ * entry, or false when the queue is empty.
+ */
 export async function removeMostRecentWorkflow() {
   return unTimedExecuteAsGM("removeMostRecentWorkflow")
 }

@@ -67,7 +67,11 @@ export function extensionProblem(extension: unknown): string | undefined {
   return undefined;
 }
 
-/** Add fields to an action (MidiQOL.entries.extendAction); what it returns takes them away again */
+/**
+ * Add fields to an action (MidiQOL.entries.extendAction); what it returns takes them away again
+ * @param extension the action it adds to, its id, fields and sentence; an invalid one throws
+ * @param source who adds it, for layering and removal by source; the extension's id when not given
+ */
 export function extendAction(extension: ActionExtension, source = extension.id): () => void {
   const problem = extensionProblem(extension);
   if (problem) throw new Error(`midi-qol | extendAction: ${problem}`);

@@ -175,7 +175,11 @@ export function planKey(actor: Actor.Implementation): string {
   return creatureKeys(actor).find(k => k.startsWith("Compendium.")) ?? `actor:${actor.uuid}`;
 }
 
-/** The GM saves a plan for this creature (every copy with the same source shares it); null removes it */
+/**
+ * The GM saves a plan for this creature (every copy with the same source shares it); null removes it
+ * @param actor the creature
+ * @param plan the plan saved; null removes the saved one
+ */
 export async function setGmPlan(actor: Actor.Implementation, plan: MultiattackPlan | null) {
   if (!game.user?.isGM) throw new Error("midi-qol | only a GM can set a Multiattack plan");
   const plans = { ...gmPlans() };
@@ -255,6 +259,7 @@ export function setupMultiattackPlans() {
   game.settings?.register("midi-qol", SETTING, { scope: "world", config: false, type: Object, default: {} });
 }
 
+/** A creature's Multiattack plan (the GM's, a provider's, parsed from its text or guessed) and its runs: look up, set, start and show them. */
 export const multiattackApi = {
   plan: multiattackPlan,
   providers: () => entries(SERVICE).map(e => e.id),

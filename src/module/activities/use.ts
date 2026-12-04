@@ -32,6 +32,15 @@ export function retakeUserTargets(workflow: Workflow, usage?: ActivityUseConfigu
   workflow.preSelectedTargets = new TokenDocumentSet(uuids);
 }
 
+/**
+ * Uses the activity as the actor `usage.midiOptions.rollAs` names, through a copy of its item on that actor. With none,
+ * the same actor, or an activity only its own actor may trigger, it is an ordinary use.
+ * @param used the activity
+ * @param actor not read: the actor is `usage.midiOptions.rollAs`
+ * @param usage dnd5e's usage configuration, with `midiOptions.rollAs`
+ * @param dialog dnd5e's dialog configuration
+ * @param message dnd5e's message configuration
+ */
 export async function useAs(used: MidiActivity, actor: Actor.Implementation | null | undefined, usage: ActivityUseConfiguration = {}, dialog: RollDialogConfig = {}, message: RollMessageConfig = {}) {
   actor = getActor(usage.midiOptions?.rollAs);
   if (usage.midiOptions?.rollAs) delete usage.midiOptions.rollAs;
