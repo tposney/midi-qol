@@ -1,6 +1,6 @@
 # Roll requests: one standard request, adapters per roller (design, 2026-12-05)
 
-Status: approved. Stage 1 (request, routing, automatic roll, kinds, the activity-save caller) and stage 2 (the module adapters out of Workflow.ts into services/rollRequests/modules.ts, `recognises` and `fastForward` replacing getAdvantageSource's module checks, the save settings' drop-downs built from the registered adapters) are built; stage 3 (the other callers) is next.
+Status: approved. Stage 1 (request, routing, automatic roll, kinds, the activity-save caller) and stage 2 (the module adapters out of Workflow.ts into services/rollRequests/modules.ts, `recognises` and `fastForward` replacing getAdvantageSource's module checks, the save settings' drop-downs built from the registered adapters) are built; stage 3: a rule's save by another creature and the concentration check in chat mode (it follows the save settings; chat only stays dnd5e's card) are roll requests, and action and rule saves are decided by saveOutcome; contests and over-time saves are left.
 
 ## Why
 

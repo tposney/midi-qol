@@ -40,7 +40,9 @@ export interface RollRequest {
   /** For deciding only; 0: none */
   timeoutMs: number;
   /** Shown to the roller and on cards */
-  cause: { label: string, activityUuid?: string, effectUuid?: string, itemUuid?: string, workflowId?: string, requester?: string };
+  cause: { label: string, activityUuid?: string, effectUuid?: string, itemUuid?: string, workflowId?: string, requester?: string,
+    /** A chat card already asking for the roll (dnd5e's concentration card): the chat card adapter waits on it */
+    card?: string };
   tags: { magic?: boolean, concentration?: boolean, friendly?: boolean };
   targets: RollTarget[];
 }

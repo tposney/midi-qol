@@ -18,7 +18,7 @@ import { setupCanSeeSense } from "./activities/useChecks.js";
 import { rollOtherDamage } from "./rolls/damage.js";
 import { allSteps, getStep, REACTION_STEPS, stepForMethod, type StepContext } from "./steps/steps.js";
 import { requestRolls } from "./services/rollRequests/service.js";
-import { MIDI_ROLL_ADAPTERS, settingAdapter, workflowAutoRoll } from "./services/rollRequests/adapters.js";
+import { MIDI_ROLL_ADAPTERS, rollSettingsFor, workflowAutoRoll } from "./services/rollRequests/adapters.js";
 import type { AdapterEntry, RollRequest, RollTarget } from "./services/rollRequests/types.js";
 import { PendingSaves } from "./services/rollRequests/pending.js";
 import { deprecation, removedError, RELEASES } from "./lib/compatLine.js";
@@ -5373,18 +5373,7 @@ export class Workflow {
    */
   protected determineTargetRollSettings(target: TokenOrDocument, simulate: boolean
   ): { player: User | undefined, showRollDialog: boolean, GMprompt: string, adapter: string | undefined } {
-    let player = playerFor(target);
-    if (!player || !player.active) player = preferredActiveGM();
-    const gm = !!player?.isGM;
-    const setting: string = !gm ? configSettings.playerRollSaves
-      : tokenFor(target)?.isLinked ? configSettings.rollNPCLinkedSaves : configSettings.rollNPCSaves;
-    const showRollDialog = gm ? !simulate && setting === "autoDialog"
-      : ["noneDialogPublic", "noneDialogPrivate", "noneDialogSelf", "noneDialogBlind"].includes(setting);
-    const GMprompt = gm && !simulate ? setting : "none";
-    const adapter = simulate ? undefined
-      : settingAdapter(setting) ?? ((gm ? GMprompt === "none" : !!player && setting === "chat") ? MIDI_ROLL_ADAPTERS.chat
-      : player && !gm ? MIDI_ROLL_ADAPTERS.player : undefined);
-    return { player: player ?? undefined, showRollDialog, GMprompt, adapter };
+    return rollSettingsFor(target, simulate);
   }
 
   /**

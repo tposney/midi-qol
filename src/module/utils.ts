@@ -9,6 +9,7 @@ import { defenceMessageMode } from "../rules/activeDefence/index.js";
 import { vitalityItemName } from "../rules/vitalityItem.js";
 import { challengeArmorDamage } from "../rules/challengeModeArmor.js";
 import { saveSucceeded } from "./services/outcomeRules/service.js";
+import { requestConcentrationCheck } from "./services/rollRequests/adapters.js";
 import { reveals } from "./services/revealPolicy/service.js";
 import type { ReactionTicket } from "./lib/reactionBatch.js";
 import { activityCostBadges, offerCostBadges, wirePickOne } from "./lib/promptCosts.js";
@@ -7879,22 +7880,8 @@ export async function processConcentrationRequestMessage(message: ChatMessage.Im
   // Claimed before the await, so a second render of the same message cannot roll again.
   concentrationRequestsHandled.add(message.id!);
   await message.setFlag(MODULE_ID, "concentrationRolled", true);
-  const user = playerForActor(actor);
-  // @ts-expect-error no dnd5e-types
-  const gmRoll = () => actor.rollConcentration({ legacy: false, target: dc }, { configure: false }, { create: true, rollMode: "gm" });
-  // The player's roll through the request core: their dialog shows the deadline; on time-out, disconnect or the
-  // GM's choice the GM rolls it here, and a roll the player confirms after that is cancelled (dnd5e's
-  // rollConcentration hook ends concentration wherever it's rolled, so two rolls could both count)
-  if (user?.active && !user.isSelf) void askUser<unknown>(user, {
-    type: CONCENTRATION_REQUEST, data: { actorUuid: actor.uuid, target: dc, create: true, rollMode: "gm" },
-    kind: "concentration", actorUuid: actor.uuid ?? undefined, tokenUuid: token?.uuid ?? undefined,
-    label: i18nFormat("midi-qol.PlayerWaits.ConcentrationLabel", { dc }),
-    timeoutMs: (configSettings.playerSaveTimeout ?? 0) * 1000,
-    fallback: gmRoll,
-    gmChoices: { roll: { label: "midi-qol.PlayerWaits.Choice.normal", value: gmRoll } }
-  }).settled.catch(err => error("concentration | the roll could not be made", err));
-  // @ts-expect-error no dnd5e-types
-  else actor.rollConcentration({ legacy: false, target: dc }, {}, { create: true, rollMode: "gm" });
+  // Asked as midi's save settings say for the creature (the player's dialog, the card, a roll module)
+  void requestConcentrationCheck(actor, token, dc, message).catch(err => error("concentration | the roll could not be made", err));
 }
 
 export function setRollOperatorEvaluated(roll: Roll) {
