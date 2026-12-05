@@ -161,6 +161,15 @@ export type ChatMessageMidiClass = new (...args: ConstructorParameters<ChatMessa
 export function defineChatMessageMidiClass(baseClass: ChatMessage.ImplementationClass): ChatMessageMidiClass {
   return class ChatMessageMidi extends baseClass {
 
+    /** dnd5e 6.1.2 follows `system.origin` for its roll messages only; midi's message types link to their card the same way */
+    getOriginatingMessage(): ChatMessage.Implementation {
+      // @ts-expect-error no dnd5e-types
+      const originating: ChatMessage.Implementation = super.getOriginatingMessage();
+      if (originating !== this) return originating;
+      const origin = foundry.utils.getProperty(this, "system.origin");
+      return origin instanceof ChatMessage ? origin : this;
+    }
+
     /**
      * Any delete from this client (a macro's card.delete(), a chat clear, undo) waits for each card's write in flight and
      * drops its queued ones, so none reaches the server after the delete
