@@ -3812,6 +3812,9 @@ export class Workflow {
       targetConfirmation: _triggeringTargetConfirmation,
       rollAttackPerTarget: _triggeringRollAttackPerTarget,
       attackSplit: _triggeringAttackSplit,
+      // Its critical or fumble too: midiOptions.isCritical below says whether that carries over
+      isCritical: _triggeringCritical,
+      isFumble: _triggeringFumble,
       ...inheritedWorkflowOptions
     } = this.workflowOptions ?? {};
     // Only what transmission would carry: other modules' per-use state stays with this workflow.
@@ -3826,7 +3829,9 @@ export class Workflow {
       if (chain.leaps > chain.limit) return;
       usage.midiOptions.workflowOptions.chain = chain;
     }
-    usage.midiOptions.rollOptions = this.rollOptions;
+    // A copy, without the critical the damage step put there: midiOptions.isCritical below says whether it carries over
+    const { isCritical: _triggeringRollCritical, ...rollOptions } = this.rollOptions;
+    usage.midiOptions.rollOptions = rollOptions;
     usage.midiOptions.isTriggered = true;
     usage.midiOptions.trigger = this.triggerFacts();
     let targetUuids: string[] = [];
@@ -3881,7 +3886,8 @@ export class Workflow {
       if (!targetUuids.length) shouldTrigger = false;
     }
     if (!shouldTrigger) return;
-    foundry.utils.setProperty(usage, "midiOptions.isCritical", this.isCritical);
+    // A rider (damage only, a save) shares this use's critical; an activity with its own attack roll decides its own
+    if (!triggeredActivity.hasAttack) foundry.utils.setProperty(usage, "midiOptions.isCritical", this.isCritical);
     foundry.utils.setProperty(usage, "midiOptions.workflowOptions.triggeringWorkflowId", this.id);
     foundry.utils.setProperty(usage, "midiOptions.workflowOptions.triggeringActivityUuid", this.activity.uuid);
     if (spec.consume === false) foundry.utils.setProperty(usage, "consume", { resources: false, spellSlot: false, action: false });
