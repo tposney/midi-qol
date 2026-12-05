@@ -1126,6 +1126,7 @@ export class Workflow {
 
   #persisted = new CardStateStore(updates => this.#persistFields(updates), () => this.#persistRolls());
 
+  /** The targets roll a defence instead of the attack being checked against AC (ActiveDefenceWorkflow) */
   get useActiveDefence() { return false; }
   get actor(): Actor.Implementation {
     return this.activity?.actor!;
@@ -7727,6 +7728,7 @@ async function grantedAttackBonus(workflow: Workflow, targetActor: Actor.Impleme
 
 export class ActiveDefenceWorkflow extends Workflow {
   static flowId = "midi-qol.activeDefence";
+  get useActiveDefence() { return true; }
   async processAttackRoll() {
     return super.processAttackRoll();
   }

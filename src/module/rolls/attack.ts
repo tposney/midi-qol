@@ -399,9 +399,6 @@ async function midiRollAttack(activity: AttackActivityLike, wrapped: RollAttack,
       // td.ac is shared with the chat message data: don't change it. A null AC (total cover) is a miss in checkHits.
       if (targetDescriptors) workflow.targetDescriptors = targetDescriptors;
     });
-    // Active defence resolves by saving throws: roll, but don't show the attack roll
-    if (workflow.useActiveDefence) message.create = false;
-
     message.create ??= config.midiOptions.chatMessage;
     // A mode the caller named (workflowOptions.attackMode or versatile, config.attackMode)
     const callerAttackMode = config.attackMode;
