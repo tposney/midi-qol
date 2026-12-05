@@ -882,8 +882,8 @@ export function watchEntryHomes() {
     while (at && !(at instanceof Actor)) at = at.parent as { parent?: unknown } | null | undefined;
     return at as Actor.Implementation | null | undefined;
   };
-  for (const hook of ["createItem", "updateItem", "createActiveEffect", "updateActiveEffect", "updateActor"])
-    Hooks.on(hook as Hooks.HookName, (document: unknown) => entryHolderPrepared(actorOf(document)));
+  for (const hook of ["createItem", "updateItem", "createActiveEffect", "updateActiveEffect", "updateActor"] as const)
+    Hooks.on(hook, (document: unknown) => entryHolderPrepared(actorOf(document)));
 
 }
 

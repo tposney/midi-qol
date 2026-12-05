@@ -32,7 +32,7 @@ export class ObjectSettings extends ApplicationV2 {
 
   readonly document: Settable;
   #tab: string | undefined;
-  #hooks: [string, number][] = [];
+  #hooks: [`update${foundry.abstract.Document.Type}`, number][] = [];
   /** The parts whose fields save to another document: their fieldset, that document */
   partDocuments = new Map<HTMLElement, Settable>();
   /** The documents shown (the window's and its parts'): any of them changing redraws it */
@@ -127,20 +127,21 @@ export class ObjectSettings extends ApplicationV2 {
 
   /** Drawn again when a document it shows changes (a status line's Repair, another user's save) */
   #watch(documents: Settable[]) {
-    for (const name of new Set(documents.map(d => (d as { documentName?: string }).documentName ?? ""))) {
-      if (!name || this.#hooks.some(([hook]) => hook === `update${name}`)) continue;
+    for (const name of new Set(documents.map(d => d.documentName))) {
+      const hook = `update${name}` as const;
+      if (this.#hooks.some(([watched]) => watched === hook)) continue;
       // A part that saves by itself and draws itself again (rules: `midiQolPart` on its update) leaves the others' unsaved fields alone
-      const id = Hooks.on(`update${name}` as never, ((doc: { uuid?: string }, _changes: object, options: { midiQolPart?: boolean }, userId: string) => {
-        if (options?.midiQolPart && userId === game.user?.id) return;
+      const id = Hooks.on(hook, (doc: { uuid?: string | null }, _changes: unknown, options: object, userId: string) => {
+        if ("midiQolPart" in options && options.midiQolPart && userId === game.user?.id) return;
         if (this.rendered && this.#shown.has(doc.uuid ?? "")) void this.render();
-      }) as never);
-      this.#hooks.push([`update${name}`, id]);
+      });
+      this.#hooks.push([hook, id]);
     }
   }
 
   _onClose(options: object) {
     super._onClose(options as never);
-    for (const [hook, id] of this.#hooks) Hooks.off(hook as never, id);
+    for (const [hook, id] of this.#hooks) Hooks.off(hook, id);
     this.#hooks = [];
     ObjectSettings.#open.delete(this.document.uuid);
   }
@@ -206,5 +207,5 @@ function onRenderDocumentSheet(app: { document?: unknown }, html: HTMLElement) {
 }
 
 export function registerObjectSettings() {
-  Hooks.on("renderDocumentSheetV2" as never, ((app: { document?: unknown }, html: HTMLElement) => onRenderDocumentSheet(app, html)) as never);
+  Hooks.on("renderDocumentSheetV2", (app: { document?: unknown }, html: HTMLElement) => onRenderDocumentSheet(app, html));
 }

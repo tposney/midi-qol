@@ -45,6 +45,18 @@ declare module "fvtt-types/configuration" {
   namespace Hooks {
     interface HookConfig {
       "dae.addSpecialDurations": (daeSpecialDurations: Record<string, string>) => void;
+      /** dnd5e 6: each roll's config built (the process, the roll's config, its index) */
+      "dnd5e.postBuildRollConfig": (process: { midiOptions?: { inboxMode?: string } }, config: { options?: { advantageMode?: number } }, index: number) => void;
+      /** dnd5e's activity usage dialog drawn */
+      "renderActivityUsageDialog": (app: Parameters<typeof import("./module/services/useOptions/registry.js").renderUseOptions>[0], html: HTMLElement) => void;
+      /** midi's hub (apps/hub/MidiHub.ts) drawn, closed; its bonus prompt drawn */
+      "renderMidiHub": (app: foundry.applications.api.ApplicationV2, html: HTMLElement) => void;
+      "closeMidiHub": (app: foundry.applications.api.ApplicationV2) => void;
+      "renderBonusPromptApp": (app: foundry.applications.api.ApplicationV2, html: HTMLElement) => void;
+      /** Flash Rolls 5e: a roll it asked for is made (services/rollRequests/modules.ts) */
+      "flash-rolls-5e.rollComplete": (data: { actorUuid: string, roll: Roll.Any, total: number }) => void;
+      /** Argon (Combat HUD) set up: its core HUD class (services/turnModel/argon.ts) */
+      "argonInit": (CoreHUD: import("./module/services/turnModel/argon.js").ArgonCore) => void;
       /** Foundry 14's region editor (fvtt-types 13 has no RegionConfig render hook). */
       "renderRegionConfig": (app: foundry.applications.sheets.RegionConfig, html: HTMLElement) => void;
       /** Custom D&D 5e, just before it replaces CONFIG.statusEffects with this list. */

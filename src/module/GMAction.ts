@@ -792,14 +792,14 @@ export function whisperRollToPlayer(message: ChatMessage.Implementation) {
 /** A mode picked in the hub's inbox: set on each roll as dnd5e's roll dialog sets its button's (_finalizeConfig), after
  * dnd5e computed one from advantage and disadvantage (applyKeybindings); dnd5e keeps a mode already set */
 export function registerInboxRollMode() {
-  Hooks.on("dnd5e.postBuildRollConfig" as never, ((config: { midiOptions?: { inboxMode?: string } }, rollConfig: { options?: { advantageMode?: number } }) => {
+  Hooks.on("dnd5e.postBuildRollConfig", (config: { midiOptions?: { inboxMode?: string } }, rollConfig: { options?: { advantageMode?: number } }) => {
     const mode = config.midiOptions?.inboxMode;
     if (!mode) return;
     // @ts-expect-error no dnd5e-types
     const modes = CONFIG.Dice.D20Roll?.ADV_MODE as Record<string, number> | undefined;
     if (!modes) return;
     (rollConfig.options ??= {}).advantageMode = mode === "advantage" ? modes.ADVANTAGE : mode === "disadvantage" ? modes.DISADVANTAGE : modes.NORMAL;
-  }) as never);
+  });
 }
 
 /** The inbox's title for a roll request: "Krîspy: Dexterity saving throw (DC 14)" */

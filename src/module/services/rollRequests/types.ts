@@ -80,7 +80,7 @@ export interface RollResult {
 /** What the request's caller gives the adapters for this use */
 export interface RollRequestContext {
   /** Listen to a hook until every answer of the request is in (once per key) */
-  listen(hook: string, key: string, fn: (...args: never[]) => unknown): void;
+  listen<H extends Hooks.HookName>(hook: H, key: string, fn: Hooks.Function<H>): void;
   /** How the caller rolls a target with no prompt (the workflow's standard save roll); none: the kind's own roll */
   autoRoll?(target: RollTarget): Promise<AdapterAnswer>;
   /** The use's workflow, for midi's own adapters until their module code moves out of it (stage 2) */

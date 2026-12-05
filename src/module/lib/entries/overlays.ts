@@ -516,7 +516,7 @@ export function registerOverlayPackSetting(): void {
 
 /** The GM marks an Item compendium as holding overlays, or not (a manifest's mark can't be changed) */
 export function watchOverlayPackMenu(): void {
-  Hooks.on("getCompendiumContextOptions" as never, ((_app: unknown, options: { label: string, icon: string, visible?: (li: HTMLElement) => boolean, onClick: (event: Event, li: HTMLElement) => unknown }[]) => {
+  Hooks.on("getCompendiumContextOptions", (_app, options: ContextMenu.Entry<HTMLElement>[]) => {
     const packOf = (li: HTMLElement) => game.packs?.get(li.dataset.pack ?? "");
     const markable = (li: HTMLElement) => { const pack = packOf(li); return !!game.user?.isGM && pack?.documentName === "Item" && !manifestMarked(pack); };
     const set = (li: HTMLElement, on: boolean) => {
@@ -534,7 +534,7 @@ export function watchOverlayPackMenu(): void {
       visible: li => markable(li) && markedPacks().includes(packOf(li)!.collection),
       onClick: (_event, li) => set(li, false)
     });
-  }) as never);
+  });
 }
 
 export function registerWorldOverlays(): number {

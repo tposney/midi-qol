@@ -36,8 +36,12 @@ export function pendingSaveCover(actor: Actor.Implementation | null | undefined)
   return found;
 }
 
-/** A Dexterity save a use waits for: its cover is the use's, in dnd5e's own cover part */
-function coverTheSave(config: RollProcessConfig) {
+/**
+ * A Dexterity save a use waits for: its cover is the use's, in dnd5e's own cover part. Called from midi's save
+ * wrapper's own preRoll handler, registered as the roll starts, so it runs after every module's preRollSavingThrow
+ * hook (Simple Cover's sets the cover too)
+ */
+export function coverTheSave(config: RollProcessConfig) {
   if (config.ability !== "dex" || !(config.subject instanceof Actor)) return;
   const cover = pendingSaveCover(config.subject);
   const first = config.rolls?.[0];
@@ -48,5 +52,4 @@ function coverTheSave(config: RollProcessConfig) {
 
 export function setupSaveCover() {
   registerCardReader("midi-qol.saveCover", { add: indexCard, remove: card => { if (card.uuid) pending.delete(card.uuid); } });
-  Hooks.on("dnd5e.preRollSavingThrow", config => { coverTheSave(config); });
 }

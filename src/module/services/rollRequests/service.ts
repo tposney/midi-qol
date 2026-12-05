@@ -111,16 +111,16 @@ export async function settleRolls(request: RollRequest, answers: RollAnswer[]): 
  * @param context as requestRolls'; `listen` defaults to hooks removed when every answer is in
  */
 export async function rollRequest(request: RollRequest, context: Partial<RollRequestContext> = {}): Promise<RollResult[]> {
-  const heard: { hook: string, id: number }[] = [];
+  const heard: { hook: Hooks.HookName, id: number }[] = [];
   const keys = new Set<string>();
-  const listen = context.listen ?? ((hook, key, fn) => {
+  const listen: RollRequestContext["listen"] = context.listen ?? ((hook, key, fn) => {
     if (keys.has(key)) return;
     keys.add(key);
-    heard.push({ hook, id: Hooks.on(hook as Hooks.HookName, fn as unknown as Hooks.Function<Hooks.HookName>) });
+    heard.push({ hook, id: Hooks.on(hook, fn) });
   });
   try {
     return await settleRolls(request, requestRolls(request, { ...context, listen }));
   } finally {
-    for (const { hook, id } of heard) Hooks.off(hook as Hooks.HookName, id);
+    for (const { hook, id } of heard) Hooks.off(hook, id);
   }
 }

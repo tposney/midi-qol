@@ -110,8 +110,8 @@ export function registerHiddenGroundCueSetting() {
 export function initHiddenGroundCue() {
   Hooks.on("sightRefresh", () => schedule());
   Hooks.on("lightingRefresh", () => { lastKey = ""; schedule(); });
-  for (const hook of ["createRegion", "updateRegion", "deleteRegion", "createLevel", "updateLevel", "deleteLevel", "createWall", "updateWall", "deleteWall"])
-    Hooks.on(hook as any, () => { cellCache.clear(); lastKey = ""; schedule(); });
+  for (const hook of ["createRegion", "updateRegion", "deleteRegion", "createLevel", "updateLevel", "deleteLevel", "createWall", "updateWall", "deleteWall"] as const)
+    Hooks.on(hook, () => { cellCache.clear(); lastKey = ""; schedule(); });
   Hooks.on("canvasTearDown", () => { generation++; shades.clear(); cellCache.clear(); labels = undefined; lastKey = ""; });
 }
 

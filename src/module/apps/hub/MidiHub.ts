@@ -339,12 +339,12 @@ export class MidiHub extends ApplicationV2 {
 /** Re-render on a change to the shown creature's model */
 export function setupHubRefresh() {
   // The inbox: what this user is asked, and the requests this client waits on
-  for (const hook of ["midi-qol.incomingRequestsChanged", "midi-qol.requestStarted", "midi-qol.requestSettled"])
-    Hooks.on(hook as never, (() => { void MidiHub.shown?.render(); }) as never);
-  Hooks.on("midi-qol.turnModelChanged" as never, ((actorUuid: string) => {
+  for (const hook of ["midi-qol.incomingRequestsChanged", "midi-qol.requestStarted", "midi-qol.requestSettled"] as const)
+    Hooks.on(hook, () => { void MidiHub.shown?.render(); });
+  Hooks.on("midi-qol.turnModelChanged", (actorUuid: string) => {
     const hub = MidiHub.shown;
     if (hub?.actor?.uuid === actorUuid) void hub.render();
-  }) as never);
+  });
   // The user's bar changed
   Hooks.on("updateUser", (user: User.Implementation) => { if (user.isSelf) void MidiHub.shown?.render(); });
   onSectionsChanged(() => { void MidiHub.shown?.render(); });

@@ -13,7 +13,7 @@ import { preferredActiveGM } from "../GMAction.js";
  */
 
 interface EffectData { origin?: string, persist?: boolean, moduleName?: string, sceneId?: string }
-interface CanvasEffectLike { data?: EffectData }
+export interface CanvasEffectLike { data?: EffectData }
 interface EffectManagerLike {
   getEffects(filter?: object): CanvasEffectLike[];
   endEffects(filter: object): Promise<unknown>;
@@ -94,7 +94,7 @@ export function registerOrphanAnimations() {
   const undoing = (options: unknown) => !!(options as { undo?: boolean } | undefined)?.undo;
   Hooks.on("deleteItem", (item, options) => { if (!undoing(options)) void onDeleted(item.uuid); });
   Hooks.on("deleteActiveEffect", (effect, options) => { if (!undoing(options)) void onDeleted(effect.uuid); });
-  Hooks.on("createSequencerEffect" as never, ((effect: CanvasEffectLike) => onCreated(effect)) as never);
+  Hooks.on("createSequencerEffect", (effect: CanvasEffectLike) => onCreated(effect));
   // Persisted animations are back once Sequencer has drawn them; the first scene is drawn before midi's ready
   Hooks.on("canvasReady", () => { setTimeout(() => void sweep(), 3000); });
   if (canvas?.ready) setTimeout(() => void sweep(), 3000);

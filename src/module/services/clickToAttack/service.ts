@@ -145,9 +145,9 @@ export function clickToAttackTakes(token: Token.Implementation, event: { altKey?
 export function setupClickToAttack() {
   document.addEventListener("keydown", event => { if (event.key === "Escape" && primed) cancelPrimed(); });
   document.addEventListener("contextmenu", () => cancelPrimed(), true);
-  atUsePass("rollComplete", "midi-qol.clickToAttack", ((workflow: { activity?: Activity, actor?: Actor.Implementation }) => {
+  atUsePass("rollComplete", "midi-qol.clickToAttack", (workflow: { activity?: Activity, actor?: Actor.Implementation }) => {
     if (isAttack(workflow.activity) && workflow.actor?.uuid && workflow.activity.uuid) lastAttack.set(workflow.actor.uuid, workflow.activity.uuid);
-  }) as never);
+  });
   registerInteraction(ATTACK_INTERACTION, {
     label: "midi-qol.ClickToAttack.Attack",
     icon: "fa-solid fa-sword",

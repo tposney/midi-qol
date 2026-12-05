@@ -349,7 +349,7 @@ export function registerTurnHudConfig() {
     editable: [{ key: "KeyH", modifiers: ["Alt", "Shift"] }],
     onDown: () => { void cycleHud(); return true; }
   } as never);
-  Hooks.on("renderHotbar", addHotbarButton as never);
+  Hooks.on("renderHotbar", addHotbarButton);
   hudApi.switcher = showHudSwitcher;
   hudApi.openSettings = openTurnHudConfig;
 }

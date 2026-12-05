@@ -49,7 +49,7 @@ export function installAfterUseDialog() {
         return wrapped(usageConfig, ...rest) || hasUseOptions(usageConfig?.workflow);
       }, "WRAPPER");
   });
-  Hooks.on("renderActivityUsageDialog" as never, ((app: Parameters<typeof renderUseOptions>[0]) => renderUseOptions(app)) as never);
+  Hooks.on("renderActivityUsageDialog", (app: Parameters<typeof renderUseOptions>[0]) => renderUseOptions(app));
 }
 
 /** dnd5e.preActivityConsumption: a use the checks after the dialog refused stops here, before any cost */

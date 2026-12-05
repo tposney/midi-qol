@@ -28,16 +28,16 @@ export function setupHub() {
   });
   // Legendary and lair offers in the GM's hub while it runs; a newer offer drops the stale ones
   setOfferPresenter(undefined);
-  Hooks.on("renderMidiHub" as never, (() => {
+  Hooks.on("renderMidiHub", () => {
     if (!game.user?.isGM) return;
     setOfferPresenter(hubRunning() ? offer => new Promise(resolve => { hubOffers.push({ ...offer, resolve }); void MidiHub.shown?.render(); }) : undefined);
-  }) as never);
-  Hooks.on("closeMidiHub" as never, (() => {
+  });
+  Hooks.on("closeMidiHub", () => {
     setOfferPresenter(undefined);
     // Requests and legendary/lair offers waiting in the inbox go to their own dialogs
     for (const ask of inlineAsks.splice(0)) ask.resolve(undefined);
     for (const offer of hubOffers.splice(0)) offer.resolve(OFFER_DIALOG);
-  }) as never);
+  });
   // The inbox: a request that takes a simple choice is answered in the hub while it runs (else its own dialog)
   // CONFIG.debug.midiInbox = false: requests keep their own dialogs (tests that drive the dialogs)
   registerRequestPresenter((request, choice) => {
@@ -93,12 +93,12 @@ export function setupHub() {
       placed.set(element, { left: element.offsetLeft, top: element.offsetTop });
     });
   };
-  Hooks.on("renderBonusPromptApp" as never, ((app: Dockable) => dock(app)) as never);
+  Hooks.on("renderBonusPromptApp", (app: Dockable) => dock(app));
   // dnd5e's roll dialogs (attack, damage, saves) with midi's sections in them, docked there too
-  Hooks.on("renderRollConfigurationDialog" as never, ((app: Dockable) => dock(app)) as never);
-  Hooks.on("midi-qol.incomingRequestsChanged" as never, (() => {
+  Hooks.on("renderRollConfigurationDialog", (app: Dockable) => dock(app));
+  Hooks.on("midi-qol.incomingRequestsChanged", () => {
     for (const request of incomingRequests()) if (request.window) dock(foundry.applications.instances.get(request.window.id) as never);
-  }) as never);
+  });
   // Coordination: while an area is being placed, the allies of the hub's creature inside it (core's placement preview)
   window.setInterval(() => {
     const element = MidiHub.shown?.element;

@@ -18,6 +18,7 @@ import { prepareGivenEntries } from "./lib/entries/givenEntries.js";
 import type { IncomingRequest } from "./lib/requests.js";
 import { collectRollModifiers } from "./services/rollModifiers/service.js";
 import { collectBonusCandidates, type BonusRollKind, type RollBonusQuery } from "./services/rollBonuses/service.js";
+import { coverTheSave } from "./lib/saveCover.js";
 import { offerRollBonuses } from "./services/rollBonuses/offer.js";
 import { initHiding } from "./lib/hiding.js";
 import { log, i18n, error, i18nFormat, warn, debugEnabled, GameSystemConfig, MODULE_ID, getStaticID, MIDI_IMPLYING_STATUSES } from "../midi-qol.js";
@@ -1371,6 +1372,7 @@ async function doD20Roll(this: Actor.Implementation, wrapped, kind: D20RollKind,
 
     preRollHookId = onceForSubject(`dnd5e.preRoll${kind.hook}`, this, 0, (configData: RollProcessConfig, dialogData: RollDialogConfig) => {
       configData.midiOptions = { ...(configData.midiOptions ?? {}), ...(midiOptions ?? {}) };
+      if (kind.rollType === "save") coverTheSave(configData);
       const choices = Object.values(advantageMap);
       const allAutoFail = choices.length > 0 && choices.every(d => d.tracker instanceof RollModifierTracker && d.tracker.modifiers.willFail);
       if (hasMultiple && !allAutoFail && dialogData.configure !== false) {

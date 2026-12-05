@@ -3209,12 +3209,12 @@ export class Workflow {
       const button = app.element?.querySelector<HTMLButtonElement>("button.default[data-action], button[autofocus][data-action]");
       this.#rollWait.setDefault(button?.dataset.action);
     };
-    this.#rollDialogHook = Hooks.on("renderRollConfigurationDialog" as never, update as never);
+    this.#rollDialogHook = Hooks.on("renderRollConfigurationDialog", update);
     if (this.actor?.uuid) for (const app of rollDialogsFor(this.actor.uuid)) update(app);
   }
 
   #unwatchRollDialog() {
-    if (this.#rollDialogHook !== undefined) Hooks.off("renderRollConfigurationDialog" as never, this.#rollDialogHook);
+    if (this.#rollDialogHook !== undefined) Hooks.off("renderRollConfigurationDialog", this.#rollDialogHook);
     this.#rollDialogHook = undefined;
   }
 

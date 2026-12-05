@@ -60,7 +60,7 @@ export function installSequencer(): void {
     const version = game.modules?.get("sequencer")?.version ?? "";
     // Only the Sequencer this was written against (its fix will make this unnecessary)
     if (!version.startsWith("4.3.") || !sequencer()) return;
-    Hooks.on("destroyToken", onTokenDestroyed as never);
+    Hooks.on("destroyToken", onTokenDestroyed);
     // After the drawing has finished
     Hooks.on("drawToken", () => { setTimeout(onTokenDrawn, 0); });
     Hooks.on("canvasTearDown", () => { tearingDown = true; waiting.clear(); });

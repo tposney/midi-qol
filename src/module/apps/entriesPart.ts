@@ -108,11 +108,11 @@ function overtimeLines(effect: ActiveEffect.Implementation): HTMLElement[] {
 
 export function registerEntriesPart() {
   // The document's own sheet's header menu: its rules, where a first one is added
-  Hooks.on("getHeaderControlsDocumentSheetV2" as never, ((app: { document?: unknown }, controls: object[]) => {
+  Hooks.on("getHeaderControlsDocumentSheetV2", (app: { document?: unknown }, controls: object[]) => {
     const doc = app.document;
     if (!rulesDocument(doc) || !saved(doc) || !canEditEntries(doc) || !isOwnSheet(app, doc)) return;
     controls.push({ icon: "fa-solid fa-list-check", label: "midi-qol.Entries.Form.Rules", action: "midiQolRules", onClick: () => ObjectSettings.open(doc, PART) });
-  }) as never);
+  });
   registerConfigPart(PART, {
     order: CONFIG_PARTS.rules + 1,
     applies: doc => (rulesDocument(doc) && canEditEntries(doc)) || (homeDocument(doc) && !!game.user?.isGM),

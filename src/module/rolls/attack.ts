@@ -158,6 +158,9 @@ export async function attackAgain(activity: Activity, workflow: Workflow | undef
  * is linked to this use's card (started inside its workflow). The copies spend no uses and repeat no reaction or
  * bonus action checks; ammunition is spent by their attack rolls as the activity's Ammunition setting says.
  */
+/** The hooks an attack roll listens to while it is configured, removed when it is done */
+const ATTACK_ROLL_HOOKS = ["dnd5e.preRollAttack", "dnd5e.postBuildAttackRollConfig", "dnd5e.rollAttack", "dnd5e.postAttackRollConfiguration", "dnd5e.postRollConfiguration"] as const;
+
 export async function attackEachTarget(activity: Activity, workflow: Workflow): Promise<void> {
   // Every target, with a canvas token or not: one on another level or scene is attacked too
   const targets = workflow.targets.documents;
@@ -251,7 +254,7 @@ async function rollAttackWrapper(this: AttackActivityLike, wrapped: RollAttack, 
 }
 
 async function midiRollAttack(activity: AttackActivityLike, wrapped: RollAttack, config: RollProcessConfig, dialog: RollDialogConfig, message: RollMessageConfig): Promise<Roll[] | null | undefined> {
-  const hookIds: Record<string, number | undefined> = {};
+  const hookIds: Partial<Record<typeof ATTACK_ROLL_HOOKS[number], number>> = {};
   let rolls: Roll[] | null | undefined;
   const workflow = config.workflow as Workflow | undefined;
   config.midiOptions ??= {};
@@ -475,8 +478,9 @@ async function midiRollAttack(activity: AttackActivityLike, wrapped: RollAttack,
   } catch (err) {
     error("AttackActivity | rollAttack | Error configuring dialog", err);
   } finally {
-    for (const [hookName, hookId] of Object.entries(hookIds)) {
-      if (hookId !== undefined) Hooks.off(hookName as Hooks.HookName, hookId);
+    for (const hookName of ATTACK_ROLL_HOOKS) {
+      const hookId = hookIds[hookName];
+      if (hookId !== undefined) Hooks.off(hookName, hookId);
     }
   }
   return rolls;

@@ -27,7 +27,7 @@ type ArgonButton = { element?: HTMLElement | null, activity?: { uuid?: string } 
 type ArgonHud = { enabled: boolean | Token.Implementation, _actor?: Actor.Implementation | null, _itemButtons?: Set<ArgonButton>,
   components?: { main?: ArgonPanel[] } };
 type Renderable = { prototype: { _renderInner(...args: unknown[]): Promise<unknown> } };
-type ArgonCore = {
+export type ArgonCore = {
   ARGON: { MAIN: { BUTTONS: { ItemButton: Renderable, ActionButton: Renderable, ButtonPanelButton: Renderable } } },
   prototype: { _onControlToken(...args: unknown[]): unknown }
 };
@@ -153,7 +153,7 @@ async function pullFromArgon(actor: Actor.Implementation, change: { flags?: { en
 }
 
 function watchArgonHands() {
-  Hooks.on("midi-qol.handsChanged" as never, ((actor: Actor.Implementation, hands: Hands) => { void pushToArgon(actor, hands).catch(err => console.warn("midi-qol | Argon hands", err)); }) as never);
+  Hooks.on("midi-qol.handsChanged", (actor: Actor.Implementation, hands: Hands) => { void pushToArgon(actor, hands).catch(err => console.warn("midi-qol | Argon hands", err)); });
   // Argon's own change (by this user, not midi's write): into the hands
   Hooks.on("updateActor", (actor: Actor.Implementation, change: object, _options: object, userId: string) => {
     if (userId !== game.userId || !argonActive() || (actor.uuid && writingArgon.has(actor.uuid))) return;
@@ -168,7 +168,7 @@ function watchArgonHands() {
 
 export function setupArgon() {
   watchArgonHands();
-  Hooks.once("argonInit" as never, ((CoreHUD: ArgonCore) => {
+  Hooks.once("argonInit", (CoreHUD: ArgonCore) => {
     const { ItemButton, ActionButton, ButtonPanelButton } = CoreHUD.ARGON.MAIN.BUTTONS;
     for (const cls of [ItemButton, ActionButton, ButtonPanelButton]) {
       const render = cls.prototype._renderInner;
@@ -183,10 +183,10 @@ export function setupArgon() {
       if (!argonFree()) return;
       return onControl.apply(this, args);
     };
-  }) as never);
-  Hooks.on("midi-qol.turnModelChanged" as never, ((uuid: string) => {
+  });
+  Hooks.on("midi-qol.turnModelChanged", (uuid: string) => {
     if (argonHud()?._actor?.uuid === uuid) markAll();
-  }) as never);
+  });
   Hooks.once("ready", () => {
     if (!argonActive()) return;
     registerHud(ARGON_ID, {

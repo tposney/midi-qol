@@ -262,7 +262,7 @@ export function registerDeferredTriggers() {
       if (token) await raise({ on, subject: token, reason: i18n(key).replace("{name}", tokenName(token)) });
     }, { detached: true });
   }
-  atUsePass("rollComplete", "midi-qol.deferredTriggers", ((workflow: Workflow) => {
+  atUsePass("rollComplete", "midi-qol.deferredTriggers", (workflow: Workflow) => {
     const subject = tokenFor(workflow.token ?? workflow.actor);
     const activity = workflow.activity;
     if (!subject || !activity) return;
@@ -273,5 +273,5 @@ export function registerDeferredTriggers() {
       if ((item?.type as string) === "spell") await raise({ on: "cast", subject, reason: i18n("midi-qol.Deferred.Cast").replace("{name}", name).replace("{item}", used), item: used });
       await raise({ on: "use", subject, reason: i18n("midi-qol.Deferred.Used").replace("{name}", name).replace("{item}", used), item: used });
     })();
-  }) as never);
+  });
 }
