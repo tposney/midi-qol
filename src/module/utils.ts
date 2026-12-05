@@ -9,6 +9,7 @@ import { defenceMessageMode } from "../rules/activeDefence/index.js";
 import { vitalityItemName } from "../rules/vitalityItem.js";
 import { challengeArmorDamage } from "../rules/challengeModeArmor.js";
 import { saveSucceeded } from "./services/outcomeRules/service.js";
+import { isProvider } from "./api/services.js";
 import { requestConcentrationCheck } from "./services/rollRequests/adapters.js";
 import { reveals } from "./services/revealPolicy/service.js";
 import type { ReactionTicket } from "./lib/reactionBatch.js";
@@ -5670,6 +5671,8 @@ export function createConditionData(data: {
       }
     }
     rollData.humanoid = globalThis.MidiQOL.humanoid;
+    // Whether a provider answers a single service: a rule that stands for one (`isProvider('weaponMastery', 'midi-qol')`)
+    rollData.isProvider = isProvider;
     rollData.tokenUuid = data.workflow?.tokenUuid ?? data.tokenUuid;
     rollData.tokenId = (data.token as (TokenOrDocument))?.id ?? data.workflow?.token?.id; // deprecated
     if (data.workflow) {
@@ -5699,6 +5702,8 @@ export function createConditionData(data: {
       const workflow = data.workflow;
       const tagTarget = data.target ? tokenFor(data.target) : undefined;
       rollData.choices = workflow.choices;
+      // The weapon mastery dnd5e chose for the attack: set only for a weapon its user has mastered
+      rollData.mastery = (workflow.attackRoll?.options as { mastery?: string } | undefined)?.mastery;
       Object.defineProperty(rollData, "tags", { get: () => tagsView(workflow, tagTarget, rollData), enumerable: false, configurable: true });
     } else Object.defineProperty(rollData, "tags", { get: () => dataTagsView(rollData), enumerable: false, configurable: true });
     if (!data.activity && data.workflow) data.activity = data.workflow.activity;

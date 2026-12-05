@@ -715,6 +715,7 @@ Hooks.once('init', async function () {
   responsesService.register("midi-qol.items", midiItemReactions, { label: "midi-qol.Services.Member.reactionItems" });
   responsesService.register("midi-qol.opportunityAttacks", opportunityAttacks, { label: "midi-qol.OpportunityAttacks.Name" });
   defineRollRequestsService();
+  defineWeaponMasteryService();
   registerMidiRollAdapters();
   registerMidiRollKinds();
   damageModifiersService.register("midi-qol.targetedBonuses", targetedDamageBonusContributor, { label: "midi-qol.Services.Member.targetedBonuses" });
@@ -1471,6 +1472,7 @@ import { MIDI_ROLL_ADAPTERS, midiRollAdapters, registerMidiRollAdapters, workflo
 import { registerMidiRollKinds, registerRollKind, rollKind, rollKindIds } from "./module/services/rollRequests/kinds.js";
 import { routeRequest, supportsRequest } from "./module/services/rollRequests/route.js";
 import { PendingSaves } from "./module/services/rollRequests/pending.js";
+import { defineWeaponMasteryService } from "./module/services/weaponMastery/service.js";
 import { epicRolls, flashRolls, moduleRequest, monksTokenBar } from "./module/services/rollRequests/modules.js";
 import { midiItemReactions } from "./module/services/responses/provider.js";
 import { opportunityAttacks, setupOpportunityAttacks } from "./module/services/economy/opportunity.js";

@@ -9,6 +9,7 @@ import { skipConcentrationActorUuids } from "../patching.js";
 import { TokenDocumentSet, memberCount } from "../lib/tokenDocumentSet.js";
 import { Activity, ActivityUseConfiguration, RollDialogConfig, RollMessageConfig } from "../../globals.js";
 import { MODULE_ID, debugEnabled, error, i18n, i18nFormat, warn } from "../../midi-qol.js";
+import type { TriggerFacts } from "../utils.js";
 import { AugmentedEvent, TrapWorkflow, Workflow } from "../Workflow.js";
 import { TroubleShooter } from "../apps/TroubleShooter.js";
 import { configSettings, safeGetGameSetting } from "../settings.js";
@@ -58,6 +59,19 @@ export async function useAs(used: MidiActivity, actor: Actor.Implementation | nu
   return activity.use(usage, dialog, message);
 }
 
+/** A triggered use's item copy: the trigger's facts (@trigger), its untyped damage parts given the trigger's damage type */
+function triggeredCopyData(item: Item.Implementation, trigger: TriggerFacts): Record<string, unknown> {
+  const data: Record<string, unknown> = { flags: { [MODULE_ID]: { trigger } } };
+  if (!trigger.damageType) return data;
+  const activities = (item.toObject().system as { activities?: Record<string, { damage?: { parts?: { types?: string[] }[] } }> }).activities ?? {};
+  for (const [id, activity] of Object.entries(activities)) {
+    const parts = activity.damage?.parts;
+    if (!parts?.some(part => !part.types?.length)) continue;
+    foundry.utils.setProperty(data, `system.activities.${id}.damage.parts`, parts.map(part => part.types?.length ? part : { ...part, types: [trigger.damageType] }));
+  }
+  return data;
+}
+
 /** midi's work before dnd5e's use: done (with use()'s result), or the state the restarted use runs on. */
 export async function prepareUse(used: MidiActivity, usage: ActivityUseConfiguration, dialog: RollDialogConfig, message: RollMessageConfig): Promise<{ done: true, result: unknown } | { done: false, state: UseState }> {
   const stop = (result?: unknown) => ({ done: true as const, result });
@@ -88,9 +102,10 @@ export async function prepareUse(used: MidiActivity, usage: ActivityUseConfigura
   usage.midiOptions.workflowOptions.preSelectedTargetUuids ??= (usage.midiOptions.ignoreUserTargets ? [] : Array.from(game.user?.targets ?? []))
     .map(t => t.document.uuid).filter((uuid): uuid is string => !!uuid);
   if (debugEnabled > 0) warn("MidiQOL | MidiActivity | use | Called", usage, dialog, message);
-  // A use another use started reads that use's facts as @trigger: the copy is prepared with them (its DC, its damage)
+  // A use another use started reads that use's facts as @trigger: the copy is prepared with them (its DC, its damage),
+  // and its damage parts with no type deal the triggering use's (Graze: the weapon's)
   const trigger = usage.midiOptions.trigger;
-  let item = used.item.clone(trigger ? { flags: { [MODULE_ID]: { trigger } } } : {}, { keepId: true });
+  let item = used.item.clone(trigger ? triggeredCopyData(used.item, trigger) : {}, { keepId: true });
   // @ts-expect-error no dnd5e-types
   let activity = item.system.activities.get(used.id);
   let workflowClass = usage?.midi?.workflowClass ?? globalThis.MidiQOL.workflowClass;

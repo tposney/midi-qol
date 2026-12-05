@@ -690,6 +690,8 @@ export function injectMidiCompletions(): void {
       // Type checks
       actionType: { type: "property", detail: "string", info: "Action type (e.g. 'mwak', 'rwak', 'msak', 'rsak', 'save', 'heal', 'utility')" },
       hasDamage: { type: "property", detail: "boolean", info: "Whether activity has a damage roll" },
+      mastery: { type: "property", detail: "string | undefined", info: "The weapon mastery dnd5e chose for the attack (topple, push...); set only for a weapon its user has mastered" },
+      isProvider: { type: "function", detail: "(service, provider) => boolean", info: "Whether a provider answers a single service, e.g. isProvider('weaponMastery', 'midi-qol')" },
       hasHealing: { type: "property", detail: "boolean", info: "Whether activity has healing" },
       hasAttack: { type: "property", detail: "boolean", info: "Whether activity has an attack roll" },
       hasSave: { type: "property", detail: "boolean", info: "Whether activity has a saving throw" },

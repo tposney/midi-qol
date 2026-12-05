@@ -1,4 +1,5 @@
 import { MODULE_ID, ceInterface, i18n } from "../midi-qol.js";
+import { masteriesOverlap } from "./services/weaponMastery/service.js";
 import { checkMechanic, configSettings, safeGetGameSetting, safeSetGameSetting } from "./settings.js";
 import { TroubleShooter } from "./apps/TroubleShooter.js";
 
@@ -111,6 +112,11 @@ const FEATURE_OVERLAPS: FeatureOverlap[] = [
     if (configSettings.optionalRules?.coverCalculation === "levelsautocover") await safeSetGameSetting("simplecover5e", "libraryMode", true);
     else await safeSetGameSetting("levelsautocover", "automation", "never");
   } },
+  // midi's masteries chosen (the weaponMastery service turns CAT's setting off) but CAT's turned back on: both apply.
+  { id: "weaponMastery", sides: [
+    { source: MIDI, setting: "midi-qol.Overlaps.Settings.midiWeaponMastery", keys: ["midi-qol.ConfigSettings"], active: masteriesOverlap },
+    { source: "cat", setting: "midi-qol.Overlaps.Settings.catWeaponMastery", keys: ["cat.weaponMastery"], active: masteriesOverlap },
+  ], fix: async () => { await safeSetGameSetting("cat", "weaponMastery", "none"); } },
   // These replace the whole use, with no midi equivalent: the fix turns them off.
   { id: "damageReplaced", sides: [
     { source: MIDI, setting: "midi-qol.Overlaps.Settings.midiDamage", keys: [], active: () => true },

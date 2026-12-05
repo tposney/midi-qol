@@ -633,7 +633,8 @@
     "targetConfirmation",
     "tokenNames",
     "tokenVisuals",
-    "useFlow"
+    "useFlow",
+    "weaponMastery"
   ],
   "steps": [
     "midi-qol.Abort",
