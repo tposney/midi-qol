@@ -825,6 +825,7 @@ async function rollAbility(data: {
     isMagicSave,
     saveItemUuid,
     saveActivityUuid: sd.saveActivityUuid,
+    saveCover: sd.coverSaveBonus,
     isConcentrationCheck,
     workflowOptions,
     itemCardUuid,

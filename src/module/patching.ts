@@ -15,6 +15,7 @@ import { MidiRollChoiceDialog, PreComputedAdvantage } from "./apps/MidiRollChoic
 import Token = foundry.canvas.placeables.Token;
 import { AnyMutableObject } from "fvtt-types/utils";
 import { Activity, ActivityUseConfiguration, BasicRollConfig, RollDialogConfig, RollMessageConfig, RollProcessConfig } from "../globals.js";
+import { cardMidiState, recordList } from "./lib/cardState.js";
 import { Workflow } from "./Workflow.js";
 import { preferredActiveGM, socketlibSocket } from "./GMAction.js";
 import { MidiDependentsRegistry, MidiDependentDocumentMixin, actorEmbeddedByPath } from "./lib/MidiDependentsRegistry.js";
@@ -549,6 +550,52 @@ export function activityBonusRoll(activity: Activity | undefined, type: "save" |
   if (type === "check" && activity.ability === "spellcasting") rollData.mod = rollData.abilities?.[activity.spellcastingAbility ?? ""]?.mod ?? 0;
   const activityBonus = Roll.replaceFormulaData(formula, rollData, { missing: "0" });
   return activityBonus ? { parts: ["@activityBonus"], data: { activityBonus } } : undefined;
+}
+
+/** The use cards looked through for a save's waiting cover when the roll names no card (a sheet roll, another module's request) */
+const SAVE_COVER_CARDS = 20;
+
+/** The cover waiting for this actor's save: on the card the roll is for, else on the latest use card that has one */
+function pendingSaveCover(actor: Actor.Implementation, cardId: unknown): number | undefined {
+  const cards = typeof cardId === "string" && cardId ? [game.messages?.get(cardId)] : (game.messages?.contents ?? []).slice(-SAVE_COVER_CARDS).reverse();
+  for (const card of cards) {
+    for (const record of recordList(cardMidiState(card ?? undefined)?.records)) {
+      if (!record.saveCoverPending || typeof record.saveTotal === "number") continue;
+      const token = fromUuidSync(record.uuid, { strict: false });
+      if (token instanceof TokenDocument && token.actor?.uuid === actor.uuid) return record.saveCoverPending;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * A Dexterity save a use is waiting on gets the cover midi calculated for it (Workflow#prepareSaveCover) as a part of
+ * the roll, on whichever client rolls it and however (midi's request, the card's button, a sheet, another module's
+ * request): the total is right for everything that sees the roll, and nothing is added afterwards. From the request,
+ * else the use's card. Returns the bonus still to add when Dexterity is one of several abilities to choose from
+ * (appendSaveCover, once the choice is made).
+ */
+function addSaveCover(actor: Actor.Implementation, config: RollProcessConfig, rollIds: string[], cardId: unknown): number | undefined {
+  if (!rollIds.includes("dex") || config.hookNames?.includes("concentration")) return undefined;
+  if (config.rolls?.some(r => r.data && "midiCover" in r.data)) return undefined;
+  const bonus = config.midiOptions?.saveCover ?? pendingSaveCover(actor, cardId);
+  if (!bonus) return undefined;
+  if (rollIds.length > 1) return bonus;
+  const first: BasicRollConfig = config.rolls?.[0] ?? {};
+  first.parts = [...(first.parts ?? []), `@midiCover[${i18n("DND5E.Cover")}]`];
+  first.data = { ...(first.data ?? {}), midiCover: bonus };
+  first.options = { ...(first.options ?? {}), [MODULE_ID]: { ...(first.options?.[MODULE_ID] ?? {}), saveCover: bonus } };
+  if (!config.rolls?.length) config.rolls = [first];
+  return undefined;
+}
+
+/** The cover as a term of a roll built but not yet rolled, marked as addSaveCover marks it */
+function appendSaveCover(roll: Roll | undefined, bonus: number): void {
+  if (!roll || foundry.utils.getProperty(roll, `options.${MODULE_ID}.saveCover`)) return;
+  const OperatorTerm = foundry.dice.terms.OperatorTerm;
+  roll.terms.push(new OperatorTerm({ operator: "+" }), new NumericTerm({ number: bonus, options: { flavor: i18n("DND5E.Cover") } }));
+  roll.resetFormula();
+  foundry.utils.setProperty(roll, `options.${MODULE_ID}.saveCover`, bonus);
 }
 
 /** Add the bonus of the activity a requested roll is for, unless the caller (a card button) already did */
@@ -1388,6 +1435,7 @@ async function doD20Roll(this: Actor.Implementation, wrapped, kind: D20RollKind,
     message.create = false;
     const originatingCardId = linkRollToCard(message, config.midiOptions);
     addActivityBonus(config, kind.rollType === "save" ? "save" : "check");
+    const chosenSaveCover = kind.rollType === "save" ? addSaveCover(this, config, rollIds, originatingCardId ?? foundry.utils.getProperty(message, "data.system.origin")) : undefined;
     const midiOptions = config.midiOptions;
 
     // Trackers per choice: passed from the workflow (via GMAction), none for another module's roll, else computed
@@ -1442,6 +1490,7 @@ async function doD20Roll(this: Actor.Implementation, wrapped, kind: D20RollKind,
       dialogShown = !!dialogData.configure;
       // The choice made in the dialog
       if (configData[kind.idKey] && configData[kind.idKey] !== rollId) rollId = configData[kind.idKey];
+      if (chosenSaveCover && rollId === "dex") appendSaveCover(rolls[0], chosenSaveCover);
       const tracker = advantageMap[rollId ?? ""]?.tracker;
       if (tracker instanceof RollModifierTracker) {
         if (tracker.modifiers.willFail) success = false;

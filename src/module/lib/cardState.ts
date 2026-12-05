@@ -58,6 +58,8 @@ export type RecordFacts = {
   saveTotal?: number | null,
   // Cover at the save; total cover from a module makes it automatic
   saveCover?: "half" | "threeQuarters" | "total", saveCoverAuto?: boolean,
+  // Calculated cover for a save not yet rolled: the roll's client adds it to the roll (patching addSaveCover)
+  saveCoverPending?: number | null,
   // Advantage mode, and why: [type, source, name]
   saveMode?: number | null, saveAttribution?: string[][],
   // For the damage tray: the damage calculation's Uncanny Dodge
@@ -104,7 +106,7 @@ export function cardStateSchema() {
     records: new TypedObjectField(new TypedObjectField(new SchemaField({
       uuid: new StringField({ required: true, blank: false }),
       ...Object.fromEntries(Object.keys(RECORD_SETS).map(key => [key, bool()])),
-      saveTotal: num(), saveCover: new StringField({ ...unset, choices: ["half", "threeQuarters", "total"] }), saveCoverAuto: bool(), saveMode: num(),
+      saveTotal: num(), saveCover: new StringField({ ...unset, choices: ["half", "threeQuarters", "total"] }), saveCoverAuto: bool(), saveCoverPending: num(), saveMode: num(),
       saveAttribution: new ArrayField(new ArrayField(new StringField()), unset),
       uncannyDodge: bool(), uncannyDodgeIcon: str(),
       otherDamage: bool(), ammunitionDamage: bool(), preSelected: num(),

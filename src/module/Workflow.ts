@@ -1878,6 +1878,8 @@ export class Workflow {
   /** Each target's damage entries, one per damage list (other damage may have its own), by token uuid (processDamageRoll); not stored */
   targetDamage: Record<string, DamageListEntry[]> | undefined;
   targetSaveDetails: Record<string, SaveDetails> | undefined;  // Per-target SaveDetails for attribution tracking
+  /** Each save target's calculated cover bonus by token uuid, from before the saves were requested (prepareSaveCover); unset between save checks */
+  saveCoverBonuses: Record<string, number> | undefined;
 
   /** Get save rolls keyed by target UUID - derived from targetSaveDetails */
   // A rebuilt workflow's save rolls, from its card (#restoreFromCard), until it processes saves of its own
@@ -3143,6 +3145,7 @@ export class Workflow {
       this.initSaveResults();  // Ensure saveResults is initialized even without a save
       return this.WorkflowState_SavesComplete;
     }
+    await this.prepareSaveCover();
     await this.displaySaveTargets();
     this.initSaveResults();
     if (configSettings.autoCheckSaves !== "none") {
@@ -3165,6 +3168,7 @@ export class Workflow {
         Hooks.off("updateChatMessage", monksId);
         //@ts-expect-error flash-rolls-5e custom hook
         Hooks.off("flash-rolls-5e.rollComplete", flashId);
+        this.clearSaveCoverPending();
       }
       if (debugEnabled > 1) debug("Check Saves: ", this.saveRequests, this.saveTimeouts, this.saves);
       if (debugEnabled > 1) debug("Check Saves: renderChat message hooks length ", Hooks.events["renderChatMessageHTML"]?.length)
@@ -6003,16 +6007,16 @@ export class Workflow {
    * @param saveRoll The save roll result
    * @param saved Whether the target saved
    * @param rollDC The save DC (or undefined if no DC)
-   * @param coverSaveBonus Computed cover bonus (for label when no cover status); total cover displays as ∞
+   * @param totalCover The target has total cover: an automatic save, displayed as ∞
    */
   protected async buildSaveDisplayEntry(
     target: TokenOrDocument,
     saveRoll: Roll,
     saved: boolean,
     rollDC: number | undefined,
-    coverSaveBonus: number = 0,
+    totalCover: boolean = false,
   ): Promise<void> {
-    const saveRollTotal = coverSaveBonus >= TOTAL_COVER ? Infinity : (saveRoll.total ?? 0);
+    const saveRollTotal = totalCover ? Infinity : (saveRoll.total ?? 0);
 
     const img = await this.getTargetPortraitImage(target);
     const isPlayerOwned = target.actor?.hasPlayerOwner ?? false;
@@ -6058,11 +6062,11 @@ export class Workflow {
     const title = getAdvantageModeTitle(mode);
     const attributionTooltip = await renderAttributionTooltip(advMode?.attribution ?? {}, title);
 
-    // Determine cover label from effective cover (status + module delta)
-    // coverSaveBonus is the delta above status; add status back for display purposes
+    // The cover the save was rolled with: its cover status (in dnd5e's save) and the calculated cover in the roll
     //@ts-expect-error no dnd5e-types
     const statusSaveCover: number = target.actor?.system?.attributes?.ac?.cover ?? 0;
-    const totalSaveCover = statusSaveCover + coverSaveBonus;
+    const rollCover = Number(foundry.utils.getProperty(saveRoll, `options.${MODULE_ID}.saveCover`) ?? 0);
+    const totalSaveCover = totalCover ? TOTAL_COVER : statusSaveCover + rollCover;
     let coverLabel: string | undefined;
     if (totalSaveCover >= TOTAL_COVER) coverLabel = "systems/dnd5e/icons/svg/statuses/cover-total.svg";
     else if (totalSaveCover >= THREE_QUARTERS_COVER) coverLabel = "systems/dnd5e/icons/svg/statuses/cover-three-quarters.svg";
@@ -6071,7 +6075,8 @@ export class Workflow {
     if (targetDocument) this.#persisted.setRecordFacts(targetDocument, {
       saveTotal: isFinite(saveRollTotal) ? saveRollTotal : null,
       saveCover: totalSaveCover >= TOTAL_COVER ? "total" : totalSaveCover >= THREE_QUARTERS_COVER ? "threeQuarters" : totalSaveCover >= HALF_COVER ? "half" : undefined,
-      saveCoverAuto: coverSaveBonus >= TOTAL_COVER || undefined,
+      saveCoverAuto: totalCover || undefined,
+      saveCoverPending: null,
       saveMode: mode || null,
       saveAttribution: advMode?.attribution && !foundry.utils.isEmpty(advMode.attribution) ? attributionTriples(advMode.attribution) : undefined
     });
@@ -6948,6 +6953,70 @@ export class Workflow {
     return { promise, requestCard: undefined };
   }
 
+  /** Where a save's cover is measured from when the use placed an area: its template, or its region's origin */
+  protected async saveCoverOrigin(): Promise<{ template?: foundry.canvas.placeables.MeasuredTemplate.Implementation | null, templateCoverOrigin?: { x: number, y: number, elevation?: number } }> {
+    // Get template for area target saves (also when templateUuid is set explicitly via midiOptions)
+    // v14: templates are backed by Regions — resolve either type for cover origin
+    let template: foundry.canvas.placeables.MeasuredTemplate.Implementation | undefined | null;
+    let templateCoverOrigin: { x: number, y: number, elevation?: number } | undefined;
+    if (this.templateUuid) {
+      const doc = await fromUuid(this.templateUuid);
+      if (doc?.documentName === "Region") {
+        // v14 Region-backed template: extract cover origin from shape data
+        const regionDoc = doc as RegionDocument.Implementation;
+        const origin = regionShapeOrigin(regionDoc);
+        if (origin) templateCoverOrigin = { ...origin, elevation: regionDoc.elevation?.bottom ?? 0 };
+      } else {
+        const templateDoc = doc as MeasuredTemplateDocument | null;
+        template = templateDoc?.object ?? undefined;
+        // If we have a placeable, compute cover origin from it
+        if (template) {
+          templateCoverOrigin = foundry.utils.duplicate(template.center);
+          const dimensions = canvas.dimensions;
+          if (template.document.t === "rect") {
+            templateCoverOrigin.x += (template.document.width ?? 1) / (dimensions?.distance ?? 5) / 2 * (dimensions?.size ?? 100);
+            templateCoverOrigin.y += (template.document.width ?? 1) / (dimensions?.distance ?? 5) / 2 * (dimensions?.size ?? 100);
+          }
+          templateCoverOrigin.elevation = template.document.elevation;
+        }
+      }
+    }
+    return { template, templateCoverOrigin };
+  }
+
+  /**
+   * Each save target's calculated cover (what a cover module adds above its cover status), worked out before the saves
+   * are requested: kept for adjudication and, for a bonus, on the target's card record, where the client that rolls
+   * the save finds it and adds it to the roll (patching addSaveCover), so the total is right for everything that sees
+   * the roll. Total cover is not a bonus: the save succeeds (processTargetSaveResult). Save checking works out no cover.
+   */
+  async prepareSaveCover(): Promise<void> {
+    const bonuses: Record<string, number> = this.saveCoverBonuses = {};
+    if (configSettings.autoCheckSaves === "none" || !this.saveActivity) return;
+    const { rollType, rollAbilities } = this.determineRollTypeAndAction();
+    // Cover is for a Dexterity save: one of several abilities, it is added when Dexterity is the one rolled
+    if (rollType !== "save" || !rollAbilities.includes("dex")) return;
+    const { template, templateCoverOrigin } = await this.saveCoverOrigin();
+    const hitSet = this.hitTargets.union(this.hitTargetsEC);
+    for (const document of hitSet.documents) {
+      const target: TokenOrDocument = hitSet.placeableOf(document) ?? document;
+      if (!target.actor || !document.uuid) continue;
+      const bonus = await this.calculateCoverSaveBonus(target, template, "dex", templateCoverOrigin);
+      bonuses[document.uuid] = bonus;
+      if (bonus > 0 && bonus < TOTAL_COVER) this.#persisted.setRecordFacts(document, { saveCoverPending: bonus });
+    }
+  }
+
+  /** The saves are over (rolled or not): no cover is left waiting for a roll */
+  clearSaveCoverPending(): void {
+    const hitSet = this.hitTargets.union(this.hitTargetsEC);
+    for (const document of hitSet.documents) {
+      const bonus = document.uuid ? this.saveCoverBonuses?.[document.uuid] : undefined;
+      if (bonus && bonus < TOTAL_COVER) this.#persisted.setRecordFacts(document, { saveCoverPending: null });
+    }
+    this.saveCoverBonuses = undefined;
+  }
+
   /**
    * Process a single target's save result - determine if saved, apply bonuses, update tracking sets
    */
@@ -6956,26 +7025,15 @@ export class Workflow {
     result: Roll[],
     context: ProcessTargetSaveContext
   ): Promise<void> {
-    const { rollDC, rollAbility, rollType, template, templateCoverOrigin, D20Roll } = context;
+    const { rollDC, rollAbility, rollType, D20Roll } = context;
 
     let saveRollTotal = result.reduce((acc, r) => acc + r.total!, 0);
     let saveRolls = result;
     this.updateAdvantageTrackingFromRoll(target, result);
     let { isFumble, isCritical } = this.determineCriticalOrFumble(saveRolls[0], saveRollTotal);
-    const coverSaveBonus = await this.calculateCoverSaveBonus(target, template, rollAbility, templateCoverOrigin);
-    if (coverSaveBonus > 0 && coverSaveBonus < TOTAL_COVER && saveRolls[0]) {
-      // Inject cover bonus into the roll so it's visible in the roll tooltip
-      const OperatorTerm = foundry.dice.terms.OperatorTerm;
-      const NumericTerm = foundry.dice.terms.NumericTerm;
-      saveRolls[0].terms.push(
-        new OperatorTerm({ operator: "+" }),
-        new NumericTerm({ number: coverSaveBonus, options: { flavor: i18n("DND5E.Cover") } })
-      );
-      saveRolls[0].resetFormula();
-      //@ts-expect-error _total is protected
-      saveRolls[0]._total += coverSaveBonus;
-      saveRollTotal += coverSaveBonus;
-    }
+    // Cover is a part of the roll already (patching addSaveCover); total cover is not a bonus, the save succeeds
+    const targetUuid = getTokenDocument(target)?.uuid;
+    const totalCover = ((targetUuid ? this.saveCoverBonuses?.[targetUuid] : undefined) ?? 0) >= TOTAL_COVER;
 
     // Adjust the save dc if something changed it during the roll
     let resultDC = rollDC ?? 0;
@@ -6989,7 +7047,7 @@ export class Workflow {
     if (this.checkSculptOrCarefulSpells(target)) {
       saved = true;
     }
-    if (coverSaveBonus >= TOTAL_COVER) {
+    if (totalCover) {
       saved = true;
     }
 
@@ -7049,7 +7107,7 @@ export class Workflow {
     this.updateSaveFailSets(target, saved);
 
     if (game.user?.isGM) log(`Ability save/check: ${target.name} rolled ${saveRollTotal} vs ${rollAbility} DC ${rollDC}`);
-    await this.buildSaveDisplayEntry(target, saveRolls[0], saved, rollDC, coverSaveBonus);
+    await this.buildSaveDisplayEntry(target, saveRolls[0], saved, rollDC, totalCover);
   }
 
   /**
@@ -7255,6 +7313,7 @@ export class Workflow {
 
   /** Rolls the hit targets' saves: this.saves the ones that saved, this.failedSaves the rest */
   async checkSaves(whisper = false, simulate = false) {
+    if (!this.saveCoverBonuses) await this.prepareSaveCover();
     if (!simulate) await this.flushCardWrites();
     this.initSaveResults();
     this.targetSaveDetails = {};
@@ -7327,6 +7386,8 @@ export class Workflow {
         this.saveDetails = saveDetails;
         // Store per-target saveDetails for later retrieval during result processing
         const targetUuid = getTokenDocument(target)?.uuid;
+        const cover = targetUuid ? this.saveCoverBonuses?.[targetUuid] : undefined;
+        if (cover && cover < TOTAL_COVER) saveDetails.coverSaveBonus = cover;
         if (targetUuid && this.targetSaveDetails) this.targetSaveDetails[targetUuid] = saveDetails;
         // preTargetSave: modules and target macros may change saveDetails/tracker before the roll. Every target, as its
         // Token, or its TokenDocument when it has none (another scene or level)
@@ -7400,35 +7461,8 @@ export class Workflow {
     const results = this.normalizeRollResults(rawResults, D20Roll);
     this.saveResults = results.filter(r => !!r).flat();
 
-    // Get template for area target saves (also when templateUuid is set explicitly via midiOptions)
-    // v14: templates are backed by Regions — resolve either type for cover origin
-    let template: foundry.canvas.placeables.MeasuredTemplate.Implementation | undefined | null;
-    let templateCoverOrigin: { x: number, y: number, elevation?: number } | undefined;
-    if (this.templateUuid) {
-      const doc = await fromUuid(this.templateUuid);
-      if (doc?.documentName === "Region") {
-        // v14 Region-backed template: extract cover origin from shape data
-        const regionDoc = doc as RegionDocument.Implementation;
-        const origin = regionShapeOrigin(regionDoc);
-        if (origin) templateCoverOrigin = { ...origin, elevation: regionDoc.elevation?.bottom ?? 0 };
-      } else {
-        const templateDoc = doc as MeasuredTemplateDocument | null;
-        template = templateDoc?.object ?? undefined;
-        // If we have a placeable, compute cover origin from it
-        if (template) {
-          templateCoverOrigin = foundry.utils.duplicate(template.center);
-          const dimensions = canvas.dimensions;
-          if (template.document.t === "rect") {
-            templateCoverOrigin.x += (template.document.width ?? 1) / (dimensions?.distance ?? 5) / 2 * (dimensions?.size ?? 100);
-            templateCoverOrigin.y += (template.document.width ?? 1) / (dimensions?.distance ?? 5) / 2 * (dimensions?.size ?? 100);
-          }
-          templateCoverOrigin.elevation = template.document.elevation;
-        }
-      }
-    }
-
     // Process each target's save result
-    const processContext = { rollDC, rollAbility: rollAbilities[0], rollType, template, templateCoverOrigin, D20Roll };
+    const processContext = { rollDC, rollAbility: rollAbilities[0], rollType, D20Roll };
     let i = 0;
     for (let target of allHitTargets) {
       if (!target.actor) continue; // these were skipped when doing the rolls so they can be skipped now
@@ -9346,6 +9380,7 @@ export class TrapWorkflow extends Workflow {
       Hooks.off("updateChatMessage", monksId);
       //@ts-expect-error flash-rolls-5e custom hook
       Hooks.off("flash-rolls-5e.rollComplete", flashId);
+      this.clearSaveCoverPending();
     }
     if (debugEnabled > 1) debug("Check Saves: renderChat message hooks length ", Hooks.events["renderChatMessageHTML"]?.length);
     const saveDisplay = saveDisplayMode();
