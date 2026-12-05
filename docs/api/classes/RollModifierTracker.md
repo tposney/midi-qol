@@ -4,7 +4,7 @@
 
 A roll's modifiers and where each came from: advantage and disadvantage, critical and fumble, automatic success or failure, minimum and maximum.
 
-Defined in `module/lib/RollModifierTracker.ts:383`
+Defined in `module/lib/RollModifierTracker.ts:399`
 
 ## Index
 
@@ -42,7 +42,7 @@ advantage: AdvantageDisadvantageTracker
 
 *No comment in the source.*
 
-Defined in `module/lib/RollModifierTracker.ts:385`
+Defined in `module/lib/RollModifierTracker.ts:401`
 
 ### advantageMode
 
@@ -52,7 +52,7 @@ advantageMode: number
 
 ADV_MODE: ADVANTAGE, DISADVANTAGE or NORMAL
 
-Defined in `module/lib/RollModifierTracker.ts:506`
+Defined in `module/lib/RollModifierTracker.ts:522`
 
 ### attribution
 
@@ -62,7 +62,7 @@ attribution: AdvantageAttributionMap
 
 *No comment in the source.*
 
-Defined in `module/lib/RollModifierTracker.ts:421`
+Defined in `module/lib/RollModifierTracker.ts:437`
 
 ### claims
 
@@ -72,7 +72,7 @@ claims: { advantage: boolean, disadvantage: boolean }
 
 The sides any of the roll's known sources (midi's, its dnd5e roll mode fields and rules) asks for, before suppression
 
-Defined in `module/lib/RollModifierTracker.ts:474`
+Defined in `module/lib/RollModifierTracker.ts:490`
 
 ### counts
 
@@ -82,7 +82,7 @@ counts: AdvantageCounts
 
 midi's sources as dnd5e's advantage counts
 
-Defined in `module/lib/RollModifierTracker.ts:432`
+Defined in `module/lib/RollModifierTracker.ts:448`
 
 ### critical
 
@@ -92,7 +92,7 @@ critical: CriticalFumbleTracker
 
 *No comment in the source.*
 
-Defined in `module/lib/RollModifierTracker.ts:387`
+Defined in `module/lib/RollModifierTracker.ts:403`
 
 ### disadvantage
 
@@ -102,7 +102,7 @@ disadvantage: AdvantageDisadvantageTracker
 
 *No comment in the source.*
 
-Defined in `module/lib/RollModifierTracker.ts:386`
+Defined in `module/lib/RollModifierTracker.ts:402`
 
 ### dnd5eVerdict
 
@@ -112,7 +112,7 @@ dnd5eVerdict: { advantage: boolean, disadvantage: boolean }
 
 dnd5e's verdict on midi's sources with the roll's own, before held keys: what midi gives the roll config
 
-Defined in `module/lib/RollModifierTracker.ts:454`
+Defined in `module/lib/RollModifierTracker.ts:470`
 
 ### fumble
 
@@ -122,7 +122,7 @@ fumble: CriticalFumbleTracker
 
 *No comment in the source.*
 
-Defined in `module/lib/RollModifierTracker.ts:388`
+Defined in `module/lib/RollModifierTracker.ts:404`
 
 ### hasAdvantage
 
@@ -132,7 +132,7 @@ hasAdvantage: true | undefined
 
 *No comment in the source.*
 
-Defined in `module/lib/RollModifierTracker.ts:529`
+Defined in `module/lib/RollModifierTracker.ts:545`
 
 ### hasDisadvantage
 
@@ -142,7 +142,7 @@ hasDisadvantage: true | undefined
 
 *No comment in the source.*
 
-Defined in `module/lib/RollModifierTracker.ts:533`
+Defined in `module/lib/RollModifierTracker.ts:549`
 
 ### isCritical
 
@@ -152,7 +152,7 @@ isCritical: boolean
 
 *No comment in the source.*
 
-Defined in `module/lib/RollModifierTracker.ts:537`
+Defined in `module/lib/RollModifierTracker.ts:553`
 
 ### isFumble
 
@@ -162,7 +162,7 @@ isFumble: boolean
 
 *No comment in the source.*
 
-Defined in `module/lib/RollModifierTracker.ts:541`
+Defined in `module/lib/RollModifierTracker.ts:557`
 
 ### modifiers
 
@@ -172,7 +172,7 @@ modifiers: RollValueTracker
 
 *No comment in the source.*
 
-Defined in `module/lib/RollModifierTracker.ts:389`
+Defined in `module/lib/RollModifierTracker.ts:405`
 
 ## Methods
 
@@ -194,7 +194,7 @@ addAttribution(type: AdvantageAttributionType, source: string, displayName: stri
 
 **Returns** `void`
 
-Defined in `module/lib/RollModifierTracker.ts:416`
+Defined in `module/lib/RollModifierTracker.ts:432`
 
 ### reconcileWithRoll
 
@@ -213,7 +213,7 @@ The roll as made, where it differs from the verdict: dnd5e adds held keys to the
 
 **Returns** `void`
 
-Defined in `module/lib/RollModifierTracker.ts:517`
+Defined in `module/lib/RollModifierTracker.ts:533`
 
 ### reset
 
@@ -225,7 +225,7 @@ reset(): void
 
 **Returns** `void`
 
-Defined in `module/lib/RollModifierTracker.ts:545`
+Defined in `module/lib/RollModifierTracker.ts:561`
 
 ### restore
 
@@ -243,7 +243,7 @@ restore(data: ReturnType<RollModifierTracker["toJSON"]> & Record<string, any>): 
 
 **Returns** `void`
 
-Defined in `module/lib/RollModifierTracker.ts:570`
+Defined in `module/lib/RollModifierTracker.ts:586`
 
 ### setFinalMode
 
@@ -263,7 +263,7 @@ setFinalMode(mode: number, source: string, displayName: string): void
 
 **Returns** `void`
 
-Defined in `module/lib/RollModifierTracker.ts:523`
+Defined in `module/lib/RollModifierTracker.ts:539`
 
 ### toJSON
 
@@ -275,7 +275,7 @@ toJSON(): object
 
 **Returns** `object`
 
-Defined in `module/lib/RollModifierTracker.ts:557`
+Defined in `module/lib/RollModifierTracker.ts:573`
 
 ### useDnd5eSources
 
@@ -295,4 +295,4 @@ The roll's dnd5e roll mode fields and advantage rules take part in the verdict
 
 **Returns** `void`
 
-Defined in `module/lib/RollModifierTracker.ts:448`
+Defined in `module/lib/RollModifierTracker.ts:464`

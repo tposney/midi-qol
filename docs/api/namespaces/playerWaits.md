@@ -4,7 +4,7 @@
 
 Waits on a player's answer (a save, check, reaction or bonus): begun and settled by the holder, shown to the GMs, who can answer for the player
 
-Defined in `midi-qol.ts:398`
+Defined in `midi-qol.ts:400`
 
 ## Index
 
@@ -35,7 +35,7 @@ Begin a wait on a player: the GM sees it in the player list and can answer for t
 
 **Returns** `PlayerWait<T> | undefined`
 
-Defined in `module/lib/playerWaits.ts:150`
+Defined in `module/lib/playerWaits.ts:165`
 
 ### claim
 
@@ -53,7 +53,7 @@ Claim a wait for the player's own answer, before acting on it (using a reaction)
 
 **Returns** `Promise<boolean>`
 
-Defined in `module/lib/playerWaits.ts:312`
+Defined in `module/lib/playerWaits.ts:327`
 
 ### endOwnedBy
 
@@ -71,7 +71,7 @@ End the waits an owner (a workflow) began and no longer needs: it was removed be
 
 **Returns** `void`
 
-Defined in `module/lib/playerWaits.ts:269`
+Defined in `module/lib/playerWaits.ts:284`
 
 ### known
 
@@ -83,7 +83,7 @@ known(): WaitInfo[]
 
 **Returns** `WaitInfo[]`
 
-Defined in `module/lib/playerWaits.ts:102`
+Defined in `module/lib/playerWaits.ts:117`
 
 ### settle
 
@@ -102,7 +102,7 @@ Settle a wait on the client holding it.
 
 **Returns** `Promise<boolean>`
 
-Defined in `module/lib/playerWaits.ts:297`
+Defined in `module/lib/playerWaits.ts:312`
 
 ### track
 
@@ -121,4 +121,4 @@ Track a request that waits on a player. `start` sends the request (given the wai
 
 **Returns** `Promise<T>`
 
-Defined in `module/lib/playerWaits.ts:213`
+Defined in `module/lib/playerWaits.ts:228`

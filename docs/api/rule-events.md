@@ -6,7 +6,7 @@ What a rule's `on` may name, besides `point:<id>` and `fact:<id>`.
 
 | Id | Description | Defined in |
 |---|---|---|
-| `action` | An action a creature can take (the bearer, or one near it): listed at the bearer's turn start | module/lib/entries/activityActions.ts:331 |
+| `action` | An action a creature can take (the bearer, or one near it): listed at the bearer's turn start | module/lib/entries/activityActions.ts:323 |
 | `attacked` | The bearer is attacked: the roll is made, the result not yet known | module/lib/entries/useEvents.ts:625 |
 | `attacks` | The bearer makes an attack | module/lib/entries/bearerEvents.ts:73 |
 | `bloodied` | The bearer drops to half its hit points or fewer | module/lib/entries/bearerEvents.ts:70 |

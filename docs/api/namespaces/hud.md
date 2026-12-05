@@ -4,7 +4,7 @@
 
 The HUD registry by role (combat, party, turn order): register a HUD, and read or set the table's and each player's choice.
 
-Defined in `module/services/turnModel/hud.ts:227`
+Defined in `module/services/turnModel/hud.ts:222`
 
 ## Index
 
@@ -43,7 +43,7 @@ active(role?: HudRole): { id: string, provider: HudProvider } | undefined
 
 **Returns** `{ id: string, provider: HudProvider } | undefined`
 
-Defined in `module/services/turnModel/hud.ts:228`
+Defined in `module/services/turnModel/hud.ts:223`
 
 ### choice
 
@@ -62,7 +62,7 @@ choice(role?: HudRole, userId?: string): string
 
 **Returns** `string`
 
-Defined in `module/services/turnModel/hud.ts:228`
+Defined in `module/services/turnModel/hud.ts:223`
 
 ### choose
 
@@ -82,7 +82,7 @@ choose(id: string, role?: HudRole, userId?: string): Promise<undefined>
 
 **Returns** `Promise<undefined>`
 
-Defined in `module/services/turnModel/hud.ts:229`
+Defined in `module/services/turnModel/hud.ts:224`
 
 ### chooseForTable
 
@@ -101,7 +101,7 @@ chooseForTable(id: string, role: HudRole): Promise<void>
 
 **Returns** `Promise<void>`
 
-Defined in `module/services/turnModel/hud.ts:229`
+Defined in `module/services/turnModel/hud.ts:224`
 
 ### cycle
 
@@ -113,7 +113,7 @@ cycle(): Promise<void>
 
 **Returns** `Promise<void>`
 
-Defined in `module/services/turnModel/hud.ts:229`
+Defined in `module/services/turnModel/hud.ts:224`
 
 ### list
 
@@ -131,7 +131,7 @@ list(role?: HudRole): { id: string, label: string, role: HudRole, available: boo
 
 **Returns** `{ id: string, label: string, role: HudRole, available: boolean }[]`
 
-Defined in `module/services/turnModel/hud.ts:228`
+Defined in `module/services/turnModel/hud.ts:223`
 
 ### openSettings
 
@@ -143,7 +143,7 @@ midi's Turn HUD window; set by apps/TurnHudConfig.ts
 
 **Returns** `void`
 
-Defined in `module/services/turnModel/hud.ts:237`
+Defined in `module/services/turnModel/hud.ts:232`
 
 ### playerChoice
 
@@ -162,7 +162,7 @@ playerChoice(role?: HudRole, userId?: string): string
 
 **Returns** `string`
 
-Defined in `module/services/turnModel/hud.ts:228`
+Defined in `module/services/turnModel/hud.ts:223`
 
 ### refresh
 
@@ -174,7 +174,7 @@ refresh(): Promise<void>
 
 **Returns** `Promise<void>`
 
-Defined in `module/services/turnModel/hud.ts:229`
+Defined in `module/services/turnModel/hud.ts:224`
 
 ### register
 
@@ -193,7 +193,7 @@ register(id: string, provider: HudProvider): () => void
 
 **Returns** `() => void`
 
-Defined in `module/services/turnModel/hud.ts:228`
+Defined in `module/services/turnModel/hud.ts:223`
 
 ### switcher
 
@@ -212,7 +212,7 @@ The switcher menu at an element (a HUD's own switcher button); set by apps/TurnH
 
 **Returns** `void`
 
-Defined in `module/services/turnModel/hud.ts:235`
+Defined in `module/services/turnModel/hud.ts:230`
 
 ### tableChoice
 
@@ -230,7 +230,7 @@ tableChoice(role: HudRole): string
 
 **Returns** `string`
 
-Defined in `module/services/turnModel/hud.ts:229`
+Defined in `module/services/turnModel/hud.ts:224`
 
 ### token
 
@@ -242,7 +242,7 @@ token(): TokenDocument.Implementation | undefined
 
 **Returns** `TokenDocument.Implementation | undefined`
 
-Defined in `module/services/turnModel/hud.ts:229`
+Defined in `module/services/turnModel/hud.ts:224`
 
 ## Variables
 
@@ -254,4 +254,4 @@ roles: readonly HudRole[]
 
 *No comment in the source.*
 
-Defined in `module/services/turnModel/hud.ts:230`
+Defined in `module/services/turnModel/hud.ts:225`

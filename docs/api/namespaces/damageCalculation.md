@@ -4,7 +4,7 @@
 
 midi's steps in dnd5e's damage calculation, by id: get, replace or add one, remove one, and the order they run in
 
-Defined in `midi-qol.ts:488`
+Defined in `midi-qol.ts:490`
 
 ## Index
 

@@ -4,7 +4,7 @@
 
 Hear what happened: raised once, after it happened; a handler can't change or cancel it (api/contracts.ts). World facts (lib/worldFacts.ts) are raised on every client: `on` (one of `places`) says which runs the handler
 
-Defined in `midi-qol.ts:350`
+Defined in `midi-qol.ts:352`
 
 ## Index
 

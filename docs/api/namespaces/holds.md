@@ -4,7 +4,7 @@
 
 The GM's hold: uses stopped at a hold point (attack, saves, damage, effects) or a Confirm Roll stop; listed, released, dropped; the world's and an actor's points; the panel
 
-Defined in `midi-qol.ts:577`
+Defined in `midi-qol.ts:579`
 
 ## Index
 
@@ -38,7 +38,7 @@ Drop a held use: it is cancelled where it runs
 
 **Returns** `Promise<string | undefined>`
 
-Defined in `module/lib/holds.ts:159`
+Defined in `module/lib/holds.ts:166`
 
 ### list
 
@@ -50,7 +50,7 @@ The uses held now (their cards): newest first
 
 **Returns** `{ card: ChatMessage.Implementation, hold: UseHold }[]`
 
-Defined in `module/lib/holds.ts:69`
+Defined in `module/lib/holds.ts:82`
 
 ### open
 
@@ -62,7 +62,7 @@ open(): undefined
 
 **Returns** `undefined`
 
-Defined in `midi-qol.ts:577`
+Defined in `midi-qol.ts:579`
 
 ### pointsFor
 
@@ -80,7 +80,7 @@ Where a use holds: the call's points (false: none), else the world's and its act
 
 **Returns** `HoldPoint[]`
 
-Defined in `module/lib/holds.ts:49`
+Defined in `module/lib/holds.ts:50`
 
 ### release
 
@@ -99,7 +99,7 @@ Release a held use (with the GM's changes): run where the use runs (its card's a
 
 **Returns** `Promise<string | undefined>`
 
-Defined in `module/lib/holds.ts:128`
+Defined in `module/lib/holds.ts:135`
 
 ### setActor
 
@@ -118,7 +118,7 @@ setActor(actor: Actor.Implementation, value: HoldPoint[]): Promise<Actor<"base" 
 
 **Returns** `Promise<Actor<"base" | ModuleSubType> | undefined>`
 
-Defined in `module/lib/holds.ts:219`
+Defined in `module/lib/holds.ts:227`
 
 ### setWorld
 
@@ -136,7 +136,7 @@ setWorld(value: HoldPoint[]): Promise<("attack" | "damage" | "effects" | "saves"
 
 **Returns** `Promise<("attack" | "damage" | "effects" | "saves")[]>`
 
-Defined in `module/lib/holds.ts:218`
+Defined in `module/lib/holds.ts:226`
 
 ### world
 
@@ -148,7 +148,7 @@ The world's hold points (every use)
 
 **Returns** `HoldPoint[]`
 
-Defined in `module/lib/holds.ts:41`
+Defined in `module/lib/holds.ts:42`
 
 ## Variables
 
@@ -160,4 +160,4 @@ points: readonly ["attack", "saves", "damage", "effects"]
 
 *No comment in the source.*
 
-Defined in `module/lib/holds.ts:24`
+Defined in `module/lib/holds.ts:25`

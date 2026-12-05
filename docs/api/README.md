@@ -39,8 +39,8 @@ Laid out as Foundry's API reference is: namespaces, classes, functions and varia
 | [MidiQOL.optionalRules.conditions](namespaces/optionalRules-conditions.md) | MidiQOL.optionalRules.conditions: the rules applied to a condition (by status id) when Apply condition rules is on |
 | [MidiQOL.playerWaits](namespaces/playerWaits.md) | Waits on a player's answer (a save, check, reaction or bonus): begun and settled by the holder, shown to the GMs, who can answer for the player |
 | [MidiQOL.requests](namespaces/requests.md) | Requests between clients: ask a user and hold the request (its deadline, first answer, clean-up); register handlers for a request type |
+| [MidiQOL.rollRequests](namespaces/rollRequests.md) | Roll requests (saves, checks, a module's kinds): a whole request, its parts, the kinds, midi's own adapters |
 | [MidiQOL.rules](namespaces/rules.md) | Rules as data: entries for an item by its identifier, registered by a source; overlay items registered as rules; the automation report |
-| [MidiQOL.saveRequests](namespaces/saveRequests.md) | How targets' saves are asked: the provider midi's settings pick for a request, the service call, midi's own providers |
 | [MidiQOL.services](namespaces/services.md) | midi's service registry: the behaviours other modules may replace, wrap, extend or use, and modules' own services |
 | [MidiQOL.settings](namespaces/settings.md) | The settings registry: every setting declared once; modules register their own (shown in the panel's Modules tab) |
 | [MidiQOL.settings.overview](namespaces/settings-overview.md) | The Table settings' Overview: features with their levels, profiles, setting levels, opening the panel at a section |
@@ -81,7 +81,7 @@ Laid out as Foundry's API reference is: namespaces, classes, functions and varia
 |---|---|
 | [Facts](facts.md) | 16 |
 | [Points](points.md) | 4, besides a use's passes |
-| [Services](services.md) | 41 |
+| [Services](services.md) | 42 |
 | [Rule events](rule-events.md) | 52 |
 | [Rule actions](rule-actions.md) | 32 |
 | [Tags](tags.md) | 47 |
@@ -95,12 +95,12 @@ How many names the source describes. The rest are listed in [Missing comments](m
 | Section | Described | Total |
 |---|---|---|
 | MidiQOL top-level members | 213 | 215 |
-| MidiQOL namespace members | 192 | 372 |
+| MidiQOL namespace members | 198 | 381 |
 | MidiQOL namespaces | 38 | 44 |
-| Class members | 216 | 508 |
+| Class members | 224 | 509 |
 | Facts | 16 | 16 |
 | Points | 4 | 4 |
-| Services | 42 | 42 |
+| Services | 43 | 43 |
 | Rule events | 52 | 52 |
 | Rule actions | 17 | 32 |
 | Tags | 47 | 47 |

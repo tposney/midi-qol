@@ -4,7 +4,7 @@
 
 The Hiding condition: a creature's hide and its DC, whom it is hidden from, passive Perception, ending a hide, searching
 
-Defined in `midi-qol.ts:402`
+Defined in `midi-qol.ts:404`
 
 ## Index
 

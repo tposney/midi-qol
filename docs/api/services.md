@@ -39,8 +39,8 @@ Replaceable or extendable parts of midi. `MidiQOL.services.register(serviceId, p
 | `revealPolicy` | What a user may learn of a use: DCs, save and hit results, AC, names, table results | module/services/revealPolicy/service.ts:104 |
 | `rollBonuses` | Bonuses offered on a roll (added dice, rerolls, a changed result), optional or automatic, by phase | module/services/rollBonuses/service.ts:226 |
 | `rollModifiers` | Advantage, disadvantage, critical, fumble, success/fail and min/max for a d20 roll, with the reason shown | module/services/rollModifiers/service.ts:49 |
+| `rollRequests` | How a target's save or check is asked for: the player's dialog, a chat card, Monk's TokenBar, Flash Rolls, Epic Rolls or a module's adapter; midi rolls the rest itself | module/services/rollRequests/service.ts:27 |
 | `saveOutcome` | Whether a save succeeded, once rolled (midi's: total >= DC; a rule may decide instead) | module/services/outcomeRules/service.ts:51 |
-| `saveRequests` | How a target's save or check is rolled: midi's roll, the player's dialog, a chat card, Monk's TokenBar, Flash Rolls, Epic Rolls | module/services/saveRequests/service.ts:49 |
 | `searchables` | What a Search can find: hidden creatures, traps, objects | module/services/interactions/search.ts:44 |
 | `settingNeeds` | The midi settings a module needs: listed in the TroubleShooter when not met, with an Auto Fix | module/services/settingNeeds/service.ts:37 |
 | `statistics` | Roll statistics: attacks, damage, saves, damage taken, concentration and death saves | module/services/statistics/service.ts:40 |
@@ -48,3 +48,4 @@ Replaceable or extendable parts of midi. `MidiQOL.services.register(serviceId, p
 | `tokenNames` | The name a user is shown for a token (name hiding) | module/services/tokenNames/service.ts:64 |
 | `tokenVisuals` | Draws what effects show on their bearer's token (Mirror Image's duplicates, Blur, a glow); each kind by the best provider that draws it | module/services/tokenVisuals/service.ts:62 |
 | `useFlow` | Which flow a use runs (active defence, saves before damage, a module's own) | module/services/useFlow/service.ts:36 |
+| `weaponMastery` | Which weapon masteries apply: midi's (the Weapon Mastery feature's activities, from midi's content overlay) or Coven's Automation Toolkit's. Choosing one turns the other off. | module/services/weaponMastery/service.ts:44 |

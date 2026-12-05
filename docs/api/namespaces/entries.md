@@ -4,7 +4,7 @@
 
 `mount(container, host)`: a document's rules edited in place (apps/entriesForm.ts: sentences, or the form)
 
-Defined in `midi-qol.ts:481`
+Defined in `midi-qol.ts:483`
 
 ## Index
 
@@ -544,7 +544,7 @@ Take an action entry (MidiQOL.entries.takeAction): `effect` the effect holding i
 
 **Returns** `Promise<boolean>`
 
-Defined in `module/lib/entries/activityActions.ts:278`
+Defined in `module/lib/entries/activityActions.ts:270`
 
 ### toggles
 

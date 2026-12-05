@@ -4,7 +4,7 @@
 
 The Table settings' Overview: features with their levels, profiles, setting levels, opening the panel at a section
 
-Defined in `midi-qol.ts:443`
+Defined in `midi-qol.ts:445`
 
 ## Index
 
@@ -63,7 +63,7 @@ The Table settings opened (a GM's), at a section ("<tab>:<section id>") when one
 
 **Returns** `Promise<void>`
 
-Defined in `module/apps/ConfigPanel.ts:168`
+Defined in `module/apps/ConfigPanel.ts:169`
 
 ### profiles
 
