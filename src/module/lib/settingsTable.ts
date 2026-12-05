@@ -216,6 +216,7 @@ export const MIDI_SETTINGS: Record<string, MidiSettingEntry> = {
   "playerDamageCard": { group: "workflow", label: "midi-qol.PlayerDamageCard.Name", hint: "midi-qol.PlayerDamageCard.Hint", control: "select", choices: "playerDamageCardOptions" },
   "playerRollSaves": { group: "workflow", label: "midi-qol.PlayerRollSaves.Name", hint: "midi-qol.PlayerRollSaves.Hint", control: "select", choices: "playerRollSavesOptions", midiSelect: true },
   "playerSaveTimeout": { group: "workflow", label: "midi-qol.PlayerSaveTimeout.Name", hint: "midi-qol.PlayerSaveTimeout.Hint", control: "number" },
+  "chatScanLimit": { group: "chat", label: "midi-qol.ChatScanLimit.Name", hint: "midi-qol.ChatScanLimit.Hint", control: "number", step: "100", min: "0" },
   "rangeTarget": { group: "workflow", label: "midi-qol.RangeTarget.Name", hint: "midi-qol.RangeTarget.Hint", control: "select", choices: "rangeTargetOptions" },
   "requireMagical": { group: "workflow", label: "midi-qol.RequireMagical.Name", hint: "midi-qol.RequireMagical.Hint", control: "select", choices: "RequireMagicalOptions" },
   "requiresTargets": { group: "workflow", label: "midi-qol.RequiresTargets.Name", hint: "midi-qol.RequiresTargets.Hint", control: "select", choices: "requiresTargetsOptions" },

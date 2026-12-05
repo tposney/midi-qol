@@ -62,7 +62,7 @@ layout=[
  ("services","services",None,[{"part":"services"}],{"note":"midi-qol.Services.Blurb"}),
  ("interactions","objects","midi-qol.Config.Box.objects",["objectInteractions"],{}),
  ("interactions","overlap",L+"overlap",[{"setting":"stackPicker"},{"setting":"insideGhost"}],{}),
- ("chat","cards",L+"cards",["showItemDetails","displayProperties","mergeCardCondensed","mergeCardMulti","collapsibleTargets","coloredBorders","showFastForward","rollAlternate",O+"displayBonusRolls","addSheetButtons",{"setting":"ChatCardUpdates"}],{}),
+ ("chat","cards",L+"cards",["showItemDetails","displayProperties","mergeCardCondensed","mergeCardMulti","collapsibleTargets","coloredBorders","showFastForward","rollAlternate",O+"displayBonusRolls","addSheetButtons",{"setting":"ChatCardUpdates"},"chatScanLimit"],{}),
  ("chat","names",L+"names",["useTokenNames","hideNPCNames","usePlayerPortrait"],{}),
  ("chat","blind",L+"blind",["rollChecksBlind","rollSavesBlind","rollSkillsBlind","blindRollDisplay",{"setting":"ForceHideRoll"},{"setting":"showGM"}],{}),
  ("chat","extras",L+"extras",["useCustomSounds",{"open":"sounds","shownWhen":"useCustomSounds"},{"setting":"TokenVisualsOff"},{"setting":"PresentationWait"}],{}),

@@ -434,6 +434,7 @@
     "averageDamage",
     "blindRollDisplay",
     "chatCardSummaries",
+    "chatScanLimit",
     "checkTwoHanded",
     "clickToAttack",
     "collapsibleTargets",

@@ -158,6 +158,8 @@
   "midi-qol.rollNPCSaves.Hint": "Auto means the midi will roll the save for the Actor. Otherwise, the GM will be prompted according to the setting.",
   "midi-qol.PlayerSaveTimeout.Name": "Timeout before rolling for players",
   "midi-qol.PlayerSaveTimeout.Hint": "How long to wait before taking over the player's save for them in seconds",
+  "midi-qol.ChatScanLimit.Name": "Chat messages read at load",
+  "midi-qol.ChatScanLimit.Hint": "How many of the latest chat messages each client reads once when it loads, to find uses still waiting (held uses, saves). Older messages are not read. 0 reads none.",
   "midi-qol.MagicResistant": "magic-resistant",
   "midi-qol.MagicVulnerable": "Magic Vulnerable",
   "midi-qol.ItemMacroText": "ItemMacro",

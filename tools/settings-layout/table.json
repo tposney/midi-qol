@@ -1065,6 +1065,14 @@
   "hint": "midi-qol.PlayerSaveTimeout.Hint",
   "control": "number"
  },
+ "chatScanLimit": {
+  "group": "misc",
+  "label": "midi-qol.ChatScanLimit.Name",
+  "hint": "midi-qol.ChatScanLimit.Hint",
+  "control": "number",
+  "min": "0",
+  "step": "100"
+ },
  "rangeTarget": {
   "group": "workflow",
   "label": "midi-qol.RangeTarget.Name",

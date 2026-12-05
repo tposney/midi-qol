@@ -3,6 +3,7 @@ import { CONTINUE, SUSPEND } from "../steps/engine.js";
 import { addStepChange, registerStep, type StepUse } from "../steps/steps.js";
 import { Workflow, type GmEdits, type GmTargetEdit, type UseHold } from "../Workflow.js";
 import { cardMidi } from "./cardState.js";
+import { registerCardReader } from "./cardScan.js";
 import { queryEach, queryUser, registerMidiQuery } from "./midiQueries.js";
 import { register } from "../api/services.js";
 import type { DamageModifierContributor } from "../services/damageModifiers/service.js";
@@ -65,16 +66,22 @@ async function runHold(workflow: Workflow, point: HoldPoint): Promise<string> {
   return SUSPEND;
 }
 
+/** The uses held, by card uuid: kept from the one read of the chat log and the cards since (lib/cardScan.ts) */
+const held = new Map<string, { card: ChatMessage.Implementation, hold: UseHold }>();
+
+function indexHold(card: ChatMessage.Implementation) {
+  if (!card.uuid) return;
+  const midi = cardMidi(card);
+  const hold = midi.state?.hold as UseHold | undefined;
+  // A use removed or finished isn't waiting any more
+  if (hold?.point && !midi.progress?.allRemoved && !midi.progress?.finished) held.set(card.uuid, { card, hold });
+  else held.delete(card.uuid);
+}
+
 /** The uses held now (their cards): newest first */
 export function heldUses(): { card: ChatMessage.Implementation, hold: UseHold }[] {
-  const held: { card: ChatMessage.Implementation, hold: UseHold }[] = [];
-  for (const card of game.messages?.contents ?? []) {
-    const midi = cardMidi(card);
-    const hold = midi.state?.hold as UseHold | undefined;
-    // A use removed or finished meanwhile isn't waiting any more (removed this session: its card may stay)
-    if (hold?.point && !midi.progress?.allRemoved && !midi.progress?.finished && !Workflow.wasRemoved(card.uuid)) held.push({ card, hold });
-  }
-  return held.sort((a, b) => b.hold.since - a.hold.since);
+  // Removed this session: its card may stay
+  return [...held.values()].filter(({ card }) => !Workflow.wasRemoved(card.uuid ?? "")).sort((a, b) => b.hold.since - a.hold.since);
 }
 
 const tokenOf = (uuid: string) => fromUuidSync(uuid) as TokenDocument.Implementation | null;
@@ -194,6 +201,7 @@ const gmDamage: DamageModifierContributor = {
 };
 
 export function registerHolds() {
+  registerCardReader("midi-qol.holds", { add: indexHold, remove: card => { held.delete(card.uuid ?? ""); } });
   game.settings?.register("midi-qol", SETTING, { scope: "world", config: false, type: Array, default: [] });
   for (const point of HOLD_POINTS) {
     const id = holdStepId(point);

@@ -198,6 +198,8 @@ export class ConfigSettings {
   paranoidGM: boolean = false;
   playerRollSaves: string = "none";
   playerSaveTimeout: number = 0;
+  /** How many of the latest chat messages each client reads once at load for midi's card indexes (lib/cardScan.ts) */
+  chatScanLimit: number = 1000;
   rangeTarget: string = "none";
   reactionTimeout: number = 10;
   recordAOO = "none";

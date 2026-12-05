@@ -47,6 +47,7 @@ import { defineMultiattackPlansService, multiattackApi, setupMultiattackPlans } 
 // midi's Multiattack table registers as another module would (in midi-qol.registerServices)
 import { defineMidiMultiattack } from "./module/services/multiattack/run.js";
 import { holdsApi, registerHolds } from "./module/lib/holds.js";
+import { setupCardScan } from "./module/lib/cardScan.js";
 import { HoldPanel, setupHoldPanel } from "./module/apps/HoldPanel.js";
 import { deferredApi, registerDeferredUses } from "./module/lib/deferred.js";
 import { defineDeferredTriggersService, offerRelease, readierOf, registerDeferredTriggers, watchesTriggers, whoMatches } from "./module/lib/deferredTriggers.js";
@@ -796,6 +797,8 @@ Hooks.once('init', async function () {
   defineTokenVisualsService();
   defineMultiattackPlansService();
   defineMidiMultiattack();
+  // The one read of the chat log at ready, for midi's card indexes (held uses, pending save cover)
+  setupCardScan();
   // The GM's hold points (steps, step changes, queries, the damage changes)
   registerHolds();
   setupHoldPanel();

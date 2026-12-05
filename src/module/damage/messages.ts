@@ -3,6 +3,8 @@
  * no damage of its own and draws theirs (cardDamageRolls). Their summary template renders nothing, which is what makes
  * dnd5e hide them in the log; with dnd5e's chat card summaries off they show in the log.
  */
+import { messagesFrom } from "../lib/cardState.js";
+
 const MODULE_ID = "midi-qol";
 export const DAMAGE_SUMMARY_TEMPLATE = "modules/midi-qol/templates/chat/damage-summary.hbs";
 
@@ -12,10 +14,9 @@ export const DAMAGE_SUMMARY_TEMPLATE = "modules/midi-qol/templates/chat/damage-s
  */
 export function deleteDamageMessagesWithCard(card: ChatMessage.Implementation, userId: string) {
   if (userId !== game.user?.id || !card.id) return;
-  const ids = (game.messages?.contents ?? [])
-    // The stored id: the prepared origin is the card itself, gone once it is deleted
-    .filter(message => message.flags?.[MODULE_ID]?.damage && (message._source.system as { origin?: string } | undefined)?.origin === card.id
-      && message.canUserModify(game.user!, "delete"))
+  // dnd5e's registry of messages by origin (messagesFrom checks each one's stored origin)
+  const ids = messagesFrom(card.id)
+    .filter(message => message.flags?.[MODULE_ID]?.damage && message.canUserModify(game.user!, "delete"))
     .map(message => message.id!);
   if (ids.length) void ChatMessage.implementation.deleteDocuments(ids).catch(err => console.warn("midi-qol | deleting a card's damage messages", err));
 }
