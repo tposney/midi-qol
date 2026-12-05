@@ -20,12 +20,12 @@ import { collectEntries, registerAction, registerEvent, runEvent, type ActionRun
  * - moved: raised about a creature after any move of it (event.forced for forced movement and teleports; near entries
  *   hear it): event.distance, event.cost, event.action, event.from, event.to. In a running combat its reaction items
  *   with `reaction === "isMoved"` are then offered (the reactionmoved trigger, the same event as `event`).
- * - `{ move: { place: "inside" | "beside", from? }, to? }`: the subjects put centred in `from`'s space, or on the nearest
+ * - `{ type: "move", place: "inside" | "beside", from?, to? }`: the subjects put centred in `from`'s space, or on the nearest
  *   free space next to it (services/interactions/carried.ts), at once and through anything.
- * - `{ move: { place: "outside" }, to? }`: the creatures partly in the use's area (not fully contained: some of their
+ * - `{ type: "move", place: "outside", to? }`: the creatures partly in the use's area (not fully contained: some of their
  *   spaces in it), or `to`, put on the nearest unoccupied space wholly outside it (Protective Field).
  * - `{ type: "opportunityAttack" }`: the bearer is offered its melee attacks against event.creature as its reaction.
- * - `{ move: { push | pull | slide: feet, angle?, from? }, to? }`: the subjects pushed away from, or pulled towards,
+ * - `{ type: "move", push | pull | slide: feet, angle?, from?, to? }`: the subjects pushed away from, or pulled towards,
  *   `from` (user: the use's token, default; bearer; area: the centre of the use's area), or slid at `angle` degrees,
  *   by midi's forcedMovement service (CAT's push when CAT is active). `to`: target (default: the event's target, else
  *   the use's hit targets / failed saves / targets), self, event.creature.
@@ -107,7 +107,7 @@ function useArea(run: ActionRun): RegionDocument.Implementation | undefined {
   return area instanceof RegionDocument ? area as RegionDocument.Implementation : undefined;
 }
 
-/** `{ move: { place: "outside" }, to? }`: the creatures partly in the use's area (default), or `to`, put outside it */
+/** `{ type: "move", place: "outside", to? }`: the creatures partly in the use's area (default), or `to`, put outside it */
 async function placeOutsideAction(run: ActionRun) {
   const area = useArea(run);
   if (!area?.parent) return { success: false };
