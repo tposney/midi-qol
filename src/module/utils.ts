@@ -2693,7 +2693,7 @@ export type MidiOptions = {
   saveItem?: Item.Implementation;
   saveItemUuid?: string;
   saveActivityUuid?: string;
-  /** A Dexterity save's calculated cover bonus, from the request (Workflow#prepareSaveCover) */
+  /** The cover a Dexterity save is rolled with, from the request (Workflow#prepareSaveCover) */
   saveCover?: number;
   simulate?: boolean;
   // grantsActor/grantsToken: The opposing entity that grants advantage/disadvantage.

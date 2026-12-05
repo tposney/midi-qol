@@ -560,7 +560,7 @@ function pendingSaveCover(actor: Actor.Implementation, cardId: unknown): number 
   const cards = typeof cardId === "string" && cardId ? [game.messages?.get(cardId)] : (game.messages?.contents ?? []).slice(-SAVE_COVER_CARDS).reverse();
   for (const card of cards) {
     for (const record of recordList(cardMidiState(card ?? undefined)?.records)) {
-      if (!record.saveCoverPending || typeof record.saveTotal === "number") continue;
+      if (typeof record.saveCoverPending !== "number" || typeof record.saveTotal === "number") continue;
       const token = fromUuidSync(record.uuid, { strict: false });
       if (token instanceof TokenDocument && token.actor?.uuid === actor.uuid) return record.saveCoverPending;
     }
@@ -569,33 +569,22 @@ function pendingSaveCover(actor: Actor.Implementation, cardId: unknown): number 
 }
 
 /**
- * A Dexterity save a use is waiting on gets the cover midi calculated for it (Workflow#prepareSaveCover) as a part of
- * the roll, on whichever client rolls it and however (midi's request, the card's button, a sheet, another module's
- * request): the total is right for everything that sees the roll, and nothing is added afterwards. From the request,
- * else the use's card. Returns the bonus still to add when Dexterity is one of several abilities to choose from
- * (appendSaveCover, once the choice is made).
+ * The cover a Dexterity save a use is waiting on is to be rolled with (Workflow#prepareSaveCover): from the request,
+ * else the use's card. Whichever client rolls it and however (midi's request, the card's button, a sheet, another
+ * module's request), it becomes the value of dnd5e's own `@cover` part (setSaveCover): the total is right for
+ * everything that sees the roll, and nothing is added afterwards.
  */
-function addSaveCover(actor: Actor.Implementation, config: RollProcessConfig, rollIds: string[], cardId: unknown): number | undefined {
+function saveCoverFor(actor: Actor.Implementation, config: RollProcessConfig, rollIds: string[], cardId: unknown): number | undefined {
   if (!rollIds.includes("dex") || config.hookNames?.includes("concentration")) return undefined;
-  if (config.rolls?.some(r => r.data && "midiCover" in r.data)) return undefined;
-  const bonus = config.midiOptions?.saveCover ?? pendingSaveCover(actor, cardId);
-  if (!bonus) return undefined;
-  if (rollIds.length > 1) return bonus;
-  const first: BasicRollConfig = config.rolls?.[0] ?? {};
-  first.parts = [...(first.parts ?? []), `@midiCover[${i18n("DND5E.Cover")}]`];
-  first.data = { ...(first.data ?? {}), midiCover: bonus };
-  first.options = { ...(first.options ?? {}), [MODULE_ID]: { ...(first.options?.[MODULE_ID] ?? {}), saveCover: bonus } };
-  if (!config.rolls?.length) config.rolls = [first];
-  return undefined;
+  const cover = config.midiOptions?.saveCover ?? pendingSaveCover(actor, cardId);
+  return typeof cover === "number" ? cover : undefined;
 }
 
-/** The cover as a term of a roll built but not yet rolled, marked as addSaveCover marks it */
-function appendSaveCover(roll: Roll | undefined, bonus: number): void {
-  if (!roll || foundry.utils.getProperty(roll, `options.${MODULE_ID}.saveCover`)) return;
-  const OperatorTerm = foundry.dice.terms.OperatorTerm;
-  roll.terms.push(new OperatorTerm({ operator: "+" }), new NumericTerm({ number: bonus, options: { flavor: i18n("DND5E.Cover") } }));
-  roll.resetFormula();
-  foundry.utils.setProperty(roll, `options.${MODULE_ID}.saveCover`, bonus);
+/** Set in the roll's data, where a caller's value replaces dnd5e's (the target's cover status) */
+function setSaveCover(config: RollProcessConfig, cover: number): void {
+  const first: BasicRollConfig = config.rolls?.[0] ?? {};
+  first.data = { ...(first.data ?? {}), cover };
+  if (!config.rolls?.length) config.rolls = [first];
 }
 
 /** Add the bonus of the activity a requested roll is for, unless the caller (a card button) already did */
@@ -1435,7 +1424,7 @@ async function doD20Roll(this: Actor.Implementation, wrapped, kind: D20RollKind,
     message.create = false;
     const originatingCardId = linkRollToCard(message, config.midiOptions);
     addActivityBonus(config, kind.rollType === "save" ? "save" : "check");
-    const chosenSaveCover = kind.rollType === "save" ? addSaveCover(this, config, rollIds, originatingCardId ?? foundry.utils.getProperty(message, "data.system.origin")) : undefined;
+    const saveCover = kind.rollType === "save" ? saveCoverFor(this, config, rollIds, originatingCardId ?? foundry.utils.getProperty(message, "data.system.origin")) : undefined;
     const midiOptions = config.midiOptions;
 
     // Trackers per choice: passed from the workflow (via GMAction), none for another module's roll, else computed
@@ -1456,6 +1445,8 @@ async function doD20Roll(this: Actor.Implementation, wrapped, kind: D20RollKind,
 
     preRollHookId = onceForSubject(`dnd5e.preRoll${kind.hook}`, this, 0, (configData: RollProcessConfig, dialogData: RollDialogConfig) => {
       configData.midiOptions = { ...(configData.midiOptions ?? {}), ...(midiOptions ?? {}) };
+      // Here, after other modules' pre-roll hooks: a cover module that sets the save's cover itself does not replace midi's
+      if (saveCover !== undefined) setSaveCover(configData, saveCover);
       const choices = Object.values(advantageMap);
       const allAutoFail = choices.length > 0 && choices.every(d => d.tracker instanceof RollModifierTracker && d.tracker.modifiers.willFail);
       if (hasMultiple && !allAutoFail && dialogData.configure !== false) {
@@ -1490,7 +1481,8 @@ async function doD20Roll(this: Actor.Implementation, wrapped, kind: D20RollKind,
       dialogShown = !!dialogData.configure;
       // The choice made in the dialog
       if (configData[kind.idKey] && configData[kind.idKey] !== rollId) rollId = configData[kind.idKey];
-      if (chosenSaveCover && rollId === "dex") appendSaveCover(rolls[0], chosenSaveCover);
+      // Marked with the cover it is rolled with (only a Dexterity save has dnd5e's cover part): the card's save row reads it
+      if (saveCover !== undefined && rollId === "dex" && rolls[0]) foundry.utils.setProperty(rolls[0], `options.${MODULE_ID}.saveCover`, saveCover);
       const tracker = advantageMap[rollId ?? ""]?.tracker;
       if (tracker instanceof RollModifierTracker) {
         if (tracker.modifiers.willFail) success = false;

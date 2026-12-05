@@ -1646,8 +1646,6 @@ export type BasicRollConfig = {
     target?: number;
     "midi-qol"?: {
       modifiers?: string[];
-      /** The calculated cover bonus midi added to a save's parts */
-      saveCover?: number;
     };
     properties?: string[];
     maximum?: number;
@@ -1984,8 +1982,8 @@ export type SaveDetails = {
   cardNote?: { role?: string };
   /** The save roll for this target */
   saveRoll?: Roll;
-  /** The target's calculated cover bonus, sent with midi's own roll request (a client that can't see the card) */
-  coverSaveBonus?: number;
+  /** The cover the target rolls with when not just its cover status, sent with midi's own roll request (a client that can't see the card) */
+  saveCover?: number;
   /** Pre-computed advantage/disadvantage per choice (ability/skill/tool), for multi-choice dialogs.
    *  A roll is always ONE type (save, skill check, or tool check), so one object suffices.
    */

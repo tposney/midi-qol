@@ -1878,7 +1878,7 @@ export class Workflow {
   /** Each target's damage entries, one per damage list (other damage may have its own), by token uuid (processDamageRoll); not stored */
   targetDamage: Record<string, DamageListEntry[]> | undefined;
   targetSaveDetails: Record<string, SaveDetails> | undefined;  // Per-target SaveDetails for attribution tracking
-  /** Each save target's calculated cover bonus by token uuid, from before the saves were requested (prepareSaveCover); unset between save checks */
+  /** The cover a save target rolls with when it is not just its cover status, by token uuid (prepareSaveCover); unset between save checks */
   saveCoverBonuses: Record<string, number> | undefined;
 
   /** Get save rolls keyed by target UUID - derived from targetSaveDetails */
@@ -6062,11 +6062,10 @@ export class Workflow {
     const title = getAdvantageModeTitle(mode);
     const attributionTooltip = await renderAttributionTooltip(advMode?.attribution ?? {}, title);
 
-    // The cover the save was rolled with: its cover status (in dnd5e's save) and the calculated cover in the roll
-    //@ts-expect-error no dnd5e-types
-    const statusSaveCover: number = target.actor?.system?.attributes?.ac?.cover ?? 0;
-    const rollCover = Number(foundry.utils.getProperty(saveRoll, `options.${MODULE_ID}.saveCover`) ?? 0);
-    const totalSaveCover = totalCover ? TOTAL_COVER : statusSaveCover + rollCover;
+    // The cover the save was rolled with: what midi set for the roll, else the target's cover status (dnd5e's own)
+    const rolledCover = foundry.utils.getProperty(saveRoll, `options.${MODULE_ID}.saveCover`);
+    const statusSaveCover = Number(foundry.utils.getProperty(target.actor ?? {}, "system.attributes.ac.cover") ?? 0);
+    const totalSaveCover = totalCover ? TOTAL_COVER : typeof rolledCover === "number" ? rolledCover : statusSaveCover;
     let coverLabel: string | undefined;
     if (totalSaveCover >= TOTAL_COVER) coverLabel = "systems/dnd5e/icons/svg/statuses/cover-total.svg";
     else if (totalSaveCover >= THREE_QUARTERS_COVER) coverLabel = "systems/dnd5e/icons/svg/statuses/cover-three-quarters.svg";
@@ -6985,25 +6984,29 @@ export class Workflow {
   }
 
   /**
-   * Each save target's calculated cover (what a cover module adds above its cover status), worked out before the saves
-   * are requested: kept for adjudication and, for a bonus, on the target's card record, where the client that rolls
-   * the save finds it and adds it to the roll (patching addSaveCover), so the total is right for everything that sees
-   * the roll. Total cover is not a bonus: the save succeeds (processTargetSaveResult). Save checking works out no cover.
+   * The cover each save target rolls with, where it is not just its cover status (a cover module's calculation, a use
+   * that ignores cover), worked out before the saves are requested: kept for adjudication and, unless total, on the
+   * target's card record, where the client that rolls the save finds it and sets it as the roll's cover (dnd5e's own
+   * `@cover` part of a Dexterity save: patching addSaveCover). The total is right for everything that sees the roll.
+   * Total cover is not a number: the save succeeds (processTargetSaveResult). Save checking works out no cover.
    */
   async prepareSaveCover(): Promise<void> {
-    const bonuses: Record<string, number> = this.saveCoverBonuses = {};
+    const covers: Record<string, number> = this.saveCoverBonuses = {};
     if (configSettings.autoCheckSaves === "none" || !this.saveActivity) return;
     const { rollType, rollAbilities } = this.determineRollTypeAndAction();
-    // Cover is for a Dexterity save: one of several abilities, it is added when Dexterity is the one rolled
     if (rollType !== "save" || !rollAbilities.includes("dex")) return;
     const { template, templateCoverOrigin } = await this.saveCoverOrigin();
     const hitSet = this.hitTargets.union(this.hitTargetsEC);
     for (const document of hitSet.documents) {
       const target: TokenOrDocument = hitSet.placeableOf(document) ?? document;
       if (!target.actor || !document.uuid) continue;
-      const bonus = await this.calculateCoverSaveBonus(target, template, "dex", templateCoverOrigin);
-      bonuses[document.uuid] = bonus;
-      if (bonus > 0 && bonus < TOTAL_COVER) this.#persisted.setRecordFacts(document, { saveCoverPending: bonus });
+      // What the calculation gives above the cover status (negative: the use ignores cover)
+      const change = await this.calculateCoverSaveBonus(target, template, "dex", templateCoverOrigin);
+      if (!change) continue;
+      const status = Number(foundry.utils.getProperty(target.actor, "system.attributes.ac.cover") ?? 0);
+      const cover = change >= TOTAL_COVER ? TOTAL_COVER : Math.max(status + change, 0);
+      covers[document.uuid] = cover;
+      if (cover < TOTAL_COVER) this.#persisted.setRecordFacts(document, { saveCoverPending: cover });
     }
   }
 
@@ -7011,8 +7014,8 @@ export class Workflow {
   clearSaveCoverPending(): void {
     const hitSet = this.hitTargets.union(this.hitTargetsEC);
     for (const document of hitSet.documents) {
-      const bonus = document.uuid ? this.saveCoverBonuses?.[document.uuid] : undefined;
-      if (bonus && bonus < TOTAL_COVER) this.#persisted.setRecordFacts(document, { saveCoverPending: null });
+      const cover = document.uuid ? this.saveCoverBonuses?.[document.uuid] : undefined;
+      if (typeof cover === "number" && cover < TOTAL_COVER) this.#persisted.setRecordFacts(document, { saveCoverPending: null });
     }
     this.saveCoverBonuses = undefined;
   }
@@ -7031,7 +7034,7 @@ export class Workflow {
     let saveRolls = result;
     this.updateAdvantageTrackingFromRoll(target, result);
     let { isFumble, isCritical } = this.determineCriticalOrFumble(saveRolls[0], saveRollTotal);
-    // Cover is a part of the roll already (patching addSaveCover); total cover is not a bonus, the save succeeds
+    // Cover is in the roll already (patching addSaveCover); total cover is not a number, the save succeeds
     const targetUuid = getTokenDocument(target)?.uuid;
     const totalCover = ((targetUuid ? this.saveCoverBonuses?.[targetUuid] : undefined) ?? 0) >= TOTAL_COVER;
 
@@ -7387,7 +7390,7 @@ export class Workflow {
         // Store per-target saveDetails for later retrieval during result processing
         const targetUuid = getTokenDocument(target)?.uuid;
         const cover = targetUuid ? this.saveCoverBonuses?.[targetUuid] : undefined;
-        if (cover && cover < TOTAL_COVER) saveDetails.coverSaveBonus = cover;
+        if (typeof cover === "number" && cover < TOTAL_COVER) saveDetails.saveCover = cover;
         if (targetUuid && this.targetSaveDetails) this.targetSaveDetails[targetUuid] = saveDetails;
         // preTargetSave: modules and target macros may change saveDetails/tracker before the roll. Every target, as its
         // Token, or its TokenDocument when it has none (another scene or level)

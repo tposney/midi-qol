@@ -58,7 +58,7 @@ export type RecordFacts = {
   saveTotal?: number | null,
   // Cover at the save; total cover from a module makes it automatic
   saveCover?: "half" | "threeQuarters" | "total", saveCoverAuto?: boolean,
-  // Calculated cover for a save not yet rolled: the roll's client adds it to the roll (patching addSaveCover)
+  // The cover a save not yet rolled is to be rolled with: the roll's client sets it (patching addSaveCover)
   saveCoverPending?: number | null,
   // Advantage mode, and why: [type, source, name]
   saveMode?: number | null, saveAttribution?: string[][],
