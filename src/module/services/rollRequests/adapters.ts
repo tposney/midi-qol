@@ -2,6 +2,7 @@ import type { QueueSaveRollOptions, SaveDetails, SelectOptions, TokenOrDocument 
 import { i18nFormat } from "../../../midi-qol.js";
 import { providers } from "../../api/services.js";
 import { ACTION_SAVE_REQUEST, preferredActiveGM, rollAbility, SAVE_REQUEST, unTimedExecuteAsGM } from "../../GMAction.js";
+import { gmRollChoices } from "../../lib/playerWaits.js";
 import { askUser } from "../../lib/requests.js";
 import { tokenFor } from "../../lib/tokenResolver.js";
 import { configSettings } from "../../settings.js";
@@ -9,7 +10,7 @@ import { installedModules } from "../../setupModules.js";
 import { CONCENTRATION_REQUEST, dnd5eRollType, playerForActor } from "../../utils.js";
 import type { Workflow } from "../../Workflow.js";
 import { MIDI_ROLL_ADAPTERS } from "./ids.js";
-import { epicRolls, flashRolls, listenForRollMessages, moduleRequest, monksTokenBar, type RollModule } from "./modules.js";
+import { epicRolls, flashRolls, listenForRollMessages, moduleRequest, moduleUse, monksTokenBar, type RollModule } from "./modules.js";
 import { kindRoll, rollRequest, rollRequestsService } from "./service.js";
 import type { AdapterAnswer, AdapterEntry, AdapterSupport, RollAdapter, RollMode, RollRequest, RollRequestContext, RollTarget } from "./types.js";
 
@@ -63,13 +64,13 @@ function moduleAdapter(module: RollModule, support: AdapterSupport): RollAdapter
     recognises: config => module.recognises(config),
     ...(module.fastForward ? { fastForward: () => module.fastForward!() } : {}),
     send(request, targets, context) {
-      const workflow = workflowOf(context);
-      module.listen?.(workflow, context);
+      const use = moduleUse(workflowOf(context));
+      module.listen?.(use, context);
       const requests = targets.map(midiTarget);
-      const answers = requests.map(r => workflow.withSavePlayerWait(r, workflow.pendingSaves.wait(r.target).promise));
+      const answers = requests.map(r => use.waits.withPlayerWait(r, use.waits.wait(r.target).promise));
       const entries = (gm: boolean) => requests.filter(r => !!r.playerInfo.player?.isGM === gm).map(r => moduleRequest(r.target, r.saveDetails));
       const { abilities = [], skills = [], tools = [] } = request.choices;
-      module.dispatch(workflow, { player: entries(false), gm: entries(true), rollType: request.kind, abilities, skills, tools, dc: request.dc,
+      module.dispatch(use, { player: entries(false), gm: entries(true), rollType: request.kind, abilities, skills, tools, dc: request.dc,
         whisper: request.messageMode !== "public" });
       return answers.map(answer => ({ answer }));
     }
@@ -120,12 +121,12 @@ const chat: RollAdapter = {
   send(request, targets, context) {
     if (!context.workflow) return answerFromCard(request, targets, context);
     const workflow = workflowOf(context);
-    listenForRollMessages(workflow, context);
+    listenForRollMessages(moduleUse(workflow), context);
     return targets.map(midiTarget).map(r => {
       const { promise, requestCard } = workflow.createPlayerChatSaveRequest(
         r.target, r.playerInfo.player!, r.saveDetails, r.rollInfo.type, r.rollInfo.abilities, r.rollInfo.skills, r.rollInfo.tools,
         r.saveDetails.rollDC as number | undefined, r.displayOptions.showRoll, r.playerInfo.GMprompt, r.isMagicSave, r.rollInfo.action);
-      return { answer: workflow.withSavePlayerWait(r, promise), ...(requestCard ? { requestCard } : {}) };
+      return { answer: workflow.pendingSaves.withPlayerWait(r, promise), ...(requestCard ? { requestCard } : {}) };
     });
   }
 };
@@ -182,12 +183,7 @@ function askPlayerRoll(request: RollRequest, target: RollTarget): Promise<Adapte
       timeoutMs: request.timeoutMs, fallback: ask.rollForThem,
       gmChoices: request.tags.action
         ? { roll: { label: "midi-qol.PlayerWaits.Choice.normal", value: () => rollFor(true) }, skip: () => null }
-        : {
-          roll: { label: "midi-qol.PlayerWaits.Choice.normal", value: () => rollFor(true) },
-          advantage: { label: "midi-qol.PlayerWaits.Choice.advantage", value: () => rollFor(true, "advantage") },
-          disadvantage: { label: "midi-qol.PlayerWaits.Choice.disadvantage", value: () => rollFor(true, "disadvantage") },
-          gmRoll: () => rollFor(false)
-        }
+        : gmRollChoices(rollFor)
     }).settled.then(settled => settled.value, () => null);
   }
   return askUser<AdapterAnswer>(user, {

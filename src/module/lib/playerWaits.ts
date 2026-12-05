@@ -20,6 +20,21 @@ export type WaitChoice = "roll" | "gmRoll" | "choose" | "none" | "skip" | (strin
 /** A choice's value, or its value and the label shown on its button (text or a localization key). */
 export type WaitChoiceSpec<T> = (() => Promise<T> | T) | { label: string, value: () => Promise<T> | T };
 
+/**
+ * The GM's answers to a player's roll from the player list: rolled for them (normal, with advantage or disadvantage),
+ * or on the GM's screen
+ * @param rollFor the roll made for the player, fast-forwarded or with its dialog
+ */
+export function gmRollChoices<T>(rollFor: (fastForward: boolean, mode?: "advantage" | "disadvantage") => Promise<T>
+): Record<"roll" | "advantage" | "disadvantage" | "gmRoll", WaitChoiceSpec<T>> {
+  return {
+    roll: { label: "midi-qol.PlayerWaits.Choice.normal", value: () => rollFor(true) },
+    advantage: { label: "midi-qol.PlayerWaits.Choice.advantage", value: () => rollFor(true, "advantage") },
+    disadvantage: { label: "midi-qol.PlayerWaits.Choice.disadvantage", value: () => rollFor(true, "disadvantage") },
+    gmRoll: () => rollFor(false)
+  };
+}
+
 export interface WaitSpec<T> {
   kind: WaitKind;
   /** The player the wait is for (who owns the creature). */

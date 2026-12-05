@@ -37,11 +37,11 @@ import { chosenEffectId, rolledDamageTypeChoice, type ChoiceValue, type StoredCh
 import { RECORD_SETS, RecordSet, RecordFacts, STATE_KEYS, StateKey, attributionMap, attributionTriples, cardDamageRolls, cardMidi, rollTypeOf, cardOtherConsumption, cardPreSelected, messagesFrom, recordList, recordPath, recordPathOfUuid, storedMidiFlag } from "./lib/cardState.js";
 import { preferredActiveGM, rollAbility, useDamageList, SAVE_REQUEST, timedAwaitExecuteAsGM, unTimedExecuteAsGM } from "./GMAction.js";
 import { askUser } from "./lib/requests.js";
-import { beginPlayerWait, endPlayerWaitsOwnedBy, rollDialogsFor, trackPlayerWait, withdrawPlayerWaitsOwnedBy, type PlayerWait, type WaitChoiceSpec } from "./lib/playerWaits.js";
+import { beginPlayerWait, endPlayerWaitsOwnedBy, gmRollChoices, rollDialogsFor, withdrawPlayerWaitsOwnedBy, type PlayerWait, type WaitChoiceSpec } from "./lib/playerWaits.js";
 import { installedModules } from "./setupModules.js";
 import { configSettings, autoRemoveTargets, useWeakReferences, onUseMacroOptions, chatCardUpdates } from "./settings.js";
 import { challengeVisibleToPlayers, saveDisplayMode } from "./lib/saveVisibility.js";
-import { BONUS_REQUEST, healingAdjustedRollTotal, createDamageDetail, reconstructDamageLists, untargetDeadTokens, getAutoRollDamage, isAutoFastForward, getAutoRollAttack, HEALING_BUTTON_KEY, isActivityType, getOrCreateTokenForActorAsSet, doReactions, type ReactionResult, playerFor, evalActivationCondition, asyncHooksCallAll, asyncHooksCall, renderSaveRollHTML, getOrCreateTokenForActor, createConditionData, evalCondition, computeCoverBonus, computeTargetAC, TOTAL_COVER, THREE_QUARTERS_COVER, HALF_COVER, hasCoverTotal, isInCombat, displayDSNForRoll, addRollTo, sumRolls, throttledUpdate, getCachedDocument, getUpdatesCache, clearUpdatesCache, getDamageType, getTokenName, tokenPortrait, setRollOperatorEvaluated, evalAllConditions, evalAllConditionsAsync, getAppliedEffects, CEAddEffectWith, getCEEffectByName, CEHasEffectApplied, CERemoveEffect, CEToggleEffect, getActivityDefaultDamageType, activityHasAreaTarget, DSNMarkDiceDisplayed, expectedTemplateCount, placedTemplateCount, getSaveMultiplierForActivity, getActivityAutoTargetAction, activityHasEmanationNoTemplate, completeActivityUse, getActor, getConcentrationEffect, convertDuration, getRemoveAllButtons, requestPCSave, pcSaveOptions, addUpdatesCache, MidiOptions, getTargetDescriptor, queueUpdate, addAttribution, renderAttributionTooltip, getAdvantageModeTitle, resolveItemMacro, resolveActivityMacro, midiFlag, updateUserTargets, getConsumptionData, toMessageMode, isDnd5eRollMessage, rollAnswersRequest, dnd5eRollType, tokenSourceElevation, applyStatusCondition, type TriggerFacts } from "./utils.js";
+import { BONUS_REQUEST, healingAdjustedRollTotal, createDamageDetail, reconstructDamageLists, untargetDeadTokens, getAutoRollDamage, isAutoFastForward, getAutoRollAttack, HEALING_BUTTON_KEY, isActivityType, getOrCreateTokenForActorAsSet, doReactions, type ReactionResult, playerFor, evalActivationCondition, asyncHooksCallAll, asyncHooksCall, renderSaveRollHTML, getOrCreateTokenForActor, createConditionData, evalCondition, computeCoverBonus, computeTargetAC, TOTAL_COVER, THREE_QUARTERS_COVER, HALF_COVER, hasCoverTotal, isInCombat, displayDSNForRoll, addRollTo, sumRolls, throttledUpdate, getCachedDocument, getUpdatesCache, clearUpdatesCache, getDamageType, getTokenName, tokenPortrait, setRollOperatorEvaluated, evalAllConditions, evalAllConditionsAsync, getAppliedEffects, CEAddEffectWith, getCEEffectByName, CEHasEffectApplied, CERemoveEffect, CEToggleEffect, getActivityDefaultDamageType, activityHasAreaTarget, DSNMarkDiceDisplayed, expectedTemplateCount, placedTemplateCount, getSaveMultiplierForActivity, getActivityAutoTargetAction, activityHasEmanationNoTemplate, completeActivityUse, getActor, getConcentrationEffect, convertDuration, getRemoveAllButtons, requestPCSave, pcSaveOptions, addUpdatesCache, MidiOptions, getTargetDescriptor, queueUpdate, addAttribution, renderAttributionTooltip, getAdvantageModeTitle, resolveItemMacro, resolveActivityMacro, midiFlag, updateUserTargets, getConsumptionData, toMessageMode, tokenSourceElevation, applyStatusCondition, type TriggerFacts } from "./utils.js";
 import { onUseTable, type OnUseTable } from "./lib/onUseTable.js";
 import { bonusCheck, defaultRollOptions, buildPreComputedAdvantageMap, checkActivityAbilities } from "./patching.js";
 import { collectRollModifiers } from "./services/rollModifiers/service.js";
@@ -2028,7 +2028,15 @@ export class Workflow {
   get disadvantageSaves(): TokenDocumentSet { return this.#disadvantageSaves; }
   set disadvantageSaves(disadvantageSaves: Set<TokenOrDocument> | undefined) { this.#disadvantageSaves = new TokenDocumentSet(disadvantageSaves ?? []); }
   /** The saves this use waits for, by token uuid (the rollRequests adapters' and the chat card's answers) */
-  pendingSaves = new PendingSaves();
+  pendingSaves = new PendingSaves({
+    owner: this,
+    itemName: () => this.item?.name ?? "",
+    gmChoices: (saveDetails, player, showRoll) => this.gmSaveChoices(saveDetails, player, showRoll),
+    // A save another module rolled may not be linked to the card: recorded for undo
+    answeredBy: message => {
+      if (configSettings.undoWorkflow && this.undoData) unTimedExecuteAsGM("addUndoChatCards", { id: this.undoData.id, chatCardUuids: [message.uuid] });
+    }
+  });
 
   #useLines: OnUseTable | undefined;
   /**
@@ -5851,28 +5859,6 @@ export class Workflow {
   }
 
   /**
-   * A player's save that wasn't asked through the request core goes on the player list, with the GM's choices (the GM answers for them)
-   * @param options the save request: its target, save details, roll and player
-   * @param queuedPromise the adapter's answer for it; returned, tracked or not
-   */
-  withSavePlayerWait(options: QueueSaveRollOptions, queuedPromise: Promise<Roll[] | Roll | null>): Promise<Roll[] | Roll | null> {
-    const { target, saveDetails, rollInfo, displayOptions, playerInfo: { player } } = options;
-    if (!player || player.isGM) return queuedPromise;
-    const what = [...rollInfo.abilities, ...rollInfo.skills, ...rollInfo.tools].map(key => key.toUpperCase()).join("/");
-    return trackPlayerWait<Roll[] | Roll | null>({
-      kind: rollInfo.type === "save" ? "save" : "check", owner: this,
-      userId: player.id!,
-      actorUuid: target.actor?.uuid ?? undefined,
-      tokenUuid: tokenFor(target)?.uuid ?? undefined,
-      label: i18nFormat("midi-qol.PlayerWaits.SaveLabel", {
-        what, type: i18n(rollInfo.type === "save" ? "DND5E.SavingThrow" : "DND5E.AbilityCheck"), item: this.item?.name ?? ""
-      }),
-      choices: this.gmSaveChoices(saveDetails, player, displayOptions.showRoll),
-      onSettled: () => this.pendingSaves.cancel(tokenFor(target)?.uuid)
-    }, () => queuedPromise);
-  }
-
-  /**
    * What the GM can answer a player's save with from the player list: rolled for them (normal, with advantage or
    * disadvantage), or on the GM's screen; shown as the player's own roll would have been (their roll mode; private and
    * self whispered to them, blind not). Both the chat-card path and askPlayerSave offer these.
@@ -5881,16 +5867,10 @@ export class Workflow {
    * @param showRoll whether the roll gets a chat message
    */
   gmSaveChoices(saveDetails: SaveDetails, player: User, showRoll: boolean): Record<"roll" | "advantage" | "disadvantage" | "gmRoll", WaitChoiceSpec<Roll[] | Roll | null>> {
-    const rollForThem = (fastForward: boolean, mode?: "advantage" | "disadvantage") => unTimedExecuteAsGM("rollAbility", {
+    return gmRollChoices<Roll[] | Roll | null>((fastForward, mode) => unTimedExecuteAsGM("rollAbility", {
       saveDetails: mode ? { ...saveDetails, advantage: mode === "advantage", disadvantage: mode === "disadvantage" } : saveDetails,
       displayOptions: { fastForward, chatMessage: showRoll, rollMode: this.playerSaveMessageMode(), showTargetDC: true, forUserId: player.id }
-    });
-    return {
-      roll: { label: "midi-qol.PlayerWaits.Choice.normal", value: () => rollForThem(true) },
-      advantage: { label: "midi-qol.PlayerWaits.Choice.advantage", value: () => rollForThem(true, "advantage") },
-      disadvantage: { label: "midi-qol.PlayerWaits.Choice.disadvantage", value: () => rollForThem(true, "disadvantage") },
-      gmRoll: () => rollForThem(false)
-    };
+    }));
   }
 
   /**
@@ -6533,21 +6513,6 @@ export class Workflow {
     }, { damages: this.damageItem, target: token });
     Object.assign(damages, this.damageItem);
 
-  }
-
-  processSaveRoll(message: ChatMessage.Implementation, _html: HTMLElement | ChatMessage.Database.OnCreateOptions, _dataOrUserId?: ChatMessage.MessageData | string) {
-    // An initiative roll by the same token is not the save being waited for
-    const isRoll = isDnd5eRollMessage(message) && dnd5eRollType(message) !== "initiative";
-    const key = this.pendingSaves.keyForToken(message?.speaker?.token, message?.speaker?.scene);
-    if (debugEnabled > 0) warn("processSaveRoll |", key, this.pendingSaves.keys())
-    if (!key || !isRoll) return true;
-    // Only the kind of roll asked for answers it: another roll by the same token (a different save, an attack) doesn't
-    const kind = this.pendingSaves.kindOf(key);
-    if (kind && !rollAnswersRequest(message, kind)) return true;
-    // A save another module rolled may not be linked to the card: record it for undo.
-    if (configSettings.undoWorkflow && this.undoData) unTimedExecuteAsGM("addUndoChatCards", { id: this.undoData.id, chatCardUuids: [message.uuid] });
-    this.pendingSaves.answer(key, message.rolls[0]);
-    return true;
   }
 
   /** A target's super saver / semi super saver flag for every ability or this one: each effect's condition evaluated on its own */
