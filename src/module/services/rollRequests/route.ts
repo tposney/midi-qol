@@ -66,7 +66,9 @@ export function resultFor(answered: { targetId: string, how: RollResult["how"], 
   const result: RollResult = { targetId: answered.targetId, roll, rolls, how: answered.how, ...(answered.adapter ? { adapter: answered.adapter } : {}) };
   if (typeof facts?.total !== "number") return result;
   result.total = facts.total;
-  if (typeof facts.d20?.total === "number") result.natural = facts.d20.total;
-  if (dc !== undefined) result.success = decide({ total: facts.total, dc, critical: !!facts.isCritical, fumble: !!facts.isFumble });
+  // dnd5e's critical getters throw on a roll with no d20 (a fixed number): only a d20 roll has them
+  const d20 = typeof facts.d20?.total === "number";
+  if (d20) result.natural = facts.d20!.total;
+  if (dc !== undefined) result.success = decide({ total: facts.total, dc, critical: d20 && !!facts.isCritical, fumble: d20 && !!facts.isFumble });
   return result;
 }

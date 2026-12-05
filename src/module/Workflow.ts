@@ -10,7 +10,7 @@ import { challengeArmorOn, glancingHitsScale, glancingScale } from "../rules/cha
 import { attackCritical, saveOutcomeOverride } from "./services/outcomeRules/service.js";
 import type { RangeCheckResult } from "./services/range/service.js";
 import { ReactionBatch } from "./lib/reactionBatch.js";
-import { withFixedDice, type FixedDice } from "./lib/fixedDice.js";
+import { fixedD20Roll, withFixedDice, type FixedDice } from "./lib/fixedDice.js";
 import { attachRegionActivityBehavior } from "./activities/regions.js";
 import { hasConsumption, shouldAutoConsume } from "./activities/use.js";
 import { isMidiActivityType } from "./activities/midiActivity.js";
@@ -42,7 +42,7 @@ import { beginPlayerWait, endPlayerWaitsOwnedBy, rollDialogsFor, trackPlayerWait
 import { installedModules } from "./setupModules.js";
 import { configSettings, autoRemoveTargets, useWeakReferences, onUseMacroOptions, chatCardUpdates } from "./settings.js";
 import { challengeVisibleToPlayers, saveDisplayMode } from "./lib/saveVisibility.js";
-import { BONUS_REQUEST, healingAdjustedRollTotal, createDamageDetail, reconstructDamageLists, untargetDeadTokens, getAutoRollDamage, isAutoFastForward, getAutoRollAttack, HEALING_BUTTON_KEY, isActivityType, getOrCreateTokenForActorAsSet, doReactions, type ReactionResult, playerFor, requestPCActiveDefence, evalActivationCondition, asyncHooksCallAll, asyncHooksCall, renderSaveRollHTML, getOrCreateTokenForActor, createConditionData, evalCondition, computeCoverBonus, computeTargetAC, TOTAL_COVER, THREE_QUARTERS_COVER, HALF_COVER, hasCoverTotal, isInCombat, displayDSNForRoll, addRollTo, sumRolls, throttledUpdate, getCachedDocument, getUpdatesCache, clearUpdatesCache, getDamageType, getTokenName, tokenPortrait, setRollOperatorEvaluated, evalAllConditions, evalAllConditionsAsync, getAppliedEffects, CEAddEffectWith, getCEEffectByName, CEHasEffectApplied, CERemoveEffect, CEToggleEffect, getActivityDefaultDamageType, activityHasAreaTarget, DSNMarkDiceDisplayed, expectedTemplateCount, placedTemplateCount, getSaveMultiplierForActivity, getActivityAutoTargetAction, activityHasEmanationNoTemplate, completeActivityUse, getActor, getConcentrationEffect, convertDuration, getRemoveAllButtons, requestPCSave, pcSaveOptions, addUpdatesCache, MidiOptions, getTargetDescriptor, queueUpdate, addAttribution, renderAttributionTooltip, getAdvantageModeTitle, resolveItemMacro, resolveActivityMacro, midiFlag, updateUserTargets, getConsumptionData, toMessageMode, isDnd5eRollMessage, rollAnswersRequest, dnd5eRollType, tokenSourceElevation, applyStatusCondition } from "./utils.js";
+import { BONUS_REQUEST, healingAdjustedRollTotal, createDamageDetail, reconstructDamageLists, untargetDeadTokens, getAutoRollDamage, isAutoFastForward, getAutoRollAttack, HEALING_BUTTON_KEY, isActivityType, getOrCreateTokenForActorAsSet, doReactions, type ReactionResult, playerFor, requestPCActiveDefence, evalActivationCondition, asyncHooksCallAll, asyncHooksCall, renderSaveRollHTML, getOrCreateTokenForActor, createConditionData, evalCondition, computeCoverBonus, computeTargetAC, TOTAL_COVER, THREE_QUARTERS_COVER, HALF_COVER, hasCoverTotal, isInCombat, displayDSNForRoll, addRollTo, sumRolls, throttledUpdate, getCachedDocument, getUpdatesCache, clearUpdatesCache, getDamageType, getTokenName, tokenPortrait, setRollOperatorEvaluated, evalAllConditions, evalAllConditionsAsync, getAppliedEffects, CEAddEffectWith, getCEEffectByName, CEHasEffectApplied, CERemoveEffect, CEToggleEffect, getActivityDefaultDamageType, activityHasAreaTarget, DSNMarkDiceDisplayed, expectedTemplateCount, placedTemplateCount, getSaveMultiplierForActivity, getActivityAutoTargetAction, activityHasEmanationNoTemplate, completeActivityUse, getActor, getConcentrationEffect, convertDuration, getRemoveAllButtons, requestPCSave, pcSaveOptions, addUpdatesCache, MidiOptions, getTargetDescriptor, queueUpdate, addAttribution, renderAttributionTooltip, getAdvantageModeTitle, resolveItemMacro, resolveActivityMacro, midiFlag, updateUserTargets, getConsumptionData, toMessageMode, isDnd5eRollMessage, rollAnswersRequest, dnd5eRollType, tokenSourceElevation, applyStatusCondition, type TriggerFacts } from "./utils.js";
 import { onUseTable, type OnUseTable } from "./lib/onUseTable.js";
 import { bonusCheck, defaultRollOptions, buildPreComputedAdvantageMap, checkActivityAbilities } from "./patching.js";
 import { collectRollModifiers } from "./services/rollModifiers/service.js";
@@ -3828,6 +3828,7 @@ export class Workflow {
     }
     usage.midiOptions.rollOptions = this.rollOptions;
     usage.midiOptions.isTriggered = true;
+    usage.midiOptions.trigger = this.triggerFacts();
     let targetUuids: string[] = [];
     const toUuids = (targets: TokenDocumentSet): string[] => targets.uuids;
 
@@ -5208,18 +5209,10 @@ export class Workflow {
   protected getFriendlyTargetRoll(
     saveDetails: { isFriendly: boolean }
   ): Promise<Roll> | null {
-    //@ts-expect-error
-    const BasicRoll = CONFIG.Dice.BasicRoll as typeof Roll;
-
     if (!saveDetails.isFriendly) return null;
-
-    if (this.activity.friendlySave === "friendlyFail") {
-      return new BasicRoll("-1").evaluate();
-    }
-
-    if (this.activity.friendlySave === "friendlySuccess") {
-      return new BasicRoll("99").evaluate();
-    }
+    const dc = this.saveActivity?.save?.dc.value ?? this.saveActivity?.check?.dc.value ?? undefined;
+    if (this.activity.friendlySave === "friendlyFail") return fixedD20Roll(-1, { dc, success: false });
+    if (this.activity.friendlySave === "friendlySuccess") return fixedD20Roll(99, { dc, success: true });
 
     return null;
   }
@@ -5722,8 +5715,7 @@ export class Workflow {
       fallback: async () => await rollAbility({ ...data, displayOptions: { ...data.displayOptions, fastForward: true, unattended: !target.actor?.isOwner } }) as Roll[] | Roll | null
     }).settled.then(settled => settled.value, async err => {
       TroubleShooter.recordError(err, `${this.workflowName} | save for ${target.name} could not be made`);
-      //@ts-expect-error CONFIG.Dice.BasicRoll: no dnd5e-types
-      return [await new CONFIG.Dice.BasicRoll("-1").evaluate()];
+      return [await fixedD20Roll(-1, { dc: saveDetails.rollDC, success: false })];
     });
   }
 
@@ -5811,8 +5803,7 @@ export class Workflow {
       // Nobody could make the save (the player's answer and the save made without them both failed): it fails, as the
       // other save paths' unanswered requests do, rather than failing every target's save
       TroubleShooter.recordError(err, `${this.workflowName} | save for ${target.name} could not be made`);
-      //@ts-expect-error CONFIG.Dice.BasicRoll: no dnd5e-types
-      return [await new CONFIG.Dice.BasicRoll("-1").evaluate()];
+      return [await fixedD20Roll(-1, { dc: saveDetails.rollDC, success: false })];
     });
   }
 
@@ -6139,6 +6130,22 @@ export class Workflow {
     return normalized;
   }
 
+  /** What a use this one triggers reads of it, as @trigger (TriggerFacts) */
+  triggerFacts(): TriggerFacts {
+    const options = this.attackRoll?.options as { ability?: string, mastery?: string } | undefined;
+    const ability = options?.ability ?? (this.activity?.ability as string | undefined) ?? undefined;
+    const abilities = (this.actor?.system as { abilities?: Record<string, { mod?: number }> } | undefined)?.abilities;
+    return {
+      ...(ability ? { ability } : {}), mod: (ability ? abilities?.[ability]?.mod : undefined) ?? 0,
+      ...(this.activity ? { damageType: getActivityDefaultDamageType(this) } : {}),
+      ...(options?.mastery ? { mastery: options.mastery } : {}),
+      ...(this.attackRoll ? { attack: { total: this.attackRoll.total, critical: !!this.isCritical, fumble: !!this.isFumble } } : {}),
+      item: { name: this.item?.name, uuid: this.item?.uuid, type: this.item?.type },
+      activity: { name: this.activity?.name, uuid: this.activity?.uuid, type: this.activity?.type },
+      actorUuid: this.actor?.uuid
+    };
+  }
+
   /**
    * A target's save as a roll request's target: who rolls it, the adapter the settings name, midi's advantage decision,
    * and what midi's own adapters need (`options.midi`)
@@ -6285,15 +6292,11 @@ export class Workflow {
         const message = `Token ${target.name} could not roll save/check assuming 1`;
         error(message, target);
         TroubleShooter.recordError(new Error(message), message);
-        results[i] = [await new D20Roll("1").evaluate()];
+        results[i] = [await fixedD20Roll(1, { dc: rollDC })];
       }
 
       const tmpResult = results[i];
-      const result = tmpResult instanceof Array
-        ? tmpResult
-        : tmpResult
-          ? [tmpResult]
-          : [new D20Roll("1").evaluateSync()];
+      const result = tmpResult instanceof Array ? tmpResult : [tmpResult];
 
       // The ability the roll chose
       //@ts-expect-error midiChosenId is a custom roll option

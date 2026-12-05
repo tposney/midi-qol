@@ -1,4 +1,5 @@
 import { tokenFor, tokenOf } from "./lib/tokenResolver.js";
+import { fixedD20Roll } from "./lib/fixedDice.js";
 import { vitalityItemName } from "../rules/vitalityItem.js";
 import { bindRollClaim, registerBonusDecisions } from "./lib/bonusDecisions.js";
 import { afterDamageApplied, applyCalculatedDamage, applyDamageWithOptions } from "./damage/application.js";
@@ -933,8 +934,7 @@ export async function rollAbility(data: {
       if (toolItem) { foundToolId = toolId; break; }
     }
     if (!toolItem) { // no such tool: fails
-      //@ts-expect-error
-      return [await new CONFIG.Dice.D20Roll("-1").roll()];
+      return [await fixedD20Roll(-1, { dc: rollDC, success: false })];
     } else {
       // @ts-expect-error no dnd5e-types
       config.bonus = toolItem?.system.bonus ?? 0;

@@ -2619,5 +2619,8 @@ function itemGetRollData(this: Item.Implementation, wrapped, ...args) {
   data.item.midiFlags = data.item.flags["midi-qol"];
   data.item.name = this.name;
   data.item.itemType = this.type;
+  // A use started by another use: that use's facts (Workflow#triggerFacts)
+  const trigger = this.flags?.["midi-qol"]?.trigger;
+  if (trigger) data.trigger = trigger;
   return data;
 }

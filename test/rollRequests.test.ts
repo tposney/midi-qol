@@ -89,6 +89,10 @@ describe("resultFor", () => {
     resultFor({ targetId: "a", how: "auto" }, roll(5, 20, { isCritical: true }), 15, q => { seen.push(q); return true; });
     expect(seen).toEqual([{ total: 5, dc: 15, critical: true, fumble: false }]);
   });
+  it("a roll with no d20 (a fixed number) is never asked for its criticals", () => {
+    const fixed = { total: 1, get isCritical(): boolean { throw new Error("no d20"); }, get isFumble(): boolean { throw new Error("no d20"); } } as unknown as Roll;
+    expect(resultFor({ targetId: "a", how: "auto" }, fixed, 15, decide)).toMatchObject({ total: 1, success: false });
+  });
   it("no DC: no success; no roll: nothing decided", () => {
     expect(resultFor({ targetId: "a", how: "auto" }, roll(12), undefined, decide).success).toBeUndefined();
     expect(resultFor({ targetId: "a", how: "fallback" }, null, 15, decide)).toEqual({ targetId: "a", roll: null, rolls: [], how: "fallback" });

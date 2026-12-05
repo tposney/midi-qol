@@ -2427,6 +2427,8 @@ export type MidiOptions = {
   /** Taken from a reaction prompt: the creature's reaction */
   isReaction?: boolean;
   isTriggered?: boolean;
+  /** The triggering use's facts (Workflow#triggerFacts), read by the triggered use's formulas as @trigger */
+  trigger?: TriggerFacts;
   item?: Item.Implementation;
   itemCardUuid?: string;
   itemUuid?: string;
@@ -8008,6 +8010,24 @@ export async function CEToggleEffect(options: { effectName?: string, uuid: strin
 
 export function CEHasEffectApplied(options: { effectName: string, uuid: string | null | undefined, effectId?: string, origin?: string }): boolean {
   return !!ceInterface?.hasEffectApplied({ ...options, uuid: options.uuid ?? undefined });
+}
+
+/**
+ * What a use started by another use (a triggered activity, a rule's `use`) reads of that use, as @trigger in its roll
+ * data: its formulas (a save's DC, a damage part) are prepared with it, e.g. `8 + @prof + @trigger.mod`.
+ */
+export interface TriggerFacts {
+  /** The ability the triggering use attacked (or saved) with, and its modifier */
+  ability?: string;
+  mod: number;
+  /** Its first damage type */
+  damageType?: string;
+  /** The weapon mastery dnd5e chose for its attack (only for a weapon its user has mastered) */
+  mastery?: string;
+  attack?: { total?: number, critical: boolean, fumble: boolean };
+  item?: { name?: string | null, uuid?: string | null, type?: string };
+  activity?: { name?: string | null, uuid?: string | null, type?: string };
+  actorUuid?: string | null;
 }
 
 export function getActivityDefaultDamageType(workflow: Workflow): string {

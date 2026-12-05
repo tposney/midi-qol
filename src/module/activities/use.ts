@@ -88,7 +88,9 @@ export async function prepareUse(used: MidiActivity, usage: ActivityUseConfigura
   usage.midiOptions.workflowOptions.preSelectedTargetUuids ??= (usage.midiOptions.ignoreUserTargets ? [] : Array.from(game.user?.targets ?? []))
     .map(t => t.document.uuid).filter((uuid): uuid is string => !!uuid);
   if (debugEnabled > 0) warn("MidiQOL | MidiActivity | use | Called", usage, dialog, message);
-  let item = used.item.clone({}, { keepId: true });
+  // A use another use started reads that use's facts as @trigger: the copy is prepared with them (its DC, its damage)
+  const trigger = usage.midiOptions.trigger;
+  let item = used.item.clone(trigger ? { flags: { [MODULE_ID]: { trigger } } } : {}, { keepId: true });
   // @ts-expect-error no dnd5e-types
   let activity = item.system.activities.get(used.id);
   let workflowClass = usage?.midi?.workflowClass ?? globalThis.MidiQOL.workflowClass;

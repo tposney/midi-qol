@@ -749,6 +749,8 @@ declare module "fvtt-types/configuration" {
         }
         /** A Multiattack opened this turn (on the creature's Multiattack feature) */
         multiattackRun?: import("./module/services/multiattack/run.js").MultiattackRun;
+        /** On a use's copy of its item: the facts of the use that started it (@trigger) */
+        trigger?: import("./module/utils.js").TriggerFacts;
       };
       dae?: {
         macro?: Macro.CreateData;

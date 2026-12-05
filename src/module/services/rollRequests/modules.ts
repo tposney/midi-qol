@@ -2,6 +2,7 @@ import type { AnyMutableObject } from "fvtt-types/utils";
 import type { RollModuleRequest, RollProcessConfig, TokenOrDocument } from "../../../globals.js";
 import { debug, debugEnabled, MODULE_ID } from "../../../midi-qol.js";
 import { timedExecuteAsGM } from "../../GMAction.js";
+import { fixedD20Roll } from "../../lib/fixedDice.js";
 import { challengeVisibleToPlayers } from "../../lib/saveVisibility.js";
 import { configSettings, safeGetGameSetting } from "../../settings.js";
 import { toLegacyRollMode } from "../../utils.js";
@@ -210,8 +211,6 @@ export const epicRolls: RollModule = {
    * (the roll's type is the first part of Epic Rolls' request type)
    */
   dispatch(workflow: Workflow, { player: rerRequestsPlayer, gm: rerRequestsGM, rollType, dc: rollDC }: RollModuleBatch): void {
-    //@ts-expect-error
-    const BasicRoll = CONFIG.Dice.BasicRoll as typeof Roll;
     const rerRequests = rerRequestsPlayer.concat(rerRequestsGM);
     if (rerRequests.length === 0) return;
 
@@ -238,14 +237,13 @@ export const epicRolls: RollModule = {
     };
 
     //@ts-expect-error
-    ui.EpicRolls5e.requestRoll(rerRequest).then((rerResult: { canceled: boolean; results: { actor: Actor.Implementation; roll: unknown; }[]; }) => {
-      const failed = () => new BasicRoll("-1").evaluateSync({ strict: false });
+    ui.EpicRolls5e.requestRoll(rerRequest).then(async (rerResult: { canceled: boolean; results: { actor: Actor.Implementation; roll: unknown; }[]; }) => {
       if (!rerResult.canceled) {
         for (const rerRoll of rerResult.results)
           if (rerRoll.roll) answerActor(workflow, rerRoll.actor?.uuid ?? undefined, Roll.fromJSON(JSON.stringify(rerRoll.roll)));
       }
       for (const uuid of rerRequest.actors)
-        for (const key of workflow.pendingSaves.keysForActor(uuid)) workflow.pendingSaves.answer(key, failed());
+        for (const key of workflow.pendingSaves.keysForActor(uuid)) workflow.pendingSaves.answer(key, await fixedD20Roll(-1, { dc: rollDC, success: false }));
     });
   }
 };

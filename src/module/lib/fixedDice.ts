@@ -79,3 +79,22 @@ export async function withFixedDice<T>(value: FixedDice | undefined, fn: () => P
     active.pop();
   }
 }
+
+/**
+ * A save or check answered without being rolled (a friendly target's fixed result, a missing tool, nobody able to roll)
+ * as a proper dnd5e D20Roll: `1d20 + (total - 10)` with the die on 10, so it totals `total` and reads as a d20 roll
+ * everywhere (its natural roll, its critical getters) without being a natural 20 or 1. Its outcome is set as a rolled
+ * one's is: `options.target` (dnd5e's isSuccess / isFailure) and `options.success` (midi's).
+ * @param total the total it stands for
+ * @param outcome the DC when known (its target); `success` when the outcome is fixed whatever the DC (else the total
+ * against the DC decides)
+ */
+export async function fixedD20Roll(total: number, outcome: { dc?: number, success?: boolean } = {}): Promise<Roll> {
+  // dnd5e's D20Roll takes dnd5e's options (target)
+  const D20Roll = (CONFIG.Dice as unknown as { D20Roll: new (formula: string, data?: object, options?: object) => Roll }).D20Roll;
+  const modifier = total - 10;
+  const success = outcome.success ?? (outcome.dc !== undefined ? total >= outcome.dc : undefined);
+  const target = success === undefined ? outcome.dc : outcome.dc !== undefined && success === total >= outcome.dc ? outcome.dc : success ? total : total + 1;
+  const options = { ...(target !== undefined ? { target } : {}), ...(success !== undefined ? { success } : {}) };
+  return withFixedDice({ faces: { d20: 10 } }, () => new D20Roll(`1d20 ${modifier < 0 ? "-" : "+"} ${Math.abs(modifier)}`, {}, options).evaluate());
+}
