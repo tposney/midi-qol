@@ -5,7 +5,6 @@ import { activityTargetFilter } from "./lib/targetFilter.js";
 import { nearCandidates, pickNearTargets, resolveTriggerActivity, type ChainState, type TriggerSpec } from "./lib/chain.js";
 import { queryUser } from "./lib/midiQueries.js";
 import type { CardActionHandler } from "./activities/cardActions.js";
-import { defenceMessageMode } from "../rules/activeDefence/index.js";
 import { challengeArmorOn, glancingHitsScale, glancingScale } from "../rules/challengeModeArmor.js";
 import { attackCritical, saveOutcomeOverride } from "./services/outcomeRules/service.js";
 import type { RangeCheckResult } from "./services/range/service.js";
@@ -42,7 +41,7 @@ import { beginPlayerWait, endPlayerWaitsOwnedBy, rollDialogsFor, trackPlayerWait
 import { installedModules } from "./setupModules.js";
 import { configSettings, autoRemoveTargets, useWeakReferences, onUseMacroOptions, chatCardUpdates } from "./settings.js";
 import { challengeVisibleToPlayers, saveDisplayMode } from "./lib/saveVisibility.js";
-import { BONUS_REQUEST, healingAdjustedRollTotal, createDamageDetail, reconstructDamageLists, untargetDeadTokens, getAutoRollDamage, isAutoFastForward, getAutoRollAttack, HEALING_BUTTON_KEY, isActivityType, getOrCreateTokenForActorAsSet, doReactions, type ReactionResult, playerFor, requestPCActiveDefence, evalActivationCondition, asyncHooksCallAll, asyncHooksCall, renderSaveRollHTML, getOrCreateTokenForActor, createConditionData, evalCondition, computeCoverBonus, computeTargetAC, TOTAL_COVER, THREE_QUARTERS_COVER, HALF_COVER, hasCoverTotal, isInCombat, displayDSNForRoll, addRollTo, sumRolls, throttledUpdate, getCachedDocument, getUpdatesCache, clearUpdatesCache, getDamageType, getTokenName, tokenPortrait, setRollOperatorEvaluated, evalAllConditions, evalAllConditionsAsync, getAppliedEffects, CEAddEffectWith, getCEEffectByName, CEHasEffectApplied, CERemoveEffect, CEToggleEffect, getActivityDefaultDamageType, activityHasAreaTarget, DSNMarkDiceDisplayed, expectedTemplateCount, placedTemplateCount, getSaveMultiplierForActivity, getActivityAutoTargetAction, activityHasEmanationNoTemplate, completeActivityUse, getActor, getConcentrationEffect, convertDuration, getRemoveAllButtons, requestPCSave, pcSaveOptions, addUpdatesCache, MidiOptions, getTargetDescriptor, queueUpdate, addAttribution, renderAttributionTooltip, getAdvantageModeTitle, resolveItemMacro, resolveActivityMacro, midiFlag, updateUserTargets, getConsumptionData, toMessageMode, isDnd5eRollMessage, rollAnswersRequest, dnd5eRollType, tokenSourceElevation, applyStatusCondition, type TriggerFacts } from "./utils.js";
+import { BONUS_REQUEST, healingAdjustedRollTotal, createDamageDetail, reconstructDamageLists, untargetDeadTokens, getAutoRollDamage, isAutoFastForward, getAutoRollAttack, HEALING_BUTTON_KEY, isActivityType, getOrCreateTokenForActorAsSet, doReactions, type ReactionResult, playerFor, evalActivationCondition, asyncHooksCallAll, asyncHooksCall, renderSaveRollHTML, getOrCreateTokenForActor, createConditionData, evalCondition, computeCoverBonus, computeTargetAC, TOTAL_COVER, THREE_QUARTERS_COVER, HALF_COVER, hasCoverTotal, isInCombat, displayDSNForRoll, addRollTo, sumRolls, throttledUpdate, getCachedDocument, getUpdatesCache, clearUpdatesCache, getDamageType, getTokenName, tokenPortrait, setRollOperatorEvaluated, evalAllConditions, evalAllConditionsAsync, getAppliedEffects, CEAddEffectWith, getCEEffectByName, CEHasEffectApplied, CERemoveEffect, CEToggleEffect, getActivityDefaultDamageType, activityHasAreaTarget, DSNMarkDiceDisplayed, expectedTemplateCount, placedTemplateCount, getSaveMultiplierForActivity, getActivityAutoTargetAction, activityHasEmanationNoTemplate, completeActivityUse, getActor, getConcentrationEffect, convertDuration, getRemoveAllButtons, requestPCSave, pcSaveOptions, addUpdatesCache, MidiOptions, getTargetDescriptor, queueUpdate, addAttribution, renderAttributionTooltip, getAdvantageModeTitle, resolveItemMacro, resolveActivityMacro, midiFlag, updateUserTargets, getConsumptionData, toMessageMode, isDnd5eRollMessage, rollAnswersRequest, dnd5eRollType, tokenSourceElevation, applyStatusCondition, type TriggerFacts } from "./utils.js";
 import { onUseTable, type OnUseTable } from "./lib/onUseTable.js";
 import { bonusCheck, defaultRollOptions, buildPreComputedAdvantageMap, checkActivityAbilities } from "./patching.js";
 import { collectRollModifiers } from "./services/rollModifiers/service.js";
@@ -7687,16 +7686,16 @@ export class SavesFirstWorkflow extends Workflow {
 }
 
 /** A GM whose attack display is hit or miss only (or hidden) */
-const gmSeesOnlyHitOrMiss = () => !!game.user?.isGM && ["hitMiss", "hidden"].includes(configSettings.gmAttackDisplay ?? "full");
+export const gmSeesOnlyHitOrMiss = () => !!game.user?.isGM && ["hitMiss", "hidden"].includes(configSettings.gmAttackDisplay ?? "full");
 
 /** What a target's reaction to this use's attack is asked with */
-function reactionOptionsOf(workflow: Workflow) {
+export function reactionOptionsOf(workflow: Workflow) {
   const workflowOptions = foundry.utils.mergeObject(workflow.workflowOptions, { sourceActorUuid: workflow.actor.uuid, sourceItemUuid: workflow.item.uuid }, { inplace: false, overwrite: true });
   return { activity: workflow.activity, item: workflow.item, workflow, workflowOptions };
 }
 
 /** Whether the attacker's flags have the attack ignore the target's cover: ignoreCover, Spell Sniper, Sharpshooter */
-async function attackIgnoresCover(workflow: Workflow, target: TokenOrDocument): Promise<boolean> {
+export async function attackIgnoresCover(workflow: Workflow, target: TokenOrDocument): Promise<boolean> {
   const actor = workflow.actor;
   const actionType = workflow.activity?.actionType;
   const paths: string[] = [];
@@ -7713,7 +7712,7 @@ async function attackIgnoresCover(workflow: Workflow, target: TokenOrDocument): 
  * The attack bonus a target grants (grants.attack.bonus.all plus .<actionType>), noted on the attacker as evaluated;
  * nothing when it is already in a single target's attack roll (attackRollParts). `sign` -1: as a defence roll counts it.
  */
-async function grantedAttackBonus(workflow: Workflow, targetActor: Actor.Implementation, sign: 1 | -1 = 1): Promise<number> {
+export async function grantedAttackBonus(workflow: Workflow, targetActor: Actor.Implementation, sign: 1 | -1 = 1): Promise<number> {
   const granted = workflow.grantedAttackBonusInRollUuid === targetActor.uuid ? undefined : targetActor.flags?.[MODULE_ID]?.grants?.attack?.bonus;
   let bonus = 0;
   if (!granted) return bonus;
@@ -7726,215 +7725,6 @@ async function grantedAttackBonus(workflow: Workflow, targetActor: Actor.Impleme
   return bonus;
 }
 
-export class ActiveDefenceWorkflow extends Workflow {
-  static flowId = "midi-qol.activeDefence";
-  get useActiveDefence() { return true; }
-  async processAttackRoll() {
-    return super.processAttackRoll();
-  }
-
-  async checkHits() {
-    if (!this.attackRoll || !this.item) return;
-    if (!this.attackRoll?.total) {
-      this.abort = true;
-      return this.performState("midi-qol.Abort");
-    }
-
-    await this.displayHitTargets(false);
-    // Roll is d20 + AC - 10
-    try {
-      this.hitTargets = new Set();
-      this.hitTargetsEC = new Set();
-      this.activeDefenceRolls = {};
-      this.resetAttackOutcomes();
-
-      await this.displayAttackRoll();
-      await this.checkActiveAttacks(false, this.attackRoll);
-      // Active defence: the targets with a canvas token (cover, the player asked to roll)
-      for (let targetToken of this.targets.tokens) {
-        let adRoll: Roll | undefined;
-        const targetTokenDocument = tokenFor(targetToken);
-        if (!targetTokenDocument) continue;
-        const rollKey = targetTokenDocument.uuid ?? "";
-        if (this.activeDefenceRolls[rollKey]) {
-          adRoll = this.activeDefenceRolls[rollKey];
-          const isHit = this.hitTargets.has(targetToken);
-          // Each row shows its own defence roll's natural 1 (the attack's critical) or 20 (its fumble). The icons are the
-          // inverse of an attack's, so the result reads as a saving throw's does: a hit is a failed defence
-          const outcome = { critical: this.criticalAgainst(rollKey), fumble: this.fumbleAgainst(rollKey) };
-          const [isHitResult, hitSymbol] = gmSeesOnlyHitOrMiss() && (outcome.critical || isHit) ? ["miss", "fa-xmark"]
-            : outcome.critical ? ["fumble", "fa-xmarks-lines"]
-            : outcome.fumble ? (gmSeesOnlyHitOrMiss() ? ["hit", "fa-check"] : ["critical", "fa-check-double"])
-            : isHit ? ["miss", "fa-xmark"] : ["hit", "fa-check"];
-          const img = await tokenPortrait(targetTokenDocument);
-          const attackBonus = (this.activeDefenceDC ?? 0) - configSettings.optionalRules.activeDefenceModifier;
-          const targetUuid = targetTokenDocument.uuid;
-          this.hitDisplayData ??= {};
-          if (targetUuid) this.hitDisplayData[targetUuid] = {
-            targetClass: !!targetTokenDocument.actor?.hasPlayerOwner ? "midi-qol-player-target" : "midi-qol-npc-target",
-            target: hookTarget(targetToken),
-            actorUuid: targetTokenDocument.actor?.uuid,
-            uuid: targetUuid,
-            hitStyle: "",
-            attackBonus,
-            ac: -attackBonus,
-            acDisplay: `${adRoll.total}`,
-            baseAc: 0,
-            hitClass: ["hit", "critical", "hitEC"].includes(isHitResult) ? "success" : "failure",
-            acClass: targetTokenDocument.actor?.hasPlayerOwner ? "" : "midi-qol-npc-ac",
-            hitSymbol,
-            attackType: "",
-            showAC: true,
-            img: img as string ?? "",
-            isHit,
-            gmName: getTokenName(targetTokenDocument),
-            hitResultNumeric: String(adRoll.total),
-            attackTotal: adRoll.total
-          };
-        }
-      }
-    } catch (err) {
-      TroubleShooter.recordError(err, "activeDefence");
-    }
-  }
-
-  //@ts-expect-error no dnd5e types
-  async checkActiveAttacks(whisper = false, roll: CONFIG.Dice.D20Roll, _coverBonus = 0) {
-    //@ts-expect-error
-    const BasicRoll = CONFIG.Dice.BasicRoll;
-    if (debugEnabled > 1) debug(`active defence : whisper ${whisper}  hit targets ${this.targets}`)
-    if (this.targets.count <= 0) {
-      return;
-    }
-    //@ts-expect-error no dnd5e types
-    const D20Roll = CONFIG.Dice.D20Roll;
-
-    const criticalTarget = 20 - (roll.options.criticalFailure ?? 1) + 1;
-    const fumbleTarget = 20 - (roll.options.criticalSuccess ?? 20) + 1;
-    let advantageMode = roll?.options?.advantageMode ?? D20Roll.NORMAL;
-    let promises: Promise<any>[] = [];
-    // Active defence rolls are for the targets with a canvas token; results are read back in the same order below
-    for (let target of this.targets.tokens) {
-      if (!target.actor) continue;
-      const targetActor = target.actor;
-      const targetActorSystem = target.actor.system;
-      // TODO: Add in AC Bonus for cover
-      // @ts-expect-error no dnd5e-types
-      const actorAC = targetActorSystem.attributes.ac.value + (this.targetACModifiers.get(target.actor.uuid) ?? 0);
-      let dcMod = actorAC - (22 - configSettings.optionalRules.activeDefenceModifier);
-      let modString = `+ ${dcMod}`;
-      if (dcMod < 0) modString = `- ${Math.abs(dcMod)}`;
-      // What the target grants the attack counts against its defence roll
-      const attackBonus = await grantedAttackBonus(this, targetActor, -1);
-      if (attackBonus < 0)
-        modString = `${modString} - ${Math.abs(attackBonus)}`;
-      else if (attackBonus > 0)
-        modString = `${modString} + ${attackBonus}`;
-      dcMod += attackBonus;
-      let coverBonus = 0;
-      const ignoreCover = await attackIgnoresCover(this, target);
-      if (this.token) {
-        // Cover as an attack roll's hit check reads it (entries' cover, ignoreFullCover, cover ignored): what it adds to the AC
-        const ac = computeTargetAC(this.token, target, this.activity,
-          { ignoreCover, targetACMod: this.targetACModifiers.get(target.actor.uuid ?? "") ?? 0, entryCover: entryCoverFor(this, tokenFor(target)) });
-        coverBonus = isFinite(ac.effectiveAC) ? ac.effectiveAC - actorAC : TOTAL_COVER;
-      }
-      if (coverBonus) modString += coverBonus < 0 ? ` - ${Math.abs(coverBonus)}` : ` + ${coverBonus}`;
-      let formula = `1d20${modString}`;
-
-      if (advantageMode === D20Roll.ADV_MODE.ADVANTAGE) {
-        advantageMode = D20Roll.ADV_MODE.DISADVANTAGE
-      } else if (advantageMode === D20Roll.ADV_MODE.DISADVANTAGE) {
-        advantageMode = D20Roll.ADV_MODE.ADVANTAGE;
-      }
-      const options = {
-        criticalSuccess: criticalTarget,
-        criticalFailure: fumbleTarget,
-        advantageMode,
-        target: this.activeDefenceDC
-      };
-
-      let player = playerFor(target);
-      if (debugEnabled > 0) warn(`checkSaves | Player ${player?.name} controls actor ${target.actor.name} - requesting DC ${this.activeDefenceDC} save`);
-      if (player && player.active && !player.isGM && target.actor) {
-        // As the player's own defence roll would have been shown (Active Defence roll display, whispered to them unless blind)
-        const rollForThem = async () => {
-          const result = await (new D20Roll(formula, {}, options)).evaluate();
-          result.toMessage({ flavor: `${this.item.name} ${i18n("midi-qol.ActiveDefenceString")}`, speaker: speakerFor({ actor: target.actor }),
-            flags: { [MODULE_ID]: { rollFor: player.id } } }, { messageMode: defenceMessageMode() });
-          return result;
-        };
-        // Asked through the request core: its deadline, the GM's "roll for them" from the player list, and on time-out
-        // or disconnect the roll made for them
-        promises.push(requestPCActiveDefence(player, target.actor, this.item.name, tokenFor(target)?.uuid ?? undefined,
-          { formula, rollOptions: options, bonus: dcMod, coverBonus, rollForThem, owner: this }));
-      } else {  // a GM's: rolled here
-        promises.push(
-          new Promise(async (resolve) => {
-            const result = await (new D20Roll(formula, {}, options)).evaluate();
-            result.toMessage({ flavor: `${this.item.name} ${i18n("midi-qol.ActiveDefenceString")} ${options.criticalSuccess}/${options.criticalFailure}` }, { messageMode: toMessageMode(configSettings.optionalRules.activeDefenceShow) });
-            resolve(result);
-          })
-        );
-      }
-    }
-    if (debugEnabled > 1) debug("check saves: waiting for ", this.pendingSaves.keys())
-    var results = await Promise.all(promises);
-    let i = 0;
-    for (let target of this.targets.tokens) {
-      if (!target.actor) continue; // skipped when rolling too
-      if (!results[i]) {
-        const message = `Token ${target?.name} ${tokenFor(target)?.uuid}, "could not roll active defence assuming 1`;
-        error(message, target);
-        TroubleShooter.recordError(new Error(message), message);
-        results[i] = await new BasicRoll("1").evaluate();
-      }
-      const result = results[i];
-      let rollTotal = results[i]?.total || 0;
-      // This target's own: a defence's natural 20 is the attack's fumble, a natural 1 its critical
-      const targetUuid = tokenFor(target)?.uuid ?? "";
-      this.setCheckingTarget(targetUuid);
-      this.decideForTarget(targetUuid, { critical: result.dice[0].total <= fumbleTarget, fumble: result.dice[0].total >= criticalTarget },
-        "activeDefence", i18n("midi-qol.ActiveDefenceString"));
-      this.activeDefenceRolls ??= {};
-      let isHit = this.isCritical || rollTotal < (this.activeDefenceDC ?? 0);
-      // The hit or missed event and its reactions ("reaction" is reactionhit): an AC they add goes on the defence roll
-      if (this.activity.attack && this.attackRoll && !this.item.flags?.[MODULE_ID]?.noProvokeReaction && !this.workflowOptions.noProvokeReaction) {
-        //@ts-expect-error no dnd5e-types
-        const savedAC = target.actor.system.attributes.ac.value;
-        const reaction = await targetEvent(this, tokenFor(target), isHit ? "hit" : "missed",
-          { roll: this.attackRoll, defence: results[i], ...(isHit ? { critical: this.isCritical } : {}) },
-          () => this.askReactionsStep(target, this.tokenUuid, this.attackRoll, isHit ? "reaction" : "reactionmissed", reactionOptionsOf(this))) ?? {};
-        //@ts-expect-error no dnd5e-types
-        const acChange = target.actor.system.attributes.ac.value - savedAC;
-        rollTotal += (reaction.ac ?? 0) + acChange;
-        results[i] = await new BasicRoll(`${rollTotal}`, {}, { type: "activeDefence" }).evaluate();
-      }
-      isHit = this.isCritical || rollTotal < (this.activeDefenceDC ?? 0);
-      // isCrit / isFumble: of a target with a reaction that names them, as on an attack roll's path
-      if (this.activity.attack && this.attackRoll) {
-        if (isHit && this.isCritical) await this.askNamedReaction(target, "reactioncritical", this.attackRoll);
-        else if (!isHit && this.isFumble) await this.askNamedReaction(target, "reactionfumble", this.attackRoll);
-      }
-      this.activeDefenceRolls[tokenFor(target)?.uuid ?? ""] = results[i];
-      this.setCheckingTarget(undefined);
-      if (isHit)
-        this.hitTargets = this.hitTargets.add(target);
-      else {
-        this.hitTargets.delete(target);
-      }
-      if (game.user?.isGM) log(`Active defence: ${target.name} rolled ${rollTotal} vs attack DC ${this.activeDefenceDC}`, results[i]);
-      i++;
-    }
-  }
-
-  async displayAttackRoll() {
-    const DCString = i18n("DND5E.AbbreviationDC") ?? "DC";
-    const attackString = `<label class="midi-qol-active-defence-dc">${DCString} ${this.activeDefenceDC}</label> ${i18n("midi-qol.ActiveDefenceString")}`;
-    const section = { label: attackString, html: "" };
-    await this.setCardSection("attack", section);
-  }
-}
 /**
  * A workflow that applies a given damage roll (or total and type) to targets, through a damage activity on a temporary
  * item; it starts when constructed.
@@ -8127,7 +7917,12 @@ export class DummyWorkflow extends Workflow {
 }
 
 // The classes a card's workflow is rebuilt as: a damage-only workflow's card as a Workflow (its state says damage-only)
-const RESTORABLE_WORKFLOWS: Record<string, typeof Workflow> = { Workflow, SavesFirstWorkflow, ActiveDefenceWorkflow, UserWorkflow: Workflow, DamageOnlyWorkflow: Workflow };
+const RESTORABLE_WORKFLOWS: Record<string, typeof Workflow> = { Workflow, SavesFirstWorkflow, UserWorkflow: Workflow, DamageOnlyWorkflow: Workflow };
+
+/** A workflow class defined outside this file (a rule's) that a card's workflow may be rebuilt as */
+export function registerRestorableWorkflow(workflowClass: typeof Workflow): void {
+  RESTORABLE_WORKFLOWS[workflowClass.name] = workflowClass;
+}
 
 // `options` arg for Workflow
 type WorkflowConstructorOptions = InexactPartial<{

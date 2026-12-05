@@ -5,7 +5,7 @@ import { trace } from "./api/trace.js";
 import { sharesInside } from "./services/interactions/carried.js";
 import { useTargetsObjects } from "./services/interactions/objectSurface.js";
 import { useBarrierBetween } from "./lib/barrierUses.js";
-import { defenceMessageMode } from "../rules/activeDefence/index.js";
+import { defenceMessageMode } from "../rules/activeDefence/display.js";
 import { vitalityItemName } from "../rules/vitalityItem.js";
 import { challengeArmorDamage } from "../rules/challengeModeArmor.js";
 import { saveSucceeded } from "./services/outcomeRules/service.js";

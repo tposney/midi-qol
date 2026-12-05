@@ -1,7 +1,7 @@
 import { configSettings } from "../../module/settings.js";
-import { ActiveDefenceWorkflow } from "../../module/Workflow.js";
+import { registerRestorableWorkflow } from "../../module/Workflow.js";
+import { ActiveDefenceWorkflow } from "./workflow.js";
 import { registerFlowVariant } from "../../module/steps/flows.js";
-import { toMessageMode } from "../../module/utils.js";
 import { useFlowService } from "../../module/services/useFlow/service.js";
 import { declareRule, ruleId, ruleOn, ruleValue } from "../registry.js";
 
@@ -14,8 +14,7 @@ import { declareRule, ruleId, ruleOn, ruleValue } from "../registry.js";
 
 export const ACTIVE_DEFENCE_RULE = ruleId("activeDefence");
 
-/** How the defence roll is shown (a message mode; "self" unless set) */
-export const defenceMessageMode = () => toMessageMode((ruleValue("activeDefenceShow") as string) || "self");
+export { defenceMessageMode } from "./display.js";
 
 export function registerActiveDefenceRule() {
   const rule = declareRule({ id: ACTIVE_DEFENCE_RULE, setting: "activeDefence", service: "useFlow", label: "midi-qol.ActiveDefence.Name",
@@ -25,6 +24,7 @@ export function registerActiveDefenceRule() {
       activeDefenceShow: new foundry.data.fields.StringField({ label: "midi-qol.ActiveDefenceShow.Name", hint: "midi-qol.ActiveDefenceShow.Hint", initial: "self",
         choices: Object.fromEntries(Object.entries(CONFIG.ChatMessage?.modes ?? {}).filter(([mode]) => mode !== "ic").map(([mode, { label }]) => [mode, label])) })
     }) });
+  registerRestorableWorkflow(ActiveDefenceWorkflow);
   // An attack by the GM's creature runs the active defence flow
   useFlowService.register(rule.id, {
     for: ({ activity }) => game.user?.isGM && activity.attack ? { workflowClass: ActiveDefenceWorkflow } : undefined
