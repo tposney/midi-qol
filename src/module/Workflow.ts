@@ -5384,17 +5384,17 @@ export class Workflow {
   }
 
   /**
-   * Build and store a target's save display entry (advantage, cover, roll HTML). `coverSaveBonus` is the module cover
-   * above status cover; total cover shows as ∞.
+   * Build and store a target's save display entry (advantage, cover, roll HTML). `totalCover`: an automatic save,
+   * shown as ∞.
    */
   protected async buildSaveDisplayEntry(
     target: TokenOrDocument,
     saveRoll: Roll,
     saved: boolean,
     rollDC: number | undefined,
-    coverSaveBonus: number = 0,
+    totalCover = false,
   ): Promise<void> {
-    const saveRollTotal = coverSaveBonus >= TOTAL_COVER ? Infinity : (saveRoll.total ?? 0);
+    const saveRollTotal = totalCover ? Infinity : (saveRoll.total ?? 0);
 
     const img = await this.getTargetPortraitImage(target);
     const isPlayerOwned = target.actor?.hasPlayerOwner ?? false;
@@ -5435,10 +5435,11 @@ export class Workflow {
     const title = getAdvantageModeTitle(mode);
     const attributionTooltip = await renderAttributionTooltip(advMode?.attribution ?? {}, title);
 
-    // coverSaveBonus is the delta above status cover: add status back for the label
+    // The cover the save was rolled with: the use's (lib/saveCover.ts), else the cover status dnd5e put in it
     //@ts-expect-error no dnd5e-types
     const statusSaveCover: number = target.actor?.system?.attributes?.ac?.cover ?? 0;
-    const totalSaveCover = statusSaveCover + coverSaveBonus;
+    const useCover = foundry.utils.getProperty(saveRoll, `options.${MODULE_ID}.saveCover`);
+    const totalSaveCover = totalCover ? TOTAL_COVER : typeof useCover === "number" ? useCover : statusSaveCover;
     let coverLabel: string | undefined;
     if (totalSaveCover >= TOTAL_COVER) coverLabel = "systems/dnd5e/icons/svg/statuses/cover-total.svg";
     else if (totalSaveCover >= THREE_QUARTERS_COVER) coverLabel = "systems/dnd5e/icons/svg/statuses/cover-three-quarters.svg";
@@ -5447,7 +5448,8 @@ export class Workflow {
     if (targetDocument) this.#persisted.setRecordFacts(targetDocument, {
       saveTotal: isFinite(saveRollTotal) ? saveRollTotal : null,
       saveCover: totalSaveCover >= TOTAL_COVER ? "total" : totalSaveCover >= THREE_QUARTERS_COVER ? "threeQuarters" : totalSaveCover >= HALF_COVER ? "half" : undefined,
-      saveCoverAuto: coverSaveBonus >= TOTAL_COVER || undefined,
+      saveCoverAuto: totalCover || undefined,
+      saveCoverPending: null,
       saveMode: mode || null,
       saveAttribution: advMode?.attribution && !foundry.utils.isEmpty(advMode.attribution) ? attributionTriples(advMode.attribution) : undefined
     });
@@ -5947,26 +5949,14 @@ export class Workflow {
     result: Roll[],
     context: ProcessTargetSaveContext
   ): Promise<void> {
-    const { rollDC, rollAbility, rollType, templateCoverOrigin, D20Roll } = context;
+    const { rollDC, rollAbility, rollType, D20Roll } = context;
 
     let saveRollTotal = result.reduce((acc, r) => acc + r.total!, 0);
     let saveRolls = result;
     this.updateAdvantageTrackingFromRoll(target, result);
     let { isFumble, isCritical } = this.determineCriticalOrFumble(saveRolls[0], saveRollTotal);
-    const coverSaveBonus = await this.calculateCoverSaveBonus(target, rollAbility, templateCoverOrigin);
-    if (coverSaveBonus > 0 && coverSaveBonus < TOTAL_COVER && saveRolls[0]) {
-      // In the roll, so its tooltip shows it
-      const OperatorTerm = foundry.dice.terms.OperatorTerm;
-      const NumericTerm = foundry.dice.terms.NumericTerm;
-      saveRolls[0].terms.push(
-        new OperatorTerm({ operator: "+" }),
-        new NumericTerm({ number: coverSaveBonus, options: { flavor: i18n("DND5E.Cover") } })
-      );
-      saveRolls[0].resetFormula();
-      //@ts-expect-error _total is protected
-      saveRolls[0]._total += coverSaveBonus;
-      saveRollTotal += coverSaveBonus;
-    }
+    // Cover is a part of the roll already (lib/saveCover.ts); total cover is no bonus: the save succeeds
+    const totalCover = this.saveCoverBonuses?.[tokenFor(target)?.uuid ?? ""] === TOTAL_COVER;
 
     // The DC as the roll left it (something may have changed it)
     let resultDC = rollDC ?? 0;
@@ -5986,7 +5976,7 @@ export class Workflow {
     if (this.checkSculptOrCarefulSpells(target)) {
       saved = true;
     }
-    if (coverSaveBonus >= TOTAL_COVER) {
+    if (totalCover) {
       saved = true;
     }
 
@@ -6054,7 +6044,7 @@ export class Workflow {
     this.updateSaveFailSets(target, saved);
 
     if (game.user?.isGM) log(`Ability save/check: ${target.name} rolled ${saveRollTotal} vs ${rollAbility} DC ${rollDC}`);
-    await this.buildSaveDisplayEntry(target, saveRolls[0], saved, rollDC, coverSaveBonus);
+    await this.buildSaveDisplayEntry(target, saveRolls[0], saved, rollDC, totalCover);
   }
 
   /**
@@ -6301,12 +6291,54 @@ export class Workflow {
     return origin && { ...origin, elevation: region?.elevation?.bottom ?? 0 };
   }
 
+  /** Each save target's calculated cover by token uuid, from before the saves were asked for (prepareSaveCover); unset between saves */
+  saveCoverBonuses: Record<string, number> | undefined;
+
+  /**
+   * Each save target's effective cover (its cover status with what a cover module or an entry adds, none when the use
+   * ignores cover), worked out before the saves are asked for: where it differs from the status, on the target's card
+   * record, where the client that rolls the save finds it and makes it dnd5e's cover in the roll (lib/saveCover.ts).
+   * Total cover is no value: the save succeeds (checkSaves).
+   */
+  async prepareSaveCover(): Promise<void> {
+    const bonuses: Record<string, number> = this.saveCoverBonuses = {};
+    if (!this.saveActivity) return;
+    const { rollType, rollAbilities } = this.determineRollTypeAndAction();
+    // Cover is for a Dexterity save: one of several abilities, it is added when Dexterity is the one rolled
+    if (rollType !== "save" || !rollAbilities.includes("dex")) return;
+    const origin = this.templateCoverOrigin();
+    const hitSet = this.hitTargets.union(this.hitTargetsEC);
+    for (const document of hitSet.documents) {
+      const target: TokenOrDocument = hitSet.placeableOf(document) ?? document;
+      if (!target.actor || !document.uuid) continue;
+      // What it adds to, or takes from, the cover status dnd5e puts in the save
+      const bonus = await this.calculateCoverSaveBonus(target, "dex", origin);
+      if (!bonus) continue;
+      //@ts-expect-error no dnd5e-types
+      const status: number = target.actor.system?.attributes?.ac?.cover ?? 0;
+      const effective = bonus === TOTAL_COVER ? TOTAL_COVER : Math.max(0, status + bonus);
+      bonuses[document.uuid] = effective;
+      if (effective !== TOTAL_COVER) this.#persisted.setRecordFacts(document, { saveCoverPending: effective });
+    }
+  }
+
+  /** The saves are over (rolled or not): no cover is left waiting for a roll */
+  clearSaveCoverPending(): void {
+    const bonuses = this.saveCoverBonuses;
+    this.saveCoverBonuses = undefined;
+    if (!bonuses) return;
+    for (const document of this.hitTargets.union(this.hitTargetsEC).documents)
+      if (document.uuid && document.uuid in bonuses && bonuses[document.uuid] !== TOTAL_COVER) this.#persisted.setRecordFacts(document, { saveCoverPending: null });
+  }
+
   /**
    * Rolls the hit targets' saves: this.saves the ones that saved, this.failedSaves the rest
    * @param whisper the saves are not shown to everyone; passed to the save providers
    * @param simulate no roll modules, dialogs, GM prompt or roll messages; the card is not written first
    */
   async checkSaves(whisper = false, simulate = false) {
+    // A use that doesn't display its save targets first works out the cover here
+    if (!this.saveCoverBonuses) await this.prepareSaveCover();
     if (!simulate) await this.flushCardWrites();
     this.initSaveResults();
     this.targetSaveDetails = {};
@@ -6375,7 +6407,9 @@ export class Workflow {
         if (saver) await this.triggerTargetMacros(["preTargetSave"], new Set([saver]));
 
         const friendly = this.getFriendlyTargetRoll(saveDetails as { isFriendly: boolean });
-        if (friendly) fixed.set(saveTargetId(target), friendly);
+        // Total cover: the save succeeds, nobody is asked
+        if (targetUuid && this.saveCoverBonuses?.[targetUuid] === TOTAL_COVER) fixed.set(saveTargetId(target), fixedD20Roll(99, { dc: rollDC, success: true }));
+        else if (friendly) fixed.set(saveTargetId(target), friendly);
         // Every save gets a message, linked to the card; each viewer's "Summarize chat cards" decides whether it
         // shows in the log or folds into the card
         else targets.push(this.saveRollTarget(target, saveDetails, rollInfo, isMagicSave, whisper, simulate));
@@ -6403,11 +6437,9 @@ export class Workflow {
       ?? Promise.resolve(answered.get(saveTargetId(target))?.rolls ?? null)));
     const results = this.normalizeRollResults(rawResults, D20Roll);
     this.saveResults = results.filter(r => !!r).flat();
-    const templateCoverOrigin = this.templateCoverOrigin();
-
     // Every target runs up to its reaction answer at once (the asks batched: one request per user, a section per
     // creature), then each finishes in target order
-    const processContext = { rollDC, rollAbility: rollAbilities[0], rollType, templateCoverOrigin, D20Roll };
+    const processContext = { rollDC, rollAbility: rollAbilities[0], rollType, D20Roll };
     const batch = new ReactionBatch(saveTargets.length, this);
     const turns: Promise<void>[] = [];
     const finishers: (() => void)[] = [];

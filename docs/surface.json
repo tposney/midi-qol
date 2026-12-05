@@ -1080,6 +1080,7 @@
     "system.midi.records.<scene>.<token>.saveAttribution",
     "system.midi.records.<scene>.<token>.saveCover",
     "system.midi.records.<scene>.<token>.saveCoverAuto",
+    "system.midi.records.<scene>.<token>.saveCoverPending",
     "system.midi.records.<scene>.<token>.saved",
     "system.midi.records.<scene>.<token>.saveMode",
     "system.midi.records.<scene>.<token>.saveTotal",

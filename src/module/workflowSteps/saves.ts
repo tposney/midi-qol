@@ -46,6 +46,8 @@ export function registerSavesSteps(): void {
       workflow.initSaveResults();
       return "midi-qol.SavesComplete";
     }
+    // The cover each target's save waits for, on the card before anything can roll it
+    if (configSettings.autoCheckSaves !== "none") await workflow.prepareSaveCover();
     await workflow.displaySaveTargets();
     workflow.initSaveResults();
     if (configSettings.autoCheckSaves !== "none") {
@@ -59,6 +61,8 @@ export function registerSavesSteps(): void {
         const message = ("midi-qol | checkSaves error")
         TroubleShooter.recordError(err, message);
         error(message, err)
+      } finally {
+        workflow.clearSaveCoverPending();
       }
       if (debugEnabled > 1) debug("Check Saves: ", workflow.pendingSaves.keys(), workflow.saves);
       if (debugEnabled > 1) debug("Check Saves: renderChat message hooks length ", Hooks.events["renderChatMessageHTML"]?.length)

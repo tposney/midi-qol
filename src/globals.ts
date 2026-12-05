@@ -1634,6 +1634,8 @@ export type BasicRollConfig = {
     target?: number;
     "midi-qol"?: {
       modifiers?: string[];
+      /** The cover the save was rolled with, a use's (lib/saveCover.ts) */
+      saveCover?: number;
     };
     properties?: string[];
     maximum?: number;
@@ -1935,8 +1937,6 @@ export type ProcessTargetSaveContext = {
   rollDC: number | undefined;
   rollAbility: string | undefined;
   rollType: string | undefined;
-  /** Where cover from the use's area is measured (its region's origin) */
-  templateCoverOrigin?: { x: number, y: number, elevation?: number };
   D20Roll: typeof Roll;
   /** The event's reaction batch ticket (one request per user) */
   reactionTicket?: import("./module/lib/reactionBatch.js").ReactionTicket;

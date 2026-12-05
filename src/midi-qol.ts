@@ -48,6 +48,7 @@ import { defineMultiattackPlansService, multiattackApi, setupMultiattackPlans } 
 import { defineMidiMultiattack } from "./module/services/multiattack/run.js";
 import { holdsApi, registerHolds } from "./module/lib/holds.js";
 import { setupCardScan } from "./module/lib/cardScan.js";
+import { setupSaveCover } from "./module/lib/saveCover.js";
 import { HoldPanel, setupHoldPanel } from "./module/apps/HoldPanel.js";
 import { deferredApi, registerDeferredUses } from "./module/lib/deferred.js";
 import { defineDeferredTriggersService, offerRelease, readierOf, registerDeferredTriggers, watchesTriggers, whoMatches } from "./module/lib/deferredTriggers.js";
@@ -799,6 +800,8 @@ Hooks.once('init', async function () {
   defineMidiMultiattack();
   // The one read of the chat log at ready, for midi's card indexes (held uses, pending save cover)
   setupCardScan();
+  // A Dexterity save's calculated cover, a part of the roll wherever it is rolled
+  setupSaveCover();
   // The GM's hold points (steps, step changes, queries, the damage changes)
   registerHolds();
   setupHoldPanel();
