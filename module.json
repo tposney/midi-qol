@@ -157,7 +157,7 @@
   ],
   "compatibility": {
     "minimum": "14.368",
-    "verified": "14.368",
+    "verified": "14.371",
     "maximum": "14.999"
   },
   "bugs": "https://github.com/tposney/midi-qol/issues",
