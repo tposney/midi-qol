@@ -9,8 +9,10 @@ import { tokenFor, tokenOf } from "./tokenResolver.js";
 import { error, GameSystemConfig, i18n, i18nFormat, MODULE_ID } from "../../midi-qol.js";
 import { SaveDetails, TokenOrDocument } from "../../globals.js";
 import { CardNoteRenderContext } from "../ChatClasses/CardNoteMessage.js";
-import { preferredActiveGM, rollAbility, SAVE_REQUEST, unTimedExecuteAsGM } from "../GMAction.js";
-import { askUser } from "./requests.js";
+import { preferredActiveGM, rollAbility } from "../GMAction.js";
+import { MIDI_ROLL_ADAPTERS, rollTargetFor, type PlayerAsk } from "../services/rollRequests/adapters.js";
+import { rollRequest } from "../services/rollRequests/service.js";
+import type { RollMode, RollRequest } from "../services/rollRequests/types.js";
 import { getCachedDocument, getToken, getTokenDocument, playerFor, rollModeToMessageMode, validRollAbility } from "../utils.js";
 import { addCardNote, registerCardNoteRenderer, renderLinkedMessage, visibleRollTotal } from "./cardNotes.js";
 import { tokenName } from "./tokenNames.js";
@@ -206,38 +208,30 @@ export async function contestedRoll(data: {
     targetRollOptions
   );
 
-  // Each side's player is asked through the request core, as a save is: its deadline, the GM answering from the
-  // player list (rolled for them, or on the GM's screen), and on time-out or disconnect the GM (or, with none, this
-  // client without prompts) rolls it for them
-  const contestRoll = (user: User.Implementation, saveDetails: typeof sourceSaveDetails, rollOptions: typeof sourceRollOptions, actorUuid?: string, tokenUuid?: string) => {
+  // Each side is a roll request (rollRequests): its player's dialog through the request core (its deadline; the GM
+  // can roll for them, with advantage or not; on time-out or disconnect the GM, or with none this client without
+  // prompts, rolls it), or rolled here when this client is the one to roll it
+  const contestSide = async (user: User.Implementation, rollType: string, ability: string, saveDetails: SaveDetails,
+    rollOptions: typeof sourceRollOptions, token: TokenOrDocument): Promise<Roll | undefined> => {
+    const kind = normalizeRollType(rollType);
     const rollMode = rollModeToMessageMode(rollOptions.rollMode);
-    const asked = { saveDetails, displayOptions: { chatMessage: true, fastForward: rollOptions.fastForward, rollMode } };
-    type Rolled = Roll[] | Roll | undefined;
-    if (user.isSelf) return rollAbility(asked) as Promise<Rolled>;
-    // Rolled for the player: shown to them as their own roll would have been
-    const forPlayer = (fastForward: boolean, mode?: "advantage" | "disadvantage") => ({
-      saveDetails: mode ? { ...saveDetails, advantage: mode === "advantage", disadvantage: mode === "disadvantage" } : saveDetails,
-      displayOptions: { chatMessage: true, fastForward, rollMode, forUserId: user.id ?? undefined }
-    });
-    const byGm = (fastForward: boolean, mode?: "advantage" | "disadvantage"): Promise<Rolled> => (preferredActiveGM()
-      ? unTimedExecuteAsGM("rollAbility", forPlayer(fastForward, mode))
-      : rollAbility({ ...forPlayer(true, mode), displayOptions: { ...forPlayer(true, mode).displayOptions, unattended: true } })) as Promise<Rolled>;
-    return askUser<Rolled>(user, {
-      type: SAVE_REQUEST, data: asked, kind: "contest", actorUuid, tokenUuid,
-      label: i18nFormat("midi-qol.PlayerWaits.ContestLabel", { flavor: flavor ?? i18n("midi-qol.ContestedRoll") }),
-      timeoutMs: (configSettings.playerSaveTimeout ?? 0) * 1000,
-      fallback: () => byGm(true),
-      gmChoices: {
-        roll: { label: "midi-qol.PlayerWaits.Choice.normal", value: () => byGm(true) },
-        advantage: { label: "midi-qol.PlayerWaits.Choice.advantage", value: () => byGm(true, "advantage") },
-        disadvantage: { label: "midi-qol.PlayerWaits.Choice.disadvantage", value: () => byGm(true, "disadvantage") },
-        gmRoll: () => byGm(false)
-      }
-    }).settled.then(settled => settled.value, err => { error("contestedRoll | a roll could not be made", err); return undefined; });
+    const displayOptions = { chatMessage: true, fastForward: rollOptions.fastForward, rollMode };
+    const mode: RollMode = rollOptions.advantage && !rollOptions.disadvantage ? "advantage"
+      : rollOptions.disadvantage && !rollOptions.advantage ? "disadvantage" : "normal";
+    const ask: PlayerAsk = { saveDetails, displayOptions };
+    const request: RollRequest = {
+      id: foundry.utils.randomID(), kind, choices: kind === "skill" ? { skills: [ability] } : { abilities: [ability] }, showDC: false,
+      messageMode: (rollMode ?? "public") as RollRequest["messageMode"], timeoutMs: (configSettings.playerSaveTimeout ?? 0) * 1000,
+      cause: { label: i18nFormat("midi-qol.PlayerWaits.ContestLabel", { flavor: flavor ?? i18n("midi-qol.ContestedRoll") }) },
+      tags: { contest: true },
+      targets: [rollTargetFor(token, user.isSelf ? {} : { player: user, adapter: MIDI_ROLL_ADAPTERS.player }, mode, { ask })]
+    };
+    const [result] = await rollRequest(request, { autoRoll: async () => (await rollAbility({ saveDetails, displayOptions }) ?? null) as Roll[] | Roll | null });
+    return result?.roll ?? undefined;
   };
   const resultPromises = [
-    contestRoll(player1, sourceSaveDetails, sourceRollOptions, sourceDocument?.actor?.uuid ?? undefined, sourceDocument?.uuid ?? undefined),
-    contestRoll(player2, targetSaveDetails, targetRollOptions, targetDocument?.actor?.uuid ?? undefined, targetDocument?.uuid ?? undefined)
+    contestSide(player1, source.rollType, source.ability, sourceSaveDetails, sourceRollOptions, sourceDocument),
+    contestSide(player2, target.rollType, target.ability, targetSaveDetails, targetRollOptions, targetDocument)
   ];
 
   let results = await Promise.all(resultPromises);

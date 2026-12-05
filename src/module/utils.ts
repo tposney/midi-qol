@@ -10,7 +10,9 @@ import { vitalityItemName } from "../rules/vitalityItem.js";
 import { challengeArmorDamage } from "../rules/challengeModeArmor.js";
 import { saveSucceeded } from "./services/outcomeRules/service.js";
 import { isProvider } from "./api/services.js";
-import { requestConcentrationCheck } from "./services/rollRequests/adapters.js";
+import { MIDI_ROLL_ADAPTERS, requestConcentrationCheck, rollTargetFor, type PlayerAsk } from "./services/rollRequests/adapters.js";
+import { rollRequest } from "./services/rollRequests/service.js";
+import type { RollRequest } from "./services/rollRequests/types.js";
 import { reveals } from "./services/revealPolicy/service.js";
 import type { ReactionTicket } from "./lib/reactionBatch.js";
 import { activityCostBadges, offerCostBadges, wirePickOne } from "./lib/promptCosts.js";
@@ -36,7 +38,7 @@ import { debug, i18n, error, warn, busyWait, allAttackTypes, debugEnabled, getSt
 import { configSettings, autoRemoveTargets, criticalDamage, criticalDamageGM, checkMechanic, safeGetGameSetting, autoRollDamageOptions, showReactionAttackRollOptions, shouldDisplaySaveDC, DOWNGRADE_IMMUNITY_KEY, ALL_DAMAGE_KEY } from "./settings.js";
 import { log } from "../midi-qol.js";
 import { AttributionEntry, AttributionMap, AttributionType, AugmentedEvent, DummyWorkflow, jsonSafe, Workflow, WorkflowOptions, WorkflowRollOptions } from "./Workflow.js";
-import { ACTION_SAVE_REQUEST, ACTIVITY_OVERTIME_REQUEST, rollActionSave as rollActionSaveHere, preferredActiveGM, prepareDamageListToJSON, rollAbility, timedAwaitExecuteAsGM, unTimedExecuteAsGM } from "./GMAction.js";
+import { ACTIVITY_OVERTIME_REQUEST, rollActionSave as rollActionSaveHere, preferredActiveGM, prepareDamageListToJSON, rollAbility, timedAwaitExecuteAsGM, unTimedExecuteAsGM } from "./GMAction.js";
 import { askUser, type IncomingRequest } from "./lib/requests.js";
 import { collectResponses, type ResponseOffer, type ResponseQuery } from "./services/responses/service.js";
 import { setStandingChoice, standingKey, reactionStanding, standingChoiceOptions, wireStandingSelects, ASK_ONLY_CHOICES, REACTION_CHOICES, type StandingChoice } from "./services/rollBonuses/standing.js";
@@ -1807,34 +1809,24 @@ export async function handleActionSaveDialog(ctx: ActionSaveContext): Promise<bo
     itemId: "",
   };
 
-  // The player confirms using their action, then rolls on their client (the request core: its deadline, the GM
-  // answering from the player list); nothing on a time-out or a disconnect (the action wasn't taken)
+  // A roll request the player answers by confirming the action, then rolling on their client (its deadline, the GM
+  // answering from the player list); nothing on a time-out, a decline or a disconnect (the action wasn't taken). The
+  // GM's own creature: its confirm dialog here
   const displayOptions = { fastForward: false, chatMessage: true, showTargetDC: true, rollMode };
-  const forPlayer = { saveDetails, displayOptions: { ...displayOptions, fastForward: true, forUserId: owner.id ?? undefined } };
-  let saveResult: any = owner.isSelf ? await rollActionSaveHere({ actorUuid: actor.uuid ?? "", effectName: effect.name ?? "", saveDetails, displayOptions }) : await askUser<unknown>(owner, {
-    type: ACTION_SAVE_REQUEST, data: { actorUuid: actor.uuid, effectName: effect.name, saveDetails, displayOptions },
-    kind: "save", actorUuid: actor.uuid ?? undefined, label: `${actor.name}: ${effect.name}`,
+  const ask: PlayerAsk = { effectName: effect.name ?? "", displayOptions: { rollMode } };
+  const request: RollRequest = {
+    id: foundry.utils.randomID(), kind: rollTypeString,
+    choices: rollTypeString === "skill" ? { skills: saveAbility } : rollTypeString === "tool" ? { tools: saveAbility } : { abilities: saveAbility },
+    dc: saveDC, showDC: true, messageMode: toMessageMode(rollMode) as RollRequest["messageMode"],
     timeoutMs: (configSettings.playerSaveTimeout ?? 0) * 1000,
-    fallback: () => undefined,
-    gmChoices: {
-      roll: { label: "midi-qol.PlayerWaits.Choice.normal", value: () => rollAbility(forPlayer) },
-      skip: () => undefined
-    }
-  }).settled.then(settled => settled.value, err => { TroubleShooter.recordError(err, `action save | ${effect.name}`); return undefined; });
-
-  // Reconstruct Roll from socketlib serialization — same pattern as normalizeRollResults in checkSaves
-  //@ts-expect-error no dnd5e types
-  const D20Roll = CONFIG.Dice.D20Roll;
-  let roll: Roll | undefined;
-  if (saveResult instanceof Array) {
-    roll = saveResult[0] instanceof Roll ? saveResult[0] : D20Roll.fromJSON(JSON.stringify(saveResult[0]));
-  } else if (saveResult && !(saveResult instanceof Roll)) {
-    roll = D20Roll.fromJSON(JSON.stringify(saveResult));
-  } else {
-    roll = saveResult;
-  }
-  const success = roll?.total !== undefined && saveSucceeded({ total: roll.total, dc: saveDC, critical: !!(roll as { isCritical?: boolean }).isCritical, fumble: !!(roll as { isFumble?: boolean }).isFumble, actor });
-  foundry.utils.setProperty(effect, `flags.${MODULE_ID}.actionSaveSuccess`, success === true);
+    cause: { label: `${actor.name}: ${effect.name}`, effectUuid: effect.uuid ?? undefined },
+    tags: { magic: saveMagic, action: true },
+    targets: [rollTargetFor(actor, owner.isSelf ? {} : { player: owner, adapter: MIDI_ROLL_ADAPTERS.player }, "normal", { ask })]
+  };
+  const [result] = await rollRequest(request, {
+    autoRoll: async () => (await rollActionSaveHere({ actorUuid: actor.uuid ?? "", effectName: effect.name ?? "", saveDetails, displayOptions }) ?? null) as Roll[] | Roll | null
+  });
+  foundry.utils.setProperty(effect, `flags.${MODULE_ID}.actionSaveSuccess`, result?.success === true);
   return true;
 }
 

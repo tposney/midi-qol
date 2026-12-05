@@ -43,7 +43,11 @@ export interface RollRequest {
   cause: { label: string, activityUuid?: string, effectUuid?: string, itemUuid?: string, workflowId?: string, requester?: string,
     /** A chat card already asking for the roll (dnd5e's concentration card): the chat card adapter waits on it */
     card?: string };
-  tags: { magic?: boolean, concentration?: boolean, friendly?: boolean };
+  /**
+   * `action`: the roller spends their action on it and may decline; nothing is rolled on a time-out (an over-time
+   * action save). `contest`: one side of a contest (shown as a contest while it waits).
+   */
+  tags: { magic?: boolean, concentration?: boolean, friendly?: boolean, action?: boolean, contest?: boolean };
   targets: RollTarget[];
 }
 

@@ -1,7 +1,6 @@
 import { i18n } from "../../../midi-qol.js";
 import { setUserSetting, userSettingValue } from "../../lib/userSettings.js";
 import { Registry } from "../../api/registry.js";
-import { tokenFor } from "../../lib/tokenResolver.js";
 import { configSettings } from "../../settings.js";
 
 /*
@@ -11,7 +10,7 @@ import { configSettings } from "../../settings.js";
  * the party, Argon for combat).
  *
  * The party and turn order HUDs show what the whole table shares, so they are the table's choice (midi's config, the GM):
- * the same on every client. The combat HUD shows a player's own character: the table's choice is its default, and each
+ * the same on every client. The combat HUD shows the token the user controls (none: hidden): the table's choice is its default, and each
  * player may choose their own (a user setting, "default" follows the table's) in midi's Turn HUD window
  * (apps/TurnHudConfig.ts), the switcher on the hotbar or a HUD, or the keybinding; the GM sees and sets every player's in
  * Players' settings. Combat: Foundry's hotbar, a HUD (which hides the hotbar) or none (no hotbar either). Party and turn
@@ -161,13 +160,9 @@ function applyHotbar() {
   document.body.classList.toggle("midi-qol-no-hotbar", hide);
 }
 
-/** The token the HUD shows: the user's one controlled token, else (a player) their character's on the scene */
+/** The token the HUD shows: the user's controlled token (the last controlled, with several); none controlled, none */
 export function hudToken(): TokenDocument.Implementation | undefined {
-  const controlled = canvas?.tokens?.controlled ?? [];
-  if (controlled.length === 1) return controlled[0].document as TokenDocument.Implementation;
-  if (controlled.length > 1) return undefined;
-  const character = game.user?.character;
-  return character ? tokenFor(character, { scene: canvas?.scene ?? null }) : undefined;
+  return canvas?.tokens?.controlled.at(-1)?.document as TokenDocument.Implementation | undefined;
 }
 
 /** What each role's HUD was last shown ("" none), so a refresh shows it only on a change */

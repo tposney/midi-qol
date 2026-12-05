@@ -97,7 +97,12 @@ export async function settleRolls(request: RollRequest, answers: RollAnswer[]): 
       void answer.requestCard?.then(card => card?.id && game.messages?.has(card.id) ? card.delete() : undefined).catch(() => { });
     }
   }));
-  return answers.map((answer, i) => resultFor(answer, settled[i], request.dc, saveSucceeded));
+  // The outcome rules are told who rolled
+  const actorOf = (targetId: string) => {
+    const uuid = request.targets.find(target => target.id === targetId)?.actorUuid;
+    return uuid ? fromUuidSync(uuid, { strict: false }) as Actor.Implementation | null ?? undefined : undefined;
+  };
+  return answers.map((answer, i) => resultFor(answer, settled[i], request.dc, query => saveSucceeded({ ...query, actor: actorOf(answer.targetId) })));
 }
 
 /**

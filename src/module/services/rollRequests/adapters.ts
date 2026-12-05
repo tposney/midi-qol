@@ -1,7 +1,7 @@
 import type { QueueSaveRollOptions, SaveDetails, SelectOptions, TokenOrDocument } from "../../../globals.js";
 import { i18nFormat } from "../../../midi-qol.js";
 import { providers } from "../../api/services.js";
-import { preferredActiveGM, rollAbility, SAVE_REQUEST } from "../../GMAction.js";
+import { ACTION_SAVE_REQUEST, preferredActiveGM, rollAbility, SAVE_REQUEST, unTimedExecuteAsGM } from "../../GMAction.js";
 import { askUser } from "../../lib/requests.js";
 import { tokenFor } from "../../lib/tokenResolver.js";
 import { configSettings } from "../../settings.js";
@@ -136,11 +136,15 @@ function gmConcentrationRoll(actor: Actor.Implementation, request: RollRequest, 
   return actor.rollConcentration({ legacy: false, target: request.dc }, { configure: dialog }, { create: true, rollMode: "gm" });
 }
 
+/** What a caller with no workflow adds to the player's ask (`target.options.ask`): a contest's card note, an effect's name */
+export interface PlayerAsk { saveDetails?: Partial<SaveDetails>, displayOptions?: Record<string, unknown>, effectName?: string }
+
 /**
  * A roll asked of the target's player with no workflow, through the request core: their dialog shows the deadline; on
  * time-out, disconnect or the GM's choice it is rolled for them (a concentration check on the GM's client, where a
  * roll the player confirms after that is cancelled: dnd5e's rollConcentration hook ends concentration wherever it's
- * rolled, so two rolls could both count)
+ * rolled, so two rolls could both count). An action roll (`tags.action`) is the player's to take: they confirm or
+ * decline, and nothing is rolled on a time-out.
  */
 function askPlayerRoll(request: RollRequest, target: RollTarget): Promise<AdapterAnswer> {
   const user = target.roller.userId ? game.users?.get(target.roller.userId) : undefined;
@@ -152,16 +156,39 @@ function askPlayerRoll(request: RollRequest, target: RollTarget): Promise<Adapte
       rollForThem: () => gmConcentrationRoll(actor, request, false) };
   } else {
     const { abilities = [], skills = [], tools = [] } = request.choices;
+    const given = target.options?.ask as PlayerAsk | undefined;
     const saveDetails: SaveDetails = {
       actorUuid: target.actorUuid, advantage: target.mode === "advantage" || undefined, disadvantage: target.mode === "disadvantage" || undefined,
       modifierTracker: undefined, isFriendly: !!request.tags.friendly, isMagicSave: !!request.tags.magic, isConcentrationCheck: !!request.tags.concentration,
       rollDC: request.dc, saveItemUuid: request.cause.itemUuid ?? "", workflowId: request.cause.workflowId ?? "", itemCardUuid: "", workflowOptions: {},
-      rollType: request.kind, rollAbilities: abilities, rollSkills: skills, rollTools: tools, itemId: ""
+      rollType: request.kind, rollAbilities: abilities, rollSkills: skills, rollTools: tools, itemId: "", ...(given?.saveDetails ?? {})
     };
-    const displayOptions = { fastForward: false, chatMessage: true, showTargetDC: request.showDC };
-    const forPlayer = { saveDetails, displayOptions: { ...displayOptions, fastForward: true, forUserId: user.id ?? undefined } };
-    ask = { type: SAVE_REQUEST, data: { saveDetails, displayOptions }, kind: request.kind === "save" ? "save" : "check",
-      rollForThem: () => rollAbility(forPlayer) as Promise<AdapterAnswer> };
+    const displayOptions = { fastForward: false, chatMessage: true, showTargetDC: request.showDC, ...(given?.displayOptions ?? {}) };
+    const forPlayer = (fastForward: boolean, mode?: RollMode) => ({
+      saveDetails: mode ? { ...saveDetails, advantage: mode === "advantage", disadvantage: mode === "disadvantage" } : saveDetails,
+      displayOptions: { ...displayOptions, fastForward, forUserId: user.id ?? undefined }
+    });
+    // Rolled for them on a GM's client (this one, or the preferred GM's); with no GM, here without prompts
+    const rollFor = (fastForward: boolean, mode?: RollMode): Promise<AdapterAnswer> => (game.user?.isGM ? rollAbility(forPlayer(fastForward, mode))
+      : preferredActiveGM() ? unTimedExecuteAsGM("rollAbility", forPlayer(fastForward, mode))
+      : rollAbility({ ...forPlayer(true, mode), displayOptions: { ...forPlayer(true, mode).displayOptions, unattended: true } })) as Promise<AdapterAnswer>;
+    const kind = request.tags.contest ? "contest" : request.kind === "save" ? "save" : "check";
+    ask = request.tags.action
+      ? { type: ACTION_SAVE_REQUEST, data: { actorUuid: target.actorUuid, effectName: given?.effectName ?? request.cause.label, saveDetails, displayOptions },
+        kind, rollForThem: () => Promise.resolve(null) }
+      : { type: SAVE_REQUEST, data: { saveDetails, displayOptions }, kind, rollForThem: () => rollFor(true) };
+    return askUser<AdapterAnswer>(user, {
+      type: ask.type, data: ask.data, kind: ask.kind, actorUuid: target.actorUuid, tokenUuid: target.tokenUuid, label: request.cause.label,
+      timeoutMs: request.timeoutMs, fallback: ask.rollForThem,
+      gmChoices: request.tags.action
+        ? { roll: { label: "midi-qol.PlayerWaits.Choice.normal", value: () => rollFor(true) }, skip: () => null }
+        : {
+          roll: { label: "midi-qol.PlayerWaits.Choice.normal", value: () => rollFor(true) },
+          advantage: { label: "midi-qol.PlayerWaits.Choice.advantage", value: () => rollFor(true, "advantage") },
+          disadvantage: { label: "midi-qol.PlayerWaits.Choice.disadvantage", value: () => rollFor(true, "disadvantage") },
+          gmRoll: () => rollFor(false)
+        }
+    }).settled.then(settled => settled.value, () => null);
   }
   return askUser<AdapterAnswer>(user, {
     type: ask.type, data: ask.data, kind: ask.kind, actorUuid: target.actorUuid, tokenUuid: target.tokenUuid, label: request.cause.label,
