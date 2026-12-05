@@ -26,7 +26,6 @@ export function registerDamageRollSteps(): void {
 
     if (workflow.shouldRollDamage) {
       if (debugEnabled > 0) warn("waitForDamageRoll | rolling damage ", workflow.rollOptions.event, configSettings.autoRollAttack, configSettings.autoFastForward)
-      workflow.rollOptions.isCritical = workflow.isCritical;
       workflow.rollOptions.fastForwardDamage = isAutoFastForward("damage", { workflow: workflow });
       if (!workflow.rollOptions.fastForwardDamage) workflow.waitOnPlayerRoll("damage");
       return workflow.rollInStep(() => workflow.activity.rollDamage({ workflow: workflow, midiOptions: { ...workflow.rollOptions, workflowOptions: workflow.workflowOptions } }, {}, { create: false }));

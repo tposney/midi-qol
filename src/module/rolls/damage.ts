@@ -66,7 +66,7 @@ export function rollDamageWrapper(type: string) {
       // No use given (a sheet button, a macro): this user's use waiting for this damage roll takes it, as its card's button
       const waiting = Workflow.awaitingRoll(this, "damage");
       if (waiting) return waiting.activityFor(this).rollDamage({ event: config.event, workflow: waiting,
-        midiOptions: { isCritical: waiting.workflowOptions?.isCritical || waiting.isCritical } }, {}, { create: false });
+        midiOptions: { isCritical: waiting.isCritical } }, {}, { create: false });
       return wrapped(config, dialog, message);
     }
     return workflow.whileExecuting(() => midiRollDamage(this, wrapped, config, dialog ?? {}, message));
@@ -86,7 +86,6 @@ async function midiRollDamage(activity: Activity, wrapped: RollDamage, config: R
   let result: Roll[] | void | undefined;
   let otherResult: Roll[] | undefined;
   let preRollDamageHookId: number | undefined;
-  let rollDamageHookId: number | undefined;
   try {
     const atConfig = await runUsePassBy(workflow, "preDamageRollConfig", async point => {
       const results = await workflow.callPassMacros("preDamageRollConfig", { data: { config, dialog, message }, ammunition: false });
@@ -102,7 +101,7 @@ async function midiRollDamage(activity: Activity, wrapped: RollDamage, config: R
     const held = heldKeys(config.event);
     const keys = { normal: held.normal || held.disadvantage, critical: held.advantage };
 
-    config.midiOptions!.isCritical ??= workflow.workflowOptions?.isCritical || workflow.isCritical;
+    config.midiOptions!.isCritical ??= workflow.isCritical;
     config.isCritical ??= config.midiOptions!.isCritical;
     config.midiOptions!.fastForwardDamage ??= workflow.workflowOptions?.fastForwardDamage;
     if (activity.hasDamage || activity.hasHealing) {
@@ -150,13 +149,6 @@ async function midiRollDamage(activity: Activity, wrapped: RollDamage, config: R
         }
         return true;
       });
-      rollDamageHookId = Hooks.on("dnd5e.rollDamage", (rolls, data) => {
-        if (!isRollOf(data?.subject, activity)) return;
-        Hooks.off("dnd5e.rollDamage", rollDamageHookId!);
-        if (rolls[0] && config.midiOptions?.updateWorkflow !== false)
-          // @ts-expect-error no dnd5e-types
-          workflow.isCritical = rolls[0].options.isCritical;
-      });
       message.create ??= false;
       setMessageTargets(message, workflow);
       // The workflow's attack mode as of the roll (hooks and macros above may change it); dnd5e builds the roll data from it
@@ -203,7 +195,6 @@ async function midiRollDamage(activity: Activity, wrapped: RollDamage, config: R
     }
   } finally {
     if (preRollDamageHookId) Hooks.off("dnd5e.preRollDamage", preRollDamageHookId);
-    if (rollDamageHookId) Hooks.off("dnd5e.rollDamage", rollDamageHookId);
   }
   return result ?? [];
 }
@@ -386,7 +377,6 @@ function configureDamageRoll(rollConfig: RollProcessConfig): void {
       else if (workflow.currentStep === "midi-qol.WaitForAttackRoll") ui.notifications?.warn(i18n("midi-qol.noAttackRoll"));
     }
     if (debugEnabled > 0) warn("rolling damage  ", activity.name, activity);
-    if (rollConfig.midiOptions?.isCritical !== undefined) workflow.isCritical = rollConfig.midiOptions.isCritical;
     rollConfig.midiOptions ??= {};
     rollConfig.midiOptions.fastForwardDamage ??= workflow.workflowOptions?.fastForwardDamage ?? workflow.rollOptions.fastForwardDamage;
     workflow.damageRollCount += 1;

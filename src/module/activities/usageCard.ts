@@ -75,7 +75,7 @@ export function cardRollDamage(this: Activity, event, target, message) {
   const workflow = Workflow.forDamageButton(message);
   if (workflow === false) return;
   const activity = workflow && !workflow.readOnly ? workflow.activityFor(this) : this;
-  return activity.rollDamage({ event, workflow, midiOptions: { isCritical: workflow?.workflowOptions?.isCritical || workflow?.isCritical } }, {}, message);
+  return activity.rollDamage({ event, workflow, midiOptions: { isCritical: workflow?.isCritical } }, {}, message);
 }
 
 export function cardRollDamageNoCritical(this: Activity, event, target, message) {

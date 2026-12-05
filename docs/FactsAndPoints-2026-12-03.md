@@ -367,5 +367,18 @@ The old options still work and warn: `noOnUseMacro` is quiet: "all", `onlyOnUseI
   the timeout.
 - **Handlers are per client and per session.** Register at load (`init` or `midi-qol.ready`); nothing is stored.
 - **Order between your handlers and midi's** is by priority only. Registration order breaks ties.
+- **A critical roll and a critical hit are different things.** The attack roll is critical when its die says so
+  (a natural 20, the attacker's own range or flags, a use called as critical). Each target then decides whether the
+  hit on *it* is critical: its `grants.critical` / `grants.noCritical`, its `grants.criticalThreshold`, its active
+  defence roll, and the rules and `checkHitTarget` handlers run for it. Adamantine armor (`grants.noCritical`) is the
+  example: a natural 20 against two orcs, one in adamantine, is a critical roll, a critical hit on the other orc and
+  an ordinary hit on the armored one. Fumbles work the same way. Read a target's result with
+  `workflow.criticalAgainst(target)`, `workflow.fumbleAgainst(target)` or `workflow.outcomeFor(target)` (hit, critical,
+  fumble and what decided them), or the sets `workflow.criticalHits` / `workflow.fumbleAttacks`.
+  `workflow.isCritical` is the target's own while its hit is checked (in `checkHitTarget` and the target's events),
+  then a critical against any target hit. Damage is still one roll for every target, so it is critical when the hit
+  on any target is: with mixed targets the armored orc takes critical damage too, for now. Assigning
+  `workflow.isCritical` decides for every target. `midiOptions.isCritical` calls a use critical: an attack's roll, or
+  the damage of a use with no attack roll (a rider started by a critical hit); it is not passed on to the uses it starts.
 - **Reaction triggers `isTargeted`, `isCrit`, `isFumble`** are asked only of a target with a reaction whose condition
   names them (`reaction === "isCrit"`), on an attack roll and with active defence alike.

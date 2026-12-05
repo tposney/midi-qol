@@ -79,7 +79,7 @@ import { AnyMutableObject, AnyObject, EmptyObject, InexactPartial } from "fvtt-t
 import Token = foundry.canvas.placeables.Token;
 import { computeAttackAdvantage } from "./rolls/attack.js";
 import { DamageRules, mergeDamageRules, sameDamageRules, storeDamageRules } from "./lib/damageRules.js";
-import { RollModifierTracker, attributionKeys, CriticalModifierFlags, computeCriticalModifiers, computeTargetCriticalModifiers, getFlagDisplayName } from "./lib/RollModifierTracker.js";
+import { RollModifierTracker, type AdvantageAttributionMap, type CriticalFumbleTracker, attributionKeys, decideAgainst, CriticalModifierFlags, computeCriticalModifiers, computeTargetCriticalModifiers, getFlagDisplayName } from "./lib/RollModifierTracker.js";
 import { runsMacros, runsTargetMacros, quietProfile } from "./lib/useCause.js";
 import { raiseUseFact } from "./lib/worldFacts.js";
 
@@ -1143,13 +1143,34 @@ export class Workflow {
     return this.#persisted.scalar<WorkflowOptions>("workflowOptions", {});
   }
   // Stored as #mergeWorkflowOptions stores them: the caller's options, with what this assignment changes from the merged ones
-  set workflowOptions(workflowOptions: WorkflowOptions) {
+  set workflowOptions(given: WorkflowOptions) {
+    // Called as a critical or fumble: the use's own, never an option handed on to the uses it starts
+    const { isCritical, isFumble, ...workflowOptions } = given;
+    if (isCritical || isFumble) this.callAs({ critical: !!isCritical, fumble: !!isFumble });
     this.#callerOptions = { ...this.#callerOptions, ...diffOptions(this.#mergedOptions, workflowOptions) };
     this.#mergedOptions = foundry.utils.deepClone(workflowOptions);
     const callerOptions = this.#callerOptions;
     this.#persisted.setWorkflowOptions(workflowOptions, () => cardWorkflowOptions(callerOptions));
   }
   #callerOptions: WorkflowOptions = {};
+
+  /** What the use was called as (midiOptions / workflowOptions isCritical, isFumble): its roll's critical or fumble */
+  #called: { critical?: boolean, fumble?: boolean } = {};
+  /**
+   * Call the use a critical or a fumble, whatever its roll: the attack's (every target's), or the damage's of a use
+   * with no attack roll (a rider started by a critical hit)
+   * @param as which: critical, fumble
+   */
+  callAs(as: { critical?: boolean, fumble?: boolean }): void {
+    if (as.critical) this.#called.critical = true;
+    if (as.fumble) this.#called.fumble = true;
+    this.#applyCalled();
+  }
+  #applyCalled(): void {
+    const label = i18n("midi-qol.ActivityUse");
+    if (this.#called.critical) this.#attackRollModifierTracker.critical.setOverride(true, "activity.use", label);
+    if (this.#called.fumble) this.#attackRollModifierTracker.fumble.setOverride(true, "activity.use", label);
+  }
   /**
    * Changes made in place (midi's ignoreUserTargets, macros) added to what the card stores. Only values that survive JSON:
    * the rest (CAT's activity, the use's event, Sets) is per-use state, never stored.
@@ -1473,20 +1494,27 @@ export class Workflow {
     return "WorkflowState_Completed";
   }
 
-  // The tracker decides; a rebuilt workflow gets the stored decision back as an override (#restoreFromCard)
+  /**
+   * The attack's critical: against the target being checked while its hit is worked out, then against any target it hit
+   * (the damage's, while damage is one roll for every target), else the roll's own. Setting it decides for every target.
+   */
   get isCritical(): boolean {
-    return this.attackRollModifierTracker.isCritical;
+    const hits = this.#hitUuids();
+    return this.#againstTargets(part => part.critical, hits.length ? hits : this.targets.uuids);
   }
   set isCritical(isCritical: boolean) {
     this.attackRollModifierTracker.critical.setOverride(isCritical, "direct", "Direct assignment");
+    for (const part of this.#targetParts.values()) part.critical.clearOverride();
     this.#persistAttackTracker();
   }
 
+  /** The attack's fumble: against the target being checked, then against any target, else the roll's own */
   get isFumble(): boolean {
-    return this.attackRollModifierTracker.isFumble;
+    return this.#againstTargets(part => part.fumble, this.targets.uuids);
   }
   set isFumble(isFumble: boolean) {
     this.attackRollModifierTracker.fumble.setOverride(isFumble, "direct", "Direct assignment");
+    for (const part of this.#targetParts.values()) part.fumble.clearOverride();
     this.#persistAttackTracker();
   }
 
@@ -1645,11 +1673,89 @@ export class Workflow {
     return this.attackRollModifierTracker;
   }
 
-  /** The tracker's critical/fumble decision, stored on the card: the only writer of both */
-  #persistAttackTracker(): void {
-    this.#persisted.setScalar("isCritical", this.#attackRollModifierTracker.isCritical);
-    this.#persisted.setScalar("isFumble", this.#attackRollModifierTracker.isFumble);
+  /**
+   * Each target's part of the attack's critical and fumble, by token uuid: what only that target decides (its grants
+   * and critical threshold, its defence roll, the hit rules and hooks run for it). The roll's part is the attack tracker.
+   */
+  #targetParts = new Map<string, RollModifierTracker>();
+  /** The target whose hit is being worked out: the use's critical and fumble are its own meanwhile */
+  #checkingTarget: string | undefined;
+
+  #targetPart(target: TokenOrDocument | string): RollModifierTracker {
+    const uuid = typeof target === "string" ? target : tokenFor(target)?.uuid ?? "";
+    let part = this.#targetParts.get(uuid);
+    if (!part) this.#targetParts.set(uuid, part = new RollModifierTracker());
+    return part;
   }
+
+  #hitUuids(): string[] {
+    return [...new Set([...this.hitTargets.uuids, ...this.hitTargetsEC.uuids])];
+  }
+
+  #againstTargets(side: (tracker: RollModifierTracker) => CriticalFumbleTracker, uuids: string[]): boolean {
+    const roll = side(this.#attackRollModifierTracker);
+    const against = (uuid: string) => decideAgainst(roll, this.#targetParts.has(uuid) ? side(this.#targetParts.get(uuid)!) : undefined);
+    if (this.#checkingTarget !== undefined) return against(this.#checkingTarget);
+    if (this.#targetParts.size && uuids.length) return uuids.some(against);
+    return decideAgainst(roll);
+  }
+
+  /** Whether the attack is a critical against this target (its grants, threshold and the rules applied) */
+  criticalAgainst(target: TokenOrDocument | string): boolean {
+    const uuid = typeof target === "string" ? target : tokenFor(target)?.uuid ?? "";
+    return decideAgainst(this.#attackRollModifierTracker.critical, this.#targetParts.get(uuid)?.critical);
+  }
+
+  /** Whether the attack is a fumble against this target */
+  fumbleAgainst(target: TokenOrDocument | string): boolean {
+    const uuid = typeof target === "string" ? target : tokenFor(target)?.uuid ?? "";
+    return decideAgainst(this.#attackRollModifierTracker.fumble, this.#targetParts.get(uuid)?.fumble);
+  }
+
+  /** The attack's outcome against a target: hit (against AC, EC), critical, fumble, and what decided its critical/fumble */
+  outcomeFor(target: TokenOrDocument | string): { hit: boolean, hitEC: boolean, critical: boolean, fumble: boolean, attribution: AdvantageAttributionMap } {
+    const uuid = typeof target === "string" ? target : tokenFor(target)?.uuid ?? "";
+    return { hit: this.hitTargets.uuids.includes(uuid), hitEC: this.hitTargetsEC.uuids.includes(uuid),
+      critical: this.criticalAgainst(uuid), fumble: this.fumbleAgainst(uuid), attribution: this.#targetParts.get(uuid)?.attribution ?? {} };
+  }
+
+  /** The attack's targets' outcomes, worked out again (a re-check of the hits) */
+  #resetTargetParts(): void {
+    this.#targetParts.clear();
+    this.#checkingTarget = undefined;
+  }
+
+  /** Each target's critical and fumble forgotten, to be decided again (an active defence's rolls decide them) */
+  protected resetAttackOutcomes(): void {
+    this.#resetTargetParts();
+  }
+
+  /** The target whose hit a subclass is working out (undefined when done): the use's critical is its own meanwhile */
+  protected setCheckingTarget(uuid: string | undefined): void {
+    this.#checkingTarget = uuid;
+  }
+
+  /** A subclass's decision of the critical and fumble against one target (an active defence roll) */
+  protected decideForTarget(uuid: string, outcome: { critical: boolean, fumble: boolean }, source: string, label: string): void {
+    const part = this.#targetPart(uuid);
+    part.critical.setOverride(outcome.critical, source, label);
+    part.fumble.setOverride(outcome.fumble, source, label);
+  }
+
+  /** The critical/fumble decisions, stored on the card: the use's, and each checked target's (criticalHits, fumbleAttacks) */
+  #persistAttackTracker(): void {
+    this.#persisted.setScalar("isCritical", this.isCritical);
+    this.#persisted.setScalar("isFumble", this.isFumble);
+    if (!this.#targetParts.size) return;
+    const uuids = [...this.#targetParts.keys()].filter(uuid => uuid);
+    this.#persisted.setTokenSet("criticalHit", new TokenDocumentSet(uuids.filter(uuid => this.criticalAgainst(uuid))));
+    this.#persisted.setTokenSet("fumbleAttack", new TokenDocumentSet(uuids.filter(uuid => this.fumbleAgainst(uuid))));
+  }
+
+  /** The targets the attack is a critical against, as last decided */
+  get criticalHits(): TokenDocumentSet { return this.#persisted.tokenSet("criticalHit"); }
+  /** The targets the attack is a fumble against, as last decided */
+  get fumbleAttacks(): TokenDocumentSet { return this.#persisted.tokenSet("fumbleAttack"); }
 
   /** Effective advantage / disadvantage: true, false when suppressed, undefined with no sources */
   get advantage(): boolean | undefined { return this.#attackRollModifierTracker.hasAdvantage; }
@@ -2378,6 +2484,12 @@ export class Workflow {
     this.#fromCard = true;
     if (this.#persisted.scalar("isCritical", false)) this.attackRollModifierTracker.critical.setOverride(true, "restored", "Restored from chat card");
     if (this.#persisted.scalar("isFumble", false)) this.attackRollModifierTracker.fumble.setOverride(true, "restored", "Restored from chat card");
+    // Each checked target's outcome as decided (the use's decision above is its any-target summary)
+    const critical = new Set(this.criticalHits.uuids), fumble = new Set(this.fumbleAttacks.uuids);
+    if (critical.size || fumble.size) for (const uuid of this.targets.uuids) {
+      this.#targetPart(uuid).critical.setOverride(critical.has(uuid), "restored", "Restored from chat card");
+      this.#targetPart(uuid).fumble.setOverride(fumble.has(uuid), "restored", "Restored from chat card");
+    }
     // Where it waits, worked out from the card
     const resumePoint = Workflow.cardResumePoint(this.#ownCard()) ?? "";
     const action: unknown = Reflect.get(this, resumePoint);
@@ -3812,9 +3924,6 @@ export class Workflow {
       targetConfirmation: _triggeringTargetConfirmation,
       rollAttackPerTarget: _triggeringRollAttackPerTarget,
       attackSplit: _triggeringAttackSplit,
-      // Its critical or fumble too: midiOptions.isCritical below says whether that carries over
-      isCritical: _triggeringCritical,
-      isFumble: _triggeringFumble,
       ...inheritedWorkflowOptions
     } = this.workflowOptions ?? {};
     // Only what transmission would carry: other modules' per-use state stays with this workflow.
@@ -3829,9 +3938,7 @@ export class Workflow {
       if (chain.leaps > chain.limit) return;
       usage.midiOptions.workflowOptions.chain = chain;
     }
-    // A copy, without the critical the damage step put there: midiOptions.isCritical below says whether it carries over
-    const { isCritical: _triggeringRollCritical, ...rollOptions } = this.rollOptions;
-    usage.midiOptions.rollOptions = rollOptions;
+    usage.midiOptions.rollOptions = { ...this.rollOptions };
     usage.midiOptions.isTriggered = true;
     usage.midiOptions.trigger = this.triggerFacts();
     let targetUuids: string[] = [];
@@ -4084,9 +4191,8 @@ export class Workflow {
     if (this.workflowOptions?.disadvantage) {
       this.attackRollModifierTracker.disadvantage.add("workflowOptions", i18n("midi-qol.WorkflowOptions"));
     }
-    // A use called as a critical or fumble (midiOptions.isCritical / isFumble, set by prepareUse): set again after the reset
-    if (this.workflowOptions?.isCritical) this.attackRollModifierTracker.critical.setOverride(true, "activity.use", i18n("midi-qol.ActivityUse"));
-    if (this.workflowOptions?.isFumble) this.attackRollModifierTracker.fumble.setOverride(true, "activity.use", i18n("midi-qol.ActivityUse"));
+    // A use called as a critical or fumble: set again after the reset
+    this.#applyCalled();
     // Flanking: the optional rule's contributors give its advantage or bonus as the roll is made (src/rules/flanking)
 
     if (!this.actor) return;
@@ -4117,63 +4223,80 @@ export class Workflow {
     }, this.attackRollModifierTracker);
   }
 
-  async processCriticalFlags() {
-    if (!this.actor) return; // a damage-only workflow
-    // Target grants: flags.midi-qol.grants.critical.all/.<actionType>/.range, grants.noCritical.all/.<actionType>
-    const attackType = this.activity?.actionType;
-    const critical = this.attackRollModifierTracker.critical;
-    const trackerHadCritical = critical.isForced;
-    const trackerHadNoCritical = critical.isSuppressed;
-    const label = (key: string, names: string) => `${getFlagDisplayName(key)} (${names})`;
-    const keyStart = midiFlag("").length;
-    /** The keys of a flag (.all, .<actionType>) whose conditions hold on the target */
-    const held = async (target: TokenDocument.Implementation, flagPath: string): Promise<string[]> => {
-      if (!target.actor) return [];
+  /** The attack's die as it counts and the roll's own critical threshold (processAttackRoll) */
+  #rollFace: { face: number, threshold: number } | undefined;
+
+  /** Every target's part of the roll's critical and fumble, worked out afresh (a new roll, a re-check of the hits) */
+  async #targetRollParts(): Promise<void> {
+    this.#resetTargetParts();
+    for (const target of this.targets.documents) await this.#targetRollPart(target);
+  }
+
+  /**
+   * A target's part decided by the roll: a natural critical at its lower threshold (grants.criticalThreshold), and its
+   * grants.fumble / noFumble
+   */
+  async #targetRollPart(target: TokenDocument.Implementation): Promise<void> {
+    const actor = target.actor;
+    if (!actor || !this.#rollFace) return;
+    const part = this.#targetPart(target);
+    const name = target.name ?? actor.name ?? "";
+    const threshold = actor.flags[MODULE_ID]?.grants?.criticalThreshold;
+    if (threshold) {
       const conditionData = createConditionData({ workflow: this, target, actor: this.actor });
+      const value = Number(await evalCondition(threshold, conditionData, { errorReturn: NaN, async: true }));
+      if (Number.isFinite(value) && value < this.#rollFace.threshold && this.#rollFace.face >= value)
+        part.critical.setNatural("grants.criticalThreshold", `${i18n("DND5E.Roll")} >= ${value} (${name})`);
+    }
+    const actionType = this.activity?.actionType;
+    const keys = (flagPath: string) => {
+      const flag = flagPath.slice(midiFlag("").length);
+      return actionType ? [`${flag}.all`, `${flag}.${actionType}`] : [`${flag}.all`];
+    };
+    await computeTargetCriticalModifiers(actor, name, { criticalFlags: [], noCriticalFlags: [],
+      fumbleFlags: keys(midiFlag("grants.fumble")), noFumbleFlags: keys(midiFlag("grants.noFumble")) }, part, { workflow: this, grantsActor: this.actor });
+  }
+
+  /**
+   * A hit target's grants that decide the critical against it: grants.critical (.all, .<actionType>, .range) and
+   * grants.noCritical. Every hit target without one given.
+   * @param target the target hit
+   */
+  async processCriticalFlags(target?: TokenDocument.Implementation) {
+    if (!this.actor) return; // a damage-only workflow
+    if (!target) {
+      for (const hit of this.hitTargets.documents) await this.processCriticalFlags(hit);
+      return;
+    }
+    if (!target.actor) return;
+    const attackType = this.activity?.actionType;
+    const part = this.#targetPart(target);
+    const before = this.criticalAgainst(target);
+    const targetName = target.name ?? target.actor.name ?? "";
+    const label = (key: string) => `${getFlagDisplayName(key)} (${targetName})`;
+    const keyStart = midiFlag("").length;
+    const conditionData = createConditionData({ workflow: this, target, actor: this.actor });
+    /** The keys of a flag (.all, .<actionType>) whose conditions hold on the target */
+    const held = async (flagPath: string): Promise<string[]> => {
       const keys: string[] = [];
       for (const path of attackType ? [`${flagPath}.all`, `${flagPath}.${attackType}`] : [`${flagPath}.all`]) {
-        if (await evalAllConditionsAsync(target.actor, path, conditionData)) keys.push(path.slice(keyStart));
+        if (await evalAllConditionsAsync(target.actor!, path, conditionData)) keys.push(path.slice(keyStart));
       }
       return keys;
     };
-
-    // A critical if any target grants one; none only if every target grants noCritical
-    if (this.hitTargets.count >= 1) {
-      for (const target of this.hitTargets.documents) {
-        if (!target?.actor) continue;
-        const targetName = target.name ?? target.actor.name ?? "";
-        // grants.critical.range: measured to a target with a canvas token (getDistance gives -1 for one with no canvas token)
-        const range = target.actor.flags[MODULE_ID]?.grants?.critical?.range;
-        const drawn = this.hitTargets.placeableOf(target);
-        if (Number.isNumeric(range) && drawn && getDistance(drawn, this.token, { wallsBlock: false }) <= Number(range)) {
-          critical.force('grants.critical.range', label('grants.critical.range', targetName));
-        }
-        for (const key of await held(target, midiFlag("grants.critical"))) critical.force(key, label(key, targetName));
-        // Deprecated fail.critical flags
-        if ((await held(target, midiFlag("fail.critical"))).length) {
-          console.warn(`midi-qol | processCriticalFlags | ${target.actor.name} flags.${MODULE_ID}.fail.critical is deprecated use flags.${MODULE_ID}.grants.noCritical.all/.attackType instead`);
-          critical.suppress('fail.critical', label('fail.critical', targetName));
-        }
-        if (critical.isForced) break;
-      }
-
-      let noCritFlag = "grants.noCritical.all";
-      const noCritTargets: string[] = [];
-      for (const target of this.hitTargets.documents) {
-        const noCrit = await held(target, midiFlag("grants.noCritical"));
-        if (!noCrit.length) break;
-        if (noCrit.length > 1 || noCrit[0] !== "grants.noCritical.all") noCritFlag = `grants.noCritical.${attackType}`;
-        noCritTargets.push(target.name ?? target.actor?.name ?? "");
-      }
-      if (noCritTargets.length === this.hitTargets.count) critical.suppress(noCritFlag, label(noCritFlag, noCritTargets.join(", ")));
+    // grants.critical.range: measured to a target with a canvas token (getDistance gives -1 for one with no canvas token)
+    const range = target.actor.flags[MODULE_ID]?.grants?.critical?.range;
+    const drawn = this.hitTargets.placeableOf(target) ?? this.hitTargetsEC.placeableOf(target);
+    if (Number.isNumeric(range) && drawn && getDistance(drawn, this.token, { wallsBlock: false }) <= Number(range))
+      part.critical.force("grants.critical.range", label("grants.critical.range"));
+    for (const key of await held(midiFlag("grants.critical"))) part.critical.force(key, label(key));
+    if ((await held(midiFlag("fail.critical"))).length) {
+      console.warn(`midi-qol | processCriticalFlags | ${target.actor.name} flags.${MODULE_ID}.fail.critical is deprecated use flags.${MODULE_ID}.grants.noCritical.all/.attackType instead`);
+      part.critical.suppress("fail.critical", label("fail.critical"));
     }
-
-    this.#persistAttackTracker();
-
-    // The roll's attribution again when the flags changed the critical
-    const criticalChanged = this.attackRollModifierTracker.critical.isForced !== trackerHadCritical;
-    const noCriticalChanged = this.attackRollModifierTracker.critical.isSuppressed !== trackerHadNoCritical;
-    if (this.attackRoll && (criticalChanged || noCriticalChanged)) addAttribution(this.attackRoll, this.#attackRollModifierTracker.attribution);
+    for (const key of await held(midiFlag("grants.noCritical"))) part.critical.suppress(key, label(key));
+    // The roll shows what changed its critical against a target
+    if (this.attackRoll && this.criticalAgainst(target) !== before) addAttribution(this.attackRoll, part.attribution);
   }
 
   /**
@@ -4507,7 +4630,7 @@ export class Workflow {
       hitTargetUuids,
       hitTargetUuidsEC,
       id: this.id,
-      isCritical: this.rollOptions.isCritical || this.isCritical || this.workflowOptions.isCritical,
+      isCritical: this.isCritical,
       isFumble: this.isFumble,
       item: itemData,
       itemCardUuid: this.itemCardUuid,
@@ -4887,7 +5010,7 @@ export class Workflow {
   }
 
   #damageButtonText(): string {
-    let text = (this.rollOptions.isCritical || this.isCritical) ? i18n("DND5E.Critical")
+    let text = this.isCritical ? i18n("DND5E.Critical")
       : i18n(this.activity.actionType === "heal" ? HEALING_BUTTON_KEY : "DND5E.Damage");
     if (this.rollOptions.fastForwardDamage && configSettings.showFastForward) text += ` ${i18n("midi-qol.fastForward")}`;
     return text;
@@ -6452,18 +6575,10 @@ export class Workflow {
       critFumbleDiceRoll = activeDiceTotal(terms[0] as foundry.dice.terms.DiceTerm, true) ?? critFumbleDiceRoll;
     }
 
+    // The roll's own threshold; a target's lower one (grants.criticalThreshold) is that target's part (#targetRollPart)
     // @ts-expect-error no dnd5e-types
-    let criticalThreshold = this.attackRoll.options.criticalSuccess ?? 20;
-    if (this.targets.count > 0) {
-      const midiFlags = this.targets.documents[0]?.actor?.flags[MODULE_ID];
-      let targetCrit = criticalThreshold;
-      if (midiFlags?.grants?.criticalThreshold) {
-        const conditionData = createConditionData({ workflow: this, target: this.targets.documents[0], actor: this.actor });
-        targetCrit = await evalCondition(midiFlags.grants.criticalThreshold, conditionData, { errorReturn: criticalThreshold, async: true });
-      }
-      if (isNaN(targetCrit) || !Number.isNumeric(targetCrit)) targetCrit = criticalThreshold;
-      criticalThreshold = Math.min(criticalThreshold, targetCrit);
-    }
+    const criticalThreshold: number = this.attackRoll.options.criticalSuccess ?? 20;
+    this.#rollFace = { face: critFumbleDiceRoll, threshold: criticalThreshold };
 
     const naturalCritical = critFumbleDiceRoll >= criticalThreshold;
     if (naturalCritical) {
@@ -6492,49 +6607,8 @@ export class Workflow {
     };
     await computeCriticalModifiers(this.actor!, actorCriticalFlags, this.attackRollModifierTracker, { workflow: this, actionType });
 
-    // Target grants.fumble/noFumble; grants.critical/noCritical wait for the hit targets (processCriticalFlags)
-    if (this.targets.count >= 1) {
-      const targetGrantsFumbleFlags: CriticalModifierFlags = {
-        criticalFlags: [],
-        noCriticalFlags: [],
-        fumbleFlags: actionType ? ["grants.fumble.all", `grants.fumble.${actionType}`] : ["grants.fumble.all"],
-        noFumbleFlags: []
-      };
-
-      // A fumble if any target grants one; none only if every target grants noFumble
-      for (const target of this.targets.documents) {
-        if (target?.actor) {
-          const targetName = target?.name ?? target?.actor?.name ?? "";
-          await computeTargetCriticalModifiers(target.actor, targetName, targetGrantsFumbleFlags, this.attackRollModifierTracker, { workflow: this, grantsActor: this.actor });
-          if (this.attackRollModifierTracker.fumble.isForced) break;
-        }
-      }
-
-      if (naturalFumble || this.attackRollModifierTracker.fumble.isForced) {
-        let allTargetsGrantNoFumble = true;
-        const noFumbleTargets: string[] = [];
-        let noFumbleFlag = "grants.noFumble.all";
-        for (const target of this.targets.documents) {
-          if (!target?.actor) {
-            allTargetsGrantNoFumble = false;
-            break;
-          }
-          const targetName = target?.name ?? target?.actor?.name ?? "";
-          const conditionData = createConditionData({ workflow: this, target, actor: this.actor });
-          const hasNoFumbleAll = await evalAllConditionsAsync(target.actor, midiFlag(`grants.noFumble.all`), conditionData);
-          const hasNoFumbleType = actionType && await evalAllConditionsAsync(target.actor, midiFlag(`grants.noFumble.${actionType}`), conditionData);
-          if (!hasNoFumbleAll && !hasNoFumbleType) {
-            allTargetsGrantNoFumble = false;
-            break;
-          }
-          if (hasNoFumbleType) noFumbleFlag = `grants.noFumble.${actionType}`;
-          noFumbleTargets.push(targetName);
-        }
-        if (allTargetsGrantNoFumble && this.targets.count > 0) {
-          this.attackRollModifierTracker.fumble.suppress(noFumbleFlag, `${getFlagDisplayName(noFumbleFlag)} (${noFumbleTargets.join(", ")})`);
-        }
-      }
-    }
+    // Each target's part: its threshold and grants.fumble / noFumble; grants.critical / noCritical wait for its hit
+    await this.#targetRollParts();
 
     // The tracker decides: override > noCritical/noFumble > forceCritical/forceFumble > natural
     this.#persistAttackTracker();
@@ -7050,6 +7124,8 @@ export class Workflow {
     } else this.hitTargets = new Set();
 
     this.hitDisplayData = {};
+    // Each target's part of the critical and fumble, afresh: a re-check decides them again
+    await this.#targetRollParts();
     // The challengeModeArmor rule: hits checked against EC and AC (src/rules/challengeModeArmor.ts)
     const challengeModeArmorSet = challengeArmorOn();
     // A queue: a target an entry redirects the attack to is checked next, with the same roll
@@ -7064,6 +7140,11 @@ export class Workflow {
       let targetName = configSettings.useTokenNames && targetToken.name ? targetToken.name : targetToken.actor?.name;
       let targetActor = targetToken.actor;
       if (!targetActor) continue;
+      // Its own critical and fumble while its hit is worked out (a redirected target's part is made here)
+      const targetUuid = targetDocument.uuid ?? "";
+      if (!this.#targetParts.has(targetUuid)) await this.#targetRollPart(targetDocument);
+      this.#checkingTarget = targetUuid;
+      const targetPart = this.#targetPart(targetUuid);
       let targetACMod = (targetActor.uuid ? this.targetACModifiers.get(targetActor.uuid) : undefined) ?? 0;
       let attackBonus = 0;
 
@@ -7213,7 +7294,7 @@ export class Workflow {
         }
         // A hit rule (a critical by a margin over the AC) decides the critical
         const ruledCritical = attackCritical({ total: attackTotal, ac: targetAC, critical: !!this.isCritical, targetCount: this.targets.documents.length, workflow: this });
-        if (ruledCritical) this.attackRollModifierTracker.critical.setOverride(ruledCritical.critical, ruledCritical.key, ruledCritical.label);
+        if (ruledCritical) targetPart.critical.setOverride(ruledCritical.critical, ruledCritical.key, ruledCritical.label);
         if (this.attackRoll) {
           if (isHit && this.isCritical) await this.askNamedReaction(targetToken, "reactioncritical", this.attackRoll, options);
           else if (!isHit && !isHitEC && this.isFumble) await this.askNamedReaction(targetToken, "reactionfumble", this.attackRoll, options);
@@ -7228,7 +7309,7 @@ export class Workflow {
         isHit = hit;
         isHitEC = false;
         forcedResult = true;
-        (hit ? this.attackRollModifierTracker.fumble : this.attackRollModifierTracker.critical).setOverride(false, flag, getFlagDisplayName(flag));
+        (hit ? targetPart.fumble : targetPart.critical).setOverride(false, flag, getFlagDisplayName(flag));
       }
 
       let hitScale = 1;
@@ -7244,8 +7325,8 @@ export class Workflow {
       const criticalBefore = this.isCritical;
       const hitCheck = { workflow: this, target: hookTarget(targetToken), attackTotal: attackTotal + attackBonus, targetAC, isHit, isHitEC, isCritical: this.isCritical, isFumble: this.isFumble };
       await asyncHooksCallAll("midi-qol.premades.checkHitTarget", hitCheck);
-      if (hitCheck.isCritical !== this.isCritical) this.attackRollModifierTracker.critical.setOverride(!!hitCheck.isCritical, "checkHitTarget", "midi-qol.premades.checkHitTarget");
-      if (hitCheck.isFumble !== this.isFumble) this.attackRollModifierTracker.fumble.setOverride(!!hitCheck.isFumble, "checkHitTarget", "midi-qol.premades.checkHitTarget");
+      if (hitCheck.isCritical !== this.isCritical) targetPart.critical.setOverride(!!hitCheck.isCritical, "checkHitTarget", "midi-qol.premades.checkHitTarget");
+      if (hitCheck.isFumble !== this.isFumble) targetPart.fumble.setOverride(!!hitCheck.isFumble, "checkHitTarget", "midi-qol.premades.checkHitTarget");
       if (typeof hitCheck.targetAC === "number" && !Number.isNaN(hitCheck.targetAC)) targetAC = hitCheck.targetAC;
       const retest = targetAC !== acBefore || this.isCritical !== criticalBefore;
       if (hitCheck.isHit !== isHit || hitCheck.isHitEC !== isHitEC) {
@@ -7262,7 +7343,7 @@ export class Workflow {
       }
       if (isHit) this.hitTargets = this.hitTargets.add(targetToken);
       if (isHitEC) this.hitTargetsEC = this.hitTargetsEC.add(targetToken);
-      if (isHit || isHitEC) await this.processCriticalFlags();
+      if (isHit || isHitEC) await this.processCriticalFlags(targetDocument);
 
       if (game.user?.isGM) log(`${this.speaker?.alias} Rolled a ${this.attackTotal + attackBonus} to hit ${targetName} 's AC of ${targetAC} ${isHit ? "hitting" : "missing"}`);
       // A GM shown only hit or miss sees neither a critical nor a fumble
@@ -7273,7 +7354,6 @@ export class Workflow {
       const img = await tokenPortrait(targetDocument);
 
       if (this.isFumble) hitResultNumeric = "--";
-      const targetUuid = targetDocument.uuid;
 
       const effectiveAC = targetAC - attackBonus;
       const acDisplay = !isFinite(targetAC) ? "∞" : `${effectiveAC}`;
@@ -7351,6 +7431,7 @@ export class Workflow {
         isHit: ["hit", "critical", "hitEC"].includes(isHitResult)
       };
     }
+    this.#checkingTarget = undefined;
     // Hits checked again by a module's reaction (checkHits({ noTargetOnUseMacro: true })): the targets were told the
     // first time, so neither their macros nor the points run again
     if (!options.noTargetOnUseMacro) {
@@ -7618,9 +7699,6 @@ export class ActiveDefenceWorkflow extends Workflow {
     return super.processAttackRoll();
   }
 
-  /** Each target's defence roll, by token uuid: critical (a natural 1 defending) and fumble (a natural 20) */
-  #defenceOutcomes = new Map<string, { critical: boolean, fumble: boolean }>();
-
   async checkHits() {
     if (!this.attackRoll || !this.item) return;
     if (!this.attackRoll?.total) {
@@ -7634,8 +7712,7 @@ export class ActiveDefenceWorkflow extends Workflow {
       this.hitTargets = new Set();
       this.hitTargetsEC = new Set();
       this.activeDefenceRolls = {};
-      this.isCritical = false;
-      this.isFumble = false;
+      this.resetAttackOutcomes();
 
       await this.displayAttackRoll();
       await this.checkActiveAttacks(false, this.attackRoll);
@@ -7650,7 +7727,7 @@ export class ActiveDefenceWorkflow extends Workflow {
           const isHit = this.hitTargets.has(targetToken);
           // Each row shows its own defence roll's natural 1 (the attack's critical) or 20 (its fumble). The icons are the
           // inverse of an attack's, so the result reads as a saving throw's does: a hit is a failed defence
-          const outcome = this.#defenceOutcomes.get(rollKey) ?? { critical: false, fumble: false };
+          const outcome = { critical: this.criticalAgainst(rollKey), fumble: this.fumbleAgainst(rollKey) };
           const [isHitResult, hitSymbol] = gmSeesOnlyHitOrMiss() && (outcome.critical || isHit) ? ["miss", "fa-xmark"]
             : outcome.critical ? ["fumble", "fa-xmarks-lines"]
             : outcome.fumble ? (gmSeesOnlyHitOrMiss() ? ["hit", "fa-check"] : ["critical", "fa-check-double"])
@@ -7780,8 +7857,11 @@ export class ActiveDefenceWorkflow extends Workflow {
       }
       const result = results[i];
       let rollTotal = results[i]?.total || 0;
-      this.isFumble = result.dice[0].total >= criticalTarget; // save fumbled so critical hit
-      this.isCritical = result.dice[0].total <= fumbleTarget; // save critical so fumbled attack
+      // This target's own: a defence's natural 20 is the attack's fumble, a natural 1 its critical
+      const targetUuid = tokenFor(target)?.uuid ?? "";
+      this.setCheckingTarget(targetUuid);
+      this.decideForTarget(targetUuid, { critical: result.dice[0].total <= fumbleTarget, fumble: result.dice[0].total >= criticalTarget },
+        "activeDefence", i18n("midi-qol.ActiveDefenceString"));
       this.activeDefenceRolls ??= {};
       let isHit = this.isCritical || rollTotal < (this.activeDefenceDC ?? 0);
       // The hit or missed event and its reactions ("reaction" is reactionhit): an AC they add goes on the defence roll
@@ -7803,7 +7883,7 @@ export class ActiveDefenceWorkflow extends Workflow {
         else if (!isHit && this.isFumble) await this.askNamedReaction(target, "reactionfumble", this.attackRoll);
       }
       this.activeDefenceRolls[tokenFor(target)?.uuid ?? ""] = results[i];
-      this.#defenceOutcomes.set(tokenFor(target)?.uuid ?? "", { critical: this.isCritical, fumble: this.isFumble });
+      this.setCheckingTarget(undefined);
       if (isHit)
         this.hitTargets = this.hitTargets.add(target);
       else {

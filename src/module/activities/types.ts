@@ -221,7 +221,7 @@ function cardRollDamage(this: Activity, event: PointerEvent, target: HTMLElement
   if (workflow === false) return;
   const activity = workflow && !workflow.readOnly ? workflow.activityFor(this) : this;
   // @ts-expect-error
-  return activity.rollDamage({ event, workflow, midiOptions: { isCritical: workflow?.workflowOptions?.isCritical || workflow?.isCritical } }, {}, message);
+  return activity.rollDamage({ event, workflow, midiOptions: { isCritical: workflow?.isCritical } }, {}, message);
 }
 
 function cardRollDamageNoCritical(this: Activity, event: PointerEvent, target: HTMLElement, message: ChatMessage.Implementation) {

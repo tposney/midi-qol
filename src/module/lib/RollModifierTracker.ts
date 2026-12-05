@@ -279,6 +279,10 @@ export class CriticalFumbleTracker {
     this.#addAttribution(value ? this.#type : this.#noType, source, displayName ?? source);
   }
 
+  clearOverride(): void {
+    this.#override = undefined;
+  }
+
   reset(): void {
     this.#natural = false;
     this.#forced = false;
@@ -292,6 +296,18 @@ export class CriticalFumbleTracker {
     this.#suppressed = state.suppressed;
     this.#override = state.override;
   }
+}
+
+/**
+ * An attack's critical or fumble against one target: the roll's part (its die, the attacker's flags, a called critical)
+ * with the target's (its grants and threshold, its defence roll, the rules and hooks that decided for it). An override
+ * decides, the target's first; then a suppression on either side; then natural or forced on either side.
+ */
+export function decideAgainst(roll: CriticalFumbleTracker, target?: CriticalFumbleTracker): boolean {
+  if (target?.hasOverride) return !!target.overrideValue;
+  if (roll.hasOverride) return !!roll.overrideValue;
+  if (roll.isSuppressed || target?.isSuppressed) return false;
+  return roll.isNatural || roll.isForced || !!target?.isNatural || !!target?.isForced;
 }
 
 /** Auto-fail, auto-success, min and max, with attribution. */

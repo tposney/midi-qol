@@ -68,7 +68,10 @@ export const RECORD_SETS = {
   semiSuperSaver: "semiSuperSaverUuids",
   failedSave: "failedSaveUuids",
   fumbleSave: "fumbleSaveUuids",
-  criticalSave: "criticalSaveUuids"
+  criticalSave: "criticalSaveUuids",
+  // The attack's outcome against each target (Workflow#criticalAgainst / fumbleAgainst)
+  criticalHit: "criticalHitUuids",
+  fumbleAttack: "fumbleAttackUuids"
 } as const;
 export type RecordSet = keyof typeof RECORD_SETS;
 

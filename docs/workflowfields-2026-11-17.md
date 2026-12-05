@@ -99,7 +99,7 @@ teleport button. A damage-only workflow (`damageOnly`) runs no save, effect or
 | `workflowName` |  | string | Class name, item name (or `workflowOptions.workflowName`), random id | `preTargeting` |
 | `workflowType` | yes | string | `"BaseWorkflow"`, or the subclass's type | always |
 | `workflowOptions` | yes | object | The caller's options over midi's defaults and the user's settings | `preTargeting` |
-| `rollOptions` | yes | object | Roll options: `event`, `fastForwardAttack`, `isCritical`, `rollToggle`... | `preTargeting` |
+| `rollOptions` | yes | object | Roll options: `event`, `fastForwardAttack`, `rollToggle`... | `preTargeting` |
 | `sequenceId` |  | string | `usage.sequenceId`, when the caller gave one | `preTargeting` |
 | `systemCard` |  | boolean | dnd5e's `message.systemCard` | `preTargeting` |
 | `castData` | yes | object | `{ baseLevel, castLevel, scaling, itemUuid }` | `postNoAction` |
@@ -180,8 +180,10 @@ copy of the targets.
 | `ammunitionActivity` | yes | activity | The ammunition's own activity | data as `attackRoll` |
 | `diceRoll` | yes | number | The value the attack's d20 counts as | `preTargeting` (0); data as `attackRoll` |
 | `d20AttackRoll` | yes | number | The d20's result | `preTargeting` (-1); data as `attackRoll` |
-| `isCritical` | yes | boolean | The attack is a critical (the tracker decides) | `preTargeting`; decided by `preCheckHits` |
-| `isFumble` | yes | boolean | The attack is a fumble | `preTargeting`; decided by `preCheckHits` |
+| `isCritical` | yes | boolean | The attack is a critical: against the target being checked, then against any target hit, else the roll's own | `preTargeting`; decided by `isHit` |
+| `isFumble` | yes | boolean | The attack is a fumble: against the target being checked, then against any target, else the roll's own | `preTargeting`; decided by `isHit` |
+| `criticalHits` | yes | `TokenDocumentSet` | Targets the attack is a critical against | `isHit` |
+| `fumbleAttacks` | yes | `TokenDocumentSet` | Targets the attack is a fumble against | `isHit` |
 | `isHit` | yes | boolean | A target was hit | always; data from `isHit` |
 | `isHitEC` | yes | boolean | A target took a glancing hit | always; data from `isHit` |
 | `hitDisplayData` | yes | object | The card's hits rows, by target | `isHit` |
@@ -201,10 +203,13 @@ the attack is rolled, before the optional attack bonus passes. With no optional 
 that sees them is `postWaitForAttackRoll`. `ammunition` is set earlier, by `postNoAction`, when the
 activity consumes ammunition as a consumption target.
 
-`isCritical` and `isFumble` can be set by the caller before `preTargeting`
-(`midiOptions.isCritical` / `isFumble`). The attack roll is processed before `preCheckHits` and
-again after it. A damage roll rolled as a critical also sets `isCritical`. Assigning either sets an
-override on the tracker.
+A critical or fumble has two parts. The roll's part is the attack tracker: the die against the roll's own threshold,
+the attacker's flags, and a use called as critical or fumble (`midiOptions.isCritical` / `isFumble`, which the uses it
+starts do not inherit). Each target's part is its own: `grants.criticalThreshold`, `grants.critical` / `noCritical`,
+`grants.fumble` / `noFumble`, an active defence roll, the hit rules and `checkHitTarget`. Read one target's result with
+`criticalAgainst(target)`, `fumbleAgainst(target)` or `outcomeFor(target)`. A damage roll's critical is the damage
+roll's own (its dialog's Critical button); it no longer changes `isCritical`. Assigning either decides for every
+target.
 
 With *Auto check if attack hits target* off, `isHit` is the attack roll's own success.
 
@@ -466,7 +471,7 @@ format may change: read it through the workflow.
 | Item changes | A modified copy a macro assigned to `workflow.item` / `workflow.activity` | `system.midi.state.useChanges` |
 | Counts | `attackRollCount`, `damageRollCount` | `system.midi` |
 | Token sets | `targets`, `hitTargets`, `hitTargetsEC`, `saves`, `failedSaves`, `superSavers` | `system.midi.records` |
-| Token sets | `semiSuperSavers`, `criticalSaves`, `fumbleSaves` | `system.midi.records` |
+| Token sets | `semiSuperSavers`, `criticalSaves`, `fumbleSaves`, `criticalHits`, `fumbleAttacks` | `system.midi.records` |
 | Token facts | `saveAttribution`, `preSelectedTargets`, `otherDamageMatches`, `ammunitionDamageMatches` | `system.midi.records` |
 | Rolls | `attackRoll`, `utilityRolls`, save rolls | `card.rolls` |
 | Damage | `damageRolls`, `otherDamageRolls`, `bonusDamageRolls` | the card's damage messages (`MidiQOL.cardDamageRolls`), ids in `system.midi.state.damageMessages` |

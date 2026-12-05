@@ -129,14 +129,7 @@ export async function prepareUse(used: MidiActivity, usage: ActivityUseConfigura
     skipConcentrationActorUuids.add(used.actor.uuid);
   if (item.parent) await removeFlanking(item.parent);
   if (!usage.workflow) return stop(undefined);
-  if (usage.midiOptions.isCritical) {
-    usage.workflow.isCritical = true;
-    usage.workflow.attackRollModifierTracker.addAttribution("CRIT", "activity.use", i18n("midi-qol.ActivityUse"));
-  }
-  if (usage.midiOptions.isFumble) {
-    usage.workflow.isFumble = true;
-    usage.workflow.attackRollModifierTracker.addAttribution("FUMBLE", "activity.use", i18n("midi-qol.ActivityUse"));
-  }
+  usage.workflow.callAs({ critical: !!usage.midiOptions.isCritical, fumble: !!usage.midiOptions.isFumble });
   const autoCreateTemplate = activityHasAutoPlaceTemplate(activity);
   const emanationNoTemplate = activityHasEmanationNoTemplate(activity);
   const isTrapWorkflow = usage.workflow instanceof TrapWorkflow;
