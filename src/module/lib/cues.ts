@@ -2,7 +2,8 @@ import { tokenFor } from "./tokenResolver.js";
 import { MODULE_ID } from "../../midi-qol.js";
 import type { Workflow } from "../Workflow.js";
 import { outcomes, type TargetOutcome } from "./outcomes.js";
-import { presentCue, presentationLanded, presentationWaitMs, trackPresentation } from "../services/presenters/service.js";
+import { presentCue, presentationLanded, presentationWaitMs, trackPresentation, type Presenter } from "../services/presenters/service.js";
+import { entries } from "../api/services.js";
 import { tagValue } from "./tags.js";
 import { getTokenDocument, isAutoFastForward } from "../utils.js";
 import { reveals } from "../services/revealPolicy/service.js";
@@ -12,14 +13,18 @@ import { reveals } from "../services/revealPolicy/service.js";
  * active client. Each user gets the cue as they may know it (cueForViewer).
  *
  * Delivered two ways, one stream to whoever consumes them (receiveCues: midi-qol.cueReceived and the presenters):
- * - on the use card's next write: a use's cues wait (up to CARD_WAIT_MS) for the write and go in its update options,
- *   which every client receives with the update, so they cost no message of their own. The options hold each distinct
- *   set of copies with the users it is for (cueForViewer); each client takes its own;
- * - sent: the cues whose timing matters on the other clients (DIRECT), a cue outside a use, and those whose write
- *   didn't come or wasn't sent. Sent together once the raiser's current task is done, a card's held cues first (the
- *   order is kept): as one socket broadcast with no reply when every other client is due the same copies (the usual
- *   table: one GM, the players' copies redacted alike), else each user's own copies by query (midi-qol.cue). Only
- *   these are selective.
+ * - on the use card's next write: a use's cues wait for the write and go in its update options, which every client
+ *   receives with the update, so they cost no message of their own. The options hold each distinct set of copies with
+ *   the users it is for (cueForViewer); each client takes its own;
+ * - sent: only for what another client presents as it happens (a sound or text presenter claims that client's copy;
+ *   visuals play only where the cue is raised, a broadcasting presenter showing them to the others). A presented use
+ *   cue waits up to CARD_WAIT_MS for the card's write; DIRECT ones go at once; a presented cue outside a use goes at
+ *   once. Sent together once the raiser's current task is done, a card's held cues first (the order is kept): one
+ *   socket broadcast with no reply when every other client is due the same copies, else each user's own copies by
+ *   query (midi-qol.cue). Only these are selective.
+ * Nothing is sent for the recorders (the combat record, statistics): they take what comes with the card's writes, when
+ * it comes; a cue nobody presents is never sent on its own (one outside a use goes nowhere else; the statistics take
+ * death and concentration saves from world facts). A held cue whose card isn't written again within DROP_MS is dropped.
  */
 
 export interface ViewerPreferences {
@@ -74,10 +79,12 @@ const cueSocket = () => `module.${MODULE_ID}`;
 const CUE_MESSAGE = "midiCues";
 /** The card update option that carries cues: [{ users, cues }], each user's copies */
 const CUE_OPTION = "midiCues";
-/** Sent at once: the swing before an attack roll, a damage roll (other clients play them as they happen) */
+/** Presented elsewhere, sent at once: the swing before an attack roll, a damage roll (played as they happen) */
 const DIRECT = new Set(["attack.roll", "damage.rolled"]);
-/** How long a use's cue waits for its card's next write before it is sent instead */
+/** How long a use's cue presented elsewhere waits for its card's next write before it is sent instead */
 const CARD_WAIT_MS = 250;
+/** How long a cue only recorders take waits for its card's next write before it is dropped */
+const DROP_MS = 60_000;
 
 /** Which cues each step pass raises */
 const STEP_CUES: Record<string, ((w: Workflow) => string[])> = {
@@ -249,27 +256,50 @@ export function raiseCue(cue: Cue, cardUuid?: string): void {
     // Claiming is async: a wait for animations waits for it too
     trackPresentation(own.useId, presentCue(own));
   }
-  if (cardUuid && !DIRECT.has(cue.cue)) holdForCard(cardUuid, cue);
-  else {
+  const presented = presentedElsewhere(cue);
+  if (!cardUuid) { if (presented) sendCue(cue); return; }
+  if (presented && DIRECT.has(cue.cue)) {
     // A card's earlier cues go first, so the other clients get them in order
-    if (cardUuid) for (const earlier of releaseCard(cardUuid)) sendCue(earlier);
+    for (const earlier of releaseCard(cardUuid)) sendCue(earlier);
     sendCue(cue);
-  }
+  } else holdForCard(cardUuid, cue, presented);
 }
 
-/** By card uuid: the cues waiting for its next write */
-const held = new Map<string, { cues: Cue[], timer: ReturnType<typeof setTimeout> }>();
+/** Whether another active client presents the cue as it happens: a sound or text presenter claims that user's copy */
+function presentedElsewhere(cue: Cue): boolean {
+  const presenters = entries<Presenter>("presenters").filter(e => e.provider.channel !== "visual");
+  if (!presenters.length) return false;
+  for (const user of game.users ?? []) {
+    if (user.isSelf || !user.active) continue;
+    const copy = cueForViewer(cue, user);
+    if (!copy) continue;
+    for (const { provider } of presenters) {
+      if (copy.presentation?.[provider.channel] === "none") continue;
+      try {
+        const claimed = provider.claims(copy);
+        // A presenter that has to think about it is taken as playing it
+        if (claimed instanceof Promise || claimed) return true;
+      } catch { /* a failing claim plays nothing */ }
+    }
+  }
+  return false;
+}
 
-function holdForCard(cardUuid: string, cue: Cue): void {
+/** By card uuid: the cues waiting for its next write; `send` when one is presented elsewhere (sent if no write comes) */
+const held = new Map<string, { cues: Cue[], send?: ReturnType<typeof setTimeout>, drop: ReturnType<typeof setTimeout> }>();
+
+function holdForCard(cardUuid: string, cue: Cue, presented: boolean): void {
   let entry = held.get(cardUuid);
-  if (!entry) held.set(cardUuid, entry = { cues: [], timer: setTimeout(() => { for (const late of releaseCard(cardUuid)) sendCue(late); }, CARD_WAIT_MS) });
+  if (!entry) held.set(cardUuid, entry = { cues: [], drop: setTimeout(() => releaseCard(cardUuid), DROP_MS) });
   entry.cues.push(cue);
+  if (presented && !entry.send) entry.send = setTimeout(() => { for (const late of releaseCard(cardUuid)) sendCue(late); }, CARD_WAIT_MS);
 }
 
 function releaseCard(cardUuid: string): Cue[] {
   const entry = held.get(cardUuid);
   if (!entry) return [];
-  clearTimeout(entry.timer);
+  clearTimeout(entry.send);
+  clearTimeout(entry.drop);
   held.delete(cardUuid);
   return entry.cues;
 }
@@ -306,9 +336,14 @@ export function takeCardCues(cardUuid: string): { options: Record<string, unknow
   return groups.length ? { options: { [CUE_OPTION]: groups }, cues } : undefined;
 }
 
-/** The card write that was to carry them wasn't made (nothing to change, rejected): sent instead */
-export function cardCuesNotSent(cues: Cue[]): void {
-  for (const cue of cues) sendCue(cue);
+/**
+ * The card write that was to carry them wasn't made (nothing to change, rejected): sent instead if one is presented
+ * elsewhere (all of them, in order), else back to wait for the card's next write
+ */
+export function cardCuesNotSent(cardUuid: string, cues: Cue[]): void {
+  if (cues.some(presentedElsewhere)) { for (const cue of cues) sendCue(cue); return; }
+  const later = releaseCard(cardUuid);
+  for (const cue of [...cues, ...later]) holdForCard(cardUuid, cue, false);
 }
 
 /** Cues raised since the last send, sent together once the raiser's current task is done */
@@ -390,6 +425,8 @@ export function registerCues() {
   Hooks.once("setup", () => game.socket?.on(cueSocket(), (data: { type?: string, cues?: unknown }) => {
     if (data?.type === CUE_MESSAGE && Array.isArray(data.cues)) receiveCues(data.cues as Cue[]);
   }));
+  // A card deleted: what waited for its writes goes nowhere
+  Hooks.on("deleteChatMessage", (message: ChatMessage.Implementation) => { if (message.uuid) releaseCard(message.uuid); });
   // Cues carried on another client's card write: this user's copies
   Hooks.on("updateChatMessage", (_message: ChatMessage.Implementation, _changes: object, options: Record<string, unknown>, userId: string) => {
     const groups = options?.[CUE_OPTION];

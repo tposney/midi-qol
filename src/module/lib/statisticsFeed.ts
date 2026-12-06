@@ -1,12 +1,15 @@
 import type { Cue } from "./cues.js";
 import type { TargetOutcome } from "./outcomes.js";
 import { recordStatistic, statisticsProvider } from "../services/statistics/service.js";
+import { onFact } from "../api/contracts.js";
+import type { ConcentrationRolled, DeathSaveRolled } from "./worldFacts.js";
 
 /*
  * The statistics service fed from cues (no call from the workflow): on the active GM, which gets every cue in
- * full, while Roll statistics isn't off. An attack roll at its result (its targets' hits and misses); a use when it
- * ends (an immune target's damage counts though no hit points change); each target's damage taken and saves made;
- * death and concentration saves from their creature cues.
+ * full (another client's with its card's writes: nothing is sent for statistics), while Roll statistics isn't off. An
+ * attack roll at its result (its targets' hits and misses); a use when it ends (an immune target's damage counts
+ * though no hit points change); each target's damage taken and saves made. Death and concentration saves from their
+ * world facts, which come to the GM.
  */
 
 const HEALING = new Set(["healing", "temphp"]);
@@ -85,28 +88,30 @@ function useEndEvents(cue: Cue): void {
     rolledByType, appliedByType, savesForced, savesFailed });
 }
 
-function creatureActorId(cue: Cue): string | undefined {
-  const doc = cue.actor ? fromUuidSync(cue.actor) : undefined;
-  return doc instanceof Actor ? doc.id ?? undefined : undefined;
-}
-
 function onCue(cue: Cue): void {
   // Fed whenever something keeps statistics (a provider decides what it keeps), from the active GM
   if (!statisticsProvider() || !game.users?.activeGM?.isSelf) return;
   if (/^attack\.(hit|miss|critical|fumble)$/.test(cue.cue)) return attackEvent(cue);
   if (cue.cue === "use.end") return useEndEvents(cue);
-  const save = cue.outcomes[0]?.save;
-  const actorId = creatureActorId(cue);
-  if (!save || !actorId) return;
-  if (cue.cue === "deathSave.rolled") {
-    // As dnd5e counts them: a natural 20 two successes (and up), a natural 1 two failures
-    recordStatistic({ type: "deathSave", actorId, successes: save.critical ? 2 : save.success ? 1 : 0, failures: save.fumble ? 2 : save.success ? 0 : 1 });
-  } else if (cue.cue === "concentration.rolled") {
-    recordStatistic({ type: "concentration", actorId, success: save.success });
-  }
+}
+
+/** A fact's creature: its actor's id */
+function factActorId(actorUuid: string): string | undefined {
+  const actor = fromUuidSync(actorUuid, { strict: false });
+  return actor instanceof Actor ? actor.id ?? undefined : undefined;
 }
 
 export function registerStatisticsFeed(): void {
   Hooks.on("midi-qol.cue", onCue);
   Hooks.on("midi-qol.cueReceived", onCue);
+  // On the active GM (the facts' default place)
+  onFact<DeathSaveRolled>("deathSave.rolled", "midi-qol.statistics.deathSave", save => {
+    const actorId = statisticsProvider() ? factActorId(save.actorUuid) : undefined;
+    // As dnd5e counts them: a natural 20 two successes (and up), a natural 1 two failures
+    if (actorId) recordStatistic({ type: "deathSave", actorId, successes: save.critical ? 2 : save.success ? 1 : 0, failures: save.fumble ? 2 : save.success ? 0 : 1 });
+  });
+  onFact<ConcentrationRolled>("concentration.rolled", "midi-qol.statistics.concentration", save => {
+    const actorId = statisticsProvider() ? factActorId(save.actorUuid) : undefined;
+    if (actorId) recordStatistic({ type: "concentration", actorId, success: save.success });
+  });
 }

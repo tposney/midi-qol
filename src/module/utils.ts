@@ -7623,9 +7623,9 @@ async function _updateAction(document: foundry.abstract.Document.Any, updates: C
   const carried = takeCardCues(baseDocument.uuid);
   try {
     const written = await baseDocument.update(updates, carried?.options ?? {});
-    if (carried && !written) cardCuesNotSent(carried.cues);
+    if (carried && !written) cardCuesNotSent(baseDocument.uuid, carried.cues);
   } catch (err) {
-    if (carried) cardCuesNotSent(carried.cues);
+    if (carried) cardCuesNotSent(baseDocument.uuid, carried.cues);
     // A rejected write would be sent again with every later one: its changes are dropped
     delete updatesCache[baseDocument.uuid];
     // The card was deleted while the write was on its way (deleted by hand, a chat clear): nothing to report
