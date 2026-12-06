@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { defineFact, definePoint, dropAbout, factsApi, factsDelivered, factsHeard, intercept, interceptionApi, onFact, onHandlersChanged, pointsPlaced, runPlaced } from "../src/module/api/contracts.js";
+import { defineFact, definePoint, dropAbout, factsApi, factsDelivered, factPlacesHeard, intercept, interceptionApi, onFact, onHandlersChanged, pointsPlaced, runPlaced } from "../src/module/api/contracts.js";
 
 describe("facts", () => {
   it("are delivered after the raiser goes on, in the order raised, with a frozen payload", async () => {
@@ -266,10 +266,24 @@ describe("roles, once and dropping", () => {
     offFact(); offPlain(); offPlaced();
     expect(heard).toEqual(["fact", "placed", "fact", "placed"]);
     expect(second).toEqual(heard);
-    expect(factsHeard()).not.toContain("test.listen.fact");
+    expect(factPlacesHeard().some(key => key.startsWith("test.listen.fact@"))).toBe(false);
     stop(); stopSecond();
     onFact("test.listen.fact", "b", () => undefined)();
     expect(heard).toHaveLength(4);
+  });
+
+  it("the facts heard are listed with where each handler runs, leaving out the handlers named", () => {
+    defineFact<{ actorUuid: string }>("test.places.fact", "a test", { here: () => true });
+    const offs = [
+      onFact("test.places.fact", "gm-handler", () => undefined),
+      onFact("test.places.fact", "owner-handler", () => undefined, { on: "owner" }),
+      onFact("test.places.fact", "rules-handler", () => undefined, { on: "all" })
+    ];
+    const heard = factPlacesHeard(new Set(["rules-handler"])).filter(key => key.startsWith("test.places.fact@")).sort();
+    expect(heard).toEqual(["test.places.fact@gm", "test.places.fact@owner"]);
+    expect(factPlacesHeard()).toContain("test.places.fact@all");
+    offs.forEach(off => off());
+    expect(factPlacesHeard().some(key => key.startsWith("test.places.fact@"))).toBe(false);
   });
 
   it("a fact that ends what it is about drops the once handlers narrowed to it, heard or not, after delivering to them", async () => {

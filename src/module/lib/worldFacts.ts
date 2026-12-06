@@ -1,9 +1,9 @@
-import { defineFact, dropAbout, factsHeard, onHandlersChanged } from "../api/contracts.js";
+import { defineFact, dropAbout, factPlacesHeard, onHandlersChanged } from "../api/contracts.js";
 import { announcer, type Announcer } from "./announced.js";
 import { queryEach, registerMidiQuery } from "./midiQueries.js";
 import { systemConcentrationId } from "../../midi-qol.js";
 import { calculatedDamage } from "../damage/application.js";
-import { responsibleHere } from "./responsible.js";
+import { responsibleUser } from "./responsible.js";
 import { describeUse, isCasting, useRoles, type UseInPlainTerms } from "./useCause.js";
 import type { Workflow } from "../Workflow.js";
 
@@ -20,8 +20,10 @@ import type { Workflow } from "../Workflow.js";
  *
  * Temporary hit points gained are not healing: creature.tempHealed, never creature.healed.
  *
- * A fact known only to the client that did it is passed to the others that hear it: each client tells the others
- * which of these facts it has handlers for, so nothing is built or sent for a fact nobody hears.
+ * A fact known only to the client that did it is passed to the others where something can run for it: each client
+ * tells the others which of these facts it has handlers for and where each runs (gm, owner, user, all), and the rules a
+ * fact sets off are run by the clients responsible for their creatures, which the sender works out (setFactRuleRecipients).
+ * A player's client with handlers placed on the GM is not sent the fact; nothing is built or sent for a fact nobody hears.
  *
  * Hit points come from the actor's update, which every client sees with dnd5e's previous values; concentration
  * starting and ending from its effect being created and deleted, which every client sees too. Damage applied, an
@@ -83,17 +85,21 @@ export interface DeathSaveRolled extends About {
   outcome?: "death" | "stable" | "revive";
 }
 
-function here(place: string, payload: Readonly<About>): boolean {
+/** Whether a handler placed there runs on that user's client for the payload */
+function reaches(place: string, user: User.Implementation | null | undefined, payload: Readonly<About>): boolean {
+  if (!user) return false;
   switch (place) {
     case "all": return true;
-    case "user": return payload.userId === game.user?.id;
+    case "user": return payload.userId === user.id;
     case "owner": {
       const actor = fromUuidSync(payload.actorUuid, { strict: false });
-      return responsibleHere(actor instanceof Actor ? actor : null);
+      return responsibleUser(actor instanceof Actor ? actor : null)?.id === user.id;
     }
-    default: return !!game.user?.isActiveGM;
+    default: return game.users?.activeGM?.id === user.id;
   }
 }
+
+const here = (place: string, payload: Readonly<About>): boolean => reaches(place, game.user, payload);
 
 export const PLACES = Object.freeze(["gm", "owner", "user", "all"]);
 
@@ -125,24 +131,45 @@ export const deathSaveRolled = defineFact<DeathSaveRolled>("deathSave.rolled", "
 const relayed = { "use.ended": useEnded, "use.attackRolled": useAttackRolled, "use.damageRolled": useDamageRolled, "use.completed": useCompleted, "concentration.rolled": concentrationRolled, "deathSave.rolled": deathSaveRolled, "creature.damaged": damaged, "creature.healed": healed, "creature.tempHealed": tempHealed, "attack.rolled": attackRolled, "activity.used": activityUsed, "spell.cast": spellCast };
 type Relayed = keyof typeof relayed;
 
-/** The relayed facts each client hears (lib/announced.ts) */
+/** The relayed facts each client hears, as `id@place` (lib/announced.ts) */
 let hearers: Announcer | undefined;
 const WORLD_FACT = "midiWorldFact";
 
-/** The other clients a relayed fact goes to: those that hear it. A use's end goes to every client that hears anything of a use, so what waits there on that use is dropped */
-function others(id: Relayed): User.Implementation[] {
-  if (id !== "use.ended") return hearers?.hearing(id) ?? [];
-  return [...new Set(USE_FACTS.flatMap(fact => hearers?.hearing(fact) ?? []))];
+/** The rules' handler (left out of what a client announces) and the clients that run the rules a fact sets off */
+let rules: { handler: string, recipients: (id: string, payload: Readonly<About>) => User.Implementation[] } | undefined;
+/**
+ * The rules engine's handler of rule events on facts, and who runs the rules a fact sets off (the clients responsible
+ * for their creatures): such a fact is sent to those clients, not to every client with the handler
+ */
+export function setFactRuleRecipients(handler: string, recipients: (id: string, payload: Readonly<About>) => User.Implementation[]) {
+  rules = { handler, recipients };
+  hearers?.announce();
 }
+
 const USE_FACTS = ["use.attackRolled", "use.damageRolled", "use.completed", "use.ended"] as const;
 
-/** Whether a relayed fact is worth raising: something hears it here or on another client. A use's end always is: it ends what waits on the use */
-const wanted = (id: Relayed) => id === "use.ended" || relayed[id].heard || others(id).length > 0;
+/**
+ * The other clients a relayed fact goes to: those where a handler of it runs for this payload, and those that run the
+ * rules it sets off. A use's end also goes to every client with a handler of any of a use's facts, so what waits there
+ * on that use is dropped.
+ */
+function others(id: Relayed, payload: Readonly<About>): User.Implementation[] {
+  const to = new Set<User.Implementation>();
+  for (const place of PLACES)
+    for (const user of hearers?.hearing(`${id}@${place}`) ?? []) if (reaches(place, user, payload)) to.add(user);
+  if (id === "use.ended")
+    for (const fact of USE_FACTS) for (const place of PLACES) for (const user of hearers?.hearing(`${fact}@${place}`) ?? []) to.add(user);
+  for (const user of rules?.recipients(id, payload) ?? []) if (!user.isSelf) to.add(user);
+  return [...to];
+}
+
+/** Whether a relayed fact is worth raising: something hears it here or may on another client. A use's end always is: it ends what waits on the use */
+const wanted = (id: Relayed) => id === "use.ended" || relayed[id].heard || PLACES.some(place => (hearers?.hearing(`${id}@${place}`).length ?? 0) > 0);
 
 /** Raise here, and on the other clients it goes to (a user query to each) */
 function tell<K extends Relayed>(id: K, payload: Parameters<typeof relayed[K]["raise"]>[0]) {
   (relayed[id] as { raise(p: typeof payload): void }).raise(payload);
-  const to = others(id);
+  const to = others(id, payload as About);
   if (to.length) queryEach(to, WORLD_FACT, id, payload);
 }
 
@@ -266,7 +293,7 @@ function onRollDeathSave(rolls: Roll[], data: { outcome?: "death" | "stable" | "
 
 export function registerWorldFacts() {
   registerMidiQuery(WORLD_FACT, receiveWorldFact);
-  const mine = announcer("factListeners", () => factsHeard().filter(id => id in relayed));
+  const mine = announcer("factListeners", () => factPlacesHeard(new Set(rules ? [rules.handler] : [])).filter(key => key.split("@")[0] in relayed));
   hearers = mine;
   onHandlersChanged(kind => { if (kind === "fact") mine.announce(); });
   Hooks.on("createActiveEffect", (effect, options, userId) => onConcentrationEffect(concentrationStarted, effect, userId));
