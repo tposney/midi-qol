@@ -23,7 +23,7 @@ the GM those it handles.
    `all`) then decides, as now, whether that handler runs on this client.
 3. **Transitions, not writes.** Card writes can be merged (several steps in one write), so a derivation reads what
    changed (the update's `changes` and guiding options), and one operation can yield several facts, in order.
-4. **Guiding options** (`options.midiFacts`, one namespace) say what the data can't:
+4. **Guiding options** (`options.midi.facts`, beside the cues in `options.midi.cues`) say what the data can't:
    - *markers*: a fact happened at this operation (needed where the data alone is ambiguous, e.g. a use's attack
      completion point, which comes after the attack section is written and after its hooks may have changed it);
    - *supplements*: payload the document doesn't hold (damage by type, unclamped amount, source message; a use's
@@ -65,7 +65,7 @@ in the perf runs (a count of fallback sends per use, expected 0 for the scenario
 ## What goes
 
 - `relayed`, `tell`, `others`, `reaches` for recipients, `receiveWorldFact`, the `midiWorldFact` query.
-- The fact announcer (`factListeners`, lib/announced.ts's use for facts) and `factPlacesHeard`.
+- The fact announcer channel (`factListeners`) and `factPlacesHeard`; lib/announced.ts stays for target points.
 - `setFactRuleRecipients` and the rules bridge's recipient code: the bridge handler runs where the fact is derived,
   and its `mine` filter keeps the rules of creatures this client is responsible for, as now.
 - `DAMAGE_APPLIED_OPTION: true` becomes the damage supplement.
@@ -90,7 +90,7 @@ in the perf runs (a count of fallback sends per use, expected 0 for the scenario
    pinned (tools/cdp/perf/perf.mjs, as in reference_perf_comparison): GM and player scenarios, 20 uses, profiles.
    Kept as the "before" result file. The breakdown records the fact queries per use (`midiWorldFact`).
 2. **The operation carrier:** lib/cues.ts's card carrier generalised to any document operation and to fact markers
-   (cues unchanged); `options.midiFacts` namespace; the derivation registry (fact id → hook, derive(operation,
+   (cues unchanged); the `options.midi` namespace (`cues`, `facts`); the derivation registry (fact id → hook, derive(operation,
    changes, options) → payloads), lazy by local handlers.
 3. **Damage facts** from actor updates with the supplement; `onApplyDamage`'s relay removed.
 4. **Use facts** by markers on card writes (completion points and the end); `raiseUseFact` sets markers instead of
@@ -114,9 +114,21 @@ in the perf runs (a count of fallback sends per use, expected 0 for the scenario
 - New: a roll made without a message is broadcast once (fallback); an undo's writes yield no use facts (suppress).
 - vitest: the derivation functions (operation + options → payloads) as pure functions.
 
-## Open questions
+## Decisions (2026-12-06)
 
-1. Rolls and uses made without a chat message: broadcast (proposed), or a fact only on the client that rolled?
-2. Should the cue carrier and the fact markers share one option namespace (`options.midi`: `{ cues, facts }`)?
-3. Third-party code that today raises nothing but reads `MidiQOL.facts` stays as is; any module relying on the
-   announcer's query (none known) would lose it.
+- **Damage:** the fact comes from the actor update, its helper (types, unclamped amount, source message) in that
+  update's options. midi's damage card is not a source: it isn't made with "Apply damage" set to `yes` or `none`, nor
+  for damage applied outside a use (dnd5e's tray, a macro, another module); the actor update is made for every
+  application.
+- **One option namespace** for cues and fact helpers (`options.midi: { cues, facts }`). The perf breakdown reports
+  its size per use, to keep an eye on how big the helpers get.
+- **The announcer:** its fact channel (`factListeners`) goes. Its target-point channel (`targetHandlers`) stays:
+  owner-placed handlers of target points are interception, run on the target's client during the use and able to
+  cancel it, so the use has to ask that client and wait; they can be registered on one client only (a player's macro,
+  a module's user setting), so no client can work them out for another; and the announcement spares the query and
+  the wait when nobody has one (midi registers none; with none anywhere no client announces anything).
+
+## Open question
+
+1. Rolls and uses made without a chat message: broadcast the fact once with no reply (proposed), or a fact only on
+   the client that rolled?
