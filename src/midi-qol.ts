@@ -112,6 +112,7 @@ import { loadVocabularies, registerVocabularySetting } from "./module/lib/entrie
 import { overlayToEdit, applyOverlayData, applyOverlayDataToWorld, registerOverlay, registerOverlayPack, registerOverlayPacks, registerOverlayPackSetting, registerWorldOverlays, overlaySources, saveAsOverlay, unregisterOverlayPack, watchOverlayAuthoring, watchOverlayData, watchOverlayPackMenu, automationReport } from "./module/lib/entries/overlays.js";
 import { definePresentersService } from "./module/services/presenters/service.js";
 import { cueForViewer, registerCues } from "./module/lib/cues.js";
+import { registerCarried } from "./module/lib/carried.js";
 import { registerActivityActions, takeAction } from "./module/lib/entries/activityActions.js";
 import { registerActionFeatures } from "./module/lib/entries/actionFeatures.js";
 import { registerMacroAction } from "./module/lib/entries/macroAction.js";
@@ -768,6 +769,7 @@ Hooks.once('init', async function () {
   definePresentersService();
   defineStatisticsService();
   registerStatisticsFeed();
+  registerCarried();
   registerCues();
   registerRollDialogBonuses();
   registerRulesSummary();

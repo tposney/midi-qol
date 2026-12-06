@@ -4,6 +4,7 @@ import type { Workflow } from "../Workflow.js";
 import { outcomes, type TargetOutcome } from "./outcomes.js";
 import { presentCue, presentationLanded, presentationWaitMs, trackPresentation, type Presenter } from "../services/presenters/service.js";
 import { entries } from "../api/services.js";
+import { hold, registerCarriedKind, release } from "./carried.js";
 import { tagValue } from "./tags.js";
 import { getTokenDocument, isAutoFastForward } from "../utils.js";
 import { reveals } from "../services/revealPolicy/service.js";
@@ -13,9 +14,9 @@ import { reveals } from "../services/revealPolicy/service.js";
  * active client. Each user gets the cue as they may know it (cueForViewer).
  *
  * Delivered two ways, one stream to whoever consumes them (receiveCues: midi-qol.cueReceived and the presenters):
- * - on the use card's next write: a use's cues wait for the write and go in its update options, which every client
- *   receives with the update, so they cost no message of their own. The options hold each distinct set of copies with
- *   the users it is for (cueForViewer); each client takes its own;
+ * - on the use card's next write (lib/carried.ts, kind "cues"): a use's cues wait for the write and go in its update
+ *   options, which every client receives with the update, so they cost no message of their own. The options hold each
+ *   distinct set of copies with the users it is for (cueForViewer); each client takes its own;
  * - sent: only for what another client presents as it happens (a sound or text presenter claims that client's copy;
  *   visuals play only where the cue is raised, a broadcasting presenter showing them to the others). A presented use
  *   cue waits up to CARD_WAIT_MS for the card's write; DIRECT ones go at once; a presented cue outside a use goes at
@@ -24,7 +25,7 @@ import { reveals } from "../services/revealPolicy/service.js";
  *   query (midi-qol.cue). Only these are selective.
  * Nothing is sent for the recorders (the combat record, statistics): they take what comes with the card's writes, when
  * it comes; a cue nobody presents is never sent on its own (one outside a use goes nowhere else; the statistics take
- * death and concentration saves from world facts). A held cue whose card isn't written again within DROP_MS is dropped.
+ * death and concentration saves from world facts). A held cue whose card isn't written again within a minute is dropped.
  */
 
 export interface ViewerPreferences {
@@ -77,14 +78,12 @@ const CUE_QUERY = "midi-qol.cue";
 /** midi's socket channel (read when used: MODULE_ID is set after this file loads) */
 const cueSocket = () => `module.${MODULE_ID}`;
 const CUE_MESSAGE = "midiCues";
-/** The card update option that carries cues: [{ users, cues }], each user's copies */
-const CUE_OPTION = "midiCues";
+/** The carried kind (lib/carried.ts): [{ users, cues }], each user's copies */
+const CUES = "cues";
 /** Presented elsewhere, sent at once: the swing before an attack roll, a damage roll (played as they happen) */
 const DIRECT = new Set(["attack.roll", "damage.rolled"]);
 /** How long a use's cue presented elsewhere waits for its card's next write before it is sent instead */
 const CARD_WAIT_MS = 250;
-/** How long a cue only recorders take waits for its card's next write before it is dropped */
-const DROP_MS = 60_000;
 
 /** Which cues each step pass raises */
 const STEP_CUES: Record<string, ((w: Workflow) => string[])> = {
@@ -260,9 +259,9 @@ export function raiseCue(cue: Cue, cardUuid?: string): void {
   if (!cardUuid) { if (presented) sendCue(cue); return; }
   if (presented && DIRECT.has(cue.cue)) {
     // A card's earlier cues go first, so the other clients get them in order
-    for (const earlier of releaseCard(cardUuid)) sendCue(earlier);
+    for (const earlier of release<Cue>(cardUuid, CUES)) sendCue(earlier);
     sendCue(cue);
-  } else holdForCard(cardUuid, cue, presented);
+  } else hold(cardUuid, CUES, cue, presented ? CARD_WAIT_MS : undefined);
 }
 
 /** Whether another active client presents the cue as it happens: a sound or text presenter claims that user's copy */
@@ -283,25 +282,6 @@ function presentedElsewhere(cue: Cue): boolean {
     }
   }
   return false;
-}
-
-/** By card uuid: the cues waiting for its next write; `send` when one is presented elsewhere (sent if no write comes) */
-const held = new Map<string, { cues: Cue[], send?: ReturnType<typeof setTimeout>, drop: ReturnType<typeof setTimeout> }>();
-
-function holdForCard(cardUuid: string, cue: Cue, presented: boolean): void {
-  let entry = held.get(cardUuid);
-  if (!entry) held.set(cardUuid, entry = { cues: [], drop: setTimeout(() => releaseCard(cardUuid), DROP_MS) });
-  entry.cues.push(cue);
-  if (presented && !entry.send) entry.send = setTimeout(() => { for (const late of releaseCard(cardUuid)) sendCue(late); }, CARD_WAIT_MS);
-}
-
-function releaseCard(cardUuid: string): Cue[] {
-  const entry = held.get(cardUuid);
-  if (!entry) return [];
-  clearTimeout(entry.send);
-  clearTimeout(entry.drop);
-  held.delete(cardUuid);
-  return entry.cues;
 }
 
 /** The copies of the cues every other active user is due, when they are all the same; undefined when they differ */
@@ -326,25 +306,26 @@ function copiesByUser(cues: Cue[], others: User.Implementation[]): { users: stri
 }
 
 /**
- * A card write about to be sent (utils _updateAction): the options that carry the card's waiting cues (each user's
- * copies), and the cues themselves (to send if the write isn't made). Undefined when none wait or nobody else is here.
+ * Cues on a card's write (lib/carried.ts): each user's copies; those presented elsewhere are sent when no write carried
+ * them (all of them, in order), the rest wait for the card's next write again, or are dropped
  */
-export function takeCardCues(cardUuid: string): { options: Record<string, unknown>, cues: Cue[] } | undefined {
-  const cues = releaseCard(cardUuid);
-  if (!cues.length) return undefined;
-  const groups = copiesByUser(cues, game.users?.filter(user => !user.isSelf && user.active) ?? []);
-  return groups.length ? { options: { [CUE_OPTION]: groups }, cues } : undefined;
-}
-
-/**
- * The card write that was to carry them wasn't made (nothing to change, rejected): sent instead if one is presented
- * elsewhere (all of them, in order), else back to wait for the card's next write
- */
-export function cardCuesNotSent(cardUuid: string, cues: Cue[]): void {
-  if (cues.some(presentedElsewhere)) { for (const cue of cues) sendCue(cue); return; }
-  const later = releaseCard(cardUuid);
-  for (const cue of [...cues, ...later]) holdForCard(cardUuid, cue, false);
-}
+const carriedCues = {
+  carry(cues: Cue[]) {
+    const groups = copiesByUser(cues, game.users?.filter(user => !user.isSelf && user.active) ?? []);
+    return groups.length ? groups : undefined;
+  },
+  notCarried(cardUuid: string, cues: Cue[], why: string) {
+    if (cues.some(presentedElsewhere)) { for (const cue of cues) sendCue(cue); return; }
+    if (why !== "unsent") return;
+    for (const cue of [...cues, ...release<Cue>(cardUuid, CUES)]) hold(cardUuid, CUES, cue);
+  },
+  /** This user's copies */
+  receive(groups: unknown) {
+    if (!Array.isArray(groups)) return;
+    const mine = (groups as { users?: unknown, cues?: unknown }[]).find(g => Array.isArray(g.users) && g.users.includes(game.user?.id));
+    if (Array.isArray(mine?.cues)) receiveCues(mine.cues as Cue[]);
+  }
+};
 
 /** Cues raised since the last send, sent together once the raiser's current task is done */
 let outgoing: Cue[] | undefined;
@@ -425,13 +406,5 @@ export function registerCues() {
   Hooks.once("setup", () => game.socket?.on(cueSocket(), (data: { type?: string, cues?: unknown }) => {
     if (data?.type === CUE_MESSAGE && Array.isArray(data.cues)) receiveCues(data.cues as Cue[]);
   }));
-  // A card deleted: what waited for its writes goes nowhere
-  Hooks.on("deleteChatMessage", (message: ChatMessage.Implementation) => { if (message.uuid) releaseCard(message.uuid); });
-  // Cues carried on another client's card write: this user's copies
-  Hooks.on("updateChatMessage", (_message: ChatMessage.Implementation, _changes: object, options: Record<string, unknown>, userId: string) => {
-    const groups = options?.[CUE_OPTION];
-    if (userId === game.user?.id || !Array.isArray(groups)) return;
-    const mine = (groups as { users?: unknown, cues?: unknown }[]).find(g => Array.isArray(g.users) && g.users.includes(game.user?.id));
-    if (Array.isArray(mine?.cues)) receiveCues(mine.cues as Cue[]);
-  });
+  registerCarriedKind<Cue>(CUES, carriedCues);
 }

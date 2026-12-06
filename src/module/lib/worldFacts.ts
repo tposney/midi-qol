@@ -1,11 +1,10 @@
-import { defineFact, dropAbout, factPlacesHeard, onHandlersChanged } from "../api/contracts.js";
-import { announcer, type Announcer } from "./announced.js";
-import { queryEach, registerMidiQuery } from "./midiQueries.js";
+import { defineFact, dropAbout } from "../api/contracts.js";
 import { systemConcentrationId } from "../../midi-qol.js";
 import { calculatedDamage } from "../damage/application.js";
-import { responsibleUser } from "./responsible.js";
+import { responsibleHere } from "./responsible.js";
 import { describeUse, isCasting, useRoles, type UseInPlainTerms } from "./useCause.js";
-import type { Workflow } from "../Workflow.js";
+import { Workflow } from "../Workflow.js";
+import { CARRIED, hold, registerCarriedKind } from "./carried.js";
 
 /*
  * World facts: what happened to a creature or what it did, whoever or whatever caused it (a use, dnd5e's own card, a
@@ -20,10 +19,14 @@ import type { Workflow } from "../Workflow.js";
  *
  * Temporary hit points gained are not healing: creature.tempHealed, never creature.healed.
  *
- * A fact known only to the client that did it is passed to the others where something can run for it: each client
- * tells the others which of these facts it has handlers for and where each runs (gm, owner, user, all), and the rules a
- * fact sets off are run by the clients responsible for their creatures, which the sender works out (setFactRuleRecipients).
- * A player's client with handlers placed on the GM is not sent the fact; nothing is built or sent for a fact nobody hears.
+ * A fact known only to the client that did it is raised there and reaches the others with a document operation they
+ * receive anyway (lib/carried.ts, kind "facts"): damage applied with the actor update of its application (attached
+ * where midi stamps every application), an attack, an activity and a use's facts with their use card's next write.
+ * Each client raises what another's operation carried, where it has a handler (placement decides which run). With no
+ * operation to ride (a concentration or death save, a use with no card, a write that didn't come within a second or
+ * wasn't made), one broadcast on midi's socket, no reply. Nothing is sent for a fact this client has no handler for:
+ * handlers come from the same code and world settings on every client; a use's end always goes (it drops what waits
+ * on the use).
  *
  * Hit points come from the actor's update, which every client sees with dnd5e's previous values; concentration
  * starting and ending from its effect being created and deleted, which every client sees too. Damage applied, an
@@ -85,21 +88,18 @@ export interface DeathSaveRolled extends About {
   outcome?: "death" | "stable" | "revive";
 }
 
-/** Whether a handler placed there runs on that user's client for the payload */
-function reaches(place: string, user: User.Implementation | null | undefined, payload: Readonly<About>): boolean {
-  if (!user) return false;
+/** Whether a handler placed there runs on this client for the payload */
+function here(place: string, payload: Readonly<About>): boolean {
   switch (place) {
     case "all": return true;
-    case "user": return payload.userId === user.id;
+    case "user": return payload.userId === game.user?.id;
     case "owner": {
       const actor = fromUuidSync(payload.actorUuid, { strict: false });
-      return responsibleUser(actor instanceof Actor ? actor : null)?.id === user.id;
+      return responsibleHere(actor instanceof Actor ? actor : null);
     }
-    default: return game.users?.activeGM?.id === user.id;
+    default: return !!game.user?.isActiveGM;
   }
 }
-
-const here = (place: string, payload: Readonly<About>): boolean => reaches(place, game.user, payload);
 
 export const PLACES = Object.freeze(["gm", "owner", "user", "all"]);
 
@@ -131,53 +131,45 @@ export const deathSaveRolled = defineFact<DeathSaveRolled>("deathSave.rolled", "
 const relayed = { "use.ended": useEnded, "use.attackRolled": useAttackRolled, "use.damageRolled": useDamageRolled, "use.completed": useCompleted, "concentration.rolled": concentrationRolled, "deathSave.rolled": deathSaveRolled, "creature.damaged": damaged, "creature.healed": healed, "creature.tempHealed": tempHealed, "attack.rolled": attackRolled, "activity.used": activityUsed, "spell.cast": spellCast };
 type Relayed = keyof typeof relayed;
 
-/** The relayed facts each client hears, as `id@place` (lib/announced.ts) */
-let hearers: Announcer | undefined;
-const WORLD_FACT = "midiWorldFact";
+interface CarriedFact { id: Relayed, payload: About, token?: string }
+const FACTS = "facts";
+const FACT_MESSAGE = "midiFacts";
+/** How long a fact waits for its document's next write before it is broadcast */
+const FACT_WAIT_MS = 1000;
+/** midi's socket channel (read when used: MODULE_ID is set after this file loads) */
+const socketChannel = () => `module.${CARRIED}`;
 
-/** The rules' handler (left out of what a client announces) and the clients that run the rules a fact sets off */
-let rules: { handler: string, recipients: (id: string, payload: Readonly<About>) => User.Implementation[] } | undefined;
-/**
- * The rules engine's handler of rule events on facts, and who runs the rules a fact sets off (the clients responsible
- * for their creatures): such a fact is sent to those clients, not to every client with the handler
- */
-export function setFactRuleRecipients(handler: string, recipients: (id: string, payload: Readonly<About>) => User.Implementation[]) {
-  rules = { handler, recipients };
-  hearers?.announce();
-}
-
-const USE_FACTS = ["use.attackRolled", "use.damageRolled", "use.completed", "use.ended"] as const;
-
-/**
- * The other clients a relayed fact goes to: those where a handler of it runs for this payload, and those that run the
- * rules it sets off. A use's end also goes to every client with a handler of any of a use's facts, so what waits there
- * on that use is dropped.
- */
-function others(id: Relayed, payload: Readonly<About>): User.Implementation[] {
-  const to = new Set<User.Implementation>();
-  for (const place of PLACES)
-    for (const user of hearers?.hearing(`${id}@${place}`) ?? []) if (reaches(place, user, payload)) to.add(user);
-  if (id === "use.ended")
-    for (const fact of USE_FACTS) for (const place of PLACES) for (const user of hearers?.hearing(`${fact}@${place}`) ?? []) to.add(user);
-  for (const user of rules?.recipients(id, payload) ?? []) if (!user.isSelf) to.add(user);
-  return [...to];
-}
-
-/** Whether a relayed fact is worth raising: something hears it here or may on another client. A use's end always is: it ends what waits on the use */
-const wanted = (id: Relayed) => id === "use.ended" || relayed[id].heard || PLACES.some(place => (hearers?.hearing(`${id}@${place}`).length ?? 0) > 0);
-
-/** Raise here, and on the other clients it goes to (a user query to each) */
-function tell<K extends Relayed>(id: K, payload: Parameters<typeof relayed[K]["raise"]>[0]) {
-  (relayed[id] as { raise(p: typeof payload): void }).raise(payload);
-  const to = others(id, payload as About);
-  if (to.length) queryEach(to, WORLD_FACT, id, payload);
-}
+/** Worth sending: a handler here (every client has the same) or a use's end (it drops what waits on the use) */
+const wanted = (id: Relayed) => id === "use.ended" || relayed[id].heard;
 
 /** Another client's fact */
-export function receiveWorldFact(id: string, payload: About) {
-  const fact = (relayed as Record<string, { raise(p: About): void } | undefined>)[id];
-  if (fact && typeof payload?.actorUuid === "string") fact.raise(payload);
+function raiseCarried(fact: CarriedFact): void {
+  const known = (relayed as Record<string, { raise(p: About): void } | undefined>)[fact?.id];
+  if (known && typeof fact.payload?.actorUuid === "string") known.raise(fact.payload);
 }
+
+/** To the other active clients at once: one broadcast, no reply */
+function broadcastFacts(facts: CarriedFact[]): void {
+  if (!facts.length || !game.users?.some(user => !user.isSelf && user.active)) return;
+  game.socket?.emit(socketChannel(), { type: FACT_MESSAGE, facts: facts.map(({ id, payload }) => ({ id, payload })) });
+}
+
+/**
+ * Raise here, and send to the other clients: with `on`'s next write (a document uuid), else at once
+ * @param id the fact
+ * @param payload its payload
+ * @param on the document whose next write carries it (a use card)
+ */
+function tell<K extends Relayed>(id: K, payload: Parameters<typeof relayed[K]["raise"]>[0], on?: string) {
+  (relayed[id] as { raise(p: typeof payload): void }).raise(payload);
+  if (!wanted(id)) return;
+  const fact: CarriedFact = { id, payload: payload as About };
+  if (on) hold(on, FACTS, fact, FACT_WAIT_MS);
+  else broadcastFacts([fact]);
+}
+
+/** Damage facts carried on their actor update, by token: seen go here as that update is sent from this client */
+const sentDamage = new Set<string>();
 
 export const DAMAGE_APPLIED_OPTION = "midiDamageApplied";
 const TEMP_HP = "temphp";
@@ -204,18 +196,49 @@ function onUpdateActor(actor: Actor.Implementation, changes: object, options: Ac
   if (delta >= 0 && tempGained > 0) tempHealed.raise({ ...about, amount: tempGained, types: {}, direct: true });
 }
 
-function onApplyDamage(actor: Actor.Implementation, amount: number, options: object) {
-  if (!actor?.uuid || !game.user?.id) return;
+/** An application's damage facts: damage or healing by amount and type, temporary hit points their own */
+function damageFacts(actor: Actor.Implementation, amount: number, options: object): CarriedFact[] {
+  if (!actor?.uuid || !game.user?.id) return [];
   const byType = calculatedDamage(options);
   const types: Record<string, number> = {};
   for (const [type, value] of byType) if (type !== TEMP_HP) types[type] = Math.abs(value);
   const temp = Math.abs(byType.get(TEMP_HP) ?? 0);
-  if (!amount && !temp) return;
   const message = (options as { originatingMessage?: { uuid?: string } }).originatingMessage?.uuid;
   const about = { actorUuid: actor.uuid, userId: game.user.id, ...(message ? { messageUuid: message } : {}) };
-  if (amount) tell(amount > 0 ? "creature.damaged" : "creature.healed", { ...about, amount: Math.abs(amount), types });
+  const facts: CarriedFact[] = [];
+  if (amount) facts.push({ id: amount > 0 ? "creature.damaged" : "creature.healed", payload: { ...about, amount: Math.abs(amount), types } as DamageApplied });
   // dnd5e's amount leaves temporary hit points out: theirs is its own fact
-  if (temp) tell("creature.tempHealed", { ...about, amount: temp, types: { [TEMP_HP]: temp } });
+  if (temp) facts.push({ id: "creature.tempHealed", payload: { ...about, amount: temp, types: { [TEMP_HP]: temp } } as DamageApplied });
+  return facts;
+}
+
+const DAMAGE_FACTS = Symbol("midi-qol.damageFacts");
+
+/**
+ * The application's damage facts, put on its actor update's options (midi's stamp of every application,
+ * dnd5e.preApplyDamage): the update every client receives carries them
+ * @param actor the actor damaged
+ * @param amount dnd5e's amount
+ * @param options dnd5e's applyDamage options (the facts are kept on them for the application's end)
+ * @returns the value for the update's carried facts, if any is worth sending
+ */
+export function damageFactsForUpdate(actor: Actor.Implementation, amount: number, options: object): CarriedFact[] | undefined {
+  const facts = damageFacts(actor, amount, options).filter(fact => wanted(fact.id));
+  if (!facts.length) return undefined;
+  const token = foundry.utils.randomID();
+  for (const fact of facts) fact.token = token;
+  Object.defineProperty(options, DAMAGE_FACTS, { value: facts, enumerable: false, configurable: true });
+  return facts;
+}
+
+function onApplyDamage(actor: Actor.Implementation, amount: number, options: object) {
+  const carried = (options as Record<symbol, CarriedFact[] | undefined>)[DAMAGE_FACTS];
+  const facts = carried ?? damageFacts(actor, amount, options);
+  for (const fact of facts) (relayed[fact.id] as { raise(p: About): void }).raise(fact.payload);
+  // Its actor update wasn't made (nothing changed) or carried nothing: sent at once
+  const token = carried?.[0]?.token;
+  if (token && sentDamage.delete(token)) return;
+  broadcastFacts(facts.filter(fact => wanted(fact.id)));
 }
 
 interface UsedActivity { uuid?: string, type?: string, actor?: Actor.Implementation | null, item?: { uuid?: string | null, type: string, system: object } }
@@ -224,7 +247,9 @@ function onRollAttack(rolls: { total?: number }[], data: { subject?: UsedActivit
   const activity = data?.subject;
   const actor = activity?.actor;
   if (!activity || !actor?.uuid || !game.user?.id) return;
-  tell("attack.rolled", { actorUuid: actor.uuid, userId: game.user.id, itemUuid: activity.item?.uuid ?? undefined, activityUuid: activity.uuid, total: rolls?.[0]?.total ?? 0 });
+  // With its use's card's next write (a use midi runs)
+  const card = Workflow.workflowFor(activity as Parameters<typeof Workflow.workflowFor>[0])?.itemCardUuid ?? undefined;
+  tell("attack.rolled", { actorUuid: actor.uuid, userId: game.user.id, itemUuid: activity.item?.uuid ?? undefined, activityUuid: activity.uuid, total: rolls?.[0]?.total ?? 0 }, card);
 }
 
 /** Whether the use casts the spell: as the `casts` event says (lib/useCause.ts); a use midi has no workflow for, by its slot */
@@ -233,15 +258,17 @@ function casts(activity: UsedActivity, usage: { workflow?: Workflow }): boolean 
   return (activity as { consumption?: { spellSlot?: boolean } }).consumption?.spellSlot !== false;
 }
 
-function onUseActivity(activity: UsedActivity, usage: { scaling?: number | false, spell?: { slot?: string }, workflow?: Workflow }) {
+function onUseActivity(activity: UsedActivity, usage: { scaling?: number | false, spell?: { slot?: string }, workflow?: Workflow }, results?: { message?: { uuid?: string | null } | null }) {
   const actor = activity?.actor;
   const item = activity?.item;
   if (!actor?.uuid || !item?.uuid || !activity.uuid || !game.user?.id) return;
   const used = { actorUuid: actor.uuid, userId: game.user.id, itemUuid: item.uuid, activityUuid: activity.uuid, activityType: activity.type ?? "" };
-  tell("activity.used", used);
+  // With its usage card's next write
+  const card = results?.message?.uuid ?? undefined;
+  tell("activity.used", used, card);
   if (item.type !== "spell" || !casts(activity, usage)) return;
   const base = Number((item.system as { level?: number }).level ?? 0);
-  tell("spell.cast", { ...used, level: base + (Number(usage?.scaling) || 0) });
+  tell("spell.cast", { ...used, level: base + (Number(usage?.scaling) || 0) }, card);
 }
 
 /** A use's attack rolled, its damage rolled, the use finished, or the use over: raised by the step, after the hook of the same place */
@@ -254,10 +281,12 @@ export function raiseUseFact(id: "use.attackRolled" | "use.damageRolled" | "use.
     targets: uuids(workflow.targets), hitTargets: uuids(workflow.hitTargets), failedSaves: uuids(workflow.failedSaves),
     ...(workflow.itemCardUuid ? { messageUuid: workflow.itemCardUuid } : {})
   };
-  if (id === "use.attackRolled") tell(id, { ...use, attack: { total: workflow.attackRoll?.total ?? 0, critical: !!workflow.isCritical, fumble: !!workflow.isFumble } });
-  else if (id === "use.damageRolled") tell(id, { ...use, damage: { total: workflow.damageRoll?.total ?? 0 } });
-  else if (id === "use.ended") tell(id, { ...use, aborted: !!workflow.aborted });
-  else tell(id, use);
+  // With the use card's next write
+  const card = workflow.itemCardUuid ?? undefined;
+  if (id === "use.attackRolled") tell(id, { ...use, attack: { total: workflow.attackRoll?.total ?? 0, critical: !!workflow.isCritical, fumble: !!workflow.isFumble } }, card);
+  else if (id === "use.damageRolled") tell(id, { ...use, damage: { total: workflow.damageRoll?.total ?? 0 } }, card);
+  else if (id === "use.ended") tell(id, { ...use, aborted: !!workflow.aborted }, card);
+  else tell(id, use, card);
 }
 
 function onConcentrationEffect(fact: typeof concentrationStarted, effect: ActiveEffect.Implementation, userId: string) {
@@ -292,10 +321,17 @@ function onRollDeathSave(rolls: Roll[], data: { outcome?: "death" | "stable" | "
 }
 
 export function registerWorldFacts() {
-  registerMidiQuery(WORLD_FACT, receiveWorldFact);
-  const mine = announcer("factListeners", () => factPlacesHeard(new Set(rules ? [rules.handler] : [])).filter(key => key.split("@")[0] in relayed));
-  hearers = mine;
-  onHandlersChanged(kind => { if (kind === "fact") mine.announce(); });
+  registerCarriedKind<CarriedFact>(FACTS, {
+    carry: facts => facts.map(({ id, payload }) => ({ id, payload })),
+    // Not carried (no write in time, not made, the card gone): sent at once
+    notCarried: (_uuid, facts) => broadcastFacts(facts),
+    receive: facts => { if (Array.isArray(facts)) for (const fact of facts) raiseCarried(fact as CarriedFact); },
+    // This client's damage facts on their way with the actor update (onApplyDamage sends them otherwise)
+    sent: facts => { if (Array.isArray(facts)) for (const fact of facts as CarriedFact[]) if (fact.token) sentDamage.add(fact.token); }
+  });
+  Hooks.once("setup", () => game.socket?.on(socketChannel(), (data: { type?: string, facts?: unknown }) => {
+    if (data?.type === FACT_MESSAGE && Array.isArray(data.facts)) for (const fact of data.facts) raiseCarried(fact as CarriedFact);
+  }));
   Hooks.on("createActiveEffect", (effect, options, userId) => onConcentrationEffect(concentrationStarted, effect, userId));
   Hooks.on("deleteActiveEffect", (effect, options, userId) => onConcentrationEffect(concentrationEnded, effect, userId));
   Hooks.on("dnd5e.rollConcentration", (rolls, data) => onRollConcentration(rolls, data));
@@ -303,7 +339,10 @@ export function registerWorldFacts() {
   Hooks.on("updateActor", (actor, changes, options, userId) => onUpdateActor(actor, changes, options, userId));
   Hooks.on("dnd5e.applyDamage", (actor, amount, options) => onApplyDamage(actor, Number(amount), options));
   Hooks.on("dnd5e.rollAttack", (rolls, data) => onRollAttack(rolls, data as { subject?: UsedActivity | null }));
-  Hooks.on("dnd5e.postUseActivity", (activity, usage) => { onUseActivity(activity as UsedActivity, usage as { scaling?: number | false, workflow?: Workflow }); return true; });
+  Hooks.on("dnd5e.postUseActivity", (activity, usage, results) => {
+    onUseActivity(activity as UsedActivity, usage as { scaling?: number | false, workflow?: Workflow }, results as { message?: { uuid?: string | null } | null });
+    return true;
+  });
   // A once handler narrowed to a document that is deleted can't run: dropped. Registered last, so a fact raised from
   // the same deletion (concentration.ended, about its effect) reaches the handler first
   for (const hook of ["deleteActor", "deleteItem", "deleteActiveEffect", "deleteToken"] as const)

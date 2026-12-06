@@ -312,17 +312,6 @@ const declared = (map: Map<string, Entry<unknown>>): Declared[] =>
     ({ id, description: entry.description ?? "", ...(entry.placed ? { placed: true } : {}), ...(entry.roles ? { roles: Object.keys(entry.roles) } : {}) }));
 
 /** The facts something hears on this client */
-/**
- * The facts with handlers here, each with where a handler runs (`id@place`: gm, owner, user, all): what another client
- * needs to know to send a fact only where something can run
- * @param except handler ids left out (a sender works out their clients itself)
- */
-export function factPlacesHeard(except: ReadonlySet<string> = new Set()): string[] {
-  const heard = new Set<string>();
-  for (const [id, fact] of facts)
-    for (const { id: handler, meta } of fact.handlers.list()) if (!except.has(handler)) heard.add(`${id}@${meta.on ?? "gm"}`);
-  return [...heard];
-}
 
 export const factsApi = { register: onFact, once: onceFact, next: nextFact, list: () => declared(facts as Map<string, Entry<unknown>>) };
 export const interceptionApi = { register: intercept, once: interceptOnce, list: () => declared(points as Map<string, Entry<unknown>>) };

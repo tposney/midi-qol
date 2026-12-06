@@ -1,4 +1,5 @@
-import { DAMAGE_APPLIED_OPTION } from "./lib/worldFacts.js";
+import { DAMAGE_APPLIED_OPTION, damageFactsForUpdate } from "./lib/worldFacts.js";
+import { CARRIED } from "./lib/carried.js";
 import { tokenFor, tokenOf } from "./lib/tokenResolver.js";
 import { trace } from "./api/trace.js";
 import { raiseCreatureCue } from "./lib/cues.js";
@@ -1461,8 +1462,9 @@ Hooks.on("dnd5e.preApplyDamage", (actor, amount, updates, options) => {
       afterDamageApplied(options, () => vitalityItem.update({ "system.uses.spent": newSpent }));
     }
   }
-  // Every client's updateActor then knows the change came through applyDamage (lib/worldFacts.ts)
-  stampDamageApplication(updates, options, { ...extraUpdateOptions, [DAMAGE_APPLIED_OPTION]: true });
+  // Every client's updateActor then knows the change came through applyDamage, and gets its damage facts (lib/worldFacts.ts)
+  const facts = damageFactsForUpdate(actor, Number(amount), options);
+  stampDamageApplication(updates, options, { ...extraUpdateOptions, [DAMAGE_APPLIED_OPTION]: true, ...(facts ? { [CARRIED]: { facts } } : {}) });
 
   if (options.midi) {
     foundry.utils.setProperty(options, "midi.amount", amount);

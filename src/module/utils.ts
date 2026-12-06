@@ -6,7 +6,7 @@ import { sharesInside } from "./services/interactions/carried.js";
 import { useTargetsObjects } from "./services/interactions/objectSurface.js";
 import { useBarrierBetween } from "./lib/barrierUses.js";
 import { defenceMessageMode } from "../rules/activeDefence/display.js";
-import { cardCuesNotSent, takeCardCues } from "./lib/cues.js";
+import { carriedNotMade, takeCarried } from "./lib/carried.js";
 import { vitalityItemName } from "../rules/vitalityItem.js";
 import { challengeArmorDamage } from "../rules/challengeModeArmor.js";
 import { saveSucceeded } from "./services/outcomeRules/service.js";
@@ -7619,13 +7619,13 @@ async function _updateAction(document: foundry.abstract.Document.Any, updates: C
     if (updatesCache[baseDocument.uuid] && foundry.utils.isEmpty(withoutEmptyObjects(foundry.utils.deepClone(updatesCache[baseDocument.uuid])))) delete updatesCache[baseDocument.uuid];
     return document;
   }
-  // The use's cues waiting for this write go in its options (lib/cues.ts); not made, they are sent instead
-  const carried = takeCardCues(baseDocument.uuid);
+  // What waits for this card's write (a use's cues, its world facts) goes in its options (lib/carried.ts)
+  const carried = takeCarried(baseDocument.uuid);
   try {
     const written = await baseDocument.update(updates, carried?.options ?? {});
-    if (carried && !written) cardCuesNotSent(baseDocument.uuid, carried.cues);
+    if (carried && !written) carriedNotMade(baseDocument.uuid, carried.taken);
   } catch (err) {
-    if (carried) cardCuesNotSent(baseDocument.uuid, carried.cues);
+    if (carried) carriedNotMade(baseDocument.uuid, carried.taken);
     // A rejected write would be sent again with every later one: its changes are dropped
     delete updatesCache[baseDocument.uuid];
     // The card was deleted while the write was on its way (deleted by hand, a chat clear): nothing to report

@@ -4,8 +4,6 @@ import type { Workflow } from "../../Workflow.js";
 import { collectEntries, registerEvent, runEvent, watchEventsNamed, type EventContext } from "./engine.js";
 import { quietUseContext } from "./useEvents.js";
 import { isUseStepPoint } from "../../steps/usePoints.js";
-import { setFactRuleRecipients } from "../worldFacts.js";
-import { responsibleUser } from "../responsible.js";
 
 /*
  * Any point or fact as a rule's event: `on: "point:use.preAttackRoll"`, `on: "fact:concentration.rolled"`. One
@@ -86,29 +84,9 @@ function word(eventId: string, id: string, description: string): void {
 const named = new Set<string>();
 let watching = false;
 
-/**
- * Who runs the rules a fact sets off: the clients responsible for the creatures whose rules answer it (its creature's,
- * and those of creatures near it), as each of them collects them (factEventContext's `mine`)
- */
-function factRuleRecipients(factId: string, payload: Readonly<Record<string, unknown>>): User.Implementation[] {
-  const eventId = FACT_EVENT + factId;
-  if (!bridged.has(eventId)) return [];
-  const event = factEventContext(payload, false);
-  if (!event) return [];
-  const users = new Set<User.Implementation>();
-  for (const found of collectEntries(eventId, event)) {
-    const user = responsibleUser(found.actor ?? event.actor);
-    if (user) users.add(user);
-  }
-  return [...users];
-}
-
 /** Rules naming a point or fact get midi's handler there; called again at ready for those declared since (a module's) */
 export function bridgeContractEvents(): void {
-  if (!watching) {
-    watchEventsNamed(eventId => { if (eventId.startsWith(POINT_EVENT) || eventId.startsWith(FACT_EVENT)) { named.add(eventId); bridge(eventId); } });
-    setFactRuleRecipients(HANDLER, factRuleRecipients);
-  }
+  if (!watching) watchEventsNamed(eventId => { if (eventId.startsWith(POINT_EVENT) || eventId.startsWith(FACT_EVENT)) { named.add(eventId); bridge(eventId); } });
   watching = true;
   for (const eventId of named) bridge(eventId);
   // Every declared point and fact can be chosen as a trigger, with words
