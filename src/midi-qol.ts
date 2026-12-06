@@ -1479,7 +1479,7 @@ import { registerMidiRollKinds, registerRollKind, rollKind, rollKindIds } from "
 import { routeRequest, supportsRequest } from "./module/services/rollRequests/route.js";
 import { PendingSaves } from "./module/services/rollRequests/pending.js";
 import { defineWeaponMasteryService } from "./module/services/weaponMastery/service.js";
-import { epicRolls, flashRolls, moduleRequest, monksTokenBar } from "./module/services/rollRequests/modules.js";
+import { epicRolls, flashRolls, moduleRequest, moduleUse, monksTokenBar } from "./module/services/rollRequests/modules.js";
 import { midiItemReactions } from "./module/services/responses/provider.js";
 import { opportunityAttacks, setupOpportunityAttacks } from "./module/services/economy/opportunity.js";
 import { setupProneStanding } from "./module/services/economy/prone.js";
@@ -1508,8 +1508,8 @@ function midiSetupApi(humanoid: string[], InvisibleDisadvantageVisionModes: stri
       request: rollRequest, send: requestRolls, settle: settleRolls, route: routeRequest, supports: supportsRequest,
       registerKind: registerRollKind, kind: rollKind, kinds: rollKindIds,
       midiAdapter: (id: string) => midiRollAdapters[id], adapters: MIDI_ROLL_ADAPTERS, workflowAutoRoll, PendingSaves,
-      /** The roll modules midi's adapters ask (each one's dispatch, listeners and answer), and a target's entry in their batches */
-      modules: { monks: monksTokenBar, flash: flashRolls, epic: epicRolls }, moduleRequest
+      /** The roll modules midi's adapters ask (each one's dispatch, listeners and answer), a target's entry in their batches, a use's description for them */
+      modules: { monks: monksTokenBar, flash: flashRolls, epic: epicRolls }, moduleRequest, moduleUse
     },
     debouncedUpdate: (document: ChatMessage.Implementation, updates: ChatMessage.UpdateData) => {
       if (!deprecation("midi-qol | MidiQOL.debouncedUpdate is deprecated: use ChatMessage#update.", { since: "14.6.9", until: "14.8.0", once: true }))

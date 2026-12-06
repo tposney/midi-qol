@@ -43,7 +43,7 @@
         "type": "system",
         "compatibility": {
           "minimum": "6.1.0",
-          "verified": "6.1.0",
+          "verified": "6.1.2",
           "maximum": "6.1.999"
         }
       }
@@ -139,7 +139,7 @@
   ],
   "compatibility": {
     "minimum": "14.369",
-    "verified": "14.370",
+    "verified": "14.371",
     "maximum": "14.999"
   },
   "bugs": "https://github.com/tposney/midi-qol/issues",
