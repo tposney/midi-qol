@@ -26,7 +26,8 @@ import { missingSteps, reportAssembly, useStepChanges } from "./steps/api.js";
 import { flowVariant, getFlow } from "./steps/flows.js";
 import { ABORT, runSteps, SUSPEND, type EngineHost, type StepMove } from "./steps/engine.js";
 import { getDistance } from "./services/distance/service.js";
-import { midiFlagOn, speakerFor } from "./utils.js";
+import { midiFlagOn, speakerFor, userTargetsKeepingUndrawn } from "./utils.js";
+import { addCardNote } from "./lib/cardNotes.js";
 import { warn, debug, log, i18n, i18nFormat, busyWait, error, debugEnabled, MQItemMacroLabel, GameSystemConfig, MODULE_ID, MQActivityMacroLabel, MQDamageRollTypes } from "../midi-qol.js";
 import { TeleportOption } from "./activities/teleport.js";
 import { cardWorkflowOptions, decodeWorkflowOptions, inheritableWorkflowOptions } from "./lib/workflowOptionsCodec.js";
@@ -531,11 +532,15 @@ function hookHasListeners(hook: string): boolean {
 /** Target passes that were named otherwise (new name → old): still run for macros stored under the old one */
 const DEPRECATED_TARGET_PASSES: Readonly<Record<string, string>> = { preAttack: "isPreAttacked" };
 
-/** A target's pass: its point (target.<pass>), the target's macros midi's handler there; a target with no TokenDocument has no point, only its macros */
-async function targetPass(workflow: Workflow, pass: string, target: TokenOrDocument, macros: () => unknown, data?: Record<string, unknown>): Promise<void> {
+/**
+ * A target's pass: its point (target.<pass>), the target's macros midi's handler there; a target with no TokenDocument
+ * has no point, only its macros. False: a handler cancelled it (the caller drops the target from the use)
+ */
+async function targetPass(workflow: Workflow, pass: string, target: TokenOrDocument, macros: () => unknown, data?: Record<string, unknown>): Promise<boolean> {
   const document = tokenFor(target);
-  if (document) await runTargetPass(workflow, pass, document, macros, data);
-  else await macros();
+  if (document) return runTargetPass(workflow, pass, document, macros, data);
+  await macros();
+  return true;
 }
 
 /** What a target macro is given: the target's actor, its canvas token (none on another scene or level) and its TokenDocument */
@@ -1310,6 +1315,36 @@ export class Workflow {
   noteRedirection(record: UseRedirection): void {
     if (this.readOnly) return;
     this.#persisted.setScalar("redirections", [...this.redirections, record]);
+  }
+  /**
+   * The use has no further effect on these creatures: dropped from its targets (redirect), the card noting why
+   * @param targets the creatures
+   * @param label what did it: the note's reason and the redirection's label
+   * @param at the point it happened at
+   */
+  async dropTargets(targets: readonly TokenDocument.Implementation[], label: string, at: string): Promise<void> {
+    const dropped = targets.filter(target => !!target.uuid && !this.isDropped(target));
+    for (const target of dropped) this.redirect(target, undefined, { label, at });
+    if (!dropped.length || this.readOnly || !this.chatCard) return;
+    const text = i18nFormat("midi-qol.UseNoEffectOn", { reason: label, targets: dropped.map(target => target.name).join(", ") });
+    await addCardNote(this.chatCard, `<p>${text}</p>`, { anchor: "top", key: `midi-qol.noEffect.${label.slugify()}.${at}.${dropped.map(target => target.id).join(".")}`, cssClass: "midi-qol-use-failed" });
+  }
+  /** Dropped from the use (dropTargets, a redirection to nobody): redirected away and no longer among its targets */
+  isDropped(target: TokenDocument.Implementation): boolean {
+    return !!target.uuid && !this.targets.has(target) && this.redirections.some(r => r.from === target.uuid && !r.to);
+  }
+  /**
+   * The user's targets read again during the use (between rolls), keeping the use's redirections: a target dropped or
+   * replaced stays out, its replacement stays in
+   */
+  rereadTargets(): Set<TokenOrDocument> {
+    const reread = userTargetsKeepingUndrawn(this.targets);
+    if (!this.redirections.length) return reread;
+    const away = new Set(this.redirections.map(r => r.from).filter(uuid => !this.targets.documents.some(doc => doc.uuid === uuid)));
+    const kept = new Set([...reread].filter(target => !away.has(tokenFor(target)?.uuid ?? "")));
+    const keptDocuments = new Set([...kept].map(target => tokenFor(target)));
+    for (const doc of this.targets.documents) if (this.redirections.some(r => r.to === doc.uuid) && !keptDocuments.has(doc)) kept.add(doc);
+    return kept;
   }
   /** Snapshot tags fixed at the use's resolution (lib/tags.ts) */
   get tagSnapshots(): readonly TagSnapshot[] { return this.#persisted.scalar<TagSnapshot[]>("tagSnapshots", []); }
@@ -4351,13 +4386,15 @@ export class Workflow {
   /**
    * The targets' onUse passes named in `triggerList`, each where it applies to the target, in a fixed order. Each is
    * the target's point (steps/usePoints.ts target.<pass>), its macros midi's own handler there. The points always
-   * run; the use's noTargetOnUseMacro leaves only the macros out (lib/useCause.ts runsTargetMacros).
+   * run; the use's noTargetOnUseMacro leaves only the macros out (lib/useCause.ts runsTargetMacros). A pass cancelled
+   * for a target drops it from the use (dropTargets): its later passes don't run and the use has no further effect on it.
    * @param triggerList the passes to run (old pass names accepted)
    * @param targets the targets whose passes run; the use's targets when omitted
    * @param options `saved`: the target's save result, for isSaveSuccess / isSaveFailure as well as the use's saves
    */
   async triggerTargetMacros(triggerList: string[], targets: TokenDocumentSet | Set<TokenOrDocument> = this.targets, options: { saved?: boolean } = {}) {
     let results: Record<string, unknown[]> = {};
+    const cancelled: Record<string, TokenDocument.Implementation[]> = {};
     const noMacros = (pass: string) => !runsTargetMacros(this, pass);
     // Every target, with a canvas token or not (targetMacroOptions)
     for (let target of targets instanceof TokenDocumentSet ? targets.documents : targets) {
@@ -4400,9 +4437,14 @@ export class Workflow {
           }
           result.push(...await this.runOnUseMacros(this.item, actorOnUseMacros.getMacros(pass), "TargetOnUse", pass, targetMacroOptions(target)));
         };
-        await targetPass(this, pass, target, macros);
+        // Cancelled: the target's later passes don't run, and the use has no further effect on it
+        if (!await targetPass(this, pass, target, macros)) {
+          if (document) (cancelled[pass] ??= []).push(document);
+          break;
+        }
       }
     }
+    for (const [pass, documents] of Object.entries(cancelled)) await this.dropTargets(documents, i18nFormat("midi-qol.TargetPassCancelled", { pass }), pass);
     return results;
   }
 
@@ -6359,6 +6401,7 @@ export class Workflow {
     // Each target's save, asked of the rollRequests service once every target is set up; a friendly target's is fixed
     const targets: RollTarget[] = [];
     const fixed = new Map<string, Promise<Roll[] | Roll | null>>();
+    const notAsked = new Set<TokenOrDocument>();
     try {
       let actorDisposition: number;
       if (this.token && this.token.document?.disposition !== undefined) actorDisposition = this.token.document.disposition;
@@ -6385,6 +6428,12 @@ export class Workflow {
         const saver = tokenOf(tokenFor(target)) ?? tokenFor(target);
         await asyncHooksCallAll("midi-qol.preTargetSave", saver && hookTarget(saver), this, saveDetails);
         if (saver) await this.triggerTargetMacros(["preTargetSave"], new Set([saver]));
+        // Cancelled there: dropped from the use, nobody asked (left out of the results below)
+        const saverDocument = tokenFor(target);
+        if (saverDocument && this.isDropped(saverDocument)) {
+          notAsked.add(target);
+          continue;
+        }
 
         const friendly = this.getFriendlyTargetRoll(saveDetails as { isFriendly: boolean });
         // Total cover: the save succeeds, nobody is asked
@@ -6398,6 +6447,8 @@ export class Workflow {
       TroubleShooter.recordError(err);
       console.warn(err)
     }
+    if (notAsked.size) allHitTargets = allHitTargets.filter(target => !notAsked.has(target));
+    if (!allHitTargets.length) return;
 
     // The rollRequests service asks each adapter once with its targets, listening for their answers until all are in
     const request: RollRequest = {
@@ -6484,10 +6535,19 @@ export class Workflow {
     return names.map(name => `${dcLabel} ${name}${suffix}`).join("<br>");
   }
 
-  async callDamageHooksAndMacros(damages: DamageListEntry, token: TokenOrDocument) {
+  /**
+   * A target's damage passes before its damage is applied: preTargetDamageApplication, isDamaged / isHealed, the use's
+   * preDamageApplication. False: a target pass was cancelled, the target is dropped and its damage not applied
+   */
+  async callDamageHooksAndMacros(damages: DamageListEntry, token: TokenOrDocument): Promise<boolean> {
     this.damageItem = damages;
+    const document = tokenFor(token);
+    // Dropped by this call (the target may not be one of the use's: damage applied from a card)
+    const recorded = this.redirections.length;
+    const droppedNow = () => !!document?.uuid && this.redirections.slice(recorded).some(r => r.from === document.uuid && !r.to);
     if (this.item.flags) {
       await this.triggerTargetMacros(["preTargetDamageApplication"], new Set([token]));
+      if (droppedNow()) return false;
     }
     await asyncHooksCallAll(`midi-qol.preTargetDamageApplication`, hookTarget(token), { item: this.item, workflow: this, damageItem: damages, ditem: damages });
 
@@ -6501,7 +6561,10 @@ export class Workflow {
       // TODO applyTokenDamageMany can get here without a workflow `this`: guarded, not fixed
       if (this.runOnUseMacros) {
         const macros = () => this.runOnUseMacros(this.item, actorOnUseMacros.getMacros(healedDamaged), "TargetOnUse", healedDamaged, targetMacroOptions(token));
-        await targetPass(this, healedDamaged, token, macros, { damages });
+        if (!await targetPass(this, healedDamaged, token, macros, { damages })) {
+          if (document) await this.dropTargets([document], i18nFormat("midi-qol.TargetPassCancelled", { pass: healedDamaged }), healedDamaged);
+          return false;
+        }
       }
       // isDamaged / isHealed effects end after the damage is applied (lib/factExpiry.ts), not here
     }
@@ -6512,7 +6575,7 @@ export class Workflow {
       if (this.ammunition) await this.runOnUseMacros(this.ammunition, this.ammunitionLines.getMacros("preDamageApplication"), "OnUse", "preDamageApplication", damages);
     }, { damages: this.damageItem, target: token });
     Object.assign(damages, this.damageItem);
-
+    return true;
   }
 
   /** A target's super saver / semi super saver flag for every ability or this one: each effect's condition evaluated on its own */

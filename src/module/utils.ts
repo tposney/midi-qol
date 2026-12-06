@@ -870,7 +870,8 @@ export async function processDamageRoll(workflow: Workflow, defaultDamageType: s
     workflow.damageList = [];
     for (const tokenDocument of theTargets) {
       const actor = tokenDocument.actor;
-      if (!actor?.uuid) continue;
+      // Dropped by an earlier list's damage passes
+      if (!actor?.uuid || !workflow.targets.has(tokenDocument)) continue;
       const target = damagePerActor[actor.uuid];
       if (!target?.options) continue;
       const damageEntry = setupDamageDetails({
@@ -882,7 +883,11 @@ export async function processDamageRoll(workflow: Workflow, defaultDamageType: s
       if (damageEntry) {
         workflow.damageList.push(damageEntry);
         if (tokenDocument.uuid) (workflow.targetDamage[tokenDocument.uuid] ??= []).push(damageEntry);
-        await workflow?.callDamageHooksAndMacros(damageEntry, tokenDocument);
+        // A target pass cancelled: no damage for it
+        if (!await workflow.callDamageHooksAndMacros(damageEntry, tokenDocument)) {
+          workflow.damageList = workflow.damageList.filter(entry => entry !== damageEntry);
+          if (tokenDocument.uuid) delete workflow.targetDamage[tokenDocument.uuid];
+        }
       }
     }
     await timedAwaitExecuteAsGM("createReverseDamageCard", {

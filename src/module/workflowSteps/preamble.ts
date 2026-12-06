@@ -146,8 +146,14 @@ export function registerPreambleSteps(): void {
   });
 
   setStepRun("midi-qol.ValidateRoll", async ({ workflow }: { workflow: Workflow }): Promise<WorkflowState> => {
+    const targeted = workflow.targets.count;
     await workflow.triggerTargetMacros(["isTargeted"]);
     if (workflow.aborted) return "midi-qol.Abort";
+    // Every target cancelled at isTargeted (each dropped): nothing left to use it on
+    if (targeted && !workflow.targets.count) {
+      await workflow.refundConsumption();
+      return "midi-qol.Abort";
+    }
     for (const target of workflow.targets.documents) {
       await workflow.askNamedReaction(target, "reactiontargeted", null);
       if (workflow.aborted) return "midi-qol.Abort";

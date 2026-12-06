@@ -4,7 +4,7 @@ import { TroubleShooter } from "../apps/TroubleShooter.js";
 import { saveDisplayMode } from "../lib/saveVisibility.js";
 import { TokenDocumentSet } from "../lib/tokenDocumentSet.js";
 import { configSettings } from "../settings.js";
-import { expireMyEffects, userTargetsKeepingUndrawn } from "../utils.js";
+import { expireMyEffects } from "../utils.js";
 import { setStepRun } from "../steps/steps.js";
 import { Workflow, workflowStepHost, type WorkflowState } from "../Workflow.js";
 import { runsMacros } from "../lib/useCause.js";
@@ -38,7 +38,7 @@ export function registerSavesSteps(): void {
     // Targets may be edited between rolls when no attack has been processed, for a use the player drives and was
     // shown the targets of (an automated use's targets are its own)
     if (workflow.workflowType === "BaseWorkflow" && workflow.showsTargetsToUser && !workflow.activity.attack && workflow.activity.target?.affects.type !== "self") {
-      workflow.targets = userTargetsKeepingUndrawn(workflow.targets);
+      workflow.targets = workflow.rereadTargets();
       workflow.hitTargets = new TokenDocumentSet(workflow.targets);
     }
     workflow.failedSaves = new TokenDocumentSet(workflow.hitTargets);

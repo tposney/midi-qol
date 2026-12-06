@@ -2,7 +2,7 @@ import { runUsePass } from "../steps/usePoints.js";
 import { debug, debugEnabled, warn } from "../../midi-qol.js";
 import { TokenDocumentSet } from "../lib/tokenDocumentSet.js";
 import { checkMechanic, configSettings } from "../settings.js";
-import { activityHasAreaTarget, expireMyEffects, getActivityAutoTargetAction, isAutoFastForward, userTargetsKeepingUndrawn, validTargetTokens } from "../utils.js";
+import { activityHasAreaTarget, expireMyEffects, getActivityAutoTargetAction, isAutoFastForward, validTargetTokens } from "../utils.js";
 import { setStepRun } from "../steps/steps.js";
 import { Workflow, workflowStepHost, type WorkflowState } from "../Workflow.js";
 
@@ -59,7 +59,7 @@ export function registerDamageRollSteps(): void {
     }
     if (!workflow.damageOnly && getActivityAutoTargetAction(workflow.activity) === "none" && activityHasAreaTarget(workflow.activity) && !workflow.activity.attack) {
       // The user's targets, keeping those of the use with no canvas token (another level or scene; a macro's): they can't be the user's
-      workflow.targets = validTargetTokens(userTargetsKeepingUndrawn(workflow.targets));
+      workflow.targets = validTargetTokens(workflow.rereadTargets());
       workflow.hitTargets = new TokenDocumentSet(workflow.targets);
       workflow.hitTargetsEC = new Set();
       if (debugEnabled > 0) warn("damageRollStarted | for non auto target area effects spells", workflow)

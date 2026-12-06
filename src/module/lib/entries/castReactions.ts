@@ -1,8 +1,6 @@
 import { Workflow } from "../../Workflow.js";
 import { registerMidiQuery, queryUser } from "../midiQueries.js";
 import { registerAction, type ActionRun } from "./engine.js";
-import { addCardNote } from "../cardNotes.js";
-import { i18nFormat } from "../../../midi-qol.js";
 
 /*
  * Reacting to a spell being cast (Counterspell):
@@ -41,12 +39,7 @@ async function failUseHere(workflowId: string, label: string, forUuids?: readonl
     await workflow.fail(label);
     return true;
   }
-  const dropped = workflow.targets.documents.filter(target => !!target.uuid && forUuids.includes(target.uuid));
-  for (const target of dropped) workflow.redirect(target, undefined, { label, at: "fails" });
-  if (dropped.length && workflow.chatCard) {
-    const text = i18nFormat("midi-qol.UseNoEffectOn", { reason: label, targets: dropped.map(target => target.name).join(", ") });
-    await addCardNote(workflow.chatCard, `<p>${text}</p>`, { anchor: "top", key: `midi-qol.noEffect.${label.slugify()}`, cssClass: "midi-qol-use-failed" });
-  }
+  await workflow.dropTargets(workflow.targets.documents.filter(target => !!target.uuid && forUuids.includes(target.uuid)), label, "fails");
   return true;
 }
 

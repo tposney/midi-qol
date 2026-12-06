@@ -114,7 +114,8 @@ export class DamageApplicationElementMidi extends globalThis.dnd5e.applications.
         targetUuid: token.uuid,
       }, actor);
       if (!entry) continue;
-      if (workflow) await workflow.callDamageHooksAndMacros(entry, token);
+      // A target pass cancelled: no damage for it
+      if (workflow && !await workflow.callDamageHooksAndMacros(entry, token)) continue;
       damageList.push(entry);
     }
     if (damageList.length) await timedAwaitExecuteAsGM("createReverseDamageCard", {
