@@ -4393,9 +4393,10 @@ export class Workflow {
    * after the effects (postTargetEffectApplication) there is nothing left to stop, so only the later handlers are skipped.
    * @param triggerList the passes to run (old pass names accepted)
    * @param targets the targets whose passes run; the use's targets when omitted
-   * @param options `saved`: the target's save result, for isSaveSuccess / isSaveFailure as well as the use's saves
+   * @param options `saved`: the target's save result, for isSaveSuccess / isSaveFailure as well as the use's saves;
+   * `cancellable: false`: a cancel only stops the later handlers (damage the GM applies from the card's buttons)
    */
-  async triggerTargetMacros(triggerList: string[], targets: TokenDocumentSet | Set<TokenOrDocument> = this.targets, options: { saved?: boolean } = {}) {
+  async triggerTargetMacros(triggerList: string[], targets: TokenDocumentSet | Set<TokenOrDocument> = this.targets, options: { saved?: boolean, cancellable?: boolean } = {}) {
     let results: Record<string, unknown[]> = {};
     const cancelled: Record<string, TokenDocument.Implementation[]> = {};
     const noMacros = (pass: string) => !runsTargetMacros(this, pass);
@@ -4442,7 +4443,7 @@ export class Workflow {
         };
         // Cancelled: the target's later passes don't run, and the use has no further effect on it
         if (!await targetPass(this, pass, target, macros)) {
-          if (document && !UNDROPPABLE_TARGET_PASSES.has(pass)) (cancelled[pass] ??= []).push(document);
+          if (document && options.cancellable !== false && !UNDROPPABLE_TARGET_PASSES.has(pass)) (cancelled[pass] ??= []).push(document);
           break;
         }
       }
@@ -6541,15 +6542,16 @@ export class Workflow {
   /**
    * A target's damage passes before its damage is applied: preTargetDamageApplication, isDamaged / isHealed, the use's
    * preDamageApplication. False: a target pass was cancelled, the target is dropped and its damage not applied
+   * @param options `cancellable: false`: the damage is applied whatever the target's handlers do (the GM applying it from the card)
    */
-  async callDamageHooksAndMacros(damages: DamageListEntry, token: TokenOrDocument): Promise<boolean> {
+  async callDamageHooksAndMacros(damages: DamageListEntry, token: TokenOrDocument, options: { cancellable?: boolean } = {}): Promise<boolean> {
     this.damageItem = damages;
     const document = tokenFor(token);
     // Dropped by this call (the target may not be one of the use's: damage applied from a card)
     const recorded = this.redirections.length;
     const droppedNow = () => !!document?.uuid && this.redirections.slice(recorded).some(r => r.from === document.uuid && !r.to);
     if (this.item.flags) {
-      await this.triggerTargetMacros(["preTargetDamageApplication"], new Set([token]));
+      await this.triggerTargetMacros(["preTargetDamageApplication"], new Set([token]), { cancellable: options.cancellable });
       if (droppedNow()) return false;
     }
     await asyncHooksCallAll(`midi-qol.preTargetDamageApplication`, hookTarget(token), { item: this.item, workflow: this, damageItem: damages, ditem: damages });
@@ -6564,7 +6566,7 @@ export class Workflow {
       // TODO applyTokenDamageMany can get here without a workflow `this`: guarded, not fixed
       if (this.runOnUseMacros) {
         const macros = () => this.runOnUseMacros(this.item, actorOnUseMacros.getMacros(healedDamaged), "TargetOnUse", healedDamaged, targetMacroOptions(token));
-        if (!await targetPass(this, healedDamaged, token, macros, { damages })) {
+        if (!await targetPass(this, healedDamaged, token, macros, { damages }) && options.cancellable !== false) {
           if (document) await this.dropTargets([document], i18nFormat("midi-qol.TargetPassCancelled", { pass: healedDamaged }), healedDamaged);
           return false;
         }

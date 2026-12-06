@@ -39,7 +39,7 @@ import { debug, i18n, error, warn, busyWait, allAttackTypes, debugEnabled, getSt
 import { configSettings, autoRemoveTargets, criticalDamage, criticalDamageGM, checkMechanic, safeGetGameSetting, autoRollDamageOptions, showReactionAttackRollOptions, shouldDisplaySaveDC, DOWNGRADE_IMMUNITY_KEY, ALL_DAMAGE_KEY } from "./settings.js";
 import { log } from "../midi-qol.js";
 import { AttributionEntry, AttributionMap, AttributionType, AugmentedEvent, DummyWorkflow, jsonSafe, Workflow, WorkflowOptions, WorkflowRollOptions } from "./Workflow.js";
-import { ACTIVITY_OVERTIME_REQUEST, rollActionSave as rollActionSaveHere, preferredActiveGM, prepareDamageListToJSON, rollAbility, timedAwaitExecuteAsGM, unTimedExecuteAsGM } from "./GMAction.js";
+import { ACTIVITY_OVERTIME_REQUEST, rollActionSave as rollActionSaveHere, preferredActiveGM, prepareDamageListToJSON, requestReverseDamageCard, rollAbility, timedAwaitExecuteAsGM, unTimedExecuteAsGM } from "./GMAction.js";
 import { askUser, type IncomingRequest } from "./lib/requests.js";
 import { collectResponses, type ResponseOffer, type ResponseQuery } from "./services/responses/service.js";
 import { setStandingChoice, standingKey, reactionStanding, standingChoiceOptions, wireStandingSelects, ASK_ONLY_CHOICES, REACTION_CHOICES, type StandingChoice } from "./services/rollBonuses/standing.js";
@@ -444,7 +444,7 @@ async function applyTargetDamages(
     options.updateOptions ??= {};
     options.updateOptions.awaitDamageApplication = true;
   }
-  const cardIds: string[] = await timedAwaitExecuteAsGM("createReverseDamageCard", {
+  const cardIds: string[] = await requestReverseDamageCard({
     autoApplyDamage: configSettings.autoApplyDamage,
     actorId: (workflow?.actor ?? item?.actor)?.id,
     actorUuid: (workflow?.actor ?? item?.actor)?.uuid,
@@ -890,7 +890,7 @@ export async function processDamageRoll(workflow: Workflow, defaultDamageType: s
         }
       }
     }
-    await timedAwaitExecuteAsGM("createReverseDamageCard", {
+    await requestReverseDamageCard({
       autoApplyDamage: configSettings.autoApplyDamage,
       actorId: workflow.actor.id,
       actorUuid: workflow.actor.uuid,

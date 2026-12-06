@@ -1153,7 +1153,7 @@ async function syncFailedDeathSaves(actor: Actor.Implementation | null | undefin
   else if (from >= 3 && to < 3) await revertFailedDeathSaves(actor);
 }
 
-async function createReverseDamageCard(data: {
+interface ReverseDamageCardData {
   damageList: SerializedDamageListEntry[];
   autoApplyDamage: string;
   chatCardUuid?: string,
@@ -1162,21 +1162,45 @@ async function createReverseDamageCard(data: {
   actorUuid?: string,
   forceApply: boolean,
   updateOptions: any,
-}): Promise<string[]> {
+}
+
+/** What a client sends (the names may be missing: the GM's card falls back) */
+type ReverseDamageCardRequest = Omit<ReverseDamageCardData, "charName" | "actorId" | "actorUuid" | "chatCardUuid" | "forceApply">
+  & { charName?: string | null, actorId?: string | null, actorUuid?: string | null, chatCardUuid?: string | null, forceApply?: boolean };
+
+/** autoApplyDamage modes that make a damage card for the hits / also one for the misses */
+const DAMAGE_CARD_MODES = ["yesCard", "noCard", "yesCardNPC", "yesCardMisses", "noCardMisses"];
+const MISS_CARD_MODES = ["yesCardMisses", "noCardMisses"];
+
+/** Whether createReverseDamageCard would apply damage or make a card: decided from the world's settings, the same on every client */
+function reverseDamageCardActs(data: Pick<ReverseDamageCardData, "damageList" | "autoApplyDamage"> & { forceApply?: boolean }): boolean {
+  const hits = data.damageList.some(di => di.wasHit);
+  if (hits && (data.autoApplyDamage.includes("yes") || data.forceApply || DAMAGE_CARD_MODES.includes(data.autoApplyDamage))) return true;
+  return MISS_CARD_MODES.includes(data.autoApplyDamage) && data.damageList.some(di => !di.wasHit);
+}
+
+/**
+ * The damage applied and its card made, by the GM (asked of the GM from a player's client; none when it would do
+ * nothing, so no query is sent); the cards' uuids
+ */
+export async function requestReverseDamageCard(data: ReverseDamageCardRequest): Promise<string[]> {
+  if (!reverseDamageCardActs(data)) return [];
+  return (await timedAwaitExecuteAsGM("createReverseDamageCard", data)) ?? [];
+}
+
+async function createReverseDamageCard(data: ReverseDamageCardData): Promise<string[]> {
   let cardIds: string[] = [];
-  let startTime;
-  startTime = Date.now();
+  if (!reverseDamageCardActs(data)) return cardIds;
   const newDamageList = recoverDamageListFromJSON(data.damageList);
   let id: string | undefined;
   if (data.damageList.some(di => di.wasHit)) {
     id = await createDamageCard({ ...data, damageList: newDamageList }, true);
     if (id) cardIds.push(id);
   }
-  if (data.damageList.some(di => !di.wasHit) && ["yesCardMisses", "noCardMisses"].includes(data.autoApplyDamage)) {
+  if (data.damageList.some(di => !di.wasHit) && MISS_CARD_MODES.includes(data.autoApplyDamage)) {
     id = await createDamageCard({ ...data, damageList: newDamageList }, false);
     if (id) cardIds.push(id);
   }
-  console.log("createReverseDamageCard took ", Date.now() - startTime, "ms");
   return cardIds;
 }
 
@@ -1738,7 +1762,7 @@ async function createDamageCard(
   };
   await prepareDamageListItems(data, templateData, tokenDataList, true, true, doHits)
   templateData.needsButtonAll = damageList.length > 1;
-  if (["yesCard", "noCard", "yesCardNPC", "yesCardMisses", "noCardMisses"].includes(data.autoApplyDamage)) {
+  if (DAMAGE_CARD_MODES.includes(data.autoApplyDamage)) {
     const speaker = ChatMessage.getSpeaker();
     speaker.alias = game.user?.name;
     let chatData: ChatMessage.CreateData = {

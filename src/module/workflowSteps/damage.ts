@@ -1,5 +1,4 @@
 import { debug, debugEnabled } from "../../midi-qol.js";
-import { configSettings } from "../settings.js";
 import { processDamageRoll } from "../utils.js";
 import { setStepRun } from "../steps/steps.js";
 import { Workflow, workflowStepHost, type WorkflowState } from "../Workflow.js";
@@ -26,9 +25,7 @@ export function registerDamageSteps(): void {
     if (workflow.ownsCard && workflow.chatCard && workflow.midiTargetDetail) {
       await workflow.performThrottledUpdate(workflow.chatCard, host.targetsUpdate() as ChatMessage.UpdateData);
     }
-    // With a damage card, isDamaged waits for the card's calculations
-    if (!configSettings.autoApplyDamage.includes("Card"))
-      await workflow.triggerTargetMacros(["isDamaged"], workflow.hitTargets);
+    // isDamaged / isHealed ran for each target with its damage (processDamageRoll: callDamageHooksAndMacros)
     if (debugEnabled > 1) debug("all rolls complete ", foundry.utils.duplicate(workflow.rawDamageDetail));
     return "midi-qol.ApplyDynamicEffects";
   });

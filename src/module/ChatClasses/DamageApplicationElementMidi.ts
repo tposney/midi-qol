@@ -2,7 +2,7 @@ import { configSettings, ALL_DAMAGE_KEY, safeGetGameSetting } from "../settings.
 import { GameSystemConfig, MODULE_ID, i18nFormat } from "../../midi-qol.js";
 import { TroubleShooter } from "../apps/TroubleShooter.js";
 import { displayTokenName, setupDamageDetails } from "../utils.js";
-import { prepareDamageListToJSON, timedAwaitExecuteAsGM } from "../GMAction.js";
+import { prepareDamageListToJSON, requestReverseDamageCard } from "../GMAction.js";
 import { Workflow } from "../Workflow.js";
 import { cardMidiState, cardSourceActor, cardDamageRolls, cardTargetDetail, storedMidiFlag, cardDamageMatches } from "../lib/cardState.js";
 import { CalcDamageOptions, CombinedTargetDescriptor, DamageApplicationOptions, DamageDescription, DamageListEntry, Dnd5eSystem } from "../../globals.js";
@@ -114,11 +114,11 @@ export class DamageApplicationElementMidi extends globalThis.dnd5e.applications.
         targetUuid: token.uuid,
       }, actor);
       if (!entry) continue;
-      // A target pass cancelled: no damage for it
-      if (workflow && !await workflow.callDamageHooksAndMacros(entry, token)) continue;
+      // The GM applying it: the target's handlers run but can't cancel it
+      if (workflow) await workflow.callDamageHooksAndMacros(entry, token, { cancellable: false });
       damageList.push(entry);
     }
-    if (damageList.length) await timedAwaitExecuteAsGM("createReverseDamageCard", {
+    if (damageList.length) await requestReverseDamageCard({
       autoApplyDamage: "yesCard",
       actorId: source?.actor?.id,
       actorUuid: source?.actor?.uuid,
