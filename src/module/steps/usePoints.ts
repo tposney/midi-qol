@@ -192,7 +192,7 @@ export interface TargetPoint {
   /** True on the target's client when the use runs on another */
   readonly remote: boolean;
   readonly cancelled: boolean;
-  /** The handlers after this one don't run */
+  /** The handlers after this one don't run, and the use drops the target: no further effect on it (every target cancelled at isTargeted aborts the use) */
   cancel(): void;
 }
 
