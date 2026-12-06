@@ -8,7 +8,11 @@ import { getTokenDocument, isAutoFastForward } from "../utils.js";
 import { reveals } from "../services/revealPolicy/service.js";
 
 /*
- * A use's cues: plain data at its meaningful points, raised from the step passes, presented here and on every other active client (query midi-qol.cue).
+ * A use's cues: plain data at its meaningful points, raised from the step passes, presented here and on every other
+ * active client. Each user gets the cue as they may know it (cueForViewer). The cues raised together are sent together,
+ * once the raiser's current task is done: when every other client is due the same cues (the usual table: one GM, the
+ * players' copies redacted alike) as one socket broadcast with no reply, else to each user as a query (midi-qol.cue),
+ * so no client is sent a copy meant for another.
  */
 
 export interface ViewerPreferences {
@@ -58,6 +62,9 @@ export interface Cue {
 }
 
 const CUE_QUERY = "midi-qol.cue";
+/** midi's socket channel (read when used: MODULE_ID is set after this file loads) */
+const cueSocket = () => `module.${MODULE_ID}`;
+const CUE_MESSAGE = "midiCues";
 
 /** Which cues each step pass raises */
 const STEP_CUES: Record<string, ((w: Workflow) => string[])> = {
@@ -225,10 +232,41 @@ export function raiseCue(cue: Cue): void {
     // Claiming is async: a wait for animations waits for it too
     trackPresentation(own.useId, presentCue(own));
   }
-  for (const user of game.users ?? []) {
-    if (user.isSelf || !user.active) continue;
-    const theirs = cueForViewer(cue, user);
-    if (theirs) void user.query(CUE_QUERY, theirs as unknown as Record<string, unknown>).catch(() => undefined);
+  sendCue(cue);
+}
+
+/** Cues raised since the last send, sent together once the raiser's current task is done */
+let outgoing: Cue[] | undefined;
+
+function sendCue(cue: Cue): void {
+  if (!outgoing) {
+    outgoing = [];
+    queueMicrotask(sendCues);
+  }
+  outgoing.push(cue);
+}
+
+/** To the other active clients: one broadcast when each is due the same copies, else each user's own copies by query */
+function sendCues(): void {
+  const cues = outgoing ?? [];
+  outgoing = undefined;
+  const others = game.users?.filter(user => !user.isSelf && user.active) ?? [];
+  if (!cues.length || !others.length) return;
+  const perUser = others.map(user => ({ user, cues: cues.map(cue => cueForViewer(cue, user)).filter((c): c is Cue => !!c) }));
+  const first = JSON.stringify(perUser[0].cues);
+  if (perUser.every(p => JSON.stringify(p.cues) === first)) {
+    if (perUser[0].cues.length) game.socket?.emit(cueSocket(), { type: CUE_MESSAGE, cues: perUser[0].cues });
+    return;
+  }
+  for (const { user, cues: theirs } of perUser)
+    if (theirs.length) void user.query(CUE_QUERY, { cues: theirs }).catch(() => undefined);
+}
+
+/** Another client's cues: raised as midi-qol.cueReceived (a recorder on every client sees every cue) and presented here */
+function receiveCues(cues: Cue[]): void {
+  for (const cue of cues) {
+    Hooks.callAll("midi-qol.cueReceived", cue);
+    void presentCue(cue).catch(err => console.warn("midi-qol | presenting a cue", err));
   }
 }
 
@@ -267,10 +305,12 @@ export function raiseCreatureCue(cue: string, token: TokenDocument.Implementatio
 }
 
 export function registerCues() {
-  // On the other clients: presented, and raised as midi-qol.cueReceived (a recorder on every client sees every cue)
   CONFIG.queries[CUE_QUERY] = async (data: unknown) => {
-    Hooks.callAll("midi-qol.cueReceived", data as Cue);
-    await presentCue(data as Cue);
+    const cues = (data as { cues?: unknown })?.cues;
+    if (Array.isArray(cues)) receiveCues(cues as Cue[]);
     return true;
   };
+  Hooks.once("setup", () => game.socket?.on(cueSocket(), (data: { type?: string, cues?: unknown }) => {
+    if (data?.type === CUE_MESSAGE && Array.isArray(data.cues)) receiveCues(data.cues as Cue[]);
+  }));
 }
