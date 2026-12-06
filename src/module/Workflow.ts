@@ -5883,8 +5883,9 @@ export class Workflow {
     const showTargetDC = true;
     const data = { saveDetails, displayOptions: { fastForward: simulate || !showRollDialog, chatMessage: showRoll, rollMode, showTargetDC } };
     if (!owner || owner.isSelf) return rollAbility(data) as Promise<Roll[] | Roll | null>;
-    // Another client (a GM's): through the request core, with its deadline. On time-out, disconnect or error it is
-    // rolled here without prompts, so a GM leaving doesn't fail every target's save.
+    // Another client: through the request core. A player's roll has the player save deadline; a GM's (an NPC's save,
+    // rolled there without asking anyone) has none, so the GM needn't claim it before rolling. On time-out, disconnect
+    // or error it is rolled here without prompts, so a GM leaving doesn't fail every target's save.
     const what = [...rollAbilities, ...(saveDetails.rollSkills ?? []), ...(saveDetails.rollTools ?? [])].map(key => String(key).toUpperCase()).join("/");
     return askUser<Roll[] | Roll | null>(owner, {
       owner: this,
@@ -5896,7 +5897,7 @@ export class Workflow {
       label: i18nFormat("midi-qol.PlayerWaits.SaveLabel", {
         what, type: i18n(rollType === "save" ? "DND5E.SavingThrow" : "DND5E.AbilityCheck"), item: this.item?.name ?? ""
       }),
-      timeoutMs: (configSettings.playerSaveTimeout ?? 0) * 1000,
+      timeoutMs: owner.isGM ? 0 : (configSettings.playerSaveTimeout ?? 0) * 1000,
       fallback: async () => await rollAbility({ ...data, displayOptions: { ...data.displayOptions, fastForward: true, unattended: !target.actor?.isOwner } }) as Roll[] | Roll | null
     }).settled.then(settled => settled.value, async err => {
       TroubleShooter.recordError(err, `${this.workflowName} | save for ${target.name} could not be made`);

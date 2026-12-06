@@ -117,7 +117,7 @@ export function askUser<T>(user: User.Implementation, spec: AskSpec<T>): MidiReq
     return request;
   }
   void user.query(REQUEST_QUERY, { type: spec.type, id: request.id, holderId: game.user!.id, remaining: request.deadline.remaining, data: encodeRolls(spec.data ?? {}) as object,
-    label: spec.label, kind: spec.kind, actorUuid: spec.actorUuid })
+    label: spec.label, kind: spec.kind, actorUuid: spec.actorUuid, gmCanAnswer: waits.has(request.id) })
     .then(value => { request.settle(decodeRolls(value) as T, "player"); })
     .catch(err => {
       if (!request.pending) return;
@@ -147,7 +147,11 @@ export function requestsFor(actorUuid: string): MidiRequest<unknown>[] {
 }
 
 /** What a request is, as the asked client knows it (the hub's inbox) */
-export interface IncomingMeta { type: string, label?: string, kind?: string, actorUuid?: string }
+export interface IncomingMeta {
+  type: string, label?: string, kind?: string, actorUuid?: string,
+  /** A GM can answer it for the player from the player list (what claim races against, with the deadline) */
+  gmCanAnswer?: boolean
+}
 
 /** A request shown in a choice the asked client's own UI can answer inline (the hub), instead of the handler's dialog */
 export interface InlineChoice {
@@ -257,6 +261,9 @@ export class IncomingRequest {
   /** The player has decided: false when it was already answered for them (drop what they chose). */
   async claim(): Promise<boolean> {
     if (this.#settledHow) return false;
+    // Nothing else can answer it (no deadline, no GM answering for the player): the requester needn't be asked. Its
+    // other endings (its use abandoned, a disconnect) reach this client as settled
+    if (!this.#hasDeadline && !this.meta.gmCanAnswer) return true;
     const answer = await sendEvent(this.holderId, { to: "holder", id: this.id, event: "claim" });
     if (answer.ok) for (const countdown of this.#countdowns) countdown.stop();
     return answer.ok;
@@ -294,10 +301,10 @@ export class IncomingRequest {
   }
 }
 
-async function onRequest({ type, id, holderId, remaining, data, label, kind, actorUuid }: { type: string, id: string, holderId: string, remaining: number, data: object, label?: string, kind?: string, actorUuid?: string }) {
+async function onRequest({ type, id, holderId, remaining, data, label, kind, actorUuid, gmCanAnswer }: { type: string, id: string, holderId: string, remaining: number, data: object, label?: string, kind?: string, actorUuid?: string, gmCanAnswer?: boolean }) {
   const handler = handlers.get(type)?.value;
   if (!handler) throw new Error(`midi-qol | no request handler ${type} on ${game.user?.name}`);
-  const request = new IncomingRequest(id, holderId, remaining, { type, label, kind, actorUuid });
+  const request = new IncomingRequest(id, holderId, remaining, { type, label, kind, actorUuid, gmCanAnswer });
   incoming.set(id, request);
   Hooks.callAll("midi-qol.incomingRequestsChanged");
   // An answer's rolls travel as roll data, revived as Rolls by the requester

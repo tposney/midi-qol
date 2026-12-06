@@ -848,7 +848,7 @@ declare global {
     interface Queries {
       "midi-qol.bonusApproval": (data: { label: string, actorName: string, requester: string }) => Promise<boolean>;
       /** lib/requests.ts: the asked client runs the request's handler; its answer settles the request */
-      "midi-qol.request": (data: { type: string, id: string, holderId: string, remaining: number, data: object, label?: string, kind?: string, actorUuid?: string }) => Promise<unknown>;
+      "midi-qol.request": (data: { type: string, id: string, holderId: string, remaining: number, data: object, label?: string, kind?: string, actorUuid?: string, gmCanAnswer?: boolean }) => Promise<unknown>;
       /** lib/requests.ts: pause/resume/claim to the requester, settled/paused/resumed to the asked client */
       "midi-qol.requestEvent": (data: { to: "holder" | "asked", id: string, event: string, how?: string, remaining?: number }) => { ok: boolean, remaining?: number };
       /** lib/midiQueries.ts: one of midi's GM actions or commands to a user (a socketlib handler's name), in place of socketlib */
