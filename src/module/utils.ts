@@ -4904,7 +4904,8 @@ export async function reactionDialog(
             result = await completeActivityUse(activity, config, {}, { systemCard: false });
             const workflow = result;  // a reaction is always used locally, so this is the workflow
             const offersOnly = offerKeys.length ? { name: offerButtons[0].name, ...offerPart } : noResult;
-            if (workflow && workflow.currentStep !== "midi-qol.Cleanup") resolve(offersOnly);
+            // completeActivityUse resolves a finished use (its run ended, its card written), an aborted one, or none at its timeout
+            if (workflow?.aborted) resolve(offersOnly);
             else if (workflow) resolve({ name: workflow.activity.name, uuid: workflow.activity.uuid, itemName: workflow.activity.item.name, itemUuid: activity.item.uuid, ...offerPart })
             else resolve(offersOnly);
           }

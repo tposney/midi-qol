@@ -1021,10 +1021,15 @@ export class Workflow {
   }
   static #unrestorable = new Map<string, number>();
 
-  /** A change to a card: written a moment after changes stop coming (utils changeCard); `workflow.chatCard` includes it at once */
+  /**
+   * A change to a card; `workflow.chatCard` includes it at once. During a run it is written a moment after changes stop
+   * coming (utils changeCard), and the run's end writes what is left; outside one (a card button, the hub's answer)
+   * nothing else will, so it is written now and waited for.
+   */
   async performThrottledUpdate(chatCard: ChatMessage.Implementation, updates: ChatMessage.UpdateData) {
     if (this.readOnly || !chatCard?.uuid) return;
     changeCard(chatCard.uuid, updates as Record<string, any>, chatCard.uuid === this.itemCardUuid ? this.#prepareCardWrite : undefined);
+    if (!this.executingStates) await writeCardNow(chatCard.uuid);
   }
 
   /** As the card's write takes its changes: what the workflow changed in place, which no setter sees */
