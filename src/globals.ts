@@ -852,8 +852,6 @@ declare global {
       "midi-qol.requestEvent": (data: { to: "holder" | "asked", id: string, event: string, how?: string, remaining?: number }) => { ok: boolean, remaining?: number };
       /** lib/midiQueries.ts: one of midi's GM actions or commands to a user (a socketlib handler's name), in place of socketlib */
       "midi-qol.call": (data: { name: string, args: unknown[], userId?: string }) => Promise<unknown>;
-      /** lib/cues.ts: a use's cue, presented on the asked client */
-      "midi-qol.cue": (data: Record<string, unknown>) => Promise<boolean>;
     }
   }
 

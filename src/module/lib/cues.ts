@@ -21,8 +21,8 @@ import { reveals } from "../services/revealPolicy/service.js";
  *   visuals play only where the cue is raised, a broadcasting presenter showing them to the others). A presented use
  *   cue waits up to CARD_WAIT_MS for the card's write; DIRECT ones go at once; a presented cue outside a use goes at
  *   once. Sent together once the raiser's current task is done, a card's held cues first (the order is kept): one
- *   socket broadcast with no reply when every other client is due the same copies, else each user's own copies by
- *   query (midi-qol.cue). Only these are selective.
+ *   socket message with no reply per distinct set of copies, addressed to the users it is for (the server sends it to
+ *   them alone). Only these are selective.
  * Nothing is sent for the recorders (the combat record, statistics): they take what comes with the card's writes, when
  * it comes; a cue nobody presents is never sent on its own (one outside a use goes nowhere else; the statistics take
  * death and concentration saves from world facts). A held cue whose card isn't written again within a minute is dropped.
@@ -74,7 +74,6 @@ export interface Cue {
   presentation?: Partial<Record<"visual" | "sound" | "text", ChannelOverride>>;
 }
 
-const CUE_QUERY = "midi-qol.cue";
 /** midi's socket channel (read when used: MODULE_ID is set after this file loads) */
 const cueSocket = () => `module.${MODULE_ID}`;
 const CUE_MESSAGE = "midiCues";
@@ -284,13 +283,6 @@ function presentedElsewhere(cue: Cue): boolean {
   return false;
 }
 
-/** The copies of the cues every other active user is due, when they are all the same; undefined when they differ */
-function sameForAll(cues: Cue[], others: User.Implementation[]): Cue[] | undefined {
-  const copies = others.map(user => cues.map(cue => cueForViewer(cue, user)).filter((c): c is Cue => !!c));
-  const first = JSON.stringify(copies[0]);
-  return copies.every(c => JSON.stringify(c) === first) ? copies[0] : undefined;
-}
-
 /** Each distinct set of copies of the cues and the other active users it is for (users with none are left out) */
 function copiesByUser(cues: Cue[], others: User.Implementation[]): { users: string[], cues: Cue[] }[] {
   const groups = new Map<string, { users: string[], cues: Cue[] }>();
@@ -338,21 +330,13 @@ function sendCue(cue: Cue): void {
   outgoing.push(cue);
 }
 
-/** To the other active clients: one broadcast when each is due the same copies, else each user's own copies by query */
+/** To the other active clients: one message per distinct set of copies, addressed to the users it is for, no reply */
 function sendCues(): void {
   const cues = outgoing ?? [];
   outgoing = undefined;
-  const others = game.users?.filter(user => !user.isSelf && user.active) ?? [];
-  if (!cues.length || !others.length) return;
-  const copies = sameForAll(cues, others);
-  if (copies) {
-    if (copies.length) game.socket?.emit(cueSocket(), { type: CUE_MESSAGE, cues: copies });
-    return;
-  }
-  for (const user of others) {
-    const theirs = cues.map(cue => cueForViewer(cue, user)).filter((c): c is Cue => !!c);
-    if (theirs.length) void user.query(CUE_QUERY, { cues: theirs }).catch(() => undefined);
-  }
+  if (!cues.length) return;
+  for (const group of copiesByUser(cues, game.users?.filter(user => !user.isSelf && user.active) ?? []))
+    game.socket?.emit(cueSocket(), { type: CUE_MESSAGE, cues: group.cues }, { recipients: group.users });
 }
 
 /** Another client's cues, however they came: raised as midi-qol.cueReceived (a recorder on every client sees every cue) and presented here */
@@ -398,11 +382,6 @@ export function raiseCreatureCue(cue: string, token: TokenDocument.Implementatio
 }
 
 export function registerCues() {
-  CONFIG.queries[CUE_QUERY] = async (data: unknown) => {
-    const cues = (data as { cues?: unknown })?.cues;
-    if (Array.isArray(cues)) receiveCues(cues as Cue[]);
-    return true;
-  };
   Hooks.once("setup", () => game.socket?.on(cueSocket(), (data: { type?: string, cues?: unknown }) => {
     if (data?.type === CUE_MESSAGE && Array.isArray(data.cues)) receiveCues(data.cues as Cue[]);
   }));
