@@ -531,6 +531,8 @@ function hookHasListeners(hook: string): boolean {
 
 /** Target passes that were named otherwise (new name → old): still run for macros stored under the old one */
 const DEPRECATED_TARGET_PASSES: Readonly<Record<string, string>> = { preAttack: "isPreAttacked" };
+/** Target passes after the use has done everything to the target: cancelling one stops its later handlers, drops nothing (per target, effects are cancelled at use.preActiveEffects with dropTargets) */
+const UNDROPPABLE_TARGET_PASSES: ReadonlySet<string> = new Set(["postTargetEffectApplication"]);
 
 /**
  * A target's pass: its point (target.<pass>), the target's macros midi's handler there; a target with no TokenDocument
@@ -4387,7 +4389,8 @@ export class Workflow {
    * The targets' onUse passes named in `triggerList`, each where it applies to the target, in a fixed order. Each is
    * the target's point (steps/usePoints.ts target.<pass>), its macros midi's own handler there. The points always
    * run; the use's noTargetOnUseMacro leaves only the macros out (lib/useCause.ts runsTargetMacros). A pass cancelled
-   * for a target drops it from the use (dropTargets): its later passes don't run and the use has no further effect on it.
+   * for a target drops it from the use (dropTargets): its later passes don't run and the use has no further effect on it;
+   * after the effects (postTargetEffectApplication) there is nothing left to stop, so only the later handlers are skipped.
    * @param triggerList the passes to run (old pass names accepted)
    * @param targets the targets whose passes run; the use's targets when omitted
    * @param options `saved`: the target's save result, for isSaveSuccess / isSaveFailure as well as the use's saves
@@ -4439,7 +4442,7 @@ export class Workflow {
         };
         // Cancelled: the target's later passes don't run, and the use has no further effect on it
         if (!await targetPass(this, pass, target, macros)) {
-          if (document) (cancelled[pass] ??= []).push(document);
+          if (document && !UNDROPPABLE_TARGET_PASSES.has(pass)) (cancelled[pass] ??= []).push(document);
           break;
         }
       }
