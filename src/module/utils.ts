@@ -2329,7 +2329,10 @@ export async function completeActivityUse(activityRef: Activity | string | undef
       const wait = ++useWaits;
       for (const [point, source] of [["use.preAbort", "preAbort"], ["use.postCleanup", "postCleanup"]] as const)
         waiting.push(intercept<UsePoint>(point, `midi-qol.completeUse.${wait}.${source}`, ({ workflow }) => {
-          if (workflow.sequenceId === usage.sequenceId) cleanupAndResolve(workflow, source);
+          if (workflow.sequenceId !== usage.sequenceId) return;
+          // Cleaned up: resolved once the run has ended and its card is written, so the caller reads the finished card
+          if (source === "postCleanup") void workflow.whenRunEnds().then(() => cleanupAndResolve(workflow, source));
+          else cleanupAndResolve(workflow, source);
         }));
       timeoutId = setTimeout(() => {
         cleanupAndResolve(undefined, "timeout");
@@ -7590,7 +7593,6 @@ export function sumRolls(rolls: Array<Roll> | undefined = [], countHealing?: "ig
 }
 
 
-export const updatesCache = {};
 /** Whether two roll arrays are the same rolls, by serialised form. */
 function rollsMatch(current: readonly unknown[] | undefined, incoming: readonly unknown[]): boolean {
   if ((current?.length ?? 0) !== incoming.length) return false;
@@ -7598,53 +7600,125 @@ function rollsMatch(current: readonly unknown[] | undefined, incoming: readonly 
   return (current ?? []).every((r, i) => norm(r) === norm(incoming[i]));
 }
 
-async function _updateAction(document: foundry.abstract.Document.Any, updates: ChatMessage.UpdateData) {
-  const baseDocument = document.uuid ? fromUuidSync(document.uuid) as ChatMessage.Stored : null;
-  if (document.uuid && isDeleting(document.uuid)) return document;
-  if (!baseDocument) {
-    console.warn(`midi-qol | _updateAction | baseDocument not found for ${document.uuid}`);
-    return document;
-  }
-  if (debugEnabled) warn("_updateAction | Starting for", Date.now(), updates)
-  delete updates._id
+/*
+ * A card's changes are written behind: merged as they are made, and sent together once they stop coming for WRITE_MS
+ * (at most WRITE_MAX_MS after the first), or at once where a person or another client must see the card
+ * (writeCardNow). One write per card at a time: what changes while one is in flight goes in the next. Core's diff (the
+ * dry run Document#update makes) decides whether anything is left to send.
+ */
+const WRITE_MS = 20;
+const WRITE_MAX_MS = 100;
 
-  // Every display passes all the rolls; rolls are only ever appended, so a match with the stored ones is no change
-  if (Array.isArray(updates.rolls) && rollsMatch(baseDocument.rolls, updates.rolls)) {
-    delete updates.rolls;
-    // Replaced, not changed in place: getCachedDocument keeps a card's clone while its queue's object is the same
-    if (updatesCache[baseDocument.uuid]) {
-      const { rolls: _rolls, ...rest } = updatesCache[baseDocument.uuid];
-      updatesCache[baseDocument.uuid] = rest;
+class CardWriter {
+  /** Changed since the last write took its changes */
+  pending: Record<string, any> = {};
+  /** The write in flight: reads still see it until it lands */
+  sending: Record<string, any> = {};
+  /** Moves on every change and write: the card's view (getCachedDocument) is rebuilt only then */
+  version = 0;
+  /** Run as a write takes its changes (a workflow's changes made in place, which no setter sees) */
+  prepare?: () => void;
+  #one = new foundry.utils.Semaphore(1);
+  #soon = foundry.utils.debounce(() => void this.now(), WRITE_MS);
+  #first: number | undefined;
+
+  constructor(readonly uuid: string) { }
+
+  change(changes: Record<string, any>): void {
+    // A copy: a caller's object changed later must not change what is waiting
+    changes = foundry.utils.deepClone(foundry.utils.expandObject(changes));
+    if (typeof changes.content === "string") changes.content = compactCardContent(changes.content);
+    foundry.utils.mergeObject(this.pending, changes, { inplace: true });
+    this.version++;
+    this.#first ??= Date.now();
+    if (Date.now() - this.#first >= WRITE_MAX_MS) void this.now();
+    else this.#soon();
+  }
+
+  /** Everything changed so far, written: resolves when it is on the card */
+  now(): Promise<void> {
+    this.#soon.cancel();
+    return this.#one.add(() => this.#send());
+  }
+
+  /** Nothing pending is written (the card is going) */
+  drop(): void {
+    this.#soon.cancel();
+    this.pending = {};
+    this.#first = undefined;
+    this.version++;
+  }
+
+  /** The write in flight has landed */
+  settled(): Promise<void> { return this.#one.add(() => undefined); }
+
+  async #send(): Promise<void> {
+    this.prepare?.();
+    this.#soon.cancel();
+    this.#first = undefined;
+    const card = fromUuidSync(this.uuid) as ChatMessage.Stored | null;
+    if (!card || isDeleting(this.uuid) || foundry.utils.isEmpty(this.pending)) return;
+    const changes = this.sending = this.pending;
+    this.pending = {};
+    try {
+      // The card stores rolls as strings: a roll rebuilt from data serialises differently, so they are compared here
+      if (Array.isArray(changes.rolls) && rollsMatch(card.rolls, changes.rolls)) delete changes.rolls;
+      if (foundry.utils.isEmpty(card.updateSource(foundry.utils.deepClone(changes), { dryRun: true, fallback: false }))) return;
+      // What waits for this card's write (a use's cues, its world facts) goes in its options (lib/carried.ts)
+      const carried = takeCarried(this.uuid);
+      try {
+        const written = await card.update(changes, carried?.options ?? {});
+        if (carried && !written) carriedNotMade(this.uuid, carried.taken);
+      } catch (err) {
+        if (carried) carriedNotMade(this.uuid, carried.taken);
+        // The card was deleted while the write was on its way (deleted by hand, a chat clear): nothing to report
+        if (!fromUuidSync(this.uuid)) return;
+        TroubleShooter.recordError(err, `card write | the card ${this.uuid} rejected an update; its changes were dropped`);
+        error(`card write | ${this.uuid} rejected`, changes, err);
+      }
+    } finally {
+      this.sending = {};
+      this.version++;
+      if (foundry.utils.isEmpty(this.pending) && this.#one.remaining === 0 && writers.get(this.uuid) === this) writers.delete(this.uuid);
     }
   }
-  withoutEmptyObjects(updates);
-  if (foundry.utils.isEmpty(updates)) {
-    if (debugEnabled > 1) warn(`_updateAction | nothing left to write for ${document.uuid}`);
-    // What is left is empty objects: an emptied queue would still count as changes to write
-    if (updatesCache[baseDocument.uuid] && foundry.utils.isEmpty(withoutEmptyObjects(foundry.utils.deepClone(updatesCache[baseDocument.uuid])))) delete updatesCache[baseDocument.uuid];
-    return document;
-  }
-  // What waits for this card's write (a use's cues, its world facts) goes in its options (lib/carried.ts)
-  const carried = takeCarried(baseDocument.uuid);
-  try {
-    const written = await baseDocument.update(updates, carried?.options ?? {});
-    if (carried && !written) carriedNotMade(baseDocument.uuid, carried.taken);
-  } catch (err) {
-    if (carried) carriedNotMade(baseDocument.uuid, carried.taken);
-    // A rejected write would be sent again with every later one: its changes are dropped
-    delete updatesCache[baseDocument.uuid];
-    // The card was deleted while the write was on its way (deleted by hand, a chat clear): nothing to report
-    if (!fromUuidSync(baseDocument.uuid)) return document;
-    TroubleShooter.recordError(err, `_updateAction | the card ${baseDocument.uuid} rejected an update; its queued changes were dropped`);
-    error(`_updateAction | ${baseDocument.uuid} rejected`, updates, err);
-    return document;
-  }
-  const pending = pendingUpdates(updates, updatesCache[baseDocument.uuid] ?? {});
-  if (foundry.utils.isEmpty(pending)) delete updatesCache[baseDocument.uuid];
-  else updatesCache[baseDocument.uuid] = pending;
-  if (debugEnabled > 1 && updates.content && updatesCache[baseDocument.uuid]?.content)
-    warn("_updateAction | queued content differences ", diffStringsFull(updates.content, updatesCache[baseDocument.uuid].content, { ignoreWhitespace: true, ignoreNewlines: true }));
-  if (debugEnabled) warn("_updateAction | post update updatesCache", Date.now(), updates);
+}
+const writers = new Map<string, CardWriter>();
+
+/**
+ * Changes for a card's next write, made a moment after changes stop coming; nothing waits for it
+ * @param uuid the card's uuid (none: nothing)
+ * @param changes the card's changes (dotted or nested)
+ * @param prepare run as the write takes its changes
+ */
+export function changeCard(uuid: string | null | undefined, changes: Record<string, any>, prepare?: () => void): void {
+  if (!uuid) return;
+  let writer = writers.get(uuid);
+  if (!writer) writers.set(uuid, writer = new CardWriter(uuid));
+  if (prepare) writer.prepare = prepare;
+  writer.change(changes);
+}
+
+/** A card's changes so far written now (a person or another client is about to look at it); resolves when they are on it */
+export async function writeCardNow(uuid: string | null | undefined): Promise<void> {
+  if (uuid) await writers.get(uuid)?.now();
+}
+
+/** Changes made to a card and written at once */
+export async function throttledUpdate(document: ChatMessage.Implementation, updates: ChatMessage.UpdateData) {
+  if (!document?.uuid) return document;
+  changeCard(document.uuid, updates as Record<string, any>);
+  await writeCardNow(document.uuid);
+}
+
+/** A card's changes not yet written are dropped (its use was aborted, the card deleted) */
+export function dropCardChanges(uuid: string | null | undefined): void {
+  if (uuid) writers.get(uuid)?.drop();
+}
+
+/** Each card's changes not yet written, by uuid (MidiQOL.updatesCache) */
+export function pendingCardChanges(): Record<string, object> {
+  return Object.fromEntries([...writers].map(([uuid, writer]) => [uuid, writer.pending]));
 }
 
 const CARD_DESCRIPTION_RE = /<section class="card-header[\s\S]*?<\/section>\s*<\/section>/;
@@ -7661,103 +7735,6 @@ export function compactCardContent(content: string): string {
   return compactHTML(content.slice(0, at)) + description + compactHTML(content.slice(at + description.length));
 }
 
-/**
- * The cached updates still to write once `sent` has landed: those queued while it was in flight. Compared by value,
- * arrays included: `diffObject` always finds a rebuilt array different, so later writes would resend old values.
- */
-function pendingUpdates(sent: object, cache: object): object {
-  const sentFlat = foundry.utils.flattenObject(sent);
-  const pending = Object.entries(foundry.utils.flattenObject(cache))
-    .filter(([key, value]) => !(key in sentFlat) || JSON.stringify(sentFlat[key]) !== JSON.stringify(value));
-  return withoutEmptyObjects(foundry.utils.expandObject(Object.fromEntries(pending)));
-}
-
-/** Empty objects removed, in place: an update merges `{}` as nothing, but it would still make a write */
-function withoutEmptyObjects<T extends object>(updates: T): T {
-  for (const [key, value] of Object.entries(updates)) {
-    if (foundry.utils.getType(value) !== "Object") continue;
-    withoutEmptyObjects(value);
-    if (foundry.utils.isEmpty(value)) delete (updates as Record<string, unknown>)[key];
-  }
-  return updates;
-}
-
-/**
- * What `updates` changes: values the card already has are dropped, unless they override a queued value (the card would
- * otherwise get the queued one).
- */
-function changedUpdates(uuid: string, updates: object): object {
-  const card = fromUuidSync(uuid) as ChatMessage.Implementation | null;
-  if (!card) return updates;
-  const queued = updatesCache[uuid] ?? {};
-  const changed = withoutStored(foundry.utils.diffObject(card._source, updates) as Record<string, unknown>, card._source, card);
-  return foundry.utils.mergeObject(changed, foundry.utils.diffObject(queued, updates, { inner: true }), { inplace: true });
-}
-
-/**
- * What the document already has, or means by leaving out, is not a change: an array stored as is (JSON: diffObject
- * compares arrays of objects by key count, and a stored entry keeps keys whose value is undefined, which JSON drops), and
- * false or null for a system field the document has no value for (declared with no initial value: absent reads as
- * false/none; an undeclared key, e.g. in workflowOptions, can mean something else absent).
- */
-function withoutStored(diff: Record<string, unknown>, source: Record<string, any> | undefined, card: ChatMessage.Implementation, path = ""): Record<string, unknown> {
-  for (const [key, value] of Object.entries(diff)) {
-    const stored = source?.[key];
-    const at = path ? `${path}.${key}` : key;
-    if (Array.isArray(value)) {
-      if (Array.isArray(stored) && JSON.stringify(value) === JSON.stringify(stored)) delete diff[key];
-    } else if (foundry.utils.getType(value) === "Object") {
-      withoutStored(value as Record<string, unknown>, stored, card, at);
-      if (foundry.utils.isEmpty(value)) delete diff[key];
-    } else if ((value === false || value === null) && stored === undefined && at.startsWith("system.")
-      && declaredField(card.system as foundry.abstract.DataModel.Any | undefined, at.slice(7))) delete diff[key];
-  }
-  return diff;
-}
-
-/** The schema field a model declares at `path`, through its schema and typed-object fields (keyed by any id) */
-function declaredField(model: foundry.abstract.DataModel.Any | undefined, path: string): foundry.data.fields.DataField.Any | undefined {
-  const { SchemaField, TypedObjectField } = foundry.data.fields;
-  let field: foundry.data.fields.DataField.Any | undefined = model?.schema;
-  for (const part of path.split(".")) {
-    if (field instanceof SchemaField) field = field.fields[part];
-    else if (field instanceof TypedObjectField) field = field.element;
-    else return undefined;
-  }
-  return field;
-}
-
-/** Queue changes for a card's next write: only what changes the card or its queued changes */
-export function queueUpdate(document: ChatMessage.Implementation, updates: ChatMessage.UpdateData): void {
-  if (!document?.uuid) return;
-  updates = foundry.utils.expandObject(updates) as typeof updates;
-  if (typeof updates.content === "string") updates.content = compactCardContent(updates.content);
-  // Rolls are compared when written (rollsMatch): the card stores them as strings, so a diff never matches
-  const { rolls, ...rest } = updates as ChatMessage.UpdateData & { rolls?: unknown };
-  updates = changedUpdates(document.uuid, rest) as typeof updates;
-  if (rolls !== undefined) (updates as { rolls?: unknown }).rolls = rolls;
-  updatesCache[document.uuid] = foundry.utils.mergeObject((updatesCache[document.uuid] ?? {}), updates, { inplace: false, overwrite: true });
-}
-
-/**
- * Write `updates` and the card's queued changes. A workflow queues its card's changes while a state runs and writes them
- * once (Workflow#performThrottledUpdate).
- */
-export async function throttledUpdate(document: ChatMessage.Implementation, updates: ChatMessage.UpdateData) {
-  if (!document) return;
-  const uuid = document.uuid;
-  // A temporary card: nothing to write
-  if (!uuid) return document;
-  queueUpdate(document, updates);
-  // One write per card at a time: a write waits for the one in flight, then sends what is still queued
-  const write = (cardWrites.get(uuid) ?? Promise.resolve())
-    .then(() => _updateAction(document, foundry.utils.duplicate(updatesCache[uuid] ?? {}) as ChatMessage.UpdateData));
-  const settled = write.catch(() => undefined);
-  cardWrites.set(uuid, settled);
-  settled.then(() => { if (cardWrites.get(uuid) === settled) cardWrites.delete(uuid); });
-  return await write;
-}
-const cardWrites = new Map<string, Promise<unknown>>();
 // Cards being deleted, and since when: a write sent now would reach the server after the delete and be rejected. Kept a
 // while only, in case the server refuses the delete
 const deletingCards = new Map<string, number>();
@@ -7765,65 +7742,48 @@ const isDeleting = (uuid: string) => Date.now() - (deletingCards.get(uuid) ?? -I
 
 /**
  * A card about to be deleted, by any client-side delete (ChatMessageMidi._preDeleteOperation): its write in flight lands
- * first, its queued writes are dropped and no new ones sent
+ * first, its pending changes are dropped and no new ones sent
  */
 export async function settleCardWrites(uuid: string): Promise<void> {
   deletingCards.set(uuid, Date.now());
-  delete updatesCache[uuid];
-  await cardWrites.get(uuid);
+  const writer = writers.get(uuid);
+  writer?.drop();
+  await writer?.settled();
 }
 
 /** The card is gone: stop holding writes for it */
 export function forgetDeletingCard(uuid: string): void {
   deletingCards.delete(uuid);
-  delete updatesCache[uuid];
+  writers.get(uuid)?.drop();
+  writers.delete(uuid);
+  cardViews.delete(uuid);
 }
 
-export function getUpdatesCache(uuid: string | undefined | null) {
-  if (!uuid) return {};
-  return updatesCache[uuid] ?? {};
-}
-
-export function addUpdatesCache(uuid: string | undefined | null, updates: any) {
-  if (!uuid) return;
-  const { rolls, ...rest } = foundry.utils.expandObject(updates) as Record<string, unknown>;
-  const changed = changedUpdates(uuid, rest) as Record<string, unknown>;
-  if (rolls !== undefined) changed.rolls = rolls;
-  updates = changed;
-  updatesCache[uuid] = foundry.utils.mergeObject(updatesCache[uuid] ?? {}, updates, { insertKeys: true, insertValues: true, inplace: false });
-}
-
-export function clearUpdatesCache(uuid: string | undefined | null) {
-  if (!uuid) return;
-  delete updatesCache[uuid];
-}
-
-
-// A card with its queued changes, kept until either changes: the queue's entry is replaced on every change (queueUpdate,
-// addUpdatesCache…) and the card's own update drops it
-const cardClones = new Map<string, { document: ChatMessage.Implementation, updates: object, clone: ChatMessage.Implementation }>();
-let cardClonesHooked = false;
+/** A card with its changes not yet written, kept until either moves */
+const cardViews = new Map<string, { document: ChatMessage.Implementation, version: number, view: ChatMessage.Implementation }>();
 
 /**
- * A card as it will be once its queued changes are written: the stored card when none are queued
+ * A card as it will be once its changes are written: the stored card when nothing waiting changes it (most changes
+ * re-state what it has: every display passes all the rolls), else a copy with them
  * @param uuid the chat message's uuid; none gives undefined
  */
 export function getCachedDocument(uuid: string | undefined | null) {
   if (!uuid) return undefined;
   const document = fromUuidSync(uuid, { strict: false }) as ChatMessage.Implementation;
-  const updates = document?.uuid && updatesCache[document.uuid as string];
-  if (foundry.utils.isEmpty(updates)) return document;
-  if (!cardClonesHooked) {
-    cardClonesHooked = true;
-    Hooks.on("updateChatMessage", (message: ChatMessage.Implementation) => { if (message.uuid) cardClones.delete(message.uuid); });
-    Hooks.on("deleteChatMessage", (message: ChatMessage.Implementation) => { if (message.uuid) cardClones.delete(message.uuid); });
+  const writer = document ? writers.get(uuid) : undefined;
+  if (!writer || (foundry.utils.isEmpty(writer.pending) && foundry.utils.isEmpty(writer.sending))) {
+    cardViews.delete(uuid);
+    return document;
   }
-  const kept = cardClones.get(uuid);
-  if (kept && kept.document === document && kept.updates === updates) return kept.clone;
+  const kept = cardViews.get(uuid);
+  if (kept && kept.document === document && kept.version === writer.version) return kept.view;
+  const changes = foundry.utils.mergeObject(foundry.utils.deepClone(writer.sending), writer.pending, { inplace: false });
+  if (Array.isArray(changes.rolls) && rollsMatch(document.rolls, changes.rolls)) delete changes.rolls;
+  const diff = foundry.utils.isEmpty(changes) ? {} : document.updateSource(changes, { dryRun: true, fallback: false });
   //@ts-expect-error no dnd5e-types - changes not in fvtt types
-  const clone = document.clone(updates, { changes: updates, keepId: true }) as ChatMessage.Implementation;
-  cardClones.set(uuid, { document, updates, clone });
-  return clone;
+  const view = foundry.utils.isEmpty(diff) ? document : document.clone(diff, { changes: diff, keepId: true }) as ChatMessage.Implementation;
+  cardViews.set(uuid, { document, version: writer.version, view });
+  return view;
 }
 
 export function isEffectExpired(effect: ActiveEffect.Implementation): boolean {

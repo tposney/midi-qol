@@ -22,8 +22,6 @@ export interface Step {
    * inserted into. A wrapper calls `ctx.next()` to run what it wraps; a replacement returns the step to go to.
    */
   run?: (ctx: StepContext) => unknown;
-  /** The card's queued writes are written when the step ends (a milestone: the card shows its result). */
-  flush?: boolean;
   /** A marker, not run: Suspend. */
   marker?: boolean;
   /**
@@ -138,10 +136,10 @@ export function allSteps(): Step[] {
 /** midi's steps, in the order the standard flow meets them. */
 const BUILT_IN: readonly (string | [string, Partial<Step>])[] = [
   ["Suspend", { marker: true }], "NoAction", "Start", "Transform", "PlaceEmanation", "AwaitTemplate", "TemplatePlaced", "AoETargetConfirmation",
-  "Choices", "ValidateRoll", "PreambleComplete", "WaitForAttackRoll", ["AttackRollComplete", { flush: true }], "WaitForDamageRoll",
+  "Choices", "ValidateRoll", "PreambleComplete", "WaitForAttackRoll", "AttackRollComplete", "WaitForDamageRoll",
   "ConfirmRoll", "RollConfirmed", "DamageRollStarted", "DamageRollComplete", "WaitForUtilityRoll", "UtilityRollComplete", "RollTable",
-  ["WaitForSaves", { flush: true }], "SavesComplete", ["AllRollsComplete", { flush: true }], "ApplyDynamicEffects",
-  ["Cleanup", { flush: true }], "Completed", "Abort", "Cancel", "RollFinished"
+  "WaitForSaves", "SavesComplete", "AllRollsComplete", "ApplyDynamicEffects",
+  "Cleanup", "Completed", "Abort", "Cancel", "RollFinished"
 ];
 
 /** Reaction steps (inline), by midi's trigger type: run where the reaction is asked (Workflow#askReactionsStep). */

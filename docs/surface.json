@@ -378,7 +378,6 @@
   "settings": [
     "acknowledgedOverlaps",
     "AutoRemoveTargets",
-    "ChatCardUpdates",
     "compatibilityLine",
     "ConfigSettings",
     "Debug",

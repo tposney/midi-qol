@@ -264,7 +264,6 @@ declare module "fvtt-types/configuration" {
     "midi-qol.hiddenGroundCueColor": foundry.data.fields.ColorField<{ nullable: boolean; initial: string }>;
     "midi-qol.hiddenGroundCueOpacity": number;
     "midi-qol.DragDropTarget": boolean;
-    "midi-qol.ChatCardUpdates": string;
     "midi-qol.TargetConfirmation": typeof targetConfirmation;
     "midi-qol.Debug": string;
     "midi-qol.ReplaceDefaultActivities": boolean;
@@ -1025,7 +1024,8 @@ declare global {
     /** The world setting MidiSoundSettings: midi's sound configuration */
     readonly midiSoundSettings: Record<string, any>;
     /** Changes to chat cards queued but not yet written, by message UUID */
-    readonly updatesCache: typeof utils.updatesCache;
+    /** Each card's changes not yet written, by uuid */
+    readonly updatesCache: Record<string, object>;
   }
   interface CONFIG {
     // Until dnd5e-types

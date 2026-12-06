@@ -1,6 +1,6 @@
 import { unTimedExecuteAsGM } from "../GMAction.js";
 import { configSettings } from "../settings.js";
-import { clearUpdatesCache } from "../utils.js";
+import { dropCardChanges } from "../utils.js";
 import { addCardNote } from "../lib/cardNotes.js";
 import { i18nFormat } from "../../midi-qol.js";
 import { setStepRun } from "../steps/steps.js";
@@ -19,7 +19,7 @@ export function registerAbortSteps(): void {
         const text = foundry.utils.escapeHTML(i18nFormat("midi-qol.UseFailedBy", { reason: workflow.failure.reason }));
         await addCardNote(workflow.chatCard, `<p>${text}</p>`, { anchor: "top", key: "midi-qol.failed", cssClass: "midi-qol-use-failed" });
       } else if (!workflow.undone) await Workflow.deleteAbortedCard(workflow.chatCard);
-      clearUpdatesCache(workflow.itemCardUuid);
+      dropCardChanges(workflow.itemCardUuid);
     }
 
     for (const tUuid of workflow.templateUuids) {

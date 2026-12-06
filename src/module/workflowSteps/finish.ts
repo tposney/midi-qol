@@ -68,9 +68,6 @@ export function registerFinishSteps(): void {
       }
     }
     if (workflow.postSummonHookId) Hooks.off("dnd5e.postSummon", workflow.postSummonHookId);
-    if (workflow.activity.target?.affects.type !== "" || workflow.targets.count !== 0) {
-    }
-
     return "midi-qol.Completed";
   });
 

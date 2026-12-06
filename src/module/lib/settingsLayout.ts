@@ -80,7 +80,7 @@ export const SETTINGS_SECTIONS: readonly SettingSectionLayout[] = [
   { tab: "services", id: "services", note: "midi-qol.Services.Blurb", rows: [{ part: "services" }] },
   { tab: "interactions", id: "objects", label: "midi-qol.Config.Box.objects", rows: ["objectInteractions"] },
   { tab: "interactions", id: "overlap", label: "midi-qol.Config.Section.overlap", rows: [{ setting: "stackPicker" }, { setting: "insideGhost" }] },
-  { tab: "chat", id: "cards", label: "midi-qol.Config.Section.cards", rows: ["showItemDetails", "displayProperties", "mergeCardCondensed", "mergeCardMulti", "collapsibleTargets", "coloredBorders", "showFastForward", "rollAlternate", "optionalRules.displayBonusRolls", "addSheetButtons", { setting: "ChatCardUpdates" }, "chatScanLimit"] },
+  { tab: "chat", id: "cards", label: "midi-qol.Config.Section.cards", rows: ["showItemDetails", "displayProperties", "mergeCardCondensed", "mergeCardMulti", "collapsibleTargets", "coloredBorders", "showFastForward", "rollAlternate", "optionalRules.displayBonusRolls", "addSheetButtons", "chatScanLimit"] },
   { tab: "chat", id: "names", label: "midi-qol.Config.Section.names", rows: ["useTokenNames", "hideNPCNames", "usePlayerPortrait"] },
   { tab: "chat", id: "blind", label: "midi-qol.Config.Section.blind", rows: ["rollChecksBlind", "rollSavesBlind", "rollSkillsBlind", "blindRollDisplay", { setting: "ForceHideRoll" }, { setting: "showGM" }] },
   { tab: "chat", id: "extras", label: "midi-qol.Config.Section.extras", rows: ["useCustomSounds", { open: "sounds", shownWhen: "useCustomSounds" }, { setting: "TokenVisualsOff" }, { setting: "PresentationWait" }] },

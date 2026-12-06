@@ -40,9 +40,9 @@ import { preferredActiveGM, rollAbility, useDamageList, SAVE_REQUEST, timedAwait
 import { askUser } from "./lib/requests.js";
 import { beginPlayerWait, endPlayerWaitsOwnedBy, gmRollChoices, rollDialogsFor, withdrawPlayerWaitsOwnedBy, type PlayerWait, type WaitChoiceSpec } from "./lib/playerWaits.js";
 import { installedModules } from "./setupModules.js";
-import { configSettings, autoRemoveTargets, useWeakReferences, onUseMacroOptions, chatCardUpdates } from "./settings.js";
+import { configSettings, autoRemoveTargets, useWeakReferences, onUseMacroOptions } from "./settings.js";
 import { challengeVisibleToPlayers, saveDisplayMode } from "./lib/saveVisibility.js";
-import { BONUS_REQUEST, healingAdjustedRollTotal, createDamageDetail, reconstructDamageLists, untargetDeadTokens, getAutoRollDamage, isAutoFastForward, getAutoRollAttack, HEALING_BUTTON_KEY, isActivityType, getOrCreateTokenForActorAsSet, doReactions, type ReactionResult, playerFor, evalActivationCondition, asyncHooksCallAll, asyncHooksCall, renderSaveRollHTML, getOrCreateTokenForActor, createConditionData, evalCondition, computeCoverBonus, computeTargetAC, TOTAL_COVER, THREE_QUARTERS_COVER, HALF_COVER, hasCoverTotal, isInCombat, displayDSNForRoll, addRollTo, sumRolls, throttledUpdate, getCachedDocument, getUpdatesCache, clearUpdatesCache, getDamageType, getTokenName, tokenPortrait, setRollOperatorEvaluated, evalAllConditions, evalAllConditionsAsync, getAppliedEffects, CEAddEffectWith, getCEEffectByName, CEHasEffectApplied, CERemoveEffect, CEToggleEffect, getActivityDefaultDamageType, activityHasAreaTarget, DSNMarkDiceDisplayed, expectedTemplateCount, placedTemplateCount, getSaveMultiplierForActivity, getActivityAutoTargetAction, activityHasEmanationNoTemplate, completeActivityUse, getActor, getConcentrationEffect, convertDuration, getRemoveAllButtons, requestPCSave, pcSaveOptions, addUpdatesCache, MidiOptions, getTargetDescriptor, queueUpdate, addAttribution, renderAttributionTooltip, getAdvantageModeTitle, resolveItemMacro, resolveActivityMacro, midiFlag, updateUserTargets, getConsumptionData, toMessageMode, tokenSourceElevation, applyStatusCondition, type TriggerFacts } from "./utils.js";
+import { BONUS_REQUEST, healingAdjustedRollTotal, createDamageDetail, reconstructDamageLists, untargetDeadTokens, getAutoRollDamage, isAutoFastForward, getAutoRollAttack, HEALING_BUTTON_KEY, isActivityType, getOrCreateTokenForActorAsSet, doReactions, type ReactionResult, playerFor, evalActivationCondition, asyncHooksCallAll, asyncHooksCall, renderSaveRollHTML, getOrCreateTokenForActor, createConditionData, evalCondition, computeCoverBonus, computeTargetAC, TOTAL_COVER, THREE_QUARTERS_COVER, HALF_COVER, hasCoverTotal, isInCombat, displayDSNForRoll, addRollTo, sumRolls, getCachedDocument, changeCard, writeCardNow, dropCardChanges, getDamageType, getTokenName, tokenPortrait, setRollOperatorEvaluated, evalAllConditions, evalAllConditionsAsync, getAppliedEffects, CEAddEffectWith, getCEEffectByName, CEHasEffectApplied, CERemoveEffect, CEToggleEffect, getActivityDefaultDamageType, activityHasAreaTarget, DSNMarkDiceDisplayed, expectedTemplateCount, placedTemplateCount, getSaveMultiplierForActivity, getActivityAutoTargetAction, activityHasEmanationNoTemplate, completeActivityUse, getActor, getConcentrationEffect, convertDuration, getRemoveAllButtons, requestPCSave, pcSaveOptions, MidiOptions, getTargetDescriptor, addAttribution, renderAttributionTooltip, getAdvantageModeTitle, resolveItemMacro, resolveActivityMacro, midiFlag, updateUserTargets, getConsumptionData, toMessageMode, tokenSourceElevation, applyStatusCondition, type TriggerFacts } from "./utils.js";
 import { onUseTable, type OnUseTable } from "./lib/onUseTable.js";
 import { bonusCheck, defaultRollOptions, buildPreComputedAdvantageMap, checkActivityAbilities } from "./patching.js";
 import { collectRollModifiers } from "./services/rollModifiers/service.js";
@@ -146,8 +146,6 @@ export type StateMethod = () => Promise<WorkflowState>;
 export type WorkflowEvent = "attackRolled" | "damageRolled" | "noDamage" | "utilityRolled";
 export type WorkflowOutcome = "ok" | "allMissed" | "invalid" | "split" | "manualSaves" | "cancelled" | "aborted" | "failed";
 
-// The states whose end is a chat card milestone (Workflow#performState). Cleanup's end is the use's completion
-// (postCleanup, which completeActivityUse waits for): callers then read a written card.
 
 const RECORD_VALUES = ["otherDamage", "ammunitionDamage", "preSelected"] as const;
 
@@ -841,7 +839,7 @@ export class Workflow {
       // A card button's roll is the use's: its dice fixed with the use's
       return await withFixedDice(this.workflowOptions?.fixedDice, fn);
     } finally {
-      this.executingStates -= 1;
+      await this.#endRun();
     }
   }
 
@@ -1023,20 +1021,18 @@ export class Workflow {
   }
   static #unrestorable = new Map<string, number>();
 
-  // While a state runs its card changes are queued and written at milestones (MILESTONE_STATES, a reaction prompt, a
-  // wait) or, with Chat card updates "At every step", after each step that changed the card. `workflow.chatCard`
-  // includes queued changes.
-  #queueingWrites = 0;
-  #displayQueued = false;
-
+  /** A change to a card: written a moment after changes stop coming (utils changeCard); `workflow.chatCard` includes it at once */
   async performThrottledUpdate(chatCard: ChatMessage.Implementation, updates: ChatMessage.UpdateData) {
-    if (this.readOnly) return;
-    if (this.#queueingWrites && chatCard?.uuid === this.itemCardUuid) {
-      this.#displayQueued = true;
-      return queueUpdate(chatCard, updates);
-    }
-    return await throttledUpdate(chatCard, updates);
+    if (this.readOnly || !chatCard?.uuid) return;
+    changeCard(chatCard.uuid, updates as Record<string, any>, chatCard.uuid === this.itemCardUuid ? this.#prepareCardWrite : undefined);
   }
+
+  /** As the card's write takes its changes: what the workflow changed in place, which no setter sees */
+  #prepareCardWrite = () => {
+    this.#syncWorkflowOptions();
+    this.#persisted.syncTokenSets();
+    this.#syncUseChanges();
+  };
 
   /** What the use changed in its item and activity (a macro's modified copy), on the card for a rebuilt workflow */
   #syncUseChanges() {
@@ -1046,19 +1042,11 @@ export class Workflow {
     if (json !== this.#persisted.scalar<string | undefined>("useChanges", undefined)) this.#persisted.setScalar("useChanges", json);
   }
 
-  /**
-   * Write the card's queued changes: `displayOnly` when a state ends (only if it changed what the card shows)
-   * @param displayOnly write only if a queued change altered what the card shows
-   */
-  async flushCardWrites(displayOnly = false): Promise<void> {
-    if (this.readOnly) return;
-    if (displayOnly && !this.#displayQueued) return;
-    this.#displayQueued = false;
-    this.#syncWorkflowOptions();
-    this.#persisted.syncTokenSets();
-    this.#syncUseChanges();
-    const card = this.itemCardUuid ? fromUuidSync(this.itemCardUuid) as ChatMessage.Implementation | null : null;
-    if (card && !foundry.utils.isEmpty(getUpdatesCache(card.uuid))) await throttledUpdate(card, {});
+  /** The card's changes so far written now: a person or another client is about to look at it */
+  async flushCardWrites(): Promise<void> {
+    if (this.readOnly || !this.ownsCard) return;
+    this.#prepareCardWrite();
+    await writeCardNow(this.itemCardUuid);
   }
 
 
@@ -1127,7 +1115,7 @@ export class Workflow {
 
   /** Queued for the card's next write; a read-only copy queues nothing (the queue is the card's, not the workflow's) */
   #cacheCardUpdates(updates: Record<string, unknown>) {
-    if (!this.readOnly) addUpdatesCache(this.id, updates);
+    if (!this.readOnly) changeCard(this.id, updates, this.#prepareCardWrite);
   }
 
   #persisted = new CardStateStore(updates => this.#persistFields(updates), () => this.#persistRolls());
@@ -2640,7 +2628,7 @@ export class Workflow {
     if (workflow.ownsCard) {
       if (workflow.currentStep === "midi-qol.ConfirmRoll") {
         await Workflow.deleteAbortedCard(workflow.chatCard);
-        clearUpdatesCache(workflow.itemCardUuid);
+        dropCardChanges(workflow.itemCardUuid);
       } else {
         await Workflow.removeItemCardButtons(workflow.itemCardUuid, { removeAllButtons: true });
         await workflow.flushCardWrites();
@@ -2985,19 +2973,16 @@ export class Workflow {
           if (!workflow.readOnly) workflow.#persisted.setScalar("stepMove", value ? { ...value, queue: [...value.queue] } : undefined);
         },
         run: async step => {
-          this.#queueingWrites += 1;
           const at = Date.now();
           let after: string | undefined;
           try {
             return after = Workflow.stepIdOf(await this.#runStep(step));
           } finally {
-            this.#queueingWrites -= 1;
             if (step) this.#recordStep(step, after, at);
           }
         },
         stepEnded: async (step, after) => {
-          if (after === SUSPEND || getStep(step ?? "")?.flush) await this.flushCardWrites();
-          else if (chatCardUpdates === "everyStep") await this.flushCardWrites(true);
+          if (after === SUSPEND) await this.flushCardWrites();
           if (after === SUSPEND && debugEnabled > 0) warn(`${this.workflowName} ${nameOf(step)} -> suspended Workflow ${this.id}`);
         },
         pendingNext: step => {
@@ -3038,13 +3023,25 @@ export class Workflow {
         endPlayerWaitsOwnedBy(this);
       }
     } finally {
-      // The run ended (finished, aborted, or an error): nothing stays queued
-      try {
-        if (this.executingStates === 1) await this.flushCardWrites();
-      } finally {
-        this.executingStates -= 1;
-      }
+      await this.#endRun();
     }
+  }
+
+  /** A run ended (finished, aborted, or an error): the outermost one writes the card, then whoever waits for it is told */
+  async #endRun(): Promise<void> {
+    try {
+      if (this.executingStates === 1) await this.flushCardWrites();
+    } finally {
+      this.executingStates -= 1;
+      if (!this.executingStates) for (const ended of this.#runEndWaiters.splice(0)) ended();
+    }
+  }
+
+  #runEndWaiters: (() => void)[] = [];
+  /** The current run has ended and its last card write landed (at once when none is running): its card is written */
+  whenRunEnds(): Promise<void> {
+    if (!this.executingStates) return Promise.resolve();
+    return new Promise(resolve => this.#runEndWaiters.push(resolve));
   }
 
   /** A move with inserted steps under way (steps/engine.ts), kept across runs */

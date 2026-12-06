@@ -42,7 +42,6 @@ export let autoRemoveTargets: string;
 export let coloredBorders: string;
 export let criticalDamage: string;
 export let criticalDamageGM: string;
-export let chatCardUpdates: string;
 export let dragDropTargeting: boolean;
 /** Retired: roll automation is always supported (how much is automated is the Table settings'). Kept, and true, for modules that still read it */
 export const enableWorkflow = true;
@@ -318,7 +317,6 @@ export async function resetConfigSettingsToDefaults(): Promise<void> {
   await game.settings.set("midi-qol", "AutoRemoveTargets", "dead");
   await game.settings.set("midi-qol", "TargetConfirmation", defaultTargetConfirmationSettings);
   await game.settings.set("midi-qol", "playerControlsInvisibleTokens", false);
-  await game.settings.set("midi-qol", "ChatCardUpdates", "milestones");
   await game.settings.set("midi-qol", "Debug", "None");
   await game.settings.set("midi-qol", "UseWeakReferences", false);
 
@@ -378,7 +376,6 @@ export function collectSettingData() {
     coloredBorders,
     criticalDamage,
     criticalDamageGM,
-    chatCardUpdates,
     dragDropTargeting,
     forceHideRoll,
     nsaFlag,
@@ -575,7 +572,6 @@ export async function importSettingsFromJSON(json) {
   if (json.criticalDamage !== undefined || json.criticalDamageGM !== undefined) {
     await game.settings.set("midi-qol", "ConfigSettings", importedConfigSettings);
   }
-  if (json.chatCardUpdates !== undefined) await game.settings.set("midi-qol", "ChatCardUpdates", json.chatCardUpdates);
   await game.settings.set("midi-qol", "DragDropTarget", json.dragDropTargeting);
   if (json.forceHideRoll !== undefined) {
     if (game.settings.get("midi-qol", "ForceHideRoll") !== json.forceHideRoll) requiresReload = true;
@@ -928,7 +924,6 @@ export let fetchParams = () => {
   let debugText: string = game.settings.get("midi-qol", "Debug");
   forceHideRoll = game.settings.get("midi-qol", "ForceHideRoll");
   dragDropTargeting = game.settings.get("midi-qol", "DragDropTarget");
-  chatCardUpdates = game.settings.get("midi-qol", "ChatCardUpdates");
   const oldWeakReferences = useWeakReferences;
   useWeakReferences = game.settings.get("midi-qol", "UseWeakReferences") ?? false;
   if (useWeakReferences !== oldWeakReferences) Workflow.clearWorkflows();
@@ -1854,16 +1849,6 @@ export const registerSettings = function () {
     requiresReload: true
   });
 
-  game.settings.register("midi-qol", "ChatCardUpdates", {
-    name: "midi-qol.ChatCardUpdates.Name",
-    hint: "midi-qol.ChatCardUpdates.Hint",
-    scope: "world",
-    default: "milestones",
-    type: String,
-    choices: { milestones: "midi-qol.ChatCardUpdates.milestones", everyStep: "midi-qol.ChatCardUpdates.everyStep" },
-    onChange: fetchParams,
-    config: false
-  });
 
 
   game.settings.register("midi-qol", "Debug", {
