@@ -16,7 +16,7 @@ import { colorChatMessageHandler, nsaMessageHandler, hideStuffHandler, hideRollU
 import { preferredActiveGM, processUndoDamageCard, timedAwaitExecuteAsGM, whisperRollToPlayer } from "./GMAction.js";
 import { registerOrphanAnimations } from "./lib/orphanAnimations.js";
 import { addViewAsPlayerOption } from "./ChatClasses/DamageCardMessage.js";
-import { damageActiveHas, untargetDeadTokens, untargetAllTokens, midiCustomEffect, removeReactionUsed, removeBonusActionUsed, expireRollEffect, removeActionUsed, setupOptionalBonusResets, dropCardChanges, expireEffects, processConcentrationRequestMessage, doConcentrationCheck, completeActivityUse, isAutoFastForward, areMidiKeysPressed, throttledScrollBottom, getVitalityItem, resolveItemMacro, resolveActivityMacro, doSyncRoll, getAppliedEffects, getTokenPerimeterPolygon, closestPointOnPerimeter, measurePointDistance, onUserManualTarget, toggleStatus, videoThumbnail } from "./utils.js";
+import { damageActiveHas, untargetDeadTokens, untargetAllTokens, midiCustomEffect, removeReactionUsed, removeBonusActionUsed, expireRollEffect, removeActionUsed, setupOptionalBonusResets, dropCardChanges, expireEffects, processConcentrationRequestMessage, doConcentrationCheck, completeActivityUse, isAutoFastForward, areMidiKeysPressed, throttledScrollBottom, getVitalityItem, resolveItemMacro, resolveActivityMacro, doSyncRoll, getAppliedEffects, getTokenPerimeterPolygon, closestPointOnPerimeter, measurePointDistance, onUserManualTarget, toggleStatus, videoThumbnail, storedMacroMayRun, isFunctionMacroPath } from "./utils.js";
 import { runConcentrationCheck } from "./lib/creaturePoints.js";
 import { releaseForcedNormalKeys } from "./lib/rollKeys.js";
 import { computeAdvantageFlagsSync } from "./lib/RollModifierTracker.js";
@@ -372,9 +372,15 @@ async function executeMacroSpec(macroSpec: string, actor: Actor.Implementation, 
     }
   }
 
+  let functionCall = false;
   try {
     if (macroSpec.startsWith("function.")) {
       const funcName = macroSpec.replace("function.", "").trim();
+      if (!isFunctionMacroPath(funcName)) {
+        warn(`applyReplacementEffect | ${macroSpec}: not a function name`);
+        return;
+      }
+      functionCall = true;
       macro = DAE.createSyntheticMacro(
         `return await ${funcName}({ speaker, actor, token, character, item, args, scope })`,
         "replacement effect function call"
@@ -421,6 +427,7 @@ async function executeMacroSpec(macroSpec: string, actor: Actor.Implementation, 
     }
 
     if (!macro?.command) return;
+    if (!functionCall && !await storedMacroMayRun(macro, macroActivity?.item ?? (macroItem instanceof Item ? macroItem : effect))) return;
 
     const token = tokenOf(tokenFor(actor));
     const args = [{ actor, token, effect, item: macroItem, activity: macroActivity, reason: "replacementEffect" }];

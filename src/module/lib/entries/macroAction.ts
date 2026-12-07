@@ -1,6 +1,6 @@
 import { tokenFor, tokenOf } from "../tokenResolver.js";
 import type { Activity } from "../../../globals.js";
-import { resolveActivityMacro, resolveItemMacro } from "../../utils.js";
+import { resolveActivityMacro, resolveItemMacro, storedMacroMayRun } from "../../utils.js";
 import { entryItem } from "./config.js";
 import { entryGiver } from "./givenEntries.js";
 import { itemOfEffect } from "./rules.js";
@@ -88,6 +88,7 @@ async function macroAction(run: ActionRun): Promise<ActionResult> {
     console.warn(`midi-qol | entry ${run.found.entry.id}: macro "${name}" not found`);
     return { success: false };
   }
+  if (!await storedMacroMayRun(macro, own?.item ?? item)) return { success: false };
   const actor = run.context.actor;
   return macroResult(run, [await macro.execute({ actor, token: tokenOf(tokenFor(actor)), item, activity: own, entry: run.found.entry, ...data } as never)]);
 }

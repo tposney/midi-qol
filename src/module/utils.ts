@@ -60,6 +60,7 @@ import { contestedRoll } from "./lib/contestedRoll.js";
 import { addCardNote } from "./lib/cardNotes.js";
 import { intercept } from "./api/contracts.js";
 import type { UsePoint } from "./steps/usePoints.js";
+import { evaluateCondition } from "./services/conditions/service.js";
 
 /** completeActivityUse waits in progress: each has its own handler ids */
 let useWaits = 0;
@@ -1559,6 +1560,29 @@ export interface CountAction {
   mode: "remove" | "permanent";
   consecutive: boolean;  // If true, counter resets on opposite result
   effectSpec?: string;  // If specified, this effect/status is added to the actor when count is reached
+}
+
+/**
+ * Whether a macro may run on this client. A Macro document runs under Foundry's own approval; one built from text
+ * stored on an item, activity or effect under DAE's script approval (refused: the user is told and a GM asked).
+ * @param document what the text is stored on, for DAE's compendium check
+ */
+export async function storedMacroMayRun(macro: Macro.Implementation, document?: unknown): Promise<boolean> {
+  if (macro.id || !macro.command) return true;
+  const approval = globalThis.DAE?.scriptApproval;
+  if (!approval) return true;
+  const doc = document instanceof foundry.abstract.Document ? document : undefined;
+  if ((await approval.check(macro.command, { document: doc })).allowed) return true;
+  const name = doc && "name" in doc && typeof doc.name === "string" ? doc.name : macro.name;
+  approval.request({ text: macro.command, name, kind: "macro", source: doc?.uuid ?? undefined });
+  approval.notifyRefused(name);
+  return false;
+}
+
+/** A `function.` macro name: a plain function path (DAE's rule); anything else would be code spliced into the macro */
+export function isFunctionMacroPath(path: string): boolean {
+  const check = globalThis.DAE?.scriptApproval?.isFunctionPath;
+  return check ? check(path) : /^[A-Za-z_$][\w$]*(\.[A-Za-z_$][\w$]*)*$/.test(path.trim());
 }
 
 /** Result of resolving an ItemMacro specification */
@@ -5236,44 +5260,36 @@ function buildEvalSandbox(sandbox: AnyMutableObject, asyncEval: boolean): AnyMut
   return Object.assign(Object.create(sandbox), extras);
 }
 
+/** Condition data whose functions are all midi's helpers, and read-only methods of midi's values a condition may call */
+const CONDITION_NAMESPACES = ["dice", "MidiQOL"];
+const CONDITION_METHODS = ["triggerFacts"];
+
 function mySafeEvalImpl(expression: string, sandbox: AnyMutableObject, onErrorReturn: any, asyncEval: boolean): any {
   const label = asyncEval ? "asyncMySafeEval" : "mySafeEval";
   const coerceNumeric = (result: any) => Number.isNumeric(result) ? Number(result) : result;
-  const handleError = (err: any) => {
+  const handleError = (err: any, refused = false) => {
     // @ts-expect-error sandbox confuses
-    const message = `midi-qol | ${label} | activation condition (${expression}) error, actorUuid: ${sandbox.actorUuid} itemUuid: ${sandbox.item?.uuid} targetUuid: ${sandbox.targetUuid}`;
-    console.warn(message, err);
+    const message = `midi-qol | ${label} | activation condition (${expression}) ${refused ? "refused (not approved)" : "error"}, actorUuid: ${sandbox.actorUuid} itemUuid: ${sandbox.item?.uuid} targetUuid: ${sandbox.targetUuid}`;
+    if (!refused) console.warn(message, err);
     TroubleShooter.recordError(err, message);
-    return coerceNumeric(onErrorReturn);
   };
-  try {
-    if (asyncEval) {
-      expression = expression.replace(/confirm\((.*)\)/g, "await confirm($1)");
-    } else if (expression.includes("Roll(")) {
-      error("safeEval | Roll expressions are not supported", expression)
-      expression = expression.replaceAll(/evaluate\s*\({\s*async:\s* false\s*}\)/g, "evaluateSync({strict: false})")
-      error("Expression replaced with ", expression);
-    }
-    const src = 'with (sandbox) { return ' + expression + '}';
-    // @ts-expect-error
-    const evl: (sandboxArg: any) => any = asyncEval ? foundry.utils.AsyncFunction("sandbox", src) : new Function("sandbox", src);
-    sandbox = buildEvalSandbox(sandbox, asyncEval);
-    const sandboxProxy = new Proxy(sandbox, {
-      has: () => true, // Include everything
-      get: (t, k) => k === Symbol.unscopables ? undefined : (t[k as string] ?? Math[k]),
-      set: () => { error(`midi-qol | ${label} | You may not set properties of the sandbox environment`); return false } // No-op
-    });
-    if (MidiQOL.logEvaluationData) console.log(`MidiQOL ${label}`, { expression, sandboxProxy });
-    const result = evl.call(null, sandboxProxy);
-    if (asyncEval) return Promise.resolve(result).then((r: any) => {
-      if (MidiQOL.logEvaluationData) console.log(`MidiQOL ${label}`, { result: r });
-      return coerceNumeric(r);
-    }, handleError);
-    if (MidiQOL.logEvaluationData) console.log(`MidiQOL ${label}`, { result });
-    return coerceNumeric(result);
-  } catch (err) {
-    return handleError(err);
+  if (asyncEval) {
+    expression = expression.replace(/confirm\((.*)\)/g, "await confirm($1)");
+  } else if (expression.includes("Roll(")) {
+    error("safeEval | Roll expressions are not supported", expression)
+    expression = expression.replaceAll(/evaluate\s*\({\s*async:\s* false\s*}\)/g, "evaluateSync({strict: false})")
+    error("Expression replaced with ", expression);
   }
+  const evalSandbox = buildEvalSandbox(sandbox, asyncEval);
+  if (MidiQOL.logEvaluationData) console.log(`MidiQOL ${label}`, { expression, sandbox: evalSandbox });
+  // The conditions service (services/conditions): DAE's evaluator by default
+  const result = evaluateCondition({ expression, sandbox: evalSandbox, isAsync: asyncEval, onErrorReturn, onError: handleError,
+    namespaces: CONDITION_NAMESPACES, methods: CONDITION_METHODS });
+  const done = (r: any) => {
+    if (MidiQOL.logEvaluationData) console.log(`MidiQOL ${label}`, { result: r });
+    return coerceNumeric(r);
+  };
+  return asyncEval ? Promise.resolve(result).then(done) : done(result);
 }
 
 async function asyncMySafeEval(expression: string, sandbox: AnyMutableObject, onErrorReturn?: any): Promise<any> {

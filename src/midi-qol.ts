@@ -698,6 +698,7 @@ Hooks.once('init', async function () {
   defineDiceRerollService();
   definePromptControlsService();
   definePerceptionService();
+  defineConditionsService();
   defineRollModifiersService();
   defineOutcomeServices();
   registerAttackRollRules();
@@ -1461,6 +1462,7 @@ import { MIDI_API_VERSION, isRunning, markRunning } from "./module/api/contract.
 import { refreshServices, servicesApi, setServiceChoices, setServiceProblemReporter, setServiceSettingsStore } from "./module/api/services.js";
 import { coverFor, defineCoverService } from "./module/services/cover/service.js";
 import { definePerceptionService, isImprecise } from "./module/services/perception/service.js";
+import { defineConditionsService } from "./module/services/conditions/service.js";
 import { defineRollModifiersService } from "./module/services/rollModifiers/service.js";
 import { registerAttackRollRules } from "./module/services/rollModifiers/attackRules.js";
 import { defineDamageModifiersService, damageModifiersService } from "./module/services/damageModifiers/service.js";

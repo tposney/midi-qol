@@ -26,7 +26,7 @@ import { missingSteps, reportAssembly, useStepChanges } from "./steps/api.js";
 import { flowVariant, getFlow } from "./steps/flows.js";
 import { ABORT, runSteps, SUSPEND, type EngineHost, type StepMove } from "./steps/engine.js";
 import { getDistance } from "./services/distance/service.js";
-import { midiFlagOn, speakerFor, userTargetsKeepingUndrawn } from "./utils.js";
+import { midiFlagOn, speakerFor, userTargetsKeepingUndrawn, storedMacroMayRun, isFunctionMacroPath } from "./utils.js";
 import { addCardNote } from "./lib/cardNotes.js";
 import { warn, debug, log, i18n, i18nFormat, busyWait, error, debugEnabled, MQItemMacroLabel, GameSystemConfig, MODULE_ID, MQActivityMacroLabel, MQDamageRollTypes } from "../midi-qol.js";
 import { TeleportOption } from "./activities/teleport.js";
@@ -94,6 +94,8 @@ interface ResolvedMacro {
   item?: Item.Implementation | Item.InitializedData;
   macroActivity?: Activity;
   sourceItemUuid?: string | null;
+  /** A `function.` macro: calls a module's function, no stored script */
+  functionCall?: boolean;
 }
 
 /**
@@ -4518,9 +4520,14 @@ export class Workflow {
    */
   private resolveFunctionMacro(name: string, context: CallMacroContext): ResolvedMacro {
     const func = name.replace("function.", "").trim();
+    if (!isFunctionMacroPath(func)) {
+      ui.notifications?.warn(`midi-qol | ${name}: not a function name`);
+      return { item: context.macroItem, macroActivity: context.macroActivity, functionCall: true };
+    }
     return {
       item: context.macroItem,
       macroActivity: context.macroActivity,
+      functionCall: true,
       macro: DAE.createSyntheticMacro(
         `return await ${func}({ speaker, actor, token, tokenDocument, character, item, rolledItem, macroItem, args, scope, options, workflow })`,
         "function call"
@@ -4617,6 +4624,20 @@ export class Workflow {
   ): Promise<any> | void | undefined {
     const macro = this.createMacroFromResolved(resolved);
     if (!macro?.command) return undefined;
+    if (!resolved.functionCall) {
+      const source = resolved.macroActivity?.item ?? (resolved.item instanceof Item ? resolved.item : undefined);
+      return storedMacroMayRun(macro, source).then(mayRun => mayRun ? this.runResolvedMacro(macro, resolved, workflowContext, options, rolledItem) : undefined);
+    }
+    return this.runResolvedMacro(macro, resolved, workflowContext, options, rolledItem);
+  }
+
+  private runResolvedMacro(
+    macro: Macro.Implementation,
+    resolved: ResolvedMacro,
+    workflowContext: MidiMacroData,
+    options: AnyObject,
+    rolledItem: Item.Implementation | undefined
+  ): Promise<any> | void | undefined {
 
     const actorToUse = (options.actor as Actor.Implementation | undefined) ?? this.actor;
     const token = tokenOf(tokenFor(actorToUse));

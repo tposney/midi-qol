@@ -932,6 +932,13 @@ declare global {
     doEffects: (...args: any[]) => Promise<any>;
     doActivityEffects: (...args: any[]) => Promise<any>;
     DIMEditor: any;
+    /** DAE 14.6.12+: approval of script text stored on documents */
+    scriptApproval?: {
+      check: (text: string, options?: { document?: unknown }) => Promise<{ allowed: boolean, reason: string }>;
+      request: (request: { text: string, name: string, kind: "macro" | "expression", source?: string }) => void;
+      notifyRefused: (name: string) => void;
+      isFunctionPath: (path: string) => boolean;
+    };
     localizationMap: Record<string, { name?: string; description?: string }>;
     [key: string]: any;
   };
