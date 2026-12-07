@@ -103,8 +103,9 @@ const rows = (): Row[] => [
   ["TakenSinceTurn", "event", "(takenSinceTurn.{type} ?? 0) > 0", [select("type", "damageTypes")]],
   ["TakenAnySinceTurn", "event", "(takenSinceTurn.total ?? 0) > 0"],
   ["TakesType", "event", "(event.damage.applied.{type} ?? 0) > 0", [select("type", "damageTypes")]],
-  ["Picked", "event", "choices.{id} === '{value}'", [{ name: "id", type: "text" }, { name: "value", type: "text" }]],
-  ["Chose", "event", "choices.{id}", [{ name: "id", type: "text" }], { also: ["!!choices.{id}"] }],
+  // Bracketed: a rule id may have a hyphen (the choice of an entry's `choose` is kept under its id)
+  ["Picked", "event", "choices['{id}'] === '{value}'", [{ name: "id", type: "text" }, { name: "value", type: "text" }], { also: ["choices.{id} === '{value}'", "use.choices['{id}'] === '{value}'"] }],
+  ["Chose", "event", "choices['{id}']", [{ name: "id", type: "text" }], { also: ["choices.{id}", "use.choices['{id}']"] }],
   ["AttackerIsCaster", "event", "source.actor.uuid === origin.actor.uuid", [], { also: ["event.actor.uuid === entry.origin.actor.uuid"] }],
   ["IsBearer", "event", "event.creature.uuid === self.actor.uuid", [], { also: ["event.creature.uuid === bearer.uuid"] }]
 ];

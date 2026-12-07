@@ -3561,7 +3561,7 @@
   "midi-qol.TemplateWord.transfer.amount.half": "half",
   "midi-qol.TemplateWord.transfer.to.pool": "the item's pool of uses",
   "midi-qol.TemplateWord.fails.for.targets": "the creatures this use affects",
-  "midi-qol.Template.damage.other": "deal {formula}[ {damageType}] damage to {to|target/self}",
+  "midi-qol.Template.damage.other": "deal {formula}[ {damageType}] damage to {to|target/self}[ (kept as {as})]",
   "midi-qol.Template.damage.activity": "deal the activity's damage to {to|target}",
   "midi-qol.Template.heal.other": "heal {to|target/self} for {formula}",
   "midi-qol.Template.roll.other": "roll {formula} ({as|roll})",

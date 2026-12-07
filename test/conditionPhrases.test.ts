@@ -34,6 +34,17 @@ describe("condition phrases", () => {
     expect(words(e)).toEqual({ known: true, text: "the trigger is: a spell is cast and the use is the casting of a spell and it happens to another creature and you can see that creature and the item has a vocal, somatic or material component" });
   });
 
+  it("a choice by its rule's id: bracketed (a hyphen), dotted or through use, written back bracketed", () => {
+    const picked: ConditionPhraseDef[] = [{ id: "picked", label: "the choice \"{id}\" is {value}", negatedLabel: "the choice \"{id}\" is not {value}", pattern: "choices['{id}'] === '{value}'",
+      also: ["choices.{id} === '{value}'", "use.choices['{id}'] === '{value}'"], slots: [{ name: "id", type: "text" }, { name: "value", type: "text" }] }];
+    const say = (e: string) => conditionWords(parseCondition(e, picked), picked, wording).text;
+    expect(say("choices['soul-catching'] === 'heal'")).toBe("the choice \"soul-catching\" is heal");
+    expect(say("use.choices?.[\"soul-catching\"] === \"heal\"")).toBe("the choice \"soul-catching\" is heal");
+    expect(say("choices.boon === 'fire'")).toBe("the choice \"boon\" is fire");
+    expect(say("choices['soul-catching'] !== 'heal'")).toBe("the choice \"soul-catching\" is not heal");
+    expect(buildCondition(parseCondition("choices.boon == 'fire'", picked), picked)).toBe("choices['boon'] === 'fire'");
+  });
+
   it("reads other spellings, and writes its own", () => {
     expect(round("tags.use.kind == \"spell\"")).toBe("tags.use.kind === 'spell'");
     expect(round("!!tags.use.casts")).toBe("tags.use.casts");
