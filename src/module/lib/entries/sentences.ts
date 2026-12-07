@@ -252,13 +252,15 @@ export function actionText(action: EntryAction, context: SentenceContext): strin
   return added.length ? `${said}${readTemplate(added, field => foundry.utils.getProperty(a, field), (field, value, fallback) => fieldWords(key ?? "", field, fieldOf(field), value, fallback)).replace(/^(?=\S)/, " ")}` : said;
 }
 
-function actionLines(actions: EntryAction[], indent: number, path: string | undefined, context: SentenceContext, lead?: string): SentenceLine[] {
+/** `stored`: each action's index in the stored list, where `actions` is part of it (one event's actions) */
+function actionLines(actions: EntryAction[], indent: number, path: string | undefined, context: SentenceContext, lead?: string, stored?: number[]): SentenceLine[] {
   const lines: SentenceLine[] = [];
   const verbs = verbTerms();
   let said = 0;
   actions.forEach((action, i) => {
     if (i < said) return;
-    const at = path === undefined ? `${i}` : `${path}_${i}`;
+    const index = stored?.[i] ?? i;
+    const at = path === undefined ? `${index}` : `${path}_${index}`;
     const parts: SentencePart[] = [];
     if (i === 0 && lead) parts.push(text(lead));
     else if (i > 0) parts.push(text(say("AndThen")));
@@ -330,7 +332,17 @@ export function entrySentence(entry: Entry, context: SentenceContext): EntrySent
     lines.push({ indent: 0, parts: [text(say("Choose")), { text: say(has(`Choice.${choose.kind}`) ? `Choice.${choose.kind}` : "Choice.other", { max: friendlyFormula(choose.max ?? "?"), label: choose.label ?? "", kind: choose.kind ?? "" }), kind: "who", focus: "choose" },
       ...(offered.length ? [text(say("Choice.From", { options: or(offered) }))] : [])] });
   }
-  lines.push(...actionLines(entry.do ?? [], 0, undefined, context));
+  const actions = entry.do ?? [];
+  // Several events, and actions that run at one of them: under each event, what runs then
+  if (events.length > 1 && actions.some(action => typeof action.on === "string")) {
+    const who = Array.isArray(entry.who) ? entry.who[0] : entry.who;
+    for (const event of events) {
+      const at = actions.map((action, i) => [action, i] as const).filter(([action]) => typeof action.on !== "string" || action.on === event);
+      if (!at.length) continue;
+      lines.push({ indent: 0, parts: [{ text: say("AtEvent", { when: triggerText(event, who, context.home) }), kind: "when", focus: "on" }] });
+      lines.push(...actionLines(at.map(([action]) => action), 1, undefined, context, undefined, at.map(([, i]) => i)));
+    }
+  } else lines.push(...actionLines(actions, 0, undefined, context));
   const options: string[] = [];
   if (entry.offer && has(`Offer.${entry.offer}`)) options.push(say(`Offer.${entry.offer}`));
   if (entry.activity) options.push(say("Cost", { activity: activityName(entry.activity, context) }));

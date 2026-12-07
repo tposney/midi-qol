@@ -23,6 +23,9 @@ The shelved damage change `into` is in `DerivedDamage-2026-12-07.md`.
 
 | Change | Where | Why |
 |---|---|---|
+| Sentence view: a rule on several events whose actions name their event shows each event as a heading with its actions; a `use` action outside a use's events says neither "when the use is complete" nor "the user" | `sentences.ts`, `actionSentences.ts` | The Hydral's regeneration read as if every action ran at both events |
+| Form view: a section with nothing stored is folded under its heading; an action's condition is its first field | `entriesFields.ts` foldUnlessSet, `entryModel.ts` actionFields | Tim: the form was hard to read |
+| Condition phrases: missing hit points, taken (a type's) damage since its last turn started | `conditionVocabulary.ts` | |
 | `who.of: "self"` is the bearer | `engine.ts` nearEntries | `EntryWho` declares it; it was skipped with a warning (content's Sentinel overlay uses it) |
 | `to: "near"` with `near { within, disposition, max }` for `use`/`save`/`check` at any event (no `max`: all of them), shared with triggered activities (`chain.ts` nearCandidates, `evaluateChainLimit` moved there) | `activityActions.ts` nearSubjects | Auras on the owner's turn and bursts on death |
 | `to: "target"` where there is no use warns once | `useEvents.ts` actorsFor | It resolved to nobody silently (the first aura form) |
@@ -33,6 +36,9 @@ The shelved damage change `into` is in `DerivedDamage-2026-12-07.md`.
 
 | Change | Where | Why |
 |---|---|---|
+| `damaged` raised when damage is applied, once: a midi request's (use, tray, applyTokenDamage) by the requesting client from the GM's reply (`applied`), with its workflow; any other `applyDamage` (dnd5e's card, a midi damage card's buttons, other modules) from the `creature.damaged` fact on the GM (`RULES_RAISED_OPTION` marks the request's own; undo raises none). One `raiseDamaged(target, damage, workflow?)`; a creature's own `damaged` rules don't re-raise for damage they deal it | `GMAction.ts` requestReverseDamageCard, `useEvents.ts` | It was raised as the damage was worked out: with auto apply off the rules ran though nothing was applied, and tray, card and dnd5e damage raised none (probed on :30004) |
+| `takenByType`: what counts as damage taken (healing, temp HP, midi-none, vitality, maximum left out); `taken` reads the event's own damage | `damage/application.ts`, `conditionData.ts` | One rule for `taken`, `takenSinceTurn` and the fact path |
+| `takenSinceTurn.<type>` / `.total` in conditions: damage in combat since the creature's last turn started, written with the damage's own update (dnd5e.preApplyDamage), cleared after its turn-start handlers and on leaving combat | `lib/takenSinceTurn.ts` | "If it took fire damage since its last turn" (regeneration) without a damaged rule and state |
 | A maximum loss larger than the current value no longer raises it; midi's value replaces dnd5e's in the update | `utils.ts` hpChangeFromDetail, `GMAction.ts` | dnd5e 6.1's `Actor5e#applyDamage` clamps with crossed bounds (125 HP, 250 maximum lost: 250 HP). Raise with dnd5e's author |
 
 ## Grapples

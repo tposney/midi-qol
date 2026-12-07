@@ -456,7 +456,7 @@ async function applyTargetDamages(
     chatCardUuid: workflow?.itemCardUuid,
     updateOptions: options.updateOptions,
     forceApply: options.forceApply,
-  });
+  }, workflow ?? undefined);
   // Asked for: what it did to each creature, as a note on the use's card (its own damage card is made as always)
   if (options.note?.label && workflow?.itemCardUuid) await addDamageNote(workflow, options.note, Object.values(allDamages));
   return cardIds;
@@ -934,7 +934,7 @@ export async function processDamageRoll(workflow: Workflow, defaultDamageType: s
       chatCardUuid: workflow.itemCardUuid,
       updateOptions: { noConcentrationCheck: workflow?.workflowOptions?.noConcentrationCheck ?? false, awaitDamageApplication: configSettings.waitForDamageApplication },
       forceApply: false
-    });
+    }, workflow);
   }
   if (debugEnabled > 1) debug(`process damage roll complete for ${workflow.item.name} `, workflow.damageList)
 }

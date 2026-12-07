@@ -172,6 +172,8 @@ export declare function regionShapeOrigin(regionDoc: RegionDocument.Implementati
     x: number;
     y: number;
 } | undefined;
+/** midi's part in area targeting: its own test, its adapter for Levels Volumetric Templates, and the cone's point as a rule */
+export declare function registerAreaTargetContributors(): void;
 /**
  * The valid target tokens inside any of the templates, without changing the user's targets.
  * @param templates the templates: placeables, documents, Regions or UUIDs

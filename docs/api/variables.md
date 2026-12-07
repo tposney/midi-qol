@@ -44,7 +44,7 @@ actionQueue: Semaphore
 
 *No comment in the source.*
 
-Defined in `globals.ts:1011`
+Defined in `globals.ts:1013`
 
 ### activityTypes
 
@@ -54,7 +54,7 @@ activityTypes: Record<string, { documentClass?: unknown; }> & { MidiActivityMixi
 
 dnd5e's activity type entries (CONFIG.DND5E.activityTypes), whose classes carry midi's members
 
-Defined in `globals.ts:1013`
+Defined in `globals.ts:1015`
 
 ### apiVersion
 
@@ -104,7 +104,7 @@ currentConfigSettings: ConfigSettings
 
 midi's current settings (ConfigSettings), read live
 
-Defined in `globals.ts:1028`
+Defined in `globals.ts:1030`
 
 ### enableWorkflow
 
@@ -164,7 +164,7 @@ midiBonusActionEffect: ActiveEffect<"base" | ModuleSubType>
 
 The bonus action marker effect, built from the `bonusaction` status at ready when bonus actions are enforced
 
-Defined in `globals.ts:1020`
+Defined in `globals.ts:1022`
 
 ### midiFlags
 
@@ -184,7 +184,7 @@ midiFlankedEffect: ActiveEffect<"base" | ModuleSubType>
 
 The Flanked status effect, built at ready and rebuilt when the flanking settings change
 
-Defined in `globals.ts:1022`
+Defined in `globals.ts:1024`
 
 ### midiFlankingEffect
 
@@ -194,7 +194,7 @@ midiFlankingEffect: ActiveEffect<"base" | ModuleSubType>
 
 The Flanking status effect, built at ready and rebuilt when the flanking settings change
 
-Defined in `globals.ts:1024`
+Defined in `globals.ts:1026`
 
 ### midiPropertiesOptions
 
@@ -214,7 +214,7 @@ midiReactionEffect: ActiveEffect<"base" | ModuleSubType>
 
 The reaction marker effect, built from the `reaction` status at ready when reactions are enforced
 
-Defined in `globals.ts:1026`
+Defined in `globals.ts:1028`
 
 ### MidiRegionActivityBehaviorType
 
@@ -244,7 +244,7 @@ midiSoundSettings: Record<string, any>
 
 The world setting MidiSoundSettings: midi's sound configuration
 
-Defined in `globals.ts:1030`
+Defined in `globals.ts:1032`
 
 ### MQdefaultDamageType
 
@@ -254,7 +254,7 @@ MQdefaultDamageType: string
 
 The damage type of an untyped damage roll when the use has nothing typed to take one from: "none" (midi's No Type)
 
-Defined in `globals.ts:1018`
+Defined in `globals.ts:1020`
 
 ### MQOnUseOptions
 
@@ -284,7 +284,7 @@ updatesCache: Record<string, object>
 
 Each card's changes not yet written, by uuid
 
-Defined in `globals.ts:1033`
+Defined in `globals.ts:1035`
 
 ### WallsBlockConditions
 

@@ -443,9 +443,11 @@ export function registerOvertimeEntries() {
     : run.action.by ? byRollAction(run, kind)
     : isUseEvent(run.eventId) && typeof run.action.to === "string" && !run.action.applying && !run.action.tick ? toRollAction(run, kind)
     : run.eventId === "action" || run.found.home === "object" ? actionRollAction(run, kind) : tickAction(kind)(run);
+  /** `{ type: "save", ability?, dc?, activity?, to?, by?, damage?, onSave? }`: a save against `dc` (or the applying use's, or an `activity`'s): by the bearer on its effect's turn, by `to` at a use's events, by `by` when someone else rolls (Sanctuary's attacker); `then` on a success, `else` on a failure. On an effect's turn `damage` and `onSave` are the tick's */
   registerAction("save", rollAction("save"), { priority: 10 });
+  /** `{ type: "check", ability?, skill?, dc?, activity?, to?, by? }`: an ability or skill check against `dc`; `then` on a success, `else` on a failure */
   registerAction("check", rollAction("check"), { priority: 10 });
-  // At a use event, damage the use deals; otherwise the tick's
+  /** `{ type: "damage", formula, damageType?, to?, critical? }`: at a use's events, damage added to the use's for `to` (`formula: "activity"`: the entry's activity's), or dealt at once to `self` or the attacker; elsewhere (an effect's turn) the tick's damage */
   registerAction("damage", run => isUseEvent(run.eventId) ? useDamageAction(run, false) : tickAction("damage")(run));
   registerAction("count", count);
 }

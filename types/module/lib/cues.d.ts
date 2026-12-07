@@ -73,8 +73,12 @@ export declare function cueFor(workflow: Workflow, cue: string): Cue;
  * @param user the user it is cut down for; a GM gets it whole
  */
 export declare function cueForViewer(cue: Cue, user: User.Implementation): Cue | undefined;
-/** Present on this client and send to the other active clients */
-export declare function raiseCue(cue: Cue): void;
+/**
+ * Present on this client and send to the other active clients
+ * @param cue the cue
+ * @param cardUuid the use's card: the cue goes with its next write (unless sent at once)
+ */
+export declare function raiseCue(cue: Cue, cardUuid?: string): void;
 /**
  * The step pass hook: before damage and effects, the wait (capped; the GM's Wait for animations, off at 0) for what the
  * use's visual presenters have played, unless its rolls (attack's, else damage's) are auto fast-forwarded;

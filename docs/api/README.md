@@ -102,6 +102,6 @@ How many names the source describes. The rest are listed in [Missing comments](m
 | Points | 4 | 4 |
 | Services | 44 | 44 |
 | Rule events | 54 | 54 |
-| Rule actions | 19 | 35 |
+| Rule actions | 35 | 35 |
 | Tags | 48 | 48 |
 | Hooks | 11 | 62 |

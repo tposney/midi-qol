@@ -12,6 +12,7 @@ import type { PromptResponses } from "./lib/promptCosts.js";
 import { requestForRollClaim } from "./lib/bonusDecisions.js";
 import { toggleBudgetStatus } from "./services/economy/ledger.js";
 import { onTurnEvent, setupTurnEvents } from "./lib/turnEvents.js";
+import { registerTakenSinceTurn } from "./lib/takenSinceTurn.js";
 import { registerRollPartLabels } from "./lib/rollParts.js";
 import { activeEnchantment, entryHolderPrepared, entryObjectPrepared, OBJECT_DOCUMENT_NAMES, runEvent } from "./lib/entries/engine.js";
 import { prepareGivenEntries } from "./lib/entries/givenEntries.js";
@@ -197,6 +198,7 @@ export function initPatching() {
   // The turn-event dispatcher wraps the combat lifecycle; the bearer's entries at its turn (over-time effects are read
   // as entries) run on its events, uncapped: their saves may wait for a player and settle before core's expiry
   setupTurnEvents();
+  registerTakenSinceTurn();
   onTurnEvent("turnStart", "midi-qol.overTime", ({ combat, combatant }) => combatant ? processTurnOverTime(combat, combatant, true) : undefined, { priority: 100, uncapped: true });
   onTurnEvent("turnEnd", "midi-qol.overTime", ({ combat, combatant }) => combatant ? processTurnOverTime(combat, combatant, false) : undefined, { priority: 100, uncapped: true });
   // Entries on the effects a creature's uses applied, at its turn, and every combatant's at a round's start

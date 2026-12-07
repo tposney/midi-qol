@@ -1,7 +1,7 @@
 # From on-use macros to rules (midi-qol 14.20)
 
-For module and macro authors. Part of the module writer documentation: the general guide is
-`FactsAndPoints-2026-12-03.md`; dates of removal are in `Deprecations-2026-12-03.md`. Written 2026-12-04 against
+For module and macro authors. Part of the module writer documentation: what rules can do is
+the wiki's [Rules](https://github.com/tposney/midi-qol/wiki/midi-next-Rules) page, the general guide for module code `FactsAndPoints-2026-12-03.md`; dates of removal are in `Deprecations-2026-12-03.md`. Written 2026-12-04 against
 midi-next (dnd5e 6.1). Source: `lib/onUseTable.ts`, `lib/entries/onUseRules.ts`, `lib/entries/onUseConvert.ts`,
 `lib/entries/givenEntries.ts`, `lib/entries/macroAction.ts`.
 
@@ -41,6 +41,29 @@ The macro action's fields:
 
 A macro is one action among many. A rule can roll a save, deal damage, apply an effect or change the roll without any
 macro: see the action list in the entry editor, or `MidiQOL.entries.actions()`.
+
+## Most macros don't need to stay macros
+
+Converting the table keeps your macros running. Most on-use macros only check a condition and then deal damage,
+apply an effect, ask for a save or change a roll, and a rule says that directly. Then there is no code to maintain, and the editor shows it as a
+sentence. The full guide, with where rules
+can live (actors, activities, items, effects, world objects, overlays) and many more examples, is
+the wiki's [Rules](https://github.com/tposney/midi-qol/wiki/midi-next-Rules) page. Typical macros and the rules that replace them:
+
+| The macro did | The rule |
+|---|---|
+| at `postDamageRoll`, added 3d6 when the target is a dragon | `{ "id": "slayer", "on": "use.target.hit", "if": "isA(target, 'dragon')", "do": [{ "type": "damage", "formula": "3d6", "to": "target" }] }` |
+| at `postActiveEffects`, applied Prone to targets that failed the save | `{ "id": "prone", "on": "use.target.saveFailed", "do": [{ "type": "effect", "mode": "apply", "what": "prone", "to": "target" }] }` |
+| at `isHit` on the target's effect, added the caster's 1d6 (Hex) | on the effect: `{ "id": "hex", "on": "hit", "if": "source.actor?.uuid === origin.actor?.uuid", "do": [{ "type": "damage", "formula": "1d6", "damageType": "necrotic", "to": "target" }] }` |
+| once a turn, extra damage on a hit (a flag tracked by hand) | add `"limit": { "per": "turn" }` to the rule |
+| at `preambleComplete`, swapped radiant for necrotic for an evil caster | `{ "id": "evil", "on": "use.configure", "if": "/evil/i.test(details.alignment ?? '')", "do": [{ "type": "change", "retype": { "from": ["radiant"], "to": "necrotic" } }] }` |
+| an OverTime change: a save at turn end, ending the effect | on the effect: `{ "id": "escape", "on": "turnEnd", "do": [{ "type": "save", "ability": ["con"], "dc": "15", "then": [{ "type": "end" }] }] }` |
+| a reaction macro reducing damage taken by 5 | `{ "id": "ward", "on": "damaging", "offer": "reaction", "do": [{ "type": "damageChange", "stage": "flatReduction", "amount": "-5" }] }` |
+| `isDamaged` on an actor's feature, healing at turn start unless fire hit it | on the effect: `{ "id": "regen", "on": "turnStart", "if": "!((takenSinceTurn.fire ?? 0) > 0)", "do": [{ "type": "heal", "formula": "10", "to": "self" }] }` |
+| asked the player for a damage type with a dialog | `"choose": { "kind": "damageType", "options": ["fire", "cold"] }`, then `"@choices.<id>"` in the actions |
+
+What still needs a macro: logic no action expresses (drawing a custom dialog, changing another module's data). Keep
+those as `macro` actions. The rest of the rule (when, whose, whether, limits) is still data.
 
 ## Each old form and its rule
 

@@ -1,6 +1,6 @@
 import { defineFact, dropAbout } from "../api/contracts.js";
 import { systemConcentrationId } from "../../midi-qol.js";
-import { calculatedDamage } from "../damage/application.js";
+import { calculatedDamage, RULES_RAISED_OPTION } from "../damage/application.js";
 import { responsibleHere } from "./responsible.js";
 import { describeUse, isCasting, useRoles, type UseInPlainTerms } from "./useCause.js";
 import { Workflow } from "../Workflow.js";
@@ -53,6 +53,8 @@ export interface DamageApplied extends About {
   direct?: boolean;
   /** The chat message the damage came from, if any */
   messageUuid?: string;
+  /** Its `damaged` rules are raised elsewhere (the request that applied it), or not at all (a damage card's undo) */
+  rulesRaised?: boolean;
 }
 export interface AttackRolled extends About { itemUuid?: string, activityUuid?: string, total: number }
 export interface ActivityUsed extends About { itemUuid: string, activityUuid: string, activityType: string }
@@ -204,7 +206,9 @@ function damageFacts(actor: Actor.Implementation, amount: number, options: objec
   for (const [type, value] of byType) if (type !== TEMP_HP) types[type] = Math.abs(value);
   const temp = Math.abs(byType.get(TEMP_HP) ?? 0);
   const message = (options as { originatingMessage?: { uuid?: string } }).originatingMessage?.uuid;
-  const about = { actorUuid: actor.uuid, userId: game.user.id, ...(message ? { messageUuid: message } : {}) };
+  const flags = options as Record<string, unknown>;
+  const rulesRaised = !!flags[RULES_RAISED_OPTION] || !!flags.midiUndo;
+  const about = { actorUuid: actor.uuid, userId: game.user.id, ...(message ? { messageUuid: message } : {}), ...(rulesRaised ? { rulesRaised } : {}) };
   const facts: CarriedFact[] = [];
   if (amount) facts.push({ id: amount > 0 ? "creature.damaged" : "creature.healed", payload: { ...about, amount: Math.abs(amount), types } as DamageApplied });
   // dnd5e's amount leaves temporary hit points out: theirs is its own fact

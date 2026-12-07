@@ -220,6 +220,13 @@ function firstString(node) {
   return found;
 }
 
+/** A doc comment just above a call (an action registered with an inline handler) */
+function callDoc(node, file) {
+  const statement = ts.isExpressionStatement(node.parent) ? node.parent : node;
+  const comment = (ts.getLeadingCommentRanges(file.text, statement.getFullStart()) ?? []).filter(r => file.text.startsWith("/**", r.pos)).at(-1);
+  return comment ? oneLine(file.text.slice(comment.pos + 3, comment.end - 2).split("\n").map(line => line.replace(/^\s*\* ?/, "")).join("\n")) : "";
+}
+
 const registered = { defineFact: new Map(), definePoint: new Map(), defineService: new Map(), registerEvent: new Map(), registerAction: new Map(), registerTag: new Map() };
 for (const file of sources) {
   ts.forEachChild(file, function visit(node) {
@@ -236,7 +243,7 @@ for (const file of sources) {
         else if (fn === "registerAction" && second) {
           // An action's handler: its own comment, or the comment on the function it names
           const symbol = ts.isIdentifier(second) ? unalias(checker.getSymbolAtLocation(second)) : undefined;
-          text = docOf(symbol);
+          text = docOf(symbol) || callDoc(node, file);
         }
         const roles = (fn === "defineFact" || fn === "definePoint") && node.arguments[2] ? propertyString(node.arguments[2], []) : undefined;
         void roles;

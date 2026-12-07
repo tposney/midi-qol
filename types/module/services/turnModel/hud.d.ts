@@ -77,7 +77,7 @@ export declare function activeHud(role?: HudRole): {
     id: string;
     provider: HudProvider;
 } | undefined;
-/** The token the HUD shows: the user's one controlled token, else (a player) their character's on the scene */
+/** The token the HUD shows: the user's controlled token (the last controlled, with several); none controlled, none */
 export declare function hudToken(): TokenDocument.Implementation | undefined;
 /** The player's combat and turn order HUDs (init): a user setting each, "default" follows the table's */
 export declare function registerHudSetting(): void;

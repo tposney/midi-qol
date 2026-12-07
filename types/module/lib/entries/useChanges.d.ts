@@ -2,6 +2,15 @@ import type { Activity } from "../../../globals.js";
 import type { Workflow } from "../../Workflow.js";
 import type { EntryAction } from "./types.js";
 /**
+ * `{ effect: "apply" | "remove", what, to? }`: `what` a status id, an effect on the entry's item (its id or name), or
+ * for remove `{ origin: "this item" }` (the effects the entry's item applied). `to` as `for` (default "self"), or
+ * "anyone" (every creature on the scene). The copy ends with `dependsOn` ("concentration", or one of the item's effects
+ * the use's actor has from it) or `dependsOnItem` (the identifier of the user's item whose effect the creature given the
+ * copy has); `expiry: "useEnd"` with the use. A copy records the item effect it was made from (`fromEffect`).
+ */
+/** The use is over (its Cleanup step, finished or aborted): the effects it applied until it ends are removed */
+export declare function endUseEffects(workflow: Workflow): Promise<void>;
+/**
  * The condition ends on the actor (lib/entries/conditionRemoval.ts): every effect of its own that carries the status,
  * not only dnd5e's bare status effect. An item's transfer effect is the item's and is left. `whole`: an effect that
  * carries more ends too, in place of losing just the status.

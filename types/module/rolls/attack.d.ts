@@ -26,12 +26,6 @@ interface AttackActivityLike extends Activity {
  * targets, on a new card; the finished card loses its buttons. The new workflow is left on `usage.workflow`.
  */
 export declare function attackAgain(activity: Activity, workflow: Workflow | undefined, event?: Event): Promise<ActivityUseConfiguration>;
-/**
- * Attack per target: this use has placed its template, chosen and confirmed its targets and spent its cost. Each
- * target is attacked by its own use of a copy of this activity that targets only that creature, in turn; each card
- * is linked to this use's card (started inside its workflow). The copies spend no uses and repeat no reaction or
- * bonus action checks; ammunition is spent by their attack rolls as the activity's Ammunition setting says.
- */
 export declare function attackEachTarget(activity: Activity, workflow: Workflow): Promise<void>;
 /**
  * How many pieces of ammunition this attack roll spends, by the activity's Ammunition setting: by default one per

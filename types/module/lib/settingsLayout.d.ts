@@ -25,5 +25,5 @@ export interface SettingSectionLayout {
 /** Sections drawn in a window of their own (Configure Settings: midi-qol, Authoring), not a tab of the panel */
 export declare const SETTINGS_WINDOWS: readonly ["authoring"];
 /** The tabs, in order; overview (lib/settingsFeatures.ts) and modules have templates of their own */
-export declare const SETTINGS_TABS: readonly ["overview", "rolls", "workflow", "measurement", "rules", "concentration", "reactions", "combat", "interactions", "chat", "modules"];
+export declare const SETTINGS_TABS: readonly ["overview", "rolls", "workflow", "measurement", "rules", "concentration", "reactions", "combat", "interactions", "chat", "services", "modules"];
 export declare const SETTINGS_SECTIONS: readonly SettingSectionLayout[];

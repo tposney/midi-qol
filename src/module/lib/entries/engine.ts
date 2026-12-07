@@ -29,6 +29,7 @@ import { hasRules, itemOfEffect, matchesRole, ruleFor } from "./rules.js";
 import { askEntryChoice, conditionChoices, type ChoiceDeclaration, type ChoiceSubjects, type ChoiceValue } from "../choices.js";
 import { askOfferChoices, costAllows, editToggles, listToggles, offerOption, payEntryConsumption, payEntryPools, refundEntryPools, setToggle, spendEntryCost, toggleOn, type PoolReceipt } from "./offers.js";
 import { belongsToItem } from "../useCause.js";
+import { takenSinceTurn } from "../takenSinceTurn.js";
 
 /*
  * The entry engine. An event is raised with the actor it is about; the engine collects the entries for it by `who` from their homes (the use's activity and item, the
@@ -1147,6 +1148,7 @@ export function conditionDataFor(f: FoundEntry, context: EventContext): Record<s
     ...(f.actor ? { self: f.actor } : {}), ...(effect ? { origin: originActor(effect) } : {}),
     extraData: {
       ...extra,
+      takenSinceTurn: takenSinceTurn(f.actor ?? context.actor),
       tallies: tallyValues(storedTallies(f.actor ?? context.actor), Object.values(currentStamps(context))),
       event: f.near ? { ...context.event, creature: f.near.creature, creatureToken: f.near.token, distance: f.near.distance } : context.event ?? {},
       bearer: f.actor,
@@ -1549,7 +1551,7 @@ export function registerMidiEntryActions() {
   registerEvent("roundStart", { label: "A round starts (for each creature in the combat)" });
   registerEvent("originTurnStart", { label: "The turn of the creature whose use applied the effect starts", collect: collectForOrigin });
   registerEvent("originTurnEnd", { label: "The turn of the creature whose use applied the effect ends", collect: collectForOrigin });
-  // { end: true }: the effect holding the entry ends (as an expiry, so DAE's expiry mode applies)
+  /** `{ type: "end" }`: the effect holding the rule ends, as an expiry (DAE's Expiry Mode applies); nothing for a rule not on an effect */
   registerAction("end", async ({ found: f }) => {
     if (!(f.document instanceof ActiveEffect)) return;
     const actor = f.document.parent instanceof Actor ? f.document.parent : f.actor;

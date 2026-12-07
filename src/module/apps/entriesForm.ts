@@ -8,7 +8,7 @@ import { actionText, conditionInWords, entrySentence, sentenceScope, type Senten
 import type { Entry, EntryAction, EntryHome } from "../lib/entries/types.js";
 import { ConditionEditor } from "./ConditionEditor.js";
 import { ConditionBuilder } from "./ConditionBuilder.js";
-import { NO_FORM, at, button, empty, esc, fieldAt, fieldset, groupsOf, isObj, jsonGroup, moveButtons, readBy, readInput, say, store, tag, type Fields, type Obj, type OwnChoice, withMore } from "./entriesFields.js";
+import { NO_FORM, at, button, empty, esc, fieldAt, fieldset, foldUnlessSet, groupsOf, isObj, jsonGroup, moveButtons, readBy, readInput, say, store, tag, type Fields, type Obj, type OwnChoice, withMore } from "./entriesFields.js";
 import { sentenceBody, sentenceLine } from "./entriesSentence.js";
 
 /*
@@ -98,7 +98,7 @@ function actionList(list: unknown[], listPath: string, draw: Draw): HTMLElement 
         if (closed && !(Array.isArray(nested) && nested.length)) continue;
         const sub = fieldset("midi-qol-entries-branch", esc(i18n(`midi-qol.EntryEditor.Branch.${branch}`)));
         sub.append(actionList(Array.isArray(nested) ? nested : [], `${path}.${branch}`, draw));
-        set.append(sub);
+        set.append(foldUnlessSet(sub, nested));
       }
       if (type === "table") set.append(...tableRows(action, path, draw));
     }

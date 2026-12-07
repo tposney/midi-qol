@@ -75,6 +75,7 @@ async function restore(actor: Actor.Implementation, chosen: Record<number, numbe
   if (Object.keys(update).length) await actor.update(update);
 }
 
+/** `{ type: "restoreSlots", total, level?, maxLevel? }`: the owner regains one slot of `level`, or slots it picks worth `total` levels, none above `maxLevel` (Arcane Recovery) */
 async function restoreSlotsAction(run: ActionRun): Promise<void> {
   const actor = (run.found.actor ?? run.context.actor) as Actor.Implementation | undefined;
   const spec = run.action as { level?: unknown, total?: unknown, maxLevel?: unknown };

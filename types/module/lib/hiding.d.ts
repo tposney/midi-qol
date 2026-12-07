@@ -19,18 +19,19 @@ export declare function passivePerception(actor: Actor.Implementation | null | u
  * @param viewer the token looking for it
  */
 export declare function hiddenFrom(target: TokenDocument.Implementation, viewer: TokenDocument.Implementation): boolean;
+export type HideRequirement = "enforce" | "tell" | "off";
 /**
- * Ends a hide (its condition; a timer effect goes with it as its dependent)
+ * Ends a hide
  * @param actor the hiding creature; nothing is done for one not hiding
  */
 export declare function endHide(actor: Actor.Implementation | null | undefined): Promise<void>;
 /**
- * The creature hides with this DC to find it: an earlier hide ends first
+ * The creature hides with this DC to find it, if it can hide where it stands (else false): an earlier hide ends first
  * @param actor the creature that hides
  * @param dc the DC to find it, stored on the condition
- * @param options `card`: the card the hide was reported on, stored on the condition; `timer`: an effect that ends the hide, instead of its next attack roll
+ * @param options `card`: the uuid of the card the hide was made on, where it is reported
  */
 export declare function markHidden(actor: Actor.Implementation, dc: number, options?: {
     card?: string;
-    timer?: ActiveEffect.Implementation;
-}): Promise<void>;
+}): Promise<boolean>;
+export declare function registerHidingHooks(): void;

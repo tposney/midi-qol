@@ -60,6 +60,29 @@ export declare function rollAbility(data: {
         inboxMode?: "normal" | "advantage" | "disadvantage";
     };
 }, request?: IncomingRequest): Promise<unknown>;
+interface ReverseDamageCardData {
+    damageList: SerializedDamageListEntry[];
+    autoApplyDamage: string;
+    chatCardUuid?: string;
+    charName: string;
+    actorId: string;
+    actorUuid?: string;
+    forceApply: boolean;
+    updateOptions: any;
+}
+/** What a client sends (the names may be missing: the GM's card falls back) */
+type ReverseDamageCardRequest = Omit<ReverseDamageCardData, "charName" | "actorId" | "actorUuid" | "chatCardUuid" | "forceApply"> & {
+    charName?: string | null;
+    actorId?: string | null;
+    actorUuid?: string | null;
+    chatCardUuid?: string | null;
+    forceApply?: boolean;
+};
+/**
+ * The damage applied and its card made, by the GM (asked of the GM from a player's client; none when it would do
+ * nothing, so no query is sent); the cards' uuids
+ */
+export declare function requestReverseDamageCard(data: ReverseDamageCardRequest): Promise<string[]>;
 export interface DamageListContextEntry {
     isCharacter: boolean;
     isNpc: boolean;

@@ -49,8 +49,8 @@ export interface InteractionDefinition {
     available?(context: InteractionContext): string | undefined | null | false | void;
     /** Whether it is offered at all here (Escape only to a grappled creature); default: always */
     relevant?(context: InteractionContext): boolean;
-    /** An action item's activity used against the target (its use charges its own cost) */
-    activity?(context: InteractionContext): Activity | undefined | null;
+    /** An action item's activity used against the target (its use charges its own cost); false: the choice was cancelled */
+    activity?(context: InteractionContext): Activity | undefined | null | false | Promise<Activity | undefined | null | false>;
     run?(context: InteractionContext): Promise<unknown> | unknown;
     /** Listing order (higher first) */
     priority?: number;
@@ -187,12 +187,15 @@ export declare function registeredInteractions(): {
     range?: number | "reach";
     sight?: boolean;
 }[];
+/** The skills a Search can be made with (the GM's setting: Perception and Investigation by default) */
+export declare function searchSkills(): string[];
 export declare const interactionsApi: {
     register: typeof registerInteraction;
     unregister: typeof unregisterInteraction;
     available: typeof availableInteractions;
     run: typeof runInteraction;
     list: typeof registeredInteractions;
+    searchSkills: typeof searchSkills;
     has: typeof hasInteractions;
     registerTargetKind: typeof registerTargetKind;
     targetKind: (subject: TargetRef, ref: TargetRef) => InteractionTargetKind | undefined;

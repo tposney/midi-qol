@@ -24,6 +24,7 @@ async function count(value: unknown, run: ActionRun): Promise<number> {
   catch { return 0; }
 }
 
+/** `{ type: "grantAttacks", count, filter?, kind?, spends? }`: `count` more attacks (`filter`: weapon, unarmed or light) in the bearer's action, bonus action or reaction (`kind`; default the use's), optionally spending another (`spends`) */
 async function grantAttacksAction(run: ActionRun) {
   const spec = run.action as { count?: unknown, filter?: string, kind?: string, spends?: string };
   const actor = run.found.actor ?? run.context.actor;

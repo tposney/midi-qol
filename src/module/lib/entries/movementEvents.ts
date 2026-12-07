@@ -117,6 +117,7 @@ async function placeOutsideAction(run: ActionRun) {
   return { success: moved };
 }
 
+/** `{ type: "move", push?, pull?, slide?, angle?, from?, place?, to? }`: forced movement of the subjects (`to`; default the event's target), away from or towards `from` (the user, the bearer, an area); `place`: inside, beside or outside a creature or area */
 async function moveAction(run: ActionRun) {
   const spec = run.action as { push?: unknown, pull?: unknown, slide?: unknown, angle?: unknown, from?: unknown, place?: unknown };
   if (spec.place === "outside") return placeOutsideAction(run);

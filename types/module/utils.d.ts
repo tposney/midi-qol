@@ -295,6 +295,14 @@ export interface CountAction {
     consecutive: boolean;
     effectSpec?: string;
 }
+/**
+ * Whether a macro may run on this client. A Macro document runs under Foundry's own approval; one built from text
+ * stored on an item, activity or effect under DAE's script approval (refused: the user is told and a GM asked).
+ * @param document what the text is stored on, for DAE's compendium check
+ */
+export declare function storedMacroMayRun(macro: Macro.Implementation, document?: unknown): Promise<boolean>;
+/** A `function.` macro name: a plain function path (DAE's rule); anything else would be code spliced into the macro */
+export declare function isFunctionMacroPath(path: string): boolean;
 /** Result of resolving an ItemMacro specification */
 export interface ResolvedItemMacro {
     item: Item.Implementation;
@@ -491,6 +499,8 @@ export type MidiOptions = {
     /** Taken from a reaction prompt: the creature's reaction */
     isReaction?: boolean;
     isTriggered?: boolean;
+    /** The triggering use's facts (Workflow#triggerFacts), read by the triggered use's formulas as @trigger */
+    trigger?: TriggerFacts;
     item?: Item.Implementation;
     itemCardUuid?: string;
     itemUuid?: string;
@@ -1038,6 +1048,11 @@ export declare function playerFor(target?: TokenOrDocument | null): User | null 
  */
 export declare function playerForActor(actor?: Actor | null): User | undefined;
 /**
+ * Whether a use needs its creature's scene to be the one viewed: it can affect something other than its user, places
+ * an area or creatures, or is a spell (other modules' reactions to a casting look at the viewed scene)
+ */
+export declare function useNeedsScene(activity: Activity | undefined | null): boolean;
+/**
  * A GM using an item for a creature whose token is on a scene they aren't viewing: other modules' reaction checks
  * (Gambit's Premades), animations and placement only look at the scene being viewed. View that scene first ("viewed"),
  * use it anyway ("use"), or don't ("cancel"); "here" when there is nothing to ask.
@@ -1561,30 +1576,35 @@ export declare function canSee(tokenEntity: TokenOrDocument, targetEntity: Token
  * @param countHealing healing and temporary hit points: "positive" (default) added, "negative" subtracted, "ignore" left out; the "IgnoreTemp" forms leave out temporary hit points
  */
 export declare function sumRolls(rolls?: Array<Roll> | undefined, countHealing?: "ignore" | "negative" | "positive" | "negativeIgnoreTemp" | "positiveIgnoreTemp"): number;
-export declare const updatesCache: {};
+/**
+ * Changes for a card's next write, made a moment after changes stop coming; nothing waits for it
+ * @param uuid the card's uuid (none: nothing)
+ * @param changes the card's changes (dotted or nested)
+ * @param prepare run as the write takes its changes
+ */
+export declare function changeCard(uuid: string | null | undefined, changes: Record<string, any>, prepare?: () => void): void;
+/** A card's changes so far written now (a person or another client is about to look at it); resolves when they are on it */
+export declare function writeCardNow(uuid: string | null | undefined): Promise<void>;
+/** Changes made to a card and written at once */
+export declare function throttledUpdate(document: ChatMessage.Implementation, updates: ChatMessage.UpdateData): Promise<ChatMessage<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType | "midi-qol.damage" | "midi-qol.note"> | undefined>;
+/** A card's changes not yet written are dropped (its use was aborted, the card deleted) */
+export declare function dropCardChanges(uuid: string | null | undefined): void;
+/** Each card's changes not yet written, by uuid (MidiQOL.updatesCache) */
+export declare function pendingCardChanges(): Record<string, object>;
 /** Drop template indentation. One space, not none, so inline elements aren't run together. */
 export declare const compactHTML: (html: string) => string;
 /** Compact midi's card markup. Idempotent. The item description is authored prose, so left alone. */
 export declare function compactCardContent(content: string): string;
-/** Queue changes for a card's next write: only what changes the card or its queued changes */
-export declare function queueUpdate(document: ChatMessage.Implementation, updates: ChatMessage.UpdateData): void;
-/**
- * Write `updates` and the card's queued changes. A workflow queues its card's changes while a state runs and writes them
- * once (Workflow#performThrottledUpdate).
- */
-export declare function throttledUpdate(document: ChatMessage.Implementation, updates: ChatMessage.UpdateData): Promise<import("fvtt-types/src/foundry/common/abstract/document.mjs").default.Any | ChatMessage<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType | "midi-qol.damage" | "midi-qol.note"> | undefined>;
 /**
  * A card about to be deleted, by any client-side delete (ChatMessageMidi._preDeleteOperation): its write in flight lands
- * first, its queued writes are dropped and no new ones sent
+ * first, its pending changes are dropped and no new ones sent
  */
 export declare function settleCardWrites(uuid: string): Promise<void>;
 /** The card is gone: stop holding writes for it */
 export declare function forgetDeletingCard(uuid: string): void;
-export declare function getUpdatesCache(uuid: string | undefined | null): any;
-export declare function addUpdatesCache(uuid: string | undefined | null, updates: any): void;
-export declare function clearUpdatesCache(uuid: string | undefined | null): void;
 /**
- * A card as it will be once its queued changes are written: the stored card when none are queued
+ * A card as it will be once its changes are written: the stored card when nothing waiting changes it (most changes
+ * re-state what it has: every display passes all the rolls), else a copy with them
  * @param uuid the chat message's uuid; none gives undefined
  */
 export declare function getCachedDocument(uuid: string | undefined | null): ChatMessage<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType | "midi-qol.damage" | "midi-qol.note"> | undefined;
@@ -1651,6 +1671,35 @@ export declare function CEHasEffectApplied(options: {
     effectId?: string;
     origin?: string;
 }): boolean;
+/**
+ * What a use started by another use (a triggered activity, a rule's `use`) reads of that use, as @trigger in its roll
+ * data: its formulas (a save's DC, a damage part) are prepared with it, e.g. `8 + @prof + @trigger.mod`.
+ */
+export interface TriggerFacts {
+    /** The ability the triggering use attacked (or saved) with, and its modifier */
+    ability?: string;
+    mod: number;
+    /** Its first damage type */
+    damageType?: string;
+    /** The weapon mastery dnd5e chose for its attack (only for a weapon its user has mastered) */
+    mastery?: string;
+    attack?: {
+        total?: number;
+        critical: boolean;
+        fumble: boolean;
+    };
+    item?: {
+        name?: string | null;
+        uuid?: string | null;
+        type?: string;
+    };
+    activity?: {
+        name?: string | null;
+        uuid?: string | null;
+        type?: string;
+    };
+    actorUuid?: string | null;
+}
 export declare function getActivityDefaultDamageType(workflow: Workflow): string;
 export declare function activityHasAreaTarget(activity?: Activity): boolean;
 /**

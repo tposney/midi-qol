@@ -2,7 +2,8 @@ import { tokenFor, tokenOf } from "./lib/tokenResolver.js";
 import { fixedD20Roll } from "./lib/fixedDice.js";
 import { vitalityItemName } from "../rules/vitalityItem.js";
 import { bindRollClaim, registerBonusDecisions } from "./lib/bonusDecisions.js";
-import { afterDamageApplied, applyCalculatedDamage, applyDamageWithOptions } from "./damage/application.js";
+import { afterDamageApplied, applyCalculatedDamage, applyDamageWithOptions, RULES_RAISED_OPTION } from "./damage/application.js";
+import { raiseDamaged } from "./lib/entries/useEvents.js";
 import { type MidiQueryHandler, queryUser, registerMidiQuery } from "./lib/midiQueries.js";
 import { ALL_DAMAGE_KEY, configSettings } from "./settings.js";
 import { _closePlayerRollDialogs, playerWaitHandlers, rollDialogsFor } from "./lib/playerWaits.js";
@@ -1193,25 +1194,39 @@ function reverseDamageCardActs(data: Pick<ReverseDamageCardData, "damageList" | 
  * The damage applied and its card made, by the GM (asked of the GM from a player's client; none when it would do
  * nothing, so no query is sent); the cards' uuids
  */
-export async function requestReverseDamageCard(data: ReverseDamageCardRequest): Promise<string[]> {
+export async function requestReverseDamageCard(data: ReverseDamageCardRequest, workflow?: Workflow): Promise<string[]> {
   if (!reverseDamageCardActs(data)) return [];
-  return (await timedAwaitExecuteAsGM("createReverseDamageCard", data)) ?? [];
+  const reply = (await timedAwaitExecuteAsGM("createReverseDamageCard", data)) as ReverseDamageCardReply | undefined;
+  // The damage the GM applied: its creatures' damaged rules, here, with the use (no lookup on the GM's side)
+  if (reply?.applied?.length) {
+    const entries = recoverDamageListFromJSON(data.damageList);
+    for (const targetUuid of reply.applied) {
+      const entry = entries.find(e => e.targetUuid === targetUuid);
+      const token = fromUuidSync(targetUuid, { strict: false });
+      if (entry && token instanceof TokenDocument && (entry.hpDamage > 0 || (entry.totalDamage ?? 0) > 0))
+        await raiseDamaged(token as TokenDocument.Implementation, entry as unknown as Record<string, unknown>, workflow);
+    }
+  }
+  return reply?.cardIds ?? [];
 }
 
-async function createReverseDamageCard(data: ReverseDamageCardData): Promise<string[]> {
-  let cardIds: string[] = [];
-  if (!reverseDamageCardActs(data)) return cardIds;
+/** The cards made, and the targets whose damage was applied (their damaged rules raised by the request) */
+interface ReverseDamageCardReply { cardIds: string[], applied: string[] }
+
+async function createReverseDamageCard(data: ReverseDamageCardData): Promise<ReverseDamageCardReply> {
+  const reply: ReverseDamageCardReply = { cardIds: [], applied: [] };
+  if (!reverseDamageCardActs(data)) return reply;
   const newDamageList = recoverDamageListFromJSON(data.damageList);
   let id: string | undefined;
   if (data.damageList.some(di => di.wasHit)) {
-    id = await createDamageCard({ ...data, damageList: newDamageList }, true);
-    if (id) cardIds.push(id);
+    id = await createDamageCard({ ...data, damageList: newDamageList, applied: reply.applied }, true);
+    if (id) reply.cardIds.push(id);
   }
   if (data.damageList.some(di => !di.wasHit) && MISS_CARD_MODES.includes(data.autoApplyDamage)) {
     id = await createDamageCard({ ...data, damageList: newDamageList }, false);
-    if (id) cardIds.push(id);
+    if (id) reply.cardIds.push(id);
   }
-  return cardIds;
+  return reply;
 }
 
 export interface DamageListContextEntry {
@@ -1493,6 +1508,8 @@ async function prepareDamageListItems(
     autoApplyDamage: string;
     forceApply: boolean;
     updateOptions: any;
+    /** Filled with the targets whose damage was applied (made, not cancelled; asked for when not awaited) */
+    applied?: string[];
   },
   templateData: {
     damageApplied: string;
@@ -1615,6 +1632,8 @@ async function prepareDamageListItems(
         // midi has handled vitality: dnd5e.preApplyDamage's non-midi vitality handling must not
         if (vitalityItemUpdate) (damageItem.options as any).midiVitalityHandled = true;
         const applyOptions = withDamageOrigin(damageItem.options as DamageApplicationOptions) as unknown as Record<string, unknown>;
+        // A request's own damage: its damaged rules are raised by the request (not stored on the card)
+        if (data.applied) Object.defineProperty(applyOptions, RULES_RAISED_OPTION, { value: true, enumerable: false, configurable: true, writable: true });
         // The calculation options went on the update as they did when midi made the update itself
         const updateOptions = foundry.utils.mergeObject(damageItem.options, data.updateOptions ?? {}, { inplace: false }) as Record<string, unknown>;
         // The vitality item's update does the wounded check (updateActor's is skipped)
@@ -1630,8 +1649,10 @@ async function prepareDamageListItems(
         // dnd5e.applyDamage fires only when no handler cancelled the damage, before applyDamage returns
         let applied = false;
         afterDamageApplied(applyOptions, async () => { applied = true; });
+        if (data.applied && data.updateOptions?.awaitDamageApplication === false) data.applied.push(targetUuid);
         const updatePromise = applyCalculatedDamage(actor, summary, { updateOptions, updates: deathUpdate || hpUpdate ? { ...deathUpdate, ...hpUpdate } : undefined }, applyOptions).then(async updatedActor => {
           if (!applied) return updatedActor;
+          if (data.applied && data.updateOptions?.awaitDamageApplication !== false) data.applied.push(targetUuid);
           // checkWounded runs from the vitality item's updateItem hook
           if (vitalityItemUpdate) await vitalityItemUpdate();
           await syncFailedDeathSaves(updatedActor ?? actor, damageItem.oldDeathFailures, damageItem.newDeathFailures);
@@ -1758,6 +1779,7 @@ async function createDamageCard(
     actorUuid?: string,
     charName: string,
     actorId: string,
+    applied?: string[],
   },
   doHits: boolean = true
 ): Promise<string | undefined> {

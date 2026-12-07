@@ -96,6 +96,12 @@ export interface OverlayDiff {
     /** The base's activities and effects the item no longer has */
     removes: OverlayRemoval[];
 }
+/**
+ * What an overlay of the item against its base carries; nothing is written. A part the base has with other data is
+ * carried whole and the base's removed (an activity also when its applied effects or a list differ).
+ * @param item the changed item
+ * @param base the item it was made from
+ */
 export declare function overlayDiff(item: Item.Implementation, base: Item.Implementation): OverlayDiff;
 /**
  * An item in memory that takes writes without saving them: the editor's working copy of an overlay's result. Its

@@ -23,6 +23,30 @@ declare module "fvtt-types/configuration" {
     namespace Hooks {
         interface HookConfig {
             "dae.addSpecialDurations": (daeSpecialDurations: Record<string, string>) => void;
+            /** dnd5e 6: each roll's config built (the process, the roll's config, its index) */
+            "dnd5e.postBuildRollConfig": (process: {
+                midiOptions?: {
+                    inboxMode?: string;
+                };
+            }, config: {
+                options?: {
+                    advantageMode?: number;
+                };
+            }, index: number) => void;
+            /** dnd5e's activity usage dialog drawn */
+            "renderActivityUsageDialog": (app: Parameters<typeof import("./module/services/useOptions/registry.js").renderUseOptions>[0], html: HTMLElement) => void;
+            /** midi's hub (apps/hub/MidiHub.ts) drawn, closed; its bonus prompt drawn */
+            "renderMidiHub": (app: foundry.applications.api.ApplicationV2, html: HTMLElement) => void;
+            "closeMidiHub": (app: foundry.applications.api.ApplicationV2) => void;
+            "renderBonusPromptApp": (app: foundry.applications.api.ApplicationV2, html: HTMLElement) => void;
+            /** Flash Rolls 5e: a roll it asked for is made (services/rollRequests/modules.ts) */
+            "flash-rolls-5e.rollComplete": (data: {
+                actorUuid: string;
+                roll: Roll.Any;
+                total: number;
+            }) => void;
+            /** Argon (Combat HUD) set up: its core HUD class (services/turnModel/argon.ts) */
+            "argonInit": (CoreHUD: import("./module/services/turnModel/argon.js").ArgonCore) => void;
             /** Foundry 14's region editor (fvtt-types 13 has no RegionConfig render hook). */
             "renderRegionConfig": (app: foundry.applications.sheets.RegionConfig, html: HTMLElement) => void;
             /** Custom D&D 5e, just before it replaces CONFIG.statusEffects with this list. */
@@ -337,7 +361,6 @@ declare module "fvtt-types/configuration" {
         }>;
         "midi-qol.hiddenGroundCueOpacity": number;
         "midi-qol.DragDropTarget": boolean;
-        "midi-qol.ChatCardUpdates": string;
         "midi-qol.TargetConfirmation": typeof targetConfirmation;
         "midi-qol.Debug": string;
         "midi-qol.ReplaceDefaultActivities": boolean;
@@ -869,6 +892,8 @@ declare module "fvtt-types/configuration" {
                 };
                 /** A Multiattack opened this turn (on the creature's Multiattack feature) */
                 multiattackRun?: import("./module/services/multiattack/run.js").MultiattackRun;
+                /** On a use's copy of its item: the facts of the use that started it (@trigger) */
+                trigger?: import("./module/utils.js").TriggerFacts;
             };
             dae?: {
                 macro?: Macro.CreateData;
@@ -969,6 +994,7 @@ declare global {
                 label?: string;
                 kind?: string;
                 actorUuid?: string;
+                gmCanAnswer?: boolean;
             }) => Promise<unknown>;
             /** lib/requests.ts: pause/resume/claim to the requester, settled/paused/resumed to the asked client */
             "midi-qol.requestEvent": (data: {
@@ -987,8 +1013,6 @@ declare global {
                 args: unknown[];
                 userId?: string;
             }) => Promise<unknown>;
-            /** lib/cues.ts: a use's cue, presented on the asked client */
-            "midi-qol.cue": (data: Record<string, unknown>) => Promise<boolean>;
         }
     }
     /** fvtt-types brands module sub-types, so midi's message types need declaring to be assignable. */
@@ -1101,6 +1125,23 @@ declare global {
         doEffects: (...args: any[]) => Promise<any>;
         doActivityEffects: (...args: any[]) => Promise<any>;
         DIMEditor: any;
+        /** DAE 14.6.12+: approval of script text stored on documents */
+        scriptApproval?: {
+            check: (text: string, options?: {
+                document?: unknown;
+            }) => Promise<{
+                allowed: boolean;
+                reason: string;
+            }>;
+            request: (request: {
+                text: string;
+                name: string;
+                kind: "macro" | "expression";
+                source?: string;
+            }) => void;
+            notifyRefused: (name: string) => void;
+            isFunctionPath: (path: string) => boolean;
+        };
         localizationMap: Record<string, {
             name?: string;
             description?: string;
@@ -1222,7 +1263,8 @@ declare global {
         /** The world setting MidiSoundSettings: midi's sound configuration */
         readonly midiSoundSettings: Record<string, any>;
         /** Changes to chat cards queued but not yet written, by message UUID */
-        readonly updatesCache: typeof utils.updatesCache;
+        /** Each card's changes not yet written, by uuid */
+        readonly updatesCache: Record<string, object>;
     };
     interface CONFIG {
         DND5E: {
@@ -1334,6 +1376,7 @@ declare global {
 export type SelectOptionValue = string | {
     label: string;
     hint: string;
+    disabled?: boolean;
 };
 export type SelectOptions = Record<string, SelectOptionValue>;
 /** A Foundry v14 context-menu entry; fvtt-types still describes the v13 shape (name/callback/condition). */
@@ -1866,6 +1909,8 @@ export type BasicRollConfig = {
         target?: number;
         "midi-qol"?: {
             modifiers?: string[];
+            /** The cover the save was rolled with, a use's (lib/saveCover.ts) */
+            saveCover?: number;
         };
         properties?: string[];
         maximum?: number;
@@ -2045,6 +2090,8 @@ export type RollMessageConfig = {
 export type ActivityUseConfiguration = InexactPartial<{
     create: {
         measuredTemplate?: boolean;
+        /** Create a summon activity's creatures (dnd5e's default: only when the activity prompts) */
+        summons?: boolean;
     };
     concentration: {
         begin: boolean;
@@ -2131,20 +2178,9 @@ export type SavePlayerInfo = {
     /** The GM's setting for the target's saves when a GM rolls it, else "none" */
     GMprompt: string;
 };
-/** Per-token entry for Monk's Token Bar requestRoll (dc/showdc are top-level options). */
-export type MonksTokenBarRequest = {
+/** A target's entry in a roll module's batch (rollRequests modules.ts): Monk's TokenBar and Flash Rolls name the token, Epic Rolls the actor */
+export type RollModuleRequest = {
     token: string;
-    advantage: boolean | undefined;
-    disadvantage: boolean | undefined;
-};
-/** Per-token entry for Flash Rolls 5e requestRoll (dispatchFlashRollsSaves makes one call of them). */
-export type FlashRollsRequest = {
-    token: string;
-    advantage: boolean | undefined;
-    disadvantage: boolean | undefined;
-};
-/** Per-token entry for Epic Rolls 5e requestRoll (DC, showDC, blindRoll... are set per dispatch). */
-export type EpicRollsRequest = {
     actorUuid: string;
     advantage: boolean | undefined;
     disadvantage: boolean | undefined;
@@ -2165,7 +2201,7 @@ export type SaveDetails = {
     isFriendly: boolean;
     isMagicSave: boolean;
     isConcentrationCheck: boolean | undefined;
-    rollDC: number;
+    rollDC: number | undefined;
     saveItemUuid: string;
     saveActivityUuid?: string;
     workflowId: string;
@@ -2203,12 +2239,6 @@ export type ProcessTargetSaveContext = {
     rollDC: number | undefined;
     rollAbility: string | undefined;
     rollType: string | undefined;
-    template: foundry.canvas.placeables.MeasuredTemplate.Implementation | undefined | null;
-    templateCoverOrigin?: {
-        x: number;
-        y: number;
-        elevation?: number;
-    };
     D20Roll: typeof Roll;
     /** The event's reaction batch ticket (one request per user) */
     reactionTicket?: import("./module/lib/reactionBatch.js").ReactionTicket;
@@ -2225,6 +2255,4 @@ export type QueueSaveRollOptions = {
     isMagicSave: boolean;
     displayOptions: SaveDisplayOptions;
     playerInfo: SavePlayerInfo;
-    /** The midi provider the settings name for this target (MIDI_SAVE_PROVIDERS) */
-    provider: string;
 };

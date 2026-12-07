@@ -17,6 +17,12 @@ export type WaitChoiceSpec<T> = (() => Promise<T> | T) | {
     label: string;
     value: () => Promise<T> | T;
 };
+/**
+ * The GM's answers to a player's roll from the player list: rolled for them (normal, with advantage or disadvantage),
+ * or on the GM's screen
+ * @param rollFor the roll made for the player, fast-forwarded or with its dialog
+ */
+export declare function gmRollChoices<T>(rollFor: (fastForward: boolean, mode?: "advantage" | "disadvantage") => Promise<T>): Record<"roll" | "advantage" | "disadvantage" | "gmRoll", WaitChoiceSpec<T>>;
 export interface WaitSpec<T> {
     kind: WaitKind;
     /** The player the wait is for (who owns the creature). */

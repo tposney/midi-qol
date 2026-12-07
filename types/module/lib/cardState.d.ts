@@ -25,6 +25,8 @@ export declare const RECORD_SETS: {
     readonly failedSave: "failedSaveUuids";
     readonly fumbleSave: "fumbleSaveUuids";
     readonly criticalSave: "criticalSaveUuids";
+    readonly criticalHit: "criticalHitUuids";
+    readonly fumbleAttack: "fumbleAttackUuids";
 };
 export type RecordSet = keyof typeof RECORD_SETS;
 /** A token's facts on the card besides its sets: its save row, hits row and damage-tray matches, as midi decided them */
@@ -32,6 +34,7 @@ export type RecordFacts = {
     saveTotal?: number | null;
     saveCover?: "half" | "threeQuarters" | "total";
     saveCoverAuto?: boolean;
+    saveCoverPending?: number | null;
     saveMode?: number | null;
     saveAttribution?: string[][];
     uncannyDodge?: boolean;
@@ -2221,6 +2224,23 @@ export declare function cardStateSchema(): {
             required: boolean;
             initial: undefined;
         }>>>;
+        readonly saveCoverPending: import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }, import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.AssignmentType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>, import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>, import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>>;
         readonly saveMode: import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField<{
             readonly nullable: true;
             readonly required: boolean;
@@ -2498,6 +2518,23 @@ export declare function cardStateSchema(): {
             required: boolean;
             initial: undefined;
         }>>>;
+        readonly saveCoverPending: import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }, import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.AssignmentType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>, import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>, import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>>;
         readonly saveMode: import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField<{
             readonly nullable: true;
             readonly required: boolean;
@@ -2714,6 +2751,11 @@ export declare function cardStateSchema(): {
             required: boolean;
             initial: undefined;
         }>>;
+        saveCoverPending: import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>;
         saveMode: import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
             readonly nullable: true;
             readonly required: boolean;
@@ -2790,6 +2832,11 @@ export declare function cardStateSchema(): {
             required: boolean;
             initial: undefined;
         }>>;
+        saveCoverPending: import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>;
         saveMode: import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
             readonly nullable: true;
             readonly required: boolean;
@@ -2927,6 +2974,23 @@ export declare function cardStateSchema(): {
             required: boolean;
             initial: undefined;
         }>>>;
+        readonly saveCoverPending: import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }, import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.AssignmentType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>, import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>, import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>>;
         readonly saveMode: import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField<{
             readonly nullable: true;
             readonly required: boolean;
@@ -3204,6 +3268,23 @@ export declare function cardStateSchema(): {
             required: boolean;
             initial: undefined;
         }>>>;
+        readonly saveCoverPending: import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }, import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.AssignmentType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>, import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>, import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>>;
         readonly saveMode: import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField<{
             readonly nullable: true;
             readonly required: boolean;
@@ -3420,6 +3501,11 @@ export declare function cardStateSchema(): {
             required: boolean;
             initial: undefined;
         }>>;
+        saveCoverPending: import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>;
         saveMode: import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
             readonly nullable: true;
             readonly required: boolean;
@@ -3496,6 +3582,11 @@ export declare function cardStateSchema(): {
             required: boolean;
             initial: undefined;
         }>>;
+        saveCoverPending: import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>;
         saveMode: import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
             readonly nullable: true;
             readonly required: boolean;
@@ -3573,6 +3664,11 @@ export declare function cardStateSchema(): {
                 required: boolean;
                 initial: undefined;
             }>>;
+            saveCoverPending: import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
+                readonly nullable: true;
+                readonly required: boolean;
+                readonly initial: undefined;
+            }>;
             saveMode: import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
                 readonly nullable: true;
                 readonly required: boolean;
@@ -3651,6 +3747,11 @@ export declare function cardStateSchema(): {
                 required: boolean;
                 initial: undefined;
             }>>;
+            saveCoverPending: import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
+                readonly nullable: true;
+                readonly required: boolean;
+                readonly initial: undefined;
+            }>;
             saveMode: import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
                 readonly nullable: true;
                 readonly required: boolean;
@@ -3791,6 +3892,23 @@ export declare function cardStateSchema(): {
             required: boolean;
             initial: undefined;
         }>>>;
+        readonly saveCoverPending: import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }, import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.AssignmentType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>, import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>, import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>>;
         readonly saveMode: import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField<{
             readonly nullable: true;
             readonly required: boolean;
@@ -4068,6 +4186,23 @@ export declare function cardStateSchema(): {
             required: boolean;
             initial: undefined;
         }>>>;
+        readonly saveCoverPending: import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }, import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.AssignmentType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>, import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>, import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>>;
         readonly saveMode: import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField<{
             readonly nullable: true;
             readonly required: boolean;
@@ -4284,6 +4419,11 @@ export declare function cardStateSchema(): {
             required: boolean;
             initial: undefined;
         }>>;
+        saveCoverPending: import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>;
         saveMode: import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
             readonly nullable: true;
             readonly required: boolean;
@@ -4360,6 +4500,11 @@ export declare function cardStateSchema(): {
             required: boolean;
             initial: undefined;
         }>>;
+        saveCoverPending: import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>;
         saveMode: import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
             readonly nullable: true;
             readonly required: boolean;
@@ -4497,6 +4642,23 @@ export declare function cardStateSchema(): {
             required: boolean;
             initial: undefined;
         }>>>;
+        readonly saveCoverPending: import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }, import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.AssignmentType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>, import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>, import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>>;
         readonly saveMode: import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField<{
             readonly nullable: true;
             readonly required: boolean;
@@ -4774,6 +4936,23 @@ export declare function cardStateSchema(): {
             required: boolean;
             initial: undefined;
         }>>>;
+        readonly saveCoverPending: import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }, import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.AssignmentType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>, import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>, import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>>;
         readonly saveMode: import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField<{
             readonly nullable: true;
             readonly required: boolean;
@@ -4990,6 +5169,11 @@ export declare function cardStateSchema(): {
             required: boolean;
             initial: undefined;
         }>>;
+        saveCoverPending: import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>;
         saveMode: import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
             readonly nullable: true;
             readonly required: boolean;
@@ -5066,6 +5250,11 @@ export declare function cardStateSchema(): {
             required: boolean;
             initial: undefined;
         }>>;
+        saveCoverPending: import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>;
         saveMode: import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
             readonly nullable: true;
             readonly required: boolean;
@@ -5143,6 +5332,11 @@ export declare function cardStateSchema(): {
                 required: boolean;
                 initial: undefined;
             }>>;
+            saveCoverPending: import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
+                readonly nullable: true;
+                readonly required: boolean;
+                readonly initial: undefined;
+            }>;
             saveMode: import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
                 readonly nullable: true;
                 readonly required: boolean;
@@ -5221,6 +5415,11 @@ export declare function cardStateSchema(): {
                 required: boolean;
                 initial: undefined;
             }>>;
+            saveCoverPending: import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
+                readonly nullable: true;
+                readonly required: boolean;
+                readonly initial: undefined;
+            }>;
             saveMode: import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
                 readonly nullable: true;
                 readonly required: boolean;
@@ -5302,6 +5501,11 @@ export declare function cardStateSchema(): {
                     required: boolean;
                     initial: undefined;
                 }>>;
+                saveCoverPending: import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
+                    readonly nullable: true;
+                    readonly required: boolean;
+                    readonly initial: undefined;
+                }>;
                 saveMode: import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
                     readonly nullable: true;
                     readonly required: boolean;
@@ -5382,6 +5586,11 @@ export declare function cardStateSchema(): {
                     required: boolean;
                     initial: undefined;
                 }>>;
+                saveCoverPending: import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
+                    readonly nullable: true;
+                    readonly required: boolean;
+                    readonly initial: undefined;
+                }>;
                 saveMode: import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
                     readonly nullable: true;
                     readonly required: boolean;

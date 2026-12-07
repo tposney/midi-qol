@@ -127,7 +127,7 @@ export class DamageApplicationElementMidi extends globalThis.dnd5e.applications.
       chatCardUuid: message?.uuid,
       updateOptions: { awaitDamageApplication: true },
       forceApply: true,
-    });
+    }, workflow);
     if (safeGetGameSetting("dnd5e", "autoCollapseChatTrays") !== "manual") this.open = false;
   }
 

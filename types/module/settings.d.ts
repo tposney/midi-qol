@@ -6,7 +6,6 @@ export declare let autoRemoveTargets: string;
 export declare let coloredBorders: string;
 export declare let criticalDamage: string;
 export declare let criticalDamageGM: string;
-export declare let chatCardUpdates: string;
 export declare let dragDropTargeting: boolean;
 /** Retired: roll automation is always supported (how much is automated is the Table settings'). Kept, and true, for modules that still read it */
 export declare const enableWorkflow = true;
@@ -66,6 +65,14 @@ export declare class ConfigSettings {
     autoRemoveTemplate: boolean;
     autoRemoveInstantaneousTemplate: boolean;
     constrainTemplatePlacement: boolean;
+    /**
+     * By service (api/services.ts): the table's choice of provider for a single service with no setting of its own, and the
+     * values of settings its providers or contributors declared without storage of their own (by provider id; "": the service's)
+     */
+    services: Record<string, {
+        provider?: string;
+        settings?: Record<string, Record<string, unknown>>;
+    }>;
     templateSnapping: string;
     autoRollAttack: boolean;
     autoRollDamage: string;
@@ -106,6 +113,12 @@ export declare class ConfigSettings {
     proneStanding: string;
     /** Interactions (Hide, Search, Stabilize, Help, Grapple / Shove) on the Token HUD and to macros */
     interactions: boolean;
+    /** Where a creature can hide (lib/hidingSpot.ts): enforce (refused in the open), tell (the GM is told), off */
+    hideRequirement: string;
+    /** The skills a Search can be made with (the Search interaction offers them; a search rule with another finds nothing) */
+    searchSkills: string[];
+    /** The GM confirms what a Search finds before it is revealed */
+    searchConfirm: boolean;
     /** Doors and the free object interaction (a fourth economy kind) */
     objectInteractions: boolean;
     multiattack: boolean;
@@ -156,6 +169,8 @@ export declare class ConfigSettings {
     paranoidGM: boolean;
     playerRollSaves: string;
     playerSaveTimeout: number;
+    /** How many of the latest chat messages each client reads once at load for midi's card indexes (lib/cardScan.ts) */
+    chatScanLimit: number;
     rangeTarget: string;
     reactionTimeout: number;
     recordAOO: string;
@@ -210,6 +225,7 @@ export declare class ConfigSettings {
         targetMustBeSeen: string;
         conditionRules: boolean;
         coverCalculation: string;
+        areaConeSpan: boolean;
         criticalNat20: boolean;
         criticalSaves: boolean;
         displayBonusRolls: boolean;
@@ -224,6 +240,8 @@ export declare class ConfigSettings {
         maxDRValue: boolean;
         nearbyAllyRanged: number;
         nearbyFoe: number;
+        optionalCritRuleOn: boolean;
+        /** The margin while optionalCritRuleOn: an attack this much above the AC is a critical */
         optionalCritRule: number;
         vitalityItem: string;
         vitalityDeadCondition: string;
@@ -258,7 +276,7 @@ export declare const GATED_RULES_OFF: {
     readonly maxDRValue: false;
     readonly nearbyAllyRanged: 0;
     readonly nearbyFoe: 0;
-    readonly optionalCritRule: -1;
+    readonly optionalCritRuleOn: false;
     readonly vitalityItem: "";
 };
 /** Resets ConfigSettings and midi's world settings to their defaults (not PreferredGM, tracking data or sounds). */
@@ -302,6 +320,14 @@ export declare function collectSettingData(): {
         autoRemoveTemplate: boolean;
         autoRemoveInstantaneousTemplate: boolean;
         constrainTemplatePlacement: boolean;
+        /**
+         * By service (api/services.ts): the table's choice of provider for a single service with no setting of its own, and the
+         * values of settings its providers or contributors declared without storage of their own (by provider id; "": the service's)
+         */
+        services: Record<string, {
+            provider?: string;
+            settings?: Record<string, Record<string, unknown>>;
+        }>;
         templateSnapping: string;
         autoRollAttack: boolean;
         autoRollDamage: string;
@@ -342,6 +368,12 @@ export declare function collectSettingData(): {
         proneStanding: string;
         /** Interactions (Hide, Search, Stabilize, Help, Grapple / Shove) on the Token HUD and to macros */
         interactions: boolean;
+        /** Where a creature can hide (lib/hidingSpot.ts): enforce (refused in the open), tell (the GM is told), off */
+        hideRequirement: string;
+        /** The skills a Search can be made with (the Search interaction offers them; a search rule with another finds nothing) */
+        searchSkills: string[];
+        /** The GM confirms what a Search finds before it is revealed */
+        searchConfirm: boolean;
         /** Doors and the free object interaction (a fourth economy kind) */
         objectInteractions: boolean;
         multiattack: boolean;
@@ -392,6 +424,8 @@ export declare function collectSettingData(): {
         paranoidGM: boolean;
         playerRollSaves: string;
         playerSaveTimeout: number;
+        /** How many of the latest chat messages each client reads once at load for midi's card indexes (lib/cardScan.ts) */
+        chatScanLimit: number;
         rangeTarget: string;
         reactionTimeout: number;
         recordAOO: string;
@@ -446,6 +480,7 @@ export declare function collectSettingData(): {
             targetMustBeSeen: string;
             conditionRules: boolean;
             coverCalculation: string;
+            areaConeSpan: boolean;
             criticalNat20: boolean;
             criticalSaves: boolean;
             displayBonusRolls: boolean;
@@ -460,6 +495,8 @@ export declare function collectSettingData(): {
             maxDRValue: boolean;
             nearbyAllyRanged: number;
             nearbyFoe: number;
+            optionalCritRuleOn: boolean;
+            /** The margin while optionalCritRuleOn: an attack this much above the AC is a critical */
             optionalCritRule: number;
             vitalityItem: string;
             vitalityDeadCondition: string;
@@ -476,7 +513,6 @@ export declare function collectSettingData(): {
     coloredBorders: string;
     criticalDamage: string;
     criticalDamageGM: string;
-    chatCardUpdates: string;
     dragDropTargeting: boolean;
     forceHideRoll: boolean;
     nsaFlag: boolean;
@@ -629,6 +665,7 @@ export declare const EnforceMovementOptions: SelectOptions;
 export declare const OpportunityAttacksOptions: SelectOptions;
 export declare const ForcedMovementProviderOptions: SelectOptions;
 export declare const ProneStandingOptions: SelectOptions;
+export declare const HideRequirementOptions: SelectOptions;
 export declare const EnforceReactionsOptions: SelectOptions;
 export declare const autoEffectsOptions: SelectOptions;
 export declare const requireMagicalOptions: SelectOptions;

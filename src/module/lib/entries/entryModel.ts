@@ -99,9 +99,8 @@ const ifField = (): Field => conditionField ??= new (modelFields().ConditionFiel
 export function actionFields(type: unknown): Fields | undefined {
   const model = typeof type === "string" ? actionModel(type).model : undefined;
   if (!model) return undefined;
-  const own = Object.entries(model.schema.fields);
-  const at = own.findIndex(([name]) => name === "label");
-  const fields: [string, Field][] = at < 0 ? [...own, ["if", ifField()]] : [...own.slice(0, at), ["if", ifField()], ...own.slice(at)];
+  // The condition first, after the action's type: what most often decides how a rule reads
+  const fields: [string, Field][] = [["if", ifField()], ...Object.entries(model.schema.fields)];
   const added = extensionGroups(type as string).filter(([id]) => !fields.some(([name]) => name === id));
   return Object.fromEntries([...fields, ...added]);
 }

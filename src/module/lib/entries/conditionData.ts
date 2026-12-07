@@ -1,3 +1,4 @@
+import { takenByType } from "../../damage/application.js";
 import { tokenFor } from "../tokenResolver.js";
 import { insideWhom, fitsInside } from "../../services/interactions/carried.js";
 import { movementState } from "../../services/economy/movement.js";
@@ -34,15 +35,8 @@ function tokenDocumentOf(ref: TokenLike): TokenDocument.Implementation | undefin
 
 /** A target's applied damage from the use's damage list: `{ total, <type>: amount }` (healing and temporary hit points left out) */
 function takenBy(workflow: Workflow, targetUuid: string, actorUuid: string | undefined): Record<string, number> {
-  const list = workflow.damageList ?? [];
-  const entry = list.find(d => d.targetUuid === targetUuid || (!!actorUuid && d.actorUuid === actorUuid));
-  const taken: Record<string, number> = { total: 0 };
-  for (const { type, value } of entry?.calculatedDamages ?? []) {
-    if (["healing", "temphp", "midi-none", "vitality", "maximum"].includes(type) || !(value > 0)) continue;
-    taken[type] = (taken[type] ?? 0) + value;
-    taken.total += value;
-  }
-  return taken;
+  const entry = (workflow.damageList ?? []).find(d => d.targetUuid === targetUuid || (!!actorUuid && d.actorUuid === actorUuid));
+  return takenByType(entry?.calculatedDamages);
 }
 
 /** The use as entries read it */
@@ -205,8 +199,12 @@ export function entryConditionExtras(f: FoundEntry, context: EventContext, apply
     if (target) extra.outcome = byTarget.get(target) ?? {};
     // What this target took from the use once its damage is applied, by type and in all (after resistance and
     // vulnerability): @taken.necrotic in a heal formula (Sword of Life Stealing's temporary hit points)
-    if (target) Object.defineProperty(extra, "taken", { enumerable: true, get: () => takenBy(workflow, target, context.target?.actor?.uuid ?? undefined) });
+    if (target && !(context.event as { damage?: { calculatedDamages?: unknown } } | undefined)?.damage?.calculatedDamages)
+      Object.defineProperty(extra, "taken", { enumerable: true, get: () => takenBy(workflow, target, context.target?.actor?.uuid ?? undefined) });
   }
+  // The damage the event is about (damaged, with or without a use): what it took
+  const eventDamage = (context.event as { damage?: { calculatedDamages?: { type?: string, value?: number }[] } } | undefined)?.damage;
+  if (eventDamage?.calculatedDamages) Object.defineProperty(extra, "taken", { enumerable: true, get: () => takenByType(eventDamage.calculatedDamages) });
   // A near entry's creature: its token, how far, and whether it is the holder's ally (same disposition)
   if (f.near) {
     const own = tokenFor(f.actor);

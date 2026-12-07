@@ -43,4 +43,23 @@ export declare function regionRuleCount(activity: Activity): number;
 /** The activity's area rules in their first form written as its own rules (ids `area-<n>`); how many */
 export declare function convertRegionRules(activity: Activity): Promise<number>;
 export { isAreaEvent };
+export declare const AREA_ENDED = "area.ended";
+/** What an ended area gives its rules (`event.area`) and a `use` with `to: "area"` */
+export interface AreaSnapshot {
+    tokens: TokenDocument.Implementation[];
+    center?: {
+        x: number;
+        y: number;
+    };
+    elevation: number;
+    counts: Record<string, number>;
+}
+/** The counts kept on an area (a rule's `state` with `where: "area"`) */
+export declare function areaCounts(region: RegionDocument.Implementation | null | undefined): Record<string, number>;
+/** An area as its rules read it: its creatures, centre, elevation and counts */
+export declare function areaSnapshot(region: RegionDocument.Implementation, actor: Actor.Implementation | undefined): AreaSnapshot;
+/** The areas a rule's `state` with `where: "area"` keeps its counts on: the event's area, else its effect's */
+export declare function stateAreas(run: ActionRun): RegionDocument.Implementation[];
+/** Counts kept on an area (only numbers, in midi's own flag), by the GM when this user can't */
+export declare function setAreaCounts(region: RegionDocument.Implementation, counts: Record<string, number>): Promise<void>;
 export declare function registerAreaEvents(): void;

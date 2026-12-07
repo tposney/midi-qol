@@ -18,7 +18,7 @@ import { why } from "./module/lib/why.js";
 import { preview } from "./module/lib/preview.js";
 import { registeredEvents } from "./module/lib/entries/engine.js";
 import { registerTriggers } from "./module/lib/entries/triggerTypes.js";
-import { overlayToEdit, applyOverlayData, registerOverlay, registerOverlayPack, overlaySources, saveAsOverlay, unregisterOverlayPack, automationReport } from "./module/lib/entries/overlays.js";
+import { overlayToEdit, overlayDiff, applyOverlayData, registerOverlay, registerOverlayPack, overlaySources, saveAsOverlay, unregisterOverlayPack, automationReport } from "./module/lib/entries/overlays.js";
 import { cueForViewer } from "./module/lib/cues.js";
 import { takeAction } from "./module/lib/entries/activityActions.js";
 import { outcomes } from "./module/lib/outcomes.js";
@@ -163,6 +163,9 @@ export declare const midiLoadApi: {
         providers: typeof import("./module/api/services.js").providers;
         list: typeof import("./module/api/services.js").list;
         activeProviderId: typeof import("./module/api/services.js").activeProviderId;
+        hasOwnSelector: typeof import("./module/api/services.js").hasOwnSelector;
+        setting: typeof import("./module/api/services.js").serviceSetting;
+        setSetting: typeof import("./module/api/services.js").setServiceSetting;
         reportProblem: typeof import("./module/api/services.js").reportServiceProblem;
         problems: typeof import("./module/api/services.js").serviceProblems;
     };
@@ -247,16 +250,17 @@ export declare const midiLoadApi: {
     getTokenDocument: typeof getTokenDocument;
     shouldDisplaySaveDC: typeof shouldDisplaySaveDC;
     stanchDC: typeof stanchDC;
-    /** The Hiding condition: a creature's hide and its DC, whom it is hidden from, passive Perception, ending a hide, searching */
+    /** The Hiding condition: a creature's hide and its DC, whom it is hidden from, where it can hide, the light at a point, passive Perception, ending a hide */
     hiding: {
         endHide: typeof endHide;
         hiddenDC: typeof hiddenDC;
         hiddenFrom: typeof hiddenFrom;
         hidingCondition: typeof hidingCondition;
         hidingConditionId: typeof hidingConditionId;
+        hidingSpot: typeof hidingSpot;
+        lightLevelAt: typeof lightLevelAt;
         markHidden: typeof markHidden;
         passivePerception: typeof passivePerception;
-        searchHidden: typeof searchHidden;
     };
     /** The kinds of midi's own card notes, by name: `influence`, the Influence action's check */
     cardNoteKinds: {
@@ -484,6 +488,7 @@ export declare const midiLoadApi: {
         registerOverlay: typeof registerOverlay;
         applyOverlayData: typeof applyOverlayData;
         saveAsOverlay: typeof saveAsOverlay;
+        overlayDiff: typeof overlayDiff;
         overlayToEdit: typeof overlayToEdit;
         overlaySources: typeof overlaySources;
         automation: typeof automationReport;
@@ -628,6 +633,7 @@ export declare const midiLoadApi: {
         available: typeof import("./module/api/public.js").availableInteractions;
         run: typeof import("./module/api/public.js").runInteraction;
         list: typeof import("./module/api/public.js").registeredInteractions;
+        searchSkills: typeof import("./module/api/public.js").searchSkills;
         has: typeof import("./module/api/public.js").hasInteractions;
         registerTargetKind: typeof import("./module/api/public.js").registerTargetKind;
         targetKind: (subject: Token | PlaceableObject.Any | import("./module/api/public.js").InteractionTarget | null | undefined, ref: Token | PlaceableObject.Any | import("./module/api/public.js").InteractionTarget | null | undefined) => import("./module/api/public.js").InteractionTargetKind | undefined;
@@ -706,6 +712,7 @@ export declare const midiLoadApi: {
                 hint?: string;
                 choices?: Record<string, unknown>;
                 default?: unknown;
+                field?: foundry.data.fields.DataField.Any;
                 get?(): unknown;
                 set?(value: unknown): Promise<void>;
             }[];
@@ -713,6 +720,8 @@ export declare const midiLoadApi: {
             setting: import("./rules/registry.js").RuleSetting | string;
             service: string;
             label: string;
+            get?(key: string): unknown;
+            set?(key: string, value: unknown): Promise<void> | void;
             mechanic?: boolean;
         }[];
         declare: (info: import("./rules/registry.js").RuleInfo) => import("./rules/registry.js").RuleInfo;
@@ -942,7 +951,7 @@ import { beginPlayerWait, trackPlayerWait, settlePlayerWait, claimPlayerWait, kn
 import { addCardNote, cardNoteMessageData, registerCardNoteRenderer, unregisterCardNoteRenderer, removeCardNote, renderLinkedMessage, visibleRollTotal } from './module/lib/cardNotes.js';
 import { contestedRoll } from './module/lib/contestedRoll.js';
 import { endHide, hiddenDC, hiddenFrom, hidingCondition, hidingConditionId, markHidden, passivePerception } from './module/lib/hiding.js';
-import { searchHidden } from './module/services/interactions/search.js';
+import { hidingSpot, lightLevelAt } from './module/lib/hidingSpot.js';
 import { stanchDC } from './module/lib/stanch.js';
 import { applyStatusCondition as applyStatusConditionFn } from './module/utils.js';
 import { tokenName, tokenNameMarkup } from './module/lib/tokenNames.js';
@@ -958,8 +967,12 @@ import { coverFor } from "./module/services/cover/service.js";
 import { chooseTokens } from "./module/services/targetConfirmation/chooseTokens.js";
 import { allFlows, coarseStepOf, getFlow } from "./module/steps/flows.js";
 import { damageCalculationOrder, getDamageCalculationStep, registerDamageCalculationStep, removeDamageCalculationStep } from "./module/steps/damageCalculation.js";
-import { requestSaves, settingsProviderFor } from "./module/services/saveRequests/service.js";
-import { PendingSaves } from "./module/services/saveRequests/pending.js";
+import { requestRolls, rollRequest, settleRolls } from "./module/services/rollRequests/service.js";
+import { workflowAutoRoll } from "./module/services/rollRequests/adapters.js";
+import { registerRollKind, rollKind, rollKindIds } from "./module/services/rollRequests/kinds.js";
+import { routeRequest, supportsRequest } from "./module/services/rollRequests/route.js";
+import { PendingSaves } from "./module/services/rollRequests/pending.js";
+import { moduleRequest, moduleUse } from "./module/services/rollRequests/modules.js";
 import type { Activity } from "./globals.js";
 import { applyCalculatedDamage } from "./module/damage/application.js";
 import { BonusPromptApp } from "./module/services/rollBonuses/promptApp.js";
@@ -972,22 +985,44 @@ declare function midiSetupApi(humanoid: string[], InvisibleDisadvantageVisionMod
     configSettings: () => import("./module/settings.js").ConfigSettings;
     /** The 14.x release whose deprecation state midi-next matches (the compatibility line) */
     compatibilityLine: typeof compatibilityLine;
-    /** How targets' saves are asked: the provider midi's settings pick for a request, the service call, midi's own providers */
-    saveRequests: {
-        providerFor: typeof settingsProviderFor;
-        request: typeof requestSaves;
-        midiProvider: (id: string) => import("./module/api/public.js").SaveRequestProvider;
-        providers: {
-            readonly roll: "midi-qol.roll";
+    /** Roll requests (saves, checks, a module's kinds): a whole request, its parts, the kinds, midi's own adapters */
+    rollRequests: {
+        request: typeof rollRequest;
+        send: typeof requestRolls;
+        settle: typeof settleRolls;
+        route: typeof routeRequest;
+        supports: typeof supportsRequest;
+        registerKind: typeof registerRollKind;
+        kind: typeof rollKind;
+        kinds: typeof rollKindIds;
+        midiAdapter: (id: string) => import("./module/api/public.js").RollAdapter;
+        adapters: {
             readonly player: "midi-qol.player";
             readonly chat: "midi-qol.chat";
             readonly monks: "midi-qol.monks-tokenbar";
             readonly flash: "midi-qol.flash-rolls";
             readonly epic: "midi-qol.epic-rolls";
         };
+        workflowAutoRoll: typeof workflowAutoRoll;
         PendingSaves: typeof PendingSaves;
+        /** The roll modules midi's adapters ask (each one's dispatch, listeners and answer), a target's entry in their batches, a use's description for them */
+        modules: {
+            monks: import("./module/services/rollRequests/modules.js").RollModule & {
+                answer(waits: PendingSaves, message: ChatMessage.Implementation, update: ChatMessage.UpdateData): boolean;
+            };
+            flash: import("./module/services/rollRequests/modules.js").RollModule & {
+                answer(waits: PendingSaves, data: {
+                    actorUuid: string;
+                    roll: Roll.Any;
+                    total: number;
+                }): void;
+            };
+            epic: import("./module/services/rollRequests/modules.js").RollModule;
+        };
+        moduleRequest: typeof moduleRequest;
+        moduleUse: typeof moduleUse;
     };
-    debouncedUpdate: (document: ChatMessage.Implementation, updates: ChatMessage.UpdateData) => Promise<import("fvtt-types/src/foundry/common/abstract/document.mjs").default.Any | ChatMessage<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType | "midi-qol.damage" | "midi-qol.note"> | undefined>;
+    debouncedUpdate: (document: ChatMessage.Implementation, updates: ChatMessage.UpdateData) => Promise<ChatMessage<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType | "midi-qol.damage" | "midi-qol.note"> | undefined>;
     enableWorkflow: boolean;
     exportSettingsToJSON: typeof exportSettingsToJSON;
     fetchParams: () => void;

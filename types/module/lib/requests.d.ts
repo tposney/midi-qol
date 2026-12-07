@@ -54,6 +54,8 @@ export interface IncomingMeta {
     label?: string;
     kind?: string;
     actorUuid?: string;
+    /** A GM can answer it for the player from the player list (what claim races against, with the deadline) */
+    gmCanAnswer?: boolean;
 }
 /** A request shown in a choice the asked client's own UI can answer inline (the hub), instead of the handler's dialog */
 export interface InlineChoice {

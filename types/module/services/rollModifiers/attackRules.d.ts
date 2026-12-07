@@ -13,5 +13,6 @@ export declare function attackContext(query: RollQuery): {
 export declare const attackRollRules: Record<string, {
     label: string;
     contributor: RollModifierContributor;
+    setBy?: readonly string[];
 }>;
 export declare function registerAttackRollRules(): void;

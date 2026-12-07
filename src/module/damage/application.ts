@@ -52,6 +52,26 @@ export function calculatedDamage(options: object | undefined): Map<string, numbe
   return ((options as DamageOptions | undefined)?.[DAMAGE_BY_TYPE] as Map<string, number> | undefined) ?? new Map();
 }
 
+/** Not damage taken: healing, temporary hit points, midi's own types */
+const NOT_TAKEN = new Set(["healing", "temphp", "midi-none", "vitality", "maximum"]);
+
+/** The damage taken in calculated damages, by type and in all: `{ total, <type>: amount }` */
+export function takenByType(calculated: Iterable<{ type?: string, value?: number }> | undefined): Record<string, number> {
+  const taken: Record<string, number> = { total: 0 };
+  for (const { type, value } of calculated ?? []) {
+    if (!type || NOT_TAKEN.has(type) || !(Number(value) > 0)) continue;
+    taken[type] = (taken[type] ?? 0) + Number(value);
+    taken.total += Number(value);
+  }
+  return taken;
+}
+
+/**
+ * On an application's options (not stored): its `damaged` rules are raised by whoever asked for it, once the GM
+ * reports it applied (requestReverseDamageCard), not from the applyDamage fact
+ */
+export const RULES_RAISED_OPTION = "midiRulesRaised";
+
 function noteDamageTypes(options: DamageOptions, result: unknown) {
   if (!options || typeof options !== "object" || !Array.isArray(result)) return;
   const byType = new Map<string, number>();

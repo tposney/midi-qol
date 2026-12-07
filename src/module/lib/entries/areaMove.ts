@@ -51,6 +51,7 @@ async function pickOffset(region: V14RegionDocument, within: number): Promise<{ 
   return last;
 }
 
+/** `{ type: "moveArea", within, teleport? }`: the user moves the use's placed area up to `within` feet (Moonbeam, Cloud of Daggers); `teleport`: moved as a teleport */
 async function moveAreaAction(run: ActionRun): Promise<void> {
   const spec = run.action as MoveAreaSpec;
   const document = run.found.document as { item?: Item.Implementation, parent?: unknown };

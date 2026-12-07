@@ -2635,6 +2635,9 @@ fieldset.midi-qol-use-options .midi-qol-use-options-cost { opacity: 0.8; }
 .midi-qol-entries fieldset > legend > select { flex: 1 1 0; min-width: 0; width: auto; }
 /* A fieldset is otherwise as wide as its legend's longest option */
 .midi-qol-entries fieldset { min-width: 0; }
+.midi-qol-entries fieldset.midi-qol-entries-folded { padding-top: 0; padding-bottom: 0; }
+.midi-qol-entries fieldset.midi-qol-entries-folded > :not(legend) { display: none; }
+.midi-qol-entries .midi-qol-entries-fold { cursor: pointer; flex: 0 0 auto; }
 .midi-qol-entries .midi-qol-entries-line { padding: 2px 0; }
 .midi-qol-entries .midi-qol-entries-line > a { cursor: pointer; }
 .midi-qol-entries .midi-qol-entries-line > a:hover { text-shadow: 0 0 6px var(--color-shadow-primary); }

@@ -1,4 +1,4 @@
-import { type Workflow } from "../Workflow.js";
+import type { Workflow } from "../Workflow.js";
 import { type TargetOutcome } from "./outcomes.js";
 export interface UseTraceTarget {
     name: string | null;

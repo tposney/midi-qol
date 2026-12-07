@@ -18,6 +18,8 @@ import { diceControlHTML, pickedIn, wireDicePickers } from "../dicePicker.js";
 import type { PromptControlContributor } from "../../services/promptControls/service.js";
 import type { EntryAction } from "./types.js";
 import { raiseDealsDamage } from "./bearerEvents.js";
+import { onFact } from "../../api/contracts.js";
+import type { DamageApplied } from "../worldFacts.js";
 import { entryActivity } from "./activityActions.js";
 import { endUseEffects } from "./useChanges.js";
 import { chosenOr, collectEntries, conditionDataFor, entryHolds, holds, limitAllows, originActor, registerAction, registerEvent, runEvent, spendEntryLimit, type ActionRun, type EventContext } from "./engine.js";
@@ -155,12 +157,32 @@ export async function raiseUseConfigure(workflow: Workflow, usage: object): Prom
   return !workflow.aborted;
 }
 
-/** `damaged`: a target of the use took damage (with midi's isDamaged); `event.damage` is its damage entry */
-export async function raiseDamaged(workflow: Workflow, target: TokenDocument.Implementation | undefined, damage: Record<string, unknown>): Promise<void> {
-  if (!target || workflow.readOnly) return;
-  const context = targetContext(workflow, target, { damage });
-  if (context && anyEntries("damaged", context)) await runEvent("damaged", context);
-  await raiseDealsDamage(workflow, target);
+/**
+ * `damaged`: a creature's damage was applied; `event.damage` is its damage entry (`calculatedDamages`: by type). With
+ * a use (its damage, applied as the GM reports it) the use's context; without one, the creature's alone (dnd5e's card,
+ * a midi damage card's buttons, another module's applyDamage)
+ */
+export async function raiseDamaged(target: TokenDocument.Implementation | undefined, damage: Record<string, unknown>, workflow?: Workflow): Promise<void> {
+  const actorUuid = target?.actor?.uuid;
+  if (!target?.actor || !actorUuid || workflow?.readOnly) return;
+  const context: EventContext | undefined = workflow ? targetContext(workflow, target, { damage }) : { actor: target.actor, target, event: { damage } };
+  // Damage its own damaged rules deal it doesn't raise them again (no loop)
+  if (context && !raisingDamaged.has(actorUuid) && anyEntries("damaged", context)) {
+    raisingDamaged.add(actorUuid);
+    try { await runEvent("damaged", context); } finally { raisingDamaged.delete(actorUuid); }
+  }
+  if (workflow) await raiseDealsDamage(workflow, target);
+}
+const raisingDamaged = new Set<string>();
+
+/** Damage applied that no request raises the rules of (creature.damaged): a use's own are raised by its request */
+function onDamageFact(payload: Readonly<DamageApplied>) {
+  if (payload.rulesRaised || payload.direct) return;
+  const actor = fromUuidSync(payload.actorUuid, { strict: false });
+  const token = actor instanceof Actor ? tokenFor(actor as Actor.Implementation) : undefined;
+  if (!token) return;
+  const calculatedDamages = Object.entries(payload.types).map(([type, value]) => ({ type, value }));
+  return raiseDamaged(token, { calculatedDamages, totalDamage: payload.amount, hpDamage: payload.amount });
 }
 
 /* What the use's entries contributed */
@@ -655,7 +677,8 @@ export function registerUseEvents() {
   registerEvent("saveSucceeded", { label: "The bearer made its save against a use" });
   registerEvent("damaging", { label: "The bearer is about to take a use's damage (event.damage: worked out, not applied)" });
   registerEvent("healing", { label: "The bearer is about to be healed by a use" });
-  registerEvent("damaged", { label: "The bearer took a use's damage" });
+  registerEvent("damaged", { label: "The bearer took damage (applied: a use's, a damage card's, another module's)" });
+  onFact<DamageApplied>("creature.damaged", "midi-qol.entries.damaged", onDamageFact);
   registerEvent("roll.preRoll", { label: "Before the bearer's roll (modifiers and bonuses)" });
   registerEvent("roll.preResult", { label: "The bearer's roll is made, before its result (bonuses)" });
   registerEvent("roll.postResult", { label: "After the bearer's roll's result (bonuses)" });
@@ -664,6 +687,7 @@ export function registerUseEvents() {
   registerAction("abort", abortAction);
   registerAction("bonus", bonusAction);
   register("promptControls", "midi-qol.chosenDice", chosenDiceControl, { label: "midi-qol.Services.Member.rerollDice" });
+  /** `{ type: "heal", formula, healingType?, to? }`: healing (`healingType`: healing or temphp): at once for `to: "self"` or a target after the use's damage, else added to the use's rolls for its targets */
   registerAction("heal", run => useDamageAction(run, true));
   register("rollModifiers", "midi-qol.entries", { for: entryRollModifiers }, { label: "midi-qol.Services.Member.rules" });
   register("damageContributions", "midi-qol.entries", {

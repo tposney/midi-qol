@@ -123,6 +123,7 @@ function resolveTo(run: ActionRun, spec: string, from: TokenDocument.Implementat
 
 const REDIRECT_EVENTS = new Set(["targeted", "attacked", "hit"]);
 
+/** `{ type: "retarget", to, orLose? }` at targeted, attacked or hit: the attack goes to another creature (`self`, `bearer`, `none`, or `choose`: the attacker picks; `orLose`: no pick loses the attack). Not for area uses */
 async function retargetAction(run: ActionRun) {
   const workflow = run.context.workflow;
   const from = run.context.target;
@@ -176,6 +177,7 @@ function countsAfter(state: Record<string, number>, spec: Record<string, unknown
   return state;
 }
 
+/** `{ type: "state", values, where? }`: counts kept for this rule on its effect (`entry.counts`): a number sets, `"+1"` / `"-1"` adds; `where: "area"` keeps them on the use's area instead (`event.area.counts`) */
 async function stateAction(run: ActionRun) {
   const effect = run.found.document;
   const spec = run.action.values as Record<string, unknown> | undefined;

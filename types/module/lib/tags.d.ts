@@ -60,5 +60,11 @@ export declare function tagValue(workflow: Workflow, name: string, target?: Toke
 export declare function tagsView(workflow: Workflow, target?: TokenDocument.Implementation, data?: Record<string, unknown>): Record<string, unknown>;
 /** The tags that need no use, for a condition read outside one */
 export declare function dataTagsView(data: Record<string, unknown>): Record<string, unknown>;
+/** The identifiers of the user's items whose effects the target has (an effect's origin: the item, or one of its activities) */
+/** A creature's active effects that one of `user`'s items applied, with that item's identifier (Gut Shot, Hunter's Mark) */
+export declare function effectsFromUserItems(creature: Actor.Implementation | null | undefined, user: Actor.Implementation | null | undefined): {
+    effect: ActiveEffect.Implementation;
+    identifier: string;
+}[];
 export declare function registerMidiTags(): void;
 export {};

@@ -7,7 +7,8 @@ export interface MidiSettingEntry {
     /** Its tab before the reorganisation: the panel's search still finds it by that tab's name */
     was?: string;
     /** How the panel draws it (absent: no row of its own) */
-    control?: "checkbox" | "select" | "multiselect" | "number" | "text";
+    /** "schema": an optional rule's setting, drawn from its rule's schema field (label, hint, control, limits: src/rules/registry.ts ruleSchemaControl) */
+    control?: "checkbox" | "select" | "multiselect" | "number" | "text" | "schema";
     /**
      * select: each choice described, the selected one's shown under the hint (following the select): a lang key whose
      * children are the choices, or each choice's own lang key. A language with its own hint but none of these (a hint

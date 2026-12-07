@@ -45,6 +45,7 @@ export function invisibilityDenied(workflow: Workflow | undefined, actor: Actor.
   return perceptions.get(workflow)?.get(actor.uuid)?.invisible === false;
 }
 
+/** `{ type: "cover", level?, ignore? }` at cover: the target's cover from this use set to `level`, or the levels the use ignores (Sacred Flame: half and three-quarters) */
 async function coverAction(run: ActionRun) {
   const workflow = run.context.workflow;
   const spec = run.action.level;
@@ -63,6 +64,7 @@ async function coverAction(run: ActionRun) {
   for (const level of [ignore ?? []].flat()) if (LEVELS.includes(level as CoverLevel)) found.ignore.add(level as CoverLevel);
 }
 
+/** `{ type: "perception", invisible }` at perception: whether the creature gains from being Invisible in this use (`false`: Shining Smite's light) */
 async function perceptionAction(run: ActionRun) {
   const workflow = run.context.workflow;
   const spec = typeof run.action.invisible === "boolean" ? { invisible: run.action.invisible } : undefined;

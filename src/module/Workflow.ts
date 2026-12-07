@@ -49,7 +49,7 @@ import { bonusCheck, defaultRollOptions, buildPreComputedAdvantageMap, checkActi
 import { collectRollModifiers } from "./services/rollModifiers/service.js";
 import { collectDamageContributions } from "./services/damageContributions/service.js";
 import { reveals } from "./services/revealPolicy/service.js";
-import { raiseDamaged, raiseUseEvents } from "./lib/entries/useEvents.js";
+import { raiseUseEvents } from "./lib/entries/useEvents.js";
 import { runOnUseLines } from "./lib/entries/onUseRun.js";
 import { entryCoverFor } from "./lib/entries/serviceEvents.js";
 import { applyRetarget, takeRetarget } from "./lib/entries/redirection.js";
@@ -6254,7 +6254,6 @@ export class Workflow {
     if ((damages.hpDamage !== 0 || damages.tempDamage > 0 || damagedAtZero) && (this.hitTargets.has(token) || this.hitTargetsEC.has(token) || this.otherActivity?.save || this.otherActivity?.check)) {
       let healedDamaged = damages.hpDamage < 0 ? "isHealed" : "isDamaged";
       await asyncHooksCallAll(`midi-qol.${healedDamaged}`, hookTarget(token), { item: this.item, workflow: this, damageItem: damages, ditem: damages });
-      if (healedDamaged === "isDamaged") await raiseDamaged(this, tokenFor(token), damages as unknown as Record<string, unknown>);
       const actorOnUseMacros = onUseTable(token.actor);
       // TODO applyTokenDamageMany can get here without a workflow `this`: guarded, not fixed
       if (this.runOnUseMacros) {

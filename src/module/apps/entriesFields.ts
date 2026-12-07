@@ -81,7 +81,7 @@ export function groupsOf(fields: Fields, source: Obj, where: string, prefix: str
     if (field instanceof foundry.data.fields.SchemaField) {
       const set = fieldset("midi-qol-entries-sub", esc(i18n(label)));
       set.append(...groupsOf(field.fields, isObj(value) ? value : {}, where, `${key}.`, own));
-      groups.push(set);
+      groups.push(foldUnlessSet(set, value));
       continue;
     }
     // A list of records (an examine's results): each its fields, added and removed
@@ -93,7 +93,7 @@ export function groupsOf(fields: Fields, source: Obj, where: string, prefix: str
         one.append(...groupsOf(records.fields, isObj(record) ? record : {}, where, `${key}.${k}.`, own));
         set.append(one);
       });
-      groups.push(set);
+      groups.push(foldUnlessSet(set, value));
       continue;
     }
     groups.push(foundry.applications.fields.createFormGroup({ label: i18n(label), input: inputFor(field, value, where, key, own) }));
@@ -124,6 +124,27 @@ export const button = (action: string, icon: string, data: Record<string, string
 
 export const moveButtons = (action: string, data: Record<string, string>) =>
   button(action, "fa-arrow-up", { ...data, dir: "-1" }, "midi-qol.Entries.Form.Up") + button(action, "fa-arrow-down", { ...data, dir: "1" }, "midi-qol.Entries.Form.Down");
+
+/** Whether a stored value holds anything (an object: any of its values) */
+export const hasValue = (value: unknown): boolean => value !== undefined && value !== null && value !== "" && value !== false
+  && !(Array.isArray(value) && !value.length) && !(isObj(value) && !Object.values(value).some(hasValue));
+
+/** A section with nothing stored, folded under its heading (a chevron opens it) */
+export function foldUnlessSet(set: HTMLFieldSetElement, value: unknown): HTMLFieldSetElement {
+  if (hasValue(value)) return set;
+  set.classList.add("midi-qol-entries-folded");
+  const legend = set.querySelector(":scope > legend");
+  const toggle = document.createElement("a");
+  toggle.className = "midi-qol-entries-fold";
+  toggle.innerHTML = `<i class="fa-solid fa-chevron-right"></i>`;
+  toggle.addEventListener("click", event => {
+    event.preventDefault();
+    const folded = set.classList.toggle("midi-qol-entries-folded");
+    toggle.innerHTML = `<i class="fa-solid fa-chevron-${folded ? "right" : "down"}"></i>`;
+  });
+  legend?.prepend(toggle);
+  return set;
+}
 
 export function fieldset(className: string, legend: string): HTMLFieldSetElement {
   const set = document.createElement("fieldset");
@@ -197,11 +218,9 @@ export function withMore(fields: Fields, source: Obj, where: string, own: OwnCho
   const seldom = names.filter(name => more.has(name));
   if (!seldom.length) return groupsOf(fields, source, where, "", own);
   const pick = (list: string[]) => Object.fromEntries(list.map(name => [name, fields[name]]));
-  const set = (value: unknown): boolean => value !== undefined && value !== null && value !== "" && value !== false
-    && !(Array.isArray(value) && !value.length) && !(isObj(value) && !Object.values(value).some(set));
   const fold = document.createElement("details");
   fold.className = "midi-qol-entries-more";
-  fold.open = opened.has(where) || seldom.some(name => set(source[name]));
+  fold.open = opened.has(where) || seldom.some(name => hasValue(source[name]));
   fold.innerHTML = `<summary>${esc(i18n("midi-qol.Entries.Form.More"))}</summary>`;
   fold.addEventListener("toggle", () => { if (fold.open) opened.add(where); else opened.delete(where); });
   fold.append(...groupsOf(pick(seldom), source, where, "", own));

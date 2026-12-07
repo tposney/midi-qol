@@ -57,10 +57,12 @@ export const MIDI_ACTION_SENTENCES: Readonly<Record<string, ActionSentence>> = {
       ? card("Activity.Then.near", { max: friendlyFormula(near.max ?? 1), who: card(nearWhoKey(near.disposition)), within: String(near.within ?? 30) })
       : to === "target" ? say("Action.useTo.target")
       : to === "area" ? say("Action.useTo.area")
+      // Not at a use's events: the bearer or owner, not "the user"
+      : to === "self" && !w.atUse ? w.creature("self", "self")
       : card(`Activity.Then.to.${["targets", "hitTargets", "missedTargets", "failedSaves", "saveTargets", "self", "retarget"].includes(to) ? to : "targets"}`);
     const chain = a.chain ? `, ${card("Activity.Then.chain", { n: friendlyFormula(a.chain) })}` : "";
     const placed = a.place === "target" ? ` ${say("Action.usePlace")}` : "";
-    return say("Action.useOn", { activity: activityName(a.activity, context), targets }) + placed + chain;
+    return say(w.atUse ? "Action.useOn" : "Action.useOnNow", { activity: activityName(a.activity, context), targets }) + placed + chain;
   }),
   state: sentence(a => {
     return say(a.where === "area" ? "Action.stateArea" : "Action.state", { pairs: Object.entries(part(a.values)).map(([k, v]) => `${k} ${v}`).join(", ") });

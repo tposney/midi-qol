@@ -369,6 +369,7 @@ async function removeByFilter(run: ActionRun, actor: Actor.Implementation, spec:
   }
 }
 
+/** `{ type: "effect", mode, what, to, expiry?, dependsOn?, dependsOnItem? }`: applies (`mode: "apply"`) or removes an effect or status (`what`: a status id, an effect of the item by id or name, a uuid, or a filter on removal) to or from `to`. `expiry`: when the applied copy ends; `dependsOn`: ends with concentration or another of the item's effects */
 async function effectAction(run: ActionRun) {
   const mode = run.action.mode;
   if (mode !== "apply" && mode !== "remove") return;

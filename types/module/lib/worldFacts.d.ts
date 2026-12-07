@@ -1,5 +1,5 @@
 import { type UseInPlainTerms } from "./useCause.js";
-import type { Workflow } from "../Workflow.js";
+import { Workflow } from "../Workflow.js";
 interface About {
     actorUuid: string;
     userId: string;
@@ -149,9 +149,72 @@ export declare const deathSaveRolled: {
     raise(payload: DeathSaveRolled): void;
     readonly heard: boolean;
 };
-/** Another client's fact */
-export declare function receiveWorldFact(id: string, payload: About): void;
+declare const relayed: {
+    "use.ended": {
+        raise(payload: UseEnded): void;
+        readonly heard: boolean;
+    };
+    "use.attackRolled": {
+        raise(payload: UseAttackRolled): void;
+        readonly heard: boolean;
+    };
+    "use.damageRolled": {
+        raise(payload: UseDamageRolled): void;
+        readonly heard: boolean;
+    };
+    "use.completed": {
+        raise(payload: UseFact): void;
+        readonly heard: boolean;
+    };
+    "concentration.rolled": {
+        raise(payload: ConcentrationRolled): void;
+        readonly heard: boolean;
+    };
+    "deathSave.rolled": {
+        raise(payload: DeathSaveRolled): void;
+        readonly heard: boolean;
+    };
+    "creature.damaged": {
+        raise(payload: DamageApplied): void;
+        readonly heard: boolean;
+    };
+    "creature.healed": {
+        raise(payload: DamageApplied): void;
+        readonly heard: boolean;
+    };
+    "creature.tempHealed": {
+        raise(payload: DamageApplied): void;
+        readonly heard: boolean;
+    };
+    "attack.rolled": {
+        raise(payload: AttackRolled): void;
+        readonly heard: boolean;
+    };
+    "activity.used": {
+        raise(payload: ActivityUsed): void;
+        readonly heard: boolean;
+    };
+    "spell.cast": {
+        raise(payload: SpellCast): void;
+        readonly heard: boolean;
+    };
+};
+type Relayed = keyof typeof relayed;
+interface CarriedFact {
+    id: Relayed;
+    payload: About;
+    token?: string;
+}
 export declare const DAMAGE_APPLIED_OPTION = "midiDamageApplied";
+/**
+ * The application's damage facts, put on its actor update's options (midi's stamp of every application,
+ * dnd5e.preApplyDamage): the update every client receives carries them
+ * @param actor the actor damaged
+ * @param amount dnd5e's amount
+ * @param options dnd5e's applyDamage options (the facts are kept on them for the application's end)
+ * @returns the value for the update's carried facts, if any is worth sending
+ */
+export declare function damageFactsForUpdate(actor: Actor.Implementation, amount: number, options: object): CarriedFact[] | undefined;
 /** A use's attack rolled, its damage rolled, the use finished, or the use over: raised by the step, after the hook of the same place */
 export declare function raiseUseFact(id: "use.attackRolled" | "use.damageRolled" | "use.completed" | "use.ended", workflow: Workflow): void;
 export declare function registerWorldFacts(): void;

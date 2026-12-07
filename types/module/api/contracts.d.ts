@@ -102,7 +102,6 @@ export declare function pointsPlaced(place: string): string[];
 export declare function runPlaced<C extends object>(pointId: string, place: string, context: C, stopped?: (context: C) => boolean): Promise<void>;
 export declare function stoppedBy(context: object): string | undefined;
 /** The facts something hears on this client */
-export declare function factsHeard(): string[];
 export declare const factsApi: {
     register: typeof onFact;
     once: typeof onceFact;

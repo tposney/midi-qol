@@ -12,8 +12,6 @@ export interface Step {
      * inserted into. A wrapper calls `ctx.next()` to run what it wraps; a replacement returns the step to go to.
      */
     run?: (ctx: StepContext) => unknown;
-    /** The card's queued writes are written when the step ends (a milestone: the card shows its result). */
-    flush?: boolean;
     /** A marker, not run: Suspend. */
     marker?: boolean;
     /**

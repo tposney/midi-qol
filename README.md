@@ -29,6 +29,7 @@
 | **Flanking/Flanked** | Optional flanking/flanked rules with multiple calculation methods |
 | **OverTime Effects** | Damage/saves at start/end of turn (burning, poison, hold person, etc.) |
 | **Undo System** | Revert recent rolls and damage application |
+| **Rules** | Automation as data on actors, activities, items, effects and world objects: events, conditions and actions, no macro needed ([Rules](#rules)) |
 | **Macro Integration** | OnUse macros, damage bonus macros, and hooks for extending item functionality |
 
 Midi-QOL is highly configurable with quick-start presets for common play styles, from full automation to completely manual rolling.
@@ -40,6 +41,7 @@ Midi-QOL is highly configurable with quick-start presets for common play styles,
 - [Quick Start](#quick-start)
 - [Installation & Compatibility](#installation--compatibility)
 - [Configuration Reference](#configuration-reference)
+- [Rules](#rules)
 - [Features Guide](#features-guide)
 - [Flags Reference](#flags-reference)
 - [Optional Rules](#optional-rules)
@@ -53,6 +55,7 @@ Midi-QOL is highly configurable with quick-start presets for common play styles,
 - [Flowchart](/docs/flowchart.md) ([with saves before damage](/docs/flowchart_save-before-dmg.md))
 - [Getting Started](/Getting%20Started.md)
 - [Macros](/MACROS.md)
+- [Rules](https://github.com/tposney/midi-qol/wiki/midi-next-Rules) and [From on-use macros to rules](/docs/OnUseToRules-2026-12-04.md)
 - [Workflow Fields](/docs/workflowfields-2026-11-17.md)
 
 ---
@@ -686,6 +689,105 @@ Actor Type: any
     any:
       rwak: { playlistName: "Midi Item Tracks", soundName: "bowshot" }
 ```
+
+---
+
+# Rules
+
+midi-next's biggest change: most automation that needed a macro is now a **rule**, a few lines of data that midi runs
+itself. A rule says *when* something happens (`on`), *whose* event it is (`who`), *whether* it applies (`if`) and
+*what* midi does (`do`). The entry editor shows rules as sentences ("When the bearer is hit, if the attacker applied
+this, deal 1d6 necrotic damage to the target"), as a form, and as JSON. The JSON is short enough that the examples
+here use it: it is what you paste into a rule.
+
+The full guide, with many more worked examples, every event, action and condition name, offers, costs and limits:
+[Rules](https://github.com/tposney/midi-qol/wiki/midi-next-Rules). Bringing on-use macros across: [From on-use macros to rules](/docs/OnUseToRules-2026-12-04.md).
+
+## Where rules live
+
+A rule belongs to a document, and hears that document's events. Before midi-next automation hung off an item's use;
+now each of these can carry rules of its own:
+
+| Home | Hears by default | Example |
+|---|---|---|
+| **Activity** (its Rules tab) | uses of the activity | a save made at advantage by Large targets |
+| **Item** (sheet header menu → Rules) | uses of the item; with `who: { "is": "self" }` every use its owner makes | Dragon Slayer's extra damage; Blessed Healer |
+| **Effect** (its Midi QOL settings) | events of the creature it is on, wherever it is applied | Hex on the hexed creature; Sanctuary's ward; Regeneration |
+| **Enchantment** | the enchanted item's uses, while it lasts | a spell that enchants a weapon |
+| **Actor** (`flags.midi-qol.entries`, set by a module or script) | the creature's own events | creature-wide behaviour |
+| **World object** (Midi QOL World) | the creature acting on it | a lever that opens a door, a chest's trap, an inscription |
+| **Overlay / registered rule** | items matched by identifier, with nothing written to them | Midi QOL Content's overlays for SRD items |
+
+## Worked examples
+
+A weapon that deals more damage to dragons (on the item):
+
+```json
+{ "id": "dragon-slayer", "on": "use.target.hit", "if": "isA(target, 'dragon')",
+  "do": [{ "type": "damage", "formula": "3d6", "to": "target" }] }
+```
+
+Hex (on the effect Hex applies to its target): the caster's hits deal 1d6 necrotic, and the curse ends when the target
+drops to 0 hit points so the caster can move it.
+
+```json
+[
+  { "id": "hex.damage", "on": "hit", "if": "source.actor?.uuid === origin.actor?.uuid",
+    "do": [{ "type": "damage", "formula": "1d6", "damageType": "necrotic", "to": "target" }] },
+  { "id": "hex.drop", "on": "droppedToZero", "do": [{ "type": "end" }] }
+]
+```
+
+Spirit Guardians (on the casting activity): the area's save when a creature enters it or ends its turn there.
+
+```json
+[
+  { "id": "area-1", "on": "area.entered", "do": [{ "type": "use", "activity": "spirit-guardians-save" }] },
+  { "id": "area-2", "on": "area.turnEnd", "do": [{ "type": "use", "activity": "spirit-guardians-save" }] }
+]
+```
+
+A Troll's Regeneration (on its effect): heals at the start of its turn unless fire or acid damaged it since its last
+turn started.
+
+```json
+{ "id": "regeneration", "on": "turnStart",
+  "if": "attributes.hp.value < attributes.hp.effectiveMax && !((takenSinceTurn.fire ?? 0) > 0 || (takenSinceTurn.acid ?? 0) > 0)",
+  "do": [{ "type": "use", "activity": "5cGvjZJIJVicjJ3d", "to": "self" }] }
+```
+
+Song of Defense (on the item): a reaction that reduces damage the bearer is about to take, while Bladesong is up.
+
+```json
+{ "id": "song", "on": "damaging", "offer": "reaction", "activity": "mqeSongDefense00",
+  "if": "self.actor.appliedEffects.some(e => e.name === 'Bladesong')",
+  "do": [{ "type": "damageChange", "stage": "flatReduction", "amount": "-5" }] }
+```
+
+Quickened Spell (an overlay on the feature): a checkbox in the casting dialog, paid in sorcery points.
+
+```json
+{ "id": "quickened", "who": { "is": "self" }, "offer": "casting", "group": "metamagic",
+  "cost": { "amount": 2, "from": ["metamagic-adept", "font-of-magic"] },
+  "on": "use.configure", "if": "tags.use.kind === 'spell' && tags.use.activation === 'action'",
+  "do": [{ "type": "change", "activation": "bonus" }] }
+```
+
+## What rules can do
+
+- **Events**: a use's steps (`use.configure`, `use.hit`, `use.target.saveFailed`, `use.end`...), what happens to the
+  bearer (`targeted`, `hit`, `damaging`, `damaged`, `healing`, `droppedToZero`, `gainsCondition`...), what it does
+  (`attacks`, `casts`, rolls), turns and rounds, movement (`entersReach`, `moved`), areas (`area.entered`,
+  `area.turnEnd`), and actions offered on the bearer's turn (`action`).
+- **Actions**: damage and healing, saves and checks with `then`/`else`, using another activity, applying and removing
+  effects, ending the effect, advantage and other roll modifiers, bonuses and rerolls, changing damage about to be
+  taken, changing the use (range, activation, damage type), retargeting, moving creatures, counters, tables, and
+  `macro` for anything else.
+- **Conditions** read the creature that has the rule (`self`), the actor (`source`), the target, whoever applied the
+  effect (`origin`), the event, facts about the use (`tags.use.*`), damage taken (`taken.<type>`,
+  `takenSinceTurn.<type>`) and choices made.
+- **Offers and limits**: ask the player, spend a reaction, a toggle on the sheet, a checkbox when casting; once per
+  turn, round, use, effect or day; a cost in uses or resources; one of a group per use.
 
 ---
 

@@ -5,10 +5,16 @@
  *   other modules wrap it to adjust its answers.
  * - A "contributors" service runs every available provider and the caller combines their results.
  *
+ * The table's choice (midi's settings, `setServiceChoices`): which provider a single service with no selector of its
+ * own uses. A contributor that is a rule of its own is switched by its rule's setting (src/rules/registry.ts).
+ *
  * Other modules register in the `midi-qol.registerServices` hook (fired at midi's init with this registry) or later
  * through `MidiQOL.services`. Names are listed in docs/surface.json.
  */
 export type ServiceKind = "single" | "contributors";
+/** The step of a use a service is asked at, in order; a service asked at none of them has no step */
+export declare const SERVICE_STEPS: readonly ["targeting", "attack", "hit", "saves", "damage", "use"];
+export type ServiceStep = typeof SERVICE_STEPS[number];
 /**
  * The provider type of each service, by id. A service's file adds its entry by declaration merging, so
  * `MidiQOL.services.get("cover")` is typed; another module's own service does the same from its types.
@@ -36,6 +42,46 @@ export declare function serviceProblems(): ServiceProblem[];
  * @param err the error caught, if there was one
  */
 export declare function reportServiceProblem(serviceId: string, providerId: string, message: string, err?: unknown): void;
+/** What the table chose for a single service: its provider */
+export interface ServiceChoice {
+    provider?: string;
+}
+/** Where the table's choices are read from (midi: its settings). Cached providers are forgotten. */
+export declare function setServiceChoices(reader: (serviceId: string) => ServiceChoice | undefined): void;
+/**
+ * Settings a service, a provider or a contributor declares: a schema (Foundry data fields by key: a field's label, hint,
+ * choices and initial are the setting's). The settings panel draws them while the provider or contributor is in use.
+ * With no `get` and `set` midi keeps the values (in its own settings, by service and provider: saved with the world,
+ * exported with midi's settings); read one with `MidiQOL.services.setting(serviceId, providerId, key)`.
+ *
+ *   MidiQOL.services.register("cover", "my-module", provider, { label: "My Module", settings: {
+ *     schema: () => ({ strict: new foundry.data.fields.BooleanField({ label: "Strict corners", initial: false }) }) } });
+ *   MidiQOL.services.setting("cover", "my-module", "strict")   // false until the table sets it
+ *
+ * A module that keeps the values itself gives both: get: key => game.settings.get("my-module", key),
+ * set: (key, value) => game.settings.set("my-module", key, value).
+ */
+export interface ServiceSettings {
+    /** Made when asked for: Foundry's field classes exist only after init */
+    schema: () => Record<string, unknown>;
+    get?(key: string): unknown;
+    set?(key: string, value: unknown): Promise<unknown> | unknown;
+}
+/** Where midi keeps the values of settings declared without storage of their own (midi: its config settings); `memberId` "" is the service's own */
+export interface ServiceSettingsStore {
+    get(serviceId: string, memberId: string, key: string): unknown;
+    set(serviceId: string, memberId: string, key: string, value: unknown): Promise<unknown> | unknown;
+}
+export declare function setServiceSettingsStore(store: ServiceSettingsStore): void;
+/**
+ * A declared setting's value: from its own storage, else what midi keeps, else its field's initial value.
+ * @param serviceId the service's id
+ * @param memberId the provider or contributor that declared it; "" for a setting of the service itself
+ * @param key the setting's key in the schema
+ */
+export declare function serviceSetting(serviceId: string, memberId: string, key: string): unknown;
+/** Sets a declared setting: through its own storage, else kept by midi */
+export declare function setServiceSetting(serviceId: string, memberId: string, key: string, value: unknown): Promise<void>;
 export interface WrapperOptions {
     /** Higher wraps outermost (is asked first); equal priorities keep registration order. Default 0. */
     priority?: number;
@@ -49,13 +95,21 @@ export interface ProviderOptions {
     available?: () => boolean;
     /** For a settings drop-down. */
     label?: string;
+    /** Its own settings, drawn in the settings panel while it is in use. */
+    settings?: ServiceSettings;
+    /** The settings panel's controls (by form name: a config key) that switch or shape it: the panel copies them beside it. */
+    setBy?: readonly string[];
 }
 /** midi only: declare a service. */
 export declare function defineService<P>(id: string, options: {
     kind: ServiceKind;
+    label?: string;
     description: string;
     selector?: () => string | undefined;
     contract?: number;
+    settings?: ServiceSettings;
+    step?: ServiceStep;
+    setBy?: readonly string[];
 }): {
     register: (providerId: string, provider: P, providerOptions?: ProviderOptions) => void;
     get: () => P | undefined;
@@ -110,18 +164,33 @@ export declare function entries<P>(serviceId: string): {
  * @param providerId the provider asked about
  */
 export declare function isProvider(serviceId: string, providerId: string): boolean;
+/**
+ * A service's providers or contributors, available or not, in registration order.
+ * @param serviceId the service's id
+ * @returns for each: `available` (its module active, its rule on), `active` (a single service's provider in use) and
+ * the `settings` it declared
+ */
 export declare function providers(serviceId: string): {
     id: string;
     label?: string;
     priority: number;
     available: boolean;
     active: boolean;
+    settings?: ServiceSettings;
+    setBy?: readonly string[];
 }[];
+/** Whether a single service's provider is picked by a setting of its own (not the table's general choice) */
+export declare function hasOwnSelector(serviceId: string): boolean;
+/** Every service; its `label` (a short name) and `description` as text in the user's language */
 export declare function list(): {
     id: string;
     kind: ServiceKind;
+    label?: string;
     description: string;
     contract?: number;
+    settings?: ServiceSettings;
+    step?: ServiceStep;
+    setBy?: readonly string[];
 }[];
 /** Forget cached providers, e.g. after a setting that selects one changed. */
 export declare function refreshServices(): void;
@@ -133,9 +202,13 @@ export declare function refreshServices(): void;
  */
 export declare function defineModuleService<P>(id: string, options: {
     kind: ServiceKind;
+    label?: string;
     description: string;
     selector?: () => string | undefined;
     contract?: number;
+    settings?: ServiceSettings;
+    step?: ServiceStep;
+    setBy?: readonly string[];
 }): {
     register: (providerId: string, provider: P, providerOptions?: ProviderOptions) => void;
     get: () => P | undefined;
@@ -155,6 +228,9 @@ export declare const servicesApi: {
     providers: typeof providers;
     list: typeof list;
     activeProviderId: typeof activeProviderId;
+    hasOwnSelector: typeof hasOwnSelector;
+    setting: typeof serviceSetting;
+    setSetting: typeof setServiceSetting;
     reportProblem: typeof reportServiceProblem;
     problems: typeof serviceProblems;
 };

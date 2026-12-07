@@ -63,6 +63,7 @@ async function usableNow(activity: ActivityLike, actor: Actor.Implementation): P
 const activityOf = (candidate: ResponseCandidate): ActivityLike | undefined =>
   candidate.activityUuid ? fromUuidSync(candidate.activityUuid, { strict: false }) as unknown as ActivityLike | undefined : undefined;
 
+/** `{ type: "reactionOffers", replace?, keep?, remove?, add? }` at reactionOffers: what the bearer's reaction prompt offers. `keep` / `remove` / `add` are conditions on an activity (`offered.item...`); `add` offers the bearer's own matching activities usable now; `replace` drops the others */
 async function reactionOffersAction(run: ActionRun) {
   const list = (run.context.event as { offers?: OfferList } | undefined)?.offers;
   if (!list) return { success: false };

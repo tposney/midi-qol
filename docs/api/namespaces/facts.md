@@ -100,4 +100,4 @@ places: readonly ["gm", "owner", "user", "all"]
 
 *No comment in the source.*
 
-Defined in `module/lib/worldFacts.ts:104`
+Defined in `module/lib/worldFacts.ts:106`

@@ -1,4 +1,5 @@
 import { DAMAGE_APPLIED_OPTION, damageFactsForUpdate } from "./lib/worldFacts.js";
+import { addTakenSinceTurn } from "./lib/takenSinceTurn.js";
 import { CARRIED } from "./lib/carried.js";
 import { tokenFor, tokenOf } from "./lib/tokenResolver.js";
 import { trace } from "./api/trace.js";
@@ -1469,6 +1470,8 @@ Hooks.on("dnd5e.preApplyDamage", (actor, amount, updates, options) => {
       afterDamageApplied(options, () => vitalityItem.update({ "system.uses.spent": newSpent }));
     }
   }
+  // In combat: the damage by type since its last turn started, in this update
+  addTakenSinceTurn(actor, updates, options);
   // Every client's updateActor then knows the change came through applyDamage, and gets its damage facts (lib/worldFacts.ts)
   const facts = damageFactsForUpdate(actor, Number(amount), options);
   stampDamageApplication(updates, options, { ...extraUpdateOptions, [DAMAGE_APPLIED_OPTION]: true, ...(facts ? { [CARRIED]: { facts } } : {}) });

@@ -24,6 +24,7 @@ export interface ChangeResult {
 }
 /**
  * Applies one change for a stage to `parts` (mutated in place). `counts` says which parts are damage a change may touch
- * (not healing, temp HP or display-only entries).
+ * (not healing, temp HP or display-only entries); a change that names healing or temphp touches those (a "can't regain
+ * hit points" change names healing).
  */
 export declare function applyDamageChange(stage: DamageStage, parts: DamagePart[], change: DamageChange, counts?: (part: DamagePart) => boolean): ChangeResult;

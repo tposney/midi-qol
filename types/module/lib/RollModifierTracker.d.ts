@@ -108,6 +108,7 @@ export declare class CriticalFumbleTracker {
     suppress(source: string, displayName?: string): void;
     /** Wins over everything else: true forces, false prevents */
     setOverride(value: boolean, source: string, displayName?: string): void;
+    clearOverride(): void;
     reset(): void;
     restore(state: {
         natural: boolean;
@@ -116,6 +117,12 @@ export declare class CriticalFumbleTracker {
         override: boolean | undefined;
     }): void;
 }
+/**
+ * An attack's critical or fumble against one target: the roll's part (its die, the attacker's flags, a called critical)
+ * with the target's (its grants and threshold, its defence roll, the rules and hooks that decided for it). An override
+ * decides, the target's first; then a suppression on either side; then natural or forced on either side.
+ */
+export declare function decideAgainst(roll: CriticalFumbleTracker, target?: CriticalFumbleTracker): boolean;
 /** Auto-fail, auto-success, min and max, with attribution. */
 export declare class RollValueTracker {
     #private;

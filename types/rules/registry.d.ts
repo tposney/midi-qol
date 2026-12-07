@@ -1,9 +1,11 @@
 import { configSettings } from "../module/settings.js";
 type OptionalRules = typeof configSettings.optionalRules;
 export type RuleSetting = keyof OptionalRules;
+/** Settings as a schema: made when asked for (Foundry's field classes exist only after init) */
+export type SettingsSchema = () => foundry.data.fields.DataSchema;
 /**
- * A setting a rule declares. midi's rules keep their values in ConfigSettings.optionalRules (`key` its key there); a
- * module's rule supplies `get` and `set` for its own storage.
+ * A rule's setting as it is listed: from its schema's field, or as the earlier form declared it. midi's rules keep
+ * their values in ConfigSettings.optionalRules (`key` its key there); a module's rule supplies `get` and `set`.
  */
 export interface RuleSettingSpec {
     key: string;
@@ -14,6 +16,8 @@ export interface RuleSettingSpec {
     /** For a select: value → label (or Foundry's select options) */
     choices?: Record<string, unknown>;
     default?: unknown;
+    /** The schema's field, for a form group drawn by Foundry */
+    field?: foundry.data.fields.DataField.Any;
     get?(): unknown;
     set?(value: unknown): Promise<void>;
 }
@@ -27,11 +31,16 @@ export interface RuleInfo {
     service: string;
     /** A lang key (or text): midi's is its switch setting's name */
     label: string;
-    /** The rule's settings, the switch first */
-    settings?: RuleSettingSpec[];
+    /** The rule's settings, the switch first: a schema, or the earlier list form */
+    settings?: SettingsSchema | RuleSettingSpec[];
+    /** A module's rule with a schema: where its values are kept */
+    get?(key: string): unknown;
+    set?(key: string, value: unknown): Promise<void> | void;
     /** A mechanic (incapacitated, raging): "nothing" is also off */
     mechanic?: boolean;
 }
+/** A rule's settings as listed, whichever form declared them */
+export declare function ruleSettingSpecs(info: RuleInfo): RuleSettingSpec[];
 /** The rule's configured value */
 export declare function ruleValue<K extends RuleSetting>(setting: K): OptionalRules[K] | undefined;
 /**
@@ -58,6 +67,21 @@ export declare function ruleSettingValue(spec: RuleSettingSpec): unknown;
  * @param value the setting's new value
  */
 export declare function setRuleSetting(ruleIdOrSetting: string, key: string, value: unknown): Promise<void>;
+/** How a schema's field is drawn: its control and what the control needs, from the field itself */
+export interface SchemaControl {
+    label: string;
+    hint?: string;
+    control: "checkbox" | "select" | "number" | "text";
+    choices?: Record<string, unknown>;
+    min?: number;
+    max?: number;
+    step?: number;
+}
+/**
+ * One of midi's own optional rule settings as its rule's schema describes it (the settings panel draws its row from this)
+ * @param key the setting's key in ConfigSettings.optionalRules (with or without the "optionalRules." prefix)
+ */
+export declare function ruleSchemaControl(key: string): SchemaControl | undefined;
 export declare const optionalRulesApi: {
     /** The rules with their state and their settings' current values (for a configuration panel) */
     list: () => {
@@ -74,6 +98,8 @@ export declare const optionalRulesApi: {
             /** For a select: value → label (or Foundry's select options) */
             choices?: Record<string, unknown>;
             default?: unknown;
+            /** The schema's field, for a form group drawn by Foundry */
+            field?: foundry.data.fields.DataField.Any;
             get?(): unknown;
             set?(value: unknown): Promise<void>;
         }[];
@@ -86,6 +112,9 @@ export declare const optionalRulesApi: {
         service: string;
         /** A lang key (or text): midi's is its switch setting's name */
         label: string;
+        /** A module's rule with a schema: where its values are kept */
+        get?(key: string): unknown;
+        set?(key: string, value: unknown): Promise<void> | void;
         /** A mechanic (incapacitated, raging): "nothing" is also off */
         mechanic?: boolean;
     }[];

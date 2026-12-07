@@ -48,6 +48,7 @@ function givenMacroName(giver: ActiveEffect.Implementation, name: string): strin
   return giver.origin ? `ItemMacro.${giver.origin}|${giver.origin}` : undefined;
 }
 
+/** `{ type: "macro", name, pass?, tag?, ownMacro? }`: runs a macro (ItemMacro, ActivityMacro, a world macro by name or uuid, `function.<path>`), told `tag` / `pass` as an on-use macro is; see docs/OnUseToRules */
 async function macroAction(run: ActionRun): Promise<ActionResult> {
   // ownMacro (an on-use line with no name, kept as a rule): the used activity's macro if it has one, else the item's
   const usedActivity = run.context.activity as { macro?: { command?: string } } | undefined;
