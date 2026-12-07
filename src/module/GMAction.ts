@@ -81,6 +81,7 @@ export let setupSocket = () => {
   registerSocketAndQuery("deleteItemEffects", deleteItemEffects);
   registerSocketAndQuery("deleteToken", deleteToken);
   registerSocketAndQuery("toggleTokenHidden", toggleTokenHidden);
+  registerSocketAndQuery("setAreaState", setAreaState);
   registerSocketAndQuery("gmOverTimeEffect", _gmOverTimeEffect);
   registerSocketAndQuery("localActivityOverTimeEffect", _localActivityOverTimeEffect);
   registerSocketAndQuery("monksTokenBarSaves", monksTokenBarSaves);
@@ -525,6 +526,15 @@ async function deleteToken(data: { tokenUuid: string }) {
   if (token) { // token will be a token document.
     token.delete();
   }
+}
+
+/** An area's counts (a rule's `state` kept on it): numbers only, in midi's own flag */
+async function setAreaState(data: { regionUuid: string, state: Record<string, unknown> }) {
+  const region = fromUuidSync(data.regionUuid, { strict: false });
+  if (!(region instanceof RegionDocument)) return;
+  const state = Object.fromEntries(Object.entries(data.state ?? {}).filter(([, value]) => typeof value === "number" && Number.isFinite(value)));
+  const update: Record<string, unknown> = { [`flags.${MODULE_ID}.areaState`]: state };
+  await region.update(update);
 }
 
 async function toggleTokenHidden(data: { tokenUuid: string, force?: boolean }) {

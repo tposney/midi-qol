@@ -11,7 +11,9 @@ import { getDistance } from "../../services/distance/service.js";
 import { meleeReach } from "../../services/economy/reach.js";
 import { isTracked, spend } from "../../services/economy/ledger.js";
 import { onTurnEvent } from "../turnEvents.js";
-import { actorEffectEntries, applyingActivity, conditionDataFor, entryHolds, registerEvent, takeEntry, type ActionRun, type EventContext } from "./engine.js";
+import { actorEffectEntries, applyingActivity, conditionDataFor, entryHolds, registerAction, registerEvent, takeEntry, type ActionRun, type EventContext } from "./engine.js";
+import { areaSnapshot, type AreaSnapshot } from "./areaEvents.js";
+import { unTimedExecuteAsGM } from "../../GMAction.js";
 import type { FoundEntry } from "./types.js";
 import { activityOf } from "./config.js";
 import { actorsFor, withActivityModifiers } from "./useEvents.js";
@@ -97,18 +99,27 @@ export async function activityRollAction(run: ActionRun, kind: "save" | "check" 
     console.warn(`midi-qol | entry ${run.found.entry.id}: no activity ${ref}`);
     return;
   }
-  // `to`: whom (as `for` elsewhere: self, target, taker...), else the event's target, the use's targets or the bearer
+  // `to`: whom (as `for` elsewhere: self, target, taker...), else the event's target, the use's targets or the bearer;
+  // "area": the creatures in the event's area, the use's cover measured from its centre and its counts as @trigger.area
+  const area = run.action.to === "area" ? eventArea(run) : undefined;
   const near = run.context.target ?? tokenFor(run.found.actor ?? run.context.actor) ?? null;
-  const subjects = typeof run.action.to === "string"
-    ? actorsFor(run.action.to, run, "target").map(actor => tokenFor(actor, { near })).filter((t): t is TokenDocument.Implementation => !!t)
+  const subjects = area ? area.tokens
+    : typeof run.action.to === "string" ? actorsFor(run.action.to, run, "target").map(actor => tokenFor(actor, { near })).filter((t): t is TokenDocument.Implementation => !!t)
     : subjectsOf(run);
   if (!subjects.length) return;
+  // `place: "target"`: a summon activity's creatures placed where the (first) subject is (raised where it fell)
+  const placeAt = run.action.place === "target" ? subjects[0] : undefined;
+  const trigger = area ? { mod: 0, area: { counts: area.counts } } : undefined;
   // `rollModifier` (`rolls`): on the subjects' rolls of that use (a save with disadvantage)
   const used = await withActivityModifiers(run, activity.uuid ?? "", subjects.map(t => t.actor?.uuid).filter((u): u is string => !!u), () => completeActivityUse(activity, {
     consume: { action: false, resources: false, spellSlot: false },
+    // Placed by the rule: created there (dnd5e otherwise creates summons only when the activity prompts)
+    ...(placeAt ? { create: { summons: true }, summons: { placements: [{ x: placeAt.x, y: placeAt.y, elevation: placeAt.elevation }] } } : {}),
     midiOptions: {
       targetUuids: subjects.map(t => t.uuid).filter((uuid): uuid is string => !!uuid),
-      workflowOptions: { targetConfirmation: "none", autoRollAttack: true, autoRollDamage: "always", fastForwardAttack: true, fastForwardDamage: true, isTriggered: true }
+      ...(trigger ? { trigger } : {}),
+      workflowOptions: { targetConfirmation: "none", autoRollAttack: true, autoRollDamage: "always", fastForwardAttack: true, fastForwardDamage: true, isTriggered: true,
+        ...(area?.center ? { coverOrigin: { ...area.center, elevation: area.elevation } } : {}) }
     }
   }, { configure: false }, {}) as Promise<Workflow | undefined>);
   if (!used) return;
@@ -319,7 +330,34 @@ function onRenderActionCard(_message: ChatMessage.Implementation, html: HTMLElem
   }
 }
 
+/** The event's area: as it ended (`area.ended`), else the region of the area event as it is now */
+function eventArea(run: ActionRun): AreaSnapshot | undefined {
+  const event = run.context.event;
+  const ended = event?.area as AreaSnapshot | undefined;
+  if (ended?.tokens) return ended;
+  const region = typeof event?.region === "string" ? fromUuidSync(event.region, { strict: false }) : undefined;
+  return region instanceof RegionDocument ? areaSnapshot(region, run.context.actor) : undefined;
+}
+
+/**
+ * `{ type: "hide", to?, hidden? }`: the tokens of the subjects (`to` as a use's: self, target...; else the event's target
+ * or the bearer) hidden, or shown with `hidden: false` (a corpse a zombie rose from)
+ */
+async function hideAction(run: ActionRun): Promise<void> {
+  const near = run.context.target ?? tokenFor(run.found.actor ?? run.context.actor) ?? null;
+  const tokens = typeof run.action.to === "string"
+    ? actorsFor(run.action.to, run, "target").map(actor => tokenFor(actor, { near })).filter((t): t is TokenDocument.Implementation => !!t)
+    : subjectsOf(run);
+  const hidden = run.action.hidden !== false;
+  for (const token of tokens) {
+    if (token.hidden === hidden || !token.uuid) continue;
+    if (token.isOwner) await token.update({ hidden });
+    else await unTimedExecuteAsGM("toggleTokenHidden", { tokenUuid: token.uuid, force: hidden });
+  }
+}
+
 export function registerActivityActions() {
+  registerAction("hide", hideAction);
   registerEvent("action", { label: "An action a creature can take (the bearer, or one near it): listed at the bearer's turn start" });
   onTurnEvent("turnStart", "midi-qol.entryActions", ({ actor }) => postActionCard(actor));
   Hooks.on("renderChatMessageHTML", (message, html) => onRenderActionCard(message, html));

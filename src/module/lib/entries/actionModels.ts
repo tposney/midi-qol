@@ -169,7 +169,9 @@ export function registerMidiActionModels(): void {
   model("check", () => ({ ...rollFields("check"), label: label(), ...tickCard("check") }), { ability: "str", dc: 10 }, "activity?,ability?,skill?");
   model("use", () => ({ activity: select(F("use"), activities), item: itemRef(F("activityItem")),
     to: whom(F("useTo"), () => ({ target: say("midi-qol.Entries.Option.use.target"),
-      ...Object.fromEntries(["targets", "hitTargets", "missedTargets", "failedSaves", "saveTargets", "self", "near", "retarget"].map(v => [v, say(`midi-qol.TriggeredActivityTargetOptions.${v}`)])) })),
+      ...Object.fromEntries(["targets", "hitTargets", "missedTargets", "failedSaves", "saveTargets", "self", "near", "retarget"].map(v => [v, say(`midi-qol.TriggeredActivityTargetOptions.${v}`)])),
+      area: say("midi-qol.Entries.Option.use.to.area") })),
+    place: select(F("usePlace"), words("use", "place", ["target"])),
     near: group(F("near"), { within: num(F("nearWithin")), max: formula(F("nearMax")),
       disposition: select(F("nearDisposition"), () => Object.fromEntries(["any", "enemy", "ally"].map(v => [v, say(`midi-qol.Chain.Disposition.${v}`)]))) }),
     rollAs: select(F("useRollAs"), () => Object.fromEntries(["self", "firstTarget", "firstHitTarget", "firstMissedTarget", "firstSaveTarget", "firstFailedSaveTarget"].map(v => [v, say(`midi-qol.TriggeredActivityRollAsOptions.${v}`)]))),
@@ -187,7 +189,8 @@ export function registerMidiActionModels(): void {
   model("count", () => ({ counts: select(F("countKind"), words("count", "counts", ["saves", "fails"])), max: num(F("countMax")),
     mode: select(F("countMode"), words("count", "mode", ["remove", "permanent"])), replacement: str(F("countEffect")), reset: num(F("countReset")),
     only: select(F("countOnly"), words("count", "only", ["reset"])) }), { counts: "saves" });
-  model("state", () => ({ values: new PairsField({ ...opt, label: F("state") }) }), { values: {} });
+  model("state", () => ({ values: new PairsField({ ...opt, label: F("state") }), where: select(F("stateWhere"), words("state", "where", ["area"])) }), { values: {} });
+  model("hide", () => ({ to: to("hide", ["self", "target", "event.creature"]), hidden: tri(F("hidden")) }), {}, "hidden=false");
   model("change", () => ({ spellLevel: formula(F("spellLevel")), activation: select(F("activation"), listed("activationTypes")),
     range: amount(F("range"), configured("distanceUnits")), duration: amount(F("duration"), configured("timePeriods")),
     components: multi(F("components"), () => Object.fromEntries(["none", "vocal", "somatic", "material"].map(c => [c, say(`midi-qol.Sentence.Condition.Component.${c}`)]))),

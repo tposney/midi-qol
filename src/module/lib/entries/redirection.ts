@@ -5,6 +5,7 @@ import { getDistance } from "../../services/distance/service.js";
 import { askUser, registerRequestHandler, type IncomingRequest } from "../requests.js";
 import { chosenOr, entryState, originActor, registerAction, runEvent, setEntryState, type ActionRun } from "./engine.js";
 import { addTargetDamageChange, targetContext } from "./useEvents.js";
+import { areaCounts, setAreaCounts, stateAreas } from "./areaEvents.js";
 
 /*
  * Redirection: `{ retarget: { to, by?, orLose? } }` at a target event (the target the event is about):
@@ -166,15 +167,26 @@ async function retargetAction(run: ActionRun) {
  * `{ type: "state", values: { key: value } }`: the entry's state on its effect (`@entry.counts.<key>` in its formulas and conditions): a
  * number sets, "+n" / "-n" adds (Mirror Image's destroyed duplicates).
  */
-async function stateAction(run: ActionRun) {
-  const effect = run.found.document;
-  const spec = run.action.values as Record<string, unknown> | undefined;
-  if (!(effect instanceof ActiveEffect) || !spec || typeof spec !== "object") return;
-  const state = entryState(effect, run.found.entry.id);
+/** The counts after a `state` action's values: a number sets, "+n" / "-n" adds */
+function countsAfter(state: Record<string, number>, spec: Record<string, unknown>): Record<string, number> {
   for (const [key, value] of Object.entries(spec)) {
     if (typeof value === "number") state[key] = value;
     else if (typeof value === "string" && /^[+-]\d+$/.test(value.trim())) state[key] = (state[key] ?? 0) + Number(value.trim());
   }
+  return state;
+}
+
+async function stateAction(run: ActionRun) {
+  const effect = run.found.document;
+  const spec = run.action.values as Record<string, unknown> | undefined;
+  if (!spec || typeof spec !== "object") return;
+  // Kept on the area (a charging spell's bead): what its area rules read as event.area.counts, whatever ends first
+  if (run.action.where === "area") {
+    for (const region of stateAreas(run)) await setAreaCounts(region, countsAfter(areaCounts(region), spec));
+    return;
+  }
+  if (!(effect instanceof ActiveEffect)) return;
+  const state = countsAfter(entryState(effect, run.found.entry.id), spec);
   await setEntryState(effect, run.found.entry.id, state);
   // The counts this entry's later actions read (an `end` after it)
   const counts = (run.conditionData.entry as { counts?: Record<string, number> } | undefined);

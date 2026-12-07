@@ -1798,6 +1798,8 @@ export type RollMessageConfig = {
 export type ActivityUseConfiguration = InexactPartial<{
   create: {
     measuredTemplate?: boolean;
+    /** Create a summon activity's creatures (dnd5e's default: only when the activity prompts) */
+    summons?: boolean;
   };
   concentration: {
     begin: boolean;

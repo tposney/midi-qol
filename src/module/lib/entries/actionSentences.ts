@@ -56,12 +56,14 @@ export const MIDI_ACTION_SENTENCES: Readonly<Record<string, ActionSentence>> = {
     const targets = to === "near"
       ? card("Activity.Then.near", { max: friendlyFormula(near.max ?? 1), who: card(nearWhoKey(near.disposition)), within: String(near.within ?? 30) })
       : to === "target" ? say("Action.useTo.target")
+      : to === "area" ? say("Action.useTo.area")
       : card(`Activity.Then.to.${["targets", "hitTargets", "missedTargets", "failedSaves", "saveTargets", "self", "retarget"].includes(to) ? to : "targets"}`);
     const chain = a.chain ? `, ${card("Activity.Then.chain", { n: friendlyFormula(a.chain) })}` : "";
-    return say("Action.useOn", { activity: activityName(a.activity, context), targets }) + chain;
+    const placed = a.place === "target" ? ` ${say("Action.usePlace")}` : "";
+    return say("Action.useOn", { activity: activityName(a.activity, context), targets }) + placed + chain;
   }),
   state: sentence(a => {
-    return say("Action.state", { pairs: Object.entries(part(a.values)).map(([k, v]) => `${k} ${v}`).join(", ") });
+    return say(a.where === "area" ? "Action.stateArea" : "Action.state", { pairs: Object.entries(part(a.values)).map(([k, v]) => `${k} ${v}`).join(", ") });
   }),
   change: sentence(a => {
     return say("Action.change", { what: Object.entries(changeSpec(a)).map(([k, v]) => {

@@ -678,6 +678,7 @@
   ],
   "entryEvents": [
     "action",
+    "area.ended",
     "attacked",
     "attacks",
     "bloodied",
@@ -747,6 +748,7 @@
     "fails",
     "grantAttacks",
     "heal",
+    "hide",
     "macro",
     "modifier",
     "move",
@@ -834,6 +836,7 @@
     "advantage.concentration",
     "advantage.deathSave",
     "area",
+    "areaState",
     "band",
     "bloodsense",
     "bonusChoices",

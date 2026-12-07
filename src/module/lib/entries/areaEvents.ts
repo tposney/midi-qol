@@ -1,6 +1,10 @@
 import type { Activity } from "../../../globals.js";
+import { MODULE_ID } from "../../../midi-qol.js";
 import { fromActorUuid } from "../../utils.js";
-import { allItemEntries, collectEntries, registerActivityEntryReader, registerEvent, runEvent, type ActionRun, type EventContext } from "./engine.js";
+import { preferredActiveGM, unTimedExecuteAsGM } from "../../GMAction.js";
+import { computeTargetsFromTemplates, regionShapeOrigin } from "../../activities/activityHelpers.js";
+import { tokenFor } from "../tokenResolver.js";
+import { allItemEntries, applyingActivity, collectEntries, registerActivityEntryReader, registerEvent, runEvent, type ActionRun, type EventContext } from "./engine.js";
 import { AREA_EVENTS, isAreaEvent, onArea, regionRulesAsEntries, type AreaTrigger, type RegionRule } from "./regionRuleEntries.js";
 import type { Entry, EntryAction, FoundEntry } from "./types.js";
 import { activityOf } from "./config.js";
@@ -227,7 +231,83 @@ export async function convertRegionRules(activity: Activity): Promise<number> {
 
 export { isAreaEvent };
 
+/*
+ * `area.ended`: an area an activity placed is gone (deleted by hand, with the spell or concentration that held it, or
+ * expired). Raised once, on the active GM, for the rules of that activity and of its item, whatever the area's
+ * behaviour: `event.area` is its creatures as it ended (midi's area targeting), its centre, elevation and counts.
+ */
+export const AREA_ENDED = "area.ended";
+
+/** What an ended area gives its rules (`event.area`) and a `use` with `to: "area"` */
+export interface AreaSnapshot { tokens: TokenDocument.Implementation[], center?: { x: number, y: number }, elevation: number, counts: Record<string, number> }
+
+const onEnded = (entry: Entry) => [entry.on].flat().includes(AREA_ENDED);
+
+/** The rules of the activity that placed the area and of its item, for `area.ended` */
+function endedEntries(context: EventContext): FoundEntry[] {
+  const activity = context.activity;
+  const item = activity ? itemOf(activity) : undefined;
+  if (!activity || !item) return [];
+  const id = (activity as Named).id;
+  return allItemEntries(item).filter(f => onEnded(f.entry) && (f.home === "activity" ? (f.document as Named).id === id : f.home === "item" && f.document instanceof Item));
+}
+
+/** The counts kept on an area (a rule's `state` with `where: "area"`) */
+export function areaCounts(region: RegionDocument.Implementation | null | undefined): Record<string, number> {
+  const state: unknown = region ? foundry.utils.getProperty(region, `flags.${MODULE_ID}.areaState`) : undefined;
+  return state && typeof state === "object" ? { ...(state as Record<string, number>) } : {};
+}
+
+/** The creatures in an area: midi's area targeting from the placing creature's token */
+function areaTokens(region: RegionDocument.Implementation, actor: Actor.Implementation | undefined): TokenDocument.Implementation[] {
+  return computeTargetsFromTemplates([region], tokenFor(actor)).map(token => token.document);
+}
+
+/** An area as its rules read it: its creatures, centre, elevation and counts */
+export function areaSnapshot(region: RegionDocument.Implementation, actor: Actor.Implementation | undefined): AreaSnapshot {
+  return { tokens: areaTokens(region, actor), center: regionShapeOrigin(region), elevation: region.elevation?.bottom ?? 0, counts: areaCounts(region) };
+}
+
+async function areaEnded(region: RegionDocument.Implementation, options: { undo?: boolean } | undefined): Promise<void> {
+  if (!preferredActiveGM()?.isSelf || options?.undo) return;
+  const activity = areaActivity({ region });
+  const actor = (activity as { actor?: Actor.Implementation } | undefined)?.actor;
+  if (!activity || !actor) return;
+  const context: EventContext = { actor, activity, item: itemOf(activity) };
+  if (!endedEntries(context).length) return;
+  context.event = { region: region.uuid, area: areaSnapshot(region, actor) };
+  await runEvent(AREA_ENDED, context);
+}
+
+/** The regions an effect's rule keeps its area counts on: the areas its applying activity placed, on its bearer's scene */
+function effectAreas(effect: ActiveEffect.Implementation): RegionDocument.Implementation[] {
+  const activity = applyingActivity(effect) as Named | undefined;
+  const bearer = effect.parent instanceof Actor ? effect.parent : undefined;
+  const scene = tokenFor(bearer)?.parent ?? canvas?.scene;
+  if (!activity?.uuid || !scene) return [];
+  return scene.regions.filter(region => foundry.utils.getProperty(region, "flags.dnd5e.activity") === activity.uuid);
+}
+
+/** The areas a rule's `state` with `where: "area"` keeps its counts on: the event's area, else its effect's */
+export function stateAreas(run: ActionRun): RegionDocument.Implementation[] {
+  const uuid = run.context.event?.region;
+  if (typeof uuid === "string") {
+    const region = fromUuidSync(uuid, { strict: false });
+    return region instanceof RegionDocument ? [region] : [];
+  }
+  return run.found.document instanceof ActiveEffect ? effectAreas(run.found.document) : [];
+}
+
+/** Counts kept on an area (only numbers, in midi's own flag), by the GM when this user can't */
+export async function setAreaCounts(region: RegionDocument.Implementation, counts: Record<string, number>): Promise<void> {
+  const update: Record<string, unknown> = { [`flags.${MODULE_ID}.areaState`]: counts };
+  if (region.isOwner) await region.update(update);
+  else await unTimedExecuteAsGM("setAreaState", { regionUuid: region.uuid, state: counts });
+}
+
 export function registerAreaEvents() {
   for (const eventId of Object.values(AREA_EVENTS)) registerEvent(eventId);
+  registerEvent(AREA_ENDED, { label: "The area the activity placed ends", collect: endedEntries });
+  Hooks.on("deleteRegion", (region, options) => void areaEnded(region as RegionDocument.Implementation, options as { undo?: boolean }).catch(err => console.warn("midi-qol | area.ended", err)));
   registerActivityEntryReader("midi-qol.regionRules", regionRuleEntries);
 }
