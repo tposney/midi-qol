@@ -5836,8 +5836,8 @@ export class Workflow {
   }
 
   /**
-   * A target's SaveDetails, with magic resistance and advantage. With several choices (abilities, skills or tools)
-   * each one's advantage is in advantageByChoice.
+   * A target's SaveDetails, with magic resistance and advantage. Each choice's advantage (abilities, skills or tools) is in
+   * advantageByChoice, the roll's own trackers: what changes them at preTargetSave reaches the roll.
    * @param target the target that saves
    * @param context the roll's DC, type, abilities, skills and tools, whether it is against magic, and the user's disposition
    */
@@ -5907,7 +5907,9 @@ export class Workflow {
     saveDetails.isConcentrationCheck = isConcentrationCheck;
 
     // A roll is one type, so one map covers its choices. Trackers go through socketlib as toJSON(); GMAction rebuilds them.
-    if (choiceIds.length > 1) saveDetails.advantageByChoice = preComputedMap;
+    // Always passed, one choice too: the roll uses these trackers, so a preTargetSave change to one (a suppressed
+    // disadvantage) applies; otherwise the roll worked them out again from the flags
+    saveDetails.advantageByChoice = preComputedMap;
 
     if (saveDetails.isFriendly && saveDetails.modifierTracker) {
       if (this.activity.friendlySave === "friendlyFail") {
