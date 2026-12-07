@@ -402,8 +402,8 @@ export const midiLoadApi = {
   playerWaits: { begin: beginPlayerWait, track: trackPlayerWait, settle: settlePlayerWait, claim: claimPlayerWait, known: knownPlayerWaits, endOwnedBy: endPlayerWaitsOwnedBy },
   // What an automation module's macros (midi-qol-content's CAT macros) use
   applyStatusCondition: applyStatusConditionFn, getTokenDocument: getTokenDocumentFn, shouldDisplaySaveDC, stanchDC,
-  /** The Hiding condition: a creature's hide and its DC, whom it is hidden from, passive Perception, ending a hide, searching */
-  hiding: { endHide, hiddenDC, hiddenFrom, hidingCondition, hidingConditionId, markHidden, passivePerception, searchHidden },
+  /** The Hiding condition: a creature's hide and its DC, whom it is hidden from, where it can hide, the light at a point, passive Perception, ending a hide */
+  hiding: { endHide, hiddenDC, hiddenFrom, hidingCondition, hidingConditionId, hidingSpot, lightLevelAt, markHidden, passivePerception },
   /** The kinds of midi's own card notes, by name: `influence`, the Influence action's check */
   cardNoteKinds: { influence: INFLUENCE_NOTE_KIND },
   addCardNote,
@@ -763,6 +763,7 @@ Hooks.once('init', async function () {
   registerTriggerEntries();
   registerAreaEvents();
   registerActivityActions();
+  registerHideSearchActions();
   registerMagicalEffects();
   registerActionFeatures();
   bridgeContractEvents();
@@ -1438,7 +1439,8 @@ import { addCardNote, cardNoteMessageData, registerCardNoteRenderer, unregisterC
 import { contestedRoll, setupContestNote } from './module/lib/contestedRoll.js';
 import { INFLUENCE_NOTE_KIND, setupInfluenceNote } from './module/lib/influenceNote.js';
 import { endHide, hiddenDC, hiddenFrom, hidingCondition, hidingConditionId, markHidden, passivePerception } from './module/lib/hiding.js';
-import { searchHidden } from './module/services/interactions/search.js';
+import { hidingSpot, lightLevelAt } from './module/lib/hidingSpot.js';
+import { registerHideSearchActions } from './module/lib/entries/hideSearchActions.js';
 import { stanchDC } from './module/lib/stanch.js';
 import { applyStatusCondition as applyStatusConditionFn, getTokenDocument as getTokenDocumentFn } from './module/utils.js';
 import { setupTokenNames, tokenName, tokenNameMarkup } from './module/lib/tokenNames.js';
@@ -1805,6 +1807,11 @@ function setupMidiFlags() {
   daeFieldBrowserFields.push(`flags.${MODULE_ID}.initiativeNoDisadv`);
   booleanFormula(`flags.${MODULE_ID}.ignoreNearbyFoes`);
   daeFieldBrowserFields.push(`flags.${MODULE_ID}.ignoreNearbyFoes`);
+  // Where the creature can hide (lib/hidingSpot.ts): dim light is enough; a creature at least one size larger is enough
+  booleanFormula(`flags.${MODULE_ID}.hide.dimLight`);
+  daeFieldBrowserFields.push(`flags.${MODULE_ID}.hide.dimLight`);
+  booleanFormula(`flags.${MODULE_ID}.hide.behindLarger`);
+  daeFieldBrowserFields.push(`flags.${MODULE_ID}.hide.behindLarger`);
   booleanFormula(`flags.${MODULE_ID}.noOpportunityAttacks`);
   daeFieldBrowserFields.push(`flags.${MODULE_ID}.noOpportunityAttacks`);
   booleanFormula(`flags.${MODULE_ID}.ignoreDisengage`);

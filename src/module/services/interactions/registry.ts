@@ -74,8 +74,8 @@ export interface InteractionDefinition {
   available?(context: InteractionContext): string | undefined | null | false | void;
   /** Whether it is offered at all here (Escape only to a grappled creature); default: always */
   relevant?(context: InteractionContext): boolean;
-  /** An action item's activity used against the target (its use charges its own cost) */
-  activity?(context: InteractionContext): Activity | undefined | null;
+  /** An action item's activity used against the target (its use charges its own cost); false: the choice was cancelled */
+  activity?(context: InteractionContext): Activity | undefined | null | false | Promise<Activity | undefined | null | false>;
   run?(context: InteractionContext): Promise<unknown> | unknown;
   /** Listing order (higher first) */
   priority?: number;
@@ -465,7 +465,8 @@ export async function runInteraction(id: string, subjectRef: TargetRef, targetRe
     return { done: false, reason: label("midi-qol.Interactions.Reason.unknown") };
   const reason = gmOnly(target, kind) ? label("midi-qol.Interactions.Reason.unknown") : reasonFor(definition, context);
   if (reason) return { done: false, reason };
-  const activity = definition.activity?.(context);
+  const activity = await definition.activity?.(context);
+  if (activity === false) return { done: false };
   if (activity) {
     const targetUuids = target instanceof TokenDocument && target.uuid ? [target.uuid] : [];
     const workflow = await completeActivityUse(activity, { midiOptions: { targetUuids, workflowOptions: { targetConfirmation: "none" } } }, {}, {});
@@ -494,12 +495,18 @@ export function registeredInteractions(): { id: string, label: string, targets: 
   return interactions.entries().map(e => ({ id: e.id, label: label(e.value.label), targets: [e.value.targets].flat(), range: e.value.range, sight: e.value.sight }));
 }
 
+/** The skills a Search can be made with (the GM's setting: Perception and Investigation by default) */
+export function searchSkills(): string[] {
+  return Array.isArray(configSettings.searchSkills) && configSettings.searchSkills.length ? [...configSettings.searchSkills] : ["prc", "inv"];
+}
+
 export const interactionsApi = {
   register: registerInteraction,
   unregister: unregisterInteraction,
   available: availableInteractions,
   run: runInteraction,
   list: registeredInteractions,
+  searchSkills,
   has: hasInteractions,
   registerTargetKind,
   targetKind: (subject: TargetRef, ref: TargetRef) => { const token = tokenFor(subject as TokenDocument.Implementation); return token ? targetOf(token, ref).kind : undefined; },

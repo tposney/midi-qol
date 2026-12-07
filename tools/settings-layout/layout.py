@@ -56,7 +56,7 @@ layout=[
  ("combat","hud","midi-qol.Config.Box.hud",[{"part":"hudRoles"}],{"note":"midi-qol.Hud.TableHint"}),
  ("interactions","movement","midi-qol.Config.Box.movement",["enforceMovement","proneStanding","forcedMovementProvider"],{}),
  ("interactions","opportunityAttacks","midi-qol.Config.Box.opportunityAttacks",["opportunityAttacks","recordAOO"],{}),
- ("interactions","interactions","midi-qol.Config.Box.interactions",["interactions",{"key":"grappleProvider","shownWhen":"interactions"}],{}),
+ ("interactions","interactions","midi-qol.Config.Box.interactions",["interactions",{"key":"grappleProvider","shownWhen":"interactions"},{"key":"hideRequirement","shownWhen":"interactions"},{"key":"searchSkills","shownWhen":"interactions"},{"key":"searchConfirm","shownWhen":"interactions"}],{}),
  ("interactions","interactionReach","midi-qol.Config.Box.interactionReach",[{"part":"interactionReach"}],{"shownWhen":"interactions"}),
  ("interactions","clickToAttack","midi-qol.ClickToAttack.Name",["clickToAttack"],{}),
  ("services","services",None,[{"part":"services"}],{"note":"midi-qol.Services.Blurb"}),

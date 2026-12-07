@@ -1,8 +1,12 @@
 import { MODULE_ID } from "../../midi-qol.js";
 import { checkRule, configSettings } from "../settings.js";
 import { isHiddenFrom } from "../services/perception/service.js";
-import { applyStatusCondition } from "../utils.js";
+import { applyStatusCondition, getSpeaker } from "../utils.js";
 import { unTimedExecuteAsGM } from "../GMAction.js";
+import { addCardNote } from "./cardNotes.js";
+import { hidingSpot } from "./hidingSpot.js";
+import { tokenFor } from "./tokenResolver.js";
+import { Workflow } from "../Workflow.js";
 
 /**
  * dnd5e's Hiding status works as Invisible towards the creatures that don't perceive the hider. While Foundry (or
@@ -34,6 +38,7 @@ export function initHiding() {
       if (result || !observer || statusId !== CONFIG.specialStatusEffects.INVISIBLE) return result;
       return hiddenFrom(this, observer);
     }, "WRAPPER");
+  registerHidingHooks();
 }
 
 export const HIDING = "hiding";
@@ -77,15 +82,52 @@ export function hiddenFrom(target: TokenDocument.Implementation, viewer: TokenDo
 }
 
 /*
- * Hide and Search, shared by the Hide / Search interactions and the CAT-triggered macros (midi-qol-content: scripts/cat/actions/hide.mjs).
- * A hide is dnd5e's Hiding status with midi's data on it: the find DC (the Stealth total), the card it was reported
- * on, and its end: DAE's 1Attack on the condition itself, unless a separate timer effect carries it (the macros,
- * for CPR's items: the condition and that effect are each other's dnd5e dependents).
+ * A hide is dnd5e's Hiding status with midi's data on it: the find DC (the Stealth total) and the card it was made on
+ * (a uuid). Whoever applies it (midi's hide action or interaction, CPR's generic hide, a macro), a hide with a DC is held
+ * to where the creature stands as it is created (hidingSpot, the Hide Requirement setting) and the GM is told of it.
+ * It ends on the hider's attack roll (DAE's 1Attack), a spell it casts with a Verbal component, or being found (Search).
+ * A hide without a DC (the token HUD) is the GM's: never checked or reported.
  */
 
-const conditionUuid = (actor: Actor.Implementation) => `${actor.uuid}.ActiveEffect.${hidingConditionId()}`;
-const dependsOn = (effect: ActiveEffect.Implementation, uuid: string) =>
-  !!(effect.flags?.dnd5e as { dependents?: { uuid: string }[] } | undefined)?.dependents?.some(d => d.uuid === uuid);
+export type HideRequirement = "enforce" | "tell" | "off";
+interface HiddenData { dc?: number, card?: string, checked?: boolean }
+const hiddenData = (effect: ActiveEffect.Implementation) => effect.flags?.[MODULE_ID]?.hidden as HiddenData | undefined;
+
+const say = (key: string, data: Record<string, string> = {}) => game.i18n?.format(`midi-qol.Hiding.${key}`, data) ?? key;
+const gmIds = () => game.users!.filter(u => u.isGM).map(u => u.id!);
+const ownerIds = (actor: Actor.Implementation) => game.users!.filter(u => u.isGM || actor.testUserPermission(u, "OWNER")).map(u => u.id!);
+const names = (tokens: TokenDocument.Implementation[]) => tokens.map(t => t.name).join(", ");
+
+async function post(actor: Actor.Implementation, html: string, card: string | undefined, whisper: string[]) {
+  const note = card ? await addCardNote(card, html, { whisper }) : undefined;
+  if (!note) await ChatMessage.create({ speaker: getSpeaker(actor), content: html, whisper });
+}
+
+/** The card of the use that is applying a hide made without one (CPR's): its item's running workflow here */
+function useCard(effect: ActiveEffect.Implementation): string | undefined {
+  let source: unknown = effect.origin ? fromUuidSync(effect.origin, { strict: false }) : undefined;
+  while (source && !(source instanceof Item) && (source as { parent?: unknown }).parent) source = (source as { parent?: unknown }).parent;
+  return source instanceof Item ? Workflow.runningFor(source as Item.Implementation)?.itemCardUuid : undefined;
+}
+
+/**
+ * Whether the creature's hide is refused where it stands: with the requirement enforced and an enemy seeing it, its
+ * owners are told why; with it reported, the GM is told and the hide goes ahead
+ */
+function refused(actor: Actor.Implementation, card: string | undefined): boolean {
+  const mode = (configSettings.hideRequirement ?? "enforce") as HideRequirement;
+  const token = mode === "off" ? undefined : tokenFor(actor);
+  if (!token) return false;
+  const { seenBy } = hidingSpot(token);
+  if (!seenBy.length) return false;
+  const data = { name: actor.name ?? "", seen: names(seenBy) };
+  if (mode === "enforce") {
+    void post(actor, `<p>${say("Refused", data)}</p>`, card, ownerIds(actor));
+    return true;
+  }
+  void post(actor, `<p>${say("Seen", data)}</p>`, card, gmIds());
+  return false;
+}
 
 async function deleteEffectsOf(actor: Actor.Implementation, ids: string[]) {
   if (!ids.length) return;
@@ -94,7 +136,7 @@ async function deleteEffectsOf(actor: Actor.Implementation, ids: string[]) {
 }
 
 /**
- * Ends a hide (its condition; a timer effect goes with it as its dependent)
+ * Ends a hide
  * @param actor the hiding creature; nothing is done for one not hiding
  */
 export async function endHide(actor: Actor.Implementation | null | undefined): Promise<void> {
@@ -103,24 +145,59 @@ export async function endHide(actor: Actor.Implementation | null | undefined): P
 }
 
 /**
- * The creature hides with this DC to find it: an earlier hide ends first
+ * The creature hides with this DC to find it, if it can hide where it stands (else false): an earlier hide ends first
  * @param actor the creature that hides
  * @param dc the DC to find it, stored on the condition
- * @param options `card`: the card the hide was reported on, stored on the condition; `timer`: an effect that ends the hide, instead of its next attack roll
+ * @param options `card`: the uuid of the card the hide was made on, where it is reported
  */
-export async function markHidden(actor: Actor.Implementation, dc: number, options: { card?: string, timer?: ActiveEffect.Implementation } = {}): Promise<void> {
-  const uuid = conditionUuid(actor);
-  const old = [hidingCondition(actor), ...actor.effects.filter(e => e !== options.timer && dependsOn(e as ActiveEffect.Implementation, uuid))]
-    .filter((e): e is NonNullable<typeof e> => !!e).map(e => e.id).filter((id): id is string => !!id);
-  await deleteEffectsOf(actor, old);
+export async function markHidden(actor: Actor.Implementation, dc: number, options: { card?: string } = {}): Promise<boolean> {
+  if (refused(actor, options.card)) return false;
+  await endHide(actor);
   await applyStatusCondition(actor, HIDING, {
-    // Ends on its next attack roll, unless the timer effect ends it
-    specialDuration: options.timer ? [] : ["1Attack"],
+    specialDuration: ["1Attack"],
     prepare: data => {
       foundry.utils.setProperty(data, `flags.${MODULE_ID}.hidden.dc`, dc);
+      // Held to where it stands already (refused above): not checked again as it is created
+      foundry.utils.setProperty(data, `flags.${MODULE_ID}.hidden.checked`, true);
       if (options.card) foundry.utils.setProperty(data, `flags.${MODULE_ID}.hidden.card`, options.card);
-      if (options.timer?.uuid) foundry.utils.setProperty(data, "flags.dnd5e.dependents", [{ uuid: options.timer.uuid }]);
     }
   });
+  return true;
 }
 
+/** The GM's note of a hide: its DC, and the enemies it doesn't fool (and why) */
+async function reportHide(effect: ActiveEffect.Implementation, dc: number) {
+  const actor = effect.parent as Actor.Implementation;
+  const token = tokenFor(actor);
+  const perceive = token ? token.parent!.tokens.filter(t => !!t.actor && t.disposition * token.disposition === -1 && !hiddenFrom(token, t)) : [];
+  const why = (t: TokenDocument.Implementation) => t.sight.enabled ? say("Passive", { value: String(passivePerception(t.actor)) }) : say("NoVision");
+  const perceivers = perceive.length ? ` ${say("PerceivedBy", { list: perceive.map(t => `${t.name} (${why(t)})`).join(", ") })}` : "";
+  await post(actor, `<p>${say("Hidden", { name: actor.name ?? "", dc: String(dc) })}${perceivers}</p>`, hiddenData(effect)?.card ?? useCard(effect), gmIds());
+}
+
+const isHide = (effect: ActiveEffect.Implementation) => effect.parent instanceof Actor && effect.id === hidingConditionId();
+
+export function registerHidingHooks() {
+  // A hide made elsewhere (CPR's, a macro's) is held to where the creature stands as it is created
+  Hooks.on("preCreateActiveEffect", (effect, _data, _options, userId) => {
+    const created = effect as ActiveEffect.Implementation;
+    if (userId !== game.user?.id || !isHide(created)) return;
+    const hidden = hiddenData(created);
+    if (hidden?.dc === undefined || hidden.checked) return;
+    if (refused(created.parent as Actor.Implementation, hidden.card ?? useCard(created))) return false;
+  });
+  Hooks.on("createActiveEffect", (effect, _options, userId) => {
+    const created = effect as ActiveEffect.Implementation;
+    const dc = isHide(created) ? hiddenData(created)?.dc : undefined;
+    if (userId === game.user?.id && dc !== undefined) void reportHide(created, dc);
+  });
+  // A spell with a Verbal component ends the caster's hide
+  Hooks.on("dnd5e.postUseActivity", activity => {
+    const item = activity?.item as Item.Implementation | undefined;
+    // @ts-expect-error no dnd5e-types
+    if (item?.type !== "spell" || !item.system.properties?.has("vocal")) return true;
+    const actor = activity.actor as Actor.Implementation | null;
+    if (hidingCondition(actor)?.isOwner) void endHide(actor);
+    return true;
+  });
+}

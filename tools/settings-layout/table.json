@@ -570,6 +570,27 @@
   "choices": "ForcedMovementProviderOptions",
   "control": "select"
  },
+ "hideRequirement": {
+  "group": "interactions",
+  "label": "midi-qol.HideRequirement.Name",
+  "hint": "midi-qol.HideRequirement.Hint",
+  "choices": "HideRequirementOptions",
+  "control": "select"
+ },
+ "searchSkills": {
+  "group": "interactions",
+  "label": "midi-qol.SearchSkills.Name",
+  "hint": "midi-qol.SearchSkills.Hint",
+  "control": "multiselect",
+  "choices": "searchSkillOptions",
+  "plain": true
+ },
+ "searchConfirm": {
+  "group": "interactions",
+  "label": "midi-qol.SearchConfirm.Name",
+  "hint": "midi-qol.SearchConfirm.Hint",
+  "control": "checkbox"
+ },
  "clickToAttack": {
   "group": "interactions",
   "label": "midi-qol.ClickToAttack.Name",

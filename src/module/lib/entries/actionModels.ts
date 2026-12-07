@@ -195,7 +195,10 @@ export function registerMidiActionModels(): void {
     mode: select(F("countMode"), words("count", "mode", ["remove", "permanent"])), replacement: str(F("countEffect")), reset: num(F("countReset")),
     only: select(F("countOnly"), words("count", "only", ["reset"])) }), { counts: "saves" });
   model("state", () => ({ values: new PairsField({ ...opt, label: F("state") }), where: select(F("stateWhere"), words("state", "where", ["area"])) }), { values: {} });
-  model("hide", () => ({ to: to("hide", ["self", "target", "event.creature"]), hidden: tri(F("hidden")) }), {}, "hidden=false");
+  // Hiding (with the user's check's total, or dc, as the DC to find it) and Search with the user's check
+  model("hide", () => ({ dc: formula(F("hideDC"), true) }), {}, "dc?");
+  model("search", () => ({}));
+  model("hideToken", () => ({ to: to("hideToken", ["self", "target", "event.creature"]), hidden: tri(F("hidden")) }), {}, "hidden=false");
   model("change", () => ({ spellLevel: formula(F("spellLevel")), activation: select(F("activation"), listed("activationTypes")),
     range: amount(F("range"), configured("distanceUnits")), duration: amount(F("duration"), configured("timePeriods")),
     components: multi(F("components"), () => Object.fromEntries(["none", "vocal", "somatic", "material"].map(c => [c, say(`midi-qol.Sentence.Condition.Component.${c}`)]))),

@@ -74,7 +74,7 @@ export const SETTINGS_SECTIONS: readonly SettingSectionLayout[] = [
   { tab: "combat", id: "hud", label: "midi-qol.Config.Box.hud", note: "midi-qol.Hud.TableHint", rows: [{ part: "hudRoles" }] },
   { tab: "interactions", id: "movement", label: "midi-qol.Config.Box.movement", rows: ["enforceMovement", "proneStanding", "forcedMovementProvider"] },
   { tab: "interactions", id: "opportunityAttacks", label: "midi-qol.Config.Box.opportunityAttacks", rows: ["opportunityAttacks", "recordAOO"] },
-  { tab: "interactions", id: "interactions", label: "midi-qol.Config.Box.interactions", rows: ["interactions", { key: "grappleProvider", shownWhen: "interactions" }] },
+  { tab: "interactions", id: "interactions", label: "midi-qol.Config.Box.interactions", rows: ["interactions", { key: "grappleProvider", shownWhen: "interactions" }, { key: "hideRequirement", shownWhen: "interactions" }, { key: "searchSkills", shownWhen: "interactions" }, { key: "searchConfirm", shownWhen: "interactions" }] },
   { tab: "interactions", id: "interactionReach", label: "midi-qol.Config.Box.interactionReach", shownWhen: "interactions", rows: [{ part: "interactionReach" }] },
   { tab: "interactions", id: "clickToAttack", label: "midi-qol.ClickToAttack.Name", rows: ["clickToAttack"] },
   { tab: "services", id: "services", note: "midi-qol.Services.Blurb", rows: [{ part: "services" }] },

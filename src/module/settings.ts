@@ -145,6 +145,12 @@ export class ConfigSettings {
   proneStanding = "combat";
   /** Interactions (Hide, Search, Stabilize, Help, Grapple / Shove) on the Token HUD and to macros */
   interactions = true;
+  /** Where a creature can hide (lib/hidingSpot.ts): enforce (refused in the open), tell (the GM is told), off */
+  hideRequirement = "enforce";
+  /** The skills a Search can be made with (the Search interaction offers them; a search rule with another finds nothing) */
+  searchSkills: string[] = ["prc", "inv"];
+  /** The GM confirms what a Search finds before it is revealed */
+  searchConfirm = true;
   /** Doors and the free object interaction (a fourth economy kind) */
   objectInteractions = false;
   // Creatures' Multiattack run (midi's provider), and its run sheet
@@ -672,6 +678,9 @@ export let fetchParams = () => {
   if (!configSettings.forcedMovementProvider) configSettings.forcedMovementProvider = "auto";
   if (!configSettings.proneStanding) configSettings.proneStanding = "combat";
   if (configSettings.interactions === undefined) configSettings.interactions = true;
+  if (configSettings.hideRequirement === undefined) configSettings.hideRequirement = "enforce";
+  if (configSettings.searchConfirm === undefined) configSettings.searchConfirm = true;
+  if (!Array.isArray(configSettings.searchSkills)) configSettings.searchSkills = ["prc", "inv"];
   if (configSettings.objectInteractions === undefined) configSettings.objectInteractions = false;
   if (configSettings.multiattack === undefined) configSettings.multiattack = true;
   if (configSettings.multiattackRunSheet === undefined) configSettings.multiattackRunSheet = true;
@@ -1413,6 +1422,7 @@ export const EnforceMovementOptions = keysToExtendedOptionsObj("EnforceMovementO
 export const OpportunityAttacksOptions = keysToExtendedOptionsObj("OpportunityAttacksOptions", ["none", "prompt"]);
 export const ForcedMovementProviderOptions = keysToExtendedOptionsObj("ForcedMovementProviderOptions", ["auto", "midi-qol", "cat"]);
 export const ProneStandingOptions = keysToExtendedOptionsObj("ProneStandingOptions", ["none", "combat"]);
+export const HideRequirementOptions = keysToExtendedOptionsObj("HideRequirementOptions", ["enforce", "tell", "off"]);
 
 export const EnforceReactionsOptions = keysToExtendedOptionsObj("EnforceReactionsOptions", [
   "none",

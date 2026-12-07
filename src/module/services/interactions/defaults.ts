@@ -1,7 +1,8 @@
+import type { Activity } from "../../../globals.js";
 import { MODULE_ID } from "../../../midi-qol.js";
 import { unTimedExecuteAsGM } from "../../GMAction.js";
 import { markHidden, DEFAULT_DC as HIDE_DC } from "../../lib/hiding.js";
-import { defineSearchablesService, registerSearchContributors, runSearch, SEARCH_ID } from "./search.js";
+import { defineSearchablesService, registerSearchContributors, runSearch, searchActivity, SEARCH_ID } from "./search.js";
 import { stanchDC } from "../../lib/stanch.js";
 import { applyStatusCondition } from "../../utils.js";
 import { registerInteraction, type InteractionContext } from "./registry.js";
@@ -26,13 +27,21 @@ async function createEffectOn(actor: Actor.Implementation, data: object) {
   else await unTimedExecuteAsGM("createEffects", { actorUuid: actor.uuid, effects: [data], options: {} });
 }
 
-/** Hide: a DC 15 Stealth check; on a success dnd5e's Hiding status with the total as the DC to find you */
+/** Hide without a Hide item: a DC 15 Stealth check; on a success dnd5e's Hiding status with the total as the DC to find you, if it can hide there */
 async function hide(context: InteractionContext) {
   const actor = context.subject.actor!;
   const roll = await rollSkill(context, actor, "ste", HIDE_DC);
   if (!roll) return false;
   if ((roll.total ?? 0) < HIDE_DC) return;
   await markHidden(actor, roll.total!);
+}
+
+/** The creature's own Hide item (system.identifier `hide`): its check activity, used in its place (its rule hides, its activation is the cost) */
+function hideActivity({ subject }: InteractionContext): Activity | null {
+  // @ts-expect-error no dnd5e-types
+  const item = subject.actor?.items.find(i => i.system.identifier === "hide");
+  // @ts-expect-error no dnd5e-types
+  return (item?.system.activities?.find((a: Activity) => a.type === "check") ?? null) as Activity | null;
 }
 
 const atZero = (actor: Actor.Implementation | null | undefined) => {
@@ -95,11 +104,11 @@ const disposition = (a: TokenDocument.Implementation, b: TokenDocument.Implement
 
 export function registerDefaultInteractions() {
   registerInteraction("midi-qol.hide", { label: "midi-qol.Interactions.Hide.name", hint: "midi-qol.Interactions.Hide.hint", icon: "fa-solid fa-user-ninja",
-    targets: "self", cost: { action: 1 }, run: hide, priority: 50 });
+    targets: "self", cost: { action: 1 }, activity: hideActivity, run: hide, priority: 50 });
   defineSearchablesService();
   registerSearchContributors();
   registerInteraction(SEARCH_ID, { label: "midi-qol.Interactions.Search.name", hint: "midi-qol.Interactions.Search.hint", icon: "fa-solid fa-magnifying-glass",
-    targets: "self", sight: true, reachSetting: true, cost: { action: 1 }, run: runSearch, priority: 49 });
+    targets: "self", sight: true, reachSetting: true, cost: { action: 1 }, activity: searchActivity, run: runSearch, priority: 49 });
   registerInteraction("midi-qol.stabilize", { label: "midi-qol.Interactions.Stabilize.name", hint: "midi-qol.Interactions.Stabilize.hint", icon: "fa-solid fa-kit-medical",
     targets: "creature", range: 5, sight: false, cost: { action: 1 }, run: stabilize, priority: 40,
     available: ({ target }) => atZero((target as TokenDocument.Implementation).actor) || stanchDC((target as TokenDocument.Implementation).actor) !== undefined ? undefined : say("Stabilize.notDying") });

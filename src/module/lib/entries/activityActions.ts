@@ -327,10 +327,10 @@ function eventArea(run: ActionRun): AreaSnapshot | undefined {
 }
 
 /**
- * `{ type: "hide", to?, hidden? }`: the tokens of the subjects (`to` as a use's: self, target...; else the event's target
+ * `{ type: "hideToken", to?, hidden? }`: the tokens of the subjects (`to` as a use's: self, target...; else the event's target
  * or the bearer) hidden, or shown with `hidden: false` (a corpse a zombie rose from)
  */
-async function hideAction(run: ActionRun): Promise<void> {
+async function hideTokenAction(run: ActionRun): Promise<void> {
   const near = run.context.target ?? tokenFor(run.found.actor ?? run.context.actor) ?? null;
   const tokens = typeof run.action.to === "string"
     ? actorsFor(run.action.to, run, "target").map(actor => tokenFor(actor, { near })).filter((t): t is TokenDocument.Implementation => !!t)
@@ -344,7 +344,7 @@ async function hideAction(run: ActionRun): Promise<void> {
 }
 
 export function registerActivityActions() {
-  registerAction("hide", hideAction);
+  registerAction("hideToken", hideTokenAction);
   registerEvent("action", { label: "An action a creature can take (the bearer, or one near it): listed at the bearer's turn start" });
   onTurnEvent("turnStart", "midi-qol.entryActions", ({ actor }) => postActionCard(actor));
   Hooks.on("renderChatMessageHTML", (message, html) => onRenderActionCard(message, html));
