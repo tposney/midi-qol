@@ -4050,10 +4050,15 @@ export function actorFromUuid(uuid?: string): any {
 
 // Legacy roll-mode names (still passed by dnd5e/core) to Foundry 14 message modes, as literals (CONST.DICE_ROLL_MODES
 // is deprecated). "roll" and undefined give undefined, so applyMode uses the core default.
+/** An activity's roll mode whispering its card to the GMs and the owners of its actor and targets */
+export const GM_OWNERS_MODE = "gmOwners";
+
 export function rollModeToMessageMode(rollMode?: string): string | undefined {
   switch (rollMode) {
     case "publicroll": return "public";
     case "gmroll": return "gm";
+    // An activity's "GM and owners": a GM message whispered to the owners as well (activities/usageCard.ts)
+    case GM_OWNERS_MODE: return "gm";
     case "blindroll": return "blind";
     case "selfroll": return "self";
     case "roll": return undefined;

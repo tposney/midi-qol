@@ -8,7 +8,7 @@ import { Workflow, authorRolls } from "../Workflow.js";
 import { TroubleShooter } from "../apps/TroubleShooter.js";
 import { runFollowUp } from "../followUps.js";
 import { configSettings } from "../settings.js";
-import { getAutoRollAttack, getAutoRollDamage, getRemoveAttackButtons, getRemoveDamageButtons, HEALING_BUTTON_KEY, getConsumptionData } from "../utils.js";
+import { getAutoRollAttack, getAutoRollDamage, getRemoveAttackButtons, getRemoveDamageButtons, HEALING_BUTTON_KEY, getConsumptionData, GM_OWNERS_MODE } from "../utils.js";
 import { HoldPanel } from "../apps/HoldPanel.js";
 import { dropDeferred, releaseDeferred } from "../lib/deferred.js";
 
@@ -242,6 +242,15 @@ export async function cardRollOtherSave(this: Activity, event: PointerEvent, tar
 /** An activity of a type midi uses: it works out its card's context */
 export type UsageCardActivity = Activity & { midiUsageContext?: (message: unknown) => MidiUsageChatContext };
 
+/** The GMs and the owners of the activity's actor and of the use's targets (its workflow's, else the message's) */
+function gmAndOwnerIds(activity: Activity, data: Record<string, unknown>): string[] {
+  const descriptors = (foundry.utils.getProperty(data, "system.targets") as { uuid?: string }[] | undefined) ?? [];
+  const targets = Workflow.workflowFor(activity)?.targets?.documents.map(t => t.actor)
+    ?? descriptors.map(d => d.uuid ? fromUuidSync(d.uuid, { strict: false }) : undefined).map(d => d instanceof Actor ? d : (d as TokenDocument.Implementation | undefined)?.actor);
+  const actors = [activity.actor, ...targets].filter((a): a is Actor.Implementation => a instanceof Actor);
+  return game.users!.filter(u => u.isGM || actors.some(a => a.testUserPermission(u, "OWNER"))).map(u => u.id!);
+}
+
 export function registerUsageMessageHooks() {
   Hooks.on("dnd5e.preCreateUsageMessage", (activity: UsageCardActivity, messageConfig: { data?: Record<string, unknown> }) => {
     if (!isMidiActivityType(activity)) return;
@@ -256,6 +265,8 @@ export function registerUsageMessageHooks() {
       const origin = activity.actor ? Workflow.executingCardFor(activity.actor)?.id ?? null : null;
       messageConfig.data ??= {};
       foundry.utils.mergeObject(messageConfig.data, { system: { midi, ...(origin ? { origin } : {}) } });
+      // "GM and owners": whispered to the GMs and the owners of the actor and its targets (the gm mode keeps a set list)
+      if (activity.midiProperties?.rollMode === GM_OWNERS_MODE) messageConfig.data.whisper = gmAndOwnerIds(activity, messageConfig.data);
     } catch (err) {
       // A card that cannot describe itself is still better than no card at all
       console.error(`${MODULE_ID} | could not record usage card state`, err);

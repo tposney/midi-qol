@@ -13,7 +13,7 @@ import {
   getIgnoreTraitsOptions, removeButtonsOptions, rollConfigOptions, triggeredActivityRollAsOptions, triggeredActivityTargetOptions
 } from "../settings.js";
 import { installedModules } from "../setupModules.js";
-import { activityHasAreaTarget, isActivityType, rollModeToMessageMode } from "../utils.js";
+import { activityHasAreaTarget, GM_OWNERS_MODE, isActivityType, rollModeToMessageMode } from "../utils.js";
 import { attachTokenOptions, templateOriginOptions } from "./activityHelpers.js";
 import { isMidiActivityType, type MidiActivity } from "./midiActivity.js";
 
@@ -252,6 +252,7 @@ context.RollModeOptions = [
   { value: "default", label: i18n("Default") },
   { value: "public", label: i18n("CHAT.RollPublic") },
   { value: "gm", label: i18n("CHAT.RollPrivate") },
+  { value: GM_OWNERS_MODE, label: i18n("midi-qol.RollModeGMOwners") },
   { value: "blind", label: i18n("CHAT.RollBlind") },
   { value: "self", label: i18n("CHAT.RollSelf") }
 ];
