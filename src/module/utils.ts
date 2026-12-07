@@ -5423,6 +5423,58 @@ async function displayBeforeAfterRolls(data: {
   return await ChatMessage.create<ChatMessage.CreateData>(chatData);
 }
 
+type RollTermJSON = { class?: string, number?: number, faces?: number, modifiers?: string[], options?: Record<string, unknown>,
+  results?: { result: number, active?: boolean, discarded?: boolean }[] };
+type RollJSON = { total?: number, options?: Record<string, unknown>, terms: RollTermJSON[] };
+
+/**
+ * A rolled d20 test given Advantage or Disadvantage after it was rolled (2024 Lucky): a straight roll gains a second
+ * d20 and keeps the higher (lower); one with the opposite becomes a straight roll on its first d20; one that already has
+ * it, or isn't a d20 test, is returned unchanged. A copy: the roll given is not changed. `show` is given the added d20.
+ */
+export async function setRollAdvantageMode(roll: Roll, mode: "advantage" | "disadvantage", show?: (added: Roll) => unknown): Promise<Roll> {
+  const ADV = (CONFIG.Dice as unknown as { D20Roll: { ADV_MODE: { NORMAL: number, ADVANTAGE: number, DISADVANTAGE: number } } }).D20Roll.ADV_MODE;
+  const wanted = mode === "advantage" ? ADV.ADVANTAGE : ADV.DISADVANTAGE;
+  const current = (roll.options as { advantageMode?: number }).advantageMode ?? ADV.NORMAL;
+  const data = roll.toJSON() as unknown as RollJSON;
+  const d20 = data.terms[0];
+  if (current === wanted || d20?.faces !== 20 || !d20.results?.length) return roll;
+  const results = d20.results;
+  const kept = () => results.filter(r => r.active !== false).reduce((sum, r) => sum + r.result, 0);
+  const before = kept();
+  d20.modifiers = (d20.modifiers ?? []).filter(m => !/^(adv|dis|kh|kl)/i.test(m));
+  let mode_ = ADV.NORMAL;
+  if (current !== ADV.NORMAL) {
+    // The two cancel: a straight roll on the first d20 rolled
+    results.forEach((r, i) => {
+      r.active = i === 0;
+      if (i === 0) delete r.discarded;
+      else r.discarded = true;
+    });
+    d20.number = 1;
+  } else {
+    const added = await new Roll("1d20").evaluate();
+    await show?.(added);
+    const extra = (added.terms[0] as foundry.dice.terms.Die).results[0]?.result ?? 1;
+    const first = results.find(r => r.active !== false) ?? results[0];
+    const second: { result: number, active?: boolean, discarded?: boolean } = { result: extra, active: true };
+    results.push(second);
+    const keepFirst = mode === "advantage" ? first.result >= extra : first.result <= extra;
+    const dropped = keepFirst ? second : first;
+    dropped.active = false;
+    dropped.discarded = true;
+    d20.number = 2;
+    d20.modifiers.push(mode === "advantage" ? "adv" : "dis");
+    mode_ = wanted;
+  }
+  d20.options = { ...(d20.options ?? {}), advantageMode: mode_ };
+  data.options = { ...(data.options ?? {}), advantageMode: mode_ };
+  data.total = (data.total ?? 0) - before + kept();
+  const copy = Roll.fromData(data as unknown as Parameters<typeof Roll.fromData>[0]) as Roll;
+  copy.resetFormula();
+  return copy;
+}
+
 /** The optional AC bonus keys: added to the target's AC, `acOnAttack` when attacked, `acOnHit` once the attack hits */
 const OPTIONAL_AC_KEYS = ["acOnAttack", "acOnHit"];
 export async function bonusDialog(
@@ -5521,6 +5573,19 @@ export async function bonusDialog(
 
     // do the roll modifications
     if (!resultApplied) switch (button.value) {
+      case "advantage":
+      case "disadvantage":
+        if (OPTIONAL_AC_KEYS.includes(flagSelector)) {
+          // The target's prompt when attacked: the attack is given it by the attacker's workflow (promptReactions)
+          if (button.value === "disadvantage") {
+            newRoll = Roll.fromData(roll!.toJSON() as unknown as Parameters<typeof Roll.fromData>[0]) as Roll;
+            foundry.utils.setProperty(newRoll, `options.${MODULE_ID}.imposeDisadvantage`, true);
+          }
+          break;
+        }
+        newRoll = await setRollAdvantageMode(roll!, button.value, added => showDiceSoNice
+          ? displayDSNForRoll(added, rollType === "attackRoll" ? "attackRollD20" : rollType, rollMode, undefined, this.actor) : undefined);
+        break;
       case "reroll": reRoll = await roll!.reroll();
         if (showDiceSoNice) await displayDSNForRoll(reRoll, rollType, rollMode, undefined, this.actor);
         newRoll = reRoll; break;
@@ -5709,6 +5774,14 @@ export async function bonusDialog(
   for (let flagName of bonusFlags) {
     const owner = ownerOf(flagName);
     if ((getOptionalCountRemaining(this.actor, `${flagName}.count`, owner)) < 1) continue;
+    // Advantage or Disadvantage the roll already has is not offered (on the target's prompt: the attack's)
+    const value = foundry.utils.getProperty(owner ?? {}, `${flagName}.${flagSelector}`)
+      ?? foundry.utils.getProperty(owner ?? {}, `${flagName}.${flagSelector.split(".").slice(0, -1).join(".")}.all`);
+    if (value === "advantage" || value === "disadvantage") {
+      const ADV = (CONFIG.Dice as unknown as { D20Roll: { ADV_MODE: { ADVANTAGE: number, DISADVANTAGE: number } } }).D20Roll.ADV_MODE;
+      const has = OPTIONAL_AC_KEYS.includes(flagSelector) ? this.optionalBonusEffectsAC?.attackAdvantageMode : (roll.options as { advantageMode?: number }).advantageMode;
+      if (has === (value === "advantage" ? ADV.ADVANTAGE : ADV.DISADVANTAGE)) continue;
+    }
     let activationCondition: string | undefined = foundry.utils.getProperty(owner ?? {}, `${flagName}.activation`) as string;
     if (activationCondition !== undefined) {
       activationCondition = await evalCondition(activationCondition, conditionData, { errorReturn: true, async: true });
@@ -6043,7 +6116,7 @@ export function reactionTriggerLabelFor(triggerType: string): string {
 const optionalACKey = (triggerType: string): "acOnAttack" | "acOnHit" | undefined =>
   triggerType === "reactionattacked" ? "acOnAttack" : triggerType === "reaction" ? "acOnHit" : undefined;
 
-export async function doReactions(targetRef: TokenOrDocument | string, triggerTokenRef: string | null | undefined, triggeringRoll: Roll | null | undefined, triggerType: string, options: any = {}): Promise<{ name?: string, uuid?: string, ac?: number, itemName?: string }> {
+export async function doReactions(targetRef: TokenOrDocument | string, triggerTokenRef: string | null | undefined, triggeringRoll: Roll | null | undefined, triggerType: string, options: any = {}): Promise<{ name?: string, uuid?: string, ac?: number, itemName?: string, imposeDisadvantage?: boolean }> {
   const triggerTokenUuid = triggerTokenRef ?? undefined;
   const target = getToken(targetRef);
   try {
@@ -6216,6 +6289,8 @@ export async function doReactions(targetRef: TokenOrDocument | string, triggerTo
       }
     }
 
+    // The attack's advantage, so a target's prompt doesn't offer Disadvantage it already has
+    options.attackAdvantageMode = (triggeringRoll?.options as { advantageMode?: number } | undefined)?.advantageMode;
     // set a timeout for taking over the roll; the reacting client pauses it while it waits on its user (placement)
     const request = { id: foundry.utils.randomID(), userId: game.user!.id };
     options.reactionRequest = request;
@@ -6424,6 +6499,8 @@ export async function promptReactions(
       const newAC = await bonusDialog.bind(data)(validFlags, acKey, displayBonusRolls !== false, `${actor.name} - ${i18n("DND5E.AC")} ${actor.system.attributes.ac.value}`, acRoll, "roll", { card: options.itemCardUuid, anchor: "hits" });
       const endTime = Date.now();
       if (debugEnabled > 0) warn("promptReactions | returned via bonus dialog ", endTime - startTime)
+      // Disadvantage imposed on the attack (2024 Lucky): the attacker's workflow applies it
+      if (newAC && foundry.utils.getProperty(newAC, `options.${MODULE_ID}.imposeDisadvantage`)) return { name: actor.name, uuid: actor.uuid, imposeDisadvantage: true };
       // Only return the AC result if the user actually used an optional bonus (AC changed)
       if (newAC?.total !== acRoll.total) {
         return { name: actor.name, uuid: actor.uuid, ac: newAC?.total };

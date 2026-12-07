@@ -51,6 +51,7 @@ import {
   hasCoverTotal,
   isInCombat,
   displayDSNForRoll,
+  setRollAdvantageMode,
   setActionUsed,
   getTokenDocument,
   getToken,
@@ -8079,6 +8080,8 @@ export class Workflow {
       isHit = false;
       isHitEC = false;
       let attackTotal = this.attackTotal;
+      // This target's: Disadvantage it imposes on the attack can change them
+      let attackCritical = this.isCritical, attackFumble = false;
 
       // Evaluate ignoreCover flags
       const noCoverFlag = this.actor.flags?.[MODULE_ID]?.ignoreCover;
@@ -8159,7 +8162,20 @@ export class Workflow {
           if (this.attackRoll && !this.item.flags?.[MODULE_ID]?.noProvokeReaction && !this.workflowOptions.noProvokeReaction) {
             const workflowOptions = foundry.utils.mergeObject(this.workflowOptions, { sourceActorUuid: this.actor.uuid, sourceItemUuid: this.item.uuid }, { inplace: false, overwrite: true });
             const result = await doReactions(targetToken, this.tokenUuid, this.attackRoll, "reactionattacked", { activity: this.activity, item: this.item, workflow: this, workflowOptions });
-            if (result?.ac && isFinite(targetAC)) { // result.ac is a newAC total from optional bonus dialog; don't override total cover (Infinity)
+            if (result?.imposeDisadvantage && this.attackRoll) {
+              // The target imposed Disadvantage on the attack (2024 Lucky): the attack's d20 for this target
+              const imposed = await setRollAdvantageMode(this.attackRoll, "disadvantage", added => displayDSNForRoll(added, "attackRollD20",
+                (this.attackRoll?.options as { rollMode?: string } | undefined)?.rollMode, undefined, this.actor));
+              attackTotal = imposed.total ?? attackTotal;
+              attackCritical = !!(imposed as { isCritical?: boolean }).isCritical;
+              attackFumble = !!(imposed as { isFumble?: boolean }).isFumble;
+              // The attack's own roll when it is at this target alone
+              if (this.targets.size === 1) {
+                await this.setAttackRoll(imposed);
+                this.isCritical = attackCritical;
+                this.isFumble = attackFumble;
+              }
+            } else if (result?.ac && isFinite(targetAC)) { // result.ac is a newAC total from optional bonus dialog; don't override total cover (Infinity)
               //@ts-expect-error no dnd5e-types
               const preReactionRawAC: number = targetToken.actor?.system.attributes.ac?.value ?? 10;
               reactionACDelta = result.ac - preReactionRawAC;
@@ -8182,7 +8198,7 @@ export class Workflow {
               }
             }
           }
-          isHit = (attackTotal + attackBonus) >= targetAC || this.isCritical;
+          isHit = !attackFumble && ((attackTotal + attackBonus) >= targetAC || attackCritical);
         }
         if (!isFinite(targetAC)) isHit = false; // total cover (coverTotal status or TOTAL_COVER from computeCoverBonus)
 

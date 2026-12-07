@@ -61,7 +61,7 @@
         "changes": [
           {
             "key": "flags.midi-qol.optional.lucky.attack.all",
-            "value": "reroll-kh",
+            "value": "advantage",
             "priority": 20,
             "type": "override"
           },
@@ -73,19 +73,31 @@
           },
           {
             "key": "flags.midi-qol.optional.lucky.save.all",
-            "value": "reroll-kh",
+            "value": "advantage",
             "priority": 20,
             "type": "override"
           },
           {
             "key": "flags.midi-qol.optional.lucky.check.all",
-            "value": "reroll-kh",
+            "value": "advantage",
             "priority": 20,
             "type": "override"
           },
           {
             "key": "flags.midi-qol.optional.lucky.count",
             "value": "ItemUses.Lucky",
+            "priority": 20,
+            "type": "override"
+          },
+          {
+            "key": "flags.midi-qol.optional.lucky.skill.all",
+            "value": "advantage",
+            "priority": 20,
+            "type": "override"
+          },
+          {
+            "key": "flags.midi-qol.optional.lucky.acOnAttack",
+            "value": "disadvantage",
             "priority": 20,
             "type": "override"
           }
@@ -250,13 +262,13 @@
     },
     "cat": {
       "automation": {
-        "version": "14.6.0"
+        "version": "14.7.2"
       }
     }
   },
   "system": {
     "description": {
-      "value": "<p>The lucky feat is not part of the SRD so you will have populate the description yourself.</p><p></p><p><strong>You must rename this feature to Lucky when added to an actor</strong></p>",
+      "value": "<p>The lucky feat is not part of the SRD so you will have populate the description yourself.</p><p></p><p><strong>You must rename this feature to Lucky when added to an actor</strong></p><p>Automated: Luck Points equal to your Proficiency Bonus, regained on a Long Rest. After you roll an attack roll, ability check or saving throw you are offered Advantage on it for a Luck Point (not offered when the roll already has Advantage; it cancels Disadvantage). When you are attacked you are offered imposing Disadvantage on the attack roll for a Luck Point (offered with your reactions, while you have your reaction).</p>",
       "chat": ""
     },
     "source": {
@@ -268,7 +280,7 @@
       "license": ""
     },
     "uses": {
-      "max": "3",
+      "max": "@prof",
       "recovery": [
         {
           "period": "lr",

@@ -6,7 +6,7 @@
   "img": "icons/magic/control/silhouette-hold-change-blue.webp",
   "system": {
     "description": {
-      "value": "<p>An event in your past left an indelible mark on you, infusing you with simmering magic. As a Bonus Action, you can unleash that magic for 1 minute, during which you gain the following benefits:</p><ul><li>The spell save DC of your Sorcerer spells increases by 1.</li><li>You have Advantage on the attack rolls of Sorcerer spells you cast.</li></ul><p>You can use this feature twice, and you regain all expended uses of it when you finish a Long Rest.</p><div class=\"cat-description\"><p>This feature includes an Active Effect which will increase your spell save DC. The Advantage on attack rolls is not automated.</p></div>",
+      "value": "<p>An event in your past left an indelible mark on you, infusing you with simmering magic. As a Bonus Action, you can unleash that magic for 1 minute, during which you gain the following benefits:</p><ul><li>The spell save DC of your Sorcerer spells increases by 1.</li><li>You have Advantage on the attack rolls of Sorcerer spells you cast.</li></ul><p>You can use this feature twice, and you regain all expended uses of it when you finish a Long Rest.</p><div class=\"cat-description\"><p>Its Active Effect increases your spell save DC and gives Advantage on the attack rolls of your Sorcerer spells (spells whose source is your Sorcerer class).</p></div>",
       "chat": ""
     },
     "source": {
@@ -193,13 +193,13 @@
           },
           {
             "key": "flags.midi-qol.advantage.attack.msak",
-            "value": "item.sourceClass === \"sorcerer\"",
+            "value": "item.sourceItem === \"class:sorcerer\"",
             "priority": 20,
             "type": "custom"
           },
           {
             "key": "flags.midi-qol.advantage.attack.rsak",
-            "value": "item.sourceClass === \"sorcerer\"",
+            "value": "item.sourceItem === \"class:sorcerer\"",
             "priority": 20,
             "type": "custom"
           }
@@ -247,7 +247,7 @@
     },
     "cat": {
       "automation": {
-        "version": "14.6.5"
+        "version": "14.7.2"
       }
     }
   },
