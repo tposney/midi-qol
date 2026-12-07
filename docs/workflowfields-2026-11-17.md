@@ -104,8 +104,7 @@ teleport button. A damage-only workflow (`damageOnly`) runs no save, effect or
 | `systemCard` |  | boolean | dnd5e's `message.systemCard` | `preTargeting` |
 | `castData` | yes | object | `{ baseLevel, castLevel, scaling, itemUuid }` | `postNoAction` |
 | `spellLevel` | yes | number | The card's level, else `castData.castLevel`, else 0 | always; data from `postNoAction` |
-| `onUseMacros` | yes | `OnUseMacros` | The item's and the actor's onUse macros (`items` array) | `preTargeting` |
-| `ammunitionOnUseMacros` |  | `OnUseMacros` | The ammunition's onUse macros | always; data once `ammunition` is set |
+| `onUseMacros` | yes | `OnUseMacros` | Deprecated (until 14.22.0): a read-only view of the item's and the actor's onUse macros (`items`, `getMacros`); on-use tables are read as rules (docs/OnUseToRules-2026-12-04.md). `ammunitionOnUseMacros` was removed in 14.20.0 | `preTargeting` |
 | `macroPass` | yes | string | The last pass that ran a macro | `preTargeting` |
 | `tag` | yes | string | That pass's tag: `"OnUse"`, `"TargetOnUse"` or `"DamageBonus"` | `preTargeting` |
 

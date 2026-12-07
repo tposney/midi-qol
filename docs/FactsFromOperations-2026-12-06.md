@@ -1,6 +1,6 @@
 # World facts carried on document operations (plan)
 
-Status: decided 2026-12-06, being built. Follows the network work of 2026-12-06 (world facts sent only where a
+Status: decided 2026-12-06, built (c9cd1444, lib/carried.ts). Follows the network work of 2026-12-06 (world facts sent only where a
 handler runs, dbdcc44c; cues carried on card writes, 13e1906c / 96eabab3). An earlier version of this plan had every
 client derive facts from the documents; carrying the payload was chosen instead (less code, no second way of building
 a fact, no change where the fact happens).

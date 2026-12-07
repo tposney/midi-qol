@@ -1,5 +1,8 @@
 # Multi-Template Auto-Targeting Accumulation
 
+> **midi-next:** written against `MidiActivityMixin.ts`, which midi-next no longer uses (deprecated, removed in 14.22.0).
+> The code is now in `workflowSteps/preamble.ts`, `Workflow.ts` and `ChatClasses/UsageCardMessage.ts` (`placedTemplateCount`, `templateUuids`).
+
 **Date**: 2026-02-04
 **Version**: 13.0.43+
 

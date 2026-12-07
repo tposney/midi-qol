@@ -3,6 +3,10 @@
 
 # Macro Passes for MidiQOL
 
+> **midi-next:** on-use macro passes still run, but the on-use macro table is read only until 14.22.0. New automation
+> is a rule (with a `macro` action where code is needed: [From on-use macros to rules](/docs/OnUseToRules-2026-12-04.md)),
+> and module code uses points and facts ([Facts and points](/docs/FactsAndPoints-2026-12-03.md)).
+
 > The default order: saves are rolled after damage.
 
 This page shows when and why each macro pass is called. See [Workflow Fields](workflowfields-2026-11-17.md) for the fields available in each pass. In the menu for configuring an item's on use macro calls, some options are shown with a description rather than the name of the pass; each node in the chart gives both.

@@ -55,6 +55,7 @@ Midi-QOL is highly configurable with quick-start presets for common play styles,
 - [Flowchart](/docs/flowchart.md) ([with saves before damage](/docs/flowchart_save-before-dmg.md))
 - [Getting Started](/Getting%20Started.md)
 - [Macros](/MACROS.md)
+- [Roll Toggle and dnd5e's roll keys](/docs/RollToggle-2026-10-16.md)
 - [Rules](https://github.com/tposney/midi-qol/wiki/midi-next-Rules) and [From on-use macros to rules](/docs/OnUseToRules-2026-12-04.md)
 - [Workflow Fields](/docs/workflowfields-2026-11-17.md)
 

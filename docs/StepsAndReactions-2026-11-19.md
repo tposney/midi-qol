@@ -15,7 +15,7 @@ each flow's list; `MidiQOL.flows.preview(activity)` shows what a use of an activ
 ```js
 MidiQOL.steps.register({
   id: "my-module.drain",
-  name: "Drain",                 // its hooks and onUse passes: midi-qol.preDrain / postDrain, preDrain / postDrain
+  name: "Drain",                 // its points: use.preDrain / use.postDrain (MidiQOL.interception)
   writes: ["damageList"],        // its contract (optional): fields it promises to write
   run: async ({ workflow }) => {
     // … work with the workflow …

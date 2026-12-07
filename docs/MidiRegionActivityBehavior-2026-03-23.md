@@ -1,5 +1,8 @@
 # MidiRegionActivityBehaviorType — Design Document
 
+> **midi-next:** written against `MidiActivityMixin.ts`, which midi-next no longer uses (deprecated, removed in 14.22.0).
+> The code is now in `activities/regions.ts` (`placeEmanationTemplate`, `attachRegionActivityBehavior`) and `workflowSteps/preamble.ts` (the PlaceEmanation step).
+
 **Date**: 2026-03-23
 **Status**: Implemented (core class + pipeline integration + UUID schema + token attachment)
 **Module**: midi-qol v14
