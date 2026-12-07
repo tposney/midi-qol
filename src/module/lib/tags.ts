@@ -135,18 +135,23 @@ const ATTACK_TYPES = new Set(["mwak", "rwak", "msak", "rsak"]);
 function actorOf(context: TagContext) { return context.target?.actor ?? undefined; }
 
 /** The identifiers of the user's items whose effects the target has (an effect's origin: the item, or one of its activities) */
-function effectsFromUser(context: TagContext): Set<string> {
-  const user = context.workflow.actor;
-  const out = new Set<string>();
-  for (const effect of actorOf(context)?.appliedEffects ?? []) {
+/** A creature's active effects that one of `user`'s items applied, with that item's identifier (Gut Shot, Hunter's Mark) */
+export function effectsFromUserItems(creature: Actor.Implementation | null | undefined, user: Actor.Implementation | null | undefined): { effect: ActiveEffect.Implementation, identifier: string }[] {
+  const out: { effect: ActiveEffect.Implementation, identifier: string }[] = [];
+  if (!creature || !user) return out;
+  for (const effect of creature.appliedEffects) {
     if (!effect.origin) continue;
     const origin = fromUuidSync(effect.origin, { strict: false }) as { item?: Item.Implementation, actor?: Actor.Implementation | null, system?: { identifier?: string } } | null;
     const item = origin instanceof Item ? origin : origin?.item;
     if (!item || item.actor !== user) continue;
     const identifier = (item.system as { identifier?: string }).identifier;
-    if (identifier) out.add(identifier);
+    if (identifier) out.push({ effect, identifier });
   }
   return out;
+}
+
+function effectsFromUser(context: TagContext): Set<string> {
+  return new Set(effectsFromUserItems(actorOf(context), context.workflow.actor).map(e => e.identifier));
 }
 function itemOf(context: TagContext) { return context.workflow.item ?? undefined; }
 /** The used item's type (dnd5e's subtypes aren't in the types) */

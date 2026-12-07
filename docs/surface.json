@@ -890,6 +890,7 @@
     "fail.disadvantage.heavy",
     "fail.spell",
     "forcedBlind",
+    "fromEffect",
     "fumble.all",
     "gmHide",
     "GMOnlyAttackRoll",

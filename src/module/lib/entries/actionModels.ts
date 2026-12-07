@@ -55,7 +55,7 @@ const activities: Choices = () => Object.fromEntries([["this", say("midi-qol.Ent
 /** What an effect action applies or removes: the item's effects by name, the statuses, everything the item applied */
 const APPLIED = "__applied__";
 const effectRefs: Choices = () => ({
-  ...Object.fromEntries(edited.effects.map(e => [e.name ?? e.id, e.name ?? e.id])),
+  ...Object.fromEntries(edited.effects.map(e => [e.id, e.name ?? e.id])),
   ...Object.fromEntries(CONFIG.statusEffects.filter(s => s.id).map(s => [s.id, `${say(s.name ?? s.id)} (${say("midi-qol.EntryEditor.Status")})`])),
   [APPLIED]: say("midi-qol.EntryEditor.AppliedByItem")
 });
@@ -144,9 +144,10 @@ export function registerMidiActionModels(): void {
       shape: value => isObj(value) && !("origin" in value) ? filter : undefined }),
     to: to("effect", ["self", "target", "event.creature", "origin", "anyone", "inside"]), whole: bool(F("whole")),
     expiry: select(F("expiry"), words("effect", "expiry", ["sourceStart", "sourceEnd", "targetStart", "targetEnd", "turnStart", "turnEnd"])),
-    // Ends with: concentration, one of the item's effects as the owner has it, or (dependsOnOf "target") an effect the
-    // creature given the copy has (another feature's: Gut Shot)
-    dependsOn: new ComboField({ ...opt, label: F("dependsOn") }, { choices: () => ({ concentration: say("DND5E.Concentration"), ...Object.fromEntries(edited.effects.map(e => [e.name ?? e.id, e.name ?? e.id])) }) }),
+    // Ends with: concentration, one of the item's effects (by id) as the owner has it, or (dependsOnOf "target") the
+    // identifier of the owner's item whose effect the creature given the copy has (Gut Shot)
+    dependsOn: new ComboField({ ...opt, label: F("dependsOn") }, { choices: () => ({ concentration: say("DND5E.Concentration"),
+      ...Object.fromEntries(edited.effects.map(e => [e.id, e.name ?? e.id])), ...actorItemChoices() }) }),
     dependsOnOf: select(F("dependsOnOf"), words("effect", "dependsOnOf", ["owner", "target"])),
     label: label() }), { mode: "apply", what: "prone" }, "mode,dependsOnOf=target,dependsOn?");
   model("fails", () => ({ which: select(F("fails"), words("fails", "which", ["triggering", "use"])), for: many(F("failsFor"), words("fails", "for", ["targets", "self"], true)), label: label() }),
