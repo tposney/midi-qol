@@ -226,6 +226,18 @@ export async function endUseEffects(workflow: Workflow): Promise<void> {
   }
 }
 
+/** The items whose enchantments are applied to `item` (an enchantment's origin: the enchant activity, or its item) */
+function enchantersOf(item: Item.Implementation | undefined): Item.Implementation[] {
+  const out: Item.Implementation[] = [];
+  for (const effect of item?.effects ?? []) {
+    if (!(effect as { isAppliedEnchantment?: boolean }).isAppliedEnchantment || !effect.origin) continue;
+    let origin: unknown = fromUuidSync(effect.origin, { strict: false });
+    while (origin && !(origin instanceof Item) && (origin as { parent?: unknown }).parent) origin = (origin as { parent?: unknown }).parent;
+    if (origin instanceof Item && origin !== item) out.push(origin as Item.Implementation);
+  }
+  return out;
+}
+
 /** The item effect an applied copy was made from (its id) */
 const fromEffect = (effect: ActiveEffect.Implementation): string | undefined => {
   const id: unknown = foundry.utils.getProperty(effect, `flags.${MODULE_ID}.fromEffect`);
@@ -396,7 +408,9 @@ async function effectAction(run: ActionRun) {
       if (ids.length) await unTimedExecuteAsGM("removeEffects", { actorUuid: actor.uuid, effects: ids, options: { "expiry-reason": `midi-qol:entry:${run.found.entry.id}` } });
       continue;
     }
-    const source = typeof what === "string" ? item?.effects.find(e => e.id === what || e.name === what) : undefined;
+    // The rule's item, else an item that enchanted it (Sword of Wounding's rule on the enchanted sword applies the
+    // enchantment item's Wounded effect)
+    const source = typeof what === "string" ? [item, ...enchantersOf(item)].map(i => i?.effects.find(e => e.id === what || e.name === what)).find(e => !!e) : undefined;
     if (!source) {
       console.warn(`midi-qol | entry ${run.found.entry.id}: no effect or status ${JSON.stringify(what)} to apply`);
       continue;

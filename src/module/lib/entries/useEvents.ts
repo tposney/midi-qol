@@ -288,9 +288,12 @@ async function healNow(run: ActionRun, formula: string, actor = run.context.targ
   const amount = Math.max(0, Math.floor(await rolled(formula, run.conditionData)));
   if (!amount) return;
   // @ts-expect-error no dnd5e-types
-  const hp = actor.system.attributes.hp as { value: number, max: number, effectiveMax?: number };
-  const value = Math.min(hp.effectiveMax ?? hp.max, hp.value + amount);
-  const updates: Record<string, unknown> = { "system.attributes.hp.value": value };
+  const hp = actor.system.attributes.hp as { value: number, max: number, effectiveMax?: number, temp?: number | null };
+  // healingType "temphp": temporary hit points, which don't add up (the higher kept)
+  const temp = chosenOr(run, run.action.healingType) === "temphp";
+  if (temp && (hp.temp ?? 0) >= amount) return;
+  const updates: Record<string, unknown> = temp ? { "system.attributes.hp.temp": amount }
+    : { "system.attributes.hp.value": Math.min(hp.effectiveMax ?? hp.max, hp.value + amount) };
   if (actor.isOwner) await actor.update(updates);
   else await unTimedExecuteAsGM("updateActor", { actorUuid: actor.uuid, updates });
 }

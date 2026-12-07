@@ -47,6 +47,18 @@ describe("applyDamageChange", () => {
     expect(q.map(part => part.value)).toEqual([5 - 4 / 3, 5 - 4 / 3, 5 - 4 / 3]);
   });
 
+  it("a change naming healing or temphp touches those parts, which counts otherwise leaves (can't regain hit points)", () => {
+    const counts = (p: DamagePart) => !["healing", "temphp"].includes(p.type);
+    const healed = parts(["healing", 8]);
+    applyDamageChange("complete", healed, { multiplier: 0, label: "Wounded" }, counts);
+    expect(healed).toEqual(parts(["healing", 8]));
+    applyDamageChange("complete", healed, { types: ["healing"], multiplier: 0, label: "Wounded" }, counts);
+    expect(healed).toEqual(parts(["healing", 0]));
+    const mixed = parts(["fire", 6], ["temphp", 5]);
+    applyDamageChange("complete", mixed, { types: ["fire"], multiplier: 0, label: "x" }, counts);
+    expect(mixed).toEqual(parts(["fire", 0], ["temphp", 5]));
+  });
+
   it("only touches parts `counts` allows", () => {
     const p = parts(["healing", 10], ["fire", 10]);
     applyDamageChange("flatReduction", p, { amount: -4, label: "DR" }, part => part.type !== "healing");

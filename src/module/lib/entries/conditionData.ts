@@ -15,7 +15,8 @@ import { configValues, entryItem } from "./config.js";
 /*
  * What an entry's `if` and `@` values read beyond midi's condition data.
  * - `use`: the current use (activity, item, actor, token, spellLevel, targets, choices, tags);
- * - `outcome`: this target's TargetOutcome, `outcomes` every target's (by token uuid);
+ * - `outcome`: this target's TargetOutcome, `outcomes` every target's (by token uuid); `taken`: what this target took
+ *   from the use, by damage type and `total` (after resistances; 0 before its damage is applied);
  * - `entry.origin`: the use that applied the effect (actor, item, activity, spellLevel, dc), `entry.owner`;
  * - `actor.economy`: the actor's action, bonus action and reaction this turn (`used`, `left`);
  * - helpers `nearby({ within, of, filter })`, `canSee(a, b)`, `holding(a, ...kinds)`, `dice.duplicates(roll, faces)`.
@@ -29,6 +30,19 @@ function tokenDocumentOf(ref: TokenLike): TokenDocument.Implementation | undefin
   if (ref instanceof TokenDocument) return ref;
   if (ref instanceof Actor) return tokenFor(ref as Actor.Implementation) ?? undefined;
   return (ref as Token.Implementation).document;
+}
+
+/** A target's applied damage from the use's damage list: `{ total, <type>: amount }` (healing and temporary hit points left out) */
+function takenBy(workflow: Workflow, targetUuid: string, actorUuid: string | undefined): Record<string, number> {
+  const list = workflow.damageList ?? [];
+  const entry = list.find(d => d.targetUuid === targetUuid || (!!actorUuid && d.actorUuid === actorUuid));
+  const taken: Record<string, number> = { total: 0 };
+  for (const { type, value } of entry?.calculatedDamages ?? []) {
+    if (["healing", "temphp", "midi-none", "vitality", "maximum"].includes(type) || !(value > 0)) continue;
+    taken[type] = (taken[type] ?? 0) + value;
+    taken.total += value;
+  }
+  return taken;
 }
 
 /** The use as entries read it */
@@ -189,6 +203,9 @@ export function entryConditionExtras(f: FoundEntry, context: EventContext, apply
     extra.outcomes = Object.fromEntries(byTarget);
     const target = context.target?.uuid;
     if (target) extra.outcome = byTarget.get(target) ?? {};
+    // What this target took from the use once its damage is applied, by type and in all (after resistance and
+    // vulnerability): @taken.necrotic in a heal formula (Sword of Life Stealing's temporary hit points)
+    if (target) Object.defineProperty(extra, "taken", { enumerable: true, get: () => takenBy(workflow, target, context.target?.actor?.uuid ?? undefined) });
   }
   // A near entry's creature: its token, how far, and whether it is the holder's ally (same disposition)
   if (f.near) {

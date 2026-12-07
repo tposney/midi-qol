@@ -50,10 +50,12 @@ function distribute(parts: DamagePart[], amount: number): number {
 
 /**
  * Applies one change for a stage to `parts` (mutated in place). `counts` says which parts are damage a change may touch
- * (not healing, temp HP or display-only entries).
+ * (not healing, temp HP or display-only entries); a change that names healing or temphp touches those (a "can't regain
+ * hit points" change names healing).
  */
 export function applyDamageChange(stage: DamageStage, parts: DamagePart[], change: DamageChange, counts: (part: DamagePart) => boolean = () => true): ChangeResult {
-  const matching = parts.filter(p => counts(p) && (!change.types || change.types.includes(p.type)));
+  const named = (p: DamagePart) => !!change.types?.includes(p.type) && ["healing", "temphp"].includes(p.type);
+  const matching = parts.filter(p => (counts(p) || named(p)) && (!change.types || change.types.includes(p.type)));
   const { amount, multiplier } = change;
   if (amount !== undefined && multiplier !== undefined) return { applied: 0, problem: "a change gives an amount or a multiplier, not both" };
   switch (stage) {
