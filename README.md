@@ -694,7 +694,7 @@ Actor Type: any
 
 # Rules
 
-midi-next's biggest change: most automation that needed a macro is now a **rule**, a few lines of data that midi runs
+midi-next's biggest change: much automation that needed a macro can now be a **rule**, a few lines of data that midi runs
 itself. A rule says *when* something happens (`on`), *whose* event it is (`who`), *whether* it applies (`if`) and
 *what* midi does (`do`). The entry editor shows rules as sentences ("When the bearer is hit, if the attacker applied
 this, deal 1d6 necrotic damage to the target"), as a form, and as JSON. The JSON is short enough that the examples

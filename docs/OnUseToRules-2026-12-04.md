@@ -44,7 +44,7 @@ macro: see the action list in the entry editor, or `MidiQOL.entries.actions()`.
 
 ## Most macros don't need to stay macros
 
-Converting the table keeps your macros running. Most on-use macros only check a condition and then deal damage,
+Converting the table keeps your macros running. Many on-use macros only check a condition and then deal damage,
 apply an effect, ask for a save or change a roll, and a rule says that directly. Then there is no code to maintain, and the editor shows it as a
 sentence. The full guide, with where rules
 can live (actors, activities, items, effects, world objects, overlays) and many more examples, is
