@@ -179,7 +179,9 @@ export function entryConditionExtras(f: FoundEntry, context: EventContext, apply
     inside: insideHelper,
     // fitsInside(a, b): a fits in the room left inside b
     fitsInside: (a: TokenLike, b: TokenLike) => { const inner = tokenDocumentOf(a), outer = tokenDocumentOf(b); return !!inner && !!outer && fitsInside(inner, outer); },
-    dice: { duplicates }
+    dice: { duplicates },
+    // The running combat (its round and turn), null when none has started: `!combat` for out of combat
+    combat: game.combat?.started ? { round: game.combat.round, turn: game.combat.turn } : null
   };
   if (workflow) {
     extra.use = useView(workflow);

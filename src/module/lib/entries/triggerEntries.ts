@@ -4,6 +4,7 @@ import type { NearDisposition, TriggerSpec } from "../chain.js";
 import { isActivityRef } from "./activityActions.js";
 import { collectEntries, registerActivityEntryReader, runEvent, type ActionRun } from "./engine.js";
 import type { Entry } from "./types.js";
+import { entryItem } from "./config.js";
 import { quietUseContext, useContext } from "./useEvents.js";
 
 /*
@@ -56,9 +57,8 @@ export async function useActivityAction(run: ActionRun): Promise<void> {
   const workflow = run.context.workflow;
   if (!workflow || !isActivityRef(run.action)) return;
   const spec = specOf(run);
-  // An activity of the entry's own item (an owner entry on a feature: Superior Hunter's Prey), not the used item's
-  const document = run.found.document as { item?: Item.Implementation, parent?: unknown };
-  const home = run.found.document instanceof Item ? run.found.document : document.item ?? (document.parent instanceof Item ? document.parent : undefined);
+  // An activity of the entry's own item (an owner entry on a feature: Superior Hunter's Prey; a rule an effect gave), not the used item's
+  const home = entryItem(run.found);
   const ref = String(run.action.activity);
   if (ref !== "this" && home && home.id !== workflow.item?.id) {
     // @ts-expect-error no dnd5e-types

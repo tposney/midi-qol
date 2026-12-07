@@ -712,6 +712,7 @@
     "saveRequested",
     "saveSucceeded",
     "spaceEntered",
+    "started",
     "targeted",
     "turnEnd",
     "turnStart",

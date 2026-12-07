@@ -2,6 +2,7 @@ import { changeSpec } from "./actionFields.js";
 import { areaEffectAction, isAreaEvent } from "./areaEvents.js";
 import { tokenFor } from "../tokenResolver.js";
 import { i18n } from "../../../midi-qol.js";
+import { entryItem } from "./config.js";
 import type { Activity } from "../../../globals.js";
 import { unTimedExecuteAsGM } from "../../GMAction.js";
 import { rollTable, type TableDeclaration } from "../tables.js";
@@ -196,13 +197,6 @@ async function changeAction(run: ActionRun) {
 }
 
 /** The item holding the entry (an effect's: the item it came from) */
-function entryItem(run: ActionRun): Item.Implementation | undefined {
-  const document = run.found.document as { item?: Item.Implementation, parent?: unknown, origin?: string };
-  if (document instanceof Item) return document;
-  if (document instanceof ActiveEffect) return itemOfEffect(document);
-  return document.item;
-}
-
 /** The creatures on the scene of the entry's actor */
 function sceneActors(run: ActionRun): Actor.Implementation[] {
   const actor = run.found.actor ?? run.context.actor;
@@ -356,7 +350,7 @@ async function effectAction(run: ActionRun) {
   const what = run.action.what;
   // "anyone": every creature on the scene (removing what this item applied wherever it is: Emboldening Bond)
   const actors = run.action.to === "anyone" ? sceneActors(run) : actorsFor(run.action.to, run, "self");
-  const item = entryItem(run);
+  const item = entryItem(run.found);
   const status = typeof what === "string" ? statusConfig(what) : undefined;
   for (const actor of actors) {
     if (!actor.uuid) continue;
@@ -504,7 +498,7 @@ async function enchantAction(run: ActionRun) {
   if (typeof wanted !== "string" || !wanted || !actor) return;
   const used = run.context.workflow?.activity as Activity | undefined;
   // @ts-expect-error no dnd5e-types
-  const own: Activity | undefined = entryItem(run)?.system.activities?.getByType?.("enchant")[0];
+  const own: Activity | undefined = entryItem(run.found)?.system.activities?.getByType?.("enchant")[0];
   const activity = (used as { type?: string } | undefined)?.type === "enchant" ? used : own;
   if (run.action.remove === true) {
     for (const item of activity ? ownItems(actor, wanted) : []) {

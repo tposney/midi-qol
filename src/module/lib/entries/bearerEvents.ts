@@ -35,14 +35,26 @@ function onHpChanged({ actorUuid, hp }: Readonly<HpChanged>) {
   if (hp.before > hp.max / 2 && hp.after <= hp.max / 2 && hp.after > 0) void raise("bloodied", actor, event, undefined, true);
 }
 
+/** The creature an effect is on: its actor, or for an enchantment on an owned item the item's owner */
+function effectBearer(effect: ActiveEffect.Implementation): Actor.Implementation | undefined {
+  const enchanted = effect.parent instanceof Item && (effect as { isAppliedEnchantment?: boolean }).isAppliedEnchantment ? effect.parent.actor : undefined;
+  return (effect.parent instanceof Actor ? effect.parent : enchanted) as Actor.Implementation | undefined;
+}
+
 /** The effect ends (deleted, or disabled: DAE's Mark Expired): its own `ended` entries, on the active GM */
 function onEffectEnded(effect: ActiveEffect.Implementation) {
   if (!game.user?.isActiveGM) return;
-  // An enchantment on an owned item ends for the item's owner
-  const enchanted = effect.parent instanceof Item && (effect as { isAppliedEnchantment?: boolean }).isAppliedEnchantment ? effect.parent.actor : undefined;
-  const bearer = effect.parent instanceof Actor ? effect.parent : enchanted;
+  const bearer = effectBearer(effect);
   if (!bearer) return;
-  void runEffectEvent("ended", effect, bearer as Actor.Implementation).catch(err => console.warn(`midi-qol | ended entries of ${effect.name}`, err));
+  void runEffectEvent("ended", effect, bearer).catch(err => console.warn(`midi-qol | ended entries of ${effect.name}`, err));
+}
+
+/** The effect starts (created on a creature, or switched back on): its own `started` entries, on the active GM */
+function onEffectStarted(effect: ActiveEffect.Implementation) {
+  if (!game.user?.isActiveGM || effect.disabled) return;
+  const bearer = effectBearer(effect);
+  if (!bearer) return;
+  void runEffectEvent("started", effect, bearer).catch(err => console.warn(`midi-qol | started entries of ${effect.name}`, err));
 }
 
 function onCreateEffect(effect: ActiveEffect.Implementation) {
@@ -74,8 +86,13 @@ export function registerBearerEvents() {
   registerEvent("casts", { label: "The bearer casts a spell" });
   registerEvent("dealsDamage", { label: "The bearer's use deals damage" });
   onFact<HpChanged>("creature.hp.changed", "midi-qol.bearerEvents", onHpChanged, { on: "all" });
-  Hooks.on("createActiveEffect", effect => onCreateEffect(effect));
+  Hooks.on("createActiveEffect", effect => { onCreateEffect(effect); onEffectStarted(effect); });
   registerEvent("ended", { label: "The effect holding the entry ends (deleted or disabled)" });
   Hooks.on("deleteActiveEffect", effect => onEffectEnded(effect));
-  Hooks.on("updateActiveEffect", (effect, changes) => { if ((changes as { disabled?: boolean }).disabled === true) onEffectEnded(effect); });
+  registerEvent("started", { label: "The effect holding the entry starts (applied, or switched back on)" });
+  Hooks.on("updateActiveEffect", (effect, changes) => {
+    const disabled = (changes as { disabled?: boolean }).disabled;
+    if (disabled === true) onEffectEnded(effect);
+    else if (disabled === false) onEffectStarted(effect);
+  });
 }

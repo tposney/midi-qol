@@ -29,7 +29,7 @@ export const MIDI_EVENTS: Readonly<Record<string, EventWording>> = {
   bloodied: happens, droppedToZero: happens, dies: happens, saveRequested: happens, saveFailed: happens, saveSucceeded: happens, gainsCondition: happens,
   attacks: does, casts: does, dealsDamage: does,
   moved: movement, entersReach: movement, leavesReach: movement, entersSpace: movement, spaceEntered: movement,
-  turnStart: time, turnEnd: time, originTurnStart: effectTime, originTurnEnd: effectTime, roundStart: time, ended: effectTime,
+  turnStart: time, turnEnd: time, originTurnStart: effectTime, originTurnEnd: effectTime, roundStart: time, ended: effectTime, started: effectTime,
   "area.entered": area, "area.left": area, "area.turnStart": area, "area.turnEnd": area, "area.ended": { group: "happens" },
   action: { group: "other" }, reactionOffers: { group: "other", reaction: true }, cover: { group: "other", about: "use" }, perception: { group: "other", about: "use" }
 };

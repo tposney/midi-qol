@@ -57,11 +57,14 @@ async function macroAction(run: ActionRun): Promise<ActionResult> {
   if (giver && (name === "ItemMacro" || name === "ActivityMacro")) name = givenMacroName(giver, name) ?? name;
   const told = run.action as { pass?: unknown, tag?: unknown };
   const kept = run.eventId.startsWith("point:") && typeof told.tag === "string";
-  // A kept on-use line is called for the item in use, as it was (a creature's line is on a feature of its own)
-  // The use's ammunition's line is called for the ammunition
+  // The rule's own item (ItemMacro is its macro), in the use's copy when it is the item in use (an item's on-use line);
+  // a creature's line with no item of its own (an actor's on-use table) is called for the item in use, as it was
+  // A rule an effect's change gave names its macro outright (above): a kept on-use line is told the item in use, as
+  // on-use lines were, another the giving item
   const ruleItem = entryItem(run.found);
-  const ofAmmunition = !!ruleItem && ruleItem === run.context.workflow?.ammunition;
-  const item = (kept && !ofAmmunition ? run.context.item : undefined) ?? ruleItem ?? run.context.item;
+  const inUse = run.context.item;
+  const item = giver ? (kept ? inUse : undefined) ?? ruleItem ?? inUse
+    : ruleItem && inUse && ruleItem.id === inUse.id && ruleItem.actor === inUse.actor ? inUse : ruleItem ?? inUse;
   const own = (run.found.document as ActivityLike).item ? run.found.document as unknown as Activity : run.context.activity;
   // A use's on-use line: the macro's options are the pass's own data, as ever
   // The same for a line kept as a rule at the pass's point (it names its tag): the point's data

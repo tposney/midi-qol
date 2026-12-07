@@ -15,7 +15,7 @@ import { actorEffectEntries, applyingActivity, conditionDataFor, entryHolds, reg
 import { areaSnapshot, type AreaSnapshot } from "./areaEvents.js";
 import { unTimedExecuteAsGM } from "../../GMAction.js";
 import type { FoundEntry } from "./types.js";
-import { activityOf } from "./config.js";
+import { activityOf, entryItem } from "./config.js";
 import { actorsFor, withActivityModifiers } from "./useEvents.js";
 
 /*
@@ -38,19 +38,6 @@ export function isActivityRef(action: Record<string, unknown>): boolean {
 }
 
 /** The item an entry's activity refs are on: an effect's applying item, else the entry's own */
-function entryItem(f: FoundEntry): Item.Implementation | undefined {
-  const document = f.document as { item?: Item.Implementation, parent?: unknown };
-  if (f.document instanceof Item) return f.document;
-  if (f.document instanceof ActiveEffect) {
-    const applying = applyingActivity(f.document) as { item?: Item.Implementation } | undefined;
-    if (applying?.item) return applying.item;
-    const origin = f.document.origin ? fromUuidSync(f.document.origin, { strict: false }) : undefined;
-    if (origin instanceof Item) return origin;
-    return f.document.parent instanceof Item ? f.document.parent : undefined;
-  }
-  return document.item;
-}
-
 /** The creature whose use applied an effect (its origin's actor) */
 function originActorOf(effect: ActiveEffect.Implementation): Actor.Implementation | undefined {
   let origin: unknown = effect.origin ? fromUuidSync(effect.origin.replace(/\.Activity\.[^.]+$/, ""), { strict: false }) : undefined;
