@@ -66,7 +66,7 @@ export class ObjectSettings extends ApplicationV2 {
     const nav = document.createElement("nav");
     nav.className = "sheet-tabs tabs midi-qol-part-tabs";
     const section = document.createElement("section");
-    section.className = "midi-qol-interactions";
+    section.className = "midi-qol-interactions scrollable";
     section.dataset.midiInteractions = "true";
     const panels = new Map<string, HTMLElement>();
     const show = (id: string) => {
@@ -122,7 +122,11 @@ export class ObjectSettings extends ApplicationV2 {
   }
 
   _replaceHTML(result: HTMLElement, content: HTMLElement) {
+    // Drawn again (a document changed): the panel stays where the reader had scrolled it
+    const scrolled = content.querySelector<HTMLElement>("section.midi-qol-interactions")?.scrollTop ?? 0;
     content.replaceChildren(...Array.from(result.childNodes));
+    const section = content.querySelector<HTMLElement>("section.midi-qol-interactions");
+    if (section) section.scrollTop = scrolled;
   }
 
   /** Drawn again when a document it shows changes (a status line's Repair, another user's save) */
