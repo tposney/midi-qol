@@ -261,6 +261,13 @@ export function registerMidiTags(): void {
     const named = system?.sourceItem?.startsWith("class:") ? system.sourceItem.slice("class:".length) : undefined;
     return system?.classIdentifier || named || system?.sourceClass || undefined;
   }));
+  // The Magic action (2024): a magic item's property used as an action, not its attack (Antimagic Shot, Antimagic Field)
+  registerTag("use.magicAction", use("The Magic action: a magic item's power used as an action (not an attack, not a spell)", context => {
+    const workflow = context.workflow;
+    // @ts-expect-error no dnd5e-types
+    const magicItem = itemType(context) !== "spell" && !!itemOf(context)?.system.properties?.has?.("mgc");
+    return magicItem && workflow.activity?.activation?.type === "action" && workflow.activity?.type !== "attack";
+  }));
   registerTag("use.activation", use("Activation (action, bonus, reaction...)", ({ workflow }) => {
     const type: unknown = workflow.activity?.activation?.type;
     return typeof type === "string" && type ? type : undefined;

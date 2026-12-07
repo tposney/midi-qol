@@ -20,6 +20,7 @@ import type { PromptControlContributor } from "../../services/promptControls/ser
 import type { EntryAction } from "./types.js";
 import { raiseDealsDamage } from "./bearerEvents.js";
 import { entryActivity } from "./activityActions.js";
+import { endUseEffects } from "./useChanges.js";
 import { chosenOr, collectEntries, conditionDataFor, entryHolds, holds, limitAllows, originActor, registerAction, registerEvent, runEvent, spendEntryLimit, type ActionRun, type EventContext } from "./engine.js";
 
 /*
@@ -118,6 +119,8 @@ function anyEntries(eventId: string, context: EventContext): boolean {
 
 /** The step pass hook: raise the events of this pass (Workflow's engine host) */
 export async function raiseUseEvents(workflow: Workflow, prePost: "pre" | "post", step: string | undefined): Promise<void> {
+  // Every use ends here, finished or aborted: what it applied until it ends goes
+  if (prePost === "pre" && step === "midi-qol.Cleanup" && !workflow.readOnly) await endUseEffects(workflow);
   const list = step ? USE_EVENTS[`${prePost} ${step}`] : undefined;
   if (!list || workflow.readOnly) return;
   await raiseListed(workflow, list);

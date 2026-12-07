@@ -210,10 +210,22 @@ function sceneActors(run: ActionRun): Actor.Implementation[] {
 /**
  * `{ effect: "apply" | "remove", what, to? }`: `what` a status id, an effect on the entry's item (its id or name), or
  * for remove `{ origin: "this item" }` (the effects the entry's item applied). `to` as `for` (default "self"), or
- * "anyone" (every creature on the scene). `dependsOn`: "concentration", or one of the item's effects the use's actor
- * has from it, or with `dependsOnOf: "target"` the identifier of the user's item whose effect the creature given the
- * copy has: the copy ends with it. A copy records the item effect it was made from (`fromEffect`).
+ * "anyone" (every creature on the scene). The copy ends with `dependsOn` ("concentration", or one of the item's effects
+ * the use's actor has from it) or `dependsOnItem` (the identifier of the user's item whose effect the creature given the
+ * copy has); `expiry: "useEnd"` with the use. A copy records the item effect it was made from (`fromEffect`).
  */
+/** The use is over (its Cleanup step, finished or aborted): the effects it applied until it ends are removed */
+export async function endUseEffects(workflow: Workflow): Promise<void> {
+  const useId = workflow.id;
+  if (!useId) return;
+  const actors = new Set<Actor.Implementation>([workflow.actor as Actor.Implementation,
+    ...(workflow.targets?.documents ?? []).map(t => t.actor as Actor.Implementation | null)].filter((a): a is Actor.Implementation => !!a));
+  for (const actor of actors) {
+    const ids = actor.effects.filter(e => foundry.utils.getProperty(e, `flags.${MODULE_ID}.untilUseEnd`) === useId).map(e => e.id!);
+    if (ids.length && actor.uuid) await unTimedExecuteAsGM("removeEffects", { actorUuid: actor.uuid, effects: ids, options: { "expiry-reason": "midi-qol:useEnd" } });
+  }
+}
+
 /** The item effect an applied copy was made from (its id) */
 const fromEffect = (effect: ActiveEffect.Implementation): string | undefined => {
   const id: unknown = foundry.utils.getProperty(effect, `flags.${MODULE_ID}.fromEffect`);
@@ -395,7 +407,11 @@ async function effectAction(run: ActionRun) {
     // Which of the item's effects it is a copy of (the copy's own id is new): removal and "Ends with" find it by this
     if (source.id) foundry.utils.setProperty(data, `flags.${MODULE_ID}.fromEffect`, source.id);
     // expiry: dnd5e's expiry event for the copy (Protection's "sourceStart": until the start of its origin's next turn)
-    if (typeof run.action.expiry === "string" && run.action.expiry) foundry.utils.setProperty(data, "duration.expiry", run.action.expiry);
+    if (run.action.expiry === "useEnd") {
+      // Removed when this use ends (endUseEffects, at its Cleanup step)
+      const useId = run.context.workflow?.id;
+      if (useId) foundry.utils.setProperty(data, `flags.${MODULE_ID}.untilUseEnd`, useId);
+    } else if (typeof run.action.expiry === "string" && run.action.expiry) foundry.utils.setProperty(data, "duration.expiry", run.action.expiry);
     // dependsOn "concentration": lasts while the actor concentrates on the use's item; not applied without it
     if (run.action.dependsOn === "concentration") {
       const used = run.context.workflow?.item?.uuid;
@@ -403,11 +419,11 @@ async function effectAction(run: ActionRun) {
       const concentration = effects.find(e => typeof e.origin === "string" && !!used && e.origin.startsWith(used));
       if (!concentration?.uuid) continue;
       foundry.utils.setProperty(data, "flags.dnd5e.dependentOn", concentration.uuid);
-    } else if (typeof run.action.dependsOn === "string" && run.action.dependsOn && run.action.dependsOnOf === "target") {
+    } else if (typeof run.action.dependsOnItem === "string" && run.action.dependsOnItem) {
       // An effect on the creature given the copy that one of the user's items applied, named by that item's identifier
       // (Antimagic Shot lasts while your Gut Shot does: tags.target.fromUser's lookup); not applied without it
       const user = (run.context.workflow?.actor ?? run.found.actor) as Actor.Implementation | undefined;
-      const parent = effectsFromUserItems(actor, user).find(e => e.identifier === run.action.dependsOn)?.effect;
+      const parent = effectsFromUserItems(actor, user).find(e => e.identifier === run.action.dependsOnItem)?.effect;
       if (!parent?.uuid) continue;
       foundry.utils.setProperty(data, "flags.dnd5e.dependentOn", parent.uuid);
     } else if (typeof run.action.dependsOn === "string" && run.action.dependsOn) {
@@ -416,7 +432,7 @@ async function effectAction(run: ActionRun) {
       const named = item?.effects.find(e => e.id === run.action.dependsOn || e.name === run.action.dependsOn);
       const user = (run.context.workflow?.actor ?? run.found.actor) as Actor.Implementation | undefined;
       const fromItem = (e: ActiveEffect.Implementation) => !!item?.uuid && !!e.origin && (e.origin === item.uuid || e.origin.startsWith(`${item.uuid}.`));
-      const parent = named && user?.effects.find(e => fromItem(e) && (fromEffect(e) === named.id || (!fromEffect(e) && e.name === named.name)));
+      const parent = named && user?.effects.find(e => fromItem(e) && fromEffect(e) === named.id);
       if (!parent?.uuid) {
         console.warn(`midi-qol | entry ${run.found.entry.id}: ${run.action.dependsOn} isn't on ${user?.name}: ${JSON.stringify(what)} not applied`);
         continue;
