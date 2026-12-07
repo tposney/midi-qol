@@ -709,15 +709,33 @@ export function overlayDiff(item: Item.Implementation, base: Item.Implementation
  * A part carried whole goes on the item beside the base's: one with a base part's id (a replacement keeps the item's)
  * gets a new id, and what names it (an activity's applied effects, another activity's trigger) follows
  */
+const ID_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+/**
+ * The id of a part carried in place of the base part `id`: derived from it, so saving or building the overlay again gives
+ * the same id (its rules name it; items it was applied to keep it until the overlay's version changes)
+ */
+function replacementId(id: string): string {
+  let a = 0x811c9dc5, b = 0x01000193;
+  let out = "";
+  for (let round = 0; out.length < 16; round++) {
+    for (const char of `overlay:${id}:${round}`) {
+      a = Math.imul(a ^ char.charCodeAt(0), 0x01000193) >>> 0;
+      b = Math.imul(b ^ char.charCodeAt(0), 0x5bd1e995) >>> 0;
+    }
+    for (const value of [a, b]) out += ID_CHARS[value % 62] + ID_CHARS[(value >>> 8) % 62] + ID_CHARS[(value >>> 16) % 62] + ID_CHARS[(value >>> 24) % 62];
+  }
+  return out.slice(0, 16);
+}
+
 function withOwnIds(parts: { activities: Record<string, unknown>, effects: ActiveEffect.CreateData[] }, base: Item.Implementation, baseActivityIds: string[]) {
   const renamed = new Map<string, string>();
   // Not a stub giving entries to the base's activity
   const whole = (data: unknown) => Object.keys(data as object).sort().join() !== "_id,midiEntries,name,type";
   for (const effect of parts.effects) {
     const id = String(effect._id ?? "");
-    if (id && base.effects.has(id) && !(effect.flags as Record<string, { overlayRole?: unknown }> | undefined)?.[MODULE_ID]?.overlayRole) renamed.set(id, foundry.utils.randomID());
+    if (id && base.effects.has(id) && !(effect.flags as Record<string, { overlayRole?: unknown }> | undefined)?.[MODULE_ID]?.overlayRole) renamed.set(id, replacementId(id));
   }
-  for (const [id, data] of Object.entries(parts.activities)) if (baseActivityIds.includes(id) && whole(data)) renamed.set(id, foundry.utils.randomID());
+  for (const [id, data] of Object.entries(parts.activities)) if (baseActivityIds.includes(id) && whole(data)) renamed.set(id, replacementId(id));
   if (!renamed.size) return { ...parts, renamed: {} };
   const rename = (data: unknown) => JSON.parse(JSON.stringify(data).replace(/"([A-Za-z0-9]{16})"/g, (all, id: string) => renamed.has(id) ? `"${renamed.get(id)}"` : all)) as unknown;
   // A part carried in a base part's place says which (a name can't: two unnamed saves): applied in its place, never matched by name
