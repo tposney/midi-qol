@@ -93,8 +93,10 @@ export interface OverlayDiff {
     ownEntries?: Entry[];
     /** Differences an overlay can't carry (a list can't be one change) */
     unsaid: string[];
-    /** The base's activities and effects the item no longer has */
+    /** The base's activities and effects the item no longer has, or that the overlay carries in their place */
     removes: OverlayRemoval[];
+    /** A base part's id and the id of the overlay's part carried in its place */
+    replaces?: Record<string, string>;
 }
 /**
  * What an overlay of the item against its base carries; nothing is written. A part the base has with other data is

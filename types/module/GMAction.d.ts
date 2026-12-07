@@ -1,5 +1,5 @@
 import { type IncomingRequest } from "./lib/requests.js";
-import { DamageDescriptionObject } from "./Workflow.js";
+import { DamageDescriptionObject, Workflow } from "./Workflow.js";
 import { DamageApplicationOptions, DamageDescription, DamageListEntry, DamageModDisplay, SaveDetails } from "../globals.js";
 export declare let socketlibSocket: any;
 export declare let setupSocket: () => void;
@@ -82,7 +82,7 @@ type ReverseDamageCardRequest = Omit<ReverseDamageCardData, "charName" | "actorI
  * The damage applied and its card made, by the GM (asked of the GM from a player's client; none when it would do
  * nothing, so no query is sent); the cards' uuids
  */
-export declare function requestReverseDamageCard(data: ReverseDamageCardRequest): Promise<string[]>;
+export declare function requestReverseDamageCard(data: ReverseDamageCardRequest, workflow?: Workflow): Promise<string[]>;
 export interface DamageListContextEntry {
     isCharacter: boolean;
     isNpc: boolean;

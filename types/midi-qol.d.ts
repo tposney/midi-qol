@@ -18,6 +18,7 @@ import { why } from "./module/lib/why.js";
 import { preview } from "./module/lib/preview.js";
 import { registeredEvents } from "./module/lib/entries/engine.js";
 import { registerTriggers } from "./module/lib/entries/triggerTypes.js";
+import { registerCreatureSettings } from "./module/lib/entries/config.js";
 import { overlayToEdit, overlayDiff, applyOverlayData, registerOverlay, registerOverlayPack, overlaySources, saveAsOverlay, unregisterOverlayPack, automationReport } from "./module/lib/entries/overlays.js";
 import { cueForViewer } from "./module/lib/cues.js";
 import { takeAction } from "./module/lib/entries/activityActions.js";
@@ -489,6 +490,7 @@ export declare const midiLoadApi: {
         applyOverlayData: typeof applyOverlayData;
         saveAsOverlay: typeof saveAsOverlay;
         overlayDiff: typeof overlayDiff;
+        registerCreatureSettings: typeof registerCreatureSettings;
         overlayToEdit: typeof overlayToEdit;
         overlaySources: typeof overlaySources;
         automation: typeof automationReport;

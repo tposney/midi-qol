@@ -47,6 +47,8 @@ export interface NearQuery {
     /** Only these (the triggered activity's target condition) */
     filter?: (token: TokenDocument.Implementation) => boolean;
 }
+/** A chain's limit or a near count: a formula over the activity's roll data; 0 when it can't be read */
+export declare function evaluateChainLimit(formula: string | undefined, activity: Activity): number;
 /** The tokens within `within` of the anchor that may be chosen, nearest first */
 export declare function nearCandidates(query: NearQuery): TokenDocument.Implementation[];
 /**

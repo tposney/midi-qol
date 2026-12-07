@@ -40,8 +40,12 @@ export interface EntryTriggersContributor {
     /** A term that says the entry's event, who and part of its condition at once (a vocabulary's trigger) */
     recognise?(entry: Entry, home: EntryHome): RecognisedTrigger | undefined;
 }
+/** What a list is asked for: the document whose rules are being edited, when the asker has one */
+export interface EntryOptionsContext {
+    parent?: Actor | Item | null;
+}
 export interface EntryOptionsContributor {
-    lists(): Record<string, readonly FieldOption[]>;
+    lists(context?: EntryOptionsContext): Record<string, readonly FieldOption[]>;
 }
 export interface EntryRecipesContributor {
     recipes(home: EntryHome): readonly Recipe[];
@@ -70,8 +74,9 @@ export declare function contributedTriggerGroups(home: EntryHome, registered: re
 /**
  * A named list: every contributor's values, the first label for a value kept
  * @param listId the list's name (damageTypes, a module's own)
+ * @param context the document being edited, for lists that depend on it
  */
-export declare function optionList(listId: string): FieldOption[];
+export declare function optionList(listId: string, context?: EntryOptionsContext): FieldOption[];
 export declare function contributedRecipes(home: EntryHome): Recipe[];
 /** A sweep now (a test that has just made a creature); resolves with what is stored when it ends */
 export declare const refreshCreatureKinds: () => Promise<string[]>;

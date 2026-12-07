@@ -15,12 +15,12 @@ export declare function quietUseContext(workflow: Workflow, eventId: string, con
 export declare function raiseUseEvents(workflow: Workflow, prePost: "pre" | "post", step: string | undefined): Promise<void>;
 /** `use.configure`: before the use's checks and targeting; false when an entry aborted it */
 export declare function raiseUseConfigure(workflow: Workflow, usage: object): Promise<boolean>;
-/** `damaged`: a target of the use took damage (with midi's isDamaged); `event.damage` is its damage entry */
-export declare function raiseDamaged(workflow: Workflow, target: TokenDocument.Implementation | undefined, damage: Record<string, unknown>): Promise<void>;
 /**
- * Whose `for`/`to` names: "self" the entry's actor (the user at a use event, the bearer at a target event),
- * "target" the event's target or else every target of the use, "attacker"/"event.actor" the use's actor.
+ * `damaged`: a creature's damage was applied; `event.damage` is its damage entry (`calculatedDamages`: by type). With
+ * a use (its damage, applied as the GM reports it) the use's context; without one, the creature's alone (dnd5e's card,
+ * a midi damage card's buttons, another module's applyDamage)
  */
+export declare function raiseDamaged(target: TokenDocument.Implementation | undefined, damage: Record<string, unknown>, workflow?: Workflow): Promise<void>;
 export declare function actorsFor(spec: unknown, run: ActionRun, fallback: "self" | "target"): Actor.Implementation[];
 export declare function withActivityModifiers<T>(run: ActionRun, activityUuid: string, actorUuids: string[], use: () => Promise<T>): Promise<T>;
 /** `{ type: "damage" | "heal", formula, damageType? | healingType?, to? }` at a use event: damage the use deals (its damage step), to the target or every target hit */

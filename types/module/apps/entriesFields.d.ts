@@ -32,6 +32,10 @@ export declare function withChoices<T>(field: {
 }, more: Record<string, string>, draw: () => T): T;
 export declare const button: (action: string, icon: string, data: Record<string, string>, tooltip: string) => string;
 export declare const moveButtons: (action: string, data: Record<string, string>) => string;
+/** Whether a stored value holds anything (an object: any of its values) */
+export declare const hasValue: (value: unknown) => boolean;
+/** A section with nothing stored, folded under its heading (a chevron opens it) */
+export declare function foldUnlessSet(set: HTMLFieldSetElement, value: unknown): HTMLFieldSetElement;
 export declare function fieldset(className: string, legend: string): HTMLFieldSetElement;
 export declare function readInput(input: Element): unknown;
 /** The field a path names in a stored object's fields ("near.within"), drawn for the value stored there */

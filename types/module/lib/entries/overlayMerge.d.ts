@@ -22,10 +22,12 @@ export interface OverlayMarks {
         effects: string[];
     };
 }
-/** Whether a removal names an activity (type and name) or an effect (name) */
+/** Whether a removal names an activity (its id, else type and name) or an effect (its id, else name) */
 export declare function removalMatches(removal: OverlayRemoval, kind: "activity" | "effect", part: {
     type?: unknown;
     name?: unknown;
+    id?: unknown;
+    _id?: unknown;
 }): boolean;
 /** The overlay flag's removals, as stored */
 export declare function removalsOf(flag: unknown): OverlayRemoval[];

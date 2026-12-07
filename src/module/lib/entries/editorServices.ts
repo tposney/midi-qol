@@ -15,7 +15,8 @@ import { backgroundList } from "../../rules/backgroundList.js";
  *                  the phrases conditions are read and built from (every contributor's, lib/entries/conditionPhrases.ts)
  *   entryTriggers  groups of triggers the sentence view's picker offers (after midi's, before "more")
  *   entryOptions   named option lists fields pick from (`options: { list: "damageTypes" }`); every contributor's values
- *                  for a list are merged, so a module adds to midi's lists as well as making its own
+ *                  for a list are merged, so a module adds to midi's lists as well as making its own; a condition
+ *                  builder passes the document it edits (`lists({ parent })`: the item whose rules' choices it lists)
  *   entryRecipes   recipes offered where an entry is added
  *
  *   MidiQOL.services.register("entryWording", "my-module", {
@@ -52,8 +53,10 @@ export interface EntryTriggersContributor {
   /** A term that says the entry's event, who and part of its condition at once (a vocabulary's trigger) */
   recognise?(entry: Entry, home: EntryHome): RecognisedTrigger | undefined;
 }
+/** What a list is asked for: the document whose rules are being edited, when the asker has one */
+export interface EntryOptionsContext { parent?: Actor | Item | null }
 export interface EntryOptionsContributor {
-  lists(): Record<string, readonly FieldOption[]>;
+  lists(context?: EntryOptionsContext): Record<string, readonly FieldOption[]>;
 }
 export interface EntryRecipesContributor {
   recipes(home: EntryHome): readonly Recipe[];
@@ -125,10 +128,11 @@ export function contributedTriggerGroups(home: EntryHome, registered: readonly s
 /**
  * A named list: every contributor's values, the first label for a value kept
  * @param listId the list's name (damageTypes, a module's own)
+ * @param context the document being edited, for lists that depend on it
  */
-export function optionList(listId: string): FieldOption[] {
+export function optionList(listId: string, context?: EntryOptionsContext): FieldOption[] {
   const seen = new Map<string, FieldOption>();
-  for (const { result } of ask<EntryOptionsContributor, readonly FieldOption[]>("entryOptions", p => p.lists()[listId]))
+  for (const { result } of ask<EntryOptionsContributor, readonly FieldOption[]>("entryOptions", p => p.lists(context)[listId]))
     for (const option of result) if (!seen.has(option.value)) seen.set(option.value, option);
   // What vocabularies add (a value a contributor already has keeps the contributor's label)
   for (const option of optionAdditions(listId)) if (!seen.has(option.value)) seen.set(option.value, option);

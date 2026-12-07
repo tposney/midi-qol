@@ -24,8 +24,25 @@ type ConfigItem = {
 /** The item's settings: its own, else its rule's (an overlay's) */
 export declare function configSpec(item: ConfigItem): ConfigField[];
 /**
- * A field's default for the item: its creature's, else the field's. byCreature names a creature by its compendium
- * source, that source's actor id (the same in dnd5e's and the book's packs), or its identifier (CAT's, else its name's slug)
+ * Settings for an automation's creatures from another source: a module that knows those creatures (ember-packs' for
+ * Ember's swallowers) adds their values to an automation it doesn't provide, without overlaying the item. By the
+ * item's identifier; each creature's values by field key.
+ */
+export interface CreatureSettings {
+    identifier: string;
+    byCreature: Record<string, Record<string, unknown>>;
+}
+/**
+ * Register settings for an automation's creatures (also an overlay compendium's item with `flags.midi-qol.creatureSettings`)
+ * @param source who provides them: a module's id; its source switch and priority apply
+ * @param settings the automation's identifier and each creature's values (keyed as byCreature is)
+ * @returns unregisters them
+ */
+export declare function registerCreatureSettings(source: string, settings: CreatureSettings): () => void;
+/**
+ * A field's default for the item: its creature's (another source's settings for it first, then the field's own
+ * byCreature), else the field's. byCreature names a creature by its compendium source, that source's actor id (the
+ * same in dnd5e's and the book's packs), its own id, or its identifier (CAT's, else its name's slug)
  */
 export declare function fieldDefault(field: ConfigField, item: ConfigItem): unknown;
 /** The item's settings: each field's value, else its default */

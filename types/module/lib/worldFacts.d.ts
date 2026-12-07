@@ -28,6 +28,8 @@ export interface DamageApplied extends About {
     direct?: boolean;
     /** The chat message the damage came from, if any */
     messageUuid?: string;
+    /** Its `damaged` rules are raised elsewhere (the request that applied it), or not at all (a damage card's undo) */
+    rulesRaised?: boolean;
 }
 export interface AttackRolled extends About {
     itemUuid?: string;

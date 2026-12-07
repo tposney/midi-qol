@@ -88,7 +88,7 @@ export class ConditionBuilder extends HandlebarsApplicationMixin(ApplicationV2) 
       const name = /^\{(\w+)\}$/.exec(piece)?.[1];
       const slot = name ? def.slots?.find(s => s.name === name) : undefined;
       if (!name || !slot) return { text: piece };
-      const options = slotOptions(slot);
+      const options = slotOptions(slot, { parent: this.#parent });
       const value = row.values[name] ?? slotDefault(slot, options);
       const chosen = [value].flat().map(String);
       // A value the list doesn't know stays chosen and shown
@@ -164,7 +164,7 @@ export class ConditionBuilder extends HandlebarsApplicationMixin(ApplicationV2) 
       if (add === CODE) group.parts.push({ kind: "code", source: "" });
       else if (typeof add === "string" && add) {
         const def = this.#def(add);
-        if (def) group.parts.push({ kind: "phrase", id: def.id, negated: false, values: Object.fromEntries((def.slots ?? []).map(s => [s.name, slotDefault(s, slotOptions(s))])) });
+        if (def) group.parts.push({ kind: "phrase", id: def.id, negated: false, values: Object.fromEntries((def.slots ?? []).map(s => [s.name, slotDefault(s, slotOptions(s, { parent: this.#parent }))])) });
       }
     };
     walk(this.#root, "");

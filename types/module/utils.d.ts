@@ -96,6 +96,11 @@ export declare function applyTokenDamageMany(targetDamages: {
     damageDetail: DamageDescription[];
     totalDamage: number;
 }[], item: Item.Implementation | null | undefined, options?: any): Promise<any[]>;
+/** `note` of applyTokenDamage / applyTokenDamageMany with a `workflow`: a note on that use's card saying what was applied */
+export interface DamageNote {
+    /** What it is (a rule's label: "Life Drain") */
+    label: string;
+}
 /** Whether a damage detail heals: healing, or damage the target absorbs (Damage Absorption). Shared by the damage card's
  * figures and the damage's application so the two agree. */
 export declare function detailHeals(d: DamageDescription): boolean;
@@ -947,6 +952,8 @@ export declare function fromActorUuid(uuid?: string): Actor.Implementation | nul
  * @param uuid an actor, token, item or effect uuid
  */
 export declare function actorFromUuid(uuid?: string): any;
+/** An activity's roll mode whispering its card to the GMs and the owners of its actor and targets */
+export declare const GM_OWNERS_MODE = "gmOwners";
 export declare function rollModeToMessageMode(rollMode?: string): string | undefined;
 /** ChatMessage.getSpeaker for any actor or token: Foundry handles unsaved ones, fvtt-types only declares stored documents. */
 export declare function speakerFor(options: {

@@ -1705,6 +1705,8 @@ export declare class Workflow {
      */
     static d20Of(roll: Roll): number | undefined;
     processAttackRoll(): Promise<void>;
+    /** The named contributions' rolled totals (a rule's damage `as`), read by the use's later rules as rolls.<name> */
+    get contributionTotals(): Record<string, number>;
     /**
      * The damageContributions service's damage: each contribution rolled with the use's roll data; without
      * targets it joins the bonus damage (every target hit), with targets it goes to those targets only

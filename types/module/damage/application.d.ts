@@ -18,6 +18,16 @@ type DamageOptions = Record<string | symbol, unknown>;
 export declare function calculatedDamageTypes(options: object | undefined): Set<string>;
 /** The amounts by type of the options' last calculation */
 export declare function calculatedDamage(options: object | undefined): Map<string, number>;
+/** The damage taken in calculated damages, by type and in all: `{ total, <type>: amount }` */
+export declare function takenByType(calculated: Iterable<{
+    type?: string;
+    value?: number;
+}> | undefined): Record<string, number>;
+/**
+ * On an application's options (not stored): its `damaged` rules are raised by whoever asked for it, once the GM
+ * reports it applied (requestReverseDamageCard), not from the applyDamage fact
+ */
+export declare const RULES_RAISED_OPTION = "midiRulesRaised";
 export declare function registerDamageApplication(): void;
 /**
  * Applies damage midi has already calculated with dnd5e's applyDamage: dnd5e fires preApplyDamage,

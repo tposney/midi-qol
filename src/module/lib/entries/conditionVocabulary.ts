@@ -1,6 +1,6 @@
 import { reactionLabels } from "../../steps/reactionTriggers.js";
 import { conditionWords, parseCondition, phraseLabel, VERB_FORMS, type ConditionPhraseDef, type ConditionSlot, type ConditionWording, type PhraseOption } from "./conditionPhrases.js";
-import { conditionPhraseDefs, optionList } from "./editorServices.js";
+import { conditionPhraseDefs, optionList, type EntryOptionsContext } from "./editorServices.js";
 import { register } from "../../api/services.js";
 
 /*
@@ -104,8 +104,9 @@ const rows = (): Row[] => [
   ["TakenAnySinceTurn", "event", "(takenSinceTurn.total ?? 0) > 0"],
   ["TakesType", "event", "(event.damage.applied.{type} ?? 0) > 0", [select("type", "damageTypes")]],
   // Bracketed: a rule id may have a hyphen (the choice of an entry's `choose` is kept under its id)
-  ["Picked", "event", "choices['{id}'] === '{value}'", [{ name: "id", type: "text" }, { name: "value", type: "text" }], { also: ["choices.{id} === '{value}'", "use.choices['{id}'] === '{value}'"] }],
-  ["Chose", "event", "choices['{id}']", [{ name: "id", type: "text" }], { also: ["choices.{id}", "use.choices['{id}']"] }],
+  // Lists midi leaves empty (typed in); an editing module fills them from the edited item's rules (entryOptions with its parent)
+  ["Picked", "event", "choices['{id}'] === '{value}'", [select("id", "ruleChoices"), select("value", "ruleChoiceValues")], { also: ["choices.{id} === '{value}'", "use.choices['{id}'] === '{value}'"] }],
+  ["Chose", "event", "choices['{id}']", [select("id", "ruleChoices")], { also: ["choices.{id}", "use.choices['{id}']"] }],
   ["AttackerIsCaster", "event", "source.actor.uuid === origin.actor.uuid", [], { also: ["event.actor.uuid === entry.origin.actor.uuid"] }],
   ["IsBearer", "event", "event.creature.uuid === self.actor.uuid", [], { also: ["event.creature.uuid === bearer.uuid"] }]
 ];
@@ -128,8 +129,8 @@ export function registerMidiConditionPhrases() {
 }
 
 /** A slot's choices: its own, else its named list's */
-export function slotOptions(slot: ConditionSlot | undefined): readonly PhraseOption[] {
-  return slot?.options ?? (slot?.list ? optionList(slot.list) : []);
+export function slotOptions(slot: ConditionSlot | undefined, context?: EntryOptionsContext): readonly PhraseOption[] {
+  return slot?.options ?? (slot?.list ? optionList(slot.list, context) : []);
 }
 
 export function conditionWording(): ConditionWording {

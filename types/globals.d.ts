@@ -514,6 +514,8 @@ declare module "fvtt-types/configuration" {
                 /** Entries' choices kept beyond their use (choose.keep), by entry id */
                 keptChoices?: import("./module/lib/entries/limits.js").KeptRecord[];
                 tallies?: import("./module/lib/entries/limits.js").TallyRecord[];
+                /** Damage taken since its last turn started, by type and total (lib/takenSinceTurn.ts) */
+                takenSinceTurn?: Record<string, number>;
                 /** Entries offered as toggles, by toggle key (lib/entries/offers.ts): on or off */
                 toggles?: Record<string, boolean>;
                 /** Standing choices per bonus (services/rollBonuses/standing.ts) */

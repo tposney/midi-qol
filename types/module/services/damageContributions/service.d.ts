@@ -20,6 +20,8 @@ export interface DamageContribution {
      * the same rules (dnd5e's settings and midi's Critical Damage setting): Hex's die on a critical hit.
      */
     critical?: false;
+    /** Its rolled total kept for the use's later rules as rolls.<name> (the damage action's `as`). */
+    name?: string;
 }
 export interface DamageContributor {
     for(query: DamageContributionQuery): readonly DamageContribution[] | undefined | Promise<readonly DamageContribution[] | undefined>;
