@@ -72,18 +72,17 @@ New to midi-qol? The [Getting Started](/Getting%20Started.md) guide walks throug
    - libwrapper
    - socketlib
 
-2. **Enable workflow automation** (per-player setting):
-   - Go to Module Settings > Midi-QOL
-   - Check "Enable roll automation support"
-   - **Important:** Each player must enable this on their client!
+2. **Pick a profile** (recommended for new users):
+   - Configure Settings > Midi QOL > **Table settings**, **Overview** tab
+   - Pick *Full automation*, *Players roll, GM automatic* or *Rolls by hand*, look over the tabs, and Save
+   - Automation is always on: the 14.7 per-player "Enable roll automation support" setting is gone
 
-3. **Use Quick Settings** (recommended for new users):
-   - Open Midi-QOL settings and go to the **Quick Settings** tab
-   - Click a preset button to apply a combination of settings at once
+The window, its profiles and each player's own settings are described in [Settings](/docs/Settings-2026-12-08.md).
 
-## Quick Settings Presets
+## Quick Settings Presets (14.7)
 
-The **Quick Settings** tab in settings provides one-click presets:
+midi-next replaces these with the Overview's profiles and feature levels ([Settings](/docs/Settings-2026-12-08.md#overview-and-profiles)).
+On 14.7 the **Quick Settings** tab provides one-click presets:
 
 | Preset | Description |
 |--------|-------------|
@@ -108,7 +107,7 @@ Each preset lists the changes and asks before applying them.
 
 ## Manual Configuration
 
-If you prefer to configure settings manually, here's the recommended full automation setup, the same as the *Full Automation* quick setting ([Getting Started](/Getting%20Started.md) describes every setting):
+If you prefer to configure settings manually, here's the recommended full automation setup ([Getting Started](/Getting%20Started.md) describes every setting). The Tab column names 14.7's tabs: in midi-next the GM and Player settings are on the **Rolls** tab, and *Search Settings* finds any of them by name:
 
 | Setting | Tab | Value |
 |---------|-----|-------|
@@ -240,6 +239,12 @@ If you prefer to configure settings manually, here's the recommended full automa
 ---
 
 # Configuration Reference
+
+> [!note] midi-next
+> This reference is grouped by the 14.7 tabs. midi-next's settings window has different tabs (Overview, Rolls,
+> Workflow, Measurement & Cover, Rules, Concentration, Reactions, Combat, Movement & Interactions, Chat & Display,
+> Services, Modules): [Settings](/docs/Settings-2026-12-08.md) says where each 14.7 tab's settings went, and the
+> window's *Search Settings* finds a setting by its name or its 14.7 tab's name.
 
 ## GM Tab
 

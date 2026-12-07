@@ -24,6 +24,8 @@ what happens in a game. The hooks still work; which are deprecated and when they
 
 A handler that throws is reported on the console and the next handler runs.
 
+Worked examples of both are in section 9.
+
 ## 2. Facts
 
 ```js
@@ -382,3 +384,133 @@ The old options still work and warn: `noOnUseMacro` is quiet: "all", `onlyOnUseI
   the damage of a use with no attack roll (a rider started by a critical hit); it is not passed on to the uses it starts.
 - **Reaction triggers `isTargeted`, `isCrit`, `isFumble`** are asked only of a target with a reaction whose condition
   names them (`reaction === "isCrit"`), on an attack roll and with active defence alike.
+
+## 9. Examples
+
+Each registers in `Hooks.once("ready", …)` (or later). Handler ids are your own; registering one again replaces it.
+For an item's own behaviour a rule is usually simpler than code (`WhichMechanism-2026-11-20.md`); these are for
+module code.
+
+### Facts: react after something happened
+
+**Tell the GM when a creature is bloodied** (runs on the GM's client, the default `on`):
+
+```js
+MidiQOL.facts.register("creature.hp.changed", "my-module.bloodied", async ({ actorUuid, hp }) => {
+  const half = hp.max / 2;
+  if (!(hp.before > half && hp.after <= half && hp.after > 0)) return;
+  const actor = fromUuidSync(actorUuid);
+  await ChatMessage.create({ content: `${actor.name} is bloodied.`, whisper: ChatMessage.getWhisperRecipients("GM") });
+});
+```
+
+**Ping a critical hit on every screen** (`on: "all"`: each client runs it for itself):
+
+```js
+MidiQOL.facts.register("use.attackRolled", "my-module.critPing", ({ attack, tokenUuid }) => {
+  const token = attack.critical && tokenUuid ? fromUuidSync(tokenUuid)?.object : undefined;
+  if (token) canvas.ping(token.center);
+}, { on: "all" });
+```
+
+**Tell a player their concentration ended** (`on: "owner"`: the creature's player, else the GM):
+
+```js
+MidiQOL.facts.register("concentration.ended", "my-module.concentrationLost", ({ actorUuid }) => {
+  ui.notifications.info(`${fromUuidSync(actorUuid)?.name} is no longer concentrating.`);
+}, { on: "owner" });
+```
+
+**Read the use behind a fact** (on the client that made the use):
+
+```js
+MidiQOL.facts.register("use.completed", "my-module.log", payload => {
+  const workflow = MidiQOL.Workflow.getWorkflow(payload.messageUuid);
+  console.log(`${workflow?.item?.name}: hit ${payload.hitTargets.length} of ${payload.targets.length}`);
+}, { on: "user" });
+```
+
+### Points: step in before something happens
+
+**Stop a use** (a house rule: no spells with a verbal component while gagged, a status the world adds):
+
+```js
+MidiQOL.interception.register("use.preItemRoll", "my-module.gagged", context => {
+  const { workflow } = context;
+  const verbal = workflow.item?.type === "spell" && workflow.item.system.properties?.has("vocal");
+  if (verbal && workflow.actor?.statuses.has("gagged")) {
+    ui.notifications.warn(`${workflow.actor.name} is gagged and can't speak the spell.`);
+    context.cancel();
+  }
+});
+```
+
+**Do something after a use's effects, for one item** (what an item's `postActiveEffects` macro did, from module
+code). `about` narrows to one document by uuid; to cover every copy of an item, check it in the handler instead:
+
+```js
+MidiQOL.interception.register("use.postActiveEffects", "my-module.flameBlade", async ({ workflow }) => {
+  if (workflow.item?.system.identifier !== "flame-blade") return;
+  // … the item's extra work, with the live workflow …
+});
+```
+
+**Run between midi's own handlers**: a step point runs onUse macros (400), the rules (300), cues (200), then the
+hooks (100); a handler with no priority runs after all of them. At 250 this one runs after the rules and before any
+animation cue:
+
+```js
+MidiQOL.interception.register("use.postDamageRollComplete", "my-module.beforeCues", ({ workflow }) => {
+  // … adjust what the cues will show …
+}, { priority: 250 });
+```
+
+**Mobile (2014): attacking a creature means it gets no opportunity attack** (a point outside a use):
+
+```js
+MidiQOL.interception.register("opportunity.provoke", "my-module.mobile", context => {
+  const mobile = context.mover.actor?.items.some(i => i.system.identifier === "mobile");
+  if (mobile && context.attackedThisTurn) context.cancel();
+});
+```
+
+**Change a concentration save's DC**:
+
+```js
+MidiQOL.interception.register("concentration.check", "my-module.frightenedFocus", context => {
+  if (context.actor.statuses.has("frightened")) context.dc += 2;
+});
+```
+
+**Change what a rule does as it runs** (`context.action` is a copy: what you leave in it is what runs):
+
+```js
+MidiQOL.interception.register("rule.action", "my-module.potentHealer", context => {
+  const potent = context.actor?.items.some(i => i.system.identifier === "potent-healer");
+  if (context.type === "heal" && potent) context.action.formula = `(${context.action.formula}) + 2`;
+});
+```
+
+**Play a sound for the player whose creature was hit** (a target point, run on that player's client; the use waits
+for it, so keep it quick):
+
+```js
+MidiQOL.interception.register("target.isHit", "my-module.hitSound", () => {
+  foundry.audio.AudioHelper.play({ src: "sounds/combat/hit.ogg", volume: 0.8 }, false);
+}, { on: "owner" });
+```
+
+### Once, and waiting
+
+**Act once on the next use of an activity, before that use's card is finished** (registered before the use starts,
+since `completeActivityUse` returns only once the use is over; dropped after a minute if the activity isn't used):
+
+```js
+MidiQOL.interception.once("use.rollComplete", async ({ workflow }) => {
+  if (workflow.hitTargets.size) { /* … it hit someone … */ }
+}, { about: { activity: activity.uuid }, timeout: 60000 });
+await MidiQOL.completeActivityUse(activity, {}, {}, {});
+```
+
+To only observe, `MidiQOL.facts.next("use.completed", { about: { activity: activity.uuid }, timeout })` gives a
+promise of the payload; start waiting before the use, as here.

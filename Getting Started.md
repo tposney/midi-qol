@@ -36,9 +36,10 @@ Midi-qol is a fairly complex module with many configuration options and dependen
 
 If you are too impatient to read a getting started guide, here is the quickest way to get something working. 
   1. Install the prerequisite modules (socketlib, libwrapper and Dynamic Active Effects), midi-qol won't activate without them.
-  2. Go to configure settings and for midi-qol tick "Enable roll automation support".
-  3. Navigate to the midi-qol settings and click on the workflow button.
-  4. Go to the quick settings tab and click full automation and confirm the changes. Midi will now do most things out of the box when you target an opponent and roll the sword.
+  2. In Configure Settings › Midi QOL, open **Table settings**.
+  3. On the **Overview** tab pick the profile *Full automation* and Save. Midi will now do most things out of the box when you target an opponent and roll the sword.
+
+  (14.7 had an "Enable roll automation support" setting each player had to tick; midi-next has no such switch, automation is always on.)
 
 Once you've done that come back and read through the rest of the configuration guide.
 
@@ -105,22 +106,30 @@ Imports characters, spells, items and monsters from D&D Beyond.
 Hides the names of creatures that you don't want revealed to your players; midi's chat cards and damage tray use the name it gives them.
 
 ## Configuration Overview
-First enable roll automation support in the midi-qol settings.
-The next sections cover configuring how that combat automation works; midi refers to an attack or spell cast as a workflow. You need to click on the workflow settings to manage the next set of settings.
+The next sections cover configuring how that combat automation works; midi refers to an attack or spell cast as a workflow.
 
-The configuration panel has 9 tabs: **GM**, **Player**, **Workflow**, **Concentration**, **Reactions**, **Misc**, **Mechanics**, **Rules**, and **Quick Settings**. Each is described below.
+In midi-next the settings are in **Configure Settings › Midi QOL › Table settings** (GM only), with each player's own
+settings in **Player settings**. The window was reorganised for midi-next: its tabs are **Overview**, **Rolls**,
+**Workflow**, **Measurement & Cover**, **Rules**, **Concentration**, **Reactions**, **Combat**, **Movement &
+Interactions**, **Chat & Display**, **Services** and **Modules**. The quickest start is the **Overview**: pick a
+profile (*Full automation*, *Players roll, GM automatic*, *Rolls by hand*), look at the tabs, and Save.
+
+The window, the profiles, the player settings and where each 14.7 tab's settings went are described in
+**[Settings](docs/Settings-2026-12-08.md)**.
+
+The descriptions below go through the settings in the order a first setup needs them. Their headings still name the
+14.7 tabs (GM, Player, Misc, Mechanics); the *Search Settings* box at the bottom of the window finds a setting by its
+name or by its 14.7 tab's name.
 
 The steps are:
-1. Configure Attack/Damage rolls (GM and Player tabs)
+1. Configure Attack/Damage rolls (Rolls tab)
 2. Configure the Workflow Tab
-3. Look and feel (Misc tab)
+3. Look and feel (Chat & Display tab)
 4. Configure other optional settings
   * Concentration
   * Reactions
-  * Mechanics
+  * Combat, Movement & Interactions
   * Rules
-
-Most settings are configured on the configuration application (the workflow button on configure settings) and is accessible only to a GM. The *Search Settings* box at the bottom of the panel filters every tab by setting name.
 
 #### Configure attack and damage rolls
 Midi has several concepts that can be confusing to first time users.
@@ -407,20 +416,11 @@ For configuring optional game rules:
   - *Vitality Exhausted Condition*: The condition to apply when vitality reaches 0 (defaults to 'Dead')
   - *Vitality Death Requires*: Options: *Vitality of 0*, *Vitality of 0 AND HP of 0*
 
-#### The "Quick Settings" Tab
-![QuickSettings](GettingStartedPics/QuickSettings.png)
-
-If you've made it this far, you really don't need to use this tab! It exists to give users a "jumping off" point of settings they might like. Quick settings let you set a combination of settings at once by pressing a single button. Options include:
-- Full Automation / No Automation
-- GM Attack/Damage: Automatic / Manual
-- Player Attack/Damage Roll: Automatic / Manual
-- Show Item Info in chat card
-- Automatic Hits/Saves/damage application / No automation
-- Turn on/off Reaction processing
-- Enable/Disable Concentration Automation
-- Allow GM to fudge damage application (display but no auto apply)
-- Secret Squirrel: Hide most GM roll info from players
-- Full Disclosure: Players see the details of all GM rolls and the results
+#### Quick Settings: now the Overview's profiles
+The 14.7 *Quick Settings* tab is replaced by the **Overview** tab: a row per feature at a level in plain words (the
+GM's rolls, players' rolls, hits, saves, damage, effects, roll hiding, concentration, reactions, the action economy and
+more), and **profiles** that set the first six at once. **Save as…** keeps your own. Nothing is stored until you Save.
+See [Settings](docs/Settings-2026-12-08.md#overview-and-profiles).
 
 ## Now What
 Once you have configured combat to work the way you want, simple combats should work with automation — checking hits, rolling and applying damage using the standard SRD weapons. Spells that do damage/healing should also work with no further changes.
