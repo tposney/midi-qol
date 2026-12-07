@@ -27,7 +27,7 @@ export const MIDI_EVENTS: Readonly<Record<string, EventWording>> = {
   "roll.preRoll": rolls, "roll.preResult": rolls, "roll.postResult": rolls, "overtime.actionRoll": { group: "rolls", only: "effect" },
   targeted: happens, attacked: happens, hit: happens, missed: happens, damaging: happens, damaged: happens, healing: happens,
   bloodied: happens, droppedToZero: happens, dies: happens, saveRequested: happens, saveFailed: happens, saveSucceeded: happens, gainsCondition: happens,
-  attacks: does, casts: does, dealsDamage: does, rested: does,
+  attacks: does, casts: does, dealsDamage: does,
   moved: movement, entersReach: movement, leavesReach: movement, entersSpace: movement, spaceEntered: movement,
   turnStart: time, turnEnd: time, originTurnStart: effectTime, originTurnEnd: effectTime, roundStart: time, ended: effectTime, started: effectTime,
   "area.entered": area, "area.left": area, "area.turnStart": area, "area.turnEnd": area, "area.ended": { group: "happens" },
