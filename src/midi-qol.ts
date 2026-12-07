@@ -104,6 +104,7 @@ import { registerCastReactions } from "./module/lib/entries/castReactions.js";
 import { registerAreaMoveActions } from "./module/lib/entries/areaMove.js";
 import { registerTriggerEntries } from "./module/lib/entries/triggerEntries.js";
 import { registerAreaEvents } from "./module/lib/entries/areaEvents.js";
+import { registerMagicalEffects } from "./module/lib/magicalEffects.js";
 import { registerServiceEvents } from "./module/lib/entries/serviceEvents.js";
 import { registerRedirection } from "./module/lib/entries/redirection.js";
 import { rulesApi } from "./module/lib/entries/rules.js";
@@ -761,6 +762,7 @@ Hooks.once('init', async function () {
   registerTriggerEntries();
   registerAreaEvents();
   registerActivityActions();
+  registerMagicalEffects();
   registerActionFeatures();
   bridgeContractEvents();
   registerServiceEvents();
