@@ -58,6 +58,7 @@ import Token = foundry.canvas.placeables.Token;
 import { AnyMutableObject, AnyObject } from "fvtt-types/utils";
 import { contestedRoll } from "./lib/contestedRoll.js";
 import { addCardNote } from "./lib/cardNotes.js";
+import { tokenNameMarkup } from "./lib/tokenNames.js";
 import { intercept } from "./api/contracts.js";
 import type { UsePoint } from "./steps/usePoints.js";
 import { evaluateCondition } from "./services/conditions/service.js";
@@ -382,7 +383,7 @@ interface TargetDamageEntry {
 async function applyTargetDamages(
   targetDamages: TargetDamageEntry[],
   item: Item.Implementation | null | undefined,
-  options: { workflow?: Workflow, updateOptions?: { awaitDamageApplication?: boolean, [key: string]: unknown }, forceApply?: boolean },
+  options: { workflow?: Workflow, updateOptions?: { awaitDamageApplication?: boolean, [key: string]: unknown }, forceApply?: boolean, note?: DamageNote },
   rules: { saveMultiplier: (workflow: Workflow | undefined) => number, uncannyDodge: boolean }
 ): Promise<any[]> {
   let allDamages: Record<string, DamageListEntry> = {};
@@ -456,7 +457,38 @@ async function applyTargetDamages(
     updateOptions: options.updateOptions,
     forceApply: options.forceApply,
   });
+  // Asked for: what it did to each creature, as a note on the use's card (its own damage card is made as always)
+  if (options.note?.label && workflow?.itemCardUuid) await addDamageNote(workflow, options.note, Object.values(allDamages));
   return cardIds;
+}
+
+/** `note` of applyTokenDamage / applyTokenDamageMany with a `workflow`: a note on that use's card saying what was applied */
+export interface DamageNote {
+  /** What it is (a rule's label: "Life Drain") */
+  label: string;
+}
+
+/** What an application did to each creature, as a note on the use's card under `label` */
+async function addDamageNote(workflow: Workflow, note: DamageNote, entries: DamageListEntry[]): Promise<void> {
+  const lines: string[] = [];
+  for (const entry of entries) {
+    // As each viewer may see the name (the card renames marked names per viewer)
+    const name = entry.targetUuid ? tokenNameMarkup(entry.targetUuid) : "";
+    const { tempMax } = calculateDamageAmounts(entry.calculatedDamages ?? []);
+    const parts: string[] = [];
+    const hp = entry.hpDamage ?? 0;
+    // The damage card's own words: "7 dealt", "3 healed"
+    if (hp > 0) parts.push(`${hp} ${i18n("midi-qol.DamageDealt")}`);
+    if (hp < 0) parts.push(`${-hp} ${i18n("midi-qol.Healed")}`);
+    if (tempMax > 0) parts.push(i18nFormat("midi-qol.DamageNote.maximum", { amount: String(Math.trunc(tempMax)) }));
+    const temp = (entry.newTempHP ?? 0) - (entry.oldTempHP ?? 0);
+    if (temp > 0) parts.push(i18nFormat("midi-qol.DamageNote.temp", { amount: String(temp) }));
+    if (temp < 0) parts.push(i18nFormat("midi-qol.DamageNote.tempLost", { amount: String(-temp) }));
+    if (parts.length) lines.push(`${name}: ${parts.join(", ")}`);
+  }
+  if (!lines.length) return;
+  // The note's label is its heading
+  await addCardNote(workflow, `<p>${lines.join("; ")}</p>`, { anchor: "damage", position: "after", label: note.label });
 }
 
 /** Whether a damage detail heals: healing, or damage the target absorbs (Damage Absorption). Shared by the damage card's
@@ -485,8 +517,9 @@ export function hpChangeFromDetail(damageDetail: DamageDescription[], hp: { valu
   change = change > 0 ? Math.floor(change) : Math.ceil(change);
   const oldTemp = hp.temp ?? 0;
   const deltaTemp = change > 0 ? Math.min(oldTemp, change) : 0;
-  // A positive tempMax lowers the maximum, which can force the current value down.
-  const deltaHP = Math.clamp(change - deltaTemp, -hp.damage + tempMax, hp.value - tempMax);
+  // A positive tempMax lowers the maximum, which can force the current value down: healing goes no higher than the
+  // new maximum (value - (damage - tempMax)), damage no lower than 0 (a maximum lowered past the value leaves 0)
+  const deltaHP = Math.min(hp.value, Math.max(change - deltaTemp, tempMax - hp.damage));
   const newTempHP = Math.max(oldTemp - deltaTemp, temp);
   return { totalDamage, change, temp, healing, vitality, tempMax, deltaTemp, deltaHP, newTempHP };
 }

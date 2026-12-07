@@ -19,6 +19,11 @@ export interface Rule {
   type?: string;
   /** Only an item with all of these activities (ids): one creature's version of the item, whatever its actor is called */
   hasActivities?: string[];
+  /**
+   * Only these items: an item's id, or `<actor id>.<item id>` for one creature's (an item copied between creatures keeps
+   * its id); an Adventure import keeps both
+   */
+  itemIds?: string[];
   entries?: Entry[];
   activities?: { match: RoleMatch, entries: Entry[] }[];
   /** An effect's role: its entries, and midi flags the effect is read as having (`inside`: carried.ts) */
@@ -58,7 +63,8 @@ export function registerRule(source: string, rule: Rule, { appliesTo }: { applie
   };
 }
 
-const sameScope = (a: Rule, b: Rule) => a.rules === b.rules && a.type === b.type && String(a.hasActivities ?? "") === String(b.hasActivities ?? "");
+const sameScope = (a: Rule, b: Rule) => a.rules === b.rules && a.type === b.type && String(a.hasActivities ?? "") === String(b.hasActivities ?? "")
+  && String(a.itemIds ?? "") === String(b.itemIds ?? "");
 
 export function hasRules(): boolean { return byIdentifier.size > 0; }
 
@@ -68,13 +74,20 @@ function systemOf(item: ItemLike): { identifier?: string, source?: { rules?: str
   return item.system as { identifier?: string, source?: { rules?: string } };
 }
 
-export interface RuleScope { rules?: string, type?: string, hasActivities?: string[] }
+export interface RuleScope { rules?: string, type?: string, hasActivities?: string[], itemIds?: string[] }
 
-/** Whether a rule's (an overlay's) ruleset, type and activities fit the item */
+/** Whether a rule's (an overlay's) ruleset, type, activities and item ids fit the item */
 export function scopeFits(scope: RuleScope | undefined, item: ItemLike): boolean {
   return (!scope?.rules || scope.rules === systemOf(item).source?.rules) && (!scope?.type || scope.type === item.type)
-    && (!scope?.hasActivities?.length || scope.hasActivities.every(id => !!(item.system as { activities?: { get(id: string): unknown } }).activities?.get(id)));
+    && (!scope?.hasActivities?.length || scope.hasActivities.every(id => !!(item.system as { activities?: { get(id: string): unknown } }).activities?.get(id)))
+    && (!scope?.itemIds?.length || (!!item.id && scope.itemIds.some(id => id === item.id || id === `${item.actor?.id}.${item.id}`)));
 }
+
+/** A scope for some items only (by their activities or ids): it stands over its source's general one */
+export const isNarrowed = (scope: RuleScope | undefined): boolean => !!scope?.hasActivities?.length || !!scope?.itemIds?.length;
+
+/** A leftover identifier (a copy's `feature`, `new-item`) is matched only by a rule or overlay narrowed to the item */
+export const identifierMatchable = (identifier: string, scope: RuleScope | undefined): boolean => !LEFTOVERS.has(identifier) || isNarrowed(scope);
 
 /** Of a priority-ordered list, the one that stands: the last, or its source's last one narrowed to the item's activities */
 export function standing<T extends { source: string }>(list: readonly T[], narrowed: (entry: T) => boolean): T | undefined {
@@ -105,11 +118,11 @@ export function automatedBy(item: ItemLike): string | undefined {
 export function ruleFor(item: ItemLike | undefined | null): Registered | undefined {
   if (!item || !byIdentifier.size) return undefined;
   const { identifier } = systemOf(item);
-  if (!identifier || LEFTOVERS.has(identifier)) return undefined;
-  const candidates = byIdentifier.get(identifier);
+  if (!identifier) return undefined;
+  const candidates = byIdentifier.get(identifier)?.filter(r => identifierMatchable(identifier, r.rule));
   if (!candidates?.length || automatedBy(item)) return undefined;
   const matching = candidates.filter(r => scopeFits(r.rule, item) && (r.appliesTo ? r.appliesTo(item) : sourceOn(r.source)));
-  return standing(byPriority(matching), r => !!r.rule.hasActivities?.length);
+  return standing(byPriority(matching), r => isNarrowed(r.rule));
 }
 
 /** A registered rule the item's other automation keeps from applying: the rule's source, and what automates the item */
@@ -117,9 +130,9 @@ export function unusedRuleFor(item: ItemLike | undefined | null): { source: stri
   if (!item || !byIdentifier.size) return undefined;
   const by = automatedBy(item);
   const { identifier } = systemOf(item);
-  if (!by || !identifier || LEFTOVERS.has(identifier)) return undefined;
-  const matching = (byIdentifier.get(identifier) ?? []).filter(r => scopeFits(r.rule, item));
-  const found = standing(byPriority(matching), r => !!r.rule.hasActivities?.length);
+  if (!by || !identifier) return undefined;
+  const matching = (byIdentifier.get(identifier) ?? []).filter(r => identifierMatchable(identifier, r.rule) && scopeFits(r.rule, item));
+  const found = standing(byPriority(matching), r => isNarrowed(r.rule));
   return found ? { source: found.source, by } : undefined;
 }
 
@@ -167,7 +180,7 @@ export function describeRuleFor(item: ItemLike): { source: string, identifier: s
 /* Overlays: an item that holds only the difference, keyed by identifier */
 
 export interface OverlayFlag {
-  identifier: string, rules?: "2014" | "2024", type?: string, hasActivities?: string[], version?: string,
+  identifier: string, rules?: "2014" | "2024", type?: string, hasActivities?: string[], itemIds?: string[], version?: string,
   /** The base it was saved against (save as overlay): a base changed since is reported */
   base?: { uuid: string, modifiedTime?: number },
   /**
@@ -179,7 +192,9 @@ export interface OverlayFlag {
   removes?: OverlayRemoval[]
 }
 export interface OverlayChange { key: string, value: string, type?: string }
-export interface OverlayRemoval { kind: "activity" | "effect", name: string, /** An activity's type */ type?: string, /** The effect is an enchantment (for its wording) */ enchantment?: boolean }
+export interface OverlayRemoval { kind: "activity" | "effect", name: string, /** An activity's type */ type?: string, /** The effect is an enchantment (for its wording) */ enchantment?: boolean,
+  /** The base part's id: matched by it when given (two parts of one type and name, an unnamed pair of saves, are told apart) */
+  id?: string }
 
 /** An overlay item as a rule: its entries, its activities' (by type and name), its effects' (by name) */
 export function ruleFromOverlay(item: ItemLike): Rule | undefined {
@@ -198,6 +213,7 @@ export function ruleFromOverlay(item: ItemLike): Rule | undefined {
   }
   const config = item.getFlag("midi-qol", "configSpec");
   return { identifier: overlay.identifier, rules: overlay.rules, type: overlay.type ?? item.type, ...(overlay.hasActivities?.length ? { hasActivities: overlay.hasActivities } : {}),
+    ...(overlay.itemIds?.length ? { itemIds: overlay.itemIds } : {}),
     entries: entriesOf((item.flags as Record<string, { entries?: unknown[] } | undefined>)["midi-qol"]?.entries), activities, effects,
     ...(Array.isArray(config) && config.length ? { config: config as ConfigField[] } : {}) };
 }

@@ -2,7 +2,6 @@ import { bonusEffectOf } from "./actionFields.js";
 import { trace } from "../../api/trace.js";
 import { isCasting, quietProfile } from "../useCause.js";
 import { register } from "../../api/services.js";
-import { unTimedExecuteAsGM } from "../../GMAction.js";
 import { applyTokenDamage } from "../../utils.js";
 import { tokenFor } from "../tokenResolver.js";
 import { insideOf } from "../../services/interactions/carried.js";
@@ -190,6 +189,15 @@ function labelOf(run: ActionRun): string {
  * Whose `for`/`to` names: "self" the entry's actor (the user at a use event, the bearer at a target event),
  * "target" the event's target or else every target of the use, "attacker"/"event.actor" the use's actor.
  */
+const warned = new Set<string>();
+/** An entry's problem, said once a session */
+function warnOnce(entryId: string, problem: string): void {
+  const key = `${entryId}:${problem}`;
+  if (warned.has(key)) return;
+  warned.add(key);
+  console.warn(`midi-qol | entry ${entryId}: ${problem}`);
+}
+
 export function actorsFor(spec: unknown, run: ActionRun, fallback: "self" | "target"): Actor.Implementation[] {
   const { context, found } = run;
   const which = typeof spec === "string" ? spec : fallback;
@@ -220,6 +228,8 @@ export function actorsFor(spec: unknown, run: ActionRun, fallback: "self" | "tar
     }
     case "target": {
       if (context.target?.actor) return [context.target.actor];
+      // Not a use's event (a creature's turn, a death): there is no target, never a silent nobody
+      if (!context.workflow) warnOnce(found.entry.id, `to "target" at ${run.eventId}: no use, so no target (event.creature is the creature the event is about; near for those around the bearer)`);
       return documents(context.workflow?.targets).map(t => t.actor).filter((a): a is Actor.Implementation => !!a);
     }
     default: {
@@ -283,31 +293,33 @@ async function rolled(formula: string, rollData: Record<string, unknown>): Promi
 /** Target events after the use's damage is rolled: healing there heals the bearer at once (Black Absorbing Tattoo) */
 const AFTER_DAMAGE = new Set(["damaging", "damaged", "healing"]);
 
+/** midi's damage application for a rule's damage or healing dealt at once: its own damage card; during a use, tagged to it with a note on its card */
+function applyNow(run: ActionRun, token: TokenDocument.Implementation, type: string, amount: number) {
+  const workflow = run.context.workflow;
+  return applyTokenDamage([{ type, value: amount, properties: new Set<string>() }], amount, new Set([token]), undefined, new Set(),
+    { forceApply: true, label: "defaultDamage", existingDamage: [], superSavers: new Set(), semiSuperSavers: new Set(),
+      ...(workflow ? { workflow, note: { label: labelOf(run) } } : {}) });
+}
+
 async function healNow(run: ActionRun, formula: string, actor = run.context.target?.actor) {
-  if (!actor?.uuid) return;
+  const token = actor ? tokenFor(actor) : undefined;
+  if (!token) return;
   const amount = Math.max(0, Math.floor(await rolled(formula, run.conditionData)));
   if (!amount) return;
-  // @ts-expect-error no dnd5e-types
-  const hp = actor.system.attributes.hp as { value: number, max: number, effectiveMax?: number, temp?: number | null };
-  // healingType "temphp": temporary hit points, which don't add up (the higher kept)
-  const temp = chosenOr(run, run.action.healingType) === "temphp";
-  if (temp && (hp.temp ?? 0) >= amount) return;
-  const updates: Record<string, unknown> = temp ? { "system.attributes.hp.temp": amount }
-    : { "system.attributes.hp.value": Math.min(hp.effectiveMax ?? hp.max, hp.value + amount) };
-  if (actor.isOwner) await actor.update(updates);
-  else await unTimedExecuteAsGM("updateActor", { actorUuid: actor.uuid, updates });
+  // healingType "temphp": temporary hit points, which don't add up (dnd5e keeps the higher)
+  await applyNow(run, token, chosenOr(run, run.action.healingType) === "temphp" ? "temphp" : "healing", amount);
 }
 
 /** Damage to the entry's bearer itself (a feature that costs its user hit points): applied at once, through midi's damage */
 const ATTACKER = new Set(["attacker", "source", "event.actor"]);
+/** A use's events once its damage is applied: damage and healing then are dealt at once, not added to a use already done */
+const AFTER_USE_DAMAGE = new Set(["use.target.each", "use.end", "use.completed"]);
 async function damageNow(run: ActionRun, formula: string, actor: Actor.Implementation | undefined, scene: Scene.Implementation | null | undefined) {
   const token = actor ? tokenFor(actor, { scene: scene ?? undefined }) : undefined;
   if (!token) return;
   const amount = Math.max(0, Math.floor(await rolled(formula, run.conditionData)));
   if (!amount) return;
-  const type = String(chosenOr(run, run.action.damageType) || "none");
-  await applyTokenDamage([{ type, value: amount, properties: new Set<string>() }], amount, new Set([token]), undefined, new Set(),
-    { forceApply: true, label: "defaultDamage", existingDamage: [], superSavers: new Set(), semiSuperSavers: new Set() });
+  await applyNow(run, token, String(chosenOr(run, run.action.damageType) || "none"), amount);
 }
 
 /** `{ type: "damage" | "heal", formula, damageType? | healingType?, to? }` at a use event: damage the use deals (its damage step), to the target or every target hit */
@@ -316,7 +328,7 @@ export async function useDamageAction(run: ActionRun, healing: boolean) {
   if (!workflow) return;
   const formula = run.action.formula;
   if (typeof formula !== "string") return;
-  if (healing && run.context.target && AFTER_DAMAGE.has(run.eventId)) return healNow(run, formula);
+  if (healing && run.context.target && (AFTER_DAMAGE.has(run.eventId) || AFTER_USE_DAMAGE.has(run.eventId)) && run.action.to !== "self") return healNow(run, formula);
   // Healing the entry's bearer itself (Blessed Healer): at once, not part of the use's damage
   if (healing && run.action.to === "self") return healNow(run, formula, (run.found.actor ?? workflow.actor) as Actor.Implementation | undefined);
   const scene = workflow.token?.document?.parent as Scene.Implementation | null | undefined;
@@ -328,6 +340,13 @@ export async function useDamageAction(run: ActionRun, healing: boolean) {
   const targets = targetDocumentsFor(run.action.to, run);
   if (targets && !targets.length) {
     console.warn(`midi-qol | entry ${run.found.entry.id}: damage at ${run.eventId} goes to the use's targets ("to": "target")`);
+    return;
+  }
+  // The use's damage is done (Life Drain's maximum hit points by what the target took): dealt now, to the event's
+  // target, else every creature the use reached
+  if (!healing && formula !== "activity" && AFTER_USE_DAMAGE.has(run.eventId)) {
+    const struck = targets ?? (workflow.activity?.attack ? documents(workflow.hitTargets) : documents(workflow.targets));
+    for (const target of struck) await damageNow(run, formula, target.actor ?? undefined, target.parent ?? scene);
     return;
   }
   const targetUuids = targets?.map(t => t.uuid).filter((uuid): uuid is string => !!uuid);

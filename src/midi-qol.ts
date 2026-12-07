@@ -110,7 +110,8 @@ import { registerRedirection } from "./module/lib/entries/redirection.js";
 import { rulesApi } from "./module/lib/entries/rules.js";
 import { registerMidiVocabulary } from "./module/lib/entries/midiVocabulary.js";
 import { loadVocabularies, registerVocabularySetting } from "./module/lib/entries/vocabulary.js";
-import { overlayToEdit, applyOverlayData, applyOverlayDataToWorld, registerOverlay, registerOverlayPack, registerOverlayPacks, registerOverlayPackSetting, registerWorldOverlays, overlaySources, saveAsOverlay, unregisterOverlayPack, watchOverlayAuthoring, watchOverlayData, watchOverlayPackMenu, automationReport } from "./module/lib/entries/overlays.js";
+import { registerCreatureSettings } from "./module/lib/entries/config.js";
+import { overlayToEdit, overlayDiff, applyOverlayData, applyOverlayDataToWorld, registerOverlay, registerOverlayPack, registerOverlayPacks, registerOverlayPackSetting, registerWorldOverlays, overlaySources, saveAsOverlay, unregisterOverlayPack, watchOverlayAuthoring, watchOverlayData, watchOverlayPackMenu, automationReport } from "./module/lib/entries/overlays.js";
 import { definePresentersService } from "./module/services/presenters/service.js";
 import { cueForViewer, registerCues } from "./module/lib/cues.js";
 import { registerCarried } from "./module/lib/carried.js";
@@ -486,7 +487,7 @@ export const midiLoadApi = {
     /** On-use macro text as the rules that say the same, and the effect change giving them (lib/entries/onUseConvert.ts) */
     fromOnUse: rulesFromOnUse },
   /** Rules as data: entries for an item by its identifier, registered by a source; overlay items registered as rules; the automation report */
-  rules: { ...rulesApi, registerOverlays: registerOverlayPack, unregisterOverlays: unregisterOverlayPack, registerOverlay, applyOverlayData, saveAsOverlay, overlayToEdit, overlaySources, automation: automationReport },
+  rules: { ...rulesApi, registerOverlays: registerOverlayPack, unregisterOverlays: unregisterOverlayPack, registerOverlay, applyOverlayData, saveAsOverlay, overlayDiff, registerCreatureSettings, overlayToEdit, overlaySources, automation: automationReport },
   requests: requestsApi,
   /** midi's steps in dnd5e's damage calculation, by id: get, replace or add one, remove one, and the order they run in */
   damageCalculation: { get: getDamageCalculationStep, register: registerDamageCalculationStep, remove: removeDamageCalculationStep, order: damageCalculationOrder },

@@ -857,6 +857,7 @@
     "concentrationSaveBonus",
     "conditionRules",
     "configSpec",
+    "creatureSettings",
     "critical",
     "critical.all",
     "damage.key",

@@ -1624,10 +1624,13 @@ async function prepareDamageListItems(
           amount, temp: tempGranted, tempMax
         };
         const deathUpdate = deathFailures ? { "system.attributes.death.failure": deathFailures.to } : undefined;
+        // dnd5e's applyDamage clamps the value against a lowered maximum with crossed bounds (a loss larger than the
+        // value raises it): midi's figure (hpChangeFromDetail) replaces it in the update
+        const hpUpdate = tempMax !== 0 ? { "system.attributes.hp.value": updates["system.attributes.hp.value"] } : undefined;
         // dnd5e.applyDamage fires only when no handler cancelled the damage, before applyDamage returns
         let applied = false;
         afterDamageApplied(applyOptions, async () => { applied = true; });
-        const updatePromise = applyCalculatedDamage(actor, summary, { updateOptions, updates: deathUpdate }, applyOptions).then(async updatedActor => {
+        const updatePromise = applyCalculatedDamage(actor, summary, { updateOptions, updates: deathUpdate || hpUpdate ? { ...deathUpdate, ...hpUpdate } : undefined }, applyOptions).then(async updatedActor => {
           if (!applied) return updatedActor;
           // checkWounded runs from the vitality item's updateItem hook
           if (vitalityItemUpdate) await vitalityItemUpdate();

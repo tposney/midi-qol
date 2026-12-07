@@ -1,8 +1,9 @@
 import { MODULE_ID } from "../../../midi-qol.js";
-import { automatedBy, byPriority, declareSourcePriority, defaultSourcePriority, registerRule, ruleFor, ruleFromOverlay, ruleSources, scopeFits, standing, RULE_SOURCES_SETTING, sourceOn, sourcePriority, storedSources, type OverlayChange, type OverlayFlag, type SourceChoice, type OverlayRemoval } from "./rules.js";
+import { automatedBy, byPriority, identifierMatchable, isNarrowed, declareSourcePriority, defaultSourcePriority, registerRule, ruleFor, ruleFromOverlay, ruleSources, scopeFits, standing, RULE_SOURCES_SETTING, sourceOn, sourcePriority, storedSources, type OverlayChange, type OverlayFlag, type SourceChoice, type OverlayRemoval } from "./rules.js";
 import type { Entry } from "./types.js";
 import { invalidateEntryHomes } from "./engine.js";
 import { mergeOverlay, removalMatches, removalsOf } from "./overlayMerge.js";
+import { registerCreatureSettings, type CreatureSettings } from "./config.js";
 
 /*
  * An overlay's data part, stored. An overlay's effect or activity that the base item has (by name; an activity by
@@ -150,8 +151,8 @@ function overlayFor(item: Item.Implementation): OverlaySource | undefined {
   const identifier = (item.system as { identifier?: string }).identifier;
   const list = identifier ? overlaysByIdentifier.get(identifier) : undefined;
   const flagOf = (o: OverlaySource) => o.item.getFlag(MODULE_ID, "overlay");
-  const matching = list?.filter(o => scopeFits(flagOf(o), item)) ?? [];
-  const narrowed = (o: OverlaySource) => !!flagOf(o)?.hasActivities?.length;
+  const matching = list?.filter(o => identifierMatchable(identifier ?? "", flagOf(o)) && scopeFits(flagOf(o), item)) ?? [];
+  const narrowed = (o: OverlaySource) => isNarrowed(flagOf(o));
   // Of the sources that are on for the item; with none, the highest all the same (the overlay it would have)
   return standing(matching.filter(o => overlaysApply(item, o.source)), narrowed) ?? standing(matching, narrowed);
 }
@@ -177,13 +178,25 @@ function touchesAutomation(change: unknown): boolean {
   return Object.keys(flags[MODULE_ID] ?? {}).some(key => ["entries", "onUseMacroName"].includes(key.replace(/^-=/, "")));
 }
 
-/** What the overlay has that the item lacks: effects (by name) and activities (by type and name) */
+/**
+ * What the overlay has that the item lacks: effects (by name) and activities (by type and name). A base part the
+ * overlay removes doesn't count, so the overlay's part of that name replaces it.
+ */
 function missingParts(overlay: Item.Implementation, item: Item.Implementation) {
-  const itemActivities = [...((item.system as { activities?: Iterable<{ type?: string, name?: string }> }).activities ?? [])];
-  const overlayActivities = [...((overlay.system as { activities?: Iterable<{ type?: string, name?: string, toObject(): Record<string, unknown> }> }).activities ?? [])];
+  const removes = removalsOf(overlay.getFlag(MODULE_ID, "overlay"));
+  const kept = (kind: "activity" | "effect", part: { type?: string, name?: string | null, flags?: unknown }) =>
+    isOverlayPart(part.flags) || !removes.some(r => removalMatches(r, kind, part));
+  const itemActivities = [...((item.system as { activities?: Iterable<{ type?: string, name?: string, flags?: unknown }> }).activities ?? [])].filter(a => kept("activity", a));
+  const itemEffects = item.effects.contents.filter(e => kept("effect", e));
+  const overlayActivities = [...((overlay.system as { activities?: Iterable<{ id: string, type?: string, name?: string, flags?: unknown, toObject(): Record<string, unknown> }> }).activities ?? [])];
+  // A part carried in a base part's place (overlayReplaces): added unless the item has it already, never matched by name
+  const replaces = (flags: unknown) => (flags as Record<string, { overlayReplaces?: unknown } | undefined> | undefined)?.[MODULE_ID]?.overlayReplaces;
   // An effect flagged overlayRole only says what the base's effect of its name does: never added (Swallow's, named per creature)
-  const effects = overlay.effects.contents.filter(e => !e.getFlag(MODULE_ID, "overlayRole") && !item.effects.some(own => own.name === e.name));
-  const activities = overlayActivities.filter(a => !itemActivities.some(own => own.type === a.type && own.name === a.name));
+  const effects = overlay.effects.contents.filter(e => !e.getFlag(MODULE_ID, "overlayRole")
+    && (replaces(e.flags) ? !item.effects.has(e.id ?? "") : !itemEffects.some(own => own.name === e.name)));
+  const activities = overlayActivities.filter(a => replaces(a.flags)
+    ? !(item.system as { activities?: { has(id: string): boolean } }).activities?.has(a.id)
+    : !itemActivities.some(own => own.type === a.type && own.name === a.name));
   return { effects, activities };
 }
 
@@ -331,6 +344,15 @@ export async function adoptOverlay(item: Item.Implementation): Promise<boolean> 
 /** On the active GM: an item created on an actor, or with its actor, gets its overlay's data part; at ready, the world's actors' items */
 export function watchOverlayData(): void {
   Hooks.on("deleteItem", item => { const uuid = (item as Item.Implementation).uuid; if (uuid) registeredByUuid.get(uuid)?.(); });
+  // An effect an overlay added, applied to a creature: the copy is not the item's part, and the marker it depends on
+  // (a bare id, its item's) means nothing there; dnd5e's dependents registry would throw on its deletion
+  Hooks.on("preCreateActiveEffect", (effect, data) => {
+    if (!(effect.parent instanceof Actor) || foundry.utils.getProperty(data, `flags.${MODULE_ID}.overlayPart`) !== true) return;
+    const dependentOn = foundry.utils.getProperty(data, "flags.dnd5e.dependentOn");
+    const gone = () => new foundry.data.operators.ForcedDeletion();
+    effect.updateSource({ flags: { [MODULE_ID]: { overlayPart: gone() },
+      ...(typeof dependentOn === "string" && !dependentOn.includes(".") ? { dnd5e: { dependentOn: gone() } } : {}) } });
+  });
   Hooks.on("createItem", item => {
     if (worldOverlayChanged(item as Item.Implementation)) return;
     if (game.user?.isActiveGM && overlaysByIdentifier.size) void applyOverlayData(item as Item.Implementation).catch(err => console.warn("midi-qol | overlay data", err));
@@ -402,9 +424,18 @@ export async function applyOverlayDataToWorld(): Promise<void> {
 export async function registerOverlayPack(packId: string, source: string): Promise<number> {
   const pack = game.packs?.get(packId);
   if (!pack || pack.documentName !== "Item") return 0;
-  const index = await pack.getIndex({ fields: ["flags.midi-qol.overlay"] });
+  const index = await pack.getIndex({ fields: ["flags.midi-qol.overlay", "flags.midi-qol.creatureSettings"] });
   let count = 0;
   for (const entry of index) {
+    // Settings for another source's automation's creatures: registered as such, never an overlay
+    const settings = foundry.utils.getProperty(entry, "flags.midi-qol.creatureSettings") as CreatureSettings | undefined;
+    if (settings?.identifier && !foundry.utils.getProperty(entry, "flags.midi-qol.overlay.identifier")) {
+      const uuid = `Compendium.${pack.collection}.Item.${entry._id}`;
+      registeredByUuid.get(uuid)?.();
+      registeredByUuid.set(uuid, registerCreatureSettings(source, settings));
+      count++;
+      continue;
+    }
     if (!foundry.utils.getProperty(entry, "flags.midi-qol.overlay.identifier")) continue;
     const item = await pack.getDocument(entry._id) as Item.Implementation | null;
     if (item && registerOverlay(item, source)) count++;
@@ -581,8 +612,10 @@ export interface OverlayDiff {
   ownEntries?: Entry[];
   /** Differences an overlay can't carry (a list can't be one change) */
   unsaid: string[];
-  /** The base's activities and effects the item no longer has */
+  /** The base's activities and effects the item no longer has, or that the overlay carries in their place */
   removes: OverlayRemoval[];
+  /** A base part's id and the id of the overlay's part carried in its place */
+  replaces?: Record<string, string>;
 }
 
 /** Entries the item has that its base doesn't (the same entry, to the letter, is the base's own) */
@@ -591,49 +624,112 @@ function entriesBeyond<T>(now: readonly T[] | undefined | null, base: readonly u
   return (now ?? []).filter(e => !had.has(JSON.stringify(e)));
 }
 
+/** An effect's data as compared: not its id, place, origin or entries */
+function effectData(effect: ActiveEffect.Implementation): string {
+  const data = effect.toObject() as Record<string, unknown> & { flags?: Record<string, Record<string, unknown> | undefined> };
+  for (const key of ["_id", "_stats", "sort", "origin", "folder"]) delete data[key];
+  // dnd5e 6 gives a change without one a new id each time it is built (older data has none)
+  const system = data.system as { changes?: { _id?: string }[] } | undefined;
+  for (const change of system?.changes ?? []) delete change._id;
+  const midi = data.flags?.[MODULE_ID];
+  if (midi) { delete midi.entries; delete midi.overlayRole; }
+  return JSON.stringify(data);
+}
+
+/**
+ * What an overlay of the item against its base carries; nothing is written. A part the base has with other data is
+ * carried whole and the base's removed (an activity also when its applied effects or a list differ).
+ * @param item the changed item
+ * @param base the item it was made from
+ */
 export function overlayDiff(item: Item.Implementation, base: Item.Implementation): OverlayDiff {
-  type ActivityLike = { id: string, type?: string, name?: string, midiEntries?: unknown[], flags?: unknown, toObject(): Record<string, unknown> };
+  type ActivityLike = { id: string, type?: string, name?: string, midiEntries?: unknown[], flags?: unknown, effects?: Iterable<{ effect?: { name?: string | null } | null }>, toObject(): Record<string, unknown> };
   const activitiesOf = (doc: Item.Implementation) => [...((doc.system as { activities?: Iterable<ActivityLike> }).activities ?? [])];
   const baseActivities = activitiesOf(base);
   const activities: Record<string, unknown> = {};
+  const removes: OverlayRemoval[] = [];
+  const effects: ActiveEffect.CreateData[] = [];
+  // An effect the base has with other data replaces the base's (the overlay removes it and carries its own)
+  const replacedEffects = new Set<string>();
+  for (const effect of item.effects) {
+    // What an overlay added, and its marker, are the overlay's already; an enchantment on the item is not the item's
+    if (isOverlayPart(effect.flags) || (effect as { isAppliedEnchantment?: boolean }).isAppliedEnchantment) continue;
+    const match = base.effects.get(effect.id ?? "") ?? base.effects.find(e => e.name === effect.name);
+    const entries = entriesBeyond(effect.getFlag(MODULE_ID, "entries"), match?.getFlag(MODULE_ID, "entries"));
+    if (!match) effects.push(effect.toObject());
+    else if (effectData(effect) !== effectData(match)) {
+      effects.push(effect.toObject());
+      removes.push({ kind: "effect", name: match.name ?? "", id: match.id ?? undefined, ...((match.type as string) === "enchantment" ? { enchantment: true } : {}) });
+      replacedEffects.add(match.name ?? "");
+    }
+    // What the base's effect of this name does besides: a stub that is never added, only read for its entries
+    else if (entries.length)
+      effects.push({ _id: effect.id, name: effect.name, img: effect.img, flags: { [MODULE_ID]: { entries, overlayRole: true } } } as ActiveEffect.CreateData);
+  }
   // The item's own source: an overlay's earlier changes (its marker's) are not in it
   const unsaid: string[] = [];
   const sourceOf = (doc: Item.Implementation) => (doc as unknown as { _source: { name?: string, system?: Record<string, unknown> & { activities?: Record<string, unknown> } } })._source;
   const changes = fieldChanges(sourceOf(item).system, sourceOf(base).system, "system.", ITEM_SKIP, unsaid);
   if (sourceOf(item).name !== sourceOf(base).name && sourceOf(item).name) changes.push({ key: "name", value: String(sourceOf(item).name), type: "override" });
+  const effectNames = (activity: ActivityLike) => [...(activity.effects ?? [])].map(e => e.effect?.name ?? "");
   for (const activity of activitiesOf(item)) {
     if (isOverlayPart(activity.flags)) continue;
-    const match = baseActivities.find(a => a.type === activity.type && a.name === activity.name) ?? baseActivities.find(a => a.id === activity.id);
-    if (!match) activities[activity.id] = activity.toObject();
-    else {
-      const beyond = entriesBeyond(activity.midiEntries, match.midiEntries);
-      if (beyond.length) activities[activity.id] = { _id: activity.id, type: activity.type, name: activity.name, midiEntries: beyond };
-      changes.push(...fieldChanges(sourceOf(item).system?.activities?.[activity.id], sourceOf(base).system?.activities?.[match.id], `system.activities.${activity.id}.`, ACTIVITY_SKIP, unsaid));
+    // The same id first (a copy keeps its base's ids; two unnamed activities of a type are told apart), else type and name
+    const match = baseActivities.find(a => a.id === activity.id && a.type === activity.type) ?? baseActivities.find(a => a.type === activity.type && a.name === activity.name);
+    if (!match) { activities[activity.id] = activity.toObject(); continue; }
+    const lists: string[] = [];
+    const activityChanges = fieldChanges(sourceOf(item).system?.activities?.[activity.id], sourceOf(base).system?.activities?.[match.id], `system.activities.${activity.id}.`, ACTIVITY_SKIP, lists);
+    // Its applied effects are named by id, which a change can't rewrite: other effects, a replaced one or a list
+    // differing, the overlay carries the activity whole in place of the base's
+    const applies = effectNames(activity);
+    if (lists.length || JSON.stringify(applies) !== JSON.stringify(effectNames(match)) || applies.some(name => replacedEffects.has(name))) {
+      activities[activity.id] = activity.toObject();
+      removes.push({ kind: "activity", name: match.name ?? "", id: match.id, ...(match.type ? { type: match.type } : {}) });
+      continue;
     }
-  }
-  const effects: ActiveEffect.CreateData[] = [];
-  for (const effect of item.effects) {
-    // What an overlay added, and its marker, are the overlay's already; an enchantment on the item is not the item's
-    if (isOverlayPart(effect.flags) || (effect as { isAppliedEnchantment?: boolean }).isAppliedEnchantment) continue;
-    const match = base.effects.find(e => e.name === effect.name);
-    const entries = entriesBeyond(effect.getFlag(MODULE_ID, "entries"), match?.getFlag(MODULE_ID, "entries"));
-    if (!match) effects.push(effect.toObject());
-    // What the base's effect of this name does besides: a stub that is never added, only read for its entries
-    else if (entries.length)
-      effects.push({ _id: effect.id, name: effect.name, img: effect.img, flags: { [MODULE_ID]: { entries, overlayRole: true } } } as ActiveEffect.CreateData);
+    changes.push(...activityChanges);
+    const beyond = entriesBeyond(activity.midiEntries, match.midiEntries);
+    if (beyond.length) activities[activity.id] = { _id: activity.id, type: activity.type, name: activity.name, midiEntries: beyond };
   }
   const beyond = entriesBeyond(item.getFlag(MODULE_ID, "entries"), base.getFlag(MODULE_ID, "entries"));
   const ownEntries = beyond.length ? beyond : undefined;
   // What the base has that the item doesn't: deleted from the item, so the overlay takes it away
-  const removes: OverlayRemoval[] = [];
   const itemActivities = activitiesOf(item);
   for (const activity of baseActivities)
-    if (!itemActivities.some(a => (a.type === activity.type && a.name === activity.name) || a.id === activity.id))
-      removes.push({ kind: "activity", name: activity.name ?? "", ...(activity.type ? { type: activity.type } : {}) });
+    if (!itemActivities.some(a => a.id === activity.id || (a.type === activity.type && a.name === activity.name)))
+      removes.push({ kind: "activity", name: activity.name ?? "", id: activity.id, ...(activity.type ? { type: activity.type } : {}) });
   for (const effect of base.effects)
     if (!item.effects.some(e => e.name === effect.name))
-      removes.push({ kind: "effect", name: effect.name ?? "", ...((effect.type as string) === "enchantment" ? { enchantment: true } : {}) });
-  return { changes, activities, effects, ...(ownEntries ? { ownEntries } : {}), unsaid, removes };
+      removes.push({ kind: "effect", name: effect.name ?? "", id: effect.id ?? undefined, ...((effect.type as string) === "enchantment" ? { enchantment: true } : {}) });
+  const { renamed, ...parts } = withOwnIds({ activities, effects }, base, baseActivities.map(a => a.id));
+  return { ...parts, changes, ...(ownEntries ? { ownEntries } : {}), unsaid, removes, ...(Object.keys(renamed).length ? { replaces: renamed } : {}) };
+}
+
+/**
+ * A part carried whole goes on the item beside the base's: one with a base part's id (a replacement keeps the item's)
+ * gets a new id, and what names it (an activity's applied effects, another activity's trigger) follows
+ */
+function withOwnIds(parts: { activities: Record<string, unknown>, effects: ActiveEffect.CreateData[] }, base: Item.Implementation, baseActivityIds: string[]) {
+  const renamed = new Map<string, string>();
+  // Not a stub giving entries to the base's activity
+  const whole = (data: unknown) => Object.keys(data as object).sort().join() !== "_id,midiEntries,name,type";
+  for (const effect of parts.effects) {
+    const id = String(effect._id ?? "");
+    if (id && base.effects.has(id) && !(effect.flags as Record<string, { overlayRole?: unknown }> | undefined)?.[MODULE_ID]?.overlayRole) renamed.set(id, foundry.utils.randomID());
+  }
+  for (const [id, data] of Object.entries(parts.activities)) if (baseActivityIds.includes(id) && whole(data)) renamed.set(id, foundry.utils.randomID());
+  if (!renamed.size) return { ...parts, renamed: {} };
+  const rename = (data: unknown) => JSON.parse(JSON.stringify(data).replace(/"([A-Za-z0-9]{16})"/g, (all, id: string) => renamed.has(id) ? `"${renamed.get(id)}"` : all)) as unknown;
+  // A part carried in a base part's place says which (a name can't: two unnamed saves): applied in its place, never matched by name
+  const replacing = (data: unknown, id: string) => {
+    if (!renamed.has(id) || !data || typeof data !== "object") return data;
+    const flags = ((data as { flags?: Record<string, Record<string, unknown>> }).flags ??= {});
+    flags[MODULE_ID] = { ...(flags[MODULE_ID] ?? {}), overlayReplaces: id };
+    return data;
+  };
+  const activities = Object.fromEntries(Object.entries(parts.activities).map(([id, data]) => [renamed.get(id) ?? id, renamed.has(id) || whole(data) ? replacing(rename(data), id) : data]));
+  const effects = parts.effects.map(effect => replacing(rename(effect), String(effect._id ?? "")) as ActiveEffect.CreateData);
+  return { activities, effects, renamed: Object.fromEntries(renamed) };
 }
 
 /**

@@ -29,7 +29,13 @@ const say = (key: string, data?: Record<string, string>) => (data ? game.i18n?.f
 
 interface GrappleMark { by: string, dc: number }
 const statusId = (id: string) => CONFIG.statusEffects.find(s => s.id === id)?._id as string | undefined;
-const grappledEffect = (actor: Actor.Implementation | null | undefined) => { const id = statusId("grappled"); return id ? actor?.effects.get(id) : undefined; };
+// The grapple's effect: one with midi's mark (a creature's item can apply its own Grappled), else the status
+const grappledEffect = (actor: Actor.Implementation | null | undefined) => {
+  const marked = actor?.effects.find(e => !!foundry.utils.getProperty(e, `flags.${MODULE_ID}.grapple`));
+  if (marked) return marked;
+  const id = statusId("grappled");
+  return id ? actor?.effects.get(id) : undefined;
+};
 const markOf = (actor: Actor.Implementation | null | undefined) => foundry.utils.getProperty(grappledEffect(actor) ?? {}, `flags.${MODULE_ID}.grapple`) as GrappleMark | undefined;
 const grapplingEffects = (actor: Actor.Implementation | null | undefined) =>
   (actor?.effects.contents ?? []).filter(e => foundry.utils.getProperty(e, `flags.${MODULE_ID}.grappling`)) as ActiveEffect.Implementation[];
@@ -206,9 +212,42 @@ function onPreUpdate(token: TokenDocument.Implementation, changed: { _movementHi
   fresh[0].cost = (fresh[0].cost ?? 0) + cost * perFoot;
 }
 
-/** The grappler incapacitated: its grapples end (on the active GM) */
+/**
+ * A Grappled effect a creature's item applied (a monster's grabbing attack) becomes that creature's grapple: marked with
+ * its token and the escape DC (the item's Escape Check, else 8 + Str + prof), and the grappler given its Grappling,
+ * so dragging, Escape, Let go and the grapple's end work as for the Grapple interaction. midi's own and CAT's are left.
+ */
+async function adoptItemGrapple(effect: ActiveEffect.Implementation) {
+  const actor = effect.parent as Actor.Implementation;
+  const flags = effect.flags as Record<string, Record<string, unknown> | undefined>;
+  if (!effect.statuses.has("grappled") || flags[MODULE_ID]?.grapple || flags.cat || !effect.origin) return;
+  let origin: unknown = fromUuidSync(effect.origin, { strict: false });
+  while (origin && !(origin instanceof Item) && (origin as { parent?: unknown }).parent) origin = (origin as { parent?: unknown }).parent;
+  const item = origin instanceof Item ? origin as Item.Implementation : undefined;
+  const grappler = item?.actor as Actor.Implementation | null | undefined;
+  if (!item || !grappler || grappler === actor) return;
+  const target = actor.getDependentTokens({ concreteOnly: true })[0] as TokenDocument.Implementation | undefined;
+  const scene = target?.parent;
+  const grapplerToken = (grappler.token ?? grappler.getDependentTokens({ concreteOnly: true }).find(t => t.parent === scene)) as TokenDocument.Implementation | undefined;
+  if (!target || !grapplerToken?.uuid) return;
+  type CheckLike = { type?: string, name?: string, check?: { dc?: { value?: number } } };
+  const checks = [...((item.system as { activities?: Iterable<CheckLike> }).activities ?? [])].filter(a => a.type === "check" && Number(a.check?.dc?.value) > 0);
+  const escape = checks.find(a => /escape/i.test(a.name ?? "")) ?? checks[0];
+  const dc = Number(escape?.check?.dc?.value) || grappleDC(grappler);
+  const [holding] = await grappler.createEmbeddedDocuments("ActiveEffect", [{
+    name: say("Grapple.grappling", { name: target.name ?? "" }), img: "systems/dnd5e/icons/svg/statuses/grappled.svg", origin: grappler.uuid, transfer: false,
+    flags: { [MODULE_ID]: { grappling: { target: target.uuid } }, dnd5e: { dependentOn: effect.uuid } }
+  } as never]);
+  const update: Record<string, unknown> = { [`flags.${MODULE_ID}.grapple`]: { by: grapplerToken.uuid, dc } satisfies GrappleMark };
+  // Ends with the grappler's hold, unless it already depends on something (the item's concentration)
+  if (holding?.uuid && !(flags.dnd5e as { dependentOn?: unknown } | undefined)?.dependentOn) update["flags.dnd5e.dependentOn"] = holding.uuid;
+  await effect.update(update);
+}
+
+/** The grappler incapacitated: its grapples end (on the active GM). A creature's item's Grappled becomes its grapple */
 async function onEffectCreated(effect: ActiveEffect.Implementation) {
   if (!game.user?.isActiveGM || !(effect.parent instanceof Actor)) return;
+  await adoptItemGrapple(effect);
   const actor = effect.parent as Actor.Implementation;
   if (!actor.statuses.has("incapacitated") || !grapplingEffects(actor).length) return;
   for (const token of actor.getDependentTokens({ concreteOnly: true }) as TokenDocument.Implementation[])

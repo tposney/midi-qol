@@ -1,6 +1,6 @@
 import { MODULE_ID } from "../../../midi-qol.js";
 import { optionList, type FieldOption } from "./editorServices.js";
-import { itemOfEffect, ruleFor } from "./rules.js";
+import { byPriority, itemOfEffect, ruleFor, sourceOn } from "./rules.js";
 import { creatureKeys } from "../creatureKeys.js";
 import type { FoundEntry } from "./types.js";
 import type { Activity } from "../../../globals.js";
@@ -38,16 +38,56 @@ export function configSpec(item: ConfigItem): ConfigField[] {
 }
 
 /**
- * A field's default for the item: its creature's, else the field's. byCreature names a creature by its compendium
- * source, that source's actor id (the same in dnd5e's and the book's packs), or its identifier (CAT's, else its name's slug)
+ * Settings for an automation's creatures from another source: a module that knows those creatures (ember-packs' for
+ * Ember's swallowers) adds their values to an automation it doesn't provide, without overlaying the item. By the
+ * item's identifier; each creature's values by field key.
+ */
+export interface CreatureSettings { identifier: string, byCreature: Record<string, Record<string, unknown>> }
+
+const creatureSettings = new Map<string, { source: string, byCreature: CreatureSettings["byCreature"] }[]>();
+
+/**
+ * Register settings for an automation's creatures (also an overlay compendium's item with `flags.midi-qol.creatureSettings`)
+ * @param source who provides them: a module's id; its source switch and priority apply
+ * @param settings the automation's identifier and each creature's values (keyed as byCreature is)
+ * @returns unregisters them
+ */
+export function registerCreatureSettings(source: string, settings: CreatureSettings): () => void {
+  if (!settings?.identifier || !settings.byCreature || typeof settings.byCreature !== "object") return () => undefined;
+  const registered = { source, byCreature: settings.byCreature };
+  creatureSettings.set(settings.identifier, [...(creatureSettings.get(settings.identifier) ?? []), registered]);
+  return () => {
+    const rest = (creatureSettings.get(settings.identifier) ?? []).filter(r => r !== registered);
+    if (rest.length) creatureSettings.set(settings.identifier, rest);
+    else creatureSettings.delete(settings.identifier);
+  };
+}
+
+/** A creature's keys as byCreature names them: its compendium source and that source's id, its own id (an Adventure import keeps it), its identifier */
+function settingKeys(actor: Actor.Implementation): string[] {
+  const keys = creatureKeys(actor).flatMap(key => key.startsWith("id:") ? [key.slice(3)] : [key, key.split(".").at(-1) ?? ""]);
+  return [...new Set([...keys.slice(0, -1), ...(actor.id ? [actor.id] : []), ...keys.slice(-1)])].filter(Boolean);
+}
+
+/**
+ * A field's default for the item: its creature's (another source's settings for it first, then the field's own
+ * byCreature), else the field's. byCreature names a creature by its compendium source, that source's actor id (the
+ * same in dnd5e's and the book's packs), its own id, or its identifier (CAT's, else its name's slug)
  */
 export function fieldDefault(field: ConfigField, item: ConfigItem): unknown {
-  const actor = field.byCreature && item instanceof Item ? item.actor : undefined;
+  const actor = item instanceof Item ? item.actor : undefined;
+  if (!actor) return field.default;
+  const identifier = (item as Item.Implementation).system && ((item as Item.Implementation).system as { identifier?: string }).identifier;
+  const others = identifier ? byPriority(creatureSettings.get(identifier) ?? []).filter(r => sourceOn(r.source)).reverse() : [];
+  if (!others.length && !field.byCreature) return field.default;
+  const keys = settingKeys(actor);
+  for (const { byCreature } of others) {
+    const key = keys.find(k => byCreature[k] && field.key in byCreature[k]);
+    if (key) return byCreature[key][field.key];
+  }
   const byCreature = field.byCreature;
-  if (!actor || !byCreature) return field.default;
-  const keys = creatureKeys(actor).flatMap(key => key.startsWith("id:") ? [key.slice(3)] : [key, key.split(".").at(-1) ?? ""]);
-  const key = keys.find(k => k && k in byCreature);
-  return key ? byCreature[key] : field.default;
+  const key = byCreature ? keys.find(k => k in byCreature) : undefined;
+  return key ? byCreature![key] : field.default;
 }
 
 /** The item's settings: each field's value, else its default */

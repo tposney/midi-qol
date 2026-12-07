@@ -821,8 +821,9 @@ function nearEntries(context: EventContext, eventId: string): FoundEntry[] {
       if (who.of === "origin") {
         const origin = f.document instanceof ActiveEffect ? originActor(f.document) : undefined;
         from = tokenFor(origin, { scene, near: about });
-      } else if (who.of !== "bearer") {
-        console.warn(`midi-qol | entry ${f.entry.id}: who.of "${who.of}" is not supported (bearer or origin)`);
+      } else if (who.of !== "bearer" && who.of !== "self") {
+        // "self" is the bearer (the entry's own creature), as `who: { is: "self" }` is
+        console.warn(`midi-qol | entry ${f.entry.id}: who.of "${who.of}" is not supported (bearer, self or origin)`);
         continue;
       }
       if (!from) continue;

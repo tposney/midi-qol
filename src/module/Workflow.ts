@@ -2,7 +2,7 @@ import { tokenFor } from "./lib/tokenResolver.js";
 import { trace } from "./api/trace.js";
 import { reactorsFor } from "./lib/reactionReach.js";
 import { activityTargetFilter } from "./lib/targetFilter.js";
-import { nearCandidates, pickNearTargets, resolveTriggerActivity, type ChainState, type TriggerSpec } from "./lib/chain.js";
+import { evaluateChainLimit, nearCandidates, pickNearTargets, resolveTriggerActivity, type ChainState, type TriggerSpec } from "./lib/chain.js";
 import { queryUser } from "./lib/midiQueries.js";
 import type { CardActionHandler } from "./activities/cardActions.js";
 import { challengeArmorOn, glancingHitsScale, glancingScale } from "../rules/challengeModeArmor.js";
@@ -7922,15 +7922,6 @@ export const targetedDamageBonusContributor = {
       .map(bonus => ({ types: [bonus.type], amount: bonus.amount, label: bonus.label }));
   }
 };
-
-/** A chain's limit or a near count: a formula over the activity's roll data; 0 when it can't be read */
-function evaluateChainLimit(formula: string | undefined, activity: Activity): number {
-  if (!formula) return 0;
-  try {
-    const value = new Roll(formula, activity.getRollData?.() ?? {}).evaluateSync({ strict: false }).total;
-    return Number.isFinite(value) ? Number(value) : 0;
-  } catch { return 0; }
-}
 
 // What midi itself does at every point of a use (steps/usePoints.ts), in the order it always has
 addUseAdapter("midi-qol.onUse", USE_ORDER.onUse, async ({ workflow, phase, step }) => { await workflow.callOnUseMacrosForAction(phase, step); });

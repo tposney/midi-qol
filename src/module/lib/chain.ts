@@ -64,6 +64,15 @@ export interface NearQuery {
   filter?: (token: TokenDocument.Implementation) => boolean;
 }
 
+/** A chain's limit or a near count: a formula over the activity's roll data; 0 when it can't be read */
+export function evaluateChainLimit(formula: string | undefined, activity: Activity): number {
+  if (!formula) return 0;
+  try {
+    const value = new Roll(formula, activity.getRollData?.() ?? {}).evaluateSync({ strict: false }).total;
+    return Number.isFinite(value) ? Number(value) : 0;
+  } catch { return 0; }
+}
+
 /** The tokens within `within` of the anchor that may be chosen, nearest first */
 export function nearCandidates(query: NearQuery): TokenDocument.Implementation[] {
   const scene = query.anchor.parent;

@@ -72,6 +72,40 @@ describe("an overlay merged with its base", () => {
     expect((merged.effects as { name: string }[]).map(e => e.name)).toEqual(["Scorched"]);
     expect(Object.keys(base.system.activities)).toContain("other00000000000");
   });
+  it("a part the overlay removes is replaced by its own part of that name", () => {
+    const replacing = {
+      name: "Wall (overlay)", type: "spell",
+      flags: { "midi-qol": { overlay: { identifier: "wall", version: "4", removes: [{ kind: "activity", type: "save", name: "" }, { kind: "effect", name: "Burning" }] } } },
+      system: { activities: { newSave0000000000: { _id: "newSave0000000000", type: "save", name: "", save: { dc: { formula: "15" } } } } },
+      effects: [{ _id: "newBurn000000000", name: "Burning", changes: [{ key: "system.attributes.ac.bonus", value: "-1" }] }]
+    };
+    const { merged, marks } = mergeOverlay(base, replacing);
+    const activities = (merged.system as { activities: Record<string, unknown> }).activities;
+    expect(Object.keys(activities).sort()).toEqual(["cast000000000000", "newSave0000000000"]);
+    expect(marks.activities).toEqual(["newSave0000000000"]);
+    expect(marks.removed).toEqual({ activities: ["other00000000000"], effects: ["eff0000000000000"] });
+    expect((merged.effects as { _id: string }[]).map(e => e._id)).toEqual(["newBurn000000000"]);
+    expect(marks.effects).toEqual(["newBurn000000000"]);
+  });
+  it("a removal with an id takes only that part: two unnamed saves are told apart", () => {
+    const twoSaves = { ...base, system: { activities: {
+      saveA00000000000: { _id: "saveA00000000000", type: "save", name: "" }, saveB00000000000: { _id: "saveB00000000000", type: "save", name: "" } } } };
+    const byId = { name: "x", type: "spell", flags: { "midi-qol": { overlay: { identifier: "wall", removes: [{ kind: "activity", type: "save", name: "", id: "saveB00000000000" }] } } }, system: {}, effects: [] };
+    const { merged, marks } = mergeOverlay(twoSaves, byId);
+    expect(Object.keys((merged.system as { activities: Record<string, unknown> }).activities)).toEqual(["saveA00000000000"]);
+    expect(marks.removed.activities).toEqual(["saveB00000000000"]);
+  });
+  it("a part carried in a base part's place (overlayReplaces) is added there, though another base part has its type and name", () => {
+    const twoSaves = { ...base, system: { activities: {
+      saveA00000000000: { _id: "saveA00000000000", type: "save", name: "" }, saveB00000000000: { _id: "saveB00000000000", type: "save", name: "" } } } };
+    const replacing = { name: "x", type: "spell", effects: [],
+      flags: { "midi-qol": { overlay: { identifier: "wall", removes: [{ kind: "activity", type: "save", name: "", id: "saveA00000000000" }] } } },
+      system: { activities: { newSave000000000: { _id: "newSave000000000", type: "save", name: "", flags: { "midi-qol": { overlayReplaces: "saveA00000000000" } } } } } };
+    const { merged, marks } = mergeOverlay(twoSaves, replacing);
+    expect(Object.keys((merged.system as { activities: Record<string, unknown> }).activities).sort()).toEqual(["newSave000000000", "saveB00000000000"]);
+    expect(marks.activities).toEqual(["newSave000000000"]);
+    expect(marks.removed.activities).toEqual(["saveA00000000000"]);
+  });
   it("an overlay with no removals removes nothing", () => {
     expect(mergeOverlay(base, overlay).marks.removed).toEqual({ activities: [], effects: [] });
   });

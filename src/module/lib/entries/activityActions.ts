@@ -17,6 +17,8 @@ import { unTimedExecuteAsGM } from "../../GMAction.js";
 import type { FoundEntry } from "./types.js";
 import { activityOf, entryItem } from "./config.js";
 import { actorsFor, withActivityModifiers } from "./useEvents.js";
+import { evaluateChainLimit, nearCandidates, pickNearTargets } from "../chain.js";
+import { activityTargetFilter } from "../targetFilter.js";
 
 /*
  * Actions that run an activity, and the `action` event.
@@ -76,6 +78,24 @@ function subjectsOf(run: ActionRun): TokenDocument.Implementation[] {
 }
 
 /**
+ * `to: "near"` with `near: { within, disposition, max }`: the creatures around the entry's bearer, as a triggered
+ * activity's near targets are chosen (lib/chain.ts: the activity's target condition applies; disposition is relative to
+ * the bearer). Without `max`, every one of them (an aura on its owner's turn, a burst when it dies); with one, the
+ * nearest, or the owner's player picks.
+ */
+async function nearSubjects(run: ActionRun, activity: Activity): Promise<TokenDocument.Implementation[]> {
+  const spec = (run.action.near && typeof run.action.near === "object" ? run.action.near : {}) as { within?: unknown, max?: unknown, disposition?: unknown };
+  const anchor = tokenFor(run.found.actor ?? run.context.actor);
+  if (!anchor) return [];
+  const disposition = spec.disposition === "enemy" || spec.disposition === "ally" ? spec.disposition : "any";
+  const candidates = nearCandidates({ anchor, within: Number(spec.within ?? 30), disposition, source: anchor, filter: activityTargetFilter(activity) });
+  if (spec.max === undefined || spec.max === "") return candidates;
+  const max = Math.max(0, Math.floor(evaluateChainLimit(String(spec.max), activity)));
+  if (max >= candidates.length) return candidates;
+  return await pickNearTargets(candidates, max, { actor: anchor.actor, label: activity.name ?? run.found.entry.id }) ?? [];
+}
+
+/**
  * `{ type: "save" | "check" | "use", activity: "<id>" }`: the activity used against the subjects, nothing consumed (`use` at an
  * event that isn't the use's: a swallowed creature's damage at its swallower's turn)
  */
@@ -91,6 +111,7 @@ export async function activityRollAction(run: ActionRun, kind: "save" | "check" 
   const area = run.action.to === "area" ? eventArea(run) : undefined;
   const near = run.context.target ?? tokenFor(run.found.actor ?? run.context.actor) ?? null;
   const subjects = area ? area.tokens
+    : run.action.to === "near" ? await nearSubjects(run, activity)
     : typeof run.action.to === "string" ? actorsFor(run.action.to, run, "target").map(actor => tokenFor(actor, { near })).filter((t): t is TokenDocument.Implementation => !!t)
     : subjectsOf(run);
   if (!subjects.length) return;

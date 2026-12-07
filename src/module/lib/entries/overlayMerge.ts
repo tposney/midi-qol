@@ -5,7 +5,7 @@ import type { OverlayRemoval } from "./rules.js";
  * An overlay applied to its base item, as stored data, with what it added and changed marked: the item view draws an
  * overlay as the item it makes. Applied as lib/entries/overlays.ts applies one to an actor's item: its changed fields
  * set, its entries given to the item, to the base's activity of the same type and name and to the base's effect of
- * the same name, the activities and effects the base lacks added. Pure: no Foundry.
+ * the same name, the activities and effects the base lacks (or that it removes) added. Pure: no Foundry.
  */
 
 type Stored = Record<string, unknown>;
@@ -33,9 +33,11 @@ export interface OverlayMarks {
   removed: { activities: string[], effects: string[] };
 }
 
-/** Whether a removal names an activity (type and name) or an effect (name) */
-export function removalMatches(removal: OverlayRemoval, kind: "activity" | "effect", part: { type?: unknown, name?: unknown }): boolean {
-  return removal.kind === kind && removal.name === (part.name ?? "") && (kind === "effect" || removal.type === part.type);
+/** Whether a removal names an activity (its id, else type and name) or an effect (its id, else name) */
+export function removalMatches(removal: OverlayRemoval, kind: "activity" | "effect", part: { type?: unknown, name?: unknown, id?: unknown, _id?: unknown }): boolean {
+  if (removal.kind !== kind) return false;
+  if (removal.id) return removal.id === (part.id ?? part._id);
+  return removal.name === (part.name ?? "") && (kind === "effect" || removal.type === part.type);
 }
 
 /** The overlay flag's removals, as stored */
@@ -107,11 +109,15 @@ export function mergeOverlay(base: Stored, overlay: Stored): { merged: Stored, m
     marks.entries.push(...given.map(e => entryKey("item", "", e.id)));
   }
 
-  // Its activities: entries for the base's of the same type and name, else the activity itself
+  // Its activities: entries for the base's of the same type and name, else the activity itself (replacing a base one it removes)
+  const removes = removalsOf(flag);
   for (const [key, raw] of Object.entries(record(record(overlay.system).activities))) {
     const activity = record(raw);
     const id = String(activity._id ?? key);
-    const match = Object.entries(activities).find(([, b]) => record(b).type === activity.type && (record(b).name ?? "") === (activity.name ?? ""));
+    // A part carried in a base part's place (overlayReplaces) is added, never matched by name
+    const replacing = !!record(record(activity.flags)["midi-qol"]).overlayReplaces;
+    const match = replacing ? undefined : Object.entries(activities).find(([, b]) => record(b).type === activity.type && (record(b).name ?? "") === (activity.name ?? "")
+      && !removes.some(r => removalMatches(r, "activity", record(b))));
     const entries = entriesOf(activity.midiEntries);
     if (match) {
       const target = record(match[1]);
@@ -131,7 +137,7 @@ export function mergeOverlay(base: Stored, overlay: Stored): { merged: Stored, m
   merged.effects = effects;
   for (const effect of Array.isArray(overlay.effects) ? overlay.effects as Stored[] : []) {
     const entries = entriesOf(midi(effect).entries);
-    const match = effects.find(e => e.name === effect.name);
+    const match = record(midi(effect)).overlayReplaces ? undefined : effects.find(e => e.name === effect.name && !removes.some(r => removalMatches(r, "effect", e)));
     if (match) {
       if (!entries.length) continue;
       const matchFlags = record(match.flags);
@@ -146,7 +152,6 @@ export function mergeOverlay(base: Stored, overlay: Stored): { merged: Stored, m
     }
   }
   // What it takes away of the base (never what it added)
-  const removes = removalsOf(flag);
   for (const [key, raw] of Object.entries(activities)) {
     if (marks.activities.includes(key) || !removes.some(r => removalMatches(r, "activity", record(raw)))) continue;
     delete activities[key];
