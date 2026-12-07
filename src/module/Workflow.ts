@@ -35,7 +35,7 @@ import { eventModifiers } from "./lib/rollKeys.js";
 import { TokenDocumentSet, hookTarget, tokenOf } from "./lib/tokenDocumentSet.js";
 import type { TagSnapshot } from "./lib/tags.js";
 import { chosenEffectId, rolledDamageTypeChoice, type ChoiceValue, type StoredChoice } from "./lib/choices.js";
-import { RecordFacts, attributionTriples, cardDamageRolls, cardMidi, rollTypeOf, cardOtherConsumption, messagesFrom, recordList, storedMidiFlag } from "./lib/cardState.js";
+import { RecordFacts, attributionMap, attributionTriples, cardDamageRolls, cardMidi, rollTypeOf, cardOtherConsumption, messagesFrom, recordList, storedMidiFlag } from "./lib/cardState.js";
 import { CardStateStore, jsonSafe, type DamageContribution } from "./lib/cardStateStore.js";
 import { preferredActiveGM, rollAbility, useDamageList, SAVE_REQUEST, timedAwaitExecuteAsGM, unTimedExecuteAsGM } from "./GMAction.js";
 import { askUser } from "./lib/requests.js";
@@ -80,7 +80,7 @@ import { AnyMutableObject, AnyObject, EmptyObject, InexactPartial } from "fvtt-t
 import Token = foundry.canvas.placeables.Token;
 import { computeAttackAdvantage } from "./rolls/attack.js";
 import { DamageRules, mergeDamageRules, sameDamageRules, storeDamageRules } from "./lib/damageRules.js";
-import { RollModifierTracker, type AdvantageAttributionMap, type CriticalFumbleTracker, attributionKeys, decideAgainst, CriticalModifierFlags, computeCriticalModifiers, computeTargetCriticalModifiers, getFlagDisplayName } from "./lib/RollModifierTracker.js";
+import { RollModifierTracker, type AdvantageAttributionMap, type AdvantageAttributionType, type CriticalFumbleTracker, attributionKeys, decideAgainst, CriticalModifierFlags, computeCriticalModifiers, computeTargetCriticalModifiers, getFlagDisplayName } from "./lib/RollModifierTracker.js";
 import { runsMacros, runsTargetMacros, quietProfile } from "./lib/useCause.js";
 import { raiseUseFact } from "./lib/worldFacts.js";
 
@@ -112,7 +112,7 @@ export const shiftOnlyEvent = { shiftKey: true, altKey: false, ctrlKey: false, m
 /** Sentinel value for attackTotal before any attack roll has been made. */
 export const minAttackTotal = -100;
 
-export type AttributionType = 'ADV' | 'DIS' | 'NOADV' | 'NODIS' | 'CRIT' | 'NOCRIT' | 'FUMBLE' | 'NOFUMBLE';
+export type AttributionType = AdvantageAttributionType;
 export type AttributionMap = Partial<Record<AttributionType, Record<string, string>>>;
 export interface AttributionEntry {
   type: AttributionType;
@@ -1737,13 +1737,20 @@ export class Workflow {
   set fumbleSaves(fumbleSaves: Set<TokenOrDocument> | undefined) { this.#persisted.setTokenSet("fumbleSave", fumbleSaves); }
   get criticalSaves(): TokenDocumentSet { return this.#persisted.tokenSet("criticalSave"); }
   set criticalSaves(criticalSaves: Set<TokenOrDocument> | undefined) { this.#persisted.setTokenSet("criticalSave", criticalSaves); }
-  // Not stored: each target's record has its save's advantage mode (saveMode), which a rebuilt workflow reads (#restoreFromCard)
-  #advantageSaves = new TokenDocumentSet();
-  #disadvantageSaves = new TokenDocumentSet();
-  get advantageSaves(): TokenDocumentSet { return this.#advantageSaves; }
-  set advantageSaves(advantageSaves: Set<TokenOrDocument> | undefined) { this.#advantageSaves = new TokenDocumentSet(advantageSaves ?? []); }
-  get disadvantageSaves(): TokenDocumentSet { return this.#disadvantageSaves; }
-  set disadvantageSaves(disadvantageSaves: Set<TokenOrDocument> | undefined) { this.#disadvantageSaves = new TokenDocumentSet(disadvantageSaves ?? []); }
+  /** The targets whose save was rolled with advantage, from their save rows (a new set each read) */
+  get advantageSaves(): TokenDocumentSet { return this.#savesInMode(1); }
+  /** @deprecated since 14.20.0: has no effect (read from each target's save) */
+  set advantageSaves(_advantageSaves: Set<TokenOrDocument> | undefined) { Workflow.#saveModeAssigned("advantageSaves"); }
+  /** The targets whose save was rolled with disadvantage, from their save rows (a new set each read) */
+  get disadvantageSaves(): TokenDocumentSet { return this.#savesInMode(-1); }
+  /** @deprecated since 14.20.0: has no effect (read from each target's save) */
+  set disadvantageSaves(_disadvantageSaves: Set<TokenOrDocument> | undefined) { Workflow.#saveModeAssigned("disadvantageSaves"); }
+  #savesInMode(mode: number): TokenDocumentSet {
+    return new TokenDocumentSet([...this.#persisted.saves()].filter(([, facts]) => facts.saveMode === mode).map(([uuid]) => uuid));
+  }
+  static #saveModeAssigned(field: string): void {
+    deprecation(`midi-qol | Workflow#${field} is read from each target's save and assigning it has no effect.`, { since: "14.20.0", until: "14.21.0", once: true });
+  }
   /** The saves this use waits for, by token uuid (the rollRequests adapters' and the chat card's answers) */
   pendingSaves = new PendingSaves({
     owner: this,
@@ -1791,18 +1798,23 @@ export class Workflow {
     return this.#attackRollModifierTracker.attribution as AttributionMap;
   }
 
-  /** Why each target's save had advantage or disadvantage, by token uuid */
+  /** Why each target's save had advantage, disadvantage or another modifier, by token uuid (a new map each read) */
   get saveAttribution(): Record<string, AttributionMap> {
-    return this.#persisted.saveAttribution();
+    return Object.fromEntries([...this.#persisted.saves()].filter(([, facts]) => facts.saveAttribution?.length)
+      .map(([uuid, facts]) => [uuid, attributionMap(facts.saveAttribution) as AttributionMap]));
   }
-  set saveAttribution(saveAttribution: Record<string, AttributionMap>) {
-    this.#persisted.setSaveAttribution(saveAttribution);
+  /** @deprecated since 14.20.0: has no effect (each target's save records its own) */
+  set saveAttribution(_saveAttribution: Record<string, AttributionMap>) {
+    deprecation("midi-qol | Workflow#saveAttribution is recorded with each target's save and assigning it has no effect.", { since: "14.20.0", until: "14.21.0", once: true });
   }
 
-  addSaveAttribution(targetUuid: string, type: AttributionType, source: string, displayName: string): void {
-    const current = foundry.utils.deepClone(this.saveAttribution);
-    ((current[targetUuid] ??= {})[type] ??= {})[source] = displayName;
-    this.saveAttribution = current;
+  /** A target's save as processed: its total, advantage mode and why, cover, and whether it saved */
+  saveOutcomeFor(target: TokenOrDocument | string): { total?: number | null, mode?: number | null, attribution: AttributionMap, cover?: string, saved: boolean } | undefined {
+    const uuid = typeof target === "string" ? target : tokenFor(target)?.uuid ?? "";
+    const facts = this.#persisted.saves().get(uuid);
+    if (!facts) return undefined;
+    return { total: facts.saveTotal, mode: facts.saveMode, attribution: attributionMap(facts.saveAttribution) as AttributionMap, cover: facts.saveCover,
+      saved: this.saves.uuids.includes(uuid) };
   }
 
   /** @deprecated since 14.6.9: has no effect (each optional rule follows its own setting) */
@@ -1914,8 +1926,7 @@ export class Workflow {
     this.hitTargets = new Set();
     this.superSavers = new Set();
     this.semiSuperSavers = new Set();
-    this.advantageSaves = new Set();
-    this.disadvantageSaves = new Set();
+    this.#persisted.clearSaves();
     this.criticalSaves = new Set();
     this.fumbleSaves = new Set();
     this.hitTargetsEC = new Set();
@@ -2232,9 +2243,6 @@ export class Workflow {
     this.#mergeWorkflowOptions(this.workflowOptions);
     if (this.workflowOptions.preSelectedTargetUuids?.length) this.preSelectedTargets = this.#preSelectedTargets();
     if (!this.hasSave) this.failedSaves = this.activity.attack ? this.hitTargets.union(this.hitTargetsEC) : new TokenDocumentSet(this.targets);
-    const records = recordList(cardMidi(this.#ownCard()).records);
-    this.#advantageSaves = new TokenDocumentSet(records.filter(record => record.saveMode === 1).map(record => record.uuid));
-    this.#disadvantageSaves = new TokenDocumentSet(records.filter(record => record.saveMode === -1).map(record => record.uuid));
     const speaker = this.chatCard?.speaker;
     const speakerToken = speaker?.token ? game.scenes?.get(speaker.scene ?? "")?.tokens.get(speaker.token)?.object : undefined;
     this.token = speakerToken ?? tokenOf(tokenFor(this.actor, { create: true })) ?? undefined;
@@ -3908,8 +3916,7 @@ export class Workflow {
     this.criticalSaves = new Set();
     this.fumbleSaves = new Set();
     this.failedSaves = this.activity.hasAttack ? new TokenDocumentSet(this.hitTargets) : new TokenDocumentSet(this.targets);
-    this.advantageSaves = new Set();
-    this.disadvantageSaves = new Set();
+    this.#persisted.clearSaves();
     this.saveDisplayData = [];
     this.saveResults = [];
   };
@@ -5174,7 +5181,7 @@ export class Workflow {
     if (saveDetails?.heldModifiers) advMode?.reconcileWithRoll(saveRoll?.options?.advantageMode, false);
     // @ts-expect-error CONFIG.Dice.D20Roll not typed
     const ADV_MODE: { DISADVANTAGE: number, NORMAL: number, ADVANTAGE: number } = CONFIG.Dice.D20Roll.ADV_MODE;
-    const mode = saveRoll?.options?.advantageMode ?? advMode?.advantageMode ?? ADV_MODE.NORMAL;
+    const mode = saveRoll?.options?.advantageMode ?? termsAdvantageMode(saveRoll) ?? advMode?.advantageMode ?? ADV_MODE.NORMAL;
     const title = getAdvantageModeTitle(mode);
     const attributionTooltip = await renderAttributionTooltip(advMode?.attribution ?? {}, title);
 
@@ -5321,29 +5328,6 @@ export class Workflow {
     //@ts-expect-error no dnd5e-types
     const isCritical = autoResult !== "fail" && diceRoll >= (dterm.options?.criticalSuccess ?? dterm.options?.critical ?? 20);
     return { isCritical, isFumble };
-  }
-
-  /** advantageSaves and disadvantageSaves from the target's roll */
-  protected updateAdvantageTrackingFromRoll(target: TokenOrDocument, result: Roll[]): void {
-    const advantageMode = result[0]?.options?.advantageMode;
-    if (advantageMode !== undefined) {
-      if (advantageMode === 1) this.advantageSaves.add(target);
-      else this.advantageSaves.delete(target);
-      if (advantageMode === -1) this.disadvantageSaves.add(target);
-      else this.disadvantageSaves.delete(target);
-    } else {
-      // Fallback for custom rolls (e.g., Better Rolls) that set terms[0].options
-      // @ts-expect-error no dnd5e-types
-      if (result[0]?.terms?.[0]?.options?.advantage) this.advantageSaves.add(target);
-      else this.advantageSaves.delete(target);
-      // @ts-expect-error no dnd5e-types
-      if (result[0]?.terms?.[0]?.options?.disadvantage) this.disadvantageSaves.add(target);
-      else this.disadvantageSaves.delete(target);
-    }
-    if (this.advantageSaves.has(target) && this.disadvantageSaves.has(target)) {
-      this.advantageSaves.delete(target);
-      this.disadvantageSaves.delete(target);
-    }
   }
 
   /** The save activity's roll type, roll method and its abilities, skills or tools */
@@ -5669,7 +5653,6 @@ export class Workflow {
 
     let saveRollTotal = result.reduce((acc, r) => acc + r.total!, 0);
     let saveRolls = result;
-    this.updateAdvantageTrackingFromRoll(target, result);
     let { isFumble, isCritical } = this.determineCriticalOrFumble(saveRolls[0], saveRollTotal);
     // Cover is a part of the roll already (lib/saveCover.ts); total cover is no bonus: the save succeeds
     const totalCover = this.saveCoverBonuses?.[tokenFor(target)?.uuid ?? ""] === TOTAL_COVER;
@@ -5933,9 +5916,6 @@ export class Workflow {
         saveDetails.modifierTracker.addAttribution('SUCCESS', "friendlySuccess", i18n("midi-qol.FriendlyAutoSuccess"));
       }
     }
-
-    if (saveDetails.advantage && !saveDetails.disadvantage) this.advantageSaves = this.advantageSaves.add(target);
-    else if (saveDetails.disadvantage && !saveDetails.advantage) this.disadvantageSaves.add(target);
 
     return saveDetails;
   }
@@ -7941,3 +7921,11 @@ addUseAdapter("midi-qol.cues", USE_ORDER.cues, async ({ workflow, phase, step, i
 addUseAdapter("midi-qol.hooks", USE_ORDER.hooks, async context => {
   if (await context.workflow.callHooksForAction(context.phase, context.step) === false) context.cancel();
 });
+
+/** A roll's advantage mode from its die's options (a roll module's roll with no advantageMode); undefined if neither */
+function termsAdvantageMode(roll: Roll | undefined): number | undefined {
+  // @ts-expect-error no dnd5e-types
+  const { advantage, disadvantage } = roll?.terms?.[0]?.options ?? {};
+  if (advantage === disadvantage) return advantage ? 0 : undefined;
+  return advantage ? 1 : -1;
+}

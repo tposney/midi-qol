@@ -328,12 +328,13 @@ entry has only the new names.
 | `semiSuperSavers` | yes | `TokenDocumentSet` | Targets with a semi super saver flag for this save | `preTargeting` (empty); data from `postWaitForSaves` |
 | `criticalSaves` | yes | `TokenDocumentSet` | Targets whose save was a critical | `preTargeting` (empty); data from `postWaitForSaves` |
 | `fumbleSaves` | yes | `TokenDocumentSet` | Targets whose save was a fumble | `preTargeting` (empty); data from `postWaitForSaves` |
-| `advantageSaves` | yes | `TokenDocumentSet` | Targets saving with advantage | per target, from its `preTargetSave`; reset after `preSave` |
-| `disadvantageSaves` | yes | `TokenDocumentSet` | Targets saving with disadvantage | per target, from its `preTargetSave`; reset after `preSave` |
+| `advantageSaves` | yes | `TokenDocumentSet` | Targets whose save was rolled with advantage (a new set each read; assigning it does nothing) | per target, once its save is processed; emptied when saves start |
+| `disadvantageSaves` | yes | `TokenDocumentSet` | Targets whose save was rolled with disadvantage (a new set each read; assigning it does nothing) | per target, once its save is processed; emptied when saves start |
 | `saveResults` | yes | `D20Roll[]` | Every save roll, as a flat array | `preTargeting` (empty); data from `isSave` |
 | `tokenSaves` | yes | object | Each target's save roll, by token uuid | `undefined` until a target has rolled; data from `isSave` |
 | `saveRoll(token)` | yes | `D20Roll` | One target's save roll (a Token, TokenDocument or uuid) | `undefined` until it has rolled |
-| `saveAttribution` | yes | object | Why each save had advantage or disadvantage, by token uuid | always (empty); data from `postWaitForSaves` |
+| `saveAttribution` | yes | object | Why each save had advantage, disadvantage or another modifier, by token uuid (a new map each read; assigning it does nothing) | always (empty); data from `postWaitForSaves` |
+| `saveOutcomeFor(token)` |  | object | One target's processed save: total, advantage mode, why, cover, saved | `undefined` until its save is processed |
 | `saveDisplayData` | yes | array | The card's saves rows | `preTargeting`; data from `postWaitForSaves` |
 | `saveDisplayFlavor` |  | string | The saves section's heading | `postWaitForSaves` |
 | `pendingSaves` |  | `PendingSaves` | The saves a module or chat card is still to answer, by TokenDocument uuid | `preTargeting` (empty); filled while saves are requested |
@@ -344,7 +345,7 @@ all targets, which is what effects and damage read.
 
 Every target's save is rolled before any result is processed. `saveResults` is complete at the first
 `isSave` pass. `saves`, `failedSaves`, the critical, fumble and super saver sets, `saveDisplayData` and
-`saveAttribution` are then updated one target at a time, around that target's
+`saveAttribution`, `advantageSaves` and `disadvantageSaves` are then updated one target at a time, around that target's
 `isSave` / `isSaveSuccess` / `isSaveFailure` passes, and are complete from `postWaitForSaves`.
 
 The save sets, `saveDisplayData` and `saveResults` are emptied when saves start (after `preSave` and
@@ -483,8 +484,8 @@ keys. Changes are queued and written at milestones
 (or after every step, by the *Chat card updates* setting); `workflow.chatCard` includes queued
 changes.
 
-Read from what is stored, not stored themselves: `advantageSaves` and `disadvantageSaves` (each record's
-save advantage mode), `attackTotal`, `diceRoll`, `d20AttackRoll` and
+Read from what is stored, not stored themselves: `advantageSaves`, `disadvantageSaves` and `saveAttribution` (each
+record's save advantage mode and reasons), `attackTotal`, `diceRoll`, `d20AttackRoll` and
 the damage totals. Worked out again when a workflow is rebuilt, not stored: `item`, `activity`,
 `speaker`, `token`, `currentStep` (where it waits), the damage details, `failedSaves` with no save, `tokenSaves`, and the four can-see / can-sense sets (not on a
 read-only copy). A rebuilt workflow is `suspended`.

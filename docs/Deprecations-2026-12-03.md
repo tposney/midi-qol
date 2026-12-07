@@ -19,7 +19,7 @@ added or a release is cut. Line numbers are not given: search the source for the
 | Release | Removes |
 |---|---|
 | 14.20.0 | first release. Already gone in it: `flags.midi-qol.deathSaveBonus` and `flags.midi-qol.concentrationSaveBonus` set on an actor directly (an effect using either is mapped to dnd5e's own field and still works); the setting *Add item on use macro to sheet* (`allowUseMacro`), which had become the switch for all onUse macros: macros and the points they run at are always on, and `configSettings().allowUseMacro` stays, always true, for modules that read it |
-| 14.21.0 | the step hooks no installed module was found using (46); `workflow.attackAdvAttribution` and `tracker.legacyAttribution` (the old `"type:source"` Set); `workflow.noAutoAttack` |
+| 14.21.0 | the step hooks no installed module was found using (46); `workflow.attackAdvAttribution` and `tracker.legacyAttribution` (the old `"type:source"` Set); `workflow.noAutoAttack`; assigning `advantageSaves`, `disadvantageSaves`, `saveAttribution` |
 | 14.22.0 | the old spellings: reaction label `isSaveFail`, target macro pass `isPreAttacked`, trigger type `reactionhit`; `MidiActivityMixin`; `attackAgain`; everything the 14.7 line ends in 14.8.0 and 14.9.0 |
 | 14.24.0 | the step hooks installed modules use (14), and CAT's `premades` forms (7); the hooks `AttackRollComplete`, `DamageRollComplete`, `RollComplete`; `workflow.<stepMethod>()`; unregistered `workflowOptions` keys on the card; midi's action markers written directly; the use options `noOnUseMacro` and `onlyOnUseItemMacros`; `workflow.attackAttribution` |
 
@@ -48,6 +48,7 @@ added or a release is cut. Line numbers are not given: search the source for the
 | midi's reaction / bonus action marker created or deleted directly | the economy service's facade | 14.20.0 | 14.24.0 | `services/economy/ledger.ts` |
 | `workflow.attackAttribution` (CAT and Automated Conditions 5e read it) | `workflow.tracker.attribution`: the same map (type, then source, then display name) | 14.20.0 | 14.24.0 | `Workflow.ts` |
 | `workflow.attackAdvAttribution`, `tracker.legacyAttribution` (CAT and Automated Conditions 5e call `.delete()` on the second): now a copy made from the map, so changing it changes nothing | `workflow.tracker.attribution`; add a reason with `tracker.addAttribution(type, source, name)` | 14.20.0 | 14.21.0 | `Workflow.ts`, `lib/RollModifierTracker.ts` |
+| `workflow.advantageSaves`, `disadvantageSaves`, `saveAttribution` assigned (`addSaveAttribution` removed: nothing called it): each target's save records its own mode and reasons | read them, or `workflow.saveOutcomeFor(token)`; add a reason to the save's tracker before it is rolled | 14.20.0 | 14.21.0 | `Workflow.ts`, `lib/cardStateStore.ts` |
 | `workflow.noAutoAttack` set by a macro (midi never set it) | an activity with no attack, or `MidiQOL.DamageOnlyWorkflow` | 14.20.0 | 14.21.0 | `Workflow.ts`, read in `rolls/damage.ts` |
 
 A step hook warns only when something is listening to it, once per hook. What replaces a hook narrowed to an item

@@ -1,12 +1,16 @@
 import { MODULE_ID } from "../../midi-qol.js";
 import type { TokenOrDocument } from "../../globals.js";
-import type { AttributionMap, WorkflowOptions } from "../Workflow.js";
-import { attributionMap, attributionTriples, cardMidi, cardPreSelected, RECORD_SETS, recordList, recordPath, recordPathOfUuid, rollTypeOf, STATE_KEYS,
+import type { WorkflowOptions } from "../Workflow.js";
+import { cardMidi, cardPreSelected, RECORD_SETS, recordList, recordPath, recordPathOfUuid, rollTypeOf, STATE_KEYS,
   type RecordFacts, type RecordSet, type StateKey } from "./cardState.js";
 import { mergeDamageRules } from "./damageRules.js";
 import { eventModifiers } from "./rollKeys.js";
 import { TokenDocumentSet } from "./tokenDocumentSet.js";
 import { decodeWorkflowOptions } from "./workflowOptionsCodec.js";
+
+/** The record facts of a token's save */
+const SAVE_FACTS = ["saveTotal", "saveCover", "saveMode", "saveAttribution"] as const;
+export type SaveFacts = Pick<RecordFacts, typeof SAVE_FACTS[number]>;
 
 export const RECORD_VALUES = ["otherDamage", "ammunitionDamage", "preSelected"] as const;
 
@@ -76,9 +80,7 @@ export class CardStateStore {
     }
     const hitRows = records.filter(record => typeof record.hitClass === "string").map(record => record.uuid);
     if (hitRows.length) this.#cache.set("hitRows", new Set(hitRows));
-    const attribution = Object.fromEntries(records.filter(record => record.saveAttribution?.length)
-      .map(record => [record.uuid, attributionMap(record.saveAttribution) as AttributionMap]));
-    if (!foundry.utils.isEmpty(attribution)) this.#cache.set("saveAttribution", attribution);
+    for (const record of records) this.#noteSave(record.uuid, record);
     // Rolls by the type midi tags them with
     const rollKeys: Record<string, string> = { attack: "attackRoll", defaultDamage: "damageRolls", bonusDamage: "bonusDamageRolls", otherDamage: "otherDamageRolls", utility: "utilityRolls" };
     for (const roll of (card.rolls ?? []) as Roll[]) {
@@ -223,17 +225,27 @@ export class CardStateStore {
     this.#write({ "system.midi.state.step": id });
   }
 
-  /** The records' save attribution, keyed by token uuid as the workflow uses it */
-  saveAttribution(): Record<string, AttributionMap> {
-    return (this.#cache.get("saveAttribution") as Record<string, AttributionMap> | undefined) ?? {};
+  /** Each token's save facts as last written to its record (its save row): the workflow's only copy of them */
+  #saves = new Map<string, SaveFacts>();
+
+  #noteSave(uuid: string, facts: RecordFacts): void {
+    const given = Object.fromEntries(SAVE_FACTS.filter(key => facts[key] !== undefined).map(key => [key, facts[key]]));
+    if (foundry.utils.isEmpty(given)) return;
+    this.#saves.set(uuid, { ...this.#saves.get(uuid), ...given });
   }
 
-  setSaveAttribution(attribution: Record<string, AttributionMap>): void {
-    this.#cache.set("saveAttribution", attribution);
-    for (const [uuid, map] of Object.entries(attribution)) {
+  /** The save facts by token uuid */
+  saves(): ReadonlyMap<string, SaveFacts> {
+    return this.#saves;
+  }
+
+  /** Every token's save facts forgotten and cleared from its record (the saves are asked again) */
+  clearSaves(): void {
+    for (const uuid of this.#saves.keys()) {
       const document = fromUuidSync(uuid);
-      if (document instanceof TokenDocument) this.setRecordFacts(document, { saveAttribution: attributionTriples(map) });
+      if (document instanceof TokenDocument) this.setRecordFacts(document, { saveTotal: null, saveMode: null, saveAttribution: [] });
     }
+    this.#saves.clear();
   }
 
   /** The hits rows: each token's row facts; a token whose row went (a re-rolled attack) has its row cleared */
@@ -286,13 +298,7 @@ export class CardStateStore {
   /** A token's facts on the card besides its sets: its save row (UsageCardMessage), the damage tray's detail */
   setRecordFacts(document: TokenDocument.Implementation, facts: RecordFacts): void {
     if (!document.id) return;
-    const uuid = document.uuid;
-    if ("saveAttribution" in facts && uuid) {
-      const attribution = { ...this.saveAttribution() };
-      if (facts.saveAttribution?.length) attribution[uuid] = attributionMap(facts.saveAttribution) as AttributionMap;
-      else delete attribution[uuid];
-      this.#cache.set("saveAttribution", attribution);
-    }
+    if (document.uuid) this.#noteSave(document.uuid, facts);
     const at = recordPath(document);
     if (!at) return;
     const leaves: Record<string, unknown> = { [`${at}.uuid`]: document.uuid };
