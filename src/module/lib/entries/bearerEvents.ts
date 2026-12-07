@@ -14,6 +14,8 @@ import type { HpChanged } from "../worldFacts.js";
  *   each rule run by the client responsible for its creature.
  * - attacks, casts: it makes an attack, casts a spell (raised by its use's steps: useEvents); dealsDamage: its use
  *   damaged someone.
+ * - rested: it finished a short or long rest (event.long, event.newDay), on the active GM: "until you finish a rest"
+ *   for what it gave others (Slayer's Prey's mark).
  */
 
 async function raise(eventId: string, actor: Actor.Implementation | null | undefined, event: Record<string, unknown>, workflow?: Workflow, mine = false): Promise<void> {
@@ -85,6 +87,10 @@ export function registerBearerEvents() {
   registerEvent("attacks", { label: "The bearer makes an attack" });
   registerEvent("casts", { label: "The bearer casts a spell" });
   registerEvent("dealsDamage", { label: "The bearer's use deals damage" });
+  registerEvent("rested", { label: "The bearer finishes a short or long rest (event.long)" });
+  Hooks.on("dnd5e.restCompleted", (actor, result) => {
+    if (game.user?.isActiveGM) void raise("rested", actor, { long: !!result?.longRest, newDay: !!result?.newDay });
+  });
   onFact<HpChanged>("creature.hp.changed", "midi-qol.bearerEvents", onHpChanged, { on: "all" });
   Hooks.on("createActiveEffect", effect => { onCreateEffect(effect); onEffectStarted(effect); });
   registerEvent("ended", { label: "The effect holding the entry ends (deleted or disabled)" });
