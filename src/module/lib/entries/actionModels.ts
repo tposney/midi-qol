@@ -144,8 +144,11 @@ export function registerMidiActionModels(): void {
       shape: value => isObj(value) && !("origin" in value) ? filter : undefined }),
     to: to("effect", ["self", "target", "event.creature", "origin", "anyone", "inside"]), whole: bool(F("whole")),
     expiry: select(F("expiry"), words("effect", "expiry", ["sourceStart", "sourceEnd", "targetStart", "targetEnd", "turnStart", "turnEnd"])),
-    dependsOn: select(F("dependsOn"), () => ({ concentration: say("DND5E.Concentration"), ...Object.fromEntries(edited.effects.map(e => [e.name ?? e.id, e.name ?? e.id])) })),
-    label: label() }), { mode: "apply", what: "prone" }, "mode,dependsOn?");
+    // Ends with: concentration, one of the item's effects as the owner has it, or (dependsOnOf "target") an effect the
+    // creature given the copy has (another feature's: Gut Shot)
+    dependsOn: new ComboField({ ...opt, label: F("dependsOn") }, { choices: () => ({ concentration: say("DND5E.Concentration"), ...Object.fromEntries(edited.effects.map(e => [e.name ?? e.id, e.name ?? e.id])) }) }),
+    dependsOnOf: select(F("dependsOnOf"), words("effect", "dependsOnOf", ["owner", "target"])),
+    label: label() }), { mode: "apply", what: "prone" }, "mode,dependsOnOf=target,dependsOn?");
   model("fails", () => ({ which: select(F("fails"), words("fails", "which", ["triggering", "use"])), for: many(F("failsFor"), words("fails", "for", ["targets", "self"], true)), label: label() }),
     { which: "triggering" }, "which");
   model("ask", () => ({ kind: select(F("choiceKind"), words("ask", "kind", ["option", "damageType", "ability", "skill", "creatureType", "number", "allocate", "targets", "conditions"])),

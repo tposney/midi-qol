@@ -210,7 +210,7 @@ function sceneActors(run: ActionRun): Actor.Implementation[] {
  * `{ effect: "apply" | "remove", what, to? }`: `what` a status id, an effect on the entry's item (its id or name), or
  * for remove `{ origin: "this item" }` (the effects the entry's item applied). `to` as `for` (default "self"), or
  * "anyone" (every creature on the scene). `dependsOn`: "concentration", or one of the item's effects the use's actor
- * has from it: the copy ends with it.
+ * has from it, or with `dependsOnOf: "target"` an effect the creature given the copy has: the copy ends with it.
  */
 type StatusConfig = { id: string, _id?: string, riders?: string[] };
 /** A status by id (CONFIG.statusEffects is a list, with lookup by id in Foundry 14) */
@@ -390,6 +390,11 @@ async function effectAction(run: ActionRun) {
       const concentration = effects.find(e => typeof e.origin === "string" && !!used && e.origin.startsWith(used));
       if (!concentration?.uuid) continue;
       foundry.utils.setProperty(data, "flags.dnd5e.dependentOn", concentration.uuid);
+    } else if (typeof run.action.dependsOn === "string" && run.action.dependsOn && run.action.dependsOnOf === "target") {
+      // An effect the creature given the copy has, whatever gave it (Antimagic Shot lasts while Gut Shot does); not applied without it
+      const parent = actor.appliedEffects.find(e => e.id === run.action.dependsOn || e.name === run.action.dependsOn);
+      if (!parent?.uuid) continue;
+      foundry.utils.setProperty(data, "flags.dnd5e.dependentOn", parent.uuid);
     } else if (typeof run.action.dependsOn === "string" && run.action.dependsOn) {
       // One of the item's effects (its id or name): lasts while the use's actor has the copy of it this item applied
       // (Slayer's Prey's mark ends with the ranger's effect, which a rest ends); not applied without it
