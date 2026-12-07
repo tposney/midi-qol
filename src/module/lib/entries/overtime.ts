@@ -447,7 +447,7 @@ export function registerOvertimeEntries() {
   registerAction("save", rollAction("save"), { priority: 10 });
   /** `{ type: "check", ability?, skill?, dc?, activity?, to?, by? }`: an ability or skill check against `dc`; `then` on a success, `else` on a failure */
   registerAction("check", rollAction("check"), { priority: 10 });
-  /** `{ type: "damage", formula, damageType?, to?, critical? }`: at a use's events, damage added to the use's for `to` (`formula: "activity"`: the entry's activity's), or dealt at once to `self` or the attacker; elsewhere (an effect's turn) the tick's damage */
+  /** `{ type: "damage", formula, damageType?, to?, critical?, as? }`: at a use's events, damage added to the use's for `to` (`formula: "activity"`: the entry's activity's), or dealt at once to `self` or the attacker; elsewhere (an effect's turn) the tick's damage. `as`: the total kept as @rolls.<as> */
   registerAction("damage", run => isUseEvent(run.eventId) ? useDamageAction(run, false) : tickAction("damage")(run));
   registerAction("count", count);
 }

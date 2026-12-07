@@ -193,6 +193,8 @@ export function entryConditionExtras(f: FoundEntry, context: EventContext, apply
   };
   if (workflow) {
     extra.use = useView(workflow);
+    // The use's damage its rules named once rolled (damage `as`): the entry's own roll actions add to these
+    extra.rolls = workflow.contributionTotals;
     const byTarget = outcomes(workflow);
     extra.outcomes = Object.fromEntries(byTarget);
     const target = context.target?.uuid;

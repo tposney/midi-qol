@@ -387,9 +387,10 @@ export async function useDamageAction(run: ActionRun, healing: boolean) {
   }
   const picked = chosenOr(run, healing ? run.action.healingType : run.action.damageType);
   const type = typeof picked === "string" && picked ? picked : healing ? "healing" : undefined;
-  // `critical: false`: never critical (default: as the use's damage roll); healing never is
+  // `critical: false`: never critical (default: as the use's damage roll); healing never is. `as`: its total kept as rolls.<as>
   contributionsOf(workflow).damage.push({ role: "midi-qol.entries", formula, damageType: type, label: labelOf(run), targets: targetUuids,
-    ...(run.action.critical === false || healing ? { critical: false as const } : {}) });
+    ...(run.action.critical === false || healing ? { critical: false as const } : {}),
+    ...(typeof run.action.as === "string" && run.action.as ? { name: run.action.as } : {}) });
 }
 
 /** `{ type: "damageChange", stage, amount?, multiplier?, damageTypes?, for? }`: a change to the damage a target takes (the event's target, else every target) */

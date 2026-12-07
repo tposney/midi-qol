@@ -14,7 +14,7 @@ Replaceable or extendable parts of midi. `MidiQOL.services.register(serviceId, p
 | `combatRecord` | What happened in a combat and what is known about creatures (the hub's since my last turn, knowledge) | module/services/combatRecord/service.ts:80 |
 | `conditions` | Runs condition expressions (activation, effect and reaction conditions, flag values). DAE's evaluator runs only a checked subset of JavaScript unless the expression is approved (DAE's Approve scripts setting) | module/services/conditions/service.ts:50 |
 | `cover` | Cover a target has from an attacker or a point | module/services/cover/service.ts:131 |
-| `damageContributions` | Damage a module adds to a use at its damage step, each its own damage message | module/services/damageContributions/service.ts:49 |
+| `damageContributions` | Damage a module adds to a use at its damage step, each its own damage message | module/services/damageContributions/service.ts:51 |
 | `damageModifiers` | Damage bonuses and reductions per target, in stages (bonus, flat reduction, percent reduction, complete), shown on the damage card | module/services/damageModifiers/service.ts:43 |
 | `deferredTriggers` | What sets off a readied use: a creature's turn, use or move matched against readied uses, and the owner asked | module/lib/deferredTriggers.ts:244 |
 | `diceReroll` | Picks which dice of a roll (or a use's damage rolls) to reroll: the roller's user, here or on their client | module/services/diceReroll/service.ts:260 |

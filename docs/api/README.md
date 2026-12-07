@@ -97,7 +97,7 @@ How many names the source describes. The rest are listed in [Missing comments](m
 | MidiQOL top-level members | 213 | 215 |
 | MidiQOL namespace members | 203 | 386 |
 | MidiQOL namespaces | 38 | 44 |
-| Class members | 230 | 510 |
+| Class members | 231 | 511 |
 | Facts | 16 | 16 |
 | Points | 4 | 4 |
 | Services | 44 | 44 |

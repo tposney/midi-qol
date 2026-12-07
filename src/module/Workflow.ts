@@ -6386,6 +6386,16 @@ export class Workflow {
    */
   #contributions: DamageContribution[] = [];
 
+  /** The named contributions' rolled totals (a rule's damage `as`), read by the use's later rules as rolls.<name> */
+  get contributionTotals(): Record<string, number> {
+    const totals: Record<string, number> = {};
+    for (const roll of this.#contributions.flatMap(c => c.rolls)) {
+      const name = foundry.utils.getProperty(roll, `options.${MODULE_ID}.contribution.name`);
+      if (typeof name === "string") totals[name] = (totals[name] ?? 0) + (roll.total ?? 0);
+    }
+    return totals;
+  }
+
   /**
    * The damageContributions service's damage: each contribution rolled with the use's roll data; without
    * targets it joins the bonus damage (every target hit), with targets it goes to those targets only
@@ -6415,7 +6425,7 @@ export class Workflow {
         if (contribution.targets?.length) this.addTargetedDamageBonus({ targets: [...contribution.targets], amount: roll.total ?? 0, type, label: contribution.label });
         else untargeted.push(roll);
         // Tagged: told apart from other bonus damage by the tag, not by object (a rebuilt use's rolls are copies)
-        foundry.utils.setProperty(roll, `options.${MODULE_ID}.contribution`, { key, targeted: !!contribution.targets?.length });
+        foundry.utils.setProperty(roll, `options.${MODULE_ID}.contribution`, { key, targeted: !!contribution.targets?.length, ...(contribution.name ? { name: contribution.name } : {}) });
         this.#contributions.push({ key, role: contribution.role, rolls: [roll] });
         if (this.workflowOptions?.damageRollDSN !== false) await this.throwDamageDice(roll);
       } catch (err) {

@@ -105,7 +105,7 @@ export function registerMidiActionModels(): void {
   const TICK = ["flavor", "rollMode", "killAnim", "macro", "magic", "damageFirst", "incapacitated", "perStack"];
   setFormHints("midi-qol", { damage: { more: ["critical", "onSave", ...TICK] }, save: { more: TICK }, check: { more: TICK } });
   model("damage", () => ({ formula: formula(F("formula")), damageType: select("DND5E.DamageType", listed("damageTypes"), "damageType"),
-    to: to("damage", ["target", "self", "attacker", "event.creature"]), critical: tri(F("critical")), label: label(),
+    to: to("damage", ["target", "self", "attacker", "event.creature"]), critical: tri(F("critical")), as: str(F("rollAs")), label: label(),
     // An effect's tick: half or none on a save, and its card
     onSave: select(F("onSave"), words("damage", "onSave", ["half", "none", "full"])), ...tickCard("damage") }), { formula: "1d6" }, "formula=activity");
   model("heal", () => ({ formula: formula(F("formula")), healingType: select(F("healingType"), listed("healingTypes")),
