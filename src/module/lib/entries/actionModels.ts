@@ -144,7 +144,8 @@ export function registerMidiActionModels(): void {
       shape: value => isObj(value) && !("origin" in value) ? filter : undefined }),
     to: to("effect", ["self", "target", "event.creature", "origin", "anyone", "inside"]), whole: bool(F("whole")),
     expiry: select(F("expiry"), words("effect", "expiry", ["sourceStart", "sourceEnd", "targetStart", "targetEnd", "turnStart", "turnEnd"])),
-    dependsOn: select(F("dependsOn"), words("effect", "dependsOn", ["concentration"])), label: label() }), { mode: "apply", what: "prone" }, "mode");
+    dependsOn: select(F("dependsOn"), () => ({ ...words("effect", "dependsOn", ["concentration"])(), ...Object.fromEntries(edited.effects.map(e => [e.name ?? e.id, e.name ?? e.id])) })),
+    label: label() }), { mode: "apply", what: "prone" }, "mode");
   model("fails", () => ({ which: select(F("fails"), words("fails", "which", ["triggering", "use"])), for: many(F("failsFor"), words("fails", "for", ["targets", "self"], true)), label: label() }),
     { which: "triggering" }, "which");
   model("ask", () => ({ kind: select(F("choiceKind"), words("ask", "kind", ["option", "damageType", "ability", "skill", "creatureType", "number", "allocate", "targets", "conditions"])),

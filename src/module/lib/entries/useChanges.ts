@@ -209,7 +209,8 @@ function sceneActors(run: ActionRun): Actor.Implementation[] {
 /**
  * `{ effect: "apply" | "remove", what, to? }`: `what` a status id, an effect on the entry's item (its id or name), or
  * for remove `{ origin: "this item" }` (the effects the entry's item applied). `to` as `for` (default "self"), or
- * "anyone" (every creature on the scene).
+ * "anyone" (every creature on the scene). `dependsOn`: "concentration", or one of the item's effects the use's actor
+ * has from it: the copy ends with it.
  */
 type StatusConfig = { id: string, _id?: string, riders?: string[] };
 /** A status by id (CONFIG.statusEffects is a list, with lookup by id in Foundry 14) */
@@ -389,6 +390,18 @@ async function effectAction(run: ActionRun) {
       const concentration = effects.find(e => typeof e.origin === "string" && !!used && e.origin.startsWith(used));
       if (!concentration?.uuid) continue;
       foundry.utils.setProperty(data, "flags.dnd5e.dependentOn", concentration.uuid);
+    } else if (typeof run.action.dependsOn === "string" && run.action.dependsOn) {
+      // One of the item's effects (its id or name): lasts while the use's actor has the copy of it this item applied
+      // (Slayer's Prey's mark ends with the ranger's effect, which a rest ends); not applied without it
+      const named = item?.effects.find(e => e.id === run.action.dependsOn || e.name === run.action.dependsOn);
+      const user = (run.context.workflow?.actor ?? run.found.actor) as Actor.Implementation | undefined;
+      const fromItem = (e: ActiveEffect.Implementation) => !!item?.uuid && !!e.origin && (e.origin === item.uuid || e.origin.startsWith(`${item.uuid}.`));
+      const parent = named && user?.effects.find(e => e.name === named.name && fromItem(e));
+      if (!parent?.uuid) {
+        console.warn(`midi-qol | entry ${run.found.entry.id}: ${run.action.dependsOn} isn't on ${user?.name}: ${JSON.stringify(what)} not applied`);
+        continue;
+      }
+      foundry.utils.setProperty(data, "flags.dnd5e.dependentOn", parent.uuid);
     }
     await unTimedExecuteAsGM("createEffects", { actorUuid: actor.uuid, effects: [data] });
   }
