@@ -4,7 +4,7 @@
 
 Step in at a named point before something happens: its context says what may change (api/contracts.ts)
 
-Defined in `midi-qol.ts:354`
+Defined in `midi-qol.ts:357`
 
 ## Index
 
@@ -28,7 +28,7 @@ list(): Declared[]
 
 **Returns** `Declared[]`
 
-Defined in `module/api/contracts.ts:320`
+Defined in `module/api/contracts.ts:317`
 
 ### once
 

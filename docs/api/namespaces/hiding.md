@@ -2,22 +2,23 @@
 
 [midi-qol API](../README.md) / Namespaces / hiding
 
-The Hiding condition: a creature's hide and its DC, whom it is hidden from, passive Perception, ending a hide, searching
+The Hiding condition: a creature's hide and its DC, whom it is hidden from, where it can hide, the light at a point, passive Perception, ending a hide
 
-Defined in `midi-qol.ts:404`
+Defined in `midi-qol.ts:407`
 
 ## Index
 
 | Name | Summary |
 |---|---|
-| [endHide](#endhide) | Ends a hide (its condition; a timer effect goes with it as its dependent) |
+| [endHide](#endhide) | Ends a hide |
 | [hiddenDC](#hiddendc) | The hide's DC, if the creature has a Hiding condition |
 | [hiddenFrom](#hiddenfrom) | Whether a hiding target is hidden from `viewer`: the perception service's answer |
 | [hidingCondition](#hidingcondition) | The creature's hide: its Hiding condition |
 | [hidingConditionId](#hidingconditionid) | *no comment* |
-| [markHidden](#markhidden) | The creature hides with this DC to find it: an earlier hide ends first |
+| [hidingSpot](#hidingspot) | Whether the creature can hide where it is: the enemies that see it with nothing to hide behind |
+| [lightLevelAt](#lightlevelat) | The light at a point: bright (global light or a light's bright radius), dim (a light's dim radius), else dark; inside darkness, dark |
+| [markHidden](#markhidden) | The creature hides with this DC to find it, if it can hide where it stands (else false): an earlier hide ends first |
 | [passivePerception](#passiveperception) | *no comment* |
-| [searchHidden](#searchhidden) | The hiding enemies a Search's total finds and misses, within Search's reach (the CAT Search macro) |
 
 ## Functions
 
@@ -27,7 +28,7 @@ Defined in `midi-qol.ts:404`
 endHide(actor: Actor.Implementation | null | undefined): Promise<void>
 ```
 
-Ends a hide (its condition; a timer effect goes with it as its dependent)
+Ends a hide
 
 **Parameters**
 
@@ -37,7 +38,7 @@ Ends a hide (its condition; a timer effect goes with it as its dependent)
 
 **Returns** `Promise<void>`
 
-Defined in `module/lib/hiding.ts:100`
+Defined in `module/lib/hiding.ts:142`
 
 ### hiddenDC
 
@@ -55,7 +56,7 @@ The hide's DC, if the creature has a Hiding condition
 
 **Returns** `number | undefined`
 
-Defined in `module/lib/hiding.ts:60`
+Defined in `module/lib/hiding.ts:65`
 
 ### hiddenFrom
 
@@ -74,7 +75,7 @@ Whether a hiding target is hidden from `viewer`: the perception service's answer
 
 **Returns** `boolean`
 
-Defined in `module/lib/hiding.ts:75`
+Defined in `module/lib/hiding.ts:80`
 
 ### hidingCondition
 
@@ -92,7 +93,7 @@ The creature's hide: its Hiding condition
 
 **Returns** `GetReturn<Stored<"base" | ModuleSubType>, undefined>`
 
-Defined in `module/lib/hiding.ts:51`
+Defined in `module/lib/hiding.ts:56`
 
 ### hidingConditionId
 
@@ -104,15 +105,51 @@ hidingConditionId(): string | undefined
 
 **Returns** `string | undefined`
 
-Defined in `module/lib/hiding.ts:42`
+Defined in `module/lib/hiding.ts:47`
+
+### hidingSpot
+
+```ts
+hidingSpot(hider: TokenDocument.Implementation): HidingSpot
+```
+
+Whether the creature can hide where it is: the enemies that see it with nothing to hide behind
+
+**Parameters**
+
+| Name | Type | Description |
+|---|---|---|
+| `hider` | `TokenDocument.Implementation` | the hiding creature's token |
+
+**Returns** `HidingSpot`
+
+Defined in `module/lib/hidingSpot.ts:62`
+
+### lightLevelAt
+
+```ts
+lightLevelAt(point: ElevatedPoint): LightLevel
+```
+
+The light at a point: bright (global light or a light's bright radius), dim (a light's dim radius), else dark; inside darkness, dark
+
+**Parameters**
+
+| Name | Type | Description |
+|---|---|---|
+| `point` | `ElevatedPoint` |  |
+
+**Returns** `LightLevel`
+
+Defined in `module/lib/hidingSpot.ts:19`
 
 ### markHidden
 
 ```ts
-markHidden(actor: Actor.Implementation, dc: number, options?: { card?: string, timer?: ActiveEffect.Implementation }): Promise<void>
+markHidden(actor: Actor.Implementation, dc: number, options?: { card?: string }): Promise<boolean>
 ```
 
-The creature hides with this DC to find it: an earlier hide ends first
+The creature hides with this DC to find it, if it can hide where it stands (else false): an earlier hide ends first
 
 **Parameters**
 
@@ -120,11 +157,11 @@ The creature hides with this DC to find it: an earlier hide ends first
 |---|---|---|
 | `actor` | `Actor.Implementation` | the creature that hides |
 | `dc` | `number` | the DC to find it, stored on the condition |
-| `options?` | `{ card?: string, timer?: ActiveEffect.Implementation }` | `card`: the card the hide was reported on, stored on the condition; `timer`: an effect that ends the hide, instead of its next attack roll. Default `{}` |
+| `options?` | `{ card?: string }` | `card`: the uuid of the card the hide was made on, where it is reported. Default `{}` |
 
-**Returns** `Promise<void>`
+**Returns** `Promise<boolean>`
 
-Defined in `module/lib/hiding.ts:111`
+Defined in `module/lib/hiding.ts:153`
 
 ### passivePerception
 
@@ -142,23 +179,4 @@ passivePerception(actor: Actor.Implementation | null | undefined): number
 
 **Returns** `number`
 
-Defined in `module/lib/hiding.ts:65`
-
-### searchHidden
-
-```ts
-searchHidden(searcher: TokenDocument.Implementation, total: number): { found: TokenDocument.Implementation[], missed: TokenDocument.Implementation[] }
-```
-
-The hiding enemies a Search's total finds and misses, within Search's reach (the CAT Search macro)
-
-**Parameters**
-
-| Name | Type | Description |
-|---|---|---|
-| `searcher` | `TokenDocument.Implementation` | the searching creature's token |
-| `total` | `number` | the Search's roll total, compared with each hider's DC |
-
-**Returns** `{ found: TokenDocument.Implementation[], missed: TokenDocument.Implementation[] }`
-
-Defined in `module/services/interactions/search.ts:130`
+Defined in `module/lib/hiding.ts:70`

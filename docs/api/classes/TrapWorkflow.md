@@ -6,7 +6,7 @@ A use of an activity by a trap: started when constructed, with attack and damage
 
 Extends `Workflow`: only its own members are listed here.
 
-Defined in `module/Workflow.ts:7822`
+Defined in `module/Workflow.ts:7583`
 
 ## Index
 
@@ -28,7 +28,7 @@ static flowId: string
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:7823`
+Defined in `module/Workflow.ts:7584`
 
 ### targetsPassedToConstructor
 
@@ -38,7 +38,7 @@ targetsPassedToConstructor: boolean
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:7825`
+Defined in `module/Workflow.ts:7586`
 
 ### templateLocation
 
@@ -48,7 +48,7 @@ templateLocation: { x: number, y: number, direction?: number, removeDelay?: numb
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:7824`
+Defined in `module/Workflow.ts:7585`
 
 ### workflowType
 
@@ -58,7 +58,7 @@ workflowType: string
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:7849`
+Defined in `module/Workflow.ts:7610`
 
 ## Methods
 
@@ -78,4 +78,4 @@ Where a suspended workflow goes when `event` arrives: by the state it waits in, 
 
 **Returns** `WorkflowState`
 
-Defined in `module/Workflow.ts:7851`
+Defined in `module/Workflow.ts:7612`

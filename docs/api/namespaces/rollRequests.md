@@ -4,7 +4,7 @@
 
 Roll requests (saves, checks, a module's kinds): a whole request, its parts, the kinds, midi's own adapters
 
-Defined in `midi-qol.ts:1507`
+Defined in `midi-qol.ts:1516`
 
 ## Index
 
@@ -15,7 +15,8 @@ Defined in `midi-qol.ts:1507`
 | [kinds](#kinds) | *no comment* |
 | [midiAdapter](#midiadapter) | *no comment* |
 | [moduleRequest](#modulerequest) | A target's entry in a module's batch: its token and actor (Monk's TokenBar and Flash Rolls name the token, Epic Rolls the actor) and midi's advantage decision |
-| [modules](#modules) | The roll modules midi's adapters ask (each one's dispatch, listeners and answer), and a target's entry in their batches |
+| [modules](#modules) | The roll modules midi's adapters ask (each one's dispatch, listeners and answer), a target's entry in their batches, a use's description for them |
+| [moduleUse](#moduleuse) | A use's description for the roll modules |
 | [PendingSaves](#pendingsaves) | *no comment* |
 | [registerKind](#registerkind) | Register (or replace) a kind of roll |
 | [request](#request) | A whole request: asked, waited for, decided. |
@@ -73,7 +74,7 @@ midiAdapter(id: string): RollAdapter
 
 **Returns** `RollAdapter`
 
-Defined in `midi-qol.ts:1510`
+Defined in `midi-qol.ts:1519`
 
 ### moduleRequest
 
@@ -93,6 +94,24 @@ A target's entry in a module's batch: its token and actor (Monk's TokenBar and F
 **Returns** `RollModuleRequest`
 
 Defined in `module/services/rollRequests/modules.ts:79`
+
+### moduleUse
+
+```ts
+moduleUse(workflow: Workflow): RollModuleUse
+```
+
+A use's description for the roll modules
+
+**Parameters**
+
+| Name | Type | Description |
+|---|---|---|
+| `workflow` | `Workflow` |  |
+
+**Returns** `RollModuleUse`
+
+Defined in `module/services/rollRequests/modules.ts:36`
 
 ### registerKind
 
@@ -245,9 +264,9 @@ Defined in `module/services/rollRequests/ids.ts:2`
 modules: { monks: RollModule & { answer(waits: PendingSaves, message: ChatMessage<"base" | ModuleSubType | "midi-qol.damage" | "midi-qol.note">, upd…
 ```
 
-The roll modules midi's adapters ask (each one's dispatch, listeners and answer), and a target's entry in their batches
+The roll modules midi's adapters ask (each one's dispatch, listeners and answer), a target's entry in their batches, a use's description for them
 
-Defined in `midi-qol.ts:1512`
+Defined in `midi-qol.ts:1521`
 
 ### PendingSaves
 

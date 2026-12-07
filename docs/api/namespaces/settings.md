@@ -4,7 +4,7 @@
 
 The settings registry: every setting declared once; modules register their own (shown in the panel's Modules tab)
 
-Defined in `midi-qol.ts:442`
+Defined in `midi-qol.ts:445`
 
 ## Namespaces
 
@@ -65,7 +65,7 @@ A player's value of a setting that moved from this device to the player: copied 
 
 **Returns** `Promise<void>`
 
-Defined in `module/settings.ts:1907`
+Defined in `module/settings.ts:1902`
 
 ### register
 

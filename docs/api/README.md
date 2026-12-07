@@ -24,7 +24,7 @@ Laid out as Foundry's API reference is: namespaces, classes, functions and varia
 | [MidiQOL.flows](namespaces/flows.md) | Flows: the order each kind of use meets the steps, and the coarse steps a module inserts around |
 | [MidiQOL.forcedMovement](namespaces/forcedMovement.md) | Move a creature without using its movement (push, pull, slide), through the forced movement provider (midi's, or CAT's). |
 | [MidiQOL.hands](namespaces/hands.md) | A creature's weapon sets (main hand and off hand): read, switch, cycle, place and clear them, and thrown weapons picked up. |
-| [MidiQOL.hiding](namespaces/hiding.md) | The Hiding condition: a creature's hide and its DC, whom it is hidden from, passive Perception, ending a hide, searching |
+| [MidiQOL.hiding](namespaces/hiding.md) | The Hiding condition: a creature's hide and its DC, whom it is hidden from, where it can hide, the light at a point, passive Perception, ending a hide |
 | [MidiQOL.holds](namespaces/holds.md) | The GM's hold: uses stopped at a hold point (attack, saves, damage, effects) or a Confirm Roll stop; listed, released, dropped; the world's and an actor's points; the panel |
 | [MidiQOL.hub](namespaces/hub.md) | midi's hub, the HUD a creature's turn is run from: its sections, showing it for a token, whether it runs, docked or popped out |
 | [MidiQOL.hub.sections](namespaces/hub-sections.md) | *no comment* |
@@ -81,12 +81,12 @@ Laid out as Foundry's API reference is: namespaces, classes, functions and varia
 |---|---|
 | [Facts](facts.md) | 16 |
 | [Points](points.md) | 4, besides a use's passes |
-| [Services](services.md) | 42 |
-| [Rule events](rule-events.md) | 52 |
-| [Rule actions](rule-actions.md) | 32 |
-| [Tags](tags.md) | 47 |
+| [Services](services.md) | 43 |
+| [Rule events](rule-events.md) | 54 |
+| [Rule actions](rule-actions.md) | 35 |
+| [Tags](tags.md) | 48 |
 | [Hooks](hooks.md) | 62 |
-| [Deprecated](deprecated.md) | 103 names not described here |
+| [Deprecated](deprecated.md) | 106 names not described here |
 
 ## Coverage
 
@@ -95,13 +95,13 @@ How many names the source describes. The rest are listed in [Missing comments](m
 | Section | Described | Total |
 |---|---|---|
 | MidiQOL top-level members | 213 | 215 |
-| MidiQOL namespace members | 198 | 381 |
+| MidiQOL namespace members | 203 | 386 |
 | MidiQOL namespaces | 38 | 44 |
-| Class members | 224 | 509 |
+| Class members | 230 | 510 |
 | Facts | 16 | 16 |
 | Points | 4 | 4 |
-| Services | 43 | 43 |
-| Rule events | 52 | 52 |
-| Rule actions | 17 | 32 |
-| Tags | 47 | 47 |
+| Services | 44 | 44 |
+| Rule events | 54 | 54 |
+| Rule actions | 19 | 35 |
+| Tags | 48 | 48 |
 | Hooks | 11 | 62 |

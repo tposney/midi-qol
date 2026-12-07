@@ -926,6 +926,37 @@ midi adds these special durations to DAE, which expires the effects:
 
 *Expire 1Hit/1Attack/1Action on roll* (Mechanics tab) expires these when the roll is made instead of waiting for damage.
 
+## Hide and Search
+
+**A hide** is dnd5e's Hiding condition carrying the DC to find the creature (`flags.midi-qol.hidden.dc`; none, as from the token HUD, is 15). Whoever applies it (midi's Hide, CPR's generic hide, a rule, a macro), midi treats it the same way:
+
+- A creature that doesn't perceive the hider treats it as Invisible (setting *Hidden attackers have adv/disadv on attacks*): allies perceive it, and with the house rule a passive Perception at least the DC does too.
+- It ends when the hider makes an attack roll, casts a spell with a Verbal component, or is found by a Search.
+- The GM is told of each hide with a DC: the DC, and the enemies it doesn't fool and why.
+
+**Where a creature can hide** (setting *Where a creature can hide*): every enemy must be unable to see it (walls, darkness, its senses), or the creature must have three-quarters or total cover from that enemy (the cover service). *Enforced* (the default) refuses a hide in the open and tells the creature's owners who sees it. *Reported to the GM* lets the hide go ahead and tells the GM. *Not checked* skips this. A hide set from the token HUD is never checked. A feature can widen it, per enemy that sees the creature:
+
+| Flag | Meaning |
+|---|---|
+| `flags.midi-qol.hide.dimLight` | Dim light or darkness where the creature stands is enough (Skulker, Mask of the Wild) |
+| `flags.midi-qol.hide.behindLarger` | A creature at least one size larger between it and the enemy is enough (Naturally Stealthy) |
+
+**Search** is a check with one of the skills the GM allows (setting *Skills a Search uses*: Perception and Investigation by default). It finds what is hidden within Search's reach that the searcher could see there:
+
+- hiding enemies, by Perception only;
+- whatever other modules make findable, such as Midi QOL World's secret doors, traps and hidden objects.
+
+Each hidden thing says which skills find it and its DC. A check with a skill the GM doesn't allow finds nothing. What the total finds is revealed once the GM confirms it (setting *The GM confirms what a Search finds*). The finds are announced; the misses are told to the GM only.
+
+**The Hide and Search items** (Midi QOL Content › Actions) are check activities with one rule each: `{ on: "use.end", do: [{ type: "hide" }] }` and `{ type: "search" }`. The rule reads the use's own check:
+
+- `hide` hides the user, the check's total the DC to find it. It does so only when the check met its DC and the creature can hide where it stands; otherwise the rule fails, for its `else`. Give `dc` to use another DC.
+- `search` searches with the check's skill and total.
+
+Any item can hide or search this way, for example a bonus-action Hide (Cunning Action) or a feature that hides with Advantage. The token HUD's Hide and Search use the creature's Hide or Search item (`system.identifier` `hide` / `search`) when it has one: its activation is the cost, and with several Search skills the HUD asks which. Without one, they roll the check themselves.
+
+The rule action `hideToken` is something else: it hides or shows a token from players (a corpse that rises).
+
 ## Stanching Wounds (flags.midi-qol.stanch)
 
 An effect a check ends, such as a wound that can be stanched: the affected creature's own check, or another creature's. Put it on the effect as a change (key `flags.midi-qol.stanch`) or as the effect's own flag.
@@ -941,7 +972,7 @@ dc=15, skill=med, range=5, healing=spell
 | `range` | How close, in feet, another creature must be | 5 |
 | `healing` | Restoring hit points also ends the effect: `none`, `spell`, `magical` (a spell or a magic item) or `any` | `none` |
 
-The effect ends when the affected creature rolls that skill and reaches the DC, or when a creature within range rolls it with the affected creature targeted. Any roll of the skill counts, from the sheet or an item. Every stack of a stacking effect ends. Undoing damage on the damage card is not healing. *Infernal Glaive*, *Infernal Tail*, *Devil's Glaive*, *Wounding Weapon* and *Longsword of Wounding* use it.
+The effect ends when the affected creature rolls that skill and reaches the DC, or when a creature within range rolls it with the affected creature targeted. Any roll of the skill counts, from the sheet or an item. Every stack of a stacking effect ends. Undoing damage on the damage card is not healing. *Infernal Glaive*, *Infernal Tail* and *Devil's Glaive* use it.
 
 ## Item Description Keywords
 

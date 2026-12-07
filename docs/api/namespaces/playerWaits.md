@@ -4,7 +4,7 @@
 
 Waits on a player's answer (a save, check, reaction or bonus): begun and settled by the holder, shown to the GMs, who can answer for the player
 
-Defined in `midi-qol.ts:400`
+Defined in `midi-qol.ts:403`
 
 ## Index
 

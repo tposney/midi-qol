@@ -4,7 +4,7 @@
 
 Interactions (Hide, Search, Help, Grapple; a module adds doors, locks, objects): register, available, run
 
-Defined in `midi-qol.ts:560`
+Defined in `midi-qol.ts:563`
 
 ## Namespaces
 
@@ -23,6 +23,7 @@ Defined in `midi-qol.ts:560`
 | [register](#register) | *no comment* |
 | [registerTargetKind](#registertargetkind) | *no comment* |
 | [run](#run) | Do an interaction: refused with its reason when it can't be done now |
+| [searchSkills](#searchskills) | The skills a Search can be made with (the GM's setting: Perception and Investigation by default) |
 | [targetKind](#targetkind) | *no comment* |
 | [unregister](#unregister) | *no comment* |
 
@@ -77,7 +78,7 @@ list(): { id: string, label: string, targets: InteractionTargetKind[], range?: n
 
 **Returns** `{ id: string, label: string, targets: InteractionTargetKind[], range?: number | "reach", sight?: boolean }[]`
 
-Defined in `module/services/interactions/registry.ts:493`
+Defined in `module/services/interactions/registry.ts:494`
 
 ### register
 
@@ -138,6 +139,18 @@ Do an interaction: refused with its reason when it can't be done now
 
 Defined in `module/services/interactions/registry.ts:452`
 
+### searchSkills
+
+```ts
+searchSkills(): string[]
+```
+
+The skills a Search can be made with (the GM's setting: Perception and Investigation by default)
+
+**Returns** `string[]`
+
+Defined in `module/services/interactions/registry.ts:499`
+
 ### targetKind
 
 ```ts
@@ -155,7 +168,7 @@ targetKind(subject: TargetRef, ref: TargetRef): InteractionTargetKind | undefine
 
 **Returns** `InteractionTargetKind | undefined`
 
-Defined in `module/services/interactions/registry.ts:505`
+Defined in `module/services/interactions/registry.ts:512`
 
 ### unregister
 

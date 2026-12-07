@@ -12,6 +12,7 @@ Replaceable or extendable parts of midi. `MidiQOL.services.register(serviceId, p
 | `bonusPrompt` | The window optional roll bonuses are offered in | module/services/rollBonuses/prompt.ts:38 |
 | `chooseTokens` | Ask the user to pick some of a list of tokens | module/services/targetConfirmation/chooseTokens.ts:102 |
 | `combatRecord` | What happened in a combat and what is known about creatures (the hub's since my last turn, knowledge) | module/services/combatRecord/service.ts:80 |
+| `conditions` | Runs condition expressions (activation, effect and reaction conditions, flag values). DAE's evaluator runs only a checked subset of JavaScript unless the expression is approved (DAE's Approve scripts setting) | module/services/conditions/service.ts:50 |
 | `cover` | Cover a target has from an attacker or a point | module/services/cover/service.ts:131 |
 | `damageContributions` | Damage a module adds to a use at its damage step, each its own damage message | module/services/damageContributions/service.ts:49 |
 | `damageModifiers` | Damage bonuses and reductions per target, in stages (bonus, flat reduction, percent reduction, complete), shown on the damage card | module/services/damageModifiers/service.ts:43 |
@@ -41,7 +42,7 @@ Replaceable or extendable parts of midi. `MidiQOL.services.register(serviceId, p
 | `rollModifiers` | Advantage, disadvantage, critical, fumble, success/fail and min/max for a d20 roll, with the reason shown | module/services/rollModifiers/service.ts:49 |
 | `rollRequests` | How a target's save or check is asked for: the player's dialog, a chat card, Monk's TokenBar, Flash Rolls, Epic Rolls or a module's adapter; midi rolls the rest itself | module/services/rollRequests/service.ts:27 |
 | `saveOutcome` | Whether a save succeeded, once rolled (midi's: total >= DC; a rule may decide instead) | module/services/outcomeRules/service.ts:51 |
-| `searchables` | What a Search can find: hidden creatures, traps, objects | module/services/interactions/search.ts:44 |
+| `searchables` | What a Search can find: hidden creatures, traps, objects | module/services/interactions/search.ts:46 |
 | `settingNeeds` | The midi settings a module needs: listed in the TroubleShooter when not met, with an Auto Fix | module/services/settingNeeds/service.ts:37 |
 | `statistics` | Roll statistics: attacks, damage, saves, damage taken, concentration and death saves | module/services/statistics/service.ts:40 |
 | `targetConfirmation` | Confirm or change a use's targets before it goes on | module/services/targetConfirmation/service.ts:33 |

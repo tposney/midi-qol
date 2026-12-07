@@ -4,7 +4,7 @@
 
 *No comment in the source.*
 
-Defined in `module/services/interactions/registry.ts:506`
+Defined in `module/services/interactions/registry.ts:513`
 
 ## Index
 

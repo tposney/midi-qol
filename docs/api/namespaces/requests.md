@@ -4,7 +4,7 @@
 
 Requests between clients: ask a user and hold the request (its deadline, first answer, clean-up); register handlers for a request type
 
-Defined in `module/lib/requests.ts:362`
+Defined in `module/lib/requests.ts:369`
 
 ## Index
 
@@ -80,7 +80,7 @@ What this client is being asked now, oldest first (the hub's inbox)
 
 **Returns** `IncomingRequest[]`
 
-Defined in `module/lib/requests.ts:313`
+Defined in `module/lib/requests.ts:320`
 
 ### pause
 
@@ -99,7 +99,7 @@ Pause or resume a request this client holds (the requester's own pause), telling
 
 **Returns** `boolean`
 
-Defined in `module/lib/requests.ts:339`
+Defined in `module/lib/requests.ts:346`
 
 ### registerHandler
 

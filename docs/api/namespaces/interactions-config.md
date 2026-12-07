@@ -4,7 +4,7 @@
 
 *No comment in the source.*
 
-Defined in `midi-qol.ts:560`
+Defined in `midi-qol.ts:563`
 
 ## Index
 
@@ -97,7 +97,7 @@ open(document: Parameters<typeof ObjectSettings.open>[0], part?: string): Object
 
 **Returns** `ObjectSettings`
 
-Defined in `midi-qol.ts:560`
+Defined in `midi-qol.ts:563`
 
 ### registerPart
 
