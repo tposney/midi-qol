@@ -1,5 +1,6 @@
 import { MODULE_ID } from "../../midi-qol.js";
-import { jsonSafe, type Workflow } from "../Workflow.js";
+import type { Workflow } from "../Workflow.js";
+import { jsonSafe } from "./cardStateStore.js";
 import { outcomes, type TargetOutcome } from "./outcomes.js";
 
 /*
