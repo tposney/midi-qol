@@ -59,15 +59,28 @@ function onEffectStarted(effect: ActiveEffect.Implementation) {
   void runEffectEvent("started", effect, bearer).catch(err => console.warn(`midi-qol | started entries of ${effect.name}`, err));
 }
 
+const createdAt = (effect: ActiveEffect.Implementation) => effect._stats?.createdTime ?? 0;
+/** dnd5e's own effect for a status (its fixed id): DAE adds one mirroring an effect that brings the status (dnd6) */
+const isStatusEffect = (effect: ActiveEffect.Implementation, status: string) =>
+  !!effect.id && (CONFIG.statusEffects as { id?: string, _id?: string }[]).some(s => s.id === status && s._id === effect.id);
+
+/**
+ * Whether the effect brings the status to its creature: none of its other effects had it before this one was made.
+ * DAE's status mirror comes in a later operation and brings nothing while another effect has the status; an effect
+ * made in the same operation as another with the status (no module does this today) isn't counted as having had it.
+ */
+function brings(effect: ActiveEffect.Implementation, status: string): boolean {
+  const others = (effect.parent as Actor.Implementation).effects.filter(o => o !== effect && !o.disabled && o.statuses.has(status));
+  if (isStatusEffect(effect, status)) return !others.length;
+  return !others.some(o => createdAt(o) < createdAt(effect));
+}
+
 function onCreateEffect(effect: ActiveEffect.Implementation) {
   if (!game.user?.isActiveGM || !(effect.parent instanceof Actor)) return;
   const actor = effect.parent;
-  if (effect.statuses.has("dead")) void raise("dies", actor, { effect });
+  if (effect.statuses.has("dead") && brings(effect, "dead")) void raise("dies", actor, { effect });
   // Each status it brings that no other effect of the creature gave it already
-  for (const status of effect.statuses) {
-    const before = actor.effects.some(other => other !== effect && !other.disabled && other.statuses.has(status));
-    if (!before) void raise("gainsCondition", actor, { effect, status });
-  }
+  for (const status of effect.statuses) if (brings(effect, status)) void raise("gainsCondition", actor, { effect, status });
 }
 
 const dealt = new WeakSet<Workflow>();
