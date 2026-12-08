@@ -477,8 +477,9 @@ format may change: read it through the workflow.
 | Damage | `damageRolls`, `otherDamageRolls`, `bonusDamageRolls` | the card's damage messages (`MidiQOL.cardDamageRolls`), ids in `system.midi.state.damageMessages` |
 
 `failedSaves` is stored only when the use has a save. Other modules' `workflowOptions` keys are stored
-too: a namespace registered with `MidiQOL.registerWorkflowOptionsSchema` as its schema's data, an
-unregistered key as it is, with a deprecation warning, until a later release stops storing unregistered
+too: a namespace registered with `MidiQOL.registerWorkflowOptionsSchema` as its schema's data (one registered
+`"json"`, an open store such as CAT's `workflowOptions.cat`, as its plain data: documents, other instances and
+functions stay with the use), an unregistered key as it is, with a deprecation warning, until a later release stops storing unregistered
 keys. Changes are queued and written at milestones
 (or after every step, by the *Chat card updates* setting); `workflow.chatCard` includes queued
 changes.

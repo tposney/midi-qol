@@ -12,6 +12,7 @@ import { checkMechanic, configSettings } from "../settings.js";
 import { saveUndoData } from "../undo.js";
 import { activityHasAreaTarget, activityTargetsSelf, callActivityHooks, canSee, canSense, checkActivityRange, checkTargetsSeen, checkTotalCover, checkIncapacitated, createConditionData, evalActivationCondition, evalCondition, getSpeaker, getToken, activityHasAutoPlaceTemplate, hasUsedBonusAction, hasUsedReaction, isInCombat, logIncapacitatedCheckResult, needsBonusActionCheck, needsReactionCheck, setBonusActionUsed, hasNoReactionsMarker, activityHasEmanationNoTemplate, needsAOOCheck, getConsumptionData } from "../utils.js";
 import { activityHasScaledTargetCount, shouldEnforceSingleTarget } from "./activityHelpers.js";
+import { isTeleportActivity } from "./teleport.js";
 
 /*
  * The checks a use makes before targeting, before its card and once its card exists: hooks and macros,
@@ -306,9 +307,13 @@ export async function postChatCardChecks(activity: MidiActivity, usage: Activity
       || (configSettings.requiresTargets === "tokens" && (canvas?.scene?.tokens.size ?? 0) > 0)
       || (configSettings.requiresTargets === "combat" && inCombat));
     let speaker = getSpeaker(activity.actor!);
+    // A teleport's targets only come along, unless it moves nothing but them
+    const teleportNeedsNoTargets = isTeleportActivity(activity)
+      && !["targets", "swap"].includes(activity.midiTeleport?.movers ?? "default");
 
     let shouldAllowRoll = !options.checkTargets || !requiresTargets
       || (workflow.targets.count > 0)
+      || teleportNeedsNoTargets
       || (activity.target?.affects.type ?? "") === ""
       || selfTarget
       || isAoETargeting // auto targeted
@@ -333,7 +338,7 @@ export async function postChatCardChecks(activity: MidiActivity, usage: Activity
     }
 
     const creatureTargetTypes = ["creature", "enemy", "ally", "willing"];
-    if (options.checkTargets && requiresTargets && !isEmanationTargeting && !isAoETargeting
+    if (options.checkTargets && requiresTargets && !isEmanationTargeting && !isAoETargeting && !teleportNeedsNoTargets
         && creatureTargetTypes.includes(activity.target?.affects?.type) && workflow.targets.count === 0) {
       ui.notifications?.warn(i18n("midi-qol.noTargets"));
       if (debugEnabled > 0) warn(`${game.user?.name} attempted to roll with no targets selected`);

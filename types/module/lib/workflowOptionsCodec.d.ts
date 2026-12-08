@@ -10,11 +10,15 @@
 type FieldMap = foundry.data.fields.DataSchema;
 type ModelClass = new (source: object) => foundry.abstract.DataModel.Any;
 /**
- * Declare the data a module keeps under `workflowOptions.<namespace>`: a DataModel class or a schema function.
+ * Declare the data a module keeps under `workflowOptions.<namespace>`: a DataModel class or a schema function, or
+ * "json" for an open store of any keys (CAT's `workflowOptions.cat`): its plain data is kept, while documents, other
+ * class instances and functions stay per-use.
  * @param namespace the key under `workflowOptions` the module's data is kept at
- * @param schema a DataModel class, or a function returning the fields of one
+ * @param schema a DataModel class, a function returning the fields of one, or "json"
  */
-export declare function registerWorkflowOptionsSchema(namespace: string, schema: ModelClass | (() => FieldMap)): void;
+export declare function registerWorkflowOptionsSchema(namespace: string, schema: ModelClass | (() => FieldMap) | "json"): void;
+/** A json namespace's value as JSON would carry it, less what is not plain data (documents, instances, functions) */
+export declare function jsonData(value: unknown, depth?: number): unknown;
 /**
  * For sending or persisting: registered namespaces become their JSON-safe model source.
  * @param options a use's workflowOptions; not changed, a copy is returned when a namespace is converted

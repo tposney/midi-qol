@@ -26,7 +26,7 @@ import { documentRulesInWords } from "./rulesSummary.js";
 import { registerTriggers, triggersFor } from "./triggerTypes.js";
 import { addEconomy, entryConditionExtras } from "./conditionData.js";
 import { hasRules, itemOfEffect, matchesRole, ruleFor } from "./rules.js";
-import { askEntryChoice, conditionChoices, type ChoiceDeclaration, type ChoiceSubjects, type ChoiceValue } from "../choices.js";
+import { askEntryChoice, conditionChoices, targetShare, type ChoiceDeclaration, type ChoiceSubjects, type ChoiceValue } from "../choices.js";
 import { askOfferChoices, costAllows, editToggles, listToggles, offerOption, payEntryConsumption, payEntryPools, refundEntryPools, setToggle, spendEntryCost, toggleOn, type PoolReceipt } from "./offers.js";
 import { belongsToItem } from "../useCause.js";
 import { takenSinceTurn } from "../takenSinceTurn.js";
@@ -1155,7 +1155,8 @@ export function conditionDataFor(f: FoundEntry, context: EventContext): Record<s
       // The use's targets (a condition about any of them: "a target is missing hit points")
       ...(context.workflow ? { targets: targetsData(context.workflow) } : {}),
       entry: { ...entry, id: f.entry.id, self: documentUuid(f.document), home: f.home, counts: effect ? entryState(effect, f.entry.id) : {} },
-      choices: (effect?.getFlag(MODULE_ID, "choices") as Record<string, unknown> | undefined) ?? context.workflow?.choices ?? context.workflow?.workflowOptions?.choices ?? {}
+      // At an event about one target, an allocation reads as that target's share (createConditionData does it for the use's)
+      choices: targetShare((effect?.getFlag(MODULE_ID, "choices") as Record<string, unknown> | undefined) ?? context.workflow?.choices ?? context.workflow?.workflowOptions?.choices ?? {}, context.target?.uuid)
     }
   });
   addEconomy(data, f.actor ?? context.actor);

@@ -1,3 +1,4 @@
+import { targetShare } from "../choices.js";
 import { bonusEffectOf } from "./actionFields.js";
 import { trace } from "../../api/trace.js";
 import { isCasting, quietProfile } from "../useCause.js";
@@ -457,12 +458,7 @@ async function damageChangeAction(run: ActionRun) {
 
 /** Condition data for one target: an allocation choice ({ uuid: count }) reads as that target's count */
 function targetRollData(conditionData: Record<string, unknown>, targetUuid: string): Record<string, unknown> {
-  const choices = (conditionData.choices ?? {}) as Record<string, unknown>;
-  const own: Record<string, unknown> = {};
-  for (const [id, value] of Object.entries(choices)) {
-    own[id] = value && typeof value === "object" && !Array.isArray(value) && targetUuid in value ? (value as Record<string, unknown>)[targetUuid] : value;
-  }
-  return { ...conditionData, choices: own };
+  return { ...conditionData, choices: targetShare((conditionData.choices ?? {}) as Record<string, unknown>, targetUuid) };
 }
 
 /**

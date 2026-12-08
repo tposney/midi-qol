@@ -15,13 +15,23 @@ type FieldMap = foundry.data.fields.DataSchema;
 type ModelClass = new (source: object) => foundry.abstract.DataModel.Any;
 
 const models = new Registry<ModelClass>();
+/** Namespaces declared "json": open stores, kept as their JSON-safe data */
+const jsonNamespaces = new Set<string>();
 
 /**
- * Declare the data a module keeps under `workflowOptions.<namespace>`: a DataModel class or a schema function.
+ * Declare the data a module keeps under `workflowOptions.<namespace>`: a DataModel class or a schema function, or
+ * "json" for an open store of any keys (CAT's `workflowOptions.cat`): its plain data is kept, while documents, other
+ * class instances and functions stay per-use.
  * @param namespace the key under `workflowOptions` the module's data is kept at
- * @param schema a DataModel class, or a function returning the fields of one
+ * @param schema a DataModel class, a function returning the fields of one, or "json"
  */
-export function registerWorkflowOptionsSchema(namespace: string, schema: ModelClass | (() => FieldMap)) {
+export function registerWorkflowOptionsSchema(namespace: string, schema: ModelClass | (() => FieldMap) | "json") {
+  if (schema === "json") {
+    models.delete(namespace);
+    jsonNamespaces.add(namespace);
+    return;
+  }
+  jsonNamespaces.delete(namespace);
   if (!(schema.prototype instanceof foundry.abstract.DataModel)) {
     const defineSchema = schema as () => FieldMap;
     schema = class extends foundry.abstract.DataModel<FieldMap, null> { static defineSchema(): FieldMap { return defineSchema(); } };
@@ -37,9 +47,34 @@ function initialised(model: foundry.abstract.DataModel.Any): Record<string, unkn
   return Object.fromEntries(Object.keys(fields).map(key => [key, (model as unknown as Record<string, unknown>)[key]]));
 }
 
+const isPlainData = (value: unknown): value is Record<string, unknown> => {
+  if (typeof value !== "object" || value === null) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+};
+
+/** A json namespace's value as JSON would carry it, less what is not plain data (documents, instances, functions) */
+export function jsonData(value: unknown, depth = 0): unknown {
+  if (depth > 32) return undefined;
+  if (value === null || typeof value === "string" || typeof value === "boolean") return value;
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  if (Array.isArray(value)) return value.map(v => jsonData(v, depth + 1) ?? null);
+  if (!isPlainData(value)) return undefined;
+  const out: Record<string, unknown> = {};
+  for (const [key, v] of Object.entries(value)) {
+    const data = jsonData(v, depth + 1);
+    if (data !== undefined) out[key] = data;
+  }
+  return out;
+}
+
 function convert<T>(options: T, toWire: boolean): T {
-  if (!models.size || !isPlainObject(options)) return options;
+  if ((!models.size && !jsonNamespaces.size) || !isPlainObject(options)) return options;
   let out: Record<string, unknown> | undefined;
+  for (const namespace of jsonNamespaces) {
+    const value = options[namespace];
+    if (isPlainData(value)) (out ??= { ...options })[namespace] = jsonData(value);
+  }
   for (const { id: namespace, value: Model } of models.list()) {
     const value = options[namespace];
     if (!isPlainObject(value)) continue;
@@ -106,7 +141,7 @@ export function cardWorkflowOptions<T>(options: T): T {
   if (!isPlainObject(encoded)) return encoded;
   let out: Record<string, unknown> | undefined;
   for (const key of Object.keys(encoded)) {
-    if (MIDI_OPTION_KEYS.has(key) || models.has(key) || encoded[key] === undefined) continue;
+    if (MIDI_OPTION_KEYS.has(key) || models.has(key) || jsonNamespaces.has(key) || encoded[key] === undefined) continue;
     if (!storeUnregistered) {
       delete (out ??= { ...encoded })[key];
       continue;

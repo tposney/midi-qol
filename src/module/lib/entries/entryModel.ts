@@ -49,6 +49,8 @@ export function entryFields(): Fields {
       min: new f.NumberField({ required: false, nullable: true, label: "midi-qol.EntryEditor.Choice.min" }),
       max: new FormulaField({ ...opt, label: "midi-qol.EntryEditor.Choice.max" }, { numeric: true }),
       total: new FormulaField({ ...opt, label: "midi-qol.Entries.Form.ChoiceTotal" }),
+      each: new FormulaField({ ...opt, label: "midi-qol.Entries.Form.ChoiceEach" }),
+      upTo: new f.BooleanField({ required: false, label: "midi-qol.Entries.Form.ChoiceUpTo" }),
       keep: group("midi-qol.EntryEditor.Choice.keep", { per: new SelectField({ ...opt, label: "midi-qol.Entries.Form.LimitPer" }, { choices: words("Limit", ["turn", "round"]) }) }),
       if: new ConditionField({ ...opt, label: F("if") })
     }),

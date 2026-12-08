@@ -30,6 +30,11 @@ export interface ChoiceDeclaration {
   from?: string[];
   /** allocate: a formula over the activity's roll data ("2 + @item.level") */
   total?: string;
+  /** allocate: each target's starting share, a formula with that target's roll data as @target (Mass Heal: its missing
+   * hit points), taken in target order up to the total; none: the whole total on the first target */
+  each?: string;
+  /** allocate: the shares may add up to less than the total (Mass Heal's "up to 700") */
+  upTo?: boolean;
   /** Kept per actor (declared, not read: every list-like choice can be remembered by the player) */
   remember?: "standing";
 }
@@ -93,6 +98,31 @@ export function choiceOptions(declaration: ChoiceDeclaration, workflow: Workflow
   }
 }
 
+/**
+ * The choices as one target reads them: an allocation ({ <target uuid>: share }) becomes that target's share (Magic
+ * Missile's darts, Mass Heal's hit points); other choices as they are
+ */
+export function targetShare(choices: Record<string, unknown>, targetUuid: string | null | undefined): Record<string, unknown> {
+  if (!targetUuid) return choices;
+  const own: Record<string, unknown> = {};
+  for (const [id, value] of Object.entries(choices))
+    own[id] = value && typeof value === "object" && !Array.isArray(value) && targetUuid in value ? (value as Record<string, unknown>)[targetUuid] : value;
+  return own;
+}
+
+/** An allocation's starting shares: `each` per target in order, none past the total; else the total on the first */
+function startingShares(declaration: ChoiceDeclaration, workflow: Workflow, targets: TokenDocument.Implementation[], total: number): number[] {
+  if (!declaration.each) return targets.map((_, t) => t === 0 ? total : 0);
+  const rollData = (workflow.activity?.getRollData() ?? {}) as Record<string, unknown>;
+  let left = total;
+  return targets.map(token => {
+    const wanted = Number(new Roll(declaration.each!, { ...rollData, target: token.actor?.getRollData() ?? {} }).evaluateSync({ strict: false }).total);
+    const share = Math.max(0, Math.min(left, Number.isFinite(wanted) ? Math.floor(wanted) : 0));
+    left -= share;
+    return share;
+  });
+}
+
 function evaluateNumber(formula: string | number | undefined, workflow: Workflow): number | undefined {
   if (typeof formula === "number") return formula;
   if (!formula) return undefined;
@@ -118,7 +148,8 @@ export function validChoice(declaration: ChoiceDeclaration, value: unknown, work
       const counts = Object.values(value);
       if (!counts.every(count => Number.isInteger(count) && count >= 0)) return false;
       const total = evaluateNumber(declaration.total, workflow);
-      return total === undefined || counts.reduce((a, b) => a + b, 0) === total;
+      const sum = counts.reduce((a, b) => a + b, 0);
+      return total === undefined || (declaration.upTo ? sum <= total : sum === total);
     }
     case "targets": {
       if (!Array.isArray(value) || !value.every(uuid => typeof uuid === "string")) return false;
@@ -147,9 +178,10 @@ function choicesForm(declarations: ChoiceDeclaration[], workflow: Workflow, subj
           ${declaration.min !== undefined ? `min="${declaration.min}"` : ""} ${typeof declaration.max === "number" ? `max="${declaration.max}"` : ""}></div>`;
       case "allocate": {
         const total = evaluateNumber(declaration.total, workflow) ?? 0;
+        const shares = startingShares(declaration, workflow, targets, total);
         const each = targets.map((token, t) => `<div class="form-group"><label>${escape(token.name ?? "")}</label>
-          <input type="number" name="${name}-${t}" min="0" step="1" value="${t === 0 ? total : 0}"></div>`).join("");
-        return `<fieldset><legend>${label} (${total})</legend>${each}</fieldset>`;
+          <input type="number" name="${name}-${t}" min="0" step="1" value="${shares[t]}"></div>`).join("");
+        return `<fieldset><legend>${label} (${declaration.upTo ? (game.i18n?.format("midi-qol.Choice.UpTo", { total: String(total) }) ?? total) : total})</legend>${each}</fieldset>`;
       }
       case "targets": {
         const each = targets.map((token, t) => `<label class="checkbox"><input type="checkbox" name="${name}-${t}"> ${escape(token.name ?? "")}</label>`).join("");
@@ -225,6 +257,9 @@ async function askChoices(declarations: ChoiceDeclaration[], workflow: Workflow,
  * dialog was closed. `choose.if` (an expression, checked by the caller) says when it is asked at all.
  */
 export async function askEntryChoice(declaration: ChoiceDeclaration, workflow: Workflow, subjects?: ChoiceSubjects, title?: string): Promise<ChoiceValue | undefined> {
+  // Supplied by the caller (workflowOptions.choices, by the rule's id), as an activity's choices are
+  const given = (workflow.workflowOptions?.choices as Record<string, unknown> | undefined)?.[declaration.id];
+  if (given !== undefined && validChoice(declaration, given, workflow, subjects)) return given;
   const remembered = REMEMBERABLE.includes(declaration.kind) ? rememberedChoice(workflow.actor, activityChoiceKey(workflow.activity, declaration.id)) : undefined;
   if (remembered && validChoice(declaration, remembered.value, workflow)) return remembered.value;
   const answers = await askChoices([declaration], workflow, subjects, title);

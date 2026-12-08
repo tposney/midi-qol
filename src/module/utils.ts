@@ -31,6 +31,7 @@ import { DialogCountdown } from "./lib/dialogCountdown.js";
 import { coverAnswer, coverBetween, coverFor, coverLevelFor } from "./services/cover/service.js";
 import type { EntryCover } from "./lib/entries/serviceEvents.js";
 import type { Entry, EntryAction } from "./lib/entries/types.js";
+import { targetShare } from "./lib/choices.js";
 import { sensesModes } from "./services/perception/service.js";
 import { applyDamageRules, collectDamageRules, copyDamageOptions } from "./lib/damageRules.js";
 import type { AttackModifier } from "./Workflow.js";
@@ -1224,6 +1225,8 @@ export function setupMidiFlagTypes() {
     midiFlagTypes[`flags.midi-qol.DR.${at}`] = "number"
   });
   midiFlagTypes["flags.midi-qol.onUseMacroName"] = "string";
+  // An activity's uuid (an ActivityOverTime effect): kept as written, never evaluated as a condition
+  midiFlagTypes["flags.midi-qol.ActivityOverTime"] = "string";
 
   if (game.system?.id === "dnd5e") {
     midiFlagTypes[`flags.midi-qol.DR.all`] = "string";
@@ -5778,7 +5781,8 @@ export function createConditionData(data: {
       // Tags, worked out when read: about the target when there is one
       const workflow = data.workflow;
       const tagTarget = data.target ? tokenFor(data.target) : undefined;
-      rollData.choices = workflow.choices;
+      // At a target, an allocation reads as that target's share (Mass Heal's hit points, Magic Missile's darts)
+      rollData.choices = targetShare(((data.extraData as { choices?: Record<string, unknown> } | undefined)?.choices ?? workflow.choices ?? {}) as Record<string, unknown>, tagTarget?.uuid);
       // The weapon mastery dnd5e chose for the attack: set only for a weapon its user has mastered
       rollData.mastery = (workflow.attackRoll?.options as { mastery?: string } | undefined)?.mastery;
       Object.defineProperty(rollData, "tags", { get: () => tagsView(workflow, tagTarget, rollData), enumerable: false, configurable: true });

@@ -536,7 +536,7 @@
 
 | Function | Parameters without @param | Defined in |
 |---|---|---|
-| `MidiQOL.damageTotals.amounts` | damageDetail | module/utils.ts:501 |
+| `MidiQOL.damageTotals.amounts` | damageDetail | module/utils.ts:502 |
 | `MidiQOL.entries.registerEditorSection` | section | module/lib/entries/editorSections.ts:56 |
 | `MidiQOL.entries.registerHome` | id, provider | module/lib/entries/homes.ts:69 |
 | `MidiQOL.hiding.lightLevelAt` | point | module/lib/hidingSpot.ts:19 |
@@ -551,13 +551,13 @@
 | `MidiQOL.TokenDocumentSet#add` | member | module/lib/tokenDocumentSet.ts:161 |
 | `MidiQOL.TokenDocumentSet#delete` | member | module/lib/tokenDocumentSet.ts:167 |
 | `MidiQOL.TokenDocumentSet#forEach` | callback, thisArg | module/lib/tokenDocumentSet.ts:197 |
-| `MidiQOL.Workflow#callDamageHooksAndMacros` | damages, token | module/Workflow.ts:6244 |
-| `MidiQOL.Workflow#criticalAgainst` | target | module/Workflow.ts:1423 |
-| `MidiQOL.Workflow#fumbleAgainst` | target | module/Workflow.ts:1429 |
-| `MidiQOL.Workflow#isDropped` | target | module/Workflow.ts:1017 |
-| `MidiQOL.Workflow#outcomeFor` | target | module/Workflow.ts:1435 |
-| `MidiQOL.Workflow#performThrottledUpdate` | chatCard, updates | module/Workflow.ts:718 |
-| `MidiQOL.Workflow#saveOutcomeFor` | target | module/Workflow.ts:1814 |
+| `MidiQOL.Workflow#callDamageHooksAndMacros` | damages, token | module/Workflow.ts:6251 |
+| `MidiQOL.Workflow#criticalAgainst` | target | module/Workflow.ts:1430 |
+| `MidiQOL.Workflow#fumbleAgainst` | target | module/Workflow.ts:1436 |
+| `MidiQOL.Workflow#isDropped` | target | module/Workflow.ts:1024 |
+| `MidiQOL.Workflow#outcomeFor` | target | module/Workflow.ts:1442 |
+| `MidiQOL.Workflow#performThrottledUpdate` | chatCard, updates | module/Workflow.ts:725 |
+| `MidiQOL.Workflow#saveOutcomeFor` | target | module/Workflow.ts:1821 |
 
 ### Functions with no description
 
@@ -735,49 +735,49 @@
 | `MidiQOL.TroubleShooter.getDetailedSettings` | moduleId | module/apps/TroubleShooter.ts:149 |
 | `MidiQOL.TroubleShooter.recordError` | err, message | module/apps/TroubleShooter.ts:98 |
 | `MidiQOL.TroubleShooter.troubleShooter` | app | module/apps/TroubleShooter.ts:161 |
-| `MidiQOL.Workflow.addWorkflow` | workflow | module/Workflow.ts:421 |
-| `MidiQOL.Workflow.deleteWorkflow` | id | module/Workflow.ts:670 |
-| `MidiQOL.Workflow.dropReadOnlyCopy` | id | module/Workflow.ts:537 |
-| `MidiQOL.Workflow.nameForState` | state | module/Workflow.ts:2400 |
-| `MidiQOL.Workflow.removeItemCardButtons` | itemCardUuid, options | module/Workflow.ts:2279 |
-| `MidiQOL.Workflow.removeWorkflow` | id | module/Workflow.ts:2303 |
-| `MidiQOL.Workflow.setUse` | activity, workflow | module/Workflow.ts:439 |
-| `MidiQOL.Workflow#addRollMessageFlags` | message | module/Workflow.ts:7236 |
-| `MidiQOL.Workflow#addTargetedDamageBonus` | bonus | module/Workflow.ts:6604 |
-| `MidiQOL.Workflow#callCancellableHooks` | hookName | module/Workflow.ts:4193 |
-| `MidiQOL.Workflow#callHooksForAction` | prePost, action | module/Workflow.ts:2372 |
-| `MidiQOL.Workflow#callMacros` | item, macros, tag, macroPass, options | module/Workflow.ts:4436 |
-| `MidiQOL.Workflow#callMidiHooks` | hookNames | module/Workflow.ts:4185 |
-| `MidiQOL.Workflow#callOnUseMacrosForAction` | prePost, action | module/Workflow.ts:2382 |
-| `MidiQOL.Workflow#checkSemiSuperSaver` | token, abilities | module/Workflow.ts:6298 |
-| `MidiQOL.Workflow#checkSuperSaver` | token, abilities | module/Workflow.ts:6290 |
-| `MidiQOL.Workflow#chooseEffects` | effects, options | module/Workflow.ts:7384 |
-| `MidiQOL.Workflow#computeSaveDisplayFlavor` | rollDC, rollType, options | module/Workflow.ts:6214 |
-| `MidiQOL.Workflow#convertRollToDamageRoll` | roll | module/Workflow.ts:7274 |
-| `MidiQOL.Workflow#dialogOffers` | kind | module/Workflow.ts:6700 |
-| `MidiQOL.Workflow#displayAttackRoll` | _displayOptions | module/Workflow.ts:4758 |
-| `MidiQOL.Workflow#displayHits` | whisper, showHits | module/Workflow.ts:4908 |
-| `MidiQOL.Workflow#displayHitTargets` | whisper | module/Workflow.ts:4880 |
-| `MidiQOL.Workflow#displaySaves` | _whisper | module/Workflow.ts:4988 |
-| `MidiQOL.Workflow#displaySaveTargets` | _whisper | module/Workflow.ts:4948 |
-| `MidiQOL.Workflow#expireTargetEffects` | expireList | module/Workflow.ts:4206 |
-| `MidiQOL.Workflow#getMacroData` | item, options | module/Workflow.ts:4336 |
-| `MidiQOL.Workflow#getSafeMacroData` | item, options | module/Workflow.ts:4329 |
-| `MidiQOL.Workflow#nameForState` | state | module/Workflow.ts:2406 |
-| `MidiQOL.Workflow#processPlacedTemplates` | templates, activity | module/Workflow.ts:2505 |
-| `MidiQOL.Workflow#recordTagSnapshot` | snapshot | module/Workflow.ts:1035 |
-| `MidiQOL.Workflow#releaseHoldPoint` | point | module/Workflow.ts:974 |
-| `MidiQOL.Workflow#rollBonusDamage` | damageBonusMacro, item | module/Workflow.ts:4275 |
-| `MidiQOL.Workflow#setAttackRoll` | roll | module/Workflow.ts:7254 |
-| `MidiQOL.Workflow#setBonusDamageRoll` | roll | module/Workflow.ts:7372 |
-| `MidiQOL.Workflow#setBonusDamageRolls` | rolls | module/Workflow.ts:7368 |
-| `MidiQOL.Workflow#setChoice` | id, value | module/Workflow.ts:964 |
-| `MidiQOL.Workflow#setDamageRoll` | roll | module/Workflow.ts:7295 |
-| `MidiQOL.Workflow#setDamageRolls` | rolls | module/Workflow.ts:7364 |
-| `MidiQOL.Workflow#setDialogTicked` | kind, ids | module/Workflow.ts:6701 |
-| `MidiQOL.Workflow#setOtherDamageRoll` | roll | module/Workflow.ts:7380 |
-| `MidiQOL.Workflow#setOtherDamageRolls` | rolls | module/Workflow.ts:7376 |
-| `MidiQOL.Workflow#setTargets` | targets | module/Workflow.ts:1923 |
-| `MidiQOL.Workflow#setupTemplateCleanup` | templateDocument | module/Workflow.ts:2568 |
-| `MidiQOL.Workflow#setUtilityRoll` | roll | module/Workflow.ts:7270 |
-| `MidiQOL.Workflow#setUtilityRolls` | rolls | module/Workflow.ts:7260 |
+| `MidiQOL.Workflow.addWorkflow` | workflow | module/Workflow.ts:423 |
+| `MidiQOL.Workflow.deleteWorkflow` | id | module/Workflow.ts:677 |
+| `MidiQOL.Workflow.dropReadOnlyCopy` | id | module/Workflow.ts:544 |
+| `MidiQOL.Workflow.nameForState` | state | module/Workflow.ts:2407 |
+| `MidiQOL.Workflow.removeItemCardButtons` | itemCardUuid, options | module/Workflow.ts:2286 |
+| `MidiQOL.Workflow.removeWorkflow` | id | module/Workflow.ts:2310 |
+| `MidiQOL.Workflow.setUse` | activity, workflow | module/Workflow.ts:441 |
+| `MidiQOL.Workflow#addRollMessageFlags` | message | module/Workflow.ts:7243 |
+| `MidiQOL.Workflow#addTargetedDamageBonus` | bonus | module/Workflow.ts:6611 |
+| `MidiQOL.Workflow#callCancellableHooks` | hookName | module/Workflow.ts:4200 |
+| `MidiQOL.Workflow#callHooksForAction` | prePost, action | module/Workflow.ts:2379 |
+| `MidiQOL.Workflow#callMacros` | item, macros, tag, macroPass, options | module/Workflow.ts:4443 |
+| `MidiQOL.Workflow#callMidiHooks` | hookNames | module/Workflow.ts:4192 |
+| `MidiQOL.Workflow#callOnUseMacrosForAction` | prePost, action | module/Workflow.ts:2389 |
+| `MidiQOL.Workflow#checkSemiSuperSaver` | token, abilities | module/Workflow.ts:6305 |
+| `MidiQOL.Workflow#checkSuperSaver` | token, abilities | module/Workflow.ts:6297 |
+| `MidiQOL.Workflow#chooseEffects` | effects, options | module/Workflow.ts:7391 |
+| `MidiQOL.Workflow#computeSaveDisplayFlavor` | rollDC, rollType, options | module/Workflow.ts:6221 |
+| `MidiQOL.Workflow#convertRollToDamageRoll` | roll | module/Workflow.ts:7281 |
+| `MidiQOL.Workflow#dialogOffers` | kind | module/Workflow.ts:6707 |
+| `MidiQOL.Workflow#displayAttackRoll` | _displayOptions | module/Workflow.ts:4765 |
+| `MidiQOL.Workflow#displayHits` | whisper, showHits | module/Workflow.ts:4915 |
+| `MidiQOL.Workflow#displayHitTargets` | whisper | module/Workflow.ts:4887 |
+| `MidiQOL.Workflow#displaySaves` | _whisper | module/Workflow.ts:4995 |
+| `MidiQOL.Workflow#displaySaveTargets` | _whisper | module/Workflow.ts:4955 |
+| `MidiQOL.Workflow#expireTargetEffects` | expireList | module/Workflow.ts:4213 |
+| `MidiQOL.Workflow#getMacroData` | item, options | module/Workflow.ts:4343 |
+| `MidiQOL.Workflow#getSafeMacroData` | item, options | module/Workflow.ts:4336 |
+| `MidiQOL.Workflow#nameForState` | state | module/Workflow.ts:2413 |
+| `MidiQOL.Workflow#processPlacedTemplates` | templates, activity | module/Workflow.ts:2512 |
+| `MidiQOL.Workflow#recordTagSnapshot` | snapshot | module/Workflow.ts:1042 |
+| `MidiQOL.Workflow#releaseHoldPoint` | point | module/Workflow.ts:981 |
+| `MidiQOL.Workflow#rollBonusDamage` | damageBonusMacro, item | module/Workflow.ts:4282 |
+| `MidiQOL.Workflow#setAttackRoll` | roll | module/Workflow.ts:7261 |
+| `MidiQOL.Workflow#setBonusDamageRoll` | roll | module/Workflow.ts:7379 |
+| `MidiQOL.Workflow#setBonusDamageRolls` | rolls | module/Workflow.ts:7375 |
+| `MidiQOL.Workflow#setChoice` | id, value | module/Workflow.ts:971 |
+| `MidiQOL.Workflow#setDamageRoll` | roll | module/Workflow.ts:7302 |
+| `MidiQOL.Workflow#setDamageRolls` | rolls | module/Workflow.ts:7371 |
+| `MidiQOL.Workflow#setDialogTicked` | kind, ids | module/Workflow.ts:6708 |
+| `MidiQOL.Workflow#setOtherDamageRoll` | roll | module/Workflow.ts:7387 |
+| `MidiQOL.Workflow#setOtherDamageRolls` | rolls | module/Workflow.ts:7383 |
+| `MidiQOL.Workflow#setTargets` | targets | module/Workflow.ts:1930 |
+| `MidiQOL.Workflow#setupTemplateCleanup` | templateDocument | module/Workflow.ts:2575 |
+| `MidiQOL.Workflow#setUtilityRoll` | roll | module/Workflow.ts:7277 |
+| `MidiQOL.Workflow#setUtilityRolls` | rolls | module/Workflow.ts:7267 |

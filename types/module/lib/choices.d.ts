@@ -20,6 +20,11 @@ export interface ChoiceDeclaration {
     from?: string[];
     /** allocate: a formula over the activity's roll data ("2 + @item.level") */
     total?: string;
+    /** allocate: each target's starting share, a formula with that target's roll data as @target (Mass Heal: its missing
+     * hit points), taken in target order up to the total; none: the whole total on the first target */
+    each?: string;
+    /** allocate: the shares may add up to less than the total (Mass Heal's "up to 700") */
+    upTo?: boolean;
     /** Kept per actor (declared, not read: every list-like choice can be remembered by the player) */
     remember?: "standing";
 }
@@ -46,6 +51,11 @@ interface Option {
 }
 /** The options of a list-like choice */
 export declare function choiceOptions(declaration: ChoiceDeclaration, workflow: Workflow, subjects?: ChoiceSubjects): Option[];
+/**
+ * The choices as one target reads them: an allocation ({ <target uuid>: share }) becomes that target's share (Magic
+ * Missile's darts, Mass Heal's hit points); other choices as they are
+ */
+export declare function targetShare(choices: Record<string, unknown>, targetUuid: string | null | undefined): Record<string, unknown>;
 /** A value is one this declaration can take (supplied values are checked, not trusted) */
 export declare function validChoice(declaration: ChoiceDeclaration, value: unknown, workflow: Workflow, subjects?: ChoiceSubjects): value is ChoiceValue;
 /**

@@ -248,6 +248,8 @@ export interface WorkflowStepHost {
 let stepHostOf: (workflow: Workflow) => WorkflowStepHost;
 /** The generated WorkflowState_<name> forwarders: never a step's own implementation */
 const stepForwarders = new WeakSet<Function>();
+/** A new card's chat notification: core renders it, animates for 100 ms, then looks the card up again */
+const NOTIFIED_CARD_MIN_AGE = 250;
 export function workflowStepHost(workflow: Workflow): WorkflowStepHost { return stepHostOf(workflow); }
 
 /** A use held for the GM at a hold point (lib/holds.ts) */
@@ -514,6 +516,11 @@ export class Workflow {
     const nested = messagesFrom(card.id!, USAGE_MESSAGE_TYPE).filter(m => m.id !== card.id && m.canUserModify(game.user!, "update"));
     const path: string = "system.origin";
     if (nested.length) await ChatMessage.updateDocuments(nested.map(m => ({ _id: m.id, [path]: origin })));
+    // Core posts a new card as a chat notification and looks it up again after its animation: deleted meanwhile, core throws
+    const age = Date.now() - (card.timestamp ?? 0);
+    const chatLog = ui.chat as unknown as { _shouldShowNotifications?(): boolean } | undefined;
+    if (age < NOTIFIED_CARD_MIN_AGE && chatLog?._shouldShowNotifications?.())
+      await new Promise(resolve => setTimeout(resolve, NOTIFIED_CARD_MIN_AGE - age));
     // The delete waits for the card's write in flight (ChatMessageMidi._preDeleteOperation)
     await card.delete();
   }

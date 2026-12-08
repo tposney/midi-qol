@@ -55,7 +55,7 @@ actions(): string[]
 
 **Returns** `string[]`
 
-Defined in `module/lib/entries/engine.ts:1603`
+Defined in `module/lib/entries/engine.ts:1604`
 
 ### audit
 
@@ -134,7 +134,7 @@ events(): string[]
 
 **Returns** `string[]`
 
-Defined in `module/lib/entries/engine.ts:1592`
+Defined in `module/lib/entries/engine.ts:1593`
 
 ### eventsOf
 
@@ -152,7 +152,7 @@ The events an item's entries are on
 
 **Returns** `string[]`
 
-Defined in `module/lib/entries/engine.ts:1602`
+Defined in `module/lib/entries/engine.ts:1603`
 
 ### extendAction
 
@@ -183,7 +183,7 @@ midi's field classes for an action's model (registerAction's `model`): formulas,
 
 **Returns** `ModelFieldClasses`
 
-Defined in `module/lib/entries/engine.ts:1605`
+Defined in `module/lib/entries/engine.ts:1606`
 
 ### fromOnUse
 
@@ -220,7 +220,7 @@ A registered home's document's rules in words, one line each (an object's config
 
 **Returns** `string[]`
 
-Defined in `module/lib/entries/engine.ts:1578`
+Defined in `module/lib/entries/engine.ts:1579`
 
 ### listening
 
@@ -295,7 +295,7 @@ Every entry an item has, an overlay's included (`source`)
 
 **Returns** `ItemEntryView[]`
 
-Defined in `module/lib/entries/engine.ts:1597`
+Defined in `module/lib/entries/engine.ts:1598`
 
 ### problems
 
@@ -313,7 +313,7 @@ What in a document's rules its schema can't hold: a rule that is not one, an act
 
 **Returns** `string[]`
 
-Defined in `module/lib/entries/entryModel.ts:117`
+Defined in `module/lib/entries/entryModel.ts:119`
 
 ### registerAction
 
@@ -484,7 +484,7 @@ Run a event's entries for this context (MidiQOL.entries.run): what ran, in order
 
 **Returns** `Promise<EntryRunResult[]>`
 
-Defined in `module/lib/entries/engine.ts:1298`
+Defined in `module/lib/entries/engine.ts:1299`
 
 ### setToggle
 
