@@ -201,6 +201,42 @@ function missingParts(overlay: Item.Implementation, item: Item.Implementation) {
 }
 
 /** Whether the item is still on its actor (a check queued behind another for an item deleted meanwhile has nothing to do) */
+/*
+ * CAT's Mass Apply: an item an overlay automates is CAT's "Ignore item" (flags.cat.ignoreItem), so Mass Apply leaves
+ * it alone, while applying an automation to that item from CAT's medkit still works (the overlay then stands down).
+ * overlayGuard is midi's part: "set" (midi ticked it, and unticks it when the overlay no longer stands or the world
+ * setting is off) or "declined" (the user unticked it: midi doesn't tick it again). A tick of the user's own is theirs.
+ */
+type CatGuard = "set" | "declined";
+const catGuardOn = () => {
+  try { return !!game.modules?.get("cat")?.active && game.settings?.get(MODULE_ID, "OverlayCatGuard") !== false; }
+  catch { return false; }
+};
+
+/** Items this client is deleting (a request in flight): the guard leaves them alone */
+const deleting = new Set<string>();
+
+async function syncCatGuard(item: Item.Implementation): Promise<void> {
+  const guard: CatGuard | undefined = item.getFlag(MODULE_ID, "overlayGuard");
+  const ignored = !!item.getFlag("cat", "ignoreItem");
+  const stands = overlayStands(item) && !!overlayFor(item);
+  const gone = () => new foundry.data.operators.ForcedDeletion();
+  // An item deleted meanwhile (a cleanup, a replaced item) is left alone; any other failure is reported
+  const write = async (flags: NonNullable<Item.UpdateData["flags"]>) => {
+    if (!stillHeld(item) || deleting.has(item.uuid ?? "")) return;
+    try { await item.update({ flags }); }
+    catch (err) { if (stillHeld(item) && !deleting.has(item.uuid ?? "")) throw err; }
+  };
+  if (stands && catGuardOn()) {
+    if (!guard && !ignored) await write({ cat: { ignoreItem: true }, [MODULE_ID]: { overlayGuard: "set" } });
+    return;
+  }
+  // The world setting off: midi's tick goes, the user's own choices stay; no overlay: nothing of midi's stays.
+  // Recorded and unticked in one update, so the untick check (updateItem) never reads it as the user's.
+  if (guard === "set") await write({ ...(ignored ? { cat: { ignoreItem: gone() } } : {}), [MODULE_ID]: { overlayGuard: gone() } });
+  else if (guard === "declined" && !stands) await write({ [MODULE_ID]: { overlayGuard: gone() } });
+}
+
 const stillHeld = (item: Item.Implementation) => item.parent instanceof Actor && item.parent.items.get(item.id!) === item;
 
 const overlayChecks = new Map<string, Promise<boolean>>();
@@ -212,7 +248,12 @@ const overlayChecks = new Map<string, Promise<boolean>>();
 export function applyOverlayData(item: Item.Implementation): Promise<boolean> {
   const key = item.uuid ?? "";
   const check = (overlayChecks.get(key) ?? Promise.resolve(false)).catch(() => false)
-    .then(() => stillHeld(item) ? applyOverlayDataNow(item) : false);
+    .then(async () => {
+      if (!stillHeld(item)) return false;
+      const changed = await applyOverlayDataNow(item);
+      if (stillHeld(item)) await syncCatGuard(item);
+      return changed;
+    });
   overlayChecks.set(key, check);
   void check.finally(() => { if (overlayChecks.get(key) === check) overlayChecks.delete(key); }).catch(() => undefined);
   return check;
@@ -362,8 +403,16 @@ export function watchOverlayData(): void {
     if (!game.user?.isActiveGM || !overlaysByIdentifier.size || actor.pack) return;
     void (async () => { for (const item of actor.items) await applyOverlayData(item); })().catch(err => console.warn("midi-qol | overlay data", err));
   });
+  Hooks.on("preDeleteItem", item => { deleting.add(item.uuid ?? ""); });
+  Hooks.on("deleteItem", item => { deleting.delete(item.uuid ?? ""); });
   Hooks.on("updateItem", (item, change) => {
     if (worldOverlayChanged(item as Item.Implementation)) return;
+    // The user unticked CAT's Ignore item that midi ticked: their choice, kept
+    const unticked = (foundry.utils.hasProperty(change, "flags.cat.ignoreItem") || foundry.utils.hasProperty(change, "flags.cat.-=ignoreItem")) && !item.getFlag("cat", "ignoreItem");
+    if (unticked && game.user?.isActiveGM && item.getFlag(MODULE_ID, "overlayGuard") === "set") {
+      void item.setFlag(MODULE_ID, "overlayGuard", "declined");
+      return;
+    }
     // The item's overlay mode changed: its rule comes or goes, its marker is enabled or disabled
     if (foundry.utils.hasProperty(change, `flags.${MODULE_ID}.overlayMode`) || foundry.utils.hasProperty(change, `flags.${MODULE_ID}.-=overlayMode`)) {
       invalidateEntryHomes();

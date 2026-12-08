@@ -3407,6 +3407,8 @@
   "midi-qol.OverlayItems.Off": "off",
   "midi-qol.OverlayItems.Enable": "Enable",
   "midi-qol.OverlayItems.Disable": "Disable",
+  "midi-qol.OverlayCatGuard.Name": "Protect overlaid items from CAT's Mass Apply",
+  "midi-qol.OverlayCatGuard.Hint": "An item an overlay automates is marked Ignore item in CAT, so CAT's Mass Apply leaves it alone. Applying an automation to the item from CAT's medkit still works, and the overlay then stands down. Untick Ignore item on an item to let Mass Apply replace it (midi won't tick it again). Off: midi unticks the items it ticked.",
   "midi-qol.OverlaySources.Hint": "Where overlays and rules come from. When several match an item the source with the highest priority is used. A source turned off does nothing, except for an item set to Enable.",
   "midi-qol.OverlaySources.Source": "Source",
   "midi-qol.OverlaySources.Priority": "Priority",

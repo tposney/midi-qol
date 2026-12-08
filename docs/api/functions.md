@@ -2783,7 +2783,7 @@ A setting's value, or undefined when it isn't registered (a module that isn't ac
 
 **Returns** `any | undefined`
 
-Defined in `module/settings.ts:1934`
+Defined in `module/settings.ts:1944`
 
 ### saveUseTrace
 
@@ -2898,7 +2898,7 @@ Turn workflow token sets' document mode on or off (a world setting: every client
 
 **Returns** `Promise<void>`
 
-Defined in `module/settings.ts:1967`
+Defined in `module/settings.ts:1977`
 
 ### setupTargets
 
@@ -2937,7 +2937,7 @@ Whether save DCs are shown, by dnd5e's challengeVisibility ("player": only for a
 
 **Returns** `boolean`
 
-Defined in `module/settings.ts:1955`
+Defined in `module/settings.ts:1965`
 
 ### showItemInfo
 

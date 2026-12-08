@@ -43,7 +43,7 @@ Add (or replace, for a new version) the data part of the overlay matching the it
 
 **Returns** `Promise<boolean>`
 
-Defined in `module/lib/entries/overlays.ts:212`
+Defined in `module/lib/entries/overlays.ts:248`
 
 ### automation
 
@@ -55,7 +55,7 @@ For the TroubleShooter: the world's actors and the viewed scene's unlinked token
 
 **Returns** `Promise<{ actors: { name: string, rows: AutomationRow[] }[], overlays: OverlayRow[] }>`
 
-Defined in `module/lib/entries/overlays.ts:958`
+Defined in `module/lib/entries/overlays.ts:1007`
 
 ### for
 
@@ -92,7 +92,7 @@ What an overlay of the item against its base carries; nothing is written. A part
 
 **Returns** `OverlayDiff`
 
-Defined in `module/lib/entries/overlays.ts:645`
+Defined in `module/lib/entries/overlays.ts:694`
 
 ### overlaySources
 
@@ -104,7 +104,7 @@ Every source with an overlay or a rule, highest priority first, for the settings
 
 **Returns** `OverlaySourceRow[]`
 
-Defined in `module/lib/entries/overlays.ts:503`
+Defined in `module/lib/entries/overlays.ts:552`
 
 ### overlayToEdit
 
@@ -122,7 +122,7 @@ Edit an item as an overlay: the world's overlay for its identifier (made empty w
 
 **Returns** `Promise<Item.Implementation | undefined>`
 
-Defined in `module/lib/entries/overlays.ts:822`
+Defined in `module/lib/entries/overlays.ts:871`
 
 ### register
 
@@ -199,7 +199,7 @@ The overlays in a compendium, registered as rules of `source` (a module's id; mi
 
 **Returns** `Promise<number>`
 
-Defined in `module/lib/entries/overlays.ts:424`
+Defined in `module/lib/entries/overlays.ts:473`
 
 ### report
 
@@ -235,7 +235,7 @@ The difference between an item and its base (its compendium source) as a world o
 
 **Returns** `Promise<Item.Implementation | undefined>`
 
-Defined in `module/lib/entries/overlays.ts:849`
+Defined in `module/lib/entries/overlays.ts:898`
 
 ### sources
 
@@ -265,4 +265,4 @@ A compendium's overlays no longer registered (the GM unmarked it)
 
 **Returns** `number`
 
-Defined in `module/lib/entries/overlays.ts:451`
+Defined in `module/lib/entries/overlays.ts:500`

@@ -11,7 +11,7 @@ import { setStandingChoice, STANDING_CHOICES, storedStandings, type StandingChoi
 import { forgetChoice, rememberedChoices } from "../../lib/rememberedChoices.js";
 import { heldRequests, incomingRequests, type IncomingRequest, type InlineChoice } from "../../lib/requests.js";
 import { bonusActionHint, isCastingOption } from "../../lib/entries/castingOffers.js";
-import { i18n } from "../../../midi-qol.js";
+import { i18n, MODULE_ID } from "../../../midi-qol.js";
 import type { ActivityCell, TurnModel } from "../../services/turnModel/model.js";
 import { escape, registerHubSection, type HubContext } from "./sections.js";
 import { takeDash, takeDisengage } from "../../services/economy/movement.js";
@@ -51,7 +51,12 @@ const mark = (kind: Kind | "movement", spent = false) => `<span class="midi-hub-
 const iconMark = (kind: Kind) => kind === "action" ? "" : mark(kind);
 
 /** A button that uses the activity (greyed with its reason when it can't) */
-function useButton(cell: ActivityCell, options: { barIndex?: number, removable?: boolean, uuid?: string } = {}): string {
+/** A bar button's right-click: its entry removed from the bar, or (`hide`) an active button hidden */
+type BarOptions = { barIndex?: number, removable?: boolean, hide?: string };
+const contextAttrs = (options: BarOptions) => options.barIndex !== undefined ? ` data-bar-index="${options.barIndex}" data-hub-context="remove"`
+  : options.hide ? ` data-hide="${escape(options.hide)}" data-hub-context="hide"` : "";
+
+function useButton(cell: ActivityCell, options: BarOptions & { uuid?: string } = {}): string {
   const kind = costKind(cell);
   const several = cell.name && cell.name !== cell.itemName;
   const title = several ? `${cell.itemName}: ${cell.name}` : cell.itemName;
@@ -62,7 +67,7 @@ function useButton(cell: ActivityCell, options: { barIndex?: number, removable?:
   // Blocked: greyed; an issue the policy only shows (action used, with enforcement off): marked, still usable
   const state = !cell.usable ? " midi-hub-unusable" : cell.issues.length ? " midi-hub-marked" : "";
   return `<button type="button" class="midi-hub-use${state}${cell.multiattack ? " midi-hub-allowed" : ""}" draggable="true"
-    data-hub-action="use" data-cost="${kind}" data-uuid="${escape(cell.uuid)}" data-entry="${escape(options.uuid ?? cell.uuid)}" data-preview="${escape(cell.uuid)}"${options.barIndex !== undefined ? ` data-bar-index="${options.barIndex}" data-hub-context="remove"` : ""}
+    data-hub-action="use" data-cost="${kind}" data-uuid="${escape(cell.uuid)}" data-entry="${escape(options.uuid ?? cell.uuid)}" data-preview="${escape(cell.uuid)}"${contextAttrs(options)}
     data-tooltip-html="${escape(tip)}" data-tooltip-direction="UP">
     <img src="${escape(cell.img)}" alt="">${iconMark(kind)}${cell.uses ? `<span class="midi-hub-count">${cell.uses.value}</span>` : ""}</button>`;
 }
@@ -84,13 +89,18 @@ const offered = (model: TurnModel) => model.activities.filter(c => !c.hidden && 
 /** A running spell's after-cast activity (Spiritual Weapon's attack, Flaming Sphere's Ram) */
 const runningAfterCast = (c: ActivityCell) => c.afterCast && c.running && !c.unprepared && !c.hidden;
 
-/** An item something in effect gave the creature: created by an effect (DAE), dependent on another document (dnd5e
- * riders, summons' items), or carrying an applied enchantment (Shillelagh's club, Magic Weapon) */
+/** An item something in effect gave the creature: created by an effect (DAE), dependent on another document that
+ * still exists (dnd5e riders, summons' items), or carrying an applied enchantment (Shillelagh's club, Magic Weapon).
+ * Not dnd5e's copy of a Cast activity's spell (used through its item: its "Spell Changes" enchantment) nor an item
+ * with midi's overlay marker. */
 function isGranted(item: Item.Implementation | null): boolean {
   if (!item) return false;
-  const flags = item.flags as { dae?: { DAECreated?: boolean }, dnd5e?: { dependentOn?: string } };
-  if (flags.dae?.DAECreated || flags.dnd5e?.dependentOn) return true;
-  return item.effects.some(e => (e as { isAppliedEnchantment?: boolean }).isAppliedEnchantment === true);
+  const flags = item.flags as { dae?: { DAECreated?: boolean }, dnd5e?: { dependentOn?: string, cachedFor?: string } };
+  if (flags.dnd5e?.cachedFor) return false;
+  if (flags.dae?.DAECreated) return true;
+  const on = flags.dnd5e?.dependentOn;
+  if (on && fromUuidSync(on, { relative: item.parent as never, strict: false })) return true;
+  return item.effects.some(e => (e as { isAppliedEnchantment?: boolean }).isAppliedEnchantment === true && e.getFlag(MODULE_ID, "overlayPart") === undefined);
 }
 
 /** Uses that something in use gives: running spells' after-cast activities and granted items' activities */
@@ -123,15 +133,28 @@ function entryFor(model: TurnModel, uuid: string): Entry | undefined {
 }
 
 /** The user's own bar for this creature (item or activity uuids), else the sheet's favourites then its attack items */
-function barEntries(ctx: HubContext): { entries: Entry[], own: boolean } {
-  const own = game.user?.flags?.["midi-qol"]?.hubBars?.find(b => b.actor === ctx.actor.uuid);
-  if (own) return { entries: own.entries.map(uuid => entryFor(ctx.model, uuid)).filter((e): e is Entry => !!e), own: true };
-  const favourites = ((ctx.actor.system as { favorites?: { type?: string, id?: string }[] }).favorites ?? []).flatMap(f => {
+const storedBar = (ctx: HubContext) => game.user?.flags?.["midi-qol"]?.hubBars?.find(b => b.actor === ctx.actor.uuid);
+
+/** The sheet's favourite items and activities the hub offers, as entries */
+function favouriteEntries(ctx: HubContext): Entry[] {
+  return ((ctx.actor.system as { favorites?: { type?: string, id?: string }[] }).favorites ?? []).flatMap(f => {
     if (!f.id || (f.type !== "item" && f.type !== "activity")) return [];
     const uuid = (fromUuidSync(f.id, { relative: ctx.actor as never }) as { uuid?: string } | null)?.uuid;
     const entry = uuid ? entryFor(ctx.model, uuid) : undefined;
     return entry ? [entry] : [];
   });
+}
+
+/** The user's own bar, with any sheet favourite it lacks at the end (a favourite is on the bar until removed from
+ * both); else the sheet's favourites then its attack items */
+function barEntries(ctx: HubContext): { entries: Entry[], own: boolean } {
+  const own = storedBar(ctx);
+  const favourites = favouriteEntries(ctx);
+  if (own?.entries) {
+    const entries = own.entries.map(uuid => entryFor(ctx.model, uuid)).filter((e): e is Entry => !!e);
+    const listed = new Set(entries.map(e => e.uuid));
+    return { entries: [...entries, ...favourites.filter(f => !listed.has(f.uuid))], own: true };
+  }
   // What the hands hold is on the bar already (the hands come first)
   const { main, off } = heldIn(ctx.actor);
   const listed = new Set([...favourites.flatMap(e => e.cells.map(c => c.itemUuid)), ...[main, off].flatMap(i => i?.uuid ? [i.uuid] : [])]);
@@ -140,9 +163,34 @@ function barEntries(ctx: HubContext): { entries: Entry[], own: boolean } {
   return { entries: [...favourites, ...attacks], own: false };
 }
 
-async function saveBar(ctx: HubContext, entries: string[] | undefined) {
+/** An item or activity put on the bar is one of the character's sheet favourites too (dnd5e's addFavorite: characters only) */
+async function addFavourite(actor: Actor.Implementation, uuid: string) {
+  const system = actor.system as { addFavorite?: (favourite: { type: string, id: string }) => Promise<unknown> };
+  if (typeof system.addFavorite !== "function" || !actor.isOwner) return;
+  const favourite = favouriteIdOf(actor, uuid);
+  if (favourite) await system.addFavorite(favourite);
+}
+
+/** An item or activity taken off the bar stops being a sheet favourite (else it would come back) */
+async function removeFavourite(actor: Actor.Implementation, uuid: string) {
+  const system = actor.system as { removeFavorite?: (id: string) => Promise<unknown>, hasFavorite?: (id: string) => boolean };
+  if (typeof system.removeFavorite !== "function" || !actor.isOwner) return;
+  const id = favouriteIdOf(actor, uuid);
+  if (id && system.hasFavorite?.(id.id)) await system.removeFavorite(id.id);
+}
+
+/** The relative id dnd5e's favourites use for one of the actor's items or activities */
+function favouriteIdOf(actor: Actor.Implementation, uuid: string): { type: string, id: string } | undefined {
+  const doc = fromUuidSync(uuid) as { id?: string, item?: Item.Implementation, parent?: unknown } | null;
+  if (doc instanceof Item) return doc.parent === actor ? { type: "item", id: `.Item.${doc.id}` } : undefined;
+  return doc?.item?.parent === actor ? { type: "activity", id: `.Item.${doc.item.id}.Activity.${doc.id}` } : undefined;
+}
+
+/** The user's bar for the creature: its entries (undefined: the default bar) and the active items it hides; neither: no stored bar */
+async function saveBar(ctx: HubContext, entries: string[] | undefined, hidden = storedBar(ctx)?.hidden) {
   const bars = (game.user?.flags?.["midi-qol"]?.hubBars ?? []).filter(b => b.actor !== ctx.actor.uuid);
-  await game.user?.setFlag("midi-qol", "hubBars", entries ? [...bars, { actor: ctx.actor.uuid ?? "", entries }] : bars);
+  const bar = { actor: ctx.actor.uuid ?? "", ...(entries ? { entries } : {}), ...(hidden?.length ? { hidden } : {}) };
+  await game.user?.setFlag("midi-qol", "hubBars", entries || hidden?.length ? [...bars, bar] : bars);
 }
 
 const TABS = ["bar", "weapons", "spells", "features", "items", "actions", "resources", "around", "choices"] as const;
@@ -230,7 +278,7 @@ function filterChips(ctx: HubContext, { labelled = false }: { labelled?: boolean
 }
 
 /** An entry's button: one activity's, or an item's (its choices in a menu on click; one choice used directly) */
-function entryButton(entry: Entry, options: { barIndex?: number, removable?: boolean } = {}): string {
+function entryButton(entry: Entry, options: BarOptions = {}): string {
   if (entry.cells.length === 1) return useButton(entry.cells[0], { ...options, uuid: entry.uuid });
   const item = itemOf(entry.cells[0]);
   const kinds = [...new Set(entry.cells.map(costKind))];
@@ -242,7 +290,7 @@ function entryButton(entry: Entry, options: { barIndex?: number, removable?: boo
     ...(first.spellLevel ? [i18n("midi-qol.Hub.SlotsLeft").replace("{n}", String(first.slotsLeft ?? 0))] : []),
     ...(options.removable ? [`<span class="hint">${escape(i18n("midi-qol.Hub.RightClickRemove"))}</span>`] : [])].join("<br>");
   return `<button type="button" class="midi-hub-use midi-hub-choices${usable ? (marked ? " midi-hub-marked" : "") : " midi-hub-unusable"}" draggable="true"
-    data-hub-action="choose" data-cost="${kinds.length === 1 ? kinds[0] : costKind(first)}" data-uuid="${escape(entry.uuid)}" data-preview="${escape(first.uuid)}"${options.barIndex !== undefined ? ` data-bar-index="${options.barIndex}" data-hub-context="remove"` : ""}
+    data-hub-action="choose" data-cost="${kinds.length === 1 ? kinds[0] : costKind(first)}" data-uuid="${escape(entry.uuid)}" data-preview="${escape(first.uuid)}"${contextAttrs(options)}
     data-tooltip-html="${escape(tip)}" data-tooltip-direction="UP">
     <img src="${escape(item?.img ?? first.img)}" alt="">${iconMark(kinds.length === 1 ? kinds[0] : costKind(first))}<span class="midi-hub-count">${entry.cells.length}</span></button>`;
 }
@@ -369,7 +417,9 @@ function handsHtml(ctx: HubContext): string {
   const actor = ctx.actor;
   const hands = handsOf(actor);
   const { main, off, blocked, thrownMain, thrownOff } = heldIn(actor, hands);
-  const entryOf = (item: Item.Implementation | undefined) => item?.uuid ? entryFor(ctx.model, item.uuid) : undefined;
+  // An empty main hand fights unarmed: the active set's slot and the other sets' buttons show the Unarmed Strike
+  const unarmed = actor.items.find(i => (i.system as { identifier?: string }).identifier === "unarmed-strike");
+  const entryOf =(item: Item.Implementation | undefined) => item?.uuid ? entryFor(ctx.model, item.uuid) : undefined;
   const clear = (hand: number) => `<a class="midi-hub-hand-clear" data-hub-action="handClear" data-hand="${hand}" data-tooltip="${escape(i18n("midi-qol.Hands.Clear"))}"><i class="fa-solid fa-xmark"></i></a>`;
   const inert = (item: Item.Implementation, tip: string, extra = "") =>
     `<span class="midi-hub-hand-item${extra}" data-tooltip-html="${escape(tip)}" data-tooltip-direction="UP"><img src="${escape(item.img ?? "")}" alt=""></span>`;
@@ -391,7 +441,6 @@ function handsHtml(ctx: HubContext): string {
     const entry = entryOf(main);
     mainBody = entry ? entryButton(entry) : inert(main, `<strong>${escape(main.name ?? "")}</strong>`);
   } else {
-    const unarmed = actor.items.find(i => (i.system as { identifier?: string }).identifier === "unarmed-strike");
     const entry = entryOf(unarmed);
     mainBody = entry ? entryButton(entry) : empty(i18n("midi-qol.Hands.DropMain"));
   }
@@ -408,7 +457,7 @@ function handsHtml(ctx: HubContext): string {
 
   const others = hands.sets.map((set, index) => {
     if (index === hands.active) return "";
-    const items = set.map(id => id ? actor.items.get(id) : undefined);
+    const items = set.map((id, hand) => (id ? actor.items.get(id) : undefined) ?? (hand === MAIN ? unarmed : undefined));
     const names = items.filter(Boolean).map(i => escape(i!.name ?? "")).join(", ") || escape(i18n("midi-qol.Hands.EmptySet"));
     const tip = `<strong>${escape(i18n("midi-qol.Hands.Set").replace("{n}", String(index + 1)))}</strong><br>${names}<br><span class="hint">${escape(i18n("midi-qol.Hands.SwitchHint"))}${hands.sets.length > MIN_SETS ? `<br>${escape(i18n("midi-qol.Hands.RemoveHint"))}` : ""}</span>`;
     const imgs = items.map(i => i ? `<img src="${escape(i.img ?? "")}" alt="">` : `<span class="midi-hub-hand-none"></span>`).join("");
@@ -551,11 +600,13 @@ export function registerMidiHubSections() {
       // activities, and granted items not already on the bar
       const { entries, own } = barEntries(ctx);
       const onBar = new Set(entries.flatMap(e => e.cells.map(c => c.itemUuid)));
-      const granted = itemEntries(offered(ctx.model).filter(c => isGranted(itemOf(c)) && !onBar.has(c.itemUuid)));
-      const active = [...ctx.model.activities.filter(runningAfterCast).map(c => useButton(c)), ...granted.map(e => entryButton(e))];
+      const hidden = new Set(storedBar(ctx)?.hidden ?? []);
+      const granted = itemEntries(offered(ctx.model).filter(c => isGranted(itemOf(c)) && !onBar.has(c.itemUuid))).filter(e => !hidden.has(e.uuid));
+      const active = [...ctx.model.activities.filter(c => runningAfterCast(c) && !hidden.has(c.uuid)).map(c => useButton(c, { hide: c.uuid, removable: true })),
+        ...granted.map(e => entryButton(e, { hide: e.uuid, removable: true }))];
       const bar = `<div class="midi-hub-bar" data-hub-drop="bar">${multiattackHtml(ctx)}${handsHtml(ctx)}${active.length ? `<span class="midi-hub-active">${active.join("")}</span>` : ""}${entries.map((e, i) => entryButton(e, { barIndex: i, removable: true })).join("")}
           <span class="midi-hub-drop-hint">${escape(i18n(own ? "midi-qol.Hub.DropHere" : "midi-qol.Hub.DropToArrange"))}</span>
-          ${own ? `<a class="midi-hub-reset" data-hub-action="resetBar" data-tooltip="${escape(i18n("midi-qol.Hub.ResetBar"))}"><i class="fa-solid fa-rotate-left"></i></a>` : ""}</div>`;
+          ${own || hidden.size ? `<a class="midi-hub-reset" data-hub-action="resetBar" data-tooltip="${escape(i18n("midi-qol.Hub.ResetBar"))}"><i class="fa-solid fa-rotate-left"></i></a>` : ""}</div>`;
       const drawer = ctx.filter || ctx.tab !== "bar" ? drawerHtml(ctx) : "";
       return `<nav class="midi-hub-tabs">${tabs}${chips}</nav>${drawer}${bar}`;
     },
@@ -593,11 +644,16 @@ export function registerMidiHubSections() {
       jump: (_ctx, target) => {
         target.closest(".midi-hub-drawer")?.querySelector(`.midi-hub-level[data-level="${target.dataset.level}"]`)?.scrollIntoView({ block: "nearest" });
       },
-      resetBar: async (ctx) => { await saveBar(ctx, undefined); },
+      resetBar: async (ctx) => { await saveBar(ctx, undefined, []); },
+      hide: async (ctx, target) => {
+        const uuid = target.dataset.hide;
+        if (uuid) await saveBar(ctx, storedBar(ctx)?.entries, [...new Set([...(storedBar(ctx)?.hidden ?? []), uuid])]);
+      },
       remove: async (ctx, target) => {
         const { entries } = barEntries(ctx);
         const index = Number(target.dataset.barIndex);
         await saveBar(ctx, entries.map(e => e.uuid).filter((_, i) => i !== index));
+        if (entries[index]) await removeFavourite(ctx.actor, entries[index].uuid);
       },
       drop: async (ctx, zone, event) => {
         const drop = (event as Event & { midiHub?: { uuid: string, from: string | null, before: string | null } }).midiHub;
@@ -618,6 +674,7 @@ export function registerMidiHubSections() {
         const at = drop.before !== null ? Math.min(Number(drop.before) - (drop.from !== null && Number(drop.from) < Number(drop.before) ? 1 : 0), entries.length) : entries.length;
         entries.splice(at, 0, drop.uuid);
         await saveBar(ctx, entries);
+        if (drop.from === null) await addFavourite(ctx.actor, drop.uuid);
       }
     }
   });

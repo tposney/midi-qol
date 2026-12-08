@@ -342,6 +342,7 @@ declare module "fvtt-types/configuration" {
         "midi-qol.BonusPrompt": string;
         /** Overlay items apply (world); an item's overlayMode overrides it */
         "midi-qol.OverlayItems": boolean;
+        "midi-qol.OverlayCatGuard": boolean;
         "midi-qol.DispelEndsWholeSpell": boolean;
         "midi-qol.ShowAllBonusOffers": boolean;
         /** Per player, each channel's presenters in the order to try them */
@@ -877,6 +878,8 @@ declare module "fvtt-types/configuration" {
                 };
                 /** Whether overlays apply to this item: the world setting (default), or always / never */
                 overlayMode?: "default" | "enable" | "disable";
+                /** midi's part in CAT's Ignore item for an overlaid item: it ticked it ("set"), or the user unticked it ("declined") */
+                overlayGuard?: "set" | "declined";
                 /** The item's presentation override (and per activity), "none" for every channel */
                 presentation?: "none" | (import("./module/lib/cues.js").Cue["presentation"] & {
                     activities?: Record<string, import("./module/lib/cues.js").Cue["presentation"] | "none">;
@@ -902,6 +905,10 @@ declare module "fvtt-types/configuration" {
             };
             itemacro?: {
                 macro?: Macro.CreateData;
+            };
+            /** CAT's own flags midi reads or sets on an item: Ignore item (skipped by CAT's Mass Apply) */
+            cat?: {
+                ignoreItem?: boolean;
             };
         };
         MeasuredTemplate: {
@@ -944,10 +951,12 @@ declare module "fvtt-types/configuration" {
         };
         User: {
             "midi-qol"?: {
-                /** The user's own hub bar per creature: activity uuids in order (a list: uuids have dots) */
+                /** The user's own hub bar per creature: activity uuids in order (a list: uuids have dots); `hidden`: the
+                 * active group's items the user took off the bar */
                 hubBars?: {
                     actor: string;
-                    entries: string[];
+                    entries?: string[];
+                    hidden?: string[];
                 }[];
                 /** The hub popped out as a window (else docked at the bottom) */
                 hubWindow?: boolean;

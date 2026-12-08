@@ -1676,6 +1676,16 @@ export const registerSettings = function () {
     type: Boolean,
     onChange: () => { void overlaySettingChanged(); }
   });
+  // CAT's Mass Apply leaves overlaid items alone (CAT's Ignore item, ticked by midi)
+  game.settings.register("midi-qol", "OverlayCatGuard", {
+    name: "midi-qol.OverlayCatGuard.Name",
+    hint: "midi-qol.OverlayCatGuard.Hint",
+    scope: "world",
+    default: true,
+    config: false,
+    type: Boolean,
+    onChange: () => { void overlaySettingChanged(); }
+  });
   // Ending a spell on one creature (Dispel Magic): the spell ends there only (Sage Advice SA183), or the whole spell
   game.settings.register("midi-qol", "DispelEndsWholeSpell", {
     name: "midi-qol.DispelEndsWholeSpell.Name",
