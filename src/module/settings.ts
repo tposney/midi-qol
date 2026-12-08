@@ -787,7 +787,8 @@ export let fetchParams = () => {
   const stored = configSettings as unknown as { optionalRulesEnabled?: boolean };
   if (typeof configSettings.optionalRules.nearbyFoe !== "number") configSettings.optionalRules.nearbyFoe = stored.optionalRulesEnabled ? 5 : 0;
   if (stored.optionalRulesEnabled === false) Object.assign(configSettings.optionalRules, GATED_RULES_OFF);
-  Reflect.deleteProperty(configSettings, "optionalRulesEnabled");
+  // Kept, always on, for modules that still check the retired switch (CAT's troubleshooter requires it with conditionRules)
+  stored.optionalRulesEnabled = true;
   const itemList = Object.keys(CONFIG.Item.typeLabels);
   if (!configSettings.itemTypeList && itemList.length > 0) {
     configSettings.itemTypeList = itemList.filter((type) => !["base", "backpack"].includes(type));
