@@ -1,4 +1,5 @@
 import type { Entry, EntryHome } from "../lib/entries/types.js";
+import { type Fields, type Obj } from "./entriesFields.js";
 /** How a host's entries are shown; the host keeps it between draws */
 /** `more`: the More folds the reader opened, by where their action is */
 export interface EntriesView {
@@ -38,6 +39,12 @@ export interface EntriesHost {
     /** The events a rule here may be on (an object's triggers); none: every registered event. A rule's own stay offered */
     events?: readonly string[];
     view?: EntriesView;
+    /** The item's settings (lib/entries/config.ts configSchema): drawn first, a change saved by `save` */
+    settings?: {
+        fields: Fields;
+        values(): Obj;
+        save(key: string, value: unknown): Promise<unknown>;
+    };
 }
 /**
  * The entries of one document, edited in `container`

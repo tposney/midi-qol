@@ -889,6 +889,7 @@ export declare const midiLoadApi: {
         readonly conditionInWords: typeof import("./module/lib/entries/sentences.js").conditionInWords;
         readonly conditionText: typeof import("./module/lib/entries/conditionVocabulary.js").conditionText;
         readonly configOptions: typeof import("./module/lib/entries/config.js").configOptions;
+        readonly configSchema: typeof import("./module/lib/entries/config.js").configSchema;
         readonly configSettings: import("./module/settings.js").ConfigSettings;
         readonly contributedEventText: typeof import("./module/api/public.js").contributedEventText;
         readonly defineService: typeof import("./module/api/services.js").defineService;

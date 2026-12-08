@@ -100,7 +100,7 @@ function snapshotActor(actor: Actor.Implementation | null | undefined): Actor.So
   const previous = lastSnapshots.get(actor.uuid);
   const share = <T extends { _id?: string | null }>(sources: T[], last?: Map<string, T>) => sources.map(source => {
     const earlier = last?.get(source._id ?? "");
-    return earlier && foundry.utils.objectsEqual(earlier, source) ? earlier : source;
+    return earlier && foundry.utils.equals(earlier, source) ? earlier : source;
   });
   data.items = share(data.items as Item.Source[], previous?.items) as typeof data.items;
   data.effects = share(data.effects as ActiveEffect.Source[], previous?.effects) as typeof data.effects;

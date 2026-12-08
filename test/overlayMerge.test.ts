@@ -61,6 +61,16 @@ describe("an overlay merged with its base", () => {
   });
 
 
+  it("two parts of the overlay with one name the base lacks are both added (Tactical Planner's two Tactical Plan effects)", () => {
+    const twin = { ...overlay, system: { activities: {
+      a1: { _id: "a1", type: "utility", name: "Plan" }, a2: { _id: "a2", type: "utility", name: "Plan" } } },
+      effects: [{ _id: "self", name: "Tactical Plan", flags: {} }, { _id: "allies", name: "Tactical Plan", flags: {} }] };
+    const { merged, marks } = mergeOverlay(base, twin);
+    expect((merged as any).effects.map((e: any) => e._id)).toEqual(["eff0000000000000", "self", "allies"]);
+    expect(marks.effects).toEqual(["self", "allies"]);
+    expect(Object.keys((merged as any).system.activities)).toEqual(["cast000000000000", "other00000000000", "a1", "a2"]);
+  });
+
   it("what the overlay removes is taken from the base: activities by type and name, effects by name; never what it adds", () => {
     const removing = { ...overlay, flags: { "midi-qol": { overlay: { identifier: "wall", version: "3", removes: [
       { kind: "activity", type: "save", name: "" }, { kind: "activity", type: "utility", name: "Other" },

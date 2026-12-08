@@ -59,6 +59,17 @@ describe("applyDamageChange", () => {
     expect(mixed).toEqual(parts(["fire", 0], ["temphp", 5]));
   });
 
+  it("keepAt cuts the damage to leave that many hit points, and leaves less damage alone", () => {
+    const p = parts(["slashing", 20], ["fire", 10]);
+    const result = applyDamageChange("complete", p, { keepAt: 1, label: "Fortitude" }, () => true, 16);
+    expect(result.applied).toBeCloseTo(-15);
+    expect(p[0].value + p[1].value).toBeCloseTo(15);
+    const small = parts(["slashing", 5]);
+    expect(applyDamageChange("complete", small, { keepAt: 1, label: "Fortitude" }, () => true, 16).applied).toBe(0);
+    expect(small).toEqual(parts(["slashing", 5]));
+    expect(applyDamageChange("complete", parts(["slashing", 5]), { keepAt: 1, label: "x" }).problem).toBeTruthy();
+  });
+
   it("only touches parts `counts` allows", () => {
     const p = parts(["healing", 10], ["fire", 10]);
     applyDamageChange("flatReduction", p, { amount: -4, label: "DR" }, part => part.type !== "healing");

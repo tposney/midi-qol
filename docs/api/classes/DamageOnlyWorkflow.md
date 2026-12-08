@@ -6,7 +6,7 @@ A workflow that applies a given damage roll (or total and type) to targets, thro
 
 Extends `Workflow`: only its own members are listed here.
 
-Defined in `module/Workflow.ts:7467`
+Defined in `module/Workflow.ts:7471`
 
 ## Index
 
@@ -26,7 +26,7 @@ static flowId: string
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:7468`
+Defined in `module/Workflow.ts:7472`
 
 ### otherDamageFlavor
 
@@ -36,7 +36,7 @@ otherDamageFlavor: string
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:7583`
+Defined in `module/Workflow.ts:7587`
 
 ### ready
 
@@ -46,4 +46,4 @@ ready: Promise<void>
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:7474`
+Defined in `module/Workflow.ts:7478`

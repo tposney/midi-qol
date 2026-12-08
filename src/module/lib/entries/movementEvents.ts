@@ -4,7 +4,8 @@ import { forcedMovement, type Point } from "../../services/forcedMovement/servic
 import { isForcedAction } from "../../services/economy/movement.js";
 import { insideOf, partlyInside, placeBeside, placeInside, placeOutside } from "../../services/interactions/carried.js";
 import { spacesEntered, type Rect } from "../spaceEntry.js";
-import { collectEntries, registerAction, registerEvent, runEvent, type ActionRun, type EventContext } from "./engine.js";
+import { collectEntries, originActor, registerAction, registerEvent, runEvent, type ActionRun, type EventContext } from "./engine.js";
+import type { FoundEntry } from "./types.js";
 
 /*
  * Movement events and actions.
@@ -17,6 +18,11 @@ import { collectEntries, registerAction, registerEvent, runEvent, type ActionRun
  *   event.creature (event.creatureToken, the event's target); before `moved` (the Gelatinous Cube's Engulf).
  * - spaceEntered: raised for each of those creatures, the mover as event.creature (and the event's target): a creature
  *   walking into a Gelatinous Cube's space (Ooze Cube).
+ * - leavesDistance / entersDistance: raised for a creature whose own move (not forced, not a teleport) crosses a distance
+ *   one of its own rules watches (`distance: { within, of }`: within that many feet of `of`, "origin" or a creature's
+ *   uuid), at the last space within it / the first space in it; the move is split there (services/economy/opportunity.ts)
+ *   and an `abort` ends it there (Compelled Duel: can't willingly move more than 30 feet from the caster). Only the
+ *   rules on the effect or item holding the crossed distance run; `event.within` and `event.creatureToken` (the anchor).
  * - moved: raised about a creature after any move of it (event.forced for forced movement and teleports; near entries
  *   hear it): event.distance, event.cost, event.action, event.from, event.to. In a running combat its reaction items
  *   with `reaction === "isMoved"` are then offered (the reactionmoved trigger, the same event as `event`).
@@ -36,6 +42,55 @@ export const LEAVES_REACH = "leavesReach";
 export const MOVED = "moved";
 export const ENTERS_SPACE = "entersSpace";
 export const SPACE_ENTERED = "spaceEntered";
+export const LEAVES_DISTANCE = "leavesDistance";
+export const ENTERS_DISTANCE = "entersDistance";
+
+/** A distance one of the mover's own rules watches: within feet of the anchor, the rules on `holder` */
+export interface DistanceWatch { anchor: TokenDocument.Implementation, within: number, enters: boolean, leaves: boolean, holder: string, key: string }
+
+/** The creature a rule's distance is measured from: the effect's origin, or a creature by uuid */
+function anchorOf(f: FoundEntry, of: string | undefined, mover: TokenDocument.Implementation): TokenDocument.Implementation | undefined {
+  if (!of || of === "origin") {
+    const origin = f.document instanceof ActiveEffect ? originActor(f.document as ActiveEffect.Implementation) : undefined;
+    return origin ? tokenFor(origin, { scene: mover.parent, near: mover }) ?? undefined : undefined;
+  }
+  const found = fromUuidSync(of, { strict: false });
+  if (found instanceof TokenDocument) return found as TokenDocument.Implementation;
+  return found instanceof Actor ? tokenFor(found as Actor.Implementation, { scene: mover.parent, near: mover }) ?? undefined : undefined;
+}
+
+/** The distances the mover's own rules watch as it moves (leavesDistance / entersDistance) */
+export function distanceWatches(mover: TokenDocument.Implementation): DistanceWatch[] {
+  const actor = mover.actor;
+  if (!actor) return [];
+  const watches = new Map<string, DistanceWatch>();
+  for (const eventId of [LEAVES_DISTANCE, ENTERS_DISTANCE]) {
+    for (const f of collectEntries(eventId, { actor } as EventContext)) {
+      const within = Number(f.entry.distance?.within);
+      const holder = (f.document as { uuid?: string | null }).uuid;
+      const anchor = anchorOf(f, f.entry.distance?.of, mover);
+      if (!Number.isFinite(within) || !holder || !anchor || anchor === mover || anchor.parent !== mover.parent) continue;
+      const key = `${holder}:${anchor.uuid}:${within}`;
+      const watch = watches.get(key) ?? { anchor, within, enters: false, leaves: false, holder, key };
+      if (eventId === LEAVES_DISTANCE) watch.leaves = true;
+      else watch.enters = true;
+      watches.set(key, watch);
+    }
+  }
+  return [...watches.values()];
+}
+
+/** A watched distance crossed by the mover (the move split there): true when a rule stopped the move */
+export async function raiseDistanceEvent(eventId: typeof LEAVES_DISTANCE | typeof ENTERS_DISTANCE, mover: TokenDocument.Implementation, watch: DistanceWatch, movementAction: string): Promise<boolean> {
+  const actor = mover.actor;
+  if (!actor) return false;
+  let stop = false;
+  const context: EventContext = { actor, only: watch.holder, target: watch.anchor,
+    event: { creature: watch.anchor.actor, creatureToken: watch.anchor, within: watch.within, movementAction, cancel: () => { stop = true; } } };
+  try { await runEvent(eventId, context); }
+  catch (err) { console.error(`midi-qol | ${eventId} entries of ${actor.name}`, err); }
+  return stop;
+}
 
 /** Whether the actor has its own entries for the event (not near ones: the reach events are about a particular bearer) */
 export function hasOwnEntries(eventId: string, actor: Actor.Implementation): boolean {
@@ -199,6 +254,8 @@ function onMoveToken(token: TokenDocument.Implementation, movement: { method?: s
 export function registerMovementEvents() {
   registerEvent(ENTERS_REACH, { label: "A creature enters the bearer's reach (its own movement, in combat)" });
   registerEvent(LEAVES_REACH, { label: "A creature leaves the bearer's reach (its own movement, in combat)" });
+  registerEvent(LEAVES_DISTANCE, { label: "The creature's own move would take it beyond the rule's distance (abort: it stops there)" });
+  registerEvent(ENTERS_DISTANCE, { label: "The creature's own move comes within the rule's distance" });
   registerEvent(MOVED, { label: "The creature has moved (event.forced for forced movement)" });
   registerEvent(ENTERS_SPACE, { label: "The creature's own move entered another creature's space (once each per move)" });
   registerEvent(SPACE_ENTERED, { label: "Another creature's own move entered the creature's space (once per move)" });

@@ -12,7 +12,7 @@ export function bonusEffectOf(action: Record<string, unknown>): BonusEffect | un
   return isBonusEffect(effect) ? effect : undefined;
 }
 
-const CHANGE_FIELDS = ["activation", "range", "duration", "components", "school", "spellLevel", "damageDie"] as const;
+const CHANGE_FIELDS = ["activation", "range", "duration", "components", "school", "spellLevel", "damageDie", "saveDC"] as const;
 
 /** The change a change action makes: its own fields (`retype` as damageType) */
 export function changeSpec(action: Record<string, unknown>): Record<string, unknown> {

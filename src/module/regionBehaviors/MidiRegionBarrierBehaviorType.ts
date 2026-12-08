@@ -26,7 +26,7 @@ type Region = RegionDocument.Implementation & { polygons?: { points: number[] }[
 type Flags = Record<string, { barrier?: string } | undefined>;
 
 const SENSES = ["none", "limited", "normal"] as const;
-const sense = (value: string) => value === "normal" ? CONST.WALL_SENSE_TYPES.NORMAL : value === "limited" ? CONST.WALL_SENSE_TYPES.LIMITED : CONST.WALL_SENSE_TYPES.NONE;
+const sense = (value: string) => value === "normal" ? CONST.EDGE_SENSE_TYPES.NORMAL : value === "limited" ? CONST.EDGE_SENSE_TYPES.LIMITED : CONST.EDGE_SENSE_TYPES.NONE;
 const DIRECTIONS: Record<string, number> = { both: CONST.EDGE_DIRECTIONS.BOTH, left: CONST.EDGE_DIRECTIONS.LEFT, right: CONST.EDGE_DIRECTIONS.RIGHT };
 
 /** The walls a region's barrier made */

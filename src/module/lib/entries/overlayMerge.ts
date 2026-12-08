@@ -111,12 +111,15 @@ export function mergeOverlay(base: Stored, overlay: Stored): { merged: Stored, m
 
   // Its activities: entries for the base's of the same type and name, else the activity itself (replacing a base one it removes)
   const removes = removalsOf(flag);
+  // Matched against the base's parts only: two of the overlay's parts of one name are both added (Tactical Planner's two
+  // "Tactical Plan" effects), never the second taken as the first's
+  const baseActivities = Object.entries(activities);
   for (const [key, raw] of Object.entries(record(record(overlay.system).activities))) {
     const activity = record(raw);
     const id = String(activity._id ?? key);
     // A part carried in a base part's place (overlayReplaces) is added, never matched by name
     const replacing = !!record(record(activity.flags)["midi-qol"]).overlayReplaces;
-    const match = replacing ? undefined : Object.entries(activities).find(([, b]) => record(b).type === activity.type && (record(b).name ?? "") === (activity.name ?? "")
+    const match = replacing ? undefined : baseActivities.find(([, b]) => record(b).type === activity.type && (record(b).name ?? "") === (activity.name ?? "")
       && !removes.some(r => removalMatches(r, "activity", record(b))));
     const entries = entriesOf(activity.midiEntries);
     if (match) {
@@ -135,9 +138,10 @@ export function mergeOverlay(base: Stored, overlay: Stored): { merged: Stored, m
   // Its effects: entries for the base's of the same name, else the effect itself
   const effects = Array.isArray(merged.effects) ? merged.effects as Stored[] : [];
   merged.effects = effects;
+  const baseEffects = [...effects];
   for (const effect of Array.isArray(overlay.effects) ? overlay.effects as Stored[] : []) {
     const entries = entriesOf(midi(effect).entries);
-    const match = record(midi(effect)).overlayReplaces ? undefined : effects.find(e => e.name === effect.name && !removes.some(r => removalMatches(r, "effect", e)));
+    const match = record(midi(effect)).overlayReplaces ? undefined : baseEffects.find(e => e.name === effect.name && !removes.some(r => removalMatches(r, "effect", e)));
     if (match) {
       if (!entries.length) continue;
       const matchFlags = record(match.flags);

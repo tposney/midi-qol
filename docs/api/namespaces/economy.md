@@ -57,7 +57,7 @@ A kind's budget for an actor (or a token's actor)
 
 **Returns** `BudgetState`
 
-Defined in `module/services/economy/ledger.ts:215`
+Defined in `module/services/economy/ledger.ts:218`
 
 ### checkMovement
 
@@ -207,7 +207,7 @@ Every budget kind: midi's three, then the registered ones; given an actor, wheth
 
 **Returns** `{ id: BudgetKindId, label: string, img?: string, core: boolean, tracked?: boolean }[]`
 
-Defined in `module/services/economy/ledger.ts:88`
+Defined in `module/services/economy/ledger.ts:91`
 
 ### ledger
 
@@ -225,7 +225,7 @@ The ledger for an actor or token: each budget kind's state (MidiQOL.economy.ledg
 
 **Returns** `Record<CoreBudgetKindId, BudgetState> & Record<string, BudgetState>`
 
-Defined in `module/services/economy/ledger.ts:234`
+Defined in `module/services/economy/ledger.ts:237`
 
 ### movement
 
@@ -281,7 +281,7 @@ Give one back (MidiQOL.economy.refund; a use undone): the count lowered, the win
 
 **Returns** `Promise<void>`
 
-Defined in `module/services/economy/ledger.ts:309`
+Defined in `module/services/economy/ledger.ts:312`
 
 ### registerKind
 
@@ -299,7 +299,7 @@ Adds a budget kind (MidiQOL.economy.registerKind); returns its removal
 
 **Returns** `() => void`
 
-Defined in `module/services/economy/ledger.ts:73`
+Defined in `module/services/economy/ledger.ts:76`
 
 ### reset
 
@@ -318,7 +318,7 @@ Close the kind's window (MidiQOL.economy.reset): a rest, or setReactionUsed(acto
 
 **Returns** `Promise<void>`
 
-Defined in `module/services/economy/ledger.ts:329`
+Defined in `module/services/economy/ledger.ts:332`
 
 ### spend
 
@@ -338,7 +338,7 @@ Spends a kind (MidiQOL.economy.spend): opens the window or raises its count; `co
 
 **Returns** `Promise<void>`
 
-Defined in `module/services/economy/ledger.ts:270`
+Defined in `module/services/economy/ledger.ts:273`
 
 ### standUp
 

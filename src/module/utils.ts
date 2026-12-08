@@ -30,6 +30,7 @@ import { offerRollBonuses } from "./services/rollBonuses/offer.js";
 import { DialogCountdown } from "./lib/dialogCountdown.js";
 import { coverAnswer, coverBetween, coverFor, coverLevelFor } from "./services/cover/service.js";
 import type { EntryCover } from "./lib/entries/serviceEvents.js";
+import type { Entry, EntryAction } from "./lib/entries/types.js";
 import { sensesModes } from "./services/perception/service.js";
 import { applyDamageRules, collectDamageRules, copyDamageOptions } from "./lib/damageRules.js";
 import type { AttackModifier } from "./Workflow.js";
@@ -4878,6 +4879,14 @@ async function confirmReactionScene(tokenUuid: string | undefined): Promise<bool
   }
 }
 
+/** The request's own state, not the reaction use's options: who was asked, the offers, why, the triggering use */
+const REQUEST_STATE = ["incoming", "tokenUuid", "reactionOffers", "standing", "cause", "opportunity", "workflow", "workflowId", "activity", "activityUuid", "sourceItemUuid"];
+function useOptionsOf<T extends object>(options: T): T {
+  const out = { ...options };
+  for (const key of REQUEST_STATE) Reflect.deleteProperty(out, key);
+  return out;
+}
+
 /**
  * Ask on this client which of an actor's reactions (and response offers) to take, and use a chosen activity here,
  * targeting the trigger's token (or the actor's own for a self reaction).
@@ -4955,7 +4964,7 @@ export async function reactionDialog(
             isReaction: true,
             workflowOptions: { targetConfirmation: "none" },
             ignoreUserTargets: true
-          }, (({ incoming: _incoming, ...rest }) => rest)(options));
+          }, useOptionsOf(options));
           // Every reaction's use knows what it answers: the trigger (tags.use.reaction: Sentinel's Halt, "isOpportunity")
           // and the use that triggered it, where it runs (Counterspell's fails)
           const triggeringWorkflowId = options.workflow?.id ?? options.workflowId;
@@ -5257,42 +5266,50 @@ async function confirm(title: string = "Are you sure", { content, defaultYes } =
     no: { default: defaultYes === false }
   });
 }
+/**
+ * The helpers every condition has, besides its data: what the sandbox gives (buildEvalSandbox) and what the condition
+ * editor offers and accepts as known, from this one table. `value` is read per evaluation (`sandbox`: that condition's data).
+ */
+interface ConditionHelper { detail: string, info: string, asyncOnly?: boolean, value: (sandbox: AnyMutableObject) => unknown }
+const CONDITION_HELPERS: Record<string, ConditionHelper> = {
+  Roll: { detail: "class", info: "Foundry's Roll class", value: () => Roll },
+  findNearby: { detail: "(disposition, token, distance, options?) => Token[]", info: "Tokens within `distance` of a token (or its uuid). Disposition is relative to that token by default: -1 finds those hostile to it. options: includeIncapacitated, canSee, isSeen, includeToken, relative, maxSize", value: () => findNearby },
+  findNearbyCount: { detail: "(disposition, token, distance, options?) => number", info: "How many tokens findNearby finds", value: () => findNearbyCount },
+  checkNearby: { detail: "(disposition, token, distance, options?) => boolean", info: "Whether findNearby finds any", value: () => checkNearby },
+  hasCondition: { detail: "(creature, statusId) => 0 | 1", info: "1 when a creature (actor, token or uuid) has the status and isn't immune to it", value: () => hasCondition },
+  checkDefeated: { detail: "(creature) => 0 | 1", info: "1 when a creature (actor, token or uuid) is defeated (dead)", value: () => checkDefeated },
+  checkIncapacitated: { detail: "(creature) => string | false", info: "The incapacitating condition a creature (actor, token or uuid) has, else false", value: () => checkIncapacitated },
+  canSee: { detail: "(a, b) => boolean", info: "Whether a token sees another (tokens or uuids)", value: () => canSee },
+  canSense: { detail: "(a, b) => boolean", info: "Whether a token senses another (tokens or uuids)", value: () => canSense },
+  getDistance: { detail: "(a, b, options?) => number", info: "The distance between two tokens (tokens or uuids: tokenUuid, targetUuid), as midi measures range", value: () => getDistance },
+  computeDistance: { detail: "(a, b, options?) => number", info: "The centre-to-centre distance between two tokens (getDistance is preferred)", value: () => computeDistance },
+  checkActivityRange: { detail: "(activity, token, targets) => object", info: "Whether targets are in an activity's range", value: () => checkActivityRange },
+  checkDistance: { detail: "(a, b, distance, options?) => boolean", info: "Whether two tokens (tokens or uuids) are within a distance", value: () => checkDistance },
+  fromUuidSync: { detail: "(uuid) => Document | null", info: "A document by its uuid", value: () => fromUuidSync },
+  nonWorkflowTargetedToken: { detail: "string", info: "The uuid of the user's first targeted token (outside a use)", value: () => game.user?.targets.first()?.document.uuid },
+  combat: { detail: "Combat", info: "The active combat (game.combat)", value: () => game.combat },
+  evalRaceOrType: { detail: "(actor) => string", info: "A character's race, else a creature's type", value: () => raceOrType },
+  // The condition's own creature (the target: its kinds) unless one is named first: isA("elf", "fiend"), isA(source, "undead")
+  isA: { detail: "(creature?, ...types) => boolean", info: "Whether a creature (the condition's target when none is named) is any of these types, subtypes or species", value: sandbox => (...args: unknown[]) => isA(typeof args[0] === "string" || Array.isArray(args[0]) ? sandbox : args.shift(), ...args) },
+  evalTypeOrRace: { detail: "(actor) => string", info: "A creature's type, else a character's race", value: () => typeOrRace },
+  evalTypeOrRaceEval: { detail: "(actor) => string", info: "As evalTypeOrRace (older name)", value: () => typeOrRace },
+  sizeNumeric: { detail: "(size) => number", info: "A size as a number (tiny 0 ... gargantuan 5)", value: () => sizeNumeric },
+  error: { detail: "(...args) => void", info: "console.error", value: () => console.error },
+  warn: { detail: "(...args) => void", info: "console.warn", value: () => console.warn },
+  log: { detail: "(...args) => void", info: "console.log", value: () => console.log },
+  // Promise-returning helpers only work where the expression can await them
+  contestedRoll: { detail: "(options) => Promise<object>", info: "A contested roll between two creatures (conditions that can await only)", asyncOnly: true, value: () => contestedRoll },
+  confirm: { detail: "(title, { content }) => Promise<boolean>", info: "Ask the user to confirm (conditions that can await only)", asyncOnly: true, value: () => confirm }
+};
+
+/** The condition helpers and what they are, for the condition editor */
+export function conditionHelpers(): Record<string, { detail: string, info: string, asyncOnly?: boolean }> {
+  return Object.fromEntries(Object.entries(CONDITION_HELPERS).map(([name, { detail, info, asyncOnly }]) => [name, { detail, info, ...(asyncOnly ? { asyncOnly } : {}) }]));
+}
+
 function buildEvalSandbox(sandbox: AnyMutableObject, asyncEval: boolean): AnyMutableObject {
-  const extras: AnyMutableObject = {
-    Roll,
-    findNearby,
-    findNearbyCount,
-    checkNearby,
-    hasCondition,
-    checkDefeated,
-    checkIncapacitated,
-    canSee,
-    canSense,
-    // getDistance is the preferred call: it honours the Distance Measurement setting, so it
-    // includes perimeter measurement and agrees with midi's own range checks. computeDistance is
-    // the centre-based primitive it delegates to for "center" mode and is kept for compatibility.
-    getDistance,
-    computeDistance,
-    checkActivityRange,
-    checkDistance,
-    fromUuidSync,
-    nonWorkflowTargetedToken: game.user?.targets.first()?.document.uuid,
-    combat: game.combat,
-    evalRaceOrType: raceOrType,
-    // The condition's own creature (the target: its kinds) unless one is named first: isA("elf", "fiend"), isA(source, "undead")
-    isA: (...args: unknown[]) => isA(typeof args[0] === "string" || Array.isArray(args[0]) ? sandbox : args.shift(), ...args),
-    evalTypeOrRace: typeOrRace,
-    evalTypeOrRaceEval: typeOrRace, // legacy alias - sync eval historically only exposed this name
-    sizeNumeric,
-    error: console.error,
-    warn: console.warn,
-    log: console.log
-  };
-  if (asyncEval) {
-    // promise-returning helpers only work where the expression can await them
-    extras.contestedRoll = contestedRoll;
-    extras.confirm = confirm;
-  }
+  const extras: AnyMutableObject = {};
+  for (const [name, helper] of Object.entries(CONDITION_HELPERS)) if (asyncEval || !helper.asyncOnly) extras[name] = helper.value(sandbox);
   // A new object over the caller's data, never merged into it: a second evaluation of merged data recurses into the
   // Combat left there and throws on its read-only properties. The helpers win over same-named data.
   return Object.assign(Object.create(sandbox), extras);
@@ -5709,7 +5726,10 @@ export function createConditionData(data: {
         // The target's, as raceOrType is: the creature a condition is about
         rollData.kinds = rollData.target.kinds = creatureKinds(theTargetActor);
         rollData.target.sizeRank = sizeRankOf(theTargetActor);
+        rollData.target.name = theTarget.name ?? theTargetActor?.name;
         const conditionTarget = rollData.target;
+        // Its active effects (name, origin, statuses): "immune to this creature's aura" (read when first asked for)
+        lazyValue(conditionTarget, "effects", () => (theTargetActor?.appliedEffects ?? []).map(effect => ({ name: effect.name, origin: effect.origin ?? undefined, statuses: [...effect.statuses] })));
         lazyValue(conditionTarget, "items", () => theTargetActor?.items?.map(i => itemConditionData(i as Item.Implementation)) ?? []);
         lazyValue(conditionTarget, "equippedItems", () => (conditionTarget.items as { equipped?: boolean }[]).filter(i => i.equipped));
         rollData.target.saved = data.workflow?.saves.has(theTarget);
@@ -7015,36 +7035,24 @@ export async function doConcentrationCheck(actor: Actor.Implementation, saveDC: 
     },
     flags: {
       "midi-qol": {
-        onUseMacroName: "[postActiveEffects]ItemMacro",
         isConcentrationCheck: true,
         noProvokeReaction: true,
-      },
-      dae: {
-        macro: {
-          _id: null,
-          name: "Concentration Check - Midi QOL",
-          type: "script",
-          author: "devnIbfBHb74U9Zv",
-          img: "icons/svg/dice-target.svg",
-          scope: "global",
-          command: `
-            if (MidiQOL.configSettings().autoCheckSaves === 'none') return;
-            for (let targetUuid of args[0].targetUuids) {
-              let target = await fromUuid(targetUuid);
-              if (MidiQOL.configSettings().removeConcentration && (target.actor.system.attributes.hp.value === 0 || args[0].failedSaveUuids.find(uuid => uuid === targetUuid))) {
-                await target.actor.endConcentration();
-              }
-            }`
-          ,
-          folder: null,
-          sort: 0,
-          flags: {}
-        }
+        entries: concentrationCheckEntries()
       }
     }
   }
 
   return await _doConcentrationCheck(actor, itemData)
+}
+
+/** A failed concentration save, or 0 hit points, ends concentration (when midi checks saves and Remove concentration is on) */
+function concentrationCheckEntries(): Entry[] {
+  if (configSettings.autoCheckSaves === "none" || !configSettings.removeConcentration) return [];
+  const end: EntryAction[] = [{ type: "effect", mode: "remove", what: "concentrating", to: "target" }];
+  return [
+    { id: "concentration-check.failed", on: "use.target.saveFailed", label: "Concentration lost", do: end },
+    { id: "concentration-check.down", on: "use.target.each", label: "Concentration lost", if: "(target.attributes?.hp?.value ?? 1) <= 0", do: end }
+  ];
 }
 
 async function _doConcentrationCheck(actor: Actor.Implementation, itemData: Item.CreateData) {

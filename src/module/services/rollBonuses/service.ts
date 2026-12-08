@@ -258,6 +258,8 @@ export async function collectBonusCandidates(query: RollBonusQuery, phase: Bonus
       if (!offeredForResult(candidate, phase, outcome)) continue;
       if (outcome?.isFumble && !candidate.onFumble) continue;
       if (!canAfford(candidate.cost)) continue;
+      // A reroll of 1s with none showing does nothing (and costs nothing)
+      if (candidate.effect.kind === "reroll" && candidate.effect.dice === "ones" && !onesOf(roll).length) continue;
       // Skip an optional offer that can't change a result the roller can see (automatic bonuses still apply)
       if (candidate.optional && !await couldMatter(candidate, query, roll, outcome) && outcomeVisible(query)) continue;
       try {
@@ -319,6 +321,9 @@ async function rerollPickedDice(roll: Roll, effect: Extract<BonusEffect, { kind:
   return rerolled;
 }
 
+/** The roll's dice showing 1, as diceReroll keys */
+const onesOf = (roll: Roll): string[] => diceChoices([roll]).filter(d => d.result === 1).map(d => d.key);
+
 /** The roll after one bonus's effect, from the roll data of the use. */
 export async function applyBonusEffect(roll: Roll, effect: BonusEffect, rollData: object, label: string): Promise<Roll> {
   const nameTerms = (bonusRoll: Roll) => {
@@ -332,6 +337,7 @@ export async function applyBonusEffect(roll: Roll, effect: BonusEffect, rollData
     }
     case "reroll": {
       if (effect.dice === "choose") return rerollPickedDice(roll, effect, rollData);
+      if (effect.dice === "ones") return (await rerollChosen([roll], onesOf(roll), effect.keep === "ask" ? "new" : effect.keep))[0];
       const options = effect.dice === "max" ? { maximize: true } : effect.dice === "min" ? { minimize: true } : {};
       const RollClass = roll.constructor as typeof Roll;
       const rerolled: Roll = effect.addFormula

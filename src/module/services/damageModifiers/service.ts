@@ -80,7 +80,8 @@ export function applyDamageModifierStage(stage: DamageStage, actor: Actor.Implem
     }
     if (!Array.isArray(changes)) continue;
     for (const change of changes as DamageChange[]) {
-      const result = applyDamageChange(stage, damages, change, part => counts(part as DamageDescription));
+      const hp = (actor.system as { attributes?: { hp?: { value?: number, temp?: number } } }).attributes?.hp;
+      const result = applyDamageChange(stage, damages, change, part => counts(part as DamageDescription), (hp?.value ?? 0) + (hp?.temp ?? 0));
       if (result.problem) {
         reportServiceProblem("damageModifiers", id, `${change.label}: ${result.problem}`);
         continue;

@@ -28,7 +28,7 @@ export type EntryWho =
 export type EntryWhoName = EntryWho["is"];
 /** day: a day of game time; total: ever (until reset); an object's entries count on the object, others on their creature */
 export interface EntryLimit {
-    per: "turn" | "round" | "use" | "effect" | "day" | "total";
+    per: "turn" | "round" | "combat" | "use" | "effect" | "day" | "total";
     max?: number;
 }
 /** An action: its registered type and that action's own fields */
@@ -69,6 +69,11 @@ export interface Entry {
     /** How many of the group a use may take (default 1): a number or a midi expression; the largest on offer counts */
     groupLimit?: number | string;
     stacks?: boolean;
+    /** leavesDistance / entersDistance: the distance watched, in feet from `of` ("origin", or a creature's uuid) */
+    distance?: {
+        within: number | string;
+        of?: string;
+    };
     do: EntryAction[];
 }
 /** Uses spent from the actor's items, by identifier and in order (Sorcery Points: Metamagic Adept's, then Font of Magic's) */

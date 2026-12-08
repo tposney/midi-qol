@@ -1,5 +1,8 @@
 import { MODULE_ID, getStaticID, i18n } from "../../../midi-qol.js";
 import { configSettings } from "../../settings.js";
+import { runReactionSpend, type ReactionSpendPoint } from "../../lib/creaturePoints.js";
+import { intercept } from "../../api/contracts.js";
+import { USE_ORDER } from "../../steps/usePoints.js";
 import { deprecation, RELEASES } from "../../lib/compatLine.js";
 import { asyncHooksCall, asyncHooksCallAll, createEffectWithId, deleteEffectIfPresent, getBonusActionEffect, getReactionEffect, isBeingDeleted, queueActorEffects } from "../../utils.js";
 
@@ -277,7 +280,7 @@ export async function spend(ref: ActorRef, kindId: BudgetKindId, options: { coun
   if (!effect) return;
   // Hook names literal so tools/surface.mjs lists them
   let allowed: boolean | undefined = true;
-  if (kindId === "reaction") allowed = await asyncHooksCall("midi-qol.preSetReactionUsed", actor, effect);
+  if (kindId === "reaction") allowed = await runReactionSpend(actor, effect);
   else if (kindId === "bonus") allowed = await asyncHooksCall("midi-qol.preSetBonusActionUsed", actor, effect);
   if (allowed === false) return;
   await queueActorEffects(actor, async () => {
@@ -360,6 +363,10 @@ function economyChanged(effect: ActiveEffect.Implementation, change: "created" |
  * not through the ledger is warned about on the client that made it.
  */
 export function setupLedgerEvents() {
+  // The old hook: midi's handler on the reaction point (a listener returning false keeps the reaction)
+  intercept<ReactionSpendPoint>("reaction.spend", "midi-qol.hooks", async context => {
+    if (await asyncHooksCall("midi-qol.preSetReactionUsed", context.actor, context.effect) === false) context.cancel();
+  }, { priority: USE_ORDER.hooks });
   const byLedger = (options: object) => "midiLedger" in options && options.midiLedger === true;
   Hooks.on("createActiveEffect", (effect, options, userId) => {
     const kind = economyChanged(effect, "created");

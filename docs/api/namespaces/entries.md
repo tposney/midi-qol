@@ -258,7 +258,7 @@ The entries of one document, edited in `container`
 
 **Returns** `void`
 
-Defined in `module/apps/entriesForm.ts:169`
+Defined in `module/apps/entriesForm.ts:171`
 
 ### objectsAnswering
 
@@ -313,7 +313,7 @@ What in a document's rules its schema can't hold: a rule that is not one, an act
 
 **Returns** `string[]`
 
-Defined in `module/lib/entries/entryModel.ts:113`
+Defined in `module/lib/entries/entryModel.ts:117`
 
 ### registerAction
 

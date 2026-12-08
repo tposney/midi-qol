@@ -6,7 +6,7 @@ import { configSettings } from "../../settings.js";
 import { canSee, checkIncapacitated, createConditionData, doReactions, evalAllConditionsAsync, getTokenDocument, hasNoReactionsMarker, hasUsedReaction, midiFlag } from "../../utils.js";
 import type { ResponseContributor } from "../responses/service.js";
 import { meleeAttacks, meleeReach } from "./reach.js";
-import { ENTERS_REACH, LEAVES_REACH, hasOwnEntries, raiseReachEvent } from "../../lib/entries/movementEvents.js";
+import { ENTERS_DISTANCE, ENTERS_REACH, LEAVES_DISTANCE, LEAVES_REACH, distanceWatches, hasOwnEntries, raiseDistanceEvent, raiseReachEvent, type DistanceWatch } from "../../lib/entries/movementEvents.js";
 
 export { meleeReach };
 import { isDisengaged, isForcedAction, speedFor } from "./movement.js";
@@ -128,7 +128,9 @@ export function possibleReactors(mover: TokenDocument.Implementation): { token: 
 interface Watcher {
   token: TokenDocument.Implementation, reach: number, attacks: boolean, enters: boolean, leaves: boolean,
   /** A readied use watching this distance around its readier (lib/deferredTriggers.ts) */
-  readied?: MovementWatch, key?: string
+  readied?: MovementWatch, key?: string,
+  /** A distance the mover's own rule watches around its anchor (`token`): leavesDistance / entersDistance */
+  distance?: DistanceWatch
 }
 export interface Crossing { index: number, leaving: Watcher[], entering: Watcher[] }
 
@@ -140,6 +142,9 @@ function watchersFor(mover: TokenDocument.Implementation): Watcher[] {
   // Readied uses watch in or out of combat
   const readied: Watcher[] = movementWatches(mover).map(watch =>
     ({ token: watch.readier, reach: watch.within, attacks: false, enters: watch.enters, leaves: watch.leaves, readied: watch, key: `readied:${watch.use.id}` }));
+  // The mover's own rules' distances, in or out of combat (Compelled Duel's 30 feet from the caster)
+  readied.push(...distanceWatches(mover).map(watch =>
+    ({ token: watch.anchor, reach: watch.within, attacks: false, enters: watch.enters, leaves: watch.leaves, distance: watch, key: `distance:${watch.key}` })));
   const combat = combatOfToken(mover);
   if (!combat?.started || !mover.actor) return readied;
   const watchers = new Map<string, Watcher>();
@@ -165,8 +170,11 @@ function watchersFor(mover: TokenDocument.Implementation): Watcher[] {
  */
 export function firstCrossing(path: Position[], watchers: Watcher[], skip: Set<string> = new Set()): Crossing | undefined {
   const inReach = (p: Position, w: Watcher) => footprintDistance(p, w.token) <= w.reach + 1e-6;
+  // A rule's distance (not a reach): already beyond it, a step farther away is leaving too (closer is allowed)
+  const fartherOut = (from: Position, to: Position, w: Watcher) => !!w.distance && !inReach(from, w) && footprintDistance(to, w.token) > footprintDistance(from, w.token) + 1e-6;
   for (let i = 1; i < path.length; i++) {
-    const leaving = watchers.filter(w => (w.attacks || w.leaves) && !skip.has(leaveKey(w)) && inReach(path[i - 1], w) && !inReach(path[i], w));
+    const leaving = watchers.filter(w => (w.attacks || w.leaves) && !skip.has(leaveKey(w))
+      && ((inReach(path[i - 1], w) && !inReach(path[i], w)) || fartherOut(path[i - 1], path[i], w)));
     if (leaving.length) return { index: i - 1, leaving, entering: [] };
     const entering = watchers.filter(w => w.enters && !skip.has(enterKey(w)) && !inReach(path[i - 1], w) && inReach(path[i], w));
     if (entering.length) return { index: i, leaving: [], entering };
@@ -214,8 +222,10 @@ async function splitMove(mover: TokenDocument.Implementation, path: PathWaypoint
     await animationDone(mover);
   }
   const moverName = mover.name ?? "";
+  let halted = false;
   for (const w of crossing.leaving.filter(w => w.leaves)) {
-    if (w.readied) await watchCrossed(w.readied, mover, "leaves", i18n("midi-qol.Deferred.Left").replace("{name}", moverName));
+    if (w.distance) halted = await raiseDistanceEvent(LEAVES_DISTANCE, mover, w.distance, action) || halted;
+    else if (w.readied) await watchCrossed(w.readied, mover, "leaves", i18n("midi-qol.Deferred.Left").replace("{name}", moverName));
     else await raiseReachEvent(LEAVES_REACH, w.token, mover, { movementAction: action, reach: w.reach });
   }
   for (const w of provoked) {
@@ -223,10 +233,13 @@ async function splitMove(mover: TokenDocument.Implementation, path: PathWaypoint
     catch (err) { console.error("midi-qol | opportunity attack", err); }
   }
   for (const w of crossing.entering) {
-    if (w.readied) await watchCrossed(w.readied, mover, "enters", i18n("midi-qol.Deferred.Entered").replace("{name}", moverName));
+    if (w.distance) halted = await raiseDistanceEvent(ENTERS_DISTANCE, mover, w.distance, action) || halted;
+    else if (w.readied) await watchCrossed(w.readied, mover, "enters", i18n("midi-qol.Deferred.Entered").replace("{name}", moverName));
     else await raiseReachEvent(ENTERS_REACH, w.token, mover, { movementAction: action, reach: w.reach });
   }
-  if (!rest.length || stopped(mover, String(rest.at(-1)?.action ?? "walk"))) return;
+  // A rule stopped it here (leavesDistance's abort), or it can't go on
+  if (halted) ui.notifications?.info(i18n("midi-qol.Movement.Stopped").replace("{name}", moverName));
+  if (halted || !rest.length || stopped(mover, String(rest.at(-1)?.action ?? "walk"))) return;
   await mover.move(rest.map(waypoint) as never, options as never);
 }
 

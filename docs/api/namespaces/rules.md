@@ -55,7 +55,7 @@ For the TroubleShooter: the world's actors and the viewed scene's unlinked token
 
 **Returns** `Promise<{ actors: { name: string, rows: AutomationRow[] }[], overlays: OverlayRow[] }>`
 
-Defined in `module/lib/entries/overlays.ts:957`
+Defined in `module/lib/entries/overlays.ts:958`
 
 ### for
 
@@ -122,7 +122,7 @@ Edit an item as an overlay: the world's overlay for its identifier (made empty w
 
 **Returns** `Promise<Item.Implementation | undefined>`
 
-Defined in `module/lib/entries/overlays.ts:821`
+Defined in `module/lib/entries/overlays.ts:822`
 
 ### register
 
@@ -161,7 +161,7 @@ Register settings for an automation's creatures (also an overlay compendium's it
 
 **Returns** `() => void`: unregisters them
 
-Defined in `module/lib/entries/config.ts:55`
+Defined in `module/lib/entries/config.ts:63`
 
 ### registerOverlay
 
@@ -235,7 +235,7 @@ The difference between an item and its base (its compendium source) as a world o
 
 **Returns** `Promise<Item.Implementation | undefined>`
 
-Defined in `module/lib/entries/overlays.ts:848`
+Defined in `module/lib/entries/overlays.ts:849`
 
 ### sources
 

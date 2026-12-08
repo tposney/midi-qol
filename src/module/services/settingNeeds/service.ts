@@ -58,7 +58,7 @@ export async function setSetting(setting: string, value: unknown): Promise<void>
 export function needMet(need: SettingNeed, value: unknown): boolean {
   const expected = need.expected === undefined ? need.fix : need.expected;
   if (typeof expected === "function") return !!(expected as (value: unknown) => boolean)(value);
-  return foundry.utils.objectsEqual({ v: value }, { v: expected });
+  return foundry.utils.equals({ v: value }, { v: expected });
 }
 
 /** Every contributor's needs that aren't met now */

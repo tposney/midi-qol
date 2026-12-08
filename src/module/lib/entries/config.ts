@@ -5,20 +5,28 @@ import { creatureKeys } from "../creatureKeys.js";
 import type { FoundEntry } from "./types.js";
 import type { Activity } from "../../../globals.js";
 import { entryGiver } from "./givenEntries.js";
+import { modelFields } from "./modelFields.js";
+import { evalCondition } from "../../utils.js";
 
 /*
  * An item's automation settings: what its automation lets the item's owner choose (Spirit Guardians' damage type), as
  * CPR's automations have a config. The automation declares its fields (`flags.midi-qol.configSpec`); the owner's values
  * are `flags.midi-qol.config`. Every entry of the item (its own, its activities', its effects' wherever applied) reads
- * them as `config.<key>` in conditions and `@config.<key>` in formulas, a field's default when unset.
+ * them as `config.<key>` in conditions and `@config.<key>` in formulas, a field's default when unset. The settings are a
+ * schema (configSchema): the rules form draws and saves them as it does a rule's fields.
  */
 
 export interface ConfigField {
   key: string;
   label: string;
   type: "select" | "number" | "text" | "checkbox";
-  /** select: its values, or a named list (entryOptions) with values of the field's own first */
-  options?: readonly FieldOption[] | { list: string, extra?: readonly FieldOption[] };
+  /**
+   * select: its values, a named list (entryOptions) with values of the field's own first, or the owner's items a
+   * condition admits (`type`, `name`, `identifier`, `system`: Agonizing Blast's cantrips), by identifier
+   */
+  options?: readonly FieldOption[] | { list: string, extra?: readonly FieldOption[] } | { items: string };
+  /** select: several may be chosen (one is stored as itself, several as a list) */
+  multiple?: boolean;
   default?: unknown;
   /**
    * The default for a creature's item, by the creature (`flags.cat.identifier`, else its name slugified): one
@@ -100,12 +108,35 @@ export function configValues(item: ConfigItem): Record<string, unknown> {
   return values;
 }
 
-export function configOptions(field: ConfigField): FieldOption[] {
+const identifierOf = (item: Item.Implementation) => (item.system as { identifier?: string }).identifier || item.name.slugify({ strict: true });
+
+export function configOptions(field: ConfigField, item?: ConfigItem): FieldOption[] {
   const options = field.options;
   if (!options) return [];
   if (Array.isArray(options)) return [...options];
+  if ("items" in options) {
+    const owner = item instanceof Item ? item.actor : undefined;
+    return (owner?.items.contents ?? []).filter(i => !!evalCondition(options.items, { type: i.type, name: i.name, identifier: identifierOf(i), system: i.system }, { errorReturn: false }))
+      .map(i => ({ value: identifierOf(i), label: i.name }));
+  }
   const named = options as { list: string, extra?: readonly FieldOption[] };
   return [...(named.extra ?? []), ...optionList(named.list)];
+}
+
+/** The item's settings as a schema: what the rules form draws (a select's choices read as it is drawn) */
+export function configSchema(item: ConfigItem): foundry.data.fields.DataSchema {
+  const f = foundry.data.fields;
+  const { SelectField, ManyField } = modelFields();
+  const schema: foundry.data.fields.DataSchema = {};
+  for (const field of configSpec(item)) {
+    const base = { required: false, label: field.label, hint: field.hint };
+    const choices = () => Object.fromEntries(configOptions(field, item).map(o => [o.value, o.label]));
+    schema[field.key] = field.type === "number" ? new f.NumberField({ ...base, nullable: true })
+      : field.type === "checkbox" ? new f.BooleanField(base)
+      : field.type === "select" ? new (field.multiple ? ManyField : SelectField)({ ...base, blank: true }, { choices })
+      : new f.StringField({ ...base, blank: true });
+  }
+  return schema;
 }
 
 type NamedActivity = Activity & { name?: string, midiProperties?: { identifier?: string } };

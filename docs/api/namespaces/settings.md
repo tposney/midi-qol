@@ -65,7 +65,7 @@ A player's value of a setting that moved from this device to the player: copied 
 
 **Returns** `Promise<void>`
 
-Defined in `module/settings.ts:1902`
+Defined in `module/settings.ts:1903`
 
 ### register
 

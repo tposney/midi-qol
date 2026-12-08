@@ -4,7 +4,7 @@
 
 Figures worked out from a damage entry or a use's rolls: amounts, healingAdjusted, healingAdjustedRolls, byCategory, sumRolls
 
-Defined in `module/utils.ts:627`
+Defined in `module/utils.ts:628`
 
 ## Index
 
@@ -34,7 +34,7 @@ A calculated list's amounts: { amount, healing, temp, vitality, tempMax }
 
 **Returns** `{ amount: number; temp: number; healing: number; vitality: number; tempMax: number }`
 
-Defined in `module/utils.ts:500`
+Defined in `module/utils.ts:501`
 
 ### byCategory
 
@@ -52,7 +52,7 @@ A damage entry's lists by midi's category, as `damageDetails` held them before 1
 
 **Returns** `DamageDetailsByCategory`
 
-Defined in `module/utils.ts:593`
+Defined in `module/utils.ts:594`
 
 ### healingAdjusted
 
@@ -70,7 +70,7 @@ Damage plus healing (healing counts as negative) from an entry or its `calculate
 
 **Returns** `number`
 
-Defined in `module/utils.ts:613`
+Defined in `module/utils.ts:614`
 
 ### healingAdjustedRolls
 
@@ -88,7 +88,7 @@ A use's rolls summed with healing as negative and temporary hit points left out:
 
 **Returns** `number`
 
-Defined in `module/utils.ts:623`
+Defined in `module/utils.ts:624`
 
 ### sumRolls
 
@@ -107,4 +107,4 @@ The total of damage rolls; rolls of type "midi-none" are left out.
 
 **Returns** `number`
 
-Defined in `module/utils.ts:7637`
+Defined in `module/utils.ts:7645`

@@ -2,6 +2,7 @@ import { i18n } from "../../midi-qol.js";
 import { tagDefinition, tagNames } from "../lib/tags.js";
 import { conditionProblem, unknownNames } from "../lib/entries/conditionPhrases.js";
 import { conditionText } from "../lib/entries/conditionVocabulary.js";
+import { conditionHelpers, createConditionData } from "../utils.js";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -25,7 +26,29 @@ const creatureTypeList = () => Object.keys(CONFIG.DND5E?.creatureTypes ?? {}).jo
 const kindsInfo = (who: string) => `Everything ${who} is, lower case: its type (${creatureTypeList()}), each subtype and its species' name and identifier (elf, high-elf). kinds.has("undead"), or isA("undead")`;
 const isAInfo = () => `Whether a creature is any of these (one of its kinds: ${creatureTypeList()}, a subtype, a species): isA("elf", "fiend") for the condition's creature (the target), isA(source, "undead") for a named one`;
 
-function buildConditionCompletions(api: any): Record<string, any> {
+/** A completion for a value of condition data, its kind from the value (a lazily made field is not made to find it) */
+function fieldCompletion(holder: object, key: string, info: string): Record<string, any> {
+  const descriptor = Object.getOwnPropertyDescriptor(holder, key);
+  const value = descriptor && !descriptor.get ? descriptor.value : undefined;
+  const detail = descriptor?.get ? "lazy" : value instanceof Set ? "Set" : Array.isArray(value) ? "array" : value === null ? "null" : typeof value;
+  return { type: typeof value === "function" ? "function" : "property", detail, info };
+}
+
+/**
+ * The condition data midi makes for the edited document's actor (the actor as its own target): every field it has is
+ * offered, so a field added to createConditionData is offered without a change here
+ */
+function sampleConditionData(parent: Actor | Item | null | undefined): Record<string, any> {
+  const actor = parent instanceof Actor ? parent : parent?.parent instanceof Actor ? parent.parent : (game.user?.character ?? game.actors?.contents[0]);
+  if (!actor) return {};
+  try {
+    return createConditionData({ actor: actor as Actor.Implementation, target: actor as Actor.Implementation, item: parent instanceof Item ? parent : undefined }) as Record<string, any>;
+  } catch {
+    return {};
+  }
+}
+
+function buildConditionCompletions(api: any, parent?: Actor | Item | null): Record<string, any> {
   const completions: Record<string, any> = {};
   const tree = api.tree;
 
@@ -93,6 +116,9 @@ function buildConditionCompletions(api: any): Record<string, any> {
       canSense: { type: "property", detail: "boolean", info: "Whether target can sense the attacker" },
       canSee: { type: "property", detail: "boolean", info: "Whether target can see the attacker" },
       isCombatTurn: { type: "property", detail: "boolean", info: "Whether it's the target's combat turn" },
+      name: { type: "property", detail: "string", info: "The target's name (its token's)" },
+      effects: { type: "property", detail: "array", info: "The target's active effects: { name, origin, statuses }" },
+      sizeRank: { type: "property", detail: "number", info: "The target's size, tiny 0 to gargantuan 5" },
     }
   };
 
@@ -157,57 +183,10 @@ function buildConditionCompletions(api: any): Record<string, any> {
   if (tree.CONFIG) completions.CONFIG = cloneWithExtras(tree.CONFIG);
   if (tree.CONST) completions.CONST = cloneWithExtras(tree.CONST);
 
-  // Sandbox helpers (merged by asyncMySafeEval/mySafeEval)
-  const midiChildren = tree.MidiQOL?.children ?? {};
-
-  completions.Roll = cloneWithExtras(tree.Roll,
-    { info: "Foundry Roll class for dice expressions" }
-  );
-
-  // Also on MidiQOL
-  for (const fn of [
-    "findNearby", "findNearbyCount", "checkNearby", "hasCondition",
-    "checkIncapacitated", "canSee", "canSense", "computeDistance",
-    "checkActivityRange", "checkDistance", "contestedRoll", "sizeNumeric",
-  ]) {
-    if (midiChildren[fn]) completions[fn] = midiChildren[fn];
-  }
-
-  // Only in the sandbox
-  completions.checkDefeated = {
-    type: "function",
-    detail: "(actorRef) => 0 | 1",
-    info: "Check if actor/token is defeated.\nReturns: 1 if defeated, 0 if not"
-  };
-  completions.fromUuidSync = {
-    type: "function",
-    detail: "(uuid) => Document | null",
-    info: "Synchronously resolve a UUID to a Document"
-  };
-  completions.confirm = {
-    type: "function",
-    detail: "(message) => Promise<boolean>",
-    info: "Show a confirmation dialog (async only)"
-  };
-  completions.nonWorkflowTargetedToken = {
-    type: "property",
-    detail: "string",
-    info: "UUID of the first user-targeted token (outside workflow context)"
-  };
-  completions.combat = cloneWithExtras(tree.game?.children?.combat ?? tree.combat,
-    { detail: "Combat", info: "Active combat encounter (game.combat)" }
-  );
-  completions.isA = { type: "function", detail: "(creature?, ...types) => boolean", info: isAInfo() };
-  completions.evalRaceOrType = {
-    type: "function",
-    detail: "(actor) => string",
-    info: "Get race (PCs) or creature type (NPCs) of an actor"
-  };
-  completions.evalTypeOrRace = {
-    type: "function",
-    detail: "(actor) => string",
-    info: "Get creature type (NPCs) or race (PCs) of an actor"
-  };
+  // The sandbox's helpers, from the table it is built from
+  for (const [name, helper] of Object.entries(conditionHelpers())) completions[name] = { type: helper.detail.startsWith("(") ? "function" : "property", detail: helper.detail, info: helper.info };
+  if (tree.Roll) completions.Roll = cloneWithExtras(tree.Roll, { info: completions.Roll?.info });
+  if (completions.combat) completions.combat = cloneWithExtras(tree.game?.children?.combat ?? tree.combat, completions.combat);
   // getRollData() fields are at the root too (abilities.str.mod)
   if (actorSystemChildren) {
     for (const [key, value] of Object.entries(actorSystemChildren as Record<string, any>)) {
@@ -217,6 +196,11 @@ function buildConditionCompletions(api: any): Record<string, any> {
     }
   }
 
+  // What the condition data has that isn't described above
+  const sample = sampleConditionData(parent);
+  for (const key of Object.keys(sample)) completions[key] ??= fieldCompletion(sample, key, "Condition data");
+  const target = sample.target;
+  if (target && typeof target === "object") for (const key of Object.keys(target)) completions.target.children[key] ??= fieldCompletion(target, key, "The target's data");
   return completions;
 }
 
@@ -224,7 +208,6 @@ function buildConditionCompletions(api: any): Record<string, any> {
  * The Blockly editor's categories: JS code paths to completion entries, only what the condition sandbox has.
  */
 function buildBlocklyCategories(api: any): Record<string, Record<string, any>> {
-  const midiChildren = api.tree?.MidiQOL?.children ?? {};
   // getRollData() puts system data at its root: actor.abilities.str.mod, not actor.system.abilities.str.mod
   const actorSystemChildren = api.tree?.actor?.children?.system?.children ?? {};
 
@@ -314,19 +297,8 @@ function buildBlocklyCategories(api: any): Record<string, Record<string, any>> {
       combatTurn: { type: "property", detail: "number", info: "Current combat turn number" },
       isCombatTurn: { type: "property", detail: "boolean", info: "Whether it's the actor's combat turn" },
     },
-    "Functions": {
-      ...(midiChildren.findNearby ? { findNearby: midiChildren.findNearby } : {}),
-      ...(midiChildren.findNearbyCount ? { findNearbyCount: midiChildren.findNearbyCount } : {}),
-      ...(midiChildren.checkNearby ? { checkNearby: midiChildren.checkNearby } : {}),
-      ...(midiChildren.hasCondition ? { hasCondition: midiChildren.hasCondition } : {}),
-      ...(midiChildren.checkIncapacitated ? { checkIncapacitated: midiChildren.checkIncapacitated } : {}),
-      ...(midiChildren.computeDistance ? { computeDistance: midiChildren.computeDistance } : {}),
-      ...(midiChildren.sizeNumeric ? { sizeNumeric: midiChildren.sizeNumeric } : {}),
-      checkDefeated: { type: "function", detail: "(actorRef) => 0 | 1", info: "Check if actor/token is defeated" },
-      fromUuidSync: { type: "function", detail: "(uuid) => Document | null", info: "Synchronously resolve a UUID to a Document" },
-      evalRaceOrType: { type: "function", detail: "(actor) => string", info: "Get race (PCs) or creature type (NPCs) of an actor" },
-      evalTypeOrRace: { type: "function", detail: "(actor) => string", info: "Get creature type (NPCs) or race (PCs) of an actor" },
-    },
+    "Functions": Object.fromEntries(Object.entries(conditionHelpers()).filter(([, helper]) => helper.detail.startsWith("("))
+      .map(([name, helper]) => [name, { type: "function", detail: helper.detail, info: helper.info }])),
   };
 }
 
@@ -465,8 +437,8 @@ export class ConditionEditor extends HandlebarsApplicationMixin(ApplicationV2) {
     const macroAutoComplete = (game as any).modules?.get("macro-autocomplete");
     const api = macroAutoComplete?.api;
     // What entries, reactions and tags add comes from their registries, over the hand-kept base
-    const completions = api?.setContextCompletions ? { ...buildConditionCompletions(api), ...entryCompletions() } : undefined;
-    this.#watchValue(ConditionEditor.knownNames());
+    const completions = api?.setContextCompletions ? { ...buildConditionCompletions(api, this.parentDoc), ...entryCompletions() } : undefined;
+    this.#watchValue(ConditionEditor.knownNames(this.parentDoc));
     if (!api?.setContextCompletions || !completions) return;
 
     const blocklyCategories = buildBlocklyCategories(api);
@@ -474,9 +446,9 @@ export class ConditionEditor extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   /** The names a condition may read: what the autocomplete offers, and JavaScript's own; undefined without the autocomplete module */
-  static knownNames(): Set<string> | undefined {
+  static knownNames(parent?: Actor | Item | null): Set<string> | undefined {
     const api = (game as any).modules?.get("macro-autocomplete")?.api;
-    return api?.setContextCompletions ? new Set([...Object.keys(buildConditionCompletions(api)), ...Object.keys(entryCompletions()), ...JS_GLOBALS]) : undefined;
+    return api?.setContextCompletions ? new Set([...Object.keys(buildConditionCompletions(api, parent)), ...Object.keys(entryCompletions()), ...JS_GLOBALS]) : undefined;
   }
 
   /**

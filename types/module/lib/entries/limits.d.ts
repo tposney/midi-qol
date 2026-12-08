@@ -20,7 +20,7 @@ export declare function usedUnder(record: LimitRecord | undefined, stamp: string
 export declare function withinLimit(limit: EntryLimit | undefined, record: LimitRecord | undefined, stamp: string | undefined): boolean;
 /** The record after one more use under this stamp */
 export declare function spendLimit(record: LimitRecord | undefined, stamp: string): LimitRecord;
-/** The stored records whose stamp is still current (this turn's, this round's, today's, or a total) */
+/** The stored records whose stamp is still current (this turn's, this round's, this combat's, today's, or a total) */
 export declare function pruneLimits(records: readonly StoredLimit[], combat: CombatPosition | undefined, worldTime?: number): StoredLimit[];
 /** The stored records after one more use of `key` under `stamp` (pruned to the current combat event) */
 export declare function spendStoredLimit(records: readonly StoredLimit[], key: string, stamp: string, combat: CombatPosition | undefined, worldTime?: number): StoredLimit[];

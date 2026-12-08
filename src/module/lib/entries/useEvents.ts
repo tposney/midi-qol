@@ -191,14 +191,22 @@ interface UseContributions {
   modifiers: { actorUuid: string, rolls?: readonly RollKind[], modifier: RollModifier }[];
   damage: DamageContribution[];
   damageChanges: { targetUuid?: string, stage: DamageStage, change: DamageChange }[];
+  /** An attack's critical at a lower natural roll, against one target or all (`modifier` criticalThreshold) */
+  thresholds: { targetUuid?: string, value: number, label: string, source: string }[];
 }
 
 const contributions = new WeakMap<Workflow, UseContributions>();
 
 function contributionsOf(workflow: Workflow): UseContributions {
   let found = contributions.get(workflow);
-  if (!found) contributions.set(workflow, found = { modifiers: [], damage: [], damageChanges: [] });
+  if (!found) contributions.set(workflow, found = { modifiers: [], damage: [], damageChanges: [], thresholds: [] });
   return found;
+}
+
+/** The lowest critical threshold the use's rules give its attack against a target, with why */
+export function criticalThresholdFor(workflow: Workflow, targetUuid: string | null | undefined): { value: number, label: string, source: string } | undefined {
+  const found = contributions.get(workflow)?.thresholds.filter(t => !t.targetUuid || t.targetUuid === targetUuid) ?? [];
+  return found.sort((a, b) => a.value - b.value)[0];
 }
 
 /** What the entry is called on a card: the action's label, else its document's name */
@@ -301,6 +309,14 @@ export async function withActivityModifiers<T>(run: ActionRun, activityUuid: str
 async function modifierAction(run: ActionRun) {
   const workflow = run.context.workflow;
   if (!workflow || !isUseEvent(run.eventId)) return;
+  // A lower critical threshold for the attack: against the event's target, else every target
+  if (run.action.mode === "criticalThreshold") {
+    const value = Number(run.action.value);
+    if (!Number.isFinite(value)) return;
+    contributionsOf(workflow).thresholds.push({ targetUuid: run.context.target?.uuid ?? undefined, value, label: labelOf(run),
+      source: `${(run.found.document as { uuid?: string }).uuid ?? ""}#${run.found.entry.id}` });
+    return;
+  }
   const modifier = modifierOf(run);
   if (!modifier) return;
   const rolls = rollKinds(run.action.rolls);
@@ -393,11 +409,11 @@ export async function useDamageAction(run: ActionRun, healing: boolean) {
     ...(typeof run.action.as === "string" && run.action.as ? { name: run.action.as } : {}) });
 }
 
-/** `{ type: "damageChange", stage, amount?, multiplier?, damageTypes?, for? }`: a change to the damage a target takes (the event's target, else every target) */
+/** `{ type: "damageChange", stage, amount?, multiplier?, keepAt?, damageTypes?, for? }`: a change to the damage a target takes (the event's target, else every target); `keepAt` (stage complete): it is left at least that many hit points */
 async function damageChangeAction(run: ActionRun) {
   const workflow = run.context.workflow;
-  const action = run.action as { stage?: DamageStage, amount?: number | string, multiplier?: number | string, damageTypes?: string[] };
-  const spec = { stage: action.stage, amount: action.amount, multiplier: action.multiplier, types: action.damageTypes };
+  const action = run.action as { stage?: DamageStage, amount?: number | string, multiplier?: number | string, keepAt?: number | string, damageTypes?: string[] };
+  const spec = { stage: action.stage, amount: action.amount, multiplier: action.multiplier, keepAt: action.keepAt, types: action.damageTypes };
   if (!workflow) return;
   const stage = spec.stage ?? "complete";
   if (!DAMAGE_STAGES.includes(stage)) {
@@ -407,7 +423,8 @@ async function damageChangeAction(run: ActionRun) {
   const changeFor = async (rollData: Record<string, unknown>): Promise<DamageChange> => {
     const amount = typeof spec.amount === "string" ? await rolled(spec.amount, rollData) : spec.amount;
     const multiplier = typeof spec.multiplier === "string" ? await rolled(spec.multiplier, rollData) : spec.multiplier;
-    return { label: labelOf(run), ...(amount !== undefined ? { amount } : {}), ...(multiplier !== undefined ? { multiplier } : {}), ...(spec.types ? { types: spec.types } : {}) };
+    const keepAt = typeof spec.keepAt === "string" ? await rolled(spec.keepAt, rollData) : spec.keepAt;
+    return { label: labelOf(run), ...(amount !== undefined ? { amount } : {}), ...(multiplier !== undefined ? { multiplier } : {}), ...(keepAt !== undefined ? { keepAt } : {}), ...(spec.types ? { types: spec.types } : {}) };
   };
   const store = contributionsOf(workflow).damageChanges;
   const target = run.context.target;
@@ -577,9 +594,12 @@ const chosenDiceControl: PromptControlContributor = {
   wire: element => wireDicePickers(element)
 };
 
-/** `{ abort: reason }`: the use stops (at use.configure, before anything is spent) */
+/** `{ abort: reason }`: the use stops (at use.configure, before anything is spent); at a cancellable event that isn't a use's (spendingReaction), that doesn't happen */
 async function abortAction(run: ActionRun) {
   const workflow = run.context.workflow;
+  // At a cancellable event that isn't a use's (spendingReaction): what it is about doesn't happen
+  const cancel = (run.context.event as { cancel?: unknown } | undefined)?.cancel;
+  if (typeof cancel === "function" && (!workflow || !isUseEvent(run.eventId))) return void cancel();
   if (!workflow || !isUseEvent(run.eventId)) return;
   const reason = typeof run.action.reason === "string" ? run.action.reason : labelOf(run);
   ui.notifications?.warn(`${workflow.activity?.name ?? workflow.item?.name}: ${reason}`);

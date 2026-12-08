@@ -6,7 +6,7 @@ A workflow that never runs its steps (every step suspends): it gives code outsid
 
 Extends `Workflow`: only its own members are listed here.
 
-Defined in `module/Workflow.ts:7633`
+Defined in `module/Workflow.ts:7637`
 
 ## Index
 
@@ -25,7 +25,7 @@ actor: Actor.Implementation
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:7645`
+Defined in `module/Workflow.ts:7649`
 
 ## Methods
 
@@ -45,4 +45,4 @@ Run the workflow from `newState` (a step id or a state method) until it suspends
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:7649`
+Defined in `module/Workflow.ts:7653`

@@ -49,7 +49,7 @@ import { bonusCheck, defaultRollOptions, buildPreComputedAdvantageMap, checkActi
 import { collectRollModifiers } from "./services/rollModifiers/service.js";
 import { collectDamageContributions } from "./services/damageContributions/service.js";
 import { reveals } from "./services/revealPolicy/service.js";
-import { raiseUseEvents } from "./lib/entries/useEvents.js";
+import { criticalThresholdFor, raiseUseEvents } from "./lib/entries/useEvents.js";
 import { runOnUseLines } from "./lib/entries/onUseRun.js";
 import { entryCoverFor } from "./lib/entries/serviceEvents.js";
 import { applyRetarget, takeRetarget } from "./lib/entries/redirection.js";
@@ -3991,6 +3991,10 @@ export class Workflow {
       if (Number.isFinite(value) && value < this.#rollFace.threshold && this.#rollFace.face >= value)
         part.critical.setNatural("grants.criticalThreshold", `${i18n("DND5E.Roll")} >= ${value} (${name})`);
     }
+    // The attacker's rules (a modifier criticalThreshold: Undaunted Warrior against monstrosities)
+    const ruled = criticalThresholdFor(this, target.uuid);
+    if (ruled && ruled.value < this.#rollFace.threshold && this.#rollFace.face >= ruled.value)
+      part.critical.setNatural(ruled.source, `${i18n("DND5E.Roll")} >= ${ruled.value} (${ruled.label})`);
     const actionType = this.activity?.actionType;
     const keys = (flagPath: string) => {
       const flag = flagPath.slice(midiFlag("").length);

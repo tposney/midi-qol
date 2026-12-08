@@ -5,7 +5,8 @@
  * - bonus: extra damage of one type (a new part, so resistances still apply to it);
  * - flatReduction: a fixed amount off the matching parts, before resistances (spread proportionally, never below 0);
  * - percentReduction: the matching parts scaled, after resistances;
- * - complete: a last flat or scaled change, after everything else.
+ * - complete: a last flat or scaled change, after everything else; or `keepAt`: no more damage than leaves the target that
+ *   many hit points (Undeathly Fortitude: 1 instead of 0).
  *
  * Parts are not rounded here: a spread or scaled part may be fractional, as dnd5e's own halved parts are, and dnd5e
  * rounds the target's total once (down for damage). A change says either an amount or a multiplier, never both.
@@ -23,6 +24,8 @@ export interface DamageChange {
   amount?: number;
   /** Scale factor (percentReduction, complete): 0.5 halves, 0 removes. */
   multiplier?: number;
+  /** complete: the hit points (with temporary ones) the target keeps at least; the damage is cut to fit */
+  keepAt?: number;
   /** Shown on the damage card. */
   label: string;
 }
@@ -53,7 +56,7 @@ function distribute(parts: DamagePart[], amount: number): number {
  * (not healing, temp HP or display-only entries); a change that names healing or temphp touches those (a "can't regain
  * hit points" change names healing).
  */
-export function applyDamageChange(stage: DamageStage, parts: DamagePart[], change: DamageChange, counts: (part: DamagePart) => boolean = () => true): ChangeResult {
+export function applyDamageChange(stage: DamageStage, parts: DamagePart[], change: DamageChange, counts: (part: DamagePart) => boolean = () => true, hitPoints?: number): ChangeResult {
   const named = (p: DamagePart) => !!change.types?.includes(p.type) && ["healing", "temphp"].includes(p.type);
   const matching = parts.filter(p => (counts(p) || named(p)) && (!change.types || change.types.includes(p.type)));
   const { amount, multiplier } = change;
@@ -79,6 +82,12 @@ export function applyDamageChange(stage: DamageStage, parts: DamagePart[], chang
       return { applied };
     }
     case "complete": {
+      if (finite(change.keepAt)) {
+        if (!finite(hitPoints)) return { applied: 0, problem: "keepAt needs the target's hit points" };
+        const total = matching.reduce((sum, p) => sum + Math.max(0, p.value), 0);
+        const most = Math.max(0, hitPoints - change.keepAt);
+        return { applied: total > most ? distribute(matching, most - total) : 0 };
+      }
       if (finite(multiplier) && multiplier >= 0) return applyDamageChange("percentReduction", parts, change, counts);
       if (finite(amount) && amount !== 0) return { applied: distribute(matching, amount) };
       return { applied: 0, problem: "a complete-stage change needs an amount or a multiplier" };

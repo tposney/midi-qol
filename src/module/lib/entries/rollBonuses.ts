@@ -47,7 +47,7 @@ function withReaction(cost: BonusCost | undefined, reaction: boolean): BonusCost
 
 /** The roll bonuses the actor's entries offer for this roll */
 async function entryCandidates(query: RollBonusQuery): Promise<BonusCandidate[]> {
-  const context: EventContext = { actor: query.actor, workflow: query.workflow, activity: query.activity, item: query.item, event: { kind: query.kind } };
+  const context: EventContext = { actor: query.actor, workflow: query.workflow, activity: query.activity, item: query.item, event: { kind: query.kind, ability: query.ability, skill: query.skill, tool: query.tool } };
   const byEntry = new Map<string, { found: FoundEntry, phases: BonusPhase[] }>();
   for (const eventId of ROLL_EVENTS) {
     for (const f of collectEntries(eventId, context)) {

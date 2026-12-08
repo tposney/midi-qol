@@ -2,7 +2,7 @@
 
 [midi-qol API](README.md) / Missing comments
 
-522 names have no description in the source.
+523 names have no description in the source.
 
 - MidiQOL.actionQueue
 - MidiQOL.attack.cancel
@@ -86,6 +86,7 @@
 - MidiQOL.internals.conditionText
 - MidiQOL.internals.CONFIG_PARTS
 - MidiQOL.internals.configOptions
+- MidiQOL.internals.configSchema
 - MidiQOL.internals.configSettings
 - MidiQOL.internals.contributedEventText
 - MidiQOL.internals.convertOnUse
@@ -529,13 +530,13 @@
 
 ## Parameters without @param
 
-22 described functions have a parameter with no @param text; 217 more are functions with no description at all.
+22 described functions have a parameter with no @param text; 218 more are functions with no description at all.
 
 ### Described functions
 
 | Function | Parameters without @param | Defined in |
 |---|---|---|
-| `MidiQOL.damageTotals.amounts` | damageDetail | module/utils.ts:500 |
+| `MidiQOL.damageTotals.amounts` | damageDetail | module/utils.ts:501 |
 | `MidiQOL.entries.registerEditorSection` | section | module/lib/entries/editorSections.ts:56 |
 | `MidiQOL.entries.registerHome` | id, provider | module/lib/entries/homes.ts:69 |
 | `MidiQOL.hiding.lightLevelAt` | point | module/lib/hidingSpot.ts:19 |
@@ -550,7 +551,7 @@
 | `MidiQOL.TokenDocumentSet#add` | member | module/lib/tokenDocumentSet.ts:161 |
 | `MidiQOL.TokenDocumentSet#delete` | member | module/lib/tokenDocumentSet.ts:167 |
 | `MidiQOL.TokenDocumentSet#forEach` | callback, thisArg | module/lib/tokenDocumentSet.ts:197 |
-| `MidiQOL.Workflow#callDamageHooksAndMacros` | damages, token | module/Workflow.ts:6240 |
+| `MidiQOL.Workflow#callDamageHooksAndMacros` | damages, token | module/Workflow.ts:6244 |
 | `MidiQOL.Workflow#criticalAgainst` | target | module/Workflow.ts:1423 |
 | `MidiQOL.Workflow#fumbleAgainst` | target | module/Workflow.ts:1429 |
 | `MidiQOL.Workflow#isDropped` | target | module/Workflow.ts:1017 |
@@ -613,62 +614,63 @@
 | `MidiQOL.internals.canEditEntries` | document | module/api/internals.ts:58 |
 | `MidiQOL.internals.conditionInWords` | expression | module/api/internals.ts:69 |
 | `MidiQOL.internals.conditionText` | expression | module/api/internals.ts:70 |
-| `MidiQOL.internals.configOptions` | field | module/api/internals.ts:71 |
-| `MidiQOL.internals.contributedEventText` | eventId, subject, home | module/api/internals.ts:73 |
+| `MidiQOL.internals.configOptions` | field, item | module/api/internals.ts:71 |
+| `MidiQOL.internals.configSchema` | item | module/api/internals.ts:72 |
+| `MidiQOL.internals.contributedEventText` | eventId, subject, home | module/api/internals.ts:74 |
 | `MidiQOL.internals.convertOnUse` | item | module/api/internals.ts:60 |
 | `MidiQOL.internals.convertOvertime` | effect | module/api/internals.ts:59 |
 | `MidiQOL.internals.convertRegionRules` | activity | module/api/internals.ts:67 |
-| `MidiQOL.internals.defineService` | id, options | module/api/internals.ts:74 |
-| `MidiQOL.internals.describeRuleFor` | item | module/api/internals.ts:75 |
-| `MidiQOL.internals.drawRulesSummary` | root, places, open | module/api/internals.ts:76 |
-| `MidiQOL.internals.engineWho` | who, home | module/api/internals.ts:78 |
-| `MidiQOL.internals.entries` | serviceId | module/api/internals.ts:79 |
-| `MidiQOL.internals.entriesOfDocument` | document | module/api/internals.ts:80 |
-| `MidiQOL.internals.entryHomeOf` | document | module/api/internals.ts:82 |
-| `MidiQOL.internals.entryRoot` | document | module/api/internals.ts:83 |
-| `MidiQOL.internals.entrySentence` | entry, context | module/api/internals.ts:84 |
-| `MidiQOL.internals.eventRecord` | id | module/api/internals.ts:85 |
-| `MidiQOL.internals.i18n` | key | module/api/internals.ts:86 |
-| `MidiQOL.internals.isActivity` | document | module/api/internals.ts:87 |
+| `MidiQOL.internals.defineService` | id, options | module/api/internals.ts:75 |
+| `MidiQOL.internals.describeRuleFor` | item | module/api/internals.ts:76 |
+| `MidiQOL.internals.drawRulesSummary` | root, places, open | module/api/internals.ts:77 |
+| `MidiQOL.internals.engineWho` | who, home | module/api/internals.ts:79 |
+| `MidiQOL.internals.entries` | serviceId | module/api/internals.ts:80 |
+| `MidiQOL.internals.entriesOfDocument` | document | module/api/internals.ts:81 |
+| `MidiQOL.internals.entryHomeOf` | document | module/api/internals.ts:83 |
+| `MidiQOL.internals.entryRoot` | document | module/api/internals.ts:84 |
+| `MidiQOL.internals.entrySentence` | entry, context | module/api/internals.ts:85 |
+| `MidiQOL.internals.eventRecord` | id | module/api/internals.ts:86 |
+| `MidiQOL.internals.i18n` | key | module/api/internals.ts:87 |
+| `MidiQOL.internals.isActivity` | document | module/api/internals.ts:88 |
 | `MidiQOL.internals.isOwnSheet` | app, document | module/api/internals.ts:42 |
-| `MidiQOL.internals.isReactionRule` | entry | module/api/internals.ts:88 |
-| `MidiQOL.internals.itemOfEffect` | effect | module/api/internals.ts:89 |
-| `MidiQOL.internals.matchesRole` | document, match | module/api/internals.ts:90 |
-| `MidiQOL.internals.mergeOverlay` | base, overlay | module/api/internals.ts:91 |
-| `MidiQOL.internals.mountEntries` | container, host | module/api/internals.ts:92 |
+| `MidiQOL.internals.isReactionRule` | entry | module/api/internals.ts:89 |
+| `MidiQOL.internals.itemOfEffect` | effect | module/api/internals.ts:90 |
+| `MidiQOL.internals.matchesRole` | document, match | module/api/internals.ts:91 |
+| `MidiQOL.internals.mergeOverlay` | base, overlay | module/api/internals.ts:92 |
+| `MidiQOL.internals.mountEntries` | container, host | module/api/internals.ts:93 |
 | `MidiQOL.internals.onUseConversion` | item | module/api/internals.ts:61 |
-| `MidiQOL.internals.overlayBase` | overlay, flag | module/api/internals.ts:94 |
-| `MidiQOL.internals.overlayModeOf` | item | module/api/internals.ts:95 |
-| `MidiQOL.internals.overlayNoteFor` | item | module/api/internals.ts:96 |
-| `MidiQOL.internals.overlayReach` | overlay | module/api/internals.ts:97 |
-| `MidiQOL.internals.overlayRemovedParts` | item | module/api/internals.ts:98 |
-| `MidiQOL.internals.overlaySummary` | overlay | module/api/internals.ts:99 |
+| `MidiQOL.internals.overlayBase` | overlay, flag | module/api/internals.ts:95 |
+| `MidiQOL.internals.overlayModeOf` | item | module/api/internals.ts:96 |
+| `MidiQOL.internals.overlayNoteFor` | item | module/api/internals.ts:97 |
+| `MidiQOL.internals.overlayReach` | overlay | module/api/internals.ts:98 |
+| `MidiQOL.internals.overlayRemovedParts` | item | module/api/internals.ts:99 |
+| `MidiQOL.internals.overlaySummary` | overlay | module/api/internals.ts:100 |
 | `MidiQOL.internals.overtimeConversion` | effect | module/api/internals.ts:68 |
-| `MidiQOL.internals.overtimeEntries` | effect, actor | module/api/internals.ts:101 |
-| `MidiQOL.internals.recipe` | id | module/api/internals.ts:104 |
-| `MidiQOL.internals.recipeHint` | r | module/api/internals.ts:105 |
-| `MidiQOL.internals.recipeLabel` | r | module/api/internals.ts:106 |
-| `MidiQOL.internals.recipesFor` | home | module/api/internals.ts:107 |
-| `MidiQOL.internals.recognisedTrigger` | entry, home | module/api/internals.ts:108 |
-| `MidiQOL.internals.regionRuleCount` | activity | module/api/internals.ts:102 |
-| `MidiQOL.internals.regionRulesAsEntries` | rules | module/api/internals.ts:103 |
-| `MidiQOL.internals.register` | serviceId, providerId, provider, options | module/api/internals.ts:109 |
-| `MidiQOL.internals.registerConfigPart` | id, definition | module/api/internals.ts:110 |
-| `MidiQOL.internals.reportServiceProblem` | serviceId, providerId, message, err | module/api/internals.ts:112 |
-| `MidiQOL.internals.ruleFor` | item | module/api/internals.ts:113 |
-| `MidiQOL.internals.rulesInWords` | document | module/api/internals.ts:114 |
-| `MidiQOL.internals.sectionValues` | id, data | module/api/internals.ts:115 |
-| `MidiQOL.internals.setOverlayChange` | overlay, index, value | module/api/internals.ts:116 |
-| `MidiQOL.internals.setOverlayOpener` | open | module/api/internals.ts:117 |
-| `MidiQOL.internals.setRulesOpener` | open | module/api/internals.ts:118 |
-| `MidiQOL.internals.storedWhoName` | who | module/api/internals.ts:120 |
-| `MidiQOL.internals.termName` | words | module/api/internals.ts:121 |
-| `MidiQOL.internals.triggerGroups` | home, registered | module/api/internals.ts:122 |
-| `MidiQOL.internals.triggersFor` | type | module/api/internals.ts:124 |
-| `MidiQOL.internals.triggerTypeOf` | document | module/api/internals.ts:123 |
-| `MidiQOL.internals.unusedRuleFor` | item | module/api/internals.ts:125 |
-| `MidiQOL.internals.workingItem` | data | module/api/internals.ts:126 |
-| `MidiQOL.internals.writeOverlayFrom` | overlay, working, base | module/api/internals.ts:127 |
+| `MidiQOL.internals.overtimeEntries` | effect, actor | module/api/internals.ts:102 |
+| `MidiQOL.internals.recipe` | id | module/api/internals.ts:105 |
+| `MidiQOL.internals.recipeHint` | r | module/api/internals.ts:106 |
+| `MidiQOL.internals.recipeLabel` | r | module/api/internals.ts:107 |
+| `MidiQOL.internals.recipesFor` | home | module/api/internals.ts:108 |
+| `MidiQOL.internals.recognisedTrigger` | entry, home | module/api/internals.ts:109 |
+| `MidiQOL.internals.regionRuleCount` | activity | module/api/internals.ts:103 |
+| `MidiQOL.internals.regionRulesAsEntries` | rules | module/api/internals.ts:104 |
+| `MidiQOL.internals.register` | serviceId, providerId, provider, options | module/api/internals.ts:110 |
+| `MidiQOL.internals.registerConfigPart` | id, definition | module/api/internals.ts:111 |
+| `MidiQOL.internals.reportServiceProblem` | serviceId, providerId, message, err | module/api/internals.ts:113 |
+| `MidiQOL.internals.ruleFor` | item | module/api/internals.ts:114 |
+| `MidiQOL.internals.rulesInWords` | document | module/api/internals.ts:115 |
+| `MidiQOL.internals.sectionValues` | id, data | module/api/internals.ts:116 |
+| `MidiQOL.internals.setOverlayChange` | overlay, index, value | module/api/internals.ts:117 |
+| `MidiQOL.internals.setOverlayOpener` | open | module/api/internals.ts:118 |
+| `MidiQOL.internals.setRulesOpener` | open | module/api/internals.ts:119 |
+| `MidiQOL.internals.storedWhoName` | who | module/api/internals.ts:121 |
+| `MidiQOL.internals.termName` | words | module/api/internals.ts:122 |
+| `MidiQOL.internals.triggerGroups` | home, registered | module/api/internals.ts:123 |
+| `MidiQOL.internals.triggersFor` | type | module/api/internals.ts:125 |
+| `MidiQOL.internals.triggerTypeOf` | document | module/api/internals.ts:124 |
+| `MidiQOL.internals.unusedRuleFor` | item | module/api/internals.ts:126 |
+| `MidiQOL.internals.workingItem` | data | module/api/internals.ts:127 |
+| `MidiQOL.internals.writeOverlayFrom` | overlay, working, base | module/api/internals.ts:128 |
 | `MidiQOL.multiattack.edit` | actor | module/services/multiattack/plans.ts:278 |
 | `MidiQOL.multiattack.item` | actor | module/services/multiattack/plans.ts:72 |
 | `MidiQOL.multiattack.key` | actor | module/services/multiattack/plans.ts:174 |
@@ -740,42 +742,42 @@
 | `MidiQOL.Workflow.removeItemCardButtons` | itemCardUuid, options | module/Workflow.ts:2279 |
 | `MidiQOL.Workflow.removeWorkflow` | id | module/Workflow.ts:2303 |
 | `MidiQOL.Workflow.setUse` | activity, workflow | module/Workflow.ts:439 |
-| `MidiQOL.Workflow#addRollMessageFlags` | message | module/Workflow.ts:7232 |
-| `MidiQOL.Workflow#addTargetedDamageBonus` | bonus | module/Workflow.ts:6600 |
-| `MidiQOL.Workflow#callCancellableHooks` | hookName | module/Workflow.ts:4189 |
+| `MidiQOL.Workflow#addRollMessageFlags` | message | module/Workflow.ts:7236 |
+| `MidiQOL.Workflow#addTargetedDamageBonus` | bonus | module/Workflow.ts:6604 |
+| `MidiQOL.Workflow#callCancellableHooks` | hookName | module/Workflow.ts:4193 |
 | `MidiQOL.Workflow#callHooksForAction` | prePost, action | module/Workflow.ts:2372 |
-| `MidiQOL.Workflow#callMacros` | item, macros, tag, macroPass, options | module/Workflow.ts:4432 |
-| `MidiQOL.Workflow#callMidiHooks` | hookNames | module/Workflow.ts:4181 |
+| `MidiQOL.Workflow#callMacros` | item, macros, tag, macroPass, options | module/Workflow.ts:4436 |
+| `MidiQOL.Workflow#callMidiHooks` | hookNames | module/Workflow.ts:4185 |
 | `MidiQOL.Workflow#callOnUseMacrosForAction` | prePost, action | module/Workflow.ts:2382 |
-| `MidiQOL.Workflow#checkSemiSuperSaver` | token, abilities | module/Workflow.ts:6294 |
-| `MidiQOL.Workflow#checkSuperSaver` | token, abilities | module/Workflow.ts:6286 |
-| `MidiQOL.Workflow#chooseEffects` | effects, options | module/Workflow.ts:7380 |
-| `MidiQOL.Workflow#computeSaveDisplayFlavor` | rollDC, rollType, options | module/Workflow.ts:6210 |
-| `MidiQOL.Workflow#convertRollToDamageRoll` | roll | module/Workflow.ts:7270 |
-| `MidiQOL.Workflow#dialogOffers` | kind | module/Workflow.ts:6696 |
-| `MidiQOL.Workflow#displayAttackRoll` | _displayOptions | module/Workflow.ts:4754 |
-| `MidiQOL.Workflow#displayHits` | whisper, showHits | module/Workflow.ts:4904 |
-| `MidiQOL.Workflow#displayHitTargets` | whisper | module/Workflow.ts:4876 |
-| `MidiQOL.Workflow#displaySaves` | _whisper | module/Workflow.ts:4984 |
-| `MidiQOL.Workflow#displaySaveTargets` | _whisper | module/Workflow.ts:4944 |
-| `MidiQOL.Workflow#expireTargetEffects` | expireList | module/Workflow.ts:4202 |
-| `MidiQOL.Workflow#getMacroData` | item, options | module/Workflow.ts:4332 |
-| `MidiQOL.Workflow#getSafeMacroData` | item, options | module/Workflow.ts:4325 |
+| `MidiQOL.Workflow#checkSemiSuperSaver` | token, abilities | module/Workflow.ts:6298 |
+| `MidiQOL.Workflow#checkSuperSaver` | token, abilities | module/Workflow.ts:6290 |
+| `MidiQOL.Workflow#chooseEffects` | effects, options | module/Workflow.ts:7384 |
+| `MidiQOL.Workflow#computeSaveDisplayFlavor` | rollDC, rollType, options | module/Workflow.ts:6214 |
+| `MidiQOL.Workflow#convertRollToDamageRoll` | roll | module/Workflow.ts:7274 |
+| `MidiQOL.Workflow#dialogOffers` | kind | module/Workflow.ts:6700 |
+| `MidiQOL.Workflow#displayAttackRoll` | _displayOptions | module/Workflow.ts:4758 |
+| `MidiQOL.Workflow#displayHits` | whisper, showHits | module/Workflow.ts:4908 |
+| `MidiQOL.Workflow#displayHitTargets` | whisper | module/Workflow.ts:4880 |
+| `MidiQOL.Workflow#displaySaves` | _whisper | module/Workflow.ts:4988 |
+| `MidiQOL.Workflow#displaySaveTargets` | _whisper | module/Workflow.ts:4948 |
+| `MidiQOL.Workflow#expireTargetEffects` | expireList | module/Workflow.ts:4206 |
+| `MidiQOL.Workflow#getMacroData` | item, options | module/Workflow.ts:4336 |
+| `MidiQOL.Workflow#getSafeMacroData` | item, options | module/Workflow.ts:4329 |
 | `MidiQOL.Workflow#nameForState` | state | module/Workflow.ts:2406 |
 | `MidiQOL.Workflow#processPlacedTemplates` | templates, activity | module/Workflow.ts:2505 |
 | `MidiQOL.Workflow#recordTagSnapshot` | snapshot | module/Workflow.ts:1035 |
 | `MidiQOL.Workflow#releaseHoldPoint` | point | module/Workflow.ts:974 |
-| `MidiQOL.Workflow#rollBonusDamage` | damageBonusMacro, item | module/Workflow.ts:4271 |
-| `MidiQOL.Workflow#setAttackRoll` | roll | module/Workflow.ts:7250 |
-| `MidiQOL.Workflow#setBonusDamageRoll` | roll | module/Workflow.ts:7368 |
-| `MidiQOL.Workflow#setBonusDamageRolls` | rolls | module/Workflow.ts:7364 |
+| `MidiQOL.Workflow#rollBonusDamage` | damageBonusMacro, item | module/Workflow.ts:4275 |
+| `MidiQOL.Workflow#setAttackRoll` | roll | module/Workflow.ts:7254 |
+| `MidiQOL.Workflow#setBonusDamageRoll` | roll | module/Workflow.ts:7372 |
+| `MidiQOL.Workflow#setBonusDamageRolls` | rolls | module/Workflow.ts:7368 |
 | `MidiQOL.Workflow#setChoice` | id, value | module/Workflow.ts:964 |
-| `MidiQOL.Workflow#setDamageRoll` | roll | module/Workflow.ts:7291 |
-| `MidiQOL.Workflow#setDamageRolls` | rolls | module/Workflow.ts:7360 |
-| `MidiQOL.Workflow#setDialogTicked` | kind, ids | module/Workflow.ts:6697 |
-| `MidiQOL.Workflow#setOtherDamageRoll` | roll | module/Workflow.ts:7376 |
-| `MidiQOL.Workflow#setOtherDamageRolls` | rolls | module/Workflow.ts:7372 |
+| `MidiQOL.Workflow#setDamageRoll` | roll | module/Workflow.ts:7295 |
+| `MidiQOL.Workflow#setDamageRolls` | rolls | module/Workflow.ts:7364 |
+| `MidiQOL.Workflow#setDialogTicked` | kind, ids | module/Workflow.ts:6701 |
+| `MidiQOL.Workflow#setOtherDamageRoll` | roll | module/Workflow.ts:7380 |
+| `MidiQOL.Workflow#setOtherDamageRolls` | rolls | module/Workflow.ts:7376 |
 | `MidiQOL.Workflow#setTargets` | targets | module/Workflow.ts:1923 |
 | `MidiQOL.Workflow#setupTemplateCleanup` | templateDocument | module/Workflow.ts:2568 |
-| `MidiQOL.Workflow#setUtilityRoll` | roll | module/Workflow.ts:7266 |
-| `MidiQOL.Workflow#setUtilityRolls` | rolls | module/Workflow.ts:7256 |
+| `MidiQOL.Workflow#setUtilityRoll` | roll | module/Workflow.ts:7270 |
+| `MidiQOL.Workflow#setUtilityRolls` | rolls | module/Workflow.ts:7260 |

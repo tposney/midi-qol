@@ -2,6 +2,7 @@ import { type MovementWatch } from "../../lib/deferredTriggers.js";
 import type { Activity } from "../../../globals.js";
 import type { ResponseContributor } from "../responses/service.js";
 import { meleeReach } from "./reach.js";
+import { type DistanceWatch } from "../../lib/entries/movementEvents.js";
 export { meleeReach };
 interface Position {
     x: number;
@@ -52,6 +53,8 @@ interface Watcher {
     /** A readied use watching this distance around its readier (lib/deferredTriggers.ts) */
     readied?: MovementWatch;
     key?: string;
+    /** A distance the mover's own rule watches around its anchor (`token`): leavesDistance / entersDistance */
+    distance?: DistanceWatch;
 }
 export interface Crossing {
     index: number;

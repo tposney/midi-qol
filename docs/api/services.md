@@ -20,10 +20,10 @@ Replaceable or extendable parts of midi. `MidiQOL.services.register(serviceId, p
 | `diceReroll` | Picks which dice of a roll (or a use's damage rolls) to reroll: the roller's user, here or on their client | module/services/diceReroll/service.ts:260 |
 | `distance` | The distance between two tokens, as midi's range, reach and nearby checks measure it | module/services/distance/service.ts:79 |
 | `entryAutomations` | Other automation on an item, activity or effect, described in the entry editor | module/lib/entries/automations.ts:44 |
-| `entryOptions` | Named option lists the entry editor's fields pick from (merged across contributors) | module/lib/entries/editorServices.ts:74 |
-| `entryRecipes` | Recipes the entry editor offers where an entry is added | module/lib/entries/editorServices.ts:75 |
-| `entryTriggers` | Groups of triggers the entry editor's picker offers | module/lib/entries/editorServices.ts:73 |
-| `entryWording` | How an entry's actions and events read in the entry editor's sentences | module/lib/entries/editorServices.ts:72 |
+| `entryOptions` | Named option lists the entry editor's fields pick from (merged across contributors) | module/lib/entries/editorServices.ts:77 |
+| `entryRecipes` | Recipes the entry editor offers where an entry is added | module/lib/entries/editorServices.ts:78 |
+| `entryTriggers` | Groups of triggers the entry editor's picker offers | module/lib/entries/editorServices.ts:76 |
+| `entryWording` | How an entry's actions and events read in the entry editor's sentences | module/lib/entries/editorServices.ts:75 |
 | `flanking` | Whether an attacker flanks a target, and whether a target is flanked | module/services/flanking/service.ts:43 |
 | `forcedMovement` | Moves a creature without its own movement: push, pull, slide (a movement action costing nothing; never provokes) | module/services/forcedMovement/service.ts:161 |
 | `interactionAccess` | An object's own access: GM only, its range | module/services/interactions/objectSurface.ts:50 |

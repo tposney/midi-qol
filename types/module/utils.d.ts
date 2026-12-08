@@ -1151,6 +1151,12 @@ export declare class ReactionDialog extends ReactionDialog_base {
  * @param itemRef limits the answer to concentration on this item; a name is looked up among the items concentrated on
  */
 export declare function getConcentrationEffect(actor?: Actor.Implementation | null, itemRef?: Item.Implementation | string): ActiveEffect.Implementation | undefined;
+/** The condition helpers and what they are, for the condition editor */
+export declare function conditionHelpers(): Record<string, {
+    detail: string;
+    info: string;
+    asyncOnly?: boolean;
+}>;
 export declare function evalReactionActivationCondition(workflow: Workflow, condition: string | undefined | boolean, target: TokenOrDocument, options?: any): Promise<boolean>;
 export declare function evalActivationCondition(workflow: Workflow | undefined, condition: string | undefined | boolean, target?: TokenOrDocument, options?: any): Promise<boolean>;
 /**

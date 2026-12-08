@@ -60,12 +60,16 @@ export function entryFields(): Fields {
       label: new f.StringField({ ...opt, label: F("label") })
     }),
     limit: group(F("limit"), {
-      per: new SelectField({ ...opt, label: "midi-qol.Entries.Form.LimitPer" }, { choices: words("Limit", ["turn", "round", "use", "effect", "day", "total"]) }),
+      per: new SelectField({ ...opt, label: "midi-qol.Entries.Form.LimitPer" }, { choices: words("Limit", ["turn", "round", "combat", "use", "effect", "day", "total"]) }),
       max: new f.NumberField({ required: false, nullable: true, integer: true, min: 1, label: "midi-qol.Entries.Form.LimitMax" })
     }),
     group: new f.StringField({ ...opt, label: F("group") }),
     groupLimit: new FormulaField({ ...opt, label: F("groupLimit") }, { numeric: true }),
     stacks: new f.BooleanField({ required: false, label: F("stacks") }),
+    distance: group(F("distance"), {
+      within: new FormulaField({ ...opt, label: "midi-qol.EntryEditor.Field.within" }, { numeric: true }),
+      of: new SelectField({ ...opt, label: "midi-qol.EntryEditor.Field.of" }, { choices: () => ({ origin: creatureLabel("origin") }) })
+    }),
     id: new f.StringField({ ...opt, label: F("id") })
   };
   return entrySchema;

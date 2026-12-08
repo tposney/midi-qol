@@ -21,6 +21,12 @@ export declare function raiseUseConfigure(workflow: Workflow, usage: object): Pr
  * a midi damage card's buttons, another module's applyDamage)
  */
 export declare function raiseDamaged(target: TokenDocument.Implementation | undefined, damage: Record<string, unknown>, workflow?: Workflow): Promise<void>;
+/** The lowest critical threshold the use's rules give its attack against a target, with why */
+export declare function criticalThresholdFor(workflow: Workflow, targetUuid: string | null | undefined): {
+    value: number;
+    label: string;
+    source: string;
+} | undefined;
 export declare function actorsFor(spec: unknown, run: ActionRun, fallback: "self" | "target"): Actor.Implementation[];
 export declare function withActivityModifiers<T>(run: ActionRun, activityUuid: string, actorUuids: string[], use: () => Promise<T>): Promise<T>;
 /** `{ type: "damage" | "heal", formula, damageType? | healingType?, to? }` at a use event: damage the use deals (its damage step), to the target or every target hit */

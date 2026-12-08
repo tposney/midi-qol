@@ -51,6 +51,8 @@ export interface EntriesHost {
   /** The events a rule here may be on (an object's triggers); none: every registered event. A rule's own stay offered */
   events?: readonly string[];
   view?: EntriesView;
+  /** The item's settings (lib/entries/config.ts configSchema): drawn first, a change saved by `save` */
+  settings?: { fields: Fields, values(): Obj, save(key: string, value: unknown): Promise<unknown> };
 }
 
 /** Actions whose then / else run on their result */
@@ -190,6 +192,11 @@ export function mountEntries(container: HTMLElement, host: EntriesHost): void {
     bar.innerHTML = button("layout", sentences ? "fa-list" : "fa-align-left", {}, sentences ? "midi-qol.Entries.Form.AsForm" : "midi-qol.Entries.Form.AsSentences");
     root.append(bar);
   }
+  if (host.settings && Object.keys(host.settings.fields).length) {
+    const set = fieldset("midi-qol-entries-settings", esc(i18n("midi-qol.Entries.Form.Settings")));
+    set.append(...groupsOf(host.settings.fields, host.settings.values(), "settings", "", undefined));
+    root.append(set);
+  }
   stored.forEach((entry, i) => {
     // One rule (an editor's pane, which names it): its label only; a branch's rule has an id no one wrote
     const name = host.single ? (typeof entry.label === "string" ? entry.label : "") : [entry.label, entry.id].find(v => typeof v === "string" && v) ?? String(i + 1);
@@ -258,7 +265,9 @@ export function mountEntries(container: HTMLElement, host: EntriesHost): void {
     const where = input.dataset.entriesAt;
     const key = input.dataset.entriesField;
     if (where === undefined || !key) return;
-    const target = at(stored, where);
+    // The item's settings: read by their schema, saved by the host
+    const settings = where === "settings" ? host.settings : undefined;
+    const target = settings ? settings.values() : at(stored, where);
     let value = readInput(input);
     if (input.dataset.entriesJson) {
       try { value = String(value).trim() ? JSON.parse(String(value)) : undefined; }
@@ -267,7 +276,7 @@ export function mountEntries(container: HTMLElement, host: EntriesHost): void {
       const [min, max] = String(value).split(/[-–]/).map(n => Number(n.trim()));
       value = Number.isFinite(min) ? [min, Number.isFinite(max) ? Math.max(min, max) : min] : undefined;
     } else if (isObj(target)) {
-      value = readBy(fieldAt(fieldsFor(where, target), key, target), value);
+      value = readBy(fieldAt(settings ? settings.fields : fieldsFor(where, target), key, target), value);
       // One event is stored as itself; a rule keeps an id (a blank one is not taken)
       if (key === "on" && Array.isArray(value) && value.length === 1) value = value[0];
       if (key === "id" && where === String(Number(where)) && empty(value)) return;
@@ -277,7 +286,7 @@ export function mountEntries(container: HTMLElement, host: EntriesHost): void {
       else target[Number(key)] = value;
     } else if (isObj(target)) store(target, key, value);
     else return;
-    return save();
+    return settings ? settings.save(key, value) : save();
   });
 
   root.addEventListener("click", async event => {

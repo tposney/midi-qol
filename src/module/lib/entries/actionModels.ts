@@ -127,16 +127,16 @@ export function registerMidiActionModels(): void {
     // add / replace
     formula: formula(F("formula")), damageType: select("DND5E.DamageType", listed("damageTypes"), "damageType"), critical: select(F("critical"), words("bonus", "critical", ["double", "never", "force"])),
     // reroll
-    dice: select(F("dice"), words("bonus", "dice", ["max", "min", "choose"])), max: formula(F("diceMax"), true), keep: select(F("keep"), words("bonus", "keep", ["new", "higher", "lower", "ask"])), addFormula: formula(F("addFormula")),
+    dice: select(F("dice"), words("bonus", "dice", ["max", "min", "choose", "ones"])), max: formula(F("diceMax"), true), keep: select(F("keep"), words("bonus", "keep", ["new", "higher", "lower", "ask"])), addFormula: formula(F("addFormula")),
     // mode / outcome
     mode: select(F("mode"), words("bonus", "mode", MODIFIERS)), success: tri(F("success")),
     when: select(F("when"), words("bonus", "when", ["failure", "success"])), spendIf: select(F("spendIf"), words("bonus", "spendIf", ["success", "failure"])), label: label() }),
     { kind: "add", formula: "1d4" }, "kind");
-  model("modifier", () => ({ mode: select(F("modifier"), words("modifier", "mode", ["advantage", "disadvantage", "noAdvantage", "noDisadvantage", "critical", "noCritical", "fumble", "noFumble", "success", "fail", "min", "max"])),
+  model("modifier", () => ({ mode: select(F("modifier"), words("modifier", "mode", ["advantage", "disadvantage", "noAdvantage", "noDisadvantage", "critical", "noCritical", "criticalThreshold", "fumble", "noFumble", "success", "fail", "min", "max"])),
     value: num(F("value")), rolls: rolls(), for: whom(F("for"), words("modifier", "for", ["self", "target", "attacker"], true)), label: label() }), { mode: "advantage" }, "mode");
   model("damageChange", () => ({ stage: select(F("stage"), words("damageChange", "stage", ["bonus", "flatReduction", "percentReduction", "complete"])),
     amount: formula(F("amount")), multiplier: formula(F("multiplier"), true), damageTypes: multi(F("types"), listed("damageTypes")),
-    for: whom(F("for"), words("damageChange", "for", ["target"], true)), label: label() }), { stage: "flatReduction" }, "multiplier?,stage");
+    keepAt: formula(F("keepAt"), true), for: whom(F("for"), words("damageChange", "for", ["target"], true)), label: label() }), { stage: "flatReduction" }, "keepAt?,multiplier?,stage");
   const filter = group(F("what"), { spell: bool(F("filterSpell")), maxLevel: formula(F("filterMaxLevel"), true), check: bool(F("filterCheck")),
     statuses: multi(F("filterStatuses"), listed("statuses")), fromTypes: multi(F("filterFromTypes"), listed("creatureTypes")), changes: list(F("filterChanges")) });
   model("effect", () => ({ mode: select(F("effectMode"), words("effect", "mode", ["apply", "remove"])),
@@ -202,6 +202,6 @@ export function registerMidiActionModels(): void {
   model("change", () => ({ spellLevel: formula(F("spellLevel")), activation: select(F("activation"), listed("activationTypes")),
     range: amount(F("range"), configured("distanceUnits")), duration: amount(F("duration"), configured("timePeriods")),
     components: multi(F("components"), () => Object.fromEntries(["none", "vocal", "somatic", "material"].map(c => [c, say(`midi-qol.Sentence.Condition.Component.${c}`)]))),
-    school: select(F("school"), listed("spellSchools")), damageDie: num(F("damageDie")),
+    school: select(F("school"), listed("spellSchools")), damageDie: num(F("damageDie")), saveDC: formula(F("saveDC")),
     retype: group(F("retype"), { from: multi(F("damageTypeFrom"), listed("damageTypes")), to: select(F("damageTypeTo"), listed("damageTypes"), "damageType") }) }), { damageDie: 12 });
 }

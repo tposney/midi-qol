@@ -4,7 +4,7 @@ import { mountEntries } from "../apps/entriesForm.js";
 import { drawRulesSummary, setRulesOpener } from "../apps/rulesSummary.js";
 import { automationNotes } from "../lib/entries/automations.js";
 import { conditionText } from "../lib/entries/conditionVocabulary.js";
-import { configOptions } from "../lib/entries/config.js";
+import { configOptions, configSchema } from "../lib/entries/config.js";
 import { editorSections, sectionValues } from "../lib/entries/editorSections.js";
 import { ask, contributedEventText, optionList, recognisedTrigger } from "../lib/entries/editorServices.js";
 import { actionLabel, actionProblems, applyingActivity, entryChecks, eventRecord, isReactionRule, registeredEvents } from "../lib/entries/engine.js";
@@ -66,6 +66,7 @@ export declare const internals: {
     readonly conditionInWords: typeof conditionInWords;
     readonly conditionText: typeof conditionText;
     readonly configOptions: typeof configOptions;
+    readonly configSchema: typeof configSchema;
     readonly configSettings: import("../settings.js").ConfigSettings;
     readonly contributedEventText: typeof contributedEventText;
     readonly defineService: typeof defineService;

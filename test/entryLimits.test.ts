@@ -11,6 +11,15 @@ describe("entry limits", () => {
     expect(limitStamp("use", undefined)).toBe("use");
   });
 
+  it("stamps a combat with its id, and outside combat one stamp until the next combat", () => {
+    expect(limitStamp("combat", combat)).toBe("combat:c1");
+    expect(limitStamp("combat", undefined)).toBe("combat:none");
+    const stored: StoredLimit[] = [{ key: "a", stamp: "combat:c0", count: 1 }, { key: "b", stamp: "combat:c1", count: 1 }];
+    expect(pruneLimits(stored, combat).map(r => r.key)).toEqual(["b"]);
+    expect(withinLimit({ per: "combat" }, { stamp: "combat:c1", count: 1 }, "combat:c1")).toBe(false);
+    expect(withinLimit({ per: "combat" }, { stamp: "combat:c0", count: 1 }, "combat:c1")).toBe(true);
+  });
+
   it("allows up to max under the current stamp; a stale stamp counts as none", () => {
     expect(withinLimit({ per: "turn" }, undefined, "c1:2:1")).toBe(true);
     expect(withinLimit({ per: "turn" }, { stamp: "c1:2:1", count: 1 }, "c1:2:1")).toBe(false);

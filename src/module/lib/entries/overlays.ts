@@ -643,7 +643,7 @@ function effectData(effect: ActiveEffect.Implementation): string {
  * @param base the item it was made from
  */
 export function overlayDiff(item: Item.Implementation, base: Item.Implementation): OverlayDiff {
-  type ActivityLike = { id: string, type?: string, name?: string, midiEntries?: unknown[], flags?: unknown, effects?: Iterable<{ effect?: { name?: string | null } | null }>, toObject(): Record<string, unknown> };
+  type ActivityLike = { id: string, type?: string, name?: string, midiEntries?: unknown[], flags?: unknown, effects?: Iterable<{ _id?: string }>, toObject(): Record<string, unknown> };
   const activitiesOf = (doc: Item.Implementation) => [...((doc.system as { activities?: Iterable<ActivityLike> }).activities ?? [])];
   const baseActivities = activitiesOf(base);
   const activities: Record<string, unknown> = {};
@@ -671,7 +671,8 @@ export function overlayDiff(item: Item.Implementation, base: Item.Implementation
   const sourceOf = (doc: Item.Implementation) => (doc as unknown as { _source: { name?: string, system?: Record<string, unknown> & { activities?: Record<string, unknown> } } })._source;
   const changes = fieldChanges(sourceOf(item).system, sourceOf(base).system, "system.", ITEM_SKIP, unsaid);
   if (sourceOf(item).name !== sourceOf(base).name && sourceOf(item).name) changes.push({ key: "name", value: String(sourceOf(item).name), type: "override" });
-  const effectNames = (activity: ActivityLike) => [...(activity.effects ?? [])].map(e => e.effect?.name ?? "");
+  // By the holding item's effect (dnd5e 6.1 deprecates an activity effect's `effect` for the async getEffect())
+  const effectNames = (activity: ActivityLike, doc: Item.Implementation) => [...(activity.effects ?? [])].map(e => doc.effects.get(e._id ?? "")?.name ?? "");
   for (const activity of activitiesOf(item)) {
     if (isOverlayPart(activity.flags)) continue;
     // The same id first (a copy keeps its base's ids; two unnamed activities of a type are told apart), else type and name
@@ -681,8 +682,8 @@ export function overlayDiff(item: Item.Implementation, base: Item.Implementation
     const activityChanges = fieldChanges(sourceOf(item).system?.activities?.[activity.id], sourceOf(base).system?.activities?.[match.id], `system.activities.${activity.id}.`, ACTIVITY_SKIP, lists);
     // Its applied effects are named by id, which a change can't rewrite: other effects, a replaced one or a list
     // differing, the overlay carries the activity whole in place of the base's
-    const applies = effectNames(activity);
-    if (lists.length || JSON.stringify(applies) !== JSON.stringify(effectNames(match)) || applies.some(name => replacedEffects.has(name))) {
+    const applies = effectNames(activity, item);
+    if (lists.length || JSON.stringify(applies) !== JSON.stringify(effectNames(match, base)) || applies.some(name => replacedEffects.has(name))) {
       activities[activity.id] = activity.toObject();
       removes.push({ kind: "activity", name: match.name ?? "", id: match.id, ...(match.type ? { type: match.type } : {}) });
       continue;

@@ -11,6 +11,8 @@ export interface DamageChange {
     amount?: number;
     /** Scale factor (percentReduction, complete): 0.5 halves, 0 removes. */
     multiplier?: number;
+    /** complete: the hit points (with temporary ones) the target keeps at least; the damage is cut to fit */
+    keepAt?: number;
     /** Shown on the damage card. */
     label: string;
 }
@@ -27,4 +29,4 @@ export interface ChangeResult {
  * (not healing, temp HP or display-only entries); a change that names healing or temphp touches those (a "can't regain
  * hit points" change names healing).
  */
-export declare function applyDamageChange(stage: DamageStage, parts: DamagePart[], change: DamageChange, counts?: (part: DamagePart) => boolean): ChangeResult;
+export declare function applyDamageChange(stage: DamageStage, parts: DamagePart[], change: DamageChange, counts?: (part: DamagePart) => boolean, hitPoints?: number): ChangeResult;

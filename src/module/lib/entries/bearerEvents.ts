@@ -2,7 +2,9 @@ import { tokenFor } from "../tokenResolver.js";
 import type { Workflow } from "../../Workflow.js";
 import { collectEntries, registerEvent, runEffectEvent, runEvent, type EventContext } from "./engine.js";
 import { raiseCreatureCue } from "../cues.js";
-import { onFact } from "../../api/contracts.js";
+import { intercept, onFact } from "../../api/contracts.js";
+import type { ReactionSpendPoint } from "../creaturePoints.js";
+import { USE_ORDER } from "../../steps/usePoints.js";
 import type { HpChanged } from "../worldFacts.js";
 
 /*
@@ -85,6 +87,10 @@ export function registerBearerEvents() {
   registerEvent("attacks", { label: "The bearer makes an attack" });
   registerEvent("casts", { label: "The bearer casts a spell" });
   registerEvent("dealsDamage", { label: "The bearer's use deals damage" });
+  registerEvent("spendingReaction", { label: "The bearer is about to spend its reaction, however (abort: it isn't spent)" });
+  intercept<ReactionSpendPoint>("reaction.spend", "midi-qol.rules", async context => {
+    await runEvent("spendingReaction", { actor: context.actor, event: { cancel: () => context.cancel() } });
+  }, { priority: USE_ORDER.rules });
   onFact<HpChanged>("creature.hp.changed", "midi-qol.bearerEvents", onHpChanged, { on: "all" });
   Hooks.on("createActiveEffect", effect => { onCreateEffect(effect); onEffectStarted(effect); });
   registerEvent("ended", { label: "The effect holding the entry ends (deleted or disabled)" });

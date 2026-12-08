@@ -40,7 +40,7 @@ export declare class ConditionEditor extends ConditionEditor_base {
     _prepareContext(options: foundry.applications.api.ApplicationV2.RenderOptions): Promise<Record<string, any>>;
     _onRender(context: Record<string, any>, options: foundry.applications.api.ApplicationV2.RenderOptions): Promise<void>;
     /** The names a condition may read: what the autocomplete offers, and JavaScript's own; undefined without the autocomplete module */
-    static knownNames(): Set<string> | undefined;
+    static knownNames(parent?: Actor | Item | null): Set<string> | undefined;
     get hasUnsavedChanges(): boolean;
     close(options?: foundry.applications.api.ApplicationV2.ClosingOptions): Promise<this | void>;
     _preClose(options: any): Promise<void>;

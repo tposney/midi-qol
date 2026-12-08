@@ -3,6 +3,7 @@ import { CONFIG_PARTS, isOwnSheet, registerConfigPart, statusLine } from "../ser
 import { convertOvertime, overtimeChangeCount, overtimeConversion, overtimeProgress } from "../lib/entries/overtime.js";
 import { convertOnUse, onUseConversion, onUseLineCount } from "../lib/entries/onUseConvert.js";
 import { canEditEntries, entryHomeOf } from "../lib/entries/homes.js";
+import { configSchema, configSpec, configValues } from "../lib/entries/config.js";
 import { triggersFor, triggerTypeOf } from "../lib/entries/triggerTypes.js";
 import { mountEntries, type EntriesView } from "./entriesForm.js";
 import { ObjectSettings } from "./ObjectSettings.js";
@@ -106,16 +107,19 @@ function overtimeLines(effect: ActiveEffect.Implementation): HTMLElement[] {
   return lines;
 }
 
+/** An owner who may not edit rules still sets the item's settings (the part shows only those) */
+const settingsOnly = (doc: unknown): doc is Item.Implementation => doc instanceof Item && !canEditEntries(doc) && !!doc.isOwner && configSpec(doc).length > 0;
+
 export function registerEntriesPart() {
   // The document's own sheet's header menu: its rules, where a first one is added
   Hooks.on("getHeaderControlsDocumentSheetV2", (app: { document?: unknown }, controls: object[]) => {
     const doc = app.document;
-    if (!rulesDocument(doc) || !saved(doc) || !canEditEntries(doc) || !isOwnSheet(app, doc)) return;
+    if (!rulesDocument(doc) || !saved(doc) || !(canEditEntries(doc) || settingsOnly(doc)) || !isOwnSheet(app, doc)) return;
     controls.push({ icon: "fa-solid fa-list-check", label: "midi-qol.Entries.Form.Rules", action: "midiQolRules", onClick: () => ObjectSettings.open(doc, PART) });
   });
   registerConfigPart(PART, {
     order: CONFIG_PARTS.rules + 1,
-    applies: doc => (rulesDocument(doc) && canEditEntries(doc)) || (homeDocument(doc) && !!game.user?.isGM),
+    applies: doc => (rulesDocument(doc) && (canEditEntries(doc) || settingsOnly(doc))) || (homeDocument(doc) && !!game.user?.isGM),
     // An item with nothing of midi's gets no settings button
     button: doc => ((rulesDocument(doc) || homeDocument(doc)) && hasRules(doc)) || (doc instanceof ActiveEffect && overtimeChangeCount(doc) > 0)
       || (doc instanceof Item && onUseLineCount(doc) > 0),
@@ -126,10 +130,16 @@ export function registerEntriesPart() {
       const path = rulesPath(doc);
       const stored = (): unknown => foundry.utils.getProperty(doc, path);
       if (!rulesViews.has(doc)) rulesViews.set(doc, {});
+      const only = settingsOnly(doc);
       const mount = () => mountEntries(fieldset, {
         view: rulesViews.get(doc),
+        // Its settings (an item's, its overlay's when it has none), saved at once
+        ...(doc instanceof Item ? { settings: { fields: configSchema(doc), values: () => configValues(doc),
+          save: (key: string, value: unknown) => (doc as { update(data: object, operation?: object): Promise<unknown> }).update(value === undefined ? { [`flags.midi-qol.config.-=${key}`]: null } : { [`flags.midi-qol.config.${key}`]: value }, { midiQolPart: true }) } } : {}),
+        // Only its settings: no rules shown, none added
+        ...(only ? { single: true } : {}),
         home: rulesDocument(doc) ? (doc instanceof ActiveEffect ? "effect" : "item") : "object",
-        get: stored,
+        get: only ? () => [] : stored,
         // Saved at once, and only this part drawn again: the window's other parts keep what is not yet saved in them
         set: async entries => { await (doc as { update(data: object, operation?: object): Promise<unknown> }).update({ [path]: entries }, { midiQolPart: true }); mount(); },
         // What a rule here may be on: its actor's type's triggers, an object's own (registerTriggers)

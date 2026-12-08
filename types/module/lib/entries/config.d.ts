@@ -5,11 +5,18 @@ export interface ConfigField {
     key: string;
     label: string;
     type: "select" | "number" | "text" | "checkbox";
-    /** select: its values, or a named list (entryOptions) with values of the field's own first */
+    /**
+     * select: its values, a named list (entryOptions) with values of the field's own first, or the owner's items a
+     * condition admits (`type`, `name`, `identifier`, `system`: Agonizing Blast's cantrips), by identifier
+     */
     options?: readonly FieldOption[] | {
         list: string;
         extra?: readonly FieldOption[];
+    } | {
+        items: string;
     };
+    /** select: several may be chosen (one is stored as itself, several as a list) */
+    multiple?: boolean;
     default?: unknown;
     /**
      * The default for a creature's item, by the creature (`flags.cat.identifier`, else its name slugified): one
@@ -47,7 +54,9 @@ export declare function registerCreatureSettings(source: string, settings: Creat
 export declare function fieldDefault(field: ConfigField, item: ConfigItem): unknown;
 /** The item's settings: each field's value, else its default */
 export declare function configValues(item: ConfigItem): Record<string, unknown>;
-export declare function configOptions(field: ConfigField): FieldOption[];
+export declare function configOptions(field: ConfigField, item?: ConfigItem): FieldOption[];
+/** The item's settings as a schema: what the rules form draws (a select's choices read as it is drawn) */
+export declare function configSchema(item: ConfigItem): foundry.data.fields.DataSchema;
 /** An item's activity by what a rule calls it: its id, else its identifier (midi's, when set) or its name */
 export declare function activityOf(item: Item.Implementation | undefined, ref: unknown): Activity | undefined;
 /** The item an entry belongs to: its own, its activity's, or the item an effect came from */

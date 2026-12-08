@@ -2,7 +2,7 @@
  * An entry's limit and group, pure (no Foundry globals). A per-turn or per-round limit is a count stamped with
  * the combat, round and turn it was spent in: a stale stamp counts as zero and is dropped on the next write, so the
  * record resets when the turn or round does. Outside combat per-turn and per-round limits don't apply (as no action
- * is charged outside combat).
+ * is charged outside combat). Per combat: once in each combat, and once outside any until the next one starts.
  */
 import type { EntryLimit } from "./types.js";
 
@@ -16,6 +16,7 @@ export function limitStamp(per: EntryLimit["per"], combat: CombatPosition | unde
   switch (per) {
     case "turn": return combat ? `${combat.id}:${combat.round}:${combat.turn}` : undefined;
     case "round": return combat ? `${combat.id}:${combat.round}` : undefined;
+    case "combat": return `combat:${combat?.id ?? "none"}`;
     case "day": return `day:${Math.floor(worldTime / 86400)}`;
     default: return per;
   }
@@ -37,9 +38,9 @@ export function spendLimit(record: LimitRecord | undefined, stamp: string): Limi
   return { stamp, count: usedUnder(record, stamp) + 1 };
 }
 
-/** The stored records whose stamp is still current (this turn's, this round's, today's, or a total) */
+/** The stored records whose stamp is still current (this turn's, this round's, this combat's, today's, or a total) */
 export function pruneLimits(records: readonly StoredLimit[], combat: CombatPosition | undefined, worldTime = 0): StoredLimit[] {
-  const current = new Set([limitStamp("turn", combat), limitStamp("round", combat), limitStamp("day", combat, worldTime), "total"].filter(Boolean));
+  const current = new Set([limitStamp("turn", combat), limitStamp("round", combat), limitStamp("combat", combat), limitStamp("day", combat, worldTime), "total"].filter(Boolean));
   return records.filter(record => current.has(record.stamp));
 }
 

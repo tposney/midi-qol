@@ -99,6 +99,12 @@ async function useConfigureChange(run: ActionRun, spec: Record<string, unknown>)
       if (v !== undefined) updates[`${field}.value`] = String(await changed(v, Number(current.value) || 0, rollData));
     } else updates[`${field}.value`] = String(await changed(value as NumericChange, Number(current.value) || 0, rollData));
   }
+  // The save's DC ("+2": from the DC it has): a fixed DC of the use's copy
+  const dc = (activity as unknown as { save?: { dc?: { value?: number } } }).save?.dc?.value;
+  if (spec.saveDC !== undefined && typeof dc === "number") {
+    const change = typeof spec.saveDC === "string" ? spec.saveDC.replace(/^\s*([+-])/, "@value $1") : spec.saveDC as number;
+    Object.assign(updates, { "save.dc.calculation": "", "save.dc.formula": String(await changed(change, dc, rollData)) });
+  }
   if (Object.keys(updates).length) await changeActivity(activity, updates);
   if (item && spec.components !== undefined) {
     // "none": the spell has no components
@@ -427,12 +433,17 @@ async function effectAction(run: ActionRun) {
       const useId = run.context.workflow?.id;
       if (useId) foundry.utils.setProperty(data, `flags.${MODULE_ID}.untilUseEnd`, useId);
     } else if (typeof run.action.expiry === "string" && run.action.expiry) foundry.utils.setProperty(data, "duration.expiry", run.action.expiry);
-    // dependsOn "concentration": lasts while the actor concentrates on the use's item; not applied without it
+    // dependsOn "concentration": lasts while the use's actor concentrates on its item (on the target too: Compelled
+    // Duel's); not applied without it
     if (run.action.dependsOn === "concentration") {
       const used = run.context.workflow?.item?.uuid;
-      const effects = [...((actor as Actor.Implementation & { concentration?: { effects?: Set<ActiveEffect.Implementation> } }).concentration?.effects ?? [])];
+      const user = (run.context.workflow?.actor ?? run.found.actor) as Actor.Implementation & { concentration?: { effects?: Set<ActiveEffect.Implementation> } } | undefined;
+      const effects = [...(user?.concentration?.effects ?? [])];
       const concentration = effects.find(e => typeof e.origin === "string" && !!used && e.origin.startsWith(used));
-      if (!concentration?.uuid) continue;
+      if (!concentration?.uuid) {
+        console.warn(`midi-qol | entry ${run.found.entry.id}: ${user?.name} isn't concentrating on ${run.context.workflow?.item?.name}: ${JSON.stringify(what)} not applied`);
+        continue;
+      }
       foundry.utils.setProperty(data, "flags.dnd5e.dependentOn", concentration.uuid);
     } else if (typeof run.action.dependsOnItem === "string" && run.action.dependsOnItem) {
       // An effect on the creature given the copy that one of the user's items applied, named by that item's identifier

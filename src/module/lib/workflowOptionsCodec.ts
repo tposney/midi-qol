@@ -83,9 +83,9 @@ export const MIDI_OPTION_KEYS = new Set([
   "noTargetOnUseMacro", "noUseWarning", "notAction", "notBonusAction", "notReaction", "onlyOnUseItemMacros", "other", "quiet",
   "overTimeEffectUuid", "parts", "powerLevel", "preSelectedTargetUuids", "presentation", "preview", "proceedChecks", "recomputeAdvantage",
   "requestClaim", "rollAs", "rollAttackPerTarget", "rollOptions", "rollToggle", "rollType", "saveActivityUuid", "saveDC",
-  "saveItem", "saveItemUuid", "simulate", "sourceActorUuid", "spellLevel", "steps", "target", "targetConfirmation",
+  "saveItem", "saveItemUuid", "simulate", "sourceActorUuid", "sourceItemUuid", "spellLevel", "steps", "target", "targetConfirmation",
   "targets", "targetsToUse", "targetUuids", "teleport", "templateUuid", "triggeredActivity", "triggeringActivityUuid",
-  "triggeringWorkflowId", "triggeringUserId", "reactionTrigger", "unattended", "updateWorkflow", "versatile", "workflowName", "workflowOptions"
+  "triggeringWorkflowId", "triggeringUserId", "reactionTrigger", "trigger", "unattended", "updateWorkflow", "versatile", "workflowName", "workflowOptions"
 ]);
 
 /**
