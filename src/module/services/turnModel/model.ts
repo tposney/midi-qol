@@ -269,6 +269,9 @@ export function setupTurnModel() {
   Hooks.on("deleteCombat", () => invalidateAll());
   Hooks.on("targetToken", () => invalidateAll());
   Hooks.on("midi-qol.interactionTargetChanged", () => invalidateAll());
+  // A request about the creature asked or settled: its waiting count (after the request has left the held list)
+  for (const hook of ["midi-qol.requestStarted", "midi-qol.requestSettled"] as const)
+    Hooks.on(hook, (request: { spec?: { actorUuid?: string } }) => { setTimeout(() => invalidate(request.spec?.actorUuid), 0); });
 }
 
 /** A creature's turn model, what a HUD shows for it (what it can do and what that costs): cached, built when needed, or built now. */
