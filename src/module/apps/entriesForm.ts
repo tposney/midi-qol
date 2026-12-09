@@ -182,7 +182,7 @@ export function mountEntries(container: HTMLElement, host: EntriesHost): void {
   const shown = host.view ??= {};
   // Sentences first; an editor's pane (one rule, opened from its sentence) is the form
   shown.layout ??= host.single ? "form" : "sentence";
-  const context: SentenceContext = { home: host.home, activities: host.activities };
+  const context: SentenceContext = { home: host.home, activities: host.activities, effects: host.effects };
   const sentences = shown.layout === "sentence";
   const root = document.createElement("div");
   root.className = "midi-qol-entries";
@@ -206,22 +206,32 @@ export function mountEntries(container: HTMLElement, host: EntriesHost): void {
     const choose = isObj(entry.choose) ? entry.choose : undefined;
     const own: OwnChoice | undefined = choose && typeof entry.id === "string"
       ? { kind: typeof choose.kind === "string" ? choose.kind : undefined, id: entry.id, label: typeof choose.label === "string" ? choose.label : undefined } : undefined;
-    // `on` is a list in the form, one event stored as a string; who has its own groups (one, or a list), after the events
+    // `on` is a list in the form, one event stored as a string; who has its own groups (one, or a list)
     const { who: _who, ...fields } = entryFields();
     const names = Object.keys(fields);
-    const split = names.indexOf("on") + 1;
-    const pick = (keys: string[]) => Object.fromEntries(keys.map(k => [k, fields[k]]));
+    // In the order the rule's sentence reads: when, if and what is asked; its actions; then who and the rest
+    const WHEN = ["on", "distance"], ASKED = ["if", "choose", "offer"];
+    const pick = (keys: string[]) => Object.fromEntries(keys.filter(k => k in fields).map(k => [k, fields[k]]));
     const drawn = { ...entry, on: [entry.on ?? []].flat() };
     // As sentences: the rule's when, condition, choice and options in words until opened; its actions' words are its
     if (sentences) sentenceScope(entry, context);
     const read = sentences && isEntry(entry) ? entrySentence(entry, context) : undefined;
+    const actions = actionList(Array.isArray(entry.do) ? entry.do : [], `${i}.do`, { own, view: shown, context });
     if (read && shown.open !== String(i)) {
       const head = read.lines.slice(0, entry.choose ? 2 : 1).map(line => line.parts.map(part => part.text).join(" ")).join("; ");
-      card.append(sentenceLine(String(i), read.options ? `${head} (${read.options})` : head));
-    } else card.append(...groupsOf(pick(names.slice(0, split)), drawn, String(i), "", own),
-      // An object's rules (a door's) are about the object: no who
-      ...(host.home === "object" ? [] : whoGroups(entry, i)), ...groupsOf(pick(names.slice(split)), drawn, String(i), "", own));
-    card.append(actionList(Array.isArray(entry.do) ? entry.do : [], `${i}.do`, { own, view: shown, context }));
+      card.append(sentenceLine(String(i), read.options ? `${head} (${read.options})` : head), actions);
+    } else {
+      // The form says the rule it makes first (a pane's host says it itself)
+      if (!sentences && !host.single && isEntry(entry)) {
+        const said = document.createElement("div");
+        said.className = "midi-qol-entries-preview";
+        said.textContent = entrySentence(entry, { ...context, effects: host.effects }).lines.map(line => line.parts.map(part => part.text).join(" ")).join(" ");
+        card.append(said);
+      }
+      card.append(...groupsOf(pick(WHEN), drawn, String(i), "", own), ...groupsOf(pick(ASKED), drawn, String(i), "", own), actions,
+        // An object's rules (a door's) are about the object: no who
+        ...(host.home === "object" ? [] : whoGroups(entry, i)), ...groupsOf(pick(names.filter(k => !WHEN.includes(k) && !ASKED.includes(k))), drawn, String(i), "", own));
+    }
     root.append(card);
   });
   if (!host.single) {
