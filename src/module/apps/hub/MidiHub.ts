@@ -152,7 +152,7 @@ export class MidiHub extends ApplicationV2 {
     applyLayout(this.element);
     this.#showTurnCard();
     this.element.classList.toggle("midi-hub-is-docked", !MidiHub.windowed);
-    if (!MidiHub.windowed) return;
+    if (!MidiHub.windowed) return fitDockedSpace(this.element);
     this.element.classList.remove("theme-light", "theme-dark");
     const scheme = (game.settings?.get("core", "uiConfig") as { colorScheme?: { interface?: string } } | undefined)?.colorScheme?.interface;
     if (scheme) this.element.classList.add("themed", `theme-${scheme}`);
@@ -374,8 +374,34 @@ export class MidiHub extends ApplicationV2 {
   }
 }
 
+/**
+ * Docked, the hub sits in the space between Foundry's player list and the sidebar (css: --midi-hub-clear-left/right),
+ * centred there and no wider than it
+ * @param element the hub's element
+ */
+function fitDockedSpace(element: HTMLElement) {
+  const gap = 8;
+  // The player list overflows its column (#players is the scene controls' width): its widest part
+  const players = document.getElementById("players");
+  const playersRight = players ? Math.max(0, ...[players, ...Array.from(players.children)].map(e => e.getBoundingClientRect()).filter(r => r.width).map(r => r.right)) : 0;
+  const sidebar = document.getElementById("sidebar")?.getBoundingClientRect();
+  const left = playersRight ? playersRight + gap : gap;
+  const right = sidebar?.width ? Math.max(gap, window.innerWidth - sidebar.left + gap) : gap;
+  element.style.setProperty("--midi-hub-clear-left", `${Math.round(left)}px`);
+  element.style.setProperty("--midi-hub-clear-right", `${Math.round(right)}px`);
+}
+
+/** The docked hub's space again when what it keeps clear of changes */
+function refitDocked() {
+  const hub = MidiHub.shown;
+  if (hub?.element && !MidiHub.windowed) fitDockedSpace(hub.element);
+}
+
 /** Re-render on a change to the shown creature's model */
 export function setupHubRefresh() {
+  Hooks.on("collapseSidebar", () => requestAnimationFrame(refitDocked));
+  Hooks.on("renderPlayers", () => requestAnimationFrame(refitDocked));
+  window.addEventListener("resize", () => refitDocked());
   // The inbox: what this user is asked, and the requests this client waits on
   for (const hook of ["midi-qol.incomingRequestsChanged", "midi-qol.requestStarted", "midi-qol.requestSettled"] as const)
     Hooks.on(hook, () => { void MidiHub.shown?.render(); });

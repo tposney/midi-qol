@@ -2289,7 +2289,13 @@ body.midi-qol-attack-primed #board { cursor: crosshair; }
 :is(#midi-qol-settings, #midi-qol-authoring) .form-group > label { min-width: 12rem; }
 /* M27: midi's hub */
 /* Docked: a steady width (the tabs change only its height) */
-#midi-qol-hub.midi-hub-is-docked { position: fixed; bottom: 8px; left: 50%; transform: translateX(-50%); z-index: 70; pointer-events: auto; width: min(72rem, calc((100vw - 340px) / var(--midi-hub-zoom, 1))); zoom: var(--midi-hub-zoom, 1); }
+/* Docked: between Foundry's player list and the sidebar (MidiHub.ts measures them), centred there; as wide as its content, the tab row setting the middle's width */
+#midi-qol-hub.midi-hub-is-docked { position: fixed; bottom: 8px; z-index: 70; pointer-events: auto; zoom: var(--midi-hub-zoom, 1);
+  left: calc(var(--midi-hub-clear-left, 8px) / var(--midi-hub-zoom, 1)); right: calc(var(--midi-hub-clear-right, 8px) / var(--midi-hub-zoom, 1)); margin-inline: auto;
+  width: fit-content; max-width: min(72rem, calc((100vw - var(--midi-hub-clear-left, 8px) - var(--midi-hub-clear-right, 8px)) / var(--midi-hub-zoom, 1))); }
+#midi-qol-hub.midi-hub-is-docked .midi-hub-center { flex: 0 1 auto; }
+/* The bar and the rest of the middle take the tab row's width (wrapping), never widening the hub */
+#midi-qol-hub.midi-hub-is-docked .midi-hub-center .midi-hub-bar, #midi-qol-hub.midi-hub-is-docked .midi-hub-center > .midi-hub-section:not(:has(.midi-hub-tabs)) { contain: inline-size; }
 /* The hub's size (Hub size, per user): the docked hub zoomed (its width above is divided by it, so it still fits the
    screen), or the hub window's content */
 #midi-qol-hub:not(.midi-hub-is-docked) > .window-content { zoom: var(--midi-hub-zoom, 1); }
@@ -2426,7 +2432,7 @@ li.midi-qol-after-cast-idle button { opacity: 0.5; }
 .midi-qol-hub .midi-hub-slot { width: 7px; height: 7px; border-radius: 50%; background: #4a90e2; }
 .midi-qol-hub .midi-hub-slot.midi-hub-spent { background: transparent; border: 1px solid #4a90e2; box-sizing: border-box; }
 .midi-qol-hub .midi-hub-no-slots { opacity: 0.45; }
-.midi-qol-hub .midi-hub-bar { flex-wrap: nowrap; overflow: hidden; }
+.midi-qol-hub .midi-hub-bar { flex-wrap: wrap; }
 .midi-qol-hub .midi-hub-bar .midi-hub-active { display: inline-flex; gap: 4px; padding-right: 6px; margin-right: 2px; border-right: 2px solid #d4af37; }
 /* M27 hands: the active set's main and off hand first on the bar, the other sets small beside them */
 .midi-qol-hub .midi-hub-hands { display: inline-flex; align-items: center; gap: 3px; padding: 2px 6px 2px 2px; margin-right: 2px; border-right: 2px solid var(--color-border-light-2, #777); flex: none; }
