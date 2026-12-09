@@ -912,7 +912,6 @@ export declare const midiLoadApi: {
         readonly engineWho: typeof import("./module/lib/entries/names.js").engineWho;
         readonly entries: typeof import("./module/api/services.js").entries;
         readonly entriesOfDocument: typeof import("./module/lib/entries/homes.js").entriesOfDocument;
-        readonly entryChecks: typeof import("./module/lib/entries/engine.js").entryChecks;
         readonly entryHomeOf: typeof import("./module/lib/entries/homes.js").entryHomeOf;
         readonly entryRoot: typeof import("./module/lib/entries/homes.js").entryRoot;
         readonly entrySentence: typeof import("./module/lib/entries/sentences.js").entrySentence;

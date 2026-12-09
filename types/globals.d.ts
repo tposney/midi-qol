@@ -65,6 +65,8 @@ declare module "fvtt-types/configuration" {
             /** An interaction was done (Hide, Grapple, a door...) */
             /** A creature's turn model changed (its actor's uuid): read it again with MidiQOL.turnModel.get */
             "midi-qol.turnModelChanged": (actorUuid: string) => void;
+            /** A rule's event came up on this client: whether it ran (its actions, the choices made) or why not */
+            "midi-qol.entryChecked": (check: import("./module/lib/entries/engine.js").EntryCheck) => void;
             "midi-qol.handsChanged": (actor: Actor.Implementation, hands: import("./module/services/hands.js").Hands) => void;
             "midi-qol.interaction": (data: {
                 id: string;

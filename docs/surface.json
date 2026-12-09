@@ -269,6 +269,7 @@
     "midi-qol.dnd5eCalculateDamage",
     "midi-qol.dnd5ePreCalculateDamage",
     "midi-qol.economyChanged",
+    "midi-qol.entryChecked",
     "midi-qol.forcedMovement",
     "midi-qol.handsChanged",
     "midi-qol.held",

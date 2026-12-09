@@ -14,7 +14,7 @@ import { conditionText } from "../lib/entries/conditionVocabulary.js";
 import { configOptions, configSchema } from "../lib/entries/config.js";
 import { editorSections, sectionValues } from "../lib/entries/editorSections.js";
 import { ask, contributedEventText, optionList, recognisedTrigger, refreshCreatureKinds } from "../lib/entries/editorServices.js";
-import { actionLabel, actionProblems, applyingActivity, entryChecks, eventRecord, isReactionRule, registeredEvents } from "../lib/entries/engine.js";
+import { actionLabel, actionProblems, applyingActivity, eventRecord, isReactionRule, registeredEvents } from "../lib/entries/engine.js";
 import { convertOvertime, overtimeConversion } from "../lib/entries/overtime.js";
 import { convertOnUse, onUseConversion } from "../lib/entries/onUseConvert.js";
 import { onUseTable } from "../lib/onUseTable.js";
@@ -79,7 +79,6 @@ export const internals = {
   get engineWho() { return engineWho; },
   get entries() { return entries; },
   get entriesOfDocument() { return entriesOfDocument; },
-  get entryChecks() { return entryChecks; },
   get entryHomeOf() { return entryHomeOf; },
   get entryRoot() { return entryRoot; },
   get entrySentence() { return entrySentence; },
@@ -138,4 +137,5 @@ export type { EntryDocument } from "../lib/entries/homes.js";
 export type { OverlayMarks } from "../lib/entries/overlayMerge.js";
 export type { OverlayMode, OverlaySummary } from "../lib/entries/overlays.js";
 export type { RulesGroup } from "../lib/entries/rulesSummary.js";
+export type { EntryCheck } from "../lib/entries/engine.js";
 export type { Entry, EntryAction, EntryHome, EntryWho } from "../lib/entries/types.js";

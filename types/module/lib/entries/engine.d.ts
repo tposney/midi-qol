@@ -304,8 +304,8 @@ export interface EntryRunResult {
     actions: string[];
 }
 /**
- * What became of an entry the last times its event came up on this client (the entry editor's "last runs"): it ran
- * (the actions that did), or why not. Kept in memory only, the latest few hundred.
+ * What became of an entry when its event came up on this client: it ran (the actions that did), or why not; the
+ * choices its use had made. Told as the hook `midi-qol.entryChecked` (the entry editor's "last runs" keeps them).
  */
 export interface EntryCheck {
     at: number;
@@ -317,9 +317,9 @@ export interface EntryCheck {
     origin?: string;
     outcome: "ran" | "condition" | "limit" | "cost" | "declined";
     actions?: string[];
+    /** The use's choices as the entry saw them: choices[<id>] */
+    choices?: Record<string, unknown>;
 }
-/** The recorded checks, oldest first */
-export declare function entryChecks(): readonly EntryCheck[];
 /** Run a list of actions for an entry (a table row's, an action's then/else): the keys that ran are added to `ran` */
 export declare function runActions(list: readonly EntryAction[], run: Omit<ActionRun, "action">, ran: string[]): Promise<void>;
 /** What a handler at the `rule.action` point is given: the action about to run, changeable for this run */

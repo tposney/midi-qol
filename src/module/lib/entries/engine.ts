@@ -476,9 +476,9 @@ export async function runEffectEvent(eventId: string, effect: ActiveEffect.Imple
   const results: EntryRunResult[] = [];
   for (const f of effectEntries(effect, actor).filter(f => listens(f.entry, eventId))) {
     const conditionData = conditionDataFor(f, context);
-    if (!await entryHolds(f, conditionData)) { noteCheck(eventId, f, "condition"); continue; }
+    if (!await entryHolds(f, conditionData)) { noteCheck(eventId, f, "condition", undefined, conditionData); continue; }
     const result = await takeEntry(eventId, f, context, conditionData);
-    noteCheck(eventId, f, "ran", result.actions);
+    noteCheck(eventId, f, "ran", result.actions, conditionData);
     results.push(result);
   }
   return results;
@@ -1176,8 +1176,8 @@ export async function holds(expression: string | undefined, conditionData: Recor
 export interface EntryRunResult { entry: string, document: string, actions: string[] }
 
 /**
- * What became of an entry the last times its event came up on this client (the entry editor's "last runs"): it ran
- * (the actions that did), or why not. Kept in memory only, the latest few hundred.
+ * What became of an entry when its event came up on this client: it ran (the actions that did), or why not; the
+ * choices its use had made. Told as the hook `midi-qol.entryChecked` (the entry editor's "last runs" keeps them).
  */
 export interface EntryCheck {
   at: number;
@@ -1189,19 +1189,18 @@ export interface EntryCheck {
   origin?: string;
   outcome: "ran" | "condition" | "limit" | "cost" | "declined";
   actions?: string[];
+  /** The use's choices as the entry saw them: choices[<id>] */
+  choices?: Record<string, unknown>;
 }
-const checks: EntryCheck[] = [];
-const MAX_CHECKS = 300;
 
-function noteCheck(eventId: string, f: FoundEntry, outcome: EntryCheck["outcome"], actions?: string[]) {
+function noteCheck(eventId: string, f: FoundEntry, outcome: EntryCheck["outcome"], actions?: string[], conditionData?: Record<string, unknown>) {
   const document = f.document as { uuid?: string | null, name?: string | null, origin?: string | null };
-  checks.push({ at: Date.now(), event: eventId, entry: f.entry.id, document: document.uuid ?? "", outcome,
-    ...(f.document instanceof ActiveEffect ? { name: document.name ?? "", origin: document.origin ?? "" } : {}), ...(actions ? { actions } : {}) });
-  if (checks.length > MAX_CHECKS) checks.splice(0, checks.length - MAX_CHECKS);
+  const choices = conditionData?.choices as Record<string, unknown> | undefined;
+  const check: EntryCheck = { at: Date.now(), event: eventId, entry: f.entry.id, document: document.uuid ?? "", outcome,
+    ...(f.document instanceof ActiveEffect ? { name: document.name ?? "", origin: document.origin ?? "" } : {}), ...(actions ? { actions } : {}),
+    ...(choices && Object.keys(choices).length ? { choices: { ...choices } } : {}) };
+  Hooks.callAll("midi-qol.entryChecked", check);
 }
-
-/** The recorded checks, oldest first */
-export function entryChecks(): readonly EntryCheck[] { return checks; }
 
 /** Run a list of actions for an entry (a table row's, an action's then/else): the keys that ran are added to `ran` */
 export async function runActions(list: readonly EntryAction[], run: Omit<ActionRun, "action">, ran: string[]): Promise<void> {
@@ -1338,7 +1337,7 @@ export async function runEvent(eventId: string, context: EventContext): Promise<
     // A reaction offer is asked as `ask` and costs the reaction: not offered once it is used
     if (offer === "reaction" && (!f.actor || hasUsedReaction(f.actor))) continue;
     const conditionData = conditionDataFor(f, context);
-    if (!await entryHolds(f, conditionData) || nothingToChoose(f, context)) { noteCheck(eventId, f, "condition"); continue; }
+    if (!await entryHolds(f, conditionData) || nothingToChoose(f, context)) { noteCheck(eventId, f, "condition", undefined, conditionData); continue; }
     if (!kept && !prepaid && !limitAllows(f, context)) { noteCheck(eventId, f, "limit"); continue; }
     if (!kept && !prepaid && !costAllows(f)) { noteCheck(eventId, f, "cost"); continue; }
     candidates.push({ found: f, conditionData, entry: f.entry, ask, ...(kept ? { kept } : {}), ...(prepaid ? { prepaid } : {}) });
@@ -1365,7 +1364,7 @@ export async function runEvent(eventId: string, context: EventContext): Promise<
   }
   for (const { found: f, conditionData, kept, prepaid } of chosen) {
     const result = await takeEntry(eventId, f, context, conditionData, kept, prepaid);
-    noteCheck(eventId, f, "ran", result.actions);
+    noteCheck(eventId, f, "ran", result.actions, conditionData);
     results.push(result);
   }
   return results;
