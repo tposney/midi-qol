@@ -5,19 +5,21 @@ import { askUser, registerRequestHandler, type IncomingRequest } from "./request
 import { deferredUses, releaseDeferred, type DeferredUse } from "./deferred.js";
 import { onTurnEvent } from "./turnEvents.js";
 import { tokenFor } from "./tokenResolver.js";
-import { checkActivityRange } from "../utils.js";
+import { canSense, checkActivityRange } from "../utils.js";
 import { getDistance } from "../services/distance/service.js";
 import { defineService } from "../api/services.js";
 import { atUsePass } from "../steps/usePoints.js";
 
 /*
- * What releases a readied use. A readied use may name its trigger: `{ on, who?, within? }`. Each event is raised once
- * on one client: a creature's turn start or end (on the active GM), its use once resolved (attack, cast, any use: on
- * the user's client), and its move into or out of `within` of the readier (opportunity.ts: the mover is stopped there
- * while it is decided). Who: hostile, ally, any, or one creature by uuid; never the readier. Reach: `within` feet, else
- * the readied activity's range. For each match the readier's owner (its character's player first, else the GM) is
- * asked once, with the module's prompt (`prompt`: a request handler type) or midi's Release / Hold; time out: hold.
- * Released: the triggering creature is the target unless the prompt chose others.
+ * What releases a readied use. A readied use may name its trigger: `{ on, who?, within?, at? }`. Each event is raised
+ * once on one client: a creature's turn start or end (on the active GM), its use once resolved (attack, cast, any use;
+ * attacked: each creature an attack targeted, released at the attacker: on the user's client), and its move into, out
+ * of or within `within` of the readier, or of the place `at` (opportunity.ts: the mover is stopped there while it is
+ * decided; a forced move or teleport is asked about once it has landed). Who: hostile, ally, any, or one creature by
+ * uuid; never the readier. The readier must perceive the creature (midi's senses), and a mover must be on its level.
+ * Reach: `within` feet, else the readied activity's range. For each match the readier's owner (its character's player
+ * first, else the GM) is asked once, with the module's prompt (`prompt`: a request handler type) or midi's Release /
+ * Hold; time out: hold. Released: the triggering creature is the target unless the prompt chose others.
  *
  * deferredTriggers (single service): midi's rules above are the default provider. A module replaces or wraps it; the
  * pieces are on MidiQOL.deferred (offer, matches, readier).
@@ -28,13 +30,19 @@ import { atUsePass } from "../steps/usePoints.js";
  *   }, { priority: 10 });
  */
 
-export type DeferredTriggerOn = "attack" | "cast" | "use" | "turnStart" | "turnEnd" | "enters" | "leaves";
+export type DeferredTriggerOn = "attack" | "cast" | "use" | "attacked" | "turnStart" | "turnEnd" | "enters" | "leaves" | "moves";
+/** A movement trigger: enters, leaves or moves within a distance */
+export type DeferredMoveKind = "enters" | "leaves" | "moves";
+/** A place on the scene a movement trigger watches instead of the readier (the centre of its space) */
+export interface DeferredPlace { x: number, y: number, elevation?: number, level?: string | null }
 export interface DeferredTrigger {
   on: DeferredTriggerOn;
-  /** Default "hostile" */
+  /** Default "hostile"; for attacked, the creature attacked */
   who?: "hostile" | "ally" | "any" | string;
-  /** Feet from the readier (enters/leaves: required; others: else the activity's range) */
+  /** Feet from the readier, or from `at` (enters/leaves/moves: required; others: else the activity's range) */
   within?: number;
+  /** enters/leaves/moves: the distance is from this place, not the readier */
+  at?: DeferredPlace;
 }
 /** What a prompt answers */
 export interface DeferredAnswer { release: boolean, targets?: string[] }
@@ -42,7 +50,9 @@ export interface DeferredAnswer { release: boolean, targets?: string[] }
 export interface DeferredPromptData {
   id: string, readier?: string, subject?: string, reason: string, label: string,
   /** What happened (a module words its own reason from these) */
-  on?: DeferredTriggerOn, within?: number, item?: string
+  on?: DeferredTriggerOn, within?: number, item?: string,
+  /** attacked: the creature attacked (the subject is the attacker) */
+  attacked?: string
 }
 
 export const DEFAULT_PROMPT = "midi-qol.deferredPrompt";
@@ -71,6 +81,12 @@ export function whoMatches(trigger: DeferredTrigger, readier: TokenDocument.Impl
   // A neutral readier has no allies
   if (who === "ally") return readier.disposition !== CONST.TOKEN_DISPOSITIONS.NEUTRAL && subject.disposition === readier.disposition;
   return subject.uuid === who;
+}
+
+/** A readied trigger is a circumstance the readier perceives (midi's senses); a token not drawn here can't be checked */
+export function perceives(readier: TokenDocument.Implementation, subject: TokenDocument.Implementation): boolean {
+  if (!readier.object || !subject.object) return true;
+  return canSense(readier, subject, ["all"], { forceVision: true });
 }
 
 function inReach(use: DeferredUse, trigger: DeferredTrigger, readier: TokenDocument.Implementation, subject: TokenDocument.Implementation): boolean {
@@ -102,7 +118,7 @@ const asking = new Set<string>();
  * @param options `awaitUse`: wait for the released use to finish (up to a minute); `on`, `item`: the trigger and item name given to the prompt
  */
 export async function offerRelease(use: DeferredUse, subject: TokenDocument.Implementation | undefined, reason: string,
-  { awaitUse = false, on, item }: { awaitUse?: boolean, on?: DeferredTriggerOn, item?: string } = {}): Promise<boolean> {
+  { awaitUse = false, on, item, attacked }: { awaitUse?: boolean, on?: DeferredTriggerOn, item?: string, attacked?: string } = {}): Promise<boolean> {
   if (asking.has(use.id)) return false;
   const user = deciderFor(use.actor);
   if (!user) return false;
@@ -112,7 +128,7 @@ export async function offerRelease(use: DeferredUse, subject: TokenDocument.Impl
     const label = use.activity?.item?.name ?? use.activity?.name ?? "";
     const within = triggerOf(use)?.within;
     const data: DeferredPromptData = { id: use.id, ...(readier?.uuid ? { readier: readier.uuid } : {}), ...(subject?.uuid ? { subject: subject.uuid } : {}), reason, label,
-      ...(on ? { on } : {}), ...(within !== undefined ? { within } : {}), ...(item ? { item } : {}) };
+      ...(on ? { on } : {}), ...(within !== undefined ? { within } : {}), ...(item ? { item } : {}), ...(attacked ? { attacked } : {}) };
     const hold = (): DeferredAnswer => ({ release: false });
     const release = (): DeferredAnswer => ({ release: true, ...(subject?.uuid ? { targets: [subject.uuid] } : {}) });
     const request = askUser<DeferredAnswer>(user, {
@@ -144,28 +160,39 @@ export async function offerRelease(use: DeferredUse, subject: TokenDocument.Impl
   }
 }
 
-/** The readied uses a creature's action sets off, asked about one after another */
-export async function raiseTrigger(on: DeferredTriggerOn, subject: TokenDocument.Implementation | undefined, reason: string, item?: string): Promise<void> {
+/**
+ * The readied uses a creature's action sets off, asked about one after another
+ * @param on the trigger
+ * @param subject the creature who matches (for attacked, the creature attacked)
+ * @param reason what happened, given to the prompt
+ * @param item the item used
+ * @param attacker attacked: the attacker, which is perceived, reached and released at
+ */
+export async function raiseTrigger(on: DeferredTriggerOn, subject: TokenDocument.Implementation | undefined, reason: string, item?: string,
+  attacker?: TokenDocument.Implementation): Promise<void> {
   if (!subject) return;
+  const at = attacker ?? subject;
   for (const use of deferredUses()) {
     const trigger = triggerOf(use);
     const readier = readierOf(use);
-    if (trigger?.on !== on || !readier || !whoMatches(trigger, readier, subject) || !inReach(use, trigger, readier, subject)) continue;
-    await offerRelease(use, subject, reason, { on, item });
+    if (trigger?.on !== on || !readier || !whoMatches(trigger, readier, subject) || at === readier || !perceives(readier, at) || !inReach(use, trigger, readier, at)) continue;
+    await offerRelease(use, at, reason, { on, item, ...(attacker?.uuid && subject.uuid ? { attacked: subject.uuid } : {}) });
   }
 }
 
-/** A distance around a readier a mover's path is checked against */
-export interface MovementWatch { use: DeferredUse, readier: TokenDocument.Implementation, within: number, enters: boolean, leaves: boolean }
+/** A footprint a watched distance is measured from: a space on the scene (top left, size in spaces) */
+export interface WatchAnchor { x: number, y: number, elevation: number, width: number, height: number }
+/** A distance around a readier (or a place, `anchor`) a mover's path is checked against */
+export interface MovementWatch { use: DeferredUse, readier: TokenDocument.Implementation, within: number, enters: boolean, leaves: boolean, moves: boolean, anchor?: WatchAnchor }
 
 /** What the deferredTriggers service's provider answers */
 export interface DeferredTriggerProvider {
   /** A creature started or ended its turn, or made a use (attack, cast, any use): what it sets off */
-  event?(event: { on: Exclude<DeferredTriggerOn, "enters" | "leaves">, subject: TokenDocument.Implementation, reason: string, item?: string }): Promise<void> | void;
+  event?(event: { on: Exclude<DeferredTriggerOn, DeferredMoveKind>, subject: TokenDocument.Implementation, reason: string, item?: string, attacker?: TokenDocument.Implementation }): Promise<void> | void;
   /** The distances around readiers a mover's path is checked against (midi stops it where one is crossed) */
   movementWatches?(mover: TokenDocument.Implementation): MovementWatch[];
   /** A watched distance was crossed; the mover waits until this resolves */
-  crossed?(crossing: { watch: MovementWatch, mover: TokenDocument.Implementation, kind: "enters" | "leaves", reason: string }): Promise<void> | void;
+  crossed?(crossing: { watch: MovementWatch, mover: TokenDocument.Implementation, kind: DeferredMoveKind, reason: string }): Promise<void> | void;
 }
 
 declare module "../api/services.js" {
@@ -182,20 +209,32 @@ export function movementWatches(mover: TokenDocument.Implementation): MovementWa
 }
 
 /** A watched distance crossed (opportunity.ts, the mover stopped): the active provider decides */
-export async function watchCrossed(watch: MovementWatch, mover: TokenDocument.Implementation, kind: "enters" | "leaves", reason: string): Promise<void> {
+export async function watchCrossed(watch: MovementWatch, mover: TokenDocument.Implementation, kind: DeferredMoveKind, reason: string): Promise<void> {
   try { await provider()?.crossed?.({ watch, mover, kind, reason }); }
   catch (err) { console.warn("midi-qol | deferredTriggers crossed", err); }
 }
 
-/** midi's rule: the readied uses with an enters/leaves trigger whose who matches the mover */
+const levelOf = (token: TokenDocument.Implementation): string | undefined => (token as { level?: string }).level;
+
+/** A place's space as a footprint: one grid space centred on it */
+function placeAnchor(place: DeferredPlace, scene: Scene.Implementation): WatchAnchor {
+  const size = scene.grid.size;
+  return { x: place.x - size / 2, y: place.y - size / 2, elevation: place.elevation ?? 0, width: 1, height: 1 };
+}
+
+/** midi's rule: the readied uses with an enters/leaves/moves trigger whose who matches a mover on its level that the readier perceives */
 function midiMovementWatches(mover: TokenDocument.Implementation): MovementWatch[] {
   const out: MovementWatch[] = [];
   for (const use of deferredUses()) {
     const trigger = triggerOf(use);
-    if (!trigger || (trigger.on !== "enters" && trigger.on !== "leaves")) continue;
+    if (!trigger || !["enters", "leaves", "moves"].includes(trigger.on)) continue;
     const readier = readierOf(use);
     if (!readier || readier.parent !== mover.parent || !whoMatches(trigger, readier, mover)) continue;
-    out.push({ use, readier, within: trigger.within ?? 5, enters: trigger.on === "enters", leaves: trigger.on === "leaves" });
+    const level = trigger.at ? trigger.at.level ?? undefined : levelOf(readier);
+    if (level !== undefined && levelOf(mover) !== undefined && level !== levelOf(mover)) continue;
+    if (!perceives(readier, mover)) continue;
+    out.push({ use, readier, within: trigger.within ?? (trigger.at ? 0 : 5), enters: trigger.on === "enters", leaves: trigger.on === "leaves", moves: trigger.on === "moves",
+      ...(trigger.at ? { anchor: placeAnchor(trigger.at, readier.parent as Scene.Implementation) } : {}) });
   }
   return out;
 }
@@ -216,7 +255,7 @@ const tokenName = (token: TokenDocument.Implementation | null | undefined) => to
 
 /** midi's default provider: its matching (who, reach), asking (the request core) and releasing */
 const midiTriggers: DeferredTriggerProvider = {
-  event: ({ on, subject, reason, item }) => raiseTrigger(on, subject, reason, item),
+  event: ({ on, subject, reason, item, attacker }) => raiseTrigger(on, subject, reason, item, attacker),
   movementWatches: midiMovementWatches,
   crossed: async ({ watch, mover, kind, reason }) => { await offerRelease(watch.use, mover, reason, { awaitUse: true, on: kind }); }
 };
@@ -251,7 +290,14 @@ export function registerDeferredTriggers() {
     const item = activity.item;
     const name = tokenName(subject), used = item?.name ?? activity.name ?? "";
     void (async () => {
-      if (activity.type === "attack") await raise({ on: "attack", subject, reason: i18n("midi-qol.Deferred.Attacked").replace("{name}", name).replace("{item}", used), item: used });
+      if (activity.type === "attack") {
+        await raise({ on: "attack", subject, reason: i18n("midi-qol.Deferred.Attacked").replace("{name}", name).replace("{item}", used), item: used });
+        for (const target of workflow.targets ?? []) {
+          const attacked = tokenFor(target as never);
+          if (attacked) await raise({ on: "attacked", subject: attacked, attacker: subject, item: used,
+            reason: i18n("midi-qol.Deferred.AttackedCreature").replace("{name}", name).replace("{target}", tokenName(attacked)).replace("{item}", used) });
+        }
+      }
       if ((item?.type as string) === "spell") await raise({ on: "cast", subject, reason: i18n("midi-qol.Deferred.Cast").replace("{name}", name).replace("{item}", used), item: used });
       await raise({ on: "use", subject, reason: i18n("midi-qol.Deferred.Used").replace("{name}", name).replace("{item}", used), item: used });
     })();

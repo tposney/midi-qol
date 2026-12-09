@@ -1,5 +1,5 @@
 import { i18n } from "../../../midi-qol.js";
-import { movementWatches, watchCrossed, type MovementWatch } from "../../lib/deferredTriggers.js";
+import { movementWatches, watchCrossed, type DeferredMoveKind, type MovementWatch, type WatchAnchor } from "../../lib/deferredTriggers.js";
 import { tokenFor, combatOfToken } from "../../lib/tokenResolver.js";
 import type { Activity } from "../../../globals.js";
 import { configSettings } from "../../settings.js";
@@ -129,6 +129,10 @@ export function possibleReactors(mover: TokenDocument.Implementation): { token: 
 /** A creature whose reach matters to a move: an opportunity attack on leaving it, its own reach events */
 interface Watcher {
   token: TokenDocument.Implementation, reach: number, attacks: boolean, enters: boolean, leaves: boolean,
+  /** Starting a move, or moving, within reach (a readied "moves" trigger) */
+  moves?: boolean,
+  /** Reach is measured from this space instead of `token` (a readied trigger's place) */
+  anchor?: WatchAnchor,
   /** A readied use watching this distance around its readier (lib/deferredTriggers.ts) */
   readied?: MovementWatch, key?: string,
   /** A distance the mover's own rule watches around its anchor (`token`): leavesDistance / entersDistance */
@@ -143,7 +147,8 @@ const enterKey = (w: Watcher) => `${w.key ?? w.token.uuid}:enter`;
 function watchersFor(mover: TokenDocument.Implementation): Watcher[] {
   // Readied uses watch in or out of combat
   const readied: Watcher[] = movementWatches(mover).map(watch =>
-    ({ token: watch.readier, reach: watch.within, attacks: false, enters: watch.enters, leaves: watch.leaves, readied: watch, key: `readied:${watch.use.id}` }));
+    ({ token: watch.readier, reach: watch.within, attacks: false, enters: watch.enters, leaves: watch.leaves, moves: watch.moves,
+      ...(watch.anchor ? { anchor: watch.anchor } : {}), readied: watch, key: `readied:${watch.use.id}` }));
   // The mover's own rules' distances, in or out of combat (Compelled Duel's 30 feet from the caster)
   readied.push(...distanceWatches(mover).map(watch =>
     ({ token: watch.anchor, reach: watch.within, attacks: false, enters: watch.enters, leaves: watch.leaves, distance: watch, key: `distance:${watch.key}` })));
@@ -168,17 +173,20 @@ function watchersFor(mover: TokenDocument.Implementation): Watcher[] {
 
 /**
  * The first place on the path a watcher's reach is crossed: leaving at the last space in reach (index), entering at
- * the first space in it. Leaving first where both happen on one step (the rest is checked again after the split).
+ * the first space in it. Leaving first where both happen on one step (the rest is checked again after the split). A
+ * "moves" watcher is crossed where the move starts, if that is in reach, else where it enters it.
  */
 export function firstCrossing(path: Position[], watchers: Watcher[], skip: Set<string> = new Set()): Crossing | undefined {
-  const inReach = (p: Position, w: Watcher) => footprintDistance(p, w.token) <= w.reach + 1e-6;
+  const inReach = (p: Position, w: Watcher) => footprintDistance(p, w.anchor ?? w.token) <= w.reach + 1e-6;
+  const starting = path.length > 1 ? watchers.filter(w => w.moves && !skip.has(enterKey(w)) && inReach(path[0], w)) : [];
+  if (starting.length) return { index: 0, leaving: [], entering: starting };
   // A rule's distance (not a reach): already beyond it, a step farther away is leaving too (closer is allowed)
   const fartherOut = (from: Position, to: Position, w: Watcher) => !!w.distance && !inReach(from, w) && footprintDistance(to, w.token) > footprintDistance(from, w.token) + 1e-6;
   for (let i = 1; i < path.length; i++) {
     const leaving = watchers.filter(w => (w.attacks || w.leaves) && !skip.has(leaveKey(w))
       && ((inReach(path[i - 1], w) && !inReach(path[i], w)) || fartherOut(path[i - 1], path[i], w)));
     if (leaving.length) return { index: i - 1, leaving, entering: [] };
-    const entering = watchers.filter(w => w.enters && !skip.has(enterKey(w)) && !inReach(path[i - 1], w) && inReach(path[i], w));
+    const entering = watchers.filter(w => (w.enters || w.moves) && !skip.has(enterKey(w)) && !inReach(path[i - 1], w) && inReach(path[i], w));
     if (entering.length) return { index: i, leaving: [], entering };
   }
   return undefined;
@@ -209,6 +217,37 @@ async function animationDone(token: TokenDocument.Implementation) {
   if (promise) await promise.catch(() => undefined);
 }
 
+/** What a readied trigger's prompt says the mover did */
+function readiedReason(watch: MovementWatch, kind: DeferredMoveKind, name: string): string {
+  const key = kind === "leaves" ? "Left" : kind === "moves" ? "Moved" : watch.anchor ? "EnteredPlace" : "Entered";
+  return i18n(`midi-qol.Deferred.${key}`).replace("{name}", name);
+}
+
+/**
+ * A forced move or teleport (not stopped: it isn't the creature's own) that took a creature into, out of or within a
+ * readied trigger's distance: asked about once it has landed, on the client that moved it
+ */
+function onForcedMove(mover: TokenDocument.Implementation, movement: { method?: string, origin?: Position, passed?: { waypoints?: readonly PathWaypoint[] } }, user: User.Implementation | undefined) {
+  if (!user?.isSelf || movement.method === "undo") return;
+  const waypoints = movement.passed?.waypoints ?? [];
+  const end = waypoints.at(-1);
+  if (!end || !movement.origin || !waypoints.some(w => isForcedAction(w.action, mover))) return;
+  const watches = movementWatches(mover);
+  if (!watches.length) return;
+  const size = { width: mover.width, height: mover.height };
+  const from: Position = { elevation: mover.elevation, ...size, ...movement.origin }, to: Position = { ...from, ...end };
+  const name = mover.name ?? "";
+  void (async () => {
+    await animationDone(mover);
+    for (const watch of watches) {
+      const anchor = watch.anchor ?? watch.readier;
+      const was = footprintDistance(from, anchor) <= watch.within + 1e-6, now = footprintDistance(to, anchor) <= watch.within + 1e-6;
+      const kind: DeferredMoveKind | undefined = watch.leaves && was && !now ? "leaves" : watch.enters && !was && now ? "enters" : watch.moves && (was || now) ? "moves" : undefined;
+      if (kind) await watchCrossed(watch, mover, kind, readiedReason(watch, kind, name));
+    }
+  })().catch(err => console.error("midi-qol | readied trigger on a forced move", err));
+}
+
 /**
  * The split move: up to the crossing, then what happens there (leavesReach entries, opportunity attacks, entersReach
  * entries), then the rest (checked again for the next crossing) unless the mover can't go on
@@ -227,7 +266,7 @@ async function splitMove(mover: TokenDocument.Implementation, path: PathWaypoint
   let halted = false;
   for (const w of crossing.leaving.filter(w => w.leaves)) {
     if (w.distance) halted = await raiseDistanceEvent(LEAVES_DISTANCE, mover, w.distance, action) || halted;
-    else if (w.readied) await watchCrossed(w.readied, mover, "leaves", i18n("midi-qol.Deferred.Left").replace("{name}", moverName));
+    else if (w.readied) await watchCrossed(w.readied, mover, "leaves", readiedReason(w.readied, "leaves", moverName));
     else await raiseReachEvent(LEAVES_REACH, w.token, mover, { movementAction: action, reach: w.reach });
   }
   for (const w of provoked) {
@@ -236,7 +275,7 @@ async function splitMove(mover: TokenDocument.Implementation, path: PathWaypoint
   }
   for (const w of crossing.entering) {
     if (w.distance) halted = await raiseDistanceEvent(ENTERS_DISTANCE, mover, w.distance, action) || halted;
-    else if (w.readied) await watchCrossed(w.readied, mover, "enters", i18n("midi-qol.Deferred.Entered").replace("{name}", moverName));
+    else if (w.readied) await watchCrossed(w.readied, mover, w.readied.moves ? "moves" : "enters", readiedReason(w.readied, w.readied.moves ? "moves" : "enters", moverName));
     else await raiseReachEvent(ENTERS_REACH, w.token, mover, { movementAction: action, reach: w.reach });
   }
   // A rule stopped it here (leavesDistance's abort), or it can't go on
@@ -299,6 +338,7 @@ export function setupOpportunityAttacks() {
   intercept<OpportunityPoint>("opportunity.provoke", "midi-qol.noOpportunityAttacks", noOpportunityAttacksRule, { priority: OPPORTUNITY_ORDER.flags });
   intercept<OpportunityPoint>("opportunity.provoke", "midi-qol.hooks", hookRule, { priority: OPPORTUNITY_ORDER.hooks });
   Hooks.on("preMoveToken", (token, move, options) => onPreMove(token, move as unknown as PlannedMove, options as unknown as MidiMoveOptions));
+  Hooks.on("moveToken", (token, movement, _operation, user) => onForcedMove(token, movement as never, user as User.Implementation | undefined));
   atUsePass("attackRollComplete", "midi-qol.opportunity", async workflow => {
     const key = turnKey();
     if (key !== attackedTurn) { attacked.clear(); attackedTurn = key; }
