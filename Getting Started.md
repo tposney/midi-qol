@@ -1,12 +1,25 @@
 <h2>What is this document?</h2>
 
-This guide is intended for new users to midi-qol who need some guidance on setting the very many options that exist.
+This guide is for new users of midi-qol (midi-next, 14.20 on) who need some guidance on the very many options it has. It
+covers what midi does, which modules to install, the settings window's front page (the **Overview**), a tour of each
+settings tab in the order a first setup needs them, and each player's own settings. Every setting is listed in the
+README's [Configuration Reference](README.md#configuration-reference).
 
 ## Table of contents
 
+- [What can midi-qol do?](#what-can-midi-qol-do)
+- [The quickest start](#the-quickest-start)
+- [Modules](#modules)
+- [Where the settings are](#where-the-settings-are)
+- [The Overview: the front page](#the-overview-the-front-page)
+- [A tour of the tabs](#a-tour-of-the-tabs)
+- [Player settings](#player-settings)
+- [When something goes wrong: the TroubleShooter](#when-something-goes-wrong-the-troubleshooter)
+- [Now what: items that use the automation](#now-what-items-that-use-the-automation)
+
 ## What can midi-qol do?
-Quite a lot, depending on how you configure it; at its simplest, it can speed up rolling by reducing the number of clicks/popups. To help illustrate some of its capabilities, here's an example: a spider attacking a goblin using the base dnd5e system.  
-![dnd5e spider bite](GettingStartedPics/Base%20Spider%20Bite.png)  
+Quite a lot, depending on how you configure it; at its simplest, it can speed up rolling by reducing the number of clicks/popups. To help illustrate some of its capabilities, here's an example: a spider attacking a goblin using the base dnd5e system.
+![dnd5e spider bite](GettingStartedPics/Base%20Spider%20Bite.png)
 dnd5e has displayed a chat card with Attack and Damage buttons for the bite. The poison is a second activity on the same item, a Constitution save with its own damage. You go through the following steps
   * Press the attack button which prompts you to decide if the attack is made with advantage or disadvantage and whether there are any special bonuses, like luck/bardic inspiration.
   * Decide if the attack hit remembering to deal with any reactions the target might take, like a shield spell.
@@ -17,9 +30,9 @@ dnd5e has displayed a chat card with Attack and Damage buttons for the bite. The
   * Apply the poison damage using the system damage tray, remembering to use 0.5x if the save succeeded
   * Manually apply any special effects that the attack might have, e.g. the poisoned condition (not in this example).
 
-Midi-qol exists to help you automate some or all of these steps. Before going through the detail of how to set this up here is the same attack done with midi-qol with full automation, all accomplished with a single click of the item button.
+Midi-qol exists to help you automate some or all of these steps. Here is the same attack done with midi-qol with full automation, all accomplished with a single click of the item button.
 
-| ![midi-qol spider bite](GettingStartedPics/Auto%20Spider%20Bite.png)
+![midi-qol spider bite](GettingStartedPics/Auto%20Spider%20Bite.png)
 
 Here's what happened with that single click:
   * The attack roll was made (16)
@@ -30,458 +43,314 @@ Here's what happened with that single click:
   * A damage card (below the attack card) was displayed showing precisely what damage was done, and giving the option to reverse or revise it
   * If there _had_ been an effect that should be applied only on a failed save, it would automatically have done so
 
-Importantly, while this was only a single click, it could be configured to be exactly as "automatic" as the table wants it to be. While it is possible to set up items with flags for advantage and disadvantage under certain circumstances, players may still want the normal attack popup, rather than "fast-forwarding" - this is configurable. Players may want to still click a button to roll their damage - this is configurable. Players likely _will_ object to their saves being automatically rolled for them - this is, of course, configurable! A GM may prefer the damage to _not_ be applied automatically, but rather simply calculated, leaving them the final option to click "apply damage" - this is configurable. With great configurability comes a great number of settings; all that configuration will be addressed further below. First: Troubleshooting.
-## I've installed midi-qol but it does not do anything!
-Midi-qol is a fairly complex module with many configuration options and dependencies on other modules. To make it work you have to go through a setup process where you configure it to work the way you want.
+While this was only a single click, it can be exactly as "automatic" as the table wants. Players may still want the normal attack popup rather than "fast-forwarding"; they may want to click a button to roll their damage; they will likely object to their saves being rolled for them; a GM may prefer damage to be calculated but not applied. All of that is configurable, and the Overview (below) sets the common combinations in one go.
 
-If you are too impatient to read a getting started guide, here is the quickest way to get something working. 
-  1. Install the prerequisite modules (socketlib, libwrapper and Dynamic Active Effects), midi-qol won't activate without them.
-  2. In Configure Settings › Midi QOL, open **Table settings**.
-  3. On the **Overview** tab pick the profile *Full automation* and Save. Midi will now do most things out of the box when you target an opponent and roll the sword.
+## The quickest start
+1. Install the required modules (socketlib, libWrapper and Dynamic Active Effects); midi-qol won't activate without them.
+2. In **Configure Settings › Midi QOL**, open **Table settings**.
+3. On the **Overview** tab pick the profile *Full automation*, press **Apply**, then **Save Settings**. Target an opponent and use a weapon: midi rolls the attack, checks the hit, rolls and applies the damage.
+4. Optionally, each player opens **Player settings** (same place) to choose their combat HUD, target confirmation and sound.
 
-  (14.7 had an "Enable roll automation support" setting each player had to tick; midi-next has no such switch, automation is always on.)
+There is no "Enable roll automation support" switch to tick per player any more (14.7 had one): automation is always on, and the Overview decides how much of it is used.
 
-Once you've done that come back and read through the rest of the configuration guide.
+Then come back and read the rest: the tabs hold many more choices than the profiles touch.
 
-1. Install the prerequisite modules plus any nice to haves you want.
-2. Configure midi-qol to work the way you want.
-3. Get some midi-compatible items to make all this automation stuff work.
+## Modules
 
-## Prerequisites (modules you must install)
+### Required
 This version of midi-qol is for Foundry v14 (14.369 or later) with dnd5e 6.1. Worlds on dnd5e 6.0 stay on midi-qol 14.6.x.
 * Dynamic Active Effects (14.6.10 or later)
-* libwrapper
+* libWrapper
 * socketlib
 
-## No longer required or supported
+### No longer required or supported
 * Advanced Macros
 * ItemMacro
 * Times-up (duration management is now handled by DAE)
 
+### Midi's companion modules
+midi-next moves features out of midi into optional modules: **Midi QOL Content** (sample items, overlays and sample effects), **Midi QOL Editor** (an item's activities, effects and rules read and edited as sentences), **Midi QOL World** (looting and attackable objects), **Midi QOL DAS HUD** (an action bar, party portraits and initiative strip), **Midi QOL Roll Statistics**, **Readied Actions** and the **Midi QOL Setup Wizard**. The README's [Companion Modules](README.md#companion-modules) says what each adds. Most tables want Midi QOL Content at least.
+
 Before installing any of the modules below, check that the version you get supports Foundry v14 and dnd5e 6.1.
 
-## Modules you really should install
+### Modules you really should install
 * **Coven's Automation Toolkit (CAT)** (0.1.8 or later) runs the automation behind many items: midi's sample items whose description ends *Automation requires Coven's Automation Toolkit (CAT)*, and the item automation modules below.
 
 * **Simple Calendar** and/or **Small Time** if you want time to advance in your world.
 
-## Modules that are nice to have
+### Modules that are nice to have
 * **Item automation modules**: **Cauldron of Plentiful Resources (CPR)**, **Midi Item Showcase Community (MISC)** and **Gambit's Premades** provide ready-made automated spells, features and items (Gambit's handles awkward reactions such as Counterspell and Opportunity Attacks), so you don't have to build them yourself.
 
 * **Convenient Effects** provides status effects (blinded, charmed, etc.) pre-configured with midi-qol flags, which can be applied to targets as a result of using an item.
 
-* **Monks Token Bar** or **Epic Rolls 5e**
-When automating saving throws these modules let players roll their own saving throws, and midi-qol prompts for and records them.
+* **Monks Token Bar** or **Epic Rolls 5e**: when automating saving throws these let players roll their own saving throws, and midi-qol prompts for and records them.
 
-* **Automated Animations** (with **JB2A** and **D&D5e Animations**)
-This adds some nice animations to item/spell usage and is configured to work with midi-qol. Highly recommended. **Token Magic FX** adds visual effects (glow, distortion, fire and so on) to tokens and templates.
+* **Automated Animations** (with **JB2A** and **D&D5e Animations**) adds animations to item and spell use and works with midi-qol. **Token Magic FX** adds visual effects (glow, distortion, fire and so on) to tokens and templates.
 
-* **Dice So Nice**
-If you like 3d dice rolled to the screen this is a must have. It is mostly compatible with midi-qol. Any oddities are the result of midi-qol.
+* **Dice So Nice** for 3D dice rolled to the screen.
 
-* **Active Token Effects** 
-This adds to the list of effects you can apply for things like vision lighting and so on.
+* **Active Token Effects** adds effects for things like vision and lighting.
 
-* **Effect Macro**
-Allows you run a macro when an effect is applied/created/toggled.
+* **Effect Macro** runs a macro when an effect is applied, created or toggled.
 
-* **Aura Effects**
-This allows effects to be applied to nearby tokens without having to trigger any items. Think Paladin's Aura of Protection.
+* **Aura Effects** applies effects to nearby tokens without having to trigger any items. Think Paladin's Aura of Protection.
 
-* **Automated Conditions 5e**
-Automates how conditions (blinded, frightened, prone, restrained and so on) affect rolls.
+* **Automated Conditions 5e** automates how conditions (blinded, frightened, prone, restrained and so on) affect rolls.
 
 * **Cover**: **AutoCover** (Levels Auto Cover), **Simple Cover 5e** or **Alternative Token Cover** work out cover, which midi adds to the target's AC (see *Calculate Cover*).
 
-* **Rideable**
-Lets tokens ride other tokens and moves riders with their mounts. With *Mounted creatures use their mount's space* (Mechanics tab) on, midi measures a rider's range and reach from its mount.
+* **Rideable** lets tokens ride other tokens and moves riders with their mounts. With *Mounted creatures use their mount's space* (Measurement & Cover tab) on, midi measures a rider's range and reach from its mount.
 
-* **Levels - Volumetric Templates**
-3D template targeting; midi leaves template targeting to it when it's installed.
+* **Levels - Volumetric Templates**: 3D template targeting; midi leaves template targeting to it when it's installed.
 
-* **DDB-Importer**
-Imports characters, spells, items and monsters from D&D Beyond.
+* **DDB-Importer** imports characters, spells, items and monsters from D&D Beyond.
 
-* **Hide NPC Names**
-Hides the names of creatures that you don't want revealed to your players; midi's chat cards and damage tray use the name it gives them.
+* **Hide NPC Names** hides the names of creatures you don't want revealed to your players; midi's chat cards and damage tray use the name it gives them.
 
-## Configuration Overview
-The next sections cover configuring how that combat automation works; midi refers to an attack or spell cast as a workflow.
+## Where the settings are
+All of midi's settings are in Foundry's **Configure Settings › Midi QOL**:
 
-In midi-next the settings are in **Configure Settings › Midi QOL › Table settings** (GM only), with each player's own
-settings in **Player settings**. The window was reorganised for midi-next: its tabs are **Overview**, **Rolls**,
-**Workflow**, **Measurement & Cover**, **Rules**, **Concentration**, **Reactions**, **Combat**, **Movement &
-Interactions**, **Chat & Display**, **Services** and **Modules**. The quickest start is the **Overview**: pick a
-profile (*Full automation*, *Players roll, GM automatic*, *Rolls by hand*), look at the tabs, and Save.
+| Button | Who | What |
+|---|---|---|
+| **Table settings** | GM | How the table plays: the Overview and the tabs below |
+| **Player settings** | everyone | Each player's own settings. A player sees their own; a GM sees and can change everyone's |
+| **TroubleShooter** | everyone | Diagnostics, what automates each item, export for bug reports |
+| **Setup Wizard** | GM | Only when the Midi QOL Setup Wizard module is active |
 
-The window, the profiles, the player settings and where each 14.7 tab's settings went are described in
-**[Settings](docs/Settings-2026-12-08.md)**.
+In the Table settings window:
+- **Search Settings**, at the bottom, filters every tab. It also finds a setting by its 14.7 tab's name ("misc", "mechanics"), if you are used to the old layout.
+- **Rows appear as they apply**: a setting that only matters when another is on (the timeout when players roll saves) is shown when that one is on.
+- **Nothing is stored until you press Save Settings**, so you can change things and look at each tab first.
 
-The descriptions below go through the settings in the order a first setup needs them. Their headings still name the
-14.7 tabs (GM, Player, Misc, Mechanics); the *Search Settings* box at the bottom of the window finds a setting by its
-name or by its 14.7 tab's name.
+[Settings](docs/Settings-2026-12-08.md) has more on the window, and a table of where each 14.7 tab's settings went.
 
-The steps are:
-1. Configure Attack/Damage rolls (Rolls tab)
-2. Configure the Workflow Tab
-3. Look and feel (Chat & Display tab)
-4. Configure other optional settings
-  * Concentration
-  * Reactions
-  * Combat, Movement & Interactions
-  * Rules
+## The Overview: the front page
 
-#### Configure attack and damage rolls
-Midi has several concepts that can be confusing to first time users.
-##### Rolling Attacks and Damage.
-Normally when you roll an item it displays a chat card with attack and damage buttons. There are Midi settings to alter that process. Both the GM and Player tabs let you configure how rolling an item behaves, which will be described in more detail below. Briefly: Auto-rolling attack/damage results in the attack being rolled immediately upon item use, and the damage being rolled either every time an attack is rolled, or only upon a hit. Fast-forwarding attack/damage results in skipping the configuration (advantage/normal/disadvantage or critical/normal) window for attack/damage rolls.
+![The Overview tab](GettingStartedPics/settings/overview.png)
 
-This works fine if you are doing an ordinary attack, but sometimes you want to do some hand editing of the roll and not do everything automatically. The Roll Toggle key allows you to do this (default F, changeable in Configure Controls). If you hold it when clicking on the item icon the normal sense of fast forwarding and auto roll is reversed: a roll that would be fast forwarded shows its roll dialog, and one that wouldn't is fast forwarded. The same applies to ability, save, skill and tool rolls.
+The Overview reads the table's settings back in plain words, a row per feature, and is the quickest way to set them.
 
-Alt and Ctrl work as they do in dnd5e: held when rolling, they give advantage or disadvantage and skip the roll dialog. Shift+Alt+Ctrl forces a normal roll, without advantage or disadvantage.
+**Profile.** The box at the top sets how automated the table is, a level for each of the first six rows:
 
-##### GM Tab
-![GM Attack](GettingStartedPics/GM_Settings.png)  
+| Profile | The GM's rolls | Players' rolls | Hits | Saves | Damage | Effects |
+|---|---|---|---|---|---|---|
+| Full automation | automatic | automatic | shown to all | shown to all | applied | on |
+| Players roll, GM automatic | automatic | by hand | shown to all | shown to all | applied | on |
+| Rolls by hand | by hand | by hand | off | off | off | off |
 
-**Rolling**
+- **Apply** sets those levels and nothing else: optional rules, roll hiding and the rest stay as they are.
+- **Save as…** keeps the whole window as a profile of your own (for another world, or to switch between a "full" and a "light" table). Applying it sets every setting it holds.
+- **Undo** puts back what was there before a profile was applied.
+- The line under the profile says whether the settings match one.
 
-- **Auto fast forward rolls**: A multi-select field that lets you choose which roll types skip the configuration dialog. Options: Attack Rolls, Damage Rolls, Ability Checks, Saving Throws, Skill Rolls, Tool Rolls.
-- **Auto Roll Attack**: GM attack rolls will be auto-rolled.
+**Import and export.** Save the table's settings to a JSON file or load them (another world, a bug report), or reset every setting to its default.
+
+**The feature rows.** The GM's rolls, players' rolls, hits, saves, damage, effects applied, GM roll hiding, concentration, reactions, actions/bonus actions/reactions, multiattack, legendary creatures, undo, movement, opportunity attacks, interactions, click to attack, flanking and active defence. Each shows its levels, with the current one highlighted:
+
+- Pick a level to set the settings behind it (*Hits: Shown to all* turns on hit checking with the result shown to everyone).
+- **Custom** means those settings match no level, usually because something was set by hand on a tab. That's fine; it is just a reminder that the row is not one of the standard levels.
+- The **arrow** at the end of a row opens the tab and section holding its settings, to fine-tune them.
+
+A good first setup: pick a profile, go through the rows for the features you want on or off, then follow the arrows for anything marked Custom, and Save.
+
+## A tour of the tabs
+The tabs in the order a first setup needs them. Each gives the settings worth looking at first; the README's
+[Configuration Reference](README.md#configuration-reference) lists every one.
+
+midi calls a use of an attack, spell or feature a **workflow**: targeting, the attack, hits, saves, damage, effects.
+
+### Rolls: who rolls automatically
+
+![Who rolls automatically](GettingStartedPics/settings/rolls-rolling.png)
+
+Each row has a **GM** column (the GM's uses) and a **Player** column (every player's uses).
+
+- **Auto fast forward rolls**: which rolls skip their roll dialog (Attack Rolls, Damage Rolls, Ability Checks, Saving Throws, Skill Rolls, Tool Rolls).
+- **Auto roll attack**: the attack is rolled as soon as the item is used.
 - **Auto roll damage**:
-  - *Never*: Damage must be manually rolled by pressing the damage button
-  - *Always*: Damage will always be rolled if an item has a damage roll (but won't be applied if it shouldn't be)
-  - *Saving Throw Only*: "Other Formula" damage will be automatically rolled when normal damage is manually rolled
-  - *Damage Roll Needed*: Damage will be rolled when it "should" be (e.g. an enemy is hit by an attack)
-- **All damage/critical rolls are 'average' results**: Monster statblocks often say "7 (1d8 + 3) damage" - this option takes the average instead of rolling. Options: None, NPC only, PC only, All.
-
-**Resources & Ammunition**
-
-- **Skip Consume resource dialog**:
-  - *No Auto consume*: Default - always shows the dialog
-  - *Auto consume spell slot*: Spell slots consumed without prompting
-  - *Auto consume resources/uses*: Limited use items consume without prompting
-  - *Auto consume resources/spell slots*: Both of the above
-- **Confirm Ammunition choice when rolling attack**: Shows the attack configuration dialog when ammunition is involved, letting you choose which ammo to use.
-- **Require ammunition available to roll attack**: Prevents rolling an attack if no valid ammunition is available.
-
-**Chat Card Display**
-
-- **Remove chat card buttons after roll**: Which buttons to remove from the chat card after the roll is done.
-- **Chat card summaries**: Whether a card's saving throws are folded into it (midi's saves section or dnd5e's summaries) or shown as separate messages. Options: *Each user's choice* (each user's dnd5e *Summarize chat cards* decides), *Always*, *Never*
-
-**GM Roll Hiding**
-
-- **GM Attack Roll Display**: What players see of GM attack rolls. Options: *Full Roll*, *Hide Formula*, *D20 Only*, *Attack Total Only*, *Hit/Miss Only*, *Hit/Miss/Critical/Fumble*, *Hidden*. A second choice sets what Dice So Nice shows them: *Show Dice*, *Ghost Dice* (the dice roll but their values are hidden) or *No Dice*.
-- **GM Damage Roll Display**: The same for GM damage rolls. Options: *Full Roll*, *Damage Total Only*, *Hidden*, with the same Dice So Nice choice.
-- **Show players when the GM rolls privately**: When the GM rolls with a private, self or blind roll mode, other players see a 'rolled some dice' stand-in instead of nothing.
-- **Add fake dice to GM Dice So Nice rolls**: Add additional "decoy" dice so players can't count dice to work out modifiers.
-
-**Other**
-
-- **Preferred GM**: Choose which GM should handle socket calls. If 'none' the first GM on the current scene will be used.
-
-##### Player Tab
-![Player Attack](GettingStartedPics/Player_Settings.png)
-
-Similar to the GM tab but applies for non-GM players, with a smaller set of options. The same settings apply to all players. Settings include Auto fast forward rolls, Auto roll attack, Skip consume resource dialog, Confirm Ammunition choice, Require ammunition available, Auto roll damage, and Remove chat card buttons after roll.
-
-#### Configuring the workflow.
-Midi has the concept of a workflow: when you start the attack/cast the spell, midi goes through a set of steps to determine the outcome of the roll, starting with targeting and finishing with applying status conditions (like poisoned).
-The workflow tab allows you to configure how each of those steps are performed and if they are automated or not. The tab is divided into five sections: Targeting, Specials, Hits, Saves, and Damage.
-
-#### Configure targeting
-Midi expects you to target who you want to hit before clicking the weapon/spell you want to attack with. This can be tedious for Area of Effect Spells (fireball) or Ranged Spells (Mass Healing Word). Midi can automate targeting for those spells if you wish.  
-
-As players have been known to forget to target when it is their turn and this results in having to target then roll again. Midi supports target confirmation, configurable per player, to present a dialog after you hit the roll item button.
-
-![Targeting](GettingStartedPics/Targeting.png)
-
-- **Auto target on template draw**: When placing a template (e.g. spell) auto target tokens inside the template. Options: *None*, *Always*, *Always - Ignore Incapacitated/Dead*, *Always - Ignore Dead*, *Walls Block*, *Walls Block - Ignore Incapacitated/Dead*, *Walls Block - Ignore Dead*, *Walled Templates*
-- **Auto target for radius/emanation spells/attacks**: Auto target for radius/emanation targets if the target type is creature/enemy/ally. Same set of options as template targeting
-- **Require targets to be selected**: Require tokens to be targeted before rolls. Options: *Never*, *In combat*, *Tokens in scene*, *Always*
-- **Weapons attack single target**: Weapons with no target specification can only attack one target
-
-#### Configure active effects (Specials)
-![Special](GettingStartedPics/Special.png)
-
-Often, an item will have an active effect on it which should be applied to the target of the item's use (for instance, a "bless" effect for the bless spell). By default, such an effect can only be applied by the GM. With midi, these can be set to auto-apply.
-
-- **Other Activity Default**: Many items pair an attack with a save (poison, say) without linking the two. This sets what *Default* means in an activity's *Other Activity* field: *Auto - roll a single matching activity* (the save is rolled after the attack hits) or *None - roll nothing*.
-- **Auto remove placed template on spell expiry**: Removes templates when the spell's effect expires
-- **Auto remove instantaneous templates**: Templates placed by an item with duration instantaneous are removed at the end of the item roll
-- **Auto remove summoned creatures on item expiry/concentration removal**: For dnd5e summons items, removes summoned creatures when the summoning effect ends
-- **Auto apply item effects**: Automatically apply item active effects to targets if they are hit, failed a save, or don't get a save. Options: *Don't auto apply effects*, *Apply effects do not show button*, *Apply Effects and remove button*, *Apply effects but leave button*
-- **Auto undo transformations on effect/concentration expiry/removal**: When transforming a target, add an effect/concentration to the caster that tracks the transformations and automatically reverts the target to their original form on expiry/removal
-- **Apply Convenient Effects** (only shown if DFreds Convenient Effects is installed): Apply convenient effects which match activity name (if no match, item name) when item used. Requires auto apply active effects enabled. Options: *Only activity effects*, *Apply activity effects, if absent apply CE*, *Apply CE, if absent apply activity effects*, *Apply CE and activity effects*
-
-#### Configure hits
-![Hits](GettingStartedPics/HitsNew.png)
-
-- **DND5E Attack Result Visibility**: Control visibility of attack roll results in chat cards for players. Options: *Show results & target ACs*, *Show only results*, *Hide all*
-- **Color code Hit/Miss/Save Display**: When displaying hits/misses, hits/saves are in green and misses/failed saves in red
-- **Only highlight critical/fumble hits**: Override dnd5e highlighting and only highlight critical/fumble attack rolls
-- **Auto check if attack hits target**: Check if an attack roll hits selected targets. If disabled midi-qol will assume the attack hits and continue rolling. Options: *None*, *Check - all see result*, *Check - only GM sees results*, *Check - only GM sees anything*
-- **Roll a separate attack per target**: When targeting multiple creatures with an attack-rolling item, roll a separate attack for each
-**Walls, cover and vision**
-- **Walls block ranged attacks**: If a wall that blocks movement, or a cover module, gives total cover, the attack is blocked. Options: *No*, *Center Check*, *Levels Auto Cover*, *Alternative Token Cover*, *Simple Cover 5e*
-- **Calculate Cover**: Calculate the AC bonus for targets in cover. Options: *None*, *dnd5e cover status only* (the target's Half/Three-Quarters/Total Cover status) or a compatible cover module
-- **Vision test point height**: Which elevation to test for token visibility. Options: *Center*, *Top*
-- **Template Origin Height**: The height of the caster that activity templates are measured from: a sphere is centred on it, a cylinder, cube or line stands on it. Options: *Caster's base*, *Caster's top*, *Caster's eye level*. An activity can override this in its Region settings
-- **Occlude upper floor surfaces**: For multi-level scenes, upper floor surfaces are transparent when viewed from a lower floor. *Mark lower floors where creatures can't be seen* is a per-player setting (Configure Settings › midi-qol)
-
-#### Configure checking saves
-Midi can automate the process of requesting and adjudicating saves.
-![Saves](GettingStartedPics/Saves.png)
-
-- **DND5E Challenge Visibility**: Control what roll DCs are visible to the players and whether successes/failures are highlighted. Options: *Show all*, *Show only from other players*, *Hide all*
-- **Auto check Saves**: Automatically check saving throws when a saving throw is required. If disabled midi will assume that all targets failed their save. Options: *Off*, *Save - All see result only*, *Save - All see result + save total*, *Save - All see Result + Rolls*, *Save - only GM sees results + rolls*, *Save - only GM sees anything*
-- **Save summary style**: With dnd5e's *Summarize chat cards* on, a card's saves are shown on the card rather than as separate messages. *midi saves section* (DC, success/failure and damage) or *dnd5e summaries*
-- **Default saving throw multiplier**: If there are no other modifiers a saving throw will do this fraction of the damage of the original attack. Default 0.5 (half damage on save)
-- **Prompt Players to Roll Saves**: How players will be prompted when they need to roll saves. Options:
-  - *None (private roll)* / *None (public roll)*: Midi rolls the save automatically
-  - *Auto roll and show roll dialog (public/private/self/blind roll)*: The player gets the roll dialog popped up on their screen immediately, with various visibility options
-  - *Chat Message*: The player will be whispered the required save, and should then roll it themselves from their character sheet
-  - *Monks Token Bar*, *Flash Token Bar*, *Rippers Epic Rolls*: Integration with third-party modules
-  - Note that when testing, if no player is logged in and configured to be using an Actor as their main character, rolls against that actor will instead follow the "Prompt GM to Roll Saves (Linked)" setting
-- **Prompt GM to Roll Saves (Unlinked/Linked)**: Similar to above but for GM-controlled actors, split between linked and unlinked tokens. Options: *Chat Message*, *Auto*, *Auto roll and show roll dialog*, *Monks Token Bar*, *Flash Token Bar*, *Rippers Epic Rolls*
-- **Timeout before rolling for players**: How long to wait before taking over the player's save for them (in seconds)
-
-#### Configure damage
-![Damage](GettingStartedPics/Damage.png)
-
-- **Choose critical damage for Players** / **Choose critical damage for GM**: How critical hit damage is calculated. These are separate settings for players and GM. Options: *DND5e Settings Only*, *Max Normal Damage*, *Max Critical Dice (flat number)*, *Max Critical Dice (roll dice)*, *Max All Dice*, *Double Rolled Damage*, *Explode all critical dice*, *Max base damage and explode critical dice*, *Explode Character critical dice*, *Explode NPC critical dice*, *Only Weapon Extra Critical*, *Max Base Roll Crit*, *Roll damage die twice and pick the highest*
-- **Auto apply damage to target**: Whether to automatically apply damage to hit targets and whether to show a damage card. The "damage card" shows the total damage, the applied damage (after resistance/vulnerability/modification), and apply/undo buttons. Options: *No*, *No + damage card*, *No + damage card + misses*, *Yes*, *Yes + damage card*, *Yes + damage card + misses*, *Yes(NPC) No(PC) + damage card*
-- **Show a player's damage card**: A simpler version of the damage card. Only displayed if the GM card is displayed. Options: *Don't show*, *Show player results*, *Show player results + buttons*, *Show player and npc results*, *Show player and npc + buttons*
-- **Display the player damage card if the rolled damage does not match the applied damage for some target**: Shows a simpler damage card only when damage rolled is not equal to damage applied (e.g. due to resistance). This overrides the previous setting when checked
-
-![UnmatchedDamage](GettingStartedPics/PlayerDamageCard.png)
-
-- **Apply Damage immunities**: When using midi-qol damage buttons or auto applying damage, apply target's damage immunity/vulnerabilities/resistances. Options: *Never*, *apply immunities*, *apply immunities + physical*
-- **Immunity reduces damage to** / **Resistance reduces damage to** / **Vulnerability multiplies damage by**: The exact multipliers (defaults 0, 0.5 and 2)
-- **Single Damage Calculation**: Calculate base, other and bonus damage in one pass, so damage modification and midi damage reduction are shared across all of an activity's damage rather than applied once per damage category
-- **Damage Reduction Save Order**: Order in which damage reduction is applied. Options: *dm.midi/dnd5e.dm -> Saves/(dr/dv/di) - dnd5e RAW*, *Saves -> dm.midi/dm.dnd5e -> (dr/dv/di)*, *Saves -> dm -> (dr/dv/di) -> dm.midi*
-- **Require 'Magical' property**: Controls whether items do magical damage by default. Options: *Off: Non-weapons do magical damage*, *Non spells do non-magical damage*, *All Items do non-magical damage*
-
-#### Configure Concentration
-![Concentration](GettingStartedPics/Concentration.png)
-
-Midi-qol expands on the system's implementation of concentration. Settings include:
-- **Force a concentration save when damage taken**:
-  - *Never*: No concentration checks
-  - *Chat Message Only*: Display a chat message with a button (dnd5e default behaviour)
-  - *Chat Message + Auto Roll*: Display a chat message and auto roll the save
-  - *Roll Concentration Item*: Roll a concentration item check (midi standard behaviour)
-- **Remove concentration on failed concentration save**: As described
-- **Remove concentration when incapacitated status applied**: Incapacitated, Dead, Unconscious, Petrified, Paralysed and Stunned remove concentration
-- **Single Concentration Check**: Prevents the issue of an attack with save-attached damage prompting two concentration rolls rather than one
-- **Temporary HP Concentration Check**: If enabled, loss of temporary HP will trigger a concentration check. Disabling this is homebrew; RAW dnd5e is that temp HP damage triggers a concentration check
-- **Remove concentration when effects removed**: Check when effects (effects & templates) are removed. If all effects and templates for the concentration spell/feature have been removed, remove concentration. Options:
-  - *Never*: Don't check
-  - *Check Effects*: Remove concentration when all dependent effects are removed
-  - *Check Effects and Templates*: Remove concentration when all dependent effects and templates are removed
-
-#### Configure Reactions
-![Reactions](GettingStartedPics/Reactions.png)
-
-Midi-qol supports "reaction processing" — keeping track of reactions and auto-prompting for their use. The section header "Prompt For Reactions" groups the following settings:
-
-- **Check PLAYER reactions**: Whether to prompt player reactions. Options: *On*, *On + Magic Items*, *off*
-- **Check NPC/GM reactions**: Whether to prompt GM reactions. Options: *On*, *On + Magic Items*, *off*
-- **Reaction check timeout**: How long (in seconds) to wait before assuming no reaction has been taken
-- **Show Chat prompt for reactions**: Displays an auto-deleting message for the GM in chat when a reaction prompt is opened for a player
-- **Show attack roll**: For reactions which prompt on being hit, what attack roll info to show in the prompt. Options: *Attack Hits*, *d20 roll*, *Attack Roll Total*, *Attack Roll Total + Critical*
-- **Allow any reaction spell to be used**: Do not require available spell slots or preparation when choosing reaction spells
-- **Enforce Reactions**: Track and optionally restrict reaction usage per round
-  - *Do not check*: Reactions are not tracked in any way
-  - *Display status icon*: Adds a "Reaction Used" status effect which is automatically applied when a reaction is used and removed on the start of an actor's turn
-  - *Characters: prompt if used*: As above, but if a PC tries to use a reaction item, they'll receive a prompt telling them they've used their reaction already
-  - *All actors: prompt if used*: As above, but for NPCs as well as PCs
-- **Enforce Bonus Actions**: The same as above, but for Bonus Actions rather than Reactions
-- **Record Attacks of Opportunity**: When an actor makes an attack and it is not their turn in the combat tracker, mark their reaction as used. Options: *Do not check*, *Characters only*, *All actors*
-
-#### The "Misc" Tab
-There are a lot of extra options that midi's got. The Misc tab covers chat card display, item sheet settings, and other miscellaneous options. The settings are grouped into several sections:
-
-**Experimental & Export**
-- **Roll saves before damage (Experimental)**: If enabled, saves are rolled before damage is rolled; otherwise saves are rolled after damage
-- **Export/Import midi-qol settings**: Buttons to export settings to JSON or import from JSON
-
-**Item Sheet & Activity Settings**
-- **Activity Prefix**: Prefix midi-qol activity names with "Midi". Change requires reload
-- **Condition Editor**: Show condition editor button on condition fields in activity sheets
-- **Fill in missing rules text**: midi's sample items for content outside the SRD come without rules text. When one is added to an actor, midi copies the text from your official D&D modules (Player's Handbook, Tasha's…), the SRD, or a compendium of your own (*Rules text compendium* in the module settings)
-- **Lowest User role for Item's properties**: Limits who can access the midi-qol properties based on user role
-- **Add actor on use macro to sheet**: Enables midi's ability to have macros run at specified stages of a workflow attached to a specific actor
-- **Add item on use macro to sheet**: Same but for items
-
-**Chat Card Display**
-![ChatRollStuff](GettingStartedPics/ChatRollStuff.png)
-
-- **Show Item details in chat card**: Controls whether item details are displayed in chat cards. Options: *None*, *Card Only*, *Details: PC Only*, *Details: NPC + PC*
-- **Display Item Properties**: Display item properties in the chat card. Disabling saves some chat card space
-- **Condense Attack/Damage Rolls**: Conserve a little chat log space by making attack and damage rolls smaller
-- **Add Item/Activity Buttons**: Add quick roll buttons (Info, Attack, Damage) to items and activities on character sheets
-- **Add extra buttons to merge card**: Add buttons for advantage/disadvantage critical/no-critical to the item chat card
-- **Collapsible Targets**: The Hit/Miss target display in the chat card are collapsible
-- **Display Confirm Roll Button**: Pause after rolling attack/damage for the player/GM to confirm. Options: *No confirmation*, *Only GM can confirm*, *GM and Player can confirm*
-- **Autocomplete workflow if required**: Workflows will be marked as complete if rolled before completion, no extra rolls will be performed
-- **Colored Border Messages**: Each chat message has a border in the player character's color. Options: *None*, *Borders Only*, *Border + Name Text*, *Border + Name Background*
-- **Move roll formula to tooltip**: Move the roll formula into the roll's expanded breakdown. The *Advantage Attribution* options are deprecated: the info icon on the roll's label shows the sources of advantage/disadvantage
-- **Show Fast Forward**: Show Fast Forward indicator on attack and damage buttons
-
-**Token & Portrait Settings**
-![MiscMisc](GettingStartedPics/MiscMisc.png)
-
-- **Chat cards use token name**: Chat card titles and target names use the token name rather than the actor name
-- **Hide NPC names**: The name players see for creatures with no player owner, on chat cards and the damage tray. Blank shows the real name. If Hide NPC Names is active, that module decides instead
-- **Use Actor portrait in chat cards**: For Actors of type character use the actor portrait instead of the token image in midi-qol chat cards
-
-**Custom Sounds**
-- **Enable midi-qol custom sounds**: If set will override system sounds. Configure sounds from the 'Configure Midi Custom Sounds' Application
-
-#### The "Mechanics" Tab
-For configuring gameplay mechanics:
-
-![Mechanics1](GettingStartedPics/Mechanics1.png)
-
-- **Add effect when hp falls below %**: Add a selected status when HP are less than or equal to a specified percentage of max. 0 disables. Choose the condition and whether to add it as an overlay or icon
-- **Add effect when HP = 0**: As above, but for 0hp. Separate settings for Player Controlled and GM Controlled tokens. Options: *Do Not Update*, *Add effect as overlay*, *Add effect as icon*. Also includes a "Mark defeated in combat tracker" checkbox
-- **Enforce death saves**: A character at 0 hit points that takes damage suffers a death saving throw failure, two from a critical hit, and three (death) if the damage equals or exceeds its hit point maximum. At three it is marked dead as for a failed death save; undo on the damage card restores the count and status A character dropped to 0 hit points dies outright if the damage left over equals or exceeds its hit point maximum (massive damage); not with the Vitality Item.
-- **Which ability checks / ability saves / skill checks are rolled blind**: Three settings choosing which rolls are always blind (death saves included)
-- **Blind roll display**: How those rolls appear to players: *Hidden* (players see nothing) or *Obscured* (the card is shown with the result as ??)
-- **Expire 1Hit/1Attack/1Action on roll**: Don't wait for damage roll before expiring attack/hit/action special duration effects
-- **Wait for damage application**: Wait for the GM client to apply damage before completing the workflow. Disabling gives a small performance improvement but may interfere with some 3rd party modules
-- **Require no shield equipped for two-handed/off-hand attacks**: Prevents two-handed or off-hand attacks when a shield is equipped
-
-![Mechanics2](GettingStartedPics/Mechanics2.png)
-
-- **Distance measurement method**: How to measure distance between tokens. Default uses Foundry's core measurement. Grid Square Centers uses closest grid square centers. Token Perimeters uses closest points on token edges (more accurate for large tokens)
-- **Gridless Grid**: If set, midi will use the square grid for all distance calculations in gridless scenes
-- **Fudge factor**: Subtracted from measured distances when checking range, on every grid type (in grid scale units). Edge-to-edge token distances never drop below one grid unit
-- **Include height difference in distance calculations**: As described
-- **Mounted creatures use their mount's space**: A rider's range and reach, and distances to it, are measured from its mount's space. Riders are marked by the Rideable module (familiars riding their master too; grappled tokens keep their own space), or by setting `flags.midi-qol.mount` on the rider's token to its mount's token id. Cover still comes from your cover module, which checks the rider's own token.
-- **Constrain Template Placement**: Constrains template placement — cone/ray templates with range Self/None are anchored to the caster's token border. All templates are clamped to stay within the activity's range during preview
-- **Template Grid Snapping**: Controls grid snapping when placing templates. *Full grid* snaps to grid intersections only. *Half grid* also snaps to grid square centers and side midpoints
-- **Show before and after optional bonus chat card**: Display a chat card with the before and after roll when an optional bonus is applied
-- **Auto reroll initiative**: Auto reroll initiative for all combatants at the start of a new round. Warning: can break round/turn effect expiry
-- **Support undoing item rolls**: If enabled midi will store undo data for all item/activity rolls. Undo via `MidiQOL.undoMostRecentWorkflow()`
-- **Undo Chat Cards Color**: What to do with chat cards from undone rolls (Delete or recolor)
-- **Activation Cost Automation**: Automatically activate activities with short/long rest or encounter start or turn start/end activation costs. Options: *No Automation/No Chat*, *Default dnd5e behavior*, *Auto trigger self targeted activities*
-
-#### The "Rules" Tab
-For configuring optional game rules:
-
-![Rules1](GettingStartedPics/Rules1.png)
-
-- **When an Incapacitated actor takes an action**: Options: *Allow it*, *Enforce no actions*, *Post a warning only*
-- **Check weapon range when attacking**: Options: *Do not check range*, *target range > long range: fail*, *target range > long range: disadvantage*
-- **Targets you can see**: For activities whose targets must be creatures you can see. Options: *Do not check*, *Unseen targets can't be targeted*, *Post a warning only*
-- **Force vision when checking**: Checked behaves as if all tokens have vision enabled. Unchecked means tokens without vision can see everything
-- **Optional Game Rules**: This checkbox unlocks the optional rules below it. The *Rules always applied* box at the top of the tab (incapacitated actors, weapon range, targets you can see, force vision) applies whether or not it is ticked
-- **Check Flanking**: Flanking rules! Options (in order):
-  - *none*: No flanking rules
-  - *Advantage Only*: No effect applied — flanking actor is simply given advantage on attacks against flanked target
-  - *Convenient Effects Flanking*: Apply the CE 'Flanking' effect to the attacker only
-  - *Midi Flanking effect*: Apply midi-qol's 'Flanking' effect to the attacker only
-  - *Convenient Effects Flanked*: Apply the CE 'Flanked' effect to the target (all melee attackers benefit)
-  - *Midi Flanked effect*: Apply midi-qol's 'Flanked' effect to the target (all melee attackers benefit)
-  - *Convenient Effects Flanked + no conga line*: As above, but Flanked tokens cannot flank other tokens
-  - *Midi Flanked + no conga line*: As above, but Flanked tokens cannot flank other tokens
-- **Flanking Bonus Type**: When flanking is detected, grant advantage (default) or add a fixed bonus (+1 to +5) to the attack roll. Flanking applies to melee attacks against a single target
-- **Flanking requires target can sense flanker**: An ally only counts as a flanker if the target can sense them, so invisible or hidden allies don't help
-- **Show Flanking Positions**: Highlight grid cells where an ally would create flanking against your current target
-- **Unseen/Invisible attackers have advantage/disadvantage on attacks**: Options:
-  - *Do not apply*
-  - *RAW (2014)*: Invisible condition always grants adv/disadv; other senses (blindsight, tremorsense) negate unseen adv/disadv
-  - *RAW (2024)*: Only grants adv/disadv if the other creature cannot _see_ you — blindsight/truesight negate, but tremorsense does not
-  - *Use Token Vision*: Invisible attackers have advantage on targets who can't see them
-- **Hidden attackers have adv/disadv on attacks**: How a creature with the Hiding condition (the Hide action) is treated. Options: *Do not apply*, *Hiding is Invisible to whoever doesn't perceive it* (it is Invisible, on the map and in the unseen attacker/target rules, to each creature that doesn't perceive it), *As above, and a passive Perception at least the hide's DC perceives it* (house rule), *Perceptive* (the Perceptive module decides who spots whom)
-- **Apply condition rules**: Applies the condition rules dnd5e doesn't: attacks by a frightened, poisoned, prone or restrained creature have disadvantage; attacks against a paralyzed, petrified, restrained, stunned or unconscious creature have advantage (prone: advantage within 5 ft, disadvantage beyond); hits within 5 ft on a paralyzed or unconscious creature are critical; paralyzed, petrified, stunned and unconscious creatures fail Strength and Dexterity saves; frightened creatures have disadvantage on ability checks; silenced creatures can't cast spells with a verbal component. Grappled is not included
-- **Ranged attacks when a foe is closer than this have disadvantage**: 0 disables
-- DR-related house rules (grouped in a box):
-  - *Only most effective DR applies*: Enabling means only the most effective Damage Reduction will apply. Off means DR accumulates
-
-![Rules2](GettingStartedPics/Rules2.png)
-
-- **Critical/Fumble always succeed/fail for saving throws**: House rule
-- **Critical Roll Margin**: Attack rolls this much above AC are critical. -1 disables
-- **Allow normal critical rolls**: With a critical margin set, a roll in the critical range is still a critical even if it doesn't beat AC by the margin
-- **Ranged Attacks at foes near allies have disadvantage**: Ranged attacks with allies nearby (5 feet) to the target have disadvantage for targets smaller than a specified size. 0 disables
-- **Active Defence**: Instead of GM rolling 'To Hit', players make a defence roll. Sub-settings:
-  - *Active Defence Modifier*: The DC will be `attack bonus + modifier` and roll will be `1d20 + AC - (22 - modifier)`. Suggested values: 12, 10, or 0
-  - *Show Active Defence DC*: Whether the DC is shown in the chat card
-  - *Default display for active defence rolls*: Roll visibility mode (public, private, blind, self)
-- **Enable Challenge Mode Armor Class**: Implements challenge mode armor rules (see the readme for details). Options: *No Challenge Mode Armor*, *Challenge Mode Armor (Base)*, *Challenge Mode Armor (Scaled)*, *Challenge Mode Armor (Scaled No AR)*
-- **Vitality Item**: Set to the exact name of an item with uses (case-sensitive). Damage applied to a target with 0 HP reduces the item's uses. When the item's uses reach 0 the target is dead. Sub-settings:
-  - *Vitality Exhausted Condition*: The condition to apply when vitality reaches 0 (defaults to 'Dead')
-  - *Vitality Death Requires*: Options: *Vitality of 0*, *Vitality of 0 AND HP of 0*
-
-#### Quick Settings: now the Overview's profiles
-The 14.7 *Quick Settings* tab is replaced by the **Overview** tab: a row per feature at a level in plain words (the
-GM's rolls, players' rolls, hits, saves, damage, effects, roll hiding, concentration, reactions, the action economy and
-more), and **profiles** that set the first six at once. **Save as…** keeps your own. Nothing is stored until you Save.
-See [Settings](docs/Settings-2026-12-08.md#overview-and-profiles).
-
-## Now What
-Once you have configured combat to work the way you want, simple combats should work with automation — checking hits, rolling and applying damage using the standard SRD weapons. Spells that do damage/healing should also work with no further changes.
-
-Beyond that, people want to apply "Active Effects" to themselves or the targets to handle spell/feature effects.
-
-To do that you will need to get items that are set up to work with midi-qol's automation and effect application.
-
-There are quite a few sources of items and there are certainly others I am not aware of. Creating your own is doable, but sometimes a little complicated.
-#### Sources of items
-* **The SRD compendiums** A growing number of items in the SRD compendiums come with active effects pre-defined. These are always configured as "transfer effects" which means the effect is created on the actor that has the spell/item. This is usually NOT what you want for use with midi-qol for spells/items.  Simple spells/items can be made usable in midi-qol by changing the effect to no longer has transfer to actor when equipped disabled. The Bless spell is a good example.
-
-* **Midi Sample Items Compendium** A small number of items/spells/features are provided in the sample item's compendium of the midi-qol Content module (a separate module midi recommends). They are intended to showcase techniques you can use to create your own effects.
-
-* **Cauldron of Plentiful Resources (CPR)**
-
-* **D&D Beyond Importer (DDBi)**
-
-* **Gambit's Premades (GPS)**
-
-* **Midi Item Showcase Community (MISC)**
-
-* **@Crymic** is creating lots of spell/item/feature effects. Access requires patreon support but there are many features available.
-
-* **Modules worth mentioning for homebrew Items/rules**
-  * **Bossloot Magic Items** (free and patreon versions)
-
-  * **Elkan 5e**
-
-  * **Shayne's Box of Everything**
-
-  * **Stroud's DnD Helpers**
-
-* **Others I don't know about**. Probably many.
+  - *Never*: damage is rolled from the damage button
+  - *Always*: damage is always rolled if the item has damage (but not applied if it shouldn't be)
+  - *Saving Throw Only*: the save damage is rolled automatically when the normal damage is rolled
+  - *Damage Roll Needed*: damage is rolled when it should be (a target was hit, or a save is needed)
+- **Skip consume resource dialog**: whether spell slots and item uses are consumed without asking.
+- **Confirm Ammunition choice** / **Require ammunition available**: ask which ammunition to use; refuse a ranged attack without any.
+- **Remove chat card buttons after roll**: which buttons go once they are used.
+
+Fast forwarding and auto rolling can always be reversed for one roll: hold the **Roll Toggle** key (default F, changeable in Configure Controls) when clicking the item. Alt and Ctrl work as in dnd5e (advantage, disadvantage, no dialog); Shift+Alt+Ctrl forces a normal roll.
+
+![GM Roll Hiding](GettingStartedPics/settings/rolls-gmRolls.png)
+
+**GM Roll Hiding** decides what players see of the GM's rolls: *GM Attack Roll Display* (Full Roll down to Hidden) and *GM Damage Roll Display*, each with a Dice So Nice choice (*Show Dice*, *Ghost Dice*, *No Dice*); *Show players when the GM rolls privately* (a "rolled some dice" stand-in); fake dice for Dice So Nice; *All damage/critical rolls are 'average' results* for statblock-style average damage.
+
+**Waiting on players**: when midi waits for a player (a save, a reaction), the GM sees it in the player list and can answer for them; players can see who midi is waiting for.
+
+### Workflow
+
+**Targeting.** Midi expects you to target before using an item. It can target for you:
+
+![Targeting](GettingStartedPics/settings/workflow-targets.png)
+
+- **Auto target on template draw**: tokens inside a placed template are targeted (*Always*, ignoring the dead/incapacitated, or only where walls don't block).
+- **Auto target for radius/emanation spells/attacks**: the same for self-centred areas.
+- **Require targets to be selected**: *Never*, *In combat*, *Tokens in scene*, *Always*.
+- **Weapons attack single target**.
+- **Other Activity Default**: many items pair an attack with a save (poison, say) without linking them. *Auto - roll a single matching activity* rolls the save after the attack hits.
+
+Players who forget to target can turn on **Target Confirmation** in their [Player settings](#player-settings).
+
+**Specials: effects, templates and summons.**
+
+![Specials](GettingStartedPics/settings/workflow-special.png)
+
+- **Auto apply item effects**: apply an item's effects to targets that were hit, failed their save or get no save. Without this the GM applies them from a button.
+- **Auto remove placed template on spell expiry** / **Auto remove instantaneous templates**.
+- **Auto remove summoned creatures** when the summoning effect or concentration ends.
+- **Auto undo transformations** when their effect or concentration ends.
+
+**Hits.**
+
+![Hits](GettingStartedPics/settings/workflow-hits.png)
+
+- **Auto check if attack hits target**: *Check - all see result*, *Check - only GM sees results*, *Check - only GM sees anything*, or *None* (midi assumes a hit).
+- **Roll a separate attack per target** for attacks against several targets.
+- **DND5E Attack Result Visibility** and the colour coding decide how much of the result players see.
+
+**Saves.**
+
+![Saves](GettingStartedPics/settings/workflow-saves.png)
+
+- **Auto check Saves**: whether midi decides who saved, and what everyone sees (result, total, rolls). Off: every target is treated as failing.
+- **Prompt Players to Roll Saves**: *None* (midi rolls it), *Auto roll and show roll dialog* (the dialog pops up on the player's screen), *Chat Message* (the player rolls from a whispered prompt), or Monks Token Bar / Flash Token Bar / Epic Rolls. When no player who owns the actor is logged in, the GM's setting is used instead.
+- **Prompt GM to Roll Saves (Unlinked/Linked)**: the same for the GM's creatures.
+- **Timeout before rolling for players**: how long before midi rolls a player's save for them.
+
+**Damage.**
+
+![Damage](GettingStartedPics/settings/workflow-damage.png)
+
+- **Auto apply damage to target**: *Yes* applies it; *No* only calculates it; *+ damage card* adds a card showing what each target took, with undo and change buttons.
+- **Show a player's damage card**: a simpler card for players.
+- **Choose critical damage for Players / GM**: how criticals are rolled (dnd5e's rule, maximised dice, exploding dice and more).
+- **Apply Damage immunities**: resistances, immunities and vulnerabilities, physical included.
+
+**Finishing a use**: a confirm button for attack and damage rolls, expiring "1 attack/1 hit" effects at the roll rather than the damage, and automatic activities for rest, encounter and turn activation costs.
+
+### Measurement & Cover
+
+![Distance and range](GettingStartedPics/settings/measurement-distance.png)
+
+- **Distance measurement method** (Foundry's own, grid square centres, or token perimeters for large tokens), gridless scenes and the fudge factor.
+- **Check weapon range when attacking**: beyond long range fails, or has disadvantage.
+- **Include height difference** and **Mounted creatures use their mount's space** (with Rideable).
+
+![Walls and cover](GettingStartedPics/settings/measurement-cover.png)
+
+- **Walls block ranged attacks** and **Calculate Cover**: from midi's own check, dnd5e's cover statuses or a cover module.
+
+Heights (vision test point, where templates start, the hidden-ground cue) and template placement (constrained to range, grid snapping) are also here.
+
+### Rules
+The optional rules, grouped by the step of a use each changes: targeting (targets you can see), the attack roll (unseen and hidden attackers, nearby foes), flanking, active defence, hits and criticals, saves (death saves on damage at 0 HP), damage (challenge mode armour), vitality, wounded/unconscious/dead conditions, and rules throughout a use (incapacitated actors, condition rules, two-handed weapons and shields).
+
+![Attack roll rules](GettingStartedPics/settings/rules-attack.png)
+
+![Flanking](GettingStartedPics/settings/rules-flanking.png)
+
+Each rule is off or at its standard setting until you change it; the README's [Optional Rules](README.md#optional-rules) explains the bigger ones. Rules other modules declare appear at the end.
+
+### Concentration
+
+![Concentration](GettingStartedPics/settings/concentration.png)
+
+- **Force a concentration save when damage taken**: *Never*, *Chat Message Only* (dnd5e's button), *Chat Message + Auto Roll*, or *Roll Concentration Item* (midi's).
+- **Remove concentration on failed concentration save**, and **when incapacitated status applied**.
+- **Single Concentration Check**: one save for an attack with attached save damage, not two.
+- **Remove concentration when effects removed**: when the spell's effects (and templates) are all gone.
+
+### Reactions
+
+![Reactions](GettingStartedPics/settings/reactions.png)
+
+- **Check PLAYER reactions** / **Check NPC/GM reactions**: prompt for reactions (Shield, Counterspell...) when they could be used, with magic items or without.
+- **Reaction check timeout**: how long to wait for an answer.
+- **Show attack roll**: how much of the attack the reaction prompt shows.
+
+### Combat
+
+![Actions, bonus actions and reactions](GettingStartedPics/settings/combat-economy.png)
+
+- **Enforce Actions / Bonus Actions / Reactions**: track each per turn; show a status icon, or also prompt when a character (or any actor) tries to use one twice.
+- **Multiattack**: run a creature's Multiattack as a plan for the turn, with an optional run sheet.
+- **Legendary creatures**: offer legendary and lair actions to the GM at the right points, and legendary resistance on a failed save.
+- **Undo**: keep what each use did so it can be undone, by the GM or (optionally) the player.
+- **HUDs**: the table's default combat HUD, party portraits and turn order HUD (each player chooses their own combat HUD in Player settings).
+
+### Movement & Interactions
+
+![Movement](GettingStartedPics/settings/interactions-movement.png)
+
+- **Movement budget**: in combat, show the movement left, warn past a creature's speed, or refuse the move (one more speed per Dash; the GM's moves, forced movement and teleports are never limited). Also standing up from prone, and who handles pushes and pulls.
+- **Opportunity attacks**: a creature leaving a hostile's reach by its own movement stops at the edge while the hostile is offered a melee attack as its reaction.
+- **Interactions**: Hide, Search, Stabilize, Help, Grapple and Shove on the Token HUD's Interactions button, with their reach, rules and skills.
+- **Click to attack**: allowed at the table here; a player picks an attack in their HUD and clicks the target (each player can turn it off for themselves in Player settings).
+- Doors, locks, traps and objects; picking a token from a stack.
+
+### Chat & Display
+
+![Chat cards](GettingStartedPics/settings/chat-cards.png)
+
+- **Chat cards**: item details on the card, condensed attack and damage rolls, collapsible targets, coloured borders in the player's colour, the roll formula in the tooltip.
+- **Names and portraits**: token names on cards, the name players see for NPCs, actor portraits.
+- **Blind rolls**: which checks, saves and skills are always rolled blind, and how they look to players.
+- **Sounds and visuals**: midi's custom sounds, effect visuals on tokens, how long a use waits for animations.
+- **Authoring**: a window for how items are written and handled: overlays (and protecting overlaid items from CAT's Mass Apply), who may edit rules, the condition editor, filling in missing rules text.
+
+### Services and Modules
+**Services** lists the parts of midi another module can provide or add to (area targeting, cover, distance, perception, roll bonus prompts...), which module provides each, and a choice where several do. Most tables leave these on *Automatic*. **Modules** holds settings other modules register with midi; it is empty unless one does.
+
+## Player settings
+Each player's own midi settings: **Configure Settings › Midi QOL › Player settings**. They are saved as soon as they are changed (there is no Save button) and follow the player to whatever computer they log in from.
+
+![Player settings](GettingStartedPics/settings/player-settings.png)
+
+- **Sound and animation**: the volume of midi's sounds, animations on or off, reduced motion.
+- **Targeting**:
+  - **Target Confirmation** (the pen button): a dialog to check targets before a use goes ahead, always or only when it matters (no targets, an area, a target at long range or in cover, an ally among them...). It shows each target's range, cover and flanking; Shift-click tokens to add them.
+  - **Un-target at end of turn**, **Click to attack** (when the GM allows it), **Drag and Drop Targeting**.
+
+![Player settings: your turn and the hub](GettingStartedPics/settings/player-settings-2.png)
+
+- **Your turn**: the **Combat HUD** this player uses (midi's hub, the Midi QOL DAS HUD, Argon, Foundry's hotbar or none), popping out the combat tracker when combat starts.
+- **Midi's hub** (shown while midi's hub is the player's HUD): layout (Normal, Compact, Tablet), size, number keys, the "since your last turn" card, reminders, the Around me tab, what is known about a creature on hover.
+- Modules add their own groups and tabs (the DAS HUD's appearance and strip settings, the hidden-ground cue's colours).
+
+**As GM** you see your own column; **Also show** adds a column per player, so you can set a player's settings for them or put one back to the default. The party portraits and turn order HUD are the GM's choice for the whole table (Combat tab › HUDs).
+
+## When something goes wrong: the TroubleShooter
+**Configure Settings › Midi QOL › TroubleShooter** checks the world for problems: conflicting modules and settings (with an **Auto Fix** where one exists), what automates each item, and items missing their rules text. Its **export** is what to attach to a bug report, along with the settings export from the Overview. When midi and another module are set to do the same job (marking dead creatures, rerolling initiative, average damage), the GM is also whispered a card listing them.
+
+## Now what: items that use the automation
+With combat configured, simple combats work straight away: hits, damage rolls and damage application with the standard SRD weapons, and spells that do damage or healing.
+
+Beyond that you want items whose effects midi applies: a spell's conditions on its targets, a feature's bonus on its user.
+
+### Sources of items
+* **Midi QOL Content**: midi's sample items, and **overlays** that add automation to matching items already in your world. Overlays need *Overlay items* on (Chat & Display › Authoring).
+* **The SRD compendiums**: many items come with active effects. These are often "transfer effects", created on the actor that has the item; for a spell you usually want the effect applied to the target instead (turn off *Apply Effect to Actor* on the effect). The Bless spell is a good example.
+* **Coven's Automation Toolkit (CAT)** and the modules that use it: **Cauldron of Plentiful Resources (CPR)**, **Gambit's Premades (GPS)**, **Midi Item Showcase Community (MISC)**. CAT's medkit offers an automation for an item from any of them, midi's sample items included.
+* **D&D Beyond Importer (DDBi)**.
+* **@Crymic**'s spell, item and feature automations (Patreon).
+* **Homebrew content modules**: Bossloot Magic Items, Elkan 5e, Shayne's Box of Everything, Stroud's DnD Helpers, and many others.
 
 ### There is nothing I can find that does what I want....
-If you get to this point then you'll have to create your own item. There are no definitive rules for how to do this. In combination midi-qol/DAE give you quite a lot of tools to implement what you need.
-Here is a simple check list to get you started.
-* Does the effect apply to a character when it is in their inventory? Example: Cloak of Protection.
-Then you probably want a "transfer" (or passive) effect ("Apply Effect to Actor" checked in the effect details page). The effect is transferred from the item to the actor that has it in their inventory. Dnd5e checks for attunement and if the item is equipped for the effect to be active. 
-  - Cloak of Protection. Grab the SRD Cloak of Protection and import it. 
-  - Edit the cloak and click on the effects tab, then click on the edit icon next to the single Cloak of Protection effect.
-  - You will see in the effect editor details tab that it is a transfer effect and on the Changes tab it adds 1 to AC, and adds 1 to saving throws.
-  - Add the item to a character.
-  - You will that the item has "requires attunement" - you will need to change this to attuned for the item to apply it's effects.
-  - The item is not equipped and you will need to equip it for the effects to apply.
-  Once doing all of that the AC of the character goes up by 1 and the saves all go up by 1.
-* Does the effect apply when I use the item?
-If so you will need to set up non-transfer effects.
-Let's do a very quick example using the SRD Bless spell. 
-  - Import the spell into your world items and edit the effects from the effects tab. 
-  - You will see that it is an inactive effect, and on the effects tab a number of bonuses are set to be applied.
-  - Uncheck "Effect Suspended" in the details tab so that it is no longer inactive by default.
-  - Ensure that "Auto apply item effects" is set to something besides "Don't auto apply effects" in the midi-qol settings workflow tab.
-  - Add the spell to a character's spell book, target someone and cast the spell by clicking on the spell icon on the character sheet (the same as rolling any item).
-  - Examine the target character's sheet and in the effects tab you will see that the bonus effects have been applied to the character, with the specified duration.
+Then you'll make your own. midi and DAE give you quite a lot of tools:
 
-* An item target can be "self" targeting which always apply the effects to the caster.
-* There are lots of spell/item/feature effects you can create with this simple model. Look at the DAE and midi-qol readme documents for a good chunk of DAE/midi-added fields you can use, check out [the dnd5e system wiki ](https://github.com/foundryvtt/dnd5e/wiki/Active-Effect-Guide) for many commonly used fields, and keep in mind that DAE makes many of the "Rolldata: No" fields accept Rolldata, and has a built-in field explorer which can aid in finding keys.
+* **Does the effect apply while a character has the item?** (Cloak of Protection.) Use a "transfer" effect (*Apply Effect to Actor* checked). Take the SRD Cloak of Protection: its effect adds 1 to AC and saves; once the item is attuned and equipped, the character's AC and saves go up by 1.
+* **Does the effect apply when the item is used?** Use a non-transfer effect. Take the SRD Bless spell: on its effect, untick *Effect Suspended*; make sure *Auto apply item effects* (Workflow › Specials) is not *Don't auto apply effects*; target someone and cast it. The bonuses appear on the target with the spell's duration.
+* An item that targets "self" always applies its effects to the user.
+* **Rules** do what effects alone can't: at a point of a use or a turn (turn start, a damage roll, the end of a use), do something (heal, deal extra damage, apply an effect, use an activity), optionally only if a condition holds or after asking a question. Each sheet has a form for them; the **Midi QOL Editor** shows a whole item as sentences and edits it there. See [Rules](https://github.com/tposney/midi-qol/wiki/midi-next-Rules) and [From on-use macros to rules](docs/OnUseToRules-2026-12-04.md).
 
-If you can't get what you want from the "standard" effects you might be able to use some of midis more complex effects.
+The DAE and midi-qol readmes list the fields effects can change; [the dnd5e system wiki](https://github.com/foundryvtt/dnd5e/wiki/Active-Effect-Guide) has many commonly used ones, and DAE's field explorer helps find keys.
 
 ### Midi-qol special active effects
-Midi defines lots of flags that can affect how combat is adjudicated, for example granting advantage or disadvantage. Please see the readme for a list and explanation.
+Midi defines many flags that change how combat is adjudicated, for example granting advantage or disadvantage. See the README's [Flags Reference](README.md#flags-reference).
