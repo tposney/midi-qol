@@ -2586,20 +2586,20 @@ fieldset.midi-qol-use-options .midi-qol-use-options-cost { opacity: 0.8; }
 .midi-qol-stack-picker .midi-qol-stack-inside { font-size: var(--font-size-12, 12px); opacity: 0.85; }
 /* The condition builder: a group is a box, its rows joined by one and / or; a group inside a group a box inside it */
 .midi-qol-condition-builder .midi-qol-condition-tree { max-height: 55vh; overflow-y: auto; margin-bottom: 6px; }
-.midi-qol-condition-builder .midi-qol-condition-group { flex: 1; min-width: 0; border: 1px solid var(--color-border-light-2, #999); border-left-width: 3px; border-radius: 5px; padding: 4px 6px; }
-.midi-qol-condition-builder .midi-qol-condition-row { display: flex; align-items: flex-start; gap: 6px; padding: 3px 0; }
-.midi-qol-condition-builder .midi-qol-condition-join { flex: 0 0 3.6em; padding-top: 4px; font-size: var(--font-size-12); font-weight: bold; }
-.midi-qol-condition-builder .midi-qol-condition-join button { width: 100%; min-height: 0; line-height: 1.6; padding: 0 2px; }
-.midi-qol-condition-builder .midi-qol-condition-phrase { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-.midi-qol-condition-builder .midi-qol-condition-phrase select, .midi-qol-condition-builder .midi-qol-condition-phrase input { width: auto; flex: 0 1 auto; min-width: 0; }
-.midi-qol-condition-builder .midi-qol-condition-phrase input[type="number"] { width: 5em; }
-.midi-qol-condition-builder .midi-qol-condition-phrase multi-select { flex: 1 1 200px; }
-.midi-qol-condition-builder .midi-qol-condition-sense { font-weight: bold; }
-.midi-qol-condition-builder .midi-qol-condition-code { flex: 1; font-family: var(--font-mono, monospace); }
-.midi-qol-condition-builder .midi-qol-condition-row > button { flex: 0 0 auto; width: auto; }
-.midi-qol-condition-builder .midi-qol-condition-add { display: flex; gap: 6px; margin: 2px 0 0 3.6em; }
-.midi-qol-condition-builder .midi-qol-condition-add select { flex: 1; min-width: 0; }
-.midi-qol-condition-builder .midi-qol-condition-add button { flex: 0 0 auto; width: auto; min-height: 0; line-height: 1.8; }
+:is(.midi-qol-condition-builder, .midi-qol-condition-rows) .midi-qol-condition-group { flex: 1; min-width: 0; border: 1px solid var(--color-border-light-2, #999); border-left-width: 3px; border-radius: 5px; padding: 4px 6px; }
+:is(.midi-qol-condition-builder, .midi-qol-condition-rows) .midi-qol-condition-row { display: flex; align-items: flex-start; gap: 6px; padding: 3px 0; }
+:is(.midi-qol-condition-builder, .midi-qol-condition-rows) .midi-qol-condition-join { flex: 0 0 3.6em; padding-top: 4px; font-size: var(--font-size-12); font-weight: bold; }
+:is(.midi-qol-condition-builder, .midi-qol-condition-rows) .midi-qol-condition-join button { width: 100%; min-height: 0; line-height: 1.6; padding: 0 2px; }
+:is(.midi-qol-condition-builder, .midi-qol-condition-rows) .midi-qol-condition-phrase { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+:is(.midi-qol-condition-builder, .midi-qol-condition-rows) .midi-qol-condition-phrase select, :is(.midi-qol-condition-builder, .midi-qol-condition-rows) .midi-qol-condition-phrase input { width: auto; flex: 0 1 auto; min-width: 0; }
+:is(.midi-qol-condition-builder, .midi-qol-condition-rows) .midi-qol-condition-phrase input[type="number"] { width: 5em; }
+:is(.midi-qol-condition-builder, .midi-qol-condition-rows) .midi-qol-condition-phrase multi-select { flex: 1 1 200px; }
+:is(.midi-qol-condition-builder, .midi-qol-condition-rows) .midi-qol-condition-sense { font-weight: bold; }
+:is(.midi-qol-condition-builder, .midi-qol-condition-rows) .midi-qol-condition-code { flex: 1; font-family: var(--font-mono, monospace); }
+:is(.midi-qol-condition-builder, .midi-qol-condition-rows) .midi-qol-condition-row > button { flex: 0 0 auto; width: auto; }
+:is(.midi-qol-condition-builder, .midi-qol-condition-rows) .midi-qol-condition-add { display: flex; gap: 6px; margin: 2px 0 0 3.6em; }
+:is(.midi-qol-condition-builder, .midi-qol-condition-rows) .midi-qol-condition-add select { flex: 1; min-width: 0; }
+:is(.midi-qol-condition-builder, .midi-qol-condition-rows) .midi-qol-condition-add button { flex: 0 0 auto; width: auto; min-height: 0; line-height: 1.8; }
 .midi-qol-condition-builder .midi-qol-condition-expression { word-break: break-all; white-space: pre-wrap; }
 .midi-qol-condition-builder .midi-qol-condition-problem { color: var(--color-level-error, #b00); margin: 4px 0 0; }
 .midi-condition-words { flex: 0 0 100%; margin: 2px 0 0; font-style: italic; }

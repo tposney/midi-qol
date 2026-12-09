@@ -4,11 +4,18 @@ interface ConditionBuilderOptions {
     parent?: Actor | Item | null;
     onSubmit: (value: string) => void;
 }
-declare const ConditionBuilder_base: import("fvtt-types/src/foundry/client/applications/api/handlebars-application.mjs").default.Mix<typeof import("fvtt-types/src/foundry/client/applications/api/application.mjs").default>;
 /**
- * A condition built from phrases (lib/entries/conditionPhrases.ts): a group is a box whose rows share one "and" or
- * "or", nested groups are nested boxes, and a piece no phrase fits is a row of expression. It writes the expression.
+ * The builder's rows inline in another form: its rows (the builder's group template) drawn in `host`, `onChange`
+ * given the expression after each edit. Nested groups, code rows and the add menu work as in the window. Resolves once
+ * the rows are first drawn.
  */
+export declare function mountConditionRows(host: HTMLElement, options: {
+    value: string;
+    label?: string;
+    parent?: Actor | Item | null;
+    onChange: (value: string) => void;
+}): Promise<void>;
+declare const ConditionBuilder_base: import("fvtt-types/src/foundry/client/applications/api/handlebars-application.mjs").default.Mix<typeof import("fvtt-types/src/foundry/client/applications/api/application.mjs").default>;
 export declare class ConditionBuilder extends ConditionBuilder_base {
     #private;
     constructor(options: ConditionBuilderOptions);
@@ -22,16 +29,7 @@ export declare class ConditionBuilder extends ConditionBuilder_base {
     get title(): string;
     /** The expression the tree stands for */
     get value(): string;
-    _prepareContext(options: foundry.applications.api.ApplicationV2.RenderOptions): Promise<import("fvtt-types/src/foundry/client/applications/api/application.mjs").default.RenderContext & {
-        tree: Record<string, unknown>;
-        groups: {
-            label: string;
-            phrases: {
-                value: string;
-                label: string;
-            }[];
-        }[];
-        codeValue: string;
+    _prepareContext(options: foundry.applications.api.ApplicationV2.RenderOptions): Promise<import("fvtt-types/src/foundry/client/applications/api/application.mjs").default.RenderContext & Record<string, unknown> & {
         words: string;
         expression: string;
         problem: string;

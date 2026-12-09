@@ -28,6 +28,8 @@ export declare const actorItemChoices: Choices;
 export declare const actorItemUsesChoices: Choices;
 /** The edited item's activities (a rule's own activity: what it costs) */
 export declare const itemActivityChoices: Choices;
+/** An effect reference in words: the edited item's effect by its id (its name), a status by its name, else as stored */
+export declare function effectRefName(ref: string): string;
 /** The models, made once Foundry's fields exist */
 export declare function registerMidiActionModels(): void;
 export {};

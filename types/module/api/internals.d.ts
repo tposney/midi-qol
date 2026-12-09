@@ -1,5 +1,5 @@
 import { defineService, entries, register, reportServiceProblem } from "./services.js";
-import { ConditionBuilder } from "../apps/ConditionBuilder.js";
+import { ConditionBuilder, mountConditionRows } from "../apps/ConditionBuilder.js";
 import { mountEntries } from "../apps/entriesForm.js";
 import { drawRulesSummary, setRulesOpener } from "../apps/rulesSummary.js";
 import { automationNotes } from "../lib/entries/automations.js";
@@ -87,6 +87,7 @@ export declare const internals: {
     readonly itemOfEffect: typeof itemOfEffect;
     readonly matchesRole: typeof matchesRole;
     readonly mergeOverlay: typeof mergeOverlay;
+    readonly mountConditionRows: typeof mountConditionRows;
     readonly mountEntries: typeof mountEntries;
     readonly onUseMacroOptions: import("../../globals.js").SelectOptions;
     readonly overlayBase: typeof overlayBase;

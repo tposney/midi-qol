@@ -198,35 +198,41 @@ export function mountEntries(container: HTMLElement, host: EntriesHost): void {
     root.append(set);
   }
   stored.forEach((entry, i) => {
-    // One rule (an editor's pane, which names it): its label only; a branch's rule has an id no one wrote
-    const name = host.single ? (typeof entry.label === "string" ? entry.label : "") : [entry.label, entry.id].find(v => typeof v === "string" && v) ?? String(i + 1);
+    if (sentences) sentenceScope(entry, context);
+    const sentence = isEntry(entry) ? entrySentence(entry, context) : undefined;
+    const lines = sentence?.lines.map(line => line.parts.map(part => part.text).join(" ")) ?? [];
+    // One rule (an editor's pane, which names it): its label only; else unnamed, its sentence's first line names it, not an id no one wrote
+    const name = host.single ? (typeof entry.label === "string" ? entry.label : "") : [entry.label, lines[0], entry.id].find(v => typeof v === "string" && v) ?? String(i + 1);
+    // As sentences: the rule's when, condition, choice and options in words until opened; its actions' words are its
+    const read = sentences ? sentence : undefined;
+    const closed = !!read && shown.open !== String(i);
+    const head = closed ? lines.slice(0, entry.choose ? 2 : 1).join("; ") : "";
+    const said = read?.options ? `${head} (${read.options})` : head;
+    // Closed and unnamed: its title is its sentence, opened by a click
+    const titled = closed && !(typeof entry.label === "string" && entry.label) && !!lines.length;
     const done = sentences ? button("close", "fa-check", {}, "midi-qol.Entries.Form.Done") : "";
     const controls = host.single ? "" : `${moveButtons("moveEntry", { index: String(i) })}${button("removeEntry", "fa-trash", { index: String(i) }, "midi-qol.Entries.Form.Remove")}${done}`;
-    const card = fieldset("midi-qol-entries-entry", `${esc(String(name))}${controls}`);
+    const title = titled ? `<a data-entries-action="open" data-path="${i}">${esc(said)}</a>` : esc(String(name));
+    const card = fieldset("midi-qol-entries-entry", `${title}${controls}`);
     const choose = isObj(entry.choose) ? entry.choose : undefined;
     const own: OwnChoice | undefined = choose && typeof entry.id === "string"
       ? { kind: typeof choose.kind === "string" ? choose.kind : undefined, id: entry.id, label: typeof choose.label === "string" ? choose.label : undefined } : undefined;
     // `on` is a list in the form, one event stored as a string; who has its own groups (one, or a list)
     const { who: _who, ...fields } = entryFields();
     const names = Object.keys(fields);
-    // In the order the rule's sentence reads: when, if and what is asked; its actions; then who and the rest
-    const WHEN = ["on", "distance"], ASKED = ["if", "choose", "offer"];
+    // In the order the rule's sentence reads: when, if, what is asked and what it costs; its actions; then who and the rest
+    const WHEN = ["on", "distance"], ASKED = ["if", "choose", "offer", "cost"];
     const pick = (keys: string[]) => Object.fromEntries(keys.filter(k => k in fields).map(k => [k, fields[k]]));
     const drawn = { ...entry, on: [entry.on ?? []].flat() };
-    // As sentences: the rule's when, condition, choice and options in words until opened; its actions' words are its
-    if (sentences) sentenceScope(entry, context);
-    const read = sentences && isEntry(entry) ? entrySentence(entry, context) : undefined;
     const actions = actionList(Array.isArray(entry.do) ? entry.do : [], `${i}.do`, { own, view: shown, context });
-    if (read && shown.open !== String(i)) {
-      const head = read.lines.slice(0, entry.choose ? 2 : 1).map(line => line.parts.map(part => part.text).join(" ")).join("; ");
-      card.append(sentenceLine(String(i), read.options ? `${head} (${read.options})` : head), actions);
-    } else {
+    if (closed) card.append(...(titled ? [] : [sentenceLine(String(i), said)]), actions);
+    else {
       // The form says the rule it makes first (a pane's host says it itself)
-      if (!sentences && !host.single && isEntry(entry)) {
-        const said = document.createElement("div");
-        said.className = "midi-qol-entries-preview";
-        said.textContent = entrySentence(entry, { ...context, effects: host.effects }).lines.map(line => line.parts.map(part => part.text).join(" ")).join(" ");
-        card.append(said);
+      if (!host.single && lines.length) {
+        const preview = document.createElement("div");
+        preview.className = "midi-qol-entries-preview";
+        preview.textContent = lines.join(" ");
+        card.append(preview);
       }
       card.append(...groupsOf(pick(WHEN), drawn, String(i), "", own), ...groupsOf(pick(ASKED), drawn, String(i), "", own), actions,
         // An object's rules (a door's) are about the object: no who

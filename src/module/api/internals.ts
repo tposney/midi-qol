@@ -6,7 +6,7 @@
  */
 import { i18n, specialDurationChoices } from "../../midi-qol.js";
 import { defineService, entries, register, reportServiceProblem } from "./services.js";
-import { ConditionBuilder } from "../apps/ConditionBuilder.js";
+import { ConditionBuilder, mountConditionRows } from "../apps/ConditionBuilder.js";
 import { mountEntries } from "../apps/entriesForm.js";
 import { drawRulesSummary, setRulesOpener } from "../apps/rulesSummary.js";
 import { automationNotes } from "../lib/entries/automations.js";
@@ -90,6 +90,7 @@ export const internals = {
   get itemOfEffect() { return itemOfEffect; },
   get matchesRole() { return matchesRole; },
   get mergeOverlay() { return mergeOverlay; },
+  get mountConditionRows() { return mountConditionRows; },
   get mountEntries() { return mountEntries; },
   get onUseMacroOptions() { return onUseMacroOptions; },
   get overlayBase() { return overlayBase; },

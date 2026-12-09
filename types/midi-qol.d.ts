@@ -923,6 +923,7 @@ export declare const midiLoadApi: {
         readonly itemOfEffect: typeof import("./module/lib/entries/rules.js").itemOfEffect;
         readonly matchesRole: typeof import("./module/lib/entries/rules.js").matchesRole;
         readonly mergeOverlay: typeof import("./module/lib/entries/overlayMerge.js").mergeOverlay;
+        readonly mountConditionRows: typeof import("./module/apps/ConditionBuilder.js").mountConditionRows;
         readonly mountEntries: typeof mountEntries;
         readonly onUseMacroOptions: import("./globals.js").SelectOptions;
         readonly overlayBase: typeof import("./module/lib/entries/overlays.js").overlayBase;
