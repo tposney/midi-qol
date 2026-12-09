@@ -1210,6 +1210,7 @@
   "midi-qol.Hub.Pin": "Keep open after a use",
   "midi-qol.Hub.Unpin": "Close after a use",
   "midi-qol.Hub.All": "All",
+  "midi-qol.Hub.FilterMenu": "Filter the lists by cost",
   "midi-qol.Hub.Active": "Active",
   "midi-qol.Hub.Asked": "You are asked to choose",
   "midi-qol.Hands.Switch": "Switch weapon set",
@@ -1342,6 +1343,9 @@
     "lair": "Lair action",
     "free": "Free (no action)",
     "other": "Special"
+  },
+  "midi-qol.Hub.FilterLabel": {
+    "bonus": "Bonus"
   },
   "midi-qol.Hub.SlotsLeft": "{n} slot(s) left",
   "midi-qol.Hub.RightClickRemove": "Right-click to remove from the bar",

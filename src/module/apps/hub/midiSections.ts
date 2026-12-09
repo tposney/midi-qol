@@ -259,18 +259,33 @@ const LISTS = ["weapons", "spells", "features", "items"] as const;
 
 /** The filter chips: All, then each filter the creature has a use for (in the open tab, else in all of them), with its
  * count of usable ones. With a tab open a chip narrows the tab; with none it lists that filter's uses across them */
+const filterIcon = (kind: string) => kind === "active" ? `<i class="fa-solid fa-wand-sparkles"></i>` : mark(kind as Kind);
+/** A filter's name: its short label (Bonus), else the cost's name (the tooltip keeps the full one) */
+const filterName = (kind: string) => kind === "active" ? i18n("midi-qol.Hub.Active")
+  : game.i18n?.has(`midi-qol.Hub.FilterLabel.${kind}`) ? i18n(`midi-qol.Hub.FilterLabel.${kind}`) : i18n(`midi-qol.Hub.Cost.${kind}`);
+
 function filterChips(ctx: HubContext, { labelled = false }: { labelled?: boolean } = {}): string {
+  const icon = filterIcon, name = filterName;
   const tabs = ctx.tab !== "bar" && ctx.tab !== "actions" ? [ctx.tab] : [...LISTS];
   const counts = FILTERS.map(kind => {
     const entries = tabs.flatMap(tab => tabEntries(ctx.model, tab, kind));
     return { kind, n: entries.filter(e => e.cells.some(c => c.usable)).length, any: entries.length > 0 };
   }).filter(f => f.any || f.kind === ctx.filter);
   if (!counts.length) return "";
-  const icon = (kind: string) => kind === "active" ? `<i class="fa-solid fa-wand-sparkles"></i>` : mark(kind as Kind);
-  const name = (kind: string) => i18n(kind === "active" ? "midi-qol.Hub.Active" : `midi-qol.Hub.Cost.${kind}`);
-  // In a list's drawer: each filter named (the bar's row keeps the marks and counts)
+  // In a drawer's header and the filter menu: each filter named
   return `<div class="midi-hub-filters${labelled ? " midi-hub-filters-labelled" : ""}"><a class="midi-hub-filter${ctx.filter ? "" : " active"}" data-hub-action="filter" data-filter="">${escape(i18n("midi-qol.Hub.All"))}</a>${counts.map(f =>
     `<a class="midi-hub-filter midi-hub-filter-${f.kind}${ctx.filter === f.kind ? " active" : ""}" data-hub-action="filter" data-filter="${f.kind}" data-tooltip="${escape(i18n(f.kind === "active" ? "midi-qol.Hub.ActiveHint" : `midi-qol.Hub.Cost.${f.kind}`))}">${icon(f.kind)}${labelled ? ` ${escape(name(f.kind))}` : ""} ${f.n}</a>`).join("")}</div>`;
+}
+
+/**
+ * Beside the tabs, with nothing open: one button for the filters across the lists, opening a small menu of them (each
+ * opens its drawer: every list's uses of that cost, the filters in its header; closing it ends the filter)
+ */
+function filterMenu(ctx: HubContext): string {
+  const chips = filterChips(ctx, { labelled: true });
+  if (!chips) return "";
+  return `<span class="midi-hub-filter-menu"><a class="midi-hub-filter-button" data-hub-action="filterMenu" data-tooltip="${escape(i18n("midi-qol.Hub.FilterMenu"))}"><i class="fa-solid fa-filter"></i></a>
+    <div class="midi-hub-filter-pop" hidden>${chips}</div></span>`;
 }
 
 /** An entry's button: one activity's, or an item's (its choices in a menu on click; one choice used directly) */
@@ -506,10 +521,10 @@ function handsHtml(ctx: HubContext): string {
 async function drawerHtml(ctx: HubContext): Promise<string> {
   let title = "";
   let body = "";
-  const filterName = ctx.filter === "active" ? i18n("midi-qol.Hub.Active") : ctx.filter ? i18n(`midi-qol.Hub.Cost.${ctx.filter}`) : "";
+  const filtered = ctx.filter ? filterName(ctx.filter) : "";
   if (ctx.filter && (ctx.tab === "bar" || ctx.tab === "actions")) {
     // A filter on its own: its uses in every list, what something in use gives first
-    title = filterName;
+    title = filtered;
     const active = ctx.filter === "active" ? [] : itemEntries(ctx.model.activities.filter(c => isActiveCell(c) && matches(c, ctx.filter)));
     body = [
       ...(active.length ? [`<div class="midi-hub-row midi-hub-active-row"><span class="midi-hub-label">${escape(i18n("midi-qol.Hub.Active"))}</span>${active.map(e => entryButton(e)).join("")}</div>`] : []),
@@ -538,15 +553,15 @@ async function drawerHtml(ctx: HubContext): Promise<string> {
     title = i18n("midi-qol.Hub.Tab.around");
     body = await aroundMeHtml(ctx.token, ctx.actor);
   } else if (ctx.tab === "spells") {
-    title = i18n("midi-qol.Hub.Tab.spells") + (filterName ? ` · ${filterName}` : "");
+    title = i18n("midi-qol.Hub.Tab.spells");
     body = spellsHtml(ctx);
   } else {
-    title = i18n(`midi-qol.Hub.Tab.${ctx.tab}`) + (filterName ? ` · ${filterName}` : "");
+    title = i18n(`midi-qol.Hub.Tab.${ctx.tab}`);
     const entries = tabEntries(ctx.model, ctx.tab, ctx.filter);
     body = entries.length ? `<div class="midi-hub-row">${entries.map(e => entryButton(e)).join("")}</div>` : "";
   }
-  // A list's drawer filters by cost in its header
-  const chips = LISTS.includes(ctx.tab as typeof LISTS[number]) ? filterChips(ctx, { labelled: true }) : "";
+  // A list's drawer, and the one a cost filter opens, filter by cost in its header (at the top of what is open)
+  const chips = LISTS.includes(ctx.tab as typeof LISTS[number]) || (ctx.tab === "bar" && ctx.filter) ? filterChips(ctx, { labelled: true }) : "";
   return `<div class="midi-hub-drawer">
     <header class="midi-hub-drawer-header"><span>${escape(title)}</span>${chips}
       <a data-hub-action="drawerPin" class="${ctx.pinned ? "active" : ""}" data-tooltip="${escape(i18n(ctx.pinned ? "midi-qol.Hub.Unpin" : "midi-qol.Hub.Pin"))}"><i class="fa-solid fa-thumbtack"></i></a>
@@ -634,7 +649,6 @@ export function registerMidiHubSections() {
     id: "midi-qol.use", area: "center", order: 10,
     render: async (ctx) => {
       const tabs = TABS.filter(tab => tab !== "bar" && (tab !== "choices" || hasChoices(ctx.actor)) && (tab !== "around" || aroundMeOn())).map(tab => `<a class="midi-hub-tab${ctx.tab === tab ? " active" : ""}" data-hub-action="tab" data-tab="${tab}">${escape(i18n(`midi-qol.Hub.Tab.${tab}`))}</a>`).join("");
-      const chips = filterChips(ctx);
       // The bar: always shown, always the same height. First what something in use gives: a running spell's after-cast
       // activities, and granted items not already on the bar
       const { entries, own } = barEntries(ctx);
@@ -647,6 +661,8 @@ export function registerMidiHubSections() {
           <span class="midi-hub-drop-space" data-tooltip="${escape(i18n(own ? "midi-qol.Hub.DropHere" : "midi-qol.Hub.DropToArrange"))}"></span>
           ${own || hidden.size ? `<a class="midi-hub-reset" data-hub-action="resetBar" data-tooltip="${escape(i18n("midi-qol.Hub.ResetBar"))}"><i class="fa-solid fa-rotate-left"></i></a>` : ""}</div>`;
       const drawer = ctx.filter || ctx.tab !== "bar" ? await drawerHtml(ctx) : "";
+      // Beside the tabs with nothing open: the filter button (an open drawer has the filters in its header)
+      const chips = drawer ? "" : filterMenu(ctx);
       return `<nav class="midi-hub-tabs">${tabs}${chips}</nav>${drawer}${bar}`;
     },
     actions: {

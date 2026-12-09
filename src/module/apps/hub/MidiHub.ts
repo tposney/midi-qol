@@ -251,6 +251,7 @@ export class MidiHub extends ApplicationV2 {
         break;
       }
       case "filter": this.#filter = target.dataset.filter === this.#filter ? "" : target.dataset.filter ?? ""; void this.render(); break;
+      case "filterMenu": target.closest(".midi-hub-filter-menu")?.querySelector(".midi-hub-filter-pop")?.toggleAttribute("hidden"); break;
       case "drawerPin": this.#pinned = !this.#pinned; void this.render(); break;
       case "drawerClose": this.closeDrawer(); break;
       case "toggleWindow": await MidiHub.switchMode(); break;

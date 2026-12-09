@@ -2423,7 +2423,20 @@ li.midi-qol-after-cast-idle button { opacity: 0.5; }
 .midi-qol-hub .midi-hub-menu-choice.midi-hub-unusable { opacity: 0.45; }
 .midi-qol-hub .midi-hub-active { border-bottom: 1px dashed #d4af37; padding-bottom: 2px; }
 .midi-qol-hub .midi-hub-filters { display: inline-flex; gap: 0.5rem; align-items: center; font-size: 0.8rem; padding-left: 0.6rem; border-left: 1px solid var(--color-border-dark-5, #555); }
-.midi-qol-hub .midi-hub-drawer-header .midi-hub-filters { font-weight: normal; }
+/* In a drawer's header (every list the same): the title, then the filters at the right, each kept whole, wrapping as a
+   group within the header; the pin and close always inside */
+.midi-qol-hub .midi-hub-drawer-header .midi-hub-filters { font-weight: normal; flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; row-gap: 0.2rem; min-width: 0; }
+.midi-qol-hub .midi-hub-drawer-header .midi-hub-filter { white-space: nowrap; flex-shrink: 0; }
+.midi-qol-hub .midi-hub-drawer-header > a { flex-shrink: 0; }
+/* The filter button beside the tabs and its menu (above it, a filter a line) */
+.midi-qol-hub .midi-hub-filter-menu { position: relative; display: inline-flex; }
+.midi-qol-hub .midi-hub-filter-button { display: inline-flex; align-items: center; padding: 0 0.35rem; margin-left: 0.4rem; border: 1px solid transparent; border-radius: 4px; opacity: 0.75; }
+.midi-qol-hub .midi-hub-filter-button:hover, .midi-qol-hub .midi-hub-filter-button.active { opacity: 1; border-color: currentColor; }
+.midi-qol-hub .midi-hub-filter-pop { position: absolute; bottom: calc(100% + 4px); left: 0; z-index: 10; padding: 0.3rem; background: rgba(15, 15, 20, 0.96); border: 1px solid var(--color-border-dark-5, #555); border-radius: 6px; }
+.midi-qol-hub .midi-hub-filter-pop[hidden] { display: none; }
+.midi-qol-hub .midi-hub-filter-pop .midi-hub-filters { display: flex; flex-direction: column; align-items: stretch; gap: 0.15rem; padding-left: 0; border-left: none; }
+.midi-qol-hub .midi-hub-filter-pop .midi-hub-filter { white-space: nowrap; }
+.midi-qol-hub .midi-hub-filter-pop .midi-hub-filter[data-filter=""] { display: none; }
 .midi-qol-hub .midi-hub-filter { display: inline-flex; gap: 0.2rem; align-items: center; padding: 0 0.35rem; border: 1px solid transparent; border-radius: 4px; opacity: 0.75; }
 .midi-qol-hub .midi-hub-filter.active { border-color: currentColor; opacity: 1; font-weight: bold; }
 .midi-qol-hub .midi-hub-filter-active i { color: #d4af37; }
@@ -2433,7 +2446,8 @@ li.midi-qol-after-cast-idle button { opacity: 0.5; }
 .midi-qol-hub.midi-hub-is-docked .midi-hub-drawer { position: absolute; left: 0; right: 0; bottom: calc(100% + 1rem); max-height: 50vh; box-shadow: 0 0 12px rgba(0, 0, 0, 0.6); z-index: 5; }
 .midi-qol-hub:not(.midi-hub-is-docked) .midi-hub-drawer { max-height: 50vh; margin-bottom: 0.3rem; }
 .midi-qol-hub .midi-hub-drawer-header { display: flex; gap: 0.6rem; align-items: center; padding: 0.25rem 0.5rem; border-bottom: 1px solid var(--color-border-dark-5, #555); font-weight: bold; }
-.midi-qol-hub .midi-hub-drawer-header span { flex: 1; }
+/* The title takes what the filters leave: they wrap only when they don't fit beside it */
+.midi-qol-hub .midi-hub-drawer-header > span { flex: 1 1 0; white-space: nowrap; }
 .midi-qol-hub .midi-hub-drawer-header a { opacity: 0.6; }
 .midi-qol-hub .midi-hub-drawer-header a.active, .midi-qol-hub .midi-hub-drawer-header a:hover { opacity: 1; }
 .midi-qol-hub .midi-hub-drawer-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0.3rem 0.5rem; display: flex; flex-direction: column; gap: 4px; }
