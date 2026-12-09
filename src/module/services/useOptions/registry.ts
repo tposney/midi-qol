@@ -1,6 +1,7 @@
 import { i18n } from "../../../midi-qol.js";
 import type { Activity, ActivityUseConfiguration } from "../../../globals.js";
 import type { Workflow } from "../../Workflow.js";
+import { askOwner, registerOwnerForm } from "../../lib/askOwner.js";
 
 /*
  * Use options: choices a player makes as a use starts (Metamagic on a spell, a weapon's mastery, a manoeuvre chosen
@@ -165,23 +166,29 @@ export function renderUseOptions(app: { config?: DialogConfig, element?: HTMLEle
   app.setPosition?.();
 }
 
-/** No dialog was shown (fast forward): the options in a small prompt; none chosen when it is closed */
-async function promptUseOptions(state: UseOptionsState, title: string): Promise<string[]> {
-  let picked: string[] = [];
-  await foundry.applications.api.DialogV2.wait({
-    window: { title },
-    content: state.offered.map(section => sectionHTML(section, new Set())).join(""),
-    buttons: [
-      { action: "use", label: i18n("midi-qol.Use"), default: true, callback: (_event: Event, button: HTMLButtonElement) => { picked = chosenIn(button.form ?? document.body); } },
-      { action: "none", label: i18n("midi-qol.UseOptions.None") }
-    ],
-    rejectClose: false,
-    render: (_event: Event, app: foundry.applications.api.DialogV2) => {
-      enforce(app.element);
-      app.element.addEventListener("change", () => enforce(app.element));
+/** The use options form: its ticked options when used, none otherwise; its rules kept as the boxes change */
+const USE_OPTIONS_FORM = "midi-qol.useOptions";
+let useOptionsFormRegistered = false;
+/** Registered when first asked (asked of this client: the user making the use), not as the module loads */
+function registerUseOptionsForm() {
+  if (useOptionsFormRegistered) return;
+  useOptionsFormRegistered = true;
+  registerOwnerForm(USE_OPTIONS_FORM, {
+    read: (form, action) => action === "use" ? chosenIn(form) : [],
+    render: element => {
+      enforce(element);
+      element.addEventListener("change", () => enforce(element));
     }
   });
-  return picked;
+}
+
+/** No dialog was shown (fast forward): the options asked of the user making the use (listed among the player waits); none when closed */
+async function promptUseOptions(state: UseOptionsState, title: string, actor: Actor.Implementation): Promise<string[]> {
+  registerUseOptionsForm();
+  return await askOwner<string[]>(actor, { user: game.user, kind: "choice", title, form: USE_OPTIONS_FORM,
+    content: state.offered.map(section => sectionHTML(section, new Set())).join(""),
+    buttons: [{ action: "use", label: i18n("midi-qol.Use"), default: true }, { action: "none", label: i18n("midi-qol.UseOptions.None") }],
+    timeoutMs: 0, fallback: () => [] }) ?? [];
 }
 
 /** After dnd5e's dialog, on the use's copy: the chosen options applied and paid; false stops the use */
@@ -189,7 +196,7 @@ export async function applyUseOptions(ctx: UseOptionContext & { usageConfig: Dia
   const state = ctx.workflow.useOptions;
   if (!state?.offered.length) return true;
   const chosen = ctx.usageConfig.midiUseOptionsShown ? ctx.usageConfig.midiUseOptionsChosen ?? []
-    : hasUseOptions(ctx.workflow) ? await promptUseOptions(state, ctx.item.name ?? "") : [];
+    : hasUseOptions(ctx.workflow) ? await promptUseOptions(state, ctx.item.name ?? "", ctx.actor) : [];
   // A provider is applied once, with what was chosen in all of its sections
   const byProvider = new Map<string, UseOption[]>();
   for (const section of state.offered) {

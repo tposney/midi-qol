@@ -72,12 +72,10 @@ async function chooseSkill(context: InteractionContext, skills = searchSkills())
   if (typeof given === "string" && skills.includes(given)) return given;
   // Not asked: Perception, the Search's own check, when allowed (the setting's order is the form's, not a preference)
   if (isAutoFastForward("skill") || skills.length === 1) return skills.includes("prc") ? "prc" : skills[0];
-  const choice = await foundry.applications.api.DialogV2.wait({
-    window: { title: say("Search.name") },
+  const choice = await askOwner<string>(context.subject.actor, { user: game.user, kind: "choice", title: say("Search.name"),
     content: `<p>${say("Search.chooseSkill")}</p>`,
     buttons: skills.map((skill, i) => ({ action: skill, label: skillLabel(skill), default: i === 0 })),
-    rejectClose: false
-  }) as string | null;
+    timeoutMs: 0, fallback: () => skills[0] });
   return choice ?? undefined;
 }
 

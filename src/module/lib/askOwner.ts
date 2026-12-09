@@ -66,7 +66,12 @@ export async function askOwner<T>(actor: Actor.Implementation | null | undefined
   const user = ask.user ?? answererFor(actor);
   if (!user) return ask.fallback();
   const { form, title, content, buttons, inline, classes, position, user: _user, ...spec } = ask;
-  const request = askUser<T | null>(user, { ...spec, type: OWNER_FORM_REQUEST, data: { form, title, content, buttons, inline, classes, position } satisfies FormSpec,
+  // A GM answering from the player list: the request's own answers, else its default or closed (as the player closing it)
+  const gmChoices = spec.gmChoices ?? {
+    default: { label: "midi-qol.PlayerWaits.Choice.default", value: spec.fallback },
+    close: { label: "midi-qol.PlayerWaits.Choice.close", value: () => null }
+  };
+  const request = askUser<T | null>(user, { ...spec, gmChoices, type: OWNER_FORM_REQUEST, data: { form, title, content, buttons, inline, classes, position } satisfies FormSpec,
     actorUuid: actor?.uuid ?? undefined, label: title });
   try { return (await request.settled).value as T | null; }
   catch { return ask.fallback(); }

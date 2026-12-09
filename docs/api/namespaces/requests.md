@@ -41,7 +41,7 @@ On the asked client: the hub's inline choice when offered, else the dialog with 
 
 **Returns** `Promise<unknown>`
 
-Defined in `module/lib/askOwner.ts:81`
+Defined in `module/lib/askOwner.ts:86`
 
 ### ask
 
@@ -97,7 +97,7 @@ for(actorUuid: string): MidiRequest<unknown>[]
 
 **Returns** `MidiRequest<unknown>[]`
 
-Defined in `module/lib/requests.ts:145`
+Defined in `module/lib/requests.ts:148`
 
 ### held
 
@@ -109,7 +109,7 @@ held(): MidiRequest<unknown>[]
 
 **Returns** `MidiRequest<unknown>[]`
 
-Defined in `module/lib/requests.ts:141`
+Defined in `module/lib/requests.ts:144`
 
 ### incoming
 
@@ -121,7 +121,7 @@ What this client is being asked now, oldest first (the hub's inbox)
 
 **Returns** `IncomingRequest[]`
 
-Defined in `module/lib/requests.ts:320`
+Defined in `module/lib/requests.ts:323`
 
 ### pause
 
@@ -140,7 +140,7 @@ Pause or resume a request this client holds (the requester's own pause), telling
 
 **Returns** `boolean`
 
-Defined in `module/lib/requests.ts:346`
+Defined in `module/lib/requests.ts:349`
 
 ### registerForm
 
@@ -198,7 +198,7 @@ Settle a request this client holds (a GM's answer from a module's own UI).
 
 **Returns** `boolean`
 
-Defined in `module/lib/requests.ts:137`
+Defined in `module/lib/requests.ts:140`
 
 ### unregisterHandler
 

@@ -573,7 +573,7 @@ Gives a region midi's behaviours: from the activity's `regionBehavior` when enab
 
 **Returns** `Promise<void>`
 
-Defined in `module/activities/regions.ts:207`
+Defined in `module/activities/regions.ts:197`
 
 ### canSee
 

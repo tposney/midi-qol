@@ -1,4 +1,5 @@
 import { runUsePass, PASS_HOOK_HANDLER, runUsePassBy } from "../steps/usePoints.js";
+import { askOwner, yesNo } from "../lib/askOwner.js";
 import { tokenFor, tokenOf } from "../lib/tokenResolver.js";
 import { actorCombatants } from "../patching.js";
 import { MidiActivity } from "./midiActivity.js";
@@ -173,6 +174,16 @@ export async function preChatChecks(activity: MidiActivity, usage: ActivityUseCo
 export interface EconomyCheckOptions { checkReaction?: boolean, checkAoO?: boolean, checkBonusAction?: boolean }
 
 /**
+ * A warning the user making the use answers (Enforce actions: warn), listed among the player waits: yes goes on. No
+ * deadline; a GM answering from the player list goes on (a warning, not a refusal); closed, the use is cancelled
+ */
+async function confirmUse(actor: Actor.Implementation | null | undefined, title: string, content: string): Promise<boolean> {
+  const answer = await askOwner<string>(actor, { user: game.user, kind: "confirm", title: i18n(title), content: `<p>${i18n(content)}</p>`,
+    buttons: yesNo(), timeoutMs: 0, fallback: () => "yes" });
+  return answer === "yes";
+}
+
+/**
  * The use's reaction (an attack outside its turn is an opportunity attack) and bonus action against the economy's
  * policy: enforce refuses, warn asks. Classifies the use (workflow.AoO, itemUsesReaction, itemUsesBonusAction) for the
  * charge after the card. False: the use stops.
@@ -212,12 +223,7 @@ export async function economyChecks(activity: MidiActivity, usage: ActivityUseCo
       return removeWorkflow(usage.workflow);
     }
     if (reactionPolicy === "warn") {
-      const shouldRoll = await foundry.applications.api.DialogV2.confirm({
-        window: {
-          title: "midi-qol.EnforceReactions.Title"
-        },
-        content: i18n("midi-qol.EnforceReactions.Content")
-      });
+      const shouldRoll = await confirmUse(reactingActor, "midi-qol.EnforceReactions.Title", "midi-qol.EnforceReactions.Content");
       if (!shouldRoll) {
         await workflow.performState("midi-qol.Abort");
         return removeWorkflow(usage.workflow);
@@ -238,12 +244,7 @@ export async function economyChecks(activity: MidiActivity, usage: ActivityUseCo
       return removeWorkflow(usage.workflow);
     }
     if (bonusPolicy === "warn") {
-      const shouldRoll = await foundry.applications.api.DialogV2.confirm({
-        window: {
-          title: "midi-qol.EnforceBonusActions.Title"
-        },
-        content: i18n("midi-qol.EnforceBonusActions.Content")
-      });
+      const shouldRoll = await confirmUse(activity.actor, "midi-qol.EnforceBonusActions.Title", "midi-qol.EnforceBonusActions.Content");
       if (!shouldRoll) {
         await workflow.performState("midi-qol.Abort");
         return removeWorkflow(usage.workflow);
@@ -261,10 +262,7 @@ export async function economyChecks(activity: MidiActivity, usage: ActivityUseCo
       return removeWorkflow(usage.workflow);
     }
     if (actionUsed && actionPolicy === "warn") {
-      const shouldRoll = await foundry.applications.api.DialogV2.confirm({
-        window: { title: "midi-qol.EnforceActions.Name" },
-        content: i18n("midi-qol.EnforceActions.Content")
-      });
+      const shouldRoll = await confirmUse(activity.actor, "midi-qol.EnforceActions.Name", "midi-qol.EnforceActions.Content");
       if (!shouldRoll) {
         await workflow.performState("midi-qol.Abort");
         return removeWorkflow(usage.workflow);

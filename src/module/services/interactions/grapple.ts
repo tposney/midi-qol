@@ -1,4 +1,5 @@
 import { getDistance } from "../distance/service.js";
+import { askOwner } from "../../lib/askOwner.js";
 import { MODULE_ID } from "../../../midi-qol.js";
 import { insideOf, registerCarried } from "./carried.js";
 import { unTimedExecuteAsGM } from "../../GMAction.js";
@@ -98,11 +99,10 @@ async function shove(context: InteractionContext) {
   const target = context.target as TokenDocument.Implementation;
   let mode = context.options.mode as string | undefined;
   if (mode !== "push" && mode !== "prone") {
-    mode = await foundry.applications.api.DialogV2.wait({
-      window: { title: say("Shove.name") },
+    mode = await askOwner<string>(subject.actor, { user: game.user, kind: "choice", title: say("Shove.name"),
       content: `<p>${say("Shove.which", { name: target.name ?? "" })}</p>`,
-      buttons: [{ action: "push", label: say("Shove.push"), default: true }, { action: "prone", label: say("Shove.prone") }]
-    }) as string | undefined;
+      buttons: [{ action: "push", label: say("Shove.push"), default: true }, { action: "prone", label: say("Shove.prone") }],
+      timeoutMs: 0, fallback: () => "push" }) ?? undefined;
   }
   if (mode !== "push" && mode !== "prone") return false;
   if (inCombat(subject)) await spendAttack(subject.actor!);

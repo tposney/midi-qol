@@ -4,7 +4,7 @@
 
 Register a provider of use options: choices offered as a use starts that change only that use and pay their own cost.
 
-Defined in `module/services/useOptions/registry.ts:224`
+Defined in `module/services/useOptions/registry.ts:231`
 
 ## Index
 
@@ -31,4 +31,4 @@ register(id: string, provider: UseOptionProvider): () => void
 
 **Returns** `() => void`
 
-Defined in `module/services/useOptions/registry.ts:74`
+Defined in `module/services/useOptions/registry.ts:75`

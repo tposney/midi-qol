@@ -99,10 +99,13 @@ export function askUser<T>(user: User.Implementation, spec: AskSpec<T>): MidiReq
     }
   }, { id: foundry.utils.randomID() }));
   Hooks.callAll("midi-qol.requestStarted", request);
-  if (spec.gmChoices) {
+  // Every request asked of a player is listed as a wait (by a player's own client too); one with no answers of its own
+  // the GM can answer with its default (what a time-out gives)
+  const gmChoices = spec.gmChoices ?? { default: { label: "midi-qol.PlayerWaits.Choice.default", value: spec.fallback } };
+  {
     const wait = beginPlayerWait<T>({
       kind: spec.kind, userId: user.id!, actorUuid: spec.actorUuid, tokenUuid: spec.tokenUuid, label: spec.label,
-      choices: spec.gmChoices, source: spec.source, keepDialogs: true, owner: spec.owner
+      choices: gmChoices, source: spec.source, keepDialogs: true, owner: spec.owner
     });
     if (wait) {
       waits.set(request.id, wait);

@@ -1,4 +1,5 @@
 import type { Activity } from "../../../globals.js";
+import { askOwner, FIELDS_FORM } from "../../lib/askOwner.js";
 import { MODULE_ID } from "../../../midi-qol.js";
 import { unTimedExecuteAsGM } from "../../GMAction.js";
 import { markHidden, DEFAULT_DC as HIDE_DC } from "../../lib/hiding.js";
@@ -82,11 +83,10 @@ async function helpCheck({ subject, target, options }: InteractionContext) {
   let skill = typeof options.skill === "string" ? options.skill : undefined;
   if (!skill) {
     const choices = skills.map(id => `<option value="${id}">${skillLabel(id)}</option>`).join("");
-    skill = await foundry.applications.api.DialogV2.prompt({
-      window: { title: say("Help.check") },
+    skill = (await askOwner<{ skill?: string }>(helper, { user: game.user, kind: "choice", title: say("Help.check"), form: FIELDS_FORM,
       content: `<div class="form-group"><label>${say("Help.skill")}</label><select name="skill">${choices}</select></div>`,
-      ok: { callback: (_event: Event, button: HTMLButtonElement) => (button.form?.elements.namedItem("skill") as HTMLSelectElement | null)?.value }
-    }) as string | undefined;
+      buttons: [{ action: "ok", label: game.i18n?.localize("Confirm") ?? "OK", default: true }],
+      timeoutMs: 0, fallback: () => ({ skill: skills[0] }) }))?.skill;
   }
   if (!skill || !skills.includes(skill)) return false;
   await createEffectOn(ally, helpEffect(helper, `${say("Help.name")}: ${skillLabel(skill)}`,

@@ -66,21 +66,11 @@ export async function promptAttachTargetPicker(activity: MidiActivity, targets: 
     <p>${i18n("midi-qol.REGION_BEHAVIOR.attachToken.pickerHint")}</p>
     <select name="attachTargetId" autofocus>${optionsHtml}</select>
   `;
-  let selectedId: string | undefined;
-  await foundry.applications.api.DialogV2.prompt<foundry.applications.api.DialogV2.PromptConfig>({
-    window: { title: i18n("midi-qol.REGION_BEHAVIOR.attachToken.pickerTitle") },
-    content,
-    ok: {
-      callback: (_evt, button) => {
-        const form = button.form as HTMLFormElement | null;
-        const select = form?.querySelector('select[name="attachTargetId"]') as HTMLSelectElement | null;
-        const value = select?.value;
-        if (value) selectedId = value;
-      },
-    },
-    rejectClose: false,
-  });
-  return selectedId;
+  const picked = await askOwner<{ attachTargetId?: string }>(activity.actor, { user: game.user, kind: "choice", form: FIELDS_FORM,
+    title: i18n("midi-qol.REGION_BEHAVIOR.attachToken.pickerTitle"), content,
+    buttons: [{ action: "ok", label: game.i18n?.localize("Confirm") ?? "OK", default: true }],
+    timeoutMs: 0, fallback: () => ({ attachTargetId: targets[0]?.document.id ?? undefined }) });
+  return picked?.attachTargetId || undefined;
 }
 
 export async function placeEmanationTemplate(activity: MidiActivity, workflow: Workflow | undefined) {

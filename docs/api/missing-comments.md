@@ -692,7 +692,7 @@
 | `MidiQOL.optionalRules.conditions.remove` | status | rules/conditionRules.ts:66 |
 | `MidiQOL.optionalRules.undeclare` | id | rules/registry.ts:193 |
 | `MidiQOL.playerFor` | target | module/utils.ts:4809 |
-| `MidiQOL.requests.for` | actorUuid | module/lib/requests.ts:145 |
+| `MidiQOL.requests.for` | actorUuid | module/lib/requests.ts:148 |
 | `MidiQOL.requests.registerForm` | id, reader | module/lib/askOwner.ts:22 |
 | `MidiQOL.requests.unregisterHandler` | type | module/lib/requests.ts:43 |
 | `MidiQOL.rollRequests.kind` | id | module/services/rollRequests/kinds.ts:48 |
@@ -712,7 +712,7 @@
 | `MidiQOL.testing.run` | activity, options | module/lib/testKit.ts:41 |
 | `MidiQOL.turnEvents.handlers` | eventId | module/lib/turnEvents.ts:154 |
 | `MidiQOL.turnEvents.off` | eventId, id | module/lib/turnEvents.ts:153 |
-| `MidiQOL.useOptions.register` | id, provider | module/services/useOptions/registry.ts:74 |
+| `MidiQOL.useOptions.register` | id, provider | module/services/useOptions/registry.ts:75 |
 | `MidiQOL.MidiDependentsRegistry.track` | parentUuid, dependent | module/lib/MidiDependentsRegistry.ts:33 |
 | `MidiQOL.MidiDependentsRegistry.untrack` | parentUuid, dependent | module/lib/MidiDependentsRegistry.ts:46 |
 | `MidiQOL.MidiSounds.getItemBaseTypes` | type, weaponType | module/midi-sounds.ts:96 |
