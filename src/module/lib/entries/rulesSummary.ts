@@ -27,6 +27,7 @@ export function rulesInWords(document: Item.Implementation | ActiveEffect.Implem
   }
   // @ts-expect-error no dnd5e-types
   const activities: { id: string, name?: string }[] = [...(item?.system.activities ?? [])].map(a => ({ id: a.id, name: a.name }));
+  const named = (item?.effects.contents ?? []).map(e => ({ id: e.id ?? "", name: e.name }));
   const groups = new Map<string, RulesGroup>();
   for (const h of held) {
     if (!(document instanceof Item) && h.document.uuid !== document.uuid) continue;
@@ -35,7 +36,7 @@ export function rulesInWords(document: Item.Implementation | ActiveEffect.Implem
     const from = h.document instanceof ActiveEffect ? applyingActivity(h.document)?.item : undefined;
     const name = from && from !== item ? `${h.document.name} (${from.name})` : h.document.name ?? "";
     if (!groups.has(key)) groups.set(key, { uuid: key, label: h.document.uuid === item?.uuid ? "" : name, effect: h.document instanceof ActiveEffect, rules: [] });
-    const sentence = entrySentence(h.entry, { home: h.home, activities });
+    const sentence = entrySentence(h.entry, { home: h.home, activities, effects: named });
     groups.get(key)!.rules.push({ lines: sentence.lines.map(line => ({ indent: line.indent, text: line.parts.map(p => p.text).join(" ").replace(/\s+/g, " ").trim() })), options: sentence.options });
   }
   return [...groups.values()];

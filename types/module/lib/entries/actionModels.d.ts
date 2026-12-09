@@ -16,6 +16,13 @@ declare let edited: {
     }[];
 };
 export declare function setEditedItem(item: typeof edited): void;
+/**
+ * Run with these as the edited item's activities and effects (a sentence worded outside a form: its ids named), then
+ * put back what was there
+ * @param item the parts known; the rest stay as they are
+ * @param run what is worded
+ */
+export declare function withEditedItem<T>(item: Partial<typeof edited>, run: () => T): T;
 export declare const actorItemChoices: Choices;
 /** The actor's items that have uses (a cost spends them) */
 export declare const actorItemUsesChoices: Choices;

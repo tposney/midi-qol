@@ -25,6 +25,8 @@ export interface ModelFieldOptions {
   numeric?: boolean;
   /** A several-choice field: always stored as a list, one value too */
   list?: boolean;
+  /** A list whose items may carry a label, typed "value: label" and stored `{ value, label }` (a choice's options) */
+  labelled?: boolean;
   /** Choices (a combo's suggestions, a select's or multi-select's options) */
   choices?: () => Choices;
   /** A select's options that store something other than their value (the effects "this item applied": `{ origin }`) */
@@ -87,13 +89,24 @@ export function modelFields(): ModelFieldClasses {
     protected override _toInput(config: InputConfig) { return this.textInput(config, text(config.value)); }
   }
 
+  const isLabelled = (v: unknown): v is { value: string, label: string } =>
+    !!v && typeof v === "object" && Object.keys(v).every(k => k === "value" || k === "label") && typeof (v as { value?: unknown }).value === "string" && typeof (v as { label?: unknown }).label === "string";
   class ListField extends MidiField {
     override read(value: unknown) {
-      return Array.isArray(value) ? value.map(String) : text(value).split(",").map(v => v.trim()).filter(Boolean);
+      if (Array.isArray(value)) return value.map(v => this.extra.labelled && isLabelled(v) ? v : String(v));
+      const items = text(value).split(",").map(v => v.trim()).filter(Boolean);
+      if (!this.extra.labelled) return items;
+      // "value: label" is an option with its own label
+      return items.map(item => {
+        const at = item.indexOf(":");
+        const [id, label] = at > 0 ? [item.slice(0, at).trim(), item.slice(at + 1).trim()] : [item, ""];
+        return label ? { value: id, label } : id;
+      });
     }
-    override fits(value: unknown) { return Array.isArray(value) && value.every(v => typeof v === "string"); }
+    override fits(value: unknown) { return Array.isArray(value) && value.every(v => typeof v === "string" || (!!this.extra.labelled && isLabelled(v))); }
     protected override _toInput(config: InputConfig) {
-      return this.textInput(config, (Array.isArray(config.value) ? config.value : [config.value ?? []].flat()).join(", "));
+      const items = Array.isArray(config.value) ? config.value : [config.value ?? []].flat();
+      return this.textInput(config, items.map(v => isLabelled(v) ? `${v.value}: ${v.label}` : String(v)).join(", "));
     }
   }
 

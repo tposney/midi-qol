@@ -11,7 +11,7 @@ export const MIDI_RECIPES: readonly Recipe[] = [
   },
   {
     id: "damageWhenHit", homes: ["effect"],
-    entry: () => ({ on: "hit", if: "event.actor?.uuid === entry.origin.actor?.uuid", do: [{ type: "damage", formula: "1d6", to: "target" }] })
+    entry: () => ({ on: "hit", if: "source.actor?.uuid === origin.actor?.uuid", do: [{ type: "damage", formula: "1d6", to: "target" }] })
   },
   {
     id: "rollBonus", homes: ["item", "activity"],
@@ -63,6 +63,37 @@ export const MIDI_RECIPES: readonly Recipe[] = [
   {
     id: "whenEnds", homes: ["effect"],
     entry: () => ({ on: "ended", do: [{ type: "effect", mode: "apply", what: "prone", to: "self" }] })
+  },
+  {
+    // Regeneration: a turn-start rule that uses one of the item's activities on its bearer
+    id: "useEachTurn", homes: ["item", "effect"],
+    entry: () => ({ on: "turnStart", do: [{ type: "use", activity: "", to: "self", if: "attributes.hp.value < attributes.hp.effectiveMax" }] })
+  },
+  {
+    // A question as the rule is taken; its answer is choices['<this rule's id>'] in later conditions
+    id: "askChoice", homes: ["item", "activity", "effect"],
+    entry: home => ({ on: "use.hit", ...(home === "activity" ? {} : { who: { is: "self" as const } }),
+      choose: { kind: "option", label: "", options: [{ value: "one", label: "The first" }, { value: "two", label: "The second" }] }, do: [] })
+  },
+  {
+    // Extra damage whose rolled total a later rule of the same use reads as @rolls.<name>
+    id: "namedDamage", homes: ["item", "activity", "effect"],
+    entry: home => ({ on: "use.damageRoll", ...(home === "activity" ? {} : { who: { is: "self" as const } }), do: [{ type: "damage", formula: "1d6", as: "bonus" }] })
+  },
+  {
+    // Compelled Duel: the bearer's own move stops at a distance from the caster
+    id: "leash", homes: ["effect"],
+    entry: () => ({ on: "leavesDistance", distance: { within: 30, of: "origin" }, do: [{ type: "abort" }] })
+  },
+  {
+    // An effect that lasts while the caster concentrates
+    id: "whileConcentrating", homes: ["item", "activity"],
+    entry: home => ({ on: "use.effects", ...(home === "item" ? { who: { is: "self" as const } } : {}), do: [{ type: "effect", mode: "apply", what: "prone", to: "target", dependsOn: "concentration" }] })
+  },
+  {
+    // Delayed Blast Fireball: when the area it placed ends, an activity is used on the creatures in it
+    id: "whenAreaEnds", homes: ["item", "activity"],
+    entry: () => ({ on: "area.ended", do: [{ type: "use", activity: "", to: "area" }] })
   }
 ];
 

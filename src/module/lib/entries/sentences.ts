@@ -7,6 +7,7 @@ import { engineWho } from "./names.js";
 import type { Entry, EntryAction, EntryHome, EntryWho } from "./types.js";
 import { contributedActionText, contributedEventText, contributedTriggerGroups, recognisedTrigger, verbTerms } from "./editorServices.js";
 import { conditionText, readyMadeConditions } from "./conditionVocabulary.js";
+import { effectRefName, withEditedItem } from "./actionModels.js";
 
 /*
  * An entry read as a sentence (the entry editor's sentence view): "When the bearer is hit, if the attacker is the
@@ -24,6 +25,8 @@ export interface SentenceContext {
   home: EntryHome;
   /** The item's activities, to name one by its id */
   activities?: { id: string, name?: string, identifier?: string }[];
+  /** The item's effects, to name one by its id */
+  effects?: { id: string, name?: string }[];
 }
 
 const has = (key: string) => !!game.i18n?.has(`midi-qol.Sentence.${key}`);
@@ -182,8 +185,8 @@ const FIELD_WORDS: Record<string, (value: unknown) => string> = {
   "check.activity": value => activityName(value, wordsContext),
   // Everyone it has no effect on
   "fails.for": value => and([value ?? []].flat().map(who => who === "targets" ? game.i18n?.localize("midi-qol.TemplateWord.fails.for.targets") ?? "targets" : target(who, "self"))),
-  // An effect or status by its name as stored; everything this item applied
-  "effect.what": value => typeof value === "string" ? value || "?" : value ? say("Action.effect.applied") : "?"
+  // An effect of the item by its name (stored by id), a status by its name; everything this item applied
+  "effect.what": value => typeof value === "string" ? (value ? effectRefName(value) : "?") : value ? say("Action.effect.applied") : "?"
 };
 
 /**
@@ -310,6 +313,12 @@ export function sentenceScope(entry: { id?: unknown, on?: unknown, choose?: unkn
 
 /** An entry as a sentence */
 export function entrySentence(entry: Entry, context: SentenceContext): EntrySentence {
+  // The action sentences name the item's effects and activities from the edited item: this sentence's
+  if (!context.effects && !context.activities) return wordEntry(entry, context);
+  return withEditedItem({ ...(context.effects ? { effects: context.effects } : {}), ...(context.activities ? { activities: context.activities } : {}) }, () => wordEntry(entry, context));
+}
+
+function wordEntry(entry: Entry, context: SentenceContext): EntrySentence {
   const events = sentenceScope(entry, context);
   const first: SentencePart[] = [];
   let term: ReturnType<typeof recognisedTrigger>;

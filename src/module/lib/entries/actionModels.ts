@@ -44,6 +44,17 @@ const configured = (table: string): Choices => () => {
 /** The item being edited: its activities and effects (set by the form while it draws) */
 let edited: { activities: { id: string, name?: string }[], effects: { id: string, name?: string }[], actorItems: { identifier: string, name: string, uses: boolean }[] } = { activities: [], effects: [], actorItems: [] };
 export function setEditedItem(item: typeof edited): void { edited = item; }
+/**
+ * Run with these as the edited item's activities and effects (a sentence worded outside a form: its ids named), then
+ * put back what was there
+ * @param item the parts known; the rest stay as they are
+ * @param run what is worded
+ */
+export function withEditedItem<T>(item: Partial<typeof edited>, run: () => T): T {
+  const before = edited;
+  edited = { ...before, ...item };
+  try { return run(); } finally { edited = before; }
+}
 /** The items of the edited item's actor, by identifier (what an item field stores) */
 const itemChoices = (items: typeof edited.actorItems) => Object.fromEntries(items.map(i => [i.identifier, i.name === i.identifier ? i.name : `${i.name} (${i.identifier})`]));
 export const actorItemChoices: Choices = () => itemChoices(edited.actorItems);
@@ -59,6 +70,13 @@ const effectRefs: Choices = () => ({
   ...Object.fromEntries(CONFIG.statusEffects.filter(s => s.id).map(s => [s.id, `${say(s.name ?? s.id)} (${say("midi-qol.EntryEditor.Status")})`])),
   [APPLIED]: say("midi-qol.EntryEditor.AppliedByItem")
 });
+/** An effect reference in words: the edited item's effect by its id (its name), a status by its name, else as stored */
+export function effectRefName(ref: string): string {
+  const own = edited.effects.find(e => e.id === ref)?.name;
+  if (own) return own;
+  const status = CONFIG.statusEffects.find(s => s.id === ref);
+  return status?.name ? say(status.name) : ref;
+}
 const ROLL_KINDS = ["attack", "damage", "save", "check", "skill", "tool", "ac", "init", "deathSave", "concentration"];
 
 /** The models, made once Foundry's fields exist */

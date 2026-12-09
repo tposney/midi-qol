@@ -44,7 +44,7 @@ export function entryFields(): Fields {
     choose: group(F("choose"), {
       kind: new SelectField({ ...opt, label: "midi-qol.EntryEditor.Choice.kind" }, { choices: words("ChoiceKind", CHOICE_KINDS) }),
       label: new f.StringField({ ...opt, label: F("label") }),
-      options: new ListField({ ...opt, label: "midi-qol.EntryEditor.Choice.options" }),
+      options: new ListField({ ...opt, label: "midi-qol.EntryEditor.Choice.options" }, { labelled: true }),
       from: new ListField({ ...opt, label: "midi-qol.EntryEditor.Choice.from" }),
       min: new f.NumberField({ required: false, nullable: true, label: "midi-qol.EntryEditor.Choice.min" }),
       max: new FormulaField({ ...opt, label: "midi-qol.EntryEditor.Choice.max" }, { numeric: true }),

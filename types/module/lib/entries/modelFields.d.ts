@@ -19,6 +19,8 @@ export interface ModelFieldOptions {
     numeric?: boolean;
     /** A several-choice field: always stored as a list, one value too */
     list?: boolean;
+    /** A list whose items may carry a label, typed "value: label" and stored `{ value, label }` (a choice's options) */
+    labelled?: boolean;
     /** Choices (a combo's suggestions, a select's or multi-select's options) */
     choices?: () => Choices;
     /** A select's options that store something other than their value (the effects "this item applied": `{ origin }`) */

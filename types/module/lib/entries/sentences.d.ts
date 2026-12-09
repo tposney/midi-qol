@@ -24,6 +24,11 @@ export interface SentenceContext {
         name?: string;
         identifier?: string;
     }[];
+    /** The item's effects, to name one by its id */
+    effects?: {
+        id: string;
+        name?: string;
+    }[];
 }
 /** The conditions offered as ready-made (the form's "add a common condition"): the phrases with nothing to fill */
 export declare function conditionPresets(): {
