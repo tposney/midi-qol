@@ -2616,6 +2616,8 @@ fieldset.midi-qol-use-options .midi-qol-use-options-cost { opacity: 0.8; }
 .midi-qol-rules-summary-holder { margin: 6px 0 2px; font-weight: bold; }
 .midi-qol-rules-summary-list { margin: 0; padding-left: 18px; }
 .midi-qol-rules-summary-list li { margin-bottom: 4px; }
+.midi-qol-rules-summary-list li.midi-qol-rules-summary-rule { cursor: pointer; border-radius: 3px; }
+.midi-qol-rules-summary-list li.midi-qol-rules-summary-rule:hover { background: rgba(127, 127, 127, 0.15); }
 /* The settings panel: a setting for the GM and for players, side by side */
 :is(#midi-qol-settings, #midi-qol-authoring) .midi-qol-setting-pairs { display: grid; grid-template-columns: minmax(12rem, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 0.3rem 0.6rem; align-items: center; margin: 0.3rem 0; }
 :is(#midi-qol-settings, #midi-qol-authoring) .midi-qol-setting-pairs select, :is(#midi-qol-settings, #midi-qol-authoring) .midi-qol-setting-pairs multi-select { width: 100%; }

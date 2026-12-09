@@ -183,6 +183,8 @@ function onRenderDocumentSheet(app: { document?: unknown }, html: HTMLElement) {
   const doc = app.document as Settable | undefined;
   // Only the document's own config (a wall's, an item's sheet), not another window about it
   if (!doc?.uuid || !isOwnSheet(app, doc) || html.querySelector("[data-midi-object-settings]")) return;
+  // An item sheet with a Midi rules tab: that is the way in (its header menu still opens the window)
+  if (doc instanceof Item && html.querySelector('.tab[data-tab="midiRules"]')) return;
   const parts = configPartsFor(doc).filter(([, definition]) => definition.button?.(doc) ?? true);
   if (!parts.length) return;
   const row = document.createElement("div");

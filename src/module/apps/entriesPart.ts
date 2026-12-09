@@ -41,6 +41,16 @@ const rulesViews = new WeakMap<object, EntriesView>();
 
 const PART = "midi-qol.rules";
 
+/** The document's Midi QOL settings at its Rules part, the rule with this id open */
+export function openRulesAt(doc: RulesDocument & { uuid: string }, id?: string) {
+  const list: unknown = foundry.utils.getProperty(doc, rulesPath(doc));
+  const at = id && Array.isArray(list) ? list.findIndex(entry => (entry as { id?: unknown } | null)?.id === id) : -1;
+  const view = rulesViews.get(doc) ?? {};
+  rulesViews.set(doc, view);
+  if (at >= 0) view.open = String(at);
+  ObjectSettings.open(doc, PART);
+}
+
 /** Asks, naming what the rules can't say, then replaces the effect's OverTime changes by rules; opens its Rules part */
 export async function convertOvertimeAsked(effect: ActiveEffect.Implementation): Promise<boolean> {
   const { entries, problems } = overtimeConversion(effect);

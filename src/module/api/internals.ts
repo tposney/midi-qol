@@ -8,7 +8,7 @@ import { i18n, specialDurationChoices } from "../../midi-qol.js";
 import { defineService, entries, register, reportServiceProblem } from "./services.js";
 import { ConditionBuilder, mountConditionRows } from "../apps/ConditionBuilder.js";
 import { mountEntries } from "../apps/entriesForm.js";
-import { drawRulesSummary, setRulesOpener } from "../apps/rulesSummary.js";
+import { drawRulesSummary, setRulesOpener, setRulesTabView } from "../apps/rulesSummary.js";
 import { automationNotes } from "../lib/entries/automations.js";
 import { conditionText } from "../lib/entries/conditionVocabulary.js";
 import { configOptions, configSchema } from "../lib/entries/config.js";
@@ -118,6 +118,7 @@ export const internals = {
   get setOverlayChange() { return setOverlayChange; },
   get setOverlayOpener() { return setOverlayOpener; },
   get setRulesOpener() { return setRulesOpener; },
+  get setRulesTabView() { return setRulesTabView; },
   get specialDurationChoices() { return specialDurationChoices; },
   get storedWhoName() { return storedWhoName; },
   get termName() { return termName; },

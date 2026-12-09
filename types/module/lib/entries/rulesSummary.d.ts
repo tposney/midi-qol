@@ -4,6 +4,7 @@ export interface RulesGroup {
     uuid: string;
     effect: boolean;
     rules: {
+        id: string;
         lines: {
             indent: number;
             text: string;

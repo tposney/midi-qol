@@ -951,6 +951,7 @@ export declare const midiLoadApi: {
         readonly setOverlayChange: typeof import("./module/lib/entries/overlays.js").setOverlayChange;
         readonly setOverlayOpener: typeof import("./module/lib/entries/overlays.js").setOverlayOpener;
         readonly setRulesOpener: typeof import("./module/apps/rulesSummary.js").setRulesOpener;
+        readonly setRulesTabView: typeof import("./module/apps/rulesSummary.js").setRulesTabView;
         readonly specialDurationChoices: Record<string, string>;
         readonly storedWhoName: typeof import("./module/lib/entries/names.js").storedWhoName;
         readonly termName: typeof import("./module/lib/entries/vocabulary.js").termName;
