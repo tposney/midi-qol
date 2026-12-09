@@ -644,7 +644,7 @@ export function registerMidiHubSections() {
       const active = [...ctx.model.activities.filter(c => runningAfterCast(c) && !hidden.has(c.uuid)).map(c => useButton(c, { hide: c.uuid, removable: true })),
         ...granted.map(e => entryButton(e, { hide: e.uuid, removable: true }))];
       const bar = `<div class="midi-hub-bar" data-hub-drop="bar">${multiattackHtml(ctx)}${grantedHtml(ctx)}${handsHtml(ctx)}${active.length ? `<span class="midi-hub-active">${active.join("")}</span>` : ""}${entries.map((e, i) => entryButton(e, { barIndex: i, removable: true })).join("")}
-          <span class="midi-hub-drop-hint">${escape(i18n(own ? "midi-qol.Hub.DropHere" : "midi-qol.Hub.DropToArrange"))}</span>
+          <span class="midi-hub-drop-space" data-tooltip="${escape(i18n(own ? "midi-qol.Hub.DropHere" : "midi-qol.Hub.DropToArrange"))}"></span>
           ${own || hidden.size ? `<a class="midi-hub-reset" data-hub-action="resetBar" data-tooltip="${escape(i18n("midi-qol.Hub.ResetBar"))}"><i class="fa-solid fa-rotate-left"></i></a>` : ""}</div>`;
       const drawer = ctx.filter || ctx.tab !== "bar" ? await drawerHtml(ctx) : "";
       return `<nav class="midi-hub-tabs">${tabs}${chips}</nav>${drawer}${bar}`;

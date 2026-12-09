@@ -2289,9 +2289,9 @@ body.midi-qol-attack-primed #board { cursor: crosshair; }
 :is(#midi-qol-settings, #midi-qol-authoring) .form-group > label { min-width: 12rem; }
 /* M27: midi's hub */
 /* Docked: a steady width (the tabs change only its height) */
-/* Docked: between Foundry's player list and the sidebar (MidiHub.ts measures them), centred there; as wide as its content, the tab row setting the middle's width */
+/* Docked: its left edge just after Foundry's player list (MidiHub.ts measures it and the sidebar), never moving; as wide as its content up to the sidebar, the tab row setting the middle's width */
 #midi-qol-hub.midi-hub-is-docked { position: fixed; bottom: 8px; z-index: 70; pointer-events: auto; zoom: var(--midi-hub-zoom, 1);
-  left: calc(var(--midi-hub-clear-left, 8px) / var(--midi-hub-zoom, 1)); right: calc(var(--midi-hub-clear-right, 8px) / var(--midi-hub-zoom, 1)); margin-inline: auto;
+  left: calc(var(--midi-hub-clear-left, 8px) / var(--midi-hub-zoom, 1));
   width: fit-content; max-width: min(72rem, calc((100vw - var(--midi-hub-clear-left, 8px) - var(--midi-hub-clear-right, 8px)) / var(--midi-hub-zoom, 1))); }
 #midi-qol-hub.midi-hub-is-docked .midi-hub-center { flex: 0 1 auto; }
 /* The bar and the rest of the middle take the tab row's width (wrapping), never widening the hub */
@@ -2379,7 +2379,8 @@ body.midi-qol-attack-primed #board { cursor: crosshair; }
 .midi-qol-hub .midi-hub-tab-body { flex-direction: column; align-items: stretch; max-height: 40vh; overflow-y: auto; }
 .midi-qol-hub .midi-hub-bar { min-height: 48px; border: 1px dashed transparent; border-radius: 4px; }
 .midi-qol-hub .midi-hub-bar:hover { border-color: var(--color-border-light-2, #777); }
-.midi-qol-hub .midi-hub-drop-hint { font-size: 0.7rem; opacity: 0.5; }
+/* The bar's empty space after its buttons: the drop hint is its tooltip */
+.midi-qol-hub .midi-hub-drop-space { flex: 1 1 2rem; align-self: stretch; min-width: 2rem; }
 .midi-qol-hub .midi-hub-use { position: relative; width: 44px; height: 44px; padding: 0; flex: none; border-radius: 6px; }
 .midi-qol-hub .midi-hub-use img { width: 100%; height: 100%; border: none; border-radius: 6px; }
 .midi-qol-hub .midi-hub-use .midi-hub-mark { position: absolute; left: 2px; top: 2px; }
@@ -2463,7 +2464,6 @@ li.midi-qol-after-cast-idle button { opacity: 0.5; }
 .midi-qol-hub .midi-hub-hand-pickup { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 1rem; text-shadow: 0 0 3px #000; }
 .midi-qol-hub .midi-hub-tab.active { font-weight: bold; text-decoration: underline; }
 .midi-qol-hub .midi-hub-tabs { flex-wrap: wrap; row-gap: 0.2rem; }
-.midi-qol-hub .midi-hub-drop-hint { white-space: nowrap; }
 
 /* M27 use options: sections in dnd5e's usage dialog and the no-dialog prompt */
 fieldset.midi-qol-use-options { display: flex; flex-direction: column; gap: 0.25rem; }

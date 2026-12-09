@@ -375,8 +375,8 @@ export class MidiHub extends ApplicationV2 {
 }
 
 /**
- * Docked, the hub sits in the space between Foundry's player list and the sidebar (css: --midi-hub-clear-left/right),
- * centred there and no wider than it
+ * Docked, the hub's left edge is just after Foundry's player list and it reaches no further than the sidebar (css:
+ * --midi-hub-clear-left/right)
  * @param element the hub's element
  */
 function fitDockedSpace(element: HTMLElement) {
