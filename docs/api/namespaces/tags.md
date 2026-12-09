@@ -4,7 +4,7 @@
 
 Tags: named facts about a use and its targets that conditions and entries read; a module registers its own or replaces one
 
-Defined in `midi-qol.ts:447`
+Defined in `midi-qol.ts:449`
 
 ## Index
 

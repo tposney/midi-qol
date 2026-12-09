@@ -5,7 +5,7 @@ import { unTimedExecuteAsGM } from "../../GMAction.js";
 import { rollBy } from "../../lib/entries/activityActions.js";
 import { tokenFor, combatOfToken } from "../../lib/tokenResolver.js";
 import { configSettings } from "../../settings.js";
-import { applyStatusCondition } from "../../utils.js";
+import { applyStatusCondition, queueActorEffects } from "../../utils.js";
 import { canAttack, spendAttack } from "../economy/cost.js";
 import { isForcedAction } from "../economy/movement.js";
 import { meleeReach } from "../economy/reach.js";
@@ -112,12 +112,17 @@ async function shove(context: InteractionContext) {
   else await applyStatusCondition(target.actor!, "prone");
 }
 
-/** Ends the creature's grapple on it (its Grappled; the grappler's Grappling goes with it) */
+/**
+ * Ends the creature's grapple on it (its Grappled; the grappler's Grappling goes with it). Through the actor's effect
+ * queue: a grappler's move drags the creature, and both moves may end it at once
+ */
 export async function endGrapple(actor: Actor.Implementation): Promise<void> {
-  const effect = grappledEffect(actor);
-  if (!effect?.id || !markOf(actor)) return;
-  if (actor.isOwner) await actor.deleteEmbeddedDocuments("ActiveEffect", [effect.id]);
-  else await unTimedExecuteAsGM("removeEffects", { actorUuid: actor.uuid, effects: [effect.id], options: {} });
+  await queueActorEffects(actor, async () => {
+    const effect = grappledEffect(actor);
+    if (!effect?.id || !markOf(actor)) return;
+    if (actor.isOwner) await actor.deleteEmbeddedDocuments("ActiveEffect", [effect.id]);
+    else await unTimedExecuteAsGM("removeEffects", { actorUuid: actor.uuid, effects: [effect.id], options: {} });
+  });
 }
 
 /** Escape: Athletics or Acrobatics (your better) against the grapple's DC */

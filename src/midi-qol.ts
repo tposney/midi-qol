@@ -1,4 +1,5 @@
 import { handsApi, registerHands, registerHandsKeys, watchThrownWeapons } from "./module/services/hands.js";
+import { setupEntryRollNotes } from "./module/lib/entries/rollNotes.js";
 import { traceApi } from "./module/api/trace.js";
 import { factsApi, interceptionApi } from "./module/api/contracts.js";
 import { USE_ORDER } from "./module/steps/usePoints.js";
@@ -340,6 +341,7 @@ Hooks.once("init", () => {
   setupCardNoteMessage();
   setupContestNote();
   setupInfluenceNote();
+  setupEntryRollNotes();
   setupCardContentGuard();
   //@ts-expect-error
   CONFIG.ChatMessage.documentClass = ChatMessageMidi;

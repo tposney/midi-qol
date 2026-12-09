@@ -15,6 +15,8 @@ export interface Cue {
     cue: string;
     /** The use's id (the workflow), none for a cue outside a use */
     useId?: string;
+    /** Within a use, a part counted on its own (an automation's save during the use: its card note's id) */
+    part?: string;
     /** The user whose client raised it (a presenter that broadcasts, Sequencer's, plays only there) */
     raisedBy?: string;
     /** Token document uuids */

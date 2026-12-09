@@ -4,7 +4,7 @@
 
 midi's optional rules as registered providers and contributors: listed with their settings, set, unregistered; `conditions`: the rules applied to a condition
 
-Defined in `midi-qol.ts:582`
+Defined in `midi-qol.ts:584`
 
 ## Namespaces
 

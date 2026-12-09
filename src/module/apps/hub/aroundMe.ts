@@ -7,6 +7,7 @@ import { coverFor } from "../../services/cover/service.js";
 import { tokenFor } from "../../lib/tokenResolver.js";
 import { usableNow } from "../../lib/usableNow.js";
 import type { Activity } from "../../../globals.js";
+import { displayTokenName, getTokenPlayerName } from "../../utils.js";
 
 /*
  * The hub's Around me tab. Threats (who has me in reach and could take an opportunity attack as
@@ -37,6 +38,10 @@ interface LightLike { active?: boolean, isDarkness?: boolean, x?: number, y?: nu
 
 const row = (label: string, items: string[]) => items.length
   ? `<div class="midi-hub-row midi-hub-around"><span class="midi-hub-label">${escape(label)}</span>${items.map(i => `<span class="midi-hub-chip">${i}</span>`).join("")}</div>` : "";
+/** A token's name as this user may see it (hidden NPC names, Anonymous) */
+const named = (token: Token.Implementation | TokenDocument.Implementation) => escape(getTokenPlayerName(token) ?? "");
+/** An actor's name as this user may see it (by its token) */
+const actorNamed = (actor: { uuid?: string | null, name?: string | null }) => escape(displayTokenName(actor.uuid ?? undefined, actor.name ?? ""));
 const units = () => escape(canvas?.scene?.grid.units ?? "");
 
 function threats(token: Token.Implementation, actor: Actor.Implementation): string {
@@ -45,7 +50,7 @@ function threats(token: Token.Implementation, actor: Actor.Implementation): stri
     const object = reactor.object;
     if (!object?.visible) continue;
     if (getDistance(object, token, { wallsBlock: false }) > reach) continue;
-    items.push(`<i class="fa-solid fa-person-running" data-tooltip="${escape(i18n("midi-qol.Around.LeaveProvokes"))}"></i> ${escape(reactor.name ?? "")} (${reach} ${units()})`);
+    items.push(`<i class="fa-solid fa-person-running" data-tooltip="${escape(i18n("midi-qol.Around.LeaveProvokes"))}"></i> ${named(reactor)} (${reach} ${units()})`);
   }
   // Effects on me from a hostile creature (Hunter's Mark, Hex): their origin's actor
   for (const effect of actor.appliedEffects) {
@@ -55,7 +60,7 @@ function threats(token: Token.Implementation, actor: Actor.Implementation): stri
     const sourceToken = tokenFor(source)?.object as Token.Implementation | undefined;
     if (sourceToken && sourceToken.document.disposition * token.document.disposition !== -1) continue;
     if (sourceToken && !sourceToken.visible) continue;
-    items.push(`<i class="fa-solid fa-crosshairs"></i> ${escape(effect.name ?? "")} (${escape(source.name ?? "")})`);
+    items.push(`<i class="fa-solid fa-crosshairs"></i> ${escape(effect.name ?? "")} (${actorNamed(source)})`);
   }
   return row(i18n("midi-qol.Around.Threats"), items);
 }
@@ -67,11 +72,11 @@ function standing(token: Token.Implementation): string {
   const target = [...(game.user?.targets ?? [])][0];
   if (target && target !== token) {
     const cover = coverFor(target, token);
-    items.push(`<i class="fa-solid fa-shield-halved"></i> ${escape(i18n("midi-qol.Around.CoverFrom").replace("{name}", target.name ?? ""))}: ${escape(i18n(`midi-qol.Around.Cover.${cover.level}`))}`);
+    items.push(`<i class="fa-solid fa-shield-halved"></i> ${escape(i18n("midi-qol.Around.CoverFrom").replace("{name}", getTokenPlayerName(target) ?? ""))}: ${escape(i18n(`midi-qol.Around.Cover.${cover.level}`))}`);
   }
   const hidden = (canvas?.tokens?.placeables ?? []).filter(t => t !== token && t.visible && t.actor
     && (t.actor.statuses.has("hidden") || t.actor.statuses.has("invisible")));
-  if (hidden.length) items.push(`<i class="fa-solid fa-eye"></i> ${escape(i18n("midi-qol.Around.Noticed"))}: ${hidden.map(t => escape(t.name ?? "")).join(", ")}`);
+  if (hidden.length) items.push(`<i class="fa-solid fa-eye"></i> ${escape(i18n("midi-qol.Around.Noticed"))}: ${hidden.map(named).join(", ")}`);
   return row(i18n("midi-qol.Around.WhereIStand"), items);
 }
 
@@ -88,7 +93,7 @@ async function helping(token: Token.Implementation, actor: Actor.Implementation)
       healReach = Math.max(healReach, reach);
     }
   }
-  const near = (range: number) => allies.filter(t => getDistance(token, t, { wallsBlock: false }) <= range).map(t => escape(t.name ?? ""));
+  const near = (range: number) => allies.filter(t => getDistance(token, t, { wallsBlock: false }) <= range).map(named);
   if (healReach) {
     const inReach = near(healReach);
     if (inReach.length) items.push(`<i class="fa-solid fa-heart"></i> ${escape(i18n("midi-qol.Around.HealReach").replace("{n}", `${healReach} ${canvas?.scene?.grid.units ?? ""}`))}: ${inReach.join(", ")}`);
@@ -101,14 +106,15 @@ async function helping(token: Token.Implementation, actor: Actor.Implementation)
     for (const effect of other.actor.appliedEffects) {
       if (typeof effect.origin !== "string" || !effect.origin.startsWith(actor.uuid ?? "\u0000")) continue;
       const left = (effect.duration as { label?: string } | undefined)?.label;
-      items.push(`<i class="fa-solid fa-wand-magic-sparkles"></i> ${escape(effect.name ?? "")} → ${escape(other.name ?? "")}${left ? ` (${escape(left)})` : ""}`);
+      items.push(`<i class="fa-solid fa-wand-magic-sparkles"></i> ${escape(effect.name ?? "")} → ${named(other)}${left ? ` (${escape(left)})` : ""}`);
     }
   }
   // Who my concentration holds
   const concentration = (actor as { concentration?: { effects?: Iterable<ActiveEffect.Implementation> } }).concentration;
   for (const effect of concentration?.effects ?? []) {
-    const held = ((effect as { getDependents?(): { parent?: { name?: string } }[] }).getDependents?.() ?? []).map(d => d.parent?.name).filter(Boolean);
-    if (held.length) items.push(`<i class="fa-solid fa-brain"></i> ${escape(effect.name ?? "")}: ${[...new Set(held)].map(n => escape(n!)).join(", ")}`);
+    const held = ((effect as { getDependents?(): { parent?: { uuid?: string, name?: string } }[] }).getDependents?.() ?? [])
+      .map(d => d.parent).filter(parent => parent?.name).map(parent => actorNamed(parent!));
+    if (held.length) items.push(`<i class="fa-solid fa-brain"></i> ${escape(effect.name ?? "")}: ${[...new Set(held)].join(", ")}`);
   }
   return row(i18n("midi-qol.Around.Helping"), items);
 }

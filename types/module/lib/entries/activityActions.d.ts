@@ -23,12 +23,12 @@ interface DirectSpec {
     dc?: unknown;
 }
 /** A save or check the actor rolls here, against a DC (an action's check, rolled by the creature taking it) */
-export declare function directRoll(actor: Actor.Implementation, kind: "save" | "check", spec: DirectSpec, conditionData: Record<string, unknown>): Promise<boolean | undefined>;
+export declare function directRoll(actor: Actor.Implementation, kind: "save" | "check", spec: DirectSpec, conditionData: Record<string, unknown>, note?: ChatMessage.Implementation): Promise<boolean | undefined>;
 /**
  * A save or check made by another creature (`by`: Sanctuary's attacker): its owner rolls on their own client through
  * the request core (its deadline; the GM can roll for them); this client rolls when it owns it or nobody else is there.
  */
-export declare function rollBy(actor: Actor.Implementation, kind: "save" | "check", spec: DirectSpec, conditionData: Record<string, unknown>, label: string): Promise<boolean | undefined>;
+export declare function rollBy(actor: Actor.Implementation, kind: "save" | "check", spec: DirectSpec, conditionData: Record<string, unknown>, label: string, note?: ChatMessage.Implementation): Promise<boolean | undefined>;
 /** `save` / `check` with `by`: rolled by that creature (rollBy) */
 export declare function byRollAction(run: ActionRun, kind: "save" | "check"): Promise<{
     success?: boolean;

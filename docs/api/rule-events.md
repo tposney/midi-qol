@@ -6,7 +6,7 @@ What a rule's `on` may name, besides `point:<id>` and `fact:<id>`.
 
 | Id | Description | Defined in |
 |---|---|---|
-| `action` | An action a creature can take (the bearer, or one near it): listed at the bearer's turn start | module/lib/entries/activityActions.ts:369 |
+| `action` | An action a creature can take (the bearer, or one near it): listed at the bearer's turn start | module/lib/entries/activityActions.ts:375 |
 | `area.ended` | The area the activity placed ends | module/lib/entries/areaEvents.ts:310 |
 | `attacked` | The bearer is attacked: the roll is made, the result not yet known | module/lib/entries/useEvents.ts:692 |
 | `attacks` | The bearer makes an attack | module/lib/entries/bearerEvents.ts:100 |
@@ -19,16 +19,16 @@ What a rule's `on` may name, besides `point:<id>` and `fact:<id>`.
 | `dies` | The bearer dies (the dead status) | module/lib/entries/bearerEvents.ts:98 |
 | `droppedToZero` | The bearer drops to 0 hit points | module/lib/entries/bearerEvents.ts:96 |
 | `ended` | The effect holding the entry ends (deleted or disabled) | module/lib/entries/bearerEvents.ts:109 |
-| `entersDistance` | The creature's own move comes within the rule's distance | module/lib/entries/movementEvents.ts:258 |
-| `entersReach` | A creature enters the bearer's reach (its own movement, in combat) | module/lib/entries/movementEvents.ts:255 |
-| `entersSpace` | The creature's own move entered another creature's space (once each per move) | module/lib/entries/movementEvents.ts:260 |
+| `entersDistance` | The creature's own move comes within the rule's distance | module/lib/entries/movementEvents.ts:265 |
+| `entersReach` | A creature enters the bearer's reach (its own movement, in combat) | module/lib/entries/movementEvents.ts:262 |
+| `entersSpace` | The creature's own move entered another creature's space (once each per move) | module/lib/entries/movementEvents.ts:267 |
 | `gainsCondition` | The bearer gains a condition or status (event.status) | module/lib/entries/bearerEvents.ts:99 |
 | `healing` | The bearer is about to be healed by a use | module/lib/entries/useEvents.ts:699 |
 | `hit` | The bearer is hit by an attack | module/lib/entries/useEvents.ts:693 |
-| `leavesDistance` | The creature's own move would take it beyond the rule's distance (abort: it stops there) | module/lib/entries/movementEvents.ts:257 |
-| `leavesReach` | A creature leaves the bearer's reach (its own movement, in combat) | module/lib/entries/movementEvents.ts:256 |
+| `leavesDistance` | The creature's own move would take it beyond the rule's distance (abort: it stops there) | module/lib/entries/movementEvents.ts:264 |
+| `leavesReach` | A creature leaves the bearer's reach (its own movement, in combat) | module/lib/entries/movementEvents.ts:263 |
 | `missed` | The bearer is missed by an attack | module/lib/entries/useEvents.ts:694 |
-| `moved` | The creature has moved (event.forced for forced movement) | module/lib/entries/movementEvents.ts:259 |
+| `moved` | The creature has moved (event.forced for forced movement) | module/lib/entries/movementEvents.ts:266 |
 | `originTurnEnd` | The turn of the creature whose use applied the effect ends | module/lib/entries/engine.ts:1571 |
 | `originTurnStart` | The turn of the creature whose use applied the effect starts | module/lib/entries/engine.ts:1570 |
 | `overtime.actionRoll` | The bearer rolls an action save from its card | module/lib/entries/overtime.ts:429 |
@@ -41,7 +41,7 @@ What a rule's `on` may name, besides `point:<id>` and `fact:<id>`.
 | `saveFailed` | The bearer failed its save against a use | module/lib/entries/useEvents.ts:696 |
 | `saveRequested` | The bearer is about to be asked to save against a use | module/lib/entries/useEvents.ts:695 |
 | `saveSucceeded` | The bearer made its save against a use | module/lib/entries/useEvents.ts:697 |
-| `spaceEntered` | Another creature's own move entered the creature's space (once per move) | module/lib/entries/movementEvents.ts:261 |
+| `spaceEntered` | Another creature's own move entered the creature's space (once per move) | module/lib/entries/movementEvents.ts:268 |
 | `spendingReaction` | The bearer is about to spend its reaction, however (abort: it isn't spent) | module/lib/entries/bearerEvents.ts:103 |
 | `started` | The effect holding the entry starts (applied, or switched back on) | module/lib/entries/bearerEvents.ts:111 |
 | `targeted` | The bearer is targeted by a use | module/lib/entries/useEvents.ts:691 |

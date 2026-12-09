@@ -157,7 +157,9 @@ function damageTypeChange(run: ActionRun, spec: { from?: string | string[], to?:
   if (!to) return;
   const from = spec.from === undefined ? undefined : [spec.from].flat();
   let changed = false;
-  for (const roll of workflow.damageRolls ?? []) {
+  // The use's damage, and damage added without a type of its own (it inherits the use's)
+  const inherits = (workflow.bonusDamageRolls ?? []).filter(roll => foundry.utils.getProperty(roll, `options.${MODULE_ID}.contribution.inherits`));
+  for (const roll of [...(workflow.damageRolls ?? []), ...inherits]) {
     const options = roll.options as { type?: string };
     if ((!from || from.includes(options.type ?? "")) && options.type !== to) { options.type = to; changed = true; }
   }

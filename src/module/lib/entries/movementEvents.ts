@@ -1,4 +1,5 @@
 import { tokenFor, combatOfToken } from "../tokenResolver.js";
+import { addRollNoteMove } from "./rollNotes.js";
 import { doReactions } from "../../utils.js";
 import { forcedMovement, type Point } from "../../services/forcedMovement/service.js";
 import { isForcedAction } from "../../services/economy/movement.js";
@@ -182,7 +183,9 @@ async function moveAction(run: ActionRun) {
   for (const token of subjects) {
     if (spec.slide !== undefined) {
       const distance = await amount(spec.slide, run);
-      moved = (await forcedMovement.slide(token, { angle: Number(spec.angle) || 0, distance })).moved > 0 || moved;
+      const slid = (await forcedMovement.slide(token, { angle: Number(spec.angle) || 0, distance })).moved;
+      if (slid > 0) await addRollNoteMove(run, token, "slide", slid);
+      moved = slid > 0 || moved;
       continue;
     }
     const source = moveSource(run, spec.from);
@@ -192,8 +195,12 @@ async function moveAction(run: ActionRun) {
       moved = (await (spec.place === "inside" ? placeInside(token, source) : placeBeside(token, source))) || moved;
       continue;
     }
-    if (spec.pull !== undefined) moved = (await forcedMovement.pull(token, { towards: source, distance: await amount(spec.pull, run) })).moved > 0 || moved;
-    else moved = (await forcedMovement.push(token, { from: source, distance: await amount(spec.push, run) })).moved > 0 || moved;
+    const pulling = spec.pull !== undefined;
+    const distance = await amount(pulling ? spec.pull : spec.push, run);
+    const done = (pulling ? await forcedMovement.pull(token, { towards: source, distance }) : await forcedMovement.push(token, { from: source, distance })).moved;
+    // The use's card says so, under the save that allowed it
+    if (done > 0) await addRollNoteMove(run, token, pulling ? "pull" : "push", done);
+    moved = done > 0 || moved;
   }
   return { success: moved };
 }

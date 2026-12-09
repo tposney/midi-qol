@@ -130,7 +130,7 @@ export function cardSaveRoll(card: ChatMessage.Implementation | null | undefined
 }
 
 /** A row of the saves section (saves.html): a token, and its result if it has one */
-async function saveRow(uuid: string, result?: { roll?: Roll, total?: number | null, saved: boolean, dc?: number, record?: CardRecord }) {
+export async function saveRow(uuid: string, result?: { roll?: Roll, total?: number | null, saved: boolean, dc?: number, record?: CardRecord }) {
   const document = fromUuidSync(uuid) as TokenDocument.Implementation | null;
   if (!(document instanceof TokenDocument)) return undefined;
   const npc = !document.actor?.hasPlayerOwner;

@@ -1038,7 +1038,7 @@ midi's current settings (ConfigSettings)
 
 **Returns** `ConfigSettings`
 
-Defined in `midi-qol.ts:1522`
+Defined in `midi-qol.ts:1524`
 
 ### confirmTargets
 
@@ -1167,7 +1167,7 @@ Creates effects on an actor, as the GM. Returns false, logging an error, without
 
 **Returns** `Promise<any>`
 
-Defined in `midi-qol.ts:1707`
+Defined in `midi-qol.ts:1709`
 
 ### cueForViewer
 
@@ -1186,7 +1186,7 @@ A cue as `user` may know it, undefined if they get none (a private use's). A hid
 
 **Returns** `Cue | undefined`
 
-Defined in `module/lib/cues.ts:202`
+Defined in `module/lib/cues.ts:204`
 
 ### debug
 
@@ -1204,7 +1204,7 @@ Logs to the console with midi's prefix, only when midi's debug level is debug or
 
 **Returns** `void`
 
-Defined in `midi-qol.ts:251`
+Defined in `midi-qol.ts:252`
 
 ### decodeWorkflowOptions
 
@@ -1459,7 +1459,7 @@ Retrieve a Document by its Universally Unique Identifier (uuid) synchronously. I
 
 **Returns** `(__UnsetDocument extends ConcreteDocument ? FromUuid<Uuid> : ConcreteDocument) | AnyObject | null`: The Document or its index entry if it resides in a Compendium, otherwise null.
 
-Defined in `midi-qol.ts:469`
+Defined in `midi-qol.ts:471`
 
 ### getActorWoundedSemaphore
 
@@ -2022,7 +2022,7 @@ Logs to the console with midi's prefix.
 
 **Returns** `void`
 
-Defined in `midi-qol.ts:256`
+Defined in `midi-qol.ts:257`
 
 ### measureTokens
 
@@ -2174,7 +2174,7 @@ Moves a token, as the GM, so its centre lands at a point (snapped as the token s
 
 **Returns** `Promise<any>`
 
-Defined in `midi-qol.ts:1675`
+Defined in `midi-qol.ts:1677`
 
 ### moveTokenAwayFromPoint
 
@@ -2195,7 +2195,7 @@ Pushes a token, as the GM, a distance further along the line from a point throug
 
 **Returns** `Promise<any>`
 
-Defined in `midi-qol.ts:1687`
+Defined in `midi-qol.ts:1689`
 
 ### MQfromActorUuid
 
@@ -2232,7 +2232,7 @@ Retrieve a Document by its Universally Unique Identifier (uuid) synchronously. I
 
 **Returns** `(__UnsetDocument extends ConcreteDocument ? FromUuid<Uuid> : ConcreteDocument) | AnyObject | null`: The Document or its index entry if it resides in a Compendium, otherwise null.
 
-Defined in `midi-qol.ts:536`
+Defined in `midi-qol.ts:538`
 
 ### outcomes
 
@@ -2615,7 +2615,7 @@ Deletes effects from an actor, as the GM, its items' transferred effects include
 
 **Returns** `Promise<any>`
 
-Defined in `midi-qol.ts:1725`
+Defined in `midi-qol.ts:1727`
 
 ### removeHiddenCondition
 
@@ -3015,7 +3015,7 @@ Posts an item's card to chat, as dnd5e's display card does.
 
 **Returns** `Promise<ChatMessage<"base" | ModuleSubType | "midi-qol.damage" | "midi-qol.note"> | undefined>`
 
-Defined in `midi-qol.ts:1571`
+Defined in `midi-qol.ts:1573`
 
 ### showUndoQueue
 
@@ -3069,7 +3069,7 @@ midi's socketlib socket, wrapped: `executeAsGM` goes through midi's untimed GM c
 
 **Returns** `SaferSocket`
 
-Defined in `midi-qol.ts:1573`
+Defined in `midi-qol.ts:1575`
 
 ### splitOvertimeSpec
 
@@ -3144,7 +3144,7 @@ Teleports a token, as the GM, to a point on its scene or another scene. Does not
 
 **Returns** `Promise<any>`
 
-Defined in `midi-qol.ts:1698`
+Defined in `midi-qol.ts:1700`
 
 ### testfunc
 
@@ -3162,7 +3162,7 @@ Logs its arguments as a console warning.
 
 **Returns** `void`
 
-Defined in `midi-qol.ts:1665`
+Defined in `midi-qol.ts:1667`
 
 ### toggleStatus
 
@@ -3430,7 +3430,7 @@ Updates effects, as the GM, on an actor, a token's actor or an item. Returns fal
 
 **Returns** `Promise<any>`
 
-Defined in `midi-qol.ts:1749`
+Defined in `midi-qol.ts:1751`
 
 ### useAs
 
@@ -3525,7 +3525,7 @@ Logs a console warning with midi's prefix, only when midi's debug level is warn 
 
 **Returns** `void`
 
-Defined in `midi-qol.ts:261`
+Defined in `midi-qol.ts:262`
 
 ### why
 

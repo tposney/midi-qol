@@ -6442,8 +6442,10 @@ export class Workflow {
       const roll: Roll = await new CONFIG.Dice.DamageRoll(contribution.formula, rollData, { type, flavor: contribution.label,
         isCritical: critical, critical: { ...criticalRules, allow: critical } }).evaluate();
       if (contribution.targets?.length) this.addTargetedDamageBonus({ targets: [...contribution.targets], amount: roll.total ?? 0, type, label: contribution.label });
-      // Tagged: told apart from other bonus damage by the tag, not by object (a rebuilt use's rolls are copies)
-      foundry.utils.setProperty(roll, `options.${MODULE_ID}.contribution`, { key, targeted: !!contribution.targets?.length, ...(contribution.name ? { name: contribution.name } : {}) });
+      // Tagged: told apart from other bonus damage by the tag, not by object (a rebuilt use's rolls are copies); without a
+      // type of its own it inherits the use's (a later change of the use's damage type changes it too)
+      foundry.utils.setProperty(roll, `options.${MODULE_ID}.contribution`, { key, targeted: !!contribution.targets?.length,
+        ...(contribution.name ? { name: contribution.name } : {}), ...(contribution.damageType ? {} : { inherits: true }) });
       this.#contributions.push({ key, role: contribution.role, rolls: [roll] });
       if (this.workflowOptions?.damageRollDSN !== false) await this.throwDamageDice(roll);
       if (!contribution.targets?.length) await this.setBonusDamageRolls([...(this.bonusDamageRolls ?? []), roll]);

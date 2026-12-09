@@ -113,7 +113,8 @@ export function registerCombatRecorder(api: RecorderApi) {
       if (kind && !kind.uses.includes(item)) { kind.uses.push(item); learned = true; }
     }
     const attack = cue.cue.startsWith("attack.") && cue.cue !== "attack.roll" && once("attack");
-    const saves = cue.cue.startsWith("save.") && once("saves");
+    // A use's saves once (its save.failed and save.succeeded cues carry every target), an automation's save in it apart
+    const saves = cue.cue.startsWith("save.") && once(cue.part ? `saves:${cue.part}` : "saves");
     const damage = (cue.cue === "damage.applied" || cue.cue === "heal.applied") && once(cue.cue);
     for (const outcome of (attack || saves || damage) ? cue.outcomes : []) {
       const combat = combatOf(outcome.target);

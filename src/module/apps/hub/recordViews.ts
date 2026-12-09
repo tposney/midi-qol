@@ -1,4 +1,4 @@
-import { configLabel } from "../../utils.js";
+import { configLabel, getTokenPlayerName } from "../../utils.js";
 import { i18n } from "../../../midi-qol.js";
 import { escape } from "./sections.js";
 import { recordEvents, recordKnowledge, type Knowledge, type RecordEvent } from "../../services/combatRecord/service.js";
@@ -86,7 +86,7 @@ export function knowledgeHtml(): string {
     const say = (key: string) => i18n(`midi-qol.Record.${key}`);
     const parts = knowledgeChips(known);
     if (!parts.length) continue;
-    rows.push(`<div class="midi-hub-row midi-hub-around midi-hub-known"><span class="midi-hub-label">${escape(say("Known").replace("{name}", known.name))}</span>${parts.map(p => `<span class="midi-hub-chip">${escape(p)}</span>`).join("")}</div>`);
+    rows.push(`<div class="midi-hub-row midi-hub-around midi-hub-known"><span class="midi-hub-label">${escape(say("Known").replace("{name}", getTokenPlayerName(target) ?? known.name))}</span>${parts.map(p => `<span class="midi-hub-chip">${escape(p)}</span>`).join("")}</div>`);
   }
   return rows.join("");
 }

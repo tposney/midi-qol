@@ -3,6 +3,7 @@
  * advantage presentation and the damage tray.
  */
 import { Activity, Dnd5eChatMessage } from "../../globals.js";
+import { type CardRecord } from "../lib/cardState.js";
 /**
  * Which of the card's buttons this user should see. Policy comes from the settings at render (GM and player
  * settings differ), progress mostly from `message.rolls`. Used for midi's buttons and dnd5e's.
@@ -35,6 +36,14 @@ export type SectionName = typeof SECTION_NAMES[number];
  * the card's latest linked save or check message for the token; the one with midi's result when midi recorded one.
  */
 export declare function cardSaveRoll(card: ChatMessage.Implementation | null | undefined, tokenUuid: string): Roll | undefined;
+/** A row of the saves section (saves.html): a token, and its result if it has one */
+export declare function saveRow(uuid: string, result?: {
+    roll?: Roll;
+    total?: number | null;
+    saved: boolean;
+    dc?: number;
+    record?: CardRecord;
+}): Promise<Record<string, unknown> | undefined>;
 /** The template a card section is drawn with when it stores none (a roll section stored without a label gets one too) */
 export declare const SECTION_TEMPLATES: {
     readonly hits: "modules/midi-qol/templates/hits.html";

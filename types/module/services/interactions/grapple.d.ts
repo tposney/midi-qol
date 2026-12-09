@@ -2,7 +2,10 @@
 export declare function grappledBy(token: TokenDocument.Implementation): TokenDocument.Implementation[];
 /** 8 + Strength modifier + proficiency bonus */
 export declare function grappleDC(actor: Actor.Implementation): number;
-/** Ends the creature's grapple on it (its Grappled; the grappler's Grappling goes with it) */
+/**
+ * Ends the creature's grapple on it (its Grappled; the grappler's Grappling goes with it). Through the actor's effect
+ * queue: a grappler's move drags the creature, and both moves may end it at once
+ */
 export declare function endGrapple(actor: Actor.Implementation): Promise<void>;
 /** Extra feet per foot of dragging: flags.midi-qol.movement.dragCost, default 1, never below 0 (override 0: Fast Wrestler) */
 export declare function dragCostOf(actor: Actor.Implementation | null | undefined): number;

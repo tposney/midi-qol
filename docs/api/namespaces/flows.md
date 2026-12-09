@@ -4,7 +4,7 @@
 
 Flows: the order each kind of use meets the steps, and the coarse steps a module inserts around
 
-Defined in `midi-qol.ts:477`
+Defined in `midi-qol.ts:479`
 
 ## Index
 
@@ -82,4 +82,4 @@ What a use of `activity` would run (steps/api.ts previewFlow); `flow` defaults t
 
 **Returns** `FlowPreview`
 
-Defined in `midi-qol.ts:484`
+Defined in `midi-qol.ts:486`

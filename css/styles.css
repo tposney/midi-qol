@@ -797,6 +797,17 @@ img.midi-attack-reason-effect {
   margin-bottom: 0.25rem;
 }
 
+/* An automation's save or check during a use, in the card's saves section (lib/entries/rollNotes.ts) */
+.midi-qol-entry-roll {
+  margin: 4px 0;
+  padding-top: 4px;
+  border-top: 1px solid var(--color-border-light-2, rgba(0, 0, 0, 0.15));
+}
+.midi-qol-entry-roll-outcome {
+  margin-top: 2px;
+  font-style: italic;
+}
+
 .midi-qol-contest-heading span,
 .midi-qol-contest-waiting {
   font-style: italic;
