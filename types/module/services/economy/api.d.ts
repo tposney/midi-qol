@@ -5,6 +5,7 @@ import { budget, ledger, refund, reset, spend, registerBudgetKind, budgetKinds }
 import { cost, grantAttacks, grantedAttacks } from "./cost.js";
 import { economyPolicy, issues } from "./issues.js";
 import { usableNow, usesOf } from "../../lib/usableNow.js";
+import { attackCoveredBy, openAttacks } from "./openAttacks.js";
 import { maxCastLevel, spellSlots } from "../../utils.js";
 /**
  * MidiQOL.economy: the ledger, spend, refund, reset; what a use costs and why it can't be used now; whether its
@@ -34,6 +35,8 @@ export declare const economyApi: {
     standUp: typeof standUp;
     grantAttacks: typeof grantAttacks;
     grantedAttacks: typeof grantedAttacks;
+    openAttacks: typeof openAttacks;
+    attackCoveredBy: typeof attackCoveredBy;
     opportunity: {
         meleeReach: typeof meleeReach;
         footprintDistance: typeof footprintDistance;

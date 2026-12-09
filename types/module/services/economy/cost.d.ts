@@ -32,8 +32,6 @@ export declare const ATTACK_FEATURES: Record<string, number>;
 export declare function attacksMax(actor: Actor.Implementation): number;
 /** Whether the use is a weapon attack (the kind the Attack action's attacks count) */
 export declare function isWeaponAttack(activity: Activity | undefined, workflow?: Workflow): boolean;
-/** Whether an attack with `item` needs no new action: one of the Attack action's is left, or a granted attack allows it */
-export declare function attackAvailable(actor: Actor.Implementation, item: Item.Implementation | undefined): boolean;
 /** The weapon attacks made this turn (the turn window's `attacks` counter) */
 export declare function attacksMade(actor: Actor.Implementation): number;
 export interface AttackGrant {

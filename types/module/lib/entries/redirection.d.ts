@@ -9,5 +9,7 @@ interface Pending {
 export declare function takeRetarget(workflow: Workflow, target: TokenDocument.Implementation): Pending | undefined;
 /** Make a pending redirection: the target replaced by the new one (or dropped / missed), recorded on the use */
 export declare function applyRetarget(workflow: Workflow, from: TokenDocument.Implementation, redirection: Pending): TokenDocument.Implementation | undefined;
+/** Asking which target instead (also the request type CHOOSE_TARGET_REQUEST, for a module asking it): the candidates and Lose it, in the hub or as a list */
+export declare const CHOOSE_TARGET_REQUEST = "midi-qol.chooseTarget";
 export declare function registerRedirection(): void;
 export {};

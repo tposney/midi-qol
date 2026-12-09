@@ -122,7 +122,7 @@ The sheet's Toggles and choices control: each toggle entry a checkbox; each stan
 
 **Returns** `Promise<void>`
 
-Defined in `module/lib/entries/offers.ts:273`
+Defined in `module/lib/entries/offers.ts:275`
 
 ### events
 
@@ -504,7 +504,7 @@ setToggle(actor: Actor.Implementation, key: string, on: boolean): Promise<void>
 
 **Returns** `Promise<void>`
 
-Defined in `module/lib/entries/offers.ts:45`
+Defined in `module/lib/entries/offers.ts:46`
 
 ### state
 
@@ -562,7 +562,7 @@ The actor's toggles: key, label, on (MidiQOL.entries.toggles)
 
 **Returns** `{ key: string, label: string, on: boolean }[]`
 
-Defined in `module/lib/entries/offers.ts:259`
+Defined in `module/lib/entries/offers.ts:261`
 
 ### triggersFor
 

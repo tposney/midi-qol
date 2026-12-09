@@ -4,7 +4,7 @@ import { unTimedExecuteAsGM } from "../../GMAction.js";
 import { markHidden, DEFAULT_DC as HIDE_DC } from "../../lib/hiding.js";
 import { defineSearchablesService, registerSearchContributors, runSearch, searchActivity, SEARCH_ID } from "./search.js";
 import { stanchDC } from "../../lib/stanch.js";
-import { applyStatusCondition } from "../../utils.js";
+import { applyStatusCondition, configLabel } from "../../utils.js";
 import { interactionEvent, registerInteraction, type InteractionContext } from "./registry.js";
 
 /*
@@ -62,7 +62,7 @@ async function stabilize(context: InteractionContext) {
   await applyStatusCondition(creature, "stable");
 }
 
-const skillLabel = (id: string) => (CONFIG as unknown as { DND5E: { skills: Record<string, { label: string }> } }).DND5E.skills[id]?.label ?? id;
+const skillLabel = (id: string) => configLabel("skill", id);
 const proficientSkills = (actor: Actor.Implementation) =>
   Object.entries((actor.system as { skills?: Record<string, { value?: number }> }).skills ?? {}).filter(([, s]) => (s.value ?? 0) >= 1).map(([id]) => id);
 

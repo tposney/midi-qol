@@ -1,3 +1,4 @@
+import { allows, openAttacks, type OpenAttack } from "../economy/openAttacks.js";
 import { spellSlots } from "../../utils.js";
 import type { Activity } from "../../../globals.js";
 import { MidiActivityChoiceDialog } from "../../apps/MidiActivityChoiceDialog.js";
@@ -38,6 +39,8 @@ export interface ActivityCell {
   uuid: string;
   /** Allowed next by the creature's open Multiattack */
   multiattack?: boolean;
+  /** What pays for it without another action: an open attack's source (openAttacks) */
+  openAttack?: OpenAttack["source"];
   itemUuid: string;
   itemName: string;
   name: string;
@@ -77,6 +80,8 @@ export interface TurnModel {
     /** The weapon attacks made this turn, whatever paid for them */
     attacksMade: number;
     granted: AttackGrant[];
+    /** Every attack open this turn without another action: a Multiattack's, granted ones, the Attack action's */
+    openAttacks: OpenAttack[];
     objectInteraction: { tracked: boolean, used: boolean };
     movement?: MovementState;
     /** The creature's Multiattack opened this turn: attacks left (null: unbounded), uses made, the activities allowed next and used */
@@ -159,7 +164,13 @@ export async function buildTurnModel(ref: TokenRef): Promise<TurnModel | undefin
   const turn = budget(actor, "action");
   const multiattack = multiattackState(actor);
   const activities = await cellsOf(actor);
-  for (const cell of activities) if (multiattack?.allowed.includes(cell.uuid)) cell.multiattack = true;
+  const open = openAttacks(actor);
+  for (const cell of activities) {
+    if (multiattack?.allowed.includes(cell.uuid)) cell.multiattack = true;
+    const activity = open.length ? fromUuidSync(cell.uuid) as Activity | null : null;
+    const covering = activity ? open.find(o => allows(o, activity, actor)) : undefined;
+    if (covering) cell.openAttack = covering.source;
+  }
   const target = interactionTarget(token);
   return {
     actorUuid: actor.uuid ?? "", ...(token?.uuid ? { tokenUuid: token.uuid } : {}),
@@ -169,6 +180,7 @@ export async function buildTurnModel(ref: TokenRef): Promise<TurnModel | undefin
       attacksLeft: Number(turn.counters.attacksLeft ?? 0),
       attacksMade: Number(turn.counters.attacks ?? 0),
       granted: grantedAttacks(actor),
+      openAttacks: open,
       objectInteraction: { tracked: configSettings.objectInteractions === true, used: !!turn.counters.objectInteraction },
       ...(token ? { movement: movementState(token) } : {}),
       ...(multiattack ? { multiattack } : {}),

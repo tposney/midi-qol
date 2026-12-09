@@ -1,7 +1,7 @@
 import { askOwner, yesNo } from "../../lib/askOwner.js";
 import type { Activity } from "../../../globals.js";
 import { defineService, entries, register, reportServiceProblem } from "../../api/services.js";
-import { getSpeaker, isAutoFastForward } from "../../utils.js";
+import { getSpeaker, isAutoFastForward, configLabel } from "../../utils.js";
 import { configSettings } from "../../settings.js";
 import { unTimedExecuteAsGM, preferredActiveGM } from "../../GMAction.js";
 import { endHide, hiddenDC, hidingCondition, DEFAULT_DC as HIDE_DC } from "../../lib/hiding.js";
@@ -64,10 +64,7 @@ export function searchCandidates(searcher: TokenDocument.Implementation): Search
 }
 
 const say = (key: string, data?: Record<string, string>) => (data ? game.i18n?.format(`midi-qol.Interactions.${key}`, data) : game.i18n?.localize(`midi-qol.Interactions.${key}`)) ?? key;
-const skillLabel = (skill: string) => {
-  const entry = (CONFIG.DND5E as { skills?: Record<string, { label?: string }> }).skills?.[skill];
-  return entry?.label ? game.i18n?.localize(entry.label) ?? skill : skill;
-};
+const skillLabel = (skill: string) => configLabel("skill", skill);
 
 /** The searcher's skill among `skills`: the caller's (options.skill); the first when this user's skill rolls are fast-forwarded or there is one; else asked */
 async function chooseSkill(context: InteractionContext, skills = searchSkills()): Promise<string | undefined> {

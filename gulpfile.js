@@ -124,17 +124,16 @@ function buildSourceEsbuild(minifySources = false, output = null) {
       logLevel: "info",
     });
 
-    // Fix source map paths to show nicely in browser DevTools
-    // Clean paths so files appear under modules/midi-qol/src/...
+    // Source map paths: midi's TypeScript under its own root in DevTools (sourceRoot midi-qol:///, sources src/...), apart from the files
+    // Foundry serves; the sources are embedded (sourcesContent), so nothing is fetched
     const jsFile = path.join(outdir, "midi-qol.js");
     const mapFile = path.join(outdir, "midi-qol.js.map");
     const map = JSON.parse(fs.readFileSync(mapFile, "utf8"));
-    delete map.sourceRoot;
-    // Normalize all paths to just src/... (match last occurrence)
+    map.sourceRoot = "midi-qol:///";
+    // Every source as src/... from the last src/ in its path (esbuild's are relative to the output directory: ../src/...)
     map.sources = map.sources.map(s => {
-      // Find the src/ that's followed by module/ or midi-qol.ts
-      const match = s.match(/src\/(module\/|midi-qol\.ts).*$/);
-      return match ? "src/" + match[0].substring(4) : s;
+      const at = s.lastIndexOf("src/");
+      return at >= 0 ? s.slice(at) : s;
     });
     fs.writeFileSync(mapFile, JSON.stringify(map));
 

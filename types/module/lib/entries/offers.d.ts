@@ -84,6 +84,7 @@ export interface OfferAnswer {
 }
 /** The options taken, with the values of their controls */
 export declare function askOfferChoices(actor: Actor.Implementation, title: string, options: OfferOption[], detail?: string, own?: boolean): Promise<OfferAnswer>;
+export declare const ENTRY_OFFER_REQUEST = "midi-qol.entryOffer";
 /**
  * The actor's toggles: key, label, on (MidiQOL.entries.toggles)
  * @param actor the actor whose items in use and applied effects offer the toggles

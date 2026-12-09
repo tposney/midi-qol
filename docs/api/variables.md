@@ -74,7 +74,7 @@ apps: { ConditionEditor: typeof ConditionEditor; ConditionBuilder: typeof Condit
 
 midi's application classes: panels, dialogs and editors
 
-Defined in `midi-qol.ts:624`
+Defined in `midi-qol.ts:625`
 
 ### cardNoteKinds
 
@@ -94,7 +94,7 @@ ChatClasses: { ChatMessageMidi: ChatMessageMidiClass; DamageApplicationElementMi
 
 midi's ChatMessage document class and its damage application element
 
-Defined in `midi-qol.ts:615`
+Defined in `midi-qol.ts:616`
 
 ### currentConfigSettings
 
@@ -124,7 +124,7 @@ humanoid: string[]
 
 Race and creature type names that count as humanoid; condition data has them as `humanoid`
 
-Defined in `midi-qol.ts:1515`
+Defined in `midi-qol.ts:1516`
 
 ### incapacitatedConditions
 
@@ -134,7 +134,7 @@ incapacitatedConditions: string[]
 
 Statuses and effect names that make a creature incapacitated for `checkIncapacitated` and the concentration check on incapacitation
 
-Defined in `midi-qol.ts:1546`
+Defined in `midi-qol.ts:1547`
 
 ### InvisibleDisadvantageVisionModes
 
@@ -144,7 +144,7 @@ InvisibleDisadvantageVisionModes: string[]
 
 The detection modes that are not imprecise: a use's attacker and targets sense each other only through these
 
-Defined in `midi-qol.ts:1515`
+Defined in `midi-qol.ts:1516`
 
 ### logEvaluationData
 
@@ -154,7 +154,7 @@ logEvaluationData: boolean
 
 Set true to have `evalCondition` log each expression with its sandbox, and its result, to the console
 
-Defined in `midi-qol.ts:643`
+Defined in `midi-qol.ts:644`
 
 ### midiBonusActionEffect
 
@@ -204,7 +204,7 @@ midiPropertiesOptions: { triggeredActivityTargetOptions: { value: string; label:
 
 The choices for an activity's triggered activity Targets and Roll As fields, as `{ value, label }` lists
 
-Defined in `midi-qol.ts:1551`
+Defined in `midi-qol.ts:1552`
 
 ### midiReactionEffect
 
@@ -294,7 +294,7 @@ WallsBlockConditions: string[]
 
 Statuses whose creatures can't be targeted, by range or by an area, while Walls block range is on
 
-Defined in `midi-qol.ts:1574`
+Defined in `midi-qol.ts:1575`
 
 ### Workflows
 
@@ -304,4 +304,4 @@ Workflows: { Workflow: typeof Workflow; DamageOnlyWorkflow: typeof DamageOnlyWor
 
 midi's workflow classes by name
 
-Defined in `midi-qol.ts:613`
+Defined in `midi-qol.ts:614`

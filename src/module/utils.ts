@@ -4355,6 +4355,19 @@ export function hasEffectGranting(actor: Actor.Implementation, key: string, sele
   return false;
 }
 
+/**
+ * A dnd5e config entry's label, localized (MidiQOL.configLabel): a damage type (else a healing type), a skill, an
+ * ability, a condition; the id when there is none
+ */
+export function configLabel(kind: "damage" | "skill" | "ability" | "condition", id: string): string {
+  type Entries = Record<string, { label?: string, name?: string } | undefined>;
+  const config = CONFIG.DND5E as unknown as Record<string, Entries | undefined>;
+  const entry = kind === "damage" ? config.damageTypes?.[id] ?? config.healingTypes?.[id]
+    : config[{ skill: "skills", ability: "abilities", condition: "conditionTypes" }[kind]]?.[id];
+  const label = entry?.label ?? entry?.name;
+  return label ? game.i18n?.localize(label) ?? label : id;
+}
+
 export interface SpellSlot { key: string, level: number, value: number, max: number, pact: boolean }
 
 /** The actor's spell slots with a maximum, levels 1–9 then the pact slots (MidiQOL.economy.spellSlots) */

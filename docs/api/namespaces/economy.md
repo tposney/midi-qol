@@ -4,7 +4,7 @@
 
 MidiQOL.economy: the ledger, spend, refund, reset; what a use costs and why it can't be used now; whether its resources allow it now (usableNow); an activity's or item's uses, spell slots; the actor's policy per kind; cost and issue contributors
 
-Defined in `module/services/economy/api.ts:14`
+Defined in `module/services/economy/api.ts:15`
 
 ## Namespaces
 
@@ -18,6 +18,7 @@ Defined in `module/services/economy/api.ts:14`
 
 | Name | Summary |
 |---|---|
+| [attackCoveredBy](#attackcoveredby) | The open attack that pays for this attack, if any (MidiQOL.economy.attackCoveredBy) |
 | [budget](#budget) | A kind's budget for an actor (or a token's actor) |
 | [checkMovement](#checkmovement) | A move checked against the budget: free (not counted), within it, or past it (warned or refused, as the setting says) |
 | [cost](#cost) | What `activity` costs `actor` (MidiQOL.economy.cost) |
@@ -30,6 +31,7 @@ Defined in `module/services/economy/api.ts:14`
 | [ledger](#ledger) | The ledger for an actor or token: each budget kind's state (MidiQOL.economy.ledger) |
 | [maxCastLevel](#maxcastlevel) | The highest level the actor has a slot left for (pact slots too); 0 for none |
 | [movement](#movement) | The token's movement this turn, while its combat is running (none outside combat: Foundry records no history) |
+| [openAttacks](#openattacks) | The creature's open attacks, in the order they pay: a Multiattack's plan, granted attacks, then the Attack action's |
 | [policy](#policy) | The actor's economy policy for a budget kind: from Enforce actions / reactions / bonus actions |
 | [refund](#refund) | Give one back (MidiQOL.economy.refund; a use undone): the count lowered, the window closed at none |
 | [registerKind](#registerkind) | Adds a budget kind (MidiQOL.economy.registerKind); returns its removal |
@@ -43,6 +45,26 @@ Defined in `module/services/economy/api.ts:14`
 | [uses](#uses) | The uses that count for an activity or item (MidiQOL.economy.uses): an activity's own when it has them, else its item's; an item's. |
 
 ## Functions
+
+### attackCoveredBy
+
+```ts
+attackCoveredBy(actor: Actor.Implementation, activity: Activity, workflow?: Workflow): OpenAttack | undefined
+```
+
+The open attack that pays for this attack, if any (MidiQOL.economy.attackCoveredBy)
+
+**Parameters**
+
+| Name | Type | Description |
+|---|---|---|
+| `actor` | `Actor.Implementation` | the attacker |
+| `activity` | `Activity` | the attack |
+| `workflow?` | `Workflow` | its use, when there is one |
+
+**Returns** `OpenAttack | undefined`
+
+Defined in `module/services/economy/openAttacks.ts:61`
 
 ### budget
 
@@ -81,7 +103,7 @@ A move checked against the budget: free (not counted), within it, or past it (wa
 
 **Returns** `MoveVerdict`
 
-Defined in `module/services/economy/movement.ts:140`
+Defined in `module/services/economy/movement.ts:141`
 
 ### cost
 
@@ -119,7 +141,7 @@ grantAttacks(actor: Actor.Implementation, grant: AttackGrant): Promise<void>
 
 **Returns** `Promise<void>`
 
-Defined in `module/services/economy/cost.ts:121`
+Defined in `module/services/economy/cost.ts:114`
 
 ### grantedAttacks
 
@@ -137,7 +159,7 @@ The granted attacks open on the actor's windows
 
 **Returns** `(AttackGrant & { key: string })[]`
 
-Defined in `module/services/economy/cost.ts:132`
+Defined in `module/services/economy/cost.ts:125`
 
 ### isDisengaged
 
@@ -174,7 +196,7 @@ Forced movement, in dnd5e's form: a movement action that uses none of the creatu
 
 **Returns** `boolean`
 
-Defined in `module/services/economy/movement.ts:111`
+Defined in `module/services/economy/movement.ts:112`
 
 ### issues
 
@@ -247,7 +269,7 @@ The highest level the actor has a slot left for (pact slots too); 0 for none
 
 **Returns** `number`
 
-Defined in `module/utils.ts:4374`
+Defined in `module/utils.ts:4387`
 
 ### movement
 
@@ -266,6 +288,24 @@ The token's movement this turn, while its combat is running (none outside combat
 **Returns** `MovementState | undefined`
 
 Defined in `module/services/economy/movement.ts:48`
+
+### openAttacks
+
+```ts
+openAttacks(actor: Actor.Implementation): OpenAttack[]
+```
+
+The creature's open attacks, in the order they pay: a Multiattack's plan, granted attacks, then the Attack action's
+
+**Parameters**
+
+| Name | Type | Description |
+|---|---|---|
+| `actor` | `Actor.Implementation` | the creature |
+
+**Returns** `OpenAttack[]`
+
+Defined in `module/services/economy/openAttacks.ts:34`
 
 ### policy
 
@@ -358,7 +398,7 @@ The actor's spell slots with a maximum, levels 1–9 then the pact slots (MidiQO
 
 **Returns** `SpellSlot[]`
 
-Defined in `module/utils.ts:4361`
+Defined in `module/utils.ts:4374`
 
 ### spend
 

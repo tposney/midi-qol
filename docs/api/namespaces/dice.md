@@ -4,7 +4,7 @@
 
 Picking and rerolling dice: the picker helpers, and reroll(rolls, { max, keep, actor }) asking the roller (diceReroll service)
 
-Defined in `midi-qol.ts:583`
+Defined in `midi-qol.ts:584`
 
 ## Index
 
@@ -36,7 +36,7 @@ The dice that count (active, not discarded) in the rolls
 
 **Returns** `DieChoice[]`
 
-Defined in `module/services/diceReroll/service.ts:99`
+Defined in `module/services/diceReroll/service.ts:96`
 
 ### controlHTML
 
@@ -74,7 +74,7 @@ Ask the roller which dice (up to `max`) of the rolls to reroll: the keys (none w
 
 **Returns** `Promise<string[]>`
 
-Defined in `module/services/diceReroll/service.ts:226`
+Defined in `module/services/diceReroll/service.ts:223`
 
 ### reroll
 
@@ -93,7 +93,7 @@ Ask the roller which dice (up to `max`) to reroll, then reroll them: the rolls, 
 
 **Returns** `Promise<Roll[]>`
 
-Defined in `module/services/diceReroll/service.ts:252`
+Defined in `module/services/diceReroll/service.ts:249`
 
 ### rerollChosen
 
@@ -113,7 +113,7 @@ The rolls with the dice of `keys` rerolled (copies; the others returned as they 
 
 **Returns** `Promise<Roll[]>`
 
-Defined in `module/services/diceReroll/service.ts:197`
+Defined in `module/services/diceReroll/service.ts:194`
 
 ### suggestLow
 
@@ -132,7 +132,7 @@ The dice worth rerolling: below their average, lowest first, up to `count`
 
 **Returns** `string[]`
 
-Defined in `module/services/diceReroll/service.ts:110`
+Defined in `module/services/diceReroll/service.ts:107`
 
 ### wire
 

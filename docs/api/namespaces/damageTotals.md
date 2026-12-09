@@ -107,4 +107,4 @@ The total of damage rolls; rolls of type "midi-none" are left out.
 
 **Returns** `number`
 
-Defined in `module/utils.ts:7641`
+Defined in `module/utils.ts:7654`

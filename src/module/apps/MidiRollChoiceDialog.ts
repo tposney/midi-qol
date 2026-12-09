@@ -2,7 +2,7 @@ import { RollModifierTracker } from "../lib/RollModifierTracker.js";
 import { AnyMutableObject } from "fvtt-types/utils";
 import { i18n, i18nFormat, GameSystemConfig } from "../../midi-qol.js";
 import { PreComputedAdvantageData } from "../../globals.js";
-import { getToolLabel } from "../utils.js";
+import { getToolLabel, configLabel } from "../utils.js";
 
 /** A choice in the roll dialog's dropdown */
 export interface RollChoice {
@@ -128,7 +128,7 @@ export class MidiRollChoiceDialog extends D20RollConfigurationDialog {
       const ability = event.target.value ?? this.config.ability;
       if (this.config.skill) {
         const skillLabel = GameSystemConfig.skills[this.config.skill]?.label ?? "";
-        const abilityLabel = GameSystemConfig.abilities[ability]?.label ?? "";
+        const abilityLabel = configLabel("ability", ability);
         const flavor = i18nFormat("DND5E.SkillPromptTitle", { skill: skillLabel, ability: abilityLabel });
         foundry.utils.setProperty(this.message, "data.flavor", flavor);
         this._midiUpdateFrame({ window: { title: flavor } });
@@ -147,13 +147,13 @@ export class MidiRollChoiceDialog extends D20RollConfigurationDialog {
       } else if (choiceType === "skill") {
         this.config.skill = newValue;
         const skillLabel = GameSystemConfig.skills[newValue]?.label ?? "";
-        const abilityLabel = GameSystemConfig.abilities[this.config.ability]?.label ?? "";
+        const abilityLabel = configLabel("ability", this.config.ability ?? "");
         const flavor = i18nFormat("DND5E.SkillPromptTitle", { skill: skillLabel, ability: abilityLabel });
         foundry.utils.setProperty(this.message, "data.flavor", flavor);
         this._midiUpdateFrame({ window: { title: flavor } });
       } else {
         this.config.ability = newValue;
-        const abilityLabel = GameSystemConfig.abilities[newValue]?.label ?? "";
+        const abilityLabel = configLabel("ability", newValue);
         const flavor = i18nFormat("DND5E.SavePromptTitle", { ability: abilityLabel });
         foundry.utils.setProperty(this.message, "data.flavor", flavor);
         this._midiUpdateFrame({ window: { title: flavor } });

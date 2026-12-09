@@ -1,4 +1,4 @@
-import { type MovementWatch } from "../../lib/deferredTriggers.js";
+import { type MovementWatch, type WatchAnchor } from "../../lib/deferredTriggers.js";
 import type { Activity } from "../../../globals.js";
 import type { ResponseContributor } from "../responses/service.js";
 import { meleeReach } from "./reach.js";
@@ -13,7 +13,9 @@ interface Position {
     level?: string;
 }
 /**
- * Distance between two token footprints, nearest space to nearest space (diagonals by the scene's rule); gridless, edge to edge
+ * Distance between two token footprints at given positions (a path's points before the move happens), nearest space
+ * to nearest space (diagonals by the scene's rule); gridless, edge to edge, or as squares with *Gridded gridless*.
+ * Placed tokens are measured by the distance service (getDistance).
  * @param a one footprint: its position, elevation and size in grid spaces
  * @param b the other footprint
  */
@@ -50,6 +52,10 @@ interface Watcher {
     attacks: boolean;
     enters: boolean;
     leaves: boolean;
+    /** Starting a move, or moving, within reach (a readied "moves" trigger) */
+    moves?: boolean;
+    /** Reach is measured from this space instead of `token` (a readied trigger's place) */
+    anchor?: WatchAnchor;
     /** A readied use watching this distance around its readier (lib/deferredTriggers.ts) */
     readied?: MovementWatch;
     key?: string;
@@ -63,7 +69,8 @@ export interface Crossing {
 }
 /**
  * The first place on the path a watcher's reach is crossed: leaving at the last space in reach (index), entering at
- * the first space in it. Leaving first where both happen on one step (the rest is checked again after the split).
+ * the first space in it. Leaving first where both happen on one step (the rest is checked again after the split). A
+ * "moves" watcher is crossed where the move starts, if that is in reach, else where it enters it.
  */
 export declare function firstCrossing(path: Position[], watchers: Watcher[], skip?: Set<string>): Crossing | undefined;
 /** An attack an opportunity attack can be: a melee attack made as an Attack action at one creature (not a bonus action's, not an area's) */

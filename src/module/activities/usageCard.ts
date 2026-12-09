@@ -319,7 +319,7 @@ export function midiUsageContext(activity: MidiActivity, message) {
     ? ((activity.effects ?? []) as (ActivityEffectData & { uuid?: string, _id?: string })[]).map(profile => profile.uuid
       ? fromUuidSync(profile.uuid, { strict: false }) as ActiveEffect.Implementation | null
       : activity.item.effects.get(profile._id ?? "")) : [];
-  let hasEffects = effects.some(effect => effect && !effect.transfer && !effect.flags?.dae?.dontApply);
+  let hasEffects = effects.some(effect => effect && !(effect.transfer && effect.parent instanceof Item) && !effect.flags?.dae?.dontApply);
   // With a target type or targets: no effects button when it would be removed later
   if (activity.target?.affects.type !== "" || workflow?.targets.count !== 0)
     hasEffects &&= !["applyNoButton", "applyRemove"].includes(configSettings.autoItemEffects);

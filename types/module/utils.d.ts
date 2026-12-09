@@ -986,6 +986,11 @@ export declare function getOptionalCountRemainingShortFlag(actor: Actor.Implemen
 export declare function getOptionalCountRemaining(actor: Actor.Implementation, flag: string, owner?: any): any;
 export declare function removeEffectGranting(actor: Actor.Implementation, changeKey: string): Promise<any>;
 export declare function hasEffectGranting(actor: Actor.Implementation, key: string, selector: string, owner?: any): {} | null;
+/**
+ * A dnd5e config entry's label, localized (MidiQOL.configLabel): a damage type (else a healing type), a skill, an
+ * ability, a condition; the id when there is none
+ */
+export declare function configLabel(kind: "damage" | "skill" | "ability" | "condition", id: string): string;
 export interface SpellSlot {
     key: string;
     level: number;

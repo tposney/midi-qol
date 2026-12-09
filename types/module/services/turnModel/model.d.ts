@@ -1,3 +1,4 @@
+import { type OpenAttack } from "../economy/openAttacks.js";
 import { type TokenRef } from "../../lib/tokenResolver.js";
 import { type AttackGrant, type UseCost } from "../economy/cost.js";
 import { type UseIssue } from "../economy/issues.js";
@@ -19,6 +20,8 @@ export interface ActivityCell {
     uuid: string;
     /** Allowed next by the creature's open Multiattack */
     multiattack?: boolean;
+    /** What pays for it without another action: an open attack's source (openAttacks) */
+    openAttack?: OpenAttack["source"];
     itemUuid: string;
     itemName: string;
     name: string;
@@ -60,6 +63,8 @@ export interface TurnModel {
         /** The weapon attacks made this turn, whatever paid for them */
         attacksMade: number;
         granted: AttackGrant[];
+        /** Every attack open this turn without another action: a Multiattack's, granted ones, the Attack action's */
+        openAttacks: OpenAttack[];
         objectInteraction: {
             tracked: boolean;
             used: boolean;

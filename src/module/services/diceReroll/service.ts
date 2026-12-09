@@ -5,7 +5,7 @@ import { DialogCountdown } from "../../lib/dialogCountdown.js";
 import { beginPlayerWait, type PlayerWait, type WaitChoice, type WaitChoiceSpec } from "../../lib/playerWaits.js";
 import { askUser, registerRequestHandler, type IncomingRequest } from "../../lib/requests.js";
 import { configSettings } from "../../settings.js";
-import { refreshRollTotal, answererFor } from "../../utils.js";
+import { refreshRollTotal, answererFor, configLabel } from "../../utils.js";
 
 /*
  * diceReroll (single): rerolling chosen dice of one roll or several (Empowered Spell's damage dice across a spell's
@@ -86,10 +86,7 @@ export let diceRerollService: ReturnType<typeof defineService<DiceRerollProvider
 
 function groupOf(roll: Roll, rollIndex: number): string {
   const type = (roll.options as { type?: string }).type;
-  const damageTypes = CONFIG.DND5E.damageTypes as Record<string, { label?: string } | undefined>;
-  const healingTypes = CONFIG.DND5E.healingTypes as Record<string, { label?: string } | undefined>;
-  const label = type ? damageTypes[type]?.label ?? healingTypes[type]?.label : undefined;
-  return label ? i18n(label) : `${roll.formula}${rollIndex ? ` (${rollIndex + 1})` : ""}`;
+  return type ? configLabel("damage", type) : `${roll.formula}${rollIndex ? ` (${rollIndex + 1})` : ""}`;
 }
 
 /**

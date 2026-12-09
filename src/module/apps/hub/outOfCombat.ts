@@ -1,3 +1,4 @@
+import { configLabel } from "../../utils.js";
 import { i18n } from "../../../midi-qol.js";
 import { escape } from "./sections.js";
 
@@ -14,10 +15,7 @@ const EXPLORATION: Record<string, string[]> = {
   hide: ["ste"]
 };
 
-const skillLabel = (id: string) => {
-  const skills = CONFIG.DND5E.skills as Record<string, { label?: string } | undefined>;
-  return i18n(skills[id]?.label ?? id);
-};
+const skillLabel = (id: string) => configLabel("skill", id);
 
 /** The exploration row of the Actions tab (out of combat) */
 export function explorationHtml(): string {

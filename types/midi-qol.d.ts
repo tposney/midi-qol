@@ -43,7 +43,7 @@ import { MidiDependentsRegistry } from './module/lib/MidiDependentsRegistry.js';
 import { drawnMagicSight } from './module/magicSight.js';
 import { SaferSocket } from './module/GMAction.js';
 import { TrapWorkflow, DamageOnlyWorkflow, Workflow, DummyWorkflow } from './module/Workflow.js';
-import { addConcentrationDependent, sumRolls, addRollTo, addRollToAsync, applyTokenDamage, applyTokenDamageMany, canSee, canSense, canSenseModes, checkDistance, checkIncapacitated, checkNearby, chooseEffect, pickEffect, completeItemUse, computeCoverBonus, getCoverBonus, tokenAtPosition, createConditionData, displayDSNForRoll, doConcentrationCheck, doOverTimeEffect, evalAllConditions, evalCondition, findNearby, findNearbyCount, getCachedDocument, getChanges, getConcentrationEffect, getTokenDocument, getOrCreateTokenForActor, getOrCreateTokenForActorAsSet, getTokenPlayerName, getTokenPlayerNameForUser, hasCondition, hasUsedBonusAction, hasUsedReaction, isValidTarget, midiRenderAttackRoll, midiRenderBonusDamageRoll, midiRenderDamageRoll, midiRenderOtherDamageRoll, midiRenderRoll, fromActorUuid, playerFor, playerForActor, answererFor, raceOrType, reactionDialog, removeHiddenCondition, removeInvisibleCondition, removeReactionUsed, setActionUsed, setBonusActionUsed, setReactionUsed, hasUsedAction, tokenForActor, typeOrRace, validRollAbility, actorFromUuid, removeActionUsed, removeBonusActionUsed, getCheckRollModeFor, getSaveRollModeFor, completeActivityUse, checkActivityRange, unseenTargets, totalCoverTargets, modifyDamageBy, convertDuration, splitOvertimeSpec, isRangeCheckable, activityRanges, getItemFromEffectOrigin, addDependent, createDamageDetail, activityHasEmanationNoTemplate, getVitalityItem, getVitalityValue, getVitalityMax, hasVitalitySystem, resolveItemMacro, resolveActivityMacro, ReactionDialog, sizeNumeric, restoreWorkflowTokenSets, toggleStatus, queueActorEffects } from "./module/utils.js";
+import { addConcentrationDependent, sumRolls, addRollTo, addRollToAsync, applyTokenDamage, applyTokenDamageMany, canSee, canSense, canSenseModes, checkDistance, checkIncapacitated, checkNearby, chooseEffect, pickEffect, completeItemUse, computeCoverBonus, getCoverBonus, tokenAtPosition, createConditionData, displayDSNForRoll, doConcentrationCheck, doOverTimeEffect, evalAllConditions, evalCondition, findNearby, findNearbyCount, getCachedDocument, getChanges, getConcentrationEffect, getTokenDocument, getOrCreateTokenForActor, getOrCreateTokenForActorAsSet, getTokenPlayerName, getTokenPlayerNameForUser, hasCondition, hasUsedBonusAction, hasUsedReaction, isValidTarget, midiRenderAttackRoll, midiRenderBonusDamageRoll, midiRenderDamageRoll, midiRenderOtherDamageRoll, midiRenderRoll, fromActorUuid, playerFor, playerForActor, answererFor, configLabel, raceOrType, reactionDialog, removeHiddenCondition, removeInvisibleCondition, removeReactionUsed, setActionUsed, setBonusActionUsed, setReactionUsed, hasUsedAction, tokenForActor, typeOrRace, validRollAbility, actorFromUuid, removeActionUsed, removeBonusActionUsed, getCheckRollModeFor, getSaveRollModeFor, completeActivityUse, checkActivityRange, unseenTargets, totalCoverTargets, modifyDamageBy, convertDuration, splitOvertimeSpec, isRangeCheckable, activityRanges, getItemFromEffectOrigin, addDependent, createDamageDetail, activityHasEmanationNoTemplate, getVitalityItem, getVitalityValue, getVitalityMax, hasVitalitySystem, resolveItemMacro, resolveActivityMacro, ReactionDialog, sizeNumeric, restoreWorkflowTokenSets, toggleStatus, queueActorEffects } from "./module/utils.js";
 import { addFollowUp } from './module/followUps.js';
 import { highlightTokens } from './module/lib/tokenHighlight.js';
 import { ConfigPanel, openSettingsPanel } from './module/apps/ConfigPanel.js';
@@ -328,6 +328,8 @@ export declare const midiLoadApi: {
         standUp: typeof import("./module/services/economy/prone.js").standUp;
         grantAttacks: typeof import("./module/services/economy/cost.js").grantAttacks;
         grantedAttacks: typeof import("./module/services/economy/cost.js").grantedAttacks;
+        openAttacks: typeof import("./module/services/economy/openAttacks.js").openAttacks;
+        attackCoveredBy: typeof import("./module/services/economy/openAttacks.js").attackCoveredBy;
         opportunity: {
             meleeReach: typeof import("./module/services/economy/reach.js").meleeReach;
             footprintDistance: typeof import("./module/services/economy/opportunity.js").footprintDistance;
@@ -584,9 +586,7 @@ export declare const midiLoadApi: {
         slide(target: string | Actor<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType> | TokenOrDocument | null | undefined, options: {
             angle: number;
             distance: number;
-        }): Promise<{
-            moved: number;
-        }>;
+        }): Promise<import("./module/services/forcedMovement/service.js").ForcedMoveResult>;
         move: (request: import("./module/services/forcedMovement/service.js").ForcedMoveRequest) => Promise<import("./module/services/forcedMovement/service.js").ForcedMoveResult>;
     };
     MQfromActorUuid: typeof fromActorUuid;
@@ -594,6 +594,7 @@ export declare const midiLoadApi: {
     playerFor: typeof playerFor;
     playerForActor: typeof playerForActor;
     answererFor: typeof answererFor;
+    configLabel: typeof configLabel;
     processWoundedStatus: typeof processWoundedStatus;
     raceOrType: typeof raceOrType;
     reactionDialog: typeof reactionDialog;

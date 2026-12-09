@@ -3,7 +3,7 @@ import type { Activity } from "../../../globals.js";
 import { diceChoices, rerollChosen, suggestLowChoices } from "../diceReroll/service.js";
 import { defineService, entries, reportServiceProblem } from "../../api/services.js";
 import type { Workflow } from "../../Workflow.js";
-import { addRollToAsync, setBonusActionUsed, setReactionUsed, setActionUsed, refreshRollTotal } from "../../utils.js";
+import { addRollToAsync, setBonusActionUsed, setReactionUsed, setActionUsed, refreshRollTotal, configLabel } from "../../utils.js";
 import { configSettings, safeGetGameSetting } from "../../settings.js";
 import { askOwner, damageTypeOption, FIELDS_FORM, iconSelect, showIconSelects } from "../../lib/askOwner.js";
 import { approveBonus } from "./approval.js";
@@ -208,7 +208,7 @@ export async function chooseDamageType(types: readonly string[], label: string, 
   if (types.length <= 1) return types[0];
   const remembered = actor && rememberKey && !askAgain ? rememberedChoice(actor, rememberKey)?.value : undefined;
   if (typeof remembered === "string" && types.includes(remembered)) return remembered;
-  const typeLabel = (type: string) => game.i18n?.localize(CONFIG.DND5E.damageTypes[type]?.label ?? type) ?? type;
+  const typeLabel = (type: string) => configLabel("damage", type);
   const content = `${iconSelect("damageType", types.map(damageTypeOption))}${actor && rememberKey ? rememberCheckbox("remember") : ""}`;
   const ask = { form: FIELDS_FORM, kind: "choice", title: label, content, buttons: [{ action: "ok", label: game.i18n?.localize("Confirm") ?? "OK", default: true }],
     timeoutMs: (configSettings.playerSaveTimeout ?? 0) * 1000, fallback: () => null };

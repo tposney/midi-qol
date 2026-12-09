@@ -4,13 +4,13 @@
 
 *No comment in the source.*
 
-Defined in `module/services/economy/api.ts:20`
+Defined in `module/services/economy/api.ts:23`
 
 ## Index
 
 | Name | Summary |
 |---|---|
-| [footprintDistance](#footprintdistance) | Distance between two token footprints, nearest space to nearest space (diagonals by the scene's rule); gridless, edge to edge |
+| [footprintDistance](#footprintdistance) | Distance between two token footprints at given positions (a path's points before the move happens), nearest space to nearest space (diagonals by the scene's rule); gridless, edge to edge, or as squares with *Gridded gridless*. |
 | [meleeReach](#meleereach) | The longest reach of the creature's melee attacks (equipped weapons, natural weapons, a feature's attack); 5 ft at least |
 | [possibleReactors](#possiblereactors) | The hostiles that could take an opportunity attack at the mover now: in its combat, a reaction left, seeing it, a melee attack |
 | [provokes](#provokes) | Whether the mover's leaving the reactor's reach provokes it (the "doesn't provoke" rules above) |
@@ -23,7 +23,7 @@ Defined in `module/services/economy/api.ts:20`
 footprintDistance(a: Position, b: Position): number
 ```
 
-Distance between two token footprints, nearest space to nearest space (diagonals by the scene's rule); gridless, edge to edge
+Distance between two token footprints at given positions (a path's points before the move happens), nearest space to nearest space (diagonals by the scene's rule); gridless, edge to edge, or as squares with *Gridded gridless*. Placed tokens are measured by the distance service (getDistance).
 
 **Parameters**
 
@@ -34,7 +34,7 @@ Distance between two token footprints, nearest space to nearest space (diagonals
 
 **Returns** `number`
 
-Defined in `module/services/economy/opportunity.ts:41`
+Defined in `module/services/economy/opportunity.ts:43`
 
 ### meleeReach
 
@@ -70,7 +70,7 @@ The hostiles that could take an opportunity attack at the mover now: in its comb
 
 **Returns** `{ token: TokenDocument.Implementation, reach: number }[]`
 
-Defined in `module/services/economy/opportunity.ts:109`
+Defined in `module/services/economy/opportunity.ts:111`
 
 ### provokes
 
@@ -90,4 +90,4 @@ Whether the mover's leaving the reactor's reach provokes it (the "doesn't provok
 
 **Returns** `Promise<boolean>`
 
-Defined in `module/services/economy/opportunity.ts:79`
+Defined in `module/services/economy/opportunity.ts:81`

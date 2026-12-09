@@ -1,4 +1,4 @@
-import { answererFor } from "../utils.js";
+import { answererFor, configLabel } from "../utils.js";
 import { askUser, registerRequestHandler, type AskSpec, type IncomingRequest } from "./requests.js";
 
 /*
@@ -112,8 +112,8 @@ export interface FormOption { value: string, label: string, img?: string }
 
 /** A damage type as an option, with dnd5e's icon for it */
 export function damageTypeOption(value: string): FormOption {
-  const config = CONFIG.DND5E.damageTypes[value] as { label?: string, icon?: string } | undefined;
-  return { value, label: game.i18n?.localize(config?.label ?? value) ?? value, ...(config?.icon ? { img: config.icon } : {}) };
+  const icon = (CONFIG.DND5E.damageTypes[value] as { icon?: string } | undefined)?.icon;
+  return { value, label: configLabel("damage", value), ...(icon ? { img: icon } : {}) };
 }
 
 /** A select whose options show their icons, in the list and closed (a customizable select; other browsers show the labels) */

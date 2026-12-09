@@ -3,13 +3,13 @@ import { configSettings } from "../../settings.js";
 import { i18nFormat } from "../../../midi-qol.js";
 import { getTokenDocument, toggleStatus } from "../../utils.js";
 import { budget, spend } from "./ledger.js";
-import { actionKindOf, movementBudget } from "./movementRules.js";
+import { actionKindsOf, movementBudget } from "./movementRules.js";
 import { registerForcedAction } from "../forcedMovement/service.js";
 import { STAND_ACTION, standCost, standsUp } from "./prone.js";
 import { dragCostFor } from "../interactions/grapple.js";
 import { atUsePass } from "../../steps/usePoints.js";
 
-export { actionKindOf, movementBudget };
+export { actionKindsOf, movementBudget };
 
 /*
  * The movement budget. Spent movement is the token's recorded movement history, which core keeps only while its combat
@@ -95,9 +95,10 @@ export function setupMovementActions() {
   registerForcedAction();
   atUsePass("rollComplete", "midi-qol.movement", async (workflow: { activity?: { name?: string | null, identifier?: string, item?: Item.Implementation }, actor?: Actor.Implementation, aborted?: boolean }) => {
     if (workflow.aborted || !workflow.actor?.isOwner) return;
-    const kind = actionKindOf(workflow.activity);
-    if (kind === "dash") await takeDash(workflow.actor);
-    else if (kind === "disengage") await takeDisengage(workflow.actor);
+    for (const kind of actionKindsOf(workflow.activity as Parameters<typeof actionKindsOf>[0])) {
+      if (kind === "dash") await takeDash(workflow.actor);
+      else await takeDisengage(workflow.actor);
+    }
   });
 }
 

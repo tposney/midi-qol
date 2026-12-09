@@ -5,8 +5,8 @@ import type { Activity } from "../../../globals.js";
 import { checkMechanic, configSettings, safeGetGameSetting } from "../../settings.js";
 import { checkIncapacitated, createConditionData, evalAllConditionsAsync, midiFlag, hasNoReactionsMarker } from "../../utils.js";
 import { tagValue } from "../../lib/tags.js";
-import { cost, type UseCost, attackAvailable, isWeaponAttack } from "./cost.js";
-import { multiattackState } from "../multiattack/service.js";
+import { cost, type UseCost } from "./cost.js";
+import { attackCoveredBy } from "./openAttacks.js";
 import { budget, type BudgetKindId, budgetKinds } from "./ledger.js";
 
 /*
@@ -107,8 +107,7 @@ function budgetIssues({ actor, cost: due, activity, workflow }: IssueQuery): Use
     const used = budget(actor, kind).exhausted || (kind === "reaction" && hasNoReactionsMarker(actor));
     if (!used) continue;
     // The action is spent, but this attack is one of its own (Extra Attack), a granted one, or its Multiattack's next
-    if (kind === "action" && (multiattackState(actor)?.allowed.includes(activity.uuid)
-      || (isWeaponAttack(activity, workflow) && attackAvailable(actor, activity.item as Item.Implementation | undefined)))) continue;
+    if (kind === "action" && attackCoveredBy(actor, activity, workflow)) continue;
     const own = BUDGET_ISSUES[kind];
     raised.push(own ? { id: own.id, label: i18n(own.label), source: "midi-qol.budget", kind }
       : { id: `${kind}Used`, label: i18n("midi-qol.Economy.KindUsed").replace("{kind}", label), source: "midi-qol.budget", kind });

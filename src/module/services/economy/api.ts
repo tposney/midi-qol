@@ -5,6 +5,7 @@ import { budget, ledger, refund, reset, spend, registerBudgetKind, budgetKinds }
 import { cost, costContributorsApi, grantAttacks, grantedAttacks } from "./cost.js";
 import { economyPolicy, issueContributorsApi, issues } from "./issues.js";
 import { usableNow, usesOf } from "../../lib/usableNow.js";
+import { attackCoveredBy, openAttacks } from "./openAttacks.js";
 import { maxCastLevel, spellSlots } from "../../utils.js";
 
 /**
@@ -17,6 +18,8 @@ export const economyApi = {
   movement: movementState, checkMovement, takeDash, takeDisengage, isDisengaged, isForcedAction, standUp,
   // Attacks a use grants (Flurry of Blows, Two-Weapon Fighting), used before the action's
   grantAttacks, grantedAttacks,
+  // Every attack open this turn without another action (Multiattack, granted, the Attack action's) and which one pays
+  openAttacks, attackCoveredBy,
   opportunity: { meleeReach, footprintDistance, possibleReactors, provokes },
   costContributors: costContributorsApi, issueContributors: issueContributorsApi
 };

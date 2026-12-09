@@ -1,3 +1,4 @@
+import { configLabel } from "../../utils.js";
 import { i18n } from "../../../midi-qol.js";
 import { escape } from "./sections.js";
 import { recordEvents, recordKnowledge, type Knowledge, type RecordEvent } from "../../services/combatRecord/service.js";
@@ -11,7 +12,7 @@ import { recordEvents, recordKnowledge, type Knowledge, type RecordEvent } from 
 const MAX_LINES = 12;
 
 /** A damage type's label (the record keeps dnd5e's id) */
-const damageTypeLabel = (t: string) => i18n((CONFIG.DND5E.damageTypes as Record<string, { label?: string } | undefined>)[t]?.label ?? t);
+const damageTypeLabel = (t: string) => configLabel("damage", t);
 
 function line(event: RecordEvent): string {
   const say = (key: string) => i18n(`midi-qol.Record.${key}`);

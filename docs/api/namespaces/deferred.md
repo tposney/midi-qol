@@ -4,7 +4,7 @@
 
 Deferred (readied) uses: ready one, paying its cost now; list, release with targets, or drop them
 
-Defined in `midi-qol.ts:590`
+Defined in `midi-qol.ts:591`
 
 ## Index
 
@@ -76,12 +76,12 @@ matches(trigger: DeferredTrigger, readier: TokenDocument.Implementation, subject
 
 **Returns** `boolean`
 
-Defined in `module/lib/deferredTriggers.ts:66`
+Defined in `module/lib/deferredTriggers.ts:76`
 
 ### offer
 
 ```ts
-offer(use: DeferredUse, subject: TokenDocument.Implementation | undefined, reason: string, options?: { awaitUse?: boolean, on?: DeferredTriggerOn, item?: string }): Promise<boolean>
+offer(use: DeferredUse, subject: TokenDocument.Implementation | undefined, reason: string, options?: { awaitUse?: boolean, on?: DeferredTriggerOn, item?: string, attacked?: string }): Promise<boolean>
 ```
 
 Ask the readier's owner whether to release now; released at the creature (or the prompt's targets)
@@ -93,11 +93,11 @@ Ask the readier's owner whether to release now; released at the creature (or the
 | `use` | `DeferredUse` | the readied use |
 | `subject` | `TokenDocument.Implementation \| undefined` | the triggering creature's token: the target when released, unless the prompt chose others |
 | `reason` | `string` | what happened, given to the prompt |
-| `options?` | `{ awaitUse?: boolean, on?: DeferredTriggerOn, item?: string }` | `awaitUse`: wait for the released use to finish (up to a minute); `on`, `item`: the trigger and item name given to the prompt. Default `{}` |
+| `options?` | `{ awaitUse?: boolean, on?: DeferredTriggerOn, item?: string, attacked?: string }` | `awaitUse`: wait for the released use to finish (up to a minute); `on`, `item`: the trigger and item name given to the prompt. Default `{}` |
 
 **Returns** `Promise<boolean>`
 
-Defined in `module/lib/deferredTriggers.ts:104`
+Defined in `module/lib/deferredTriggers.ts:120`
 
 ### readier
 
@@ -115,7 +115,7 @@ The readier's token: its card's speaker, else the actor's
 
 **Returns** `TokenDocument.Implementation | undefined`
 
-Defined in `module/lib/deferredTriggers.ts:60`
+Defined in `module/lib/deferredTriggers.ts:70`
 
 ### ready
 
@@ -165,4 +165,4 @@ watchesTriggers: boolean
 
 A provider watches readied uses' triggers (the deferredTriggers service: midi's by default)
 
-Defined in `midi-qol.ts:593`
+Defined in `midi-qol.ts:594`

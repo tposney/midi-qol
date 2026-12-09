@@ -1,5 +1,5 @@
-import { actionKindOf, movementBudget } from "./movementRules.js";
-export { actionKindOf, movementBudget };
+import { actionKindsOf, movementBudget } from "./movementRules.js";
+export { actionKindsOf, movementBudget };
 export interface MovementState {
     /** The cost of the movement made this turn (the token's recorded history) */
     spent: number;

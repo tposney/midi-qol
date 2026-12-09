@@ -4,7 +4,7 @@
 
 The GM's hold: uses stopped at a hold point (attack, saves, damage, effects) or a Confirm Roll stop; listed, released, dropped; the world's and an actor's points; the panel
 
-Defined in `midi-qol.ts:587`
+Defined in `midi-qol.ts:588`
 
 ## Index
 
@@ -62,7 +62,7 @@ open(): undefined
 
 **Returns** `undefined`
 
-Defined in `midi-qol.ts:587`
+Defined in `midi-qol.ts:588`
 
 ### pointsFor
 

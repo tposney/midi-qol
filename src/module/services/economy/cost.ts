@@ -96,13 +96,6 @@ export function isWeaponAttack(activity: Activity | undefined, workflow?: Workfl
   return ["mwak", "rwak"].includes(String(kind ?? (activity as { actionType?: string } | undefined)?.actionType ?? ""));
 }
 
-/** Whether an attack with `item` needs no new action: one of the Attack action's is left, or a granted attack allows it */
-export function attackAvailable(actor: Actor.Implementation, item: Item.Implementation | undefined): boolean {
-  const turn = budget(actor, "action");
-  if (turn.window && Number(turn.counters.attacksLeft ?? 0) > 0) return true;
-  return grantedAttacks(actor).some(g => grantAllows(g.filter, item) && (!g.spends || !budget(actor, g.spends).exhausted));
-}
-
 /** The weapon attacks made this turn (the turn window's `attacks` counter) */
 export function attacksMade(actor: Actor.Implementation): number {
   return Number(budget(actor, "action").counters.attacks ?? 0);

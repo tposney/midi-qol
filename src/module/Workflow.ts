@@ -26,7 +26,7 @@ import { missingSteps, reportAssembly, useStepChanges } from "./steps/api.js";
 import { flowVariant, getFlow } from "./steps/flows.js";
 import { ABORT, runSteps, SUSPEND, type EngineHost, type StepMove } from "./steps/engine.js";
 import { getDistance } from "./services/distance/service.js";
-import { midiFlagOn, speakerFor, userTargetsKeepingUndrawn, storedMacroMayRun, isFunctionMacroPath, answererFor, pickEffect } from "./utils.js";
+import { midiFlagOn, speakerFor, userTargetsKeepingUndrawn, storedMacroMayRun, isFunctionMacroPath, answererFor, pickEffect, configLabel } from "./utils.js";
 import { addCardNote } from "./lib/cardNotes.js";
 import { warn, debug, log, i18n, i18nFormat, busyWait, error, debugEnabled, MQItemMacroLabel, GameSystemConfig, MODULE_ID, MQActivityMacroLabel, MQDamageRollTypes } from "../midi-qol.js";
 import { TeleportOption } from "./activities/teleport.js";
@@ -3419,7 +3419,8 @@ export class Workflow {
         if (((profile.level?.min ?? -Infinity) > level) || (level > (profile.level?.max ?? Infinity))) continue;
         const effect = await profile.getEffect();
         // @ts-expect-error no dnd5e-types
-        if (!effect || effect.transfer || effect.type === "enchantment") continue;
+        // An item's own transfer effect isn't applied; a standalone (compendium) effect reads as transfer, and is
+        if (!effect || (effect.transfer && effect.parent instanceof Item) || effect.type === "enchantment") continue;
         if (activity === this.activity && effect.id && regionEffectIds.has(effect.id)) continue;
         // A choice of the activity's effects: only the chosen one
         if (activity === this.activity && chosenEffect !== undefined && effect.id !== chosenEffect) continue;
@@ -6223,7 +6224,7 @@ export class Workflow {
     const dcWord = i18n("DND5E.AbbreviationDC");
     const DCString = (rollDC ?? -1) === -1 ? "" : `${dcWord === "DND5E.AbbreviationDC" ? "DC" : dcWord} ${rollDC}`;
     const dcLabel = `<label class="midi-qol-saveDC">${DCString}</label>`;
-    const abilityLabel = (ability: string): string => GameSystemConfig.abilities[ability]?.label ?? ability;
+    const abilityLabel = (ability: string): string => configLabel("ability", ability);
     let names: string[];
     let suffix = "";
     if (rollType === "save") {

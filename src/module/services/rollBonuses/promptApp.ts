@@ -1,3 +1,4 @@
+import { configLabel } from "../../utils.js";
 import { tokenFor } from "../../lib/tokenResolver.js";
 import { i18n } from "../../../midi-qol.js";
 import { effectOrder, type BonusPhase } from "./rules.js";
@@ -229,7 +230,7 @@ export class BonusPromptApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const types = candidate.effect.kind === "add" && !candidate.effect.damageType ? candidate.damageTypes ?? [] : [];
     if (types.length > 1) {
       if (first) selection.damageType = (rememberedChoice(this.data.actor, bonusDamageTypeKey(standingKey(candidate)))?.value as string | undefined) ?? types[0];
-      const typeLabel = (type: string) => CONFIG.DND5E.damageTypes[type]?.label ?? type;
+      const typeLabel = (type: string) => configLabel("damage", type);
       own({ type: "select", name: "damageType", label: game.i18n?.localize("DND5E.DamageType") ?? "Damage type",
         options: types.map(type => ({ value: type, label: typeLabel(type) })) }, selection.damageType);
     }

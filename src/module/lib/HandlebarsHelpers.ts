@@ -108,9 +108,7 @@ function extractOption(obj: Record<string, any>, fallbackValue: any, attrs: Extr
 	return entry;
 }
 
-function escapeHTML(str: string): string {
-	return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-}
+const escapeHTML = (str: string): string => foundry.utils.escapeHTML(str);
 
 /** The option with a new label, keeping its hint and other properties. */
 export function withOptionLabel(option: SelectOptionValue, label: string): SelectOptionValue {

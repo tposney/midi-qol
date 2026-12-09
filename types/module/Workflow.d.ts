@@ -13,6 +13,7 @@ import { type ChoiceValue } from "./lib/choices.js";
 import { type WaitChoiceSpec } from "./lib/playerWaits.js";
 import { type ReactionResult, getOrCreateTokenForActor, type TriggerFacts } from "./utils.js";
 import { type OnUseTable } from "./lib/onUseTable.js";
+import { type DamageContribution as ServiceDamageContribution } from "./services/damageContributions/service.js";
 import { type CompletionPass } from "./steps/stepHooks.js";
 import { type OfferedBonus, type RollBonusQuery } from "./services/rollBonuses/service.js";
 import { type MidiCardSection, type SectionName } from "./ChatClasses/UsageCardMessage.js";
@@ -1710,11 +1711,21 @@ export declare class Workflow {
     /** The named contributions' rolled totals (a rule's damage `as`), read by the use's later rules as rolls.<name> */
     get contributionTotals(): Record<string, number>;
     /**
-     * The damageContributions service's damage: each contribution rolled with the use's roll data; without
-     * targets it joins the bonus damage (every target hit), with targets it goes to those targets only
-     * (addTargetedDamageBonus); each is its own damage message (createDamageMessages).
+     * The damageContributions service's damage, each rolled (rollContribution), in the damage roll step.
      */
     rollDamageContributions(): Promise<void>;
+    /**
+     * Damage contributed to this use, rolled with its roll data and critical as the use's own damage roll is (midi's
+     * Critical Damage setting, without the item's own extra critical dice: those are the weapon roll's). With targets it
+     * goes to those targets only (addTargetedDamageBonus), else it joins the bonus damage (every target hit); each is its
+     * own damage message. The damage roll step rolls the damageContributions service's; a rule or module adding damage
+     * after it (a target's failed save, with the damage rolled first) rolls its own here.
+     * @param contribution the damage: formula, type, label, targets, critical, name
+     * @param options `contributor`: who contributed it (its key and problems are reported under it)
+     */
+    rollContribution(contribution: ServiceDamageContribution, { contributor }?: {
+        contributor?: string;
+    }): Promise<void>;
     /** The damage rolls changed once their messages exist (a macro, a later bonus): the messages follow, once per change burst */
     syncDamageMessages(): void;
     /**
