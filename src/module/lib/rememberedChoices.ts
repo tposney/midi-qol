@@ -1,10 +1,10 @@
 import { MODULE_ID } from "../../midi-qol.js";
 
 /*
- * A choice remembered per actor per question, so the player decides once (Elemental
- * Attunement's damage type, a bonus's damage type) or keeps being asked: "Remember this choice" in the prompt; changed or
- * forgotten (Ask each time) in the sheet's Toggles and choices. Stored on the actor as `flags.midi-qol.rememberedChoices`,
- * a list (keys hold dots and uuids), with labels for the window.
+ * The answer to each question, remembered per actor (Empowered Strikes' damage type, a bonus's): the next prompt starts
+ * from it; with "Choose this automatically next time" ticked (`auto`) it is used without asking, until set back to Ask
+ * each time in the sheet's Toggles and choices or the hub's Choices tab. Stored on the actor as
+ * `flags.midi-qol.rememberedChoices`, a list (keys hold dots and uuids), with labels for the window.
  */
 
 export interface RememberedChoice {
@@ -14,7 +14,15 @@ export interface RememberedChoice {
   label: string;
   /** The answer, as the window lists it */
   valueLabel?: string;
+  /** Used without asking (the prompt's checkbox); false: only offered first. Older entries (none) were chosen to be */
+  auto?: boolean;
 }
+
+/** A remembered choice used without asking */
+export const isAutoChoice = (choice: RememberedChoice | undefined): choice is RememberedChoice => !!choice && choice.auto !== false;
+
+/** The choices used without asking (the windows that list them) */
+export const autoChoices = (actor: Actor.Implementation | null | undefined) => rememberedChoices(actor).filter(isAutoChoice);
 
 export function rememberedChoices(actor: Actor.Implementation | null | undefined): RememberedChoice[] {
   const stored = actor?.getFlag(MODULE_ID, "rememberedChoices");
@@ -30,13 +38,24 @@ async function store(actor: Actor.Implementation, list: RememberedChoice[]) {
   await actor.update(updates);
 }
 
-export async function rememberChoice(actor: Actor.Implementation, choice: RememberedChoice): Promise<void> {
-  await store(actor, [...rememberedChoices(actor).filter(c => c.key !== choice.key), choice]);
+/** Remembers the answers (one write; none when nothing changed) */
+export async function rememberChoices(actor: Actor.Implementation, choices: RememberedChoice[]): Promise<void> {
+  if (!choices.length || !actor.isOwner) return;
+  const list = rememberedChoices(actor);
+  const same = (a: RememberedChoice | undefined, b: RememberedChoice) => !!a && foundry.utils.equals(a.value, b.value) && isAutoChoice(a) === isAutoChoice(b);
+  if (choices.every(choice => same(list.find(c => c.key === choice.key), choice))) return;
+  const keys = new Set(choices.map(c => c.key));
+  await store(actor, [...list.filter(c => !keys.has(c.key)), ...choices]);
 }
 
+export async function rememberChoice(actor: Actor.Implementation, choice: RememberedChoice): Promise<void> {
+  await rememberChoices(actor, [choice]);
+}
+
+/** Ask each time again: the answer is kept, offered first */
 export async function forgetChoice(actor: Actor.Implementation, key: string): Promise<void> {
   const list = rememberedChoices(actor);
-  if (list.some(c => c.key === key)) await store(actor, list.filter(c => c.key !== key));
+  if (list.some(c => c.key === key && isAutoChoice(c))) await store(actor, list.map(c => c.key === key ? { ...c, auto: false } : c));
 }
 
 /** The key of an activity's declared choice: its item, the activity and the choice's id */

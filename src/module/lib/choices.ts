@@ -2,7 +2,7 @@ import type { Workflow } from "../Workflow.js";
 import { MODULE_ID } from "../../midi-qol.js";
 import type { Activity } from "../../globals.js";
 import type { TableResultChoice } from "./tables.js";
-import { activityChoiceKey, rememberChoice, rememberCheckbox, rememberedChoice } from "./rememberedChoices.js";
+import { activityChoiceKey, isAutoChoice, rememberChoices, rememberCheckbox, rememberedChoice } from "./rememberedChoices.js";
 import { conditionsPresent } from "./entries/conditionRemoval.js";
 import { askOwner, damageTypeOption, FIELDS_FORM, iconSelect, type FormOption } from "./askOwner.js";
 import { configSettings } from "../settings.js";
@@ -203,7 +203,7 @@ function choicesForm(declarations: ChoiceDeclaration[], workflow: Workflow, subj
         return `<fieldset class="midi-qol-choice-conditions"><legend>${label}${max !== undefined ? ` (${max})` : ""}</legend>${each}</fieldset>`;
       }
       default: {
-        return `<div class="form-group stacked"><label>${label}</label>${iconSelect(name, choiceOptions(declaration, workflow, subjects), declaration.default)}</div>${rememberCheckbox(`${name}-remember`)}`;
+        return `<div class="form-group stacked"><label>${label}</label>${iconSelect(name, choiceOptions(declaration, workflow, subjects), startingChoice(declaration, workflow, subjects))}</div>${rememberCheckbox(`${name}-remember`)}`;
       }
     }
   });
@@ -247,13 +247,13 @@ async function askChoices(declarations: ChoiceDeclaration[], workflow: Workflow,
     const invalid = declarations.filter(declaration => !validChoice(declaration, answers[declaration.id], workflow, subjects));
     if (!invalid.length) {
       const actor = workflow.actor;
-      for (const [index, declaration] of declarations.entries()) {
-        if (!actor || !REMEMBERABLE.includes(declaration.kind) || !(data as Record<string, unknown>)[`choice-${index}-remember`]) continue;
+      // Each answer remembered (the next prompt starts from it); used without asking when its box was ticked
+      if (actor) await rememberChoices(actor, [...declarations.entries()].filter(([, declaration]) => REMEMBERABLE.includes(declaration.kind)).map(([index, declaration]) => {
         const value = answers[declaration.id];
-        await rememberChoice(actor, { key: activityChoiceKey(workflow.activity, declaration.id), value,
+        return { key: activityChoiceKey(workflow.activity, declaration.id), value, auto: !!(data as Record<string, unknown>)[`choice-${index}-remember`],
           label: `${workflow.activity?.item?.name ?? ""}: ${declaration.label ?? declaration.id}`,
-          valueLabel: choiceOptions(declaration, workflow).find(option => option.value === value)?.label ?? String(value) });
-      }
+          valueLabel: choiceOptions(declaration, workflow).find(option => option.value === value)?.label ?? String(value) };
+      }));
       return answers;
     }
     ui.notifications?.warn(game.i18n?.format(`${MODULE_ID}.Choices.Invalid`, { choices: invalid.map(d => d.label ?? d.id).join(", ") }) ?? "");
@@ -264,17 +264,28 @@ const TIMED_OUT = "timedOut";
 
 /** A choice not answered in time: its default, else its first option (none for a use's own kinds) */
 function fallbackChoice(declaration: ChoiceDeclaration, workflow: Workflow, subjects?: ChoiceSubjects): ChoiceValue {
-  if (declaration.default !== undefined) return declaration.default;
+  const start = startingChoice(declaration, workflow, subjects);
+  if (start !== undefined) return start;
   if (declaration.kind === "number") return declaration.min ?? 0;
   if (declaration.kind === "allocate") return {};
   if (declaration.kind === "targets" || declaration.kind === "conditions") return [];
   return choiceOptions(declaration, workflow, subjects)[0]?.value ?? "";
 }
 
-/** The player's remembered answer to the choice, unless the use asks again (workflowOptions.askRemembered) */
+/** The player's answer chosen automatically, unless the use asks again (workflowOptions.askRemembered) */
 function rememberedFor(workflow: Workflow, declaration: ChoiceDeclaration) {
   if (workflow.workflowOptions?.askRemembered || !REMEMBERABLE.includes(declaration.kind)) return undefined;
-  return rememberedChoice(workflow.actor, activityChoiceKey(workflow.activity, declaration.id));
+  const remembered = rememberedChoice(workflow.actor, activityChoiceKey(workflow.activity, declaration.id));
+  return isAutoChoice(remembered) ? remembered : undefined;
+}
+
+/** A list-like choice's answer to start from: the last one remembered while still an option, else the declaration's default */
+function startingChoice(declaration: ChoiceDeclaration, workflow: Workflow, subjects?: ChoiceSubjects): ChoiceValue | undefined {
+  if (REMEMBERABLE.includes(declaration.kind)) {
+    const last = rememberedChoice(workflow.actor, activityChoiceKey(workflow.activity, declaration.id))?.value;
+    if (typeof last === "string" && validChoice(declaration, last, workflow, subjects)) return last;
+  }
+  return declaration.default;
 }
 
 /**

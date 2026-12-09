@@ -9,7 +9,7 @@ import { promptControlHTML, readPromptControls, wirePromptControls, type PromptC
 import { actorToggleEntries } from "./engine.js";
 import { ruleFor } from "./rules.js";
 import { activityOf } from "./config.js";
-import { rememberedChoices } from "../rememberedChoices.js";
+import { autoChoices, rememberedChoices } from "../rememberedChoices.js";
 import { STANDING_CHOICES, storedStandings, type StandingChoice } from "../../services/rollBonuses/standing.js";
 
 /*
@@ -286,7 +286,7 @@ export async function editToggles(actor: Actor.Implementation): Promise<void> {
   const standings = storedStandings(actor);
   const choiceRows = standings.map((s, index) => `<div class="form-group"><label>${escape(s.label)}</label><div class="form-fields">`
     + `<select name="standing-${index}">${STANDING_CHOICES.map(c => `<option value="${c}"${c === s.choice ? " selected" : ""}>${escape(i18n(`midi-qol.Standing.${c}`))}</option>`).join("")}</select></div></div>`);
-  const remembered = rememberedChoices(actor);
+  const remembered = autoChoices(actor);
   const rememberedRows = remembered.map((c, index) => `<div class="form-group"><label>${escape(c.label)}</label><div class="form-fields">`
     + `<select name="remembered-${index}"><option value="keep" selected>${escape(c.valueLabel ?? String(c.value))}</option>`
     + `<option value="forget">${escape(i18n("midi-qol.RememberChoice.Forget"))}</option></select></div></div>`);
@@ -315,7 +315,8 @@ export async function editToggles(actor: Actor.Implementation): Promise<void> {
     return choice === "ask" ? [] : [{ ...s, choice }];
   });
   if (kept.length !== standings.length || kept.some((s, i) => s.choice !== standings[i]?.choice)) updates[`flags.${MODULE_ID}.bonusChoices`] = kept;
-  if (values.forget.length) updates[`flags.${MODULE_ID}.rememberedChoices`] = remembered.filter(c => !values.forget.includes(c.key));
+  // Ask each time: the answer stays, offered first
+  if (values.forget.length) updates[`flags.${MODULE_ID}.rememberedChoices`] = rememberedChoices(actor).map(c => values.forget.includes(c.key) ? { ...c, auto: false } : c);
   if (Object.keys(updates).length) await actor.update(updates);
 }
 
@@ -326,7 +327,7 @@ export function registerEntryOffers() {
     answerForm({ ...offerForm(data.title, data.options, data.detail) }, request));
   Hooks.on("getHeaderControlsActorSheetV2", (app: foundry.applications.api.DocumentSheetV2<Actor>, controls: foundry.applications.api.ApplicationV2.HeaderControlsEntry[]) => {
     const actor = app.document as Actor.Implementation;
-    if (!actor?.isOwner || (!actorToggleEntries(actor).length && !storedStandings(actor).length && !rememberedChoices(actor).length)) return;
+    if (!actor?.isOwner || (!actorToggleEntries(actor).length && !storedStandings(actor).length && !autoChoices(actor).length)) return;
     // Core runs a control's onClick (fvtt-types has only `action`)
     (controls as (typeof controls[number] | { label: string, icon: string, onClick: () => void })[]).push({
       label: "midi-qol.EntryToggles",

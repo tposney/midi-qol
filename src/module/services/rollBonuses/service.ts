@@ -8,7 +8,7 @@ import { configSettings, safeGetGameSetting } from "../../settings.js";
 import { askOwner, damageTypeOption, FIELDS_FORM, iconSelect, showIconSelects } from "../../lib/askOwner.js";
 import { approveBonus } from "./approval.js";
 import { reveals } from "../revealPolicy/service.js";
-import { bonusDamageTypeKey, rememberChoice, rememberCheckbox, rememberedChoice } from "../../lib/rememberedChoices.js";
+import { bonusDamageTypeKey, isAutoChoice, rememberChoice, rememberCheckbox, rememberedChoice } from "../../lib/rememberedChoices.js";
 import { standingKey } from "./standing.js";
 import type { PromptControl, PromptControlType } from "../promptControls/service.js";
 import { addCanMatter, canAfford, type BonusCost, type BonusEffect, type BonusPhase, type BonusRollKind, type Outcome } from "./rules.js";
@@ -206,18 +206,20 @@ function outcomeVisible(query: RollBonusQuery): boolean {
  */
 export async function chooseDamageType(types: readonly string[], label: string, actor?: Actor.Implementation, rememberKey?: string, askAgain = false): Promise<string | undefined> {
   if (types.length <= 1) return types[0];
-  const remembered = actor && rememberKey && !askAgain ? rememberedChoice(actor, rememberKey)?.value : undefined;
-  if (typeof remembered === "string" && types.includes(remembered)) return remembered;
+  const remembered = actor && rememberKey ? rememberedChoice(actor, rememberKey) : undefined;
+  if (!askAgain && isAutoChoice(remembered) && typeof remembered.value === "string" && types.includes(remembered.value)) return remembered.value;
+  // The last answer offered first
+  const last = typeof remembered?.value === "string" && types.includes(remembered.value) ? remembered.value : undefined;
   const typeLabel = (type: string) => configLabel("damage", type);
-  const content = `${iconSelect("damageType", types.map(damageTypeOption))}${actor && rememberKey ? rememberCheckbox("remember") : ""}`;
+  const content = `${iconSelect("damageType", types.map(damageTypeOption), last)}${actor && rememberKey ? rememberCheckbox("remember") : ""}`;
   const ask = { form: FIELDS_FORM, kind: "choice", title: label, content, buttons: [{ action: "ok", label: game.i18n?.localize("Confirm") ?? "OK", default: true }],
     timeoutMs: (configSettings.playerSaveTimeout ?? 0) * 1000, fallback: () => null };
   // The actor's owner, with the player save time-out (none: this client): the first type when not answered
   const chosen = (actor ? await askOwner<{ damageType?: string, remember?: boolean }>(actor, ask)
     : await foundry.applications.api.DialogV2.input({ window: { title: label }, content, rejectClose: false, render: (_event: Event, app: foundry.applications.api.DialogV2) => showIconSelects(app.element) }).catch(() => null)) as { damageType?: string, remember?: boolean } | null;
-  const type = typeof chosen?.damageType === "string" && types.includes(chosen.damageType) ? chosen.damageType : types[0];
-  if (chosen?.remember && actor && rememberKey && type)
-    await rememberChoice(actor, { key: rememberKey, value: type, label: `${label}: ${game.i18n?.localize("DND5E.DamageType") ?? "Damage type"}`, valueLabel: typeLabel(type) });
+  const type = typeof chosen?.damageType === "string" && types.includes(chosen.damageType) ? chosen.damageType : last ?? types[0];
+  if (chosen && actor && rememberKey && type)
+    await rememberChoice(actor, { key: rememberKey, value: type, auto: !!chosen.remember, label: `${label}: ${game.i18n?.localize("DND5E.DamageType") ?? "Damage type"}`, valueLabel: typeLabel(type) });
   return type;
 }
 

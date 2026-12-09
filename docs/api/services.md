@@ -38,7 +38,7 @@ Replaceable or extendable parts of midi. `MidiQOL.services.register(serviceId, p
 | `range` | Whether an activity's targets are in range, at long range or out of reach | module/services/range/service.ts:43 |
 | `responses` | The reactions a creature is offered when it is attacked, hit, missed, damaged or saves: activities, (contract 2) offers that aren't whole activities, and (contract 3) adjusting what the others offered | module/services/responses/service.ts:108 |
 | `revealPolicy` | What a user may learn of a use: DCs, save and hit results, AC, names, table results | module/services/revealPolicy/service.ts:104 |
-| `rollBonuses` | Bonuses offered on a roll (added dice, rerolls, a changed result), optional or automatic, by phase | module/services/rollBonuses/service.ts:225 |
+| `rollBonuses` | Bonuses offered on a roll (added dice, rerolls, a changed result), optional or automatic, by phase | module/services/rollBonuses/service.ts:227 |
 | `rollModifiers` | Advantage, disadvantage, critical, fumble, success/fail and min/max for a d20 roll, with the reason shown | module/services/rollModifiers/service.ts:49 |
 | `rollRequests` | How a target's save or check is asked for: the player's dialog, a chat card, Monk's TokenBar, Flash Rolls, Epic Rolls or a module's adapter; midi rolls the rest itself | module/services/rollRequests/service.ts:27 |
 | `saveOutcome` | Whether a save succeeded, once rolled (midi's: total >= DC; a rule may decide instead) | module/services/outcomeRules/service.ts:51 |

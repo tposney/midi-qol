@@ -9,7 +9,7 @@ import { configSettings } from "../../settings.js";
 import { unTimedExecuteAsGM } from "../../GMAction.js";
 import { listToggles, setToggle } from "../../lib/entries/offers.js";
 import { setStandingChoice, STANDING_CHOICES, storedStandings, type StandingChoice } from "../../services/rollBonuses/standing.js";
-import { forgetChoice, rememberedChoices } from "../../lib/rememberedChoices.js";
+import { autoChoices, forgetChoice } from "../../lib/rememberedChoices.js";
 import { heldRequests, incomingRequests, type IncomingRequest, type InlineChoice } from "../../lib/requests.js";
 import { bonusActionHint, isCastingOption } from "../../lib/entries/castingOffers.js";
 import { i18n, MODULE_ID } from "../../../midi-qol.js";
@@ -227,12 +227,12 @@ function resourcesHtml(actor: Actor.Implementation): string {
 
 /** The Choices tab: the creature's toggles, its bonuses' standing choices and its remembered choices (the sheet's
  * Toggles and choices window), changed at once; shown when it has any */
-const hasChoices = (actor: Actor.Implementation) => !!(listToggles(actor).length || storedStandings(actor).length || rememberedChoices(actor).length);
+const hasChoices = (actor: Actor.Implementation) => !!(listToggles(actor).length || storedStandings(actor).length || autoChoices(actor).length);
 function choicesHtml(actor: Actor.Implementation): string {
   const toggles = listToggles(actor).map(t => `<label class="checkbox midi-hub-choice"><input type="checkbox" data-hub-action="choiceToggle" data-key="${escape(t.key)}"${t.on ? " checked" : ""}> ${escape(t.label)}</label>`).join("");
   const standings = storedStandings(actor).map(s => `<div class="midi-hub-choice"><span class="midi-hub-label">${escape(s.label)}</span>${STANDING_CHOICES.map(c =>
     `<button type="button" class="midi-hub-standing${c === s.choice ? " active" : ""}" data-hub-action="standing" data-key="${escape(s.key)}" data-label="${escape(s.label)}" data-choice="${c}">${escape(i18n(`midi-qol.Standing.${c}`))}</button>`).join("")}</div>`).join("");
-  const remembered = rememberedChoices(actor).map(c => `<div class="midi-hub-choice"><span class="midi-hub-label">${escape(c.label)}: ${escape(c.valueLabel ?? String(c.value))}</span>
+  const remembered = autoChoices(actor).map(c => `<div class="midi-hub-choice"><span class="midi-hub-label">${escape(c.label)}: ${escape(c.valueLabel ?? String(c.value))}</span>
     <button type="button" data-hub-action="forgetChoice" data-key="${escape(c.key)}">${escape(i18n("midi-qol.RememberChoice.Forget"))}</button></div>`).join("");
   return [toggles && `<div class="midi-hub-row midi-hub-choices-toggles">${toggles}</div>`,
     standings && `<p class="hint">${escape(i18n("midi-qol.Standing.Hint"))}</p>${standings}`,
