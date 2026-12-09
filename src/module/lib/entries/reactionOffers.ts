@@ -1,7 +1,7 @@
 import type { Activity } from "../../../globals.js";
 import { register } from "../../api/services.js";
 import type { ResponseCandidate, ResponseQuery } from "../../services/responses/service.js";
-import { maxCastLevel } from "../../utils.js";
+import { usableNow } from "../usableNow.js";
 import { Workflow } from "../../Workflow.js";
 import { tokenFor } from "../tokenResolver.js";
 import { collectEntries, holds, registerAction, registerEvent, runEvent, type ActionRun, type EventContext } from "./engine.js";
@@ -29,8 +29,7 @@ export const REACTION_OFFERS = "reactionOffers";
 interface OfferList { candidates: ResponseCandidate[] }
 
 type ActivityLike = Activity & {
-  target?: { template?: { type?: string }, affects?: { type?: string, count?: string | number | null } },
-  _prepareUsageConfig?(config: object): object, _prepareUsageUpdates?(config: object, options: object): Promise<unknown>
+  target?: { template?: { type?: string }, affects?: { type?: string, count?: string | number | null } }
 };
 
 /** What a condition reads about an activity on offer */
@@ -44,21 +43,6 @@ async function matches(expression: unknown, activity: ActivityLike, run: ActionR
   return typeof expression === "string" && await holds(expression, { ...run.conditionData, offered: offeredData(activity) });
 }
 
-/** Whether the creature could use the activity now: dnd5e allows it, a spell is prepared with a slot, uses are left */
-async function usableNow(activity: ActivityLike, actor: Actor.Implementation): Promise<boolean> {
-  const item = activity.item as Item.Implementation | undefined;
-  if (!item || activity.canUse === false || item.getFlag("dnd5e", "cachedFor")) return false;
-  const system = item.system as { prepared?: number, method?: string, level?: number, attuned?: boolean, attunement?: string };
-  if (system.attunement === "required" && !system.attuned) return false;
-  if ((item.type as string) === "spell") {
-    if (system.prepared === 0 && system.method === "spell") return false;
-    if ((system.level ?? 0) > 0 && !["atwill", "innate"].includes(system.method ?? "") && (system.level ?? 0) > maxCastLevel(actor)) return false;
-  }
-  if (!activity._prepareUsageConfig || !activity._prepareUsageUpdates) return true;
-  const config = activity._prepareUsageConfig({ create: false });
-  if ((item.type as string) === "spell") foundry.utils.setProperty(config, "consume.spellSlot", false);
-  return !Array.isArray(await activity._prepareUsageUpdates(config, { returnErrors: true }));
-}
 
 const activityOf = (candidate: ResponseCandidate): ActivityLike | undefined =>
   candidate.activityUuid ? fromUuidSync(candidate.activityUuid, { strict: false }) as unknown as ActivityLike | undefined : undefined;

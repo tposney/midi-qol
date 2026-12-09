@@ -1,3 +1,5 @@
+import { configSettings } from "../settings.js";
+import { askOwner, damageTypeOption, FIELDS_FORM, iconSelect, registerOwnerForm } from "../lib/askOwner.js";
 import { tokenFor, tokenOf } from "../lib/tokenResolver.js";
 import { areaNeedsRules, areaUsedActivities, enteredEffects } from "../lib/entries/areaEvents.js";
 import { MidiActivity } from "./midiActivity.js";
@@ -136,15 +138,14 @@ async function regionDamageType(activity: MidiActivity, used: readonly object[],
   if (!types.size) return undefined;
   const given = workflow?.workflowOptions?.damageTypeChoice ?? Object.values(workflow?.choices ?? {}).find(v => typeof v === "string" && types.has(v));
   if (typeof given === "string" && types.has(given)) return given;
-  const labels = CONFIG.DND5E.damageTypes as Record<string, { label?: string }>;
   const first = [...types][0];
-  const chosen = await foundry.applications.api.DialogV2.wait({
-    window: { title: game.i18n?.format("midi-qol.REGION_BEHAVIOR.damageType.title", { name: activity.item?.name ?? "" }) ?? "" },
-    content: `<p>${foundry.utils.escapeHTML(i18n("midi-qol.REGION_BEHAVIOR.damageType.content"))}</p>`,
-    buttons: [...types].map((type, i) => ({ action: type, label: game.i18n?.localize(labels[type]?.label ?? type) ?? type, default: i === 0 })),
-    rejectClose: false
-  }).catch(() => undefined);
-  return typeof chosen === "string" && types.has(chosen) ? chosen : first;
+  const options = [...types].map(damageTypeOption);
+  const chosen = await askOwner<{ damageType?: string }>(workflow?.actor ?? activity.actor, { form: FIELDS_FORM, kind: "choice",
+    title: game.i18n?.format("midi-qol.REGION_BEHAVIOR.damageType.title", { name: activity.item?.name ?? "" }) ?? "",
+    content: `<div class="form-group stacked"><label>${foundry.utils.escapeHTML(i18n("midi-qol.REGION_BEHAVIOR.damageType.content"))}</label>${iconSelect("damageType", options, first)}</div>`,
+    buttons: [{ action: "ok", label: i18n("Confirm"), default: true }],
+    timeoutMs: (configSettings.playerSaveTimeout ?? 0) * 1000, fallback: () => null });
+  return chosen?.damageType && types.has(chosen.damageType) ? chosen.damageType : first;
 }
 
 const SIDE_COLORS: Record<string, number> = { left: 0x3b82f6, right: 0xf97316, inside: 0x3b82f6, outside: 0xf97316 };
@@ -160,32 +161,39 @@ async function chooseBarrierSide(activity: MidiActivity, regionDoc: RegionDocume
   const given = workflow?.workflowOptions?.choices?.barrierSide ?? workflow?.choices?.barrierSide;
   if (typeof given === "string" && (sides as string[]).includes(given)) return given as BarrierSide;
 
-  const drawing = canvas?.interface ? new PIXI.Graphics() : undefined;
-  if (drawing) {
-    const px = depth * (canvas!.dimensions?.distancePixels ?? 1);
-    for (const side of sides) for (const shape of shapes) {
-      drawing.beginFill(SIDE_COLORS[side], 0.35).lineStyle(2, SIDE_COLORS[side], 0.9);
-      if (shape.type === "line" && (side === "left" || side === "right")) drawing.drawPolygon(sideBand(shape, px, side));
-      else if (side === "inside") drawing.drawCircle(shape.x ?? 0, shape.y ?? 0, shape.radius ?? 0);
-      else if (side === "outside") drawing.drawCircle(shape.x ?? 0, shape.y ?? 0, (shape.radius ?? 0) + px).beginHole().drawCircle(shape.x ?? 0, shape.y ?? 0, shape.radius ?? 0).endHole();
+  // Both sides' shading, drawn on the asked client while its dialog is open
+  const px = depth * (canvas!.dimensions?.distancePixels ?? 1);
+  const shading = sides.flatMap(side => shapes.map(shape => ({ color: SIDE_COLORS[side],
+    ...(shape.type === "line" && (side === "left" || side === "right") ? { polygon: sideBand(shape, px, side) }
+      : { x: shape.x ?? 0, y: shape.y ?? 0, radius: shape.radius ?? 0, ...(side === "outside" ? { outer: (shape.radius ?? 0) + px } : {}) }) })));
+  const chosen = await askOwner<string>(workflow?.actor ?? activity.actor, { form: BARRIER_SIDE_FORM, kind: "choice", classes: ["midi-qol-barrier-side"], position: { top: 80 },
+    title: game.i18n?.format("midi-qol.REGION_BEHAVIOR.barrier.side.title", { name: activity.item?.name ?? "" }) ?? "",
+    content: `<p>${foundry.utils.escapeHTML(i18n("midi-qol.REGION_BEHAVIOR.barrier.side.content"))}</p><div class="midi-qol-barrier-shading" hidden data-shading="${foundry.utils.escapeHTML(JSON.stringify(shading))}"></div>`,
+    buttons: sides.map((side, i) => ({ action: side, default: i === 0, label: i18n(`midi-qol.REGION_BEHAVIOR.barrier.side.${side}`) })),
+    timeoutMs: (configSettings.playerSaveTimeout ?? 0) * 1000, fallback: () => sides[0] });
+  return typeof chosen === "string" && (sides as string[]).includes(chosen) ? chosen as BarrierSide : sides[0];
+}
+
+const BARRIER_SIDE_FORM = "midi-qol.barrierSide";
+type Shading = { color: number, polygon?: number[], x?: number, y?: number, radius?: number, outer?: number };
+/** The asked client: the sides shaded on its canvas until the dialog closes */
+export const registerRegionForms = () => registerOwnerForm(BARRIER_SIDE_FORM, {
+  read: (_form, action) => action,
+  render: element => {
+    const data = element.querySelector<HTMLElement>(".midi-qol-barrier-shading")?.dataset.shading;
+    if (!data || !canvas?.interface) return;
+    const drawing = new PIXI.Graphics();
+    for (const s of JSON.parse(data) as Shading[]) {
+      drawing.beginFill(s.color, 0.35).lineStyle(2, s.color, 0.9);
+      if (s.polygon) drawing.drawPolygon(s.polygon);
+      else if (s.outer) drawing.drawCircle(s.x!, s.y!, s.outer).beginHole().drawCircle(s.x!, s.y!, s.radius!).endHole();
+      else drawing.drawCircle(s.x!, s.y!, s.radius!);
       drawing.endFill();
     }
-    canvas!.interface!.addChild(drawing);
+    canvas.interface.addChild(drawing);
+    const gone = setInterval(() => { if (!element.isConnected) { clearInterval(gone); drawing.destroy(); } }, 250);
   }
-  try {
-    const chosen = await foundry.applications.api.DialogV2.wait({
-      window: { title: game.i18n?.format("midi-qol.REGION_BEHAVIOR.barrier.side.title", { name: activity.item?.name ?? "" }) ?? "" },
-      classes: ["midi-qol-barrier-side"],
-      content: `<p>${foundry.utils.escapeHTML(i18n("midi-qol.REGION_BEHAVIOR.barrier.side.content"))}</p>`,
-      buttons: sides.map((side, i) => ({ action: side, default: i === 0, label: i18n(`midi-qol.REGION_BEHAVIOR.barrier.side.${side}`) })),
-      position: { top: 80 },
-      rejectClose: false
-    }).catch(() => undefined);
-    return typeof chosen === "string" && (sides as string[]).includes(chosen) ? chosen as BarrierSide : sides[0];
-  } finally {
-    drawing?.destroy();
-  }
-}
+});
 
 /**
  * Gives a region midi's behaviours: from the activity's `regionBehavior` when enabled, else derived from the overtime

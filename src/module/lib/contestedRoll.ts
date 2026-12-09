@@ -9,11 +9,11 @@ import { tokenFor, tokenOf } from "./tokenResolver.js";
 import { error, GameSystemConfig, i18n, i18nFormat, MODULE_ID } from "../../midi-qol.js";
 import { SaveDetails, TokenOrDocument } from "../../globals.js";
 import { CardNoteRenderContext } from "../ChatClasses/CardNoteMessage.js";
-import { preferredActiveGM, rollAbility } from "../GMAction.js";
+import { rollAbility } from "../GMAction.js";
 import { MIDI_ROLL_ADAPTERS, rollTargetFor, type PlayerAsk } from "../services/rollRequests/adapters.js";
 import { rollRequest } from "../services/rollRequests/service.js";
 import type { RollMode, RollRequest } from "../services/rollRequests/types.js";
-import { getCachedDocument, getToken, getTokenDocument, playerFor, rollModeToMessageMode, validRollAbility } from "../utils.js";
+import { getCachedDocument, rollModeToMessageMode, validRollAbility, answererFor } from "../utils.js";
 import { addCardNote, registerCardNoteRenderer, renderLinkedMessage, visibleRollTotal } from "./cardNotes.js";
 import { tokenName } from "./tokenNames.js";
 import { configSettings } from "../settings.js";
@@ -129,10 +129,8 @@ export async function contestedRoll(data: {
   source.ability = validRollAbility(source.rollType, source.ability) ?? "";
   target.ability = validRollAbility(target.rollType, target.ability) ?? "";
 
-  let player1 = playerFor(sourceToken);
-  if (!player1?.active) player1 = preferredActiveGM();
-  let player2 = playerFor(targetToken);
-  if (!player2?.active) player2 = preferredActiveGM();
+  const player1 = answererFor(sourceToken);
+  const player2 = answererFor(targetToken);
   if (!player1 || !player2) return { result: undefined, rolls: [] };
   const normalizeRollType = (rt: string): string => {
     if (rt === "abil" || rt === "test") return "check";

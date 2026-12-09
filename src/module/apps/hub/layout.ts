@@ -89,6 +89,8 @@ export function applyLayout(element: HTMLElement) {
   for (const l of LAYOUTS) element.classList.toggle(`midi-hub-layout-${l}`, layout() === l);
   // Its size: the CSS zooms the docked hub (or the hub window's content) by it
   element.style.setProperty("--midi-hub-zoom", String(scale()));
+  // Its tooltips too: Foundry draws them outside the hub (#tooltip), with the hub's class (data-tooltip-class)
+  document.documentElement.style.setProperty("--midi-hub-zoom", String(scale()));
   const keys = keysOn();
   element.classList.toggle("midi-hub-keys", keys);
   barButtons(element).forEach((button, index) => {

@@ -25,7 +25,7 @@ import { initHiding } from "./lib/hiding.js";
 import { log, i18n, error, i18nFormat, warn, debugEnabled, GameSystemConfig, MODULE_ID, getStaticID, MIDI_IMPLYING_STATUSES } from "../midi-qol.js";
 import { saveDisplayMode } from "./lib/saveVisibility.js";
 import { configSettings, checkMechanic, safeGetGameSetting, safeSetGameSetting, playerControlsInvisibleTokens } from "./settings.js";
-import { checkIncapacitated, createConditionData, displayDSNForRoll, expireRollEffect, getCriticalDamage, getDeadStatus, getUnconsciousStatus, getVitalityDeadStatus, getWoundedStatus, hasUsedAction, hasUsedBonusAction, hasUsedReaction, notificationNotify, removeActionUsed, removeBonusActionUsed, removeReactionUsed, expireEffects, DSNMarkDiceDisplayed, evalAllConditionsAsync, hasCondition, MidiOptions, getVitalityItem, checkMagicResistanceAndVulnerability, isAutoFastForward, FastForwardRollType, buildRollChoices, selectBestRollChoice, getTokenPerimeterPolygon, closestPointOnPerimeter, measurePointDistance, setUserInitiatedTarget, dnd5eRollType, updateUserTargets, processTurnOverTime, toggleStatus, isActivityType, speakerFor, isMessageMode, queueActorEffects } from "./utils.js";
+import { checkIncapacitated, createConditionData, displayDSNForRoll, expireRollEffect, getCriticalDamage, getDeadStatus, getUnconsciousStatus, getVitalityDeadStatus, getWoundedStatus, hasUsedAction, hasUsedBonusAction, hasUsedReaction, notificationNotify, removeActionUsed, removeBonusActionUsed, removeReactionUsed, expireEffects, DSNMarkDiceDisplayed, evalAllConditionsAsync, hasCondition, MidiOptions, getVitalityItem, checkMagicResistanceAndVulnerability, isAutoFastForward, FastForwardRollType, buildRollChoices, selectBestRollChoice, getTokenPerimeterPolygon, closestPointOnPerimeter, measurePointDistance, setUserInitiatedTarget, dnd5eRollType, updateUserTargets, processTurnOverTime, toggleStatus, isActivityType, speakerFor, isMessageMode, queueActorEffects, vitalityUses } from "./utils.js";
 import { runConcentrationCheck, runDeathSave } from "./lib/creaturePoints.js";
 import { passedOverChoice } from "./lib/rollChoice.js";
 import { computeActivityTemplateTargets } from "./activities/activityHelpers.js";
@@ -477,10 +477,7 @@ export async function processWoundedStatus(actor: Actor.Implementation) {
     // Get current vitality value
     let currentVitality: number | undefined;
     if (vitalityItem) {
-      // @ts-expect-error uses exists on items with uses
-      const maxUses = vitalityItem.system.uses?.max ?? 0;
-      // @ts-expect-error uses exists on items with uses
-      const spentUses = vitalityItem.system.uses?.spent ?? 0;
+      const { max: maxUses, spent: spentUses } = vitalityUses(vitalityItem);
       currentVitality = maxUses - spentUses;
     }
 

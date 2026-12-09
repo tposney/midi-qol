@@ -18,9 +18,11 @@ export interface InteractionContext {
     /** What it acts on: a creature's token, a door (wall), a module's kind of placeable, or none for self */
     target?: InteractionTarget;
     targetKind: InteractionTargetKind;
-    /** Free data from the caller (a choice already made) */
+    /** Free data from the caller (a choice already made; `event`, the click that started it) */
     options: Record<string, unknown>;
 }
+/** The click that started the interaction: its Shift, Alt and Ctrl decide a roll's dialog and mode, as on a sheet */
+export declare const interactionEvent: (context: InteractionContext) => Event | undefined;
 export interface InteractionDefinition {
     label: string;
     icon?: string;

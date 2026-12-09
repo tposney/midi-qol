@@ -1,3 +1,4 @@
+import { tokenFor } from "../tokenResolver.js";
 import { Workflow } from "../../Workflow.js";
 import { registerMidiQuery, queryUser } from "../midiQueries.js";
 import { registerAction, type ActionRun } from "./engine.js";
@@ -49,8 +50,11 @@ function failsFor(run: ActionRun, forSpec: string | string[] | undefined): strin
   if (!forSpec) return undefined;
   const uuids = new Set<string>();
   for (const which of [forSpec].flat()) {
-    const tokens = which === "self"
-      ? ((run.found.actor ?? run.context.actor)?.getActiveTokens(false, true) as TokenDocument.Implementation[] | undefined ?? [])
+    // The bearer's token on the use's scene (any scene, not only the viewed one)
+    const self = (run.found.actor ?? run.context.actor) as Actor.Implementation | undefined;
+    const useToken = run.context.workflow?.token as Token.Implementation | TokenDocument.Implementation | undefined;
+    const scene = (useToken instanceof TokenDocument ? useToken.parent : useToken?.document?.parent) ?? undefined;
+    const tokens = which === "self" ? [self ? tokenFor(self, { scene }) : undefined].filter((t): t is TokenDocument.Implementation => !!t)
       : run.context.workflow?.targets.documents ?? [];
     for (const token of tokens) if (token.uuid) uuids.add(token.uuid);
   }

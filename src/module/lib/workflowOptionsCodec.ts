@@ -107,9 +107,9 @@ export const inheritableWorkflowOptions = <T>(options: T): T => decodeWorkflowOp
  * module's: stored on the card through a registered schema (its namespace), or, for now, as it is.
  */
 export const MIDI_OPTION_KEYS = new Set([
-  "activityId", "activityIdentifier", "addOptionalBonuses", "advantage", "allowIncapacitated", "asUser", "attackMode",
+  "activityId", "activityIdentifier", "addOptionalBonuses", "advantage", "askRemembered", "allowIncapacitated", "asUser", "attackMode",
   "attackPerTarget", "attackRollDSN", "attackSplit", "autoConsumeResource", "autoFastAttack", "autoRollAttack",
-  "autoRollDamage", "cardNote", "castUsesBonusAction", "castUsesReaction", "chain", "chatMessage", "checkGMStatus", "checkGMstatus", "choices", "damageTypeChoice",
+  "autoRollDamage", "cardNote", "castUsesBonusAction", "castUsesReaction", "chain", "chatMessage", "checkGMStatus", "checkGMstatus", "choices", "damageTypeChoice", "deferred",
   "configureDialog", "coverOrigin", "createWorkflow", "critical", "damageRollDSN", "disadvantage", "event", "excludeTargets",
   "fastForward", "fastForwardAbility", "fastForwardAttack", "fastForwardDamage", "fastForwardSet", "fixedDice",
   "forceCompletion", "forceTemplateTargeting", "formulaDSN", "fumble", "grantsActor", "grantsToken", "ignoreUserTargets",

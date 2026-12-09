@@ -70,7 +70,7 @@ export const midiPerception: MidiPerceptionProvider = {
     return _canSenseModes(observer.object, target.object, modeList(modes), { forceVision });
   },
   // The optional rule hiddenAdvantage per observer (src/rules/hiddenAdvantage.ts)
-  hiddenFrom: (target, observer) => perObserverHidden(target, observer),
+  hiddenFrom: (target, observer) => perObserverHidden(target, observer, askingForRules()),
   // vision-5e marks its imprecise modes (blindsight, tremorsense...)
   imprecise(modeId) {
     const mode: object | undefined = CONFIG.Canvas.detectionModes[modeId];
@@ -97,8 +97,14 @@ function provider(): PerceptionProvider | undefined {
   return perceptionService?.get();
 }
 
+/** midi's rules asking (canSee, canSense: unseen attackers and targets), not Foundry drawing the map */
+let rulesAsking = 0;
+export const askingForRules = () => rulesAsking > 0;
+
 export function sensesModes(observer: TokenDocument.Implementation, target: TokenDocument.Implementation, query: SenseQuery): string[] {
-  return provider()?.senses(observer, target, query) ?? midiPerception.senses(observer, target, query);
+  rulesAsking++;
+  try { return provider()?.senses(observer, target, query) ?? midiPerception.senses(observer, target, query); }
+  finally { rulesAsking--; }
 }
 
 export function isHiddenFrom(target: TokenDocument.Implementation, observer: TokenDocument.Implementation): boolean {

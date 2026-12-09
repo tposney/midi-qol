@@ -1,6 +1,6 @@
 import { i18n } from "../../../midi-qol.js";
 import { escape } from "./sections.js";
-import { recordEvents, recordKnowledge, type RecordEvent } from "../../services/combatRecord/service.js";
+import { recordEvents, recordKnowledge, type Knowledge, type RecordEvent } from "../../services/combatRecord/service.js";
 
 /*
  * From the combatRecord service: "since your last turn" in the hub's turn section and what is known about the
@@ -57,6 +57,25 @@ export function sinceLastTurn(token: TokenDocument.Implementation | undefined): 
   return { count: events.length, card: `<div class="midi-hub-card midi-hub-since"><strong>${escape(i18n("midi-qol.Record.Since"))}</strong><div class="midi-hub-card-totals">${escape(totals(events))}</div><ul>${shown}${more}</ul></div>` };
 }
 
+/** What is known about a creature, as chips' texts: AC range, saves seen, resistances, immunities, vulnerabilities, uses, notes */
+export function knowledgeChips(known: Knowledge): string[] {
+  const say = (key: string) => i18n(`midi-qol.Record.${key}`);
+  const type = damageTypeLabel;
+  const ability = (a: string) => i18n((CONFIG.DND5E.abilities as Record<string, { abbreviation?: string, label?: string } | undefined>)[a]?.abbreviation ?? a);
+  const parts: string[] = [];
+  if (known.ac) {
+    const { atLeast, atMost } = known.ac;
+    parts.push(`${say("AC")} ${atLeast !== undefined && atMost !== undefined ? (atLeast === atMost ? atLeast : `${atLeast}–${atMost}`) : atLeast !== undefined ? `≥ ${atLeast}` : `≤ ${atMost}`}`);
+  }
+  if (known.saves?.length) parts.push(`${say("Saves")}: ${known.saves.map(s => `${ability(s.ability)} ${s.succeeded}/${s.seen}`).join(", ")}`);
+  if (known.resists?.length) parts.push(`${say("Resists")} ${known.resists.map(type).join(", ")}`);
+  if (known.immune?.length) parts.push(`${say("Immune")} ${known.immune.map(type).join(", ")}`);
+  if (known.vulnerable?.length) parts.push(`${say("Vulnerable")} ${known.vulnerable.map(type).join(", ")}`);
+  if (known.uses?.length) parts.push(`${say("Uses")}: ${known.uses.join(", ")}`);
+  if (known.notes?.length) parts.push(...known.notes);
+  return parts;
+}
+
 /** What is known about each of the user's targets (Around me) */
 export function knowledgeHtml(): string {
   const rows: string[] = [];
@@ -64,19 +83,7 @@ export function knowledgeHtml(): string {
     const known = target.document.uuid ? recordKnowledge({ subject: target.document.uuid }) : undefined;
     if (!known) continue;
     const say = (key: string) => i18n(`midi-qol.Record.${key}`);
-    const type = damageTypeLabel;
-    const ability = (a: string) => i18n((CONFIG.DND5E.abilities as Record<string, { abbreviation?: string, label?: string } | undefined>)[a]?.abbreviation ?? a);
-    const parts: string[] = [];
-    if (known.ac) {
-      const { atLeast, atMost } = known.ac;
-      parts.push(`${say("AC")} ${atLeast !== undefined && atMost !== undefined ? (atLeast === atMost ? atLeast : `${atLeast}–${atMost}`) : atLeast !== undefined ? `≥ ${atLeast}` : `≤ ${atMost}`}`);
-    }
-    if (known.saves?.length) parts.push(`${say("Saves")}: ${known.saves.map(s => `${ability(s.ability)} ${s.succeeded}/${s.seen}`).join(", ")}`);
-    if (known.resists?.length) parts.push(`${say("Resists")} ${known.resists.map(type).join(", ")}`);
-    if (known.immune?.length) parts.push(`${say("Immune")} ${known.immune.map(type).join(", ")}`);
-    if (known.vulnerable?.length) parts.push(`${say("Vulnerable")} ${known.vulnerable.map(type).join(", ")}`);
-    if (known.uses?.length) parts.push(`${say("Uses")}: ${known.uses.join(", ")}`);
-    if (known.notes?.length) parts.push(...known.notes);
+    const parts = knowledgeChips(known);
     if (!parts.length) continue;
     rows.push(`<div class="midi-hub-row midi-hub-around midi-hub-known"><span class="midi-hub-label">${escape(say("Known").replace("{name}", known.name))}</span>${parts.map(p => `<span class="midi-hub-chip">${escape(p)}</span>`).join("")}</div>`);
   }

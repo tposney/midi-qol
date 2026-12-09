@@ -7,17 +7,22 @@ import { attackContext } from "../module/services/rollModifiers/attackRules.js";
 import { declareRule, ruleId, ruleValue } from "./registry.js";
 
 /*
- * Optional rule hiddenAdvantage. Per observer ("perObserver", "perObserverPassive"): whether a hiding creature is hidden
- * from a viewer, the answer midi's perception provider gives (its hiddenFrom). "perceptive": the Perceptive module
- * decides, as a rollModifiers contributor on attacks (its check is async).
+ * Optional rule hiddenAdvantage. On the map a hiding creature is hidden from each enemy that hasn't found it whatever the
+ * rule (midi's perception provider's hiddenFrom), except "perceptive", where the Perceptive module decides (a
+ * rollModifiers contributor on attacks: its check is async). For midi's unseen attacker and target rules it counts only
+ * with "perObserver" or "perObserverPassive"; "perObserverPassive" also lets a passive Perception at least the DC find it.
  */
 
 const PER_OBSERVER = ["perObserver", "perObserverPassive"];
 
-/** Per observer: a hiding target is hidden from an enemy viewer that can see, unless (passive) it beats the hide DC */
-export function perObserverHidden(target: TokenDocument.Implementation, viewer: TokenDocument.Implementation): boolean {
+/**
+ * Per observer: a hiding target is hidden from an enemy viewer that can see, unless (passive) it beats the hide DC
+ * @param forRules midi's rules asking (canSee): Hiding counts only with a per observer choice; the map always
+ */
+export function perObserverHidden(target: TokenDocument.Implementation, viewer: TokenDocument.Implementation, forRules = false): boolean {
   const mode = ruleValue("hiddenAdvantage");
-  if (!PER_OBSERVER.includes(mode as string)) return false;
+  if (mode === "perceptive") return false;
+  if (forRules && !PER_OBSERVER.includes(mode as string)) return false;
   if (target === viewer || !target.actor?.statuses.has(HIDING)) return false;
   if (target.disposition === viewer.disposition) return false;
   if (!viewer.sight.enabled && !configSettings.optionalRules.invisVision) return false;

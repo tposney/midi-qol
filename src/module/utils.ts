@@ -1,3 +1,5 @@
+import { usesOf } from "./lib/usableNow.js";
+import { askOwner, DOCUMENT_BUTTONS_FORM } from "./lib/askOwner.js";
 import { deprecation, RELEASES } from "./lib/compatLine.js";
 import { currentReactionCondition, DEPRECATED_REACTION_LABELS, reactionLabelOf, reactionTrigger, reactionTypeTable } from "./steps/reactionTriggers.js";
 import { tokenFor } from "./lib/tokenResolver.js";
@@ -2632,6 +2634,12 @@ export function untargetAllTokens(combat: Combat.Implementation) {
  * The actor's vitality item (a feature whose uses are the vitality pool), if any
  * @param actor the actor whose items are searched; none gives undefined
  */
+/** A vitality item's uses: its maximum, what is spent, what is left (none: zeros) */
+export function vitalityUses(item: Item.Implementation | null | undefined): { max: number, spent: number, value: number } {
+  const uses = (item?.system as { uses?: { max?: number | string | null, spent?: number, value?: number } } | undefined)?.uses;
+  return { max: Number(uses?.max) || 0, spent: Number(uses?.spent ?? 0), value: Number(uses?.value ?? 0) };
+}
+
 export function getVitalityItem(actor: Actor.Implementation | null | undefined): Item.Implementation | undefined {
   if (!actor) return undefined;
   const itemName = vitalityItemName();
@@ -2647,10 +2655,7 @@ export function getVitalityValue(actor: Actor.Implementation | null | undefined)
   if (!actor) return undefined;
 
   const vitalityItem = getVitalityItem(actor);
-  if (vitalityItem) {
-    // @ts-expect-error uses exists on items with uses
-    return vitalityItem.system.uses?.value ?? 0;
-  }
+  if (vitalityItem) return vitalityUses(vitalityItem).value;
 
   return undefined;
 }
@@ -2663,10 +2668,7 @@ export function getVitalityMax(actor: Actor.Implementation | null | undefined): 
   if (!actor) return undefined;
 
   const vitalityItem = getVitalityItem(actor);
-  if (vitalityItem) {
-    // @ts-expect-error uses exists on items with uses
-    return vitalityItem.system.uses?.max ?? 0;
-  }
+  if (vitalityItem) return vitalityUses(vitalityItem).max;
 
   return undefined;
 }
@@ -4300,27 +4302,17 @@ export async function removeEffectGranting(actor: Actor.Implementation, changeKe
     // @ts-expect-error fvtt-types v14 ActiveEffect
     await effect.update({ "system.changes": effectData.system.changes });
   }
-  if (typeof count.value === "string" && count.value.startsWith("ItemUses.")) {
-    const item = getOptionalItemUsesItemMatch(actor, count.value, true);
-    if (!item) return;
-    await item.update({ "system.uses.spent": Math.max(0, item.system.uses.spent + 1) });
-  }
-  if (typeof countAlt?.value === "string" && countAlt.value.startsWith("ItemUses.")) {
-    const item = getOptionalItemUsesItemMatch(actor, countAlt.value, true);
-    if (!item) return;
-    await item.update({ "system.uses.spent": Math.max(0, item.system.uses.spent + 1) });
-  }
-  if (typeof count.value === "string" && count.value.startsWith("ActivityUses.")) {
-    const activity = getOptionalActivityUsesActivityMatch(actor, count.value, true);
-    if (!activity) return;
-    // @ts-expect-error no dnd5e-types
-    await activity.update({ "uses.spent": Math.max(0, activity.uses.spent + 1) });
-  }
-  if (typeof countAlt?.value === "string" && countAlt.value.startsWith("ActivityUses.")) {
-    const activity = getOptionalActivityUsesActivityMatch(actor, countAlt.value, true);
-    if (!activity) return;
-    // @ts-expect-error no dnd5e-types
-    await activity.update({ "uses.spent": Math.max(0, activity.uses.spent + 1) });
+  for (const value of [count.value, countAlt?.value]) {
+    if (typeof value !== "string") continue;
+    if (value.startsWith("ItemUses.")) {
+      const item = getOptionalItemUsesItemMatch(actor, value, true);
+      if (!item) return;
+      await usesOf(item, { itemOnly: true })?.spend();
+    } else if (value.startsWith("ActivityUses.")) {
+      const activity = getOptionalActivityUsesActivityMatch(actor, value, true);
+      if (!activity || typeof activity === "number") return;
+      await usesOf(activity)?.spend();
+    }
   }
   const actorUpdates: any = {};
   // Consume one charge of an @field. A value dnd5e derives from a stored `spent` (legendary resistances and actions)
@@ -4363,16 +4355,24 @@ export function hasEffectGranting(actor: Actor.Implementation, key: string, sele
   return false;
 }
 
-export function maxCastLevel(actor: Actor.Implementation) {
-  if (configSettings.ignoreSpellReactionRestriction) return 9;
-  // @ts-expect-error no dnd5e-types
-  const spells = actor.system.spells;
-  if (!spells) return 0;
-  let pactLevel = spells.pact?.value ? spells.pact?.level : 0;
-  for (let i = 9; i > pactLevel; i--) {
-    if (spells[`spell${i}`]?.value > 0) return i;
+export interface SpellSlot { key: string, level: number, value: number, max: number, pact: boolean }
+
+/** The actor's spell slots with a maximum, levels 1–9 then the pact slots (MidiQOL.economy.spellSlots) */
+export function spellSlots(actor: Actor.Implementation | null | undefined): SpellSlot[] {
+  const spells = (actor?.system as { spells?: Record<string, { value?: number, max?: number, level?: number } | undefined> } | undefined)?.spells ?? {};
+  const slots: SpellSlot[] = [];
+  for (let level = 1; level <= 9; level++) {
+    const slot = spells[`spell${level}`];
+    if (Number(slot?.max)) slots.push({ key: `spell${level}`, level, value: Number(slot?.value ?? 0), max: Number(slot?.max), pact: false });
   }
-  return pactLevel;
+  const pact = spells.pact;
+  if (Number(pact?.max)) slots.push({ key: "pact", level: Number(pact?.level ?? 0), value: Number(pact?.value ?? 0), max: Number(pact?.max), pact: true });
+  return slots;
+}
+
+/** The highest level the actor has a slot left for (pact slots too); 0 for none */
+export function maxCastLevel(actor: Actor.Implementation): number {
+  return Math.max(0, ...spellSlots(actor).filter(slot => slot.value > 0).map(slot => slot.level));
 }
 
 /** The reaction trigger types with their prompt and label (steps/reactionTriggers.ts) */
@@ -4421,7 +4421,7 @@ export async function doReactions(targetRef: TokenOrDocument | string, triggerTo
     let player = playerFor(tokenFor(target));
     const usedReaction = hasUsedReaction(target.actor);
     if (getReactionSetting(player) === "none") return noResult;
-    if (!player || !player.active) player = ChatMessage.getWhisperRecipients("GM").find(u => u.active);
+    if (!player?.active) player = answererFor(target);
     if (!player) return noResult;
     let reactions: ReactionItem[] = [];
     let reactionCount = 0;
@@ -4777,8 +4777,35 @@ export async function promptReactions(
  * The user who acts for a token's actor, as `playerForActor` chooses.
  * @param target the token
  */
+/**
+ * One of the effects, asked of the actor's player (else the GM) as image buttons with the player save countdown
+ * (MidiQOL.pickEffect); undefined when closed or not answered
+ * @param actor the creature whose choice it is
+ * @param effects those offered
+ * @param options `content`: a line above the buttons; `timeout`: seconds (default the player save time-out)
+ */
+export async function pickEffect<E extends ActiveEffect.Implementation>(actor: Actor.Implementation | undefined, effects: E[], options: { content?: string, timeout?: number } = {}): Promise<E | undefined> {
+  if (!effects.length) return undefined;
+  const uuid = await askOwner<string>(actor, { form: DOCUMENT_BUTTONS_FORM, kind: "choice", title: `${i18n("CONTROLS.CommonSelect")} ${i18n("DOCUMENT.ActiveEffect")}`,
+    classes: ["midi-qol-choose-effect"], position: { width: 220 },
+    content: options.content ?? "", buttons: effects.map(effect => ({ action: effect.uuid ?? "", label: effect.name })),
+    timeoutMs: (options.timeout ?? configSettings.playerSaveTimeout ?? 0) * 1000, fallback: () => null });
+  return effects.find(effect => effect.uuid === uuid);
+}
+
 export function playerFor(target?: TokenOrDocument | null): User | null | undefined {
   return playerForActor(target?.actor);
+}
+
+/**
+ * Who answers for an actor now (MidiQOL.answererFor): its player (playerForActor) when connected, else the preferred
+ * active GM (the *Preferred GM* setting, else the active GM)
+ * @param target the actor, or a token of it
+ */
+export function answererFor(target?: Actor | TokenOrDocument | null): User.Implementation | undefined {
+  const actor = target instanceof Actor ? target : target?.actor;
+  const player = playerForActor(actor) as User.Implementation | undefined;
+  return player?.active ? player : preferredActiveGM() ?? undefined;
 }
 
 /**
@@ -7556,43 +7583,8 @@ export async function chooseEffect({ actor, token, item, workflow, options }: {
   const concentrationUuid = workflow?.concentrationId ? workflow.actor.effects.get(workflow.concentrationId)?.uuid : undefined;
   if (!targets || targets.count === 0) return;
 
-  const { DialogV2 } = foundry.applications.api;
-  const timeout = options?.timeout ?? configSettings.reactionTimeout ?? defaultTimeout;
-  let countdown: DialogCountdown | undefined;
-
-  const titleBase = `${i18n('CONTROLS.CommonSelect')} ${i18n('DOCUMENT.ActiveEffect')}`;
   const targetContent = `<p style="text-align:center"><b>${i18n('EFFECT.StatusTarget')}: [</b>${targets.documents.map((t) => t.name)}<b>]</b></p>`;
-
-  const buttons = effects.map(effect => ({
-    action: effect.uuid,
-    label: effect.name,
-    callback: () => effect,
-  }));
-
-  const chosenEffect = await DialogV2.wait({
-    window: { title: titleBase },
-    classes: ["midi-qol-choose-effect"],
-    position: { width: 220 },
-    content: targetContent,
-    buttons,
-    render: (_event, dialog) => {
-      dialog.element.querySelectorAll<HTMLButtonElement>(".form-footer button").forEach((btn) => {
-        const eff = fromUuidSync(btn.dataset.action ?? "") as ActiveEffect;
-        if (!eff) return;
-        const img = document.createElement('img');
-        img.src = eff.img as string;
-        const span = btn.querySelector("span");
-        if (span) span.dataset.tooltip = eff.name;
-        btn.prepend(img);
-      });
-      countdown ??= new DialogCountdown({ seconds: timeout, onExpire: () => dialog.close() });
-      countdown.attach(dialog.element);
-    },
-    close: () => {
-      countdown?.stop();
-    },
-  });
-
+  const chosenEffect = await pickEffect(workflow.actor, effects, { content: targetContent, timeout: options?.timeout });
   if (!chosenEffect || !(chosenEffect instanceof ActiveEffect)) return false;
 
   const effectData = chosenEffect.toObject();

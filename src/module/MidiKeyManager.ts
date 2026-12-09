@@ -22,6 +22,16 @@ export class MidiKeyManager {
       precedence: normalPrecedence
     });
 
+    keybindings.register("midi-qol", "AskAgain", {
+      name: i18n("midi-qol.AskAgain.Name") ?? "Ask again",
+      hint: i18n("midi-qol.AskAgain.Hint"),
+      editable: [
+        { key: "KeyP" }
+      ],
+      restricted: false,
+      precedence: normalPrecedence
+    });
+
     keybindings.register("midi-qol", "RollToggle", {
       name: i18n("midi-qol.RollToggle.Name") ?? "Roll Toggle",
       hint: i18n("midi-qol.RollToggle.Hint"),

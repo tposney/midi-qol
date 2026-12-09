@@ -4,6 +4,8 @@ import type { Activity } from "../../globals.js";
 import type { TableResultChoice } from "./tables.js";
 import { activityChoiceKey, rememberChoice, rememberCheckbox, rememberedChoice } from "./rememberedChoices.js";
 import { conditionsPresent } from "./entries/conditionRemoval.js";
+import { askOwner, damageTypeOption, FIELDS_FORM, iconSelect, type FormOption } from "./askOwner.js";
+import { configSettings } from "../settings.js";
 
 /*
  * Choices: named choices an activity declares
@@ -20,7 +22,7 @@ export interface ChoiceDeclaration {
   id: string;
   label?: string;
   kind: ChoiceKind;
-  options?: (string | { value: string, label?: string })[];
+  options?: (string | { value: string, label?: string, img?: string })[];
   /** Options from the use: the damage parts' types; the activity's effects (the chosen one is the one applied) */
   source?: "partTypes" | "effects";
   default?: ChoiceValue;
@@ -66,27 +68,32 @@ export function choiceDeclarations(activity: Activity | undefined | null): Choic
   return declared.filter((d): d is ChoiceDeclaration => !!d && typeof d.id === "string" && !!d.id && KINDS.includes(d.kind));
 }
 
-interface Option { value: string, label: string }
+/** An option; `img` shown beside its label in the choice's list (a damage type's icon, an effect's) */
+type Option = FormOption;
 
-function configOptions(record: Record<string, { label?: string } | string> | undefined): Option[] {
-  return Object.entries(record ?? {}).map(([value, entry]) => ({ value, label: game.i18n?.localize(typeof entry === "string" ? entry : entry?.label ?? value) ?? value }));
+function configOptions(record: Record<string, { label?: string, icon?: string } | string> | undefined): Option[] {
+  return Object.entries(record ?? {}).map(([value, entry]) => ({ value, label: game.i18n?.localize(typeof entry === "string" ? entry : entry?.label ?? value) ?? value,
+    ...(typeof entry === "object" && entry?.icon ? { img: entry.icon } : {}) }));
 }
 
 /** The options of a list-like choice */
 export function choiceOptions(declaration: ChoiceDeclaration, workflow: Workflow, subjects?: ChoiceSubjects): Option[] {
   if (declaration.kind === "conditions") return conditionChoices(declaration, workflow, subjects);
-  if (declaration.options?.length) return declaration.options.map(option => typeof option === "string"
-    ? { value: option, label: option } : { value: option.value, label: option.label ?? option.value });
+  if (declaration.options?.length) return declaration.options.map(option => {
+    const { value, label, img } = typeof option === "string" ? { value: option, label: undefined, img: undefined } : option;
+    if (declaration.kind === "damageType" && !label && !img) return damageTypeOption(value);
+    return { value, label: label ?? value, ...(img ? { img } : {}) };
+  });
   const dnd5e = CONFIG.DND5E;
   if (declaration.source === "partTypes") {
     const types = new Set<string>();
     for (const part of workflow.activity?.damage?.parts ?? []) for (const type of part.types ?? []) types.add(type);
-    return [...types].map(value => ({ value, label: game.i18n?.localize(dnd5e.damageTypes[value]?.label ?? value) ?? value }));
+    return [...types].map(damageTypeOption);
   }
   if (declaration.source === "effects") {
     return (workflow.activity?.effects ?? []).flatMap(profile => {
       const effect = workflow.activity?.item?.effects.get(profile._id ?? "");
-      return effect ? [{ value: effect.id ?? "", label: effect.name }] : [];
+      return effect ? [{ value: effect.id ?? "", label: effect.name, ...(effect.img ? { img: effect.img } : {}) }] : [];
     });
   }
   switch (declaration.kind) {
@@ -196,9 +203,7 @@ function choicesForm(declarations: ChoiceDeclaration[], workflow: Workflow, subj
         return `<fieldset class="midi-qol-choice-conditions"><legend>${label}${max !== undefined ? ` (${max})` : ""}</legend>${each}</fieldset>`;
       }
       default: {
-        const options = choiceOptions(declaration, workflow, subjects).map(option =>
-          `<option value="${escape(option.value)}" ${option.value === declaration.default ? "selected" : ""}>${escape(option.label)}</option>`).join("");
-        return `<div class="form-group"><label>${label}</label><select name="${name}">${options}</select></div>${rememberCheckbox(`${name}-remember`)}`;
+        return `<div class="form-group stacked"><label>${label}</label>${iconSelect(name, choiceOptions(declaration, workflow, subjects), declaration.default)}</div>${rememberCheckbox(`${name}-remember`)}`;
       }
     }
   });
@@ -227,14 +232,17 @@ const REMEMBERABLE: readonly ChoiceKind[] = ["damageType", "option", "ability", 
 
 /** Ask the choices; undefined when the dialog was closed. Answers ticked "Remember this choice" are kept for the actor */
 async function askChoices(declarations: ChoiceDeclaration[], workflow: Workflow, subjects?: ChoiceSubjects, title?: string): Promise<Record<string, ChoiceValue> | undefined> {
+  const actor = workflow.actor;
   for (;;) {
-    const data = await foundry.applications.api.DialogV2.input({
-      window: { title: title || `${workflow.activity?.name ?? workflow.item?.name ?? ""}: ${game.i18n?.localize(`${MODULE_ID}.Choices.Title`)}` },
+    // The actor's owner, with the player save time-out: on a time-out each choice's default, else its first option
+    const ask = { form: FIELDS_FORM, kind: "choice", title: title || `${workflow.activity?.name ?? workflow.item?.name ?? ""}: ${game.i18n?.localize(`${MODULE_ID}.Choices.Title`)}`,
       content: choicesForm(declarations, workflow, subjects),
-      ok: { label: game.i18n?.localize(`${MODULE_ID}.Choices.Confirm`) ?? "OK" },
-      rejectClose: false
-    });
+      buttons: [{ action: "ok", label: game.i18n?.localize(`${MODULE_ID}.Choices.Confirm`) ?? "OK", default: true }],
+      timeoutMs: (configSettings.playerSaveTimeout ?? 0) * 1000,
+      fallback: () => ({ [TIMED_OUT]: true }) };
+    const data = actor ? await askOwner<Record<string, unknown>>(actor, ask) : null;
     if (!data) return undefined;
+    if (data[TIMED_OUT]) return Object.fromEntries(declarations.map(declaration => [declaration.id, fallbackChoice(declaration, workflow, subjects)]));
     const answers = readForm(declarations, data as Record<string, unknown>, workflow, subjects);
     const invalid = declarations.filter(declaration => !validChoice(declaration, answers[declaration.id], workflow, subjects));
     if (!invalid.length) {
@@ -252,18 +260,64 @@ async function askChoices(declarations: ChoiceDeclaration[], workflow: Workflow,
   }
 }
 
+const TIMED_OUT = "timedOut";
+
+/** A choice not answered in time: its default, else its first option (none for a use's own kinds) */
+function fallbackChoice(declaration: ChoiceDeclaration, workflow: Workflow, subjects?: ChoiceSubjects): ChoiceValue {
+  if (declaration.default !== undefined) return declaration.default;
+  if (declaration.kind === "number") return declaration.min ?? 0;
+  if (declaration.kind === "allocate") return {};
+  if (declaration.kind === "targets" || declaration.kind === "conditions") return [];
+  return choiceOptions(declaration, workflow, subjects)[0]?.value ?? "";
+}
+
+/** The player's remembered answer to the choice, unless the use asks again (workflowOptions.askRemembered) */
+function rememberedFor(workflow: Workflow, declaration: ChoiceDeclaration) {
+  if (workflow.workflowOptions?.askRemembered || !REMEMBERABLE.includes(declaration.kind)) return undefined;
+  return rememberedChoice(workflow.actor, activityChoiceKey(workflow.activity, declaration.id));
+}
+
 /**
  * An entry's own choice (`choose`), asked when the entry is taken: its value, or undefined when the
  * dialog was closed. `choose.if` (an expression, checked by the caller) says when it is asked at all.
  */
 export async function askEntryChoice(declaration: ChoiceDeclaration, workflow: Workflow, subjects?: ChoiceSubjects, title?: string): Promise<ChoiceValue | undefined> {
-  // Supplied by the caller (workflowOptions.choices, by the rule's id), as an activity's choices are
-  const given = (workflow.workflowOptions?.choices as Record<string, unknown> | undefined)?.[declaration.id];
-  if (given !== undefined && validChoice(declaration, given, workflow, subjects)) return given;
-  const remembered = REMEMBERABLE.includes(declaration.kind) ? rememberedChoice(workflow.actor, activityChoiceKey(workflow.activity, declaration.id)) : undefined;
-  if (remembered && validChoice(declaration, remembered.value, workflow)) return remembered.value;
+  const known = answeredChoice(declaration, workflow, subjects);
+  if (known !== undefined) return known;
+  const asked = askedTogether.get(workflow);
+  if (asked?.has(declaration.id)) {
+    const value = asked.get(declaration.id);
+    asked.delete(declaration.id);
+    return value === CLOSED ? undefined : value as ChoiceValue;
+  }
   const answers = await askChoices([declaration], workflow, subjects, title);
   return answers?.[declaration.id];
+}
+
+/** Supplied by the caller (workflowOptions.choices, by the rule's id, as an activity's choices are), else remembered */
+function answeredChoice(declaration: ChoiceDeclaration, workflow: Workflow, subjects?: ChoiceSubjects): ChoiceValue | undefined {
+  const given = (workflow.workflowOptions?.choices as Record<string, unknown> | undefined)?.[declaration.id];
+  if (given !== undefined && validChoice(declaration, given, workflow, subjects)) return given;
+  const remembered = rememberedFor(workflow, declaration);
+  if (remembered && validChoice(declaration, remembered.value, workflow)) return remembered.value;
+  return undefined;
+}
+
+const CLOSED = Symbol("closed");
+/** Entry choices asked in one form (askEntryChoicesTogether), taken by askEntryChoice as each entry runs */
+const askedTogether = new WeakMap<Workflow, Map<string, ChoiceValue | typeof CLOSED>>();
+
+/**
+ * The choices of the entries taken at one event, asked in one form when there are several (Elemental Strike's and
+ * Empowered Strikes' damage types); a closed form declines them all
+ */
+export async function askEntryChoicesTogether(declarations: ChoiceDeclaration[], workflow: Workflow, subjects?: ChoiceSubjects): Promise<void> {
+  const toAsk = declarations.filter(declaration => answeredChoice(declaration, workflow, subjects) === undefined);
+  if (toAsk.length < 2) return;
+  const answers = await askChoices(toAsk, workflow, subjects);
+  const asked = askedTogether.get(workflow) ?? new Map();
+  askedTogether.set(workflow, asked);
+  for (const declaration of toAsk) asked.set(declaration.id, answers ? answers[declaration.id] : CLOSED);
 }
 
 /**
@@ -280,7 +334,7 @@ export async function resolveChoices(workflow: Workflow): Promise<boolean> {
     const kept = workflow.choices[declaration.id];
     if (kept !== undefined) continue;
     const given = supplied[declaration.id];
-    const remembered = REMEMBERABLE.includes(declaration.kind) ? rememberedChoice(workflow.actor, activityChoiceKey(workflow.activity, declaration.id)) : undefined;
+    const remembered = rememberedFor(workflow, declaration);
     if (given !== undefined && validChoice(declaration, given, workflow)) answers[declaration.id] = given;
     else if (remembered && validChoice(declaration, remembered.value, workflow)) answers[declaration.id] = remembered.value;
     else if (declaration.default !== undefined && !workflow.actor?.hasPlayerOwner) answers[declaration.id] = declaration.default;

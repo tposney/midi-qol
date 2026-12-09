@@ -17,7 +17,7 @@ import { colorChatMessageHandler, nsaMessageHandler, hideStuffHandler, hideRollU
 import { preferredActiveGM, processUndoDamageCard, timedAwaitExecuteAsGM, whisperRollToPlayer } from "./GMAction.js";
 import { registerOrphanAnimations } from "./lib/orphanAnimations.js";
 import { addViewAsPlayerOption } from "./ChatClasses/DamageCardMessage.js";
-import { damageActiveHas, untargetDeadTokens, untargetAllTokens, midiCustomEffect, removeReactionUsed, removeBonusActionUsed, expireRollEffect, removeActionUsed, setupOptionalBonusResets, dropCardChanges, expireEffects, processConcentrationRequestMessage, doConcentrationCheck, completeActivityUse, isAutoFastForward, areMidiKeysPressed, throttledScrollBottom, getVitalityItem, resolveItemMacro, resolveActivityMacro, doSyncRoll, getAppliedEffects, getTokenPerimeterPolygon, closestPointOnPerimeter, measurePointDistance, onUserManualTarget, toggleStatus, videoThumbnail, storedMacroMayRun, isFunctionMacroPath } from "./utils.js";
+import { damageActiveHas, untargetDeadTokens, untargetAllTokens, midiCustomEffect, removeReactionUsed, removeBonusActionUsed, expireRollEffect, removeActionUsed, setupOptionalBonusResets, dropCardChanges, expireEffects, processConcentrationRequestMessage, doConcentrationCheck, completeActivityUse, isAutoFastForward, areMidiKeysPressed, throttledScrollBottom, getVitalityItem, resolveItemMacro, resolveActivityMacro, doSyncRoll, getAppliedEffects, getTokenPerimeterPolygon, closestPointOnPerimeter, measurePointDistance, onUserManualTarget, toggleStatus, videoThumbnail, storedMacroMayRun, isFunctionMacroPath, vitalityUses } from "./utils.js";
 import { runConcentrationCheck } from "./lib/creaturePoints.js";
 import { releaseForcedNormalKeys } from "./lib/rollKeys.js";
 import { computeAdvantageFlagsSync } from "./lib/RollModifierTracker.js";
@@ -83,9 +83,7 @@ export let readyHooks = async () => {
     const vitalityItem = getVitalityItem(actor);
     if (!vitalityItem || vitalityItem.id !== item.id) return;
 
-    // @ts-expect-error uses exists on items with uses
-    const maxUses = item.system.uses?.max ?? 0;
-    const newVitality = maxUses - spentUpdate;
+    const newVitality = vitalityUses(vitalityItem).max - spentUpdate;
 
     await checkWounded(actor, {}, {} as any, userId, newVitality);
   });
@@ -1457,10 +1455,7 @@ Hooks.on("dnd5e.preApplyDamage", (actor, amount, updates, options) => {
     if (amount > totalHP) {
       const overflowDamage = amount - totalHP;
 
-      // @ts-expect-error uses exists on items with uses
-      const currentSpent = vitalityItem.system.uses?.spent ?? 0;
-      // @ts-expect-error uses exists on items with uses
-      const maxUses = vitalityItem.system.uses?.max ?? 0;
+      const { spent: currentSpent, max: maxUses } = vitalityUses(vitalityItem);
       const newSpent = Math.min(maxUses, currentSpent + overflowDamage);
 
       options.midiVitalityHandled = true;

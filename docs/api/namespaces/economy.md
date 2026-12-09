@@ -2,9 +2,9 @@
 
 [midi-qol API](../README.md) / Namespaces / economy
 
-MidiQOL.economy: the ledger, spend, refund, reset; what a use costs and why it can't be used now; the actor's policy per kind; cost and issue contributors
+MidiQOL.economy: the ledger, spend, refund, reset; what a use costs and why it can't be used now; whether its resources allow it now (usableNow); an activity's or item's uses, spell slots; the actor's policy per kind; cost and issue contributors
 
-Defined in `module/services/economy/api.ts:12`
+Defined in `module/services/economy/api.ts:14`
 
 ## Namespaces
 
@@ -28,15 +28,19 @@ Defined in `module/services/economy/api.ts:12`
 | [issues](#issues) | Why `activity` can't be used now (MidiQOL.economy.issues); `only`: those issue ids |
 | [kinds](#kinds) | Every budget kind: midi's three, then the registered ones; given an actor, whether each is tracked for it |
 | [ledger](#ledger) | The ledger for an actor or token: each budget kind's state (MidiQOL.economy.ledger) |
+| [maxCastLevel](#maxcastlevel) | The highest level the actor has a slot left for (pact slots too); 0 for none |
 | [movement](#movement) | The token's movement this turn, while its combat is running (none outside combat: Foundry records no history) |
 | [policy](#policy) | The actor's economy policy for a budget kind: from Enforce actions / reactions / bonus actions |
 | [refund](#refund) | Give one back (MidiQOL.economy.refund; a use undone): the count lowered, the window closed at none |
 | [registerKind](#registerkind) | Adds a budget kind (MidiQOL.economy.registerKind); returns its removal |
 | [reset](#reset) | Close the kind's window (MidiQOL.economy.reset): a rest, or setReactionUsed(actor, false) |
+| [spellSlots](#spellslots) | The actor's spell slots with a maximum, levels 1–9 then the pact slots (MidiQOL.economy.spellSlots) |
 | [spend](#spend) | Spends a kind (MidiQOL.economy.spend): opens the window or raises its count; `count` 0 only sets `counters`. |
 | [standUp](#standup) | A prone creature stands where it is (half its speed in combat; free out of combat) |
 | [takeDash](#takedash) | A Dash taken: counted on the turn window and the Dashing status set |
 | [takeDisengage](#takedisengage) | A Disengage taken: the Disengaged status until the turn's end |
+| [usableNow](#usablenow) | Whether the creature could use the activity now, the action economy aside (MidiQOL.economy.usableNow): dnd5e allows it, an attuned item, a prepared spell with a slot of its level or higher, and dnd5e's consumption check passes (uses, quantity). |
+| [uses](#uses) | The uses that count for an activity or item (MidiQOL.economy.uses): an activity's own when it has them, else its item's; an item's. |
 
 ## Functions
 
@@ -227,6 +231,24 @@ The ledger for an actor or token: each budget kind's state (MidiQOL.economy.ledg
 
 Defined in `module/services/economy/ledger.ts:237`
 
+### maxCastLevel
+
+```ts
+maxCastLevel(actor: Actor.Implementation): number
+```
+
+The highest level the actor has a slot left for (pact slots too); 0 for none
+
+**Parameters**
+
+| Name | Type | Description |
+|---|---|---|
+| `actor` | `Actor.Implementation` |  |
+
+**Returns** `number`
+
+Defined in `module/utils.ts:4374`
+
 ### movement
 
 ```ts
@@ -320,6 +342,24 @@ Close the kind's window (MidiQOL.economy.reset): a rest, or setReactionUsed(acto
 
 Defined in `module/services/economy/ledger.ts:332`
 
+### spellSlots
+
+```ts
+spellSlots(actor: Actor.Implementation | null | undefined): SpellSlot[]
+```
+
+The actor's spell slots with a maximum, levels 1–9 then the pact slots (MidiQOL.economy.spellSlots)
+
+**Parameters**
+
+| Name | Type | Description |
+|---|---|---|
+| `actor` | `Actor.Implementation \| null \| undefined` |  |
+
+**Returns** `SpellSlot[]`
+
+Defined in `module/utils.ts:4361`
+
 ### spend
 
 ```ts
@@ -393,3 +433,42 @@ A Disengage taken: the Disengaged status until the turn's end
 **Returns** `Promise<void>`
 
 Defined in `module/services/economy/movement.ts:80`
+
+### usableNow
+
+```ts
+usableNow(activity: UsableActivity, actor?: Actor.Implementation | undefined, options?: { ignoreSpellLimits?: boolean }): Promise<boolean>
+```
+
+Whether the creature could use the activity now, the action economy aside (MidiQOL.economy.usableNow): dnd5e allows it, an attuned item, a prepared spell with a slot of its level or higher, and dnd5e's consumption check passes (uses, quantity). A forward (dnd5e's free casting of a granted spell) is checked as the activity it forwards to, paying the forward's consumption, with no slot.
+
+**Parameters**
+
+| Name | Type | Description |
+|---|---|---|
+| `activity` | `UsableActivity` | the activity |
+| `actor?` | `Actor.Implementation \| undefined` | the creature (default: the activity's). Default `activity.actor ?? undefined` |
+| `options?` | `{ ignoreSpellLimits?: boolean }` | `ignoreSpellLimits`: a spell's preparation, slot and consumption not checked (*Ignore spell reaction restriction*). Default `{}` |
+
+**Returns** `Promise<boolean>`
+
+Defined in `module/lib/usableNow.ts:21`
+
+### uses
+
+```ts
+uses(document: Activity | Item.Implementation | null | undefined, options?: { itemOnly?: boolean }): Uses | undefined
+```
+
+The uses that count for an activity or item (MidiQOL.economy.uses): an activity's own when it has them, else its item's; an item's. None when neither has a maximum.
+
+**Parameters**
+
+| Name | Type | Description |
+|---|---|---|
+| `document` | `Activity \| Item.Implementation \| null \| undefined` | an activity or an item |
+| `options?` | `{ itemOnly?: boolean }` | `itemOnly`: an activity's item's uses, not its own. Default `{}` |
+
+**Returns** `Uses | undefined`
+
+Defined in `module/lib/usableNow.ts:67`

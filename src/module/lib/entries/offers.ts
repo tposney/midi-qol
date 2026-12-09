@@ -1,7 +1,9 @@
+import { registerRequestHandler, type IncomingRequest } from "../requests.js";
+import type { Activity } from "../../../globals.js";
+import { usesOf } from "../usableNow.js";
 import { i18n, MODULE_ID } from "../../../midi-qol.js";
 import { configSettings } from "../../settings.js";
-import { playerForActor } from "../../utils.js";
-import { askUser, registerRequestHandler, type IncomingRequest } from "../requests.js";
+import { askOwner, registerOwnerForm, answerForm } from "../askOwner.js";
 import type { FoundEntry } from "./types.js";
 import { promptControlHTML, readPromptControls, wirePromptControls, type PromptControlData } from "../../services/promptControls/service.js";
 import { actorToggleEntries } from "./engine.js";
@@ -14,14 +16,12 @@ import { STANDING_CHOICES, storedStandings, type StandingChoice } from "../../se
  * Offers at use and target events (a roll event's offers are rollBonuses').
  * - `toggle`: the entry runs while its actor's toggle for it is on (`flags.midi-qol.toggles`, set from the sheet's
  *   Toggles control or MidiQOL.entries.setToggle). Off by default.
- * - `ask`: the entry's actor's owner is asked through the request core (their player when connected, else the GM),
- *   with the reaction time-out and the GM able to answer "none" from the player list. One dialog per actor and event:
+ * - `ask`: the entry's actor's owner is asked (askOwner: their player when connected, else the GM), with the player
+ *   save time-out during the actor's own use, else the reaction time-out, and the GM able to answer "none". One dialog per actor and event:
  *   each entry a choice, a group's entries one choice among them (several only where they stack).
  * An entry's `activity` is its cost: one use of the activity (else of its item), offered only while one is left.
  * An entry's `cost` is uses spent from the actor's items by identifier, in order (`{ amount, from, label }`).
  */
-
-export const ENTRY_OFFER_REQUEST = "midi-qol.entryOffer";
 
 export interface OfferOption { key: string, label: string, img?: string, description?: string, cost?: string, group?: string, stacks?: boolean, /** Shown once it is ticked (the promptControls service) */ controls?: PromptControlData[] }
 
@@ -97,16 +97,8 @@ export async function payEntryConsumption(f: FoundEntry): Promise<boolean> {
   return result !== false;
 }
 
-/** What paying for the entry spends: one use of its activity, else of its item (none: free) */
-function costHolder(f: FoundEntry): { kind: "activity" | "item", holder: Usable } | undefined {
-  if (!f.entry.activity || consumingActivity(f)) return undefined;
-  const activity = entryActivity(f);
-  if (activity?.uses?.max) return { kind: "activity", holder: activity };
-  const item = activity?.item as unknown as Usable | undefined;
-  // @ts-expect-error no dnd5e-types
-  if (item && (activity?.item?.system.uses?.max)) return { kind: "item", holder: { ...item, uses: activity.item.system.uses } };
-  return undefined;
-}
+/** What paying for the entry spends: one use of its activity, else of its item (none: free; an activity that consumes for itself pays that way) */
+const costHolder = (f: FoundEntry) => !f.entry.activity || consumingActivity(f) ? undefined : usesOf(entryActivity(f) as Activity | undefined);
 
 type PoolItem = Item.Implementation & { identifier?: string, system: { uses?: { value?: number, max?: number | string | null, spent?: number } } };
 export type PoolReceipt = { item: PoolItem, taken: number }[];
@@ -134,9 +126,8 @@ export async function payEntryPools(f: FoundEntry): Promise<PoolReceipt | false>
   const receipt: PoolReceipt = [];
   let owed = cost.amount;
   for (const item of cost.pools) {
-    const taken = Math.min(owed, Number(item.system.uses?.value ?? 0));
+    const taken = await usesOf(item)?.spend(owed) ?? 0;
     if (taken <= 0) continue;
-    await item.update({ "system.uses.spent": Number(item.system.uses?.spent ?? 0) + taken } as never);
     receipt.push({ item, taken });
     owed -= taken;
     if (owed <= 0) break;
@@ -145,7 +136,7 @@ export async function payEntryPools(f: FoundEntry): Promise<PoolReceipt | false>
 }
 
 export async function refundEntryPools(receipt: PoolReceipt): Promise<void> {
-  for (const { item, taken } of receipt) await item.update({ "system.uses.spent": Math.max(0, Number(item.system.uses?.spent ?? 0) - taken) } as never);
+  for (const { item, taken } of receipt) await usesOf(item)?.refund(taken);
 }
 
 /** The entry can be paid for */
@@ -153,16 +144,11 @@ export function costAllows(f: FoundEntry): boolean {
   const pool = poolCost(f);
   if (pool && !(pool.amount <= pool.left)) return false;
   const cost = costHolder(f);
-  return !cost || (cost.holder.uses?.value ?? 0) > 0;
+  return !cost || cost.value > 0;
 }
 
 export async function spendEntryCost(f: FoundEntry): Promise<void> {
-  const cost = costHolder(f);
-  if (!cost) return;
-  const spent = (cost.holder.uses?.spent ?? 0) + 1;
-  if (cost.kind === "activity") await cost.holder.update?.({ "uses.spent": spent });
-  // @ts-expect-error no dnd5e-types
-  else await entryActivity(f)?.item?.update({ "system.uses.spent": spent });
+  await costHolder(f)?.spend();
 }
 
 export function offerOption(f: FoundEntry, key: string): OfferOption {
@@ -177,37 +163,31 @@ export function offerOption(f: FoundEntry, key: string): OfferOption {
   };
 }
 
-/** Ask the actor's owner which of `options` to take (keys); none on a time-out, a GM's "none" or a disconnect */
-export async function askOffers(actor: Actor.Implementation, title: string, options: OfferOption[], detail?: string): Promise<string[]> {
-  return (await askOfferChoices(actor, title, options, detail)).keys;
+/**
+ * Ask the actor's owner which of `options` to take (keys); none on a time-out, a GM's "none" or a closed dialog.
+ * `own`: offered during the actor's own use (the player save time-out), else a reaction (the reaction time-out)
+ */
+export async function askOffers(actor: Actor.Implementation, title: string, options: OfferOption[], detail?: string, own = false): Promise<string[]> {
+  return (await askOfferChoices(actor, title, options, detail, own)).keys;
 }
 
 /** What was taken: its keys, and each taken option's control values (promptControls) */
 export interface OfferAnswer { keys: string[], values: Record<string, Record<string, unknown>> }
 
 /** The options taken, with the values of their controls */
-export async function askOfferChoices(actor: Actor.Implementation, title: string, options: OfferOption[], detail?: string): Promise<OfferAnswer> {
+export async function askOfferChoices(actor: Actor.Implementation, title: string, options: OfferOption[], detail?: string, own = false): Promise<OfferAnswer> {
   const none: OfferAnswer = { keys: [], values: {} };
   if (!options.length) return none;
-  const player = playerForActor(actor) as User.Implementation | undefined;
-  const user = player?.active ? player : game.users?.activeGM ?? undefined;
-  if (!user) return none;
-  const request = askUser<string[] | OfferAnswer>(user, {
-    type: ENTRY_OFFER_REQUEST, data: { title, options, ...(detail ? { detail } : {}) }, kind: "offer", actorUuid: actor.uuid ?? undefined, label: title,
-    timeoutMs: (configSettings.reactionTimeout ?? 0) * 1000,
-    fallback: () => [],
+  const value = await askOwner<OfferAnswer | string[]>(actor, { ...offerForm(title, options, detail), kind: "offer",
+    timeoutMs: ((own ? configSettings.playerSaveTimeout : configSettings.reactionTimeout) ?? 0) * 1000,
+    fallback: () => none,
     gmChoices: { none: () => [] }
   });
-  try {
-    const { value } = await request.settled;
-    const known = new Set(options.map(o => o.key));
-    // The GM answering for the player gives a list of keys; the dialog gives keys and values
-    const answer: OfferAnswer = Array.isArray(value) ? { keys: value, values: {} } : value && typeof value === "object" ? value : none;
-    const keys = (answer.keys ?? []).filter(key => known.has(key));
-    return { keys, values: Object.fromEntries(Object.entries(answer.values ?? {}).filter(([key]) => keys.includes(key))) };
-  } catch {
-    return none;
-  }
+  const known = new Set(options.map(o => o.key));
+  // The GM answering for the player gives a list of keys; the dialog gives keys and values
+  const answer: OfferAnswer = Array.isArray(value) ? { keys: value, values: {} } : value && typeof value === "object" ? value : none;
+  const keys = (answer.keys ?? []).filter(key => known.has(key));
+  return { keys, values: Object.fromEntries(Object.entries(answer.values ?? {}).filter(([key]) => keys.includes(key))) };
 }
 
 const escape = (text: string) => foundry.utils.escapeHTML(text);
@@ -247,50 +227,32 @@ function offerContent(options: OfferOption[], detail?: string): string {
   return `<div class="midi-qol-entry-offers">${rows.join("")}</div>`;
 }
 
-/** On the asked client: the dialog, with the requester's countdown; closed when answered for the player */
-async function answerOffer(data: { title: string, options: OfferOption[], detail?: string }, request: IncomingRequest): Promise<OfferAnswer> {
-  const none: OfferAnswer = { keys: [], values: {} };
-  // Always its own dialog: an offer needs what it is about, its cost and what it does, which the
-  // hub's inbox line can't hold. The inbox lists it (its countdown, Show) as any request with a window.
-  const countdown = request.countdown();
-  let dialog: foundry.applications.api.DialogV2 | undefined;
-  request.onSettled(() => { void dialog?.close(); });
-  const chosen = await foundry.applications.api.DialogV2.wait({
-    window: { title: data.title },
-    content: offerContent(data.options, data.detail),
-    buttons: [
-      {
-        action: "use", label: i18n("midi-qol.Use"), default: true,
-        callback: (_event: Event, button: HTMLButtonElement): OfferAnswer => {
-          const form = button.form;
-          if (!form) return none;
-          const keys = Array.from(form.querySelectorAll<HTMLInputElement>(".midi-qol-entry-offers > label input:checked, .midi-qol-entry-offers fieldset > label input:checked")).map(input => input.value).filter(Boolean);
-          const values: OfferAnswer["values"] = {};
-          for (const key of keys) {
-            const controls = Array.from(form.querySelectorAll<HTMLElement>(".midi-qol-entry-offer-controls[data-offer]")).find(e => e.dataset.offer === key);
-            if (controls) values[key] = readPromptControls(controls);
-          }
-          return { keys, values };
-        }
-      },
-      { action: "none", label: game.i18n?.localize("None") ?? "None", callback: () => none }
-    ],
-    rejectClose: false,
-    render: (_event: Event, app: foundry.applications.api.DialogV2) => {
-      dialog = app;
-      countdown?.attach(app.element);
-      wirePromptControls(app.element);
-      showTickedControls(app.element);
-      app.element.querySelector(".midi-qol-entry-offers")?.addEventListener("change", event => {
-        if ((event.target as HTMLElement).closest(".midi-qol-entry-offer-controls")) return;
-        showTickedControls(app.element);
-      });
+const OFFER_FORM = "offer";
+export const ENTRY_OFFER_REQUEST = "midi-qol.entryOffer";
+const offerForm = (title: string, options: OfferOption[], detail?: string) => ({ form: OFFER_FORM, title, content: offerContent(options, detail),
+  buttons: [{ action: "use", label: i18n("midi-qol.Use"), default: true }, { action: "none", label: game.i18n?.localize("None") ?? "None" }] });
+
+/** On the asked client: the ticked options and their controls' values */
+const offerReader = {
+  read(form: HTMLFormElement, action: string): OfferAnswer {
+    if (action !== "use") return { keys: [], values: {} };
+    const keys = Array.from(form.querySelectorAll<HTMLInputElement>(".midi-qol-entry-offers > label input:checked, .midi-qol-entry-offers fieldset > label input:checked")).map(input => input.value).filter(Boolean);
+    const values: OfferAnswer["values"] = {};
+    for (const key of keys) {
+      const controls = Array.from(form.querySelectorAll<HTMLElement>(".midi-qol-entry-offer-controls[data-offer]")).find(e => e.dataset.offer === key);
+      if (controls) values[key] = readPromptControls(controls);
     }
-  }) as OfferAnswer | null | undefined;
-  if (request.settledHow) return none;
-  if (!await request.claim()) return none;
-  return chosen && typeof chosen === "object" ? chosen : none;
-}
+    return { keys, values };
+  },
+  render(element: HTMLElement) {
+    wirePromptControls(element);
+    showTickedControls(element);
+    element.querySelector(".midi-qol-entry-offers")?.addEventListener("change", event => {
+      if ((event.target as HTMLElement).closest(".midi-qol-entry-offer-controls")) return;
+      showTickedControls(element);
+    });
+  }
+};
 
 /**
  * The actor's toggles: key, label, on (MidiQOL.entries.toggles)
@@ -358,7 +320,10 @@ export async function editToggles(actor: Actor.Implementation): Promise<void> {
 }
 
 export function registerEntryOffers() {
-  registerRequestHandler(ENTRY_OFFER_REQUEST, answerOffer);
+  registerOwnerForm(OFFER_FORM, offerReader);
+  // The request type for a module asking an offer directly
+  registerRequestHandler(ENTRY_OFFER_REQUEST, (data: { title: string, options: OfferOption[], detail?: string }, request: IncomingRequest) =>
+    answerForm({ ...offerForm(data.title, data.options, data.detail) }, request));
   Hooks.on("getHeaderControlsActorSheetV2", (app: foundry.applications.api.DocumentSheetV2<Actor>, controls: foundry.applications.api.ApplicationV2.HeaderControlsEntry[]) => {
     const actor = app.document as Actor.Implementation;
     if (!actor?.isOwner || (!actorToggleEntries(actor).length && !storedStandings(actor).length && !rememberedChoices(actor).length)) return;

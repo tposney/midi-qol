@@ -4,9 +4,11 @@ import { standUp } from "./prone.js";
 import { budget, ledger, refund, reset, spend, registerBudgetKind, budgetKinds } from "./ledger.js";
 import { cost, grantAttacks, grantedAttacks } from "./cost.js";
 import { economyPolicy, issues } from "./issues.js";
+import { usableNow, usesOf } from "../../lib/usableNow.js";
+import { maxCastLevel, spellSlots } from "../../utils.js";
 /**
- * MidiQOL.economy: the ledger, spend, refund, reset; what a use costs and why it can't be used now; the actor's policy
- * per kind; cost and issue contributors
+ * MidiQOL.economy: the ledger, spend, refund, reset; what a use costs and why it can't be used now; whether its
+ * resources allow it now (usableNow); an activity's or item's uses, spell slots; the actor's policy per kind; cost and issue contributors
  */
 export declare const economyApi: {
     ledger: typeof ledger;
@@ -16,6 +18,10 @@ export declare const economyApi: {
     reset: typeof reset;
     cost: typeof cost;
     issues: typeof issues;
+    usableNow: typeof usableNow;
+    uses: typeof usesOf;
+    spellSlots: typeof spellSlots;
+    maxCastLevel: typeof maxCastLevel;
     policy: typeof economyPolicy;
     registerKind: typeof registerBudgetKind;
     kinds: typeof budgetKinds;

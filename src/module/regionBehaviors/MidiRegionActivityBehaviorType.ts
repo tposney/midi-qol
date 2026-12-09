@@ -1,7 +1,7 @@
 import { tokenFor, tokenOf } from "../lib/tokenResolver.js";
 import { MODULE_ID, i18n, error } from "../../midi-qol.js";
 import { queryUser } from "../lib/midiQueries.js";
-import { completeActivityUse, fromActorUuid, getToken, isValidTarget, itemIsMagical, playerForActor } from "../utils.js";
+import { completeActivityUse, fromActorUuid, isValidTarget, itemIsMagical, playerForActor, answererFor } from "../utils.js";
 import { preferredActiveGM, unTimedExecuteAsGM } from "../GMAction.js";
 import { V14RegionDocument, Activity } from "../../globals.js";
 import { lineOfEffectClear, withinAreaReach } from "../activities/activityHelpers.js";
@@ -519,8 +519,7 @@ export async function moveRegionsOnTurnChange(combat: Combat.Implementation, pre
       const combatant = combatantId ? combat.combatants.get(combatantId) : undefined;
       const actor = combatant?.actor;
       if (!actor || actor.uuid !== system.sourceActorUuid) continue;
-      const owner = moveDirection === "choose" ? playerForActor(actor) : undefined;
-      const mover = owner?.active ? owner : preferredActiveGM();
+      const mover = moveDirection === "choose" ? answererFor(actor) : preferredActiveGM();
       if (!mover?.isSelf) continue;
       const casterToken = combatant?.token;
       if (!casterToken) continue;

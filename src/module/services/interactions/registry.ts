@@ -1,6 +1,6 @@
 import type { Activity } from "../../../globals.js";
 import { Registry } from "../../api/registry.js";
-import { completeActivityUse } from "../../utils.js";
+import { completeActivityUse, measurePointDistance } from "../../utils.js";
 import { configSettings } from "../../settings.js";
 import { getDistance } from "../distance/service.js";
 import { budget, isTracked, spend, type BudgetKindId } from "../economy/ledger.js";
@@ -45,9 +45,13 @@ export interface InteractionContext {
   /** What it acts on: a creature's token, a door (wall), a module's kind of placeable, or none for self */
   target?: InteractionTarget;
   targetKind: InteractionTargetKind;
-  /** Free data from the caller (a choice already made) */
+  /** Free data from the caller (a choice already made; `event`, the click that started it) */
   options: Record<string, unknown>;
 }
+
+/** The click that started the interaction: its Shift, Alt and Ctrl decide a roll's dialog and mode, as on a sheet */
+export const interactionEvent = (context: InteractionContext): Event | undefined =>
+  context.options.event instanceof Event ? context.options.event : undefined;
 
 export interface InteractionDefinition {
   label: string;
@@ -188,7 +192,7 @@ function kindPoints(kind: InteractionTargetKind, target: InteractionTarget, subj
   catch (err) { reportServiceProblem("interactions", kind, "points() failed", err); return defaultPoints(target, subject); }
 }
 
-const measure = (from: ScenePoint, to: ScenePoint) => canvas!.grid!.measurePath([from, to] as never, {} as never).distance;
+const measure = (from: ScenePoint, to: ScenePoint) => measurePointDistance(from, to);
 
 /** Feet from the subject to the target: the kind's measure, else to the nearest of its points */
 function distanceTo(subject: TokenDocument.Implementation, target: InteractionTarget, kind: InteractionTargetKind): number {
@@ -469,7 +473,8 @@ export async function runInteraction(id: string, subjectRef: TargetRef, targetRe
   if (activity === false) return { done: false };
   if (activity) {
     const targetUuids = target instanceof TokenDocument && target.uuid ? [target.uuid] : [];
-    const workflow = await completeActivityUse(activity, { midiOptions: { targetUuids, workflowOptions: { targetConfirmation: "none" } } }, {}, {});
+    const event = interactionEvent(context);
+    const workflow = await completeActivityUse(activity, { ...(event ? { event } : {}), midiOptions: { targetUuids, workflowOptions: { targetConfirmation: "none" } } }, {}, {});
     return { done: !!workflow && !(workflow as { aborted?: boolean }).aborted, result: workflow };
   }
   if (!definition.run) return { done: false, reason: label("midi-qol.Interactions.Reason.unknown") };

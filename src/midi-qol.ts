@@ -23,6 +23,8 @@ import { conditionRulesApi } from "./rules/conditionRules.js";
 import { registerNearbyFoeRule } from "./rules/nearbyFoe.js";
 import { registerInvisAdvantageRule } from "./rules/invisAdvantage.js";
 import { registerHiddenAdvantageRule } from "./rules/hiddenAdvantage.js";
+import { registerKnowledgeHover } from "./module/apps/hub/knowledgeHover.js";
+import { answerForm, askOwner, registerOwnerForm, registerOwnerForms } from "./module/lib/askOwner.js";
 import { defineCombatRecordService } from "./module/services/combatRecord/service.js";
 import { registerCombatRecorder } from "./plugins/combatRecorder.js";
 import { registerAutoAnimationsPresenter } from "./plugins/autoAnimations.js";
@@ -131,7 +133,8 @@ import { run as runTestUse } from "./module/lib/testKit.js";
 import { installUse } from "./module/activities/useRelaunch.js";
 import { useAs } from "./module/activities/use.js";
 import { confirmTargets, setupTargets } from "./module/activities/useTargets.js";
-import { attachRegionActivityBehavior } from "./module/activities/regions.js";
+import { attachRegionActivityBehavior, registerRegionForms } from "./module/activities/regions.js";
+import { registerChooseTokensForm } from "./module/services/targetConfirmation/chooseTokens.js";
 import { planTeleport } from "./module/activities/teleport.js";
 import { cardDamageRolls, cardsApi } from "./module/lib/cardState.js";
 import { installFormulaAndPlacement } from "./module/rolls/formula.js";
@@ -156,7 +159,7 @@ import { setupMagicSight, drawnMagicSight } from './module/magicSight.js';
 import { SaferSocket, initGMActionSetup, registerInboxRollMode, setupSocket, socketlibSocket, unTimedExecuteAsGM, timedExecuteAsGM } from './module/GMAction.js';
 import { setupSheetQol } from './module/sheetQOL.js';
 import { TrapWorkflow, DamageOnlyWorkflow, Workflow, DummyWorkflow, targetedDamageBonusContributor } from './module/Workflow.js';
-import { addConcentrationDependent, damageTotals, sumRolls, addRollTo, addRollToAsync, applyTokenDamage, applyTokenDamageMany, canSee, canSense, canSenseModes, checkDistance, checkIncapacitated, checkNearby, chooseEffect, completeItemUse, computeCoverBonus, getCoverBonus, tokenAtPosition, createConditionData, throttledUpdate, displayDSNForRoll, doConcentrationCheck, doOverTimeEffect, evalAllConditions, evalCondition, findNearby, findNearbyCount, getCachedDocument, getChanges, getConcentrationEffect, getTokenDocument, getOrCreateTokenForActor, getOrCreateTokenForActorAsSet, getTokenPlayerName, getTokenPlayerNameForUser, getTraitMult, hasCondition, hasUsedBonusAction, hasUsedReaction, isValidTarget, midiRenderAttackRoll, midiRenderBonusDamageRoll, midiRenderDamageRoll, midiRenderOtherDamageRoll, midiRenderRoll, fromActorUuid, playerFor, playerForActor, raceOrType, reactionDialog, removeHiddenCondition, removeInvisibleCondition, removeReactionUsed, setActionUsed, setBonusActionUsed, setReactionUsed, hasUsedAction, tokenForActor, typeOrRace, validRollAbility, actorFromUuid, removeActionUsed, removeBonusActionUsed, getCheckRollModeFor, getSaveRollModeFor, completeActivityUse, checkActivityRange, unseenTargets, totalCoverTargets, modifyDamageBy, convertDuration, splitOvertimeSpec, isRangeCheckable, activityRanges, getItemFromEffectOrigin, addDependent, pendingCardChanges, createDamageDetail, activityHasEmanationNoTemplate, getVitalityItem, getVitalityValue, getVitalityMax, hasVitalitySystem, resolveItemMacro, resolveActivityMacro, setupMidiFlagTypes, initCoverConstants, ReactionDialog, sizeNumeric, restoreWorkflowTokenSets, setupMarkerChecks, setupCheckVision, toggleStatus, queueActorEffects } from "./module/utils.js";
+import { addConcentrationDependent, damageTotals, sumRolls, addRollTo, addRollToAsync, applyTokenDamage, applyTokenDamageMany, canSee, canSense, canSenseModes, checkDistance, checkIncapacitated, checkNearby, chooseEffect, pickEffect, completeItemUse, computeCoverBonus, getCoverBonus, tokenAtPosition, createConditionData, throttledUpdate, displayDSNForRoll, doConcentrationCheck, doOverTimeEffect, evalAllConditions, evalCondition, findNearby, findNearbyCount, getCachedDocument, getChanges, getConcentrationEffect, getTokenDocument, getOrCreateTokenForActor, getOrCreateTokenForActorAsSet, getTokenPlayerName, getTokenPlayerNameForUser, getTraitMult, hasCondition, hasUsedBonusAction, hasUsedReaction, isValidTarget, midiRenderAttackRoll, midiRenderBonusDamageRoll, midiRenderDamageRoll, midiRenderOtherDamageRoll, midiRenderRoll, fromActorUuid, playerFor, playerForActor, answererFor, raceOrType, reactionDialog, removeHiddenCondition, removeInvisibleCondition, removeReactionUsed, setActionUsed, setBonusActionUsed, setReactionUsed, hasUsedAction, tokenForActor, typeOrRace, validRollAbility, actorFromUuid, removeActionUsed, removeBonusActionUsed, getCheckRollModeFor, getSaveRollModeFor, completeActivityUse, checkActivityRange, unseenTargets, totalCoverTargets, modifyDamageBy, convertDuration, splitOvertimeSpec, isRangeCheckable, activityRanges, getItemFromEffectOrigin, addDependent, pendingCardChanges, createDamageDetail, activityHasEmanationNoTemplate, getVitalityItem, getVitalityValue, getVitalityMax, hasVitalitySystem, resolveItemMacro, resolveActivityMacro, setupMidiFlagTypes, initCoverConstants, ReactionDialog, sizeNumeric, restoreWorkflowTokenSets, setupMarkerChecks, setupCheckVision, toggleStatus, queueActorEffects } from "./module/utils.js";
 import { addFollowUp } from './module/followUps.js';
 import { highlightTokens } from './module/lib/tokenHighlight.js';
 import { ConfigPanel, openSettingsPanel } from './module/apps/ConfigPanel.js';
@@ -386,6 +389,7 @@ export const midiLoadApi = {
   checkIncapacitated,
   checkNearby,
   chooseEffect,
+  pickEffect,
   completeItemUse,
   completeActivityUse,
   addFollowUp,
@@ -488,7 +492,7 @@ export const midiLoadApi = {
     fromOnUse: rulesFromOnUse },
   /** Rules as data: entries for an item by its identifier, registered by a source; overlay items registered as rules; the automation report */
   rules: { ...rulesApi, registerOverlays: registerOverlayPack, unregisterOverlays: unregisterOverlayPack, registerOverlay, applyOverlayData, saveAsOverlay, overlayDiff, registerCreatureSettings, overlayToEdit, overlaySources, automation: automationReport },
-  requests: requestsApi,
+  requests: { ...requestsApi, askOwner, answerForm, registerForm: registerOwnerForm },
   /** midi's steps in dnd5e's damage calculation, by id: get, replace or add one, remove one, and the order they run in */
   damageCalculation: { get: getDamageCalculationStep, register: registerDamageCalculationStep, remove: removeDamageCalculationStep, order: damageCalculationOrder },
   UNMEASURABLE_DISTANCE,
@@ -532,6 +536,7 @@ export const midiLoadApi = {
   MQfromUuid: fromUuidSync,
   playerFor,
   playerForActor,
+  answererFor,
   processWoundedStatus,
   raceOrType,
   reactionDialog,
@@ -784,6 +789,9 @@ Hooks.once('init', async function () {
   registerCardWaits();
   registerUseChanges();
   registerMacroAction();
+  registerOwnerForms();
+  registerRegionForms();
+  registerChooseTokensForm();
   registerEntryOffers();
   registerCastingOffers();
   registerResponseEvents();
@@ -924,6 +932,7 @@ Hooks.once('init', async function () {
   registerClickToAttackSetting();
   registerRemindersSetting();
   registerLayoutSettings();
+  registerKnowledgeHover();
   setupTrackerPopout();
   registerOverlayPackSetting();
   registerVocabularySetting();

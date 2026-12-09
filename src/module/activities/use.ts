@@ -146,6 +146,8 @@ export async function prepareUse(used: MidiActivity, usage: ActivityUseConfigura
     if (used.midiProperties?.forceConsumeDialog === "always") dialog.configure = true;
     else if (used.midiProperties?.forceConsumeDialog === "never") dialog.configure = false;
   }
+  // Held as the use starts: remembered choices are asked again for it
+  if (usage.workflow && areMidiKeysPressed(usage.event as AugmentedEvent, "AskAgain")) usage.workflow.workflowOptions.askRemembered = true;
   const rollToggle = areMidiKeysPressed(usage.event as AugmentedEvent, "RollToggle");
   if (rollToggle && usage.workflow) {
     foundry.utils.setProperty(usage.workflow, "rollOptions.rollToggle", true);

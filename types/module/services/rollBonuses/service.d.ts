@@ -162,7 +162,7 @@ export declare function offeredForResult(candidate: {
  * The damage type a damage add with several types is taken as: the roller's remembered type while it is one
  * of the types, else asked, with "Remember this choice"
  */
-export declare function chooseDamageType(types: readonly string[], label: string, actor?: Actor.Implementation, rememberKey?: string): Promise<string | undefined>;
+export declare function chooseDamageType(types: readonly string[], label: string, actor?: Actor.Implementation, rememberKey?: string, askAgain?: boolean): Promise<string | undefined>;
 export declare function defineRollBonusesService(): void;
 /** A contributor's candidate, its id prefixed with the contributor's. */
 export type OfferedBonus = BonusCandidate & {

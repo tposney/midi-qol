@@ -4,7 +4,7 @@
 
 The turn checklist: what a creature's owner should know at its turn's start and before ending it; contributors add items; the panel
 
-Defined in `midi-qol.ts:593`
+Defined in `midi-qol.ts:598`
 
 ## Index
 
@@ -64,7 +64,7 @@ open(actor: Actor.Implementation): undefined
 
 **Returns** `undefined`
 
-Defined in `midi-qol.ts:593`
+Defined in `midi-qol.ts:598`
 
 ### register
 

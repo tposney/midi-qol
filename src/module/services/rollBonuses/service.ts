@@ -1,9 +1,11 @@
+import { usesOf } from "../../lib/usableNow.js";
 import type { Activity } from "../../../globals.js";
 import { diceChoices, rerollChosen, suggestLowChoices } from "../diceReroll/service.js";
 import { defineService, entries, reportServiceProblem } from "../../api/services.js";
 import type { Workflow } from "../../Workflow.js";
 import { addRollToAsync, setBonusActionUsed, setReactionUsed, setActionUsed, refreshRollTotal } from "../../utils.js";
-import { safeGetGameSetting } from "../../settings.js";
+import { configSettings, safeGetGameSetting } from "../../settings.js";
+import { askOwner, damageTypeOption, FIELDS_FORM, iconSelect, showIconSelects } from "../../lib/askOwner.js";
 import { approveBonus } from "./approval.js";
 import { reveals } from "../revealPolicy/service.js";
 import { bonusDamageTypeKey, rememberChoice, rememberCheckbox, rememberedChoice } from "../../lib/rememberedChoices.js";
@@ -202,21 +204,18 @@ function outcomeVisible(query: RollBonusQuery): boolean {
  * The damage type a damage add with several types is taken as: the roller's remembered type while it is one
  * of the types, else asked, with "Remember this choice"
  */
-export async function chooseDamageType(types: readonly string[], label: string, actor?: Actor.Implementation, rememberKey?: string): Promise<string | undefined> {
+export async function chooseDamageType(types: readonly string[], label: string, actor?: Actor.Implementation, rememberKey?: string, askAgain = false): Promise<string | undefined> {
   if (types.length <= 1) return types[0];
-  const remembered = actor && rememberKey ? rememberedChoice(actor, rememberKey)?.value : undefined;
+  const remembered = actor && rememberKey && !askAgain ? rememberedChoice(actor, rememberKey)?.value : undefined;
   if (typeof remembered === "string" && types.includes(remembered)) return remembered;
-  const typeLabel = (type: string) => CONFIG.DND5E.damageTypes[type]?.label ?? type;
-  const options = types.map(type => `<option value="${type}">${foundry.utils.escapeHTML(typeLabel(type))}</option>`).join("");
-  const chosen = await foundry.applications.api.DialogV2.prompt({
-    window: { title: label },
-    content: `<select name="damageType">${options}</select>${actor && rememberKey ? rememberCheckbox("remember") : ""}`,
-    ok: { callback: (_event: Event, button: HTMLButtonElement) => ({
-      type: (button.form?.elements.namedItem("damageType") as HTMLSelectElement | null)?.value,
-      remember: !!(button.form?.elements.namedItem("remember") as HTMLInputElement | null)?.checked
-    }) }
-  }).catch(() => undefined) as { type?: string, remember?: boolean } | undefined;
-  const type = typeof chosen?.type === "string" ? chosen.type : types[0];
+  const typeLabel = (type: string) => game.i18n?.localize(CONFIG.DND5E.damageTypes[type]?.label ?? type) ?? type;
+  const content = `${iconSelect("damageType", types.map(damageTypeOption))}${actor && rememberKey ? rememberCheckbox("remember") : ""}`;
+  const ask = { form: FIELDS_FORM, kind: "choice", title: label, content, buttons: [{ action: "ok", label: game.i18n?.localize("Confirm") ?? "OK", default: true }],
+    timeoutMs: (configSettings.playerSaveTimeout ?? 0) * 1000, fallback: () => null };
+  // The actor's owner, with the player save time-out (none: this client): the first type when not answered
+  const chosen = (actor ? await askOwner<{ damageType?: string, remember?: boolean }>(actor, ask)
+    : await foundry.applications.api.DialogV2.input({ window: { title: label }, content, rejectClose: false, render: (_event: Event, app: foundry.applications.api.DialogV2) => showIconSelects(app.element) }).catch(() => null)) as { damageType?: string, remember?: boolean } | null;
+  const type = typeof chosen?.damageType === "string" && types.includes(chosen.damageType) ? chosen.damageType : types[0];
   if (chosen?.remember && actor && rememberKey && type)
     await rememberChoice(actor, { key: rememberKey, value: type, label: `${label}: ${game.i18n?.localize("DND5E.DamageType") ?? "Damage type"}`, valueLabel: typeLabel(type) });
   return type;
@@ -391,13 +390,12 @@ export async function spendBonusCost(actor: Actor.Implementation, cost: BonusCos
   for (const [uuid, entry] of Object.entries(cost.itemUses ?? {})) {
     const item = fromUuidSync(uuid);
     if (!(item instanceof Item)) { report(`no item ${uuid}`); continue; }
-    // @ts-expect-error no dnd5e-types
-    await item.update({ "system.uses.spent": (item.system.uses?.spent ?? 0) + entry.cost });
+    await usesOf(item as Item.Implementation)?.spend(entry.cost);
   }
   for (const [uuid, entry] of Object.entries(cost.activityUses ?? {})) {
-    const activity = fromUuidSync(uuid) as { uses?: { spent?: number }, update?: (data: object) => Promise<unknown> } | null;
+    const activity = fromUuidSync(uuid) as Activity | null;
     if (!activity?.update) { report(`no activity ${uuid}`); continue; }
-    await activity.update({ "uses.spent": (activity.uses?.spent ?? 0) + entry.cost });
+    await usesOf(activity)?.spend(entry.cost);
   }
   for (const [slot, entry] of Object.entries(cost.spellSlots ?? {})) {
     const value = foundry.utils.getProperty(actor, `system.spells.${slot}.value`);
@@ -455,7 +453,7 @@ export async function applyOfferedBonus(bonus: OfferedBonus, ctx: BonusContext, 
     const pickedDice = selection?.dice ?? (Array.isArray(selection?.inputs.dice) ? selection.inputs.dice.filter((key): key is string => typeof key === "string") : undefined);
     if (effect.kind === "reroll" && effect.dice === "choose" && pickedDice) effect = { ...effect, picked: pickedDice };
     if (effect.kind === "add" && !effect.damageType && bonus.damageTypes?.length)
-      effect = { ...effect, damageType: await chooseDamageType(bonus.damageTypes, bonus.label, ctx.query.actor, bonusDamageTypeKey(standingKey(bonus))) };
+      effect = { ...effect, damageType: await chooseDamageType(bonus.damageTypes, bonus.label, ctx.query.actor, bonusDamageTypeKey(standingKey(bonus)), !!ctx.query.workflow?.workflowOptions?.askRemembered) };
     const targets = selection?.targets.length ? selection.targets : bonus.targets;
     const rollType = (ctx.roll.options as { type?: string }).type;
     if (targets?.length && ctx.query.kind === "damage" && effect.kind === "add" && ctx.query.workflow) {

@@ -1178,6 +1178,8 @@ export declare class Workflow {
                 fixedDice: FixedDice;
                 /** The activity's choices, by id: not asked */
                 choices: Record<string, ChoiceValue>;
+                /** Remembered choices not used: their prompts are shown (the Ask again key held as the use started) */
+                askRemembered: boolean;
                 /** A chain of triggered uses so far (Trigger Activity with a chain limit: Chromatic Orb's leaps) */
                 chain: import("./lib/chain.js").ChainState;
                 /** The damage type a part with several types is rolled as, decided earlier (a region's cast): not asked */
@@ -1889,6 +1891,7 @@ export declare function reactionOptionsOf(workflow: Workflow): {
         preview?: boolean | undefined;
         fixedDice?: FixedDice | undefined;
         choices?: Record<string, ChoiceValue> | undefined;
+        askRemembered?: boolean | undefined;
         chain?: ChainState | undefined;
         damageTypeChoice?: string | undefined;
         areaTargets?: boolean | undefined;
@@ -2055,6 +2058,8 @@ export type WorkflowOptions = InexactPartial<{
     fixedDice: FixedDice;
     /** The activity's choices, by id: not asked */
     choices: Record<string, ChoiceValue>;
+    /** Remembered choices not used: their prompts are shown (the Ask again key held as the use started) */
+    askRemembered: boolean;
     /** A chain of triggered uses so far (Trigger Activity with a chain limit: Chromatic Orb's leaps) */
     chain: import("./lib/chain.js").ChainState;
     /** The damage type a part with several types is rolled as, decided earlier (a region's cast): not asked */

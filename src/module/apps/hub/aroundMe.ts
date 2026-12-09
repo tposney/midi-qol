@@ -5,6 +5,8 @@ import { getDistance } from "../../services/distance/service.js";
 import { possibleReactors } from "../../services/economy/opportunity.js";
 import { coverFor } from "../../services/cover/service.js";
 import { tokenFor } from "../../lib/tokenResolver.js";
+import { usableNow } from "../../lib/usableNow.js";
+import type { Activity } from "../../../globals.js";
 
 /*
  * The hub's Around me tab. Threats (who has me in reach and could take an opportunity attack as
@@ -73,15 +75,15 @@ function standing(token: Token.Implementation): string {
   return row(i18n("midi-qol.Around.WhereIStand"), items);
 }
 
-function helping(token: Token.Implementation, actor: Actor.Implementation): string {
+async function helping(token: Token.Implementation, actor: Actor.Implementation): Promise<string> {
   const items: string[] = [];
   const allies = (canvas?.tokens?.placeables ?? []).filter(t => t !== token && t.actor && t.visible && t.document.disposition === token.document.disposition);
-  // My healing's reach: the longest of my heal uses (touch: 5)
+  // My healing's reach: the longest of my heal uses I could make now (touch: 5)
   let healReach = 0;
   for (const item of actor.items) {
-    const activities = (item.system as { activities?: Iterable<{ type?: string, range?: { units?: string, value?: number | string } }> }).activities ?? [];
+    const activities = (item.system as { activities?: Iterable<Activity & { range?: { units?: string, value?: number | string } }> }).activities ?? [];
     for (const activity of activities) {
-      if (activity.type !== "heal") continue;
+      if (activity.type !== "heal" || !await usableNow(activity, actor)) continue;
       const reach = activity.range?.units === "touch" ? 5 : activity.range?.units === "ft" ? Number(activity.range.value) || 0 : 0;
       healReach = Math.max(healReach, reach);
     }
@@ -112,8 +114,8 @@ function helping(token: Token.Implementation, actor: Actor.Implementation): stri
 }
 
 /** The Around me tab's body */
-export function aroundMeHtml(token: TokenDocument.Implementation | undefined, actor: Actor.Implementation): string {
+export async function aroundMeHtml(token: TokenDocument.Implementation | undefined, actor: Actor.Implementation): Promise<string> {
   const object = token?.object as Token.Implementation | undefined;
   if (!object) return "";
-  return [threats(object, actor), standing(object), knowledgeHtml(), helping(object, actor)].join("");
+  return [threats(object, actor), standing(object), knowledgeHtml(), await helping(object, actor)].join("");
 }

@@ -57,7 +57,9 @@ export declare const forcedMovement: {
     slide(target: TokenRef, options: {
         angle: number;
         distance: number;
-    }): Promise<ForcedMoveResult>;
+    }): Promise<{
+        moved: number;
+    }>;
     move: typeof run;
 };
 export {};

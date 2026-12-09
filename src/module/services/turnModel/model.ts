@@ -1,3 +1,4 @@
+import { spellSlots } from "../../utils.js";
 import type { Activity } from "../../../globals.js";
 import { MidiActivityChoiceDialog } from "../../apps/MidiActivityChoiceDialog.js";
 import { isAfterCast, isSpellRunning, isUnprepared } from "../../lib/afterCast.js";
@@ -121,7 +122,8 @@ async function cellsOf(actor: Actor.Implementation): Promise<ActivityCell[]> {
       const counted = uses?.max ? uses : system.uses?.max ? system.uses : undefined;
       const isSpell = (item.type as string) === "spell";
       const level = isSpell ? Number(system.level ?? 0) : undefined;
-      const slots = level ? Number((actor.system as { spells?: Record<string, { value?: number }> }).spells?.[`spell${level}`]?.value ?? 0) : undefined;
+      // Slots it can be cast with: its level or higher, pact slots too
+      const slots = level ? spellSlots(actor).filter(slot => slot.level >= level).reduce((sum, slot) => sum + slot.value, 0) : undefined;
       cells.push({
         uuid: activity.uuid ?? "", itemUuid: item.uuid ?? "", itemName: item.name, name: activity.name || item.name,
         img: ownImg(activity) || item.img || "", activation, type: activity.type,

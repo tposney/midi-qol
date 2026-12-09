@@ -7,7 +7,7 @@ import { askUser } from "../../lib/requests.js";
 import { tokenFor } from "../../lib/tokenResolver.js";
 import { configSettings } from "../../settings.js";
 import { installedModules } from "../../setupModules.js";
-import { CONCENTRATION_REQUEST, dnd5eRollType, playerForActor } from "../../utils.js";
+import { CONCENTRATION_REQUEST, dnd5eRollType, playerForActor, answererFor } from "../../utils.js";
 import type { Workflow } from "../../Workflow.js";
 import { MIDI_ROLL_ADAPTERS } from "./ids.js";
 import { epicRolls, flashRolls, listenForRollMessages, moduleRequest, moduleUse, monksTokenBar, type RollModule } from "./modules.js";
@@ -278,8 +278,7 @@ export const settingAdapter = (setting: string): string | undefined => settingAd
 export function rollSettingsFor(target: TokenOrDocument | Actor.Implementation, simulate: boolean
 ): { player: User | undefined, showRollDialog: boolean, GMprompt: string, adapter: string | undefined } {
   const actor = target instanceof Actor ? target : target.actor;
-  let player: User | null | undefined = playerForActor(actor);
-  if (!player || !player.active) player = preferredActiveGM();
+  const player = answererFor(actor);
   const gm = !!player?.isGM;
   const linked = target instanceof Actor ? !target.isToken : !!tokenFor(target)?.isLinked;
   const setting: string = !gm ? configSettings.playerRollSaves : linked ? configSettings.rollNPCLinkedSaves : configSettings.rollNPCSaves;

@@ -1,9 +1,9 @@
+import { getDistance } from "../distance/service.js";
 import { tokenFor } from "../../lib/tokenResolver.js";
 import { moveToken } from "../../../midi-qol.js";
 import { defineService, entries } from "../../api/services.js";
 import { configSettings } from "../../settings.js";
 import { getTokenDocument } from "../../utils.js";
-import { footprintDistance } from "../economy/opportunity.js";
 
 /*
  * forcedMovement (single): a creature moved without using its own movement (pushed, pulled, slid). Forced movement is a movement action that costs none of the creature's movement (dnd5e's `fall`, Foundry's
@@ -88,7 +88,7 @@ export function forcedAngle(request: ForcedMoveRequest): number | undefined {
 export function forcedDistance(request: ForcedMoveRequest): number {
   const grid = canvas!.grid!;
   if (request.direction !== "pull") return request.distance;
-  if (request.source) return Math.max(0, Math.min(request.distance, footprintDistance(request.token, request.source) - grid.distance));
+  if (request.source) return Math.max(0, Math.min(request.distance, getDistance(request.token, request.source) - grid.distance));
   if (request.point) {
     const at = centre(request.token);
     const gap = Math.floor(Math.hypot(request.point.x - at.x, request.point.y - at.y) / grid.size) * grid.distance;

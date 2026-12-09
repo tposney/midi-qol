@@ -26,7 +26,7 @@ import { missingSteps, reportAssembly, useStepChanges } from "./steps/api.js";
 import { flowVariant, getFlow } from "./steps/flows.js";
 import { ABORT, runSteps, SUSPEND, type EngineHost, type StepMove } from "./steps/engine.js";
 import { getDistance } from "./services/distance/service.js";
-import { midiFlagOn, speakerFor, userTargetsKeepingUndrawn, storedMacroMayRun, isFunctionMacroPath } from "./utils.js";
+import { midiFlagOn, speakerFor, userTargetsKeepingUndrawn, storedMacroMayRun, isFunctionMacroPath, answererFor, pickEffect } from "./utils.js";
 import { addCardNote } from "./lib/cardNotes.js";
 import { warn, debug, log, i18n, i18nFormat, busyWait, error, debugEnabled, MQItemMacroLabel, GameSystemConfig, MODULE_ID, MQActivityMacroLabel, MQDamageRollTypes } from "../midi-qol.js";
 import { TeleportOption } from "./activities/teleport.js";
@@ -47,7 +47,7 @@ import { BONUS_REQUEST, healingAdjustedRollTotal, createDamageDetail, reconstruc
 import { onUseTable, type OnUseTable } from "./lib/onUseTable.js";
 import { bonusCheck, defaultRollOptions, buildPreComputedAdvantageMap, checkActivityAbilities } from "./patching.js";
 import { collectRollModifiers } from "./services/rollModifiers/service.js";
-import { collectDamageContributions } from "./services/damageContributions/service.js";
+import { collectDamageContributions, type DamageContribution as ServiceDamageContribution } from "./services/damageContributions/service.js";
 import { reveals } from "./services/revealPolicy/service.js";
 import { criticalThresholdFor, raiseUseEvents } from "./lib/entries/useEvents.js";
 import { runOnUseLines } from "./lib/entries/onUseRun.js";
@@ -5570,7 +5570,7 @@ export class Workflow {
     }
     let owner = playerFor(target);
     if (!owner?.isGM && owner?.active) showRoll = true; // player save rolls are always shown
-    if (!owner?.active) owner = preferredActiveGM();
+    if (!owner?.active) owner = answererFor(target);
     if (!owner) owner = game.user;
 
     let rollMode = owner?.isGM ? this.defaultSaveMessageMode() : this.playerSaveMessageMode();
@@ -5837,8 +5837,7 @@ export class Workflow {
   ): Promise<{ saveRolls: Roll[], saveRollTotal: number } | null> {
     if (!target.actor || !result[0] || !await this.#failBonusesOffered(target.actor, result[0], rollType, rollAbility)) return null;
 
-    let owner = playerFor(target);
-    if (!owner?.active) owner = game.users?.find((u: User) => u.isGM && u.active);
+    const owner = answererFor(target);
     if (!owner) return null;
 
     const selector = `fail.${rollAbility || "all"}`;
@@ -6408,42 +6407,48 @@ export class Workflow {
   }
 
   /**
-   * The damageContributions service's damage: each contribution rolled with the use's roll data; without
-   * targets it joins the bonus damage (every target hit), with targets it goes to those targets only
-   * (addTargetedDamageBonus); each is its own damage message (createDamageMessages).
+   * The damageContributions service's damage, each rolled (rollContribution), in the damage roll step.
    */
   async rollDamageContributions(): Promise<void> {
     const found = await collectDamageContributions({ workflow: this, actor: this.actor, item: this.item, activity: this.activity });
-    if (!found.length) return;
-    // Critical as the use's own damage roll is, with its rules (midi's Critical Damage setting applies in configureDamage),
-    // without the item's own extra critical dice (Brutal Critical, Savage Attacks): those are the weapon roll's
+    for (const { contributor, contribution } of found) await this.rollContribution(contribution, { contributor });
+  }
+
+  /** Each contributor's contributions so far, for their keys */
+  #contributionCounts: Record<string, number> = {};
+
+  /**
+   * Damage contributed to this use, rolled with its roll data and critical as the use's own damage roll is (midi's
+   * Critical Damage setting, without the item's own extra critical dice: those are the weapon roll's). With targets it
+   * goes to those targets only (addTargetedDamageBonus), else it joins the bonus damage (every target hit); each is its
+   * own damage message. The damage roll step rolls the damageContributions service's; a rule or module adding damage
+   * after it (a target's failed save, with the damage rolled first) rolls its own here.
+   * @param contribution the damage: formula, type, label, targets, critical, name
+   * @param options `contributor`: who contributed it (its key and problems are reported under it)
+   */
+  async rollContribution(contribution: ServiceDamageContribution, { contributor = contribution.role }: { contributor?: string } = {}): Promise<void> {
+    const key = `${contributor}#${this.#contributionCounts[contributor] = (this.#contributionCounts[contributor] ?? 0) + 1}`;
     const useRoll = this.damageRolls?.[0];
     // @ts-expect-error no dnd5e-types
     const useCritical = !!(useRoll?.options?.isCritical ?? this.isCritical);
     // @ts-expect-error no dnd5e-types
     const { bonusDice: _bonusDice, bonusDamage: _bonusDamage, ...criticalRules } = (useRoll?.options?.critical ?? {}) as Record<string, unknown>;
     const rollData = (this.activity ?? this.item ?? this.actor)?.getRollData() ?? {};
-    const untargeted: Roll[] = [];
-    const counts: Record<string, number> = {};
-    for (const { contributor, contribution } of found) {
-      const key = `${contributor}#${counts[contributor] = (counts[contributor] ?? 0) + 1}`;
-      try {
-        const type = contribution.damageType ?? this.damageRolls?.[0]?.options?.type ?? MidiQOL.MQdefaultDamageType;
-        const critical = useCritical && contribution.critical !== false;
-        // @ts-expect-error no dnd5e-types
-        const roll: Roll = await new CONFIG.Dice.DamageRoll(contribution.formula, rollData, { type, flavor: contribution.label,
-          isCritical: critical, critical: { ...criticalRules, allow: critical } }).evaluate();
-        if (contribution.targets?.length) this.addTargetedDamageBonus({ targets: [...contribution.targets], amount: roll.total ?? 0, type, label: contribution.label });
-        else untargeted.push(roll);
-        // Tagged: told apart from other bonus damage by the tag, not by object (a rebuilt use's rolls are copies)
-        foundry.utils.setProperty(roll, `options.${MODULE_ID}.contribution`, { key, targeted: !!contribution.targets?.length, ...(contribution.name ? { name: contribution.name } : {}) });
-        this.#contributions.push({ key, role: contribution.role, rolls: [roll] });
-        if (this.workflowOptions?.damageRollDSN !== false) await this.throwDamageDice(roll);
-      } catch (err) {
-        reportServiceProblem("damageContributions", contributor, `${contribution.label}: rolling it failed`, err);
-      }
+    try {
+      const type = contribution.damageType ?? useRoll?.options?.type ?? MidiQOL.MQdefaultDamageType;
+      const critical = useCritical && contribution.critical !== false;
+      // @ts-expect-error no dnd5e-types
+      const roll: Roll = await new CONFIG.Dice.DamageRoll(contribution.formula, rollData, { type, flavor: contribution.label,
+        isCritical: critical, critical: { ...criticalRules, allow: critical } }).evaluate();
+      if (contribution.targets?.length) this.addTargetedDamageBonus({ targets: [...contribution.targets], amount: roll.total ?? 0, type, label: contribution.label });
+      // Tagged: told apart from other bonus damage by the tag, not by object (a rebuilt use's rolls are copies)
+      foundry.utils.setProperty(roll, `options.${MODULE_ID}.contribution`, { key, targeted: !!contribution.targets?.length, ...(contribution.name ? { name: contribution.name } : {}) });
+      this.#contributions.push({ key, role: contribution.role, rolls: [roll] });
+      if (this.workflowOptions?.damageRollDSN !== false) await this.throwDamageDice(roll);
+      if (!contribution.targets?.length) await this.setBonusDamageRolls([...(this.bonusDamageRolls ?? []), roll]);
+    } catch (err) {
+      reportServiceProblem("damageContributions", contributor, `${contribution.label}: rolling it failed`, err);
     }
-    if (untargeted.length) await this.setBonusDamageRolls([...(this.bonusDamageRolls ?? []), ...untargeted]);
   }
 
   /** This use's damage messages (createDamageMessages), by contribution key: on its card's state, so a rebuilt use finds them */
@@ -6638,7 +6643,7 @@ export class Workflow {
         await this.flushCardWrites(); // a person decides next
         const formula = (c: OfferedBonus) => c.effect.kind === "add" ? ` (+${c.effect.formula})` : "";
         const ids = await askOffers(this.actor, `${this.actor.name} - ${i18n("DND5E.Attack")}`,
-          standing.ask.map(c => ({ key: c.id, label: `${c.label}${formula(c)}`, img: c.img, description: c.description })));
+          standing.ask.map(c => ({ key: c.id, label: `${c.label}${formula(c)}`, img: c.img, description: c.description })), undefined, true);
         chosen.push(...standing.ask.filter(c => ids.includes(c.id)));
       }
       for (const c of standing.armed) await setStandingChoice(this.actor, standingKey(c), "ask", c.label);
@@ -6684,7 +6689,7 @@ export class Workflow {
     if (standing.ask.length) {
       await this.flushCardWrites(); // a person decides next
       askedIds = await askOffers(this.actor, `${this.actor.name} - ${i18n("DND5E.Damage")}`,
-        standing.ask.map(c => ({ key: c.id, label: c.label, img: c.img, description: c.description })));
+        standing.ask.map(c => ({ key: c.id, label: c.label, img: c.img, description: c.description })), undefined, true);
     }
     const chosen = [...offered.filter(c => !c.optional), ...standing.apply, ...standing.ask.filter(c => askedIds.includes(c.id))];
     for (const c of standing.armed) await setStandingChoice(this.actor, standingKey(c), "ask", c.label);
@@ -6693,7 +6698,7 @@ export class Workflow {
       if (!(await approveBonus(c, ctx))) continue;
       // Several types: the remembered one, else asked; then its own typed roll
       if (c.effect.kind === "add" && !c.effect.damageType && (c.damageTypes?.length ?? 0) > 1) {
-        const type = await chooseDamageType(c.damageTypes!, c.label, this.actor, bonusDamageTypeKey(standingKey(c)));
+        const type = await chooseDamageType(c.damageTypes!, c.label, this.actor, bonusDamageTypeKey(standingKey(c)), !!this.workflowOptions?.askRemembered);
         if (type) c = { ...c, effect: { ...c.effect, damageType: type } };
       }
       this.beforeDamageBonuses.push(c);
@@ -7395,32 +7400,8 @@ export class Workflow {
       return [];
     }
     await this.flushCardWrites(); // a person decides next
-    const { DialogV2 } = foundry.applications.api;
-    const buttons = effects.map(effect => ({
-      action: effect.uuid ?? "",
-      label: effect.name,
-      callback: () => effect,
-    }));
-    const result = await DialogV2.wait({
-      window: { title: `${i18n('CONTROLS.CommonSelect')} ${i18n('DOCUMENT.ActiveEffect')}` },
-      classes: ["midi-qol-choose-effect"],
-      position: { width: 220 },
-      buttons,
-      render: (_event, dialog) => {
-        dialog.element.querySelectorAll<HTMLButtonElement>(".form-footer button").forEach((btn) => {
-          const eff = fromUuidSync(btn.dataset.action ?? "") as ActiveEffect.Implementation;
-          if (!eff) return;
-          const img = document.createElement('img');
-          img.src = eff.img as string ?? "";
-          const span = btn.querySelector("span");
-          if (span) span.dataset.tooltip = eff.name;
-          btn.prepend(img);
-        });
-      },
-    });
-    const chosen = effects.find(effect => effect === result);
-    if (!chosen) return [];
-    return [chosen];
+    const chosen = await pickEffect(this.actor, effects);
+    return chosen ? [chosen] : [];
   }
 }
 export class SavesFirstWorkflow extends Workflow {
@@ -7695,6 +7676,8 @@ export type WorkflowOptions = InexactPartial<{
   fixedDice: FixedDice;
   /** The activity's choices, by id: not asked */
   choices: Record<string, ChoiceValue>;
+  /** Remembered choices not used: their prompts are shown (the Ask again key held as the use started) */
+  askRemembered: boolean;
   /** A chain of triggered uses so far (Trigger Activity with a chain limit: Chromatic Orb's leaps) */
   chain: import("./lib/chain.js").ChainState;
   /** The damage type a part with several types is rolled as, decided earlier (a region's cast): not asked */

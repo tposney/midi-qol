@@ -4,7 +4,7 @@
 
 Interactions (Hide, Search, Help, Grapple; a module adds doors, locks, objects): register, available, run
 
-Defined in `midi-qol.ts:563`
+Defined in `midi-qol.ts:568`
 
 ## Namespaces
 
@@ -47,7 +47,7 @@ What the subject is offered against the target (none: itself): every interaction
 
 **Returns** `InteractionOffer[]`
 
-Defined in `module/services/interactions/registry.ts:421`
+Defined in `module/services/interactions/registry.ts:425`
 
 ### has
 
@@ -66,7 +66,7 @@ Whether the subject has anything to do with the target at all (wherever it stand
 
 **Returns** `boolean`
 
-Defined in `module/services/interactions/registry.ts:407`
+Defined in `module/services/interactions/registry.ts:411`
 
 ### list
 
@@ -78,7 +78,7 @@ list(): { id: string, label: string, targets: InteractionTargetKind[], range?: n
 
 **Returns** `{ id: string, label: string, targets: InteractionTargetKind[], range?: number | "reach", sight?: boolean }[]`
 
-Defined in `module/services/interactions/registry.ts:494`
+Defined in `module/services/interactions/registry.ts:499`
 
 ### register
 
@@ -97,7 +97,7 @@ register(id: string, definition: InteractionDefinition): () => void
 
 **Returns** `() => void`
 
-Defined in `module/services/interactions/registry.ts:115`
+Defined in `module/services/interactions/registry.ts:119`
 
 ### registerTargetKind
 
@@ -116,7 +116,7 @@ registerTargetKind(id: string, definition: TargetKindDefinition): () => void
 
 **Returns** `() => void`
 
-Defined in `module/services/interactions/registry.ts:145`
+Defined in `module/services/interactions/registry.ts:149`
 
 ### run
 
@@ -137,7 +137,7 @@ Do an interaction: refused with its reason when it can't be done now
 
 **Returns** `Promise<InteractionResult>`
 
-Defined in `module/services/interactions/registry.ts:452`
+Defined in `module/services/interactions/registry.ts:456`
 
 ### searchSkills
 
@@ -149,7 +149,7 @@ The skills a Search can be made with (the GM's setting: Perception and Investiga
 
 **Returns** `string[]`
 
-Defined in `module/services/interactions/registry.ts:499`
+Defined in `module/services/interactions/registry.ts:504`
 
 ### targetKind
 
@@ -168,7 +168,7 @@ targetKind(subject: TargetRef, ref: TargetRef): InteractionTargetKind | undefine
 
 **Returns** `InteractionTargetKind | undefined`
 
-Defined in `module/services/interactions/registry.ts:512`
+Defined in `module/services/interactions/registry.ts:517`
 
 ### unregister
 
@@ -186,4 +186,4 @@ unregister(id: string): boolean
 
 **Returns** `boolean`
 
-Defined in `module/services/interactions/registry.ts:120`
+Defined in `module/services/interactions/registry.ts:124`

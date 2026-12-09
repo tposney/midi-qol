@@ -1,3 +1,4 @@
+import { getDistance } from "../distance/service.js";
 import { MODULE_ID } from "../../../midi-qol.js";
 import { insideOf, registerCarried } from "./carried.js";
 import { unTimedExecuteAsGM } from "../../GMAction.js";
@@ -7,11 +8,10 @@ import { configSettings } from "../../settings.js";
 import { applyStatusCondition } from "../../utils.js";
 import { canAttack, spendAttack } from "../economy/cost.js";
 import { isForcedAction } from "../economy/movement.js";
-import { footprintDistance } from "../economy/opportunity.js";
 import { meleeReach } from "../economy/reach.js";
 import { forcedMovement } from "../forcedMovement/service.js";
 import { withMonksMovementAllowed } from "../../../workarounds/monksTokenBar.js";
-import { registerInteraction, type InteractionContext } from "./registry.js";
+import { interactionEvent, registerInteraction, type InteractionContext } from "./registry.js";
 
 /*
  * Grapple and Shove (2024: each replaces one attack). The target saves Str or Dex (its better) against
@@ -121,14 +121,15 @@ export async function endGrapple(actor: Actor.Implementation): Promise<void> {
 }
 
 /** Escape: Athletics or Acrobatics (your better) against the grapple's DC */
-async function escape({ subject, options }: InteractionContext) {
+async function escape(context: InteractionContext) {
+  const { subject } = context;
   const actor = subject.actor!;
   const mark = markOf(actor);
   if (!mark) return false;
   const skills = (actor.system as { skills?: Record<string, { total?: number }> }).skills ?? {};
   const skill = (skills.ath?.total ?? 0) >= (skills.acr?.total ?? 0) ? "ath" : "acr";
   const rolls = await (actor as unknown as { rollSkill(config: object, dialog?: object): Promise<{ total?: number }[] | null> })
-    .rollSkill({ skill, target: mark.dc });
+    .rollSkill({ skill, target: mark.dc, event: interactionEvent(context) });
   const total = rolls?.[0]?.total;
   if (total === undefined) return false;
   if (total >= mark.dc) await endGrapple(actor);
@@ -179,10 +180,10 @@ function onPreMove(token: TokenDocument.Implementation, move: PlannedMove, optio
 async function onMoved(token: TokenDocument.Implementation, _movement: unknown, user: User.Implementation | undefined) {
   if (!user?.isSelf) return;
   for (const target of grappledBy(token))
-    if (target.actor && footprintDistance(token, target) > meleeReach(token.actor) + 1e-6) await endGrapple(target.actor);
+    if (target.actor && getDistance(token, target) > meleeReach(token.actor) + 1e-6) await endGrapple(target.actor);
   const mark = markOf(token.actor);
   const grappler = mark ? tokenFor(mark.by) : undefined;
-  if (mark && grappler && token.actor && footprintDistance(grappler, token) > meleeReach(grappler.actor) + 1e-6) await endGrapple(token.actor);
+  if (mark && grappler && token.actor && getDistance(grappler, token) > meleeReach(grappler.actor) + 1e-6) await endGrapple(token.actor);
 }
 
 /** Extra feet per foot of dragging: flags.midi-qol.movement.dragCost, default 1, never below 0 (override 0: Fast Wrestler) */

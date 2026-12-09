@@ -1,4 +1,5 @@
 import { announcedTargetHandlers } from "./module/lib/targetPlaces.js";
+import { answerForm, askOwner, registerOwnerForm } from "./module/lib/askOwner.js";
 import { diceControlHTML, wireDicePickers } from "./module/lib/dicePicker.js";
 import { diceChoices, pickDice, rerollChosen, rerollDice, suggestLowChoices } from "./module/services/diceReroll/service.js";
 import { isEphemeralToken, tokenFor, tokenOf } from "./module/lib/tokenResolver.js";
@@ -42,7 +43,7 @@ import { MidiDependentsRegistry } from './module/lib/MidiDependentsRegistry.js';
 import { drawnMagicSight } from './module/magicSight.js';
 import { SaferSocket } from './module/GMAction.js';
 import { TrapWorkflow, DamageOnlyWorkflow, Workflow, DummyWorkflow } from './module/Workflow.js';
-import { addConcentrationDependent, sumRolls, addRollTo, addRollToAsync, applyTokenDamage, applyTokenDamageMany, canSee, canSense, canSenseModes, checkDistance, checkIncapacitated, checkNearby, chooseEffect, completeItemUse, computeCoverBonus, getCoverBonus, tokenAtPosition, createConditionData, displayDSNForRoll, doConcentrationCheck, doOverTimeEffect, evalAllConditions, evalCondition, findNearby, findNearbyCount, getCachedDocument, getChanges, getConcentrationEffect, getTokenDocument, getOrCreateTokenForActor, getOrCreateTokenForActorAsSet, getTokenPlayerName, getTokenPlayerNameForUser, hasCondition, hasUsedBonusAction, hasUsedReaction, isValidTarget, midiRenderAttackRoll, midiRenderBonusDamageRoll, midiRenderDamageRoll, midiRenderOtherDamageRoll, midiRenderRoll, fromActorUuid, playerFor, playerForActor, raceOrType, reactionDialog, removeHiddenCondition, removeInvisibleCondition, removeReactionUsed, setActionUsed, setBonusActionUsed, setReactionUsed, hasUsedAction, tokenForActor, typeOrRace, validRollAbility, actorFromUuid, removeActionUsed, removeBonusActionUsed, getCheckRollModeFor, getSaveRollModeFor, completeActivityUse, checkActivityRange, unseenTargets, totalCoverTargets, modifyDamageBy, convertDuration, splitOvertimeSpec, isRangeCheckable, activityRanges, getItemFromEffectOrigin, addDependent, createDamageDetail, activityHasEmanationNoTemplate, getVitalityItem, getVitalityValue, getVitalityMax, hasVitalitySystem, resolveItemMacro, resolveActivityMacro, ReactionDialog, sizeNumeric, restoreWorkflowTokenSets, toggleStatus, queueActorEffects } from "./module/utils.js";
+import { addConcentrationDependent, sumRolls, addRollTo, addRollToAsync, applyTokenDamage, applyTokenDamageMany, canSee, canSense, canSenseModes, checkDistance, checkIncapacitated, checkNearby, chooseEffect, pickEffect, completeItemUse, computeCoverBonus, getCoverBonus, tokenAtPosition, createConditionData, displayDSNForRoll, doConcentrationCheck, doOverTimeEffect, evalAllConditions, evalCondition, findNearby, findNearbyCount, getCachedDocument, getChanges, getConcentrationEffect, getTokenDocument, getOrCreateTokenForActor, getOrCreateTokenForActorAsSet, getTokenPlayerName, getTokenPlayerNameForUser, hasCondition, hasUsedBonusAction, hasUsedReaction, isValidTarget, midiRenderAttackRoll, midiRenderBonusDamageRoll, midiRenderDamageRoll, midiRenderOtherDamageRoll, midiRenderRoll, fromActorUuid, playerFor, playerForActor, answererFor, raceOrType, reactionDialog, removeHiddenCondition, removeInvisibleCondition, removeReactionUsed, setActionUsed, setBonusActionUsed, setReactionUsed, hasUsedAction, tokenForActor, typeOrRace, validRollAbility, actorFromUuid, removeActionUsed, removeBonusActionUsed, getCheckRollModeFor, getSaveRollModeFor, completeActivityUse, checkActivityRange, unseenTargets, totalCoverTargets, modifyDamageBy, convertDuration, splitOvertimeSpec, isRangeCheckable, activityRanges, getItemFromEffectOrigin, addDependent, createDamageDetail, activityHasEmanationNoTemplate, getVitalityItem, getVitalityValue, getVitalityMax, hasVitalitySystem, resolveItemMacro, resolveActivityMacro, ReactionDialog, sizeNumeric, restoreWorkflowTokenSets, toggleStatus, queueActorEffects } from "./module/utils.js";
 import { addFollowUp } from './module/followUps.js';
 import { highlightTokens } from './module/lib/tokenHighlight.js';
 import { ConfigPanel, openSettingsPanel } from './module/apps/ConfigPanel.js';
@@ -225,6 +226,7 @@ export declare const midiLoadApi: {
     checkIncapacitated: typeof checkIncapacitated;
     checkNearby: typeof checkNearby;
     chooseEffect: typeof chooseEffect;
+    pickEffect: typeof pickEffect;
     completeItemUse: typeof completeItemUse;
     completeActivityUse: typeof completeActivityUse;
     addFollowUp: typeof addFollowUp;
@@ -310,6 +312,10 @@ export declare const midiLoadApi: {
         reset: typeof import("./module/services/economy/ledger.js").reset;
         cost: typeof import("./module/services/economy/cost.js").cost;
         issues: typeof import("./module/services/economy/issues.js").issues;
+        usableNow: typeof import("./module/lib/usableNow.js").usableNow;
+        uses: typeof import("./module/lib/usableNow.js").usesOf;
+        spellSlots: typeof import("./module/utils.js").spellSlots;
+        maxCastLevel: typeof import("./module/utils.js").maxCastLevel;
         policy: typeof import("./module/services/economy/issues.js").economyPolicy;
         registerKind: typeof import("./module/services/economy/ledger.js").registerBudgetKind;
         kinds: typeof import("./module/services/economy/ledger.js").budgetKinds;
@@ -505,6 +511,9 @@ export declare const midiLoadApi: {
         }[];
     };
     requests: {
+        askOwner: typeof askOwner;
+        answerForm: typeof answerForm;
+        registerForm: typeof registerOwnerForm;
         ask: typeof import("./module/lib/requests.js").askUser;
         registerHandler: typeof import("./module/lib/requests.js").registerRequestHandler;
         unregisterHandler: typeof import("./module/lib/requests.js").unregisterRequestHandler;
@@ -575,13 +584,16 @@ export declare const midiLoadApi: {
         slide(target: string | Actor<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType> | TokenOrDocument | null | undefined, options: {
             angle: number;
             distance: number;
-        }): Promise<import("./module/services/forcedMovement/service.js").ForcedMoveResult>;
+        }): Promise<{
+            moved: number;
+        }>;
         move: (request: import("./module/services/forcedMovement/service.js").ForcedMoveRequest) => Promise<import("./module/services/forcedMovement/service.js").ForcedMoveResult>;
     };
     MQfromActorUuid: typeof fromActorUuid;
     MQfromUuid: typeof fromUuidSync;
     playerFor: typeof playerFor;
     playerForActor: typeof playerForActor;
+    answererFor: typeof answererFor;
     processWoundedStatus: typeof processWoundedStatus;
     raceOrType: typeof raceOrType;
     reactionDialog: typeof reactionDialog;

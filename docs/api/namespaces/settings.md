@@ -4,7 +4,7 @@
 
 The settings registry: every setting declared once; modules register their own (shown in the panel's Modules tab)
 
-Defined in `midi-qol.ts:445`
+Defined in `midi-qol.ts:449`
 
 ## Namespaces
 

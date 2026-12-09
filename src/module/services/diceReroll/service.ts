@@ -5,7 +5,7 @@ import { DialogCountdown } from "../../lib/dialogCountdown.js";
 import { beginPlayerWait, type PlayerWait, type WaitChoice, type WaitChoiceSpec } from "../../lib/playerWaits.js";
 import { askUser, registerRequestHandler, type IncomingRequest } from "../../lib/requests.js";
 import { configSettings } from "../../settings.js";
-import { playerForActor, refreshRollTotal } from "../../utils.js";
+import { refreshRollTotal, answererFor } from "../../utils.js";
 
 /*
  * diceReroll (single): rerolling chosen dice of one roll or several (Empowered Spell's damage dice across a spell's
@@ -173,7 +173,7 @@ const gmChoices = (pick: DicePick): Partial<Record<WaitChoice, WaitChoiceSpec<st
 /** midi's picker: asked of the roller's user (a player owning the creature, else the GM), here or on their client */
 const midiPicker: DiceRerollProvider = {
   async pick(pick, roller, context) {
-    const user = (roller ? playerForActor(roller) as User.Implementation | undefined : undefined) ?? game.users?.activeGM ?? undefined;
+    const user = roller ? answererFor(roller) : game.users?.activeGM ?? undefined;
     // A player's pick holds the use up: the player timeout's countdown (a GM's has none)
     const seconds = context?.timeout === false ? 0 : context?.timeout ?? configSettings.playerSaveTimeout ?? 0;
     const timeoutMs = user && !user.isGM ? Math.max(0, seconds) * 1000 : 0;

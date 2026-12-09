@@ -41,6 +41,20 @@ interface KindRecord {
   uses: string[];
 }
 
+/**
+ * What an attack's total tells of AC: a hit, at most the total; a miss, more than it. One that contradicts the range
+ * means the AC changed (a spell, an effect): the range starts again from it.
+ */
+export function narrowAC(range: { atLeast?: number, atMost?: number }, hit: boolean, total: number) {
+  if (hit) {
+    if (range.atLeast !== undefined && total < range.atLeast) delete range.atLeast;
+    range.atMost = Math.min(range.atMost ?? Infinity, total);
+  } else {
+    if (range.atMost !== undefined && total + 1 > range.atMost) delete range.atMost;
+    range.atLeast = Math.max(range.atLeast ?? -Infinity, total + 1);
+  }
+}
+
 export function registerCombatRecorder(api: RecorderApi) {
   let seq = 0;
   const events: Stored[] = [];
@@ -108,8 +122,7 @@ export function registerCombatRecorder(api: RecorderApi) {
         const a = outcome.attack;
         if (combat) push(outcome.target, { kind: "attacked", source, item, outcome: a.critical ? "critical" : a.hit ? "hit" : "miss" }, combat);
         if (kind && a.total !== undefined && !a.critical && !a.fumble) {
-          if (a.hit) kind.atMost = Math.min(kind.atMost ?? Infinity, a.total);
-          else kind.atLeast = Math.max(kind.atLeast ?? -Infinity, a.total + 1);
+          narrowAC(kind, a.hit, a.total);
           learned = true;
         }
       }
@@ -178,7 +191,9 @@ export function registerCombatRecorder(api: RecorderApi) {
       const kind = name ? kinds[name] : undefined;
       if (!kind) return undefined;
       const hits = viewer.isGM || api.reveals({ subject: "hitResult", user: viewer, target: actor });
-      const ac = hits && (kind.atLeast !== undefined || kind.atMost !== undefined)
+      // A range kept from before narrowAC restarted contradicted ones: not shown
+      const contradicted = Number.isFinite(kind.atLeast) && Number.isFinite(kind.atMost) && kind.atLeast! > kind.atMost!;
+      const ac = hits && !contradicted && (kind.atLeast !== undefined || kind.atMost !== undefined)
         ? { ...(Number.isFinite(kind.atLeast) ? { atLeast: kind.atLeast } : {}), ...(Number.isFinite(kind.atMost) ? { atMost: kind.atMost } : {}) } : undefined;
       return {
         name: kind.name,

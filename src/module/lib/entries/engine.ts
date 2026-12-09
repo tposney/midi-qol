@@ -26,8 +26,8 @@ import { documentRulesInWords } from "./rulesSummary.js";
 import { registerTriggers, triggersFor } from "./triggerTypes.js";
 import { addEconomy, entryConditionExtras } from "./conditionData.js";
 import { hasRules, itemOfEffect, matchesRole, ruleFor } from "./rules.js";
-import { askEntryChoice, conditionChoices, targetShare, type ChoiceDeclaration, type ChoiceSubjects, type ChoiceValue } from "../choices.js";
-import { askOfferChoices, costAllows, editToggles, listToggles, offerOption, payEntryConsumption, payEntryPools, refundEntryPools, setToggle, spendEntryCost, toggleOn, type PoolReceipt } from "./offers.js";
+import { askEntryChoice, askEntryChoicesTogether, conditionChoices, targetShare, type ChoiceDeclaration, type ChoiceSubjects, type ChoiceValue } from "../choices.js";
+import { askOfferChoices, offerName, costAllows, editToggles, listToggles, offerOption, payEntryConsumption, payEntryPools, refundEntryPools, setToggle, spendEntryCost, toggleOn, type PoolReceipt } from "./offers.js";
 import { belongsToItem } from "../useCause.js";
 import { takenSinceTurn } from "../takenSinceTurn.js";
 
@@ -1350,6 +1350,13 @@ export async function runEvent(eventId: string, context: EventContext): Promise<
   const asked = await chooseAsked(eventId, open.filter(c => c.ask && (!grouped(c) || left(c.entry.group!) > 0)), context);
   const chosen = [...paidFor, ...automatic, ...selectGroups(asked, left)];
   for (const candidate of open) if (candidate.ask && !chosen.includes(candidate)) noteCheck(eventId, candidate.found, "declined");
+  // The entries' own choices, in one form when several are taken here
+  if (context.workflow) {
+    const choosing: ChoiceDeclaration[] = [];
+    for (const { found: f, conditionData, kept } of chosen)
+      if (f.entry.choose && !kept && await holds(f.entry.choose.if as string | undefined, conditionData)) choosing.push(entryChoiceDeclaration(f));
+    await askEntryChoicesTogether(choosing, context.workflow, choiceSubjects(context));
+  }
   for (const { found: f, conditionData, kept, prepaid } of chosen) {
     const result = await takeEntry(eventId, f, context, conditionData, kept, prepaid);
     noteCheck(eventId, f, "ran", result.actions);
@@ -1359,6 +1366,8 @@ export async function runEvent(eventId: string, context: EventContext): Promise<
   } finally { for (const release of asking) release(); }
 }
 
+
+const entryChoiceDeclaration = (f: FoundEntry) => ({ label: f.entry.label ?? f.entry.id, kind: "option", ...f.entry.choose, id: f.entry.id }) as ChoiceDeclaration;
 
 /**
  * Run an entry that was chosen (or runs by itself): its actions, then what taking it spends: its limit, its cost, the
@@ -1374,7 +1383,7 @@ export async function takeEntry(eventId: string, f: FoundEntry, context: EventCo
   if (pools === false) return { entry: f.entry.id, document: documentUuid(f.document), actions: ran };
   // Its own choice, asked as it is taken (or kept from earlier) and kept on the use as choices[<entry id>]; closed, it is not taken
   if (f.entry.choose && context.workflow && await holds(f.entry.choose.if as string | undefined, conditionData)) {
-    const value = kept ? kept.value as ChoiceValue : await askEntryChoice({ label: f.entry.label ?? f.entry.id, kind: "option", ...f.entry.choose, id: f.entry.id } as ChoiceDeclaration, context.workflow, choiceSubjects(context), f.entry.label);
+    const value = kept ? kept.value as ChoiceValue : await askEntryChoice(entryChoiceDeclaration(f), context.workflow, choiceSubjects(context), f.entry.label);
     // Closed, or nothing picked of a list: the entry is not taken
     if (value === undefined || (Array.isArray(value) && !value.length && f.entry.choose.kind === "conditions")) {
       await refundEntryPools(pools);
@@ -1496,6 +1505,13 @@ function offerDetail(eventId: string, context: EventContext): string | undefined
     const roll = workflow.attackRoll as Roll;
     return say(eventId === "use.missed" ? "Missed" : "Attack", { item: workflow.item?.name ?? "", total: String(roll.total ?? ""), dice: dice(roll) });
   }
+  // An event at one target: which, and the attack against it
+  if (context.target?.name) {
+    const roll = workflow.attackRoll as Roll | undefined;
+    const hit = roll ? workflow.hitTargets.has(context.target) : undefined;
+    return roll ? say(hit ? "TargetHit" : "TargetMissed", { name: context.target.name, item: workflow.item?.name ?? "", total: String(roll.total ?? "") })
+      : say("Creature", { name: context.target.name });
+  }
   return undefined;
 }
 
@@ -1512,13 +1528,14 @@ async function chooseAsked<T extends { found: FoundEntry, conditionData?: Record
   });
   const taken: T[] = [];
   for (const [actor, entries] of byActor) {
-    const title = `${actor.name}: ${events.get(eventId)?.value.label ?? eventId}`;
+    // What is offered, not the event: one entry's name, else the event's
+    const title = `${actor.name}: ${entries.length === 1 ? offerName(entries[0].candidate.found) : events.get(eventId)?.value.label ?? eventId}`;
     const options = await Promise.all(entries.map(async ({ candidate, key }) => {
       const controls = context && candidate.conditionData
         ? await entryControlsFor({ eventId, entry: candidate.found.entry, found: candidate.found, context, conditionData: candidate.conditionData }) : [];
       return { ...offerOption(candidate.found, key), ...(controls.length ? { controls } : {}) };
     }));
-    const answer = await askOfferChoices(actor, title, options, context ? offerDetail(eventId, context) : undefined);
+    const answer = await askOfferChoices(actor, title, options, context ? offerDetail(eventId, context) : undefined, context?.workflow?.actor === actor);
     const keys = new Set(answer.keys);
     for (const e of entries) if (keys.has(e.key) && answer.values[e.key] && e.candidate.conditionData) e.candidate.conditionData.offer = answer.values[e.key];
     taken.push(...entries.filter(e => keys.has(e.key)).map(e => e.candidate));

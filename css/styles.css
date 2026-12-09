@@ -2300,26 +2300,58 @@ body.midi-qol-attack-primed #board { cursor: crosshair; }
 .midi-qol-hub .midi-hub-center { flex: 1 1 auto; }
 .midi-qol-hub .midi-hub-right { flex: 0 0 11rem; }
 .midi-qol-hub .midi-hub-controls { position: absolute; top: 2px; right: 6px; display: flex; gap: 0.4rem; font-size: 0.8rem; opacity: 0.7; }
-.midi-qol-hub .midi-hub-state { display: flex; gap: 0.4rem; }
-.midi-qol-hub .midi-hub-portrait { width: 56px; height: 56px; border: none; border-radius: 6px; object-fit: cover; }
 .midi-qol-hub .midi-hub-vitals { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.15rem; }
 .midi-qol-hub .midi-hub-name { font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.midi-qol-hub .midi-hub-hp { display: flex; gap: 0.6rem; align-items: center; font-weight: bold; }
-.midi-qol-hub .midi-hub-hp .fa-heart { color: #cc4444; }
-.midi-qol-hub .midi-hub-hp-bloodied .fa-heart-crack { color: #e08a1e; }
-.midi-qol-hub .midi-hub-hp-down { opacity: 0.8; }
-.midi-qol-hub .midi-hub-hp-temp .fa-shield-alt { color: #4488cc; }
 .midi-qol-hub .midi-hub-stats { display: flex; gap: 0.6rem; font-size: 0.8rem; align-items: center; }
-.midi-qol-hub .midi-hub-portrait-box { position: relative; flex: none; align-self: flex-start; line-height: 0; }
-.midi-qol-hub .midi-hub-conditions { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-wrap: wrap-reverse; gap: 1px; padding: 1px; }
-.midi-qol-hub .midi-hub-condition { box-sizing: border-box; width: calc((100% - 4px) / 3); aspect-ratio: 1; border: none; border-radius: 50%; padding: 1px; background: rgba(0, 0, 0, 0.7); }
+/* The creature: a medallion (gold ring, a red veil rising as HP goes, HP on it, AC a shield on the ring), its name beside */
+.midi-qol-hub { --midi-hub-medallion: 84px; --midi-hub-gold: #c9a45c; --midi-hub-ink: #f2e8d5; }
+.midi-qol-hub.midi-hub-layout-compact { --midi-hub-medallion: 56px; }
+.midi-qol-hub.midi-hub-layout-tablet { --midi-hub-medallion: 104px; }
+.midi-qol-hub .midi-hub-state { display: flex; gap: 0.6rem; align-items: center; }
+.midi-qol-hub .midi-hub-portrait-box { position: relative; flex: none; line-height: 0; width: var(--midi-hub-medallion); height: var(--midi-hub-medallion); margin: 2px 0 4px 6px; }
+.midi-qol-hub .midi-hub-medallion { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; border: 2px solid var(--midi-hub-gold); box-shadow: 0 0 0 1px #000, 0 4px 10px rgba(0, 0, 0, 0.6); background: #241d19; }
+.midi-qol-hub .midi-hub-portrait { width: 100%; height: 100%; border: none; border-radius: 50%; object-fit: cover; object-position: 50% 20%; }
+.midi-qol-hub .midi-hub-hp-veil { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(150, 20, 28, 0.55); transition: height 300ms ease; }
+.midi-qol-hub .midi-hub-hp { position: absolute; left: 0; right: 0; bottom: 14%; display: flex; justify-content: center; align-items: baseline; gap: 1px; line-height: 1; font-weight: bold; font-size: calc(var(--midi-hub-medallion) * 0.19); color: var(--midi-hub-ink); text-shadow: 0 1px 3px #000, 0 0 2px #000; }
+.midi-qol-hub .midi-hub-hp i { font-size: 0.6em; margin-right: 2px; align-self: center; }
+.midi-qol-hub .midi-hub-hp .fa-heart { color: #e05050; }
+.midi-qol-hub .midi-hub-hp .fa-heart-crack { color: #e08a1e; }
+.midi-qol-hub .midi-hub-hp-max { font-size: 0.7em; opacity: 0.8; }
+.midi-qol-hub .midi-hub-hp-temp { font-size: 0.7em; color: #7cc0f0; margin-left: 2px; }
+.midi-qol-hub .midi-hub-hp-down .midi-hub-medallion { filter: grayscale(0.8); }
+.midi-qol-hub .midi-hub-hp-bloodied .midi-hub-medallion { border-color: #e08a1e; }
+.midi-qol-hub .midi-hub-ac { position: absolute; left: -8px; bottom: -6px; width: calc(var(--midi-hub-medallion) * 0.36); aspect-ratio: 42 / 46; line-height: 1; }
+.midi-qol-hub .midi-hub-ac svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.midi-qol-hub .midi-hub-ac path { fill: #1a120c; stroke: var(--midi-hub-gold); stroke-width: 2; }
+.midi-qol-hub .midi-hub-ac span { position: absolute; inset: 0 0 10% 0; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: calc(var(--midi-hub-medallion) * 0.15); color: var(--midi-hub-ink); }
+.midi-qol-hub .midi-hub-conditions { position: absolute; top: -4px; right: -10px; width: 40%; display: flex; flex-direction: column; flex-wrap: wrap; align-items: flex-end; gap: 1px; }
+.midi-qol-hub .midi-hub-condition { box-sizing: border-box; width: calc(var(--midi-hub-medallion) * 0.24); aspect-ratio: 1; border: 1px solid var(--midi-hub-gold); border-radius: 50%; padding: 1px; background: rgba(0, 0, 0, 0.8); }
+.midi-qol-hub .midi-hub-vitals { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.2rem; }
+.midi-qol-hub .midi-hub-name { font-weight: bold; font-size: 1.05rem; letter-spacing: 0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Economy: each kind in its own shape and colour, larger; spent ones stay, faded; attacks as swords */
+.midi-qol-hub .midi-hub-economy { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; padding-left: 6px; }
+.midi-qol-hub .midi-hub-pips { display: inline-flex; gap: 4px; }
+.midi-qol-hub .midi-hub-economy .midi-hub-mark { width: 16px; height: 16px; filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.15)); }
+.midi-qol-hub .midi-hub-economy .midi-hub-mark.midi-hub-spent { opacity: 0.25; filter: grayscale(0.6); }
+.midi-qol-hub .midi-hub-attacks { display: inline-flex; gap: 3px; font-size: 0.95rem; color: var(--midi-hub-ink); }
+.midi-qol-hub .midi-hub-attack-left { opacity: 0.3; }
+/* A d20 roll asked inline: its title and one split button (Disadvantage | Roll | Advantage) */
+.midi-qol-hub .midi-hub-roll-ask { display: flex; flex-direction: column; gap: 4px; padding: 5px 6px; border: 1px solid var(--midi-hub-gold); border-radius: 8px; background: rgba(32, 22, 16, 0.96); }
+.midi-qol-hub .midi-hub-roll-ask-title { display: flex; gap: 0.3rem; align-items: center; font-weight: bold; font-size: 0.85rem; }
+.midi-qol-hub .midi-hub-roll-ask-title i { color: var(--midi-hub-gold); }
+.midi-qol-hub .midi-hub-roll-ask-title span { flex: 1; min-width: 0; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.midi-qol-hub .midi-hub-roll-split { display: flex; height: 28px; border: 1px solid #5a4630; border-radius: 14px; overflow: hidden; }
+.midi-qol-hub .midi-hub-roll-split button { margin: 0; border: none; border-radius: 0; height: 100%; line-height: 1; min-height: 0; box-shadow: none; }
+.midi-qol-hub .midi-hub-roll-split .midi-hub-roll-dis, .midi-qol-hub .midi-hub-roll-split .midi-hub-roll-adv { flex: 0 0 30px; padding: 0; }
+.midi-qol-hub .midi-hub-roll-split .midi-hub-roll-dis { background: rgba(179, 35, 43, 0.35); color: #f2b7b7; }
+.midi-qol-hub .midi-hub-roll-split .midi-hub-roll-adv { background: rgba(63, 174, 74, 0.3); color: #b9e8bd; }
+.midi-qol-hub .midi-hub-roll-split .midi-hub-roll-normal { flex: 1; background: var(--midi-hub-gold); color: #1a120c; font-weight: bold; border-left: 1px solid #5a4630; border-right: 1px solid #5a4630; }
+.midi-qol-hub .midi-hub-roll-split button:hover { filter: brightness(1.15); }
+.midi-qol-hub .midi-hub-roll-ask-more { display: flex; gap: 0.5rem; align-items: center; font-size: 0.75rem; opacity: 0.85; }
+.midi-qol-hub .midi-hub-roll-ask-more .midi-hub-countdown { margin-left: auto; }
 .midi-qol-hub .midi-hub-condition-more { display: flex; align-items: center; justify-content: center; font-size: 0.6rem; font-weight: bold; line-height: 1; color: #fff; }
 .midi-qol-hub .midi-hub-note { font-size: 0.75rem; display: flex; gap: 0.3rem; align-items: center; }
 .midi-qol-hub .midi-hub-note-unused { color: var(--color-level-warning, #c9a227); }
-.midi-qol-hub .midi-hub-economy { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
-.midi-qol-hub .midi-hub-pips { display: inline-flex; gap: 3px; }
-.midi-qol-hub .midi-hub-attacks { display: inline-flex; gap: 3px; font-size: 0.75rem; }
-.midi-qol-hub .midi-hub-attack-left { opacity: 0.35; }
 .midi-qol-hub .midi-hub-badge { font-size: 0.7rem; padding: 0 0.3rem; border: 1px solid currentColor; border-radius: 3px; }
 /* Cost marks: one shape and colour per cost; spent ones hollow */
 .midi-qol .midi-hub-mark { display: inline-block; width: 12px; height: 12px; flex: none; }
@@ -2457,10 +2489,8 @@ fieldset.midi-qol-use-options .midi-qol-use-options-cost { opacity: 0.8; }
 .midi-qol-hub .midi-hub-placing { color: #e0a030; font-weight: bold; }
 /* Hub layouts */
 .midi-qol-hub.midi-hub-layout-compact .midi-hub-use { width: 34px; height: 34px; }
-.midi-qol-hub.midi-hub-layout-compact .midi-hub-portrait { width: 40px; height: 40px; }
 .midi-qol-hub.midi-hub-layout-compact .midi-hub-tabs { font-size: 0.72rem; gap: 0.4rem; }
 .midi-qol-hub.midi-hub-layout-tablet .midi-hub-use { width: 60px; height: 60px; }
-.midi-qol-hub.midi-hub-layout-tablet .midi-hub-portrait { width: 72px; height: 72px; }
 .midi-qol-hub.midi-hub-layout-tablet .midi-hub-tabs { font-size: 1rem; gap: 1rem; }
 .midi-qol-hub.midi-hub-layout-tablet .midi-hub-tab,
 .midi-qol-hub.midi-hub-layout-tablet .midi-hub-filter { padding: 0.35rem 0.6rem; }
@@ -2474,6 +2504,19 @@ fieldset.midi-qol-use-options .midi-qol-use-options-cost { opacity: 0.8; }
 .midi-hub-card ul { margin: 0.2rem 0 0; padding-left: 1rem; }
 .midi-hub-card .midi-hub-card-totals { margin-top: 0.15rem; }
 .midi-hub-card .midi-hub-note-unused { color: var(--color-level-warning, #c9a227); }
+/* The hub's tooltips at the hub's size (Hub size): Foundry draws them outside the hub, in #tooltip, which is
+   positioned in pixels, so its contents are scaled, not #tooltip itself. Plain ones by their text; dnd5e's item card
+   (Alt) by a zoomed wrapper, and its 300px width with it */
+#tooltip.midi-hub-tooltip:not(.dnd5e-tooltip) { font-size: calc(var(--font-size-14, 14px) * var(--midi-hub-zoom, 1)); line-height: calc(var(--font-size-16, 16px) * var(--midi-hub-zoom, 1)); }
+#tooltip.midi-hub-tooltip .midi-hub-tooltip-zoom { zoom: var(--midi-hub-zoom, 1); }
+#tooltip.midi-hub-tooltip.document-tooltip { width: calc(300px * var(--midi-hub-zoom, 1)); }
+/* What the party knows about a hovered creature: chips under its token, at the hub's size (apps/hub/knowledgeHover.ts) */
+.midi-known-hover { position: fixed; z-index: 60; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.25rem; max-width: 22rem; pointer-events: none;
+  transform: translateX(-50%) scale(var(--midi-hub-zoom, 1)); transform-origin: top center; }
+.midi-known-hover .midi-hub-chip { display: inline-flex; padding: 0 0.4rem; border: 1px solid var(--color-border-dark-5, #555); border-radius: 4px; font-size: 0.8rem;
+  background: rgba(15, 15, 20, 0.9); color: var(--color-light-1, #eee); }
+/* Alt over a hub button: its own lines above dnd5e's item card */
+.midi-hub-details-short { padding-bottom: 0.4rem; margin-bottom: 0.4rem; border-bottom: 1px solid var(--color-border-light-2, rgba(255, 255, 255, 0.25)); font-size: var(--font-size-12, 12px); }
 /* lib/stackPicker.ts: the tokens of a stack to pick from, one row each */
 .midi-qol-stack-picker {
   position: fixed;
@@ -2648,3 +2691,15 @@ fieldset.midi-qol-use-options .midi-qol-use-options-cost { opacity: 0.8; }
 .midi-qol-entries .midi-qol-entries-condition { display: flex; flex-direction: row; align-items: flex-start; gap: 4px; flex: 1; }
 .midi-qol-entries .midi-qol-entries-condition > textarea { flex: 1; min-width: 0; min-height: 2.4em; }
 .midi-qol-entries .midi-qol-entries-condition > button { flex: 0 0 auto; width: auto; }
+
+/* A choice's select with icons (lib/askOwner.ts iconSelect): a customizable select, each option its icon and label */
+select.midi-qol-icon-select, select.midi-qol-icon-select::picker(select) { appearance: base-select; }
+select.midi-qol-icon-select { display: flex; align-items: center; min-height: 2rem; padding: 2px 6px; }
+select.midi-qol-icon-select::picker(select) { border: 1px solid var(--color-border, #555); border-radius: 4px; background: var(--color-cool-5, #1e1e24); color: var(--color-light-1, #eee); padding: 2px; }
+select.midi-qol-icon-select option { display: flex; align-items: center; gap: 6px; padding: 3px 6px; border-radius: 3px; }
+select.midi-qol-icon-select option:hover, select.midi-qol-icon-select option:focus-visible { background: rgba(255, 255, 255, 0.12); }
+select.midi-qol-icon-select option::checkmark { display: none; }
+select.midi-qol-icon-select img { width: 20px; height: 20px; border: none; flex: none; }
+/* Its closed button: the chosen option's icon and label, not Foundry's button look */
+select.midi-qol-icon-select > button { all: unset; display: flex; flex: 1; min-width: 0; align-items: center; }
+select.midi-qol-icon-select selectedcontent { display: flex; align-items: center; gap: 6px; }

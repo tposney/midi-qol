@@ -1,3 +1,4 @@
+import { spellSlots } from "../../utils.js";
 import { addSet, ammunitionOf, clearHand, handsOf, heldIn, isShield, MAIN, MAX_SETS, MIN_SETS, OFF, pickUpThrown, placeInHand, removeSet, saveHands, switchHands } from "../../services/hands.js";
 import { aroundMeOn } from "./layout.js";
 import { knowledgeHtml, sinceLastTurn } from "./recordViews.js";
@@ -210,15 +211,10 @@ function resourcesHtml(actor: Actor.Implementation): string {
   const row = (label: string, value: number, max: number, when: string) => `<div class="midi-hub-resource${value <= 0 ? " midi-hub-no-slots" : ""}">
     <span class="midi-hub-label">${escape(label)}</span><span class="midi-hub-resource-count">${value}/${max}</span>${when ? `<span class="hint">${escape(when)}</span>` : ""}</div>`;
   const rows: string[] = [];
-  const spells = system.spells ?? {};
   const longRest = i18n("DND5E.REST.Long.Label");
   const shortRest = i18n("DND5E.REST.Short.Label");
-  for (let level = 1; level <= 9; level++) {
-    const slot = spells[`spell${level}`];
-    if (Number(slot?.max)) rows.push(row(i18n("midi-qol.Hub.Level").replace("{n}", String(level)), Number(slot?.value ?? 0), Number(slot?.max), longRest));
-  }
-  const pact = spells.pact;
-  if (Number(pact?.max)) rows.push(row(i18n("midi-qol.Hub.PactSlots").replace("{n}", String(pact?.level ?? "")), Number(pact?.value ?? 0), Number(pact?.max), shortRest));
+  for (const slot of spellSlots(actor))
+    rows.push(row(i18n(slot.pact ? "midi-qol.Hub.PactSlots" : "midi-qol.Hub.Level").replace("{n}", String(slot.level)), slot.value, slot.max, slot.pact ? shortRest : longRest));
   const hd = system.attributes?.hd;
   if (Number(hd?.max)) rows.push(row(i18n("DND5E.HitDice"), Number(hd?.value ?? 0), Number(hd?.max), longRest));
   for (const item of actor.items) {
@@ -336,6 +332,11 @@ function inboxHtml(): string {
   const parts: string[] = [];
   const ends = (ms: number) => ms > 0 ? ` <span class="midi-hub-countdown" data-ends="${Date.now() + ms}">${Math.ceil(ms / 1000)}s</span>` : "";
   inlineAsks.forEach((ask, index) => {
+    const values = ask.choice.choices.map(c => c.value);
+    if (!ask.choice.multiple && values.length === 3 && ["normal", "advantage", "disadvantage"].every(v => values.includes(v))) {
+      parts.push(rollAskHtml(ask, index, ends));
+      return;
+    }
     const choices = ask.choice.choices.map(c => ask.choice.multiple
       ? `<label class="checkbox"${c.hint ? ` data-tooltip="${escape(c.hint)}"` : ""}><input type="checkbox" data-inbox-value="${escape(c.value)}">${c.img ? `<img src="${escape(c.img)}" alt="">` : ""} ${escape(c.label)}</label>`
       : `<button type="button" data-hub-action="inboxAnswer" data-ask="${index}" data-value="${escape(c.value)}"${c.hint ? ` data-tooltip="${escape(c.hint)}"` : ""}>${escape(c.label)}</button>`).join("");
@@ -357,6 +358,24 @@ function inboxHtml(): string {
     parts.push(`<div class="midi-hub-note midi-hub-inbox-waiting"><i class="fa-solid fa-hourglass-half"></i> ${escape(i18n("midi-qol.Hub.WaitingFor").replace("{user}", user))}${actor ? ` (${escape(actor)})` : ""}${ends(request.deadline.remaining)}</div>`);
   }
   return parts.join("");
+}
+
+/** A d20 roll asked inline: its title and a split button, Disadvantage | Roll | Advantage (Alt/Ctrl on Roll as dnd5e's keys) */
+function rollAskHtml(ask: typeof inlineAsks[number], index: number, ends: (ms: number) => string): string {
+  const label = (value: string) => ask.choice.choices.find(c => c.value === value)?.label ?? value;
+  const button = (value: string, inner: string, cls: string, tip?: string) => `<button type="button" class="${cls}" data-hub-action="inboxAnswer" data-ask="${index}" data-value="${value}"${tip ? ` data-tooltip="${escape(tip)}" aria-label="${escape(tip)}"` : ""}>${inner}</button>`;
+  return `<div class="midi-hub-inbox midi-hub-roll-ask" data-ask="${index}">
+    <div class="midi-hub-roll-ask-title"><i class="fa-solid fa-dice-d20"></i> <span>${escape(ask.choice.title)}</span></div>
+    ${ask.choice.hint ? `<div class="hint">${escape(ask.choice.hint)}</div>` : ""}
+    <div class="midi-hub-roll-split">
+      ${button("disadvantage", `<i class="fa-solid fa-chevron-down"></i>`, "midi-hub-roll-dis", label("disadvantage"))}
+      ${button("normal", escape(label("normal")), "midi-hub-roll-normal")}
+      ${button("advantage", `<i class="fa-solid fa-chevron-up"></i>`, "midi-hub-roll-adv", label("advantage"))}
+    </div>
+    <div class="midi-hub-roll-ask-more">
+      ${ask.choice.none !== false ? `<a data-hub-action="inboxAnswer" data-ask="${index}" data-none="1">${escape(i18n("midi-qol.UseOptions.None"))}</a>` : ""}
+      ${ask.choice.dialog !== false ? `<a data-hub-action="inboxAnswer" data-ask="${index}" data-dialog="1" data-tooltip="${escape(i18n("midi-qol.Inbox.DialogHint"))}"><i class="fa-solid fa-window-restore"></i> ${escape(i18n("midi-qol.Inbox.Dialog"))}</a>` : ""}${ends(ask.request.remaining)}</div>
+  </div>`;
 }
 
 /** Offers the GM is to answer in the hub (legendary and lair): set by the hub's presenter */
@@ -470,7 +489,7 @@ function handsHtml(ctx: HubContext): string {
 }
 
 /** The drawer: a tab's contents or a cost filter's (everything with that cost, a row per category), above the bar */
-function drawerHtml(ctx: HubContext): string {
+async function drawerHtml(ctx: HubContext): Promise<string> {
   let title = "";
   let body = "";
   const filterName = ctx.filter === "active" ? i18n("midi-qol.Hub.Active") : ctx.filter ? i18n(`midi-qol.Hub.Cost.${ctx.filter}`) : "";
@@ -503,7 +522,7 @@ function drawerHtml(ctx: HubContext): string {
     body = `<div class="midi-hub-actions">${[...own, ...offers].join("")}</div>${ctx.model.inCombat ? "" : explorationHtml()}`;
   } else if (ctx.tab === "around") {
     title = i18n("midi-qol.Hub.Tab.around");
-    body = aroundMeHtml(ctx.token, ctx.actor);
+    body = await aroundMeHtml(ctx.token, ctx.actor);
   } else if (ctx.tab === "spells") {
     title = i18n("midi-qol.Hub.Tab.spells") + (filterName ? ` · ${filterName}` : "");
     body = spellsHtml(ctx);
@@ -548,17 +567,23 @@ export function registerMidiHubSections() {
         + (rest.length ? `<span class="midi-hub-condition midi-hub-condition-more" data-tooltip="${escape(rest.map(s => s.name).join(", "))}">+${rest.length}</span>` : "");
       const held = model.checklist.filter(i => i.phase === "start" && (i.kind === "held" || i.kind === "ending"))
         .map(i => `<div class="midi-hub-note midi-hub-note-${i.kind}"><i class="${escape(i.icon ?? "fa-solid fa-circle-info")}"></i> ${escape(i.label)}</div>`).join("");
+      // The medallion: the portrait in a ring, a red veil rising as hit points go, HP on it, AC as a shield on the ring
+      const max = hp.max ?? 0;
+      const lost = max > 0 ? Math.round(Math.min(100, Math.max(0, (1 - value / max) * 100))) : 0;
+      const temp = hp.temp ? `<span class="midi-hub-hp-temp" data-tooltip="${escape(i18n("midi-qol.Hub.TempHP"))}">+${hp.temp}</span>` : "";
       return `<div class="midi-hub-state">
-        <div class="midi-hub-portrait-box">
-          <img class="midi-hub-portrait" src="${escape(token?.texture?.src ?? actor.img)}" alt="">
+        <div class="midi-hub-portrait-box midi-hub-hp-${hpState}">
+          <div class="midi-hub-medallion">
+            <img class="midi-hub-portrait" src="${escape(token?.texture?.src ?? actor.img)}" alt="">
+            <div class="midi-hub-hp-veil" style="height: ${lost}%"></div>
+            <div class="midi-hub-hp" data-tooltip="${escape(hpTip)}"><i class="fa-solid ${hpIcon}"></i>${value}<span class="midi-hub-hp-max">/${max}</span>${temp}</div>
+          </div>
           <div class="midi-hub-conditions">${conditions}</div>
+          <div class="midi-hub-ac" data-tooltip="${escape(i18n("midi-qol.Hub.AC"))}"><svg viewBox="0 0 42 46" aria-hidden="true"><path d="M21 2 L39 8 V22 C39 33 31 41 21 44 C11 41 3 33 3 22 V8 Z"></path></svg><span>${sys.attributes?.ac?.value ?? "-"}</span></div>
         </div>
         <div class="midi-hub-vitals">
           <div class="midi-hub-name">${escape(token?.name ?? actor.name)}</div>
-          <div class="midi-hub-hp midi-hub-hp-${hpState}"><span data-tooltip="${escape(hpTip)}"><i class="fa-solid ${hpIcon}"></i> ${value}/${hp.max ?? 0}</span>
-            ${hp.temp ? `<span class="midi-hub-hp-temp" data-tooltip="${escape(i18n("midi-qol.Hub.TempHP"))}"><i class="fa-solid fa-shield-alt"></i> ${hp.temp}</span>` : ""}</div>
-          <div class="midi-hub-stats"><span data-tooltip="${escape(i18n("midi-qol.Hub.AC"))}"><i class="fa-solid fa-shield-halved"></i> ${sys.attributes?.ac?.value ?? "-"}</span>
-            ${model.economy.movement ? `<span data-tooltip="${escape(i18n("midi-qol.Hub.Movement"))}">${mark("movement")} ${model.economy.movement.remaining}/${model.economy.movement.allowed} ${escape(model.economy.movement.units)}</span>` : ""}</div>
+          ${model.economy.movement ? `<div class="midi-hub-stats"><span data-tooltip="${escape(i18n("midi-qol.Hub.Movement"))}">${mark("movement")} ${model.economy.movement.remaining}/${model.economy.movement.allowed} ${escape(model.economy.movement.units)}</span></div>` : ""}
           ${held}
         </div>
       </div>`;
@@ -593,7 +618,7 @@ export function registerMidiHubSections() {
   // The bar and the tabs: the user's own bar (drag on, drag to reorder, right-click to remove) or the default
   registerHubSection({
     id: "midi-qol.use", area: "center", order: 10,
-    render: (ctx) => {
+    render: async (ctx) => {
       const tabs = TABS.filter(tab => tab !== "bar" && (tab !== "choices" || hasChoices(ctx.actor)) && (tab !== "around" || aroundMeOn())).map(tab => `<a class="midi-hub-tab${ctx.tab === tab ? " active" : ""}" data-hub-action="tab" data-tab="${tab}">${escape(i18n(`midi-qol.Hub.Tab.${tab}`))}</a>`).join("");
       const chips = filterChips(ctx);
       // The bar: always shown, always the same height. First what something in use gives: a running spell's after-cast
@@ -607,13 +632,13 @@ export function registerMidiHubSections() {
       const bar = `<div class="midi-hub-bar" data-hub-drop="bar">${multiattackHtml(ctx)}${handsHtml(ctx)}${active.length ? `<span class="midi-hub-active">${active.join("")}</span>` : ""}${entries.map((e, i) => entryButton(e, { barIndex: i, removable: true })).join("")}
           <span class="midi-hub-drop-hint">${escape(i18n(own ? "midi-qol.Hub.DropHere" : "midi-qol.Hub.DropToArrange"))}</span>
           ${own || hidden.size ? `<a class="midi-hub-reset" data-hub-action="resetBar" data-tooltip="${escape(i18n("midi-qol.Hub.ResetBar"))}"><i class="fa-solid fa-rotate-left"></i></a>` : ""}</div>`;
-      const drawer = ctx.filter || ctx.tab !== "bar" ? drawerHtml(ctx) : "";
+      const drawer = ctx.filter || ctx.tab !== "bar" ? await drawerHtml(ctx) : "";
       return `<nav class="midi-hub-tabs">${tabs}${chips}</nav>${drawer}${bar}`;
     },
     actions: {
-      interaction: async ({ token }, target) => {
+      interaction: async ({ token }, target, event) => {
         if (!token || !target.dataset.id) return;
-        const result = await runInteraction(target.dataset.id, token, "self" in target.dataset ? undefined : interactionTarget(token));
+        const result = await runInteraction(target.dataset.id, token, "self" in target.dataset ? undefined : interactionTarget(token), { event });
         if (!result.done && result.reason) ui.notifications?.warn(result.reason);
       },
       dash: async ({ actor }) => { await takeDash(actor); },
@@ -710,13 +735,17 @@ export function registerMidiHubSections() {
       release: async (_ctx, target) => { if (target.dataset.id) await releaseDeferred(target.dataset.id, { targets: [...(game.user?.targets ?? [])].map(t => t.document.uuid ?? "") }); },
       drop: async (_ctx, target) => { if (target.dataset.id) await dropDeferred(target.dataset.id); },
       holds: () => { HoldPanel.open(); },
-      inboxAnswer: (ctx, target) => {
+      inboxAnswer: (ctx, target, event) => {
         const ask = inlineAsks[Number(target.dataset.ask)];
         if (!ask) return;
         const box = target.closest<HTMLElement>(".midi-hub-inbox");
         // The handler's own dialog: undefined
         const values = target.dataset.dialog ? undefined : target.dataset.none ? [] : target.dataset.value !== undefined ? [target.dataset.value]
           : Array.from(box?.querySelectorAll<HTMLInputElement>("input[data-inbox-value]:checked") ?? []).map(i => i.dataset.inboxValue ?? "");
+        // The Roll button with Alt or Ctrl held: Advantage or Disadvantage, as dnd5e's roll keys
+        const keys = event as MouseEvent | undefined;
+        if (values?.length === 1 && values[0] === "normal" && ask.choice.choices.some(c => c.value === "advantage"))
+          values[0] = keys?.altKey ? "advantage" : keys?.ctrlKey || keys?.metaKey ? "disadvantage" : "normal";
         inlineAsks.splice(inlineAsks.indexOf(ask), 1);
         ask.resolve(values);
         ctx.refresh();

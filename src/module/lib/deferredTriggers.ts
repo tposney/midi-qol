@@ -1,3 +1,4 @@
+import { answerForm } from "./askOwner.js";
 import { i18n } from "../../midi-qol.js";
 import type { Workflow } from "../Workflow.js";
 import { askUser, registerRequestHandler, type IncomingRequest } from "./requests.js";
@@ -199,34 +200,15 @@ function midiMovementWatches(mover: TokenDocument.Implementation): MovementWatch
   return out;
 }
 
-/** midi's own prompt: Release / Hold, with the request's countdown; closed when answered for the player */
+/** midi's own prompt: Release / Hold (answerForm: in the hub while it runs, else a dialog with the request's countdown) */
 async function defaultPrompt(data: DeferredPromptData, request: IncomingRequest): Promise<DeferredAnswer | undefined> {
-  // The inbox (the hub, while it runs): release or hold there, else this dialog
-  const inline = await request.present({ title: i18n("midi-qol.Deferred.PromptQuestion").replace("{name}", data.label), hint: data.reason, none: false,
-    choices: [{ value: "release", label: i18n("midi-qol.Deferred.Release") }, { value: "hold", label: i18n("midi-qol.Deferred.Hold") }] });
-  if (inline !== undefined) {
-    if (!inline.length || request.settledHow || !await request.claim()) return undefined;
-    return inline[0] === "release" ? { release: true, ...(data.subject ? { targets: [data.subject] } : {}) } : { release: false };
-  }
-  const countdown = request.countdown();
-  let dialog: foundry.applications.api.DialogV2 | undefined;
-  request.onSettled(() => { void dialog?.close(); });
   const escape = foundry.utils.escapeHTML;
-  const choice = await foundry.applications.api.DialogV2.wait({
-    window: { title: i18n("midi-qol.Deferred.PromptTitle") },
+  const question = i18n("midi-qol.Deferred.PromptQuestion").replace("{name}", data.label);
+  const buttons = [{ action: "release", label: i18n("midi-qol.Deferred.Release"), default: true }, { action: "hold", label: i18n("midi-qol.Deferred.Hold") }];
+  const choice = await answerForm({ title: i18n("midi-qol.Deferred.PromptTitle"), buttons,
     content: `<p>${escape(data.reason)}</p><p>${i18n("midi-qol.Deferred.PromptQuestion").replace("{name}", escape(data.label))}</p>`,
-    buttons: [
-      { action: "release", label: i18n("midi-qol.Deferred.Release"), default: true },
-      { action: "hold", label: i18n("midi-qol.Deferred.Hold") }
-    ],
-    rejectClose: false,
-    render: (_event: Event, app: foundry.applications.api.DialogV2) => {
-      dialog = app;
-      countdown?.attach(app.element);
-    }
-  }) as string | null | undefined;
-  if (!choice || request.settledHow) return undefined;
-  if (!await request.claim()) return undefined;
+    inline: { hint: data.reason, choices: buttons.map(b => ({ value: b.action, label: b.label })) } }, request);
+  if (!choice) return undefined;
   return choice === "release" ? { release: true, ...(data.subject ? { targets: [data.subject] } : {}) } : { release: false };
 }
 

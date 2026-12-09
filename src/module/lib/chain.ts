@@ -1,3 +1,4 @@
+import { chooseTokens } from "../services/targetConfirmation/chooseTokens.js";
 import { getDistance } from "../services/distance/service.js";
 import type { Activity } from "../../globals.js";
 
@@ -101,17 +102,7 @@ export function nearCandidates(query: NearQuery): TokenDocument.Implementation[]
 export async function pickNearTargets(candidates: TokenDocument.Implementation[], max: number, { actor, label }: { actor?: Actor.Implementation | null, label: string }): Promise<TokenDocument.Implementation[] | undefined> {
   if (max <= 0 || !candidates.length) return [];
   if (!actor?.hasPlayerOwner) return candidates.slice(0, max);
-  const escape = (text: string) => foundry.utils.escapeHTML(text);
-  const rows = candidates.map((token, i) => `<label class="checkbox"><input type="checkbox" name="near-${i}" ${i < max ? "checked" : ""}> ${escape(token.name ?? "")}</label>`).join("");
-  for (;;) {
-    const data = await foundry.applications.api.DialogV2.input({
-      window: { title: `${actor.name}: ${label}` },
-      content: `<p>${escape(game.i18n?.format("midi-qol.Chain.Pick", { max: String(max) }) ?? "")}</p><fieldset>${rows}</fieldset>`,
-      rejectClose: false
-    }) as Record<string, unknown> | null;
-    if (!data) return undefined;
-    const picked = candidates.filter((_, i) => !!data[`near-${i}`]);
-    if (picked.length <= max) return picked;
-    ui.notifications?.warn(game.i18n?.format("midi-qol.Chain.TooMany", { max: String(max) }) ?? "");
-  }
+  const picked = await chooseTokens({ tokens: candidates, min: 0, max, actor, title: `${actor.name}: ${label}`,
+    hint: game.i18n?.format("midi-qol.Chain.Pick", { max: String(max) }) ?? "", preselected: candidates.slice(0, max) });
+  return picked ?? undefined;
 }

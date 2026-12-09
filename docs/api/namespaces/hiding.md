@@ -4,7 +4,7 @@
 
 The Hiding condition: a creature's hide and its DC, whom it is hidden from, where it can hide, the light at a point, passive Perception, ending a hide
 
-Defined in `midi-qol.ts:407`
+Defined in `midi-qol.ts:411`
 
 ## Index
 
@@ -38,7 +38,7 @@ Ends a hide
 
 **Returns** `Promise<void>`
 
-Defined in `module/lib/hiding.ts:142`
+Defined in `module/lib/hiding.ts:143`
 
 ### hiddenDC
 
@@ -56,7 +56,7 @@ The hide's DC, if the creature has a Hiding condition
 
 **Returns** `number | undefined`
 
-Defined in `module/lib/hiding.ts:65`
+Defined in `module/lib/hiding.ts:66`
 
 ### hiddenFrom
 
@@ -75,7 +75,7 @@ Whether a hiding target is hidden from `viewer`: the perception service's answer
 
 **Returns** `boolean`
 
-Defined in `module/lib/hiding.ts:80`
+Defined in `module/lib/hiding.ts:81`
 
 ### hidingCondition
 
@@ -93,7 +93,7 @@ The creature's hide: its Hiding condition
 
 **Returns** `GetReturn<Stored<"base" | ModuleSubType>, undefined>`
 
-Defined in `module/lib/hiding.ts:56`
+Defined in `module/lib/hiding.ts:57`
 
 ### hidingConditionId
 
@@ -105,7 +105,7 @@ hidingConditionId(): string | undefined
 
 **Returns** `string | undefined`
 
-Defined in `module/lib/hiding.ts:47`
+Defined in `module/lib/hiding.ts:48`
 
 ### hidingSpot
 
@@ -161,7 +161,7 @@ The creature hides with this DC to find it, if it can hide where it stands (else
 
 **Returns** `Promise<boolean>`
 
-Defined in `module/lib/hiding.ts:153`
+Defined in `module/lib/hiding.ts:154`
 
 ### passivePerception
 
@@ -179,4 +179,4 @@ passivePerception(actor: Actor.Implementation | null | undefined): number
 
 **Returns** `number`
 
-Defined in `module/lib/hiding.ts:70`
+Defined in `module/lib/hiding.ts:71`

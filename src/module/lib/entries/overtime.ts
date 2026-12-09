@@ -1,15 +1,9 @@
 import { tokenFor, tokenOf } from "../tokenResolver.js";
 import { areaUseAction, isAreaEvent } from "./areaEvents.js";
 import { GameSystemConfig, MODULE_ID, i18n } from "../../../midi-qol.js";
-import { preferredActiveGM } from "../../GMAction.js";
 import { applyReplacementEffect } from "../../Hooks.js";
 import { TroubleShooter } from "../../apps/TroubleShooter.js";
-import {
-  buildOvertimeItemData, completeItemUse, createConditionData, doActivityOverTimeEffect, evalCondition, expireEffects,
-  getEffectStackCount, getOrCreateTokenForActor, handleActionSaveDialog, handleActionSaveRollRequest,
-  handleActionSaveRollResponse, overTimeRemoveConditionMet, parseOvertimeDetails, playerForActor, replaceAtFields,
-  parseCountAction, splitOvertimeSpec, type ActionSaveContext, type CountAction, type OvertimeDetails
-} from "../../utils.js";
+import { buildOvertimeItemData, completeItemUse, createConditionData, doActivityOverTimeEffect, evalCondition, expireEffects, getEffectStackCount, handleActionSaveDialog, handleActionSaveRollRequest, handleActionSaveRollResponse, overTimeRemoveConditionMet, parseOvertimeDetails, replaceAtFields, parseCountAction, splitOvertimeSpec, type ActionSaveContext, type CountAction, type OvertimeDetails, answererFor } from "../../utils.js";
 import { overtimeAsEntries, type ConvertedEntry } from "./overtimeConvert.js";
 import type { Workflow } from "../../Workflow.js";
 import { isUseEvent, useDamageAction } from "./useEvents.js";
@@ -388,8 +382,7 @@ async function actionSave({ action, found, context, eventId }: ActionRun): Promi
     for (const uuid of effect.getFlag(MODULE_ID, "overtimeChatCardUuids") ?? []) (fromUuidSync(uuid) as ChatMessage.Implementation | undefined)?.delete();
   }
   if (isActionSave && details.actionSave === "dialog") return;
-  let owner: User.Implementation | null | undefined = playerForActor(actor) as User.Implementation | undefined ?? preferredActiveGM();
-  if (!owner?.active) owner = preferredActiveGM();
+  const owner = answererFor(actor);
   const ctx: ActionSaveContext = { actor, effect, details, owner, messageFlavor };
   if (details.actionSave === "dialog" && startTurn) {
     if (!await handleActionSaveDialog(ctx)) return;

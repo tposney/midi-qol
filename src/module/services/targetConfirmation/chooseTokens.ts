@@ -1,6 +1,8 @@
 import { getDistance } from "../distance/service.js";
 import { i18n } from "../../../midi-qol.js";
 import { defineService } from "../../api/services.js";
+import { answerForm, askOwner, registerOwnerForm } from "../../lib/askOwner.js";
+import { configSettings } from "../../settings.js";
 
 
 /*
@@ -23,6 +25,8 @@ export interface ChooseTokensRequest {
   from?: Token.Implementation | TokenDocument.Implementation;
   /** Tokens ticked to start with. */
   preselected?: readonly (Token.Implementation | TokenDocument.Implementation)[];
+  /** The creature whose choice it is: asked of its player (else the GM) with the player save countdown; none: this client */
+  actor?: Actor.Implementation | null;
 }
 
 export interface ChooseTokensProvider {
@@ -56,41 +60,40 @@ const midiChooser: ChooseTokensProvider = {
     }).join("");
     const hint = request.hint ? `<p>${escape(request.hint)}</p>` : "";
     const counts = !single ? `<p class="hint">${escape(i18n("midi-qol.ChooseTokens.Count").replace("{min}", String(min)).replace("{max}", String(max)))}</p>` : "";
-    const { DialogV2 } = foundry.applications.api;
-    const result = await DialogV2.wait({
-      window: { title: request.title ?? i18n("midi-qol.ChooseTokens.Title") },
-      classes: ["midi-qol-choose-tokens"],
-      position: { width: 320 },
-      content: `${hint}${counts}<div style="display:flex;flex-direction:column;gap:4px">${rows}</div>`,
-      buttons: [
-        {
-          action: "ok", label: i18n("midi-qol.ChooseTokens.Confirm"), default: true,
-          callback: (_event: Event, button: HTMLButtonElement) => {
-            const inputs = button.form ? Array.from(button.form.querySelectorAll<HTMLInputElement>('input[name="choice"]:checked')) : [];
-            return inputs.map(input => Number(input.value));
-          }
-        },
-        { action: "cancel", label: i18n("midi-qol.ChooseTokens.Cancel") }
-      ],
-      // No more than `max` ticked; the confirm button only with at least `min`
-      render: (_event: Event, dialog: foundry.applications.api.DialogV2) => {
-        const root = dialog.element;
-        const update = () => {
-          const boxes = Array.from(root.querySelectorAll<HTMLInputElement>('input[name="choice"]'));
-          const ticked = boxes.filter(b => b.checked).length;
-          if (!single) for (const box of boxes) box.disabled = !box.checked && ticked >= max;
-          const ok = root.querySelector<HTMLButtonElement>('button[data-action="ok"]');
-          if (ok) ok.disabled = ticked < min;
-        };
-        root.addEventListener("change", update);
-        update();
-      },
-      rejectClose: false
-    });
+    const spec = { form: CHOOSE_TOKENS_FORM, title: request.title ?? i18n("midi-qol.ChooseTokens.Title"), classes: ["midi-qol-choose-tokens"], position: { width: 320 },
+      content: `${hint}${counts}<div class="midi-qol-choose-tokens-list" data-min="${min}" data-max="${max}" style="display:flex;flex-direction:column;gap:4px">${rows}</div>`,
+      buttons: [{ action: "ok", label: i18n("midi-qol.ChooseTokens.Confirm"), default: true }, { action: "cancel", label: i18n("midi-qol.ChooseTokens.Cancel") }] };
+    // Not answered in time: those ticked to start with
+    const result = request.actor
+      ? await askOwner<number[]>(request.actor, { ...spec, kind: "targets", timeoutMs: (configSettings.playerSaveTimeout ?? 0) * 1000,
+        fallback: () => documents.flatMap((document, index) => preselected.has(document.uuid ?? "") ? [index] : []) })
+      : await answerForm(spec);
     if (!Array.isArray(result)) return null;
-    return result.map(index => documents[index]).filter((d): d is TokenDocument.Implementation => !!d);
+    return result.map(index => documents[Number(index)]).filter((d): d is TokenDocument.Implementation => !!d);
   }
 };
+
+const CHOOSE_TOKENS_FORM = "midi-qol.chooseTokens";
+
+/** The ticked tokens' indexes; no more than `max` ticked, the confirm button only with at least `min` */
+export function registerChooseTokensForm() {
+  registerOwnerForm(CHOOSE_TOKENS_FORM, {
+    read: (form, action) => action === "ok" ? Array.from(form.querySelectorAll<HTMLInputElement>('input[name="choice"]:checked')).map(input => Number(input.value)) : null,
+    render: root => {
+      const list = root.querySelector<HTMLElement>(".midi-qol-choose-tokens-list");
+      const min = Number(list?.dataset.min ?? 1), max = Number(list?.dataset.max ?? 1);
+      const update = () => {
+        const boxes = Array.from(root.querySelectorAll<HTMLInputElement>('input[name="choice"]'));
+        const ticked = boxes.filter(b => b.checked).length;
+        if (max > 1) for (const box of boxes) box.disabled = !box.checked && ticked >= max;
+        const ok = root.querySelector<HTMLButtonElement>('button[data-action="ok"]');
+        if (ok) ok.disabled = ticked < min;
+      };
+      root.addEventListener("change", update);
+      update();
+    }
+  });
+}
 
 declare module "../../api/services.js" {
   interface MidiServices { chooseTokens: ChooseTokensProvider }
@@ -108,7 +111,7 @@ export function defineChooseTokensService() {
 
 /**
  * The active provider's choice (midi's dialog by default): the chosen tokens' documents, or null when cancelled.
- * @param request `tokens`: those offered; `min`, `max`: how many may be chosen (default 1); `title`, `hint`: the dialog's text; `from`: the token distances are shown from; `preselected`: those ticked to start with
+ * @param request `tokens`: those offered; `min`, `max`: how many may be chosen (default 1); `title`, `hint`: the dialog's text; `from`: the token distances are shown from; `preselected`: those ticked to start with; `actor`: whose choice it is (asked of its player)
  */
 export async function chooseTokens(request: ChooseTokensRequest): Promise<TokenDocument.Implementation[] | null> {
   const provider = chooseTokensService?.get() ?? midiChooser;

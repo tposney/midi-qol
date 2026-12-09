@@ -10,7 +10,7 @@ import { _closePlayerRollDialogs, playerWaitHandlers, rollDialogsFor } from "./l
 import { DialogCountdown, dialogCountdownOptions } from "./lib/dialogCountdown.js";
 import { withWorkflowOptionsCodec } from "./lib/workflowOptionsCodec.js";
 import { i18n, log, warn, getCanvas, error, debugEnabled, debug, GameSystemConfig, MODULE_ID } from "../midi-qol.js";
-import { midiFlagOn, BONUS_REQUEST, REACTIONS_GROUP_REQUEST, CONCENTRATION_REQUEST, damageActiveHas, damageChangeHas, DEFENCE_REQUEST, REACTIONS_REQUEST, calculateDamageAmounts, hpChangeFromDetail, gmOverTimeEffect, fromActorUuid, promptReactions, hasUsedAction, hasUsedBonusAction, removeActionUsed, removeBonusActionUsed, removeReactionUsed, ReactionItemReference, isEffectExpired, expireEffects, deleteAppliedEffects, getAppliedEffects, CERemoveEffect, CEAddEffectWith, getActor, completeItemUse, completeActivityUse, localActivityOverTimeEffect, validTargetTokens, hasUsedAnyReaction, getVitalityItem, MidiOptions, tokenSourceCenter, toggleStatus, withDeprecatedDamageFields, speakerFor } from "./utils.js";
+import { midiFlagOn, BONUS_REQUEST, REACTIONS_GROUP_REQUEST, CONCENTRATION_REQUEST, damageActiveHas, damageChangeHas, DEFENCE_REQUEST, REACTIONS_REQUEST, calculateDamageAmounts, hpChangeFromDetail, gmOverTimeEffect, fromActorUuid, promptReactions, hasUsedAction, hasUsedBonusAction, removeActionUsed, removeBonusActionUsed, removeReactionUsed, ReactionItemReference, isEffectExpired, expireEffects, deleteAppliedEffects, getAppliedEffects, CERemoveEffect, CEAddEffectWith, getActor, completeItemUse, completeActivityUse, localActivityOverTimeEffect, validTargetTokens, hasUsedAnyReaction, getVitalityItem, MidiOptions, tokenSourceCenter, toggleStatus, withDeprecatedDamageFields, speakerFor, vitalityUses } from "./utils.js";
 import { askRollInline, registerRequestHandler, type IncomingRequest } from "./lib/requests.js";
 import { promptFailedSave } from "./lib/failedSaveResponse.js";
 import { promptReactionGroup } from "./lib/reactionGroup.js";
@@ -1305,10 +1305,7 @@ function updateDamageCardDisplay(
 
     const vitalityItem = getVitalityItem(actor);
     if (vitalityItem && oldVitality !== undefined) {
-      // @ts-expect-error uses exists on items with uses
-      const currentSpent = vitalityItem.system.uses?.spent ?? 0;
-      // @ts-expect-error uses exists on items with uses
-      const maxUses = vitalityItem.system.uses?.max ?? 0;
+      const { spent: currentSpent, max: maxUses } = vitalityUses(vitalityItem);
       fromVitality = maxUses - currentSpent;
       toVitality = oldVitality;
     }
@@ -1580,10 +1577,7 @@ async function prepareDamageListItems(
 
       if (vitalityItem) {
         // Vitality is recorded even when unchanged, so undo can restore it
-        // @ts-expect-error uses exists on items with uses
-        const currentSpent = vitalityItem.system.uses?.spent ?? 0;
-        // @ts-expect-error uses exists on items with uses
-        const maxUses = vitalityItem.system.uses?.max ?? 0;
+        const { spent: currentSpent, max: maxUses } = vitalityUses(vitalityItem);
 
         damageItem.oldVitalitySpent = currentSpent;
         damageItem.oldVitality = maxUses - currentSpent;
@@ -2037,10 +2031,7 @@ export let processUndoDamageCard = (message: ChatMessage.Implementation, html: H
           multipliedTempMaxDamage = Math.trunc(multipliedTempMaxDamage);
 
           const vitalityItem = getVitalityItem(actor);
-          // @ts-expect-error uses exists on items with uses
-          const currentSpent = vitalityItem?.system.uses?.spent ?? 0;
-          // @ts-expect-error uses exists on items with uses
-          const maxUses = vitalityItem?.system.uses?.max ?? 0;
+          const { spent: currentSpent, max: maxUses } = vitalityUses(vitalityItem);
           let newSpent = currentSpent;
 
           if (vitalityItem) {
@@ -2199,10 +2190,7 @@ export let processUndoDamageCard = (message: ChatMessage.Implementation, html: H
       const vitalityItem = getVitalityItem(actor);
       let currentVitality = 0;
       if (vitalityItem) {
-        // @ts-expect-error uses exists on items with uses
-        const currentSpent = vitalityItem.system.uses?.spent ?? 0;
-        // @ts-expect-error uses exists on items with uses
-        const maxUses = vitalityItem.system.uses?.max ?? 0;
+        const { spent: currentSpent, max: maxUses } = vitalityUses(vitalityItem);
         currentVitality = maxUses - currentSpent;
       }
 
@@ -2260,8 +2248,7 @@ export let processUndoDamageCard = (message: ChatMessage.Implementation, html: H
 
       const vitalitySpan = html.querySelector<HTMLSpanElement>(`#dmg-vitality-${displayUuid}`);
       const directVitalitySpan = html.querySelector<HTMLSpanElement>(`#dmg-vit-direct-${displayUuid}`);
-      // @ts-expect-error uses exists on items with uses
-      const maxVitality = vitalityItem?.system.uses?.max ?? 0;
+      const maxVitality = vitalityUses(vitalityItem).max;
       if (vitalityItem) {
         let newVitality = currentVitality;
 

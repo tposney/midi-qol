@@ -405,9 +405,12 @@ export async function useDamageAction(run: ActionRun, healing: boolean) {
   const picked = chosenOr(run, healing ? run.action.healingType : run.action.damageType);
   const type = typeof picked === "string" && picked ? picked : healing ? "healing" : undefined;
   // `critical: false`: never critical (default: as the use's damage roll); healing never is. `as`: its total kept as rolls.<as>
-  contributionsOf(workflow).damage.push({ role: "midi-qol.entries", formula, damageType: type, label: labelOf(run), targets: targetUuids,
+  const contribution = { role: "midi-qol.entries", formula, damageType: type, label: labelOf(run), targets: targetUuids,
     ...(run.action.critical === false || healing ? { critical: false as const } : {}),
-    ...(typeof run.action.as === "string" && run.action.as ? { name: run.action.as } : {}) });
+    ...(typeof run.action.as === "string" && run.action.as ? { name: run.action.as } : {}) };
+  // The use's damage already rolled (a save's branch, the saves after the damage): rolled now, before it is applied
+  if (workflow.damageRolls?.length) return workflow.rollContribution(contribution);
+  contributionsOf(workflow).damage.push(contribution);
 }
 
 /** `{ type: "damageChange", stage, amount?, multiplier?, keepAt?, damageTypes?, for? }`: a change to the damage a target takes (the event's target, else every target); `keepAt` (stage complete): it is left at least that many hit points */

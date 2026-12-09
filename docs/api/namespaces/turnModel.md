@@ -4,7 +4,7 @@
 
 A creature's turn model, what a HUD shows for it (what it can do and what that costs): cached, built when needed, or built now.
 
-Defined in `module/services/turnModel/model.ts:261`
+Defined in `module/services/turnModel/model.ts:263`
 
 ## Index
 
@@ -32,7 +32,7 @@ The turn model for a creature, built now
 
 **Returns** `Promise<TurnModel | undefined>`
 
-Defined in `module/services/turnModel/model.ts:146`
+Defined in `module/services/turnModel/model.ts:148`
 
 ### get
 
@@ -50,7 +50,7 @@ The creature's turn model: the cached one, else built
 
 **Returns** `Promise<TurnModel | undefined>`
 
-Defined in `module/services/turnModel/model.ts:219`
+Defined in `module/services/turnModel/model.ts:221`
 
 ### peek
 
@@ -68,4 +68,4 @@ The last model built for the creature, without building one (it may be stale: li
 
 **Returns** `TurnModel | undefined`
 
-Defined in `module/services/turnModel/model.ts:235`
+Defined in `module/services/turnModel/model.ts:237`

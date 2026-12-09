@@ -1,3 +1,5 @@
+import type { Activity } from "../../../globals.js";
+import { usesOf } from "../usableNow.js";
 import { bonusEffectOf } from "./actionFields.js";
 import { register } from "../../api/services.js";
 import type { BonusCandidate, BonusCost, BonusEffect, BonusPhase, BonusRollKind, RollBonusQuery } from "../../services/rollBonuses/service.js";
@@ -33,11 +35,10 @@ function entryActivity(f: FoundEntry): Activityish | undefined {
 
 /** What taking the entry costs: its activity's uses, else its item's (an entry on an item without an activity: the item's) */
 function costOf(activity: Activityish | undefined, item: Item.Implementation | undefined): BonusCost | undefined {
-  if (activity?.uses?.max && activity.uuid) return { activityUses: { [activity.uuid]: { cost: 1, available: activity.uses.value ?? 0 } } };
-  // @ts-expect-error no dnd5e-types
-  const uses = item?.system.uses as { max?: number | string | null, value?: number } | undefined;
-  if (uses?.max && item?.uuid) return { itemUses: { [item.uuid]: { cost: 1, available: uses.value ?? 0 } } };
-  return undefined;
+  const uses = usesOf((activity as Activity | undefined) ?? item);
+  const uuid = (uses?.holder as { uuid?: string | null } | undefined)?.uuid;
+  if (!uses || !uuid) return undefined;
+  return { [uses.kind === "activity" ? "activityUses" : "itemUses"]: { [uuid]: { cost: 1, available: uses.value } } };
 }
 
 /** A reaction offer also costs the reaction */

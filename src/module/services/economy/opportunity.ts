@@ -3,7 +3,7 @@ import { movementWatches, watchCrossed, type MovementWatch } from "../../lib/def
 import { tokenFor, combatOfToken } from "../../lib/tokenResolver.js";
 import type { Activity } from "../../../globals.js";
 import { configSettings } from "../../settings.js";
-import { canSee, checkIncapacitated, createConditionData, doReactions, evalAllConditionsAsync, getTokenDocument, hasNoReactionsMarker, hasUsedReaction, midiFlag } from "../../utils.js";
+import { canSee, checkIncapacitated, createConditionData, doReactions, evalAllConditionsAsync, getTokenDocument, hasNoReactionsMarker, hasUsedReaction, midiFlag, createSquareGridProxy } from "../../utils.js";
 import type { ResponseContributor } from "../responses/service.js";
 import { meleeAttacks, meleeReach } from "./reach.js";
 import { ENTERS_DISTANCE, ENTERS_REACH, LEAVES_DISTANCE, LEAVES_REACH, distanceWatches, hasOwnEntries, raiseDistanceEvent, raiseReachEvent, type DistanceWatch } from "../../lib/entries/movementEvents.js";
@@ -34,12 +34,14 @@ interface Position { x: number, y: number, elevation?: number, width?: number, h
 interface PathWaypoint extends Position { action?: string, intermediate?: boolean, explicit?: boolean, [key: string]: unknown }
 
 /**
- * Distance between two token footprints, nearest space to nearest space (diagonals by the scene's rule); gridless, edge to edge
+ * Distance between two token footprints at given positions (a path's points before the move happens), nearest space
+ * to nearest space (diagonals by the scene's rule); gridless, edge to edge, or as squares with *Gridded gridless*.
+ * Placed tokens are measured by the distance service (getDistance).
  * @param a one footprint: its position, elevation and size in grid spaces
  * @param b the other footprint
  */
 export function footprintDistance(a: Position, b: Position): number {
-  const grid = canvas!.grid!;
+  const grid = canvas!.grid!.isGridless && configSettings.griddedGridless ? createSquareGridProxy() : canvas!.grid!;
   const size = grid.size;
   const dz = Math.abs((a.elevation ?? 0) - (b.elevation ?? 0));
   if (grid.isGridless) {

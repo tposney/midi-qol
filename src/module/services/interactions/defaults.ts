@@ -5,7 +5,7 @@ import { markHidden, DEFAULT_DC as HIDE_DC } from "../../lib/hiding.js";
 import { defineSearchablesService, registerSearchContributors, runSearch, searchActivity, SEARCH_ID } from "./search.js";
 import { stanchDC } from "../../lib/stanch.js";
 import { applyStatusCondition } from "../../utils.js";
-import { registerInteraction, type InteractionContext } from "./registry.js";
+import { interactionEvent, registerInteraction, type InteractionContext } from "./registry.js";
 
 /*
  * midi's default interactions (2024 rules), using dnd5e's statuses and rolls: Hide is dnd5e's Hiding status (lib/hiding.ts), Stabilize dnd5e's Stable status with the death
@@ -18,7 +18,7 @@ type SkillRoll = { total?: number, isSuccess?: boolean } | undefined;
 /** dnd5e's skill roll; its dialog as midi's fast-forward settings say for the user rolling (isAutoFastForward) */
 async function rollSkill(context: InteractionContext, actor: Actor.Implementation, skill: string, target?: number): Promise<SkillRoll> {
   const roller = actor as unknown as { rollSkill(config: object, dialog?: object): Promise<SkillRoll[] | null> };
-  const rolls = await roller.rollSkill({ skill, ...(target ? { target } : {}) });
+  const rolls = await roller.rollSkill({ skill, ...(target ? { target } : {}), event: interactionEvent(context) });
   return rolls?.[0];
 }
 

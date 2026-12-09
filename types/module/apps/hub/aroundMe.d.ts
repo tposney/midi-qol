@@ -5,5 +5,5 @@ export declare function lightAt(point: {
     y: number;
 }): Light;
 /** The Around me tab's body */
-export declare function aroundMeHtml(token: TokenDocument.Implementation | undefined, actor: Actor.Implementation): string;
+export declare function aroundMeHtml(token: TokenDocument.Implementation | undefined, actor: Actor.Implementation): Promise<string>;
 export {};

@@ -1,3 +1,6 @@
+import { spellSlots } from "../../utils.js";
+import { configSettings } from "../../settings.js";
+import { askOwner, FIELDS_FORM } from "../askOwner.js";
 import { i18n } from "../../../midi-qol.js";
 import { registerAction, type ActionRun } from "./engine.js";
 
@@ -23,14 +26,8 @@ async function total(formula: unknown, data: Record<string, unknown>): Promise<n
 
 /** Spent slots of each level (1 to `maxLevel`) */
 function spentSlots(actor: Actor.Implementation, maxLevel: number): { level: number, spent: number }[] {
-  const spells = slotsOf(actor);
-  const out: { level: number, spent: number }[] = [];
-  for (let level = 1; level <= Math.min(9, maxLevel); level++) {
-    const slot = spells[`spell${level}`];
-    const spent = Math.max(0, Number(slot?.max ?? 0) - Number(slot?.value ?? 0));
-    if (spent) out.push({ level, spent });
-  }
-  return out;
+  return spellSlots(actor).filter(slot => !slot.pact && slot.level <= maxLevel && slot.max > slot.value)
+    .map(slot => ({ level: slot.level, spent: slot.max - slot.value }));
 }
 
 /** The highest levels first, as many as fit the total */
@@ -50,11 +47,10 @@ async function pickSlots(actor: Actor.Implementation, spent: { level: number, sp
   const rows = spent.map(({ level, spent: count }) => `<div class="form-group"><label>${i18n("midi-qol.Entries.Slots.Level").replace("{level}", String(level))} (${count})</label>
     <input type="number" name="slot${level}" min="0" max="${count}" step="1" value="${suggested[level] ?? 0}"></div>`).join("");
   for (;;) {
-    const data = await foundry.applications.api.DialogV2.input({
-      window: { title: `${actor.name}: ${label}` },
+    const data = await askOwner<Record<string, number>>(actor, { form: FIELDS_FORM, kind: "choice", title: `${actor.name}: ${label}`,
       content: `<p>${i18n("midi-qol.Entries.Slots.Prompt").replace("{total}", String(budget))}</p>${rows}`,
-      rejectClose: false
-    }) as Record<string, number> | null;
+      buttons: [{ action: "ok", label: i18n("Confirm"), default: true }],
+      timeoutMs: (configSettings.playerSaveTimeout ?? 0) * 1000, fallback: () => Object.fromEntries(Object.entries(suggested).map(([level, n]) => [`slot${level}`, n])) });
     if (!data) return undefined;
     const chosen: Record<number, number> = {};
     for (const { level, spent: count } of spent) chosen[level] = Math.max(0, Math.min(count, Math.floor(Number(data[`slot${level}`]) || 0)));

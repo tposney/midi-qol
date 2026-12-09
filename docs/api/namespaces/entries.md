@@ -4,7 +4,7 @@
 
 `mount(container, host)`: a document's rules edited in place (apps/entriesForm.ts: sentences, or the form)
 
-Defined in `midi-qol.ts:486`
+Defined in `midi-qol.ts:490`
 
 ## Index
 
@@ -55,7 +55,7 @@ actions(): string[]
 
 **Returns** `string[]`
 
-Defined in `module/lib/entries/engine.ts:1604`
+Defined in `module/lib/entries/engine.ts:1621`
 
 ### audit
 
@@ -122,7 +122,7 @@ The sheet's Toggles and choices control: each toggle entry a checkbox; each stan
 
 **Returns** `Promise<void>`
 
-Defined in `module/lib/entries/offers.ts:313`
+Defined in `module/lib/entries/offers.ts:273`
 
 ### events
 
@@ -134,7 +134,7 @@ events(): string[]
 
 **Returns** `string[]`
 
-Defined in `module/lib/entries/engine.ts:1593`
+Defined in `module/lib/entries/engine.ts:1610`
 
 ### eventsOf
 
@@ -152,7 +152,7 @@ The events an item's entries are on
 
 **Returns** `string[]`
 
-Defined in `module/lib/entries/engine.ts:1603`
+Defined in `module/lib/entries/engine.ts:1620`
 
 ### extendAction
 
@@ -183,7 +183,7 @@ midi's field classes for an action's model (registerAction's `model`): formulas,
 
 **Returns** `ModelFieldClasses`
 
-Defined in `module/lib/entries/engine.ts:1606`
+Defined in `module/lib/entries/engine.ts:1623`
 
 ### fromOnUse
 
@@ -220,7 +220,7 @@ A registered home's document's rules in words, one line each (an object's config
 
 **Returns** `string[]`
 
-Defined in `module/lib/entries/engine.ts:1579`
+Defined in `module/lib/entries/engine.ts:1596`
 
 ### listening
 
@@ -295,7 +295,7 @@ Every entry an item has, an overlay's included (`source`)
 
 **Returns** `ItemEntryView[]`
 
-Defined in `module/lib/entries/engine.ts:1598`
+Defined in `module/lib/entries/engine.ts:1615`
 
 ### problems
 
@@ -504,7 +504,7 @@ setToggle(actor: Actor.Implementation, key: string, on: boolean): Promise<void>
 
 **Returns** `Promise<void>`
 
-Defined in `module/lib/entries/offers.ts:46`
+Defined in `module/lib/entries/offers.ts:45`
 
 ### state
 
@@ -562,7 +562,7 @@ The actor's toggles: key, label, on (MidiQOL.entries.toggles)
 
 **Returns** `{ key: string, label: string, on: boolean }[]`
 
-Defined in `module/lib/entries/offers.ts:299`
+Defined in `module/lib/entries/offers.ts:259`
 
 ### triggersFor
 

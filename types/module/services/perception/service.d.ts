@@ -42,6 +42,7 @@ declare module "../../api/services.js" {
 }
 export declare let perceptionService: ReturnType<typeof defineService<PerceptionProvider>> | undefined;
 export declare function definePerceptionService(): void;
+export declare const askingForRules: () => boolean;
 export declare function sensesModes(observer: TokenDocument.Implementation, target: TokenDocument.Implementation, query: SenseQuery): string[];
 export declare function isHiddenFrom(target: TokenDocument.Implementation, observer: TokenDocument.Implementation): boolean;
 export declare function isImprecise(modeId: string): boolean;

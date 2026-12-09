@@ -1,6 +1,5 @@
 import type { FoundEntry } from "./types.js";
 import { type PromptControlData } from "../../services/promptControls/service.js";
-export declare const ENTRY_OFFER_REQUEST = "midi-qol.entryOffer";
 export interface OfferOption {
     key: string;
     label: string;
@@ -73,15 +72,18 @@ export declare function refundEntryPools(receipt: PoolReceipt): Promise<void>;
 export declare function costAllows(f: FoundEntry): boolean;
 export declare function spendEntryCost(f: FoundEntry): Promise<void>;
 export declare function offerOption(f: FoundEntry, key: string): OfferOption;
-/** Ask the actor's owner which of `options` to take (keys); none on a time-out, a GM's "none" or a disconnect */
-export declare function askOffers(actor: Actor.Implementation, title: string, options: OfferOption[], detail?: string): Promise<string[]>;
+/**
+ * Ask the actor's owner which of `options` to take (keys); none on a time-out, a GM's "none" or a closed dialog.
+ * `own`: offered during the actor's own use (the player save time-out), else a reaction (the reaction time-out)
+ */
+export declare function askOffers(actor: Actor.Implementation, title: string, options: OfferOption[], detail?: string, own?: boolean): Promise<string[]>;
 /** What was taken: its keys, and each taken option's control values (promptControls) */
 export interface OfferAnswer {
     keys: string[];
     values: Record<string, Record<string, unknown>>;
 }
 /** The options taken, with the values of their controls */
-export declare function askOfferChoices(actor: Actor.Implementation, title: string, options: OfferOption[], detail?: string): Promise<OfferAnswer>;
+export declare function askOfferChoices(actor: Actor.Implementation, title: string, options: OfferOption[], detail?: string, own?: boolean): Promise<OfferAnswer>;
 /**
  * The actor's toggles: key, label, on (MidiQOL.entries.toggles)
  * @param actor the actor whose items in use and applied effects offer the toggles

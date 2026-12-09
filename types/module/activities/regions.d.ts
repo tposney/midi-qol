@@ -211,6 +211,8 @@ export declare function placeEmanationTemplate(activity: MidiActivity, workflow:
     readonly inCompendium: boolean;
     readonly compendium: CompendiumCollection<"Scene"> | null;
 }>[] | undefined>;
+/** The asked client: the sides shaded on its canvas until the dialog closes */
+export declare const registerRegionForms: () => void;
 /**
  * Gives a region midi's behaviours: from the activity's `regionBehavior` when enabled, else derived from the overtime
  * activity.

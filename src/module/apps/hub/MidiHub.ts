@@ -134,13 +134,13 @@ export class MidiHub extends ApplicationV2 {
   #turnShown = "";
   #showTurnCard() {
     const combat = game.combat;
-    const chip = this.element.querySelector<HTMLElement>(".midi-hub-since-chip");
+    const chip = this.element?.querySelector<HTMLElement>(".midi-hub-since-chip");
     const turn = combat ? `${combat.id}.${combat.round}.${combat.turn}.${this.token?.id ?? ""}` : "";
     if (!turnCardOn() || !this.#model?.isTurn || !chip || !turn || turn === this.#turnShown) return;
     this.#turnShown = turn;
     game.tooltip?.activate(chip, { html: chip.dataset.tooltipHtml ?? "", direction: "UP" } as never);
     // Unless the pointer has since moved it elsewhere
-    window.setTimeout(() => { if (game.tooltip?.element === this.element.querySelector(".midi-hub-since-chip") || game.tooltip?.element === chip) game.tooltip?.deactivate(); }, 5000);
+    window.setTimeout(() => { if (game.tooltip?.element === this.element?.querySelector(".midi-hub-since-chip") || game.tooltip?.element === chip) game.tooltip?.deactivate(); }, 5000);
   }
 
   /** A window takes the interface's colour scheme, as core's pop-outs do */
@@ -171,6 +171,8 @@ export class MidiHub extends ApplicationV2 {
     await super._onFirstRender?.(context as never, options as never);
     this.#tick = window.setInterval(() => this.#drawCountdowns(), 500);
     const element = this.element;
+    // The hub's tooltips are drawn at the hub's size (css: .midi-hub-tooltip)
+    element.dataset.tooltipClass = "midi-hub-tooltip";
     element.addEventListener("click", this.#onClick);
     element.addEventListener("contextmenu", this.#onContext);
     element.addEventListener("mouseover", this.#onHover);
@@ -183,6 +185,9 @@ export class MidiHub extends ApplicationV2 {
     document.addEventListener("keydown", this.#onEscape);
     // Keys (a user setting): before Foundry's own, so the hotbar's number keys don't also fire
     document.addEventListener("keydown", this.#onKey, true);
+    // Alt held over a button: its item's details (DAS HUD's)
+    document.addEventListener("keydown", this.#onAlt);
+    document.addEventListener("keyup", this.#onAlt);
     // Docked: in Foundry's interface layer, at the bottom (where the hotbar was)
     if (!MidiHub.windowed) document.getElementById("interface")?.append(element);
   }
@@ -209,6 +214,8 @@ export class MidiHub extends ApplicationV2 {
     document.removeEventListener("pointerdown", this.#onOutside, true);
     document.removeEventListener("keydown", this.#onEscape);
     document.removeEventListener("keydown", this.#onKey, true);
+    document.removeEventListener("keydown", this.#onAlt);
+    document.removeEventListener("keyup", this.#onAlt);
     await super._onClose?.(options as never);
   }
 
@@ -267,12 +274,15 @@ export class MidiHub extends ApplicationV2 {
     const to = (event.relatedTarget as HTMLElement | null)?.closest?.<HTMLElement>("[data-preview]");
     if (!from || from === to) return;
     this.#previewing = "";
+    this.#hovered = null;
     clearHighlights();
   };
   #onHover = async (event: MouseEvent) => {
     const target = (event.target as HTMLElement).closest<HTMLElement>("[data-preview]");
     if (!target || target.dataset.preview === this.#previewing) return;
     this.#previewing = target.dataset.preview ?? "";
+    this.#hovered = target;
+    if (event.altKey) { void this.#showDetails(target); return; }
     const activity = fromUuidSync(this.#previewing) as Activity | null;
     if (!activity) return;
     const attacker = this.token?.object as Token.Implementation | undefined;
@@ -303,6 +313,34 @@ export class MidiHub extends ApplicationV2 {
       game.tooltip?.activate(target, { html: `${base}<hr>${lines.join("")}`, direction: "UP" } as never);
     } catch { /* no preview: the plain tooltip stays */ }
   };
+
+  /** The button under the pointer: Alt shows its item's details */
+  #hovered: HTMLElement | null = null;
+  #detailsShown = false;
+
+  /** Alt pressed over a button: its item's card; released: the button's own tooltip again */
+  #onAlt = (event: KeyboardEvent) => {
+    if (event.key !== "Alt" || !this.rendered) return;
+    const target = this.#hovered;
+    if (!target?.isConnected) return;
+    if (event.type === "keydown") {
+      if (!event.repeat) void this.#showDetails(target);
+    } else if (this.#detailsShown) {
+      this.#detailsShown = false;
+      if (game.tooltip?.element === target) game.tooltip.activate(target, { html: target.dataset.tooltipHtml ?? "", direction: "UP" });
+    }
+  };
+
+  /** dnd5e's item card (as the sheet shows it) under the button's own lines: cost, slots, why it can't be used */
+  async #showDetails(target: HTMLElement) {
+    const doc = fromUuidSync(target.dataset.preview ?? target.dataset.uuid ?? "") as { item?: Item.Implementation } | Item.Implementation | null;
+    const item = doc instanceof Item ? doc : doc?.item;
+    const card = await (item as { richTooltip?: () => Promise<{ content: string, classes: string[] } | null> } | undefined)?.richTooltip?.();
+    if (!card || this.#hovered !== target || !target.isConnected) return;
+    this.#detailsShown = true;
+    game.tooltip?.activate(target, { html: `<div class="midi-hub-tooltip-zoom"><div class="midi-hub-details-short">${target.dataset.tooltipHtml ?? ""}</div>${card.content}</div>`,
+      cssClass: [...card.classes, "midi-hub-tooltip"].join(" "), direction: "UP" });
+  }
 
   #onDragStart = (event: DragEvent) => {
     const target = (event.target as HTMLElement).closest<HTMLElement>("[draggable][data-uuid]");

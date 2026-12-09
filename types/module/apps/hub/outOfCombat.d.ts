@@ -5,5 +5,5 @@ export declare function outOfCombatHtml(actor: Actor.Implementation): string;
 export declare const outOfCombatActions: {
     exploreSkill: ({ actor }: {
         actor: Actor.Implementation;
-    }, target: HTMLElement) => Promise<void>;
+    }, target: HTMLElement, event?: Event) => Promise<void>;
 };

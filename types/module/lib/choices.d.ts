@@ -1,6 +1,7 @@
 import type { Workflow } from "../Workflow.js";
 import type { Activity } from "../../globals.js";
 import type { TableResultChoice } from "./tables.js";
+import { type FormOption } from "./askOwner.js";
 export type ChoiceKind = "damageType" | "option" | "ability" | "skill" | "creatureType" | "number" | "allocate" | "targets" | "conditions";
 export type ChoiceValue = string | number | string[] | Record<string, number> | TableResultChoice;
 export interface ChoiceDeclaration {
@@ -10,6 +11,7 @@ export interface ChoiceDeclaration {
     options?: (string | {
         value: string;
         label?: string;
+        img?: string;
     })[];
     /** Options from the use: the damage parts' types; the activity's effects (the chosen one is the one applied) */
     source?: "partTypes" | "effects";
@@ -45,10 +47,8 @@ export declare function conditionChoices(declaration: Pick<ChoiceDeclaration, "f
 }[];
 /** The activity's declarations that are well formed */
 export declare function choiceDeclarations(activity: Activity | undefined | null): ChoiceDeclaration[];
-interface Option {
-    value: string;
-    label: string;
-}
+/** An option; `img` shown beside its label in the choice's list (a damage type's icon, an effect's) */
+type Option = FormOption;
 /** The options of a list-like choice */
 export declare function choiceOptions(declaration: ChoiceDeclaration, workflow: Workflow, subjects?: ChoiceSubjects): Option[];
 /**
@@ -63,6 +63,11 @@ export declare function validChoice(declaration: ChoiceDeclaration, value: unkno
  * dialog was closed. `choose.if` (an expression, checked by the caller) says when it is asked at all.
  */
 export declare function askEntryChoice(declaration: ChoiceDeclaration, workflow: Workflow, subjects?: ChoiceSubjects, title?: string): Promise<ChoiceValue | undefined>;
+/**
+ * The choices of the entries taken at one event, asked in one form when there are several (Elemental Strike's and
+ * Empowered Strikes' damage types); a closed form declines them all
+ */
+export declare function askEntryChoicesTogether(declarations: ChoiceDeclaration[], workflow: Workflow, subjects?: ChoiceSubjects): Promise<void>;
 /**
  * The Choices step's work: the activity's choices answered and stored on the use. False when the user closed the
  * dialog (the use is abandoned).

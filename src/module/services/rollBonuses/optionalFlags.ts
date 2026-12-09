@@ -1,6 +1,7 @@
+import { askOwner, yesNo } from "../../lib/askOwner.js";
 import { MODULE_ID, debugEnabled, i18n, warn } from "../../../midi-qol.js";
 import { register } from "../../api/services.js";
-import { checkMechanic, safeGetGameSetting } from "../../settings.js";
+import { checkMechanic, safeGetGameSetting, configSettings } from "../../settings.js";
 import { dice3dEnabled } from "../../setupModules.js";
 import { addRollTo, createConditionData, displayDSNForRoll, evalCondition, getOptionalCountRemainingShortFlag, hasEffectGranting, midiRenderRoll,
   playerForActor, removeEffectGranting, setRollOperatorEvaluated, speakerFor } from "../../utils.js";
@@ -232,13 +233,10 @@ async function applyFlagValue(button: FlagBonusButton, selector: string, owner: 
     case "reroll-query": {
       const reRoll = await roll.reroll();
       await throwDice(reRoll);
-      const keep = await foundry.applications.api.DialogV2.confirm({
-        window: { title: i18n("midi-qol.ConfirmReroll.Title") },
+      const keep = await askOwner<string>(actor, { kind: "choice", title: i18n("midi-qol.ConfirmReroll.Title"), buttons: yesNo(),
         content: `<div class="midi-qol-confirm-reroll"><label>${i18n("midi-qol.ConfirmReroll.Original")}</label>${await midiRenderRoll(roll)}<label>${i18n("midi-qol.ConfirmReroll.New")}</label>${await midiRenderRoll(reRoll)}</div>`,
-        yes: { default: true },
-        no: { default: false }
-      });
-      newRoll = keep ? reRoll : roll;
+        timeoutMs: (configSettings.playerSaveTimeout ?? 0) * 1000, fallback: () => "yes" });
+      newRoll = keep === "yes" ? reRoll : roll;
       break;
     }
     case "reroll-kh": {

@@ -1,11 +1,11 @@
+import { askOwner, yesNo } from "../../lib/askOwner.js";
 import type { Activity } from "../../../globals.js";
 import { defineService, entries, register, reportServiceProblem } from "../../api/services.js";
 import { getSpeaker, isAutoFastForward } from "../../utils.js";
 import { configSettings } from "../../settings.js";
-import { unTimedExecuteAsGM } from "../../GMAction.js";
+import { unTimedExecuteAsGM, preferredActiveGM } from "../../GMAction.js";
 import { endHide, hiddenDC, hidingCondition, DEFAULT_DC as HIDE_DC } from "../../lib/hiding.js";
-import { askUser, registerRequestHandler, type IncomingRequest } from "../../lib/requests.js";
-import { reachReason, searchSkills, type InteractionContext, type InteractionTarget, type InteractionTargetKind } from "./registry.js";
+import { interactionEvent, reachReason, searchSkills, type InteractionContext, type InteractionTarget, type InteractionTargetKind } from "./registry.js";
 
 /*
  * Search. One check finds what the searcher can reach under Search's rule (range and sight: darkness and walls hide a
@@ -73,7 +73,8 @@ const skillLabel = (skill: string) => {
 async function chooseSkill(context: InteractionContext, skills = searchSkills()): Promise<string | undefined> {
   const given = context.options.skill;
   if (typeof given === "string" && skills.includes(given)) return given;
-  if (isAutoFastForward("skill") || skills.length === 1) return skills[0];
+  // Not asked: Perception, the Search's own check, when allowed (the setting's order is the form's, not a preference)
+  if (isAutoFastForward("skill") || skills.length === 1) return skills.includes("prc") ? "prc" : skills[0];
   const choice = await foundry.applications.api.DialogV2.wait({
     window: { title: say("Search.name") },
     content: `<p>${say("Search.chooseSkill")}</p>`,
@@ -109,42 +110,20 @@ export async function runSearch(context: InteractionContext): Promise<false | un
   const skill = await chooseSkill(context);
   if (!skill) return false;
   const roller = subject.actor as unknown as { rollSkill(config: object, dialog?: object): Promise<SkillRoll[] | null> };
-  const roll = (await roller.rollSkill({ skill }))?.[0];
+  const roll = (await roller.rollSkill({ skill, event: interactionEvent(context) }))?.[0];
   if (!roll) return false;
   await resolveSearch(subject, skill, roll.total ?? 0);
   return undefined;
 }
 
-const SEARCH_CONFIRM_REQUEST = "midi-qol.searchConfirm";
 type ConfirmData = { text: string };
 
-/** The GM's dialog: reveal what the Search found? */
-async function confirmDialog(data: ConfirmData, incoming?: IncomingRequest): Promise<boolean | undefined> {
-  let dialog: { close(): unknown } | undefined;
-  incoming?.onSettled(() => void dialog?.close());
-  const answer = await foundry.applications.api.DialogV2.wait({
-    window: { title: say("Search.name") },
-    content: `<p>${foundry.utils.escapeHTML(data.text)}</p>`,
-    buttons: [
-      { action: "yes", label: game.i18n?.localize("Yes") ?? "Yes", default: true },
-      { action: "no", label: game.i18n?.localize("No") ?? "No" }
-    ],
-    rejectClose: false,
-    render: (_event: Event, app: { element: HTMLElement, close(): unknown }) => { dialog = app; incoming?.countdown()?.attach(app.element); }
-  });
-  if (incoming?.settledHow) return undefined;
-  if (incoming && !(await incoming.claim())) return undefined;
-  return answer === "yes";
-}
-
-/** Whether the finds are revealed: at once, unless the GM confirms them (the Search confirmation setting); no GM online: at once */
+/** The GM confirms what the Search found (the setting): asked of the preferred GM, here when that is this client */
 async function gmConfirms(data: ConfirmData): Promise<boolean> {
   if (configSettings.searchConfirm === false) return true;
-  if (game.user?.isGM) return (await confirmDialog(data)) === true;
-  const gm = game.users?.activeGM;
-  if (!gm) return true;
-  const request = askUser<boolean>(gm, { type: SEARCH_CONFIRM_REQUEST, data, kind: "confirm", label: data.text, timeoutMs: 0, fallback: () => true });
-  return request.settled.then(settled => settled.value === true, () => true);
+  const answer = await askOwner<string>(undefined, { user: preferredActiveGM(), kind: "confirm", title: say("Search.name"),
+    content: `<p>${foundry.utils.escapeHTML(data.text)}</p>`, buttons: yesNo(), timeoutMs: 0, fallback: () => "yes" });
+  return answer === "yes";
 }
 
 /**
@@ -196,6 +175,5 @@ const hiddenCreatures: SearchablesContributor = {
 };
 
 export function registerSearchContributors() {
-  registerRequestHandler(SEARCH_CONFIRM_REQUEST, (data: ConfirmData, incoming: IncomingRequest) => confirmDialog(data, incoming));
   register("searchables", "midi-qol.hiddenCreatures", hiddenCreatures, { label: "midi-qol.Services.Member.hidingCreatures" });
 }

@@ -14,8 +14,9 @@ import { Workflow } from "../Workflow.js";
  * detection mode treats it as it treats Invisible: on the map, and in midi's unseen attacker/target rules. A hider is
  * perceived by itself, its allies (same disposition), a token without sight unless Force vision when checking gives it
  * sight (midi's rule for sightless tokens: they see everything), and, with hiddenAdvantage "perObserverPassive" (house
- * rule), by a creature whose passive Perception is at least the hide's DC. Only with the optional rule hiddenAdvantage
- * "perObserver" (the default) or "perObserverPassive". The hide is the Hiding condition (the fixed-id status effect), which carries its DC
+ * rule), by a creature whose passive Perception is at least the hide's DC. On the map always (except with Perceptive
+ * deciding); in midi's unseen attacker/target rules only with hiddenAdvantage "perObserver" or "perObserverPassive"
+ * (rules/hiddenAdvantage.ts). The hide is the Hiding condition (the fixed-id status effect), which carries its DC
  * (flags.midi-qol.hidden.dc; none, as from the token HUD, is DC 15).
  */
 

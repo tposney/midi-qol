@@ -41,8 +41,8 @@ export function outOfCombatHtml(actor: Actor.Implementation): string {
 }
 
 export const outOfCombatActions = {
-  exploreSkill: async ({ actor }: { actor: Actor.Implementation }, target: HTMLElement) => {
+  exploreSkill: async ({ actor }: { actor: Actor.Implementation }, target: HTMLElement, event?: Event) => {
     // @ts-expect-error no dnd5e-types
-    await actor.rollSkill({ skill: target.dataset.skill });
+    await actor.rollSkill({ skill: target.dataset.skill, event });
   }
 };

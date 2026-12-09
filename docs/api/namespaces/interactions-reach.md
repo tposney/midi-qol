@@ -4,7 +4,7 @@
 
 *No comment in the source.*
 
-Defined in `module/services/interactions/registry.ts:513`
+Defined in `module/services/interactions/registry.ts:518`
 
 ## Index
 
@@ -33,7 +33,7 @@ An interaction's rule as its definition gives it
 
 **Returns** `InteractionReachRule`
 
-Defined in `module/services/interactions/registry.ts:261`
+Defined in `module/services/interactions/registry.ts:265`
 
 ### reason
 
@@ -55,7 +55,7 @@ Whether the subject reaches the target under the interaction's rule (or the give
 
 **Returns** `string | undefined`
 
-Defined in `module/services/interactions/registry.ts:320`
+Defined in `module/services/interactions/registry.ts:324`
 
 ### rule
 
@@ -73,7 +73,7 @@ An interaction's rule: the GM's row (its group's), else the definition's default
 
 **Returns** `InteractionReachRule`
 
-Defined in `module/services/interactions/registry.ts:276`
+Defined in `module/services/interactions/registry.ts:280`
 
 ### set
 
@@ -92,4 +92,4 @@ set(id: string, rule: Partial<InteractionReachRule> | null): Promise<void>
 
 **Returns** `Promise<void>`
 
-Defined in `module/services/interactions/registry.ts:291`
+Defined in `module/services/interactions/registry.ts:295`

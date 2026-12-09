@@ -566,6 +566,12 @@ export declare function untargetAllTokens(combat: Combat.Implementation): void;
  * The actor's vitality item (a feature whose uses are the vitality pool), if any
  * @param actor the actor whose items are searched; none gives undefined
  */
+/** A vitality item's uses: its maximum, what is spent, what is left (none: zeros) */
+export declare function vitalityUses(item: Item.Implementation | null | undefined): {
+    max: number;
+    spent: number;
+    value: number;
+};
 export declare function getVitalityItem(actor: Actor.Implementation | null | undefined): Item.Implementation | undefined;
 /**
  * The actor's current vitality; undefined without a vitality item
@@ -980,7 +986,17 @@ export declare function getOptionalCountRemainingShortFlag(actor: Actor.Implemen
 export declare function getOptionalCountRemaining(actor: Actor.Implementation, flag: string, owner?: any): any;
 export declare function removeEffectGranting(actor: Actor.Implementation, changeKey: string): Promise<any>;
 export declare function hasEffectGranting(actor: Actor.Implementation, key: string, selector: string, owner?: any): {} | null;
-export declare function maxCastLevel(actor: Actor.Implementation): any;
+export interface SpellSlot {
+    key: string;
+    level: number;
+    value: number;
+    max: number;
+    pact: boolean;
+}
+/** The actor's spell slots with a maximum, levels 1–9 then the pact slots (MidiQOL.economy.spellSlots) */
+export declare function spellSlots(actor: Actor.Implementation | null | undefined): SpellSlot[];
+/** The highest level the actor has a slot left for (pact slots too); 0 for none */
+export declare function maxCastLevel(actor: Actor.Implementation): number;
 /** The reaction trigger types with their prompt and label (steps/reactionTriggers.ts) */
 export declare const reactionTypes: Record<string, {
     prompt: string;
@@ -1048,7 +1064,24 @@ export declare function promptReactions(tokenUuid: string, reactionActivityList:
  * The user who acts for a token's actor, as `playerForActor` chooses.
  * @param target the token
  */
+/**
+ * One of the effects, asked of the actor's player (else the GM) as image buttons with the player save countdown
+ * (MidiQOL.pickEffect); undefined when closed or not answered
+ * @param actor the creature whose choice it is
+ * @param effects those offered
+ * @param options `content`: a line above the buttons; `timeout`: seconds (default the player save time-out)
+ */
+export declare function pickEffect<E extends ActiveEffect.Implementation>(actor: Actor.Implementation | undefined, effects: E[], options?: {
+    content?: string;
+    timeout?: number;
+}): Promise<E | undefined>;
 export declare function playerFor(target?: TokenOrDocument | null): User | null | undefined;
+/**
+ * Who answers for an actor now (MidiQOL.answererFor): its player (playerForActor) when connected, else the preferred
+ * active GM (the *Preferred GM* setting, else the active GM)
+ * @param target the actor, or a token of it
+ */
+export declare function answererFor(target?: Actor | TokenOrDocument | null): User.Implementation | undefined;
 /**
  * The user who acts for an actor: a player whose character it is or who owns it, active ones first; else the active GM.
  * @param actor the actor; none gives undefined
@@ -1575,7 +1608,7 @@ export declare function chooseEffect({ actor, token, item, workflow, options }: 
         chooseAll?: boolean;
         timeout?: number;
     };
-}): Promise<false | (ActiveEffect.Stored<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType> & ActiveEffect<any>) | undefined>;
+}): Promise<false | (import("fvtt-types/src/foundry/common/abstract/document.mjs").default.StoredForName<"ActiveEffect"> & ActiveEffect<any>) | undefined>;
 /**
  * Whether a token sees another by a sight detection mode, as the perception service finds; false when either is missing.
  * @param tokenEntity the observer

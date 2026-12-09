@@ -15,7 +15,7 @@ Laid out as Foundry's API reference is: namespaces, classes, functions and varia
 | [MidiQOL.damageTotals](namespaces/damageTotals.md) | Figures worked out from a damage entry or a use's rolls: amounts, healingAdjusted, healingAdjustedRolls, byCategory, sumRolls |
 | [MidiQOL.deferred](namespaces/deferred.md) | Deferred (readied) uses: ready one, paying its cost now; list, release with targets, or drop them |
 | [MidiQOL.dice](namespaces/dice.md) | Picking and rerolling dice: the picker helpers, and reroll(rolls, { max, keep, actor }) asking the roller (diceReroll service) |
-| [MidiQOL.economy](namespaces/economy.md) | MidiQOL.economy: the ledger, spend, refund, reset; what a use costs and why it can't be used now; the actor's policy per kind; cost and issue contributors |
+| [MidiQOL.economy](namespaces/economy.md) | MidiQOL.economy: the ledger, spend, refund, reset; what a use costs and why it can't be used now; whether its resources allow it now (usableNow); an activity's or item's uses, spell slots; the actor's policy per kind; cost and issue contributors |
 | [MidiQOL.economy.costContributors](namespaces/economy-costContributors.md) | *no comment* |
 | [MidiQOL.economy.issueContributors](namespaces/economy-issueContributors.md) | *no comment* |
 | [MidiQOL.economy.opportunity](namespaces/economy-opportunity.md) | *no comment* |
@@ -38,7 +38,7 @@ Laid out as Foundry's API reference is: namespaces, classes, functions and varia
 | [MidiQOL.optionalRules](namespaces/optionalRules.md) | midi's optional rules as registered providers and contributors: listed with their settings, set, unregistered; `conditions`: the rules applied to a condition |
 | [MidiQOL.optionalRules.conditions](namespaces/optionalRules-conditions.md) | MidiQOL.optionalRules.conditions: the rules applied to a condition (by status id) when Apply condition rules is on |
 | [MidiQOL.playerWaits](namespaces/playerWaits.md) | Waits on a player's answer (a save, check, reaction or bonus): begun and settled by the holder, shown to the GMs, who can answer for the player |
-| [MidiQOL.requests](namespaces/requests.md) | Requests between clients: ask a user and hold the request (its deadline, first answer, clean-up); register handlers for a request type |
+| [MidiQOL.requests](namespaces/requests.md) | *no comment* |
 | [MidiQOL.rollRequests](namespaces/rollRequests.md) | Roll requests (saves, checks, a module's kinds): a whole request, its parts, the kinds, midi's own adapters |
 | [MidiQOL.rules](namespaces/rules.md) | Rules as data: entries for an item by its identifier, registered by a source; overlay items registered as rules; the automation report |
 | [MidiQOL.services](namespaces/services.md) | midi's service registry: the behaviours other modules may replace, wrap, extend or use, and modules' own services |
@@ -72,7 +72,7 @@ Laid out as Foundry's API reference is: namespaces, classes, functions and varia
 
 | Page | Contents |
 |---|---|
-| [Functions](functions.md) | 178 functions of MidiQOL |
+| [Functions](functions.md) | 180 functions of MidiQOL |
 | [Variables](variables.md) | 27 values of MidiQOL |
 
 ## Registered by name
@@ -94,9 +94,9 @@ How many names the source describes. The rest are listed in [Missing comments](m
 
 | Section | Described | Total |
 |---|---|---|
-| MidiQOL top-level members | 213 | 215 |
-| MidiQOL namespace members | 203 | 387 |
-| MidiQOL namespaces | 38 | 44 |
+| MidiQOL top-level members | 213 | 217 |
+| MidiQOL namespace members | 209 | 394 |
+| MidiQOL namespaces | 37 | 44 |
 | Class members | 231 | 511 |
 | Facts | 16 | 16 |
 | Points | 5 | 5 |

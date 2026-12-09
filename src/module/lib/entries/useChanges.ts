@@ -1,10 +1,12 @@
+import { configSettings } from "../../settings.js";
+import { askOwner, yesNo, FIELDS_FORM, iconSelect } from "../askOwner.js";
 import { changeSpec } from "./actionFields.js";
 import { areaEffectAction, isAreaEvent } from "./areaEvents.js";
 import { tokenFor } from "../tokenResolver.js";
 import { i18n } from "../../../midi-qol.js";
 import { entryItem } from "./config.js";
 import type { Activity } from "../../../globals.js";
-import { unTimedExecuteAsGM } from "../../GMAction.js";
+import { unTimedExecuteAsGM, preferredActiveGM } from "../../GMAction.js";
 import { rollTable, type TableDeclaration } from "../tables.js";
 import { applyingActivity, conditionDataFor, registerAction, runActions, type ActionRun } from "./engine.js";
 import type { Workflow } from "../../Workflow.js";
@@ -15,7 +17,6 @@ import { itemOfEffect } from "./rules.js";
 import { planConditionRemoval, type EffectFacts } from "./conditionRemoval.js";
 import { isEffectFilter, judgeEffect, type EffectFilter, type EffectFacts as FilterFacts } from "./effectFilter.js";
 import { directRoll } from "./activityActions.js";
-import { askUser, registerRequestHandler, type IncomingRequest } from "../requests.js";
 import { MODULE_ID } from "../../../midi-qol.js";
 import { effectsFromUserItems } from "../tags.js";
 
@@ -292,7 +293,6 @@ function whatList(run: ActionRun): unknown[] {
 
 /* Ending effects by what they are (lib/entries/effectFilter.ts) */
 
-const END_EFFECT_REQUEST = "midi-qol.endEffect";
 
 type SpellFlags = { castData?: { castLevel?: number, baseLevel?: number } };
 
@@ -320,20 +320,10 @@ function filterFacts(effect: ActiveEffect.Implementation, actor: Actor.Implement
 
 /** The GM decides an effect whose spell level isn't known */
 async function gmEnds(effect: ActiveEffect.Implementation, actor: Actor.Implementation, label: string): Promise<boolean> {
-  const gm = game.users?.activeGM;
-  if (!gm) return false;
-  const request = askUser<boolean>(gm, {
-    type: END_EFFECT_REQUEST, data: { effect: effect.name, actor: actor.name, label }, kind: "endEffect", actorUuid: actor.uuid ?? undefined,
-    label: `${label}: ${effect.name}`, timeoutMs: 0, fallback: () => false
-  });
-  try { return !!(await request.settled).value; } catch { return false; }
-}
-
-async function answerEndEffect(data: { effect: string, actor: string, label: string }, request: IncomingRequest): Promise<boolean> {
-  const content = `<p>${foundry.utils.escapeHTML(game.i18n?.format("midi-qol.EndEffect.Ask", { effect: data.effect, actor: data.actor }) ?? "")}</p>`;
-  const yes = await foundry.applications.api.DialogV2.confirm({ window: { title: data.label }, content, rejectClose: false });
-  if (request.settledHow || !await request.claim()) return false;
-  return !!yes;
+  const question = game.i18n?.format("midi-qol.EndEffect.Ask", { effect: effect.name, actor: actor.name }) ?? "";
+  const answer = await askOwner<string>(actor, { user: preferredActiveGM(), kind: "endEffect", title: `${label}: ${effect.name}`,
+    content: `<p>${foundry.utils.escapeHTML(question)}</p>`, buttons: yesNo(), timeoutMs: 0, fallback: () => "no" });
+  return answer === "yes";
 }
 
 /** A number, or a formula over the condition data (`@use.spellLevel`) */
@@ -516,14 +506,13 @@ export function ownItems(actor: Actor.Implementation, wanted: string, activity?:
 export const ANY_ITEM = "*";
 
 /** Which of several items: asked of the user (the action's name as the question) */
-async function askItem(items: Item.Implementation[], title: string): Promise<Item.Implementation | undefined> {
+async function askItem(actor: Actor.Implementation, items: Item.Implementation[], title: string): Promise<Item.Implementation | undefined> {
   if (items.length < 2) return items[0];
-  const options = items.map(i => `<option value="${i.id}">${foundry.utils.escapeHTML(i.name ?? "")}</option>`).join("");
-  const data = await foundry.applications.api.DialogV2.input({
-    window: { title },
-    content: `<div class="form-group"><label>${i18n("midi-qol.Entries.Action.enchant")}</label><select name="item">${options}</select></div>`,
-    rejectClose: false
-  }) as { item?: string } | null;
+  const options = items.map(i => ({ value: i.id ?? "", label: i.name ?? "", ...(i.img ? { img: i.img } : {}) }));
+  const data = await askOwner<{ item?: string }>(actor, { form: FIELDS_FORM, kind: "choice", title,
+    content: `<div class="form-group stacked"><label>${i18n("midi-qol.Entries.Action.enchant")}</label>${iconSelect("item", options)}</div>`,
+    buttons: [{ action: "ok", label: i18n("Confirm"), default: true }],
+    timeoutMs: (configSettings.playerSaveTimeout ?? 0) * 1000, fallback: () => null });
   return data?.item ? items.find(i => i.id === data.item) : undefined;
 }
 
@@ -538,7 +527,7 @@ export async function placeEnchantment(activity: Activity, actor: Actor.Implemen
   const profile = profiles.find(e => !!e._id && (!effectName || enchanter.item.effects.get(e._id)?.name === effectName))?._id;
   const items = ownItems(actor, wanted, activity);
   if (!profile || !items.length) return false;
-  const item = await askItem(items, activity.name ?? activity.item.name ?? "");
+  const item = await askItem(actor, items, activity.name ?? activity.item.name ?? "");
   // Closed without choosing: nothing placed, nothing wrong
   if (!item) return true;
   const mine = (e: ActiveEffect.Implementation) => applyingActivity(e)?.uuid === enchanter.uuid;
@@ -590,6 +579,5 @@ export function registerUseChanges() {
   registerAction("change", changeAction);
   registerAction("enchant", enchantAction);
   registerAction("effect", effectAction);
-  registerRequestHandler(END_EFFECT_REQUEST, answerEndEffect);
   registerAction("table", tableAction);
 }

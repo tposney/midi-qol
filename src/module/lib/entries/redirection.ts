@@ -1,8 +1,11 @@
+import { tokenFor } from "../tokenResolver.js";
+import { registerRequestHandler, type IncomingRequest } from "../requests.js";
+import { usesOf } from "../usableNow.js";
+import { askOwner, FIELDS_FORM, answerForm, type FormSpec } from "../askOwner.js";
 import type { Workflow } from "../../Workflow.js";
-import { applyTokenDamage, playerForActor } from "../../utils.js";
+import { applyTokenDamage, checkActivityRange } from "../../utils.js";
 import { configSettings } from "../../settings.js";
 import { getDistance } from "../../services/distance/service.js";
-import { askUser, registerRequestHandler, type IncomingRequest } from "../requests.js";
 import { chosenOr, entryState, originActor, registerAction, runEvent, setEntryState, type ActionRun } from "./engine.js";
 import { addTargetDamageChange, targetContext } from "./useEvents.js";
 import { areaCounts, setAreaCounts, stateAreas } from "./areaEvents.js";
@@ -44,38 +47,19 @@ export function applyRetarget(workflow: Workflow, from: TokenDocument.Implementa
   return to;
 }
 
-function tokenOfActor(actor: Actor.Implementation | undefined, scene: Scene.Implementation | null | undefined): TokenDocument.Implementation | undefined {
-  if (!actor) return undefined;
-  const tokens = actor.getActiveTokens(false, true) as TokenDocument.Implementation[];
-  return tokens.find(t => t.parent === scene) ?? tokens[0];
-}
+/** The actor's token on the scene (any scene it is placed on, not only the viewed one) */
+const tokenOfActor = (actor: Actor.Implementation | undefined, scene: Scene.Implementation | null | undefined) =>
+  actor ? tokenFor(actor, { scene: scene ?? undefined }) ?? undefined : undefined;
 
-/** The attacker picks another target, on their own client */
+/** Asking which target instead (also the request type CHOOSE_TARGET_REQUEST, for a module asking it): the candidates and Lose it, in the hub or as a list */
 export const CHOOSE_TARGET_REQUEST = "midi-qol.chooseTarget";
-
 interface ChooseData { title: string, prompt: string, candidates: { uuid: string, name: string }[], canLose: boolean }
-
-/** On the asked client: a new target's uuid, "lose", or undefined (closed) */
-async function chooseTargetHere(data: ChooseData, request?: IncomingRequest): Promise<string | undefined> {
-  // The inbox (the hub, while it runs): the target picked there, else this dialog
-  const inline = await request?.present({ title: data.title, hint: data.prompt, choices: [
-    ...data.candidates.map(c => ({ value: c.uuid, label: c.name })),
-    ...(data.canLose ? [{ value: "lose", label: game.i18n?.localize("midi-qol.Redirect.Lose") ?? "Lose it" }] : [])
-  ] });
-  if (inline !== undefined) {
-    if (!inline.length || request!.settledHow || !await request!.claim()) return undefined;
-    return inline[0];
-  }
-  const options = data.candidates.map((c, i) => `<label class="checkbox"><input type="radio" name="target" value="${c.uuid}" ${i === 0 ? "checked" : ""}> ${foundry.utils.escapeHTML(c.name)}</label>`);
-  if (data.canLose) options.push(`<label class="checkbox"><input type="radio" name="target" value="lose" ${options.length ? "" : "checked"}> ${foundry.utils.escapeHTML(game.i18n?.localize("midi-qol.Redirect.Lose") ?? "Lose it")}</label>`);
-  const picked = await foundry.applications.api.DialogV2.input({
-    window: { title: data.title },
-    content: `<p>${foundry.utils.escapeHTML(data.prompt)}</p>${options.join("")}`,
-    rejectClose: false,
-    render: (_event: Event, dialog: foundry.applications.api.DialogV2) => { request?.onSettled(() => { void dialog.close(); }); }
-  }) as { target?: string } | null;
-  if (request && (request.settledHow || !await request.claim())) return undefined;
-  return picked?.target;
+function chooseTargetForm(data: ChooseData): FormSpec {
+  const lose = game.i18n?.localize("midi-qol.Redirect.Lose") ?? "Lose it";
+  const choices = [...data.candidates.map(c => ({ value: c.uuid, label: c.name })), ...(data.canLose ? [{ value: "lose", label: lose }] : [])];
+  const radios = choices.map((c, i) => `<label class="checkbox"><input type="radio" name="target" value="${c.value}" ${i === 0 ? "checked" : ""}> ${foundry.utils.escapeHTML(c.label)}</label>`);
+  return { form: FIELDS_FORM, title: data.title, content: `<p>${foundry.utils.escapeHTML(data.prompt)}</p>${radios.join("")}`,
+    buttons: [{ action: "ok", label: game.i18n?.localize("Confirm") ?? "OK", default: true }], inline: { hint: data.prompt, choices } };
 }
 
 /** The tokens the attacker could aim the use at instead: on the scene, within the use's range, not in it or redirected */
@@ -83,12 +67,11 @@ function candidatesFor(workflow: Workflow, from: TokenDocument.Implementation): 
   const attacker = (workflow.token as { document?: TokenDocument.Implementation } | undefined)?.document ?? (workflow.token as TokenDocument.Implementation | undefined);
   const scene = from.parent;
   if (!attacker || !scene) return [];
-  const range = workflow.activity?.range as { units?: string, value?: number | string, long?: number | string, reach?: number } | undefined;
-  const reach = Number(range?.reach) || 5;
-  const limit = range?.units === "touch" ? reach : range?.units === "ft" ? Number(range.long || range.value) || reach : Infinity;
   const seen = touchedOf(workflow);
+  // In the use's range as the range service has it (reach, long range, its units, a module's provider)
+  const inRange = (token: TokenDocument.Implementation) => !workflow.activity || checkActivityRange(workflow.activity, attacker, new Set([token]), false).result !== "fail";
   return scene.tokens.contents.filter(token => !!token.actor && token !== from && token !== attacker && !workflow.targets.has(token)
-    && !(token.uuid && seen.has(token.uuid)) && (() => { const d = getDistance(attacker, token, { wallsBlock: false }); return d >= 0 && d <= limit; })());
+    && !(token.uuid && seen.has(token.uuid)) && inRange(token));
 }
 
 /** `to: "choose"`: asked of the attacker's user (the GM's, or here); "lose" or no choice with orLose: none */
@@ -103,12 +86,10 @@ async function chooseTarget(run: ActionRun, from: TokenDocument.Implementation, 
     canLose: orLose
   };
   if (!data.candidates.length) return orLose ? "none" : undefined;
-  const user = (playerForActor(workflow.actor) as User.Implementation | undefined) ?? game.users?.activeGM ?? undefined;
-  const answer = !user || user.isSelf || !user.active ? await chooseTargetHere(data)
-    : await askUser<string | undefined>(user, {
-      type: CHOOSE_TARGET_REQUEST, data, kind: "target", actorUuid: workflow.actor?.uuid ?? undefined, label: data.title,
-      timeoutMs: (configSettings.playerSaveTimeout ?? 0) * 1000, fallback: () => orLose ? "lose" : undefined
-    }).settled.then(settled => settled.value, () => undefined);
+  // Asked of the attacker's player (else the GM): in the hub while it runs, else a list
+  const picked = await askOwner<string | { target?: string }>(workflow.actor, { ...chooseTargetForm(data), kind: "target",
+    timeoutMs: (configSettings.playerSaveTimeout ?? 0) * 1000, fallback: () => orLose ? "lose" : null });
+  const answer = typeof picked === "string" ? picked : picked?.target;
   if (answer === "lose" || (!answer && orLose)) return "none";
   const chosen = answer ? fromUuidSync(answer, { strict: false }) : undefined;
   return chosen instanceof TokenDocument ? chosen as TokenDocument.Implementation : undefined;
@@ -203,10 +184,8 @@ const NOT_DAMAGE = new Set(["healing", "temphp", "midi-none"]);
 function poolOf(run: ActionRun): { left: number, spend(n: number): Promise<unknown> } | undefined {
   const document = run.found.document as { item?: Item.Implementation, system?: { uses?: { value?: number, spent?: number, max?: unknown } } };
   const item = document instanceof Item ? document : document.item ?? (run.found.document instanceof ActiveEffect && run.found.document.parent instanceof Item ? run.found.document.parent : undefined);
-  // @ts-expect-error no dnd5e-types
-  const uses = item?.system.uses as { value?: number, spent?: number, max?: unknown } | undefined;
-  if (!item || !uses?.max) return undefined;
-  return { left: uses.value ?? 0, spend: n => { const update: Record<string, unknown> = { "system.uses.spent": (uses.spent ?? 0) + n }; return item.update(update); } };
+  const uses = usesOf(item);
+  return uses ? { left: uses.value, spend: n => uses.spend(n) } : undefined;
 }
 
 /**
@@ -260,8 +239,11 @@ async function transferAction(run: ActionRun) {
 }
 
 export function registerRedirection() {
+  registerRequestHandler(CHOOSE_TARGET_REQUEST, async (data: ChooseData, request: IncomingRequest) => {
+    const picked = await answerForm(chooseTargetForm(data), request);
+    return typeof picked === "string" ? picked : (picked as { target?: string } | null)?.target;
+  });
   registerAction("transfer", transferAction);
-  registerRequestHandler(CHOOSE_TARGET_REQUEST, (data: ChooseData, request: IncomingRequest) => chooseTargetHere(data, request));
   registerAction("retarget", retargetAction);
   registerAction("state", stateAction);
 }
