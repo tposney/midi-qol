@@ -1,8 +1,13 @@
 import { type UseInPlainTerms } from "./useCause.js";
 import { Workflow } from "../Workflow.js";
-interface About {
+interface About extends Links {
     actorUuid: string;
     userId: string;
+}
+/** What a fact comes from: see Links above */
+export interface Links {
+    messageUuid?: string;
+    workflowId?: string;
 }
 export interface HpChanged extends About {
     hp: {
@@ -26,11 +31,10 @@ export interface DamageApplied extends About {
     types: Record<string, number>;
     /** Hit points set directly (a sheet, a macro's update, a rest), not applied as damage or healing */
     direct?: boolean;
-    /** The chat message the damage came from, if any */
-    messageUuid?: string;
     /** Its `damaged` rules are raised elsewhere (the request that applied it), or not at all (a damage card's undo) */
     rulesRaised?: boolean;
 }
+/** The activity uuid is the item's own activity; the one the use ran with is in its workflow (Links) */
 export interface AttackRolled extends About {
     itemUuid?: string;
     activityUuid?: string;
@@ -46,8 +50,6 @@ export interface SpellCast extends ActivityUsed {
 }
 export interface UseFact extends About, UseInPlainTerms {
     actorUuid: string;
-    /** The use's chat card: MidiQOL.Workflow.getWorkflow(messageUuid) gives the use on the client that ran it */
-    messageUuid?: string;
     /** Token uuids */
     targets: string[];
     hitTargets: string[];

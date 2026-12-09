@@ -581,6 +581,8 @@ export class Workflow {
     if (live) return live;
     const held = Workflow.#readOnlyCopies.get(id)?.deref();
     if (held) return held;
+    const building = Workflow.#building.get(id);
+    if (building) return building.workflow;
     const copy = Workflow.fromChatCardUuid(id, { readOnly: true });
     if (copy) Workflow.#readOnlyCopies.set(id, new WeakRef(copy));
     return copy;
@@ -655,10 +657,16 @@ export class Workflow {
     const entry = Workflow.#workflows.get(id);
     const live = entry instanceof WeakRef ? entry.deref() : entry;
     if (live) return live;
+    // Being rebuilt (asked again from inside the rebuild, its hook): that one, or nothing while it is constructed
+    const building = Workflow.#building.get(id);
+    if (building) return building.readOnly ? undefined : building.workflow;
     // Rebuilt from its card once, also after its weak entry was collected: filed under the card, so later calls find it
     if (fromUuidSync(id) instanceof ChatMessage) return Workflow.#rebuild(id);
     return undefined;
   }
+
+  /** Cards whose workflow is being rebuilt: undefined while it is constructed, then the workflow while its hook runs */
+  static #building = new Map<string, { workflow?: Workflow, readOnly: boolean }>();
 
   static #rebuild(id: string, options: { anyAuthor?: boolean } = {}): Workflow | undefined {
     const rebuilt = Workflow.fromChatCardUuid(id, options);
@@ -704,8 +712,13 @@ export class Workflow {
     // A card that failed is retried only once it has changed
     const modified = card._stats.modifiedTime ?? 0;
     if (Workflow.#unrestorable.get(chatCardUuid) === modified) return undefined;
+    // Asked for again from inside its own rebuild (the constructor, the hook's listeners): no second rebuild
+    if (Workflow.#building.has(chatCardUuid)) return undefined;
+    const building: { workflow?: Workflow, readOnly: boolean } = { readOnly: !!options.readOnly };
+    Workflow.#building.set(chatCardUuid, building);
     try {
       const workflow = new WorkflowClass(null, null, null, null, { chatCardUuid, readOnly: options.readOnly });
+      building.workflow = workflow;
       // For what isn't item or activity data (the card keeps those): a module's own state, from its own flags
       Hooks.callAll("midi-qol.workflowRebuilt", workflow, card, { readOnly: !!options.readOnly });
       return workflow;
@@ -713,6 +726,8 @@ export class Workflow {
       Workflow.#unrestorable.set(chatCardUuid, modified);
       TroubleShooter.recordError(err, `fromChatCardUuid | could not restore the workflow of ${chatCardUuid}`);
       return undefined;
+    } finally {
+      Workflow.#building.delete(chatCardUuid);
     }
   }
   static #unrestorable = new Map<string, number>();

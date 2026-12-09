@@ -69,21 +69,21 @@
 | `Hook midi-qol.preWaitForSaves` | the point use.<pass> (steps/stepHooks.ts) |  |
 | `Hook midi-qol.preWaitForUtilityRoll` | the point use.<pass> (steps/stepHooks.ts) |  |
 | `Hook midi-qol.RollComplete` | the point use.<pass> (steps/stepHooks.ts) | globals.ts:176 |
-| `MidiQOL.DamageOnlyWorkflow#itemCard` | use itemCardUuid | module/Workflow.ts:7465 |
+| `MidiQOL.DamageOnlyWorkflow#itemCard` | use itemCardUuid | module/Workflow.ts:7480 |
 | `MidiQOL.debouncedUpdate` | until 14.8.0 | midi-qol.ts:1535 |
 | `MidiQOL.RollModifierTracker#legacyAttribution` | since 14.20.0: a copy of `attribution` as "${type}:${source}" strings; changing it changes nothing | module/lib/RollModifierTracker.ts:442 |
-| `MidiQOL.Workflow.getWorkflowByActivityUuid` | workflows are not found by activity uuid: Workflow.workflowFor(activity) during a use, getWorkflow(cardUuid) after | module/Workflow.ts:672 |
-| `MidiQOL.Workflow#abort` | the same flag as `aborted` | module/Workflow.ts:831 |
-| `MidiQOL.Workflow#advantageSaves` | since 14.20.0: has no effect (read from each target's save) | module/Workflow.ts:1750 |
-| `MidiQOL.Workflow#attackAdvAttribution` | since 14.20.0: a copy of the tracker's attribution as "${type}:${source}" strings | module/Workflow.ts:1796 |
-| `MidiQOL.Workflow#attackAttribution` | since 14.20.0: the tracker's attribution (workflow.tracker.attribution) | module/Workflow.ts:1805 |
-| `MidiQOL.Workflow#disadvantageSaves` | since 14.20.0: has no effect (read from each target's save) | module/Workflow.ts:1754 |
-| `MidiQOL.Workflow#noAutoAttack` | since 14.20.0: never set by midi. Setting it warns; rolls/damage.ts still reads it until 14.21.0 | module/Workflow.ts:1532 |
-| `MidiQOL.Workflow#noAutoDamage` | since 14.6.9: has no effect (use workflowOptions.autoRollDamage, or return false from preDamageRollConfig) | module/Workflow.ts:1712 |
-| `MidiQOL.Workflow#noOptionalRules` | since 14.6.9: has no effect (each optional rule follows its own setting) | module/Workflow.ts:1830 |
-| `MidiQOL.Workflow#onUseMacros` | since 14.20.0: on-use macro lines are read as rules; a read-only view of them until 14.22.0 | module/Workflow.ts:1790 |
-| `MidiQOL.Workflow#saveAttribution` | since 14.20.0: has no effect (each target's save records its own) | module/Workflow.ts:1811 |
-| `MidiQOL.Workflow#unSuspend` | since 14.6.9: use resume(event) | module/Workflow.ts:2504 |
+| `MidiQOL.Workflow.getWorkflowByActivityUuid` | workflows are not found by activity uuid: Workflow.workflowFor(activity) during a use, getWorkflow(cardUuid) after | module/Workflow.ts:680 |
+| `MidiQOL.Workflow#abort` | the same flag as `aborted` | module/Workflow.ts:846 |
+| `MidiQOL.Workflow#advantageSaves` | since 14.20.0: has no effect (read from each target's save) | module/Workflow.ts:1765 |
+| `MidiQOL.Workflow#attackAdvAttribution` | since 14.20.0: a copy of the tracker's attribution as "${type}:${source}" strings | module/Workflow.ts:1811 |
+| `MidiQOL.Workflow#attackAttribution` | since 14.20.0: the tracker's attribution (workflow.tracker.attribution) | module/Workflow.ts:1820 |
+| `MidiQOL.Workflow#disadvantageSaves` | since 14.20.0: has no effect (read from each target's save) | module/Workflow.ts:1769 |
+| `MidiQOL.Workflow#noAutoAttack` | since 14.20.0: never set by midi. Setting it warns; rolls/damage.ts still reads it until 14.21.0 | module/Workflow.ts:1547 |
+| `MidiQOL.Workflow#noAutoDamage` | since 14.6.9: has no effect (use workflowOptions.autoRollDamage, or return false from preDamageRollConfig) | module/Workflow.ts:1727 |
+| `MidiQOL.Workflow#noOptionalRules` | since 14.6.9: has no effect (each optional rule follows its own setting) | module/Workflow.ts:1845 |
+| `MidiQOL.Workflow#onUseMacros` | since 14.20.0: on-use macro lines are read as rules; a read-only view of them until 14.22.0 | module/Workflow.ts:1805 |
+| `MidiQOL.Workflow#saveAttribution` | since 14.20.0: has no effect (each target's save records its own) | module/Workflow.ts:1826 |
+| `MidiQOL.Workflow#unSuspend` | since 14.6.9: use resume(event) | module/Workflow.ts:2519 |
 | `MidiQOL.Workflow#WorkflowState_Abort` | a step's forwarder for old callers: registered steps | module/Workflow.ts:348 |
 | `MidiQOL.Workflow#WorkflowState_AllRollsComplete` | a step's forwarder for old callers: registered steps | module/Workflow.ts:343 |
 | `MidiQOL.Workflow#WorkflowState_AoETargetConfirmation` | a step's forwarder for old callers: registered steps | module/Workflow.ts:327 |

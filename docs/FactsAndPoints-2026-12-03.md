@@ -57,14 +57,22 @@ Pick one. A handler that writes to a document its client doesn't own still has t
 
 ### The facts
 
-Every payload has `actorUuid` (the creature it is about) and `userId` (whose action caused it).
+Every payload has `actorUuid` (the creature it is about) and `userId` (whose action caused it), and, whenever they are
+known, its links:
+
+- `messageUuid?`: the chat message it comes from or is about (a use's card, a damage card, a roll's message);
+- `workflowId?`: the midi workflow behind it (its card's uuid; a workflow with no card of its own has a generated id,
+  found only while it is in memory).
+
+The same fact may have them on one raise and not on another: a sheet edit has neither, dnd5e's own card only a message.
+See [Getting the use from a fact](#getting-the-use-from-a-fact).
 
 **A creature's hit points.** Roles: `actor`.
 
 | Fact | Raised when | Also in the payload |
 |---|---|---|
-| `creature.hp.changed` | hit points or temporary hit points changed, however | `hp: { before, after, max }`, `temp: { before, after }`, `delta`, `applied` (through applyDamage: one of the three below follows) |
-| `creature.damaged` | it took damage | `amount` (before its hit points clamp it), `types` (by damage type), `direct` (hit points set directly: no types), `messageUuid?` |
+| `creature.hp.changed` | hit points or temporary hit points changed, however | `hp: { before, after, max }`, `temp: { before, after }`, `delta`, `applied` (through applyDamage: one of the three below follows; then the application's links) |
+| `creature.damaged` | it took damage | `amount` (before its hit points clamp it), `types` (by damage type), `direct` (hit points set directly: no types). Links: the message applied from (a damage card) else the use's card, and the use's workflow |
 | `creature.healed` | it regained hit points | as `creature.damaged` |
 | `creature.tempHealed` | it was given temporary hit points | as `creature.damaged` |
 
@@ -78,7 +86,7 @@ Every payload has `actorUuid` (the creature it is about) and `userId` (whose act
 
 **A use.** Roles: `actor`, `token`, `item`, `activity`, `use`, `target`.
 
-All four carry `id` (the use's, once its card exists), `ids` (its key and every id it has had), `tokenUuid?`, `itemUuid?`, `activityUuid?`, `messageUuid?` (its chat card), and
+All four carry `id` (the use's, once its card exists), `ids` (its key and every id it has had), `tokenUuid?`, `itemUuid?`, `activityUuid?`, the links (`messageUuid` its card, `workflowId` its workflow), and
 `targets`, `hitTargets`, `failedSaves` (token uuids, as known at that point).
 
 | Fact | Raised when | Also in the payload |
@@ -92,8 +100,8 @@ All four carry `id` (the use's, once its card exists), `ids` (its key and every 
 
 | Fact | Raised when | Also in the payload | Roles |
 |---|---|---|---|
-| `concentration.started` | a creature started concentrating | `effectUuid`, `originUuid?` | `actor`, `effect` |
-| `concentration.ended` | its concentration ended, however | `effectUuid` (already deleted), `originUuid?` | `actor`, `effect` |
+| `concentration.started` | a creature started concentrating | `effectUuid`, `originUuid?`; links: the use that began it | `actor`, `effect` |
+| `concentration.ended` | its concentration ended, however | `effectUuid` (already deleted), `originUuid?`; links: the use that ended it, when the deletion came from one | `actor`, `effect` |
 | `concentration.rolled` | it rolled a save to keep concentrating | `dc`, `total`, `success` | `actor` |
 | `deathSave.rolled` | it rolled a death save | `total`, `success`, `critical`, `fumble`, `successes`, `failures` (after this save), `outcome?` (`"death"`, `"stable"`, `"revive"`) | `actor` |
 
@@ -101,22 +109,30 @@ All four carry `id` (the use's, once its card exists), `ids` (its key and every 
 
 | Fact | Raised when | Payload |
 |---|---|---|
-| `rule.action.ran` | a rule's action ran | `type`, `action` (as it ran), `eventId`, `entry`, `document` (holding the rule), `actor`, `context`, `success` |
+| `rule.action.ran` | a rule's action ran | `type`, `action` (as it ran), `eventId`, `entry`, `document` (holding the rule), `actor`, `context` (its `workflow` the live use, when it ran in one), `success`; links: the use it ran in |
 
 ### Getting the use from a fact
 
-A fact handler is never given a workflow. On the client that ran the use (`on: "user"`, or
-`payload.userId === game.user.id`) look it up:
+A fact handler is given plain data, never a workflow: the payload is the same on every client. Read the use from
+its `workflowId`, on any client:
 
 ```js
-const workflow = MidiQOL.Workflow.getWorkflow(payload.messageUuid);
+const workflow = payload.workflowId ? MidiQOL.Workflow.cardView(payload.workflowId) : undefined;
+const activity = workflow?.activity; // as the use ran it: scaled, changed by its rules and macros
 ```
 
-- On that client this is the live workflow. It may have moved on since the fact was raised: the payload is how things
-  stood then.
-- On another client it is a read-only copy rebuilt from the chat card: it doesn't run or write, holds only what the
-  card stores, and may be a step behind.
-- An aborted use deletes its card: the lookup may return nothing.
+- `cardView` gives the workflow in memory, else a read-only copy rebuilt from its card, whoever made it and whether or
+  not it has ended. The copy's activity is dnd5e's scaled activity from the card with the use's own changes (a rule's
+  or macro's) on it. It doesn't run or write.
+- The workflow in memory may have moved on since the fact was raised: the payload is how things stood then. A copy is
+  as the card stood when the fact was carried with it.
+- `activityUuid` in a payload is the item's own activity, not the use's.
+- With no `workflowId` (a use midi didn't run), the message's activity:
+  `fromUuidSync(payload.messageUuid)?.getAssociatedActivity({ scaled: true })`.
+- An aborted use deletes its card: the lookup may return nothing. A workflow with no card of its own is found only
+  while it is in memory.
+- `MidiQOL.Workflow.getWorkflow(id)` is for the live use: for its author it rebuilds a running one from the card, and
+  returns nothing once the use has ended.
 
 If you need the workflow exactly as it is at that point, or need midi to wait for you, use the point of the same
 place (section 3).
@@ -421,11 +437,11 @@ MidiQOL.facts.register("concentration.ended", "my-module.concentrationLost", ({ 
 }, { on: "owner" });
 ```
 
-**Read the use behind a fact** (on the client that made the use):
+**Read the use behind a fact** (on any client):
 
 ```js
 MidiQOL.facts.register("use.completed", "my-module.log", payload => {
-  const workflow = MidiQOL.Workflow.getWorkflow(payload.messageUuid);
+  const workflow = payload.workflowId ? MidiQOL.Workflow.cardView(payload.workflowId) : undefined;
   console.log(`${workflow?.item?.name}: hit ${payload.hitTargets.length} of ${payload.targets.length}`);
 }, { on: "user" });
 ```

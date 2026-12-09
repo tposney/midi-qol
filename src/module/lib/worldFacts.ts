@@ -32,9 +32,25 @@ import { CARRIED, hold, registerCarriedKind } from "./carried.js";
  * starting and ending from its effect being created and deleted, which every client sees too. Damage applied, an
  * attack rolled, an activity used, a concentration save and a death save are known only to the client that did them:
  * it tells the others.
+ *
+ * Links: any fact may carry `messageUuid`, the chat message it comes from or is about (a use's card, a damage card, a
+ * roll's message), and `workflowId`, the midi workflow behind it (its card's uuid; a workflow with no card of its own
+ * has a generated id, found only while it is in memory). Each is there whenever it is known, so the same fact has them
+ * on one raise and not on another (a sheet edit has neither, dnd5e's own card only a message). The use as it ran (its
+ * activity scaled and changed by its rules and macros) is MidiQOL.Workflow.cardView(workflowId) on any client; for a
+ * message midi didn't run, its getAssociatedActivity({ scaled: true }).
  */
 
-interface About { actorUuid: string, userId: string }
+interface About extends Links { actorUuid: string, userId: string }
+/** What a fact comes from: see Links above */
+export interface Links { messageUuid?: string, workflowId?: string }
+
+/** A workflow's links: its card as the message unless another is given */
+function links(workflow?: Workflow | null, message?: string | null): Links {
+  const workflowId = workflow?.id;
+  const messageUuid = message ?? workflow?.itemCardUuid ?? undefined;
+  return { ...(messageUuid ? { messageUuid } : {}), ...(workflowId ? { workflowId } : {}) };
+}
 
 export interface HpChanged extends About {
   hp: { before: number, after: number, max: number };
@@ -51,18 +67,15 @@ export interface DamageApplied extends About {
   types: Record<string, number>;
   /** Hit points set directly (a sheet, a macro's update, a rest), not applied as damage or healing */
   direct?: boolean;
-  /** The chat message the damage came from, if any */
-  messageUuid?: string;
   /** Its `damaged` rules are raised elsewhere (the request that applied it), or not at all (a damage card's undo) */
   rulesRaised?: boolean;
 }
+/** The activity uuid is the item's own activity; the one the use ran with is in its workflow (Links) */
 export interface AttackRolled extends About { itemUuid?: string, activityUuid?: string, total: number }
 export interface ActivityUsed extends About { itemUuid: string, activityUuid: string, activityType: string }
 export interface SpellCast extends ActivityUsed { level: number }
 export interface UseFact extends About, UseInPlainTerms {
   actorUuid: string;
-  /** The use's chat card: MidiQOL.Workflow.getWorkflow(messageUuid) gives the use on the client that ran it */
-  messageUuid?: string;
   /** Token uuids */
   targets: string[];
   hitTargets: string[];
@@ -187,7 +200,10 @@ function onUpdateActor(actor: Actor.Implementation, changes: object, options: Ac
   const delta = (hp.value - before.value) + (temp.after - temp.before);
   if (!delta && hp.value === before.value) return;
   const applied = !!(options as Record<string, unknown>)[DAMAGE_APPLIED_OPTION];
-  const about = { actorUuid: actor.uuid, userId };
+  // An application's links, from the damage facts its update carries to every client
+  const carried = ((options as Record<string, unknown>)[CARRIED] as Record<string, unknown> | undefined)?.[FACTS] as CarriedFact[] | undefined;
+  const from = carried?.[0]?.payload;
+  const about = { actorUuid: actor.uuid, userId, ...(from?.messageUuid ? { messageUuid: from.messageUuid } : {}), ...(from?.workflowId ? { workflowId: from.workflowId } : {}) };
   hpChanged.raise({ ...about, hp: { before: before.value, after: hp.value, max: hp.effectiveMax ?? hp.max }, temp, delta, applied });
   if (applied) return;
   // Set directly (a sheet, a macro's update): the damage, healing or temporary hit points nothing else will report
@@ -205,10 +221,12 @@ function damageFacts(actor: Actor.Implementation, amount: number, options: objec
   const types: Record<string, number> = {};
   for (const [type, value] of byType) if (type !== TEMP_HP) types[type] = Math.abs(value);
   const temp = Math.abs(byType.get(TEMP_HP) ?? 0);
-  const message = (options as { originatingMessage?: { uuid?: string } }).originatingMessage?.uuid;
-  const flags = options as Record<string, unknown>;
+  const flags = options as Record<string, unknown> & { originatingMessage?: { uuid?: string }, midi?: { itemCardUuid?: string } };
+  // The message applied from (a damage card), else the use's card; the use's workflow (filed under its card)
+  const workflowId = flags.midi?.itemCardUuid;
+  const message = flags.originatingMessage?.uuid ?? workflowId;
   const rulesRaised = !!flags[RULES_RAISED_OPTION] || !!flags.midiUndo;
-  const about = { actorUuid: actor.uuid, userId: game.user.id, ...(message ? { messageUuid: message } : {}), ...(rulesRaised ? { rulesRaised } : {}) };
+  const about = { actorUuid: actor.uuid, userId: game.user.id, ...(message ? { messageUuid: message } : {}), ...(workflowId ? { workflowId } : {}), ...(rulesRaised ? { rulesRaised } : {}) };
   const facts: CarriedFact[] = [];
   if (amount) facts.push({ id: amount > 0 ? "creature.damaged" : "creature.healed", payload: { ...about, amount: Math.abs(amount), types } as DamageApplied });
   // dnd5e's amount leaves temporary hit points out: theirs is its own fact
@@ -252,8 +270,9 @@ function onRollAttack(rolls: { total?: number }[], data: { subject?: UsedActivit
   const actor = activity?.actor;
   if (!activity || !actor?.uuid || !game.user?.id) return;
   // With its use's card's next write (a use midi runs)
-  const card = Workflow.workflowFor(activity as Parameters<typeof Workflow.workflowFor>[0])?.itemCardUuid ?? undefined;
-  tell("attack.rolled", { actorUuid: actor.uuid, userId: game.user.id, itemUuid: activity.item?.uuid ?? undefined, activityUuid: activity.uuid, total: rolls?.[0]?.total ?? 0 }, card);
+  const workflow = Workflow.workflowFor(activity as Parameters<typeof Workflow.workflowFor>[0]);
+  const card = workflow?.itemCardUuid ?? undefined;
+  tell("attack.rolled", { actorUuid: actor.uuid, userId: game.user.id, itemUuid: activity.item?.uuid ?? undefined, activityUuid: activity.uuid, total: rolls?.[0]?.total ?? 0, ...links(workflow) }, card);
 }
 
 /** Whether the use casts the spell: as the `casts` event says (lib/useCause.ts); a use midi has no workflow for, by its slot */
@@ -266,9 +285,9 @@ function onUseActivity(activity: UsedActivity, usage: { scaling?: number | false
   const actor = activity?.actor;
   const item = activity?.item;
   if (!actor?.uuid || !item?.uuid || !activity.uuid || !game.user?.id) return;
-  const used = { actorUuid: actor.uuid, userId: game.user.id, itemUuid: item.uuid, activityUuid: activity.uuid, activityType: activity.type ?? "" };
   // With its usage card's next write
   const card = results?.message?.uuid ?? undefined;
+  const used = { actorUuid: actor.uuid, userId: game.user.id, itemUuid: item.uuid, activityUuid: activity.uuid, activityType: activity.type ?? "", ...links(usage?.workflow, card) };
   tell("activity.used", used, card);
   if (item.type !== "spell" || !casts(activity, usage)) return;
   const base = Number((item.system as { level?: number }).level ?? 0);
@@ -283,7 +302,7 @@ export function raiseUseFact(id: "use.attackRolled" | "use.damageRolled" | "use.
   const use: UseFact = {
     ...describeUse(workflow), actorUuid, userId: game.user.id,
     targets: uuids(workflow.targets), hitTargets: uuids(workflow.hitTargets), failedSaves: uuids(workflow.failedSaves),
-    ...(workflow.itemCardUuid ? { messageUuid: workflow.itemCardUuid } : {})
+    ...links(workflow)
   };
   // With the use card's next write
   const card = workflow.itemCardUuid ?? undefined;
@@ -293,11 +312,30 @@ export function raiseUseFact(id: "use.attackRolled" | "use.damageRolled" | "use.
   else tell(id, use, card);
 }
 
-function onConcentrationEffect(fact: typeof concentrationStarted, effect: ActiveEffect.Implementation, userId: string) {
+/** Where a concentration effect records the use that began it (stamped as it is created), for every client's fact */
+const BEGUN_BY = "concentrationLinks";
+
+/** A concentration effect created during a use: stamped with that use's links (on the creating client, before the create is sent) */
+function onPreCreateConcentration(effect: ActiveEffect.Implementation) {
+  const statuses = (effect._source as { statuses?: string[] }).statuses ?? [];
+  const actor = effect.parent;
+  if (!statuses.includes(systemConcentrationId) || !(actor instanceof Actor)) return;
+  const activityUuid = foundry.utils.getProperty(effect._source, "flags.dnd5e.activity.uuid") ?? effect._source.origin;
+  if (!activityUuid) return;
+  const running = [...Workflow.workflows.values()].filter(w => w.actor === actor && w.activity?.uuid === activityUuid && w.currentStep !== "midi-qol.Completed").at(-1);
+  const found = links(running);
+  if (found.workflowId || found.messageUuid) effect.updateSource({ flags: { [CARRIED]: { [BEGUN_BY]: found } } });
+}
+
+function onConcentrationEffect(fact: typeof concentrationStarted, effect: ActiveEffect.Implementation, userId: string, options?: object) {
   if (!fact.heard || !effect.statuses.has(systemConcentrationId)) return;
   const actor = effect.parent;
   if (!(actor instanceof Actor) || !actor.uuid || !effect.uuid) return;
-  fact.raise({ actorUuid: actor.uuid, userId, effectUuid: effect.uuid, ...(effect.origin ? { originUuid: effect.origin } : {}) });
+  // Begun: the use that began it (its stamp); ended: the use whose operation ended it, when the deletion says
+  const ender = fact === concentrationEnded ? foundry.utils.getProperty(options ?? {}, "midi.itemCardUuid") as string | undefined : undefined;
+  const begun = fact === concentrationStarted ? foundry.utils.getProperty(effect, `flags.${CARRIED}.${BEGUN_BY}`) as Links | undefined : undefined;
+  const found: Links = ender ? { messageUuid: ender, workflowId: ender } : { ...(begun?.messageUuid ? { messageUuid: begun.messageUuid } : {}), ...(begun?.workflowId ? { workflowId: begun.workflowId } : {}) };
+  fact.raise({ actorUuid: actor.uuid, userId, effectUuid: effect.uuid, ...(effect.origin ? { originUuid: effect.origin } : {}), ...found });
 }
 
 function onRollConcentration(rolls: Roll[], data: { subject?: Actor.Implementation }) {
@@ -336,8 +374,9 @@ export function registerWorldFacts() {
   Hooks.once("setup", () => game.socket?.on(socketChannel(), (data: { type?: string, facts?: unknown }) => {
     if (data?.type === FACT_MESSAGE && Array.isArray(data.facts)) for (const fact of data.facts) raiseCarried(fact as CarriedFact);
   }));
+  Hooks.on("preCreateActiveEffect", (effect) => { onPreCreateConcentration(effect); });
   Hooks.on("createActiveEffect", (effect, options, userId) => onConcentrationEffect(concentrationStarted, effect, userId));
-  Hooks.on("deleteActiveEffect", (effect, options, userId) => onConcentrationEffect(concentrationEnded, effect, userId));
+  Hooks.on("deleteActiveEffect", (effect, options, userId) => onConcentrationEffect(concentrationEnded, effect, userId, options));
   Hooks.on("dnd5e.rollConcentration", (rolls, data) => onRollConcentration(rolls, data));
   Hooks.on("dnd5e.rollDeathSave", (rolls, data) => { onRollDeathSave(rolls, data); });
   Hooks.on("updateActor", (actor, changes, options, userId) => onUpdateActor(actor, changes, options, userId));

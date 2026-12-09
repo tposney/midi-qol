@@ -1249,6 +1249,9 @@ export interface ActionInterception {
 export interface ActionRan extends Omit<ActionInterception, "cancelled" | "cancel"> {
   /** What its handler returned: true picked `then`, false `else` */
   success: boolean | undefined;
+  /** The use the rule ran in, when it ran in one: its card, and its workflow's id (as every fact's links) */
+  messageUuid?: string;
+  workflowId?: string;
 }
 
 /** What a handler may be narrowed to (`about`): the document holding the rule, and the creature it belongs to */
@@ -1286,7 +1289,10 @@ async function runAction(stored: EntryAction, run: Omit<ActionRun, "action">, ra
   }
   ran.push(key);
   const success = result?.success;
-  if (actionRan.heard) actionRan.raise({ ...about(), action, success });
+  if (actionRan.heard) {
+    const workflow = run.context.workflow;
+    actionRan.raise({ ...about(), action, success, ...(workflow?.itemCardUuid ? { messageUuid: workflow.itemCardUuid } : {}), ...(workflow?.id ? { workflowId: workflow.id } : {}) });
+  }
   if (success === true && action.then) await runActions(action.then, run, ran);
   if (success === false && action.else) await runActions(action.else, run, ran);
 }

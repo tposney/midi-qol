@@ -341,6 +341,9 @@ export interface ActionInterception {
 export interface ActionRan extends Omit<ActionInterception, "cancelled" | "cancel"> {
     /** What its handler returned: true picked `then`, false `else` */
     success: boolean | undefined;
+    /** The use the rule ran in, when it ran in one: its card, and its workflow's id (as every fact's links) */
+    messageUuid?: string;
+    workflowId?: string;
 }
 /**
  * Run a event's entries for this context (MidiQOL.entries.run): what ran, in order
