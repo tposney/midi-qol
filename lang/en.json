@@ -1474,9 +1474,11 @@
     "all": "All actors"
   },
   "midi-qol.EnforceReactions.Name": "Enforce Reactions",
-  "midi-qol.EnforceReactions.Hint": "Prompt when using reaction items if a reaction has already been used this round",
+  "midi-qol.EnforceReactions.Hint": "Track each creature's reaction: a status icon once it is used (gone at the start of its turn), or also a prompt when a character (or any actor) uses another one before then.",
   "midi-qol.EnforceBonusActions.Name": "Enforce Bonus Actions",
+  "midi-qol.EnforceBonusActions.Hint": "Track each creature's bonus action in combat: a status icon once it is used this turn, or also a prompt when a character (or any actor) uses another one.",
   "midi-qol.EnforceActions.Name": "Enforce Actions",
+  "midi-qol.EnforceActions.Hint": "Track each creature's action in combat: a status icon once it is used this turn, or also a prompt when a character (or any actor) uses another one.",
   "midi-qol.EnforceActions.Content": "You have used your action this turn. Do you want to proceed anyway?",
   "midi-qol.EnforceReactionsOptions": {
     "none": "Do not check",

@@ -601,9 +601,9 @@ On dnd5e 6 midi's advantage and disadvantage sources (flanking, unseen/invisible
 
 | Setting | Description |
 |---|---|
-| Enforce Actions | Prompt when using reaction items if a reaction has already been used this round *Do not check / Display status icon / Characters: prompt if used / All actors: prompt if used* |
-| Enforce Bonus Actions | Prompt when using reaction items if a reaction has already been used this round *Do not check / Display status icon / Characters: prompt if used / All actors: prompt if used* |
-| Enforce Reactions | *Do not check / Display status icon / Characters: prompt if used / All actors: prompt if used* |
+| Enforce Actions | Track each creature's action in combat: a status icon once it is used this turn, or also a prompt when a character (or any actor) uses another one. *Do not check / Display status icon / Characters: prompt if used / All actors: prompt if used* |
+| Enforce Bonus Actions | Track each creature's bonus action in combat: a status icon once it is used this turn, or also a prompt when a character (or any actor) uses another one. *Do not check / Display status icon / Characters: prompt if used / All actors: prompt if used* |
+| Enforce Reactions | Track each creature's reaction: a status icon once it is used (gone at the start of its turn), or also a prompt when a character (or any actor) uses another one before then. *Do not check / Display status icon / Characters: prompt if used / All actors: prompt if used* |
 
 ### Multiattack
 
@@ -638,8 +638,8 @@ On dnd5e 6 midi's advantage and disadvantage sources (flanking, unseen/invisible
 
 | Setting | Description |
 |---|---|
-| Support undoing item rolls |  |
-| Players may undo their last use |  |
+| Support undoing item rolls | If enabled midi will store undo data for all item/activity rolls. Undo via `MidiQOL.undoMostRecentWorkflow()` |
+| Players may undo their last use | With undo on, a player can undo their own last use from midi's hub, when nobody has used anything since. |
 | Undo Chat Cards Color | Delete means remove the chat card on undo. Otherwise, the undone chats are recoloured |
 
 ### HUDs

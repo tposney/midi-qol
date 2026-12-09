@@ -332,11 +332,13 @@
  "undoWorkflow": {
   "group": "mechanics",
   "label": "midi-qol.UndoWorkflow.Name",
+  "hint": "midi-qol.UndoWorkflow.Hint",
   "control": "checkbox"
  },
  "playerUndo": {
   "group": "mechanics",
   "label": "midi-qol.PlayerUndo.Name",
+  "hint": "midi-qol.PlayerUndo.Hint",
   "control": "checkbox"
  },
  "waitForDamageApplication": {
@@ -649,20 +651,21 @@
  "enforceBonusActions": {
   "group": "reactions",
   "label": "midi-qol.EnforceBonusActions.Name",
-  "hint": "midi-qol.EnforceReactions.Hint",
+  "hint": "midi-qol.EnforceBonusActions.Hint",
   "choices": "EnforceReactionsOptions",
   "control": "select"
  },
  "enforceActions": {
   "group": "reactions",
   "label": "midi-qol.EnforceActions.Name",
-  "hint": "midi-qol.EnforceReactions.Hint",
+  "hint": "midi-qol.EnforceActions.Hint",
   "choices": "EnforceReactionsOptions",
   "control": "select"
  },
  "enforceReactions": {
   "group": "reactions",
   "label": "midi-qol.EnforceReactions.Name",
+  "hint": "midi-qol.EnforceReactions.Hint",
   "choices": "EnforceReactionsOptions",
   "control": "select"
  },
