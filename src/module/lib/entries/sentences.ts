@@ -27,6 +27,8 @@ export interface SentenceContext {
   activities?: { id: string, name?: string, identifier?: string }[];
   /** The item's effects, to name one by its id */
   effects?: { id: string, name?: string }[];
+  /** The document a condition's named lists are drawn from (the item's own choices) */
+  parent?: Actor | Item | null;
 }
 
 const has = (key: string) => !!game.i18n?.has(`midi-qol.Sentence.${key}`);
@@ -55,8 +57,8 @@ export function conditionInWords(expression: string): string {
 }
 
 /** A condition as a part: in words where midi knows any of it, else as written */
-function condition(expression: string, focus: string): SentencePart[] {
-  const { text: words, known } = conditionText(expression);
+function condition(expression: string, focus: string, context?: SentenceContext): SentencePart[] {
+  const { text: words, known } = conditionText(expression, { parent: context?.parent ?? null });
   return [{ text: words, kind: "who", focus, ...(known ? {} : { code: true }) }];
 }
 
@@ -265,8 +267,10 @@ function actionLines(actions: EntryAction[], indent: number, path: string | unde
     const index = stored?.[i] ?? i;
     const at = path === undefined ? `${index}` : `${path}_${index}`;
     const parts: SentencePart[] = [];
+    // An action of its own condition: its condition first, the action under it (not joined to the others)
+    const own = action.if;
     if (i === 0 && lead) parts.push(text(lead));
-    else if (i > 0) parts.push(text(say("AndThen")));
+    else if (i > 0 && !own) parts.push(text(say("AndThen")));
     // A vocabulary's verb says a run of actions at once (the one saying most)
     wordsContext = context;
     const verb = verbs.map(v => v.read(actions, i, words)).filter(read => !!read).sort((a, b) => b.count - a.count)[0];
@@ -276,9 +280,13 @@ function actionLines(actions: EntryAction[], indent: number, path: string | unde
       lines.push({ indent, parts });
       return;
     }
-    parts.push({ text: actionText(action, context), kind: "what", focus: `act.${at}.kind` });
-    if (action.if) parts.push(text(say("If")), ...condition(action.if, `act.${at}.f.if`));
-    lines.push({ indent, parts });
+    if (own) {
+      lines.push({ indent, parts: [...parts, text(say("If")), ...condition(own, `act.${at}.f.if`, context)] });
+      lines.push({ indent: indent + 1, parts: [{ text: actionText(action, context), kind: "what", focus: `act.${at}.kind` }] });
+    } else {
+      parts.push({ text: actionText(action, context), kind: "what", focus: `act.${at}.kind` });
+      lines.push({ indent, parts });
+    }
     const key = actionKeyOf(action);
     const rolled = key === "save" || key === "check";
     for (const branch of ["then", "else"] as const) {
@@ -331,7 +339,7 @@ function wordEntry(entry: Entry, context: SentenceContext): EntrySentence {
     first.push(text(say("When")), { text: term?.label ?? (events.length ? or(events.map(id => triggerText(id, who, context.home))) : "?"), kind: "when", focus: "on" });
   }
   const rest = term ? term.rest : entry.if;
-  if (rest) first.push(text(say("If")), ...condition(rest, "if"));
+  if (rest) first.push(text(say("If")), ...condition(rest, "if", context));
   const lines: SentenceLine[] = [{ indent: 0, parts: first }];
   if (entry.choose) {
     const choose = entry.choose as { kind?: string, max?: unknown, label?: string, options?: (string | { value: string, label?: string })[], from?: string[] };

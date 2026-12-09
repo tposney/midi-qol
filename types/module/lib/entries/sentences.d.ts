@@ -29,6 +29,8 @@ export interface SentenceContext {
         id: string;
         name?: string;
     }[];
+    /** The document a condition's named lists are drawn from (the item's own choices) */
+    parent?: Actor | Item | null;
 }
 /** The conditions offered as ready-made (the form's "add a common condition"): the phrases with nothing to fill */
 export declare function conditionPresets(): {

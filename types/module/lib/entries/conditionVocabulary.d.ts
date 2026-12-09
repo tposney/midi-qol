@@ -5,9 +5,10 @@ export declare function midiConditionPhrases(): ConditionPhraseDef[];
 export declare function registerMidiConditionPhrases(): void;
 /** A slot's choices: its own, else its named list's */
 export declare function slotOptions(slot: ConditionSlot | undefined, context?: EntryOptionsContext): readonly PhraseOption[];
-export declare function conditionWording(): ConditionWording;
+/** `context`: the document a slot's named list is drawn from (an item's own choices) */
+export declare function conditionWording(context?: EntryOptionsContext): ConditionWording;
 /** A condition in words, piece by piece; code where no phrase fits. `known`: whether any piece was put in words */
-export declare function conditionText(expression: string): {
+export declare function conditionText(expression: string, context?: EntryOptionsContext): {
     text: string;
     known: boolean;
 };

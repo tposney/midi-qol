@@ -182,7 +182,7 @@ export function mountEntries(container: HTMLElement, host: EntriesHost): void {
   const shown = host.view ??= {};
   // Sentences first; an editor's pane (one rule, opened from its sentence) is the form
   shown.layout ??= host.single ? "form" : "sentence";
-  const context: SentenceContext = { home: host.home, activities: host.activities, effects: host.effects };
+  const context: SentenceContext = { home: host.home, activities: host.activities, effects: host.effects, parent: host.conditionParent ?? null };
   const sentences = shown.layout === "sentence";
   const root = document.createElement("div");
   root.className = "midi-qol-entries";

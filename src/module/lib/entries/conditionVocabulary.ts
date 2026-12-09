@@ -133,19 +133,20 @@ export function slotOptions(slot: ConditionSlot | undefined, context?: EntryOpti
   return slot?.options ?? (slot?.list ? optionList(slot.list, context) : []);
 }
 
-export function conditionWording(): ConditionWording {
+/** `context`: the document a slot's named list is drawn from (an item's own choices) */
+export function conditionWording(context?: EntryOptionsContext): ConditionWording {
   const say = (key: string, data: Record<string, string> = {}) => game.i18n?.format(`midi-qol.Sentence.${key}`, data) ?? key;
   return {
     and: say("And"), or: say("Or"),
     not: text => say("Condition.Not", { condition: text }),
-    value: (slot, value) => slotOptions(slot).find(o => o.value === String(value))?.label ?? String(value)
+    value: (slot, value) => slotOptions(slot, context).find(o => o.value === String(value))?.label ?? String(value)
   };
 }
 
 /** A condition in words, piece by piece; code where no phrase fits. `known`: whether any piece was put in words */
-export function conditionText(expression: string): { text: string, known: boolean } {
+export function conditionText(expression: string, context?: EntryOptionsContext): { text: string, known: boolean } {
   const defs = conditionPhraseDefs();
-  return conditionWords(parseCondition(expression, defs), defs, conditionWording());
+  return conditionWords(parseCondition(expression, defs), defs, conditionWording(context));
 }
 
 /** Phrases with nothing to fill, as ready-made conditions (the form's "add a common condition") */
