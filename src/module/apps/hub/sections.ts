@@ -24,6 +24,8 @@ export interface HubContext {
   tab: string;
   /** The cost filter (action, bonus, reaction...; "" for all) */
   filter: string;
+  /** The Spells drawer's level filter ("0" cantrips, "1"...; "" for all) */
+  spellLevel: string;
   /** Re-render the hub */
   refresh(): void;
   /** The drawer (a tab or a filter, above the bar) is pinned open */
@@ -60,3 +62,17 @@ export function hubSections(): HubSection[] {
 export function onSectionsChanged(callback: () => void) { changed = callback; }
 
 export const escape = (value: unknown) => foundry.utils.escapeHTML(String(value ?? ""));
+
+/** A labelled row: the label (html), then what it holds */
+export const hubRow = (label: string, inner: string, cls = "", attrs = "") =>
+  `<div class="midi-hub-row${cls ? ` ${cls}` : ""}"${attrs}><span class="midi-hub-label">${label}</span>${inner}</div>`;
+/** A link running a hub action: its Font Awesome icon, its tooltip (a localization key), then any text */
+export const iconLink = (action: string, icon: string, tip: string, { cls = "", attrs = "", text = "" } = {}) =>
+  `<a${cls ? ` class="${cls}"` : ""} data-hub-action="${action}"${attrs} data-tooltip="${escape(game.i18n?.localize(tip) ?? tip)}"><i class="fa-solid ${icon}"></i>${text ? ` ${text}` : ""}</a>`;
+/** A note: its icon, then its html */
+export const hubNote = (icon: string, html: string, cls = "") => `<div class="midi-hub-note${cls ? ` ${cls}` : ""}"><i class="${icon}"></i> ${html}</div>`;
+
+/** The tabs a cost filter narrows (each item type's list); any other tab clears it */
+export const LISTS = ["weapons", "spells", "features", "items"] as const;
+export type List = typeof LISTS[number];
+export const isList = (tab: string): tab is List => (LISTS as readonly string[]).includes(tab);

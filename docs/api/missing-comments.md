@@ -2,7 +2,7 @@
 
 [midi-qol API](README.md) / Missing comments
 
-527 names have no description in the source.
+528 names have no description in the source.
 
 - MidiQOL.actionQueue
 - MidiQOL.attack.cancel
@@ -100,7 +100,6 @@
 - MidiQOL.internals.engineWho
 - MidiQOL.internals.entries
 - MidiQOL.internals.entriesOfDocument
-- MidiQOL.internals.entryChecks
 - MidiQOL.internals.entryHomeOf
 - MidiQOL.internals.entryRoot
 - MidiQOL.internals.entrySentence
@@ -112,6 +111,7 @@
 - MidiQOL.internals.itemOfEffect
 - MidiQOL.internals.matchesRole
 - MidiQOL.internals.mergeOverlay
+- MidiQOL.internals.mountConditionRows
 - MidiQOL.internals.mountEntries
 - MidiQOL.internals.onUseConversion
 - MidiQOL.internals.onUseMacroOptions
@@ -141,6 +141,7 @@
 - MidiQOL.internals.setOverlayChange
 - MidiQOL.internals.setOverlayOpener
 - MidiQOL.internals.setRulesOpener
+- MidiQOL.internals.setRulesTabView
 - MidiQOL.internals.specialDurationChoices
 - MidiQOL.internals.storedWhoName
 - MidiQOL.internals.termName
@@ -534,7 +535,7 @@
 
 ## Parameters without @param
 
-25 described functions have a parameter with no @param text; 221 more are functions with no description at all.
+25 described functions have a parameter with no @param text; 223 more are functions with no description at all.
 
 ### Described functions
 
@@ -591,7 +592,7 @@
 | `MidiQOL.hiding.passivePerception` | actor | module/lib/hiding.ts:71 |
 | `MidiQOL.holds.setActor` | actor, value | module/lib/holds.ts:227 |
 | `MidiQOL.holds.setWorld` | value | module/lib/holds.ts:226 |
-| `MidiQOL.hub.sections.register` | section | module/apps/hub/sections.ts:50 |
+| `MidiQOL.hub.sections.register` | section | module/apps/hub/sections.ts:52 |
 | `MidiQOL.hub.show` | token | module/apps/hub/setup.ts:127 |
 | `MidiQOL.hud.active` | role | module/services/turnModel/hud.ts:223 |
 | `MidiQOL.hud.choice` | role, userId | module/services/turnModel/hud.ts:223 |
@@ -621,7 +622,7 @@
 | `MidiQOL.internals.automationNotes` | document | module/api/internals.ts:57 |
 | `MidiQOL.internals.canEditEntries` | document | module/api/internals.ts:58 |
 | `MidiQOL.internals.conditionInWords` | expression | module/api/internals.ts:69 |
-| `MidiQOL.internals.conditionText` | expression | module/api/internals.ts:70 |
+| `MidiQOL.internals.conditionText` | expression, context | module/api/internals.ts:70 |
 | `MidiQOL.internals.configOptions` | field, item | module/api/internals.ts:71 |
 | `MidiQOL.internals.configSchema` | item | module/api/internals.ts:72 |
 | `MidiQOL.internals.contributedEventText` | eventId, subject, home | module/api/internals.ts:74 |
@@ -634,17 +635,18 @@
 | `MidiQOL.internals.engineWho` | who, home | module/api/internals.ts:79 |
 | `MidiQOL.internals.entries` | serviceId | module/api/internals.ts:80 |
 | `MidiQOL.internals.entriesOfDocument` | document | module/api/internals.ts:81 |
-| `MidiQOL.internals.entryHomeOf` | document | module/api/internals.ts:83 |
-| `MidiQOL.internals.entryRoot` | document | module/api/internals.ts:84 |
-| `MidiQOL.internals.entrySentence` | entry, context | module/api/internals.ts:85 |
-| `MidiQOL.internals.eventRecord` | id | module/api/internals.ts:86 |
-| `MidiQOL.internals.i18n` | key | module/api/internals.ts:87 |
-| `MidiQOL.internals.isActivity` | document | module/api/internals.ts:88 |
+| `MidiQOL.internals.entryHomeOf` | document | module/api/internals.ts:82 |
+| `MidiQOL.internals.entryRoot` | document | module/api/internals.ts:83 |
+| `MidiQOL.internals.entrySentence` | entry, context | module/api/internals.ts:84 |
+| `MidiQOL.internals.eventRecord` | id | module/api/internals.ts:85 |
+| `MidiQOL.internals.i18n` | key | module/api/internals.ts:86 |
+| `MidiQOL.internals.isActivity` | document | module/api/internals.ts:87 |
 | `MidiQOL.internals.isOwnSheet` | app, document | module/api/internals.ts:42 |
-| `MidiQOL.internals.isReactionRule` | entry | module/api/internals.ts:89 |
-| `MidiQOL.internals.itemOfEffect` | effect | module/api/internals.ts:90 |
-| `MidiQOL.internals.matchesRole` | document, match | module/api/internals.ts:91 |
-| `MidiQOL.internals.mergeOverlay` | base, overlay | module/api/internals.ts:92 |
+| `MidiQOL.internals.isReactionRule` | entry | module/api/internals.ts:88 |
+| `MidiQOL.internals.itemOfEffect` | effect | module/api/internals.ts:89 |
+| `MidiQOL.internals.matchesRole` | document, match | module/api/internals.ts:90 |
+| `MidiQOL.internals.mergeOverlay` | base, overlay | module/api/internals.ts:91 |
+| `MidiQOL.internals.mountConditionRows` | host, options | module/api/internals.ts:92 |
 | `MidiQOL.internals.mountEntries` | container, host | module/api/internals.ts:93 |
 | `MidiQOL.internals.onUseConversion` | item | module/api/internals.ts:61 |
 | `MidiQOL.internals.overlayBase` | overlay, flag | module/api/internals.ts:95 |
@@ -671,14 +673,15 @@
 | `MidiQOL.internals.setOverlayChange` | overlay, index, value | module/api/internals.ts:117 |
 | `MidiQOL.internals.setOverlayOpener` | open | module/api/internals.ts:118 |
 | `MidiQOL.internals.setRulesOpener` | open | module/api/internals.ts:119 |
-| `MidiQOL.internals.storedWhoName` | who | module/api/internals.ts:121 |
-| `MidiQOL.internals.termName` | words | module/api/internals.ts:122 |
-| `MidiQOL.internals.triggerGroups` | home, registered | module/api/internals.ts:123 |
-| `MidiQOL.internals.triggersFor` | type | module/api/internals.ts:125 |
-| `MidiQOL.internals.triggerTypeOf` | document | module/api/internals.ts:124 |
-| `MidiQOL.internals.unusedRuleFor` | item | module/api/internals.ts:126 |
-| `MidiQOL.internals.workingItem` | data | module/api/internals.ts:127 |
-| `MidiQOL.internals.writeOverlayFrom` | overlay, working, base | module/api/internals.ts:128 |
+| `MidiQOL.internals.setRulesTabView` | view | module/api/internals.ts:120 |
+| `MidiQOL.internals.storedWhoName` | who | module/api/internals.ts:122 |
+| `MidiQOL.internals.termName` | words | module/api/internals.ts:123 |
+| `MidiQOL.internals.triggerGroups` | home, registered | module/api/internals.ts:124 |
+| `MidiQOL.internals.triggersFor` | type | module/api/internals.ts:126 |
+| `MidiQOL.internals.triggerTypeOf` | document | module/api/internals.ts:125 |
+| `MidiQOL.internals.unusedRuleFor` | item | module/api/internals.ts:127 |
+| `MidiQOL.internals.workingItem` | data | module/api/internals.ts:128 |
+| `MidiQOL.internals.writeOverlayFrom` | overlay, working, base | module/api/internals.ts:129 |
 | `MidiQOL.multiattack.edit` | actor | module/services/multiattack/plans.ts:278 |
 | `MidiQOL.multiattack.item` | actor | module/services/multiattack/plans.ts:72 |
 | `MidiQOL.multiattack.key` | actor | module/services/multiattack/plans.ts:174 |

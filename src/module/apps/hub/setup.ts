@@ -1,5 +1,5 @@
 import { activeHud, registerHud } from "../../services/turnModel/hud.js";
-import { i18n } from "../../../midi-qol.js";
+import { i18n, i18nFormat } from "../../../midi-qol.js";
 import { OFFER_DIALOG, setOfferCloser, setOfferPresenter } from "../../services/multiattack/legendary.js";
 import { MidiHub, setupHubRefresh } from "./MidiHub.js";
 import { hubOffers, inlineAsks, registerMidiHubSections } from "./midiSections.js";
@@ -115,7 +115,7 @@ export function setupHub() {
       note.className = "midi-hub-note midi-hub-placing";
       (element.querySelector(".midi-hub-right") ?? element).prepend(note);
     }
-    const text = i18n("midi-qol.Hub.AlliesInArea").replace("{names}", allies.join(", "));
+    const text = i18nFormat("midi-qol.Hub.AlliesInArea", { names: allies.join(", ") });
     if (note.textContent !== text) note.textContent = text;
   }, 250);
   setOfferCloser(() => { for (const offer of hubOffers.splice(0)) offer.resolve(undefined); void MidiHub.shown?.render(); });

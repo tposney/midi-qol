@@ -1,6 +1,6 @@
 import { configLabel, getTokenPlayerName } from "../../utils.js";
-import { i18n } from "../../../midi-qol.js";
-import { escape } from "./sections.js";
+import { i18n, i18nFormat } from "../../../midi-qol.js";
+import { escape, hubRow } from "./sections.js";
 import { recordEvents, recordKnowledge, type Knowledge, type RecordEvent } from "../../services/combatRecord/service.js";
 
 /*
@@ -54,7 +54,7 @@ export function sinceLastTurn(token: TokenDocument.Implementation | undefined): 
   const events = recordEvents({ subject: token.uuid, since: "lastTurn" });
   if (!events.length) return undefined;
   const shown = events.slice(-MAX_LINES).map(e => `<li>${escape(line(e))}</li>`).join("");
-  const more = events.length > MAX_LINES ? `<li class="hint">${escape(i18n("midi-qol.Reminders.More").replace("{n}", String(events.length - MAX_LINES)))}</li>` : "";
+  const more = events.length > MAX_LINES ? `<li class="hint">${escape(i18nFormat("midi-qol.Reminders.More", { n: String(events.length - MAX_LINES) }))}</li>` : "";
   return { count: events.length, card: `<div class="midi-hub-card midi-hub-since"><strong>${escape(i18n("midi-qol.Record.Since"))}</strong><div class="midi-hub-card-totals">${escape(totals(events))}</div><ul>${shown}${more}</ul></div>` };
 }
 
@@ -86,7 +86,7 @@ export function knowledgeHtml(): string {
     const say = (key: string) => i18n(`midi-qol.Record.${key}`);
     const parts = knowledgeChips(known);
     if (!parts.length) continue;
-    rows.push(`<div class="midi-hub-row midi-hub-around midi-hub-known"><span class="midi-hub-label">${escape(say("Known").replace("{name}", getTokenPlayerName(target) ?? known.name))}</span>${parts.map(p => `<span class="midi-hub-chip">${escape(p)}</span>`).join("")}</div>`);
+    rows.push(hubRow(escape(say("Known").replace("{name}", getTokenPlayerName(target) ?? known.name)), parts.map(p => `<span class="midi-hub-chip">${escape(p)}</span>`).join(""), "midi-hub-around midi-hub-known"));
   }
   return rows.join("");
 }

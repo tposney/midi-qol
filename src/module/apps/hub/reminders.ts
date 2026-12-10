@@ -1,4 +1,5 @@
-import { i18n } from "../../../midi-qol.js";
+import { i18n, i18nFormat } from "../../../midi-qol.js";
+import { hubSetting } from "./layout.js";
 import { budget } from "../../services/economy/ledger.js";
 import { possibleReactors } from "../../services/economy/opportunity.js";
 import { getDistance } from "../../services/distance/service.js";
@@ -13,14 +14,7 @@ import type { TurnModel } from "../../services/turnModel/model.js";
 export const REMINDERS_SETTING = "hubReminders";
 
 export function registerRemindersSetting() {
-  game.settings?.register("midi-qol", REMINDERS_SETTING as never, {
-    name: "midi-qol.Reminders.Name",
-    hint: "midi-qol.Reminders.Hint",
-    scope: "user",
-    config: false,
-    type: Boolean,
-    default: false
-  } as never);
+  hubSetting(REMINDERS_SETTING, "Reminders", Boolean, false);
 }
 
 export const remindersOn = () => game.settings?.get("midi-qol", REMINDERS_SETTING as never) === true;
@@ -35,18 +29,18 @@ export function reminders(actor: Actor.Implementation, token: TokenDocument.Impl
   if (!budget(actor, "bonus").exhausted) {
     const spendable = model.activities.filter(c => c.usable && c.cost.bonus > 0);
     const names = [...new Set(spendable.map(c => c.itemName))];
-    const more = names.length > 3 ? ` ${i18n("midi-qol.Reminders.More").replace("{n}", String(names.length - 3))}` : "";
-    if (names.length) out.push(i18n("midi-qol.Reminders.Bonus").replace("{names}", names.slice(0, 3).join(", ") + more));
+    const more = names.length > 3 ? ` ${i18nFormat("midi-qol.Reminders.More", { n: String(names.length - 3) })}` : "";
+    if (names.length) out.push(i18nFormat("midi-qol.Reminders.Bonus", { names: names.slice(0, 3).join(", ") + more }));
   }
   for (const item of actor.items) {
     const system = item.system as { uses?: Uses, activities?: Iterable<{ uses?: Uses }> };
     const fresh = recoversEachTurn(system.uses) || [...(system.activities ?? [])].some(a => recoversEachTurn(a.uses));
-    if (fresh) out.push(i18n("midi-qol.Reminders.OncePerTurn").replace("{name}", item.name ?? ""));
+    if (fresh) out.push(i18nFormat("midi-qol.Reminders.OncePerTurn", { name: item.name ?? "" }));
   }
   if (token?.object && actor.statuses.has("concentrating")) {
     const object = token.object;
     const threats = possibleReactors(token).filter(r => r.token.object && getDistance(r.token.object, object, { wallsBlock: false }) <= r.reach);
-    if (threats.length) out.push(i18n("midi-qol.Reminders.Concentration").replace("{n}", String(threats.length)));
+    if (threats.length) out.push(i18nFormat("midi-qol.Reminders.Concentration", { n: String(threats.length) }));
   }
   return out;
 }

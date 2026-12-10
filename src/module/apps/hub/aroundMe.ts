@@ -1,6 +1,6 @@
-import { i18n } from "../../../midi-qol.js";
+import { i18n, i18nFormat } from "../../../midi-qol.js";
 import { knowledgeHtml } from "./recordViews.js";
-import { escape } from "./sections.js";
+import { escape, hubRow } from "./sections.js";
 import { getDistance } from "../../services/distance/service.js";
 import { possibleReactors } from "../../services/economy/opportunity.js";
 import { coverFor } from "../../services/cover/service.js";
@@ -36,8 +36,7 @@ export function lightAt(point: { x: number, y: number }): Light {
 }
 interface LightLike { active?: boolean, isDarkness?: boolean, x?: number, y?: number, data?: { bright?: number, dim?: number }, shape?: { contains?(x: number, y: number): boolean } }
 
-const row = (label: string, items: string[]) => items.length
-  ? `<div class="midi-hub-row midi-hub-around"><span class="midi-hub-label">${escape(label)}</span>${items.map(i => `<span class="midi-hub-chip">${i}</span>`).join("")}</div>` : "";
+const row = (label: string, items: string[]) => items.length ? hubRow(escape(label), items.map(i => `<span class="midi-hub-chip">${i}</span>`).join(""), "midi-hub-around") : "";
 /** A token's name as this user may see it (hidden NPC names, Anonymous) */
 const named = (token: Token.Implementation | TokenDocument.Implementation) => escape(getTokenPlayerName(token) ?? "");
 /** An actor's name as this user may see it (by its token) */
@@ -72,7 +71,7 @@ function standing(token: Token.Implementation): string {
   const target = [...(game.user?.targets ?? [])][0];
   if (target && target !== token) {
     const cover = coverFor(target, token);
-    items.push(`<i class="fa-solid fa-shield-halved"></i> ${escape(i18n("midi-qol.Around.CoverFrom").replace("{name}", getTokenPlayerName(target) ?? ""))}: ${escape(i18n(`midi-qol.Around.Cover.${cover.level}`))}`);
+    items.push(`<i class="fa-solid fa-shield-halved"></i> ${escape(i18nFormat("midi-qol.Around.CoverFrom", { name: getTokenPlayerName(target) ?? "" }))}: ${escape(i18n(`midi-qol.Around.Cover.${cover.level}`))}`);
   }
   const hidden = (canvas?.tokens?.placeables ?? []).filter(t => t !== token && t.visible && t.actor
     && (t.actor.statuses.has("hidden") || t.actor.statuses.has("invisible")));
@@ -96,7 +95,7 @@ async function helping(token: Token.Implementation, actor: Actor.Implementation)
   const near = (range: number) => allies.filter(t => getDistance(token, t, { wallsBlock: false }) <= range).map(named);
   if (healReach) {
     const inReach = near(healReach);
-    if (inReach.length) items.push(`<i class="fa-solid fa-heart"></i> ${escape(i18n("midi-qol.Around.HealReach").replace("{n}", `${healReach} ${canvas?.scene?.grid.units ?? ""}`))}: ${inReach.join(", ")}`);
+    if (inReach.length) items.push(`<i class="fa-solid fa-heart"></i> ${escape(i18nFormat("midi-qol.Around.HealReach", { n: `${healReach} ${canvas?.scene?.grid.units ?? ""}` }))}: ${inReach.join(", ")}`);
   }
   const helpable = near(5);
   if (helpable.length) items.push(`<i class="fa-solid fa-handshake-angle"></i> ${escape(i18n("midi-qol.Around.Help"))}: ${helpable.join(", ")}`);

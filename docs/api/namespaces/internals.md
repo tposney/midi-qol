@@ -38,7 +38,6 @@ Defined in `module/api/internals.ts:40`
 | [engineWho](#enginewho) | *no comment* |
 | [entries](#entries) | *no comment* |
 | [entriesOfDocument](#entriesofdocument) | *no comment* |
-| [entryChecks](#entrychecks) | *no comment* |
 | [entryHomeOf](#entryhomeof) | *no comment* |
 | [entryRoot](#entryroot) | *no comment* |
 | [entrySentence](#entrysentence) | *no comment* |
@@ -50,6 +49,7 @@ Defined in `module/api/internals.ts:40`
 | [itemOfEffect](#itemofeffect) | *no comment* |
 | [matchesRole](#matchesrole) | *no comment* |
 | [mergeOverlay](#mergeoverlay) | *no comment* |
+| [mountConditionRows](#mountconditionrows) | *no comment* |
 | [mountEntries](#mountentries) | *no comment* |
 | [onUseConversion](#onuseconversion) | *no comment* |
 | [onUseMacroOptions](#onusemacrooptions) | *no comment* |
@@ -82,6 +82,7 @@ Defined in `module/api/internals.ts:40`
 | [setOverlayChange](#setoverlaychange) | *no comment* |
 | [setOverlayOpener](#setoverlayopener) | *no comment* |
 | [setRulesOpener](#setrulesopener) | *no comment* |
+| [setRulesTabView](#setrulestabview) | *no comment* |
 | [specialDurationChoices](#specialdurationchoices) | *no comment* |
 | [storedWhoName](#storedwhoname) | *no comment* |
 | [termName](#termname) | *no comment* |
@@ -298,7 +299,7 @@ Defined in `module/api/internals.ts:69`
 ### conditionText
 
 ```ts
-conditionText(expression: string): { text: string, known: boolean }
+conditionText(expression: string, context?: EntryOptionsContext): { text: string, known: boolean }
 ```
 
 *No comment in the source.*
@@ -308,6 +309,7 @@ conditionText(expression: string): { text: string, known: boolean }
 | Name | Type | Description |
 |---|---|---|
 | `expression` | `string` |  |
+| `context?` | `EntryOptionsContext` |  |
 
 **Returns** `{ text: string, known: boolean }`
 
@@ -464,7 +466,7 @@ Defined in `module/api/internals.ts:76`
 ### drawRulesSummary
 
 ```ts
-drawRulesSummary(root: HTMLElement, places: { selector: string, groups: RulesGroup[] }[], open: (holders: string[]) => void): void
+drawRulesSummary(root: HTMLElement, places: { selector: string, groups: RulesGroup[], always?: boolean }[], open: Open): void
 ```
 
 *No comment in the source.*
@@ -474,8 +476,8 @@ drawRulesSummary(root: HTMLElement, places: { selector: string, groups: RulesGro
 | Name | Type | Description |
 |---|---|---|
 | `root` | `HTMLElement` |  |
-| `places` | `{ selector: string, groups: RulesGroup[] }[]` |  |
-| `open` | `(holders: string[]) => void` |  |
+| `places` | `{ selector: string, groups: RulesGroup[], always?: boolean }[]` |  |
+| `open` | `Open` |  |
 
 **Returns** `void`
 
@@ -550,18 +552,6 @@ entriesOfDocument(document: EntryDocument): Entry[]
 
 Defined in `module/api/internals.ts:81`
 
-### entryChecks
-
-```ts
-entryChecks(): readonly EntryCheck[]
-```
-
-*No comment in the source.*
-
-**Returns** `readonly EntryCheck[]`
-
-Defined in `module/api/internals.ts:82`
-
 ### entryHomeOf
 
 ```ts
@@ -578,7 +568,7 @@ entryHomeOf(document: unknown): EntryHomeProvider | undefined
 
 **Returns** `EntryHomeProvider | undefined`
 
-Defined in `module/api/internals.ts:83`
+Defined in `module/api/internals.ts:82`
 
 ### entryRoot
 
@@ -596,7 +586,7 @@ entryRoot(document: EntryDocument): Item.Implementation | undefined
 
 **Returns** `Item.Implementation | undefined`
 
-Defined in `module/api/internals.ts:84`
+Defined in `module/api/internals.ts:83`
 
 ### entrySentence
 
@@ -615,7 +605,7 @@ entrySentence(entry: Entry, context: SentenceContext): EntrySentence
 
 **Returns** `EntrySentence`
 
-Defined in `module/api/internals.ts:85`
+Defined in `module/api/internals.ts:84`
 
 ### eventRecord
 
@@ -633,7 +623,7 @@ eventRecord(id: string): EventRecord
 
 **Returns** `EventRecord`
 
-Defined in `module/api/internals.ts:86`
+Defined in `module/api/internals.ts:85`
 
 ### i18n
 
@@ -651,7 +641,7 @@ i18n(key: SelectOptionValue): string
 
 **Returns** `string`
 
-Defined in `module/api/internals.ts:87`
+Defined in `module/api/internals.ts:86`
 
 ### isActivity
 
@@ -669,7 +659,7 @@ isActivity(document: EntryDocument): document is EntryDocument & { midiEntries?:
 
 **Returns** `document is EntryDocument & { midiEntries?: unknown[], item?: Item.Implementation }`
 
-Defined in `module/api/internals.ts:88`
+Defined in `module/api/internals.ts:87`
 
 ### isOwnSheet
 
@@ -706,7 +696,7 @@ isReactionRule(entry: { on?: unknown, do?: unknown }): boolean
 
 **Returns** `boolean`
 
-Defined in `module/api/internals.ts:89`
+Defined in `module/api/internals.ts:88`
 
 ### itemOfEffect
 
@@ -724,7 +714,7 @@ itemOfEffect(effect: ActiveEffect.Implementation): ItemLike | undefined
 
 **Returns** `ItemLike | undefined`
 
-Defined in `module/api/internals.ts:90`
+Defined in `module/api/internals.ts:89`
 
 ### matchesRole
 
@@ -743,7 +733,7 @@ matchesRole(document: { type?: string, name?: string, statuses?: Set<string>, id
 
 **Returns** `boolean`
 
-Defined in `module/api/internals.ts:91`
+Defined in `module/api/internals.ts:90`
 
 ### mergeOverlay
 
@@ -761,6 +751,25 @@ mergeOverlay(base: Stored, overlay: Stored): { merged: Stored, marks: OverlayMar
 | `overlay` | `Stored` |  |
 
 **Returns** `{ merged: Stored, marks: OverlayMarks }`
+
+Defined in `module/api/internals.ts:91`
+
+### mountConditionRows
+
+```ts
+mountConditionRows(host: HTMLElement, options: { value: string, label?: string, parent?: Actor | Item | null, onChange: (value: string) => void }): Promise<void>
+```
+
+*No comment in the source.*
+
+**Parameters**
+
+| Name | Type | Description |
+|---|---|---|
+| `host` | `HTMLElement` |  |
+| `options` | `{ value: string, label?: string, parent?: Actor \| Item \| null, onChange: (value: string) => void }` |  |
+
+**Returns** `Promise<void>`
 
 Defined in `module/api/internals.ts:92`
 
@@ -1321,6 +1330,24 @@ setRulesOpener(open: RulesOpener): () => void
 
 Defined in `module/api/internals.ts:119`
 
+### setRulesTabView
+
+```ts
+setRulesTabView(view: RulesTabView): () => void
+```
+
+*No comment in the source.*
+
+**Parameters**
+
+| Name | Type | Description |
+|---|---|---|
+| `view` | `RulesTabView` |  |
+
+**Returns** `() => void`
+
+Defined in `module/api/internals.ts:120`
+
 ### storedWhoName
 
 ```ts
@@ -1337,7 +1364,7 @@ storedWhoName(who: string): string
 
 **Returns** `string`
 
-Defined in `module/api/internals.ts:121`
+Defined in `module/api/internals.ts:122`
 
 ### termName
 
@@ -1355,7 +1382,7 @@ termName(words: string): string
 
 **Returns** `string`
 
-Defined in `module/api/internals.ts:122`
+Defined in `module/api/internals.ts:123`
 
 ### triggerGroups
 
@@ -1374,7 +1401,7 @@ triggerGroups(home: EntryHome, registered: readonly string[]): TriggerGroup[]
 
 **Returns** `TriggerGroup[]`
 
-Defined in `module/api/internals.ts:123`
+Defined in `module/api/internals.ts:124`
 
 ### triggersFor
 
@@ -1392,7 +1419,7 @@ triggersFor(type: string): Set<string>
 
 **Returns** `Set<string>`
 
-Defined in `module/api/internals.ts:125`
+Defined in `module/api/internals.ts:126`
 
 ### triggerTypeOf
 
@@ -1410,7 +1437,7 @@ triggerTypeOf(document: unknown): string
 
 **Returns** `string`
 
-Defined in `module/api/internals.ts:124`
+Defined in `module/api/internals.ts:125`
 
 ### unusedRuleFor
 
@@ -1428,7 +1455,7 @@ unusedRuleFor(item: ItemLike | undefined | null): { source: string, by: string }
 
 **Returns** `{ source: string, by: string } | undefined`
 
-Defined in `module/api/internals.ts:126`
+Defined in `module/api/internals.ts:127`
 
 ### workingItem
 
@@ -1446,7 +1473,7 @@ workingItem(data: Record<string, unknown>): Item.Implementation
 
 **Returns** `Item.Implementation`
 
-Defined in `module/api/internals.ts:127`
+Defined in `module/api/internals.ts:128`
 
 ### writeOverlayFrom
 
@@ -1466,7 +1493,7 @@ writeOverlayFrom(overlay: Item.Implementation, working: Item.Implementation, bas
 
 **Returns** `Promise<string[]>`
 
-Defined in `module/api/internals.ts:128`
+Defined in `module/api/internals.ts:129`
 
 ## Variables
 
@@ -1518,7 +1545,7 @@ specialDurationChoices: Record<string, string>
 
 *No comment in the source.*
 
-Defined in `module/api/internals.ts:120`
+Defined in `module/api/internals.ts:121`
 
 ### version
 

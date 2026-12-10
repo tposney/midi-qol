@@ -2,7 +2,7 @@ import type { Activity } from "../../../globals.js";
 import { checkActivityRange, checkIncapacitated } from "../../utils.js";
 import { getDistance } from "../../services/distance/service.js";
 import { isFlanking } from "../../services/flanking/service.js";
-import { i18n } from "../../../midi-qol.js";
+import { i18n, i18nFormat } from "../../../midi-qol.js";
 import { activityTargetFilter } from "../../lib/targetFilter.js";
 
 /*
@@ -96,7 +96,7 @@ export async function coordinationLines(attacker: Token.Implementation, target: 
     const ally = (canvas?.tokens?.placeables ?? []).find(token => token !== attacker && token !== target && token.actor
       && token.document.disposition === mine && !checkIncapacitated(token.actor, false, false)
       && getDistance(token, target, { wallsBlock: false }) <= 5);
-    if (ally) lines.push(i18n("midi-qol.Hub.SneakOpening").replace("{ally}", ally.name ?? ""));
+    if (ally) lines.push(i18nFormat("midi-qol.Hub.SneakOpening", { ally: ally.name ?? "" }));
   }
   return lines;
 }

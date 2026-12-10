@@ -1,6 +1,6 @@
-import { i18n } from "../../../midi-qol.js";
-import { turnModelApi, type ActivityCell, type TurnModel } from "../../services/turnModel/model.js";
-import { escape, hubSections, onSectionsChanged, type HubContext, type HubSection } from "./sections.js";
+import { i18n, i18nFormat } from "../../../midi-qol.js";
+import { turnModelApi, type TurnModel } from "../../services/turnModel/model.js";
+import { escape, hubSections, iconLink, isList, onSectionsChanged, type HubContext, type HubSection } from "./sections.js";
 import { preview } from "../../lib/preview.js";
 import type { Activity } from "../../../globals.js";
 import { hudApi } from "../../services/turnModel/hud.js";
@@ -32,6 +32,7 @@ export class MidiHub extends ApplicationV2 {
   token: TokenDocument.Implementation | undefined;
   #tab = "bar";
   #filter = "";
+  #spellLevel = "";
   #pinned = false;
 
   /** The drawer is open: a tab other than the bar, or a cost filter */
@@ -41,6 +42,7 @@ export class MidiHub extends ApplicationV2 {
     if (!this.drawerOpen) return;
     this.#tab = "bar";
     this.#filter = "";
+    this.#spellLevel = "";
     void this.render();
   }
   #model: TurnModel | undefined;
@@ -80,7 +82,7 @@ export class MidiHub extends ApplicationV2 {
   }
 
   async show(token: TokenDocument.Implementation | undefined) {
-    if (token !== this.token) this.#filter = "";
+    if (token !== this.token) { this.#filter = ""; this.#spellLevel = ""; }
     this.token = token;
     if (!token?.actor) { if (this.rendered) await this.close(); return; }
     await this.render({ force: true });
@@ -89,7 +91,7 @@ export class MidiHub extends ApplicationV2 {
   #context(model: TurnModel): HubContext {
     const actor = this.actor!;
     return {
-      actor, token: this.token, model, gm: !!game.user?.isGM, owner: !!actor.isOwner, tab: this.#tab, filter: this.#filter,
+      actor, token: this.token, model, gm: !!game.user?.isGM, owner: !!actor.isOwner, tab: this.#tab, filter: this.#filter, spellLevel: this.#spellLevel,
       refresh: () => { void this.render(); },
       pinned: this.#pinned,
       afterUse: () => { if (!this.#pinned) this.closeDrawer(); }
@@ -116,8 +118,7 @@ export class MidiHub extends ApplicationV2 {
     }
     const windowed = MidiHub.windowed;
     const controls = `<div class="midi-hub-controls">
-      <a data-hub-action="toggleWindow" data-tooltip="${escape(i18n(windowed ? "midi-qol.Hub.Dock" : "midi-qol.Hub.PopOut"))}"><i class="fa-solid ${windowed ? "fa-down-to-line" : "fa-up-right-from-square"}"></i></a>
-      <a data-hub-action="settings" data-tooltip="${escape(i18n("midi-qol.Hud.Settings"))}"><i class="fa-solid fa-gear"></i></a>
+      ${iconLink("toggleWindow", windowed ? "fa-down-to-line" : "fa-up-right-from-square", windowed ? "midi-qol.Hub.Dock" : "midi-qol.Hub.PopOut")}${iconLink("settings", "fa-gear", "midi-qol.Hud.Settings")}
     </div>`;
     return `<div class="midi-hub-body${windowed ? " midi-hub-windowed" : " midi-hub-docked"}">
       ${controls}
@@ -143,7 +144,8 @@ export class MidiHub extends ApplicationV2 {
     window.setTimeout(() => { if (game.tooltip?.element === this.element?.querySelector(".midi-hub-since-chip") || game.tooltip?.element === chip) game.tooltip?.deactivate(); }, 5000);
   }
 
-  /** A window takes the interface's colour scheme, as core's pop-outs do */
+  /** After a redraw: the layout and turn card applied; docked, fitted to its space; a window, the interface's colour
+   * scheme (as core's pop-outs) */
   async _onRender(context: object, options: object) {
     await super._onRender?.(context as never, options as never);
     // A redraw replaces the hovered button without a mouseout
@@ -167,6 +169,8 @@ export class MidiHub extends ApplicationV2 {
   }
 
   /** Listeners once, on the element (kept across renders: only its content is replaced) */
+  #listening: AbortController | undefined;
+
   async _onFirstRender(context: object, options: object) {
     await super._onFirstRender?.(context as never, options as never);
     this.#tick = window.setInterval(() => this.#drawCountdowns(), 500);
@@ -180,14 +184,17 @@ export class MidiHub extends ApplicationV2 {
     element.addEventListener("dragstart", this.#onDragStart);
     element.addEventListener("dragover", this.#onDragOver);
     element.addEventListener("drop", this.#onDrop);
+    // Removed together on close
+    this.#listening = new AbortController();
+    const { signal } = this.#listening;
     // The drawer closes on Escape or a click outside the hub
-    document.addEventListener("pointerdown", this.#onOutside, true);
-    document.addEventListener("keydown", this.#onEscape);
+    document.addEventListener("pointerdown", this.#onOutside, { capture: true, signal });
+    document.addEventListener("keydown", this.#onEscape, { signal });
     // Keys (a user setting): before Foundry's own, so the hotbar's number keys don't also fire
-    document.addEventListener("keydown", this.#onKey, true);
+    document.addEventListener("keydown", this.#onKey, { capture: true, signal });
     // Alt held over a button: its item's details (DAS HUD's)
-    document.addEventListener("keydown", this.#onAlt);
-    document.addEventListener("keyup", this.#onAlt);
+    document.addEventListener("keydown", this.#onAlt, { signal });
+    document.addEventListener("keyup", this.#onAlt, { signal });
     // Docked: in Foundry's interface layer, at the bottom (where the hotbar was)
     if (!MidiHub.windowed) document.getElementById("interface")?.append(element);
   }
@@ -211,11 +218,7 @@ export class MidiHub extends ApplicationV2 {
   async _onClose(options: object) {
     clearHighlights();
     window.clearInterval(this.#tick);
-    document.removeEventListener("pointerdown", this.#onOutside, true);
-    document.removeEventListener("keydown", this.#onEscape);
-    document.removeEventListener("keydown", this.#onKey, true);
-    document.removeEventListener("keydown", this.#onAlt);
-    document.removeEventListener("keyup", this.#onAlt);
+    this.#listening?.abort();
     await super._onClose?.(options as never);
   }
 
@@ -236,7 +239,7 @@ export class MidiHub extends ApplicationV2 {
       case "use": {
         const activity = fromUuidSync(target.dataset.uuid ?? "") as ActivityLike | null;
         if (activity?.use && !target.classList.contains("midi-hub-unusable")) {
-          if (!this.#pinned) this.closeDrawer();
+          ctx.afterUse();
           await useOrPrime(activity as never, { event });
         }
         break;
@@ -247,10 +250,13 @@ export class MidiHub extends ApplicationV2 {
         const tab = target.dataset.tab ?? "bar";
         if (tab === this.#tab) { this.closeDrawer(); break; }
         this.#tab = tab;
+        // A cost filter narrows the lists only: another tab clears it
+        if (!isList(tab)) this.#filter = "";
         void this.render();
         break;
       }
       case "filter": this.#filter = target.dataset.filter === this.#filter ? "" : target.dataset.filter ?? ""; void this.render(); break;
+      case "spellLevel": this.#spellLevel = target.dataset.level === this.#spellLevel ? "" : target.dataset.level ?? ""; void this.render(); break;
       case "filterMenu": target.closest(".midi-hub-filter-menu")?.querySelector(".midi-hub-filter-pop")?.toggleAttribute("hidden"); break;
       case "drawerPin": this.#pinned = !this.#pinned; void this.render(); break;
       case "drawerClose": this.closeDrawer(); break;
@@ -303,7 +309,7 @@ export class MidiHub extends ApplicationV2 {
         if (t.range) parts.push(i18n(`midi-qol.Hub.Range.${t.range.result}`));
         if (showAC) parts.push(`${i18n("midi-qol.Hub.AC")} ${t.ac!.effective}${t.ac!.cover ? ` (${i18n("midi-qol.Hub.Cover")} +${t.ac!.cover})` : ""}`);
         if (showAC && bonus !== undefined && typeof t.ac!.effective === "number")
-          parts.push(i18n("midi-qol.Hub.HitChance").replace("{n}", String(Math.round(hitChance(bonus, t.ac!.effective, t.advantage?.mode ?? 0) * 100))));
+          parts.push(i18nFormat("midi-qol.Hub.HitChance", { n: String(Math.round(hitChance(bonus, t.ac!.effective, t.advantage?.mode ?? 0) * 100)) }));
         parts.push(...(extras.get(t.uuid) ?? []));
         if (t.advantage?.mode) parts.push(i18n(t.advantage.mode > 0 ? "midi-qol.Hub.Advantage" : "midi-qol.Hub.Disadvantage")
           + (t.advantage.attribution?.length ? `: ${t.advantage.attribution.filter(a => a.type === (t.advantage!.mode > 0 ? "ADV" : "DIS")).map(a => escape(a.displayName ?? "")).filter(Boolean).join(", ")}` : ""));
@@ -369,10 +375,6 @@ export class MidiHub extends ApplicationV2 {
     if (own) await own(this.#context(this.#model), zone, Object.assign(event, { midiHub: { uuid, from: data.from ?? null, before: before ?? null } }));
   };
 
-  /** The cell for an activity in the model */
-  static cell(model: TurnModel, uuid: string): ActivityCell | undefined {
-    return model.activities.find(c => c.uuid === uuid);
-  }
 }
 
 /**

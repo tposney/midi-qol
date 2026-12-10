@@ -1,8 +1,8 @@
 import { spellSlots } from "../../utils.js";
 import { addSet, ammunitionOf, clearHand, handsOf, heldIn, isShield, MAIN, MAX_SETS, MIN_SETS, OFF, pickUpThrown, placeInHand, removeSet, saveHands, switchHands } from "../../services/hands.js";
 import { aroundMeOn } from "./layout.js";
-import { knowledgeHtml, sinceLastTurn } from "./recordViews.js";
-import { explorationHtml, outOfCombatActions, outOfCombatHtml } from "./outOfCombat.js";
+import { sinceLastTurn } from "./recordViews.js";
+import { exploreSkill, explorationHtml, lightsHtml } from "./outOfCombat.js";
 import { reminders, remindersOn } from "./reminders.js";
 import { aroundMeHtml } from "./aroundMe.js";
 import { configSettings } from "../../settings.js";
@@ -12,9 +12,9 @@ import { setStandingChoice, STANDING_CHOICES, storedStandings, type StandingChoi
 import { autoChoices, forgetChoice } from "../../lib/rememberedChoices.js";
 import { heldRequests, incomingRequests, type IncomingRequest, type InlineChoice } from "../../lib/requests.js";
 import { bonusActionHint, isCastingOption } from "../../lib/entries/castingOffers.js";
-import { i18n, MODULE_ID } from "../../../midi-qol.js";
+import { i18n, i18nFormat, MODULE_ID } from "../../../midi-qol.js";
 import type { ActivityCell, TurnModel } from "../../services/turnModel/model.js";
-import { escape, registerHubSection, type HubContext } from "./sections.js";
+import { escape, hubNote, hubRow, iconLink, isList, LISTS, registerHubSection, type HubContext, type List } from "./sections.js";
 import { takeDash, takeDisengage } from "../../services/economy/movement.js";
 import { runInteraction } from "../../services/interactions/registry.js";
 import { interactionTarget } from "../../services/interactions/objectSurface.js";
@@ -48,44 +48,42 @@ function costKind(cell: ActivityCell): Kind {
   return "other";
 }
 const mark = (kind: Kind | "movement", spent = false) => `<span class="midi-hub-mark midi-hub-mark-${kind}${spent ? " midi-hub-spent" : ""}"></span>`;
-/** On an item's icon: the cost when it isn't the usual action (most buttons are: marking them all is noise) */
-const iconMark = (kind: Kind) => kind === "action" ? "" : mark(kind);
 
-/** A button that uses the activity (greyed with its reason when it can't) */
 /** A bar button's right-click: its entry removed from the bar, or (`hide`) an active button hidden */
 type BarOptions = { barIndex?: number, removable?: boolean, hide?: string };
 const contextAttrs = (options: BarOptions) => options.barIndex !== undefined ? ` data-bar-index="${options.barIndex}" data-hub-context="remove"`
   : options.hide ? ` data-hide="${escape(options.hide)}" data-hub-context="hide"` : "";
 
-function useButton(cell: ActivityCell, options: BarOptions & { uuid?: string } = {}): string {
-  const kind = costKind(cell);
-  const several = cell.name && cell.name !== cell.itemName;
-  const title = several ? `${cell.itemName}: ${cell.name}` : cell.itemName;
-  const tip = [`<strong>${escape(title)}</strong>`, escape(i18n(`midi-qol.Hub.Cost.${kind}`)),
-    ...(cell.uses ? [`${cell.uses.value}/${cell.uses.max}`] : []), ...(cell.spellLevel ? [i18n("midi-qol.Hub.SlotsLeft").replace("{n}", String(cell.slotsLeft ?? 0))] : []),
-    ...(cell.reason ? [`<em>${escape(cell.reason)}</em>`] : []), ...quicken(cell),
-    ...(options.removable ? [`<span class="hint">${escape(i18n("midi-qol.Hub.RightClickRemove"))}</span>`] : [])].join("<br>");
-  // Blocked: greyed; an issue the policy only shows (action used, with enforcement off): marked, still usable
-  const state = !cell.usable ? " midi-hub-unusable" : cell.issues.length ? " midi-hub-marked" : "";
-  return `<button type="button" class="midi-hub-use${state}${cell.multiattack ? " midi-hub-allowed" : ""}" draggable="true"
-    data-hub-action="use" data-cost="${kind}" data-uuid="${escape(cell.uuid)}" data-entry="${escape(options.uuid ?? cell.uuid)}" data-preview="${escape(cell.uuid)}"${contextAttrs(options)}
-    data-tooltip-html="${escape(tip)}" data-tooltip-direction="UP">
-    <img src="${escape(cell.img)}" alt="">${iconMark(kind)}${cell.uses ? `<span class="midi-hub-count">${cell.uses.value}</span>` : ""}</button>`;
-}
-
 const itemOf = (cell: ActivityCell) => fromUuidSync(cell.itemUuid) as Item.Implementation | null;
-/** A spell cast with an action the caster can Quicken: said in its tooltip */
-const quicken = (cell: ActivityCell) => { const hint = bonusActionHint(itemOf(cell), cell.activation); return hint ? [`<span class="hint">${escape(hint)}</span>`] : []; };
-const isAttack = (cell: ActivityCell) => cell.type === "attack";
 
 /** A bar or tab entry: an item (one button; its choices) or one activity */
 interface Entry { uuid: string, item: boolean, cells: ActivityCell[] }
 
-/** A metamagic option's feature: chosen when a spell is cast (an entry offered at casting), not a use of its own */
-const isMetamagic = (cell: ActivityCell) => isCastingOption(itemOf(cell));
-/** What the hub offers: what midi's chooser lists (no module-hidden activity), no unprepared spell, no after-cast
- * activity (those are in the Active group while their spell runs) */
-const offered = (model: TurnModel) => model.activities.filter(c => !c.hidden && !c.unprepared && !c.afterCast && !isMetamagic(c) && !isMultiattackItem(itemOf(c) as Item.Implementation));
+/** An entry's button: one activity uses it, an item's opens its choices (one usable choice is used at once) */
+function entryButton(entry: Entry, options: BarOptions = {}): string {
+  const one = entry.cells.length === 1 ? entry.cells[0] : undefined;
+  const first = one ?? entry.cells.find(c => c.usable) ?? entry.cells[0];
+  const item = one ? undefined : itemOf(first);
+  const kinds = [...new Set(entry.cells.map(costKind))];
+  const kind = kinds.length === 1 ? kinds[0] : costKind(first);
+  const usable = entry.cells.some(c => c.usable);
+  const state = !usable ? " midi-hub-unusable" : entry.cells.every(c => c.issues.length) ? " midi-hub-marked" : "";
+  const uses = (c: ActivityCell) => c.uses ? `${c.uses.value}/${c.uses.max}` : "";
+  const title = one ? (one.name && one.name !== one.itemName ? `${one.itemName}: ${one.name}` : one.itemName) : item?.name ?? first.itemName;
+  const lines = one ? [escape(i18n(`midi-qol.Hub.Cost.${kind}`)), ...(one.uses ? [uses(one)] : []), ...(one.reason ? [`<em>${escape(one.reason)}</em>`] : [])]
+    : entry.cells.map(c => `${mark(costKind(c))} ${escape(c.name)}${c.uses ? ` ${uses(c)}` : ""}${c.reason ? ` <em>${escape(c.reason)}</em>` : ""}`);
+  // A spell cast with an action the caster can Quicken says so
+  const quicken = bonusActionHint(itemOf(first), first.activation);
+  const tip = [`<strong>${escape(title)}</strong>`, ...lines, ...(first.spellLevel ? [i18nFormat("midi-qol.Hub.SlotsLeft", { n: String(first.slotsLeft ?? 0) })] : []),
+    ...(quicken ? [`<span class="hint">${escape(quicken)}</span>`] : []), ...(options.removable ? [`<span class="hint">${escape(i18n("midi-qol.Hub.RightClickRemove"))}</span>`] : [])].join("<br>");
+  const count = one ? (one.uses ? String(one.uses.value) : "") : String(entry.cells.length);
+  return `<button type="button" class="midi-hub-use${one ? (one.multiattack ? " midi-hub-allowed" : "") : " midi-hub-choices"}${state}" draggable="true"
+    data-hub-action="${one ? "use" : "choose"}" data-cost="${kind}" data-uuid="${escape(one ? one.uuid : entry.uuid)}"${one ? ` data-entry="${escape(entry.uuid)}"` : ""} data-preview="${escape(first.uuid)}"${contextAttrs(options)}
+    data-tooltip-html="${escape(tip)}" data-tooltip-direction="UP">
+    <img src="${escape(one ? one.img : item?.img ?? first.img)}" alt="">${kind === "action" ? "" : mark(kind)}${count ? `<span class="midi-hub-count">${count}</span>` : ""}</button>`;
+}
+/** One activity's button */
+const useButton = (cell: ActivityCell, options: BarOptions = {}) => entryButton({ uuid: cell.uuid, item: false, cells: [cell] }, options);
 
 /** A running spell's after-cast activity (Spiritual Weapon's attack, Flaming Sphere's Ram) */
 const runningAfterCast = (c: ActivityCell) => c.afterCast && c.running && !c.unprepared && !c.hidden;
@@ -104,41 +102,61 @@ function isGranted(item: Item.Implementation | null): boolean {
   return item.effects.some(e => (e as { isAppliedEnchantment?: boolean }).isAppliedEnchantment === true && e.getFlag(MODULE_ID, "overlayPart") === undefined);
 }
 
-/** Uses that something in use gives: running spells' after-cast activities and granted items' activities */
-const isActiveCell = (c: ActivityCell) => runningAfterCast(c) || (!c.hidden && !c.unprepared && isGranted(itemOf(c)));
+const listOf = (type: string | undefined): List | undefined =>
+  type === "weapon" ? "weapons" : type === "spell" ? "spells" : type === "feat" ? "features" : type ? "items" : undefined;
 
-/** Everything the hub offers in its lists: what's offered, and a running spell's after-cast activities with its casting */
-const available = (model: TurnModel) => [...offered(model), ...model.activities.filter(runningAfterCast)];
+/** What the hub works from, built once per turn model (a change gives a new model): renders are then lookups */
+interface HubView {
+  /** What midi's chooser lists (no module-hidden activity), no unprepared spell, no after-cast activity, no metamagic
+   * option (chosen at casting), no Multiattack (its own button) */
+  offered: ActivityCell[];
+  /** The lists' cells: the offered ones and a running spell's after-cast activities */
+  available: ActivityCell[];
+  list: Map<string, List | undefined>;
+  active: Set<string>;
+  byUuid: Map<string, ActivityCell>;
+  byItem: Map<string, ActivityCell[]>;
+}
+const views = new WeakMap<TurnModel, HubView>();
+function view(model: TurnModel): HubView {
+  const known = views.get(model);
+  if (known) return known;
+  const items = new Map<string, Item.Implementation | null>();
+  const item = (c: ActivityCell) => { if (!items.has(c.itemUuid)) items.set(c.itemUuid, itemOf(c)); return items.get(c.itemUuid)!; };
+  const offered = model.activities.filter(c => !c.hidden && !c.unprepared && !c.afterCast && !isCastingOption(item(c)) && !isMultiattackItem(item(c) as Item.Implementation));
+  const available = [...offered, ...model.activities.filter(runningAfterCast)];
+  const byItem = Map.groupBy(available, c => c.itemUuid);
+  const made: HubView = {
+    offered, available, byItem,
+    list: new Map(available.map(c => [c.uuid, listOf(item(c)?.type as string | undefined)])),
+    active: new Set(model.activities.filter(c => runningAfterCast(c) || (!c.hidden && !c.unprepared && isGranted(item(c)))).map(c => c.uuid)),
+    byUuid: new Map(available.map(c => [c.uuid, c]))
+  };
+  views.set(model, made);
+  return made;
+}
 
 /** A filter: a cost, or "active" (what something in use gives); "" matches all */
-const matches = (c: ActivityCell, filter: string) => !filter || (filter === "active" ? isActiveCell(c) : costKind(c) === filter);
+const matches = (model: TurnModel, c: ActivityCell, filter: string) => !filter || (filter === "active" ? view(model).active.has(c.uuid) : costKind(c) === filter);
 
 /** One entry per item, in the cells' order */
-function itemEntries(cells: ActivityCell[]): Entry[] {
-  const byItem = new Map<string, Entry>();
-  for (const cell of cells) {
-    const entry = byItem.get(cell.itemUuid) ?? { uuid: cell.itemUuid, item: true, cells: [] };
-    entry.cells.push(cell);
-    byItem.set(cell.itemUuid, entry);
-  }
-  return [...byItem.values()];
-}
+const itemEntries = (cells: ActivityCell[]): Entry[] => [...Map.groupBy(cells, c => c.itemUuid)].map(([uuid, cells]) => ({ uuid, item: true, cells }));
 
 /** A stored or favourite uuid as an entry: an item's (its offered activities) or one activity's */
 function entryFor(model: TurnModel, uuid: string): Entry | undefined {
-  const cells = available(model);
-  const one = cells.find(c => c.uuid === uuid);
+  const v = view(model);
+  const one = v.byUuid.get(uuid);
   if (one) return { uuid, item: false, cells: [one] };
-  const ofItem = cells.filter(c => c.itemUuid === uuid);
-  return ofItem.length ? { uuid, item: true, cells: ofItem } : undefined;
+  const ofItem = v.byItem.get(uuid);
+  return ofItem?.length ? { uuid, item: true, cells: ofItem } : undefined;
 }
 
-/** The user's own bar for this creature (item or activity uuids), else the sheet's favourites then its attack items */
+/** The user's own bar for this creature, if stored: its entries (item or activity uuids) and the active items it hides */
 const storedBar = (ctx: HubContext) => game.user?.flags?.["midi-qol"]?.hubBars?.find(b => b.actor === ctx.actor.uuid);
 
 /** The sheet's favourite items and activities the hub offers, as entries */
 function favouriteEntries(ctx: HubContext): Entry[] {
-  return ((ctx.actor.system as { favorites?: { type?: string, id?: string }[] }).favorites ?? []).flatMap(f => {
+  return ((ctx.actor.system as Favourites).favorites ?? []).flatMap(f => {
     if (!f.id || (f.type !== "item" && f.type !== "activity")) return [];
     const uuid = (fromUuidSync(f.id, { relative: ctx.actor as never }) as { uuid?: string } | null)?.uuid;
     const entry = uuid ? entryFor(ctx.model, uuid) : undefined;
@@ -159,25 +177,21 @@ function barEntries(ctx: HubContext): { entries: Entry[], own: boolean } {
   // What the hands hold is on the bar already (the hands come first)
   const { main, off } = heldIn(ctx.actor);
   const listed = new Set([...favourites.flatMap(e => e.cells.map(c => c.itemUuid)), ...[main, off].flatMap(i => i?.uuid ? [i.uuid] : [])]);
-  const attacks = itemEntries(offered(ctx.model).filter(isAttack)).filter(e => !listed.has(e.uuid))
+  const attacks = itemEntries(view(ctx.model).offered.filter(c => c.type === "attack")).filter(e => !listed.has(e.uuid))
     .map(e => entryFor(ctx.model, e.uuid)!);
   return { entries: [...favourites, ...attacks], own: false };
 }
 
-/** An item or activity put on the bar is one of the character's sheet favourites too (dnd5e's addFavorite: characters only) */
-async function addFavourite(actor: Actor.Implementation, uuid: string) {
-  const system = actor.system as { addFavorite?: (favourite: { type: string, id: string }) => Promise<unknown> };
-  if (typeof system.addFavorite !== "function" || !actor.isOwner) return;
-  const favourite = favouriteIdOf(actor, uuid);
-  if (favourite) await system.addFavorite(favourite);
-}
-
-/** An item or activity taken off the bar stops being a sheet favourite (else it would come back) */
-async function removeFavourite(actor: Actor.Implementation, uuid: string) {
-  const system = actor.system as { removeFavorite?: (id: string) => Promise<unknown>, hasFavorite?: (id: string) => boolean };
-  if (typeof system.removeFavorite !== "function" || !actor.isOwner) return;
-  const id = favouriteIdOf(actor, uuid);
-  if (id && system.hasFavorite?.(id.id)) await system.removeFavorite(id.id);
+type Favourites = { favorites?: { type?: string, id?: string }[], addFavorite?(favourite: { type: string, id: string }): Promise<unknown>,
+  removeFavorite?(id: string): Promise<unknown>, hasFavorite?(id: string): boolean };
+/** An item or activity put on the bar is one of the character's sheet favourites too, and taken off it stops being one
+ * (else it would come back): dnd5e's favourites, characters only */
+async function setFavourite(actor: Actor.Implementation, uuid: string, on: boolean) {
+  const system = actor.system as Favourites;
+  const id = actor.isOwner ? favouriteIdOf(actor, uuid) : undefined;
+  if (!id) return;
+  if (on) await system.addFavorite?.(id);
+  else if (system.hasFavorite?.(id.id)) await system.removeFavorite?.(id.id);
 }
 
 /** The relative id dnd5e's favourites use for one of the actor's items or activities */
@@ -194,7 +208,6 @@ async function saveBar(ctx: HubContext, entries: string[] | undefined, hidden = 
   await game.user?.setFlag("midi-qol", "hubBars", entries || hidden?.length ? [...bars, bar] : bars);
 }
 
-const TABS = ["bar", "weapons", "spells", "features", "items", "actions", "resources", "around", "choices"] as const;
 
 type Recovery = { period?: string };
 type UsesData = { value?: number, max?: number | string, recovery?: Recovery[] };
@@ -207,7 +220,7 @@ function recoveryLabel(recovery: Recovery[] | undefined): string {
 
 /** The Resources tab: spell slots, hit dice and every use that recovers, with what gives it back */
 function resourcesHtml(actor: Actor.Implementation): string {
-  const system = actor.system as { spells?: SpellSlots, attributes?: { hd?: { value?: number, max?: number } } };
+  const system = actor.system as { attributes?: { hd?: { value?: number, max?: number } } };
   const row = (label: string, value: number, max: number, when: string) => `<div class="midi-hub-resource${value <= 0 ? " midi-hub-no-slots" : ""}">
     <span class="midi-hub-label">${escape(label)}</span><span class="midi-hub-resource-count">${value}/${max}</span>${when ? `<span class="hint">${escape(when)}</span>` : ""}</div>`;
   const rows: string[] = [];
@@ -238,73 +251,48 @@ function choicesHtml(actor: Actor.Implementation): string {
     standings && `<p class="hint">${escape(i18n("midi-qol.Standing.Hint"))}</p>${standings}`,
     remembered && `<p class="hint">${escape(i18n("midi-qol.RememberChoice.Hint"))}</p>${remembered}`].filter(Boolean).join("");
 }
-/** A tab's entries, narrowed by a filter to the choices that match it (an entry with none dropped) */
+/** A list's entries, narrowed by a filter to the choices that match it (an entry with none dropped) */
 function tabEntries(model: TurnModel, tab: string, filter = ""): Entry[] {
-  return itemEntries(available(model).filter(cell => matches(cell, filter)).filter(cell => {
-    const type = itemOf(cell)?.type as string | undefined;
-    switch (tab) {
-      case "weapons": return type === "weapon";
-      case "spells": return type === "spell";
-      case "features": return type === "feat";
-      case "items": return !!type && !["weapon", "spell", "feat"].includes(type);
-      default: return false;
-    }
-  }));
+  const v = view(model);
+  return itemEntries(v.available.filter(c => v.list.get(c.uuid) === tab && matches(model, c, filter)));
 }
 
 /** The filters offered, in order: what something in use gives, then the costs; "other" is Special (no activation,
  * dnd5e's special, minutes and longer) */
 const FILTERS = ["active", "action", "bonus", "reaction", "other", "legendary"] as const;
-const LISTS = ["weapons", "spells", "features", "items"] as const;
 
-/** The filter chips: All, then each filter the creature has a use for (in the open tab, else in all of them), with its
- * count of usable ones. With a tab open a chip narrows the tab; with none it lists that filter's uses across them */
-const filterIcon = (kind: string) => kind === "active" ? `<i class="fa-solid fa-wand-sparkles"></i>` : mark(kind as Kind);
+/** Filter chips (All unless `all` is false, then each value): one sets the filter its action names; the chosen one again clears it */
+function chipRow(action: string, attr: string, chosen: string, chips: { value: string, inner: string, tip?: string, cls?: string }[], { all = true, cls = "" } = {}): string {
+  const chip = (value: string, inner: string, tip?: string, extra = "") => `<a class="midi-hub-filter${extra ? ` ${extra}` : ""}${chosen === value ? " active" : ""}" data-hub-action="${action}"
+    data-${attr}="${escape(value)}"${tip ? ` data-tooltip="${escape(tip)}"` : ""}>${inner}</a>`;
+  return `<div class="midi-hub-filters${cls ? ` ${cls}` : ""}">${all ? chip("", escape(i18n("midi-qol.Hub.All"))) : ""}${chips.map(c => chip(c.value, c.inner, c.tip, c.cls)).join("")}</div>`;
+}
+
 /** A filter's name: its short label (Bonus), else the cost's name (the tooltip keeps the full one) */
 const filterName = (kind: string) => kind === "active" ? i18n("midi-qol.Hub.Active")
   : game.i18n?.has(`midi-qol.Hub.FilterLabel.${kind}`) ? i18n(`midi-qol.Hub.FilterLabel.${kind}`) : i18n(`midi-qol.Hub.Cost.${kind}`);
 
-function filterChips(ctx: HubContext, { labelled = false }: { labelled?: boolean } = {}): string {
-  const icon = filterIcon, name = filterName;
-  const tabs = ctx.tab !== "bar" && ctx.tab !== "actions" ? [ctx.tab] : [...LISTS];
+/** The cost filters the open list (else every list) has a use for, with usable counts: icon and count, named in the menu */
+function filterChips(ctx: HubContext, { menu = false }: { menu?: boolean } = {}): string {
+  const tabs = isList(ctx.tab) ? [ctx.tab] : [...LISTS];
   const counts = FILTERS.map(kind => {
     const entries = tabs.flatMap(tab => tabEntries(ctx.model, tab, kind));
     return { kind, n: entries.filter(e => e.cells.some(c => c.usable)).length, any: entries.length > 0 };
   }).filter(f => f.any || f.kind === ctx.filter);
   if (!counts.length) return "";
-  // In a drawer's header and the filter menu: each filter named
-  return `<div class="midi-hub-filters${labelled ? " midi-hub-filters-labelled" : ""}"><a class="midi-hub-filter${ctx.filter ? "" : " active"}" data-hub-action="filter" data-filter="">${escape(i18n("midi-qol.Hub.All"))}</a>${counts.map(f =>
-    `<a class="midi-hub-filter midi-hub-filter-${f.kind}${ctx.filter === f.kind ? " active" : ""}" data-hub-action="filter" data-filter="${f.kind}" data-tooltip="${escape(i18n(f.kind === "active" ? "midi-qol.Hub.ActiveHint" : `midi-qol.Hub.Cost.${f.kind}`))}">${icon(f.kind)}${labelled ? ` ${escape(name(f.kind))}` : ""} ${f.n}</a>`).join("")}</div>`;
+  return chipRow("filter", "filter", ctx.filter, counts.map(f => ({ value: f.kind, cls: `midi-hub-filter-${f.kind}`,
+    tip: i18n(f.kind === "active" ? "midi-qol.Hub.ActiveHint" : `midi-qol.Hub.Cost.${f.kind}`),
+    inner: `${f.kind === "active" ? `<i class="fa-solid fa-wand-sparkles"></i>` : mark(f.kind as Kind)}${menu ? ` ${escape(filterName(f.kind))}` : ""} ${f.n}` })), { all: !menu });
 }
 
-/**
- * Beside the tabs, with nothing open: one button for the filters across the lists, opening a small menu of them (each
- * opens its drawer: every list's uses of that cost, the filters in its header; closing it ends the filter)
- */
+/** Beside the tabs, always: one button whose menu chooses a cost filter (the open list's, else every list's uses of it) */
 function filterMenu(ctx: HubContext): string {
-  const chips = filterChips(ctx, { labelled: true });
-  if (!chips) return "";
-  return `<span class="midi-hub-filter-menu"><a class="midi-hub-filter-button" data-hub-action="filterMenu" data-tooltip="${escape(i18n("midi-qol.Hub.FilterMenu"))}"><i class="fa-solid fa-filter"></i></a>
-    <div class="midi-hub-filter-pop" hidden>${chips}</div></span>`;
+  const chips = filterChips(ctx, { menu: true });
+  return `<span class="midi-hub-filter-menu">${iconLink("filterMenu", "fa-filter", "midi-qol.Hub.FilterMenu", { cls: `midi-hub-filter-button${ctx.filter ? " active" : ""}${chips ? "" : " disabled"}` })}
+    ${chips ? `<div class="midi-hub-filter-pop" hidden>${chips}</div>` : ""}</span>`;
 }
 
-/** An entry's button: one activity's, or an item's (its choices in a menu on click; one choice used directly) */
-function entryButton(entry: Entry, options: BarOptions = {}): string {
-  if (entry.cells.length === 1) return useButton(entry.cells[0], { ...options, uuid: entry.uuid });
-  const item = itemOf(entry.cells[0]);
-  const kinds = [...new Set(entry.cells.map(costKind))];
-  const usable = entry.cells.some(c => c.usable);
-  const marked = usable && entry.cells.every(c => c.issues.length);
-  const first = entry.cells.find(c => c.usable) ?? entry.cells[0];
-  const tip = [`<strong>${escape(item?.name ?? first.itemName)}</strong>`,
-    ...entry.cells.map(c => `${mark(costKind(c))} ${escape(c.name)}${c.reason ? ` <em>${escape(c.reason)}</em>` : ""}`),
-    ...(first.spellLevel ? [i18n("midi-qol.Hub.SlotsLeft").replace("{n}", String(first.slotsLeft ?? 0))] : []),
-    ...(options.removable ? [`<span class="hint">${escape(i18n("midi-qol.Hub.RightClickRemove"))}</span>`] : [])].join("<br>");
-  return `<button type="button" class="midi-hub-use midi-hub-choices${usable ? (marked ? " midi-hub-marked" : "") : " midi-hub-unusable"}" draggable="true"
-    data-hub-action="choose" data-cost="${kinds.length === 1 ? kinds[0] : costKind(first)}" data-uuid="${escape(entry.uuid)}" data-preview="${escape(first.uuid)}"${contextAttrs(options)}
-    data-tooltip-html="${escape(tip)}" data-tooltip-direction="UP">
-    <img src="${escape(item?.img ?? first.img)}" alt="">${iconMark(kinds.length === 1 ? kinds[0] : costKind(first))}<span class="midi-hub-count">${entry.cells.length}</span></button>`;
-}
+const buttons = (entries: Entry[]) => entries.map(e => entryButton(e)).join("");
 
 /** The menu of an item's choices: midi's chooser's list (its filter and the modules' prune hook) that the hub offers */
 async function openChoices(ctx: HubContext, button: HTMLElement) {
@@ -313,7 +301,7 @@ async function openChoices(ctx: HubContext, button: HTMLElement) {
   const item = entry ? itemOf(entry.cells[0]) : null;
   if (!entry || !item) return;
   const listed = (await MidiActivityChoiceDialog.getActivities(item)).map((a: { id: string }) => a.id);
-  const cells = entry.cells.filter(c => listed.includes(c.uuid.split(".").pop() ?? "") && matches(c, ctx.filter));
+  const cells = entry.cells.filter(c => listed.includes(c.uuid.split(".").pop() ?? "") && matches(ctx.model, c, ctx.filter));
   if (cells.length === 1) {
     const activity = fromUuidSync(cells[0].uuid) as Activity | null;
     if (cells[0].usable && activity) { ctx.afterUse(); await useOrPrime(activity); }
@@ -341,6 +329,10 @@ async function openChoices(ctx: HubContext, button: HTMLElement) {
 /** Requests answered inline in the hub (its presenter, setup.ts): the choice, and how to answer */
 export const inlineAsks: { request: IncomingRequest, choice: InlineChoice, resolve(values: string[] | undefined): void }[] = [];
 
+/** An inline ask's link to answer in its own dialog instead */
+const dialogLink = (ask: typeof inlineAsks[number], index: number) => ask.choice.dialog === false ? ""
+  : iconLink("inboxAnswer", "fa-window-restore", "midi-qol.Inbox.DialogHint", { attrs: ` data-ask="${index}" data-dialog="1"`, text: escape(i18n("midi-qol.Inbox.Dialog")) });
+
 /** The inbox: what this user is asked (inline when it can be, else a line to bring its window forward), and what this
  * client waits on from others; each with its countdown */
 function inboxHtml(): string {
@@ -359,18 +351,18 @@ function inboxHtml(): string {
       ${ask.choice.hint ? `<div class="hint">${escape(ask.choice.hint)}</div>` : ""}${choices}
       ${ask.choice.multiple ? `<button type="button" data-hub-action="inboxAnswer" data-ask="${index}">${escape(i18n("midi-qol.Use"))}</button>` : ""}
       ${ask.choice.none !== false ? `<button type="button" data-hub-action="inboxAnswer" data-ask="${index}" data-none="1">${escape(i18n("midi-qol.UseOptions.None"))}</button>` : ""}
-      ${ask.choice.dialog !== false ? `<a data-hub-action="inboxAnswer" data-ask="${index}" data-dialog="1" data-tooltip="${escape(i18n("midi-qol.Inbox.DialogHint"))}"><i class="fa-solid fa-window-restore"></i> ${escape(i18n("midi-qol.Inbox.Dialog"))}</a>` : ""}</div>`);
+      ${dialogLink(ask, index)}</div>`);
   });
   const inline = new Set(inlineAsks.map(a => a.request));
   for (const request of incomingRequests().filter(r => !inline.has(r))) {
     const label = request.meta.label || i18n("midi-qol.Hub.Asked");
-    parts.push(`<div class="midi-hub-note midi-hub-inbox-owed"><i class="fa-solid fa-inbox"></i> ${escape(label)}${ends(request.remaining)}
-      ${request.window ? `<a data-hub-action="inboxShow" data-id="${escape(request.id)}" data-tooltip="${escape(i18n("midi-qol.Hub.ShowRequest"))}"><i class="fa-solid fa-up-right-from-square"></i></a>` : ""}</div>`);
+    parts.push(hubNote("fa-solid fa-inbox", `${escape(label)}${ends(request.remaining)}
+      ${request.window ? iconLink("inboxShow", "fa-up-right-from-square", "midi-qol.Hub.ShowRequest", { attrs: ` data-id="${escape(request.id)}"` }) : ""}`, "midi-hub-inbox-owed"));
   }
   for (const request of heldRequests().filter(r => r.pending && r.spec.userId && r.spec.userId !== game.userId)) {
     const user = game.users?.get(request.spec.userId!)?.name ?? "";
     const actor = request.spec.actorUuid ? (fromUuidSync(request.spec.actorUuid) as { name?: string } | null)?.name : undefined;
-    parts.push(`<div class="midi-hub-note midi-hub-inbox-waiting"><i class="fa-solid fa-hourglass-half"></i> ${escape(i18n("midi-qol.Hub.WaitingFor").replace("{user}", user))}${actor ? ` (${escape(actor)})` : ""}${ends(request.deadline.remaining)}</div>`);
+    parts.push(hubNote("fa-solid fa-hourglass-half", `${escape(i18nFormat("midi-qol.Hub.WaitingFor", { user: user }))}${actor ? ` (${escape(actor)})` : ""}${ends(request.deadline.remaining)}`, "midi-hub-inbox-waiting"));
   }
   return parts.join("");
 }
@@ -389,57 +381,46 @@ function rollAskHtml(ask: typeof inlineAsks[number], index: number, ends: (ms: n
     </div>
     <div class="midi-hub-roll-ask-more">
       ${ask.choice.none !== false ? `<a data-hub-action="inboxAnswer" data-ask="${index}" data-none="1">${escape(i18n("midi-qol.UseOptions.None"))}</a>` : ""}
-      ${ask.choice.dialog !== false ? `<a data-hub-action="inboxAnswer" data-ask="${index}" data-dialog="1" data-tooltip="${escape(i18n("midi-qol.Inbox.DialogHint"))}"><i class="fa-solid fa-window-restore"></i> ${escape(i18n("midi-qol.Inbox.Dialog"))}</a>` : ""}${ends(ask.request.remaining)}</div>
+      ${dialogLink(ask, index)}${ends(ask.request.remaining)}</div>
   </div>`;
 }
 
 /** Offers the GM is to answer in the hub (legendary and lair): set by the hub's presenter */
 export const hubOffers: { actor: Actor.Implementation, title: string, reason: string, choices: { uuid: string, label: string }[], resolve(uuid: string | undefined): void }[] = [];
 
-type SpellSlots = Record<string, { value?: number, max?: number, level?: number }>;
-
-/** A spell level's slots (pact slots of that level or higher counted with them): pips, and whether any is left at or above it */
-function slotInfo(actor: Actor.Implementation, level: number): { pips: string, none: boolean } {
-  const spells = (actor.system as { spells?: SpellSlots }).spells ?? {};
-  const own = spells[`spell${level}`] ?? {};
-  const max = Number(own.max ?? 0), value = Number(own.value ?? 0);
-  const pips = Array.from({ length: max }, (_, i) => `<span class="midi-hub-slot${i >= value ? " midi-hub-spent" : ""}"></span>`).join("");
-  let left = 0;
-  for (let l = level; l <= 9; l++) left += Number(spells[`spell${l}`]?.value ?? 0);
-  if (Number(spells.pact?.level ?? 0) >= level) left += Number(spells.pact?.value ?? 0);
-  return { pips, none: left === 0 };
+/** A spell level's slot pips (its own slots, not pact ones) */
+function slotPips(actor: Actor.Implementation, level: number): string {
+  const own = spellSlots(actor).find(slot => !slot.pact && slot.level === level);
+  return own ? Array.from({ length: own.max }, (_, i) => `<span class="midi-hub-slot${i >= own.value ? " midi-hub-spent" : ""}"></span>`).join("") : "";
 }
 
-/** Spells a level, each with its slots; a level with no slot left at or above it greyed (cantrips and slotless casting aside) */
+/** Spells by level, the level filter above; a level with no slot left at or above it greyed (pact slots count) */
 function spellsHtml(ctx: HubContext): string {
-  const byLevel = new Map<number, Entry[]>();
-  for (const entry of tabEntries(ctx.model, "spells", ctx.filter)) {
-    const level = (itemOf(entry.cells[0])?.system as { level?: number } | undefined)?.level ?? 0;
-    byLevel.set(level, [...(byLevel.get(level) ?? []), entry]);
-  }
-  const levels = [...byLevel.keys()].sort((a, b) => a - b);
-  const name = (level: number) => level ? i18n("midi-qol.Hub.Level").replace("{n}", String(level)) : i18n("midi-qol.Hub.Cantrips");
-  const jump = levels.length > 3 ? `<div class="midi-hub-levels">${levels.map(level => `<a data-hub-action="jump" data-level="${level}">${level || "C"}</a>`).join("")}</div>` : "";
-  return jump + levels.map(level => {
-    const slots = level ? slotInfo(ctx.actor, level) : { pips: "", none: false };
-    const slotless = byLevel.get(level)!.every(e => !(itemOf(e.cells[0])?.system as { canScale?: boolean } | undefined)?.canScale);
-    return `<div class="midi-hub-row midi-hub-level${slots.none && !slotless ? " midi-hub-no-slots" : ""}" data-level="${level}">
-      <span class="midi-hub-label">${escape(name(level))}<span class="midi-hub-slots">${slots.pips}</span></span>${byLevel.get(level)!.map(e => entryButton(e)).join("")}</div>`;
+  const byLevel = Map.groupBy(tabEntries(ctx.model, "spells", ctx.filter), e => e.cells[0].spellLevel ?? 0);
+  const all = [...byLevel.keys()].sort((a, b) => a - b);
+  const name = (level: number) => level ? i18nFormat("midi-qol.Hub.Level", { n: String(level) }) : i18n("midi-qol.Hub.Cantrips");
+  // The level filter, as the cost filters: All, then each level (C for cantrips) with its count, named in its tooltip
+  const chosen = ctx.spellLevel !== "" && all.includes(Number(ctx.spellLevel)) ? Number(ctx.spellLevel) : undefined;
+  const filter = all.length > 1 ? chipRow("spellLevel", "level", chosen === undefined ? "" : String(chosen), all.map(level => ({ value: String(level), tip: name(level),
+    inner: `${level || "C"} <span class="midi-hub-filter-count">${byLevel.get(level)!.length}</span>` })), { cls: "midi-hub-levels" }) : "";
+  return filter + (chosen === undefined ? all : [chosen]).map(level => {
+    const entries = byLevel.get(level)!;
+    const none = level > 0 && entries[0].cells[0].slotsLeft === 0
+      && entries.some(e => (itemOf(e.cells[0])?.system as { canScale?: boolean } | undefined)?.canScale);
+    return hubRow(`${escape(name(level))}<span class="midi-hub-slots">${level ? slotPips(ctx.actor, level) : ""}</span>`, buttons(entries),
+      `midi-hub-level${none ? " midi-hub-no-slots" : ""}`, ` data-level="${level}"`);
   }).join("");
 }
 
-/**
- * A creature with Multiattack: its button at the start of the bar, left of the weapon sets (the hub keeps its layout);
- * while one is running, how many attacks are left and the attacks allowed now, beside it
- */
+/** An NPC's Multiattack button at the bar's start; while it runs, the attacks left and those allowed now */
 function multiattackHtml({ actor, model }: HubContext): string {
   const own = (actor.type as string) === "npc" ? model.activities.find(c => isMultiattackItem(itemOf(c) as Item.Implementation)) : undefined;
   if (!own) return "";
   const run = model.economy.multiattack;
   const allowed = run ? model.activities.filter(c => run.allowed.includes(c.uuid)) : [];
-  const left = run?.attacksLeft !== null && run?.attacksLeft !== undefined ? ` (${escape(i18n("midi-qol.Hub.AttacksLeft").replace("{n}", String(run.attacksLeft)))})` : "";
+  const left = run?.attacksLeft !== null && run?.attacksLeft !== undefined ? ` (${escape(i18nFormat("midi-qol.Hub.AttacksLeft", { n: String(run.attacksLeft) }))})` : "";
   const state = run ? `${run.complete ? i18n("midi-qol.Multiattack.Done") : i18n("midi-qol.Hub.AllowedNow") + left}` : "";
-  const tip = [own.usable ? i18n("midi-qol.Multiattack.Title").replace("{name}", own.itemName) : own.reason ?? "", state].filter(Boolean).join("<br>");
+  const tip = [own.usable ? i18nFormat("midi-qol.Multiattack.Title", { name: own.itemName }) : own.reason ?? "", state].filter(Boolean).join("<br>");
   return `<span class="midi-hub-multiattack"><button type="button" class="midi-hub-multi${own.usable ? "" : " midi-hub-unusable"}${run && !run.complete ? " midi-hub-multi-running" : ""}" data-hub-action="use" data-uuid="${escape(own.uuid)}"
     data-tooltip-html="${escape(tip)}" data-tooltip-direction="UP" aria-label="${escape(own.itemName)}"><i class="fa-solid fa-burst"></i>${run?.attacksLeft ? `<span class="midi-hub-multi-left">${run.attacksLeft}</span>` : ""}</button>${run && !run.complete ? allowed.map(c => useButton(c)).join("") : ""}</span>`;
 }
@@ -451,8 +432,7 @@ function grantedHtml({ model }: HubContext): string {
   if (!granted.length) return "";
   const cells = model.activities.filter(c => c.openAttack === "granted" && !c.hidden);
   const names = [...new Set(cells.map(c => c.itemName))].join(", ");
-  const said = granted.map(o => i18n("midi-qol.Hub.OpenAttacks").replace("{kind}", model.economy.windows[o.kind]?.label ?? o.kind)
-    .replace("{n}", String(o.count ?? "")).replace("{what}", names || o.filter || "")).join("<br>");
+  const said = granted.map(o => i18nFormat("midi-qol.Hub.OpenAttacks", { kind: model.economy.windows[o.kind]?.label ?? o.kind, n: o.count ?? "", what: names || o.filter || "" })).join("<br>");
   const count = granted.reduce((n, o) => n + (o.count ?? 0), 0);
   return `<span class="midi-hub-multiattack midi-hub-granted"><span class="midi-hub-multi midi-hub-multi-running" data-tooltip-html="${escape(said)}" data-tooltip-direction="UP"
     aria-label="${escape(said.replace(/<br>/g, "; "))}"><i class="fa-solid fa-hand-fist"></i><span class="midi-hub-multi-left">${count}</span></span>${cells.map(c => useButton(c)).join("")}</span>`;
@@ -468,7 +448,7 @@ function handsHtml(ctx: HubContext): string {
   // An empty main hand fights unarmed: the active set's slot and the other sets' buttons show the Unarmed Strike
   const unarmed = actor.items.find(i => (i.system as { identifier?: string }).identifier === "unarmed-strike");
   const entryOf =(item: Item.Implementation | undefined) => item?.uuid ? entryFor(ctx.model, item.uuid) : undefined;
-  const clear = (hand: number) => `<a class="midi-hub-hand-clear" data-hub-action="handClear" data-hand="${hand}" data-tooltip="${escape(i18n("midi-qol.Hands.Clear"))}"><i class="fa-solid fa-xmark"></i></a>`;
+  const clear = (hand: number) => iconLink("handClear", "fa-xmark", "midi-qol.Hands.Clear", { cls: "midi-hub-hand-clear", attrs: ` data-hand="${hand}"` });
   const inert = (item: Item.Implementation, tip: string, extra = "") =>
     `<span class="midi-hub-hand-item${extra}" data-tooltip-html="${escape(tip)}" data-tooltip-direction="UP"><img src="${escape(item.img ?? "")}" alt=""></span>`;
   const empty = (tip: string) => `<span class="midi-hub-hand-empty" data-tooltip="${escape(tip)}"><i class="fa-solid fa-hand"></i></span>`;
@@ -477,98 +457,87 @@ function handsHtml(ctx: HubContext): string {
     const left = ammunitionOf(item);
     return left ? `<span class="midi-hub-hand-ammo${left.quantity ? "" : " midi-hub-hand-ammo-out"}" data-tooltip="${escape(left.name || i18n("midi-qol.Hands.NoAmmo"))}">${left.quantity}</span>` : "";
   };
+  const strong = (item: Item.Implementation) => `<strong>${escape(item.name ?? "")}</strong>`;
   // A thrown weapon's slot: greyed, a click picks it up
   const thrown = (item: Item.Implementation) => `<span class="midi-hub-hand-item midi-hub-hand-thrown" data-hub-action="handPickUp" data-id="${escape(item.id ?? "")}"
-    data-tooltip-html="${escape(`<strong>${escape(item.name ?? "")}</strong><br>${escape(i18n("midi-qol.Hands.PickUpHint"))}`)}" data-tooltip-direction="UP"><img src="${escape(item.img ?? "")}" alt=""><i class="fa-solid fa-hand midi-hub-hand-pickup"></i></span>`;
+    data-tooltip-html="${escape(`${strong(item)}<br>${escape(i18n("midi-qol.Hands.PickUpHint"))}`)}" data-tooltip-direction="UP"><img src="${escape(item.img ?? "")}" alt=""><i class="fa-solid fa-hand midi-hub-hand-pickup"></i></span>`;
   const slot = (hand: number, body: string, filled: boolean, item?: Item.Implementation) =>
     `<span class="midi-hub-hand midi-hub-hand-${hand === MAIN ? "main" : "off"}" data-hub-drop="hand" data-set="${hands.active}" data-hand="${hand}">${body}${ammo(item)}${filled ? clear(hand) : ""}</span>`;
 
-  let mainBody: string;
-  if (thrownMain) mainBody = thrown(thrownMain);
-  else if (main) {
-    const entry = entryOf(main);
-    mainBody = entry ? entryButton(entry) : inert(main, `<strong>${escape(main.name ?? "")}</strong>`);
-  } else {
-    const entry = entryOf(unarmed);
-    mainBody = entry ? entryButton(entry) : empty(i18n("midi-qol.Hands.DropMain"));
-  }
-  let offBody: string;
-  if (thrownOff) offBody = thrown(thrownOff);
-  else if (blocked && main) offBody = inert(main, `${escape(main.name ?? "")}<br><em>${escape(i18n("midi-qol.Hands.TwoHanded"))}</em>`, " midi-hub-hand-blocked");
-  else if (off && isShield(off)) {
-    const ac = (off.system as { armor?: { value?: number } }).armor?.value;
-    offBody = inert(off, `<strong>${escape(off.name ?? "")}</strong>${ac ? `<br>${escape(i18n("midi-qol.Hub.AC"))} +${ac}` : ""}`, " midi-hub-hand-shield");
-  } else if (off) {
-    const entry = entryOf(off);
-    offBody = entry ? entryButton(entry) : inert(off, `<strong>${escape(off.name ?? "")}</strong>`);
-  } else offBody = empty(i18n("midi-qol.Hands.DropOff"));
+  // An item's button (its entry), else what to show instead; its name in bold for a tooltip
+  const button = (item: Item.Implementation | undefined, otherwise: string) => { const entry = entryOf(item); return entry ? entryButton(entry) : otherwise; };
+  const ac = off && isShield(off) ? (off.system as { armor?: { value?: number } }).armor?.value : undefined;
+  const mainBody = thrownMain ? thrown(thrownMain) : main ? button(main, inert(main, strong(main))) : button(unarmed, empty(i18n("midi-qol.Hands.DropMain")));
+  const offBody = thrownOff ? thrown(thrownOff)
+    : blocked && main ? inert(main, `${escape(main.name ?? "")}<br><em>${escape(i18n("midi-qol.Hands.TwoHanded"))}</em>`, " midi-hub-hand-blocked")
+    : off && isShield(off) ? inert(off, `${strong(off)}${ac ? `<br>${escape(i18n("midi-qol.Hub.AC"))} +${ac}` : ""}`, " midi-hub-hand-shield")
+    : off ? button(off, inert(off, strong(off))) : empty(i18n("midi-qol.Hands.DropOff"));
 
   const others = hands.sets.map((set, index) => {
     if (index === hands.active) return "";
     const items = set.map((id, hand) => (id ? actor.items.get(id) : undefined) ?? (hand === MAIN ? unarmed : undefined));
     const names = items.filter(Boolean).map(i => escape(i!.name ?? "")).join(", ") || escape(i18n("midi-qol.Hands.EmptySet"));
-    const tip = `<strong>${escape(i18n("midi-qol.Hands.Set").replace("{n}", String(index + 1)))}</strong><br>${names}<br><span class="hint">${escape(i18n("midi-qol.Hands.SwitchHint"))}${hands.sets.length > MIN_SETS ? `<br>${escape(i18n("midi-qol.Hands.RemoveHint"))}` : ""}</span>`;
+    const tip = `<strong>${escape(i18nFormat("midi-qol.Hands.Set", { n: String(index + 1) }))}</strong><br>${names}<br><span class="hint">${escape(i18n("midi-qol.Hands.SwitchHint"))}${hands.sets.length > MIN_SETS ? `<br>${escape(i18n("midi-qol.Hands.RemoveHint"))}` : ""}</span>`;
     const imgs = items.map(i => i ? `<img src="${escape(i.img ?? "")}" alt="">` : `<span class="midi-hub-hand-none"></span>`).join("");
     return `<button type="button" class="midi-hub-hand-set" data-hub-action="handsSwitch" data-index="${index}"${hands.sets.length > MIN_SETS ? ` data-hub-context="handsRemoveSet"` : ""}
       data-hub-drop="hand" data-set="${index}" data-hand="${MAIN}" data-tooltip-html="${escape(tip)}" data-tooltip-direction="UP">${imgs}<span class="midi-hub-hand-n">${index + 1}</span></button>`;
   }).join("");
-  const add = hands.sets.length < MAX_SETS ? `<a class="midi-hub-hand-add" data-hub-action="handsAddSet" data-tooltip="${escape(i18n("midi-qol.Hands.AddSet"))}"><i class="fa-solid fa-plus"></i></a>` : "";
-  return `<span class="midi-hub-hands" data-tooltip-direction="UP"><span class="midi-hub-hand-n midi-hub-hand-active-n" data-tooltip="${escape(i18n("midi-qol.Hands.Set").replace("{n}", String(hands.active + 1)))}">${hands.active + 1}</span>
+  const add = hands.sets.length < MAX_SETS ? iconLink("handsAddSet", "fa-plus", "midi-qol.Hands.AddSet", { cls: "midi-hub-hand-add" }) : "";
+  return `<span class="midi-hub-hands" data-tooltip-direction="UP"><span class="midi-hub-hand-n midi-hub-hand-active-n" data-tooltip="${escape(i18nFormat("midi-qol.Hands.Set", { n: String(hands.active + 1) }))}">${hands.active + 1}</span>
     ${slot(MAIN, mainBody, !!main, main)}${slot(OFF, offBody, !!off && !blocked, off)}<span class="midi-hub-hand-sets">${others}${add}</span></span>`;
 }
 
-/** The drawer: a tab's contents or a cost filter's (everything with that cost, a row per category), above the bar */
+/** The Actions tab: Dash and Disengage, the creature's interactions (its own run with no target, the rest against the
+ * interaction target), and out of combat the exploration actions with their skills */
+function actionsHtml(ctx: HubContext): string {
+  const offers = [...ctx.model.interactions.self.map(o => ({ ...o, self: true })), ...ctx.model.interactions.target.map(o => ({ ...o, self: false }))].map(o =>
+    `<button type="button" class="midi-hub-action${o.reason ? " midi-hub-unusable" : ""}" data-hub-action="interaction" data-id="${escape(o.id)}"${o.self ? " data-self" : ""} data-tooltip="${escape(o.reason ?? o.hint ?? "")}">${o.icon ? `<i class="${escape(o.icon)}"></i> ` : ""}${escape(i18n(o.label))}</button>`);
+  const own = ctx.model.economy.movement ? (["dash", "disengage"] as const).map(action =>
+    `<button type="button" class="midi-hub-action" data-hub-action="${action}">${mark("action")} ${escape(i18n(`midi-qol.Hub.${action === "dash" ? "Dash" : "Disengage"}`))}</button>`) : [];
+  return `<div class="midi-hub-actions">${[...own, ...offers].join("")}</div>${ctx.model.inCombat ? "" : explorationHtml()}`;
+}
+
+/** A cost filter on its own (nothing else open): its uses in every list, what something in use gives first */
+function filteredHtml(ctx: HubContext): string {
+  const v = view(ctx.model);
+  const active = ctx.filter === "active" ? [] : itemEntries(ctx.model.activities.filter(c => v.active.has(c.uuid) && matches(ctx.model, c, ctx.filter)));
+  return [active.length ? hubRow(escape(i18n("midi-qol.Hub.Active")), buttons(active), "midi-hub-active-row") : "",
+    ...LISTS.map(tab => { const entries = tabEntries(ctx.model, tab, ctx.filter); return entries.length ? hubRow(escape(i18n(`midi-qol.Hub.Tab.${tab}`)), buttons(entries), "midi-hub-filtered") : ""; })].join("");
+}
+
+/** A list's drawer: its entries, narrowed by the cost filter */
+function listHtml(ctx: HubContext): string {
+  const entries = tabEntries(ctx.model, ctx.tab, ctx.filter);
+  return entries.length ? `<div class="midi-hub-row">${buttons(entries)}</div>` : "";
+}
+
+/** The tabs, in order, and what each one's drawer holds; a list's drawer has the cost filters in its header */
+const DRAWERS: Record<string, { body(ctx: HubContext): string | Promise<string>, filters?: true, shown?(ctx: HubContext): boolean }> = {
+  weapons: { body: listHtml, filters: true },
+  spells: { body: spellsHtml, filters: true },
+  features: { body: listHtml, filters: true },
+  items: { body: listHtml, filters: true },
+  actions: { body: actionsHtml },
+  resources: { body: ctx => resourcesHtml(ctx.actor) },
+  around: { body: ctx => aroundMeHtml(ctx.token, ctx.actor), shown: () => aroundMeOn() },
+  choices: { body: ctx => choicesHtml(ctx.actor), shown: ctx => hasChoices(ctx.actor) }
+};
+
+/** The drawer above the bar: the open tab's, or a cost filter's on its own */
 async function drawerHtml(ctx: HubContext): Promise<string> {
-  let title = "";
-  let body = "";
-  const filtered = ctx.filter ? filterName(ctx.filter) : "";
-  if (ctx.filter && (ctx.tab === "bar" || ctx.tab === "actions")) {
-    // A filter on its own: its uses in every list, what something in use gives first
-    title = filtered;
-    const active = ctx.filter === "active" ? [] : itemEntries(ctx.model.activities.filter(c => isActiveCell(c) && matches(c, ctx.filter)));
-    body = [
-      ...(active.length ? [`<div class="midi-hub-row midi-hub-active-row"><span class="midi-hub-label">${escape(i18n("midi-qol.Hub.Active"))}</span>${active.map(e => entryButton(e)).join("")}</div>`] : []),
-      ...LISTS.map(tab => {
-        const entries = tabEntries(ctx.model, tab, ctx.filter);
-        return entries.length ? `<div class="midi-hub-row midi-hub-filtered"><span class="midi-hub-label">${escape(i18n(`midi-qol.Hub.Tab.${tab}`))}</span>${entries.map(e => entryButton(e)).join("")}</div>` : "";
-      })
-    ].join("");
-  } else if (ctx.tab === "resources") {
-    title = i18n("midi-qol.Hub.Tab.resources");
-    body = resourcesHtml(ctx.actor);
-  } else if (ctx.tab === "choices") {
-    title = i18n("midi-qol.Hub.Tab.choices");
-    body = choicesHtml(ctx.actor);
-  } else if (ctx.tab === "actions") {
-    title = i18n("midi-qol.Hub.Tab.actions");
-    // A creature's own interactions (Hide, Search) run with no target; the rest against the interaction target
-    const offers = [...ctx.model.interactions.self.map(o => ({ ...o, self: true })), ...ctx.model.interactions.target.map(o => ({ ...o, self: false }))].map(o =>
-      `<button type="button" class="midi-hub-action${o.reason ? " midi-hub-unusable" : ""}" data-hub-action="interaction" data-id="${escape(o.id)}"${o.self ? " data-self" : ""} data-tooltip="${escape(o.reason ?? o.hint ?? "")}">${o.icon ? `<i class="${escape(o.icon)}"></i> ` : ""}${escape(i18n(o.label))}</button>`);
-    const own = ctx.model.economy.movement ? [
-      `<button type="button" class="midi-hub-action" data-hub-action="dash">${mark("action")} ${escape(i18n("midi-qol.Hub.Dash"))}</button>`,
-      `<button type="button" class="midi-hub-action" data-hub-action="disengage">${mark("action")} ${escape(i18n("midi-qol.Hub.Disengage"))}</button>`] : [];
-    // Out of combat: the exploration actions, each its skills
-    body = `<div class="midi-hub-actions">${[...own, ...offers].join("")}</div>${ctx.model.inCombat ? "" : explorationHtml()}`;
-  } else if (ctx.tab === "around") {
-    title = i18n("midi-qol.Hub.Tab.around");
-    body = await aroundMeHtml(ctx.token, ctx.actor);
-  } else if (ctx.tab === "spells") {
-    title = i18n("midi-qol.Hub.Tab.spells");
-    body = spellsHtml(ctx);
-  } else {
-    title = i18n(`midi-qol.Hub.Tab.${ctx.tab}`);
-    const entries = tabEntries(ctx.model, ctx.tab, ctx.filter);
-    body = entries.length ? `<div class="midi-hub-row">${entries.map(e => entryButton(e)).join("")}</div>` : "";
-  }
-  // A list's drawer, and the one a cost filter opens, filter by cost in its header (at the top of what is open)
-  const chips = LISTS.includes(ctx.tab as typeof LISTS[number]) || (ctx.tab === "bar" && ctx.filter) ? filterChips(ctx, { labelled: true }) : "";
+  const drawer = ctx.tab === "bar" ? { body: filteredHtml, filters: true } : DRAWERS[ctx.tab];
+  if (!drawer) return "";
+  const title = ctx.tab === "bar" ? filterName(ctx.filter) : i18n(`midi-qol.Hub.Tab.${ctx.tab}`);
+  const body = await drawer.body(ctx);
   return `<div class="midi-hub-drawer">
-    <header class="midi-hub-drawer-header"><span>${escape(title)}</span>${chips}
-      <a data-hub-action="drawerPin" class="${ctx.pinned ? "active" : ""}" data-tooltip="${escape(i18n(ctx.pinned ? "midi-qol.Hub.Unpin" : "midi-qol.Hub.Pin"))}"><i class="fa-solid fa-thumbtack"></i></a>
-      <a data-hub-action="drawerClose" data-tooltip="${escape(i18n("Close"))}"><i class="fa-solid fa-xmark"></i></a></header>
+    <header class="midi-hub-drawer-header"><span>${escape(title)}</span>${drawer.filters ? filterChips(ctx) : ""}
+      ${iconLink("drawerPin", "fa-thumbtack", ctx.pinned ? "midi-qol.Hub.Unpin" : "midi-qol.Hub.Pin", { cls: ctx.pinned ? "active" : "" })}${iconLink("drawerClose", "fa-xmark", "Close")}</header>
     <div class="midi-hub-drawer-body">${body || `<span class="hint">${escape(i18n("midi-qol.Hub.Nothing"))}</span>`}</div>
   </div>`;
 }
+
+/** A hub action's result: its reason said when it wasn't done */
+const warnUnlessDone = (result: { done: boolean, reason?: string }) => { if (!result.done && result.reason) ui.notifications?.warn(result.reason); };
 
 /** Status icons a portrait has room for (two rows of three) */
 const PORTRAIT_STATUSES = 6;
@@ -595,7 +564,7 @@ export function registerMidiHubSections() {
       const conditions = shown.map(s => `<img class="midi-hub-condition" src="${escape(s.img)}" data-tooltip="${escape(s.name)}" alt="${escape(s.name)}">`).join("")
         + (rest.length ? `<span class="midi-hub-condition midi-hub-condition-more" data-tooltip="${escape(rest.map(s => s.name).join(", "))}">+${rest.length}</span>` : "");
       const held = model.checklist.filter(i => i.phase === "start" && (i.kind === "held" || i.kind === "ending"))
-        .map(i => `<div class="midi-hub-note midi-hub-note-${i.kind}"><i class="${escape(i.icon ?? "fa-solid fa-circle-info")}"></i> ${escape(i.label)}</div>`).join("");
+        .map(i => hubNote(escape(i.icon ?? "fa-solid fa-circle-info"), escape(i.label), `midi-hub-note-${i.kind}`)).join("");
       // The medallion: the portrait in a ring, a red veil rising as hit points go, HP on it, AC as a shield on the ring
       const max = hp.max ?? 0;
       const lost = max > 0 ? Math.round(Math.min(100, Math.max(0, (1 - value / max) * 100))) : 0;
@@ -623,15 +592,14 @@ export function registerMidiHubSections() {
   registerHubSection({
     id: "midi-qol.economy", area: "left", order: 20,
     render: ({ model }) => {
-      const order = (id: string) => ["action", "bonus", "reaction"].indexOf(id) >= 0 ? ["action", "bonus", "reaction"].indexOf(id) : 9;
+      const core = ["action", "bonus", "reaction"];
+      const order = (id: string) => core.includes(id) ? core.indexOf(id) : core.length;
       const kinds = Object.entries(model.economy.windows).filter(([, w]) => w.tracked).sort((a, b) => order(a[0]) - order(b[0]));
-      const pips = kinds.map(([id, w]) => {
-        const kind = (["action", "bonus", "reaction"].includes(id) ? id : "other") as Kind;
-        const marks = Array.from({ length: Math.max(1, w.max) }, (_, i) => mark(kind, i >= w.max - w.used)).join("");
-        return `<span class="midi-hub-pips" data-tooltip="${escape(w.label)}">${marks}</span>`;
-      });
-      const legendary = model.economy.legendary
-        ? `<span class="midi-hub-pips" data-tooltip="${escape(i18n("midi-qol.Hub.Cost.legendary"))}">${Array.from({ length: model.economy.legendary.max }, (_, i) => mark("legendary", i >= model.economy.legendary!.value)).join("")}</span>` : "";
+      // A pip per use, spent ones dimmed
+      const pipRow = (tip: string, kind: Kind, max: number, left: number) =>
+        `<span class="midi-hub-pips" data-tooltip="${escape(tip)}">${Array.from({ length: max }, (_, i) => mark(kind, i >= left)).join("")}</span>`;
+      const pips = kinds.map(([id, w]) => pipRow(w.label, (core.includes(id) ? id : "other") as Kind, Math.max(1, w.max), w.max - w.used));
+      const legendary = model.economy.legendary ? pipRow(i18n("midi-qol.Hub.Cost.legendary"), "legendary", model.economy.legendary.max, model.economy.legendary.value) : "";
       // An icon per weapon attack made this turn, then a faint one per attack the Attack action still has
       const { attacksMade, attacksLeft } = model.economy;
       const said = [[attacksMade, "midi-qol.Hub.AttacksMade"], [attacksLeft, "midi-qol.Hub.AttacksLeft"]].filter(([n]) => Number(n) > 0)
@@ -648,57 +616,43 @@ export function registerMidiHubSections() {
   registerHubSection({
     id: "midi-qol.use", area: "center", order: 10,
     render: async (ctx) => {
-      const tabs = TABS.filter(tab => tab !== "bar" && (tab !== "choices" || hasChoices(ctx.actor)) && (tab !== "around" || aroundMeOn())).map(tab => `<a class="midi-hub-tab${ctx.tab === tab ? " active" : ""}" data-hub-action="tab" data-tab="${tab}">${escape(i18n(`midi-qol.Hub.Tab.${tab}`))}</a>`).join("");
+      const tabs = Object.entries(DRAWERS).filter(([, d]) => !d.shown || d.shown(ctx)).map(([tab]) => `<a class="midi-hub-tab${ctx.tab === tab ? " active" : ""}" data-hub-action="tab" data-tab="${tab}">${escape(i18n(`midi-qol.Hub.Tab.${tab}`))}</a>`).join("");
       // The bar: always shown, always the same height. First what something in use gives: a running spell's after-cast
       // activities, and granted items not already on the bar
       const { entries, own } = barEntries(ctx);
       const onBar = new Set(entries.flatMap(e => e.cells.map(c => c.itemUuid)));
       const hidden = new Set(storedBar(ctx)?.hidden ?? []);
-      const granted = itemEntries(offered(ctx.model).filter(c => isGranted(itemOf(c)) && !onBar.has(c.itemUuid))).filter(e => !hidden.has(e.uuid));
+      // Granted items: offered (no after-cast activity) and given by something in effect
+      const granted = itemEntries(view(ctx.model).offered.filter(c => view(ctx.model).active.has(c.uuid) && !onBar.has(c.itemUuid))).filter(e => !hidden.has(e.uuid));
       const active = [...ctx.model.activities.filter(c => runningAfterCast(c) && !hidden.has(c.uuid)).map(c => useButton(c, { hide: c.uuid, removable: true })),
         ...granted.map(e => entryButton(e, { hide: e.uuid, removable: true }))];
       const bar = `<div class="midi-hub-bar" data-hub-drop="bar">${multiattackHtml(ctx)}${grantedHtml(ctx)}${handsHtml(ctx)}${active.length ? `<span class="midi-hub-active">${active.join("")}</span>` : ""}${entries.map((e, i) => entryButton(e, { barIndex: i, removable: true })).join("")}
           <span class="midi-hub-drop-space" data-tooltip="${escape(i18n(own ? "midi-qol.Hub.DropHere" : "midi-qol.Hub.DropToArrange"))}"></span>
-          ${own || hidden.size ? `<a class="midi-hub-reset" data-hub-action="resetBar" data-tooltip="${escape(i18n("midi-qol.Hub.ResetBar"))}"><i class="fa-solid fa-rotate-left"></i></a>` : ""}</div>`;
+          ${own || hidden.size ? iconLink("resetBar", "fa-rotate-left", "midi-qol.Hub.ResetBar", { cls: "midi-hub-reset" }) : ""}</div>`;
       const drawer = ctx.filter || ctx.tab !== "bar" ? await drawerHtml(ctx) : "";
-      // Beside the tabs with nothing open: the filter button (an open drawer has the filters in its header)
-      const chips = drawer ? "" : filterMenu(ctx);
-      return `<nav class="midi-hub-tabs">${tabs}${chips}</nav>${drawer}${bar}`;
+      return `<nav class="midi-hub-tabs">${tabs}${filterMenu(ctx)}</nav>${drawer}${bar}`;
     },
     actions: {
       interaction: async ({ token }, target, event) => {
-        if (!token || !target.dataset.id) return;
-        const result = await runInteraction(target.dataset.id, token, "self" in target.dataset ? undefined : interactionTarget(token), { event });
-        if (!result.done && result.reason) ui.notifications?.warn(result.reason);
+        if (token && target.dataset.id) warnUnlessDone(await runInteraction(target.dataset.id, token, "self" in target.dataset ? undefined : interactionTarget(token), { event }));
       },
       dash: async ({ actor }) => { await takeDash(actor); },
       disengage: async ({ actor }) => { await takeDisengage(actor); },
       choose: async (ctx, target) => { await openChoices(ctx, target); },
-      handsSwitch: async ({ token }, target) => {
-        if (!token) return;
-        const result = await switchHands(token, Number(target.dataset.index));
-        if (!result.done && result.reason) ui.notifications?.warn(result.reason);
-      },
+      handsSwitch: async ({ token }, target) => { if (token) warnUnlessDone(await switchHands(token, Number(target.dataset.index))); },
       handClear: async ({ actor }, target) => {
         const hands = handsOf(actor);
         await saveHands(actor, clearHand(actor, hands, hands.active, Number(target.dataset.hand)));
       },
       handsAddSet: async ({ actor }) => { await saveHands(actor, addSet(handsOf(actor))); },
-      handPickUp: async ({ token }, target) => {
-        if (!token || !target.dataset.id) return;
-        const result = await pickUpThrown(token, target.dataset.id);
-        if (!result.done && (result as { reason?: string }).reason) ui.notifications?.warn((result as { reason?: string }).reason!);
-      },
+      handPickUp: async ({ token }, target) => { if (token && target.dataset.id) warnUnlessDone(await pickUpThrown(token, target.dataset.id)); },
       handsRemoveSet: async ({ actor }, target) => { await saveHands(actor, removeSet(handsOf(actor), Number(target.dataset.index))); },
-      exploreSkill: outOfCombatActions.exploreSkill,
+      exploreSkill,
       choiceToggle: async ({ actor }, target) => { await setToggle(actor, target.dataset.key ?? "", (target as HTMLInputElement).checked); },
       standing: async ({ actor }, target) => {
         await setStandingChoice(actor, target.dataset.key ?? "", target.dataset.choice as StandingChoice, target.dataset.label ?? "");
       },
       forgetChoice: async ({ actor }, target) => { await forgetChoice(actor, target.dataset.key ?? ""); },
-      jump: (_ctx, target) => {
-        target.closest(".midi-hub-drawer")?.querySelector(`.midi-hub-level[data-level="${target.dataset.level}"]`)?.scrollIntoView({ block: "nearest" });
-      },
       resetBar: async (ctx) => { await saveBar(ctx, undefined, []); },
       hide: async (ctx, target) => {
         const uuid = target.dataset.hide;
@@ -708,7 +662,7 @@ export function registerMidiHubSections() {
         const { entries } = barEntries(ctx);
         const index = Number(target.dataset.barIndex);
         await saveBar(ctx, entries.map(e => e.uuid).filter((_, i) => i !== index));
-        if (entries[index]) await removeFavourite(ctx.actor, entries[index].uuid);
+        if (entries[index]) await setFavourite(ctx.actor, entries[index].uuid, false);
       },
       drop: async (ctx, zone, event) => {
         const drop = (event as Event & { midiHub?: { uuid: string, from: string | null, before: string | null } }).midiHub;
@@ -720,7 +674,7 @@ export function registerMidiHubSections() {
           if (!item?.id || item.parent !== ctx.actor) return;
           const placed = placeInHand(ctx.actor, handsOf(ctx.actor), Number(zone.dataset.set), Number(zone.dataset.hand), item.id);
           if (placed) await saveHands(ctx.actor, placed);
-          else ui.notifications?.warn(i18n("midi-qol.Hands.CantHold").replace("{name}", item.name ?? ""));
+          else ui.notifications?.warn(i18nFormat("midi-qol.Hands.CantHold", { name: item.name ?? "" }));
           return;
         }
         const entries = barEntries(ctx).entries.map(e => e.uuid);
@@ -729,7 +683,7 @@ export function registerMidiHubSections() {
         const at = drop.before !== null ? Math.min(Number(drop.before) - (drop.from !== null && Number(drop.from) < Number(drop.before) ? 1 : 0), entries.length) : entries.length;
         entries.splice(at, 0, drop.uuid);
         await saveBar(ctx, entries);
-        if (drop.from === null) await addFavourite(ctx.actor, drop.uuid);
+        if (drop.from === null) await setFavourite(ctx.actor, drop.uuid, true);
       }
     }
   });
@@ -739,22 +693,21 @@ export function registerMidiHubSections() {
     id: "midi-qol.waiting", area: "right", order: 10,
     render: ({ actor, model, gm }) => {
       const parts: string[] = [inboxHtml()];
-      if (model.pending && !incomingRequests().length) parts.push(`<div class="midi-hub-note"><i class="fa-solid fa-inbox"></i> ${escape(i18n("midi-qol.Checklist.Requests").replace("{count}", String(model.pending)))}</div>`);
-      for (const use of deferredUses({ actor })) parts.push(`<div class="midi-hub-note"><i class="fa-solid fa-hourglass-half"></i> ${escape(i18n("midi-qol.Checklist.Readied").replace("{name}", use.activity?.item?.name ?? ""))}
-        <a data-hub-action="release" data-id="${escape(use.id)}" data-tooltip="${escape(i18n("midi-qol.Deferred.Release"))}"><i class="fa-solid fa-bolt"></i></a>
-        <a data-hub-action="drop" data-id="${escape(use.id)}" data-tooltip="${escape(i18n("midi-qol.Hold.Drop"))}"><i class="fa-solid fa-xmark"></i></a></div>`);
+      if (model.pending && !incomingRequests().length) parts.push(hubNote("fa-solid fa-inbox", escape(i18nFormat("midi-qol.Checklist.Requests", { count: String(model.pending) }))));
+      for (const use of deferredUses({ actor })) parts.push(hubNote("fa-solid fa-hourglass-half", `${escape(i18nFormat("midi-qol.Checklist.Readied", { name: use.activity?.item?.name ?? "" }))}
+        ${iconLink("release", "fa-bolt", "midi-qol.Deferred.Release", { attrs: ` data-id="${escape(use.id)}"` })}${iconLink("dropDeferred", "fa-xmark", "midi-qol.Hold.Drop", { attrs: ` data-id="${escape(use.id)}"` })}`));
       if (gm) {
         const held = heldUses().filter(h => h.hold.kind !== "deferred").length;
-        if (held) parts.push(`<div class="midi-hub-note"><a data-hub-action="holds"><i class="fa-solid fa-hand"></i> ${escape(i18n("midi-qol.Hub.Held").replace("{n}", String(held)))}</a></div>`);
+        if (held) parts.push(`<div class="midi-hub-note"><a data-hub-action="holds"><i class="fa-solid fa-hand"></i> ${escape(i18nFormat("midi-qol.Hub.Held", { n: String(held) }))}</a></div>`);
         hubOffers.forEach((offer, index) => parts.push(`<div class="midi-hub-offer"><div class="midi-hub-label">${escape(offer.title)}</div><div class="hint">${escape(offer.reason)}</div>
           ${offer.choices.map(c => `<button type="button" data-hub-action="offer" data-offer="${index}" data-uuid="${escape(c.uuid)}">${escape(c.label)}</button>`).join("")}
           <button type="button" data-hub-action="offer" data-offer="${index}">${escape(i18n("midi-qol.Legendary.Skip"))}</button></div>`));
       }
       // Undo of this user's last use (the GM's: the most recent), where the table allows it
       if (configSettings.undoWorkflow && (gm || configSettings.playerUndo))
-        parts.push(`<a class="midi-hub-undo" data-hub-action="undo" data-tooltip="${escape(i18n(gm ? "midi-qol.Hub.UndoGM" : "midi-qol.Hub.UndoMine"))}"><i class="fa-solid fa-rotate-left"></i> ${escape(i18n("midi-qol.Hub.Undo"))}</a>`);
+        parts.push(iconLink("undo", "fa-rotate-left", gm ? "midi-qol.Hub.UndoGM" : "midi-qol.Hub.UndoMine", { cls: "midi-hub-undo", text: escape(i18n("midi-qol.Hub.Undo")) }));
       // Where the inbox is, when nothing is waiting
-      if (!parts.some(Boolean)) parts.push(`<div class="midi-hub-note midi-hub-inbox-empty hint"><i class="fa-solid fa-inbox"></i> ${escape(i18n("midi-qol.Inbox.Nothing"))}</div>`);
+      if (!parts.some(Boolean)) parts.push(hubNote("fa-solid fa-inbox", escape(i18n("midi-qol.Inbox.Nothing")), "midi-hub-inbox-empty hint"));
       return parts.join("");
     },
     actions: {
@@ -763,7 +716,7 @@ export function registerMidiHubSections() {
         if (result !== true) ui.notifications?.warn(i18n(result ?? "midi-qol.Hub.UndoNothing"));
       },
       release: async (_ctx, target) => { if (target.dataset.id) await releaseDeferred(target.dataset.id, { targets: [...(game.user?.targets ?? [])].map(t => t.document.uuid ?? "") }); },
-      drop: async (_ctx, target) => { if (target.dataset.id) await dropDeferred(target.dataset.id); },
+      dropDeferred: async (_ctx, target) => { if (target.dataset.id) await dropDeferred(target.dataset.id); },
       holds: () => { HoldPanel.open(); },
       inboxAnswer: (ctx, target, event) => {
         const ask = inlineAsks[Number(target.dataset.ask)];
@@ -800,8 +753,7 @@ export function registerMidiHubSections() {
   registerHubSection({
     id: "midi-qol.outOfCombat", area: "right", order: 20,
     when: ({ model }) => !model.inCombat,
-    render: ({ actor }) => outOfCombatHtml(actor),
-    actions: outOfCombatActions
+    render: ({ actor }) => lightsHtml(actor)
   });
 
   // The turn: whose it is; End turn with what's unused
@@ -813,7 +765,7 @@ export function registerMidiHubSections() {
       const next = combat?.turns[((combat.turn ?? 0) + 1) % (combat.turns.length || 1)];
       // Coordination: who acts next (a combatant this user can see)
       const nextName = next && next.tokenId !== token?.id && (next.token?.object as Token.Implementation | undefined)?.visible && !next.hidden ? next.name : undefined;
-      const nextLine = nextName ? `<div class="midi-hub-note midi-hub-next">${escape(i18n("midi-qol.Hub.NextUp").replace("{name}", nextName))}</div>` : "";
+      const nextLine = nextName ? `<div class="midi-hub-note midi-hub-next">${escape(i18nFormat("midi-qol.Hub.NextUp", { name: nextName }))}</div>` : "";
       if (!model.isTurn) {
         return next?.tokenId === token?.id ? `<div class="midi-hub-ondeck">${escape(i18n("midi-qol.Hub.OnDeck"))}</div>` : nextLine;
       }

@@ -6,8 +6,8 @@
 
 | Name | Note in the source | Defined in |
 |---|---|---|
-| `Hook midi-qol.AttackRollComplete` | the point use.<pass> (steps/stepHooks.ts) | globals.ts:185 |
-| `Hook midi-qol.DamageRollComplete` | the point use.<pass> (steps/stepHooks.ts) | globals.ts:186 |
+| `Hook midi-qol.AttackRollComplete` | the point use.<pass> (steps/stepHooks.ts) | globals.ts:187 |
+| `Hook midi-qol.DamageRollComplete` | the point use.<pass> (steps/stepHooks.ts) | globals.ts:188 |
 | `Hook midi-qol.postAbort` | the point use.<pass> (steps/stepHooks.ts) |  |
 | `Hook midi-qol.postAllRollsComplete` | the point use.<pass> (steps/stepHooks.ts) |  |
 | `Hook midi-qol.postAoETargetConfirmation` | the point use.<pass> (steps/stepHooks.ts) |  |
@@ -16,7 +16,7 @@
 | `Hook midi-qol.postAwaitTemplate` | the point use.<pass> (steps/stepHooks.ts) |  |
 | `Hook midi-qol.postCancel` | the point use.<pass> (steps/stepHooks.ts) |  |
 | `Hook midi-qol.postChoices` | the point use.<pass> (steps/stepHooks.ts) |  |
-| `Hook midi-qol.postCleanup` | the point use.<pass> (steps/stepHooks.ts) | globals.ts:177 |
+| `Hook midi-qol.postCleanup` | the point use.<pass> (steps/stepHooks.ts) | globals.ts:179 |
 | `Hook midi-qol.postCompleted` | the point use.<pass> (steps/stepHooks.ts) |  |
 | `Hook midi-qol.postConfirmRoll` | the point use.<pass> (steps/stepHooks.ts) |  |
 | `Hook midi-qol.postDamageRollComplete` | the point use.<pass> (steps/stepHooks.ts) |  |
@@ -38,7 +38,7 @@
 | `Hook midi-qol.postWaitForDamageRoll` | the point use.<pass> (steps/stepHooks.ts) |  |
 | `Hook midi-qol.postWaitForSaves` | the point use.<pass> (steps/stepHooks.ts) |  |
 | `Hook midi-qol.postWaitForUtilityRoll` | the point use.<pass> (steps/stepHooks.ts) |  |
-| `Hook midi-qol.preAbort` | the point use.<pass> (steps/stepHooks.ts) | globals.ts:179 |
+| `Hook midi-qol.preAbort` | the point use.<pass> (steps/stepHooks.ts) | globals.ts:181 |
 | `Hook midi-qol.preAllRollsComplete` | the point use.<pass> (steps/stepHooks.ts) |  |
 | `Hook midi-qol.preAoETargetConfirmation` | the point use.<pass> (steps/stepHooks.ts) |  |
 | `Hook midi-qol.preApplyDynamicEffects` | the point use.<pass> (steps/stepHooks.ts) |  |
@@ -68,7 +68,7 @@
 | `Hook midi-qol.preWaitForDamageRoll` | the point use.<pass> (steps/stepHooks.ts) |  |
 | `Hook midi-qol.preWaitForSaves` | the point use.<pass> (steps/stepHooks.ts) |  |
 | `Hook midi-qol.preWaitForUtilityRoll` | the point use.<pass> (steps/stepHooks.ts) |  |
-| `Hook midi-qol.RollComplete` | the point use.<pass> (steps/stepHooks.ts) | globals.ts:176 |
+| `Hook midi-qol.RollComplete` | the point use.<pass> (steps/stepHooks.ts) | globals.ts:178 |
 | `MidiQOL.DamageOnlyWorkflow#itemCard` | use itemCardUuid | module/Workflow.ts:7480 |
 | `MidiQOL.debouncedUpdate` | until 14.8.0 | midi-qol.ts:1535 |
 | `MidiQOL.RollModifierTracker#legacyAttribution` | since 14.20.0: a copy of `attribution` as "${type}:${source}" strings; changing it changes nothing | module/lib/RollModifierTracker.ts:442 |

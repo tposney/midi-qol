@@ -2299,7 +2299,6 @@ body.midi-qol-attack-primed #board { cursor: crosshair; }
 :is(#midi-qol-settings, #midi-qol-authoring) nav.sheet-tabs > a { flex: 0 0 auto; white-space: nowrap; }
 :is(#midi-qol-settings, #midi-qol-authoring) .form-group > label { min-width: 12rem; }
 /* M27: midi's hub */
-/* Docked: a steady width (the tabs change only its height) */
 /* Docked: its left edge just after Foundry's player list (MidiHub.ts measures it and the sidebar), never moving; as wide as its content up to the sidebar, the tab row setting the middle's width */
 #midi-qol-hub.midi-hub-is-docked { position: fixed; bottom: 8px; z-index: 70; pointer-events: auto; zoom: var(--midi-hub-zoom, 1);
   left: calc(var(--midi-hub-clear-left, 8px) / var(--midi-hub-zoom, 1));
@@ -2319,8 +2318,6 @@ body.midi-qol-attack-primed #board { cursor: crosshair; }
 /* Room above the right column for the hub's pop-out and settings icons (they sit over its top right corner) */
 .midi-qol-hub .midi-hub-docked .midi-hub-right { padding-top: 0.9rem; }
 .midi-qol-hub .midi-hub-controls { position: absolute; top: 2px; right: 6px; display: flex; gap: 0.4rem; font-size: 0.8rem; opacity: 0.7; }
-.midi-qol-hub .midi-hub-vitals { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.15rem; }
-.midi-qol-hub .midi-hub-name { font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .midi-qol-hub .midi-hub-stats { display: flex; gap: 0.6rem; font-size: 0.8rem; align-items: center; }
 /* The creature: a medallion (gold ring, a red veil rising as HP goes, HP on it, AC a shield on the ring), its name beside */
 .midi-qol-hub { --midi-hub-medallion: 84px; --midi-hub-gold: #c9a45c; --midi-hub-ink: #f2e8d5; }
@@ -2370,8 +2367,6 @@ body.midi-qol-attack-primed #board { cursor: crosshair; }
 .midi-qol-hub .midi-hub-roll-ask-more .midi-hub-countdown { margin-left: auto; }
 .midi-qol-hub .midi-hub-condition-more { display: flex; align-items: center; justify-content: center; font-size: 0.6rem; font-weight: bold; line-height: 1; color: #fff; }
 .midi-qol-hub .midi-hub-note { font-size: 0.75rem; display: flex; gap: 0.3rem; align-items: center; }
-.midi-qol-hub .midi-hub-note-unused { color: var(--color-level-warning, #c9a227); }
-.midi-qol-hub .midi-hub-badge { font-size: 0.7rem; padding: 0 0.3rem; border: 1px solid currentColor; border-radius: 3px; }
 /* Cost marks: one shape and colour per cost; spent ones hollow */
 .midi-qol .midi-hub-mark { display: inline-block; width: 12px; height: 12px; flex: none; }
 .midi-qol .midi-hub-mark-action { background: #3fae4a; border-radius: 50%; }
@@ -2384,29 +2379,27 @@ body.midi-qol-attack-primed #board { cursor: crosshair; }
 .midi-qol .midi-hub-mark-movement { background: #3d7fd1; height: 6px; width: 14px; border-radius: 3px; }
 .midi-qol .midi-hub-mark-other { background: #888; border-radius: 2px; }
 .midi-qol .midi-hub-mark.midi-hub-spent { opacity: 0.25; }
-.midi-qol-hub .midi-hub-tabs { display: flex; gap: 0.6rem; font-size: 0.8rem; }
+.midi-qol-hub .midi-hub-tabs { display: flex; flex-wrap: wrap; gap: 0.6rem; row-gap: 0.2rem; font-size: 0.8rem; padding-right: 3.5rem; }
 .midi-qol-hub .midi-hub-tab.active { font-weight: bold; text-decoration: underline; }
-.midi-qol-hub .midi-hub-tab-body, .midi-qol-hub .midi-hub-bar, .midi-qol-hub .midi-hub-row, .midi-qol-hub .midi-hub-actions { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
-.midi-qol-hub .midi-hub-tab-body { flex-direction: column; align-items: stretch; max-height: 40vh; overflow-y: auto; }
+.midi-qol-hub .midi-hub-bar, .midi-qol-hub .midi-hub-row, .midi-qol-hub .midi-hub-actions { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .midi-qol-hub .midi-hub-bar { min-height: 48px; border: 1px dashed transparent; border-radius: 4px; }
 .midi-qol-hub .midi-hub-bar:hover { border-color: var(--color-border-light-2, #777); }
 /* The bar's empty space after its buttons: the drop hint is its tooltip */
 .midi-qol-hub .midi-hub-drop-space { flex: 1 1 2rem; align-self: stretch; min-width: 2rem; }
 .midi-qol-hub .midi-hub-use { position: relative; width: 44px; height: 44px; padding: 0; flex: none; border-radius: 6px; }
-.midi-qol-hub .midi-hub-use img { width: 100%; height: 100%; border: none; border-radius: 6px; }
+.midi-qol-hub .midi-hub-use img, .midi-qol-hub .midi-hub-hand-item img { width: 100%; height: 100%; border: none; border-radius: 6px; }
 .midi-qol-hub .midi-hub-use .midi-hub-mark { position: absolute; left: 2px; top: 2px; }
 .midi-qol-hub .midi-hub-use .midi-hub-count { position: absolute; right: 2px; bottom: 0; font-size: 0.7rem; text-shadow: 0 0 3px #000; }
 .midi-qol-hub .midi-hub-use.midi-hub-unusable { filter: grayscale(1) brightness(0.5); }
 .midi-qol-hub .midi-hub-use.midi-hub-marked { filter: brightness(0.7); outline: 2px solid #c9a227; outline-offset: -2px; }
 .midi-qol-hub .midi-hub-use.midi-hub-allowed { box-shadow: 0 0 6px 2px #d4af37; }
 .midi-qol-hub .midi-hub-action, .midi-qol-hub .midi-hub-multi { width: auto; flex: none; display: inline-flex; gap: 0.3rem; align-items: center; }
-.midi-qol-hub .midi-hub-action.midi-hub-unusable, .midi-qol-hub .midi-hub-multi.midi-hub-unusable { opacity: 0.45; }
+.midi-qol-hub :is(.midi-hub-action, .midi-hub-multi, .midi-hub-menu-choice).midi-hub-unusable { opacity: 0.45; }
 .midi-qol-hub .midi-hub-multiattack { display: inline-flex; gap: 4px; align-items: center; flex: none; padding-right: 6px; margin-right: 2px; border-right: 2px solid var(--color-border-light-2, #777); }
 .midi-qol-hub .midi-hub-multiattack .midi-hub-multi { position: relative; width: 48px; height: 48px; justify-content: center; font-size: 1.3rem; padding: 0; }
 .midi-qol-hub .midi-hub-multiattack .midi-hub-multi-running { border-color: #d4af37; box-shadow: 0 0 4px #d4af37; }
 .midi-qol-hub .midi-hub-multi-left { position: absolute; right: 2px; bottom: 0; font-size: 0.7rem; font-weight: bold; text-shadow: 0 0 3px #000; color: #fff; }
 .midi-qol-hub.midi-hub-layout-compact .midi-hub-multiattack .midi-hub-multi { width: 34px; height: 34px; font-size: 1rem; }
-.midi-qol-hub.midi-hub-layout-tablet .midi-hub-multiattack .midi-hub-multi { width: 60px; height: 60px; }
 .midi-qol-hub .midi-hub-label { font-size: 0.75rem; opacity: 0.8; }
 .midi-qol-hub .midi-hub-offer { border: 1px solid #d4af37; border-radius: 4px; padding: 0.2rem; display: flex; flex-direction: column; gap: 2px; }
 .midi-qol-hub .midi-hub-offer button, .midi-qol-hub .midi-hub-endturn { width: 100%; }
@@ -2420,7 +2413,6 @@ li.midi-qol-after-cast-idle button { opacity: 0.5; }
 .midi-qol-hub .midi-hub-menu { position: absolute; z-index: 10; display: flex; flex-direction: column; gap: 2px; min-width: 12rem; padding: 0.3rem;
   background: rgba(15, 15, 20, 0.96); border: 1px solid var(--color-border-dark-5, #555); border-radius: 6px; box-shadow: 0 0 10px rgba(0, 0, 0, 0.7); color: var(--color-light-1, #eee); }
 .midi-qol-hub .midi-hub-menu-choice { display: flex; gap: 0.4rem; align-items: center; justify-content: flex-start; width: 100%; }
-.midi-qol-hub .midi-hub-menu-choice.midi-hub-unusable { opacity: 0.45; }
 .midi-qol-hub .midi-hub-active { border-bottom: 1px dashed #d4af37; padding-bottom: 2px; }
 .midi-qol-hub .midi-hub-filters { display: inline-flex; gap: 0.5rem; align-items: center; font-size: 0.8rem; padding-left: 0.6rem; border-left: 1px solid var(--color-border-dark-5, #555); }
 /* In a drawer's header (every list the same): the title, then the filters at the right, each kept whole, wrapping as a
@@ -2431,16 +2423,16 @@ li.midi-qol-after-cast-idle button { opacity: 0.5; }
 /* The filter button beside the tabs and its menu (above it, a filter a line) */
 .midi-qol-hub .midi-hub-filter-menu { position: relative; display: inline-flex; }
 .midi-qol-hub .midi-hub-filter-button { display: inline-flex; align-items: center; padding: 0 0.35rem; margin-left: 0.4rem; border: 1px solid transparent; border-radius: 4px; opacity: 0.75; }
-.midi-qol-hub .midi-hub-filter-button:hover, .midi-qol-hub .midi-hub-filter-button.active { opacity: 1; border-color: currentColor; }
+.midi-qol-hub .midi-hub-filter-button:is(:hover, .active) { opacity: 1; border-color: currentColor; }
+.midi-qol-hub .midi-hub-filter-button.active i { color: #d4af37; }
+.midi-qol-hub .midi-hub-filter-button.disabled { opacity: 0.3; pointer-events: none; }
 .midi-qol-hub .midi-hub-filter-pop { position: absolute; bottom: calc(100% + 4px); left: 0; z-index: 10; padding: 0.3rem; background: rgba(15, 15, 20, 0.96); border: 1px solid var(--color-border-dark-5, #555); border-radius: 6px; }
 .midi-qol-hub .midi-hub-filter-pop[hidden] { display: none; }
 .midi-qol-hub .midi-hub-filter-pop .midi-hub-filters { display: flex; flex-direction: column; align-items: stretch; gap: 0.15rem; padding-left: 0; border-left: none; }
 .midi-qol-hub .midi-hub-filter-pop .midi-hub-filter { white-space: nowrap; }
-.midi-qol-hub .midi-hub-filter-pop .midi-hub-filter[data-filter=""] { display: none; }
 .midi-qol-hub .midi-hub-filter { display: inline-flex; gap: 0.2rem; align-items: center; padding: 0 0.35rem; border: 1px solid transparent; border-radius: 4px; opacity: 0.75; }
 .midi-qol-hub .midi-hub-filter.active { border-color: currentColor; opacity: 1; font-weight: bold; }
 .midi-qol-hub .midi-hub-filter-active i { color: #d4af37; }
-.midi-qol-hub .midi-hub-tabs { padding-right: 3.5rem; }
 /* The drawer: a tab or a cost filter, above the bar (docked: over the canvas, the bar never moves; a window: inside it) */
 .midi-qol-hub .midi-hub-drawer { display: flex; flex-direction: column; background: rgba(15, 15, 20, 0.96); border: 1px solid var(--color-border-dark-5, #555); border-radius: 8px; color: var(--color-light-1, #eee); }
 .midi-qol-hub.midi-hub-is-docked .midi-hub-drawer { position: absolute; left: 0; right: 0; bottom: calc(100% + 1rem); max-height: 50vh; box-shadow: 0 0 12px rgba(0, 0, 0, 0.6); z-index: 5; }
@@ -2451,14 +2443,14 @@ li.midi-qol-after-cast-idle button { opacity: 0.5; }
 .midi-qol-hub .midi-hub-drawer-header a { opacity: 0.6; }
 .midi-qol-hub .midi-hub-drawer-header a.active, .midi-qol-hub .midi-hub-drawer-header a:hover { opacity: 1; }
 .midi-qol-hub .midi-hub-drawer-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0.3rem 0.5rem; display: flex; flex-direction: column; gap: 4px; }
-.midi-qol-hub .midi-hub-levels { display: flex; gap: 0.3rem; position: sticky; top: 0; background: inherit; z-index: 1; }
-.midi-qol-hub .midi-hub-levels a { padding: 0 0.4rem; border: 1px solid currentColor; border-radius: 3px; font-size: 0.75rem; opacity: 0.8; }
+/* The Spells drawer's level filter: the cost filters' look, at the top of the list */
+.midi-qol-hub .midi-hub-levels { display: flex; gap: 0.5rem; padding-left: 0; border-left: none; position: sticky; top: 0; background: inherit; z-index: 1; }
+.midi-qol-hub .midi-hub-filter-count { opacity: 0.8; }
 .midi-qol-hub .midi-hub-level .midi-hub-label { display: inline-flex; flex-direction: column; min-width: 4.5rem; }
 .midi-qol-hub .midi-hub-slots { display: inline-flex; gap: 2px; }
 .midi-qol-hub .midi-hub-slot { width: 7px; height: 7px; border-radius: 50%; background: #4a90e2; }
 .midi-qol-hub .midi-hub-slot.midi-hub-spent { background: transparent; border: 1px solid #4a90e2; box-sizing: border-box; }
 .midi-qol-hub .midi-hub-no-slots { opacity: 0.45; }
-.midi-qol-hub .midi-hub-bar { flex-wrap: wrap; }
 .midi-qol-hub .midi-hub-bar .midi-hub-active { display: inline-flex; gap: 4px; padding-right: 6px; margin-right: 2px; border-right: 2px solid #d4af37; }
 /* M27 hands: the active set's main and off hand first on the bar, the other sets small beside them */
 .midi-qol-hub .midi-hub-hands { display: inline-flex; align-items: center; gap: 3px; padding: 2px 6px 2px 2px; margin-right: 2px; border-right: 2px solid var(--color-border-light-2, #777); flex: none; }
@@ -2466,7 +2458,6 @@ li.midi-qol-after-cast-idle button { opacity: 0.5; }
 .midi-qol-hub .midi-hub-hand .midi-hub-use { width: 44px; height: 44px; }
 .midi-qol-hub .midi-hub-hand-off { width: 40px; height: 40px; }
 .midi-qol-hub .midi-hub-hand-off .midi-hub-use { width: 36px; height: 36px; }
-.midi-qol-hub .midi-hub-hand-item img { width: 100%; height: 100%; border: none; border-radius: 6px; }
 .midi-qol-hub .midi-hub-hand-item { display: block; width: calc(100% - 4px); height: calc(100% - 4px); }
 .midi-qol-hub .midi-hub-hand-blocked { filter: grayscale(1) brightness(0.5); }
 .midi-qol-hub .midi-hub-hand-empty { opacity: 0.4; font-size: 1.1rem; }
@@ -2487,8 +2478,6 @@ li.midi-qol-after-cast-idle button { opacity: 0.5; }
 .midi-qol-hub .midi-hub-hand-thrown { position: relative; cursor: pointer; }
 .midi-qol-hub .midi-hub-hand-thrown img { filter: grayscale(1) brightness(0.55); }
 .midi-qol-hub .midi-hub-hand-pickup { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 1rem; text-shadow: 0 0 3px #000; }
-.midi-qol-hub .midi-hub-tab.active { font-weight: bold; text-decoration: underline; }
-.midi-qol-hub .midi-hub-tabs { flex-wrap: wrap; row-gap: 0.2rem; }
 
 /* M27 use options: sections in dnd5e's usage dialog and the no-dialog prompt */
 fieldset.midi-qol-use-options { display: flex; flex-direction: column; gap: 0.25rem; }
@@ -2507,7 +2496,7 @@ fieldset.midi-qol-use-options .midi-qol-use-options-cost { opacity: 0.8; }
 .midi-qol-hub .midi-hub-choice .midi-hub-label { min-width: 10rem; }
 .midi-qol-hub .midi-hub-standing { flex: none; width: auto; padding: 0 0.4rem; line-height: 1.4rem; font-size: 0.75rem; }
 .midi-qol-hub .midi-hub-standing.active { border-color: currentColor; font-weight: bold; }
-/* M27 party strip */
+/* The Resources tab */
 .midi-qol-hub .midi-hub-resource { display: flex; gap: 0.5rem; align-items: baseline; }
 .midi-qol-hub .midi-hub-resource .midi-hub-label { min-width: 10rem; }
 .midi-qol-hub .midi-hub-resource-count { font-variant-numeric: tabular-nums; font-weight: bold; min-width: 3rem; }
@@ -2523,7 +2512,7 @@ fieldset.midi-qol-use-options .midi-qol-use-options-cost { opacity: 0.8; }
 /* Hub layouts */
 .midi-qol-hub.midi-hub-layout-compact .midi-hub-use { width: 34px; height: 34px; }
 .midi-qol-hub.midi-hub-layout-compact .midi-hub-tabs { font-size: 0.72rem; gap: 0.4rem; }
-.midi-qol-hub.midi-hub-layout-tablet .midi-hub-use { width: 60px; height: 60px; }
+.midi-qol-hub.midi-hub-layout-tablet .midi-hub-use, .midi-qol-hub.midi-hub-layout-tablet .midi-hub-multiattack .midi-hub-multi { width: 60px; height: 60px; }
 .midi-qol-hub.midi-hub-layout-tablet .midi-hub-tabs { font-size: 1rem; gap: 1rem; }
 .midi-qol-hub.midi-hub-layout-tablet .midi-hub-tab,
 .midi-qol-hub.midi-hub-layout-tablet .midi-hub-filter { padding: 0.35rem 0.6rem; }

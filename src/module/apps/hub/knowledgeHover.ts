@@ -1,4 +1,5 @@
 import { MODULE_ID } from "../../../midi-qol.js";
+import { hubSetting } from "./layout.js";
 import { recordKnowledge } from "../../services/combatRecord/service.js";
 import { knowledgeChips } from "./recordViews.js";
 import { escape } from "./sections.js";
@@ -14,15 +15,7 @@ let card: HTMLElement | undefined;
 const remove = () => { card?.remove(); card = undefined; };
 
 export function registerKnowledgeHover() {
-  game.settings?.register(MODULE_ID, KNOWN_HOVER_SETTING as never, {
-    name: "midi-qol.KnownOnHover.Name",
-    hint: "midi-qol.KnownOnHover.Hint",
-    scope: "user",
-    config: false,
-    type: Boolean,
-    default: true,
-    onChange: () => remove()
-  } as never);
+  hubSetting(KNOWN_HOVER_SETTING, "KnownOnHover", Boolean, true, { onChange: () => remove() });
   Hooks.on("hoverToken", (token: Token.Implementation, hovered: boolean) => {
     if (hovered) show(token);
     else remove();

@@ -1,6 +1,6 @@
 import { configLabel } from "../../utils.js";
 import { i18n } from "../../../midi-qol.js";
-import { escape } from "./sections.js";
+import { escape, hubNote, hubRow } from "./sections.js";
 
 /*
  * The hub out of combat. The 2024 exploration actions (Search, Study, Influence, Hide) in the
@@ -20,27 +20,22 @@ const skillLabel = (id: string) => configLabel("skill", id);
 /** The exploration row of the Actions tab (out of combat) */
 export function explorationHtml(): string {
   return Object.entries(EXPLORATION).map(([action, skills]) =>
-    `<div class="midi-hub-row midi-hub-explore"><span class="midi-hub-label">${escape(i18n(`midi-qol.Explore.${action}`))}</span>${skills.map(skill =>
-      `<button type="button" class="midi-hub-action" data-hub-action="exploreSkill" data-skill="${skill}">${escape(skillLabel(skill))}</button>`).join("")}</div>`).join("");
+    hubRow(escape(i18n(`midi-qol.Explore.${action}`)), skills.map(skill =>
+      `<button type="button" class="midi-hub-action" data-hub-action="exploreSkill" data-skill="${skill}">${escape(skillLabel(skill))}</button>`).join(""), "midi-hub-explore")).join("");
 }
 
-/** The light sources on the creature: its effects that change its token's light, with the time left */
-function lightsHtml(actor: Actor.Implementation): string {
+/** The turn area out of combat: the light sources on the creature (its effects that change its token's light), with
+ * the time left */
+export function lightsHtml(actor: Actor.Implementation): string {
   const lights = actor.appliedEffects.filter(effect => (effect.changes ?? []).some(change => /(^|\.)light(\.|$)/.test(change.key ?? "")));
   return lights.map(effect => {
     const left = (effect.duration as { label?: string } | undefined)?.label;
-    return `<div class="midi-hub-note midi-hub-light"><i class="fa-solid fa-fire-flame-curved"></i> ${escape(effect.name ?? "")}${left ? ` (${escape(left)})` : ""}</div>`;
+    return hubNote("fa-solid fa-fire-flame-curved", `${escape(effect.name ?? "")}${left ? ` (${escape(left)})` : ""}`, "midi-hub-light");
   }).join("");
 }
 
-/** The turn area out of combat: light sources */
-export function outOfCombatHtml(actor: Actor.Implementation): string {
-  return lightsHtml(actor);
-}
-
-export const outOfCombatActions = {
-  exploreSkill: async ({ actor }: { actor: Actor.Implementation }, target: HTMLElement, event?: Event) => {
-    // @ts-expect-error no dnd5e-types
-    await actor.rollSkill({ skill: target.dataset.skill, event });
-  }
+/** An exploration action's skill button: the roll */
+export const exploreSkill = async ({ actor }: { actor: Actor.Implementation }, target: HTMLElement, event?: Event) => {
+  // @ts-expect-error no dnd5e-types
+  await actor.rollSkill({ skill: target.dataset.skill, event });
 };

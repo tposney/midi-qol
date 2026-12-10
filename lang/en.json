@@ -1358,7 +1358,6 @@
   "midi-qol.Hub.AllowedNow": "Allowed now",
   "midi-qol.Hub.OpenAttacks": "{kind}: {n} × {what}, without another action",
   "midi-qol.Hub.Tab": {
-    "bar": "Bar",
     "weapons": "Weapons",
     "spells": "Spells",
     "features": "Features",

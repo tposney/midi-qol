@@ -14,63 +14,21 @@ export const TRACKER_POPOUT_SETTING = "combatTrackerPopout";
 export const SCALE_SETTING = "hubScale";
 const LAYOUTS = ["normal", "compact", "tablet"] as const;
 
+/** A hub setting (shown in midi's Turn HUD window, not Foundry's list): its name and hint `midi-qol.<label>.Name/Hint` */
+export function hubSetting(key: string, label: string, type: StringConstructor | NumberConstructor | BooleanConstructor, value: unknown, extra: Record<string, unknown> = {}) {
+  game.settings?.register("midi-qol", key as never, { name: `midi-qol.${label}.Name`, hint: `midi-qol.${label}.Hint`, scope: "user", config: false, type, default: value, ...extra } as never);
+}
+const redraw = { onChange: () => void hudChanged() };
+
 export function registerLayoutSettings() {
-  game.settings?.register("midi-qol", LAYOUT_SETTING as never, {
-    name: "midi-qol.HubLayout.Name",
-    hint: "midi-qol.HubLayout.Hint",
-    scope: "user",
-    config: false,
-    type: String,
-    choices: Object.fromEntries(LAYOUTS.map(l => [l, `midi-qol.HubLayout.${l}`])),
-    default: "normal",
-    onChange: () => void hudChanged()
-  } as never);
-  game.settings?.register("midi-qol", SCALE_SETTING as never, {
-    name: "midi-qol.HubScale.Name",
-    hint: "midi-qol.HubScale.Hint",
-    scope: "user",
-    config: false,
-    type: Number,
-    range: { min: 80, max: 150, step: 5 },
-    default: 110,
-    onChange: () => void hudChanged()
-  } as never);
+  hubSetting(LAYOUT_SETTING, "HubLayout", String, "normal", { choices: Object.fromEntries(LAYOUTS.map(l => [l, `midi-qol.HubLayout.${l}`])), ...redraw });
+  hubSetting(SCALE_SETTING, "HubScale", Number, 110, { range: { min: 80, max: 150, step: 5 }, ...redraw });
   // The table's choice (the GM's), not each player's
-  game.settings?.register("midi-qol", AROUND_SETTING as never, {
-    name: "midi-qol.HubAround.Name",
-    hint: "midi-qol.HubAround.Hint",
-    scope: "world",
-    config: false,
-    type: Boolean,
-    default: false,
-    onChange: () => void hudChanged()
-  } as never);
+  hubSetting(AROUND_SETTING, "HubAround", Boolean, false, { scope: "world", ...redraw });
   // Each player's own: Foundry's combat tracker popped out as a combat they can see starts
-  game.settings?.register("midi-qol", TRACKER_POPOUT_SETTING as never, {
-    name: "midi-qol.TrackerPopout.Name",
-    hint: "midi-qol.TrackerPopout.Hint",
-    scope: "user",
-    config: false,
-    type: Boolean,
-    default: false
-  } as never);
-  game.settings?.register("midi-qol", TURN_CARD_SETTING as never, {
-    name: "midi-qol.HubTurnCard.Name",
-    hint: "midi-qol.HubTurnCard.Hint",
-    scope: "user",
-    config: false,
-    type: Boolean,
-    default: false
-  } as never);
-  game.settings?.register("midi-qol", KEYS_SETTING as never, {
-    name: "midi-qol.HubKeys.Name",
-    hint: "midi-qol.HubKeys.Hint",
-    scope: "user",
-    config: false,
-    type: Boolean,
-    default: false,
-    onChange: () => void hudChanged()
-  } as never);
+  hubSetting(TRACKER_POPOUT_SETTING, "TrackerPopout", Boolean, false);
+  hubSetting(TURN_CARD_SETTING, "HubTurnCard", Boolean, false);
+  hubSetting(KEYS_SETTING, "HubKeys", Boolean, false, redraw);
 }
 
 const layout = () => String(game.settings?.get("midi-qol", LAYOUT_SETTING as never) ?? "normal");
@@ -116,8 +74,9 @@ export function hubKey(element: HTMLElement, event: KeyboardEvent): boolean {
   return true;
 }
 
-/** The Around me tab is shown (a user setting, off by default) */
+/** The turn card is shown (a user setting, off by default) */
 export const turnCardOn = () => game.settings?.get("midi-qol", TURN_CARD_SETTING as never) === true;
+/** The Around me tab is shown (the table's setting, off by default) */
 export const aroundMeOn = () => game.settings?.get("midi-qol", AROUND_SETTING as never) === true;
 
 /**

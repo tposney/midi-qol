@@ -1,4 +1,3 @@
-import { type ActivityCell, type TurnModel } from "../../services/turnModel/model.js";
 declare const ApplicationV2: typeof import("fvtt-types/src/foundry/client/applications/api/application.mjs").default;
 export declare class MidiHub extends ApplicationV2 {
     #private;
@@ -26,13 +25,11 @@ export declare class MidiHub extends ApplicationV2 {
     _prepareContext(): Promise<Record<string, unknown>>;
     _renderHTML(): Promise<string>;
     _replaceHTML(result: string, content: HTMLElement): void;
-    /** A window takes the interface's colour scheme, as core's pop-outs do */
+    /** After a redraw: the layout and turn card applied; docked, fitted to its space; a window, the interface's colour
+     * scheme (as core's pop-outs) */
     _onRender(context: object, options: object): Promise<void>;
-    /** Listeners once, on the element (kept across renders: only its content is replaced) */
     _onFirstRender(context: object, options: object): Promise<void>;
     _onClose(options: object): Promise<void>;
-    /** The cell for an activity in the model */
-    static cell(model: TurnModel, uuid: string): ActivityCell | undefined;
 }
 /** Re-render on a change to the shown creature's model */
 export declare function setupHubRefresh(): void;
