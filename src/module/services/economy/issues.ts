@@ -5,7 +5,7 @@ import type { Activity } from "../../../globals.js";
 import { checkMechanic, configSettings, safeGetGameSetting } from "../../settings.js";
 import { checkIncapacitated, createConditionData, evalAllConditionsAsync, midiFlag, hasNoReactionsMarker } from "../../utils.js";
 import { tagValue } from "../../lib/tags.js";
-import { cost, type UseCost } from "./cost.js";
+import { attacksMax, cost, isWeaponAttack, type UseCost } from "./cost.js";
 import { attackCoveredBy } from "./openAttacks.js";
 import { budget, type BudgetKindId, budgetKinds } from "./ledger.js";
 
@@ -104,6 +104,11 @@ function budgetIssues({ actor, cost: due, activity, workflow }: IssueQuery): Use
   const raised: UseIssue[] = [];
   for (const { id: kind, label } of budgetKinds()) {
     if (!due[kind]) continue;
+    // attacksMax 0: the Attack action allows no weapon attacks (a granted or Multiattack attack still may)
+    if (kind === "action" && isWeaponAttack(activity, workflow) && attacksMax(actor) === 0 && !attackCoveredBy(actor, activity, workflow)) {
+      raised.push({ id: "noAttacks", label: i18n("midi-qol.Economy.NoAttacks"), source: "midi-qol.budget", kind });
+      continue;
+    }
     const used = budget(actor, kind).exhausted || (kind === "reaction" && hasNoReactionsMarker(actor));
     if (!used) continue;
     // The action is spent, but this attack is one of its own (Extra Attack), a granted one, or its Multiattack's next

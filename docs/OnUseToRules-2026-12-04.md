@@ -42,6 +42,51 @@ The macro action's fields:
 A macro is one action among many. A rule can roll a save, deal damage, apply an effect or change the roll without any
 macro: see the action list in the entry editor, or `MidiQOL.entries.actions()`.
 
+### What the macro is given
+
+**During a use** (the rule's event belongs to a workflow) the macro is called as on-use macros are
+(`workflow.callMacros`), with this in scope:
+
+| Variable | What it is |
+|---|---|
+| `args[0]`, `midiData` | midi's macro data, as on-use macros get it (`getMacroData`): actor and `actorUuid`; `targets`, `hitTargets`, `saves`, `failedSaves`, `criticalSaves`, `fumbleSaves` (documents) and their `...Uuids`; `attackRoll`, `attackTotal`, `attackD20`; `damageRolls`, `damageTotal`, `damageDetail`, `damageList`; `isCritical`, `isFumble`; `itemData`, `itemUuid`, `itemCardUuid`; `macroPass`, `tag`; `workflow`; `options` (below) |
+| `workflow` | the Workflow |
+| `rolledItem` (and `item`), `rolledActivity` | the item and activity in use |
+| `macroItem`, `macroActivity` | the item and activity the macro belongs to |
+| `actor`, `token`, `tokenDocument` | the user of the item; for `tag: "TargetOnUse"` the target |
+| `options` | the event's data: see below |
+
+- `tag`: the rule's `tag`, else `"Entry"`.
+- `macroPass`: the rule's `pass`, else the use point it runs at when it gives a tag (`postActiveEffects` for
+  `point:use.postActiveEffects`), else `entry.<event>` (`entry.use.damageRolled`).
+- `options` is:
+  - a table line's (an on-use line still in a table): that pass's own data, as before;
+  - a converted line at a use point (`tag` given, `on: "point:..."`): the point's data; for `tag: "TargetOnUse"`
+    `{ actor, token, tokenDocument }` of the target, as target macros always had;
+  - any other rule: `{ entryId, entryEvent, target, event }`: the rule's id, the event's id, the event's target and
+    the event's own payload (a fact's payload, a point's context).
+
+**Outside a use** (an effect's turn start or end, a region event, a fact with no workflow) the macro is run directly
+(`macro.execute`), with no `args` and no workflow. In scope:
+
+| Variable | What it is |
+|---|---|
+| `actor`, `token` | the creature whose rule it is (the event's creature) |
+| `item` | the rule's item |
+| `activity` | the rule's activity, else the one in use |
+| `entry` | the rule itself |
+| `entryId`, `entryEvent`, `target`, `event` | as `options` above |
+
+**Which macro runs.** `name` is `ItemMacro` (the default), `ActivityMacro`, a world macro's name or uuid, or
+`function.<path>`. `ownMacro: true`: the used activity's macro, else the item's. In a rule an effect gave (form 2),
+`ItemMacro` / `ActivityMacro` are the effect's item and the activity that applied it; with that item gone (a potion
+drunk), the copy of the item kept with the effect. A stored macro must pass midi's macro approval first.
+
+**What it returns.** `false`, or `{ haltEffectsApplication: true }`: the action fails (the rule's `else` runs), and at
+a point that can be cancelled (`on: "point:..."`) the point is cancelled. A table's on-use lines run through the same
+action collect every return value (`context.results`) and read them as the pass always did (false at preItemRoll,
+rolls at isSave); see *What is not the same* for a rule's.
+
 ## Most macros don't need to stay macros
 
 Converting the table keeps your macros running. Many on-use macros only check a condition and then deal damage,

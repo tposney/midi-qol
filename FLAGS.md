@@ -1616,7 +1616,7 @@ Track action economy usage. All action tracking flags are **Direct** (boolean/nu
 | `flags.midi-qol.actions.reaction` | Direct | Reaction used (true/false) |
 | `flags.midi-qol.actions.reactionsUsed` | Direct | Number of reactions used |
 | `flags.midi-qol.actions.reactionCombatRound` | Direct | Round reaction was used |
-| `flags.midi-qol.actions.reactionsMax` | Direct | Reactions allowed before the actor is marked as having used its reaction (default 1) |
+| `flags.midi-qol.actions.reactionsMax` | Direct | Reactions allowed before the actor is marked as having used its reaction (default 1; 0: none) |
 | `flags.midi-qol.actions.reactionsReset` | Direct | When reactions reset, if not the default: `eachTurn` (after one turn), `rest` (on a rest), `never` |
 
 ### Bonus Action Tracking
@@ -1626,8 +1626,20 @@ Track action economy usage. All action tracking flags are **Direct** (boolean/nu
 | `flags.midi-qol.actions.bonus` | Direct | Bonus action used (true/false) |
 | `flags.midi-qol.actions.bonusActionsUsed` | Direct | Number of bonus actions used |
 | `flags.midi-qol.actions.bonusActionCombatRound` | Direct | Round bonus action was used |
-| `flags.midi-qol.actions.bonusActionsMax` | Direct | Bonus actions allowed before the actor is marked as having used its bonus action (default 1) |
+| `flags.midi-qol.actions.bonusActionsMax` | Direct | Bonus actions allowed before the actor is marked as having used its bonus action (default 1; 0: none) |
 | `flags.midi-qol.actions.bonusActionsReset` | Direct | When bonus actions reset, if not the default: `eachTurn` (after one turn), `rest` (on a rest), `never` |
+
+### Action and Attack Limits
+
+The four budgets (`actionsMax`, `attacksMax`, `reactionsMax`, `bonusActionsMax`) are number fields starting at 1, so
+`upgrade` and `downgrade` compare numbers whatever order the effects apply in. A limit must apply after the features'
+upgrades (default priority 40): Slow's `attacksMax` override 1 does (an override's default priority is 50). 0 means none.
+
+| Flag | Access | Description |
+|------|--------|-------------|
+| `flags.midi-qol.actions.actionsMax` | Direct | Actions allowed each turn (default 1) |
+| `flags.midi-qol.actions.actionsReset` | Direct | When actions reset, if not the default: `eachTurn` (after one turn), `rest` (on a rest), `never` |
+| `flags.midi-qol.actions.attacksMax` | Direct | Weapon attacks the Attack action allows (default 1; 0: none). midi's Extra Attack overlays upgrade it (2, 3, 4); without one, midi counts features with the identifiers `extra-attack`, `two-extra-attacks`, `three-extra-attacks` |
 
 ---
 

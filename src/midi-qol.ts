@@ -292,7 +292,7 @@ export async function busyWait(milliSeconds: number) {
 }
 
 /** The `flags.midi-qol.*` effect change keys midi registers with DAE, each with the field type DAE applies it as */
-export let midiFlags: { name: string, type?: string }[] = [];
+export let midiFlags: { name: string, type?: string | foundry.data.fields.DataField.Any | (abstract new (...args: never[]) => unknown) }[] = [];
 // Handle both init orderings: DAE's init may fire before or after midi's init.
 // midiInitComplete tracks whether midi's init has set up GameSystemConfig/allAttackTypes.
 let daeAddAutoFields: Function | null = null;
@@ -1999,12 +1999,20 @@ function setupMidiFlags() {
       daeFieldBrowserFields.push(`flags.${MODULE_ID}.rollModifiers.damage.${it}.${dt}`);
     })
   })
-  untyped(`flags.${MODULE_ID}.actions.reactionsMax`);
-  daeFieldBrowserFields.push(`flags.${MODULE_ID}.actions.reactionsMax`);
+  // The action economy's budgets: numbers starting from 1, so Upgrade/Downgrade compare them (Extra Attack attacksMax
+  // upgrade 2, at 40; Slow override 1, at 50, after it); 0: none
+  const budgetMax = (flag: string) => {
+    midiFlags.push({ name: flag, type: new NumberField({ required: true, nullable: false, integer: true, min: 0, initial: 1 }) });
+    daeFieldBrowserFields.push(flag);
+  };
+  budgetMax(`flags.${MODULE_ID}.actions.actionsMax`);
+  budgetMax(`flags.${MODULE_ID}.actions.attacksMax`);
+  budgetMax(`flags.${MODULE_ID}.actions.reactionsMax`);
+  budgetMax(`flags.${MODULE_ID}.actions.bonusActionsMax`);
+  untyped(`flags.${MODULE_ID}.actions.actionsReset`);
+  daeFieldBrowserFields.push(`flags.${MODULE_ID}.actions.actionsReset`);
   untyped(`flags.${MODULE_ID}.actions.reactionsReset`);
   daeFieldBrowserFields.push(`flags.${MODULE_ID}.actions.reactionsReset`);
-  untyped(`flags.${MODULE_ID}.actions.bonusActionsMax`);
-  daeFieldBrowserFields.push(`flags.${MODULE_ID}.actions.bonusActionsMax`);
   untyped(`flags.${MODULE_ID}.actions.bonusActionsReset`);
   daeFieldBrowserFields.push(`flags.${MODULE_ID}.actions.bonusActionsReset`);
   // nbs(`flags.${MODULE_ID}.actions.reactionUsed`);

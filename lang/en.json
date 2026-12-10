@@ -1124,6 +1124,7 @@
   "midi-qol.bonusActionUsed": "Bonus Action used",
   "midi-qol.Economy.TurnWindow": "Turn: actions used",
   "midi-qol.Economy.ActionUsed": "The action has already been used this turn",
+  "midi-qol.Economy.NoAttacks": "The Attack action allows no attacks",
   "midi-qol.Economy.KindUsed": "{kind} already used",
   "midi-qol.Multiattack.Title": "Multiattack: {name}",
   "midi-qol.Multiattack.Closed": "No Multiattack is open for this creature this turn.",

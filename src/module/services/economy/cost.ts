@@ -74,10 +74,14 @@ export function cost(activity: Activity, workflow?: Workflow): UseCost {
 /** Features that set the Attack action's attacks, by identifier (the most of those the actor has) */
 export const ATTACK_FEATURES: Record<string, number> = { "extra-attack": 2, "two-extra-attacks": 3, "three-extra-attacks": 4 };
 
-/** The Attack action's attacks: flags.midi-qol.actions.attacksMax, else what the actor's features give (Extra Attack), else 1 */
+/**
+ * The Attack action's attacks: flags.midi-qol.actions.attacksMax (a number from 1; features' effects upgrade it, limits
+ * downgrade it; 0: none), else what the actor's features give by identifier (items without the effect), else 1
+ */
 export function attacksMax(actor: Actor.Implementation): number {
-  const value = Number(actionFlag(actor, "attacksMax"));
-  if (Number.isFinite(value) && value >= 1) return Math.floor(value);
+  const flag = actionFlag(actor, "attacksMax");
+  const value = flag === undefined || flag === null || flag === "" ? NaN : Number(flag);
+  if (Number.isFinite(value)) return Math.max(0, Math.floor(value));
   const identified = (actor as unknown as { identifiedItems?: Map<string, Set<unknown>> }).identifiedItems;
   let most = 1;
   for (const [identifier, items] of identified ?? []) {
@@ -218,7 +222,7 @@ export async function chargeUse(workflow: Workflow): Promise<UseCost> {
       await spend(actor, "action", { count: 0, counters: { attacksLeft: attacksLeft - 1, ...(leveledSpell ? { leveledSpell: true } : {}) } });
       await grantLightExtraAttack(actor, workflow.item as Item.Implementation | undefined);
     } else if (!turn.exhausted) {
-      await spend(actor, "action", { counters: { ...(weaponAttack ? { attacksLeft: attacksMax(actor) - 1 } : {}), ...(leveledSpell ? { leveledSpell: true } : {}) } });
+      await spend(actor, "action", { counters: { ...(weaponAttack ? { attacksLeft: Math.max(0, attacksMax(actor) - 1) } : {}), ...(leveledSpell ? { leveledSpell: true } : {}) } });
       charged.action = 1;
       if (weaponAttack) await grantLightExtraAttack(actor, workflow.item as Item.Implementation | undefined);
     }
@@ -232,13 +236,13 @@ export async function spendAttack(actor: Actor.Implementation): Promise<void> {
   const turn = budget(actor, "action");
   const attacksLeft = Number(turn.counters.attacksLeft ?? 0);
   if (turn.window && attacksLeft > 0) await spend(actor, "action", { count: 0, counters: { attacksLeft: attacksLeft - 1 } });
-  else if (!turn.exhausted) await spend(actor, "action", { counters: { attacksLeft: attacksMax(actor) - 1 } });
+  else if (!turn.exhausted) await spend(actor, "action", { counters: { attacksLeft: Math.max(0, attacksMax(actor) - 1) } });
 }
 
 /** Whether the actor has an attack left this turn (one left on the turn window, or its action) */
 export function canAttack(actor: Actor.Implementation): boolean {
   const turn = budget(actor, "action");
-  return (!!turn.window && Number(turn.counters.attacksLeft ?? 0) > 0) || !turn.exhausted;
+  return (!!turn.window && Number(turn.counters.attacksLeft ?? 0) > 0) || (!turn.exhausted && attacksMax(actor) > 0);
 }
 
 export const costContributorsApi = { register: registerCostContributor, entries: () => contributors.entries().map(entry => entry.id) };

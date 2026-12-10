@@ -250,7 +250,8 @@ export function applyOverlayData(item: Item.Implementation): Promise<boolean> {
   const check = (overlayChecks.get(key) ?? Promise.resolve(false)).catch(() => false)
     .then(async () => {
       if (!stillHeld(item)) return false;
-      const changed = await applyOverlayDataNow(item);
+      // An item deleted while its overlay was being added: nothing left to change
+      const changed = await applyOverlayDataNow(item).catch((err: unknown) => { if (stillHeld(item)) throw err; return false; });
       if (stillHeld(item)) await syncCatGuard(item);
       return changed;
     });

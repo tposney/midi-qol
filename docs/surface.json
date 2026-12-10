@@ -835,6 +835,9 @@
   ],
   "flags": [
     "actions",
+    "actions.actionsMax",
+    "actions.actionsReset",
+    "actions.attacksMax",
     "actions.bonus",
     "actions.bonusActionsMax",
     "actions.bonusActionsReset",
