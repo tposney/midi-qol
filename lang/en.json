@@ -1602,7 +1602,7 @@
   },
   "midi-qol.RollModeGMOwners": "Private (GM, owner and targets' owners)",
   "midi-qol.HideRequirement.Name": "Where a creature can hide",
-  "midi-qol.HideRequirement.Hint": "A hide with a DC (midi's Hide, CPR's, a rule's) needs the creature unseen by every enemy, or behind three-quarters or total cover from it. A feature can widen that: flags.midi-qol.hide.dimLight (dim light or darkness is enough), flags.midi-qol.hide.behindLarger (a creature at least one size larger is enough). A hide set from the Token HUD is never checked.",
+  "midi-qol.HideRequirement.Hint": "A hide with a DC (midi's Hide, CPR's, a rule's) needs the creature unseen by every enemy, or behind three-quarters or total cover from it. A feature can widen that: flags.midi-qol.hide.dimLight (dim light or darkness is enough), flags.midi-qol.hide.behindLarger (a creature at least one size larger is enough), flags.midi-qol.hide.plainSight (anywhere, even in sight). A hide set from the Token HUD is never checked.",
   "midi-qol.HideRequirementOptions": {
     "enforce": "Enforced: a hide in the open fails",
     "tell": "Reported to the GM: the hide goes ahead",

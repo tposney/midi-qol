@@ -9,6 +9,7 @@ import { sensesModes } from "../services/perception/service.js";
  * A creature's features widen that, per enemy that sees it:
  *   flags.midi-qol.hide.dimLight      dim light or darkness where it stands is enough (Skulker, Mask of the Wild)
  *   flags.midi-qol.hide.behindLarger  a creature at least one size larger between it and the enemy is enough (Naturally Stealthy)
+ *   flags.midi-qol.hide.plainSight    anywhere, even in an enemy's sight (Hide in Plain Sight, a GM's ruling)
  */
 
 export type LightLevel = "bright" | "dim" | "dark";
@@ -63,6 +64,7 @@ export function hidingSpot(hider: TokenDocument.Implementation): HidingSpot {
   const actor = hider.actor;
   const conditionData = actor ? createConditionData({ actor }) : {};
   const allows = (flag: string) => !!actor && !!evalAllConditions(actor, `flags.${MODULE_ID}.hide.${flag}`, conditionData);
+  if (allows("plainSight")) return { seenBy: [] };
   const dimLight = allows("dimLight") && lightLevelAt(centre(hider)) !== "bright";
   const behindLarger = allows("behindLarger");
   const seenBy = (hider.parent?.tokens.contents ?? []).filter(enemy => {

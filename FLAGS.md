@@ -1599,6 +1599,7 @@ Flags marked **Truthy** are read as stored values, not evaluated per use: a CUST
 | `flags.midi-qol.hidden.checked` | Direct | On the Hiding condition effect: already held to where the creature can hide (midi's hide), so not checked again as it is created |
 | `flags.midi-qol.hide.dimLight` | Boolean | Where the creature can hide: dim light or darkness where it stands is enough against an enemy that sees it |
 | `flags.midi-qol.hide.behindLarger` | Boolean | Where the creature can hide: a creature at least one size larger between it and an enemy that sees it is enough |
+| `flags.midi-qol.hide.plainSight` | Boolean | Where the creature can hide: anywhere, even in an enemy's sight |
 | `token.flags.midi-qol.visionSourceHeight` | Direct | Token flag: height (0-100% of the token's height) its vision originates from. Overrides the vision height setting |
 | `token.flags.midi-qol.visionTargetHeight` | Direct | Token flag: height (0-100% of the token's height) at which other tokens test whether they can see it |
 

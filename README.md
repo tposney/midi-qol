@@ -683,7 +683,7 @@ On dnd5e 6 midi's advantage and disadvantage sources (flanking, unseen/invisible
 |---|---|
 | Interactions | Hide, Search, Stabilize, Help, Grapple and Shove (and other modules' interactions) on the Token HUD's Interactions button and to macros (MidiQOL.interactions). |
 | Grapples made by | Automatic: CAT's grapple when CAT is active (with its own Escape), else midi's (dnd5e's Grappled status, Escape and Release interactions, dragging). *Automatic / Midi-QOL / CAT* |
-| Where a creature can hide | A hide with a DC (midi's Hide, CPR's, a rule's) needs the creature unseen by every enemy, or behind three-quarters or total cover from it. A feature can widen that: flags.midi-qol.hide.dimLight (dim light or darkness is enough), flags.midi-qol.hide.behindLarger (a creature at least one size larger is enough). A hide set from the Token HUD is never checked. *Enforced: a hide in the open fails / Reported to the GM: the hide goes ahead / Not checked* |
+| Where a creature can hide | A hide with a DC (midi's Hide, CPR's, a rule's) needs the creature unseen by every enemy, or behind three-quarters or total cover from it. A feature can widen that: flags.midi-qol.hide.dimLight (dim light or darkness is enough), flags.midi-qol.hide.behindLarger (a creature at least one size larger is enough), flags.midi-qol.hide.plainSight (anywhere, even in sight). A hide set from the Token HUD is never checked. *Enforced: a hide in the open fails / Reported to the GM: the hide goes ahead / Not checked* |
 | Skills a Search uses | The skills a creature can search with: the Search interaction offers these, and a Search item's check with another skill finds nothing. Each hidden thing also says which skills can find it (a hiding creature: Perception). |
 | The GM confirms what a Search finds | Before a Search reveals what it found (hiding creatures, secret doors, traps), the GM is asked. Off: revealed at once. |
 
@@ -1410,6 +1410,7 @@ midi adds these special durations to DAE, which expires the effects:
 |---|---|
 | `flags.midi-qol.hide.dimLight` | Dim light or darkness where the creature stands is enough (Skulker, Mask of the Wild) |
 | `flags.midi-qol.hide.behindLarger` | A creature at least one size larger between it and the enemy is enough (Naturally Stealthy) |
+| `flags.midi-qol.hide.plainSight` | It can hide anywhere, even in an enemy's sight (Hide in Plain Sight) |
 
 **Search** is a check with one of the skills the GM allows (setting *Skills a Search uses*: Perception and Investigation by default). It finds what is hidden within Search's reach that the searcher could see there:
 

@@ -1820,11 +1820,13 @@ function setupMidiFlags() {
   daeFieldBrowserFields.push(`flags.${MODULE_ID}.initiativeNoDisadv`);
   booleanFormula(`flags.${MODULE_ID}.ignoreNearbyFoes`);
   daeFieldBrowserFields.push(`flags.${MODULE_ID}.ignoreNearbyFoes`);
-  // Where the creature can hide (lib/hidingSpot.ts): dim light is enough; a creature at least one size larger is enough
+  // Where the creature can hide (lib/hidingSpot.ts): dim light is enough; a creature at least one size larger is enough; anywhere
   booleanFormula(`flags.${MODULE_ID}.hide.dimLight`);
   daeFieldBrowserFields.push(`flags.${MODULE_ID}.hide.dimLight`);
   booleanFormula(`flags.${MODULE_ID}.hide.behindLarger`);
   daeFieldBrowserFields.push(`flags.${MODULE_ID}.hide.behindLarger`);
+  booleanFormula(`flags.${MODULE_ID}.hide.plainSight`);
+  daeFieldBrowserFields.push(`flags.${MODULE_ID}.hide.plainSight`);
   booleanFormula(`flags.${MODULE_ID}.noOpportunityAttacks`);
   daeFieldBrowserFields.push(`flags.${MODULE_ID}.noOpportunityAttacks`);
   booleanFormula(`flags.${MODULE_ID}.ignoreDisengage`);
