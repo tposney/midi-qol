@@ -26,6 +26,8 @@ export interface AutomationNote {
   atUse?: boolean;
   /** The item's own macro (no module to name) */
   own?: boolean;
+  /** Not code: where an installed automation came from (`name` says so; `when` is empty) */
+  installed?: boolean;
   notes?: string;
   settings?: readonly { label: string, value: string }[];
   /** Its code, when the document holds it (an item macro) */
@@ -142,9 +144,9 @@ function catDescribe(document: object): AutomationNote[] {
     if (atUse.length) notes.push({ ...base, when: atUse, atUse: true });
     if (other.length) notes.push({ ...base, when: other });
   }
-  // An automation CAT installed with no macros of its own (its activities and effects do the work)
+  // An automation CAT installed with no macros of its own (its activities and effects do the work): where it came from
   if (cat.automation?.source && !refs.size)
-    notes.push({ source: sourceName(cat.automation.source), name: say("Cat.Installed"), when: [say("Cat.NoMacros")],
+    notes.push({ source: sourceName(cat.automation.source), name: say("Cat.Installed", { source: sourceName(cat.automation.source) }), when: [], installed: true,
       ...(cat.automation.version ? { version: cat.automation.version } : {}), ...(cat.automation.notes ? { notes: cat.automation.notes } : {}) });
   return notes;
 }

@@ -10,6 +10,8 @@ export interface AutomationNote {
     atUse?: boolean;
     /** The item's own macro (no module to name) */
     own?: boolean;
+    /** Not code: where an installed automation came from (`name` says so; `when` is empty) */
+    installed?: boolean;
     notes?: string;
     settings?: readonly {
         label: string;

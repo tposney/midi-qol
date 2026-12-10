@@ -4185,7 +4185,7 @@
   "midi-qol.EntryEditor.Automation.NotRunByOnUse": "when an effect's macro runs it (no on-use macro does)",
   "midi-qol.EntryEditor.Automation.Source.midi": "Midi-QOL",
   "midi-qol.EntryEditor.Automation.Cat.NotRegistered": "its macro isn't registered (is its module active?)",
-  "midi-qol.EntryEditor.Automation.Cat.Installed": "installed automation",
+  "midi-qol.EntryEditor.Automation.Cat.Installed": "Installed from {source}",
   "midi-qol.EntryEditor.Automation.Cat.NoMacros": "no code of its own: its activities, effects and rules do the work",
   "midi-qol.EntryEditor.Automation.Cat.Pass.preTargeting": "before targets are chosen",
   "midi-qol.EntryEditor.Automation.Cat.Pass.preItemRoll": "before the use rolls",
