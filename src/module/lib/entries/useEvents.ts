@@ -176,6 +176,22 @@ export async function raiseDamaged(target: TokenDocument.Implementation | undefi
 }
 const raisingDamaged = new Set<string>();
 
+/**
+ * `damaging` / `healing` for damage applied outside a use (applyTokenDamage): the creature's own context, whoever deals
+ * it as `event.actor`; `damage` (worked out only when it has rules for it) becomes `event.damage`. Returns the damage
+ * changes its rules made. A creature already in `chain` (its rules dealt this damage, however indirectly) is not asked again
+ */
+export async function raiseDamaging(target: TokenDocument.Implementation, eventId: "damaging" | "healing", event: Record<string, unknown>,
+  damage: () => unknown, chain: readonly string[] = []): Promise<NonNullable<EventContext["damageChanges"]>> {
+  const actor = target.actor;
+  if (!actor?.uuid || chain.includes(actor.uuid)) return [];
+  const context: EventContext = { actor, target, event, damageChanges: [], damageChain: [...chain, actor.uuid] };
+  if (!anyEntries(eventId, context)) return [];
+  event.damage = damage();
+  await runEvent(eventId, context);
+  return context.damageChanges ?? [];
+}
+
 /** Damage applied that no request raises the rules of (creature.damaged): a use's own are raised by its request */
 function onDamageFact(payload: Readonly<DamageApplied>) {
   if (payload.rulesRaised || payload.direct) return;
@@ -337,6 +353,7 @@ function applyNow(run: ActionRun, token: TokenDocument.Implementation, type: str
   const workflow = run.context.workflow;
   return applyTokenDamage([{ type, value: amount, properties: new Set<string>() }], amount, new Set([token]), undefined, new Set(),
     { forceApply: true, label: "defaultDamage", existingDamage: [], superSavers: new Set(), semiSuperSavers: new Set(),
+      sourceActor: run.found.actor, damageChain: run.context.damageChain,
       ...(workflow ? { workflow, note: { label: labelOf(run) } } : {}) });
 }
 
@@ -418,7 +435,9 @@ async function damageChangeAction(run: ActionRun) {
   const workflow = run.context.workflow;
   const action = run.action as { stage?: DamageStage, amount?: number | string, multiplier?: number | string, keepAt?: number | string, damageTypes?: string[] };
   const spec = { stage: action.stage, amount: action.amount, multiplier: action.multiplier, keepAt: action.keepAt, types: action.damageTypes };
-  if (!workflow) return;
+  // Damage applied outside a use: the changes go with that damage
+  const own = run.context.damageChanges;
+  if (!workflow && !own) return;
   const stage = spec.stage ?? "complete";
   if (!DAMAGE_STAGES.includes(stage)) {
     console.warn(`midi-qol | entry ${run.found.entry.id}: unknown damage stage ${stage}`);
@@ -430,6 +449,11 @@ async function damageChangeAction(run: ActionRun) {
     const keepAt = typeof spec.keepAt === "string" ? await rolled(spec.keepAt, rollData) : spec.keepAt;
     return { label: labelOf(run), ...(amount !== undefined ? { amount } : {}), ...(multiplier !== undefined ? { multiplier } : {}), ...(keepAt !== undefined ? { keepAt } : {}), ...(spec.types ? { types: spec.types } : {}) };
   };
+  if (own) {
+    own.push({ stage, change: await changeFor(run.conditionData) });
+    return;
+  }
+  if (!workflow) return;
   const store = contributionsOf(workflow).damageChanges;
   const target = run.context.target;
   if (target) {
@@ -605,9 +629,10 @@ async function abortAction(run: ActionRun) {
   workflow.aborted = true;
 }
 
-/** A damage change for one target of the use (a transfer: what moves to another creature or a pool) */
-export function addTargetDamageChange(workflow: Workflow, targetUuid: string, stage: DamageStage, change: DamageChange): void {
-  contributionsOf(workflow).damageChanges.push({ targetUuid, stage, change });
+/** A damage change for the event's target (a transfer: what moves to another creature or a pool): the use's, or damage applied outside one */
+export function addTargetDamageChange(run: ActionRun, targetUuid: string, stage: DamageStage, change: DamageChange): void {
+  if (run.context.damageChanges) run.context.damageChanges.push({ stage, change });
+  else if (run.context.workflow) contributionsOf(run.context.workflow).damageChanges.push({ targetUuid, stage, change });
 }
 
 /** AC changes the target's entries made for this use's attack, not yet taken by the hit check */
@@ -718,8 +743,9 @@ export function registerUseEvents() {
     for: ({ stage, options }) => {
       const workflow = workflowOfDamage(options as { midi?: { itemCardUuid?: string } });
       const targetUuid = (options as { midi?: { targetUuid?: string } }).midi?.targetUuid;
-      return contributions.get(workflow!)?.damageChanges
-        .filter(c => c.stage === stage && (!c.targetUuid || c.targetUuid === targetUuid)).map(c => c.change);
+      // The use's, then those of damage applied outside a use (kept with that damage)
+      return [...(contributions.get(workflow!)?.damageChanges.filter(c => !c.targetUuid || c.targetUuid === targetUuid) ?? []), ...(options.midi?.damageChanges ?? [])]
+        .filter(c => c.stage === stage).map(c => c.change);
     }
   }, { label: "midi-qol.Services.Member.rules" });
 }

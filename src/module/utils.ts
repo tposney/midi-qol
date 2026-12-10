@@ -50,6 +50,7 @@ import { collectResponses, type ResponseOffer, type ResponseQuery } from "./serv
 import { setStandingChoice, standingKey, reactionStanding, standingChoiceOptions, wireStandingSelects, ASK_ONLY_CHOICES, REACTION_CHOICES, type StandingChoice } from "./services/rollBonuses/standing.js";
 import { ENTRIES_KEY } from "./lib/entries/givenEntries.js";
 import { hasEventEntries, eventOfTrigger, targetEvent } from "./lib/entries/responseEvents.js";
+import { raiseDamaging } from "./lib/entries/useEvents.js";
 import { dice3dEnabled, installedModules } from "./setupModules.js";
 import { concentrationCheckItemDisplayName } from "./Hooks.js";
 
@@ -374,6 +375,9 @@ export async function applyTokenDamageMany(
   return applyTargetDamages(entries, item, options, { saveMultiplier: () => 1, uncannyDodge: false });
 }
 
+/** A damage list's amounts by type (event.damage of damaging / healing) */
+const damageByType = (list: DamageDescription[] | undefined) => (list ?? []).reduce((acc: Record<string, number>, d) => { acc[d.type] = (acc[d.type] ?? 0) + (d.value ?? 0); return acc; }, {});
+
 interface TargetDamageEntry {
   token: TokenOrDocument;
   damageDetail: DamageDescription[];
@@ -387,7 +391,12 @@ interface TargetDamageEntry {
 async function applyTargetDamages(
   targetDamages: TargetDamageEntry[],
   item: Item.Implementation | null | undefined,
-  options: { workflow?: Workflow, updateOptions?: { awaitDamageApplication?: boolean, [key: string]: unknown }, forceApply?: boolean, note?: DamageNote },
+  options: { workflow?: Workflow, updateOptions?: { awaitDamageApplication?: boolean, [key: string]: unknown }, forceApply?: boolean, note?: DamageNote,
+    noConcentrationCheck?: boolean,
+    /** Who deals it, when not the use's or the item's actor (a rule's bearer): `event.actor` of the target's damaging / healing rules */
+    sourceActor?: Actor.Implementation | null,
+    /** From a rule dealing damage: the creatures whose damaging / healing rules are running (raiseDamaging) */
+    damageChain?: readonly string[] },
   rules: { saveMultiplier: (workflow: Workflow | undefined) => number, uncannyDodge: boolean }
 ): Promise<any[]> {
   let allDamages: Record<string, DamageListEntry> = {};
@@ -405,7 +414,7 @@ async function applyTargetDamages(
     const saved = entry.saved ?? false;
     const superSaver = entry.superSaver ?? false;
     const semiSuperSaver = entry.semiSuperSaver ?? false;
-    const calcDamageOptions = targetCalcDamageOptions(actor, {
+    const buildCalcDamageOptions = () => targetCalcDamageOptions(actor, {
       targetUuid: tokenFor(entry.token)?.uuid ?? "",
       itemType: item?.type,
       sourceActorUuid: (workflow?.actor ?? item?.actor)?.uuid ?? undefined,
@@ -415,6 +424,17 @@ async function applyTargetDamages(
       uncannyDodge: rules.uncannyDodge && item?.hasAttack && midiFlagOn(actor, "uncanny-dodge"),
       damageRules
     });
+    const calcDamageOptions = buildCalcDamageOptions();
+    // The target's damaging / healing rules, as for a use's damage (no reaction prompt, no per-target hooks): what they
+    // change is kept with this damage
+    const document = tokenFor(entry.token);
+    if (document && damageDetail.some(d => d.value)) {
+      const healing = damageDetail.every(d => d.type === "healing" || d.type === "temphp");
+      const source = options.sourceActor ?? workflow?.actor ?? item?.actor;
+      const changes = await raiseDamaging(document, healing ? "healing" : "damaging", { total: entry.totalDamage, actor: source, token: source ? tokenFor(source) : undefined },
+        () => ({ rolled: damageByType(damageDetail), applied: damageByType(actor.calculateDamage(damageDetail, buildCalcDamageOptions()) || []) }), options.damageChain);
+      if (changes.length) calcDamageOptions.midi.damageChanges = changes;
+    }
     const combinedDamage: DamageDescription[] = foundry.utils.deepClone(actor.calculateDamage(damageDetail, calcDamageOptions) || []);
     const fullDamage = setupDamageDetails({
       actorId: actor.id!,
@@ -438,6 +458,7 @@ async function applyTargetDamages(
     options.updateOptions ??= {};
     options.updateOptions.awaitDamageApplication = true;
   }
+  if (options.noConcentrationCheck) options.updateOptions!.noConcentrationCheck = true;
   const cardIds: string[] = await requestReverseDamageCard({
     autoApplyDamage: configSettings.autoApplyDamage,
     actorId: (workflow?.actor ?? item?.actor)?.id,
@@ -919,8 +940,7 @@ export async function processDamageRoll(workflow: Workflow, defaultDamageType: s
       const event: Record<string, unknown> = { total: totalDamage };
       if (hasEventEntries(workflow, tokenDocument, eventId)) {
         const preview = targetDamageRecord(workflow, tokenDocument, totalDamage, hitTargets, defaultSaveMultiplier);
-        const byType = (list: DamageDescription[] | undefined) => (list ?? []).reduce((acc: Record<string, number>, d) => { acc[d.type] = (acc[d.type] ?? 0) + (d.value ?? 0); return acc; }, {});
-        event.damage = { rolled: byType(preview?.damages), applied: byType(preview?.calculatedDamages) };
+        event.damage = { rolled: damageByType(preview?.damages), applied: damageByType(preview?.calculatedDamages) };
       }
       await targetEvent(workflow, tokenDocument, eventId, event, provokes ? () => workflow.askReactionsStep(token!, workflow.tokenUuid, workflow.damageRoll ?? workflow.bonusDamageRoll ?? workflow.otherDamageRoll ?? new Roll("0"), !isHealing ? "reactiondamage" : "reactionheal", { activity: workflow.activity, item: workflow.item, workflow, workflowOptions: { damageDetail: workflow.rawDamageDetail, damageTotal: totalDamage, sourceActorUuid: workflow.actor.uuid, sourceItemUuid: workflow.item.uuid, sourceAmmoUuid: workflow.ammunition?.uuid } }) : undefined);
     }

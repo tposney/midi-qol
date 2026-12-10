@@ -49,6 +49,7 @@ export async function targetEvent(workflow: Workflow, target: TokenDocument.Impl
   ask?: () => Promise<ResponseAnswer | undefined>): Promise<ResponseAnswer | undefined> {
   const context = target ? targetContext(workflow, target, event) : undefined;
   if (!target || !context || workflow.readOnly) return ask?.();
+  if ((eventId === "damaging" || eventId === "healing") && target.actor?.uuid) context.damageChain = [target.actor.uuid];
   const has = collectEntries(eventId, context).length > 0;
   if (has) await runEvent(eventId, { ...context, offers: "automatic" });
   const automaticAC = takeACChange(workflow, target);

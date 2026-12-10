@@ -201,7 +201,7 @@ async function transferAction(run: ActionRun) {
   const target = run.context.target;
   const action = run.action as { to?: string, amount?: string | number, keep?: boolean, damageType?: string };
   const spec = { to: action.to, amount: action.amount, keep: action.keep, type: action.damageType };
-  if (!workflow || !target?.uuid) return;
+  if ((!workflow && !run.context.damageChanges) || !target?.uuid) return;
   if (run.eventId !== "damaging") {
     console.warn(`midi-qol | entry ${run.found.entry.id}: transfer at ${run.eventId} (damaging only)`);
     return;
@@ -233,9 +233,10 @@ async function transferAction(run: ActionRun) {
     const type = chosenOr(run, spec.type);
     const detail = typeof type === "string" && type ? [{ type, value: moved, properties: new Set<string>() }]
       : byType.map(([type, value], i) => ({ type, value: i === 0 ? moved - byType.slice(1).reduce((n, [, v]) => n + Math.floor(v * moved / total), 0) : Math.floor(value * moved / total), properties: new Set<string>() }));
-    await applyTokenDamage(detail, moved, new Set([other as TokenDocument.Implementation]), undefined, new Set(), { forceApply: true, label: "defaultDamage", existingDamage: [], superSavers: new Set(), semiSuperSavers: new Set() });
+    await applyTokenDamage(detail, moved, new Set([other as TokenDocument.Implementation]), undefined, new Set(), { forceApply: true, label: "defaultDamage", existingDamage: [], superSavers: new Set(), semiSuperSavers: new Set(),
+      sourceActor: target.actor, damageChain: run.context.damageChain });
   }
-  if (!spec.keep) addTargetDamageChange(workflow, target.uuid, "flatReduction", { label, amount: -moved });
+  if (!spec.keep) addTargetDamageChange(run, target.uuid, "flatReduction", { label, amount: -moved });
 }
 
 export function registerRedirection() {
