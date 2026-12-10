@@ -173,9 +173,12 @@ export function validChoice(declaration: ChoiceDeclaration, value: unknown, work
 
 function escape(text: string) { return foundry.utils.escapeHTML(text); }
 
+/** Who an allocation shares among when not the use's targets (strikes left after a target dropped), and their starting shares */
+interface Among { targets: TokenDocument.Implementation[], start?: number[] }
+
 /** The form for the choices still to answer */
-function choicesForm(declarations: ChoiceDeclaration[], workflow: Workflow, subjects?: ChoiceSubjects): string {
-  const targets = workflow.targets.documents;
+function choicesForm(declarations: ChoiceDeclaration[], workflow: Workflow, subjects?: ChoiceSubjects, among?: Among): string {
+  const targets = among?.targets ?? workflow.targets.documents;
   const rows = declarations.map((declaration, index) => {
     const label = escape(declaration.label ?? declaration.id);
     const name = `choice-${index}`;
@@ -185,7 +188,7 @@ function choicesForm(declarations: ChoiceDeclaration[], workflow: Workflow, subj
           ${declaration.min !== undefined ? `min="${declaration.min}"` : ""} ${typeof declaration.max === "number" ? `max="${declaration.max}"` : ""}></div>`;
       case "allocate": {
         const total = evaluateNumber(declaration.total, workflow) ?? 0;
-        const shares = startingShares(declaration, workflow, targets, total);
+        const shares = among?.start ?? startingShares(declaration, workflow, targets, total);
         const each = targets.map((token, t) => `<div class="form-group"><label>${escape(token.name ?? "")}</label>
           <input type="number" name="${name}-${t}" min="0" step="1" value="${shares[t]}"></div>`).join("");
         return `<fieldset><legend>${label} (${declaration.upTo ? (game.i18n?.format("midi-qol.Choice.UpTo", { total: String(total) }) ?? total) : total})</legend>${each}</fieldset>`;
@@ -210,8 +213,8 @@ function choicesForm(declarations: ChoiceDeclaration[], workflow: Workflow, subj
   return rows.join("");
 }
 
-function readForm(declarations: ChoiceDeclaration[], data: Record<string, unknown>, workflow: Workflow, subjects?: ChoiceSubjects): Record<string, ChoiceValue> {
-  const targets = workflow.targets.documents;
+function readForm(declarations: ChoiceDeclaration[], data: Record<string, unknown>, workflow: Workflow, subjects?: ChoiceSubjects, among?: Among): Record<string, ChoiceValue> {
+  const targets = among?.targets ?? workflow.targets.documents;
   const answers: Record<string, ChoiceValue> = {};
   declarations.forEach((declaration, index) => {
     const name = `choice-${index}`;
@@ -231,19 +234,19 @@ function readForm(declarations: ChoiceDeclaration[], data: Record<string, unknow
 const REMEMBERABLE: readonly ChoiceKind[] = ["damageType", "option", "ability", "skill", "creatureType"];
 
 /** Ask the choices; undefined when the dialog was closed. Answers ticked "Remember this choice" are kept for the actor */
-async function askChoices(declarations: ChoiceDeclaration[], workflow: Workflow, subjects?: ChoiceSubjects, title?: string): Promise<Record<string, ChoiceValue> | undefined> {
+async function askChoices(declarations: ChoiceDeclaration[], workflow: Workflow, subjects?: ChoiceSubjects, title?: string, among?: Among): Promise<Record<string, ChoiceValue> | undefined> {
   const actor = workflow.actor;
   for (;;) {
     // The actor's owner, with the player save time-out: on a time-out each choice's default, else its first option
     const ask = { form: FIELDS_FORM, kind: "choice", title: title || `${workflow.activity?.name ?? workflow.item?.name ?? ""}: ${game.i18n?.localize(`${MODULE_ID}.Choices.Title`)}`,
-      content: choicesForm(declarations, workflow, subjects),
+      content: choicesForm(declarations, workflow, subjects, among),
       buttons: [{ action: "ok", label: game.i18n?.localize(`${MODULE_ID}.Choices.Confirm`) ?? "OK", default: true }],
       timeoutMs: (configSettings.playerSaveTimeout ?? 0) * 1000,
       fallback: () => ({ [TIMED_OUT]: true }) };
     const data = actor ? await askOwner<Record<string, unknown>>(actor, ask) : null;
     if (!data) return undefined;
     if (data[TIMED_OUT]) return Object.fromEntries(declarations.map(declaration => [declaration.id, fallbackChoice(declaration, workflow, subjects)]));
-    const answers = readForm(declarations, data as Record<string, unknown>, workflow, subjects);
+    const answers = readForm(declarations, data as Record<string, unknown>, workflow, subjects, among);
     const invalid = declarations.filter(declaration => !validChoice(declaration, answers[declaration.id], workflow, subjects));
     if (!invalid.length) {
       const actor = workflow.actor;
@@ -303,6 +306,18 @@ export async function askEntryChoice(declaration: ChoiceDeclaration, workflow: W
   }
   const answers = await askChoices([declaration], workflow, subjects, title);
   return answers?.[declaration.id];
+}
+
+/**
+ * Share a number of strikes among creatures (Eldritch Blast's beams), asked of the actor's owner with the allocate
+ * form: { <token uuid>: strikes }, or undefined when the dialog was closed or timed out
+ */
+export async function askAllocation(workflow: Workflow, label: string, total: number, targets: TokenDocument.Implementation[], start: number[]): Promise<Record<string, number> | undefined> {
+  const declaration: ChoiceDeclaration = { id: "allocation", kind: "allocate", label, total: String(total) };
+  const value = (await askChoices([declaration], workflow, undefined, undefined, { targets, start }))?.allocation;
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const shares = value as Record<string, number>;
+  return Object.values(shares).reduce((a, b) => a + b, 0) === total ? shares : undefined;
 }
 
 /** Supplied by the caller (workflowOptions.choices, by the rule's id, as an activity's choices are), else remembered */

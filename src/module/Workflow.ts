@@ -4894,7 +4894,11 @@ export class Workflow {
    * @param split the workflow of that target's own use
    */
   async addSplitAttackResult(split: Workflow) {
-    this.hitDisplayData = { ...(this.hitDisplayData ?? {}), ...(split.hitDisplayData ?? {}) };
+    const rows = { ...(this.hitDisplayData ?? {}) };
+    // Strikes: a creature struck several times shows its hit if any strike hit (each strike's card has its own result)
+    for (const [uuid, row] of Object.entries(split.hitDisplayData ?? {}))
+      if (!rows[uuid]?.isHit || row?.isHit) rows[uuid] = row;
+    this.hitDisplayData = rows;
     this.hitTargets = this.hitTargets.union(split.hitTargets);
     this.hitTargetsEC = this.hitTargetsEC.union(split.hitTargetsEC);
     if (configSettings.autoCheckHit !== "none") await this.displayHits(this.whisperAttackCard);

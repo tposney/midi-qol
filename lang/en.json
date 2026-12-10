@@ -2578,6 +2578,10 @@
         "label": "Attack Roll Per Target",
         "hint": "Roll a separate attack roll for each target, each with its own chat card. The use places its template and confirms its targets first, then attacks each target in turn."
       },
+      "strikes": {
+        "label": "Strikes",
+        "hint": "The target count is the number of attacks (Eldritch Blast's beams, Scorching Ray's rays), each with its own attack roll and chat card. One target takes them all; with fewer targets than attacks you share them out. When a creature drops, you share the attacks left again. Whenever you share them, any other creature in range can be given some."
+      },
       "ammunitionPerTarget": {
         "label": "Ammunition",
         "hint": "Ammunition spent when the attack has several targets: one per attack roll, one for the whole use (e.g. a shotgun), or one for each target (e.g. a volley of arrows)."
@@ -2587,6 +2591,10 @@
         "hint": "If the attack roll is less than or equal to this value it is a fumble"
       }
     }
+  },
+  "midi-qol.Strikes": {
+    "Share": "Share {count} attacks",
+    "NoneStanding": "{count} attacks unused: no creature left in range"
   },
   "midi-qol.CAST": {
     "Title": {

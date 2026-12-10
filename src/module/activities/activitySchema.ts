@@ -187,7 +187,7 @@ function extendDamageCritical(schema: Fields): Fields {
 /** Extras per dnd5e activity data class (its export name in `dnd5e.dataModels.activity`). */
 const typeFields: Record<string, (schema: Fields) => Fields> = {
   AttackActivityData: () => {
-    const { StringField, NumberField } = foundry.data.fields;
+    const { BooleanField, StringField, NumberField } = foundry.data.fields;
     return {
       otherActivityAsParentType: otherActivityAsParentType(),
       attackMode: new StringField({ name: "attackMode", initial: "oneHanded" }),
@@ -195,6 +195,8 @@ const typeFields: Record<string, (schema: Fields) => Fields> = {
       // deprecated
       otherActivityUuid: new StringField({ name: "otherActivityUuid", required: false, initial: "" }),
       attackRollPerTarget: new StringField({ name: "attackRollPerTarget", initial: "default", required: true }),
+      // The target count is the number of attacks, shared among the targets (Eldritch Blast's beams)
+      strikes: new BooleanField({ name: "strikes", initial: false }),
       // Ammunition spent when the attack has several targets: default (one per attack roll), use (one), target (one each)
       ammunitionPerTarget: new StringField({ name: "ammunitionPerTarget", initial: "default", required: true }),
       fumbleThreshold: new NumberField({ name: "fumbleThreshold", initial: 1, required: false }),

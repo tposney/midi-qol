@@ -16,10 +16,11 @@ import { applyRollModifiers, applyTrackerAdvantage, computeRollModifiers, type R
 import { decideRollDialog, dialogShown, heldKeys } from "../lib/rollKeys.js";
 import { TokenDocumentSet } from "../lib/tokenDocumentSet.js";
 import { configSettings } from "../settings.js";
-import { addAttribution, areMidiKeysPressed, callActivityHooks, displayDSNForRoll, getSpeaker, getToken, isAutoFastForward, setMessageTargets, tokenSourceCenter, updateUserTargets } from "../utils.js";
+import { addAttribution, areMidiKeysPressed, callActivityHooks, checkActivityRange, checkDefeated, displayDSNForRoll, findNearby, getSpeaker, getToken, hasCondition, isAutoFastForward, setMessageTargets, tokenSourceCenter, updateUserTargets } from "../utils.js";
 import { Workflow } from "../Workflow.js";
 import { isRollOf } from "./common.js";
 import { throwDiceFor } from "../patching.js";
+import { askAllocation } from "../lib/choices.js";
 
 /*
  * MIXED wrap on AttackActivity#rollAttack: attacking again after the use and a blocked roll make no dnd5e roll.
@@ -35,6 +36,7 @@ interface AttackActivityLike extends Activity {
   ammunition?: string;
   ammunitionPerTarget?: string;
   attackRollPerTarget?: string;
+  strikes?: boolean;
   confirmAmmunition: { reason?: string, confirm: boolean, proceed: boolean };
   requireAmmunition: boolean;
   getActionType?(attackMode?: string): string;
@@ -161,12 +163,82 @@ export async function attackAgain(activity: Activity, workflow: Workflow | undef
 /** The hooks an attack roll listens to while it is configured, removed when it is done */
 const ATTACK_ROLL_HOOKS = ["dnd5e.preRollAttack", "dnd5e.postBuildAttackRollConfig", "dnd5e.rollAttack", "dnd5e.postAttackRollConfiguration", "dnd5e.postRollConfiguration"] as const;
 
+/**
+ * Strikes: the activity's target count, worked out at this use's level, is how many attacks it makes (Eldritch
+ * Blast's beams, Scorching Ray's rays); a creature may take several. Without Strikes, one attack per target.
+ */
+export function strikeCount(activity: Activity, workflow: Workflow): number {
+  const targets = workflow.targets.count;
+  if (!(activity as AttackActivityLike).strikes) return targets;
+  const count = Number(activity.target?.affects?.count);
+  return Math.max(targets, Number.isFinite(count) ? count : 0);
+}
+
+/** A creature a strike passes over: at 0 hit points, dead, defeated or unconscious */
+function downed(target: TokenDocument.Implementation): boolean {
+  const actor = target.actor;
+  if (!actor) return true;
+  const hp = foundry.utils.getProperty(actor, "system.attributes.hp.value");
+  return (typeof hp === "number" && hp <= 0) || !!checkDefeated(actor)
+    || (!!configSettings.midiUnconsciousCondition && !!hasCondition(actor, configSettings.midiUnconsciousCondition));
+}
+
+/**
+ * Who a strike can go to: the targets still standing, then the other creatures in the activity's range that the user
+ * can see (a creature can be added whenever the strikes are shared)
+ */
+function strikeCandidates(workflow: Workflow, standing: TokenDocument.Implementation[]): TokenDocument.Implementation[] {
+  const activity = workflow.activity;
+  const attacker = tokenOf(tokenFor(workflow.token));
+  const reach = Math.max(Number(activity?.range?.value) || 0, Number(activity?.range?.long) || 0);
+  if (!activity || !attacker || !reach) return standing;
+  const others = findNearby(null, attacker, reach, { includeIncapacitated: false, includeToken: false, relative: false })
+    .filter(token => token.visible && !standing.includes(token.document) && !downed(token.document)
+      && checkActivityRange(activity, attacker, new Set([token.document]), false).result !== "fail")
+    .map(token => token.document);
+  return [...standing, ...others];
+}
+
+/**
+ * The creature each of `count` strikes goes to. First share: one target takes them all, as many targets take one each,
+ * without asking. Otherwise (fewer targets than strikes, or a target dropped) the actor's owner shares them among the
+ * targets standing and the other creatures in range, starting one each on the targets and the rest on the first.
+ * Undefined: no creature to strike.
+ */
+async function planStrikes(workflow: Workflow, standing: TokenDocument.Implementation[], count: number, reshare: boolean): Promise<TokenDocument.Implementation[] | undefined> {
+  if (count <= 0) return undefined;
+  if (!reshare && standing.length === 1) return Array(count).fill(standing[0]);
+  if (!reshare && standing.length >= count) return standing.slice(0, count);
+  const candidates = strikeCandidates(workflow, standing);
+  if (!candidates.length) return undefined;
+  if (candidates.length === 1) return Array(count).fill(candidates[0]);
+  const start: number[] = candidates.map((_, c) => c < Math.min(standing.length, count) ? 1 : 0);
+  start[0] += count - start.reduce((a, b) => a + b, 0);
+  const shares = await askAllocation(workflow, i18nFormat("midi-qol.Strikes.Share", { count }), count, candidates, start);
+  return candidates.flatMap((candidate, c) => Array(shares?.[candidate.uuid ?? ""] ?? start[c]).fill(candidate));
+}
+
 export async function attackEachTarget(activity: Activity, workflow: Workflow): Promise<void> {
   // Every target, with a canvas token or not: one on another level or scene is attacked too
   const targets = workflow.targets.documents;
+  const strikes = !!(activity as AttackActivityLike).strikes;
+  let plan = strikes ? await planStrikes(workflow, targets, strikeCount(activity, workflow), false) ?? [] : targets;
   const savedTargetIds = Array.from(game.user?.targets ?? []).map(t => t.id);
   let ammunition: string | undefined;
-  for (const [index, target] of targets.entries()) {
+  for (let index = 0; index < plan.length; index++) {
+    // A strike whose creature has dropped: the strikes left are shared again, among the creatures struck so far that are
+    // still standing and any other creature in range
+    if (strikes && downed(plan[index])) {
+      const standing = [...new Set(plan)].filter(target => !downed(target));
+      const left = plan.length - index;
+      const replanned = await planStrikes(workflow, standing, left, true);
+      if (!replanned) {
+        ui.notifications?.info(i18nFormat("midi-qol.Strikes.NoneStanding", { count: left }));
+        break;
+      }
+      plan = [...plan.slice(0, index), ...replanned];
+    }
+    const target = plan[index];
     const item = workflow.item.clone({
       [`system.activities.${activity.id}.target.template.type`]: "",
       [`system.activities.${activity.id}.target.affects.type`]: "creature",
@@ -194,7 +266,7 @@ export async function attackEachTarget(activity: Activity, workflow: Workflow): 
           ...(workflow.workflowOptions ?? {}),
           targetConfirmation: "never",
           rollAttackPerTarget: true,
-          attackSplit: { index, count: targets.length, ammunition }
+          attackSplit: { index, count: plan.length, ammunition }
         }
       }
     };
@@ -559,7 +631,7 @@ const attackGetters: Record<string, PropertyDescriptor & ThisType<AttackActivity
   attacksEachTarget: {
     get(this: AttackActivityLike) {
       const own = this.attackRollPerTarget ?? "default";
-      return own === "always" || (own !== "never" && !!configSettings.attackPerTarget);
+      return !!this.strikes || own === "always" || (own !== "never" && !!configSettings.attackPerTarget);
     }
   },
   confirmAmmunition: {

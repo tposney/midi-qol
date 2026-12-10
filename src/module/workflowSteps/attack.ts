@@ -1,5 +1,5 @@
 import { runUsePass, PASS_HOOK_HANDLER, runUsePassBy } from "../steps/usePoints.js";
-import { attackEachTarget } from "../rolls/attack.js";
+import { attackEachTarget, strikeCount } from "../rolls/attack.js";
 import { tableDeclaration } from "../lib/tables.js";
 import { error, i18n } from "../../midi-qol.js";
 import { TroubleShooter } from "../apps/TroubleShooter.js";
@@ -12,9 +12,9 @@ import { Workflow, type WorkflowState } from "../Workflow.js";
 /** midi's steps: the attack roll and the hits. */
 export function registerAttackSteps(): void {
   setStepRun("midi-qol.WaitForAttackRoll", async ({ workflow }: { workflow: Workflow }): Promise<WorkflowState> => {
-    // Attack per target: this use has its targets (template, confirmation) and its cost; each target gets its own use
+    // Attack per target: this use has its targets (template, confirmation) and its cost; each target (each strike) gets its own use
     if (isActivityType(workflow.activity, "attack") && workflow.activity.attacksEachTarget
-      && workflow.targets.count > 1 && !workflow.workflowOptions?.attackSplit) {
+      && strikeCount(workflow.activity, workflow) > 1 && !workflow.workflowOptions?.attackSplit) {
       if (workflow.chatCard) await workflow.performThrottledUpdate(workflow.chatCard, { "system.midi.progress.attacksSplit": true } as ChatMessage.UpdateData);
       // The targets, filled in with each one's hit or miss as its own use resolves (addSplitAttackResult)
       const rollMode = safeGetGameSetting("core", "messageMode") as string;
