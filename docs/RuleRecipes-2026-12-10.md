@@ -47,6 +47,10 @@ new trick.
 - **A triggered use on creatures around the target** (Ice Knife's burst): `"to": "near", "near": { "within": 5, "of":
   "target", "withTarget": true, "max": "all" }`.
 - **Several attacks from one count, shared among targets** (Eldritch Blast): attack activity `strikes: true`.
+- **Damage on a miss** (Acid Arrow's splash, Graze): `"on": "use.target.each"`, `"if": "!!outcome?.attack && !outcome.attack.hit"`,
+  `damage` to the target. Not `use.target.missed`: damage there joins the use's damage, which a miss never rolls.
+- **A smite's damage doubled by the hit's critical**: the triggered use inherits the critical, but dnd5e's data must allow
+  it: the activity's `damage.critical.allow: true` (dnd5e ships Shining and Searing Smite with it off).
 - **Push on a failed save** (Thunderwave): `use.target.saveFailed` → `{ "type": "move", "push": 10, "from": "user", "to": "target" }`.
 
 ## Roll bonuses
@@ -60,6 +64,17 @@ new trick.
 
 - **Something happens on entering or ending a turn in the area** (Moonbeam, Grease): the activity's
   `regionBehavior.rules`: `[{ "trigger": "entry" | "turnEnd", "action": "useActivity", "targetId": "<activity id>" }]`.
+
+## Summoned creatures and senses
+
+- **Rules on a summoned creature** (Flaming Sphere's sphere): dnd5e's summon creates its actor (dnd5e's actors24) with its
+  features; an overlay on a feature, narrowed with `itemIds: ["<the feature's id>"]` (a generic identifier like `flames`),
+  carries the rule. Something happening around it: `"who": { "is": "near", "within": 5, "of": "self" }` (here
+  `on: "turnEnd"` → `{ "type": "save", "activity": "<its save>", "to": "event.creature" }`).
+- **Seeing invisible creatures** (See Invisibility): an effect turns on core's detection mode,
+  `token.detectionModes.seeInvisibility.enabled` / `.range`. The token shows the invisible creature (glow outline) and midi's
+  visibility checks drop the invisibility Advantage/Disadvantage. Blindsight and Truesight also see them but give more
+  (darkness, illusions, while Blinded). Tests of invisibility need midi's `optionalRules.invisAdvantage` on (the test world has it off).
 
 ## Other
 
