@@ -52,9 +52,9 @@ function itemOf(activity: Activity): Item.Implementation | undefined {
 /** One of the item's activities as an area's rule names it; "this": the activity that placed the area */
 const areaActivityOf = (item: Item.Implementation | undefined, ref: unknown, own?: Activity): Activity | undefined => ref === "this" ? own : activityOf(item, ref);
 
-/** One of the item's effects by its id or name */
+/** One of the item's effects by its id */
 function effectOf(item: Item.Implementation | undefined, ref: unknown): ActiveEffect.Implementation | undefined {
-  return typeof ref === "string" && ref ? item?.effects.find(e => e.id === ref || e.name === ref) : undefined;
+  return typeof ref === "string" && ref ? item?.effects.get(ref) : undefined;
 }
 
 /** The activity that placed an area: the behaviour's own record, else the region's (dnd5e's flag) */

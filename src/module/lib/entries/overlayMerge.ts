@@ -135,13 +135,13 @@ export function mergeOverlay(base: Stored, overlay: Stored): { merged: Stored, m
     }
   }
 
-  // Its effects: entries for the base's of the same name, else the effect itself
+  // Its effects: entries for the base's with the same id (names are translated), else the effect itself
   const effects = Array.isArray(merged.effects) ? merged.effects as Stored[] : [];
   merged.effects = effects;
   const baseEffects = [...effects];
   for (const effect of Array.isArray(overlay.effects) ? overlay.effects as Stored[] : []) {
     const entries = entriesOf(midi(effect).entries);
-    const match = record(midi(effect)).overlayReplaces ? undefined : baseEffects.find(e => e.name === effect.name && !removes.some(r => removalMatches(r, "effect", e)));
+    const match = record(midi(effect)).overlayReplaces ? undefined : baseEffects.find(e => e._id === effect._id && !removes.some(r => removalMatches(r, "effect", e)));
     if (match) {
       if (!entries.length) continue;
       const matchFlags = record(match.flags);

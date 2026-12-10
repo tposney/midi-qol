@@ -703,7 +703,7 @@ export function overlayDiff(item: Item.Implementation, base: Item.Implementation
   for (const effect of item.effects) {
     // What an overlay added, and its marker, are the overlay's already; an enchantment on the item is not the item's
     if (isOverlayPart(effect.flags) || (effect as { isAppliedEnchantment?: boolean }).isAppliedEnchantment) continue;
-    const match = base.effects.get(effect.id ?? "") ?? base.effects.find(e => e.name === effect.name);
+    const match = base.effects.get(effect.id ?? "");
     const entries = entriesBeyond(effect.getFlag(MODULE_ID, "entries"), match?.getFlag(MODULE_ID, "entries"));
     if (!match) effects.push(effect.toObject());
     else if (effectData(effect) !== effectData(match)) {
@@ -749,7 +749,7 @@ export function overlayDiff(item: Item.Implementation, base: Item.Implementation
     if (!itemActivities.some(a => a.id === activity.id || (a.type === activity.type && a.name === activity.name)))
       removes.push({ kind: "activity", name: activity.name ?? "", id: activity.id, ...(activity.type ? { type: activity.type } : {}) });
   for (const effect of base.effects)
-    if (!item.effects.some(e => e.name === effect.name))
+    if (!item.effects.has(effect.id ?? ""))
       removes.push({ kind: "effect", name: effect.name ?? "", id: effect.id ?? undefined, ...((effect.type as string) === "enchantment" ? { enchantment: true } : {}) });
   const { renamed, ...parts } = withOwnIds({ activities, effects }, base, baseActivities.map(a => a.id));
   return { ...parts, changes, ...(ownEntries ? { ownEntries } : {}), unsaid, removes, ...(Object.keys(renamed).length ? { replaces: renamed } : {}) };
@@ -1088,7 +1088,7 @@ export async function overlaySummary(overlay: Item.Implementation): Promise<Over
   }
   for (const effect of overlay.effects) {
     const role = !!effect.getFlag(MODULE_ID, "overlayRole");
-    const whole = role ? false : base ? !base.effects.some(e => e.name === effect.name) : undefined;
+    const whole = role ? false : base ? !base.effects.has(effect.id ?? "") : undefined;
     parts.push({ kind: "effect", name: effect.name ?? "", whole, entries: effect.getFlag(MODULE_ID, "entries")?.length ?? 0 });
   }
   for (const removal of removalsOf(flag))

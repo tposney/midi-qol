@@ -46,6 +46,36 @@ function withReaction(cost: BonusCost | undefined, reaction: boolean): BonusCost
   return reaction ? { ...cost, actions: { ...cost?.actions, reaction: { cost: 1, available: 1 } } } : cost;
 }
 
+/** An activity taken as a Bonus Action also costs the bonus action */
+function withBonusAction(cost: BonusCost | undefined, activity: Activityish | undefined): BonusCost | undefined {
+  const type = (activity as { activation?: { type?: string } } | undefined)?.activation?.type;
+  return type === "bonus" ? { ...cost, actions: { ...cost?.actions, bonus: { cost: 1, available: 1 } } } : cost;
+}
+
+type Slot = { level: number, value: number, max: number };
+/**
+ * A spell's activity that spends a slot: of the slots left at the spell's level or higher (as dnd5e's usage dialog
+ * offers them), the lowest is added to the cost; with `chooseSlot` the prompt's level control picks one,
+ * `@bonus.scaling` its level
+ */
+function slotCost(actor: Actor.Implementation, activity: Activityish | undefined, item: Item.Implementation | undefined, cost: BonusCost | undefined, choose: boolean): Pick<BonusCandidate, "cost" | "scaling" | "configure"> {
+  const base = (item?.type as string) === "spell" ? Number((item?.system as { level?: number }).level) || 0 : 0;
+  if (!base || !(activity as { consumption?: { spellSlot?: boolean } } | undefined)?.consumption?.spellSlot) return { cost };
+  const slots = Object.entries((actor.system as { spells?: Record<string, Slot> }).spells ?? {}).filter(([, s]) => s.max && s.value > 0 && s.level >= base)
+    .sort(([, a], [, b]) => a.level - b.level);
+  if (!slots.length) return { cost };
+  const levels = slots.map(([, s]) => s.level);
+  if (!choose) return { cost: { ...cost, spellSlots: { [slots[0][0]]: { cost: 1, available: slots[0][1].value } } } };
+  return { cost,
+    scaling: { min: Math.min(...levels), max: Math.max(...levels), label: game.i18n?.localize("DND5E.SpellCastUpcast") },
+    configure: selection => {
+      const [key, slot] = slots.find(([, s]) => s.level === selection.scaling) ?? [];
+      return key && slot ? { cost: { ...cost, spellSlots: { [key]: { cost: 1, available: slot.value } } } }
+        : { disabled: game.i18n?.format("DND5E.SpellCastNoSlotsLeft", { name: item?.name ?? "" }) ?? "" };
+    }
+  };
+}
+
 /** The roll bonuses the actor's entries offer for this roll */
 async function entryCandidates(query: RollBonusQuery): Promise<BonusCandidate[]> {
   const context: EventContext = { actor: query.actor, workflow: query.workflow, activity: query.activity, item: query.item, event: { kind: query.kind, ability: query.ability, skill: query.skill, tool: query.tool } };
@@ -77,9 +107,9 @@ async function entryCandidates(query: RollBonusQuery): Promise<BonusCandidate[]>
       if (rolls && !rolls.includes(query.kind)) return;
       const label = (typeof action.label === "string" ? action.label : undefined) ?? activity?.name ?? (f.document as { name?: string }).name ?? f.entry.id;
       const asks = offer === "ask" || offer === "reaction";
-      const cost = withReaction(costOf(activity, item), offer === "reaction");
+      const cost = withBonusAction(withReaction(costOf(activity, item), offer === "reaction"), activity);
       candidates.push({
-        id: `${key}#${index}`, label, phases, effect: bonus, cost,
+        id: `${key}#${index}`, label, phases, effect: bonus, ...slotCost(holder ?? query.actor, activity, item, cost, action.chooseSlot === true),
         optional: asks && !holder,
         // Offered only when the roll failed (or succeeded); the cost spent only if it then succeeds (Tactical Mind)
         ...(action.when === "failure" || action.when === "success" ? { when: action.when } : {}),

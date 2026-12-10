@@ -26,7 +26,7 @@ const overlay = {
     stub000000000000: { _id: "stub000000000000", type: "utility", name: "Create", midiEntries: [{ id: "step", on: "use.targeted", do: [] }] },
     side000000000000: { _id: "side000000000000", type: "damage", name: "Side Damage", midiProperties: { automationOnly: true } } } },
   effects: [
-    { _id: "ovEff00000000000", name: "Burning", flags: { "midi-qol": { overlayRole: true, entries: [{ id: "tick", on: "turnStart", do: [] }] } } },
+    { _id: "eff0000000000000", name: "Burning", flags: { "midi-qol": { overlayRole: true, entries: [{ id: "tick", on: "turnStart", do: [] }] } } },
     { _id: "ovNew00000000000", name: "Scorched", flags: {} }]
 };
 
@@ -48,7 +48,7 @@ describe("an overlay merged with its base", () => {
     expect((merged.flags as any)["midi-qol"].overlay).toBeUndefined();
   });
 
-  it("entries go to the item, the base's activity of the same type and name, the base's effect of the same name; the rest is added", () => {
+  it("entries go to the item, the base's activity of the same type and name, the base's effect with the same id; the rest is added", () => {
     const { merged, marks } = mergeOverlay(base, overlay);
     const m = merged as any;
     expect(m.flags["midi-qol"].entries.map((e: any) => e.id)).toEqual(["own", "given"]);

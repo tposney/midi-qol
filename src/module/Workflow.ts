@@ -3739,9 +3739,9 @@ export class Workflow {
     usage.midiOptions.targetUuids = targetUuids;
     usage.midiOptions.triggeredActivity = true;
     const near = spec.to === "near";
-    // Near: around the creature the use reached (its first hit, else its first target)
+    // Near: around the creature the use reached (its first hit, else its first target; `of: "target"`: its first target, hit or not)
     const anchor = !near ? undefined : spec.anchor ? fromUuidSync(spec.anchor) as TokenDocument.Implementation | undefined
-      : (this.attackRoll ? this.hitTargets.documents[0] : this.targets.documents[0]);
+      : (this.attackRoll && spec.near?.of !== "target" ? this.hitTargets.documents[0] : this.targets.documents[0]);
     if (near && !anchor) shouldTrigger = false;
     if (!near && spec.to !== "retarget" && targetUuids?.length === 0) shouldTrigger = false;
     if (spec.condition && shouldTrigger) {
@@ -3750,12 +3750,13 @@ export class Workflow {
       shouldTrigger = await evalCondition(spec.condition, conditionData, { async: true, errorReturn: false });
     }
     if (shouldTrigger && near && anchor) {
-      const max = Math.max(0, Math.floor(evaluateChainLimit(spec.near?.max || "1", this.activity)));
       const candidates = nearCandidates({ anchor, within: Number(spec.near?.within ?? 30),
         disposition: spec.near?.disposition ?? "any", source: this.token?.document,
         exclude: [...(chain?.taken ?? []), ...this.targets.uuids], filter: activityTargetFilter(triggeredActivity) });
-      const picked = await pickNearTargets(candidates, max, { actor: this.actor, label: triggeredActivity.name ?? this.activity.name });
-      targetUuids = (picked ?? []).flatMap(token => token.uuid ? [token.uuid] : []);
+      const every = spec.near?.max === "all";
+      const max = every ? candidates.length : Math.max(0, Math.floor(evaluateChainLimit(spec.near?.max || "1", this.activity)));
+      const picked = every ? candidates : await pickNearTargets(candidates, max, { actor: this.actor, label: triggeredActivity.name ?? this.activity.name });
+      targetUuids = [...(spec.near?.withTarget ? [anchor] : []), ...(picked ?? [])].flatMap(token => token.uuid ? [token.uuid] : []);
       usage.midiOptions.targetUuids = targetUuids;
       if (!targetUuids.length) shouldTrigger = false;
     }

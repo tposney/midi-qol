@@ -148,7 +148,9 @@ export function registerMidiActionModels(): void {
     dice: select(F("dice"), words("bonus", "dice", ["max", "min", "choose", "ones"])), max: formula(F("diceMax"), true), keep: select(F("keep"), words("bonus", "keep", ["new", "higher", "lower", "ask"])), addFormula: formula(F("addFormula")),
     // mode / outcome
     mode: select(F("mode"), words("bonus", "mode", MODIFIERS)), success: tri(F("success")),
-    when: select(F("when"), words("bonus", "when", ["failure", "success"])), spendIf: select(F("spendIf"), words("bonus", "spendIf", ["success", "failure"])), label: label() }),
+    when: select(F("when"), words("bonus", "when", ["failure", "success"])), spendIf: select(F("spendIf"), words("bonus", "spendIf", ["success", "failure"])),
+    // A spell's activity: its slot picked in the prompt (else the lowest left is spent)
+    chooseSlot: bool(F("chooseSlot")), label: label() }),
     { kind: "add", formula: "1d4" }, "kind");
   model("modifier", () => ({ mode: select(F("modifier"), words("modifier", "mode", ["advantage", "disadvantage", "noAdvantage", "noDisadvantage", "critical", "noCritical", "criticalThreshold", "fumble", "noFumble", "success", "fail", "min", "max"])),
     value: num(F("value")), rolls: rolls(), for: whom(F("for"), words("modifier", "for", ["self", "target", "attacker"], true)), label: label() }), { mode: "advantage" }, "mode");
@@ -196,6 +198,7 @@ export function registerMidiActionModels(): void {
       area: say("midi-qol.Entries.Option.use.to.area") })),
     place: select(F("usePlace"), words("use", "place", ["target"])),
     near: group(F("near"), { within: num(F("nearWithin")), max: formula(F("nearMax")),
+      of: select(F("nearOf"), words("use", "nearOf", ["self", "target"])), withTarget: bool(F("nearWithTarget")),
       disposition: select(F("nearDisposition"), () => Object.fromEntries(["any", "enemy", "ally"].map(v => [v, say(`midi-qol.Chain.Disposition.${v}`)]))) }),
     rollAs: select(F("useRollAs"), () => Object.fromEntries(["self", "firstTarget", "firstHitTarget", "firstMissedTarget", "firstSaveTarget", "firstFailedSaveTarget"].map(v => [v, say(`midi-qol.TriggeredActivityRollAsOptions.${v}`)]))),
     condition: new ConditionField({ ...opt, label: F("useCondition") }), consume: tri(F("useConsume")), configure: tri(F("useConfigure")), chain: formula(F("chain")),

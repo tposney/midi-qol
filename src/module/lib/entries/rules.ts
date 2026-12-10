@@ -1,3 +1,4 @@
+import { effectSource } from "../effectSource.js";
 import type { Entry } from "./types.js";
 import type { ConfigField } from "./config.js";
 import { applyingActivity, invalidateEntryHomes } from "./engine.js";
@@ -138,7 +139,8 @@ export function unusedRuleFor(item: ItemLike | undefined | null): { source: stri
 
 /** Whether a document (an activity or effect) fills a role */
 export function matchesRole(document: { type?: string, name?: string, statuses?: Set<string>, identifier?: string, id?: string | null }, match: RoleMatch): boolean {
-  if (match.id && document.id !== match.id) return false;
+  // An effect's id also matches its copies (applied to a target: ids of their own)
+  if (match.id && document.id !== match.id && !(document instanceof ActiveEffect && effectSource(document as ActiveEffect.Implementation).effectId === match.id)) return false;
   if (match.type && document.type !== match.type) return false;
   if (match.name && document.name !== match.name) return false;
   if (match.identifier && document.identifier !== match.identifier) return false;
@@ -196,7 +198,7 @@ export interface OverlayRemoval { kind: "activity" | "effect", name: string, /**
   /** The base part's id: matched by it when given (two parts of one type and name, an unnamed pair of saves, are told apart) */
   id?: string }
 
-/** An overlay item as a rule: its entries, its activities' (by type and name), its effects' (by name) */
+/** An overlay item as a rule: its entries, its activities' (by type and name), its effects' (by id: the base effect's for one that adds to it) */
 export function ruleFromOverlay(item: ItemLike): Rule | undefined {
   const overlay = item.getFlag("midi-qol", "overlay");
   if (!overlay?.identifier) return undefined;
@@ -209,7 +211,9 @@ export function ruleFromOverlay(item: ItemLike): Rule | undefined {
   for (const effect of item.effects) {
     const { entries, overlayPart: _part, overlayRole: _role, ...flags } = ((effect.flags as Record<string, Record<string, unknown> | undefined>)["midi-qol"] ?? {}) as Record<string, unknown>;
     const list = entriesOf(entries);
-    if (list.length || Object.keys(flags).length) effects.push({ match: { name: effect.name }, entries: list, ...(Object.keys(flags).length ? { flags } : {}) });
+    // A role (Swallow's, named per creature) stands for the base creature's effect of its name; the rest by id
+    const match = _role ? { name: effect.name ?? "" } : { id: effect.id ?? "" };
+    if (list.length || Object.keys(flags).length) effects.push({ match, entries: list, ...(Object.keys(flags).length ? { flags } : {}) });
   }
   const config = item.getFlag("midi-qol", "configSpec");
   return { identifier: overlay.identifier, rules: overlay.rules, type: overlay.type ?? item.type, ...(overlay.hasActivities?.length ? { hasActivities: overlay.hasActivities } : {}),

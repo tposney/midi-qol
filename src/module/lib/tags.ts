@@ -1,3 +1,4 @@
+import { effectSource } from "./effectSource.js";
 import type { Workflow } from "../Workflow.js";
 import { attackFlanked } from "../../rules/flanking/index.js";
 import { getDistance } from "../services/distance/service.js";
@@ -140,12 +141,11 @@ export function effectsFromUserItems(creature: Actor.Implementation | null | und
   const out: { effect: ActiveEffect.Implementation, identifier: string }[] = [];
   if (!creature || !user) return out;
   for (const effect of creature.appliedEffects) {
-    if (!effect.origin) continue;
-    const origin = fromUuidSync(effect.origin, { strict: false }) as { item?: Item.Implementation, actor?: Actor.Implementation | null, system?: { identifier?: string } } | null;
-    const item = origin instanceof Item ? origin : origin?.item;
-    if (!item || item.actor !== user) continue;
-    const identifier = (item.system as { identifier?: string }).identifier;
-    if (identifier) out.push({ effect, identifier });
+    // Its source item, also through a concentration effect's origin (a concentration spell's copies)
+    const { item } = effectSource(effect as ActiveEffect.Implementation);
+    const identifier = (item?.system as { identifier?: string } | undefined)?.identifier;
+    if (!item || item.actor !== user || !identifier) continue;
+    out.push({ effect, identifier });
   }
   return out;
 }

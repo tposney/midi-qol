@@ -1,3 +1,4 @@
+import { effectSource, matchesEffect } from "../effectSource.js";
 import { configSettings } from "../../settings.js";
 import { askOwner, yesNo, FIELDS_FORM, iconSelect } from "../askOwner.js";
 import { changeSpec } from "./actionFields.js";
@@ -248,11 +249,6 @@ function enchantersOf(item: Item.Implementation | undefined): Item.Implementatio
 }
 
 /** The item effect an applied copy was made from (its id) */
-const fromEffect = (effect: ActiveEffect.Implementation): string | undefined => {
-  const id: unknown = foundry.utils.getProperty(effect, `flags.${MODULE_ID}.fromEffect`);
-  return typeof id === "string" ? id : undefined;
-};
-
 type StatusConfig = { id: string, _id?: string, riders?: string[] };
 /** A status by id (CONFIG.statusEffects is a list, with lookup by id in Foundry 14) */
 function statusConfig(id: string): StatusConfig | undefined {
@@ -400,16 +396,15 @@ async function effectAction(run: ActionRun) {
       const origin = what && typeof what === "object" && "origin" in what ? item?.uuid : undefined;
       // Applied by the item or one of its activities
       const fromItem = (e: ActiveEffect.Implementation) => !!e.origin && (e.origin === origin || e.origin.startsWith(`${origin}.`));
-      // One of the item's effects (its id; a name as stored before): the copies made from it, which have ids of their own
-      const named = typeof what === "string" ? item?.effects.find(e => e.id === what || e.name === what) : undefined;
-      const copyOf = (e: ActiveEffect.Implementation) => e.id === what || e.name === what || (!!named && fromEffect(e) === named.id);
+      // One of the item's effects, by id: the effect itself, or the copies made from it, which have ids of their own
+      const copyOf = (e: ActiveEffect.Implementation) => typeof what === "string" && matchesEffect(e, { effect: what });
       const ids = actor.effects.filter(e => origin ? fromItem(e) : copyOf(e)).map(e => e.id!);
       if (ids.length) await unTimedExecuteAsGM("removeEffects", { actorUuid: actor.uuid, effects: ids, options: { "expiry-reason": `midi-qol:entry:${run.found.entry.id}` } });
       continue;
     }
     // The rule's item, else an item that enchanted it (Sword of Wounding's rule on the enchanted sword applies the
     // enchantment item's Wounded effect)
-    const source = typeof what === "string" ? [item, ...enchantersOf(item)].map(i => i?.effects.find(e => e.id === what || e.name === what)).find(e => !!e) : undefined;
+    const source = typeof what === "string" ? [item, ...enchantersOf(item)].map(i => i?.effects.get(what)).find(e => !!e) : undefined;
     if (!source) {
       console.warn(`midi-qol | entry ${run.found.entry.id}: no effect or status ${JSON.stringify(what)} to apply`);
       continue;
@@ -445,12 +440,11 @@ async function effectAction(run: ActionRun) {
       if (!parent?.uuid) continue;
       foundry.utils.setProperty(data, "flags.dnd5e.dependentOn", parent.uuid);
     } else if (typeof run.action.dependsOn === "string" && run.action.dependsOn) {
-      // One of the item's effects (its id or name): lasts while the use's actor has the copy of it this item applied
+      // One of the item's effects (its id): lasts while the use's actor has the copy of it this item applied
       // (Slayer's Prey's mark ends with the ranger's effect, which a rest ends); not applied without it
-      const named = item?.effects.find(e => e.id === run.action.dependsOn || e.name === run.action.dependsOn);
+      const named = item?.effects.get(run.action.dependsOn);
       const user = (run.context.workflow?.actor ?? run.found.actor) as Actor.Implementation | undefined;
-      const fromItem = (e: ActiveEffect.Implementation) => !!item?.uuid && !!e.origin && (e.origin === item.uuid || e.origin.startsWith(`${item.uuid}.`));
-      const parent = named && user?.effects.find(e => fromItem(e) && fromEffect(e) === named.id);
+      const parent = named && user?.effects.find(e => effectSource(e).item?.uuid === item?.uuid && matchesEffect(e, { effect: named.id! }));
       if (!parent?.uuid) {
         console.warn(`midi-qol | entry ${run.found.entry.id}: ${run.action.dependsOn} isn't on ${user?.name}: ${JSON.stringify(what)} not applied`);
         continue;

@@ -12,6 +12,7 @@ import { tagsView } from "../tags.js";
 import type { FoundEntry } from "./types.js";
 import type { EventContext } from "./engine.js";
 import { configValues, entryItem } from "./config.js";
+import { effectsMatching, type EffectRef } from "../effectSource.js";
 
 /*
  * What an entry's `if` and `@` values read beyond midi's condition data.
@@ -20,7 +21,7 @@ import { configValues, entryItem } from "./config.js";
  *   from the use, by damage type and `total` (after resistances; 0 before its damage is applied);
  * - `entry.origin`: the use that applied the effect (actor, item, activity, spellLevel, dc), `entry.owner`;
  * - `actor.economy`: the actor's action, bonus action and reaction this turn (`used`, `left`);
- * - helpers `nearby({ within, of, filter })`, `canSee(a, b)`, `holding(a, ...kinds)`, `dice.duplicates(roll, faces)`.
+ * - helpers `nearby({ within, of, filter })`, `canSee(a, b)`, `holding(a, ...kinds)`, `hasEffect(a, ref)`, `dice.duplicates(roll, faces)`.
  * - `near` (a near entry): `{ token, distance, ally }`, the creature the event is about (ally: its disposition is the holder's).
  */
 
@@ -136,6 +137,12 @@ function holdingHelper(a: TokenLike, ...kinds: string[]): boolean {
   });
 }
 
+/** `hasEffect(a, ref)`: a (a token, an actor, a condition's creature) has an effect matching `ref` (lib/effectSource.ts) */
+function hasEffectHelper(a: TokenLike | { actor?: Actor.Implementation }, ref: EffectRef): boolean {
+  const actor = a instanceof Actor ? a : (a as { actor?: Actor.Implementation } | null)?.actor;
+  return effectsMatching(actor as Actor.Implementation | undefined, ref).length > 0;
+}
+
 function insideHelper(a: TokenLike, b?: TokenLike): boolean {
   const inner = tokenDocumentOf(a);
   const carrier = inner ? insideWhom(inner) : undefined;
@@ -183,6 +190,7 @@ export function entryConditionExtras(f: FoundEntry, context: EventContext, apply
     nearby: nearbyFor(f.near?.token ?? f.actor ?? context.actor),
     canSee: canSeeHelper,
     holding: holdingHelper,
+    hasEffect: hasEffectHelper,
     // inside(a): a is inside some creature; inside(a, b): a is inside b (swallowed, engulfed: interactions/carried.ts)
     inside: insideHelper,
     // fitsInside(a, b): a fits in the room left inside b

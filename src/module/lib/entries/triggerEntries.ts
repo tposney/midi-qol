@@ -35,7 +35,7 @@ export function triggerEntries(activity: Activity): Entry[] {
 /** A `use` action at a use event as a trigger spec (`to: "target"`: the event's target) */
 function specOf(run: ActionRun): TriggerSpec {
   const a = run.action as Record<string, unknown>;
-  const near = a.near && typeof a.near === "object" ? a.near as { within?: unknown, max?: unknown, disposition?: unknown } : undefined;
+  const near = a.near && typeof a.near === "object" ? a.near as { within?: unknown, max?: unknown, disposition?: unknown, of?: unknown, withTarget?: unknown } : undefined;
   const target = run.context.target;
   const spec: TriggerSpec = {
     activity: String(a.activity), to: typeof a.to === "string" ? a.to : "targets", rollAs: typeof a.rollAs === "string" ? a.rollAs : "self",
@@ -43,7 +43,8 @@ function specOf(run: ActionRun): TriggerSpec {
     consume: a.consume !== false, configure: a.configure !== false,
     chain: typeof a.chain === "string" || typeof a.chain === "number" ? String(a.chain) : undefined,
     ...(near ? { near: { within: Number(near.within ?? 30), max: near.max === undefined ? "1" : String(near.max),
-      disposition: (typeof near.disposition === "string" ? near.disposition : "any") as NearDisposition } } : {})
+      disposition: (typeof near.disposition === "string" ? near.disposition : "any") as NearDisposition,
+      ...(near.of === "target" ? { of: "target" as const } : {}), ...(near.withTarget ? { withTarget: true } : {}) } } : {})
   };
   if (spec.to === "target") spec.targetUuids = target?.uuid ? [target.uuid] : [];
   if (spec.to === "near" && target?.uuid) spec.anchor = target.uuid;

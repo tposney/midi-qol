@@ -79,21 +79,27 @@ function subjectsOf(run: ActionRun): TokenDocument.Implementation[] {
 }
 
 /**
- * `to: "near"` with `near: { within, disposition, max }`: the creatures around the entry's bearer, as a triggered
- * activity's near targets are chosen (lib/chain.ts: the activity's target condition applies; disposition is relative to
- * the bearer). Without `max`, every one of them (an aura on its owner's turn, a burst when it dies); with one, the
- * nearest, or the owner's player picks.
+ * `to: "near"` with `near: { within, disposition, max, of, withTarget }`: the creatures around the entry's bearer (`of:
+ * "target"`: around the event's target, Ice Knife's burst, Chromatic Orb's leap; `withTarget`: that target too), as a
+ * triggered activity's near targets are chosen (lib/chain.ts: the activity's target condition applies; disposition is
+ * relative to the bearer, who is never one of them). Without `max`, every one of them (an aura on its owner's turn, a
+ * burst when it dies); with one, the nearest, or the owner's player picks.
  */
 async function nearSubjects(run: ActionRun, activity: Activity): Promise<TokenDocument.Implementation[]> {
-  const spec = (run.action.near && typeof run.action.near === "object" ? run.action.near : {}) as { within?: unknown, max?: unknown, disposition?: unknown };
-  const anchor = tokenFor(run.found.actor ?? run.context.actor);
-  if (!anchor) return [];
+  const spec = (run.action.near && typeof run.action.near === "object" ? run.action.near : {}) as { within?: unknown, max?: unknown, disposition?: unknown, of?: unknown, withTarget?: unknown };
+  const bearer = tokenFor(run.found.actor ?? run.context.actor);
+  const target = spec.of === "target" ? run.context.target ?? run.context.workflow?.targets.documents[0] : undefined;
+  const anchor = target ?? bearer;
+  if (!anchor || (spec.of === "target" && !target)) return [];
   const disposition = spec.disposition === "enemy" || spec.disposition === "ally" ? spec.disposition : "any";
-  const candidates = nearCandidates({ anchor, within: Number(spec.within ?? 30), disposition, source: anchor, filter: activityTargetFilter(activity) });
-  if (spec.max === undefined || spec.max === "") return candidates;
-  const max = Math.max(0, Math.floor(evaluateChainLimit(String(spec.max), activity)));
-  if (max >= candidates.length) return candidates;
-  return await pickNearTargets(candidates, max, { actor: anchor.actor, label: activity.name ?? run.found.entry.id }) ?? [];
+  const candidates = nearCandidates({ anchor, within: Number(spec.within ?? 30), disposition, source: bearer, filter: activityTargetFilter(activity) });
+  const around = await (async () => {
+    if (spec.max === undefined || spec.max === "" || spec.max === "all") return candidates;
+    const max = Math.max(0, Math.floor(evaluateChainLimit(String(spec.max), activity)));
+    if (max >= candidates.length) return candidates;
+    return await pickNearTargets(candidates, max, { actor: bearer?.actor, label: activity.name ?? run.found.entry.id }) ?? [];
+  })();
+  return target && spec.withTarget ? [target, ...around] : around;
 }
 
 /**
