@@ -35,7 +35,7 @@ import type { EntryCover } from "./lib/entries/serviceEvents.js";
 import type { Entry, EntryAction } from "./lib/entries/types.js";
 import { targetShare } from "./lib/choices.js";
 import { sensesModes } from "./services/perception/service.js";
-import { applyDamageRules, collectDamageRules, copyDamageOptions } from "./lib/damageRules.js";
+import { type DamageRules, applyDamageRules, collectDamageRules, copyDamageOptions } from "./lib/damageRules.js";
 import type { AttackModifier } from "./Workflow.js";
 import { jsonSafe } from "./lib/cardStateStore.js";
 import { TokenDocumentSet, hookTarget, memberCount, tokenOf } from "./lib/tokenDocumentSet.js";
@@ -405,34 +405,21 @@ async function applyTargetDamages(
     const saved = entry.saved ?? false;
     const superSaver = entry.superSaver ?? false;
     const semiSuperSaver = entry.semiSuperSaver ?? false;
-    const calcDamageOptions = {
-      invertHealing: true,
-      multiplier: 1,
-      midi: {
-        saved,
-        itemType: item?.type,
-        saveMultiplier,
-        isHit: true,
-        superSaver,
-        semiSuperSaver,
-        sourceActorUuid: (workflow?.actor ?? item?.actor)?.uuid ?? undefined,
-        // @ts-expect-error no dnd5e-types
-        uncannyDodge: rules.uncannyDodge && item?.hasAttack && midiFlagOn(actor, "uncanny-dodge"),
-        // some options for ripper's module
-        save: saved,
-        targetUuid: tokenFor(entry.token)?.uuid ?? "",
-        fumbleSave: false,
-        criticalSave: false,
-        isCritical: false,
-        isFumble: false
-      }
-    };
-    applyDamageRules(calcDamageOptions as CalcDamageOptions, damageRules);
+    const calcDamageOptions = targetCalcDamageOptions(actor, {
+      targetUuid: tokenFor(entry.token)?.uuid ?? "",
+      itemType: item?.type,
+      sourceActorUuid: (workflow?.actor ?? item?.actor)?.uuid ?? undefined,
+      saved, superSaver, semiSuperSaver, saveMultiplier,
+      isHit: true,
+      // @ts-expect-error no dnd5e-types
+      uncannyDodge: rules.uncannyDodge && item?.hasAttack && midiFlagOn(actor, "uncanny-dodge"),
+      damageRules
+    });
     const combinedDamage: DamageDescription[] = foundry.utils.deepClone(actor.calculateDamage(damageDetail, calcDamageOptions) || []);
     const fullDamage = setupDamageDetails({
       actorId: actor.id!,
       actorUuid: actor.uuid,
-      options: calcDamageOptions as CalcDamageOptions,
+      options: calcDamageOptions,
       critical: false,
       calculatedDamages: combinedDamage,
       damages: damageDetail,
@@ -700,6 +687,115 @@ export function reconstructDamageLists(workflow: Workflow, only?: Set<string>): 
   return result;
 }
 
+/** What is known of one target's damage: a use's (its hit, save and critical) or damage applied on its own */
+interface TargetDamageFacts {
+  targetUuid?: string;
+  itemType?: string;
+  sourceActorUuid?: string;
+  saved: boolean;
+  superSaver: boolean;
+  semiSuperSaver: boolean;
+  /** What a successful save does to base damage; applySaves adds Super Saver per damage entry */
+  saveMultiplier: number;
+  isHit: boolean;
+  isCritical?: boolean;
+  isFumble?: boolean;
+  criticalSave?: boolean;
+  fumbleSave?: boolean;
+  uncannyDodge: boolean;
+  /** The challengeModeArmor rule's scale and armour reduction */
+  multiplier?: number;
+  challengeModeAR?: number;
+  /** A use's own damage only: its card's changes (rule damage changes, targeted bonuses, the GM's hold) apply to it */
+  itemCardUuid?: string;
+  /** The activity's Ignore Traits */
+  ignoreTraits?: Set<string>;
+  /** The attacker's dnd5e damage rules */
+  damageRules?: DamageRules;
+}
+
+/** dnd5e's damage calculation options for one target, with midi's: for a use's damage and for applyTokenDamage's */
+function targetCalcDamageOptions(actor: Actor.Implementation, facts: TargetDamageFacts): CalcDamageOptions {
+  const calcDamageOptions: CalcDamageOptions = {
+    invertHealing: true,
+    multiplier: facts.multiplier ?? 1,
+    // Always initialize ignore to ensure dnd5e calculateDamage processes traits correctly
+    ignore: {
+      immunity: new Set<string>(),
+      resistance: new Set<string>(),
+      vulnerability: new Set<string>(),
+      modification: new Set<string>(),
+      absorption: new Set<string>(),
+    },
+    midi: {
+      challengeModeAR: facts.challengeModeAR,
+      criticalSave: !!facts.criticalSave,
+      fumbleSave: !!facts.fumbleSave,
+      isCritical: !!facts.isCritical,
+      isFumble: !!facts.isFumble,
+      isHit: facts.isHit,
+      itemType: facts.itemType,
+      // save: for ripper's module
+      save: facts.saved,
+      saved: facts.saved,
+      saveMultiplier: facts.saveMultiplier,
+      semiSuperSaver: facts.semiSuperSaver,
+      sourceActorUuid: facts.sourceActorUuid,
+      itemCardUuid: facts.itemCardUuid,
+      superSaver: facts.superSaver,
+      targetUuid: facts.targetUuid,
+      uncannyDodge: !!facts.uncannyDodge,
+      uncannyDodgeIcon: uncannyDodgeSourceIcon(actor)
+    }
+  };
+  const categories: Record<string, string> = { "idi": "immunity", "idr": "resistance", "idv": "vulnerability", "ida": "absorption", "idm": "modification" };
+  const ignoreTraits = facts.ignoreTraits;
+  if (ignoreTraits) {
+    // "All Damage" traits are stored under "ALL", which is not in damageTypes, so it is added too.
+    const ignoreWholeCategory = (category: string) => {
+      if (!calcDamageOptions.ignore?.[category]) foundry.utils.setProperty(calcDamageOptions, `ignore.${category}`, new Set())
+      for (let dt of Object.keys(GameSystemConfig.damageTypes)) {
+        calcDamageOptions.ignore![category].add(dt);
+      }
+      calcDamageOptions.ignore![category].add(ALL_DAMAGE_KEY);
+    };
+    for (let key of Object.keys(categories)) {
+      // Check for base key (e.g., "idi") - applies to all damage types
+      if (ignoreTraits.has(key)) ignoreWholeCategory(categories[key]);
+    }
+    // Check for damage-type specific keys (e.g., "idi.fire")
+    for (const trait of ignoreTraits) {
+      if (trait.includes('.')) {
+        const [categoryKey, damageType] = trait.split('.');
+        const category = categories[categoryKey];
+        if (!category) continue;
+        // Not offered in the UI, but hand-edited data or a macro may use it.
+        if (damageType === ALL_DAMAGE_KEY) {
+          ignoreWholeCategory(category);
+          continue;
+        }
+        if (GameSystemConfig.damageTypes[damageType]) {
+          if (!calcDamageOptions.ignore?.[category]) foundry.utils.setProperty(calcDamageOptions, `ignore.${category}`, new Set())
+          calcDamageOptions.ignore![category].add(damageType);
+        }
+      }
+    }
+    // Downgrade immunity to resistance, only for types the target is immune to: dnd5e ignores the resistance of a
+    // downgraded type with no immunity.
+    // @ts-expect-error no dnd5e-types
+    const immunities: Set<string> = actor.system.traits?.di?.value ?? new Set();
+    const downgradeTypes = (ignoreTraits.has(DOWNGRADE_IMMUNITY_KEY) || ignoreTraits.has(`${DOWNGRADE_IMMUNITY_KEY}.${ALL_DAMAGE_KEY}`))
+      ? new Set(immunities)
+      : new Set(Array.from(ignoreTraits)
+        .filter(trait => trait.startsWith(`${DOWNGRADE_IMMUNITY_KEY}.`))
+        .map(trait => trait.split('.')[1])
+        .filter(damageType => immunities.has(damageType) || immunities.has(ALL_DAMAGE_KEY)));
+    if (downgradeTypes.size) calcDamageOptions.downgrade = downgradeTypes;
+  }
+  // dnd5e 6.1's attacker rules: downgrade is dnd5e's two steps, unlike Downgrade Immunity above
+  return applyDamageRules(calcDamageOptions, facts.damageRules);
+}
+
 /** The damage a use's rolls do to one target (dnd5e's calculation, midi's options); no reactions, nothing applied */
 export function targetDamageRecord(workflow: Workflow, tokenDocument: TokenDocument.Implementation, totalDamage: number,
   hitTargets: TokenDocumentSet, defaultSaveMultiplier: number): TargetDamageRecord | undefined {
@@ -735,86 +831,24 @@ export function targetDamageRecord(workflow: Workflow, tokenDocument: TokenDocum
     [workflow.bonusDamageDetail ?? [], "bonusDamage"]
   ];
 
-  const buildCalcDamageOptions = (): CalcDamageOptions => {
-    const calcDamageOptions: CalcDamageOptions = {
-      invertHealing: true,
-      multiplier: challengeModeScale,
-      // Always initialize ignore to ensure dnd5e calculateDamage processes traits correctly
-      ignore: {
-        immunity: new Set<string>(),
-        resistance: new Set<string>(),
-        vulnerability: new Set<string>(),
-        modification: new Set<string>(),
-        absorption: new Set<string>(),
-      },
-      midi: {
-        challengeModeAR,
-        criticalSave: workflow.criticalSaves.has(tokenDocument),
-        fumbleSave: workflow.fumbleSaves.has(tokenDocument),
-        isCritical: workflow.isCritical,
-        isFumble: workflow.isFumble,
-        isHit: hitTargets.has(tokenDocument),
-        itemType: workflow.item.type,
-        save: hasSaved,
-        saved: hasSaved,
-        saveMultiplier,
-        semiSuperSaver,
-        sourceActorUuid: workflow.actor.uuid ?? undefined,
-        itemCardUuid: workflow.itemCardUuid,
-        superSaver,
-        targetUuid: tokenDocument.uuid ?? undefined,
-        // @ts-expect-error no dnd5e-types
-        uncannyDodge: workflow.item?.hasAttack && midiFlagOn(actor, "uncanny-dodge", createConditionData({ workflow, target: tokenDocument, actor })),
-        uncannyDodgeIcon: uncannyDodgeSourceIcon(actor)
-      }
-    };
-    const categories: Record<string, string> = { "idi": "immunity", "idr": "resistance", "idv": "vulnerability", "ida": "absorption", "idm": "modification" };
-    const ignoreTraits = workflow?.activity?.midiProperties?.ignoreTraits;
-    if (ignoreTraits) {
-      // "All Damage" traits are stored under "ALL", which is not in damageTypes, so it is added too.
-      const ignoreWholeCategory = (category: string) => {
-        if (!calcDamageOptions.ignore?.[category]) foundry.utils.setProperty(calcDamageOptions, `ignore.${category}`, new Set())
-        for (let dt of Object.keys(GameSystemConfig.damageTypes)) {
-          calcDamageOptions.ignore![category].add(dt);
-        }
-        calcDamageOptions.ignore![category].add(ALL_DAMAGE_KEY);
-      };
-      for (let key of Object.keys(categories)) {
-        // Check for base key (e.g., "idi") - applies to all damage types
-        if (ignoreTraits.has(key)) ignoreWholeCategory(categories[key]);
-      }
-      // Check for damage-type specific keys (e.g., "idi.fire")
-      for (const trait of ignoreTraits) {
-        if (trait.includes('.')) {
-          const [categoryKey, damageType] = trait.split('.');
-          const category = categories[categoryKey];
-          if (!category) continue;
-          // Not offered in the UI, but hand-edited data or a macro may use it.
-          if (damageType === ALL_DAMAGE_KEY) {
-            ignoreWholeCategory(category);
-            continue;
-          }
-          if (GameSystemConfig.damageTypes[damageType]) {
-            if (!calcDamageOptions.ignore?.[category]) foundry.utils.setProperty(calcDamageOptions, `ignore.${category}`, new Set())
-            calcDamageOptions.ignore![category].add(damageType);
-          }
-        }
-      }
-      // Downgrade immunity to resistance, only for types the target is immune to: dnd5e ignores the resistance of a
-      // downgraded type with no immunity.
-      // @ts-expect-error no dnd5e-types
-      const immunities: Set<string> = actor.system.traits?.di?.value ?? new Set();
-      const downgradeTypes = (ignoreTraits.has(DOWNGRADE_IMMUNITY_KEY) || ignoreTraits.has(`${DOWNGRADE_IMMUNITY_KEY}.${ALL_DAMAGE_KEY}`))
-        ? new Set(immunities)
-        : new Set(Array.from(ignoreTraits)
-          .filter(trait => trait.startsWith(`${DOWNGRADE_IMMUNITY_KEY}.`))
-          .map(trait => trait.split('.')[1])
-          .filter(damageType => immunities.has(damageType) || immunities.has(ALL_DAMAGE_KEY)));
-      if (downgradeTypes.size) calcDamageOptions.downgrade = downgradeTypes;
-    }
-    // dnd5e 6.1's attacker rules: downgrade is dnd5e's two steps, unlike Downgrade Immunity above
-    return applyDamageRules(calcDamageOptions, workflow.damageRules);
-  };
+  const buildCalcDamageOptions = (): CalcDamageOptions => targetCalcDamageOptions(actor, {
+    targetUuid: tokenDocument.uuid ?? undefined,
+    itemType: workflow.item.type,
+    sourceActorUuid: workflow.actor.uuid ?? undefined,
+    saved: hasSaved, superSaver, semiSuperSaver, saveMultiplier,
+    isHit: hitTargets.has(tokenDocument),
+    isCritical: workflow.isCritical,
+    isFumble: workflow.isFumble,
+    criticalSave: workflow.criticalSaves.has(tokenDocument),
+    fumbleSave: workflow.fumbleSaves.has(tokenDocument),
+    // @ts-expect-error no dnd5e-types
+    uncannyDodge: workflow.item?.hasAttack && midiFlagOn(actor, "uncanny-dodge", createConditionData({ workflow, target: tokenDocument, actor })),
+    multiplier: challengeModeScale,
+    challengeModeAR,
+    itemCardUuid: workflow.itemCardUuid,
+    ignoreTraits: workflow?.activity?.midiProperties?.ignoreTraits,
+    damageRules: workflow.damageRules
+  });
 
   // One record per target: the raw damage, each entry tagged with its category, and dnd5e's calculation of it
   const calcDamageOptions = buildCalcDamageOptions();
