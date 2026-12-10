@@ -2,7 +2,7 @@ import { getDistance } from "../distance/service.js";
 import { askOwner } from "../../lib/askOwner.js";
 import { MODULE_ID } from "../../../midi-qol.js";
 import { insideOf, registerCarried } from "./carried.js";
-import { unTimedExecuteAsGM } from "../../GMAction.js";
+import { deleteDocuments, unTimedExecuteAsGM } from "../../GMAction.js";
 import { rollBy } from "../../lib/entries/activityActions.js";
 import { tokenFor, combatOfToken } from "../../lib/tokenResolver.js";
 import { configSettings } from "../../settings.js";
@@ -120,8 +120,7 @@ export async function endGrapple(actor: Actor.Implementation): Promise<void> {
   await queueActorEffects(actor, async () => {
     const effect = grappledEffect(actor);
     if (!effect?.id || !markOf(actor)) return;
-    if (actor.isOwner) await actor.deleteEmbeddedDocuments("ActiveEffect", [effect.id]);
-    else await unTimedExecuteAsGM("removeEffects", { actorUuid: actor.uuid, effects: [effect.id], options: {} });
+    await deleteDocuments(actor, "ActiveEffect", [effect.id]);
   });
 }
 

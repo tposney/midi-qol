@@ -6,7 +6,7 @@ import { TroubleShooter } from "../../apps/TroubleShooter.js";
 import { buildOvertimeItemData, completeItemUse, createConditionData, doActivityOverTimeEffect, evalCondition, expireEffects, getEffectStackCount, handleActionSaveDialog, handleActionSaveRollRequest, handleActionSaveRollResponse, overTimeRemoveConditionMet, parseOvertimeDetails, replaceAtFields, parseCountAction, splitOvertimeSpec, type ActionSaveContext, type CountAction, type OvertimeDetails, answererFor } from "../../utils.js";
 import { overtimeAsEntries, type ConvertedEntry } from "./overtimeConvert.js";
 import type { Workflow } from "../../Workflow.js";
-import { isUseEvent, useDamageAction } from "./useEvents.js";
+import { dealNow, isUseEvent, useDamageAction } from "./useEvents.js";
 import { useActivityAction } from "./triggerEntries.js";
 import { actionRollAction, activityRollAction, byRollAction, isActivityRef, toRollAction } from "./activityActions.js";
 import { originView } from "./conditionData.js";
@@ -440,7 +440,8 @@ export function registerOvertimeEntries() {
   registerAction("save", rollAction("save"), { priority: 10 });
   /** `{ type: "check", ability?, skill?, dc?, activity?, to?, by? }`: an ability or skill check against `dc`; `then` on a success, `else` on a failure */
   registerAction("check", rollAction("check"), { priority: 10 });
-  /** `{ type: "damage", formula, damageType?, to?, critical?, as? }`: at a use's events, damage added to the use's for `to` (`formula: "activity"`: the entry's activity's), or dealt at once to `self` or the attacker; elsewhere (an effect's turn) the tick's damage. `as`: the total kept as @rolls.<as> */
-  registerAction("damage", run => isUseEvent(run.eventId) ? useDamageAction(run, false) : tickAction("damage")(run));
+  /** `{ type: "damage", formula, damageType?, to?, critical?, as? }`: at a use's events, damage added to the use's for `to` (`formula: "activity"`: the entry's activity's), or dealt at once to `self` or the attacker; on an effect elsewhere (its turn) the tick's damage; anywhere else (a feature's turn start, a death) dealt at once to `to`, default the bearer. `as`: the total kept as @rolls.<as> */
+  registerAction("damage", run => isUseEvent(run.eventId) ? useDamageAction(run, false)
+    : run.found.document instanceof ActiveEffect ? tickAction("damage")(run) : dealNow(run, false));
   registerAction("count", count);
 }

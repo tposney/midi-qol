@@ -1,7 +1,7 @@
 import type { Activity } from "../../../globals.js";
 import { MODULE_ID } from "../../../midi-qol.js";
 import { fromActorUuid } from "../../utils.js";
-import { preferredActiveGM, unTimedExecuteAsGM } from "../../GMAction.js";
+import { preferredActiveGM, updateDocument } from "../../GMAction.js";
 import { computeTargetsFromTemplates, regionShapeOrigin } from "../../activities/activityHelpers.js";
 import { tokenFor } from "../tokenResolver.js";
 import { allItemEntries, applyingActivity, collectEntries, registerActivityEntryReader, registerEvent, runEvent, type ActionRun, type EventContext } from "./engine.js";
@@ -300,9 +300,7 @@ export function stateAreas(run: ActionRun): RegionDocument.Implementation[] {
 
 /** Counts kept on an area (only numbers, in midi's own flag), by the GM when this user can't */
 export async function setAreaCounts(region: RegionDocument.Implementation, counts: Record<string, number>): Promise<void> {
-  const update: Record<string, unknown> = { [`flags.${MODULE_ID}.areaState`]: counts };
-  if (region.isOwner) await region.update(update);
-  else await unTimedExecuteAsGM("setAreaState", { regionUuid: region.uuid, state: counts });
+  await updateDocument(region, { [`flags.${MODULE_ID}.areaState`]: counts });
 }
 
 export function registerAreaEvents() {

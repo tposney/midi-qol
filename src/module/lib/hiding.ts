@@ -2,7 +2,7 @@ import { MODULE_ID } from "../../midi-qol.js";
 import { checkRule, configSettings } from "../settings.js";
 import { isHiddenFrom } from "../services/perception/service.js";
 import { applyStatusCondition, getSpeaker } from "../utils.js";
-import { unTimedExecuteAsGM } from "../GMAction.js";
+import { deleteDocuments } from "../GMAction.js";
 import { addCardNote } from "./cardNotes.js";
 import { hidingSpot } from "./hidingSpot.js";
 import { tokenFor } from "./tokenResolver.js";
@@ -131,9 +131,7 @@ function refused(actor: Actor.Implementation, card: string | undefined): boolean
 }
 
 async function deleteEffectsOf(actor: Actor.Implementation, ids: string[]) {
-  if (!ids.length) return;
-  if (actor.isOwner) await actor.deleteEmbeddedDocuments("ActiveEffect", ids);
-  else await unTimedExecuteAsGM("removeEffects", { actorUuid: actor.uuid, effects: ids, options: {} });
+  await deleteDocuments(actor, "ActiveEffect", ids);
 }
 
 /**

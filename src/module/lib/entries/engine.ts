@@ -13,7 +13,7 @@ import type { Activity } from "../../../globals.js";
 import { createConditionData, evalCondition, expireEffects, hasUsedReaction, setReactionUsed } from "../../utils.js";
 import { getDistance } from "../../services/distance/service.js";
 import { meleeReach } from "../../services/economy/reach.js";
-import { unTimedExecuteAsGM } from "../../GMAction.js";
+import { updateDocument } from "../../GMAction.js";
 import { addTally, tallyValues, type TallyRecord } from "./limits.js";
 import { currentKept, keepRecord, keepStamp, limitKey, limitStamp, selectGroups, spendStoredLimit, withinLimit, type CombatPosition, type KeptRecord, type StoredLimit } from "./limits.js";
 import type { Entry, EntryAction, EntryHome, EntryWho, FoundEntry } from "./types.js";
@@ -934,14 +934,6 @@ function combatPosition(context: EventContext): CombatPosition | undefined {
 
 const documentUuid = (document: FoundEntry["document"]) => (document as { uuid?: string }).uuid ?? "";
 
-/** Written by the GM when the user can't */
-async function updateDocument(document: Actor.Implementation | ActiveEffect.Implementation, updates: Record<string, unknown>) {
-  if (document.isOwner) return document.update(updates);
-  if (document instanceof Actor) return unTimedExecuteAsGM("updateActor", { actorUuid: document.uuid, updates });
-  const parent = document.parent as { uuid?: string } | null;
-  return unTimedExecuteAsGM("updateEffects", { actorUuid: parent?.uuid, updates: [{ _id: document.id, ...updates }] });
-}
-
 /**
  * An effect's state for an entry: its counts (saves, fails, stages) and uses
  * @param effect the effect holding the rule
@@ -1000,7 +992,7 @@ function groupRoom(limits: Map<string, number>, context: EventContext): (group: 
 }
 
 type LimitHolder = Actor.Implementation | PlaceableDocument;
-type PlaceableDocument = foundry.abstract.Document.Any & { getFlag(scope: string, key: string): unknown, parent: unknown, uuid: string, isOwner: boolean };
+type PlaceableDocument = { getFlag(scope: string, key: string): unknown, parent: unknown, uuid: string, isOwner: boolean, update(data: object): Promise<unknown> };
 /** Where an entry's counts are kept: an object's on the object, any other's on its creature */
 function limitHolder(f: FoundEntry): LimitHolder | undefined {
   return f.home === "object" ? f.document as PlaceableDocument : f.actor;
@@ -1011,10 +1003,7 @@ function storedLimits(holder: LimitHolder | undefined): StoredLimit[] {
 }
 /** An entry holder's counts written (an object's through the GM when the user can't) */
 async function setStoredLimits(holder: LimitHolder, records: StoredLimit[]) {
-  const updates = { [`flags.${MODULE_ID}.entryLimits`]: records };
-  if (holder instanceof Actor) return updateDocument(holder, updates);
-  if (holder.isOwner) return (holder as unknown as { update(u: object): Promise<unknown> }).update(updates);
-  return unTimedExecuteAsGM("setObjectEntryLimits", { uuid: holder.uuid, records });
+  return updateDocument(holder, { [`flags.${MODULE_ID}.entryLimits`]: records });
 }
 
 export function limitAllows(f: FoundEntry, context: EventContext): boolean {

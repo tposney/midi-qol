@@ -378,6 +378,19 @@ async function damageNow(run: ActionRun, formula: string, actor: Actor.Implement
   await applyNow(run, token, String(chosenOr(run, run.action.damageType) || "none"), amount);
 }
 
+/** Damage or healing dealt at once outside a use (a feature's turn start, a death): to `to`, else the bearer */
+export async function dealNow(run: ActionRun, healing: boolean): Promise<void> {
+  const formula = run.action.formula;
+  if (typeof formula !== "string" || formula === "activity") {
+    console.warn(`midi-qol | entry ${run.found.entry.id}: ${healing ? "heal" : "damage"} at ${run.eventId} needs a formula`);
+    return;
+  }
+  for (const actor of actorsFor(run.action.to, run, "self").filter(Boolean)) {
+    if (healing) await healNow(run, formula, actor);
+    else await damageNow(run, formula, actor, undefined);
+  }
+}
+
 /** `{ type: "damage" | "heal", formula, damageType? | healingType?, to? }` at a use event: damage the use deals (its damage step), to the target or every target hit */
 export async function useDamageAction(run: ActionRun, healing: boolean) {
   const workflow = run.context.workflow;
@@ -732,8 +745,8 @@ export function registerUseEvents() {
   registerAction("abort", abortAction);
   registerAction("bonus", bonusAction);
   register("promptControls", "midi-qol.chosenDice", chosenDiceControl, { label: "midi-qol.Services.Member.rerollDice" });
-  /** `{ type: "heal", formula, healingType?, to? }`: healing (`healingType`: healing or temphp): at once for `to: "self"` or a target after the use's damage, else added to the use's rolls for its targets */
-  registerAction("heal", run => useDamageAction(run, true));
+  /** `{ type: "heal", formula, healingType?, to? }`: healing (`healingType`: healing or temphp): at once for `to: "self"` or a target after the use's damage, else added to the use's rolls for its targets; outside a use, at once to `to` (default the bearer) */
+  registerAction("heal", run => run.context.workflow ? useDamageAction(run, true) : dealNow(run, true));
   register("rollModifiers", "midi-qol.entries", { for: entryRollModifiers }, { label: "midi-qol.Services.Member.rules" });
   register("damageContributions", "midi-qol.entries", {
     for: ({ workflow }) => workflow instanceof Workflow ? [...(contributions.get(workflow)?.damage ?? [])] : []

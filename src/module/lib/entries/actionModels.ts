@@ -216,6 +216,9 @@ export function registerMidiActionModels(): void {
   // Hiding (with the user's check's total, or dc, as the DC to find it) and Search with the user's check
   model("hide", () => ({ dc: formula(F("hideDC"), true) }), {}, "dc?");
   model("search", () => ({}));
+  model("update", () => ({ to: to("update", ["self", "target", "event.creature", "origin"]),
+    document: select(F("updateDocument"), words("update", "document", ["actor", "token"])), field: str(F("updateField")), value: formula(F("value")) }),
+    { field: "", value: "0" });
   model("hideToken", () => ({ to: to("hideToken", ["self", "target", "event.creature"]), hidden: tri(F("hidden")) }), {}, "hidden=false");
   model("change", () => ({ spellLevel: formula(F("spellLevel")), activation: select(F("activation"), listed("activationTypes")),
     range: amount(F("range"), configured("distanceUnits")), duration: amount(F("duration"), configured("timePeriods")),

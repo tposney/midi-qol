@@ -13,7 +13,7 @@ import { isTracked, spend } from "../../services/economy/ledger.js";
 import { onTurnEvent } from "../turnEvents.js";
 import { actorEffectEntries, applyingActivity, conditionDataFor, entryHolds, registerAction, registerEvent, takeEntry, type ActionRun, type EventContext } from "./engine.js";
 import { areaSnapshot, type AreaSnapshot } from "./areaEvents.js";
-import { unTimedExecuteAsGM } from "../../GMAction.js";
+import { updateDocument } from "../../GMAction.js";
 import type { FoundEntry } from "./types.js";
 import { activityOf, entryItem } from "./config.js";
 import { actorsFor, withActivityModifiers } from "./useEvents.js";
@@ -364,14 +364,54 @@ async function hideTokenAction(run: ActionRun): Promise<void> {
     : subjectsOf(run);
   const hidden = run.action.hidden !== false;
   for (const token of tokens) {
-    if (token.hidden === hidden || !token.uuid) continue;
-    if (token.isOwner) await token.update({ hidden });
-    else await unTimedExecuteAsGM("toggleTokenHidden", { tokenUuid: token.uuid, force: hidden });
+    if (token.hidden !== hidden) await updateDocument(token, { hidden });
+  }
+}
+
+/** Token fields `move` changes (walls, movement events): not written */
+const MOVED = new Set(["x", "y", "rotation"]);
+
+/** Why a document's field can't be set once: not stored (prepared only), calculated when unset, or a token's position */
+function unsettable(document: Actor.Implementation | TokenDocument.Implementation, path: string): string | undefined {
+  if (document instanceof TokenDocument && MOVED.has(path)) return "a token's position: the move action";
+  const system = path.startsWith("system.") ? (document as { system?: { schema?: foundry.data.fields.SchemaField.Any } }).system?.schema : undefined;
+  const field = system ? system.getField(path.slice("system.".length)) : document.schema.getField(path);
+  if (!field) return "not a stored field";
+  const stored = foundry.utils.getProperty(document._source, path);
+  if (stored === null || stored === undefined) return foundry.utils.getProperty(document, path) == null ? undefined : "calculated when unset";
+  return undefined;
+}
+
+/**
+ * `{ type: "update", to?, document?, field, value }`: one stored field of the subjects' actors (their tokens with
+ * `document: "token"`) set once to `value`, a formula on the subject's roll data (a true/false or text field: as written)
+ */
+async function updateAction(run: ActionRun): Promise<void> {
+  const path = run.action.field;
+  if (typeof path !== "string" || !path) return;
+  const near = run.context.target ?? tokenFor(run.found.actor ?? run.context.actor) ?? null;
+  const actors = typeof run.action.to === "string" ? actorsFor(run.action.to, run, "target")
+    : subjectsOf(run).map(token => token.actor).filter((a): a is Actor.Implementation => !!a);
+  for (const actor of actors) {
+    const document = run.action.document === "token" ? tokenFor(actor, { near }) : actor;
+    if (!document) continue;
+    const refused = unsettable(document, path);
+    if (refused) {
+      console.warn(`midi-qol | entry ${run.found.entry.id}: update ${path} refused (${refused})`);
+      return;
+    }
+    const raw = run.action.value ?? "";
+    const current = foundry.utils.getProperty(document, path);
+    const value = typeof current === "boolean" ? String(raw) === "true"
+      : typeof current === "string" ? String(raw)
+      : (await new Roll(String(raw), actor.getRollData()).evaluate()).total;
+    await updateDocument(document, { [path]: value });
   }
 }
 
 export function registerActivityActions() {
   registerAction("hideToken", hideTokenAction);
+  registerAction("update", updateAction);
   registerEvent("action", { label: "An action a creature can take (the bearer, or one near it): listed at the bearer's turn start" });
   onTurnEvent("turnStart", "midi-qol.entryActions", ({ actor }) => postActionCard(actor));
   Hooks.on("renderChatMessageHTML", (message, html) => onRenderActionCard(message, html));

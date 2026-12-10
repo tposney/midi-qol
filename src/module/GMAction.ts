@@ -24,6 +24,7 @@ import { copyDamageOptions } from "./lib/damageRules.js";
 import { actorEmbeddedByPath, repointCopiedDependentsSource } from "./lib/MidiDependentsRegistry.js";
 import { queueUndoData, startUndoWorkflow, _removeMostRecentWorkflow, _undoMostRecentWorkflow, _undoLastUseOf, undoTillWorkflow, _queueUndoDataDirect, addUndoChatCards } from "./undo.js";
 import { TroubleShooter } from "./apps/TroubleShooter.js";
+import { GM_DELETABLE, GM_UPDATABLE, gmMayUpdate } from "./lib/gmWriteFence.js";
 import { DamageApplicationOptions, DamageDescription, DamageListEntry, DamageModDisplay, RollModuleRequest, MoveTokenOptions, RollDialogConfig, RollMessageConfig, RollProcessConfig, SaveDetails, TeleportTokenDestination } from "../globals.js";
 
 export let socketlibSocket: any = undefined;
@@ -81,8 +82,8 @@ export let setupSocket = () => {
   registerSocketAndQuery("deleteEffectsByUuid", deleteEffectsByUuid);
   registerSocketAndQuery("deleteItemEffects", deleteItemEffects);
   registerSocketAndQuery("deleteToken", deleteToken);
-  registerSocketAndQuery("toggleTokenHidden", toggleTokenHidden);
-  registerSocketAndQuery("setAreaState", setAreaState);
+  registerSocketAndQuery("updateDocument", gmUpdateDocument);
+  registerSocketAndQuery("deleteDocuments", gmDeleteDocuments);
   registerSocketAndQuery("gmOverTimeEffect", _gmOverTimeEffect);
   registerSocketAndQuery("localActivityOverTimeEffect", _localActivityOverTimeEffect);
   registerSocketAndQuery("monksTokenBarSaves", monksTokenBarSaves);
@@ -109,7 +110,6 @@ export let setupSocket = () => {
   registerSocketAndQuery("undoTillWorkflow", undoTillWorkflow);
   registerSocketAndQuery("updateActor", updateActor);
   registerSocketAndQuery("updateEffects", updateEffects);
-  registerSocketAndQuery("setObjectEntryLimits", setObjectEntryLimits);
   registerSocketAndQuery("updateItems", updateItems);
   registerSocketAndQuery("addUndoChatCards", addUndoChatCards);
   registerSocketAndQuery("removeActionBonusReaction", removeActionBonusReaction);
@@ -325,15 +325,6 @@ async function updateEffects(data: { actorUuid: string, updates: ActiveEffect.Up
   return parent?.updateEmbeddedDocuments("ActiveEffect", data.updates);
 }
 
-/** An object's entry counts (a scene placeable's flags.midi-qol.entryLimits, nothing else), for a user who can't write it */
-async function setObjectEntryLimits(data: { uuid: string, records: unknown }) {
-  const doc = fromUuidSync(data.uuid) as { parent?: unknown, update(u: object): Promise<unknown> } | null;
-  if (!doc || !(doc.parent instanceof Scene) || !Array.isArray(data.records)) return;
-  const records = data.records.filter((r): r is { key: string, stamp: string, count: number } =>
-    !!r && typeof r.key === "string" && typeof r.stamp === "string" && Number.isFinite(r.count));
-  return doc.update({ "flags.midi-qol.entryLimits": records });
-}
-
 async function updateItems(data: { actorUuid: string, updates: Item.UpdateData[] }) {
   const actor = fromActorUuid(data.actorUuid);
   return actor?.updateEmbeddedDocuments("Item", data.updates);
@@ -529,21 +520,42 @@ async function deleteToken(data: { tokenUuid: string }) {
   }
 }
 
-/** An area's counts (a rule's `state` kept on it): numbers only, in midi's own flag */
-async function setAreaState(data: { regionUuid: string, state: Record<string, unknown> }) {
-  const region = fromUuidSync(data.regionUuid, { strict: false });
-  if (!(region instanceof RegionDocument)) return;
-  const state = Object.fromEntries(Object.entries(data.state ?? {}).filter(([, value]) => typeof value === "number" && Number.isFinite(value)));
-  const update: Record<string, unknown> = { [`flags.${MODULE_ID}.areaState`]: state };
-  await region.update(update);
+/** A document to write: Foundry's own, seen as only what is used here */
+type Writable = { isOwner: boolean, uuid: string | null, update(data: object): Promise<unknown> };
+type Holder = { isOwner: boolean, uuid: string | null, deleteEmbeddedDocuments(type: string, ids: string[]): Promise<unknown>, getEmbeddedCollection(type: string): unknown };
+
+/** The fence's name for a document: its type, or "placeable" for a scene's document the fence doesn't name */
+function fenceKind(document: foundry.abstract.Document.Any): string {
+  const name = document.documentName;
+  return name in GM_UPDATABLE || !(document.parent instanceof Scene) ? name : "placeable";
 }
 
-async function toggleTokenHidden(data: { tokenUuid: string, force?: boolean }) {
-  const token = await fromUuid(data.tokenUuid) as TokenDocument.Implementation;
-  if (token) {
-    const hidden = data.force ?? !token.hidden;
-    await token.update({ hidden });
-  }
+/** A document updated by this user when it may, else by a GM (lib/gmWriteFence: which documents and fields) */
+export async function updateDocument(document: Writable, updates: Record<string, unknown>): Promise<unknown> {
+  if (document.isOwner) return document.update(updates);
+  return unTimedExecuteAsGM("updateDocument", { uuid: document.uuid, updates });
+}
+
+/** Embedded documents deleted by this user when it may, else by a GM */
+export async function deleteDocuments(parent: Holder, type: string, ids: string[]): Promise<unknown> {
+  if (!ids.length) return;
+  if (parent.isOwner) return parent.deleteEmbeddedDocuments(type, ids);
+  return unTimedExecuteAsGM("deleteDocuments", { parentUuid: parent.uuid, type, ids });
+}
+
+async function gmUpdateDocument(data: { uuid: string, updates: Record<string, unknown> }) {
+  const document = await fromUuid(data.uuid);
+  if (!document) return;
+  if (!gmMayUpdate(fenceKind(document), data.updates ?? {})) return warn(`updateDocument: ${data.uuid} refused`, data.updates);
+  return (document as unknown as Writable).update(data.updates);
+}
+
+async function gmDeleteDocuments(data: { parentUuid: string, type: string, ids: string[] }) {
+  const parent = await fromUuid(data.parentUuid) as unknown as Holder | null;
+  if (!parent || !GM_DELETABLE.includes(data.type)) return warn(`deleteDocuments: ${data.type} of ${data.parentUuid} refused`);
+  const collection = parent.getEmbeddedCollection(data.type) as { has(id: string): boolean } | undefined;
+  const ids = data.ids.filter(id => collection?.has(id));
+  return ids.length ? parent.deleteEmbeddedDocuments(data.type, ids) : undefined;
 }
 
 async function deleteEffectsByUuid(data: { effectsToDelete: string[], options: any }) {
