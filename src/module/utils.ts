@@ -3857,7 +3857,10 @@ export function checkActivityRange(activityIn: Activity, tokenRef: TokenOrDocume
       longRange = 0;
     }
 
-    const isMetric = game.settings.get("dnd5e", "metricLengthUnits") ?? false;
+    // Keep one decimal when distances are metric: either the dnd5e setting is on, or the scene grid uses a
+    // fractional distance per square (e.g. 1.5 m). Rounding 1.5 to 0 decimals gives 2 and fails a 1.5 m reach.
+    const gridDistance = canvas?.dimensions?.distance ?? canvas?.scene?.grid?.distance ?? 5;
+    const isMetric = (game.settings.get("dnd5e", "metricLengthUnits") ?? false) || !Number.isInteger(gridDistance);
 
     for (let target of targets) {
       if (target === token) continue;
