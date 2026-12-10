@@ -21,6 +21,7 @@ module** as a whole.
 | offer the player a choice to use something (Lucky, a manoeuvre, metamagic) | a rule with `offer` (`ask`, `reaction`, `casting`, `toggle`), `activity` or `cost` to pay for it | `flags.midi-qol.optional.*` effect keys still work for an optional roll bonus |
 | react to being attacked, hit or damaged (Shield, reduce damage, a riposte) | a rule at `attacked` / `hit` / `damaging` with `offer: "reaction"` | a plain reaction activity dnd5e already offers needs nothing from midi |
 | apply or remove an effect when something happens | a rule: `effect` (apply / remove) at the event | applied by the use itself: the activity's own effects |
+| end an effect when its item is let go, or keep one at a time | a duration, not a rule: the special duration **Unequipped** (`flags.dae.specialDuration`); a single-application effect (`flags.dae.stackable: "noneName"`) that others depend on (dnd5e's `dependentOn`) | the wiki's Rules page, Shillelagh example |
 | damage or a save each turn, ending on a success | a rule on the effect at `turnStart` / `turnEnd` (`damage`, `save` with `then: end`) | old `flags.midi-qol.OverTime` changes are still read (as rules) |
 | something when a creature enters, leaves or stays in an area | rules on the activity that places it (`area.entered`, `area.turnEnd`, `area.ended`) | |
 | change the use itself (range, activation, damage type or die, spell level) | a rule: `change` at `use.configure` / `use.damageRolled` | |

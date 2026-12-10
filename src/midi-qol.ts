@@ -1149,6 +1149,7 @@ Hooks.on("dae.addSpecialDurations", daeSpecialDurations => {
   daeSpecialDurations["isHealed"] = i18n("dae.isHealed");
   daeSpecialDurations["zeroHP"] = i18n("dae.ZeroHP");
   daeSpecialDurations["aboveZeroHP"] = i18n("midi-qol.AboveZeroHP");
+  daeSpecialDurations["unequipped"] = i18n("midi-qol.Unequipped");
   daeSpecialDurations["isIncapacitated"] = i18n(CONFIG.statusEffects.find(s => s.id === "incapacitated")?.name ?? "Incapacitated");
   daeSpecialDurations["isHit"] = i18n("dae.isHit");
   daeSpecialDurations["isHitCritical"] = i18n("dae.isHitCritical");
