@@ -191,9 +191,9 @@ function missingParts(overlay: Item.Implementation, item: Item.Implementation) {
   const overlayActivities = [...((overlay.system as { activities?: Iterable<{ id: string, type?: string, name?: string, flags?: unknown, toObject(): Record<string, unknown> }> }).activities ?? [])];
   // A part carried in a base part's place (overlayReplaces): added unless the item has it already, never matched by name
   const replaces = (flags: unknown) => (flags as Record<string, { overlayReplaces?: unknown } | undefined> | undefined)?.[MODULE_ID]?.overlayReplaces;
-  // An effect flagged overlayRole only says what the base's effect of its name does: never added (Swallow's, named per creature)
+  // An effect flagged overlayRole only says what the base's effect with its id does: never added (Swallow's, named per creature)
   const effects = overlay.effects.contents.filter(e => !e.getFlag(MODULE_ID, "overlayRole")
-    && (replaces(e.flags) ? !item.effects.has(e.id ?? "") : !itemEffects.some(own => own.name === e.name)));
+    && (replaces(e.flags) ? !item.effects.has(e.id ?? "") : !itemEffects.some(own => own.id === e.id)));
   const activities = overlayActivities.filter(a => replaces(a.flags)
     ? !(item.system as { activities?: { has(id: string): boolean } }).activities?.has(a.id)
     : !itemActivities.some(own => own.type === a.type && own.name === a.name));

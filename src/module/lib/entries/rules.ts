@@ -211,9 +211,7 @@ export function ruleFromOverlay(item: ItemLike): Rule | undefined {
   for (const effect of item.effects) {
     const { entries, overlayPart: _part, overlayRole: _role, ...flags } = ((effect.flags as Record<string, Record<string, unknown> | undefined>)["midi-qol"] ?? {}) as Record<string, unknown>;
     const list = entriesOf(entries);
-    // A role (Swallow's, named per creature) stands for the base creature's effect of its name; the rest by id
-    const match = _role ? { name: effect.name ?? "" } : { id: effect.id ?? "" };
-    if (list.length || Object.keys(flags).length) effects.push({ match, entries: list, ...(Object.keys(flags).length ? { flags } : {}) });
+    if (list.length || Object.keys(flags).length) effects.push({ match: { id: effect.id ?? "" }, entries: list, ...(Object.keys(flags).length ? { flags } : {}) });
   }
   const config = item.getFlag("midi-qol", "configSpec");
   return { identifier: overlay.identifier, rules: overlay.rules, type: overlay.type ?? item.type, ...(overlay.hasActivities?.length ? { hasActivities: overlay.hasActivities } : {}),
