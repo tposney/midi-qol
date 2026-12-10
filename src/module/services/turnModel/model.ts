@@ -259,6 +259,15 @@ const actorOfDoc = (doc: { parent?: unknown, actor?: unknown }): Actor.Implement
   return undefined;
 };
 
+/** Whether a change to the document may change what can be done with this user's interaction target */
+function concernsTarget(doc: object): boolean {
+  const target = interactionTarget(undefined);
+  if (!target) return false;
+  if (doc === target) return true;
+  if (target instanceof TokenDocument && doc === target.actor) return true;
+  return doc instanceof Item && !doc.parent;
+}
+
 export function setupTurnModel() {
   for (const hook of ["updateActor"] as const) Hooks.on(hook, (actor: Actor.Implementation) => invalidate(actor.uuid));
   for (const hook of ["createItem", "updateItem", "deleteItem", "createActiveEffect", "updateActiveEffect", "deleteActiveEffect"] as const)
@@ -269,6 +278,10 @@ export function setupTurnModel() {
   Hooks.on("deleteCombat", () => invalidateAll());
   Hooks.on("targetToken", () => invalidateAll());
   Hooks.on("midi-qol.interactionTargetChanged", () => invalidateAll());
+  // The interaction target's state changed (a door opened, a lock picked; a ground container's, kept on its world
+  // item; a targeted creature's actor): what can be done with it changes
+  for (const hook of ["updateWall", "updateTile", "updateRegion", "updateToken", "updateActor", "updateItem"] as const)
+    Hooks.on(hook, (doc: object) => { if (concernsTarget(doc)) invalidateAll(); });
   // A request about the creature asked or settled: its waiting count (after the request has left the held list)
   for (const hook of ["midi-qol.requestStarted", "midi-qol.requestSettled"] as const)
     Hooks.on(hook, (request: { spec?: { actorUuid?: string } }) => { setTimeout(() => invalidate(request.spec?.actorUuid), 0); });

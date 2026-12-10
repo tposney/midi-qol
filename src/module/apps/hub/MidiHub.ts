@@ -8,6 +8,7 @@ import { useOrPrime } from "../../services/clickToAttack/service.js";
 import { averageBonus, clearHighlights, coordinationLines, hitChance, showHighlights, validTargets } from "./targetHighlight.js";
 import { reveals } from "../../services/revealPolicy/service.js";
 import { applyLayout, hubKey, turnCardOn } from "./layout.js";
+import { skillTooltip } from "./outOfCombat.js";
 
 /*
  * midi's hub: where a creature's turn is run from, for players and (for the selected NPC) the GM. It only displays and
@@ -290,6 +291,12 @@ export class MidiHub extends ApplicationV2 {
     this.#previewing = target.dataset.preview ?? "";
     this.#hovered = target;
     if (event.altKey) { void this.#showDetails(target); return; }
+    if (this.#previewing.startsWith("skill:")) {
+      const actor = this.token?.actor;
+      const html = actor ? await skillTooltip(actor, this.#previewing.slice(6)) : "";
+      if (html && this.#hovered === target) game.tooltip?.activate(target, { html, direction: "UP" } as never);
+      return;
+    }
     const activity = fromUuidSync(this.#previewing) as Activity | null;
     if (!activity) return;
     const attacker = this.token?.object as Token.Implementation | undefined;

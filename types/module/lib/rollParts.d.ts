@@ -25,6 +25,8 @@ export declare function attackBonusSources(activity: {
     actor?: Actor.Implementation | null;
     item?: Item.Implementation | null;
 } | undefined, ability: string | undefined, actionType: string | undefined): BonusSource[];
+/** The sources behind a skill check's bonus: the skill's, its ability's check, all checks and all skills fields, and the check rules */
+export declare function skillBonusSources(actor: Actor.Implementation | undefined | null, skill: string, ability: string | undefined): BonusSource[];
 /** A change made to a roll after it was made (an optional or contributed bonus, a reroll): the bonuses and the total before */
 export interface RollChange {
     labels: string[];

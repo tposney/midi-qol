@@ -91,6 +91,12 @@ export function attackBonusSources(activity: { actor?: Actor.Implementation | nu
     { fieldPaths, category: "attack", item: activity?.item ?? undefined });
 }
 
+/** The sources behind a skill check's bonus: the skill's, its ability's check, all checks and all skills fields, and the check rules */
+export function skillBonusSources(actor: Actor.Implementation | undefined | null, skill: string, ability: string | undefined): BonusSource[] {
+  const fieldPaths = [`skills.${skill}.roll`, ...(ability ? [`abilities.${ability}.check.roll`] : []), "rolls.ability.check", "rolls.ability.skill"];
+  return bonusSources(actor, fieldPaths.map(path => `system.${path}.bonus`), { fieldPaths, category: "check" });
+}
+
 /** A change made to a roll after it was made (an optional or contributed bonus, a reroll): the bonuses and the total before */
 export interface RollChange { labels: string[], before?: number }
 
