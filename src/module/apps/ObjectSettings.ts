@@ -183,9 +183,9 @@ function onRenderDocumentSheet(app: { document?: unknown }, html: HTMLElement) {
   const doc = app.document as Settable | undefined;
   // Only the document's own config (a wall's, an item's sheet), not another window about it
   if (!doc?.uuid || !isOwnSheet(app, doc) || html.querySelector("[data-midi-object-settings]")) return;
-  // An item sheet with a Midi rules tab: that is the way in (its header menu still opens the window)
-  if (doc instanceof Item && html.querySelector('.tab[data-tab="midiRules"]')) return;
-  const parts = configPartsFor(doc).filter(([, definition]) => definition.button?.(doc) ?? true);
+  // An item sheet with a Midi rules tab shows the rules there: the button, in that tab, is for its other parts (a lock, an overlay)
+  const rulesTab = doc instanceof Item ? html.querySelector<HTMLElement>('.tab[data-tab="midiRules"]') : null;
+  const parts = configPartsFor(doc).filter(([, definition]) => (definition.button?.(doc) ?? true) && !(rulesTab && definition.rulesView));
   if (!parts.length) return;
   const row = document.createElement("div");
   row.className = "form-group midi-qol-object-settings-row";
@@ -202,7 +202,8 @@ function onRenderDocumentSheet(app: { document?: unknown }, html: HTMLElement) {
   inUse.className = "hint";
   fields.append(button, inUse);
   row.append(label, fields);
-  placeButton(html, row);
+  if (rulesTab) rulesTab.append(row);
+  else placeButton(html, row);
   void (async () => {
     const on: string[] = [];
     for (const [, definition] of parts) {

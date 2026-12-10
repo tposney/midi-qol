@@ -25,4 +25,13 @@ export declare function raiseReachEvent(eventId: typeof ENTERS_REACH | typeof LE
     movementAction: string;
     reach: number;
 }): Promise<void>;
+/**
+ * One creature's reaction offered against another: its melee attacks at it and its reaction items for an opportunity
+ * (the rule action, a world interaction it may punish: a failed pickpocket). The usual checks: incapacitated, reaction
+ * used, its owner's reaction setting.
+ */
+export declare function offerOpportunity(reactor: TokenDocument.Implementation, against: TokenDocument.Implementation, cause?: string): Promise<{
+    taken: boolean;
+    name?: string;
+}>;
 export declare function registerMovementEvents(): void;

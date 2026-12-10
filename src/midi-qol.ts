@@ -100,7 +100,7 @@ import { registerOptionalFlagBonuses } from "./module/services/rollBonuses/optio
 import { registerUseEvents } from "./module/lib/entries/useEvents.js";
 import { bridgeContractEvents } from "./module/lib/entries/contractEvents.js";
 import { registerBearerEvents } from "./module/lib/entries/bearerEvents.js";
-import { registerMovementEvents } from "./module/lib/entries/movementEvents.js";
+import { offerOpportunity, registerMovementEvents } from "./module/lib/entries/movementEvents.js";
 import { registerEconomyActions } from "./module/lib/entries/economyActions.js";
 import { registerSlotActions } from "./module/lib/entries/slotActions.js";
 import { registerCastReactions } from "./module/lib/entries/castReactions.js";
@@ -574,6 +574,8 @@ export const midiLoadApi = {
   /** `userInitiated()`: whether the targeting under way is the user's own (a click, right-click or box select), not code's */
   targets: { userInitiated: () => _userInitiatedTarget },
   hands: handsApi,
+  /** A creature's reaction offered against another outside a use's own steps (a world interaction it may punish) */
+  reactions: { offerOpportunity },
   // The turn model a HUD reads (economy, movement, things to use with reasons, interactions, pending)
   turnModel: turnModelApi,
   hud: hudApi,

@@ -205,6 +205,17 @@ async function moveAction(run: ActionRun) {
   return { success: moved };
 }
 
+/**
+ * One creature's reaction offered against another: its melee attacks at it and its reaction items for an opportunity
+ * (the rule action, a world interaction it may punish: a failed pickpocket). The usual checks: incapacitated, reaction
+ * used, its owner's reaction setting.
+ */
+export async function offerOpportunity(reactor: TokenDocument.Implementation, against: TokenDocument.Implementation, cause?: string): Promise<{ taken: boolean, name?: string }> {
+  if (!reactor || !against?.uuid) return { taken: false };
+  const result = await doReactions(reactor, against.uuid, null, "reactionopportunity", { opportunity: true, ...(cause ? { cause } : {}) });
+  return result?.name ? { taken: true, name: result.name } : { taken: false };
+}
+
 /** `{ opportunityAttack: true }`: the bearer's melee attacks offered against event.creature, as its reaction */
 async function opportunityAttackAction(run: ActionRun) {
   const event = run.context.event as { creatureToken?: TokenDocument.Implementation, bearerToken?: TokenDocument.Implementation } | undefined;
@@ -212,8 +223,7 @@ async function opportunityAttackAction(run: ActionRun) {
   const creature = event?.creatureToken ?? run.found.near?.token ?? run.context.target;
   const bearer = event?.bearerToken ?? tokenFor(run.found.actor ?? run.context.actor, { scene: creature?.parent ?? null, near: creature ?? null });
   if (!creature?.uuid || !bearer) return { success: false };
-  const result = await doReactions(bearer, creature.uuid, null, "reactionopportunity", { opportunity: true, cause: run.eventId });
-  return { success: !!result?.name };
+  return { success: (await offerOpportunity(bearer, creature, run.eventId)).taken };
 }
 
 type MoveWaypoint = { x?: number, y?: number, action?: string };

@@ -53,7 +53,9 @@ export function drawRulesSummary(root: HTMLElement, places: { selector: string, 
   for (const place of places) {
     if (!place.always && !place.groups.some(g => g.rules.length)) continue;
     const target = root.querySelector<HTMLElement>(place.selector) ?? root.querySelector<HTMLElement>(".window-content");
-    target?.append(rulesSummaryElement(place.groups, open));
+    // The item sheet's own tab: first in it (the settings button after)
+    if (place.always) target?.prepend(rulesSummaryElement(place.groups, open));
+    else target?.append(rulesSummaryElement(place.groups, open));
   }
 }
 
@@ -135,7 +137,10 @@ export function registerRulesSummary() {
     const tab = document instanceof Item ? app.element?.querySelector<HTMLElement>(`.tab[data-tab="${RULES_TAB}"]`) : null;
     if (tab && tabView) {
       tab.querySelectorAll(".midi-qol-rules-summary").forEach(old => old.remove());
-      void Promise.resolve(tabView(document as Item.Implementation, tab, app as unknown as RulesSheet)).catch(err => console.warn("midi-qol | rules tab", err));
+      // Its own place at the top of the tab: what else the tab holds (the settings button) stays
+      let view = tab.querySelector<HTMLElement>(":scope > .midi-qol-rules-tab-view");
+      if (!view) { view = window.document.createElement("div"); view.className = "midi-qol-rules-tab-view"; tab.prepend(view); }
+      void Promise.resolve(tabView(document as Item.Implementation, view, app as unknown as RulesSheet)).catch(err => console.warn("midi-qol | rules tab", err));
       return;
     }
     // Other item sheets: by its activities and by its effects; an effect's on its changes

@@ -19,6 +19,7 @@ import { why } from "./module/lib/why.js";
 import { preview } from "./module/lib/preview.js";
 import { registeredEvents } from "./module/lib/entries/engine.js";
 import { registerTriggers } from "./module/lib/entries/triggerTypes.js";
+import { offerOpportunity } from "./module/lib/entries/movementEvents.js";
 import { registerCreatureSettings } from "./module/lib/entries/config.js";
 import { overlayToEdit, overlayDiff, applyOverlayData, registerOverlay, registerOverlayPack, overlaySources, saveAsOverlay, unregisterOverlayPack, automationReport } from "./module/lib/entries/overlays.js";
 import { cueForViewer } from "./module/lib/cues.js";
@@ -674,6 +675,10 @@ export declare const midiLoadApi: {
         place: typeof import("./module/services/hands.js").placeInHand;
         clear: typeof import("./module/services/hands.js").clearHand;
         save: typeof import("./module/services/hands.js").saveHands;
+    };
+    /** A creature's reaction offered against another outside a use's own steps (a world interaction it may punish) */
+    reactions: {
+        offerOpportunity: typeof offerOpportunity;
     };
     turnModel: {
         get: typeof import("./module/services/turnModel/model.js").getTurnModel;

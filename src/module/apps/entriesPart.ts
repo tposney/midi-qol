@@ -129,6 +129,7 @@ export function registerEntriesPart() {
   });
   registerConfigPart(PART, {
     order: CONFIG_PARTS.rules + 1,
+    rulesView: true,
     applies: doc => (rulesDocument(doc) && (canEditEntries(doc) || settingsOnly(doc))) || (homeDocument(doc) && !!game.user?.isGM),
     // An item with nothing of midi's gets no settings button
     button: doc => ((rulesDocument(doc) || homeDocument(doc)) && hasRules(doc)) || (doc instanceof ActiveEffect && overtimeChangeCount(doc) > 0)
