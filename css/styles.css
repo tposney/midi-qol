@@ -2702,6 +2702,7 @@ fieldset.midi-qol-use-options .midi-qol-use-options-cost { opacity: 0.8; }
 .midi-qol-entries fieldset > legend > select { flex: 1 1 0; min-width: 0; width: auto; }
 /* A fieldset is otherwise as wide as its legend's longest option */
 .midi-qol-entries fieldset { min-width: 0; }
+.midi-qol-entries .midi-qol-entries-preview { font-style: italic; opacity: 0.85; margin-bottom: 4px; }
 .midi-qol-entries fieldset.midi-qol-entries-folded { padding-top: 0; padding-bottom: 0; }
 .midi-qol-entries fieldset.midi-qol-entries-folded > :not(legend) { display: none; }
 .midi-qol-entries .midi-qol-entries-fold { cursor: pointer; flex: 0 0 auto; }
@@ -2716,7 +2717,6 @@ fieldset.midi-qol-use-options .midi-qol-use-options-cost { opacity: 0.8; }
 .midi-qol-entries .midi-qol-entries-condition > textarea { flex: 1; min-width: 0; min-height: 2.4em; }
 .midi-qol-entries .midi-qol-entries-condition > button { flex: 0 0 auto; width: auto; }
 
-.midi-qol-entries .midi-qol-entries-preview { font-style: italic; opacity: 0.85; margin-bottom: 4px; }
 /* A choice's select with icons (lib/askOwner.ts iconSelect): a customizable select, each option its icon and label */
 select.midi-qol-icon-select, select.midi-qol-icon-select::picker(select) { appearance: base-select; }
 select.midi-qol-icon-select { display: flex; align-items: center; min-height: 2rem; padding: 2px 6px; }
