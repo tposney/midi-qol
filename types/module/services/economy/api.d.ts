@@ -2,7 +2,7 @@ import { checkMovement, isDisengaged, isForcedAction, movementState, takeDash, t
 import { footprintDistance, meleeReach, possibleReactors, provokes } from "./opportunity.js";
 import { standUp } from "./prone.js";
 import { budget, ledger, refund, reset, spend, registerBudgetKind, budgetKinds } from "./ledger.js";
-import { cost, grantAttacks, grantedAttacks } from "./cost.js";
+import { attacksMax, cost, grantAttacks, grantedAttacks } from "./cost.js";
 import { economyPolicy, issues } from "./issues.js";
 import { usableNow, usesOf } from "../../lib/usableNow.js";
 import { attackCoveredBy, openAttacks } from "./openAttacks.js";
@@ -33,6 +33,7 @@ export declare const economyApi: {
     isDisengaged: typeof isDisengaged;
     isForcedAction: typeof isForcedAction;
     standUp: typeof standUp;
+    attacksMax: typeof attacksMax;
     grantAttacks: typeof grantAttacks;
     grantedAttacks: typeof grantedAttacks;
     openAttacks: typeof openAttacks;

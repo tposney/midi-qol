@@ -19,6 +19,7 @@ Defined in `module/services/economy/api.ts:15`
 | Name | Summary |
 |---|---|
 | [attackCoveredBy](#attackcoveredby) | The open attack that pays for this attack, if any (MidiQOL.economy.attackCoveredBy) |
+| [attacksMax](#attacksmax) | The Attack action's attacks: flags.midi-qol.actions.attacksMax (a number from 1; features' effects upgrade it, limits downgrade it; 0: none), else what the actor's features give by identifier (items without the effect), else 1 |
 | [budget](#budget) | A kind's budget for an actor (or a token's actor) |
 | [checkMovement](#checkmovement) | A move checked against the budget: free (not counted), within it, or past it (warned or refused, as the setting says) |
 | [cost](#cost) | What `activity` costs `actor` (MidiQOL.economy.cost) |
@@ -65,6 +66,24 @@ The open attack that pays for this attack, if any (MidiQOL.economy.attackCovered
 **Returns** `OpenAttack | undefined`
 
 Defined in `module/services/economy/openAttacks.ts:61`
+
+### attacksMax
+
+```ts
+attacksMax(actor: Actor.Implementation): number
+```
+
+The Attack action's attacks: flags.midi-qol.actions.attacksMax (a number from 1; features' effects upgrade it, limits downgrade it; 0: none), else what the actor's features give by identifier (items without the effect), else 1
+
+**Parameters**
+
+| Name | Type | Description |
+|---|---|---|
+| `actor` | `Actor.Implementation` |  |
+
+**Returns** `number`
+
+Defined in `module/services/economy/cost.ts:81`
 
 ### budget
 
@@ -141,7 +160,7 @@ grantAttacks(actor: Actor.Implementation, grant: AttackGrant): Promise<void>
 
 **Returns** `Promise<void>`
 
-Defined in `module/services/economy/cost.ts:114`
+Defined in `module/services/economy/cost.ts:118`
 
 ### grantedAttacks
 
@@ -159,7 +178,7 @@ The granted attacks open on the actor's windows
 
 **Returns** `(AttackGrant & { key: string })[]`
 
-Defined in `module/services/economy/cost.ts:125`
+Defined in `module/services/economy/cost.ts:129`
 
 ### isDisengaged
 
@@ -269,7 +288,7 @@ The highest level the actor has a slot left for (pact slots too); 0 for none
 
 **Returns** `number`
 
-Defined in `module/utils.ts:4387`
+Defined in `module/utils.ts:4442`
 
 ### movement
 
@@ -398,7 +417,7 @@ The actor's spell slots with a maximum, levels 1–9 then the pact slots (MidiQO
 
 **Returns** `SpellSlot[]`
 
-Defined in `module/utils.ts:4374`
+Defined in `module/utils.ts:4429`
 
 ### spend
 

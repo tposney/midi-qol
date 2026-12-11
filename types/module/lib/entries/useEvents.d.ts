@@ -21,6 +21,12 @@ export declare function raiseUseConfigure(workflow: Workflow, usage: object): Pr
  * a midi damage card's buttons, another module's applyDamage)
  */
 export declare function raiseDamaged(target: TokenDocument.Implementation | undefined, damage: Record<string, unknown>, workflow?: Workflow): Promise<void>;
+/**
+ * `damaging` / `healing` for damage applied outside a use (applyTokenDamage): the creature's own context, whoever deals
+ * it as `event.actor`; `damage` (worked out only when it has rules for it) becomes `event.damage`. Returns the damage
+ * changes its rules made. A creature already in `chain` (its rules dealt this damage, however indirectly) is not asked again
+ */
+export declare function raiseDamaging(target: TokenDocument.Implementation, eventId: "damaging" | "healing", event: Record<string, unknown>, damage: () => unknown, chain?: readonly string[]): Promise<NonNullable<EventContext["damageChanges"]>>;
 /** The lowest critical threshold the use's rules give its attack against a target, with why */
 export declare function criticalThresholdFor(workflow: Workflow, targetUuid: string | null | undefined): {
     value: number;
@@ -29,10 +35,12 @@ export declare function criticalThresholdFor(workflow: Workflow, targetUuid: str
 } | undefined;
 export declare function actorsFor(spec: unknown, run: ActionRun, fallback: "self" | "target"): Actor.Implementation[];
 export declare function withActivityModifiers<T>(run: ActionRun, activityUuid: string, actorUuids: string[], use: () => Promise<T>): Promise<T>;
+/** Damage or healing dealt at once outside a use (a feature's turn start, a death): to `to`, else the bearer */
+export declare function dealNow(run: ActionRun, healing: boolean): Promise<void>;
 /** `{ type: "damage" | "heal", formula, damageType? | healingType?, to? }` at a use event: damage the use deals (its damage step), to the target or every target hit */
 export declare function useDamageAction(run: ActionRun, healing: boolean): Promise<void>;
-/** A damage change for one target of the use (a transfer: what moves to another creature or a pool) */
-export declare function addTargetDamageChange(workflow: Workflow, targetUuid: string, stage: DamageStage, change: DamageChange): void;
+/** A damage change for the event's target (a transfer: what moves to another creature or a pool): the use's, or damage applied outside one */
+export declare function addTargetDamageChange(run: ActionRun, targetUuid: string, stage: DamageStage, change: DamageChange): void;
 /** The AC change waiting for the target (and cleared) */
 export declare function takeACChange(workflow: Workflow, target: TokenDocument.Implementation): number;
 /** The target's save as entries at saveFailed / saveSucceeded changed it (a reroll), taken once */

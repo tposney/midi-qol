@@ -4,7 +4,7 @@
 
 A creature's turn model, what a HUD shows for it (what it can do and what that costs): cached, built when needed, or built now.
 
-Defined in `module/services/turnModel/model.ts:278`
+Defined in `module/services/turnModel/model.ts:291`
 
 ## Index
 

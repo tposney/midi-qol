@@ -31,6 +31,7 @@ export interface ActivityRegionLight {
     animationType: string | null;
     animationSpeed: number;
     animationIntensity: number;
+    negative?: boolean;
 }
 /** midi's region barrier on an activity (activitySchema.ts `regionBarrier`) */
 export interface ActivityRegionBarrier {

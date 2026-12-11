@@ -4,7 +4,7 @@
 
 The test harness: fixed dice for code outside a use (a use takes workflowOptions.fixedDice); the author test kit: run(activity, { targets, dice }) is a use with those dice and its outcome per target
 
-Defined in `midi-qol.ts:436`
+Defined in `midi-qol.ts:438`
 
 ## Index
 

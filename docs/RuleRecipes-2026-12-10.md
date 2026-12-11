@@ -53,6 +53,16 @@ new trick.
   it: the activity's `damage.critical.allow: true` (dnd5e ships Shining and Searing Smite with it off).
 - **Push on a failed save** (Thunderwave): `use.target.saveFailed` → `{ "type": "move", "push": 10, "from": "user", "to": "target" }`.
 
+- **A target drops what it holds** (Command's Drop, Fear): at `use.target.saveFailed`, `choose` `{ "kind": "items", "ask":
+  "subject", "filter": "<equipped weapon, shield or focus>", "selected": "held(subject).has(item.id)" }` →
+  `{ "type": "drop", "what": "@choices.drop", "to": "target" }`. Its owner ticks the items (what its hand set holds
+  ticked to start, taken on a time-out); the itemDrop service drops them (midi: unequipped; Midi QOL World: on a free
+  square beside it).
+- **A later use at the level first cast** (Vampiric Touch's Touch Again): the cast applies a self effect
+  (`selfTarget`, `selfTargetAlways`; it ends with concentration and records the cast level as `castData`); a rule on that
+  effect at `use.configure`, `if` the later activity, `change` `"spellLevel": "@entry.origin.spellLevel"`. The later
+  activity aborts at `use.configure` without the effect (`!hasEffect(actor, { effect: '<id>' })`).
+
 ## Roll bonuses
 
 - **Paid by a spell**: the entry's `activity` is the spell's activity → the lowest slot left is spent; the bonus action
@@ -62,8 +72,13 @@ new trick.
 
 ## Areas
 
-- **Something happens on entering or ending a turn in the area** (Moonbeam, Grease): the activity's
-  `regionBehavior.rules`: `[{ "trigger": "entry" | "turnEnd", "action": "useActivity", "targetId": "<activity id>" }]`.
+- **Something happens on entering, starting or ending a turn in the area** (Moonbeam, Grease, Stinking Cloud): the activity's
+  `regionBehavior.rules`: `[{ "trigger": "entry" | "turnStart" | "turnEnd", "action": "useActivity", "targetId": "<activity id>" }]`.
+  On an item's activity it is a list; only an overlay's `changes` carry it as a JSON string (a string on the item is dropped).
+- **Light or darkness over the area** (Daylight, Darkness): the activity's `regionLight: { enabled, bright, dim, negative }`;
+  `negative: true` makes it a darkness source.
+- **A caster inside its own area** (Hypnotic Pattern): it saves too; a failure that incapacitates it ends its concentration
+  and every effect depending on it. Tests place such areas away from the caster.
 
 ## Summoned creatures and senses
 
@@ -75,6 +90,82 @@ new trick.
   `token.detectionModes.seeInvisibility.enabled` / `.range`. The token shows the invisible creature (glow outline) and midi's
   visibility checks drop the invisibility Advantage/Disadvantage. Blindsight and Truesight also see them but give more
   (darkness, illusions, while Blinded). Tests of invisibility need midi's `optionalRules.invisAdvantage` on (the test world has it off).
+
+## Action economy
+
+midi's economy service (`services/economy/`, `MidiQOL.economy`) counts each creature's action, Bonus Action and
+Reaction per turn on a window effect (the markers), and refuses or warns on a use that has none left. Reactions and
+Bonus Actions are counted only as the `enforceReactions` / `enforceBonusActions` settings say; the action always.
+Items change it with effect changes and rules, not code:
+
+- **Budgets** (Slow, Stinking Cloud): effect changes on `flags.midi-qol.actions.<budget>`, numbers starting at 1, 0 meaning
+  none: `actionsMax`, `bonusActionsMax`, `reactionsMax`, `attacksMax` (the Attack action's attacks). Stinking Cloud's
+  Poisoned: `actionsMax` 0 and `bonusActionsMax` 0. Slow: `reactionsMax` 0, `attacksMax` 1.
+- **A limit against a feature that raises it**: Extra Attack raises `attacksMax` with an upgrade at priority 40; a limit
+  must apply after it. Slow's `attacksMax` is an override of 1 (an override's default priority is 50), so it wins
+  whatever else the creature has.
+- **When a budget resets**: `flags.midi-qol.actions.reactionsReset` (`eachTurn`, `onTurnStart`, `rest`, `never`);
+  `actionsReset` / `bonusActionsReset` likewise.
+- **One kind or the other, not both** (Slow's action or Bonus Action): a rule on the effect,
+  `"on": "use.configure", "who": { "is": "self" }`, `if` the use's activation (`tags.use.activation`) is one kind while
+  `actor.economy.used` shows the other spent → `abort` with a reason. `actor.economy` in conditions: `used` and `left`
+  (`action`, `bonus`, `reaction`), `movement` (spent, allowed, remaining, dashes).
+- **A use that costs something else** (Cunning Action, Quickened Spell): a cost contributor
+  (`MidiQOL.economy.costContributors`); a kind of its own (a module's): `MidiQOL.economy.registerKind`.
+- **Attacks granted outside the Attack action** (Flurry of Blows, Two-Weapon Fighting): `MidiQOL.economy.grantAttacks`.
+
+## Choices made as a spell is cast (Metamagic)
+
+The Sorcerer's Metamagic options are overlays (`overlays/Classes/Sorcerer/Metamagic Options`), one rule each, on the
+feature's identifier. The patterns carry over to any "pay something to change this use" feature (manoeuvres).
+
+- **Offered in the cast dialog**: `"offer": "casting"` puts the rule in dnd5e's usage dialog as a use option (a section per
+  `group`; the small prompt when no dialog shows). Choosing it pays; a `use.configure` rule then runs on the use's copy
+  before anything is consumed and before the Bonus Action / Reaction checks; a rule at a later event runs there.
+- **Offered after a roll**: `"offer": "ask"` at the event (Empowered `use.damageRolled`, Seeking `use.missed`);
+  `"stacks": true` lets it go with another Metamagic already chosen.
+- **One per spell**: `"group": "metamagic"` + `groupLimit` (a formula: 2 with Sorcery Incarnate while Innate Sorcery
+  is on, else 1).
+- **Paid from a pool**: `"cost": { "amount": 1, "from": ["metamagic-adept", "font-of-magic"] }`: identifiers of the items
+  whose uses pay (Metamagic Adept's uses, Sorcery Points); the offer is shown only while their uses left cover it.
+- **Changing the use** (`change` at `use.configure`; `@value` is the current value):
+  - Quickened: `"activation": "bonus"` (the Bonus Action is then charged, not the action).
+  - Distant: `"range": { "units": "ft", "value": 30 }` for Touch, `"range": "@value * 2"` otherwise.
+  - Extended: `"duration": "min(@value * 2, 14400)"` per unit; plus, at `use.end`, an `effect apply` on the caster
+    `"dependsOn": "concentration"` whose change gives Advantage on concentration saves
+    (`system.attributes.concentration.roll.mode` add 1).
+  - Subtle: `"components": ["vocal", "somatic"]` removed (and `material` unless `tags.use.costlyMaterial`).
+  - Twinned: `"spellLevel": "+1"` when `tags.use.targetsScale` (the spell's scaling adds a target).
+- **Choosing creatures**: `"choose": { "kind": "targets", "max": "max(1, @abilities.cha.mod)" }` at `use.saves`, then
+  `"for": "<rule id>"` limits each action to the chosen ones. Careful: `modifier` `success` on their save and
+  `damageChange` `multiplier: 0` when the save halves; Heightened: `modifier` `disadvantage` on one target's save.
+  `"keep": { "per": "turn" }` remembers the choice for the turn's later saves.
+- **Choosing a damage type**: `"choose": { "kind": "damageType", "options": [...] }`, then
+  `change` `"retype": { "from": [...], "to": "@choices.<rule id>" }` (Transmuted, at `use.damageRolled`).
+- **Rerolling dice**: `bonus` `"kind": "reroll"`: Empowered picks damage dice (`"dice": "choose"`, `max` Cha mod,
+  `"keep": "new"`); Seeking rerolls the attack (`"rolls": "attack"`).
+
+## Limits and checks midi already has
+
+- **A spell's components fail** (Slow's somatic chance): `flags.midi-qol.fail.spell.somatic` (`verbal`, `material`, `all`);
+  its value is a condition checked at the cast. A chance: `random() < 0.25` (DAE's approved expressions refuse `new`;
+  names fall back to `Math`).
+- **Only creatures that can see something** (Hypnotic Pattern: only creatures that see the pattern save): the
+  activity's `midiProperties.targetCondition` filters the area's creatures before the save, here
+  `seesPoint(target, w?.template?.object?.center)`. `seesPoint(creature, point)` is a condition helper
+  (`CONDITION_HELPERS`, beside `canSee` for a creature) using midi's `canSeePoints`: the creature's own senses, walls
+  and darkness, so a Blinded creature, one with a wall between it and the point, or one in magical darkness without the sense
+  for it fails. A creature filtered out is not a target: no save, no effect. Any point works (`w.template.object.center`
+  is the placed area's centre; a token's `center` for a creature). Tested: 218.51 (a Blinded creature in the area isn't
+  hypnotized). Seeing a creature instead: `canSee(target, source)`.
+
+## Formulas
+
+- Roll formulas can't use `??` or other JavaScript: `floor(@taken.necrotic / 2)`, not `floor((@taken.necrotic ?? 0) / 2)`
+  (the whole formula fails and the action does nothing). Conditions (`if`) are JavaScript and can.
+- **Healing from damage dealt** (Vampiric Touch): at `use.target.each`, `@taken.<type>` is what the target took (after
+  resistances); `heal` with `"to": "self"`.
+- **Maximised healing received** (Beacon of Hope): `flags.midi-qol.grants.max.damage.heal` on the creature healed.
 
 ## Other
 

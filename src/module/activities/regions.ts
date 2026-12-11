@@ -315,6 +315,7 @@ export async function attachRegionActivityBehavior(activity: MidiActivity, regio
         animationType: lightConfig.animationType || null,
         animationSpeed: lightConfig.animationSpeed ?? 5,
         animationIntensity: lightConfig.animationIntensity ?? 5,
+        negative: !!lightConfig.negative,
       },
     });
   }

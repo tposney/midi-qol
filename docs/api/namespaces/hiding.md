@@ -4,7 +4,7 @@
 
 The Hiding condition: a creature's hide and its DC, whom it is hidden from, where it can hide, the light at a point, passive Perception, ending a hide
 
-Defined in `midi-qol.ts:413`
+Defined in `midi-qol.ts:415`
 
 ## Index
 
@@ -38,7 +38,7 @@ Ends a hide
 
 **Returns** `Promise<void>`
 
-Defined in `module/lib/hiding.ts:143`
+Defined in `module/lib/hiding.ts:141`
 
 ### hiddenDC
 
@@ -123,7 +123,7 @@ Whether the creature can hide where it is: the enemies that see it with nothing 
 
 **Returns** `HidingSpot`
 
-Defined in `module/lib/hidingSpot.ts:62`
+Defined in `module/lib/hidingSpot.ts:63`
 
 ### lightLevelAt
 
@@ -141,7 +141,7 @@ The light at a point: bright (global light or a light's bright radius), dim (a l
 
 **Returns** `LightLevel`
 
-Defined in `module/lib/hidingSpot.ts:19`
+Defined in `module/lib/hidingSpot.ts:20`
 
 ### markHidden
 
@@ -161,7 +161,7 @@ The creature hides with this DC to find it, if it can hide where it stands (else
 
 **Returns** `Promise<boolean>`
 
-Defined in `module/lib/hiding.ts:154`
+Defined in `module/lib/hiding.ts:152`
 
 ### passivePerception
 

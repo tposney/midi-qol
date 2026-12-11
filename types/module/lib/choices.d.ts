@@ -2,23 +2,34 @@ import type { Workflow } from "../Workflow.js";
 import type { Activity } from "../../globals.js";
 import type { TableResultChoice } from "./tables.js";
 import { type FormOption } from "./askOwner.js";
-export type ChoiceKind = "damageType" | "option" | "ability" | "skill" | "creatureType" | "number" | "allocate" | "targets" | "conditions";
+export type ChoiceKind = string;
 export type ChoiceValue = string | number | string[] | Record<string, number> | TableResultChoice;
 export interface ChoiceDeclaration {
     id: string;
     label?: string;
-    kind: ChoiceKind;
+    /** A registered kind: its preset fills the fields the declaration leaves out */
+    kind?: ChoiceKind;
+    /** Where the options come from (a registered source): list, config, items, statuses, targets, effects, partTypes */
+    source?: string;
+    /** config: the CONFIG.DND5E table ("damageTypes", "abilities") */
+    table?: string;
     options?: (string | {
         value: string;
         label?: string;
         img?: string;
     })[];
-    /** Options from the use: the damage parts' types; the activity's effects (the chosen one is the one applied) */
-    source?: "partTypes" | "effects";
+    /** Ticked boxes: the answer is a list of the ticked options' values */
+    multi?: boolean;
+    /** The source's options offered: a condition, the option in scope (`option`, its document under the source's name) */
+    filter?: string;
+    /** multi: those ticked to start with, and taken when nobody answers (a condition, as filter) */
+    selected?: string;
+    /** "subject": the creature the choice is about answers (through its owner), not the user */
+    ask?: "subject";
     default?: ChoiceValue;
     min?: number;
     max?: number | string;
-    /** conditions: the conditions that may be chosen (all of dnd5e's when absent); offered are those the creatures have */
+    /** statuses: the conditions that may be chosen (all of dnd5e's when absent); offered are those the creatures have */
     from?: string[];
     /** allocate: a formula over the activity's roll data ("2 + @item.level") */
     total?: string;
@@ -29,6 +40,8 @@ export interface ChoiceDeclaration {
     upTo?: boolean;
     /** Kept per actor (declared, not read: every list-like choice can be remembered by the player) */
     remember?: "standing";
+    /** Not stored: the rule's condition data, in scope for filter and selected */
+    scope?: Record<string, unknown>;
 }
 /** One stored answer (a list: ids may have dots, which an update reads as a path) */
 export interface StoredChoice {
@@ -37,6 +50,60 @@ export interface StoredChoice {
 }
 /** The creatures a choice is about, when not the use's targets (an entry at one target's event) */
 export type ChoiceSubjects = readonly (Actor.Implementation | null | undefined)[] | undefined;
+/** Who an allocation shares among when not the use's targets (strikes left after a target dropped), and their starting shares */
+interface Among {
+    targets: TokenDocument.Implementation[];
+    start?: number[];
+}
+/** An option; `img` shown beside its label; `doc` the document it stands for, in scope for filter and selected */
+export interface ChoiceOption extends FormOption {
+    doc?: unknown;
+}
+/** What a source, a kind's form and its checks are given: the declaration with its kind's preset filled in */
+export interface ChoiceContext {
+    declaration: ChoiceDeclaration;
+    workflow: Workflow;
+    subjects?: ChoiceSubjects;
+    among?: Among;
+}
+export interface ChoiceSourceDefinition {
+    /** The options before `filter` */
+    options(context: ChoiceContext): ChoiceOption[];
+    /** The name an option's `doc` has in filter and selected ("item") */
+    as?: string;
+}
+export interface ChoiceKindDefinition {
+    /** Shown in the rule editor (a lang key or text) */
+    label?: string;
+    /** The fields this kind sets (data): source, table, multi, filter, selected, max... */
+    preset?: Partial<Omit<ChoiceDeclaration, "id" | "kind" | "scope">>;
+    /** A single pick the player may remember */
+    rememberable?: boolean;
+    /** A kind with its own form (no options: a number, an allocation): the form row, its answer, its check, its value unanswered */
+    form?(context: ChoiceContext, name: string, label: string): string;
+    read?(context: ChoiceContext, data: Record<string, unknown>, name: string): ChoiceValue;
+    valid?(context: ChoiceContext, value: unknown): boolean;
+    fallback?(context: ChoiceContext): ChoiceValue;
+}
+/** Add (or replace) a source of options */
+export declare function registerChoiceSource(id: string, definition: ChoiceSourceDefinition): void;
+/** Add (or replace) a kind: a preset of a declaration's fields, or a kind with its own form */
+export declare function registerChoiceKind(id: string, definition: ChoiceKindDefinition): void;
+export declare const choiceKinds: () => {
+    id: string;
+    label: string;
+}[];
+export declare const choiceSources: () => string[];
+/** The declaration with its kind's preset under it (the declaration's own fields win) */
+export declare function resolvedDeclaration(declaration: ChoiceDeclaration): ChoiceDeclaration;
+/** The activity's declarations that are well formed */
+export declare function choiceDeclarations(activity: Activity | undefined | null): ChoiceDeclaration[];
+/** The options of a list-like choice, filtered */
+export declare function choiceOptions(declaration: ChoiceDeclaration, workflow: Workflow, subjects?: ChoiceSubjects, among?: Among): ChoiceOption[];
+/** A multi or list choice has nothing to offer (the rule is then not offered): its source lists nothing that passes */
+export declare function nothingToChoose(declaration: ChoiceDeclaration, workflow: Workflow, subjects?: ChoiceSubjects): boolean;
+/** A multi choice answered with nothing ticked: the rule is not taken */
+export declare const emptyMulti: (declaration: ChoiceDeclaration, value: unknown) => boolean;
 /**
  * A `conditions` choice's options: of `from` (dnd5e's conditions when it gives none), those a creature it is about
  * has now. The answer is a list of status ids, at most `max` (any number when absent).
@@ -45,12 +112,6 @@ export declare function conditionChoices(declaration: Pick<ChoiceDeclaration, "f
     value: string;
     label: string;
 }[];
-/** The activity's declarations that are well formed */
-export declare function choiceDeclarations(activity: Activity | undefined | null): ChoiceDeclaration[];
-/** An option; `img` shown beside its label in the choice's list (a damage type's icon, an effect's) */
-type Option = FormOption;
-/** The options of a list-like choice */
-export declare function choiceOptions(declaration: ChoiceDeclaration, workflow: Workflow, subjects?: ChoiceSubjects): Option[];
 /**
  * The choices as one target reads them: an allocation ({ <target uuid>: share }) becomes that target's share (Magic
  * Missile's darts, Mass Heal's hit points); other choices as they are
@@ -63,6 +124,11 @@ export declare function validChoice(declaration: ChoiceDeclaration, value: unkno
  * dialog was closed. `choose.if` (an expression, checked by the caller) says when it is asked at all.
  */
 export declare function askEntryChoice(declaration: ChoiceDeclaration, workflow: Workflow, subjects?: ChoiceSubjects, title?: string): Promise<ChoiceValue | undefined>;
+/**
+ * Share a number of strikes among creatures (Eldritch Blast's beams), asked of the actor's owner with the allocate
+ * form: { <token uuid>: strikes }, or undefined when the dialog was closed or timed out
+ */
+export declare function askAllocation(workflow: Workflow, label: string, total: number, targets: TokenDocument.Implementation[], start: number[]): Promise<Record<string, number> | undefined>;
 /**
  * The choices of the entries taken at one event, asked in one form when there are several (Elemental Strike's and
  * Empowered Strikes' damage types); a closed form declines them all

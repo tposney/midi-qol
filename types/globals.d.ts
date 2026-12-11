@@ -1467,6 +1467,11 @@ export type DamageApplicationOptions = {
         uncannyDodgeIcon?: string;
         /** Challenge mode armor: the AR this damage is reduced by (the challengeModeArmor step) */
         challengeModeAR?: number;
+        /** Damage applied outside a use: the changes its target's damaging / healing rules made (a use's are kept by the use) */
+        damageChanges?: {
+            stage: import("./module/services/damageModifiers/rules").DamageStage;
+            change: import("./module/services/damageModifiers/rules").DamageChange;
+        }[];
     };
     midiIgnoreComputed?: boolean;
     midiVitalityHandled?: boolean;

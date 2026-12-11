@@ -4,7 +4,7 @@
 
 *No comment in the source.*
 
-Defined in `module/services/economy/issues.ts:173`
+Defined in `module/services/economy/issues.ts:178`
 
 ## Index
 
@@ -25,7 +25,7 @@ entries(): string[]
 
 **Returns** `string[]`
 
-Defined in `module/services/economy/issues.ts:173`
+Defined in `module/services/economy/issues.ts:178`
 
 ### register
 

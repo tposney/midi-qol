@@ -126,7 +126,7 @@ export interface OverlayRemoval {
     /** The base part's id: matched by it when given (two parts of one type and name, an unnamed pair of saves, are told apart) */
     id?: string;
 }
-/** An overlay item as a rule: its entries, its activities' (by type and name), its effects' (by name) */
+/** An overlay item as a rule: its entries, its activities' (by type and name), its effects' (by id: the base effect's for one that adds to it) */
 export declare function ruleFromOverlay(item: ItemLike): Rule | undefined;
 /**
  * For the TroubleShooter: what automates each of the actor's items (a rule's source, or another automation)

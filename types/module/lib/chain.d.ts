@@ -23,10 +23,14 @@ export interface TriggerSpec {
     configure?: boolean;
     /** The most triggered uses along a chain (a formula); absent: once */
     chain?: string;
+    /** `max`: how many (a formula; "all": every one, none picked); `of: "target"`: around the use's first target, hit or
+     * missed (default: its first hit, else its first target); `withTarget`: that creature is one of them (Ice Knife's burst) */
     near?: {
         within?: number;
         max?: string;
         disposition?: NearDisposition;
+        of?: "self" | "target";
+        withTarget?: boolean;
     };
     /** Explicit targets (an entry's `to: "target"`: its event's target) */
     targetUuids?: string[];

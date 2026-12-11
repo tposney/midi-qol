@@ -158,6 +158,7 @@ function sharedFields(): Fields {
       animationType: new StringField({ initial: "", nullable: true }),
       animationSpeed: new NumberField({ initial: 5, min: 0, max: 10 }),
       animationIntensity: new NumberField({ initial: 5, min: 1, max: 10 }),
+      negative: new BooleanField({ initial: false }),
     }),
   };
 }

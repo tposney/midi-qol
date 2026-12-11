@@ -66,6 +66,7 @@ import { ModuleReviewDialog } from './module/apps/ModuleReviewDialog.js';
 import { SoundConfigPanel } from './module/apps/SoundConfigPanel.js';
 import { MidiRegionActivityBehaviorType } from './module/regionBehaviors/MidiRegionActivityBehaviorType.js';
 import { MidiRegionLightBehaviorType } from './module/regionBehaviors/MidiRegionLightBehaviorType.js';
+import { registerChoiceKind, registerChoiceSource } from "./module/lib/choices.js";
 export declare function getCanvas(): foundry.canvas.Canvas | undefined;
 export declare let ceInterface: {
     findEffects: () => ActiveEffect.Implementation[];
@@ -128,7 +129,7 @@ export declare function busyWait(milliSeconds: number): Promise<unknown>;
 /** The `flags.midi-qol.*` effect change keys midi registers with DAE, each with the field type DAE applies it as */
 export declare let midiFlags: {
     name: string;
-    type?: string;
+    type?: string | foundry.data.fields.DataField.Any | (abstract new (...args: never[]) => unknown);
 }[];
 export declare let allAttackTypes: string[];
 export declare let MQItemMacroLabel: string;
@@ -327,6 +328,7 @@ export declare const midiLoadApi: {
         isDisengaged: typeof import("./module/services/economy/movement.js").isDisengaged;
         isForcedAction: typeof import("./module/services/economy/movement.js").isForcedAction;
         standUp: typeof import("./module/services/economy/prone.js").standUp;
+        attacksMax: typeof import("./module/services/economy/cost.js").attacksMax;
         grantAttacks: typeof import("./module/services/economy/cost.js").grantAttacks;
         grantedAttacks: typeof import("./module/services/economy/cost.js").grantedAttacks;
         openAttacks: typeof import("./module/services/economy/openAttacks.js").openAttacks;
@@ -675,6 +677,21 @@ export declare const midiLoadApi: {
         place: typeof import("./module/services/hands.js").placeInHand;
         clear: typeof import("./module/services/hands.js").clearHand;
         save: typeof import("./module/services/hands.js").saveHands;
+    };
+    /** Items let go of: `drop` (the itemDrop service), `letGo` (unequipped, out of hand) */
+    items: {
+        drop: typeof import("./module/services/itemDrop.js").dropItems;
+        letGo: typeof import("./module/services/itemDrop.js").letGo;
+    };
+    /** Choices: `registerKind` (a preset of a choice's fields), `registerSource` (where options come from), `kinds`, `sources` */
+    choices: {
+        registerKind: typeof registerChoiceKind;
+        registerSource: typeof registerChoiceSource;
+        kinds: () => {
+            id: string;
+            label: string;
+        }[];
+        sources: () => string[];
     };
     /** A creature's reaction offered against another outside a use's own steps (a world interaction it may punish) */
     reactions: {
@@ -1059,7 +1076,7 @@ declare function midiSetupApi(humanoid: string[], InvisibleDisadvantageVisionMod
     InvisibleDisadvantageVisionModes: string[];
     midiFlags: {
         name: string;
-        type?: string;
+        type?: string | foundry.data.fields.DataField.Any | (abstract new (...args: never[]) => unknown);
     }[];
     /** The choices for an activity's triggered activity Targets and Roll As fields, as `{ value, label }` lists */
     midiPropertiesOptions: {

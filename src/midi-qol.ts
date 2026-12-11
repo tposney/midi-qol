@@ -194,6 +194,8 @@ import { MidiRegionActivityBehaviorType } from './module/regionBehaviors/MidiReg
 import { MidiRegionLightBehaviorType } from './module/regionBehaviors/MidiRegionLightBehaviorType.js';
 import { MidiRegionBarrierBehaviorType } from './module/regionBehaviors/MidiRegionBarrierBehaviorType.js';
 import { MidiRegionBehaviorConfig } from './module/apps/MidiRegionBehaviorConfig.js';
+import { itemDropApi, registerItemDrop } from "./module/services/itemDrop.js";
+import { choiceKinds, choiceSources, registerChoiceKind, registerChoiceSource } from "./module/lib/choices.js";
 
 // Register macro-autocomplete hook handler at module load time so it's
 // ready before macro-autocomplete fires "macro-autocomplete.ready" in its ready hook.
@@ -574,6 +576,10 @@ export const midiLoadApi = {
   /** `userInitiated()`: whether the targeting under way is the user's own (a click, right-click or box select), not code's */
   targets: { userInitiated: () => _userInitiatedTarget },
   hands: handsApi,
+  /** Items let go of: `drop` (the itemDrop service), `letGo` (unequipped, out of hand) */
+  items: itemDropApi,
+  /** Choices: `registerKind` (a preset of a choice's fields), `registerSource` (where options come from), `kinds`, `sources` */
+  choices: { registerKind: registerChoiceKind, registerSource: registerChoiceSource, kinds: choiceKinds, sources: choiceSources },
   /** A creature's reaction offered against another outside a use's own steps (a world interaction it may punish) */
   reactions: { offerOpportunity },
   // The turn model a HUD reads (economy, movement, things to use with reasons, interactions, pending)
@@ -774,6 +780,7 @@ Hooks.once('init', async function () {
   registerTriggerEntries();
   registerAreaEvents();
   registerActivityActions();
+  registerItemDrop();
   registerHideSearchActions();
   registerMagicalEffects();
   registerActionFeatures();

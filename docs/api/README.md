@@ -11,6 +11,7 @@ Laid out as Foundry's API reference is: namespaces, classes, functions and varia
 | [MidiQOL.attack](namespaces/attack.md) | Click to attack: prime a use for the next clicked token, cancel it, check the setting, and attack a token with a creature's default attack. |
 | [MidiQOL.cards](namespaces/cards.md) | A usage card's midi data: MidiQOL.cards.data(message), .records, .tokens(message, "hit"), .rolls |
 | [MidiQOL.checklist](namespaces/checklist.md) | The turn checklist: what a creature's owner should know at its turn's start and before ending it; contributors add items; the panel |
+| [MidiQOL.choices](namespaces/choices.md) | Choices: `registerKind` (a preset of a choice's fields), `registerSource` (where options come from), `kinds`, `sources` |
 | [MidiQOL.damageCalculation](namespaces/damageCalculation.md) | midi's steps in dnd5e's damage calculation, by id: get, replace or add one, remove one, and the order they run in |
 | [MidiQOL.damageTotals](namespaces/damageTotals.md) | Figures worked out from a damage entry or a use's rolls: amounts, healingAdjusted, healingAdjustedRolls, byCategory, sumRolls |
 | [MidiQOL.deferred](namespaces/deferred.md) | Deferred (readied) uses: ready one, paying its cost now; list, release with targets, or drop them |
@@ -34,10 +35,12 @@ Laid out as Foundry's API reference is: namespaces, classes, functions and varia
 | [MidiQOL.interactions.reach](namespaces/interactions-reach.md) | *no comment* |
 | [MidiQOL.interception](namespaces/interception.md) | Step in at a named point before something happens: its context says what may change (api/contracts.ts) |
 | [MidiQOL.internals](namespaces/internals.md) | midi's own functions for modules released with it (api/internals.ts): not a public contract |
+| [MidiQOL.items](namespaces/items.md) | Items let go of: `drop` (the itemDrop service), `letGo` (unequipped, out of hand) |
 | [MidiQOL.multiattack](namespaces/multiattack.md) | A creature's Multiattack plan (the GM's, a provider's, parsed from its text or guessed) and its runs: look up, set, start and show them. |
 | [MidiQOL.optionalRules](namespaces/optionalRules.md) | midi's optional rules as registered providers and contributors: listed with their settings, set, unregistered; `conditions`: the rules applied to a condition |
 | [MidiQOL.optionalRules.conditions](namespaces/optionalRules-conditions.md) | MidiQOL.optionalRules.conditions: the rules applied to a condition (by status id) when Apply condition rules is on |
 | [MidiQOL.playerWaits](namespaces/playerWaits.md) | Waits on a player's answer (a save, check, reaction or bonus): begun and settled by the holder, shown to the GMs, who can answer for the player |
+| [MidiQOL.reactions](namespaces/reactions.md) | A creature's reaction offered against another outside a use's own steps (a world interaction it may punish) |
 | [MidiQOL.requests](namespaces/requests.md) | *no comment* |
 | [MidiQOL.rollRequests](namespaces/rollRequests.md) | Roll requests (saves, checks, a module's kinds): a whole request, its parts, the kinds, midi's own adapters |
 | [MidiQOL.rules](namespaces/rules.md) | Rules as data: entries for an item by its identifier, registered by a source; overlay items registered as rules; the automation report |
@@ -81,9 +84,9 @@ Laid out as Foundry's API reference is: namespaces, classes, functions and varia
 |---|---|
 | [Facts](facts.md) | 16 |
 | [Points](points.md) | 5, besides a use's passes |
-| [Services](services.md) | 43 |
+| [Services](services.md) | 44 |
 | [Rule events](rule-events.md) | 57 |
-| [Rule actions](rule-actions.md) | 35 |
+| [Rule actions](rule-actions.md) | 37 |
 | [Tags](tags.md) | 48 |
 | [Hooks](hooks.md) | 63 |
 | [Deprecated](deprecated.md) | 106 names not described here |
@@ -95,13 +98,13 @@ How many names the source describes. The rest are listed in [Missing comments](m
 | Section | Described | Total |
 |---|---|---|
 | MidiQOL top-level members | 214 | 218 |
-| MidiQOL namespace members | 211 | 397 |
-| MidiQOL namespaces | 37 | 44 |
+| MidiQOL namespace members | 217 | 405 |
+| MidiQOL namespaces | 40 | 47 |
 | Class members | 232 | 512 |
 | Facts | 16 | 16 |
 | Points | 5 | 5 |
-| Services | 44 | 44 |
+| Services | 45 | 45 |
 | Rule events | 57 | 57 |
-| Rule actions | 35 | 35 |
+| Rule actions | 37 | 37 |
 | Tags | 48 | 48 |
 | Hooks | 12 | 63 |

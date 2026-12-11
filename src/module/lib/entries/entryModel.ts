@@ -4,6 +4,7 @@ import { actionModel, registeredEvents } from "./engine.js";
 import { fits, modelFields, shaped } from "./modelFields.js";
 import { creatureLabel } from "./creatureWords.js";
 import { extensionGroups } from "./actionExtensions.js";
+import { choiceKinds, choiceSources } from "../choices.js";
 
 /*
  * A rule's own fields as a schema (what it is called, when, for whom, its condition, choice, cost and limits), beside
@@ -17,7 +18,6 @@ type Fields = foundry.data.fields.DataSchema;
 const say = (key: string) => i18n(key);
 const has = (key: string) => !!game.i18n?.has(key);
 
-const CHOICE_KINDS = ["option", "damageType", "ability", "skill", "creatureType", "number", "allocate", "targets", "conditions"];
 
 /** The events the rule being drawn may be on (a host's own list: an object's triggers); none: every registered event */
 let offeredEvents: Set<string> | undefined;
@@ -42,8 +42,14 @@ export function entryFields(): Fields {
     who: group(F("who"), whoFields()),
     if: new ConditionField({ ...opt, label: F("if") }),
     choose: group(F("choose"), {
-      kind: new SelectField({ ...opt, label: "midi-qol.EntryEditor.Choice.kind" }, { choices: words("ChoiceKind", CHOICE_KINDS) }),
+      kind: new SelectField({ ...opt, label: "midi-qol.EntryEditor.Choice.kind" }, { choices: () => Object.fromEntries(choiceKinds().map(k => [k.id, k.label])) }),
       label: new f.StringField({ ...opt, label: F("label") }),
+      source: new SelectField({ ...opt, label: "midi-qol.EntryEditor.Choice.source" }, { choices: () => words("ChoiceSource", choiceSources())() }),
+      table: new f.StringField({ ...opt, label: "midi-qol.EntryEditor.Choice.table" }),
+      multi: new f.BooleanField({ required: false, label: "midi-qol.EntryEditor.Choice.multi" }),
+      filter: new ConditionField({ ...opt, label: "midi-qol.EntryEditor.Choice.filter" }),
+      selected: new ConditionField({ ...opt, label: "midi-qol.EntryEditor.Choice.selected" }),
+      ask: new SelectField({ ...opt, label: "midi-qol.EntryEditor.Choice.ask" }, { choices: words("ChoiceAsk", ["subject"]) }),
       options: new ListField({ ...opt, label: "midi-qol.EntryEditor.Choice.options" }, { labelled: true }),
       from: new ListField({ ...opt, label: "midi-qol.EntryEditor.Choice.from" }),
       min: new f.NumberField({ required: false, nullable: true, label: "midi-qol.EntryEditor.Choice.min" }),

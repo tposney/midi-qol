@@ -4,7 +4,7 @@
 
 `userInitiated()`: whether the targeting under way is the user's own (a click, right-click or box select), not code's
 
-Defined in `midi-qol.ts:575`
+Defined in `midi-qol.ts:577`
 
 ## Index
 
@@ -24,4 +24,4 @@ userInitiated(): boolean
 
 **Returns** `boolean`
 
-Defined in `midi-qol.ts:575`
+Defined in `midi-qol.ts:577`

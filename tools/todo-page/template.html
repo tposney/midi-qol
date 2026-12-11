@@ -1,0 +1,113 @@
+<title>Midi To-Do</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a module rail (tabs) and status chips over one column of sections; each item a status pill and its text. */
+:root {
+  --bg: #f6f7f5; --surface: #ffffff; --fg: #1c2420; --muted: #5d6963; --line: #dde2dd; --accent: #1f6f5c; --on-accent: #ffffff;
+  --done-bg: #e2f1e6; --done-fg: #1d5c34; --part-bg: #fbefd5; --part-fg: #7a5200; --todo-bg: #e9ecef; --todo-fg: #3f4a52;
+  --wait-bg: #f8dfe0; --wait-fg: #8a1f2b;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif; --body: Inter, "Segoe UI", system-ui, sans-serif; --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #131816; --surface: #1b2220; --fg: #e4ebe6; --muted: #9aa8a0; --line: #2e3833; --accent: #6fcdb3; --on-accent: #10211b;
+  --done-bg: #173625; --done-fg: #9be0b3; --part-bg: #3d2f0d; --part-fg: #f2cf7c; --todo-bg: #2a3136; --todo-fg: #c3ccd3;
+  --wait-bg: #47191e; --wait-fg: #f5a9b0; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #131816; --surface: #1b2220; --fg: #e4ebe6; --muted: #9aa8a0; --line: #2e3833; --accent: #6fcdb3; --on-accent: #10211b;
+  --done-bg: #173625; --done-fg: #9be0b3; --part-bg: #3d2f0d; --part-fg: #f2cf7c; --todo-bg: #2a3136; --todo-fg: #c3ccd3;
+  --wait-bg: #47191e; --wait-fg: #f5a9b0; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 15px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 24px 64px; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+.wrap { max-width: 1040px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; }
+h1 { font-family: var(--display); font-size: 30px; font-weight: 600; margin: 0; text-wrap: balance; }
+h2 { font-family: var(--display); font-size: 19px; font-weight: 600; margin: 0; text-wrap: balance; }
+h3 { font-family: var(--display); font-size: 15px; font-weight: 600; margin: 0 0 2px; }
+.lede { color: var(--muted); max-width: 72ch; margin: 6px 0 0; }
+.bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg); padding-block: 10px; display: flex; flex-direction: column; gap: 8px; border-bottom: 1px solid var(--line); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.chips button { font: 500 13px var(--body); border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 999px; padding: 4px 11px; cursor: pointer; }
+.chips button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.chips button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.count { font-variant-numeric: tabular-nums; opacity: .75; margin-left: 4px; }
+#q { font: 14px var(--body); padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--fg); width: min(100%, 320px); }
+.module { display: flex; flex-direction: column; gap: 12px; }
+.module-head { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
+.module-head .meta { color: var(--muted); font-size: 13px; }
+.module-head a { color: var(--accent); }
+section { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px 4px; min-width: 0; }
+.note { color: var(--muted); font-size: 13.5px; max-width: 80ch; margin: 2px 0 8px; }
+.row { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); }
+.row .text { min-width: 0; overflow-wrap: anywhere; }
+.row.done .text { color: var(--muted); }
+.pill { display: inline-block; font: 600 11px var(--body); letter-spacing: .04em; text-transform: uppercase; border-radius: 6px; padding: 3px 8px; white-space: nowrap; }
+.pill.done { background: var(--done-bg); color: var(--done-fg); } .pill.part { background: var(--part-bg); color: var(--part-fg); }
+.pill.todo { background: var(--todo-bg); color: var(--todo-fg); } .pill.wait { background: var(--wait-bg); color: var(--wait-fg); }
+code { font-family: var(--mono); font-size: .88em; }
+.empty { color: var(--muted); padding: 12px 0; }
+@media (max-width: 560px) { .row { grid-template-columns: 1fr; gap: 4px; } }
+</style>
+<div class="wrap">
+  <header>
+    <h1>Midi To-Do</h1>
+    <p class="lede" id="lede"></p>
+  </header>
+  <div class="bar">
+    <div class="chips" id="modules" role="group" aria-label="Module"></div>
+    <div class="chips" id="statuses" role="group" aria-label="Status"></div>
+    <input id="q" type="search" placeholder="Find in items" aria-label="Find in items">
+  </div>
+  <div id="list" style="display:flex;flex-direction:column;gap:26px"></div>
+</div>
+<script>
+const DATA = /*DATA*/null;
+const LABEL = { wait: "Decision", todo: "To do", part: "Partly done", done: "Done" };
+let mod = "all", st = "open", q = "";
+try { st = localStorage.getItem("todo-status") || "open"; } catch (e) {}
+const hashMod = () => { const h = location.hash.slice(1); return DATA.modules.some(m => m.id === h) ? h : "all"; };
+mod = hashMod();
+const esc = t => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+function md(t) {
+  return esc(t).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/(^|[^*])\*([^*]+)\*/g, "$1<em>$2</em>").replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g, '<a href="$2">$1</a>');
+}
+const allItems = () => DATA.modules.flatMap(m => m.sections.flatMap(s => s.items.map(i => ({ m: m.id, i }))));
+const matches = i => (st === "all" || (st === "open" ? i.s !== "done" : i.s === st)) && (!q || i.t.toLowerCase().includes(q));
+function chip(host, key, label, count, pressed, onClick) {
+  const b = document.createElement("button"); b.type = "button"; b.id = host.id + "-" + key;
+  b.setAttribute("aria-pressed", String(pressed)); b.innerHTML = esc(label) + '<span class="count">' + count + "</span>";
+  b.addEventListener("click", onClick); host.appendChild(b);
+}
+function draw() {
+  const items = allItems();
+  const open = items.filter(x => x.i.s !== "done").length;
+  document.getElementById("lede").textContent = `${open} open items across ${DATA.modules.length} midi modules, read from each module's TODO.md on ${DATA.built}. Change the files to change this page; module authors can follow the same files on GitHub.`;
+  const mh = document.getElementById("modules"); mh.innerHTML = "";
+  chip(mh, "all", "All modules", items.filter(x => matches(x.i)).length, mod === "all", () => { mod = "all"; history.replaceState(null, "", location.pathname); draw(); });
+  for (const m of DATA.modules) chip(mh, m.id, m.title, items.filter(x => x.m === m.id && matches(x.i)).length, mod === m.id, () => { mod = m.id; location.hash = m.id; draw(); });
+  const sh = document.getElementById("statuses"); sh.innerHTML = "";
+  const scope = items.filter(x => mod === "all" || x.m === mod);
+  for (const [key, label] of [["open", "Open"], ["wait", "Decision"], ["part", "Partly done"], ["todo", "To do"], ["done", "Done"], ["all", "Everything"]]) {
+    const n = scope.filter(x => key === "all" || (key === "open" ? x.i.s !== "done" : x.i.s === key)).length;
+    if (!n && key !== st && key !== "open") continue;
+    chip(sh, key, label, n, st === key, () => { st = key; try { localStorage.setItem("todo-status", key); } catch (e) {} draw(); });
+  }
+  const list = document.getElementById("list"); list.innerHTML = "";
+  let shown = 0;
+  for (const m of DATA.modules) {
+    if (mod !== "all" && m.id !== mod) continue;
+    const secs = m.sections.map(s => ({ s, items: s.items.filter(matches) })).filter(x => x.items.length);
+    if (!secs.length) continue;
+    const box = document.createElement("div"); box.className = "module";
+    box.innerHTML = '<div class="module-head"><h2>' + esc(m.title) + '</h2><span class="meta">' + (m.link ? '<a href="' + esc(m.link) + '">TODO.md</a> · ' : "") + "changed " + esc(m.changed) + "</span></div>" +
+      secs.map(({ s, items }) => { shown += items.length; return "<section><h3>" + md(s.title) + "</h3>" + (s.note ? '<p class="note">' + md(s.note) + "</p>" : "") +
+        items.map(i => '<div class="row ' + i.s + '"><div><span class="pill ' + i.s + '">' + LABEL[i.s] + '</span></div><div class="text">' + md(i.t) + "</div></div>").join("") + "</section>"; }).join("");
+    list.appendChild(box);
+  }
+  if (!shown) list.innerHTML = '<p class="empty">Nothing matches. Choose Everything, or clear the search.</p>';
+}
+document.getElementById("q").addEventListener("input", e => { q = e.target.value.trim().toLowerCase(); draw(); });
+window.addEventListener("hashchange", () => { mod = hashMod(); draw(); });
+draw();
+</script>

@@ -4,7 +4,7 @@
 
 Step in at a named point before something happens: its context says what may change (api/contracts.ts)
 
-Defined in `midi-qol.ts:362`
+Defined in `midi-qol.ts:364`
 
 ## Index
 

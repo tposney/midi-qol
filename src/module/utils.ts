@@ -34,6 +34,7 @@ import { coverAnswer, coverBetween, coverFor, coverLevelFor } from "./services/c
 import type { EntryCover } from "./lib/entries/serviceEvents.js";
 import type { Entry, EntryAction } from "./lib/entries/types.js";
 import { targetShare } from "./lib/choices.js";
+import { heldIn } from "./services/hands.js";
 import { sensesModes } from "./services/perception/service.js";
 import { type DamageRules, applyDamageRules, collectDamageRules, copyDamageOptions } from "./lib/damageRules.js";
 import type { AttackModifier } from "./Workflow.js";
@@ -5378,6 +5379,11 @@ const CONDITION_HELPERS: Record<string, ConditionHelper> = {
   checkIncapacitated: { detail: "(creature) => string | false", info: "The incapacitating condition a creature (actor, token or uuid) has, else false", value: () => checkIncapacitated },
   canSee: { detail: "(a, b) => boolean", info: "Whether a token sees another (tokens or uuids)", value: () => canSee },
   canSense: { detail: "(a, b) => boolean", info: "Whether a token senses another (tokens or uuids)", value: () => canSense },
+  seesPoint: { detail: "(creature, point) => boolean", info: "Whether a creature could see a point (its senses, walls, darkness): Hypnotic Pattern's seesPoint(target, w?.template?.object?.center)",
+    value: () => (a: { token?: TokenOrDocument } | TokenOrDocument | undefined, p: { x: number, y: number } | undefined) => !!a && !!p && canSeePoints(((a as { token?: TokenOrDocument }).token ?? a) as TokenOrDocument, [p]) },
+  held: { detail: "(creature) => Set<string>", info: "The ids of the items a creature (actor or token) holds: its active weapon set's main and off hand",
+    value: () => (c: unknown) => { const actor = c instanceof Actor ? c : (c as { actor?: unknown } | undefined)?.actor;
+      if (!(actor instanceof Actor)) return new Set<string>(); const { main, off } = heldIn(actor); return new Set([main?.id, off?.id].filter((id): id is string => !!id)); } },
   getDistance: { detail: "(a, b, options?) => number", info: "The distance between two tokens (tokens or uuids: tokenUuid, targetUuid), as midi measures range", value: () => getDistance },
   computeDistance: { detail: "(a, b, options?) => number", info: "The centre-to-centre distance between two tokens (getDistance is preferred)", value: () => computeDistance },
   checkActivityRange: { detail: "(activity, token, targets) => object", info: "Whether targets are in an activity's range", value: () => checkActivityRange },

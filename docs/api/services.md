@@ -19,7 +19,7 @@ Replaceable or extendable parts of midi. `MidiQOL.services.register(serviceId, p
 | `deferredTriggers` | What sets off a readied use: a creature's turn, use or move matched against readied uses, and the owner asked | module/lib/deferredTriggers.ts:265 |
 | `diceReroll` | Picks which dice of a roll (or a use's damage rolls) to reroll: the roller's user, here or on their client | module/services/diceReroll/service.ts:257 |
 | `distance` | The distance between two tokens, as midi's range, reach and nearby checks measure it | module/services/distance/service.ts:79 |
-| `entryAutomations` | Other automation on an item, activity or effect, described in the entry editor | module/lib/entries/automations.ts:44 |
+| `entryAutomations` | Other automation on an item, activity or effect, described in the entry editor | module/lib/entries/automations.ts:46 |
 | `entryOptions` | Named option lists the entry editor's fields pick from (merged across contributors) | module/lib/entries/editorServices.ts:77 |
 | `entryRecipes` | Recipes the entry editor offers where an entry is added | module/lib/entries/editorServices.ts:78 |
 | `entryTriggers` | Groups of triggers the entry editor's picker offers | module/lib/entries/editorServices.ts:76 |
@@ -29,6 +29,7 @@ Replaceable or extendable parts of midi. `MidiQOL.services.register(serviceId, p
 | `interactionAccess` | An object's own access: GM only, its range | module/services/interactions/objectSurface.ts:50 |
 | `interactionReach` | Whether a creature reaches what an interaction acts on: range and sight | module/services/interactions/registry.ts:341 |
 | `interactionTarget` | The user's non-token target for interactions (a door, a tile) | module/services/interactions/objectSurface.ts:49 |
+| `itemDrop` | What a creature told to drop what it holds does with it (midi: unequipped and out of hand; a module may put it on the ground) | module/services/itemDrop.ts:76 |
 | `multiattack` | What using a creature's Multiattack does: which uses cost no action, what they record, what the HUDs show | module/services/multiattack/service.ts:50 |
 | `multiattackPlans` | Multiattack plans for creatures, asked in priority order before the description is read | module/services/multiattack/plans.ts:66 |
 | `objectTargets` | Uses that target objects, and the tokens standing in for them | module/services/interactions/objectSurface.ts:48 |

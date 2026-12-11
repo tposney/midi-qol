@@ -28,7 +28,10 @@ export declare function registerCostContributor(id: string, contributor: CostCon
 export declare function cost(activity: Activity, workflow?: Workflow): UseCost;
 /** Features that set the Attack action's attacks, by identifier (the most of those the actor has) */
 export declare const ATTACK_FEATURES: Record<string, number>;
-/** The Attack action's attacks: flags.midi-qol.actions.attacksMax, else what the actor's features give (Extra Attack), else 1 */
+/**
+ * The Attack action's attacks: flags.midi-qol.actions.attacksMax (a number from 1; features' effects upgrade it, limits
+ * downgrade it; 0: none), else what the actor's features give by identifier (items without the effect), else 1
+ */
 export declare function attacksMax(actor: Actor.Implementation): number;
 /** Whether the use is a weapon attack (the kind the Attack action's attacks count) */
 export declare function isWeaponAttack(activity: Activity | undefined, workflow?: Workflow): boolean;

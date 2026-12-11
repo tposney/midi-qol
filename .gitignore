@@ -10,3 +10,4 @@ dev-deploy/
 packages/*/dist
 # The books' text (npm run corpus:books): local only, never committed or packaged
 local/
+tools/todo-page/todo.html

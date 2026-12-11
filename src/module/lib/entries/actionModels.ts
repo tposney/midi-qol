@@ -222,6 +222,8 @@ export function registerMidiActionModels(): void {
   model("update", () => ({ to: to("update", ["self", "target", "event.creature", "origin"]),
     document: select(F("updateDocument"), words("update", "document", ["actor", "token"])), field: str(F("updateField")), value: formula(F("value")) }),
     { field: "", value: "0" });
+  // The items a choice picked ("@choices.<id>") or uuids, let go of by each creature (the itemDrop service)
+  model("drop", () => ({ to: to("drop", ["self", "target", "event.creature"]), what: str(F("dropWhat")) }), { what: "@choices." });
   model("hideToken", () => ({ to: to("hideToken", ["self", "target", "event.creature"]), hidden: tri(F("hidden")) }), {}, "hidden=false");
   model("change", () => ({ spellLevel: formula(F("spellLevel")), activation: select(F("activation"), listed("activationTypes")),
     range: amount(F("range"), configured("distanceUnits")), duration: amount(F("duration"), configured("timePeriods")),

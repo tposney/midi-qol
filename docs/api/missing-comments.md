@@ -2,13 +2,15 @@
 
 [midi-qol API](README.md) / Missing comments
 
-528 names have no description in the source.
+530 names have no description in the source.
 
 - MidiQOL.actionQueue
 - MidiQOL.attack.cancel
 - MidiQOL.checklist.contributors
 - MidiQOL.checklist.open
 - MidiQOL.checklist.register
+- MidiQOL.choices.kinds
+- MidiQOL.choices.sources
 - MidiQOL.confirmTargets
 - MidiQOL.deferred.drop
 - MidiQOL.deferred.matches
@@ -535,20 +537,26 @@
 
 ## Parameters without @param
 
-25 described functions have a parameter with no @param text; 223 more are functions with no description at all.
+31 described functions have a parameter with no @param text; 223 more are functions with no description at all.
 
 ### Described functions
 
 | Function | Parameters without @param | Defined in |
 |---|---|---|
-| `MidiQOL.configLabel` | kind, id | module/utils.ts:4362 |
-| `MidiQOL.damageTotals.amounts` | damageDetail | module/utils.ts:504 |
-| `MidiQOL.economy.maxCastLevel` | actor | module/utils.ts:4387 |
-| `MidiQOL.economy.spellSlots` | actor | module/utils.ts:4374 |
+| `MidiQOL.choices.registerKind` | id, definition | module/lib/choices.ts:109 |
+| `MidiQOL.choices.registerSource` | id, definition | module/lib/choices.ts:107 |
+| `MidiQOL.configLabel` | kind, id | module/utils.ts:4417 |
+| `MidiQOL.damageTotals.amounts` | damageDetail | module/utils.ts:513 |
+| `MidiQOL.economy.attacksMax` | actor | module/services/economy/cost.ts:81 |
+| `MidiQOL.economy.maxCastLevel` | actor | module/utils.ts:4442 |
+| `MidiQOL.economy.spellSlots` | actor | module/utils.ts:4429 |
 | `MidiQOL.entries.registerEditorSection` | section | module/lib/entries/editorSections.ts:56 |
 | `MidiQOL.entries.registerHome` | id, provider | module/lib/entries/homes.ts:69 |
-| `MidiQOL.hiding.lightLevelAt` | point | module/lib/hidingSpot.ts:19 |
+| `MidiQOL.hiding.lightLevelAt` | point | module/lib/hidingSpot.ts:20 |
 | `MidiQOL.hud.switcher` | role | module/services/turnModel/hud.ts:230 |
+| `MidiQOL.items.drop` | items, holder | module/services/itemDrop.ts:52 |
+| `MidiQOL.items.letGo` | items, options | module/services/itemDrop.ts:44 |
+| `MidiQOL.reactions.offerOpportunity` | reactor, against, cause | module/lib/entries/movementEvents.ts:213 |
 | `MidiQOL.rollRequests.moduleUse` | workflow | module/services/rollRequests/modules.ts:36 |
 | `MidiQOL.rollRequests.registerKind` | id, kind | module/services/rollRequests/kinds.ts:43 |
 | `MidiQOL.rollRequests.settle` | request, answers | module/services/rollRequests/service.ts:89 |
@@ -559,7 +567,7 @@
 | `MidiQOL.TokenDocumentSet#add` | member | module/lib/tokenDocumentSet.ts:161 |
 | `MidiQOL.TokenDocumentSet#delete` | member | module/lib/tokenDocumentSet.ts:167 |
 | `MidiQOL.TokenDocumentSet#forEach` | callback, thisArg | module/lib/tokenDocumentSet.ts:197 |
-| `MidiQOL.Workflow#callDamageHooksAndMacros` | damages, token | module/Workflow.ts:6266 |
+| `MidiQOL.Workflow#callDamageHooksAndMacros` | damages, token | module/Workflow.ts:6271 |
 | `MidiQOL.Workflow#criticalAgainst` | target | module/Workflow.ts:1445 |
 | `MidiQOL.Workflow#fumbleAgainst` | target | module/Workflow.ts:1451 |
 | `MidiQOL.Workflow#isDropped` | target | module/Workflow.ts:1039 |
@@ -571,15 +579,15 @@
 
 | Function | Parameters without @param | Defined in |
 |---|---|---|
-| `MidiQOL.checklist.open` | actor | midi-qol.ts:601 |
+| `MidiQOL.checklist.open` | actor | midi-qol.ts:609 |
 | `MidiQOL.checklist.register` | id, contributor, options | module/lib/checklist.ts:32 |
 | `MidiQOL.confirmTargets` | activity | module/activities/useTargets.ts:98 |
 | `MidiQOL.deferred.drop` | id, options | module/lib/deferred.ts:163 |
 | `MidiQOL.deferred.matches` | trigger, readier, subject | module/lib/deferredTriggers.ts:76 |
 | `MidiQOL.economy.costContributors.register` | id, contributor, options | module/services/economy/cost.ts:34 |
-| `MidiQOL.economy.grantAttacks` | actor, grant | module/services/economy/cost.ts:114 |
+| `MidiQOL.economy.grantAttacks` | actor, grant | module/services/economy/cost.ts:118 |
 | `MidiQOL.economy.issueContributors.register` | id, contributor, options | module/services/economy/issues.ts:49 |
-| `MidiQOL.entries.registerEvent` | id, definition | module/lib/entries/engine.ts:166 |
+| `MidiQOL.entries.registerEvent` | id, definition | module/lib/entries/engine.ts:171 |
 | `MidiQOL.entries.setToggle` | actor, key, on | module/lib/entries/offers.ts:46 |
 | `MidiQOL.entries.unregisterEditorSection` | id | module/lib/entries/editorSections.ts:62 |
 | `MidiQOL.flows.get` | id | module/steps/flows.ts:79 |
@@ -587,7 +595,7 @@
 | `MidiQOL.forcedMovement.pull` | target, options | module/services/forcedMovement/service.ts:197 |
 | `MidiQOL.forcedMovement.push` | target, options | module/services/forcedMovement/service.ts:191 |
 | `MidiQOL.forcedMovement.slide` | target, options | module/services/forcedMovement/service.ts:203 |
-| `MidiQOL.getVitalityItem` | actor | module/utils.ts:2643 |
+| `MidiQOL.getVitalityItem` | actor | module/utils.ts:2698 |
 | `MidiQOL.hands.save` | actor, hands | module/services/hands.ts:115 |
 | `MidiQOL.hiding.passivePerception` | actor | module/lib/hiding.ts:71 |
 | `MidiQOL.holds.setActor` | actor, value | module/lib/holds.ts:227 |
@@ -602,10 +610,10 @@
 | `MidiQOL.hud.playerChoice` | role, userId | module/services/turnModel/hud.ts:223 |
 | `MidiQOL.hud.register` | id, provider | module/services/turnModel/hud.ts:223 |
 | `MidiQOL.hud.tableChoice` | role | module/services/turnModel/hud.ts:224 |
-| `MidiQOL.interactions.config.check` | name, value | module/services/interactions/configSection.ts:124 |
-| `MidiQOL.interactions.config.number` | name, value, placeholder | module/services/interactions/configSection.ts:114 |
-| `MidiQOL.interactions.config.open` | document, part | midi-qol.ts:571 |
-| `MidiQOL.interactions.config.text` | name, value, placeholder | module/services/interactions/configSection.ts:119 |
+| `MidiQOL.interactions.config.check` | name, value | module/services/interactions/configSection.ts:126 |
+| `MidiQOL.interactions.config.number` | name, value, placeholder | module/services/interactions/configSection.ts:116 |
+| `MidiQOL.interactions.config.open` | document, part | midi-qol.ts:573 |
+| `MidiQOL.interactions.config.text` | name, value, placeholder | module/services/interactions/configSection.ts:121 |
 | `MidiQOL.interactions.reach.set` | id, rule | module/services/interactions/registry.ts:295 |
 | `MidiQOL.interactions.register` | id, definition | module/services/interactions/registry.ts:119 |
 | `MidiQOL.interactions.registerTargetKind` | id, definition | module/services/interactions/registry.ts:149 |
@@ -694,13 +702,13 @@
 | `MidiQOL.optionalRules.conditions.register` | status, rule | rules/conditionRules.ts:38 |
 | `MidiQOL.optionalRules.conditions.remove` | status | rules/conditionRules.ts:66 |
 | `MidiQOL.optionalRules.undeclare` | id | rules/registry.ts:193 |
-| `MidiQOL.playerFor` | target | module/utils.ts:4809 |
+| `MidiQOL.playerFor` | target | module/utils.ts:4864 |
 | `MidiQOL.requests.for` | actorUuid | module/lib/requests.ts:148 |
 | `MidiQOL.requests.registerForm` | id, reader | module/lib/askOwner.ts:22 |
 | `MidiQOL.requests.unregisterHandler` | type | module/lib/requests.ts:43 |
 | `MidiQOL.rollRequests.kind` | id | module/services/rollRequests/kinds.ts:48 |
-| `MidiQOL.rollRequests.midiAdapter` | id | midi-qol.ts:1531 |
-| `MidiQOL.rules.register` | source, rule, options | module/lib/entries/rules.ts:52 |
+| `MidiQOL.rollRequests.midiAdapter` | id | midi-qol.ts:1541 |
+| `MidiQOL.rules.register` | source, rule, options | module/lib/entries/rules.ts:53 |
 | `MidiQOL.services.register` | serviceId, providerId, provider, options | module/api/services.ts:213 |
 | `MidiQOL.services.unregister` | serviceId, providerId | module/api/services.ts:220 |
 | `MidiQOL.services.unwrap` | serviceId, wrapperId | module/api/services.ts:242 |
@@ -710,8 +718,8 @@
 | `MidiQOL.steps.replace` | change | module/steps/api.ts:48 |
 | `MidiQOL.steps.unregister` | id | module/steps/api.ts:41 |
 | `MidiQOL.steps.wrap` | change | module/steps/api.ts:51 |
-| `MidiQOL.tags.definition` | name | module/lib/tags.ts:62 |
-| `MidiQOL.tags.register` | name, definition, source | module/lib/tags.ts:51 |
+| `MidiQOL.tags.definition` | name | module/lib/tags.ts:63 |
+| `MidiQOL.tags.register` | name, definition, source | module/lib/tags.ts:52 |
 | `MidiQOL.testing.run` | activity, options | module/lib/testKit.ts:41 |
 | `MidiQOL.turnEvents.handlers` | eventId | module/lib/turnEvents.ts:154 |
 | `MidiQOL.turnEvents.off` | eventId, id | module/lib/turnEvents.ts:153 |
@@ -755,42 +763,42 @@
 | `MidiQOL.Workflow.removeItemCardButtons` | itemCardUuid, options | module/Workflow.ts:2301 |
 | `MidiQOL.Workflow.removeWorkflow` | id | module/Workflow.ts:2325 |
 | `MidiQOL.Workflow.setUse` | activity, workflow | module/Workflow.ts:441 |
-| `MidiQOL.Workflow#addRollMessageFlags` | message | module/Workflow.ts:7266 |
-| `MidiQOL.Workflow#addTargetedDamageBonus` | bonus | module/Workflow.ts:6634 |
-| `MidiQOL.Workflow#callCancellableHooks` | hookName | module/Workflow.ts:4216 |
+| `MidiQOL.Workflow#addRollMessageFlags` | message | module/Workflow.ts:7271 |
+| `MidiQOL.Workflow#addTargetedDamageBonus` | bonus | module/Workflow.ts:6639 |
+| `MidiQOL.Workflow#callCancellableHooks` | hookName | module/Workflow.ts:4217 |
 | `MidiQOL.Workflow#callHooksForAction` | prePost, action | module/Workflow.ts:2394 |
-| `MidiQOL.Workflow#callMacros` | item, macros, tag, macroPass, options | module/Workflow.ts:4459 |
-| `MidiQOL.Workflow#callMidiHooks` | hookNames | module/Workflow.ts:4208 |
+| `MidiQOL.Workflow#callMacros` | item, macros, tag, macroPass, options | module/Workflow.ts:4460 |
+| `MidiQOL.Workflow#callMidiHooks` | hookNames | module/Workflow.ts:4209 |
 | `MidiQOL.Workflow#callOnUseMacrosForAction` | prePost, action | module/Workflow.ts:2404 |
-| `MidiQOL.Workflow#checkSemiSuperSaver` | token, abilities | module/Workflow.ts:6320 |
-| `MidiQOL.Workflow#checkSuperSaver` | token, abilities | module/Workflow.ts:6312 |
-| `MidiQOL.Workflow#chooseEffects` | effects, options | module/Workflow.ts:7414 |
-| `MidiQOL.Workflow#computeSaveDisplayFlavor` | rollDC, rollType, options | module/Workflow.ts:6236 |
-| `MidiQOL.Workflow#convertRollToDamageRoll` | roll | module/Workflow.ts:7304 |
-| `MidiQOL.Workflow#dialogOffers` | kind | module/Workflow.ts:6730 |
-| `MidiQOL.Workflow#displayAttackRoll` | _displayOptions | module/Workflow.ts:4781 |
-| `MidiQOL.Workflow#displayHits` | whisper, showHits | module/Workflow.ts:4931 |
-| `MidiQOL.Workflow#displayHitTargets` | whisper | module/Workflow.ts:4903 |
-| `MidiQOL.Workflow#displaySaves` | _whisper | module/Workflow.ts:5011 |
-| `MidiQOL.Workflow#displaySaveTargets` | _whisper | module/Workflow.ts:4971 |
-| `MidiQOL.Workflow#expireTargetEffects` | expireList | module/Workflow.ts:4229 |
-| `MidiQOL.Workflow#getMacroData` | item, options | module/Workflow.ts:4359 |
-| `MidiQOL.Workflow#getSafeMacroData` | item, options | module/Workflow.ts:4352 |
+| `MidiQOL.Workflow#checkSemiSuperSaver` | token, abilities | module/Workflow.ts:6325 |
+| `MidiQOL.Workflow#checkSuperSaver` | token, abilities | module/Workflow.ts:6317 |
+| `MidiQOL.Workflow#chooseEffects` | effects, options | module/Workflow.ts:7419 |
+| `MidiQOL.Workflow#computeSaveDisplayFlavor` | rollDC, rollType, options | module/Workflow.ts:6241 |
+| `MidiQOL.Workflow#convertRollToDamageRoll` | roll | module/Workflow.ts:7309 |
+| `MidiQOL.Workflow#dialogOffers` | kind | module/Workflow.ts:6735 |
+| `MidiQOL.Workflow#displayAttackRoll` | _displayOptions | module/Workflow.ts:4782 |
+| `MidiQOL.Workflow#displayHits` | whisper, showHits | module/Workflow.ts:4936 |
+| `MidiQOL.Workflow#displayHitTargets` | whisper | module/Workflow.ts:4908 |
+| `MidiQOL.Workflow#displaySaves` | _whisper | module/Workflow.ts:5016 |
+| `MidiQOL.Workflow#displaySaveTargets` | _whisper | module/Workflow.ts:4976 |
+| `MidiQOL.Workflow#expireTargetEffects` | expireList | module/Workflow.ts:4230 |
+| `MidiQOL.Workflow#getMacroData` | item, options | module/Workflow.ts:4360 |
+| `MidiQOL.Workflow#getSafeMacroData` | item, options | module/Workflow.ts:4353 |
 | `MidiQOL.Workflow#nameForState` | state | module/Workflow.ts:2428 |
 | `MidiQOL.Workflow#processPlacedTemplates` | templates, activity | module/Workflow.ts:2527 |
 | `MidiQOL.Workflow#recordTagSnapshot` | snapshot | module/Workflow.ts:1057 |
 | `MidiQOL.Workflow#releaseHoldPoint` | point | module/Workflow.ts:996 |
-| `MidiQOL.Workflow#rollBonusDamage` | damageBonusMacro, item | module/Workflow.ts:4298 |
-| `MidiQOL.Workflow#setAttackRoll` | roll | module/Workflow.ts:7284 |
-| `MidiQOL.Workflow#setBonusDamageRoll` | roll | module/Workflow.ts:7402 |
-| `MidiQOL.Workflow#setBonusDamageRolls` | rolls | module/Workflow.ts:7398 |
+| `MidiQOL.Workflow#rollBonusDamage` | damageBonusMacro, item | module/Workflow.ts:4299 |
+| `MidiQOL.Workflow#setAttackRoll` | roll | module/Workflow.ts:7289 |
+| `MidiQOL.Workflow#setBonusDamageRoll` | roll | module/Workflow.ts:7407 |
+| `MidiQOL.Workflow#setBonusDamageRolls` | rolls | module/Workflow.ts:7403 |
 | `MidiQOL.Workflow#setChoice` | id, value | module/Workflow.ts:986 |
-| `MidiQOL.Workflow#setDamageRoll` | roll | module/Workflow.ts:7325 |
-| `MidiQOL.Workflow#setDamageRolls` | rolls | module/Workflow.ts:7394 |
-| `MidiQOL.Workflow#setDialogTicked` | kind, ids | module/Workflow.ts:6731 |
-| `MidiQOL.Workflow#setOtherDamageRoll` | roll | module/Workflow.ts:7410 |
-| `MidiQOL.Workflow#setOtherDamageRolls` | rolls | module/Workflow.ts:7406 |
+| `MidiQOL.Workflow#setDamageRoll` | roll | module/Workflow.ts:7330 |
+| `MidiQOL.Workflow#setDamageRolls` | rolls | module/Workflow.ts:7399 |
+| `MidiQOL.Workflow#setDialogTicked` | kind, ids | module/Workflow.ts:6736 |
+| `MidiQOL.Workflow#setOtherDamageRoll` | roll | module/Workflow.ts:7415 |
+| `MidiQOL.Workflow#setOtherDamageRolls` | rolls | module/Workflow.ts:7411 |
 | `MidiQOL.Workflow#setTargets` | targets | module/Workflow.ts:1945 |
 | `MidiQOL.Workflow#setupTemplateCleanup` | templateDocument | module/Workflow.ts:2590 |
-| `MidiQOL.Workflow#setUtilityRoll` | roll | module/Workflow.ts:7300 |
-| `MidiQOL.Workflow#setUtilityRolls` | rolls | module/Workflow.ts:7290 |
+| `MidiQOL.Workflow#setUtilityRoll` | roll | module/Workflow.ts:7305 |
+| `MidiQOL.Workflow#setUtilityRolls` | rolls | module/Workflow.ts:7295 |

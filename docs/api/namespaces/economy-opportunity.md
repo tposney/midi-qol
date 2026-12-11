@@ -4,7 +4,7 @@
 
 *No comment in the source.*
 
-Defined in `module/services/economy/api.ts:23`
+Defined in `module/services/economy/api.ts:25`
 
 ## Index
 

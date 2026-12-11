@@ -74,7 +74,7 @@ apps: { ConditionEditor: typeof ConditionEditor; ConditionBuilder: typeof Condit
 
 midi's application classes: panels, dialogs and editors
 
-Defined in `midi-qol.ts:627`
+Defined in `midi-qol.ts:635`
 
 ### cardNoteKinds
 
@@ -84,7 +84,7 @@ cardNoteKinds: { influence: string; }
 
 The kinds of midi's own card notes, by name: `influence`, the Influence action's check
 
-Defined in `midi-qol.ts:415`
+Defined in `midi-qol.ts:417`
 
 ### ChatClasses
 
@@ -94,7 +94,7 @@ ChatClasses: { ChatMessageMidi: ChatMessageMidiClass; DamageApplicationElementMi
 
 midi's ChatMessage document class and its damage application element
 
-Defined in `midi-qol.ts:618`
+Defined in `midi-qol.ts:626`
 
 ### currentConfigSettings
 
@@ -124,7 +124,7 @@ humanoid: string[]
 
 Race and creature type names that count as humanoid; condition data has them as `humanoid`
 
-Defined in `midi-qol.ts:1518`
+Defined in `midi-qol.ts:1528`
 
 ### incapacitatedConditions
 
@@ -134,7 +134,7 @@ incapacitatedConditions: string[]
 
 Statuses and effect names that make a creature incapacitated for `checkIncapacitated` and the concentration check on incapacitation
 
-Defined in `midi-qol.ts:1549`
+Defined in `midi-qol.ts:1559`
 
 ### InvisibleDisadvantageVisionModes
 
@@ -144,7 +144,7 @@ InvisibleDisadvantageVisionModes: string[]
 
 The detection modes that are not imprecise: a use's attacker and targets sense each other only through these
 
-Defined in `midi-qol.ts:1518`
+Defined in `midi-qol.ts:1528`
 
 ### logEvaluationData
 
@@ -154,7 +154,7 @@ logEvaluationData: boolean
 
 Set true to have `evalCondition` log each expression with its sandbox, and its result, to the console
 
-Defined in `midi-qol.ts:646`
+Defined in `midi-qol.ts:654`
 
 ### midiBonusActionEffect
 
@@ -169,12 +169,12 @@ Defined in `globals.ts:1032`
 ### midiFlags
 
 ```ts
-midiFlags: { name: string; type?: string | undefined; }[]
+midiFlags: { name: string; type?: string | Any | (abstract new (...args: never[]) => unknown) | undefined; }[]
 ```
 
 The `flags.midi-qol.*` effect change keys midi registers with DAE, each with the field type DAE applies it as
 
-Defined in `midi-qol.ts:295`
+Defined in `midi-qol.ts:297`
 
 ### midiFlankedEffect
 
@@ -204,7 +204,7 @@ midiPropertiesOptions: { triggeredActivityTargetOptions: { value: string; label:
 
 The choices for an activity's triggered activity Targets and Roll As fields, as `{ value, label }` lists
 
-Defined in `midi-qol.ts:1554`
+Defined in `midi-qol.ts:1564`
 
 ### midiReactionEffect
 
@@ -264,7 +264,7 @@ MQOnUseOptions: Record<string, string>
 
 The onUse macro passes with their labels: midi's named passes and a pre/post pair for each workflow state. Filled at ready
 
-Defined in `midi-qol.ts:314`
+Defined in `midi-qol.ts:316`
 
 ### UNMEASURABLE_DISTANCE
 
@@ -294,7 +294,7 @@ WallsBlockConditions: string[]
 
 Statuses whose creatures can't be targeted, by range or by an area, while Walls block range is on
 
-Defined in `midi-qol.ts:1577`
+Defined in `midi-qol.ts:1587`
 
 ### Workflows
 
@@ -304,4 +304,4 @@ Workflows: { Workflow: typeof Workflow; DamageOnlyWorkflow: typeof DamageOnlyWor
 
 midi's workflow classes by name
 
-Defined in `midi-qol.ts:616`
+Defined in `midi-qol.ts:624`

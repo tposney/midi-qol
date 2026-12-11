@@ -30,6 +30,22 @@ export declare function preferredActiveGM(): User | null;
 /** Run a GM action on a GM's client (a Foundry query): the preferred GM on the caller's scene, the caller if a GM there, a GM there, the preferred GM, else the active GM */
 export declare function unTimedExecuteAsGM(toDo: string, ...args: unknown[]): Promise<any>;
 export declare function timedAwaitExecuteAsGM(toDo: string, data: any): Promise<any>;
+/** A document to write: Foundry's own, seen as only what is used here */
+type Writable = {
+    isOwner: boolean;
+    uuid: string | null;
+    update(data: object): Promise<unknown>;
+};
+type Holder = {
+    isOwner: boolean;
+    uuid: string | null;
+    deleteEmbeddedDocuments(type: string, ids: string[]): Promise<unknown>;
+    getEmbeddedCollection(type: string): unknown;
+};
+/** A document updated by this user when it may, else by a GM (lib/gmWriteFence: which documents and fields) */
+export declare function updateDocument(document: Writable, updates: Record<string, unknown>): Promise<unknown>;
+/** Embedded documents deleted by this user when it may, else by a GM */
+export declare function deleteDocuments(parent: Holder, type: string, ids: string[]): Promise<unknown>;
 export declare function initGMActionSetup(): void;
 /**
  * A roll made for a player by someone else (rollAbility's forUserId): the player sees it as they would have seen their own

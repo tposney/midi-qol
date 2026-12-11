@@ -9,6 +9,7 @@ interface AttackActivityLike extends Activity {
     ammunition?: string;
     ammunitionPerTarget?: string;
     attackRollPerTarget?: string;
+    strikes?: boolean;
     confirmAmmunition: {
         reason?: string;
         confirm: boolean;
@@ -26,6 +27,11 @@ interface AttackActivityLike extends Activity {
  * targets, on a new card; the finished card loses its buttons. The new workflow is left on `usage.workflow`.
  */
 export declare function attackAgain(activity: Activity, workflow: Workflow | undefined, event?: Event): Promise<ActivityUseConfiguration>;
+/**
+ * Strikes: the activity's target count, worked out at this use's level, is how many attacks it makes (Eldritch
+ * Blast's beams, Scorching Ray's rays); a creature may take several. Without Strikes, one attack per target.
+ */
+export declare function strikeCount(activity: Activity, workflow: Workflow): number;
 export declare function attackEachTarget(activity: Activity, workflow: Workflow): Promise<void>;
 /**
  * How many pieces of ammunition this attack roll spends, by the activity's Ammunition setting: by default one per

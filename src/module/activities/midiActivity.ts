@@ -18,7 +18,7 @@ export interface ActivityRegionBehavior {
 /** midi's region light on an activity (activitySchema.ts `regionLight`) */
 export interface ActivityRegionLight {
   enabled: boolean; dim: number; bright: number; color: string | null; alpha: number; luminosity: number;
-  animationType: string | null; animationSpeed: number; animationIntensity: number;
+  animationType: string | null; animationSpeed: number; animationIntensity: number; negative?: boolean;
 }
 
 /** midi's region barrier on an activity (activitySchema.ts `regionBarrier`) */

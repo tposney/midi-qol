@@ -4,7 +4,7 @@
 
 Interactions (Hide, Search, Help, Grapple; a module adds doors, locks, objects): register, available, run
 
-Defined in `midi-qol.ts:571`
+Defined in `midi-qol.ts:573`
 
 ## Namespaces
 

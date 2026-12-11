@@ -4,7 +4,7 @@
 
 *No comment in the source.*
 
-Defined in `midi-qol.ts:571`
+Defined in `midi-qol.ts:573`
 
 ## Index
 
@@ -39,7 +39,7 @@ check(name: string, value: unknown): HTMLInputElement
 
 **Returns** `HTMLInputElement`
 
-Defined in `module/services/interactions/configSection.ts:124`
+Defined in `module/services/interactions/configSection.ts:126`
 
 ### isOwnSheet
 
@@ -58,7 +58,7 @@ Whether an application is one of a document's own sheets that take midi's additi
 
 **Returns** `boolean`
 
-Defined in `module/services/interactions/configSection.ts:139`
+Defined in `module/services/interactions/configSection.ts:141`
 
 ### number
 
@@ -78,7 +78,7 @@ number(name: string, value: unknown, placeholder?: string): HTMLInputElement
 
 **Returns** `HTMLInputElement`
 
-Defined in `module/services/interactions/configSection.ts:114`
+Defined in `module/services/interactions/configSection.ts:116`
 
 ### open
 
@@ -97,7 +97,7 @@ open(document: Parameters<typeof ObjectSettings.open>[0], part?: string): Object
 
 **Returns** `ObjectSettings`
 
-Defined in `midi-qol.ts:571`
+Defined in `midi-qol.ts:573`
 
 ### registerPart
 
@@ -116,7 +116,7 @@ A part for the settings window; the returned function takes it off again
 
 **Returns** `() => void`
 
-Defined in `module/services/interactions/configSection.ts:44`
+Defined in `module/services/interactions/configSection.ts:46`
 
 ### row
 
@@ -135,7 +135,7 @@ A compact row: one label, several labelled inputs side by side
 
 **Returns** `HTMLElement`
 
-Defined in `module/services/interactions/configSection.ts:72`
+Defined in `module/services/interactions/configSection.ts:74`
 
 ### status
 
@@ -154,7 +154,7 @@ A status line under a part (what has happened to it), with an optional reset but
 
 **Returns** `HTMLElement`
 
-Defined in `module/services/interactions/configSection.ts:99`
+Defined in `module/services/interactions/configSection.ts:101`
 
 ### text
 
@@ -174,7 +174,7 @@ text(name: string, value: unknown, placeholder?: string): HTMLInputElement
 
 **Returns** `HTMLInputElement`
 
-Defined in `module/services/interactions/configSection.ts:119`
+Defined in `module/services/interactions/configSection.ts:121`
 
 ## Variables
 

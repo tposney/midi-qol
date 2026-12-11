@@ -4,7 +4,7 @@
 
 Tags: named facts about a use and its targets that conditions and entries read; a module registers its own or replaces one
 
-Defined in `midi-qol.ts:449`
+Defined in `midi-qol.ts:451`
 
 ## Index
 
@@ -35,7 +35,7 @@ definition(name: string): Readonly<RegisteredTag> | undefined
 
 **Returns** `Readonly<RegisteredTag> | undefined`
 
-Defined in `module/lib/tags.ts:62`
+Defined in `module/lib/tags.ts:63`
 
 ### get
 
@@ -56,7 +56,7 @@ A tag's value for a use (and target); undefined for an unknown tag or one that n
 
 **Returns** `TagValue`
 
-Defined in `module/lib/tags.ts:88`
+Defined in `module/lib/tags.ts:89`
 
 ### names
 
@@ -68,7 +68,7 @@ names(): string[]
 
 **Returns** `string[]`
 
-Defined in `module/lib/tags.ts:63`
+Defined in `module/lib/tags.ts:64`
 
 ### register
 
@@ -88,7 +88,7 @@ register(name: string, definition: TagDefinition, source?: string): void
 
 **Returns** `void`
 
-Defined in `module/lib/tags.ts:51`
+Defined in `module/lib/tags.ts:52`
 
 ### replaced
 
@@ -100,7 +100,7 @@ Tags a module replaced: midi's or another module's (for the TroubleShooter)
 
 **Returns** `readonly { name: string, source: string, by: string }[]`
 
-Defined in `module/lib/tags.ts:65`
+Defined in `module/lib/tags.ts:66`
 
 ### view
 
@@ -120,4 +120,4 @@ The tags as condition data: `tags.target.size`, `tags.use.properties.has("hvy")`
 
 **Returns** `Record<string, unknown>`
 
-Defined in `module/lib/tags.ts:108`
+Defined in `module/lib/tags.ts:109`

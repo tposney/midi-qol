@@ -27,7 +27,7 @@ import { documentRulesInWords } from "./rulesSummary.js";
 import { registerTriggers, triggersFor } from "./triggerTypes.js";
 import { addEconomy, entryConditionExtras } from "./conditionData.js";
 import { hasRules, itemOfEffect, matchesRole, ruleFor } from "./rules.js";
-import { askEntryChoice, askEntryChoicesTogether, conditionChoices, targetShare, type ChoiceDeclaration, type ChoiceSubjects, type ChoiceValue } from "../choices.js";
+import { askEntryChoice, askEntryChoicesTogether, emptyMulti, nothingToChoose as noChoices, targetShare, type ChoiceDeclaration, type ChoiceSubjects, type ChoiceValue } from "../choices.js";
 import { askOfferChoices, offerName, costAllows, editToggles, listToggles, offerOption, payEntryConsumption, payEntryPools, refundEntryPools, setToggle, spendEntryCost, toggleOn, type PoolReceipt } from "./offers.js";
 import { belongsToItem } from "../useCause.js";
 import { takenSinceTurn } from "../takenSinceTurn.js";
@@ -966,10 +966,9 @@ function choiceSubjects(context: EventContext): ChoiceSubjects {
   return context.target?.actor ? [context.target.actor] : undefined;
 }
 
-/** A choice among the conditions a creature has, with none of them present: nothing for the entry to do */
-function nothingToChoose(f: FoundEntry, context: EventContext): boolean {
-  const choose = f.entry.choose as { kind?: string, from?: string[] } | undefined;
-  return choose?.kind === "conditions" && !!context.workflow && !conditionChoices(choose, context.workflow, choiceSubjects(context)).length;
+/** A choice of ticked boxes with nothing to offer (no condition present, no item passing its filter): nothing for the entry to do */
+function nothingToChoose(f: FoundEntry, context: EventContext, conditionData: Record<string, unknown>): boolean {
+  return !!f.entry.choose && !!context.workflow && noChoices(entryChoiceDeclaration(f, conditionData), context.workflow, choiceSubjects(context));
 }
 
 /** How many of a group a use may take: the largest `groupLimit` among the entries on offer (1 when none says) */
@@ -1331,7 +1330,7 @@ export async function runEvent(eventId: string, context: EventContext): Promise<
     // A reaction offer is asked as `ask` and costs the reaction: not offered once it is used
     if (offer === "reaction" && (!f.actor || hasUsedReaction(f.actor))) continue;
     const conditionData = conditionDataFor(f, context);
-    if (!await entryHolds(f, conditionData) || nothingToChoose(f, context)) { noteCheck(eventId, f, "condition", undefined, conditionData); continue; }
+    if (!await entryHolds(f, conditionData) || nothingToChoose(f, context, conditionData)) { noteCheck(eventId, f, "condition", undefined, conditionData); continue; }
     if (!kept && !prepaid && !limitAllows(f, context)) { noteCheck(eventId, f, "limit"); continue; }
     if (!kept && !prepaid && !costAllows(f)) { noteCheck(eventId, f, "cost"); continue; }
     candidates.push({ found: f, conditionData, entry: f.entry, ask, ...(kept ? { kept } : {}), ...(prepaid ? { prepaid } : {}) });
@@ -1353,7 +1352,7 @@ export async function runEvent(eventId: string, context: EventContext): Promise<
   if (context.workflow) {
     const choosing: ChoiceDeclaration[] = [];
     for (const { found: f, conditionData, kept } of chosen)
-      if (f.entry.choose && !kept && await holds(f.entry.choose.if as string | undefined, conditionData)) choosing.push(entryChoiceDeclaration(f));
+      if (f.entry.choose && !kept && await holds(f.entry.choose.if as string | undefined, conditionData)) choosing.push(entryChoiceDeclaration(f, conditionData));
     await askEntryChoicesTogether(choosing, context.workflow, choiceSubjects(context));
   }
   for (const { found: f, conditionData, kept, prepaid } of chosen) {
@@ -1366,7 +1365,9 @@ export async function runEvent(eventId: string, context: EventContext): Promise<
 }
 
 
-const entryChoiceDeclaration = (f: FoundEntry) => ({ label: f.entry.label ?? f.entry.id, kind: "option", ...f.entry.choose, id: f.entry.id }) as ChoiceDeclaration;
+/** An entry's own choice as a declaration; the rule's condition data in scope for its filter and selected */
+const entryChoiceDeclaration = (f: FoundEntry, scope?: Record<string, unknown>) =>
+  ({ label: f.entry.label ?? f.entry.id, kind: "option", ...f.entry.choose, id: f.entry.id, scope }) as ChoiceDeclaration;
 
 /**
  * Run an entry that was chosen (or runs by itself): its actions, then what taking it spends: its limit, its cost, the
@@ -1382,9 +1383,9 @@ export async function takeEntry(eventId: string, f: FoundEntry, context: EventCo
   if (pools === false) return { entry: f.entry.id, document: documentUuid(f.document), actions: ran };
   // Its own choice, asked as it is taken (or kept from earlier) and kept on the use as choices[<entry id>]; closed, it is not taken
   if (f.entry.choose && context.workflow && await holds(f.entry.choose.if as string | undefined, conditionData)) {
-    const value = kept ? kept.value as ChoiceValue : await askEntryChoice(entryChoiceDeclaration(f), context.workflow, choiceSubjects(context), f.entry.label);
-    // Closed, or nothing picked of a list: the entry is not taken
-    if (value === undefined || (Array.isArray(value) && !value.length && f.entry.choose.kind === "conditions")) {
+    const value = kept ? kept.value as ChoiceValue : await askEntryChoice(entryChoiceDeclaration(f, conditionData), context.workflow, choiceSubjects(context), f.entry.label);
+    // Closed, or nothing ticked: the entry is not taken
+    if (value === undefined || emptyMulti(entryChoiceDeclaration(f), value)) {
       await refundEntryPools(pools);
       return { entry: f.entry.id, document: documentUuid(f.document), actions: ran };
     }
@@ -1419,7 +1420,7 @@ export async function offerableEntries(eventId: string, context: EventContext, r
     if (f.actor && f.actor !== context.actor) continue;
     const conditionData = conditionDataFor(f, context);
     if (f.entry.group && !f.entry.stacks && groupRoom(await groupLimits([{ entry: f.entry, conditionData }]), context)(f.entry.group) <= 0) continue;
-    if (!await entryHolds(f, conditionData) || nothingToChoose(f, context)) continue;
+    if (!await entryHolds(f, conditionData) || nothingToChoose(f, context, conditionData)) continue;
     if (!limitAllows(f, context) || !costAllows(f)) continue;
     list.push({ found: f, conditionData });
   }

@@ -6,6 +6,7 @@ import { activityChoiceKey, isAutoChoice, rememberChoices, rememberCheckbox, rem
 import { conditionsPresent } from "./entries/conditionRemoval.js";
 import { askOwner, damageTypeOption, FIELDS_FORM, iconSelect, type FormOption } from "./askOwner.js";
 import { configSettings } from "../settings.js";
+import { evalCondition } from "../utils.js";
 
 /*
  * Choices: named choices an activity declares
@@ -13,22 +14,37 @@ import { configSettings } from "../settings.js";
  * caller (`workflowOptions.choices`) or, for an NPC with no player owner, its default. Stored on the use (the card's
  * `state.choices`), copied to the effects it applies (`flags.midi-qol.choices`), read by conditions (`choices.<id>`).
  * dnd5e's own damage type pick (a part with several types) is read from the rolls as `choices.damageType`, not stored.
+ *
+ * A choice is data: a source lists its options (registerChoiceSource: code), `filter` and `selected` pick among them
+ * (conditions), `multi` makes it ticked boxes. A kind (registerChoiceKind) is a named preset of those fields; a kind
+ * with no options (a number, an allocation) brings its own form. Rules and activities name a kind, or spell the fields.
  */
 
-export type ChoiceKind = "damageType" | "option" | "ability" | "skill" | "creatureType" | "number" | "allocate" | "targets" | "conditions";
+export type ChoiceKind = string;
 export type ChoiceValue = string | number | string[] | Record<string, number> | TableResultChoice;
 
 export interface ChoiceDeclaration {
   id: string;
   label?: string;
-  kind: ChoiceKind;
+  /** A registered kind: its preset fills the fields the declaration leaves out */
+  kind?: ChoiceKind;
+  /** Where the options come from (a registered source): list, config, items, statuses, targets, effects, partTypes */
+  source?: string;
+  /** config: the CONFIG.DND5E table ("damageTypes", "abilities") */
+  table?: string;
   options?: (string | { value: string, label?: string, img?: string })[];
-  /** Options from the use: the damage parts' types; the activity's effects (the chosen one is the one applied) */
-  source?: "partTypes" | "effects";
+  /** Ticked boxes: the answer is a list of the ticked options' values */
+  multi?: boolean;
+  /** The source's options offered: a condition, the option in scope (`option`, its document under the source's name) */
+  filter?: string;
+  /** multi: those ticked to start with, and taken when nobody answers (a condition, as filter) */
+  selected?: string;
+  /** "subject": the creature the choice is about answers (through its owner), not the user */
+  ask?: "subject";
   default?: ChoiceValue;
   min?: number;
   max?: number | string;
-  /** conditions: the conditions that may be chosen (all of dnd5e's when absent); offered are those the creatures have */
+  /** statuses: the conditions that may be chosen (all of dnd5e's when absent); offered are those the creatures have */
   from?: string[];
   /** allocate: a formula over the activity's roll data ("2 + @item.level") */
   total?: string;
@@ -39,15 +55,129 @@ export interface ChoiceDeclaration {
   upTo?: boolean;
   /** Kept per actor (declared, not read: every list-like choice can be remembered by the player) */
   remember?: "standing";
+  /** Not stored: the rule's condition data, in scope for filter and selected */
+  scope?: Record<string, unknown>;
 }
 
 /** One stored answer (a list: ids may have dots, which an update reads as a path) */
 export interface StoredChoice { id: string, value: ChoiceValue }
 
-const KINDS: readonly ChoiceKind[] = ["damageType", "option", "ability", "skill", "creatureType", "number", "allocate", "targets", "conditions"];
-
 /** The creatures a choice is about, when not the use's targets (an entry at one target's event) */
 export type ChoiceSubjects = readonly (Actor.Implementation | null | undefined)[] | undefined;
+
+/** Who an allocation shares among when not the use's targets (strikes left after a target dropped), and their starting shares */
+interface Among { targets: TokenDocument.Implementation[], start?: number[] }
+
+/** An option; `img` shown beside its label; `doc` the document it stands for, in scope for filter and selected */
+export interface ChoiceOption extends FormOption { doc?: unknown }
+
+/** What a source, a kind's form and its checks are given: the declaration with its kind's preset filled in */
+export interface ChoiceContext {
+  declaration: ChoiceDeclaration;
+  workflow: Workflow;
+  subjects?: ChoiceSubjects;
+  among?: Among;
+}
+
+export interface ChoiceSourceDefinition {
+  /** The options before `filter` */
+  options(context: ChoiceContext): ChoiceOption[];
+  /** The name an option's `doc` has in filter and selected ("item") */
+  as?: string;
+}
+
+export interface ChoiceKindDefinition {
+  /** Shown in the rule editor (a lang key or text) */
+  label?: string;
+  /** The fields this kind sets (data): source, table, multi, filter, selected, max... */
+  preset?: Partial<Omit<ChoiceDeclaration, "id" | "kind" | "scope">>;
+  /** A single pick the player may remember */
+  rememberable?: boolean;
+  /** A kind with its own form (no options: a number, an allocation): the form row, its answer, its check, its value unanswered */
+  form?(context: ChoiceContext, name: string, label: string): string;
+  read?(context: ChoiceContext, data: Record<string, unknown>, name: string): ChoiceValue;
+  valid?(context: ChoiceContext, value: unknown): boolean;
+  fallback?(context: ChoiceContext): ChoiceValue;
+}
+
+const sources = new Map<string, ChoiceSourceDefinition>();
+const kinds = new Map<string, ChoiceKindDefinition>();
+
+/** Add (or replace) a source of options */
+export function registerChoiceSource(id: string, definition: ChoiceSourceDefinition): void { sources.set(id, definition); }
+/** Add (or replace) a kind: a preset of a declaration's fields, or a kind with its own form */
+export function registerChoiceKind(id: string, definition: ChoiceKindDefinition): void { kinds.set(id, definition); }
+export const choiceKinds = (): { id: string, label: string }[] =>
+  [...kinds.entries()].map(([id, kind]) => ({ id, label: kind.label ? game.i18n?.localize(kind.label) ?? kind.label : id }));
+export const choiceSources = (): string[] => [...sources.keys()];
+
+const kindOf = (declaration: ChoiceDeclaration) => kinds.get(declaration.kind ?? "option");
+
+/** The declaration with its kind's preset under it (the declaration's own fields win) */
+export function resolvedDeclaration(declaration: ChoiceDeclaration): ChoiceDeclaration {
+  const preset = kindOf(declaration)?.preset ?? {};
+  const own = Object.fromEntries(Object.entries(declaration).filter(([, value]) => value !== undefined && value !== ""));
+  return { ...preset, ...own } as ChoiceDeclaration;
+}
+
+const contextOf = (declaration: ChoiceDeclaration, workflow: Workflow, subjects?: ChoiceSubjects, among?: Among): ChoiceContext =>
+  ({ declaration: resolvedDeclaration(declaration), workflow, subjects, among });
+
+/** The kind's own form handling, for a kind with no options */
+const ownForm = (context: ChoiceContext) => { const kind = kindOf(context.declaration); return kind?.form ? kind : undefined; };
+const rememberable = (declaration: ChoiceDeclaration) => !!kindOf(declaration)?.rememberable && !resolvedDeclaration(declaration).multi;
+
+/** The activity's declarations that are well formed */
+export function choiceDeclarations(activity: Activity | undefined | null): ChoiceDeclaration[] {
+  const declared = activity?.midiChoices;
+  if (!Array.isArray(declared)) return [];
+  return declared.filter((d): d is ChoiceDeclaration => !!d && typeof d.id === "string" && !!d.id && (kinds.has(d.kind ?? "option") || sources.has(d.source ?? "")));
+}
+
+/** The creature a choice is about: the subject given, else the user */
+const subjectOf = (context: ChoiceContext) => context.subjects?.find(actor => !!actor) ?? context.workflow.actor ?? undefined;
+
+/** An option's condition (filter, selected): the rule's condition data, the option, its document, the subject */
+function optionHolds(condition: string, context: ChoiceContext, option: ChoiceOption, count: number): boolean {
+  const as = sources.get(context.declaration.source ?? "list")?.as;
+  const data = { ...(context.declaration.scope ?? {}), subject: subjectOf(context), option: option.value, optionCount: count,
+    ...(as ? { [as]: option.doc } : {}) };
+  return !!evalCondition(condition, data, { errorReturn: false, async: false });
+}
+
+/** The options of a list-like choice, filtered */
+export function choiceOptions(declaration: ChoiceDeclaration, workflow: Workflow, subjects?: ChoiceSubjects, among?: Among): ChoiceOption[] {
+  const context = contextOf(declaration, workflow, subjects, among);
+  const listed = sources.get(context.declaration.source ?? "list")?.options(context) ?? [];
+  const filter = context.declaration.filter;
+  return filter ? listed.filter(option => optionHolds(filter, context, option, listed.length)) : listed;
+}
+
+/** multi: the options ticked to start with */
+function selectedOptions(context: ChoiceContext, options: ChoiceOption[]): string[] {
+  const selected = context.declaration.selected;
+  if (!selected) return [];
+  return options.filter(option => optionHolds(selected, context, option, options.length)).map(option => option.value);
+}
+
+/** A multi or list choice has nothing to offer (the rule is then not offered): its source lists nothing that passes */
+export function nothingToChoose(declaration: ChoiceDeclaration, workflow: Workflow, subjects?: ChoiceSubjects): boolean {
+  const context = contextOf(declaration, workflow, subjects);
+  return !ownForm(context) && !!context.declaration.multi && !choiceOptions(declaration, workflow, subjects).length;
+}
+
+/** A multi choice answered with nothing ticked: the rule is not taken */
+export const emptyMulti = (declaration: ChoiceDeclaration, value: unknown) =>
+  !!resolvedDeclaration(declaration).multi && Array.isArray(value) && !value.length;
+
+function configOptions(record: Record<string, { label?: string, icon?: string } | string> | undefined): ChoiceOption[] {
+  return Object.entries(record ?? {}).map(([value, entry]) => ({ value, label: game.i18n?.localize(typeof entry === "string" ? entry : entry?.label ?? value) ?? value,
+    ...(typeof entry === "object" && entry?.icon ? { img: entry.icon } : {}) }));
+}
+
+/** The declaration's own options as given (a value, or { value, label, img }) */
+const listedOptions = (declaration: ChoiceDeclaration) => (declaration.options ?? []).map(option =>
+  typeof option === "string" ? { value: option, label: undefined as string | undefined, img: undefined as string | undefined } : option);
 
 /**
  * A `conditions` choice's options: of `from` (dnd5e's conditions when it gives none), those a creature it is about
@@ -61,50 +191,6 @@ export function conditionChoices(declaration: Pick<ChoiceDeclaration, "from">, w
     .map(value => ({ value, label: game.i18n?.localize(config[value]?.label ?? config[value]?.name ?? value) ?? value }));
 }
 
-/** The activity's declarations that are well formed */
-export function choiceDeclarations(activity: Activity | undefined | null): ChoiceDeclaration[] {
-  const declared = activity?.midiChoices;
-  if (!Array.isArray(declared)) return [];
-  return declared.filter((d): d is ChoiceDeclaration => !!d && typeof d.id === "string" && !!d.id && KINDS.includes(d.kind));
-}
-
-/** An option; `img` shown beside its label in the choice's list (a damage type's icon, an effect's) */
-type Option = FormOption;
-
-function configOptions(record: Record<string, { label?: string, icon?: string } | string> | undefined): Option[] {
-  return Object.entries(record ?? {}).map(([value, entry]) => ({ value, label: game.i18n?.localize(typeof entry === "string" ? entry : entry?.label ?? value) ?? value,
-    ...(typeof entry === "object" && entry?.icon ? { img: entry.icon } : {}) }));
-}
-
-/** The options of a list-like choice */
-export function choiceOptions(declaration: ChoiceDeclaration, workflow: Workflow, subjects?: ChoiceSubjects): Option[] {
-  if (declaration.kind === "conditions") return conditionChoices(declaration, workflow, subjects);
-  if (declaration.options?.length) return declaration.options.map(option => {
-    const { value, label, img } = typeof option === "string" ? { value: option, label: undefined, img: undefined } : option;
-    if (declaration.kind === "damageType" && !label && !img) return damageTypeOption(value);
-    return { value, label: label ?? value, ...(img ? { img } : {}) };
-  });
-  const dnd5e = CONFIG.DND5E;
-  if (declaration.source === "partTypes") {
-    const types = new Set<string>();
-    for (const part of workflow.activity?.damage?.parts ?? []) for (const type of part.types ?? []) types.add(type);
-    return [...types].map(damageTypeOption);
-  }
-  if (declaration.source === "effects") {
-    return (workflow.activity?.effects ?? []).flatMap(profile => {
-      const effect = workflow.activity?.item?.effects.get(profile._id ?? "");
-      return effect ? [{ value: effect.id ?? "", label: effect.name, ...(effect.img ? { img: effect.img } : {}) }] : [];
-    });
-  }
-  switch (declaration.kind) {
-    case "damageType": return configOptions(dnd5e.damageTypes);
-    case "ability": return configOptions(dnd5e.abilities);
-    case "skill": return configOptions(dnd5e.skills);
-    case "creatureType": return configOptions(dnd5e.creatureTypes);
-    default: return [];
-  }
-}
-
 /**
  * The choices as one target reads them: an allocation ({ <target uuid>: share }) becomes that target's share (Magic
  * Missile's darts, Mass Heal's hit points); other choices as they are
@@ -116,6 +202,7 @@ export function targetShare(choices: Record<string, unknown>, targetUuid: string
     own[id] = value && typeof value === "object" && !Array.isArray(value) && targetUuid in value ? (value as Record<string, unknown>)[targetUuid] : value;
   return own;
 }
+
 
 /** An allocation's starting shares: `each` per target in order, none past the total; else the total on the first */
 function startingShares(declaration: ChoiceDeclaration, workflow: Workflow, targets: TokenDocument.Implementation[], total: number): number[] {
@@ -137,121 +224,154 @@ function evaluateNumber(formula: string | number | undefined, workflow: Workflow
   return Number.isFinite(value) ? value : undefined;
 }
 
+const targetsOf = (context: ChoiceContext) => context.among?.targets ?? context.workflow.targets.documents;
+
+/* midi's sources and kinds */
+
+registerChoiceSource("list", { options: ({ declaration }) => listedOptions(declaration).map(({ value, label, img }) =>
+  declaration.kind === "damageType" && !label && !img ? damageTypeOption(value) : { value, label: label ?? value, ...(img ? { img } : {}) }) });
+registerChoiceSource("config", { options: ({ declaration }) => {
+  const table = (CONFIG.DND5E as unknown as Record<string, Record<string, { label?: string, icon?: string } | string>>)[declaration.table ?? ""];
+  const all = declaration.table === "damageTypes" ? Object.keys(table ?? {}).map(damageTypeOption) : configOptions(table);
+  // Given options narrow the table (Transmuted Spell's six types), with their own labels when they have them
+  const listed = listedOptions(declaration);
+  if (!listed.length) return all;
+  return listed.flatMap(({ value, label, img }) => {
+    const known = all.find(option => option.value === value);
+    return known || label ? [{ ...(known ?? { value }), label: label ?? known!.label, ...(img ? { img } : {}) }] : [];
+  });
+} });
+registerChoiceSource("statuses", { options: ({ declaration, workflow, subjects }) => conditionChoices(declaration, workflow, subjects) });
+registerChoiceSource("targets", { as: "token", options: context => targetsOf(context).map(token => ({ value: token.uuid ?? "", label: token.name ?? "", doc: token })) });
+registerChoiceSource("partTypes", { options: ({ workflow }) => {
+  const types = new Set<string>();
+  for (const part of workflow.activity?.damage?.parts ?? []) for (const type of part.types ?? []) types.add(type);
+  return [...types].map(damageTypeOption);
+} });
+registerChoiceSource("effects", { as: "effect", options: ({ workflow }) => (workflow.activity?.effects ?? []).flatMap(profile => {
+  const effect = workflow.activity?.item?.effects.get(profile._id ?? "");
+  return effect ? [{ value: effect.id ?? "", label: effect.name, ...(effect.img ? { img: effect.img } : {}), doc: effect }] : [];
+}) });
+registerChoiceSource("items", { as: "item", options: context => [...(subjectOf(context)?.items ?? [])]
+  .map(item => ({ value: item.uuid ?? "", label: item.name ?? "", ...(item.img ? { img: item.img } : {}), doc: item })) });
+
+const KIND_LABEL = (id: string) => `midi-qol.EntryEditor.ChoiceKind.${id}`;
+registerChoiceKind("option", { label: KIND_LABEL("option"), rememberable: true, preset: { source: "list" } });
+for (const [id, table] of [["damageType", "damageTypes"], ["ability", "abilities"], ["skill", "skills"], ["creatureType", "creatureTypes"]] as const)
+  registerChoiceKind(id, { label: KIND_LABEL(id), rememberable: true, preset: { source: "config", table } });
+// The conditions the creature has; the only one ticked
+registerChoiceKind("conditions", { label: KIND_LABEL("conditions"), preset: { source: "statuses", multi: true, selected: "optionCount === 1" } });
+registerChoiceKind("targets", { label: KIND_LABEL("targets"), preset: { source: "targets", multi: true } });
+// The creature's items: a rule's filter says which (Command's Drop: its equipped weapons, shields and focuses)
+registerChoiceKind("items", { label: KIND_LABEL("items"), preset: { source: "items", multi: true } });
+registerChoiceKind("number", {
+  label: KIND_LABEL("number"),
+  form: ({ declaration: d }, name, label) => `<div class="form-group"><label>${label}</label><input type="number" name="${name}" value="${Number(d.default ?? d.min ?? 0)}"
+    ${d.min !== undefined ? `min="${d.min}"` : ""} ${typeof d.max === "number" ? `max="${d.max}"` : ""}></div>`,
+  read: (_context, data, name) => Number(data[name]),
+  valid: ({ declaration: d }, value) => typeof value === "number" && Number.isFinite(value)
+    && (d.min === undefined || value >= d.min) && (typeof d.max !== "number" || value <= d.max),
+  fallback: ({ declaration: d }) => d.min ?? 0
+});
+registerChoiceKind("allocate", {
+  label: KIND_LABEL("allocate"),
+  form: (context, name, label) => {
+    const { declaration: d, workflow, among } = context;
+    const targets = targetsOf(context);
+    const total = evaluateNumber(d.total, workflow) ?? 0;
+    const shares = among?.start ?? startingShares(d, workflow, targets, total);
+    const each = targets.map((token, t) => `<div class="form-group"><label>${escape(token.name ?? "")}</label>
+      <input type="number" name="${name}-${t}" min="0" step="1" value="${shares[t]}"></div>`).join("");
+    return `<fieldset><legend>${label} (${d.upTo ? (game.i18n?.format("midi-qol.Choice.UpTo", { total: String(total) }) ?? total) : total})</legend>${each}</fieldset>`;
+  },
+  read: (context, data, name) => Object.fromEntries(targetsOf(context).map((token, t) => [token.uuid ?? "", Number(data[`${name}-${t}`] ?? 0)])),
+  valid: ({ declaration: d, workflow }, value) => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+    const counts = Object.values(value);
+    if (!counts.every(count => Number.isInteger(count) && count >= 0)) return false;
+    const total = evaluateNumber(d.total, workflow);
+    const sum = counts.reduce((a, b) => a + b, 0);
+    return total === undefined || (d.upTo ? sum <= total : sum === total);
+  },
+  fallback: () => ({})
+});
+
 /** A value is one this declaration can take (supplied values are checked, not trusted) */
 export function validChoice(declaration: ChoiceDeclaration, value: unknown, workflow: Workflow, subjects?: ChoiceSubjects): value is ChoiceValue {
-  switch (declaration.kind) {
-    case "conditions": {
-      if (!Array.isArray(value) || !value.every(status => typeof status === "string")) return false;
-      const offered = new Set(conditionChoices(declaration, workflow, subjects).map(option => option.value));
-      const max = evaluateNumber(declaration.max, workflow);
-      return value.every(status => offered.has(status)) && (max === undefined || value.length <= max);
-    }
-    case "number": {
-      if (typeof value !== "number" || !Number.isFinite(value)) return false;
-      return (declaration.min === undefined || value >= declaration.min) && (typeof declaration.max !== "number" || value <= declaration.max);
-    }
-    case "allocate": {
-      if (!value || typeof value !== "object" || Array.isArray(value)) return false;
-      const counts = Object.values(value);
-      if (!counts.every(count => Number.isInteger(count) && count >= 0)) return false;
-      const total = evaluateNumber(declaration.total, workflow);
-      const sum = counts.reduce((a, b) => a + b, 0);
-      return total === undefined || (declaration.upTo ? sum <= total : sum === total);
-    }
-    case "targets": {
-      if (!Array.isArray(value) || !value.every(uuid => typeof uuid === "string")) return false;
-      const max = evaluateNumber(declaration.max, workflow);
-      return max === undefined || value.length <= max;
-    }
-    default: {
-      if (typeof value !== "string") return false;
-      const options = choiceOptions(declaration, workflow);
-      return !options.length || options.some(option => option.value === value);
-    }
+  const context = contextOf(declaration, workflow, subjects);
+  const own = ownForm(context);
+  if (own) return own.valid?.(context, value) ?? value !== undefined;
+  const options = choiceOptions(declaration, workflow, subjects);
+  if (context.declaration.multi) {
+    if (!Array.isArray(value) || !value.every(v => typeof v === "string")) return false;
+    const offered = new Set(options.map(option => option.value));
+    const max = evaluateNumber(context.declaration.max, workflow);
+    const min = context.declaration.min;
+    return value.every(v => offered.has(v)) && (max === undefined || value.length <= max) && (min === undefined || value.length >= min);
   }
+  if (typeof value !== "string") return false;
+  return !options.length || options.some(option => option.value === value);
 }
 
 function escape(text: string) { return foundry.utils.escapeHTML(text); }
 
-/** Who an allocation shares among when not the use's targets (strikes left after a target dropped), and their starting shares */
-interface Among { targets: TokenDocument.Implementation[], start?: number[] }
-
 /** The form for the choices still to answer */
 function choicesForm(declarations: ChoiceDeclaration[], workflow: Workflow, subjects?: ChoiceSubjects, among?: Among): string {
-  const targets = among?.targets ?? workflow.targets.documents;
   const rows = declarations.map((declaration, index) => {
+    const context = contextOf(declaration, workflow, subjects, among);
     const label = escape(declaration.label ?? declaration.id);
     const name = `choice-${index}`;
-    switch (declaration.kind) {
-      case "number":
-        return `<div class="form-group"><label>${label}</label><input type="number" name="${name}" value="${Number(declaration.default ?? declaration.min ?? 0)}"
-          ${declaration.min !== undefined ? `min="${declaration.min}"` : ""} ${typeof declaration.max === "number" ? `max="${declaration.max}"` : ""}></div>`;
-      case "allocate": {
-        const total = evaluateNumber(declaration.total, workflow) ?? 0;
-        const shares = among?.start ?? startingShares(declaration, workflow, targets, total);
-        const each = targets.map((token, t) => `<div class="form-group"><label>${escape(token.name ?? "")}</label>
-          <input type="number" name="${name}-${t}" min="0" step="1" value="${shares[t]}"></div>`).join("");
-        return `<fieldset><legend>${label} (${declaration.upTo ? (game.i18n?.format("midi-qol.Choice.UpTo", { total: String(total) }) ?? total) : total})</legend>${each}</fieldset>`;
-      }
-      case "targets": {
-        const each = targets.map((token, t) => `<label class="checkbox"><input type="checkbox" name="${name}-${t}"> ${escape(token.name ?? "")}</label>`).join("");
-        const max = evaluateNumber(declaration.max, workflow);
-        return `<fieldset><legend>${label}${max !== undefined ? ` (${max})` : ""}</legend>${each}</fieldset>`;
-      }
-      case "conditions": {
-        // Those the creature has: one ticked when there is only one to end
-        const options = conditionChoices(declaration, workflow, subjects);
-        const max = evaluateNumber(declaration.max, workflow);
-        const each = options.map((option, c) => `<label class="checkbox"><input type="checkbox" name="${name}-${c}" value="${escape(option.value)}" ${options.length === 1 ? "checked" : ""}> ${escape(option.label)}</label>`).join("");
-        return `<fieldset class="midi-qol-choice-conditions"><legend>${label}${max !== undefined ? ` (${max})` : ""}</legend>${each}</fieldset>`;
-      }
-      default: {
-        return `<div class="form-group stacked"><label>${label}</label>${iconSelect(name, choiceOptions(declaration, workflow, subjects), startingChoice(declaration, workflow, subjects))}</div>${rememberCheckbox(`${name}-remember`)}`;
-      }
+    const own = ownForm(context);
+    if (own) return own.form!(context, name, label);
+    const options = choiceOptions(declaration, workflow, subjects, among);
+    if (context.declaration.multi) {
+      const ticked = new Set(selectedOptions(context, options));
+      const max = evaluateNumber(context.declaration.max, workflow);
+      const each = options.map((option, c) => `<label class="checkbox"><input type="checkbox" name="${name}-${c}" value="${escape(option.value)}" ${ticked.has(option.value) ? "checked" : ""}> ${escape(option.label)}</label>`).join("");
+      const kindClass = context.declaration.source === "statuses" ? ' class="midi-qol-choice-conditions"' : "";
+      return `<fieldset${kindClass}><legend>${label}${max !== undefined ? ` (${max})` : ""}</legend>${each}</fieldset>`;
     }
+    return `<div class="form-group stacked"><label>${label}</label>${iconSelect(name, options, startingChoice(declaration, workflow, subjects))}</div>${rememberable(declaration) ? rememberCheckbox(`${name}-remember`) : ""}`;
   });
   return rows.join("");
 }
 
 function readForm(declarations: ChoiceDeclaration[], data: Record<string, unknown>, workflow: Workflow, subjects?: ChoiceSubjects, among?: Among): Record<string, ChoiceValue> {
-  const targets = among?.targets ?? workflow.targets.documents;
   const answers: Record<string, ChoiceValue> = {};
   declarations.forEach((declaration, index) => {
+    const context = contextOf(declaration, workflow, subjects, among);
     const name = `choice-${index}`;
-    if (declaration.kind === "number") answers[declaration.id] = Number(data[name]);
-    else if (declaration.kind === "allocate") {
-      answers[declaration.id] = Object.fromEntries(targets.map((token, t) => [token.uuid ?? "", Number(data[`${name}-${t}`] ?? 0)]));
-    } else if (declaration.kind === "targets") {
-      answers[declaration.id] = targets.filter((_, t) => !!data[`${name}-${t}`]).map(token => token.uuid ?? "");
-    } else if (declaration.kind === "conditions") {
-      answers[declaration.id] = conditionChoices(declaration, workflow, subjects).filter((_, c) => !!data[`${name}-${c}`]).map(option => option.value);
-    } else answers[declaration.id] = String(data[name] ?? "");
+    const own = ownForm(context);
+    if (own) answers[declaration.id] = own.read!(context, data, name);
+    else if (context.declaration.multi) answers[declaration.id] = choiceOptions(declaration, workflow, subjects, among).filter((_, c) => !!data[`${name}-${c}`]).map(option => option.value);
+    else answers[declaration.id] = String(data[name] ?? "");
   });
   return answers;
 }
 
-/** The list-like kinds a player can remember an answer to (not a use's own: a number, an allocation, targets) */
-const REMEMBERABLE: readonly ChoiceKind[] = ["damageType", "option", "ability", "skill", "creatureType"];
+/** Who answers: the subject's owner for `ask: "subject"`, else the user's */
+const answererOf = (declarations: ChoiceDeclaration[], workflow: Workflow, subjects?: ChoiceSubjects) =>
+  declarations.some(d => resolvedDeclaration(d).ask === "subject") ? subjects?.find(actor => !!actor) ?? workflow.actor : workflow.actor;
 
 /** Ask the choices; undefined when the dialog was closed. Answers ticked "Remember this choice" are kept for the actor */
 async function askChoices(declarations: ChoiceDeclaration[], workflow: Workflow, subjects?: ChoiceSubjects, title?: string, among?: Among): Promise<Record<string, ChoiceValue> | undefined> {
-  const actor = workflow.actor;
+  const asked = answererOf(declarations, workflow, subjects);
   for (;;) {
-    // The actor's owner, with the player save time-out: on a time-out each choice's default, else its first option
+    // The answerer's owner, with the player save time-out: on a time-out each choice's default, else its first option
     const ask = { form: FIELDS_FORM, kind: "choice", title: title || `${workflow.activity?.name ?? workflow.item?.name ?? ""}: ${game.i18n?.localize(`${MODULE_ID}.Choices.Title`)}`,
       content: choicesForm(declarations, workflow, subjects, among),
       buttons: [{ action: "ok", label: game.i18n?.localize(`${MODULE_ID}.Choices.Confirm`) ?? "OK", default: true }],
       timeoutMs: (configSettings.playerSaveTimeout ?? 0) * 1000,
       fallback: () => ({ [TIMED_OUT]: true }) };
-    const data = actor ? await askOwner<Record<string, unknown>>(actor, ask) : null;
+    const data = asked ? await askOwner<Record<string, unknown>>(asked, ask) : null;
     if (!data) return undefined;
-    if (data[TIMED_OUT]) return Object.fromEntries(declarations.map(declaration => [declaration.id, fallbackChoice(declaration, workflow, subjects)]));
+    if (data[TIMED_OUT]) return Object.fromEntries(declarations.map(declaration => [declaration.id, fallbackChoice(declaration, workflow, subjects, among)]));
     const answers = readForm(declarations, data as Record<string, unknown>, workflow, subjects, among);
     const invalid = declarations.filter(declaration => !validChoice(declaration, answers[declaration.id], workflow, subjects));
     if (!invalid.length) {
       const actor = workflow.actor;
       // Each answer remembered (the next prompt starts from it); used without asking when its box was ticked
-      if (actor) await rememberChoices(actor, [...declarations.entries()].filter(([, declaration]) => REMEMBERABLE.includes(declaration.kind)).map(([index, declaration]) => {
+      if (actor && asked === actor) await rememberChoices(actor, [...declarations.entries()].filter(([, declaration]) => rememberable(declaration)).map(([index, declaration]) => {
         const value = answers[declaration.id];
         return { key: activityChoiceKey(workflow.activity, declaration.id), value, auto: !!(data as Record<string, unknown>)[`choice-${index}-remember`],
           label: `${workflow.activity?.item?.name ?? ""}: ${declaration.label ?? declaration.id}`,
@@ -265,30 +385,32 @@ async function askChoices(declarations: ChoiceDeclaration[], workflow: Workflow,
 
 const TIMED_OUT = "timedOut";
 
-/** A choice not answered in time: its default, else its first option (none for a use's own kinds) */
-function fallbackChoice(declaration: ChoiceDeclaration, workflow: Workflow, subjects?: ChoiceSubjects): ChoiceValue {
+/** A choice not answered in time: its default; else multi's ticked options, a kind's own, or the first option */
+function fallbackChoice(declaration: ChoiceDeclaration, workflow: Workflow, subjects?: ChoiceSubjects, among?: Among): ChoiceValue {
   const start = startingChoice(declaration, workflow, subjects);
   if (start !== undefined) return start;
-  if (declaration.kind === "number") return declaration.min ?? 0;
-  if (declaration.kind === "allocate") return {};
-  if (declaration.kind === "targets" || declaration.kind === "conditions") return [];
-  return choiceOptions(declaration, workflow, subjects)[0]?.value ?? "";
+  const context = contextOf(declaration, workflow, subjects, among);
+  const own = ownForm(context);
+  if (own) return own.fallback?.(context) ?? "";
+  const options = choiceOptions(declaration, workflow, subjects, among);
+  if (context.declaration.multi) return selectedOptions(context, options);
+  return options[0]?.value ?? "";
 }
 
 /** The player's answer chosen automatically, unless the use asks again (workflowOptions.askRemembered) */
 function rememberedFor(workflow: Workflow, declaration: ChoiceDeclaration) {
-  if (workflow.workflowOptions?.askRemembered || !REMEMBERABLE.includes(declaration.kind)) return undefined;
+  if (workflow.workflowOptions?.askRemembered || !rememberable(declaration)) return undefined;
   const remembered = rememberedChoice(workflow.actor, activityChoiceKey(workflow.activity, declaration.id));
   return isAutoChoice(remembered) ? remembered : undefined;
 }
 
 /** A list-like choice's answer to start from: the last one remembered while still an option, else the declaration's default */
 function startingChoice(declaration: ChoiceDeclaration, workflow: Workflow, subjects?: ChoiceSubjects): ChoiceValue | undefined {
-  if (REMEMBERABLE.includes(declaration.kind)) {
+  if (rememberable(declaration)) {
     const last = rememberedChoice(workflow.actor, activityChoiceKey(workflow.activity, declaration.id))?.value;
     if (typeof last === "string" && validChoice(declaration, last, workflow, subjects)) return last;
   }
-  return declaration.default;
+  return resolvedDeclaration(declaration).default;
 }
 
 /**
@@ -339,7 +461,8 @@ const askedTogether = new WeakMap<Workflow, Map<string, ChoiceValue | typeof CLO
  */
 export async function askEntryChoicesTogether(declarations: ChoiceDeclaration[], workflow: Workflow, subjects?: ChoiceSubjects): Promise<void> {
   const toAsk = declarations.filter(declaration => answeredChoice(declaration, workflow, subjects) === undefined);
-  if (toAsk.length < 2) return;
+  // Together only when one creature answers them all (a choice asked of the subject is asked on its own)
+  if (toAsk.length < 2 || toAsk.some(declaration => resolvedDeclaration(declaration).ask === "subject")) return;
   const answers = await askChoices(toAsk, workflow, subjects);
   const asked = askedTogether.get(workflow) ?? new Map();
   askedTogether.set(workflow, asked);

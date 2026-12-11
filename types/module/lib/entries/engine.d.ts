@@ -1,5 +1,6 @@
 import { extendAction } from "./actionExtensions.js";
 import type { Workflow } from "../../Workflow.js";
+import type { DamageChange, DamageStage } from "../../services/damageModifiers/rules.js";
 import type { Activity } from "../../../globals.js";
 import type { Entry, EntryAction, EntryHome, EntryWho, FoundEntry } from "./types.js";
 import { loadedVocabularies, registerVocabulary } from "./vocabulary.js";
@@ -38,6 +39,13 @@ export interface EventContext {
      * entries chosen as the use started (use.configure after dnd5e's usage dialog). All when absent.
      */
     offers?: "automatic" | "asks" | "near" | "casting";
+    /** damaging / healing of damage applied outside a use (applyTokenDamage): the rules' damage changes are gathered here */
+    damageChanges?: {
+        stage: DamageStage;
+        change: DamageChange;
+    }[];
+    /** The creatures whose damaging / healing rules are running: damage they deal doesn't raise those creatures' again (no loop) */
+    damageChain?: readonly string[];
 }
 /** A value that may name what an entry's choice picked ("@choices.<id>"): the pick, else the value as it is */
 export declare function chosenOr(run: ActionRun, value: unknown): unknown;
