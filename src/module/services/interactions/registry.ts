@@ -9,6 +9,8 @@ import { tokenFor, combatOfToken } from "../../lib/tokenResolver.js";
 import { seesPoints, type ScenePoint } from "../perception/service.js";
 import { defineService, reportServiceProblem } from "../../api/services.js";
 import { defineObjectSurface, objectAccess } from "./objectSurface.js";
+import { economyPolicy } from "../economy/issues.js";
+import { confirmUse } from "../../activities/useChecks.js";
 
 /*
  * Interactions: Hide, Search, Help, Stabilize, Grapple / Shove, Escape, doors. midi's own are registered as a module's:
@@ -354,7 +356,31 @@ const label = (key: string, data?: Record<string, string>) => (data ? game.i18n?
 const costOf = (definition: InteractionDefinition, context: InteractionContext): InteractionCost =>
   (typeof definition.cost === "function" ? definition.cost(context) : definition.cost) ?? {};
 
-/** The common reasons, then the interaction's own */
+/** The budget this use would overspend this turn, if any: its kind (an object interaction's is the action) and why */
+function overBudget(definition: InteractionDefinition, context: InteractionContext): { kind: BudgetKindId, reason: string } | undefined {
+  const { subject } = context;
+  for (const [key, count] of Object.entries(costOf(definition, context)) as [BudgetKindId | "object", number][]) {
+    if (!count || !subject.actor || !inCombat(subject)) continue;
+    if (key === "object") {
+      if (trackObjects() && objectUsed(subject.actor) && budget(subject.actor, "action").exhausted)
+        return { kind: "action", reason: label("midi-qol.Interactions.Reason.object") };
+      continue;
+    }
+    if (!isTracked(subject.actor, key)) continue;
+    const state = budget(subject.actor, key);
+    if (state.used + count > state.max) return { kind: key, reason: label("midi-qol.Interactions.Reason.cost", { kind: label(`midi-qol.Interactions.Cost.${key}`) }) };
+  }
+  return undefined;
+}
+
+const CONFIRM: Partial<Record<BudgetKindId, [string, string]>> = {
+  action: ["midi-qol.EnforceActions.Name", "midi-qol.EnforceActions.Content"],
+  bonus: ["midi-qol.EnforceBonusActions.Name", "midi-qol.EnforceBonusActions.Content"],
+  reaction: ["midi-qol.EnforceReactions.Name", "midi-qol.EnforceReactions.Content"]
+};
+
+/** The common reasons, then the interaction's own. Overspending follows the Enforce settings as a use does: refused
+ * only when enforced; warn asks when it runs (runInteraction); display only and off allow it */
 function reasonFor(definition: InteractionDefinition, context: InteractionContext): string | undefined {
   const kinds = [definition.targets].flat();
   if (!kinds.includes(context.targetKind)) return label("midi-qol.Interactions.Reason.target", { kind: label(targetKinds.get(kinds[0])?.value.label ?? `midi-qol.Interactions.Target.${kinds[0]}`) });
@@ -363,17 +389,8 @@ function reasonFor(definition: InteractionDefinition, context: InteractionContex
     const reach = reachReason(context.id, subject, target, context.targetKind, ruleOn(context.id, target, context.targetKind));
     if (reach) return reach;
   }
-  for (const [key, count] of Object.entries(costOf(definition, context)) as [BudgetKindId | "object", number][]) {
-    if (!count || !subject.actor || !inCombat(subject)) continue;
-    if (key === "object") {
-      if (!trackObjects() || !objectUsed(subject.actor)) continue;
-      if (budget(subject.actor, "action").exhausted) return label("midi-qol.Interactions.Reason.object");
-      continue;
-    }
-    if (!isTracked(subject.actor, key)) continue;
-    const state = budget(subject.actor, key);
-    if (state.used + count > state.max) return label("midi-qol.Interactions.Reason.cost", { kind: label(`midi-qol.Interactions.Cost.${key}`) });
-  }
+  const over = overBudget(definition, context);
+  if (over && subject.actor && economyPolicy(subject.actor, over.kind) === "enforce") return over.reason;
   try {
     const own = definition.available?.(context);
     if (typeof own === "string" && own) return own;
@@ -478,6 +495,10 @@ export async function runInteraction(id: string, subjectRef: TargetRef, targetRe
     return { done: !!workflow && !(workflow as { aborted?: boolean }).aborted, result: workflow };
   }
   if (!definition.run) return { done: false, reason: label("midi-qol.Interactions.Reason.unknown") };
+  // An activity's use asks for itself (useChecks)
+  const over = overBudget(definition, context);
+  const confirm = over && subject.actor && economyPolicy(subject.actor, over.kind) === "warn" ? CONFIRM[over.kind] : undefined;
+  if (confirm && !(await confirmUse(subject.actor, ...confirm))) return { done: false };
   // Before it runs: what it changes may decide the cost
   const cost = costOf(definition, context);
   const result = await definition.run(context);

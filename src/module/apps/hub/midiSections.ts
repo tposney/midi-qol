@@ -464,8 +464,15 @@ function handsHtml(ctx: HubContext): string {
   const slot = (hand: number, body: string, filled: boolean, item?: Item.Implementation) =>
     `<span class="midi-hub-hand midi-hub-hand-${hand === MAIN ? "main" : "off"}" data-hub-drop="hand" data-set="${hands.active}" data-hand="${hand}">${body}${ammo(item)}${filled ? clear(hand) : ""}</span>`;
 
-  // An item's button (its entry), else what to show instead; its name in bold for a tooltip
-  const button = (item: Item.Implementation | undefined, otherwise: string) => { const entry = entryOf(item); return entry ? entryButton(entry) : otherwise; };
+  // An item's button, else what to show instead: a weapon's first attack (its other activities are in the Weapons list),
+  // else its entry (the list)
+  const button = (item: Item.Implementation | undefined, otherwise: string) => {
+    const entry = entryOf(item);
+    if (!entry) return otherwise;
+    const attacks = entry.cells.length > 1 ? entry.cells.filter(c => c.type === "attack" && !c.hidden) : [];
+    const attack = attacks.find(c => c.usable) ?? attacks[0];
+    return attack ? useButton(attack) : entryButton(entry);
+  };
   const ac = off && isShield(off) ? (off.system as { armor?: { value?: number } }).armor?.value : undefined;
   const mainBody = thrownMain ? thrown(thrownMain) : main ? button(main, inert(main, strong(main))) : button(unarmed, empty(i18n("midi-qol.Hands.DropMain")));
   const offBody = thrownOff ? thrown(thrownOff)

@@ -17,7 +17,7 @@ export class ObjectSettings extends ApplicationV2 {
     classes: ["midi-qol", "midi-qol-object-settings"],
     window: { icon: "fa-solid fa-sliders", resizable: true, contentClasses: ["standard-form"] },
     position: { width: 560, height: "auto" as const },
-    form: { handler: saveSettings, submitOnChange: false, closeOnSubmit: false }
+    form: { handler: saveSettings, submitOnChange: false, closeOnSubmit: true }
   };
 
   static #open = new Map<string, ObjectSettings>();
@@ -153,8 +153,12 @@ export class ObjectSettings extends ApplicationV2 {
 
 /** The window's Save: its fields to the document */
 /** The window's Save: its fields to the document, a part's that saves elsewhere to its own document */
-async function saveSettings(this: ObjectSettings, _event: Event, _form: HTMLFormElement, formData: { object: Record<string, unknown> }) {
+async function saveSettings(this: ObjectSettings, _event: Event, form: HTMLFormElement, formData: { object: Record<string, unknown> }) {
   const own = { ...formData.object };
+  // A field showing a preset it doesn't store (data-midi-preset: the value drawn) is saved only when changed
+  for (const el of Array.from(form.querySelectorAll<HTMLInputElement | HTMLSelectElement>("[data-midi-preset]"))) {
+    if (el.name && el.value === el.dataset.midiPreset) delete own[el.name];
+  }
   for (const [fieldset, document] of this.partDocuments) {
     const names = new Set(Array.from(fieldset.querySelectorAll<HTMLElement & { name?: string }>("[name]")).map(el => el.name ?? ""));
     const changes = Object.fromEntries(Object.entries(own).filter(([key]) => names.has(key)));

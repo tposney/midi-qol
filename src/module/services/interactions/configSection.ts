@@ -2,6 +2,7 @@
  * The "Midi QOL Interactions" settings of a placeable or an item (a door's lock, trap, breakable, rules...): a window of
  * their own, opened from a button in the document's config. Each module registers its parts once; the window has a
  * tab per part that applies, its "Use" checkbox shows the part's fields, and turning it off clears them when saved.
+ * A field drawn with a preset its document doesn't store sets `data-midi-preset` to that value: saved only when changed.
  *   MidiQOL.interactions.config.registerPart("my-module.lock", { order: MidiQOL.interactions.config.parts.lock,
  *     label: "Lock", applies: doc => doc instanceof TileDocument, build: doc => ({ fieldset, label: "Lock", on: true }) });
  */

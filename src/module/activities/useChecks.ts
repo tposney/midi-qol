@@ -177,7 +177,7 @@ export interface EconomyCheckOptions { checkReaction?: boolean, checkAoO?: boole
  * A warning the user making the use answers (Enforce actions: warn), listed among the player waits: yes goes on. No
  * deadline; a GM answering from the player list goes on (a warning, not a refusal); closed, the use is cancelled
  */
-async function confirmUse(actor: Actor.Implementation | null | undefined, title: string, content: string): Promise<boolean> {
+export async function confirmUse(actor: Actor.Implementation | null | undefined, title: string, content: string): Promise<boolean> {
   const answer = await askOwner<string>(actor, { user: game.user, kind: "confirm", title: i18n(title), content: `<p>${i18n(content)}</p>`,
     buttons: yesNo(), timeoutMs: 0, fallback: () => "yes" });
   return answer === "yes";
