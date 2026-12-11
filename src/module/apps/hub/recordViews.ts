@@ -1,7 +1,8 @@
 import { configLabel, getTokenPlayerName } from "../../utils.js";
 import { i18n, i18nFormat } from "../../../midi-qol.js";
 import { escape, hubRow } from "./sections.js";
-import { recordEvents, recordKnowledge, type Knowledge, type RecordEvent } from "../../services/combatRecord/service.js";
+import { recordEvents, type RecordEvent } from "../../services/combatRecord/service.js";
+import { creatureKnowledge, type Knowledge } from "../../lib/creatureKnowledge.js";
 
 /*
  * From the combatRecord service: "since your last turn" in the hub's turn section and what is known about the
@@ -13,6 +14,7 @@ const MAX_LINES = 12;
 
 /** A damage type's label (the record keeps dnd5e's id) */
 const damageTypeLabel = (t: string) => configLabel("damage", t);
+const conditionLabel = (c: string) => configLabel("condition", c);
 
 function line(event: RecordEvent): string {
   const say = (key: string) => i18n(`midi-qol.Record.${key}`);
@@ -58,7 +60,7 @@ export function sinceLastTurn(token: TokenDocument.Implementation | undefined): 
   return { count: events.length, card: `<div class="midi-hub-card midi-hub-since"><strong>${escape(i18n("midi-qol.Record.Since"))}</strong><div class="midi-hub-card-totals">${escape(totals(events))}</div><ul>${shown}${more}</ul></div>` };
 }
 
-/** What is known about a creature, as chips' texts: AC range, saves seen, resistances, immunities, vulnerabilities, uses, notes */
+/** What is known about a creature, as chips' texts: AC and HP ranges, saves seen, resistances, immunities, vulnerabilities, condition immunities, uses, notes */
 export function knowledgeChips(known: Knowledge): string[] {
   const say = (key: string) => i18n(`midi-qol.Record.${key}`);
   const type = damageTypeLabel;
@@ -68,10 +70,12 @@ export function knowledgeChips(known: Knowledge): string[] {
     const { atLeast, atMost } = known.ac;
     parts.push(`${say("AC")} ${atLeast !== undefined && atMost !== undefined ? (atLeast === atMost ? atLeast : `${atLeast}–${atMost}`) : atLeast !== undefined ? `≥ ${atLeast}` : `≤ ${atMost}`}`);
   }
+  if (known.hp) parts.push(`${say("HP")} ${known.hp.atLeast === known.hp.atMost ? known.hp.atLeast : `${known.hp.atLeast}–${known.hp.atMost}`}`);
   if (known.saves?.length) parts.push(`${say("Saves")}: ${known.saves.map(s => `${ability(s.ability)} ${s.succeeded}/${s.seen}`).join(", ")}`);
   if (known.resists?.length) parts.push(`${say("Resists")} ${known.resists.map(type).join(", ")}`);
   if (known.immune?.length) parts.push(`${say("Immune")} ${known.immune.map(type).join(", ")}`);
   if (known.vulnerable?.length) parts.push(`${say("Vulnerable")} ${known.vulnerable.map(type).join(", ")}`);
+  if (known.conditionImmune?.length) parts.push(`${say("ConditionImmune")} ${known.conditionImmune.map(conditionLabel).join(", ")}`);
   if (known.uses?.length) parts.push(`${say("Uses")}: ${known.uses.join(", ")}`);
   if (known.notes?.length) parts.push(...known.notes);
   return parts;
@@ -81,7 +85,7 @@ export function knowledgeChips(known: Knowledge): string[] {
 export function knowledgeHtml(): string {
   const rows: string[] = [];
   for (const target of game.user?.targets ?? []) {
-    const known = target.document.uuid ? recordKnowledge({ subject: target.document.uuid }) : undefined;
+    const known = target.document.uuid ? creatureKnowledge(target.document.uuid) : undefined;
     if (!known) continue;
     const say = (key: string) => i18n(`midi-qol.Record.${key}`);
     const parts = knowledgeChips(known);

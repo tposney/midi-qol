@@ -14,6 +14,18 @@ Marks: **Decision** needs the maintainer's call; *(partly done)* says what is le
 - [ ] Who the caller is (security): midi's GM query takes the user id from the message; a player's client could name another user.
 - [ ] **Decision**: step 0, the release content.
 - [ ] Step 1: freeze the stored formats.
+- [x] Creature knowledge is midi's (user, 2026-12-11: storing it in the provider was a serious error): `lib/creatureKnowledge.ts`,
+  kept in the GM-only compendium `world.midi-qol-creature-knowledge` (entry `midiKnowledge000`), learned by the active GM,
+  sent to each player filtered by the reveal policy; HP ranges from kills and condition immunities added. The
+  combatRecord service is events only; Encounter Chronicle no longer records knowledge. tp-game-v5's 17 records moved.
+  Verified on quench-test (a kill: HP 469–504 for an HP 500 orc; Poisoned on a skeleton; Player2 receiving both, and
+  later changes); 178.16 and 178.46 pass. Left: Quench tests for HP from kills and condition immunities.
+- [ ] Review after the 2026-12-12 tp-game-v5 game (user): creature knowledge gathering stays in midi only.
+  - **Decision**: its store, a world setting or the GM-only world compendium. A world compendium is world data
+    (`worlds/<id>/data/packs`), not replaced by a module release; a world setting reaches every client, so players
+    could read what the reveal policy hides from them.
+  - What the game showed: HP ranges from kills, condition immunities, players receiving their filtered knowledge.
+  - Encounter Chronicle's unused `acRange.ts` and its test: left in place until then.
 - [ ] Step 2: upgrade test on a played world.
 - [ ] Step 3: performance *(partly done)*: perf.mjs pins AC 5 (a tie for actor1's +0 attack; pin 1); a matched back-to-back run with 14.7 on :30003; a count of awaited round trips per use.
 - [ ] **Decision**: step 4, behaviour with no GM connected (proposed: fall back to dnd5e's with a notice).

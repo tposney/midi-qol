@@ -28,6 +28,7 @@ import { registerKnowledgeHover } from "./module/apps/hub/knowledgeHover.js";
 import { answerForm, askOwner, registerOwnerForm, registerOwnerForms } from "./module/lib/askOwner.js";
 import { defineCombatRecordService } from "./module/services/combatRecord/service.js";
 import { registerCombatRecorder } from "./plugins/combatRecorder.js";
+import { registerCreatureKnowledge } from "./module/lib/creatureKnowledge.js";
 import { registerAutoAnimationsPresenter } from "./plugins/autoAnimations.js";
 import { registerLayoutSettings, setupTrackerPopout } from "./module/apps/hub/layout.js";
 import { registerRemindersSetting } from "./module/apps/hub/reminders.js";
@@ -760,6 +761,7 @@ Hooks.once('init', async function () {
   defineCombatRecordService();
   // midi's combatRecord provider, a plugin given midi's public API (it can move into a module as it is)
   registerCombatRecorder({ services: servicesApi, reveals, tokenFor });
+  registerCreatureKnowledge();
   defineTokenNamesService();
   registerMidiIssueContributors();
   registerMidiEntryActions();

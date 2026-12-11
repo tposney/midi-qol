@@ -33,6 +33,7 @@ import { triggerTypeOf, triggersFor } from "../lib/entries/triggerTypes.js";
 import { addWorldTerm, askTermWords, termName } from "../lib/entries/vocabulary.js";
 import { CONFIG_PARTS, registerConfigPart, isOwnSheet } from "../services/interactions/configSection.js";
 import { configSettings, onUseMacroOptions } from "../settings.js";
+import { knowledgeStore } from "../lib/creatureKnowledge.js";
 
 /** Raised when a name here is removed or changes what it means: a module built on another number says so and doesn't load */
 export const INTERNALS_VERSION = 1;
@@ -45,6 +46,8 @@ export const internals = {
   /** A named option list as the rules form offers it ("creatureKinds", "damageTypes"...) */
   optionList,
   get CONFIG_PARTS() { return CONFIG_PARTS; },
+  /** What the party knows about creatures: the stored records, and records merged in (the active GM) */
+  get knowledgeStore() { return knowledgeStore; },
   get ConditionBuilder() { return ConditionBuilder; },
   get actionLabel() { return actionLabel; },
   get actionProblems() { return actionProblems; },

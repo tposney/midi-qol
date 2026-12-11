@@ -1,11 +1,11 @@
 import { MODULE_ID } from "../../../midi-qol.js";
 import { hubSetting } from "./layout.js";
-import { recordKnowledge } from "../../services/combatRecord/service.js";
+import { creatureKnowledge } from "../../lib/creatureKnowledge.js";
 import { knowledgeChips } from "./recordViews.js";
 import { escape } from "./sections.js";
 
 /*
- * Hovering a creature that isn't the party's shows what the party knows about it (the combatRecord service's
+ * Hovering a creature that isn't the party's shows what the party knows about it (midi's creature
  * knowledge, as the asking user may know it), as chips under the token, at the hub's size. A user setting.
  */
 
@@ -28,7 +28,7 @@ function show(token: Token.Implementation) {
   remove();
   if (game.settings?.get(MODULE_ID, KNOWN_HOVER_SETTING as never) === false) return;
   if (token.actor?.hasPlayerOwner || !token.document.uuid) return;
-  const known = recordKnowledge({ subject: token.document.uuid });
+  const known = creatureKnowledge(token.document.uuid);
   const chips = known ? knowledgeChips(known) : [];
   if (!chips.length) return;
   card = document.createElement("div");
