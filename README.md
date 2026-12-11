@@ -145,7 +145,7 @@ midi-next moves features out of midi into modules of their own, each optional. I
 | [**Midi QOL Roll Statistics**](https://github.com/tposney/midi-roll-stats) | Roll statistics per creature and per player, for the session and for all time (attacks, hits, criticals, damage, healing, kills, saves, concentration, death saves) |
 | **Encounter Chronicle** | Combat recaps: a battle report for everyone when a combat ends (outcome, MVP, awards, damage chart, timeline, an optional AI-written chronicle), a history of past fights, each character's career figures, and the combat record behind the hub's "since my last turn" and knowledge card |
 | [**Readied Actions**](https://github.com/tposney/readied-actions) | The Ready action: choose what to do and what sets it off, hold a readied spell with concentration, and get a prompt when the trigger happens |
-| [**Midi QOL Setup Wizard**](https://gitlab.com/tposney/midi-qol-setup-wizard) | A step-by-step wizard for midi's settings, opened from Configure Settings › Midi QOL |
+| [**Midi QOL Setup Wizard**](https://github.com/tposney/midi-qol-setup-wizard) | A step-by-step wizard for midi's settings, opened from Configure Settings › Midi QOL |
 
 ## Recommended Modules
 
