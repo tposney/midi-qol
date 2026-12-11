@@ -789,6 +789,9 @@ export let fetchParams = () => {
   if (stored.optionalRulesEnabled === false) Object.assign(configSettings.optionalRules, GATED_RULES_OFF);
   // Kept, always on, for modules that still check the retired switch (CAT's troubleshooter requires it with conditionRules)
   stored.optionalRulesEnabled = true;
+  // Retired in 14.6.5: midi adds no damage buttons of its own (a card's damage tray is dnd5e's, by allowPlayerDamageTray).
+  // Kept as "none", which is what midi does, for CAT's troubleshooter that requires it.
+  (configSettings as unknown as { addChatDamageButtons?: string }).addChatDamageButtons = "none";
   const itemList = Object.keys(CONFIG.Item.typeLabels);
   if (!configSettings.itemTypeList && itemList.length > 0) {
     configSettings.itemTypeList = itemList.filter((type) => !["base", "backpack"].includes(type));

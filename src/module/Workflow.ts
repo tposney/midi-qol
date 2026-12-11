@@ -1963,6 +1963,8 @@ export class Workflow {
   ammunitionActivity: any | undefined;
   systemCard: boolean | undefined;
   aborted: boolean = false;
+  /** What the economy ledger charged for this use (chargeUse): handed back if the use is aborted */
+  chargedCost?: Record<string, number>;
   /** Why the use failed (Workflow#fail): it stopped as an abort does, its card kept and marked with this */
   failure: { reason: string } | undefined;
   workflowName: string | undefined;

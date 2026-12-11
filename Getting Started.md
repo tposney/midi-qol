@@ -342,6 +342,27 @@ Beyond that you want items whose effects midi applies: a spell's conditions on i
 * **@Crymic**'s spell, item and feature automations (Patreon).
 * **Homebrew content modules**: Bossloot Magic Items, Elkan 5e, Shayne's Box of Everything, Stroud's DnD Helpers, and many others.
 
+### Using CPR and CAT automations in preference to midi's
+midi already gives way to them item by item: an item with a CPR or CAT automation applied (from CAT's medkit or Mass Apply) never gets a midi overlay or overlay rule, and an overlay already on it stands down. The same goes for an item with its own macro or rules.
+
+**The quick way:** Services tab › *Where midi and CAT both automate* › **Prefer CAT's** (or **Prefer midi's**). It lists the settings it will change and, when you confirm, saves them all: pushes and pulls, grapples, weapon masteries, CAT's legendary actions prompt, and whether CAT's Mass Apply may replace items midi's overlays automate (step 1). It is shown while CAT is active. The steps below are what it does and what it leaves to you.
+
+To have CPR and CAT supply as much as possible:
+
+1. **Let Mass Apply replace overlaid items.** *Protect overlaid items from CAT's Mass Apply* (Chat & Display › Authoring) is on by default: it marks each item an overlay automates as *Ignore item* in CAT, so Mass Apply skips it. Turn it off (midi unticks the items it marked), then run CAT's Mass Apply. Applying an automation to one item from the medkit works either way.
+2. **Turn midi's overlays down or off.** In the same window, the sources table switches each overlay source on or off and sets its priority: turn off *Midi QOL Content* to drop midi's overlays but keep your world's own. Untick *Overlay items* to stop every overlay. One item can be set to *Disable* (or *Enable*) on its sheet, whatever the world setting.
+3. **Put CPR ahead of midi in CAT.** Midi QOL Content registers its sample items with CAT as an automation source (its overlays aren't offered). In CAT's automation source settings, rank CPR (and GPS, MISC) ahead of midi's (CAT tries the lowest priority number first), or switch midi's source off there.
+4. **Choose CAT for the features both modules have.** Where both do the same job midi makes sure only one acts: a CAT feature you switch on (most are off by default) wins and midi's steps aside, without either module's settings being changed behind your back.
+   - **Legendary actions** (CAT 0.1.14): turn on CAT's *Legendary Actions Prompt* and midi's legendary action offers (Combat › Legendary creatures) stay closed, so only CAT asks at the end of each turn. Lair actions and Legendary Resistance stay midi's; CAT has neither.
+   - **Weapon masteries** (Services tab): choose Coven's Automation Toolkit. midi's masteries then never fire, and CAT's own weapon mastery setting is turned back on as it was (choosing midi's turns it off, so they never both apply).
+   - **Pushes and pulls made by** and **Grapples made by** (Movement & Interactions): *Automatic* already uses CAT's while CAT is active (midi's Grapple and Shove interactions then call CAT's); choose CAT to make it explicit.
+   - **Sounds**: for a player who turns on CAT's *Enable Sound FX* (a per-user setting), midi's own sounds don't play for an item whose CAT animation has a sound, so it is heard once. Other items keep midi's sounds.
+   - **Attacks through obscured areas and magical darkness**: CAT applies its own Advantage/Disadvantage on every attack. Leave midi's *Unseen or invisible* (Rules › Attack) off, or both are listed on the roll (the result is the same). midi's flanking needs the attacker to see its target, so an obscured area cancels flanking as CAT intends.
+   - **Animations**: CAT's *CAT Animations* setting decides between CAT's animations and Automated Animations; midi has no animations of its own.
+   - **Optional bonuses** (luck, inspiration, bonuses an item offers on a roll): CAT has its own bonus dialog and midi has its prompt, and a roll can show both. midi can't choose between them yet (that needs a change in CAT); the TroubleShooter warns when both are in use.
+   - Nothing to choose: cover, distance, sight and nearby checks (CAT uses midi's), Convenient Effects on CAT items (midi leaves them to CAT), Dice So Nice for CAT's damage rolls, the action economy after a use is cancelled (midi hands back what it charged, so CAT finds nothing to restore).
+5. **Check.** The TroubleShooter's automation list shows what automates each item: CPR, CAT, a midi overlay (and which source), or nothing.
+
 ### There is nothing I can find that does what I want....
 Then you'll make your own. midi and DAE give you quite a lot of tools:
 

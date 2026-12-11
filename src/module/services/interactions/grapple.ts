@@ -58,10 +58,11 @@ const useCAT = () => {
   return cat && (chosen === "cat" || chosen === "auto");
 };
 
-/** The common checks for Grapple and Shove: an enemy within reach, no more than one size larger, an attack left */
-function targetReason({ subject, target }: InteractionContext): string | undefined {
+/** The common checks for Grapple and Shove: an enemy within reach, no more than one size larger (CAT checks a grapple
+ * it makes itself, with its size bonuses), an attack left */
+function targetReason({ subject, target }: InteractionContext, grappling = false): string | undefined {
   const creature = (target as TokenDocument.Implementation).actor;
-  if (sizeOf(creature) > sizeOf(subject.actor) + 1) return say("Grapple.tooBig");
+  if (!(grappling && useCAT()) && sizeOf(creature) > sizeOf(subject.actor) + 1) return say("Grapple.tooBig");
   if (inCombat(subject) && subject.actor && !canAttack(subject.actor)) return say("Grapple.noAttack");
   return undefined;
 }
@@ -262,7 +263,7 @@ async function onEffectCreated(effect: ActiveEffect.Implementation) {
 export function registerGrappleInteractions() {
   registerInteraction("midi-qol.grapple", { label: "midi-qol.Interactions.Grapple.name", hint: "midi-qol.Interactions.Grapple.hint", icon: "fa-solid fa-hands-holding",
     targets: "creature", range: "reach", sight: false, reachSetting: false, run: grapple, priority: 45,
-    available: context => markOf((context.target as TokenDocument.Implementation).actor) ? say("Grapple.already") : targetReason(context) });
+    available: context => markOf((context.target as TokenDocument.Implementation).actor) ? say("Grapple.already") : targetReason(context, true) });
   registerInteraction("midi-qol.shove", { label: "midi-qol.Interactions.Shove.name", hint: "midi-qol.Interactions.Shove.hint", icon: "fa-solid fa-hand-back-fist",
     targets: "creature", range: "reach", sight: false, reachSetting: false, run: shove, priority: 44, available: targetReason });
   registerInteraction("midi-qol.escape", { label: "midi-qol.Interactions.Escape.name", hint: "midi-qol.Interactions.Escape.hint", icon: "fa-solid fa-person-running",

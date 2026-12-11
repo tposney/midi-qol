@@ -1,6 +1,7 @@
 import { HUD_ROLES, ROLE_DEFAULT_KEY, hudChoices, tableChoice } from "../services/turnModel/hud.js";
 import { declaredRuleRows, serviceBlocks, storedServiceChoices } from "../lib/serviceSettings.js";
 import { optionalRulesApi, ruleSchemaControl } from "../../rules/registry.js";
+import { applyAutomationPreference } from "../automationPreference.js";
 import { overlaySources, setOverlaySources } from "../lib/entries/overlays.js";
 import { reachRows, storedReach, type ReachRange } from "../services/interactions/registry.js";
 import { SETTINGS_FEATURES, SETTINGS_PROFILES, levelOf, profileOf, sameValue, type SettingsFeature, type SettingsProfile } from "../lib/settingsFeatures.js";
@@ -347,8 +348,14 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
     form: {
       closeOnSubmit: true,
       handler: this.#onSubmit as any
-    }
+    },
+    actions: { automationPreference: ConfigPanel.#onAutomationPreference }
   };
+
+  /** Prefer midi's or CAT's automation where both do the same job: the settings changed at once, then drawn again */
+  static async #onAutomationPreference(this: ConfigPanel, _event: Event, target: HTMLElement) {
+    if (await applyAutomationPreference(target.dataset.prefer === "cat" ? "cat" : "midi")) await this.render();
+  }
 
   static override PARTS = {
     tabs: { template: "templates/generic/tab-navigation.hbs" },
@@ -481,6 +488,7 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
       InteractionReach: reachSections(),
       // Who overlays and rules come from: each source's switch and priority (the RuleSources setting)
       OverlaySources: overlaySources(),
+      catActive: !!game.modules.get("cat")?.active,
       InteractionReachModes: { feet: "midi-qol.Interactions.ReachRows.feet", reach: "midi-qol.Interactions.ReachRows.reach", any: "midi-qol.Interactions.ReachRows.any" },
       OpportunityAttacksOptions: OpportunityAttacksOptions,
       ForcedMovementProviderOptions: ForcedMovementProviderOptions,

@@ -4,6 +4,7 @@ import { register } from "../../api/services.js";
 import { onTurnEvent, type TurnEvent } from "../../lib/turnEvents.js";
 import { configSettings } from "../../settings.js";
 import { checkIncapacitated } from "../../utils.js";
+import { CAT_OWNS } from "../../catIntegration.js";
 import type { BonusCandidate, RollBonusQuery } from "../rollBonuses/service.js";
 
 /*
@@ -85,7 +86,7 @@ async function offer(actor: Actor.Implementation, title: string, reason: string,
 
 /** A combatant's turn ended: each other legendary creature able to act is offered its legendary actions */
 async function legendaryAtTurnEnd({ combat, combatant }: TurnEvent) {
-  if (!game.user?.isActiveGM || configSettings.legendaryActions === false || !combatant) return;
+  if (!game.user?.isActiveGM || configSettings.legendaryActions === false || !combatant || CAT_OWNS.legendaryActions()) return;
   await closeOpen();
   const ended = combatant.token?.name ?? combatant.name ?? "";
   for (const other of combat.combatants) {

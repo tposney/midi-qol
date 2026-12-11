@@ -9,6 +9,7 @@ import type { Workflow } from "../../module/Workflow.js";
 import { midiFlankedStatus, midiFlankingStatus } from "./geometry.js";
 import { markFlanking } from "./marking.js";
 import { declareRule, ruleId, ruleValue } from "../registry.js";
+import { canSee } from "../../module/utils.js";
 
 /*
  * Optional rule checkFlanking. A melee attack on one target is flanking (its attacker has an ally opposite:
@@ -64,6 +65,8 @@ async function decide(workflow: Workflow): Promise<Verdict> {
   if (!target) return undefined;
   const flanked = isFlankedMode();
   if (!flanked && !isFlankingMode()) return undefined;
+  // A creature can't flank an enemy it can't see (DMG): darkness or an obscured area between them (CAT cancels flanking there too)
+  if (token && !canSee(token, target)) return undefined;
   // The statuses are markers: marked for an advantage attack, not for a fixed bonus
   const yes = bonusSetting() === "advantage"
     ? await markFlanking(token, target)

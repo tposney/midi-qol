@@ -293,7 +293,7 @@ export async function finishUse(used: MidiActivity, state: UseState, useResults:
   }
   // The use's action, bonus action or reaction on the economy ledger; after castData: the spell slot rule reads the
   // level cast
-  await chargeUse(usage.workflow);
+  usage.workflow.chargedCost = await chargeUse(usage.workflow);
   // The multiattack provider (midi's: a Multiattack opens its plan; a use that fits it is recorded)
   await multiattackAfterCharge(usage.workflow);
   await usage.workflow.performState("midi-qol.Start");

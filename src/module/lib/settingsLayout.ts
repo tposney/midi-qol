@@ -77,7 +77,7 @@ export const SETTINGS_SECTIONS: readonly SettingSectionLayout[] = [
   { tab: "interactions", id: "interactions", label: "midi-qol.Config.Box.interactions", rows: ["interactions", { key: "grappleProvider", shownWhen: "interactions" }, { key: "hideRequirement", shownWhen: "interactions" }, { key: "searchSkills", shownWhen: "interactions" }, { key: "searchConfirm", shownWhen: "interactions" }] },
   { tab: "interactions", id: "interactionReach", label: "midi-qol.Config.Box.interactionReach", shownWhen: "interactions", rows: [{ part: "interactionReach" }] },
   { tab: "interactions", id: "clickToAttack", label: "midi-qol.ClickToAttack.Name", rows: ["clickToAttack"] },
-  { tab: "services", id: "services", note: "midi-qol.Services.Blurb", rows: [{ part: "services" }] },
+  { tab: "services", id: "services", note: "midi-qol.Services.Blurb", rows: [{ part: "automationPreference" }, { part: "services" }] },
   { tab: "interactions", id: "objects", label: "midi-qol.Config.Box.objects", rows: ["objectInteractions"] },
   { tab: "interactions", id: "overlap", label: "midi-qol.Config.Section.overlap", rows: [{ setting: "stackPicker" }, { setting: "insideGhost" }] },
   { tab: "chat", id: "cards", label: "midi-qol.Config.Section.cards", rows: ["showItemDetails", "displayProperties", "mergeCardCondensed", "mergeCardMulti", "collapsibleTargets", "coloredBorders", "showFastForward", "rollAlternate", "optionalRules.displayBonusRolls", "addSheetButtons", "chatScanLimit"] },

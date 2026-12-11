@@ -1,0 +1,10 @@
+{{#if catActive}}
+<div class="form-group">
+    <label>{{localize "midi-qol.AutomationPreference.Name"}}</label>
+    <div class="form-fields">
+        <button type="button" data-action="automationPreference" data-prefer="midi"><i class="fa-solid fa-dice-d20"></i> {{localize "midi-qol.AutomationPreference.Midi"}}</button>
+        <button type="button" data-action="automationPreference" data-prefer="cat"><i class="fa-solid fa-cat"></i> {{localize "midi-qol.AutomationPreference.Cat"}}</button>
+    </div>
+    <p class="hint">{{localize "midi-qol.AutomationPreference.Hint"}}</p>
+</div>
+{{/if}}

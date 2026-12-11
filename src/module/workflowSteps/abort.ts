@@ -5,6 +5,7 @@ import { addCardNote } from "../lib/cardNotes.js";
 import { i18nFormat } from "../../midi-qol.js";
 import { setStepRun } from "../steps/steps.js";
 import { Workflow, workflowStepHost, type WorkflowState } from "../Workflow.js";
+import { refund } from "../services/economy/ledger.js";
 
 /** midi's steps: abort and cancel. */
 export function registerAbortSteps(): void {
@@ -22,6 +23,12 @@ export function registerAbortSteps(): void {
       dropCardChanges(workflow.itemCardUuid);
     }
 
+    // As if never used: what the ledger charged is handed back (a failed use keeps its cost; an undo restores its own).
+    // CAT's own restore after an abort then finds nothing used (it would reset the whole window)
+    if (!workflow.failure && !workflow.undone && workflow.actor) {
+      for (const [kind, count] of Object.entries(workflow.chargedCost ?? {})) for (let i = 0; i < count; i++) await refund(workflow.actor, kind);
+      workflow.chargedCost = undefined;
+    }
     for (const tUuid of workflow.templateUuids) {
       const templateToDelete = await fromUuid(tUuid) as MeasuredTemplateDocument | undefined;
       if (templateToDelete) await templateToDelete.delete();

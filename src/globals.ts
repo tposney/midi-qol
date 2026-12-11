@@ -963,10 +963,18 @@ declare global {
       }) => Promise<unknown>;
     };
     utils: {
-      automationUtils: { updateItem: (item: Item.Implementation, options?: object) => Promise<unknown> };
+      automationUtils: {
+        updateItem: (item: Item.Implementation, options?: object) => Promise<unknown>;
+        /** An item's automation config value; "animation": the animation chosen for it ({ source, identifier }) */
+        getConfigValue?: (item: Item.Implementation, key: string) => unknown;
+      };
       effectUtils: { getOriginActivitySync: (effect: ActiveEffect.Implementation) => unknown };
       /** CAT 0.1.x: push (positive) or pull (negative, with sourceToken) along a line, short of occupied spaces */
       tokenUtils?: { slideToken?: (token: TokenDocument.Implementation, options: { sourceToken?: TokenDocument.Implementation, distance?: number, ray?: foundry.canvas.geometry.Ray, action?: string }) => Promise<unknown> };
+    };
+    lib?: {
+      /** The registered animations: an animation's config value for a document (its sound, impactSound...) */
+      constants?: { animations?: { getAnimationConfig?: (document: Item.Implementation, source: string, identifier: string, key: string) => unknown } };
     };
   } | undefined;
   var MidiDAEEval: {

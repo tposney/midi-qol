@@ -4,6 +4,7 @@ import { dice3dEnabled } from "./setupModules.js";
 import type { Cue } from "./lib/cues.js";
 import type { Workflow } from "./Workflow.js";
 import { register as registerPresenter } from "./api/services.js";
+import { CAT_OWNS } from "./catIntegration.js";
 import type { Presenter } from "./services/presenters/service.js";
  
 interface SoundSpec {
@@ -164,6 +165,7 @@ export class MidiSounds {
     claims: cue => {
       if (!configSettings.useCustomSounds) return false;
       if (typeof cue.presentation?.sound === "object") return true;
+      if (CAT_OWNS.sounds(cue.item)) return false;
       return MidiSounds.selectorsFor(cue).some(alternatives => alternatives.some(selector => MidiSounds.specForCue(cue, selector)));
     },
     play: async cue => {

@@ -16,8 +16,9 @@ export const STEP_HOOKS_USED_UNTIL = RELEASES.usedHooks;
 const USED = new Set(["preStart", "postStart", "preValidateRoll", "prePreambleComplete", "preTemplatePlaced", "preAttackRollComplete",
   "postAttackRollComplete", "preDamageRollComplete", "preWaitForSaves", "preSavesComplete", "postSavesComplete", "preCompleted",
   "postCleanup", "preAbort"]);
+// CAT 0.1.14's workflowHookNames (lib/constants.mjs) among them: CPR's passes run from these
 const USED_PREMADES = new Set(["postNoAction", "postPreambleComplete", "postRollFinished", "postSavesComplete", "postTemplatePlaced",
-  "postWaitForAttackRoll", "preDamageRollComplete"]);
+  "postWaitForAttackRoll", "preDamageRollComplete", "postAttackRollComplete", "preUtilityRollComplete"]);
 
 /** The release a step hook is removed in; `name` is `pre<Step>` / `post<Step>` */
 export function stepHookUntil(name: string, premades = false): string {
