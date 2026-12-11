@@ -7,7 +7,7 @@ import { hudApi } from "../../services/turnModel/hud.js";
 import { useOrPrime } from "../../services/clickToAttack/service.js";
 import { averageBonus, clearHighlights, coordinationLines, hitChance, showHighlights, validTargets } from "./targetHighlight.js";
 import { reveals } from "../../services/revealPolicy/service.js";
-import { applyLayout, hubKey, turnCardOn } from "./layout.js";
+import { applyLayout, keysOn, turnCardOn } from "./layout.js";
 import { skillTooltip } from "./outOfCombat.js";
 
 /*
@@ -22,10 +22,22 @@ const { ApplicationV2 } = foundry.applications.api;
 type ActivityLike = Activity & { uuid: string, use(usage?: object, dialog?: object, message?: object): Promise<unknown> };
 
 export class MidiHub extends ApplicationV2 {
+  // Clicks are core's: buttons carry data-action; midi's own actions are here, a section's go to _onClickAction
   static DEFAULT_OPTIONS = {
     classes: ["midi-qol", "midi-qol-hub"],
     window: { frame: false, positioned: false },
-    position: {}
+    position: {},
+    actions: {
+      use: MidiHub.#onUse,
+      hubTab: MidiHub.#onTab,
+      filter: MidiHub.#onFilter,
+      spellLevel: MidiHub.#onSpellLevel,
+      filterMenu: MidiHub.#onFilterMenu,
+      drawerPin: MidiHub.#onDrawerPin,
+      drawerClose: MidiHub.#onDrawerClose,
+      toggleWindow: MidiHub.#onToggleWindow,
+      settings: MidiHub.#onSettings
+    }
   };
 
   /** The one hub (docked or a window, as the user chose); remade when the mode changes */
@@ -155,6 +167,13 @@ export class MidiHub extends ApplicationV2 {
     applyLayout(this.element);
     this.#showTurnCard();
     this.element.classList.toggle("midi-hub-is-docked", !MidiHub.windowed);
+    // Drag and drop as core's hotbar: bar buttons and list entries dragged (as core drag data, so the hotbar, sheets
+    // and the canvas take them too), dropped on the bar or a hand
+    new foundry.applications.ux.DragDrop.implementation({
+      dragSelector: "[draggable][data-uuid]",
+      dropSelector: "[data-hub-drop]",
+      callbacks: { dragstart: this.#onDragStart.bind(this), drop: this.#onDrop.bind(this) }
+    }).bind(this.element);
     if (!MidiHub.windowed) return fitDockedSpace(this.element);
     this.element.classList.remove("theme-light", "theme-dark");
     const scheme = (game.settings?.get("core", "uiConfig") as { colorScheme?: { interface?: string } } | undefined)?.colorScheme?.interface;
@@ -178,21 +197,18 @@ export class MidiHub extends ApplicationV2 {
     const element = this.element;
     // The hub's tooltips are drawn at the hub's size (css: .midi-hub-tooltip)
     element.dataset.tooltipClass = "midi-hub-tooltip";
-    element.addEventListener("click", this.#onClick);
-    element.addEventListener("contextmenu", this.#onContext);
+    element.addEventListener("dblclick", this.#onDoubleClick, { passive: true });
     element.addEventListener("mouseover", this.#onHover);
     element.addEventListener("mouseout", this.#onHoverOut);
-    element.addEventListener("dragstart", this.#onDragStart);
-    element.addEventListener("dragover", this.#onDragOver);
-    element.addEventListener("drop", this.#onDrop);
+    // A right-click's menu (as core's hotbar): remove from the bar, hide, remove a hand set; modules add entries with
+    // the getMidiHubContextOptions hook
+    this._createContextMenu(this.#contextOptions, "[data-bar-index], [data-hide], [data-removable-set]",
+      { fixed: true, hookName: "getMidiHubContextOptions", parentClassHooks: false } as never);
     // Removed together on close
     this.#listening = new AbortController();
     const { signal } = this.#listening;
     // The drawer closes on Escape or a click outside the hub
     document.addEventListener("pointerdown", this.#onOutside, { capture: true, signal });
-    document.addEventListener("keydown", this.#onEscape, { signal });
-    // Keys (a user setting): before Foundry's own, so the hotbar's number keys don't also fire
-    document.addEventListener("keydown", this.#onKey, { capture: true, signal });
     // Alt held over a button: its item's details (DAS HUD's)
     document.addEventListener("keydown", this.#onAlt, { signal });
     document.addEventListener("keyup", this.#onAlt, { signal });
@@ -205,16 +221,6 @@ export class MidiHub extends ApplicationV2 {
     if (!this.element.contains(event.target as Node)) this.closeDrawer();
   };
 
-  #onKey = (event: KeyboardEvent) => {
-    if (!this.rendered || !hubKey(this.element, event)) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-  };
-
-  #onEscape = (event: KeyboardEvent) => {
-    if (event.key !== "Escape" || !this.rendered || !this.drawerOpen || this.element.querySelector(".midi-hub-menu")) return;
-    this.closeDrawer();
-  };
 
   async _onClose(options: object) {
     clearHighlights();
@@ -229,49 +235,80 @@ export class MidiHub extends ApplicationV2 {
     return hubSections().find(s => s.id === id);
   }
 
-  #onClick = async (event: MouseEvent) => {
-    const target = (event.target as HTMLElement).closest<HTMLElement>("[data-hub-action]");
-    if (!target || !this.#model || !this.actor) return;
-    const action = target.dataset.hubAction ?? "";
-    const ctx = this.#context(this.#model);
-    const own = this.#section(target)?.actions?.[action];
-    if (own) { await own(ctx, target, event); return; }
-    switch (action) {
-      case "use": {
-        const activity = fromUuidSync(target.dataset.uuid ?? "") as ActivityLike | null;
-        if (activity?.use && !target.classList.contains("midi-hub-unusable")) {
-          ctx.afterUse();
-          await useOrPrime(activity as never, { event });
-        }
-        break;
-      }
-      // A tab or a filter opens the drawer. A filter narrows the open tab and stays as tabs change; the open tab again
-      // closes the drawer
-      case "tab": {
-        const tab = target.dataset.tab ?? "bar";
-        if (tab === this.#tab) { this.closeDrawer(); break; }
-        this.#tab = tab;
-        // A cost filter narrows the lists only: another tab clears it
-        if (!isList(tab)) this.#filter = "";
-        void this.render();
-        break;
-      }
-      case "filter": this.#filter = target.dataset.filter === this.#filter ? "" : target.dataset.filter ?? ""; void this.render(); break;
-      case "spellLevel": this.#spellLevel = target.dataset.level === this.#spellLevel ? "" : target.dataset.level ?? ""; void this.render(); break;
-      case "filterMenu": target.closest(".midi-hub-filter-menu")?.querySelector(".midi-hub-filter-pop")?.toggleAttribute("hidden"); break;
-      case "drawerPin": this.#pinned = !this.#pinned; void this.render(); break;
-      case "drawerClose": this.closeDrawer(); break;
-      case "toggleWindow": await MidiHub.switchMode(); break;
-      case "settings": hudApi.openSettings(); break;
-    }
-  };
+  /** A section's own action (its data-action); midi's are DEFAULT_OPTIONS.actions. Left button only (core routes
+   * auxclick here too: a right-click opens the context menu instead) */
+  async _onClickAction(event: PointerEvent, target: HTMLElement) {
+    if (event.button !== 0 || !this.#model || !this.actor) return;
+    await this.#sectionAction(target.dataset.action ?? "", target, event);
+  }
 
-  #onContext = async (event: MouseEvent) => {
-    const target = (event.target as HTMLElement).closest<HTMLElement>("[data-hub-context]");
-    if (!target || !this.#model) return;
-    event.preventDefault();
-    const own = this.#section(target)?.actions?.[target.dataset.hubContext ?? ""];
+  async #sectionAction(action: string, target: HTMLElement, event: Event) {
+    if (!this.#model || !this.actor) return;
+    const own = this.#section(target)?.actions?.[action];
     if (own) await own(this.#context(this.#model), target, event);
+  }
+
+  static async #onUse(this: MidiHub, event: PointerEvent, target: HTMLElement) {
+    if (!this.#model || !this.actor) return;
+    const activity = fromUuidSync(target.dataset.uuid ?? "") as ActivityLike | null;
+    if (!activity?.use || target.classList.contains("midi-hub-unusable")) return;
+    this.#context(this.#model).afterUse();
+    await useOrPrime(activity as never, { event });
+  }
+
+  /** A tab or a filter opens the drawer. A filter narrows the open tab and stays as tabs change; the open tab again
+   * closes the drawer. (Core reserves data-action="tab" for its own tabs.) */
+  static #onTab(this: MidiHub, _event: PointerEvent, target: HTMLElement) {
+    const tab = target.dataset.tab ?? "bar";
+    if (tab === this.#tab) { this.closeDrawer(); return; }
+    this.#tab = tab;
+    // A cost filter narrows the lists only: another tab clears it
+    if (!isList(tab)) this.#filter = "";
+    void this.render();
+  }
+  static #onFilter(this: MidiHub, _event: PointerEvent, target: HTMLElement) {
+    this.#filter = target.dataset.filter === this.#filter ? "" : target.dataset.filter ?? "";
+    void this.render();
+  }
+  static #onSpellLevel(this: MidiHub, _event: PointerEvent, target: HTMLElement) {
+    this.#spellLevel = target.dataset.level === this.#spellLevel ? "" : target.dataset.level ?? "";
+    void this.render();
+  }
+  static #onFilterMenu(this: MidiHub, _event: PointerEvent, target: HTMLElement) {
+    target.closest(".midi-hub-filter-menu")?.querySelector(".midi-hub-filter-pop")?.toggleAttribute("hidden");
+  }
+  static #onDrawerPin(this: MidiHub) { this.#pinned = !this.#pinned; void this.render(); }
+  static #onDrawerClose(this: MidiHub) { this.closeDrawer(); }
+  static async #onToggleWindow() { await MidiHub.switchMode(); }
+  static #onSettings() { hudApi.openSettings(); }
+
+  /** The right-click menu's entries: each is its section's action of that name */
+  #contextOptions(): foundry.applications.ux.ContextMenu.Entry<HTMLElement>[] {
+    const entry = (label: string, icon: string, action: string, visible: (li: HTMLElement) => boolean) => ({
+      label, icon: `fa-solid ${icon}`, visible,
+      onClick: (event: Event, li: HTMLElement) => this.#sectionAction(action, li, event)
+    });
+    return [
+      entry("midi-qol.Hub.Menu.RemoveFromBar", "fa-xmark", "remove", li => li.dataset.barIndex !== undefined),
+      entry("midi-qol.Hub.Menu.Hide", "fa-eye-slash", "hide", li => !!li.dataset.hide),
+      entry("midi-qol.Hub.Menu.RemoveSet", "fa-trash", "handsRemoveSet", li => li.dataset.removableSet !== undefined)
+    ];
+  }
+
+  /** A number key (the hub's keybindings, a user setting): that bar button, or with Shift that tab; true when it was the hub's */
+  pressKey(index: number, tab: boolean): boolean {
+    if (!this.rendered) return false;
+    const selector = tab ? ".midi-hub-tabs .midi-hub-tab" : ".midi-hub-bar .midi-hub-use";
+    const target = this.element.querySelectorAll<HTMLElement>(selector)[index];
+    if (!target) return false;
+    target.click();
+    return true;
+  }
+
+  /** A double click on the portrait: the actor's sheet, for a user who may observe it (as core's combat tracker) */
+  #onDoubleClick = (event: MouseEvent) => {
+    if (!(event.target as HTMLElement).closest(".midi-hub-portrait-box")) return;
+    if (this.actor?.testUserPermission(game.user!, "OBSERVER")) void this.actor.sheet?.render(true);
   };
 
   /** Hovering a button: its valid targets ringed on the canvas; with a target, the preview (range, cover, advantage and
@@ -356,31 +393,26 @@ export class MidiHub extends ApplicationV2 {
       cssClass: [...card.classes, "midi-hub-tooltip"].join(" "), direction: "UP" });
   }
 
-  #onDragStart = (event: DragEvent) => {
-    const target = (event.target as HTMLElement).closest<HTMLElement>("[draggable][data-uuid]");
-    if (!target) return;
-    // The entry as the bar stores it: an item (its choices) or one activity
-    event.dataTransfer?.setData("text/plain", JSON.stringify({ midiHub: target.dataset.entry ?? target.dataset.uuid, from: target.dataset.barIndex ?? null }));
-  };
+  /** Core drag data (an item's or activity's `{ type, uuid }`), with where it came from on the bar for a move */
+  #onDragStart(event: DragEvent) {
+    const target = (event.currentTarget ?? event.target) as HTMLElement;
+    const uuid = target.dataset.entry ?? target.dataset.uuid ?? "";
+    const doc = fromUuidSync(uuid) as { toDragData?: () => object } | null;
+    event.dataTransfer?.setData("text/plain", JSON.stringify({ ...(doc?.toDragData?.() ?? { uuid }), midiHub: uuid, from: target.dataset.barIndex ?? null }));
+  }
 
-  #onDragOver = (event: DragEvent) => {
-    if ((event.target as HTMLElement).closest("[data-hub-drop]")) event.preventDefault();
-  };
-
-  #onDrop = async (event: DragEvent) => {
+  /** A drop on the bar or a hand: from the hub, or an item (its choices) or activity dragged from a sheet */
+  async #onDrop(event: DragEvent) {
     const zone = (event.target as HTMLElement).closest<HTMLElement>("[data-hub-drop]");
     if (!zone || !this.#model) return;
-    event.preventDefault();
-    let data: { midiHub?: string, from?: string | null, uuid?: string, type?: string } = {};
-    try { data = JSON.parse(event.dataTransfer?.getData("text/plain") ?? "{}"); } catch { return; }
-    // From the hub, or an item (its choices) or activity dragged from a sheet
+    const data = foundry.applications.ux.TextEditor.implementation.getDragEventData(event) as { midiHub?: string, from?: string | null, uuid?: string, type?: string };
     let uuid = data.midiHub;
     if (!uuid && (data.type === "Item" || data.type === "Activity") && data.uuid) uuid = data.uuid;
     if (!uuid) return;
     const before = (event.target as HTMLElement).closest<HTMLElement>("[data-bar-index]")?.dataset.barIndex;
     const own = this.#section(zone)?.actions?.["drop"];
     if (own) await own(this.#context(this.#model), zone, Object.assign(event, { midiHub: { uuid, from: data.from ?? null, before: before ?? null } }));
-  };
+  }
 
 }
 
@@ -422,4 +454,28 @@ export function setupHubRefresh() {
   // The user's bar changed
   Hooks.on("updateUser", (user: User.Implementation) => { if (user.isSelf) void MidiHub.shown?.render(); });
   onSectionsChanged(() => { void MidiHub.shown?.render(); });
+}
+
+/**
+ * The hub's keys as Foundry keybindings (Configure Controls; registered at init): 1-0 a bar button and Shift+1-0 a tab
+ * while the Hub keys setting is on, ahead of core's hotbar keys on the same digits; Escape closes the open drawer
+ * (ahead of core's dismiss).
+ */
+export function registerHubKeys() {
+  const { PRIORITY } = CONST.KEYBINDING_PRECEDENCE;
+  const press = (index: number, tab: boolean) => () => keysOn() && !!MidiHub.shown?.pressKey(index, tab);
+  for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9, 0]) {
+    const index = n === 0 ? 9 : n - 1;
+    game.keybindings?.register("midi-qol", `hubButton${n}`, { name: i18nFormat("midi-qol.Hub.Keys.Button", { n: String(n) }),
+      editable: [{ key: `Digit${n}` }], onDown: press(index, false), precedence: PRIORITY });
+    game.keybindings?.register("midi-qol", `hubTab${n}`, { name: i18nFormat("midi-qol.Hub.Keys.Tab", { n: String(n) }),
+      editable: [{ key: `Digit${n}`, modifiers: [foundry.helpers.interaction.KeyboardManager.MODIFIER_KEYS.SHIFT] }], onDown: press(index, true), precedence: PRIORITY });
+  }
+  game.keybindings?.register("midi-qol", "hubCloseDrawer", { name: "midi-qol.Hub.Keys.CloseDrawer", editable: [{ key: "Escape" }],
+    onDown: () => {
+      const hub = MidiHub.shown;
+      if (!hub?.drawerOpen || hub.element.querySelector(".midi-hub-menu")) return false;
+      hub.closeDrawer();
+      return true;
+    }, precedence: PRIORITY });
 }

@@ -194,6 +194,7 @@ import { MidiRegionActivityBehaviorType } from './module/regionBehaviors/MidiReg
 import { MidiRegionLightBehaviorType } from './module/regionBehaviors/MidiRegionLightBehaviorType.js';
 import { MidiRegionBarrierBehaviorType } from './module/regionBehaviors/MidiRegionBarrierBehaviorType.js';
 import { MidiRegionBehaviorConfig } from './module/apps/MidiRegionBehaviorConfig.js';
+import { registerHubKeys } from "./module/apps/hub/MidiHub.js";
 import { itemDropApi, registerItemDrop } from "./module/services/itemDrop.js";
 import { choiceKinds, choiceSources, registerChoiceKind, registerChoiceSource } from "./module/lib/choices.js";
 
@@ -979,6 +980,7 @@ Hooks.once('init', async function () {
   globalThis.MidiKeyManager = new MidiKeyManager();
   globalThis.MidiKeyManager.initKeyMappings();
   registerHandsKeys();
+  registerHubKeys();
   Hooks.on("error", (...args) => {
     let [message, err] = args;
     TroubleShooter.recordError(err, message);

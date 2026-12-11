@@ -32,7 +32,7 @@ export function registerLayoutSettings() {
 }
 
 const layout = () => String(game.settings?.get("midi-qol", LAYOUT_SETTING as never) ?? "normal");
-const keysOn = () => game.settings?.get("midi-qol", KEYS_SETTING as never) === true;
+export const keysOn = () => game.settings?.get("midi-qol", KEYS_SETTING as never) === true;
 /** The hub's size as a factor (the setting is a percentage) */
 const scale = () => {
   const percent = Number(game.settings?.get("midi-qol", SCALE_SETTING as never));
@@ -55,23 +55,6 @@ export function applyLayout(element: HTMLElement) {
     if (keys && index < 10) button.dataset.key = String((index + 1) % 10);
     else delete button.dataset.key;
   });
-}
-
-const typing = (target: EventTarget | null) => {
-  const element = target as HTMLElement | null;
-  return !!element && (element.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(element.tagName));
-};
-
-/** A key press while the hub runs: a bar button or a tab; true when it was the hub's */
-export function hubKey(element: HTMLElement, event: KeyboardEvent): boolean {
-  if (!keysOn() || event.repeat || event.ctrlKey || event.altKey || event.metaKey || typing(event.target)) return false;
-  const digit = /^Digit(\d)$/.exec(event.code)?.[1];
-  if (digit === undefined) return false;
-  const index = digit === "0" ? 9 : Number(digit) - 1;
-  const target = event.shiftKey ? tabs(element)[index] : barButtons(element)[index];
-  if (!target) return false;
-  target.click();
-  return true;
 }
 
 /** The turn card is shown (a user setting, off by default) */

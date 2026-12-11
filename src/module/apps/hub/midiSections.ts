@@ -51,8 +51,8 @@ const mark = (kind: Kind | "movement", spent = false) => `<span class="midi-hub-
 
 /** A bar button's right-click: its entry removed from the bar, or (`hide`) an active button hidden */
 type BarOptions = { barIndex?: number, removable?: boolean, hide?: string };
-const contextAttrs = (options: BarOptions) => options.barIndex !== undefined ? ` data-bar-index="${options.barIndex}" data-hub-context="remove"`
-  : options.hide ? ` data-hide="${escape(options.hide)}" data-hub-context="hide"` : "";
+const contextAttrs = (options: BarOptions) => options.barIndex !== undefined ? ` data-bar-index="${options.barIndex}"`
+  : options.hide ? ` data-hide="${escape(options.hide)}"` : "";
 
 const itemOf = (cell: ActivityCell) => fromUuidSync(cell.itemUuid) as Item.Implementation | null;
 
@@ -78,7 +78,7 @@ function entryButton(entry: Entry, options: BarOptions = {}): string {
     ...(quicken ? [`<span class="hint">${escape(quicken)}</span>`] : []), ...(options.removable ? [`<span class="hint">${escape(i18n("midi-qol.Hub.RightClickRemove"))}</span>`] : [])].join("<br>");
   const count = one ? (one.uses ? String(one.uses.value) : "") : String(entry.cells.length);
   return `<button type="button" class="midi-hub-use${one ? (one.multiattack ? " midi-hub-allowed" : "") : " midi-hub-choices"}${state}" draggable="true"
-    data-hub-action="${one ? "use" : "choose"}" data-cost="${kind}" data-uuid="${escape(one ? one.uuid : entry.uuid)}"${one ? ` data-entry="${escape(entry.uuid)}"` : ""} data-preview="${escape(first.uuid)}"${contextAttrs(options)}
+    data-action="${one ? "use" : "choose"}" data-cost="${kind}" data-uuid="${escape(one ? one.uuid : entry.uuid)}"${one ? ` data-entry="${escape(entry.uuid)}"` : ""} data-preview="${escape(first.uuid)}"${contextAttrs(options)}
     data-tooltip-html="${escape(tip)}" data-tooltip-direction="UP">
     <img src="${escape(one ? one.img : item?.img ?? first.img)}" alt="">${kind === "action" ? "" : mark(kind)}${count ? `<span class="midi-hub-count">${count}</span>` : ""}</button>`;
 }
@@ -242,11 +242,11 @@ function resourcesHtml(actor: Actor.Implementation): string {
  * Toggles and choices window), changed at once; shown when it has any */
 const hasChoices = (actor: Actor.Implementation) => !!(listToggles(actor).length || storedStandings(actor).length || autoChoices(actor).length);
 function choicesHtml(actor: Actor.Implementation): string {
-  const toggles = listToggles(actor).map(t => `<label class="checkbox midi-hub-choice"><input type="checkbox" data-hub-action="choiceToggle" data-key="${escape(t.key)}"${t.on ? " checked" : ""}> ${escape(t.label)}</label>`).join("");
+  const toggles = listToggles(actor).map(t => `<label class="checkbox midi-hub-choice"><input type="checkbox" data-action="choiceToggle" data-key="${escape(t.key)}"${t.on ? " checked" : ""}> ${escape(t.label)}</label>`).join("");
   const standings = storedStandings(actor).map(s => `<div class="midi-hub-choice"><span class="midi-hub-label">${escape(s.label)}</span>${STANDING_CHOICES.map(c =>
-    `<button type="button" class="midi-hub-standing${c === s.choice ? " active" : ""}" data-hub-action="standing" data-key="${escape(s.key)}" data-label="${escape(s.label)}" data-choice="${c}">${escape(i18n(`midi-qol.Standing.${c}`))}</button>`).join("")}</div>`).join("");
+    `<button type="button" class="midi-hub-standing${c === s.choice ? " active" : ""}" data-action="standing" data-key="${escape(s.key)}" data-label="${escape(s.label)}" data-choice="${c}">${escape(i18n(`midi-qol.Standing.${c}`))}</button>`).join("")}</div>`).join("");
   const remembered = autoChoices(actor).map(c => `<div class="midi-hub-choice"><span class="midi-hub-label">${escape(c.label)}: ${escape(c.valueLabel ?? String(c.value))}</span>
-    <button type="button" data-hub-action="forgetChoice" data-key="${escape(c.key)}">${escape(i18n("midi-qol.RememberChoice.Forget"))}</button></div>`).join("");
+    <button type="button" data-action="forgetChoice" data-key="${escape(c.key)}">${escape(i18n("midi-qol.RememberChoice.Forget"))}</button></div>`).join("");
   return [toggles && `<div class="midi-hub-row midi-hub-choices-toggles">${toggles}</div>`,
     standings && `<p class="hint">${escape(i18n("midi-qol.Standing.Hint"))}</p>${standings}`,
     remembered && `<p class="hint">${escape(i18n("midi-qol.RememberChoice.Hint"))}</p>${remembered}`].filter(Boolean).join("");
@@ -263,7 +263,7 @@ const FILTERS = ["active", "action", "bonus", "reaction", "other", "legendary"] 
 
 /** Filter chips (All unless `all` is false, then each value): one sets the filter its action names; the chosen one again clears it */
 function chipRow(action: string, attr: string, chosen: string, chips: { value: string, inner: string, tip?: string, cls?: string }[], { all = true, cls = "" } = {}): string {
-  const chip = (value: string, inner: string, tip?: string, extra = "") => `<a class="midi-hub-filter${extra ? ` ${extra}` : ""}${chosen === value ? " active" : ""}" data-hub-action="${action}"
+  const chip = (value: string, inner: string, tip?: string, extra = "") => `<a class="midi-hub-filter${extra ? ` ${extra}` : ""}${chosen === value ? " active" : ""}" data-action="${action}"
     data-${attr}="${escape(value)}"${tip ? ` data-tooltip="${escape(tip)}"` : ""}>${inner}</a>`;
   return `<div class="midi-hub-filters${cls ? ` ${cls}` : ""}">${all ? chip("", escape(i18n("midi-qol.Hub.All"))) : ""}${chips.map(c => chip(c.value, c.inner, c.tip, c.cls)).join("")}</div>`;
 }
@@ -311,7 +311,7 @@ async function openChoices(ctx: HubContext, button: HTMLElement) {
   const menu = document.createElement("div");
   menu.className = "midi-hub-menu";
   menu.innerHTML = `<div class="midi-hub-label">${escape(item.name)}</div>` + cells.map(c => `<button type="button" class="midi-hub-menu-choice${c.usable ? "" : " midi-hub-unusable"}"
-    data-hub-action="use" data-uuid="${escape(c.uuid)}" data-preview="${escape(c.uuid)}"${c.reason ? ` data-tooltip="${escape(c.reason)}"` : ""}>${mark(costKind(c))} ${escape(c.name)}${c.uses ? ` <span class="midi-hub-label">${c.uses.value}/${c.uses.max}</span>` : ""}</button>`).join("");
+    data-action="use" data-uuid="${escape(c.uuid)}" data-preview="${escape(c.uuid)}"${c.reason ? ` data-tooltip="${escape(c.reason)}"` : ""}>${mark(costKind(c))} ${escape(c.name)}${c.uses ? ` <span class="midi-hub-label">${c.uses.value}/${c.uses.max}</span>` : ""}</button>`).join("");
   button.closest("[data-section]")?.append(menu);
   const rect = button.getBoundingClientRect();
   const host = (button.closest("[data-section]") as HTMLElement).getBoundingClientRect();
@@ -346,11 +346,11 @@ function inboxHtml(): string {
     }
     const choices = ask.choice.choices.map(c => ask.choice.multiple
       ? `<label class="checkbox"${c.hint ? ` data-tooltip="${escape(c.hint)}"` : ""}><input type="checkbox" data-inbox-value="${escape(c.value)}">${c.img ? `<img src="${escape(c.img)}" alt="">` : ""} ${escape(c.label)}</label>`
-      : `<button type="button" data-hub-action="inboxAnswer" data-ask="${index}" data-value="${escape(c.value)}"${c.hint ? ` data-tooltip="${escape(c.hint)}"` : ""}>${escape(c.label)}</button>`).join("");
+      : `<button type="button" data-action="inboxAnswer" data-ask="${index}" data-value="${escape(c.value)}"${c.hint ? ` data-tooltip="${escape(c.hint)}"` : ""}>${escape(c.label)}</button>`).join("");
     parts.push(`<div class="midi-hub-offer midi-hub-inbox" data-ask="${index}"><div class="midi-hub-label">${escape(ask.choice.title)}${ends(ask.request.remaining)}</div>
       ${ask.choice.hint ? `<div class="hint">${escape(ask.choice.hint)}</div>` : ""}${choices}
-      ${ask.choice.multiple ? `<button type="button" data-hub-action="inboxAnswer" data-ask="${index}">${escape(i18n("midi-qol.Use"))}</button>` : ""}
-      ${ask.choice.none !== false ? `<button type="button" data-hub-action="inboxAnswer" data-ask="${index}" data-none="1">${escape(i18n("midi-qol.UseOptions.None"))}</button>` : ""}
+      ${ask.choice.multiple ? `<button type="button" data-action="inboxAnswer" data-ask="${index}">${escape(i18n("midi-qol.Use"))}</button>` : ""}
+      ${ask.choice.none !== false ? `<button type="button" data-action="inboxAnswer" data-ask="${index}" data-none="1">${escape(i18n("midi-qol.UseOptions.None"))}</button>` : ""}
       ${dialogLink(ask, index)}</div>`);
   });
   const inline = new Set(inlineAsks.map(a => a.request));
@@ -370,7 +370,7 @@ function inboxHtml(): string {
 /** A d20 roll asked inline: its title and a split button, Disadvantage | Roll | Advantage (Alt/Ctrl on Roll as dnd5e's keys) */
 function rollAskHtml(ask: typeof inlineAsks[number], index: number, ends: (ms: number) => string): string {
   const label = (value: string) => ask.choice.choices.find(c => c.value === value)?.label ?? value;
-  const button = (value: string, inner: string, cls: string, tip?: string) => `<button type="button" class="${cls}" data-hub-action="inboxAnswer" data-ask="${index}" data-value="${value}"${tip ? ` data-tooltip="${escape(tip)}" aria-label="${escape(tip)}"` : ""}>${inner}</button>`;
+  const button = (value: string, inner: string, cls: string, tip?: string) => `<button type="button" class="${cls}" data-action="inboxAnswer" data-ask="${index}" data-value="${value}"${tip ? ` data-tooltip="${escape(tip)}" aria-label="${escape(tip)}"` : ""}>${inner}</button>`;
   return `<div class="midi-hub-inbox midi-hub-roll-ask" data-ask="${index}">
     <div class="midi-hub-roll-ask-title"><i class="fa-solid fa-dice-d20"></i> <span>${escape(ask.choice.title)}</span></div>
     ${ask.choice.hint ? `<div class="hint">${escape(ask.choice.hint)}</div>` : ""}
@@ -380,7 +380,7 @@ function rollAskHtml(ask: typeof inlineAsks[number], index: number, ends: (ms: n
       ${button("advantage", `<i class="fa-solid fa-chevron-up"></i>`, "midi-hub-roll-adv", label("advantage"))}
     </div>
     <div class="midi-hub-roll-ask-more">
-      ${ask.choice.none !== false ? `<a data-hub-action="inboxAnswer" data-ask="${index}" data-none="1">${escape(i18n("midi-qol.UseOptions.None"))}</a>` : ""}
+      ${ask.choice.none !== false ? `<a data-action="inboxAnswer" data-ask="${index}" data-none="1">${escape(i18n("midi-qol.UseOptions.None"))}</a>` : ""}
       ${dialogLink(ask, index)}${ends(ask.request.remaining)}</div>
   </div>`;
 }
@@ -421,7 +421,7 @@ function multiattackHtml({ actor, model }: HubContext): string {
   const left = run?.attacksLeft !== null && run?.attacksLeft !== undefined ? ` (${escape(i18nFormat("midi-qol.Hub.AttacksLeft", { n: String(run.attacksLeft) }))})` : "";
   const state = run ? `${run.complete ? i18n("midi-qol.Multiattack.Done") : i18n("midi-qol.Hub.AllowedNow") + left}` : "";
   const tip = [own.usable ? i18nFormat("midi-qol.Multiattack.Title", { name: own.itemName }) : own.reason ?? "", state].filter(Boolean).join("<br>");
-  return `<span class="midi-hub-multiattack"><button type="button" class="midi-hub-multi${own.usable ? "" : " midi-hub-unusable"}${run && !run.complete ? " midi-hub-multi-running" : ""}" data-hub-action="use" data-uuid="${escape(own.uuid)}"
+  return `<span class="midi-hub-multiattack"><button type="button" class="midi-hub-multi${own.usable ? "" : " midi-hub-unusable"}${run && !run.complete ? " midi-hub-multi-running" : ""}" data-action="use" data-uuid="${escape(own.uuid)}"
     data-tooltip-html="${escape(tip)}" data-tooltip-direction="UP" aria-label="${escape(own.itemName)}"><i class="fa-solid fa-burst"></i>${run?.attacksLeft ? `<span class="midi-hub-multi-left">${run.attacksLeft}</span>` : ""}</button>${run && !run.complete ? allowed.map(c => useButton(c)).join("") : ""}</span>`;
 }
 
@@ -459,7 +459,7 @@ function handsHtml(ctx: HubContext): string {
   };
   const strong = (item: Item.Implementation) => `<strong>${escape(item.name ?? "")}</strong>`;
   // A thrown weapon's slot: greyed, a click picks it up
-  const thrown = (item: Item.Implementation) => `<span class="midi-hub-hand-item midi-hub-hand-thrown" data-hub-action="handPickUp" data-id="${escape(item.id ?? "")}"
+  const thrown = (item: Item.Implementation) => `<span class="midi-hub-hand-item midi-hub-hand-thrown" data-action="handPickUp" data-id="${escape(item.id ?? "")}"
     data-tooltip-html="${escape(`${strong(item)}<br>${escape(i18n("midi-qol.Hands.PickUpHint"))}`)}" data-tooltip-direction="UP"><img src="${escape(item.img ?? "")}" alt=""><i class="fa-solid fa-hand midi-hub-hand-pickup"></i></span>`;
   const slot = (hand: number, body: string, filled: boolean, item?: Item.Implementation) =>
     `<span class="midi-hub-hand midi-hub-hand-${hand === MAIN ? "main" : "off"}" data-hub-drop="hand" data-set="${hands.active}" data-hand="${hand}">${body}${ammo(item)}${filled ? clear(hand) : ""}</span>`;
@@ -479,7 +479,7 @@ function handsHtml(ctx: HubContext): string {
     const names = items.filter(Boolean).map(i => escape(i!.name ?? "")).join(", ") || escape(i18n("midi-qol.Hands.EmptySet"));
     const tip = `<strong>${escape(i18nFormat("midi-qol.Hands.Set", { n: String(index + 1) }))}</strong><br>${names}<br><span class="hint">${escape(i18n("midi-qol.Hands.SwitchHint"))}${hands.sets.length > MIN_SETS ? `<br>${escape(i18n("midi-qol.Hands.RemoveHint"))}` : ""}</span>`;
     const imgs = items.map(i => i ? `<img src="${escape(i.img ?? "")}" alt="">` : `<span class="midi-hub-hand-none"></span>`).join("");
-    return `<button type="button" class="midi-hub-hand-set" data-hub-action="handsSwitch" data-index="${index}"${hands.sets.length > MIN_SETS ? ` data-hub-context="handsRemoveSet"` : ""}
+    return `<button type="button" class="midi-hub-hand-set" data-action="handsSwitch" data-index="${index}"${hands.sets.length > MIN_SETS ? " data-removable-set" : ""}
       data-hub-drop="hand" data-set="${index}" data-hand="${MAIN}" data-tooltip-html="${escape(tip)}" data-tooltip-direction="UP">${imgs}<span class="midi-hub-hand-n">${index + 1}</span></button>`;
   }).join("");
   const add = hands.sets.length < MAX_SETS ? iconLink("handsAddSet", "fa-plus", "midi-qol.Hands.AddSet", { cls: "midi-hub-hand-add" }) : "";
@@ -491,9 +491,9 @@ function handsHtml(ctx: HubContext): string {
  * interaction target), and out of combat the exploration actions with their skills */
 function actionsHtml(ctx: HubContext): string {
   const offers = [...ctx.model.interactions.self.map(o => ({ ...o, self: true })), ...ctx.model.interactions.target.map(o => ({ ...o, self: false }))].map(o =>
-    `<button type="button" class="midi-hub-action${o.reason ? " midi-hub-unusable" : ""}" data-hub-action="interaction" data-id="${escape(o.id)}"${o.self ? " data-self" : ""} data-tooltip="${escape(o.reason ?? o.hint ?? "")}">${o.icon ? `<i class="${escape(o.icon)}"></i> ` : ""}${escape(i18n(o.label))}</button>`);
+    `<button type="button" class="midi-hub-action${o.reason ? " midi-hub-unusable" : ""}" data-action="interaction" data-id="${escape(o.id)}"${o.self ? " data-self" : ""} data-tooltip="${escape(o.reason ?? o.hint ?? "")}">${o.icon ? `<i class="${escape(o.icon)}"></i> ` : ""}${escape(i18n(o.label))}</button>`);
   const own = ctx.model.economy.movement ? (["dash", "disengage"] as const).map(action =>
-    `<button type="button" class="midi-hub-action" data-hub-action="${action}">${mark("action")} ${escape(i18n(`midi-qol.Hub.${action === "dash" ? "Dash" : "Disengage"}`))}</button>`) : [];
+    `<button type="button" class="midi-hub-action" data-action="${action}">${mark("action")} ${escape(i18n(`midi-qol.Hub.${action === "dash" ? "Dash" : "Disengage"}`))}</button>`) : [];
   return `<div class="midi-hub-actions">${[...own, ...offers].join("")}</div>${ctx.model.inCombat ? "" : explorationHtml()}`;
 }
 
@@ -616,7 +616,7 @@ export function registerMidiHubSections() {
   registerHubSection({
     id: "midi-qol.use", area: "center", order: 10,
     render: async (ctx) => {
-      const tabs = Object.entries(DRAWERS).filter(([, d]) => !d.shown || d.shown(ctx)).map(([tab]) => `<a class="midi-hub-tab${ctx.tab === tab ? " active" : ""}" data-hub-action="tab" data-tab="${tab}">${escape(i18n(`midi-qol.Hub.Tab.${tab}`))}</a>`).join("");
+      const tabs = Object.entries(DRAWERS).filter(([, d]) => !d.shown || d.shown(ctx)).map(([tab]) => `<a class="midi-hub-tab${ctx.tab === tab ? " active" : ""}" data-action="hubTab" data-tab="${tab}">${escape(i18n(`midi-qol.Hub.Tab.${tab}`))}</a>`).join("");
       // The bar: always shown, always the same height. First what something in use gives: a running spell's after-cast
       // activities, and granted items not already on the bar
       const { entries, own } = barEntries(ctx);
@@ -698,10 +698,10 @@ export function registerMidiHubSections() {
         ${iconLink("release", "fa-bolt", "midi-qol.Deferred.Release", { attrs: ` data-id="${escape(use.id)}"` })}${iconLink("dropDeferred", "fa-xmark", "midi-qol.Hold.Drop", { attrs: ` data-id="${escape(use.id)}"` })}`));
       if (gm) {
         const held = heldUses().filter(h => h.hold.kind !== "deferred").length;
-        if (held) parts.push(`<div class="midi-hub-note"><a data-hub-action="holds"><i class="fa-solid fa-hand"></i> ${escape(i18nFormat("midi-qol.Hub.Held", { n: String(held) }))}</a></div>`);
+        if (held) parts.push(`<div class="midi-hub-note"><a data-action="holds"><i class="fa-solid fa-hand"></i> ${escape(i18nFormat("midi-qol.Hub.Held", { n: String(held) }))}</a></div>`);
         hubOffers.forEach((offer, index) => parts.push(`<div class="midi-hub-offer"><div class="midi-hub-label">${escape(offer.title)}</div><div class="hint">${escape(offer.reason)}</div>
-          ${offer.choices.map(c => `<button type="button" data-hub-action="offer" data-offer="${index}" data-uuid="${escape(c.uuid)}">${escape(c.label)}</button>`).join("")}
-          <button type="button" data-hub-action="offer" data-offer="${index}">${escape(i18n("midi-qol.Legendary.Skip"))}</button></div>`));
+          ${offer.choices.map(c => `<button type="button" data-action="offer" data-offer="${index}" data-uuid="${escape(c.uuid)}">${escape(c.label)}</button>`).join("")}
+          <button type="button" data-action="offer" data-offer="${index}">${escape(i18n("midi-qol.Legendary.Skip"))}</button></div>`));
       }
       // Undo of this user's last use (the GM's: the most recent), where the table allows it
       if (configSettings.undoWorkflow && (gm || configSettings.playerUndo))
@@ -770,7 +770,7 @@ export function registerMidiHubSections() {
         return next?.tokenId === token?.id ? `<div class="midi-hub-ondeck">${escape(i18n("midi-qol.Hub.OnDeck"))}</div>` : nextLine;
       }
       // What happened and what is left: a count each, said on a card above the hub (hover; a click keeps it open), so the hub keeps its height
-      const chip = (cls: string, icon: string, count: number, card: string) => `<a class="midi-hub-chip ${cls}" data-hub-action="card" data-tooltip-html="${escape(card)}" data-tooltip-direction="UP"><i class="fa-solid ${icon}"></i> ${count}</a>`;
+      const chip = (cls: string, icon: string, count: number, card: string) => `<a class="midi-hub-chip ${cls}" data-action="card" data-tooltip-html="${escape(card)}" data-tooltip-direction="UP"><i class="fa-solid ${icon}"></i> ${count}</a>`;
       const since = sinceLastTurn(token);
       const unused = model.checklist.filter(i => i.phase === "end").map(i => `<div class="midi-hub-note-unused">${escape(i.label)}</div>`);
       // Reminders, when the player has them on (off by default)
@@ -778,7 +778,7 @@ export function registerMidiHubSections() {
       const notes = [...unused, ...reminded];
       return `<div class="midi-hub-turn"><div class="midi-hub-turn-line"><span class="midi-hub-yourturn">${escape(i18n("midi-qol.Hub.YourTurn"))}</span>
         ${since ? chip("midi-hub-since-chip", "fa-clock-rotate-left", since.count, since.card) : ""}${notes.length ? chip("midi-hub-notes-chip", "fa-lightbulb", notes.length, `<div class="midi-hub-card">${notes.join("")}</div>`) : ""}</div>${nextLine}
-        ${owner || gm ? `<button type="button" class="midi-hub-endturn" data-hub-action="endTurn"><i class="fa-solid fa-forward"></i> ${escape(i18n("midi-qol.Checklist.EndTurn"))}</button>` : ""}</div>`;
+        ${owner || gm ? `<button type="button" class="midi-hub-endturn" data-action="endTurn"><i class="fa-solid fa-forward"></i> ${escape(i18n("midi-qol.Checklist.EndTurn"))}</button>` : ""}</div>`;
     },
     actions: {
       endTurn: async ({ token }) => { await combatOfToken(token)?.nextTurn(); },

@@ -23,7 +23,7 @@ const skillLabel = (id: string) => configLabel("skill", id);
 export function explorationHtml(): string {
   return Object.entries(EXPLORATION).map(([action, skills]) =>
     hubRow(escape(i18n(`midi-qol.Explore.${action}`)), skills.map(skill =>
-      `<button type="button" class="midi-hub-action" data-hub-action="exploreSkill" data-skill="${skill}" data-preview="skill:${skill}"
+      `<button type="button" class="midi-hub-action" data-action="exploreSkill" data-skill="${skill}" data-preview="skill:${skill}"
         data-tooltip="${escape(skillLabel(skill))}">${escape(skillLabel(skill))}</button>`).join(""), "midi-hub-explore")).join("");
 }
 

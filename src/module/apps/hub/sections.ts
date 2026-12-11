@@ -2,7 +2,7 @@ import type { TurnModel } from "../../services/turnModel/model.js";
 
 /*
  * midi's hub is made of sections. A section renders its HTML
- * from the creature's turn model; its buttons carry `data-hub-action` (its own actions, or the hub's: use, interaction,
+ * from the creature's turn model; its buttons carry core's `data-action` (its own actions, or the hub's: use, interaction,
  * dash, disengage, endTurn...). midi's own are sections like any other: a module adds one, replaces one (the same id)
  * or a table turns one off (hub settings).
  *
@@ -42,7 +42,7 @@ export interface HubSection {
   /** Shown only when this holds (default: always) */
   when?(ctx: HubContext): boolean;
   render(ctx: HubContext): string | Promise<string>;
-  /** Its own `data-hub-action` handlers */
+  /** Its own `data-action` handlers (left click); `remove`, `hide` and `handsRemoveSet` are also the right-click menu's */
   actions?: Record<string, (ctx: HubContext, target: HTMLElement, event: Event) => unknown>;
 }
 
@@ -68,7 +68,7 @@ export const hubRow = (label: string, inner: string, cls = "", attrs = "") =>
   `<div class="midi-hub-row${cls ? ` ${cls}` : ""}"${attrs}><span class="midi-hub-label">${label}</span>${inner}</div>`;
 /** A link running a hub action: its Font Awesome icon, its tooltip (a localization key), then any text */
 export const iconLink = (action: string, icon: string, tip: string, { cls = "", attrs = "", text = "" } = {}) =>
-  `<a${cls ? ` class="${cls}"` : ""} data-hub-action="${action}"${attrs} data-tooltip="${escape(game.i18n?.localize(tip) ?? tip)}"><i class="fa-solid ${icon}"></i>${text ? ` ${text}` : ""}</a>`;
+  `<a${cls ? ` class="${cls}"` : ""} data-action="${action}"${attrs} data-tooltip="${escape(game.i18n?.localize(tip) ?? tip)}"><i class="fa-solid ${icon}"></i>${text ? ` ${text}` : ""}</a>`;
 /** A note: its icon, then its html */
 export const hubNote = (icon: string, html: string, cls = "") => `<div class="midi-hub-note${cls ? ` ${cls}` : ""}"><i class="${icon}"></i> ${html}</div>`;
 

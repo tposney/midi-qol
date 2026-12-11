@@ -61,7 +61,7 @@ new trick.
 - **A later use at the level first cast** (Vampiric Touch's Touch Again): the cast applies a self effect
   (`selfTarget`, `selfTargetAlways`; it ends with concentration and records the cast level as `castData`); a rule on that
   effect at `use.configure`, `if` the later activity, `change` `"spellLevel": "@entry.origin.spellLevel"`. The later
-  activity aborts at `use.configure` without the effect (`!hasEffect(actor, { effect: '<id>' })`).
+  activity aborts at `use.configure` without the effect (`!hasEffect(self, { effect: '<id>' })`: `self`, the rule's owner; `actor` in a rule's condition is the actor's data, not the Actor).
 
 ## Roll bonuses
 

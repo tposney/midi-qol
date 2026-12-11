@@ -1333,6 +1333,12 @@
     "dis": "long range (disadvantage)",
     "fail": "out of range"
   },
+  "midi-qol.Hub.Menu.RemoveFromBar": "Remove from the bar",
+  "midi-qol.Hub.Menu.Hide": "Hide",
+  "midi-qol.Hub.Menu.RemoveSet": "Remove this set",
+  "midi-qol.Hub.Keys.Button": "Hub: bar button {n}",
+  "midi-qol.Hub.Keys.Tab": "Hub: tab {n}",
+  "midi-qol.Hub.Keys.CloseDrawer": "Hub: close the drawer",
   "midi-qol.Hub.AC": "AC",
   "midi-qol.Hub.Cover": "cover",
   "midi-qol.Hub.Advantage": "advantage",
