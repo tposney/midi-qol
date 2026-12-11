@@ -345,12 +345,12 @@ function inboxHtml(): string {
       return;
     }
     const choices = ask.choice.choices.map(c => ask.choice.multiple
-      ? `<label class="checkbox"${c.hint ? ` data-tooltip="${escape(c.hint)}"` : ""}><input type="checkbox" data-inbox-value="${escape(c.value)}">${c.img ? `<img src="${escape(c.img)}" alt="">` : ""} ${escape(c.label)}</label>`
+      ? `<label class="checkbox"${c.hint ? ` data-tooltip="${escape(c.hint)}"` : ""}><input type="checkbox" data-inbox-value="${escape(c.value)}"${ask.choice.choices.length === 1 ? " checked" : ""}>${c.img ? `<img src="${escape(c.img)}" alt="">` : ""} ${escape(c.label)}</label>`
       : `<button type="button" data-action="inboxAnswer" data-ask="${index}" data-value="${escape(c.value)}"${c.hint ? ` data-tooltip="${escape(c.hint)}"` : ""}>${escape(c.label)}</button>`).join("");
     parts.push(`<div class="midi-hub-offer midi-hub-inbox" data-ask="${index}"><div class="midi-hub-label">${escape(ask.choice.title)}${ends(ask.request.remaining)}</div>
       ${ask.choice.hint ? `<div class="hint">${escape(ask.choice.hint)}</div>` : ""}${choices}
       ${ask.choice.multiple ? `<button type="button" data-action="inboxAnswer" data-ask="${index}">${escape(i18n("midi-qol.Use"))}</button>` : ""}
-      ${ask.choice.none !== false ? `<button type="button" data-action="inboxAnswer" data-ask="${index}" data-none="1">${escape(i18n("midi-qol.UseOptions.None"))}</button>` : ""}
+      ${ask.choice.none !== false ? `<button type="button" data-action="inboxAnswer" data-ask="${index}" data-none="1">${escape(i18n("midi-qol.Skip"))}</button>` : ""}
       ${dialogLink(ask, index)}</div>`);
   });
   const inline = new Set(inlineAsks.map(a => a.request));

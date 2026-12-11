@@ -207,8 +207,9 @@ function showTickedControls(root: HTMLElement): void {
     controls.hidden = !ticked.has(controls.dataset.offer ?? "");
 }
 
-/** The dialog: each option a checkbox; a group's non-stacking options radios with "None" */
+/** The dialog: each option a checkbox; a group's non-stacking options radios with "None". A single option comes ticked */
 function offerContent(options: OfferOption[], detail?: string): string {
+  const ticked = options.length === 1 ? " checked" : "";
   // What the offer is about (the roll just made), then the options
   const rows: string[] = detail ? [`<p class="midi-qol-entry-offer-detail">${escape(detail)}</p>`] : [];
   const groups = new Map<string, OfferOption[]>();
@@ -217,12 +218,12 @@ function offerContent(options: OfferOption[], detail?: string): string {
       const list = groups.get(option.group) ?? [];
       if (!list.length) groups.set(option.group, list);
       list.push(option);
-    } else rows.push(optionHTML(option, `<input type="checkbox" name="pick" value="${escape(option.key)}">`));
+    } else rows.push(optionHTML(option, `<input type="checkbox" name="pick" value="${escape(option.key)}"${ticked}>`));
   }
   for (const [group, list] of groups) {
     const name = `group-${escape(group)}`;
-    rows.push(`<fieldset><legend>${escape(group)}</legend>${list.map(o => optionHTML(o, `<input type="radio" name="${name}" value="${escape(o.key)}">`)).join("")}`
-      + `<label class="checkbox"><input type="radio" name="${name}" value="" checked> ${escape(game.i18n?.localize("None") ?? "None")}</label></fieldset>`);
+    rows.push(`<fieldset><legend>${escape(group)}</legend>${list.map(o => optionHTML(o, `<input type="radio" name="${name}" value="${escape(o.key)}"${ticked}>`)).join("")}`
+      + `<label class="checkbox"><input type="radio" name="${name}" value=""${ticked ? "" : " checked"}> ${escape(game.i18n?.localize("None") ?? "None")}</label></fieldset>`);
   }
   return `<div class="midi-qol-entry-offers">${rows.join("")}</div>`;
 }
@@ -230,7 +231,7 @@ function offerContent(options: OfferOption[], detail?: string): string {
 const OFFER_FORM = "offer";
 export const ENTRY_OFFER_REQUEST = "midi-qol.entryOffer";
 const offerForm = (title: string, options: OfferOption[], detail?: string) => ({ form: OFFER_FORM, title, content: offerContent(options, detail),
-  buttons: [{ action: "use", label: i18n("midi-qol.Use"), default: true }, { action: "none", label: game.i18n?.localize("None") ?? "None" }] });
+  buttons: [{ action: "use", label: i18n("midi-qol.Use"), default: true }, { action: "none", label: i18n("midi-qol.Skip") }] });
 
 /** On the asked client: the ticked options and their controls' values */
 const offerReader = {

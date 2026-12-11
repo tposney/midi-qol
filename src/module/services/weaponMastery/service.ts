@@ -5,7 +5,7 @@ import { safeGetGameSetting, safeSetGameSetting } from "../../settings.js";
  * weaponMastery: which set of weapon masteries the table uses. Nothing asks it for an answer: its chosen provider is
  * the choice (the Services tab), and the masteries themselves are data or another module's code.
  * - midi's: the Weapon Mastery overlay (midi-qol-content), its masteries as activities used by one rule on the actor's
- *   attacks, which runs only while midi's provider is chosen (isProvider("weaponMastery", "midi-qol")).
+ *   attacks; the rule's `mastery` is set only while midi's provider is chosen (utils conditionData).
  * - CAT's: Coven's Automation Toolkit's own handler, switched by its weaponMastery setting (none / pc / npc / both).
  * Choosing midi's turns CAT's setting off (its value kept); choosing CAT's turns it back on as it was, so both never
  * apply. A module that applies masteries itself stands down unless it is the provider.

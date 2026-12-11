@@ -5883,8 +5883,8 @@ export function createConditionData(data: {
       const tagTarget = data.target ? tokenFor(data.target) : undefined;
       // At a target, an allocation reads as that target's share (Mass Heal's hit points, Magic Missile's darts)
       rollData.choices = targetShare(((data.extraData as { choices?: Record<string, unknown> } | undefined)?.choices ?? workflow.choices ?? {}) as Record<string, unknown>, tagTarget?.uuid);
-      // The weapon mastery dnd5e chose for the attack: set only for a weapon its user has mastered
-      rollData.mastery = (workflow.attackRoll?.options as { mastery?: string } | undefined)?.mastery;
+      // The weapon mastery midi applies for the attack: dnd5e's choice for a mastered weapon, while midi provides masteries
+      rollData.mastery = isProvider("weaponMastery", "midi-qol") ? (workflow.attackRoll?.options as { mastery?: string } | undefined)?.mastery : undefined;
       Object.defineProperty(rollData, "tags", { get: () => tagsView(workflow, tagTarget, rollData), enumerable: false, configurable: true });
     } else Object.defineProperty(rollData, "tags", { get: () => dataTagsView(rollData), enumerable: false, configurable: true });
     if (!data.activity && data.workflow) data.activity = data.workflow.activity;

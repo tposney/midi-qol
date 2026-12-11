@@ -1945,6 +1945,7 @@
   "midi-qol.Standing.never": "Never",
   "midi-qol.Standing.next": "Next roll only",
   "midi-qol.Use": "Use",
+  "midi-qol.Skip": "Skip",
   "midi-qol.UseOptions.None": "None",
   "midi-qol.UseOptions.TooMany": "{label}: more chosen than can be used or paid for",
   "midi-qol.Entries.Offer.Cost": "costs {n} of your {left} {label}",
