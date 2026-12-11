@@ -131,7 +131,10 @@ export function registerFlowVariants(): void {
       // Targets have already been set in activity.use
       return "midi-qol.TemplatePlaced";
     }
-    if (!activityHasAreaTarget(workflow.activity) || !workflow.templateLocation) {
+    if (!activityHasAreaTarget(workflow.activity)) return "midi-qol.TemplatePlaced";
+    // An area with nowhere to place it (no location given): the trap's given targets, not none
+    if (!workflow.templateLocation) {
+      if (!workflow.targets.size && workflow.givenTargets.length) workflow.setTargets(new Set(workflow.givenTargets));
       return "midi-qol.TemplatePlaced";
     }
     // Regions directly: AbilityTemplate skips dnd5e's unit conversion, giving the wrong size

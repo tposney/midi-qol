@@ -7611,6 +7611,8 @@ export class TrapWorkflow extends Workflow {
   static flowId = "midi-qol.trap";
   templateLocation: { x: number, y: number, direction?: number, removeDelay?: number } | undefined;
   targetsPassedToConstructor: boolean;
+  /** The targets it was given: an area with no location to place it at goes to these */
+  givenTargets: Token[] = [];
   constructor(
     actor: Actor,
     activity: Activity,
@@ -7621,6 +7623,7 @@ export class TrapWorkflow extends Workflow {
     _storeWorkflow: boolean = false) {
     super(actor, activity, speakerFor({ actor }), new Set(targets ?? []), { event, storeWorkflow: false });
     this.targetsPassedToConstructor = targets !== undefined;
+    this.givenTargets = [...(targets ?? [])];
     if (templateLocation) this.templateLocation = templateLocation;
     // Dialogs skipped by fastForward options, not an event: a passed event lacks the target dnd5e's buildPost expects
     this.rollOptions.event = undefined;
