@@ -74,6 +74,7 @@ export function entryFields(): Fields {
     group: new f.StringField({ ...opt, label: F("group") }),
     groupLimit: new FormulaField({ ...opt, label: F("groupLimit") }, { numeric: true }),
     stacks: new f.BooleanField({ required: false, label: F("stacks") }),
+    priority: new f.NumberField({ required: false, nullable: true, integer: true, label: F("priority") }),
     distance: group(F("distance"), {
       within: new FormulaField({ ...opt, label: "midi-qol.EntryEditor.Field.within" }, { numeric: true }),
       of: new SelectField({ ...opt, label: "midi-qol.EntryEditor.Field.of" }, { choices: () => ({ origin: creatureLabel("origin") }) })

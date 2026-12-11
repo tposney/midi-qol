@@ -67,6 +67,8 @@ export interface Entry {
   /** How many of the group a use may take (default 1): a number or a midi expression; the largest on offer counts */
   groupLimit?: number | string;
   stacks?: boolean;
+  /** Among an event's rules, higher runs first (default 0; equal ones in the order they are found) */
+  priority?: number;
   /** leavesDistance / entersDistance: the distance watched, in feet from `of` ("origin", or a creature's uuid) */
   distance?: { within: number | string, of?: string };
   do: EntryAction[];

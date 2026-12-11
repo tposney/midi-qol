@@ -141,6 +141,13 @@ function add<H>(kind: string, target: string, entry: Entry<H>, id: string, handl
   return () => remove(kind, entry.handlers, id, handler);
 }
 
+const declaredListeners = new Set<(id: string) => void>();
+/** Told each fact as it is declared (the rules bridge: a fact declared after the rules that name it) */
+export function onFactDeclared(listener: (id: string) => void): () => void {
+  declaredListeners.add(listener);
+  return () => { declaredListeners.delete(listener); };
+}
+
 let delivering: Promise<void> = Promise.resolve();
 /** After what is already queued; a step that throws is reported and the queue goes on */
 function queue(step: () => void): void {
@@ -159,6 +166,7 @@ export function defineFact<P extends object>(id: string, description: string, op
   fact.roles = options.roles as Roles<never> | undefined;
   for (const { id: handler, meta } of fact.handlers.list())
     try { checkAbout("fact", id, fact.roles, meta.about, true); } catch (err) { report("fact", id, handler, err); }
+  for (const listener of declaredListeners) try { listener(id); } catch (err) { report("fact", id, "declared", err); }
   return {
     /** Whether anything listens (a raiser may skip building its payload) */
     get heard() { return fact.handlers.size > 0; },
@@ -313,5 +321,15 @@ const declared = (map: Map<string, Entry<unknown>>): Declared[] =>
 
 /** The facts something hears on this client */
 
-export const factsApi = { register: onFact, once: onceFact, next: nextFact, list: () => declared(facts as Map<string, Entry<unknown>>) };
+/**
+ * Declare a fact (MidiQOL.facts.define): the call midi declares its own with. A fact already declared is refused (a
+ * module can't redefine another's or midi's). Every declared fact is also a rule event, `fact:<id>`, run for the
+ * creature its payload's `actorUuid` names (lib/entries/contractEvents.ts).
+ */
+export function defineOwnFact<P extends object>(id: string, description: string, options: Parameters<typeof defineFact<P>>[2] = {}): ReturnType<typeof defineFact<P>> {
+  if (facts.get(id)?.description !== undefined) throw new Error(`midi-qol | fact ${id} is already declared`);
+  return defineFact<P>(id, description, options);
+}
+
+export const factsApi = { register: onFact, once: onceFact, next: nextFact, define: defineOwnFact, list: () => declared(facts as Map<string, Entry<unknown>>) };
 export const interceptionApi = { register: intercept, once: interceptOnce, list: () => declared(points as Map<string, Entry<unknown>>) };

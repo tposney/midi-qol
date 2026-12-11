@@ -169,6 +169,16 @@ feature's identifier. The patterns carry over to any "pay something to change th
 
 ## Other
 
+- **Order between rules of different items or effects**: `"priority": 10` on an entry (higher runs first; default 0,
+  equal ones in the order found). It never stops the others running. Rules on one item run in their stored order already.
+- **When a creature rests, equips or attunes, or summons** (Resourceful's Heroic Inspiration): `"on": "fact:creature.rested"`
+  (`event.rest` short/long, `event.newDay`), `fact:item.equipped` / `item.unequipped` / `item.attuned` /
+  `item.unattuned` (`event.itemUuid`), `fact:creature.summoned` (`event.tokens`). Any fact is a rule event this way.
+- **A module's own event**: `MidiQOL.facts.define("my-module.thing", "What happened")` → `.raise({ actorUuid, ... })`;
+  rules use `"on": "fact:my-module.thing"` (declared any time; the rules naming it are connected when it is declared).
+- **Two areas of the same spell on one creature** (two Spirit Guardians): only the more potent one's area events run for
+  it (higher cast level, else placed first), as the Combining Effects rule says. Nothing to write.
+
 - **A stored actor or token field set once** (Spare the Dying's death saves): `update`.
 - **Damage or healing outside a use** (a turn-start tick): `damage` / `heal` with a formula.
 - **Temporary Hit Points each turn** (Heroism): `"on": "turnStart"` → `heal`, `"healingType": "temphp"`, formula

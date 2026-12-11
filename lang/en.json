@@ -3856,6 +3856,7 @@
   "midi-qol.EntryEditor.Field.groupLimit": "1",
   "midi-qol.EntryEditor.Field.group": "Group",
   "midi-qol.EntryEditor.Field.stacks": "Stacks",
+  "midi-qol.EntryEditor.Field.priority": "Priority (higher runs first)",
   "midi-qol.EntryEditor.Field.choose": "Ask the player to choose",
   "midi-qol.Creature.this.label": "This item or activity's uses",
   "midi-qol.Creature.owner.label": "The owner's uses",

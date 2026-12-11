@@ -143,12 +143,40 @@ export function areaUsedActivities(activity: Activity): Activity[] {
   return [...used];
 }
 
+/** What makes two areas the same for combining: their item's identifier, else its name */
+const itemKey = (item: Item.Implementation | undefined) => ((item?.system as { identifier?: string } | undefined)?.identifier || item?.name) ?? "";
+
+/**
+ * Same-named areas don't combine (Combining Effects): a creature in two areas of the same item, whoever placed them,
+ * gets only the most potent one's rules, the higher cast level, else the one placed first. Leaving an area isn't
+ * affected (what it gave goes).
+ */
+function outranked(area: AreaBehaviour, activity: Activity, token: TokenDocument.Implementation): boolean {
+  const key = itemKey(itemOf(activity));
+  const region = area.region;
+  if (!key || !region?.parent) return false;
+  const placed = (r: RegionDocument.Implementation) => (r._stats as { createdTime?: number | null } | undefined)?.createdTime ?? 0;
+  for (const other of region.parent.regions) {
+    if (other === region || !other.tokens?.has(token)) continue;
+    for (const behavior of other.behaviors) {
+      if (behavior.type !== `${MODULE_ID}.regionActivity` || behavior.disabled) continue;
+      const theirs = behavior.system as unknown as AreaBehaviour;
+      const otherActivity = areaActivity({ region: other, activityUuid: theirs.activityUuid });
+      if (!otherActivity || itemKey(itemOf(otherActivity)) !== key) continue;
+      const mine = area.castLevel ?? 0, level = theirs.castLevel ?? 0;
+      if (level > mine || (level === mine && placed(other) < placed(region))) return true;
+    }
+  }
+  return false;
+}
+
 /** The area's event for a creature in it; `turn` ("round.turn") the turn a turn event belongs to */
 export async function raiseAreaEvent(area: AreaBehaviour, token: TokenDocument.Implementation, trigger: string, turn?: string): Promise<void> {
   const eventId = AREA_EVENTS[trigger as AreaTrigger];
   const activity = areaActivity(area);
   const actor = (area.sourceActorUuid ? fromActorUuid(area.sourceActorUuid) : null) ?? (activity as { actor?: Actor.Implementation } | undefined)?.actor;
   if (!eventId || !activity || !actor || !token.actor) return;
+  if (trigger !== "exit" && outranked(area, activity, token)) return;
   const event = { creature: token.actor, creatureToken: token, region: area.region?.uuid, castLevel: area.castLevel ?? 0 };
   running.set(event, { area, turn });
   const context: EventContext = { actor, activity, item: itemOf(activity), target: token, event };

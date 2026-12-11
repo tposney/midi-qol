@@ -1,4 +1,4 @@
-import { defineFact, dropAbout } from "../api/contracts.js";
+import { defineOwnFact, dropAbout } from "../api/contracts.js";
 import { systemConcentrationId } from "../../midi-qol.js";
 import { calculatedDamage, RULES_RAISED_OPTION } from "../damage/application.js";
 import { responsibleHere } from "./responsible.js";
@@ -103,6 +103,14 @@ export interface DeathSaveRolled extends About {
   outcome?: "death" | "stable" | "revive";
 }
 
+export interface Rested extends About {
+  /** dnd5e's rest type: short, long (or a custom type's id) */
+  rest: string;
+  /** A long rest that began a new day */
+  newDay: boolean;
+}
+export interface ItemChanged extends About { itemUuid: string }
+export interface Summoned extends About { itemUuid?: string, activityUuid?: string, /** The summoned creatures' token uuids */ tokens: string[] }
 /** Whether a handler placed there runs on this client for the payload */
 function here(place: string, payload: Readonly<About>): boolean {
   switch (place) {
@@ -117,33 +125,42 @@ function here(place: string, payload: Readonly<About>): boolean {
 }
 
 export const PLACES = Object.freeze(["gm", "owner", "user", "all"]);
+/** midi's placement for a fact a module declares (`here: MidiQOL.facts.placedOn`): its payload names `actorUuid` and `userId` */
+export const placedOn = here;
 
 // What a handler may be narrowed to (`about`): roles read from the payload
 const actor = (payload: Readonly<About>) => payload.actorUuid;
 const CREATURE = { actor };
 const ACTIVITY = { actor, item: (payload: Readonly<{ itemUuid?: string }>) => payload.itemUuid, activity: (payload: Readonly<{ activityUuid?: string }>) => payload.activityUuid };
+const ITEM = { actor, item: (payload: Readonly<{ itemUuid?: string }>) => payload.itemUuid };
 const USE = { ...useRoles((payload: Readonly<UseFact>) => payload), target: (payload: Readonly<UseFact>) => payload.targets };
 const CONCENTRATION = { actor, effect: (payload: Readonly<ConcentrationChanged>) => payload.effectUuid };
 
-export const hpChanged = defineFact<HpChanged>("creature.hp.changed", "A creature's hit points or temporary hit points changed, however (hp and temp before and after, delta)", { here, roles: CREATURE });
-export const damaged = defineFact<DamageApplied>("creature.damaged", "A creature took damage (amount, by type when applied as damage; a direct change of hit points has no types)", { here, roles: CREATURE });
-export const healed = defineFact<DamageApplied>("creature.healed", "A creature regained hit points (amount, by type when applied as healing; temporary hit points are creature.tempHealed)", { here, roles: CREATURE });
-export const tempHealed = defineFact<DamageApplied>("creature.tempHealed", "A creature was given temporary hit points (amount: as applied, kept only when more than it had; as gained when set directly)", { here, roles: CREATURE });
-export const attackRolled = defineFact<AttackRolled>("attack.rolled", "A creature rolled an attack, from a use or dnd5e's own card (the item and activity, the roll's total)", { here, roles: ACTIVITY });
-export const activityUsed = defineFact<ActivityUsed>("activity.used", "A creature used an activity (the item, the activity and its type)", { here, roles: ACTIVITY });
-export const spellCast = defineFact<SpellCast>("spell.cast", "A creature cast a spell: a spell's use it chose, of an activity that spends a slot (not an area's, a tick's or a follow-up's use), with the level it was cast at", { here, roles: ACTIVITY });
+export const hpChanged = defineOwnFact<HpChanged>("creature.hp.changed", "A creature's hit points or temporary hit points changed, however (hp and temp before and after, delta)", { here, roles: CREATURE });
+export const damaged = defineOwnFact<DamageApplied>("creature.damaged", "A creature took damage (amount, by type when applied as damage; a direct change of hit points has no types)", { here, roles: CREATURE });
+export const healed = defineOwnFact<DamageApplied>("creature.healed", "A creature regained hit points (amount, by type when applied as healing; temporary hit points are creature.tempHealed)", { here, roles: CREATURE });
+export const tempHealed = defineOwnFact<DamageApplied>("creature.tempHealed", "A creature was given temporary hit points (amount: as applied, kept only when more than it had; as gained when set directly)", { here, roles: CREATURE });
+export const attackRolled = defineOwnFact<AttackRolled>("attack.rolled", "A creature rolled an attack, from a use or dnd5e's own card (the item and activity, the roll's total)", { here, roles: ACTIVITY });
+export const activityUsed = defineOwnFact<ActivityUsed>("activity.used", "A creature used an activity (the item, the activity and its type)", { here, roles: ACTIVITY });
+export const spellCast = defineOwnFact<SpellCast>("spell.cast", "A creature cast a spell: a spell's use it chose, of an activity that spends a slot (not an area's, a tick's or a follow-up's use), with the level it was cast at", { here, roles: ACTIVITY });
 
 const USE_FACT = "who, what with, its card and its targets, those hit and those that failed a save, as known then";
-export const useAttackRolled = defineFact<UseAttackRolled>("use.attackRolled", `A use's attack is rolled (the total, critical, fumble): ${USE_FACT}. Raised where the hook midi-qol.AttackRollComplete is called. An attack rolled any way at all, with or without a use, is attack.rolled`, { here, roles: USE });
-export const useDamageRolled = defineFact<UseDamageRolled>("use.damageRolled", `A use's damage is rolled (the total): ${USE_FACT}. Raised where the hook midi-qol.DamageRollComplete is called`, { here, roles: USE });
-export const useCompleted = defineFact<UseCompleted>("use.completed", `A use finished (not aborted): ${USE_FACT}. Raised where the hook midi-qol.RollComplete is called`, { here, roles: USE });
-export const useEnded = defineFact<UseEnded>("use.ended", `A use is over, however it ended (aborted says which): ${USE_FACT}. The last thing raised about a use: once handlers narrowed to it that haven't run are dropped after it`, { here, roles: USE, ends: payload => payload.ids ?? [] });
-export const concentrationStarted = defineFact<ConcentrationChanged>("concentration.started", "A creature started concentrating (its concentration effect and what it concentrates on)", { here, roles: CONCENTRATION });
-export const concentrationEnded = defineFact<ConcentrationChanged>("concentration.ended", "A creature's concentration ended, however: a failed save, 0 hit points, its duration, another spell, the effect deleted", { here, roles: CONCENTRATION });
-export const concentrationRolled = defineFact<ConcentrationRolled>("concentration.rolled", "A creature rolled a save to keep concentrating (the DC, the total, whether it kept it)", { here, roles: CREATURE });
-export const deathSaveRolled = defineFact<DeathSaveRolled>("deathSave.rolled", "A creature rolled a death save (the total, successes and failures after it, and the outcome if it decided anything)", { here, roles: CREATURE });
+export const useAttackRolled = defineOwnFact<UseAttackRolled>("use.attackRolled", `A use's attack is rolled (the total, critical, fumble): ${USE_FACT}. Raised where the hook midi-qol.AttackRollComplete is called. An attack rolled any way at all, with or without a use, is attack.rolled`, { here, roles: USE });
+export const useDamageRolled = defineOwnFact<UseDamageRolled>("use.damageRolled", `A use's damage is rolled (the total): ${USE_FACT}. Raised where the hook midi-qol.DamageRollComplete is called`, { here, roles: USE });
+export const useCompleted = defineOwnFact<UseCompleted>("use.completed", `A use finished (not aborted): ${USE_FACT}. Raised where the hook midi-qol.RollComplete is called`, { here, roles: USE });
+export const useEnded = defineOwnFact<UseEnded>("use.ended", `A use is over, however it ended (aborted says which): ${USE_FACT}. The last thing raised about a use: once handlers narrowed to it that haven't run are dropped after it`, { here, roles: USE, ends: payload => payload.ids ?? [] });
+export const concentrationStarted = defineOwnFact<ConcentrationChanged>("concentration.started", "A creature started concentrating (its concentration effect and what it concentrates on)", { here, roles: CONCENTRATION });
+export const concentrationEnded = defineOwnFact<ConcentrationChanged>("concentration.ended", "A creature's concentration ended, however: a failed save, 0 hit points, its duration, another spell, the effect deleted", { here, roles: CONCENTRATION });
+export const concentrationRolled = defineOwnFact<ConcentrationRolled>("concentration.rolled", "A creature rolled a save to keep concentrating (the DC, the total, whether it kept it)", { here, roles: CREATURE });
+export const rested = defineOwnFact<Rested>("creature.rested", "A creature finished a rest (rest: short or long, newDay)", { here, roles: CREATURE });
+export const itemEquipped = defineOwnFact<ItemChanged>("item.equipped", "A creature's item was equipped", { here, roles: ITEM });
+export const itemUnequipped = defineOwnFact<ItemChanged>("item.unequipped", "A creature's item was unequipped", { here, roles: ITEM });
+export const itemAttuned = defineOwnFact<ItemChanged>("item.attuned", "A creature attuned to an item", { here, roles: ITEM });
+export const itemUnattuned = defineOwnFact<ItemChanged>("item.unattuned", "A creature's attunement to an item ended", { here, roles: ITEM });
+export const summoned = defineOwnFact<Summoned>("creature.summoned", "A creature summoned others with an activity (tokens: the summoned creatures)", { here, roles: ACTIVITY });
+export const deathSaveRolled = defineOwnFact<DeathSaveRolled>("deathSave.rolled", "A creature rolled a death save (the total, successes and failures after it, and the outcome if it decided anything)", { here, roles: CREATURE });
 
-const relayed = { "use.ended": useEnded, "use.attackRolled": useAttackRolled, "use.damageRolled": useDamageRolled, "use.completed": useCompleted, "concentration.rolled": concentrationRolled, "deathSave.rolled": deathSaveRolled, "creature.damaged": damaged, "creature.healed": healed, "creature.tempHealed": tempHealed, "attack.rolled": attackRolled, "activity.used": activityUsed, "spell.cast": spellCast };
+const relayed = { "use.ended": useEnded, "use.attackRolled": useAttackRolled, "use.damageRolled": useDamageRolled, "use.completed": useCompleted, "concentration.rolled": concentrationRolled, "deathSave.rolled": deathSaveRolled, "creature.rested": rested, "creature.summoned": summoned, "creature.damaged": damaged, "creature.healed": healed, "creature.tempHealed": tempHealed, "attack.rolled": attackRolled, "activity.used": activityUsed, "spell.cast": spellCast };
 type Relayed = keyof typeof relayed;
 
 interface CarriedFact { id: Relayed, payload: About, token?: string }
@@ -362,6 +379,17 @@ function onRollDeathSave(rolls: Roll[], data: { outcome?: "death" | "stable" | "
   });
 }
 
+/** Equipped or attuned changed: every client sees the item's update, so each raises it (placement picks who runs) */
+function onUpdateItem(item: Item.Implementation, changes: object, userId: string) {
+  const actor = item.parent;
+  if (!(actor instanceof Actor) || !actor.uuid || !item.uuid) return;
+  const about = { actorUuid: actor.uuid, userId, itemUuid: item.uuid };
+  const changed = (path: string) => foundry.utils.getProperty(changes, path) as boolean | undefined;
+  const equipped = changed("system.equipped"), attuned = changed("system.attuned");
+  if (equipped !== undefined) (equipped ? itemEquipped : itemUnequipped).raise(about);
+  if (attuned !== undefined) (attuned ? itemAttuned : itemUnattuned).raise(about);
+}
+
 export function registerWorldFacts() {
   registerCarriedKind<CarriedFact>(FACTS, {
     carry: facts => facts.map(({ id, payload }) => ({ id, payload })),
@@ -379,6 +407,17 @@ export function registerWorldFacts() {
   Hooks.on("deleteActiveEffect", (effect, options, userId) => onConcentrationEffect(concentrationEnded, effect, userId, options));
   Hooks.on("dnd5e.rollConcentration", (rolls, data) => onRollConcentration(rolls, data));
   Hooks.on("dnd5e.rollDeathSave", (rolls, data) => { onRollDeathSave(rolls, data); });
+  // Known only to the client that rested or summoned: raised here and sent to the others
+  Hooks.on("dnd5e.restCompleted" as never, ((actor: Actor.Implementation, _result: unknown, config: { type?: string, newDay?: boolean }) => {
+    if (actor?.uuid && game.user?.id) tell("creature.rested", { actorUuid: actor.uuid, userId: game.user.id, rest: config?.type ?? "long", newDay: !!config?.newDay });
+  }) as never);
+  Hooks.on("dnd5e.postSummon" as never, ((activity: { actor?: Actor.Implementation | null, item?: Item.Implementation | null, uuid?: string }, _profile: unknown, tokens: { document?: TokenDocument.Implementation, uuid?: string }[]) => {
+    const actor = activity?.actor;
+    if (!actor?.uuid || !game.user?.id) return;
+    tell("creature.summoned", { actorUuid: actor.uuid, userId: game.user.id, ...(activity.item?.uuid ? { itemUuid: activity.item.uuid } : {}), ...(activity.uuid ? { activityUuid: activity.uuid } : {}),
+      tokens: (tokens ?? []).map(t => t.document?.uuid ?? t.uuid).filter((u): u is string => !!u) });
+  }) as never);
+  Hooks.on("updateItem", (item, changes, _options, userId) => onUpdateItem(item, changes, userId));
   Hooks.on("updateActor", (actor, changes, options, userId) => onUpdateActor(actor, changes, options, userId));
   Hooks.on("dnd5e.applyDamage", (actor, amount, options) => onApplyDamage(actor, Number(amount), options));
   Hooks.on("dnd5e.rollAttack", (rolls, data) => onRollAttack(rolls, data as { subject?: UsedActivity | null }));

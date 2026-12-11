@@ -2,7 +2,7 @@ import { sameGiver } from "./givenEntries.js";
 import { responsibleHere } from "../responsible.js";
 import { tokenFor } from "../tokenResolver.js";
 import { trace } from "../../api/trace.js";
-import { defineFact, definePoint } from "../../api/contracts.js";
+import { defineOwnFact, definePoint } from "../../api/contracts.js";
 import { extendAction } from "./actionExtensions.js";
 import { entryControlsFor } from "../../services/promptControls/service.js";
 import { MODULE_ID } from "../../../midi-qol.js";
@@ -852,6 +852,8 @@ export function collectEntries(eventId: string, context: EventContext): FoundEnt
   const list = (definition?.collect ?? collectByWho)(context, eventId);
   if (!definition?.collect) list.push(...nearEntries(context, eventId));
   let found = context.only ? list.filter(f => documentUuid(f.document) === context.only) : list;
+  // Higher priority first; equal ones keep the order found (the use's own, the actor's, its items, its effects)
+  if (found.some(f => f.entry.priority)) found = found.map((f, at) => ({ f, at })).sort((a, b) => (b.f.entry.priority ?? 0) - (a.f.entry.priority ?? 0) || a.at - b.at).map(({ f }) => f);
   if (context.quiet) found = found.filter(f => !!f.near || (f.actor ?? context.actor) !== context.actor
     || belongsToItem(context.quiet, f.document instanceof ActiveEffect ? itemOfEffect(f.document)?.uuid ?? documentUuid(f.document) : documentUuid(f.document)));
   return context.mine ? found.filter(f => responsibleHere(f.actor ?? context.actor)) : found;
@@ -1254,7 +1256,7 @@ const RULE_ROLES = {
 
 const actionPoint = definePoint<ActionInterception>("rule.action",
   "A rule's action is about to run. A handler may change the action's values for this run (context.action) or cancel it.", { stopped: context => context.cancelled, roles: RULE_ROLES });
-const actionRan = defineFact<ActionRan>("rule.action.ran", "A rule's action ran: the action as it ran, the rule it belongs to and its result.", { roles: RULE_ROLES });
+const actionRan = defineOwnFact<ActionRan>("rule.action.ran", "A rule's action ran: the action as it ran, the rule it belongs to and its result.", { roles: RULE_ROLES });
 
 async function runAction(stored: EntryAction, run: Omit<ActionRun, "action">, ran: string[]): Promise<void> {
   let action = stored;

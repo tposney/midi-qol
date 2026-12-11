@@ -1,4 +1,4 @@
-import { factsApi, interceptionApi, intercept, onFact } from "../../api/contracts.js";
+import { factsApi, interceptionApi, intercept, onFact, onFactDeclared } from "../../api/contracts.js";
 import type { Activity } from "../../../globals.js";
 import type { Workflow } from "../../Workflow.js";
 import { collectEntries, registerEvent, runEvent, watchEventsNamed, type EventContext } from "./engine.js";
@@ -86,7 +86,16 @@ let watching = false;
 
 /** Rules naming a point or fact get midi's handler there; called again at ready for those declared since (a module's) */
 export function bridgeContractEvents(): void {
-  if (!watching) watchEventsNamed(eventId => { if (eventId.startsWith(POINT_EVENT) || eventId.startsWith(FACT_EVENT)) { named.add(eventId); bridge(eventId); } });
+  if (!watching) {
+    watchEventsNamed(eventId => { if (eventId.startsWith(POINT_EVENT) || eventId.startsWith(FACT_EVENT)) { named.add(eventId); bridge(eventId); } });
+    // A fact declared later (a module's, any time): the rules already naming it hear it, and it reads as a trigger
+    onFactDeclared(id => {
+      const eventId = FACT_EVENT + id;
+      if (named.has(eventId)) bridge(eventId);
+      const fact = factsApi.list().find(f => f.id === id);
+      if (fact) word(eventId, id, fact.description);
+    });
+  }
   watching = true;
   for (const eventId of named) bridge(eventId);
   // Every declared point and fact can be chosen as a trigger, with words

@@ -3,7 +3,7 @@ import { setupEntryRollNotes } from "./module/lib/entries/rollNotes.js";
 import { traceApi } from "./module/api/trace.js";
 import { factsApi, interceptionApi } from "./module/api/contracts.js";
 import { USE_ORDER } from "./module/steps/usePoints.js";
-import { PLACES, registerWorldFacts } from "./module/lib/worldFacts.js";
+import { PLACES, placedOn, registerWorldFacts } from "./module/lib/worldFacts.js";
 import { registerFactExpiry } from "./module/lib/factExpiry.js";
 import { registerCreatureRules } from "./module/lib/creatureRules.js";
 import { announcedTargetHandlers, registerTargetPlaces } from "./module/lib/targetPlaces.js";
@@ -361,7 +361,7 @@ export const midiLoadApi = {
   services: servicesApi,
   /** Hear what happened: raised once, after it happened; a handler can't change or cancel it (api/contracts.ts). World facts
    * (lib/worldFacts.ts) are raised on every client: `on` (one of `places`) says which runs the handler */
-  facts: { ...factsApi, places: PLACES },
+  facts: { ...factsApi, places: PLACES, placedOn },
   /** Step in at a named point before something happens: its context says what may change (api/contracts.ts) */
   interception: { ...interceptionApi, useOrder: USE_ORDER, /** By user: the target points their client answers as the target's owner (lib/targetPlaces.ts) */ ownerHandlers: announcedTargetHandlers },
   /** Where midi's own reactions to a use sit, in order as they are reached (api/trace.ts) */
