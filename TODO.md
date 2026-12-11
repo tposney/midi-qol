@@ -18,7 +18,7 @@ Marks: **Decision** needs the maintainer's call; *(partly done)* says what is le
 - [ ] Step 3: performance *(partly done)*: perf.mjs pins AC 5 (a tie for actor1's +0 attack; pin 1); a matched back-to-back run with 14.7 on :30003; a count of awaited round trips per use.
 - [ ] **Decision**: step 4, behaviour with no GM connected (proposed: fall back to dnd5e's with a notice).
 - [ ] Step 5: security review.
-- [ ] Step 6: documentation and packages *(partly done)*: the developer introduction; the types and check packages are private.
+- [ ] Step 6: documentation and packages *(partly done)*: the developer introduction; publish `@midi-qol/types` and `@midi-qol/check` to npm (no longer marked private; needs the `@midi-qol` npm organisation and a login).
 - [ ] Step 7: translations: 784 rule and sentence strings untranslated (pt-BR first).
 - [ ] Step 7b: HUD packaging.
 - [ ] **Decision**: step 7c, the Exploration Budget replacement (requirements to restate first).

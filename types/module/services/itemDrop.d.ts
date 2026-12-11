@@ -11,9 +11,9 @@ declare module "../api/services.js" {
         itemDrop: ItemDropProvider;
     }
 }
-/** Unequipped and out of the creature's hands (a stored hand set; one seeded from equipment follows the unequip) */
+/** midi's own drop: unequipped (the creature keeps them) */
 export declare function letGo(items: Item.Implementation[], { actor }: ItemDropHolder): Promise<boolean>;
-/** The items dropped by the active provider (midi's: let go of) */
+/** The items dropped by the active provider (midi's: let go of), then out of the creature's hands whichever dropped them */
 export declare function dropItems(items: Item.Implementation[], holder: ItemDropHolder): Promise<boolean>;
 export declare function registerItemDrop(): void;
 export declare const itemDropApi: {

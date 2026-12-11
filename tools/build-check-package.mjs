@@ -24,11 +24,11 @@ const surface = JSON.parse(fs.readFileSync(path.join(root, "docs", "surface.json
 fs.writeFileSync(path.join(pkgDir, "package.json"), JSON.stringify({
   name: "@midi-qol/check",
   version: midi.version,
-  private: true,
   description: `Checks a Foundry module against midi-qol's published names (surface ${surface.apiVersion}): exports, hooks, settings, services, entry events`,
   type: "module",
   bin: { "midi-qol-check": "dist/bin.mjs" },
   files: ["dist", "README.md"],
-  license: "MIT"
+  license: "MIT",
+  publishConfig: { access: "public" }
 }, null, 2) + "\n");
 console.log(`packages/check: @midi-qol/check ${midi.version} (surface ${surface.apiVersion})`);

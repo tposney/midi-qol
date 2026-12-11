@@ -1,8 +1,7 @@
 {
   "name": "@midi-qol/check",
   "version": "14.20.0",
-  "private": true,
-  "description": "Checks a Foundry module against midi-qol's published names (surface 1.0.0): exports, hooks, settings, services, entry events",
+  "description": "Checks a Foundry module against midi-qol's published names (surface 2.0.0): exports, hooks, settings, services, entry events",
   "type": "module",
   "bin": {
     "midi-qol-check": "dist/bin.mjs"
@@ -11,5 +10,8 @@
     "dist",
     "README.md"
   ],
-  "license": "MIT"
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  }
 }
