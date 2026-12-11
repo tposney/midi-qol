@@ -726,6 +726,9 @@ export let fetchParams = () => {
   if (typeof configSettings.confirmAttackDamage !== "string") configSettings.confirmAttackDamage = "none";
   if (typeof configSettings.requireMagical !== "string" && configSettings.requireMagical !== true) configSettings.requireMagical = "off";
   if (typeof configSettings.requireMagical !== "string" && configSettings.requireMagical === true) configSettings.requireMagical = "nonspell";
+  // Retired in 14.6.5: midi adds no damage buttons of its own (a card's damage tray is dnd5e's, by allowPlayerDamageTray).
+  // Kept as "none", which is what midi does, for CAT's troubleshooter that requires it.
+  (configSettings as unknown as { addChatDamageButtons?: string }).addChatDamageButtons = "none";
 
   if (typeof configSettings.optionalRules.nearbyFoe !== "number") {
     if (configSettings.optionalRulesEnabled)
