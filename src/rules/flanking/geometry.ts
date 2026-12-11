@@ -50,6 +50,22 @@ function isCellAdjacentToToken(cellPoint: { x: number; y: number }, target: Toke
   return dx <= maxGap && dy <= maxGap;
 }
 
+/** An Item Piles pile (Item Piles active): a container of items, not a creature */
+function isItemPile(token: Token.Implementation): boolean {
+  if (!game.modules?.get("item-piles")?.active) return false;
+  const api: unknown = foundry.utils.getProperty(game, "itempiles.API");
+  if (!api || typeof api !== "object" || !("isValidItemPile" in api) || typeof api.isValidItemPile !== "function") return false;
+  return !!api.isValidItemPile(token.document);
+}
+
+/**
+ * Only creatures flank: a character or NPC, not a world object. Stand-ins (doors, objects), hidden and secret tokens
+ * are already refused by isValidTarget, items on the ground are tiles; this leaves out piles and vehicles.
+ */
+function canFlank(token: Token.Implementation): boolean {
+  return ["character", "npc"].includes(String(token.actor?.type)) && !isItemPile(token);
+}
+
 /** Distance between two tokens for flanking; perimeter measurement on gridless scenes, so large tokens can be adjacent. */
 function getFlankingDistance(t1: Token.Implementation, t2: Token.Implementation): number {
   const gridDist = canvas?.dimensions?.distance ?? 5;
@@ -74,7 +90,7 @@ export function findPotentialFlankers(target: Token.Implementation) {
     // Perimeter distance, so large tokens with close borders are adjacent
     const canvasPlaceables = canvas?.tokens?.placeables ?? [];
     const allNearby = canvasPlaceables.filter(t => {
-      if (!isValidTarget(t)) return false;
+      if (!isValidTarget(t) || !canFlank(t)) return false;
       if (!t.actor) return false;
       if (t.id === target.id) return false;
       if (checkIncapacitated(t.actor, debugEnabled > 0, false)) return false;
@@ -84,7 +100,7 @@ export function findPotentialFlankers(target: Token.Implementation) {
       return dist >= 0 && dist <= gridDist;
     });
     const reachNearby = canvasPlaceables.filter(t => {
-      if (!isValidTarget(t)) return false;
+      if (!isValidTarget(t) || !canFlank(t)) return false;
       if (!t.actor) return false;
       if (t.id === target.id) return false;
       if (checkIncapacitated(t.actor, debugEnabled > 0, false)) return false;
@@ -99,9 +115,9 @@ export function findPotentialFlankers(target: Token.Implementation) {
     allies = allNearby.concat(reachNearby);
   } else {
     const nearbyOptions = requiresVisibility ? { isSeen: true } : {};
-    allies = findNearby(-1, target, gridDist, nearbyOptions);
+    allies = findNearby(-1, target, gridDist, nearbyOptions).filter(canFlank);
     reachAllies = findNearby(-1, target, 2 * gridDist, nearbyOptions).filter(
-      ally => !(allies.some(tk => tk === ally)) &&
+      ally => canFlank(ally) && !(allies.some(tk => tk === ally)) &&
         //@ts-expect-error no dnd5e-types
         ally.actor?.items.contents.some(item => item.system?.properties?.has("rch") && item.system.equipped)
     );
