@@ -36,7 +36,7 @@ Marks: **Decision** needs the maintainer's call; *(partly done)* says what is le
 
 - [ ] Workflow.ts: what is left on the size list is moving code, not removing it. Which moves, if any: the effects stage to workflowSteps/effects.ts, roll bonus orchestration to services/rollBonuses, the workflow registry statics to lib/workflowRegistry.ts, damage messages to damage/messages.ts (each needs some private state exposed).
 - [ ] forceTemplateTargeting option key (unused): remove from the type and key list, from the type only, or keep.
-- [ ] Convenient Effects on sample items: 19 clashing items are set to never use it; extend to every sample item, or leave.
+- [x] Convenient Effects on sample items: an item with `flags.cat.automation` skips Convenient Effects unless its activity says otherwise (the default changed; items already set to none left as they are).
 - [ ] Three contracts: may a module change or cancel another owner's action or only observe; which client raises world facts; a GM authoring screen for vocabularies.
 - [ ] Setup wizard for midi-next: the rework is staged in its worktree for review; it still points at the 14.x release address.
 

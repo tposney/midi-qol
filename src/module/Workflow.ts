@@ -3411,7 +3411,8 @@ export class Workflow {
    */
   async effectsResolve(ammo: Awaited<ReturnType<Workflow["effectsSelectTargets"]>>) {
     this.effectTargetsSelected();
-    let useCE: string = configSettings.autoCEEffects;
+    // A midi automation (flags.cat.automation) brings its own effects: a same-named Convenient Effect would double them
+    let useCE: string = foundry.utils.getProperty(this.activity.item?.flags ?? {}, "cat.automation") ? "none" : configSettings.autoCEEffects;
     if (this.activity.midiProperties?.autoCEEffects && this.activity.midiProperties.autoCEEffects !== "default") {
       useCE = this.activity.midiProperties.autoCEEffects;
     }
