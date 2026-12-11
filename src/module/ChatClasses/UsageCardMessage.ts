@@ -16,6 +16,7 @@ import { MODULE_ID, MQDamageRollTypes } from "../../midi-qol.js";
 import { Workflow } from "../Workflow.js";
 import { followUpButtons } from "../followUps.js";
 import { NOTE_MESSAGE_TYPE, noteCard, notesOf } from "./CardNoteMessage.js";
+import { throttleCardRedraws } from "./redrawThrottle.js";
 import { attributionMap, cardMidi, rollTypeOf, rollsOfType, cardStateSchema, recordFor, recordList, cardDamageRolls, type CardRecord } from "../lib/cardState.js";
 import { DamageRules, applyDamageRules, copyDamageOptions, hasDamageRule, mergeDamageRules } from "../lib/damageRules.js";
 
@@ -592,6 +593,7 @@ export function setupUsageCardMessage() {
       if (logged?.hidden) return;
       return wrapped(message, options, ...rest);
     }, "MIXED"));
+  Hooks.once("setup", () => throttleCardRedraws(message => !!MidiUsageMessageData && message.system instanceof MidiUsageMessageData));
   Hooks.on("createChatMessage", redrawForNoteMessage);
   Hooks.on("updateChatMessage", redrawForNoteMessage);
   Hooks.on("deleteChatMessage", redrawForNoteMessage);
