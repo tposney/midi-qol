@@ -171,8 +171,8 @@ async function midiRollDamage(activity: Activity, wrapped: RollDamage, config: R
       result = await postProcessDamageRoll(activity, config, result);
       if (config.midiOptions?.updateWorkflow !== false) await workflow.setDamageRolls(result);
     }
-    // Each of the use's riders (the own other activity, the ammunition's): rollOtherDamage rolls them
-    if (workflow.riders.length && workflow.otherActivity !== activity
+    // Each of the use's added activities (the own other activity, the ammunition's): rollOtherDamage rolls them
+    if (workflow.addedActivities.length && workflow.otherActivity !== activity
       && config.midiOptions?.updateWorkflow !== false) {
       if (!deferOtherDamage(activity, config, dialog)) otherResult = await rollOtherDamage(activity, config, dialog);
     }
@@ -226,7 +226,7 @@ function deferOtherDamage(activity: Activity, config: RollProcessConfig, dialog:
 }
 
 /**
- * Roll the other damage: each of the use's riders rolls its own (the item's own other activity, the loaded
+ * Roll the other damage: each of the use's added activities rolls its own (the item's own other activity, the loaded
  * ammunition's activity: SRD ammunition such as Arrow of Slaying carries its damage on an activity of its own).
  * @returns The other damage rolls, or undefined if none were rolled
  */
@@ -235,10 +235,10 @@ export async function rollOtherDamage(activity: Activity, config: RollProcessCon
   if (!workflow) return undefined;
   // Build the other activity's and the ammunition's target matches (no-op if already built)
   await workflow.buildOtherDamageMatches();
-  // A rider whose condition matched no target is not rolled.
-  const sources = workflow.riders.flatMap(rider => {
-    const source = rider.activity;
-    return source && (source.hasDamage || source.hasHealing || source.roll?.formula) && (!source.useCondition || !!rider.damageMatches?.count) ? [{ rider, source }] : [];
+  // An added activity whose condition matched no target is not rolled.
+  const sources = workflow.addedActivities.flatMap(added => {
+    const source = added.activity;
+    return source && (source.hasDamage || source.hasHealing || source.roll?.formula) && (!source.useCondition || !!added.damageMatches?.count) ? [{ added, source }] : [];
   });
   if (!sources.length) return undefined;
 
@@ -255,10 +255,10 @@ export async function rollOtherDamage(activity: Activity, config: RollProcessCon
   if (sources[0].source.ac && workflow.rollOptions?.rollToggle) dialog.configure = !dialog.configure;
 
   const otherResult: Roll[] = [];
-  for (const { rider, source } of sources) {
-    const rolls = await rollOtherDamageSource(activity, source, rider.source === "ammunition", otherConfig, dialog, config) ?? [];
+  for (const { added, source } of sources) {
+    const rolls = await rollOtherDamageSource(activity, source, added.source === "ammunition", otherConfig, dialog, config) ?? [];
     // Whose damage it is (the own other activity's unmarked, as it was)
-    if (rider.id !== "own") rolls.forEach(roll => foundry.utils.setProperty(roll, `options.${MODULE_ID}.rider`, rider.id));
+    if (added.id !== "own") rolls.forEach(roll => foundry.utils.setProperty(roll, `options.${MODULE_ID}.added`, added.id));
     otherResult.push(...rolls);
   }
   if (!otherResult.length) return undefined;

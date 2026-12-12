@@ -1,4 +1,4 @@
-# Rider activities: several other activities per use (plan, 2026-12-12)
+# Added activities: several other activities per use (plan, 2026-12-12)
 
 Status: plan agreed in outline 2026-12-12 (decisions below), nothing built. Prefix `M:` = `src/module/`. Read against midi-next `8a1d6b19` plus today's
 uncommitted work (`MidiQOL.usage`, roll bonus card notes).
@@ -12,8 +12,9 @@ One mechanism for an activity that augments another activity's use, on that use'
 - activities chosen when the use hits, from any item: the smites, and later Eldritch Smite, poisons, CAT's riders.
 
 Each contributes its own damage (added to, or replacing, the use's damage), its own save, its own effects, and its own
-cost. Each is a **rider activity**: an activity that rides on the base activity's use (dnd5e's riders are the same
-idea).
+cost. Each is an **added activity**: an activity added to the base activity's use, on that use's card. (Not dnd5e's
+riders, which are what an enchantment adds to the item it enchants; and not the bonus kind once called `rider`,
+now `custom`.)
 
 ## What exists (verified by reading and by two probes on quench-test)
 
@@ -40,12 +41,12 @@ idea).
 
 ### The list
 
-`workflow.riders: Rider[]`, in order: own, ammunition, then those added at the hit.
+`workflow.addedActivities: AddedActivity[]`, in order: own, ammunition, then those added at the hit.
 
 ```ts
-interface Rider {
-  id: string;                       // "own", "ammunition", "rider:<activity uuid>"
-  source: "own" | "ammunition" | "rider";
+interface AddedActivity {
+  id: string;                       // "own", "ammunition", "added:<activity uuid>"
+  source: "own" | "ammunition" | "bonus";
   activity: Activity;               // resolved from activityUuid (ammunitionData when its last piece was destroyed)
   mode: "add" | "replace";          // replace: in place of the use's own damage, for the targets it applies to
   label: string;                    // its card label ("Shining Smite (2nd Level)")
@@ -56,50 +57,50 @@ interface Rider {
 }
 ```
 
-Stored on the card as `system.midi.state.riders` (id, source, activityUuid, mode, label, slot, scaling, consumed,
-declined); damage matches per rider id; rolls stay in `otherDamageRolls`, each tagged `options.midi-qol.rider = id`.
+Stored on the card as `system.midi.state.addedActivities` (id, source, activityUuid, mode, label, slot, scaling, consumed,
+declined); damage matches per added activity id; rolls stay in `otherDamageRolls`, each tagged `options.midi-qol.added = id`.
 A rebuilt workflow reads the list back. Old cards (`otherConsumed`, `otherScaling`, the two match keys, the
 `ammunition` tag) are still read.
 
 ### One settle point
 
-After the hits are known and before the damage roll, once: `settleRiders()` replaces the four
+After the hits are known and before the damage roll, once: `settleAdded()` replaces the four
 `checkOtherActivityConsumption` call sites.
 
-1. Riders are added: by a bonus of kind `rider` (below) and by `workflow.addRider(activity, options)`.
-2. Each rider's use condition gives its targets; none: dropped.
-3. Its cost: none, it rides without asking. With one, it is a row of the offer at the hit (the riders rules offer and
+1. Added activities are added: by a bonus of kind `activity` (below) and by `workflow.addActivity(activity, options)`.
+2. Each one's use condition gives its targets; none: dropped.
+3. Its cost: none, it rides without asking. With one, it is a row of the offer at the hit (those bonuses offer and
    the item's own other activity, in one dialog), with the slot or scaling select; taken, it is spent through
    `MidiQOL.usage.consume` (slot and consumption targets, dnd5e's hooks); automatic where configured. Refused or
-   declined: dropped. A spell rider also spends its activation (Bonus Action) and, when its spell
+   declined: dropped. A spell added this way also spends its activation (Bonus Action) and, when its spell
    concentrates, starts concentration (`actor.beginConcentrating(activity, { scaling })`, as `M:Workflow.ts:3824` does).
 
 ### Damage, saves, effects, macros
 
-- **Damage**: `rollOtherDamage` already loops over sources; it loops over riders, each rolled by its own activity at
-  its scaling, critical as the use's. `otherDamageFor(token)` filters by each rider's matches and its own save
-  multiplier. The card's Other section lists each rider's rolls under its label.
+- **Damage**: `rollOtherDamage` already loops over sources; it loops over added activities, each rolled by its own activity at
+  its scaling, critical as the use's. `otherDamageFor(token)` filters by each one's matches and its own save
+  multiplier. The card's Other section lists each one's rolls under its label.
 - **Replace**: midi tags the base part's roll (dnd5e marks it on the roll's config); in `targetDamageRecord`, a target
-  that a `replace` rider applies to does not take that roll (the activity's other parts and bonus damage stay). The
+  that a `replace` one applies to does not take that roll (the activity's other parts and bonus damage stay). The
   card marks the replaced roll. dnd5e's own replacement of the weapon's base part by the
   ammunition's *base* damage (`system.damage.replace`) is dnd5e's and unchanged.
-- **Saves, first**: unchanged rule: one save per use, the first of the activity's own, then the riders in order.
-- **Saves, later** (step 4, agreed): a further saving rider rolls its save through the path rules' `save` action already uses
-  (a roll noted in the card's saves section, `M:lib/entries/rollNotes.ts`), giving that rider its own failed set.
-- **Effects**: the `other` and `ammunition` effect lanes (`M:Workflow.ts:3335-3610`) become a loop: each rider's effects
+- **Saves, first**: unchanged rule: one save per use, the first of the activity's own, then the added activities in order.
+- **Saves, later** (step 4, agreed): a further saving added activity rolls its save through the path rules' `save` action already uses
+  (a roll noted in the card's saves section, `M:lib/entries/rollNotes.ts`), giving it its own failed set.
+- **Effects**: the `other` and `ammunition` effect lanes (`M:Workflow.ts:3335-3610`) become a loop: each one's effects
   reach the targets hit (those who failed, when the use's save is its own), by its own effect condition.
-- **Macros and rules**: the own rider's and the ammunition's macros as now. A rider's activity macro runs as the own
-  other activity's does. The rider's item's rules are collected for that use (so a rule on the smite at
+- **Macros and rules**: the own other activity's and the ammunition's macros as now. An added activity's activity macro runs as the own
+  other activity's does. The added activity's item's rules are collected for that use (so a rule on the smite at
   `use.target.saveFailed` runs).
 
-### Offering a rider: a kind of bonus
+### Offering an added activity: a kind of bonus
 
-A rider is offered through the existing optional bonus system (rollBonuses and its prompt), as a bonus effect kind
-beside add, reroll and replace: there is no rider rule action and no second offer dialog (decided 2026-12-13: the
+An added activity is offered through the existing optional bonus system (rollBonuses and its prompt), as a bonus effect kind
+beside add, reroll and replace: there is no rule action of its own and no second offer dialog (decided 2026-12-13: the
 bonus prompt already has the rows, the cost budget, the slot select, standing choices, automatic bonuses, third-party
 approval and the CAT adapter path).
 
-The rule is on the rider's own item (the smite spell), never on the weapon: `who: self` makes it listen to every roll
+The rule is on the added activity's own item (the smite spell), never on the weapon: `who: self` makes it listen to every roll
 of the creature that has the spell, so any melee weapon, a looted one or an unarmed strike offers it with nothing set
 on them. Only the item's own Other Activity and the ammunition's activity are defined on the item used.
 
@@ -107,11 +108,11 @@ on them. Only the item's own Other Activity and the ammunition's activity are de
 { "id": "smite", "on": "roll.postResult", "who": { "is": "self" }, "offer": "ask", "limit": { "per": "turn" },
   "activity": "<the smite's activity>",
   "if": "event.kind === 'damage' && tags.use.attack === 'mwak' && !!tags.result.hit",
-  "do": [{ "type": "bonus", "kind": "rider", "chooseSlot": true, "rolls": "damage" }] }
+  "do": [{ "type": "bonus", "kind": "activity", "chooseSlot": true, "rolls": "damage" }] }
 ```
 
-- Taken, the bonus adds the rule's activity to the use's riders (`workflow.addRider`, the slot from the row's
-  `MidiQOL.usage` select) and rolls its damage; its save, effects and use condition are the rider code's.
+- Taken, the bonus adds the rule's activity to the use's added activities (`workflow.addActivity`, the slot from the row's
+  `MidiQOL.usage` select) and rolls its damage; its save, effects and use condition are the added activity code's.
 - The rule's `offer` decides, as for any bonus: absent or `"always"`, it always rides when the rule's condition holds,
   unasked; `"ask"`, a row of the bonus prompt (the roller's standing choice can make it Always or Never); `"toggle"`,
   while its owner has it switched on. One that always rides and has a cost spends it by itself (a spell: the lowest
@@ -119,15 +120,15 @@ on them. Only the item's own Other Activity and the ammunition's activity are de
 - The costs are the bonus's: the slot, the activity's consumption, its activation (several smites cost the Bonus
   Action: one is taken). A spell taken this way counts as cast (the `casts` event) and starts its concentration.
 - The item's own other activity with a cost is a row of the same prompt; without one it rides unasked, as now.
-- The damage bonus prompt opens after the damage roll: a rider taken there rolls its damage just after the use's own.
-  A rider with nothing to choose is added before the roll, as automatic bonuses are.
-- Divine Smite's Fiend/Undead die: a second `rider` action on its second activity, each with its own `if` on the
+- The damage bonus prompt opens after the damage roll: an added activity taken there rolls its damage just after the use's own.
+  An added activity with nothing to choose is added before the roll, as automatic bonuses are.
+- Divine Smite's Fiend/Undead die: a second `activity` bonus on its second activity, each with its own `if` on the
   target's type (as today's per-action `if`).
 
 ### Compatibility
 
 Kept as views over the list, so macros, CAT (3 references) and CPR (1) see what they see now: `workflow.otherActivity`
-(the own rider's), `ammunitionActivity`, `otherDamageRolls` / `Detail` / `Total`, `otherDamageMatches`,
+(the own other activity's), `ammunitionActivity`, `otherDamageRolls` / `Detail` / `Total`, `otherDamageMatches`,
 `otherConsumed`, `otherSaveActivity`, `otherEffectTargets`, `activity.otherActivity`, the `ammunition` roll tag and
 `midiAmmunition`.
 
@@ -135,13 +136,13 @@ Kept as views over the list, so macros, CAT (3 references) and CPR (1) see what 
 
 | Now | After |
 |---|---|
-| The ammunition's effects share the other activity's targets; its save gates them only when the item has no other activity (the recorded compromise) | Each rider has its own targets, gated only by its own save. `otherEffectTargets` is the own rider's alone |
+| The ammunition's effects share the other activity's targets; its save gates them only when the item has no other activity (the recorded compromise) | Each added activity has its own targets, gated only by its own save. `otherEffectTargets` is the own other activity's alone |
 | The item's own other activity's cost: dnd5e's usage dialog, never a slot | A row in the offer at the hit, with the slot or scaling select; no cost: never asked, as now |
-| One label for all other damage | A label per rider |
+| One label for all other damage | A label per added activity |
 | An ammunition activity's damage is always added | Added, or replacing the base damage part when the ammunition's `damage.replace` is set |
-| A target failing the other activity's use condition takes no damage and rolls no save, but gets its effects | It gets nothing from that rider |
+| A target failing the other activity's use condition takes no damage and rolls no save, but gets its effects | It gets nothing from it |
 | A second augmenting activity needs a triggered use and its own card | Any number, on the use's card |
-| `otherConsumed` / `otherDeclined` / `otherScaling` on the card | `state.riders`; old cards read |
+| `otherConsumed` / `otherDeclined` / `otherScaling` on the card | `state.addedActivities`; old cards read |
 
 Nothing else is meant to change: an item with its own other activity, "of Slaying" ammunition, both together, the
 attack-rider overlays (batch 199) and attack per target (batch 81) behave as now.
@@ -151,10 +152,10 @@ attack-rider overlays (batch 199) and attack per target (batch 81) behave as now
 | Step | What | Size | Tests |
 |---|---|---|---|
 | 0 | Pin present behaviour before touching it: batches 40 (ammunition), 28 (other consumption), 15, 75, 81, 199, 77/98 pass; add tests for "own other and ammunition both with effects and a save" and "a card from before, rebuilt" | tests only | +4 |
-| 1 | The list replaces the two lanes; `settleRiders`; no behaviour change beyond the ammunition's own effect targets | 250–350 lines touched in ~10 files, net about ±50 | the batches above; one full suite |
-| 2 | Riders at the hit: `addRider` and the list on the card, the bonus kind `rider` (the existing prompt, slot select and cost budget), the cast level on the rider's effects, concentration, the `casts` event, labels, `tags.use.riders`. Content: Divine, Searing and Shining Smite as rider bonuses | 60–90 new lines | new batch, ~10 |
+| 1 | The list replaces the two lanes; `settleAdded`; no behaviour change beyond the ammunition's own effect targets | 250–350 lines touched in ~10 files, net about ±50 | the batches above; one full suite |
+| 2 | Added activities at the hit: `addActivity` and the list on the card, the bonus kind `activity` (the existing prompt, slot select and cost budget), the cast level on the added activity's effects, concentration, the `casts` event, labels, `tags.use.added`. Content: Divine, Searing and Shining Smite as added activity bonuses | 60–90 new lines | new batch, ~10 |
 | 3 | Replace: the mode, the per-target exclusion, the card mark; ammunition that replaces | 40–70 lines | 3–4 |
-| 4 | A save per rider (after a probe of the note-save path with a player-owned target) | 60–120 lines | 4–5 |
+| 4 | A save per added activity (after a probe of the note-save path with a player-owned target) | 60–120 lines | 4–5 |
 
 Steps 1–3: about 400–550 lines touched, about 200–280 net new. Step 1 is the risk: it is the most used block in the
 module; the ammunition checkpoint (`~/Documents/midi-ammunition-checkpoint-2026-09-20.md`) records that splitting the
@@ -164,50 +165,58 @@ step 1 greps every consumer of each field it moves and step 0 comes first.
 ## Progress
 
 - **Step 0** done (tests `c2304d2`): baseline of batches 40, 28, 15, 75, 81, 199 (83 tests); pins 40.3.10-40.3.13.
-- **Step 1** done: `lib/riders.ts` (`Rider`), `workflow.riders` / `workflow.rider(id)`; the use conditions, the other
-  damage roll (each roll tagged with its rider), the damage detail (`midiRider`), the per-target damage and save
-  multiplier, the save behind the other damage and the effect functions loop over the riders; the single names are the
-  own rider's. Decision 7 is in (pin 40.3.12 changed with it). Batches 40, 28, 15, 75, 81, 199, 10, 17, 87, 46, 101,
-  126, 77: 267 pass. Left for step 2, where they are needed: the list on the card (`state.riders`, generic match
-  keys), the one settle point in place of the four consumption checks, a label per rider on the card. Not yet run:
+- **Step 1** done: `lib/addedActivities.ts` (`AddedActivity`), `workflow.addedActivities` / `workflow.addedActivity(id)`; the use conditions, the other
+  damage roll (each roll tagged with its added activity), the damage detail (`midiAdded`), the per-target damage and save
+  multiplier, the save behind the other damage and the effect functions loop over the added activities; the single names are the
+  own other activity's. Decision 7 is in (pin 40.3.12 changed with it). Batches 40, 28, 15, 75, 81, 199, 10, 17, 87, 46, 101,
+  126, 77: 267 pass. Left for step 2, where they are needed: the list on the card (`state.addedActivities`, generic match
+  keys), the one settle point in place of the four consumption checks, a label per added activity on the card. Not yet run:
   the full suite.
+
+- **Full suite** after step 1 (2026-12-13, 104 minutes): 2,940 pass, 41 fail, 42 pending. None traced to step 1:
+  21 pass on a fresh reload (batches 202, 205, 213, 215, the cleanup-hook timeouts, 90.16, 191.10/11: long-run state);
+  10 fail the same way on the build before step 1 (world 3.7, 30.1, 30.3, 47.10, 147.32, 159.6, 185.7, 214.9, 178.35,
+  178.37: stale tests or world state); the rest are intermittent on old builds too (8.6/8.7, 76.6, 216.10, batch 27).
+- **Names** (2026-12-13): "rider activity" became "added activity" in code and here; the bonus kind `rider` (the
+  bonus's own code does the work) became `custom`, rollBonuses contract 5.
 
 ## Decisions
 
 Made (Tim, 2026-12-12); none open:
 
-1. **Name**: rider activity.
-2. **Cost prompt**: a rider activity with a cost, the item's own other activity included, is offered as a row in the
+1. **Name**: added activity (first "rider activity"; changed 2026-12-13, as dnd5e's riders and midi's bonus kind
+   `rider` were other things; that bonus kind is renamed `custom`).
+2. **Cost prompt**: a added activity with a cost, the item's own other activity included, is offered as a row in the
    bonus prompt, with the slot or scaling select; dnd5e's usage dialog is no longer opened for it. One **without a
    cost is never asked: it always rides**, as now (a spider is not asked whether to inject its poison). Automatic
    consumption where it is configured stays automatic.
-3. **A spell taken as a rider counts as cast**, at step 2.
+3. **A spell taken as an added activity counts as cast**, at step 2.
 4. **Several saves per use** (step 4): through the note-save path.
 
-5. **Replace, as dnd5e does**: a replacing rider's damage takes the place of the base activity's base damage part
+5. **Replace, as dnd5e does**: a replacing added activity's damage takes the place of the base activity's base damage part
    only (its other parts and bonus damage stay), and the ammunition's own `system.damage.replace` says so for an
-   ammunition rider. For a rider that is not ammunition, the rule's action says it (`"mode": "replace"`).
+   ammunition's activity. For an added activity that is not ammunition, the rule's action says it (`"mode": "replace"`).
 6. **The old single names stay for good** (`workflow.otherActivity`, `otherDamageRolls`, `otherEffectTargets`...): they
-   mean the item's own other activity (the roll list: every rider's rolls), beside the new `workflow.riders`. Nothing is
+   mean the item's own other activity (the roll list: every added activity's rolls), beside the new `workflow.addedActivities`. Nothing is
    deprecated.
-7. **A use condition gates the whole rider for that target**: a target the rider's use condition excludes gets nothing
+7. **A use condition gates the whole added activity for that target**: a target the added activity's use condition excludes gets nothing
    from it, its effects included (today it still got the effects unless an effect condition was set too).
 
 ## Verified (2026-12-12)
 
-- **Another item's activity as a rider, with its own condition, save and effect** (probe): an undead target took its
+- **Another item's activity as an added activity, with its own condition, save and effect** (probe): an undead target took its
   2d6, rolled its save and got its effect; a humanoid excluded by its use condition took none of its damage and rolled
   no save (but see decision 7).
-- **A critical doubles a rider's dice** (probe: 2d6 to 4d6). **Concentration does not start** by itself (probe): step 2
+- **A critical doubles an added activity's dice** (probe: 2d6 to 4d6). **Concentration does not start** by itself (probe): step 2
   calls `actor.beginConcentrating`.
 - **The workflow's activity is not one object through a use** (probe: `_otherActivity` set on it at the start was gone
-  by the attack roll; it is prepared again after updates). Riders live on the workflow and the card, never on the
+  by the attack roll; it is prepared again after updates). Added activities live on the workflow and the card, never on the
   activity.
 - **The base damage part**: dnd5e marks it on the roll's config (`roll.base = true`, `AttackActivity#_processDamagePart`),
   not on the finished roll's options; midi sees the config before rolling and can tag that roll, so "replace the base
   part only" is possible.
 - **A rule's save reaches a player-owned creature's owner**: `rollBy` (`M:lib/entries/activityActions.ts:210`) asks
   through the request core (its deadline, the GM able to roll) and notes the result in the card's saves section.
-- **The rider's item's rules**: a `who: self` rule is already collected for every use of its owner (how a smite's rule
-  fires on a weapon's use), so nothing changes in collection; a new tag (`tags.use.riders`, the riders' identifiers)
+- **The added activity's item's rules**: a `who: self` rule is already collected for every use of its owner (how a smite's rule
+  fires on a weapon's use), so nothing changes in collection; a new tag (`tags.use.added`, their items' identifiers)
   lets such a rule ask whether its item rides this use.

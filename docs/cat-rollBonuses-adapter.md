@@ -52,7 +52,7 @@ function toCandidate(bonus, query, all) {
   if (!bonus.initialized) bonus.initialize(query.workflow);
   const isDamage = bonus instanceof DamageBonus;
   const spender = bonus.actor?.uuid && bonus.actor.uuid !== query.actor.uuid ? bonus.actor.uuid : undefined;
-  const effectFor = () => bonus.roll.formula === "0" ? { kind: "rider" }
+  const effectFor = () => bonus.roll.formula === "0" ? { kind: "custom" }
     // A damage add without its own critical rule is critical as the damage roll is; canCrit false: never
     : { kind: "add", formula: bonus.roll.formula, ...(bonus.canCrit === false ? { critical: "never" } : {}) };
   // midi's level n is CAT's scalingIncrease n - 1
@@ -125,7 +125,7 @@ function toInputs([type, fields]) {
   row; changing one ticks the row and calls `configure`, whose answer becomes the row's label, cost badges, how many
   creatures it may pick (`maxTargets`) and whether it can be taken (`disabled`). The ticked bonus is applied as
   configured; `ctx.selection` carries the choices to `apply` and `onChosen`.
-- **Application order.** Chosen bonuses apply as replace, reroll, add, outcome, riders: a reroll doesn't drop an add.
+- **Application order.** Chosen bonuses apply as replace, reroll, add, outcome, custom ones: a reroll doesn't drop an add.
 - **Costs.** A candidate is offered only while its cost fits what the roll's earlier choices left. With `spendsOwnCost`
   midi doesn't spend it; `use()` does. A `spender`'s resources pay, not the roller's.
 - **Third parties.** `approve` is awaited before the bonus is applied; false means it isn't applied and nothing is

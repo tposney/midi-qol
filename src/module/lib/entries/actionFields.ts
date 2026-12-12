@@ -2,7 +2,7 @@ import type { BonusEffect } from "../../services/rollBonuses/rules.js";
 
 /* Reading an action's own fields (the flat format: `{ type, ...fields }`). Pure: no Foundry. */
 
-const BONUS_KINDS = new Set(["add", "reroll", "mode", "replace", "outcome", "critical", "rider"]);
+const BONUS_KINDS = new Set(["add", "reroll", "mode", "replace", "outcome", "critical", "custom"]);
 const isBonusEffect = (effect: Record<string, unknown>): effect is Record<string, unknown> & BonusEffect => typeof effect.kind === "string" && BONUS_KINDS.has(effect.kind);
 
 /** A bonus action's effect: its own fields (`kind`, `formula`...), less the action's controls */

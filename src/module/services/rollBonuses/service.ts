@@ -170,9 +170,10 @@ export let rollBonusesService: ReturnType<typeof defineService<RollBonusContribu
  * What rollBonuses reads from a candidate, by version: 1 the base fields; 2 chosen bonuses applied in
  * orderForApplication order, a damage `add` with its own damageType or critical as its own damage roll; 3 `apply`,
  * `iconHTML`, `description`, `when`, `spender`, `damageTypes`; 4 `scaling`, `inputs`, `targeting`, `configure`, the
- * selection on the context, a prompt provider's `ask` answering `{ id, selection }`.
+ * selection on the context, a prompt provider's `ask` answering `{ id, selection }`; 5 the effect kind `rider` (the
+ * bonus's own code does the work) is named `custom`, `usage` (a spell's slot chosen in the row).
  */
-export const ROLL_BONUSES_CONTRACT = 4;
+export const ROLL_BONUSES_CONTRACT = 5;
 
 /**
  * A bonus's formula as it will be rolled: its level and inputs (`@bonus.*`) and the roll's data filled in, simplified
@@ -408,7 +409,7 @@ export async function applyBonusEffect(roll: Roll, effect: BonusEffect, rollData
       }
       return roll;
     }
-    case "rider":
+    case "custom":
       return roll;
   }
 }

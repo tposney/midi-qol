@@ -159,7 +159,7 @@ async function flagCandidates(query: RollBonusQuery): Promise<BonusCandidate[]> 
         candidates.push({
           id: `${key.slice(flagPrefix().length)}#${selector}#${index}`, label: button.label, iconHTML: button.icon,
           phases: [phase], ...(failure ? { when: "failure" as const } : {}),
-          effect: parsed && "effect" in parsed ? parsed.effect : { kind: "rider" },
+          effect: parsed && "effect" in parsed ? parsed.effect : { kind: "custom" },
           optional: !forced, spendsOwnCost: true,
           // On a natural 1 only a reroll can help
           onFumble: button.value.includes("roll"),

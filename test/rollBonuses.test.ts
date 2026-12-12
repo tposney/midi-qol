@@ -39,13 +39,13 @@ describe("phases and order", () => {
     expect(shouldPrompt("postResult", { hasOptional: true, dismissed: false, outcome: { success: true, noDC: true } })).toBe(true);
   });
 
-  it("orderForApplication: replace, reroll, add, outcome, rider; priority within", () => {
+  it("orderForApplication: replace, reroll, add, outcome, custom; priority within", () => {
     const b = (id: string, effect: BonusEffect, priority?: number) => ({ id, effect, priority });
     const ordered = orderForApplication([
-      b("rider", { kind: "rider" }), b("add-low", { kind: "add", formula: "1" }, 1), b("crit", { kind: "critical" }),
+      b("custom", { kind: "custom" }), b("add-low", { kind: "add", formula: "1" }, 1), b("crit", { kind: "critical" }),
       b("add-high", { kind: "add", formula: "2" }, 9), b("reroll", { kind: "reroll", keep: "new" }), b("replace", { kind: "replace", formula: "20" })
     ]);
-    expect(ordered.map(o => o.id)).toEqual(["replace", "reroll", "add-high", "add-low", "crit", "rider"]);
+    expect(ordered.map(o => o.id)).toEqual(["replace", "reroll", "add-high", "add-low", "crit", "custom"]);
   });
 });
 

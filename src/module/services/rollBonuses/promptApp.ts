@@ -183,7 +183,7 @@ export class BonusPromptApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const ids = ticked.filter(id => !id.startsWith("resp:"));
     // Handlers re-render the dialog (new button ids), so take the buttons first; applied in orderForApplication order
     // so an add ticked above a reroll isn't rerolled away
-    const kindOf = (button: BonusPromptButton) => button.candidate?.effect?.kind ?? "rider";
+    const kindOf = (button: BonusPromptButton) => button.candidate?.effect?.kind ?? "custom";
     // Each ticked row as configured for its selection; a disabled one isn't taken
     const disabled = (id: string) => { const key = this.data.buttons?.[id]?.candidate?.id; return !!(key && this.#configured.get(key)?.disabled); };
     for (const id of ids) {
