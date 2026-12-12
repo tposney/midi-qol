@@ -6,7 +6,6 @@ import { hasConsumption } from "../activities/use.js";
 import { isMidiActivityType } from "../activities/midiActivity.js";
 import { GameSystemConfig, MODULE_ID, debugEnabled, error, i18n, i18nFormat, warn } from "../../midi-qol.js";
 import { TroubleShooter } from "../apps/TroubleShooter.js";
-import { cardOtherConsumption } from "../lib/cardState.js";
 import { dialogShown, heldKeys } from "../lib/rollKeys.js";
 import { averageDice } from "../patching.js";
 import { configSettings, safeGetGameSetting } from "../settings.js";
@@ -14,6 +13,7 @@ import { addRollTo, areMidiKeysPressed, callActivityHooks, displayDSNForRoll, ev
 import { Workflow } from "../Workflow.js";
 import { setDamageRollMinTerms } from "../activities/activityHelpers.js";
 import { isRollOf } from "./common.js";
+import { addedIdOfRoll, type AddedActivity } from "../lib/addedActivities.js";
 
 /*
  * MIXED wrap on each activity type's `rollDamage` (Heal's and Save's overrides included): some paths don't roll (a
@@ -81,7 +81,10 @@ async function midiRollDamage(activity: Activity, wrapped: RollDamage, config: R
   // Damage again for a completed use: a damage roll of its own, as dnd5e's
   if (workflow.readOnly || workflow.currentStep === "midi-qol.Completed")
     return Workflow.rerollDamage(workflow, activity, config, dialog, message);
-  if (config.midiOptions?.updateWorkflow !== false) workflow.clearDamageRules();
+  if (config.midiOptions?.updateWorkflow !== false) {
+    workflow.clearDamageRules();
+    workflow.otherDamageSettled = false;
+  }
   if (debugEnabled > 0) warn("rollDamage | Called", config, dialog, message);
   let result: Roll[] | void | undefined;
   let otherResult: Roll[] | undefined;
@@ -176,6 +179,7 @@ async function midiRollDamage(activity: Activity, wrapped: RollDamage, config: R
       && config.midiOptions?.updateWorkflow !== false) {
       if (!deferOtherDamage(activity, config, dialog)) otherResult = await rollOtherDamage(activity, config, dialog);
     }
+    if (config.midiOptions?.updateWorkflow !== false) workflow.otherDamageSettled = true;
     if (config.midiOptions?.updateWorkflow !== false) {
       // Neither the activity nor its other activity rolled: noDamage advances the workflow past WaitForDamageRoll
       // (as opposed to the user cancelling the roll)
@@ -228,15 +232,19 @@ function deferOtherDamage(activity: Activity, config: RollProcessConfig, dialog:
 /**
  * Roll the other damage: each of the use's added activities rolls its own (the item's own other activity, the loaded
  * ammunition's activity: SRD ammunition such as Arrow of Slaying carries its damage on an activity of its own).
+ * An activity added as the use ran is rolled once: a later roll of the others keeps its rolls.
+ * @param only roll just these (one added after the use's damage was rolled), keeping the others' rolls
  * @returns The other damage rolls, or undefined if none were rolled
  */
-export async function rollOtherDamage(activity: Activity, config: RollProcessConfig, dialog: RollDialogConfig): Promise<Roll[] | undefined> {
+export async function rollOtherDamage(activity: Activity, config: RollProcessConfig, dialog: RollDialogConfig, only?: AddedActivity[]): Promise<Roll[] | undefined> {
   const workflow = config.workflow as Workflow | undefined;
   if (!workflow) return undefined;
   // Build the other activity's and the ammunition's target matches (no-op if already built)
   await workflow.buildOtherDamageMatches();
   // An added activity whose condition matched no target is not rolled.
-  const sources = workflow.addedActivities.flatMap(added => {
+  const kept = (roll: Roll) => only ? !only.some(added => added.id === addedIdOfRoll(roll)) : workflow.addedActivity(addedIdOfRoll(roll)).source === "bonus";
+  const keptRolls = (workflow.otherDamageRolls ?? []).filter(kept);
+  const sources = (only ?? workflow.addedActivities.filter(added => !keptRolls.some(roll => addedIdOfRoll(roll) === added.id))).flatMap(added => {
     const source = added.activity;
     return source && (source.hasDamage || source.hasHealing || source.roll?.formula) && (!source.useCondition || !!added.damageMatches?.count) ? [{ added, source }] : [];
   });
@@ -254,11 +262,14 @@ export async function rollOtherDamage(activity: Activity, config: RollProcessCon
   // Undo the roll toggle since rollFormula will look at it as well
   if (sources[0].source.ac && workflow.rollOptions?.rollToggle) dialog.configure = !dialog.configure;
 
-  const otherResult: Roll[] = [];
+  const otherResult: Roll[] = [...keptRolls];
   for (const { added, source } of sources) {
-    const rolls = await rollOtherDamageSource(activity, source, added.source === "ammunition", otherConfig, dialog, config) ?? [];
+    // One added with no critical: its dice are not doubled by the use's
+    const sourceConfig = added.critical === "never" ? { ...otherConfig, isCritical: false, midiOptions: { ...otherConfig.midiOptions, isCritical: false } } : otherConfig;
+    const rolls = await rollOtherDamageSource(activity, source, added.source === "ammunition", sourceConfig, dialog, config, added.source === "bonus") ?? [];
     // Whose damage it is (the own other activity's unmarked, as it was)
     if (added.id !== "own") rolls.forEach(roll => foundry.utils.setProperty(roll, `options.${MODULE_ID}.added`, added.id));
+    if (added.source === "bonus") rolls.forEach(roll => { if (!foundry.utils.getProperty(roll, "options.flavor")) foundry.utils.setProperty(roll, "options.flavor", added.cardLabel); });
     otherResult.push(...rolls);
   }
   if (!otherResult.length) return undefined;
@@ -268,10 +279,11 @@ export async function rollOtherDamage(activity: Activity, config: RollProcessCon
 
 /** Roll one source of other damage. */
 async function rollOtherDamageSource(activity: Activity, source: Activity, isAmmunition: boolean, otherConfig: RollProcessConfig,
-  dialog: RollDialogConfig, config: RollProcessConfig): Promise<Roll[] | undefined> {
+  dialog: RollDialogConfig, config: RollProcessConfig, isAdded = false): Promise<Roll[] | undefined> {
   let otherActivity = source;
-  // Scaling of the item's own other activity, stored on the chat card by checkOtherActivityConsumption
-  const scaling = isAmmunition ? undefined : cardOtherConsumption(config.workflow?.chatCard).scaling;
+  // Scaling of the item's own other activity, stored on the chat card by checkOtherActivityConsumption (one added as
+  // the use ran is its activity at its own scaling already)
+  const scaling = isAmmunition || isAdded ? undefined : (config.workflow as Workflow | undefined)?.otherScaling;
   if (scaling) {
     const item = otherActivity.item.clone({ flags: { dnd5e: { scaling } } }, { keepId: true });
     // @ts-expect-error no dnd5e-types

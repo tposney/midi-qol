@@ -34,7 +34,12 @@ export type BonusEffect =
   | { kind: "outcome"; success: boolean }
   | { kind: "critical" }
   /** No change to the roll by midi: the bonus's own code does the work (its `apply` or `onChosen`). */
-  | { kind: "custom" };
+  | { kind: "custom" }
+  /**
+   * A use's damage roll: the activity (its uuid) is added to the use (lib/addedActivities.ts), bringing its own damage,
+   * use condition, save and effects; a spell's at the level of the slot chosen. critical "never": its dice aren't doubled
+   */
+  | { kind: "activity"; activity: string; mode?: "add" | "replace"; critical?: "never" };
 
 export interface Outcome { success?: boolean; isCritical?: boolean; isFumble?: boolean; noDC?: boolean }
 
@@ -91,7 +96,7 @@ export function shouldPrompt(phase: BonusPhase, s: { hasOptional: boolean; dismi
   return true;
 }
 
-const EFFECT_ORDER: Record<BonusEffect["kind"], number> = { replace: 0, reroll: 1, mode: 1, add: 2, outcome: 3, critical: 3, custom: 4 };
+const EFFECT_ORDER: Record<BonusEffect["kind"], number> = { replace: 0, reroll: 1, mode: 1, add: 2, outcome: 3, critical: 3, custom: 4, activity: 4 };
 
 /** Where a kind of effect comes in the application order (orderForApplication); unknown kinds last */
 export function effectOrder(kind: string | undefined): number {

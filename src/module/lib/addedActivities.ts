@@ -5,8 +5,8 @@ import type { TokenDocumentSet } from "./tokenDocumentSet.js";
 /*
  * Added activities: activities added to a use of another (the base activity), on that use's card. Each brings its own
  * damage (rolled in the use's other damage, tagged with it), use condition, save and effects. The use's added
- * activities, in order: the item's own other activity ("own"), the loaded ammunition's activity ("ammunition"); later
- * those a bonus adds when the use hits. Its state is the use's (the workflow holds it); its activity is looked up each
+ * activities, in order: the item's own other activity ("own"), the loaded ammunition's activity ("ammunition"), then
+ * those added as the use runs (a bonus of kind `activity` taken when it hits, `workflow.addActivity`). Its state is the use's (the workflow holds it); its activity is looked up each
  * time, as a use's activities are prepared again while it runs.
  * Not dnd5e's riders (what an enchantment adds to the item it enchants), nor the bonus kind `custom`.
  * Plan: docs/OtherActivities-2026-12-12.md.
@@ -14,7 +14,36 @@ import type { TokenDocumentSet } from "./tokenDocumentSet.js";
 
 export type AddedSource = "own" | "ammunition" | "bonus";
 
+/** What an activity added as the use runs is added with (Workflow#addActivity); kept on the use's card */
+export interface AddedOptions {
+  /** Its name on the card; none: its item's name */
+  label?: string;
+  /** A spell: the level it is cast at (its damage and effects scale from its own level) */
+  level?: number;
+  /** dnd5e's scaling, when not a spell's level */
+  scaling?: number;
+  mode?: "add" | "replace";
+  /** "never": its damage is not doubled by the use's critical */
+  critical?: "never";
+  /** A spell cast by being added: its concentration starts */
+  cast?: boolean;
+}
+
+/** An added activity as the card keeps it */
+export type StoredAdded = AddedOptions & { id: string, activity: string, matches?: string[] };
+
+type Scalable = Activity & { id: string, item: Item.Implementation & { system: { level?: number, activities: { get(id: string): Activity | undefined } } } };
+
 export class AddedActivity {
+  /** Its name on the card */
+  label: string | undefined;
+  /** dnd5e's scaling its damage and effects are worked out at; the level it was cast at */
+  scaling = 0;
+  level: number | undefined;
+  critical: "never" | undefined;
+  /** Its activity at its scaling: one copy for as long as the activity it is of stays the same object */
+  #scaled: { of: Activity, activity: Activity } | undefined;
+
   /** Its damage is added to the use's, or takes the place of the base activity's base damage part */
   mode: "add" | "replace" = "add";
   /** The targets its use condition matches: the ones it does anything to */
@@ -27,14 +56,41 @@ export class AddedActivity {
   effectTargetsOnSave: TokenDocumentSet | undefined;
 
   /**
-   * @param id its id within the use: "own", "ammunition"
+   * @param id its id within the use: "own", "ammunition", "added:<activity uuid>"
    * @param source where it comes from
    * @param resolve its activity now (none: the use has no such added activity)
    */
   constructor(readonly id: string, readonly source: AddedSource, readonly resolve: () => Activity | null | undefined) {}
 
   get activity(): Activity | undefined {
-    return this.resolve() ?? undefined;
+    const activity = this.resolve() ?? undefined;
+    if (!activity || !this.scaling) return activity;
+    if (this.#scaled?.of !== activity) {
+      const item = (activity as Scalable).item.clone({ flags: { dnd5e: { scaling: this.scaling } } }, { keepId: true }) as Scalable["item"];
+      this.#scaled = { of: activity, activity: item.system.activities.get((activity as Scalable).id) ?? activity };
+    }
+    return this.#scaled.activity;
+  }
+
+  /** Its name on the card, with the level a spell was cast at: Searing Smite (2nd Level) */
+  get cardLabel(): string {
+    const levelName = this.level === undefined ? undefined : (CONFIG as { DND5E?: { spellLevels?: Record<number, string> } }).DND5E?.spellLevels?.[this.level];
+    return `${this.label ?? this.activity?.item?.name ?? ""}${levelName ? ` (${game.i18n?.localize(levelName) ?? levelName})` : ""}`;
+  }
+
+  /**
+   * An activity added as the use runs
+   * @param stored what the card keeps of it
+   */
+  static fromStored(stored: StoredAdded): AddedActivity {
+    const added = new AddedActivity(stored.id, "bonus", () => fromUuidSync(stored.activity) as Activity | null);
+    const item = (fromUuidSync(stored.activity) as Scalable | null)?.item;
+    added.label = stored.label ?? item?.name;
+    added.level = stored.level;
+    added.scaling = stored.scaling ?? (stored.level !== undefined ? Math.max(0, stored.level - (Number(item?.system.level) || 0)) : 0);
+    added.mode = stored.mode ?? "add";
+    added.critical = stored.critical;
+    return added;
   }
 
   /** Whether it has a save or check of its own */

@@ -1231,6 +1231,8 @@ export type DamageApplicationOptions = {
     /** From midi's tray, which lists other damage for every target: whether each source's damage applies to this one. */
     otherApplies?: boolean;
     ammunitionApplies?: boolean;
+    /** By added activity id (those added as the use ran) */
+    addedApplies?: Record<string, boolean>;
     ammunitionSaveMultiplier?: number;
     sourceActorUuid?: string;
     /** The card the damage came from, for dnd5e's damage hooks (origin / originatingMessage) */

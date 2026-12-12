@@ -112,8 +112,8 @@ export interface BonusCandidate {
   onFumble?: boolean;
   /** True, or why it is not offered now. */
   validate?: (ctx: BonusContext) => true | string;
-  /** After it was applied: its consumption and side effects. */
-  onChosen?: (ctx: BonusContext & { roll: Roll }) => Promise<void> | void;
+  /** After it was applied: its consumption and side effects. False: its cost could not be paid (an added activity is then not added). */
+  onChosen?: (ctx: BonusContext & { roll: Roll }) => Promise<void | boolean> | void | boolean;
   /** Applies the bonus itself, in place of its effect (a macro value, a flag's own behaviour): returns the new roll. */
   apply?: (ctx: BonusContext, rollData: object) => Promise<Roll>;
   /** The prompt's icon for it (HTML), in place of the default die. */
@@ -171,7 +171,9 @@ export let rollBonusesService: ReturnType<typeof defineService<RollBonusContribu
  * orderForApplication order, a damage `add` with its own damageType or critical as its own damage roll; 3 `apply`,
  * `iconHTML`, `description`, `when`, `spender`, `damageTypes`; 4 `scaling`, `inputs`, `targeting`, `configure`, the
  * selection on the context, a prompt provider's `ask` answering `{ id, selection }`; 5 the effect kind `rider` (the
- * bonus's own code does the work) is named `custom`, `usage` (a spell's slot chosen in the row).
+ * bonus's own code does the work) is named `custom`, `usage` (a spell's slot chosen in the row), the effect kind
+ * `activity` (an activity added to the use), a same-type damage add taken after a critical's roll is doubled as
+ * the roll was (critical "never": not), `onChosen` may answer false.
  */
 export const ROLL_BONUSES_CONTRACT = 5;
 
@@ -410,6 +412,7 @@ export async function applyBonusEffect(roll: Roll, effect: BonusEffect, rollData
       return roll;
     }
     case "custom":
+    case "activity":
       return roll;
   }
 }
@@ -503,7 +506,9 @@ export async function applyOfferedBonus(bonus: OfferedBonus, ctx: BonusContext, 
       ctx.query.workflow.addTargetedDamageBonus({ targets: [...targets], amount: extra.total ?? 0,
         type: effect.damageType ?? rollType ?? "none", label: bonus.label });
     } else if (ctx.query.kind === "damage" && effect.kind === "add" && ctx.query.workflow
-      && ((effect.damageType && effect.damageType !== rollType) || effect.critical === "force" || effect.critical === "never")) {
+      && ((effect.damageType && effect.damageType !== rollType) || effect.critical === "force" || effect.critical === "never"
+        // Taken after a critical's roll: its dice are doubled as the roll's were, in a roll of its own
+        || (!bonus.apply && !!ctx.query.workflow.isCritical && /\dd\d|\)d\d/i.test(effect.formula)))) {
       // Its own damage roll: its type and its critical, not merged into the roll it was offered on
       const workflow = ctx.query.workflow;
       const isCritical = effect.critical === "force" ? true : effect.critical === "never" ? false : !!workflow.isCritical;
@@ -525,7 +530,13 @@ export async function applyOfferedBonus(bonus: OfferedBonus, ctx: BonusContext, 
     // Paid by its spender, else the roller; a spendIf cost only on that result against the roll's DC or AC
     const spender = bonus.spender ? fromUuidSync(bonus.spender) : undefined;
     if (!bonus.spendsOwnCost && spendsNow(bonus.spendIf, roll)) await spendBonusCost(spender instanceof Actor ? spender : ctx.query.actor, bonus.cost, bonus.label);
-    await bonus.onChosen?.({ ...ctx, roll });
+    const paid = await bonus.onChosen?.({ ...ctx, roll });
+    // An activity added to the use, once it is paid for: a spell at the level of its slot, cast by it
+    if (effect.kind === "activity" && paid !== false && ctx.query.workflow) {
+      const activity = fromUuidSync(effect.activity) as Activity | null;
+      if (activity) await ctx.query.workflow.addActivity(activity, { label: bonus.label, ...(bonus.spell ? { level: selection?.scaling ?? bonus.spell.level, cast: true } : {}),
+        ...(effect.mode ? { mode: effect.mode } : {}), ...(effect.critical ? { critical: effect.critical } : {}) });
+    }
   } catch (err) {
     reportServiceProblem("rollBonuses", bonus.contributor, `${bonus.label}: applying it failed`, err);
   }

@@ -892,7 +892,8 @@ function dropUnmatchedOtherDamage({ damages, options }: DamageCalcParams): void 
   const mo = options.midi;
   if (!mo) return;
   for (const damage of damages) {
-    if ((damage.midiAmmunition ? mo.ammunitionApplies : mo.otherApplies) === false) damage.value = 0;
+    const applies = damage.midiAmmunition ? mo.ammunitionApplies : damage.midiAdded ? mo.addedApplies?.[damage.midiAdded] : mo.otherApplies;
+    if (applies === false) damage.value = 0;
   }
 }
 

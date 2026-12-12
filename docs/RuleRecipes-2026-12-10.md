@@ -70,7 +70,16 @@ new trick.
   spell's level or higher, pact and method slots, empty ones disabled), `@bonus.scaling` its level; dnd5e spends the
   slot (`activity.consume`); a Bonus Action activation also costs the bonus action. No slot left: not offered.
 - **A level chosen in the prompt, the cost following it**: a candidate's `scaling` + `configure` (rollBonuses service).
-- **A spell's damage as a bonus on its owner's damage roll**: `"on": "roll.postResult"`, `"offer": "ask"`, the spell's
+- **An activity added to its owner's hit** (the smites: its own damage, use condition, save and effects on the weapon's
+  card; lib/addedActivities.ts): a rule on the spell, `"on": "roll.postResult"`, `"who": { "is": "self" }`,
+  `"offer": "ask"` (none: always, unasked, the lowest slot), the spell's `activity`,
+  `"if": "event.kind === 'damage' && tags.use.attack === 'mwak' && !!tags.result.hit"`; a `bonus` action
+  `"kind": "activity", "chooseSlot": true, "rolls": "damage"`. Taken, the slot (and Bonus Action) is spent, the
+  activity's damage is rolled at the slot's level as the use's other damage (doubled by a critical unless
+  `"critical": "never"`), its effects reach the target at that level and a concentration spell starts concentrating.
+  An action's own `activity` and `if` pick between activities (Divine Smite's Fiend or Undead damage,
+  `tags.target.type`). From a macro: `workflow.addActivity(activity, { level, label })` (nothing is spent).
+- **A formula as a bonus on its owner's damage roll**: `"on": "roll.postResult"`, `"offer": "ask"`, the spell's
   `activity`, `"if": "event.kind === 'damage' && tags.use.attack === 'mwak' && !!tags.result.hit"` (a roll bonus's
   condition sees the roll's single target); a `bonus` action `"kind": "add", "formula": "(@bonus.scaling + 1)d8",
   "damageType": "radiant", "chooseSlot": true, "rolls": "damage"`. A typed add is its own roll on the use's card (dnd5e's

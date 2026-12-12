@@ -177,6 +177,18 @@ step 1 greps every consumer of each field it moves and step 0 comes first.
   21 pass on a fresh reload (batches 202, 205, 213, 215, the cleanup-hook timeouts, 90.16, 191.10/11: long-run state);
   10 fail the same way on the build before step 1 (world 3.7, 30.1, 30.3, 47.10, 147.32, 159.6, 185.7, 214.9, 178.35,
   178.37: stale tests or world state); the rest are intermittent on old builds too (8.6/8.7, 76.6, 216.10, batch 27).
+- **Step 2, first part** (2026-12-13): `workflow.addActivity(activity, { label, level, scaling, mode, critical, cast })`;
+  the list on the card (`state.addedActivities`, each with the targets its use condition matched; a rebuilt use reads
+  it back; the damage tray applies each by id); the bonus effect kind `activity` (the existing prompt, slot select,
+  cost budget, standing choices; `onChosen` answering false = not paid, not added); the action's own `activity`; its
+  damage rolled at its level with the use's other damage (once: a re-roll keeps it), `critical: "never"`; its effects
+  at its cast level under its own concentration; the card's other damage label names it and its level; a same-type
+  after-roll damage add follows the critical. Divine, Searing and Shining Smite are `activity` bonuses. Tests: new
+  batch 221 (9), content 218.29, 218.37, 218.57, 218.58.
+  Always taken after the damage roll (the bonus prompt's point), never before it. Left: the item's own other
+  activity's cost as a row of the prompt and the one settle point; the `casts` event; `tags.use.added`; with a use
+  that has its own save, contributors' damage bonuses are offered after the saves, so an activity added there brings
+  no save of its own until step 4.
 - **Names** (2026-12-13): "rider activity" became "added activity" in code and here; the bonus kind `rider` (the
   bonus's own code does the work) became `custom`, rollBonuses contract 5.
 

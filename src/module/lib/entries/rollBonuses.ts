@@ -17,6 +17,8 @@ import { hasUsedReaction } from "../../utils.js";
  * uses, else the item's: Lucky's Luck Points); its `limit` is checked when it is offered and spent when it is chosen.
  * `bonus.rolls` names the roll kinds it is for (all when absent). Its `if` is evaluated when the roll's bonuses are
  * collected, with `event.kind` the roll's kind (not yet the roll itself).
+ * A bonus of kind `activity` adds the entry's activity (or the action's own `activity`) to the use whose damage roll
+ * it is offered on (lib/addedActivities.ts): a smite's damage, save and effects on the weapon's card.
  * `toggle` applies while on; `reaction` asked as `ask`, costing the reaction too; someone else's entry (a near one,
  * `who: { within }`) is decided by its holder (asked for ask/reaction, through the request core) and paid by them.
  */
@@ -80,7 +82,7 @@ function slotUsage(actor: Actor.Implementation, activity: Activityish | undefine
     } } : {}),
     spendsOwnCost: true,
     onChosen: async ctx => {
-      if (!await consumeUsage(activity as Parameters<typeof consumeUsage>[0], usageConfig(choices, ctx.selection?.usage, { resources: ownTargets }))) return;
+      if (!await consumeUsage(activity as Parameters<typeof consumeUsage>[0], usageConfig(choices, ctx.selection?.usage, { resources: ownTargets }))) return false;
       await spendBonusCost(actor, midiPart, label);
     }
   };
@@ -111,12 +113,19 @@ async function entryCandidates(query: RollBonusQuery): Promise<BonusCandidate[]>
     if (!limitAllows(f, context)) continue;
     const conditionData = conditionDataFor(f, conditionContext);
     if (!await entryHolds(f, conditionData)) continue;
-    const activity = entryActivity(f);
-    const item = activity?.item ?? (f.document instanceof Item ? f.document : undefined);
+    const entryActivityOf = entryActivity(f);
+    const item = entryActivityOf?.item ?? (f.document instanceof Item ? f.document : undefined);
     const spellLevel = (item?.type as string) === "spell" ? Number((item?.system as { level?: number }).level) || 0 : undefined;
     for (const [index, action] of f.entry.do.entries()) {
-      const bonus = bonusEffectOf(action);
+      let bonus = bonusEffectOf(action);
       if (!bonus) continue;
+      // The action's own activity (of the entry's item), else the entry's: what it costs, and for the kind `activity`
+      // the activity added to the use
+      const activity = (typeof action.activity === "string" && item ? activityOf(item, action.activity) as Activityish | undefined : undefined) ?? entryActivityOf;
+      if (bonus.kind === "activity") {
+        if (!activity?.uuid || !query.workflow) continue;
+        bonus = { ...bonus, activity: activity.uuid };
+      }
       const rolls = action.rolls === undefined ? undefined : [action.rolls].flat() as BonusRollKind[];
       if (rolls && !rolls.includes(query.kind)) continue;
       // An action's own condition: one of several bonuses (an extra die against a creature type)
@@ -138,7 +147,7 @@ async function entryCandidates(query: RollBonusQuery): Promise<BonusCandidate[]>
         ...(holder ? { spender: holder.uuid ?? undefined } : {}),
         ...(holder && asks ? { approve: async () => (await askOffers(holder, `${holder.name}: ${label} (${query.actor.name})`, [offerOption(f, "take")])).length > 0 } : {}),
         onChosen: async ctx => {
-          await slot?.onChosen?.(ctx);
+          if (await slot?.onChosen?.(ctx) === false) return false;
           await spendEntryLimit(f, context);
         }
       });

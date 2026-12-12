@@ -23,6 +23,8 @@ export const STATE_KEYS = [
   "otherConsumed",
   "otherDeclined",
   "otherScaling",
+  // The activities added to the use as it ran (lib/addedActivities.ts StoredAdded), in order
+  "addedActivities",
   // The ammunition's data when its last piece was spent (autoDestroy): the use's damage still rolls with it
   "ammunitionData",
   // When the use started: the actor in a combat, and on its turn
@@ -123,6 +125,7 @@ export function cardStateSchema() {
       // A damage roll on its own (Workflow#damageOnly)
       damageOnly: bool(),
       otherConsumed: new ObjectField({ ...unset, nullable: true }), otherDeclined: bool(), otherScaling: num(),
+      addedActivities: new ArrayField(new ObjectField(), unset),
       ammunitionData: new ObjectField(unset),
       inCombat: bool(), isTurn: bool(),
       deferredConcentration: new ObjectField({ ...unset, nullable: true }),
@@ -272,6 +275,8 @@ export interface CardState {
   otherDamageMatched?: boolean; ammunitionDamageMatched?: boolean;
   damageOnly?: boolean;
   otherConsumed?: Record<string, unknown> | null; otherDeclined?: boolean; otherScaling?: number | null;
+  /** The activities added to the use as it ran: { id, activity, label?, level?, scaling?, mode?, critical?, matches? } */
+  addedActivities?: { id: string, activity: string, matches?: string[] }[];
   ammunitionData?: Record<string, unknown>;
   inCombat?: boolean; isTurn?: boolean;
   deferredConcentration?: Record<string, unknown> | null;

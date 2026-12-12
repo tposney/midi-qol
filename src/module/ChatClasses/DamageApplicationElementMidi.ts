@@ -4,6 +4,7 @@ import { TroubleShooter } from "../apps/TroubleShooter.js";
 import { displayTokenName, setupDamageDetails } from "../utils.js";
 import { prepareDamageListToJSON, requestReverseDamageCard } from "../GMAction.js";
 import { Workflow } from "../Workflow.js";
+import { addedIdOfRoll } from "../lib/addedActivities.js";
 import { cardMidiState, cardSourceActor, cardDamageRolls, cardTargetDetail, storedMidiFlag, cardDamageMatches } from "../lib/cardState.js";
 import { CalcDamageOptions, CombinedTargetDescriptor, DamageApplicationOptions, DamageDescription, DamageListEntry, Dnd5eSystem } from "../../globals.js";
 
@@ -35,16 +36,16 @@ export class DamageApplicationElementMidi extends globalThis.dnd5e.applications.
     this.damageType = this.dataset.damageType ?? "defaultDamage";
     super.connectedCallback();
     const rolls: Roll[] = cardDamageRolls(this.chatMessage, this.damageType);
-    // The ammunition's other damage is kept apart: it applies by its own condition and save.
-    const isAmmunition = (r: Roll) => !!foundry.utils.getProperty(r, `options.${MODULE_ID}.ammunition`);
-    const damagesOf = (group: Roll[], midiAmmunition: boolean) => (game.system as Dnd5eSystem).dice
+    // Each added activity's other damage is kept apart: it applies by its own condition and save.
+    const damagesOf = (group: Roll[], id: string) => (game.system as Dnd5eSystem).dice
       .aggregateDamageRolls(group, { respectProperties: true }).map(roll => ({
         properties: new Set(roll.options.properties ?? []),
         type: roll.options.type,
         value: Math.max(0, roll.total ?? 0),
-        ...(midiAmmunition ? { midiAmmunition } : {})
+        ...(id === "ammunition" ? { midiAmmunition: true } : id !== "own" ? { midiAdded: id } : {})
       }));
-    this.damages = [...damagesOf(rolls.filter(r => !isAmmunition(r)), false), ...damagesOf(rolls.filter(isAmmunition), true)];
+    const ids = [...new Set(["own", ...rolls.map(addedIdOfRoll)])];
+    this.damages = ids.flatMap(id => damagesOf(rolls.filter(r => addedIdOfRoll(r) === id), id));
     this.targetList?.buildTargetsList();
   }
 
@@ -316,6 +317,9 @@ export class DamageApplicationElementMidi extends globalThis.dnd5e.applications.
           const token = targetDetails.token ?? uuid;
           if (otherMatches) foundry.utils.setProperty(options, "midi.otherApplies", otherMatches.includes(token));
           if (ammunitionMatches) foundry.utils.setProperty(options, "midi.ammunitionApplies", ammunitionMatches.includes(token));
+          // Those added as the use ran, by id
+          const added = Object.fromEntries((midi?.state?.addedActivities ?? []).filter(a => a.matches).map(a => [a.id, a.matches!.includes(token)]));
+          if (Object.keys(added).length) foundry.utils.setProperty(options, "midi.addedApplies", added);
           if (targetDetails.saveMults?.ammunition !== undefined)
             foundry.utils.setProperty(options, "midi.ammunitionSaveMultiplier", targetDetails.saveMults.ammunition);
         }

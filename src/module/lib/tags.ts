@@ -311,6 +311,8 @@ export function registerMidiTags(): void {
     const identifier: unknown = workflow.ammunition?.system?.identifier;
     return typeof identifier === "string" && identifier ? identifier : undefined;
   }));
+  registerTag("use.added", use("Items whose activities are added to the use (its other activity's, the ammunition's, a smite taken on the hit), by identifier: tags.use.added.has('searing-smite')", ({ workflow }) =>
+    new Set(workflow.addedActivities.map(added => (added.activity?.item?.system as { identifier?: string } | undefined)?.identifier).filter((id): id is string => !!id))));
   registerTag("target.cover", target("Cover from the use (none, half, threeQuarters, total)", ({ workflow, target: targetDocument }) =>
     targetDocument && workflow.token ? coverFor(workflow.token, targetDocument, { activity: workflow.activity }).level : undefined));
   registerTag("target.flying", target("Flying (the fly status, or a hover/fly speed while not prone)", context => {

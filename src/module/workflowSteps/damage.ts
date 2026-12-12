@@ -18,6 +18,8 @@ export function registerDamageSteps(): void {
         await workflow.checkOtherActivityConsumption();
       }
     }
+    // The other damage roll waited for the own other activity's cost and it was not used: the other added activities' damage
+    await workflow.rollDeferredOtherDamage(true);
     // No-op if rollOtherDamage already built them
     await workflow.buildOtherDamageMatches();
 

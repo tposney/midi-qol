@@ -33,7 +33,7 @@ import { TeleportOption } from "./activities/teleport.js";
 import { cardWorkflowOptions, inheritableWorkflowOptions } from "./lib/workflowOptionsCodec.js";
 import { eventModifiers } from "./lib/rollKeys.js";
 import { TokenDocumentSet, hookTarget, tokenOf } from "./lib/tokenDocumentSet.js";
-import { AddedActivity, addedIdOfDamage, addedIdOfRoll } from "./lib/addedActivities.js";
+import { AddedActivity, addedIdOfDamage, addedIdOfRoll, type AddedOptions, type StoredAdded } from "./lib/addedActivities.js";
 import type { TagSnapshot } from "./lib/tags.js";
 import { chosenEffectId, rolledDamageTypeChoice, type ChoiceValue, type StoredChoice } from "./lib/choices.js";
 import { RecordFacts, attributionMap, attributionTriples, cardDamageRolls, cardMidi, rollTypeOf, cardOtherConsumption, messagesFrom, recordList, storedMidiFlag } from "./lib/cardState.js";
@@ -1328,17 +1328,83 @@ export class Workflow {
   readonly #ownAdded = new AddedActivity("own", "own", () => this.activity.otherActivity);
   readonly #ammunitionAdded = new AddedActivity("ammunition", "ammunition", () => this.ammunitionActivity && this.ammunitionActivity !== this.otherActivity ? this.ammunitionActivity : undefined);
 
+  /** Those added as the use runs (addActivity), by id; the card keeps what they were added with (state.addedActivities) */
+  readonly #moreAdded = new Map<string, AddedActivity>();
+
+  #storedAdded(): StoredAdded[] {
+    return this.#persisted.scalar<StoredAdded[]>("addedActivities", []);
+  }
+
   /** The use's added activities, in order: those whose activity the use has */
   get addedActivities(): AddedActivity[] {
-    return [this.#ownAdded, this.#ammunitionAdded].filter(added => !!added.activity);
+    const more = this.#storedAdded().map(stored => {
+      let added = this.#moreAdded.get(stored.id);
+      if (!added) {
+        // A rebuilt use: from the card, with the targets its use condition matched
+        added = AddedActivity.fromStored(stored);
+        if (stored.matches) added.damageMatches = new TokenDocumentSet(stored.matches.map(uuid => fromUuidSync(uuid)).filter((d): d is TokenDocument.Implementation => d instanceof TokenDocument));
+        this.#moreAdded.set(stored.id, added);
+      }
+      return added;
+    });
+    return [this.#ownAdded, this.#ammunitionAdded, ...more].filter(added => !!added.activity);
   }
 
   /**
-   * One of the use's added activities, by id ("own", "ammunition"), whether or not the use has its activity
+   * One of the use's added activities, by id ("own", "ammunition", "added:<activity uuid>"); the own other activity's
+   * for an id the use doesn't have
    * @param id its id
    */
   addedActivity(id: string): AddedActivity {
-    return id === "ammunition" ? this.#ammunitionAdded : this.#ownAdded;
+    if (id === "ammunition") return this.#ammunitionAdded;
+    if (id === "own") return this.#ownAdded;
+    return this.addedActivities.find(added => added.id === id) ?? this.#ownAdded;
+  }
+
+  /** The use's damage roll has rolled (or deferred) its added activities' damage: one added later rolls its own */
+  otherDamageSettled = false;
+
+  /**
+   * Adds an activity to this use (lib/addedActivities.ts): its damage is rolled with the use's other damage, and its
+   * use condition, save and effects apply to the use's targets. Nothing is spent here: its cost is the caller's.
+   * @param activity the activity, of any of the actor's items
+   * @param options its label, the level or scaling it is added at, "never" for no critical, `cast` for a spell cast by it
+   * @returns the added activity (the one already there when added before)
+   */
+  async addActivity(activity: Activity, options: AddedOptions = {}): Promise<AddedActivity | undefined> {
+    if (!activity?.uuid) return undefined;
+    const id = `added:${activity.uuid}`;
+    const existing = this.addedActivities.find(added => added.id === id);
+    if (existing) return existing;
+    const stored: StoredAdded = { id, activity: activity.uuid, ...options };
+    const added = AddedActivity.fromStored(stored);
+    this.#moreAdded.set(id, added);
+    this.#persisted.setScalar("addedActivities", [...this.#storedAdded(), stored]);
+    if (options.cast) await this.#beginAddedConcentration(added);
+    // The use's damage is rolled already (a bonus offered once the saves were known): its damage now
+    if (this.otherDamageSettled && !this.otherDamageConfig) {
+      const { config, dialog } = this.rollConfigs.damage ?? { config: { workflow: this, midiOptions: {} }, dialog: {} };
+      if (await rollOtherDamage(this.activity, config as RollProcessConfig, { ...dialog } as RollDialogConfig, [added])) await this.displayDamageRolls();
+    }
+    return added;
+  }
+
+  /** A concentration spell cast by being added: its concentration starts, ending the one it replaces */
+  async #beginAddedConcentration(added: AddedActivity): Promise<void> {
+    const activity = added.activity as (Activity & { requiresConcentration?: boolean }) | undefined;
+    if (!activity?.requiresConcentration) return;
+    try {
+      // @ts-expect-error no dnd5e-types
+      const { effects, limit } = this.actor.concentration ?? {};
+      // @ts-expect-error no dnd5e-types
+      if (effects?.size && effects.size >= (limit ?? 1)) await this.actor.endConcentration();
+      // @ts-expect-error no dnd5e-types
+      await this.actor.beginConcentrating(activity, { "flags.dnd5e.scaling": added.scaling });
+    } catch (err) {
+      const message = `${this.workflowName} could not begin concentration on ${activity.item?.name}`;
+      error(message, err);
+      TroubleShooter.recordError(err, message);
+    }
   }
 
   // Written for the damage tray; the workflow works them out before it uses them (buildOtherDamageMatches)
@@ -1914,6 +1980,9 @@ export class Workflow {
   }
 
   get otherDamageFlavor() {
+    // No other activity of its own: named after those added to it (Searing Smite (2nd Level))
+    const labels = this.otherActivity ? [] : this.addedActivities.filter(added => added.source === "bonus").map(added => added.cardLabel);
+    if (labels.length) return labels.join(", ");
     if (isActivityType(this.otherActivity, "heal")) return i18n("midi-qol.OtherHealingFlavor");
     if (this.otherActivity?.midiProperties?.displayActivityName) {
       return i18n(this.otherActivity.name);
@@ -3216,7 +3285,14 @@ export class Workflow {
 
   /** What the other activity's use consumed, false when declined or skipped, undefined until settled (on the card) */
   get otherConsumed(): object | false | undefined {
-    return cardOtherConsumption(this.chatCard).consumed;
+    // The use's own record first: a write to the card may still be on its way
+    if (this.#persisted.scalar<boolean>("otherDeclined", false)) return false;
+    return this.#persisted.scalar<object | null>("otherConsumed", null) ?? cardOtherConsumption(this.chatCard).consumed;
+  }
+
+  /** The scaling the other activity was used at, when it was chosen */
+  get otherScaling(): number | undefined {
+    return this.#persisted.scalar<number | null>("otherScaling", null) ?? cardOtherConsumption(this.chatCard).scaling;
   }
 
   #setOtherConsumption(consumed: object | false, scaling?: number | false) {
@@ -3290,16 +3366,28 @@ export class Workflow {
     // or without one (none: every target)
     if (this.otherDamageMatches === undefined) this.otherDamageMatches = await matching(this.otherUseCondition);
     if (this.ammunitionDamageMatches === undefined && this.#ammunitionAdded.activity) this.ammunitionDamageMatches = await matching(this.#ammunitionAdded.activity.useCondition);
+    // Those added as the use runs: kept on the card with them (the damage tray, a rebuilt use)
+    let stored = this.#storedAdded();
+    for (const added of this.addedActivities) {
+      if (added.source !== "bonus" || added.damageMatches !== undefined) continue;
+      added.damageMatches = await matching(added.activity?.useCondition);
+      stored = stored.map(s => s.id === added.id ? { ...s, matches: added.damageMatches!.uuids } : s);
+      this.#persisted.setScalar("addedActivities", stored);
+    }
   }
 
-  async rollDeferredOtherDamage(): Promise<void> {
+  /**
+   * The other damage roll deferred for the own other activity's cost
+   * @param withoutOwn the own other activity is not used (declined, or it applies to no target): only the others' damage
+   */
+  async rollDeferredOtherDamage(withoutOwn = false): Promise<void> {
     const config = this.otherDamageConfig;
-    if (!config || !this.otherActivityOrAmmunition) return;
+    if (!config || !this.addedActivities.length) return;
 
     const dialog = this.otherDamageDialog ?? {};
 
     try {
-      const otherResult = await rollOtherDamage(this.activity, config, dialog);
+      const otherResult = await rollOtherDamage(this.activity, config, dialog, withoutOwn ? this.addedActivities.filter(added => added.source !== "own") : undefined);
 
       if (otherResult) {
         await this.displayDamageRolls();
@@ -3486,21 +3574,21 @@ export class Workflow {
     const isSelfEffect = (ef: ActiveEffect.Implementation) => !!(ef.flags?.dae?.selfTarget || ef.flags?.dae?.selfTargetAlways);
     // One source's effects: chosen when it asks, then split between the creature using it and the targets.
     // hasEffects counts those for self too. The resolved effects, not the item's: a profile can name an effect not on the item
-    const lane = async (activity: Activity | undefined | null, targets: TokenDocumentSet, isOtherActivity: boolean) => {
+    const lane = async (activity: Activity | undefined | null, targets: TokenDocumentSet, isOtherActivity: boolean, added?: AddedActivity) => {
       let { applied, onSave } = await resolveEffects(activity);
       if (activity?.midiProperties?.chooseEffects && applied.length > 0 && targets.count > 0 && (isOtherActivity || chosenEffect === undefined)) {
         applied = await this.chooseEffects(applied, { activity, activityUuid: activity.uuid, isOtherActivity });
       }
       const self = [...applied, ...onSave].filter(isSelfEffect);
       return {
-        activity: activity ?? undefined, hasEffects: applied.length > 0, self, selfAlways: self.filter(ef => ef.flags?.dae?.selfTargetAlways),
+        activity: activity ?? undefined, added, hasEffects: applied.length > 0, self, selfAlways: self.filter(ef => ef.flags?.dae?.selfTargetAlways),
         applied: applied.filter(ef => !isSelfEffect(ef)), onSave: onSave.filter(ef => !isSelfEffect(ef))
       };
     };
     const main = await lane(this.activity, this.effectTargets, false);
     // Each added activity's effects (an item's own other activity and its ammunition both can have them)
     const addedLanes: { added: AddedActivity, lane: Awaited<ReturnType<typeof lane>> }[] = [];
-    for (const added of this.addedActivities) addedLanes.push({ added, lane: await lane(added.activity, added.effectTargets ?? new TokenDocumentSet(), true) });
+    for (const added of this.addedActivities) addedLanes.push({ added, lane: await lane(added.activity, added.effectTargets ?? new TokenDocumentSet(), true, added) });
     const ceSelfEffect = ceEffect && isSelfEffect(ceEffect);
     return { useCE, ceEffect, ceTargetEffect: ceEffect && !ceSelfEffect, ceSelfEffect, main, addedLanes };
   }
@@ -3566,6 +3654,22 @@ export class Workflow {
   }
 
   /**
+   * What DAE is given for one source's effects: an activity added at its own level (a smite cast with a 3rd level slot
+   * on a weapon's use) applies them at that level, under its own concentration
+   */
+  #laneEffectsData<T extends ReturnType<Workflow["effectsApplicationData"]>["doEffectsData"]>(data: T, added: AddedActivity | undefined): T {
+    if (!added || added.source !== "bonus" || !added.activity) return data;
+    const level = added.level ?? added.activity.relevantLevel;
+    const castData = { ...(data.metaData.flags["midi-qol"].castData ?? {}), castLevel: level, baseLevel: level - added.scaling, itemUuid: added.activity.item?.uuid };
+    return {
+      ...data, spellLevel: level,
+      concentrationUuid: getConcentrationEffect(this.actor, added.activity.item)?.uuid,
+      metaData: { flags: { ...data.metaData.flags, "midi-qol": { ...data.metaData.flags["midi-qol"], castData } } },
+      context: { ...data.context, flags: { dnd5e: { scaling: added.scaling, spellLevel: level } } }
+    };
+  }
+
+  /**
    * Each target's effects and statuses: the activity's, each added activity's, and CE
    * @param fx effectsResolve's result: the effects to apply, by source
    * @param data effectsApplicationData's result; its `doEffectsData` gets each target's damage
@@ -3581,7 +3685,7 @@ export class Workflow {
     const applyLane = async (lane: Lane, token: TokenDocument.Implementation, on: { effects: boolean, statuses: boolean, onSave: boolean }, afterEffects?: () => Promise<void>) => {
       if (!lane.activity) return;
       const apply = async (effects: ActiveEffect.Implementation[]) => {
-        if (effects.length) await globalThis.DAE.doActivityEffects(lane.activity, true, [token], effects.map(ef => ef.uuid), doEffectsData);
+        if (effects.length) await globalThis.DAE.doActivityEffects(lane.activity, true, [token], effects.map(ef => ef.uuid), this.#laneEffectsData(doEffectsData, lane.added));
       };
       if (on.effects) await apply(lane.applied);
       await afterEffects?.();
@@ -3634,7 +3738,7 @@ export class Workflow {
     const applySelf = async (lane: typeof main, targetsAffected: boolean) => {
       const effects = targetsAffected ? lane.self : lane.selfAlways;
       if (lane.activity && effects.length > 0 && selfToken) {
-        await globalThis.DAE.doActivityEffects(lane.activity, true, [selfToken], effects.map(ef => ef.uuid), data.doEffectsData);
+        await globalThis.DAE.doActivityEffects(lane.activity, true, [selfToken], effects.map(ef => ef.uuid), this.#laneEffectsData(data.doEffectsData, lane.added));
       }
       return effects;
     };
