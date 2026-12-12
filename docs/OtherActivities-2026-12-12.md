@@ -1,6 +1,6 @@
-# Several other activities per use: plan for review (2026-12-12)
+# Rider activities: several other activities per use (plan, 2026-12-12)
 
-Status: proposal, nothing built. Prefix `M:` = `src/module/`. Read against midi-next `8a1d6b19` plus today's
+Status: plan agreed in outline 2026-12-12 (decisions below), nothing built. Prefix `M:` = `src/module/`. Read against midi-next `8a1d6b19` plus today's
 uncommitted work (`MidiQOL.usage`, roll bonus card notes).
 
 ## Goal
@@ -12,7 +12,8 @@ One mechanism for an activity that augments another activity's use, on that use'
 - activities chosen when the use hits, from any item: the smites, and later Eldritch Smite, poisons, CAT's riders.
 
 Each contributes its own damage (added to, or replacing, the use's damage), its own save, its own effects, and its own
-cost. Called a **rider** below; the name is decision 1.
+cost. Each is a **rider activity**: an activity that rides on the base activity's use (dnd5e's riders are the same
+idea).
 
 ## What exists (verified by reading and by two probes on quench-test)
 
@@ -67,9 +68,10 @@ After the hits are known and before the damage roll, once: `settleRiders()` repl
 
 1. Riders are added: by rules at `use.hit` (a new action, below) and by `workflow.addRider(activity, options)`.
 2. Each rider's use condition gives its targets; none: dropped.
-3. Its cost: with a `usage` (chosen in the offer row), spent through `MidiQOL.usage.consume` (slot and consumption
-   targets, dnd5e's hooks); without one, as now (automatic, or dnd5e's dialog for the item's own other activity).
-   Refused or declined: dropped. A spell rider also spends its activation (Bonus Action) and, when its spell
+3. Its cost: none, it rides without asking. With one, it is a row of the offer at the hit (the riders rules offer and
+   the item's own other activity, in one dialog), with the slot or scaling select; taken, it is spent through
+   `MidiQOL.usage.consume` (slot and consumption targets, dnd5e's hooks); automatic where configured. Refused or
+   declined: dropped. A spell rider also spends its activation (Bonus Action) and, when its spell
    concentrates, starts concentration (`actor.beginConcentrating(activity, { scaling })`, as `M:Workflow.ts:3824` does).
 
 ### Damage, saves, effects, macros
@@ -81,7 +83,7 @@ After the hits are known and before the damage roll, once: `settleRiders()` repl
   (bonus damage stays). The card marks the replaced roll. dnd5e's own replacement of the weapon's base part by the
   ammunition's *base* damage (`system.damage.replace`) is dnd5e's and unchanged.
 - **Saves, first**: unchanged rule: one save per use, the first of the activity's own, then the riders in order.
-- **Saves, later** (step 4): a further saving rider rolls its save through the path rules' `save` action already uses
+- **Saves, later** (step 4, agreed): a further saving rider rolls its save through the path rules' `save` action already uses
   (a roll noted in the card's saves section, `M:lib/entries/rollNotes.ts`), giving that rider its own failed set.
 - **Effects**: the `other` and `ammunition` effect lanes (`M:Workflow.ts:3335-3610`) become a loop: each rider's effects
   reach the targets hit (those who failed, when the use's save is its own), by its own effect condition.
@@ -104,7 +106,8 @@ On the smite, replacing its triggered `use`:
 ```
 
 Offered in the existing rule-offers dialog (several smites: one dialog), each row with the slot select from
-`MidiQOL.usage` (a prompt control). Taken: `addRider` with that usage. Divine Smite's Fiend/Undead die: its second
+`MidiQOL.usage` (a prompt control). Taken: `addRider` with that usage. A spell taken this way counts as cast (the
+`casts` event). Divine Smite's Fiend/Undead die: its second
 activity as a second rider with a use condition on the target's type, or a `damage` rule at `use.damageRoll`.
 
 ### Compatibility
@@ -119,7 +122,7 @@ Kept as views over the list, so macros, CAT (3 references) and CPR (1) see what 
 | Now | After |
 |---|---|
 | The ammunition's effects share the other activity's targets; its save gates them only when the item has no other activity (the recorded compromise) | Each rider has its own targets, gated only by its own save. `otherEffectTargets` is the own rider's alone |
-| The item's own other activity's cost: dnd5e's dialog, never a slot | Unchanged by default; with a usage supplied, no dialog and slots allowed |
+| The item's own other activity's cost: dnd5e's usage dialog, never a slot | A row in the offer at the hit, with the slot or scaling select; no cost: never asked, as now |
 | One label for all other damage | A label per rider |
 | An ammunition activity's damage is always added | Added, or replacing the use's own damage (decision 2) |
 | A second augmenting activity needs a triggered use and its own card | Any number, on the use's card |
@@ -145,23 +148,48 @@ step 1 greps every consumer of each field it moves and step 0 comes first.
 
 ## Decisions
 
-1. **Name**: "rider" in rules and code, "Other activities" in the UI? (Core dnd5e has no word for it.)
-2. **Replace**: (a) what is replaced: all of the use's own damage, or only its base part as dnd5e does for the
-   ammunition's base damage (needs the base part identified in the roll: to check); (b) where it is said: a property
-   of the activity ("as a rider, my damage replaces"), with the rule action able to override: recommended; or read
-   from the ammunition's own `damage.replace`.
-3. **The own other activity's cost prompt**: stays dnd5e's dialog (no change), or moves to the same row-with-select
-   offer as riders at step 2?
-4. **A spell taken as a rider counts as cast** (the `casts` event, so reactions to a cast can answer): at step 2, or
-   later?
-5. **`otherEffectTargets`** and the other single-lane names: kept as views indefinitely, or deprecated towards
-   `workflow.riders`?
-6. **Several saves per use** (step 4): through the note-save path (cheaper, proposed), or the main save step run per
-   rider (the saves section then shows a row per target and rider)?
+Made (Tim, 2026-12-12):
 
-## Not verified yet
+1. **Name**: rider activity.
+2. **Cost prompt**: a rider activity with a cost, the item's own other activity included, is offered as a row in the
+   offer at the hit, with the slot or scaling select; dnd5e's usage dialog is no longer opened for it. One **without a
+   cost is never asked: it always rides**, as now (a spider is not asked whether to inject its poison). Automatic
+   consumption where it is configured stays automatic.
+3. **A spell taken as a rider counts as cast**, at step 2.
+4. **Several saves per use** (step 4): through the note-save path.
 
-- A rider's per-target use condition and a save, when its activity is another item's (the ammunition case suggests yes).
-- Whether dnd5e marks the base damage part on the rolled damage (decision 2a).
-- That a note-save reaches a player-owned target's owner (step 4).
-- The rules engine's collection point for "the used item's rules", for adding the rider's item.
+Open:
+
+5. **Replace**: (a) all of the base activity's own damage, or only its base part as dnd5e does for the ammunition's
+   base damage (feasible: see Verified); (b) said by a property of the rider activity, the rule able to override
+   (recommended), or read from the ammunition's `damage.replace`.
+6. **The old single names**. Macros and other modules read `workflow.otherActivity`, `workflow.otherDamageRolls`,
+   `workflow.otherEffectTargets` and the like, which assume one other activity. With a list there are two ways to keep
+   them working: (a) they stay for good, meaning "the item's own other activity" (and all riders' rolls for the roll
+   list), beside the new `workflow.riders`; (b) the same, but marked deprecated, to be removed some releases later so
+   that everything moves to `workflow.riders`. (a) costs nothing and breaks nobody; (b) is tidier later and makes CPR
+   and macro authors change. Proposed: (a).
+7. **A use condition gates the whole rider for that target**. Today the other activity's use condition stops its
+   damage and its save for a target, but that target still gets its effects unless an effect condition is set too
+   (the probe: a humanoid failing "undead only" took no damage, rolled no save, and still got the effect). Proposed:
+   a target the rider's use condition excludes gets nothing from it. This changes items that rely on the present
+   behaviour (none known; the lycanthrope overlays set both conditions).
+
+## Verified (2026-12-12)
+
+- **Another item's activity as a rider, with its own condition, save and effect** (probe): an undead target took its
+  2d6, rolled its save and got its effect; a humanoid excluded by its use condition took none of its damage and rolled
+  no save (but see decision 7).
+- **A critical doubles a rider's dice** (probe: 2d6 to 4d6). **Concentration does not start** by itself (probe): step 2
+  calls `actor.beginConcentrating`.
+- **The workflow's activity is not one object through a use** (probe: `_otherActivity` set on it at the start was gone
+  by the attack roll; it is prepared again after updates). Riders live on the workflow and the card, never on the
+  activity.
+- **The base damage part**: dnd5e marks it on the roll's config (`roll.base = true`, `AttackActivity#_processDamagePart`),
+  not on the finished roll's options; midi sees the config before rolling and can tag that roll, so "replace the base
+  part only" is possible.
+- **A rule's save reaches a player-owned creature's owner**: `rollBy` (`M:lib/entries/activityActions.ts:210`) asks
+  through the request core (its deadline, the GM able to roll) and notes the result in the card's saves section.
+- **The rider's item's rules**: a `who: self` rule is already collected for every use of its owner (how a smite's rule
+  fires on a weapon's use), so nothing changes in collection; a new tag (`tags.use.riders`, the riders' identifiers)
+  lets such a rule ask whether its item rides this use.
