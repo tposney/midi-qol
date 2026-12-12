@@ -1336,6 +1336,7 @@
     "fail": "out of range"
   },
   "midi-qol.Hub.Menu.RemoveFromBar": "Remove from the bar",
+  "midi-qol.Hub.Menu.DefaultActivity": "Default activity",
   "midi-qol.Hub.Menu.Hide": "Hide",
   "midi-qol.Hub.Menu.RemoveSet": "Remove this set",
   "midi-qol.Hub.Keys.Button": "Hub: bar button {n}",
@@ -1359,7 +1360,7 @@
     "bonus": "Bonus"
   },
   "midi-qol.Hub.SlotsLeft": "{n} slot(s) left",
-  "midi-qol.Hub.RightClickRemove": "Right-click to remove from the bar",
+  "midi-qol.Hub.RightClickOptions": "Right-click for options",
   "midi-qol.Hub.HP": "Hit points",
   "midi-qol.Hub.Bloodied": "Bloodied",
   "midi-qol.Hub.TempHP": "Temporary hit points",

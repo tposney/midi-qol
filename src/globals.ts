@@ -820,8 +820,9 @@ declare module "fvtt-types/configuration" {
     User: {
       "midi-qol"?: {
         /** The user's own hub bar per creature: activity uuids in order (a list: uuids have dots); `hidden`: the
-         * active group's items the user took off the bar */
-        hubBars?: { actor: string, entries?: string[], hidden?: string[] }[];
+         * active group's items the user took off the bar; `chosen`: the activity a click on an item's button uses (one per
+         * item, picked from its right-click menu) */
+        hubBars?: { actor: string, entries?: string[], hidden?: string[], chosen?: string[] }[];
         /** The hub popped out as a window (else docked at the bottom) */
         hubWindow?: boolean;
         /** The player's Show animations off, mirrored where the client running a use can read it */

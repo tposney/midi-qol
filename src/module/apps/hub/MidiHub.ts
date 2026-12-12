@@ -202,8 +202,11 @@ export class MidiHub extends ApplicationV2 {
     element.addEventListener("mouseout", this.#onHoverOut);
     // A right-click's menu (as core's hotbar): remove from the bar, hide, remove a hand set; modules add entries with
     // the getMidiHubContextOptions hook
-    this._createContextMenu(this.#contextOptions, "[data-bar-index], [data-hide], [data-removable-set]",
-      { fixed: true, hookName: "getMidiHubContextOptions", parentClassHooks: false } as never);
+    // Each opening lists the target's section entries first (an item's activities), then these
+    const menu = this._createContextMenu(this.#contextOptions, "[data-bar-index], [data-hide], [data-removable-set], .midi-hub-use",
+      { fixed: true, hookName: "getMidiHubContextOptions", parentClassHooks: false,
+        onOpen: (target: HTMLElement) => { if (menu) menu.menuItems = [...this.#sectionMenu(target), ...base]; } } as never);
+    const base = [...(menu?.menuItems ?? [])];
     // Removed together on close
     this.#listening = new AbortController();
     const { signal } = this.#listening;
@@ -281,6 +284,13 @@ export class MidiHub extends ApplicationV2 {
   static #onDrawerClose(this: MidiHub) { this.closeDrawer(); }
   static async #onToggleWindow() { await MidiHub.switchMode(); }
   static #onSettings() { hudApi.openSettings(); }
+
+  /** The right-click menu's entries the target's section adds */
+  #sectionMenu(target: HTMLElement): foundry.applications.ux.ContextMenu.Entry<JQuery>[] {
+    if (!this.#model || !this.actor) return [];
+    const entries = this.#section(target)?.menu?.(this.#context(this.#model), target) ?? [];
+    return entries.map(e => ({ label: e.label, icon: e.icon, onClick: async (event: PointerEvent) => { await e.run(event); } }));
+  }
 
   /** The right-click menu's entries: each is its section's action of that name */
   #contextOptions(): foundry.applications.ux.ContextMenu.Entry<HTMLElement>[] {

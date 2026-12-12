@@ -1633,7 +1633,7 @@
   "midi-qol.Hub.Range.fail": "hors de portée",
   "midi-qol.Hub.Range.normal": "à portée",
   "midi-qol.Hub.ResetBar": "Revenir à la barre par défaut",
-  "midi-qol.Hub.RightClickRemove": "Clic droit pour retirer de la barre",
+  "midi-qol.Hub.RightClickOptions": "Clic droit pour les options",
   "midi-qol.Hub.SaveDC": "DD de sauvegarde",
   "midi-qol.Hub.ShowRequest": "Afficher sa fenêtre",
   "midi-qol.Hub.SlotsLeft": "{n} emplacement(s) restant(s)",

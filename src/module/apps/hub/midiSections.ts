@@ -50,14 +50,15 @@ function costKind(cell: ActivityCell): Kind {
 const mark = (kind: Kind | "movement", spent = false) => `<span class="midi-hub-mark midi-hub-mark-${kind}${spent ? " midi-hub-spent" : ""}"></span>`;
 
 /** A bar button's right-click: its entry removed from the bar, or (`hide`) an active button hidden */
-type BarOptions = { barIndex?: number, removable?: boolean, hide?: string };
+type BarOptions = { barIndex?: number, removable?: boolean, hide?: string, menu?: boolean };
 const contextAttrs = (options: BarOptions) => options.barIndex !== undefined ? ` data-bar-index="${options.barIndex}"`
   : options.hide ? ` data-hide="${escape(options.hide)}"` : "";
 
 const itemOf = (cell: ActivityCell) => fromUuidSync(cell.itemUuid) as Item.Implementation | null;
 
-/** A bar or tab entry: an item (one button; its choices) or one activity */
-interface Entry { uuid: string, item: boolean, cells: ActivityCell[] }
+/** A bar or tab entry: an item (one button; its choices) or one activity; `choices`: its item's usable activities (more
+ * than one: its right-click menu picks the one a click uses) */
+interface Entry { uuid: string, item: boolean, cells: ActivityCell[], choices?: number }
 
 /** An entry's button: one activity uses it, an item's opens its choices (one usable choice is used at once) */
 function entryButton(entry: Entry, options: BarOptions = {}): string {
@@ -75,7 +76,7 @@ function entryButton(entry: Entry, options: BarOptions = {}): string {
   // A spell cast with an action the caster can Quicken says so
   const quicken = bonusActionHint(itemOf(first), first.activation);
   const tip = [`<strong>${escape(title)}</strong>`, ...lines, ...(first.spellLevel ? [i18nFormat("midi-qol.Hub.SlotsLeft", { n: String(first.slotsLeft ?? 0) })] : []),
-    ...(quicken ? [`<span class="hint">${escape(quicken)}</span>`] : []), ...(options.removable ? [`<span class="hint">${escape(i18n("midi-qol.Hub.RightClickRemove"))}</span>`] : [])].join("<br>");
+    ...(quicken ? [`<span class="hint">${escape(quicken)}</span>`] : []), ...(options.removable || options.menu || (entry.choices ?? 0) > 1 ? [`<span class="hint">${escape(i18n("midi-qol.Hub.RightClickOptions"))}</span>`] : [])].join("<br>");
   const count = one ? (one.uses ? String(one.uses.value) : "") : String(entry.cells.length);
   return `<button type="button" class="midi-hub-use${one ? (one.multiattack ? " midi-hub-allowed" : "") : " midi-hub-choices"}${state}" draggable="true"
     data-action="${one ? "use" : "choose"}" data-cost="${kind}" data-uuid="${escape(one ? one.uuid : entry.uuid)}"${one ? ` data-entry="${escape(entry.uuid)}"` : ""} data-preview="${escape(first.uuid)}"${contextAttrs(options)}
@@ -134,6 +135,34 @@ function view(model: TurnModel): HubView {
   };
   views.set(model, made);
   return made;
+}
+
+/** The usable activities of the item an activity (or item) uuid belongs to, as the hub offers them */
+function usableOf(ctx: HubContext, uuid: string): ActivityCell[] {
+  const v = view(ctx.model);
+  const itemUuid = v.byUuid.get(uuid)?.itemUuid ?? uuid;
+  return (v.byItem.get(itemUuid) ?? []).filter(c => c.usable);
+}
+
+/** The activity the user chose for an item's buttons (its right-click menu), if still one it can use */
+function chosenFor(ctx: HubContext, itemUuid: string): ActivityCell | undefined {
+  const cells = usableOf(ctx, itemUuid);
+  return cells.find(c => storedBar(ctx)?.chosen?.includes(c.uuid));
+}
+
+/** An item's entry as its button shows it: the chosen activity alone (the entry still the item's), with its count of choices */
+function chosenEntry(ctx: HubContext, entry: Entry): Entry {
+  const itemUuid = entry.cells[0]?.itemUuid;
+  if (!itemUuid) return entry;
+  const choices = usableOf(ctx, itemUuid).length;
+  const chosen = entry.item ? chosenFor(ctx, itemUuid) : undefined;
+  return { ...entry, choices, ...(chosen ? { cells: [chosen] } : {}) };
+}
+
+/** The activity an item's buttons use: `activityUuid`, or none (back to its choices, a weapon in hand to its attack) */
+async function setChosen(ctx: HubContext, itemUuid: string, activityUuid: string | undefined) {
+  const others = (storedBar(ctx)?.chosen ?? []).filter(uuid => !uuid.startsWith(`${itemUuid}.`));
+  await saveBar(ctx, storedBar(ctx)?.entries, undefined, activityUuid ? [...others, activityUuid] : others);
 }
 
 /** A filter: a cost, or "active" (what something in use gives); "" matches all */
@@ -202,10 +231,10 @@ function favouriteIdOf(actor: Actor.Implementation, uuid: string): { type: strin
 }
 
 /** The user's bar for the creature: its entries (undefined: the default bar) and the active items it hides; neither: no stored bar */
-async function saveBar(ctx: HubContext, entries: string[] | undefined, hidden = storedBar(ctx)?.hidden) {
+async function saveBar(ctx: HubContext, entries: string[] | undefined, hidden = storedBar(ctx)?.hidden, chosen = storedBar(ctx)?.chosen) {
   const bars = (game.user?.flags?.["midi-qol"]?.hubBars ?? []).filter(b => b.actor !== ctx.actor.uuid);
-  const bar = { actor: ctx.actor.uuid ?? "", ...(entries ? { entries } : {}), ...(hidden?.length ? { hidden } : {}) };
-  await game.user?.setFlag("midi-qol", "hubBars", entries || hidden?.length ? [...bars, bar] : bars);
+  const bar = { actor: ctx.actor.uuid ?? "", ...(entries ? { entries } : {}), ...(hidden?.length ? { hidden } : {}), ...(chosen?.length ? { chosen } : {}) };
+  await game.user?.setFlag("midi-qol", "hubBars", entries || hidden?.length || chosen?.length ? [...bars, bar] : bars);
 }
 
 
@@ -292,7 +321,7 @@ function filterMenu(ctx: HubContext): string {
     ${chips ? `<div class="midi-hub-filter-pop" hidden>${chips}</div>` : ""}</span>`;
 }
 
-const buttons = (entries: Entry[]) => entries.map(e => entryButton(e)).join("");
+const buttons = (ctx: HubContext, entries: Entry[]) => entries.map(e => entryButton(chosenEntry(ctx, e))).join("");
 
 /** The menu of an item's choices: midi's chooser's list (its filter and the modules' prune hook) that the hub offers */
 async function openChoices(ctx: HubContext, button: HTMLElement) {
@@ -407,7 +436,7 @@ function spellsHtml(ctx: HubContext): string {
     const entries = byLevel.get(level)!;
     const none = level > 0 && entries[0].cells[0].slotsLeft === 0
       && entries.some(e => (itemOf(e.cells[0])?.system as { canScale?: boolean } | undefined)?.canScale);
-    return hubRow(`${escape(name(level))}<span class="midi-hub-slots">${level ? slotPips(ctx.actor, level) : ""}</span>`, buttons(entries),
+    return hubRow(`${escape(name(level))}<span class="midi-hub-slots">${level ? slotPips(ctx.actor, level) : ""}</span>`, buttons(ctx, entries),
       `midi-hub-level${none ? " midi-hub-no-slots" : ""}`, ` data-level="${level}"`);
   }).join("");
 }
@@ -469,9 +498,11 @@ function handsHtml(ctx: HubContext): string {
   const button = (item: Item.Implementation | undefined, otherwise: string) => {
     const entry = entryOf(item);
     if (!entry) return otherwise;
-    const attacks = entry.cells.length > 1 ? entry.cells.filter(c => c.type === "attack" && !c.hidden) : [];
+    const picked = chosenEntry(ctx, entry);
+    if (picked.cells.length === 1) return entryButton(picked);
+    const attacks = entry.cells.filter(c => c.type === "attack" && !c.hidden);
     const attack = attacks.find(c => c.usable) ?? attacks[0];
-    return attack ? useButton(attack) : entryButton(entry);
+    return attack ? entryButton({ ...picked, cells: [attack] }) : entryButton(picked);
   };
   const ac = off && isShield(off) ? (off.system as { armor?: { value?: number } }).armor?.value : undefined;
   const mainBody = thrownMain ? thrown(thrownMain) : main ? button(main, inert(main, strong(main))) : button(unarmed, empty(i18n("midi-qol.Hands.DropMain")));
@@ -508,14 +539,14 @@ function actionsHtml(ctx: HubContext): string {
 function filteredHtml(ctx: HubContext): string {
   const v = view(ctx.model);
   const active = ctx.filter === "active" ? [] : itemEntries(ctx.model.activities.filter(c => v.active.has(c.uuid) && matches(ctx.model, c, ctx.filter)));
-  return [active.length ? hubRow(escape(i18n("midi-qol.Hub.Active")), buttons(active), "midi-hub-active-row") : "",
-    ...LISTS.map(tab => { const entries = tabEntries(ctx.model, tab, ctx.filter); return entries.length ? hubRow(escape(i18n(`midi-qol.Hub.Tab.${tab}`)), buttons(entries), "midi-hub-filtered") : ""; })].join("");
+  return [active.length ? hubRow(escape(i18n("midi-qol.Hub.Active")), buttons(ctx, active), "midi-hub-active-row") : "",
+    ...LISTS.map(tab => { const entries = tabEntries(ctx.model, tab, ctx.filter); return entries.length ? hubRow(escape(i18n(`midi-qol.Hub.Tab.${tab}`)), buttons(ctx, entries), "midi-hub-filtered") : ""; })].join("");
 }
 
 /** A list's drawer: its entries, narrowed by the cost filter */
 function listHtml(ctx: HubContext): string {
   const entries = tabEntries(ctx.model, ctx.tab, ctx.filter);
-  return entries.length ? `<div class="midi-hub-row">${buttons(entries)}</div>` : "";
+  return entries.length ? `<div class="midi-hub-row">${buttons(ctx, entries)}</div>` : "";
 }
 
 /** The tabs, in order, and what each one's drawer holds; a list's drawer has the cost filters in its header */
@@ -622,6 +653,17 @@ export function registerMidiHubSections() {
   // The bar and the tabs: the user's own bar (drag on, drag to reorder, right-click to remove) or the default
   registerHubSection({
     id: "midi-qol.use", area: "center", order: 10,
+    // Right-click on an item's button: which of its usable activities a click uses (with more than one), or back to the default
+    menu: (ctx, target) => {
+      const itemUuid = view(ctx.model).byUuid.get(target.dataset.preview ?? target.dataset.uuid ?? "")?.itemUuid;
+      const cells = itemUuid ? usableOf(ctx, itemUuid) : [];
+      if (!itemUuid || cells.length < 2) return [];
+      const chosen = chosenFor(ctx, itemUuid);
+      return [...cells.map(c => ({
+        label: `${c.name} (${i18n(`midi-qol.Hub.Cost.${costKind(c)}`)})`, icon: c === chosen ? "fa-solid fa-check" : "fa-regular fa-circle",
+        run: () => setChosen(ctx, itemUuid, c.uuid)
+      })), ...(chosen ? [{ label: i18n("midi-qol.Hub.Menu.DefaultActivity"), icon: "fa-solid fa-rotate-left", run: () => setChosen(ctx, itemUuid, undefined) }] : [])];
+    },
     render: async (ctx) => {
       const tabs = Object.entries(DRAWERS).filter(([, d]) => !d.shown || d.shown(ctx)).map(([tab]) => `<a class="midi-hub-tab${ctx.tab === tab ? " active" : ""}" data-action="hubTab" data-tab="${tab}">${escape(i18n(`midi-qol.Hub.Tab.${tab}`))}</a>`).join("");
       // The bar: always shown, always the same height. First what something in use gives: a running spell's after-cast
@@ -632,8 +674,8 @@ export function registerMidiHubSections() {
       // Granted items: offered (no after-cast activity) and given by something in effect
       const granted = itemEntries(view(ctx.model).offered.filter(c => view(ctx.model).active.has(c.uuid) && !onBar.has(c.itemUuid))).filter(e => !hidden.has(e.uuid));
       const active = [...ctx.model.activities.filter(c => runningAfterCast(c) && !hidden.has(c.uuid)).map(c => useButton(c, { hide: c.uuid, removable: true })),
-        ...granted.map(e => entryButton(e, { hide: e.uuid, removable: true }))];
-      const bar = `<div class="midi-hub-bar" data-hub-drop="bar">${multiattackHtml(ctx)}${grantedHtml(ctx)}${handsHtml(ctx)}${active.length ? `<span class="midi-hub-active">${active.join("")}</span>` : ""}${entries.map((e, i) => entryButton(e, { barIndex: i, removable: true })).join("")}
+        ...granted.map(e => entryButton(chosenEntry(ctx, e), { hide: e.uuid, removable: true }))];
+      const bar = `<div class="midi-hub-bar" data-hub-drop="bar">${multiattackHtml(ctx)}${grantedHtml(ctx)}${handsHtml(ctx)}${active.length ? `<span class="midi-hub-active">${active.join("")}</span>` : ""}${entries.map((e, i) => entryButton(chosenEntry(ctx, e), { barIndex: i, removable: true })).join("")}
           <span class="midi-hub-drop-space" data-tooltip="${escape(i18n(own ? "midi-qol.Hub.DropHere" : "midi-qol.Hub.DropToArrange"))}"></span>
           ${own || hidden.size ? iconLink("resetBar", "fa-rotate-left", "midi-qol.Hub.ResetBar", { cls: "midi-hub-reset" }) : ""}</div>`;
       const drawer = ctx.filter || ctx.tab !== "bar" ? await drawerHtml(ctx) : "";
