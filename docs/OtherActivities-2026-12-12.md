@@ -148,6 +148,17 @@ module; the ammunition checkpoint (`~/Documents/midi-ammunition-checkpoint-2026-
 slot once broke ammunition damage silently while its batch stayed green (three consumers needed widening, not one), so
 step 1 greps every consumer of each field it moves and step 0 comes first.
 
+## Progress
+
+- **Step 0** done (tests `c2304d2`): baseline of batches 40, 28, 15, 75, 81, 199 (83 tests); pins 40.3.10-40.3.13.
+- **Step 1** done: `lib/riders.ts` (`Rider`), `workflow.riders` / `workflow.rider(id)`; the use conditions, the other
+  damage roll (each roll tagged with its rider), the damage detail (`midiRider`), the per-target damage and save
+  multiplier, the save behind the other damage and the effect functions loop over the riders; the single names are the
+  own rider's. Decision 7 is in (pin 40.3.12 changed with it). Batches 40, 28, 15, 75, 81, 199, 10, 17, 87, 46, 101,
+  126, 77: 267 pass. Left for step 2, where they are needed: the list on the card (`state.riders`, generic match
+  keys), the one settle point in place of the four consumption checks, a label per rider on the card. Not yet run:
+  the full suite.
+
 ## Decisions
 
 Made (Tim, 2026-12-12); none open:

@@ -33,6 +33,7 @@ import { TeleportOption } from "./activities/teleport.js";
 import { cardWorkflowOptions, inheritableWorkflowOptions } from "./lib/workflowOptionsCodec.js";
 import { eventModifiers } from "./lib/rollKeys.js";
 import { TokenDocumentSet, hookTarget, tokenOf } from "./lib/tokenDocumentSet.js";
+import { Rider, riderIdOfDamage, riderIdOfRoll } from "./lib/riders.js";
 import type { TagSnapshot } from "./lib/tags.js";
 import { chosenEffectId, rolledDamageTypeChoice, type ChoiceValue, type StoredChoice } from "./lib/choices.js";
 import { RecordFacts, attributionMap, attributionTriples, cardDamageRolls, cardMidi, rollTypeOf, cardOtherConsumption, messagesFrom, recordList, storedMidiFlag } from "./lib/cardState.js";
@@ -1319,26 +1320,45 @@ export class Workflow {
   get hitTargetsEC(): TokenDocumentSet { return this.#persisted.tokenSet("hitEC"); }
   set hitTargetsEC(hitTargetsEC: Set<TokenOrDocument> | undefined) { this.#persisted.setTokenSet("hitEC", hitTargetsEC); }
 
-  #otherDamageMatches: TokenDocumentSet | undefined;
+  /*
+   * The use's rider activities (lib/riders.ts): the item's own other activity and the loaded ammunition's activity,
+   * each with its own use condition, damage, save and effects. The single names (otherActivity, otherDamageMatches,
+   * otherEffectTargets...) are the own other activity's.
+   */
+  readonly #ownRider = new Rider("own", "own", () => this.activity.otherActivity);
+  readonly #ammunitionRider = new Rider("ammunition", "ammunition", () => this.ammunitionActivity && this.ammunitionActivity !== this.otherActivity ? this.ammunitionActivity : undefined);
+
+  /** The use's rider activities, in order: those whose activity the use has */
+  get riders(): Rider[] {
+    return [this.#ownRider, this.#ammunitionRider].filter(rider => !!rider.activity);
+  }
+
+  /**
+   * One of the use's riders, by id ("own", "ammunition"), whether or not the use has its activity
+   * @param id the rider's id
+   */
+  rider(id: string): Rider {
+    return id === "ammunition" ? this.#ammunitionRider : this.#ownRider;
+  }
+
   // Written for the damage tray; the workflow works them out before it uses them (buildOtherDamageMatches)
   get otherDamageMatches(): TokenDocumentSet | undefined {
-    return this.#otherDamageMatches;
+    return this.#ownRider.damageMatches;
   }
   set otherDamageMatches(matches: Set<TokenOrDocument> | undefined) {
-    this.#otherDamageMatches = matches && new TokenDocumentSet(matches);
+    this.#ownRider.damageMatches = matches && new TokenDocumentSet(matches);
     // For the damage tray, which has other damage only from the other activity
-    if (this.otherActivity) this.#persisted.setDamageMatches("otherDamage", this.#otherDamageMatches);
+    if (this.otherActivity) this.#persisted.setDamageMatches("otherDamage", this.#ownRider.damageMatches);
   }
 
   /** The targets the ammunition's damage applies to: hit targets passing its own use condition. */
-  #ammunitionDamageMatches: TokenDocumentSet | undefined;
   get ammunitionDamageMatches(): TokenDocumentSet | undefined {
-    return this.#ammunitionDamageMatches;
+    return this.#ammunitionRider.damageMatches;
   }
   set ammunitionDamageMatches(matches: Set<TokenOrDocument> | undefined) {
-    this.#ammunitionDamageMatches = matches && new TokenDocumentSet(matches);
+    this.#ammunitionRider.damageMatches = matches && new TokenDocumentSet(matches);
     // The damage tray reads it
-    this.#persisted.setDamageMatches("ammunitionDamage", this.#ammunitionDamageMatches);
+    this.#persisted.setDamageMatches("ammunitionDamage", this.#ammunitionRider.damageMatches);
   }
 
   /**
@@ -1361,24 +1381,33 @@ export class Workflow {
   }
 
   /**
+   * What a successful save does to a rider's damage: the use's one save halves (or whatever it does to) the rider's
+   * damage only when it is that rider's own; with no rider having it, as the activity's save does
+   * @param rider the rider
+   */
+  riderSaveMultiplier(rider: Rider): number {
+    const saveSource = this.otherSaveActivity;
+    if (!saveSource) return getSaveMultiplierForActivity(this.activity);
+    return saveSource === rider.activity ? getSaveMultiplierForActivity(saveSource) : 1;
+  }
+
+  /**
    * A target's other damage: the other activity's where its condition matched the target, the ammunition's where the
    * ammunition's did, each with its own save multiplier.
    * @param token the target
    */
   otherDamageFor(token: TokenOrDocument): DamageDescription[] {
-    const multipliers = this.damageSaveMultipliers();
-    const otherApplies = this.otherDamageMatches?.has(token) ?? true;
-    const ammunitionApplies = this.ammunitionDamageMatches?.has(token) ?? true;
     return (this.otherDamageDetail ?? [])
-      .filter(d => d.midiAmmunition ? ammunitionApplies : otherApplies)
-      .map(d => ({ ...d, midiSaveMultiplier: d.midiAmmunition ? multipliers.ammunition : multipliers.otherDamage }));
+      .map(d => ({ d, rider: this.rider(riderIdOfDamage(d)) }))
+      .filter(({ rider }) => rider.appliesTo(token))
+      .map(({ d, rider }) => ({ ...d, midiSaveMultiplier: this.riderSaveMultiplier(rider) }));
   }
 
   /** Drop the other activity's damage (its use was declined), keeping the ammunition's. */
   dropOtherActivityDamage() {
     this.otherDamageMatches = new Set();
-    this.rawOtherDamageDetail = (this.rawOtherDamageDetail ?? []).filter(d => d.midiAmmunition);
-    this.otherDamageDetail = (this.otherDamageDetail ?? []).filter(d => d.midiAmmunition);
+    this.rawOtherDamageDetail = (this.rawOtherDamageDetail ?? []).filter(d => riderIdOfDamage(d) !== "own");
+    this.otherDamageDetail = (this.otherDamageDetail ?? []).filter(d => riderIdOfDamage(d) !== "own");
   }
 
   get attackRoll(): Roll | undefined { return this.#persisted.roll("attackRoll"); }
@@ -1664,9 +1693,7 @@ export class Workflow {
   }
   /** The save behind the other damage: the item's own other activity's, else the ammunition's. */
   get otherSaveActivity(): Activity | undefined {
-    if (this.hasValidSaveOrCheck(this.otherActivity)) return this.otherActivity ?? undefined;
-    if (this.hasValidSaveOrCheck(this.ammunitionActivity)) return this.ammunitionActivity;
-    return undefined;
+    return this.riders.map(rider => rider.activity).find(activity => this.hasValidSaveOrCheck(activity));
   }
   get saveActivityDetails(): ActivitySave | ActivityCheck | undefined {
     return this.saveActivity?.save || this.saveActivity?.check;
@@ -2006,17 +2033,17 @@ export class Workflow {
   otherDamageDialog: RollDialogConfig | undefined;
   activationMatches: TokenDocumentSet | undefined;
   activationFails: TokenDocumentSet | undefined;
-  otherActivationMatches: TokenDocumentSet | undefined;
-  otherActivationFails: TokenDocumentSet | undefined;
-  #otherEffectTargets: TokenDocumentSet | undefined;
-  get otherEffectTargets(): TokenDocumentSet | undefined { return this.#otherEffectTargets; }
-  set otherEffectTargets(tokens: Set<TokenOrDocument> | undefined) { this.#otherEffectTargets = asTokenDocumentSet(tokens); }
+  get otherActivationMatches(): TokenDocumentSet | undefined { return this.#ownRider.activationMatches; }
+  set otherActivationMatches(tokens: TokenDocumentSet | undefined) { this.#ownRider.activationMatches = tokens; }
+  get otherActivationFails(): TokenDocumentSet | undefined { return this.#ownRider.activationFails; }
+  set otherActivationFails(tokens: TokenDocumentSet | undefined) { this.#ownRider.activationFails = tokens; }
+  get otherEffectTargets(): TokenDocumentSet | undefined { return this.#ownRider.effectTargets; }
+  set otherEffectTargets(tokens: Set<TokenOrDocument> | undefined) { this.#ownRider.effectTargets = asTokenDocumentSet(tokens); }
   #effectTargetsOnSave: TokenDocumentSet | undefined;
   get effectTargetsOnSave(): TokenDocumentSet | undefined { return this.#effectTargetsOnSave; }
   set effectTargetsOnSave(tokens: Set<TokenOrDocument> | undefined) { this.#effectTargetsOnSave = asTokenDocumentSet(tokens); }
-  #otherEffectTargetsOnSave: TokenDocumentSet | undefined;
-  get otherEffectTargetsOnSave(): TokenDocumentSet | undefined { return this.#otherEffectTargetsOnSave; }
-  set otherEffectTargetsOnSave(tokens: Set<TokenOrDocument> | undefined) { this.#otherEffectTargetsOnSave = asTokenDocumentSet(tokens); }
+  get otherEffectTargetsOnSave(): TokenDocumentSet | undefined { return this.#ownRider.effectTargetsOnSave; }
+  set otherEffectTargetsOnSave(tokens: Set<TokenOrDocument> | undefined) { this.#ownRider.effectTargetsOnSave = asTokenDocumentSet(tokens); }
   get otherDamageTotal(): number | undefined {
     const rolls = this.#persisted.rolls("otherDamageRolls");
     return this.#derived("otherDamageTotal", rolls, () => rolls ? sumRolls(rolls, "positive") : undefined);
@@ -3247,7 +3274,7 @@ export class Workflow {
     return true;
   }
 
-  /** The targets the other activity's and the ammunition's damage apply to, each by its own use condition. */
+  /** The targets each rider's damage applies to, by its own use condition. */
   async buildOtherDamageMatches(): Promise<void> {
     const targets = this.activity.attack ? this.hitTargets.union(this.hitTargetsEC) : this.targets;
     // Every target, with a canvas token or not: a condition is evaluated against its Token, or its TokenDocument when it has none
@@ -3259,9 +3286,10 @@ export class Workflow {
       }
       return matches;
     };
-    // Already built (may be empty if the condition matched no targets)
+    // Already built (may be empty if the condition matched no targets). The own other activity's are worked out with
+    // or without one (none: every target)
     if (this.otherDamageMatches === undefined) this.otherDamageMatches = await matching(this.otherUseCondition);
-    if (this.ammunitionDamageMatches === undefined && this.ammunitionActivity) this.ammunitionDamageMatches = await matching(this.ammunitionActivity.useCondition);
+    if (this.ammunitionDamageMatches === undefined && this.#ammunitionRider.activity) this.ammunitionDamageMatches = await matching(this.#ammunitionRider.activity.useCondition);
   }
 
   async rollDeferredOtherDamage(): Promise<void> {
@@ -3332,8 +3360,8 @@ export class Workflow {
       throw new Error("midi-qol | effects stage: targets not selected");
   }
 
-  /** Activation conditions per target: the activity's, the other activity's and the ammunition's own */
-  async effectsMatchTargets() {
+  /** Activation conditions per target: the activity's and each rider's own */
+  async effectsMatchTargets(): Promise<void> {
     let targetsToUse = this.targets.documents;
     // No target type and no targets when rolled: the user's targets selected since
     if (this.activity.target?.affects?.type === "" && targetsToUse.length == 0)
@@ -3348,20 +3376,26 @@ export class Workflow {
       return { matches, fails };
     };
     ({ matches: this.activationMatches, fails: this.activationFails } = await matched(this.effectActivationCondition));
-    ({ matches: this.otherActivationMatches, fails: this.otherActivationFails } = await matched(this.otherEffectActivationCondition));
-    // The ammunition's effects apply by its own effect condition and save, not the other activity's.
-    const ammunition = this.ammunitionActivity && this.ammunitionActivity !== this.otherActivity ? this.ammunitionActivity : undefined;
-    const ammunitionHasSave = !!ammunition && this.otherSaveActivity === ammunition;
-    const ammunitionActivationMatches = (await matched(ammunition?.effectCondition)).matches;
-    return { ammunition, ammunitionHasSave, ammunitionActivationMatches };
+    // Each rider's effects apply by its own effect condition (the own other activity's worked out with or without one)
+    for (const rider of this.#effectRiders())
+      ({ matches: rider.activationMatches, fails: rider.activationFails } = await matched(rider.activity?.effectCondition));
+  }
+
+  /** The riders whose effect targets are worked out: the own other activity's always (its names are read without one) */
+  #effectRiders(): Rider[] {
+    return [this.#ownRider, ...this.riders.filter(rider => rider !== this.#ownRider)];
   }
 
   /**
-   * Which targets get the activity's, the other activity's and the ammunition's effects (applied and on save)
-   * @param ammo effectsMatchTargets' result: the ammunition activity, its save and its condition matches
+   * Whether the use's save gates a rider's effects: the own other activity's when it has a save; another rider's when
+   * the save rolled is its own (one save is rolled per use)
    */
-  async effectsSelectTargets(ammo: Awaited<ReturnType<Workflow["effectsMatchTargets"]>>) {
-    const { ammunitionHasSave, ammunitionActivationMatches } = ammo;
+  #riderSaveGates(rider: Rider): boolean {
+    return rider.source === "own" ? rider.hasSave : !!rider.activity && this.otherSaveActivity === rider.activity;
+  }
+
+  /** Which targets get the activity's and each rider's effects (applied and on save) */
+  async effectsSelectTargets(): Promise<void> {
     const forced = this.forceApplyEffects;
     // By document, so targets with no canvas token (another scene or level) get their effects too
     const within = (set: TokenDocumentSet, keep: TokenDocumentSet) => new TokenDocumentSet(set.documents.filter(document => keep.has(document)));
@@ -3374,22 +3408,25 @@ export class Workflow {
     // condition is as well as the save, never instead of it
     const reached = (hasSave: boolean) => !hasSave ? hits : this.activity.attack ? within(allHits, this.failedSaves) : this.failedSaves;
     this.effectTargetsOnSave = forced ? this.activationMatches! : within(hits, this.activationMatches!);
-    this.otherEffectTargetsOnSave = forced ? this.otherActivationMatches! : within(hits, this.otherActivationMatches!);
     // Forced (the card's apply effects button): effectTargets is left empty
     this.effectTargets = forced ? new TokenDocumentSet()
       : within(reached(saves(this.activity.attack ? this.saveActivity : this.activity)), this.activationMatches!);
-    this.otherEffectTargets = within(forced ? this.targets : reached(saves(this.otherActivityOrAmmunition)), this.otherActivationMatches!);
-    const ammunitionEffectTargets = within(forced ? this.targets : ammunitionHasSave ? within(hits, this.failedSaves) : hits, ammunitionActivationMatches);
-    const ammunitionEffectTargetsOnSave = within(hits, ammunitionActivationMatches);
+    // A rider's effects: as the activity's, by the rider's own effect condition and save; a target its use condition
+    // excludes gets nothing from it (forced: the card's button applies them whatever the conditions say)
+    await this.buildOtherDamageMatches();
+    for (const rider of this.#effectRiders()) {
+      const usable = (set: TokenDocumentSet) => forced || !rider.activity?.useCondition || !rider.damageMatches ? set : within(set, rider.damageMatches);
+      rider.effectTargets = usable(within(forced ? this.targets : reached(this.#riderSaveGates(rider)), rider.activationMatches!));
+      rider.effectTargetsOnSave = usable(forced ? rider.activationMatches! : within(hits, rider.activationMatches!));
+    }
 
     // The other activity's consumption, if not checked yet (it has effects but no save or damage)
-    if (this.otherActivity && this.otherEffectTargets.documents.length > 0) {
+    if (this.otherActivity && (this.otherEffectTargets?.documents.length ?? 0) > 0) {
       const consumed = this.otherConsumed;
       const declined = consumed === false
         || (consumed === undefined && isMidiActivityType(this.otherActivity) && hasConsumption(this.otherActivity) && !await this.checkOtherActivityConsumption());
       if (declined) this.otherEffectTargets = new TokenDocumentSet();
     }
-    return { ...ammo, ammunitionEffectTargets, ammunitionEffectTargetsOnSave };
   }
 
   /** False when effects are not applied: item effects off, or a preActiveEffects macro halted them */
@@ -3410,9 +3447,8 @@ export class Workflow {
 
   /**
    * The effects to apply: resolved from the activities' profiles, chosen, split between self and targets
-   * @param ammo effectsSelectTargets' result: the ammunition activity and its effect targets
    */
-  async effectsResolve(ammo: Awaited<ReturnType<Workflow["effectsSelectTargets"]>>) {
+  async effectsResolve() {
     this.effectTargetsSelected();
     // A midi automation (flags.cat.automation) brings its own effects: a same-named Convenient Effect would double them
     let useCE: string = foundry.utils.getProperty(this.activity.item?.flags ?? {}, "cat.automation") ? "none" : configSettings.autoCEEffects;
@@ -3462,11 +3498,11 @@ export class Workflow {
       };
     };
     const main = await lane(this.activity, this.effectTargets, false);
-    const other = await lane(this.otherActivity, this.otherEffectTargets, true);
-    // The ammunition's effects, applied with the other activity's (an item's other activity and its ammunition both can)
-    const ammunition = await lane(ammo.ammunition, ammo.ammunitionEffectTargets, true);
+    // Each rider's effects (an item's own other activity and its ammunition both can have them)
+    const riders: { rider: Rider, lane: Awaited<ReturnType<typeof lane>> }[] = [];
+    for (const rider of this.riders) riders.push({ rider, lane: await lane(rider.activity, rider.effectTargets ?? new TokenDocumentSet(), true) });
     const ceSelfEffect = ceEffect && isSelfEffect(ceEffect);
-    return { useCE, ceEffect, ceTargetEffect: ceEffect && !ceSelfEffect, ceSelfEffect, main, other, ammunition, ammo };
+    return { useCE, ceEffect, ceTargetEffect: ceEffect && !ceSelfEffect, ceSelfEffect, main, riders };
   }
 
 
@@ -3530,13 +3566,13 @@ export class Workflow {
   }
 
   /**
-   * Each target's effects and statuses: the activity's, the other activity's, the ammunition's, and CE
+   * Each target's effects and statuses: the activity's, each rider's, and CE
    * @param fx effectsResolve's result: the effects to apply, by source
    * @param data effectsApplicationData's result; its `doEffectsData` gets each target's damage
    */
   async applyTargetEffects(fx: Awaited<ReturnType<Workflow["effectsResolve"]>>, data: ReturnType<Workflow["effectsApplicationData"]>) {
     this.effectTargetsSelected();
-    const { useCE, ceEffect, ceTargetEffect, main, other, ammunition, ammo } = fx;
+    const { useCE, ceEffect, ceTargetEffect, main, riders } = fx;
     const { doEffectsData } = data;
     const forced = this.forceApplyEffects;
     const saves = (activity: Activity | undefined | null) => !!(activity?.save || activity?.check);
@@ -3579,10 +3615,10 @@ export class Workflow {
           await this.#applyCEEffect(ceEffect, token.actor, data);
         }
       });
-      const otherReached = forced || (!!this.otherActivationMatches?.has(token) && this.otherEffectTargets.has(token) && (!saves(this.otherActivity) || failed));
-      await applyLane(other, token, { effects: otherReached, statuses: otherReached, onSave: this.otherEffectTargetsOnSave.has(token) });
-      const ammunitionReached = forced || (ammo.ammunitionEffectTargets.has(token) && (!ammo.ammunitionHasSave || failed));
-      await applyLane(ammunition, token, { effects: ammunitionReached, statuses: ammunitionReached, onSave: ammo.ammunitionEffectTargetsOnSave.has(token) });
+      for (const { rider, lane } of riders) {
+        const riderReached = forced || (!!rider.effectTargets?.has(token) && (!this.#riderSaveGates(rider) || failed));
+        await applyLane(lane, token, { effects: riderReached, statuses: riderReached, onSave: !!rider.effectTargetsOnSave?.has(token) });
+      }
     }
   }
 
@@ -3593,7 +3629,7 @@ export class Workflow {
    */
   async applySelfEffects(fx: Awaited<ReturnType<Workflow["effectsResolve"]>>, data: ReturnType<Workflow["effectsApplicationData"]>): Promise<ActiveEffect.Implementation[]> {
     this.effectTargetsSelected();
-    const { main, other, ammunition, ammo } = fx;
+    const { main, riders } = fx;
     const selfToken = tokenOf(tokenFor(this.actor, { create: true }));
     const applySelf = async (lane: typeof main, targetsAffected: boolean) => {
       const effects = targetsAffected ? lane.self : lane.selfAlways;
@@ -3604,8 +3640,7 @@ export class Workflow {
     };
     // Forced (the card's apply effects button): effectTargets is left empty, the self effects still go on
     const selfEffects = await applySelf(main, this.forceApplyEffects || this.effectTargets.documents.length > 0);
-    await applySelf(other, this.forceApplyEffects || this.otherEffectTargets.documents.length > 0);
-    await applySelf(ammunition, ammo.ammunitionEffectTargets.documents.length > 0);
+    for (const { rider, lane } of riders) await applySelf(lane, this.forceApplyEffects || (rider.effectTargets?.documents.length ?? 0) > 0);
     return selfEffects;
   }
 
@@ -7350,11 +7385,11 @@ export class Workflow {
 
   deriveOtherDamage() {
     const rolls = this.otherDamageRolls ?? [];
-    const isAmmunition = (roll: Roll) => !!foundry.utils.getProperty(roll, `options.${MODULE_ID}.ammunition`);
     const detailOf = (rolls: Roll[]) => rolls.length ? createDamageDetail({ roll: rolls, activity: this.activity, defaultType: this.defaultDamageType }) : [];
-    // The ammunition's damage marked as such
-    this.rawOtherDamageDetail = detailOf(rolls.filter(roll => !isAmmunition(roll)))
-      .concat(detailOf(rolls.filter(isAmmunition)).map(d => ({ ...d, midiAmmunition: true })));
+    // Each rider's damage marked as its own (the own other activity's unmarked, the ammunition's also as it was)
+    const ids = [...new Set(["own", ...rolls.map(riderIdOfRoll)])];
+    this.rawOtherDamageDetail = ids.flatMap(id => detailOf(rolls.filter(roll => riderIdOfRoll(roll) === id))
+      .map(d => id === "own" ? d : { ...d, midiRider: id, ...(id === "ammunition" ? { midiAmmunition: true } : {}) }));
   }
 
   /**

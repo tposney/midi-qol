@@ -7,10 +7,10 @@ import { placeOwnEnchantment } from "../lib/entries/useChanges.js";
 /** midi's steps: the effects. */
 export function registerEffectsSteps(): void {
   setStepRun("midi-qol.ApplyDynamicEffects", async ({ workflow }: { workflow: Workflow }): Promise<WorkflowState> => {
-    const ammo = await workflow.effectsMatchTargets();
+    await workflow.effectsMatchTargets();
     // The attack keys too: an attack without damage never reaches the damage roll states that expire them
     expireMyEffects.bind(workflow)(["1Action", "1Spell", ...(workflow.attackRoll ? ["1Attack", "1Hit", "1Critical", "1Fumble"] : [])]);
-    const ammoTargets = await workflow.effectsSelectTargets(ammo);
+    await workflow.effectsSelectTargets();
     const specialExpiries = [
       "isSaveSuccess",
       "isSaveFailure",
@@ -20,7 +20,7 @@ export function registerEffectsSteps(): void {
     await workflow.expireTargetEffects(specialExpiries);
     if (workflow.damageOnly || !await workflow.effectsMayApply()) return "midi-qol.RollFinished";
     if (!workflow.activity.item) return "midi-qol.RollFinished";
-    const fx = await workflow.effectsResolve(ammoTargets);
+    const fx = await workflow.effectsResolve();
     const data = workflow.effectsApplicationData();
     await workflow.applyTargetEffects(fx, data);
     await workflow.triggerTargetMacros(["postTargetEffectApplication"], workflow.targets);
