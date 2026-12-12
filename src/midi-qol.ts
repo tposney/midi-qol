@@ -1,3 +1,4 @@
+import { consumeUsage, usageChoices, usageConfig, usageLevel } from "./module/lib/usage.js";
 import { handsApi, registerHands, registerHandsKeys, watchThrownWeapons } from "./module/services/hands.js";
 import { setupEntryRollNotes } from "./module/lib/entries/rollNotes.js";
 import { traceApi } from "./module/api/trace.js";
@@ -444,6 +445,8 @@ export const midiLoadApi = {
   turnEvents: turnEventsApi,
   // The action economy ledger: each budget kind's window, spend, refund, reset
   economy: economyApi,
+  /** What using an activity spends, chosen without dnd5e's dialog: its slot options as dnd5e offers them, dnd5e's usage config for one, spent by dnd5e (lib/usage.ts) */
+  usage: { choices: usageChoices, config: usageConfig, level: usageLevel, consume: consumeUsage },
   // Tags: named facts about a use and its targets that conditions read; modules add or replace them
   // The reveal policy: may this user learn this (DCs, save and hit results, AC, names, table results)
   reveals,

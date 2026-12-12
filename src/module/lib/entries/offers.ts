@@ -1,3 +1,4 @@
+import { consumeUsage } from "../usage.js";
 import { registerRequestHandler, type IncomingRequest } from "../requests.js";
 import type { Activity } from "../../../globals.js";
 import { usesOf } from "../usableNow.js";
@@ -93,8 +94,7 @@ function consumingActivity(f: FoundEntry): { consume(config: object, message: ob
 export async function payEntryConsumption(f: FoundEntry): Promise<boolean> {
   const activity = consumingActivity(f);
   if (!activity) return true;
-  const result = await activity.consume({ consume: { resources: true, action: false, spellSlot: false }, scaling: 0 }, {});
-  return result !== false;
+  return consumeUsage(activity, { consume: { resources: true, action: false, spellSlot: false }, scaling: 0 });
 }
 
 /** What paying for the entry spends: one use of its activity, else of its item (none: free; an activity that consumes for itself pays that way) */

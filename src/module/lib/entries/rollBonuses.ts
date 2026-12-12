@@ -2,7 +2,8 @@ import type { Activity } from "../../../globals.js";
 import { usesOf } from "../usableNow.js";
 import { bonusEffectOf } from "./actionFields.js";
 import { register } from "../../api/services.js";
-import type { BonusCandidate, BonusCost, BonusEffect, BonusPhase, BonusRollKind, RollBonusQuery } from "../../services/rollBonuses/service.js";
+import { spendBonusCost, type BonusCandidate, type BonusCost, type BonusEffect, type BonusPhase, type BonusRollKind, type BonusSelection, type RollBonusQuery } from "../../services/rollBonuses/service.js";
+import { consumeUsage, usageChoices, usageConfig } from "../usage.js";
 import { collectEntries, conditionDataFor, entryHolds, holds, limitAllows, spendEntryLimit, type EventContext } from "./engine.js";
 import type { FoundEntry } from "./types.js";
 import { activityOf } from "./config.js";
@@ -52,26 +53,35 @@ function withBonusAction(cost: BonusCost | undefined, activity: Activityish | un
   return type === "bonus" ? { ...cost, actions: { ...cost?.actions, bonus: { cost: 1, available: 1 } } } : cost;
 }
 
-type Slot = { level: number, value: number, max: number };
 /**
- * A spell's activity that spends a slot: of the slots left at the spell's level or higher (as dnd5e's usage dialog
- * offers them), the lowest is added to the cost; with `chooseSlot` the prompt's level control picks one,
- * `@bonus.scaling` its level
+ * A spell's activity that spends a slot: dnd5e's slot options (lib/usage.ts). With `chooseSlot` the prompt picks the
+ * slot (`@bonus.scaling` its level), else the lowest left is spent. Paid when taken: the slot (and the activity's
+ * consumption targets, when it has them) by dnd5e, the rest (the action, uses) by midi. None left: not offered.
  */
-function slotCost(actor: Actor.Implementation, activity: Activityish | undefined, item: Item.Implementation | undefined, cost: BonusCost | undefined, choose: boolean): Pick<BonusCandidate, "cost" | "scaling" | "configure"> {
-  const base = (item?.type as string) === "spell" ? Number((item?.system as { level?: number }).level) || 0 : 0;
-  if (!base || !(activity as { consumption?: { spellSlot?: boolean } } | undefined)?.consumption?.spellSlot) return { cost };
-  const slots = Object.entries((actor.system as { spells?: Record<string, Slot> }).spells ?? {}).filter(([, s]) => s.max && s.value > 0 && s.level >= base)
-    .sort(([, a], [, b]) => a.level - b.level);
-  if (!slots.length) return { cost };
-  const levels = slots.map(([, s]) => s.level);
-  if (!choose) return { cost: { ...cost, spellSlots: { [slots[0][0]]: { cost: 1, available: slots[0][1].value } } } };
-  return { cost,
-    scaling: { min: Math.min(...levels), max: Math.max(...levels), label: game.i18n?.localize("DND5E.SpellCastUpcast") },
-    configure: selection => {
-      const [key, slot] = slots.find(([, s]) => s.level === selection.scaling) ?? [];
-      return key && slot ? { cost: { ...cost, spellSlots: { [key]: { cost: 1, available: slot.value } } } }
-        : { disabled: game.i18n?.format("DND5E.SpellCastNoSlotsLeft", { name: item?.name ?? "" }) ?? "" };
+function slotUsage(actor: Actor.Implementation, activity: Activityish | undefined, cost: BonusCost | undefined, choose: boolean, label: string)
+  : Pick<BonusCandidate, "cost" | "usage" | "configure" | "spendsOwnCost" | "onChosen"> | false | undefined {
+  const choices = usageChoices(activity as Parameters<typeof usageChoices>[0]);
+  if (!choices) return undefined;
+  if (!choices.selected) return false;
+  const withSlot = (slot: string | undefined) => {
+    const option = choices.options.find(o => o.value === slot);
+    const available = Number((actor.system as { spells?: Record<string, { value?: number }> }).spells?.[slot ?? ""]?.value ?? 0);
+    return option ? { ...cost, spellSlots: { [option.value]: { cost: 1, available } } } : cost;
+  };
+  // dnd5e spends the activity's consumption targets with the slot; otherwise its uses are midi's to spend
+  const ownTargets = !!(activity as { consumption?: { targets?: unknown[] } } | undefined)?.consumption?.targets?.length;
+  const midiPart = ownTargets ? { ...(cost?.actions ? { actions: cost.actions } : {}) } : cost;
+  return {
+    cost: withSlot(choices.selected),
+    ...(choose ? { usage: choices, configure: (selection: BonusSelection) => {
+      const option = choices.options.find(o => o.value === selection.usage);
+      return option && !option.disabled ? { cost: withSlot(option.value) }
+        : { disabled: game.i18n?.format("DND5E.SpellCastNoSlotsLeft", { name: activity?.item?.name ?? "" }) ?? "" };
+    } } : {}),
+    spendsOwnCost: true,
+    onChosen: async ctx => {
+      if (!await consumeUsage(activity as Parameters<typeof consumeUsage>[0], usageConfig(choices, ctx.selection?.usage, { resources: ownTargets }))) return;
+      await spendBonusCost(actor, midiPart, label);
     }
   };
 }
@@ -79,6 +89,9 @@ function slotCost(actor: Actor.Implementation, activity: Activityish | undefined
 /** The roll bonuses the actor's entries offer for this roll */
 async function entryCandidates(query: RollBonusQuery): Promise<BonusCandidate[]> {
   const context: EventContext = { actor: query.actor, workflow: query.workflow, activity: query.activity, item: query.item, event: { kind: query.kind, ability: query.ability, skill: query.skill, tool: query.tool } };
+  // Conditions also see the roll's single target (an attack's, its damage's: `tags.result.hit`, `tags.target.type`);
+  // not where entries are found from (a near entry measures from the roller)
+  const conditionContext: EventContext = query.target ? { ...context, target: query.target } : context;
   const byEntry = new Map<string, { found: FoundEntry, phases: BonusPhase[] }>();
   for (const eventId of ROLL_EVENTS) {
     for (const f of collectEntries(eventId, context)) {
@@ -96,29 +109,40 @@ async function entryCandidates(query: RollBonusQuery): Promise<BonusCandidate[]>
     const holder = f.actor && f.actor !== query.actor ? f.actor : undefined;
     if (offer === "reaction" && hasUsedReaction(f.actor ?? query.actor)) continue;
     if (!limitAllows(f, context)) continue;
-    const conditionData = conditionDataFor(f, context);
+    const conditionData = conditionDataFor(f, conditionContext);
     if (!await entryHolds(f, conditionData)) continue;
     const activity = entryActivity(f);
     const item = activity?.item ?? (f.document instanceof Item ? f.document : undefined);
-    f.entry.do.forEach((action, index) => {
+    const spellLevel = (item?.type as string) === "spell" ? Number((item?.system as { level?: number }).level) || 0 : undefined;
+    for (const [index, action] of f.entry.do.entries()) {
       const bonus = bonusEffectOf(action);
-      if (!bonus) return;
+      if (!bonus) continue;
       const rolls = action.rolls === undefined ? undefined : [action.rolls].flat() as BonusRollKind[];
-      if (rolls && !rolls.includes(query.kind)) return;
-      const label = (typeof action.label === "string" ? action.label : undefined) ?? activity?.name ?? (f.document as { name?: string }).name ?? f.entry.id;
+      if (rolls && !rolls.includes(query.kind)) continue;
+      // An action's own condition: one of several bonuses (an extra die against a creature type)
+      if (typeof action.if === "string" && !await holds(action.if, conditionData)) continue;
+      // The action's name, else the entry's (the spell, not its activity's "Cast"), else its activity's or document's
+      const label = (typeof action.label === "string" ? action.label : undefined) ?? (typeof f.entry.label === "string" ? f.entry.label : undefined)
+        ?? activity?.name ?? (f.document as { name?: string }).name ?? f.entry.id;
       const asks = offer === "ask" || offer === "reaction";
       const cost = withBonusAction(withReaction(costOf(activity, item), offer === "reaction"), activity);
+      const slot = slotUsage(holder ?? query.actor, activity, cost, action.chooseSlot === true, label);
+      if (slot === false) continue;
       candidates.push({
-        id: `${key}#${index}`, label, phases, effect: bonus, ...slotCost(holder ?? query.actor, activity, item, cost, action.chooseSlot === true),
+        id: `${key}#${index}`, label, phases, ...(item?.img ? { img: item.img } : {}), effect: bonus, cost, ...slot,
         optional: asks && !holder,
+        ...(spellLevel !== undefined ? { spell: { level: spellLevel } } : {}),
         // Offered only when the roll failed (or succeeded); the cost spent only if it then succeeds (Tactical Mind)
         ...(action.when === "failure" || action.when === "success" ? { when: action.when } : {}),
         ...(action.spendIf === "success" || action.spendIf === "failure" ? { spendIf: action.spendIf } : {}),
         ...(holder ? { spender: holder.uuid ?? undefined } : {}),
         ...(holder && asks ? { approve: async () => (await askOffers(holder, `${holder.name}: ${label} (${query.actor.name})`, [offerOption(f, "take")])).length > 0 } : {}),
-        onChosen: () => spendEntryLimit(f, context)
+        onChosen: async ctx => {
+          await slot?.onChosen?.(ctx);
+          await spendEntryLimit(f, context);
+        }
       });
-    });
+    }
   }
   return candidates;
 }

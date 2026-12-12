@@ -13,6 +13,8 @@ export interface BonusSession {
   applied: Set<string>;
   /** Offered in an earlier phase and not taken */
   declined: Set<string>;
+  /** The lines of the roll's note on the use card (notes.ts) */
+  noted: string[];
 }
 
 const sessions = new WeakMap<object, Map<string, BonusSession>>();
@@ -22,6 +24,6 @@ export function bonusSession(owner: object, key: string): BonusSession {
   let byRoll = sessions.get(owner);
   if (!byRoll) sessions.set(owner, byRoll = new Map());
   let session = byRoll.get(key);
-  if (!session) byRoll.set(key, session = { spent: {}, applied: new Set(), declined: new Set() });
+  if (!session) byRoll.set(key, session = { spent: {}, applied: new Set(), declined: new Set(), noted: [] });
   return session;
 }

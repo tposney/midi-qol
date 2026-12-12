@@ -32,7 +32,8 @@ export interface PromptControl {
   label?: string;
   /** A standard control */
   type?: PromptControlType;
-  options?: readonly { value: string, label: string }[];
+  /** A disabled option is shown, not chosen (a spell slot with none left) */
+  options?: readonly { value: string, label: string, disabled?: boolean }[];
   /** Its value as first shown */
   default?: PromptControlValue;
   min?: number;
@@ -111,7 +112,7 @@ const escape = (text: string) => foundry.utils.escapeHTML(text);
 function standardHTML(control: PromptControl, value: unknown): string {
   const name = escape(control.name);
   const chosen = (option: string) => Array.isArray(value) ? value.includes(option) : String(value ?? "") === option;
-  const options = () => (control.options ?? []).map(o => `<option value="${escape(o.value)}"${chosen(o.value) ? " selected" : ""}>${escape(o.label)}</option>`).join("");
+  const options = () => (control.options ?? []).map(o => `<option value="${escape(o.value)}"${chosen(o.value) ? " selected" : ""}${o.disabled ? " disabled" : ""}>${escape(o.label)}</option>`).join("");
   switch (control.type) {
     case "number": return `<input type="number" name="${name}" value="${escape(String(value ?? ""))}"${control.min !== undefined ? ` min="${control.min}"` : ""}${control.max !== undefined ? ` max="${control.max}"` : ""} step="1">`;
     case "checkbox": return `<input type="checkbox" name="${name}"${value ? " checked" : ""}>`;

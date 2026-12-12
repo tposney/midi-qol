@@ -783,6 +783,8 @@ img.midi-attack-reason-effect {
 
 .midi-qol-card-note {
   padding: 0.15rem 0;
+  /* Inside a roll section, whose formula line doesn't wrap */
+  white-space: normal;
 }
 
 .chat-message.midi-qol-undone .message-content {
@@ -2116,6 +2118,19 @@ body.midi-qol-hide-gambit-mirrors .gps-dialog-mirror:not(.midi-qol-gambit-shown)
   height: 1.75rem;
   border: none;
   object-fit: contain;
+}
+.midi-qol-bonus-prompt .midi-qol-prompt-label {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+/* A row's costs stacked at its end, wrapping rather than running past the window */
+.midi-qol-bonus-prompt .midi-qol-prompt-costs {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 2px 4px;
+  max-width: 50%;
 }
 .midi-qol-bonus-prompt .midi-qol-prompt-cost {
   flex: 0 0 auto;

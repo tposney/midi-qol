@@ -244,6 +244,7 @@
     "unregisterCardNoteRenderer",
     "unseenTargets",
     "updateEffects",
+    "usage",
     "useAs",
     "useOptions",
     "useTrace",

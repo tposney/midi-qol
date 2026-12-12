@@ -1,3 +1,4 @@
+import { usageLevel, type UsageChoices } from "../../lib/usage.js";
 import { usesOf } from "../../lib/usableNow.js";
 import type { Activity } from "../../../globals.js";
 import { diceChoices, rerollChosen, suggestLowChoices } from "../diceReroll/service.js";
@@ -59,6 +60,8 @@ export type BonusInput = PromptControl & { label: string, type: PromptControlTyp
 /** What the player chose for a bonus in the prompt */
 export interface BonusSelection {
   scaling?: number;
+  /** The spell slot chosen (dnd5e's key: `spell3`, `pact`), when the bonus has `usage`; `scaling` is its level */
+  usage?: string;
   /** Its inputs' and other prompt controls' values (promptControls), by name */
   inputs: Record<string, unknown>;
   damageType?: string;
@@ -131,6 +134,11 @@ export interface BonusCandidate {
    * chosen before the roll and becomes part of it (dnd5e doubles its dice on a critical, keeps its type).
    */
   needsRoll?: boolean;
+  /**
+   * A spell's slot, chosen in the prompt from dnd5e's options (lib/usage.ts); the formula reads its level as
+   * `@bonus.scaling`. Its `configure` gives the cost for the slot chosen.
+   */
+  usage?: UsageChoices;
   /** Spent at a level from `min` (default 1) to `max`; the formula reads it as `@bonus.scaling` */
   scaling?: { max: number, min?: number, label?: string };
   /** Inputs shown with it; the formula reads them as `@bonus.inputs.<name>` */
@@ -140,6 +148,8 @@ export interface BonusCandidate {
    * `range` feet of the roller, by disposition to it
    */
   targeting?: { max: number, candidates?: readonly string[], range?: number, disposition?: "ally" | "enemy" | "any", self?: boolean };
+  /** A spell's bonus: its level (the use card's note names the level it was cast at) */
+  spell?: { level: number };
   /** The bonus for a selection, asked as the player changes it (CAT's updateScaling and input formulas) */
   configure?: (selection: BonusSelection, ctx: BonusContext) => BonusConfigured | undefined | Promise<BonusConfigured | undefined>;
 }
@@ -163,6 +173,35 @@ export let rollBonusesService: ReturnType<typeof defineService<RollBonusContribu
  * selection on the context, a prompt provider's `ask` answering `{ id, selection }`.
  */
 export const ROLL_BONUSES_CONTRACT = 4;
+
+/**
+ * A bonus's formula as it will be rolled: its level and inputs (`@bonus.*`) and the roll's data filled in, simplified
+ * (`(@bonus.scaling + 1)d8` at level 2: `3d8`); as written if it can't be
+ * @param formula the bonus's formula
+ * @param rollData the roll data its formula is filled from
+ * @param selection the level and inputs chosen; none: its lowest level
+ * @param scaling the bonus's levels
+ */
+export function shownFormula(formula: string, rollData: object, selection?: Pick<BonusSelection, "scaling" | "inputs">, scaling?: number): string {
+  const data = { ...rollData, bonus: { scaling: selection?.scaling ?? scaling ?? 1, inputs: selection?.inputs ?? {} } };
+  try {
+    const filled = Roll.replaceFormulaData(formula, data, { missing: "0" });
+    const simplify = (globalThis as { dnd5e?: { dice?: { simplifyRollFormula?: (formula: string) => string } } }).dnd5e?.dice?.simplifyRollFormula;
+    return simplify?.(filled) || filled;
+  } catch {
+    return formula;
+  }
+}
+
+/** The level a bonus is taken at without a choice: its slot's (the lowest left), else its lowest */
+export function defaultScaling(candidate: Pick<BonusCandidate, "scaling" | "usage">): number | undefined {
+  return candidate.usage ? usageLevel(candidate.usage) : candidate.scaling ? candidate.scaling.min ?? 1 : undefined;
+}
+
+/** A level, inputs or a configured cost chosen in the bonus prompt: not offered where there is no prompt (before a damage roll) */
+export function choosesInPrompt(candidate: BonusCandidate): boolean {
+  return !!candidate.scaling || !!candidate.usage || !!candidate.configure || !!candidate.inputs?.length;
+}
 
 /** Whether a candidate is offered for this result after the roll (its `when`) */
 export function offeredForResult(candidate: { when?: "failure" | "success" | "any" }, phase: BonusPhase, outcome: Outcome | undefined): boolean {
@@ -436,8 +475,8 @@ export async function applyOfferedBonus(bonus: OfferedBonus, ctx: BonusContext, 
   try {
     // The prompt's selection (@bonus.scaling / @bonus.inputs.<name>); without one (a standing choice, a macro's use)
     // its lowest level and its inputs' defaults
-    const selection: BonusSelection | undefined = bonus.selection ?? (bonus.scaling || bonus.inputs?.length
-      ? { scaling: bonus.scaling ? bonus.scaling.min ?? 1 : undefined, targets: [],
+    const selection: BonusSelection | undefined = bonus.selection ?? (bonus.scaling || bonus.usage || bonus.inputs?.length
+      ? { scaling: defaultScaling(bonus), ...(bonus.usage?.selected ? { usage: bonus.usage.selected } : {}), targets: [],
         inputs: Object.fromEntries((bonus.inputs ?? []).filter(i => i.default !== undefined).map(i => [i.name, i.default!])) }
       : undefined);
     if (selection) {
@@ -467,8 +506,10 @@ export async function applyOfferedBonus(bonus: OfferedBonus, ctx: BonusContext, 
       // Its own damage roll: its type and its critical, not merged into the roll it was offered on
       const workflow = ctx.query.workflow;
       const isCritical = effect.critical === "force" ? true : effect.critical === "never" ? false : !!workflow.isCritical;
+      // Its formula as shown in the prompt (`3d8`, not `(2 + 1)d8`)
+      const data = { ...ctx.roll.data, ...rollData };
       // @ts-expect-error no dnd5e-types
-      const extra: Roll = await new CONFIG.Dice.DamageRoll(effect.formula, { ...ctx.roll.data, ...rollData },
+      const extra: Roll = await new CONFIG.Dice.DamageRoll(shownFormula(effect.formula, data, selection, defaultScaling(bonus)), data,
         { type: effect.damageType ?? rollType, isCritical, flavor: bonus.label }).evaluate();
       for (const term of extra.terms) if (!(term instanceof foundry.dice.terms.OperatorTerm)) term.options.flavor ||= bonus.label;
       await workflow.setBonusDamageRolls([...(workflow.bonusDamageRolls ?? []), extra]);

@@ -66,9 +66,18 @@ new trick.
 ## Roll bonuses
 
 - **Paid by a spell**: the entry's `activity` is the spell's activity → the lowest slot left is spent; the bonus action
-  with `"chooseSlot": true` → the prompt's level control picks the slot, `@bonus.scaling` its level; a Bonus Action
-  activation also costs the bonus action.
+  with `"chooseSlot": true` → the row's slot select picks it from dnd5e's options (`MidiQOL.usage`, lib/usage.ts: the
+  spell's level or higher, pact and method slots, empty ones disabled), `@bonus.scaling` its level; dnd5e spends the
+  slot (`activity.consume`); a Bonus Action activation also costs the bonus action. No slot left: not offered.
 - **A level chosen in the prompt, the cost following it**: a candidate's `scaling` + `configure` (rollBonuses service).
+- **A spell's damage as a bonus on its owner's damage roll**: `"on": "roll.postResult"`, `"offer": "ask"`, the spell's
+  `activity`, `"if": "event.kind === 'damage' && tags.use.attack === 'mwak' && !!tags.result.hit"` (a roll bonus's
+  condition sees the roll's single target); a `bonus` action `"kind": "add", "formula": "(@bonus.scaling + 1)d8",
+  "damageType": "radiant", "chooseSlot": true, "rolls": "damage"`. A typed add is its own roll on the use's card (dnd5e's
+  critical doubling applies). An action's own `if` picks between variants (`tags.target.type`). A bonus with a slot to
+  choose is offered after the damage roll (the bonus prompt), never before it.
+- **What a roll's bonuses added, on the card**: automatic, for every bonus a use's attack, damage or save roll takes
+  (rollBonuses/notes.ts): a note on that roll's section, a spell with the level cast at. Not for a roll with no use card.
 
 ## Areas
 

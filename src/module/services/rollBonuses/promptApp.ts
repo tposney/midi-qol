@@ -2,7 +2,9 @@ import { configLabel } from "../../utils.js";
 import { tokenFor } from "../../lib/tokenResolver.js";
 import { i18n } from "../../../midi-qol.js";
 import { effectOrder, type BonusPhase } from "./rules.js";
-import type { OfferedBonus, RollBonusQuery } from "./service.js";
+import { defaultScaling, shownFormula, type OfferedBonus, type RollBonusQuery } from "./service.js";
+import { usageLevel } from "../../lib/usage.js";
+import { bonusRollData } from "./optionalFlags.js";
 import { bonusCostBadges, wirePickOne, type PromptResponses } from "../../lib/promptCosts.js";
 import { bonusDamageTypeKey, rememberedChoice } from "../../lib/rememberedChoices.js";
 import { getDistance } from "../distance/service.js";
@@ -80,7 +82,7 @@ export class BonusPromptApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static DEFAULT_OPTIONS: foundry.applications.api.ApplicationV2.DefaultOptions = {
     window: { resizable: true },
-    position: { height: "auto" as "auto", width: 400 }
+    position: { height: "auto" as "auto", width: 460 }
   };
 
   get title() {
@@ -90,9 +92,13 @@ export class BonusPromptApp extends HandlebarsApplicationMixin(ApplicationV2) {
   /** The prompt's rows: a button per candidate, and skip */
   #buttons(): Record<string, BonusPromptButton> {
     const buttons: Record<string, BonusPromptButton> = {};
+    const rollData = this.data.bonusQuery ? bonusRollData(this.data.bonusQuery) : {};
     for (const candidate of this.data.candidates ?? []) {
       // A flag's label already carries its value
-      const detail = candidate.flagKey ? "" : candidate.effect.kind === "add" || candidate.effect.kind === "replace" ? ` (${candidate.effect.formula})` : "";
+      // Its formula for the level and inputs chosen (shown again when they change)
+      const formula = candidate.effect.kind === "add" || candidate.effect.kind === "replace"
+        ? shownFormula(candidate.effect.formula, rollData, this.#selections.get(candidate.id), defaultScaling(candidate)) : "";
+      const detail = candidate.flagKey || !formula ? "" : ` (${foundry.utils.escapeHTML(formula)})`;
       buttons[foundry.utils.randomID()] = {
         icon: candidate.iconHTML ?? '<i class="fas fa-dice-d20"></i>',
         label: `${candidate.label}${detail}`,
@@ -217,7 +223,15 @@ export class BonusPromptApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const first = !selection;
     selection ??= { inputs: {}, targets: [] };
     const own = (control: Omit<PromptControlData, "contributor">, value: unknown) => controls.push(promptControlHTML({ ...control, contributor: "" }, value));
-    if (candidate.scaling) {
+    // A spell's slot: dnd5e's options (lib/usage.ts), the empty ones shown but not chosen
+    if (candidate.usage) {
+      if (first) {
+        selection.usage = candidate.usage.selected;
+        selection.scaling = usageLevel(candidate.usage, selection.usage);
+      }
+      own({ type: "select", name: "usage", label: game.i18n?.localize("DND5E.SpellCastUpcast") ?? "Cast at Level",
+        options: candidate.usage.options.map(o => ({ value: o.value, label: o.label, disabled: o.disabled })) }, selection.usage);
+    } else if (candidate.scaling) {
       const min = candidate.scaling.min ?? 1;
       if (first) selection.scaling = min;
       own({ type: "number", name: "scaling", label: candidate.scaling.label ?? game.i18n?.localize("midi-qol.BonusPrompt.Scaling") ?? "Level", min, max: candidate.scaling.max }, selection.scaling ?? min);
@@ -262,6 +276,10 @@ export class BonusPromptApp extends HandlebarsApplicationMixin(ApplicationV2) {
       if (!control.dataset.contributor && name === "targets")
         selection.targets = Array.from(control.querySelectorAll<HTMLInputElement>("input[name='targets']:checked")).map(t => t.value);
       else if (!control.dataset.contributor && name === "scaling") selection.scaling = Number(readPromptControl(control));
+      else if (!control.dataset.contributor && name === "usage" && candidate?.usage) {
+        selection.usage = String(readPromptControl(control) ?? "");
+        selection.scaling = usageLevel(candidate.usage, selection.usage);
+      }
       else if (!control.dataset.contributor && name === "damageType") selection.damageType = String(readPromptControl(control) ?? "");
       else selection.inputs[name] = readPromptControl(control);
     }

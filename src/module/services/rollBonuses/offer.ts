@@ -12,6 +12,7 @@ import { addCosts, canAfford, orderForApplication } from "./rules.js";
 import { bonusSession } from "./session.js";
 import { applyStandingChoices, setStandingChoice, standingKey } from "./standing.js";
 import { bonusPromptService } from "./prompt.js";
+import { noteRollBonuses } from "./notes.js";
 import { BonusPromptApp, type BonusPromptData } from "./promptApp.js";
 import { bonusRollData, flagFields, flagHasUses, showsBonusRolls } from "./optionalFlags.js";
 
@@ -75,7 +76,15 @@ export async function offerRollBonuses(roll: Roll, options: OfferRollBonusesOpti
 
   // The roll's session across its phases: what was spent, applied and declined
   const rollCount = workflow ? (rollType === "attackRoll" ? workflow.attackRollCount : rollType === "damageRoll" ? workflow.damageRollCount : 0) : 0;
-  const session = bonusSession(workflow ?? {}, `${rollType}:${rollCount}`);
+  const sessionKey = `${rollType}:${rollCount}`;
+  const session = bonusSession(workflow ?? {}, sessionKey);
+  // Taken and not yet noted on the use card
+  let toNote: OfferedBonus[] = [];
+  const note = async () => {
+    const bonuses = toNote;
+    toNote = [];
+    await noteRollBonuses(workflow ? card : undefined, anchor, session, sessionKey, bonuses, actor, rollData);
+  };
   const automatic = options.candidates.filter(c => !c.optional);
   let optional = options.candidates.filter(c => c.optional && !session.declined.has(c.id) && !session.applied.has(c.id));
   // The roller's standing choices: never and critical-only drop out, always and next apply without asking. A use's own
@@ -94,6 +103,7 @@ export async function offerRollBonuses(roll: Roll, options: OfferRollBonusesOpti
     spent = addCosts(spent, candidate.cost);
     session.spent = spent;
     usedLabels.push(candidate.flagLabel ?? candidate.label);
+    toNote.push(candidate);
   };
   const stillOffered = () => { optional = optional.filter(c => canAfford(c.cost, spent)); };
 
@@ -112,9 +122,14 @@ export async function offerRollBonuses(roll: Roll, options: OfferRollBonusesOpti
     if (showRoll && roll !== before) {
       DSNMarkDiceDisplayed(roll);
       await showChange(before, roll);
+      // Its before and after names them on the card already
+      toNote = [];
     }
   }
-  if (optional.length === 0) return roll;
+  if (optional.length === 0) {
+    await note();
+    return roll;
+  }
 
   // What the prompt's bonuses change is recorded against the roll they were offered on
   const offeredOn = roll;
@@ -163,7 +178,12 @@ export async function offerRollBonuses(roll: Roll, options: OfferRollBonusesOpti
     if (roll !== offeredOn) recordRollChange(roll, offeredOn, usedLabels.slice(automaticLabels));
     // Offered and not taken: not asked again in this roll's later phases
     for (const id of offered) if (!taken.has(id)) session.declined.add(id);
-    if (showRoll && roll !== offeredOn) await showChange(offeredOn, roll);
+    if (showRoll && roll !== offeredOn) {
+      await showChange(offeredOn, roll);
+      // Its before and after names them on the card already
+      toNote = [];
+    }
+    await note();
   };
 
   // A provider that answers (`ask`), or a choice made already: the selection applied in the application order, asked

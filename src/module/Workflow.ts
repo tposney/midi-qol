@@ -62,10 +62,11 @@ import { COMPLETIONS, warnCompletionHook, warnStepHooks, type CompletionPass } f
 import { stopPresentations } from "./services/presenters/service.js";
 import { coverAnswer, coverLevelFor } from "./services/cover/service.js";
 import { targetEvent } from "./lib/entries/responseEvents.js";
-import { chooseDamageType, collectBonusCandidates, spendBonusCost, type BonusPhase, type OfferedBonus, type RollBonusQuery } from "./services/rollBonuses/service.js";
+import { chooseDamageType, choosesInPrompt, collectBonusCandidates, spendBonusCost, type BonusPhase, type OfferedBonus, type RollBonusQuery } from "./services/rollBonuses/service.js";
 import { bonusDamageTypeKey } from "./lib/rememberedChoices.js";
 import { approveBonus } from "./services/rollBonuses/approval.js";
 import { offerRollBonuses } from "./services/rollBonuses/offer.js";
+import { noteUseRollBonuses } from "./services/rollBonuses/notes.js";
 import { OPTIONAL_FLAGS_CONTRIBUTOR } from "./services/rollBonuses/optionalFlags.js";
 import { applyStandingChoices, setStandingChoice, standingKey } from "./services/rollBonuses/standing.js";
 import { askOffers } from "./lib/entries/offers.js";
@@ -6687,7 +6688,8 @@ export class Workflow {
 
   /**
    * Damage choices before the damage roll: the damage adds the use's bonuses offer (not
-   * those that react to the dice, `needsRoll`, nor targeted or several-type ones) are chosen now: automatic ones and
+   * those that react to the dice, `needsRoll`, nor targeted ones, nor those with a level or inputs to choose in the
+   * bonus prompt) are chosen now: automatic ones and
    * those the actor's standing choices apply, the rest asked of the actor's owner in one prompt. Each taken becomes a
    * part of the damage roll; the after-roll ask leaves them out. Optional flags stay after the roll.
    * @param options `inDialog`: dnd5e's damage dialog will show, so the adds that fit its first roll are offered there, not asked
@@ -6702,7 +6704,7 @@ export class Workflow {
     const offered: OfferedBonus[] = [];
     for (const phase of ["preRoll", "postResult"] as const)
       for (const c of await collectBonusCandidates(query, phase, zero))
-        if (c.effect.kind === "add" && !c.needsRoll && !c.targets?.length && !c.targeting && !c.apply && !offered.some(o => o.id === c.id)) offered.push(c);
+        if (c.effect.kind === "add" && !c.needsRoll && !c.targets?.length && !c.targeting && !c.apply && !choosesInPrompt(c) && !offered.some(o => o.id === c.id)) offered.push(c);
     if (!offered.length) return [];
     for (const c of offered) this.#beforeDamageOffered.add(c.id);
     const standing = applyStandingChoices(this.actor, offered.filter(c => c.optional), !!this.isCritical);
@@ -6789,6 +6791,7 @@ export class Workflow {
       }
     }
     foundry.utils.setProperty(roll, `flags.${MODULE_ID}.optionalsUsed`, used);
+    await noteUseRollBonuses(this, "damage", taken);
   }
 
   /**
@@ -6817,6 +6820,7 @@ export class Workflow {
       }
     }
     foundry.utils.setProperty(roll, `flags.${MODULE_ID}.optionalsUsed`, used);
+    await noteUseRollBonuses(this, kind, applied);
   }
 
   /** dnd5e's config of this use's latest attack and damage rolls (midi's roll wraps record them), for rollBonuses */
