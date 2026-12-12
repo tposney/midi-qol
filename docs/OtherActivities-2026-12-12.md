@@ -66,7 +66,7 @@ A rebuilt workflow reads the list back. Old cards (`otherConsumed`, `otherScalin
 After the hits are known and before the damage roll, once: `settleRiders()` replaces the four
 `checkOtherActivityConsumption` call sites.
 
-1. Riders are added: by rules at `use.hit` (a new action, below) and by `workflow.addRider(activity, options)`.
+1. Riders are added: by a bonus of kind `rider` (below) and by `workflow.addRider(activity, options)`.
 2. Each rider's use condition gives its targets; none: dropped.
 3. Its cost: none, it rides without asking. With one, it is a row of the offer at the hit (the riders rules offer and
    the item's own other activity, in one dialog), with the slot or scaling select; taken, it is spent through
@@ -92,24 +92,37 @@ After the hits are known and before the damage roll, once: `settleRiders()` repl
   other activity's does. The rider's item's rules are collected for that use (so a rule on the smite at
   `use.target.saveFailed` runs).
 
-### Offering a rider from a rule
+### Offering a rider: a kind of bonus
 
-The rule is on the rider's own item (the smite spell), never on the weapon: `who: self` makes it listen to every use
+A rider is offered through the existing optional bonus system (rollBonuses and its prompt), as a bonus effect kind
+beside add, reroll and replace: there is no rider rule action and no second offer dialog (decided 2026-12-13: the
+bonus prompt already has the rows, the cost budget, the slot select, standing choices, automatic bonuses, third-party
+approval and the CAT adapter path).
+
+The rule is on the rider's own item (the smite spell), never on the weapon: `who: self` makes it listen to every roll
 of the creature that has the spell, so any melee weapon, a looted one or an unarmed strike offers it with nothing set
 on them. Only the item's own Other Activity and the ammunition's activity are defined on the item used.
 
-On the smite, replacing its triggered `use`:
-
 ```json
-{ "id": "smite", "on": "use.hit", "who": { "is": "self" }, "offer": "ask", "limit": { "per": "turn" },
-  "if": "tags.use.attack === 'mwak'",
-  "do": [{ "type": "rider", "activity": "<id>", "chooseSlot": true }] }
+{ "id": "smite", "on": "roll.postResult", "who": { "is": "self" }, "offer": "ask", "limit": { "per": "turn" },
+  "activity": "<the smite's activity>",
+  "if": "event.kind === 'damage' && tags.use.attack === 'mwak' && !!tags.result.hit",
+  "do": [{ "type": "bonus", "kind": "rider", "chooseSlot": true, "rolls": "damage" }] }
 ```
 
-Offered in the existing rule-offers dialog (several smites: one dialog), each row with the slot select from
-`MidiQOL.usage` (a prompt control). Taken: `addRider` with that usage. A spell taken this way counts as cast (the
-`casts` event). Divine Smite's Fiend/Undead die: its second
-activity as a second rider with a use condition on the target's type, or a `damage` rule at `use.damageRoll`.
+- Taken, the bonus adds the rule's activity to the use's riders (`workflow.addRider`, the slot from the row's
+  `MidiQOL.usage` select) and rolls its damage; its save, effects and use condition are the rider code's.
+- The rule's `offer` decides, as for any bonus: absent or `"always"`, it always rides when the rule's condition holds,
+  unasked; `"ask"`, a row of the bonus prompt (the roller's standing choice can make it Always or Never); `"toggle"`,
+  while its owner has it switched on. One that always rides and has a cost spends it by itself (a spell: the lowest
+  slot left); when it can't be paid it doesn't ride.
+- The costs are the bonus's: the slot, the activity's consumption, its activation (several smites cost the Bonus
+  Action: one is taken). A spell taken this way counts as cast (the `casts` event) and starts its concentration.
+- The item's own other activity with a cost is a row of the same prompt; without one it rides unasked, as now.
+- The damage bonus prompt opens after the damage roll: a rider taken there rolls its damage just after the use's own.
+  A rider with nothing to choose is added before the roll, as automatic bonuses are.
+- Divine Smite's Fiend/Undead die: a second `rider` action on its second activity, each with its own `if` on the
+  target's type (as today's per-action `if`).
 
 ### Compatibility
 
@@ -139,7 +152,7 @@ attack-rider overlays (batch 199) and attack per target (batch 81) behave as now
 |---|---|---|---|
 | 0 | Pin present behaviour before touching it: batches 40 (ammunition), 28 (other consumption), 15, 75, 81, 199, 77/98 pass; add tests for "own other and ammunition both with effects and a save" and "a card from before, rebuilt" | tests only | +4 |
 | 1 | The list replaces the two lanes; `settleRiders`; no behaviour change beyond the ammunition's own effect targets | 250–350 lines touched in ~10 files, net about ±50 | the batches above; one full suite |
-| 2 | Riders at the hit: `addRider`, the `rider` rule action, the slot select in the offers dialog, cost through `MidiQOL.usage`, Bonus Action, concentration, labels, the rider's item's rules. Content: Divine, Searing and Shining Smite as rider rules; today's Divine Smite bonus rule removed | 120–160 new lines | new batch, ~10 |
+| 2 | Riders at the hit: `addRider` and the list on the card, the bonus kind `rider` (the existing prompt, slot select and cost budget), the cast level on the rider's effects, concentration, the `casts` event, labels, `tags.use.riders`. Content: Divine, Searing and Shining Smite as rider bonuses | 60–90 new lines | new batch, ~10 |
 | 3 | Replace: the mode, the per-target exclusion, the card mark; ammunition that replaces | 40–70 lines | 3–4 |
 | 4 | A save per rider (after a probe of the note-save path with a player-owned target) | 60–120 lines | 4–5 |
 
@@ -165,7 +178,7 @@ Made (Tim, 2026-12-12); none open:
 
 1. **Name**: rider activity.
 2. **Cost prompt**: a rider activity with a cost, the item's own other activity included, is offered as a row in the
-   offer at the hit, with the slot or scaling select; dnd5e's usage dialog is no longer opened for it. One **without a
+   bonus prompt, with the slot or scaling select; dnd5e's usage dialog is no longer opened for it. One **without a
    cost is never asked: it always rides**, as now (a spider is not asked whether to inject its poison). Automatic
    consumption where it is configured stays automatic.
 3. **A spell taken as a rider counts as cast**, at step 2.
