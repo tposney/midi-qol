@@ -79,8 +79,9 @@ After the hits are known and before the damage roll, once: `settleRiders()` repl
 - **Damage**: `rollOtherDamage` already loops over sources; it loops over riders, each rolled by its own activity at
   its scaling, critical as the use's. `otherDamageFor(token)` filters by each rider's matches and its own save
   multiplier. The card's Other section lists each rider's rolls under its label.
-- **Replace**: in `targetDamageRecord`, a target that a `replace` rider applies to does not take the use's own damage
-  (bonus damage stays). The card marks the replaced roll. dnd5e's own replacement of the weapon's base part by the
+- **Replace**: midi tags the base part's roll (dnd5e marks it on the roll's config); in `targetDamageRecord`, a target
+  that a `replace` rider applies to does not take that roll (the activity's other parts and bonus damage stay). The
+  card marks the replaced roll. dnd5e's own replacement of the weapon's base part by the
   ammunition's *base* damage (`system.damage.replace`) is dnd5e's and unchanged.
 - **Saves, first**: unchanged rule: one save per use, the first of the activity's own, then the riders in order.
 - **Saves, later** (step 4, agreed): a further saving rider rolls its save through the path rules' `save` action already uses
@@ -124,7 +125,8 @@ Kept as views over the list, so macros, CAT (3 references) and CPR (1) see what 
 | The ammunition's effects share the other activity's targets; its save gates them only when the item has no other activity (the recorded compromise) | Each rider has its own targets, gated only by its own save. `otherEffectTargets` is the own rider's alone |
 | The item's own other activity's cost: dnd5e's usage dialog, never a slot | A row in the offer at the hit, with the slot or scaling select; no cost: never asked, as now |
 | One label for all other damage | A label per rider |
-| An ammunition activity's damage is always added | Added, or replacing the use's own damage (decision 2) |
+| An ammunition activity's damage is always added | Added, or replacing the base damage part when the ammunition's `damage.replace` is set |
+| A target failing the other activity's use condition takes no damage and rolls no save, but gets its effects | It gets nothing from that rider |
 | A second augmenting activity needs a triggered use and its own card | Any number, on the use's card |
 | `otherConsumed` / `otherDeclined` / `otherScaling` on the card | `state.riders`; old cards read |
 
@@ -148,7 +150,7 @@ step 1 greps every consumer of each field it moves and step 0 comes first.
 
 ## Decisions
 
-Made (Tim, 2026-12-12):
+Made (Tim, 2026-12-12); none open:
 
 1. **Name**: rider activity.
 2. **Cost prompt**: a rider activity with a cost, the item's own other activity included, is offered as a row in the
@@ -158,22 +160,14 @@ Made (Tim, 2026-12-12):
 3. **A spell taken as a rider counts as cast**, at step 2.
 4. **Several saves per use** (step 4): through the note-save path.
 
-Open:
-
-5. **Replace**: (a) all of the base activity's own damage, or only its base part as dnd5e does for the ammunition's
-   base damage (feasible: see Verified); (b) said by a property of the rider activity, the rule able to override
-   (recommended), or read from the ammunition's `damage.replace`.
-6. **The old single names**. Macros and other modules read `workflow.otherActivity`, `workflow.otherDamageRolls`,
-   `workflow.otherEffectTargets` and the like, which assume one other activity. With a list there are two ways to keep
-   them working: (a) they stay for good, meaning "the item's own other activity" (and all riders' rolls for the roll
-   list), beside the new `workflow.riders`; (b) the same, but marked deprecated, to be removed some releases later so
-   that everything moves to `workflow.riders`. (a) costs nothing and breaks nobody; (b) is tidier later and makes CPR
-   and macro authors change. Proposed: (a).
-7. **A use condition gates the whole rider for that target**. Today the other activity's use condition stops its
-   damage and its save for a target, but that target still gets its effects unless an effect condition is set too
-   (the probe: a humanoid failing "undead only" took no damage, rolled no save, and still got the effect). Proposed:
-   a target the rider's use condition excludes gets nothing from it. This changes items that rely on the present
-   behaviour (none known; the lycanthrope overlays set both conditions).
+5. **Replace, as dnd5e does**: a replacing rider's damage takes the place of the base activity's base damage part
+   only (its other parts and bonus damage stay), and the ammunition's own `system.damage.replace` says so for an
+   ammunition rider. For a rider that is not ammunition, the rule's action says it (`"mode": "replace"`).
+6. **The old single names stay for good** (`workflow.otherActivity`, `otherDamageRolls`, `otherEffectTargets`...): they
+   mean the item's own other activity (the roll list: every rider's rolls), beside the new `workflow.riders`. Nothing is
+   deprecated.
+7. **A use condition gates the whole rider for that target**: a target the rider's use condition excludes gets nothing
+   from it, its effects included (today it still got the effects unless an effect condition was set too).
 
 ## Verified (2026-12-12)
 
