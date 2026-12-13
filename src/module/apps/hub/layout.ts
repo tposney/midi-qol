@@ -34,6 +34,7 @@ export function registerLayoutSettings() {
 const layout = () => String(game.settings?.get("midi-qol", LAYOUT_SETTING as never) ?? "normal");
 export const keysOn = () => game.settings?.get("midi-qol", KEYS_SETTING as never) === true;
 /** The hub's size as a factor (the setting is a percentage) */
+export const hubScale = () => scale();
 const scale = () => {
   const percent = Number(game.settings?.get("midi-qol", SCALE_SETTING as never));
   return Number.isFinite(percent) && percent >= 50 && percent <= 200 ? percent / 100 : 1.1;

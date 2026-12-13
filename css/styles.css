@@ -2315,10 +2315,12 @@ body.midi-qol-attack-primed #board { cursor: crosshair; }
 :is(#midi-qol-settings, #midi-qol-authoring) .form-group > label { min-width: 12rem; }
 /* M27: midi's hub */
 /* Docked: centred between Foundry's player list and the right column (MidiHub.ts measures both); as wide as its content up to that space, the tab row setting the middle's width */
-#midi-qol-hub.midi-hub-is-docked { position: fixed; bottom: 8px; z-index: 70; pointer-events: auto; zoom: var(--midi-hub-zoom, 1);
+#midi-qol-hub.midi-hub-is-docked { position: fixed; bottom: calc(var(--midi-hub-bottom, 8px) / var(--midi-hub-zoom, 1)); z-index: 70; pointer-events: auto; zoom: var(--midi-hub-zoom, 1);
   left: calc(var(--midi-hub-clear-left, 8px) / var(--midi-hub-zoom, 1)); right: calc(var(--midi-hub-clear-right, 8px) / var(--midi-hub-zoom, 1));
   margin-inline: auto; width: fit-content; max-width: calc((100vw - var(--midi-hub-clear-left, 8px) - var(--midi-hub-clear-right, 8px)) / var(--midi-hub-zoom, 1)); }
-#midi-qol-hub.midi-hub-is-docked .midi-hub-center { flex: 0 1 auto; }
+#midi-qol-hub.midi-hub-is-docked .midi-hub-center { flex: 0 1 auto; min-width: 10rem; }
+/* Measured unsqueezed (MidiHub fitDockedSpace): shrunk to fit a short space rather than wrapped into a tall column */
+#midi-qol-hub.midi-hub-is-docked.midi-hub-measuring { right: auto; max-width: none; width: max-content; }
 /* The bar and the rest of the middle take the tab row's width (wrapping), never widening the hub */
 #midi-qol-hub.midi-hub-is-docked .midi-hub-center .midi-hub-bar, #midi-qol-hub.midi-hub-is-docked .midi-hub-center > .midi-hub-section:not(:has(.midi-hub-tabs)) { contain: inline-size; }
 /* The hub's size (Hub size, per user): the docked hub zoomed (its width above is divided by it, so it still fits the

@@ -7,7 +7,7 @@ import { hudApi } from "../../services/turnModel/hud.js";
 import { useOrPrime } from "../../services/clickToAttack/service.js";
 import { averageBonus, clearHighlights, coordinationLines, hitChance, showHighlights, validTargets } from "./targetHighlight.js";
 import { reveals } from "../../services/revealPolicy/service.js";
-import { applyLayout, keysOn, turnCardOn } from "./layout.js";
+import { applyLayout, hubScale, keysOn, turnCardOn } from "./layout.js";
 import { skillTooltip } from "./outOfCombat.js";
 
 /*
@@ -426,9 +426,15 @@ export class MidiHub extends ApplicationV2 {
 
 }
 
+/** The least the docked hub is shrunk to (of the user's Hub size) before it wraps instead */
+const FIT_FLOOR = 0.6;
+
 /**
- * Docked, the hub is centred between Foundry's player list and the right column (the sidebar, or with the chat log
- * collapsed the chat input beside it), as wide as its content up to that space (css: --midi-hub-clear-left/right)
+ * Docked, the hub is centred between Foundry's player list and the sidebar, as wide as its content, at the user's Hub
+ * size (css: --midi-hub-clear-left/right, --midi-hub-zoom, --midi-hub-bottom). Where that space is short (a laptop
+ * screen) it is shrunk to fit, down to FIT_FLOOR of its size, rather than squeezed: squeezed, its middle wraps into a
+ * tall column that covers the scene. The column beside the sidebar is kept clear of only while the chat input is in it
+ * (the chat log not showing), and then only if the hub fits beside it; else the hub sits above the chat input.
  * @param element the hub's element
  */
 function fitDockedSpace(element: HTMLElement) {
@@ -436,12 +442,29 @@ function fitDockedSpace(element: HTMLElement) {
   // The player list overflows its column (#players is the scene controls' width): its widest part
   const players = document.getElementById("players");
   const playersRight = players ? Math.max(0, ...[players, ...Array.from(players.children)].map(e => e.getBoundingClientRect()).filter(r => r.width).map(r => r.right)) : 0;
-  // The right column: the sidebar and, beside it, the chat input that stays when the chat log is collapsed
-  const column = (document.getElementById("ui-right") ?? document.getElementById("sidebar"))?.getBoundingClientRect();
+  const sidebar = document.getElementById("sidebar")?.getBoundingClientRect();
+  // Beside the sidebar: the chat input, there while the chat log is collapsed or another tab shows
+  const chatInput = document.querySelector<HTMLElement>("#chat-notifications #chat-message")?.getBoundingClientRect();
   const left = playersRight ? playersRight + gap : gap;
-  const right = column?.width ? Math.max(gap, window.innerWidth - column.left + gap) : gap;
+  const toSidebar = sidebar?.width ? Math.max(gap, window.innerWidth - sidebar.left + gap) : gap;
+  const toChatInput = chatInput?.width && chatInput.height ? Math.max(toSidebar, window.innerWidth - chatInput.left + gap) : toSidebar;
+  // Its width unsqueezed, at the user's size
+  const user = hubScale();
+  element.style.setProperty("--midi-hub-zoom", String(user));
+  element.classList.add("midi-hub-measuring");
+  const natural = element.getBoundingClientRect().width;
+  element.classList.remove("midi-hub-measuring");
+  const space = (right: number) => Math.max(0, window.innerWidth - left - right);
+  let right = toChatInput, bottom = gap;
+  if (toChatInput > toSidebar && natural * FIT_FLOOR > space(toChatInput)) {
+    right = toSidebar;
+    bottom = Math.max(gap, window.innerHeight - chatInput!.top + gap);
+  }
+  const fit = natural > 0 ? Math.min(1, Math.max(FIT_FLOOR, space(right) / natural)) : 1;
+  element.style.setProperty("--midi-hub-zoom", String(Math.round(user * fit * 1000) / 1000));
   element.style.setProperty("--midi-hub-clear-left", `${Math.round(left)}px`);
   element.style.setProperty("--midi-hub-clear-right", `${Math.round(right)}px`);
+  element.style.setProperty("--midi-hub-bottom", `${Math.round(bottom)}px`);
 }
 
 /** The docked hub's space again when what it keeps clear of changes */
@@ -458,6 +481,9 @@ export function setupHubRefresh() {
   Hooks.once("ready", () => {
     const column = document.getElementById("ui-right");
     if (column) new ResizeObserver(() => refitDocked()).observe(column);
+    // The chat input moving into or out of the column beside the sidebar (the chat tab closed or opened)
+    const beside = document.getElementById("chat-notifications");
+    if (beside) new MutationObserver(() => requestAnimationFrame(refitDocked)).observe(beside, { childList: true });
   });
   // The inbox: what this user is asked, and the requests this client waits on
   for (const hook of ["midi-qol.incomingRequestsChanged", "midi-qol.requestStarted", "midi-qol.requestSettled"] as const)
