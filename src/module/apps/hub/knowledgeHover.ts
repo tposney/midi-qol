@@ -5,8 +5,9 @@ import { knowledgeChips } from "./recordViews.js";
 import { escape } from "./sections.js";
 
 /*
- * Hovering a creature that isn't the party's shows what the party knows about it (midi's creature
- * knowledge, as the asking user may know it), as chips under the token, at the hub's size. A user setting.
+ * Hovering a creature that isn't the party's (not a character, not player-owned) shows what the party knows about it (midi's creature
+ * knowledge, as the asking user may know it), as chips under the token, at the hub's size; gone while the token's HUD
+ * is open. A user setting.
  */
 
 export const KNOWN_HOVER_SETTING = "knownOnHover";
@@ -20,6 +21,8 @@ export function registerKnowledgeHover() {
     if (hovered) show(token);
     else remove();
   });
+  // The token's HUD (a right click) takes its place: the chips would cover the HUD's bar inputs
+  Hooks.on("renderTokenHUD", () => remove());
   Hooks.on("canvasPan", () => remove());
   Hooks.on("canvasTearDown", () => remove());
 }
@@ -27,7 +30,10 @@ export function registerKnowledgeHover() {
 function show(token: Token.Implementation) {
   remove();
   if (game.settings?.get(MODULE_ID, KNOWN_HOVER_SETTING as never) === false) return;
-  if (token.actor?.hasPlayerOwner || !token.document.uuid) return;
+  // Not a player's character, nor any character: the party knows its own
+  if (token.actor?.hasPlayerOwner || (token.actor?.type as string | undefined) === "character" || !token.document.uuid) return;
+  const hud = canvas?.hud?.token;
+  if (hud?.rendered && hud.object === token) return;
   const known = creatureKnowledge(token.document.uuid);
   const chips = known ? knowledgeChips(known) : [];
   if (!chips.length) return;

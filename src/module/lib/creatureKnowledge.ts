@@ -211,7 +211,9 @@ function onCue(cue: Cue) {
   }
   const attack = cue.cue.startsWith("attack.") && cue.cue !== "attack.roll" && once(cue, "attack");
   const saves = cue.cue.startsWith("save.") && once(cue, cue.part ? `saves:${cue.part}` : "saves");
-  const damage = (cue.cue === "damage.applied" || cue.cue === "heal.applied") && once(cue, cue.cue);
+  // Once per use, from whichever comes first. The use's end too: damage a creature is immune to all of raises no
+  // damage.applied (nothing was applied), and that is when its immunity shows
+  const damage = (cue.cue === "damage.applied" || cue.cue === "heal.applied" || cue.cue === "use.end") && once(cue, "damage");
   for (const outcome of (attack || saves || damage) ? cue.outcomes : []) {
     const actor = actorOf(outcome.target);
     const kind = kindOf(actor);
