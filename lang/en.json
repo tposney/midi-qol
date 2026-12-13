@@ -739,6 +739,7 @@
   "midi-qol.Services.Member.conditionPhrases": "Condition phrases",
   "midi-qol.Services.Member.reactionOffers": "Rules changing reaction offers",
   "midi-qol.Services.Member.rules": "Rules on items, effects and creatures",
+  "midi-qol.Services.Member.otherActivity": "Other activity cost",
   "midi-qol.Services.Member.rerollDice": "Dice of a reroll",
   "midi-qol.Services.Member.vocabularies": "Vocabularies",
   "midi-qol.Services.Member.hidingCreatures": "Hiding creatures",

@@ -189,6 +189,14 @@ step 1 greps every consumer of each field it moves and step 0 comes first.
   activity's cost as a row of the prompt and the one settle point; the `casts` event; `tags.use.added`; with a use
   that has its own save, contributors' damage bonuses are offered after the saves, so an activity added there brings
   no save of its own until step 4.
+- **Step 2, second part** (2026-12-13): the item's own other activity's cost is a row of the damage roll's bonus
+  prompt (`services/rollBonuses/otherActivityCost.ts`, contributor `midi-qol.otherActivity`; dnd5e's scaling value in
+  the row; dnd5e's usage dialog no longer opens for it). Taken: dnd5e spends it. Not taken, or it can't be paid: the
+  other activity is not used. Automatic consumption is unchanged, and one without a cost is never asked. Where the
+  damage prompt didn't offer it (no hit known then), `checkOtherActivityConsumption` opens the prompt with that row
+  alone at its old call sites, so those stay (the "one settle point" is not done: the four call sites remain, sharing
+  one decision). Tests 28.8-28.11. Also: the bonus note follows the damage sections; an added activity's bonus is named
+  after its item. Left of step 2: the `casts` event.
 - **Names** (2026-12-13): "rider activity" became "added activity" in code and here; the bonus kind `rider` (the
   bonus's own code does the work) became `custom`, rollBonuses contract 5.
 

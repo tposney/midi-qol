@@ -99,6 +99,7 @@ import { registerTriggers } from "./module/lib/entries/triggerTypes.js";
 import { registerOvertimeEntries } from "./module/lib/entries/overtime.js";
 import { registerEntryRollBonuses } from "./module/lib/entries/rollBonuses.js";
 import { registerOptionalFlagBonuses } from "./module/services/rollBonuses/optionalFlags.js";
+import { registerOtherActivityCost } from "./module/services/rollBonuses/otherActivityCost.js";
 import { registerUseEvents } from "./module/lib/entries/useEvents.js";
 import { bridgeContractEvents } from "./module/lib/entries/contractEvents.js";
 import { registerBearerEvents } from "./module/lib/entries/bearerEvents.js";
@@ -752,6 +753,7 @@ Hooks.once('init', async function () {
   // The flags first: their rows lead the prompt
   registerOptionalFlagBonuses();
   registerEntryRollBonuses();
+  registerOtherActivityCost();
   registerBonusApprovalQuery();
   defineFlankingService();
   // After rollBonuses and flanking are defined: the flanking rule registers with both

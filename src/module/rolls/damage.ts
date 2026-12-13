@@ -220,6 +220,8 @@ function deferOtherDamage(activity: Activity, config: RollProcessConfig, dialog:
   const workflow = config.workflow;
   if (!activity.otherActivity || !workflow) return false;
   if (!isMidiActivityType(activity.otherActivity) || !hasConsumption(activity.otherActivity)) return false;
+  // Its cost is settled already (taken or not in the damage roll's bonus prompt): nothing to wait for
+  if (workflow.otherConsumed !== undefined) return false;
   const checkingHits = activity.attack && configSettings.autoCheckHit !== "none";
   const checkingSaves = (activity.otherActivity.save || activity.otherActivity.check) && configSettings.autoCheckSaves !== "none";
   if (!checkingHits && !checkingSaves) return false;
@@ -246,6 +248,8 @@ export async function rollOtherDamage(activity: Activity, config: RollProcessCon
   const keptRolls = (workflow.otherDamageRolls ?? []).filter(kept);
   const sources = (only ?? workflow.addedActivities.filter(added => !keptRolls.some(roll => addedIdOfRoll(roll) === added.id))).flatMap(added => {
     const source = added.activity;
+    // The own other activity not used (its cost declined): not rolled
+    if (added.source === "own" && workflow.otherConsumed === false) return [];
     return source && (source.hasDamage || source.hasHealing || source.roll?.formula) && (!source.useCondition || !!added.damageMatches?.count) ? [{ added, source }] : [];
   });
   if (!sources.length) return undefined;

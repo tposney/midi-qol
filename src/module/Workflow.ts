@@ -63,12 +63,13 @@ import { COMPLETIONS, warnCompletionHook, warnStepHooks, type CompletionPass } f
 import { stopPresentations } from "./services/presenters/service.js";
 import { coverAnswer, coverLevelFor } from "./services/cover/service.js";
 import { targetEvent } from "./lib/entries/responseEvents.js";
-import { chooseDamageType, choosesInPrompt, collectBonusCandidates, spendBonusCost, type BonusPhase, type OfferedBonus, type RollBonusQuery } from "./services/rollBonuses/service.js";
+import { chooseDamageType, choosesInPrompt, collectBonusCandidates, spendBonusCost, type BonusCandidate, type BonusPhase, type OfferedBonus, type RollBonusQuery } from "./services/rollBonuses/service.js";
 import { bonusDamageTypeKey } from "./lib/rememberedChoices.js";
 import { approveBonus } from "./services/rollBonuses/approval.js";
 import { offerRollBonuses } from "./services/rollBonuses/offer.js";
 import { noteUseRollBonuses } from "./services/rollBonuses/notes.js";
 import { OPTIONAL_FLAGS_CONTRIBUTOR } from "./services/rollBonuses/optionalFlags.js";
+import { OTHER_COST_CONTRIBUTOR } from "./services/rollBonuses/otherActivityCost.js";
 import { applyStandingChoices, setStandingChoice, standingKey } from "./services/rollBonuses/standing.js";
 import { askOffers } from "./lib/entries/offers.js";
 import { reportServiceProblem } from "./api/services.js";
@@ -3301,6 +3302,67 @@ export class Workflow {
     if (typeof scaling === "number") this.#persisted.setScalar("otherScaling", scaling);
   }
 
+  /** The other activity is not used: its damage is dropped */
+  #declineOther(): false {
+    this.dropOtherActivityDamage();
+    this.#setOtherConsumption(false);
+    return false;
+  }
+
+  /** dnd5e's usage config for the other activity's cost: its consumption targets, never a spell slot or the action */
+  #otherUsageConfig(scaling = 0): ActivityUseConfiguration {
+    const config = this.otherActivity!._prepareUsageConfig({ consume: { resources: true, spellSlot: false, action: false } }) as ActivityUseConfiguration;
+    if (scaling) config.scaling = scaling;
+    return config;
+  }
+
+  /** Whether dnd5e can spend the other activity's cost now */
+  async #otherAffordable(): Promise<boolean> {
+    const errors = await this.otherActivity!._prepareUsageUpdates(this.#otherUsageConfig(), { returnErrors: true });
+    return !(Array.isArray(errors) && errors.length > 0);
+  }
+
+  /** Spends the other activity's cost through dnd5e and rolls its damage if that waited; refused: it is not used */
+  async #consumeOther(config: ActivityUseConfiguration): Promise<boolean> {
+    const messageConfig: any = { data: {} };
+    // false: the choice was refused, or a hook cancelled the consumption
+    if (await this.otherActivity!.consume(config, messageConfig) === false) return this.#declineOther();
+    this.#setOtherConsumption(getConsumptionData(messageConfig) ?? {}, config.scaling);
+    await this.rollDeferredOtherDamage();
+    return true;
+  }
+
+  /**
+   * The other activity's cost as a bonus of the use's damage roll (services/rollBonuses/otherActivityCost.ts): offered
+   * while it is undecided, asked (not spent automatically), affordable, and the other activity applies to a target hit
+   */
+  async otherCostBonus(): Promise<BonusCandidate | undefined> {
+    const other = this.otherActivity;
+    if (!isMidiActivityType(other) || !hasConsumption(other) || this.otherConsumed !== undefined || shouldAutoConsume(other, this)) return undefined;
+    if (this.activity.attack && !this.hitTargets.count && !this.hitTargetsEC.count) return undefined;
+    await this.buildOtherDamageMatches();
+    if (!this.otherDamageMatches?.count || !await this.#otherAffordable()) return undefined;
+    // dnd5e's scaling value (the increase + 1), up to the activity's limit
+    const scale = other.consumption?.scaling;
+    // @ts-expect-error no dnd5e-types
+    const limit = scale?.allowed ? (scale.max ? Number(dnd5e.utils.simplifyBonus(scale.max, other.getRollData())) || 1 : 20) : 1;
+    const name = other.name && other.name !== this.item?.name ? `${this.item?.name ?? ""}: ${other.name}` : this.item?.name ?? other.name;
+    return {
+      id: "cost", label: name, ...(this.item?.img ? { img: this.item.img } : {}), phases: ["postResult"], optional: true, effect: { kind: "custom" }, spendsOwnCost: true,
+      ...(limit > 1 ? { scaling: { min: 1, max: limit, label: i18n("DND5E.ScalingValue") } } : {}),
+      onChosen: ctx => this.#consumeOther(this.#otherUsageConfig(Math.max(0, (ctx.selection?.scaling ?? 1) - 1)))
+    };
+  }
+
+  /** The other activity's cost offered with a roll's bonuses and not taken: it is not used */
+  #settleOtherCost(offered: readonly OfferedBonus[]): void {
+    if (offered.some(c => c.contributor === OTHER_COST_CONTRIBUTOR) && this.otherConsumed === undefined) this.#declineOther();
+  }
+
+  /**
+   * The other activity's cost, once the use hits: spent automatically where that is configured; else asked as a row of
+   * the bonus prompt (with the damage roll's bonuses when it was offered there, else now by itself). False: not used.
+   */
   async checkOtherActivityConsumption(): Promise<boolean> {
     if (!isMidiActivityType(this.otherActivity) || !hasConsumption(this.otherActivity)) {
       return true;
@@ -3309,45 +3371,26 @@ export class Workflow {
     const existing = this.otherConsumed;
     if (existing !== undefined) return existing !== false;
 
-    const shouldShowDialog = !shouldAutoConsume(this.otherActivity, this);
-    let otherUsageConfig: ActivityUseConfiguration = this.otherActivity._prepareUsageConfig({
-      consume: { resources: true, spellSlot: false, action: false }
-    }) as ActivityUseConfiguration;
-    const decline = () => {
-      this.dropOtherActivityDamage();
-      this.#setOtherConsumption(false);
-      return false;
-    };
-
-    if (shouldShowDialog) {
-      await this.flushCardWrites(); // a person decides next
-      try {
-        // @ts-expect-error no dnd5e-types
-        const DialogClass = this.otherActivity.metadata?.usage?.dialog ?? game.dnd5e.applications.activity.ActivityUsageDialog;
-        const canScale = this.otherActivity.canScale ?? this.otherActivity.consumption?.scaling?.allowed ?? false;
-        otherUsageConfig = await DialogClass.create(this.otherActivity, otherUsageConfig, {
-          display: { consumption: true, scaling: canScale, concentration: false, creation: false }
-        });
-      } catch (e) {
-        return decline();
-      }
-    } else {
-      const consumptionCheck = await this.otherActivity._prepareUsageUpdates(otherUsageConfig, { returnErrors: true });
-      if (Array.isArray(consumptionCheck) && consumptionCheck.length > 0) {
+    if (shouldAutoConsume(this.otherActivity, this)) {
+      if (!await this.#otherAffordable()) {
         ui.notifications?.warn(i18nFormat("midi-qol.otherActivityConsumptionFailed", {
           actorName: this.actor?.name ?? "Unknown",
           itemName: this.item?.name ?? "Unknown",
           activityName: this.activity?.name ?? "Unknown"
         }));
-        return decline();
+        return this.#declineOther();
       }
+      return this.#consumeOther(this.#otherUsageConfig());
     }
-    const messageConfig: any = { data: {} };
-    // false: the dialog's choice was refused, or a hook cancelled the consumption
-    if (await this.otherActivity.consume(otherUsageConfig, messageConfig) === false) return decline();
-    this.#setOtherConsumption(getConsumptionData(messageConfig) ?? {}, otherUsageConfig.scaling);
-    await this.rollDeferredOtherDamage();
-    return true;
+    const query = this.rollBonusQuery("damage");
+    const roll = this.damageRolls?.[0] ?? await new Roll("0").evaluate();
+    const candidates = await collectBonusCandidates(query, "postResult", roll, undefined, [OTHER_COST_CONTRIBUTOR]);
+    if (!candidates.length) return this.#declineOther();
+    await this.flushCardWrites(); // a person decides next
+    await offerRollBonuses(roll, { query, phase: "postResult", candidates, rollType: "damageRoll", showRoll: false,
+      title: `${this.actor.name} - ${this.otherDamageFlavor}` });
+    this.#settleOtherCost(candidates);
+    return this.otherConsumed !== false;
   }
 
   /** The targets each added activity's damage applies to, by its own use condition. */
@@ -6763,7 +6806,7 @@ export class Workflow {
     if (!roll) return;
     const bonusQuery = this.rollBonusQuery("damage");
     // The flags were offered with the damage roll
-    const candidates = (await collectBonusCandidates(bonusQuery, "postResult", roll)).filter(c => c.contributor !== OPTIONAL_FLAGS_CONTRIBUTOR);
+    const candidates = (await collectBonusCandidates(bonusQuery, "postResult", roll)).filter(c => c.contributor !== OPTIONAL_FLAGS_CONTRIBUTOR && c.contributor !== OTHER_COST_CONTRIBUTOR);
     if (!candidates.length) return;
     await this.flushCardWrites(); // a person decides next
     const newRoll = await offerRollBonuses(roll, { query: bonusQuery, phase: "postResult", candidates, rollType: "damageRoll", showRoll: false,
@@ -7029,12 +7072,13 @@ export class Workflow {
     const deferContributors = this.hasSave && !this.#savesResolved;
     if (deferContributors) this.#deferredDamageBonuses = true;
     // Deferred: only the flags are asked now
-    const candidates = (await collectBonusCandidates(query, "postResult", damageRolls[0], undefined, deferContributors ? [OPTIONAL_FLAGS_CONTRIBUTOR] : undefined))
+    const candidates = (await collectBonusCandidates(query, "postResult", damageRolls[0], undefined, deferContributors ? [OPTIONAL_FLAGS_CONTRIBUTOR, OTHER_COST_CONTRIBUTOR] : undefined))
       .filter(c => !this.offeredBeforeDamage(c.id));
     if (!candidates.length) return damageRolls;
     await this.flushCardWrites(); // a person decides next
     damageRolls[0] = await offerRollBonuses(damageRolls[0], { query, phase: "postResult", candidates, rollType: "damageRoll",
       title: `${this.actor.name} - ${i18n("DND5E.Damage")} ${i18n("DND5E.Roll")}` });
+    this.#settleOtherCost(candidates);
     return damageRolls;
   }
 
