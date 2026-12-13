@@ -1172,7 +1172,7 @@ export declare class ReactionDialog extends ReactionDialog_base {
             label: string;
             tooltip: any;
             badges: any;
-            exclusive: string | undefined;
+            pools: string | undefined;
             checked: boolean;
         }[];
         skipLabel: string;

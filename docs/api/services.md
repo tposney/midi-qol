@@ -11,7 +11,7 @@ Replaceable or extendable parts of midi. `MidiQOL.services.register(serviceId, p
 | `attackOutcome` | Whether a hit is a critical, at the hit check with the target's AC | module/services/outcomeRules/service.ts:55 |
 | `bonusPrompt` | The window optional roll bonuses are offered in | module/services/rollBonuses/prompt.ts:38 |
 | `chooseTokens` | Ask the user to pick some of a list of tokens | module/services/targetConfirmation/chooseTokens.ts:105 |
-| `combatRecord` | What happened in a combat and what is known about creatures (the hub's since my last turn, knowledge) | module/services/combatRecord/service.ts:80 |
+| `combatRecord` | What happened in a combat (the hub's since my last turn); what is known about creatures is midi's own | module/services/combatRecord/service.ts:55 |
 | `conditions` | Runs condition expressions (activation, effect and reaction conditions, flag values). DAE's evaluator runs only a checked subset of JavaScript unless the expression is approved (DAE's Approve scripts setting) | module/services/conditions/service.ts:50 |
 | `cover` | Cover a target has from an attacker or a point | module/services/cover/service.ts:131 |
 | `damageContributions` | Damage a module adds to a use at its damage step, each its own damage message | module/services/damageContributions/service.ts:51 |
@@ -27,7 +27,7 @@ Replaceable or extendable parts of midi. `MidiQOL.services.register(serviceId, p
 | `flanking` | Whether an attacker flanks a target, and whether a target is flanked | module/services/flanking/service.ts:43 |
 | `forcedMovement` | Moves a creature without its own movement: push, pull, slide (a movement action costing nothing; never provokes) | module/services/forcedMovement/service.ts:161 |
 | `interactionAccess` | An object's own access: GM only, its range | module/services/interactions/objectSurface.ts:50 |
-| `interactionReach` | Whether a creature reaches what an interaction acts on: range and sight | module/services/interactions/registry.ts:341 |
+| `interactionReach` | Whether a creature reaches what an interaction acts on: range and sight | module/services/interactions/registry.ts:343 |
 | `interactionTarget` | The user's non-token target for interactions (a door, a tile) | module/services/interactions/objectSurface.ts:49 |
 | `itemDrop` | What a creature told to drop what it holds does with it (midi: unequipped and out of hand; a module may put it on the ground) | module/services/itemDrop.ts:76 |
 | `multiattack` | What using a creature's Multiattack does: which uses cost no action, what they record, what the HUDs show | module/services/multiattack/service.ts:50 |
@@ -35,11 +35,11 @@ Replaceable or extendable parts of midi. `MidiQOL.services.register(serviceId, p
 | `objectTargets` | Uses that target objects, and the tokens standing in for them | module/services/interactions/objectSurface.ts:48 |
 | `perception` | Which detection modes a token senses another with, hiding, imprecise detection modes, whether a token could see a place | module/services/perception/service.ts:89 |
 | `presenters` | Animations, sounds and text for a use's cues | module/services/presenters/service.ts:46 |
-| `promptControls` | Controls shown in a prompt's row with an offered entry or an optional bonus (the dice of a reroll), read as offer.<name> / @bonus.inputs.<name> | module/services/promptControls/service.ts:172 |
+| `promptControls` | Controls shown in a prompt's row with an offered entry or an optional bonus (the dice of a reroll), read as offer.<name> / @bonus.inputs.<name> | module/services/promptControls/service.ts:173 |
 | `range` | Whether an activity's targets are in range, at long range or out of reach | module/services/range/service.ts:43 |
 | `responses` | The reactions a creature is offered when it is attacked, hit, missed, damaged or saves: activities, (contract 2) offers that aren't whole activities, and (contract 3) adjusting what the others offered | module/services/responses/service.ts:108 |
 | `revealPolicy` | What a user may learn of a use: DCs, save and hit results, AC, names, table results | module/services/revealPolicy/service.ts:104 |
-| `rollBonuses` | Bonuses offered on a roll (added dice, rerolls, a changed result), optional or automatic, by phase | module/services/rollBonuses/service.ts:227 |
+| `rollBonuses` | Bonuses offered on a roll (added dice, rerolls, a changed result), optional or automatic, by phase | module/services/rollBonuses/service.ts:273 |
 | `rollModifiers` | Advantage, disadvantage, critical, fumble, success/fail and min/max for a d20 roll, with the reason shown | module/services/rollModifiers/service.ts:49 |
 | `rollRequests` | How a target's save or check is asked for: the player's dialog, a chat card, Monk's TokenBar, Flash Rolls, Epic Rolls or a module's adapter; midi rolls the rest itself | module/services/rollRequests/service.ts:27 |
 | `saveOutcome` | Whether a save succeeded, once rolled (midi's: total >= DC; a rule may decide instead) | module/services/outcomeRules/service.ts:51 |

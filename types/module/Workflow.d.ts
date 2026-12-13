@@ -8,6 +8,7 @@ import { PendingSaves } from "./services/rollRequests/pending.js";
 import { type AssembledSteps, type StepChangeInput } from "./steps/assembly.js";
 import { TeleportOption } from "./activities/teleport.js";
 import { TokenDocumentSet } from "./lib/tokenDocumentSet.js";
+import { AddedActivity, type AddedOptions } from "./lib/addedActivities.js";
 import type { TagSnapshot } from "./lib/tags.js";
 import { type ChoiceValue } from "./lib/choices.js";
 import { type WaitChoiceSpec } from "./lib/playerWaits.js";
@@ -15,7 +16,7 @@ import { type ReactionResult, getOrCreateTokenForActor, type TriggerFacts } from
 import { type OnUseTable } from "./lib/onUseTable.js";
 import { type DamageContribution as ServiceDamageContribution } from "./services/damageContributions/service.js";
 import { type CompletionPass } from "./steps/stepHooks.js";
-import { type OfferedBonus, type RollBonusQuery } from "./services/rollBonuses/service.js";
+import { type BonusCandidate, type OfferedBonus, type RollBonusQuery } from "./services/rollBonuses/service.js";
 import { type MidiCardSection, type SectionName } from "./ChatClasses/UsageCardMessage.js";
 import { Activity, ActivitySave, ActivityCheck, DamageDescription, DamageListEntry, TokenOrDocument, DND5ETargetDescriptor, CombinedTargetDescriptor, QueueSaveRollOptions, SaveDetails, ProcessTargetSaveContext, RollProcessConfig, RollDialogConfig } from "../globals.js";
 import { AnyMutableObject, AnyObject, EmptyObject, InexactPartial } from "fvtt-types/utils";
@@ -482,8 +483,47 @@ export declare class Workflow {
     set hitTargets(hitTargets: Set<TokenOrDocument> | undefined);
     get hitTargetsEC(): TokenDocumentSet;
     set hitTargetsEC(hitTargetsEC: Set<TokenOrDocument> | undefined);
+    /** The use's added activities, in order: those whose activity the use has */
+    get addedActivities(): AddedActivity[];
+    /**
+     * A save per added activity: the use rolls one save (its own, else its first saving added activity's); every other
+     * added activity with a save or check has it rolled here by the targets it applies to, each roll a row of a note in
+     * the card's saves section (as a rule's save action is: lib/entries/rollNotes.ts), their owners asked through the
+     * request core. Its damage and effects then follow its own results.
+     */
+    rollAddedSaves(): Promise<void>;
+    /** The targets for whom an added activity's damage takes the place of the base damage part (settleBaseReplaced) */
+    get baseReplaced(): string[];
+    /**
+     * Replace mode, once the other damage is rolled and each added activity's targets are known: for the targets a
+     * replacing added activity's damage applies to, the base damage part is not dealt (the item's other parts and bonus
+     * damage are, as dnd5e's own replacement by an ammunition's base damage leaves them). Kept on the card and noted on it.
+     */
+    settleBaseReplaced(): Promise<void>;
+    /**
+     * The use's own damage for a target: without the base damage part where an added activity's damage takes its place
+     * @param token the target
+     */
+    damageDetailFor(token: TokenOrDocument): DamageDescription[];
+    /**
+     * One of the use's added activities, by id ("own", "ammunition", "added:<activity uuid>"); the own other activity's
+     * for an id the use doesn't have
+     * @param id its id
+     */
+    addedActivity(id: string): AddedActivity;
+    /** The use's damage roll has rolled (or deferred) its added activities' damage: one added later rolls its own */
+    otherDamageSettled: boolean;
+    /**
+     * Adds an activity to this use (lib/addedActivities.ts): its damage is rolled with the use's other damage, and its
+     * use condition, save and effects apply to the use's targets. Nothing is spent here: its cost is the caller's.
+     * @param activity the activity, of any of the actor's items
+     * @param options its label, the level or scaling it is added at, "never" for no critical, `cast` for a spell cast by it
+     * @returns the added activity (the one already there when added before)
+     */
+    addActivity(activity: Activity, options?: AddedOptions): Promise<AddedActivity | undefined>;
     get otherDamageMatches(): TokenDocumentSet | undefined;
     set otherDamageMatches(matches: Set<TokenOrDocument> | undefined);
+    /** The targets the ammunition's damage applies to: hit targets passing its own use condition. */
     get ammunitionDamageMatches(): TokenDocumentSet | undefined;
     set ammunitionDamageMatches(matches: Set<TokenOrDocument> | undefined);
     /**
@@ -497,6 +537,12 @@ export declare class Workflow {
         otherDamage: number;
         ammunition: number;
     };
+    /**
+     * What a successful save does to an added activity's damage: the use's one save halves (or whatever it does to) its
+     * damage only when the save is its own; with no added activity having one, as the activity's save does
+     * @param added the added activity
+     */
+    addedSaveMultiplier(added: AddedActivity): number;
     /**
      * A target's other damage: the other activity's where its condition matched the target, the ammunition's where the
      * ammunition's did, each with its own save multiplier.
@@ -749,6 +795,8 @@ export declare class Workflow {
     ammunitionActivity: any | undefined;
     systemCard: boolean | undefined;
     aborted: boolean;
+    /** What the economy ledger charged for this use (chargeUse): handed back if the use is aborted */
+    chargedCost?: Record<string, number>;
     /** Why the use failed (Workflow#fail): it stopped as an abort does, its card kept and marked with this */
     failure: {
         reason: string;
@@ -788,8 +836,10 @@ export declare class Workflow {
     otherDamageDialog: RollDialogConfig | undefined;
     activationMatches: TokenDocumentSet | undefined;
     activationFails: TokenDocumentSet | undefined;
-    otherActivationMatches: TokenDocumentSet | undefined;
-    otherActivationFails: TokenDocumentSet | undefined;
+    get otherActivationMatches(): TokenDocumentSet | undefined;
+    set otherActivationMatches(tokens: TokenDocumentSet | undefined);
+    get otherActivationFails(): TokenDocumentSet | undefined;
+    set otherActivationFails(tokens: TokenDocumentSet | undefined);
     get otherEffectTargets(): TokenDocumentSet | undefined;
     set otherEffectTargets(tokens: Set<TokenOrDocument> | undefined);
     get effectTargetsOnSave(): TokenDocumentSet | undefined;
@@ -1022,10 +1072,25 @@ export declare class Workflow {
     set spentAmmunitionData(data: Item.CreateData | undefined);
     /** What the other activity's use consumed, false when declined or skipped, undefined until settled (on the card) */
     get otherConsumed(): object | false | undefined;
+    /** The scaling the other activity was used at, when it was chosen */
+    get otherScaling(): number | undefined;
+    /**
+     * The other activity's cost as a bonus of the use's damage roll (services/rollBonuses/otherActivityCost.ts): offered
+     * while it is undecided, asked (not spent automatically), affordable, and the other activity applies to a target hit
+     */
+    otherCostBonus(): Promise<BonusCandidate | undefined>;
+    /**
+     * The other activity's cost, once the use hits: spent automatically where that is configured; else asked as a row of
+     * the bonus prompt (with the damage roll's bonuses when it was offered there, else now by itself). False: not used.
+     */
     checkOtherActivityConsumption(): Promise<boolean>;
-    /** The targets the other activity's and the ammunition's damage apply to, each by its own use condition. */
+    /** The targets each added activity's damage applies to, by its own use condition. */
     buildOtherDamageMatches(): Promise<void>;
-    rollDeferredOtherDamage(): Promise<void>;
+    /**
+     * The other damage roll deferred for the own other activity's cost
+     * @param withoutOwn the own other activity is not used (declined, or it applies to no target): only the others' damage
+     */
+    rollDeferredOtherDamage(withoutOwn?: boolean): Promise<void>;
     /**
      * The activity and item, as dnd5e's concentration effect records them, for midi's caster-side template, summon and
      * transform effects (which, like it, keep the item as their origin).
@@ -1063,65 +1128,41 @@ export declare class Workflow {
         effectTargetsOnSave: TokenDocumentSet;
         otherEffectTargetsOnSave: TokenDocumentSet;
     };
-    /** Activation conditions per target: the activity's, the other activity's and the ammunition's own */
-    effectsMatchTargets(): Promise<{
-        ammunition: any;
-        ammunitionHasSave: boolean;
-        ammunitionActivationMatches: TokenDocumentSet;
-    }>;
-    /**
-     * Which targets get the activity's, the other activity's and the ammunition's effects (applied and on save)
-     * @param ammo effectsMatchTargets' result: the ammunition activity, its save and its condition matches
-     */
-    effectsSelectTargets(ammo: Awaited<ReturnType<Workflow["effectsMatchTargets"]>>): Promise<{
-        ammunitionEffectTargets: TokenDocumentSet;
-        ammunitionEffectTargetsOnSave: TokenDocumentSet;
-        ammunition: any;
-        ammunitionHasSave: boolean;
-        ammunitionActivationMatches: TokenDocumentSet;
-    }>;
+    /** Activation conditions per target: the activity's and each added activity's own */
+    effectsMatchTargets(): Promise<void>;
+    /** Which targets get the activity's and each added activity's effects (applied and on save) */
+    effectsSelectTargets(): Promise<void>;
     /** False when effects are not applied: item effects off, or a preActiveEffects macro halted them */
     effectsMayApply(): Promise<boolean>;
     /**
      * The effects to apply: resolved from the activities' profiles, chosen, split between self and targets
-     * @param ammo effectsSelectTargets' result: the ammunition activity and its effect targets
      */
-    effectsResolve(ammo: Awaited<ReturnType<Workflow["effectsSelectTargets"]>>): Promise<{
+    effectsResolve(): Promise<{
         useCE: string;
         ceEffect: ActiveEffect<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType> | null | undefined;
         ceTargetEffect: boolean | null | undefined;
         ceSelfEffect: boolean | null | undefined;
         main: {
             activity: Activity | undefined;
+            added: AddedActivity | undefined;
             hasEffects: boolean;
             self: ActiveEffect<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType>[];
             selfAlways: ActiveEffect<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType>[];
             applied: ActiveEffect<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType>[];
             onSave: ActiveEffect<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType>[];
         };
-        other: {
-            activity: Activity | undefined;
-            hasEffects: boolean;
-            self: ActiveEffect<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType>[];
-            selfAlways: ActiveEffect<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType>[];
-            applied: ActiveEffect<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType>[];
-            onSave: ActiveEffect<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType>[];
-        };
-        ammunition: {
-            activity: Activity | undefined;
-            hasEffects: boolean;
-            self: ActiveEffect<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType>[];
-            selfAlways: ActiveEffect<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType>[];
-            applied: ActiveEffect<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType>[];
-            onSave: ActiveEffect<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType>[];
-        };
-        ammo: {
-            ammunitionEffectTargets: TokenDocumentSet;
-            ammunitionEffectTargetsOnSave: TokenDocumentSet;
-            ammunition: any;
-            ammunitionHasSave: boolean;
-            ammunitionActivationMatches: TokenDocumentSet;
-        };
+        addedLanes: {
+            added: AddedActivity;
+            lane: Awaited<ReturnType<(activity: Activity | undefined | null, targets: TokenDocumentSet, isOtherActivity: boolean, added?: AddedActivity) => Promise<{
+                activity: Activity | undefined;
+                added: AddedActivity | undefined;
+                hasEffects: boolean;
+                self: ActiveEffect<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType>[];
+                selfAlways: ActiveEffect<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType>[];
+                applied: ActiveEffect<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType>[];
+                onSave: ActiveEffect<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType>[];
+            }>>>;
+        }[];
     }>;
     /** The use's cast data with the save DC it applied with, when its activity has one */
     appliedCastData(): Workflow["castData"];
@@ -1293,7 +1334,7 @@ export declare class Workflow {
         };
     };
     /**
-     * Each target's effects and statuses: the activity's, the other activity's, the ammunition's, and CE
+     * Each target's effects and statuses: the activity's, each added activity's, and CE
      * @param fx effectsResolve's result: the effects to apply, by source
      * @param data effectsApplicationData's result; its `doEffectsData` gets each target's damage
      */
@@ -1778,7 +1819,8 @@ export declare class Workflow {
     beforeDamageBonuses: OfferedBonus[];
     /**
      * Damage choices before the damage roll: the damage adds the use's bonuses offer (not
-     * those that react to the dice, `needsRoll`, nor targeted or several-type ones) are chosen now: automatic ones and
+     * those that react to the dice, `needsRoll`, nor targeted ones, nor those with a level or inputs to choose in the
+     * bonus prompt) are chosen now: automatic ones and
      * those the actor's standing choices apply, the rest asked of the actor's owner in one prompt. Each taken becomes a
      * part of the damage roll; the after-roll ask leaves them out. Optional flags stay after the roll.
      * @param options `inDialog`: dnd5e's damage dialog will show, so the adds that fit its first roll are offered there, not asked
@@ -2024,6 +2066,8 @@ export declare class TrapWorkflow extends Workflow {
         removeDelay?: number;
     } | undefined;
     targetsPassedToConstructor: boolean;
+    /** The targets it was given: an area with no location to place it at goes to these */
+    givenTargets: Token[];
     constructor(actor: Actor, activity: Activity, targets: Array<Token> | undefined, templateLocation?: {
         x: number;
         y: number;

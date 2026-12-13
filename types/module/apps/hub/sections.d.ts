@@ -29,8 +29,16 @@ export interface HubSection {
     /** Shown only when this holds (default: always) */
     when?(ctx: HubContext): boolean;
     render(ctx: HubContext): string | Promise<string>;
-    /** Its own `data-hub-action` handlers */
+    /** Its own `data-action` handlers (left click); `remove`, `hide` and `handsRemoveSet` are also the right-click menu's */
     actions?: Record<string, (ctx: HubContext, target: HTMLElement, event: Event) => unknown>;
+    /** Right-click menu entries for one of its elements, listed before the hub's own (Remove from the bar...) */
+    menu?(ctx: HubContext, target: HTMLElement): HubMenuEntry[];
+}
+/** A section's right-click menu entry: its label (shown as given), Font Awesome icon classes, what it does */
+export interface HubMenuEntry {
+    label: string;
+    icon: string;
+    run(event: Event): unknown;
 }
 export declare function registerHubSection(section: HubSection): () => void;
 export declare function hubSections(): HubSection[];

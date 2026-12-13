@@ -34,6 +34,8 @@ export declare const stopped: (context: Cancellable) => boolean;
 /** A point's context from what it is about, with `cancelled` and `cancel()` */
 export declare function cancellable<T extends object>(about: T): T & Cancellable;
 export declare function onHandlersChanged(listener: (kind: "fact" | "placed") => void): () => void;
+/** Told each fact as it is declared (the rules bridge: a fact declared after the rules that name it) */
+export declare function onFactDeclared(listener: (id: string) => void): () => void;
 /** Declare a fact; what it returns raises it */
 export declare function defineFact<P extends object>(id: string, description: string, options?: {
     here?: (place: string, payload: Readonly<P>) => boolean;
@@ -102,10 +104,17 @@ export declare function pointsPlaced(place: string): string[];
 export declare function runPlaced<C extends object>(pointId: string, place: string, context: C, stopped?: (context: C) => boolean): Promise<void>;
 export declare function stoppedBy(context: object): string | undefined;
 /** The facts something hears on this client */
+/**
+ * Declare a fact (MidiQOL.facts.define): the call midi declares its own with. A fact already declared is refused (a
+ * module can't redefine another's or midi's). Every declared fact is also a rule event, `fact:<id>`, run for the
+ * creature its payload's `actorUuid` names (lib/entries/contractEvents.ts).
+ */
+export declare function defineOwnFact<P extends object>(id: string, description: string, options?: Parameters<typeof defineFact<P>>[2]): ReturnType<typeof defineFact<P>>;
 export declare const factsApi: {
     register: typeof onFact;
     once: typeof onceFact;
     next: typeof nextFact;
+    define: typeof defineOwnFact;
     list: () => Declared[];
 };
 export declare const interceptionApi: {

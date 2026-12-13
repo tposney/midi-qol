@@ -4,7 +4,7 @@
 
 *No comment in the source.*
 
-Defined in `midi-qol.ts:573`
+Defined in `midi-qol.ts:582`
 
 ## Index
 
@@ -39,7 +39,7 @@ check(name: string, value: unknown): HTMLInputElement
 
 **Returns** `HTMLInputElement`
 
-Defined in `module/services/interactions/configSection.ts:126`
+Defined in `module/services/interactions/configSection.ts:127`
 
 ### isOwnSheet
 
@@ -58,7 +58,7 @@ Whether an application is one of a document's own sheets that take midi's additi
 
 **Returns** `boolean`
 
-Defined in `module/services/interactions/configSection.ts:141`
+Defined in `module/services/interactions/configSection.ts:142`
 
 ### number
 
@@ -78,7 +78,7 @@ number(name: string, value: unknown, placeholder?: string): HTMLInputElement
 
 **Returns** `HTMLInputElement`
 
-Defined in `module/services/interactions/configSection.ts:116`
+Defined in `module/services/interactions/configSection.ts:117`
 
 ### open
 
@@ -97,7 +97,7 @@ open(document: Parameters<typeof ObjectSettings.open>[0], part?: string): Object
 
 **Returns** `ObjectSettings`
 
-Defined in `midi-qol.ts:573`
+Defined in `midi-qol.ts:582`
 
 ### registerPart
 
@@ -116,7 +116,7 @@ A part for the settings window; the returned function takes it off again
 
 **Returns** `() => void`
 
-Defined in `module/services/interactions/configSection.ts:46`
+Defined in `module/services/interactions/configSection.ts:47`
 
 ### row
 
@@ -135,7 +135,7 @@ A compact row: one label, several labelled inputs side by side
 
 **Returns** `HTMLElement`
 
-Defined in `module/services/interactions/configSection.ts:74`
+Defined in `module/services/interactions/configSection.ts:75`
 
 ### status
 
@@ -154,7 +154,7 @@ A status line under a part (what has happened to it), with an optional reset but
 
 **Returns** `HTMLElement`
 
-Defined in `module/services/interactions/configSection.ts:101`
+Defined in `module/services/interactions/configSection.ts:102`
 
 ### text
 
@@ -174,7 +174,7 @@ text(name: string, value: unknown, placeholder?: string): HTMLInputElement
 
 **Returns** `HTMLInputElement`
 
-Defined in `module/services/interactions/configSection.ts:121`
+Defined in `module/services/interactions/configSection.ts:122`
 
 ## Variables
 
@@ -186,4 +186,4 @@ parts: { readonly search: 10; readonly access: 15; readonly lock: 20; readonly t
 
 *No comment in the source.*
 
-Defined in `module/services/interactions/configSection.ts:9`
+Defined in `module/services/interactions/configSection.ts:10`

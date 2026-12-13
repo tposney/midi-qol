@@ -1,6 +1,6 @@
 import { type UseInPlainTerms } from "./useCause.js";
 import { Workflow } from "../Workflow.js";
-interface About extends Links {
+export interface About extends Links {
     actorUuid: string;
     userId: string;
 }
@@ -92,7 +92,25 @@ export interface DeathSaveRolled extends About {
     /** What the save decided, if anything: three failures, three successes, or a natural 20 */
     outcome?: "death" | "stable" | "revive";
 }
+export interface Rested extends About {
+    /** dnd5e's rest type: short, long (or a custom type's id) */
+    rest: string;
+    /** A long rest that began a new day */
+    newDay: boolean;
+}
+export interface ItemChanged extends About {
+    itemUuid: string;
+}
+export interface Summoned extends About {
+    itemUuid?: string;
+    activityUuid?: string; /** The summoned creatures' token uuids */
+    tokens: string[];
+}
+/** Whether a handler placed there runs on this client for the payload */
+declare function here(place: string, payload: Readonly<About>): boolean;
 export declare const PLACES: readonly ["gm", "owner", "user", "all"];
+/** midi's placement for a fact a module declares (`here: MidiQOL.facts.placedOn`): its payload names `actorUuid` and `userId` */
+export declare const placedOn: typeof here;
 export declare const hpChanged: {
     raise(payload: HpChanged): void;
     readonly heard: boolean;
@@ -149,6 +167,30 @@ export declare const concentrationRolled: {
     raise(payload: ConcentrationRolled): void;
     readonly heard: boolean;
 };
+export declare const rested: {
+    raise(payload: Rested): void;
+    readonly heard: boolean;
+};
+export declare const itemEquipped: {
+    raise(payload: ItemChanged): void;
+    readonly heard: boolean;
+};
+export declare const itemUnequipped: {
+    raise(payload: ItemChanged): void;
+    readonly heard: boolean;
+};
+export declare const itemAttuned: {
+    raise(payload: ItemChanged): void;
+    readonly heard: boolean;
+};
+export declare const itemUnattuned: {
+    raise(payload: ItemChanged): void;
+    readonly heard: boolean;
+};
+export declare const summoned: {
+    raise(payload: Summoned): void;
+    readonly heard: boolean;
+};
 export declare const deathSaveRolled: {
     raise(payload: DeathSaveRolled): void;
     readonly heard: boolean;
@@ -176,6 +218,14 @@ declare const relayed: {
     };
     "deathSave.rolled": {
         raise(payload: DeathSaveRolled): void;
+        readonly heard: boolean;
+    };
+    "creature.rested": {
+        raise(payload: Rested): void;
+        readonly heard: boolean;
+    };
+    "creature.summoned": {
+        raise(payload: Summoned): void;
         readonly heard: boolean;
     };
     "creature.damaged": {

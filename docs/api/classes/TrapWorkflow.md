@@ -6,13 +6,14 @@ A use of an activity by a trap: started when constructed, with attack and damage
 
 Extends `Workflow`: only its own members are listed here.
 
-Defined in `module/Workflow.ts:7607`
+Defined in `module/Workflow.ts:7892`
 
 ## Index
 
 | Name | Summary |
 |---|---|
 | [static flowId](#static-flowid) | *no comment* |
+| [givenTargets](#giventargets) | The targets it was given: an area with no location to place it at goes to these |
 | [stateAfter](#stateafter) | Where a suspended workflow goes when `event` arrives: by the state it waits in, else that state again |
 | [targetsPassedToConstructor](#targetspassedtoconstructor) | *no comment* |
 | [templateLocation](#templatelocation) | *no comment* |
@@ -28,7 +29,17 @@ static flowId: string
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:7608`
+Defined in `module/Workflow.ts:7893`
+
+### givenTargets
+
+```ts
+givenTargets: Token[]
+```
+
+The targets it was given: an area with no location to place it at goes to these
+
+Defined in `module/Workflow.ts:7897`
 
 ### targetsPassedToConstructor
 
@@ -38,7 +49,7 @@ targetsPassedToConstructor: boolean
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:7610`
+Defined in `module/Workflow.ts:7895`
 
 ### templateLocation
 
@@ -48,7 +59,7 @@ templateLocation: { x: number, y: number, direction?: number, removeDelay?: numb
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:7609`
+Defined in `module/Workflow.ts:7894`
 
 ### workflowType
 
@@ -58,7 +69,7 @@ workflowType: string
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:7634`
+Defined in `module/Workflow.ts:7922`
 
 ## Methods
 
@@ -78,4 +89,4 @@ Where a suspended workflow goes when `event` arrives: by the state it waits in, 
 
 **Returns** `WorkflowState`
 
-Defined in `module/Workflow.ts:7636`
+Defined in `module/Workflow.ts:7924`

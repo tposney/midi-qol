@@ -1,3 +1,4 @@
+import { type UsageChoices } from "../../lib/usage.js";
 import type { Activity } from "../../../globals.js";
 import { defineService } from "../../api/services.js";
 import type { Workflow } from "../../Workflow.js";
@@ -42,6 +43,8 @@ export type BonusInput = PromptControl & {
 /** What the player chose for a bonus in the prompt */
 export interface BonusSelection {
     scaling?: number;
+    /** The spell slot chosen (dnd5e's key: `spell3`, `pact`), when the bonus has `usage`; `scaling` is its level */
+    usage?: string;
     /** Its inputs' and other prompt controls' values (promptControls), by name */
     inputs: Record<string, unknown>;
     damageType?: string;
@@ -90,10 +93,12 @@ export interface BonusCandidate {
     onFumble?: boolean;
     /** True, or why it is not offered now. */
     validate?: (ctx: BonusContext) => true | string;
-    /** After it was applied: its consumption and side effects. */
+    /** After it was applied: its consumption and side effects. False: its cost could not be paid (an added activity is then not added). */
     onChosen?: (ctx: BonusContext & {
         roll: Roll;
-    }) => Promise<void> | void;
+    }) => Promise<void | boolean> | void | boolean;
+    /** Its action was spent to no effect (a spell added to a use, countered): what else that uses up (a once-per-turn limit) */
+    onWasted?: (ctx: BonusContext) => Promise<void> | void;
     /** Applies the bonus itself, in place of its effect (a macro value, a flag's own behaviour): returns the new roll. */
     apply?: (ctx: BonusContext, rollData: object) => Promise<Roll>;
     /** The prompt's icon for it (HTML), in place of the default die. */
@@ -114,6 +119,11 @@ export interface BonusCandidate {
      * chosen before the roll and becomes part of it (dnd5e doubles its dice on a critical, keeps its type).
      */
     needsRoll?: boolean;
+    /**
+     * A spell's slot, chosen in the prompt from dnd5e's options (lib/usage.ts); the formula reads its level as
+     * `@bonus.scaling`. Its `configure` gives the cost for the slot chosen.
+     */
+    usage?: UsageChoices;
     /** Spent at a level from `min` (default 1) to `max`; the formula reads it as `@bonus.scaling` */
     scaling?: {
         max: number;
@@ -133,6 +143,10 @@ export interface BonusCandidate {
         disposition?: "ally" | "enemy" | "any";
         self?: boolean;
     };
+    /** A spell's bonus: its level (the use card's note names the level it was cast at) */
+    spell?: {
+        level: number;
+    };
     /** The bonus for a selection, asked as the player changes it (CAT's updateScaling and input formulas) */
     configure?: (selection: BonusSelection, ctx: BonusContext) => BonusConfigured | undefined | Promise<BonusConfigured | undefined>;
 }
@@ -151,9 +165,25 @@ export declare let rollBonusesService: ReturnType<typeof defineService<RollBonus
  * What rollBonuses reads from a candidate, by version: 1 the base fields; 2 chosen bonuses applied in
  * orderForApplication order, a damage `add` with its own damageType or critical as its own damage roll; 3 `apply`,
  * `iconHTML`, `description`, `when`, `spender`, `damageTypes`; 4 `scaling`, `inputs`, `targeting`, `configure`, the
- * selection on the context, a prompt provider's `ask` answering `{ id, selection }`.
+ * selection on the context, a prompt provider's `ask` answering `{ id, selection }`; 5 the effect kind `rider` (the
+ * bonus's own code does the work) is named `custom`, `usage` (a spell's slot chosen in the row), the effect kind
+ * `activity` (an activity added to the use), a same-type damage add taken after a critical's roll is doubled as
+ * the roll was (critical "never": not), `onChosen` may answer false.
  */
-export declare const ROLL_BONUSES_CONTRACT = 4;
+export declare const ROLL_BONUSES_CONTRACT = 5;
+/**
+ * A bonus's formula as it will be rolled: its level and inputs (`@bonus.*`) and the roll's data filled in, simplified
+ * (`(@bonus.scaling + 1)d8` at level 2: `3d8`); as written if it can't be
+ * @param formula the bonus's formula
+ * @param rollData the roll data its formula is filled from
+ * @param selection the level and inputs chosen; none: its lowest level
+ * @param scaling the bonus's levels
+ */
+export declare function shownFormula(formula: string, rollData: object, selection?: Pick<BonusSelection, "scaling" | "inputs">, scaling?: number): string;
+/** The level a bonus is taken at without a choice: its slot's (the lowest left), else its lowest */
+export declare function defaultScaling(candidate: Pick<BonusCandidate, "scaling" | "usage">): number | undefined;
+/** A level, inputs or a configured cost chosen in the bonus prompt: not offered where there is no prompt (before a damage roll) */
+export declare function choosesInPrompt(candidate: BonusCandidate): boolean;
 /** Whether a candidate is offered for this result after the roll (its `when`) */
 export declare function offeredForResult(candidate: {
     when?: "failure" | "success" | "any";

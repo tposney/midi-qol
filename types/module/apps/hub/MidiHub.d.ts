@@ -8,6 +8,17 @@ export declare class MidiHub extends ApplicationV2 {
             positioned: boolean;
         };
         position: {};
+        actions: {
+            use: typeof MidiHub.__#409@#onUse;
+            hubTab: typeof MidiHub.__#409@#onTab;
+            filter: typeof MidiHub.__#409@#onFilter;
+            spellLevel: typeof MidiHub.__#409@#onSpellLevel;
+            filterMenu: typeof MidiHub.__#409@#onFilterMenu;
+            drawerPin: typeof MidiHub.__#409@#onDrawerPin;
+            drawerClose: typeof MidiHub.__#409@#onDrawerClose;
+            toggleWindow: typeof MidiHub.__#409@#onToggleWindow;
+            settings: typeof MidiHub.__#409@#onSettings;
+        };
     };
     token: TokenDocument.Implementation | undefined;
     /** The drawer is open: a tab other than the bar, or a cost filter */
@@ -29,8 +40,21 @@ export declare class MidiHub extends ApplicationV2 {
      * scheme (as core's pop-outs) */
     _onRender(context: object, options: object): Promise<void>;
     _onFirstRender(context: object, options: object): Promise<void>;
+    /** The window's header: Dock at the bottom, beside Close (as core's and dnd5e's header buttons) */
+    _renderFrame(options: object): Promise<HTMLElement>;
     _onClose(options: object): Promise<void>;
+    /** A section's own action (its data-action); midi's are DEFAULT_OPTIONS.actions. Left button only (core routes
+     * auxclick here too: a right-click opens the context menu instead) */
+    _onClickAction(event: PointerEvent, target: HTMLElement): Promise<void>;
+    /** A number key (the hub's keybindings, a user setting): that bar button, or with Shift that tab; true when it was the hub's */
+    pressKey(index: number, tab: boolean): boolean;
 }
 /** Re-render on a change to the shown creature's model */
 export declare function setupHubRefresh(): void;
+/**
+ * The hub's keys as Foundry keybindings (Configure Controls; registered at init): 1-0 a bar button and Shift+1-0 a tab
+ * while the Hub keys setting is on, ahead of core's hotbar keys on the same digits; Escape closes the open drawer
+ * (ahead of core's dismiss).
+ */
+export declare function registerHubKeys(): void;
 export {};

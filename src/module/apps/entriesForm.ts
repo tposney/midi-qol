@@ -10,6 +10,7 @@ import { ConditionEditor } from "./ConditionEditor.js";
 import { ConditionBuilder } from "./ConditionBuilder.js";
 import { NO_FORM, at, button, empty, esc, fieldAt, fieldset, foldUnlessSet, groupsOf, isObj, jsonGroup, moveButtons, readBy, readInput, say, store, tag, type Fields, type Obj, type OwnChoice, withMore } from "./entriesFields.js";
 import { sentenceBody, sentenceLine } from "./entriesSentence.js";
+import { parseRuleText } from "../lib/entries/ruleText.js";
 
 /*
  * A document's entries edited in place, drawn from data models: the entry's own fields (entryFields) and each action's
@@ -286,7 +287,7 @@ export function mountEntries(container: HTMLElement, host: EntriesHost): void {
     const target = settings ? settings.values() : at(stored, where);
     let value = readInput(input);
     if (input.dataset.entriesJson) {
-      try { value = String(value).trim() ? JSON.parse(String(value)) : undefined; }
+      try { value = String(value).trim() ? parseRuleText(String(value)) : undefined; }
       catch (err) { return void ui.notifications?.error(say("midi-qol.Entries.Form.BadJson", { message: err instanceof Error ? err.message : String(err) })); }
     } else if (input.dataset.entriesRange) {
       const [min, max] = String(value).split(/[-–]/).map(n => Number(n.trim()));

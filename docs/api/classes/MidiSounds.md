@@ -4,7 +4,7 @@
 
 midi's sound effects, all static: plays the playlist sounds the sound settings choose for item uses, attack results and damage types, and creates the default playlist and sound settings.
 
-Defined in `module/midi-sounds.ts:17`
+Defined in `module/midi-sounds.ts:18`
 
 ## Index
 
@@ -39,7 +39,7 @@ static presenter: Presenter
 
 midi's sounds as the default sound presenter: Midi Sound Settings' lookups, played on this client
 
-Defined in `module/midi-sounds.ts:162`
+Defined in `module/midi-sounds.ts:163`
 
 ### static weaponBaseTypes
 
@@ -49,7 +49,7 @@ static weaponBaseTypes: {}
 
 *No comment in the source.*
 
-Defined in `module/midi-sounds.ts:18`
+Defined in `module/midi-sounds.ts:19`
 
 ## Methods
 
@@ -63,7 +63,7 @@ ActionTypes(): Record<string, string>
 
 **Returns** `Record<string, string>`
 
-Defined in `module/midi-sounds.ts:33`
+Defined in `module/midi-sounds.ts:34`
 
 ### static createDefaultPlayList
 
@@ -75,7 +75,7 @@ createDefaultPlayList(): Promise<Playlist.Implementation | undefined>
 
 **Returns** `Promise<Playlist.Implementation | undefined>`
 
-Defined in `module/midi-sounds.ts:186`
+Defined in `module/midi-sounds.ts:188`
 
 ### static getItemBaseTypes
 
@@ -94,7 +94,7 @@ getItemBaseTypes(type: string, weaponType: string): Promise<{ [k: string]: strin
 
 **Returns** `Promise<{ [k: string]: string; }>`
 
-Defined in `module/midi-sounds.ts:96`
+Defined in `module/midi-sounds.ts:97`
 
 ### static getSound
 
@@ -113,7 +113,7 @@ getSound(playListName: string, soundName: string): { playlist: Playlist | undefi
 
 **Returns** `{ playlist: Playlist | undefined; sound: GetReturn<_Override<PlaylistSound, { readonly id: string; _id: string; readonly uuid: string; _sou…`
 
-Defined in `module/midi-sounds.ts:20`
+Defined in `module/midi-sounds.ts:21`
 
 ### static getSpecFor
 
@@ -135,7 +135,7 @@ getSpecFor(actorType: string, type: string, subtype: string, weaponSubType: stri
 
 **Returns** `SoundSpec | undefined`
 
-Defined in `module/midi-sounds.ts:113`
+Defined in `module/midi-sounds.ts:114`
 
 ### static getSubtype
 
@@ -153,7 +153,7 @@ getSubtype(item?: Item.Implementation): string
 
 **Returns** `string`
 
-Defined in `module/midi-sounds.ts:61`
+Defined in `module/midi-sounds.ts:62`
 
 ### static getWeaponBaseTypes
 
@@ -165,7 +165,7 @@ getWeaponBaseTypes(): Promise<void>
 
 **Returns** `Promise<void>`
 
-Defined in `module/midi-sounds.ts:80`
+Defined in `module/midi-sounds.ts:81`
 
 ### static midiSoundsReadyHooks
 
@@ -177,7 +177,7 @@ Registers MidiSounds.presenter as the default sound presenter.
 
 **Returns** `void`
 
-Defined in `module/midi-sounds.ts:182`
+Defined in `module/midi-sounds.ts:184`
 
 ### static playRandomSound
 
@@ -197,7 +197,7 @@ playRandomSound(playListName: string, broadcast?: boolean, volumeScale?: number)
 
 **Returns** `Promise<void | Sound | null>`
 
-Defined in `module/midi-sounds.ts:50`
+Defined in `module/midi-sounds.ts:51`
 
 ### static playSound
 
@@ -218,7 +218,7 @@ playSound(playListName: string, soundName: string, broadcast?: boolean, volumeSc
 
 **Returns** `Promise<void | Sound | null>`
 
-Defined in `module/midi-sounds.ts:25`
+Defined in `module/midi-sounds.ts:26`
 
 ### static playSpec
 
@@ -238,7 +238,7 @@ playSpec(spec: SoundSpec, broadcast?: boolean, volumeScale?: number): Promise<vo
 
 **Returns** `Promise<void | Sound | null>`
 
-Defined in `module/midi-sounds.ts:126`
+Defined in `module/midi-sounds.ts:127`
 
 ### static selectorsFor
 
@@ -256,7 +256,7 @@ The selectors a cue plays, in order, each the first of its alternatives that has
 
 **Returns** `string[][]`
 
-Defined in `module/midi-sounds.ts:149`
+Defined in `module/midi-sounds.ts:150`
 
 ### static setupBasicSounds
 
@@ -268,7 +268,7 @@ setupBasicSounds(): Promise<void>
 
 **Returns** `Promise<void>`
 
-Defined in `module/midi-sounds.ts:529`
+Defined in `module/midi-sounds.ts:531`
 
 ### static setupDetailedSounds
 
@@ -280,7 +280,7 @@ setupDetailedSounds(): Promise<void>
 
 **Returns** `Promise<void>`
 
-Defined in `module/midi-sounds.ts:324`
+Defined in `module/midi-sounds.ts:326`
 
 ### static setupFullSounds
 
@@ -292,7 +292,7 @@ setupFullSounds(): Promise<void>
 
 **Returns** `Promise<void>`
 
-Defined in `module/midi-sounds.ts:399`
+Defined in `module/midi-sounds.ts:401`
 
 ### static specForCue
 
@@ -311,4 +311,4 @@ The sound settings' spec for a cue's item keys and a selector (itemRoll, attack,
 
 **Returns** `SoundSpec | undefined`
 
-Defined in `module/midi-sounds.ts:138`
+Defined in `module/midi-sounds.ts:139`

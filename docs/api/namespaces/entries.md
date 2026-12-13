@@ -4,7 +4,7 @@
 
 `mount(container, host)`: a document's rules edited in place (apps/entriesForm.ts: sentences, or the form)
 
-Defined in `midi-qol.ts:494`
+Defined in `midi-qol.ts:501`
 
 ## Index
 
@@ -19,12 +19,14 @@ Defined in `midi-qol.ts:494`
 | [eventsOf](#eventsof) | The events an item's entries are on |
 | [extendAction](#extendaction) | Fields added to an action another owner registered, with their part of its sentence (actionExtensions.ts) |
 | [fields](#fields) | midi's field classes for an action's model (registerAction's `model`): formulas, lists, combos, conditions... |
+| [formatText](#formattext) | Rule text (lib/entries/ruleText.ts): `formatText(rules, { width, indent })` writes keys unquoted; `parseText(text)` reads that or strict JSON |
 | [fromOnUse](#fromonuse) | On-use macro text as the rules that say the same, and the effect change giving them (lib/entries/onUseConvert.ts) |
 | [inWords](#inwords) | A registered home's document's rules in words, one line each (an object's config) |
 | [listening](#listening) | What of a creature's (items, activities, effects, by uuid) answers which event |
 | [mount](#mount) | The entries of one document, edited in `container` |
 | [objectsAnswering](#objectsanswering) | The documents of entry homes (a module's objects) that answer an event, optionally one scene's |
 | [of](#of) | Every entry an item has, an overlay's included (`source`) |
+| [parseText](#parsetext) | Rule text read back: strict JSON, or with unquoted keys, single-quoted strings, trailing commas and comments (`//`, `/* *\/`). |
 | [problems](#problems) | What in a document's rules its schema can't hold: a rule that is not one, an action of no registered type, a value its field can't show (MidiQOL.entries.problems). |
 | [registerAction](#registeraction) | An action: its handler, and optionally its data model (`model`, the entries form's fields; `initial`, a new action's values), its words (a `sentence` function, or sentence templates in its lang file: `templates` their keys, `variants` which of them says it; sentenceTemplates.ts) and its label. |
 | [registerEditorSection](#registereditorsection) | A pane in the entry editor: a template at the end of the item view, its fields saved by the editor's Save |
@@ -55,7 +57,7 @@ actions(): string[]
 
 **Returns** `string[]`
 
-Defined in `module/lib/entries/engine.ts:1621`
+Defined in `module/lib/entries/engine.ts:1623`
 
 ### audit
 
@@ -122,7 +124,7 @@ The sheet's Toggles and choices control: each toggle entry a checkbox; each stan
 
 **Returns** `Promise<void>`
 
-Defined in `module/lib/entries/offers.ts:275`
+Defined in `module/lib/entries/offers.ts:290`
 
 ### events
 
@@ -134,7 +136,7 @@ events(): string[]
 
 **Returns** `string[]`
 
-Defined in `module/lib/entries/engine.ts:1610`
+Defined in `module/lib/entries/engine.ts:1612`
 
 ### eventsOf
 
@@ -152,7 +154,7 @@ The events an item's entries are on
 
 **Returns** `string[]`
 
-Defined in `module/lib/entries/engine.ts:1620`
+Defined in `module/lib/entries/engine.ts:1622`
 
 ### extendAction
 
@@ -183,7 +185,26 @@ midi's field classes for an action's model (registerAction's `model`): formulas,
 
 **Returns** `ModelFieldClasses`
 
-Defined in `module/lib/entries/engine.ts:1623`
+Defined in `module/lib/entries/engine.ts:1625`
+
+### formatText
+
+```ts
+formatText(value: unknown, options?: RuleTextOptions): string
+```
+
+Rule text (lib/entries/ruleText.ts): `formatText(rules, { width, indent })` writes keys unquoted; `parseText(text)` reads that or strict JSON
+
+**Parameters**
+
+| Name | Type | Description |
+|---|---|---|
+| `value` | `unknown` | the rule, rules or any part of one (JSON-safe; undefined members are left out, as JSON does) |
+| `options?` | `RuleTextOptions` | indent and line width. Default `{}` |
+
+**Returns** `string`
+
+Defined in `module/lib/entries/ruleText.ts:22`
 
 ### fromOnUse
 
@@ -220,7 +241,7 @@ A registered home's document's rules in words, one line each (an object's config
 
 **Returns** `string[]`
 
-Defined in `module/lib/entries/engine.ts:1596`
+Defined in `module/lib/entries/engine.ts:1598`
 
 ### listening
 
@@ -258,7 +279,7 @@ The entries of one document, edited in `container`
 
 **Returns** `void`
 
-Defined in `module/apps/entriesForm.ts:171`
+Defined in `module/apps/entriesForm.ts:172`
 
 ### objectsAnswering
 
@@ -295,7 +316,25 @@ Every entry an item has, an overlay's included (`source`)
 
 **Returns** `ItemEntryView[]`
 
-Defined in `module/lib/entries/engine.ts:1615`
+Defined in `module/lib/entries/engine.ts:1617`
+
+### parseText
+
+```ts
+parseText(text: string): unknown
+```
+
+Rule text read back: strict JSON, or with unquoted keys, single-quoted strings, trailing commas and comments (`//`, `/* *\/`). Throws a SyntaxError naming the line and column.
+
+**Parameters**
+
+| Name | Type | Description |
+|---|---|---|
+| `text` | `string` | the text |
+
+**Returns** `unknown`
+
+Defined in `module/lib/entries/ruleText.ts:57`
 
 ### problems
 
@@ -313,7 +352,7 @@ What in a document's rules its schema can't hold: a rule that is not one, an act
 
 **Returns** `string[]`
 
-Defined in `module/lib/entries/entryModel.ts:125`
+Defined in `module/lib/entries/entryModel.ts:126`
 
 ### registerAction
 
@@ -484,7 +523,7 @@ Run a event's entries for this context (MidiQOL.entries.run): what ran, in order
 
 **Returns** `Promise<EntryRunResult[]>`
 
-Defined in `module/lib/entries/engine.ts:1297`
+Defined in `module/lib/entries/engine.ts:1299`
 
 ### setToggle
 
@@ -504,7 +543,7 @@ setToggle(actor: Actor.Implementation, key: string, on: boolean): Promise<void>
 
 **Returns** `Promise<void>`
 
-Defined in `module/lib/entries/offers.ts:46`
+Defined in `module/lib/entries/offers.ts:49`
 
 ### state
 
@@ -523,7 +562,7 @@ An effect's state for an entry: its counts (saves, fails, stages) and uses
 
 **Returns** `Record<string, number>`
 
-Defined in `module/lib/entries/engine.ts:942`
+Defined in `module/lib/entries/engine.ts:944`
 
 ### takeAction
 
@@ -562,7 +601,7 @@ The actor's toggles: key, label, on (MidiQOL.entries.toggles)
 
 **Returns** `{ key: string, label: string, on: boolean }[]`
 
-Defined in `module/lib/entries/offers.ts:261`
+Defined in `module/lib/entries/offers.ts:276`
 
 ### triggersFor
 

@@ -44,7 +44,7 @@ actionQueue: Semaphore
 
 *No comment in the source.*
 
-Defined in `globals.ts:1023`
+Defined in `globals.ts:1032`
 
 ### activityTypes
 
@@ -54,7 +54,7 @@ activityTypes: Record<string, { documentClass?: unknown; }> & { MidiActivityMixi
 
 dnd5e's activity type entries (CONFIG.DND5E.activityTypes), whose classes carry midi's members
 
-Defined in `globals.ts:1025`
+Defined in `globals.ts:1034`
 
 ### apiVersion
 
@@ -74,7 +74,7 @@ apps: { ConditionEditor: typeof ConditionEditor; ConditionBuilder: typeof Condit
 
 midi's application classes: panels, dialogs and editors
 
-Defined in `midi-qol.ts:635`
+Defined in `midi-qol.ts:644`
 
 ### cardNoteKinds
 
@@ -84,7 +84,7 @@ cardNoteKinds: { influence: string; }
 
 The kinds of midi's own card notes, by name: `influence`, the Influence action's check
 
-Defined in `midi-qol.ts:417`
+Defined in `midi-qol.ts:422`
 
 ### ChatClasses
 
@@ -94,7 +94,7 @@ ChatClasses: { ChatMessageMidi: ChatMessageMidiClass; DamageApplicationElementMi
 
 midi's ChatMessage document class and its damage application element
 
-Defined in `midi-qol.ts:626`
+Defined in `midi-qol.ts:635`
 
 ### currentConfigSettings
 
@@ -104,7 +104,7 @@ currentConfigSettings: ConfigSettings
 
 midi's current settings (ConfigSettings), read live
 
-Defined in `globals.ts:1040`
+Defined in `globals.ts:1049`
 
 ### enableWorkflow
 
@@ -124,7 +124,7 @@ humanoid: string[]
 
 Race and creature type names that count as humanoid; condition data has them as `humanoid`
 
-Defined in `midi-qol.ts:1528`
+Defined in `midi-qol.ts:1540`
 
 ### incapacitatedConditions
 
@@ -134,7 +134,7 @@ incapacitatedConditions: string[]
 
 Statuses and effect names that make a creature incapacitated for `checkIncapacitated` and the concentration check on incapacitation
 
-Defined in `midi-qol.ts:1559`
+Defined in `midi-qol.ts:1571`
 
 ### InvisibleDisadvantageVisionModes
 
@@ -144,7 +144,7 @@ InvisibleDisadvantageVisionModes: string[]
 
 The detection modes that are not imprecise: a use's attacker and targets sense each other only through these
 
-Defined in `midi-qol.ts:1528`
+Defined in `midi-qol.ts:1540`
 
 ### logEvaluationData
 
@@ -154,7 +154,7 @@ logEvaluationData: boolean
 
 Set true to have `evalCondition` log each expression with its sandbox, and its result, to the console
 
-Defined in `midi-qol.ts:654`
+Defined in `midi-qol.ts:663`
 
 ### midiBonusActionEffect
 
@@ -164,7 +164,7 @@ midiBonusActionEffect: ActiveEffect<"base" | ModuleSubType>
 
 The bonus action marker effect, built from the `bonusaction` status at ready when bonus actions are enforced
 
-Defined in `globals.ts:1032`
+Defined in `globals.ts:1041`
 
 ### midiFlags
 
@@ -174,7 +174,7 @@ midiFlags: { name: string; type?: string | Any | (abstract new (...args: never[]
 
 The `flags.midi-qol.*` effect change keys midi registers with DAE, each with the field type DAE applies it as
 
-Defined in `midi-qol.ts:297`
+Defined in `midi-qol.ts:302`
 
 ### midiFlankedEffect
 
@@ -184,7 +184,7 @@ midiFlankedEffect: ActiveEffect<"base" | ModuleSubType>
 
 The Flanked status effect, built at ready and rebuilt when the flanking settings change
 
-Defined in `globals.ts:1034`
+Defined in `globals.ts:1043`
 
 ### midiFlankingEffect
 
@@ -194,7 +194,7 @@ midiFlankingEffect: ActiveEffect<"base" | ModuleSubType>
 
 The Flanking status effect, built at ready and rebuilt when the flanking settings change
 
-Defined in `globals.ts:1036`
+Defined in `globals.ts:1045`
 
 ### midiPropertiesOptions
 
@@ -204,7 +204,7 @@ midiPropertiesOptions: { triggeredActivityTargetOptions: { value: string; label:
 
 The choices for an activity's triggered activity Targets and Roll As fields, as `{ value, label }` lists
 
-Defined in `midi-qol.ts:1564`
+Defined in `midi-qol.ts:1576`
 
 ### midiReactionEffect
 
@@ -214,7 +214,7 @@ midiReactionEffect: ActiveEffect<"base" | ModuleSubType>
 
 The reaction marker effect, built from the `reaction` status at ready when reactions are enforced
 
-Defined in `globals.ts:1038`
+Defined in `globals.ts:1047`
 
 ### MidiRegionActivityBehaviorType
 
@@ -244,7 +244,7 @@ midiSoundSettings: Record<string, any>
 
 The world setting MidiSoundSettings: midi's sound configuration
 
-Defined in `globals.ts:1042`
+Defined in `globals.ts:1051`
 
 ### MQdefaultDamageType
 
@@ -254,7 +254,7 @@ MQdefaultDamageType: string
 
 The damage type of an untyped damage roll when the use has nothing typed to take one from: "none" (midi's No Type)
 
-Defined in `globals.ts:1030`
+Defined in `globals.ts:1039`
 
 ### MQOnUseOptions
 
@@ -264,7 +264,7 @@ MQOnUseOptions: Record<string, string>
 
 The onUse macro passes with their labels: midi's named passes and a pre/post pair for each workflow state. Filled at ready
 
-Defined in `midi-qol.ts:316`
+Defined in `midi-qol.ts:321`
 
 ### UNMEASURABLE_DISTANCE
 
@@ -284,7 +284,7 @@ updatesCache: Record<string, object>
 
 Each card's changes not yet written, by uuid
 
-Defined in `globals.ts:1045`
+Defined in `globals.ts:1054`
 
 ### WallsBlockConditions
 
@@ -294,7 +294,7 @@ WallsBlockConditions: string[]
 
 Statuses whose creatures can't be targeted, by range or by an area, while Walls block range is on
 
-Defined in `midi-qol.ts:1587`
+Defined in `midi-qol.ts:1599`
 
 ### Workflows
 
@@ -304,4 +304,4 @@ Workflows: { Workflow: typeof Workflow; DamageOnlyWorkflow: typeof DamageOnlyWor
 
 midi's workflow classes by name
 
-Defined in `midi-qol.ts:624`
+Defined in `midi-qol.ts:633`

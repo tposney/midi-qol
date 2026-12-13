@@ -28,6 +28,7 @@ import { activityOvertimeEntries, overtimeEntries } from "../lib/entries/overtim
 import { recipe, recipeHint, recipeLabel, recipesFor } from "../lib/entries/recipes.js";
 import { describeRuleFor, itemOfEffect, matchesRole, ruleFor, unusedRuleFor } from "../lib/entries/rules.js";
 import { rulesInWords } from "../lib/entries/rulesSummary.js";
+import { formatRuleText, parseRuleText } from "../lib/entries/ruleText.js";
 import { conditionInWords, entrySentence, triggerGroups } from "../lib/entries/sentences.js";
 import { triggerTypeOf, triggersFor } from "../lib/entries/triggerTypes.js";
 import { addWorldTerm, askTermWords, termName } from "../lib/entries/vocabulary.js";
@@ -58,6 +59,9 @@ export const internals = {
   get ask() { return ask; },
   get askTermWords() { return askTermWords; },
   get automationNotes() { return automationNotes; },
+  /** Rule text: rules written with unquoted keys, and read from that or strict JSON (lib/entries/ruleText.ts) */
+  get formatRuleText() { return formatRuleText; },
+  get parseRuleText() { return parseRuleText; },
   get canEditEntries() { return canEditEntries; },
   get convertOvertime() { return convertOvertime; },
   get convertOnUse() { return convertOnUse; },

@@ -1,3 +1,4 @@
+import { type PromptPools } from "../promptCosts.js";
 import type { FoundEntry } from "./types.js";
 import { type PromptControlData } from "../../services/promptControls/service.js";
 export interface OfferOption {
@@ -7,7 +8,8 @@ export interface OfferOption {
     description?: string;
     cost?: string;
     group?: string;
-    stacks?: boolean; /** Shown once it is ticked (the promptControls service) */
+    stacks?: boolean;
+    /** The pools it draws on (lib/promptCosts.ts): options that can't all be paid from one pool are one choice */ pools?: PromptPools; /** Shown once it is ticked (the promptControls service) */
     controls?: PromptControlData[];
 }
 /** An entry's toggle key on its actor: its documents' ids and its id (no dots: a flag key) */

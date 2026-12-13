@@ -104,11 +104,17 @@ The rule is on the added activity's own item (the smite spell), never on the wea
 of the creature that has the spell, so any melee weapon, a looted one or an unarmed strike offers it with nothing set
 on them. Only the item's own Other Activity and the ammunition's activity are defined on the item used.
 
-```json
-{ "id": "smite", "on": "roll.postResult", "who": { "is": "self" }, "offer": "ask", "limit": { "per": "turn" },
-  "activity": "<the smite's activity>",
-  "if": "event.kind === 'damage' && tags.use.attack === 'mwak' && !!tags.result.hit",
-  "do": [{ "type": "bonus", "kind": "activity", "chooseSlot": true, "rolls": "damage" }] }
+```js
+{
+  id: "smite",
+  on: "roll.postResult",
+  who: { is: "self" },
+  offer: "ask",
+  limit: { per: "turn" },
+  activity: "<the smite's activity>",
+  if: "event.kind === 'damage' && tags.use.attack === 'mwak' && !!tags.result.hit",
+  do: [{ type: "bonus", kind: "activity", chooseSlot: true, rolls: "damage" }]
+}
 ```
 
 - Taken, the bonus adds the rule's activity to the use's added activities (`workflow.addActivity`, the slot from the row's
@@ -208,7 +214,7 @@ step 1 greps every consumer of each field it moves and step 0 comes first.
   dnd5e's roll config). Once the other damage is rolled and each added activity's targets are known
   (`settleBaseReplaced`, AllRollsComplete), the targets a replacing added activity applies to are kept on the card
   (`state.baseReplaced`) and take the use's damage without the base part (`damageDetailFor`; the damage tray the same);
-  a note on the card names the roll replaced. Replacing: a bonus's `"mode": "replace"`, `addActivity(..., { mode })`,
+  a note on the card names the roll replaced. Replacing: a bonus's `mode: "replace"`, `addActivity(..., { mode })`,
   and the ammunition's activity when the ammunition is set to replace the weapon's damage. Tests 221.11, 40.3.14.
   Known limit: for a replaced target the use's own damage is worked out from its rolls again, so a macro's edit of
   `workflow.damageDetail` does not reach that target.
@@ -243,7 +249,7 @@ Made (Tim, 2026-12-12); none open:
 
 5. **Replace, as dnd5e does**: a replacing added activity's damage takes the place of the base activity's base damage part
    only (its other parts and bonus damage stay), and the ammunition's own `system.damage.replace` says so for an
-   ammunition's activity. For an added activity that is not ammunition, the rule's action says it (`"mode": "replace"`).
+   ammunition's activity. For an added activity that is not ammunition, the rule's action says it (`mode: "replace"`).
 6. **The old single names stay for good** (`workflow.otherActivity`, `otherDamageRolls`, `otherEffectTargets`...): they
    mean the item's own other activity (the roll list: every added activity's rolls), beside the new `workflow.addedActivities`. Nothing is
    deprecated.

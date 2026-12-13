@@ -41,7 +41,7 @@ import { CARRIED, hold, registerCarriedKind } from "./carried.js";
  * message midi didn't run, its getAssociatedActivity({ scaled: true }).
  */
 
-interface About extends Links { actorUuid: string, userId: string }
+export interface About extends Links { actorUuid: string, userId: string }
 /** What a fact comes from: see Links above */
 export interface Links { messageUuid?: string, workflowId?: string }
 

@@ -43,4 +43,4 @@ register(section: HubSection): () => void
 
 **Returns** `() => void`
 
-Defined in `module/apps/hub/sections.ts:52`
+Defined in `module/apps/hub/sections.ts:57`

@@ -1,3 +1,4 @@
+import type { Workflow } from "../../Workflow.js";
 import type { ActionRun } from "./engine.js";
 export declare const ENTRY_ROLL_NOTE_KIND = "midi-qol.entryRoll";
 /** What followed: a creature moved */
@@ -17,6 +18,20 @@ type Outcome = {
  * @param label the entry's label
  */
 export declare function startRollNote(run: ActionRun, kind: "save" | "check", spec: {
+    ability?: string | string[];
+    skill?: string | string[];
+    dc?: number;
+}, actors: Actor.Implementation[], label: string): Promise<ChatMessage.Implementation | undefined>;
+/**
+ * The note for a save or check made during a use, on its card
+ * @param workflow the use; none: no note
+ * @param key what makes the save within the use (a rule's id, an added activity's id)
+ * @param kind save or check
+ * @param spec the ability or skill, and the DC as evaluated
+ * @param actors who rolls
+ * @param label its label
+ */
+export declare function startUseRollNote(workflow: Workflow | undefined, key: string, kind: "save" | "check", spec: {
     ability?: string | string[];
     skill?: string | string[];
     dc?: number;
@@ -45,7 +60,11 @@ export declare const rollNoteSaveDetails: (note: ChatMessage.Implementation, act
  * Each roller's result, once rolled, on the note; for a save, midi's save cues too (save.failed / save.succeeded, as a
  * use's own saves), so the combat record learns it: the creature's saves of that ability
  */
-export declare function finishRollNote(note: ChatMessage.Implementation | undefined, results: Map<Actor.Implementation, boolean | undefined>, run?: ActionRun): Promise<void>;
+export declare function finishRollNote(note: ChatMessage.Implementation | undefined, results: Map<Actor.Implementation, boolean | undefined>, run?: {
+    context: {
+        workflow?: Workflow;
+    };
+}): Promise<void>;
 /**
  * A creature moved after an entry's save or check (a push, a pull), added to that entry's note in this use; nothing
  * without one

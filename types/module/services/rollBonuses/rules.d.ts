@@ -41,9 +41,19 @@ export type BonusEffect = {
 } | {
     kind: "critical";
 }
-/** No change to the roll: the bonus's own code does the work. */
+/** No change to the roll by midi: the bonus's own code does the work (its `apply` or `onChosen`). */
  | {
-    kind: "rider";
+    kind: "custom";
+}
+/**
+ * A use's damage roll: the activity (its uuid) is added to the use (lib/addedActivities.ts), bringing its own damage,
+ * use condition, save and effects; a spell's at the level of the slot chosen. critical "never": its dice aren't doubled
+ */
+ | {
+    kind: "activity";
+    activity: string;
+    mode?: "add" | "replace";
+    critical?: "never";
 };
 export interface Outcome {
     success?: boolean;
@@ -84,7 +94,7 @@ export declare function shouldPrompt(phase: BonusPhase, s: {
 /** Where a kind of effect comes in the application order (orderForApplication); unknown kinds last */
 export declare function effectOrder(kind: string | undefined): number;
 /**
- * The order chosen bonuses are applied in within a phase: replace, reroll/mode, add, outcome/critical, riders; higher
+ * The order chosen bonuses are applied in within a phase: replace, reroll/mode, add, outcome/critical, custom ones; higher
  * priority first within each. A reroll rerolls the whole roll, so it comes before adds or it would drop them.
  */
 export declare function orderForApplication<T extends {

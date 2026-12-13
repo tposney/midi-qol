@@ -73,6 +73,7 @@ import { registerRulesSummary } from "./module/apps/rulesSummary.js";
 import { VisualsEditor, registerVisualsEditorControls } from "./module/apps/VisualsEditor.js";
 import { registerEntriesPart } from "./module/apps/entriesPart.js";
 import { ruleProblems } from "./module/lib/entries/entryModel.js";
+import { formatRuleText, parseRuleText } from "./module/lib/entries/ruleText.js";
 import { mountEntries } from "./module/apps/entriesForm.js";
 import { registerOverlayPart } from "./module/apps/overlayPart.js";
 import { registerRollDialogBonuses } from "./module/lib/rollDialogBonuses.js";
@@ -499,7 +500,9 @@ export const midiLoadApi = {
   /** `mount(container, host)`: a document's rules edited in place (apps/entriesForm.ts: sentences, or the form) */
   entries: { ...entriesApi, takeAction, problems: ruleProblems, mount: mountEntries,
     /** On-use macro text as the rules that say the same, and the effect change giving them (lib/entries/onUseConvert.ts) */
-    fromOnUse: rulesFromOnUse },
+    fromOnUse: rulesFromOnUse,
+    /** Rule text (lib/entries/ruleText.ts): `formatText(rules, { width, indent })` writes keys unquoted; `parseText(text)` reads that or strict JSON */
+    formatText: formatRuleText, parseText: parseRuleText },
   /** Rules as data: entries for an item by its identifier, registered by a source; overlay items registered as rules; the automation report */
   rules: { ...rulesApi, registerOverlays: registerOverlayPack, unregisterOverlays: unregisterOverlayPack, registerOverlay, applyOverlayData, saveAsOverlay, overlayDiff, registerCreatureSettings, overlayToEdit, overlaySources, automation: automationReport },
   requests: { ...requestsApi, askOwner, answerForm, registerForm: registerOwnerForm },

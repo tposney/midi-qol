@@ -1,5 +1,6 @@
 import type { Entry } from "./types.js";
 import type { OverlayRemoval } from "./rules.js";
+import { parseRuleText } from "./ruleText.js";
 
 /*
  * An overlay applied to its base item, as stored data, with what it added and changed marked: the item view draws an
@@ -53,7 +54,7 @@ export function changeValue(value: unknown): unknown {
   if (text === "true") return true;
   if (text === "false") return false;
   if (/^-?\d+(\.\d+)?$/.test(text)) return Number(text);
-  if (/^[[{]/.test(text)) { try { return JSON.parse(text) as unknown; } catch { /* as written */ } }
+  if (/^[[{]/.test(text)) { try { return parseRuleText(text); } catch { /* as written */ } }
   return value;
 }
 

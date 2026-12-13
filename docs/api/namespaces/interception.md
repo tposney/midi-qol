@@ -4,7 +4,7 @@
 
 Step in at a named point before something happens: its context says what may change (api/contracts.ts)
 
-Defined in `midi-qol.ts:364`
+Defined in `midi-qol.ts:369`
 
 ## Index
 
@@ -28,7 +28,7 @@ list(): Declared[]
 
 **Returns** `Declared[]`
 
-Defined in `module/api/contracts.ts:317`
+Defined in `module/api/contracts.ts:335`
 
 ### once
 
@@ -48,7 +48,7 @@ Step in at a point once (MidiQOL.interception.once): removed as it runs; what it
 
 **Returns** `() => void`
 
-Defined in `module/api/contracts.ts:275`
+Defined in `module/api/contracts.ts:283`
 
 ### ownerHandlers
 
@@ -81,7 +81,7 @@ Step in at a point (MidiQOL.interception.register); what it returns steps out
 
 **Returns** `() => void`
 
-Defined in `module/api/contracts.ts:265`
+Defined in `module/api/contracts.ts:273`
 
 ## Variables
 

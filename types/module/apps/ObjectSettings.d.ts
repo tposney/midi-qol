@@ -37,7 +37,7 @@ export declare class ObjectSettings extends ApplicationV2 {
 }
 /** The window's Save: its fields to the document */
 /** The window's Save: its fields to the document, a part's that saves elsewhere to its own document */
-declare function saveSettings(this: ObjectSettings, _event: Event, _form: HTMLFormElement, formData: {
+declare function saveSettings(this: ObjectSettings, _event: Event, form: HTMLFormElement, formData: {
     object: Record<string, unknown>;
 }): Promise<void>;
 export declare function registerObjectSettings(): void;

@@ -13,6 +13,12 @@ export declare function targetContext(workflow: Workflow, target: TokenDocument.
 export declare function quietUseContext(workflow: Workflow, eventId: string, context: EventContext): EventContext;
 /** The step pass hook: raise the events of this pass (Workflow's engine host) */
 export declare function raiseUseEvents(workflow: Workflow, prePost: "pre" | "post", step: string | undefined): Promise<void>;
+/**
+ * A spell cast outside a use's own preamble (one added to another activity's use, lib/addedCast.ts): the `casts`
+ * event, then the reactions to a spell being cast
+ * @param workflow the use as the spell's casting
+ */
+export declare function raiseCast(workflow: Workflow): Promise<void>;
 /** `use.configure`: before the use's checks and targeting; false when an entry aborted it */
 export declare function raiseUseConfigure(workflow: Workflow, usage: object): Promise<boolean>;
 /**

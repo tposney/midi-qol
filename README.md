@@ -1080,7 +1080,7 @@ now each of these can carry rules of its own:
 | Home | Hears by default | Example |
 |---|---|---|
 | **Activity** (its Rules tab) | uses of the activity | a save made at advantage by Large targets |
-| **Item** (sheet header menu → Rules) | uses of the item; with `who: { "is": "self" }` every use its owner makes | Dragon Slayer's extra damage; Blessed Healer |
+| **Item** (sheet header menu → Rules) | uses of the item; with `who: { is: "self" }` every use its owner makes | Dragon Slayer's extra damage; Blessed Healer |
 | **Effect** (its Midi QOL settings) | events of the creature it is on, wherever it is applied | Hex on the hexed creature; Sanctuary's ward; Regeneration |
 | **Enchantment** | the enchanted item's uses, while it lasts | a spell that enchants a weapon |
 | **Actor** (`flags.midi-qol.entries`, set by a module or script) | the creature's own events | creature-wide behaviour |
@@ -1091,55 +1091,77 @@ now each of these can carry rules of its own:
 
 A weapon that deals more damage to dragons (on the item):
 
-```json
-{ "id": "dragon-slayer", "on": "use.target.hit", "if": "isA(target, 'dragon')",
-  "do": [{ "type": "damage", "formula": "3d6", "to": "target" }] }
+```js
+{
+  id: "dragon-slayer",
+  on: "use.target.hit",
+  if: "isA(target, 'dragon')",
+  do: [{ type: "damage", formula: "3d6", to: "target" }]
+}
 ```
 
 Hex (on the effect Hex applies to its target): the caster's hits deal 1d6 necrotic, and the curse ends when the target
 drops to 0 hit points so the caster can move it.
 
-```json
+```js
 [
-  { "id": "hex.damage", "on": "hit", "if": "source.actor?.uuid === origin.actor?.uuid",
-    "do": [{ "type": "damage", "formula": "1d6", "damageType": "necrotic", "to": "target" }] },
-  { "id": "hex.drop", "on": "droppedToZero", "do": [{ "type": "end" }] }
+  {
+    id: "hex.damage",
+    on: "hit",
+    if: "source.actor?.uuid === origin.actor?.uuid",
+    do: [{ type: "damage", formula: "1d6", damageType: "necrotic", to: "target" }]
+  },
+  { id: "hex.drop", on: "droppedToZero", do: [{ type: "end" }] }
 ]
 ```
 
 Spirit Guardians (on the casting activity): the area's save when a creature enters it or ends its turn there.
 
-```json
+```js
 [
-  { "id": "area-1", "on": "area.entered", "do": [{ "type": "use", "activity": "spirit-guardians-save" }] },
-  { "id": "area-2", "on": "area.turnEnd", "do": [{ "type": "use", "activity": "spirit-guardians-save" }] }
+  { id: "area-1", on: "area.entered", do: [{ type: "use", activity: "spirit-guardians-save" }] },
+  { id: "area-2", on: "area.turnEnd", do: [{ type: "use", activity: "spirit-guardians-save" }] }
 ]
 ```
 
 A Troll's Regeneration (on its effect): heals at the start of its turn unless fire or acid damaged it since its last
 turn started.
 
-```json
-{ "id": "regeneration", "on": "turnStart",
-  "if": "attributes.hp.value < attributes.hp.effectiveMax && !((takenSinceTurn.fire ?? 0) > 0 || (takenSinceTurn.acid ?? 0) > 0)",
-  "do": [{ "type": "use", "activity": "5cGvjZJIJVicjJ3d", "to": "self" }] }
+```js
+{
+  id: "regeneration",
+  on: "turnStart",
+  if: "attributes.hp.value < attributes.hp.effectiveMax && !((takenSinceTurn.fire ?? 0) > 0 || (takenSinceTurn.acid ?? 0) > 0)",
+  do: [{ type: "use", activity: "5cGvjZJIJVicjJ3d", to: "self" }]
+}
 ```
 
 Song of Defense (on the item): a reaction that reduces damage the bearer is about to take, while Bladesong is up.
 
-```json
-{ "id": "song", "on": "damaging", "offer": "reaction", "activity": "mqeSongDefense00",
-  "if": "self.actor.appliedEffects.some(e => e.name === 'Bladesong')",
-  "do": [{ "type": "damageChange", "stage": "flatReduction", "amount": "-5" }] }
+```js
+{
+  id: "song",
+  on: "damaging",
+  offer: "reaction",
+  activity: "mqeSongDefense00",
+  if: "self.actor.appliedEffects.some(e => e.name === 'Bladesong')",
+  do: [{ type: "damageChange", stage: "flatReduction", amount: "-5" }]
+}
 ```
 
 Quickened Spell (an overlay on the feature): a checkbox in the casting dialog, paid in sorcery points.
 
-```json
-{ "id": "quickened", "who": { "is": "self" }, "offer": "casting", "group": "metamagic",
-  "cost": { "amount": 2, "from": ["metamagic-adept", "font-of-magic"] },
-  "on": "use.configure", "if": "tags.use.kind === 'spell' && tags.use.activation === 'action'",
-  "do": [{ "type": "change", "activation": "bonus" }] }
+```js
+{
+  id: "quickened",
+  who: { is: "self" },
+  offer: "casting",
+  group: "metamagic",
+  cost: { amount: 2, from: ["metamagic-adept", "font-of-magic"] },
+  on: "use.configure",
+  if: "tags.use.kind === 'spell' && tags.use.activation === 'action'",
+  do: [{ type: "change", activation: "bonus" }]
+}
 ```
 
 ## What rules can do

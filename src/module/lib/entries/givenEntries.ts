@@ -1,7 +1,9 @@
 import { isEntry, type Entry } from "./types.js";
+import { parseRuleText } from "./ruleText.js";
 
 /*
- * Rules an effect gives: a change with key `flags.midi-qol.entries` whose value is a rule (or a list of rules) as JSON.
+ * Rules an effect gives: a change with key `flags.midi-qol.entries` whose value is a rule (or a list of rules) as rule
+ * text (lib/entries/ruleText.ts: unquoted keys, or strict JSON).
  * An effect on a creature gives them to the creature, an applied enchantment to its item, while it applies; they join
  * the stored ones in the prepared flag, never the stored data.
  */
@@ -34,8 +36,8 @@ export function effectGivenEntries(effect: ActiveEffect.Implementation): Entry[]
     if (change.key !== ENTRIES_KEY) continue;
     let value = change.value;
     if (typeof value === "string") {
-      try { value = JSON.parse(value); }
-      catch (err) { report(effect, `is not JSON: ${(err as Error).message}`); continue; }
+      try { value = parseRuleText(value); }
+      catch (err) { report(effect, `is not rule text: ${(err as Error).message}`); continue; }
     }
     for (const entry of Array.isArray(value) ? value : [value]) {
       if (!isEntry(entry)) { report(effect, "has a value that is not a rule (it needs an id and a do list)"); continue; }

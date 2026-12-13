@@ -142,9 +142,17 @@ activities offered, `keep` / `remove` filter them, `add` offers the creature's o
 condition reads `offered.activity`, `offered.item`, `offered.castingTime` and `offered.singleTarget`. War Caster's
 overlay:
 
-```json
-{ "on": "reactionOffers", "if": "event.reaction === 'isOpportunity' && event.cause === 'leavesReach'",
-  "do": [{ "type": "reactionOffers", "add": "offered.item.type === 'spell' && offered.castingTime === 'action' && offered.singleTarget" }] }
+```js
+{
+  on: "reactionOffers",
+  if: "event.reaction === 'isOpportunity' && event.cause === 'leavesReach'",
+  do: [
+    {
+      type: "reactionOffers",
+      add: "offered.item.type === 'spell' && offered.castingTime === 'action' && offered.singleTarget"
+    }
+  ]
+}
 ```
 
 Whatever is taken from a reaction prompt is the creature's reaction, whatever its activation: a spell that takes an

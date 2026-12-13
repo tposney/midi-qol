@@ -21,6 +21,7 @@ import { activityOvertimeEntries, overtimeEntries } from "../lib/entries/overtim
 import { recipe, recipesFor } from "../lib/entries/recipes.js";
 import { describeRuleFor, itemOfEffect, matchesRole, ruleFor, unusedRuleFor } from "../lib/entries/rules.js";
 import { rulesInWords } from "../lib/entries/rulesSummary.js";
+import { formatRuleText, parseRuleText } from "../lib/entries/ruleText.js";
 import { conditionInWords, entrySentence, triggerGroups } from "../lib/entries/sentences.js";
 import { triggerTypeOf, triggersFor } from "../lib/entries/triggerTypes.js";
 import { addWorldTerm, askTermWords, termName } from "../lib/entries/vocabulary.js";
@@ -42,6 +43,13 @@ export declare const internals: {
         readonly object: 30;
         readonly rules: 40;
     };
+    /** What the party knows about creatures: the stored records, and records merged in (the active GM) */
+    readonly knowledgeStore: {
+        ownTrait: typeof import("../lib/creatureKnowledge.js").ownTrait;
+        records: () => Record<string, import("../lib/creatureKnowledge.js").KindRecord>;
+        kindName: (tokenUuid: string) => string | undefined;
+        merge(records: Record<string, import("../lib/creatureKnowledge.js").KindRecord | null>): Promise<void>;
+    };
     readonly ConditionBuilder: typeof ConditionBuilder;
     readonly actionLabel: typeof actionLabel;
     readonly actionProblems: typeof actionProblems;
@@ -52,6 +60,9 @@ export declare const internals: {
     readonly ask: typeof ask;
     readonly askTermWords: typeof askTermWords;
     readonly automationNotes: typeof automationNotes;
+    /** Rule text: rules written with unquoted keys, and read from that or strict JSON (lib/entries/ruleText.ts) */
+    readonly formatRuleText: typeof formatRuleText;
+    readonly parseRuleText: typeof parseRuleText;
     readonly canEditEntries: typeof canEditEntries;
     readonly convertOvertime: typeof convertOvertime;
     readonly convertOnUse: typeof convertOnUse;

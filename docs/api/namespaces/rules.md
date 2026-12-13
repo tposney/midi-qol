@@ -4,7 +4,7 @@
 
 Rules as data: entries for an item by its identifier, registered by a source; overlay items registered as rules; the automation report
 
-Defined in `midi-qol.ts:498`
+Defined in `midi-qol.ts:507`
 
 ## Index
 

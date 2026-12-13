@@ -77,7 +77,8 @@ export declare function removeSet(hands: Hands, index: number): Hands;
  */
 export declare function handsAttackMode(actor: Actor.Implementation | null | undefined, item: Item.Implementation | null | undefined, offered: string[], current?: string): string | undefined;
 /**
- * Switch to a set: the interaction (its cost in combat); with midi's interactions off, at once and free
+ * Switch to a set: the interaction (its cost in combat); with midi's interactions or Free object interaction off, at
+ * once and free
  * @param token the creature's token
  * @param index the set switched to
  */

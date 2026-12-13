@@ -11,9 +11,11 @@ export interface PromptControl {
     label?: string;
     /** A standard control */
     type?: PromptControlType;
+    /** A disabled option is shown, not chosen (a spell slot with none left) */
     options?: readonly {
         value: string;
         label: string;
+        disabled?: boolean;
     }[];
     /** Its value as first shown */
     default?: PromptControlValue;

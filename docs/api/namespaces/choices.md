@@ -4,7 +4,7 @@
 
 Choices: `registerKind` (a preset of a choice's fields), `registerSource` (where options come from), `kinds`, `sources`
 
-Defined in `midi-qol.ts:582`
+Defined in `midi-qol.ts:591`
 
 ## Index
 

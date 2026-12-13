@@ -4,7 +4,7 @@
 
 A creature's weapon sets (main hand and off hand): read, switch, cycle, place and clear them, and thrown weapons picked up.
 
-Defined in `module/services/hands.ts:378`
+Defined in `module/services/hands.ts:381`
 
 ## Index
 
@@ -19,7 +19,7 @@ Defined in `module/services/hands.ts:378`
 | [pickUp](#pickup) | A thrown weapon picked up: back in its hand (in combat, the object interaction) |
 | [place](#place) | An item put in a hand of a set: a two-handed weapon takes both hands, a shield goes to the off hand, the main hand is filled first; moved, not copied, within the set. |
 | [save](#save) | *no comment* |
-| [switch](#switch) | Switch to a set: the interaction (its cost in combat); with midi's interactions off, at once and free |
+| [switch](#switch) | Switch to a set: the interaction (its cost in combat); with midi's interactions or Free object interaction off, at once and free |
 
 ## Functions
 
@@ -100,7 +100,7 @@ The next (1) or previous (-1) set
 
 **Returns** `Promise<{ done: boolean; reason?: string | undefined; }> | undefined`
 
-Defined in `module/services/hands.ts:251`
+Defined in `module/services/hands.ts:254`
 
 ### get
 
@@ -157,7 +157,7 @@ A thrown weapon picked up: back in its hand (in combat, the object interaction)
 
 **Returns** `Promise<{ done: boolean; }>`
 
-Defined in `module/services/hands.ts:311`
+Defined in `module/services/hands.ts:314`
 
 ### place
 
@@ -206,7 +206,7 @@ Defined in `module/services/hands.ts:115`
 switch(token: TokenDocument.Implementation, index: number): Promise<{ done: boolean, reason?: string }>
 ```
 
-Switch to a set: the interaction (its cost in combat); with midi's interactions off, at once and free
+Switch to a set: the interaction (its cost in combat); with midi's interactions or Free object interaction off, at once and free
 
 **Parameters**
 
@@ -217,4 +217,4 @@ Switch to a set: the interaction (its cost in combat); with midi's interactions 
 
 **Returns** `Promise<{ done: boolean, reason?: string }>`
 
-Defined in `module/services/hands.ts:231`
+Defined in `module/services/hands.ts:232`

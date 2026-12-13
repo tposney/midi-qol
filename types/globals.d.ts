@@ -954,11 +954,13 @@ declare module "fvtt-types/configuration" {
         User: {
             "midi-qol"?: {
                 /** The user's own hub bar per creature: activity uuids in order (a list: uuids have dots); `hidden`: the
-                 * active group's items the user took off the bar */
+                 * active group's items the user took off the bar; `chosen`: the activity a click on an item's button uses (one per
+                 * item, picked from its right-click menu) */
                 hubBars?: {
                     actor: string;
                     entries?: string[];
                     hidden?: string[];
+                    chosen?: string[];
                 }[];
                 /** The hub popped out as a window (else docked at the bottom) */
                 hubWindow?: boolean;
@@ -1180,6 +1182,8 @@ declare global {
         utils: {
             automationUtils: {
                 updateItem: (item: Item.Implementation, options?: object) => Promise<unknown>;
+                /** An item's automation config value; "animation": the animation chosen for it ({ source, identifier }) */
+                getConfigValue?: (item: Item.Implementation, key: string) => unknown;
             };
             effectUtils: {
                 getOriginActivitySync: (effect: ActiveEffect.Implementation) => unknown;
@@ -1192,6 +1196,14 @@ declare global {
                     ray?: foundry.canvas.geometry.Ray;
                     action?: string;
                 }) => Promise<unknown>;
+            };
+        };
+        lib?: {
+            /** The registered animations: an animation's config value for a document (its sound, impactSound...) */
+            constants?: {
+                animations?: {
+                    getAnimationConfig?: (document: Item.Implementation, source: string, identifier: string, key: string) => unknown;
+                };
             };
         };
     } | undefined;
@@ -1458,6 +1470,10 @@ export type DamageApplicationOptions = {
         /** From midi's tray, which lists other damage for every target: whether each source's damage applies to this one. */
         otherApplies?: boolean;
         ammunitionApplies?: boolean;
+        /** By added activity id (those added as the use ran) */
+        addedApplies?: Record<string, boolean>;
+        /** An added activity's damage takes the place of the base damage part for this target */
+        baseReplaced?: boolean;
         ammunitionSaveMultiplier?: number;
         sourceActorUuid?: string;
         /** The card the damage came from, for dnd5e's damage hooks (origin / originatingMessage) */
@@ -1913,6 +1929,12 @@ export type DamageDescription = {
     midiSaveMultiplier?: number;
     /** Other damage from the ammunition's activity rather than the item's other activity. */
     midiAmmunition?: boolean;
+    /** The added activity the other damage is of (lib/addedActivities.ts), when not the item's own other activity. */
+    midiAdded?: string;
+    /** Whether the target saved against this damage's own save, when that was rolled apart from the use's (an added activity's). */
+    midiSaved?: boolean;
+    /** The item's base damage part, kept apart when an added activity may take its place (the damage tray). */
+    midiBase?: boolean;
     /** Absorbed damage as dealt, before the target's own reductions (set before dnd5e's calculation). */
     midiAbsorbed?: {
         value: number;
@@ -1929,6 +1951,8 @@ export type BasicRollConfig = {
             modifiers?: string[];
             /** The cover the save was rolled with, a use's (lib/saveCover.ts) */
             saveCover?: number;
+            /** The item's base damage part's roll */
+            base?: boolean;
         };
         properties?: string[];
         maximum?: number;

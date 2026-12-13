@@ -1,6 +1,7 @@
 import { i18n } from "../../midi-qol.js";
 import { fits, isShaped, readsItself, recordList, shaped } from "../lib/entries/modelFields.js";
 import { creatureLabel } from "../lib/entries/creatureWords.js";
+import { formatRuleText } from "../lib/entries/ruleText.js";
 
 /*
  * The entries form's inputs: a schema's fields drawn as form groups for a stored object, each input tagged with where
@@ -48,7 +49,7 @@ export function tag(element: Element, data: Record<string, string>) {
 
 export function jsonGroup(label: string, value: unknown, data: Record<string, string>): HTMLElement {
   const group = foundry.applications.fields.createFormGroup({
-    label: i18n(label), input: foundry.applications.fields.createTextareaInput({ name: `${NO_FORM}.json`, value: JSON.stringify(value, null, 1) })
+    label: i18n(label), input: foundry.applications.fields.createTextareaInput({ name: `${NO_FORM}.json`, value: formatRuleText(value) })
   });
   tag(group, { ...data, entriesJson: "1" });
   return group;

@@ -1,5 +1,5 @@
 import { type BonusPhase } from "./rules.js";
-import type { OfferedBonus, RollBonusQuery } from "./service.js";
+import { type OfferedBonus, type RollBonusQuery } from "./service.js";
 import { type PromptResponses } from "../../lib/promptCosts.js";
 import { DialogCountdown } from "../../lib/dialogCountdown.js";
 import type { IncomingRequest } from "../../lib/requests.js";
@@ -73,7 +73,7 @@ export declare class BonusPromptApp extends BonusPromptApp_base {
             img: string | undefined;
             tooltip: string | undefined;
             badges: string[];
-            exclusive: string | undefined;
+            pools: string | undefined;
         } | {
             standingKey?: undefined;
             standingLabel?: undefined;
@@ -86,7 +86,7 @@ export declare class BonusPromptApp extends BonusPromptApp_base {
             img: string | undefined;
             tooltip: string | undefined;
             badges: string[];
-            exclusive: string | undefined;
+            pools: string | undefined;
         } | {
             id: string;
             checked: boolean | undefined;
@@ -94,7 +94,7 @@ export declare class BonusPromptApp extends BonusPromptApp_base {
             img?: string;
             tooltip?: string;
             badges: string[];
-            exclusive?: string;
+            pools?: string;
             standingKey?: string;
             standingLabel?: string;
             choice?: string;

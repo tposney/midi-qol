@@ -5,6 +5,8 @@ export interface BonusSession {
     applied: Set<string>;
     /** Offered in an earlier phase and not taken */
     declined: Set<string>;
+    /** The lines of the roll's note on the use card (notes.ts) */
+    noted: string[];
 }
 /** The session of a roll: `owner` is the use (or the object a roll without a use is asked for), `key` the roll */
 export declare function bonusSession(owner: object, key: string): BonusSession;

@@ -35,6 +35,7 @@ Laid out as Foundry's API reference is: namespaces, classes, functions and varia
 | [MidiQOL.interactions.reach](namespaces/interactions-reach.md) | *no comment* |
 | [MidiQOL.interception](namespaces/interception.md) | Step in at a named point before something happens: its context says what may change (api/contracts.ts) |
 | [MidiQOL.internals](namespaces/internals.md) | midi's own functions for modules released with it (api/internals.ts): not a public contract |
+| [MidiQOL.internals.knowledgeStore](namespaces/internals-knowledgeStore.md) | What the party knows about creatures: the stored records, and records merged in (the active GM) |
 | [MidiQOL.items](namespaces/items.md) | Items let go of: `drop` (the itemDrop service), `letGo` (unequipped, out of hand) |
 | [MidiQOL.multiattack](namespaces/multiattack.md) | A creature's Multiattack plan (the GM's, a provider's, parsed from its text or guessed) and its runs: look up, set, start and show them. |
 | [MidiQOL.optionalRules](namespaces/optionalRules.md) | midi's optional rules as registered providers and contributors: listed with their settings, set, unregistered; `conditions`: the rules applied to a condition |
@@ -54,6 +55,7 @@ Laid out as Foundry's API reference is: namespaces, classes, functions and varia
 | [MidiQOL.trace](namespaces/trace.md) | Where midi's own reactions to a use sit, in order as they are reached (api/trace.ts) |
 | [MidiQOL.turnEvents](namespaces/turnEvents.md) | Handlers for combat turn and round events (turn start and end, round start and end, combat start and end, rewind), raised once on core's active GM. |
 | [MidiQOL.turnModel](namespaces/turnModel.md) | A creature's turn model, what a HUD shows for it (what it can do and what that costs): cached, built when needed, or built now. |
+| [MidiQOL.usage](namespaces/usage.md) | What using an activity spends, chosen without dnd5e's dialog: its slot options as dnd5e offers them, dnd5e's usage config for one, spent by dnd5e (lib/usage.ts) |
 | [MidiQOL.useOptions](namespaces/useOptions.md) | Register a provider of use options: choices offered as a use starts that change only that use and pay their own cost. |
 
 ## Classes
@@ -82,12 +84,12 @@ Laid out as Foundry's API reference is: namespaces, classes, functions and varia
 
 | Page | Contents |
 |---|---|
-| [Facts](facts.md) | 16 |
+| [Facts](facts.md) | 0 |
 | [Points](points.md) | 5, besides a use's passes |
 | [Services](services.md) | 44 |
 | [Rule events](rule-events.md) | 57 |
 | [Rule actions](rule-actions.md) | 37 |
-| [Tags](tags.md) | 48 |
+| [Tags](tags.md) | 49 |
 | [Hooks](hooks.md) | 63 |
 | [Deprecated](deprecated.md) | 106 names not described here |
 
@@ -98,13 +100,12 @@ How many names the source describes. The rest are listed in [Missing comments](m
 | Section | Described | Total |
 |---|---|---|
 | MidiQOL top-level members | 214 | 218 |
-| MidiQOL namespace members | 217 | 405 |
-| MidiQOL namespaces | 40 | 47 |
-| Class members | 232 | 512 |
-| Facts | 16 | 16 |
+| MidiQOL namespace members | 227 | 419 |
+| MidiQOL namespaces | 42 | 49 |
+| Class members | 248 | 525 |
 | Points | 5 | 5 |
 | Services | 45 | 45 |
 | Rule events | 57 | 57 |
 | Rule actions | 37 | 37 |
-| Tags | 48 | 48 |
+| Tags | 49 | 49 |
 | Hooks | 12 | 63 |

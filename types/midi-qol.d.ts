@@ -1,3 +1,4 @@
+import { consumeUsage, usageChoices, usageConfig, usageLevel } from "./module/lib/usage.js";
 import { announcedTargetHandlers } from "./module/lib/targetPlaces.js";
 import { answerForm, askOwner, registerOwnerForm } from "./module/lib/askOwner.js";
 import { diceControlHTML, wireDicePickers } from "./module/lib/dicePicker.js";
@@ -9,6 +10,7 @@ import { offerRelease, readierOf, whoMatches } from "./module/lib/deferredTrigge
 import { TurnHudConfig as PlayerSettingsView } from "./module/apps/TurnHudConfig.js";
 import { VisualsEditor } from "./module/apps/VisualsEditor.js";
 import { ruleProblems } from "./module/lib/entries/entryModel.js";
+import { formatRuleText, parseRuleText } from "./module/lib/entries/ruleText.js";
 import { mountEntries } from "./module/apps/entriesForm.js";
 import { refreshTokenVisuals, tokenVisuals } from "./module/services/tokenVisuals/service.js";
 import { activityTypeSteps, activityTypeStepsMarkdown } from "./module/activities/activityTypeSteps.js";
@@ -177,9 +179,11 @@ export declare const midiLoadApi: {
      * (lib/worldFacts.ts) are raised on every client: `on` (one of `places`) says which runs the handler */
     facts: {
         places: readonly ["gm", "owner", "user", "all"];
+        placedOn: (place: string, payload: Readonly<import("./module/lib/worldFacts.js").About>) => boolean;
         register: typeof import("./module/api/contracts.js").onFact;
         once: typeof import("./module/api/contracts.js").onceFact;
         next: typeof import("./module/api/contracts.js").nextFact;
+        define: typeof import("./module/api/contracts.js").defineOwnFact;
         list: () => import("./module/api/contracts.js").Declared[];
     };
     /** Step in at a named point before something happens: its context says what may change (api/contracts.ts) */
@@ -348,6 +352,13 @@ export declare const midiLoadApi: {
             entries: () => string[];
         };
     };
+    /** What using an activity spends, chosen without dnd5e's dialog: its slot options as dnd5e offers them, dnd5e's usage config for one, spent by dnd5e (lib/usage.ts) */
+    usage: {
+        choices: typeof usageChoices;
+        config: typeof usageConfig;
+        level: typeof usageLevel;
+        consume: typeof consumeUsage;
+    };
     reveals: typeof reveals;
     cueForViewer: typeof cueForViewer;
     /** Tags: named facts about a use and its targets that conditions and entries read; a module registers its own or replaces one */
@@ -464,6 +475,9 @@ export declare const midiLoadApi: {
         mount: typeof mountEntries;
         /** On-use macro text as the rules that say the same, and the effect change giving them (lib/entries/onUseConvert.ts) */
         fromOnUse: typeof rulesFromOnUse;
+        /** Rule text (lib/entries/ruleText.ts): `formatText(rules, { width, indent })` writes keys unquoted; `parseText(text)` reads that or strict JSON */
+        formatText: typeof formatRuleText;
+        parseText: typeof parseRuleText;
         registerEvent: typeof import("./module/lib/entries/engine.js").registerEvent;
         registerAction: typeof import("./module/lib/entries/engine.js").registerAction;
         extendAction: typeof import("./module/lib/entries/actionExtensions.js").extendAction;
@@ -904,6 +918,12 @@ export declare const midiLoadApi: {
             readonly object: 30;
             readonly rules: 40;
         };
+        readonly knowledgeStore: {
+            ownTrait: typeof import("./module/lib/creatureKnowledge.js").ownTrait;
+            records: () => Record<string, import("./module/lib/creatureKnowledge.js").KindRecord>;
+            kindName: (tokenUuid: string) => string | undefined;
+            merge(records: Record<string, import("./module/lib/creatureKnowledge.js").KindRecord | null>): Promise<void>;
+        };
         readonly ConditionBuilder: typeof ConditionBuilder;
         readonly actionLabel: typeof import("./module/lib/entries/engine.js").actionLabel;
         readonly actionProblems: typeof import("./module/lib/entries/engine.js").actionProblems;
@@ -914,6 +934,8 @@ export declare const midiLoadApi: {
         readonly ask: typeof import("./module/api/public.js").ask;
         readonly askTermWords: typeof import("./module/lib/entries/vocabulary.js").askTermWords;
         readonly automationNotes: typeof import("./module/api/public.js").automationNotes;
+        readonly formatRuleText: typeof formatRuleText;
+        readonly parseRuleText: typeof parseRuleText;
         readonly canEditEntries: typeof import("./module/lib/entries/homes.js").canEditEntries;
         readonly convertOvertime: typeof import("./module/lib/entries/overtime.js").convertOvertime;
         readonly convertOnUse: typeof import("./module/lib/entries/onUseConvert.js").convertOnUse;
