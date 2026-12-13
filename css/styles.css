@@ -2334,7 +2334,9 @@ body.midi-qol-attack-primed #board { cursor: crosshair; }
 .midi-qol-hub .midi-hub-right { flex: 0 0 11rem; }
 /* Room above the right column for the hub's pop-out and settings icons (they sit over its top right corner) */
 .midi-qol-hub .midi-hub-docked .midi-hub-right { padding-top: 0.9rem; }
-.midi-qol-hub .midi-hub-controls { position: absolute; top: 2px; right: 6px; display: flex; gap: 0.4rem; font-size: 0.8rem; opacity: 0.7; }
+.midi-qol-hub .midi-hub-controls { position: absolute; top: 2px; right: 6px; z-index: 2; display: flex; gap: 0.4rem; font-size: 0.8rem; opacity: 0.7; }
+/* As a window too: room for the settings icon above the right column */
+.midi-qol-hub .midi-hub-windowed .midi-hub-right { padding-top: 0.9rem; }
 .midi-qol-hub .midi-hub-stats { display: flex; gap: 0.6rem; font-size: 0.8rem; align-items: center; }
 /* The creature: a medallion (gold ring, a red veil rising as HP goes, HP on it, AC a shield on the ring), its name beside */
 .midi-qol-hub { --midi-hub-medallion: 84px; --midi-hub-gold: #c9a45c; --midi-hub-ink: #f2e8d5; }

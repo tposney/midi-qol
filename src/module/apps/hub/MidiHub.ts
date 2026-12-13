@@ -130,8 +130,9 @@ export class MidiHub extends ApplicationV2 {
       } catch (err) { console.warn(`midi-qol | hub section ${section.id}`, err); }
     }
     const windowed = MidiHub.windowed;
+    // A window docks from its header (_renderFrame): always in sight, never under the hub's content
     const controls = `<div class="midi-hub-controls">
-      ${iconLink("toggleWindow", windowed ? "fa-down-to-line" : "fa-up-right-from-square", windowed ? "midi-qol.Hub.Dock" : "midi-qol.Hub.PopOut")}${iconLink("settings", "fa-gear", "midi-qol.Hud.Settings")}
+      ${windowed ? "" : iconLink("toggleWindow", "fa-up-right-from-square", "midi-qol.Hub.PopOut")}${iconLink("settings", "fa-gear", "midi-qol.Hud.Settings")}
     </div>`;
     return `<div class="midi-hub-body${windowed ? " midi-hub-windowed" : " midi-hub-docked"}">
       ${controls}
@@ -217,6 +218,16 @@ export class MidiHub extends ApplicationV2 {
     document.addEventListener("keyup", this.#onAlt, { signal });
     // Docked: in Foundry's interface layer, at the bottom (where the hotbar was)
     if (!MidiHub.windowed) document.getElementById("interface")?.append(element);
+  }
+
+  /** The window's header: Dock at the bottom, beside Close (as core's and dnd5e's header buttons) */
+  async _renderFrame(options: object): Promise<HTMLElement> {
+    const frame = await super._renderFrame(options as never);
+    if (!MidiHub.windowed) return frame;
+    const label = i18n("midi-qol.Hub.Dock");
+    const dock = `<button type="button" class="header-control icon fa-solid fa-down-to-line" data-action="toggleWindow" data-tooltip="${escape(label)}" aria-label="${escape(label)}"></button>`;
+    frame.querySelector(".window-header [data-action='close']")?.insertAdjacentHTML("beforebegin", dock);
+    return frame;
   }
 
   #onOutside = (event: PointerEvent) => {
