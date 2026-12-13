@@ -1233,6 +1233,8 @@ export type DamageApplicationOptions = {
     ammunitionApplies?: boolean;
     /** By added activity id (those added as the use ran) */
     addedApplies?: Record<string, boolean>;
+    /** An added activity's damage takes the place of the base damage part for this target */
+    baseReplaced?: boolean;
     ammunitionSaveMultiplier?: number;
     sourceActorUuid?: string;
     /** The card the damage came from, for dnd5e's damage hooks (origin / originatingMessage) */
@@ -1666,6 +1668,10 @@ export type DamageDescription = {
   midiAmmunition?: boolean;
   /** The added activity the other damage is of (lib/addedActivities.ts), when not the item's own other activity. */
   midiAdded?: string;
+  /** Whether the target saved against this damage's own save, when that was rolled apart from the use's (an added activity's). */
+  midiSaved?: boolean;
+  /** The item's base damage part, kept apart when an added activity may take its place (the damage tray). */
+  midiBase?: boolean;
   /** Absorbed damage as dealt, before the target's own reductions (set before dnd5e's calculation). */
   midiAbsorbed?: { value: number; active?: DamageDescription["active"] };
 };
@@ -1680,6 +1686,8 @@ export type BasicRollConfig = {
       modifiers?: string[];
       /** The cover the save was rolled with, a use's (lib/saveCover.ts) */
       saveCover?: number;
+      /** The item's base damage part's roll */
+      base?: boolean;
     };
     properties?: string[];
     maximum?: number;

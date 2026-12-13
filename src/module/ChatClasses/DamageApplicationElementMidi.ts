@@ -4,7 +4,7 @@ import { TroubleShooter } from "../apps/TroubleShooter.js";
 import { displayTokenName, setupDamageDetails } from "../utils.js";
 import { prepareDamageListToJSON, requestReverseDamageCard } from "../GMAction.js";
 import { Workflow } from "../Workflow.js";
-import { addedIdOfRoll } from "../lib/addedActivities.js";
+import { addedIdOfRoll, isBaseDamageRoll } from "../lib/addedActivities.js";
 import { cardMidiState, cardSourceActor, cardDamageRolls, cardTargetDetail, storedMidiFlag, cardDamageMatches } from "../lib/cardState.js";
 import { CalcDamageOptions, CombinedTargetDescriptor, DamageApplicationOptions, DamageDescription, DamageListEntry, Dnd5eSystem } from "../../globals.js";
 
@@ -45,7 +45,11 @@ export class DamageApplicationElementMidi extends globalThis.dnd5e.applications.
         ...(id === "ammunition" ? { midiAmmunition: true } : id !== "own" ? { midiAdded: id } : {})
       }));
     const ids = [...new Set(["own", ...rolls.map(addedIdOfRoll)])];
-    this.damages = ids.flatMap(id => damagesOf(rolls.filter(r => addedIdOfRoll(r) === id), id));
+    // The base damage part apart when an added activity takes its place for some targets
+    const replaced = this.damageType === "defaultDamage" && !!cardMidiState(this.chatMessage)?.state?.baseReplaced?.length;
+    this.damages = replaced
+      ? [...damagesOf(rolls.filter(r => !isBaseDamageRoll(r)), "own"), ...damagesOf(rolls.filter(isBaseDamageRoll), "own").map(damage => ({ ...damage, midiBase: true }))]
+      : ids.flatMap(id => damagesOf(rolls.filter(r => addedIdOfRoll(r) === id), id));
     this.targetList?.buildTargetsList();
   }
 
@@ -309,6 +313,8 @@ export class DamageApplicationElementMidi extends globalThis.dnd5e.applications.
         const saveMultiplier = targetDetails.saveMults?.[this.damageType as "defaultDamage" | "otherDamage" | "bonusDamage"];
         if (saveMultiplier !== undefined || targetDetails.saved)
           foundry.utils.setProperty(options, "midi.saveMultiplier", saveMultiplier ?? configSettings.defaultSaveMult);
+        if (this.damageType === "defaultDamage" && cardMidiState(this.chatMessage)?.state?.baseReplaced?.includes(targetDetails.token ?? uuid))
+          foundry.utils.setProperty(options, "midi.baseReplaced", true);
         if (this.damageType === "otherDamage") {
           // Null until worked out: the damage then applies to every target
           const midi = cardMidiState(this.chatMessage);

@@ -197,6 +197,22 @@ step 1 greps every consumer of each field it moves and step 0 comes first.
   alone at its old call sites, so those stay (the "one settle point" is not done: the four call sites remain, sharing
   one decision). Tests 28.8-28.11. Also: the bonus note follows the damage sections; an added activity's bonus is named
   after its item. Left of step 2: the `casts` event.
+- **Step 3** (2026-12-13): replace mode. The item's base damage part's roll is tagged (`options.midi-qol.base`, from
+  dnd5e's roll config). Once the other damage is rolled and each added activity's targets are known
+  (`settleBaseReplaced`, AllRollsComplete), the targets a replacing added activity applies to are kept on the card
+  (`state.baseReplaced`) and take the use's damage without the base part (`damageDetailFor`; the damage tray the same);
+  a note on the card names the roll replaced. Replacing: a bonus's `"mode": "replace"`, `addActivity(..., { mode })`,
+  and the ammunition's activity when the ammunition is set to replace the weapon's damage. Tests 221.11, 40.3.14.
+  Known limit: for a replaced target the use's own damage is worked out from its rolls again, so a macro's edit of
+  `workflow.damageDetail` does not reach that target.
+- **Step 4** (2026-12-13): a save per added activity (`rollAddedSaves`, at AllRollsComplete). The use still rolls one
+  save (its own, else its first saving added activity's); every other added activity with a save or check has it
+  rolled by the targets it applies to, as a note in the card's saves section (the rule save path: `rollBy`, the request
+  core for player owners, `lib/entries/rollNotes.ts`). Its damage (`midiSaved` on its damage entries) and its effects
+  follow its own results; a bonus-added one's results are kept on the card. So an activity added to a use that has
+  its own save now brings its save. Changed with it: pin 40.3.10 (the ammunition's save beside the own other
+  activity's: each halves its own). Tests 221.12, 40.3.10. Not rolled with Auto Check Saves off. Limits: the damage
+  tray (manual application) knows only the use's save; a rebuilt use reads back the results of bonus-added ones only.
 - **Names** (2026-12-13): "rider activity" became "added activity" in code and here; the bonus kind `rider` (the
   bonus's own code does the work) became `custom`, rollBonuses contract 5.
 

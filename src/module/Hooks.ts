@@ -892,6 +892,8 @@ function dropUnmatchedOtherDamage({ damages, options }: DamageCalcParams): void 
   const mo = options.midi;
   if (!mo) return;
   for (const damage of damages) {
+    // The base damage part where an added activity's damage takes its place
+    if (damage.midiBase && mo.baseReplaced) damage.value = 0;
     const applies = damage.midiAmmunition ? mo.ammunitionApplies : damage.midiAdded ? mo.addedApplies?.[damage.midiAdded] : mo.otherApplies;
     if (applies === false) damage.value = 0;
   }
@@ -907,7 +909,8 @@ function applySaves({ damages, options }: DamageCalcParams): void {
     const onSave = damage.midiSaveMultiplier ?? (damage.midiAmmunition ? mo.ammunitionSaveMultiplier : undefined) ?? mo.saveMultiplier ?? 1;
     // Super Saver (Evasion) and Semi Super Saver change only damage the save halves.
     const halvedBySave = onSave === configSettings.defaultSaveMult;
-    const saved = mo.saved && !shouldIgnore(options, "saved", damage.type);
+    // An added activity's own save (rolled apart from the use's) decides for its damage
+    const saved = (damage.midiSaved ?? mo.saved) && !shouldIgnore(options, "saved", damage.type);
     const superSaver = mo.superSaver && halvedBySave && !shouldIgnore(options, "superSaver", damage.type);
     const semiSuperSaver = !superSaver && mo.semiSuperSaver && halvedBySave && !shouldIgnore(options, "semiSuperSaver", damage.type);
 

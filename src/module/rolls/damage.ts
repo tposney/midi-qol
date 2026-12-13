@@ -374,6 +374,8 @@ function configureDamageRoll(rollConfig: RollProcessConfig): void {
       // @ts-expect-error no dnd5e-types
       if (rollConfig.ammunition) roll.options.properties = Array.from(new Set<string>(roll.options.properties).union(rollConfig.ammunition.system.properties));
       roll.options["midi-qol"] ??= {};
+      // The item's base damage part (dnd5e marks it on the roll's config): an added activity may take its place
+      if ((roll as { base?: boolean }).base) roll.options["midi-qol"].base = true;
       // @ts-expect-error no dnd5e-types
       const damageTypes: string[] = roll.options.types ?? [];
       roll.options["midi-qol"].modifiers = (roll.options["midi-qol"].modifiers ?? []).concat(damageRollModifiers(activity, damageTypes));

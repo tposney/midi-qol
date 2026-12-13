@@ -848,7 +848,7 @@ export function targetDamageRecord(workflow: Workflow, tokenDocument: TokenDocum
     targetUuid: tokenDocument?.uuid ?? "",
   };
   const damageBuckets: [DamageDescription[], "defaultDamage" | "otherDamage" | "bonusDamage"][] = [
-    [workflow.damageDetail ?? [], "defaultDamage"],
+    [workflow.damageDetailFor(tokenDocument), "defaultDamage"],
     [workflow.otherDamageFor(tokenDocument), "otherDamage"],
     [workflow.bonusDamageDetail ?? [], "bonusDamage"]
   ];

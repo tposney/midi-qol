@@ -2757,6 +2757,8 @@
   "midi-qol.BaseHealingFlavor": "Healing",
   "midi-qol.OtherDamageFlavor": "Other",
   "midi-qol.OtherHealingFlavor": "Other Healing",
+  "midi-qol.AddedActivity.Replaces": "{name}: in place of the base damage ({formula})",
+  "midi-qol.AddedActivity.ReplacesFor": "{name}: in place of the base damage ({formula}) for {targets}",
   "midi-qol.RequireAmmunition.Name": "Require ammunition available to roll attack",
   "midi-qol.CheckTwoHanded.Name": "No shield for two-handed attacks",
   "midi-qol.CheckTwoHanded.Hint": "Two-handed and off-hand attacks are refused while a shield is equipped.",

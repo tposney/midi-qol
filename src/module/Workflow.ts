@@ -33,7 +33,7 @@ import { TeleportOption } from "./activities/teleport.js";
 import { cardWorkflowOptions, inheritableWorkflowOptions } from "./lib/workflowOptionsCodec.js";
 import { eventModifiers } from "./lib/rollKeys.js";
 import { TokenDocumentSet, hookTarget, tokenOf } from "./lib/tokenDocumentSet.js";
-import { AddedActivity, addedIdOfDamage, addedIdOfRoll, type AddedOptions, type StoredAdded } from "./lib/addedActivities.js";
+import { AddedActivity, addedIdOfDamage, addedIdOfRoll, isBaseDamageRoll, type AddedOptions, type StoredAdded } from "./lib/addedActivities.js";
 import type { TagSnapshot } from "./lib/tags.js";
 import { chosenEffectId, rolledDamageTypeChoice, type ChoiceValue, type StoredChoice } from "./lib/choices.js";
 import { RecordFacts, attributionMap, attributionTriples, cardDamageRolls, cardMidi, rollTypeOf, cardOtherConsumption, messagesFrom, recordList, storedMidiFlag } from "./lib/cardState.js";
@@ -44,7 +44,7 @@ import { beginPlayerWait, endPlayerWaitsOwnedBy, gmRollChoices, rollDialogsFor, 
 import { installedModules } from "./setupModules.js";
 import { configSettings, autoRemoveTargets, useWeakReferences, onUseMacroOptions } from "./settings.js";
 import { challengeVisibleToPlayers, saveDisplayMode } from "./lib/saveVisibility.js";
-import { BONUS_REQUEST, healingAdjustedRollTotal, createDamageDetail, reconstructDamageLists, untargetDeadTokens, getAutoRollDamage, isAutoFastForward, getAutoRollAttack, HEALING_BUTTON_KEY, isActivityType, getOrCreateTokenForActorAsSet, doReactions, type ReactionResult, playerFor, evalActivationCondition, asyncHooksCallAll, asyncHooksCall, renderSaveRollHTML, getOrCreateTokenForActor, createConditionData, evalCondition, computeCoverBonus, computeTargetAC, TOTAL_COVER, THREE_QUARTERS_COVER, HALF_COVER, hasCoverTotal, isInCombat, displayDSNForRoll, addRollTo, sumRolls, getCachedDocument, changeCard, writeCardNow, dropCardChanges, getDamageType, getTokenName, tokenPortrait, setRollOperatorEvaluated, evalAllConditions, evalAllConditionsAsync, getAppliedEffects, CEAddEffectWith, getCEEffectByName, CEHasEffectApplied, CERemoveEffect, CEToggleEffect, getActivityDefaultDamageType, activityHasAreaTarget, DSNMarkDiceDisplayed, expectedTemplateCount, placedTemplateCount, getSaveMultiplierForActivity, getActivityAutoTargetAction, activityHasEmanationNoTemplate, completeActivityUse, getActor, getConcentrationEffect, convertDuration, getRemoveAllButtons, requestPCSave, pcSaveOptions, MidiOptions, getTargetDescriptor, addAttribution, renderAttributionTooltip, getAdvantageModeTitle, resolveItemMacro, resolveActivityMacro, midiFlag, updateUserTargets, getConsumptionData, toMessageMode, tokenSourceElevation, applyStatusCondition, type TriggerFacts } from "./utils.js";
+import { getTokenPlayerName, BONUS_REQUEST, healingAdjustedRollTotal, createDamageDetail, reconstructDamageLists, untargetDeadTokens, getAutoRollDamage, isAutoFastForward, getAutoRollAttack, HEALING_BUTTON_KEY, isActivityType, getOrCreateTokenForActorAsSet, doReactions, type ReactionResult, playerFor, evalActivationCondition, asyncHooksCallAll, asyncHooksCall, renderSaveRollHTML, getOrCreateTokenForActor, createConditionData, evalCondition, computeCoverBonus, computeTargetAC, TOTAL_COVER, THREE_QUARTERS_COVER, HALF_COVER, hasCoverTotal, isInCombat, displayDSNForRoll, addRollTo, sumRolls, getCachedDocument, changeCard, writeCardNow, dropCardChanges, getDamageType, getTokenName, tokenPortrait, setRollOperatorEvaluated, evalAllConditions, evalAllConditionsAsync, getAppliedEffects, CEAddEffectWith, getCEEffectByName, CEHasEffectApplied, CERemoveEffect, CEToggleEffect, getActivityDefaultDamageType, activityHasAreaTarget, DSNMarkDiceDisplayed, expectedTemplateCount, placedTemplateCount, getSaveMultiplierForActivity, getActivityAutoTargetAction, activityHasEmanationNoTemplate, completeActivityUse, getActor, getConcentrationEffect, convertDuration, getRemoveAllButtons, requestPCSave, pcSaveOptions, MidiOptions, getTargetDescriptor, addAttribution, renderAttributionTooltip, getAdvantageModeTitle, resolveItemMacro, resolveActivityMacro, midiFlag, updateUserTargets, getConsumptionData, toMessageMode, tokenSourceElevation, applyStatusCondition, type TriggerFacts } from "./utils.js";
 import { onUseTable, type OnUseTable } from "./lib/onUseTable.js";
 import { bonusCheck, defaultRollOptions, buildPreComputedAdvantageMap, checkActivityAbilities } from "./patching.js";
 import { collectRollModifiers } from "./services/rollModifiers/service.js";
@@ -72,6 +72,8 @@ import { OPTIONAL_FLAGS_CONTRIBUTOR } from "./services/rollBonuses/optionalFlags
 import { OTHER_COST_CONTRIBUTOR } from "./services/rollBonuses/otherActivityCost.js";
 import { applyStandingChoices, setStandingChoice, standingKey } from "./services/rollBonuses/standing.js";
 import { askOffers } from "./lib/entries/offers.js";
+import { rollBy } from "./lib/entries/activityActions.js";
+import { finishRollNote, startUseRollNote } from "./lib/entries/rollNotes.js";
 import { reportServiceProblem } from "./api/services.js";
 import { saveUndoData } from "./undo.js";
 import { TroubleShooter } from "./apps/TroubleShooter.js";
@@ -1183,7 +1185,11 @@ export class Workflow {
   set currentAction(currentAction: WorkflowState | string) {
     // A step id that isn't registered here is kept: running it stops the use with a message (#runStep)
     this.#currentStep = Workflow.stepIdOf(currentAction) ?? (typeof currentAction === "string" ? currentAction : undefined);
-    if (this.#currentStep === "midi-qol.SavesComplete") this.#savesResolved = true;
+    if (this.#currentStep === "midi-qol.SavesComplete") {
+      this.#savesResolved = true;
+      // Whose save the use rolled ("": none): another added activity's save is rolled apart (rollAddedSaves)
+      this.#usesSaveOf ??= this.saveActivity?.uuid ?? "";
+    }
     this.#persisted.setClass(this.constructor.name);
     // Recorded for the flows; a rebuilt workflow still works out where it waits from its card (cardResumePoint)
     this.#persisted.setStep(this.#currentStep);
@@ -1343,12 +1349,95 @@ export class Workflow {
       if (!added) {
         // A rebuilt use: from the card, with the targets its use condition matched
         added = AddedActivity.fromStored(stored);
-        if (stored.matches) added.damageMatches = new TokenDocumentSet(stored.matches.map(uuid => fromUuidSync(uuid)).filter((d): d is TokenDocument.Implementation => d instanceof TokenDocument));
+        const tokens = (uuids: string[]) => new TokenDocumentSet(uuids.map(uuid => fromUuidSync(uuid)).filter((d): d is TokenDocument.Implementation => d instanceof TokenDocument));
+        if (stored.matches) added.damageMatches = tokens(stored.matches);
+        if (stored.saved || stored.failed) { added.saves = tokens(stored.saved ?? []); added.failedSaves = tokens(stored.failed ?? []); }
         this.#moreAdded.set(stored.id, added);
       }
       return added;
     });
+    // The ammunition's own setting (dnd5e's "replace the weapon's damage") says how its activity's damage counts
+    // @ts-expect-error no dnd5e-types
+    this.#ammunitionAdded.mode = this.ammunition?.system?.damage?.replace ? "replace" : "add";
     return [this.#ownAdded, this.#ammunitionAdded, ...more].filter(added => !!added.activity);
+  }
+
+  /**
+   * A save per added activity: the use rolls one save (its own, else its first saving added activity's); every other
+   * added activity with a save or check has it rolled here by the targets it applies to, each roll a row of a note in
+   * the card's saves section (as a rule's save action is: lib/entries/rollNotes.ts), their owners asked through the
+   * request core. Its damage and effects then follow its own results.
+   */
+  async rollAddedSaves(): Promise<void> {
+    if (configSettings.autoCheckSaves === "none" || this.#usesSaveOf === undefined) return;
+    const hit = this.activity.attack ? this.hitTargets.union(this.hitTargetsEC) : this.targets;
+    for (const added of this.addedActivities) {
+      const activity = added.activity;
+      if (!activity || added.failedSaves || !this.hasValidSaveOrCheck(activity) || activity.uuid === this.#usesSaveOf) continue;
+      if (added.source === "own" && this.otherConsumed === false) continue;
+      await this.buildOtherDamageMatches();
+      const targets = hit.documents.filter(document => !!document.actor && added.appliesTo(document));
+      if (!targets.length) continue;
+      const kind = activity.save ? "save" : "check";
+      const details = (activity.save ?? activity.check) as { ability?: Set<string> | string, associated?: Set<string>, dc?: { value?: number } };
+      const abilities = details.ability instanceof Set ? [...details.ability] : details.ability ? [details.ability] : [];
+      const skills = kind === "check" ? [...(details.associated ?? [])].filter(id => id in ((CONFIG as { DND5E?: { skills?: object } }).DND5E?.skills ?? {})) : [];
+      const dc = Number(details.dc?.value);
+      if (!Number.isFinite(dc) || (!abilities.length && !skills.length)) continue;
+      const spec = { ...(abilities.length ? { ability: abilities } : {}), ...(skills.length ? { skill: skills } : {}), dc };
+      const label = added.cardLabel || activity.item?.name || activity.name || "";
+      const actors = targets.map(document => document.actor!);
+      await this.flushCardWrites(); // people roll next
+      const note = await startUseRollNote(this, added.id, kind, spec, actors, label);
+      added.saves = new TokenDocumentSet();
+      added.failedSaves = new TokenDocumentSet();
+      const results = new Map<Actor.Implementation, boolean | undefined>();
+      for (const document of targets) {
+        const success = await rollBy(document.actor!, kind, spec, {}, `${document.name}: ${label}`, note);
+        results.set(document.actor!, success);
+        (success ? added.saves : added.failedSaves).add(document);
+      }
+      await finishRollNote(note, results, { context: { workflow: this } });
+      if (added.source === "bonus") this.#persisted.setScalar("addedActivities",
+        this.#storedAdded().map(stored => stored.id === added.id ? { ...stored, saved: added.saves!.uuids, failed: added.failedSaves!.uuids } : stored));
+    }
+  }
+
+  /** The targets for whom an added activity's damage takes the place of the base damage part (settleBaseReplaced) */
+  get baseReplaced(): string[] {
+    return this.#persisted.scalar<string[]>("baseReplaced", []);
+  }
+
+  /**
+   * Replace mode, once the other damage is rolled and each added activity's targets are known: for the targets a
+   * replacing added activity's damage applies to, the base damage part is not dealt (the item's other parts and bonus
+   * damage are, as dnd5e's own replacement by an ammunition's base damage leaves them). Kept on the card and noted on it.
+   */
+  async settleBaseReplaced(): Promise<void> {
+    const rolled = new Set((this.otherDamageRolls ?? []).map(addedIdOfRoll));
+    const replacing = this.addedActivities.filter(added => added.mode === "replace" && rolled.has(added.id));
+    const base = (this.damageRolls ?? []).filter(isBaseDamageRoll);
+    if (!replacing.length || !base.length) return;
+    const hit = this.activity.attack ? this.hitTargets.union(this.hitTargetsEC) : this.targets;
+    const replaced = hit.documents.filter(document => replacing.some(added => added.appliesTo(document)));
+    const uuids = replaced.flatMap(document => document.uuid ? [document.uuid] : []);
+    if (!uuids.length || uuids.join() === this.baseReplaced.join()) return;
+    this.#persisted.setScalar("baseReplaced", uuids);
+    const names = replaced.length === hit.count ? "" : replaced.map(document => getTokenPlayerName(document) ?? document.name).join(", ");
+    const text = i18nFormat(names ? "midi-qol.AddedActivity.ReplacesFor" : "midi-qol.AddedActivity.Replaces",
+      { name: replacing.map(added => added.cardLabel || added.activity?.item?.name || "").join(", "), formula: base.map(roll => roll.formula).join(" + "), targets: names });
+    await addCardNote(this, `<p>${foundry.utils.escapeHTML(text)}</p>`, { anchor: "bonusDamage", position: "after", key: "midi-qol.baseReplaced" });
+  }
+
+  /**
+   * The use's own damage for a target: without the base damage part where an added activity's damage takes its place
+   * @param token the target
+   */
+  damageDetailFor(token: TokenOrDocument): DamageDescription[] {
+    const uuid = (token instanceof Token ? token.document : token).uuid;
+    if (!uuid || !this.baseReplaced.includes(uuid)) return this.damageDetail ?? [];
+    const rest = (this.damageRolls ?? []).filter(roll => !isBaseDamageRoll(roll));
+    return rest.length ? createDamageDetail({ roll: rest, activity: this.activity, defaultType: this.defaultDamageType }) : [];
   }
 
   /**
@@ -1453,6 +1542,8 @@ export class Workflow {
    * @param added the added activity
    */
   addedSaveMultiplier(added: AddedActivity): number {
+    // Its own save, rolled apart
+    if (added.failedSaves && added.activity) return getSaveMultiplierForActivity(added.activity);
     const saveSource = this.otherSaveActivity;
     if (!saveSource) return getSaveMultiplierForActivity(this.activity);
     return saveSource === added.activity ? getSaveMultiplierForActivity(saveSource) : 1;
@@ -1467,7 +1558,7 @@ export class Workflow {
     return (this.otherDamageDetail ?? [])
       .map(d => ({ d, added: this.addedActivity(addedIdOfDamage(d)) }))
       .filter(({ added }) => added.appliesTo(token))
-      .map(({ d, added }) => ({ ...d, midiSaveMultiplier: this.addedSaveMultiplier(added) }));
+      .map(({ d, added }) => ({ ...d, midiSaveMultiplier: this.addedSaveMultiplier(added), ...(added.failedSaves ? { midiSaved: !!added.saves?.has(token) } : {}) }));
   }
 
   /** Drop the other activity's damage (its use was declined), keeping the ammunition's. */
@@ -3522,6 +3613,7 @@ export class Workflow {
    * the save rolled is its own (one save is rolled per use)
    */
   #addedSaveGates(added: AddedActivity): boolean {
+    if (added.failedSaves) return true;
     return added.source === "own" ? added.hasSave : !!added.activity && this.otherSaveActivity === added.activity;
   }
 
@@ -3547,7 +3639,9 @@ export class Workflow {
     await this.buildOtherDamageMatches();
     for (const added of this.#effectAdded()) {
       const usable = (set: TokenDocumentSet) => forced || !added.activity?.useCondition || !added.damageMatches ? set : within(set, added.damageMatches);
-      added.effectTargets = usable(within(forced ? this.targets : reached(this.#addedSaveGates(added)), added.activationMatches!));
+      // Its own save rolled apart: those who failed that one
+      const own = added.failedSaves ? within(hits, added.failedSaves) : undefined;
+      added.effectTargets = usable(within(forced ? this.targets : own ?? reached(this.#addedSaveGates(added)), added.activationMatches!));
       added.effectTargetsOnSave = usable(forced ? added.activationMatches! : within(hits, added.activationMatches!));
     }
 
@@ -3763,7 +3857,7 @@ export class Workflow {
         }
       });
       for (const { added, lane } of addedLanes) {
-        const addedReached = forced || (!!added.effectTargets?.has(token) && (!this.#addedSaveGates(added) || failed));
+        const addedReached = forced || (!!added.effectTargets?.has(token) && (!this.#addedSaveGates(added) || (added.failedSaves ? added.failedSaves.has(token) : failed)));
         await applyLane(lane, token, { effects: addedReached, statuses: addedReached, onSave: !!added.effectTargetsOnSave?.has(token) });
       }
     }
@@ -6793,6 +6887,7 @@ export class Workflow {
     DSNMarkDiceDisplayed(rolls);
   }
   #savesResolved = false;
+  #usesSaveOf: string | undefined;
   #deferredDamageBonuses = false;
 
   /**

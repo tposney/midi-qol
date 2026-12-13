@@ -20,8 +20,11 @@ export function registerDamageSteps(): void {
     }
     // The other damage roll waited for the own other activity's cost and it was not used: the other added activities' damage
     await workflow.rollDeferredOtherDamage(true);
+    // Every added activity with a save that the use's one save wasn't
+    await workflow.rollAddedSaves();
     // No-op if rollOtherDamage already built them
     await workflow.buildOtherDamageMatches();
+    await workflow.settleBaseReplaced();
 
     if (workflow.rawDamageDetail && (workflow.rawDamageDetail?.length || workflow.rawOtherDamageDetail?.length)) await processDamageRoll(workflow, workflow.rawDamageDetail[0]?.type ?? workflow.defaultDamageType)
     if (workflow.ownsCard && workflow.chatCard && workflow.midiTargetDetail) {

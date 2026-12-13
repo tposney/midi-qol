@@ -79,6 +79,7 @@ new trick.
   `"critical": "never"`), its effects reach the target at that level and a concentration spell starts concentrating.
   An action's own `activity` and `if` pick between activities (Divine Smite's Fiend or Undead damage,
   `tags.target.type`). From a macro: `workflow.addActivity(activity, { level, label })` (nothing is spent).
+  `"mode": "replace"` on the action: its damage in place of the item's base damage part for the targets it applies to.
 - **A formula as a bonus on its owner's damage roll**: `"on": "roll.postResult"`, `"offer": "ask"`, the spell's
   `activity`, `"if": "event.kind === 'damage' && tags.use.attack === 'mwak' && !!tags.result.hit"` (a roll bonus's
   condition sees the roll's single target); a `bonus` action `"kind": "add", "formula": "(@bonus.scaling + 1)d8",

@@ -1142,6 +1142,7 @@
     "system.midi.state.addedActivities",
     "system.midi.state.ammunitionDamageMatched",
     "system.midi.state.ammunitionData",
+    "system.midi.state.baseReplaced",
     "system.midi.state.choices",
     "system.midi.state.damageMessages",
     "system.midi.state.damageOnly",

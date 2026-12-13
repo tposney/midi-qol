@@ -37,7 +37,20 @@ const roleFor = (actor: Actor.Implementation) => `roll:${actor.uuid}`;
  */
 export async function startRollNote(run: ActionRun, kind: "save" | "check", spec: { ability?: string | string[], skill?: string | string[], dc?: number },
   actors: Actor.Implementation[], label: string): Promise<ChatMessage.Implementation | undefined> {
-  const workflow = run.context.workflow;
+  return startUseRollNote(run.context.workflow, run.found.entry.id, kind, spec, actors, label);
+}
+
+/**
+ * The note for a save or check made during a use, on its card
+ * @param workflow the use; none: no note
+ * @param key what makes the save within the use (a rule's id, an added activity's id)
+ * @param kind save or check
+ * @param spec the ability or skill, and the DC as evaluated
+ * @param actors who rolls
+ * @param label its label
+ */
+export async function startUseRollNote(workflow: Workflow | undefined, key: string, kind: "save" | "check", spec: { ability?: string | string[], skill?: string | string[], dc?: number },
+  actors: Actor.Implementation[], label: string): Promise<ChatMessage.Implementation | undefined> {
   if (!workflow || !actors.length) return undefined;
   const data: EntryRollNoteData = {
     label, kind, abilities: [spec.ability ?? []].flat(), skills: [spec.skill ?? []].flat(), ...(spec.dc !== undefined ? { dc: spec.dc } : {}),
@@ -47,7 +60,7 @@ export async function startRollNote(run: ActionRun, kind: "save" | "check", spec
   if (note) {
     let byEntry = notes.get(workflow);
     if (!byEntry) notes.set(workflow, byEntry = new Map());
-    byEntry.set(run.found.entry.id, note);
+    byEntry.set(key, note);
   }
   return note;
 }
@@ -62,7 +75,7 @@ export const rollNoteSaveDetails = (note: ChatMessage.Implementation, actor: Act
  * Each roller's result, once rolled, on the note; for a save, midi's save cues too (save.failed / save.succeeded, as a
  * use's own saves), so the combat record learns it: the creature's saves of that ability
  */
-export async function finishRollNote(note: ChatMessage.Implementation | undefined, results: Map<Actor.Implementation, boolean | undefined>, run?: ActionRun) {
+export async function finishRollNote(note: ChatMessage.Implementation | undefined, results: Map<Actor.Implementation, boolean | undefined>, run?: { context: { workflow?: Workflow } }) {
   if (!note) return;
   const noteData = (note.system as { data?: EntryRollNoteData }).data;
   const workflow = run?.context.workflow;

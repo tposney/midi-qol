@@ -25,6 +25,8 @@ export const STATE_KEYS = [
   "otherScaling",
   // The activities added to the use as it ran (lib/addedActivities.ts StoredAdded), in order
   "addedActivities",
+  // The targets for whom an added activity's damage takes the place of the base damage part (token uuids)
+  "baseReplaced",
   // The ammunition's data when its last piece was spent (autoDestroy): the use's damage still rolls with it
   "ammunitionData",
   // When the use started: the actor in a combat, and on its turn
@@ -126,6 +128,7 @@ export function cardStateSchema() {
       damageOnly: bool(),
       otherConsumed: new ObjectField({ ...unset, nullable: true }), otherDeclined: bool(), otherScaling: num(),
       addedActivities: new ArrayField(new ObjectField(), unset),
+      baseReplaced: new ArrayField(new StringField(), unset),
       ammunitionData: new ObjectField(unset),
       inCombat: bool(), isTurn: bool(),
       deferredConcentration: new ObjectField({ ...unset, nullable: true }),
@@ -277,6 +280,8 @@ export interface CardState {
   otherConsumed?: Record<string, unknown> | null; otherDeclined?: boolean; otherScaling?: number | null;
   /** The activities added to the use as it ran: { id, activity, label?, level?, scaling?, mode?, critical?, matches? } */
   addedActivities?: { id: string, activity: string, matches?: string[] }[];
+  /** The targets for whom an added activity's damage takes the place of the base damage part */
+  baseReplaced?: string[];
   ammunitionData?: Record<string, unknown>;
   inCombat?: boolean; isTurn?: boolean;
   deferredConcentration?: Record<string, unknown> | null;

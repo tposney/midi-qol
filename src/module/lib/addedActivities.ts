@@ -30,7 +30,7 @@ export interface AddedOptions {
 }
 
 /** An added activity as the card keeps it */
-export type StoredAdded = AddedOptions & { id: string, activity: string, matches?: string[] };
+export type StoredAdded = AddedOptions & { id: string, activity: string, matches?: string[], saved?: string[], failed?: string[] };
 
 type Scalable = Activity & { id: string, item: Item.Implementation & { system: { level?: number, activities: { get(id: string): Activity | undefined } } } };
 
@@ -54,6 +54,12 @@ export class AddedActivity {
   /** Who gets its effects, and its on-save effects */
   effectTargets: TokenDocumentSet | undefined;
   effectTargetsOnSave: TokenDocumentSet | undefined;
+  /**
+   * Its own save's results, when the use's one save was another's (Workflow#rollAddedSaves): who saved and who failed.
+   * Undefined: it has no save, or its save is the use's
+   */
+  saves: TokenDocumentSet | undefined;
+  failedSaves: TokenDocumentSet | undefined;
 
   /**
    * @param id its id within the use: "own", "ammunition", "added:<activity uuid>"
@@ -110,6 +116,11 @@ export function addedIdOfRoll(roll: Roll): string {
   const tag = foundry.utils.getProperty(roll, `options.${MODULE_ID}.added`);
   if (typeof tag === "string") return tag;
   return foundry.utils.getProperty(roll, `options.${MODULE_ID}.ammunition`) ? "ammunition" : "own";
+}
+
+/** The item's base damage part's roll (rolls/damage.ts tags it from dnd5e's roll config) */
+export function isBaseDamageRoll(roll: Roll): boolean {
+  return !!foundry.utils.getProperty(roll, `options.${MODULE_ID}.base`);
 }
 
 /** The added activity a damage entry is of */
