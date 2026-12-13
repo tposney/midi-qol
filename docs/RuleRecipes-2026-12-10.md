@@ -69,6 +69,11 @@ new trick.
   with `"chooseSlot": true` → the row's slot select picks it from dnd5e's options (`MidiQOL.usage`, lib/usage.ts: the
   spell's level or higher, pact and method slots, empty ones disabled), `@bonus.scaling` its level; dnd5e spends the
   slot (`activity.consume`); a Bonus Action activation also costs the bonus action. No slot left: not offered.
+- **Options that can't all be paid for are one choice**: nothing to write. A prompt's rows carry the pools they draw
+  on (lib/promptCosts.ts: an action kind's budget, uses, a slot, a rule's `cost`), from the bonus's cost, the reaction
+  activity or the offer; rows on one pool are ticked together only while it covers them (`wirePools`), and are drawn as
+  radio buttons when no two fit. A Bonus Action or reaction cost is offered only while one is left: no `limit` needed
+  to stop a second one in a turn.
 - **A level chosen in the prompt, the cost following it**: a candidate's `scaling` + `configure` (rollBonuses service).
 - **An activity added to its owner's hit** (the smites: its own damage, use condition, save and effects on the weapon's
   card; lib/addedActivities.ts): a rule on the spell, `"on": "roll.postResult"`, `"who": { "is": "self" }`,

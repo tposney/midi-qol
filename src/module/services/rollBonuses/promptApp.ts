@@ -5,7 +5,7 @@ import { effectOrder, type BonusPhase } from "./rules.js";
 import { defaultScaling, shownFormula, type OfferedBonus, type RollBonusQuery } from "./service.js";
 import { usageLevel } from "../../lib/usage.js";
 import { bonusRollData } from "./optionalFlags.js";
-import { bonusCostBadges, wirePickOne, type PromptResponses } from "../../lib/promptCosts.js";
+import { bonusCostBadges, poolsAttr, wirePools, type PromptResponses } from "../../lib/promptCosts.js";
 import { bonusDamageTypeKey, rememberedChoice } from "../../lib/rememberedChoices.js";
 import { getDistance } from "../distance/service.js";
 import type { BonusConfigured, BonusSelection } from "./service.js";
@@ -141,10 +141,12 @@ export class BonusPromptApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const entries = await Promise.all(Object.entries(buttons).filter(([id]) => id !== "no").map(async ([id, button]) => {
       const controls = button.candidate ? await this.#controlsFor(button.candidate) : undefined;
       const configured = button.candidate ? this.#configured.get(button.candidate.id) : undefined;
-      const cost = bonusCostBadges(configured?.cost ?? button.candidate?.cost);
+      // Whose resources: its spender's, else the roller's
+      const spender = button.candidate?.spender ? fromUuidSync(button.candidate.spender, { strict: false }) : undefined;
+      const cost = bonusCostBadges(configured?.cost ?? button.candidate?.cost, spender instanceof Actor ? spender : actor);
       // An image in place of the default dice icon (a contributor's own icon HTML is kept)
       const img = button.candidate?.img && !button.candidate.iconHTML ? button.candidate.img : undefined;
-      return { id, label: configured?.label ?? button.label, controls, disabled: configured?.disabled, icon: img ? undefined : button.icon, img, tooltip: button.tooltip, badges: cost.badges, exclusive: cost.reaction ? "reaction" : undefined, ...standingOf(button.candidate) };
+      return { id, label: configured?.label ?? button.label, controls, disabled: configured?.disabled, icon: img ? undefined : button.icon, img, tooltip: button.tooltip, badges: cost.badges, pools: poolsAttr(cost.pools), ...standingOf(button.candidate) };
     }));
     const standingChoices = STANDING_CHOICES.map(value => ({ value, label: game.i18n?.localize(`midi-qol.Standing.${value}`) ?? value }));
     // Another part's rows (a failed save's reactions), after the bonuses; kept ticked across re-renders
@@ -163,7 +165,7 @@ export class BonusPromptApp extends HandlebarsApplicationMixin(ApplicationV2) {
       diceRoll.querySelectorAll(".dice-tooltip").forEach(tip => tip.classList.toggle("expanded", this.rollExpanded));
     });
     this.countdown.attach(this.element);
-    wirePickOne(this.element);
+    wirePools(this.element);
     wirePromptControls(this.element);
     for (const row of Array.from(this.element.querySelectorAll<HTMLElement>("li.midi-qol-prompt-inputs"))) {
       // What the controls show is the selection (a contributor's suggested dice)

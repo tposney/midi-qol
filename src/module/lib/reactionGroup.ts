@@ -1,5 +1,5 @@
 import type { Activity } from "../../globals.js";
-import { activityCostBadges, wirePickOne, type PromptRow } from "./promptCosts.js";
+import { actionPool, activityCostBadges, poolsAttr, wirePools, type PromptRow } from "./promptCosts.js";
 import { asyncHooksCall, offersThatMatter, promptReactions, reactionDialog, reactionStandingRows, type ReactionItemReference, type ReactionResult, type ReactionStandingRow, type ResponseOfferChoice } from "../utils.js";
 import { ASK_ONLY_CHOICES, REACTION_CHOICES, setStandingChoice, standingChoiceOptions, wireStandingSelects } from "../services/rollBonuses/standing.js";
 import type { IncomingRequest } from "./requests.js";
@@ -55,7 +55,6 @@ async function prepare(section: ReactionSection): Promise<Prepared | undefined> 
 
 /** The rows of one creature's section, keyed `<section>|<match key>` */
 function sectionRows(prepared: Prepared, index: number): PromptRow[] {
-  const exclusive = `reaction:${index}`;
   const actorUuid = prepared.actor.uuid ?? undefined;
   const withStanding = (key: string, row: Omit<PromptRow, "standingKey" | "standingLabel" | "choice" | "choices" | "checked">): PromptRow & { actorUuid?: string } => {
     const standing = prepared.rows.get(key);
@@ -68,10 +67,10 @@ function sectionRows(prepared: Prepared, index: number): PromptRow[] {
     ...prepared.activities.map(activity => {
       const cost = activityCostBadges(activity);
       return withStanding(activity.uuid, { id: `${index}|${activity.uuid}`, label: foundry.utils.escapeHTML(`${activity.item?.name ?? ""}: ${activity.name ?? ""}`),
-        img: activity.item?.img ?? undefined, badges: cost.badges, exclusive: cost.reaction ? exclusive : undefined });
+        img: activity.item?.img ?? undefined, badges: cost.badges, pools: poolsAttr(cost.pools) });
     }),
     ...prepared.offers.map(offer => withStanding(offer.key, { id: `${index}|${offer.key}`, label: foundry.utils.escapeHTML(offer.label), img: offer.img,
-      tooltip: offer.description, badges: offer.badges ?? [], exclusive: offer.reaction ? exclusive : undefined }))
+      tooltip: offer.description, badges: offer.badges ?? [], pools: poolsAttr(offer.reaction ? actionPool(prepared.actor, "reaction") : undefined) }))
   ];
 }
 
@@ -110,7 +109,7 @@ export class ReactionGroupDialog extends HandlebarsApplicationMixin(ApplicationV
 
   async _onRender(context, options) {
     await super._onRender(context, options);
-    wirePickOne(this.element);
+    wirePools(this.element);
     wireStandingSelects(this.element, undefined);
     this.element.querySelector("[data-bonus-action='apply']")?.addEventListener("click", () => {
       this.#answer(Array.from(this.element.querySelectorAll<HTMLInputElement>("input[name='bonus']:checked")).map(input => input.value));

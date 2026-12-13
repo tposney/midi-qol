@@ -3,7 +3,7 @@
     <ul class="midi-qol-bonus-list" style="list-style: none; padding: 0; margin: 0.5em 0;">
         {{#each entries}}
         {{#if heading}}<li class="midi-qol-prompt-section">{{#if img}}<img class="midi-qol-prompt-img" src="{{img}}" alt="">{{/if}}<strong>{{heading}}</strong></li>{{else}}
-        <li style="display: flex; align-items: center; gap: 6px;"><label style="display: flex; flex: 1; align-items: center; gap: 6px;" {{#if tooltip}}data-tooltip="{{tooltip}}"{{/if}}><input type="checkbox" name="bonus" value="{{id}}" {{#if exclusive}}data-exclusive="{{exclusive}}"{{/if}} {{#if checked}}checked{{/if}}>
+        <li style="display: flex; align-items: center; gap: 6px;"><label style="display: flex; flex: 1; align-items: center; gap: 6px;" {{#if tooltip}}data-tooltip="{{tooltip}}"{{/if}}><input type="checkbox" name="bonus" value="{{id}}" {{#if pools}}data-pools="{{pools}}"{{/if}} {{#if checked}}checked{{/if}}>
             {{#if img}}<img class="midi-qol-prompt-img" src="{{img}}" alt="">{{/if}} {{{icon}}} <span class="midi-qol-prompt-label">{{{label}}}</span>
             {{#if badges.length}}<span class="midi-qol-prompt-costs">{{#each badges}}<span class="midi-qol-prompt-cost">{{this}}</span>{{/each}}</span>{{/if}}
             {{#if disabled}}<span class="midi-qol-prompt-disabled">{{disabled}}</span>{{/if}}</label>

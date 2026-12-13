@@ -5,6 +5,7 @@ import { register } from "../../api/services.js";
 import { spendBonusCost, type BonusCandidate, type BonusCost, type BonusEffect, type BonusPhase, type BonusRollKind, type BonusSelection, type RollBonusQuery } from "../../services/rollBonuses/service.js";
 import { consumeUsage, usageChoices, usageConfig } from "../usage.js";
 import { addedCastRefused } from "../addedCast.js";
+import { actionsLeft } from "../promptCosts.js";
 import { collectEntries, conditionDataFor, entryHolds, holds, limitAllows, spendEntryLimit, type EventContext } from "./engine.js";
 import type { FoundEntry } from "./types.js";
 import { activityOf } from "./config.js";
@@ -46,14 +47,15 @@ function costOf(activity: Activityish | undefined, item: Item.Implementation | u
 }
 
 /** A reaction offer also costs the reaction */
-function withReaction(cost: BonusCost | undefined, reaction: boolean): BonusCost | undefined {
-  return reaction ? { ...cost, actions: { ...cost?.actions, reaction: { cost: 1, available: 1 } } } : cost;
+function withReaction(cost: BonusCost | undefined, reaction: boolean, payer: Actor.Implementation): BonusCost | undefined {
+  return reaction ? { ...cost, actions: { ...cost?.actions, reaction: { cost: 1, available: actionsLeft(payer, "reaction") } } } : cost;
 }
 
 /** An activity taken as a Bonus Action also costs the bonus action */
-function withBonusAction(cost: BonusCost | undefined, activity: Activityish | undefined): BonusCost | undefined {
+function withBonusAction(cost: BonusCost | undefined, activity: Activityish | undefined, payer: Actor.Implementation): BonusCost | undefined {
   const type = (activity as { activation?: { type?: string } } | undefined)?.activation?.type;
-  return type === "bonus" ? { ...cost, actions: { ...cost?.actions, bonus: { cost: 1, available: 1 } } } : cost;
+  // What the payer has left of it (its economy budget): none left, not offered
+  return type === "bonus" ? { ...cost, actions: { ...cost?.actions, bonus: { cost: 1, available: actionsLeft(payer, "bonus") } } } : cost;
 }
 
 /**
@@ -138,7 +140,8 @@ async function entryCandidates(query: RollBonusQuery): Promise<BonusCandidate[]>
       const label = (typeof action.label === "string" ? action.label : undefined) ?? (typeof f.entry.label === "string" ? f.entry.label : undefined)
         ?? (bonus.kind === "activity" ? item?.name : undefined) ?? activity?.name ?? (f.document as { name?: string }).name ?? f.entry.id;
       const asks = offer === "ask" || offer === "reaction";
-      const cost = withBonusAction(withReaction(costOf(activity, item), offer === "reaction"), activity);
+      const payer = holder ?? query.actor;
+      const cost = withBonusAction(withReaction(costOf(activity, item), offer === "reaction", payer), activity, payer);
       const slot = slotUsage(holder ?? query.actor, activity, cost, action.chooseSlot === true, label);
       if (slot === false) continue;
       candidates.push({

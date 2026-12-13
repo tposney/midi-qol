@@ -18,7 +18,7 @@ import { rollRequest } from "./services/rollRequests/service.js";
 import type { RollRequest } from "./services/rollRequests/types.js";
 import { reveals } from "./services/revealPolicy/service.js";
 import type { ReactionTicket } from "./lib/reactionBatch.js";
-import { activityCostBadges, offerCostBadges, wirePickOne } from "./lib/promptCosts.js";
+import { actionPool, activityCostBadges, offerCostBadges, poolsAttr, wirePools, type PromptPools } from "./lib/promptCosts.js";
 import { budget, reset as resetBudget, spend as spendBudget } from "./services/economy/ledger.js";
 import { onTurnEvent } from "./lib/turnEvents.js";
 import { shownTokenName } from "./services/tokenNames/service.js";
@@ -5235,7 +5235,7 @@ export class ReactionDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     for (const button of Array.from(this.element.querySelectorAll(".dialog-button"))) {
       button.addEventListener("click", this._onClickButton.bind(this));
     }
-    wirePickOne(this.element);
+    wirePools(this.element);
     wireStandingSelects(this.element, this.data.actor);
     this.element.querySelector("[data-bonus-action='apply']")?.addEventListener("click", () => {
       const ticked = Array.from(this.element.querySelectorAll<HTMLInputElement>("input[name='bonus']:checked")).map(input => this.data.buttons[input.value]).filter(Boolean);
@@ -5275,12 +5275,13 @@ export class ReactionDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       let reactionTicked = false;
       const entries = Object.entries(this.data.buttons).map(([id, button]: [string, any]) => {
         const row = this.data.standing?.rows.get(button.key ?? button.offerKey);
-        const exclusive = button.cost?.reaction ? "reaction" : undefined;
+        // An offer's cost comes as its badges and whether it takes the reaction: its pool is this creature's reactions
+        const pools: PromptPools | undefined = button.cost?.pools ?? (button.cost?.reaction ? actionPool(this.data.actor, "reaction") : undefined);
         // Always / next: ticked (one reaction at most)
         let checked = row?.choice === "always" || row?.choice === "next";
-        if (checked && exclusive) checked = !reactionTicked && (reactionTicked = true);
+        if (checked && button.cost?.reaction) checked = !reactionTicked && (reactionTicked = true);
         return {
-          id, img: button.img, label: foundry.utils.escapeHTML(button.name ?? ""), tooltip: button.tooltip, badges: button.cost?.badges ?? [], exclusive, checked,
+          id, img: button.img, label: foundry.utils.escapeHTML(button.name ?? ""), tooltip: button.tooltip, badges: button.cost?.badges ?? [], pools: poolsAttr(pools), checked,
           ...(row ? { standingKey: row.standingKey, standingLabel: row.label, choice: row.choice, choices: standingChoiceOptions(row.askOnly ? ASK_ONLY_CHOICES : REACTION_CHOICES) } : {})
         };
       });

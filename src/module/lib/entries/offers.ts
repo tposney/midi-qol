@@ -1,4 +1,5 @@
 import { consumeUsage } from "../usage.js";
+import { actionPool, poolsAttr, wirePools, type PromptPools } from "../promptCosts.js";
 import { registerRequestHandler, type IncomingRequest } from "../requests.js";
 import type { Activity } from "../../../globals.js";
 import { usesOf } from "../usableNow.js";
@@ -24,7 +25,8 @@ import { STANDING_CHOICES, storedStandings, type StandingChoice } from "../../se
  * An entry's `cost` is uses spent from the actor's items by identifier, in order (`{ amount, from, label }`).
  */
 
-export interface OfferOption { key: string, label: string, img?: string, description?: string, cost?: string, group?: string, stacks?: boolean, /** Shown once it is ticked (the promptControls service) */ controls?: PromptControlData[] }
+export interface OfferOption { key: string, label: string, img?: string, description?: string, cost?: string, group?: string, stacks?: boolean,
+  /** The pools it draws on (lib/promptCosts.ts): options that can't all be paid from one pool are one choice */ pools?: PromptPools, /** Shown once it is ticked (the promptControls service) */ controls?: PromptControlData[] }
 
 const docOf = (f: FoundEntry) => f.document as { id?: string | null, uuid?: string, name?: string, img?: string | null, item?: Item.Implementation, parent?: unknown };
 
@@ -155,8 +157,16 @@ export function offerOption(f: FoundEntry, key: string): OfferOption {
   const activity = entryActivity(f);
   const description = (f.entry as { description?: unknown }).description;
   const pool = poolCost(f);
+  // What it draws on: its cost's items (their uses together), else a use of its activity or item; a reaction offer, the reaction
+  const held = costHolder(f);
+  const heldUuid = (held?.holder as { uuid?: string | null } | undefined)?.uuid;
+  const pools: PromptPools = {
+    ...(pool && pool.pools.length ? { [`uses.${pool.pools.map(i => i.uuid).join("+")}`]: { amount: pool.amount, left: pool.left } } : {}),
+    ...(held && heldUuid ? { [`uses.${heldUuid}`]: { amount: 1, left: held.value } } : {}),
+    ...(f.entry.offer === "reaction" ? actionPool(f.actor, "reaction") : {})
+  };
   return {
-    key, label: offerName(f), img: activity?.img ?? docOf(f).img ?? undefined,
+    key, label: offerName(f), img: activity?.img ?? docOf(f).img ?? undefined, ...(Object.keys(pools).length ? { pools } : {}),
     ...(typeof description === "string" ? { description: i18n(description) } : {}),
     ...(pool ? { cost: (game.i18n?.format("midi-qol.Entries.Offer.Cost", { n: String(pool.amount), left: String(pool.left), label: pool.label }) ?? "") } : {}),
     ...(f.entry.group ? { group: f.entry.group, stacks: !!f.entry.stacks } : {})
@@ -207,6 +217,8 @@ function showTickedControls(root: HTMLElement): void {
     controls.hidden = !ticked.has(controls.dataset.offer ?? "");
 }
 
+const poolsOf = (option: OfferOption) => { const attr = poolsAttr(option.pools); return attr ? ` data-pools="${escape(attr)}"` : ""; };
+
 /** The dialog: each option a checkbox; a group's non-stacking options radios with "None". A single option comes ticked */
 function offerContent(options: OfferOption[], detail?: string): string {
   const ticked = options.length === 1 ? " checked" : "";
@@ -218,11 +230,11 @@ function offerContent(options: OfferOption[], detail?: string): string {
       const list = groups.get(option.group) ?? [];
       if (!list.length) groups.set(option.group, list);
       list.push(option);
-    } else rows.push(optionHTML(option, `<input type="checkbox" name="pick" value="${escape(option.key)}"${ticked}>`));
+    } else rows.push(optionHTML(option, `<input type="checkbox" name="pick" value="${escape(option.key)}"${poolsOf(option)}${ticked}>`));
   }
   for (const [group, list] of groups) {
     const name = `group-${escape(group)}`;
-    rows.push(`<fieldset><legend>${escape(group)}</legend>${list.map(o => optionHTML(o, `<input type="radio" name="${name}" value="${escape(o.key)}"${ticked}>`)).join("")}`
+    rows.push(`<fieldset><legend>${escape(group)}</legend>${list.map(o => optionHTML(o, `<input type="radio" name="${name}" value="${escape(o.key)}"${poolsOf(o)}${ticked}>`)).join("")}`
       + `<label class="checkbox"><input type="radio" name="${name}" value=""${ticked ? "" : " checked"}> ${escape(game.i18n?.localize("None") ?? "None")}</label></fieldset>`);
   }
   return `<div class="midi-qol-entry-offers">${rows.join("")}</div>`;
@@ -247,6 +259,8 @@ const offerReader = {
   },
   render(element: HTMLElement) {
     wirePromptControls(element);
+    // Options drawing on one pool are ticked together only while it covers them
+    wirePools(element);
     showTickedControls(element);
     element.querySelector(".midi-qol-entry-offers")?.addEventListener("change", event => {
       if ((event.target as HTMLElement).closest(".midi-qol-entry-offer-controls")) return;

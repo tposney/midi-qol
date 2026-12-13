@@ -1,7 +1,7 @@
 import type { Activity } from "../../globals.js";
 import { bonusCheck } from "../patching.js";
 import { asyncHooksCall, promptReactions, reactionDialog, reactionStandingRows, type ReactionItemReference, type ReactionResult, type ReactionStandingRow, type ResponseOfferChoice } from "../utils.js";
-import { activityCostBadges, type PromptResponses, type PromptRow } from "./promptCosts.js";
+import { actionPool, activityCostBadges, poolsAttr, type PromptResponses, type PromptRow } from "./promptCosts.js";
 import { ASK_ONLY_CHOICES, REACTION_CHOICES, setStandingChoice, standingChoiceOptions } from "../services/rollBonuses/standing.js";
 import type { IncomingRequest } from "./requests.js";
 
@@ -51,10 +51,10 @@ export async function promptFailedSave(tokenUuid: string, refs: ReactionItemRefe
       ...shownActivities.map(activity => {
         const cost = activityCostBadges(activity);
         return rowFor(standing.rows.get(activity.uuid), { id: activity.uuid, label: foundry.utils.escapeHTML(`${activity.item?.name ?? ""}: ${activity.name ?? ""}`), img: activity.item?.img ?? undefined,
-          badges: cost.badges, exclusive: cost.reaction ? "reaction" : undefined });
+          badges: cost.badges, pools: poolsAttr(cost.pools) });
       }),
       ...shownOffers.map(offer => rowFor(standing.rows.get(offer.key), { id: offer.key, label: foundry.utils.escapeHTML(offer.label), img: offer.img, tooltip: offer.description,
-        badges: offer.badges ?? [], exclusive: offer.reaction ? "reaction" : undefined }))
+        badges: offer.badges ?? [], pools: poolsAttr(offer.reaction ? actionPool(actor, "reaction") : undefined) }))
     ]
   };
 

@@ -2220,9 +2220,14 @@ body.midi-qol-hide-gambit-mirrors .gps-dialog-mirror:not(.midi-qol-gambit-shown)
   font-style: italic;
   opacity: 0.8;
 }
-.midi-qol-bonus-prompt li.midi-qol-prompt-excluded {
+.midi-qol-bonus-prompt li.midi-qol-prompt-excluded, .midi-qol-entry-offers label.midi-qol-prompt-excluded {
   opacity: 0.5;
 }
+/* A row that is one of a choice (lib/promptCosts.ts wirePools: no two fit the pool they draw on): drawn as core draws a
+   radio button, still a checkbox so it can be cleared */
+input[type="checkbox"].midi-qol-pick-one::before { content: "\f111"; }
+input[type="checkbox"].midi-qol-pick-one:checked::before { content: "\f192"; }
+input[type="checkbox"].midi-qol-pick-one:checked::after { content: "\f192\f192"; }
 .midi-qol-dialog-buttons .dialog-button.decline {
   justify-content: center;
   min-height: 2rem;
