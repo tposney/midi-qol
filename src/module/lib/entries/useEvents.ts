@@ -131,6 +131,19 @@ export async function raiseUseEvents(workflow: Workflow, prePost: "pre" | "post"
   if (prePost === "post" && step === "midi-qol.PreambleComplete" && isCasting(workflow) && !workflow.aborted) await offerCastReactions(workflow);
 }
 
+/**
+ * A spell cast outside a use's own preamble (one added to another activity's use, lib/addedCast.ts): the `casts`
+ * event, then the reactions to a spell being cast
+ * @param workflow the use as the spell's casting
+ */
+export async function raiseCast(workflow: Workflow): Promise<void> {
+  if (!isCasting(workflow)) return;
+  trace("event", "casts");
+  const context = quietUseContext(workflow, "casts", useContext(workflow));
+  if (anyEntries("casts", context)) await runEvent("casts", context);
+  if (!workflow.aborted) await offerCastReactions(workflow);
+}
+
 async function raiseListed(workflow: Workflow, list: EventAt[]): Promise<void> {
   for (const at of list) {
     if (workflow.aborted) return;

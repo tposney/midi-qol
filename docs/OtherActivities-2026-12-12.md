@@ -196,7 +196,14 @@ step 1 greps every consumer of each field it moves and step 0 comes first.
   damage prompt didn't offer it (no hit known then), `checkOtherActivityConsumption` opens the prompt with that row
   alone at its old call sites, so those stay (the "one settle point" is not done: the four call sites remain, sharing
   one decision). Tests 28.8-28.11. Also: the bonus note follows the damage sections; an added activity's bonus is named
-  after its item. The `casts` event is not raised, by decision 3.
+  after its item.
+- **The cast** (2026-12-13, decision 3; `lib/addedCast.ts`): rules and reactions read a use, so the weapon's use is
+  given to them as the spell's casting (a view: the spell's item, activity and level, no tags kept from the weapon's
+  use, and a `fail` of its own). When the bonus is taken and before anything is paid: the `casts` event
+  (`raiseCast`), then the cast reactions; a Counterspell's `fails: "triggering"` finds the view (`withCastView`) and
+  fails the smite only. Countered: the Bonus Action is spent, nothing else, and a note on the card says so. Cast: it
+  marks the turn's spell slot; a spell isn't offered this way when the turn's slot is already spent and the action
+  economy is set to warn or enforce. Tests 221.13, 221.14, 188.6, 188.7.
 - **Step 3** (2026-12-13): replace mode. The item's base damage part's roll is tagged (`options.midi-qol.base`, from
   dnd5e's roll config). Once the other damage is rolled and each added activity's targets are known
   (`settleBaseReplaced`, AllRollsComplete), the targets a replacing added activity applies to are kept on the card
@@ -227,8 +234,11 @@ Made (Tim, 2026-12-12); none open:
    cost is never asked: it always rides**, as now (a spider is not asked whether to inject its poison). Automatic
    consumption where it is configured stays automatic.
 3. **A spell taken as an added activity counts as cast**, at step 2: its slot, its activation (Bonus Action) and its
-   concentration. It is **not a cast for rules or reactions** (Tim, 2026-12-13): no `casts` event, so "casts a spell"
-   rules, the one-slot-per-turn rule and Counterspell do not see it.
+   concentration. It is **a cast for rules and reactions too** (Tim, 2026-12-13, after the rules were checked: the 2024
+   smites are spells, and the Sage Advice Compendium has "Counterspell works against any spell, regardless of a spell's
+   casting time" and one spell slot per turn): the `casts` event, the one-slot-per-turn rule and the reactions to a
+   spell being cast (Counterspell). Countered: it is not added, its slot isn't expended, its Bonus Action is spent,
+   and the weapon's hit stands.
 4. **Several saves per use** (step 4): through the note-save path.
 
 5. **Replace, as dnd5e does**: a replacing added activity's damage takes the place of the base activity's base damage part

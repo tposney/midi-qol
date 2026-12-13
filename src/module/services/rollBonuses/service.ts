@@ -11,6 +11,8 @@ import { approveBonus } from "./approval.js";
 import { reveals } from "../revealPolicy/service.js";
 import { bonusDamageTypeKey, isAutoChoice, rememberChoice, rememberCheckbox, rememberedChoice } from "../../lib/rememberedChoices.js";
 import { standingKey } from "./standing.js";
+import { announceAddedCast } from "../../lib/addedCast.js";
+import { addCardNote } from "../../lib/cardNotes.js";
 import type { PromptControl, PromptControlType } from "../promptControls/service.js";
 import { addCanMatter, canAfford, type BonusCost, type BonusEffect, type BonusPhase, type BonusRollKind, type Outcome } from "./rules.js";
 
@@ -527,8 +529,20 @@ export async function applyOfferedBonus(bonus: OfferedBonus, ctx: BonusContext, 
       used.push(bonus.id);
       foundry.utils.setProperty(roll, "flags.midi-qol.optionalsUsed", used);
     }
-    // Paid by its spender, else the roller; a spendIf cost only on that result against the roll's DC or AC
     const spender = bonus.spender ? fromUuidSync(bonus.spender) : undefined;
+    // A spell added to the use is cast now: a reaction may counter it. Countered: the action it took is spent, its
+    // slot and uses are not, and it is not added
+    const addedSpell = effect.kind === "activity" && bonus.spell && ctx.query.workflow ? fromUuidSync(effect.activity) as Activity | null : null;
+    if (addedSpell && ctx.query.workflow) {
+      const countered = await announceAddedCast(ctx.query.workflow, addedSpell, selection?.scaling ?? bonus.spell?.level);
+      if (countered !== undefined) {
+        if (bonus.cost?.actions) await spendBonusCost(spender instanceof Actor ? spender : ctx.query.actor, { actions: bonus.cost.actions }, bonus.label);
+        const text = game.i18n?.format("midi-qol.AddedActivity.Countered", { name: bonus.label, by: countered }) ?? `${bonus.label}: ${countered}`;
+        await addCardNote(ctx.query.workflow, `<p>${foundry.utils.escapeHTML(text)}</p>`, { anchor: "bonusDamage", position: "after", key: `midi-qol.countered.${bonus.id}` });
+        return roll;
+      }
+    }
+    // Paid by its spender, else the roller; a spendIf cost only on that result against the roll's DC or AC
     if (!bonus.spendsOwnCost && spendsNow(bonus.spendIf, roll)) await spendBonusCost(spender instanceof Actor ? spender : ctx.query.actor, bonus.cost, bonus.label);
     const paid = await bonus.onChosen?.({ ...ctx, roll });
     // An activity added to the use, once it is paid for: a spell at the level of its slot, cast by it

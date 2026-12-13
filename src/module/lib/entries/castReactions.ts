@@ -21,6 +21,24 @@ import { registerAction, type ActionRun } from "./engine.js";
 export const REACTION_CAST = "reactioncast";
 const FAIL_USE_QUERY = "failUse";
 
+/** A use seen as a spell's casting (lib/addedCast.ts), by its id, while its cast reactions are asked: what `fails` finds */
+const castViews = new Map<string, Workflow>();
+
+/**
+ * Runs `ask` with the view findable by the reactions it asks
+ * @param view the use seen as a spell's casting
+ * @param ask what asks the reactions
+ */
+export async function withCastView(view: Workflow, ask: () => Promise<void>): Promise<void> {
+  const id = view.id ?? "";
+  castViews.set(id, view);
+  try {
+    await ask();
+  } finally {
+    castViews.delete(id);
+  }
+}
+
 /** After a spell's preamble: the creatures with an isCast reaction for creatures within its reach that reaches it */
 export async function offerCastReactions(workflow: Workflow): Promise<void> {
   const caster = workflow.token?.document ?? (workflow.token as unknown as TokenDocument.Implementation | undefined);
@@ -34,7 +52,7 @@ export async function offerCastReactions(workflow: Workflow): Promise<void> {
  */
 async function failUseHere(workflowId: string, label: string, forUuids?: readonly string[]): Promise<boolean> {
   // Only a use running in this client's memory: getWorkflow(id, false) would rebuild a live copy of another client's
-  const workflow = Workflow.findWorkflow(workflowId);
+  const workflow = castViews.get(workflowId) ?? Workflow.findWorkflow(workflowId);
   if (!workflow || workflow.aborted) return false;
   if (!forUuids) {
     await workflow.fail(label);

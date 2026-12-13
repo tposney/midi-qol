@@ -2757,6 +2757,7 @@
   "midi-qol.BaseHealingFlavor": "Healing",
   "midi-qol.OtherDamageFlavor": "Other",
   "midi-qol.OtherHealingFlavor": "Other Healing",
+  "midi-qol.AddedActivity.Countered": "{name}: countered ({by})",
   "midi-qol.AddedActivity.Replaces": "{name}: in place of the base damage ({formula})",
   "midi-qol.AddedActivity.ReplacesFor": "{name}: in place of the base damage ({formula}) for {targets}",
   "midi-qol.RequireAmmunition.Name": "Require ammunition available to roll attack",

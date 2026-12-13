@@ -4,6 +4,7 @@ import { bonusEffectOf } from "./actionFields.js";
 import { register } from "../../api/services.js";
 import { spendBonusCost, type BonusCandidate, type BonusCost, type BonusEffect, type BonusPhase, type BonusRollKind, type BonusSelection, type RollBonusQuery } from "../../services/rollBonuses/service.js";
 import { consumeUsage, usageChoices, usageConfig } from "../usage.js";
+import { addedCastRefused } from "../addedCast.js";
 import { collectEntries, conditionDataFor, entryHolds, holds, limitAllows, spendEntryLimit, type EventContext } from "./engine.js";
 import type { FoundEntry } from "./types.js";
 import { activityOf } from "./config.js";
@@ -125,6 +126,8 @@ async function entryCandidates(query: RollBonusQuery): Promise<BonusCandidate[]>
       if (bonus.kind === "activity") {
         if (!activity?.uuid || !query.workflow) continue;
         bonus = { ...bonus, activity: activity.uuid };
+        // A spell cast by being added: not when the turn's spell slot is spent and that rule is acted on
+        if (spellLevel !== undefined && await addedCastRefused(query.workflow, activity as Activity)) continue;
       }
       const rolls = action.rolls === undefined ? undefined : [action.rolls].flat() as BonusRollKind[];
       if (rolls && !rolls.includes(query.kind)) continue;
