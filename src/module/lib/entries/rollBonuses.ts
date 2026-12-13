@@ -153,7 +153,9 @@ async function entryCandidates(query: RollBonusQuery): Promise<BonusCandidate[]>
         onChosen: async ctx => {
           if (await slot?.onChosen?.(ctx) === false) return false;
           await spendEntryLimit(f, context);
-        }
+        },
+        // Countered: the action it took is wasted (Counterspell), so its limit for the turn is used as the action is
+        onWasted: () => spendEntryLimit(f, context)
       });
     }
   }

@@ -13,7 +13,8 @@ import { narrowAC, narrowHP, type HPRange } from "./knowledgeRanges.js";
  * Learned from midi's cues and effects, in a started combat:
  * - AC: a range from attack totals (not natural 20s or 1s);
  * - saves seen, uses seen;
- * - damage resistances, immunities, vulnerabilities: rolled against applied, when no save changed it;
+ * - damage resistances, immunities, vulnerabilities: rolled against applied, when no save changed it, and only those
+ *   that are the creature's own (ownTrait): a temporary effect's halving or doubling is not its kind's;
  * - HP: from kills of creatures first damaged at full HP, with nothing unseen changing their HP since: more than the
  *   damage seen before the killing blow, at most that plus the killing blow's. Kills of one kind narrow the range; one
  *   that contradicts it means the kind's HP varies (rolled), and the range then spans every kill;
@@ -178,6 +179,23 @@ export function creatureKnowledge(tokenUuid: string): Knowledge | undefined {
   return kind ? knowledgeFor(kind, game.user, baseActor(name)) : undefined;
 }
 
+/**
+ * Whether a damage trait is the creature's own: in its own data, or given by a lasting effect of its own (an item's
+ * passive effect), not by a temporary one. Unknown data (another system's): taken as its own.
+ */
+export function ownTrait(actor: Actor.Implementation, trait: "di" | "dr" | "dv", type: string): boolean {
+  const source: unknown = foundry.utils.getProperty(actor, `_source.system.traits.${trait}.value`);
+  if (!Array.isArray(source)) return true;
+  if (source.includes(type)) return true;
+  const key = `system.traits.${trait}.value`;
+  for (const effect of actor.appliedEffects ?? []) {
+    if (effect.isTemporary) continue;
+    const changes = ((effect as { system?: { changes?: { key?: string, value?: unknown }[] } }).system?.changes ?? (effect as { changes?: { key?: string, value?: unknown }[] }).changes ?? []);
+    if (changes.some(change => change.key === key && String(change.value ?? "").split(/[,;\s]+/).includes(type))) return true;
+  }
+  return false;
+}
+
 /** The HP a damage outcome shows: a kill of a creature whose HP was all seen narrows its kind's range */
 function learnHP(kind: KindRecord, target: string, actor: Actor.Implementation, d: NonNullable<Cue["outcomes"][number]["damage"]>): boolean {
   const hp = (actor.system as { attributes?: { hp?: { value: number, max: number, effectiveMax?: number } } }).attributes?.hp;
@@ -234,9 +252,11 @@ function onCue(cue: Cue) {
       if (!outcome.save?.success) for (const [type, rolled] of Object.entries(d.rolled)) {
         if (rolled <= 0 || HEALING.has(type)) continue;
         const applied = d.applied[type] ?? 0;
-        if (applied === 0) learned = add(kind.immune, type) || learned;
-        else if (applied * 2 <= rolled) learned = add(kind.resists, type) || learned;
-        else if (applied >= rolled * 2) learned = add(kind.vulnerable, type) || learned;
+        // Only what is the creature's own: damage a passing effect (a spell's, a test's) halved or doubled says
+        // nothing about its kind
+        if (applied === 0) learned = (ownTrait(actor, "di", type) && add(kind.immune, type)) || learned;
+        else if (applied * 2 <= rolled) learned = (ownTrait(actor, "dr", type) && add(kind.resists, type)) || learned;
+        else if (applied >= rolled * 2) learned = (ownTrait(actor, "dv", type) && add(kind.vulnerable, type)) || learned;
       }
     }
   }
@@ -268,6 +288,7 @@ function onEffect(effect: ActiveEffect.Implementation) {
 
 /** For midi's tools and tests: the stored records, and records merged in (the active GM) */
 export const knowledgeStore = {
+  ownTrait,
   records: () => foundry.utils.deepClone(kinds),
   kindName: (tokenUuid: string) => kindName(actorOf(tokenUuid)),
   async merge(records: Record<string, KindRecord | null>) {

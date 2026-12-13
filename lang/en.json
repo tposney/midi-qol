@@ -1525,7 +1525,7 @@
   "midi-qol.InteractionsSetting.Name": "Interactions",
   "midi-qol.InteractionsSetting.Hint": "Hide, Search, Stabilize, Help, Grapple and Shove (and other modules' interactions) on the Token HUD's Interactions button and to macros (MidiQOL.interactions).",
   "midi-qol.ObjectInteractions.Name": "Free object interaction",
-  "midi-qol.ObjectInteractions.Hint": "Track the free object interaction: one each turn, a second costs the action. Interactions that use it (doors, picking up) come from Midi QOL World or another module.",
+  "midi-qol.ObjectInteractions.Hint": "Track the free object interaction: one each turn, a second costs the action. With it on, switching loadouts in the hub counts too (a weapon drawn or stowed is the object interaction, a shield donned or doffed the action); off, switching loadouts is free. Other interactions that use it (doors, picking up) come from Midi QOL World or another module.",
   "midi-qol.Interactions.Reason.off": "Interactions are turned off",
   "midi-qol.Interactions.Hide.name": "Hide",
   "midi-qol.Interactions.Hide.hint": "Stealth DC 15, unseen by every enemy or behind three-quarters cover from it: hidden until you attack, cast a spell with a Verbal component or are found. Your Hide item when you have one",

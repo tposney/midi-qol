@@ -468,8 +468,9 @@ function grantedHtml({ model }: HubContext): string {
 }
 
 /** The hands: the active set's main hand (its attack; empty, the unarmed strike) and off hand (its attack, a
- * shield, or taken by a two-handed weapon), each a drop target with a clear button; the other sets small, a click
- * switches (the object interaction in combat), right-click removes one; + adds a set */
+ * shield, or taken by a two-handed weapon), each a drop target with a clear button; the other sets in a list opened
+ * beside them: a click switches (the object interaction in combat, when that is tracked), right-click removes one,
+ * its last row adds a set */
 function handsHtml(ctx: HubContext): string {
   const actor = ctx.actor;
   const hands = handsOf(actor);
@@ -518,11 +519,16 @@ function handsHtml(ctx: HubContext): string {
     const tip = `<strong>${escape(i18nFormat("midi-qol.Hands.Set", { n: String(index + 1) }))}</strong><br>${names}<br><span class="hint">${escape(i18n("midi-qol.Hands.SwitchHint"))}${hands.sets.length > MIN_SETS ? `<br>${escape(i18n("midi-qol.Hands.RemoveHint"))}` : ""}</span>`;
     const imgs = items.map(i => i ? `<img src="${escape(i.img ?? "")}" alt="">` : `<span class="midi-hub-hand-none"></span>`).join("");
     return `<button type="button" class="midi-hub-hand-set" data-action="handsSwitch" data-index="${index}"${hands.sets.length > MIN_SETS ? " data-removable-set" : ""}
-      data-hub-drop="hand" data-set="${index}" data-hand="${MAIN}" data-tooltip-html="${escape(tip)}" data-tooltip-direction="UP">${imgs}<span class="midi-hub-hand-n">${index + 1}</span></button>`;
+      data-hub-drop="hand" data-set="${index}" data-hand="${MAIN}" data-tooltip-html="${escape(tip)}" data-tooltip-direction="RIGHT"><span class="midi-hub-hand-n">${index + 1}</span>${imgs}<span class="midi-hub-hand-names">${names}</span></button>`;
   }).join("");
-  const add = hands.sets.length < MAX_SETS ? iconLink("handsAddSet", "fa-plus", "midi-qol.Hands.AddSet", { cls: "midi-hub-hand-add" }) : "";
+  const add = hands.sets.length < MAX_SETS
+    ? `<button type="button" class="midi-hub-hand-set midi-hub-hand-add" data-action="handsAddSet"><i class="fa-solid fa-plus"></i><span class="midi-hub-hand-names">${escape(i18n("midi-qol.Hands.AddSet"))}</span></button>` : "";
+  // The other loadouts: a list opened from one small button beside the hands (in the bar they were too small to read,
+  // side by side too wide)
+  const menu = `<details class="midi-hub-hand-sets"><summary data-tooltip="${escape(i18n("midi-qol.Hands.Switch"))}"><i class="fa-solid fa-caret-up"></i><span class="midi-hub-hand-count">${hands.sets.length}</span></summary>
+    <div class="midi-hub-hand-menu">${others}${add}</div></details>`;
   return `<span class="midi-hub-hands" data-tooltip-direction="UP"><span class="midi-hub-hand-n midi-hub-hand-active-n" data-tooltip="${escape(i18nFormat("midi-qol.Hands.Set", { n: String(hands.active + 1) }))}">${hands.active + 1}</span>
-    ${slot(MAIN, mainBody, !!main, main)}${slot(OFF, offBody, !!off && !blocked, off)}<span class="midi-hub-hand-sets">${others}${add}</span></span>`;
+    ${slot(MAIN, mainBody, !!main, main)}${slot(OFF, offBody, !!off && !blocked, off)}${menu}</span>`;
 }
 
 /** The Actions tab: Dash and Disengage, the creature's interactions (its own run with no target, the rest against the

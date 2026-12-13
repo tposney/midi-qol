@@ -116,6 +116,8 @@ export interface BonusCandidate {
   validate?: (ctx: BonusContext) => true | string;
   /** After it was applied: its consumption and side effects. False: its cost could not be paid (an added activity is then not added). */
   onChosen?: (ctx: BonusContext & { roll: Roll }) => Promise<void | boolean> | void | boolean;
+  /** Its action was spent to no effect (a spell added to a use, countered): what else that uses up (a once-per-turn limit) */
+  onWasted?: (ctx: BonusContext) => Promise<void> | void;
   /** Applies the bonus itself, in place of its effect (a macro value, a flag's own behaviour): returns the new roll. */
   apply?: (ctx: BonusContext, rollData: object) => Promise<Roll>;
   /** The prompt's icon for it (HTML), in place of the default die. */
@@ -537,6 +539,7 @@ export async function applyOfferedBonus(bonus: OfferedBonus, ctx: BonusContext, 
       const countered = await announceAddedCast(ctx.query.workflow, addedSpell, selection?.scaling ?? bonus.spell?.level);
       if (countered !== undefined) {
         if (bonus.cost?.actions) await spendBonusCost(spender instanceof Actor ? spender : ctx.query.actor, { actions: bonus.cost.actions }, bonus.label);
+        await bonus.onWasted?.(ctx);
         const text = game.i18n?.format("midi-qol.AddedActivity.Countered", { name: bonus.label, by: countered }) ?? `${bonus.label}: ${countered}`;
         await addCardNote(ctx.query.workflow, `<p>${foundry.utils.escapeHTML(text)}</p>`, { anchor: "bonusDamage", position: "after", key: `midi-qol.countered.${bonus.id}` });
         return roll;

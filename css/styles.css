@@ -2482,15 +2482,23 @@ li.midi-qol-after-cast-idle button { opacity: 0.5; }
 .midi-qol-hub .midi-hub-hand-empty { opacity: 0.4; font-size: 1.1rem; }
 .midi-qol-hub .midi-hub-hand-clear { position: absolute; top: -5px; right: -5px; display: none; width: 14px; height: 14px; line-height: 14px; text-align: center; font-size: 0.6rem; border-radius: 50%; background: var(--color-bg-option, #333); }
 .midi-qol-hub .midi-hub-hand:hover .midi-hub-hand-clear { display: block; }
-.midi-qol-hub .midi-hub-hand-sets { display: inline-flex; flex-direction: column; gap: 2px; margin-left: 2px; }
-.midi-qol-hub .midi-hub-hand-set { position: relative; display: inline-flex; gap: 1px; padding: 1px 12px 1px 1px; height: 20px; min-height: 0; width: auto; line-height: 1; opacity: 0.75; }
-.midi-qol-hub .midi-hub-hand-set:hover { opacity: 1; }
-.midi-qol-hub .midi-hub-hand-set img, .midi-qol-hub .midi-hub-hand-none { width: 16px; height: 16px; border: none; border-radius: 3px; }
+/* The other loadouts: a list opened upwards from one small button beside the hands */
+.midi-qol-hub .midi-hub-hand-sets { position: relative; align-self: stretch; display: inline-flex; margin-left: 2px; }
+.midi-qol-hub .midi-hub-hand-sets > summary { list-style: none; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; width: 18px; cursor: pointer; border-radius: 4px; opacity: 0.8; }
+.midi-qol-hub .midi-hub-hand-sets > summary::-webkit-details-marker { display: none; }
+.midi-qol-hub .midi-hub-hand-sets > summary:hover, .midi-qol-hub .midi-hub-hand-sets[open] > summary { opacity: 1; background: rgba(255, 255, 255, 0.12); }
+.midi-qol-hub .midi-hub-hand-count { font-size: 0.7rem; line-height: 1; }
+.midi-qol-hub .midi-hub-hand-menu { position: absolute; left: 0; bottom: calc(100% + 4px); z-index: 5; display: flex; flex-direction: column; gap: 3px; padding: 4px; min-width: 13rem;
+  background: rgba(15, 15, 20, 0.96); border: 1px solid var(--color-border-dark-5, #555); border-radius: 6px; box-shadow: 0 0 10px rgba(0, 0, 0, 0.6); }
+.midi-qol-hub .midi-hub-hand-set { position: relative; display: flex; align-items: center; gap: 6px; padding: 2px 6px; height: 36px; min-height: 0; width: 100%; line-height: 1.1; text-align: left; }
+.midi-qol-hub .midi-hub-hand-set img, .midi-qol-hub .midi-hub-hand-none { flex: none; width: 28px; height: 28px; border: none; border-radius: 4px; }
+.midi-qol-hub .midi-hub-hand-names { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.85rem; }
 .midi-qol-hub .midi-hub-hand-none { display: inline-block; background: rgba(255, 255, 255, 0.08); }
-.midi-qol-hub .midi-hub-hand-n { font-size: 0.65rem; opacity: 0.8; }
-.midi-qol-hub .midi-hub-hand-set .midi-hub-hand-n { position: absolute; right: 2px; top: 3px; }
+.midi-qol-hub .midi-hub-hand-n { font-size: 0.8rem; opacity: 0.9; }
+.midi-qol-hub .midi-hub-hand-set .midi-hub-hand-n { flex: none; width: 1em; text-align: center; }
 .midi-qol-hub .midi-hub-hand-active-n { align-self: flex-start; }
-.midi-qol-hub .midi-hub-hand-add { font-size: 0.65rem; opacity: 0.6; text-align: center; }
+.midi-qol-hub .midi-hub-hand-add { opacity: 0.75; }
+.midi-qol-hub .midi-hub-hand-add > i { flex: none; width: 1em; text-align: center; }
 /* Stage 3: the ammunition left (out: red); a thrown weapon waiting to be picked up */
 .midi-qol-hub .midi-hub-hand-ammo { position: absolute; right: 1px; bottom: 0; font-size: 0.65rem; padding: 0 2px; border-radius: 3px; background: rgba(0, 0, 0, 0.65); }
 .midi-qol-hub .midi-hub-hand-ammo-out { color: #e05050; }

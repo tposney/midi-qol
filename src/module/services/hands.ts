@@ -224,12 +224,15 @@ function switchCost(actor: Actor.Implementation, index: number): { action?: numb
 }
 
 /**
- * Switch to a set: the interaction (its cost in combat); with midi's interactions off, at once and free
+ * Switch to a set: the interaction (its cost in combat); with midi's interactions or Free object interaction off, at
+ * once and free
  * @param token the creature's token
  * @param index the set switched to
  */
 export async function switchHands(token: TokenDocument.Implementation, index: number): Promise<{ done: boolean, reason?: string }> {
-  if (configSettings.interactions !== false) return runInteraction(HANDS_INTERACTION, token, undefined, { index });
+  // What a switch costs (the free object interaction, a shield's action) is counted only with Free object interaction
+  // on (off by default): without it a switch is made at once and costs nothing
+  if (configSettings.interactions !== false && configSettings.objectInteractions === true) return runInteraction(HANDS_INTERACTION, token, undefined, { index });
   const actor = token.actor as Actor.Implementation | null;
   const hands = actor ? handsOf(actor) : undefined;
   if (!actor || !hands?.sets[index]) return { done: false, reason: i18n("midi-qol.Hands.NoSet") };

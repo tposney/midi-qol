@@ -231,6 +231,9 @@ export class MidiHub extends ApplicationV2 {
   }
 
   #onOutside = (event: PointerEvent) => {
+    // The loadouts list closes on a click anywhere else
+    const loadouts = this.rendered ? this.element.querySelector<HTMLDetailsElement>("details.midi-hub-hand-sets[open]") : null;
+    if (loadouts && !loadouts.contains(event.target as Node)) loadouts.open = false;
     if (!this.rendered || this.#pinned || !this.drawerOpen) return;
     if (!this.element.contains(event.target as Node)) this.closeDrawer();
   };
