@@ -8,7 +8,8 @@ import { defaultScaling, shownFormula, type OfferedBonus } from "./service.js";
 
 /*
  * The bonuses a use's roll took, as a note on the roll's section of the use card: one line each, a spell with the
- * level it was cast at (Bless, 1st Level: +1d4). One note per roll, rewritten as later phases add to it.
+ * level it was cast at (Bless, 1st Level: +1d4). One note per roll, rewritten as later phases add to it. An attack's or
+ * save's is at the head of its section; a damage roll's follows the card's damage sections.
  */
 
 type Slot = { level?: number };
@@ -57,7 +58,9 @@ export async function noteRollBonuses(card: string | ChatMessage.Implementation 
   bonuses: readonly OfferedBonus[], actor: Actor.Implementation, rollData: object): Promise<void> {
   if (!card || !bonuses.length) return;
   session.noted.push(...bonuses.map(bonus => line(bonus, actor, rollData)));
-  await addCardNote(card, session.noted.join(""), { anchor, position: "prepend", key: `midi-qol.rollBonuses.${key}` });
+  // A damage roll's bonuses are a footnote to the use's damage: after its damage, other damage and bonus damage sections
+  const place = anchor === "damage" ? { anchor: "bonusDamage", position: "after" } : { anchor, position: "prepend" };
+  await addCardNote(card, session.noted.join(""), { ...place, key: `midi-qol.rollBonuses.${key}` });
 }
 
 /**

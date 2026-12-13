@@ -130,9 +130,10 @@ async function entryCandidates(query: RollBonusQuery): Promise<BonusCandidate[]>
       if (rolls && !rolls.includes(query.kind)) continue;
       // An action's own condition: one of several bonuses (an extra die against a creature type)
       if (typeof action.if === "string" && !await holds(action.if, conditionData)) continue;
-      // The action's name, else the entry's (the spell, not its activity's "Cast"), else its activity's or document's
+      // The action's name, else the entry's (the spell, not its activity's "Cast"), else its activity's or document's;
+      // an added activity's: its item's name (a translated spell keeps its translated name)
       const label = (typeof action.label === "string" ? action.label : undefined) ?? (typeof f.entry.label === "string" ? f.entry.label : undefined)
-        ?? activity?.name ?? (f.document as { name?: string }).name ?? f.entry.id;
+        ?? (bonus.kind === "activity" ? item?.name : undefined) ?? activity?.name ?? (f.document as { name?: string }).name ?? f.entry.id;
       const asks = offer === "ask" || offer === "reaction";
       const cost = withBonusAction(withReaction(costOf(activity, item), offer === "reaction"), activity);
       const slot = slotUsage(holder ?? query.actor, activity, cost, action.chooseSlot === true, label);
