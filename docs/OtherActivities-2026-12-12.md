@@ -196,7 +196,7 @@ step 1 greps every consumer of each field it moves and step 0 comes first.
   damage prompt didn't offer it (no hit known then), `checkOtherActivityConsumption` opens the prompt with that row
   alone at its old call sites, so those stay (the "one settle point" is not done: the four call sites remain, sharing
   one decision). Tests 28.8-28.11. Also: the bonus note follows the damage sections; an added activity's bonus is named
-  after its item. Left of step 2: the `casts` event.
+  after its item. The `casts` event is not raised, by decision 3.
 - **Step 3** (2026-12-13): replace mode. The item's base damage part's roll is tagged (`options.midi-qol.base`, from
   dnd5e's roll config). Once the other damage is rolled and each added activity's targets are known
   (`settleBaseReplaced`, AllRollsComplete), the targets a replacing added activity applies to are kept on the card
@@ -226,7 +226,9 @@ Made (Tim, 2026-12-12); none open:
    bonus prompt, with the slot or scaling select; dnd5e's usage dialog is no longer opened for it. One **without a
    cost is never asked: it always rides**, as now (a spider is not asked whether to inject its poison). Automatic
    consumption where it is configured stays automatic.
-3. **A spell taken as an added activity counts as cast**, at step 2.
+3. **A spell taken as an added activity counts as cast**, at step 2: its slot, its activation (Bonus Action) and its
+   concentration. It is **not a cast for rules or reactions** (Tim, 2026-12-13): no `casts` event, so "casts a spell"
+   rules, the one-slot-per-turn rule and Counterspell do not see it.
 4. **Several saves per use** (step 4): through the note-save path.
 
 5. **Replace, as dnd5e does**: a replacing added activity's damage takes the place of the base activity's base damage part
