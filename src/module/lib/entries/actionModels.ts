@@ -179,6 +179,7 @@ export function registerMidiActionModels(): void {
   model("enchant", () => ({ item: itemRef(F("enchantItem")), profile: str(F("enchantEffect")), remove: bool(F("enchantRemove")) }), { item: "" }, "remove");
   model("abort", () => ({ reason: str(F("reason")), label: label() }));
   model("retarget", () => ({ to: whom(F("to"), words("retarget", "to", ["self", "bearer", "choose", "none"], true)), orLose: bool(F("orLose")), label: label() }), { to: "choose" }, "to");
+  model("designate", () => ({ for: whom(F("for"), words("designate", "for", [], true)), label: label() }));
   model("transfer", () => ({ amount: formula(F("amount")), to: whom(F("to"), words("transfer", "to", ["origin", "bearer", "pool"], true)),
     damageType: select("DND5E.DamageType", listed("damageTypes", ["none"]), "damageType"), keep: bool(F("keep")), label: label() }), { to: "origin" }, "keep?");
   const rollFields = (key: "save" | "check") => ({

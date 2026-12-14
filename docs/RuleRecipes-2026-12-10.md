@@ -169,6 +169,15 @@ feature's identifier. The patterns carry over to any "pay something to change th
 - **Rerolling dice**: `bonus` `kind: "reroll"`: Empowered picks damage dice (`dice: "choose"`, `max` Cha mod,
   `keep: "new"`); Seeking rerolls the attack (`rolls: "attack"`).
 
+- **Creatures set apart before a use has targets** (Spirit Guardians' creatures it doesn't affect): a rule at
+  `use.configure` with `choose: { kind: "creatures", min: 0 }` and `do: [{ type: "designate", for: "<rule id>" }]`.
+  The kind says who is targeted to start with, with the user's own targets: `creatures` the one choosing can see,
+  `allies` those of its side, `enemies` those of another. It is asked in the target confirmation, where any creature
+  is added or removed by targeting; `min: 0`: none is an answer. A use that confirms no targets
+  (`workflowOptions.targetConfirmation: "none"`) is not asked and takes those it starts with. The chosen are the use's
+  chosen creatures: `target.chosen` in its target condition (`!target.chosen`) and in the rules of the area it makes,
+  for as long as the area lasts. A caller gives the answer as `workflowOptions.choices: { "<rule id>": [uuids] }`.
+
 ## Limits and checks midi already has
 
 - **A spell's components fail** (Slow's somatic chance): `flags.midi-qol.fail.spell.somatic` (`verbal`, `material`, `all`);

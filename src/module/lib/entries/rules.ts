@@ -25,6 +25,8 @@ export interface Rule {
    * its id); an Adventure import keeps both
    */
   itemIds?: string[];
+  /** Only an item with all of these activities (ids): the ones an overlay's changes set fields of. Not a narrowing */
+  needsActivities?: string[];
   entries?: Entry[];
   activities?: { match: RoleMatch, entries: Entry[] }[];
   /** An effect's role: its entries, and midi flags the effect is read as having (`inside`: carried.ts) */
@@ -65,7 +67,7 @@ export function registerRule(source: string, rule: Rule, { appliesTo }: { applie
 }
 
 const sameScope = (a: Rule, b: Rule) => a.rules === b.rules && a.type === b.type && String(a.hasActivities ?? "") === String(b.hasActivities ?? "")
-  && String(a.itemIds ?? "") === String(b.itemIds ?? "");
+  && String(a.itemIds ?? "") === String(b.itemIds ?? "") && String(a.needsActivities ?? "") === String(b.needsActivities ?? "");
 
 export function hasRules(): boolean { return byIdentifier.size > 0; }
 
@@ -75,13 +77,30 @@ function systemOf(item: ItemLike): { identifier?: string, source?: { rules?: str
   return item.system as { identifier?: string, source?: { rules?: string } };
 }
 
-export interface RuleScope { rules?: string, type?: string, hasActivities?: string[], itemIds?: string[] }
+export interface RuleScope { rules?: string, type?: string, hasActivities?: string[], itemIds?: string[], needsActivities?: string[] }
 
-/** Whether a rule's (an overlay's) ruleset, type, activities and item ids fit the item */
-export function scopeFits(scope: RuleScope | undefined, item: ItemLike): boolean {
+const hasActivity = (item: ItemLike, id: string) => !!(item.system as { activities?: { get(id: string): unknown } }).activities?.get(id);
+
+/** Whether a rule's (an overlay's) ruleset, type, item ids and the activities it is narrowed to fit the item */
+function scopeMatches(scope: RuleScope | undefined, item: ItemLike): boolean {
   return (!scope?.rules || scope.rules === systemOf(item).source?.rules) && (!scope?.type || scope.type === item.type)
-    && (!scope?.hasActivities?.length || scope.hasActivities.every(id => !!(item.system as { activities?: { get(id: string): unknown } }).activities?.get(id)))
+    && (!scope?.hasActivities?.length || scope.hasActivities.every(id => hasActivity(item, id)))
     && (!scope?.itemIds?.length || (!!item.id && scope.itemIds.some(id => id === item.id || id === `${item.actor?.id}.${item.id}`)));
+}
+
+/** The activities a rule (an overlay) needs that the item lacks: an item of its identifier built another way (an older copy) */
+export function missingActivities(scope: RuleScope | undefined, item: ItemLike): string[] {
+  return scope?.needsActivities?.filter(id => !hasActivity(item, id)) ?? [];
+}
+
+/** Whether a rule's (an overlay's) scope fits the item, and the item has the activities it needs */
+export function scopeFits(scope: RuleScope | undefined, item: ItemLike): boolean {
+  return scopeMatches(scope, item) && !missingActivities(scope, item).length;
+}
+
+/** Whether a rule (an overlay) is for the item but the item lacks an activity it needs */
+export function scopeMisfits(scope: RuleScope | undefined, item: ItemLike): boolean {
+  return scopeMatches(scope, item) && missingActivities(scope, item).length > 0;
 }
 
 /** A scope for some items only (by their activities or ids): it stands over its source's general one */
@@ -193,7 +212,35 @@ export interface OverlayFlag {
   /** What of the base item the overlay takes away: its activities (by type and name), effects and enchantments (by name) */
   removes?: OverlayRemoval[]
 }
-export interface OverlayChange { key: string, value: string, type?: string }
+export interface OverlayChange { key: string, value: string, type?: string,
+  /** An activity's field: the item need not have that activity (the overlay names several versions' activities) */
+  optional?: boolean }
+
+const needs = new WeakMap<object, string[]>();
+/**
+ * The activities (ids) an item must have for the overlay to apply to it: those its changes set fields of, but for
+ * a change marked optional and the activities the overlay brings itself
+ */
+export function overlayNeeds(overlay: ItemLike): string[] {
+  const flag = overlay.getFlag("midi-qol", "overlay");
+  const changes = flag?.changes;
+  if (!changes?.length) return [];
+  let ids = needs.get(changes);
+  if (!ids) {
+    const named = changes.filter(c => !c.optional).map(c => /^system\.activities\.([^.]+)\./.exec(String(c.key))?.[1]).filter((id): id is string => !!id);
+    ids = [...new Set(named)].filter(id => !hasActivity(overlay, id));
+    needs.set(changes, ids);
+  }
+  return ids;
+}
+
+/** An overlay's scope: its flag's, with the activities its changes need */
+export function overlayScope(overlay: ItemLike): RuleScope | undefined {
+  const flag = overlay.getFlag("midi-qol", "overlay");
+  if (!flag) return undefined;
+  const needed = overlayNeeds(overlay);
+  return needed.length ? { ...flag, needsActivities: needed } : flag;
+}
 export interface OverlayRemoval { kind: "activity" | "effect", name: string, /** An activity's type */ type?: string, /** The effect is an enchantment (for its wording) */ enchantment?: boolean,
   /** The base part's id: matched by it when given (two parts of one type and name, an unnamed pair of saves, are told apart) */
   id?: string }
@@ -216,6 +263,7 @@ export function ruleFromOverlay(item: ItemLike): Rule | undefined {
   const config = item.getFlag("midi-qol", "configSpec");
   return { identifier: overlay.identifier, rules: overlay.rules, type: overlay.type ?? item.type, ...(overlay.hasActivities?.length ? { hasActivities: overlay.hasActivities } : {}),
     ...(overlay.itemIds?.length ? { itemIds: overlay.itemIds } : {}),
+    ...(overlayNeeds(item).length ? { needsActivities: overlayNeeds(item) } : {}),
     entries: entriesOf((item.flags as Record<string, { entries?: unknown[] } | undefined>)["midi-qol"]?.entries), activities, effects,
     ...(Array.isArray(config) && config.length ? { config: config as ConfigField[] } : {}) };
 }

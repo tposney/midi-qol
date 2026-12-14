@@ -6,7 +6,8 @@ import { activityChoiceKey, isAutoChoice, rememberChoices, rememberCheckbox, rem
 import { conditionsPresent } from "./entries/conditionRemoval.js";
 import { askOwner, damageTypeOption, FIELDS_FORM, iconSelect, type FormOption } from "./askOwner.js";
 import { configSettings } from "../settings.js";
-import { evalCondition } from "../utils.js";
+import { evalCondition, findNearby, tokenForActor, updateUserTargets } from "../utils.js";
+import { confirmTargets } from "../services/targetConfirmation/service.js";
 
 /*
  * Choices: named choices an activity declares
@@ -166,9 +167,11 @@ export function nothingToChoose(declaration: ChoiceDeclaration, workflow: Workfl
   return !ownForm(context) && !!context.declaration.multi && !choiceOptions(declaration, workflow, subjects).length;
 }
 
-/** A multi choice answered with nothing ticked: the rule is not taken */
-export const emptyMulti = (declaration: ChoiceDeclaration, value: unknown) =>
-  !!resolvedDeclaration(declaration).multi && Array.isArray(value) && !value.length;
+/** A multi choice answered with nothing ticked: the rule is not taken, unless it allows none (min: 0) */
+export const emptyMulti = (declaration: ChoiceDeclaration, value: unknown) => {
+  const resolved = resolvedDeclaration(declaration);
+  return !!resolved.multi && resolved.min !== 0 && Array.isArray(value) && !value.length;
+};
 
 function configOptions(record: Record<string, { label?: string, icon?: string } | string> | undefined): ChoiceOption[] {
   return Object.entries(record ?? {}).map(([value, entry]) => ({ value, label: game.i18n?.localize(typeof entry === "string" ? entry : entry?.label ?? value) ?? value,
@@ -243,6 +246,12 @@ registerChoiceSource("config", { options: ({ declaration }) => {
 } });
 registerChoiceSource("statuses", { options: ({ declaration, workflow, subjects }) => conditionChoices(declaration, workflow, subjects) });
 registerChoiceSource("targets", { as: "token", options: context => targetsOf(context).map(token => ({ value: token.uuid ?? "", label: token.name ?? "", doc: token })) });
+// The creatures the one choosing can see
+registerChoiceSource("creatures", { as: "token", options: context => {
+  const own = tokenForActor(subjectOf(context));
+  return (own ? findNearby(null, own, Infinity, { isSeen: true, includeIncapacitated: true }) : [])
+    .map(token => ({ value: token.document.uuid ?? "", label: token.name ?? "", doc: token.document }));
+} });
 registerChoiceSource("partTypes", { options: ({ workflow }) => {
   const types = new Set<string>();
   for (const part of workflow.activity?.damage?.parts ?? []) for (const type of part.types ?? []) types.add(type);
@@ -262,6 +271,9 @@ for (const [id, table] of [["damageType", "damageTypes"], ["ability", "abilities
 // The conditions the creature has; the only one ticked
 registerChoiceKind("conditions", { label: KIND_LABEL("conditions"), preset: { source: "statuses", multi: true, selected: "optionCount === 1" } });
 registerChoiceKind("targets", { label: KIND_LABEL("targets"), preset: { source: "targets", multi: true } });
+// Creatures in sight, targeted to start with (others are added by targeting them): a use's creatures set apart before it has targets
+for (const [kind, from] of [["creatures", undefined], ["allies", ["allies"]], ["enemies", ["enemies"]]] as const)
+  registerChoiceKind(kind, { label: KIND_LABEL(kind), preset: { source: "creatures", multi: true, ...(from ? { from: [...from] } : {}) } });
 // The creature's items: a rule's filter says which (Command's Drop: its equipped weapons, shields and focuses)
 registerChoiceKind("items", { label: KIND_LABEL("items"), preset: { source: "items", multi: true } });
 registerChoiceKind("number", {
@@ -413,6 +425,9 @@ function startingChoice(declaration: ChoiceDeclaration, workflow: Workflow, subj
   return resolvedDeclaration(declaration).default;
 }
 
+/** Creatures: chosen as the user's targets, in the target confirmation */
+const confirmsTargets = (declaration: ChoiceDeclaration) => resolvedDeclaration(declaration).source === "creatures";
+
 /**
  * An entry's own choice (`choose`), asked when the entry is taken: its value, or undefined when the
  * dialog was closed. `choose.if` (an expression, checked by the caller) says when it is asked at all.
@@ -425,6 +440,19 @@ export async function askEntryChoice(declaration: ChoiceDeclaration, workflow: W
     const value = asked.get(declaration.id);
     asked.delete(declaration.id);
     return value === CLOSED ? undefined : value as ChoiceValue;
+  }
+  // The user's targets and the choice's creatures to start with; any creature added or removed in the target confirmation
+  if (confirmsTargets(declaration) && workflow.activity) {
+    // Targeted to start with (`from: ["allies"]` or `["enemies"]`): those of its side, or of another; else all it can see
+    const context = contextOf(declaration, workflow, subjects);
+    const side = context.declaration.from?.[0], own = tokenForActor(subjectOf(context))?.document.disposition;
+    const start = choiceOptions(declaration, workflow, subjects).flatMap(({ doc }) => doc instanceof TokenDocument
+      && (side === "allies" ? doc.disposition === own : side === "enemies" ? doc.disposition !== own : true) ? [doc.id] : []);
+    updateUserTargets([...[...game.user?.targets ?? []].map(token => token.id), ...start]);
+    // A use that confirms no targets (a triggered one) is not asked
+    const confirmed = ["none", "never"].includes(workflow.workflowOptions?.targetConfirmation ?? "")
+      || await confirmTargets(workflow.activity, "preTemplate", { title: title || declaration.label, anyCreature: true });
+    return confirmed ? [...game.user?.targets ?? []].map(token => token.document.uuid ?? "") : undefined;
   }
   const answers = await askChoices([declaration], workflow, subjects, title);
   return answers?.[declaration.id];
@@ -460,7 +488,7 @@ const askedTogether = new WeakMap<Workflow, Map<string, ChoiceValue | typeof CLO
  * Empowered Strikes' damage types); a closed form declines them all
  */
 export async function askEntryChoicesTogether(declarations: ChoiceDeclaration[], workflow: Workflow, subjects?: ChoiceSubjects): Promise<void> {
-  const toAsk = declarations.filter(declaration => answeredChoice(declaration, workflow, subjects) === undefined);
+  const toAsk = declarations.filter(declaration => answeredChoice(declaration, workflow, subjects) === undefined && !confirmsTargets(declaration));
   // Together only when one creature answers them all (a choice asked of the subject is asked on its own)
   if (toAsk.length < 2 || toAsk.some(declaration => resolvedDeclaration(declaration).ask === "subject")) return;
   const answers = await askChoices(toAsk, workflow, subjects);

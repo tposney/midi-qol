@@ -3,7 +3,8 @@ import { bonusEffectOf } from "./actionFields.js";
 import { trace } from "../../api/trace.js";
 import { isCasting, quietProfile } from "../useCause.js";
 import { register } from "../../api/services.js";
-import { applyTokenDamage } from "../../utils.js";
+import { applyTokenDamage, updateUserTargets } from "../../utils.js";
+import { TokenDocumentSet } from "../tokenDocumentSet.js";
 import { tokenFor } from "../tokenResolver.js";
 import { insideOf } from "../../services/interactions/carried.js";
 import { offerCastReactions } from "./castReactions.js";
@@ -655,6 +656,19 @@ async function abortAction(run: ActionRun) {
   workflow.aborted = true;
 }
 
+/**
+ * `{ type: "designate", for: <a choice of creatures> }` at use.configure: the choice's creatures are the use's chosen
+ * ones (`target.chosen`: its target condition's, and its area's rules'), in place of those targeted before it
+ */
+function designateAction(run: ActionRun) {
+  const workflow = run.context.workflow;
+  const chosen = (run.conditionData.choices as Record<string, unknown> | undefined)?.[String(run.action.for)];
+  if (!workflow || !Array.isArray(chosen)) return;
+  workflow.preSelectedTargets = new TokenDocumentSet(workflow.workflowOptions.preSelectedTargetUuids = chosen.map(String));
+  // The use takes the user's targets as its pre-selection when it goes on
+  updateUserTargets(workflow.preSelectedTargets.documents.map(document => document.id));
+}
+
 /** A damage change for the event's target (a transfer: what moves to another creature or a pool): the use's, or damage applied outside one */
 export function addTargetDamageChange(run: ActionRun, targetUuid: string, stage: DamageStage, change: DamageChange): void {
   if (run.context.damageChanges) run.context.damageChanges.push({ stage, change });
@@ -756,6 +770,7 @@ export function registerUseEvents() {
   registerAction("modifier", modifierAction);
   registerAction("damageChange", damageChangeAction);
   registerAction("abort", abortAction);
+  registerAction("designate", designateAction);
   registerAction("bonus", bonusAction);
   register("promptControls", "midi-qol.chosenDice", chosenDiceControl, { label: "midi-qol.Services.Member.rerollDice" });
   /** `{ type: "heal", formula, healingType?, to? }`: healing (`healingType`: healing or temphp): at once for `to: "self"` or a target after the use's damage, else added to the use's rolls for its targets; outside a use, at once to `to` (default the bearer) */

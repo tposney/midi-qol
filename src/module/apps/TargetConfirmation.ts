@@ -97,7 +97,7 @@ export class TargetConfirmationDialog extends HandlebarsApplicationMixin(Applica
   }
 
   static override PARTS = {
-    main: { template: "modules/midi-qol/templates/apps/TargetConfirmation/targetConfirmation.hbs" },
+    main: { template: "modules/midi-qol/templates/apps/TargetConfirmation/targetConfirmation.hbs", scrollable: [".midi-qol-target-confirmation-list"] },
     footer: { template: "templates/generic/form-footer.hbs" }
   };
 
@@ -187,6 +187,7 @@ export class TargetConfirmationDialog extends HandlebarsApplicationMixin(Applica
   }
 
   isTargetSelectable(token: Token.Implementation): boolean {
+      if (this.data.options?.anyCreature) return true;
       if (this.data.options?.workflowOptions?.includeTargets && !this.data.options.workflowOptions.includeTargets?.includes(token.document.uuid)) return false;
       if (this.data.options?.workflowOptions?.excludeTargets && this.data.options.workflowOptions.excludeTargets?.includes(token.document.uuid)) return false;
 
@@ -397,7 +398,8 @@ export class TargetConfirmationDialog extends HandlebarsApplicationMixin(Applica
   async _onFirstRender(context, options) {
     await super._onFirstRender(context, options);
     this.hookId = Hooks.on("targetToken", (user, token, targeted) => {
-      if (user !== game.user) return;
+      // Answered and closing: the targets are no longer its to check
+      if (user !== game.user || this.#callbackFired) return;
       if (game.user.targets) {
         this.validateAndUpdateTargets();
       }
@@ -456,4 +458,7 @@ export class TargetConfirmationDialog extends HandlebarsApplicationMixin(Applica
 export type TargetConfirmationOptions = Partial<ApplicationV2.Configuration> & {
   callback?: (value: unknown) => void;
   workflowOptions?: WorkflowOptions;
+  title?: string;
+  /** Any creature may be targeted, whatever the activity targets (a rule's choice of creatures) */
+  anyCreature?: boolean;
 }

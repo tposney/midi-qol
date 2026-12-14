@@ -1050,9 +1050,27 @@ section.midi-qol.tab > .sheet-tabs [data-tab] label {
   color: var(--color-text-primary);
 }
 
+/* The list takes the room the window has and scrolls; the blurb and the buttons stay in view */
+.midi-targeting {
+  max-height: calc(100vh - 20px);
+}
+
+.midi-targeting .window-content {
+  overflow: hidden;
+}
+
+.midi-targeting .window-content > form {
+  flex: 1;
+  min-height: 0;
+}
+
+.midi-targeting .window-content > .form-footer {
+  flex: none;
+}
+
 .midi-qol-target-confirmation-list {
-  overflow-y: scroll;
-  max-height: 600px;
+  flex: 1;
+  min-height: 0;
 }
 
 .midi-targeting dl .midi-qol-box dd {
