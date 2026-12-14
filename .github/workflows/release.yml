@@ -1,12 +1,22 @@
 # On a release tag (v<version>): a release for that version with the committed package/module.json and zip, and the
 # line's fixed release (latest-<line>, which the manifest URL names) given that module.json. Then, after approval in the
-# "foundry" environment, the version is published to foundryvtt.com (never for the dnd6 line: foundryvtt.com offers one
-# version per core range, with no system check, so dnd5e 5.x worlds would be offered it).
+# "foundry" environment, the version is published to foundryvtt.com.
+# Run by hand (Actions > Release > Run workflow) with an existing release tag, it only publishes that version to
+# foundryvtt.com, after the same approval: for a version released before, or one the site refused.
 name: Release
 
 on:
   push:
     tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "An existing release tag (v<version>) to publish to foundryvtt.com"
+        required: true
+        type: string
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
 
 permissions:
   contents: write
@@ -22,13 +32,15 @@ jobs:
       compatibility: ${{ steps.manifest.outputs.compatibility }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
       - name: Check the manifest
         id: manifest
         run: |
           set -euo pipefail
           f=package/module.json
           version=$(jq -r .version $f)
-          [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "::error::tag $GITHUB_REF_NAME, but package/module.json is version $version"; exit 1; }
+          [ "v$version" = "$TAG" ] || { echo "::error::tag $TAG, but package/module.json is version $version"; exit 1; }
           repo="https://github.com/$GITHUB_REPOSITORY"
           manifest=$(jq -r .manifest $f)
           line_tag=$(basename "$(dirname "$manifest")")
@@ -36,7 +48,7 @@ jobs:
             || { echo "::error::manifest $manifest is not $repo/releases/download/latest-<line>/module.json"; exit 1; }
           download=$(jq -r .download $f)
           zip=$(basename "$download")
-          [ "$download" = "$repo/releases/download/$GITHUB_REF_NAME/$zip" ] || { echo "::error::download $download is not this release's zip"; exit 1; }
+          [ "$download" = "$repo/releases/download/$TAG/$zip" ] || { echo "::error::download $download is not this release's zip"; exit 1; }
           [ -f "package/$zip" ] || { echo "::error::package/$zip is not committed"; exit 1; }
           line=${line_tag#latest-}
           {
@@ -48,13 +60,21 @@ jobs:
             echo "changelog=$(jq -r ".changelog // \"$repo/blob/$line/Changelog.md\"" $f)"
             echo "compatibility=$(jq -c .compatibility $f)"
           } >> "$GITHUB_OUTPUT"
-      - name: Version release
+      - name: The release to publish exists
+        if: github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" package/module.json "package/${{ steps.manifest.outputs.zip }}" \
-            --verify-tag --title "$GITHUB_REF_NAME" --notes "Changelog: ${{ steps.manifest.outputs.changelog }}"
+          gh release view "$TAG" > /dev/null || { echo "::error::no release $TAG (push its tag first)"; exit 1; }
+      - name: Version release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$TAG" package/module.json "package/${{ steps.manifest.outputs.zip }}" \
+            --verify-tag --title "$TAG" --notes "Changelog: ${{ steps.manifest.outputs.changelog }}"
       - name: Line release
+        if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
           LINE_TAG: ${{ steps.manifest.outputs.line_tag }}
@@ -66,7 +86,6 @@ jobs:
 
   foundry:
     needs: release
-    if: needs.release.outputs.line != 'dnd6'
     runs-on: ubuntu-latest
     environment: foundry
     steps:
@@ -77,7 +96,7 @@ jobs:
           set -euo pipefail
           [ -n "$FOUNDRY_API_TOKEN" ] || { echo "::notice::no FOUNDRY_API_TOKEN secret in this repository: not publishing"; exit 0; }
           body=$(jq -n --arg id "${{ needs.release.outputs.id }}" --arg version "${{ needs.release.outputs.version }}" \
-            --arg manifest "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/module.json" \
+            --arg manifest "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/module.json" \
             --arg notes "${{ needs.release.outputs.changelog }}" --argjson compatibility '${{ needs.release.outputs.compatibility }}' \
             '{id: $id, release: {version: $version, manifest: $manifest, notes: $notes, compatibility: $compatibility}}')
           response=$(curl -sS -X POST -H "Content-Type: application/json" -H "Authorization: $FOUNDRY_API_TOKEN" \
