@@ -1,3 +1,6 @@
+### 14.7.4
+* midi now needs Foundry 14.371 (from 14.369).
+
 ### 14.7.3
 * Fixed: the Lucky sample item (2024) gave a reroll keeping the higher and 3 points. It now follows the 2024 feat: Luck Points equal to your Proficiency Bonus; a point gives Advantage on your attack roll, ability check or saving throw (cancelling Disadvantage, not offered when you already have Advantage); a point imposes Disadvantage on an attack roll against you.
 * Added: optional bonus values `advantage` and `disadvantage` (`flags.midi-qol.optional.NAME.attack.all: advantage` and the like): the roll is given Advantage or Disadvantage after it is rolled (a second d20, or the opposite cancelled to one die), and isn't offered when the roll already has it. `optional.NAME.acOnAttack: disadvantage` imposes Disadvantage on an attack against the creature.
