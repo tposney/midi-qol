@@ -7,26 +7,34 @@ import { configSchema, configSpec, configValues } from "../lib/entries/config.js
 import { triggersFor, triggerTypeOf } from "../lib/entries/triggerTypes.js";
 import { mountEntries, type EntriesView } from "./entriesForm.js";
 import { ObjectSettings } from "./ObjectSettings.js";
+import { areaRulesOf, convertRegionRules, regionRuleCount } from "../lib/entries/areaEvents.js";
+import type { Activity } from "../../globals.js";
 
 /*
- * An item's or effect's rules (`flags.midi-qol.entries`) edited in its Midi QOL settings window, the same form as an
- * activity's Rules tab: midi's own window, whichever sheet the document uses. Saved as edited; the window draws again
- * when the document changes. Opened by the sheet's settings button where there are rules, and always from the sheet's
- * header menu (a first rule).
+ * A document's rules edited in its Midi QOL settings window (midi's rules form): an item's with its activities' and
+ * effects' under their names, an effect's, an activity's, a module's object's. Midi's own window, whichever sheet the
+ * document uses. Saved as edited; the window draws again when the document changes. Opened by Edit on the sheet's Midi
+ * rules tab, and from the sheet's header menu.
  */
 
 type RulesDocument = (Item.Implementation | ActiveEffect.Implementation) & { update(data: object): Promise<unknown> };
 /** A module's document that holds rules (registerHome: Midi QOL World's objects) */
 type HomeDocument = foundry.abstract.Document.Any & { update(data: object): Promise<unknown> };
+/** An activity: its rules are its `midiEntries` */
+type RuledActivity = Activity & { uuid: string, name?: string, item?: Item.Implementation, midiEntries?: unknown, regionBehavior?: { enabled?: boolean },
+  update(data: object, operation?: object): Promise<unknown> };
+type Ruled = RulesDocument | HomeDocument | RuledActivity;
 
 const rulesDocument = (doc: unknown): doc is RulesDocument => doc instanceof Item || doc instanceof ActiveEffect;
 const homeDocument = (doc: unknown): doc is HomeDocument => doc instanceof foundry.abstract.Document && !rulesDocument(doc) && !!entryHomeOf(doc);
+const activityDocument = (doc: unknown): doc is RuledActivity => !!doc && typeof doc === "object" && !(doc instanceof foundry.abstract.Document)
+  && "midiEntries" in doc && typeof (doc as { uuid?: unknown }).uuid === "string";
 /** Where a document's rules are kept */
-const rulesPath = (doc: unknown) => entryHomeOf(doc)?.path ?? `flags.${MODULE_ID}.entries`;
+const rulesPath = (doc: unknown) => activityDocument(doc) ? "midiEntries" : entryHomeOf(doc)?.path ?? `flags.${MODULE_ID}.entries`;
 
 const saved = (doc: RulesDocument): doc is RulesDocument & { uuid: string } => typeof doc.uuid === "string";
 
-function hasRules(doc: RulesDocument | HomeDocument): boolean {
+function hasRules(doc: Ruled): boolean {
   const list: unknown = foundry.utils.getProperty(doc, rulesPath(doc));
   return Array.isArray(list) && list.length > 0;
 }
@@ -36,19 +44,30 @@ function itemOf(doc: RulesDocument): Item.Implementation | undefined {
   return doc.parent instanceof Item ? doc.parent : undefined;
 }
 
-/** Each document's rules layout, kept while its window draws again */
-const rulesViews = new WeakMap<object, EntriesView>();
+/** Each rules holder's layout (by uuid), kept while its window draws again */
+const rulesViews = new Map<string, EntriesView>();
+function viewOf(uuid: string): EntriesView {
+  let view = rulesViews.get(uuid);
+  if (!view) rulesViews.set(uuid, view = {});
+  return view;
+}
 
 const PART = "midi-qol.rules";
 
-/** The document's Midi QOL settings at its Rules part, the rule with this id open */
-export function openRulesAt(doc: RulesDocument & { uuid: string }, id?: string) {
-  const list: unknown = foundry.utils.getProperty(doc, rulesPath(doc));
-  const at = id && Array.isArray(list) ? list.findIndex(entry => (entry as { id?: unknown } | null)?.id === id) : -1;
-  const view = rulesViews.get(doc) ?? {};
-  rulesViews.set(doc, view);
-  if (at >= 0) view.open = String(at);
-  ObjectSettings.open(doc, PART);
+/**
+ * Midi's rules form for a document (an item with its activities' and effects' rules, an effect, an activity, a
+ * module's object): its Midi QOL settings at the Rules part, one window per document, brought to the front when open
+ * @param doc the document
+ * @param rule a rule shown open: what holds it, its id
+ * @returns the window
+ */
+export function openRulesAt(doc: Ruled & { uuid: string }, rule?: { uuid: string, id: string }): ObjectSettings {
+  let holder: unknown;
+  try { holder = rule ? fromUuidSync(rule.uuid) : undefined; } catch { holder = undefined; }
+  const list: unknown = holder ? foundry.utils.getProperty(holder, rulesPath(holder)) : undefined;
+  const at = rule && Array.isArray(list) ? list.findIndex(entry => (entry as { id?: unknown } | null)?.id === rule.id) : -1;
+  if (rule && at >= 0) viewOf(rule.uuid).open = String(at);
+  return ObjectSettings.open(doc, PART);
 }
 
 /** Asks, naming what the rules can't say, then replaces the effect's OverTime changes by rules; opens its Rules part */
@@ -117,6 +136,61 @@ function overtimeLines(effect: ActiveEffect.Implementation): HTMLElement[] {
   return lines;
 }
 
+/** One holder's rules as midi's form, saved as edited, with what else is offered for them (OverTime changes, on-use lines, area rules) */
+function rulesSection(doc: Ruled, only = false): HTMLElement {
+  const section = document.createElement("div");
+  section.className = "midi-qol-rules-holder";
+  const host = document.createElement("div");
+  section.append(host);
+  const activity = activityDocument(doc);
+  // An activity is made again when its item changes: read where it is now
+  const live = (): Ruled => activity ? (fromUuidSync(doc.uuid) as RuledActivity | null) ?? doc : doc;
+  const item = activity ? doc.item : rulesDocument(doc) ? itemOf(doc) : undefined;
+  const path = rulesPath(doc);
+  const stored = (): unknown => (activity ? foundry.utils.getProperty(live(), `_source.${path}`) : undefined) ?? foundry.utils.getProperty(live(), path);
+  const owner = (doc as { parent?: unknown }).parent instanceof Actor ? (doc as { parent: Actor.Implementation }).parent : item?.parent instanceof Actor ? item.parent : null;
+  const update = (data: object) => (live() as { update(data: object, operation?: object): Promise<unknown> }).update(data, { midiQolPart: true });
+  const mount = () => mountEntries(host, {
+    view: viewOf(String(doc.uuid)),
+    // Its settings (an item's, its overlay's when it has none), saved at once
+    ...(doc instanceof Item ? { settings: { fields: configSchema(doc), values: () => configValues(doc),
+      save: (key: string, value: unknown) => update(value === undefined ? { [`flags.midi-qol.config.-=${key}`]: null } : { [`flags.midi-qol.config.${key}`]: value }) } } : {}),
+    // Only its settings: no rules shown, none added
+    ...(only ? { single: true } : {}),
+    home: activity ? "activity" : doc instanceof ActiveEffect ? "effect" : doc instanceof Item ? "item" : "object",
+    get: only ? () => [] : stored,
+    // Saved at once, and only this holder drawn again: the window's other parts keep what is not yet saved in them
+    set: async entries => { await update({ [path]: entries }); mount(); },
+    // What a rule here may be on: its actor's type's triggers, an object's own (registerTriggers)
+    events: [...triggersFor(triggerTypeOf(doc))],
+    // @ts-expect-error no dnd5e-types
+    activities: [...(item?.system.activities ?? [])].map((a: { id: string, name?: string, identifier?: string }) => ({ id: a.id, name: a.name, identifier: a.identifier })),
+    effects: (item?.effects.contents ?? []).map(e => ({ id: e.id ?? "", name: e.name })),
+    conditionParent: owner ?? item ?? null,
+    actor: owner
+  });
+  mount();
+  if (doc instanceof ActiveEffect) section.append(...overtimeLines(doc));
+  if (doc instanceof Item) section.append(...onUseTableLines(doc));
+  if (activity) section.append(...areaLines(doc));
+  return section;
+}
+
+/** An activity's area rules still in their first form (offered as rules), or at an area that does not act */
+function areaLines(activity: RuledActivity): HTMLElement[] {
+  const first = regionRuleCount(activity);
+  if (first && activity.regionBehavior?.enabled) {
+    return [statusLine(i18n("midi-qol.Entries.Area.Has").replace("{count}", String(first)),
+      { label: i18n("midi-qol.Entries.Area.Convert"), onClick: () => convertRegionRules(activity) })];
+  }
+  // Rules at the area's events do nothing until the area acts
+  if (!activity.regionBehavior?.enabled && areaRulesOf(activity).length) {
+    return [statusLine(i18n("midi-qol.Entries.Area.Off"),
+      { label: i18n("midi-qol.Entries.Area.TurnOn"), onClick: () => activity.update({ "regionBehavior.enabled": true, "target.override": true }) })];
+  }
+  return [];
+}
+
 /** An owner who may not edit rules still sets the item's settings (the part shows only those) */
 const settingsOnly = (doc: unknown): doc is Item.Implementation => doc instanceof Item && !canEditEntries(doc) && !!doc.isOwner && configSpec(doc).length > 0;
 
@@ -130,42 +204,30 @@ export function registerEntriesPart() {
   registerConfigPart(PART, {
     order: CONFIG_PARTS.rules + 1,
     rulesView: true,
-    applies: doc => (rulesDocument(doc) && (canEditEntries(doc) || settingsOnly(doc))) || (homeDocument(doc) && !!game.user?.isGM),
+    applies: doc => (rulesDocument(doc) && (canEditEntries(doc) || settingsOnly(doc))) || (homeDocument(doc) && !!game.user?.isGM)
+      || (activityDocument(doc) && canEditEntries(doc.item)),
     // An item with nothing of midi's gets no settings button
     button: doc => ((rulesDocument(doc) || homeDocument(doc)) && hasRules(doc)) || (doc instanceof ActiveEffect && overtimeChangeCount(doc) > 0)
       || (doc instanceof Item && onUseLineCount(doc) > 0),
     build: doc => {
-      if (!rulesDocument(doc) && !homeDocument(doc)) return undefined;
+      if (!rulesDocument(doc) && !homeDocument(doc) && !activityDocument(doc)) return undefined;
       const fieldset = document.createElement("fieldset");
-      const item = rulesDocument(doc) ? itemOf(doc) : undefined;
-      const path = rulesPath(doc);
-      const stored = (): unknown => foundry.utils.getProperty(doc, path);
-      if (!rulesViews.has(doc)) rulesViews.set(doc, {});
       const only = settingsOnly(doc);
-      const mount = () => mountEntries(fieldset, {
-        view: rulesViews.get(doc),
-        // Its settings (an item's, its overlay's when it has none), saved at once
-        ...(doc instanceof Item ? { settings: { fields: configSchema(doc), values: () => configValues(doc),
-          save: (key: string, value: unknown) => (doc as { update(data: object, operation?: object): Promise<unknown> }).update(value === undefined ? { [`flags.midi-qol.config.-=${key}`]: null } : { [`flags.midi-qol.config.${key}`]: value }, { midiQolPart: true }) } } : {}),
-        // Only its settings: no rules shown, none added
-        ...(only ? { single: true } : {}),
-        home: rulesDocument(doc) ? (doc instanceof ActiveEffect ? "effect" : "item") : "object",
-        get: only ? () => [] : stored,
-        // Saved at once, and only this part drawn again: the window's other parts keep what is not yet saved in them
-        set: async entries => { await (doc as { update(data: object, operation?: object): Promise<unknown> }).update({ [path]: entries }, { midiQolPart: true }); mount(); },
-        // What a rule here may be on: its actor's type's triggers, an object's own (registerTriggers)
-        events: [...triggersFor(triggerTypeOf(doc))],
+      fieldset.append(rulesSection(doc, only));
+      let on = hasRules(doc);
+      // An item's window holds all its rules: its activities' and effects' under their names
+      if (doc instanceof Item && !only) {
         // @ts-expect-error no dnd5e-types
-        activities: [...(item?.system.activities ?? [])].map((a: { id: string, name?: string, identifier?: string }) => ({ id: a.id, name: a.name, identifier: a.identifier })),
-        effects: (item?.effects.contents ?? []).map(e => ({ id: e.id ?? "", name: e.name })),
-        conditionParent: doc.parent instanceof Actor ? doc.parent : item?.parent instanceof Actor ? item.parent : item ?? null,
-        actor: doc.parent instanceof Actor ? doc.parent : item?.parent instanceof Actor ? item.parent : null
-      });
-      mount();
-      const list = stored();
-      if (doc instanceof ActiveEffect) fieldset.append(...overtimeLines(doc));
-      if (doc instanceof Item) fieldset.append(...onUseTableLines(doc));
-      return { fieldset, label: i18n("midi-qol.ActivitySheetTabs.rules"), on: Array.isArray(list) && list.length > 0, toggle: false };
+        const held: (RuledActivity | ActiveEffect.Implementation)[] = [...(doc.system.activities ?? []), ...doc.effects];
+        for (const holder of held) {
+          const heading = document.createElement("div");
+          heading.className = "midi-qol-rules-holder-name";
+          heading.textContent = `${i18n(holder instanceof ActiveEffect ? "DOCUMENT.ActiveEffect" : "midi-qol.Entries.Field.activity")}: ${holder.name ?? ""}`;
+          fieldset.append(heading, rulesSection(holder as Ruled));
+          on ||= hasRules(holder as Ruled);
+        }
+      }
+      return { fieldset, label: i18n("midi-qol.ActivitySheetTabs.rules"), on, toggle: false };
     }
   });
 }

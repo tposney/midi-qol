@@ -1,4 +1,5 @@
 import { i18n } from "../../midi-qol.js";
+import { rulesTabFor } from "./rulesSummary.js";
 import { clearFields, configPartsFor, isOwnSheet, type ConfigPart } from "../services/interactions/configSection.js";
 
 /*
@@ -9,7 +10,8 @@ import { clearFields, configPartsFor, isOwnSheet, type ConfigPart } from "../ser
 
 const { ApplicationV2 } = foundry.applications.api;
 
-type Settable = foundry.abstract.Document.Any & { uuid: string, name?: string | null, update(changes: object): Promise<unknown> };
+/** A document, or an activity (its rules) */
+type Settable = { uuid: string, name?: string | null, documentName?: string, item?: { uuid?: string | null } | null, update(changes: object): Promise<unknown> };
 
 export class ObjectSettings extends ApplicationV2 {
   static DEFAULT_OPTIONS = {
@@ -60,7 +62,8 @@ export class ObjectSettings extends ApplicationV2 {
     }
     if (!parts.some(p => p.id === this.#tab)) this.#tab = (parts.find(p => p.on) ?? parts[0])?.id;
     this.partDocuments = new Map(parts.filter(p => p.document).map(p => [p.fieldset, p.document as unknown as Settable]));
-    this.#shown = new Set([this.document.uuid, ...[...this.partDocuments.values()].map(d => d.uuid)]);
+    // An activity changes with its item
+    this.#shown = new Set([this.document.uuid, ...(this.document.item?.uuid ? [this.document.item.uuid] : []), ...[...this.partDocuments.values()].map(d => d.uuid)]);
     this.#watch([this.document, ...this.partDocuments.values()]);
     const root = document.createElement("div");
     const nav = document.createElement("nav");
@@ -131,7 +134,7 @@ export class ObjectSettings extends ApplicationV2 {
 
   /** Drawn again when a document it shows changes (a status line's Repair, another user's save) */
   #watch(documents: Settable[]) {
-    for (const name of new Set(documents.map(d => d.documentName))) {
+    for (const name of new Set(documents.map(d => (d.documentName ?? "Item") as foundry.abstract.Document.Type))) {
       const hook = `update${name}` as const;
       if (this.#hooks.some(([watched]) => watched === hook)) continue;
       // A part that saves by itself and draws itself again (rules: `midiQolPart` on its update) leaves the others' unsaved fields alone
@@ -187,8 +190,8 @@ function onRenderDocumentSheet(app: { document?: unknown }, html: HTMLElement) {
   const doc = app.document as Settable | undefined;
   // Only the document's own config (a wall's, an item's sheet), not another window about it
   if (!doc?.uuid || !isOwnSheet(app, doc) || html.querySelector("[data-midi-object-settings]")) return;
-  // An item sheet with a Midi rules tab shows the rules there: the button, in that tab, is for its other parts (a lock, an overlay)
-  const rulesTab = doc instanceof Item ? html.querySelector<HTMLElement>('.tab[data-tab="midiRules"]') : null;
+  // A sheet with a Midi rules tab shows the rules there: the button, in that tab, is for its other parts (a lock, an overlay)
+  const rulesTab = rulesTabFor(app, doc);
   const parts = configPartsFor(doc).filter(([, definition]) => (definition.button?.(doc) ?? true) && !(rulesTab && definition.rulesView));
   if (!parts.length) return;
   const row = document.createElement("div");

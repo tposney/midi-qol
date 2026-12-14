@@ -5,37 +5,31 @@ export type RuleAt = {
     uuid: string;
     id: string;
 };
-type Open = (holders: string[], rule?: RuleAt) => void;
-/** The rules of a document in words, read-only; the button or a rule opens where they are edited: drawn into the system's sheets */
+type Open = (rule?: RuleAt) => void;
+/** The rules of a document in words, read-only; Edit, or a rule, opens where they are edited: drawn into the document's sheets */
 export declare function rulesSummaryElement(groups: RulesGroup[], open: Open): HTMLElement;
+/** What holds rules: an item, an effect, an activity, a module's object */
+type Ruled = EntryDocument & {
+    uuid: string;
+};
+type RulesOpener = (document: Ruled, rule?: RuleAt) => void;
 /**
- * Into each of the sheet's listed tabs (the first that exists: sheets differ), else the end of its content; redrawn
- * each render. `always`: drawn with no rules too (the item sheet's own tab)
+ * What the Midi rules tab's Edit opens, in place of midi's rules form (the editor module's window); the returned
+ * function puts midi's back. One window per document: asked again, the opener brings its window to the front.
  */
-export declare function drawRulesSummary(root: HTMLElement, places: {
-    selector: string;
-    groups: RulesGroup[];
-    always?: boolean;
-}[], open: Open): void;
-/** A sheet the summary is drawn in: where it is, and how to leave it */
-export interface RulesSheet {
-    element?: HTMLElement;
-    position: {
-        left?: number | null;
-        top?: number | null;
-        width?: number | null;
-    };
-    close(): Promise<unknown>;
-    changeTab?(tab: string, group: string): void;
-}
-/** `holders`: what holds the rules the summary shows (uuids: the item, activities, effects), in its order; `rule`: the one clicked */
-type RulesOpener = (sheet: RulesSheet, document: EntryDocument, holders: string[], rule?: RuleAt) => void;
-/** What the summary's button opens, in place of midi's rules form; the returned function puts midi's back */
 export declare function setRulesOpener(open: RulesOpener): () => void;
-/** What the item sheet's Midi rules tab shows in place of the summary: drawn into the tab each render */
-type RulesTabView = (item: Item.Implementation, tab: HTMLElement, sheet: RulesSheet) => void | Promise<void>;
-/** The item sheet's Midi rules tab drawn by `view` (the editor's automation view); the returned function puts midi's summary back */
-export declare function setRulesTabView(view: RulesTabView): () => void;
-/** The document's rules in words on the system's sheets, which have no place for them: an item's by its activities and by its effects */
+type TabbedApp = {
+    element?: HTMLElement | null;
+    tabGroups?: Record<string, string | null | undefined>;
+};
+/** The Midi rules tab of a document's own sheet, for what else goes in it (the settings button); none: not a sheet with one */
+export declare function rulesTabFor(app: unknown, document: unknown): HTMLElement | undefined;
+/**
+ * The document's rules in words with Edit, in its sheet's Midi rules tab (a sheet without tabs: at the end of its
+ * content); drawn again each render
+ * @param place where, when not the sheet's tab (an activity sheet's Rules tab)
+ */
+export declare function drawRulesSummary(app: TabbedApp, document: Ruled, place?: HTMLElement | null): void;
+/** Every sheet of a document that can hold rules: its Midi rules tab, the rules in words with Edit */
 export declare function registerRulesSummary(): void;
 export {};

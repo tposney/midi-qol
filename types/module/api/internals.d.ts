@@ -1,7 +1,7 @@
 import { defineService, entries, register, reportServiceProblem } from "./services.js";
 import { ConditionBuilder, mountConditionRows } from "../apps/ConditionBuilder.js";
 import { mountEntries } from "../apps/entriesForm.js";
-import { drawRulesSummary, setRulesOpener, setRulesTabView } from "../apps/rulesSummary.js";
+import { drawRulesSummary, setRulesOpener } from "../apps/rulesSummary.js";
 import { automationNotes } from "../lib/entries/automations.js";
 import { conditionText } from "../lib/entries/conditionVocabulary.js";
 import { configOptions, configSchema } from "../lib/entries/config.js";
@@ -21,6 +21,7 @@ import { activityOvertimeEntries, overtimeEntries } from "../lib/entries/overtim
 import { recipe, recipesFor } from "../lib/entries/recipes.js";
 import { describeRuleFor, itemOfEffect, matchesRole, ruleFor, unusedRuleFor } from "../lib/entries/rules.js";
 import { rulesInWords } from "../lib/entries/rulesSummary.js";
+import { openRulesAt } from "../apps/entriesPart.js";
 import { formatRuleText, parseRuleText } from "../lib/entries/ruleText.js";
 import { conditionInWords, entrySentence, triggerGroups } from "../lib/entries/sentences.js";
 import { triggerTypeOf, triggersFor } from "../lib/entries/triggerTypes.js";
@@ -120,12 +121,12 @@ export declare const internals: {
     readonly registeredEvents: typeof registeredEvents;
     readonly reportServiceProblem: typeof reportServiceProblem;
     readonly ruleFor: typeof ruleFor;
+    readonly openRulesAt: typeof openRulesAt;
     readonly rulesInWords: typeof rulesInWords;
     readonly sectionValues: typeof sectionValues;
     readonly setOverlayChange: typeof setOverlayChange;
     readonly setOverlayOpener: typeof setOverlayOpener;
     readonly setRulesOpener: typeof setRulesOpener;
-    readonly setRulesTabView: typeof setRulesTabView;
     readonly specialDurationChoices: Record<string, string>;
     readonly storedWhoName: typeof storedWhoName;
     readonly termName: typeof termName;

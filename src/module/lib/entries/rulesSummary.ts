@@ -13,10 +13,18 @@ type Held = { entry: Entry, home: EntryHome, document: Holder };
 
 /**
  * An item's entries grouped by what holds them (the item, each activity, each effect and enchantment), an activity's or
- * an effect's own. A registered rule's or overlay's count as the document's; an enchantment not yet applied (the
+ * an effect's own, a module's object's. A registered rule's or overlay's count as the document's; an enchantment not yet applied (the
  * enchanting item's own copy) is read from its flags, as it will be once applied.
  */
-export function rulesInWords(document: Item.Implementation | ActiveEffect.Implementation | Activity): RulesGroup[] {
+export function rulesInWords(document: Item.Implementation | ActiveEffect.Implementation | Activity | foundry.abstract.Document.Any): RulesGroup[] {
+  // A module's object: its own rules
+  if (document instanceof foundry.abstract.Document && !(document instanceof Item) && !(document instanceof ActiveEffect)) {
+    const rules = entriesOfDocument(document as never).map(entry => {
+      const sentence = entrySentence(entry, { home: "object" });
+      return { id: entry.id, lines: sentence.lines.map(line => ({ indent: line.indent, text: line.parts.map(p => p.text).join(" ").replace(/\s+/g, " ").trim() })), options: sentence.options };
+    });
+    return rules.length ? [{ label: "", uuid: document.uuid ?? "", effect: false, rules }] : [];
+  }
   const item = document instanceof Item ? document : document instanceof ActiveEffect ? (document.parent instanceof Item ? document.parent : undefined) : document.item as Item.Implementation | undefined;
   const held: Held[] = item ? allItemEntries(item).map(f => ({ entry: f.entry, home: f.home, document: f.document as Holder })) : [];
   const effects = item ? [...item.effects] : document instanceof ActiveEffect ? [document] : [];

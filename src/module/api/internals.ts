@@ -8,7 +8,7 @@ import { i18n, specialDurationChoices } from "../../midi-qol.js";
 import { defineService, entries, register, reportServiceProblem } from "./services.js";
 import { ConditionBuilder, mountConditionRows } from "../apps/ConditionBuilder.js";
 import { mountEntries } from "../apps/entriesForm.js";
-import { drawRulesSummary, setRulesOpener, setRulesTabView } from "../apps/rulesSummary.js";
+import { drawRulesSummary, setRulesOpener } from "../apps/rulesSummary.js";
 import { automationNotes } from "../lib/entries/automations.js";
 import { conditionText } from "../lib/entries/conditionVocabulary.js";
 import { configOptions, configSchema } from "../lib/entries/config.js";
@@ -28,6 +28,7 @@ import { activityOvertimeEntries, overtimeEntries } from "../lib/entries/overtim
 import { recipe, recipeHint, recipeLabel, recipesFor } from "../lib/entries/recipes.js";
 import { describeRuleFor, itemOfEffect, matchesRole, ruleFor, unusedRuleFor } from "../lib/entries/rules.js";
 import { rulesInWords } from "../lib/entries/rulesSummary.js";
+import { openRulesAt } from "../apps/entriesPart.js";
 import { formatRuleText, parseRuleText } from "../lib/entries/ruleText.js";
 import { conditionInWords, entrySentence, triggerGroups } from "../lib/entries/sentences.js";
 import { triggerTypeOf, triggersFor } from "../lib/entries/triggerTypes.js";
@@ -119,12 +120,12 @@ export const internals = {
   get registeredEvents() { return registeredEvents; },
   get reportServiceProblem() { return reportServiceProblem; },
   get ruleFor() { return ruleFor; },
+  get openRulesAt() { return openRulesAt; },
   get rulesInWords() { return rulesInWords; },
   get sectionValues() { return sectionValues; },
   get setOverlayChange() { return setOverlayChange; },
   get setOverlayOpener() { return setOverlayOpener; },
   get setRulesOpener() { return setRulesOpener; },
-  get setRulesTabView() { return setRulesTabView; },
   get specialDurationChoices() { return specialDurationChoices; },
   get storedWhoName() { return storedWhoName; },
   get termName() { return termName; },

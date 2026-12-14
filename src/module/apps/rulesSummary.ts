@@ -1,14 +1,14 @@
 import { i18n, MODULE_ID } from "../../midi-qol.js";
-import { canEditEntries, type EntryDocument } from "../lib/entries/homes.js";
+import { canEditEntries, entryHomeOf, type EntryDocument } from "../lib/entries/homes.js";
 import { rulesInWords, type RulesGroup } from "../lib/entries/rulesSummary.js";
 import { openRulesAt } from "./entriesPart.js";
 import { isOwnSheet } from "../services/interactions/configSection.js";
 
 /** A rule of the summary: what holds it, its id */
 export type RuleAt = { uuid: string, id: string };
-type Open = (holders: string[], rule?: RuleAt) => void;
+type Open = (rule?: RuleAt) => void;
 
-/** The rules of a document in words, read-only; the button or a rule opens where they are edited: drawn into the system's sheets */
+/** The rules of a document in words, read-only; Edit, or a rule, opens where they are edited: drawn into the document's sheets */
 export function rulesSummaryElement(groups: RulesGroup[], open: Open): HTMLElement {
   const make = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string) => {
     const element = document.createElement(tag);
@@ -19,18 +19,19 @@ export function rulesSummaryElement(groups: RulesGroup[], open: Open): HTMLEleme
   const section = make("section", "midi-qol-rules-summary");
   const head = make("header", "midi-qol-rules-summary-head");
   head.append(make("i", "fa-solid fa-diagram-project"), make("strong", "", i18n("midi-qol.RulesSummary.Title")));
-  const link = make("button", "midi-qol-rules-summary-open", i18n("midi-qol.RulesSummary.Open"));
+  const link = make("button", "midi-qol-rules-summary-open");
   link.type = "button";
-  const holders = () => groups.filter(g => g.rules.length).map(g => g.uuid);
-  link.addEventListener("click", event => { event.preventDefault(); event.stopPropagation(); open(holders()); });
+  link.append(make("i", "fa-solid fa-pen-to-square"), ` ${i18n("midi-qol.RulesSummary.Edit")}`);
+  link.addEventListener("click", event => { event.preventDefault(); event.stopPropagation(); open(); });
   head.append(link);
   section.append(head);
+  if (!groups.some(g => g.rules.length)) section.append(make("p", "hint midi-qol-rules-summary-none", i18n("midi-qol.RulesSummary.None")));
   for (const group of groups) {
     if (group.label) section.append(make("h5", "midi-qol-rules-summary-holder", group.label));
     const list = make("ul", "midi-qol-rules-summary-list");
     for (const rule of group.rules) {
       const row = make("li", "midi-qol-rules-summary-rule");
-      row.addEventListener("click", event => { event.preventDefault(); event.stopPropagation(); open(holders(), { uuid: group.uuid, id: rule.id }); });
+      row.addEventListener("click", event => { event.preventDefault(); event.stopPropagation(); open({ uuid: group.uuid, id: rule.id }); });
       for (const line of rule.lines) {
         const div = make("div", "", line.text);
         if (line.indent) div.style.paddingLeft = `${line.indent * 16}px`;
@@ -44,70 +45,25 @@ export function rulesSummaryElement(groups: RulesGroup[], open: Open): HTMLEleme
   return section;
 }
 
+/** What holds rules: an item, an effect, an activity, a module's object */
+type Ruled = EntryDocument & { uuid: string };
+type RulesOpener = (document: Ruled, rule?: RuleAt) => void;
+
+let opener: RulesOpener = (document, rule) => openRulesAt(document as Parameters<typeof openRulesAt>[0], rule);
 /**
- * Into each of the sheet's listed tabs (the first that exists: sheets differ), else the end of its content; redrawn
- * each render. `always`: drawn with no rules too (the item sheet's own tab)
+ * What the Midi rules tab's Edit opens, in place of midi's rules form (the editor module's window); the returned
+ * function puts midi's back. One window per document: asked again, the opener brings its window to the front.
  */
-export function drawRulesSummary(root: HTMLElement, places: { selector: string, groups: RulesGroup[], always?: boolean }[], open: Open): void {
-  root.querySelectorAll(".midi-qol-rules-summary").forEach(old => old.remove());
-  for (const place of places) {
-    if (!place.always && !place.groups.some(g => g.rules.length)) continue;
-    const target = root.querySelector<HTMLElement>(place.selector) ?? root.querySelector<HTMLElement>(".window-content");
-    // The item sheet's own tab: first in it (the settings button after)
-    if (place.always) target?.prepend(rulesSummaryElement(place.groups, open));
-    else target?.append(rulesSummaryElement(place.groups, open));
-  }
-}
-
-/** A sheet the summary is drawn in: where it is, and how to leave it */
-export interface RulesSheet {
-  element?: HTMLElement;
-  position: { left?: number | null, top?: number | null, width?: number | null };
-  close(): Promise<unknown>;
-  changeTab?(tab: string, group: string): void;
-}
-/** `holders`: what holds the rules the summary shows (uuids: the item, activities, effects), in its order; `rule`: the one clicked */
-type RulesOpener = (sheet: RulesSheet, document: EntryDocument, holders: string[], rule?: RuleAt) => void;
-
-type Opened = { render(options: object): Promise<unknown>, changeTab?(tab: string, group: string): void };
-
-/**
- * Where rules are edited: the first of the summary's holders, in its own place (an item's or an effect's Midi QOL
- * settings; an activity's sheet, at its Rules tab)
- */
-const openRules: RulesOpener = (sheet, document, holders, rule) => {
-  const found: unknown = [...(rule ? [rule.uuid] : []), ...holders].map(uuid => { try { return fromUuidSync(uuid); } catch { return undefined; } }).find(Boolean) ?? document;
-  if (found instanceof Item || found instanceof ActiveEffect) {
-    if (found.uuid) openRulesAt(found as typeof found & { uuid: string }, rule?.uuid === found.uuid ? rule.id : undefined);
-    return;
-  }
-  // An activity: its own sheet (this one, when the summary is on it)
-  const activitySheet = (found as { sheet?: Opened } | undefined)?.sheet;
-  const rulesTab = (app: Opened) => { app.changeTab?.("midi-qol", "sheet"); app.changeTab?.("rules", "midi-qol"); };
-  if (!activitySheet || activitySheet === (sheet as unknown)) return rulesTab(sheet as unknown as Opened);
-  void activitySheet.render({ force: true }).then(() => rulesTab(activitySheet));
-};
-let opener: RulesOpener = openRules;
-/** What the summary's button opens, in place of midi's rules form; the returned function puts midi's back */
 export function setRulesOpener(open: RulesOpener): () => void {
+  const before = opener;
   opener = open;
-  return () => { if (opener === open) opener = openRules; };
+  return () => { if (opener === open) opener = before; };
 }
 
 const SHEET_WIDTH = 720;
-
-/** What the item sheet's Midi rules tab shows in place of the summary: drawn into the tab each render */
-type RulesTabView = (item: Item.Implementation, tab: HTMLElement, sheet: RulesSheet) => void | Promise<void>;
-let tabView: RulesTabView | undefined;
-/** The item sheet's Midi rules tab drawn by `view` (the editor's automation view); the returned function puts midi's summary back */
-export function setRulesTabView(view: RulesTabView): () => void {
-  tabView = view;
-  return () => { if (tabView === view) tabView = undefined; };
-}
-
 const RULES_TAB = "midiRules";
 
-/** dnd5e's item sheets (the container sheet copied the tabs and parts it inherits): a Midi rules tab, the summary drawn into it */
+/** dnd5e's item sheets (the container sheet copied the tabs and parts it inherits): a Midi rules tab of their own */
 function addRulesTab() {
   type TabbedSheet = { TABS: { tab: string, label: string, condition?: (document: unknown) => boolean }[], PARTS: Record<string, object> };
   const sheets = globalThis.dnd5e?.applications?.item as Record<string, TabbedSheet | undefined> | undefined;
@@ -118,41 +74,93 @@ function addRulesTab() {
   }
 }
 
-/** The document's rules in words on the system's sheets, which have no place for them: an item's by its activities and by its effects */
+type TabbedApp = { element?: HTMLElement | null, tabGroups?: Record<string, string | null | undefined> };
+
+/**
+ * A sheet's Midi rules tab: its own (dnd5e's item sheets), else one added to its first tab group, as that group's tabs
+ * are drawn (Foundry changes tabs by what is in the window). None for a sheet without tabs.
+ */
+function rulesTabOf(app: TabbedApp): HTMLElement | undefined {
+  const root = app.element;
+  if (!root) return undefined;
+  const own = root.querySelector<HTMLElement>(`.tab[data-tab="${RULES_TAB}"]:not([data-midi-rules-tab])`);
+  if (own) return own;
+  const sample = root.querySelector<HTMLElement>('.window-content nav.tabs [data-action="tab"][data-group][data-tab]:not([data-midi-rules-tab])');
+  const group = sample?.dataset.group;
+  const panels = group ? Array.from(root.querySelectorAll<HTMLElement>(`.window-content .tab[data-group="${group}"]:not([data-midi-rules-tab])`)) : [];
+  const last = panels.at(-1);
+  if (!sample?.parentElement || !group || !last) return undefined;
+  let link = sample.parentElement.querySelector<HTMLElement>(":scope > [data-midi-rules-tab]");
+  if (!link) {
+    // As the sheet draws its own tabs: one of them, with midi's icon and name
+    link = sample.cloneNode(true) as HTMLElement;
+    link.classList.remove("active");
+    link.removeAttribute("aria-pressed");
+    link.removeAttribute("data-tooltip");
+    Object.assign(link.dataset, { action: "tab", group, tab: RULES_TAB, midiRulesTab: "true" });
+    const icon = link.querySelector("i");
+    const label = link.querySelector("span") ?? link;
+    if (icon) icon.className = "fa-solid fa-diagram-project";
+    if (label === link && icon) link.replaceChildren(icon, ` ${i18n("midi-qol.RulesSummary.Title")}`);
+    else label.textContent = i18n("midi-qol.RulesSummary.Title");
+    sample.parentElement.append(link);
+  }
+  let section = last.parentElement?.querySelector<HTMLElement>(`:scope > .tab[data-midi-rules-tab]`);
+  if (!section) {
+    section = document.createElement("section");
+    section.className = "tab scrollable midi-qol-rules-tab";
+    Object.assign(section.dataset, { group, tab: RULES_TAB, midiRulesTab: "true" });
+    last.after(section);
+  }
+  const active = app.tabGroups?.[group] === RULES_TAB;
+  link.classList.toggle("active", active);
+  section.classList.toggle("active", active);
+  return section;
+}
+
+/** Whether the user edits the rules this document holds: an item's or effect's (canEditEntries), a module's object's (GMs) */
+function holdsRules(document: unknown): document is Ruled & foundry.abstract.Document.Any {
+  if (document instanceof Item || document instanceof ActiveEffect) return canEditEntries(document);
+  return document instanceof foundry.abstract.Document && !!entryHomeOf(document) && !!game.user?.isGM;
+}
+
+/** The Midi rules tab of a document's own sheet, for what else goes in it (the settings button); none: not a sheet with one */
+export function rulesTabFor(app: unknown, document: unknown): HTMLElement | undefined {
+  return holdsRules(document) && isOwnSheet(app, document) ? rulesTabOf(app as TabbedApp) : undefined;
+}
+
+/**
+ * The document's rules in words with Edit, in its sheet's Midi rules tab (a sheet without tabs: at the end of its
+ * content); drawn again each render
+ * @param place where, when not the sheet's tab (an activity sheet's Rules tab)
+ */
+export function drawRulesSummary(app: TabbedApp, document: Ruled, place?: HTMLElement | null): void {
+  const root = app.element;
+  if (!root) return;
+  root.querySelectorAll(".midi-qol-rules-summary").forEach(old => old.remove());
+  let groups: RulesGroup[] = [];
+  try { groups = rulesInWords(document as unknown as Parameters<typeof rulesInWords>[0]); } catch (err) { console.warn("midi-qol | rules summary", err); }
+  const summary = rulesSummaryElement(groups, rule => opener(document, rule));
+  const tab = place ?? rulesTabOf(app);
+  if (tab) tab.prepend(summary);
+  else (root.querySelector(".window-content") ?? root).append(summary);
+}
+
+/** Every sheet of a document that can hold rules: its Midi rules tab, the rules in words with Edit */
 export function registerRulesSummary() {
   addRulesTab();
-  const summary = (sheet: RulesSheet, document: EntryDocument, places: (groups: RulesGroup[]) => { selector: string, groups: RulesGroup[], always?: boolean }[]) => {
-    if (!sheet.element) return;
-    let groups: RulesGroup[] = [];
-    try { groups = rulesInWords(document as unknown as Parameters<typeof rulesInWords>[0]); } catch (err) { console.warn("midi-qol | rules summary", err); }
-    drawRulesSummary(sheet.element, places(groups), (holders, rule) => opener(sheet, document, holders, rule));
-  };
   Hooks.on("renderDocumentSheetV2", (app: foundry.applications.api.DocumentSheetV2.Any) => {
     const document = app.document;
     // Only the document's own sheets
-    if (!(document instanceof Item || document instanceof ActiveEffect) || !isOwnSheet(app, document) || !canEditEntries(document)) return;
+    if (!holdsRules(document) || !document.uuid || !isOwnSheet(app, document)) return;
     // The system's item sheet opens narrow and can't be resized: wider, however it was opened
     if (document instanceof Item && Number(app.position.width) < SHEET_WIDTH) app.setPosition({ width: SHEET_WIDTH });
-    // An item's in its sheet's Midi rules tab: the view set for it (the editor's), else the summary
-    const tab = document instanceof Item ? app.element?.querySelector<HTMLElement>(`.tab[data-tab="${RULES_TAB}"]`) : null;
-    if (tab && tabView) {
-      tab.querySelectorAll(".midi-qol-rules-summary").forEach(old => old.remove());
-      // Its own place at the top of the tab: what else the tab holds (the settings button) stays
-      let view = tab.querySelector<HTMLElement>(":scope > .midi-qol-rules-tab-view");
-      if (!view) { view = window.document.createElement("div"); view.className = "midi-qol-rules-tab-view"; tab.prepend(view); }
-      void Promise.resolve(tabView(document as Item.Implementation, view, app as unknown as RulesSheet)).catch(err => console.warn("midi-qol | rules tab", err));
-      return;
-    }
-    // Other item sheets: by its activities and by its effects; an effect's on its changes
-    summary(app as unknown as RulesSheet, document as unknown as EntryDocument, groups => tab
-      ? [{ selector: `.tab[data-tab="${RULES_TAB}"]`, groups, always: true }]
-      : document instanceof Item
-        ? [{ selector: '.tab[data-tab="activities"]', groups: groups.filter(g => !g.effect) }, { selector: '.tab[data-tab="effects"]', groups: groups.filter(g => g.effect) }]
-        : [{ selector: '.tab[data-tab="changes"]', groups }]);
+    drawRulesSummary(app as unknown as TabbedApp, document as unknown as Ruled);
   });
   Hooks.on("renderActivitySheet", app => {
-    const sheet = app as RulesSheet & { activity?: EntryDocument & { item?: { isOwner?: boolean } } };
+    const sheet = app as TabbedApp & { activity?: Ruled & { item?: { isOwner?: boolean } } };
     if (!sheet.activity || !canEditEntries(sheet.activity.item)) return;
-    summary(sheet, sheet.activity, groups => [{ selector: '.tab[data-tab="effect"]', groups }]);
+    // midi's sheets have a Rules tab under Midi QOL; another's gets the tab
+    drawRulesSummary(sheet, sheet.activity, sheet.element?.querySelector<HTMLElement>(".midi-qol-rules-host"));
   });
 }

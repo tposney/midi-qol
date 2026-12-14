@@ -1,7 +1,12 @@
 declare const ApplicationV2: typeof import("fvtt-types/src/foundry/client/applications/api/application.mjs").default;
-type Settable = foundry.abstract.Document.Any & {
+/** A document, or an activity (its rules) */
+type Settable = {
     uuid: string;
     name?: string | null;
+    documentName?: string;
+    item?: {
+        uuid?: string | null;
+    } | null;
     update(changes: object): Promise<unknown>;
 };
 export declare class ObjectSettings extends ApplicationV2 {

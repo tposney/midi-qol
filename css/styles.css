@@ -2653,6 +2653,8 @@ fieldset.midi-qol-use-options .midi-qol-use-options-cost { opacity: 0.8; }
 .midi-qol-rules-summary-head { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
 .midi-qol-rules-summary-head .midi-qol-rules-summary-open { flex: 0 0 auto; width: auto; margin-left: auto; height: auto; line-height: 1.4; padding: 1px 8px; font-size: var(--font-size-12); }
 .midi-qol-rules-summary-holder { margin: 6px 0 2px; font-weight: bold; }
+.midi-qol-rules-holder-name { margin: 10px 0 2px; padding-top: 6px; border-top: 1px solid var(--color-border-light-2, #999); font-weight: bold; }
+.midi-qol-rules-summary-none { margin: 0; }
 .midi-qol-rules-summary-list { margin: 0; padding-left: 18px; }
 .midi-qol-rules-summary-list li { margin-bottom: 4px; }
 .midi-qol-rules-summary-list li.midi-qol-rules-summary-rule { cursor: pointer; border-radius: 3px; }
