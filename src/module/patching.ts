@@ -1,5 +1,5 @@
 import { clickToAttackTakes } from "./services/clickToAttack/service.js";
-import { removedByOverlay } from "./lib/entries/overlays.js";
+import { overlayMarkerOff, removedByOverlay } from "./lib/entries/overlays.js";
 import { entries, reportServiceProblem } from "./api/services.js";
 import { MIDI_ROLL_ADAPTERS } from "./services/rollRequests/ids.js";
 import type { RollAdapter } from "./services/rollRequests/types.js";
@@ -210,9 +210,10 @@ export function initPatching() {
   libWrapper.register(MODULE_ID, "CONFIG.Item.documentClass.prototype.getRollData", itemGetRollData, "WRAPPER");
   libWrapper.register(MODULE_ID, "CONFIG.Item.documentClass.prototype.dependentOrigin", itemDependentOrigin, "MIXED");
   libWrapper.register(MODULE_ID, "CONFIG.ActiveEffect.documentClass.prototype._preCreate", _preCreateActiveEffect, "WRAPPER");
-  // An item's effect or enchantment its overlay takes away is suppressed while the overlay acts
+  // An item's effect or enchantment its overlay takes away is suppressed while the overlay acts; the overlay's own
+  // marker is suppressed while the overlay may not act on the item
   libWrapper.register(MODULE_ID, "CONFIG.ActiveEffect.documentClass.prototype.isSuppressed", function (this: ActiveEffect.Implementation, wrapped: () => boolean) {
-    return wrapped() || removedByOverlay(this);
+    return wrapped() || removedByOverlay(this) || overlayMarkerOff(this);
   }, "WRAPPER");
   libWrapper.register(MODULE_ID, "CONFIG.Dice.D20Roll.prototype.configureModifiers", _configureModifiers, "WRAPPER");
   libWrapper.register(MODULE_ID, "dnd5e.applications.actor.BaseActorSheet.prototype._prepareItem", _prepareItem, "WRAPPER");

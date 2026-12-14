@@ -18,7 +18,8 @@ import { registerCreatureSettings, type CreatureSettings } from "./config.js";
  *
  * On or off: the world setting Overlay items and its source's own switch (lib/entries/rules.ts: sources), which an
  * item's overlayMode (Default / Enable / Disable, on its sheet) overrides. An item overlays don't apply to has no
- * overlay rule, and its marker is disabled (dnd5e suppresses what the marker added); turned back on, it is enabled.
+ * overlay rule, and its marker is suppressed (overlayMarkerOff: dnd5e then leaves out its changes and what it added).
+ * Nothing is written to switch one: the settings are read as the item is prepared.
  */
 
 export type OverlayMode = "default" | "enable" | "disable";
@@ -112,19 +113,32 @@ export function removedByOverlay(effect: ActiveEffect.Implementation): boolean {
   const item = effect.parent;
   if (!(item instanceof Item) || !effect.id) return false;
   for (const other of item.effects) {
-    if (other === effect || other.disabled) continue;
-    if (markerOf(other)?.removed?.effects?.includes(effect.id)) return true;
+    if (other !== effect && markerOf(other)?.removed?.effects?.includes(effect.id) && markerActs(other, item)) return true;
   }
   return false;
+}
+
+/** Whether an item's marker acts: not disabled, its overlay allowed to act on the item. Never by the marker's isSuppressed, which asks here. */
+const markerActs = (marker: ActiveEffect.Implementation, item: Item.Implementation) => !marker.disabled && overlayStands(item);
+
+/**
+ * Whether an effect is an item's marker whose overlay may not act on the item (overlays off for it, or other automation
+ * on it). dnd5e's isSuppressed asks (patching.ts): a suppressed marker's changes and what it added are left out, with
+ * nothing written to the item.
+ */
+export function overlayMarkerOff(effect: ActiveEffect.Implementation): boolean {
+  const item = effect.parent;
+  return item instanceof Item && !!markerOf(effect) && !overlayStands(item);
 }
 
 /** The ids of an item's activities and effects its overlay takes away (while its marker acts) */
 export function overlayRemovedParts(item: Item.Implementation): { activities: Set<string>, effects: Set<string> } {
   const removed = { activities: new Set<string>(), effects: new Set<string>() };
   for (const effect of item.effects) {
-    const marker = effect.disabled ? undefined : markerOf(effect);
-    for (const id of marker?.removed?.activities ?? []) removed.activities.add(id);
-    for (const id of marker?.removed?.effects ?? []) removed.effects.add(id);
+    const marker = markerOf(effect);
+    if (!marker || !markerActs(effect, item)) continue;
+    for (const id of marker.removed?.activities ?? []) removed.activities.add(id);
+    for (const id of marker.removed?.effects ?? []) removed.effects.add(id);
   }
   return removed;
 }
@@ -227,25 +241,40 @@ const catGuardOn = () => {
 /** Items this client is deleting (a request in flight): the guard leaves them alone */
 const deleting = new Set<string>();
 
-async function syncCatGuard(item: Item.Implementation): Promise<void> {
+/** The item's CAT guard flags as they should now be, as an update of its flags; none: they are right */
+function catGuardFlags(item: Item.Implementation): NonNullable<Item.UpdateData["flags"]> | undefined {
   const guard: CatGuard | undefined = item.getFlag(MODULE_ID, "overlayGuard");
   const ignored = !!item.getFlag("cat", "ignoreItem");
   const stands = overlayStands(item) && !!overlayFor(item);
   const gone = () => new foundry.data.operators.ForcedDeletion();
-  // An item deleted meanwhile (a cleanup, a replaced item) is left alone; any other failure is reported
-  const write = async (flags: NonNullable<Item.UpdateData["flags"]>) => {
-    if (!stillHeld(item) || deleting.has(item.uuid ?? "")) return;
-    try { await item.update({ flags }); }
-    catch (err) { if (stillHeld(item) && !deleting.has(item.uuid ?? "")) throw err; }
-  };
-  if (stands && catGuardOn()) {
-    if (!guard && !ignored) await write({ cat: { ignoreItem: true }, [MODULE_ID]: { overlayGuard: "set" } });
-    return;
-  }
+  if (stands && catGuardOn()) return !guard && !ignored ? { cat: { ignoreItem: true }, [MODULE_ID]: { overlayGuard: "set" } } : undefined;
   // The world setting off: midi's tick goes, the user's own choices stay; no overlay: nothing of midi's stays.
   // Recorded and unticked in one update, so the untick check (updateItem) never reads it as the user's.
-  if (guard === "set") await write({ ...(ignored ? { cat: { ignoreItem: gone() } } : {}), [MODULE_ID]: { overlayGuard: gone() } });
-  else if (guard === "declined" && !stands) await write({ [MODULE_ID]: { overlayGuard: gone() } });
+  if (guard === "set") return { ...(ignored ? { cat: { ignoreItem: gone() } } : {}), [MODULE_ID]: { overlayGuard: gone() } };
+  if (guard === "declined" && !stands) return { [MODULE_ID]: { overlayGuard: gone() } };
+  return undefined;
+}
+
+type ItemUpkeep = Item.UpdateData & { _id: string };
+
+/**
+ * What midi keeps right on the item itself, as one update of it: its CAT guard flags, and a marker left disabled
+ * enabled (an earlier version switched overlays off by disabling markers)
+ */
+function itemUpkeep(item: Item.Implementation): ItemUpkeep | undefined {
+  const flags = catGuardFlags(item);
+  const effects = item.effects.contents.filter(e => e.disabled && markerOf(e)).map(e => ({ _id: e.id!, disabled: false }));
+  if (!flags && !effects.length) return undefined;
+  return { _id: item.id!, ...(flags ? { flags } : {}), ...(effects.length ? { effects } : {}) };
+}
+
+/** An actor's items' upkeep in one request. An item deleted meanwhile (a cleanup, a replaced item) is left alone; any other failure is reported */
+async function writeUpkeep(actor: Actor.Implementation, updates: ItemUpkeep[]): Promise<void> {
+  const held = () => updates.filter(u => actor.items.has(u._id) && !deleting.has(actor.items.get(u._id)?.uuid ?? ""));
+  const now = held();
+  if (!now.length) return;
+  try { await actor.updateEmbeddedDocuments("Item", now); }
+  catch (err) { if (held().length === now.length) throw err; }
 }
 
 const stillHeld = (item: Item.Implementation) => item.parent instanceof Actor && item.parent.items.get(item.id!) === item;
@@ -255,15 +284,19 @@ const overlayChecks = new Map<string, Promise<boolean>>();
  * Add (or replace, for a new version) the data part of the overlay matching the item, if it lacks anything. One check
  * at a time per item: settings changes and item updates each start one, and two at once would both change its marker.
  * @param item an actor's item; one not on an actor is left alone
+ * @param upkeep given: what is to be kept on the item itself (itemUpkeep) is added to it, for its actor's one write
  */
-export function applyOverlayData(item: Item.Implementation): Promise<boolean> {
+export function applyOverlayData(item: Item.Implementation, upkeep?: ItemUpkeep[]): Promise<boolean> {
   const key = item.uuid ?? "";
   const check = (overlayChecks.get(key) ?? Promise.resolve(false)).catch(() => false)
     .then(async () => {
       if (!stillHeld(item)) return false;
       // An item deleted while its overlay was being added: nothing left to change
       const changed = await applyOverlayDataNow(item).catch((err: unknown) => { if (stillHeld(item)) throw err; return false; });
-      if (stillHeld(item)) await syncCatGuard(item);
+      const update = stillHeld(item) ? itemUpkeep(item) : undefined;
+      // One of an actor's items being checked together: written with the others'
+      if (update && upkeep) upkeep.push(update);
+      else if (update && item.parent instanceof Actor) await writeUpkeep(item.parent, [update]);
       return changed;
     });
   overlayChecks.set(key, check);
@@ -274,12 +307,8 @@ export function applyOverlayData(item: Item.Implementation): Promise<boolean> {
 async function applyOverlayDataNow(item: Item.Implementation): Promise<boolean> {
   if (!(item.parent instanceof Actor)) return false;
   const markers = item.effects.contents.filter(e => typeof e.getFlag(MODULE_ID, "overlayPart") === "object");
-  // Overlays off for the item, or it has since got other automation: its marker disabled (what it added is
-  // suppressed), enabled again when the overlay is back
-  const allowed = overlayStands(item);
-  const toggle = markers.filter(e => e.disabled === allowed).map(e => ({ _id: e.id!, disabled: !allowed }));
-  if (toggle.length) await item.updateEmbeddedDocuments("ActiveEffect", toggle);
-  if (!allowed) return false;
+  // Overlays off for the item, or it has since got other automation: its marker stays, suppressed (overlayMarkerOff)
+  if (!overlayStands(item)) return false;
   const found = overlayFor(item);
   // No overlay fits the item any more (one since narrowed to other activities, or gone): its marker goes, with what it added
   if (!found) {
@@ -327,7 +356,7 @@ async function applyOverlayDataNow(item: Item.Implementation): Promise<boolean> 
   } as unknown as ActiveEffect.CreateData]);
   if (!marker?.id) return false;
   // By id, as dnd5e's riders name their enchantment: dnd5e's dependentOrigin looks it up among the item's effects, so
-  // a disabled marker suppresses what it added; deleting it deletes them (the dependents registry resolves the id)
+  // a marker that doesn't act (suppressed, disabled) suppresses what it added; deleting it deletes them (the dependents registry resolves the id)
   const part = { [`flags.${MODULE_ID}.overlayPart`]: true, "flags.dnd5e.dependentOn": marker.id };
   if (effects.length) {
     await item.createEmbeddedDocuments("ActiveEffect", effects.map(e => foundry.utils.mergeObject(e.toObject(), foundry.utils.expandObject(part))) as ActiveEffect.CreateData[], { keepId: true });
@@ -413,7 +442,7 @@ export function watchOverlayData(): void {
   // An actor's own items come with it: no createItem for them
   Hooks.on("createActor", actor => {
     if (!game.user?.isActiveGM || !overlaysByIdentifier.size || actor.pack) return;
-    void (async () => { for (const item of actor.items) await applyOverlayData(item); })().catch(err => console.warn("midi-qol | overlay data", err));
+    void applyOverlayDataToActor(actor).catch(err => console.warn("midi-qol | overlay data", err));
   });
   Hooks.on("preDeleteItem", item => { deleting.add(item.uuid ?? ""); });
   Hooks.on("deleteItem", item => { deleting.delete(item.uuid ?? ""); });
@@ -436,9 +465,26 @@ export function watchOverlayData(): void {
   });
 }
 
-/** The world setting changed: rules looked up again; the active GM enables or disables the world's markers */
+/**
+ * The actors holding a marker prepared again, and what shows them drawn again: markers follow the settings as they are
+ * prepared, and a setting's change updates no document
+ */
+function refreshOverlaidActors(): void {
+  const actors = new Set<Actor.Implementation>(game.actors ?? []);
+  for (const token of canvas?.scene?.tokens ?? []) if (!token.actorLink && token.actor) actors.add(token.actor);
+  for (const actor of actors) {
+    const marked = actor.items.filter(item => item.effects.some(e => !!markerOf(e)));
+    if (!marked.length) continue;
+    actor.reset();
+    actor.render(false);
+    for (const item of marked) item.render(false);
+  }
+}
+
+/** The world setting changed (every client): rules looked up again and markers prepared again; the active GM brings the items' own data up to date */
 export async function overlaySettingChanged(): Promise<void> {
   invalidateEntryHomes();
+  refreshOverlaidActors();
   if (game.user?.isActiveGM) await applyOverlayDataToWorld().catch(err => console.warn("midi-qol | overlay data", err));
 }
 
@@ -473,7 +519,14 @@ const applyToWorldSoon = foundry.utils.debounce(() => { void applyOverlayDataToW
 
 export async function applyOverlayDataToWorld(): Promise<void> {
   if (!game.user?.isActiveGM) return;
-  for (const actor of game.actors ?? []) for (const item of actor.items) await applyOverlayData(item).catch(err => console.warn("midi-qol | overlay data", err));
+  for (const actor of game.actors ?? []) await applyOverlayDataToActor(actor).catch(err => console.warn("midi-qol | overlay data", err));
+}
+
+/** An actor's items checked, and what is to be kept on the items themselves written in one request */
+async function applyOverlayDataToActor(actor: Actor.Implementation): Promise<void> {
+  const upkeep: ItemUpkeep[] = [];
+  for (const item of actor.items) await applyOverlayData(item, upkeep).catch(err => console.warn("midi-qol | overlay data", err));
+  await writeUpkeep(actor, upkeep);
 }
 
 /**
