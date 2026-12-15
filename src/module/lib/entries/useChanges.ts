@@ -363,7 +363,7 @@ async function removeByFilter(run: ActionRun, actor: Actor.Implementation, spec:
   }
 }
 
-/** `{ type: "effect", mode, what, to, expiry?, dependsOn?, dependsOnItem? }`: applies (`mode: "apply"`) or removes an effect or status (`what`: a status id, an effect of the item, or of an item that enchanted it, by id, else by name; a filter on removal) to or from `to`. `expiry`: when the applied copy ends; `dependsOn`: ends with concentration or another of the item's effects (id or name) */
+/** `{ type: "effect", mode, what, to, expiry?, dependsOn?, dependsOnItem? }`: applies (`mode: "apply"`) or removes an effect or status (`what`: a status id, an effect of the item, or of an item that enchanted it, by id, else by name; a filter on removal, or "event.effect" for the effect the event is about) to or from `to`. `expiry`: when the applied copy ends; `dependsOn`: ends with concentration or another of the item's effects (id or name) */
 async function effectAction(run: ActionRun) {
   const mode = run.action.mode;
   if (mode !== "apply" && mode !== "remove") return;
@@ -386,6 +386,13 @@ async function effectAction(run: ActionRun) {
       // Removing a condition ends it wherever it comes from, not only dnd5e's bare status
       if (mode === "remove") await endCondition(actor, status.id, { whole: run.action.whole === true, reason: `midi-qol:entry:${run.found.entry.id}` });
       else if (!actor.statuses.has(status.id)) await unTimedExecuteAsGM("toggleStatusEffect", { actorUuid: actor.uuid, statusId: status.id, options: { active: true } });
+      continue;
+    }
+    // The effect the event is about (gainsCondition's): only that one, if it is on this creature
+    if (mode === "remove" && what === "event.effect") {
+      const effect = (run.context.event as { effect?: unknown } | undefined)?.effect;
+      if (effect instanceof ActiveEffect && effect.parent === actor && effect.id)
+        await unTimedExecuteAsGM("removeEffects", { actorUuid: actor.uuid, effects: [effect.id], options: { "expiry-reason": `midi-qol:entry:${run.found.entry.id}` } });
       continue;
     }
     if (mode === "remove" && isEffectFilter(what)) {

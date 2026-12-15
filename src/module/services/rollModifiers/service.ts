@@ -28,6 +28,8 @@ export interface RollQuery {
   tool?: string;
   /** The workflow the roll belongs to, if any. */
   workflow?: Workflow;
+  /** A save or check a rule makes: the uuid of the effect whose rule asked for it */
+  against?: string;
   /**
    * A preview (MidiQOL.preview): the use has not started and won't from this; its workflow is a stand-in with the
    * actor, token, item, activity, targets, sight, long range and flanking. Answer as for the real use, or nothing.

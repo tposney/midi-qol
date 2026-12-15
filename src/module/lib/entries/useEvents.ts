@@ -25,6 +25,7 @@ import type { DamageApplied } from "../worldFacts.js";
 import { entryActivity } from "./activityActions.js";
 import { endUseEffects } from "./useChanges.js";
 import { askOffers, entryLabel, offerOption, toggleOn } from "./offers.js";
+import { effectCreatorType } from "./rules.js";
 import { chosenOr, collectEntries, conditionDataFor, entryHolds, holds, limitAllows, originActor, registerAction, registerEvent, runEvent, spendEntryLimit, type ActionRun, type EventContext } from "./engine.js";
 
 /*
@@ -699,6 +700,13 @@ export function takeSaveRoll(workflow: Workflow, target: TokenDocument.Implement
 
 /* midi's contributors over the use's contributions */
 
+/** A rule's save or check, or an over-time use's (an effect's turn save, old OverTime too): the effect it is for (`event.against`: its statuses, and the creature type of its maker) */
+function againstView(uuid: string | undefined): { effect: ActiveEffect.Implementation, name: string, statuses: string[], originType?: string } | undefined {
+  const effect = uuid ? fromUuidSync(uuid, { strict: false }) : undefined;
+  if (!(effect instanceof ActiveEffect)) return undefined;
+  return { effect, name: effect.name, statuses: [...effect.statuses], originType: effectCreatorType(effect) };
+}
+
 /** rollModifiers: the use's modifiers for this roller, and the roller's `roll.preRoll` entries with a modifier action */
 async function entryRollModifiers(query: RollQuery): Promise<RollModifier[]> {
   const found: RollModifier[] = [];
@@ -712,7 +720,7 @@ async function entryRollModifiers(query: RollQuery): Promise<RollModifier[]> {
       if (m.actorUuid === query.actor.uuid && (!m.rolls || m.rolls.includes(query.kind))) found.push(m.modifier);
     }
   }
-  const context: EventContext = { actor: query.actor, workflow: query.workflow, activity: query.activity, item: query.item, event: { kind: query.kind, ability: query.ability, skill: query.skill, tool: query.tool, use: query.workflow } };
+  const context: EventContext = { actor: query.actor, workflow: query.workflow, activity: query.activity, item: query.item, event: { kind: query.kind, ability: query.ability, skill: query.skill, tool: query.tool, use: query.workflow, against: againstView(query.against ?? query.workflow?.workflowOptions?.overTimeEffectUuid) } };
   for (const f of collectEntries("roll.preRoll", context)) {
     // ask: its owner is asked before the roll (the d20 not yet seen); toggle: while its toggle is on
     const offer = f.entry.offer ?? "always";

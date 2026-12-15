@@ -2577,6 +2577,8 @@ export type MidiOptions = {
   saveItem?: Item.Implementation;
   saveItemUuid?: string;
   saveActivityUuid?: string;
+  /** A save or check a rule makes: the uuid of the effect whose rule asked for it (roll.preRoll's event.against) */
+  against?: string;
   /** A failed save's bonuses are asked later, with its saveFailed reactions (not in the roll) */
   failBonusesWithReactions?: boolean;
   simulate?: boolean;

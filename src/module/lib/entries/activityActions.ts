@@ -166,26 +166,28 @@ function directSpec(action: Record<string, unknown>): DirectSpec | undefined {
 }
 
 /** A save or check the actor rolls here, against a DC (an action's check, rolled by the creature taking it) */
-export async function directRoll(actor: Actor.Implementation, kind: "save" | "check", spec: DirectSpec, conditionData: Record<string, unknown>, note?: ChatMessage.Implementation): Promise<boolean | undefined> {
+export async function directRoll(actor: Actor.Implementation, kind: "save" | "check", spec: DirectSpec, conditionData: Record<string, unknown>, note?: ChatMessage.Implementation, against?: string): Promise<boolean | undefined> {
   const dc = dcOf(spec.dc, conditionData);
   if (dc === undefined) return undefined;
   const skills = [spec.skill ?? []].flat();
   const abilities = [spec.ability ?? []].flat();
   const system = actor.system as { skills?: Record<string, { total?: number }>, abilities?: Record<string, { mod?: number, save?: { value?: number } }> };
   const message = { create: true, ...(note ? { data: rollNoteMessageData(note, actor) } : {}) };
+  // The effect whose rule asks for the roll (roll.preRoll's event.against)
+  const midiOptions = against ? { midiOptions: { against } } : {};
   let rolls: Roll[] | Roll | null | undefined;
   if (kind === "check" && skills.length) {
     // The creature's best of the skills allowed (Athletics or Acrobatics)
     const skill = [...skills].sort((a, b) => (system.skills?.[b]?.total ?? 0) - (system.skills?.[a]?.total ?? 0))[0];
     // @ts-expect-error no dnd5e-types
-    rolls = await actor.rollSkill({ skill, target: dc }, { configure: false }, message);
+    rolls = await actor.rollSkill({ skill, target: dc, ...midiOptions }, { configure: false }, message);
   } else {
     const ability = abilities[0];
     if (!ability) return undefined;
     // @ts-expect-error no dnd5e-types
-    rolls = kind === "save" ? await actor.rollSavingThrow({ ability, target: dc }, { configure: false }, message)
+    rolls = kind === "save" ? await actor.rollSavingThrow({ ability, target: dc, ...midiOptions }, { configure: false }, message)
       // @ts-expect-error no dnd5e-types
-      : await actor.rollAbilityCheck({ ability, target: dc }, { configure: false }, message);
+      : await actor.rollAbilityCheck({ ability, target: dc, ...midiOptions }, { configure: false }, message);
   }
   const roll = (Array.isArray(rolls) ? rolls[0] : rolls) as (Roll & { isCritical?: boolean, isFumble?: boolean }) | null | undefined;
   if (!roll) return undefined;
@@ -208,9 +210,9 @@ function rollerOf(run: ActionRun): Actor.Implementation | undefined {
  * A save or check made by another creature (`by`: Sanctuary's attacker): its owner rolls on their own client through
  * the request core (its deadline; the GM can roll for them); this client rolls when it owns it or nobody else is there.
  */
-export async function rollBy(actor: Actor.Implementation, kind: "save" | "check", spec: DirectSpec, conditionData: Record<string, unknown>, label: string, note?: ChatMessage.Implementation): Promise<boolean | undefined> {
+export async function rollBy(actor: Actor.Implementation, kind: "save" | "check", spec: DirectSpec, conditionData: Record<string, unknown>, label: string, note?: ChatMessage.Implementation, against?: string): Promise<boolean | undefined> {
   const owner = playerForActor(actor) as User.Implementation | undefined;
-  if (!owner || owner.isSelf || !owner.active || owner.isGM) return directRoll(actor, kind, spec, conditionData, note);
+  if (!owner || owner.isSelf || !owner.active || owner.isGM) return directRoll(actor, kind, spec, conditionData, note, against);
   const dc = dcOf(spec.dc, conditionData);
   if (dc === undefined) return undefined;
   const skills = [spec.skill ?? []].flat();
@@ -219,10 +221,14 @@ export async function rollBy(actor: Actor.Implementation, kind: "save" | "check"
   const [result] = await rollRequest({
     id: foundry.utils.randomID(), kind: rollType, choices: rollType === "skill" ? { skills } : { abilities }, dc, showDC: true,
     messageMode: "public", timeoutMs: (configSettings.playerSaveTimeout ?? 0) * 1000, cause: { label }, tags: {},
-    targets: [rollTargetFor(actor, { player: owner, adapter: MIDI_ROLL_ADAPTERS.player }, "normal", note ? { ask: { saveDetails: rollNoteSaveDetails(note, actor) } } : undefined)]
+    targets: [rollTargetFor(actor, { player: owner, adapter: MIDI_ROLL_ADAPTERS.player }, "normal", note || against
+      ? { ask: { saveDetails: { ...(note ? rollNoteSaveDetails(note, actor) : {}), ...(against ? { against } : {}) } } } : undefined)]
   });
   return result?.success;
 }
+
+/** The effect whose rule makes the roll (its uuid): what the roll is against */
+const againstOf = (run: ActionRun) => run.found.document instanceof ActiveEffect ? run.found.document.uuid ?? undefined : undefined;
 
 /** `save` / `check` with `by`: rolled by that creature (rollBy) */
 export async function byRollAction(run: ActionRun, kind: "save" | "check"): Promise<{ success?: boolean } | void> {
@@ -231,7 +237,7 @@ export async function byRollAction(run: ActionRun, kind: "save" | "check"): Prom
   if (!spec || !roller) return;
   const entryLabel = typeof run.action.label === "string" ? run.action.label : (run.found.document as { name?: string }).name ?? run.found.entry.id;
   const note = await startRollNote(run, kind, { ...spec, dc: dcOf(spec.dc, run.conditionData) }, [roller], entryLabel);
-  const success = await rollBy(roller, kind, spec, run.conditionData, `${roller.name}: ${entryLabel}`, note);
+  const success = await rollBy(roller, kind, spec, run.conditionData, `${roller.name}: ${entryLabel}`, note, againstOf(run));
   await finishRollNote(note, new Map([[roller, success]]), run);
   return success === undefined ? undefined : { success };
 }
@@ -247,7 +253,7 @@ export async function toRollAction(run: ActionRun, kind: "save" | "check"): Prom
   const actors = actorsFor(run.action.to, run, "target");
   const note = await startRollNote(run, kind, { ...spec, dc: dcOf(spec.dc, run.conditionData) }, actors, label);
   const results = new Map<Actor.Implementation, boolean | undefined>();
-  for (const actor of actors) results.set(actor, await rollBy(actor, kind, spec, run.conditionData, `${actor.name}: ${label}`, note));
+  for (const actor of actors) results.set(actor, await rollBy(actor, kind, spec, run.conditionData, `${actor.name}: ${label}`, note, againstOf(run)));
   await finishRollNote(note, results, run);
   const rolled = [...results.values()].filter(r => r !== undefined);
   return rolled.length ? { success: rolled.every(Boolean) } : undefined;
@@ -258,7 +264,7 @@ export async function actionRollAction(run: ActionRun, kind: "save" | "check"): 
   const spec = directSpec(run.action);
   if (!spec) return;
   const given = (run.context.event as { outcome?: boolean } | undefined)?.outcome;
-  const success = given ?? await directRoll(run.context.actor, kind, spec, run.conditionData);
+  const success = given ?? await directRoll(run.context.actor, kind, spec, run.conditionData, undefined, againstOf(run));
   return success === undefined ? undefined : { success };
 }
 

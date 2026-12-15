@@ -1953,6 +1953,8 @@ export type PreComputedAdvantageData = {
 
 export type SaveDetails = {
   actorUuid: string;  // UUID of the actor making the save - for reliable tracker lookup
+  /** A save or check a rule makes: the uuid of the effect whose rule asked for it (roll.preRoll's event.against) */
+  against?: string;
   advantage: boolean | undefined;
   disadvantage: boolean | undefined;
   modifierTracker: RollModifierTracker | undefined;  // RollModifierTracker with attribution tracking

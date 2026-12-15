@@ -150,6 +150,28 @@ Each example says what its ids are.
   30 feet of the caster, the caster included by targeting themselves):
   `{ on: "roll.preResult", if: "event.kind === 'skill' && event.skill === 'ste' && (entry.owner?.uuid === entry.origin?.actor?.uuid || nearby({ within: 30 }).some(a => a.uuid === entry.origin?.actor?.uuid))", do: [{ type: "bonus", kind: "add", formula: "10", rolls: "skill" }] }`.
 
+- **Advantage on saves against a kind of effect**: `on: "roll.preRoll"` with `event.against`, the effect a save is for
+  (a rule's save, an effect's turn save, an old OverTime save): its `effect`, `name`, `statuses` and `originType` (the
+  creature type of whoever made it).
+
+  Example (Protection from Evil and Good, on its *Protected* effect: saves against a charm or fright by those types):
+  ```js
+  { id: "save-advantage", on: "roll.preRoll",
+    if: "event.kind === 'save' && !!event.against && ['charmed', 'frightened'].some(s => event.against.statuses.includes(s)) && ['aberration', 'celestial', 'elemental', 'fey', 'fiend', 'undead'].includes(event.against.originType)",
+    do: [{ type: "modifier", mode: "advantage", rolls: "save" }] }
+  ```
+
+- **Can't gain a condition from some creatures**: `on: "gainsCondition"` (`event.status`, `event.effect`, and
+  `event.originType`), then `effect` `remove` with `what: "event.effect"`: only the effect that brought it, removed as
+  it lands. Contrast `what: { statuses, fromTypes }` (Dispel Evil and Good), which ends every matching effect.
+
+  Example (Protection from Evil and Good, on *Protected*):
+  ```js
+  { id: "no-charm", on: "gainsCondition",
+    if: "['charmed', 'frightened'].includes(event.status) && ['aberration', 'celestial', 'elemental', 'fey', 'fiend', 'undead'].includes(event.originType)",
+    do: [{ type: "effect", mode: "remove", what: "event.effect" }] }
+  ```
+
 - **Abort a use**: `on: "use.configure"` → `{ type: "abort", reason }`.
 
   Example (Counter Mage, on its *Antimagic Shot* effect: the target can't cast):

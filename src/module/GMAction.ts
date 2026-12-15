@@ -910,6 +910,7 @@ export async function rollAbility(data: {
     isMagicSave,
     saveItemUuid,
     saveActivityUuid: sd.saveActivityUuid,
+    ...(sd.against ? { against: sd.against } : {}),
     failBonusesWithReactions: sd.failBonusesWithReactions,
     isConcentrationCheck,
     workflowOptions,

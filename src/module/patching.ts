@@ -1699,7 +1699,7 @@ export async function computeAbilityAdvantage(actor: Actor.Implementation, rollT
     ...effectiveOptions,
     grantsActor: effectiveOptions.workflow?.actor
   }, tracker);
-  await collectRollModifiers({ kind: rollKind === "concentration" ? "concentration" : rollType === "save" ? "save" : "check", actor, ability: abilityId, workflow: options.workflow }, tracker);
+  await collectRollModifiers({ kind: rollKind === "concentration" ? "concentration" : rollType === "save" ? "save" : "check", actor, ability: abilityId, workflow: options.workflow, against: options.against }, tracker);
   return { tracker: tracker, magicResistance, magicVulnerability };
 }
 
@@ -1945,7 +1945,7 @@ export async function computeSkillAdvantage(actor: Actor.Implementation, skillId
     ...options,
     grantsActor: options.workflow?.actor
   }, tracker);
-  await collectRollModifiers({ kind: "skill", actor, skill: skillId, ability, workflow: options.workflow }, tracker);
+  await collectRollModifiers({ kind: "skill", actor, skill: skillId, ability, workflow: options.workflow, against: options.against }, tracker);
   return tracker;
 }
 
@@ -2007,7 +2007,7 @@ export async function computeToolAdvantage(actor: Actor.Implementation, toolId: 
     ...options,
     grantsActor: options.workflow?.actor
   }, tracker);
-  await collectRollModifiers({ kind: "tool", actor, tool: toolId, ability: abilityId, workflow: options.workflow }, tracker);
+  await collectRollModifiers({ kind: "tool", actor, tool: toolId, ability: abilityId, workflow: options.workflow, against: options.against }, tracker);
   return tracker;
 }
 

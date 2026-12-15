@@ -178,6 +178,11 @@ export function itemOfEffect(effect: ActiveEffect.Implementation): ItemLike | un
   return origin instanceof Item ? origin as ItemLike : undefined;
 }
 
+/** The creature type of the creature whose item made the effect (a Vampire's charm: undead) */
+export function effectCreatorType(effect: ActiveEffect.Implementation): string | undefined {
+  return (itemOfEffect(effect)?.actor?.system as { details?: { type?: { value?: string } } } | undefined)?.details?.type?.value;
+}
+
 /** A midi flag of an effect: its own, else what its item's rule says of its role (an overlay's effect of that name) */
 export function effectFlag(effect: ActiveEffect.Implementation, key: string): unknown {
   const own = effect.getFlag("midi-qol", key as never) as unknown;

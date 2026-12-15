@@ -6,13 +6,14 @@ import { intercept, onFact } from "../../api/contracts.js";
 import type { ReactionSpendPoint } from "../creaturePoints.js";
 import { USE_ORDER } from "../../steps/usePoints.js";
 import type { HpChanged } from "../worldFacts.js";
+import { effectCreatorType } from "./rules.js";
 
 /*
  * The bearer's events. Raised for the creature itself, its items and
  * applied effects (`who: "bearer"` / `"owner"`), and for near entries about it.
  * - droppedToZero, bloodied: its hit points crossed 0 or half (any change, midi's or not: the creature.hp.changed
  *   fact); dies: it gained the dead status; gainsCondition: it gained a status (event.status, once per status an
- *   effect brings: Disengaged for Sentinel). Raised on the active GM, once; droppedToZero and bloodied on every client,
+ *   effect brings: Disengaged for Sentinel; event.effect, and event.originType the creature type of its maker). Raised on the active GM, once; droppedToZero and bloodied on every client,
  *   each rule run by the client responsible for its creature.
  * - attacks, casts: it makes an attack, casts a spell (raised by its use's steps: useEvents); dealsDamage: its use
  *   damaged someone.
@@ -80,7 +81,7 @@ function onCreateEffect(effect: ActiveEffect.Implementation) {
   const actor = effect.parent;
   if (effect.statuses.has("dead") && brings(effect, "dead")) void raise("dies", actor, { effect });
   // Each status it brings that no other effect of the creature gave it already
-  for (const status of effect.statuses) if (brings(effect, status)) void raise("gainsCondition", actor, { effect, status });
+  for (const status of effect.statuses) if (brings(effect, status)) void raise("gainsCondition", actor, { effect, status, originType: effectCreatorType(effect) });
 }
 
 const dealt = new WeakSet<Workflow>();
