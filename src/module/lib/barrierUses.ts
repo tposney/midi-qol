@@ -4,8 +4,9 @@ import type { Activity } from "../../globals.js";
 /*
  * A barrier to uses: a region whose barrier behaviour has `uses` stops uses
  * crossing its boundary. A use is stopped between a creature (or an area's origin) on one side and a target on the
- * other: `usesDirection` "both", "into" (from outside to inside) or "out" (from inside to outside). `uses`: "all", or
- * "harmful" (an attack, a save or damage: Shield of the Cavalier's Protective Field lets healing through).
+ * other: `usesDirection` "both", "into" (from outside to inside) or "out" (from inside to outside); with "both", also a
+ * use whose line passes through the area (a thin wall between them). `uses`: "all", "harmful" (an attack, a save or
+ * damage: Shield of the Cavalier's Protective Field lets healing through).
  *
  * What a stopped use does to that target: nothing. It is total cover whatever midi's cover settings
  * (utils hasCoverTotal: targeting refused, an attack misses, an aura's damage held back), and an area placed outside
@@ -43,13 +44,20 @@ export function isHarmfulActivity(activity: Activity | undefined | null): boolea
   return ["attack", "save", "damage"].includes(type);
 }
 
+/** Whether the line from one point to another crosses the region's boundary (passes through it) */
+export function crosses(region: RegionDocument.Implementation, from: ElevatedPoint, to: ElevatedPoint): boolean {
+  const polygons = (region as unknown as { polygons?: { points: number[] }[] }).polygons ?? [];
+  return polygons.some(({ points }) => points.some((_v, i) => i % 2 === 0 && foundry.utils.lineSegmentIntersects(from, to,
+    { x: points[i], y: points[i + 1] }, { x: points[(i + 2) % points.length], y: points[(i + 3) % points.length] })));
+}
+
 /** A token's centre at its elevation */
-function pointOf(token: TokenDocument.Implementation): ElevatedPoint {
+export function pointOf(token: TokenDocument.Implementation): ElevatedPoint {
   const size = token.parent?.grid.size ?? canvas?.grid?.size ?? 100;
   return { x: token.x + (token.width * size) / 2, y: token.y + (token.height * size) / 2, elevation: token.elevation ?? 0 };
 }
 
-function inside(region: RegionDocument.Implementation, point: ElevatedPoint): boolean {
+export function inside(region: RegionDocument.Implementation, point: ElevatedPoint): boolean {
   return (region as unknown as { testPoint(p: { x: number, y: number, elevation: number }): boolean })
     .testPoint({ x: point.x, y: point.y, elevation: point.elevation ?? 0 });
 }
@@ -67,8 +75,17 @@ export function useBarrierBetween(from: TokenDocument.Implementation | ElevatedP
   for (const barrier of useBarriers(scene)) {
     if (barrier.uses === "harmful" && activity && !isHarmfulActivity(activity)) continue;
     const a = inside(barrier.region, origin), b = inside(barrier.region, target);
-    if (a === b) continue;
+    if (a === b) {
+      if (barrier.direction === "both" && !a && crosses(barrier.region, origin, target)) return barrier.region;
+      continue;
+    }
     if (barrier.direction === "both" || (barrier.direction === "into" ? b : a)) return barrier.region;
   }
   return undefined;
+}
+
+/** Whether a use's line from one point to another crosses the area: one end inside and the other out, or through it */
+export function crossesArea(region: RegionDocument.Implementation, from: ElevatedPoint, to: ElevatedPoint): boolean {
+  const a = inside(region, from), b = inside(region, to);
+  return a !== b || (!a && crosses(region, from, to));
 }

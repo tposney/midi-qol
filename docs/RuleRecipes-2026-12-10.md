@@ -172,6 +172,19 @@ Each example says what its ids are.
     do: [{ type: "effect", mode: "remove", what: "event.effect" }] }
   ```
 
+- **Cover from an area for some uses**: `on: "area.cover"` on the activity that places the area: raised for each of a
+  use's targets whose line from the user crosses the area (one end inside, or straight through it), the use as the use
+  and the target as `target`; a `cover` action gives that target cover from the use. An attack against total cover
+  misses (the card shows the target's AC as ∞).
+
+  Example (Wind Wall, on both its activities; `tags.use.projectile`: an Ammunition weapon's attack or a Thrown weapon
+  thrown, not natural, improvised or siege, so a giant's boulder passes; an item's `flags.midi-qol.projectile` decides
+  for it):
+  ```js
+  { id: "projectiles", on: "area.cover", if: "tags.use.projectile", do: [{ type: "cover", level: "total" }] }
+  ```
+  The area is shown to everyone with the activity's region settings on and its visibility Always (no rules needed).
+
 - **Can't stand up from Prone**: an effect change `flags.midi-qol.movement.standCost` = `"none"` (override, a high
   priority so it beats Athlete's 5). The creature's moves stay crawls and the Stand up button refuses, while
   *Standing up from prone* is on. Example: Hideous Laughter's *Uncontrollable Laughter*.

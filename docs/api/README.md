@@ -105,7 +105,7 @@ How many names the source describes. The rest are listed in [Missing comments](m
 | Class members | 248 | 525 |
 | Points | 5 | 5 |
 | Services | 47 | 47 |
-| Rule events | 57 | 57 |
+| Rule events | 58 | 58 |
 | Rule actions | 39 | 39 |
-| Tags | 49 | 49 |
+| Tags | 50 | 50 |
 | Hooks | 12 | 63 |

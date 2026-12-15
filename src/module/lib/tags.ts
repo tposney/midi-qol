@@ -7,6 +7,7 @@ import { outcomes } from "./outcomes.js";
 import { chargeToward } from "./charge.js";
 import { coverFor } from "../services/cover/service.js";
 import { isCasting, useCause, useQuiet } from "./useCause.js";
+import { isProjectileUse } from "./projectiles.js";
 import { Registry } from "../api/registry.js";
 
 /*
@@ -294,6 +295,7 @@ export function registerMidiTags(): void {
     return [...outcomes(workflow).values()].filter(outcome => outcome.target !== own && (outcome.damage?.healed ?? 0) > 0).length;
   }));
   registerTag("use.area", use("Has an area", ({ workflow }) => !!workflow.activity?.target?.template?.type));
+  registerTag("use.projectile", use("An ordinary projectile: an Ammunition weapon's attack, or a Thrown weapon thrown (not natural, improvised or siege); the item's flags.midi-qol.projectile decides when set (Wind Wall)", ({ workflow }) => isProjectileUse(workflow.activity, workflow)));
   registerTag("use.cause", use("How it came about: direct, reaction, triggered (Then, an entry's use), chain (a leap), overTime, area (a creature in it)", ({ workflow }) => useCause(workflow)));
   // The casting of a spell, not another use of it (a leap, a lingering area's turn, Moonbeam's move): Counterspell
   registerTag("use.quiet", use("A use automation launched, the user's other automation kept out of it: \"\" (not quiet), others (the used item's own still runs), all (its onUse macros too)", ({ workflow }) => useQuiet(workflow)));

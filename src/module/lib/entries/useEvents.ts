@@ -25,6 +25,7 @@ import type { DamageApplied } from "../worldFacts.js";
 import { entryActivity } from "./activityActions.js";
 import { endUseEffects } from "./useChanges.js";
 import { askOffers, entryLabel, offerOption, toggleOn } from "./offers.js";
+import { raiseAreaCover } from "./areaEvents.js";
 import { effectCreatorType } from "./rules.js";
 import { chosenOr, collectEntries, conditionDataFor, entryHolds, holds, limitAllows, originActor, registerAction, registerEvent, runEvent, spendEntryLimit, type ActionRun, type EventContext } from "./engine.js";
 
@@ -129,6 +130,8 @@ export async function raiseUseEvents(workflow: Workflow, prePost: "pre" | "post"
   const list = step ? USE_EVENTS[`${prePost} ${step}`] : undefined;
   if (!list || workflow.readOnly) return;
   await raiseListed(workflow, list);
+  // Areas a use's line to a target crosses answer that target's cover from it (lib/entries/areaEvents.ts)
+  if (prePost === "post" && step === "midi-qol.PreambleComplete" && !workflow.aborted) await raiseAreaCover(workflow);
   // A spell being cast: reactions to it (Counterspell), its slot spent and nothing rolled yet (lib/entries/castReactions.ts).
   // Only its casting (lib/useCause.ts isCasting): a leap, a chain's arc, an effect's tick or an area's turn use is not a cast
   if (prePost === "post" && step === "midi-qol.PreambleComplete" && isCasting(workflow) && !workflow.aborted) await offerCastReactions(workflow);

@@ -9,6 +9,8 @@ import { allItemEntries, applyingActivity, collectEntries, registerActivityEntry
 import { AREA_EVENTS, isAreaEvent, onArea, regionRulesAsEntries, type AreaTrigger, type RegionRule } from "./regionRuleEntries.js";
 import type { Entry, EntryAction, FoundEntry } from "./types.js";
 import { activityOf } from "./config.js";
+import { crossesArea, pointOf } from "../barrierUses.js";
+import type { Workflow } from "../../Workflow.js";
 
 /*
  * An area's events: a creature enters the area an activity placed, leaves it, starts or ends its turn in it, or moves
@@ -283,6 +285,42 @@ function endedEntries(context: EventContext): FoundEntry[] {
   return allItemEntries(item).filter(f => onEnded(f.entry) && (f.home === "activity" ? (f.document as Named).id === id : f.home === "item" && f.document instanceof Item));
 }
 
+/** A use's line to a target crosses the area: the area's rules answer the target's cover from it (Wind Wall) */
+export const AREA_COVER = "area.cover";
+
+const onCover = (entry: Entry) => [entry.on].flat().includes(AREA_COVER);
+
+/** The rules of the activity that placed the area and of its item, for `area.cover` */
+function coverEntries(context: EventContext): FoundEntry[] {
+  const activity = context.activity;
+  const item = activity ? itemOf(activity) : undefined;
+  if (!activity || !item) return [];
+  const id = (activity as Named).id;
+  return allItemEntries(item).filter(f => onCover(f.entry) && (f.home === "activity" ? (f.document as Named).id === id : f.home === "item" && f.document instanceof Item));
+}
+
+/**
+ * The use's targets whose line from the user crosses an area with `area.cover` rules: those rules run for each, the
+ * use as the use and the target as `target`, so a `cover` action gives the target cover from this use
+ */
+export async function raiseAreaCover(workflow: Workflow): Promise<void> {
+  const from = workflow.token?.document ?? tokenFor(workflow.actor);
+  const scene = from?.parent;
+  const targets = workflow.targets?.documents ?? [];
+  if (!from || !scene || !targets.length) return;
+  for (const region of scene.regions) {
+    const activity = areaActivity({ region });
+    const actor = (activity as { actor?: Actor.Implementation } | undefined)?.actor;
+    if (!activity || !actor) continue;
+    const base: EventContext = { actor, activity, item: itemOf(activity), workflow };
+    if (!coverEntries(base).length) continue;
+    for (const target of targets) {
+      if (target === from || !crossesArea(region, pointOf(from), pointOf(target))) continue;
+      await runEvent(AREA_COVER, { ...base, target, event: { region: region.uuid, use: workflow, target: target.actor, targetToken: target } });
+    }
+  }
+}
+
 /** The counts kept on an area (a rule's `state` with `where: "area"`) */
 export function areaCounts(region: RegionDocument.Implementation | null | undefined): Record<string, number> {
   const state: unknown = region ? foundry.utils.getProperty(region, `flags.${MODULE_ID}.areaState`) : undefined;
@@ -337,6 +375,7 @@ export async function setAreaCounts(region: RegionDocument.Implementation, count
 export function registerAreaEvents() {
   for (const eventId of Object.values(AREA_EVENTS)) registerEvent(eventId);
   registerEvent(AREA_ENDED, { label: "The area the activity placed ends", collect: endedEntries });
+  registerEvent(AREA_COVER, { label: "A use's line to a target crosses the area the activity placed: the target's cover from that use", collect: coverEntries });
   Hooks.on("deleteRegion", (region, options) => void areaEnded(region as RegionDocument.Implementation, options as { undo?: boolean }).catch(err => console.warn("midi-qol | area.ended", err)));
   registerActivityEntryReader("midi-qol.regionRules", regionRuleEntries);
 }

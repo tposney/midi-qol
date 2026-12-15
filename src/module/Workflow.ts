@@ -7401,9 +7401,10 @@ export class Workflow {
       if (isHit || isHitEC) await this.processCriticalFlags(targetDocument);
 
       if (game.user?.isGM) log(`${this.speaker?.alias} Rolled a ${this.attackTotal + attackBonus} to hit ${targetName} 's AC of ${targetAC} ${isHit ? "hitting" : "missing"}`);
-      // A GM shown only hit or miss sees neither a critical nor a fumble
-      const [isHitResult, hitSymbol] = gmSeesOnlyHitOrMiss() && (this.isCritical || isHit || isHitEC) ? ["hit", "fa-check"]
-        : this.isCritical ? ["critical", "fa-check-double"]
+      // A GM shown only hit or miss sees neither a critical nor a fumble; a critical that didn't hit (total cover, a
+      // redirect) is a miss
+      const [isHitResult, hitSymbol] = gmSeesOnlyHitOrMiss() && (isHit || isHitEC) ? ["hit", "fa-check"]
+        : this.isCritical && (isHit || isHitEC) ? ["critical", "fa-check-double"]
         : this.isFumble ? [gmSeesOnlyHitOrMiss() ? "miss" : "fumble", "fa-xmark"]
         : isHit ? ["hit", "fa-check"] : isHitEC ? ["hitEC", "fa-check"] : ["miss", "fa-xmark"];
       const img = await tokenPortrait(targetDocument);

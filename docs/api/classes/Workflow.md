@@ -3305,7 +3305,7 @@ addRollMessageFlags(message: { data?: Record<string, unknown> } | undefined): vo
 
 **Returns** `void`
 
-Defined in `module/Workflow.ts:7525`
+Defined in `module/Workflow.ts:7526`
 
 ### addSplitAttackResult
 
@@ -3937,7 +3937,7 @@ chooseEffects(effects: ActiveEffect.Implementation[], options: any): Promise<Act
 
 **Returns** `Promise<ActiveEffect<"base" | ModuleSubType>[]>`
 
-Defined in `module/Workflow.ts:7673`
+Defined in `module/Workflow.ts:7674`
 
 ### clearDamageRules
 
@@ -4060,7 +4060,7 @@ convertRollToDamageRoll(roll: Roll.Any): any
 
 **Returns** `any`
 
-Defined in `module/Workflow.ts:7563`
+Defined in `module/Workflow.ts:7564`
 
 ### createDamageMessages
 
@@ -4196,7 +4196,7 @@ deriveBonusDamage(): void
 
 **Returns** `void`
 
-Defined in `module/Workflow.ts:7593`
+Defined in `module/Workflow.ts:7594`
 
 ### deriveDamage
 
@@ -4208,7 +4208,7 @@ Detail from the damage rolls; also how a rebuilt workflow gets it back
 
 **Returns** `void`
 
-Defined in `module/Workflow.ts:7589`
+Defined in `module/Workflow.ts:7590`
 
 ### deriveOtherDamage
 
@@ -4220,7 +4220,7 @@ deriveOtherDamage(): void
 
 **Returns** `void`
 
-Defined in `module/Workflow.ts:7598`
+Defined in `module/Workflow.ts:7599`
 
 ### dialogOffers
 
@@ -4778,7 +4778,7 @@ Run one of dnd5e's rolls for `subject`, keeping the flags other modules put on i
 
 **Returns** `Promise<T>`
 
-Defined in `module/Workflow.ts:7518`
+Defined in `module/Workflow.ts:7519`
 
 ### methodForStep
 
@@ -5503,7 +5503,7 @@ setAttackRoll(roll: Roll): Promise<void>
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:7543`
+Defined in `module/Workflow.ts:7544`
 
 ### setBonusDamageRoll
 
@@ -5521,7 +5521,7 @@ setBonusDamageRoll(roll: Roll): Promise<void>
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:7661`
+Defined in `module/Workflow.ts:7662`
 
 ### setBonusDamageRolls
 
@@ -5539,7 +5539,7 @@ setBonusDamageRolls(rolls: Array<Roll> | Roll | undefined | null): Promise<void>
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:7657`
+Defined in `module/Workflow.ts:7658`
 
 ### setCardSection
 
@@ -5596,7 +5596,7 @@ setDamageRoll(roll: Roll): Promise<void>
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:7584`
+Defined in `module/Workflow.ts:7585`
 
 ### setDamageRolls
 
@@ -5614,7 +5614,7 @@ setDamageRolls(rolls: Array<Roll> | Roll | undefined | null): Promise<void>
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:7653`
+Defined in `module/Workflow.ts:7654`
 
 ### setDialogTicked
 
@@ -5651,7 +5651,7 @@ setOtherDamageRoll(roll: Roll): Promise<void>
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:7669`
+Defined in `module/Workflow.ts:7670`
 
 ### setOtherDamageRolls
 
@@ -5669,7 +5669,7 @@ setOtherDamageRolls(rolls: Array<Roll> | Roll | undefined | null): Promise<void>
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:7665`
+Defined in `module/Workflow.ts:7666`
 
 ### setTargets
 
@@ -5772,7 +5772,7 @@ setUtilityRoll(roll: Roll): Promise<void>
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:7559`
+Defined in `module/Workflow.ts:7560`
 
 ### setUtilityRolls
 
@@ -5790,7 +5790,7 @@ setUtilityRolls(rolls: Array<Roll> | Roll | undefined | null): Promise<void>
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:7549`
+Defined in `module/Workflow.ts:7550`
 
 ### someAutoRollEventKeySet
 
