@@ -32,7 +32,8 @@ import { finishRollNote, rollNoteMessageData, rollNoteSaveDetails, startRollNote
  * - `action`: an action a creature can take (Ensnaring Strike's "free", Web's "break"): the effect's `action` entries
  *   are listed on a card at the bearer's turn start; taking one (the card's button, or MidiQOL.entries.takeAction)
  *   spends the taker's action and runs the entry with the taker as the event's actor. `who` says who may take it:
- *   the bearer, or a near spec (`{ within: "reach", of: "bearer" }`), or a list of both.
+ *   the bearer, or a near spec (`{ within: "reach", of: "bearer" }`), or a list of both. `within: "reach"` is the taker's
+ *   melee reach.
  */
 
 /** An action naming an activity (`activity`: its id, identifier or name, or "this") */
@@ -277,7 +278,8 @@ function mayTake(f: FoundEntry, taker: Actor.Implementation): boolean {
       const from = tokenFor(origin ?? bearer);
       const to = from ? tokenFor(taker, { scene: from.parent, near: from }) : undefined;
       if (!from || !to || to === from) continue;
-      const within = spec.within === "reach" ? meleeReach(bearer) : Number(spec.within);
+      // Reach is the taker's: it has to reach the creature it helps
+      const within = spec.within === "reach" ? meleeReach(taker) : Number(spec.within);
       const distance = getDistance(from, to, { wallsBlock: false });
       if (distance >= 0 && distance <= within) return true;
     }
