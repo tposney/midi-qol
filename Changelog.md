@@ -1,3 +1,6 @@
+### 14.7.5
+* Fixed: cover on a save against an area is measured from the area's origin height: a sphere's centre, the middle of the caster's space for an area that starts from its caster (before: always the bottom of the area). A cube that starts from its caster is measured from the caster, not the cube's centre. Reported by Elwin.
+
 ### 14.7.4
 * midi now needs Foundry 14.371 (from 14.369).
 
