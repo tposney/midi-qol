@@ -4,7 +4,7 @@
 
 The Table settings' Overview: features with their levels, profiles, setting levels, opening the panel at a section
 
-Defined in `midi-qol.ts:463`
+Defined in `midi-qol.ts:467`
 
 ## Index
 

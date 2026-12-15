@@ -8,7 +8,7 @@ Replaceable or extendable parts of midi. `MidiQOL.services.register(serviceId, p
 |---|---|---|
 | `areaTargetRules` | Changes to which creatures an area contains: each rule adds or removes creatures | module/services/areaTargets/service.ts:67 |
 | `areaTargets` | Which creatures an area contains: the test used for targeting by an area | module/services/areaTargets/service.ts:63 |
-| `attackOutcome` | Whether a hit is a critical, at the hit check with the target's AC | module/services/outcomeRules/service.ts:55 |
+| `attackOutcome` | Whether a hit is a critical, at the hit check with the target's AC | module/services/outcomeRules/service.ts:70 |
 | `bonusPrompt` | The window optional roll bonuses are offered in | module/services/rollBonuses/prompt.ts:38 |
 | `chooseTokens` | Ask the user to pick some of a list of tokens | module/services/targetConfirmation/chooseTokens.ts:105 |
 | `combatRecord` | What happened in a combat (the hub's since my last turn); what is known about creatures is midi's own | module/services/combatRecord/service.ts:55 |
@@ -30,6 +30,7 @@ Replaceable or extendable parts of midi. `MidiQOL.services.register(serviceId, p
 | `interactionReach` | Whether a creature reaches what an interaction acts on: range and sight | module/services/interactions/registry.ts:343 |
 | `interactionTarget` | The user's non-token target for interactions (a door, a tile) | module/services/interactions/objectSurface.ts:49 |
 | `itemDrop` | What a creature told to drop what it holds does with it (midi: unequipped and out of hand; a module may put it on the ground) | module/services/itemDrop.ts:76 |
+| `lifeState` | Whether a creature is down (out of hit points, or a variant rule) and the status that marks it | module/services/lifeState/service.ts:32 |
 | `multiattack` | What using a creature's Multiattack does: which uses cost no action, what they record, what the HUDs show | module/services/multiattack/service.ts:50 |
 | `multiattackPlans` | Multiattack plans for creatures, asked in priority order before the description is read | module/services/multiattack/plans.ts:66 |
 | `objectTargets` | Uses that target objects, and the tokens standing in for them | module/services/interactions/objectSurface.ts:48 |
@@ -40,12 +41,13 @@ Replaceable or extendable parts of midi. `MidiQOL.services.register(serviceId, p
 | `responses` | The reactions a creature is offered when it is attacked, hit, missed, damaged or saves: activities, (contract 2) offers that aren't whole activities, and (contract 3) adjusting what the others offered | module/services/responses/service.ts:108 |
 | `revealPolicy` | What a user may learn of a use: DCs, save and hit results, AC, names, table results | module/services/revealPolicy/service.ts:104 |
 | `rollBonuses` | Bonuses offered on a roll (added dice, rerolls, a changed result), optional or automatic, by phase | module/services/rollBonuses/service.ts:273 |
-| `rollModifiers` | Advantage, disadvantage, critical, fumble, success/fail and min/max for a d20 roll, with the reason shown | module/services/rollModifiers/service.ts:49 |
+| `rollModifiers` | Advantage, disadvantage, critical, fumble, success/fail and min/max for a d20 roll, with the reason shown | module/services/rollModifiers/service.ts:51 |
 | `rollRequests` | How a target's save or check is asked for: the player's dialog, a chat card, Monk's TokenBar, Flash Rolls, Epic Rolls or a module's adapter; midi rolls the rest itself | module/services/rollRequests/service.ts:27 |
-| `saveOutcome` | Whether a save succeeded, once rolled (midi's: total >= DC; a rule may decide instead) | module/services/outcomeRules/service.ts:51 |
+| `saveOutcome` | Whether a save succeeded once rolled, and what it lets through of damage a save halves (midi's: total >= DC; a rule or a feature such as Sculpt Spells may decide instead) | module/services/outcomeRules/service.ts:66 |
 | `searchables` | What a Search can find: hidden creatures, traps, objects | module/services/interactions/search.ts:46 |
 | `settingNeeds` | The midi settings a module needs: listed in the TroubleShooter when not met, with an Auto Fix | module/services/settingNeeds/service.ts:37 |
 | `statistics` | Roll statistics: attacks, damage, saves, damage taken, concentration and death saves | module/services/statistics/service.ts:40 |
+| `targetAC` | Changes to the AC an attack is tested against, each shown on the hit card | module/services/targetAC/service.ts:37 |
 | `targetConfirmation` | Confirm or change a use's targets before it goes on | module/services/targetConfirmation/service.ts:33 |
 | `tokenNames` | The name a user is shown for a token (name hiding) | module/services/tokenNames/service.ts:64 |
 | `tokenVisuals` | Draws what effects show on their bearer's token (Mirror Image's duplicates, Blur, a glow); each kind by the best provider that draws it | module/services/tokenVisuals/service.ts:62 |

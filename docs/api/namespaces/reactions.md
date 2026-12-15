@@ -4,7 +4,7 @@
 
 A creature's reaction offered against another outside a use's own steps (a world interaction it may punish)
 
-Defined in `midi-qol.ts:593`
+Defined in `midi-qol.ts:597`
 
 ## Index
 

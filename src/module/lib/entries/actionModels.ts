@@ -179,6 +179,7 @@ export function registerMidiActionModels(): void {
   const itemRef = (label: string) => new ComboField({ ...opt, label }, { choices: actorItemChoices });
   model("enchant", () => ({ item: itemRef(F("enchantItem")), profile: str(F("enchantEffect")), remove: bool(F("enchantRemove")) }), { item: "" }, "remove");
   model("abort", () => ({ reason: str(F("reason")), label: label() }));
+  model("whisper", () => ({ text: str(F("text")), value: new ConditionField({ ...opt, label: F("value") }), to: to("whisper", ["self", "target", "event.creature"]), label: label() }), { text: "" });
   model("designate", () => ({ for: whom(F("for"), words("designate", "for", [], true)), label: label() }));
   model("retarget", () => ({ to: whom(F("to"), words("retarget", "to", ["self", "bearer", "choose", "none"], true)), orLose: bool(F("orLose")), label: label() }), { to: "choose" }, "to");
   model("transfer", () => ({ amount: formula(F("amount")), to: whom(F("to"), words("transfer", "to", ["origin", "bearer", "pool"], true)),

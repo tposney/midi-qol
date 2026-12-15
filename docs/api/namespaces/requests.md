@@ -4,7 +4,7 @@
 
 *No comment in the source.*
 
-Defined in `midi-qol.ts:508`
+Defined in `midi-qol.ts:512`
 
 ## Index
 

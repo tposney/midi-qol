@@ -86,9 +86,9 @@ Laid out as Foundry's API reference is: namespaces, classes, functions and varia
 |---|---|
 | [Facts](facts.md) | 0 |
 | [Points](points.md) | 5, besides a use's passes |
-| [Services](services.md) | 44 |
+| [Services](services.md) | 46 |
 | [Rule events](rule-events.md) | 57 |
-| [Rule actions](rule-actions.md) | 37 |
+| [Rule actions](rule-actions.md) | 38 |
 | [Tags](tags.md) | 49 |
 | [Hooks](hooks.md) | 63 |
 | [Deprecated](deprecated.md) | 106 names not described here |
@@ -104,8 +104,8 @@ How many names the source describes. The rest are listed in [Missing comments](m
 | MidiQOL namespaces | 42 | 49 |
 | Class members | 248 | 525 |
 | Points | 5 | 5 |
-| Services | 45 | 45 |
+| Services | 47 | 47 |
 | Rule events | 57 | 57 |
-| Rule actions | 37 | 37 |
+| Rule actions | 39 | 39 |
 | Tags | 49 | 49 |
 | Hooks | 12 | 63 |

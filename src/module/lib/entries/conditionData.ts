@@ -21,7 +21,7 @@ import { effectsMatching, type EffectRef } from "../effectSource.js";
  *   from the use, by damage type and `total` (after resistances; 0 before its damage is applied);
  * - `entry.origin`: the use that applied the effect (actor, item, activity, spellLevel, dc), `entry.owner`;
  * - `actor.economy`: the actor's action, bonus action and reaction this turn (`used`, `left`);
- * - helpers `nearby({ within, of, filter, walls })`, `canSee(a, b)`, `holding(a, ...kinds)`, `hasEffect(a, ref)`, `dice.duplicates(roll, faces)`.
+ * - helpers `nearby({ within, of, filter, wallsBlock })`, `canSee(a, b)`, `bearing(a, b)`, `holding(a, ...kinds)`, `hasEffect(a, ref)`, `dice.duplicates(roll, faces)`.
  * - `near` (a near entry): `{ token, distance, ally }`, the creature the event is about (ally: its disposition is the holder's).
  */
 
@@ -84,12 +84,12 @@ export function originView(effect: ActiveEffect.Implementation, activity: unknow
 }
 
 /**
- * `nearby({ within, of, filter, walls })`: the creatures within `within` feet of `of` (a token, an actor; default the
- * entry's actor), `filter` a function of the actor; `walls: true` leaves out those a wall that blocks movement (or a
+ * `nearby({ within, of, filter, wallsBlock })`: the creatures within `within` feet of `of` (a token, an actor; default the
+ * entry's actor), `filter` a function of the actor; `wallsBlock: true` leaves out those a wall that blocks movement (or a
  * floor between levels) separates from it, centre to centre, whatever the Walls Block Range setting
  */
 function nearbyFor(defaultOf: TokenLike) {
-  return (spec: { within?: number, of?: TokenLike, filter?: (actor: Actor.Implementation, token: TokenDocument.Implementation) => unknown, includeSelf?: boolean, walls?: boolean } = {}) => {
+  return (spec: { within?: number, of?: TokenLike, filter?: (actor: Actor.Implementation, token: TokenDocument.Implementation) => unknown, includeSelf?: boolean, wallsBlock?: boolean } = {}) => {
     const from = tokenDocumentOf(spec.of ?? defaultOf);
     const scene = from?.parent;
     if (!from || !scene) return [];
@@ -100,7 +100,7 @@ function nearbyFor(defaultOf: TokenLike) {
       if (!actor || (token === from && !spec.includeSelf)) continue;
       const distance = token === from ? 0 : getDistance(from, token, { wallsBlock: false });
       if (distance < 0 || distance > within) continue;
-      if (spec.walls && token !== from && checkWallCollision(tokenSourceCenter(from), tokenSourceCenter(token), { source: from, wallsBlockRange: "center" })) continue;
+      if (spec.wallsBlock && token !== from && checkWallCollision(tokenSourceCenter(from), tokenSourceCenter(token), { source: from, wallsBlockRange: "center" })) continue;
       try {
         if (spec.filter && !spec.filter(actor, token)) continue;
       } catch {
@@ -110,6 +110,21 @@ function nearbyFor(defaultOf: TokenLike) {
     }
     return found;
   };
+}
+
+const COMPASS = ["east", "south-east", "south", "south-west", "west", "north-west", "north", "north-east"];
+
+/** `bearing(a, b)`: where b is from a, as distance and compass point ("20 ft north-east"); "here" when they share a centre */
+function bearingHelper(a: TokenLike, b: TokenLike): string {
+  const from = tokenDocumentOf(a);
+  const to = tokenDocumentOf(b);
+  if (!from || !to) return "";
+  const p = tokenSourceCenter(from);
+  const q = tokenSourceCenter(to);
+  if (p.x === q.x && p.y === q.y) return "here";
+  const point = COMPASS[(Math.round(Math.atan2(q.y - p.y, q.x - p.x) / (Math.PI / 4)) + 8) % 8];
+  const units = from.parent?.grid?.units || "ft";
+  return `${Math.round(getDistance(from, to, { wallsBlock: false }))} ${units} ${point}`;
 }
 
 function canSeeHelper(a: TokenLike, b: TokenLike): boolean {
@@ -194,6 +209,7 @@ export function entryConditionExtras(f: FoundEntry, context: EventContext, apply
   const extra: Record<string, unknown> = {
     nearby: nearbyFor(f.near?.token ?? f.actor ?? context.actor),
     canSee: canSeeHelper,
+    bearing: bearingHelper,
     holding: holdingHelper,
     hasEffect: hasEffectHelper,
     // inside(a): a is inside some creature; inside(a, b): a is inside b (swallowed, engulfed: interactions/carried.ts)

@@ -288,7 +288,7 @@ The highest level the actor has a slot left for (pact slots too); 0 for none
 
 **Returns** `number`
 
-Defined in `module/utils.ts:4442`
+Defined in `module/utils.ts:4438`
 
 ### movement
 
@@ -417,7 +417,7 @@ The actor's spell slots with a maximum, levels 1–9 then the pact slots (MidiQO
 
 **Returns** `SpellSlot[]`
 
-Defined in `module/utils.ts:4429`
+Defined in `module/utils.ts:4425`
 
 ### spend
 
@@ -455,7 +455,7 @@ A prone creature stands where it is (half its speed in combat; free out of comba
 
 **Returns** `Promise<boolean>`
 
-Defined in `module/services/economy/prone.ts:74`
+Defined in `module/services/economy/prone.ts:79`
 
 ### takeDash
 
