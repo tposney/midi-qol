@@ -801,6 +801,7 @@ Hooks.once('init', async function () {
   registerActivityActions();
   registerItemDrop();
   registerHideSearchActions();
+  registerWhisperAction();
   registerMagicalEffects();
   registerActionFeatures();
   bridgeContractEvents();
@@ -1484,6 +1485,7 @@ import { INFLUENCE_NOTE_KIND, setupInfluenceNote } from './module/lib/influenceN
 import { endHide, hiddenDC, hiddenFrom, hidingCondition, hidingConditionId, markHidden, passivePerception } from './module/lib/hiding.js';
 import { hidingSpot, lightLevelAt } from './module/lib/hidingSpot.js';
 import { registerHideSearchActions } from './module/lib/entries/hideSearchActions.js';
+import { registerWhisperAction } from './module/lib/entries/whisperAction.js';
 import { stanchDC } from './module/lib/stanch.js';
 import { applyStatusCondition as applyStatusConditionFn, getTokenDocument as getTokenDocumentFn } from './module/utils.js';
 import { setupTokenNames, tokenName, tokenNameMarkup } from './module/lib/tokenNames.js';
@@ -1862,7 +1864,7 @@ function setupMidiFlags() {
   booleanFormula(`flags.${MODULE_ID}.ignoreDisengage`);
   daeFieldBrowserFields.push(`flags.${MODULE_ID}.ignoreDisengage`);
   // Movement rule values, changed by features' effects: extra feet per foot of dragging a grappled creature
-  // (1 by default; 0: none), the movement standing up from prone takes (half the speed by default; Athlete: 5)
+  // (1 by default; 0: none), the movement standing up from prone takes (half the speed by default; Athlete: 5; "none": can't stand, Hideous Laughter)
   // The Light property's extra attacks each turn (1 by default; 0: none)
   untyped(`flags.${MODULE_ID}.actions.offhandAttacks`);
   daeFieldBrowserFields.push(`flags.${MODULE_ID}.actions.offhandAttacks`);

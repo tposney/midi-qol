@@ -1843,7 +1843,7 @@
   "midi-qol.ModuleTooOld": "Midi-qol : {title} {version} est antérieur à {required}, la version requise par midi-qol, donc midi-qol ne l'utilise pas. Mettez à jour {title}.",
   "midi-qol.MountedUseMountSpace.Hint": "La portée et l'allonge d'un cavalier sont mesurées depuis l'espace de sa monture, tout comme les attaques contre lui. Un cavalier est un token dont flags.midi-qol.mount vaut l'id du token de sa monture, ou un cavalier Rideable (familiers inclus, tokens agrippés exclus). Les cavaliers d'une monture Rideable qui permet aux cavaliers de s'y déplacer utilisent leur propre espace.",
   "midi-qol.MountedUseMountSpace.Name": "Les créatures montées utilisent l'espace de leur monture",
-  "midi-qol.Movement.CantStand": "{name} ne peut pas se relever : sa vitesse est de 0.",
+  "midi-qol.Movement.CantStand": "{name} ne peut pas se relever : sa vitesse est de 0, ou quelque chose le retient au sol.",
   "midi-qol.Movement.Forced": "Déplacement forcé",
   "midi-qol.Movement.Stand": "Se relever",
   "midi-qol.Movement.StandUp": "Se relever (moitié de votre vitesse)",

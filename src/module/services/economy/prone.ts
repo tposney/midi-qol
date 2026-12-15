@@ -38,15 +38,20 @@ const inCombat = (token: TokenDocument.Implementation) => !!combatOfToken(token)
 
 /**
  * The movement standing up takes: flags.midi-qol.movement.standCost (Athlete: 5), else half the speed rounded down;
- * undefined at speed 0
+ * undefined at speed 0 or when standCost is "none" (Hideous Laughter): it can't stand, its moves are crawls
  */
 export function standCost(token: TokenDocument.Implementation, action = "walk"): number | undefined {
+  if (cantStand(token.actor)) return undefined;
   const speed = speedFor(token.actor, action === STAND_ACTION ? "walk" : action);
   if (speed <= 0) return undefined;
-  const stored = foundry.utils.getProperty(token.actor ?? {}, "flags.midi-qol.movement.standCost");
+  const stored = foundry.utils.getProperty(token.actor ?? {}, STAND_COST);
   const set = stored === undefined || stored === null || stored === "" ? NaN : Number(stored);
   return Number.isFinite(set) ? Math.max(0, set) : Math.floor(speed / 2);
 }
+
+const STAND_COST = "flags.midi-qol.movement.standCost";
+/** standCost "none": something holds the creature down */
+const cantStand = (actor: Actor.Implementation | null | undefined) => foundry.utils.getProperty(actor ?? {}, STAND_COST) === "none";
 
 const markOf = (token: TokenDocument.Implementation) => foundry.utils.getProperty(token, `flags.midi-qol.${FLAG}`) as StandMark | undefined;
 
@@ -74,6 +79,10 @@ export function standsUp(token: TokenDocument.Implementation, waypoints: readonl
 export async function standUp(ref: TokenDocument.Implementation): Promise<boolean> {
   const token = ref;
   if (!token.actor?.statuses.has(PRONE)) return false;
+  if (cantStand(token.actor)) {
+    ui.notifications?.warn(game.i18n?.format("midi-qol.Movement.CantStand", { name: token.name ?? "" }) ?? "");
+    return false;
+  }
   if (!inCombat(token) || configSettings.proneStanding === "none") {
     await toggleStatus(token.actor, PRONE, { active: false });
     return true;

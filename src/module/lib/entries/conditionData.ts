@@ -4,7 +4,7 @@ import { insideWhom, fitsInside } from "../../services/interactions/carried.js";
 import { movementState } from "../../services/economy/movement.js";
 import { MODULE_ID } from "../../../midi-qol.js";
 import type { Workflow } from "../../Workflow.js";
-import { canSee as midiCanSee } from "../../utils.js";
+import { canSee as midiCanSee, checkWallCollision, tokenSourceCenter } from "../../utils.js";
 import { getDistance } from "../../services/distance/service.js";
 import { ledger } from "../../services/economy/ledger.js";
 import { outcomes } from "../outcomes.js";
@@ -21,7 +21,7 @@ import { effectsMatching, type EffectRef } from "../effectSource.js";
  *   from the use, by damage type and `total` (after resistances; 0 before its damage is applied);
  * - `entry.origin`: the use that applied the effect (actor, item, activity, spellLevel, dc), `entry.owner`;
  * - `actor.economy`: the actor's action, bonus action and reaction this turn (`used`, `left`);
- * - helpers `nearby({ within, of, filter })`, `canSee(a, b)`, `holding(a, ...kinds)`, `hasEffect(a, ref)`, `dice.duplicates(roll, faces)`.
+ * - helpers `nearby({ within, of, filter, walls })`, `canSee(a, b)`, `holding(a, ...kinds)`, `hasEffect(a, ref)`, `dice.duplicates(roll, faces)`.
  * - `near` (a near entry): `{ token, distance, ally }`, the creature the event is about (ally: its disposition is the holder's).
  */
 
@@ -83,9 +83,13 @@ export function originView(effect: ActiveEffect.Implementation, activity: unknow
   };
 }
 
-/** `nearby({ within, of, filter })`: the creatures within `within` feet of `of` (a token, an actor; default the entry's actor), `filter` a function of the actor */
+/**
+ * `nearby({ within, of, filter, walls })`: the creatures within `within` feet of `of` (a token, an actor; default the
+ * entry's actor), `filter` a function of the actor; `walls: true` leaves out those a wall that blocks movement (or a
+ * floor between levels) separates from it, centre to centre, whatever the Walls Block Range setting
+ */
 function nearbyFor(defaultOf: TokenLike) {
-  return (spec: { within?: number, of?: TokenLike, filter?: (actor: Actor.Implementation, token: TokenDocument.Implementation) => unknown, includeSelf?: boolean } = {}) => {
+  return (spec: { within?: number, of?: TokenLike, filter?: (actor: Actor.Implementation, token: TokenDocument.Implementation) => unknown, includeSelf?: boolean, walls?: boolean } = {}) => {
     const from = tokenDocumentOf(spec.of ?? defaultOf);
     const scene = from?.parent;
     if (!from || !scene) return [];
@@ -96,6 +100,7 @@ function nearbyFor(defaultOf: TokenLike) {
       if (!actor || (token === from && !spec.includeSelf)) continue;
       const distance = token === from ? 0 : getDistance(from, token, { wallsBlock: false });
       if (distance < 0 || distance > within) continue;
+      if (spec.walls && token !== from && checkWallCollision(tokenSourceCenter(from), tokenSourceCenter(token), { source: from, wallsBlockRange: "center" })) continue;
       try {
         if (spec.filter && !spec.filter(actor, token)) continue;
       } catch {

@@ -1606,7 +1606,7 @@
   "midi-qol.Interactions.Cost.object": "free object interaction",
   "midi-qol.Movement.Stand": "Stand up",
   "midi-qol.Movement.StandUp": "Stand up (half your speed)",
-  "midi-qol.Movement.CantStand": "{name} can't stand up: its speed is 0.",
+  "midi-qol.Movement.CantStand": "{name} can't stand up: its speed is 0, or something holds it down.",
   "midi-qol.ProneStanding.Name": "Standing up from prone",
   "midi-qol.ProneStanding.Hint": "In combat, a prone creature's move that isn't a crawl stands it up first, for half its speed (recorded with the move: Ctrl+Z puts Prone back). The Token HUD's Stand up button stands it in place.",
   "midi-qol.ProneStandingOptions": {

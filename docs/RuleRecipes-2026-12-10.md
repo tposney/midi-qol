@@ -172,6 +172,21 @@ Each example says what its ids are.
     do: [{ type: "effect", mode: "remove", what: "event.effect" }] }
   ```
 
+- **Can't stand up from Prone**: an effect change `flags.midi-qol.movement.standCost` = `"none"` (override, a high
+  priority so it beats Athlete's 5). The creature's moves stay crawls and the Stand up button refuses, while
+  *Standing up from prone* is on. Example: Hideous Laughter's *Uncontrollable Laughter*.
+
+- **Tell a player something**: `{ type: "whisper", text, to? }` whispers the GMs and the owners of `to`'s creatures
+  (default the bearer). Each `{{ expression }}` in `text` is evaluated over the condition data; a list is joined with
+  commas, and a condition comes out as 1 or 0, so say it with a ternary. Nothing is sent when the text comes out blank.
+  `nearby({ within, walls: true })` leaves out creatures a movement wall separates from the bearer.
+
+  Example (illustrative: who the bearer senses within 30 feet, not through walls):
+  ```js
+  { id: "sense", on: "use.end", who: { is: "owner" }, label: "You sense", do: [{ type: "whisper",
+    text: "{{ nearby({ within: 30, walls: true, filter: a => a.type === 'npc' }).map(a => a.name) }}" }] }
+  ```
+
 - **Abort a use**: `on: "use.configure"` → `{ type: "abort", reason }`.
 
   Example (Counter Mage, on its *Antimagic Shot* effect: the target can't cast):
