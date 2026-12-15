@@ -1487,6 +1487,12 @@ async function rollSkill(this: Actor.Implementation, wrapped, config: RollProces
 }
 
 export async function rollToolCheck(this: Actor.Implementation, wrapped, config: RollProcessConfig = {}, dialog: RollDialogConfig = {}, message: RollMessageConfig = {}) {
+  // A tool item passes its own ability, blank when it uses the tool's: dnd5e keeps the blank one unless its dialog
+  // replaces it, and the roll's message is then invalid
+  if (config.ability === "") {
+    config = { ...config };
+    delete config.ability;
+  }
   return doD20Roll.call(this, wrapped, D20_ROLL_KINDS.tool, config, dialog, message);
 }
 
