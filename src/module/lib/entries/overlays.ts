@@ -1,5 +1,5 @@
 import { MODULE_ID } from "../../../midi-qol.js";
-import { automatedBy, byPriority, identifierMatchable, isNarrowed, declareSourcePriority, defaultSourcePriority, registerRule, ruleFor, ruleFromOverlay, ruleSources, scopeFits, scopeMisfits, missingActivities, overlayScope, standing, RULE_SOURCES_SETTING, sourceOn, sourcePriority, storedSources, type OverlayChange, type OverlayFlag, type SourceChoice, type OverlayRemoval } from "./rules.js";
+import { automatedBy, byPriority, identifierMatchable, isNarrowed, onAliasesChanged, ruleIdentifiers, declareSourcePriority, defaultSourcePriority, registerRule, ruleFor, ruleFromOverlay, ruleSources, scopeFits, scopeMisfits, missingActivities, overlayScope, standing, RULE_SOURCES_SETTING, sourceOn, sourcePriority, storedSources, type OverlayChange, type OverlayFlag, type SourceChoice, type OverlayRemoval } from "./rules.js";
 import type { Entry } from "./types.js";
 import { invalidateEntryHomes } from "./engine.js";
 import { mergeOverlay, removalMatches, removalsOf } from "./overlayMerge.js";
@@ -162,13 +162,16 @@ export function overlayItemFor(item: Item.Implementation): Item.Implementation |
 }
 
 function overlayFor(item: Item.Implementation): OverlaySource | undefined {
-  const identifier = (item.system as { identifier?: string }).identifier;
-  const list = identifier ? overlaysByIdentifier.get(identifier) : undefined;
   const flagOf = (o: OverlaySource) => overlayScope(o.item);
-  const matching = list?.filter(o => identifierMatchable(identifier ?? "", flagOf(o)) && scopeFits(flagOf(o), item)) ?? [];
   const narrowed = (o: OverlaySource) => isNarrowed(flagOf(o));
-  // Of the sources that are on for the item; with none, the highest all the same (the overlay it would have)
-  return standing(matching.filter(o => overlaysApply(item, o.source)), narrowed) ?? standing(matching, narrowed);
+  // Under its own identifier first, then the one it is an alias of
+  for (const identifier of ruleIdentifiers(item)) {
+    const matching = overlaysByIdentifier.get(identifier)?.filter(o => identifierMatchable(identifier, flagOf(o)) && scopeFits(flagOf(o), item)) ?? [];
+    // Of the sources that are on for the item; with none, the highest all the same (the overlay it would have)
+    const found = standing(matching.filter(o => overlaysApply(item, o.source)), narrowed) ?? standing(matching, narrowed);
+    if (found) return found;
+  }
+  return undefined;
 }
 
 /**
@@ -176,10 +179,9 @@ function overlayFor(item: Item.Implementation): OverlaySource | undefined {
  * another way than the one the overlay was written for (an older copy of it), which no overlay is applied to
  */
 export function overlayMisfits(item: Item.Implementation): { overlay: Item.Implementation, source: string, missing: string[] }[] {
-  const identifier = (item.system as { identifier?: string }).identifier;
-  return (identifier ? overlaysByIdentifier.get(identifier) ?? [] : [])
-    .filter(o => identifierMatchable(identifier ?? "", overlayScope(o.item)) && scopeMisfits(overlayScope(o.item), item))
-    .map(o => ({ overlay: o.item, source: o.source, missing: missingActivities(overlayScope(o.item), item) }));
+  return ruleIdentifiers(item).flatMap(identifier => (overlaysByIdentifier.get(identifier) ?? [])
+    .filter(o => identifierMatchable(identifier, overlayScope(o.item)) && scopeMisfits(overlayScope(o.item), item))
+    .map(o => ({ overlay: o.item, source: o.source, missing: missingActivities(overlayScope(o.item), item) })));
 }
 
 /** How many items in the world the overlay acts on now (actors' items, and unlinked tokens' on any scene) */
@@ -435,6 +437,8 @@ export function watchOverlayData(): void {
     effect.updateSource({ flags: { [MODULE_ID]: { overlayPart: gone() },
       ...(typeof dependentOn === "string" && !dependentOn.includes(".") ? { dnd5e: { dependentOn: gone() } } : {}) } });
   });
+  // Aliases registered once the world is up: the items they now name get their overlays' data parts
+  onAliasesChanged(() => { if (game.ready && game.user?.isActiveGM && overlaysByIdentifier.size) applyToWorldSoon(); });
   Hooks.on("createItem", item => {
     if (worldOverlayChanged(item as Item.Implementation)) return;
     if (game.user?.isActiveGM && overlaysByIdentifier.size) void applyOverlayData(item as Item.Implementation).catch(err => console.warn("midi-qol | overlay data", err));
@@ -1042,10 +1046,13 @@ export function actorAutomation(actor: Actor.Implementation): AutomationRow[] {
     const marker = item.effects.find(e => typeof e.getFlag(MODULE_ID, "overlayPart") === "object");
     const markerFlag = marker?.getFlag(MODULE_ID, "overlayPart") as OverlayMarker | undefined;
     const dataPart = markerFlag ? `data part v${markerFlag.version}${overlay && versionOf(overlay.item) !== markerFlag.version ? ` (overlay now v${versionOf(overlay.item)}: replaced when a GM is connected)` : ""}` : undefined;
-    if (rule) rows.push({ item: item.name ?? "", identifier, status: `rule: ${rule.source}`, detail: dataPart });
-    else if (other && (overlay || overlaysByIdentifier.has(identifier ?? ""))) rows.push({ item: item.name ?? "", identifier, status: AUTOMATED_BY[other] ?? other, detail: "an overlay matches its identifier but doesn't apply: something else automates it" });
+    const hasOverlays = ruleIdentifiers(item).some(id => overlaysByIdentifier.has(id));
+    // Read under another identifier (its own is an alias of the rule's)
+    const asAlias = rule && rule.rule.identifier !== identifier ? `as ${rule.rule.identifier}` : undefined;
+    if (rule) rows.push({ item: item.name ?? "", identifier, status: `rule: ${rule.source}`, detail: [asAlias, dataPart].filter(Boolean).join("; ") || undefined });
+    else if (other && (overlay || hasOverlays)) rows.push({ item: item.name ?? "", identifier, status: AUTOMATED_BY[other] ?? other, detail: "an overlay matches its identifier but doesn't apply: something else automates it" });
     else if (other) rows.push({ item: item.name ?? "", identifier, status: AUTOMATED_BY[other] ?? other });
-    else if (identifier && overlaysByIdentifier.has(identifier)) rows.push({ item: item.name ?? "", identifier, status: "no overlay applies", detail: "an overlay has its identifier, for another ruleset or type" });
+    else if (hasOverlays) rows.push({ item: item.name ?? "", identifier, status: "no overlay applies", detail: "an overlay has its identifier, for another ruleset or type" });
     // Whatever automates it: an overlay written for another build of the item (its activities) is not applied
     if (!overlay) for (const misfit of overlayMisfits(item)) {
       rows.push({ item: item.name ?? "", identifier, status: "overlay doesn't fit", detail: `${misfit.overlay.name} (${misfit.source}) changes an activity the item lacks (${misfit.missing.join(", ")}): the item is not built as the one the overlay was written for (an older copy?)` });

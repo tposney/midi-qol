@@ -52,6 +52,56 @@ export function ruleSources(): string[] {
 /** Identifiers that are copy leftovers, never matched */
 const LEFTOVERS = new Set(["", "feature", "new-item", "item", "weapon", "spell", "feat"]);
 
+/*
+ * Aliases: another identifier of the same item (an importer's, another compendium's), read as the one its rules and
+ * overlays are filed under. A source registers a table `{ <other identifier>: <identifier> }`; of two sources naming
+ * the same other identifier, the higher priority's stands. An item's own identifier is always tried first, and an alias
+ * is followed once.
+ */
+const aliasTables = new Map<string, Record<string, string>>();
+let aliasIndex: Map<string, string> | undefined;
+const aliasListeners: (() => void)[] = [];
+/** Called when the aliases change (overlays.ts: what overlays added to the world's items is looked at again) */
+export function onAliasesChanged(listener: () => void): void { aliasListeners.push(listener); }
+
+/**
+ * Registers a source's aliases, in place of those it registered before
+ * @param source who provides them: a module's id, or "world"
+ * @param table other identifier -> the identifier its rules are filed under
+ * @returns a function that takes them away
+ */
+export function registerAliases(source: string, table: Record<string, string>): () => void {
+  const kept: Record<string, string> = {};
+  for (const [other, identifier] of Object.entries(table ?? {})) {
+    if (typeof identifier !== "string" || !identifier || other === identifier || LEFTOVERS.has(other))
+      throw new Error(`midi-qol | rules.aliases.register(${source}): "${other}" -> "${String(identifier)}": an alias is another identifier, not a copy leftover's (feature, new-item...)`);
+    kept[other] = identifier;
+  }
+  const changed = () => { aliasIndex = undefined; invalidateEntryHomes(); for (const listener of aliasListeners) listener(); };
+  aliasTables.set(source, kept);
+  changed();
+  return () => { if (aliasTables.get(source) === kept) { aliasTables.delete(source); changed(); } };
+}
+
+/** The identifier an identifier is an alias of, if any */
+export function aliasOf(identifier: string | undefined): string | undefined {
+  if (!identifier || !aliasTables.size) return undefined;
+  if (!aliasIndex) {
+    aliasIndex = new Map();
+    for (const { source } of byPriority([...aliasTables.keys()].map(source => ({ source }))))
+      for (const [other, target] of Object.entries(aliasTables.get(source) ?? {})) aliasIndex.set(other, target);
+  }
+  return aliasIndex.get(identifier);
+}
+
+/** The identifiers an item's rules and overlays are looked up under: its own, then the one it is an alias of */
+export function ruleIdentifiers(item: ItemLike | undefined | null): string[] {
+  const identifier = item ? systemOf(item).identifier : undefined;
+  if (!identifier) return [];
+  const alias = aliasOf(identifier);
+  return alias ? [identifier, alias] : [identifier];
+}
+
 export function registerRule(source: string, rule: Rule, { appliesTo }: { appliesTo?: (item: ItemLike) => boolean } = {}): () => void {
   if (!rule?.identifier || typeof rule.identifier !== "string") throw new Error(`midi-qol | rules.register(${source}): a rule needs an identifier`);
   const list = byIdentifier.get(rule.identifier) ?? [];
@@ -137,23 +187,29 @@ export function automatedBy(item: ItemLike): string | undefined {
 /** The rule for an item (the last registered that matches), unless something else automates it */
 export function ruleFor(item: ItemLike | undefined | null): Registered | undefined {
   if (!item || !byIdentifier.size) return undefined;
-  const { identifier } = systemOf(item);
-  if (!identifier) return undefined;
-  const candidates = byIdentifier.get(identifier)?.filter(r => identifierMatchable(identifier, r.rule));
-  if (!candidates?.length || automatedBy(item)) return undefined;
-  const matching = candidates.filter(r => scopeFits(r.rule, item) && (r.appliesTo ? r.appliesTo(item) : sourceOn(r.source)));
-  return standing(byPriority(matching), r => isNarrowed(r.rule));
+  let automated: boolean | undefined;
+  for (const identifier of ruleIdentifiers(item)) {
+    const candidates = byIdentifier.get(identifier)?.filter(r => identifierMatchable(identifier, r.rule));
+    if (!candidates?.length) continue;
+    if (automated ??= !!automatedBy(item)) return undefined;
+    const matching = candidates.filter(r => scopeFits(r.rule, item) && (r.appliesTo ? r.appliesTo(item) : sourceOn(r.source)));
+    const found = standing(byPriority(matching), r => isNarrowed(r.rule));
+    if (found) return found;
+  }
+  return undefined;
 }
 
 /** A registered rule the item's other automation keeps from applying: the rule's source, and what automates the item */
 export function unusedRuleFor(item: ItemLike | undefined | null): { source: string, by: string } | undefined {
   if (!item || !byIdentifier.size) return undefined;
   const by = automatedBy(item);
-  const { identifier } = systemOf(item);
-  if (!by || !identifier) return undefined;
-  const matching = (byIdentifier.get(identifier) ?? []).filter(r => identifierMatchable(identifier, r.rule) && scopeFits(r.rule, item));
-  const found = standing(byPriority(matching), r => isNarrowed(r.rule));
-  return found ? { source: found.source, by } : undefined;
+  if (!by) return undefined;
+  for (const identifier of ruleIdentifiers(item)) {
+    const matching = (byIdentifier.get(identifier) ?? []).filter(r => identifierMatchable(identifier, r.rule) && scopeFits(r.rule, item));
+    const found = standing(byPriority(matching), r => isNarrowed(r.rule));
+    if (found) return { source: found.source, by };
+  }
+  return undefined;
 }
 
 /** Whether a document (an activity or effect) fills a role */
@@ -196,11 +252,14 @@ export function effectFlag(effect: ActiveEffect.Implementation, key: string): un
  * For MidiQOL.rules.for(item): the rule automating it and its source, or what automates it instead
  * @param item the item asked about
  */
-export function describeRuleFor(item: ItemLike): { source: string, identifier: string } | { automatedBy: string } | undefined {
+export function describeRuleFor(item: ItemLike): { source: string, identifier: string, alias?: string } | { automatedBy: string } | undefined {
   const other = automatedBy(item);
   if (other) return { automatedBy: other };
   const found = ruleFor(item);
-  return found ? { source: found.source, identifier: found.rule.identifier } : undefined;
+  if (!found) return undefined;
+  // `alias`: the item's own identifier, when the rule is filed under another it is an alias of
+  const own = systemOf(item).identifier;
+  return { source: found.source, identifier: found.rule.identifier, ...(own && own !== found.rule.identifier ? { alias: own } : {}) };
 }
 
 /* Overlays: an item that holds only the difference, keyed by identifier */
@@ -289,5 +348,7 @@ export const rulesApi = {
   report: rulesReport,
   register: registerRule,
   for: describeRuleFor,
+  /** Other identifiers of the same items: `register(source, { <other identifier>: <identifier> })`, `of(identifier)`, `registered()` by source */
+  aliases: { register: registerAliases, of: aliasOf, registered: () => Object.fromEntries([...aliasTables].map(([source, table]) => [source, { ...table }])) },
   sources: () => [...byIdentifier.values()].flat().map(r => ({ source: r.source, identifier: r.rule.identifier, rules: r.rule.rules, type: r.rule.type }))
 };

@@ -1,6 +1,6 @@
 import { MODULE_ID } from "../../../midi-qol.js";
 import { optionList, type FieldOption } from "./editorServices.js";
-import { byPriority, itemOfEffect, ruleFor, sourceOn } from "./rules.js";
+import { byPriority, itemOfEffect, ruleFor, ruleIdentifiers, sourceOn } from "./rules.js";
 import { creatureKeys } from "../creatureKeys.js";
 import type { FoundEntry } from "./types.js";
 import type { Activity } from "../../../globals.js";
@@ -85,8 +85,8 @@ function settingKeys(actor: Actor.Implementation): string[] {
 export function fieldDefault(field: ConfigField, item: ConfigItem): unknown {
   const actor = item instanceof Item ? item.actor : undefined;
   if (!actor) return field.default;
-  const identifier = (item as Item.Implementation).system && ((item as Item.Implementation).system as { identifier?: string }).identifier;
-  const others = identifier ? byPriority(creatureSettings.get(identifier) ?? []).filter(r => sourceOn(r.source)).reverse() : [];
+  // Under its own identifier first, then the one it is an alias of
+  const others = ruleIdentifiers(item as Item.Implementation).flatMap(identifier => byPriority(creatureSettings.get(identifier) ?? []).filter(r => sourceOn(r.source)).reverse());
   if (!others.length && !field.byCreature) return field.default;
   const keys = settingKeys(actor);
   for (const { byCreature } of others) {
