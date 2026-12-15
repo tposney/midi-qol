@@ -989,12 +989,12 @@ export declare const midiLoadApi: {
         readonly registeredEvents: typeof registeredEvents;
         readonly reportServiceProblem: typeof import("./module/api/services.js").reportServiceProblem;
         readonly ruleFor: typeof import("./module/lib/entries/rules.js").ruleFor;
+        readonly openRulesAt: typeof import("./module/apps/entriesPart.js").openRulesAt;
         readonly rulesInWords: typeof import("./module/lib/entries/rulesSummary.js").rulesInWords;
         readonly sectionValues: typeof import("./module/lib/entries/editorSections.js").sectionValues;
         readonly setOverlayChange: typeof import("./module/lib/entries/overlays.js").setOverlayChange;
         readonly setOverlayOpener: typeof import("./module/lib/entries/overlays.js").setOverlayOpener;
         readonly setRulesOpener: typeof import("./module/apps/rulesSummary.js").setRulesOpener;
-        readonly setRulesTabView: typeof import("./module/apps/rulesSummary.js").setRulesTabView;
         readonly specialDurationChoices: Record<string, string>;
         readonly storedWhoName: typeof import("./module/lib/entries/names.js").storedWhoName;
         readonly termName: typeof import("./module/lib/entries/vocabulary.js").termName;

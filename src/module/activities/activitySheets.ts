@@ -109,7 +109,6 @@ export function installActivitySheets() {
   Hooks.on("renderActivitySheet", renderActivitySheetHook);
   Hooks.on("renderActivitySheet", showEnchantedFields);
   Hooks.on("renderActivitySheet", showConditionWords);
-  Hooks.on("renderActivitySheet", mountActivityRules);
 }
 
 /** Under each condition field of the sheet: the condition in words, where midi knows any of it (after the enchanted values are in) */
@@ -407,46 +406,6 @@ function openConditionBuilder(this: ActivitySheetApp, _event: PointerEvent, targ
       input.dispatchEvent(new Event("change", { bubbles: true }));
     }
   }).render({ force: true });
-}
-
-/** The activity's rules (midiEntries), edited in its sheet's Rules tab */
-/** Each open sheet's rules layout, kept while it draws again */
-const rulesViews = new WeakMap<object, EntriesView>();
-
-function mountActivityRules(app: unknown, element: HTMLElement) {
-  if (!isMidiSheet(app)) return;
-  const host = element.querySelector<HTMLElement>(".midi-qol-entries-host");
-  const activity = app.activity;
-  if (!host || !activity) return;
-  const item = app.item;
-  if (!rulesViews.has(app)) rulesViews.set(app, {});
-  mountEntries(host, {
-    view: rulesViews.get(app),
-    home: "activity",
-    events: [...triggersFor(triggerTypeOf(activity))],
-    get: (): unknown => foundry.utils.getProperty(activity, "_source.midiEntries") ?? activity.midiEntries,
-    set: entries => activity.update({ midiEntries: entries }),
-    // @ts-expect-error no dnd5e-types
-    activities: [...(item?.system.activities ?? [])].map((a: { id: string, name?: string, identifier?: string }) => ({ id: a.id, name: a.name, identifier: a.identifier })),
-    effects: (item?.effects.contents ?? []).map(e => ({ id: e.id ?? "", name: e.name })),
-    conditionParent: item?.parent instanceof Actor ? item.parent : item ?? null,
-    actor: item?.parent instanceof Actor ? item.parent : null
-  });
-  // Area rules still in their first form (regionBehavior.rules) run as they are; offered as rules
-  host.parentElement?.querySelector(".midi-qol-area-rules")?.remove();
-  const first = regionRuleCount(activity);
-  if (first && activity.regionBehavior?.enabled) {
-    const line = statusLine(i18n("midi-qol.Entries.Area.Has").replace("{count}", String(first)),
-      { label: i18n("midi-qol.Entries.Area.Convert"), onClick: () => convertRegionRules(activity) });
-    line.classList.add("midi-qol-area-rules");
-    host.after(line);
-  } else if (!activity.regionBehavior?.enabled && areaRulesOf(activity).length) {
-    // Rules at the area's events do nothing until the area acts
-    const line = statusLine(i18n("midi-qol.Entries.Area.Off"),
-      { label: i18n("midi-qol.Entries.Area.TurnOn"), onClick: () => activity.update({ "regionBehavior.enabled": true, "target.override": true }) });
-    line.classList.add("midi-qol-area-rules");
-    host.after(line);
-  }
 }
 
 /**

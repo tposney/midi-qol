@@ -15,6 +15,23 @@ import { effectRefName, withEditedItem } from "./actionModels.js";
  * Each part names what it shows (`focus`: the form field that edits it), so a view can send the user there.
  */
 
+/**
+ * A choice in words, an entry's `choose` or an `ask` action: what is picked (by its kind) and, where it lists them, what
+ * from ("" when it doesn't)
+ */
+function choiceWords(choice: Record<string, unknown>, words: ActionWords): { what: string, from: string } {
+  const c = choice as { kind?: string, max?: unknown, label?: string, options?: (string | { value: string, label?: string })[], from?: string[] };
+  const key = (k: string) => `midi-qol.Sentence.${k}`;
+  // What may be picked, where the choice lists it
+  const table = ({ damageType: "damageTypes", ability: "abilities", skill: "skills", creatureType: "creatureTypes", conditions: "conditionTypes" } as Record<string, string>)[c.kind ?? ""];
+  const offered = (c.options ?? c.from ?? []).map(o => typeof o === "string" ? (table ? words.label(table, o) : o) : o.label ?? o.value);
+  const kind = words.has(key(`Choice.${c.kind}`)) ? `Choice.${c.kind}` : "Choice.other";
+  return {
+    what: words.say(key(kind), { max: words.formula(c.max ?? "?"), label: c.label ?? "", kind: c.kind ?? "" }),
+    from: offered.length ? words.say(key("Choice.From"), { options: words.or(offered) }) : ""
+  };
+}
+
 export type PartKind = "when" | "who" | "what";
 export interface SentencePart { text: string, kind?: PartKind, focus?: string, code?: boolean }
 export interface SentenceLine { indent: number, parts: SentencePart[] }
@@ -156,6 +173,7 @@ const words: ActionWords = {
   rolls,
   activity: ref => activityName(ref, wordsContext),
   rollSpec: (spec, check) => rollSpec(spec, check, wordsContext),
+  choice: choice => choiceWords(choice, words),
   or, and,
   get atUse() { return atUse; }
 };
@@ -342,12 +360,8 @@ function wordEntry(entry: Entry, context: SentenceContext): EntrySentence {
   if (rest) first.push(text(say("If")), ...condition(rest, "if", context));
   const lines: SentenceLine[] = [{ indent: 0, parts: first }];
   if (entry.choose) {
-    const choose = entry.choose as { kind?: string, max?: unknown, label?: string, options?: (string | { value: string, label?: string })[], from?: string[] };
-    // What may be picked, where the choice lists it
-    const table = ({ damageType: "damageTypes", ability: "abilities", skill: "skills", creatureType: "creatureTypes", conditions: "conditionTypes" } as Record<string, string>)[choose.kind ?? ""];
-    const offered = (choose.options ?? choose.from ?? []).map(o => typeof o === "string" ? (table ? labelOf(table, o) : o) : o.label ?? o.value);
-    lines.push({ indent: 0, parts: [text(say("Choose")), { text: say(has(`Choice.${choose.kind}`) ? `Choice.${choose.kind}` : "Choice.other", { max: friendlyFormula(choose.max ?? "?"), label: choose.label ?? "", kind: choose.kind ?? "" }), kind: "who", focus: "choose" },
-      ...(offered.length ? [text(say("Choice.From", { options: or(offered) }))] : [])] });
+    const choice = choiceWords(entry.choose as Record<string, unknown>, words);
+    lines.push({ indent: 0, parts: [text(say("Choose")), { text: choice.what, kind: "who", focus: "choose" }, ...(choice.from ? [text(choice.from)] : [])] });
   }
   const actions = entry.do ?? [];
   // Several events, and actions that run at one of them: under each event, what runs then

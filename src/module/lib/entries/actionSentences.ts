@@ -42,9 +42,8 @@ export const MIDI_ACTION_SENTENCES: Readonly<Record<string, ActionSentence>> = {
   effect: sentence(a => a.what && typeof a.what === "object" && !("origin" in a.what) ? effectFilterWords(part(a.what), target(a.to, "self")) : ""),
   // Worded as an entry's own choice is
   ask: sentence(a => {
-    const spec = a as { label?: string, options?: unknown[] };
-    const options = (spec.options ?? []).map(o => typeof o === "string" ? o : (o as { label?: string, value?: string }).label ?? (o as { value?: string }).value ?? "");
-    return [say("Choose"), say("Choice.option", { label: spec.label ?? "" }), ...(options.length ? [say("Choice.From", { options: or(options) })] : [])].join(" ");
+    const words = w.choice(a);
+    return [say("Choose"), words.what, words.from].filter(Boolean).join(" ");
   }),
   use: sentence((a, context) => {
     if (!a.activity) return say("Action.use", { activity: String(a.overtime ?? "?") });

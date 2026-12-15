@@ -148,6 +148,8 @@ export interface ActionWords {
   activity(ref: unknown): string;
   /** A save or check: "a DC 15 Dexterity save" */
   rollSpec(action: Record<string, unknown>, check: boolean): string;
+  /** A choice (an entry's `choose`, an `ask` action): what is picked, by its kind, and what from ("" when it lists none) */
+  choice(choice: Record<string, unknown>): { what: string, from: string };
   or(items: string[]): string;
   and(items: string[]): string;
   /** The entry runs at a use's events: what it does goes to the use's targets by default */
@@ -1546,20 +1548,26 @@ async function chooseAsked<T extends { found: FoundEntry, conditionData?: Record
 }
 /* midi's built-in actions */
 
+/** The fields of an `ask` action that make up its choice (as an entry's `choose` has them) */
+const ASK_FIELDS = ["kind", "label", "source", "table", "options", "multi", "filter", "selected", "ask", "default", "min", "max", "from", "total", "each", "upTo"] as const;
+
 /**
- * `{ ask: { id, label?, options } }`: the player picks one of the options when the action runs (an entry's own `choose`
- * is asked as the entry is taken: this one after what came before it, a failed save's "then you may"). Kept on the use
- * as choices[<id>] for the actions after it; closed: nothing picked.
+ * `{ type: "ask", id, kind?, label?, options?, ... }`: the player picks when the action runs (an entry's own `choose`
+ * is asked as the entry is taken: this one after what came before it, a failed save's "then you may"). Its choice's
+ * fields are `choose`'s, beside its `type`. Kept on the use as choices[<id>] for the actions after it; closed: nothing
+ * picked, the action fails (its `else` runs).
  */
 async function askAction(run: ActionRun) {
-  const spec = run.action.ask as { id?: string, label?: string, options?: unknown[] } | undefined;
+  const action = run.action as Record<string, unknown>;
+  const id = action.id;
   const workflow = run.context.workflow;
-  if (!spec?.id || !workflow || !Array.isArray(spec.options) || !spec.options.length) return { success: false };
-  const label = spec.label || run.found.entry.label || spec.id;
-  const value = await askEntryChoice({ kind: "option", ...spec, label, id: spec.id } as ChoiceDeclaration, workflow, choiceSubjects(run.context), label);
+  if (typeof id !== "string" || !id || !workflow) return { success: false };
+  const spec = Object.fromEntries(ASK_FIELDS.filter(k => action[k] !== undefined).map(k => [k, action[k]]));
+  const label = (spec.label as string | undefined) || run.found.entry.label || id;
+  const value = await askEntryChoice({ kind: "option", ...spec, label, id } as ChoiceDeclaration, workflow, choiceSubjects(run.context), label);
   if (value === undefined) return { success: false };
-  workflow.setChoice(spec.id, value);
-  run.conditionData.choices = { ...((run.conditionData.choices ?? {}) as Record<string, unknown>), [spec.id]: value };
+  workflow.setChoice(id, value);
+  run.conditionData.choices = { ...((run.conditionData.choices ?? {}) as Record<string, unknown>), [id]: value };
   return { success: true };
 }
 

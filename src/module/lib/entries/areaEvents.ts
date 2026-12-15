@@ -1,4 +1,5 @@
 import type { Activity } from "../../../globals.js";
+import { itemEffect } from "../effectSource.js";
 import { MODULE_ID } from "../../../midi-qol.js";
 import { fromActorUuid } from "../../utils.js";
 import { preferredActiveGM, updateDocument } from "../../GMAction.js";
@@ -52,10 +53,8 @@ function itemOf(activity: Activity): Item.Implementation | undefined {
 /** One of the item's activities as an area's rule names it; "this": the activity that placed the area */
 const areaActivityOf = (item: Item.Implementation | undefined, ref: unknown, own?: Activity): Activity | undefined => ref === "this" ? own : activityOf(item, ref);
 
-/** One of the item's effects by its id */
-function effectOf(item: Item.Implementation | undefined, ref: unknown): ActiveEffect.Implementation | undefined {
-  return typeof ref === "string" && ref ? item?.effects.get(ref) : undefined;
-}
+/** One of the item's effects by its id, else its name */
+const effectOf = itemEffect;
 
 /** The activity that placed an area: the behaviour's own record, else the region's (dnd5e's flag) */
 export function areaActivity(area: Pick<AreaBehaviour, "region" | "activityUuid">): Activity | undefined {

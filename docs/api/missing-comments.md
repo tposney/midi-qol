@@ -120,6 +120,7 @@
 - MidiQOL.internals.mountEntries
 - MidiQOL.internals.onUseConversion
 - MidiQOL.internals.onUseMacroOptions
+- MidiQOL.internals.openRulesAt
 - MidiQOL.internals.overlayBase
 - MidiQOL.internals.overlayModeOf
 - MidiQOL.internals.overlayNoteFor
@@ -147,7 +148,6 @@
 - MidiQOL.internals.setOverlayChange
 - MidiQOL.internals.setOverlayOpener
 - MidiQOL.internals.setRulesOpener
-- MidiQOL.internals.setRulesTabView
 - MidiQOL.internals.specialDurationChoices
 - MidiQOL.internals.storedWhoName
 - MidiQOL.internals.termName
@@ -557,7 +557,7 @@
 | `MidiQOL.facts.placedOn` | place, payload | module/lib/worldFacts.ts:129 |
 | `MidiQOL.hiding.lightLevelAt` | point | module/lib/hidingSpot.ts:20 |
 | `MidiQOL.hud.switcher` | role | module/services/turnModel/hud.ts:230 |
-| `MidiQOL.internals.formatRuleText` | value, options | module/api/internals.ts:63 |
+| `MidiQOL.internals.formatRuleText` | value, options | module/api/internals.ts:64 |
 | `MidiQOL.internals.knowledgeStore.ownTrait` | actor, trait, type | module/lib/creatureKnowledge.ts:186 |
 | `MidiQOL.items.drop` | items, holder | module/services/itemDrop.ts:52 |
 | `MidiQOL.items.letGo` | items, options | module/services/itemDrop.ts:44 |
@@ -593,7 +593,7 @@
 | `MidiQOL.economy.costContributors.register` | id, contributor, options | module/services/economy/cost.ts:34 |
 | `MidiQOL.economy.grantAttacks` | actor, grant | module/services/economy/cost.ts:118 |
 | `MidiQOL.economy.issueContributors.register` | id, contributor, options | module/services/economy/issues.ts:49 |
-| `MidiQOL.entries.registerEvent` | id, definition | module/lib/entries/engine.ts:171 |
+| `MidiQOL.entries.registerEvent` | id, definition | module/lib/entries/engine.ts:173 |
 | `MidiQOL.entries.setToggle` | actor, key, on | module/lib/entries/offers.ts:49 |
 | `MidiQOL.entries.unregisterEditorSection` | id | module/lib/entries/editorSections.ts:62 |
 | `MidiQOL.flows.get` | id | module/steps/flows.ts:79 |
@@ -625,80 +625,80 @@
 | `MidiQOL.interactions.registerTargetKind` | id, definition | module/services/interactions/registry.ts:151 |
 | `MidiQOL.interactions.targetKind` | subject, ref | module/services/interactions/registry.ts:538 |
 | `MidiQOL.interactions.unregister` | id | module/services/interactions/registry.ts:126 |
-| `MidiQOL.internals.actionLabel` | key | module/api/internals.ts:53 |
-| `MidiQOL.internals.actionProblems` | list | module/api/internals.ts:54 |
-| `MidiQOL.internals.activityOvertimeEntries` | effect | module/api/internals.ts:55 |
-| `MidiQOL.internals.addWorldTerm` | term | module/api/internals.ts:56 |
-| `MidiQOL.internals.adoptOverlay` | item | module/api/internals.ts:57 |
-| `MidiQOL.internals.applyingActivity` | effect | module/api/internals.ts:58 |
-| `MidiQOL.internals.ask` | serviceId, call | module/api/internals.ts:59 |
-| `MidiQOL.internals.askTermWords` | title, hint | module/api/internals.ts:60 |
-| `MidiQOL.internals.automationNotes` | document | module/api/internals.ts:61 |
-| `MidiQOL.internals.canEditEntries` | document | module/api/internals.ts:65 |
-| `MidiQOL.internals.conditionInWords` | expression | module/api/internals.ts:76 |
-| `MidiQOL.internals.conditionText` | expression, context | module/api/internals.ts:77 |
-| `MidiQOL.internals.configOptions` | field, item | module/api/internals.ts:78 |
-| `MidiQOL.internals.configSchema` | item | module/api/internals.ts:79 |
-| `MidiQOL.internals.contributedEventText` | eventId, subject, home | module/api/internals.ts:81 |
-| `MidiQOL.internals.convertOnUse` | item | module/api/internals.ts:67 |
-| `MidiQOL.internals.convertOvertime` | effect | module/api/internals.ts:66 |
-| `MidiQOL.internals.convertRegionRules` | activity | module/api/internals.ts:74 |
-| `MidiQOL.internals.defineService` | id, options | module/api/internals.ts:82 |
-| `MidiQOL.internals.describeRuleFor` | item | module/api/internals.ts:83 |
-| `MidiQOL.internals.drawRulesSummary` | root, places, open | module/api/internals.ts:84 |
-| `MidiQOL.internals.engineWho` | who, home | module/api/internals.ts:86 |
-| `MidiQOL.internals.entries` | serviceId | module/api/internals.ts:87 |
-| `MidiQOL.internals.entriesOfDocument` | document | module/api/internals.ts:88 |
-| `MidiQOL.internals.entryHomeOf` | document | module/api/internals.ts:89 |
-| `MidiQOL.internals.entryRoot` | document | module/api/internals.ts:90 |
-| `MidiQOL.internals.entrySentence` | entry, context | module/api/internals.ts:91 |
-| `MidiQOL.internals.eventRecord` | id | module/api/internals.ts:92 |
-| `MidiQOL.internals.i18n` | key | module/api/internals.ts:93 |
-| `MidiQOL.internals.isActivity` | document | module/api/internals.ts:94 |
-| `MidiQOL.internals.isOwnSheet` | app, document | module/api/internals.ts:44 |
-| `MidiQOL.internals.isReactionRule` | entry | module/api/internals.ts:95 |
-| `MidiQOL.internals.itemOfEffect` | effect | module/api/internals.ts:96 |
+| `MidiQOL.internals.actionLabel` | key | module/api/internals.ts:54 |
+| `MidiQOL.internals.actionProblems` | list | module/api/internals.ts:55 |
+| `MidiQOL.internals.activityOvertimeEntries` | effect | module/api/internals.ts:56 |
+| `MidiQOL.internals.addWorldTerm` | term | module/api/internals.ts:57 |
+| `MidiQOL.internals.adoptOverlay` | item | module/api/internals.ts:58 |
+| `MidiQOL.internals.applyingActivity` | effect | module/api/internals.ts:59 |
+| `MidiQOL.internals.ask` | serviceId, call | module/api/internals.ts:60 |
+| `MidiQOL.internals.askTermWords` | title, hint | module/api/internals.ts:61 |
+| `MidiQOL.internals.automationNotes` | document | module/api/internals.ts:62 |
+| `MidiQOL.internals.canEditEntries` | document | module/api/internals.ts:66 |
+| `MidiQOL.internals.conditionInWords` | expression | module/api/internals.ts:77 |
+| `MidiQOL.internals.conditionText` | expression, context | module/api/internals.ts:78 |
+| `MidiQOL.internals.configOptions` | field, item | module/api/internals.ts:79 |
+| `MidiQOL.internals.configSchema` | item | module/api/internals.ts:80 |
+| `MidiQOL.internals.contributedEventText` | eventId, subject, home | module/api/internals.ts:82 |
+| `MidiQOL.internals.convertOnUse` | item | module/api/internals.ts:68 |
+| `MidiQOL.internals.convertOvertime` | effect | module/api/internals.ts:67 |
+| `MidiQOL.internals.convertRegionRules` | activity | module/api/internals.ts:75 |
+| `MidiQOL.internals.defineService` | id, options | module/api/internals.ts:83 |
+| `MidiQOL.internals.describeRuleFor` | item | module/api/internals.ts:84 |
+| `MidiQOL.internals.drawRulesSummary` | app, document, place | module/api/internals.ts:85 |
+| `MidiQOL.internals.engineWho` | who, home | module/api/internals.ts:87 |
+| `MidiQOL.internals.entries` | serviceId | module/api/internals.ts:88 |
+| `MidiQOL.internals.entriesOfDocument` | document | module/api/internals.ts:89 |
+| `MidiQOL.internals.entryHomeOf` | document | module/api/internals.ts:90 |
+| `MidiQOL.internals.entryRoot` | document | module/api/internals.ts:91 |
+| `MidiQOL.internals.entrySentence` | entry, context | module/api/internals.ts:92 |
+| `MidiQOL.internals.eventRecord` | id | module/api/internals.ts:93 |
+| `MidiQOL.internals.i18n` | key | module/api/internals.ts:94 |
+| `MidiQOL.internals.isActivity` | document | module/api/internals.ts:95 |
+| `MidiQOL.internals.isOwnSheet` | app, document | module/api/internals.ts:45 |
+| `MidiQOL.internals.isReactionRule` | entry | module/api/internals.ts:96 |
+| `MidiQOL.internals.itemOfEffect` | effect | module/api/internals.ts:97 |
 | `MidiQOL.internals.knowledgeStore.kindName` | tokenUuid | module/lib/creatureKnowledge.ts:293 |
 | `MidiQOL.internals.knowledgeStore.merge` | records | module/lib/creatureKnowledge.ts:294 |
-| `MidiQOL.internals.matchesRole` | document, match | module/api/internals.ts:97 |
-| `MidiQOL.internals.mergeOverlay` | base, overlay | module/api/internals.ts:98 |
-| `MidiQOL.internals.mountConditionRows` | host, options | module/api/internals.ts:99 |
-| `MidiQOL.internals.mountEntries` | container, host | module/api/internals.ts:100 |
-| `MidiQOL.internals.onUseConversion` | item | module/api/internals.ts:68 |
-| `MidiQOL.internals.overlayBase` | overlay, flag | module/api/internals.ts:102 |
-| `MidiQOL.internals.overlayModeOf` | item | module/api/internals.ts:103 |
-| `MidiQOL.internals.overlayNoteFor` | item | module/api/internals.ts:104 |
-| `MidiQOL.internals.overlayReach` | overlay | module/api/internals.ts:105 |
-| `MidiQOL.internals.overlayRemovedParts` | item | module/api/internals.ts:106 |
-| `MidiQOL.internals.overlaySummary` | overlay | module/api/internals.ts:107 |
-| `MidiQOL.internals.overtimeConversion` | effect | module/api/internals.ts:75 |
-| `MidiQOL.internals.overtimeEntries` | effect, actor | module/api/internals.ts:109 |
-| `MidiQOL.internals.parseRuleText` | text | module/api/internals.ts:64 |
-| `MidiQOL.internals.recipe` | id | module/api/internals.ts:112 |
-| `MidiQOL.internals.recipeHint` | r | module/api/internals.ts:113 |
-| `MidiQOL.internals.recipeLabel` | r | module/api/internals.ts:114 |
-| `MidiQOL.internals.recipesFor` | home | module/api/internals.ts:115 |
-| `MidiQOL.internals.recognisedTrigger` | entry, home | module/api/internals.ts:116 |
-| `MidiQOL.internals.regionRuleCount` | activity | module/api/internals.ts:110 |
-| `MidiQOL.internals.regionRulesAsEntries` | rules | module/api/internals.ts:111 |
-| `MidiQOL.internals.register` | serviceId, providerId, provider, options | module/api/internals.ts:117 |
-| `MidiQOL.internals.registerConfigPart` | id, definition | module/api/internals.ts:118 |
-| `MidiQOL.internals.reportServiceProblem` | serviceId, providerId, message, err | module/api/internals.ts:120 |
-| `MidiQOL.internals.ruleFor` | item | module/api/internals.ts:121 |
-| `MidiQOL.internals.rulesInWords` | document | module/api/internals.ts:122 |
-| `MidiQOL.internals.sectionValues` | id, data | module/api/internals.ts:123 |
-| `MidiQOL.internals.setOverlayChange` | overlay, index, value | module/api/internals.ts:124 |
-| `MidiQOL.internals.setOverlayOpener` | open | module/api/internals.ts:125 |
-| `MidiQOL.internals.setRulesOpener` | open | module/api/internals.ts:126 |
-| `MidiQOL.internals.setRulesTabView` | view | module/api/internals.ts:127 |
-| `MidiQOL.internals.storedWhoName` | who | module/api/internals.ts:129 |
-| `MidiQOL.internals.termName` | words | module/api/internals.ts:130 |
-| `MidiQOL.internals.triggerGroups` | home, registered | module/api/internals.ts:131 |
-| `MidiQOL.internals.triggersFor` | type | module/api/internals.ts:133 |
-| `MidiQOL.internals.triggerTypeOf` | document | module/api/internals.ts:132 |
-| `MidiQOL.internals.unusedRuleFor` | item | module/api/internals.ts:134 |
-| `MidiQOL.internals.workingItem` | data | module/api/internals.ts:135 |
-| `MidiQOL.internals.writeOverlayFrom` | overlay, working, base | module/api/internals.ts:136 |
+| `MidiQOL.internals.matchesRole` | document, match | module/api/internals.ts:98 |
+| `MidiQOL.internals.mergeOverlay` | base, overlay | module/api/internals.ts:99 |
+| `MidiQOL.internals.mountConditionRows` | host, options | module/api/internals.ts:100 |
+| `MidiQOL.internals.mountEntries` | container, host | module/api/internals.ts:101 |
+| `MidiQOL.internals.onUseConversion` | item | module/api/internals.ts:69 |
+| `MidiQOL.internals.openRulesAt` | doc, rule | module/api/internals.ts:123 |
+| `MidiQOL.internals.overlayBase` | overlay, flag | module/api/internals.ts:103 |
+| `MidiQOL.internals.overlayModeOf` | item | module/api/internals.ts:104 |
+| `MidiQOL.internals.overlayNoteFor` | item | module/api/internals.ts:105 |
+| `MidiQOL.internals.overlayReach` | overlay | module/api/internals.ts:106 |
+| `MidiQOL.internals.overlayRemovedParts` | item | module/api/internals.ts:107 |
+| `MidiQOL.internals.overlaySummary` | overlay | module/api/internals.ts:108 |
+| `MidiQOL.internals.overtimeConversion` | effect | module/api/internals.ts:76 |
+| `MidiQOL.internals.overtimeEntries` | effect, actor | module/api/internals.ts:110 |
+| `MidiQOL.internals.parseRuleText` | text | module/api/internals.ts:65 |
+| `MidiQOL.internals.recipe` | id | module/api/internals.ts:113 |
+| `MidiQOL.internals.recipeHint` | r | module/api/internals.ts:114 |
+| `MidiQOL.internals.recipeLabel` | r | module/api/internals.ts:115 |
+| `MidiQOL.internals.recipesFor` | home | module/api/internals.ts:116 |
+| `MidiQOL.internals.recognisedTrigger` | entry, home | module/api/internals.ts:117 |
+| `MidiQOL.internals.regionRuleCount` | activity | module/api/internals.ts:111 |
+| `MidiQOL.internals.regionRulesAsEntries` | rules | module/api/internals.ts:112 |
+| `MidiQOL.internals.register` | serviceId, providerId, provider, options | module/api/internals.ts:118 |
+| `MidiQOL.internals.registerConfigPart` | id, definition | module/api/internals.ts:119 |
+| `MidiQOL.internals.reportServiceProblem` | serviceId, providerId, message, err | module/api/internals.ts:121 |
+| `MidiQOL.internals.ruleFor` | item | module/api/internals.ts:122 |
+| `MidiQOL.internals.rulesInWords` | document | module/api/internals.ts:124 |
+| `MidiQOL.internals.sectionValues` | id, data | module/api/internals.ts:125 |
+| `MidiQOL.internals.setOverlayChange` | overlay, index, value | module/api/internals.ts:126 |
+| `MidiQOL.internals.setOverlayOpener` | open | module/api/internals.ts:127 |
+| `MidiQOL.internals.setRulesOpener` | open | module/api/internals.ts:128 |
+| `MidiQOL.internals.storedWhoName` | who | module/api/internals.ts:130 |
+| `MidiQOL.internals.termName` | words | module/api/internals.ts:131 |
+| `MidiQOL.internals.triggerGroups` | home, registered | module/api/internals.ts:132 |
+| `MidiQOL.internals.triggersFor` | type | module/api/internals.ts:134 |
+| `MidiQOL.internals.triggerTypeOf` | document | module/api/internals.ts:133 |
+| `MidiQOL.internals.unusedRuleFor` | item | module/api/internals.ts:135 |
+| `MidiQOL.internals.workingItem` | data | module/api/internals.ts:136 |
+| `MidiQOL.internals.writeOverlayFrom` | overlay, working, base | module/api/internals.ts:137 |
 | `MidiQOL.multiattack.edit` | actor | module/services/multiattack/plans.ts:278 |
 | `MidiQOL.multiattack.item` | actor | module/services/multiattack/plans.ts:72 |
 | `MidiQOL.multiattack.key` | actor | module/services/multiattack/plans.ts:174 |

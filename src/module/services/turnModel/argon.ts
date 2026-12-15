@@ -96,8 +96,11 @@ function markAll() {
 
 const ARGON_SETS = 3;
 type ArgonSlots = Record<string, { primary?: string | null, secondary?: string | null }>;
-/** Actors whose Argon flags midi is writing (their update isn't Argon's own change) */
-const writingArgon = new Set<string>();
+/**
+ * midi's own write of the Argon flags carries this update option, so its update isn't taken for Argon's change. Not a
+ * per-actor "writing" mark: overlapping writes cleared each other's, and a write's echo then overwrote newer hands.
+ */
+const MIDI_ARGON_WRITE = "midiArgonWrite";
 
 function argonSlots(actor: Actor.Implementation, hands: Hands): ArgonSlots {
   const uuid = (id: string | null) => (id ? actor.items.get(id)?.uuid : undefined) ?? null;
@@ -115,10 +118,8 @@ async function pushToArgon(actor: Actor.Implementation, hands: Hands = handsOf(a
   const same = JSON.stringify(sets) === JSON.stringify(Object.fromEntries(Object.keys(sets).map(k => [k, { primary: now.weaponSets?.[k]?.primary ?? null, secondary: now.weaponSets?.[k]?.secondary ?? null }])))
     && (!active || now.activeWeaponSet === active);
   if (same) return;
-  writingArgon.add(actor.uuid);
-  try {
-    await actor.update({ "flags.enhancedcombathud.weaponSets": sets, ...(active ? { "flags.enhancedcombathud.activeWeaponSet": active } : {}) } as never);
-  } finally { writingArgon.delete(actor.uuid); }
+  await (actor as { update(data: object, operation?: object): Promise<unknown> })
+    .update({ "flags.enhancedcombathud.weaponSets": sets, ...(active ? { "flags.enhancedcombathud.activeWeaponSet": active } : {}) }, { [MIDI_ARGON_WRITE]: true });
 }
 
 /** Argon changed its sets (a slot filled or emptied, a set switched to): taken into the hands */
@@ -155,8 +156,8 @@ async function pullFromArgon(actor: Actor.Implementation, change: { flags?: { en
 function watchArgonHands() {
   Hooks.on("midi-qol.handsChanged", (actor: Actor.Implementation, hands: Hands) => { void pushToArgon(actor, hands).catch(err => console.warn("midi-qol | Argon hands", err)); });
   // Argon's own change (by this user, not midi's write): into the hands
-  Hooks.on("updateActor", (actor: Actor.Implementation, change: object, _options: object, userId: string) => {
-    if (userId !== game.userId || !argonActive() || (actor.uuid && writingArgon.has(actor.uuid))) return;
+  Hooks.on("updateActor", (actor: Actor.Implementation, change: object, options: object, userId: string) => {
+    if (userId !== game.userId || !argonActive() || (options as Record<string, unknown>)[MIDI_ARGON_WRITE]) return;
     void pullFromArgon(actor, change as Parameters<typeof pullFromArgon>[1]).catch(err => console.warn("midi-qol | Argon hands", err));
   });
   // Argon shows a controlled token's sets: midi's first

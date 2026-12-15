@@ -54,6 +54,23 @@ Marks: **Decision** needs the maintainer's call; *(partly done)* says what is le
 - [x] Convenient Effects on sample items: an item with `flags.cat.automation` skips Convenient Effects unless its activity says otherwise (the default changed; items already set to none left as they are).
 - [ ] Three contracts: may a module change or cancel another owner's action or only observe; which client raises world facts; a GM authoring screen for vocabularies.
 - [ ] Setup wizard for midi-next: the rework is staged in its worktree for review; it still points at the 14.x release address.
+- [ ] **Decision**: rules and an enchantment's effects (2026-12-14, parked). References should go one way: an enchantment's rules
+  may name its own effects and the base item's fields; the base item's own rules shouldn't name the enchantment's effects (they
+  exist only while it is applied). Example: Sample Item *Sword of Wounding* (midi-qol-content `sampleitems/Enchantments`): its
+  enchantment's `flags.midi-qol.entries` change applies `what: "MpSL19PAvrQTJZTG"` (Wounded and Cannot Heal), an effect on
+  Sword of Wounding, not on the enchanted sword. Today `useChanges.ts` `enchantersOf` looks a rule's effect up on any item that
+  enchanted the rule's item, for every rule on it (base item rules too), and breaks if the enchanting item is gone or out of
+  reach. The editor's *What* list shows only the edited item's effects (`EntryEditor.ts` ~727, `entriesPart.ts:167`,
+  `givenRulesEditor.ts:43`): right on Sword of Wounding; on the enchanted sword the rule is the enchantment's. dnd5e 6.1
+  (`collectRiders`): an enchantment's changes set any item field and activity fields (`activities[attack].attack.bonus`,
+  `system.activities.<id>.…`); rider activities are copied with new ids and **the effects they use keep their ids**; rider
+  effects (base only) get new ids; rider items keep theirs; all are `dependentOn` the enchantment. Possible changes:
+  (1) don't add enchanters' effects to the editor's list (rejected as backwards); (2) show a rule that came from an enchantment as
+  the enchantment's on the enchanted item, read-only, edited on the enchanting item, as overlays are (first check what the editor
+  shows now); (3) Sword of Wounding with a hidden automation-only rider activity using Wounded, so dnd5e copies Wounded onto the
+  sword with the same id and the rule finds it on its own item (existing enchanted swords need re-enchanting); (4) then limit
+  `enchantersOf` to rules from an enchantment, or remove it after checking which items rely on it. Effect rider + name lookup
+  was considered and rejected: rider effects get new ids, and names are translated (Babele).
 
 ## Rules and content support
 

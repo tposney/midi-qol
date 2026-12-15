@@ -17,7 +17,7 @@ import { colorChatMessageHandler, nsaMessageHandler, hideStuffHandler, hideRollU
 import { preferredActiveGM, processUndoDamageCard, timedAwaitExecuteAsGM, whisperRollToPlayer } from "./GMAction.js";
 import { registerOrphanAnimations } from "./lib/orphanAnimations.js";
 import { addViewAsPlayerOption } from "./ChatClasses/DamageCardMessage.js";
-import { damageActiveHas, untargetDeadTokens, untargetAllTokens, midiCustomEffect, removeReactionUsed, removeBonusActionUsed, expireRollEffect, removeActionUsed, setupOptionalBonusResets, dropCardChanges, expireEffects, processConcentrationRequestMessage, doConcentrationCheck, completeActivityUse, isAutoFastForward, areMidiKeysPressed, throttledScrollBottom, getVitalityItem, resolveItemMacro, resolveActivityMacro, doSyncRoll, getAppliedEffects, getTokenPerimeterPolygon, closestPointOnPerimeter, measurePointDistance, onUserManualTarget, toggleStatus, videoThumbnail, storedMacroMayRun, isFunctionMacroPath, vitalityUses } from "./utils.js";
+import { damageActiveHas, untargetDeadTokens, untargetAllTokens, midiCustomEffect, removeReactionUsed, removeBonusActionUsed, expireRollEffect, removeActionUsed, setupOptionalBonusResets, dropCardChanges, expireEffects, processConcentrationRequestMessage, doConcentrationCheck, completeActivityUse, isAutoFastForward, areMidiKeysPressed, throttledScrollBottom, getVitalityItem, resolveItemMacro, resolveActivityMacro, doSyncRoll, getAppliedEffects, getTokenPerimeterPolygon, closestPointOnPerimeter, measurePointDistance, onUserManualTarget, toggleStatus, videoThumbnail, storedMacroMayRun, isFunctionMacroPath, vitalityUses, wholeHP } from "./utils.js";
 import { runConcentrationCheck } from "./lib/creaturePoints.js";
 import { releaseForcedNormalKeys } from "./lib/rollKeys.js";
 import { computeAdvantageFlagsSync } from "./lib/RollModifierTracker.js";
@@ -1336,8 +1336,8 @@ function recalculateTotals({ damages }: DamageCalcParams): void {
     }
   }
 
-  //@ts-expect-error
-  damages.amount = damages.amount > 0 ? Math.floor(damages.amount) : Math.ceil(damages.amount);
+  const totals = damages as typeof damages & { amount: number };
+  totals.amount = wholeHP(totals.amount);
 
   //@ts-expect-error
   if (damages.amount < 0) {

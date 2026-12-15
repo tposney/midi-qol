@@ -4,8 +4,11 @@ import { defineService, reportServiceProblem } from "../../api/services.js";
  * Two contributors services for rules that decide an outcome once a roll is made (rollModifiers' contributors
  * answer before the roll):
  *
- * - saveOutcome: whether a save succeeded. midi's answer is total >= DC; a contributor may answer instead (the first
- *   answer, highest priority first). `usesCriticals`: a natural 20 or 1 matters to it, so a save roll keeps them.
+ * - saveOutcome: whether a save succeeded, and what it lets through of damage a save halves. midi's answer is total >= DC
+ *   (a roll decided outright, such as Legendary Resistance's, keeps its result; total cover saves); a contributor may
+ *   answer instead (the first answer, highest priority first). A use's save is asked again each time its roll changes.
+ *   `usesCriticals`: a natural 20 or 1 matters to it, so a save roll keeps them. midi's: critical saves (a rule),
+ *   Sculpt Spells / Careful Spell (src/rules/sculptCareful.ts).
  *     MidiQOL.services.register("saveOutcome", "my-module.nat20", { usesCriticals: true, for: q => q.critical ? { success: true } : undefined });
  *
  * - attackOutcome: whether a hit on a target is a critical, at the hit check (the target's AC known): a contributor's
@@ -20,11 +23,23 @@ export interface SaveOutcomeQuery {
   critical: boolean;
   fumble: boolean;
   actor?: Actor.Implementation;
+  /** The creature saving and the use asking, when a use's save is judged (not for a save rolled on its own) */
+  target?: TokenDocument.Implementation;
+  workflow?: unknown;
+}
+
+export interface SaveOutcomeAnswer {
+  success: boolean;
+  /**
+   * What the save lets through of damage a save halves: "super" none on a success, half on a failure (Evasion);
+   * "semi" none on a success, all on a failure
+   */
+  saver?: "super" | "semi";
 }
 
 export interface SaveOutcomeContributor {
   usesCriticals?: boolean;
-  for(query: SaveOutcomeQuery): { success: boolean } | undefined;
+  for(query: SaveOutcomeQuery): SaveOutcomeAnswer | undefined;
 }
 
 export interface AttackOutcomeQuery {
@@ -59,15 +74,18 @@ export function defineOutcomeServices() {
 }
 
 /** A contributor's answer on the save, if one gives one */
-export function saveOutcomeOverride(query: SaveOutcomeQuery): boolean | undefined {
+export function saveOutcomeAnswer(query: SaveOutcomeQuery): SaveOutcomeAnswer | undefined {
   for (const contributor of saveOutcomeService?.all() ?? []) {
     try {
       const answer = contributor.for(query);
-      if (answer) return answer.success;
+      if (answer) return answer;
     } catch (err) { reportServiceProblem("saveOutcome", "contributor", "for failed", err); }
   }
   return undefined;
 }
+
+/** A contributor's answer on whether the save succeeded, if one gives one */
+export const saveOutcomeOverride = (query: SaveOutcomeQuery): boolean | undefined => saveOutcomeAnswer(query)?.success;
 
 /** The save's outcome: a contributor's answer, else total >= DC */
 export function saveSucceeded(query: SaveOutcomeQuery): boolean {

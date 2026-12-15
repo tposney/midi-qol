@@ -25,7 +25,8 @@ import { initHiding } from "./lib/hiding.js";
 import { log, i18n, error, i18nFormat, warn, debugEnabled, GameSystemConfig, MODULE_ID, getStaticID, MIDI_IMPLYING_STATUSES } from "../midi-qol.js";
 import { saveDisplayMode } from "./lib/saveVisibility.js";
 import { configSettings, checkMechanic, safeGetGameSetting, safeSetGameSetting, playerControlsInvisibleTokens } from "./settings.js";
-import { checkIncapacitated, createConditionData, displayDSNForRoll, expireRollEffect, getCriticalDamage, getDeadStatus, getUnconsciousStatus, getVitalityDeadStatus, getWoundedStatus, hasUsedAction, hasUsedBonusAction, hasUsedReaction, notificationNotify, removeActionUsed, removeBonusActionUsed, removeReactionUsed, expireEffects, DSNMarkDiceDisplayed, evalAllConditionsAsync, hasCondition, MidiOptions, getVitalityItem, checkMagicResistanceAndVulnerability, isAutoFastForward, FastForwardRollType, buildRollChoices, selectBestRollChoice, getTokenPerimeterPolygon, closestPointOnPerimeter, measurePointDistance, setUserInitiatedTarget, dnd5eRollType, updateUserTargets, processTurnOverTime, toggleStatus, isActivityType, speakerFor, isMessageMode, queueActorEffects, vitalityUses } from "./utils.js";
+import { lifeDownMarker, lifeIsDown } from "./services/lifeState/service.js";
+import { checkIncapacitated, createConditionData, displayDSNForRoll, expireRollEffect, getCriticalDamage, getDeadStatus, getWoundedStatus, hasUsedAction, hasUsedBonusAction, hasUsedReaction, notificationNotify, removeActionUsed, removeBonusActionUsed, removeReactionUsed, expireEffects, DSNMarkDiceDisplayed, evalAllConditionsAsync, hasCondition, MidiOptions, checkMagicResistanceAndVulnerability, isAutoFastForward, FastForwardRollType, buildRollChoices, selectBestRollChoice, getTokenPerimeterPolygon, closestPointOnPerimeter, measurePointDistance, setUserInitiatedTarget, dnd5eRollType, updateUserTargets, processTurnOverTime, toggleStatus, isActivityType, speakerFor, isMessageMode, queueActorEffects } from "./utils.js";
 import { runConcentrationCheck, runDeathSave } from "./lib/creaturePoints.js";
 import { passedOverChoice } from "./lib/rollChoice.js";
 import { computeActivityTemplateTargets } from "./activities/activityHelpers.js";
@@ -472,28 +473,8 @@ export async function processWoundedStatus(actor: Actor.Implementation) {
   const attributes = actor.system.attributes;
   if (!attributes?.hp) return;
 
-    const vitalityItem = getVitalityItem(actor);
-    const hasVitality = !!vitalityItem;
-
-    // Get current vitality value
-    let currentVitality: number | undefined;
-    if (vitalityItem) {
-      const { max: maxUses, spent: spentUses } = vitalityUses(vitalityItem);
-      currentVitality = maxUses - spentUses;
-    }
-
-    // Determine if actor needs to be dead
-    const deathRequires = configSettings.optionalRules.vitalityDeathRequires || "vitalityOnly";
-    let needsBeaten: boolean;
-    if (hasVitality) {
-      if (deathRequires === "vitalityOnly") {
-        needsBeaten = (currentVitality ?? 0) <= 0;
-      } else {
-        needsBeaten = (currentVitality ?? 0) <= 0 && attributes.hp.value <= 0;
-      }
-    } else {
-      needsBeaten = attributes.hp.value <= 0;
-    }
+    // Down, and its marker: the lifeState service
+    const needsBeaten = lifeIsDown(actor);
 
     if (configSettings.addWounded > 0 && configSettings.addWoundedStyle !== "none") {
       const needsWounded = attributes.hp.pct <= configSettings.addWounded && !needsBeaten;
@@ -510,28 +491,8 @@ export async function processWoundedStatus(actor: Actor.Implementation) {
       }
     }
 
-    if (hasVitality) {
-      const effect = getVitalityDeadStatus();
-      if (effect) {
-        await setDeadStatus(actor, { effect, useDefeated: configSettings.markNonPlayerDefeated, makeDead: needsBeaten });
-      }
-    } else if (configSettings.addDead !== "none") {
-      let effect = getDeadStatus();
-      let useDefeated = configSettings.markNonPlayerDefeated;
-      // @ts-expect-error no dnd5e-types
-      if (actor.type === "character" || actor.hasPlayerOwner || actor.system.traits?.important) {
-        effect = getUnconsciousStatus();
-        useDefeated = configSettings.markPlayerDefeated;
-      }
-      // A creature immune to the condition (a Specter can't be Unconscious) would get no marker: Dead instead
-      // @ts-expect-error no dnd5e-types
-      if (effect?.id && actor.system.traits?.ci?.value?.has?.(effect.id)) {
-        effect = CONFIG.statusEffects.find(se => se.id === "dead") ?? effect;
-      }
-      if (effect) {
-        await setDeadStatus(actor, { effect, useDefeated, makeDead: needsBeaten });
-      }
-    }
+    const marker = lifeDownMarker(actor);
+    if (marker) await setDeadStatus(actor, { effect: marker.status, useDefeated: marker.defeated, makeDead: needsBeaten });
 }
 
 function _isVisionSource(this: Token.Implementation, wrapped) {

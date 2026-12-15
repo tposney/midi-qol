@@ -124,7 +124,8 @@ function view(model: TurnModel): HubView {
   if (known) return known;
   const items = new Map<string, Item.Implementation | null>();
   const item = (c: ActivityCell) => { if (!items.has(c.itemUuid)) items.set(c.itemUuid, itemOf(c)); return items.get(c.itemUuid)!; };
-  const offered = model.activities.filter(c => !c.hidden && !c.unprepared && !c.afterCast && !isCastingOption(item(c)) && !isMultiattackItem(item(c) as Item.Implementation));
+  // A cell whose item has since been deleted (the model is built before a delete lands) has nothing to offer
+  const offered = model.activities.filter(c => { const of = item(c); return !!of && !c.hidden && !c.unprepared && !c.afterCast && !isCastingOption(of) && !isMultiattackItem(of); });
   const available = [...offered, ...model.activities.filter(runningAfterCast)];
   const byItem = Map.groupBy(available, c => c.itemUuid);
   const made: HubView = {
@@ -443,7 +444,7 @@ function spellsHtml(ctx: HubContext): string {
 
 /** An NPC's Multiattack button at the bar's start; while it runs, the attacks left and those allowed now */
 function multiattackHtml({ actor, model }: HubContext): string {
-  const own = (actor.type as string) === "npc" ? model.activities.find(c => isMultiattackItem(itemOf(c) as Item.Implementation)) : undefined;
+  const own = (actor.type as string) === "npc" ? model.activities.find(c => { const of = itemOf(c); return !!of && isMultiattackItem(of); }) : undefined;
   if (!own) return "";
   const run = model.economy.multiattack;
   const allowed = run ? model.activities.filter(c => run.allowed.includes(c.uuid)) : [];

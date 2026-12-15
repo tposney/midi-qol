@@ -43,8 +43,7 @@ function whyHTML(workflow: Workflow): string {
   }
   const attacker = (workflow.token as Token.Implementation | undefined) ?? undefined;
   const activity = workflow.activity;
-  for (const target of workflow.targets) {
-    const token = target as Token.Implementation;
+  for (const token of workflow.targets.tokens) {
     if (!attacker || !activity || !token.actor) continue;
     if (!reveals({ subject: "ac", caster: workflow.actor ?? undefined, target: token.actor })) continue;
     const ac = computeTargetAC(attacker, token, activity);

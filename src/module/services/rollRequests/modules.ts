@@ -1,6 +1,6 @@
 import type { AnyMutableObject } from "fvtt-types/utils";
 import type { RollModuleRequest, RollProcessConfig, TokenOrDocument } from "../../../globals.js";
-import { debug, debugEnabled, MODULE_ID } from "../../../midi-qol.js";
+import { debug, debugEnabled, error, MODULE_ID } from "../../../midi-qol.js";
 import { timedExecuteAsGM } from "../../GMAction.js";
 import { fixedD20Roll } from "../../lib/fixedDice.js";
 import { challengeVisibleToPlayers } from "../../lib/saveVisibility.js";
@@ -265,3 +265,62 @@ export const epicRolls: RollModule = {
     });
   }
 };
+
+/** Run as GM (socket monksTokenBarSaves): Monk's TokenBar's requestRoll for the batch */
+export function monksTokenBarSaves(data: {
+  tokenData: Omit<RollModuleRequest, "actorUuid">[];
+  request: string;
+  silent: boolean;
+  showdc: boolean;
+  rollMode: string;
+  dc?: number;
+}) {
+  //@ts-expect-error MonksTokenBar
+  game.MonksTokenBar?.requestRoll(
+    data.tokenData,
+    {
+      request: data.request,
+      silent: data.silent,
+      showdc: data.showdc,
+      rollmode: data.rollMode,
+      dc: data.dc,
+    });
+}
+
+/** Run as GM (socket flashTokenBarSaves): Flash Rolls 5e's requestRoll for the batch */
+export function flashTokenBarSaves(data: {
+  requestType: string;
+  rollKey: string;
+  actorIds: string[];
+  dc: number | undefined;
+  advantage: boolean | undefined;
+  disadvantage: boolean | undefined;
+  skipRollDialog: boolean;
+  sendAsRequest: boolean;
+  rollMode: string | undefined;
+  workflowId: string;
+  originMessageId?: string;
+}) {
+  if (debugEnabled > 0) debug("flashTokenBarSaves | Called with data:", data);
+
+  //@ts-expect-error FlashAPI
+  if (typeof FlashAPI !== 'undefined') {
+    if (debugEnabled > 0) debug("flashTokenBarSaves | FlashAPI found, calling requestRoll");
+    //@ts-expect-error FlashAPI
+    FlashAPI.requestRoll({
+      requestType: data.requestType,
+      rollKey: data.rollKey,
+      actorIds: data.actorIds,
+      dc: data.dc,
+      advantage: data.advantage,
+      disadvantage: data.disadvantage,
+      skipRollDialog: data.skipRollDialog,
+      sendAsRequest: data.sendAsRequest,
+      rollMode: data.rollMode,
+      workflowId: data.workflowId,
+      originMessageId: data.originMessageId
+    });
+  } else {
+    error("flashTokenBarSaves | FlashAPI not found! Is flash-rolls-5e module active?");
+  }
+}

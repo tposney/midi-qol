@@ -3,6 +3,7 @@ import { setFormHints } from "./actionExtensions.js";
 import { optionList } from "./editorServices.js";
 import { setActionModel } from "./engine.js";
 import { modelFields } from "./modelFields.js";
+import { choiceFields } from "./entryModel.js";
 
 /*
  * midi's actions as data models: each action's own fields (the flat format: `{ type, ...fields }`), from which the
@@ -172,14 +173,14 @@ export function registerMidiActionModels(): void {
     label: label() }), { mode: "apply", what: "prone" }, "mode,dependsOnItem?,dependsOn?");
   model("fails", () => ({ which: select(F("fails"), words("fails", "which", ["triggering", "use"])), for: many(F("failsFor"), words("fails", "for", ["targets", "self"], true)), label: label() }),
     { which: "triggering" }, "which");
-  model("ask", () => ({ kind: select(F("choiceKind"), words("ask", "kind", ["option", "damageType", "ability", "skill", "creatureType", "number", "allocate", "targets", "conditions"])),
-    label: label(), options: list("midi-qol.EntryEditor.Choice.options"), max: formula(F("choiceMax"), true), id: str("midi-qol.EntryEditor.Choice.idHint") }),
+  // A choice asked when the action runs: an entry's `choose` fields, and the id its answer is kept under
+  model("ask", () => ({ ...choiceFields(), id: str("midi-qol.EntryEditor.Choice.idHint") }),
     { id: "choice", kind: "option", options: [] });
   const itemRef = (label: string) => new ComboField({ ...opt, label }, { choices: actorItemChoices });
   model("enchant", () => ({ item: itemRef(F("enchantItem")), profile: str(F("enchantEffect")), remove: bool(F("enchantRemove")) }), { item: "" }, "remove");
   model("abort", () => ({ reason: str(F("reason")), label: label() }));
-  model("retarget", () => ({ to: whom(F("to"), words("retarget", "to", ["self", "bearer", "choose", "none"], true)), orLose: bool(F("orLose")), label: label() }), { to: "choose" }, "to");
   model("designate", () => ({ for: whom(F("for"), words("designate", "for", [], true)), label: label() }));
+  model("retarget", () => ({ to: whom(F("to"), words("retarget", "to", ["self", "bearer", "choose", "none"], true)), orLose: bool(F("orLose")), label: label() }), { to: "choose" }, "to");
   model("transfer", () => ({ amount: formula(F("amount")), to: whom(F("to"), words("transfer", "to", ["origin", "bearer", "pool"], true)),
     damageType: select("DND5E.DamageType", listed("damageTypes", ["none"]), "damageType"), keep: bool(F("keep")), label: label() }), { to: "origin" }, "keep?");
   const rollFields = (key: "save" | "check") => ({

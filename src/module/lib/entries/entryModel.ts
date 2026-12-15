@@ -17,6 +17,10 @@ type Fields = foundry.data.fields.DataSchema;
 
 const say = (key: string) => i18n(key);
 const has = (key: string) => !!game.i18n?.has(key);
+const opt = { required: false, blank: true } as const;
+const F = (key: string) => `midi-qol.EntryEditor.Field.${key}`;
+/** A select's choices worded from `midi-qol.EntryEditor.<prefix>.<value>`, else the value */
+const words = (prefix: string, values: string[]) => () => Object.fromEntries(values.map(v => [v, has(`midi-qol.EntryEditor.${prefix}.${v}`) ? say(`midi-qol.EntryEditor.${prefix}.${v}`) : v]));
 
 
 /** The events the rule being drawn may be on (a host's own list: an object's triggers); none: every registered event */
@@ -25,14 +29,37 @@ export function setOfferedEvents(events: readonly string[] | undefined): void { 
 
 let entrySchema: Fields | undefined;
 
+/**
+ * A choice's fields: an entry's `choose` (which adds `keep` and `if`) and the `ask` action (which adds its `id`) share
+ * them, so a choice asked as a rule is taken and one asked by an action offer the same
+ */
+export function choiceFields(): Fields {
+  const f = foundry.data.fields;
+  const { FormulaField, ListField, SelectField, ConditionField } = modelFields();
+  return {
+    kind: new SelectField({ ...opt, label: "midi-qol.EntryEditor.Choice.kind" }, { choices: () => Object.fromEntries(choiceKinds().map(k => [k.id, k.label])) }),
+    label: new f.StringField({ ...opt, label: F("label") }),
+    source: new SelectField({ ...opt, label: "midi-qol.EntryEditor.Choice.source" }, { choices: () => words("ChoiceSource", choiceSources())() }),
+    table: new f.StringField({ ...opt, label: "midi-qol.EntryEditor.Choice.table" }),
+    multi: new f.BooleanField({ required: false, label: "midi-qol.EntryEditor.Choice.multi" }),
+    filter: new ConditionField({ ...opt, label: "midi-qol.EntryEditor.Choice.filter" }),
+    selected: new ConditionField({ ...opt, label: "midi-qol.EntryEditor.Choice.selected" }),
+    ask: new SelectField({ ...opt, label: "midi-qol.EntryEditor.Choice.ask" }, { choices: words("ChoiceAsk", ["subject"]) }),
+    options: new ListField({ ...opt, label: "midi-qol.EntryEditor.Choice.options" }, { labelled: true }),
+    from: new ListField({ ...opt, label: "midi-qol.EntryEditor.Choice.from" }),
+    min: new f.NumberField({ required: false, nullable: true, label: "midi-qol.EntryEditor.Choice.min" }),
+    max: new FormulaField({ ...opt, label: "midi-qol.EntryEditor.Choice.max" }, { numeric: true }),
+    total: new FormulaField({ ...opt, label: "midi-qol.Entries.Form.ChoiceTotal" }),
+    each: new FormulaField({ ...opt, label: "midi-qol.Entries.Form.ChoiceEach" }),
+    upTo: new f.BooleanField({ required: false, label: "midi-qol.Entries.Form.ChoiceUpTo" }),
+  };
+}
+
 /** The fields of an entry itself */
 export function entryFields(): Fields {
   if (entrySchema) return entrySchema;
   const f = foundry.data.fields;
   const { FormulaField, ListField, ManyField, SelectField, ConditionField } = modelFields();
-  const opt = { required: false, blank: true } as const;
-  const F = (key: string) => `midi-qol.EntryEditor.Field.${key}`;
-  const words = (prefix: string, values: string[]) => () => Object.fromEntries(values.map(v => [v, has(`midi-qol.EntryEditor.${prefix}.${v}`) ? say(`midi-qol.EntryEditor.${prefix}.${v}`) : v]));
   const group = (label: string, fields: Fields) => new f.SchemaField(fields, { required: false, label });
   const events = () => Object.fromEntries(registeredEvents().filter(e => !offeredEvents || offeredEvents.has(e.id)).map(e => [e.id, { label: e.label, group: say(`midi-qol.Entries.EventGroup.${e.group ?? "other"}`) }]));
   entrySchema = {
@@ -42,21 +69,7 @@ export function entryFields(): Fields {
     who: group(F("who"), whoFields()),
     if: new ConditionField({ ...opt, label: F("if") }),
     choose: group(F("choose"), {
-      kind: new SelectField({ ...opt, label: "midi-qol.EntryEditor.Choice.kind" }, { choices: () => Object.fromEntries(choiceKinds().map(k => [k.id, k.label])) }),
-      label: new f.StringField({ ...opt, label: F("label") }),
-      source: new SelectField({ ...opt, label: "midi-qol.EntryEditor.Choice.source" }, { choices: () => words("ChoiceSource", choiceSources())() }),
-      table: new f.StringField({ ...opt, label: "midi-qol.EntryEditor.Choice.table" }),
-      multi: new f.BooleanField({ required: false, label: "midi-qol.EntryEditor.Choice.multi" }),
-      filter: new ConditionField({ ...opt, label: "midi-qol.EntryEditor.Choice.filter" }),
-      selected: new ConditionField({ ...opt, label: "midi-qol.EntryEditor.Choice.selected" }),
-      ask: new SelectField({ ...opt, label: "midi-qol.EntryEditor.Choice.ask" }, { choices: words("ChoiceAsk", ["subject"]) }),
-      options: new ListField({ ...opt, label: "midi-qol.EntryEditor.Choice.options" }, { labelled: true }),
-      from: new ListField({ ...opt, label: "midi-qol.EntryEditor.Choice.from" }),
-      min: new f.NumberField({ required: false, nullable: true, label: "midi-qol.EntryEditor.Choice.min" }),
-      max: new FormulaField({ ...opt, label: "midi-qol.EntryEditor.Choice.max" }, { numeric: true }),
-      total: new FormulaField({ ...opt, label: "midi-qol.Entries.Form.ChoiceTotal" }),
-      each: new FormulaField({ ...opt, label: "midi-qol.Entries.Form.ChoiceEach" }),
-      upTo: new f.BooleanField({ required: false, label: "midi-qol.Entries.Form.ChoiceUpTo" }),
+      ...choiceFields(),
       keep: group("midi-qol.EntryEditor.Choice.keep", { per: new SelectField({ ...opt, label: "midi-qol.Entries.Form.LimitPer" }, { choices: words("Limit", ["turn", "round"]) }) }),
       if: new ConditionField({ ...opt, label: F("if") })
     }),
@@ -90,7 +103,6 @@ let whoSchema: Fields | undefined;
 export function whoFields(): Fields {
   if (whoSchema) return whoSchema;
   const { FormulaField, SelectField, ConditionField } = modelFields();
-  const opt = { required: false, blank: true } as const;
   const who = (v: string) => has(`midi-qol.Creature.${v}.who`) ? say(`midi-qol.Creature.${v}.who`) : creatureLabel(v);
   whoSchema = {
     is: new SelectField({ ...opt, label: "midi-qol.EntryEditor.Field.who" }, { choices: () => Object.fromEntries(["this", "self", "origin", "near"].map(v => [v, who(v)])) }),

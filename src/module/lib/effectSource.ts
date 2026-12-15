@@ -16,6 +16,15 @@ export function effectSource(effect: ActiveEffect.Implementation): { item?: Item
   return { item, effectId };
 }
 
+/**
+ * One of an item's effects as a rule names it: by id, else by name (hand-written rules; an enchantment's rider copy,
+ * which dnd5e gives a new id)
+ */
+export function itemEffect(item: Item.Implementation | null | undefined, ref: unknown): ActiveEffect.Implementation | undefined {
+  if (!item || typeof ref !== "string" || !ref) return undefined;
+  return (item.effects.get(ref) ?? item.effects.getName(ref) ?? undefined) as ActiveEffect.Implementation | undefined;
+}
+
 /** `hasEffect`'s ref: an item identifier, or `{ item?, effect?, origin? }` (identifier, source effect id, the copy's origin) */
 export type EffectRef = string | { item?: string, effect?: string, origin?: string };
 

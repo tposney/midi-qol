@@ -1,4 +1,4 @@
-import { effectSource, matchesEffect } from "../effectSource.js";
+import { effectSource, itemEffect, matchesEffect } from "../effectSource.js";
 import { configSettings } from "../../settings.js";
 import { askOwner, yesNo, FIELDS_FORM, iconSelect } from "../askOwner.js";
 import { changeSpec } from "./actionFields.js";
@@ -363,7 +363,7 @@ async function removeByFilter(run: ActionRun, actor: Actor.Implementation, spec:
   }
 }
 
-/** `{ type: "effect", mode, what, to, expiry?, dependsOn?, dependsOnItem? }`: applies (`mode: "apply"`) or removes an effect or status (`what`: a status id, an effect of the item by id or name, a uuid, or a filter on removal) to or from `to`. `expiry`: when the applied copy ends; `dependsOn`: ends with concentration or another of the item's effects */
+/** `{ type: "effect", mode, what, to, expiry?, dependsOn?, dependsOnItem? }`: applies (`mode: "apply"`) or removes an effect or status (`what`: a status id, an effect of the item, or of an item that enchanted it, by id, else by name; a filter on removal) to or from `to`. `expiry`: when the applied copy ends; `dependsOn`: ends with concentration or another of the item's effects (id or name) */
 async function effectAction(run: ActionRun) {
   const mode = run.action.mode;
   if (mode !== "apply" && mode !== "remove") return;
@@ -396,15 +396,16 @@ async function effectAction(run: ActionRun) {
       const origin = what && typeof what === "object" && "origin" in what ? item?.uuid : undefined;
       // Applied by the item or one of its activities
       const fromItem = (e: ActiveEffect.Implementation) => !!e.origin && (e.origin === origin || e.origin.startsWith(`${origin}.`));
-      // One of the item's effects, by id: the effect itself, or the copies made from it, which have ids of their own
-      const copyOf = (e: ActiveEffect.Implementation) => typeof what === "string" && matchesEffect(e, { effect: what });
+      // One of the item's effects (id or name): the effect itself, or the copies made from it, which have ids of their own
+      const ownId = typeof what === "string" ? ([item, ...enchantersOf(item)].map(i => itemEffect(i, what)).find(e => !!e)?.id ?? what) : undefined;
+      const copyOf = (e: ActiveEffect.Implementation) => !!ownId && matchesEffect(e, { effect: ownId });
       const ids = actor.effects.filter(e => origin ? fromItem(e) : copyOf(e)).map(e => e.id!);
       if (ids.length) await unTimedExecuteAsGM("removeEffects", { actorUuid: actor.uuid, effects: ids, options: { "expiry-reason": `midi-qol:entry:${run.found.entry.id}` } });
       continue;
     }
     // The rule's item, else an item that enchanted it (Sword of Wounding's rule on the enchanted sword applies the
     // enchantment item's Wounded effect)
-    const source = typeof what === "string" ? [item, ...enchantersOf(item)].map(i => i?.effects.get(what)).find(e => !!e) : undefined;
+    const source = typeof what === "string" ? [item, ...enchantersOf(item)].map(i => itemEffect(i, what)).find(e => !!e) : undefined;
     if (!source) {
       console.warn(`midi-qol | entry ${run.found.entry.id}: no effect or status ${JSON.stringify(what)} to apply`);
       continue;
@@ -440,9 +441,9 @@ async function effectAction(run: ActionRun) {
       if (!parent?.uuid) continue;
       foundry.utils.setProperty(data, "flags.dnd5e.dependentOn", parent.uuid);
     } else if (typeof run.action.dependsOn === "string" && run.action.dependsOn) {
-      // One of the item's effects (its id): lasts while the use's actor has the copy of it this item applied
+      // One of the item's effects (id or name): lasts while the use's actor has the copy of it this item applied
       // (Slayer's Prey's mark ends with the ranger's effect, which a rest ends); not applied without it
-      const named = item?.effects.get(run.action.dependsOn);
+      const named = itemEffect(item, run.action.dependsOn);
       const user = (run.context.workflow?.actor ?? run.found.actor) as Actor.Implementation | undefined;
       const parent = named && user?.effects.find(e => effectSource(e).item?.uuid === item?.uuid && matchesEffect(e, { effect: named.id! }));
       if (!parent?.uuid) {

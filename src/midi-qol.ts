@@ -1,3 +1,6 @@
+import { defineLifeStateService } from "./module/services/lifeState/service.js";
+import { registerMidiLifeState } from "./module/services/lifeState/provider.js";
+import { defineTargetACService } from "./module/services/targetAC/service.js";
 import { consumeUsage, usageChoices, usageConfig, usageLevel } from "./module/lib/usage.js";
 import { handsApi, registerHands, registerHandsKeys, watchThrownWeapons } from "./module/services/hands.js";
 import { setupEntryRollNotes } from "./module/lib/entries/rollNotes.js";
@@ -19,6 +22,7 @@ import { registerCheckFlankingRule } from "./rules/flanking/index.js";
 import { defineOutcomeServices } from "./module/services/outcomeRules/service.js";
 import { registerNearbyAllyRangedRule } from "./rules/nearbyAllyRanged.js";
 import { registerCriticalSavesRule } from "./rules/criticalSaves.js";
+import { registerSculptCarefulContributor } from "./rules/sculptCareful.js";
 import { registerOptionalCritRule } from "./rules/optionalCritRule.js";
 import { optionalRulesApi } from "./rules/registry.js";
 import { conditionRulesApi } from "./rules/conditionRules.js";
@@ -727,6 +731,9 @@ Hooks.once('init', async function () {
   defineConditionsService();
   defineRollModifiersService();
   defineOutcomeServices();
+  defineTargetACService();
+  defineLifeStateService();
+  registerMidiLifeState();
   registerAttackRollRules();
   // Optional rules as rule units (src/rules)
   registerNearbyFoeRule();
@@ -734,6 +741,7 @@ Hooks.once('init', async function () {
   registerHiddenAdvantageRule();
   registerNearbyAllyRangedRule();
   registerCriticalSavesRule();
+  registerSculptCarefulContributor();
   registerOptionalCritRule();
   registerMaxDRValueRule();
   registerChallengeModeArmorRule();

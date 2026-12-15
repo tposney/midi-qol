@@ -10,6 +10,7 @@ import { _closePlayerRollDialogs, playerWaitHandlers, rollDialogsFor } from "./l
 import { DialogCountdown, dialogCountdownOptions } from "./lib/dialogCountdown.js";
 import { withWorkflowOptionsCodec } from "./lib/workflowOptionsCodec.js";
 import { i18n, log, warn, getCanvas, error, debugEnabled, debug, GameSystemConfig, MODULE_ID } from "../midi-qol.js";
+import { flashTokenBarSaves, monksTokenBarSaves } from "./services/rollRequests/modules.js";
 import { midiFlagOn, BONUS_REQUEST, REACTIONS_GROUP_REQUEST, CONCENTRATION_REQUEST, damageActiveHas, damageChangeHas, DEFENCE_REQUEST, REACTIONS_REQUEST, calculateDamageAmounts, hpChangeFromDetail, gmOverTimeEffect, fromActorUuid, promptReactions, hasUsedAction, hasUsedBonusAction, removeActionUsed, removeBonusActionUsed, removeReactionUsed, ReactionItemReference, isEffectExpired, expireEffects, deleteAppliedEffects, getAppliedEffects, CERemoveEffect, CEAddEffectWith, getActor, completeItemUse, completeActivityUse, localActivityOverTimeEffect, validTargetTokens, hasUsedAnyReaction, getVitalityItem, MidiOptions, tokenSourceCenter, toggleStatus, withDeprecatedDamageFields, speakerFor, vitalityUses } from "./utils.js";
 import { askRollInline, registerRequestHandler, type IncomingRequest } from "./lib/requests.js";
 import { promptFailedSave } from "./lib/failedSaveResponse.js";
@@ -25,7 +26,7 @@ import { actorEmbeddedByPath, repointCopiedDependentsSource } from "./lib/MidiDe
 import { queueUndoData, startUndoWorkflow, _removeMostRecentWorkflow, _undoMostRecentWorkflow, _undoLastUseOf, undoTillWorkflow, _queueUndoDataDirect, addUndoChatCards } from "./undo.js";
 import { TroubleShooter } from "./apps/TroubleShooter.js";
 import { GM_DELETABLE, GM_UPDATABLE, gmMayUpdate } from "./lib/gmWriteFence.js";
-import { DamageApplicationOptions, DamageDescription, DamageListEntry, DamageModDisplay, RollModuleRequest, MoveTokenOptions, RollDialogConfig, RollMessageConfig, RollProcessConfig, SaveDetails, TeleportTokenDestination } from "../globals.js";
+import { DamageApplicationOptions, DamageDescription, DamageListEntry, DamageModDisplay, MoveTokenOptions, RollDialogConfig, RollMessageConfig, RollProcessConfig, SaveDetails, TeleportTokenDestination } from "../globals.js";
 
 export let socketlibSocket: any = undefined;
 let traitList = { di: "", dr: "", dv: "", dm: "", da: "" };
@@ -1058,63 +1059,6 @@ export async function rollAbility(data: {
     }
     performRoll().then(settle).catch(fail);
   });
-}
-
-function monksTokenBarSaves(data: {
-  tokenData: Omit<RollModuleRequest, "actorUuid">[];
-  request: string;
-  silent: boolean;
-  showdc: boolean;
-  rollMode: string;
-  dc?: number;
-}) {
-  //@ts-expect-error MonksTokenBar
-  game.MonksTokenBar?.requestRoll(
-    data.tokenData,
-    {
-      request: data.request,
-      silent: data.silent,
-      showdc: data.showdc,
-      rollmode: data.rollMode,
-      dc: data.dc,
-    });
-}
-
-function flashTokenBarSaves(data: {
-  requestType: string;
-  rollKey: string;
-  actorIds: string[];
-  dc: number | undefined;
-  advantage: boolean | undefined;
-  disadvantage: boolean | undefined;
-  skipRollDialog: boolean;
-  sendAsRequest: boolean;
-  rollMode: string | undefined;
-  workflowId: string;
-  originMessageId?: string;
-}) {
-  if (debugEnabled > 0) debug("flashTokenBarSaves | Called with data:", data);
-
-  //@ts-expect-error FlashAPI
-  if (typeof FlashAPI !== 'undefined') {
-    if (debugEnabled > 0) debug("flashTokenBarSaves | FlashAPI found, calling requestRoll");
-    //@ts-expect-error FlashAPI
-    FlashAPI.requestRoll({
-      requestType: data.requestType,
-      rollKey: data.rollKey,
-      actorIds: data.actorIds,
-      dc: data.dc,
-      advantage: data.advantage,
-      disadvantage: data.disadvantage,
-      skipRollDialog: data.skipRollDialog,
-      sendAsRequest: data.sendAsRequest,
-      rollMode: data.rollMode,
-      workflowId: data.workflowId,
-      originMessageId: data.originMessageId
-    });
-  } else {
-    error("flashTokenBarSaves | FlashAPI not found! Is flash-rolls-5e module active?");
-  }
 }
 
 /**

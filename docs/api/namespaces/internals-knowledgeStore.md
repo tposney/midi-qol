@@ -4,7 +4,7 @@
 
 What the party knows about creatures: the stored records, and records merged in (the active GM)
 
-Defined in `module/api/internals.ts:51`
+Defined in `module/api/internals.ts:52`
 
 ## Index
 

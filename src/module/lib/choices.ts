@@ -6,7 +6,9 @@ import { activityChoiceKey, isAutoChoice, rememberChoices, rememberCheckbox, rem
 import { conditionsPresent } from "./entries/conditionRemoval.js";
 import { askOwner, damageTypeOption, FIELDS_FORM, iconSelect, type FormOption } from "./askOwner.js";
 import { configSettings } from "../settings.js";
-import { evalCondition, findNearby, tokenForActor, updateUserTargets } from "../utils.js";
+import { evalCondition, findNearby, updateUserTargets } from "../utils.js";
+import { tokenFor } from "./tokenResolver.js";
+import { tokenOf } from "./tokenDocumentSet.js";
 import { confirmTargets } from "../services/targetConfirmation/service.js";
 
 /*
@@ -248,7 +250,7 @@ registerChoiceSource("statuses", { options: ({ declaration, workflow, subjects }
 registerChoiceSource("targets", { as: "token", options: context => targetsOf(context).map(token => ({ value: token.uuid ?? "", label: token.name ?? "", doc: token })) });
 // The creatures the one choosing can see
 registerChoiceSource("creatures", { as: "token", options: context => {
-  const own = tokenForActor(subjectOf(context));
+  const own = tokenOf(tokenFor(subjectOf(context)));
   return (own ? findNearby(null, own, Infinity, { isSeen: true, includeIncapacitated: true }) : [])
     .map(token => ({ value: token.document.uuid ?? "", label: token.name ?? "", doc: token.document }));
 } });
@@ -445,7 +447,7 @@ export async function askEntryChoice(declaration: ChoiceDeclaration, workflow: W
   if (confirmsTargets(declaration) && workflow.activity) {
     // Targeted to start with (`from: ["allies"]` or `["enemies"]`): those of its side, or of another; else all it can see
     const context = contextOf(declaration, workflow, subjects);
-    const side = context.declaration.from?.[0], own = tokenForActor(subjectOf(context))?.document.disposition;
+    const side = context.declaration.from?.[0], own = tokenFor(subjectOf(context))?.disposition;
     const start = choiceOptions(declaration, workflow, subjects).flatMap(({ doc }) => doc instanceof TokenDocument
       && (side === "allies" ? doc.disposition === own : side === "enemies" ? doc.disposition !== own : true) ? [doc.id] : []);
     updateUserTargets([...[...game.user?.targets ?? []].map(token => token.id), ...start]);

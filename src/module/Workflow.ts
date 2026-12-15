@@ -6,7 +6,7 @@ import { evaluateChainLimit, nearCandidates, pickNearTargets, resolveTriggerActi
 import { queryUser } from "./lib/midiQueries.js";
 import type { CardActionHandler } from "./activities/cardActions.js";
 import { challengeArmorOn, glancingHitsScale, glancingScale } from "../rules/challengeModeArmor.js";
-import { attackCritical, saveOutcomeOverride } from "./services/outcomeRules/service.js";
+import { attackCritical, saveOutcomeAnswer } from "./services/outcomeRules/service.js";
 import type { RangeCheckResult } from "./services/range/service.js";
 import { ReactionBatch } from "./lib/reactionBatch.js";
 import { fixedD20Roll, withFixedDice, type FixedDice } from "./lib/fixedDice.js";
@@ -5436,37 +5436,6 @@ export class Workflow {
   }
 
   /**
-   * Sculpt Spells and Careful Spell (2024): an area use's creatures targeted before casting are the caster's choice.
-   * They succeed on the save and take no damage where a save halves it.
-   */
-  protected checkSculptOrCarefulSpells(target: TokenOrDocument): boolean {
-    if (!(this.rangeTargeting || this.tempTargetConfirmation) || !this.preSelectedTargets.has(target)) return false;
-    const conditionData = createConditionData({ workflow: this, target });
-    // @ts-expect-error no dnd5e-types - accessing .school property
-    const sculpted = this.activity.item?.system.school === "evo" && evalAllConditions(this.actor, `flags.${MODULE_ID}.sculptSpells`, conditionData);
-    // @ts-expect-error no dnd5e-types
-    const isSpell = this.item.type === "spell";
-    const careful = !sculpted && isSpell && this.#carefulTargets().has(target)
-      && evalAllConditions(this.actor, `flags.${MODULE_ID}.carefulSpells`, conditionData);
-    if (!sculpted && !careful) return false;
-    this.superSavers = this.superSavers.add(target);
-    return true;
-  }
-
-  #carefulProtected: TokenDocumentSet | undefined;
-  /** Careful Spell's creatures: the first pre-selected targets, up to the caster's Charisma modifier (minimum 1) */
-  #carefulTargets(): TokenDocumentSet {
-    if (this.#carefulProtected) return this.#carefulProtected;
-    const chosen = this.preSelectedTargets.documents.filter(document => this.targets.has(document));
-    // @ts-expect-error no dnd5e-types
-    const max = Math.max(1, Number(this.actor.system.abilities?.cha?.mod) || 0);
-    this.#carefulProtected = new TokenDocumentSet(chosen.slice(0, max));
-    if (chosen.length > max && evalAllConditions(this.actor, `flags.${MODULE_ID}.carefulSpells`, createConditionData({ workflow: this })))
-      ui.notifications?.warn(i18nFormat("midi-qol.CarefulSpellTooMany", { max, names: this.#carefulProtected.documents.map(token => getTokenName(token)).join(", ") }));
-    return this.#carefulProtected;
-  }
-
-  /**
    * Build and store a target's save display entry (advantage, cover, roll HTML). `totalCover`: an automatic save,
    * shown as ∞.
    */
@@ -5994,23 +5963,19 @@ export class Workflow {
     let resultDC = rollDC ?? 0;
     // @ts-expect-error no dnd5e-types
     if (Number.isNumeric(result[0]?.options.target)) resultDC = result[0]!.options.target;
-    // A roll whose result was decided outright (options.success: a bonus's "succeed instead" such as Legendary
-    // Resistance, the critical saves rule) keeps that result; otherwise its total against the DC
+    // Judged again whenever the roll changes: total cover saves; a roll whose result was decided outright
+    // (options.success: a bonus's "succeed instead" such as Legendary Resistance) keeps it; else a saveOutcome
+    // contributor's answer (critical saves, Sculpt Spells), else its total against the DC
     const judged = (rolls: Roll[], total: number) => {
+      if (totalCover) return true;
       const decided = (rolls[0]?.options as { success?: unknown } | undefined)?.success;
-      return typeof decided === "boolean" ? decided : total >= resultDC;
+      if (typeof decided === "boolean") return decided;
+      const answer = saveOutcomeAnswer({ total, dc: resultDC, critical: !!isCritical, fumble: !!isFumble, actor: target.actor ?? undefined, target: tokenFor(target), workflow: this });
+      if (answer?.saver === "super") this.superSavers = this.superSavers.add(target);
+      else if (answer?.saver === "semi") this.semiSuperSavers = this.semiSuperSavers.add(target);
+      return answer?.success ?? total >= resultDC;
     };
     let saved = judged(saveRolls, saveRollTotal);
-
-    // A save rule (critical saves) decides over midi's answer
-    const ruled = saveOutcomeOverride({ total: saveRollTotal, dc: resultDC, critical: !!isCritical, fumble: !!isFumble });
-    if (ruled !== undefined) saved = ruled;
-    if (this.checkSculptOrCarefulSpells(target)) {
-      saved = true;
-    }
-    if (totalCover) {
-      saved = true;
-    }
 
     this.updateSaveFailSets(target, saved);
 
@@ -6033,8 +5998,8 @@ export class Workflow {
       saveRolls = [Roll.fromJSON(answer.saveRoll) as Roll, ...saveRolls.slice(1)];
       result[0] = saveRolls[0];
       saveRollTotal = saveRolls.reduce((acc, r) => acc + (r?.total ?? 0), 0);
-      saved = judged(saveRolls, saveRollTotal);
       ({ isFumble, isCritical } = this.determineCriticalOrFumble(saveRolls[0], saveRollTotal));
+      saved = judged(saveRolls, saveRollTotal);
       this.updateSaveFailSets(target, saved);
     }
     if (isCritical) this.criticalSaves = this.criticalSaves.add(target);
@@ -6045,8 +6010,8 @@ export class Workflow {
     if (newRolls?.[0] instanceof Roll) {
       saveRolls = newRolls;
       saveRollTotal = newRolls.reduce((acc, r) => acc + (r?.total ?? 0), 0);
-      saved = judged(saveRolls, saveRollTotal);
       ({ isFumble, isCritical } = this.determineCriticalOrFumble(saveRolls[0], saveRollTotal));
+      saved = judged(saveRolls, saveRollTotal);
     }
 
     // @ts-expect-error no dnd5e-types
@@ -6059,8 +6024,8 @@ export class Workflow {
       if (failBonusResult) {
         saveRolls = failBonusResult.saveRolls;
         saveRollTotal = failBonusResult.saveRollTotal;
-        saved = judged(saveRolls, saveRollTotal);
         ({ isFumble, isCritical } = this.determineCriticalOrFumble(saveRolls[0], saveRollTotal));
+        saved = judged(saveRolls, saveRollTotal);
       }
     }
 
@@ -7270,7 +7235,7 @@ export class Workflow {
       // Status cover as the minimum of module cover, less the attack's reductions (ignoreFullCover, sharpShooter,
       // spellSniper, ignoreCover), plus targetACMod
       const computeAC = () => this.token && drawnToken
-        ? computeTargetAC(this.token, drawnToken, this.activity, { ignoreCover, targetACMod, entryCover: entryCoverFor(this, tokenFor(targetToken)) })
+        ? computeTargetAC(this.token, drawnToken, this.activity, { ignoreCover, targetACMod, entryCover: entryCoverFor(this, tokenFor(targetToken)), workflow: this })
         : undefined;
       let acResult = computeAC();
 
@@ -7289,7 +7254,7 @@ export class Workflow {
           const preReactionRawAC: number = targetToken.actor?.system.attributes.ac?.value ?? 10;
           reactionACDelta = result.ac - preReactionRawAC;
           reactionItemName = result.name;
-          targetAC = result.ac + (acResult?.appliedCoverDelta ?? 0) + targetACMod;
+          targetAC = result.ac + (acResult?.appliedCoverDelta ?? 0) + targetACMod + (acResult?.contributed ?? 0);
         } else if (result?.uuid) {
           const postReactionACResult = computeAC();
           if (postReactionACResult && postReactionACResult.effectiveAC !== targetAC) {
@@ -7464,6 +7429,11 @@ export class Workflow {
       }
       if (!acResult?.coverIgnored && acResult && acResult.effectiveCoverBonus > 0)
         acTooltipParts += ` +${acResult.effectiveCoverBonus}`;
+      for (const { delta, label, img } of acResult?.contributions ?? []) {
+        const signed = `${delta > 0 ? "+" : ""}${delta}`;
+        acIcons.push(img ? { img, tooltip: `${signed}: ${label}`, cssClass: "midi-qol-ac-icon-img" } : { icon: "fas fa-shield-halved", tooltip: `${signed}: ${label}`, cssClass: "midi-qol-ac-icon-fa" });
+        acTooltipParts += ` ${signed}`;
+      }
 
       if (acResult?.coverIgnored) {
         if (this.activity?.actionType === "rwak") {

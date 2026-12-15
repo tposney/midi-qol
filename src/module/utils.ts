@@ -12,6 +12,8 @@ import { carriedNotMade, takeCarried } from "./lib/carried.js";
 import { vitalityItemName } from "../rules/vitalityItem.js";
 import { challengeArmorDamage } from "../rules/challengeModeArmor.js";
 import { saveSucceeded } from "./services/outcomeRules/service.js";
+import { targetACContributions, type TargetACContribution } from "./services/targetAC/service.js";
+import { lifeIsDown } from "./services/lifeState/service.js";
 import { isProvider } from "./api/services.js";
 import { MIDI_ROLL_ADAPTERS, requestConcentrationCheck, rollTargetFor, type PlayerAsk } from "./services/rollRequests/adapters.js";
 import { rollRequest } from "./services/rollRequests/service.js";
@@ -521,13 +523,21 @@ export function calculateDamageAmounts(damageDetail: DamageDescription[]): { amo
   }, { amount: 0, temp: 0, healing: 0, vitality: 0, tempMax: 0 });
 }
 
+/**
+ * Hit points as a whole number, rounded toward zero. DR spread over several entries leaves float error
+ * (13 - 5 as 7.999...), which is rounded off first so it doesn't cost a point.
+ */
+export function wholeHP(value: number): number {
+  const v = Math.round(value * 1e6) / 1e6;
+  return v > 0 ? Math.floor(v) : Math.ceil(v);
+}
+
 /** What a damage detail does to these hit points, as midi applies it: the damage list's figures and the hit point update both come from here. */
 export function hpChangeFromDetail(damageDetail: DamageDescription[], hp: { value: number; temp?: number | null; damage: number }) {
   let { amount, temp, healing, vitality, tempMax } = calculateDamageAmounts(damageDetail);
   const totalDamage = Math.max(0, amount);
   tempMax = Math.trunc(tempMax);
-  let change = totalDamage + healing;
-  change = change > 0 ? Math.floor(change) : Math.ceil(change);
+  const change = wholeHP(totalDamage + healing);
   const oldTemp = hp.temp ?? 0;
   const deltaTemp = change > 0 ? Math.min(oldTemp, change) : 0;
   // A positive tempMax lowers the maximum, which can force the current value down: healing goes no higher than the
@@ -1479,8 +1489,7 @@ export function untargetDeadTokens(only?: Set<TokenOrDocument>) {
   if (autoRemoveTargets !== "none") {
     game.user?.targets.forEach((t) => {
       if (only && !only.has(t)) return;
-      //@ts-expect-error no dnd5e-types
-      if (t.actor?.system.attributes.hp.value <= 0) {
+      if (t.actor && lifeIsDown(t.actor)) {
         t.setTarget(false, { releaseOthers: false });
       }
     });
@@ -2759,31 +2768,8 @@ export function checkIncapacitated(actorRef?: Actor.Implementation | TokenOrDocu
   // @ts-expect-error no dnd5e-types
   if (actor.system.traits?.ci?.value?.has("incapacitated")) return false;
 
-  const vitality = getVitalityValue(actor as Actor.Implementation);
-  if (vitality !== undefined) {
-    // "vitalityOnly": dead at 0 vitality; "vitalityAndHP": dead when both are 0
-    const deathRequires = configSettings.optionalRules.vitalityDeathRequires || "vitalityOnly";
-    // @ts-expect-error no dnd5e-types
-    const hpValue = actor?.system.attributes?.hp?.value ?? 0;
-    if (deathRequires === "vitalityOnly") {
-      if (vitality <= 0) {
-        status = "dead";
-      }
-    } else {
-      if (vitality <= 0 && hpValue <= 0) {
-        status = "dead";
-      }
-    }
-  } else {
-    // @ts-expect-error no dnd5e-types
-    if (!actor.system?.attributes?.hp?.value) {
-      (debug("No hp attribute for ", actor));
-    }
-    // @ts-expect-error no dnd5e-types
-    if (actor?.system?.attributes?.hp?.value <= 0) {
-      status = "dead";
-    }
-  }
+  // Out of hit points (or vitality): the lifeState service
+  if (lifeIsDown(actor as Actor.Implementation)) status = "dead";
 
   if (configSettings.midiUnconsciousCondition && hasCondition(actor, configSettings.midiUnconsciousCondition)) {
     status = configSettings.midiUnconsciousCondition;
@@ -3447,12 +3433,14 @@ export interface TargetACResult {
   effectiveCoverBonus: number;  // Total effective cover after reductions (0 if ignored)
   coverIgnored: boolean;        // Whether cover was stripped by a feat/flag
   targetACMod: number;          // From targetDescriptors
+  contributions: TargetACContribution[]; // The targetAC service's contributors', included in effectiveAC
+  contributed: number;          // Their total
 }
 
 /**
  * Compute the effective AC for a target, reconciling status-based cover with module-computed
  * cover (status acts as minimum), applying attack-specific reductions (ignoreFullCover,
- * sharpShooter, spellSniper, ignoreCover), and incorporating targetACMod.
+ * sharpShooter, spellSniper, ignoreCover), and incorporating targetACMod and the targetAC service's contributions.
  */
 export function computeTargetAC(
   attacker: Token,
@@ -3463,6 +3451,8 @@ export function computeTargetAC(
     targetACMod?: number;
     /** What the use's entries say about this target's cover */
     entryCover?: EntryCover;
+    /** The use, at its hit check */
+    workflow?: unknown;
   } = {}
 ): TargetACResult {
   const targetActor = target.actor;
@@ -3540,8 +3530,10 @@ export function computeTargetAC(
     appliedCoverDelta = 0;
   }
 
+  const contributions = targetACContributions({ attacker: attacker.document, target: target.document, activity, workflow: options.workflow });
+  const contributed = contributions.reduce((sum, c) => sum + c.delta, 0);
   // ac.value includes status cover, except total cover
-  let effectiveAC = acValue + targetACMod;
+  let effectiveAC = acValue + targetACMod + contributed;
   if (coverIgnored) {
     effectiveAC -= statusCoverBonus;
   } else {
@@ -3559,7 +3551,9 @@ export function computeTargetAC(
     appliedCoverDelta,
     effectiveCoverBonus,
     coverIgnored,
-    targetACMod
+    targetACMod,
+    contributions,
+    contributed
   };
   return result;
 }
@@ -8330,7 +8324,7 @@ export function setRangedTargets(tokenToUse: Token.Implementation, targetDetails
       if (!isValidTarget(target, { standIns: ["object", "creatureOrObject", "any"].includes(targetDetails.affects?.type ?? "") })) continue;
       const wallsBlock = ["wallsBlock", "wallsBlockIgnoreDefeated", "wallsBlockIgnoreIncapacitated"].includes(configSettings.rangeTarget)
       let inRange = target.actor && dispositions.includes(targetDocument.disposition);
-      if (target.actor && ["wallsBlockIgnoreIncapacited", "alwaysIgnoreIncapacitated"].includes(configSettings.rangeTarget))
+      if (target.actor && ["wallsBlockIgnoreIncapacitated", "alwaysIgnoreIncapacitated"].includes(configSettings.rangeTarget))
         inRange = inRange && !checkIncapacitated((target.actor as Actor), debugEnabled > 0, false);
       if (["wallsBlockIgnoreDefeated", "alwaysIgnoreDefeated"].includes(configSettings.rangeTarget))
         inRange = inRange && !checkDefeated(target);
