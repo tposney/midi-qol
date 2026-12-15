@@ -11,8 +11,9 @@ import type { Entry, EntryAction, FoundEntry } from "./types.js";
 import { activityOf } from "./config.js";
 
 /*
- * An area's events: a creature enters the area an activity placed, leaves it, starts or ends its turn in it
- * (`area.entered`, `area.left`, `area.turnStart`, `area.turnEnd`). Raised by the area's region behaviour
+ * An area's events: a creature enters the area an activity placed, leaves it, starts or ends its turn in it, or moves
+ * into or within it (`area.entered`, `area.left`, `area.turnStart`, `area.turnEnd`, `area.moved`: event.distance the
+ * feet it travelled inside, not a teleport; event.forced for forced movement). Raised by the area's region behaviour
  * (regionBehaviors/MidiRegionActivityBehaviorType.ts) once its own filters pass (who it affects, reach, line of
  * effect), for the rules of the activity that placed the area and of its item: the event's actor is the caster, its
  * target and `event.creature` the creature in the area.
@@ -169,14 +170,17 @@ function outranked(area: AreaBehaviour, activity: Activity, token: TokenDocument
   return false;
 }
 
-/** The area's event for a creature in it; `turn` ("round.turn") the turn a turn event belongs to */
-export async function raiseAreaEvent(area: AreaBehaviour, token: TokenDocument.Implementation, trigger: string, turn?: string): Promise<void> {
+/** A creature moved into or within the area (Spike Growth) */
+export const AREA_MOVED = AREA_EVENTS.moved;
+
+/** The area's event for a creature in it; `turn` ("round.turn") the turn a turn event belongs to; `data` the event's own fields */
+export async function raiseAreaEvent(area: AreaBehaviour, token: TokenDocument.Implementation, trigger: string, turn?: string, data?: Record<string, unknown>): Promise<void> {
   const eventId = AREA_EVENTS[trigger as AreaTrigger];
   const activity = areaActivity(area);
   const actor = (area.sourceActorUuid ? fromActorUuid(area.sourceActorUuid) : null) ?? (activity as { actor?: Actor.Implementation } | undefined)?.actor;
   if (!eventId || !activity || !actor || !token.actor) return;
   if (trigger !== "exit" && outranked(area, activity, token)) return;
-  const event = { creature: token.actor, creatureToken: token, region: area.region?.uuid, castLevel: area.castLevel ?? 0 };
+  const event = { ...data, creature: token.actor, creatureToken: token, region: area.region?.uuid, castLevel: area.castLevel ?? 0 };
   running.set(event, { area, turn });
   const context: EventContext = { actor, activity, item: itemOf(activity), target: token, event };
   if (collectEntries(eventId, context).length) await runEvent(eventId, context);

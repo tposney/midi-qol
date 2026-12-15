@@ -1,14 +1,35 @@
 import { tokenFor, tokenOf } from "../lib/tokenResolver.js";
 import { MODULE_ID, i18n, error } from "../../midi-qol.js";
 import { queryUser } from "../lib/midiQueries.js";
-import { completeActivityUse, fromActorUuid, isValidTarget, itemIsMagical, playerForActor, answererFor } from "../utils.js";
+import { completeActivityUse, fromActorUuid, isValidTarget, itemIsMagical, measureGridPath, playerForActor, answererFor } from "../utils.js";
 import { preferredActiveGM, unTimedExecuteAsGM } from "../GMAction.js";
 import { V14RegionDocument, Activity } from "../../globals.js";
 import { lineOfEffectClear, withinAreaReach } from "../activities/activityHelpers.js";
 import { meetsTargetCondition } from "../lib/targetFilter.js";
-import { raiseAreaEvent } from "../lib/entries/areaEvents.js";
+import { AREA_MOVED, areaActivity, areaEntries, raiseAreaEvent } from "../lib/entries/areaEvents.js";
+import { isForcedAction } from "../services/economy/movement.js";
 
 const { ArrayField, BooleanField, NumberField, SchemaField, StringField } = foundry.data.fields;
+
+type MovementPoint = { x?: number, y?: number, elevation?: number, action?: string, width?: number, height?: number };
+interface MovementData { origin: MovementPoint, passed: { waypoints: MovementPoint[] } }
+type RegionSegment = { type: number, from: { x: number, y: number, elevation: number }, to: { x: number, y: number, elevation: number }, action?: string };
+
+/** The feet a move travelled inside the region (entering it and within it; not a teleport), measured by the grid between token centres */
+function distanceInside(token: TokenDocument.Implementation, region: RegionDocument.Implementation, movement: MovementData): number {
+  const segmentize = (token as unknown as { segmentizeRegionMovementPath(region: RegionDocument.Implementation, waypoints: MovementPoint[]): RegionSegment[] }).segmentizeRegionMovementPath;
+  const segments = segmentize.call(token, region, [movement.origin, ...movement.passed.waypoints]);
+  const actions = CONFIG.Token.movement.actions as Record<string, { teleport?: boolean }>;
+  const centre = (p: RegionSegment["from"]) => (token as unknown as { getCenterPoint(p: object): { x: number, y: number, elevation: number } }).getCenterPoint(p);
+  const grid = token.parent?.grid ?? canvas?.grid;
+  if (!grid) return 0;
+  let feet = 0;
+  for (const segment of segments) {
+    if (segment.type === CONST.REGION_MOVEMENT_SEGMENTS.EXIT || actions[segment.action ?? ""]?.teleport) continue;
+    feet += measureGridPath(grid, [centre(segment.from), centre(segment.to)])?.distance ?? 0;
+  }
+  return Math.round(feet * 1000) / 1000;
+}
 
 /**
  * `midi-qol.regionActivity`: what an area does to the tokens entering or leaving it, or on their turns in it. Once its
@@ -173,15 +194,15 @@ export class MidiRegionActivityBehaviorType extends foundry.data.regionBehaviors
     await combat.setFlag(MODULE_ID, flagPath, turn ?? `${combat.round}.${combat.turn}`);
   }
 
-  /** `turn` ("round.turn") is the turn a turn event belongs to: turn end fires once the combat has moved on. */
-  async _executeRulesForTrigger(token: TokenDocument.Implementation, trigger: string, turn?: string): Promise<void> {
+  /** `turn` ("round.turn") is the turn a turn event belongs to: turn end fires once the combat has moved on. `data`: the event's own fields */
+  async _executeRulesForTrigger(token: TokenDocument.Implementation, trigger: string, turn?: string, data?: Record<string, unknown>): Promise<void> {
     const self = this as any;
     const rules = self.rules as Array<{trigger: string, action: string, targetUuid: string}>;
     const actor = token.actor;
     if (!actor) return;
 
     if (self.engine) {
-      try { await raiseAreaEvent(this, token, trigger, turn); }
+      try { await raiseAreaEvent(this, token, trigger, turn, data); }
       catch (err) { console.error(`MidiRegionActivity._executeRulesForTrigger | error running the area's rules:`, trigger, err); }
     }
     for (const rule of rules) {
@@ -268,6 +289,33 @@ export class MidiRegionActivityBehaviorType extends foundry.data.regionBehaviors
     const resumeMovement = movement ? token.pauseMovement() : undefined;
     try {
       await this._executeRulesForTrigger(token, "exit");
+    } finally {
+      await resumeMovement?.();
+    }
+  }
+
+  /**
+   * A token's move into or within the area (core's move-in / move-within events, the mover's client): `area.moved` with
+   * the feet it travelled inside (event.distance), teleports not counted. Only for an area with rules on it.
+   */
+  static async _onTokenMoved(this: MidiRegionActivityBehaviorType, event: any): Promise<void> {
+    if (!event.user.isSelf) return;
+    const { token, movement } = event.data as { token: TokenDocument.Implementation, movement?: MovementData };
+    const region = (this as unknown as { region?: RegionDocument.Implementation }).region;
+    if (!movement || !region || !token.actor || !(this as unknown as { engine?: boolean }).engine) return;
+    const activity = areaActivity(this);
+    if (!activity || !areaEntries(activity).some(f => [f.entry.on].flat().includes(AREA_MOVED))) return;
+    if (this._isSourceToken(token)) return;
+    if (!this._passesDispositionFilter(token)) return;
+    if (!this._passesTargetCondition(token)) return;
+    if (!isValidTarget(token)) return;
+    if (!this._inReach(token)) return;
+    const distance = distanceInside(token, region, movement);
+    if (!(distance > 0)) return;
+    const action = movement.passed.waypoints.at(-1)?.action;
+    const resumeMovement = token.pauseMovement();
+    try {
+      await this._executeRulesForTrigger(token, "moved", undefined, { distance, forced: isForcedAction(action, token) });
     } finally {
       await resumeMovement?.();
     }
@@ -448,6 +496,8 @@ export class MidiRegionActivityBehaviorType extends foundry.data.regionBehaviors
     [CONST.REGION_EVENTS.BEHAVIOR_ACTIVATED]: this._onBehaviorActivated,
     [CONST.REGION_EVENTS.TOKEN_ENTER]: this._onTokenEnter,
     [CONST.REGION_EVENTS.TOKEN_EXIT]: this._onTokenExit,
+    [CONST.REGION_EVENTS.TOKEN_MOVE_IN]: this._onTokenMoved,
+    [CONST.REGION_EVENTS.TOKEN_MOVE_WITHIN]: this._onTokenMoved,
     [CONST.REGION_EVENTS.TOKEN_TURN_START]: this._onTokenTurnStart,
     [CONST.REGION_EVENTS.TOKEN_TURN_END]: this._onTokenTurnEnd,
   };

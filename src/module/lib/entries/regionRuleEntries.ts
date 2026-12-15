@@ -6,7 +6,7 @@ import type { Entry } from "./types.js";
  */
 
 /** The area's events, by the region event that raises each */
-export const AREA_EVENTS = Object.freeze({ entry: "area.entered", exit: "area.left", turnStart: "area.turnStart", turnEnd: "area.turnEnd" } as const);
+export const AREA_EVENTS = Object.freeze({ entry: "area.entered", exit: "area.left", turnStart: "area.turnStart", turnEnd: "area.turnEnd", moved: "area.moved" } as const);
 export type AreaTrigger = keyof typeof AREA_EVENTS;
 const AREA_EVENT_IDS: readonly string[] = Object.values(AREA_EVENTS);
 export const isAreaEvent = (eventId: unknown): boolean => typeof eventId === "string" && AREA_EVENT_IDS.includes(eventId);
