@@ -12,6 +12,7 @@ import { getToken, activityHasAutoPlaceTemplate, getActivityAutoTargetAction, is
 import { createActivityTemplateRegions, selectTargetsFromTemplates } from "./activityHelpers.js";
 import { sideBand, type BarrierSide, type ShapeFacts } from "../lib/barrierGeometry.js";
 import { activityTargetCondition } from "../lib/targetFilter.js";
+import { OBSCURES_FLAG } from "../lib/obscuringAreas.js";
 
 /*
  * An activity's regions: the emanation it places around its user, and the behaviours (rules, light, attachment) it
@@ -319,6 +320,10 @@ export async function attachRegionActivityBehavior(activity: MidiActivity, regio
       },
     });
   }
+
+  // The area heavily obscures: marked on the region, read by the detection modes' line-of-sight test (lib/obscuringAreas.ts)
+  const obscures = activity.regionObscures;
+  if (obscures?.enabled) regionUpdate = { ...(regionUpdate ?? {}), [`flags.${MODULE_ID}.${OBSCURES_FLAG}`]: { seeThrough: [...(obscures.seeThrough ?? [])] } };
 
   // The area as a barrier: its walls are the behaviour's (made by the active GM as it becomes active)
   const barrier = activity.regionBarrier;

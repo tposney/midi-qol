@@ -13,9 +13,13 @@ contrast two outcomes of one recipe. Examples marked *illustrative* have no ship
 Rules name documents by **id**, never by a typed name, so a translated or renamed item still works:
 
 - **An effect** (`what`, `dependsOn`, `hasEffect(..., { effect })`): the effect's 16-character `_id` on the item that
-  owns the rule. In the rule editor you pick the effect by name and the id is stored; to read one by hand, the effect
-  sheet's header ID button copies it. A rule you write for your own item may give the effect's name instead: midi tries
-  `what` as an id, then as the name of one of the item's effects. Shipped content keeps ids.
+  owns the rule.
+  - In an effect action you never type it: the rule editor's **What** and **Ends with** (`dependsOn`) fields are
+    drop-downs of the item's effects by name, and the choice stores the id.
+  - In a condition (`if`), which is typed text, copy it: open the effect's sheet from the item's Effects tab; the ID
+    button in its header copies the id on a right-click (a click copies the uuid).
+  - A rule you write for your own item may give the effect's name in `what` instead: midi tries it as an id, then as
+    the name of one of the item's effects. Shipped content keeps ids (a translation renames effects).
 - **A status**: its status id (`prone`, `grappled`, `concentrating`).
 - **An activity** (`activity`, `use.activity?.id`): the activity's `_id` on the same item, or its identifier (midi's
   identifier field, else the activity's name slugified: *Spirit Guardians Save* is `spirit-guardians-save`).
@@ -44,7 +48,10 @@ Each example says what its ids are.
 - **An effect that ends with another**: `dependsOn: "<own effect id>"`; the copy goes when that effect goes.
 
   Example (Slayer's Prey, item rule; `slayersPreyRngr0` is the ranger's own *Slayer's Prey* effect, `4YzIMnzXG4F9fNLa`
-  the *Marked* effect put on the prey):
+  the *Marked* effect put on the prey). Both are effects on the Slayer's Prey item, and you don't type either id: in the
+  rule editor each effect action's **What** drop-down lists the item's effects by name (with the statuses), and its **Ends
+  with** drop-down lists them again with Concentration. Picking *Marked* under What and *Slayer's Prey* under Ends with
+  stores the two ids below.
   ```js
   { id: "mark", on: "use.targeted", do: [
     { type: "effect", mode: "remove", what: "slayersPreyRngr0", to: "self" },
@@ -52,6 +59,10 @@ Each example says what its ids are.
     { type: "effect", mode: "apply", what: "4YzIMnzXG4F9fNLa", to: "target", dependsOn: "slayersPreyRngr0" }
   ] }
   ```
+  Why remove the ranger's effect and apply it again: marking a new prey ends the old mark. Removing the ranger's
+  *Slayer's Prey* takes the old prey's *Marked* with it (it ends with that effect); the fresh copy then holds the new
+  mark. Without the remove, `effect apply` would add a second copy (it doesn't replace one) and the old mark would stay.
+  On the first mark there is nothing to remove, and that step does nothing.
   Contrast, ending with the caster's concentration instead (Shadow Arts overlay; `mqeShadowSight00` is its *Shadow Arts:
   Darkness* effect):
   ```js
@@ -124,6 +135,20 @@ Each example says what its ids are.
   { id: "disadvantage", on: "attacked", offer: "ask", activity: "luckyDisadvanta0",
     do: [{ type: "bonus", kind: "mode", mode: "disadvantage", rolls: "attack" }] }
   ```
+
+- **Advantage the roller chooses, before the d20**: when only the player knows whether it applies (what a check is
+  for), `on: "roll.preRoll"` with `offer: "ask"` and a `modifier`. The roller's owner is asked before the roll; taken,
+  it is ordinary Advantage (shown with its label). `offer: "toggle"` instead applies it while the sheet toggle is on.
+
+  Example (Hunter's Mark, on the caster's *Hunting* effect, which ends with the spell):
+  ```js
+  { id: "find", on: "roll.preRoll", offer: "ask", label: "Hunter's Mark: Advantage (finding the marked creature)",
+    if: "event.kind === 'skill' && ['prc', 'sur'].includes(event.skill)",
+    do: [{ type: "modifier", mode: "advantage", rolls: "skill" }] }
+  ```
+  Contrast, a bonus that depends on where the roller is (Pass without Trace, on *Concealed*: +10 Stealth only within
+  30 feet of the caster, the caster included by targeting themselves):
+  `{ on: "roll.preResult", if: "event.kind === 'skill' && event.skill === 'ste' && (entry.owner?.uuid === entry.origin?.actor?.uuid || nearby({ within: 30 }).some(a => a.uuid === entry.origin?.actor?.uuid))", do: [{ type: "bonus", kind: "add", formula: "10", rolls: "skill" }] }`.
 
 - **Abort a use**: `on: "use.configure"` → `{ type: "abort", reason }`.
 
@@ -325,6 +350,13 @@ Each example says what its ids are.
   ```js
   { id: "explode", on: "area.ended", do: [{ type: "use", activity: "dbfTriggerExpl00", to: "area" }] }
   ```
+
+- **A heavily obscured area**: the activity's `regionObscures: { enabled: true, seeThrough: [<detection mode ids>] }`.
+  Every other detection mode's line of sight into, out of or through the area fails (core's detection test, so the map
+  and midi's unseen attacker/target rules agree); the ground inside stays visible. Example (Fog Cloud, Sleet Storm,
+  Stinking Cloud): `regionObscures: { enabled: true, seeThrough: ["blindsight", "feelTremor"] }` (Blindsight and
+  Tremorsense see through). Contrast, magical Darkness is a darkness source instead (`regionLight.negative`, below),
+  which also darkens the map and which Devil's Sight and Truesight see through with CAT.
 
 - **The caster isn't affected by its own area**: `"-self"` in the target's `affects.special`. Example (Entangle: "each
   creature other than you"): `system.target.affects.special: "-self"`.

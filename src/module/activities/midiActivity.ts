@@ -32,6 +32,7 @@ export type MidiActivity = Activity & {
   regionBehavior?: ActivityRegionBehavior;
   regionLight?: ActivityRegionLight;
   regionBarrier?: ActivityRegionBarrier;
+  regionObscures?: { enabled: boolean, seeThrough: string[] };
   effectiveActivationType?: string;
   isSelfTriggerableOnly?: boolean;
   use?(usage?: ActivityUseConfiguration, dialog?: RollDialogConfig, message?: RollMessageConfig): Promise<unknown>;

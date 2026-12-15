@@ -24,6 +24,7 @@ import { onFact } from "../../api/contracts.js";
 import type { DamageApplied } from "../worldFacts.js";
 import { entryActivity } from "./activityActions.js";
 import { endUseEffects } from "./useChanges.js";
+import { askOffers, entryLabel, offerOption, toggleOn } from "./offers.js";
 import { chosenOr, collectEntries, conditionDataFor, entryHolds, holds, limitAllows, originActor, registerAction, registerEvent, runEvent, spendEntryLimit, type ActionRun, type EventContext } from "./engine.js";
 
 /*
@@ -713,20 +714,26 @@ async function entryRollModifiers(query: RollQuery): Promise<RollModifier[]> {
   }
   const context: EventContext = { actor: query.actor, workflow: query.workflow, activity: query.activity, item: query.item, event: { kind: query.kind, ability: query.ability, skill: query.skill, tool: query.tool, use: query.workflow } };
   for (const f of collectEntries("roll.preRoll", context)) {
-    if ((f.entry.offer ?? "always") !== "always") continue;
+    // ask: its owner is asked before the roll (the d20 not yet seen); toggle: while its toggle is on
+    const offer = f.entry.offer ?? "always";
+    if (offer === "toggle" ? !toggleOn(f) : offer !== "always" && offer !== "ask") continue;
+    if (offer === "ask" && query.preview) continue;
     const actions = f.entry.do.filter(action => action.type === "modifier");
     if (!actions.length || !limitAllows(f, context)) continue;
     const conditionData = conditionDataFor(f, context);
     if (!await entryHolds(f, conditionData)) continue;
-    let used = false;
+    const modifiers: RollModifier[] = [];
     for (const action of actions) {
       const rolls = rollKinds(action.rolls);
       if (rolls && !rolls.includes(query.kind)) continue;
       if (!await holds(action.if, conditionData)) continue;
       const modifier = modifierOf({ eventId: "roll.preRoll", action, found: f, context, conditionData });
-      if (modifier) { found.push(modifier); used = true; }
+      if (modifier) modifiers.push(modifier);
     }
-    if (used && !query.preview) await spendEntryLimit(f, context);
+    if (!modifiers.length) continue;
+    if (offer === "ask" && !(await askOffers(f.actor ?? query.actor, entryLabel(f), [offerOption(f, "take")], undefined, true)).length) continue;
+    found.push(...modifiers);
+    if (!query.preview) await spendEntryLimit(f, context);
   }
   return found;
 }

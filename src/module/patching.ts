@@ -22,6 +22,7 @@ import { collectBonusCandidates, type BonusRollKind, type RollBonusQuery } from 
 import { coverTheSave } from "./lib/saveCover.js";
 import { offerRollBonuses } from "./services/rollBonuses/offer.js";
 import { initHiding } from "./lib/hiding.js";
+import { initObscuringAreas } from "./lib/obscuringAreas.js";
 import { log, i18n, error, i18nFormat, warn, debugEnabled, GameSystemConfig, MODULE_ID, getStaticID, MIDI_IMPLYING_STATUSES } from "../midi-qol.js";
 import { saveDisplayMode } from "./lib/saveVisibility.js";
 import { configSettings, checkMechanic, safeGetGameSetting, safeSetGameSetting, playerControlsInvisibleTokens } from "./settings.js";
@@ -220,6 +221,7 @@ export function initPatching() {
   libWrapper.register(MODULE_ID, "dnd5e.applications.actor.BaseActorSheet.prototype._prepareItem", _prepareItem, "WRAPPER");
   initConditionRules();
   initHiding();
+  initObscuringAreas();
 
   // dnd5e's DependentDocumentMixin (flags.dnd5e.dependentOn) and MidiDependentDocumentMixin (midi's registry), so
   // dependentOn works for every parent type.

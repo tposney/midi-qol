@@ -89,6 +89,8 @@ const CARD_WAIT_MS = 250;
 /** Which cues each step pass raises */
 const STEP_CUES: Record<string, ((w: Workflow) => string[])> = {
   "post midi-qol.PreambleComplete": () => ["use.start"],
+  // The use's areas are placed (cue.templates)
+  "post midi-qol.TemplatePlaced": w => (w.templateUuids?.length ? ["area.placed"] : []),
   "pre midi-qol.WaitForAttackRoll": w => w.activity?.attack ? ["attack.roll"] : [],
   "post midi-qol.AttackRollComplete": w => {
     if (!w.activity?.attack || !w.attackRoll) return [];

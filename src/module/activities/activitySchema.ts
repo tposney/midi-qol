@@ -160,6 +160,11 @@ function sharedFields(): Fields {
       animationIntensity: new NumberField({ initial: 5, min: 1, max: 10 }),
       negative: new BooleanField({ initial: false }),
     }),
+    // The area heavily obscures (Fog Cloud): only these detection modes see into, out of or through it (lib/obscuringAreas.ts)
+    regionObscures: new SchemaField({
+      enabled: new BooleanField({ initial: false }),
+      seeThrough: new ArrayField(new StringField(), { initial: ["blindsight", "feelTremor"] }),
+    }),
   };
 }
 
