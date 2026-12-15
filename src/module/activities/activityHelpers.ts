@@ -1035,6 +1035,19 @@ export function regionShapeOrigin(regionDoc: RegionDocument.Implementation): { x
   }
 }
 
+/**
+ * Where an area spreads from, for the cover of a save against it: its shape's origin, at the height its lines of effect
+ * start from (a sphere's centre, the middle of the caster's space for an area that starts from its caster, the base of
+ * a cylinder or cube). A cube that starts from its caster has the caster on one of its faces: none, the caster is the
+ * origin.
+ */
+export function regionCoverOrigin(region: RegionDocument.Implementation, activity?: Activity): { x: number, y: number, elevation: number } | undefined {
+  const shape = region.shapes?.at?.(0) as { type?: string } | undefined;
+  if (shape?.type === "rectangle" && activity && startsFromCaster(activity)) return undefined;
+  const origin = regionShapeOrigin(region);
+  return origin && { ...origin, elevation: regionReach(region)?.from ?? region.elevation?.bottom ?? 0 };
+}
+
 /** A movement wall between the region's shape origin and a token (lvt does no wall checking on v14). */
 function regionWallBlocked(regionDoc: RegionDocument.Implementation, token: Token.Implementation): boolean {
   const origin = regionShapeOrigin(regionDoc);

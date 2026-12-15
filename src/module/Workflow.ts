@@ -79,7 +79,7 @@ import { saveUndoData } from "./undo.js";
 import { TroubleShooter } from "./apps/TroubleShooter.js";
 import { restoredUse, useChangesJson } from "./lib/useChanges.js";
 import { SECTION_TEMPLATES, USAGE_MESSAGE_TYPE, cardSaveRoll, type MidiCardSection, type SectionName } from "./ChatClasses/UsageCardMessage.js";
-import { computeActivityTemplateTargets, computeOffLevelTemplateTargets, regionShapeOrigin, setDamageRollMinTerms } from "./activities/activityHelpers.js";
+import { computeActivityTemplateTargets, computeOffLevelTemplateTargets, regionCoverOrigin, setDamageRollMinTerms } from "./activities/activityHelpers.js";
 import { Activity, Dnd5eChatMessage, ActivitySave, ActivityCheck, ActivityUseConfiguration, DamageDescription, DamageListEntry, TokenOrDocument, DND5ETargetDescriptor, CombinedTargetDescriptor, ActivityEffectData, QueueSaveRollOptions, SaveDetails, ProcessTargetSaveContext, RollProcessConfig, RollDialogConfig } from "../globals.js";
 import { AnyMutableObject, AnyObject, EmptyObject, InexactPartial } from "fvtt-types/utils";
 import Token = foundry.canvas.placeables.Token;
@@ -6276,14 +6276,13 @@ export class Workflow {
     return rollTargetFor(target, { player: simulate ? undefined : settings.player, adapter: settings.adapter }, mode, { midi });
   }
 
-  /** Where cover from the use's area is measured: its region's origin and floor (a template's uuid read as its region's) */
+  /** Where cover from the use's area is measured: its region's origin (a template's uuid read as its region's); none: from the caster */
   protected templateCoverOrigin(): { x: number, y: number, elevation: number } | undefined {
     if (!this.templateUuid) return undefined;
     const doc = fromUuidSync(this.templateUuid, { strict: false });
     const region = doc instanceof RegionDocument ? doc
       : doc instanceof MeasuredTemplateDocument && doc.id ? (doc.parent as Scene.Implementation | null)?.regions.get(doc.id) : undefined;
-    const origin = region ? regionShapeOrigin(region) : undefined;
-    return origin && { ...origin, elevation: region?.elevation?.bottom ?? 0 };
+    return region ? regionCoverOrigin(region, this.activity) : undefined;
   }
 
   /** Each save target's calculated cover by token uuid, from before the saves were asked for (prepareSaveCover); unset between saves */
