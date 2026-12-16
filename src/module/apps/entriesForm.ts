@@ -5,6 +5,7 @@ import { actionFields, entryFields, setOfferedEvents, whoFields } from "../lib/e
 import { verbTerms } from "../lib/entries/editorServices.js";
 import { actionText, conditionInWords, entrySentence, sentenceScope, type SentenceContext } from "../lib/entries/sentences.js";
 import type { Entry, EntryAction, EntryHome } from "../lib/entries/types.js";
+import { BRANCH_KEYS, branchKeys, branchesOf } from "../lib/entries/branches.js";
 import { ConditionEditor } from "./ConditionEditor.js";
 import { ConditionBuilder } from "./ConditionBuilder.js";
 import { NO_FORM, at, button, empty, esc, fieldAt, fieldset, isObj, moveButtons, readBy, readInput, say, store, tag, type Fields, type Obj, type OwnChoice } from "./entriesFields.js";
@@ -58,7 +59,7 @@ export interface EntriesHost {
 /** The width midi's rules window is given for the outline */
 const OUTLINE_WIDTH = 820;
 
-/** Actions whose then / else run on their result */
+/** Actions whose branches (branches.ts) run on their result */
 const BRANCHING = new Set(["save", "check", "use", "counter", "ask", "grantAttacks", "move", "opportunityAttack", "retarget"]);
 
 const isAction = (action: unknown): action is Obj & EntryAction => isObj(action) && typeof action.type === "string";
@@ -99,7 +100,7 @@ function actionLines(list: unknown[], listPath: string, context: SentenceContext
     const path = `${listPath}.${j}`;
     wrapper.append(sentenceLine(path, isAction(action) ? `${actionText(action, context)}${action.if ? ` ${i18n("midi-qol.Sentence.If")} ${conditionInWords(action.if)}` : ""}` : JSON.stringify(action)));
     if (!isObj(action)) return;
-    for (const branch of ["then", "else"]) under(i18n(`midi-qol.EntryEditor.Branch.${branch}`), action[branch], `${path}.${branch}`);
+    for (const branch of BRANCH_KEYS) under(i18n(`midi-qol.EntryEditor.Branch.${branch}`), action[branch], `${path}.${branch}`);
     (Array.isArray(action.rows) ? action.rows : []).forEach((row, k) => { if (isObj(row)) under(`${rowTitle(row)} ${typeof row.label === "string" ? row.label : ""}`, row.do, `${path}.rows.${k}.do`); });
   });
   return wrapper;
@@ -243,7 +244,7 @@ export function mountEntries(container: HTMLElement, host: EntriesHost): void {
       }
       // Its condition and label stay; its branches where the new type has them, its rows while it is a table
       const keep = isObj(was) ? { ...(was.if ? { if: was.if } : {}), ...(was.label ? { label: was.label } : {}),
-        ...(BRANCHING.has(type) ? { ...(Array.isArray(was.then) ? { then: was.then } : {}), ...(Array.isArray(was.else) ? { else: was.else } : {}) } : {}),
+        ...(BRANCHING.has(type) ? Object.fromEntries(branchesOf(was).filter(([branch]) => branchKeys(type).includes(branch))) : {}),
         ...(type === "table" && Array.isArray(was.rows) ? { rows: was.rows } : {}) } : {};
       list[index] = { ...actionModel(type).initial, ...keep };
       shown.open = typePath;

@@ -10,7 +10,7 @@ import { atUsePass } from "../../steps/usePoints.js";
 /*
  * An effect's `action` entries the bearer can take (Ensnaring Strike's "Break free") and its OverTime action saves
  * become one feature on the bearer, one activity per entry costing an action: a check or save activity for an entry
- * that rolls one, else a utility whose use takes the entry. The roll's result is the entry's (`then` / `else`).
+ * that rolls one, else a utility whose use takes the entry. The roll's result is the entry's (its branches).
  * The feature is a dependent of the effect (dnd5e deletes it with the effect), removed while the effect is disabled,
  * and favourited on a character. The active GM creates and removes it. The turn's card is still posted.
  */

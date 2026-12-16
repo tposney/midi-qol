@@ -7,6 +7,7 @@ import { tokenFor } from "../tokenResolver.js";
 import { allItemEntries, applyingActivity, collectEntries, registerActivityEntryReader, registerEvent, runEvent, type ActionRun, type EventContext } from "./engine.js";
 import { AREA_EVENTS, isAreaEvent, onArea, regionRulesAsEntries, type AreaTrigger, type RegionRule } from "./regionRuleEntries.js";
 import type { Entry, EntryAction, FoundEntry } from "./types.js";
+import { branchesOf } from "./branches.js";
 import { activityOf, effectOf } from "./config.js";
 import { crossesArea, pointOf } from "../barrierUses.js";
 import type { Workflow } from "../../Workflow.js";
@@ -136,8 +137,7 @@ export function areaUsedActivities(activity: Activity): Activity[] {
         const target = areaActivityOf(itemOf(activity), action.activity, activity, scope);
         if (target) used.add(target);
       }
-      walk(action.then, scope);
-      walk(action.else, scope);
+      for (const [, list] of branchesOf(action)) walk(list, scope);
     }
   };
   for (const { entry } of areaEntries(activity)) walk(entry.do, entry.settings);

@@ -3,6 +3,7 @@ import type { Workflow } from "../../Workflow.js";
 import type { DamageChange, DamageStage } from "../../services/damageModifiers/rules.js";
 import type { Activity } from "../../../globals.js";
 import type { Entry, EntryAction, EntryHome, EntryWho, FoundEntry } from "./types.js";
+import { branchKeys, type Rolled } from "./branches.js";
 import { loadedVocabularies, registerVocabulary } from "./vocabulary.js";
 import { editorSections, registerEditorSection, unregisterEditorSection } from "./editorSections.js";
 import { registerEntryHome, restrictEntryEditing } from "./homes.js";
@@ -59,9 +60,13 @@ export interface ActionRun {
     /** The handler this one was registered over (a module adding to an action midi has: World's `show` of scene documents) */
     base?: ActionHandler;
 }
-/** An action's result: `success` picks `then` (true) or `else` (false) */
+/**
+ * An action's result: `success` picks the branch. A roll names its own pair (`rolled`: a save `ifSaved` / `ifFailed`,
+ * a check `ifPassed` / `ifFailed`, an attack `ifHit` / `ifMissed`); anything else picks `then` (true) or `else` (false)
+ */
 export type ActionResult = {
     success?: boolean;
+    rolled?: Rolled;
 } | void;
 export type ActionHandler = (run: ActionRun) => ActionResult | Promise<ActionResult>;
 /**
@@ -150,7 +155,7 @@ export declare function eventRecord(id: string): EventRecord;
  * values), its words (a `sentence` function, or sentence templates in its lang file: `templates` their keys, `variants`
  * which of them says it; sentenceTemplates.ts) and its label. Its stored form is `{ type: key, ...its fields }`.
  * @param key the action's type, as stored in a rule's actions
- * @param handler runs the action; its result's `success` picks the action's `then` or `else`. Registered over an action
+ * @param handler runs the action; its result's `success` picks the action's branch (`then` or `else`; with `rolled`, the roll's own pair). Registered over an action
  *   that exists, it takes its place and is given that one as `run.base` (what it returns puts the first back)
  * @param options `priority`: its order among the registered actions (higher first); `label`; `sentence`; `model`; `initial`; `variants`; `templates`; `reaction`: it takes the creature's reaction
  */
@@ -180,7 +185,7 @@ export declare function actionModel(key: string): {
 export declare function actionLabel(key: string): string;
 /** The registered action an action object names (its highest-priority key) */
 export declare function actionKeyOf(action: EntryAction): string | undefined;
-/** A rule that is part of how its creature reacts: on a reaction's event, or doing something that takes the reaction (in its then/else too) */
+/** A rule that is part of how its creature reacts: on a reaction's event, or doing something that takes the reaction (in its branches too) */
 export declare function isReactionRule(entry: {
     on?: unknown;
     do?: unknown;
@@ -341,12 +346,12 @@ export interface EntryCheck {
     /** The use's choices as the entry saw them: choices[<id>] */
     choices?: Record<string, unknown>;
 }
-/** Run a list of actions for an entry (a table row's, an action's then/else): the keys that ran are added to `ran` */
+/** Run a list of actions for an entry (a table row's, an action's branch): the keys that ran are added to `ran` */
 export declare function runActions(list: readonly EntryAction[], run: Omit<ActionRun, "action">, ran: string[]): Promise<void>;
 /** What a handler at the `rule.action` point is given: the action about to run, changeable for this run */
 export interface ActionInterception {
     readonly type: string;
-    /** A copy of the stored action: what it is changed to is what runs (its `then` and `else` too) */
+    /** A copy of the stored action: what it is changed to is what runs (its branches too) */
     action: EntryAction;
     readonly eventId: string;
     readonly entry: Entry;
@@ -355,12 +360,12 @@ export interface ActionInterception {
     readonly actor: Actor.Implementation | undefined;
     readonly context: EventContext;
     readonly cancelled: boolean;
-    /** The action doesn't run (nor its `then` / `else`) */
+    /** The action doesn't run (nor its branches) */
     cancel(): void;
 }
 /** The `rule.action.ran` fact: the action as it ran and its result */
 export interface ActionRan extends Omit<ActionInterception, "cancelled" | "cancel"> {
-    /** What its handler returned: true picked `then`, false `else` */
+    /** What its handler returned: true picked its success branch (`then`, `ifSaved`, `ifPassed`, `ifHit`), false the other */
     success: boolean | undefined;
     /** The use the rule ran in, when it ran in one: its card, and its workflow's id (as every fact's links) */
     messageUuid?: string;
@@ -408,6 +413,8 @@ export declare function registerMidiEntryActions(): void;
 export declare const entriesApi: {
     registerEvent: typeof registerEvent;
     registerAction: typeof registerAction;
+    /** The keys holding an action's branches: a type's own (save: ifSaved, ifFailed), or every one with no type (branches.ts) */
+    branchKeys: typeof branchKeys;
     /** Fields added to an action another owner registered, with their part of its sentence (actionExtensions.ts) */
     extendAction: typeof extendAction;
     /** A module's documents that hold entries (an object's record): read and saved there by the entry editor */

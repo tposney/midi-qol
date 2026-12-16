@@ -67,8 +67,8 @@ export function overtimeEntries(effect: ActiveEffect.Implementation, actor: Acto
       id: `overtime-${index}`,
       on: turn === "end" ? "turnEnd" : "turnStart",
       do: [{ type: "save", tick, ...(counted ? {
-        then: countActions("saves", saveCount, failCount),
-        else: failCount ? countActions("fails", failCount, saveCount) : saveCount?.consecutive ? [{ type: "count", counts: "saves", reset: saveCount.count, only: "reset" }] : []
+        ifSaved: countActions("saves", saveCount, failCount),
+        ifFailed: failCount ? countActions("fails", failCount, saveCount) : saveCount?.consecutive ? [{ type: "count", counts: "saves", reset: saveCount.count, only: "reset" }] : []
       } : {}) }]
     });
   });
@@ -437,7 +437,7 @@ export function registerOvertimeEntries() {
     : run.eventId === "action" || run.found.home === "object" ? actionRollAction(run, kind) : tickAction(kind)(run);
   /** `{ type: "save", ability?, dc?, applying?, to?, by?, damage?, onSave? }`: a save against `dc` (or the applying use's; an activity's own save is the `use` action): by the bearer on its effect's turn, by `to` at a use's events, by `by` when someone else rolls (Sanctuary's attacker); `then` on a success, `else` on a failure. On an effect's turn `damage` and `onSave` are the tick's */
   registerAction("save", rollAction("save"), { priority: 10 });
-  /** `{ type: "check", ability?, skill?, dc?, to?, by? }`: an ability or skill check against `dc`; `then` on a success, `else` on a failure */
+  /** `{ type: "check", ability?, skill?, dc?, to?, by? }`: an ability or skill check against `dc`; `ifPassed` on a success, `ifFailed` on a failure */
   registerAction("check", rollAction("check"), { priority: 10 });
   /** `{ type: "damage", formula, damageType?, to?, critical?, as? }`: at a use's events, damage added to the use's for `to` (`formula: "activity"`: the entry's activity's), or dealt at once to `self` or the attacker; on an effect elsewhere (its turn) the tick's damage to its bearer; anywhere else (a feature's turn start, a death, an effect's `to` naming someone else, a hit outside a use) dealt at once to `to`, default the bearer. `as`: the total kept as @rolls.<as> */
   const elsewhere = (to: unknown) => typeof to === "string" && !!to && to !== "self" && to !== "bearer";

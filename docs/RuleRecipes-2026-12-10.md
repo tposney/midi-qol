@@ -277,8 +277,8 @@ Each example says what its ids are.
 - **An activity's own save or check from a rule**: `use`, not `save` / `check` (those roll an ability against a DC of
   the rule's own, or the applying save). At a use event it is a triggered use run when the use completes: give
   `to` (`hitTargets`, `targets`; `target` only at an event about one target, such as `use.target.each`),
-  `consume: false`, `configure: false`. Elsewhere it is used at once, nothing consumed. `then` when every
-  subject saved, `else` when any failed.
+  `consume: false`, `configure: false`. Elsewhere it is used at once, nothing consumed. `ifSaved` when every
+  subject saved, `ifFailed` when any failed (a check activity: `ifPassed` / `ifFailed`).
 
   Example (Menacing Attack, on the hit: its damage, then its Wisdom save activity on the creature hit):
   ```js
@@ -289,7 +289,7 @@ Each example says what its ids are.
   ```
   Example (Petrifying Bite, on the effect: the second save at the bearer's turn end, `F1PtXI8qWCDVPDGz` its activity):
   ```js
-  { id: "stage2", on: "turnEnd", limit: { per: "effect" }, do: [{ type: "use", activity: "F1PtXI8qWCDVPDGz", then: [{ type: "end" }], else: [{ type: "end" }] }] }
+  { id: "stage2", on: "turnEnd", limit: { per: "effect" }, do: [{ type: "use", activity: "F1PtXI8qWCDVPDGz", ifSaved: [{ type: "end" }], ifFailed: [{ type: "end" }] }] }
   ```
 
 - **A target drops what it holds**: at `use.target.saveFailed`, `choose` items (`ask: "subject"`: its owner ticks them,
@@ -718,7 +718,7 @@ option shares this frame (Quickened Spell shown):
   ```js
   { id: "burning", on: "turnStart", do: [
     { type: "damage", formula: "(@entry.origin.spellLevel)d6", damageType: "fire" },
-    { type: "save", ability: ["con"], dc: "@entry.origin.dc", to: "self", then: [{ type: "end" }] }
+    { type: "save", ability: ["con"], dc: "@entry.origin.dc", to: "self", ifSaved: [{ type: "end" }] }
   ] }
   ```
   (Searing Smite's other recipe, Paid by a spell, is its item rule.)

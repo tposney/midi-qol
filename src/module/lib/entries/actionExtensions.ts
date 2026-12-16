@@ -1,3 +1,4 @@
+import { BRANCH_KEYS } from "./branches.js";
 import { modelFields } from "./modelFields.js";
 import { parseTemplate, type TemplatePiece } from "./sentenceTemplates.js";
 
@@ -50,7 +51,7 @@ export interface ActionExtension {
 
 const ID = /^[A-Za-z][\w-]*$/;
 /** What every action keeps under its own name (types.ts EntryAction) */
-const RESERVED = new Set(["type", "on", "label", "if", "then", "else"]);
+const RESERVED = new Set(["type", "on", "label", "if", ...BRANCH_KEYS]);
 const extensions = new Map<string, { extension: ActionExtension, source: string, group?: Field, pieces?: TemplatePiece[] }>();
 const say = (text: string) => game.i18n?.has(text) ? game.i18n.localize(text) : text;
 

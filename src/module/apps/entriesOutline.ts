@@ -1,6 +1,7 @@
 import { i18n } from "../../midi-qol.js";
 import { fits, recordList, shaped } from "../lib/entries/modelFields.js";
 import { actionModel, actionLabel } from "../lib/entries/engine.js";
+import { branchKeys } from "../lib/entries/branches.js";
 import { actionFields, entryFields, whoFields } from "../lib/entries/entryModel.js";
 import { templateOf } from "../lib/entries/sentences.js";
 import { shows, type TemplatePiece } from "../lib/entries/sentenceTemplates.js";
@@ -47,7 +48,7 @@ export interface OutlineDraw {
   tableRows(table: Obj, path: string): HTMLElement[];
   /** An activity's or effect's name, by id (a folded action's line) */
   nameOf(key: string, value: string): string | undefined;
-  /** Actions whose then / else run on their result */
+  /** Actions whose branches run on their result */
   branching: ReadonlySet<string>;
   /** An opened action's sentence drawn by the registered drawer (rules shown as sentences) */
   inline?: boolean;
@@ -165,8 +166,8 @@ export function outlineActions(list: unknown[], listPath: string, draw: OutlineD
         if (!field || field instanceof foundry.data.fields.SchemaField || recordList(field) || !fits(field, value)) return undefined;
         return { element: inputFor(field, value, path, name, draw.own), label: i18n(field.label || name) };
       } }) : undefined;
-      // Its type's starting keys always; then and else are keys of the actions that branch
-      const branches = draw.branching.has(type) ? ["then", "else"] : [];
+      // Its type's starting keys always; its branches (branches.ts) are keys of the actions that branch
+      const branches = draw.branching.has(type) ? branchKeys(type) : [];
       const all: Fields = { ...fields, ...Object.fromEntries(branches.map(branch => [branch, new foundry.data.fields.ArrayField(new foundry.data.fields.ObjectField(), { label: `midi-qol.EntryEditor.Branch.${branch}` })])) };
       const { type: _type, ...rest } = action;
       return [...(inline ? [inline.line] : []), ...rowsOf(all, rest, path, "", Object.keys(actionModel(type).initial).filter(key => key !== "type" && key in fields), draw, key => {

@@ -19,17 +19,17 @@ export const MIDI_RECIPES: readonly Recipe[] = [
   },
   {
     id: "saveEachTurn", homes: ["effect"],
-    entry: () => ({ on: "turnEnd", do: [{ type: "save", applying: true, then: [{ type: "end" }] }] })
+    entry: () => ({ on: "turnEnd", do: [{ type: "save", applying: true, ifSaved: [{ type: "end" }] }] })
   },
   {
     // OverTime's actionSave: the creature spends its action on the save
     id: "saveAsAction", homes: ["effect"],
-    entry: () => ({ on: "action", label: "Break free", do: [{ type: "save", applying: true, then: [{ type: "end" }] }] })
+    entry: () => ({ on: "action", label: "Break free", do: [{ type: "save", applying: true, ifSaved: [{ type: "end" }] }] })
   },
   {
     // OverTime's saveCount / failCount: three of either decides it
     id: "savesOrFails", homes: ["effect"],
-    entry: () => ({ on: "turnEnd", do: [{ type: "save", applying: true, then: [{ type: "count", counts: "saves", max: 3, mode: "remove" }], else: [{ type: "count", counts: "fails", max: 3, mode: "permanent" }] }] })
+    entry: () => ({ on: "turnEnd", do: [{ type: "save", applying: true, ifSaved: [{ type: "count", counts: "saves", max: 3, mode: "remove" }], ifFailed: [{ type: "count", counts: "fails", max: 3, mode: "permanent" }] }] })
   },
   {
     id: "damageEachTurn", homes: ["effect"],
@@ -54,7 +54,7 @@ export const MIDI_RECIPES: readonly Recipe[] = [
   },
   {
     id: "breakFree", homes: ["effect"],
-    entry: () => ({ on: "action", label: "Break free", who: [{ is: "self" }, { is: "near", within: "reach", of: "self" }], do: [{ type: "check", ability: "str", skill: "ath", dc: "@entry.origin.dc", then: [{ type: "end" }] }] })
+    entry: () => ({ on: "action", label: "Break free", who: [{ is: "self" }, { is: "near", within: "reach", of: "self" }], do: [{ type: "check", ability: "str", skill: "ath", dc: "@entry.origin.dc", ifPassed: [{ type: "end" }] }] })
   },
   {
     id: "table", homes: ["item", "activity", "effect"],

@@ -18,6 +18,7 @@ import { addTally, tallyValues, type TallyRecord } from "./limits.js";
 import { currentKept, keepRecord, keepStamp, limitKey, limitStamp, selectGroups, spendStoredLimit, withinLimit, type CombatPosition, type KeptRecord, type StoredLimit } from "./limits.js";
 import type { Entry, EntryAction, EntryHome, EntryWho, FoundEntry } from "./types.js";
 import { isEntry, isEntryAction } from "./types.js";
+import { BRANCH_KEYS, branchFor, branchKeys, branchesOf, type Rolled } from "./branches.js";
 import { modelFields } from "./modelFields.js";
 import { loadedVocabularies, registerVocabulary } from "./vocabulary.js";
 import { editorSections, registerEditorSection, unregisterEditorSection } from "./editorSections.js";
@@ -37,7 +38,8 @@ import { isAreaEvent } from "./regionRuleEntries.js";
  * The entry engine. An event is raised with the actor it is about; the engine collects the entries for it by `who` from their homes (the use's activity and item, the
  * actor's items, its applied effects), keeps those whose `if` holds and whose limit allows, one per group unless they
  * stack, and runs each one's actions in order: every action is a registered handler (a contribution to a service or a
- * step change) with its own `if`, and save/check/use run `then`/`else` on their result.
+ * step change) with its own `if`, and an action with a result runs a branch on it (branches.ts: a save's `ifSaved` /
+ * `ifFailed`, otherwise `then` / `else`).
  * State, point-in-time only: an effect's counts on the effect (`flags.midi-qol.entryState`), per-turn and per-round
  * limits on the actor (`flags.midi-qol.entryLimits`, stamped with the combat, round and turn: lib/entries/limits.ts),
  * per-use limits in memory on the use.
@@ -97,8 +99,11 @@ export interface ActionRun {
   base?: ActionHandler;
 }
 
-/** An action's result: `success` picks `then` (true) or `else` (false) */
-export type ActionResult = { success?: boolean } | void;
+/**
+ * An action's result: `success` picks the branch. A roll names its own pair (`rolled`: a save `ifSaved` / `ifFailed`,
+ * a check `ifPassed` / `ifFailed`, an attack `ifHit` / `ifMissed`); anything else picks `then` (true) or `else` (false)
+ */
+export type ActionResult = { success?: boolean, rolled?: Rolled } | void;
 export type ActionHandler = (run: ActionRun) => ActionResult | Promise<ActionResult>;
 
 /**
@@ -218,7 +223,7 @@ export function eventRecord(id: string): EventRecord {
  * values), its words (a `sentence` function, or sentence templates in its lang file: `templates` their keys, `variants`
  * which of them says it; sentenceTemplates.ts) and its label. Its stored form is `{ type: key, ...its fields }`.
  * @param key the action's type, as stored in a rule's actions
- * @param handler runs the action; its result's `success` picks the action's `then` or `else`. Registered over an action
+ * @param handler runs the action; its result's `success` picks the action's branch (`then` or `else`; with `rolled`, the roll's own pair). Registered over an action
  *   that exists, it takes its place and is given that one as `run.base` (what it returns puts the first back)
  * @param options `priority`: its order among the registered actions (higher first); `label`; `sentence`; `model`; `initial`; `variants`; `templates`; `reaction`: it takes the creature's reaction
  */
@@ -267,13 +272,13 @@ export function actionLabel(key: string): string {
 /** The registered action an action object names (its highest-priority key) */
 export function actionKeyOf(action: EntryAction): string | undefined { return actionKey(action); }
 
-/** A rule that is part of how its creature reacts: on a reaction's event, or doing something that takes the reaction (in its then/else too) */
+/** A rule that is part of how its creature reacts: on a reaction's event, or doing something that takes the reaction (in its branches too) */
 export function isReactionRule(entry: { on?: unknown, do?: unknown }): boolean {
   if ([entry.on ?? []].flat().some(id => typeof id === "string" && eventRecord(id).reaction)) return true;
   const takes = (list: unknown): boolean => Array.isArray(list) && list.some(action => {
     if (!action || typeof action !== "object") return false;
     const key = actionKey(action as EntryAction);
-    return (!!key && !!actions.get(key)?.meta.reaction) || takes((action as { then?: unknown }).then) || takes((action as { else?: unknown }).else);
+    return (!!key && !!actions.get(key)?.meta.reaction) || branchesOf(action).some(([, list]) => takes(list));
   });
   return takes(entry.do);
 }
@@ -297,7 +302,7 @@ export function actionProblems(list: unknown): string[] {
     if (!action || typeof action !== "object" || Array.isArray(action)) { problems.push(`${where}: not an action`); return; }
     const type = (action as { type?: unknown }).type;
     if (typeof type !== "string" || !actionKey(action as EntryAction)) problems.push(`${where}: ${typeof type === "string" ? `no registered action "${type}"` : "no type"}`);
-    for (const branch of ["then", "else"] as const) {
+    for (const branch of BRANCH_KEYS) {
       const nested = (action as Record<string, unknown>)[branch];
       if (nested !== undefined) {
         if (!Array.isArray(nested)) problems.push(`${where}.${branch}: must be a list`);
@@ -1215,7 +1220,7 @@ function noteCheck(eventId: string, f: FoundEntry, outcome: EntryCheck["outcome"
   Hooks.callAll("midi-qol.entryChecked", check);
 }
 
-/** Run a list of actions for an entry (a table row's, an action's then/else): the keys that ran are added to `ran` */
+/** Run a list of actions for an entry (a table row's, an action's branch): the keys that ran are added to `ran` */
 export async function runActions(list: readonly EntryAction[], run: Omit<ActionRun, "action">, ran: string[]): Promise<void> {
   for (const action of list.filter(isEntryAction)) {
     // An entry at several events: an action with `on` runs at that one only
@@ -1245,7 +1250,7 @@ function perTargetRun(action: EntryAction, run: Omit<ActionRun, "action">): Toke
 /** What a handler at the `rule.action` point is given: the action about to run, changeable for this run */
 export interface ActionInterception {
   readonly type: string;
-  /** A copy of the stored action: what it is changed to is what runs (its `then` and `else` too) */
+  /** A copy of the stored action: what it is changed to is what runs (its branches too) */
   action: EntryAction;
   readonly eventId: string;
   readonly entry: Entry;
@@ -1254,12 +1259,12 @@ export interface ActionInterception {
   readonly actor: Actor.Implementation | undefined;
   readonly context: EventContext;
   readonly cancelled: boolean;
-  /** The action doesn't run (nor its `then` / `else`) */
+  /** The action doesn't run (nor its branches) */
   cancel(): void;
 }
 /** The `rule.action.ran` fact: the action as it ran and its result */
 export interface ActionRan extends Omit<ActionInterception, "cancelled" | "cancel"> {
-  /** What its handler returned: true picked `then`, false `else` */
+  /** What its handler returned: true picked its success branch (`then`, `ifSaved`, `ifPassed`, `ifHit`), false the other */
   success: boolean | undefined;
   /** The use the rule ran in, when it ran in one: its card, and its workflow's id (as every fact's links) */
   messageUuid?: string;
@@ -1305,8 +1310,8 @@ async function runAction(stored: EntryAction, run: Omit<ActionRun, "action">, ra
     const workflow = run.context.workflow;
     actionRan.raise({ ...about(), action, success, ...(workflow?.itemCardUuid ? { messageUuid: workflow.itemCardUuid } : {}), ...(workflow?.id ? { workflowId: workflow.id } : {}) });
   }
-  if (success === true && action.then) await runActions(action.then, run, ran);
-  if (success === false && action.else) await runActions(action.else, run, ran);
+  const branch = branchFor(action, key, result);
+  if (branch) await runActions(branch, run, ran);
 }
 
 /**
@@ -1611,6 +1616,8 @@ export function registerMidiEntryActions() {
 
 export const entriesApi = {
   registerEvent, registerAction,
+  /** The keys holding an action's branches: a type's own (save: ifSaved, ifFailed), or every one with no type (branches.ts) */
+  branchKeys,
   /** Fields added to an action another owner registered, with their part of its sentence (actionExtensions.ts) */
   extendAction,
   /** A module's documents that hold entries (an object's record): read and saved there by the entry editor */

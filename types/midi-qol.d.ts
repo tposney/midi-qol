@@ -480,6 +480,7 @@ export declare const midiLoadApi: {
         parseText: typeof parseRuleText;
         registerEvent: typeof import("./module/lib/entries/engine.js").registerEvent;
         registerAction: typeof import("./module/lib/entries/engine.js").registerAction;
+        branchKeys: typeof import("./module/lib/entries/branches.js").branchKeys;
         extendAction: typeof import("./module/lib/entries/actionExtensions.js").extendAction;
         registerHome: typeof import("./module/lib/entries/homes.js").registerEntryHome;
         restrictEditing: typeof import("./module/lib/entries/homes.js").restrictEntryEditing;

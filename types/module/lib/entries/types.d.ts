@@ -40,7 +40,13 @@ export interface EntryAction {
     label?: string;
     /** Run only if this midi expression holds */
     if?: string;
-    /** save / check / use: actions run on the result */
+    /** Actions run on the result (branches.ts): a save's, a check's (ifPassed), a use's by what its activity rolls (ifHit, ifMissed) */
+    ifSaved?: EntryAction[];
+    ifPassed?: EntryAction[];
+    ifFailed?: EntryAction[];
+    ifHit?: EntryAction[];
+    ifMissed?: EntryAction[];
+    /** Actions run on the result of an action that rolls nothing (a macro, a move, a counter) */
     then?: EntryAction[];
     else?: EntryAction[];
     [key: string]: unknown;

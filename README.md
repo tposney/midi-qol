@@ -1170,7 +1170,7 @@ Quickened Spell (an overlay on the feature): a checkbox in the casting dialog, p
   bearer (`targeted`, `hit`, `damaging`, `damaged`, `healing`, `droppedToZero`, `gainsCondition`...), what it does
   (`attacks`, `casts`, rolls), turns and rounds, movement (`entersReach`, `moved`), areas (`area.entered`,
   `area.turnEnd`), and actions offered on the bearer's turn (`action`).
-- **Actions**: damage and healing, saves and checks with `then`/`else`, using another activity, applying and removing
+- **Actions**: damage and healing, saves and checks with `ifSaved`/`ifPassed`/`ifFailed` branches, using another activity, applying and removing
   effects, ending the effect, advantage and other roll modifiers, bonuses and rerolls, changing damage about to be
   taken, changing the use (range, activation, damage type), retargeting, moving creatures, counters, tables, and
   `macro` for anything else.

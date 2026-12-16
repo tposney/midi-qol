@@ -4,6 +4,7 @@ import type { NearDisposition, TriggerSpec } from "../chain.js";
 import { isActivityRef, useResult } from "./activityActions.js";
 import { collectEntries, registerActivityEntryReader, runActions, runEvent, type ActionResult, type ActionRun } from "./engine.js";
 import type { Entry } from "./types.js";
+import { branchFor } from "./branches.js";
 import { activityOf, entryItem, isSettingRef } from "./config.js";
 import { quietUseContext, useContext } from "./useEvents.js";
 
@@ -12,7 +13,7 @@ import { quietUseContext, useContext } from "./useEvents.js";
  * an entry on `use.completed` whose action is `{ type: "use", activity: "<id>" }` with the trigger's targets, roll-as, condition,
  * near and chain settings (Workflow#triggerActivity). Any entry can use the same action at a use's events: at
  * `use.completed` it runs at once; at an earlier event it is queued and run when the use completes, `to: "target"`
- * meaning that event's target and `near` around it. A queued action's `then` / `else` run after its use, as that event's.
+ * meaning that event's target and `near` around it. A queued action's branch (`ifSaved`, `ifHit`...) runs after its use, as that event's.
  */
 
 export const TRIGGER_ENTRY_ID = "trigger";
@@ -86,9 +87,8 @@ export async function raiseUseCompleted(workflow: Workflow): Promise<void> {
   while ((list = queued.get(workflow))?.length) {
     queued.delete(workflow);
     for (const { spec, run } of list) {
-      const success = useResult(await workflow.triggerActivity(spec))?.success;
-      const branch = success === true ? run.action.then : success === false ? run.action.else : undefined;
-      if (branch?.length) await runActions(branch, run, []);
+      const branch = branchFor(run.action, "use", useResult(await workflow.triggerActivity(spec)));
+      if (branch) await runActions(branch, run, []);
     }
   }
 }

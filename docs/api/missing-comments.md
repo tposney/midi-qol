@@ -2,7 +2,7 @@
 
 [midi-qol API](README.md) / Missing comments
 
-538 names have no description in the source.
+539 names have no description in the source.
 
 - MidiQOL.actionQueue
 - MidiQOL.attack.cancel
@@ -491,6 +491,7 @@
 - MidiQOL.Workflow#workflowStartTime
 - MidiQOL.Workflow#workflowType
 - Rule actions: damage
+- Rule actions: tell
 - Hook: midi-qol.addUndoEntry
 - Hook: midi-qol.ConfigSettingsChanged
 - Hook: midi-qol.cueReceived
@@ -545,7 +546,7 @@
 
 ## Parameters without @param
 
-37 described functions have a parameter with no @param text; 229 more are functions with no description at all.
+38 described functions have a parameter with no @param text; 229 more are functions with no description at all.
 
 ### Described functions
 
@@ -558,6 +559,7 @@
 | `MidiQOL.economy.attacksMax` | actor | module/services/economy/cost.ts:81 |
 | `MidiQOL.economy.maxCastLevel` | actor | module/utils.ts:4440 |
 | `MidiQOL.economy.spellSlots` | actor | module/utils.ts:4427 |
+| `MidiQOL.entries.branchKeys` | type | module/lib/entries/branches.ts:16 |
 | `MidiQOL.entries.registerEditorSection` | section | module/lib/entries/editorSections.ts:56 |
 | `MidiQOL.entries.registerHome` | id, provider | module/lib/entries/homes.ts:69 |
 | `MidiQOL.facts.define` | id, description, options | module/api/contracts.ts:329 |
@@ -601,7 +603,7 @@
 | `MidiQOL.economy.costContributors.register` | id, contributor, options | module/services/economy/cost.ts:34 |
 | `MidiQOL.economy.grantAttacks` | actor, grant | module/services/economy/cost.ts:118 |
 | `MidiQOL.economy.issueContributors.register` | id, contributor, options | module/services/economy/issues.ts:49 |
-| `MidiQOL.entries.registerEvent` | id, definition | module/lib/entries/engine.ts:174 |
+| `MidiQOL.entries.registerEvent` | id, definition | module/lib/entries/engine.ts:181 |
 | `MidiQOL.entries.setToggle` | actor, key, on | module/lib/entries/offers.ts:49 |
 | `MidiQOL.entries.unregisterEditorSection` | id | module/lib/entries/editorSections.ts:62 |
 | `MidiQOL.flows.get` | id | module/steps/flows.ts:79 |

@@ -760,6 +760,7 @@
     "change",
     "check",
     "count",
+    "counter",
     "cover",
     "damage",
     "damageChange",
@@ -772,7 +773,6 @@
     "grantAttacks",
     "heal",
     "hide",
-    "hideToken",
     "macro",
     "modifier",
     "move",
@@ -785,13 +785,12 @@
     "roll",
     "save",
     "search",
-    "state",
+    "show",
     "table",
-    "tally",
+    "tell",
     "transfer",
     "update",
-    "use",
-    "whisper"
+    "use"
   ],
   "tags": [
     "relation.alliesAdjacent",

@@ -5,6 +5,7 @@ import { extensionField, extensionPieces, templateOverride } from "./actionExten
 import { creatureForm, creatureSentence, knownCreature } from "./creatureWords.js";
 import { engineWho } from "./names.js";
 import type { Entry, EntryAction, EntryHome, EntryWho } from "./types.js";
+import { branchesOf } from "./branches.js";
 import { contributedActionText, contributedEventText, contributedTriggerGroups, recognisedTrigger, verbTerms } from "./editorServices.js";
 import { conditionText, readyMadeConditions } from "./conditionVocabulary.js";
 import { effectRefName, withEditedItem } from "./actionModels.js";
@@ -306,10 +307,8 @@ function actionLines(actions: EntryAction[], indent: number, path: string | unde
       lines.push({ indent, parts });
     }
     const key = actionKeyOf(action);
-    const rolled = key === "save" || key === "check";
-    for (const branch of ["then", "else"] as const) {
-      const nested = action[branch];
-      if (Array.isArray(nested) && nested.length) lines.push(...actionLines(nested, indent + 1, `${at}_${branch}`, context, say(rolled ? `Branch.${branch}` : `Branch.other.${branch}`)));
+    for (const [branch, nested] of branchesOf(action)) {
+      if (nested.length) lines.push(...actionLines(nested, indent + 1, `${at}_${branch}`, context, say(`Branch.${branch}`)));
     }
     const rows = key === "table" ? (action as { rows?: { range?: number[], label?: string, do?: EntryAction[] }[] }).rows : undefined;
     for (const row of rows ?? []) {

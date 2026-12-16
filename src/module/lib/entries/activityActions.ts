@@ -12,7 +12,7 @@ import { getDistance } from "../../services/distance/service.js";
 import { meleeReach } from "../../services/economy/reach.js";
 import { isTracked, spend } from "../../services/economy/ledger.js";
 import { onTurnEvent } from "../turnEvents.js";
-import { actorEffectEntries, applyingActivity, conditionDataFor, entryHolds, registerAction, registerEvent, takeEntry, type ActionRun, type EventContext } from "./engine.js";
+import { actorEffectEntries, applyingActivity, conditionDataFor, entryHolds, registerAction, registerEvent, takeEntry, type ActionResult, type ActionRun, type EventContext } from "./engine.js";
 import { areaSnapshot, type AreaSnapshot } from "./areaEvents.js";
 import { updateDocument } from "../../GMAction.js";
 import type { FoundEntry } from "./types.js";
@@ -26,7 +26,7 @@ import { finishRollNote, rollNoteMessageData, rollNoteSaveDetails, startRollNote
  * Actions that run an activity, and the `action` event.
  * - `{ type: "use", activity: "<id>" }` outside a use's and an area's events: the activity (of the entry's item; an effect's: the item that
  *   applied it) used against the subject: the event's target, else the use's hit targets (else its targets), else
- *   the effect's bearer. Nothing is consumed. `then` if every subject saved, `else` if any failed (Petrifying Bite's
+ *   the effect's bearer. Nothing is consumed. `ifSaved` if every subject saved, `ifFailed` if any failed (Petrifying Bite's
  *   second save, Menacing Attack's frightened save).
  * - `save` / `check` with `ability`, `skill?`, `dc` at an `action` event: rolled by the creature taking the action
  *   (directRoll), on its owner's client.
@@ -114,7 +114,7 @@ async function nearSubjects(run: ActionRun, activity: Activity): Promise<TokenDo
  * `{ type: "use", activity: "<id>" }` at an event that isn't a use's or an area's: the activity used against the subjects,
  * nothing consumed (a swallowed creature's damage at its swallower's turn, an effect's own save each turn)
  */
-export async function activityRollAction(run: ActionRun): Promise<{ success?: boolean } | void> {
+export async function activityRollAction(run: ActionRun): Promise<ActionResult> {
   const ref = String(run.action.activity);
   const activity = entryActivity(run.found, ref, run.action.item);
   if (!activity) {
@@ -154,18 +154,19 @@ export async function activityRollAction(run: ActionRun): Promise<{ success?: bo
 }
 
 /**
- * A use's result for the action that ran it. With a save: failed when any of `subjects` failed it, a success when all
- * saved. An attack with no save: a success when it hit any of them, failed when it hit none. Neither: no result (a use
- * without a save counts those it reached among its failed saves, which is no result of a roll).
+ * A use's result for the action that ran it. With a save (or a check): failed when any of `subjects` failed it, a
+ * success when all saved. An attack with no save: a success when it hit any of them, failed when it hit none. Neither:
+ * no result (a use without a save counts those it reached among its failed saves, which is no result of a roll).
  */
-export function useResult(used: Workflow | undefined, subjects: readonly TokenDocument.Implementation[] = used?.targets.documents ?? []): { success?: boolean } | void {
+export function useResult(used: Workflow | undefined, subjects: readonly TokenDocument.Implementation[] = used?.targets.documents ?? []): ActionResult {
   if (!used || !subjects.length) return;
   if (used.hasSave) {
-    if (subjects.some(t => used.failedSaves.has(t))) return { success: false };
-    if (subjects.every(t => used.saves.has(t))) return { success: true };
+    const rolled = used.activity?.type === "check" ? "check" : "save";
+    if (subjects.some(t => used.failedSaves.has(t))) return { success: false, rolled };
+    if (subjects.every(t => used.saves.has(t))) return { success: true, rolled };
     return;
   }
-  if (used.activity?.hasAttack) return { success: subjects.some(t => used.hitTargets.has(t) || used.hitTargetsEC.has(t)) };
+  if (used.activity?.hasAttack) return { success: subjects.some(t => used.hitTargets.has(t) || used.hitTargetsEC.has(t)), rolled: "attack" };
 }
 
 /** The activity used with its template placed at the area's centre (a trap's use); nothing consumed, nothing asked */

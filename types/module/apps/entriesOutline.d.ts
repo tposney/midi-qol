@@ -32,7 +32,7 @@ export interface OutlineDraw {
     tableRows(table: Obj, path: string): HTMLElement[];
     /** An activity's or effect's name, by id (a folded action's line) */
     nameOf(key: string, value: string): string | undefined;
-    /** Actions whose then / else run on their result */
+    /** Actions whose branches run on their result */
     branching: ReadonlySet<string>;
     /** An opened action's sentence drawn by the registered drawer (rules shown as sentences) */
     inline?: boolean;

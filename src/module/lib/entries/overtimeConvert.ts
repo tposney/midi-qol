@@ -68,6 +68,7 @@ export function overtimeAsEntries(fields: Record<string, string>, counts: { save
     ...(kind === "skill" ? { skill: abilities.length === 1 ? abilities[0] : abilities } : { ability: abilities.length === 1 ? abilities[0] : abilities }),
     dc: numberOr(fields.saveDC), ...card
   });
+  const passed = kind === "save" ? "ifSaved" : "ifPassed";
   const withDamage = (action: Action): Action => {
     if (!fields.damageRoll) return action;
     if (action.type !== "save") { problems.push("damage on a check: dealt as its own action, whatever the check's result"); return action; }
@@ -87,7 +88,7 @@ export function overtimeAsEntries(fields: Record<string, string>, counts: { save
     else problems.push("nothing to do each turn");
   } else if (actionSave) {
     // The bearer's own action: a feature on it rolls the save, a success ends the effect; the damage stays the turn's
-    entries.push(entry("-action", "action", [{ ...roll(), then: [{ type: "end" }] }]));
+    entries.push(entry("-action", "action", [{ ...roll(), [passed]: [{ type: "end" }] }]));
     if (fields.damageRoll || removal.length) entries.push(entry("", turn, [...(fields.damageRoll ? [damageAction()] : []), ...removal]));
     if (counts.save || counts.fail) problems.push("saveCount / failCount with an action save: the first success ends it");
   } else {
@@ -95,7 +96,7 @@ export function overtimeAsEntries(fields: Record<string, string>, counts: { save
     const save = counts.save ?? (counts.fail ? undefined : { count: 1, mode: "remove" as const, consecutive: false });
     const then = counted("saves", save, counts.fail);
     const otherwise = counts.fail ? counted("fails", counts.fail, save) : save?.consecutive ? [{ type: "count", counts: "saves", reset: save.count, only: "reset" }] : [];
-    entries.push(entry("", turn, [{ ...rolled, then, ...(otherwise.length ? { else: otherwise } : {}) },
+    entries.push(entry("", turn, [{ ...rolled, [passed]: then, ...(otherwise.length ? { ifFailed: otherwise } : {}) },
       ...(rolled.type !== "save" && fields.damageRoll ? [damageAction()] : []), ...removal]));
   }
   if (fields.itemName) problems.push(`itemName=${fields.itemName}: not used`);

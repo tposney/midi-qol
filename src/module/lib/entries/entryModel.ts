@@ -1,6 +1,7 @@
 import { i18n } from "../../../midi-qol.js";
 import { actorItemUsesChoices, itemActivityChoices } from "./actionModels.js";
 import { actionModel, registeredEvents } from "./engine.js";
+import { BRANCH_KEYS, branchKeys } from "./branches.js";
 import { fits, modelFields, shaped } from "./modelFields.js";
 import { creatureLabel } from "./creatureWords.js";
 import { extensionGroups } from "./actionExtensions.js";
@@ -157,8 +158,12 @@ export function ruleProblems(entries: unknown): string[] {
       const fields = actionFields(action.type);
       if (!fields) problems.push(`${here}: ${typeof action.type === "string" ? `no registered action "${action.type}"` : "no type"}`);
       else values(fields, action, here);
-      actions(action.then, `${here}.then`);
-      actions(action.else, `${here}.else`);
+      const takes = typeof action.type === "string" ? branchKeys(action.type) : BRANCH_KEYS;
+      for (const branch of BRANCH_KEYS) {
+        if (action[branch] === undefined) continue;
+        if (!takes.includes(branch)) problems.push(`${here}.${branch}: ${String(action.type)} takes ${takes.join(" / ")}`);
+        actions(action[branch], `${here}.${branch}`);
+      }
       if (Array.isArray(action.rows)) action.rows.forEach((row, k) => { if (isObj(row)) actions(row.do, `${here}.rows[${k}].do`); });
     });
   };

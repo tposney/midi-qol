@@ -1,6 +1,6 @@
 import type { Activity } from "../../../globals.js";
 import type { Workflow } from "../../Workflow.js";
-import { type ActionRun } from "./engine.js";
+import { type ActionResult, type ActionRun } from "./engine.js";
 import type { FoundEntry } from "./types.js";
 /** An action naming an activity (`activity`: its id, identifier or name, or "this") */
 export declare function isActivityRef(action: Record<string, unknown>): boolean;
@@ -13,17 +13,13 @@ export declare function entryActivity(f: FoundEntry, ref: string, itemIdentifier
  * `{ type: "use", activity: "<id>" }` at an event that isn't a use's or an area's: the activity used against the subjects,
  * nothing consumed (a swallowed creature's damage at its swallower's turn, an effect's own save each turn)
  */
-export declare function activityRollAction(run: ActionRun): Promise<{
-    success?: boolean;
-} | void>;
+export declare function activityRollAction(run: ActionRun): Promise<ActionResult>;
 /**
- * A use's result for the action that ran it. With a save: failed when any of `subjects` failed it, a success when all
- * saved. An attack with no save: a success when it hit any of them, failed when it hit none. Neither: no result (a use
- * without a save counts those it reached among its failed saves, which is no result of a roll).
+ * A use's result for the action that ran it. With a save (or a check): failed when any of `subjects` failed it, a
+ * success when all saved. An attack with no save: a success when it hit any of them, failed when it hit none. Neither:
+ * no result (a use without a save counts those it reached among its failed saves, which is no result of a roll).
  */
-export declare function useResult(used: Workflow | undefined, subjects?: readonly TokenDocument.Implementation[]): {
-    success?: boolean;
-} | void;
+export declare function useResult(used: Workflow | undefined, subjects?: readonly TokenDocument.Implementation[]): ActionResult;
 /** A DC: a number, or a formula over the condition data (`@entry.origin.dc`) */
 export declare function dcOf(value: unknown, conditionData: Record<string, unknown>): number | undefined;
 interface DirectSpec {
