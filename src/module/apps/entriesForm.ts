@@ -1,5 +1,4 @@
 import { i18n } from "../../midi-qol.js";
-import { moreFields } from "../lib/entries/actionExtensions.js";
 import { setEditedItem } from "../lib/entries/actionModels.js";
 import { actionModel, actionLabel, registeredActionKeys } from "../lib/entries/engine.js";
 import { actionFields, entryFields, setOfferedEvents, whoFields } from "../lib/entries/entryModel.js";
@@ -8,8 +7,8 @@ import { actionText, conditionInWords, entrySentence, sentenceScope, type Senten
 import type { Entry, EntryAction, EntryHome } from "../lib/entries/types.js";
 import { ConditionEditor } from "./ConditionEditor.js";
 import { ConditionBuilder } from "./ConditionBuilder.js";
-import { NO_FORM, at, button, empty, esc, fieldAt, fieldset, foldUnlessSet, groupsOf, isObj, jsonGroup, moveButtons, readBy, readInput, say, store, tag, type Fields, type Obj, type OwnChoice, withMore } from "./entriesFields.js";
-import { sentenceBody, sentenceLine } from "./entriesSentence.js";
+import { NO_FORM, at, button, empty, esc, fieldAt, fieldset, isObj, moveButtons, readBy, readInput, say, store, tag, type Fields, type Obj, type OwnChoice } from "./entriesFields.js";
+import { outlineActions, outlineFields, outlineRule, type OutlineDraw, type OutlineView } from "./entriesOutline.js";
 import { parseRuleText } from "../lib/entries/ruleText.js";
 
 /*
@@ -19,17 +18,15 @@ import { parseRuleText } from "../lib/entries/ruleText.js";
  * submit never sees them; a change is read by the field it came from and saved at once. A value no field can show
  * (another shape, an action with no model) is edited as JSON; keys a model doesn't name are kept.
  *
- * Two layouts of the same fields (`view.layout`): sentences (the first shown) and the form. As sentences each rule and
- * action reads in words until clicked; an opened action with a template (sentenceTemplates.ts) has its inputs in the sentence, its
- * other fields under it.
+ * Read as sentences (the first shown): each rule and action in words. Edited as the outline of their stored JSON
+ * (entriesOutline.ts): the rule whose sentence is clicked opens as its outline; the other layout shows every rule so.
  */
 
-/** What a list of actions is drawn with: the rule's own choice (fields of its kind offer it), the layout, whose words */
-interface Draw { own: OwnChoice | undefined, view: EntriesView, context: SentenceContext }
-
-/** How a host's entries are shown; the host keeps it between draws */
-/** `more`: the More folds the reader opened, by where their action is */
-export interface EntriesView { layout?: "form" | "sentence", open?: string, more?: Set<string> }
+/**
+ * How a host's entries are shown; the host keeps it between draws. `open`: what was clicked in the sentences (its rule
+ * is the one opened); the outline's folds and keys being added (OutlineView). "form" is the outline's old name.
+ */
+export interface EntriesView extends OutlineView { layout?: "outline" | "form" | "sentence", open?: string, focusNext?: { at?: string, field?: string, type?: string } }
 
 export interface EntriesHost {
   /** The stored list (the host's source data) */
@@ -52,9 +49,14 @@ export interface EntriesHost {
   /** The events a rule here may be on (an object's triggers); none: every registered event. A rule's own stay offered */
   events?: readonly string[];
   view?: EntriesView;
+  /** Called with the drawn rules after every draw (a host adding its own controls to them: the editor module's inspector) */
+  arranged?(root: HTMLElement): void;
   /** The item's settings (lib/entries/config.ts configSchema): drawn first, a change saved by `save` */
   settings?: { fields: Fields, values(): Obj, save(key: string, value: unknown): Promise<unknown> };
 }
+
+/** The width midi's rules window is given for the outline */
+const OUTLINE_WIDTH = 820;
 
 /** Actions whose then / else run on their result */
 const BRANCHING = new Set(["save", "check", "use", "tally", "ask", "grantAttacks", "move", "opportunityAttack", "retarget"]);
@@ -66,95 +68,66 @@ const isEntry = (entry: Obj): entry is Obj & Entry => typeof entry.id === "strin
 /** A vocabulary's verb in the type list: choosing it writes its actions in place */
 const VERB = "verb:";
 
-function typeSelect(path: string, selected?: string): string {
-  const keys = registeredActionKeys().sort((a, b) => actionLabel(a).localeCompare(actionLabel(b)));
+function typeSelect(path: string, selected?: string, byKey = false): string {
+  const keys = registeredActionKeys().sort((a, b) => byKey ? a.localeCompare(b) : actionLabel(a).localeCompare(actionLabel(b)));
+  const text = (k: string) => byKey ? `${k} — ${actionLabel(k)}` : actionLabel(k);
   const verbs = verbTerms().map(verb => `<option value="${VERB}${esc(verb.id)}">${esc(verb.label)}</option>`).join("");
   const unknown = selected && !keys.includes(selected) ? `<option value="${esc(selected)}" selected>${esc(selected)}</option>` : "";
   const prompt = selected ? "" : `<option value="">${esc(i18n("midi-qol.Entries.Form.AddAction"))}</option>`;
-  return `<select data-entries-type="${path}" form="${NO_FORM}" aria-label="${esc(i18n("midi-qol.Entries.Form.ActionType"))}">${prompt}${unknown}${keys.map(k => `<option value="${k}" ${k === selected ? "selected" : ""}>${esc(actionLabel(k))}</option>`).join("")}${verbs}</select>`;
+  return `<select data-entries-type="${path}" form="${NO_FORM}" aria-label="${esc(i18n("midi-qol.Entries.Form.ActionType"))}">${prompt}${unknown}${keys.map(k => `<option value="${k}" ${k === selected ? "selected" : ""}>${esc(text(k))}</option>`).join("")}${verbs}</select>`;
 }
 
-/** A list of actions: each a fieldset of its fields, its branches or rows under it; a select at the end adds one */
-function actionList(list: unknown[], listPath: string, draw: Draw): HTMLElement {
-  const { own, view, context } = draw;
+/** A rule's or an action's words, opening its rule by a click */
+function sentenceLine(path: string, words: string): HTMLElement {
+  const line = document.createElement("div");
+  line.className = "midi-qol-entries-line";
+  line.innerHTML = `<a data-entries-action="open" data-path="${esc(path)}">${esc(words)}</a>`;
+  return line;
+}
+
+/** A list of actions in words, their branches' and a table's rows' actions under them */
+function actionLines(list: unknown[], listPath: string, context: SentenceContext): HTMLElement {
   const wrapper = document.createElement("div");
-  wrapper.className = "midi-qol-entries-actions";
+  wrapper.className = "midi-qol-entries-actions midi-qol-entries-read";
+  const under = (legend: string, actions: unknown, path: string) => {
+    if (!Array.isArray(actions) || !actions.length) return;
+    const set = fieldset("midi-qol-entries-branch", esc(legend));
+    set.append(actionLines(actions, path, context));
+    wrapper.append(set);
+  };
   list.forEach((action, j) => {
     const path = `${listPath}.${j}`;
-    const type = isObj(action) && typeof action.type === "string" ? action.type : undefined;
-    const fields = isObj(action) ? actionFields(type) : undefined;
-    const sentences = view.layout === "sentence";
-    // As sentences, an action reads in words until opened
-    const words = sentences && view.open !== path && isAction(action)
-      ? `${actionText(action, context)}${action.if ? ` ${i18n("midi-qol.Sentence.If")} ${conditionInWords(action.if)}` : ""}` : undefined;
-    const closed = words !== undefined;
-    const done = sentences ? button("close", "fa-check", {}, "midi-qol.Entries.Form.Done") : "";
-    const set = closed ? sentenceLine(path, words)
-      : fieldset("midi-qol-entries-action", `${typeSelect(path, type ?? "")}${moveButtons("move", { path })}${button("remove", "fa-trash", { path }, "midi-qol.Entries.Form.Remove")}${done}`);
-    if (closed) wrapper.classList.add("midi-qol-entries-read");
-    else if (fields && isObj(action)) set.append(...(sentences ? sentenceBody(fields, action, path, own, view.more ??= new Set()) : withMore(fields, action, path, own, moreFields(type ?? ""), view.more ??= new Set())));
-    else set.append(jsonGroup("midi-qol.Entries.Form.Json", action, { entriesAt: listPath, entriesField: String(j) }));
-    if (isObj(action)) {
-      for (const branch of ["then", "else"] as const) {
-        const nested = action[branch];
-        if (!BRANCHING.has(type ?? "") && !Array.isArray(nested)) continue;
-        if (closed && !(Array.isArray(nested) && nested.length)) continue;
-        const sub = fieldset("midi-qol-entries-branch", esc(i18n(`midi-qol.EntryEditor.Branch.${branch}`)));
-        sub.append(actionList(Array.isArray(nested) ? nested : [], `${path}.${branch}`, draw));
-        set.append(foldUnlessSet(sub, nested));
-      }
-      if (type === "table") set.append(...tableRows(action, path, draw));
-    }
-    wrapper.append(set);
+    wrapper.append(sentenceLine(path, isAction(action) ? `${actionText(action, context)}${action.if ? ` ${i18n("midi-qol.Sentence.If")} ${conditionInWords(action.if)}` : ""}` : JSON.stringify(action)));
+    if (!isObj(action)) return;
+    for (const branch of ["then", "else"]) under(i18n(`midi-qol.EntryEditor.Branch.${branch}`), action[branch], `${path}.${branch}`);
+    (Array.isArray(action.rows) ? action.rows : []).forEach((row, k) => { if (isObj(row)) under(`${rowTitle(row)} ${typeof row.label === "string" ? row.label : ""}`, row.do, `${path}.rows.${k}.do`); });
   });
-  const add = document.createElement("div");
-  add.className = "midi-qol-entries-add";
-  add.innerHTML = typeSelect(`${listPath}.${list.length}`);
-  wrapper.append(add);
   return wrapper;
 }
 
-/** A table's rows: each its range, text and actions; a button adds one */
-function tableRows(table: Obj, path: string, draw: Draw): HTMLElement[] {
+const rowTitle = (row: Obj) => {
+  const range = Array.isArray(row.range) ? row.range : [];
+  return say("midi-qol.Entries.Form.Row", { range: `${range[0] ?? "?"}–${range[1] ?? range[0] ?? "?"}` });
+};
+
+/** A table's rows to edit: each its range, text and actions (the outline's); a button adds one */
+function tableRows(table: Obj, path: string, actions: (list: unknown[], listPath: string) => HTMLElement): HTMLElement[] {
   const rows = Array.isArray(table.rows) ? table.rows : [];
   const out: HTMLElement[] = rows.map((row, k) => {
     const data = isObj(row) ? row : {};
-    const range = Array.isArray(data.range) ? data.range : [];
-    const set = fieldset("midi-qol-entries-row", `${esc(say("midi-qol.Entries.Form.Row", { range: `${range[0] ?? "?"}–${range[1] ?? range[0] ?? "?"}` }))}${button("removeRow", "fa-trash", { path, row: String(k) }, "midi-qol.Entries.Form.Remove")}`);
-    const rangeGroup = foundry.applications.fields.createFormGroup({ label: i18n("midi-qol.Entries.Form.Range"),
-      input: foundry.applications.fields.createTextInput({ name: `${NO_FORM}.range`, value: range.join("-") }) });
-    tag(rangeGroup, { entriesAt: `${path}.rows.${k}`, entriesField: "range", entriesRange: "1" });
-    const labelGroup = foundry.applications.fields.createFormGroup({ label: i18n("midi-qol.Entries.Field.label"),
-      input: foundry.applications.fields.createTextInput({ name: `${NO_FORM}.label`, value: String(data.label ?? "") }) });
-    tag(labelGroup, { entriesAt: `${path}.rows.${k}`, entriesField: "label" });
-    set.append(rangeGroup, labelGroup, actionList(Array.isArray(data.do) ? data.do : [], `${path}.rows.${k}.do`, draw));
+    const set = fieldset("midi-qol-entries-row", `${esc(rowTitle(data))}${button("removeRow", "fa-trash", { path, row: String(k) }, "midi-qol.Entries.Form.Remove")}`);
+    const group = (label: string, value: string, data: Record<string, string>) => {
+      const made = foundry.applications.fields.createFormGroup({ label: i18n(label), input: foundry.applications.fields.createTextInput({ name: `${NO_FORM}.${data.entriesField}`, value }) });
+      tag(made, { entriesAt: `${path}.rows.${k}`, ...data });
+      return made;
+    };
+    set.append(group("midi-qol.Entries.Form.Range", (Array.isArray(data.range) ? data.range : []).join("-"), { entriesField: "range", entriesRange: "1" }),
+      group("midi-qol.Entries.Field.label", String(data.label ?? ""), { entriesField: "label" }), actions(Array.isArray(data.do) ? data.do : [], `${path}.rows.${k}.do`));
     return set;
   });
   const add = document.createElement("div");
   add.innerHTML = button("addRow", "fa-plus", { path }, "midi-qol.Entries.Form.AddRow");
   return [...out, add];
-}
-
-/** An entry's who: one, or a list (an action rule's takers), each its own fields */
-function whoGroups(entry: Obj, i: number): HTMLElement[] {
-  const on = [entry.on ?? []].flat();
-  const addButton = button("addWho", "fa-user-plus", { index: String(i) }, "midi-qol.Entries.Form.AddWho");
-  if (!Array.isArray(entry.who)) {
-    const groups = groupsOf({ who: entryFields().who }, entry, String(i), "", undefined);
-    if (on.includes("action")) {
-      const add = document.createElement("div");
-      add.innerHTML = addButton;
-      groups.push(add);
-    }
-    return groups;
-  }
-  const set = fieldset("midi-qol-entries-sub", `${esc(i18n("midi-qol.EntryEditor.Field.who"))}${addButton}`);
-  entry.who.forEach((who, k) => {
-    const one = fieldset("midi-qol-entries-who", button("removeWho", "fa-trash", { index: String(i), who: String(k) }, "midi-qol.Entries.Form.Remove"));
-    one.append(...groupsOf(whoFields(), isObj(who) ? who : {}, `${i}.who.${k}`, "", undefined));
-    set.append(one);
-  });
-  return [set];
 }
 
 /** Which fields read the object at a path: an entry's, a who's (in a list), or its action's */
@@ -181,10 +154,14 @@ export function mountEntries(container: HTMLElement, host: EntriesHost): void {
   setEditedItem({ activities: host.activities ?? [], effects: host.effects ?? [], actorItems });
   setOfferedEvents(host.events ? [...host.events, ...stored.flatMap(entry => [entry.on ?? []].flat().filter((e): e is string => typeof e === "string"))] : undefined);
   const shown = host.view ??= {};
-  // Sentences first; an editor's pane (one rule, opened from its sentence) is the form
-  shown.layout ??= host.single ? "form" : "sentence";
+  // Sentences first; an editor's pane (one rule, opened from its sentence) is the outline
+  shown.layout ??= host.single ? "outline" : "sentence";
   const context: SentenceContext = { home: host.home, activities: host.activities, effects: host.effects, parent: host.conditionParent ?? null };
   const sentences = shown.layout === "sentence";
+  const names: Record<string, Record<string, string>> = {
+    activity: Object.fromEntries((host.activities ?? []).flatMap(a => [[a.id, a.name ?? a.id], ...(a.identifier ? [[a.identifier, a.name ?? a.identifier]] : [])])),
+    what: Object.fromEntries((host.effects ?? []).map(e => [e.id, e.name ?? e.id]))
+  };
   const root = document.createElement("div");
   root.className = "midi-qol-entries";
   if (!host.single) {
@@ -193,52 +170,35 @@ export function mountEntries(container: HTMLElement, host: EntriesHost): void {
     bar.innerHTML = button("layout", sentences ? "fa-list" : "fa-align-left", {}, sentences ? "midi-qol.Entries.Form.AsForm" : "midi-qol.Entries.Form.AsSentences");
     root.append(bar);
   }
+  const drawFor = (own?: OwnChoice): OutlineDraw => {
+    const draw: OutlineDraw = { view: shown, own, typeSelect, branching: BRANCHING, inline: sentences, nameOf: (key, value) => names[key]?.[value],
+      tableRows: (table, path) => tableRows(table, path, (rows, rowsPath) => outlineActions(rows, rowsPath, draw)) };
+    return draw;
+  };
   if (host.settings && Object.keys(host.settings.fields).length) {
-    const set = fieldset("midi-qol-entries-settings", esc(i18n("midi-qol.Entries.Form.Settings")));
-    set.append(...groupsOf(host.settings.fields, host.settings.values(), "settings", "", undefined));
+    const set = fieldset("midi-qol-entries-settings midi-qol-outline-rule", esc(i18n("midi-qol.Entries.Form.Settings")));
+    set.append(...outlineFields(host.settings.fields, host.settings.values(), "settings", drawFor()));
     root.append(set);
   }
   stored.forEach((entry, i) => {
-    if (sentences) sentenceScope(entry, context);
+    // As sentences, the rule with what was clicked is the one opened
+    if (!sentences || shown.open?.split(".")[0] === String(i)) {
+      const choose = isObj(entry.choose) ? entry.choose : undefined;
+      const own: OwnChoice | undefined = choose && typeof entry.id === "string"
+        ? { kind: typeof choose.kind === "string" ? choose.kind : undefined, id: entry.id, label: typeof choose.label === "string" ? choose.label : undefined } : undefined;
+      root.append(outlineRule(entry, i, drawFor(own), { single: !!host.single, object: host.home === "object", done: sentences }));
+      return;
+    }
+    sentenceScope(entry, context);
     const sentence = isEntry(entry) ? entrySentence(entry, context) : undefined;
     const lines = sentence?.lines.map(line => line.parts.map(part => part.text).join(" ")) ?? [];
-    // One rule (an editor's pane, which names it): its label only; else unnamed, its sentence's first line names it, not an id no one wrote
-    const name = host.single ? (typeof entry.label === "string" ? entry.label : "") : [entry.label, lines[0], entry.id].find(v => typeof v === "string" && v) ?? String(i + 1);
-    // As sentences: the rule's when, condition, choice and options in words until opened; its actions' words are its
-    const read = sentences ? sentence : undefined;
-    const closed = !!read && shown.open !== String(i);
-    const head = closed ? lines.slice(0, entry.choose ? 2 : 1).join("; ") : "";
-    const said = read?.options ? `${head} (${read.options})` : head;
-    // Closed and unnamed: its title is its sentence, opened by a click
-    const titled = closed && !(typeof entry.label === "string" && entry.label) && !!lines.length;
-    const done = sentences ? button("close", "fa-check", {}, "midi-qol.Entries.Form.Done") : "";
-    const controls = host.single ? "" : `${moveButtons("moveEntry", { index: String(i) })}${button("removeEntry", "fa-trash", { index: String(i) }, "midi-qol.Entries.Form.Remove")}${done}`;
-    const title = titled ? `<a data-entries-action="open" data-path="${i}">${esc(said)}</a>` : esc(String(name));
-    const card = fieldset("midi-qol-entries-entry", `${title}${controls}`);
-    const choose = isObj(entry.choose) ? entry.choose : undefined;
-    const own: OwnChoice | undefined = choose && typeof entry.id === "string"
-      ? { kind: typeof choose.kind === "string" ? choose.kind : undefined, id: entry.id, label: typeof choose.label === "string" ? choose.label : undefined } : undefined;
-    // `on` is a list in the form, one event stored as a string; who has its own groups (one, or a list)
-    const { who: _who, ...fields } = entryFields();
-    const names = Object.keys(fields);
-    // In the order the rule's sentence reads: when, if, what is asked and what it costs; its actions; then who and the rest
-    const WHEN = ["on", "distance"], ASKED = ["if", "choose", "offer", "cost"];
-    const pick = (keys: string[]) => Object.fromEntries(keys.filter(k => k in fields).map(k => [k, fields[k]]));
-    const drawn = { ...entry, on: [entry.on ?? []].flat() };
-    const actions = actionList(Array.isArray(entry.do) ? entry.do : [], `${i}.do`, { own, view: shown, context });
-    if (closed) card.append(...(titled ? [] : [sentenceLine(String(i), said)]), actions);
-    else {
-      // The form says the rule it makes first (a pane's host says it itself)
-      if (!host.single && lines.length) {
-        const preview = document.createElement("div");
-        preview.className = "midi-qol-entries-preview";
-        preview.textContent = lines.join(" ");
-        card.append(preview);
-      }
-      card.append(...groupsOf(pick(WHEN), drawn, String(i), "", own), ...groupsOf(pick(ASKED), drawn, String(i), "", own), actions,
-        // An object's rules (a door's) are about the object: no who
-        ...(host.home === "object" ? [] : whoGroups(entry, i)), ...groupsOf(pick(names.filter(k => !WHEN.includes(k) && !ASKED.includes(k))), drawn, String(i), "", own));
-    }
+    // The rule's when, condition, choice and options in words; named by its label, else by them (not an id no one wrote)
+    const head = lines.slice(0, entry.choose ? 2 : 1).join("; ");
+    const said = sentence?.options ? `${head} (${sentence.options})` : head || String(entry.id ?? i + 1);
+    const labelled = typeof entry.label === "string" && !!entry.label;
+    const controls = `${moveButtons("moveEntry", { index: String(i) })}${button("removeEntry", "fa-trash", { index: String(i) }, "midi-qol.Entries.Form.Remove")}`;
+    const card = fieldset("midi-qol-entries-entry midi-qol-outline-rule", `${labelled ? esc(String(entry.label)) : `<a data-entries-action="open" data-path="${i}">${esc(said)}</a>`}${controls}`);
+    card.append(...(labelled ? [sentenceLine(String(i), said)] : []), actionLines(Array.isArray(entry.do) ? entry.do : [], `${i}.do`, context));
     root.append(card);
   });
   if (!host.single) {
@@ -253,6 +213,16 @@ export function mountEntries(container: HTMLElement, host: EntriesHost): void {
     event.stopPropagation();
     const input = event.target;
     if (!(input instanceof HTMLElement)) return;
+    // A key added to an outline block: shown, its input focused, nothing stored until it has a value
+    const adding = input.dataset.entriesAdd;
+    if (adding !== undefined) {
+      const key = readInput(input);
+      if (typeof key !== "string" || !key) return;
+      const field = `${input.dataset.entriesPrefix ?? ""}${key}`;
+      (shown.adding ??= new Set()).add(`${adding}|${field}`);
+      shown.focusNext = { at: adding, field };
+      return mountEntries(container, host);
+    }
     // A new action, or an action's type changed: that type's initial values, its condition and label kept
     const typePath = input.dataset.entriesType;
     if (typePath !== undefined) {
@@ -335,10 +305,26 @@ export function mountEntries(container: HTMLElement, host: EntriesHost): void {
     const j = Number(parts[parts.length - 1]);
     const entry = stored[Number(index)];
     // The layout, and which sentence is open: drawn again, nothing saved
+    if (action === "fold") {
+      const closed = shown.closed ??= new Set();
+      if (!closed.delete(path)) closed.add(path);
+      return mountEntries(container, host);
+    }
+    if (action === "unset") {
+      const target = at(stored, where);
+      if (!isObj(target)) return;
+      store(target, key, undefined);
+      shown.adding?.delete(`${where}|${key}`);
+      return save();
+    }
     if (action === "layout" || action === "open" || action === "close") {
-      if (action === "layout") shown.layout = sentences ? "form" : "sentence";
-      if (action === "open") shown.open = path;
-      else delete shown.open;
+      if (action === "layout") shown.layout = sentences ? "outline" : "sentence";
+      // What was clicked is where its rule opens: an action's type, unfolded
+      if (action === "open") {
+        shown.open = path;
+        shown.closed?.delete(path);
+        if (path.includes(".")) shown.focusNext = { type: path };
+      } else delete shown.open;
       return mountEntries(container, host);
     }
     const swap = (items: unknown[], from: number, step: number) => {
@@ -348,7 +334,8 @@ export function mountEntries(container: HTMLElement, host: EntriesHost): void {
       return true;
     };
     // What was open may no longer be where it was
-    if (action === "removeEntry" || action === "moveEntry" || action === "remove" || action === "move" || action === "removeRow") delete shown.open; shown.more?.clear();
+    if (action === "removeEntry" || action === "moveEntry") delete shown.open;
+    if (action?.startsWith("remove") || action?.startsWith("move")) { shown.closed?.clear(); shown.adding?.clear(); }
     switch (action) {
       case "addEntry": {
         let id = "rule";
@@ -404,9 +391,18 @@ export function mountEntries(container: HTMLElement, host: EntriesHost): void {
     return save();
   });
   container.append(root);
-  const { at: where, field, type } = host.focus ?? {};
+  // The outline needs room: midi's rules window is widened for it (never narrowed)
+  if (root.querySelector(".midi-qol-outline-body")) {
+    const element = container.closest<HTMLElement>(".midi-qol-object-settings");
+    const app = element ? foundry.applications.instances.get(element.id) : undefined;
+    if (app && (app.position.width as number | undefined ?? 0) < OUTLINE_WIDTH) app.setPosition({ width: OUTLINE_WIDTH });
+  }
+  const { at: where, field, type } = shown.focusNext ?? host.focus ?? {};
+  delete shown.focusNext;
   const focused = type !== undefined ? root.querySelector<HTMLElement>(`[data-entries-type="${CSS.escape(type)}"]`)
     : where !== undefined && field ? root.querySelector<HTMLElement>(`[data-entries-at="${CSS.escape(where)}"][data-entries-field="${CSS.escape(field)}"]`) : null;
   focused?.scrollIntoView({ block: "center" });
   focused?.focus();
+  // After the focus: a host replacing the focused field's control takes it over
+  host.arranged?.(root);
 }

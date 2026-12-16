@@ -14,7 +14,9 @@ import { conditionText } from "../lib/entries/conditionVocabulary.js";
 import { configOptions, configSchema } from "../lib/entries/config.js";
 import { editorSections, sectionValues } from "../lib/entries/editorSections.js";
 import { ask, contributedEventText, optionList, recognisedTrigger, refreshCreatureKinds } from "../lib/entries/editorServices.js";
-import { actionLabel, actionProblems, applyingActivity, eventRecord, isReactionRule, registeredEvents } from "../lib/entries/engine.js";
+import { actionLabel, actionModel, actionProblems, applyingActivity, eventRecord, isReactionRule, registeredActionKeys, registeredEvents } from "../lib/entries/engine.js";
+import { actionFields, entryFields } from "../lib/entries/entryModel.js";
+import { setSentenceDrawer } from "../apps/entriesOutline.js";
 import { convertOvertime, overtimeConversion } from "../lib/entries/overtime.js";
 import { convertOnUse, onUseConversion } from "../lib/entries/onUseConvert.js";
 import { onUseTable } from "../lib/onUseTable.js";
@@ -52,6 +54,11 @@ export const internals = {
   get knowledgeStore() { return knowledgeStore; },
   get ConditionBuilder() { return ConditionBuilder; },
   get actionLabel() { return actionLabel; },
+  get actionModel() { return actionModel; },
+  get actionFields() { return actionFields; },
+  get entryFields() { return entryFields; },
+  get registeredActionKeys() { return registeredActionKeys; },
+  get setSentenceDrawer() { return setSentenceDrawer; },
   get actionProblems() { return actionProblems; },
   get activityOvertimeEntries() { return activityOvertimeEntries; },
   get addWorldTerm() { return addWorldTerm; },

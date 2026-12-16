@@ -1,3 +1,4 @@
+import type { ChoiceValue } from "../lib/choices.js";
 import { tokenFor, tokenOf } from "../lib/tokenResolver.js";
 import { MODULE_ID, i18n, error } from "../../midi-qol.js";
 import { queryUser } from "../lib/midiQueries.js";
@@ -227,17 +228,22 @@ export class MidiRegionActivityBehaviorType extends foundry.data.regionBehaviors
   }
 
   /** The area's use of an activity on a token: once a turn when the area says so */
-  async _useActivity(token: TokenDocument.Implementation, activityUuid: string, turn?: string): Promise<void> {
+  /** `at`: the activity's template placed there (its targets those inside), not used on the token */
+  async _useActivity(token: TokenDocument.Implementation, activityUuid: string, turn?: string, at?: { x: number, y: number }): Promise<void> {
     const oncePerTurn = (this as unknown as { oncePerTurn: boolean }).oncePerTurn;
     if (oncePerTurn && this._hasTriggeredThisTurn(token, activityUuid, turn)) return;
     // Marked first: the activity's workflow can outlast the turn (a save), and its end must not trigger it again.
     if (oncePerTurn) await this._markTriggeredThisTurn(token, activityUuid, turn);
-    await this._triggerActivity(token, activityUuid);
+    await this._triggerActivity(token, activityUuid, at);
   }
 
   declare region?: RegionDocument.Implementation;
   declare activityUuid: string;
   declare castLevel: number;
+  /** The cast's choices (choices.<id>, kept on the region as on an effect): its rules read them, its uses are given them */
+  get choices(): Record<string, ChoiceValue> {
+    return ((this.region?.getFlag(MODULE_ID, "choices") ?? {}) as Record<string, ChoiceValue>);
+  }
   declare sourceActorUuid: string;
   declare activationEntry: boolean;
   declare moveDistance: number;
@@ -276,7 +282,8 @@ export class MidiRegionActivityBehaviorType extends foundry.data.regionBehaviors
 
     const resumeMovement = movement ? token.pauseMovement() : undefined;
     try {
-      await this._executeRulesForTrigger(token, "entry");
+      // `event.moved`: it moved in, not there as the area appeared (Glyph of Warding sets off on being stepped onto)
+      await this._executeRulesForTrigger(token, "entry", undefined, { moved: !!movement });
     } finally {
       await resumeMovement?.();
     }
@@ -402,7 +409,7 @@ export class MidiRegionActivityBehaviorType extends foundry.data.regionBehaviors
     else await unTimedExecuteAsGM("removeEffects", { actorUuid: actor.uuid, effects: ids, options: {} });
   }
 
-  async _triggerActivity(token: TokenDocument.Implementation, activityUuid: string): Promise<void> {
+  async _triggerActivity(token: TokenDocument.Implementation, activityUuid: string, at?: { x: number, y: number }): Promise<void> {
     const self = this as any;
     const castLevel = self.castLevel as number;
     const sourceActorUuid = self.sourceActorUuid as string;
@@ -421,6 +428,8 @@ export class MidiRegionActivityBehaviorType extends foundry.data.regionBehaviors
       castLevel,
       sourceActorUuid,
       damageType: (self.damageType as string | undefined) || undefined,
+      ...(Object.keys(this.choices ?? {}).length ? { choices: this.choices } : {}),
+      ...(at ? { templateLocation: at } : {}),
     }));
   }
 
@@ -438,7 +447,7 @@ export class MidiRegionActivityBehaviorType extends foundry.data.regionBehaviors
     return batch.done;
   }
 
-  async _dispatchTrigger(triggerData: { activityUuid: string, targetUuids: string[], castLevel: number, sourceActorUuid: string, damageType?: string }): Promise<void> {
+  async _dispatchTrigger(triggerData: { activityUuid: string, targetUuids: string[], castLevel: number, sourceActorUuid: string, damageType?: string, choices?: Record<string, ChoiceValue>, templateLocation?: { x: number, y: number } }): Promise<void> {
     const sourceActorUuid = triggerData.sourceActorUuid;
 
     // Run on the source actor's player owner (chat author, speaker, rolls) if one is active, else the GM
@@ -462,6 +471,8 @@ export class MidiRegionActivityBehaviorType extends foundry.data.regionBehaviors
     castLevel: number;
     sourceActorUuid: string;
     damageType?: string;
+    choices?: Record<string, ChoiceValue>;
+    templateLocation?: { x: number, y: number };
   }): Promise<void> {
     const activity = fromUuidSync(data.activityUuid);
     if (!activity) {
@@ -475,15 +486,17 @@ export class MidiRegionActivityBehaviorType extends foundry.data.regionBehaviors
       const token = tokenDoc?.object ?? (tokenDoc ? tokenOf(tokenFor(tokenDoc)) : null);
       if (token) targetTokens.add(token);
     }
-    if (!targetTokens.size) return;
+    if (!targetTokens.size && !data.templateLocation) return;
 
     // Already on the right client (_dispatchTrigger)
     await completeActivityUse(activity as any, {
       midiOptions: {
-        targetsToUse: targetTokens,
+        // Placed at a point: the template's targets, not the creatures that set it off
+        ...(data.templateLocation ? { templateLocation: data.templateLocation } : { targetsToUse: targetTokens }),
         spellLevel: data.castLevel || undefined,
         checkGMstatus: false,
-        workflowOptions: { noProvokeReaction: true, autoConsumeResource: "both", areaTargets: true, ...(data.damageType ? { damageTypeChoice: data.damageType } : {}) },
+        workflowOptions: { noProvokeReaction: true, autoConsumeResource: "both", areaTargets: true, ...(data.damageType ? { damageTypeChoice: data.damageType } : {}),
+          ...(data.choices ? { choices: data.choices } : {}) },
       },
     }, {
       configure: false,

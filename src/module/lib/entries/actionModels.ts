@@ -1,5 +1,4 @@
 import { creatureLabel, knownCreature } from "./creatureWords.js";
-import { setFormHints } from "./actionExtensions.js";
 import { optionList } from "./editorServices.js";
 import { setActionModel } from "./engine.js";
 import { modelFields } from "./modelFields.js";
@@ -120,9 +119,6 @@ export function registerMidiActionModels(): void {
     return new FormulaField({ ...opt, label }, { numeric: true, shape: value => isObj(value) ? parts : undefined });
   };
 
-  // Seldom wanted: what only an effect's tick uses
-  const TICK = ["flavor", "rollMode", "killAnim", "macro", "magic", "damageFirst", "incapacitated", "perStack"];
-  setFormHints("midi-qol", { damage: { more: ["critical", "onSave", ...TICK] }, save: { more: TICK }, check: { more: TICK } });
   model("damage", () => ({ formula: formula(F("formula")), damageType: select("DND5E.DamageType", listed("damageTypes"), "damageType"),
     to: to("damage", ["target", "self", "attacker", "event.creature"]), critical: tri(F("critical")), as: str(F("rollAs")), label: label(),
     // An effect's tick: half or none on a save, and its card
@@ -133,7 +129,7 @@ export function registerMidiActionModels(): void {
     from: select(F("from"), words("move", "from", ["user", "bearer", "area"])), to: to("move", ["target", "self", "event.creature"]),
     place: select(F("place"), words("move", "place", ["inside", "beside", "outside"])) }), { push: 10 }, "place,pull?,slide?");
   model("opportunityAttack", () => ({}));
-  model("reactionOffers", () => ({ replace: bool(F("offersReplace")), keep: str(F("offersKeep")), remove: str(F("offersRemove")), add: str(F("offersAdd")) }), { add: "" }, "replace?,keep?,remove?");
+  model("reactionOffers", () => ({ replace: bool(F("offersReplace")), keep: str(F("offersKeep")), remove: str(F("offersRemove")), add: str(F("offersAdd")) }), {}, "replace?,keep?,remove?");
   model("end", () => ({}));
   model("restoreSlots", () => ({ level: formula(F("slotLevel")), total: formula(F("slotTotal")), maxLevel: num(F("slotMaxLevel")), label: label() }), { total: "1" }, "level?,maxLevel?");
   model("moveArea", () => ({ within: formula(F("areaWithin"), true), teleport: bool(F("teleport")) }), { within: 30 }, "teleport");
@@ -146,7 +142,7 @@ export function registerMidiActionModels(): void {
     // add / replace
     formula: formula(F("formula")), damageType: select("DND5E.DamageType", listed("damageTypes"), "damageType"), critical: select(F("critical"), words("bonus", "critical", ["double", "never", "force"])),
     // reroll
-    dice: select(F("dice"), words("bonus", "dice", ["max", "min", "choose", "ones"])), max: formula(F("diceMax"), true), keep: select(F("keep"), words("bonus", "keep", ["new", "higher", "lower", "ask"])), addFormula: formula(F("addFormula")),
+    dice: select(F("dice"), words("bonus", "dice", ["max", "min", "choose", "ones"])), max: formula(F("diceMax"), true), keep: select(F("keep"), words("bonus", "keep", ["new", "higher", "lower"])), addFormula: formula(F("addFormula")),
     // mode / outcome
     mode: select(F("mode"), words("bonus", "mode", MODIFIERS)), success: tri(F("success")),
     when: select(F("when"), words("bonus", "when", ["failure", "success"])), spendIf: select(F("spendIf"), words("bonus", "spendIf", ["success", "failure"])),
@@ -187,19 +183,19 @@ export function registerMidiActionModels(): void {
   const rollFields = (key: "save" | "check") => ({
     // What is rolled: an ability (or skill) against a DC, the applying save, or an activity's
     ability: many("DND5E.Ability", configured("abilities")), ...(key === "check" ? { skill: many("DND5E.Skill", configured("skills")) } : {}),
-    dc: formula(F("dc"), true), applying: bool(F("applying")), activity: select(F("activity"), activities), item: itemRef(F("activityItem")),
+    dc: formula(F("dc"), true), ...(key === "save" ? { applying: bool(F("applying")) } : {}), activity: select(F("activity"), activities), item: itemRef(F("activityItem")),
     // Who rolls, and how
     to: to(key, ["self", "target", "taker", "inside", "event.creature"]), by: BY(key),
     rollModifier: select(F("rollModifier"), words(key, "rollModifier", MODIFIERS)), rolls: rolls()
   });
   model("save", () => ({ ...rollFields("save"), damage: formula(F("damageOnFail")), damageType: select("DND5E.DamageType", listed("damageTypes"), "damageType"),
-    onSave: select(F("onSave"), words("save", "onSave", ["half", "none", "full"])), label: label(), ...tickCard("save") }), { applying: true }, "activity?,ability?");
+    onSave: select(F("onSave"), words("save", "onSave", ["half", "none", "full"])), label: label(), ...tickCard("save") }), { ability: "dex", dc: 10 }, "activity?,ability?");
   model("check", () => ({ ...rollFields("check"), label: label(), ...tickCard("check") }), { ability: "str", dc: 10 }, "activity?,ability?,skill?");
   model("use", () => ({ activity: select(F("use"), activities), item: itemRef(F("activityItem")),
     to: whom(F("useTo"), () => ({ target: say("midi-qol.Entries.Option.use.target"),
       ...Object.fromEntries(["targets", "hitTargets", "missedTargets", "failedSaves", "saveTargets", "self", "near", "retarget"].map(v => [v, say(`midi-qol.TriggeredActivityTargetOptions.${v}`)])),
       area: say("midi-qol.Entries.Option.use.to.area") })),
-    place: select(F("usePlace"), words("use", "place", ["target"])),
+    place: select(F("usePlace"), words("use", "place", ["target", "area"])),
     near: group(F("near"), { within: num(F("nearWithin")), max: formula(F("nearMax")),
       of: select(F("nearOf"), words("use", "nearOf", ["self", "target"])), withTarget: bool(F("nearWithTarget")),
       disposition: select(F("nearDisposition"), () => Object.fromEntries(["any", "enemy", "ally"].map(v => [v, say(`midi-qol.Chain.Disposition.${v}`)]))) }),
@@ -232,5 +228,5 @@ export function registerMidiActionModels(): void {
     range: amount(F("range"), configured("distanceUnits")), duration: amount(F("duration"), configured("timePeriods")),
     components: multi(F("components"), () => Object.fromEntries(["none", "vocal", "somatic", "material"].map(c => [c, say(`midi-qol.Sentence.Condition.Component.${c}`)]))),
     school: select(F("school"), listed("spellSchools")), damageDie: num(F("damageDie")), saveDC: formula(F("saveDC")),
-    retype: group(F("retype"), { from: multi(F("damageTypeFrom"), listed("damageTypes")), to: select(F("damageTypeTo"), listed("damageTypes"), "damageType") }) }), { damageDie: 12 });
+    retype: group(F("retype"), { from: multi(F("damageTypeFrom"), listed("damageTypes")), to: select(F("damageTypeTo"), listed("damageTypes"), "damageType") }) }));
 }

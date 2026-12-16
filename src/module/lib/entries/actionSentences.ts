@@ -47,7 +47,8 @@ export const MIDI_ACTION_SENTENCES: Readonly<Record<string, ActionSentence>> = {
   }),
   use: sentence((a, context) => {
     if (!a.activity) return say("Action.use", { activity: String(a.overtime ?? "?") });
-    if (!a.to && !a.near) return say("Action.use", { activity: activityName(a.activity, context) });
+    const placed = a.place === "target" ? ` ${say("Action.usePlace")}` : a.place === "area" ? ` ${say("Action.usePlaceArea")}` : "";
+    if (!a.to && !a.near) return say("Action.use", { activity: activityName(a.activity, context) }) + placed;
     // The card's Then line's words (one set for both)
     const card = (key: string, data: Record<string, string> = {}) => game.i18n?.format(`midi-qol.EntryEditor.${key}`, data) ?? key;
     const near = part(a.near);
@@ -60,7 +61,6 @@ export const MIDI_ACTION_SENTENCES: Readonly<Record<string, ActionSentence>> = {
       : to === "self" && !w.atUse ? w.creature("self", "self")
       : card(`Activity.Then.to.${["targets", "hitTargets", "missedTargets", "failedSaves", "saveTargets", "self", "retarget"].includes(to) ? to : "targets"}`);
     const chain = a.chain ? `, ${card("Activity.Then.chain", { n: friendlyFormula(a.chain) })}` : "";
-    const placed = a.place === "target" ? ` ${say("Action.usePlace")}` : "";
     return say(w.atUse ? "Action.useOn" : "Action.useOnNow", { activity: activityName(a.activity, context), targets }) + placed + chain;
   }),
   state: sentence(a => {

@@ -31,6 +31,7 @@ import { askEntryChoice, askEntryChoicesTogether, emptyMulti, nothingToChoose as
 import { askOfferChoices, offerName, costAllows, editToggles, listToggles, offerOption, payEntryConsumption, payEntryPools, refundEntryPools, setToggle, spendEntryCost, toggleOn, type PoolReceipt } from "./offers.js";
 import { belongsToItem } from "../useCause.js";
 import { takenSinceTurn } from "../takenSinceTurn.js";
+import { isAreaEvent } from "./regionRuleEntries.js";
 
 /*
  * The entry engine. An event is raised with the actor it is about; the engine collects the entries for it by `who` from their homes (the use's activity and item, the
@@ -787,6 +788,7 @@ function collectByWho(context: EventContext, eventId: string): FoundEntry[] {
   // The creature's own first, then its items' in their order, then its effects'
   list.push(...actorOwnEntries(actor).filter(f => f.who.is === "owner"));
   list.push(...links.items.filter(f => itemEntryIsOwners(f, eventId)), ...links.effects.filter(f => f.who.is === "bearer"));
+  list.push(...appliedEffectEntries(context, eventId, "origin"));
   list.push(...standInObjectEntries(context));
   return list.filter(f => listens(f.entry, eventId));
 }
@@ -914,19 +916,26 @@ export function originActor(effect: ActiveEffect.Implementation): Actor.Implemen
   return origin instanceof Actor ? origin : undefined;
 }
 
-/** The origin's events: entries on the effects, on the combat's other creatures, that this actor's uses applied */
-function collectForOrigin(context: EventContext, eventId: string): FoundEntry[] {
+/**
+ * Entries on the effects this actor's uses applied, on the combat's creatures (with no combat, the viewed scene's):
+ * `who` "bearer" at the origin's own events (its turn), "origin" at any event of the origin's (`who: { is: "origin" }`)
+ */
+function appliedEffectEntries(context: EventContext, eventId: string, who: "bearer" | "origin"): FoundEntry[] {
+  if (pendingAll || pendingActors.size) flushResponders();
+  if (!responders.get(eventId)?.size) return [];
   const combat = context.combat ?? game.combat;
+  const bearers = combat ? combat.combatants.map(c => c.actor) : (canvas?.scene?.tokens.map(t => t.actor) ?? []);
   const list: FoundEntry[] = [];
-  for (const combatant of combat?.combatants ?? []) {
-    const bearer = combatant.actor;
+  for (const bearer of new Set(bearers)) {
     if (!bearer) continue;
     for (const f of linksFor(bearer, eventId).effects) {
-      if (f.who.is === "bearer" && originActor(f.document as ActiveEffect.Implementation) === context.actor) list.push(f);
+      if (f.who.is === who && originActor(f.document as ActiveEffect.Implementation) === context.actor) list.push(f);
     }
   }
   return list;
 }
+
+const collectForOrigin = (context: EventContext, eventId: string) => appliedEffectEntries(context, eventId, "bearer");
 
 /* State */
 
@@ -1153,7 +1162,8 @@ export function conditionDataFor(f: FoundEntry, context: EventContext): Record<s
       ...(context.workflow ? { targets: targetsData(context.workflow) } : {}),
       entry: { ...entry, id: f.entry.id, self: documentUuid(f.document), home: f.home, counts: effect ? entryState(effect, f.entry.id) : {} },
       // At an event about one target, an allocation reads as that target's share (createConditionData does it for the use's)
-      choices: targetShare((effect?.getFlag(MODULE_ID, "choices") as Record<string, unknown> | undefined) ?? context.workflow?.choices ?? context.workflow?.workflowOptions?.choices ?? {}, context.target?.uuid)
+      choices: targetShare((effect?.getFlag(MODULE_ID, "choices") as Record<string, unknown> | undefined) ?? context.workflow?.choices ?? context.workflow?.workflowOptions?.choices
+        ?? (context.event?.choices as Record<string, unknown> | undefined) ?? {}, context.target?.uuid)
     }
   });
   addEconomy(data, f.actor ?? context.actor);
@@ -1579,9 +1589,16 @@ export function registerMidiEntryActions() {
   registerEvent("roundStart", { label: "A round starts (for each creature in the combat)" });
   registerEvent("originTurnStart", { label: "The turn of the creature whose use applied the effect starts", collect: collectForOrigin });
   registerEvent("originTurnEnd", { label: "The turn of the creature whose use applied the effect ends", collect: collectForOrigin });
-  /** `{ type: "end" }`: the effect holding the rule ends, as an expiry (DAE's Expiry Mode applies); nothing for a rule not on an effect */
-  registerAction("end", async ({ found: f }) => {
-    if (!(f.document instanceof ActiveEffect)) return;
+  /**
+   * `{ type: "end" }`: the effect holding the rule ends, as an expiry (DAE's Expiry Mode applies); at an area's event, a
+   * rule of the activity that placed it ends that area (Glyph of Warding, spent); else nothing
+   */
+  registerAction("end", async ({ found: f, context, eventId }) => {
+    if (!(f.document instanceof ActiveEffect)) {
+      const region = typeof context.event?.region === "string" ? fromUuidSync(context.event.region, { strict: false }) : undefined;
+      if (region instanceof RegionDocument && isAreaEvent(eventId)) await region.delete();
+      return;
+    }
     const actor = f.document.parent instanceof Actor ? f.document.parent : f.actor;
     if (actor) await expireEffects(actor, [f.document], { "expiry-reason": `midi-qol:entry:${f.entry.id}` });
   });

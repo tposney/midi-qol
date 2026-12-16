@@ -39,7 +39,9 @@ export interface AreaBehaviour {
   sourceActorUuid: string;
   targetCondition: string;
   castLevel?: number;
-  _useActivity(token: TokenDocument.Implementation, activityUuid: string, turn?: string): Promise<void>;
+  /** The cast's choices (choices.<id>) */
+  choices?: Record<string, unknown>;
+  _useActivity(token: TokenDocument.Implementation, activityUuid: string, turn?: string, at?: { x: number, y: number }): Promise<void>;
   _applyEffect(token: TokenDocument.Implementation, effectUuid: string): Promise<void>;
   _removeEffect(token: TokenDocument.Implementation, effectUuid: string): Promise<void>;
 }
@@ -182,7 +184,7 @@ export async function raiseAreaEvent(area: AreaBehaviour, token: TokenDocument.I
   const actor = (area.sourceActorUuid ? fromActorUuid(area.sourceActorUuid) : null) ?? (activity as { actor?: Actor.Implementation } | undefined)?.actor;
   if (!eventId || !activity || !actor || !token.actor) return;
   if (trigger !== "exit" && outranked(area, activity, token)) return;
-  const event = { ...data, creature: token.actor, creatureToken: token, region: area.region?.uuid, castLevel: area.castLevel ?? 0 };
+  const event = { ...data, creature: token.actor, creatureToken: token, region: area.region?.uuid, castLevel: area.castLevel ?? 0, choices: area.choices ?? {} };
   running.set(event, { area, turn });
   const context: EventContext = { actor, activity, item: itemOf(activity), target: token, event };
   if (collectEntries(eventId, context).length) await runEvent(eventId, context);
@@ -209,7 +211,9 @@ export async function areaUseAction(run: ActionRun): Promise<boolean> {
     console.warn(`midi-qol | entry ${run.found.entry.id}: no activity ${String(run.action.activity)}`);
     return true;
   }
-  await state.area._useActivity(token, uuid, state.turn);
+  // `place: "area"`: the activity's template placed at the area's centre
+  const at = run.action.place === "area" && state.area.region ? regionShapeOrigin(state.area.region) : undefined;
+  await state.area._useActivity(token, uuid, state.turn, at ?? undefined);
   return true;
 }
 
@@ -344,7 +348,7 @@ async function areaEnded(region: RegionDocument.Implementation, options: { undo?
   if (!activity || !actor) return;
   const context: EventContext = { actor, activity, item: itemOf(activity) };
   if (!endedEntries(context).length) return;
-  context.event = { region: region.uuid, area: areaSnapshot(region, actor) };
+  context.event = { region: region.uuid, area: areaSnapshot(region, actor), choices: region.getFlag(MODULE_ID, "choices") ?? {} };
   await runEvent(AREA_ENDED, context);
 }
 

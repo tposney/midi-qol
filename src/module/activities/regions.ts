@@ -263,6 +263,9 @@ export async function attachRegionActivityBehavior(activity: MidiActivity, regio
     if (settings?.wallRestriction && settings.wallRestriction !== "none") {
       regionUpdate = { restriction: { enabled: true, type: settings.wallRestriction, priority: 0 } };
     }
+    // A hidden area (Glyph of Warding) is hidden however it was placed; other visibilities are the placement's (CAT's
+    // Placed Area Visibility), as the default is shown to everyone
+    if (settings?.regionVisibility === CONST.REGION_VISIBILITY.GAMEMASTER) regionUpdate = { ...(regionUpdate ?? {}), visibility: CONST.REGION_VISIBILITY.GAMEMASTER };
   } else if (overTimeActivity) {
     // Derived from the overtime activity
     const overTimeProps = overTimeActivity.overTimeProperties;

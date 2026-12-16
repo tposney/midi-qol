@@ -15,8 +15,7 @@ import { parseTemplate, type TemplatePiece } from "./sentenceTemplates.js";
  * Template overrides reword an action's own sentence: `{ "damage.other": "…" }`, by the action's type and the
  * template's name (other, a variant's, by), a lang key or text.
  *
- * Form hints say which of an action's fields are seldom wanted: `{ damage: { more: ["critical", "x.loud"] } }`. The
- * form draws those under "More", open when one of them is set. Options add choices to a named list (damageTypes,
+ * Options add choices to a named list (damageTypes,
  * a module's own): `{ "my-list": { loud: "Loud", quiet: "Quiet" } }`.
  *
  * Each is layered by source: the world's wins over a module's, a later module's over an earlier one's, any over
@@ -160,20 +159,6 @@ function layered<T>() {
     /** Each source's value, the one that wins first */
     all(): T[] { return [...(bySource.has(WORLD) ? [bySource.get(WORLD) as T] : []), ...[...bySource].reverse().filter(([source]) => source !== WORLD).map(([, value]) => value)]; }
   };
-}
-
-export interface ActionFormHints { more?: string[] }
-const hints = layered<Record<string, ActionFormHints>>();
-
-/** A source's form hints, by action type */
-export function setFormHints(source: string, given: Record<string, ActionFormHints> | undefined): void {
-  hints.set(source, given && Object.keys(given).length ? given : undefined);
-}
-
-/** The fields of an action drawn under "More": the first source's that says */
-export function moreFields(type: string): Set<string> {
-  for (const given of hints.all()) if (Array.isArray(given[type]?.more)) return new Set(given[type].more.filter(name => typeof name === "string"));
-  return new Set();
 }
 
 const options = layered<Record<string, Record<string, string>>>();

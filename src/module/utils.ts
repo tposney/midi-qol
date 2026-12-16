@@ -2549,6 +2549,8 @@ export type MidiOptions = {
   fumble?: boolean | number;
   recomputeAdvantage?: boolean;
   ignoreUserTargets?: boolean;
+  /** An area activity's template placed here, no placement asked (the use runs as a trap's): its targets are those inside */
+  templateLocation?: { x: number, y: number, direction?: number, removeDelay?: number };
   isConcentrationCheck?: boolean;
   isCritical?: boolean;
   isDummy?: boolean;

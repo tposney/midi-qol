@@ -1,11 +1,18 @@
 import type { Entry, EntryHome } from "../lib/entries/types.js";
 import { type Fields, type Obj } from "./entriesFields.js";
-/** How a host's entries are shown; the host keeps it between draws */
-/** `more`: the More folds the reader opened, by where their action is */
-export interface EntriesView {
-    layout?: "form" | "sentence";
+import { type OutlineView } from "./entriesOutline.js";
+/**
+ * How a host's entries are shown; the host keeps it between draws. `open`: what was clicked in the sentences (its rule
+ * is the one opened); the outline's folds and keys being added (OutlineView). "form" is the outline's old name.
+ */
+export interface EntriesView extends OutlineView {
+    layout?: "outline" | "form" | "sentence";
     open?: string;
-    more?: Set<string>;
+    focusNext?: {
+        at?: string;
+        field?: string;
+        type?: string;
+    };
 }
 export interface EntriesHost {
     /** The stored list (the host's source data) */
@@ -39,6 +46,8 @@ export interface EntriesHost {
     /** The events a rule here may be on (an object's triggers); none: every registered event. A rule's own stay offered */
     events?: readonly string[];
     view?: EntriesView;
+    /** Called with the drawn rules after every draw (a host adding its own controls to them: the editor module's inspector) */
+    arranged?(root: HTMLElement): void;
     /** The item's settings (lib/entries/config.ts configSchema): drawn first, a change saved by `save` */
     settings?: {
         fields: Fields;

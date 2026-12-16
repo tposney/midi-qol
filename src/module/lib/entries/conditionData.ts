@@ -21,7 +21,7 @@ import { effectsMatching, type EffectRef } from "../effectSource.js";
  *   from the use, by damage type and `total` (after resistances; 0 before its damage is applied);
  * - `entry.origin`: the use that applied the effect (actor, item, activity, spellLevel, dc), `entry.owner`;
  * - `actor.economy`: the actor's action, bonus action and reaction this turn (`used`, `left`);
- * - helpers `nearby({ within, of, filter, wallsBlock })`, `canSee(a, b)`, `bearing(a, b)`, `holding(a, ...kinds)`, `hasEffect(a, ref)`, `dice.duplicates(roll, faces)`.
+ * - helpers `nearby({ within, of, filter, wallsBlock })`, `canSee(a, b)`, `bearing(a, b)` (`{ distance, units, heading, point }`), `holding(a, ...kinds)`, `hasEffect(a, ref)`, `dice.duplicates(roll, faces)`.
  * - `near` (a near entry): `{ token, distance, ally }`, the creature the event is about (ally: its disposition is the holder's).
  */
 
@@ -112,19 +112,28 @@ function nearbyFor(defaultOf: TokenLike) {
   };
 }
 
-const COMPASS = ["east", "south-east", "south", "south-west", "west", "north-west", "north", "north-east"];
+const COMPASS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
 
-/** `bearing(a, b)`: where b is from a, as distance and compass point ("20 ft north-east"); "here" when they share a centre */
-function bearingHelper(a: TokenLike, b: TokenLike): string {
+/** Where one creature is from another: `heading` in degrees clockwise from north (null when they share a centre) */
+interface Bearing { distance: number, units: string, heading: number | null, point: string, toString(): string }
+
+/**
+ * `bearing(a, b)`: where b is from a: distance (scene units), heading, and the nearest of 8 compass points ("here"
+ * when they share a centre); as text "20 ft north-east"
+ */
+function bearingHelper(a: TokenLike, b: TokenLike): Bearing | undefined {
   const from = tokenDocumentOf(a);
   const to = tokenDocumentOf(b);
-  if (!from || !to) return "";
+  if (!from || !to) return undefined;
   const p = tokenSourceCenter(from);
   const q = tokenSourceCenter(to);
-  if (p.x === q.x && p.y === q.y) return "here";
-  const point = COMPASS[(Math.round(Math.atan2(q.y - p.y, q.x - p.x) / (Math.PI / 4)) + 8) % 8];
   const units = from.parent?.grid?.units || "ft";
-  return `${Math.round(getDistance(from, to, { wallsBlock: false }))} ${units} ${point}`;
+  const here = p.x === q.x && p.y === q.y;
+  // Canvas y points down: north is -y
+  const heading = here ? null : Math.round((Math.atan2(q.x - p.x, p.y - q.y) * 180 / Math.PI + 360) % 360) % 360;
+  const point = heading === null ? "here" : COMPASS[Math.round(heading / 45) % 8];
+  const distance = here ? 0 : Math.round(getDistance(from, to, { wallsBlock: false }));
+  return { distance, units, heading, point, toString: () => heading === null ? point : `${distance} ${units} ${point}` };
 }
 
 function canSeeHelper(a: TokenLike, b: TokenLike): boolean {

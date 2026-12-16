@@ -7872,8 +7872,10 @@ export class TrapWorkflow extends Workflow {
     templateLocation: { x: number, y: number, direction?: number, removeDelay?: number } | undefined = undefined,
     _trapSound: { playlist: string, sound: string } | undefined = undefined,
     event: any = {},
-    _storeWorkflow: boolean = false) {
-    super(actor, activity, speakerFor({ actor }), new Set(targets ?? []), { event, storeWorkflow: false });
+    _storeWorkflow: boolean = false,
+    /** For a use already under way (completeActivityUse's templateLocation): that use runs it, it doesn't start itself */
+    use: { workflowOptions?: WorkflowOptions } | undefined = undefined) {
+    super(actor, activity, speakerFor({ actor }), new Set(targets ?? []), { event, storeWorkflow: false, ...(use ? { workflowOptions: use.workflowOptions } : {}) });
     this.targetsPassedToConstructor = targets !== undefined;
     this.givenTargets = [...(targets ?? [])];
     if (templateLocation) this.templateLocation = templateLocation;
@@ -7883,6 +7885,7 @@ export class TrapWorkflow extends Workflow {
     this.rollOptions.fastForwardDamage = true;
     this.suspended = false;
     // Its targets go with its use, not through the player's: a trap leaves those alone
+    if (use) return this;
     const targetsToUse = this.targetsPassedToConstructor && targets?.length ? new Set(targets) : undefined;
     // @ts-expect-error no dnd5e-types
     this.activity.use({ configure: false, workflow: this, midiOptions: { workflowOptions: this.workflowOptions, ...(targetsToUse ? { targetsToUse } : {}) } }, {}, {})

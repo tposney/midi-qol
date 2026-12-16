@@ -6,7 +6,7 @@ import { conditionProblem, splitTop, type ConditionPhraseDef } from "./condition
 import type { RecognisedTrigger, VerbTerm } from "./editorServices.js";
 import { describeActions, describeEvents, type ActionSentence, type ActionWords, type EventWording } from "./engine.js";
 import { registerRecipe, removeRecipes, type Recipe } from "./recipes.js";
-import { extendAction, extensionProblem, removeExtensions, setFormHints, setOptionAdditions, setTemplateOverrides, type ActionExtension, type ActionFormHints } from "./actionExtensions.js";
+import { extendAction, extensionProblem, removeExtensions, setOptionAdditions, setTemplateOverrides, type ActionExtension } from "./actionExtensions.js";
 import { storedWhoName } from "./names.js";
 import type { TriggerGroup } from "./sentences.js";
 import type { Entry, EntryAction, EntryHome } from "./types.js";
@@ -33,7 +33,7 @@ import type { Entry, EntryAction, EntryHome } from "./types.js";
  * { animation: { kind: "select", choices: ["fire", "ice"] } }, sentence: "[ with the {animation} animation]" }`. The
  * form draws them, the sentence says them, the action keeps them under the id; what they do is code at the
  * `rule.action` point. Templates reword an action's own sentence: `{ "damage.other": "hurt {to|target/self} for
- * {formula}" }`. Form hints keep an action's seldom wanted fields under "More": `{ damage: { more: ["critical"] } }`.
+ * {formula}" }`.
  * Options add choices to a named list; recipes are whole rules to start from, as data.
  */
 
@@ -79,8 +79,6 @@ export interface Vocabulary {
   fields?: (Omit<ActionExtension, "id"> & { id?: string })[];
   /** Actions' sentences reworded: `<action type>.<template name>` → a lang key or text */
   templates?: Record<string, string>;
-  /** Which of an action's fields the form keeps under "More", by action type */
-  form?: Record<string, ActionFormHints>;
   /** Choices added to named option lists: list → value → label (a lang key or text), or the values */
   options?: Record<string, Record<string, string> | string[]>;
   /** Whole rules to start from: `entry` the rule (without its id) as data, or made for where it is added */
@@ -217,7 +215,6 @@ export function loadVocabulary(source: string, vocabulary: unknown, label = sour
   const templates = document.templates && typeof document.templates === "object" ? Object.fromEntries(Object.entries(document.templates).filter(([, text]) => typeof text === "string")) : {};
   setTemplateOverrides(source, templates);
   record.templates = Object.keys(templates);
-  setFormHints(source, document.form && typeof document.form === "object" ? document.form : undefined);
   setOptionAdditions(source, document.options && typeof document.options === "object" ? document.options : undefined);
   const added: string[] = [];
   for (const given of Array.isArray(document.recipes) ? document.recipes : []) {
@@ -254,7 +251,6 @@ export function unloadVocabulary(source: string): void {
   unregisterTags(vocabularyTagSource(source));
   removeExtensions(vocabularyTagSource(source));
   setTemplateOverrides(source, undefined);
-  setFormHints(source, undefined);
   setOptionAdditions(source, undefined);
   removeRecipes(recipeIds.get(source) ?? []);
   recipeIds.delete(source);

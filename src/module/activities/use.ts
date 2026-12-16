@@ -116,6 +116,10 @@ export async function prepareUse(used: MidiActivity, usage: ActivityUseConfigura
   delete workflowOptions.workflowOptions;
   if (usage.workflow)
     usage.midiOptions.workflowOptions.autoRollAttack = true;
+  // An area placed at a given point: run as a trap's use, its template placed there
+  const templateLocation = usage.midiOptions.templateLocation;
+  if (!usage.workflow && templateLocation && activity.actor)
+    usage.workflow = new TrapWorkflow(activity.actor, activity, undefined, templateLocation, undefined, {}, false, { workflowOptions });
   if (!(usage.workflow instanceof TrapWorkflow)) {
     // TODO: TrapWorkflow's constructor is not compatible with Workflow's
     usage.workflow = new workflowClass(activity.actor ?? null, activity, speakerFor({ actor: activity.item.actor }), null, { workflowOptions });

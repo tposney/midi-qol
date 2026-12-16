@@ -2,7 +2,8 @@
 
 How midi-next's existing rule actions and events already do common item needs. Search here (and in the wiki's
 midi-next-Rule-Techniques page, `docs/api/rule-actions.md`, `docs/api/rule-events.md`, the sample items and overlays)
-before proposing an engine change. Add a recipe whenever an item needs a new trick.
+before proposing an engine change. Add a recipe whenever an item needs a new trick. Every action's parameters, and
+where it can act: the wiki's [Action reference](https://github.com/tposney/midi-qol/wiki/midi-next-Action-Reference).
 
 Each recipe has an example taken from a shipped item (midi-qol-content's SRD Items, sample items or overlays), in **rule
 text** (the wiki's Rules page: plain keys unquoted). An example is used once; the same item appears again only to
@@ -14,7 +15,7 @@ Rules name documents by **id**, never by a typed name, so a translated or rename
 
 - **An effect** (`what`, `dependsOn`, `hasEffect(..., { effect })`): the effect's 16-character `_id` on the item that
   owns the rule.
-  - In an effect action you never type it: the rule editor's **What** and **Ends with** (`dependsOn`) fields are
+  - In an effect action you never type it: in the rules editor's outline its `what` and `dependsOn` keys are
     drop-downs of the item's effects by name, and the choice stores the id.
   - In a condition (`if`), which is typed text, copy it: open the effect's sheet from the item's Effects tab; the ID
     button in its header copies the id on a right-click (a click copies the uuid).
@@ -49,9 +50,9 @@ Each example says what its ids are.
 
   Example (Slayer's Prey, item rule; `slayersPreyRngr0` is the ranger's own *Slayer's Prey* effect, `4YzIMnzXG4F9fNLa`
   the *Marked* effect put on the prey). Both are effects on the Slayer's Prey item, and you don't type either id: in the
-  rule editor each effect action's **What** drop-down lists the item's effects by name (with the statuses), and its **Ends
-  with** drop-down lists them again with Concentration. Picking *Marked* under What and *Slayer's Prey* under Ends with
-  stores the two ids below.
+  rules editor each effect action's `what` drop-down lists the item's effects by name (with the statuses), and its
+  `dependsOn` drop-down lists them again with Concentration. Picking *Marked* for `what` and *Slayer's Prey* for
+  `dependsOn` stores the two ids below.
   ```js
   { id: "mark", on: "use.targeted", do: [
     { type: "effect", mode: "remove", what: "slayersPreyRngr0", to: "self" },
@@ -194,13 +195,15 @@ Each example says what its ids are.
   after it; any other `{{ expression }}` in `text` is evaluated in place. A list gives one item per line, a line break
   starts a new line, and a condition comes out as 1 or 0, so say it with a ternary. Nothing is sent when the text comes
   out blank. `nearby({ within, wallsBlock: true })` leaves out creatures a movement wall separates from the bearer;
-  `bearing(a, b)` says where b is from a ("20 ft north-east").
+  `bearing(a, b)` says where b is from a: `distance`, `units`, `heading` (degrees clockwise from north, null
+  when they share a centre) and `point` (the nearest of 8 compass points, "here" when they share a centre); as text
+  it reads "20 ft north-east".
 
   Example (Detect Evil and Good's *Sense* activity; the caster's effect uses it at `["started", "turnStart"]`; the
   types are the item's setting `types`, `flags.midi-qol.configSpec`: a multi-select of `creatureTypes`):
   ```js
   { id: "sense", on: "use.end", label: "Detect Evil and Good", do: [{ type: "whisper", text: "You sense:\n{{value}}",
-    value: "nearby({ within: 30, wallsBlock: true, filter: a => [config.types ?? []].flat().includes(a.system.details?.type?.value) }).map(a => (canSee(entry.owner, a) ? '' : 'unseen ') + a.system.details.type.value + ' ' + bearing(entry.owner, a)).join('\\n') || 'nothing'" }] }
+    value: "nearby({ within: 30, wallsBlock: true, filter: a => [config.types ?? []].flat().includes(a.system.details?.type?.value) }).map(a => ({ a, b: bearing(entry.owner, a) })).map(x => (canSee(entry.owner, x.a) ? '' : 'unseen ') + x.a.system.details.type.value + ' ' + x.b.distance + ' ' + x.b.units + ' ' + x.b.point).join('\\n') || 'nothing'" }] }
   ```
 
 - **Abort a use**: `on: "use.configure"` → `{ type: "abort", reason }`.
@@ -408,6 +411,24 @@ Each example says what its ids are.
   Every other detection mode's line of sight into, out of or through the area fails (core's detection test, so the map
   and midi's unseen attacker/target rules agree); the ground inside stays visible. Example (Fog Cloud, Sleet Storm,
   Stinking Cloud): `regionObscures: { enabled: true, seeThrough: ["blindsight", "feelTremor"] }` (Blindsight and
+- **A trap: the area goes off once, in a bigger area of its own** (Glyph of Warding's explosive rune): `use` with
+  `place: "area"` uses an area activity with its own template placed at the event's area's centre, as a trap's use
+  (nothing asked, nothing consumed, the stored damage type and level); its targets are those inside that template.
+  `end` at an area's event ends the area. `event.moved` (area.entered) is false for a creature there as the area
+  appeared. The cast's choices (`midiChoices`) are kept on the area (`flags.midi-qol.choices` on the region, as on an
+  effect): its rules read `choices.<id>` and its uses are given them. `regionVisibility: 1` (GAMEMASTER) hides the area
+  however it was placed. A multi-type damage part of a used activity is chosen once at the cast (the area's damage type).
+
+  Example (Glyph of Warding's *Inscribe Explosive Rune* activity, a 5-foot-radius circle; `dnd5eactivity100` is the
+  *Explosive Rune* save, a 20-foot-radius sphere; `creatures` its choice of creature types, `multi`):
+  ```js
+  { id: "explode", on: "area.entered",
+    if: "event.moved && (!choices.creatures?.length || choices.creatures.includes(event.creature.system.details?.type?.value))",
+    do: [{ type: "use", activity: "dnd5eactivity100", place: "area" }, { type: "end" }] }
+  ```
+  From code: `completeActivityUse(activity, { midiOptions: { templateLocation: { x, y, removeDelay? } } })` is the same
+  awaitable trap use (a TrapWorkflow run as any use is).
+
   Tremorsense see through). Contrast, magical Darkness is a darkness source instead (`regionLight.negative`, below),
   which also darkens the map and which Devil's Sight and Truesight see through with CAT.
 

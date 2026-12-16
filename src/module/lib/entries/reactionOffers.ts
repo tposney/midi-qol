@@ -39,6 +39,9 @@ function offeredData(activity: ActivityLike) {
   return { activity, item: activity.item, castingTime: activity.activation?.type ?? "", singleTarget };
 }
 
+/** A condition that was written: an empty one is none, not one that always holds */
+const given = (expression: unknown) => typeof expression === "string" && !!expression.trim();
+
 async function matches(expression: unknown, activity: ActivityLike, run: ActionRun): Promise<boolean> {
   return typeof expression === "string" && await holds(expression, { ...run.conditionData, offered: offeredData(activity) });
 }
@@ -57,13 +60,13 @@ async function reactionOffersAction(run: ActionRun) {
   const kept: ResponseCandidate[] = [];
   for (const candidate of candidates) {
     const activity = activityOf(candidate);
-    if (activity && action.keep !== undefined && !await matches(action.keep, activity, run)) continue;
-    if (activity && action.remove !== undefined && await matches(action.remove, activity, run)) continue;
+    if (activity && given(action.keep) && !await matches(action.keep, activity, run)) continue;
+    if (activity && given(action.remove) && await matches(action.remove, activity, run)) continue;
     kept.push(candidate);
   }
   candidates = kept;
   let added = 0;
-  if (action.add !== undefined) {
+  if (given(action.add)) {
     const actor = run.found.actor ?? run.context.actor;
     const offered = new Set(candidates.map(c => c.activityUuid).filter(Boolean));
     for (const item of actor.items) {

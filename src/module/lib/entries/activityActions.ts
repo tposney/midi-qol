@@ -1,3 +1,4 @@
+import { MODULE_ID } from "../../../midi-qol.js";
 import { tokenFor } from "../tokenResolver.js";
 import type { Activity } from "../../../globals.js";
 import type { Workflow } from "../../Workflow.js";
@@ -55,6 +56,11 @@ function originActorOf(effect: ActiveEffect.Implementation): Actor.Implementatio
  */
 export function entryActivity(f: FoundEntry, ref: string, itemIdentifier?: unknown): Activity | undefined {
   const id = ref;
+  // "this": the rule's own activity, or the one whose use applied its effect
+  if (id === "this" && !itemIdentifier) {
+    if (f.home === "activity") return f.document as Activity;
+    if (f.document instanceof ActiveEffect) return applyingActivity(f.document);
+  }
   let item = entryItem(f);
   if (typeof itemIdentifier === "string" && itemIdentifier) item = item?.actor?.items.find(i => (i.system as { identifier?: string }).identifier === itemIdentifier);
   return activityOf(item, id);
@@ -117,6 +123,11 @@ export async function activityRollAction(run: ActionRun, kind: "save" | "check" 
   // `to`: whom (as `for` elsewhere: self, target, taker...), else the event's target, the use's targets or the bearer;
   // "area": the creatures in the event's area, the use's cover measured from its centre and its counts as @trigger.area
   const area = run.action.to === "area" ? eventArea(run) : undefined;
+  // `place: "area"`: an area activity's own template placed at the event's area's centre, its targets those inside it
+  if (run.action.place === "area") {
+    const at = eventArea(run);
+    return at?.center ? useAtArea(activity, at) : undefined;
+  }
   const near = run.context.target ?? tokenFor(run.found.actor ?? run.context.actor) ?? null;
   const subjects = area ? area.tokens
     : run.action.to === "near" ? await nearSubjects(run, activity)
@@ -138,11 +149,23 @@ export async function activityRollAction(run: ActionRun, kind: "save" | "check" 
         ...(area?.center ? { coverOrigin: { ...area.center, elevation: area.elevation } } : {}) }
     }
   }, { configure: false }, {}) as Promise<Workflow | undefined>);
-  if (!used) return;
-  const failed = subjects.some(t => used.failedSaves.has(t));
-  const saved = subjects.every(t => used.saves.has(t));
-  if (failed) return { success: false };
-  if (saved) return { success: true };
+  return useResult(used, subjects);
+}
+
+/** A use's result for the action that ran it: failed when any of `subjects` failed its save, a success when all saved */
+export function useResult(used: Workflow | undefined, subjects: readonly TokenDocument.Implementation[] = used?.targets.documents ?? []): { success?: boolean } | void {
+  if (!used || !subjects.length) return;
+  if (subjects.some(t => used.failedSaves.has(t))) return { success: false };
+  if (subjects.every(t => used.saves.has(t))) return { success: true };
+}
+
+/** The activity used with its template placed at the area's centre (a trap's use); nothing consumed, nothing asked */
+async function useAtArea(activity: Activity, area: AreaSnapshot): Promise<{ success?: boolean } | void> {
+  const used = await completeActivityUse(activity, { consume: { action: false, resources: false, spellSlot: false }, midiOptions: {
+    templateLocation: { x: area.center!.x, y: area.center!.y },
+    workflowOptions: { targetConfirmation: "none", autoRollAttack: true, autoRollDamage: "always", fastForwardAttack: true, fastForwardDamage: true, isTriggered: true }
+  } }, { configure: false }, {}) as Workflow | undefined;
+  return useResult(used);
 }
 
 /** A DC: a number, or a formula over the condition data (`@entry.origin.dc`) */
@@ -259,9 +282,19 @@ export async function toRollAction(run: ActionRun, kind: "save" | "check"): Prom
   return rolled.length ? { success: rolled.every(Boolean) } : undefined;
 }
 
-/** `save` / `check` with `ability`, `skill?`, `dc` at an action: the taker rolls */
+/** `applying` on an effect's rule: the save of the use that applied the effect, against its DC */
+function applyingSpec(run: ActionRun): DirectSpec | undefined {
+  const effect = run.found.document;
+  if (!run.action.applying || !(effect instanceof ActiveEffect)) return undefined;
+  const save = (applyingActivity(effect) as { save?: { ability?: Set<string>, dc?: { value?: number } } } | undefined)?.save;
+  const ability = [...(save?.ability ?? [])];
+  const dc = effect.flags?.[MODULE_ID]?.castData?.saveDC ?? save?.dc?.value;
+  return ability.length && dc ? { ability, dc } : undefined;
+}
+
+/** `save` / `check` with `ability`, `skill?`, `dc` (a save: or `applying`) at an action: the taker rolls */
 export async function actionRollAction(run: ActionRun, kind: "save" | "check"): Promise<{ success?: boolean } | void> {
-  const spec = directSpec(run.action);
+  const spec = directSpec(run.action) ?? (kind === "save" ? applyingSpec(run) : undefined);
   if (!spec) return;
   const given = (run.context.event as { outcome?: boolean } | undefined)?.outcome;
   const success = given ?? await directRoll(run.context.actor, kind, spec, run.conditionData, undefined, againstOf(run));

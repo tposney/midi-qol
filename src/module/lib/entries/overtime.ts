@@ -440,8 +440,9 @@ export function registerOvertimeEntries() {
   registerAction("save", rollAction("save"), { priority: 10 });
   /** `{ type: "check", ability?, skill?, dc?, activity?, to?, by? }`: an ability or skill check against `dc`; `then` on a success, `else` on a failure */
   registerAction("check", rollAction("check"), { priority: 10 });
-  /** `{ type: "damage", formula, damageType?, to?, critical?, as? }`: at a use's events, damage added to the use's for `to` (`formula: "activity"`: the entry's activity's), or dealt at once to `self` or the attacker; on an effect elsewhere (its turn) the tick's damage; anywhere else (a feature's turn start, a death) dealt at once to `to`, default the bearer. `as`: the total kept as @rolls.<as> */
-  registerAction("damage", run => isUseEvent(run.eventId) ? useDamageAction(run, false)
-    : run.found.document instanceof ActiveEffect ? tickAction("damage")(run) : dealNow(run, false));
+  /** `{ type: "damage", formula, damageType?, to?, critical?, as? }`: at a use's events, damage added to the use's for `to` (`formula: "activity"`: the entry's activity's), or dealt at once to `self` or the attacker; on an effect elsewhere (its turn) the tick's damage to its bearer; anywhere else (a feature's turn start, a death, an effect's `to` naming someone else, a hit outside a use) dealt at once to `to`, default the bearer. `as`: the total kept as @rolls.<as> */
+  const elsewhere = (to: unknown) => typeof to === "string" && !!to && to !== "self" && to !== "bearer";
+  registerAction("damage", run => isUseEvent(run.eventId) && run.context.workflow ? useDamageAction(run, false)
+    : run.found.document instanceof ActiveEffect && !isUseEvent(run.eventId) && !elsewhere(run.action.to) ? tickAction("damage")(run) : dealNow(run, false));
   registerAction("count", count);
 }

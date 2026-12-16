@@ -2,11 +2,11 @@ import { runUsePass } from "../steps/usePoints.js";
 import { tokenFor, tokenOf } from "../lib/tokenResolver.js";
 import { activityTargetFilter } from "../lib/targetFilter.js";
 import { issuePolicy, issues } from "../services/economy/issues.js";
-import { debug, debugEnabled, error, i18nFormat, warn } from "../../midi-qol.js";
+import { debug, debugEnabled, error, i18nFormat, MODULE_ID, warn } from "../../midi-qol.js";
 import { choiceDeclarations, resolveChoices } from "../lib/choices.js";
 import { isTransformActivity, transformActor } from "../activities/transform.js";
 import { isMidiActivityType } from "../activities/midiActivity.js";
-import { placeEmanationTemplate } from "../activities/regions.js";
+import { placeEmanationTemplate, writeRegion } from "../activities/regions.js";
 import { setupCanSeeSense } from "../activities/useChecks.js";
 import { activityHasScaledTargetCount, postTemplateConfirmTargets } from "../activities/activityHelpers.js";
 import { TroubleShooter } from "../apps/TroubleShooter.js";
@@ -141,6 +141,11 @@ export function registerPreambleSteps(): void {
     if (!await resolveChoices(workflow)) {
       await workflow.refundConsumption();
       return "midi-qol.Abort";
+    }
+    // The areas it placed keep them, as its effects do (their rules read choices.<id>)
+    if (Object.keys(workflow.choices).length) for (const uuid of workflow.templateUuids) {
+      const region = fromUuidSync(uuid, { strict: false });
+      if (region instanceof RegionDocument) await writeRegion(region, { update: { flags: { [MODULE_ID]: { choices: workflow.choices } } } });
     }
     return "midi-qol.ValidateRoll";
   });
