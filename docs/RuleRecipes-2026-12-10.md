@@ -190,11 +190,13 @@ Each example says what its ids are.
   priority so it beats Athlete's 5). The creature's moves stay crawls and the Stand up button refuses, while
   *Standing up from prone* is on. Example: Hideous Laughter's *Uncontrollable Laughter*.
 
-- **Tell a player something**: `{ type: "whisper", text, to? }` whispers the GMs and the owners of `to`'s creatures
-  (default the bearer). `value` is an expression (the condition editor's), put where `text` says `{{value}}`, else
+- **Tell a player something**: `{ type: "tell", text, to?, page? }` sends a chat message to the GMs and the owners of
+  `to`'s creatures (default the rule's creature; on an object, the creature using it); `to: "gm"` only the GMs,
+  `to: "all"` everyone. `page` is a journal page (uuid) shown after the text, and an object's rule speaks as the
+  object (lib/entries/tellAction.ts). `value` is an expression (the condition editor's), put where `text` says `{{value}}`, else
   after it; any other `{{ expression }}` in `text` is evaluated in place. A list gives one item per line, a line break
   starts a new line, and a condition comes out as 1 or 0, so say it with a ternary. Nothing is sent when the text comes
-  out blank. `nearby({ within, wallsBlock: true })` leaves out creatures a movement wall separates from the bearer;
+  out blank and there is no page. `nearby({ within, wallsBlock: true })` leaves out creatures a movement wall separates from the bearer;
   `bearing(a, b)` says where b is from a: `distance`, `units`, `heading` (degrees clockwise from north, null
   when they share a centre) and `point` (the nearest of 8 compass points, "here" when they share a centre); as text
   it reads "20 ft north-east".
@@ -202,7 +204,7 @@ Each example says what its ids are.
   Example (Detect Evil and Good's *Sense* activity; the caster's effect uses it at `["started", "turnStart"]`; the
   types are the item's setting `types`, `flags.midi-qol.configSpec`: a multi-select of `creatureTypes`):
   ```js
-  { id: "sense", on: "use.end", label: "Detect Evil and Good", do: [{ type: "whisper", text: "You sense:\n{{value}}",
+  { id: "sense", on: "use.end", label: "Detect Evil and Good", do: [{ type: "tell", text: "You sense:\n{{value}}",
     value: "nearby({ within: 30, wallsBlock: true, filter: a => [config.types ?? []].flat().includes(a.system.details?.type?.value) }).map(a => ({ a, b: bearing(entry.owner, a) })).map(x => (canSee(entry.owner, x.a) ? '' : 'unseen ') + x.a.system.details.type.value + ' ' + x.b.distance + ' ' + x.b.units + ' ' + x.b.point).join('\\n') || 'nothing'" }] }
   ```
 
@@ -270,6 +272,24 @@ Each example says what its ids are.
   Example (Thunderwave):
   ```js
   { id: "push", on: "use.target.saveFailed", do: [{ type: "move", push: 10, from: "user", to: "target" }] }
+  ```
+
+- **An activity's own save or check from a rule**: `use`, not `save` / `check` (those roll an ability against a DC of
+  the rule's own, or the applying save). At a use event it is a triggered use run when the use completes: give
+  `to` (`hitTargets`, `targets`; `target` only at an event about one target, such as `use.target.each`),
+  `consume: false`, `configure: false`. Elsewhere it is used at once, nothing consumed. `then` when every
+  subject saved, `else` when any failed.
+
+  Example (Menacing Attack, on the hit: its damage, then its Wisdom save activity on the creature hit):
+  ```js
+  { id: "menacing", on: "use.hit", who: { is: "self" }, offer: "ask", activity: "mqeMenaceDamage0", do: [
+    { type: "damage", formula: "activity", to: "target" },
+    { type: "use", activity: "mqeMenaceSave000", to: "hitTargets", consume: false, configure: false }
+  ] }
+  ```
+  Example (Petrifying Bite, on the effect: the second save at the bearer's turn end, `F1PtXI8qWCDVPDGz` its activity):
+  ```js
+  { id: "stage2", on: "turnEnd", limit: { per: "effect" }, do: [{ type: "use", activity: "F1PtXI8qWCDVPDGz", then: [{ type: "end" }], else: [{ type: "end" }] }] }
   ```
 
 - **A target drops what it holds**: at `use.target.saveFailed`, `choose` items (`ask: "subject"`: its owner ticks them,
@@ -411,6 +431,16 @@ Each example says what its ids are.
   { id: "explode", on: "area.ended", do: [{ type: "use", activity: "dbfTriggerExpl00", to: "area" }] }
   ```
 
+- **A count kept on the area**: `counter` with `where: "area"`, kept on the event's area (at an area event) or on the areas
+  the effect's applying activity placed. The area's rules read it as `counts.<name>` (or `event.area.counts.<name>`); a
+  use the area makes with `to: "area"` reads it as `@trigger.area.counts.<name>`.
+
+  Example (Delayed Blast Fireball: the caster's effect charges the bead each turn; the explosion activity's damage is
+  `(12 + @trigger.area.counts.charge)d6`):
+  ```js
+  { id: "charge", on: "turnEnd", do: [{ type: "counter", name: "charge", add: "1", where: "area" }] }
+  ```
+
 - **A heavily obscured area**: the activity's `regionObscures: { enabled: true, seeThrough: [<detection mode ids>] }`.
   Every other detection mode's line of sight into, out of or through the area fails (core's detection test, so the map
   and midi's unseen attacker/target rules agree); the ground inside stays visible. Example (Fog Cloud, Sleet Storm,
@@ -457,7 +487,7 @@ Each example says what its ids are.
   Example (Flaming Sphere's sphere, the *Flames* overlay; `dnd5eactivity000` is the feature's save activity):
   ```js
   { id: "flames", on: "turnEnd", who: { is: "near", within: 5, of: "self" },
-    do: [{ type: "save", activity: "dnd5eactivity000", to: "event.creature" }] }
+    do: [{ type: "use", activity: "dnd5eactivity000", to: "event.creature" }] }
   ```
 
 - **Seeing invisible creatures**: an effect turns on core's detection mode. The token shows the invisible creature and
@@ -656,6 +686,32 @@ option shares this frame (Quickened Spell shown):
     { type: "update", to: "target", field: "system.attributes.death.success", value: "0" },
     { type: "update", to: "target", field: "system.attributes.death.failure", value: "0" }
   ] }
+  ```
+- **Count something between events**: `counter` (`name`, `add` a formula, default 1, or `set`), read as `counts.<name>`
+  in conditions and `@counts.<name>` in formulas. `where: "effect"` (the default on an effect's rule) keeps it on the
+  effect for this rule; `where: "area"` on the use's area; `where: "creature"` (the default elsewhere) on the rule's creature
+  for this turn, or with `per: "round"` this round. `counts` merges the creature's, the event's area's and the rule's
+  effect's. `else` runs when nothing was counted (no name, or adding 0).
+
+  Example (Mirror Image: a destroyed duplicate counted on the effect, which ends at the third):
+  ```js
+  { id: "duplicates", on: "hit", do: [{ type: "table", id: "duplicates", formula: "(3 - @counts.destroyed)d6kh", rows: [
+    { range: [3, 6], label: "A duplicate is hit and destroyed", do: [
+      { type: "retarget", to: "none" },
+      { type: "counter", name: "destroyed" },
+      { type: "end", if: "(counts.destroyed ?? 0) >= 3" }] }] }] }
+  ```
+  Example (Regeneration, Troll: `set` marks the turn's healing stopped by acid or fire, and clears it at the turn start):
+  `{ type: "counter", name: "stopped", set: 1, if: "!!event.damage && ((taken?.acid ?? 0) > 0 || (taken?.fire ?? 0) > 0)" }`.
+  Example (the Swallow overlay: damage the swallower takes this turn, kept on the creature):
+  `{ type: "counter", name: "swallowedDamage", add: "@event.damage.totalDamage", where: "creature" }`, then a `save` with
+  `if: "(counts.swallowedDamage ?? 0) >= config.regurgitate"`.
+- **Hide a token from players, or show it**: `show` (`to`, `hidden`: true by default, `false`, or `"toggle"`). With
+  Midi QOL World an object's rule also hides or shows the scene's documents (`documents`, `hidden: "follow"`).
+
+  Example (Finger of Death: the corpse hidden as the zombie rises in its place):
+  ```js
+  { id: "rise", on: "originTurnStart", do: [{ type: "use", activity: "bfoGmw7iFaVObnn6", place: "target" }, { type: "show" }, { type: "end" }] }
   ```
 - **Damage or healing outside a use**: `damage` / `heal` with a formula, at an effect's own event. Example (Searing
   Smite's *Seared*, at the start of each of the creature's turns):

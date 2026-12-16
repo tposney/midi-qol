@@ -6,7 +6,7 @@ import type { Workflow } from "../../Workflow.js";
 import { applyTokenDamage, checkActivityRange } from "../../utils.js";
 import { configSettings } from "../../settings.js";
 import { getDistance } from "../../services/distance/service.js";
-import { chosenOr, entryState, originActor, registerAction, runEvent, setEntryState, type ActionRun } from "./engine.js";
+import { changeCreatureCount, chosenOr, entryState, originActor, registerAction, runEvent, setEntryState, type ActionRun } from "./engine.js";
 import { addTargetDamageChange, targetContext } from "./useEvents.js";
 import { areaCounts, setAreaCounts, stateAreas } from "./areaEvents.js";
 
@@ -146,34 +146,47 @@ async function retargetAction(run: ActionRun) {
 }
 
 /**
- * `{ type: "state", values: { key: value } }`: the entry's state on its effect (`@entry.counts.<key>` in its formulas and conditions): a
- * number sets, "+n" / "-n" adds (Mirror Image's destroyed duplicates).
+ * `{ type: "counter", name, add? | set?, where?, per? }`: a count kept by name and read as `counts.<name>`: `add` (a
+ * formula, default 1) or `set`. `where` it is kept: "effect" (this rule's own, on its effect: Mirror Image's destroyed duplicates;
+ * the default on an effect), "area" (the use's area: a charging spell's bead, whatever ends first) or "creature" (the
+ * holder's, for this turn, or with `per: "round"` this round: "30 damage or more in one turn"; the default elsewhere).
+ * `else` when nothing changed.
  */
-/** The counts after a `state` action's values: a number sets, "+n" / "-n" adds */
-function countsAfter(state: Record<string, number>, spec: Record<string, unknown>): Record<string, number> {
-  for (const [key, value] of Object.entries(spec)) {
-    if (typeof value === "number") state[key] = value;
-    else if (typeof value === "string" && /^[+-]\d+$/.test(value.trim())) state[key] = (state[key] ?? 0) + Number(value.trim());
+async function counterAction(run: ActionRun): Promise<{ success: boolean }> {
+  const { action, found, context } = run;
+  const name = typeof action.name === "string" ? action.name.trim() : "";
+  const setting = action.set !== undefined && action.set !== "";
+  const given = setting ? action.set : action.add ?? 1;
+  let amount = 0;
+  if (typeof given === "number") amount = given;
+  else try { amount = (await new Roll(String(given), run.conditionData).evaluate()).total ?? 0; } catch { amount = 0; }
+  if (!name || (!setting && !amount)) return { success: false };
+  const change = (had: number) => setting ? amount : had + amount;
+  const effect = found.document instanceof ActiveEffect ? found.document : undefined;
+  const on = action.where ?? (effect ? "effect" : "creature");
+  let value: number | undefined;
+  if (on === "area") {
+    for (const region of stateAreas(run)) {
+      const counts = areaCounts(region);
+      counts[name] = value = change(counts[name] ?? 0);
+      await setAreaCounts(region, counts);
+    }
+  } else if (on === "effect") {
+    if (effect) {
+      const state = entryState(effect, found.entry.id);
+      state[name] = value = change(state[name] ?? 0);
+      await setEntryState(effect, found.entry.id, state);
+    }
+  } else {
+    const actor = found.actor ?? context.actor;
+    if (actor) value = await changeCreatureCount(actor, context, name, action.per, change);
   }
-  return state;
-}
-
-/** `{ type: "state", values, where? }`: counts kept for this rule on its effect (`entry.counts`): a number sets, `"+1"` / `"-1"` adds; `where: "area"` keeps them on the use's area instead (`event.area.counts`) */
-async function stateAction(run: ActionRun) {
-  const effect = run.found.document;
-  const spec = run.action.values as Record<string, unknown> | undefined;
-  if (!spec || typeof spec !== "object") return;
-  // Kept on the area (a charging spell's bead): what its area rules read as event.area.counts, whatever ends first
-  if (run.action.where === "area") {
-    for (const region of stateAreas(run)) await setAreaCounts(region, countsAfter(areaCounts(region), spec));
-    return;
-  }
-  if (!(effect instanceof ActiveEffect)) return;
-  const state = countsAfter(entryState(effect, run.found.entry.id), spec);
-  await setEntryState(effect, run.found.entry.id, state);
-  // The counts this entry's later actions read (an `end` after it)
-  const counts = (run.conditionData.entry as { counts?: Record<string, number> } | undefined);
-  if (counts) counts.counts = { ...state };
+  if (value === undefined) return { success: false };
+  // What this rule's later actions and conditions read
+  const data = run.conditionData as { counts?: Record<string, number>, entry?: { counts?: Record<string, number> } };
+  (data.counts ??= {})[name] = value;
+  if (on === "effect" && data.entry) (data.entry.counts ??= {})[name] = value;
+  return { success: true };
 }
 
 /* Transfer damage */
@@ -246,5 +259,5 @@ export function registerRedirection() {
   });
   registerAction("transfer", transferAction);
   registerAction("retarget", retargetAction);
-  registerAction("state", stateAction);
+  registerAction("counter", counterAction);
 }

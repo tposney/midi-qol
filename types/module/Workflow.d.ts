@@ -1362,8 +1362,9 @@ export declare class Workflow {
      * names (or creatures near the one this use reached), rolled as `rollAs`, if `condition` holds (with the first
      * target as target). A chain limit lets it trigger again, itself included, never at a creature the chain took.
      * @param spec which activity to use, at whom, rolled as whom, and under what condition
+     * @returns the use it ran, when it ran one
      */
-    triggerActivity(spec: TriggerSpec): Promise<void>;
+    triggerActivity(spec: TriggerSpec): Promise<Workflow | undefined>;
     /**
      * The use fails (a Counterspell): it goes no further, as an abort, but its card stays, marked with `reason`, and what
      * dnd5e consumed for it is handed back (a countered spell's slot isn't expended). Takes effect at the end of the step

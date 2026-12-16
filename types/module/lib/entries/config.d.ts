@@ -79,6 +79,7 @@ export declare function configSchema(item: ConfigItem): foundry.data.fields.Data
  * @param ref what the entry names
  * @param scope the entry's settings scope
  */
+export declare const isSettingRef: (ref: unknown) => ref is string;
 export declare function settingRef(item: Item.Implementation | null | undefined, ref: unknown, scope?: string): unknown;
 /** One of an item's effects as a rule names it: by id, else by name, or through a setting ("@config.<key>") */
 export declare function effectOf(item: Item.Implementation | null | undefined, ref: unknown, scope?: string): ActiveEffect.Implementation | undefined;

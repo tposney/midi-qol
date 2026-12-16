@@ -63,8 +63,10 @@ export const MIDI_ACTION_SENTENCES: Readonly<Record<string, ActionSentence>> = {
     const chain = a.chain ? `, ${card("Activity.Then.chain", { n: friendlyFormula(a.chain) })}` : "";
     return say(w.atUse ? "Action.useOn" : "Action.useOnNow", { activity: activityName(a.activity, context), targets }) + placed + chain;
   }),
-  state: sentence(a => {
-    return say(a.where === "area" ? "Action.stateArea" : "Action.state", { pairs: Object.entries(part(a.values)).map(([k, v]) => `${k} ${v}`).join(", ") });
+  counter: sentence(a => {
+    const setting = a.set !== undefined && a.set !== "";
+    const kept = [["counter.where", a.where], ["per", a.per]].filter(([, v]) => typeof v === "string" && v).map(([list, v]) => game.i18n?.localize(`midi-qol.Entries.Option.${list}.${v}`) ?? String(v));
+    return say(setting ? "Action.counterSet" : "Action.counterAdd", { name: String(a.name ?? "?"), amount: friendlyFormula(setting ? a.set : a.add ?? 1) }) + (kept.length ? ` (${kept.join(", ")})` : "");
   }),
   change: sentence(a => {
     return say("Action.change", { what: Object.entries(changeSpec(a)).map(([k, v]) => {

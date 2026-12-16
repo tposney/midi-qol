@@ -24,7 +24,7 @@ import { finishRollNote, rollNoteMessageData, rollNoteSaveDetails, startRollNote
 
 /*
  * Actions that run an activity, and the `action` event.
- * - `{ type: "save" | "check", activity: "<id>" }` (and `use` outside a use's events): the activity (of the entry's item; an effect's: the item that
+ * - `{ type: "use", activity: "<id>" }` outside a use's and an area's events: the activity (of the entry's item; an effect's: the item that
  *   applied it) used against the subject: the event's target, else the use's hit targets (else its targets), else
  *   the effect's bearer. Nothing is consumed. `then` if every subject saved, `else` if any failed (Petrifying Bite's
  *   second save, Menacing Attack's frightened save).
@@ -111,10 +111,10 @@ async function nearSubjects(run: ActionRun, activity: Activity): Promise<TokenDo
 }
 
 /**
- * `{ type: "save" | "check" | "use", activity: "<id>" }`: the activity used against the subjects, nothing consumed (`use` at an
- * event that isn't the use's: a swallowed creature's damage at its swallower's turn)
+ * `{ type: "use", activity: "<id>" }` at an event that isn't a use's or an area's: the activity used against the subjects,
+ * nothing consumed (a swallowed creature's damage at its swallower's turn, an effect's own save each turn)
  */
-export async function activityRollAction(run: ActionRun, kind: "save" | "check" | "use"): Promise<{ success?: boolean } | void> {
+export async function activityRollAction(run: ActionRun): Promise<{ success?: boolean } | void> {
   const ref = String(run.action.activity);
   const activity = entryActivity(run.found, ref, run.action.item);
   if (!activity) {
@@ -410,16 +410,17 @@ function eventArea(run: ActionRun): AreaSnapshot | undefined {
 }
 
 /**
- * `{ type: "hideToken", to?, hidden? }`: the tokens of the subjects (`to` as a use's: self, target...; else the event's target
- * or the bearer) hidden, or shown with `hidden: false` (a corpse a zombie rose from)
+ * `{ type: "show", to?, hidden? }`: the tokens of the subjects (`to` as a use's: self, target...; else the event's target
+ * or the bearer) hidden from players, shown with `hidden: false` (a corpse a zombie rose from), or with "toggle" the other
+ * of the two
  */
-async function hideTokenAction(run: ActionRun): Promise<void> {
+async function showAction(run: ActionRun): Promise<void> {
   const near = run.context.target ?? tokenFor(run.found.actor ?? run.context.actor) ?? null;
   const tokens = typeof run.action.to === "string"
     ? actorsFor(run.action.to, run, "target").map(actor => tokenFor(actor, { near })).filter((t): t is TokenDocument.Implementation => !!t)
     : subjectsOf(run);
-  const hidden = run.action.hidden !== false;
   for (const token of tokens) {
+    const hidden = run.action.hidden === "toggle" ? !token.hidden : run.action.hidden !== false;
     if (token.hidden !== hidden) await updateDocument(token, { hidden });
   }
 }
@@ -466,7 +467,7 @@ async function updateAction(run: ActionRun): Promise<void> {
 }
 
 export function registerActivityActions() {
-  registerAction("hideToken", hideTokenAction);
+  registerAction("show", showAction);
   registerAction("update", updateAction);
   registerEvent("action", { label: "An action a creature can take (the bearer, or one near it): listed at the bearer's turn start" });
   onTurnEvent("turnStart", "midi-qol.entryActions", ({ actor }) => postActionCard(actor));

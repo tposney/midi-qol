@@ -56,6 +56,8 @@ export interface ActionRun {
     found: FoundEntry;
     context: EventContext;
     conditionData: Record<string, unknown>;
+    /** The handler this one was registered over (a module adding to an action midi has: World's `show` of scene documents) */
+    base?: ActionHandler;
 }
 /** An action's result: `success` picks `then` (true) or `else` (false) */
 export type ActionResult = {
@@ -148,7 +150,8 @@ export declare function eventRecord(id: string): EventRecord;
  * values), its words (a `sentence` function, or sentence templates in its lang file: `templates` their keys, `variants`
  * which of them says it; sentenceTemplates.ts) and its label. Its stored form is `{ type: key, ...its fields }`.
  * @param key the action's type, as stored in a rule's actions
- * @param handler runs the action; its result's `success` picks the action's `then` or `else`
+ * @param handler runs the action; its result's `success` picks the action's `then` or `else`. Registered over an action
+ *   that exists, it takes its place and is given that one as `run.base` (what it returns puts the first back)
  * @param options `priority`: its order among the registered actions (higher first); `label`; `sentence`; `model`; `initial`; `variants`; `templates`; `reaction`: it takes the creature's reaction
  */
 export declare function registerAction(key: string, handler: ActionHandler, options?: {
@@ -309,6 +312,11 @@ export declare function spendEntryLimit(f: FoundEntry, context: EventContext): P
 export declare function keptChoice(f: FoundEntry, context: EventContext): {
     value: unknown;
 } | undefined;
+/**
+ * A creature's count for this turn (or round) changed (the `counter` action kept on a creature)
+ * @returns its new value
+ */
+export declare function changeCreatureCount(actor: Actor.Implementation, context: EventContext, key: string, per: unknown, change: (had: number) => number): Promise<number>;
 export declare function conditionDataFor(f: FoundEntry, context: EventContext): Record<string, unknown>;
 export declare function holds(expression: string | undefined, conditionData: Record<string, unknown>): Promise<boolean>;
 export interface EntryRunResult {

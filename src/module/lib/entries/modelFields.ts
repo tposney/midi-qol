@@ -52,8 +52,6 @@ export interface ModelFieldClasses {
   TriStateField: new (options: StringOptions, extra?: ModelFieldOptions) => StringField & ReadingField;
   /** A midi condition, with the condition builder's button */
   ConditionField: new (options: StringOptions, extra?: ModelFieldOptions) => StringField & ReadingField;
-  /** Named numbers ("destroyed: +1, left: 3") */
-  PairsField: new (options: StringOptions, extra?: ModelFieldOptions) => StringField & ReadingField;
 }
 
 let classes: ModelFieldClasses | undefined;
@@ -193,26 +191,7 @@ export function modelFields(): ModelFieldClasses {
     }
   }
 
-  class PairsField extends MidiField {
-    override read(value: unknown) {
-      if (value && typeof value === "object") return value;
-      const pairs: Record<string, unknown> = {};
-      for (const part of text(value).split(",")) {
-        const at = part.indexOf(":");
-        const name = at > 0 ? part.slice(0, at).trim() : "";
-        const raw = part.slice(at + 1).trim();
-        if (name) pairs[name] = Number.isNumeric(raw) && !/^[+-]/.test(raw) ? Number(raw) : raw;
-      }
-      return pairs;
-    }
-    override fits(value: unknown) { return !!value && typeof value === "object" && !Array.isArray(value) && Object.values(value).every(v => typeof v !== "object"); }
-    protected override _toInput(config: InputConfig) {
-      const value: unknown = config.value;
-      return this.textInput(config, value && typeof value === "object" ? Object.entries(value).map(([k, v]) => `${k}: ${v}`).join(", ") : "");
-    }
-  }
-
-  classes = { FormulaField, ListField, ManyField, ComboField, SelectField, TriStateField, ConditionField, PairsField };
+  classes = { FormulaField, ListField, ManyField, ComboField, SelectField, TriStateField, ConditionField };
   return classes;
 }
 

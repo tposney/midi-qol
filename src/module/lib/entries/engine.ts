@@ -93,6 +93,8 @@ export interface ActionRun {
   found: FoundEntry;
   context: EventContext;
   conditionData: Record<string, unknown>;
+  /** The handler this one was registered over (a module adding to an action midi has: World's `show` of scene documents) */
+  base?: ActionHandler;
 }
 
 /** An action's result: `success` picks `then` (true) or `else` (false) */
@@ -216,13 +218,19 @@ export function eventRecord(id: string): EventRecord {
  * values), its words (a `sentence` function, or sentence templates in its lang file: `templates` their keys, `variants`
  * which of them says it; sentenceTemplates.ts) and its label. Its stored form is `{ type: key, ...its fields }`.
  * @param key the action's type, as stored in a rule's actions
- * @param handler runs the action; its result's `success` picks the action's `then` or `else`
+ * @param handler runs the action; its result's `success` picks the action's `then` or `else`. Registered over an action
+ *   that exists, it takes its place and is given that one as `run.base` (what it returns puts the first back)
  * @param options `priority`: its order among the registered actions (higher first); `label`; `sentence`; `model`; `initial`; `variants`; `templates`; `reaction`: it takes the creature's reaction
  */
 export function registerAction(key: string, handler: ActionHandler, options: { priority?: number, label?: string, sentence?: ActionSentence, model?: ActionModel, initial?: Record<string, unknown>, variants?: string, templates?: string, reaction?: boolean } = {}): () => void {
-  actions.set(key, handler, { priority: options.priority }, { label: options.label, sentence: options.sentence ?? actionSentences.get(key),
+  const previous = actions.get(key);
+  const base = previous?.value;
+  actions.set(key, base ? run => handler({ ...run, base }) : handler, { priority: options.priority ?? previous?.priority }, { label: options.label, sentence: options.sentence ?? actionSentences.get(key),
     model: options.model, initial: options.initial, variants: options.variants, templates: options.templates, reaction: options.reaction });
-  return () => { actions.delete(key); };
+  return () => {
+    if (previous) actions.set(key, previous.value, { priority: previous.priority }, previous.meta);
+    else actions.delete(key);
+  };
 }
 
 const actionSentences = new Map<string, ActionSentence>();
@@ -1126,22 +1134,18 @@ function storedTallies(actor: Actor.Implementation | undefined): TallyRecord[] {
   return Array.isArray(stored) ? stored : [];
 }
 
-/** `{ type: "tally", name, add: formula, per?: "turn" | "round" }`: added to the bearer's running total for this turn (or round) */
-async function tallyAction(run: ActionRun): Promise<ActionResult> {
-  const actor = run.found.actor ?? run.context.actor;
-  const key = typeof run.action.name === "string" ? run.action.name.trim() : "";
-  if (!actor || !key) return { success: false };
-  let amount = 0;
-  const add = run.action.add ?? 1;
-  if (typeof add === "number") amount = add;
-  else try { amount = (await new Roll(String(add), run.conditionData).evaluate()).total ?? 0; } catch { amount = 0; }
-  if (!amount) return { success: false };
-  const stamps = currentStamps(run.context);
-  const records = addTally(storedTallies(actor), key, run.action.per === "round" ? stamps.round : stamps.turn, amount, [stamps.turn, stamps.round]);
-  await updateDocument(actor, { [`flags.${MODULE_ID}.tallies`]: records });
-  // This run's later conditions (`then`) see the new total
-  (run.conditionData.tallies as Record<string, number> | undefined ?? (run.conditionData.tallies = {}) as Record<string, number>)[key] = records.find(r => r.key === key)?.value ?? amount;
-  return { success: true };
+/**
+ * A creature's count for this turn (or round) changed (the `counter` action kept on a creature)
+ * @returns its new value
+ */
+export async function changeCreatureCount(actor: Actor.Implementation, context: EventContext, key: string, per: unknown, change: (had: number) => number): Promise<number> {
+  const stamps = currentStamps(context);
+  const stamp = per === "round" ? stamps.round : stamps.turn;
+  const stored = storedTallies(actor);
+  const had = stored.find(r => r.key === key && r.stamp === stamp)?.value ?? 0;
+  const value = change(had);
+  await updateDocument(actor, { [`flags.${MODULE_ID}.tallies`]: addTally(stored, key, stamp, value - had, [stamps.turn, stamps.round]) });
+  return value;
 }
 
 export function conditionDataFor(f: FoundEntry, context: EventContext): Record<string, unknown> {
@@ -1155,7 +1159,9 @@ export function conditionDataFor(f: FoundEntry, context: EventContext): Record<s
     extraData: {
       ...extra,
       takenSinceTurn: takenSinceTurn(f.actor ?? context.actor),
-      tallies: tallyValues(storedTallies(f.actor ?? context.actor), Object.values(currentStamps(context))),
+      // The counter action's counts by name: the creature's for this turn or round, the event's area's, the rule's own on its effect
+      counts: { ...tallyValues(storedTallies(f.actor ?? context.actor), Object.values(currentStamps(context))),
+        ...((context.event?.area as { counts?: Record<string, number> } | undefined)?.counts ?? {}), ...(effect ? entryState(effect, f.entry.id) : {}) },
       event: f.near ? { ...context.event, creature: f.near.creature, creatureToken: f.near.token, distance: f.near.distance } : context.event ?? {},
       bearer: f.actor,
       // The use's targets (a condition about any of them: "a target is missing hit points")
@@ -1582,7 +1588,6 @@ async function askAction(run: ActionRun) {
 }
 
 export function registerMidiEntryActions() {
-  registerAction("tally", tallyAction);
   registerAction("ask", askAction);
   registerEvent("turnStart", { label: "The bearer's turn starts" });
   registerEvent("turnEnd", { label: "The bearer's turn ends" });

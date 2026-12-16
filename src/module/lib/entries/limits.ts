@@ -94,8 +94,8 @@ export function keepRecord(records: readonly KeptRecord[], record: KeptRecord, c
 }
 
 /*
- * A tally (`{ tally: name, add }`): a running total kept on a creature for the turn or round it was added in, read in
- * conditions as `tallies.<name>` (0 once that turn or round has passed). "30 damage or more in a single turn from a
+ * A creature's count (the `counter` action kept on a creature): a running total for the turn or round it was added in,
+ * read in conditions as `counts.<name>` (0 once that turn or round has passed). "30 damage or more in a single turn from a
  * creature inside it".
  */
 export interface TallyRecord { key: string, stamp: string, value: number }

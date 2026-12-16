@@ -59,7 +59,7 @@ export interface EntriesHost {
 const OUTLINE_WIDTH = 820;
 
 /** Actions whose then / else run on their result */
-const BRANCHING = new Set(["save", "check", "use", "tally", "ask", "grantAttacks", "move", "opportunityAttack", "retarget"]);
+const BRANCHING = new Set(["save", "check", "use", "counter", "ask", "grantAttacks", "move", "opportunityAttack", "retarget"]);
 
 const isAction = (action: unknown): action is Obj & EntryAction => isObj(action) && typeof action.type === "string";
 

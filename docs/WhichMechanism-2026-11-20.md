@@ -26,7 +26,7 @@ module** as a whole.
 | something when a creature enters, leaves or stays in an area | rules on the activity that places it (`area.entered`, `area.turnEnd`, `area.ended`) | |
 | change the use itself (range, activation, damage type or die, spell level) | a rule: `change` at `use.configure` / `use.damageRolled` | |
 | ask a question first (a damage type, targets, an option) | the rule's `choose`, or an `ask` action | |
-| remember something between events (counts, charges) | a rule's `state` (kept on the effect), `tally` for running totals | |
+| remember something between events (counts, charges) | a rule's `counter` (kept on the rule's effect, the use's area, or the creature for a turn or round; read as `counts.<name>`) | |
 | logic no action can say (a custom dialog, another module's data, a one-off world script) | a `macro` action inside a rule: the rule still says when, whose and whether | the on-use macro table is read until 14.22.0 only (`OnUseToRules-2026-12-04.md`) |
 | automate items your module doesn't ship | `MidiQOL.rules.register(source, rule)` or overlay items, matched by identifier | |
 | a new action or event for rules | `MidiQOL.entries.registerAction` / `registerEvent` (your words and form fields included) | |
@@ -61,7 +61,7 @@ module** as a whole.
   readable.
 - A fact can't change anything; a point can, within what the point allows. If you are setting workflow fields from a
   handler to steer midi, you want a point or a step change.
-- Rules, step changes and a rule's `state` are data that survive a reload; a macro or hook holding state between
+- Rules, step changes and a rule's counts (`counter`) are data that survive a reload; a macro or hook holding state between
   passes doesn't.
 - Narrowest wins for replace and remove (the call, the activity, the item, then global); inserts and wraps all run.
 - Prefer a service when the question is "what is the answer" (is the target in cover, how far), and a step change

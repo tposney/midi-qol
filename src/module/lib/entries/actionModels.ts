@@ -82,7 +82,7 @@ const ROLL_KINDS = ["attack", "damage", "save", "check", "skill", "tool", "ac", 
 /** The models, made once Foundry's fields exist */
 export function registerMidiActionModels(): void {
   const f = foundry.data.fields;
-  const { FormulaField, ListField, ManyField, ComboField, SelectField, TriStateField, PairsField, ConditionField } = modelFields();
+  const { FormulaField, ListField, ManyField, ComboField, SelectField, TriStateField, ConditionField } = modelFields();
   const opt = { required: false, blank: true } as const;
   const str = (label: string) => new f.StringField({ ...opt, label });
   const formula = (label: string, numeric = false) => new FormulaField({ ...opt, label }, { numeric });
@@ -134,7 +134,8 @@ export function registerMidiActionModels(): void {
   model("restoreSlots", () => ({ level: formula(F("slotLevel")), total: formula(F("slotTotal")), maxLevel: num(F("slotMaxLevel")), label: label() }), { total: "1" }, "level?,maxLevel?");
   model("moveArea", () => ({ within: formula(F("areaWithin"), true), teleport: bool(F("teleport")) }), { within: 30 }, "teleport");
   model("roll", () => ({ formula: formula(F("formula")), as: str(F("rollAs")), label: label() }), { formula: "1d4" });
-  model("tally", () => ({ name: str(F("tally")), add: formula(F("tallyAdd"), true), per: select(F("tallyPer"), words("tally", "per", ["turn", "round"])) }), { name: "total" });
+  model("counter", () => ({ name: str(F("counterName")), add: formula(F("counterAdd"), true), set: formula(F("counterSet"), true),
+    where: select(F("counterWhere"), words("counter", "where", ["effect", "area", "creature"])), per: select(F("counterPer"), words("counter", "per", ["turn", "round"])) }), { name: "total", add: "1" });
   model("grantAttacks", () => ({ count: formula(F("count"), true), filter: select(F("attackFilter"), words("grantAttacks", "filter", ["weapon", "unarmed", "light"])),
     kind: select(F("window"), words("grantAttacks", "kind", ["action", "bonus", "reaction"])), spends: select(F("spends"), words("grantAttacks", "spends", ["action", "bonus", "reaction"])) }),
     { count: 2, filter: "unarmed" }, "spends?");
@@ -175,22 +176,21 @@ export function registerMidiActionModels(): void {
   const itemRef = (label: string) => new ComboField({ ...opt, label }, { choices: actorItemChoices });
   model("enchant", () => ({ item: itemRef(F("enchantItem")), profile: str(F("enchantEffect")), remove: bool(F("enchantRemove")) }), { item: "" }, "remove");
   model("abort", () => ({ reason: str(F("reason")), label: label() }));
-  model("whisper", () => ({ text: str(F("text")), value: new ConditionField({ ...opt, label: F("value") }), to: to("whisper", ["self", "target", "event.creature"]), label: label() }), { text: "" });
+  model("tell", () => ({ text: str(F("text")), value: new ConditionField({ ...opt, label: F("value") }), page: str(F("tellPage")), to: to("tell", ["self", "target", "event.creature", "gm", "all"]), label: label() }), { text: "" });
   model("designate", () => ({ for: whom(F("for"), words("designate", "for", [], true)), label: label() }));
   model("retarget", () => ({ to: whom(F("to"), words("retarget", "to", ["self", "bearer", "choose", "none"], true)), orLose: bool(F("orLose")), label: label() }), { to: "choose" }, "to");
   model("transfer", () => ({ amount: formula(F("amount")), to: whom(F("to"), words("transfer", "to", ["origin", "bearer", "pool"], true)),
     damageType: select("DND5E.DamageType", listed("damageTypes", ["none"]), "damageType"), keep: bool(F("keep")), label: label() }), { to: "origin" }, "keep?");
   const rollFields = (key: "save" | "check") => ({
-    // What is rolled: an ability (or skill) against a DC, the applying save, or an activity's
+    // What is rolled: an ability (or skill) against a DC, or the applying save
     ability: many("DND5E.Ability", configured("abilities")), ...(key === "check" ? { skill: many("DND5E.Skill", configured("skills")) } : {}),
-    dc: formula(F("dc"), true), ...(key === "save" ? { applying: bool(F("applying")) } : {}), activity: select(F("activity"), activities), item: itemRef(F("activityItem")),
-    // Who rolls, and how
-    to: to(key, ["self", "target", "taker", "inside", "event.creature"]), by: BY(key),
-    rollModifier: select(F("rollModifier"), words(key, "rollModifier", MODIFIERS)), rolls: rolls()
+    dc: formula(F("dc"), true), ...(key === "save" ? { applying: bool(F("applying")) } : {}),
+    // Who rolls
+    to: to(key, ["self", "target", "taker", "inside", "event.creature"]), by: BY(key)
   });
   model("save", () => ({ ...rollFields("save"), damage: formula(F("damageOnFail")), damageType: select("DND5E.DamageType", listed("damageTypes"), "damageType"),
-    onSave: select(F("onSave"), words("save", "onSave", ["half", "none", "full"])), label: label(), ...tickCard("save") }), { ability: "dex", dc: 10 }, "activity?,ability?");
-  model("check", () => ({ ...rollFields("check"), label: label(), ...tickCard("check") }), { ability: "str", dc: 10 }, "activity?,ability?,skill?");
+    onSave: select(F("onSave"), words("save", "onSave", ["half", "none", "full"])), label: label(), ...tickCard("save") }), { ability: "dex", dc: 10 }, "ability?");
+  model("check", () => ({ ...rollFields("check"), label: label(), ...tickCard("check") }), { ability: "str", dc: 10 }, "ability?,skill?");
   model("use", () => ({ activity: select(F("use"), activities), item: itemRef(F("activityItem")),
     to: whom(F("useTo"), () => ({ target: say("midi-qol.Entries.Option.use.target"),
       ...Object.fromEntries(["targets", "hitTargets", "missedTargets", "failedSaves", "saveTargets", "self", "near", "retarget"].map(v => [v, say(`midi-qol.TriggeredActivityTargetOptions.${v}`)])),
@@ -214,7 +214,6 @@ export function registerMidiActionModels(): void {
   model("count", () => ({ counts: select(F("countKind"), words("count", "counts", ["saves", "fails"])), max: num(F("countMax")),
     mode: select(F("countMode"), words("count", "mode", ["remove", "permanent"])), replacement: str(F("countEffect")), reset: num(F("countReset")),
     only: select(F("countOnly"), words("count", "only", ["reset"])) }), { counts: "saves" });
-  model("state", () => ({ values: new PairsField({ ...opt, label: F("state") }), where: select(F("stateWhere"), words("state", "where", ["area"])) }), { values: {} });
   // Hiding (with the user's check's total, or dc, as the DC to find it) and Search with the user's check
   model("hide", () => ({ dc: formula(F("hideDC"), true) }), {}, "dc?");
   model("search", () => ({}));
@@ -223,7 +222,7 @@ export function registerMidiActionModels(): void {
     { field: "", value: "0" });
   // The items a choice picked ("@choices.<id>") or uuids, let go of by each creature (the itemDrop service)
   model("drop", () => ({ to: to("drop", ["self", "target", "event.creature"]), what: str(F("dropWhat")) }), { what: "@choices." });
-  model("hideToken", () => ({ to: to("hideToken", ["self", "target", "event.creature"]), hidden: tri(F("hidden")) }), {}, "hidden=false");
+  model("show", () => ({ to: to("show", ["self", "target", "event.creature"]), hidden: tri(F("hidden")) }), {}, "hidden=false");
   model("change", () => ({ spellLevel: formula(F("spellLevel")), activation: select(F("activation"), listed("activationTypes")),
     range: amount(F("range"), configured("distanceUnits")), duration: amount(F("duration"), configured("timePeriods")),
     components: multi(F("components"), () => Object.fromEntries(["none", "vocal", "somatic", "material"].map(c => [c, say(`midi-qol.Sentence.Condition.Component.${c}`)]))),

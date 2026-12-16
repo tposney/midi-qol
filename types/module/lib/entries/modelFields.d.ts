@@ -45,8 +45,6 @@ export interface ModelFieldClasses {
     TriStateField: new (options: StringOptions, extra?: ModelFieldOptions) => StringField & ReadingField;
     /** A midi condition, with the condition builder's button */
     ConditionField: new (options: StringOptions, extra?: ModelFieldOptions) => StringField & ReadingField;
-    /** Named numbers ("destroyed: +1, left: 3") */
-    PairsField: new (options: StringOptions, extra?: ModelFieldOptions) => StringField & ReadingField;
 }
 /** The field classes (made once, after Foundry has loaded) */
 export declare function modelFields(): ModelFieldClasses;

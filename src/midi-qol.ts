@@ -801,7 +801,7 @@ Hooks.once('init', async function () {
   registerActivityActions();
   registerItemDrop();
   registerHideSearchActions();
-  registerWhisperAction();
+  registerTellAction();
   registerMagicalEffects();
   registerActionFeatures();
   bridgeContractEvents();
@@ -1485,7 +1485,7 @@ import { INFLUENCE_NOTE_KIND, setupInfluenceNote } from './module/lib/influenceN
 import { endHide, hiddenDC, hiddenFrom, hidingCondition, hidingConditionId, markHidden, passivePerception } from './module/lib/hiding.js';
 import { hidingSpot, lightLevelAt } from './module/lib/hidingSpot.js';
 import { registerHideSearchActions } from './module/lib/entries/hideSearchActions.js';
-import { registerWhisperAction } from './module/lib/entries/whisperAction.js';
+import { registerTellAction } from './module/lib/entries/tellAction.js';
 import { stanchDC } from './module/lib/stanch.js';
 import { applyStatusCondition as applyStatusConditionFn, getTokenDocument as getTokenDocumentFn } from './module/utils.js';
 import { setupTokenNames, tokenName, tokenNameMarkup } from './module/lib/tokenNames.js';

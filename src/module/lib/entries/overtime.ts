@@ -419,7 +419,7 @@ async function activityUse(run: ActionRun): Promise<{ success?: boolean } | void
   // At a use's event, an activity ref is a trigger (Trigger Activity, lib/entries/triggerEntries.ts)
   if (context.workflow && isActivityRef(action) && (isUseEvent(eventId) || eventId === "use.completed")) return useActivityAction(run);
   // Elsewhere an activity ref is that activity used against the subjects (the effect's bearer)
-  if (isActivityRef(action) && !isUseEvent(eventId) && eventId !== "use.completed") return activityRollAction(run, "use");
+  if (isActivityRef(action) && !isUseEvent(eventId) && eventId !== "use.completed") return activityRollAction(run);
   const effect = found.document;
   if (!(effect instanceof ActiveEffect) || (eventId !== "turnStart" && eventId !== "turnEnd")) return;
   await doActivityOverTimeEffect(found.actor ?? context.actor, effect, eventId === "turnStart", { onlyChange: String(action.overtime ?? "") });
@@ -431,14 +431,13 @@ export function registerOvertimeEntries() {
   registerAction("actionSave", actionSave);
   registerAction("use", activityUse);
   registerEffectEntryReader("midi-qol.overtime", overtimeEntries);
-  // An activity ref uses that activity; at an action (or on an object: the creature using it) the taker rolls; otherwise an effect's tick
-  const rollAction = (kind: "save" | "check") => (run: ActionRun) => isActivityRef(run.action) ? activityRollAction(run, kind)
-    : run.action.by ? byRollAction(run, kind)
+  // At an action (or on an object: the creature using it) the taker rolls; otherwise an effect's tick
+  const rollAction = (kind: "save" | "check") => (run: ActionRun) => run.action.by ? byRollAction(run, kind)
     : isUseEvent(run.eventId) && typeof run.action.to === "string" && !run.action.applying && !run.action.tick ? toRollAction(run, kind)
     : run.eventId === "action" || run.found.home === "object" ? actionRollAction(run, kind) : tickAction(kind)(run);
-  /** `{ type: "save", ability?, dc?, activity?, to?, by?, damage?, onSave? }`: a save against `dc` (or the applying use's, or an `activity`'s): by the bearer on its effect's turn, by `to` at a use's events, by `by` when someone else rolls (Sanctuary's attacker); `then` on a success, `else` on a failure. On an effect's turn `damage` and `onSave` are the tick's */
+  /** `{ type: "save", ability?, dc?, applying?, to?, by?, damage?, onSave? }`: a save against `dc` (or the applying use's; an activity's own save is the `use` action): by the bearer on its effect's turn, by `to` at a use's events, by `by` when someone else rolls (Sanctuary's attacker); `then` on a success, `else` on a failure. On an effect's turn `damage` and `onSave` are the tick's */
   registerAction("save", rollAction("save"), { priority: 10 });
-  /** `{ type: "check", ability?, skill?, dc?, activity?, to?, by? }`: an ability or skill check against `dc`; `then` on a success, `else` on a failure */
+  /** `{ type: "check", ability?, skill?, dc?, to?, by? }`: an ability or skill check against `dc`; `then` on a success, `else` on a failure */
   registerAction("check", rollAction("check"), { priority: 10 });
   /** `{ type: "damage", formula, damageType?, to?, critical?, as? }`: at a use's events, damage added to the use's for `to` (`formula: "activity"`: the entry's activity's), or dealt at once to `self` or the attacker; on an effect elsewhere (its turn) the tick's damage to its bearer; anywhere else (a feature's turn start, a death, an effect's `to` naming someone else, a hit outside a use) dealt at once to `to`, default the bearer. `as`: the total kept as @rolls.<as> */
   const elsewhere = (to: unknown) => typeof to === "string" && !!to && to !== "self" && to !== "bearer";
