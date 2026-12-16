@@ -4,7 +4,17 @@ import type { Activity } from "../../../globals.js";
 export interface ConfigField {
     key: string;
     label: string;
-    type: "select" | "number" | "text" | "checkbox";
+    type: "select" | "number" | "text" | "checkbox" | "activity" | "effect";
+    /**
+     * activity, effect: which of the item's parts are offered, a condition on each. An activity's `id`, `type`, `name`,
+     * `identifier`, `abilities` (a save's or check's) and `effects` (ids of those it applies); an effect's `id`, `name`,
+     * `statuses`, `transfer`, `enchantment` and `appliedBy` (ids of the activities that apply it). `config`: the
+     * settings as they are, so one field narrows another (the effects the chosen save applies:
+     * "appliedBy.includes(config.save)")
+     */
+    filter?: string;
+    /** Its scope: stored and read apart from the item's own settings, for the entries that name it (`settings`) */
+    scope?: string;
     /**
      * select: its values, a named list (entryOptions) with values of the field's own first, or the owner's items a
      * condition admits (`type`, `name`, `identifier`, `system`: Agonizing Blast's cantrips), by identifier
@@ -52,13 +62,28 @@ export declare function registerCreatureSettings(source: string, settings: Creat
  * same in dnd5e's and the book's packs), its own id, or its identifier (CAT's, else its name's slug)
  */
 export declare function fieldDefault(field: ConfigField, item: ConfigItem): unknown;
-/** The item's settings: each field's value, else its default */
-export declare function configValues(item: ConfigItem): Record<string, unknown>;
+/** A field's key among the item's settings: its own, under its scope when it has one */
+export declare const fieldPath: (field: ConfigField) => string;
+/**
+ * The item's settings: each field's value, else its default; a scope's fields under the scope
+ * @param item the item
+ * @param scope the scope read (an entry's `settings`): its values stand over the item's own of the same key
+ */
+export declare function configValues(item: ConfigItem, scope?: string): Record<string, unknown>;
 export declare function configOptions(field: ConfigField, item?: ConfigItem): FieldOption[];
 /** The item's settings as a schema: what the rules form draws (a select's choices read as it is drawn) */
 export declare function configSchema(item: ConfigItem): foundry.data.fields.DataSchema;
-/** An item's activity by what a rule calls it: its id, else its identifier (midi's, when set) or its name */
-export declare function activityOf(item: Item.Implementation | undefined, ref: unknown): Activity | undefined;
+/**
+ * What an entry names through a setting ("@config.<key>"): the setting's value; anything else as it is
+ * @param item the entry's item
+ * @param ref what the entry names
+ * @param scope the entry's settings scope
+ */
+export declare function settingRef(item: Item.Implementation | null | undefined, ref: unknown, scope?: string): unknown;
+/** One of an item's effects as a rule names it: by id, else by name, or through a setting ("@config.<key>") */
+export declare function effectOf(item: Item.Implementation | null | undefined, ref: unknown, scope?: string): ActiveEffect.Implementation | undefined;
+/** An item's activity by what a rule calls it: its id, else its identifier (midi's, when set) or its name; or through a setting ("@config.<key>") */
+export declare function activityOf(item: Item.Implementation | undefined, ref: unknown, scope?: string): Activity | undefined;
 /** The item an entry belongs to: its own, its activity's, or the item an effect came from */
 export declare function entryItem(f: FoundEntry): Item.Implementation | undefined;
 export {};

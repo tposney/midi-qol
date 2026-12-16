@@ -41,13 +41,6 @@ export declare function extensionField(type: string, name: string): Field | unde
 export declare function setTemplateOverrides(source: string, templates: Record<string, string> | undefined): void;
 /** A template's text where a source rewords it: the world's first, then the latest loaded */
 export declare function templateOverride(type: string, name: string): string | undefined;
-export interface ActionFormHints {
-    more?: string[];
-}
-/** A source's form hints, by action type */
-export declare function setFormHints(source: string, given: Record<string, ActionFormHints> | undefined): void;
-/** The fields of an action drawn under "More": the first source's that says */
-export declare function moreFields(type: string): Set<string>;
 /** A source's additions to named option lists: list → value → label (a lang key or text) */
 export declare function setOptionAdditions(source: string, given: Record<string, Record<string, string> | string[]> | undefined): void;
 /** What sources add to a named list, a value's first label kept */

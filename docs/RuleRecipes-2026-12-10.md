@@ -206,6 +206,10 @@ Each example says what its ids are.
     value: "nearby({ within: 30, wallsBlock: true, filter: a => [config.types ?? []].flat().includes(a.system.details?.type?.value) }).map(a => ({ a, b: bearing(entry.owner, a) })).map(x => (canSee(entry.owner, x.a) ? '' : 'unseen ') + x.a.system.details.type.value + ' ' + x.b.distance + ' ' + x.b.units + ' ' + x.b.point).join('\\n') || 'nothing'" }] }
   ```
 
+- **Rules that don't know the item's ids**: a setting of type `activity` or `effect` (`configSpec`, optional `filter`
+  per part, `config` in the filter to narrow by another setting) and `"@config.<key>"` where the rule names an activity,
+  effect, status or enchant profile. The same rules twice on one item: the settings' `scope` and the rules' `settings`
+  (batch 223; lib/entries/config.ts `settingRef`).
 - **Abort a use**: `on: "use.configure"` → `{ type: "abort", reason }`.
 
   Example (Counter Mage, on its *Antimagic Shot* effect: the target can't cast):

@@ -1,6 +1,6 @@
 import { type ActionSentence, type EventWording } from "./engine.js";
 import { type Recipe } from "./recipes.js";
-import { type ActionExtension, type ActionFormHints } from "./actionExtensions.js";
+import { type ActionExtension } from "./actionExtensions.js";
 import type { Entry, EntryAction, EntryHome } from "./types.js";
 export interface VocabularyFact {
     /** Its name under `tags`: "use.summons" */
@@ -49,8 +49,6 @@ export interface Vocabulary {
     })[];
     /** Actions' sentences reworded: `<action type>.<template name>` → a lang key or text */
     templates?: Record<string, string>;
-    /** Which of an action's fields the form keeps under "More", by action type */
-    form?: Record<string, ActionFormHints>;
     /** Choices added to named option lists: list → value → label (a lang key or text), or the values */
     options?: Record<string, Record<string, string> | string[]>;
     /** Whole rules to start from: `entry` the rule (without its id) as data, or made for where it is added */

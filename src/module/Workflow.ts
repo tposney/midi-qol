@@ -3942,8 +3942,9 @@ export class Workflow {
    * names (or creatures near the one this use reached), rolled as `rollAs`, if `condition` holds (with the first
    * target as target). A chain limit lets it trigger again, itself included, never at a creature the chain took.
    * @param spec which activity to use, at whom, rolled as whom, and under what condition
+   * @returns the use it ran, when it ran one
    */
-  async triggerActivity(spec: TriggerSpec): Promise<void> {
+  async triggerActivity(spec: TriggerSpec): Promise<Workflow | undefined> {
     if (this.aborted || !spec.activity || spec.activity === "none") return;
     const triggeredActivity = await resolveTriggerActivity(this.activity, spec.activity);
     if (!triggeredActivity) return;
@@ -4052,7 +4053,7 @@ export class Workflow {
       const damageType = rolledDamageTypeChoice(this) ?? this.workflowOptions?.damageTypeChoice;
       if (damageType) foundry.utils.setProperty(usage, "midiOptions.workflowOptions.damageTypeChoice", damageType);
     }
-    await completeActivityUse(triggeredActivity, usage, { configure: spec.configure ?? true }, {});
+    return await completeActivityUse(triggeredActivity, usage, { configure: spec.configure ?? true }, {}) as Workflow | undefined;
   }
 
   /**
@@ -7884,8 +7885,8 @@ export class TrapWorkflow extends Workflow {
     this.rollOptions.fastForwardAttack = true;
     this.rollOptions.fastForwardDamage = true;
     this.suspended = false;
-    // Its targets go with its use, not through the player's: a trap leaves those alone
     if (use) return this;
+    // Its targets go with its use, not through the player's: a trap leaves those alone
     const targetsToUse = this.targetsPassedToConstructor && targets?.length ? new Set(targets) : undefined;
     // @ts-expect-error no dnd5e-types
     this.activity.use({ configure: false, workflow: this, midiOptions: { workflowOptions: this.workflowOptions, ...(targetsToUse ? { targetsToUse } : {}) } }, {}, {})

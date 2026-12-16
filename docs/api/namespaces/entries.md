@@ -57,7 +57,7 @@ actions(): string[]
 
 **Returns** `string[]`
 
-Defined in `module/lib/entries/engine.ts:1631`
+Defined in `module/lib/entries/engine.ts:1648`
 
 ### audit
 
@@ -75,7 +75,7 @@ The registry checked against a search of the creature: what differs (tests)
 
 **Returns** `string[]`
 
-Defined in `module/lib/entries/engine.ts:746`
+Defined in `module/lib/entries/engine.ts:747`
 
 ### collect
 
@@ -94,7 +94,7 @@ The entries a event would run for this context, before conditions and limits (Mi
 
 **Returns** `FoundEntry[]`
 
-Defined in `module/lib/entries/engine.ts:852`
+Defined in `module/lib/entries/engine.ts:854`
 
 ### editorSections
 
@@ -136,7 +136,7 @@ events(): string[]
 
 **Returns** `string[]`
 
-Defined in `module/lib/entries/engine.ts:1620`
+Defined in `module/lib/entries/engine.ts:1637`
 
 ### eventsOf
 
@@ -154,7 +154,7 @@ The events an item's entries are on
 
 **Returns** `string[]`
 
-Defined in `module/lib/entries/engine.ts:1630`
+Defined in `module/lib/entries/engine.ts:1647`
 
 ### extendAction
 
@@ -173,7 +173,7 @@ Fields added to an action another owner registered, with their part of its sente
 
 **Returns** `() => void`
 
-Defined in `module/lib/entries/actionExtensions.ts:75`
+Defined in `module/lib/entries/actionExtensions.ts:74`
 
 ### fields
 
@@ -185,7 +185,7 @@ midi's field classes for an action's model (registerAction's `model`): formulas,
 
 **Returns** `ModelFieldClasses`
 
-Defined in `module/lib/entries/engine.ts:1633`
+Defined in `module/lib/entries/engine.ts:1650`
 
 ### formatText
 
@@ -241,7 +241,7 @@ A registered home's document's rules in words, one line each (an object's config
 
 **Returns** `string[]`
 
-Defined in `module/lib/entries/engine.ts:1606`
+Defined in `module/lib/entries/engine.ts:1623`
 
 ### listening
 
@@ -260,7 +260,7 @@ What of a creature's (items, activities, effects, by uuid) answers which event
 
 **Returns** `Record<string, EntryLink[]>`
 
-Defined in `module/lib/entries/engine.ts:718`
+Defined in `module/lib/entries/engine.ts:719`
 
 ### mount
 
@@ -279,7 +279,7 @@ The entries of one document, edited in `container`
 
 **Returns** `void`
 
-Defined in `module/apps/entriesForm.ts:172`
+Defined in `module/apps/entriesForm.ts:145`
 
 ### objectsAnswering
 
@@ -298,7 +298,7 @@ The documents of entry homes (a module's objects) that answer an event, optional
 
 **Returns** `foundry.abstract.Document.Any[]`
 
-Defined in `module/lib/entries/engine.ts:592`
+Defined in `module/lib/entries/engine.ts:593`
 
 ### of
 
@@ -316,7 +316,7 @@ Every entry an item has, an overlay's included (`source`)
 
 **Returns** `ItemEntryView[]`
 
-Defined in `module/lib/entries/engine.ts:1625`
+Defined in `module/lib/entries/engine.ts:1642`
 
 ### parseText
 
@@ -372,7 +372,7 @@ An action: its handler, and optionally its data model (`model`, the entries form
 
 **Returns** `() => void`
 
-Defined in `module/lib/entries/engine.ts:221`
+Defined in `module/lib/entries/engine.ts:222`
 
 ### registerEditorSection
 
@@ -409,7 +409,7 @@ registerEvent(id: string, definition?: EventDefinition): () => void
 
 **Returns** `() => void`
 
-Defined in `module/lib/entries/engine.ts:173`
+Defined in `module/lib/entries/engine.ts:174`
 
 ### registerHome
 
@@ -467,7 +467,7 @@ A module's terms in one call: its events' and actions' words, its recipes, and i
 
 **Returns** `LoadedVocabulary`
 
-Defined in `module/lib/entries/vocabulary.ts:246`
+Defined in `module/lib/entries/vocabulary.ts:243`
 
 ### responders
 
@@ -485,7 +485,7 @@ The registry: per event, the uuids of the items and effects that may answer it, 
 
 **Returns** `Record<string, string[]>`
 
-Defined in `module/lib/entries/engine.ts:734`
+Defined in `module/lib/entries/engine.ts:735`
 
 ### restrictEditing
 
@@ -523,7 +523,7 @@ Run a event's entries for this context (MidiQOL.entries.run): what ran, in order
 
 **Returns** `Promise<EntryRunResult[]>`
 
-Defined in `module/lib/entries/engine.ts:1301`
+Defined in `module/lib/entries/engine.ts:1311`
 
 ### setToggle
 
@@ -562,7 +562,7 @@ An effect's state for an entry: its counts (saves, fails, stages) and uses
 
 **Returns** `Record<string, number>`
 
-Defined in `module/lib/entries/engine.ts:946`
+Defined in `module/lib/entries/engine.ts:955`
 
 ### takeAction
 
@@ -583,7 +583,7 @@ Take an action entry (MidiQOL.entries.takeAction): `effect` the effect holding i
 
 **Returns** `Promise<boolean>`
 
-Defined in `module/lib/entries/activityActions.ts:309`
+Defined in `module/lib/entries/activityActions.ts:343`
 
 ### toggles
 
@@ -649,4 +649,4 @@ The vocabularies loaded, with what each adds and what was wrong with it (the Tro
 
 **Returns** `LoadedVocabulary[]`
 
-Defined in `module/lib/entries/vocabulary.ts:270`
+Defined in `module/lib/entries/vocabulary.ts:266`

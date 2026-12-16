@@ -1,3 +1,4 @@
+import type { ChoiceValue } from "../lib/choices.js";
 import { V14RegionDocument } from "../../globals.js";
 /**
  * `midi-qol.regionActivity`: what an area does to the tokens entering or leaving it, or on their turns in it. Once its
@@ -366,13 +367,19 @@ export declare class MidiRegionActivityBehaviorType extends foundry.data.regionB
      */
     _hasTriggeredThisTurn(token: TokenDocument.Implementation, activityUuid: string, turn?: string): boolean;
     _markTriggeredThisTurn(token: TokenDocument.Implementation, activityUuid: string, turn?: string): Promise<void>;
-    /** `turn` ("round.turn") is the turn a turn event belongs to: turn end fires once the combat has moved on. */
-    _executeRulesForTrigger(token: TokenDocument.Implementation, trigger: string, turn?: string): Promise<void>;
+    /** `turn` ("round.turn") is the turn a turn event belongs to: turn end fires once the combat has moved on. `data`: the event's own fields */
+    _executeRulesForTrigger(token: TokenDocument.Implementation, trigger: string, turn?: string, data?: Record<string, unknown>): Promise<void>;
     /** The area's use of an activity on a token: once a turn when the area says so */
-    _useActivity(token: TokenDocument.Implementation, activityUuid: string, turn?: string): Promise<void>;
+    /** `at`: the activity's template placed there (its targets those inside), not used on the token */
+    _useActivity(token: TokenDocument.Implementation, activityUuid: string, turn?: string, at?: {
+        x: number;
+        y: number;
+    }): Promise<void>;
     region?: RegionDocument.Implementation;
     activityUuid: string;
     castLevel: number;
+    /** The cast's choices (choices.<id>, kept on the region as on an effect): its rules read them, its uses are given them */
+    get choices(): Record<string, ChoiceValue>;
     sourceActorUuid: string;
     activationEntry: boolean;
     moveDistance: number;
@@ -388,6 +395,11 @@ export declare class MidiRegionActivityBehaviorType extends foundry.data.regionB
     _inReach(token: TokenDocument.Implementation): boolean;
     static _onTokenEnter(this: MidiRegionActivityBehaviorType, event: any): Promise<void>;
     static _onTokenExit(this: MidiRegionActivityBehaviorType, event: any): Promise<void>;
+    /**
+     * A token's move into or within the area (core's move-in / move-within events, the mover's client): `area.moved` with
+     * the feet it travelled inside (event.distance), teleports not counted. Only for an area with rules on it.
+     */
+    static _onTokenMoved(this: MidiRegionActivityBehaviorType, event: any): Promise<void>;
     static _onTokenTurnStart(this: MidiRegionActivityBehaviorType, event: any): Promise<void>;
     static _onTokenTurnEnd(this: MidiRegionActivityBehaviorType, event: any): Promise<void>;
     /** The copies of an effect this behaviour applied to an actor. */
@@ -395,7 +407,10 @@ export declare class MidiRegionActivityBehaviorType extends foundry.data.regionB
     /** Applies an effect as dnd5e's apply-effect behaviour does (origin, changes resolved for the target), once per actor. */
     _applyEffect(token: TokenDocument.Implementation, effectUuid: string): Promise<void>;
     _removeEffect(token: TokenDocument.Implementation, effectUuid: string): Promise<void>;
-    _triggerActivity(token: TokenDocument.Implementation, activityUuid: string): Promise<void>;
+    _triggerActivity(token: TokenDocument.Implementation, activityUuid: string, at?: {
+        x: number;
+        y: number;
+    }): Promise<void>;
     /** Triggers of one activity within a moment, gathered: each caller waits for the one use that has them all */
     _batches: Map<string, {
         uuids: string[];
@@ -408,6 +423,11 @@ export declare class MidiRegionActivityBehaviorType extends foundry.data.regionB
         castLevel: number;
         sourceActorUuid: string;
         damageType?: string;
+        choices?: Record<string, ChoiceValue>;
+        templateLocation?: {
+            x: number;
+            y: number;
+        };
     }): Promise<void>;
     static _executeTriggerActivity(data: {
         activityUuid: string;
@@ -415,11 +435,18 @@ export declare class MidiRegionActivityBehaviorType extends foundry.data.regionB
         castLevel: number;
         sourceActorUuid: string;
         damageType?: string;
+        choices?: Record<string, ChoiceValue>;
+        templateLocation?: {
+            x: number;
+            y: number;
+        };
     }): Promise<void>;
     static events: {
         behaviorActivated: typeof MidiRegionActivityBehaviorType._onBehaviorActivated;
         tokenEnter: typeof MidiRegionActivityBehaviorType._onTokenEnter;
         tokenExit: typeof MidiRegionActivityBehaviorType._onTokenExit;
+        tokenMoveIn: typeof MidiRegionActivityBehaviorType._onTokenMoved;
+        tokenMoveWithin: typeof MidiRegionActivityBehaviorType._onTokenMoved;
         tokenTurnStart: typeof MidiRegionActivityBehaviorType._onTokenTurnStart;
         tokenTurnEnd: typeof MidiRegionActivityBehaviorType._onTokenTurnEnd;
     };

@@ -7,6 +7,7 @@ import type { Activity } from "../../../globals.js";
 import { entryGiver } from "./givenEntries.js";
 import { modelFields } from "./modelFields.js";
 import { evalCondition } from "../../utils.js";
+import { itemEffect } from "../effectSource.js";
 
 /*
  * An item's automation settings: what its automation lets the item's owner choose (Spirit Guardians' damage type), as
@@ -14,12 +15,29 @@ import { evalCondition } from "../../utils.js";
  * are `flags.midi-qol.config`. Every entry of the item (its own, its activities', its effects' wherever applied) reads
  * them as `config.<key>` in conditions and `@config.<key>` in formulas, a field's default when unset. The settings are a
  * schema (configSchema): the rules form draws and saves them as it does a rule's fields.
+ *
+ * A part of the item as a setting: a field of type `activity` or `effect` holds one of the item's own (its id), and an
+ * entry names it where it would name the part: "@config.<key>" (activityOf, effectOf). The automation then says "the
+ * save" and its owner says which.
+ *
+ * Scopes: a field with a `scope` is stored apart (`flags.midi-qol.config.<scope>.<key>`), and an entry that names the
+ * scope (`settings`) reads the scope's values over the item's own: one automation on an item twice, each with its values.
  */
 
 export interface ConfigField {
   key: string;
   label: string;
-  type: "select" | "number" | "text" | "checkbox";
+  type: "select" | "number" | "text" | "checkbox" | "activity" | "effect";
+  /**
+   * activity, effect: which of the item's parts are offered, a condition on each. An activity's `id`, `type`, `name`,
+   * `identifier`, `abilities` (a save's or check's) and `effects` (ids of those it applies); an effect's `id`, `name`,
+   * `statuses`, `transfer`, `enchantment` and `appliedBy` (ids of the activities that apply it). `config`: the
+   * settings as they are, so one field narrows another (the effects the chosen save applies:
+   * "appliedBy.includes(config.save)")
+   */
+  filter?: string;
+  /** Its scope: stored and read apart from the item's own settings, for the entries that name it (`settings`) */
+  scope?: string;
   /**
    * select: its values, a named list (entryOptions) with values of the field's own first, or the owner's items a
    * condition admits (`type`, `name`, `identifier`, `system`: Agonizing Blast's cantrips), by identifier
@@ -98,19 +116,58 @@ export function fieldDefault(field: ConfigField, item: ConfigItem): unknown {
   return key ? byCreature![key] : field.default;
 }
 
-/** The item's settings: each field's value, else its default */
-export function configValues(item: ConfigItem): Record<string, unknown> {
+const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
+
+/** A field's key among the item's settings: its own, under its scope when it has one */
+export const fieldPath = (field: ConfigField): string => field.scope ? `${field.scope}.${field.key}` : field.key;
+
+/**
+ * The item's settings: each field's value, else its default; a scope's fields under the scope
+ * @param item the item
+ * @param scope the scope read (an entry's `settings`): its values stand over the item's own of the same key
+ */
+export function configValues(item: ConfigItem, scope?: string): Record<string, unknown> {
   const stored = (item?.getFlag?.(MODULE_ID, "config") ?? {}) as Record<string, unknown>;
   const values: Record<string, unknown> = {};
-  for (const field of configSpec(item)) values[field.key] = stored[field.key] ?? fieldDefault(field, item);
+  for (const field of configSpec(item)) {
+    if (!field.scope) { values[field.key] = stored[field.key] ?? fieldDefault(field, item); continue; }
+    const kept = stored[field.scope];
+    const own = isRecord(kept) ? kept : {};
+    const scoped = (isRecord(values[field.scope]) ? values[field.scope] : values[field.scope] = {}) as Record<string, unknown>;
+    scoped[field.key] = own[field.key] ?? fieldDefault(field, item);
+  }
   // Values the spec no longer names are kept for entries that still read them
-  for (const [key, value] of Object.entries(stored)) if (!(key in values)) values[key] = value;
-  return values;
+  for (const [key, value] of Object.entries(stored)) {
+    if (!(key in values)) values[key] = value;
+    else if (isRecord(value) && isRecord(values[key])) values[key] = { ...value, ...values[key] };
+  }
+  const scoped = scope ? values[scope] : undefined;
+  return isRecord(scoped) ? { ...values, ...scoped } : values;
 }
 
 const identifierOf = (item: Item.Implementation) => (item.system as { identifier?: string }).identifier || item.name.slugify({ strict: true });
 
+type PartActivity = { id?: string, type?: string, name?: string, identifier?: string, midiProperties?: { identifier?: string },
+  save?: { ability?: Iterable<string> }, check?: { ability?: Iterable<string> | string }, effects?: Iterable<{ _id?: string }> };
+
+/** The item's activities or effects a part field offers: those its filter admits */
+function partOptions(field: ConfigField, item: ConfigItem): FieldOption[] {
+  if (!(item instanceof Item)) return [];
+  const activities = [...((item.system as { activities?: Iterable<PartActivity> }).activities ?? [])];
+  const applied = (a: PartActivity) => [...(a.effects ?? [])].map(e => e._id).filter((id): id is string => !!id);
+  const config = field.filter ? configValues(item, field.scope) : {};
+  const admits = (facts: Record<string, unknown>) => !field.filter || !!evalCondition(field.filter, { ...facts, config }, { errorReturn: false });
+  if (field.type === "activity") {
+    const abilities = (a: PartActivity) => [a.save?.ability, a.check?.ability].flatMap(v => typeof v === "string" ? [v] : [...(v ?? [])]);
+    return activities.filter(a => !!a.id && admits({ id: a.id, type: a.type, name: a.name, identifier: a.midiProperties?.identifier ?? a.identifier, abilities: abilities(a), effects: applied(a) }))
+      .map(a => ({ value: a.id!, label: a.name || a.type || a.id! }));
+  }
+  return item.effects.filter(e => !!e.id && admits({ id: e.id, name: e.name, statuses: [...e.statuses], transfer: e.transfer, enchantment: (e.type as string) === "enchantment",
+    appliedBy: activities.filter(a => applied(a).includes(e.id!)).map(a => a.id) })).map(e => ({ value: e.id!, label: e.name || e.id! }));
+}
+
 export function configOptions(field: ConfigField, item?: ConfigItem): FieldOption[] {
+  if (field.type === "activity" || field.type === "effect") return partOptions(field, item);
   const options = field.options;
   if (!options) return [];
   if (Array.isArray(options)) return [...options];
@@ -131,9 +188,10 @@ export function configSchema(item: ConfigItem): foundry.data.fields.DataSchema {
   for (const field of configSpec(item)) {
     const base = { required: false, label: field.label, hint: field.hint };
     const choices = () => Object.fromEntries(configOptions(field, item).map(o => [o.value, o.label]));
-    schema[field.key] = field.type === "number" ? new f.NumberField({ ...base, nullable: true })
+    // A scope's field by its path: read from the values and saved under the scope
+    schema[fieldPath(field)] = field.type === "number" ? new f.NumberField({ ...base, nullable: true })
       : field.type === "checkbox" ? new f.BooleanField(base)
-      : field.type === "select" ? new (field.multiple ? ManyField : SelectField)({ ...base, blank: true }, { choices })
+      : field.type === "select" || field.type === "activity" || field.type === "effect" ? new (field.multiple ? ManyField : SelectField)({ ...base, blank: true }, { choices })
       : new f.StringField({ ...base, blank: true });
   }
   return schema;
@@ -141,8 +199,29 @@ export function configSchema(item: ConfigItem): foundry.data.fields.DataSchema {
 
 type NamedActivity = Activity & { name?: string, midiProperties?: { identifier?: string } };
 
-/** An item's activity by what a rule calls it: its id, else its identifier (midi's, when set) or its name */
-export function activityOf(item: Item.Implementation | undefined, ref: unknown): Activity | undefined {
+const SETTING = "@config.";
+
+/**
+ * What an entry names through a setting ("@config.<key>"): the setting's value; anything else as it is
+ * @param item the entry's item
+ * @param ref what the entry names
+ * @param scope the entry's settings scope
+ */
+export const isSettingRef = (ref: unknown): ref is string => typeof ref === "string" && ref.startsWith(SETTING);
+
+export function settingRef(item: Item.Implementation | null | undefined, ref: unknown, scope?: string): unknown {
+  if (!isSettingRef(ref)) return ref;
+  return foundry.utils.getProperty(configValues(item ?? undefined, scope), ref.slice(SETTING.length));
+}
+
+/** One of an item's effects as a rule names it: by id, else by name, or through a setting ("@config.<key>") */
+export function effectOf(item: Item.Implementation | null | undefined, ref: unknown, scope?: string): ActiveEffect.Implementation | undefined {
+  return itemEffect(item, settingRef(item, ref, scope));
+}
+
+/** An item's activity by what a rule calls it: its id, else its identifier (midi's, when set) or its name; or through a setting ("@config.<key>") */
+export function activityOf(item: Item.Implementation | undefined, ref: unknown, scope?: string): Activity | undefined {
+  ref = settingRef(item, ref, scope);
   if (typeof ref !== "string" || !ref) return undefined;
   // @ts-expect-error no dnd5e-types
   const activities = item?.system.activities;

@@ -17,6 +17,12 @@ export declare function registerOverlay(item: Item.Implementation, source: strin
  * it. dnd5e's isSuppressed asks (patching.ts), so it is suppressed, not deleted: the overlay off, it is back.
  */
 export declare function removedByOverlay(effect: ActiveEffect.Implementation): boolean;
+/**
+ * Whether an effect is an item's marker whose overlay may not act on the item (overlays off for it, or other automation
+ * on it). dnd5e's isSuppressed asks (patching.ts): a suppressed marker's changes and what it added are left out, with
+ * nothing written to the item.
+ */
+export declare function overlayMarkerOff(effect: ActiveEffect.Implementation): boolean;
 /** The ids of an item's activities and effects its overlay takes away (while its marker acts) */
 export declare function overlayRemovedParts(item: Item.Implementation): {
     activities: Set<string>;
@@ -24,14 +30,27 @@ export declare function overlayRemovedParts(item: Item.Implementation): {
 };
 /** The overlay item that matches the item (whether or not overlays apply to it) */
 export declare function overlayItemFor(item: Item.Implementation): Item.Implementation | undefined;
+/**
+ * The overlays that are for the item (identifier, ruleset, type, ids) but change an activity it lacks: an item built
+ * another way than the one the overlay was written for (an older copy of it), which no overlay is applied to
+ */
+export declare function overlayMisfits(item: Item.Implementation): {
+    overlay: Item.Implementation;
+    source: string;
+    missing: string[];
+}[];
 /** How many items in the world the overlay acts on now (actors' items, and unlinked tokens' on any scene) */
 export declare function overlayReach(overlay: Item.Implementation): number;
+type ItemUpkeep = Item.UpdateData & {
+    _id: string;
+};
 /**
  * Add (or replace, for a new version) the data part of the overlay matching the item, if it lacks anything. One check
  * at a time per item: settings changes and item updates each start one, and two at once would both change its marker.
  * @param item an actor's item; one not on an actor is left alone
+ * @param upkeep given: what is to be kept on the item itself (itemUpkeep) is added to it, for its actor's one write
  */
-export declare function applyOverlayData(item: Item.Implementation): Promise<boolean>;
+export declare function applyOverlayData(item: Item.Implementation, upkeep?: ItemUpkeep[]): Promise<boolean>;
 /** The matching overlay's name and version, for an item's view */
 export declare function overlayNoteFor(item: Item.Implementation): {
     name: string;
@@ -47,7 +66,7 @@ export declare function overlayNoteFor(item: Item.Implementation): {
 export declare function adoptOverlay(item: Item.Implementation): Promise<boolean>;
 /** On the active GM: an item created on an actor, or with its actor, gets its overlay's data part; at ready, the world's actors' items */
 export declare function watchOverlayData(): void;
-/** The world setting changed: rules looked up again; the active GM enables or disables the world's markers */
+/** The world setting changed (every client): rules looked up again and markers prepared again; the active GM brings the items' own data up to date */
 export declare function overlaySettingChanged(): Promise<void>;
 export declare function applyOverlayDataToWorld(): Promise<void>;
 /**
@@ -197,3 +216,4 @@ export declare function overlayBase(overlay: Item.Implementation, flag: OverlayF
 export declare function overlaySummary(overlay: Item.Implementation): Promise<OverlaySummary | undefined>;
 /** One changed field of an overlay set (or, with no value, removed); its version raised so overlaid items follow */
 export declare function setOverlayChange(overlay: Item.Implementation, index: number, value: string | undefined): Promise<void>;
+export {};

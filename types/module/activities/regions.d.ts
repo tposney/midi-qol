@@ -95,6 +95,7 @@ export declare function placeEmanationTemplate(activity: MidiActivity, workflow:
                 magical?: boolean;
                 magicSchool?: string;
                 activityTemplate?: boolean;
+                choices?: Record<string, import("../lib/choices.js").ChoiceValue>;
                 itemUuid?: string;
                 actorUuid?: string;
                 sourceTokenUuid?: string;
@@ -190,6 +191,7 @@ export declare function placeEmanationTemplate(activity: MidiActivity, workflow:
                 magical?: boolean;
                 magicSchool?: string;
                 activityTemplate?: boolean;
+                choices?: Record<string, import("../lib/choices.js").ChoiceValue>;
                 itemUuid?: string;
                 actorUuid?: string;
                 sourceTokenUuid?: string;

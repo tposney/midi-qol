@@ -118,6 +118,11 @@ export interface ActionWords {
     activity(ref: unknown): string;
     /** A save or check: "a DC 15 Dexterity save" */
     rollSpec(action: Record<string, unknown>, check: boolean): string;
+    /** A choice (an entry's `choose`, an `ask` action): what is picked, by its kind, and what from ("" when it lists none) */
+    choice(choice: Record<string, unknown>): {
+        what: string;
+        from: string;
+    };
     or(items: string[]): string;
     and(items: string[]): string;
     /** The entry runs at a use's events: what it does goes to the use's targets by default */

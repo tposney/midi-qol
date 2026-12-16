@@ -1,5 +1,10 @@
 type Fields = foundry.data.fields.DataSchema;
 export declare function setOfferedEvents(events: readonly string[] | undefined): void;
+/**
+ * A choice's fields: an entry's `choose` (which adds `keep` and `if`) and the `ask` action (which adds its `id`) share
+ * them, so a choice asked as a rule is taken and one asked by an action offer the same
+ */
+export declare function choiceFields(): Fields;
 /** The fields of an entry itself */
 export declare function entryFields(): Fields;
 /** One who: whose events (this use, self, origin) or someone near */

@@ -694,6 +694,7 @@
   ],
   "entryEvents": [
     "action",
+    "area.cover",
     "area.ended",
     "attacked",
     "attacks",
@@ -789,7 +790,8 @@
     "tally",
     "transfer",
     "update",
-    "use"
+    "use",
+    "whisper"
   ],
   "tags": [
     "relation.alliesAdjacent",
@@ -833,6 +835,7 @@
     "use.magicAction",
     "use.magical",
     "use.mastery",
+    "use.projectile",
     "use.properties",
     "use.quiet",
     "use.reaction",
@@ -1037,6 +1040,7 @@
     "playerDamageCard",
     "potentCantrip",
     "presentation",
+    "projectile",
     "range.all",
     "rangeOverride",
     "rangeOverride.attack.all",

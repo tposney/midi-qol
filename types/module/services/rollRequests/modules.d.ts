@@ -63,3 +63,26 @@ export declare const flashRolls: RollModule & {
     }): void;
 };
 export declare const epicRolls: RollModule;
+/** Run as GM (socket monksTokenBarSaves): Monk's TokenBar's requestRoll for the batch */
+export declare function monksTokenBarSaves(data: {
+    tokenData: Omit<RollModuleRequest, "actorUuid">[];
+    request: string;
+    silent: boolean;
+    showdc: boolean;
+    rollMode: string;
+    dc?: number;
+}): void;
+/** Run as GM (socket flashTokenBarSaves): Flash Rolls 5e's requestRoll for the batch */
+export declare function flashTokenBarSaves(data: {
+    requestType: string;
+    rollKey: string;
+    actorIds: string[];
+    dc: number | undefined;
+    advantage: boolean | undefined;
+    disadvantage: boolean | undefined;
+    skipRollDialog: boolean;
+    sendAsRequest: boolean;
+    rollMode: string | undefined;
+    workflowId: string;
+    originMessageId?: string;
+}): void;

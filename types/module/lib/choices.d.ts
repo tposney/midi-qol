@@ -102,7 +102,7 @@ export declare function choiceDeclarations(activity: Activity | undefined | null
 export declare function choiceOptions(declaration: ChoiceDeclaration, workflow: Workflow, subjects?: ChoiceSubjects, among?: Among): ChoiceOption[];
 /** A multi or list choice has nothing to offer (the rule is then not offered): its source lists nothing that passes */
 export declare function nothingToChoose(declaration: ChoiceDeclaration, workflow: Workflow, subjects?: ChoiceSubjects): boolean;
-/** A multi choice answered with nothing ticked: the rule is not taken */
+/** A multi choice answered with nothing ticked: the rule is not taken, unless it allows none (min: 0) */
 export declare const emptyMulti: (declaration: ChoiceDeclaration, value: unknown) => boolean;
 /**
  * A `conditions` choice's options: of `from` (dnd5e's conditions when it gives none), those a creature it is about

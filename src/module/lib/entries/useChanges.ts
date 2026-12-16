@@ -5,7 +5,7 @@ import { changeSpec } from "./actionFields.js";
 import { areaEffectAction, isAreaEvent } from "./areaEvents.js";
 import { tokenFor } from "../tokenResolver.js";
 import { i18n } from "../../../midi-qol.js";
-import { entryItem } from "./config.js";
+import { effectOf, entryItem, settingRef } from "./config.js";
 import type { Activity } from "../../../globals.js";
 import { unTimedExecuteAsGM, preferredActiveGM } from "../../GMAction.js";
 import { rollTable, type TableDeclaration } from "../tables.js";
@@ -281,7 +281,9 @@ export async function endCondition(actor: Actor.Implementation, statusId: string
 
 /** `what` as a list: one value, several, or an entry's choice ("@choices.<id>": the conditions chosen) */
 function whatList(run: ActionRun): unknown[] {
-  const what = run.action.what;
+  // Through a setting ("@config.<key>"): what the item's owner chose, one or several
+  const what = settingRef(entryItem(run.found), run.action.what, run.found.entry.settings);
+  if (what !== run.action.what) return what === undefined || what === "" ? [] : [what].flat();
   if (typeof what === "string" && what.startsWith("@choices.")) {
     const chosen = (run.conditionData.choices as Record<string, unknown> | undefined)?.[what.slice("@choices.".length)];
     return chosen === undefined || chosen === "" ? [] : [chosen].flat();
@@ -450,7 +452,7 @@ async function effectAction(run: ActionRun) {
     } else if (typeof run.action.dependsOn === "string" && run.action.dependsOn) {
       // One of the item's effects (id or name): lasts while the use's actor has the copy of it this item applied
       // (Slayer's Prey's mark ends with the ranger's effect, which a rest ends); not applied without it
-      const named = itemEffect(item, run.action.dependsOn);
+      const named = effectOf(item, run.action.dependsOn, run.found.entry.settings);
       const user = (run.context.workflow?.actor ?? run.found.actor) as Actor.Implementation | undefined;
       const parent = named && user?.effects.find(e => effectSource(e).item?.uuid === item?.uuid && matchesEffect(e, { effect: named.id! }));
       if (!parent?.uuid) {
@@ -528,7 +530,7 @@ async function askItem(actor: Actor.Implementation, items: Item.Implementation[]
 export async function placeEnchantment(activity: Activity, actor: Actor.Implementation, wanted: string, effectName?: string): Promise<boolean> {
   const enchanter = activity as EnchantActivity;
   const profiles = enchanter.availableEnchantments ?? enchanter.effects;
-  const profile = profiles.find(e => !!e._id && (!effectName || enchanter.item.effects.get(e._id)?.name === effectName))?._id;
+  const profile = profiles.find(e => !!e._id && (!effectName || e._id === effectName || enchanter.item.effects.get(e._id)?.name === effectName))?._id;
   const items = ownItems(actor, wanted, activity);
   if (!profile || !items.length) return false;
   const item = await askItem(actor, items, activity.name ?? activity.item.name ?? "");
@@ -575,7 +577,9 @@ async function enchantAction(run: ActionRun) {
     }
     return;
   }
-  const effect = typeof run.action.profile === "string" ? run.action.profile : undefined;
+  // By name, or the enchantment a setting names (its id)
+  const named = settingRef(entryItem(run.found), run.action.profile, run.found.entry.settings);
+  const effect = typeof named === "string" && named ? named : undefined;
   if (!activity || !await placeEnchantment(activity, actor, wanted, effect)) enchantMissing(run.found.entry.label ?? run.found.entry.id, wanted);
 }
 

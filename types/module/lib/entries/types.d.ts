@@ -71,6 +71,8 @@ export interface Entry {
     stacks?: boolean;
     /** Among an event's rules, higher runs first (default 0; equal ones in the order they are found) */
     priority?: number;
+    /** The settings scope it reads (lib/entries/config.ts): that scope's values stand over the item's own */
+    settings?: string;
     /** leavesDistance / entersDistance: the distance watched, in feet from `of` ("origin", or a creature's uuid) */
     distance?: {
         within: number | string;

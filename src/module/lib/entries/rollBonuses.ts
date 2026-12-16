@@ -35,7 +35,7 @@ function entryActivity(f: FoundEntry): Activityish | undefined {
   const document = f.document as { item?: Item.Implementation, system?: { activities?: { get(id: string): unknown } }, parent?: unknown };
   const item = document instanceof Item ? document : (document.item ?? (document.parent instanceof Item ? document.parent : undefined));
   if (!f.entry.activity) return "item" in document && document.item ? document as Activityish : undefined;
-  return activityOf(item as Item.Implementation | undefined, f.entry.activity) as Activityish | undefined;
+  return activityOf(item as Item.Implementation | undefined, f.entry.activity, f.entry.settings) as Activityish | undefined;
 }
 
 /** What taking the entry costs: its activity's uses, else its item's (an entry on an item without an activity: the item's) */

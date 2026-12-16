@@ -4,7 +4,7 @@
 
 midi's own functions for modules released with it (api/internals.ts): not a public contract
 
-Defined in `module/api/internals.ts:43`
+Defined in `module/api/internals.ts:45`
 
 ## Namespaces
 
@@ -16,7 +16,9 @@ Defined in `module/api/internals.ts:43`
 
 | Name | Summary |
 |---|---|
+| [actionFields](#actionfields) | *no comment* |
 | [actionLabel](#actionlabel) | *no comment* |
+| [actionModel](#actionmodel) | *no comment* |
 | [actionProblems](#actionproblems) | *no comment* |
 | [activityOvertimeEntries](#activityovertimeentries) | *no comment* |
 | [addWorldTerm](#addworldterm) | *no comment* |
@@ -44,6 +46,7 @@ Defined in `module/api/internals.ts:43`
 | [engineWho](#enginewho) | *no comment* |
 | [entries](#entries) | *no comment* |
 | [entriesOfDocument](#entriesofdocument) | *no comment* |
+| [entryFields](#entryfields) | *no comment* |
 | [entryHomeOf](#entryhomeof) | *no comment* |
 | [entryRoot](#entryroot) | *no comment* |
 | [entrySentence](#entrysentence) | *no comment* |
@@ -83,6 +86,7 @@ Defined in `module/api/internals.ts:43`
 | [regionRulesAsEntries](#regionrulesasentries) | *no comment* |
 | [register](#register) | *no comment* |
 | [registerConfigPart](#registerconfigpart) | *no comment* |
+| [registeredActionKeys](#registeredactionkeys) | *no comment* |
 | [registeredEvents](#registeredevents) | *no comment* |
 | [reportServiceProblem](#reportserviceproblem) | *no comment* |
 | [ruleFor](#rulefor) | *no comment* |
@@ -91,6 +95,7 @@ Defined in `module/api/internals.ts:43`
 | [setOverlayChange](#setoverlaychange) | *no comment* |
 | [setOverlayOpener](#setoverlayopener) | *no comment* |
 | [setRulesOpener](#setrulesopener) | *no comment* |
+| [setSentenceDrawer](#setsentencedrawer) | *no comment* |
 | [specialDurationChoices](#specialdurationchoices) | *no comment* |
 | [storedWhoName](#storedwhoname) | *no comment* |
 | [termName](#termname) | *no comment* |
@@ -103,6 +108,24 @@ Defined in `module/api/internals.ts:43`
 | [writeOverlayFrom](#writeoverlayfrom) | *no comment* |
 
 ## Functions
+
+### actionFields
+
+```ts
+actionFields(type: unknown): Fields | undefined
+```
+
+*No comment in the source.*
+
+**Parameters**
+
+| Name | Type | Description |
+|---|---|---|
+| `type` | `unknown` |  |
+
+**Returns** `Fields | undefined`
+
+Defined in `module/api/internals.ts:58`
 
 ### actionLabel
 
@@ -120,7 +143,25 @@ actionLabel(key: string): string
 
 **Returns** `string`
 
-Defined in `module/api/internals.ts:54`
+Defined in `module/api/internals.ts:56`
+
+### actionModel
+
+```ts
+actionModel(key: string): { model?: ActionModel, initial: Record<string, unknown>, variants?: string, templates?: string }
+```
+
+*No comment in the source.*
+
+**Parameters**
+
+| Name | Type | Description |
+|---|---|---|
+| `key` | `string` |  |
+
+**Returns** `{ model?: ActionModel, initial: Record<string, unknown>, variants?: string, templates?: string }`
+
+Defined in `module/api/internals.ts:57`
 
 ### actionProblems
 
@@ -138,7 +179,7 @@ actionProblems(list: unknown): string[]
 
 **Returns** `string[]`
 
-Defined in `module/api/internals.ts:55`
+Defined in `module/api/internals.ts:62`
 
 ### activityOvertimeEntries
 
@@ -156,7 +197,7 @@ activityOvertimeEntries(effect: ActiveEffect.Implementation): Entry[]
 
 **Returns** `Entry[]`
 
-Defined in `module/api/internals.ts:56`
+Defined in `module/api/internals.ts:63`
 
 ### addWorldTerm
 
@@ -174,7 +215,7 @@ addWorldTerm(term: { fact: VocabularyFact } | { trigger: VocabularyTrigger } | {
 
 **Returns** `Promise<void>`
 
-Defined in `module/api/internals.ts:57`
+Defined in `module/api/internals.ts:64`
 
 ### adoptOverlay
 
@@ -192,7 +233,7 @@ adoptOverlay(item: Item.Implementation): Promise<boolean>
 
 **Returns** `Promise<boolean>`
 
-Defined in `module/api/internals.ts:58`
+Defined in `module/api/internals.ts:65`
 
 ### applyingActivity
 
@@ -210,7 +251,7 @@ applyingActivity(effect: ActiveEffect.Implementation): Activity | undefined
 
 **Returns** `Activity | undefined`
 
-Defined in `module/api/internals.ts:59`
+Defined in `module/api/internals.ts:66`
 
 ### ask
 
@@ -229,7 +270,7 @@ ask(serviceId: string, call: (provider: P) => R | undefined): { id: string, resu
 
 **Returns** `{ id: string, result: R }[]`
 
-Defined in `module/api/internals.ts:60`
+Defined in `module/api/internals.ts:67`
 
 ### askTermWords
 
@@ -248,7 +289,7 @@ askTermWords(title: string, hint: string): Promise<string | undefined>
 
 **Returns** `Promise<string | undefined>`
 
-Defined in `module/api/internals.ts:61`
+Defined in `module/api/internals.ts:68`
 
 ### automationNotes
 
@@ -266,7 +307,7 @@ automationNotes(document: object): AutomationNote[]
 
 **Returns** `AutomationNote[]`
 
-Defined in `module/api/internals.ts:62`
+Defined in `module/api/internals.ts:69`
 
 ### canEditEntries
 
@@ -284,7 +325,7 @@ canEditEntries(document: { isOwner?: boolean } | null | undefined): boolean
 
 **Returns** `boolean`
 
-Defined in `module/api/internals.ts:66`
+Defined in `module/api/internals.ts:73`
 
 ### conditionInWords
 
@@ -302,7 +343,7 @@ conditionInWords(expression: string): string
 
 **Returns** `string`
 
-Defined in `module/api/internals.ts:77`
+Defined in `module/api/internals.ts:84`
 
 ### conditionText
 
@@ -321,7 +362,7 @@ conditionText(expression: string, context?: EntryOptionsContext): { text: string
 
 **Returns** `{ text: string, known: boolean }`
 
-Defined in `module/api/internals.ts:78`
+Defined in `module/api/internals.ts:85`
 
 ### configOptions
 
@@ -340,7 +381,7 @@ configOptions(field: ConfigField, item?: ConfigItem): FieldOption[]
 
 **Returns** `FieldOption[]`
 
-Defined in `module/api/internals.ts:79`
+Defined in `module/api/internals.ts:86`
 
 ### configSchema
 
@@ -358,7 +399,7 @@ configSchema(item: ConfigItem): foundry.data.fields.DataSchema
 
 **Returns** `foundry.data.fields.DataSchema`
 
-Defined in `module/api/internals.ts:80`
+Defined in `module/api/internals.ts:87`
 
 ### contributedEventText
 
@@ -378,7 +419,7 @@ contributedEventText(eventId: string, subject: string, home: EntryHome): string 
 
 **Returns** `string | undefined`
 
-Defined in `module/api/internals.ts:82`
+Defined in `module/api/internals.ts:89`
 
 ### convertOnUse
 
@@ -396,7 +437,7 @@ convertOnUse(item: Item.Implementation): Promise<{ converted: number, problems: 
 
 **Returns** `Promise<{ converted: number, problems: string[] }>`
 
-Defined in `module/api/internals.ts:68`
+Defined in `module/api/internals.ts:75`
 
 ### convertOvertime
 
@@ -414,7 +455,7 @@ convertOvertime(effect: ActiveEffect.Implementation): Promise<{ converted: numbe
 
 **Returns** `Promise<{ converted: number, problems: string[] }>`
 
-Defined in `module/api/internals.ts:67`
+Defined in `module/api/internals.ts:74`
 
 ### convertRegionRules
 
@@ -432,7 +473,7 @@ convertRegionRules(activity: Activity): Promise<number>
 
 **Returns** `Promise<number>`
 
-Defined in `module/api/internals.ts:75`
+Defined in `module/api/internals.ts:82`
 
 ### defineService
 
@@ -451,12 +492,12 @@ defineService(id: string, options: { kind: ServiceKind, label?: string, descript
 
 **Returns** `{ register: (providerId: string, provider: P, providerOptions?: ProviderOptions | undefined) => void; get: () => P | undefined; all: () => …`
 
-Defined in `module/api/internals.ts:83`
+Defined in `module/api/internals.ts:90`
 
 ### describeRuleFor
 
 ```ts
-describeRuleFor(item: ItemLike): { source: string, identifier: string } | { automatedBy: string } | undefined
+describeRuleFor(item: ItemLike): { source: string, identifier: string, alias?: string } | { automatedBy: string } | undefined
 ```
 
 *No comment in the source.*
@@ -467,9 +508,9 @@ describeRuleFor(item: ItemLike): { source: string, identifier: string } | { auto
 |---|---|---|
 | `item` | `ItemLike` |  |
 
-**Returns** `{ source: string, identifier: string } | { automatedBy: string } | undefined`
+**Returns** `{ source: string, identifier: string, alias?: string } | { automatedBy: string } | undefined`
 
-Defined in `module/api/internals.ts:84`
+Defined in `module/api/internals.ts:91`
 
 ### drawRulesSummary
 
@@ -489,7 +530,7 @@ drawRulesSummary(app: TabbedApp, document: Ruled, place?: HTMLElement | null): v
 
 **Returns** `void`
 
-Defined in `module/api/internals.ts:85`
+Defined in `module/api/internals.ts:92`
 
 ### editorSections
 
@@ -501,7 +542,7 @@ editorSections(): EditorSection[]
 
 **Returns** `EditorSection[]`
 
-Defined in `module/api/internals.ts:86`
+Defined in `module/api/internals.ts:93`
 
 ### engineWho
 
@@ -520,7 +561,7 @@ engineWho(who: T, home: EntryHome): T
 
 **Returns** `T`
 
-Defined in `module/api/internals.ts:87`
+Defined in `module/api/internals.ts:94`
 
 ### entries
 
@@ -540,7 +581,7 @@ entries(serviceId: string): { id: string, provider: P }[]
 
 1 more overload in the source.
 
-Defined in `module/api/internals.ts:88`
+Defined in `module/api/internals.ts:95`
 
 ### entriesOfDocument
 
@@ -558,7 +599,19 @@ entriesOfDocument(document: EntryDocument): Entry[]
 
 **Returns** `Entry[]`
 
-Defined in `module/api/internals.ts:89`
+Defined in `module/api/internals.ts:96`
+
+### entryFields
+
+```ts
+entryFields(): Fields
+```
+
+*No comment in the source.*
+
+**Returns** `Fields`
+
+Defined in `module/api/internals.ts:59`
 
 ### entryHomeOf
 
@@ -576,7 +629,7 @@ entryHomeOf(document: unknown): EntryHomeProvider | undefined
 
 **Returns** `EntryHomeProvider | undefined`
 
-Defined in `module/api/internals.ts:90`
+Defined in `module/api/internals.ts:97`
 
 ### entryRoot
 
@@ -594,7 +647,7 @@ entryRoot(document: EntryDocument): Item.Implementation | undefined
 
 **Returns** `Item.Implementation | undefined`
 
-Defined in `module/api/internals.ts:91`
+Defined in `module/api/internals.ts:98`
 
 ### entrySentence
 
@@ -613,7 +666,7 @@ entrySentence(entry: Entry, context: SentenceContext): EntrySentence
 
 **Returns** `EntrySentence`
 
-Defined in `module/api/internals.ts:92`
+Defined in `module/api/internals.ts:99`
 
 ### eventRecord
 
@@ -631,7 +684,7 @@ eventRecord(id: string): EventRecord
 
 **Returns** `EventRecord`
 
-Defined in `module/api/internals.ts:93`
+Defined in `module/api/internals.ts:100`
 
 ### formatRuleText
 
@@ -650,7 +703,7 @@ Rule text: rules written with unquoted keys, and read from that or strict JSON (
 
 **Returns** `string`
 
-Defined in `module/api/internals.ts:64`
+Defined in `module/api/internals.ts:71`
 
 ### i18n
 
@@ -668,7 +721,7 @@ i18n(key: SelectOptionValue): string
 
 **Returns** `string`
 
-Defined in `module/api/internals.ts:94`
+Defined in `module/api/internals.ts:101`
 
 ### isActivity
 
@@ -686,7 +739,7 @@ isActivity(document: EntryDocument): document is EntryDocument & { midiEntries?:
 
 **Returns** `document is EntryDocument & { midiEntries?: unknown[], item?: Item.Implementation }`
 
-Defined in `module/api/internals.ts:95`
+Defined in `module/api/internals.ts:102`
 
 ### isOwnSheet
 
@@ -705,7 +758,7 @@ isOwnSheet(app: unknown, document: unknown): boolean
 
 **Returns** `boolean`
 
-Defined in `module/api/internals.ts:45`
+Defined in `module/api/internals.ts:47`
 
 ### isReactionRule
 
@@ -723,7 +776,7 @@ isReactionRule(entry: { on?: unknown, do?: unknown }): boolean
 
 **Returns** `boolean`
 
-Defined in `module/api/internals.ts:96`
+Defined in `module/api/internals.ts:103`
 
 ### itemOfEffect
 
@@ -741,7 +794,7 @@ itemOfEffect(effect: ActiveEffect.Implementation): ItemLike | undefined
 
 **Returns** `ItemLike | undefined`
 
-Defined in `module/api/internals.ts:97`
+Defined in `module/api/internals.ts:104`
 
 ### matchesRole
 
@@ -760,7 +813,7 @@ matchesRole(document: { type?: string, name?: string, statuses?: Set<string>, id
 
 **Returns** `boolean`
 
-Defined in `module/api/internals.ts:98`
+Defined in `module/api/internals.ts:105`
 
 ### mergeOverlay
 
@@ -779,7 +832,7 @@ mergeOverlay(base: Stored, overlay: Stored): { merged: Stored, marks: OverlayMar
 
 **Returns** `{ merged: Stored, marks: OverlayMarks }`
 
-Defined in `module/api/internals.ts:99`
+Defined in `module/api/internals.ts:106`
 
 ### mountConditionRows
 
@@ -798,7 +851,7 @@ mountConditionRows(host: HTMLElement, options: { value: string, label?: string, 
 
 **Returns** `Promise<void>`
 
-Defined in `module/api/internals.ts:100`
+Defined in `module/api/internals.ts:107`
 
 ### mountEntries
 
@@ -817,7 +870,7 @@ mountEntries(container: HTMLElement, host: EntriesHost): void
 
 **Returns** `void`
 
-Defined in `module/api/internals.ts:101`
+Defined in `module/api/internals.ts:108`
 
 ### onUseConversion
 
@@ -835,7 +888,7 @@ onUseConversion(item: Item.Implementation): { entries: OnUseRule[], problems: st
 
 **Returns** `{ entries: OnUseRule[], problems: string[], remaining: OnUseLine[] }`
 
-Defined in `module/api/internals.ts:69`
+Defined in `module/api/internals.ts:76`
 
 ### onUseTable
 
@@ -853,7 +906,7 @@ A document's on-use macro lines as read (lib/onUseTable.ts)
 
 **Returns** `OnUseTable`
 
-Defined in `module/api/internals.ts:74`
+Defined in `module/api/internals.ts:81`
 
 ### openRulesAt
 
@@ -872,7 +925,7 @@ openRulesAt(doc: Ruled & { uuid: string }, rule?: { uuid: string, id: string }):
 
 **Returns** `ObjectSettings`
 
-Defined in `module/api/internals.ts:123`
+Defined in `module/api/internals.ts:130`
 
 ### optionList
 
@@ -910,7 +963,7 @@ overlayBase(overlay: Item.Implementation, flag: OverlayFlag): Promise<Item.Imple
 
 **Returns** `Promise<Item.Implementation | undefined>`
 
-Defined in `module/api/internals.ts:103`
+Defined in `module/api/internals.ts:110`
 
 ### overlayModeOf
 
@@ -928,7 +981,7 @@ overlayModeOf(item: Item.Implementation): OverlayMode
 
 **Returns** `OverlayMode`
 
-Defined in `module/api/internals.ts:104`
+Defined in `module/api/internals.ts:111`
 
 ### overlayNoteFor
 
@@ -946,7 +999,7 @@ overlayNoteFor(item: Item.Implementation): { name: string, version: string, stan
 
 **Returns** `{ name: string, version: string, stands: boolean, uuid: string } | undefined`
 
-Defined in `module/api/internals.ts:105`
+Defined in `module/api/internals.ts:112`
 
 ### overlayReach
 
@@ -964,7 +1017,7 @@ overlayReach(overlay: Item.Implementation): number
 
 **Returns** `number`
 
-Defined in `module/api/internals.ts:106`
+Defined in `module/api/internals.ts:113`
 
 ### overlayRemovedParts
 
@@ -982,7 +1035,7 @@ overlayRemovedParts(item: Item.Implementation): { activities: Set<string>, effec
 
 **Returns** `{ activities: Set<string>, effects: Set<string> }`
 
-Defined in `module/api/internals.ts:107`
+Defined in `module/api/internals.ts:114`
 
 ### overlaysOn
 
@@ -994,7 +1047,7 @@ overlaysOn(): boolean
 
 **Returns** `boolean`
 
-Defined in `module/api/internals.ts:109`
+Defined in `module/api/internals.ts:116`
 
 ### overlaySummary
 
@@ -1012,7 +1065,7 @@ overlaySummary(overlay: Item.Implementation): Promise<OverlaySummary | undefined
 
 **Returns** `Promise<OverlaySummary | undefined>`
 
-Defined in `module/api/internals.ts:108`
+Defined in `module/api/internals.ts:115`
 
 ### overtimeConversion
 
@@ -1030,7 +1083,7 @@ overtimeConversion(effect: ActiveEffect.Implementation): { entries: ConvertedEnt
 
 **Returns** `{ entries: ConvertedEntry[], problems: string[] }`
 
-Defined in `module/api/internals.ts:76`
+Defined in `module/api/internals.ts:83`
 
 ### overtimeEntries
 
@@ -1049,7 +1102,7 @@ overtimeEntries(effect: ActiveEffect.Implementation, actor: Actor.Implementation
 
 **Returns** `Entry[]`
 
-Defined in `module/api/internals.ts:110`
+Defined in `module/api/internals.ts:117`
 
 ### parseRuleText
 
@@ -1067,7 +1120,7 @@ parseRuleText(text: string): unknown
 
 **Returns** `unknown`
 
-Defined in `module/api/internals.ts:65`
+Defined in `module/api/internals.ts:72`
 
 ### recipe
 
@@ -1085,7 +1138,7 @@ recipe(id: string): Recipe | undefined
 
 **Returns** `Recipe | undefined`
 
-Defined in `module/api/internals.ts:113`
+Defined in `module/api/internals.ts:120`
 
 ### recipeHint
 
@@ -1103,7 +1156,7 @@ recipeHint(r: Recipe): string
 
 **Returns** `string`
 
-Defined in `module/api/internals.ts:114`
+Defined in `module/api/internals.ts:121`
 
 ### recipeLabel
 
@@ -1121,7 +1174,7 @@ recipeLabel(r: Recipe): string
 
 **Returns** `string`
 
-Defined in `module/api/internals.ts:115`
+Defined in `module/api/internals.ts:122`
 
 ### recipesFor
 
@@ -1139,7 +1192,7 @@ recipesFor(home: EntryHome): Recipe[]
 
 **Returns** `Recipe[]`
 
-Defined in `module/api/internals.ts:116`
+Defined in `module/api/internals.ts:123`
 
 ### recognisedTrigger
 
@@ -1158,7 +1211,7 @@ recognisedTrigger(entry: Entry, home: EntryHome): RecognisedTrigger | undefined
 
 **Returns** `RecognisedTrigger | undefined`
 
-Defined in `module/api/internals.ts:117`
+Defined in `module/api/internals.ts:124`
 
 ### refreshCreatureKinds
 
@@ -1188,7 +1241,7 @@ regionRuleCount(activity: Activity): number
 
 **Returns** `number`
 
-Defined in `module/api/internals.ts:111`
+Defined in `module/api/internals.ts:118`
 
 ### regionRulesAsEntries
 
@@ -1206,7 +1259,7 @@ regionRulesAsEntries(rules: readonly RegionRule[] | undefined | null): Entry[]
 
 **Returns** `Entry[]`
 
-Defined in `module/api/internals.ts:112`
+Defined in `module/api/internals.ts:119`
 
 ### register
 
@@ -1229,7 +1282,7 @@ register(serviceId: string, providerId: string, provider: P, options?: ProviderO
 
 1 more overload in the source.
 
-Defined in `module/api/internals.ts:118`
+Defined in `module/api/internals.ts:125`
 
 ### registerConfigPart
 
@@ -1248,7 +1301,19 @@ registerConfigPart(id: string, definition: ConfigPartDefinition): () => void
 
 **Returns** `() => void`
 
-Defined in `module/api/internals.ts:119`
+Defined in `module/api/internals.ts:126`
+
+### registeredActionKeys
+
+```ts
+registeredActionKeys(): string[]
+```
+
+*No comment in the source.*
+
+**Returns** `string[]`
+
+Defined in `module/api/internals.ts:60`
 
 ### registeredEvents
 
@@ -1260,7 +1325,7 @@ registeredEvents(): EventRecord[]
 
 **Returns** `EventRecord[]`
 
-Defined in `module/api/internals.ts:120`
+Defined in `module/api/internals.ts:127`
 
 ### reportServiceProblem
 
@@ -1281,7 +1346,7 @@ reportServiceProblem(serviceId: string, providerId: string, message: string, err
 
 **Returns** `void`
 
-Defined in `module/api/internals.ts:121`
+Defined in `module/api/internals.ts:128`
 
 ### ruleFor
 
@@ -1299,7 +1364,7 @@ ruleFor(item: ItemLike | undefined | null): Registered | undefined
 
 **Returns** `Registered | undefined`
 
-Defined in `module/api/internals.ts:122`
+Defined in `module/api/internals.ts:129`
 
 ### rulesInWords
 
@@ -1317,7 +1382,7 @@ rulesInWords(document: Item.Implementation | ActiveEffect.Implementation | Activ
 
 **Returns** `RulesGroup[]`
 
-Defined in `module/api/internals.ts:124`
+Defined in `module/api/internals.ts:131`
 
 ### sectionValues
 
@@ -1336,7 +1401,7 @@ sectionValues(id: string, data: Record<string, unknown>): Record<string, unknown
 
 **Returns** `Record<string, unknown> | undefined`
 
-Defined in `module/api/internals.ts:125`
+Defined in `module/api/internals.ts:132`
 
 ### setOverlayChange
 
@@ -1356,7 +1421,7 @@ setOverlayChange(overlay: Item.Implementation, index: number, value: string | un
 
 **Returns** `Promise<void>`
 
-Defined in `module/api/internals.ts:126`
+Defined in `module/api/internals.ts:133`
 
 ### setOverlayOpener
 
@@ -1374,7 +1439,7 @@ setOverlayOpener(open: (overlay: Item.Implementation) => void): void
 
 **Returns** `void`
 
-Defined in `module/api/internals.ts:127`
+Defined in `module/api/internals.ts:134`
 
 ### setRulesOpener
 
@@ -1392,7 +1457,25 @@ setRulesOpener(open: RulesOpener): () => void
 
 **Returns** `() => void`
 
-Defined in `module/api/internals.ts:128`
+Defined in `module/api/internals.ts:135`
+
+### setSentenceDrawer
+
+```ts
+setSentenceDrawer(drawer: SentenceDrawer | undefined): void
+```
+
+*No comment in the source.*
+
+**Parameters**
+
+| Name | Type | Description |
+|---|---|---|
+| `drawer` | `SentenceDrawer \| undefined` |  |
+
+**Returns** `void`
+
+Defined in `module/api/internals.ts:61`
 
 ### storedWhoName
 
@@ -1410,7 +1493,7 @@ storedWhoName(who: string): string
 
 **Returns** `string`
 
-Defined in `module/api/internals.ts:130`
+Defined in `module/api/internals.ts:137`
 
 ### termName
 
@@ -1428,7 +1511,7 @@ termName(words: string): string
 
 **Returns** `string`
 
-Defined in `module/api/internals.ts:131`
+Defined in `module/api/internals.ts:138`
 
 ### triggerGroups
 
@@ -1447,7 +1530,7 @@ triggerGroups(home: EntryHome, registered: readonly string[]): TriggerGroup[]
 
 **Returns** `TriggerGroup[]`
 
-Defined in `module/api/internals.ts:132`
+Defined in `module/api/internals.ts:139`
 
 ### triggersFor
 
@@ -1465,7 +1548,7 @@ triggersFor(type: string): Set<string>
 
 **Returns** `Set<string>`
 
-Defined in `module/api/internals.ts:134`
+Defined in `module/api/internals.ts:141`
 
 ### triggerTypeOf
 
@@ -1483,7 +1566,7 @@ triggerTypeOf(document: unknown): string
 
 **Returns** `string`
 
-Defined in `module/api/internals.ts:133`
+Defined in `module/api/internals.ts:140`
 
 ### unusedRuleFor
 
@@ -1501,7 +1584,7 @@ unusedRuleFor(item: ItemLike | undefined | null): { source: string, by: string }
 
 **Returns** `{ source: string, by: string } | undefined`
 
-Defined in `module/api/internals.ts:135`
+Defined in `module/api/internals.ts:142`
 
 ### workingItem
 
@@ -1519,7 +1602,7 @@ workingItem(data: Record<string, unknown>): Item.Implementation
 
 **Returns** `Item.Implementation`
 
-Defined in `module/api/internals.ts:136`
+Defined in `module/api/internals.ts:143`
 
 ### writeOverlayFrom
 
@@ -1539,7 +1622,7 @@ writeOverlayFrom(overlay: Item.Implementation, working: Item.Implementation, bas
 
 **Returns** `Promise<string[]>`
 
-Defined in `module/api/internals.ts:137`
+Defined in `module/api/internals.ts:144`
 
 ## Variables
 
@@ -1551,7 +1634,7 @@ ConditionBuilder: class ConditionBuilder
 
 *No comment in the source.*
 
-Defined in `module/api/internals.ts:53`
+Defined in `module/api/internals.ts:55`
 
 ### CONFIG_PARTS
 
@@ -1561,7 +1644,7 @@ CONFIG_PARTS: { readonly search: 10; readonly access: 15; readonly lock: 20; rea
 
 *No comment in the source.*
 
-Defined in `module/api/internals.ts:50`
+Defined in `module/api/internals.ts:52`
 
 ### configSettings
 
@@ -1571,7 +1654,7 @@ configSettings: ConfigSettings
 
 *No comment in the source.*
 
-Defined in `module/api/internals.ts:81`
+Defined in `module/api/internals.ts:88`
 
 ### onUseMacroOptions
 
@@ -1581,7 +1664,7 @@ onUseMacroOptions: SelectOptions
 
 *No comment in the source.*
 
-Defined in `module/api/internals.ts:102`
+Defined in `module/api/internals.ts:109`
 
 ### specialDurationChoices
 
@@ -1591,7 +1674,7 @@ specialDurationChoices: Record<string, string>
 
 *No comment in the source.*
 
-Defined in `module/api/internals.ts:129`
+Defined in `module/api/internals.ts:136`
 
 ### version
 
@@ -1601,4 +1684,4 @@ version: number
 
 Raised when a name here is removed or changes what it means: a module built on another number says so and doesn't load
 
-Defined in `module/api/internals.ts:41`
+Defined in `module/api/internals.ts:43`

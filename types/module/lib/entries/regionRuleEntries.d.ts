@@ -5,6 +5,7 @@ export declare const AREA_EVENTS: Readonly<{
     readonly exit: "area.left";
     readonly turnStart: "area.turnStart";
     readonly turnEnd: "area.turnEnd";
+    readonly moved: "area.moved";
 }>;
 export type AreaTrigger = keyof typeof AREA_EVENTS;
 export declare const isAreaEvent: (eventId: unknown) => boolean;

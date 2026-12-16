@@ -522,6 +522,15 @@ export declare const midiLoadApi: {
         report: typeof import("./module/lib/entries/rules.js").rulesReport;
         register: typeof import("./module/lib/entries/rules.js").registerRule;
         for: typeof import("./module/lib/entries/rules.js").describeRuleFor;
+        aliases: {
+            register: typeof import("./module/lib/entries/rules.js").registerAliases;
+            of: typeof import("./module/lib/entries/rules.js").aliasOf;
+            registered: () => {
+                [k: string]: {
+                    [x: string]: string;
+                };
+            };
+        };
         sources: () => {
             source: string;
             identifier: string;
@@ -926,6 +935,11 @@ export declare const midiLoadApi: {
         };
         readonly ConditionBuilder: typeof ConditionBuilder;
         readonly actionLabel: typeof import("./module/lib/entries/engine.js").actionLabel;
+        readonly actionModel: typeof import("./module/lib/entries/engine.js").actionModel;
+        readonly actionFields: typeof import("./module/lib/entries/entryModel.js").actionFields;
+        readonly entryFields: typeof import("./module/lib/entries/entryModel.js").entryFields;
+        readonly registeredActionKeys: typeof import("./module/lib/entries/engine.js").registeredActionKeys;
+        readonly setSentenceDrawer: typeof import("./module/apps/entriesOutline.js").setSentenceDrawer;
         readonly actionProblems: typeof import("./module/lib/entries/engine.js").actionProblems;
         readonly activityOvertimeEntries: typeof import("./module/lib/entries/overtime.js").activityOvertimeEntries;
         readonly addWorldTerm: typeof import("./module/lib/entries/vocabulary.js").addWorldTerm;

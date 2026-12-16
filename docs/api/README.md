@@ -45,6 +45,7 @@ Laid out as Foundry's API reference is: namespaces, classes, functions and varia
 | [MidiQOL.requests](namespaces/requests.md) | *no comment* |
 | [MidiQOL.rollRequests](namespaces/rollRequests.md) | Roll requests (saves, checks, a module's kinds): a whole request, its parts, the kinds, midi's own adapters |
 | [MidiQOL.rules](namespaces/rules.md) | Rules as data: entries for an item by its identifier, registered by a source; overlay items registered as rules; the automation report |
+| [MidiQOL.rules.aliases](namespaces/rules-aliases.md) | Other identifiers of the same items: `register(source, { <other identifier>: <identifier> })`, `of(identifier)`, `registered()` by source |
 | [MidiQOL.services](namespaces/services.md) | midi's service registry: the behaviours other modules may replace, wrap, extend or use, and modules' own services |
 | [MidiQOL.settings](namespaces/settings.md) | The settings registry: every setting declared once; modules register their own (shown in the panel's Modules tab) |
 | [MidiQOL.settings.overview](namespaces/settings-overview.md) | The Table settings' Overview: features with their levels, profiles, setting levels, opening the panel at a section |
@@ -100,12 +101,12 @@ How many names the source describes. The rest are listed in [Missing comments](m
 | Section | Described | Total |
 |---|---|---|
 | MidiQOL top-level members | 214 | 218 |
-| MidiQOL namespace members | 227 | 419 |
-| MidiQOL namespaces | 42 | 49 |
+| MidiQOL namespace members | 229 | 427 |
+| MidiQOL namespaces | 43 | 50 |
 | Class members | 248 | 525 |
 | Points | 5 | 5 |
 | Services | 47 | 47 |
 | Rule events | 58 | 58 |
-| Rule actions | 39 | 39 |
+| Rule actions | 38 | 39 |
 | Tags | 50 | 50 |
 | Hooks | 12 | 63 |

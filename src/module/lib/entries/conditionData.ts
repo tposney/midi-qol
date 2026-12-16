@@ -253,7 +253,7 @@ export function entryConditionExtras(f: FoundEntry, context: EventContext, apply
   const entry: Record<string, unknown> = { owner: f.actor };
   if (effect) entry.origin = originView(effect, applyingActivity, originActor);
   // The item's automation settings (lib/entries/config.ts)
-  extra.config = configValues(entryItem(f));
+  extra.config = configValues(entryItem(f), f.entry.settings);
   return { extra, entry };
 }
 

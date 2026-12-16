@@ -44,7 +44,7 @@ actionQueue: Semaphore
 
 *No comment in the source.*
 
-Defined in `globals.ts:1032`
+Defined in `globals.ts:1034`
 
 ### activityTypes
 
@@ -54,7 +54,7 @@ activityTypes: Record<string, { documentClass?: unknown; }> & { MidiActivityMixi
 
 dnd5e's activity type entries (CONFIG.DND5E.activityTypes), whose classes carry midi's members
 
-Defined in `globals.ts:1034`
+Defined in `globals.ts:1036`
 
 ### apiVersion
 
@@ -104,7 +104,7 @@ currentConfigSettings: ConfigSettings
 
 midi's current settings (ConfigSettings), read live
 
-Defined in `globals.ts:1049`
+Defined in `globals.ts:1051`
 
 ### enableWorkflow
 
@@ -164,7 +164,7 @@ midiBonusActionEffect: ActiveEffect<"base" | ModuleSubType>
 
 The bonus action marker effect, built from the `bonusaction` status at ready when bonus actions are enforced
 
-Defined in `globals.ts:1041`
+Defined in `globals.ts:1043`
 
 ### midiFlags
 
@@ -184,7 +184,7 @@ midiFlankedEffect: ActiveEffect<"base" | ModuleSubType>
 
 The Flanked status effect, built at ready and rebuilt when the flanking settings change
 
-Defined in `globals.ts:1043`
+Defined in `globals.ts:1045`
 
 ### midiFlankingEffect
 
@@ -194,7 +194,7 @@ midiFlankingEffect: ActiveEffect<"base" | ModuleSubType>
 
 The Flanking status effect, built at ready and rebuilt when the flanking settings change
 
-Defined in `globals.ts:1045`
+Defined in `globals.ts:1047`
 
 ### midiPropertiesOptions
 
@@ -214,7 +214,7 @@ midiReactionEffect: ActiveEffect<"base" | ModuleSubType>
 
 The reaction marker effect, built from the `reaction` status at ready when reactions are enforced
 
-Defined in `globals.ts:1047`
+Defined in `globals.ts:1049`
 
 ### MidiRegionActivityBehaviorType
 
@@ -224,7 +224,7 @@ MidiRegionActivityBehaviorType: typeof MidiRegionActivityBehaviorType
 
 `midi-qol.regionActivity`: what an area does to the tokens entering or leaving it, or on their turns in it. Once its filters pass (who it affects, reach, line of effect) it raises the area's event for the rules of the activity that placed it (`engine`; lib/entries/areaEvents.ts), then runs its own `rules`: the uses midi itself gives an area (an over-time activity's, a barrier's side), each { trigger, action: "useActivity", targetUuid }. Effects applied while inside are dnd5e's `applyActiveEffect` behaviour, created alongside (see `attachRegionActivityBehavior`). A region placed before areas had rules has neither `engine` nor anything but `rules`, effects among them.
 
-Defined in `module/regionBehaviors/MidiRegionActivityBehaviorType.ts:44`
+Defined in `module/regionBehaviors/MidiRegionActivityBehaviorType.ts:45`
 
 ### MidiRegionLightBehaviorType
 
@@ -244,7 +244,7 @@ midiSoundSettings: Record<string, any>
 
 The world setting MidiSoundSettings: midi's sound configuration
 
-Defined in `globals.ts:1051`
+Defined in `globals.ts:1053`
 
 ### MQdefaultDamageType
 
@@ -254,7 +254,7 @@ MQdefaultDamageType: string
 
 The damage type of an untyped damage roll when the use has nothing typed to take one from: "none" (midi's No Type)
 
-Defined in `globals.ts:1039`
+Defined in `globals.ts:1041`
 
 ### MQOnUseOptions
 
@@ -284,7 +284,7 @@ updatesCache: Record<string, object>
 
 Each card's changes not yet written, by uuid
 
-Defined in `globals.ts:1054`
+Defined in `globals.ts:1056`
 
 ### WallsBlockConditions
 

@@ -1,5 +1,4 @@
 import type { Activity } from "../../../globals.js";
-import { itemEffect } from "../effectSource.js";
 import { MODULE_ID } from "../../../midi-qol.js";
 import { fromActorUuid } from "../../utils.js";
 import { preferredActiveGM, updateDocument } from "../../GMAction.js";
@@ -8,7 +7,7 @@ import { tokenFor } from "../tokenResolver.js";
 import { allItemEntries, applyingActivity, collectEntries, registerActivityEntryReader, registerEvent, runEvent, type ActionRun, type EventContext } from "./engine.js";
 import { AREA_EVENTS, isAreaEvent, onArea, regionRulesAsEntries, type AreaTrigger, type RegionRule } from "./regionRuleEntries.js";
 import type { Entry, EntryAction, FoundEntry } from "./types.js";
-import { activityOf } from "./config.js";
+import { activityOf, effectOf } from "./config.js";
 import { crossesArea, pointOf } from "../barrierUses.js";
 import type { Workflow } from "../../Workflow.js";
 
@@ -56,10 +55,8 @@ function itemOf(activity: Activity): Item.Implementation | undefined {
 }
 
 /** One of the item's activities as an area's rule names it; "this": the activity that placed the area */
-const areaActivityOf = (item: Item.Implementation | undefined, ref: unknown, own?: Activity): Activity | undefined => ref === "this" ? own : activityOf(item, ref);
+const areaActivityOf = (item: Item.Implementation | undefined, ref: unknown, own?: Activity, scope?: string): Activity | undefined => ref === "this" ? own : activityOf(item, ref, scope);
 
-/** One of the item's effects by its id, else its name */
-const effectOf = itemEffect;
 
 /** The activity that placed an area: the behaviour's own record, else the region's (dnd5e's flag) */
 export function areaActivity(area: Pick<AreaBehaviour, "region" | "activityUuid">): Activity | undefined {
@@ -88,7 +85,7 @@ const toCreature = (action: EntryAction) => action.to === "target" || action.to 
 /** An action that applies one of the item's effects to the creature in the area, under no condition */
 function plainApply(entry: Entry, action: EntryAction, item: Item.Implementation | undefined): ActiveEffect.Implementation | undefined {
   if (entry.if || entry.offer || entry.limit || entry.cost || action.if || action.type !== "effect" || action.mode !== "apply" || !toCreature(action)) return undefined;
-  return effectOf(item, action.what);
+  return effectOf(item, action.what, entry.settings);
 }
 
 /**
@@ -116,7 +113,7 @@ function givenByDnd5e(entry: Entry, item: Item.Implementation | undefined, enter
   if (on[0] === AREA_EVENTS.entry) return entry.do.every(action => !!plainApply(entry, action, item));
   if (on[0] !== AREA_EVENTS.exit || entry.if) return false;
   return entry.do.every(action => {
-    const effect = action.type === "effect" && action.mode === "remove" && !action.if && toCreature(action) ? effectOf(item, action.what) : undefined;
+    const effect = action.type === "effect" && action.mode === "remove" && !action.if && toCreature(action) ? effectOf(item, action.what, entry.settings) : undefined;
     return !!effect && entered.has(effect);
   });
 }
@@ -133,17 +130,17 @@ export function areaNeedsRules(activity: Activity, targetCondition: string | und
 /** The activities the area's rules use (their damage types may need choosing once, as the area is made) */
 export function areaUsedActivities(activity: Activity): Activity[] {
   const used = new Set<Activity>();
-  const walk = (actions: readonly EntryAction[] | undefined) => {
+  const walk = (actions: readonly EntryAction[] | undefined, scope: string | undefined) => {
     for (const action of actions ?? []) {
       if (action.type === "use") {
-        const target = areaActivityOf(itemOf(activity), action.activity, activity);
+        const target = areaActivityOf(itemOf(activity), action.activity, activity, scope);
         if (target) used.add(target);
       }
-      walk(action.then);
-      walk(action.else);
+      walk(action.then, scope);
+      walk(action.else, scope);
     }
   };
-  for (const { entry } of areaEntries(activity)) walk(entry.do);
+  for (const { entry } of areaEntries(activity)) walk(entry.do, entry.settings);
   return [...used];
 }
 
@@ -205,7 +202,7 @@ export async function areaUseAction(run: ActionRun): Promise<boolean> {
   const state = areaOf(run);
   const token = run.context.target;
   if (!state || !token) return false;
-  const activity = areaActivityOf(foundItem(run.found), run.action.activity, run.found.home === "activity" ? run.found.document as unknown as Activity : run.context.activity);
+  const activity = areaActivityOf(foundItem(run.found), run.action.activity, run.found.home === "activity" ? run.found.document as unknown as Activity : run.context.activity, run.found.entry.settings);
   const uuid = (activity as Named | undefined)?.uuid;
   if (!uuid) {
     console.warn(`midi-qol | entry ${run.found.entry.id}: no activity ${String(run.action.activity)}`);
@@ -223,7 +220,7 @@ export async function areaEffectAction(run: ActionRun): Promise<boolean> {
   const token = run.context.target;
   const { action } = run;
   if (!state || !token || !toCreature(action) || (action.mode !== "apply" && action.mode !== "remove")) return false;
-  const effect = effectOf(foundItem(run.found), action.what);
+  const effect = effectOf(foundItem(run.found), action.what, run.found.entry.settings);
   const uuid = effect?.uuid;
   if (!effect || !uuid) return false;
   // dnd5e's apply-effect behaviour gives and takes the effects of entry when nothing else limits whom

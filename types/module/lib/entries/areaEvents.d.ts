@@ -2,6 +2,7 @@ import type { Activity } from "../../../globals.js";
 import { type ActionRun } from "./engine.js";
 import { isAreaEvent } from "./regionRuleEntries.js";
 import type { FoundEntry } from "./types.js";
+import type { Workflow } from "../../Workflow.js";
 /** What the area's behaviour gives its rules */
 export interface AreaBehaviour {
     region?: RegionDocument.Implementation;
@@ -10,7 +11,12 @@ export interface AreaBehaviour {
     sourceActorUuid: string;
     targetCondition: string;
     castLevel?: number;
-    _useActivity(token: TokenDocument.Implementation, activityUuid: string, turn?: string): Promise<void>;
+    /** The cast's choices (choices.<id>) */
+    choices?: Record<string, unknown>;
+    _useActivity(token: TokenDocument.Implementation, activityUuid: string, turn?: string, at?: {
+        x: number;
+        y: number;
+    }): Promise<void>;
     _applyEffect(token: TokenDocument.Implementation, effectUuid: string): Promise<void>;
     _removeEffect(token: TokenDocument.Implementation, effectUuid: string): Promise<void>;
 }
@@ -32,8 +38,10 @@ export declare function enteredEffects(activity: Activity): ActiveEffect.Impleme
 export declare function areaNeedsRules(activity: Activity, targetCondition: string | undefined): boolean;
 /** The activities the area's rules use (their damage types may need choosing once, as the area is made) */
 export declare function areaUsedActivities(activity: Activity): Activity[];
-/** The area's event for a creature in it; `turn` ("round.turn") the turn a turn event belongs to */
-export declare function raiseAreaEvent(area: AreaBehaviour, token: TokenDocument.Implementation, trigger: string, turn?: string): Promise<void>;
+/** A creature moved into or within the area (Spike Growth) */
+export declare const AREA_MOVED: "area.moved";
+/** The area's event for a creature in it; `turn` ("round.turn") the turn a turn event belongs to; `data` the event's own fields */
+export declare function raiseAreaEvent(area: AreaBehaviour, token: TokenDocument.Implementation, trigger: string, turn?: string, data?: Record<string, unknown>): Promise<void>;
 /** `use` at an area's event: the area's use of the activity on the creature. False: not an area's event (the action's usual handler runs) */
 export declare function areaUseAction(run: ActionRun): Promise<boolean>;
 /** `effect` at an area's event, of one of the item's effects on the creature: applied or removed as the area's. False: the action's usual handler runs */
@@ -54,6 +62,13 @@ export interface AreaSnapshot {
     elevation: number;
     counts: Record<string, number>;
 }
+/** A use's line to a target crosses the area: the area's rules answer the target's cover from it (Wind Wall) */
+export declare const AREA_COVER = "area.cover";
+/**
+ * The use's targets whose line from the user crosses an area with `area.cover` rules: those rules run for each, the
+ * use as the use and the target as `target`, so a `cover` action gives the target cover from this use
+ */
+export declare function raiseAreaCover(workflow: Workflow): Promise<void>;
 /** The counts kept on an area (a rule's `state` with `where: "area"`) */
 export declare function areaCounts(region: RegionDocument.Implementation | null | undefined): Record<string, number>;
 /** An area as its rules read it: its creatures, centre, elevation and counts */

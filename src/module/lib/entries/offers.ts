@@ -79,7 +79,7 @@ export function entryActivity(f: FoundEntry): Usable | undefined {
   const document = docOf(f);
   const item = document instanceof Item ? document : document.item ?? (document.parent instanceof Item ? document.parent : undefined);
   if (!f.entry.activity) return document.item ? document as Usable : undefined;
-  return activityOf(item as Item.Implementation | undefined, f.entry.activity) as Usable | undefined;
+  return activityOf(item as Item.Implementation | undefined, f.entry.activity, f.entry.settings) as Usable | undefined;
 }
 
 /** The entry's activity's own consumption (dnd5e's targets: Font of Magic's uses for a Metamagic option), if it has any */

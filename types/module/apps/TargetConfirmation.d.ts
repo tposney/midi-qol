@@ -24,6 +24,7 @@ export declare class TargetConfirmationDialog extends TargetConfirmationDialog_b
     static PARTS: {
         main: {
             template: string;
+            scrollable: string[];
         };
         footer: {
             template: string;
@@ -73,5 +74,8 @@ export declare class TargetConfirmationDialog extends TargetConfirmationDialog_b
 export type TargetConfirmationOptions = Partial<ApplicationV2.Configuration> & {
     callback?: (value: unknown) => void;
     workflowOptions?: WorkflowOptions;
+    title?: string;
+    /** Any creature may be targeted, whatever the activity targets (a rule's choice of creatures) */
+    anyCreature?: boolean;
 };
 export {};

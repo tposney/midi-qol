@@ -19,6 +19,8 @@ export interface Rule {
      * its id); an Adventure import keeps both
      */
     itemIds?: string[];
+    /** Only an item with all of these activities (ids): the ones an overlay's changes set fields of. Not a narrowing */
+    needsActivities?: string[];
     entries?: Entry[];
     activities?: {
         match: RoleMatch;
@@ -41,6 +43,19 @@ interface Registered {
 }
 /** The sources with a rule registered */
 export declare function ruleSources(): string[];
+/** Called when the aliases change (overlays.ts: what overlays added to the world's items is looked at again) */
+export declare function onAliasesChanged(listener: () => void): void;
+/**
+ * Registers a source's aliases, in place of those it registered before
+ * @param source who provides them: a module's id, or "world"
+ * @param table other identifier -> the identifier its rules are filed under
+ * @returns a function that takes them away
+ */
+export declare function registerAliases(source: string, table: Record<string, string>): () => void;
+/** The identifier an identifier is an alias of, if any */
+export declare function aliasOf(identifier: string | undefined): string | undefined;
+/** The identifiers an item's rules and overlays are looked up under: its own, then the one it is an alias of */
+export declare function ruleIdentifiers(item: ItemLike | undefined | null): string[];
 export declare function registerRule(source: string, rule: Rule, { appliesTo }?: {
     appliesTo?: (item: ItemLike) => boolean;
 }): () => void;
@@ -51,9 +66,14 @@ export interface RuleScope {
     type?: string;
     hasActivities?: string[];
     itemIds?: string[];
+    needsActivities?: string[];
 }
-/** Whether a rule's (an overlay's) ruleset, type, activities and item ids fit the item */
+/** The activities a rule (an overlay) needs that the item lacks: an item of its identifier built another way (an older copy) */
+export declare function missingActivities(scope: RuleScope | undefined, item: ItemLike): string[];
+/** Whether a rule's (an overlay's) scope fits the item, and the item has the activities it needs */
 export declare function scopeFits(scope: RuleScope | undefined, item: ItemLike): boolean;
+/** Whether a rule (an overlay) is for the item but the item lacks an activity it needs */
+export declare function scopeMisfits(scope: RuleScope | undefined, item: ItemLike): boolean;
 /** A scope for some items only (by their activities or ids): it stands over its source's general one */
 export declare const isNarrowed: (scope: RuleScope | undefined) => boolean;
 /** A leftover identifier (a copy's `feature`, `new-item`) is matched only by a rule or overlay narrowed to the item */
@@ -81,6 +101,8 @@ export declare function matchesRole(document: {
 }, match: RoleMatch): boolean;
 /** The item an effect belongs to: its parent (a transfer effect), else the item its origin names (an applied one) */
 export declare function itemOfEffect(effect: ActiveEffect.Implementation): ItemLike | undefined;
+/** The creature type of the creature whose item made the effect (a Vampire's charm: undead) */
+export declare function effectCreatorType(effect: ActiveEffect.Implementation): string | undefined;
 /** A midi flag of an effect: its own, else what its item's rule says of its role (an overlay's effect of that name) */
 export declare function effectFlag(effect: ActiveEffect.Implementation, key: string): unknown;
 /**
@@ -90,6 +112,7 @@ export declare function effectFlag(effect: ActiveEffect.Implementation, key: str
 export declare function describeRuleFor(item: ItemLike): {
     source: string;
     identifier: string;
+    alias?: string;
 } | {
     automatedBy: string;
 } | undefined;
@@ -117,7 +140,16 @@ export interface OverlayChange {
     key: string;
     value: string;
     type?: string;
+    /** An activity's field: the item need not have that activity (the overlay names several versions' activities) */
+    optional?: boolean;
 }
+/**
+ * The activities (ids) an item must have for the overlay to apply to it: those its changes set fields of, but for
+ * a change marked optional and the activities the overlay brings itself
+ */
+export declare function overlayNeeds(overlay: ItemLike): string[];
+/** An overlay's scope: its flag's, with the activities its changes need */
+export declare function overlayScope(overlay: ItemLike): RuleScope | undefined;
 export interface OverlayRemoval {
     kind: "activity" | "effect";
     name: string; /** An activity's type */
@@ -142,6 +174,16 @@ export declare const rulesApi: {
     report: typeof rulesReport;
     register: typeof registerRule;
     for: typeof describeRuleFor;
+    /** Other identifiers of the same items: `register(source, { <other identifier>: <identifier> })`, `of(identifier)`, `registered()` by source */
+    aliases: {
+        register: typeof registerAliases;
+        of: typeof aliasOf;
+        registered: () => {
+            [k: string]: {
+                [x: string]: string;
+            };
+        };
+    };
     sources: () => {
         source: string;
         identifier: string;

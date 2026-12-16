@@ -1533,11 +1533,6 @@ export declare class Workflow {
     /** A target's portrait image (player portrait preference, video thumbnails) */
     protected getTargetPortraitImage(target: TokenOrDocument): Promise<string>;
     /**
-     * Sculpt Spells and Careful Spell (2024): an area use's creatures targeted before casting are the caster's choice.
-     * They succeed on the save and take no damage where a save halves it.
-     */
-    protected checkSculptOrCarefulSpells(target: TokenOrDocument): boolean;
-    /**
      * Build and store a target's save display entry (advantage, cover, roll HTML). `totalCover`: an automatic save,
      * shown as ∞.
      */
@@ -1700,7 +1695,7 @@ export declare class Workflow {
      * and what midi's own adapters need (`options.midi`)
      */
     protected saveRollTarget(target: TokenOrDocument, saveDetails: SaveDetails, rollInfo: QueueSaveRollOptions["rollInfo"], isMagicSave: boolean, whisper: boolean, simulate: boolean): RollTarget;
-    /** Where cover from the use's area is measured: its region's origin and floor (a template's uuid read as its region's) */
+    /** Where cover from the use's area is measured: its region's origin (a template's uuid read as its region's); none: from the caster */
     protected templateCoverOrigin(): {
         x: number;
         y: number;
@@ -2076,7 +2071,11 @@ export declare class TrapWorkflow extends Workflow {
     } | undefined, _trapSound?: {
         playlist: string;
         sound: string;
-    } | undefined, event?: any, _storeWorkflow?: boolean);
+    } | undefined, event?: any, _storeWorkflow?: boolean, 
+    /** For a use already under way (completeActivityUse's templateLocation): that use runs it, it doesn't start itself */
+    use?: {
+        workflowOptions?: WorkflowOptions;
+    } | undefined);
     get workflowType(): string;
     stateAfter(event: WorkflowEvent): WorkflowState;
 }

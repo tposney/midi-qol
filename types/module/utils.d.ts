@@ -1,3 +1,4 @@
+import { type TargetACContribution } from "./services/targetAC/service.js";
 import { type RangeCheckResult } from "./services/range/service.js";
 import { DialogCountdown } from "./lib/dialogCountdown.js";
 import type { EntryCover } from "./lib/entries/serviceEvents.js";
@@ -111,6 +112,11 @@ export declare function calculateDamageAmounts(damageDetail: DamageDescription[]
     vitality: number;
     tempMax: number;
 };
+/**
+ * Hit points as a whole number, rounded toward zero. DR spread over several entries leaves float error
+ * (13 - 5 as 7.999...), which is rounded off first so it doesn't cost a point.
+ */
+export declare function wholeHP(value: number): number;
 /** What a damage detail does to these hit points, as midi applies it: the damage list's figures and the hit point update both come from here. */
 export declare function hpChangeFromDetail(damageDetail: DamageDescription[], hp: {
     value: number;
@@ -496,6 +502,13 @@ export type MidiOptions = {
     fumble?: boolean | number;
     recomputeAdvantage?: boolean;
     ignoreUserTargets?: boolean;
+    /** An area activity's template placed here, no placement asked (the use runs as a trap's): its targets are those inside */
+    templateLocation?: {
+        x: number;
+        y: number;
+        direction?: number;
+        removeDelay?: number;
+    };
     isConcentrationCheck?: boolean;
     isCritical?: boolean;
     isDummy?: boolean;
@@ -523,6 +536,8 @@ export type MidiOptions = {
     saveItem?: Item.Implementation;
     saveItemUuid?: string;
     saveActivityUuid?: string;
+    /** A save or check a rule makes: the uuid of the effect whose rule asked for it (roll.preRoll's event.against) */
+    against?: string;
     /** A failed save's bonuses are asked later, with its saveFailed reactions (not in the roll) */
     failBonusesWithReactions?: boolean;
     simulate?: boolean;
@@ -819,17 +834,21 @@ export interface TargetACResult {
     effectiveCoverBonus: number;
     coverIgnored: boolean;
     targetACMod: number;
+    contributions: TargetACContribution[];
+    contributed: number;
 }
 /**
  * Compute the effective AC for a target, reconciling status-based cover with module-computed
  * cover (status acts as minimum), applying attack-specific reductions (ignoreFullCover,
- * sharpShooter, spellSniper, ignoreCover), and incorporating targetACMod.
+ * sharpShooter, spellSniper, ignoreCover), and incorporating targetACMod and the targetAC service's contributions.
  */
 export declare function computeTargetAC(attacker: Token, target: Token, activity: Activity | undefined, options?: {
     ignoreCover?: boolean;
     targetACMod?: number;
     /** What the use's entries say about this target's cover */
     entryCover?: EntryCover;
+    /** The use, at its hit check */
+    workflow?: unknown;
 }): TargetACResult;
 export type FastForwardRollType = "attack" | "damage" | "check" | "save" | "skill" | "tool";
 export declare function isAutoFastForward(rollType: FastForwardRollType, { workflow, user }?: {

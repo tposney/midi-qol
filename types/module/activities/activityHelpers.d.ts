@@ -172,6 +172,17 @@ export declare function regionShapeOrigin(regionDoc: RegionDocument.Implementati
     x: number;
     y: number;
 } | undefined;
+/**
+ * Where an area spreads from, for the cover of a save against it: its shape's origin, at the height its lines of effect
+ * start from (a sphere's centre, the middle of the caster's space for an area that starts from its caster, the base of
+ * a cylinder or cube). A cube that starts from its caster has the caster on one of its faces: none, the caster is the
+ * origin.
+ */
+export declare function regionCoverOrigin(region: RegionDocument.Implementation, activity?: Activity): {
+    x: number;
+    y: number;
+    elevation: number;
+} | undefined;
 /** midi's part in area targeting: its own test, its adapter for Levels Volumetric Templates, and the cone's point as a rule */
 export declare function registerAreaTargetContributors(): void;
 /**

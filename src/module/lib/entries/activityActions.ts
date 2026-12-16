@@ -63,7 +63,8 @@ export function entryActivity(f: FoundEntry, ref: string, itemIdentifier?: unkno
   }
   let item = entryItem(f);
   if (typeof itemIdentifier === "string" && itemIdentifier) item = item?.actor?.items.find(i => (i.system as { identifier?: string }).identifier === itemIdentifier);
-  return activityOf(item, id);
+  // Another item's activity: that item's settings, not this entry's scope
+  return activityOf(item, id, itemIdentifier ? undefined : f.entry.settings);
 }
 
 function documents(set: { documents?: TokenDocument.Implementation[] } | undefined): TokenDocument.Implementation[] {
@@ -122,12 +123,12 @@ export async function activityRollAction(run: ActionRun, kind: "save" | "check" 
   }
   // `to`: whom (as `for` elsewhere: self, target, taker...), else the event's target, the use's targets or the bearer;
   // "area": the creatures in the event's area, the use's cover measured from its centre and its counts as @trigger.area
-  const area = run.action.to === "area" ? eventArea(run) : undefined;
   // `place: "area"`: an area activity's own template placed at the event's area's centre, its targets those inside it
   if (run.action.place === "area") {
     const at = eventArea(run);
     return at?.center ? useAtArea(activity, at) : undefined;
   }
+  const area = run.action.to === "area" ? eventArea(run) : undefined;
   const near = run.context.target ?? tokenFor(run.found.actor ?? run.context.actor) ?? null;
   const subjects = area ? area.tokens
     : run.action.to === "near" ? await nearSubjects(run, activity)
@@ -152,11 +153,19 @@ export async function activityRollAction(run: ActionRun, kind: "save" | "check" 
   return useResult(used, subjects);
 }
 
-/** A use's result for the action that ran it: failed when any of `subjects` failed its save, a success when all saved */
+/**
+ * A use's result for the action that ran it. With a save: failed when any of `subjects` failed it, a success when all
+ * saved. An attack with no save: a success when it hit any of them, failed when it hit none. Neither: no result (a use
+ * without a save counts those it reached among its failed saves, which is no result of a roll).
+ */
 export function useResult(used: Workflow | undefined, subjects: readonly TokenDocument.Implementation[] = used?.targets.documents ?? []): { success?: boolean } | void {
   if (!used || !subjects.length) return;
-  if (subjects.some(t => used.failedSaves.has(t))) return { success: false };
-  if (subjects.every(t => used.saves.has(t))) return { success: true };
+  if (used.hasSave) {
+    if (subjects.some(t => used.failedSaves.has(t))) return { success: false };
+    if (subjects.every(t => used.saves.has(t))) return { success: true };
+    return;
+  }
+  if (used.activity?.hasAttack) return { success: subjects.some(t => used.hitTargets.has(t) || used.hitTargetsEC.has(t)) };
 }
 
 /** The activity used with its template placed at the area's centre (a trap's use); nothing consumed, nothing asked */

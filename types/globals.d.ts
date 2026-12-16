@@ -382,6 +382,8 @@ declare module "fvtt-types/configuration" {
                 magicSchool?: string;
                 /** A use's template region (midiTemplateFlags): its use and caster, and how far from the caster it may be placed */
                 activityTemplate?: boolean;
+                /** The use's choices (choices.<id>), kept for the area's rules as an effect keeps them */
+                choices?: Record<string, import("./module/lib/choices.js").ChoiceValue>;
                 itemUuid?: string;
                 actorUuid?: string;
                 sourceTokenUuid?: string;
@@ -2237,6 +2239,8 @@ export type PreComputedAdvantageData = {
 };
 export type SaveDetails = {
     actorUuid: string;
+    /** A save or check a rule makes: the uuid of the effect whose rule asked for it (roll.preRoll's event.against) */
+    against?: string;
     advantage: boolean | undefined;
     disadvantage: boolean | undefined;
     modifierTracker: RollModifierTracker | undefined;

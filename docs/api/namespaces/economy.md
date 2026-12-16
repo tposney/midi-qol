@@ -288,7 +288,7 @@ The highest level the actor has a slot left for (pact slots too); 0 for none
 
 **Returns** `number`
 
-Defined in `module/utils.ts:4438`
+Defined in `module/utils.ts:4440`
 
 ### movement
 
@@ -417,7 +417,7 @@ The actor's spell slots with a maximum, levels 1–9 then the pact slots (MidiQO
 
 **Returns** `SpellSlot[]`
 
-Defined in `module/utils.ts:4425`
+Defined in `module/utils.ts:4427`
 
 ### spend
 

@@ -1,10 +1,10 @@
 import type { Activity } from "../../../globals.js";
 import type { Workflow } from "../../Workflow.js";
 import type { NearDisposition, TriggerSpec } from "../chain.js";
-import { isActivityRef } from "./activityActions.js";
-import { collectEntries, registerActivityEntryReader, runEvent, type ActionRun } from "./engine.js";
+import { isActivityRef, useResult } from "./activityActions.js";
+import { collectEntries, registerActivityEntryReader, runActions, runEvent, type ActionResult, type ActionRun } from "./engine.js";
 import type { Entry } from "./types.js";
-import { entryItem } from "./config.js";
+import { activityOf, entryItem, isSettingRef } from "./config.js";
 import { quietUseContext, useContext } from "./useEvents.js";
 
 /*
@@ -12,7 +12,7 @@ import { quietUseContext, useContext } from "./useEvents.js";
  * an entry on `use.completed` whose action is `{ type: "use", activity: "<id>" }` with the trigger's targets, roll-as, condition,
  * near and chain settings (Workflow#triggerActivity). Any entry can use the same action at a use's events: at
  * `use.completed` it runs at once; at an earlier event it is queued and run when the use completes, `to: "target"`
- * meaning that event's target and `near` around it.
+ * meaning that event's target and `near` around it. A queued action's `then` / `else` run after its use, as that event's.
  */
 
 export const TRIGGER_ENTRY_ID = "trigger";
@@ -51,25 +51,28 @@ function specOf(run: ActionRun): TriggerSpec {
   return spec;
 }
 
-const queued = new WeakMap<Workflow, TriggerSpec[]>();
+const queued = new WeakMap<Workflow, { spec: TriggerSpec, run: ActionRun }[]>();
 
 /** The `use` action at a use event: run at use.completed, queued until then at an earlier one */
-export async function useActivityAction(run: ActionRun): Promise<void> {
+export async function useActivityAction(run: ActionRun): Promise<ActionResult> {
   const workflow = run.context.workflow;
   if (!workflow || !isActivityRef(run.action)) return;
   const spec = specOf(run);
   // An activity of the entry's own item (an owner entry on a feature: Superior Hunter's Prey; a rule an effect gave), not the used item's
   const home = entryItem(run.found);
   const ref = String(run.action.activity);
-  if (ref !== "this" && home && home.id !== workflow.item?.id) {
+  // Through a setting ("@config.<key>"): the activity the item's owner chose
+  const chosen = isSettingRef(ref) ? activityOf(home, ref, run.found.entry.settings) as { uuid?: string } | undefined : undefined;
+  if (chosen?.uuid) spec.activity = chosen.uuid;
+  else if (ref !== "this" && home && home.id !== workflow.item?.id) {
     // @ts-expect-error no dnd5e-types
     const activities = home.system.activities as { find(fn: (a: { id: string, identifier?: string, uuid: string }) => boolean): { uuid: string } | undefined } | undefined;
     const own = activities?.find(a => a.id === ref) ?? activities?.find(a => a.identifier === ref);
     if (own) spec.activity = own.uuid;
   }
-  if (run.eventId === "use.completed") { await workflow.triggerActivity(spec); return; }
+  if (run.eventId === "use.completed") return useResult(await workflow.triggerActivity(spec));
   const list = queued.get(workflow) ?? [];
-  list.push(spec);
+  list.push({ spec, run });
   queued.set(workflow, list);
 }
 
@@ -78,9 +81,16 @@ export async function raiseUseCompleted(workflow: Workflow): Promise<void> {
   if (workflow.readOnly) return;
   const context = quietUseContext(workflow, "use.completed", useContext(workflow));
   if (collectEntries("use.completed", context).length) await runEvent("use.completed", context);
-  const list = queued.get(workflow);
-  queued.delete(workflow);
-  for (const spec of list ?? []) await workflow.triggerActivity(spec);
+  // A branch's own `use` is queued in its turn: until none is left
+  let list: { spec: TriggerSpec, run: ActionRun }[] | undefined;
+  while ((list = queued.get(workflow))?.length) {
+    queued.delete(workflow);
+    for (const { spec, run } of list) {
+      const success = useResult(await workflow.triggerActivity(spec))?.success;
+      const branch = success === true ? run.action.then : success === false ? run.action.else : undefined;
+      if (branch?.length) await runActions(branch, run, []);
+    }
+  }
 }
 
 export function registerTriggerEntries() {
