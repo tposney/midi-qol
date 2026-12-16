@@ -347,7 +347,7 @@ export function entryCompletions(): Record<string, Completion> {
     takenSinceTurn: prop("object", "Damage the creature took since its last turn started, by type and total (in combat)"),
     counts: prop("object", "The counter action's counts by name (the rule's effect's, the event's area's, the creature's for the turn or round)"),
     config: prop("object", "The item's automation settings, by key"),
-    bearer: prop("Actor", "The creature that has the effect"),
+    creature: prop("object", "The creature the rule's event is about (the mover, the creature in an area, a near rule's creature)", relations("it")),
     near: prop("object", "The creature a near entry's event is about", { token: prop("TokenDocument", "Its token"), distance: prop("number", "Feet away"), ally: prop("boolean", "Same disposition as the holder") }),
     targets: prop("object[]", "The use's targets' roll data"),
     nearby: fn("({ within, of, filter }) => Actor[]", "Creatures within a distance"),

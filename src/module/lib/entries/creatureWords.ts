@@ -4,9 +4,9 @@
  * entry watches, .use ("a use by the bearer"). One form missing reads as the other.
  */
 
-/** The creature using the activity has one wording, whichever of its names an entry stores */
-const worded = (id: string) => id === "attacker" || id === "event.actor" ? "source" : id;
-const key = (id: string, form: string) => `midi-qol.Creature.${worded(id)}.${form}`;
+/** A use's creatures as a set are worded as the `use` action words them */
+const USE_SETS = new Set(["hitTargets", "missedTargets", "failedSaves", "saveTargets"]);
+const key = (id: string, form: string) => USE_SETS.has(id) ? `midi-qol.TriggeredActivityTargetOptions.${id}` : `midi-qol.Creature.${id}.${form}`;
 const has = (id: string, form: string) => !!game.i18n?.has(key(id, form));
 const word = (id: string, form: string, data: Record<string, unknown> = {}) => game.i18n?.format(key(id, form), data as Record<string, string>) ?? id;
 

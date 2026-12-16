@@ -178,15 +178,16 @@ function rulesSection(doc: Ruled, only = false): HTMLElement {
 
 /** An activity's area rules still in their first form (offered as rules), or at an area that does not act */
 function areaLines(activity: RuledActivity): HTMLElement[] {
+  const marked = (line: HTMLElement) => { line.classList.add("midi-qol-area-rules"); return [line]; };
   const first = regionRuleCount(activity);
   if (first && activity.regionBehavior?.enabled) {
-    return [statusLine(i18n("midi-qol.Entries.Area.Has").replace("{count}", String(first)),
-      { label: i18n("midi-qol.Entries.Area.Convert"), onClick: () => convertRegionRules(activity) })];
+    return marked(statusLine(i18n("midi-qol.Entries.Area.Has").replace("{count}", String(first)),
+      { label: i18n("midi-qol.Entries.Area.Convert"), onClick: () => convertRegionRules(activity) }));
   }
   // Rules at the area's events do nothing until the area acts
   if (!activity.regionBehavior?.enabled && areaRulesOf(activity).length) {
-    return [statusLine(i18n("midi-qol.Entries.Area.Off"),
-      { label: i18n("midi-qol.Entries.Area.TurnOn"), onClick: () => activity.update({ "regionBehavior.enabled": true, "target.override": true }) })];
+    return marked(statusLine(i18n("midi-qol.Entries.Area.Off"),
+      { label: i18n("midi-qol.Entries.Area.TurnOn"), onClick: () => activity.update({ "regionBehavior.enabled": true, "target.override": true }) }));
   }
   return [];
 }

@@ -6,7 +6,8 @@ import { collectEntries, registerActivityEntryReader, runActions, runEvent, type
 import type { Entry } from "./types.js";
 import { branchFor } from "./branches.js";
 import { activityOf, entryItem, isSettingRef } from "./config.js";
-import { quietUseContext, useContext } from "./useEvents.js";
+import { actorsFor, quietUseContext, useContext } from "./useEvents.js";
+import { tokenFor } from "../tokenResolver.js";
 
 /*
  * Trigger Activity as entries: an activity's trigger (midiProperties, still where it is stored and edited) is read as
@@ -33,7 +34,10 @@ export function triggerEntries(activity: Activity): Entry[] {
   }] }];
 }
 
-/** A `use` action at a use event as a trigger spec (`to: "target"`: the event's target) */
+/** The use's own words for whom a triggered activity goes to (Workflow.triggerActivity); any other is a creature word */
+const TRIGGER_TO = new Set(["targets", "hitTargets", "missedTargets", "failedSaves", "saveTargets", "near", "retarget", "area"]);
+
+/** A `use` action at a use event as a trigger spec (`to: "target"`: the event's target; another creature word: those it names) */
 function specOf(run: ActionRun): TriggerSpec {
   const a = run.action as Record<string, unknown>;
   const near = a.near && typeof a.near === "object" ? a.near as { within?: unknown, max?: unknown, disposition?: unknown, of?: unknown, withTarget?: unknown } : undefined;
@@ -47,7 +51,10 @@ function specOf(run: ActionRun): TriggerSpec {
       disposition: (typeof near.disposition === "string" ? near.disposition : "any") as NearDisposition,
       ...(near.of === "target" ? { of: "target" as const } : {}), ...(near.withTarget ? { withTarget: true } : {}) } } : {})
   };
-  if (spec.to === "target") spec.targetUuids = target?.uuid ? [target.uuid] : [];
+  // "self" is the rule's holder, as everywhere: the use's own token when the user holds the rule
+  const holder = run.found.actor ?? run.context.actor;
+  if (spec.to === "target") spec.targetUuids = target?.uuid ? [target.uuid] : actorsFor("target", run, "self").map(() => "");
+  else if (spec.to && !TRIGGER_TO.has(spec.to) && !(spec.to === "self" && holder === run.context.workflow?.actor)) spec.targetUuids = actorsFor(spec.to, run, "self").map(actor => tokenFor(actor, { near: target ?? null })?.uuid).filter((uuid): uuid is string => !!uuid);
   if (spec.to === "near" && target?.uuid) spec.anchor = target.uuid;
   return spec;
 }

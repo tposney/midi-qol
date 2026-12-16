@@ -251,10 +251,6 @@ function labelOf(run: ActionRun): string {
   return typeof label === "string" ? label : (run.found.document as { name?: string }).name ?? run.found.entry.id;
 }
 
-/**
- * Whose `for`/`to` names: "self" the entry's actor (the user at a use event, the bearer at a target event),
- * "target" the event's target or else every target of the use, "attacker"/"event.actor" the use's actor.
- */
 const warned = new Set<string>();
 /** An entry's problem, said once a session */
 function warnOnce(entryId: string, problem: string): void {
@@ -264,14 +260,35 @@ function warnOnce(entryId: string, problem: string): void {
   console.warn(`midi-qol | entry ${entryId}: ${problem}`);
 }
 
+/** Words a creature once had, each with the one that names it now */
+const OLDER_WORDS: Record<string, string> = { attacker: "source", "event.actor": "source", user: "source", bearer: "self", owner: "self", "event.creature": "creature" };
+/** The use's creatures a word names as a set */
+const USE_SETS: Record<string, TargetsOf> = { targets: allTargets, hitTargets, missedTargets, failedSaves: failedTargets, saveTargets: savedTargets };
+const CHOICE = "choices.";
+
+/** An older word for a creature, where one is still written: reported with the word that names it now */
+export function olderWord(entryId: string, word: unknown): boolean {
+  const now = typeof word === "string" ? OLDER_WORDS[word] : undefined;
+  if (now) warnOnce(entryId, `"${String(word)}" is now "${now}"`);
+  return !!now;
+}
+
+/** The id of the choice of creatures a word names (`choices.<id>`) */
+export const choiceOf = (word: unknown): string | undefined => typeof word === "string" && word.startsWith(CHOICE) ? word.slice(CHOICE.length) : undefined;
+
+/**
+ * The creatures a word names, wherever an action names one (`to`, `by`): "self" the rule's holder; "source" the use's
+ * user; "target" the one target the event is about (nobody, with a warning, at an event about no one target); "targets",
+ * "hitTargets", "missedTargets", "failedSaves", "saveTargets" the use's; "origin" whoever applied the rule's effect;
+ * "creature" the creature the event is about; "taker" who takes an action rule; "inside" the creatures inside the
+ * holder; "choices.<id>" those a choice of targets picked.
+ */
 export function actorsFor(spec: unknown, run: ActionRun, fallback: "self" | "target"): Actor.Implementation[] {
   const { context, found } = run;
   const which = typeof spec === "string" ? spec : fallback;
   switch (which) {
     case "self": return [found.actor ?? context.actor];
-    case "source":
-    case "attacker":
-    case "event.actor": return context.workflow?.actor ? [context.workflow.actor] : [];
+    case "source": return context.workflow?.actor ? [context.workflow.actor] : [];
     // Who takes an action entry (MidiQOL.entries.takeAction: pulling a creature out)
     case "taker": {
       const taker = (context.event as { taker?: Actor.Implementation } | undefined)?.taker;
@@ -283,7 +300,7 @@ export function actorsFor(spec: unknown, run: ActionRun, fallback: "self" | "tar
       return token ? insideOf(token).map(t => t.actor).filter((a): a is Actor.Implementation => !!a) : [];
     }
     // The creature the event is about: a near entry's (the one beside its holder), else the event's
-    case "event.creature": {
+    case "creature": {
       const creature = found.near?.creature ?? (context.event as { creature?: Actor.Implementation } | undefined)?.creature;
       return creature ? [creature] : [];
     }
@@ -294,24 +311,35 @@ export function actorsFor(spec: unknown, run: ActionRun, fallback: "self" | "tar
     }
     case "target": {
       if (context.target?.actor) return [context.target.actor];
-      // Not a use's event (a creature's turn, a death): there is no target, never a silent nobody
-      if (!context.workflow) warnOnce(found.entry.id, `to "target" at ${run.eventId}: no use, so no target (event.creature is the creature the event is about; near for those around the bearer)`);
-      return documents(context.workflow?.targets).map(t => t.actor).filter((a): a is Actor.Implementation => !!a);
+      // Never a silent nobody, and never quietly everyone
+      warnOnce(found.entry.id, context.workflow ? `"target" at ${run.eventId}: the event is about no one target ("targets": all of the use's)`
+        : `"target" at ${run.eventId}: no use, so no target ("creature" is the creature the event is about; near for those around the holder)`);
+      return [];
     }
     default: {
+      const ofUse = USE_SETS[which];
+      if (ofUse) {
+        if (!context.workflow) warnOnce(found.entry.id, `"${which}" at ${run.eventId}: no use, so none`);
+        return context.workflow ? ofUse(context.workflow).map(t => t.actor).filter((a): a is Actor.Implementation => !!a) : [];
+      }
       // A choice of targets (Careful Spell's): those the player chose
-      const chosen = (run.conditionData.choices as Record<string, unknown> | undefined)?.[which] ?? context.workflow?.choices[which];
+      const choice = choiceOf(which);
+      const chosen = choice ? (run.conditionData.choices as Record<string, unknown> | undefined)?.[choice] ?? context.workflow?.choices[choice] : undefined;
       if (Array.isArray(chosen)) return chosen.map(uuid => (fromUuidSync(String(uuid)) as TokenDocument.Implementation | null)?.actor).filter((a): a is Actor.Implementation => !!a);
-      console.warn(`midi-qol | entry ${found.entry.id}: unknown for/to "${which}"`);
+      warnOnce(found.entry.id, OLDER_WORDS[which] ? `"${which}" is now "${OLDER_WORDS[which]}"`
+        : choice ? `"${which}": no such choice of creatures` : `unknown creature "${which}" (a choice of creatures is "choices.<id>")`);
       return [];
     }
   }
 }
 
+/** A use's damage: the event's target, else (undefined) every creature the use's damage reaches; "target" with no one target is nobody */
 function targetDocumentsFor(spec: unknown, run: ActionRun): TokenDocument.Implementation[] | undefined {
-  const which = typeof spec === "string" ? spec : "target";
-  if (which !== "target") return [];
-  return run.context.target ? [run.context.target] : undefined;
+  if (spec === "targets") return undefined;
+  // A set of the use's creatures by name (hitTargets, failedSaves...)
+  if (typeof spec === "string" && USE_SETS[spec]) return run.context.workflow ? USE_SETS[spec](run.context.workflow) : [];
+  if (spec !== undefined && spec !== "target") return [];
+  return run.context.target ? [run.context.target] : spec === "target" ? [] : undefined;
 }
 
 const MODIFIER_EFFECTS = new Set<RollModifierEffect>(["advantage", "disadvantage", "noAdvantage", "noDisadvantage", "critical", "noCritical", "fumble", "noFumble", "success", "fail", "min", "max"]);
@@ -341,7 +369,7 @@ export async function withActivityModifiers<T>(run: ActionRun, activityUuid: str
   try { return await use(); } finally { activityModifiers.delete(activityUuid); }
 }
 
-/** `{ type: "modifier", mode, rolls?, for? }` at a use or target event: on the rolls of the use it names (default: the entry's actor) */
+/** `{ type: "modifier", mode, rolls?, to? }` at a use or target event: on the rolls of the use it names (default: the entry's actor) */
 async function modifierAction(run: ActionRun) {
   const workflow = run.context.workflow;
   if (!workflow || !isUseEvent(run.eventId)) return;
@@ -356,7 +384,7 @@ async function modifierAction(run: ActionRun) {
   const modifier = modifierOf(run);
   if (!modifier) return;
   const rolls = rollKinds(run.action.rolls);
-  for (const actor of actorsFor(run.action.for, run, "self")) if (actor.uuid) contributionsOf(workflow).modifiers.push({ actorUuid: actor.uuid, rolls, modifier });
+  for (const actor of actorsFor(run.action.to, run, "self")) if (actor.uuid) contributionsOf(workflow).modifiers.push({ actorUuid: actor.uuid, rolls, modifier });
 }
 
 async function rolled(formula: string, rollData: Record<string, unknown>): Promise<number> {
@@ -386,7 +414,6 @@ async function healNow(run: ActionRun, formula: string, actor = run.context.targ
 }
 
 /** Damage to the entry's bearer itself (a feature that costs its user hit points): applied at once, through midi's damage */
-const ATTACKER = new Set(["attacker", "source", "event.actor"]);
 /** A use's events once its damage is applied: damage and healing then are dealt at once, not added to a use already done */
 const AFTER_USE_DAMAGE = new Set(["use.target.each", "use.end", "use.completed"]);
 async function damageNow(run: ActionRun, formula: string, actor: Actor.Implementation | undefined, scene: Scene.Implementation | null | undefined) {
@@ -416,18 +443,24 @@ export async function useDamageAction(run: ActionRun, healing: boolean) {
   if (!workflow) return;
   const formula = run.action.formula;
   if (typeof formula !== "string") return;
-  if (healing && run.context.target && (AFTER_DAMAGE.has(run.eventId) || AFTER_USE_DAMAGE.has(run.eventId)) && run.action.to !== "self") return healNow(run, formula);
+  if (healing && run.context.target && (AFTER_DAMAGE.has(run.eventId) || AFTER_USE_DAMAGE.has(run.eventId)) && (run.action.to === undefined || run.action.to === "target")) return healNow(run, formula);
   // Healing the entry's bearer itself (Blessed Healer): at once, not part of the use's damage
   if (healing && run.action.to === "self") return healNow(run, formula, (run.found.actor ?? workflow.actor) as Actor.Implementation | undefined);
   const scene = workflow.token?.document?.parent as Scene.Implementation | null | undefined;
   if (!healing && run.action.to === "self" && formula !== "activity")
     return damageNow(run, formula, (run.found.actor ?? workflow.actor) as Actor.Implementation | undefined, scene);
   // The use's actor, struck back at once (a burning door, a fire shield): not part of the use's damage
-  if (!healing && ATTACKER.has(run.action.to as string) && formula !== "activity" && run.found.actor !== workflow.actor)
+  if (!healing && run.action.to === "source" && formula !== "activity" && run.found.actor !== workflow.actor)
     return damageNow(run, formula, workflow.actor as Actor.Implementation | undefined, scene);
+  // Anyone else by name (the creature the event is about, the effect's origin, a choice of creatures): dealt at once
+  const to = run.action.to;
+  if (typeof to === "string" && !["target", "targets", "self"].includes(to) && !USE_SETS[to] && (healing || to !== "source") && formula !== "activity") {
+    for (const actor of actorsFor(to, run, "self")) await (healing ? healNow(run, formula, actor) : damageNow(run, formula, actor, scene));
+    return;
+  }
   const targets = targetDocumentsFor(run.action.to, run);
   if (targets && !targets.length) {
-    console.warn(`midi-qol | entry ${run.found.entry.id}: damage at ${run.eventId} goes to the use's targets ("to": "target")`);
+    console.warn(`midi-qol | entry ${run.found.entry.id}: damage at ${run.eventId} goes to the event's target ("target"), the use's ("targets"), "self" or "source"`);
     return;
   }
   // The use's damage is done (Life Drain's maximum hit points by what the target took): dealt now, to the event's
@@ -492,11 +525,13 @@ async function damageChangeAction(run: ActionRun) {
     store.push({ targetUuid: target.uuid ?? undefined, stage, change: await changeFor(run.conditionData) });
     return;
   }
-  if (typeof run.action.for === "string" && run.action.for !== "target") {
+  const to = run.action.to;
+  if (typeof to === "string" && to !== "targets") {
     // A choice of targets (Careful Spell's): those the player chose
-    const chosen = (run.conditionData.choices as Record<string, unknown> | undefined)?.[run.action.for] ?? workflow.choices[run.action.for];
+    const choice = choiceOf(to);
+    const chosen = choice ? (run.conditionData.choices as Record<string, unknown> | undefined)?.[choice] ?? workflow.choices[choice] : undefined;
     if (!Array.isArray(chosen)) {
-      console.warn(`midi-qol | entry ${run.found.entry.id}: damageChange for "${run.action.for}": not a target or a choice of targets`);
+      console.warn(`midi-qol | entry ${run.found.entry.id}: damageChange to "${to}" at ${run.eventId}: the event's target ("target"), the use's ("targets") or a choice of creatures ("choices.<id>")`);
       return;
     }
     for (const uuid of chosen) store.push({ targetUuid: String(uuid), stage, change: await changeFor(targetRollData(run.conditionData, String(uuid))) });
@@ -662,12 +697,12 @@ async function abortAction(run: ActionRun) {
 }
 
 /**
- * `{ type: "designate", for: <a choice of creatures> }` at use.configure: the choice's creatures are the use's chosen
+ * `{ type: "designate", to: "choices.<id>" }` at use.configure: the choice's creatures are the use's chosen
  * ones (`target.chosen`: its target condition's, and its area's rules'), in place of those targeted before it
  */
 function designateAction(run: ActionRun) {
   const workflow = run.context.workflow;
-  const chosen = (run.conditionData.choices as Record<string, unknown> | undefined)?.[String(run.action.for)];
+  const chosen = (run.conditionData.choices as Record<string, unknown> | undefined)?.[choiceOf(run.action.to) ?? ""];
   if (!workflow || !Array.isArray(chosen)) return;
   workflow.preSelectedTargets = new TokenDocumentSet(workflow.workflowOptions.preSelectedTargetUuids = chosen.map(String));
   // The use takes the user's targets as its pre-selection when it goes on

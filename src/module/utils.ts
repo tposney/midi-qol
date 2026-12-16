@@ -5719,7 +5719,8 @@ function conditionCreature(view: Record<string, unknown>, doc: TokenDocument.Imp
  * - `source`: the creature using the activity now (the attacker, the caster); the top-level roll data is its own;
  * - `target`: the creature it is done to (the condition's target, with how it stands to `self`);
  * - `self`: the creature whose condition this is (`data.self`: a reactor, an effect's bearer), else the source;
- * - `origin`: the creature whose use applied the effect the condition is on (`data.effect`).
+ * - `origin`: the creature whose use applied the effect the condition is on (`data.effect`);
+ * - `creature`: the creature a rule's event is about (`data.creature`).
  */
 function addConditionCreatures(rollData: Record<string, unknown>, data: Parameters<typeof createConditionData>[0], actor: Actor.Implementation | undefined): void {
   const docOf = (ref: unknown): TokenDocument.Implementation | undefined => {
@@ -5744,6 +5745,8 @@ function addConditionCreatures(rollData: Record<string, unknown>, data: Paramete
   }
   const known = data.origin;
   if (known) lazy("origin", () => creature(docOf(known), known));
+  const about = data.creature;
+  if (about) lazy("creature", () => { const doc = docOf(about); return creature(doc, (about instanceof Actor ? about : doc?.actor ?? undefined) as Actor.Implementation | undefined); });
   const effectOrigin = known ? undefined : data.effect?.origin;
   if (effectOrigin) lazy("origin", () => {
     let found: unknown;
@@ -5776,6 +5779,8 @@ export function createConditionData(data: {
   self?: TokenOrDocument | Actor.Implementation,
   /** The creature whose use applied the effect the condition is on, when the caller knows it (else `effect`'s origin) */
   origin?: Actor.Implementation,
+  /** The creature a rule's event is about (the mover, the creature in an area, a near rule's creature): `creature` */
+  creature?: TokenOrDocument | Actor.Implementation,
 }) {
   const actor = data.workflow?.actor ?? data.actor;
   let item: Item.Implementation | undefined;

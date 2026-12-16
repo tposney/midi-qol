@@ -227,16 +227,9 @@ export async function directRoll(actor: Actor.Implementation, kind: "save" | "ch
   return saveSucceeded({ total: roll.total ?? 0, dc, critical: !!roll.isCritical, fumble: !!roll.isFumble, actor });
 }
 
-/** Who `by` names: the use's actor ("attacker", "event.actor"), the entry's holder ("bearer", "self") */
+/** Who `by` names (the first, of a word for several): "source" the use's actor, "self" the entry's holder... */
 function rollerOf(run: ActionRun): Actor.Implementation | undefined {
-  switch (run.action.by) {
-    case "source":
-    case "attacker":
-    case "event.actor": return run.context.workflow?.actor ?? undefined;
-    case "bearer":
-    case "self": return run.found.actor ?? run.context.actor;
-    default: return undefined;
-  }
+  return typeof run.action.by === "string" ? actorsFor(run.action.by, run, "self")[0] : undefined;
 }
 
 /**

@@ -43,7 +43,7 @@ Each example says what its ids are.
 
   Example (Protection overlay; `oSby0tJpvySxGrjY` is the overlay's *Protected* effect, put on the ally attacked):
   ```js
-  { type: "effect", mode: "apply", what: "oSby0tJpvySxGrjY", to: "event.creature", expiry: "sourceStart" }
+  { type: "effect", mode: "apply", what: "oSby0tJpvySxGrjY", to: "creature", expiry: "sourceStart" }
   ```
 
 - **An effect that ends with another**: `dependsOn: "<own effect id>"`; the copy goes when that effect goes.
@@ -57,7 +57,7 @@ Each example says what its ids are.
   { id: "mark", on: "use.targeted", do: [
     { type: "effect", mode: "remove", what: "slayersPreyRngr0", to: "self" },
     { type: "effect", mode: "apply", what: "slayersPreyRngr0", to: "self" },
-    { type: "effect", mode: "apply", what: "4YzIMnzXG4F9fNLa", to: "target", dependsOn: "slayersPreyRngr0" }
+    { type: "effect", mode: "apply", what: "4YzIMnzXG4F9fNLa", to: "targets", dependsOn: "slayersPreyRngr0" }
   ] }
   ```
   Why remove the ranger's effect and apply it again: marking a new prey ends the old mark. Removing the ranger's
@@ -122,13 +122,13 @@ Each example says what its ids are.
     do: [{ type: "modifier", mode: "disadvantage", rolls: "attack" }] }
   ```
 
-- **Disadvantage on attacks against the bearer, before the roll**: `on: "targeted"`, `modifier` with `for: "attacker"`.
+- **Disadvantage on attacks against the bearer, before the roll**: `on: "targeted"`, `modifier` with `to: "source"`.
 
   Example (Protection from Evil and Good, on its *Protected* effect):
   ```js
   { id: "warded", on: "targeted",
     if: "!!tags.use.attack && ['aberration', 'celestial', 'elemental', 'fey', 'fiend', 'undead'].includes(source.raceOrType)",
-    do: [{ type: "modifier", mode: "disadvantage", rolls: "attack", for: "attacker" }] }
+    do: [{ type: "modifier", mode: "disadvantage", rolls: "attack", to: "source" }] }
   ```
   Contrast, after the d20 is rolled: `attacked` takes `bonus` mode changes, offered to the bearer (Lucky; `luckyDisadvanta0`
   is its activity that spends a Luck Point):
@@ -236,8 +236,8 @@ Each example says what its ids are.
   (The shipped condition also accepts monk weapons.) A spell taken on a hit, paying its slot, is the smites' recipe under
   Roll bonuses.
 
-- **Damage added at a use-wide event** (`use.damageRoll`): no `to` (`to: "target"` needs a per-target event); conditions
-  read `use.targets`; the dice land in `workflow.bonusDamageRolls`.
+- **Damage added at a use-wide event** (`use.damageRoll`): no `to`, or `to: "targets"` (`to: "target"` names nobody at
+  an event about no one target). Conditions read `use.targets`, and the dice land in `workflow.bonusDamageRolls`.
 
   Example (Divine Smite's Cast activity: 1d8 more against a Fiend or Undead):
   ```js
@@ -271,7 +271,7 @@ Each example says what its ids are.
 
   Example (Thunderwave):
   ```js
-  { id: "push", on: "use.target.saveFailed", do: [{ type: "move", push: 10, from: "user", to: "target" }] }
+  { id: "push", on: "use.target.saveFailed", do: [{ type: "move", push: 10, from: "source", to: "target" }] }
   ```
 
 - **An activity's own save or check from a rule**: `use`, not `save` / `check` (those roll an ability against a DC of
@@ -283,7 +283,7 @@ Each example says what its ids are.
   Example (Menacing Attack, on the hit: its damage, then its Wisdom save activity on the creature hit):
   ```js
   { id: "menacing", on: "use.hit", who: { is: "self" }, offer: "ask", activity: "mqeMenaceDamage0", do: [
-    { type: "damage", formula: "activity", to: "target" },
+    { type: "damage", formula: "activity", to: "targets" },
     { type: "use", activity: "mqeMenaceSave000", to: "hitTargets", consume: false, configure: false }
   ] }
   ```
@@ -394,8 +394,8 @@ Each example says what its ids are.
 
 - **Something happens on entering, starting or ending a turn in the area**: an activity rule `on: "area.entered"`,
   `"area.left"`, `"area.turnStart"` or `"area.turnEnd"`. The activity needs `regionBehavior.enabled` (its settings say
-  whom the area affects: `dispositionFilter`, `excludeSource`, `oncePerTurn`). `event.creature` is the creature in the
-  area; `use` of an activity is the area's use on it, at the level cast.
+  whom the area affects: `dispositionFilter`, `excludeSource`, `oncePerTurn`). The creature in the area is `creature`, in
+  an action's `to` and in a condition alike (`creature.actor`); `use` of an activity is the area's use on it, at the level cast.
 
   Example (Spirit Guardians' *Cast Spell* activity; `spirit-guardians-save` is the identifier of its *Spirit Guardians
   Save* activity, from the name):
@@ -408,7 +408,7 @@ Each example says what its ids are.
   Contrast, an effect while inside rather than a use (Silence; `mqsSilenceZone00` is the item's *Silenced* effect).
   Applied on entry with no condition, it is removed on leaving and when the area goes (dnd5e's apply-effect behaviour):
   ```js
-  { id: "silenced", on: "area.entered", do: [{ type: "effect", mode: "apply", what: "mqsSilenceZone00", to: "event.creature" }] }
+  { id: "silenced", on: "area.entered", do: [{ type: "effect", mode: "apply", what: "mqsSilenceZone00", to: "creature" }] }
   ```
   Older items keep the first form, `regionBehavior.rules: [{ trigger: "entry" | "turnStart" | "turnEnd", action:
   "useActivity", targetId: "<activity id>" }]` (Stinking Cloud: `[{ trigger: "turnStart", action: "useActivity",
@@ -421,7 +421,7 @@ Each example says what its ids are.
   Example (Spike Growth's Cast activity):
   ```js
   { id: "spikes", on: "area.moved",
-    do: [{ type: "damage", formula: "(2 * floor(@event.distance / 5))d4", damageType: "piercing", to: "event.creature" }] }
+    do: [{ type: "damage", formula: "(2 * floor(@event.distance / 5))d4", damageType: "piercing", to: "creature" }] }
   ```
 
 - **When the area ends**: `on: "area.ended"`; `to: "area"` uses an activity on the creatures in it as it ended.
@@ -457,7 +457,7 @@ Each example says what its ids are.
   *Explosive Rune* save, a 20-foot-radius sphere; `creatures` its choice of creature types, `multi`):
   ```js
   { id: "explode", on: "area.entered",
-    if: "event.moved && (!choices.creatures?.length || choices.creatures.includes(event.creature.system.details?.type?.value))",
+    if: "event.moved && (!choices.creatures?.length || choices.creatures.includes(creature.actor.system.details?.type?.value))",
     do: [{ type: "use", activity: "dnd5eactivity100", place: "area" }, { type: "end" }] }
   ```
   From code: `completeActivityUse(activity, { midiOptions: { templateLocation: { x, y, removeDelay? } } })` is the same
@@ -487,7 +487,7 @@ Each example says what its ids are.
   Example (Flaming Sphere's sphere, the *Flames* overlay; `dnd5eactivity000` is the feature's save activity):
   ```js
   { id: "flames", on: "turnEnd", who: { is: "near", within: 5, of: "self" },
-    do: [{ type: "use", activity: "dnd5eactivity000", to: "event.creature" }] }
+    do: [{ type: "use", activity: "dnd5eactivity000", to: "creature" }] }
   ```
 
 - **Seeing invisible creatures**: an effect turns on core's detection mode. The token shows the invisible creature and
@@ -562,7 +562,7 @@ option shares this frame (Quickened Spell shown):
 
 ```js
 { id: "quickened", who: { is: "self" }, offer: "casting", group: "metamagic",
-  groupLimit: "bearer.items.some(i => i.identifier === 'sorcery-incarnate') && hasEffect(bearer, 'innate-sorcery') ? 2 : 1",
+  groupLimit: "self.actor.items.some(i => i.identifier === 'sorcery-incarnate') && hasEffect(self.actor, 'innate-sorcery') ? 2 : 1",
   cost: { amount: 2, from: ["metamagic-adept", "font-of-magic"] },
   on: "use.configure", if: "tags.use.kind === 'spell' && tags.use.activation === 'action'",
   do: [{ type: "change", activation: "bonus" }] }
@@ -578,28 +578,73 @@ option shares this frame (Quickened Spell shown):
   Incarnate while Innate Sorcery is on, else 1.
 - **Paid from a pool**: `cost: { amount, from: [<identifiers>] }`, the items whose uses pay; the offer is shown only while
   their uses left cover it. Example: the frame's `cost`, Metamagic Adept's uses, then Sorcery Points (`font-of-magic`).
-- **Changing the use** (`change` at `use.configure`; `@value` is the current value), one example per option:
-  - Quickened: `{ type: "change", activation: "bonus" }`.
-  - Distant: `{ type: "change", range: { units: "ft", value: 30 }, if: "use.activity.range.units === 'touch'" }`,
-    otherwise `{ type: "change", range: "@value * 2" }`.
-  - Extended: `{ type: "change", duration: "min(@value * 2, 14400)" }` per unit; plus, at `use.end`, an `effect apply` on
-    the caster `dependsOn: "concentration"` whose change gives Advantage on concentration saves
-    (`system.attributes.concentration.roll.mode` add 1).
-  - Subtle: `{ type: "change", components: ["vocal", "somatic"] }` removes those components, and
-    `{ type: "change", components: ["material"], if: "!tags.use.costlyMaterial" }`.
-  - Twinned: `{ type: "change", spellLevel: "+1" }` when `tags.use.targetsScale` (the spell's scaling adds a target).
-- **Choosing creatures**: `choose: { kind: "targets", max }` at `use.saves`, then `for: "<rule id>"` limits each action
-  to the chosen ones. `keep: { per: "turn" }` remembers the choice for the turn's later saves.
+- **Changing the use**: a `change` action at `use.configure` alters the use's own copy of the spell (the item is
+  untouched). In a formula `@value` is the current value of the thing changed. Each option below is the frame above
+  with its own `if` (when it is offered) and `do`; the two are shown in full.
+
+  **Quickened** (a spell cast with an action is cast with a Bonus Action):
+  ```js
+  if: "tags.use.kind === 'spell' && tags.use.activation === 'action'",
+  do: [{ type: "change", activation: "bonus" }]
+  ```
+
+  **Distant** (a touch spell reaches 30 feet; a range in feet is doubled). Two changes, each with its own `if`, so
+  exactly one of them runs:
+  ```js
+  if: "tags.use.kind === 'spell' && (use.activity.range.units === 'touch' || (use.activity.range.units === 'ft' && use.activity.range.value >= 5))",
+  do: [{ type: "change", range: { units: "ft", value: 30 }, if: "use.activity.range.units === 'touch'" },
+       { type: "change", range: "@value * 2",               if: "use.activity.range.units === 'ft'" }]
+  ```
+
+  **Extended** (a duration of a minute or longer is doubled, to at most 24 hours; and the caster has Advantage on
+  saves to keep concentration on it). `@value` is a count of the duration's own unit, so the 24-hour limit is a
+  different number for each unit and there is one change per unit. The Advantage is not a change to the use: it is an
+  effect on the caster, so the rule also listens at `use.end` and applies it there. Each action's `on` keeps it to one
+  of the rule's two events.
+  ```js
+  on: ["use.configure", "use.end"],
+  if: "tags.use.kind === 'spell' && (['minute', 'hour', 'day'].includes(use.activity.duration.units) || (use.activity.duration.units === 'round' && use.activity.duration.value >= 10))",
+  do: [{ type: "change", on: "use.configure", duration: "min(@value * 2, 14400)", if: "use.activity.duration.units === 'round'" },
+       { type: "change", on: "use.configure", duration: "min(@value * 2, 1440)",  if: "use.activity.duration.units === 'minute'" },
+       { type: "change", on: "use.configure", duration: "min(@value * 2, 24)",    if: "use.activity.duration.units === 'hour'" },
+       // Only for a concentration spell: the overlay's own effect "Extended Spell: Concentration", put on the caster
+       { type: "effect", mode: "apply", on: "use.end", if: "use.item.system.properties.has('concentration')",
+         what: "mqeExtConcentr00", to: "self", dependsOn: "concentration" }]
+  ```
+  `what` is the id of an effect the overlay carries. That effect has one change, `system.attributes.concentration.roll.mode`
+  add 1, which is how dnd5e records Advantage on concentration saves. `dependsOn: "concentration"` ties the effect to
+  the concentration this cast started, so it ends when that concentration ends and does not carry over to the caster's
+  next spell.
+
+  **Subtle** (cast without Verbal or Somatic components, and without Material ones unless they are consumed or have a
+  cost). `components` lists the components taken off the use:
+  ```js
+  if: "tags.use.kind === 'spell' && (['vocal', 'somatic'].some(c => tags.use.properties.has(c)) || (tags.use.properties.has('material') && !tags.use.costlyMaterial))",
+  do: [{ type: "change", components: ["vocal", "somatic"] },
+       { type: "change", components: ["material"], if: "!tags.use.costlyMaterial" }]
+  ```
+
+  **Twinned** (a spell that targets one more creature when cast with a higher slot targets one more, without the
+  slot). `tags.use.targetsScale` is true for such a spell; the change casts it one level higher, which is what adds
+  the target, and the slot spent stays the one chosen:
+  ```js
+  if: "tags.use.kind === 'spell' && tags.use.targetsScale",
+  do: [{ type: "change", spellLevel: "+1" }]
+  ```
+
+  Everything `change` can alter, and at which events, is in the wiki's action reference (`change`).
+- **Choosing creatures**: `choose: { kind: "targets", max }` at `use.saves`, then `to: "choices.<rule id>"`
+  limits each action to the chosen ones. `keep: { per: "turn" }` remembers the choice for the turn's later saves.
 
   Example (Careful Spell: chosen creatures succeed, and take no damage where the save halves):
   ```js
   { id: "careful", on: "use.saves",
     choose: { kind: "targets", max: "max(1, @abilities.cha.mod)", keep: { per: "turn" } },
-    do: [{ type: "modifier", mode: "success", rolls: "save", for: "careful" },
-         { type: "damageChange", stage: "complete", multiplier: 0, for: "careful", if: "use.activity.damage?.onSave === 'half'" }] }
+    do: [{ type: "modifier", mode: "success", rolls: "save", to: "choices.careful" },
+         { type: "damageChange", stage: "complete", multiplier: 0, to: "choices.careful", if: "use.activity.damage?.onSave === 'half'" }] }
   ```
   Contrast (Heightened Spell: one chosen creature saves at Disadvantage):
-  `choose: { kind: "targets", max: 1 }`, `do: [{ type: "modifier", mode: "disadvantage", rolls: "save", for: "heightened" }]`.
+  `choose: { kind: "targets", max: 1 }`, `do: [{ type: "modifier", mode: "disadvantage", rolls: "save", to: "choices.heightened" }]`.
 - **Choosing a damage type**: `choose: { kind: "damageType", options }`, then `change` `retype: { from, to:
   "@choices.<rule id>" }`. Example (Transmuted Spell, at `use.damageRolled`): `choose: { kind: "damageType", options:
   ["acid", "cold", "fire", "lightning", "poison", "thunder"] }`, `do: [{ type: "change", retype: { from: ["acid", "cold",
@@ -609,16 +654,17 @@ option shares this frame (Quickened Spell shown):
   Contrast, Seeking Spell above rerolls the attack (`rolls: "attack"`).
 
 - **Creatures set apart before a use has targets**: a rule at `use.configure` with `choose: { kind: "creatures" | "allies"
-  | "enemies", min: 0 }` and `do: [{ type: "designate", for: "<rule id>" }]`. It is asked in the target confirmation; a
-  use that confirms no targets (`workflowOptions.targetConfirmation: "none"`) is not asked and takes those it starts
-  with. The chosen are `target.chosen` in the activity's target condition (`!target.chosen`) and in the rules of the area
-  it makes, for as long as the area lasts. A caller gives the answer as `workflowOptions.choices: { "<rule id>": [uuids] }`.
+  | "enemies", min: 0 }` and `do: [{ type: "designate", to: "choices.<rule id>" }]`. It is asked in the target
+  confirmation; a use that confirms no targets (`workflowOptions.targetConfirmation: "none"`) is not asked and takes
+  those it starts with. The chosen are `target.chosen` in the activity's target condition (`!target.chosen`) and in the
+  rules of the area it makes, for as long as the area lasts. A caller gives the answer as
+  `workflowOptions.choices: { "<rule id>": [uuids] }`.
 
   Example (the Spirit Guardians overlay; `tevaatMC9LZxVPLS` is the spell's *Cast Spell* activity):
   ```js
   { id: "unaffected", on: "use.configure", if: "use.activity?.id === 'tevaatMC9LZxVPLS'",
     choose: { kind: "allies", min: 0, label: "Spirit Guardians: creatures not affected" },
-    do: [{ type: "designate", for: "unaffected" }] }
+    do: [{ type: "designate", to: "choices.unaffected" }] }
   ```
 
 ## Limits and checks midi already has

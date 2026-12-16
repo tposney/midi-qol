@@ -1156,19 +1156,24 @@ export async function changeCreatureCount(actor: Actor.Implementation, context: 
 export function conditionDataFor(f: FoundEntry, context: EventContext): Record<string, unknown> {
   const effect = f.document instanceof ActiveEffect ? f.document : undefined;
   const { extra, entry } = entryConditionExtras(f, context, effect ? applyingActivity(effect) : undefined, effect ? originActor(effect) : undefined);
+  const event = context.event as { creature?: Actor.Implementation, creatureToken?: TokenDocument.Implementation } | undefined;
+  const about = f.near?.token ?? f.near?.creature ?? event?.creatureToken ?? event?.creature;
   const data = createConditionData({
     workflow: context.workflow, actor: f.actor ?? context.actor, activity: context.activity, item: context.item,
     ...(context.target ? { target: context.target } : {}),
     // The creature that has the entry, and whose use applied its effect
     ...(f.actor ? { self: f.actor } : {}), ...(effect ? { origin: originActor(effect) } : {}),
+    // The creature the event is about: a near rule's (the one beside its holder), else the event's
+    ...(about ? { creature: about } : {}),
     extraData: {
+      // Named even when the event is about no creature, so a condition can ask (`creature?.isAlly`)
+      ...(about ? {} : { creature: undefined }),
       ...extra,
       takenSinceTurn: takenSinceTurn(f.actor ?? context.actor),
       // The counter action's counts by name: the creature's for this turn or round, the event's area's, the rule's own on its effect
       counts: { ...tallyValues(storedTallies(f.actor ?? context.actor), Object.values(currentStamps(context))),
         ...((context.event?.area as { counts?: Record<string, number> } | undefined)?.counts ?? {}), ...(effect ? entryState(effect, f.entry.id) : {}) },
       event: f.near ? { ...context.event, creature: f.near.creature, creatureToken: f.near.token, distance: f.near.distance } : context.event ?? {},
-      bearer: f.actor,
       // The use's targets (a condition about any of them: "a target is missing hit points")
       ...(context.workflow ? { targets: targetsData(context.workflow) } : {}),
       entry: { ...entry, id: f.entry.id, self: documentUuid(f.document), home: f.home, counts: effect ? entryState(effect, f.entry.id) : {} },
@@ -1225,14 +1230,14 @@ export async function runActions(list: readonly EntryAction[], run: Omit<ActionR
   for (const action of list.filter(isEntryAction)) {
     // An entry at several events: an action with `on` runs at that one only
     if (typeof action.on === "string" && action.on !== run.eventId) continue;
-    // At a use's event (no one target), an action for the targets with a condition is run for each target its
-    // condition holds for, its condition and values read with that target (Ensnaring Strike: Large or larger)
+    // At a use's event (no one target), an action to the use's `targets` with a condition is run for each target its
+    // condition holds for, as that one `target`, its condition and values read with it (Ensnaring Strike: Large or larger)
     const targets = perTargetRun(action, run);
     if (targets) {
       for (const target of targets) {
         const context = { ...run.context, target };
         const conditionData = conditionDataFor(run.found, context);
-        if (await holds(action.if, conditionData)) await runAction(action, { ...run, context, conditionData }, ran);
+        if (await holds(action.if, conditionData)) await runAction({ ...action, to: "target" }, { ...run, context, conditionData }, ran);
       }
       continue;
     }
@@ -1242,8 +1247,7 @@ export async function runActions(list: readonly EntryAction[], run: Omit<ActionR
 }
 
 function perTargetRun(action: EntryAction, run: Omit<ActionRun, "action">): TokenDocument.Implementation[] | undefined {
-  if (run.context.target || !run.context.workflow || !action.if) return undefined;
-  if (action.for !== "target" && action.to !== "target") return undefined;
+  if (run.context.target || !run.context.workflow || !action.if || action.to !== "targets") return undefined;
   return (run.context.workflow.targets as { documents?: TokenDocument.Implementation[] } | undefined)?.documents ?? [];
 }
 

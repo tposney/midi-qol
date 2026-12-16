@@ -7,7 +7,7 @@ const SPELL = "tags.use.kind === 'spell'";
 export const MIDI_RECIPES: readonly Recipe[] = [
   {
     id: "extraDamage", homes: ["item", "activity", "effect"],
-    entry: home => ({ on: "use.hit", ...(home === "item" ? { who: { is: "self" as const } } : home === "effect" ? { who: { is: "self" as const } } : {}), if: "!!tags.use.attack", do: [{ type: "damage", formula: "1d6", to: "target" }] })
+    entry: home => ({ on: "use.hit", ...(home === "item" ? { who: { is: "self" as const } } : home === "effect" ? { who: { is: "self" as const } } : {}), if: "!!tags.use.attack", do: [{ type: "damage", formula: "1d6", to: "targets" }] })
   },
   {
     id: "damageWhenHit", homes: ["effect"],
@@ -88,7 +88,7 @@ export const MIDI_RECIPES: readonly Recipe[] = [
   {
     // An effect that lasts while the caster concentrates
     id: "whileConcentrating", homes: ["item", "activity"],
-    entry: home => ({ on: "use.effects", ...(home === "item" ? { who: { is: "self" as const } } : {}), do: [{ type: "effect", mode: "apply", what: "prone", to: "target", dependsOn: "concentration" }] })
+    entry: home => ({ on: "use.effects", ...(home === "item" ? { who: { is: "self" as const } } : {}), do: [{ type: "effect", mode: "apply", what: "prone", to: "targets", dependsOn: "concentration" }] })
   },
   {
     // Delayed Blast Fireball: when the area it placed ends, an activity is used on the creatures in it

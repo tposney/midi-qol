@@ -81,7 +81,7 @@ export function areaEntries(activity: Activity): FoundEntry[] {
   return areaActs(activity) ? areaRulesOf(activity) : [];
 }
 
-const toCreature = (action: EntryAction) => action.to === "target" || action.to === "event.creature";
+const toCreature = (action: EntryAction) => action.to === "target" || action.to === "creature";
 
 /** An action that applies one of the item's effects to the creature in the area, under no condition */
 function plainApply(entry: Entry, action: EntryAction, item: Item.Implementation | undefined): ActiveEffect.Implementation | undefined {

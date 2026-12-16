@@ -60,7 +60,7 @@ export function ownChoiceOption(field: Field, own: OwnChoice | undefined): Recor
   const kind = readsItself(field) ? field.extra.choiceKind : undefined;
   if (!kind || !own || own.kind !== kind) return {};
   const name = own.label ?? own.id;
-  return kind === "targets" ? { [own.id]: creatureLabel("choice", { name }) } : { [`@choices.${own.id}`]: say("midi-qol.EntryEditor.Chosen", { name }) };
+  return kind === "targets" ? { [`choices.${own.id}`]: creatureLabel("choice", { name }) } : { [`@choices.${own.id}`]: say("midi-qol.EntryEditor.Chosen", { name }) };
 }
 
 export const asElement = (input: HTMLElement | HTMLElement[] | HTMLCollection): HTMLElement => {

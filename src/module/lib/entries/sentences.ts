@@ -138,8 +138,8 @@ export function choiceName(label: unknown): string | undefined {
 const choiceText = (id: string) => choiceNames.has(id) ? creatureForm("choice", "named", { name: choiceNames.get(id) }) : creatureSentence("choice", { name: id });
 const target = (to: unknown, fallback: string) => {
   const id = typeof to === "string" && to ? to : fallback;
-  if (id === "self" || id === "bearer") return creatureSentence(selfHome === "effect" ? "bearer" : "owner");
-  return knownCreature(id) ? creatureSentence(id) : choiceText(id);
+  if (id === "self") return creatureSentence(selfHome === "effect" ? "bearer" : "owner");
+  return knownCreature(id) ? creatureSentence(id) : choiceText(id.replace(/^choices\./, ""));
 };
 /** "DC 15", or a formula's words ("the caster's save DC") */
 const dcText = (dc: unknown) => Number.isNumeric(dc) ? say("Dc", { dc }) : friendlyFormula(dc ?? "?");
@@ -205,7 +205,7 @@ const FIELD_WORDS: Record<string, (value: unknown) => string> = {
   "save.activity": value => activityName(value, wordsContext),
   "check.activity": value => activityName(value, wordsContext),
   // Everyone it has no effect on
-  "fails.for": value => and([value ?? []].flat().map(who => who === "targets" ? game.i18n?.localize("midi-qol.TemplateWord.fails.for.targets") ?? "targets" : target(who, "self"))),
+  "fails.to": value => and([value ?? []].flat().map(who => who === "targets" ? game.i18n?.localize("midi-qol.TemplateWord.fails.to.targets") ?? "targets" : target(who, "self"))),
   // An effect of the item by its name (stored by id), a status by its name; everything this item applied
   "effect.what": value => typeof value === "string" ? (value ? effectRefName(value) : "?") : value ? say("Action.effect.applied") : "?"
 };

@@ -107,8 +107,8 @@ const rows = (): Row[] => [
   // Lists midi leaves empty (typed in); an editing module fills them from the edited item's rules (entryOptions with its parent)
   ["Picked", "event", "choices['{id}'] === '{value}'", [select("id", "ruleChoices"), select("value", "ruleChoiceValues")], { also: ["choices.{id} === '{value}'", "use.choices['{id}'] === '{value}'"] }],
   ["Chose", "event", "choices['{id}']", [select("id", "ruleChoices")], { also: ["choices.{id}", "use.choices['{id}']"] }],
-  ["AttackerIsCaster", "event", "source.actor.uuid === origin.actor.uuid", [], { also: ["event.actor.uuid === entry.origin.actor.uuid"] }],
-  ["IsBearer", "event", "event.creature.uuid === self.actor.uuid", [], { also: ["event.creature.uuid === bearer.uuid"] }]
+  ["AttackerIsCaster", "event", "source.actor.uuid === origin.actor.uuid"],
+  ["IsBearer", "event", "creature.actor.uuid === self.actor.uuid", [], { also: ["creature.isSelf"] }]
 ];
 
 let midiDefs: ConditionPhraseDef[] | undefined;

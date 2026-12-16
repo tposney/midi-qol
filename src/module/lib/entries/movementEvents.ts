@@ -7,6 +7,7 @@ import { insideOf, partlyInside, placeBeside, placeInside, placeOutside } from "
 import { spacesEntered, type Rect } from "../spaceEntry.js";
 import { collectEntries, originActor, registerAction, registerEvent, runEvent, type ActionRun, type EventContext } from "./engine.js";
 import type { FoundEntry } from "./types.js";
+import { actorsFor, olderWord } from "./useEvents.js";
 
 /*
  * Movement events and actions.
@@ -35,7 +36,7 @@ import type { FoundEntry } from "./types.js";
  * - `{ type: "move", push | pull | slide: feet, angle?, from?, to? }`: the subjects pushed away from, or pulled towards,
  *   `from` (user: the use's token, default; bearer; area: the centre of the use's area), or slid at `angle` degrees,
  *   by midi's forcedMovement service (CAT's push when CAT is active). `to`: target (default: the event's target, else
- *   the use's hit targets / failed saves / targets), self, event.creature.
+ *   the use's hit targets / failed saves / targets), or any creature word (self, creature, targets...).
  */
 
 export const ENTERS_REACH = "entersReach";
@@ -119,11 +120,13 @@ function moveSubjects(run: ActionRun): TokenDocument.Implementation[] {
     const token = tokenFor(bearer, { near: context.target ?? null });
     return token ? [token] : [];
   }
-  if (to === "event.creature") {
-    const token = (context.event as { creatureToken?: TokenDocument.Implementation } | undefined)?.creatureToken;
-    return token ? [token] : [];
-  }
-  if (context.target) return [context.target];
+  // The creature the event is about by the token that moved; a near rule's is found by the word
+  const creatureToken = to === "creature" && !found.near ? (context.event as { creatureToken?: TokenDocument.Implementation } | undefined)?.creatureToken : undefined;
+  if (creatureToken) return [creatureToken];
+  if (context.target && (to === "target" || typeof run.action.to !== "string")) return [context.target];
+  // Named: the creatures the word names, by their tokens beside the mover
+  if (typeof run.action.to === "string")
+    return actorsFor(to, run, "target").map(actor => tokenFor(actor, { near: context.target ?? null })).filter((t): t is TokenDocument.Implementation => !!t);
   const workflow = context.workflow;
   if (!workflow) return [];
   if (workflow.activity?.attack) return documentsOf(workflow.hitTargets as TokenSet);
@@ -144,7 +147,9 @@ function areaCentre(run: ActionRun): Point | undefined {
 
 function moveSource(run: ActionRun, from: unknown): TokenDocument.Implementation | Point | undefined {
   if (from === "area") return areaCentre(run);
-  if (from === "bearer") return tokenFor(run.found.actor ?? run.context.actor, { near: run.context.target ?? null });
+  // "source" (the use's user) is also what no `from` means
+  if (from !== undefined && from !== "source" && from !== "self" && !olderWord(run.found.entry.id, from)) console.warn(`midi-qol | entry ${run.found.entry.id}: move from "${String(from)}" (source, self or area)`);
+  if (from === "self") return tokenFor(run.found.actor ?? run.context.actor, { near: run.context.target ?? null });
   const useToken = run.context.workflow?.token as { document?: TokenDocument.Implementation } | TokenDocument.Implementation | undefined;
   if (useToken) return useToken instanceof TokenDocument ? useToken : useToken.document;
   return tokenFor(run.found.actor ?? run.context.actor, { near: run.context.target ?? null });

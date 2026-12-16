@@ -39,6 +39,17 @@ export declare function criticalThresholdFor(workflow: Workflow, targetUuid: str
     label: string;
     source: string;
 } | undefined;
+/** An older word for a creature, where one is still written: reported with the word that names it now */
+export declare function olderWord(entryId: string, word: unknown): boolean;
+/** The id of the choice of creatures a word names (`choices.<id>`) */
+export declare const choiceOf: (word: unknown) => string | undefined;
+/**
+ * The creatures a word names, wherever an action names one (`to`, `by`): "self" the rule's holder; "source" the use's
+ * user; "target" the one target the event is about (nobody, with a warning, at an event about no one target); "targets",
+ * "hitTargets", "missedTargets", "failedSaves", "saveTargets" the use's; "origin" whoever applied the rule's effect;
+ * "creature" the creature the event is about; "taker" who takes an action rule; "inside" the creatures inside the
+ * holder; "choices.<id>" those a choice of targets picked.
+ */
 export declare function actorsFor(spec: unknown, run: ActionRun, fallback: "self" | "target"): Actor.Implementation[];
 export declare function withActivityModifiers<T>(run: ActionRun, activityUuid: string, actorUuids: string[], use: () => Promise<T>): Promise<T>;
 /** Damage or healing dealt at once outside a use (a feature's turn start, a death): to `to`, else the bearer */

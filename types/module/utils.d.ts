@@ -1291,6 +1291,8 @@ export declare function createConditionData(data: {
     self?: TokenOrDocument | Actor.Implementation;
     /** The creature whose use applied the effect the condition is on, when the caller knows it (else `effect`'s origin) */
     origin?: Actor.Implementation;
+    /** The creature a rule's event is about (the mover, the creature in an area, a near rule's creature): `creature` */
+    creature?: TokenOrDocument | Actor.Implementation;
 }): any;
 export declare function evalAllConditionsAsync(actorRef: TokenOrDocument | Actor | string | undefined | null, flag: string, conditionData: AnyObject, errorReturn?: any): Promise<any>;
 /**

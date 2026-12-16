@@ -15,7 +15,7 @@ import { areaCounts, setAreaCounts, stateAreas } from "./areaEvents.js";
  * - targeted: the target is replaced in the use at once (the new one then has its own targeted event);
  * - attacked, hit: the replacement waits for the hit check (Workflow.checkHits takes it), which checks the same roll
  *   against the new target, with its own attacked event and reaction window; `to: "none"` at hit is a miss.
- * `to`: "bearer" / "self" (the entry's holder), a token uuid, or "none". Once per target per use; not for area uses.
+ * `to`: "self" (the entry's holder), a token uuid, or "none". Once per target per use; not for area uses.
  */
 
 export type RetargetTo = TokenDocument.Implementation | "none";
@@ -97,14 +97,14 @@ async function chooseTarget(run: ActionRun, from: TokenDocument.Implementation, 
 
 function resolveTo(run: ActionRun, spec: string, from: TokenDocument.Implementation): RetargetTo | undefined {
   if (spec === "none") return "none";
-  if (spec === "bearer" || spec === "self") return tokenOfActor(run.found.actor, from.parent);
+  if (spec === "self") return tokenOfActor(run.found.actor, from.parent);
   const document = fromUuidSync(spec, { strict: false });
   return document instanceof TokenDocument ? document as TokenDocument.Implementation : undefined;
 }
 
 const REDIRECT_EVENTS = new Set(["targeted", "attacked", "hit"]);
 
-/** `{ type: "retarget", to, orLose? }` at targeted, attacked or hit: the attack goes to another creature (`self`, `bearer`, `none`, or `choose`: the attacker picks; `orLose`: no pick loses the attack). Not for area uses */
+/** `{ type: "retarget", to, orLose? }` at targeted, attacked or hit: the attack goes to another creature (`self`, `none`, or `choose`: the attacker picks; `orLose`: no pick loses the attack). Not for area uses */
 async function retargetAction(run: ActionRun) {
   const workflow = run.context.workflow;
   const from = run.context.target;
@@ -203,7 +203,7 @@ function poolOf(run: ActionRun): { left: number, spend(n: number): Promise<unkno
 
 /**
  * `{ type: "transfer", to, amount?, keep?, damageType? }` at `damaging`: some of the damage the target is about to take goes
- * elsewhere. `to`: "origin" (the effect's origin: Warding Bond's caster), "bearer", a token uuid, or "pool" (the
+ * elsewhere. `to`: "origin" (the effect's origin: Warding Bond's caster), "self" (the rule's holder), a token uuid, or "pool" (the
  * entry's activity's or item's uses: Arcane Ward). `amount`: "all" (default), "half" (rounded down: the target keeps
  * the larger half) or a formula, at most the damage. `keep`: the target still takes it all (Warding Bond's "you take
  * the same amount"). `damageType`: the type the other creature takes it as ("none": in full, no resistance); else the
@@ -238,9 +238,9 @@ async function transferAction(run: ActionRun) {
     if (moved <= 0) return;
     await pool.spend(moved);
   } else {
-    const holder = to === "bearer" ? run.found.actor
+    const holder = to === "self" ? run.found.actor
       : to === "origin" && run.found.document instanceof ActiveEffect ? originActor(run.found.document) : undefined;
-    const other = holder ? tokenOfActor(holder, target.parent) : to === "origin" || to === "bearer" ? undefined : fromUuidSync(to, { strict: false });
+    const other = holder ? tokenOfActor(holder, target.parent) : to === "origin" || to === "self" ? undefined : fromUuidSync(to, { strict: false });
     if (!(other instanceof TokenDocument) || moved <= 0) return;
     // The other creature's share: one type, or the target's types in proportion
     const type = chosenOr(run, spec.type);

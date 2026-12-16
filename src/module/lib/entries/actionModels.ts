@@ -107,7 +107,7 @@ export function registerMidiActionModels(): void {
     Object.defineProperty(ActionModel, "name", { value: `${key}ActionModel` });
     setActionModel(key, ActionModel, initial, variants);
   };
-  const BY = (key: string) => select(F("by"), words(key, "by", ["attacker", "bearer"], true));
+  const BY = (key: string) => select(F("by"), words(key, "by", ["source", "self"], true));
   const MODIFIERS = ["advantage", "disadvantage"];
   /** A tick's card (an effect's turn): its flavor, roll mode, kill animation and macro */
   const tickCard = (key: string) => ({ flavor: str(F("flavor")), rollMode: select(F("rollMode"), words(key, "rollMode", ["publicroll", "gmroll", "blindroll", "selfroll"])),
@@ -120,13 +120,13 @@ export function registerMidiActionModels(): void {
   };
 
   model("damage", () => ({ formula: formula(F("formula")), damageType: select("DND5E.DamageType", listed("damageTypes"), "damageType"),
-    to: to("damage", ["target", "self", "attacker", "event.creature"]), critical: tri(F("critical")), as: str(F("rollAs")), label: label(),
+    to: to("damage", ["target", "targets", "self", "source", "creature"]), critical: tri(F("critical")), as: str(F("rollAs")), label: label(),
     // An effect's tick: half or none on a save, and its card
     onSave: select(F("onSave"), words("damage", "onSave", ["half", "none", "full"])), ...tickCard("damage") }), { formula: "1d6" }, "formula=activity");
   model("heal", () => ({ formula: formula(F("formula")), healingType: select(F("healingType"), listed("healingTypes")),
-    to: to("heal", ["target", "self", "event.creature"]), label: label() }), { formula: "1d6" });
+    to: to("heal", ["target", "targets", "self", "creature"]), label: label() }), { formula: "1d6" });
   model("move", () => ({ push: formula(F("push"), true), pull: formula(F("pull"), true), slide: formula(F("slide"), true), angle: num(F("angle")),
-    from: select(F("from"), words("move", "from", ["user", "bearer", "area"])), to: to("move", ["target", "self", "event.creature"]),
+    from: select(F("from"), words("move", "from", ["source", "self", "area"])), to: to("move", ["target", "targets", "self", "creature"]),
     place: select(F("place"), words("move", "place", ["inside", "beside", "outside"])) }), { push: 10 }, "place,pull?,slide?");
   model("opportunityAttack", () => ({}));
   model("reactionOffers", () => ({ replace: bool(F("offersReplace")), keep: str(F("offersKeep")), remove: str(F("offersRemove")), add: str(F("offersAdd")) }), {}, "replace?,keep?,remove?");
@@ -151,16 +151,16 @@ export function registerMidiActionModels(): void {
     chooseSlot: bool(F("chooseSlot")), label: label() }),
     { kind: "add", formula: "1d4" }, "kind");
   model("modifier", () => ({ mode: select(F("modifier"), words("modifier", "mode", ["advantage", "disadvantage", "noAdvantage", "noDisadvantage", "critical", "noCritical", "criticalThreshold", "fumble", "noFumble", "success", "fail", "min", "max"])),
-    value: num(F("value")), rolls: rolls(), for: whom(F("for"), words("modifier", "for", ["self", "target", "attacker"], true)), label: label() }), { mode: "advantage" }, "mode");
+    value: num(F("value")), rolls: rolls(), to: to("modifier", ["self", "target", "targets", "source"]), label: label() }), { mode: "advantage" }, "mode");
   model("damageChange", () => ({ stage: select(F("stage"), words("damageChange", "stage", ["bonus", "flatReduction", "percentReduction", "complete"])),
     amount: formula(F("amount")), multiplier: formula(F("multiplier"), true), damageTypes: multi(F("types"), listed("damageTypes")),
-    keepAt: formula(F("keepAt"), true), for: whom(F("for"), words("damageChange", "for", ["target"], true)), label: label() }), { stage: "flatReduction" }, "keepAt?,multiplier?,stage");
+    keepAt: formula(F("keepAt"), true), to: to("damageChange", ["target", "targets"]), label: label() }), { stage: "flatReduction" }, "keepAt?,multiplier?,stage");
   const filter = group(F("what"), { spell: bool(F("filterSpell")), maxLevel: formula(F("filterMaxLevel"), true), check: bool(F("filterCheck")),
     statuses: multi(F("filterStatuses"), listed("statuses")), fromTypes: multi(F("filterFromTypes"), listed("creatureTypes")), changes: list(F("filterChanges")) });
   model("effect", () => ({ mode: select(F("effectMode"), words("effect", "mode", ["apply", "remove"])),
     what: new SelectField({ ...opt, label: F("what") }, { choices: effectRefs, stored: { [APPLIED]: { origin: "this item" } },
       shape: value => isObj(value) && !("origin" in value) ? filter : undefined }),
-    to: to("effect", ["self", "target", "event.creature", "origin", "anyone", "inside"]), whole: bool(F("whole")),
+    to: to("effect", ["self", "target", "targets", "creature", "origin", "anyone", "inside"]), whole: bool(F("whole")),
     // useEnd: removed when the use that applied it ends, finished or aborted (Abjuration-Breaker)
     expiry: select(F("expiry"), words("effect", "expiry", ["sourceStart", "sourceEnd", "targetStart", "targetEnd", "turnStart", "turnEnd", "useEnd"])),
     // Ends with: concentration, or one of the item's effects (by id) as the owner has it
@@ -168,7 +168,7 @@ export function registerMidiActionModels(): void {
     // Ends with the effect on the creature given the copy that one of the owner's items applied (by its identifier: Gut Shot)
     dependsOnItem: new ComboField({ ...opt, label: F("dependsOnItem") }, { choices: actorItemChoices }),
     label: label() }), { mode: "apply", what: "prone" }, "mode,dependsOnItem?,dependsOn?");
-  model("fails", () => ({ which: select(F("fails"), words("fails", "which", ["triggering", "use"])), for: many(F("failsFor"), words("fails", "for", ["targets", "self"], true)), label: label() }),
+  model("fails", () => ({ which: select(F("fails"), words("fails", "which", ["triggering", "use"])), to: many(F("failsFor"), words("fails", "to", ["targets", "self"], true)), label: label() }),
     { which: "triggering" }, "which");
   // A choice asked when the action runs: an entry's `choose` fields, and the id its answer is kept under
   model("ask", () => ({ ...choiceFields(), id: str("midi-qol.EntryEditor.Choice.idHint") }),
@@ -176,17 +176,17 @@ export function registerMidiActionModels(): void {
   const itemRef = (label: string) => new ComboField({ ...opt, label }, { choices: actorItemChoices });
   model("enchant", () => ({ item: itemRef(F("enchantItem")), profile: str(F("enchantEffect")), remove: bool(F("enchantRemove")) }), { item: "" }, "remove");
   model("abort", () => ({ reason: str(F("reason")), label: label() }));
-  model("tell", () => ({ text: str(F("text")), value: new ConditionField({ ...opt, label: F("value") }), page: str(F("tellPage")), to: to("tell", ["self", "target", "event.creature", "gm", "all"]), label: label() }), { text: "" });
-  model("designate", () => ({ for: whom(F("for"), words("designate", "for", [], true)), label: label() }));
-  model("retarget", () => ({ to: whom(F("to"), words("retarget", "to", ["self", "bearer", "choose", "none"], true)), orLose: bool(F("orLose")), label: label() }), { to: "choose" }, "to");
-  model("transfer", () => ({ amount: formula(F("amount")), to: whom(F("to"), words("transfer", "to", ["origin", "bearer", "pool"], true)),
+  model("tell", () => ({ text: str(F("text")), value: new ConditionField({ ...opt, label: F("value") }), page: str(F("tellPage")), to: to("tell", ["self", "target", "targets", "creature", "gm", "all"]), label: label() }), { text: "" });
+  model("designate", () => ({ to: to("designate", []), label: label() }));
+  model("retarget", () => ({ to: whom(F("to"), words("retarget", "to", ["self", "choose", "none"], true)), orLose: bool(F("orLose")), label: label() }), { to: "choose" }, "to");
+  model("transfer", () => ({ amount: formula(F("amount")), to: whom(F("to"), words("transfer", "to", ["origin", "self", "pool"], true)),
     damageType: select("DND5E.DamageType", listed("damageTypes", ["none"]), "damageType"), keep: bool(F("keep")), label: label() }), { to: "origin" }, "keep?");
   const rollFields = (key: "save" | "check") => ({
     // What is rolled: an ability (or skill) against a DC, or the applying save
     ability: many("DND5E.Ability", configured("abilities")), ...(key === "check" ? { skill: many("DND5E.Skill", configured("skills")) } : {}),
     dc: formula(F("dc"), true), ...(key === "save" ? { applying: bool(F("applying")) } : {}),
     // Who rolls
-    to: to(key, ["self", "target", "taker", "inside", "event.creature"]), by: BY(key)
+    to: to(key, ["self", "target", "targets", "taker", "inside", "creature"]), by: BY(key)
   });
   model("save", () => ({ ...rollFields("save"), damage: formula(F("damageOnFail")), damageType: select("DND5E.DamageType", listed("damageTypes"), "damageType"),
     onSave: select(F("onSave"), words("save", "onSave", ["half", "none", "full"])), label: label(), ...tickCard("save") }), { ability: "dex", dc: 10 }, "ability?");
@@ -217,12 +217,12 @@ export function registerMidiActionModels(): void {
   // Hiding (with the user's check's total, or dc, as the DC to find it) and Search with the user's check
   model("hide", () => ({ dc: formula(F("hideDC"), true) }), {}, "dc?");
   model("search", () => ({}));
-  model("update", () => ({ to: to("update", ["self", "target", "event.creature", "origin"]),
+  model("update", () => ({ to: to("update", ["self", "target", "targets", "creature", "origin"]),
     document: select(F("updateDocument"), words("update", "document", ["actor", "token"])), field: str(F("updateField")), value: formula(F("value")) }),
     { field: "", value: "0" });
   // The items a choice picked ("@choices.<id>") or uuids, let go of by each creature (the itemDrop service)
-  model("drop", () => ({ to: to("drop", ["self", "target", "event.creature"]), what: str(F("dropWhat")) }), { what: "@choices." });
-  model("show", () => ({ to: to("show", ["self", "target", "event.creature"]), hidden: tri(F("hidden")) }), {}, "hidden=false");
+  model("drop", () => ({ to: to("drop", ["self", "target", "targets", "creature"]), what: str(F("dropWhat")) }), { what: "@choices." });
+  model("show", () => ({ to: to("show", ["self", "target", "targets", "creature"]), hidden: tri(F("hidden")) }), {}, "hidden=false");
   model("change", () => ({ spellLevel: formula(F("spellLevel")), activation: select(F("activation"), listed("activationTypes")),
     range: amount(F("range"), configured("distanceUnits")), duration: amount(F("duration"), configured("timePeriods")),
     components: multi(F("components"), () => Object.fromEntries(["none", "vocal", "somatic", "material"].map(c => [c, say(`midi-qol.Sentence.Condition.Component.${c}`)]))),

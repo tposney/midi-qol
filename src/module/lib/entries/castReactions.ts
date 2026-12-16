@@ -1,4 +1,5 @@
 import { tokenFor } from "../tokenResolver.js";
+import { actorsFor } from "./useEvents.js";
 import { Workflow } from "../../Workflow.js";
 import { registerMidiQuery, queryUser } from "../midiQueries.js";
 import { registerAction, type ActionRun } from "./engine.js";
@@ -63,7 +64,7 @@ async function failUseHere(workflowId: string, label: string, forUuids?: readonl
 }
 
 
-/** The creatures `for` names (one or a list): the entry's own use's targets, its holder */
+/** The creatures `to` names (one or a list) among those a use can fail for: the entry's own use's targets, its holder */
 function failsFor(run: ActionRun, forSpec: string | string[] | undefined): string[] | undefined {
   if (!forSpec) return undefined;
   const uuids = new Set<string>();
@@ -73,18 +74,19 @@ function failsFor(run: ActionRun, forSpec: string | string[] | undefined): strin
     const useToken = run.context.workflow?.token as Token.Implementation | TokenDocument.Implementation | undefined;
     const scene = (useToken instanceof TokenDocument ? useToken.parent : useToken?.document?.parent) ?? undefined;
     const tokens = which === "self" ? [self ? tokenFor(self, { scene }) : undefined].filter((t): t is TokenDocument.Implementation => !!t)
-      : run.context.workflow?.targets.documents ?? [];
+      : which === "targets" ? run.context.workflow?.targets.documents ?? []
+      : (actors => (run.context.workflow?.targets.documents ?? []).filter(t => !!t.actor && actors.has(t.actor)))(new Set(actorsFor(which, run, "self")));
     for (const token of tokens) if (token.uuid) uuids.add(token.uuid);
   }
   return [...uuids];
 }
 
-/** `{ type: "fails", which: "triggering" | "use", for? }` */
+/** `{ type: "fails", which: "triggering" | "use", to? }` */
 async function failsAction(run: ActionRun): Promise<void> {
   const label = typeof run.action.label === "string" ? run.action.label : (run.found.document as { name?: string }).name ?? run.found.entry.id;
   const own = run.context.workflow;
   const which = run.action.which;
-  const forSpec = run.action.for;
+  const forSpec = run.action.to;
   const forUuids = typeof forSpec === "string" || Array.isArray(forSpec) ? failsFor(run, forSpec as string | string[]) : undefined;
   if (forUuids && !forUuids.length) return;
   if (which !== "triggering") {
