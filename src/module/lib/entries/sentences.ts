@@ -238,8 +238,10 @@ function fieldWords(type: string, name: string, field: foundry.data.fields.DataF
     const keys = actionModel(type).templates;
     const key = keys ? `${keys}.words.${name}.${id}` : `midi-qol.TemplateWord.${type}.${name}.${id}`;
     if (game.i18n?.has(key)) return game.i18n.localize(key);
-    if (creature || knownCreature(id)) return target(id, id);
+    if (id === "self" || knownCreature(id) || id.startsWith("choices.")) return target(id, id);
     const picked: unknown = choices && typeof choices === "object" ? (choices as Record<string, unknown>)[id] : undefined;
+    // A word of the action's own that is no creature (tell's "everyone"): its option's label
+    if (creature) return typeof picked === "string" ? picked : target(id, id);
     return typeof picked === "string" && !(field instanceof FormulaField) ? picked : friendlyFormula(v);
   };
   if (Array.isArray(given)) return (field instanceof ManyField ? or : and)(given.map(one));
