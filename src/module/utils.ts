@@ -236,7 +236,7 @@ export let getTraitMult = (actor: Actor.Implementation, dmgTypeString: string, i
       // @ts-expect-error no dnd5e-types
       if (!actor.system.traits) continue;
       // @ts-expect-error no dnd5e-types
-      let trait = foundry.utils.deepClone(actor.system.traits[type].value);
+      const trait = new Set<string>(actor.system.traits[type].value);
       let customs: string[] = [];
       // @ts-expect-error no dnd5e-types
       if (actor.system.traits[type].custom?.length > 0) {
@@ -255,7 +255,7 @@ export let getTraitMult = (actor: Actor.Implementation, dmgTypeString: string, i
           totalMult = totalMult * mult;
           continue;
         }
-        if (!magicalDamage && (trait.has("nonmagic") || customs.includes(GameSystemConfig.customDamageResistanceTypes?.nonmagic))) {
+        if (!magicalDamage && (trait.has("nonmagic") || customs.includes(GameSystemConfig.customDamageResistanceTypes?.nonMagical))) {
           totalMult = totalMult * mult;
           continue;
         } else if (!magicalDamage && physicalDamage && (trait.has("physical") || customs.includes(GameSystemConfig.customDamageResistanceTypes?.physical))) {
@@ -272,13 +272,13 @@ export let getTraitMult = (actor: Actor.Implementation, dmgTypeString: string, i
           continue;
         }
         if (customs.length > 0) {
-          if (!magicalDamage && (customs.includes("nonmagic") || customs.includes(GameSystemConfig.customDamageResistanceTypes?.nonmagic))) {
+          if (!magicalDamage && (customs.includes("nonmagic") || customs.includes(GameSystemConfig.customDamageResistanceTypes?.nonMagical))) {
             totalMult = totalMult * mult;
             continue;
           } else if (!magicalDamage && physicalDamage && (customs.includes("physical") || customs.includes(GameSystemConfig.customDamageResistanceTypes?.physical))) {
             totalMult = totalMult * mult;
             continue;
-          } else if (magicalDamage && (customs.includes("magic") || customs.includes(GameSystemConfig.customDamageResistanceTypes.magic))) {
+          } else if (magicalDamage && (customs.includes("magic") || customs.includes(GameSystemConfig.customDamageResistanceTypes?.magical))) {
             totalMult = totalMult * mult;
             continue;
             // @ts-expect-error no dnd5e-types
@@ -3467,8 +3467,9 @@ export function computeTargetAC(
   //@ts-expect-error no dnd5e-types
   const acValue: number = targetActor?.system?.attributes?.ac?.value ?? 10;
   //@ts-expect-error no dnd5e-types
-  let statusCoverBonus: number = targetActor?.system?.attributes?.ac?.cover ?? 0;
-  const baseAC = acValue - statusCoverBonus;
+  const acCover: number = targetActor?.system?.attributes?.ac?.cover ?? 0;
+  let statusCoverBonus = acCover;
+  const baseAC = acValue - acCover;
 
   // TOTAL_COVER not set by dnd5e for tokens with total cover
   if (hasCoverTotal(targetActor, attacker)) statusCoverBonus = TOTAL_COVER;
@@ -3481,19 +3482,15 @@ export function computeTargetAC(
 
   // Effective cover is the higher of status vs module
   let effectiveCoverBonus = Math.max(statusCoverBonus, moduleCoverBonus);
-  // Added beyond the status cover dnd5e already put in ac.value
-  let appliedCoverDelta = Math.max(moduleCoverBonus - statusCoverBonus, 0);
 
   if (activity?.midiProperties?.ignoreFullCover) {
     //@ts-expect-error item.type includes dnd5e subtypes
     if (item?.type === "spell") {
       // Spells with ignoreFullCover: ignore all cover
       effectiveCoverBonus = 0;
-      appliedCoverDelta = 0;
     } else if (effectiveCoverBonus === TOTAL_COVER) {
       // Non-spells: downgrade total cover to three-quarters
       effectiveCoverBonus = THREE_QUARTERS_COVER;
-      appliedCoverDelta = Math.max(THREE_QUARTERS_COVER - statusCoverBonus, 0);
     }
   }
 
@@ -3508,7 +3505,6 @@ export function computeTargetAC(
     enabled ||= evalAllConditions(attacker.actor, `flags.${MODULE_ID}.sharpShooter`, conditionData);
     if (enabled) {
       effectiveCoverBonus = 0;
-      appliedCoverDelta = 0;
     }
   }
 
@@ -3522,7 +3518,6 @@ export function computeTargetAC(
     const enabled: boolean | undefined = evalAllConditions(attacker.actor, "flags.dnd5e.spellSniper", conditionData);
     if (enabled) {
       effectiveCoverBonus = 0;
-      appliedCoverDelta = 0;
     }
   }
 
@@ -3531,21 +3526,14 @@ export function computeTargetAC(
   if (ignoreCover && effectiveCoverBonus < TOTAL_COVER) {
     coverIgnored = true;
     effectiveCoverBonus = 0;
-    appliedCoverDelta = 0;
   }
+  // The cover that counts, against the status cover dnd5e already put in ac.value: negative when that is ignored
+  const appliedCoverDelta = effectiveCoverBonus - acCover;
 
   const contributions = targetACContributions({ attacker: attacker.document, target: target.document, activity, workflow: options.workflow });
   const contributed = contributions.reduce((sum, c) => sum + c.delta, 0);
-  // ac.value includes status cover, except total cover
-  let effectiveAC = acValue + targetACMod + contributed;
-  if (coverIgnored) {
-    effectiveAC -= statusCoverBonus;
-  } else {
-    effectiveAC += appliedCoverDelta;
-  }
-
-  // Total cover from module/status → auto-miss
-  if (effectiveCoverBonus === TOTAL_COVER) effectiveAC = Infinity;
+  // Total cover (Infinity) is an automatic miss
+  const effectiveAC = acValue + targetACMod + contributed + appliedCoverDelta;
 
   const result = {
     effectiveAC,
@@ -3903,13 +3891,11 @@ export function hasCondition(
       if (actor.statuses.has(specials.DEFEATED)) return 1;
       break
     case "deaf":
-      // @ts-expect-error no dnd5e-types
-      if (actor.statuses.has(specials.DEAF)) return 1;
+      if (actor.statuses.has("deafened")) return 1;
       break;
     case "disease":
     case "diseased":
-      // @ts-expect-error no dnd5e-types
-      if (actor.statuses.has(specials.DISEASE)) return 1;
+      if (actor.statuses.has("diseased")) return 1;
       break;
     case "fly":
     case "flying":
@@ -3921,16 +3907,16 @@ export function hasCondition(
       break;
     case "inaudible":
     case "silent":
+      // Vision 5e's status; dnd5e's silenced is not being unheard
       // @ts-expect-error no dnd5e-types
-      if (actor.statuses.has(specials.INAUDIBLE)) return 1;
+      if (actor.statuses.has(specials.INAUDIBLE ?? "inaudible")) return 1;
       break;
     case "invisible":
       if (actor.statuses.has(specials.INVISIBLE)) return 1;
       break;
     case "poison":
     case "poisoned":
-      // @ts-expect-error no dnd5e-types
-      if (actor.statuses.has(specials.POISON)) return 1;
+      if (actor.statuses.has("poisoned")) return 1;
       break;
   }
   if (actor.statuses.has(condition.toLocaleLowerCase()) || actor.statuses.has(condition)) return 1;

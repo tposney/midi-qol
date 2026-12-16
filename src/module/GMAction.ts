@@ -561,8 +561,8 @@ async function gmDeleteDocuments(data: { parentUuid: string, type: string, ids: 
 
 async function deleteEffectsByUuid(data: { effectsToDelete: string[], options: any }) {
   for (let effectUuid of data.effectsToDelete) {
-    const effect = fromUuidSync(effectUuid) as ActiveEffect.Implementation | undefined;
-    if (effect !== undefined && !isEffectExpired(effect)) {
+    const effect = fromUuidSync(effectUuid) as ActiveEffect.Implementation | null;
+    if (effect && !isEffectExpired(effect)) {
       // @ts-expect-error no dnd5e-types
       if (effect.transfer && effect.type !== "enchantment")
         await effect.update({ disabled: true });
@@ -712,7 +712,7 @@ async function _D20Roll(params: { request?: string, targetUuid: string, formula:
     // Asked through the request core the requester owns the deadline (shown on the dialog); asked through socketlib
     // (another module's MidiQOL.socket() call) this client keeps its own
     if (!request && configSettings.playerSaveTimeout > 0) timeoutId = setTimeout(async () => {
-      warn(`Roll request for {actor.name}timed out. Doing roll`);
+      warn(`Roll request for ${actor.name} timed out. Doing roll`);
       params.rollOptions.fastForward = true;
       let result = await new D20Roll(params.formula, {}, params.rollOptions).roll();
       foundry.utils.setProperty(result, "flags.midi-qol.rollType", params.midiType)
