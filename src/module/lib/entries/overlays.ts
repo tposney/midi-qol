@@ -881,7 +881,8 @@ export function workingItem(data: Record<string, unknown>): Item.Implementation 
     for (const effect of item.effects) {
       const e = effect as unknown as Writable;
       e.update = async (changes: object = {}) => { e.updateSource(changes); adopt(); return effect; };
-      e.delete = async () => { own.updateSource({ effects: (item as unknown as { _source: { effects: { _id: string }[] } })._source.effects.filter(x => x._id !== effect.id) }); adopt(); return effect; };
+      // From the collection and its source (an update of the list only adds and changes)
+      e.delete = async () => { item.effects.delete(effect.id ?? ""); return effect; };
     }
   };
   own.update = async (changes: object = {}) => { own.updateSource(changes); own.reset?.(); adopt(); return item; };

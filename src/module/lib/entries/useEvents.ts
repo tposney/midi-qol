@@ -460,6 +460,8 @@ export async function useDamageAction(run: ActionRun, healing: boolean) {
   }
   const targets = targetDocumentsFor(run.action.to, run);
   if (targets && !targets.length) {
+    // A set of the use's creatures with nobody in it (missedTargets when every attack hit): nothing to do, and nothing wrong
+    if (typeof run.action.to === "string" && USE_SETS[run.action.to]) return;
     console.warn(`midi-qol | entry ${run.found.entry.id}: damage at ${run.eventId} goes to the event's target ("target"), the use's ("targets"), "self" or "source"`);
     return;
   }
