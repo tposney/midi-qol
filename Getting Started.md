@@ -69,7 +69,7 @@ This version of midi-qol is for Foundry v14 (14.369 or later) with dnd5e 6.1. Wo
 * Times-up (duration management is now handled by DAE)
 
 ### Midi's companion modules
-midi-next moves features out of midi into optional modules: **Midi QOL Content** (sample items, overlays and sample effects), **Midi QOL Editor** (an item's activities, effects and rules read and edited as sentences), **Midi QOL World** (looting and attackable objects), **Midi QOL DAS HUD** (an action bar, party portraits and initiative strip), **Midi QOL Roll Statistics**, **Readied Actions** and the **Midi QOL Setup Wizard**. The README's [Companion Modules](README.md#companion-modules) says what each adds. Most tables want Midi QOL Content at least.
+midi-next moves features out of midi into optional modules: **Midi QOL Content** (sample items, overlays and sample effects), **Midi QOL Editor** (an item's activities, effects and rules read as sentences in one window; activities edited from their sentences), **Midi QOL World** (looting and attackable objects), **Midi QOL DAS HUD** (an action bar, party portraits and initiative strip), **Midi QOL Roll Statistics**, **Readied Actions** and the **Midi QOL Setup Wizard**. The README's [Companion Modules](README.md#companion-modules) says what each adds. Most tables want Midi QOL Content at least.
 
 Before installing any of the modules below, check that the version you get supports Foundry v14 and dnd5e 6.1.
 

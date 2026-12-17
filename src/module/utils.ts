@@ -22,6 +22,7 @@ import { reveals } from "./services/revealPolicy/service.js";
 import type { ReactionTicket } from "./lib/reactionBatch.js";
 import { actionPool, activityCostBadges, offerCostBadges, poolsAttr, wirePools, type PromptPools } from "./lib/promptCosts.js";
 import { budget, reset as resetBudget, spend as spendBudget } from "./services/economy/ledger.js";
+import { enforceLevel } from "./services/economy/enforce.js";
 import { onTurnEvent } from "./lib/turnEvents.js";
 import { shownTokenName } from "./services/tokenNames/service.js";
 import { dataTagsView, tagsView } from "./lib/tags.js";
@@ -6341,7 +6342,7 @@ export function setupMarkerChecks() {
 }
 
 export function needsReactionCheck(actor: Actor.Implementation) {
-  return (configSettings.enforceReactions === "all" || configSettings.enforceReactions === actor.type)
+  return ["warn", "enforce"].includes(enforceLevel(configSettings.enforceReactions, actor));
 }
 
 export function needsAOOCheck(actor: Actor.Implementation) {
@@ -6349,7 +6350,7 @@ export function needsAOOCheck(actor: Actor.Implementation) {
 }
 
 export function needsBonusActionCheck(actor: Actor.Implementation) {
-  return (configSettings.enforceBonusActions === "all" || configSettings.enforceBonusActions === actor.type)
+  return ["warn", "enforce"].includes(enforceLevel(configSettings.enforceBonusActions, actor));
 }
 
 export async function asyncHooksCallAll(hook: string, ...args): Promise<boolean | undefined> {
@@ -8268,9 +8269,13 @@ export function getCheckRollModeFor(abilityId: string) {
   return configSettings.autoCheckSaves !== "allShow" ? "gm" : "public";
 }
 
-/** Whether `action`'s keybinding (midi-qol's by default, or another namespace's such as dnd5e's) is held for `event`. */
-export function areMidiKeysPressed(event: AugmentedEvent | undefined, action: string, namespace = "midi-qol") {
-  if (!event) return false;
+/**
+ * Whether `action`'s keybinding (midi-qol's by default, or another namespace's such as dnd5e's) is held for `event`.
+ * With no event, false, unless `held` asks for the keys held now (a use started where no click is passed: a hotbar
+ * macro, another module's HUD). Not for rolls an automation makes, where a key held by chance would change them.
+ */
+export function areMidiKeysPressed(event: AugmentedEvent | undefined, action: string, namespace = "midi-qol", { held = false }: { held?: boolean } = {}) {
+  if (!event && !held) return false;
   const activeModifiers = {};
   const KeyBoardManager = game.keyboard;
   //@ts-expect-error
@@ -8282,9 +8287,10 @@ export function areMidiKeysPressed(event: AugmentedEvent | undefined, action: st
     activeModifiers[key] = pressed;
     MODIFIER_CODES[key].forEach(n => activeModifiers[n] = pressed);
   };
-  addModifiers(MODIFIER_KEYS.CONTROL, event.ctrlKey || event.metaKey);
-  addModifiers(MODIFIER_KEYS.SHIFT, event.shiftKey);
-  addModifiers(MODIFIER_KEYS.ALT, event.altKey);
+  const down = (key: string) => (MODIFIER_CODES[key] as string[]).some(code => KeyBoardManager?.downKeys.has(code));
+  addModifiers(MODIFIER_KEYS.CONTROL, event ? event.ctrlKey || event.metaKey : down(MODIFIER_KEYS.CONTROL));
+  addModifiers(MODIFIER_KEYS.SHIFT, event ? event.shiftKey : down(MODIFIER_KEYS.SHIFT));
+  addModifiers(MODIFIER_KEYS.ALT, event ? event.altKey : down(MODIFIER_KEYS.ALT));
   return ClientKeyBindings?.get(namespace, action).some(b => {
     if (KeyBoardManager?.downKeys.has(b.key) && b.modifiers.every(m => activeModifiers[m])) return true;
     if (b.modifiers?.length) return false;

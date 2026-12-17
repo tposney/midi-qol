@@ -43,7 +43,7 @@ declare module "../../api/services.js" {
 }
 
 export function defineSearchablesService() {
-  defineService<SearchablesContributor>("searchables", { kind: "contributors", label: "midi-qol.Interactions.Search.name", description: "midi-qol.Services.About.searchables" });
+  defineService<SearchablesContributor>("searchables", { kind: "contributors", label: "midi-qol.Interactions.Search.name", description: "midi-qol.Services.About.searchables", failed: { candidates: () => [] } });
 }
 
 /** Everything a search by this searcher could find now: the contributors' candidates within Search's reach */

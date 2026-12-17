@@ -26,7 +26,9 @@ export let rollRequestsService: ReturnType<typeof defineService<RollAdapter>>;
 export function defineRollRequestsService() {
   rollRequestsService = defineService<RollAdapter>("rollRequests", { setBy: ["playerRollSaves", "rollNPCSaves", "rollNPCLinkedSaves"], step: "saves",
     kind: "contributors",
-    label: "midi-qol.Services.Name.rollRequests", description: "midi-qol.Services.About.rollRequests"
+    label: "midi-qol.Services.Name.rollRequests", description: "midi-qol.Services.About.rollRequests",
+    // An adapter that throws answers for nobody: its targets roll automatically
+    failed: { claims: () => false, send: () => [], recognises: () => false, fastForward: () => false }
   });
 }
 

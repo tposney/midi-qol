@@ -184,3 +184,57 @@ describe("the table's choices", () => {
     setServiceChoices(() => undefined);
   });
 });
+
+describe("a provider that throws", () => {
+  type Asker = { ask(n: number): number, list(): number[] };
+  const reported = () => {
+    const problems: string[] = [];
+    setServiceProblemReporter((serviceId, providerId, message) => problems.push(`${serviceId} | ${providerId}: ${message}`));
+    return problems;
+  };
+
+  it("a single service's provider falls back to midi's own, and is reported", () => {
+    const id = fresh();
+    const problems = reported();
+    register<Asker>(id, "midi-qol", { ask: n => n + 1, list: () => [1] });
+    register<Asker>(id, "other", { ask: () => { throw new Error("boom"); }, list: () => [2] }, { priority: 10 });
+    expect(get<Asker>(id)?.ask(1)).toBe(2);
+    expect(get<Asker>(id)?.list()).toEqual([2]);
+    expect(problems).toEqual([`${id} | other: ask failed`]);
+  });
+
+  it("a promise that rejects falls back too", async () => {
+    const id = fresh();
+    const problems = reported();
+    register<{ ask(): Promise<string> }>(id, "midi-qol", { ask: async () => "midi" });
+    register<{ ask(): Promise<string> }>(id, "other", { ask: async () => { throw new Error("later"); } }, { priority: 10 });
+    await expect(get<{ ask(): Promise<string> }>(id)?.ask()).resolves.toBe("midi");
+    expect(problems).toEqual([`${id} | other: ask failed`]);
+  });
+
+  it("a callable provider that throws falls back to midi's own", () => {
+    const id = fresh();
+    reported();
+    register<Answer>(id, "midi-qol", () => "midi");
+    register<Answer>(id, "other", () => { throw new Error("boom"); }, { priority: 10 });
+    expect(get<Answer>(id)?.()).toBe("midi");
+  });
+
+  it("a contributor that throws gives the service's declared empty answer, else undefined", () => {
+    const id = `test.service${++n}`;
+    defineService<Asker>(id, { kind: "contributors", description: "test", failed: { list: () => [] } });
+    const problems = reported();
+    register<Asker>(id, "other", { ask: () => { throw new Error("a"); }, list: () => { throw new Error("l"); } });
+    const [contributor] = all<Asker>(id);
+    expect(contributor.list()).toEqual([]);
+    expect(contributor.ask(1)).toBeUndefined();
+    expect(entries<Asker>(id)[0].provider.list()).toEqual([]);
+    expect(problems).toEqual([`${id} | other: list failed`, `${id} | other: ask failed`, `${id} | other: list failed`]);
+  });
+
+  it("midi's own provider is not guarded: its failure is midi's to see", () => {
+    const id = fresh();
+    register<Answer>(id, "midi-qol", () => { throw new Error("midi bug"); });
+    expect(() => get<Answer>(id)?.()).toThrow("midi bug");
+  });
+});

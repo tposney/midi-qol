@@ -1,4 +1,5 @@
 import { collectUseOptions, refundUseOptions } from "../services/useOptions/registry.js";
+import { useCause } from "../lib/useCause.js";
 import { useWorkflowClass } from "../services/useFlow/service.js";
 import { MidiActivity } from "./midiActivity.js";
 import { chargeUse } from "../services/economy/cost.js";
@@ -151,8 +152,11 @@ export async function prepareUse(used: MidiActivity, usage: ActivityUseConfigura
     else if (used.midiProperties?.forceConsumeDialog === "never") dialog.configure = false;
   }
   // Held as the use starts: remembered choices are asked again for it
-  if (usage.workflow && areMidiKeysPressed(usage.event as AugmentedEvent, "AskAgain")) usage.workflow.workflowOptions.askRemembered = true;
-  const rollToggle = areMidiKeysPressed(usage.event as AugmentedEvent, "RollToggle");
+  // A use started without a click (a hotbar macro, another module's HUD) reads the keys held now; an automated use
+  // (triggered, over time) doesn't
+  const startedByUser = !!usage.workflow && ["direct", "reaction"].includes(useCause(usage.workflow));
+  if (usage.workflow && areMidiKeysPressed(usage.event as AugmentedEvent, "AskAgain", "midi-qol", { held: startedByUser })) usage.workflow.workflowOptions.askRemembered = true;
+  const rollToggle = areMidiKeysPressed(usage.event as AugmentedEvent, "RollToggle", "midi-qol", { held: startedByUser });
   if (rollToggle && usage.workflow) {
     foundry.utils.setProperty(usage.workflow, "rollOptions.rollToggle", true);
     dialog.configure = !dialog.configure;

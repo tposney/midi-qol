@@ -72,10 +72,10 @@ declare module "../../api/services.js" {
 }
 
 export function defineEntryServices() {
-  defineService<EntryWordingContributor>("entryWording", { kind: "contributors", label: "midi-qol.Services.Name.entryWording", description: "midi-qol.Services.About.entryWording" });
-  defineService<EntryTriggersContributor>("entryTriggers", { kind: "contributors", label: "midi-qol.Services.Name.entryTriggers", description: "midi-qol.Services.About.entryTriggers" });
-  defineService<EntryOptionsContributor>("entryOptions", { kind: "contributors", label: "midi-qol.Services.Name.entryOptions", description: "midi-qol.Services.About.entryOptions" });
-  defineService<EntryRecipesContributor>("entryRecipes", { kind: "contributors", label: "midi-qol.Services.Name.entryRecipes", description: "midi-qol.Services.About.entryRecipes" });
+  defineService<EntryWordingContributor>("entryWording", { kind: "contributors", label: "midi-qol.Services.Name.entryWording", description: "midi-qol.Services.About.entryWording", failed: { verbs: () => [], conditions: () => [] } });
+  defineService<EntryTriggersContributor>("entryTriggers", { kind: "contributors", label: "midi-qol.Services.Name.entryTriggers", description: "midi-qol.Services.About.entryTriggers", failed: { groups: () => [] } });
+  defineService<EntryOptionsContributor>("entryOptions", { kind: "contributors", label: "midi-qol.Services.Name.entryOptions", description: "midi-qol.Services.About.entryOptions", failed: { lists: () => ({}) } });
+  defineService<EntryRecipesContributor>("entryRecipes", { kind: "contributors", label: "midi-qol.Services.Name.entryRecipes", description: "midi-qol.Services.About.entryRecipes", failed: { recipes: () => [] } });
 }
 
 /** Each contributor asked in turn (highest priority first); a failing one is reported and skipped */

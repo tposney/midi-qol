@@ -56,6 +56,59 @@ export function reportServiceProblem(serviceId: string, providerId: string, mess
   catch { console.warn(`midi-qol | ${serviceId} | ${providerId}: ${message}`, err ?? ""); }
 }
 
+/** midi's own providers (`midi-qol`, `midi-qol.<name>`) are not guarded: a failure there is midi's to see */
+const isOwnProvider = (providerId: string) => providerId === "midi-qol" || providerId.startsWith("midi-qol.");
+
+type Callable = (...args: unknown[]) => unknown;
+const guards = new WeakMap<object, Map<string, unknown>>();
+
+/**
+ * Another module's provider as its service's callers get it: a method that throws, or whose promise rejects, is
+ * reported (reportServiceProblem, once per message with a count) and answered by `fallback` instead, so one module's
+ * error never stops midi's use of a service. Properties that are not methods pass through.
+ * @param serviceId the service
+ * @param providerId the provider (with its wrappers) the failure is reported against
+ * @param provider what the service's callers would get
+ * @param fallback the answer instead: midi's own provider's (a single service), the service's empty value (contributors)
+ */
+function guarded<P>(serviceId: string, providerId: string, provider: P, fallback: (method: string | undefined, args: unknown[]) => unknown): P {
+  if (provider === null || (typeof provider !== "object" && typeof provider !== "function")) return provider;
+  const key = `${serviceId}|${providerId}`;
+  let byService = guards.get(provider as object);
+  if (byService?.has(key)) return byService.get(key) as P;
+  const call = (method: string | undefined, fn: Callable, self: unknown, args: unknown[]): unknown => {
+    const fail = (err: unknown) => {
+      reportServiceProblem(serviceId, providerId, `${method ?? "its call"} failed`, err);
+      return fallback(method, args);
+    };
+    try {
+      const result = fn.apply(self, args);
+      return result && typeof (result as { then?: unknown }).then === "function" ? Promise.resolve(result).catch(fail) : result;
+    } catch (err) { return fail(err); }
+  };
+  const methods = new Map<string | symbol, Callable>();
+  const proxy = new Proxy(provider as object, {
+    apply: (target, self, args) => call(undefined, target as Callable, self, args),
+    get: (target, prop) => {
+      // The target as receiver: a class's private fields are only readable on the instance itself
+      const value = Reflect.get(target, prop, target);
+      if (typeof value !== "function" || typeof prop !== "string" || prop === "constructor") return value;
+      let method = methods.get(prop);
+      if (!method) methods.set(prop, method = (...args: unknown[]) => call(prop, value as Callable, target, args));
+      return method;
+    }
+  });
+  if (!byService) guards.set(provider as object, byService = new Map());
+  byService.set(key, proxy);
+  return proxy as P;
+}
+
+/** A contributor guarded: a method that fails gives the service's declared empty answer for it */
+function guardedContributor<P>(service: ServiceEntry<P>, providerId: string, provider: P): P {
+  if (isOwnProvider(providerId)) return provider;
+  return guarded(service.id, providerId, provider, method => method ? service.failed?.[method]?.() : undefined);
+}
+
 /** What the table chose for a single service: its provider */
 export interface ServiceChoice { provider?: string }
 
@@ -177,6 +230,8 @@ interface ServiceEntry<P> {
   resolved?: P | null;
   /** The selector's value `resolved` was chosen for: settings can change in memory without a hook */
   resolvedFor?: string;
+  /** A contributor's method that throws gives this instead (a method not named: undefined) */
+  failed?: Readonly<Record<string, () => unknown>>;
 }
 
 /** A label as text: it may be a lang key; before the game exists (and in unit tests) it is given as it is */
@@ -196,10 +251,10 @@ function changed(service: { id: string, resolved?: unknown }) {
 }
 
 /** midi only: declare a service. */
-export function defineService<P>(id: string, options: { kind: ServiceKind, label?: string, description: string, selector?: () => string | undefined, contract?: number, settings?: ServiceSettings, step?: ServiceStep, setBy?: readonly string[] }) {
+export function defineService<P>(id: string, options: { kind: ServiceKind, label?: string, description: string, selector?: () => string | undefined, contract?: number, settings?: ServiceSettings, step?: ServiceStep, setBy?: readonly string[], failed?: Readonly<Record<string, () => unknown>> }) {
   if (services.has(id)) throw new Error(`midi-qol | service "${id}" is already defined`);
   const service: ServiceEntry<unknown> = {
-    id, kind: options.kind, label: options.label, description: options.description, selector: options.selector, contract: options.contract, settings: options.settings, step: options.step, setBy: options.setBy,
+    id, kind: options.kind, label: options.label, description: options.description, selector: options.selector, contract: options.contract, settings: options.settings, step: options.step, setBy: options.setBy, failed: options.failed,
     providers: new Registry(() => changed(service)), wrappers: new Registry(() => changed(service))
   };
   services.set(id, service);
@@ -283,6 +338,17 @@ export function get<P>(serviceId: string): P | undefined {
     try { provider = wrap(provider as P) ?? provider; }
     catch (err) { reportServiceProblem(serviceId, wrapperId, "its wrapper failed and is skipped", err); }
   }
+  // Another module's provider, or any wrapped one, falls back to midi's own when it throws
+  const own = service.providers.entries().find(p => isOwnProvider(p.id))?.value;
+  if (provider && provider !== own) {
+    const wrappers = innermostFirst.map(w => w.id);
+    const by = [id ?? "(none)", ...wrappers].join(" < ");
+    provider = guarded(serviceId, by, provider, (method, args) => {
+      if (!own) return undefined;
+      const fn = method ? (own as Record<string, unknown>)[method] : own;
+      return typeof fn === "function" ? (fn as Callable).apply(own, args) : undefined;
+    });
+  }
   service.resolved = provider ?? null;
   service.resolvedFor = selected;
   return provider;
@@ -296,7 +362,7 @@ export function all<K extends ServiceId>(serviceId: K): MidiServices[K][];
 export function all<P>(serviceId: string): P[];
 export function all<P>(serviceId: string): P[] {
   const service = entry<P>(serviceId);
-  return service.providers.entries().map(p => p.value);
+  return service.providers.entries().map(p => guardedContributor(service, p.id, p.value));
 }
 
 /**
@@ -307,7 +373,7 @@ export function entries<K extends ServiceId>(serviceId: K): { id: string, provid
 export function entries<P>(serviceId: string): { id: string, provider: P }[];
 export function entries<P>(serviceId: string): { id: string, provider: P }[] {
   const service = entry<P>(serviceId);
-  return service.providers.entries().map(p => ({ id: p.id, provider: p.value }));
+  return service.providers.entries().map(p => ({ id: p.id, provider: guardedContributor(service, p.id, p.value) }));
 }
 
 /**
@@ -355,7 +421,7 @@ export function refreshServices() {
  * @param id the service's id, starting with the module's prefix
  * @param options `kind`: "single" or "contributors"; `description`: what the service does (listed by `list()`); `selector`: for a single service, the provider id the configuration picks; `contract`: the version of what the service reads from its providers
  */
-export function defineModuleService<P>(id: string, options: { kind: ServiceKind, label?: string, description: string, selector?: () => string | undefined, contract?: number, settings?: ServiceSettings, step?: ServiceStep, setBy?: readonly string[] }) {
+export function defineModuleService<P>(id: string, options: { kind: ServiceKind, label?: string, description: string, selector?: () => string | undefined, contract?: number, settings?: ServiceSettings, step?: ServiceStep, setBy?: readonly string[], failed?: Readonly<Record<string, () => unknown>> }) {
   const prefix = id.includes(".") ? id.slice(0, id.indexOf(".")) : "";
   if (!prefix || prefix === "midi-qol") throw new Error(`midi-qol | services.define: "${id}" needs the defining module's prefix ("my-module.${id}")`);
   return defineService<P>(id, options);

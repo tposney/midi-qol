@@ -8,6 +8,7 @@ import { tagValue } from "../../lib/tags.js";
 import { attacksMax, cost, isWeaponAttack, type UseCost } from "./cost.js";
 import { attackCoveredBy } from "./openAttacks.js";
 import { budget, type BudgetKindId, budgetKinds } from "./ledger.js";
+import { enforceLevel } from "./enforce.js";
 
 /*
  * Why a use is not legal now: `issues(activity)` asks the issue contributors, so pre-use checks and HUDs ask one place.
@@ -58,10 +59,7 @@ export function registerIssueContributor(id: string, contributor: IssueContribut
  */
 export function economyPolicy(actor: Actor.Implementation, kind: BudgetKindId): EconomyPolicy {
   const setting = kind === "reaction" ? configSettings.enforceReactions : kind === "action" ? configSettings.enforceActions : configSettings.enforceBonusActions;
-  if (setting === "none") return "off";
-  if (setting === "displayOnly") return "show";
-  if (setting === "all" || setting === actor.type) return "warn";
-  return "off";
+  return enforceLevel(setting, actor);
 }
 
 /** What an issue does for this actor */

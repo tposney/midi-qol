@@ -1,4 +1,5 @@
 import { MODULE_ID, getStaticID, i18n } from "../../../midi-qol.js";
+import { enforceLevel } from "./enforce.js";
 import { configSettings } from "../../settings.js";
 import { runReactionSpend, type ReactionSpendPoint } from "../../lib/creaturePoints.js";
 import { intercept } from "../../api/contracts.js";
@@ -35,8 +36,8 @@ interface BudgetKind {
   tracked: (actor: Actor.Implementation) => boolean;
 }
 
-const bySetting = (setting: () => string) => (actor: Actor.Implementation) =>
-  ["all", "displayOnly"].includes(setting()) || setting() === actor.type;
+
+const bySetting = (setting: () => string) => (actor: Actor.Implementation) => enforceLevel(setting(), actor) !== "off";
 
 const KINDS: Record<string, BudgetKind> = {
   // The turn's window (action, attacksLeft, leveledSpell). Not a status: no token icon or HUD toggle

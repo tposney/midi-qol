@@ -45,7 +45,7 @@ declare module "../../api/services.js" {
 const OBJECT_TARGETS = ["object", "creatureOrObject", "any"];
 
 export function defineObjectSurface() {
-  defineService<ObjectTargetsProvider>("objectTargets", { step: "targeting", kind: "contributors", label: "midi-qol.Services.Name.objectTargets", description: "midi-qol.Services.About.objectTargets" });
+  defineService<ObjectTargetsProvider>("objectTargets", { step: "targeting", kind: "contributors", label: "midi-qol.Services.Name.objectTargets", description: "midi-qol.Services.About.objectTargets", failed: { applies: () => false, standIns: () => [] } });
   defineService<InteractionTargetProvider>("interactionTarget", { kind: "single", label: "midi-qol.Services.Name.interactionTarget", description: "midi-qol.Services.About.interactionTarget" });
   defineService<InteractionAccessProvider>("interactionAccess", { kind: "single", label: "midi-qol.Services.Name.interactionAccess", description: "midi-qol.Services.About.interactionAccess" });
 }

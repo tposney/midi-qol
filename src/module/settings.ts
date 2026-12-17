@@ -1432,7 +1432,9 @@ export const EnforceReactionsOptions = keysToExtendedOptionsObj("EnforceReaction
   "none",
   "displayOnly",
   "character",
-  "all"
+  "all",
+  "refuseCharacter",
+  "refuseAll"
 ]);
 
 export const autoEffectsOptions = keysToExtendedOptionsObj("AutoEffectsOptions", [
