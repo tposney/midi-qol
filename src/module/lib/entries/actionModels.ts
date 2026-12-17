@@ -203,7 +203,7 @@ export function registerMidiActionModels(): void {
     to: whom(F("useTo"), () => ({ target: say("midi-qol.Entries.Option.use.target"),
       ...Object.fromEntries(["targets", "hitTargets", "missedTargets", "failedSaves", "saveTargets", "self", "near", "retarget"].map(v => [v, say(`midi-qol.TriggeredActivityTargetOptions.${v}`)])),
       area: say("midi-qol.Entries.Option.use.to.area") })),
-    place: select(F("usePlace"), words("use", "place", ["target", "area"])),
+    place: select(F("usePlace"), words("use", "place", ["target", "area", "random"])), within: num(F("useWithin")),
     near: group(F("near"), { within: num(F("nearWithin")), max: formula(F("nearMax")),
       of: select(F("nearOf"), words("use", "nearOf", ["self", "target"])), withTarget: bool(F("nearWithTarget")),
       disposition: select(F("nearDisposition"), () => Object.fromEntries(["any", "enemy", "ally"].map(v => [v, say(`midi-qol.Chain.Disposition.${v}`)]))) }),

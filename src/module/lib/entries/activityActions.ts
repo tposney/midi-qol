@@ -18,6 +18,7 @@ import { updateDocument } from "../../GMAction.js";
 import type { FoundEntry } from "./types.js";
 import { activityOf, entryItem } from "./config.js";
 import { actorsFor, withActivityModifiers } from "./useEvents.js";
+import { randomFreeSpot } from "../../services/interactions/carried.js";
 import { evaluateChainLimit, nearCandidates, pickNearTargets } from "../chain.js";
 import { activityTargetFilter } from "../targetFilter.js";
 import { finishRollNote, rollNoteMessageData, rollNoteSaveDetails, startRollNote } from "./rollNotes.js";
@@ -118,6 +119,13 @@ async function nearSubjects(run: ActionRun, activity: Activity): Promise<TokenDo
   return target && spec.withTarget ? [target, ...around] : around;
 }
 
+/** A random unoccupied space within `within` feet (default 30) of the creature's token, for a summon's creatures */
+export function randomPlace(actor: Actor.Implementation | undefined | null, within: unknown): { x: number, y: number, elevation: number } | undefined {
+  const token = tokenFor(actor ?? undefined);
+  const spot = token ? randomFreeSpot(token, Number(within) || 30) : undefined;
+  return spot && token ? { ...spot, elevation: token.elevation } : undefined;
+}
+
 /**
  * `{ type: "use", activity: "<id>" }` at an event that isn't a use's or an area's: the activity used against the subjects,
  * nothing consumed (a swallowed creature's damage at its swallower's turn, an effect's own save each turn)
@@ -144,7 +152,7 @@ export async function activityRollAction(run: ActionRun): Promise<ActionResult> 
     : subjectsOf(run);
   if (!subjects.length) return;
   // `place: "target"`: a summon activity's creatures placed where the (first) subject is (raised where it fell)
-  const placeAt = run.action.place === "target" ? subjects[0] : undefined;
+  const placeAt = run.action.place === "target" ? subjects[0] : run.action.place === "random" ? randomPlace(run.found.actor ?? run.context.actor, run.action.within) : undefined;
   const trigger = area ? { mod: 0, area: { counts: area.counts } } : undefined;
   // `rollModifier` (`rolls`): on the subjects' rolls of that use (a save with disadvantage)
   const used = await withActivityModifiers(run, activity.uuid ?? "", subjects.map(t => t.actor?.uuid).filter((u): u is string => !!u), () => completeActivityUse(activity, {

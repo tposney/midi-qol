@@ -106,6 +106,22 @@ function reachable(carrier: TokenDocument.Implementation, spot: Spot, inner: { w
   catch { return true; }
 }
 
+/**
+ * A random unoccupied space within `feet` of the token that a medium creature reaches from it without crossing a wall
+ * (a summon "in a random unoccupied space within 60 feet"): its top-left corner, or undefined when none is free
+ */
+export function randomFreeSpot(around: TokenDocument.Implementation, feet: number): Spot | undefined {
+  if (!canvas?.grid || !canvas.dimensions) return undefined;
+  const size = canvas.grid.size;
+  const inner = { width: size, height: size };
+  const spots = ringSpots(rectOf(around), size, Math.max(1, Math.floor(feet / canvas.grid.distance)));
+  for (let i = spots.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [spots[i], spots[j]] = [spots[j], spots[i]]; }
+  const scene = canvas.dimensions.sceneRect;
+  const taken = (around.parent?.tokens.filter(other => !other.hidden) ?? []).map(rectOf);
+  return freeSpot(spots, inner, taken, spot => spot.x >= scene.x && spot.y >= scene.y && spot.x + size <= scene.x + scene.width && spot.y + size <= scene.y + scene.height
+    && reachable(around, spot, inner));
+}
+
 /** The token on the nearest free space next to the carrier (nearest to where it is, else the carrier's sides first) */
 export async function placeBeside(token: TokenDocument.Implementation, carrier: TokenDocument.Implementation): Promise<boolean> {
   if (!canvas?.grid || token.parent !== carrier.parent) return false;

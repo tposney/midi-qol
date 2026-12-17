@@ -1,7 +1,7 @@
 import type { Activity } from "../../../globals.js";
 import type { Workflow } from "../../Workflow.js";
 import type { NearDisposition, TriggerSpec } from "../chain.js";
-import { isActivityRef, useResult } from "./activityActions.js";
+import { isActivityRef, randomPlace, useResult } from "./activityActions.js";
 import { collectEntries, registerActivityEntryReader, runActions, runEvent, type ActionResult, type ActionRun } from "./engine.js";
 import type { Entry } from "./types.js";
 import { branchFor } from "./branches.js";
@@ -56,6 +56,9 @@ function specOf(run: ActionRun): TriggerSpec {
   if (spec.to === "target") spec.targetUuids = target?.uuid ? [target.uuid] : actorsFor("target", run, "self").map(() => "");
   else if (spec.to && !TRIGGER_TO.has(spec.to) && !(spec.to === "self" && holder === run.context.workflow?.actor)) spec.targetUuids = actorsFor(spec.to, run, "self").map(actor => tokenFor(actor, { near: target ?? null })?.uuid).filter((uuid): uuid is string => !!uuid);
   if (spec.to === "near" && target?.uuid) spec.anchor = target.uuid;
+  // `place: "random"`: a summon's creatures on a random unoccupied space within `within` feet of the holder
+  const spot = a.place === "random" ? randomPlace(holder, a.within) : undefined;
+  if (spot) spec.placements = [spot];
   return spec;
 }
 

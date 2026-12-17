@@ -1595,7 +1595,7 @@ async function chooseAsked<T extends { found: FoundEntry, conditionData?: Record
 /* midi's built-in actions */
 
 /** The fields of an `ask` action that make up its choice (as an entry's `choose` has them) */
-const ASK_FIELDS = ["kind", "label", "source", "table", "options", "multi", "filter", "selected", "ask", "default", "min", "max", "from", "total", "each", "upTo"] as const;
+const ASK_FIELDS = ["kind", "label", "source", "table", "options", "multi", "filter", "selected", "ask", "default", "min", "max", "from", "total", "each", "upTo", "random"] as const;
 
 /**
  * `{ type: "ask", id, kind?, label?, options?, ... }`: the player picks when the action runs (an entry's own `choose`
@@ -1610,7 +1610,8 @@ async function askAction(run: ActionRun) {
   if (typeof id !== "string" || !id || !workflow) return { success: false };
   const spec = Object.fromEntries(ASK_FIELDS.filter(k => action[k] !== undefined).map(k => [k, action[k]]));
   const label = (spec.label as string | undefined) || run.found.entry.label || id;
-  const value = await askEntryChoice({ kind: "option", ...spec, label, id } as ChoiceDeclaration, workflow, choiceSubjects(run.context), label);
+  // Its filter reads the rule's data, as a rule's own choose does
+  const value = await askEntryChoice({ kind: "option", ...spec, label, id, scope: run.conditionData } as ChoiceDeclaration, workflow, choiceSubjects(run.context), label);
   if (value === undefined) return { success: false };
   workflow.setChoice(id, value);
   run.conditionData.choices = { ...((run.conditionData.choices ?? {}) as Record<string, unknown>), [id]: value };

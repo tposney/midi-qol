@@ -465,13 +465,17 @@ export async function askEntryChoice(declaration: ChoiceDeclaration, workflow: W
     // Targeted to start with (`from: ["allies"]` or `["enemies"]`): those of its side, or of another; else all it can see
     const context = contextOf(declaration, workflow, subjects);
     const side = context.declaration.from?.[0], own = tokenFor(subjectOf(context))?.disposition;
-    const start = choiceOptions(declaration, workflow, subjects).flatMap(({ doc }) => doc instanceof TokenDocument
+    const offered = choiceOptions(declaration, workflow, subjects).flatMap(({ doc }) => doc instanceof TokenDocument
       && (side === "allies" ? doc.disposition === own : side === "enemies" ? doc.disposition !== own : true) ? [doc.id] : []);
+    // At most `max` may be picked: more than that offered, none is targeted to start with (the user picks)
+    const max = evaluateNumber(context.declaration.max, workflow);
+    const start = max !== undefined && offered.length > max ? [] : offered;
     updateUserTargets([...[...game.user?.targets ?? []].map(token => token.id), ...start]);
     // A use that confirms no targets (a triggered one) is not asked
     const confirmed = ["none", "never"].includes(workflow.workflowOptions?.targetConfirmation ?? "")
       || await confirmTargets(workflow.activity, "preTemplate", { title: title || declaration.label, anyCreature: true });
-    return confirmed ? [...game.user?.targets ?? []].map(token => token.document.uuid ?? "") : undefined;
+    const picked = [...game.user?.targets ?? []].map(token => token.document.uuid ?? "");
+    return confirmed ? (max !== undefined ? picked.slice(0, max) : picked) : undefined;
   }
   const answers = await askChoices([declaration], workflow, subjects, title);
   return answers?.[declaration.id];

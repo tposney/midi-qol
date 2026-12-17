@@ -47,7 +47,7 @@ export const MIDI_ACTION_SENTENCES: Readonly<Record<string, ActionSentence>> = {
   }),
   use: sentence((a, context) => {
     if (!a.activity) return say("Action.use", { activity: String(a.overtime ?? "?") });
-    const placed = a.place === "target" ? ` ${say("Action.usePlace")}` : a.place === "area" ? ` ${say("Action.usePlaceArea")}` : "";
+    const placed = a.place === "target" ? ` ${say("Action.usePlace")}` : a.place === "area" ? ` ${say("Action.usePlaceArea")}` : a.place === "random" ? ` ${say("Action.usePlaceRandom")}` : "";
     if (!a.to && !a.near) return say("Action.use", { activity: activityName(a.activity, context) }) + placed;
     // The card's Then line's words (one set for both)
     const card = (key: string, data: Record<string, string> = {}) => game.i18n?.format(`midi-qol.EntryEditor.${key}`, data) ?? key;
