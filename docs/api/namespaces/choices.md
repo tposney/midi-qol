@@ -4,7 +4,7 @@
 
 Choices: `registerKind` (a preset of a choice's fields), `registerSource` (where options come from), `kinds`, `sources`
 
-Defined in `midi-qol.ts:595`
+Defined in `midi-qol.ts:596`
 
 ## Index
 
@@ -27,7 +27,7 @@ kinds(): { id: string, label: string }[]
 
 **Returns** `{ id: string, label: string }[]`
 
-Defined in `module/lib/choices.ts:113`
+Defined in `module/lib/choices.ts:115`
 
 ### registerKind
 
@@ -46,7 +46,7 @@ Add (or replace) a kind: a preset of a declaration's fields, or a kind with its 
 
 **Returns** `void`
 
-Defined in `module/lib/choices.ts:112`
+Defined in `module/lib/choices.ts:114`
 
 ### registerSource
 
@@ -65,7 +65,7 @@ Add (or replace) a source of options
 
 **Returns** `void`
 
-Defined in `module/lib/choices.ts:110`
+Defined in `module/lib/choices.ts:112`
 
 ### sources
 
@@ -77,4 +77,4 @@ sources(): string[]
 
 **Returns** `string[]`
 
-Defined in `module/lib/choices.ts:115`
+Defined in `module/lib/choices.ts:117`

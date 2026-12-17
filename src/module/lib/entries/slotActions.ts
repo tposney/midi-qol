@@ -9,10 +9,13 @@ import { actorsFor } from "./useEvents.js";
  * Spell slots and dice an entry rolls:
  * - `{ roll: "1d4", as: "name" }`: the formula rolled (shown in chat); later actions of the entry read the total as
  *   `rolls.name` in their `if` (Boon of Spell Recall's d4 matching the slot's level).
- * - `{ restoreSlots: { level } }`: one spent slot of that level back (a formula: `@tags.use.spellSlot`).
- * - `{ restoreSlots: { total, maxLevel? } }`: spent slots back whose levels add up to at most `total` (a formula), none
- *   above `maxLevel` (Arcane Recovery, Natural Recovery: 5); the bearer's user picks which, the highest suggested.
- * The bearer is the entry's actor. Pact slots are not restored.
+ * - `{ restore: { what: "slots", level } }`: one spent slot of that level back (a formula: `@tags.use.spellSlot`, or
+ *   `"lowest"`: the lowest level with one spent).
+ * - `{ restore: { what: "slots", total, maxLevel? } }`: spent slots back whose levels add up to at most `total` (a
+ *   formula), none above `maxLevel` (Arcane Recovery, Natural Recovery: 5); its user picks which, the highest suggested.
+ * - `{ restore: { what: "uses", item, activity?, amount? } }`: uses of an item (or of one of its activities) back,
+ *   `amount` of them (a formula) or all.
+ * Each of `to` (default the bearer). Pact slots are not restored.
  */
 
 type SlotData = { value?: number, max?: number };
@@ -72,23 +75,53 @@ async function restore(actor: Actor.Implementation, chosen: Record<number, numbe
   if (Object.keys(update).length) await actor.update(update);
 }
 
-/** `{ type: "restoreSlots", total, level?, maxLevel? }`: the owner regains one slot of `level`, or slots it picks worth `total` levels, none above `maxLevel` (Arcane Recovery) */
-async function restoreSlotsAction(run: ActionRun): Promise<void> {
-  const actor = (run.found.actor ?? run.context.actor) as Actor.Implementation | undefined;
-  const spec = run.action as { level?: unknown, total?: unknown, maxLevel?: unknown };
-  if (!actor) return;
-  if (spec.level !== undefined) {
-    const level = await total(spec.level, run.conditionData);
-    if (level && level >= 1 && level <= 9) await restore(actor, { [Math.floor(level)]: 1 });
-    return;
+type UsesData = { spent?: number };
+/** The uses of the creature's item (by identifier, else name), or of one of its activities (by id, identifier, else name) */
+function usesHolder(actor: Actor.Implementation, item: string, activity: unknown): { spent: number, set(spent: number): Promise<unknown> } | undefined {
+  const owned = actor.items.find(i => (i.system as { identifier?: string }).identifier === item) ?? actor.items.getName(item);
+  if (!owned) return undefined;
+  if (typeof activity !== "string" || !activity) {
+    const uses = (owned.system as { uses?: UsesData }).uses;
+    return uses ? { spent: Number(uses.spent ?? 0), set: spent => owned.update({ "system.uses.spent": spent } as Item.UpdateData) } : undefined;
   }
-  const budget = Math.floor(await total(spec.total, run.conditionData) ?? 0);
-  if (budget <= 0) return;
-  const spent = spentSlots(actor, typeof spec.maxLevel === "number" ? spec.maxLevel : 9).filter(s => s.level <= budget);
-  if (!spent.length) return;
-  const label = typeof run.action.label === "string" ? run.action.label : (run.found.document as { name?: string }).name ?? run.found.entry.id;
-  const chosen = await pickSlots(actor, spent, budget, label);
-  if (chosen) await restore(actor, chosen);
+  const activities = [...((owned.system as { activities?: Iterable<{ id: string, identifier?: string, name?: string, uses?: UsesData, update(data: object): Promise<unknown> }> }).activities ?? [])];
+  const found = activities.find(a => a.id === activity) ?? activities.find(a => a.identifier === activity) ?? activities.find(a => a.name === activity);
+  return found?.uses ? { spent: Number(found.uses.spent ?? 0), set: spent => found.update({ "uses.spent": spent }) } : undefined;
+}
+
+/** `{ type: "restore", what, to?, ... }`: spell slots or an item's (or activity's) uses back, for each of `to` (default the bearer) */
+async function restoreAction(run: ActionRun): Promise<ActionResult> {
+  const spec = run.action as { what?: string, level?: unknown, total?: unknown, maxLevel?: unknown, item?: unknown, activity?: unknown, amount?: unknown };
+  const actors = actorsFor(run.action.to, run, "self").filter((a): a is Actor.Implementation => !!a);
+  let restored = false;
+  for (const actor of actors) {
+    if (spec.what === "uses") {
+      const holder = typeof spec.item === "string" && spec.item ? usesHolder(actor, spec.item, spec.activity) : undefined;
+      const spent = holder?.spent ?? 0;
+      if (!holder || !(spent > 0)) continue;
+      const amount = spec.amount === undefined || spec.amount === "" || spec.amount === "all" ? spent : await total(spec.amount, run.conditionData);
+      if (!(amount && amount > 0)) continue;
+      await holder.set(Math.max(0, spent - Math.floor(amount)));
+      restored = true;
+      continue;
+    }
+    if (spec.level !== undefined) {
+      const level = spec.level === "lowest" ? spentSlots(actor, 9).map(s => s.level).sort((a, b) => a - b)[0] : await total(spec.level, run.conditionData);
+      if (level && level >= 1 && level <= 9 && spentSlots(actor, 9).some(s => s.level === Math.floor(level))) {
+        await restore(actor, { [Math.floor(level)]: 1 });
+        restored = true;
+      }
+      continue;
+    }
+    const budget = Math.floor(await total(spec.total, run.conditionData) ?? 0);
+    if (budget <= 0) continue;
+    const spent = spentSlots(actor, typeof spec.maxLevel === "number" ? spec.maxLevel : 9).filter(s => s.level <= budget);
+    if (!spent.length) continue;
+    const label = typeof run.action.label === "string" ? run.action.label : (run.found.document as { name?: string }).name ?? run.found.entry.id;
+    const chosen = await pickSlots(actor, spent, budget, label);
+    if (chosen) { await restore(actor, chosen); restored = true; }
+  }
+  return { success: restored };
 }
 
 /**
@@ -171,7 +204,7 @@ async function rollAction(run: ActionRun): Promise<void> {
 }
 
 export function registerSlotActions() {
-  registerAction("restoreSlots", restoreSlotsAction);
+  registerAction("restore", restoreAction);
   registerAction("spendSlot", spendSlotAction);
   registerAction("roll", rollAction);
   registerAction("hitDice", hitDiceAction);

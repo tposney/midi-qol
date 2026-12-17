@@ -467,9 +467,11 @@ async function effectAction(run: ActionRun) {
 
 /** `{ type: "table", uuid?, find?, formula?, rows?, id? }`: drawn, and the drawn row's actions run as this entry's */
 async function tableAction(run: ActionRun) {
-  const { type: _type, uuid, if: _if, then: _then, else: _else, on: _on, label: _label, ...fields } = run.action;
+  const { type: _type, uuid, if: _if, then: _then, else: _else, on: _on, label: _label, as: _as, ...fields } = run.action;
   const declaration = { id: run.found.entry.id, ...fields, ...(typeof uuid === "string" ? { table: uuid } : {}) } as TableDeclaration;
   const drawn = await rollTable(declaration, { workflow: run.context.workflow, rollData: run.conditionData, name: (run.found.document as { name?: string }).name });
+  // Its total, for the later actions (rows of our own run by the roll of a book's table drawn for its text)
+  if (drawn && typeof run.action.as === "string" && run.action.as) ((run.conditionData.rolls ??= {}) as Record<string, number>)[run.action.as] = drawn.total;
   if (!drawn?.do?.length) return;
   const ran: string[] = [];
   const { action: _action, ...rest } = run;

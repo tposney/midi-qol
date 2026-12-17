@@ -53,6 +53,7 @@ export function choiceFields(): Fields {
     total: new FormulaField({ ...opt, label: "midi-qol.Entries.Form.ChoiceTotal" }),
     each: new FormulaField({ ...opt, label: "midi-qol.Entries.Form.ChoiceEach" }),
     upTo: new f.BooleanField({ required: false, label: "midi-qol.Entries.Form.ChoiceUpTo" }),
+    random: new FormulaField({ ...opt, label: "midi-qol.Entries.Form.ChoiceRandom" }, { numeric: true }),
   };
 }
 

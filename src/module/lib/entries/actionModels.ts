@@ -131,7 +131,9 @@ export function registerMidiActionModels(): void {
   model("opportunityAttack", () => ({}));
   model("reactionOffers", () => ({ replace: bool(F("offersReplace")), keep: str(F("offersKeep")), remove: str(F("offersRemove")), add: str(F("offersAdd")) }), {}, "replace?,keep?,remove?");
   model("end", () => ({}));
-  model("restoreSlots", () => ({ level: formula(F("slotLevel")), total: formula(F("slotTotal")), maxLevel: num(F("slotMaxLevel")), label: label() }), { total: "1" }, "level?,maxLevel?");
+  model("restore", () => ({ what: select(F("restoreWhat"), words("restore", "what", ["slots", "uses"])), to: to("restore", ["self", "target", "creature"]),
+    level: formula(F("slotLevel")), total: formula(F("slotTotal")), maxLevel: num(F("slotMaxLevel")),
+    item: str(F("restoreItem")), activity: str(F("restoreActivity")), amount: formula(F("restoreAmount")), label: label() }), { what: "slots", total: "1" }, "what=uses,level?,maxLevel?");
   model("spendSlot", () => ({ level: formula(F("slotLevel")), item: str(F("activityItem")), label: label() }), { level: "1" }, "item?");
   model("spend", () => ({ kind: select(F("kind"), words("grantAttacks", "kind", ["action", "bonus", "reaction"])), to: to("spend", ["self", "target", "source", "creature"]), label: label() }), { kind: "reaction" });
   model("hitDice", () => ({ count: formula(F("count"), true), as: str(F("rollAs")), to: to("hitDice", ["self", "target", "creature"]), label: label() }), { count: "1" });
@@ -215,7 +217,7 @@ export function registerMidiActionModels(): void {
   // pass, tag: what the macro is told (macroPass, tag) in place of "entry.<event>" and "Entry": an on-use macro kept as a rule
   model("macro", () => ({ name: select(F("macro"), listed("macros")), pass: str(F("macroPass")), tag: str(F("macroTag")), ownMacro: bool(F("macroOwn")) }), { name: "ItemMacro" }, "name|ItemMacro");
   model("table", () => ({ uuid: str(F("tableUuid")), find: group(F("tableFind"), { name: str(F("tableFindName")), uuids: list(F("tableFindUuids")) }),
-    formula: formula(F("formula")), id: str(F("tableId")) }), { id: "table", formula: "1d20", rows: [] });
+    formula: formula(F("formula")), id: str(F("tableId")), as: str(F("rollAs")) }), { id: "table", formula: "1d20", rows: [] });
   model("count", () => ({ counts: select(F("countKind"), words("count", "counts", ["saves", "fails"])), max: num(F("countMax")),
     mode: select(F("countMode"), words("count", "mode", ["remove", "permanent"])), replacement: str(F("countEffect")), reset: num(F("countReset")),
     only: select(F("countOnly"), words("count", "only", ["reset"])) }), { counts: "saves" });

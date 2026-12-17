@@ -837,7 +837,7 @@ Defined in `module/api/internals.ts:106`
 ### mountConditionRows
 
 ```ts
-mountConditionRows(host: HTMLElement, options: { value: string, label?: string, parent?: Actor | Item | null, onChange: (value: string) => void }): Promise<void>
+mountConditionRows(host: HTMLElement, options: { value: string, label?: string, parent?: Actor | Item | null, onChange: (value: string) => void, keep?: { tree?: unknown } }): Promise<void>
 ```
 
 *No comment in the source.*
@@ -847,7 +847,7 @@ mountConditionRows(host: HTMLElement, options: { value: string, label?: string, 
 | Name | Type | Description |
 |---|---|---|
 | `host` | `HTMLElement` |  |
-| `options` | `{ value: string, label?: string, parent?: Actor \| Item \| null, onChange: (value: string) => void }` |  |
+| `options` | `{ value: string, label?: string, parent?: Actor \| Item \| null, onChange: (value: string) => void, keep?: { tree?: unknown } }` |  |
 
 **Returns** `Promise<void>`
 

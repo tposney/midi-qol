@@ -4,7 +4,7 @@
 
 Rules as data: entries for an item by its identifier, registered by a source; overlay items registered as rules; the automation report
 
-Defined in `midi-qol.ts:511`
+Defined in `midi-qol.ts:512`
 
 ## Namespaces
 
@@ -62,7 +62,7 @@ For the TroubleShooter: the world's actors and the viewed scene's unlinked token
 
 **Returns** `Promise<{ actors: { name: string, rows: AutomationRow[] }[], overlays: OverlayRow[] }>`
 
-Defined in `module/lib/entries/overlays.ts:1083`
+Defined in `module/lib/entries/overlays.ts:1084`
 
 ### for
 
@@ -129,7 +129,7 @@ Edit an item as an overlay: the world's overlay for its identifier (made empty w
 
 **Returns** `Promise<Item.Implementation | undefined>`
 
-Defined in `module/lib/entries/overlays.ts:940`
+Defined in `module/lib/entries/overlays.ts:941`
 
 ### register
 
@@ -242,7 +242,7 @@ The difference between an item and its base (its compendium source) as a world o
 
 **Returns** `Promise<Item.Implementation | undefined>`
 
-Defined in `module/lib/entries/overlays.ts:967`
+Defined in `module/lib/entries/overlays.ts:968`
 
 ### sources
 

@@ -56,6 +56,8 @@ export interface ChoiceDeclaration {
   each?: string;
   /** allocate: the shares may add up to less than the total (Mass Heal's "up to 700") */
   upTo?: boolean;
+  /** Nobody is asked: this many of the options (a formula) taken at random; one, unless multi (a list) */
+  random?: number | string;
   /** Kept per actor (declared, not read: every list-like choice can be remembered by the player) */
   remember?: "standing";
   /** Not stored: the rule's condition data, in scope for filter and selected */
@@ -427,6 +429,19 @@ function startingChoice(declaration: ChoiceDeclaration, workflow: Workflow, subj
   return resolvedDeclaration(declaration).default;
 }
 
+/** A random choice's answer: that many of its options, shuffled; one (or "") unless multi. Undefined when it isn't random */
+function randomChoice(declaration: ChoiceDeclaration, workflow: Workflow, subjects?: ChoiceSubjects): ChoiceValue | undefined {
+  const d = resolvedDeclaration(declaration);
+  if (d.random === undefined || d.random === "") return undefined;
+  const options = choiceOptions(declaration, workflow, subjects).map(option => option.value);
+  for (let i = options.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [options[i], options[j]] = [options[j], options[i]];
+  }
+  const count = Math.max(0, Math.floor(evaluateNumber(d.random, workflow) ?? 1));
+  return d.multi ? options.slice(0, count) : options[0] ?? "";
+}
+
 /** Creatures: chosen as the user's targets, in the target confirmation */
 const confirmsTargets = (declaration: ChoiceDeclaration) => resolvedDeclaration(declaration).source === "creatures";
 
@@ -437,6 +452,8 @@ const confirmsTargets = (declaration: ChoiceDeclaration) => resolvedDeclaration(
 export async function askEntryChoice(declaration: ChoiceDeclaration, workflow: Workflow, subjects?: ChoiceSubjects, title?: string): Promise<ChoiceValue | undefined> {
   const known = answeredChoice(declaration, workflow, subjects);
   if (known !== undefined) return known;
+  const drawn = randomChoice(declaration, workflow, subjects);
+  if (drawn !== undefined) return drawn;
   const asked = askedTogether.get(workflow);
   if (asked?.has(declaration.id)) {
     const value = asked.get(declaration.id);
@@ -490,7 +507,8 @@ const askedTogether = new WeakMap<Workflow, Map<string, ChoiceValue | typeof CLO
  * Empowered Strikes' damage types); a closed form declines them all
  */
 export async function askEntryChoicesTogether(declarations: ChoiceDeclaration[], workflow: Workflow, subjects?: ChoiceSubjects): Promise<void> {
-  const toAsk = declarations.filter(declaration => answeredChoice(declaration, workflow, subjects) === undefined && !confirmsTargets(declaration));
+  const toAsk = declarations.filter(declaration => answeredChoice(declaration, workflow, subjects) === undefined && !confirmsTargets(declaration)
+    && resolvedDeclaration(declaration).random === undefined);
   // Together only when one creature answers them all (a choice asked of the subject is asked on its own)
   if (toAsk.length < 2 || toAsk.some(declaration => resolvedDeclaration(declaration).ask === "subject")) return;
   const answers = await askChoices(toAsk, workflow, subjects);
@@ -514,7 +532,9 @@ export async function resolveChoices(workflow: Workflow): Promise<boolean> {
     if (kept !== undefined) continue;
     const given = supplied[declaration.id];
     const remembered = rememberedFor(workflow, declaration);
-    if (given !== undefined && validChoice(declaration, given, workflow)) answers[declaration.id] = given;
+    const drawn = given === undefined ? randomChoice(declaration, workflow) : undefined;
+    if (drawn !== undefined) answers[declaration.id] = drawn;
+    else if (given !== undefined && validChoice(declaration, given, workflow)) answers[declaration.id] = given;
     else if (remembered && validChoice(declaration, remembered.value, workflow)) answers[declaration.id] = remembered.value;
     else if (declaration.default !== undefined && !workflow.actor?.hasPlayerOwner) answers[declaration.id] = declaration.default;
     else toAsk.push(declaration);
