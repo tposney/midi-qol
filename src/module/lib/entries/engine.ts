@@ -20,6 +20,7 @@ import type { Entry, EntryAction, EntryHome, EntryWho, FoundEntry } from "./type
 import { isEntry, isEntryAction } from "./types.js";
 import { BRANCH_KEYS, branchFor, branchKeys, branchesOf, type Rolled } from "./branches.js";
 import { modelFields } from "./modelFields.js";
+import { withNamedValues } from "./namedValues.js";
 import { loadedVocabularies, registerVocabulary } from "./vocabulary.js";
 import { editorSections, registerEditorSection, unregisterEditorSection } from "./editorSections.js";
 import { entriesOfDocument, entryHomeOf, registerEntryHome, restrictEntryEditing, setEntryHomesListener } from "./homes.js";
@@ -1301,6 +1302,9 @@ async function runAction(stored: EntryAction, run: Omit<ActionRun, "action">, ra
     console.warn(`midi-qol | entry ${run.found.entry.id}: no action ${String(action.type)}`);
     return;
   }
+  // A field that names a setting or a choice ("@config.<key>", "@choices.<id>") runs with its value
+  const fields = actions.get(key)?.meta.model?.schema.fields as Record<string, { extra?: { numeric?: boolean } }> | undefined;
+  action = withNamedValues(action, run.conditionData, field => fields?.[field] instanceof modelFields().FormulaField ? (fields[field].extra?.numeric ? "numeric" : "text") : undefined);
   let result: ActionResult;
   try {
     result = await handler({ ...run, action });

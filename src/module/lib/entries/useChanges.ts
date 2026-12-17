@@ -288,7 +288,7 @@ function whatList(run: ActionRun): unknown[] {
     const chosen = (run.conditionData.choices as Record<string, unknown> | undefined)?.[what.slice("@choices.".length)];
     return chosen === undefined || chosen === "" ? [] : [chosen].flat();
   }
-  return Array.isArray(what) ? what : [what];
+  return Array.isArray(what) ? what : what === undefined ? [] : [what];
 }
 
 /* Ending effects by what they are (lib/entries/effectFilter.ts) */

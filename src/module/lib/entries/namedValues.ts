@@ -1,0 +1,55 @@
+/*
+ * A value an action takes from elsewhere: a setting of the item ("@config.<key>", lib/entries/config.ts) or what a
+ * rule's choice picked ("@choices.<rule id>"). Any field of an action may give one in place of its value, alone or as
+ * an item of a list; the action runs with the value itself. A formula field takes a value as its formula (a setting
+ * holding "@entry.origin.dc" is that formula; inside a longer formula @config and @choices are read from its roll
+ * data, as before). Pure: no Foundry.
+ */
+
+const NAMED = /^@(config|choices)\.(.+)$/;
+/** An action's own fields that are never a value from elsewhere */
+const OWN = new Set(["type", "if", "on"]);
+
+export const isNamedValue = (value: unknown): value is string => typeof value === "string" && NAMED.test(value);
+
+/**
+ * What a value names, read from the rule's condition data (`config`, `choices`); anything else as it is
+ * @param data the condition data
+ * @param value a field's value
+ */
+export function namedValue(data: Record<string, unknown>, value: unknown): unknown {
+  const found = typeof value === "string" ? NAMED.exec(value) : null;
+  if (!found) return value;
+  const held = data[found[1]];
+  if (!held || typeof held !== "object") return undefined;
+  const values = held as Record<string, unknown>;
+  // A rule's id may hold dots ("hex.drop"): the whole name first, then as a path
+  if (found[2] in values) return values[found[2]];
+  return found[2].split(".").reduce<unknown>((at, key) => at && typeof at === "object" ? (at as Record<string, unknown>)[key] : undefined, values);
+}
+
+const empty = (value: unknown) => value === undefined || value === null || value === "";
+
+/**
+ * An action with each value it names in place: a field that names one takes it (nothing chosen or set: the field is
+ * left out), a list's item that names one takes its value or values. The action itself is not changed.
+ * @param action the action as stored
+ * @param data the rule's condition data
+ * @param formulaOf which fields are formulas: "text" takes a number as its text, "numeric" as the number
+ */
+export function withNamedValues<T extends Record<string, unknown>>(action: T, data: Record<string, unknown>, formulaOf: (key: string) => "text" | "numeric" | undefined = () => undefined): T {
+  let out: Record<string, unknown> | undefined;
+  for (const [key, value] of Object.entries(action)) {
+    if (OWN.has(key)) continue;
+    if (isNamedValue(value)) {
+      let named = namedValue(data, value);
+      if (typeof named === "number" && formulaOf(key) === "text") named = String(named);
+      out ??= { ...action };
+      if (empty(named)) delete out[key];
+      else out[key] = named;
+    } else if (Array.isArray(value) && value.some(isNamedValue)) {
+      (out ??= { ...action })[key] = value.flatMap(item => { const named = namedValue(data, item); return empty(named) ? [] : Array.isArray(named) ? named : [named]; });
+    }
+  }
+  return (out ?? action) as T;
+}
