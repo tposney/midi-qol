@@ -77,7 +77,8 @@ export function effectRefName(ref: string): string {
   const status = CONFIG.statusEffects.find(s => s.id === ref);
   return status?.name ? say(status.name) : ref;
 }
-const ROLL_KINDS = ["attack", "damage", "save", "check", "skill", "tool", "ac", "init", "deathSave", "concentration"];
+// The roll kinds a bonus or modifier is asked about (services/rollBonuses/rules.ts BonusRollKind)
+const ROLL_KINDS = ["attack", "damage", "save", "check", "skill", "tool", "ac", "death", "concentration"];
 
 /** The models, made once Foundry's fields exist */
 export function registerMidiActionModels(): void {
@@ -119,7 +120,7 @@ export function registerMidiActionModels(): void {
     return new FormulaField({ ...opt, label }, { numeric: true, shape: value => isObj(value) ? parts : undefined });
   };
 
-  model("damage", () => ({ formula: formula(F("formula")), damageType: select("DND5E.DamageType", listed("damageTypes"), "damageType"),
+  model("damage", () => ({ formula: formula(F("formula")), damageType: select("DND5E.DamageType", listed("damageTypes", ["maximum"]), "damageType"),
     to: to("damage", ["target", "targets", "self", "source", "creature"]), critical: tri(F("critical")), as: str(F("rollAs")), label: label(),
     // An effect's tick: half or none on a save, and its card
     onSave: select(F("onSave"), words("damage", "onSave", ["half", "none", "full"])), ...tickCard("damage") }), { formula: "1d6" }, "formula=activity");

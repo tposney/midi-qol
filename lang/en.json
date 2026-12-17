@@ -4396,6 +4396,7 @@
   "midi-qol.Entries.Field.damageTypeFrom": "Damage types changed (comma separated)",
   "midi-qol.Entries.Field.damageTypeTo": "Damage type they become",
   "midi-qol.Entries.Option.none": "none (moved in full, no resistance)",
+  "midi-qol.Entries.Option.maximum": "maximum hit points",
   "midi-qol.Entries.Option.move.place.inside": "inside the creature",
   "midi-qol.Entries.Option.move.place.beside": "beside the creature",
   "midi-qol.Entries.Option.move.place.outside": "outside the use's area",
