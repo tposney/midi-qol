@@ -102,7 +102,7 @@ A kind's budget for an actor (or a token's actor)
 
 **Returns** `BudgetState`
 
-Defined in `module/services/economy/ledger.ts:218`
+Defined in `module/services/economy/ledger.ts:219`
 
 ### checkMovement
 
@@ -234,7 +234,7 @@ Why `activity` can't be used now (MidiQOL.economy.issues); `only`: those issue i
 
 **Returns** `Promise<UseIssue[]>`
 
-Defined in `module/services/economy/issues.ts:77`
+Defined in `module/services/economy/issues.ts:75`
 
 ### kinds
 
@@ -252,7 +252,7 @@ Every budget kind: midi's three, then the registered ones; given an actor, wheth
 
 **Returns** `{ id: BudgetKindId, label: string, img?: string, core: boolean, tracked?: boolean }[]`
 
-Defined in `module/services/economy/ledger.ts:91`
+Defined in `module/services/economy/ledger.ts:92`
 
 ### ledger
 
@@ -270,7 +270,7 @@ The ledger for an actor or token: each budget kind's state (MidiQOL.economy.ledg
 
 **Returns** `Record<CoreBudgetKindId, BudgetState> & Record<string, BudgetState>`
 
-Defined in `module/services/economy/ledger.ts:237`
+Defined in `module/services/economy/ledger.ts:238`
 
 ### maxCastLevel
 
@@ -288,7 +288,7 @@ The highest level the actor has a slot left for (pact slots too); 0 for none
 
 **Returns** `number`
 
-Defined in `module/utils.ts:4426`
+Defined in `module/utils.ts:4427`
 
 ### movement
 
@@ -343,7 +343,7 @@ The actor's economy policy for a budget kind: from Enforce actions / reactions /
 
 **Returns** `EconomyPolicy`
 
-Defined in `module/services/economy/issues.ts:59`
+Defined in `module/services/economy/issues.ts:60`
 
 ### refund
 
@@ -362,7 +362,7 @@ Give one back (MidiQOL.economy.refund; a use undone): the count lowered, the win
 
 **Returns** `Promise<void>`
 
-Defined in `module/services/economy/ledger.ts:312`
+Defined in `module/services/economy/ledger.ts:313`
 
 ### registerKind
 
@@ -380,7 +380,7 @@ Adds a budget kind (MidiQOL.economy.registerKind); returns its removal
 
 **Returns** `() => void`
 
-Defined in `module/services/economy/ledger.ts:76`
+Defined in `module/services/economy/ledger.ts:77`
 
 ### reset
 
@@ -399,7 +399,7 @@ Close the kind's window (MidiQOL.economy.reset): a rest, or setReactionUsed(acto
 
 **Returns** `Promise<void>`
 
-Defined in `module/services/economy/ledger.ts:332`
+Defined in `module/services/economy/ledger.ts:333`
 
 ### spellSlots
 
@@ -417,7 +417,7 @@ The actor's spell slots with a maximum, levels 1–9 then the pact slots (MidiQO
 
 **Returns** `SpellSlot[]`
 
-Defined in `module/utils.ts:4413`
+Defined in `module/utils.ts:4414`
 
 ### spend
 
@@ -437,7 +437,7 @@ Spends a kind (MidiQOL.economy.spend): opens the window or raises its count; `co
 
 **Returns** `Promise<void>`
 
-Defined in `module/services/economy/ledger.ts:273`
+Defined in `module/services/economy/ledger.ts:274`
 
 ### standUp
 

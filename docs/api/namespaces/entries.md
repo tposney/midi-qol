@@ -58,7 +58,7 @@ actions(): string[]
 
 **Returns** `string[]`
 
-Defined in `module/lib/entries/engine.ts:1685`
+Defined in `module/lib/entries/engine.ts:1686`
 
 ### audit
 
@@ -155,7 +155,7 @@ events(): string[]
 
 **Returns** `string[]`
 
-Defined in `module/lib/entries/engine.ts:1674`
+Defined in `module/lib/entries/engine.ts:1675`
 
 ### eventsOf
 
@@ -173,7 +173,7 @@ The events an item's entries are on
 
 **Returns** `string[]`
 
-Defined in `module/lib/entries/engine.ts:1684`
+Defined in `module/lib/entries/engine.ts:1685`
 
 ### extendAction
 
@@ -204,7 +204,7 @@ midi's field classes for an action's model (registerAction's `model`): formulas,
 
 **Returns** `ModelFieldClasses`
 
-Defined in `module/lib/entries/engine.ts:1687`
+Defined in `module/lib/entries/engine.ts:1688`
 
 ### formatText
 
@@ -260,7 +260,7 @@ A registered home's document's rules in words, one line each (an object's config
 
 **Returns** `string[]`
 
-Defined in `module/lib/entries/engine.ts:1660`
+Defined in `module/lib/entries/engine.ts:1661`
 
 ### listening
 
@@ -335,7 +335,7 @@ Every entry an item has, an overlay's included (`source`)
 
 **Returns** `ItemEntryView[]`
 
-Defined in `module/lib/entries/engine.ts:1679`
+Defined in `module/lib/entries/engine.ts:1680`
 
 ### parseText
 
@@ -602,7 +602,7 @@ Take an action entry (MidiQOL.entries.takeAction): `effect` the effect holding i
 
 **Returns** `Promise<boolean>`
 
-Defined in `module/lib/entries/activityActions.ts:353`
+Defined in `module/lib/entries/activityActions.ts:361`
 
 ### toggles
 

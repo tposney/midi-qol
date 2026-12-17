@@ -4,7 +4,7 @@
 
 midi's service registry: the behaviours other modules may replace, wrap, extend or use, and modules' own services
 
-Defined in `module/api/services.ts:365`
+Defined in `module/api/services.ts:431`
 
 ## Index
 
@@ -46,7 +46,7 @@ The id of a single service's active provider, before wrappers.
 
 **Returns** `string | undefined`
 
-Defined in `module/api/services.ts:251`
+Defined in `module/api/services.ts:306`
 
 ### all
 
@@ -66,12 +66,12 @@ Every available provider of a contributors service, highest priority first.
 
 1 more overload in the source.
 
-Defined in `module/api/services.ts:295`
+Defined in `module/api/services.ts:361`
 
 ### define
 
 ```ts
-define(id: string, options: { kind: ServiceKind, label?: string, description: string, selector?: () => string | undefined, contract?: number, settings?: ServiceSettings, step?: ServiceStep, setBy?: readonly string[] }): { register: (providerId: string, provider: P, providerOptions?: ProviderOptions | undefined) => void; get: () => P | undefined; all: () => P[]; }
+define(id: string, options: { kind: ServiceKind, label?: string, description: string, selector?: () => string | undefined, contract?: number, settings?: ServiceSettings, step?: ServiceStep, setBy?: readonly string[], failed?: Readonly<Record<string, () => unknown>> }): { register: (providerId: string, provider: P, providerOptions?: ProviderOptions | undefined) => void; get: () => P | undefined; all: () => P[]; }
 ```
 
 Another module declares its own service, under its own id prefix ("my-module.loot"), so its providers can be replaced by other modules as midi's are. midi's ids (no prefix, or "midi-qol.") are refused.
@@ -85,7 +85,7 @@ Another module declares its own service, under its own id prefix ("my-module.loo
 
 **Returns** `{ register: (providerId: string, provider: P, providerOptions?: ProviderOptions | undefined) => void; get: () => P | undefined; all: () => …`
 
-Defined in `module/api/services.ts:358`
+Defined in `module/api/services.ts:424`
 
 ### entries
 
@@ -105,7 +105,7 @@ Every available provider of a contributors service with its id, highest priority
 
 1 more overload in the source.
 
-Defined in `module/api/services.ts:306`
+Defined in `module/api/services.ts:372`
 
 ### get
 
@@ -125,7 +125,7 @@ A single service's active provider with its wrappers applied, or undefined when 
 
 1 more overload in the source.
 
-Defined in `module/api/services.ts:270`
+Defined in `module/api/services.ts:325`
 
 ### hasOwnSelector
 
@@ -143,7 +143,7 @@ Whether a single service's provider is picked by a setting of its own (not the t
 
 **Returns** `boolean`
 
-Defined in `module/api/services.ts:337`
+Defined in `module/api/services.ts:403`
 
 ### isProvider
 
@@ -162,7 +162,7 @@ Whether `providerId` is the provider midi uses for a single service, e.g. for a 
 
 **Returns** `boolean`
 
-Defined in `module/api/services.ts:318`
+Defined in `module/api/services.ts:384`
 
 ### list
 
@@ -174,7 +174,7 @@ Every service; its `label` (a short name) and `description` as text in the user'
 
 **Returns** `{ id: string, kind: ServiceKind, label?: string, description: string, contract?: number, settings?: ServiceSettings, step?: ServiceStep, se…`
 
-Defined in `module/api/services.ts:342`
+Defined in `module/api/services.ts:408`
 
 ### problems
 
@@ -204,7 +204,7 @@ A service's providers or contributors, available or not, in registration order.
 
 **Returns** `{ id: string, label?: string, priority: number, available: boolean, active: boolean, settings?: ServiceSettings, setBy?: readonly string[] …`: for each: `available` (its module active, its rule on), `active` (a single service's provider in use) and the `settings` it declared
 
-Defined in `module/api/services.ts:328`
+Defined in `module/api/services.ts:394`
 
 ### register
 
@@ -227,7 +227,7 @@ register(serviceId: string, providerId: string, provider: P, options?: ProviderO
 
 1 more overload in the source.
 
-Defined in `module/api/services.ts:213`
+Defined in `module/api/services.ts:268`
 
 ### reportProblem
 
@@ -269,7 +269,7 @@ Sets a declared setting: through its own storage, else kept by midi
 
 **Returns** `Promise<void>`
 
-Defined in `module/api/services.ts:132`
+Defined in `module/api/services.ts:185`
 
 ### setting
 
@@ -289,7 +289,7 @@ A declared setting's value: from its own storage, else what midi keeps, else its
 
 **Returns** `unknown`
 
-Defined in `module/api/services.ts:120`
+Defined in `module/api/services.ts:173`
 
 ### unregister
 
@@ -308,7 +308,7 @@ unregister(serviceId: string, providerId: string): void
 
 **Returns** `void`
 
-Defined in `module/api/services.ts:220`
+Defined in `module/api/services.ts:275`
 
 ### unwrap
 
@@ -327,7 +327,7 @@ unwrap(serviceId: string, wrapperId: string): void
 
 **Returns** `void`
 
-Defined in `module/api/services.ts:242`
+Defined in `module/api/services.ts:297`
 
 ### wrap
 
@@ -350,4 +350,4 @@ Wrap a single service's active provider: `wrap` gets it and returns the provider
 
 1 more overload in the source.
 
-Defined in `module/api/services.ts:233`
+Defined in `module/api/services.ts:288`

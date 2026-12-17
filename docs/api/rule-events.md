@@ -6,7 +6,7 @@ What a rule's `on` may name, besides `point:<id>` and `fact:<id>`.
 
 | Id | Description | Defined in |
 |---|---|---|
-| `action` | An action a creature can take (the bearer, or one near it): listed at the bearer's turn start | module/lib/entries/activityActions.ts:474 |
+| `action` | An action a creature can take (the bearer, or one near it): listed at the bearer's turn start | module/lib/entries/activityActions.ts:482 |
 | `area.cover` | A use's line to a target crosses the area the activity placed: the target's cover from that use | module/lib/entries/areaEvents.ts:391 |
 | `area.ended` | The area the activity placed ends | module/lib/entries/areaEvents.ts:390 |
 | `attacked` | The bearer is attacked: the roll is made, the result not yet known | module/lib/entries/useEvents.ts:823 |
@@ -30,15 +30,15 @@ What a rule's `on` may name, besides `point:<id>` and `fact:<id>`.
 | `leavesReach` | A creature leaves the bearer's reach (its own movement, in combat) | module/lib/entries/movementEvents.ts:278 |
 | `missed` | The bearer is missed by an attack | module/lib/entries/useEvents.ts:825 |
 | `moved` | The creature has moved (event.forced for forced movement) | module/lib/entries/movementEvents.ts:281 |
-| `originTurnEnd` | The turn of the creature whose use applied the effect ends | module/lib/entries/engine.ts:1626 |
-| `originTurnStart` | The turn of the creature whose use applied the effect starts | module/lib/entries/engine.ts:1625 |
+| `originTurnEnd` | The turn of the creature whose use applied the effect ends | module/lib/entries/engine.ts:1627 |
+| `originTurnStart` | The turn of the creature whose use applied the effect starts | module/lib/entries/engine.ts:1626 |
 | `overtime.actionRoll` | The bearer rolls an action save from its card | module/lib/entries/overtime.ts:429 |
 | `perception` | The perception question for a use: whether a creature gains from being Invisible | module/lib/entries/serviceEvents.ts:81 |
 | `reactionOffers` | The bearer's reaction prompt is made: what it offers (event.reaction: the trigger) | module/lib/entries/reactionOffers.ts:104 |
 | `roll.postResult` | After the bearer's roll's result (bonuses) | module/lib/entries/useEvents.ts:835 |
 | `roll.preResult` | The bearer's roll is made, before its result (bonuses) | module/lib/entries/useEvents.ts:834 |
 | `roll.preRoll` | Before the bearer's roll (modifiers and bonuses) | module/lib/entries/useEvents.ts:833 |
-| `roundStart` | A round starts (for each creature in the combat) | module/lib/entries/engine.ts:1624 |
+| `roundStart` | A round starts (for each creature in the combat) | module/lib/entries/engine.ts:1625 |
 | `saveFailed` | The bearer failed its save against a use | module/lib/entries/useEvents.ts:827 |
 | `saveRequested` | The bearer is about to be asked to save against a use | module/lib/entries/useEvents.ts:826 |
 | `saveSucceeded` | The bearer made its save against a use | module/lib/entries/useEvents.ts:828 |
@@ -46,8 +46,8 @@ What a rule's `on` may name, besides `point:<id>` and `fact:<id>`.
 | `spendingReaction` | The bearer is about to spend its reaction, however (abort: it isn't spent) | module/lib/entries/bearerEvents.ts:104 |
 | `started` | The effect holding the entry starts (applied, or switched back on) | module/lib/entries/bearerEvents.ts:112 |
 | `targeted` | The bearer is targeted by a use | module/lib/entries/useEvents.ts:822 |
-| `turnEnd` | The bearer's turn ends | module/lib/entries/engine.ts:1623 |
-| `turnStart` | The bearer's turn starts | module/lib/entries/engine.ts:1622 |
+| `turnEnd` | The bearer's turn ends | module/lib/entries/engine.ts:1624 |
+| `turnStart` | The bearer's turn starts | module/lib/entries/engine.ts:1623 |
 | `use.attack` | Before the use's attack roll | module/lib/entries/useEvents.ts:808 |
 | `use.completed` | The use's card is complete (when Trigger Activity runs; a use: activity action queued earlier runs then) | module/lib/entries/useEvents.ts:816 |
 | `use.configure` | A use starts, before its checks, targets and costs | module/lib/entries/useEvents.ts:806 |
