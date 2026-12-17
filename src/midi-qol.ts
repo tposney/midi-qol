@@ -200,6 +200,7 @@ import { SoundConfigPanel } from './module/apps/SoundConfigPanel.js';
 import { registerHandlebarsHelpers } from './module/lib/HandlebarsHelpers.js';
 import { MidiRegionActivityBehaviorType } from './module/regionBehaviors/MidiRegionActivityBehaviorType.js';
 import { MidiRegionLightBehaviorType } from './module/regionBehaviors/MidiRegionLightBehaviorType.js';
+import { registerMovementCostActivityBehavior } from './module/regionBehaviors/movementCostActivityBehavior.js';
 import { MidiRegionBarrierBehaviorType } from './module/regionBehaviors/MidiRegionBarrierBehaviorType.js';
 import { MidiRegionBehaviorConfig } from './module/apps/MidiRegionBehaviorConfig.js';
 import { registerHubKeys } from "./module/apps/hub/MidiHub.js";
@@ -918,6 +919,7 @@ Hooks.once('init', async function () {
   CONFIG.RegionBehavior.typeLabels![`${MODULE_ID}.regionLight`] = `BEHAVIOR.TYPES.${MODULE_ID}.regionLight.label`;
   CONFIG.RegionBehavior.typeIcons[`${MODULE_ID}.regionLight`] = "fa-solid fa-lightbulb";
   MidiRegionLightBehaviorType.registerHooks();
+  registerMovementCostActivityBehavior();
 
   // A region whose area is a barrier: walls made for it (plan: region barriers, part 1)
   CONFIG.RegionBehavior.dataModels[`${MODULE_ID}.regionBarrier`] = MidiRegionBarrierBehaviorType as any;

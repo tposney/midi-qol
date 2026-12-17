@@ -424,6 +424,24 @@ Each example says what its ids are.
     do: [{ type: "damage", formula: "(2 * floor(@event.distance / 5))d4", damageType: "piercing", to: "creature" }] }
   ```
 
+- **A creature can't enter (or leave) the area**: `abort` in an `area.entered` (or `area.left`) rule. Foundry stops the
+  move at the area's edge (its region events split a move there) and midi puts the creature back on the move's previous
+  waypoint, outside (or inside). `event.moved` is false for a creature there as the area appeared; `event.forced` is true
+  for a push or a teleport, which a rule usually lets through. Effects the area gives (`effect` at `area.entered`) carry
+  the cast's choices, so their rules read `choices.<id>` too.
+
+  Example (Magic Circle's cast; `types` its choice of creature types, `multi`; the reversed cast uses `area.left`):
+  ```js
+  { id: "barred", on: "area.entered",
+    if: "event.moved && !event.forced && choices.types?.includes(creature.actor.system.details?.type?.value)",
+    do: [{ type: "abort" }] }
+  ```
+
+- **Moving through the area costs more**: no rule. The activity's area behaviours (dnd5e's list, beside Difficult
+  Terrain) take *Modify Movement Cost*, with a multiplier; midi adds it, and the area gets Foundry's movement cost
+  behaviour for every movement action. Example (Plant Growth's Overgrowth): `behaviors: [{ type: "movementCost",
+  config: { multiplier: 4 } }]`. Its duration is permanent (`units: "perm"`), so the area stays until removed.
+
 - **When the area ends**: `on: "area.ended"`; `to: "area"` uses an activity on the creatures in it as it ended.
 
   Example (Delayed Blast Fireball; `dbfTriggerExpl00` is its explosion activity):

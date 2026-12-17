@@ -1,5 +1,19 @@
 import type { ChoiceValue } from "../lib/choices.js";
 import { V14RegionDocument } from "../../globals.js";
+type MovementPoint = {
+    x?: number;
+    y?: number;
+    elevation?: number;
+    action?: string;
+    width?: number;
+    height?: number;
+};
+interface MovementData {
+    origin: MovementPoint;
+    passed: {
+        waypoints: MovementPoint[];
+    };
+}
 /**
  * `midi-qol.regionActivity`: what an area does to the tokens entering or leaving it, or on their turns in it. Once its
  * filters pass (who it affects, reach, line of effect) it raises the area's event for the rules of the activity that
@@ -368,7 +382,13 @@ export declare class MidiRegionActivityBehaviorType extends foundry.data.regionB
     _hasTriggeredThisTurn(token: TokenDocument.Implementation, activityUuid: string, turn?: string): boolean;
     _markTriggeredThisTurn(token: TokenDocument.Implementation, activityUuid: string, turn?: string): Promise<void>;
     /** `turn` ("round.turn") is the turn a turn event belongs to: turn end fires once the combat has moved on. `data`: the event's own fields */
-    _executeRulesForTrigger(token: TokenDocument.Implementation, trigger: string, turn?: string, data?: Record<string, unknown>): Promise<void>;
+    _executeRulesForTrigger(token: TokenDocument.Implementation, trigger: string, turn?: string, data?: Record<string, unknown>): Promise<boolean>;
+    /**
+     * A move a rule aborted at the area's edge: stopped, and the creature put back where it was before the step across.
+     * The step back is not awaited: the stopped move's workflow waits on this handler, and a stopped move's resume never
+     * settles (it is called only to release the pause).
+     */
+    static _turnBack(token: TokenDocument.Implementation, movement: MovementData, resume?: () => unknown): void;
     /** The area's use of an activity on a token: once a turn when the area says so */
     /** `at`: the activity's template placed there (its targets those inside), not used on the token */
     _useActivity(token: TokenDocument.Implementation, activityUuid: string, turn?: string, at?: {
@@ -468,3 +488,4 @@ export declare function shiftRegion(region: V14RegionDocument, offset: {
 }, { teleport }?: {
     teleport?: boolean;
 }): Promise<void>;
+export {};

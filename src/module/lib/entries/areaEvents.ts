@@ -175,18 +175,22 @@ function outranked(area: AreaBehaviour, activity: Activity, token: TokenDocument
 export const AREA_MOVED = AREA_EVENTS.moved;
 
 /** The area's event for a creature in it; `turn` ("round.turn") the turn a turn event belongs to; `data` the event's own fields */
-export async function raiseAreaEvent(area: AreaBehaviour, token: TokenDocument.Implementation, trigger: string, turn?: string, data?: Record<string, unknown>): Promise<void> {
+/** Raises the area's event for the creature; true when a rule aborted it (a move into or out of the area: it goes back) */
+export async function raiseAreaEvent(area: AreaBehaviour, token: TokenDocument.Implementation, trigger: string, turn?: string, data?: Record<string, unknown>): Promise<boolean> {
   const eventId = AREA_EVENTS[trigger as AreaTrigger];
   const activity = areaActivity(area);
   const actor = (area.sourceActorUuid ? fromActorUuid(area.sourceActorUuid) : null) ?? (activity as { actor?: Actor.Implementation } | undefined)?.actor;
-  if (!eventId || !activity || !actor || !token.actor) return;
-  if (trigger !== "exit" && outranked(area, activity, token)) return;
-  const event = { ...data, creature: token.actor, creatureToken: token, region: area.region?.uuid, castLevel: area.castLevel ?? 0, choices: area.choices ?? {} };
+  if (!eventId || !activity || !actor || !token.actor) return false;
+  if (trigger !== "exit" && outranked(area, activity, token)) return false;
+  let stop = false;
+  const event = { ...data, creature: token.actor, creatureToken: token, region: area.region?.uuid, castLevel: area.castLevel ?? 0, choices: area.choices ?? {},
+    ...(data?.moved ? { cancel: () => { stop = true; } } : {}) };
   running.set(event, { area, turn });
   const context: EventContext = { actor, activity, item: itemOf(activity), target: token, event };
   if (collectEntries(eventId, context).length) await runEvent(eventId, context);
   // An effect given on entry to those the area's condition lets in goes as they leave, said or not
   if (trigger === "exit" && area.targetCondition) for (const effect of enteredEffects(activity)) if (effect.uuid) await area._removeEffect(token, effect.uuid);
+  return stop;
 }
 
 const areaOf = (run: ActionRun) => run.context.event ? running.get(run.context.event) : undefined;
@@ -379,4 +383,11 @@ export function registerAreaEvents() {
   registerEvent(AREA_COVER, { label: "A use's line to a target crosses the area the activity placed: the target's cover from that use", collect: coverEntries });
   Hooks.on("deleteRegion", (region, options) => void areaEnded(region as RegionDocument.Implementation, options as { undo?: boolean }).catch(err => console.warn("midi-qol | area.ended", err)));
   registerActivityEntryReader("midi-qol.regionRules", regionRuleEntries);
+  // An effect an area gives (dnd5e's apply-effect behaviour, its origin) carries the cast's choices, as midi's own do
+  Hooks.on("preCreateActiveEffect", effect => {
+    const origin = typeof effect.origin === "string" && effect.origin.includes(".RegionBehavior.") ? fromUuidSync(effect.origin) : null;
+    const choices = origin instanceof RegionBehavior ? origin.parent?.getFlag(MODULE_ID, "choices") : undefined;
+    if (choices && typeof choices === "object" && Object.keys(choices).length && !effect.getFlag(MODULE_ID, "choices"))
+      effect.updateSource({ flags: { [MODULE_ID]: { choices } } });
+  });
 }

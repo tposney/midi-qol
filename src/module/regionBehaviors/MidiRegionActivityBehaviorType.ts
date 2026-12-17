@@ -196,14 +196,14 @@ export class MidiRegionActivityBehaviorType extends foundry.data.regionBehaviors
   }
 
   /** `turn` ("round.turn") is the turn a turn event belongs to: turn end fires once the combat has moved on. `data`: the event's own fields */
-  async _executeRulesForTrigger(token: TokenDocument.Implementation, trigger: string, turn?: string, data?: Record<string, unknown>): Promise<void> {
+  async _executeRulesForTrigger(token: TokenDocument.Implementation, trigger: string, turn?: string, data?: Record<string, unknown>): Promise<boolean> {
     const self = this as any;
     const rules = self.rules as Array<{trigger: string, action: string, targetUuid: string}>;
     const actor = token.actor;
-    if (!actor) return;
+    if (!actor) return false;
 
     if (self.engine) {
-      try { await raiseAreaEvent(this, token, trigger, turn, data); }
+      try { if (await raiseAreaEvent(this, token, trigger, turn, data)) return true; }
       catch (err) { console.error(`MidiRegionActivity._executeRulesForTrigger | error running the area's rules:`, trigger, err); }
     }
     for (const rule of rules) {
@@ -225,6 +225,23 @@ export class MidiRegionActivityBehaviorType extends foundry.data.regionBehaviors
         console.error(`MidiRegionActivity._executeRulesForTrigger | error executing rule:`, rule, err);
       }
     }
+    return false;
+  }
+
+  /**
+   * A move a rule aborted at the area's edge: stopped, and the creature put back where it was before the step across.
+   * The step back is not awaited: the stopped move's workflow waits on this handler, and a stopped move's resume never
+   * settles (it is called only to release the pause).
+   */
+  static _turnBack(token: TokenDocument.Implementation, movement: MovementData, resume?: () => unknown): void {
+    token.stopMovement();
+    void resume?.();
+    const back = movement.passed.waypoints.at(-2) ?? (movement as { origin?: { x: number, y: number, elevation?: number } }).origin;
+    if (!back) return;
+    void (async () => {
+      if (token.rendered) await (token.object as { movementAnimationPromise?: Promise<unknown> } | null)?.movementAnimationPromise;
+      await token.move([{ x: back.x, y: back.y, elevation: back.elevation, action: "displace" }] as never, { animate: false } as never);
+    })().catch(err => console.error("midi-qol | turning a move back at an area's edge", err));
   }
 
   /** The area's use of an activity on a token: once a turn when the area says so */
@@ -281,11 +298,14 @@ export class MidiRegionActivityBehaviorType extends foundry.data.regionBehaviors
     if (!this._inReach(token)) return;
 
     const resumeMovement = movement ? token.pauseMovement() : undefined;
+    let aborted = false;
     try {
-      // `event.moved`: it moved in, not there as the area appeared (Glyph of Warding sets off on being stepped onto)
-      await this._executeRulesForTrigger(token, "entry", undefined, { moved: !!movement });
+      // `event.moved`: it moved in, not there as the area appeared (Glyph of Warding sets off on being stepped onto);
+      // `event.forced`: pushed or teleported in, not its own move. An `abort` turns the move back (Magic Circle).
+      aborted = await this._executeRulesForTrigger(token, "entry", undefined, { moved: !!movement, forced: !!movement && isForcedAction(movement.passed.waypoints.at(-1)?.action, token) });
     } finally {
-      await resumeMovement?.();
+      if (aborted && movement) MidiRegionActivityBehaviorType._turnBack(token, movement, resumeMovement ?? undefined);
+      else await resumeMovement?.();
     }
   }
 
@@ -294,10 +314,12 @@ export class MidiRegionActivityBehaviorType extends foundry.data.regionBehaviors
     const { token, movement } = event.data;
 
     const resumeMovement = movement ? token.pauseMovement() : undefined;
+    let aborted = false;
     try {
-      await this._executeRulesForTrigger(token, "exit");
+      aborted = await this._executeRulesForTrigger(token, "exit", undefined, { moved: !!movement, forced: !!movement && isForcedAction(movement.passed.waypoints.at(-1)?.action, token) });
     } finally {
-      await resumeMovement?.();
+      if (aborted && movement) MidiRegionActivityBehaviorType._turnBack(token, movement, resumeMovement ?? undefined);
+      else await resumeMovement?.();
     }
   }
 
@@ -378,6 +400,8 @@ export class MidiRegionActivityBehaviorType extends foundry.data.regionBehaviors
     delete data._id;
     data.transfer = false;
     foundry.utils.setProperty(data, `flags.${MODULE_ID}.regionRule`, { behavior: behavior.uuid, effect: effectUuid });
+    // The cast's choices go with it, so its rules read them as the area's do (Magic Circle's creature types)
+    if (Object.keys(this.choices).length) foundry.utils.setProperty(data, `flags.${MODULE_ID}.choices`, this.choices);
     // @ts-expect-error no dnd5e-types
     const activityUuid: string | undefined = region?.flags.dnd5e?.activity;
     if (data.system.origin) {

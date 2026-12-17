@@ -1153,6 +1153,8 @@ declare global {
       weaponMasteries: Record<string, { label: string, reference?: string }>;
       /** Source book codes to names (dnd5e and content modules add to it) */
       sourceBooks: Record<string, string>;
+      /** Area behaviours an activity can give its template's region (midi adds movementCost) */
+      activityBehaviorTypes: Record<string, { label: string, icon: string, model: unknown }>;
       weaponTypes: Record<string, string>;
     }
   }

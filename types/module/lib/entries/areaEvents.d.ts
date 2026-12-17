@@ -41,7 +41,8 @@ export declare function areaUsedActivities(activity: Activity): Activity[];
 /** A creature moved into or within the area (Spike Growth) */
 export declare const AREA_MOVED: "area.moved";
 /** The area's event for a creature in it; `turn` ("round.turn") the turn a turn event belongs to; `data` the event's own fields */
-export declare function raiseAreaEvent(area: AreaBehaviour, token: TokenDocument.Implementation, trigger: string, turn?: string, data?: Record<string, unknown>): Promise<void>;
+/** Raises the area's event for the creature; true when a rule aborted it (a move into or out of the area: it goes back) */
+export declare function raiseAreaEvent(area: AreaBehaviour, token: TokenDocument.Implementation, trigger: string, turn?: string, data?: Record<string, unknown>): Promise<boolean>;
 /** `use` at an area's event: the area's use of the activity on the creature. False: not an area's event (the action's usual handler runs) */
 export declare function areaUseAction(run: ActionRun): Promise<boolean>;
 /** `effect` at an area's event, of one of the item's effects on the creature: applied or removed as the area's. False: the action's usual handler runs */
