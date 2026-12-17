@@ -1752,6 +1752,18 @@ export declare class Workflow {
      */
     rollDamageContributions(): Promise<void>;
     /**
+     * Damage a rule of an added activity's own adds: part of that activity's damage. Its damage rolled already (one added
+     * on the damage roll): rolled now and added to its rolls; not yet: kept and rolled with it.
+     * @param id the added activity's
+     */
+    contributeToAdded(id: string, contribution: ServiceDamageContribution): Promise<void>;
+    /**
+     * What an added activity's own rules added to its damage before it was rolled, rolled now
+     * @param id the added activity's
+     * @param like one of its own damage rolls (its critical and type)
+     */
+    rollAddedContributions(id: string, like: Roll | undefined): Promise<Roll[]>;
+    /**
      * Damage contributed to this use, rolled with its roll data and critical as the use's own damage roll is (midi's
      * Critical Damage setting, without the item's own extra critical dice: those are the weapon roll's). With targets it
      * goes to those targets only (addTargetedDamageBonus), else it joins the bonus damage (every target hit); each is its

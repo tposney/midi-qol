@@ -6683,6 +6683,57 @@ export class Workflow {
   /** Each contributor's contributions so far, for their keys */
   #contributionCounts: Record<string, number> = {};
 
+  /** A contribution's damage rolled */
+  async #contributionRoll(contribution: ServiceDamageContribution, rollData: object, type: string, critical: boolean, criticalRules: Record<string, unknown>): Promise<Roll> {
+    // @ts-expect-error no dnd5e-types
+    return await new CONFIG.Dice.DamageRoll(contribution.formula, rollData, { type, flavor: contribution.label, isCritical: critical, critical: { ...criticalRules, allow: critical } }).evaluate() as Roll;
+  }
+
+  /** Damage an added activity's own rules add to its damage before it is rolled: rolled with it (rolls/damage.ts) */
+  #addedContributions = new Map<string, ServiceDamageContribution[]>();
+
+  /**
+   * Damage a rule of an added activity's own adds: part of that activity's damage. Its damage rolled already (one added
+   * on the damage roll): rolled now and added to its rolls; not yet: kept and rolled with it.
+   * @param id the added activity's
+   */
+  async contributeToAdded(id: string, contribution: ServiceDamageContribution): Promise<void> {
+    const rolled = (this.otherDamageRolls ?? []).filter(roll => addedIdOfRoll(roll) === id);
+    if (!rolled.length) return void this.#addedContributions.set(id, [...(this.#addedContributions.get(id) ?? []), contribution]);
+    const [roll] = await this.#addedContributionRolls(id, [contribution], rolled[0]);
+    if (!roll) return;
+    if (id !== "own") foundry.utils.setProperty(roll, `options.${MODULE_ID}.added`, id);
+    if (this.workflowOptions?.damageRollDSN !== false) await this.throwDamageDice(roll);
+    await this.setOtherDamageRolls([...(this.otherDamageRolls ?? []), roll]);
+  }
+
+  /**
+   * What an added activity's own rules added to its damage before it was rolled, rolled now
+   * @param id the added activity's
+   * @param like one of its own damage rolls (its critical and type)
+   */
+  async rollAddedContributions(id: string, like: Roll | undefined): Promise<Roll[]> {
+    const waiting = this.#addedContributions.get(id) ?? [];
+    this.#addedContributions.delete(id);
+    return this.#addedContributionRolls(id, waiting, like);
+  }
+
+  /** Contributions to an added activity's damage rolled: critical as that activity's damage is, typed as each says or as its damage */
+  async #addedContributionRolls(id: string, contributions: ServiceDamageContribution[], like: Roll | undefined): Promise<Roll[]> {
+    const options = (like?.options ?? {}) as { isCritical?: boolean, critical?: Record<string, unknown>, type?: string };
+    const rollData = (this.addedActivity(id).activity ?? this.activity ?? this.item ?? this.actor)?.getRollData() ?? {};
+    const rolls: Roll[] = [];
+    for (const contribution of contributions) {
+      try {
+        const critical = !!options.isCritical && contribution.critical !== false;
+        rolls.push(await this.#contributionRoll(contribution, rollData, contribution.damageType ?? options.type ?? MidiQOL.MQdefaultDamageType, critical, options.critical ?? {}));
+      } catch (err) {
+        reportServiceProblem("damageContributions", contribution.role, `${contribution.label}: rolling it failed`, err);
+      }
+    }
+    return rolls;
+  }
+
   /**
    * Damage contributed to this use, rolled with its roll data and critical as the use's own damage roll is (midi's
    * Critical Damage setting, without the item's own extra critical dice: those are the weapon roll's). With targets it
@@ -6703,9 +6754,7 @@ export class Workflow {
     try {
       const type = contribution.damageType ?? useRoll?.options?.type ?? MidiQOL.MQdefaultDamageType;
       const critical = useCritical && contribution.critical !== false;
-      // @ts-expect-error no dnd5e-types
-      const roll: Roll = await new CONFIG.Dice.DamageRoll(contribution.formula, rollData, { type, flavor: contribution.label,
-        isCritical: critical, critical: { ...criticalRules, allow: critical } }).evaluate();
+      const roll = await this.#contributionRoll(contribution, rollData, type, critical, criticalRules);
       if (contribution.targets?.length) this.addTargetedDamageBonus({ targets: [...contribution.targets], amount: roll.total ?? 0, type, label: contribution.label });
       // Tagged: told apart from other bonus damage by the tag, not by object (a rebuilt use's rolls are copies); without a
       // type of its own it inherits the use's (a later change of the use's damage type changes it too)

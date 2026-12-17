@@ -490,9 +490,20 @@ export async function useDamageAction(run: ActionRun, healing: boolean) {
   const contribution = { role: "midi-qol.entries", formula, damageType: type, label: labelOf(run), targets: targetUuids,
     ...(run.action.critical === false || healing ? { critical: false as const } : {}),
     ...(typeof run.action.as === "string" && run.action.as ? { name: run.action.as } : {}) };
+  // An added activity's own rule: part of that activity's damage (its targets, its save, its section)
+  const riding = healing ? undefined : addedOfRule(workflow, run);
+  if (riding) return workflow.contributeToAdded(riding, contribution);
   // The use's damage already rolled (a save's branch, the saves after the damage): rolled now, before it is applied
   if (workflow.damageRolls?.length) return workflow.rollContribution(contribution);
   contributionsOf(workflow).damage.push(contribution);
+}
+
+/** The use's added activity a rule belongs to (the rule is that activity's own) */
+function addedOfRule(workflow: Workflow, run: ActionRun): string | undefined {
+  const holder = run.found.document as { id?: string, item?: { uuid?: string } };
+  if (run.found.home !== "activity" || !holder.id) return undefined;
+  const added = workflow.addedActivities.find(a => { const activity = a.resolve() as typeof holder | null | undefined; return activity?.id === holder.id && activity?.item?.uuid === holder.item?.uuid; });
+  return added?.id;
 }
 
 /** `{ type: "damageChange", stage, amount?, multiplier?, keepAt?, damageTypes?, for? }`: a change to the damage a target takes (the event's target, else every target); `keepAt` (stage complete): it is left at least that many hit points */

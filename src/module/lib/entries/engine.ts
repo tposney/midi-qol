@@ -798,6 +798,11 @@ function collectByWho(context: EventContext, eventId: string): FoundEntry[] {
   // The use's ammunition: its rules about its own use are about the use it is spent in
   const ammunition = context.workflow?.ammunition;
   if (ammunition instanceof Item && ammunition !== own) list.push(...itemEntries(ammunition, actor).filter(f => f.who.is === "this" && f.home !== "activity" && !itemEntryIsOwners(f, eventId)));
+  // Activities added to the use (the item's own other activity, the ammunition's, one a bonus added): each one's own
+  // rules are about the use it rides, at every step from when it is added
+  for (const added of addedToUse(context)) {
+    list.push(...itemEntries(added.item, actor).filter(f => f.who.is === "this" && f.home === "activity" && (f.document as { id?: string }).id === added.activity && !itemEntryIsOwners(f, eventId)));
+  }
   const links = linksFor(actor, eventId);
   // The creature's own first, then its items' in their order, then its effects'
   list.push(...actorOwnEntries(actor).filter(f => f.who.is === "owner"));
@@ -805,6 +810,18 @@ function collectByWho(context: EventContext, eventId: string): FoundEntry[] {
   list.push(...appliedEffectEntries(context, eventId, "origin"));
   list.push(...standInObjectEntries(context));
   return list.filter(f => listens(f.entry, eventId));
+}
+
+/** The use's added activities whose own rules ride it: each one's id among them, its item and its activity's id (never the activity used) */
+function addedToUse(context: EventContext): { id: string, item: Item.Implementation, activity: string }[] {
+  const workflow = context.workflow;
+  if (!workflow || !context.activity || context.actor !== workflow.actor) return [];
+  const used = context.activity as { id?: string, item?: { uuid?: string } };
+  return workflow.addedActivities.flatMap(added => {
+    const activity = added.resolve() as { id?: string, item?: Item.Implementation } | null | undefined;
+    if (!activity?.id || !activity.item || (activity.id === used.id && activity.item.uuid === used.item?.uuid)) return [];
+    return [{ id: added.id, item: activity.item, activity: activity.id }];
+  });
 }
 
 /** A stand-in's object (a door attacked through its token, flags.midi-qol.standInFor): the object's own rules are its bearer's */

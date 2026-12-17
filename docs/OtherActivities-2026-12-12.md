@@ -274,3 +274,15 @@ Made (Tim, 2026-12-12); none open:
 - **The added activity's item's rules**: a `who: self` rule is already collected for every use of its owner (how a smite's rule
   fires on a weapon's use), so nothing changes in collection; a new tag (`tags.use.added`, their items' identifiers)
   lets such a rule ask whether its item rides this use.
+
+## An added activity's own rules (2026-12-17)
+
+The rules stored on an added activity itself (the own other activity, the ammunition's, one a bonus added) are
+gathered with each step of the use it rides, from when it is added (`lib/entries/engine.ts` `collectByWho`). Nothing
+else decides when they run: a smite taken on the damage roll is attached before the use raises its damage-roll step,
+so that step gathers its rules once. Damage such a rule adds is part of the added activity's damage
+(`Workflow#contributeToAdded`): rolled at once and added to its rolls when its damage is already rolled, else kept and
+rolled with it (`rolls/damage.ts`); critical and type as that activity's damage. A rule that changes the use (change,
+modifier, abort) changes the use it rides. Tests 221.16, 221.17; Content 218.75 (Divine Smite: one activity, its own
+rule gives the Fiend or Undead die on both routes).
+

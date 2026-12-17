@@ -271,6 +271,8 @@ export async function rollOtherDamage(activity: Activity, config: RollProcessCon
     // One added with no critical: its dice are not doubled by the use's
     const sourceConfig = added.critical === "never" ? { ...otherConfig, isCritical: false, midiOptions: { ...otherConfig.midiOptions, isCritical: false } } : otherConfig;
     const rolls = await rollOtherDamageSource(activity, source, added.source === "ammunition", sourceConfig, dialog, config, added.source === "bonus") ?? [];
+    // With what its own rules added to its damage before now
+    rolls.push(...await workflow.rollAddedContributions(added.id, rolls[0]));
     // Whose damage it is (the own other activity's unmarked, as it was)
     if (added.id !== "own") rolls.forEach(roll => foundry.utils.setProperty(roll, `options.${MODULE_ID}.added`, added.id));
     if (added.source === "bonus") rolls.forEach(roll => { if (!foundry.utils.getProperty(roll, "options.flavor")) foundry.utils.setProperty(roll, "options.flavor", added.cardLabel); });
