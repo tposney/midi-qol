@@ -48,6 +48,8 @@ export interface EntriesHost {
     view?: EntriesView;
     /** Called with the drawn rules after every draw (a host adding its own controls to them: the editor module's inspector) */
     arranged?(root: HTMLElement): void;
+    /** The item's rules not shown here (another home's; the others, when one is shown): a rule here may name their choices */
+    otherRules?(): unknown[];
     /** The item's settings (lib/entries/config.ts configSchema): drawn first, a change saved by `save` */
     settings?: {
         fields: Fields;

@@ -41,7 +41,8 @@ export function setSentenceDrawer(drawer: SentenceDrawer | undefined): void {
 /** What drawing a block needs from the rules form */
 export interface OutlineDraw {
   view: OutlineView;
-  own?: OwnChoice;
+  /** The choices of the rules shown and of the item's other rules (fields of their kind offer them) */
+  own?: OwnChoice[];
   /** An action type select (the rules form's, with the vocabulary's verbs) */
   typeSelect(path: string, selected?: string, keys?: boolean): string;
   /** The rows of a table action (the rules form's) */

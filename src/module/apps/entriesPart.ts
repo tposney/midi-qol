@@ -136,6 +136,21 @@ function overtimeLines(effect: ActiveEffect.Implementation): HTMLElement[] {
   return lines;
 }
 
+/** A holder's name over its rules; clicked, it opens the holder's own sheet (an activity is made again when its item changes: found by uuid) */
+function holderHeading(text: string, uuid: string | null | undefined): HTMLElement {
+  const heading = document.createElement("div");
+  heading.className = "midi-qol-rules-holder-name";
+  const link = document.createElement("a");
+  link.textContent = text;
+  link.dataset.tooltip = "midi-qol.Entries.Form.OpenSheet";
+  link.addEventListener("click", () => {
+    const holder = uuid ? fromUuidSync(uuid) as { sheet?: { render(options: object): unknown } } | null : null;
+    void holder?.sheet?.render({ force: true });
+  });
+  heading.append(link);
+  return heading;
+}
+
 /** One holder's rules as midi's form, saved as edited, with what else is offered for them (OverTime changes, on-use lines, area rules) */
 function rulesSection(doc: Ruled, only = false): HTMLElement {
   const section = document.createElement("div");
@@ -152,6 +167,17 @@ function rulesSection(doc: Ruled, only = false): HTMLElement {
   const update = (data: object) => (live() as { update(data: object, operation?: object): Promise<unknown> }).update(data, { midiQolPart: true });
   const mount = () => mountEntries(host, {
     view: viewOf(String(doc.uuid)),
+    // The item's rules kept elsewhere (its own, its activities', its effects'): a rule here may name their choices
+    otherRules: () => {
+      const whole = doc instanceof Item ? doc : item;
+      if (!whole) return [];
+      // @ts-expect-error no dnd5e-types
+      const holders: unknown[] = [whole, ...(whole.system.activities ?? []), ...whole.effects];
+      return holders.filter(holder => (holder as { uuid?: string }).uuid !== doc.uuid).flatMap(holder => {
+        const list: unknown = foundry.utils.getProperty(holder as object, rulesPath(holder));
+        return Array.isArray(list) ? list : [];
+      });
+    },
     // Its settings (an item's, its overlay's when it has none), saved at once
     ...(doc instanceof Item ? { settings: { fields: configSchema(doc), values: () => configValues(doc),
       save: (key: string, value: unknown) => update(value === undefined ? { [`flags.midi-qol.config.-=${key}`]: null } : { [`flags.midi-qol.config.${key}`]: value }) } } : {}),
@@ -214,6 +240,16 @@ export function registerEntriesPart() {
       if (!rulesDocument(doc) && !homeDocument(doc) && !activityDocument(doc)) return undefined;
       const fieldset = document.createElement("fieldset");
       const only = settingsOnly(doc);
+      // An item with activities or effects: its own rules under its name, as theirs are
+      const whole = rulesDocument(doc) ? itemOf(doc) : undefined;
+      if (whole && whole === doc && !only) {
+        const name = whole.name;
+        // @ts-expect-error no dnd5e-types
+        const parts: number = (whole.system.activities?.size ?? 0) + whole.effects.size;
+        if (parts) {
+          fieldset.append(holderHeading(`${i18n("DOCUMENT.Item")}: ${name}`, whole.uuid));
+        }
+      }
       fieldset.append(rulesSection(doc, only));
       let on = hasRules(doc);
       // An item's window holds all its rules: its activities' and effects' under their names
@@ -221,9 +257,7 @@ export function registerEntriesPart() {
         // @ts-expect-error no dnd5e-types
         const held: (RuledActivity | ActiveEffect.Implementation)[] = [...(doc.system.activities ?? []), ...doc.effects];
         for (const holder of held) {
-          const heading = document.createElement("div");
-          heading.className = "midi-qol-rules-holder-name";
-          heading.textContent = `${i18n(holder instanceof ActiveEffect ? "DOCUMENT.ActiveEffect" : "midi-qol.Entries.Field.activity")}: ${holder.name ?? ""}`;
+          const heading = holderHeading(`${i18n(holder instanceof ActiveEffect ? "DOCUMENT.ActiveEffect" : "midi-qol.Entries.Field.activity")}: ${holder.name ?? ""}`, holder.uuid);
           fieldset.append(heading, rulesSection(holder as Ruled));
           on ||= hasRules(holder as Ruled);
         }

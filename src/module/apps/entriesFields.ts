@@ -55,12 +55,14 @@ export function jsonGroup(label: string, value: unknown, data: Record<string, st
   return group;
 }
 
-/** The rule's own choice a field offers, when it is of the field's kind */
-export function ownChoiceOption(field: Field, own: OwnChoice | undefined): Record<string, string> {
+/** The rules' choices a field offers: those of the field's kind (the rule's own, and the item's other rules') */
+export function ownChoiceOption(field: Field, own: OwnChoice[] | undefined): Record<string, string> {
   const kind = readsItself(field) ? field.extra.choiceKind : undefined;
-  if (!kind || !own || own.kind !== kind) return {};
-  const name = own.label ?? own.id;
-  return kind === "targets" ? { [`choices.${own.id}`]: creatureLabel("choice", { name }) } : { [`@choices.${own.id}`]: say("midi-qol.EntryEditor.Chosen", { name }) };
+  if (!kind || !own) return {};
+  return Object.fromEntries(own.filter(choice => choice.kind === kind).map(choice => {
+    const name = choice.label ?? choice.id;
+    return kind === "targets" ? [`choices.${choice.id}`, creatureLabel("choice", { name })] : [`@choices.${choice.id}`, say("midi-qol.EntryEditor.Chosen", { name })];
+  }));
 }
 
 export const asElement = (input: HTMLElement | HTMLElement[] | HTMLCollection): HTMLElement => {
@@ -71,9 +73,9 @@ export const asElement = (input: HTMLElement | HTMLElement[] | HTMLCollection): 
 };
 
 /** A field's own input for a stored value, saved by the form */
-export function inputFor(field: Field, value: unknown, where: string, key: string, own: OwnChoice | undefined): HTMLElement {
+export function inputFor(field: Field, value: unknown, where: string, key: string, own: OwnChoice[] | undefined): HTMLElement {
   const extra = ownChoiceOption(field, own);
-  // A rule's own choice is offered beside the field's choices (midi's fields read their extra choices from `choices`)
+  // The rules' choices are offered beside the field's choices (midi's fields read their extra choices from `choices`)
   const input = asElement(readsItself(field) && Object.keys(extra).length
     ? withChoices(field, extra, () => field.toInput({ name: `${NO_FORM}.${key}`, value }))
     : field.toInput({ name: `${NO_FORM}.${key}`, value }));

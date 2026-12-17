@@ -108,6 +108,7 @@ export function installActivitySheets() {
   // DAE's macro editor button in every activity sheet's header
   Hooks.on("renderActivitySheet", renderActivitySheetHook);
   Hooks.on("renderActivitySheet", showEnchantedFields);
+  Hooks.on("renderActivitySheet", showEnchantItem);
   Hooks.on("renderActivitySheet", showConditionWords);
 }
 
@@ -176,12 +177,55 @@ function addMidiTab(app: ActivitySheetApp, context: AnyMutableObject) {
   context.midiTab = marked["midi-qol"];
 }
 
+/** The owner's items an enchant activity may enchant (the type it allows), by identifier */
+function enchantableItems(activity: ActivitySheetApp["activity"]): { value: string, label: string }[] {
+  const allowed = String(foundry.utils.getProperty(activity, "restrictions.type") ?? "");
+  const models = CONFIG.Item.dataModels as Record<string, { metadata?: { enchantable?: boolean } }>;
+  const owned = [...(activity.item?.actor?.items ?? [])] as { name?: string, type?: string, system?: { identifier?: string } }[];
+  return owned.filter(item => item.system?.identifier && models[item.type ?? ""]?.metadata?.enchantable && (!allowed || item.type === allowed))
+    .map(item => ({ value: item.system?.identifier ?? "", label: item.name ?? "" }));
+}
+
+/**
+ * An enchant activity's item of its user (midi's `enchantItem`, a field of midi's Workflow tab) shown as well with
+ * dnd5e's restrictions on what it may enchant. That part is dnd5e's and is drawn again on its own, so the second input is
+ * made at each render. It has no name: the form reads only midi's field, which it writes to and follows.
+ */
+function showEnchantItem(app: unknown, element: HTMLElement) {
+  if (!isActivitySheet(app) || !isActivityType(app.activity, "enchant")) return;
+  const field = element.querySelector<HTMLInputElement>('input[name="midiProperties.enchantItem"]');
+  const restrictions = element.querySelector('.tab[data-tab="restrictions"] fieldset');
+  if (!field || !restrictions) return;
+  restrictions.querySelector(".midi-qol-enchant-item")?.remove();
+  const group = field.closest(".form-group")?.cloneNode(true);
+  if (!(group instanceof HTMLElement)) return;
+  group.classList.add("midi-qol-enchant-item");
+  group.querySelector("datalist")?.remove();
+  const mirror = group.querySelector("input");
+  if (!mirror) return;
+  mirror.removeAttribute("name");
+  mirror.value = field.value;
+  mirror.disabled = field.disabled;
+  // A change here is a change of midi's field (the sheet saves on it); typing there shows here
+  mirror.addEventListener("change", event => {
+    event.stopPropagation();
+    field.value = mirror.value;
+    field.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  field.addEventListener("input", () => { mirror.value = field.value; });
+  const legend = restrictions.querySelector(":scope > legend");
+  if (legend) legend.after(group);
+  else restrictions.prepend(group);
+}
+
 /** Data several parts read */
 function sharedContext(app: ActivitySheetApp, context: AnyMutableObject) {
   const activity = app.activity;
   context.hasDamage = activity.damage;
   context.isSummons = isActivityType(activity, "summon");
   context.isEnchant = isActivityType(activity, "enchant");
+  // The owner's items the enchantment may be placed on, offered by identifier
+  if (context.isEnchant) context.enchantOwned = enchantableItems(activity);
   context.consumesHP = activity.consumption?.targets?.some(t => t.target === "attributes.hp.value");
   context.hasAreaTarget = !!activity.target?.template?.type;
   // Region-behaviour panel only for real area or emanation templates (areaTargetTypes): not an emanation with no template

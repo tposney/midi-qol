@@ -94,7 +94,14 @@
         {{ formField fields.displayActivityName value=../source.midiProperties.displayActivityName input=@root.inputs.createCheckboxInput }}
         {{ formField fields.identifier value=../source.midiProperties.identifier placeholder=../placeholderIdentifier }}
         {{#if ../isEnchant}}
-          {{ formField fields.enchantItem value=../source.midiProperties.enchantItem label="midi-qol.Entries.Action.enchant" localize=true }}
+          <div class="form-group">
+            <label>{{localize "midi-qol.Entries.Action.enchant"}}</label>
+            <div class="form-fields">
+              <input type="text" name="midiProperties.enchantItem" value="{{../source.midiProperties.enchantItem}}" list="midi-qol-enchant-owned-{{../activity.id}}">
+              <datalist id="midi-qol-enchant-owned-{{../activity.id}}">{{#each ../enchantOwned}}<option value="{{value}}">{{label}}</option>{{/each}}</datalist>
+            </div>
+            <p class="hint">{{localize "midi-qol.Entries.Field.enchantItemHint"}}</p>
+          </div>
         {{/if}}
         {{ formField fields.autoConsume value=../source.midiProperties.autoConsume input=@root.inputs.createCheckboxInput}}
         {{ formField fields.forceConsumeDialog value=../source.midiProperties.forceConsumeDialog options=../ConsumeDialogOptions localize=true}}

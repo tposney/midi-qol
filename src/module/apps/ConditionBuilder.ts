@@ -184,14 +184,23 @@ class ConditionTree {
  * given the expression after each edit. Nested groups, code rows and the add menu work as in the window. Resolves once
  * the rows are first drawn.
  */
-export function mountConditionRows(host: HTMLElement, options: { value: string, label?: string, parent?: Actor | Item | null, onChange: (value: string) => void }): Promise<void> {
-  const tree = new ConditionTree(options.value, options.label, options.parent ?? null);
+export function mountConditionRows(host: HTMLElement, options: { value: string, label?: string, parent?: Actor | Item | null, onChange: (value: string) => void, keep?: { tree?: unknown } }): Promise<void> {
+  // The rows as last arranged, while they still say this value: a group with nothing (or one row) in it is not in the text
+  const kept = options.keep?.tree;
+  const tree = kept instanceof ConditionTree && kept.value === options.value ? kept : new ConditionTree(options.value, options.label, options.parent ?? null);
+  if (options.keep) options.keep.tree = tree;
+  let told = options.value;
   const key = `condition-rows-${foundry.utils.randomID()}`;
   const draw = async () => {
     const context = tree.context();
     host.innerHTML = await foundry.applications.handlebars.renderTemplate(GROUP_TEMPLATE, { ...(context.tree as object), groups: context.groups, codeValue: context.codeValue });
   };
-  const changed = () => { options.onChange(tree.value); void draw(); };
+  // Told only of another value (the host may draw everything again): an added group changes nothing until it has rows
+  const changed = () => {
+    const value = tree.value;
+    if (value !== told) { told = value; options.onChange(value); }
+    void draw();
+  };
   const readHost = () => {
     const data: Record<string, unknown> = {};
     for (const input of Array.from(host.querySelectorAll<HTMLElement>("[name]"))) {

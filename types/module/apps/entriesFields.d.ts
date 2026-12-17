@@ -17,11 +17,11 @@ export declare function at(root: unknown, path: string): unknown;
 /** One group's inputs: where their value is stored and which field reads it */
 export declare function tag(element: Element, data: Record<string, string>): void;
 export declare function jsonGroup(label: string, value: unknown, data: Record<string, string>): HTMLElement;
-/** The rule's own choice a field offers, when it is of the field's kind */
-export declare function ownChoiceOption(field: Field, own: OwnChoice | undefined): Record<string, string>;
+/** The rules' choices a field offers: those of the field's kind (the rule's own, and the item's other rules') */
+export declare function ownChoiceOption(field: Field, own: OwnChoice[] | undefined): Record<string, string>;
 export declare const asElement: (input: HTMLElement | HTMLElement[] | HTMLCollection) => HTMLElement;
 /** A field's own input for a stored value, saved by the form */
-export declare function inputFor(field: Field, value: unknown, where: string, key: string, own: OwnChoice | undefined): HTMLElement;
+export declare function inputFor(field: Field, value: unknown, where: string, key: string, own: OwnChoice[] | undefined): HTMLElement;
 /** Draws a midi field with more choices than its own, for this input only */
 export declare function withChoices<T>(field: {
     extra: {

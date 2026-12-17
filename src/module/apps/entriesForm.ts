@@ -52,8 +52,33 @@ export interface EntriesHost {
   view?: EntriesView;
   /** Called with the drawn rules after every draw (a host adding its own controls to them: the editor module's inspector) */
   arranged?(root: HTMLElement): void;
+  /** The item's rules not shown here (another home's; the others, when one is shown): a rule here may name their choices */
+  otherRules?(): unknown[];
   /** The item's settings (lib/entries/config.ts configSchema): drawn first, a change saved by `save` */
   settings?: { fields: Fields, values(): Obj, save(key: string, value: unknown): Promise<unknown> };
+}
+
+/** The choices rules make: each rule's own (`choose`, kept under the rule's id) and its ask actions' (under their own id) */
+function ruleChoices(rules: unknown[]): OwnChoice[] {
+  const found = new Map<string, OwnChoice>();
+  const add = (id: unknown, spec: Obj) => {
+    if (typeof id !== "string" || !id || found.has(id)) return;
+    found.set(id, { id, kind: typeof spec.kind === "string" ? spec.kind : "option", label: typeof spec.label === "string" ? spec.label : undefined });
+  };
+  const asks = (actions: unknown) => {
+    if (!Array.isArray(actions)) return;
+    for (const action of actions) {
+      if (!isObj(action)) continue;
+      if (action.type === "ask") add(action.id, action);
+      for (const [, branch] of branchesOf(action)) asks(branch);
+    }
+  };
+  for (const rule of rules) {
+    if (!isObj(rule)) continue;
+    if (isObj(rule.choose)) add(rule.id, rule.choose);
+    asks(rule.do);
+  }
+  return [...found.values()];
 }
 
 /** The width midi's rules window is given for the outline */
@@ -171,7 +196,8 @@ export function mountEntries(container: HTMLElement, host: EntriesHost): void {
     bar.innerHTML = button("layout", sentences ? "fa-list" : "fa-align-left", {}, sentences ? "midi-qol.Entries.Form.AsForm" : "midi-qol.Entries.Form.AsSentences");
     root.append(bar);
   }
-  const drawFor = (own?: OwnChoice): OutlineDraw => {
+  const choices = ruleChoices([...stored, ...(host.otherRules?.() ?? [])]);
+  const drawFor = (own?: OwnChoice[]): OutlineDraw => {
     const draw: OutlineDraw = { view: shown, own, typeSelect, branching: BRANCHING, inline: sentences, nameOf: (key, value) => names[key]?.[value],
       tableRows: (table, path) => tableRows(table, path, (rows, rowsPath) => outlineActions(rows, rowsPath, draw)) };
     return draw;
@@ -184,10 +210,7 @@ export function mountEntries(container: HTMLElement, host: EntriesHost): void {
   stored.forEach((entry, i) => {
     // As sentences, the rule with what was clicked is the one opened
     if (!sentences || shown.open?.split(".")[0] === String(i)) {
-      const choose = isObj(entry.choose) ? entry.choose : undefined;
-      const own: OwnChoice | undefined = choose && typeof entry.id === "string"
-        ? { kind: typeof choose.kind === "string" ? choose.kind : undefined, id: entry.id, label: typeof choose.label === "string" ? choose.label : undefined } : undefined;
-      root.append(outlineRule(entry, i, drawFor(own), { single: !!host.single, object: host.home === "object", done: sentences }));
+      root.append(outlineRule(entry, i, drawFor(choices), { single: !!host.single, object: host.home === "object", done: sentences }));
       return;
     }
     sentenceScope(entry, context);

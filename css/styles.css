@@ -2653,6 +2653,7 @@ fieldset.midi-qol-use-options .midi-qol-use-options-cost { opacity: 0.8; }
 .midi-qol-rules-summary-head { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
 .midi-qol-rules-summary-head .midi-qol-rules-summary-open { flex: 0 0 auto; width: auto; margin-left: auto; height: auto; line-height: 1.4; padding: 1px 8px; font-size: var(--font-size-12); }
 .midi-qol-rules-summary-holder { margin: 6px 0 2px; font-weight: bold; }
+.midi-qol-rules-holder-name:first-child { margin-top: 0; padding-top: 0; border-top: none; }
 .midi-qol-rules-holder-name { margin: 10px 0 2px; padding-top: 6px; border-top: 1px solid var(--color-border-light-2, #999); font-weight: bold; }
 .midi-qol-rules-summary-none { margin: 0; }
 .midi-qol-rules-summary-list { margin: 0; padding-left: 18px; }
@@ -2771,57 +2772,57 @@ fieldset.midi-qol-use-options .midi-qol-use-options-cost { opacity: 0.8; }
 /* A rule in words: the outline's rule block, its branches indented as the outline's nested keys */
 .midi-qol-entries fieldset.midi-qol-entries-entry { border-width: 1px 0 0; border-radius: 0; margin: 0; gap: 2px; }
 .midi-qol-entries fieldset.midi-qol-entries-branch { border-width: 0 0 0 1px; border-style: dashed; border-color: var(--outline-line); border-radius: 0; margin: 0 0 0 5px; padding: 0 0 0 12px; gap: 0; }
-.midi-qol-entries :is(.midi-qol-entries-entry, .midi-qol-entries-branch) > legend { float: left; padding: 0; font-size: 13px; overflow-wrap: anywhere; }
+.midi-qol-entries :is(.midi-qol-entries-entry, .midi-qol-entries-branch) > legend { float: left; padding: 0; font-size: var(--font-size-14); overflow-wrap: anywhere; }
 .midi-qol-entries :is(.midi-qol-entries-entry, .midi-qol-entries-branch) > legend + * { clear: both; }
 .midi-qol-entries .midi-qol-entries-entry > legend { font-weight: 600; min-height: var(--outline-h); }
 .midi-qol-entries .midi-qol-entries-branch > legend { font-weight: normal; opacity: 0.75; }
 .midi-qol-entries .midi-qol-entries-entry .midi-qol-entries-line { padding: 1px 0; overflow-wrap: anywhere; }
-.midi-qol-entries .midi-qol-outline-rule { --outline-h: 26px; --outline-line: var(--color-border-light-2, rgba(128, 128, 128, 0.35)); border-top: 1px solid var(--outline-line); padding: 5px 0; font-size: 13px; }
+.midi-qol-entries .midi-qol-outline-rule { --outline-h: 1.75rem; --outline-line: var(--color-border-light-2, rgba(128, 128, 128, 0.35)); border-top: 1px solid var(--outline-line); padding: 5px 0; font-size: var(--font-size-14); }
 .midi-qol-entries .midi-qol-outline-rule input[type="text"],
 .midi-qol-entries .midi-qol-outline-rule input[type="number"],
-.midi-qol-entries .midi-qol-outline-rule select { height: var(--outline-h); line-height: var(--outline-h); min-height: 0; padding: 0 6px; font-size: 13px; }
-.midi-qol-entries .midi-qol-outline-rule textarea { min-height: var(--outline-h); padding: 3px 6px; font-size: 13px; font-family: var(--font-mono, monospace); line-height: 1.35; resize: vertical; field-sizing: content; max-height: 9em; }
+.midi-qol-entries .midi-qol-outline-rule select { height: var(--outline-h); line-height: var(--outline-h); min-height: 0; padding: 0 6px; font-size: var(--font-size-14); }
+.midi-qol-entries .midi-qol-outline-rule textarea { min-height: var(--outline-h); padding: 3px 6px; font-size: var(--font-size-14); font-family: var(--font-mono, monospace); line-height: 1.35; resize: vertical; field-sizing: content; max-height: 9em; }
 .midi-qol-entries > div > button.control-button,
 .midi-qol-entries .midi-qol-outline-rule button.control-button,
-.midi-qol-entries .midi-qol-outline-rule .midi-qol-entries-condition > button { width: 22px; min-width: 22px; height: 22px; min-height: 0; padding: 0; font-size: 12px; border: none; background: none; opacity: 0.55; }
+.midi-qol-entries .midi-qol-outline-rule .midi-qol-entries-condition > button { width: 1.5rem; min-width: 1.5rem; height: 1.5rem; min-height: 0; padding: 0; font-size: var(--font-size-13); border: none; background: none; opacity: 0.55; }
 .midi-qol-entries > div > button.control-button:hover,
 .midi-qol-entries .midi-qol-outline-rule button.control-button:hover,
 .midi-qol-entries .midi-qol-outline-rule .midi-qol-entries-condition > button:hover { opacity: 1; }
 .midi-qol-entries .midi-qol-outline-head { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: var(--outline-h); }
 .midi-qol-entries .midi-qol-outline-head > a { flex: 0 0 auto; cursor: pointer; white-space: nowrap; }
-.midi-qol-entries .midi-qol-outline-head > a > i { width: 1em; font-size: 11px; opacity: 0.7; }
+.midi-qol-entries .midi-qol-outline-head > a > i { width: 1em; font-size: var(--font-size-12); opacity: 0.7; }
 .midi-qol-entries .midi-qol-outline-name { font-family: var(--font-mono, monospace); font-weight: 600; }
 .midi-qol-entries .midi-qol-outline-naming { flex: 0 1 18em; min-width: 8em; display: flex; }
 .midi-qol-entries .midi-qol-outline-action > .midi-qol-outline-head > .midi-qol-outline-naming { flex-basis: 28em; }
 .midi-qol-entries .midi-qol-outline-naming > * { flex: 1; min-width: 0; font-family: var(--font-mono, monospace); font-weight: 600; }
-.midi-qol-entries .midi-qol-outline-line { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0.8; font-family: var(--font-mono, monospace); font-size: 12px; }
+.midi-qol-entries .midi-qol-outline-line { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0.8; font-family: var(--font-mono, monospace); font-size: var(--font-size-13); }
 .midi-qol-entries .midi-qol-outline-controls { flex: 0 0 auto; display: flex; gap: 0; margin-left: auto; }
 .midi-qol-entries .midi-qol-outline-body { margin-left: 5px; padding: 2px 0 2px 12px; border-left: 1px dashed var(--outline-line); display: flex; flex-direction: column; gap: 3px; }
-.midi-qol-entries .midi-qol-outline-row { display: grid; grid-template-columns: 7.5em minmax(0, 1fr) 22px; column-gap: 8px; align-items: start; }
-.midi-qol-entries .midi-qol-outline-key { font-family: var(--font-mono, monospace); font-size: 12.5px; color: var(--color-text-hyperlink, inherit); line-height: var(--outline-h); overflow-wrap: anywhere; }
+.midi-qol-entries .midi-qol-outline-row { display: grid; grid-template-columns: 7.5em minmax(0, 1fr) 1.5rem; column-gap: 8px; align-items: start; }
+.midi-qol-entries .midi-qol-outline-key { font-family: var(--font-mono, monospace); font-size: var(--font-size-13); color: var(--color-text-hyperlink, inherit); line-height: var(--outline-h); overflow-wrap: anywhere; }
 .midi-qol-entries .midi-qol-outline-key[data-tooltip] { cursor: help; }
 .midi-qol-entries .midi-qol-outline-value { min-width: 0; }
 .midi-qol-entries .midi-qol-outline-value > input[type="text"],
 .midi-qol-entries .midi-qol-outline-value > .midi-qol-entries-combo > input,
 .midi-qol-entries .midi-qol-outline-value > .form-group textarea { width: 100%; }
-.midi-qol-entries .midi-qol-outline-value > select { width: auto; min-width: 12em; max-width: 100%; }
+.midi-qol-entries .midi-qol-outline-value > select { width: auto; min-width: min(12em, 100%); max-width: 100%; }
 .midi-qol-entries .midi-qol-outline-value > input[type="number"] { width: 7em; }
-.midi-qol-entries .midi-qol-outline-value > input[type="checkbox"] { --checkbox-size: 16px; width: 16px !important; height: 16px !important; font-size: 16px; margin: 5px 0; }
+.midi-qol-entries .midi-qol-outline-value > input[type="checkbox"] { --checkbox-size: 1rem; width: 1rem !important; height: 1rem !important; font-size: 1rem; margin: 5px 0; }
 .midi-qol-entries .midi-qol-outline-value > .form-group { margin: 0; display: block; }
 .midi-qol-entries .midi-qol-outline-value > .form-group > label { display: none; }
 .midi-qol-entries .midi-qol-outline-value multi-select,
 .midi-qol-entries .midi-qol-outline-value string-tags { display: flex; flex-direction: row-reverse; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px; }
 .midi-qol-entries .midi-qol-outline-value multi-select > select { width: 14em !important; flex: 0 0 auto !important; }
 .midi-qol-entries .midi-qol-outline-value multi-select > .tags { flex: 0 1 auto !important; width: auto !important; margin: 0; }
-.midi-qol-entries .midi-qol-outline-value .tags .tag { font-size: 12px; padding: 1px 6px; }
+.midi-qol-entries .midi-qol-outline-value .tags .tag { font-size: var(--font-size-13); padding: 1px 6px; }
 .midi-qol-entries .midi-qol-outline-value .midi-qol-entries-condition { align-items: center; }
 .midi-qol-entries .midi-qol-outline-value file-picker { display: flex; align-items: center; gap: 4px; }
-.midi-qol-entries .midi-qol-outline-value file-picker > button { flex: 0 0 var(--outline-h); width: var(--outline-h); height: var(--outline-h); min-height: 0; padding: 0; font-size: 12px; }
+.midi-qol-entries .midi-qol-outline-value file-picker > button { flex: 0 0 var(--outline-h); width: var(--outline-h); height: var(--outline-h); min-height: 0; padding: 0; font-size: var(--font-size-13); }
 .midi-qol-entries .midi-qol-outline-unset { display: flex; align-items: center; height: var(--outline-h); }
-.midi-qol-entries .midi-qol-outline-labelled { grid-template-columns: 16em minmax(0, 1fr) 22px; }
+.midi-qol-entries .midi-qol-outline-labelled { grid-template-columns: 16em minmax(0, 1fr) 1.5rem; }
 .midi-qol-entries .midi-qol-outline-labelled > .midi-qol-outline-key { font-family: inherit; color: inherit; }
 /* A key holding a block (actions, a group): the block under its key, the full width */
-.midi-qol-entries .midi-qol-outline-nested { grid-template-columns: minmax(0, 1fr) 22px; }
+.midi-qol-entries .midi-qol-outline-nested { grid-template-columns: minmax(0, 1fr) 1.5rem; }
 .midi-qol-entries .midi-qol-outline-nested > .midi-qol-outline-key { grid-column: 1; grid-row: 1; }
 .midi-qol-entries .midi-qol-outline-nested > .midi-qol-outline-unset { grid-column: 2; grid-row: 1; }
 .midi-qol-entries .midi-qol-outline-nested > .midi-qol-outline-value { grid-column: 1 / -1; grid-row: 2; margin-left: 5px; padding-left: 12px; border-left: 1px dashed var(--outline-line); }
@@ -2831,8 +2832,8 @@ fieldset.midi-qol-use-options .midi-qol-use-options-cost { opacity: 0.8; }
 .midi-qol-entries .midi-qol-outline-actions { display: flex; flex-direction: column; gap: 4px; }
 .midi-qol-entries .midi-qol-outline-action { border: 1px solid var(--outline-line); border-radius: 5px; padding: 1px 4px 1px 6px; background: rgba(128, 128, 128, 0.06); }
 .midi-qol-entries .midi-qol-outline-action .midi-qol-outline-name { color: var(--color-text-emphatic, inherit); }
-.midi-qol-entries .midi-qol-outline-add > select { width: auto; max-width: 24em; border-style: dashed; background: transparent; opacity: 0.75; font-size: 12px; }
-.midi-qol-entries .midi-qol-outline-add > select:hover, .midi-qol-entries .midi-qol-outline-add > select:focus { opacity: 1; }
+/* The lists of what can be added: a dashed edge marks them; the theme's own colours, so their options read */
+.midi-qol-entries .midi-qol-outline-add > select { width: auto; max-width: 100%; border-style: dashed; }
 
 
 /* A choice's select with icons (lib/askOwner.ts iconSelect): a customizable select, each option its icon and label */

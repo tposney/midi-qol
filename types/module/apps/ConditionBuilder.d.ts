@@ -14,6 +14,9 @@ export declare function mountConditionRows(host: HTMLElement, options: {
     label?: string;
     parent?: Actor | Item | null;
     onChange: (value: string) => void;
+    keep?: {
+        tree?: unknown;
+    };
 }): Promise<void>;
 declare const ConditionBuilder_base: import("fvtt-types/src/foundry/client/applications/api/handlebars-application.mjs").default.Mix<typeof import("fvtt-types/src/foundry/client/applications/api/application.mjs").default>;
 export declare class ConditionBuilder extends ConditionBuilder_base {
