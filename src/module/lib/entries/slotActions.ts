@@ -2,7 +2,8 @@ import { spellSlots } from "../../utils.js";
 import { configSettings } from "../../settings.js";
 import { askOwner, FIELDS_FORM } from "../askOwner.js";
 import { i18n } from "../../../midi-qol.js";
-import { registerAction, type ActionRun } from "./engine.js";
+import { registerAction, type ActionResult, type ActionRun } from "./engine.js";
+import { actorsFor } from "./useEvents.js";
 
 /*
  * Spell slots and dice an entry rolls:
@@ -111,6 +112,51 @@ async function spendSlotAction(run: ActionRun): Promise<void> {
   if (run.context.workflow) run.context.workflow.aborted = true;
 }
 
+type HitDiceActor = {
+  system: { attributes?: { hd?: { denomination?: number | string, value?: number, classes?: Iterable<{ system: { hd: { denomination: string, value: number } } }> } } },
+  rollHitDie(config: object, dialog: object, message: object): Promise<Roll[] | null>
+};
+
+/** The creature's largest Hit Point Die it has left ("d10"), or none */
+function largestHitDie(actor: HitDiceActor): string | undefined {
+  const hd = actor.system.attributes?.hd;
+  const classes = [...(hd?.classes ?? [])].filter(cls => cls.system.hd.value > 0);
+  if (classes.length) return classes.map(cls => cls.system.hd.denomination).sort((a, b) => Number(b.slice(1)) - Number(a.slice(1)))[0];
+  return hd?.denomination && (hd.value ?? 0) > 0 ? `d${String(hd.denomination).replace(/^d/, "")}` : undefined;
+}
+
+/**
+ * `{ type: "hitDice", count, as?, to? }`: the subject (default the bearer) rolls and spends up to `count` of its Hit
+ * Point Dice, the largest first, through dnd5e's hit die roll (its hooks run; no hit points regained, no Constitution).
+ * The dice's total is shown and kept as `rolls.<as>` (default "hitDice") for the entry's later actions (Arcane Vigor's
+ * heal). Failed when none was left.
+ */
+async function hitDiceAction(run: ActionRun): Promise<ActionResult> {
+  const wanted = Math.floor(await total(run.action.count ?? 1, run.conditionData) ?? 0);
+  const [actor] = actorsFor(run.action.to, run, "self");
+  if (!actor || !(wanted >= 1)) return { success: false };
+  const roller = actor as unknown as HitDiceActor;
+  const faces: number[] = [];
+  for (let n = 0; n < wanted; n++) {
+    const denomination = largestHitDie(roller);
+    if (!denomination) break;
+    const rolls = await roller.rollHitDie({ denomination, modifyHitPoints: false }, { configure: false }, { create: false });
+    const face = rolls?.[0]?.dice[0]?.total;
+    if (face === undefined) break;
+    faces.push(face);
+  }
+  const label = typeof run.action.label === "string" ? run.action.label : (run.found.document as { name?: string }).name ?? run.found.entry.id;
+  if (!faces.length) {
+    ui.notifications?.warn(game.i18n?.format("DND5E.HitDiceWarn", { name: actor.name ?? "", formula: "" }) ?? label);
+    return { success: false };
+  }
+  const name = typeof run.action.as === "string" && run.action.as ? run.action.as : "hitDice";
+  const rolls = (run.conditionData.rolls ??= {}) as Record<string, number>;
+  rolls[name] = faces.reduce((sum, face) => sum + face, 0);
+  await new Roll(faces.join(" + ")).evaluate().then(roll => roll.toMessage({ flavor: `${label}: ${game.i18n?.localize("DND5E.HitDice") ?? ""}`, speaker: ChatMessage.getSpeaker({ actor: actor as never }) }));
+  return { success: true };
+}
+
 /** `{ type: "roll", formula, as }`: rolled and shown; `rolls.<as>` for the entry's later actions */
 async function rollAction(run: ActionRun): Promise<void> {
   const formula = run.action.formula;
@@ -128,4 +174,5 @@ export function registerSlotActions() {
   registerAction("restoreSlots", restoreSlotsAction);
   registerAction("spendSlot", spendSlotAction);
   registerAction("roll", rollAction);
+  registerAction("hitDice", hitDiceAction);
 }

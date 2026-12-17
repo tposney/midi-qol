@@ -1,6 +1,7 @@
 import { grantAttacks } from "../../services/economy/cost.js";
-import type { BudgetKindId } from "../../services/economy/ledger.js";
-import { registerAction, type ActionRun } from "./engine.js";
+import { budget, spend, type BudgetKindId } from "../../services/economy/ledger.js";
+import { registerAction, type ActionResult, type ActionRun } from "./engine.js";
+import { actorsFor } from "./useEvents.js";
 
 /*
  * `{ grantAttacks: { count, filter, kind?, spends? } }`: the entry's actor may make `count` more attacks this turn
@@ -36,6 +37,22 @@ async function grantAttacksAction(run: ActionRun) {
   return { success: true };
 }
 
+/**
+ * `{ type: "spend", kind, to? }`: the subjects (default the bearer) spend an action, bonus action or reaction (`kind`). A
+ * success when each had it left, which picks `then` (Dissonant Whispers' target flees only with its Reaction).
+ */
+async function spendAction(run: ActionRun): Promise<ActionResult> {
+  const kind = KINDS.includes(run.action.kind as BudgetKindId) ? run.action.kind as BudgetKindId : "action";
+  const actors = actorsFor(run.action.to, run, "self").filter(Boolean);
+  let spent = actors.length > 0;
+  for (const actor of actors) {
+    if (budget(actor, kind).exhausted) spent = false;
+    else await spend(actor, kind);
+  }
+  return { success: spent };
+}
+
 export function registerEconomyActions() {
   registerAction("grantAttacks", grantAttacksAction);
+  registerAction("spend", spendAction);
 }

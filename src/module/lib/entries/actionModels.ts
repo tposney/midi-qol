@@ -133,6 +133,8 @@ export function registerMidiActionModels(): void {
   model("end", () => ({}));
   model("restoreSlots", () => ({ level: formula(F("slotLevel")), total: formula(F("slotTotal")), maxLevel: num(F("slotMaxLevel")), label: label() }), { total: "1" }, "level?,maxLevel?");
   model("spendSlot", () => ({ level: formula(F("slotLevel")), item: str(F("activityItem")), label: label() }), { level: "1" }, "item?");
+  model("spend", () => ({ kind: select(F("kind"), words("grantAttacks", "kind", ["action", "bonus", "reaction"])), to: to("spend", ["self", "target", "source", "creature"]), label: label() }), { kind: "reaction" });
+  model("hitDice", () => ({ count: formula(F("count"), true), as: str(F("rollAs")), to: to("hitDice", ["self", "target", "creature"]), label: label() }), { count: "1" });
   model("moveArea", () => ({ within: formula(F("areaWithin"), true), teleport: bool(F("teleport")) }), { within: 30 }, "teleport");
   model("roll", () => ({ formula: formula(F("formula")), as: str(F("rollAs")), label: label() }), { formula: "1d4" });
   model("counter", () => ({ name: str(F("counterName")), add: formula(F("counterAdd"), true), set: formula(F("counterSet"), true),
@@ -140,7 +142,9 @@ export function registerMidiActionModels(): void {
   model("grantAttacks", () => ({ count: formula(F("count"), true), filter: select(F("attackFilter"), words("grantAttacks", "filter", ["weapon", "unarmed", "light"])),
     kind: select(F("window"), words("grantAttacks", "kind", ["action", "bonus", "reaction"])), spends: select(F("spends"), words("grantAttacks", "spends", ["action", "bonus", "reaction"])) }),
     { count: 2, filter: "unarmed" }, "spends?");
-  model("bonus", () => ({ kind: select(F("kind"), words("bonus", "kind", ["add", "reroll", "mode", "replace", "outcome", "critical"])), rolls: rolls(),
+  model("bonus", () => ({ kind: select(F("kind"), words("bonus", "kind", ["add", "reroll", "mode", "replace", "outcome", "critical", "activity"])), rolls: rolls(),
+    // The item's activity it costs, else the rule's; kind activity: the activity added to the use (Divine Smite's Fiend/Undead die)
+    activity: select(F("activity"), itemActivityChoices),
     // add / replace
     formula: formula(F("formula")), damageType: select("DND5E.DamageType", listed("damageTypes"), "damageType"), critical: select(F("critical"), words("bonus", "critical", ["double", "never", "force"])),
     // reroll

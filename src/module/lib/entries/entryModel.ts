@@ -76,6 +76,8 @@ export function entryFields(): Fields {
     }),
     offer: new SelectField({ ...opt, label: F("offer") }, { choices: words("Offer", ["always", "ask", "reaction", "toggle", "casting"]) }),
     activity: new SelectField({ ...opt, label: F("activity") }, { choices: itemActivityChoices }),
+    // The item's settings scope the rule reads (`config.*`, `@config.*`, an activity named by a setting): two rules alike but for it
+    settings: new f.StringField({ ...opt, label: F("settings") }),
     cost: group(F("cost"), {
       amount: new FormulaField({ ...opt, label: F("costAmount") }, { numeric: true }),
       from: new ManyField({ ...opt, label: "midi-qol.Entries.Form.CostFrom" }, { choices: actorItemUsesChoices, list: true }),

@@ -496,6 +496,15 @@ Each example says what its ids are.
   depending on it. Example: Hypnotic Pattern placed over its own caster can end itself. Tests place such areas away from
   the caster.
 
+- **An area centred on one creature or object, following it** (Daylight cast on an object, a light on an ally): an
+  emanation (`target.template.type: "radius"`) with a range of Self (`range: { override: true, units: "self" }`, so it
+  is placed at once), `target.affects: { type: "creature", count: "1" }`, `midiProperties.autoTargetAction: "none"` (the
+  area doesn't replace the target with the creatures in it) and `regionBehavior.attachToken: "target"`. The player
+  targets the creature before casting, or a use is given it (`completeActivityUse`'s targets: an area that doesn't
+  auto-target keeps them); the emanation is seated on it and moves with it. Nothing new to write.
+
+  Example (Daylight's *Daylight (Object)* activity, `mqsDaylightObjct`: the light behaviour on that emanation).
+
 ## Summoned creatures and senses
 
 - **Rules on a summoned creature**: dnd5e's summon creates its actor (dnd5e's actors24) with its features; an overlay on
@@ -571,6 +580,16 @@ Items change it with effect changes and rules, not code:
 
 - **Attacks granted outside the Attack action** (Flurry of Blows, Two-Weapon Fighting): `MidiQOL.economy.grantAttacks`.
   *Illustrative*: Flurry of Blows grants two Unarmed Strikes for the turn, apart from the Attack action's count.
+
+- **A creature spends its action, Bonus Action or Reaction** (one an effect forces): `{ type: "spend", kind, to }`
+  (`kind`: action, bonus, reaction; `to` default the bearer). It succeeds when each had it left, so what depends on it
+  goes in `then`. Counted only as the enforce settings say (untracked: always a success).
+
+  Example (Dissonant Whispers: a target that fails flees using its Reaction, and stays without one):
+  ```js
+  { id: "flee", on: "use.target.saveFailed", do: [{ type: "spend", kind: "reaction", to: "target",
+    then: [{ type: "move", push: "@target.attributes.movement.walk", from: "source", to: "target" }] }] }
+  ```
 
 ## Choices made as a spell is cast (Metamagic)
 
@@ -705,6 +724,11 @@ option shares this frame (Quickened Spell shown):
 
 ## Formulas
 
+- **What a condition may call**: the safe evaluator refuses calls to anything not in its list: `Number(...)` and an
+  inline arrow called on the spot (`(d => d <= 5)(getDistance(...))`) are refused, and a refused condition is false (or,
+  in a choice filter, lets every option through). Compare directly (`option <= castLevel` converts the text) and repeat
+  a value rather than binding it: `getDistance(a, b) >= 0 && getDistance(a, b) <= 5` (Ice Knife).
+
 - Roll formulas can't use `??` or other JavaScript (the whole formula fails and the action does nothing). Conditions
   (`if`) are JavaScript and can. Example (Life Drain): the condition guards with `(taken?.necrotic ?? 0) > 0`, and the
   formula is plain `@taken.necrotic`:
@@ -724,6 +748,16 @@ option shares this frame (Quickened Spell shown):
   Hope's *Hopeful*): `{ key: "flags.midi-qol.grants.max.damage.heal", type: "override", value: "1" }`.
 
 ## Other
+
+- **Rolling and spending Hit Point Dice** (Arcane Vigor): `{ type: "hitDice", count, as?, to? }` rolls and spends up to
+  `count` of the creature's largest dice through dnd5e's hit die roll (its hooks run; no Constitution, no hit points
+  regained) and keeps their total as `rolls.<as>` (default `hitDice`) for the next actions; it fails with none left.
+
+  Example (Arcane Vigor: `dice` its cast choice of how many, `option <= castLevel`):
+  ```js
+  { id: "vigor", on: "use.completed", do: [{ type: "hitDice", count: "@choices.dice",
+    then: [{ type: "heal", formula: "@rolls.hitDice + @mod", to: "self" }] }] }
+  ```
 
 - **Order between rules of different items or effects**: `priority: 10` on an entry (higher runs first; default 0, equal
   ones in the order found). It never stops the others running. Rules on one item run in their stored order already.

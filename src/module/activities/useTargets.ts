@@ -6,7 +6,7 @@ import { error, i18nFormat } from "../../midi-qol.js";
 import { activityTargetFilter } from "../lib/targetFilter.js";
 import { TroubleShooter } from "../apps/TroubleShooter.js";
 import { configSettings } from "../settings.js";
-import { activityHasAreaTarget, activityTargetsSelf, getOrCreateTokenForActor, validTargetTokens, userTargetsKeepingUndrawn, updateUserTargets, isValidTarget } from "../utils.js";
+import { activityHasAreaTarget, activityTargetsSelf, getActivityAutoTargetAction, getOrCreateTokenForActor, validTargetTokens, userTargetsKeepingUndrawn, updateUserTargets, isValidTarget } from "../utils.js";
 import { preTemplateTargets, requiresTargetConfirmation } from "./activityHelpers.js";
 import { useStandIns } from "../services/interactions/objectSurface.js";
 
@@ -29,7 +29,10 @@ export async function setupTargets(activity: MidiActivity, config: ActivityUseCo
     return false;
   }
   const workflow = config.workflow;
-  const hasTargetsToUse = memberCount(config.midiOptions?.targetsToUse) > 0 && !activityHasAreaTarget(activity);
+  // Given targets are the use's, unless its area picks them (an area that doesn't auto-target keeps them: Daylight on
+  // an object, its emanation following the creature given)
+  const hasTargetsToUse = memberCount(config.midiOptions?.targetsToUse) > 0
+    && (!activityHasAreaTarget(activity) || getActivityAutoTargetAction(activity) === "none");
   const isSelfTargetActivity = activityTargetsSelf(activity);
   // The player's targets are the use's targets only where the player decides (confirmation) or the use took the
   // player's targets: an automated use (given its targets) and self-targeting leave them alone
