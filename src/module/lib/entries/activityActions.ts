@@ -37,9 +37,15 @@ import { finishRollNote, rollNoteMessageData, rollNoteSaveDetails, startRollNote
  *   melee reach.
  */
 
-/** An action naming an activity (`activity`: its id, identifier or name, or "this") */
+/** An item given by uuid (a cast choice's: "@choices.<id>"), whose activity an action names or uses the first of */
+export const itemByUuid = (item: unknown): Item.Implementation | undefined => {
+  const found = typeof item === "string" && item.includes(".Item.") ? fromUuidSync(item) : undefined;
+  return found instanceof Item ? found as Item.Implementation : undefined;
+};
+
+/** An action naming an activity (`activity`: its id, identifier or name, or "this"; or an item by uuid) */
 export function isActivityRef(action: Record<string, unknown>): boolean {
-  return typeof action.activity === "string" && !!action.activity;
+  return (typeof action.activity === "string" && !!action.activity) || !!itemByUuid(action.item);
 }
 
 /** The item an entry's activity refs are on: an effect's applying item, else the entry's own */
@@ -61,6 +67,8 @@ export function entryActivity(f: FoundEntry, ref: string, itemIdentifier?: unkno
     if (f.home === "activity") return f.document as Activity;
     if (f.document instanceof ActiveEffect) return applyingActivity(f.document);
   }
+  const byUuid = itemByUuid(itemIdentifier);
+  if (byUuid) return activityOf(byUuid, id) ?? (byUuid.system as { activities?: { contents: Activity[] } }).activities?.contents[0];
   let item = entryItem(f);
   if (typeof itemIdentifier === "string" && itemIdentifier) item = item?.actor?.items.find(i => (i.system as { identifier?: string }).identifier === itemIdentifier);
   // Another item's activity: that item's settings, not this entry's scope

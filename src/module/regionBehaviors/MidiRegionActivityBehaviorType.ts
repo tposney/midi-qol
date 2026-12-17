@@ -443,13 +443,16 @@ export class MidiRegionActivityBehaviorType extends foundry.data.regionBehaviors
     // dnd5e 6.1's antimagic status: a magical area does nothing to a creature inside an antimagic area
     const sourceItem = (fromUuidSync(activityUuid) as { item?: Item.Implementation } | null)?.item;
     if (itemIsMagical(sourceItem) && token.actor?.statuses.has("antimagic")) return;
+    // Another item's activity (a stored spell) at its own level, not the area's cast level
+    const ownLevel = sourceItem && sourceItem !== (areaActivity(this) as { item?: Item.Implementation } | undefined)?.item
+      ? Number((sourceItem.system as { level?: number }).level) || castLevel : castLevel;
 
     // Creatures triggering it together (all those inside as the area appears, turns ending together) are one use: one
     // card, one roll, and one question (Careful Spell's creatures chosen among them all)
     await this._batchTrigger(activityUuid, tokenUuid, targetUuids => this._dispatchTrigger({
       activityUuid,
       targetUuids,
-      castLevel,
+      castLevel: ownLevel,
       sourceActorUuid,
       damageType: (self.damageType as string | undefined) || undefined,
       ...(Object.keys(this.choices ?? {}).length ? { choices: this.choices } : {}),
@@ -514,6 +517,9 @@ export class MidiRegionActivityBehaviorType extends foundry.data.regionBehaviors
 
     // Already on the right client (_dispatchTrigger)
     await completeActivityUse(activity as any, {
+      // The area's use: the cast paid for it, and a spell taking effect from it lasts with no one concentrating
+      consume: { action: true, resources: true, spellSlot: false },
+      concentration: { begin: false, end: null },
       midiOptions: {
         // Placed at a point: the template's targets, not the creatures that set it off
         ...(data.templateLocation ? { templateLocation: data.templateLocation } : { targetsToUse: targetTokens }),

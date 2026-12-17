@@ -90,6 +90,27 @@ async function restoreSlotsAction(run: ActionRun): Promise<void> {
   if (chosen) await restore(actor, chosen);
 }
 
+/**
+ * `{ type: "spendSlot", level }` or `{ type: "spendSlot", item }` (a spell, by uuid: "@choices.<id>"; its level): the owner
+ * spends its lowest slot left at or above that level (pact slots after the others). None left: a use whose event it is
+ * stops (Glyph of Warding's stored spell, cast as the glyph is made). A cantrip spends nothing.
+ */
+async function spendSlotAction(run: ActionRun): Promise<void> {
+  const actor = (run.found.actor ?? run.context.actor) as Actor.Implementation | undefined;
+  const spell = typeof run.action.item === "string" && run.action.item ? fromUuidSync(run.action.item) : undefined;
+  const level = spell instanceof Item ? Number((spell.system as { level?: number }).level) || 0
+    : Math.floor(await total(run.action.level, run.conditionData) ?? 0);
+  if (!actor || !(level >= 1)) return;
+  const slot = spellSlots(actor).filter(s => s.level >= level && s.value > 0).sort((a, b) => Number(a.pact) - Number(b.pact) || a.level - b.level)[0];
+  if (slot) {
+    await actor.update({ [`system.spells.${slot.key}.value`]: slot.value - 1 });
+    return;
+  }
+  const label = spell instanceof Item ? spell.name : typeof run.action.label === "string" ? run.action.label : (run.found.document as { name?: string }).name ?? run.found.entry.id;
+  ui.notifications?.warn(game.i18n?.format("DND5E.SpellCastNoSlotsLeft", { name: label }) ?? label);
+  if (run.context.workflow) run.context.workflow.aborted = true;
+}
+
 /** `{ type: "roll", formula, as }`: rolled and shown; `rolls.<as>` for the entry's later actions */
 async function rollAction(run: ActionRun): Promise<void> {
   const formula = run.action.formula;
@@ -105,5 +126,6 @@ async function rollAction(run: ActionRun): Promise<void> {
 
 export function registerSlotActions() {
   registerAction("restoreSlots", restoreSlotsAction);
+  registerAction("spendSlot", spendSlotAction);
   registerAction("roll", rollAction);
 }

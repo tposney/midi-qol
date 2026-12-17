@@ -143,7 +143,7 @@ const subjectOf = (context: ChoiceContext) => context.subjects?.find(actor => !!
 /** An option's condition (filter, selected): the rule's condition data, the option, its document, the subject */
 function optionHolds(condition: string, context: ChoiceContext, option: ChoiceOption, count: number): boolean {
   const as = sources.get(context.declaration.source ?? "list")?.as;
-  const data = { ...(context.declaration.scope ?? {}), subject: subjectOf(context), option: option.value, optionCount: count,
+  const data = { ...(context.declaration.scope ?? {}), subject: subjectOf(context), option: option.value, optionCount: count, castLevel: context.workflow.spellLevel,
     ...(as ? { [as]: option.doc } : {}) };
   return !!evalCondition(condition, data, { errorReturn: false, async: false });
 }

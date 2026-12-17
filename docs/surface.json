@@ -786,6 +786,7 @@
     "save",
     "search",
     "show",
+    "spendSlot",
     "table",
     "tell",
     "transfer",

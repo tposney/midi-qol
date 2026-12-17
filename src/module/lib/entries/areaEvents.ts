@@ -10,6 +10,7 @@ import type { Entry, EntryAction, FoundEntry } from "./types.js";
 import { branchesOf } from "./branches.js";
 import { activityOf, effectOf } from "./config.js";
 import { crossesArea, pointOf } from "../barrierUses.js";
+import { itemByUuid } from "./activityActions.js";
 import type { Workflow } from "../../Workflow.js";
 
 /*
@@ -206,14 +207,21 @@ export async function areaUseAction(run: ActionRun): Promise<boolean> {
   const state = areaOf(run);
   const token = run.context.target;
   if (!state || !token) return false;
-  const activity = areaActivityOf(foundItem(run.found), run.action.activity, run.found.home === "activity" ? run.found.document as unknown as Activity : run.context.activity, run.found.entry.settings);
+  // `item`: another item's (a cast choice's uuid: Glyph of Warding's stored spell), its activity named or its first
+  const other = itemByUuid(run.action.item);
+  const activity = other
+    ? activityOf(other, run.action.activity) ?? (other.system as { activities?: { contents: Activity[] } }).activities?.contents[0]
+    : areaActivityOf(foundItem(run.found), run.action.activity, run.found.home === "activity" ? run.found.document as unknown as Activity : run.context.activity, run.found.entry.settings);
   const uuid = (activity as Named | undefined)?.uuid;
   if (!uuid) {
     console.warn(`midi-qol | entry ${run.found.entry.id}: no activity ${String(run.action.activity)}`);
     return true;
   }
-  // `place: "area"`: the activity's template placed at the area's centre
-  const at = run.action.place === "area" && state.area.region ? regionShapeOrigin(state.area.region) : undefined;
+  // `place: "area"`: the activity's template placed at the area's centre; "target": an activity with an area of its own
+  // centred on the creature (a targeted one is used on it in any case)
+  const hasArea = !!(activity as { target?: { template?: { type?: string } } }).target?.template?.type;
+  const at = run.action.place === "area" && state.area.region ? regionShapeOrigin(state.area.region)
+    : run.action.place === "target" && hasArea ? pointOf(token) : undefined;
   await state.area._useActivity(token, uuid, state.turn, at ?? undefined);
   return true;
 }

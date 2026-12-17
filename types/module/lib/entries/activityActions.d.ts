@@ -2,7 +2,9 @@ import type { Activity } from "../../../globals.js";
 import type { Workflow } from "../../Workflow.js";
 import { type ActionResult, type ActionRun } from "./engine.js";
 import type { FoundEntry } from "./types.js";
-/** An action naming an activity (`activity`: its id, identifier or name, or "this") */
+/** An item given by uuid (a cast choice's: "@choices.<id>"), whose activity an action names or uses the first of */
+export declare const itemByUuid: (item: unknown) => Item.Implementation | undefined;
+/** An action naming an activity (`activity`: its id, identifier or name, or "this"; or an item by uuid) */
 export declare function isActivityRef(action: Record<string, unknown>): boolean;
 /**
  * An activity of the entry's item by id, identifier or name; `itemIdentifier`: of another item of that item's actor (the

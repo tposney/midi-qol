@@ -132,6 +132,7 @@ export function registerMidiActionModels(): void {
   model("reactionOffers", () => ({ replace: bool(F("offersReplace")), keep: str(F("offersKeep")), remove: str(F("offersRemove")), add: str(F("offersAdd")) }), {}, "replace?,keep?,remove?");
   model("end", () => ({}));
   model("restoreSlots", () => ({ level: formula(F("slotLevel")), total: formula(F("slotTotal")), maxLevel: num(F("slotMaxLevel")), label: label() }), { total: "1" }, "level?,maxLevel?");
+  model("spendSlot", () => ({ level: formula(F("slotLevel")), item: str(F("activityItem")), label: label() }), { level: "1" }, "item?");
   model("moveArea", () => ({ within: formula(F("areaWithin"), true), teleport: bool(F("teleport")) }), { within: 30 }, "teleport");
   model("roll", () => ({ formula: formula(F("formula")), as: str(F("rollAs")), label: label() }), { formula: "1d4" });
   model("counter", () => ({ name: str(F("counterName")), add: formula(F("counterAdd"), true), set: formula(F("counterSet"), true),
