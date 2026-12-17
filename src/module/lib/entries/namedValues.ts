@@ -1,9 +1,9 @@
 /*
  * A value an action takes from elsewhere: a setting of the item ("@config.<key>", lib/entries/config.ts) or what a
  * rule's choice picked ("@choices.<rule id>"). Any field of an action may give one in place of its value, alone or as
- * an item of a list; the action runs with the value itself. A formula field takes a value as its formula (a setting
- * holding "@entry.origin.dc" is that formula; inside a longer formula @config and @choices are read from its roll
- * data, as before). Pure: no Foundry.
+ * an item of a list; the action runs with the value itself. A formula field takes a value that is a formula (a setting
+ * holding "@entry.origin.dc" is that formula); what is not one (a number chosen for each target), and @config or
+ * @choices inside a longer formula, are read from the formula's roll data, as before. Pure: no Foundry.
  */
 
 const NAMED = /^@(config|choices)\.(.+)$/;
@@ -28,7 +28,8 @@ export function namedValue(data: Record<string, unknown>, value: unknown): unkno
   return found[2].split(".").reduce<unknown>((at, key) => at && typeof at === "object" ? (at as Record<string, unknown>)[key] : undefined, values);
 }
 
-const empty = (value: unknown) => value === undefined || value === null || value === "";
+// Nothing: also a several-choice setting with none chosen
+const empty = (value: unknown) => value === undefined || value === null || value === "" || (Array.isArray(value) && !value.length);
 
 /**
  * An action with each value it names in place: a field that names one takes it (nothing chosen or set: the field is
@@ -43,7 +44,10 @@ export function withNamedValues<T extends Record<string, unknown>>(action: T, da
     if (OWN.has(key)) continue;
     if (isNamedValue(value)) {
       let named = namedValue(data, value);
-      if (typeof named === "number" && formulaOf(key) === "text") named = String(named);
+      const formula = formulaOf(key);
+      // A formula takes a formula (text or a number); anything else it names (a choice made for each target) is its roll data's to read
+      if (formula && !empty(named) && typeof named !== "string" && typeof named !== "number") continue;
+      if (typeof named === "number" && formula === "text") named = String(named);
       out ??= { ...action };
       if (empty(named)) delete out[key];
       else out[key] = named;

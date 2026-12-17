@@ -22,12 +22,16 @@ describe("values an action names", () => {
     // A formula takes a number as its text, a numeric formula as the number; an action's own fields are never values
     expect(ran).toEqual({ type: "damage", formula: "3", dc: 3, damageType: "fire", to: "target", if: "@config.type" });
     expect(action.damageType).toBe("@config.type");
+    // A choice made for each target is no formula: left to the formula's roll data (Magic Missile's darts)
+    const darts = { type: "damageChange", multiplier: "@choices.darts" };
+    expect(withNamedValues(darts, { choices: { darts: { "Scene.a.Token.b": 3 } } }, () => "numeric")).toBe(darts);
     // Part of a longer formula: left to the formula's roll data
     expect(withNamedValues({ type: "damage", formula: "1d6 + @config.n" }, data, () => "text").formula).toBe("1d6 + @config.n");
   });
 
   it("leaves out a field whose setting is empty or whose choice was not made", () => {
     expect(withNamedValues({ type: "damage", damageType: "@choices.none", label: "@config.off" }, data)).toEqual({ type: "damage" });
+    expect(withNamedValues({ type: "damageChange", damageTypes: "@config.noneChosen" }, { config: { noneChosen: [] } })).toEqual({ type: "damageChange" });
   });
 
   it("gives a list's item its value or values", () => {
