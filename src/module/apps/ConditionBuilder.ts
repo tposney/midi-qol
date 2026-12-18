@@ -11,6 +11,8 @@ interface ConditionBuilderOptions {
   value: string;
   label?: string;
   parent?: Actor | Item | null;
+  /** Where the condition is: a rule's event ids, ["activity"] for an activity's or item's own (conditionPhraseDefs) */
+  scope?: readonly string[];
   onSubmit: (value: string) => void;
 }
 
@@ -30,9 +32,11 @@ class ConditionTree {
   defs: ConditionPhraseDef[];
   readonly label: string;
   readonly parent: Actor | Item | null;
+  readonly scope: readonly string[] | undefined;
 
-  constructor(value: string, label = "", parent: Actor | Item | null = null) {
-    this.defs = conditionPhraseDefs();
+  constructor(value: string, label = "", parent: Actor | Item | null = null, scope?: readonly string[]) {
+    this.scope = scope;
+    this.defs = conditionPhraseDefs(scope);
     this.root = asGroup(parseCondition(value ?? "", this.defs));
     this.label = label;
     this.parent = parent;
@@ -158,7 +162,7 @@ class ConditionTree {
     const row = this.at(path);
     if (row?.kind !== "code") return;
     new ConditionEditor({
-      value: row.source, key, label: this.label, parent: this.parent,
+      value: row.source, key, label: this.label, parent: this.parent, scope: this.scope,
       onSubmit: (value: string) => {
         row.source = value;
         this.root = asGroup(parseCondition(this.value, this.defs));
@@ -184,10 +188,10 @@ class ConditionTree {
  * given the expression after each edit. Nested groups, code rows and the add menu work as in the window. Resolves once
  * the rows are first drawn.
  */
-export function mountConditionRows(host: HTMLElement, options: { value: string, label?: string, parent?: Actor | Item | null, onChange: (value: string) => void, keep?: { tree?: unknown } }): Promise<void> {
+export function mountConditionRows(host: HTMLElement, options: { value: string, label?: string, parent?: Actor | Item | null, scope?: readonly string[], onChange: (value: string) => void, keep?: { tree?: unknown } }): Promise<void> {
   // The rows as last arranged, while they still say this value: a group with nothing (or one row) in it is not in the text
   const kept = options.keep?.tree;
-  const tree = kept instanceof ConditionTree && kept.value === options.value ? kept : new ConditionTree(options.value, options.label, options.parent ?? null);
+  const tree = kept instanceof ConditionTree && kept.value === options.value ? kept : new ConditionTree(options.value, options.label, options.parent ?? null, options.scope);
   if (options.keep) options.keep.tree = tree;
   let told = options.value;
   const key = `condition-rows-${foundry.utils.randomID()}`;
@@ -234,7 +238,7 @@ export class ConditionBuilder extends HandlebarsApplicationMixin(ApplicationV2) 
 
   constructor(options: ConditionBuilderOptions) {
     super({});
-    this.#tree = new ConditionTree(options.value, options.label, options.parent ?? null);
+    this.#tree = new ConditionTree(options.value, options.label, options.parent ?? null, options.scope);
     this.#onSubmit = options.onSubmit;
   }
 
@@ -303,7 +307,7 @@ export class ConditionBuilder extends HandlebarsApplicationMixin(ApplicationV2) 
     if (!words) return;
     const name = `world.${termName(words)}`;
     await addWorldTerm({ fact: { name, label: words, value } });
-    this.#tree.defs = conditionPhraseDefs();
+    this.#tree.defs = conditionPhraseDefs(this.#tree.scope);
     this.#tree.root = asGroup(parseCondition(`tags.${name}`, this.#tree.defs));
     if (this.rendered) this.render();
   }

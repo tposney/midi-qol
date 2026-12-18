@@ -417,7 +417,7 @@ export declare class MidiRegionActivityBehaviorType extends foundry.data.regionB
     static _onTokenExit(this: MidiRegionActivityBehaviorType, event: any): Promise<void>;
     /**
      * A token's move into or within the area (core's move-in / move-within events, the mover's client): `area.moved` with
-     * the feet it travelled inside (event.distance), teleports not counted. Only for an area with rules on it.
+     * the feet it travelled inside (event.travelled), teleports not counted. Only for an area with rules on it.
      */
     static _onTokenMoved(this: MidiRegionActivityBehaviorType, event: any): Promise<void>;
     static _onTokenTurnStart(this: MidiRegionActivityBehaviorType, event: any): Promise<void>;

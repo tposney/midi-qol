@@ -431,7 +431,7 @@ function openConditionEditor(this: ActivitySheetApp, _event: PointerEvent, targe
   const input = target.closest(".midi-condition-field-wrapper")?.querySelector("input") as HTMLInputElement | null;
   if (!input) return;
   new ConditionEditor({
-    value: input.value, key: fieldName, label: fieldLabel, parent: this.activity?.item ?? null,
+    value: input.value, key: fieldName, label: fieldLabel, parent: this.activity?.item ?? null, scope: ["activity"],
     onSubmit: (newValue: string) => {
       input.value = newValue;
       input.dispatchEvent(new Event("change", { bubbles: true }));
@@ -444,7 +444,7 @@ function openConditionBuilder(this: ActivitySheetApp, _event: PointerEvent, targ
   const input = target.closest(".midi-condition-field-wrapper")?.querySelector("input") as HTMLInputElement | null;
   if (!input) return;
   new ConditionBuilder({
-    value: input.value, label: target.dataset.fieldLabel ?? "", parent: this.activity?.item ?? null,
+    value: input.value, label: target.dataset.fieldLabel ?? "", parent: this.activity?.item ?? null, scope: ["activity"],
     onSubmit: (newValue: string) => {
       input.value = newValue;
       input.dispatchEvent(new Event("change", { bubbles: true }));

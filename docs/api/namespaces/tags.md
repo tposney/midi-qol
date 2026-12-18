@@ -120,4 +120,4 @@ The tags as condition data: `tags.target.size`, `tags.use.properties.has("hvy")`
 
 **Returns** `Record<string, unknown>`
 
-Defined in `module/lib/tags.ts:110`
+Defined in `module/lib/tags.ts:139`

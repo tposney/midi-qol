@@ -12,7 +12,7 @@ export interface RuleTextOptions {
 export declare function formatRuleText(value: unknown, options?: RuleTextOptions): string;
 /**
  * Rule text read back: strict JSON, or with unquoted keys, single-quoted strings, trailing commas and comments
- * (`//`, `/* *\/`). Throws a SyntaxError naming the line and column.
+ * (`//`, `/* *\/`). Throws a SyntaxError naming the line and column, with the character `offset`.
  * @param text the text
  */
 export declare function parseRuleText(text: string): unknown;

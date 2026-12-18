@@ -50,6 +50,10 @@ export declare function useResolved(workflow: Workflow): boolean;
  * @param data the condition data the tag is read from, passed to its function
  */
 export declare function tagValue(workflow: Workflow, name: string, target?: TokenDocument.Implementation, data?: Record<string, unknown>): TagValue;
+/** The statuses a use's effects apply, with the riders dnd5e applies with them (unconscious adds prone) */
+export declare function useStatuses(activity: Workflow["activity"] | undefined): Set<string>;
+/** The use as conditions read it (`use`): its raw Workflow is the condition's `workflow` */
+export declare function useView(workflow: Workflow): Record<string, unknown>;
 /**
  * The tags as condition data: `tags.target.size`, `tags.use.properties.has("hvy")`; each worked out when read.
  * Names are `group.name`; a deeper name (`my-module.marked.by`) nests.

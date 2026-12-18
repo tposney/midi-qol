@@ -15,6 +15,8 @@ export type EntryWho =
   | { is: "bearer" }
   /** The creature whose use applied the effect */
   | { is: "origin" }
+  /** Nobody: a stored older name the engine refuses (names.ts) */
+  | { is: "none" }
   /** Someone near: the event is about a creature within `within` feet of the bearer (or of the effect's origin); `filter` an expression */
   | { is: "near", within: number | "reach", of: "self" | "bearer" | "origin" | string, filter?: string };
 export type EntryWhoName = EntryWho["is"];

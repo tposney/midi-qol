@@ -233,7 +233,7 @@ Each example says what its ids are.
   ```js
   { id: "stunning-strike", on: "use.target.each", who: { is: "self" }, offer: "ask", limit: { per: "turn" },
     cost: { amount: 1, from: ["monks-focus"] },
-    if: "!!outcome?.attack?.hit && w.item?.system?.identifier === 'unarmed-strike'",
+    if: "!!outcome?.attack?.hit && workflow.item?.system?.identifier === 'unarmed-strike'",
     do: [{ type: "use", activity: "Xto99a8Zt46VLwaR", to: "target", consume: false, configure: false }] }
   ```
   (The shipped condition also accepts monk weapons.) A spell taken on a hit, paying its slot, is the smites' recipe under
@@ -419,13 +419,13 @@ Each example says what its ids are.
   targetId: "pyaS54TcG7kx15V2" }]`, its *Start of Turn Save*); it still runs, and the Rules tab offers to convert it.
 
 - **Something happens per distance moved through the area**: `on: "area.moved"`, raised for each move into or within it
-  with `event.distance`, the feet travelled inside (teleports not counted; `event.forced` for forced movement). Make the
+  with `event.travelled`, the feet travelled inside (teleports not counted; `event.forced` for forced movement). Make the
   activity a utility activity so casting deals nothing.
 
   Example (Spike Growth's Cast activity):
   ```js
   { id: "spikes", on: "area.moved",
-    do: [{ type: "damage", formula: "(2 * floor(@event.distance / 5))d4", damageType: "piercing", to: "target" }] }
+    do: [{ type: "damage", formula: "(2 * floor(@event.travelled / 5))d4", damageType: "piercing", to: "target" }] }
   ```
 
 - **A creature can't enter (or leave) the area**: `abort` in an `area.entered` (or `area.left`) rule. Foundry stops the
@@ -724,7 +724,7 @@ option shares this frame (Quickened Spell shown):
   creature filtered out is not a target: no save, no effect. Seeing a creature instead: `canSee(target, source)`.
 
   Example (Hypnotic Pattern: only creatures that see the pattern save; tested by 218.51):
-  `midiProperties.targetCondition: "seesPoint(target, w?.template?.object?.center)"`.
+  `midiProperties.targetCondition: "seesPoint(target, workflow?.template?.object?.center)"`.
 
 ## Formulas
 

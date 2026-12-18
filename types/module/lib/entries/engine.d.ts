@@ -8,14 +8,23 @@ import { loadedVocabularies, registerVocabulary } from "./vocabulary.js";
 import { editorSections, registerEditorSection, unregisterEditorSection } from "./editorSections.js";
 import { registerEntryHome, restrictEntryEditing } from "./homes.js";
 import { registerTriggers, triggersFor } from "./triggerTypes.js";
+import { type EventFields } from "./eventFields.js";
 import { editToggles, listToggles, setToggle } from "./offers.js";
 export interface EventContext {
-    /** The creature the event is about: the bearer at its turn, the user of a use, the roller of a roll */
+    /** The creature the event is raised for: whose rules answer (the bearer at its turn, the user of a use, the roller of a roll) */
     actor: Actor.Implementation;
     workflow?: Workflow;
     activity?: Activity;
     item?: Item.Implementation;
+    /**
+     * Who does what the event is about (`source` in conditions and actions): the use's user when absent and there is
+     * a use; none without one (eventSource)
+     */
+    source?: TokenDocument.Implementation | Actor.Implementation;
+    /** Who it is done to, or who it happens to (`target`): the attacked or damaged creature, the anchor, the creature in an area */
     target?: TokenDocument.Implementation;
+    /** What the target took by type and in all, its damage applied (`damaged`): `taken` in conditions */
+    taken?: Record<string, number>;
     /** The event's own data, `event` in conditions */
     event?: Record<string, unknown>;
     combat?: Combat.Implementation | null;
@@ -105,6 +114,8 @@ export interface EventRecord {
 export interface EventDefinition {
     label?: string;
     wording?: EventWording;
+    /** What it gives its rules (source, target, event fields), for the reference and the editor */
+    fields?: EventFields;
     /** Collects the entries for the event; the default collects by `who` (this, owner, bearer) */
     collect?: (context: EventContext, eventId: string) => FoundEntry[];
 }
@@ -146,6 +157,8 @@ export type ActionSentence = (action: Record<string, unknown>, words: ActionWord
 /** An action's data model: its own fields, which the entries form draws (lib/entries/actionModels.ts for midi's) */
 export type ActionModel = typeof foundry.abstract.DataModel<foundry.data.fields.DataSchema, null>;
 export declare function registerEvent(id: string, definition?: EventDefinition): () => void;
+/** What an event gives its rules: its registration's, else midi's own table (eventFields.ts) */
+export declare function eventFields(id: string): EventFields | undefined;
 /** The words of events registered elsewhere (midi's own: eventVocabulary.ts), in the order the picker lists them */
 export declare function describeEvents(wordings: Readonly<Record<string, EventWording>>): void;
 /** An event's words, registered or not */
@@ -284,6 +297,11 @@ export declare function actorEffectEntries(actor: Actor.Implementation, eventId:
  * other (attacked, damaging, a roll, a turn): Lucky's disadvantage, a reaction item's offer
  */
 export declare function itemEntryIsOwners(f: FoundEntry, eventId: string): boolean;
+/**
+ * Who does what the event is about: the raiser's `source`, else the use's user (its token when it has one); none
+ * without a use, so `source` is never the rule's own creature by default
+ */
+export declare function eventSource(context: EventContext): TokenDocument.Implementation | Actor.Implementation | undefined;
 /**
  * The entries a event would run for this context, before conditions and limits (MidiQOL.entries.collect)
  * @param eventId the event's id

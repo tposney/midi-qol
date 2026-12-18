@@ -12,6 +12,8 @@ interface ConditionEditorOptions {
   effect?: ActiveEffect;
   label?: string;
   parent: Actor | Item | null;
+  /** Where the condition is: a rule's event ids, ["activity"] for an activity's or item's own (a rule isn't given bare `reaction`) */
+  scope?: readonly string[];
   onSubmit: (value: string) => void;
   onCancel: () => void;
 }
@@ -114,10 +116,7 @@ function buildConditionCompletions(api: any, parent?: Actor | Item | null): Reco
   completions.tokenId = { type: "property", detail: "string", info: "Actor's token ID (deprecated)" };
 
   completions.workflow = cloneWithExtras(tree.workflow,
-    { info: "The active midi-qol Workflow instance" }
-  );
-  completions.w = cloneWithExtras(tree.workflow,
-    { detail: "Workflow", info: "Alias for workflow" }
+    { info: "The use's midi-qol Workflow (use: the facts entries read about it)" }
   );
 
   completions.activity = cloneWithExtras(tree.activity,
@@ -129,8 +128,6 @@ function buildConditionCompletions(api: any, parent?: Actor | Item | null): Reco
   completions.otherDamageActivity = cloneWithExtras(tree.activity,
     { detail: "Activity", info: "Other/versatile damage activity" }
   );
-
-  completions.riderStatuses = { type: "property", detail: "object", info: "Status effects from applied effect riders ({status: true})" };
 
   // The item's getRollData().item, not the Item
   const itemSystemChildren = tree.item?.children?.system?.children ?? {};
@@ -302,8 +299,8 @@ export function entryCompletions(): Record<string, Completion> {
     origin: prop("object", "Whoever applied the effect this condition is on, and that use", { ...relations("it"), item: prop("Item", "The item used"),
       activity: prop("Activity", "The activity used"), spellLevel: prop("number", "The level it was cast at"), dc: prop("number", "Its save DC") }),
     reaction: prop("string", "An activity's reaction condition: the trigger being asked about (event.reaction in rules)"),
-    use: prop("object", "The use the entry acts in", {
-      workflow: prop("Workflow", "Its workflow"), activity: prop("Activity", "Its activity"), item: prop("Item", "Its item"), actor: prop("Actor", "Its user"),
+    use: prop("object", "The use (its raw Workflow is workflow)", {
+      activity: prop("Activity", "Its activity"), item: prop("Item", "Its item"), actor: prop("Actor", "Its user"),
       token: prop("TokenDocument", "Its user's token"), spellLevel: prop("number", "The level it is cast at"), targets: prop("TokenDocument[]", "Its targets"),
       choices: prop("object", "What was chosen before it, by choice id"), tags: prop("object", "Its tags (as tags.use)") }),
     event: prop("object", "What happened, for the entry's event", {
@@ -313,7 +310,7 @@ export function entryCompletions(): Record<string, Completion> {
       damage: prop("object", "{ rolled, applied }, each by damage type"), hp: prop("number | object", "Hit points: what the damage cost (damaged); { before, after, max } (droppedToZero, bloodied)"),
       effect: prop("ActiveEffect", "The effect it is about"), status: prop("string", "The condition gained"), reaction: prop("string", "The reaction trigger (reactionOffers)"),
       against: prop("object", "The effect a save or check is against: { effect, name, statuses, origin }"),
-      movementAction: prop("string", "How the creature moves (walk, fly...)"), distance: prop("number", "Feet moved"), within: prop("number", "A crossed distance's feet"),
+      movementAction: prop("string", "How the creature moves (walk, fly...)"), travelled: prop("number", "Feet moved (moves; area.moved: inside the area)"), within: prop("number", "A crossed distance's feet"),
       region: prop("string", "An area's region (uuid)"), spellLevel: prop("number", "The level an area was cast at") }),
     entry: prop("object", "The rule itself", { id: prop("string", "Its id"), counts: prop("object", "Its counters (the count action)") }),
     effect: prop("ActiveEffect", "The effect the rule or condition is on (effect.origin: what applied it, by uuid)"),
@@ -346,6 +343,7 @@ export class ConditionEditor extends HandlebarsApplicationMixin(ApplicationV2) {
   declare effect: ActiveEffect | undefined;
   declare label: string | undefined;
   declare parentDoc: Actor | Item | null;
+  declare scope: readonly string[] | undefined;
   declare onSubmitCallback: (value: string) => void;
   declare onCancelCallback: () => void;
   declare submitted: boolean;
@@ -357,6 +355,7 @@ export class ConditionEditor extends HandlebarsApplicationMixin(ApplicationV2) {
     this.effect = editorOptions.effect;
     this.label = editorOptions.label;
     this.parentDoc = editorOptions.parent;
+    this.scope = editorOptions.scope;
     this.onSubmitCallback = editorOptions.onSubmit;
     this.onCancelCallback = editorOptions.onCancel;
     this.submitted = false;
@@ -413,7 +412,7 @@ export class ConditionEditor extends HandlebarsApplicationMixin(ApplicationV2) {
     const api = macroAutoComplete?.api;
     // What entries, reactions and tags add comes from their registries, over the hand-kept base
     const completions = api?.setContextCompletions ? { ...buildConditionCompletions(api, this.parentDoc), ...entryCompletions() } : undefined;
-    this.#watchValue(ConditionEditor.knownNames(this.parentDoc));
+    this.#watchValue(ConditionEditor.knownNames(this.parentDoc, this.scope));
     if (!api?.setContextCompletions || !completions) return;
 
     const blocklyCategories = buildBlocklyCategories(api);
@@ -421,9 +420,13 @@ export class ConditionEditor extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   /** The names a condition may read: what the autocomplete offers, and JavaScript's own; undefined without the autocomplete module */
-  static knownNames(parent?: Actor | Item | null): Set<string> | undefined {
+  static knownNames(parent?: Actor | Item | null, scope?: readonly string[]): Set<string> | undefined {
     const api = (game as any).modules?.get("macro-autocomplete")?.api;
-    return api?.setContextCompletions ? new Set([...Object.keys(buildConditionCompletions(api, parent)), ...Object.keys(entryCompletions()), ...JS_GLOBALS]) : undefined;
+    if (!api?.setContextCompletions) return undefined;
+    const known = new Set([...Object.keys(buildConditionCompletions(api, parent)), ...Object.keys(entryCompletions()), ...JS_GLOBALS]);
+    // A rule's trigger is event.reaction (at reactionOffers): bare `reaction` is an activity's reaction condition's
+    if (scope && !scope.includes("activity")) known.delete("reaction");
+    return known;
   }
 
   /**

@@ -26,6 +26,10 @@
 //    left as written.) The editor's older spellings:
 //    tags.use.statuses.has('x') → ['x'].some(...), event.kind === 'x' → ['x'].includes(event.kind), choices.<id> /
 //    use.choices['<id>'] → choices['<id>'].
+//    Also (2026-12-18, second pass): w → workflow (not where `w` is an arrow function's parameter), use.workflow →
+//    workflow, riderStatuses.x → tags.use.statuses.has('x'); events entersReach → reachEntered, leavesReach →
+//    reachLeft, moved → moves (and event.cause compared with the old reach ids); event.distance at moves / area.moved
+//    → event.travelled; a rule's who "owner" / "bearer" (of: "bearer") → "self".
 
 const USE_EVENTS = new Set(["attacks", "casts", "dealsDamage", "cover", "perception", "area.cover"]);
 const isUseEvent = event => event.startsWith("use.") || USE_EVENTS.has(event);
@@ -211,8 +215,24 @@ export function names(text, events = []) {
     .replace(/(?<![@.\w])use\.choices\.([A-Za-z_$][\w$]*)/g, "choices['$1']")
     .replace(new RegExp("(?<![@.\\w'\"$])choices\\.([A-Za-z_$][\\w$]*)(?=\\s*(===|\\)|&&|\\|\\||$))", "g"), "choices['$1']");
   if (events.includes("damaged")) out = out.replace(/\bevent\.hp\b(?!Lost)/g, "event.hpLost");
-  return out;
+  if (events.some(e => MOVE_EVENTS.has(e))) out = out.replace(/\bevent\.distance\b/g, "event.travelled");
+  // `w` the use's Workflow, unless the text names a parameter w (`t => …`, `(w, i) => …`)
+  if (!/(?<![\w$.])w\s*=>|\(\s*w\s*[,)]/.test(out)) out = out.replace(/(?<![.\w$'"@])w(?=\s*(\??\.|\[))/g, "workflow");
+  return out
+    .replace(/(?<![.\w$])(@?)use\??\.workflow\b/g, "$1workflow")
+    .replace(/(?<![.\w$'"@])riderStatuses\??\.([A-Za-z_$][\w$]*)/g, "tags.use.statuses.has('$1')")
+    .replace(/(?<![.\w$'"@])riderStatuses\??\.?\[\s*(['"])([^'"]*)\1\s*\]/g, "tags.use.statuses.has('$2')")
+    .replace(/(event\??\.cause\s*[!=]==?\s*)(['"])(entersReach|leavesReach)\2/g, (_m, lhs, q, id) => `${lhs}${q}${EVENT_NOW[id]}${q}`);
 }
+
+/** Event ids renamed in the second pass */
+const EVENT_NOW = { entersReach: "reachEntered", leavesReach: "reachLeft", moved: "moves" };
+const MOVE_EVENTS = new Set(["moved", "moves", "area.moved"]);
+const eventNow = on => Array.isArray(on) ? on.map(e => EVENT_NOW[e] ?? e) : typeof on === "string" ? EVENT_NOW[on] ?? on : on;
+const OLDER_WHO = new Set(["owner", "bearer"]);
+const whoNow = who => Array.isArray(who) ? who.map(whoNow) : who && typeof who === "object"
+  ? OLDER_WHO.has(who.is) ? { ...who, is: "self" } : who.is === "near" && who.of === "bearer" ? { ...who, of: "self" } : who
+  : who;
 
 /** Keys of an item's, activity's or effect's own conditions (not rules): useConditionText, effectConditionText... */
 const CONDITION_KEY = /Condition(Text)?$/;
@@ -224,6 +244,8 @@ export function migrateNames(node, note) {
   for (const [key, value] of Object.entries(node)) {
     if ((key === "entries" || key === "midiEntries") && Array.isArray(value) && value.every(e => e && typeof e === "object" && Array.isArray(e.do ?? []) && ("on" in e || "do" in e))) {
       for (const entry of value) {
+        for (const [key, now] of [["on", eventNow(entry.on)], ["who", whoNow(entry.who)]])
+          if (entry[key] !== undefined && JSON.stringify(now) !== JSON.stringify(entry[key])) { note?.(`${entry.id ?? "?"}: ${key}: ${JSON.stringify(entry[key])} → ${JSON.stringify(now)}`); entry[key] = now; }
         const events = [entry.on ?? []].flat();
         const visit = n => {
           if (Array.isArray(n)) { n.forEach(visit); return; }

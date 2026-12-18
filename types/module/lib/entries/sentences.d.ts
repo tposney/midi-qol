@@ -39,7 +39,7 @@ export declare function conditionPresets(): {
 }[];
 /** A condition in words where midi knows any of it, else as written */
 export declare function conditionInWords(expression: string): string;
-/** A formula's midi references in words ("@entry.origin.dc" → "the caster's save DC") */
+/** A formula's midi references in words ("@origin.dc" → "the caster's save DC") */
 export declare function friendlyFormula(formula: unknown): string;
 /** The trigger of one event for a who: "the bearer is hit", "this activity's use hits" */
 export declare function triggerText(eventId: string, who: EntryWho | undefined, home: EntryHome): string;

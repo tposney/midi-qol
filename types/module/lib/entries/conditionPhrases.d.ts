@@ -24,8 +24,10 @@ export interface ConditionPhraseDef {
     negatedLabel?: string;
     /** The expression written, with its slots' places */
     pattern: string;
-    /** Other spellings read as this phrase */
+    /** Older spellings read as this phrase: only where `only` includes "activity" (an activity's or item's own condition, which other modules write) */
     also?: readonly string[];
+    /** Where it is offered and read: rule event ids, "activity" for an activity's or item's own condition; everywhere when absent */
+    only?: readonly string[];
     slots?: readonly ConditionSlot[];
     /** Read and worded where a condition has it, but not offered: a listed phrase says the same in the usual case */
     unlisted?: boolean;

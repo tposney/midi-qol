@@ -4,6 +4,8 @@ interface ConditionEditorOptions {
     effect?: ActiveEffect;
     label?: string;
     parent: Actor | Item | null;
+    /** Where the condition is: a rule's event ids, ["activity"] for an activity's or item's own (a rule isn't given bare `reaction`) */
+    scope?: readonly string[];
     onSubmit: (value: string) => void;
     onCancel: () => void;
 }
@@ -26,6 +28,7 @@ export declare class ConditionEditor extends ConditionEditor_base {
     effect: ActiveEffect | undefined;
     label: string | undefined;
     parentDoc: Actor | Item | null;
+    scope: readonly string[] | undefined;
     onSubmitCallback: (value: string) => void;
     onCancelCallback: () => void;
     submitted: boolean;
@@ -40,7 +43,7 @@ export declare class ConditionEditor extends ConditionEditor_base {
     _prepareContext(options: foundry.applications.api.ApplicationV2.RenderOptions): Promise<Record<string, any>>;
     _onRender(context: Record<string, any>, options: foundry.applications.api.ApplicationV2.RenderOptions): Promise<void>;
     /** The names a condition may read: what the autocomplete offers, and JavaScript's own; undefined without the autocomplete module */
-    static knownNames(parent?: Actor | Item | null): Set<string> | undefined;
+    static knownNames(parent?: Actor | Item | null, scope?: readonly string[]): Set<string> | undefined;
     get hasUnsavedChanges(): boolean;
     close(options?: foundry.applications.api.ApplicationV2.ClosingOptions): Promise<this | void>;
     _preClose(options: any): Promise<void>;

@@ -319,8 +319,12 @@ export function mountEntries(container: HTMLElement, host: EntriesHost): void {
         await host.set(fresh.filter(isEntry));
       };
       const parent = host.conditionParent ?? null;
-      if (control.dataset.entriesCondition === "build") new ConditionBuilder({ value: input.value, label: host.label ?? "", parent, onSubmit }).render({ force: true });
-      else new ConditionEditor({ value: input.value, key: input.name, label: i18n("midi-qol.EntryEditor.Field.if"), parent, onSubmit, onCancel: () => { } }).render({ force: true });
+      // A rule's condition: the phrases and names its events give
+      const shown = host.get();
+      const rule = Array.isArray(shown) ? shown[Number(where.split(".")[0])] : undefined;
+      const scope = [isObj(rule) ? rule.on : []].flat().filter((on): on is string => typeof on === "string");
+      if (control.dataset.entriesCondition === "build") new ConditionBuilder({ value: input.value, label: host.label ?? "", parent, scope, onSubmit }).render({ force: true });
+      else new ConditionEditor({ value: input.value, key: input.name, label: i18n("midi-qol.EntryEditor.Field.if"), parent, scope, onSubmit, onCancel: () => { } }).render({ force: true });
       return;
     }
     const { entriesAction: action, path = "", index = "", dir = "0", row = "", who = "", at: where = "", key = "", item = "" } = control.dataset;
@@ -373,7 +377,7 @@ export function mountEntries(container: HTMLElement, host: EntriesHost): void {
       case "move": if (!Array.isArray(list) || !swap(list, j, Number(dir))) return; break;
       case "addWho": {
         if (!entry) return;
-        const now = Array.isArray(entry.who) ? entry.who : entry.who ? [entry.who] : [{ is: host.home === "effect" ? "bearer" : "self" }];
+        const now = Array.isArray(entry.who) ? entry.who : entry.who ? [entry.who] : [{ is: "self" }];
         entry.who = [...now, { is: "near", within: "reach", of: "self" }];
         break;
       }

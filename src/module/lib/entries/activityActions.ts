@@ -34,7 +34,7 @@ import { finishRollNote, rollNoteMessageData, rollNoteSaveDetails, startRollNote
  * - `action`: an action a creature can take (Ensnaring Strike's "free", Web's "break"): the effect's `action` entries
  *   are listed on a card at the bearer's turn start; taking one (the card's button, or MidiQOL.entries.takeAction)
  *   spends the taker's action and runs the entry, the taker the source and the bearer the target. `who` says who may take it:
- *   the bearer, or a near spec (`{ within: "reach", of: "bearer" }`), or a list of both. `within: "reach"` is the taker's
+ *   the bearer, or a near spec (`{ within: "reach", of: "self" }`), or a list of both. `within: "reach"` is the taker's
  *   melee reach.
  */
 

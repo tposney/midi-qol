@@ -16,7 +16,7 @@ import type { Workflow } from "../../Workflow.js";
 
 /*
  * An area's events: a creature enters the area an activity placed, leaves it, starts or ends its turn in it, or moves
- * into or within it (`area.entered`, `area.left`, `area.turnStart`, `area.turnEnd`, `area.moved`: event.distance the
+ * into or within it (`area.entered`, `area.left`, `area.turnStart`, `area.turnEnd`, `area.moved`: event.travelled the
  * feet it travelled inside, not a teleport; event.forced for forced movement). Raised by the area's region behaviour
  * (regionBehaviors/MidiRegionActivityBehaviorType.ts) once its own filters pass (who it affects, reach, line of
  * effect), for the rules of the activity that placed the area and of its item: the caster is the source, the creature
@@ -392,7 +392,7 @@ export function registerAreaEvents() {
   registerEvent(AREA_EVENTS.exit, { label: "A creature leaves the area the activity placed" });
   registerEvent(AREA_EVENTS.turnStart, { label: "A creature starts its turn in the area the activity placed" });
   registerEvent(AREA_EVENTS.turnEnd, { label: "A creature ends its turn in the area the activity placed" });
-  registerEvent(AREA_EVENTS.moved, { label: "A creature moves into or within the area the activity placed (event.distance: feet inside)" });
+  registerEvent(AREA_EVENTS.moved, { label: "A creature moves into or within the area the activity placed (event.travelled: feet inside)" });
   registerEvent(AREA_ENDED, { label: "The area the activity placed ends", collect: endedEntries });
   registerEvent(AREA_COVER, { label: "A use's line to a target crosses the area the activity placed: the target's cover from that use", collect: coverEntries });
   Hooks.on("deleteRegion", (region, options) => void areaEnded(region as RegionDocument.Implementation, options as { undo?: boolean }).catch(err => console.warn("midi-qol | area.ended", err)));

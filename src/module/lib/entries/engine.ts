@@ -24,7 +24,7 @@ import { withNamedValues } from "./namedValues.js";
 import { loadedVocabularies, registerVocabulary } from "./vocabulary.js";
 import { editorSections, registerEditorSection, unregisterEditorSection } from "./editorSections.js";
 import { activityEntries, entriesOfDocument, entryHomeOf, registerEntryHome, restrictEntryEditing, setEntryHomesListener } from "./homes.js";
-import { engineWho } from "./names.js";
+import { engineWho, olderWho } from "./names.js";
 import { documentRulesInWords } from "./rulesSummary.js";
 import { registerTriggers, triggersFor } from "./triggerTypes.js";
 import { addEconomy, addOriginFacts, entryConditionExtras } from "./conditionData.js";
@@ -342,11 +342,16 @@ export function entriesOf(source: unknown): Entry[] {
   return Array.isArray(source) ? source.filter(isEntry) : [];
 }
 
+const olderWhoWarned = new Set<string>();
 const defaultWho = (home: EntryHome): EntryWho => home === "effect" ? { is: "bearer" } : home === "actor" ? { is: "owner" } : { is: "this" };
 
 /** A list of whos (an `action` entry: the bearer or someone near) is collected as its home's default; its taker is checked against the list */
 function found(entry: Entry, home: EntryHome, document: FoundEntry["document"], actor: Actor.Implementation | undefined): FoundEntry {
   // Stored names (self) as the engine collects by them
+  if (olderWho(entry.who) && !olderWhoWarned.has(entry.id)) {
+    olderWhoWarned.add(entry.id);
+    console.warn(`midi-qol | entry ${entry.id}: who "owner" / "bearer" is now "self" (the rule doesn't run)`);
+  }
   const own = engineWho(entry.who, home);
   if (own !== entry.who) entry = sameGiver(entry, { ...entry, who: own });
   const who = Array.isArray(entry.who) ? defaultWho(home) : entry.who ?? defaultWho(home);

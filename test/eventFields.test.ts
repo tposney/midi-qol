@@ -68,4 +68,21 @@ describe("condition data names (tools/entryNames.mjs step 4)", () => {
     expect(item.system.description.value).toBe("kinds of creatures");
     expect(item.flags.dae.macro.command).toBe("if (targetUuid) return");
   });
+  it("second pass: w, use.workflow and riderStatuses; the reach and move events; feet moved; who owner / bearer", () => {
+    expect(names("w.item?.name === 'x' && !!use.workflow?.isCritical && @use.workflow.x")).toBe("workflow.item?.name === 'x' && !!workflow?.isCritical && @workflow.x");
+    expect(names("targets.some(w => w.isAlly)")).toBe("targets.some(w => w.isAlly)");
+    expect(names("riderStatuses.prone || riderStatuses['stunned']")).toBe("tags.use.statuses.has('prone') || tags.use.statuses.has('stunned')");
+    expect(names("event.cause === 'leavesReach'")).toBe("event.cause === 'reachLeft'");
+    expect(names("event.distance > 10", ["moved"])).toBe("event.travelled > 10");
+    expect(names("target.distance <= 5", ["moved"])).toBe("target.distance <= 5");
+    const doc = { flags: { "midi-qol": { entries: [
+      { id: "a", on: ["entersReach", "moved"], who: { is: "bearer" }, if: "event.distance > 5", do: [] },
+      { id: "b", on: "leavesReach", who: [{ is: "owner" }, { is: "near", within: 5, of: "bearer" }], do: [] }] } } };
+    migrateNames(doc);
+    expect(doc.flags["midi-qol"].entries[0]).toMatchObject({ on: ["reachEntered", "moves"], who: { is: "self" }, if: "event.travelled > 5" });
+    expect(doc.flags["midi-qol"].entries[1]).toMatchObject({ on: "reachLeft", who: [{ is: "self" }, { is: "near", within: 5, of: "self" }] });
+    const again = structuredClone(doc);
+    migrateNames(again);
+    expect(again).toEqual(doc);
+  });
 });

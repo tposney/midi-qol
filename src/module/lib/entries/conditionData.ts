@@ -8,7 +8,7 @@ import { checkWallCollision, tokenSourceCenter } from "../../utils.js";
 import { getDistance } from "../../services/distance/service.js";
 import { ledger } from "../../services/economy/ledger.js";
 import { outcomes } from "../outcomes.js";
-import { tagsView } from "../tags.js";
+import { useView } from "../tags.js";
 import type { FoundEntry } from "./types.js";
 import type { EventContext } from "./engine.js";
 import { configValues, entryItem } from "./config.js";
@@ -16,7 +16,6 @@ import { effectsMatching, type EffectRef } from "../effectSource.js";
 
 /*
  * What an entry's `if` and `@` values read beyond midi's condition data.
- * - `use`: the current use (activity, item, actor, token, spellLevel, targets, choices, tags);
  * - `outcome`: this target's TargetOutcome, `outcomes` every target's (by token uuid); `taken`: what this target took
  *   from the use, by damage type and `total` (after resistances; 0 before its damage is applied);
  * - `origin` (a rule on an applied effect): whoever applied it, with the use's `item`, `activity`, `spellLevel`, `dc`
@@ -41,22 +40,6 @@ function tokenDocumentOf(ref: TokenLike | { token?: TokenDocument.Implementation
 function takenBy(workflow: Workflow, targetUuid: string, actorUuid: string | undefined): Record<string, number> {
   const entry = (workflow.damageList ?? []).find(d => d.targetUuid === targetUuid || (!!actorUuid && d.actorUuid === actorUuid));
   return takenByType(entry?.calculatedDamages);
-}
-
-/** The use as entries read it */
-export function useView(workflow: Workflow): Record<string, unknown> {
-  const view: Record<string, unknown> = {};
-  const define = (key: string, get: () => unknown) => Object.defineProperty(view, key, { get, enumerable: true });
-  define("workflow", () => workflow);
-  define("activity", () => workflow.activity);
-  define("item", () => workflow.item);
-  define("actor", () => workflow.actor);
-  define("token", () => workflow.token?.document ?? workflow.token);
-  define("spellLevel", () => workflow.spellLevel);
-  define("targets", () => workflow.targets?.documents ?? []);
-  define("choices", () => workflow.choices);
-  define("tags", () => tagsView(workflow));
-  return view;
 }
 
 function spellDCOf(item: Item.Implementation | undefined, actor: Actor.Implementation | undefined): number | undefined {

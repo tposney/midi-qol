@@ -1270,6 +1270,12 @@ export declare function collectDamageTypes(damageRolls?: {
     };
 };
 /**
+ * A name conditions read before 14.20, still read with a deprecation warning (other modules' items: CPR, MISC,
+ * Gambits). Not enumerable: copying or logging the data doesn't read it, so only a condition naming it warns.
+ */
+/** The names conditions read before 14.20 that still work with a warning, and what each is now (the condition editor flags them) */
+export declare const DEPRECATED_CONDITION_NAMES: Readonly<Record<string, string>>;
+/**
  * The data a condition is evaluated against (`evalCondition`): roll data of the activity, item or actor, plus the
  * target, workflow, effect, combat and creature details; other modules add theirs on `midi-qol.conditionData`.
  * Stored as the workflow's `conditionData` when one is given.
@@ -1291,8 +1297,10 @@ export declare function createConditionData(data: {
     self?: TokenOrDocument | Actor.Implementation;
     /** The creature whose use applied the effect the condition is on, when the caller knows it (else `effect`'s origin) */
     origin?: Actor.Implementation;
-    /** The creature a rule's event is about (the mover, the creature in an area, a near rule's creature): `creature` */
-    creature?: TokenOrDocument | Actor.Implementation;
+    /** Who does what the condition is about, when not the use's user (lib/entries/engine.ts eventSource) */
+    source?: TokenOrDocument | Actor.Implementation;
+    /** A near rule's creature (the one beside its holder): `near` */
+    near?: TokenDocument.Implementation;
 }): any;
 export declare function evalAllConditionsAsync(actorRef: TokenOrDocument | Actor | string | undefined | null, flag: string, conditionData: AnyObject, errorReturn?: any): Promise<any>;
 /**

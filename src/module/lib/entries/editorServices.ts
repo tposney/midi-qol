@@ -100,17 +100,30 @@ export function contributedEventText(eventId: string, subject: string, home: Ent
   return ask<EntryWordingContributor, string>("entryWording", p => p.event?.(eventId, subject, home))[0]?.result;
 }
 
-let phraseDefs: { key: string, defs: ConditionPhraseDef[] } | undefined;
+let phraseDefs: { key: string, defs: ConditionPhraseDef[], scoped: Map<string, ConditionPhraseDef[]> } | undefined;
 
-/** Every contributor's condition phrases (the first of an id kept); the same array while they are the same */
-export function conditionPhraseDefs(): ConditionPhraseDef[] {
+/**
+ * Every contributor's condition phrases (the first of an id kept); the same array while they are the same. `scope`:
+ * where the condition is, a rule's event ids or ["activity"] (an activity's or item's own condition): phrases only for
+ * other places are left out, and older spellings (`also`) are read only in an activity's. No scope: all of them.
+ */
+export function conditionPhraseDefs(scope?: readonly string[]): ConditionPhraseDef[] {
   const seen = new Map<string, ConditionPhraseDef>();
   for (const { result } of ask<EntryWordingContributor, readonly ConditionPhraseDef[]>("entryWording", p => p.conditions?.()))
     for (const def of result) if (def?.id && typeof def.pattern === "string" && !seen.has(def.id)) seen.set(def.id, def);
   const defs = [...seen.values()];
   const key = defs.map(d => `${d.id}\u0000${d.pattern}\u0000${d.label}`).join("\u0001");
-  if (phraseDefs?.key !== key) phraseDefs = { key, defs };
-  return phraseDefs.defs;
+  if (phraseDefs?.key !== key) phraseDefs = { key, defs, scoped: new Map() };
+  if (!scope) return phraseDefs.defs;
+  const scopeKey = scope.join(",");
+  let scoped = phraseDefs.scoped.get(scopeKey);
+  if (!scoped) {
+    const activity = scope.includes("activity");
+    scoped = phraseDefs.defs.filter(def => !def.only || def.only.some(where => scope.includes(where)))
+      .map(def => def.also && !activity ? { ...def, also: undefined } : def);
+    phraseDefs.scoped.set(scopeKey, scoped);
+  }
+  return scoped;
 }
 
 export function verbTerms(): VerbTerm[] {

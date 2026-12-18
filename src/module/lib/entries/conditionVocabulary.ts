@@ -29,7 +29,7 @@ const sizes = (): PhraseOption[] => {
   return SIZES.map((id, rank) => ({ value: String(rank), label: game.i18n?.localize(config[id]?.label ?? id) ?? id }));
 };
 
-type Row = [id: string, group: string, pattern: string, slots?: ConditionSlot[], extra?: { not?: string, also?: string[], unlisted?: true }];
+type Row = [id: string, group: string, pattern: string, slots?: ConditionSlot[], extra?: { not?: string, also?: string[], only?: string[], unlisted?: true }];
 
 /** midi's phrases: [id (its wording's key), group, pattern, slots, the negated wording's key and other spellings] */
 const rows = (): Row[] => [
@@ -58,7 +58,7 @@ const rows = (): Row[] => [
   ["UseReaction", "use", "tags.use.reaction === '{trigger}'", [{ name: "trigger", type: "select", options: triggers() }]],
 
   // An activity's reaction condition has long read the trigger as bare `reaction` (ours and other modules' items)
-  ["Trigger", "reaction", "event.reaction === '{trigger}'", [{ name: "trigger", type: "select", options: triggers() }], { also: ["reaction === '{trigger}'"] }],
+  ["Trigger", "reaction", "event.reaction === '{trigger}'", [{ name: "trigger", type: "select", options: triggers() }], { also: ["reaction === '{trigger}'"], only: ["reactionOffers", "activity"] }],
   // Who is who (the same names in every condition): the source does it, the target is who it is done to
   ["SourceSelf", "who", "source.isSelf"],
   ["SourceAlly", "who", "source.isAlly"],
@@ -117,7 +117,7 @@ export function midiConditionPhrases(): ConditionPhraseDef[] {
     // The negative is in the wording ({is|is not}); a label without the two forms may have its negated words apart
     const label = words(id);
     const not = extra?.not ?? `${id}Not`;
-    return { id, group, pattern, label, ...(!VERB_FORMS.test(label) && has(not) ? { negatedLabel: words(not) } : {}), ...(slots?.length ? { slots } : {}), ...(extra?.also ? { also: extra.also } : {}), ...(extra?.unlisted ? { unlisted: true } : {}) };
+    return { id, group, pattern, label, ...(!VERB_FORMS.test(label) && has(not) ? { negatedLabel: words(not) } : {}), ...(slots?.length ? { slots } : {}), ...(extra?.also ? { also: extra.also } : {}), ...(extra?.only ? { only: extra.only } : {}), ...(extra?.unlisted ? { unlisted: true } : {}) };
   });
   return midiDefs;
 }

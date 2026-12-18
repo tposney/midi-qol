@@ -101,8 +101,8 @@ export declare function matchesRole(document: {
 }, match: RoleMatch): boolean;
 /** The item an effect belongs to: its parent (a transfer effect), else the item its origin names (an applied one) */
 export declare function itemOfEffect(effect: ActiveEffect.Implementation): ItemLike | undefined;
-/** The creature type of the creature whose item made the effect (a Vampire's charm: undead) */
-export declare function effectCreatorType(effect: ActiveEffect.Implementation): string | undefined;
+/** The creature whose item made the effect (a Vampire's charm: the vampire) */
+export declare function effectCreator(effect: ActiveEffect.Implementation): Actor.Implementation | undefined;
 /** A midi flag of an effect: its own, else what its item's rule says of its role (an overlay's effect of that name) */
 export declare function effectFlag(effect: ActiveEffect.Implementation, key: string): unknown;
 /**

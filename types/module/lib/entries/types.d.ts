@@ -18,6 +18,10 @@ export type EntryWho =
  | {
     is: "origin";
 }
+/** Nobody: a stored older name the engine refuses (names.ts) */
+ | {
+    is: "none";
+}
 /** Someone near: the event is about a creature within `within` feet of the bearer (or of the effect's origin); `filter` an expression */
  | {
     is: "near";

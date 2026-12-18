@@ -66,8 +66,12 @@ export declare function ask<P, R>(serviceId: string, call: (provider: P) => R | 
 }[];
 export declare function contributedActionText(action: EntryAction, key: string | undefined, context: SentenceContext): string | undefined;
 export declare function contributedEventText(eventId: string, subject: string, home: EntryHome): string | undefined;
-/** Every contributor's condition phrases (the first of an id kept); the same array while they are the same */
-export declare function conditionPhraseDefs(): ConditionPhraseDef[];
+/**
+ * Every contributor's condition phrases (the first of an id kept); the same array while they are the same. `scope`:
+ * where the condition is, a rule's event ids or ["activity"] (an activity's or item's own condition): phrases only for
+ * other places are left out, and older spellings (`also`) are read only in an activity's. No scope: all of them.
+ */
+export declare function conditionPhraseDefs(scope?: readonly string[]): ConditionPhraseDef[];
 export declare function verbTerms(): VerbTerm[];
 export declare function recognisedTrigger(entry: Entry, home: EntryHome): RecognisedTrigger | undefined;
 export declare function contributedTriggerGroups(home: EntryHome, registered: readonly string[]): TriggerGroup[];

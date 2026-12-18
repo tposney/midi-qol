@@ -28,7 +28,7 @@ export declare function activityRollAction(run: ActionRun): Promise<ActionResult
  * no result (a use without a save counts those it reached among its failed saves, which is no result of a roll).
  */
 export declare function useResult(used: Workflow | undefined, subjects?: readonly TokenDocument.Implementation[]): ActionResult;
-/** A DC: a number, or a formula over the condition data (`@entry.origin.dc`) */
+/** A DC: a number, or a formula over the condition data (`@origin.dc`) */
 export declare function dcOf(value: unknown, conditionData: Record<string, unknown>): number | undefined;
 interface DirectSpec {
     ability?: string | string[];

@@ -325,7 +325,7 @@ export class MidiRegionActivityBehaviorType extends foundry.data.regionBehaviors
 
   /**
    * A token's move into or within the area (core's move-in / move-within events, the mover's client): `area.moved` with
-   * the feet it travelled inside (event.distance), teleports not counted. Only for an area with rules on it.
+   * the feet it travelled inside (event.travelled), teleports not counted. Only for an area with rules on it.
    */
   static async _onTokenMoved(this: MidiRegionActivityBehaviorType, event: any): Promise<void> {
     if (!event.user.isSelf) return;
@@ -344,7 +344,7 @@ export class MidiRegionActivityBehaviorType extends foundry.data.regionBehaviors
     const action = movement.passed.waypoints.at(-1)?.action;
     const resumeMovement = token.pauseMovement();
     try {
-      await this._executeRulesForTrigger(token, "moved", undefined, { distance, forced: isForcedAction(action, token) });
+      await this._executeRulesForTrigger(token, "moved", undefined, { travelled: distance, forced: isForcedAction(action, token) });
     } finally {
       await resumeMovement?.();
     }

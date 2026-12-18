@@ -7,12 +7,11 @@ type RulesDocument = (Item.Implementation | ActiveEffect.Implementation) & {
 type HomeDocument = foundry.abstract.Document.Any & {
     update(data: object): Promise<unknown>;
 };
-/** An activity: its rules are its `midiEntries` */
+/** An activity: its rules are in its flags, as an item's */
 type RuledActivity = Activity & {
     uuid: string;
     name?: string;
     item?: Item.Implementation;
-    midiEntries?: unknown;
     regionBehavior?: {
         enabled?: boolean;
     };

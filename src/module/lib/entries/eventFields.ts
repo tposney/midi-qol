@@ -5,7 +5,13 @@
  *
  * Everywhere: `self` the rule's holder, `origin` whoever applied the rule's effect, `config`, `counts`, `entry`,
  * `choices`, `takenSinceTurn`, `self.economy`, the helpers. `source` and `target` are absent where an event has none
- * (never `self` by default). `tags.target.*` read the event's target, with or without a use.
+ * (never `self` by default). `tags.target.*` read the event's target, with or without a use. `distance` is always
+ * feet from someone (`target.distance`, `near.distance`); feet moved is `event.travelled`.
+ *
+ * Event ids: `use.*` the steps of the holder's own use (`use.target.*` once per target), `roll.*` the holder's rolls,
+ * `area.*` an area's, `overtime.*` an over-time effect's. Other ids are the holder's: what it does in the present
+ * tense (attacks, casts, moves, entersSpace), what is done to it in the past (attacked, hit, damaged,
+ * reachEntered, spaceEntered), what is about to be done to it as -ing (damaging, healing).
  *
  * Pure: no Foundry.
  */
@@ -71,9 +77,9 @@ export const MIDI_EVENT_FIELDS: Readonly<Record<string, EventFields>> = {
   spendingReaction: { source: "the creature spending it", fields: { cancel: "a function: the reaction isn't spent" } },
   started: effectEvent, ended: effectEvent,
   turnStart: turn, turnEnd: turn, roundStart: { target: "each combatant in turn", fields: {} }, originTurnStart: turn, originTurnEnd: turn,
-  moved: { source: "the mover", fields: { distance: "feet moved", cost: "movement spent", ...MOVE, forced: "forced movement or a teleport", from: "where it started", to: "where it ended" } },
-  entersReach: { source: "the mover", target: "the bearer (whose reach it entered)", fields: { ...MOVE, reach: "the bearer's reach (feet)" } },
-  leavesReach: { source: "the mover", target: "the bearer (whose reach it left)", fields: { ...MOVE, reach: "the bearer's reach (feet)" } },
+  moves: { source: "the mover", fields: { travelled: "feet moved", cost: "movement spent", ...MOVE, forced: "forced movement or a teleport", from: "where it started", to: "where it ended" } },
+  reachEntered: { source: "the mover", target: "the bearer (whose reach it entered)", fields: { ...MOVE, reach: "the bearer's reach (feet)" } },
+  reachLeft: { source: "the mover", target: "the bearer (whose reach it left)", fields: { ...MOVE, reach: "the bearer's reach (feet)" } },
   entersDistance: { source: "the mover", target: "the creature the distance is measured from", fields: { within: "the distance (feet)", ...MOVE, cancel: "a function: the move stops there" } },
   leavesDistance: { source: "the mover", target: "the creature the distance is measured from", fields: { within: "the distance (feet)", ...MOVE, cancel: "a function: the move stops there" } },
   entersSpace: { source: "the mover", target: "the creature whose space it entered", fields: MOVE },
@@ -81,7 +87,7 @@ export const MIDI_EVENT_FIELDS: Readonly<Record<string, EventFields>> = {
   "area.entered": area({ moved: "it moved in (not placed)", forced: "forced movement", cancel: "on a move: a function, the move is undone" }),
   "area.left": area({ moved: "it moved out", forced: "forced movement", cancel: "on a move: a function, the move is undone" }),
   "area.turnStart": area(), "area.turnEnd": area(),
-  "area.moved": area({ distance: "feet travelled inside", forced: "forced movement" }),
+  "area.moved": area({ travelled: "feet travelled inside", forced: "forced movement" }),
   "area.ended": { source: "the creature that placed the area", fields: { region: "the area's region (uuid)", area: "`{ tokens, center, elevation, counts }` as it ended", choices: "the choices the area's use made" } },
   "area.cover": { source: USE_USER, target: "the target whose line crosses the area", use: true, fields: { region: "the area's region (uuid)" } },
   action: { source: "the creature taking the action", target: "the effect's bearer", fields: { effect: "the effect holding the rule", outcome: "the result of a roll already made, when given" } },

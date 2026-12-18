@@ -837,7 +837,7 @@ Defined in `module/api/internals.ts:106`
 ### mountConditionRows
 
 ```ts
-mountConditionRows(host: HTMLElement, options: { value: string, label?: string, parent?: Actor | Item | null, onChange: (value: string) => void, keep?: { tree?: unknown } }): Promise<void>
+mountConditionRows(host: HTMLElement, options: { value: string, label?: string, parent?: Actor | Item | null, scope?: readonly string[], onChange: (value: string) => void, keep?: { tree?: unknown } }): Promise<void>
 ```
 
 *No comment in the source.*
@@ -847,7 +847,7 @@ mountConditionRows(host: HTMLElement, options: { value: string, label?: string, 
 | Name | Type | Description |
 |---|---|---|
 | `host` | `HTMLElement` |  |
-| `options` | `{ value: string, label?: string, parent?: Actor \| Item \| null, onChange: (value: string) => void, keep?: { tree?: unknown } }` |  |
+| `options` | `{ value: string, label?: string, parent?: Actor \| Item \| null, scope?: readonly string[], onChange: (value: string) => void, keep?: { tree?…` |  |
 
 **Returns** `Promise<void>`
 
@@ -944,7 +944,7 @@ A named option list as the rules form offers it ("creatureKinds", "damageTypes".
 
 **Returns** `FieldOption[]`
 
-Defined in `module/lib/entries/editorServices.ts:133`
+Defined in `module/lib/entries/editorServices.ts:146`
 
 ### overlayBase
 
@@ -1223,7 +1223,7 @@ The creature kinds list swept now (it is otherwise swept in the background, at m
 
 **Returns** `Promise<string[]>`
 
-Defined in `module/lib/entries/editorServices.ts:178`
+Defined in `module/lib/entries/editorServices.ts:191`
 
 ### regionRuleCount
 

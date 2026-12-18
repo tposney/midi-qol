@@ -11,7 +11,7 @@ import { actorsFor, olderWord } from "./useEvents.js";
 
 /*
  * Movement events and actions.
- * - entersReach / leavesReach: raised for the bearer when a creature enters or leaves its reach by its own movement in
+ * - reachEntered / reachLeft: raised for the bearer when a creature enters or leaves its reach by its own movement in
  *   a running combat (not forced movement, not a teleport): the mover is the source, the bearer the target. The move
  *   is split at that space (services/economy/opportunity.ts),
  *   so the entry's actions happen with the mover there (Polearm Master's Reactive Strike, Sentinel).
@@ -26,7 +26,7 @@ import { actorsFor, olderWord } from "./useEvents.js";
  *   and an `abort` ends it there (Compelled Duel: can't willingly move more than 30 feet from the caster). Only the
  *   rules on the effect or item holding the crossed distance run: the mover the source, the anchor the target; `event.within`.
  * - moved: raised about a creature after any move of it, the mover the source (event.forced for forced movement and
- *   teleports; near entries hear it): event.distance, event.cost, event.movementAction, event.from, event.to. In a running combat its reaction items
+ *   teleports; near entries hear it): event.travelled, event.cost, event.movementAction, event.from, event.to. In a running combat its reaction items
  *   with `reaction === "isMoved"` are then offered (the reactionmoved trigger, the same event as `event`).
  * - `{ type: "move", place: "inside" | "beside", from?, to? }`: the subjects put centred in `from`'s space, or on the nearest
  *   free space next to it (services/interactions/carried.ts), at once and through anything.
@@ -39,9 +39,9 @@ import { actorsFor, olderWord } from "./useEvents.js";
  *   the use's hit targets / failed saves / targets), or any creature word (self, source, targets...).
  */
 
-export const ENTERS_REACH = "entersReach";
-export const LEAVES_REACH = "leavesReach";
-export const MOVED = "moved";
+export const REACH_ENTERED = "reachEntered";
+export const REACH_LEFT = "reachLeft";
+export const MOVED = "moves";
 export const ENTERS_SPACE = "entersSpace";
 export const SPACE_ENTERED = "spaceEntered";
 export const LEAVES_DISTANCE = "leavesDistance";
@@ -100,7 +100,7 @@ export function hasOwnEntries(eventId: string, actor: Actor.Implementation): boo
 }
 
 /** The reach event for a bearer, with the mover where it is now (the move split there) */
-export async function raiseReachEvent(eventId: typeof ENTERS_REACH | typeof LEAVES_REACH, bearer: TokenDocument.Implementation, mover: TokenDocument.Implementation, data: { movementAction: string, reach: number }) {
+export async function raiseReachEvent(eventId: typeof REACH_ENTERED | typeof REACH_LEFT, bearer: TokenDocument.Implementation, mover: TokenDocument.Implementation, data: { movementAction: string, reach: number }) {
   const actor = bearer.actor;
   if (!actor || !mover.actor) return;
   const context: EventContext = { actor, source: mover, target: bearer, event: { ...data } };
@@ -247,12 +247,12 @@ function enteredTokens(token: TokenDocument.Implementation, origin: { x?: number
   return spacesEntered(start, points, others, size);
 }
 
-/** After any move: `entersSpace` for each creature its own move entered, `moved` about it, then its isMoved reactions, on the moving user's client */
+/** After any move: `entersSpace` for each creature its own move entered, `moves` about it, then its isMoved reactions, on the moving user's client */
 function onMoveToken(token: TokenDocument.Implementation, movement: { method?: string, passed?: { distance?: number, cost?: number, waypoints?: readonly MoveWaypoint[] }, origin?: Point & { width?: number, height?: number }, destination?: Point }, user: User.Implementation | undefined) {
   if (!user?.isSelf || !token.actor || movement.method === "undo") return;
   const action = movement.passed?.waypoints?.at(-1)?.action ?? "walk";
   const event = {
-    distance: movement.passed?.distance ?? 0, cost: movement.passed?.cost ?? 0, movementAction: action, forced: isForcedAction(action, token),
+    travelled: movement.passed?.distance ?? 0, cost: movement.passed?.cost ?? 0, movementAction: action, forced: isForcedAction(action, token),
     from: movement.origin, to: movement.destination
   };
   const context: EventContext = { actor: token.actor, source: token, event };
@@ -274,11 +274,11 @@ function onMoveToken(token: TokenDocument.Implementation, movement: { method?: s
 }
 
 export function registerMovementEvents() {
-  registerEvent(ENTERS_REACH, { label: "A creature enters the bearer's reach (its own movement, in combat)" });
-  registerEvent(LEAVES_REACH, { label: "A creature leaves the bearer's reach (its own movement, in combat)" });
+  registerEvent(REACH_ENTERED, { label: "A creature enters the bearer's reach (its own movement, in combat)" });
+  registerEvent(REACH_LEFT, { label: "A creature leaves the bearer's reach (its own movement, in combat)" });
   registerEvent(LEAVES_DISTANCE, { label: "The creature's own move would take it beyond the rule's distance (abort: it stops there)" });
   registerEvent(ENTERS_DISTANCE, { label: "The creature's own move comes within the rule's distance" });
-  registerEvent(MOVED, { label: "The creature has moved (event.forced for forced movement)" });
+  registerEvent(MOVED, { label: "The creature moves (event.travelled: feet; event.forced for forced movement)" });
   registerEvent(ENTERS_SPACE, { label: "The creature's own move entered another creature's space (once each per move)" });
   registerEvent(SPACE_ENTERED, { label: "Another creature's own move entered the creature's space (once per move)" });
   registerAction("move", moveAction);

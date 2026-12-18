@@ -10,8 +10,8 @@ import { collectEntries, holds, registerAction, registerEvent, runEvent, type Ac
  * attack, a hit, damage, a save, a move, a cast, an opportunity attack), the reactions service's adjust stage raises
  * `reactionOffers` for the reacting creature: event.reaction is the trigger as reaction conditions read it
  * (isOpportunity, isHit...); the source is the creature it comes from (the attacker, the mover, the caster), the target
- * the creature it was done to (the one attacked: the reactor, or an ally for a reaction for others); event.cause what asked for an opportunity attack (leavesReach for midi's, the
- * rule's event for the opportunityAttack action: entersReach for Polearm Master). The action changes the list:
+ * the creature it was done to (the one attacked: the reactor, or an ally for a reaction for others); event.cause what asked for an opportunity attack (reachLeft for midi's, the
+ * rule's event for the opportunityAttack action: reachEntered for Polearm Master). The action changes the list:
  *
  *   { type: "reactionOffers", replace?: true, keep?: "<condition>", remove?: "<condition>", add?: "<condition>" }
  *

@@ -22,9 +22,12 @@ export declare function restrictEntryEditing(id: string, guard: (document: objec
 export declare function canEditEntries(document: {
     isOwner?: boolean;
 } | null | undefined): boolean;
-/** Whether a document keeps its entries in `midiEntries` (an activity), else in its midi flags */
+/** Where an activity, an item or an effect keeps its entries (written out: this module loads before MODULE_ID is set) */
+export declare const ENTRIES_PATH = "flags.midi-qol.entries";
+/** An activity's entries (its flags, as an item's and an effect's), from the activity or its data */
+export declare function activityEntries(activity: unknown): unknown[] | undefined;
+/** Whether a document is an activity (dnd5e's pseudo-document) */
 export declare function isActivity(document: EntryDocument): document is EntryDocument & {
-    midiEntries?: unknown[];
     item?: Item.Implementation;
 };
 /**

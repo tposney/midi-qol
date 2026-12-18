@@ -100,6 +100,35 @@ export function tagValue(workflow: Workflow, name: string, target?: TokenDocumen
   return value;
 }
 
+/** The statuses a use's effects apply, with the riders dnd5e applies with them (unconscious adds prone) */
+export function useStatuses(activity: Workflow["activity"] | undefined): Set<string> {
+  const statuses = new Set<string>();
+  const riders = (status: string) => (CONFIG.statusEffects as { id: string, riders?: string[] }[]).find(se => se.id === status)?.riders ?? [];
+  // dnd5e 6 lists effect profiles here, not effects: local ones resolve from the item, remote ones by uuid
+  activity?.applicableEffects?.forEach(profile => {
+    const effect = profile.uuid ? fromUuidSync(profile.uuid) : activity.item?.effects.get(profile._id ?? "");
+    if (!(effect instanceof ActiveEffect)) return;
+    effect.statuses.forEach(status => { statuses.add(status); riders(status).forEach(rider => statuses.add(rider)); });
+    for (const rider of (effect.system as { rider?: { statuses?: Iterable<string> } } | undefined)?.rider?.statuses ?? []) statuses.add(rider);
+  });
+  return statuses;
+}
+
+/** The use as conditions read it (`use`): its raw Workflow is the condition's `workflow` */
+export function useView(workflow: Workflow): Record<string, unknown> {
+  const view: Record<string, unknown> = {};
+  const define = (key: string, get: () => unknown) => Object.defineProperty(view, key, { get, enumerable: true });
+  define("activity", () => workflow.activity);
+  define("item", () => workflow.item);
+  define("actor", () => workflow.actor);
+  define("token", () => workflow.token?.document ?? workflow.token);
+  define("spellLevel", () => workflow.spellLevel);
+  define("targets", () => workflow.targets?.documents ?? []);
+  define("choices", () => workflow.choices);
+  define("tags", () => tagsView(workflow));
+  return view;
+}
+
 /**
  * The tags as condition data: `tags.target.size`, `tags.use.properties.has("hvy")`; each worked out when read.
  * Names are `group.name`; a deeper name (`my-module.marked.by`) nests.
@@ -289,15 +318,7 @@ export function registerMidiTags(): void {
     const type: unknown = workflow.activity?.activation?.type;
     return typeof type === "string" && type ? type : undefined;
   }));
-  registerTag("use.statuses", use("Statuses the use's effects apply", ({ workflow }) => {
-    const statuses = new Set<string>();
-    const activity = workflow.activity;
-    activity?.applicableEffects?.forEach(profile => {
-      const effect = profile.uuid ? fromUuidSync(profile.uuid) : activity.item?.effects.get(profile._id ?? "");
-      if (effect instanceof ActiveEffect) effect.statuses.forEach(status => statuses.add(status));
-    });
-    return statuses;
-  }));
+  registerTag("use.statuses", use("Statuses the use's effects apply (with their riders)", ({ workflow }) => useStatuses(workflow.activity)));
   registerTag("use.spellSlot", use("Spell slot level spent (0: none)", context => {
     const item = itemOf(context);
     if (itemType(context) !== "spell") return 0;

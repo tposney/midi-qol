@@ -2,6 +2,8 @@ interface ConditionBuilderOptions {
     value: string;
     label?: string;
     parent?: Actor | Item | null;
+    /** Where the condition is: a rule's event ids, ["activity"] for an activity's or item's own (conditionPhraseDefs) */
+    scope?: readonly string[];
     onSubmit: (value: string) => void;
 }
 /**
@@ -13,6 +15,7 @@ export declare function mountConditionRows(host: HTMLElement, options: {
     value: string;
     label?: string;
     parent?: Actor | Item | null;
+    scope?: readonly string[];
     onChange: (value: string) => void;
     keep?: {
         tree?: unknown;

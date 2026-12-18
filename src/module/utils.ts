@@ -25,7 +25,7 @@ import { budget, reset as resetBudget, spend as spendBudget } from "./services/e
 import { enforceLevel } from "./services/economy/enforce.js";
 import { onTurnEvent } from "./lib/turnEvents.js";
 import { shownTokenName } from "./services/tokenNames/service.js";
-import { dataTagsView, tagsView } from "./lib/tags.js";
+import { dataTagsView, tagsView, useStatuses, useView } from "./lib/tags.js";
 import { checkRange, type RangeCheckResult } from "./services/range/service.js";
 import { queryUser } from "./lib/midiQueries.js";
 import { computeDistance } from "./services/distance/provider.js";
@@ -5697,7 +5697,8 @@ export const DEPRECATED_CONDITION_NAMES: Readonly<Record<string, string>> = Obje
   canSense: "tags.relation.canSense", isConcentrationCheck: "event.kind === 'concentration'", isDeathSave: "event.kind === 'death'",
   combatRound: "combat.round", combatTurn: "combat.turn", combatTime: "combat.round + combat.turn / 100", isCombatTurn: "source.isCombatTurn",
   actor: "source (actor.raceOrType, typeOrRace, kinds, sizeRank, isCombatTurn: source.*)",
-  hasAttack: "tags.use.attack", hasDamage: "tags.use.hasDamage", hasSave: "tags.use.hasSave", shouldRollDamage: "tags.use.rollsDamage"
+  hasAttack: "tags.use.attack", hasDamage: "tags.use.hasDamage", hasSave: "tags.use.hasSave", shouldRollDamage: "tags.use.rollsDamage",
+  w: "workflow", riderStatuses: "tags.use.statuses (a Set: tags.use.statuses.has('prone'))"
 });
 
 function deprecatedConditionName(object: object, name: string, now: string, value: () => unknown): void {
@@ -5922,23 +5923,13 @@ export function createConditionData(data: {
     rollData.tokenUuid = data.workflow?.tokenUuid ?? data.tokenUuid;
     rollData.tokenId = (data.token as (TokenOrDocument))?.id ?? data.workflow?.token?.id; // deprecated
     if (data.workflow) {
-      rollData.w = data.workflow;
+      const theUse = data.workflow;
+      deprecatedConditionName(rollData, "w", "workflow", () => theUse);
       rollData.workflow = data.workflow;
+      lazyValue(rollData, "use", () => useView(theUse));
       rollData.activity = data.workflow.activity;
-      rollData.riderStatuses = {};
-      // dnd5e 6 lists effect profiles here, not effects: local ones resolve from the item, remote ones by uuid.
-      const activity = data.workflow.activity;
-      activity.applicableEffects?.forEach((profile) => {
-        const effect = (profile.uuid ? fromUuidSync(profile.uuid) : activity.item?.effects.get(profile._id ?? "")) as ActiveEffect.Implementation | null | undefined;
-        effect?.statuses?.forEach(status => {
-          rollData.riderStatuses[status] = true;
-          // dnd5e 6 also applies a status's own riders, e.g. unconscious adds prone.
-          // @ts-expect-error no dnd5e-types
-          CONFIG.statusEffects.find(se => se.id === status)?.riders?.forEach((rider: string) => (rollData.riderStatuses[rider] = true));
-        });
-        // @ts-expect-error no dnd5e-types
-        effect?.system?.rider?.statuses?.forEach((rider: string) => (rollData.riderStatuses[rider] = true));
-      });
+      const usedActivity = data.workflow.activity;
+      deprecatedConditionName(rollData, "riderStatuses", "tags.use.statuses", () => Object.fromEntries([...useStatuses(usedActivity)].map(status => [status, true])));
       rollData.otherDamageActivity = data.workflow?.otherActivity;
       const useOf = data.workflow;
       deprecatedConditionName(rollData, "hasSave", "tags.use.hasSave", () => useOf.hasSave);

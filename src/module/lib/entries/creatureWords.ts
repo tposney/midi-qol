@@ -2,7 +2,7 @@
  * The creatures a sentence names (who an entry is for, who an action goes to), each worded once:
  * midi-qol.Creature.<id>.label (in a list: "The effect's bearer"), .sentence ("the bearer") and, for whose use an
  * entry watches, .use ("a use by the bearer"). One form missing reads as the other. A creature an event names by role
- * (source, target) may have its own words at an event: .at.<event id> ("the mover" for the source at entersReach).
+ * (source, target) may have its own words at an event: .at.<event id> ("the mover" for the source at reachEntered).
  */
 
 /** A use's creatures as a set are worded as the `use` action words them */
