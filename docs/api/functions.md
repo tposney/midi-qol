@@ -900,7 +900,7 @@ Advantage and disadvantage for an ability save or check, from midi's flags (the 
 
 **Returns** `Promise<{ tracker: RollModifierTracker, magicResistance: boolean, magicVulnerability: boolean }>`: the tracker, and whether magic resistance or vulnerability applied
 
-Defined in `module/patching.ts:1623`
+Defined in `module/patching.ts:1625`
 
 ### computeCoverBonus
 
@@ -963,7 +963,7 @@ Advantage and disadvantage for a skill check, from midi's skill flags and those 
 
 **Returns** `Promise<RollModifierTracker>`
 
-Defined in `module/patching.ts:1895`
+Defined in `module/patching.ts:1897`
 
 ### computeTargetsFromTemplates
 
@@ -1007,7 +1007,7 @@ Advantage and disadvantage for a tool check, from midi's tool flags and those of
 
 **Returns** `Promise<RollModifierTracker>`
 
-Defined in `module/patching.ts:1969`
+Defined in `module/patching.ts:1971`
 
 ### configLabel
 
@@ -2363,7 +2363,7 @@ Wounded/dead status from the actor's current HP and vitality. The caller must ho
 
 **Returns** `Promise<void>`
 
-Defined in `module/patching.ts:475`
+Defined in `module/patching.ts:477`
 
 ### queueActorEffects
 

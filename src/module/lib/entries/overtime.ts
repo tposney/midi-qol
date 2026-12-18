@@ -193,7 +193,7 @@ function tickFor(kind: TickKind, action: Record<string, unknown>, effect: Active
     label: text("label") ?? effect.name, rollType, rollTypeString: rollType, saveAbility: abilities, saveAbilityString: abilities.join("|"),
     saveDC: dc, saveMagic: typeof action.magic === "boolean" ? action.magic : spell,
     // Its @origin references resolved now: the tick's item has none of the effect's data
-    damageRoll: text(kind === "damage" ? "formula" : "damage")?.replace(/@entry\.origin\.(\w+)/g, (_, key: string) => String(rollData.entry?.origin?.[key] ?? 0)), damageType: text("damageType") ?? "", damageBeforeSave: !!action.damageFirst, saveDamage: onSave,
+    damageRoll: text(kind === "damage" ? "formula" : "damage")?.replace(/@origin\.(\w+)/g, (_, key: string) => String(rollData.origin?.[key] ?? 0)), damageType: text("damageType") ?? "", damageBeforeSave: !!action.damageFirst, saveDamage: onSave,
     allowIncapacitated: !!action.incapacitated, killAnim: !!action.killAnim, macro: text("macro"), chatFlavor: text("flavor") ?? "", rollMode: text("rollMode"),
     fastForwardDamage: true, fastForwardAttack: true, autoRollAttack: true, autoRollDamage: true, multiplyByStacks: !!action.perStack
   };

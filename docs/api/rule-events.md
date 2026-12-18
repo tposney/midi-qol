@@ -103,8 +103,8 @@ What a rule's `on` may name, besides `point:<id>` and `fact:<id>`.
 | `leavesDistance` | the mover | the creature the distance is measured from | `within`: the distance (feet); `movementAction`: how it moves (walk, fly...); `cancel`: a function: the move stops there | no |
 | `missed` | the use's user | the bearer (the creature it is done to) | `roll`: the attack roll; `total`: the attack total; `ac`: the target's AC; `critical`: a critical hit; `fumble`: a fumble | yes |
 | `moves` | the mover | — | `travelled`: feet moved; `cost`: movement spent; `movementAction`: how it moves (walk, fly...); `forced`: forced movement or a teleport; `from`: where it started; `to`: where it ended | no |
-| `originTurnEnd` | — | the creature whose turn it is | — | no |
-| `originTurnStart` | — | the creature whose turn it is | — | no |
+| `originTurnEnd` | — | — | — | no |
+| `originTurnStart` | — | — | — | no |
 | `overtime.actionRoll` | — | the effect's bearer | `roll`: the action's save or check; `rollFlags`: its flags | no |
 | `perception` | the use's user | the target asked about (none: the use's own question) | — | yes |
 | `reachEntered` | the mover | the bearer (whose reach it entered) | `movementAction`: how it moves (walk, fly...); `reach`: the bearer's reach (feet) | no |

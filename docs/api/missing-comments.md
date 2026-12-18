@@ -574,7 +574,7 @@
 | `MidiQOL.reactions.offerOpportunity` | reactor, against, cause | module/lib/entries/movementEvents.ts:218 |
 | `MidiQOL.rollRequests.moduleUse` | workflow | module/services/rollRequests/modules.ts:36 |
 | `MidiQOL.rollRequests.registerKind` | id, kind | module/services/rollRequests/kinds.ts:43 |
-| `MidiQOL.rollRequests.settle` | request, answers | module/services/rollRequests/service.ts:91 |
+| `MidiQOL.rollRequests.settle` | request, answers | module/services/rollRequests/service.ts:92 |
 | `MidiQOL.rollRequests.supports` | support, request | module/services/rollRequests/route.ts:10 |
 | `MidiQOL.rollRequests.workflowAutoRoll` | workflow | module/services/rollRequests/adapters.ts:232 |
 | `MidiQOL.rules.aliases.of` | identifier | module/lib/entries/rules.ts:88 |

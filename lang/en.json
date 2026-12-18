@@ -4291,8 +4291,6 @@
   "midi-qol.Creature.target.at.turnStart": "the creature whose turn it is",
   "midi-qol.Creature.target.at.turnEnd": "the creature whose turn it is",
   "midi-qol.Creature.target.at.roundStart": "each creature in the combat",
-  "midi-qol.Creature.target.at.originTurnStart": "the creature whose turn it is",
-  "midi-qol.Creature.target.at.originTurnEnd": "the creature whose turn it is",
   "midi-qol.Creature.source.sentence": "the source",
   "midi-qol.Creature.source.label": "the source: who does it (the attacker, the caster, the mover)",
   "midi-qol.EntryEditor.Problem.Permission": "Only a GM can edit rules in this world",

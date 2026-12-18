@@ -149,7 +149,7 @@ A whole request: asked, waited for, decided. For callers with no workflow (a rul
 
 **Returns** `Promise<RollResult[]>`
 
-Defined in `module/services/rollRequests/service.ts:115`
+Defined in `module/services/rollRequests/service.ts:116`
 
 ### route
 
@@ -207,7 +207,7 @@ Every target's result once its answer is in, its success decided by midi (saveOu
 
 **Returns** `Promise<RollResult[]>`
 
-Defined in `module/services/rollRequests/service.ts:91`
+Defined in `module/services/rollRequests/service.ts:92`
 
 ### supports
 

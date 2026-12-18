@@ -77,8 +77,9 @@ export function requestRolls(request: RollRequest, context: RollRequestContext):
     let sent: AdapterEntry[] | undefined;
     try { sent = adapters.get(id)!.send(request, targets, context); }
     catch (err) { reportServiceProblem("rollRequests", id, "send failed: midi rolls it", err); }
-    targets.forEach((target, i) => answers.set(target.id, sent
-      ? { ...(sent[i] ?? { answer: null }), targetId: target.id, how: "adapter", adapter: id }
+    // A target the adapter gave no entry for (a failing adapter's empty answer) is rolled automatically
+    targets.forEach((target, i) => answers.set(target.id, sent?.[i]
+      ? { ...sent[i], targetId: target.id, how: "adapter", adapter: id }
       : automatic(request, target, context, "fallback")));
   }
   return request.targets.map(target => answers.get(target.id)!);
