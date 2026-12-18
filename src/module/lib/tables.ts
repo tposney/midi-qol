@@ -54,7 +54,9 @@ async function foundTable(find: NonNullable<TableDeclaration["find"]>): Promise<
   return undefined;
 }
 
-export async function rollTable(declaration: TableDeclaration, { workflow, rollData = {}, name = "" }: { workflow?: Workflow, rollData?: Record<string, unknown>, name?: string }): Promise<TableDraw | undefined> {
+export async function rollTable(declaration: TableDeclaration, { workflow, rollData = {}, name = "", actor }: { workflow?: Workflow, rollData?: Record<string, unknown>, name?: string, actor?: Actor.Implementation }): Promise<TableDraw | undefined> {
+  // Its card speaks as the creature given (the action's speaker, else the rule's), never whoever happens to be selected
+  const speaker = ChatMessage.getSpeaker({ actor: (actor ?? workflow?.actor ?? undefined) as never });
   if (!declaration.table && declaration.find) {
     const found = await foundTable(declaration.find);
     if (found) declaration = { ...declaration, table: found };
@@ -65,7 +67,8 @@ export async function rollTable(declaration: TableDeclaration, { workflow, rollD
       ui.notifications?.warn(`midi-qol | ${name}: no roll table ${declaration.table}`);
       return undefined;
     }
-    const draw = await table.draw({ displayChat: true });
+    const draw = await table.draw({ displayChat: false });
+    if (draw.results.length) await table.toMessage(draw.results, { roll: draw.roll, messageData: { speaker } });
     const drawn = draw.results[0];
     const actions = foundry.utils.getProperty(drawn ?? {}, "flags.midi-qol.do");
     return {
@@ -85,7 +88,7 @@ export async function rollTable(declaration: TableDeclaration, { workflow, rollD
   const shownTo = users.filter(user => reveals({ subject: "tableResult", user, caster: workflow?.actor }));
   const whisper = shownTo.length < users.length ? shownTo.map(user => user.id ?? "") : undefined;
   if (workflow) await addCardNote(workflow, html, { anchor: "utility", key: `midi-qol.table.${declaration.id}`, ...(whisper ? { whisper } : {}) });
-  else await ChatMessage.create({ content: html, ...(whisper ? { whisper } : {}) });
+  else await ChatMessage.create({ content: html, speaker, ...(whisper ? { whisper } : {}) });
   return result;
 }
 

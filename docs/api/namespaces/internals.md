@@ -726,7 +726,7 @@ Defined in `module/api/internals.ts:101`
 ### isActivity
 
 ```ts
-isActivity(document: EntryDocument): document is EntryDocument & { midiEntries?: unknown[], item?: Item.Implementation }
+isActivity(document: EntryDocument): document is EntryDocument & { item?: Item.Implementation }
 ```
 
 *No comment in the source.*
@@ -737,7 +737,7 @@ isActivity(document: EntryDocument): document is EntryDocument & { midiEntries?:
 |---|---|---|
 | `document` | `EntryDocument` |  |
 
-**Returns** `document is EntryDocument & { midiEntries?: unknown[], item?: Item.Implementation }`
+**Returns** `document is EntryDocument & { item?: Item.Implementation }`
 
 Defined in `module/api/internals.ts:102`
 

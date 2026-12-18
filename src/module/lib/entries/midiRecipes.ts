@@ -54,7 +54,7 @@ export const MIDI_RECIPES: readonly Recipe[] = [
   },
   {
     id: "breakFree", homes: ["effect"],
-    entry: () => ({ on: "action", label: "Break free", who: [{ is: "self" }, { is: "near", within: "reach", of: "self" }], do: [{ type: "check", ability: "str", skill: "ath", dc: "@entry.origin.dc", ifPassed: [{ type: "end" }] }] })
+    entry: () => ({ on: "action", label: "Break free", who: [{ is: "self" }, { is: "near", within: "reach", of: "self" }], do: [{ type: "check", ability: "str", skill: "ath", dc: "@origin.dc", ifPassed: [{ type: "end" }] }] })
   },
   {
     id: "table", homes: ["item", "activity", "effect"],

@@ -13,6 +13,12 @@ type Stored = Record<string, unknown>;
 const record = (value: unknown): Stored => value && typeof value === "object" && !Array.isArray(value) ? value as Stored : {};
 const clone = <T>(value: T): T => value === undefined ? value : JSON.parse(JSON.stringify(value)) as T;
 const entriesOf = (value: unknown): Entry[] => Array.isArray(value) ? value.filter(e => e && typeof e === "object") as Entry[] : [];
+/** A part's midi flags (an activity's rules are its flags' entries, as an item's), made when `make` */
+const midiFlags = (part: Stored, make = false): Stored => {
+  const flags = record(part.flags), midi = record(flags["midi-qol"]);
+  if (make) { part.flags = flags; flags["midi-qol"] = midi; }
+  return midi;
+};
 
 export interface OverlayFieldChange {
   key: string;
@@ -122,12 +128,12 @@ export function mergeOverlay(base: Stored, overlay: Stored): { merged: Stored, m
     const replacing = !!record(record(activity.flags)["midi-qol"]).overlayReplaces;
     const match = replacing ? undefined : baseActivities.find(([, b]) => record(b).type === activity.type && (record(b).name ?? "") === (activity.name ?? "")
       && !removes.some(r => removalMatches(r, "activity", record(b))));
-    const entries = entriesOf(activity.midiEntries);
+    const entries = entriesOf(midiFlags(activity).entries);
     if (match) {
       const target = record(match[1]);
       const targetId = String(target._id ?? match[0]);
       if (entries.length) {
-        target.midiEntries = [...entriesOf(target.midiEntries), ...clone(entries)];
+        midiFlags(target, true).entries = [...entriesOf(midiFlags(target).entries), ...clone(entries)];
         marks.entries.push(...entries.map(e => entryKey("activity", targetId, e.id)));
       }
     } else {

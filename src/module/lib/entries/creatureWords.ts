@@ -1,7 +1,8 @@
 /*
  * The creatures a sentence names (who an entry is for, who an action goes to), each worded once:
  * midi-qol.Creature.<id>.label (in a list: "The effect's bearer"), .sentence ("the bearer") and, for whose use an
- * entry watches, .use ("a use by the bearer"). One form missing reads as the other.
+ * entry watches, .use ("a use by the bearer"). One form missing reads as the other. A creature an event names by role
+ * (source, target) may have its own words at an event: .at.<event id> ("the mover" for the source at entersReach).
  */
 
 /** A use's creatures as a set are worded as the `use` action words them */
@@ -26,4 +27,14 @@ export function creatureSentence(id: string, data: Record<string, unknown> = {})
 /** Another form of its words: "use" (a use by it), "useActivity", "reach", "feet", "named" */
 export function creatureForm(id: string, form: string, data: Record<string, unknown> = {}): string {
   return has(id, form) ? word(id, form, data) : creatureSentence(id, data);
+}
+
+/**
+ * Its words at a rule's events: its own words at them (`.at.<event>`) when every event has the same, else its sentence
+ * @param events the rule's events (its `on`)
+ */
+export function creatureAt(id: string, events: readonly string[], data: Record<string, unknown> = {}): string {
+  const said = new Set(events.map(event => has(id, `at.${event}`) ? word(id, `at.${event}`, data) : undefined));
+  const only = said.size === 1 ? [...said][0] : undefined;
+  return only ?? creatureSentence(id, data);
 }

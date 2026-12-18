@@ -2,7 +2,7 @@
  * A value an action takes from elsewhere: a setting of the item ("@config.<key>", lib/entries/config.ts) or what a
  * rule's choice picked ("@choices.<rule id>"). Any field of an action may give one in place of its value, alone or as
  * an item of a list; the action runs with the value itself. A formula field takes a value that is a formula (a setting
- * holding "@entry.origin.dc" is that formula); what is not one (a number chosen for each target), and @config or
+ * holding "@origin.dc" is that formula); what is not one (a number chosen for each target), and @config or
  * @choices inside a longer formula, are read from the formula's roll data, as before. Pure: no Foundry.
  */
 

@@ -23,7 +23,7 @@ const overlay = {
     { key: "system.activities.gone000000000000.range.units", value: "self", type: "override" },
     { key: "name", value: "Wall of Fire", type: "override" }] } } },
   system: { activities: {
-    stub000000000000: { _id: "stub000000000000", type: "utility", name: "Create", midiEntries: [{ id: "step", on: "use.targeted", do: [] }] },
+    stub000000000000: { _id: "stub000000000000", type: "utility", name: "Create", flags: { "midi-qol": { entries: [{ id: "step", on: "use.targeted", do: [] }] } } },
     side000000000000: { _id: "side000000000000", type: "damage", name: "Side Damage", midiProperties: { automationOnly: true } } } },
   effects: [
     { _id: "eff0000000000000", name: "Burning", flags: { "midi-qol": { overlayRole: true, entries: [{ id: "tick", on: "turnStart", do: [] }] } } },
@@ -52,7 +52,7 @@ describe("an overlay merged with its base", () => {
     const { merged, marks } = mergeOverlay(base, overlay);
     const m = merged as any;
     expect(m.flags["midi-qol"].entries.map((e: any) => e.id)).toEqual(["own", "given"]);
-    expect(m.system.activities.cast000000000000.midiEntries.map((e: any) => e.id)).toEqual(["step"]);
+    expect(m.system.activities.cast000000000000.flags["midi-qol"].entries.map((e: any) => e.id)).toEqual(["step"]);
     expect(Object.keys(m.system.activities)).toEqual(["cast000000000000", "other00000000000", "side000000000000"]);
     expect(m.effects.map((e: any) => e.name)).toEqual(["Burning", "Scorched"]);
     expect(m.effects[0].flags["midi-qol"].entries.map((e: any) => e.id)).toEqual(["tick"]);

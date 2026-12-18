@@ -58,7 +58,7 @@ actions(): string[]
 
 **Returns** `string[]`
 
-Defined in `module/lib/entries/engine.ts:1686`
+Defined in `module/lib/entries/engine.ts:1720`
 
 ### audit
 
@@ -76,7 +76,7 @@ The registry checked against a search of the creature: what differs (tests)
 
 **Returns** `string[]`
 
-Defined in `module/lib/entries/engine.ts:761`
+Defined in `module/lib/entries/engine.ts:779`
 
 ### branchKeys
 
@@ -113,7 +113,7 @@ The entries a event would run for this context, before conditions and limits (Mi
 
 **Returns** `FoundEntry[]`
 
-Defined in `module/lib/entries/engine.ts:885`
+Defined in `module/lib/entries/engine.ts:915`
 
 ### editorSections
 
@@ -155,7 +155,7 @@ events(): string[]
 
 **Returns** `string[]`
 
-Defined in `module/lib/entries/engine.ts:1675`
+Defined in `module/lib/entries/engine.ts:1709`
 
 ### eventsOf
 
@@ -173,7 +173,7 @@ The events an item's entries are on
 
 **Returns** `string[]`
 
-Defined in `module/lib/entries/engine.ts:1685`
+Defined in `module/lib/entries/engine.ts:1719`
 
 ### extendAction
 
@@ -204,7 +204,7 @@ midi's field classes for an action's model (registerAction's `model`): formulas,
 
 **Returns** `ModelFieldClasses`
 
-Defined in `module/lib/entries/engine.ts:1688`
+Defined in `module/lib/entries/engine.ts:1722`
 
 ### formatText
 
@@ -260,7 +260,7 @@ A registered home's document's rules in words, one line each (an object's config
 
 **Returns** `string[]`
 
-Defined in `module/lib/entries/engine.ts:1661`
+Defined in `module/lib/entries/engine.ts:1695`
 
 ### listening
 
@@ -279,7 +279,7 @@ What of a creature's (items, activities, effects, by uuid) answers which event
 
 **Returns** `Record<string, EntryLink[]>`
 
-Defined in `module/lib/entries/engine.ts:733`
+Defined in `module/lib/entries/engine.ts:751`
 
 ### mount
 
@@ -317,7 +317,7 @@ The documents of entry homes (a module's objects) that answer an event, optional
 
 **Returns** `foundry.abstract.Document.Any[]`
 
-Defined in `module/lib/entries/engine.ts:607`
+Defined in `module/lib/entries/engine.ts:625`
 
 ### of
 
@@ -335,7 +335,7 @@ Every entry an item has, an overlay's included (`source`)
 
 **Returns** `ItemEntryView[]`
 
-Defined in `module/lib/entries/engine.ts:1680`
+Defined in `module/lib/entries/engine.ts:1714`
 
 ### parseText
 
@@ -343,7 +343,7 @@ Defined in `module/lib/entries/engine.ts:1680`
 parseText(text: string): unknown
 ```
 
-Rule text read back: strict JSON, or with unquoted keys, single-quoted strings, trailing commas and comments (`//`, `/* *\/`). Throws a SyntaxError naming the line and column.
+Rule text read back: strict JSON, or with unquoted keys, single-quoted strings, trailing commas and comments (`//`, `/* *\/`). Throws a SyntaxError naming the line and column, with the character `offset`.
 
 **Parameters**
 
@@ -391,7 +391,7 @@ An action: its handler, and optionally its data model (`model`, the entries form
 
 **Returns** `() => void`
 
-Defined in `module/lib/entries/engine.ts:231`
+Defined in `module/lib/entries/engine.ts:247`
 
 ### registerEditorSection
 
@@ -428,7 +428,7 @@ registerEvent(id: string, definition?: EventDefinition): () => void
 
 **Returns** `() => void`
 
-Defined in `module/lib/entries/engine.ts:182`
+Defined in `module/lib/entries/engine.ts:193`
 
 ### registerHome
 
@@ -447,7 +447,7 @@ A module's documents that hold entries (an object's record): read and saved ther
 
 **Returns** `() => void`
 
-Defined in `module/lib/entries/homes.ts:69`
+Defined in `module/lib/entries/homes.ts:78`
 
 ### registerTriggers
 
@@ -504,7 +504,7 @@ The registry: per event, the uuids of the items and effects that may answer it, 
 
 **Returns** `Record<string, string[]>`
 
-Defined in `module/lib/entries/engine.ts:749`
+Defined in `module/lib/entries/engine.ts:767`
 
 ### restrictEditing
 
@@ -542,7 +542,7 @@ Run a event's entries for this context (MidiQOL.entries.run): what ran, in order
 
 **Returns** `Promise<EntryRunResult[]>`
 
-Defined in `module/lib/entries/engine.ts:1347`
+Defined in `module/lib/entries/engine.ts:1378`
 
 ### setToggle
 
@@ -581,7 +581,7 @@ An effect's state for an entry: its counts (saves, fails, stages) and uses
 
 **Returns** `Record<string, number>`
 
-Defined in `module/lib/entries/engine.ts:986`
+Defined in `module/lib/entries/engine.ts:1016`
 
 ### takeAction
 

@@ -2,7 +2,7 @@
 
 [midi-qol API](README.md) / Missing comments
 
-539 names have no description in the source.
+540 names have no description in the source.
 
 - MidiQOL.actionQueue
 - MidiQOL.attack.cancel
@@ -492,6 +492,7 @@
 - MidiQOL.Workflow#workflowType
 - Rule actions: damage
 - Rule actions: tell
+- Tags: target.fromSource
 - Hook: midi-qol.addUndoEntry
 - Hook: midi-qol.ConfigSettingsChanged
 - Hook: midi-qol.cueReceived
@@ -554,14 +555,14 @@
 |---|---|---|
 | `MidiQOL.choices.registerKind` | id, definition | module/lib/choices.ts:114 |
 | `MidiQOL.choices.registerSource` | id, definition | module/lib/choices.ts:112 |
-| `MidiQOL.configLabel` | kind, id | module/utils.ts:4402 |
-| `MidiQOL.damageTotals.amounts` | damageDetail | module/utils.ts:516 |
+| `MidiQOL.configLabel` | kind, id | module/utils.ts:4407 |
+| `MidiQOL.damageTotals.amounts` | damageDetail | module/utils.ts:517 |
 | `MidiQOL.economy.attacksMax` | actor | module/services/economy/cost.ts:81 |
-| `MidiQOL.economy.maxCastLevel` | actor | module/utils.ts:4427 |
-| `MidiQOL.economy.spellSlots` | actor | module/utils.ts:4414 |
+| `MidiQOL.economy.maxCastLevel` | actor | module/utils.ts:4432 |
+| `MidiQOL.economy.spellSlots` | actor | module/utils.ts:4419 |
 | `MidiQOL.entries.branchKeys` | type | module/lib/entries/branches.ts:16 |
 | `MidiQOL.entries.registerEditorSection` | section | module/lib/entries/editorSections.ts:56 |
-| `MidiQOL.entries.registerHome` | id, provider | module/lib/entries/homes.ts:69 |
+| `MidiQOL.entries.registerHome` | id, provider | module/lib/entries/homes.ts:78 |
 | `MidiQOL.facts.define` | id, description, options | module/api/contracts.ts:329 |
 | `MidiQOL.facts.placedOn` | place, payload | module/lib/worldFacts.ts:129 |
 | `MidiQOL.hiding.lightLevelAt` | point | module/lib/hidingSpot.ts:20 |
@@ -576,7 +577,7 @@
 | `MidiQOL.rollRequests.settle` | request, answers | module/services/rollRequests/service.ts:91 |
 | `MidiQOL.rollRequests.supports` | support, request | module/services/rollRequests/route.ts:10 |
 | `MidiQOL.rollRequests.workflowAutoRoll` | workflow | module/services/rollRequests/adapters.ts:232 |
-| `MidiQOL.rules.aliases.of` | identifier | module/lib/entries/rules.ts:87 |
+| `MidiQOL.rules.aliases.of` | identifier | module/lib/entries/rules.ts:88 |
 | `MidiQOL.services.hasOwnSelector` | serviceId | module/api/services.ts:403 |
 | `MidiQOL.services.setSetting` | serviceId, memberId, key, value | module/api/services.ts:185 |
 | `MidiQOL.usage.level` | choices, slot | module/lib/usage.ts:76 |
@@ -604,7 +605,7 @@
 | `MidiQOL.economy.costContributors.register` | id, contributor, options | module/services/economy/cost.ts:34 |
 | `MidiQOL.economy.grantAttacks` | actor, grant | module/services/economy/cost.ts:118 |
 | `MidiQOL.economy.issueContributors.register` | id, contributor, options | module/services/economy/issues.ts:50 |
-| `MidiQOL.entries.registerEvent` | id, definition | module/lib/entries/engine.ts:182 |
+| `MidiQOL.entries.registerEvent` | id, definition | module/lib/entries/engine.ts:193 |
 | `MidiQOL.entries.setToggle` | actor, key, on | module/lib/entries/offers.ts:49 |
 | `MidiQOL.entries.unregisterEditorSection` | id | module/lib/entries/editorSections.ts:62 |
 | `MidiQOL.flows.get` | id | module/steps/flows.ts:79 |
@@ -612,7 +613,7 @@
 | `MidiQOL.forcedMovement.pull` | target, options | module/services/forcedMovement/service.ts:197 |
 | `MidiQOL.forcedMovement.push` | target, options | module/services/forcedMovement/service.ts:191 |
 | `MidiQOL.forcedMovement.slide` | target, options | module/services/forcedMovement/service.ts:203 |
-| `MidiQOL.getVitalityItem` | actor | module/utils.ts:2712 |
+| `MidiQOL.getVitalityItem` | actor | module/utils.ts:2717 |
 | `MidiQOL.hands.save` | actor, hands | module/services/hands.ts:115 |
 | `MidiQOL.hiding.passivePerception` | actor | module/lib/hiding.ts:71 |
 | `MidiQOL.holds.setActor` | actor, value | module/lib/holds.ts:227 |
@@ -725,13 +726,13 @@
 | `MidiQOL.optionalRules.conditions.register` | status, rule | rules/conditionRules.ts:38 |
 | `MidiQOL.optionalRules.conditions.remove` | status | rules/conditionRules.ts:66 |
 | `MidiQOL.optionalRules.undeclare` | id | rules/registry.ts:193 |
-| `MidiQOL.playerFor` | target | module/utils.ts:4849 |
+| `MidiQOL.playerFor` | target | module/utils.ts:4854 |
 | `MidiQOL.requests.for` | actorUuid | module/lib/requests.ts:148 |
 | `MidiQOL.requests.registerForm` | id, reader | module/lib/askOwner.ts:22 |
 | `MidiQOL.requests.unregisterHandler` | type | module/lib/requests.ts:43 |
 | `MidiQOL.rollRequests.kind` | id | module/services/rollRequests/kinds.ts:48 |
 | `MidiQOL.rollRequests.midiAdapter` | id | midi-qol.ts:1565 |
-| `MidiQOL.rules.register` | source, rule, options | module/lib/entries/rules.ts:105 |
+| `MidiQOL.rules.register` | source, rule, options | module/lib/entries/rules.ts:106 |
 | `MidiQOL.services.register` | serviceId, providerId, provider, options | module/api/services.ts:268 |
 | `MidiQOL.services.unregister` | serviceId, providerId | module/api/services.ts:275 |
 | `MidiQOL.services.unwrap` | serviceId, wrapperId | module/api/services.ts:297 |

@@ -5,38 +5,38 @@ import { forcedMovement, type Point } from "../../services/forcedMovement/servic
 import { isForcedAction } from "../../services/economy/movement.js";
 import { insideOf, partlyInside, placeBeside, placeInside, placeOutside } from "../../services/interactions/carried.js";
 import { spacesEntered, type Rect } from "../spaceEntry.js";
-import { collectEntries, originActor, registerAction, registerEvent, runEvent, type ActionRun, type EventContext } from "./engine.js";
+import { collectEntries, eventSource, originActor, registerAction, registerEvent, runEvent, type ActionRun, type EventContext } from "./engine.js";
 import type { FoundEntry } from "./types.js";
 import { actorsFor, olderWord } from "./useEvents.js";
 
 /*
  * Movement events and actions.
  * - entersReach / leavesReach: raised for the bearer when a creature enters or leaves its reach by its own movement in
- *   a running combat (not forced movement, not a teleport), with the mover as event.creature (its token
- *   event.creatureToken, also the event's target). The move is split at that space (services/economy/opportunity.ts),
+ *   a running combat (not forced movement, not a teleport): the mover is the source, the bearer the target. The move
+ *   is split at that space (services/economy/opportunity.ts),
  *   so the entry's actions happen with the mover there (Polearm Master's Reactive Strike, Sentinel).
  * - entersSpace: raised for a creature after its own move (not forced, not a teleport) for each creature whose space
- *   the move entered for the first time (lib/spaceEntry.ts), in the order it reached them, the entered creature as
- *   event.creature (event.creatureToken, the event's target); before `moved` (the Gelatinous Cube's Engulf).
- * - spaceEntered: raised for each of those creatures, the mover as event.creature (and the event's target): a creature
- *   walking into a Gelatinous Cube's space (Ooze Cube).
+ *   the move entered for the first time (lib/spaceEntry.ts), in the order it reached them: the mover the source, the
+ *   entered creature the target; before `moved` (the Gelatinous Cube's Engulf).
+ * - spaceEntered: raised for each of those creatures, the mover the source and the entered creature the target: a
+ *   creature walking into a Gelatinous Cube's space (Ooze Cube).
  * - leavesDistance / entersDistance: raised for a creature whose own move (not forced, not a teleport) crosses a distance
  *   one of its own rules watches (`distance: { within, of }`: within that many feet of `of`, "origin" or a creature's
  *   uuid), at the last space within it / the first space in it; the move is split there (services/economy/opportunity.ts)
  *   and an `abort` ends it there (Compelled Duel: can't willingly move more than 30 feet from the caster). Only the
- *   rules on the effect or item holding the crossed distance run; `event.within` and `event.creatureToken` (the anchor).
- * - moved: raised about a creature after any move of it (event.forced for forced movement and teleports; near entries
- *   hear it): event.distance, event.cost, event.action, event.from, event.to. In a running combat its reaction items
+ *   rules on the effect or item holding the crossed distance run: the mover the source, the anchor the target; `event.within`.
+ * - moved: raised about a creature after any move of it, the mover the source (event.forced for forced movement and
+ *   teleports; near entries hear it): event.distance, event.cost, event.movementAction, event.from, event.to. In a running combat its reaction items
  *   with `reaction === "isMoved"` are then offered (the reactionmoved trigger, the same event as `event`).
  * - `{ type: "move", place: "inside" | "beside", from?, to? }`: the subjects put centred in `from`'s space, or on the nearest
  *   free space next to it (services/interactions/carried.ts), at once and through anything.
  * - `{ type: "move", place: "outside", to? }`: the creatures partly in the use's area (not fully contained: some of their
  *   spaces in it), or `to`, put on the nearest unoccupied space wholly outside it (Protective Field).
- * - `{ type: "opportunityAttack" }`: the bearer is offered its melee attacks against event.creature as its reaction.
+ * - `{ type: "opportunityAttack" }`: the bearer is offered its melee attacks against the source (the mover) as its reaction.
  * - `{ type: "move", push | pull | slide: feet, angle?, from?, to? }`: the subjects pushed away from, or pulled towards,
  *   `from` (user: the use's token, default; bearer; area: the centre of the use's area), or slid at `angle` degrees,
  *   by midi's forcedMovement service (CAT's push when CAT is active). `to`: target (default: the event's target, else
- *   the use's hit targets / failed saves / targets), or any creature word (self, creature, targets...).
+ *   the use's hit targets / failed saves / targets), or any creature word (self, source, targets...).
  */
 
 export const ENTERS_REACH = "entersReach";
@@ -87,8 +87,8 @@ export async function raiseDistanceEvent(eventId: typeof LEAVES_DISTANCE | typeo
   const actor = mover.actor;
   if (!actor) return false;
   let stop = false;
-  const context: EventContext = { actor, only: watch.holder, target: watch.anchor,
-    event: { creature: watch.anchor.actor, creatureToken: watch.anchor, within: watch.within, movementAction, cancel: () => { stop = true; } } };
+  const context: EventContext = { actor, only: watch.holder, source: mover, target: watch.anchor,
+    event: { within: watch.within, movementAction, cancel: () => { stop = true; } } };
   try { await runEvent(eventId, context); }
   catch (err) { console.error(`midi-qol | ${eventId} entries of ${actor.name}`, err); }
   return stop;
@@ -103,7 +103,7 @@ export function hasOwnEntries(eventId: string, actor: Actor.Implementation): boo
 export async function raiseReachEvent(eventId: typeof ENTERS_REACH | typeof LEAVES_REACH, bearer: TokenDocument.Implementation, mover: TokenDocument.Implementation, data: { movementAction: string, reach: number }) {
   const actor = bearer.actor;
   if (!actor || !mover.actor) return;
-  const context: EventContext = { actor, target: mover, event: { creature: mover.actor, creatureToken: mover, bearerToken: bearer, ...data } };
+  const context: EventContext = { actor, source: mover, target: bearer, event: { ...data } };
   try { await runEvent(eventId, context); }
   catch (err) { console.error(`midi-qol | ${eventId} entries of ${actor.name}`, err); }
 }
@@ -120,9 +120,9 @@ function moveSubjects(run: ActionRun): TokenDocument.Implementation[] {
     const token = tokenFor(bearer, { near: context.target ?? null });
     return token ? [token] : [];
   }
-  // The creature the event is about by the token that moved; a near rule's is found by the word
-  const creatureToken = to === "creature" && !found.near ? (context.event as { creatureToken?: TokenDocument.Implementation } | undefined)?.creatureToken : undefined;
-  if (creatureToken) return [creatureToken];
+  // The event's source by its own token (the one that moved)
+  const source = to === "source" ? eventSource(context) : undefined;
+  if (source instanceof TokenDocument) return [source as TokenDocument.Implementation];
   if (context.target && (to === "target" || typeof run.action.to !== "string")) return [context.target];
   // Named: the creatures the word names, by their tokens beside the mover
   if (typeof run.action.to === "string")
@@ -221,12 +221,12 @@ export async function offerOpportunity(reactor: TokenDocument.Implementation, ag
   return result?.name ? { taken: true, name: result.name } : { taken: false };
 }
 
-/** `{ opportunityAttack: true }`: the bearer's melee attacks offered against event.creature, as its reaction */
+/** `{ opportunityAttack: true }`: the bearer's melee attacks offered against the event's source (the mover), as its reaction */
 async function opportunityAttackAction(run: ActionRun) {
-  const event = run.context.event as { creatureToken?: TokenDocument.Implementation, bearerToken?: TokenDocument.Implementation } | undefined;
-  // A near entry's creature (Sentinel: the one that hit someone else, or disengaged)
-  const creature = event?.creatureToken ?? run.found.near?.token ?? run.context.target;
-  const bearer = event?.bearerToken ?? tokenFor(run.found.actor ?? run.context.actor, { scene: creature?.parent ?? null, near: creature ?? null });
+  const source = eventSource(run.context);
+  // The source (the mover, the attacker), else a near entry's creature (Sentinel: the one that disengaged), else the target
+  const creature = (source instanceof TokenDocument ? source as TokenDocument.Implementation : undefined) ?? run.found.near?.token ?? run.context.target;
+  const bearer = tokenFor(run.found.actor ?? run.context.actor, { scene: creature?.parent ?? null, near: creature ?? null });
   if (!creature?.uuid || !bearer) return { success: false };
   return { success: (await offerOpportunity(bearer, creature, run.eventId)).taken };
 }
@@ -252,18 +252,18 @@ function onMoveToken(token: TokenDocument.Implementation, movement: { method?: s
   if (!user?.isSelf || !token.actor || movement.method === "undo") return;
   const action = movement.passed?.waypoints?.at(-1)?.action ?? "walk";
   const event = {
-    distance: movement.passed?.distance ?? 0, cost: movement.passed?.cost ?? 0, action, forced: isForcedAction(action, token),
-    from: movement.origin, to: movement.destination, creature: token.actor, creatureToken: token
+    distance: movement.passed?.distance ?? 0, cost: movement.passed?.cost ?? 0, movementAction: action, forced: isForcedAction(action, token),
+    from: movement.origin, to: movement.destination
   };
-  const context: EventContext = { actor: token.actor, target: token, event };
+  const context: EventContext = { actor: token.actor, source: token, event };
   void (async () => {
     if (!event.forced && token.actor) {
       const mine = collectEntries(ENTERS_SPACE, { actor: token.actor } as EventContext).length > 0;
       for (const entered of enteredTokens(token, movement.origin, movement.passed?.waypoints ?? [])) {
         if (!entered.actor) continue;
-        if (mine) await runEvent(ENTERS_SPACE, { actor: token.actor, target: entered, event: { creature: entered.actor, creatureToken: entered, bearerToken: token, action } });
+        if (mine) await runEvent(ENTERS_SPACE, { actor: token.actor, source: token, target: entered, event: { movementAction: action } });
         if (collectEntries(SPACE_ENTERED, { actor: entered.actor } as EventContext).length)
-          await runEvent(SPACE_ENTERED, { actor: entered.actor, target: token, event: { creature: token.actor, creatureToken: token, bearerToken: entered, action } });
+          await runEvent(SPACE_ENTERED, { actor: entered.actor, source: token, target: entered, event: { movementAction: action } });
       }
     }
     if (collectEntries(MOVED, context).length) await runEvent(MOVED, context);

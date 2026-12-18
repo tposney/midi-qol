@@ -3,15 +3,14 @@ import { register } from "../../api/services.js";
 import type { ResponseCandidate, ResponseQuery } from "../../services/responses/service.js";
 import { usableNow } from "../usableNow.js";
 import { Workflow } from "../../Workflow.js";
-import { tokenFor } from "../tokenResolver.js";
 import { collectEntries, holds, registerAction, registerEvent, runEvent, type ActionRun, type EventContext } from "./engine.js";
 
 /*
  * What a creature's reaction prompt offers, changed by its rules. While the prompt is made, for every trigger (an
  * attack, a hit, damage, a save, a move, a cast, an opportunity attack), the reactions service's adjust stage raises
  * `reactionOffers` for the reacting creature: event.reaction is the trigger as reaction conditions read it
- * (isOpportunity, isHit...), event.creature / event.creatureToken the creature it comes from (the attacker, the mover,
- * the caster; also the event's target), event.cause what asked for an opportunity attack (leavesReach for midi's, the
+ * (isOpportunity, isHit...); the source is the creature it comes from (the attacker, the mover, the caster), the target
+ * the creature it was done to (the one attacked: the reactor, or an ally for a reaction for others); event.cause what asked for an opportunity attack (leavesReach for midi's, the
  * rule's event for the opportunityAttack action: entersReach for Polearm Master). The action changes the list:
  *
  *   { type: "reactionOffers", replace?: true, keep?: "<condition>", remove?: "<condition>", add?: "<condition>" }
@@ -88,12 +87,14 @@ async function reactionOffersAction(run: ActionRun) {
 async function adjustOffers(query: ResponseQuery, candidates: readonly ResponseCandidate[]): Promise<readonly ResponseCandidate[] | undefined> {
   const actor = query.actor;
   const workflow = query.workflow instanceof Workflow ? query.workflow : undefined;
-  const from = query.source ?? query.about;
   const list: OfferList = { candidates: [...candidates] };
+  // The trigger's creatures: who did it (the attacker, the mover; else the use's user), and who it was done to: the
+  // creature it is about (an ally attacked), else the reactor; none when it is about its source (a creature casting)
+  const from = query.source;
+  const triggerTarget = query.about ? (query.about !== from ? query.about : undefined) : query.target;
   const context: EventContext = {
-    actor, ...(workflow ? { workflow } : {}), ...(from ? { target: from } : {}),
-    event: { reaction: query.trigger, triggerType: query.triggerType, eventId: query.eventId, creature: from?.actor, creatureToken: from,
-      bearerToken: tokenFor(query.target), usedReaction: query.usedReaction, cause: query.options?.cause, offers: list }
+    actor, ...(workflow ? { workflow } : {}), ...(from ? { source: from } : {}), ...(triggerTarget ? { target: triggerTarget } : {}),
+    event: { reaction: query.trigger, triggerType: query.triggerType, eventId: query.eventId, usedReaction: query.usedReaction, cause: query.options?.cause, offers: list }
   };
   if (!collectEntries(REACTION_OFFERS, context).length) return undefined;
   await runEvent(REACTION_OFFERS, context);

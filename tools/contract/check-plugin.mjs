@@ -27,7 +27,7 @@ const ownEvents = new Set(all.flatMap(f => [...fs.readFileSync(f, "utf8").matchA
 for (const f of all) {
   const text = fs.readFileSync(f, "utf8");
   const lineOf = i => text.slice(0, i).split("\n").length;
-  // Entries (an item's flags.midi-qol.entries, an activity's midiEntries, a rule): their events
+  // Entries (flags.midi-qol.entries on an item, effect or activity; midiEntries before 14.20; a rule): their events
   if (known.entryEvents.size && /entries|midiEntries/.test(text)) {
     for (const m of text.matchAll(/["']?\bon["']?\s*:\s*(\[[^\]]*\]|["'][\w.-]+["'])/g)) {
       for (const id of [...m[1].matchAll(/["']([\w.-]+)["']/g)].map(x => x[1]))

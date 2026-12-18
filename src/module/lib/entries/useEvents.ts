@@ -4,6 +4,7 @@ import { trace } from "../../api/trace.js";
 import { isCasting, quietProfile } from "../useCause.js";
 import { register } from "../../api/services.js";
 import { applyTokenDamage, updateUserTargets } from "../../utils.js";
+import { takenByType } from "../../damage/application.js";
 import { TokenDocumentSet } from "../tokenDocumentSet.js";
 import { tokenFor } from "../tokenResolver.js";
 import { insideOf } from "../../services/interactions/carried.js";
@@ -26,13 +27,13 @@ import { entryActivity } from "./activityActions.js";
 import { endUseEffects } from "./useChanges.js";
 import { askOffers, entryLabel, offerOption, toggleOn } from "./offers.js";
 import { raiseAreaCover } from "./areaEvents.js";
-import { effectCreatorType } from "./rules.js";
-import { chosenOr, collectEntries, conditionDataFor, entryHolds, holds, limitAllows, originActor, registerAction, registerEvent, runEvent, spendEntryLimit, type ActionRun, type EventContext } from "./engine.js";
+import { effectCreator } from "./rules.js";
+import { chosenOr, collectEntries, conditionDataFor, entryHolds, eventSource, holds, limitAllows, originActor, registerAction, registerEvent, runEvent, spendEntryLimit, type ActionRun, type EventContext } from "./engine.js";
 
 /*
  * The use events and the target events, and the actions that contribute to a use. A use event is
  * raised for the use's actor (`who: "this"` / `"owner"`, an effect's bearer); a target event for each target, the
- * target as the actor and the attacker's use as `event.use`. Both are raised from the step passes (USE_EVENTS),
+ * target as the actor (and the event's target), the use's user the source. Both are raised from the step passes (USE_EVENTS),
  * `use.configure` from prepareUse and `damaged` with midi's isDamaged.
  * A contribution an action makes (a roll modifier, damage, a damage change) is kept on the use and read by midi's
  * contributors when the service asks (as rollBonuses' targeted damage bonuses are), so it applies on whichever client
@@ -99,14 +100,14 @@ export function useContext(workflow: Workflow, event: Record<string, unknown> = 
 
 /** The context of the user's event about one target (use.target.*): the use's own entries run, the target as `target` */
 export function useTargetContext(workflow: Workflow, target: TokenDocument.Implementation, event: Record<string, unknown> = {}): EventContext {
-  return { ...useContext(workflow, { ...event, target: target.actor, targetToken: target }), target };
+  return { ...useContext(workflow, event), target };
 }
 
-/** The context of a target event: the target is the actor; the user's use is `event.use` */
+/** The context of a target event: the target's rules run (it is the actor), the use's user the source */
 export function targetContext(workflow: Workflow, target: TokenDocument.Implementation, event: Record<string, unknown> = {}): EventContext | undefined {
   const actor = target.actor;
   if (!actor) return undefined;
-  return { actor, workflow, target, event: { ...event, actor: workflow.actor, token: workflow.token?.document ?? workflow.token, use: workflow } };
+  return { actor, workflow, target, event };
 }
 
 /** What midi asks of a use as a contribution, raised as events: answered by every rule, quiet use or not */
@@ -177,15 +178,28 @@ export async function raiseUseConfigure(workflow: Workflow, usage: object): Prom
   return !workflow.aborted;
 }
 
+/** Damage by type ({ fire: 5 }) from a damage list's entries */
+const byType = (list: unknown): Record<string, number> => {
+  const out: Record<string, number> = {};
+  for (const { type, value } of (Array.isArray(list) ? list : []) as { type?: string, value?: number }[]) if (type) out[type] = (out[type] ?? 0) + (Number(value) || 0);
+  return out;
+};
+
 /**
- * `damaged`: a creature's damage was applied; `event.damage` is its damage entry (`calculatedDamages`: by type). With
- * a use (its damage, applied as the GM reports it) the use's context; without one, the creature's alone (dnd5e's card,
- * a midi damage card's buttons, another module's applyDamage)
+ * `damaged`: a creature's damage was applied. `event.damage` is `{ rolled, applied }` by type, as at `damaging`,
+ * `event.total` the damage in all and `event.hpLost` the hit points it cost; `taken` what it took by type. With a use (its
+ * damage, applied as the GM reports it) the use's context, its user the source; without one (dnd5e's card, a midi
+ * damage card's buttons, another module's applyDamage) the creature's alone, with no source
+ * @param entry the damage list's entry (calculatedDamages: applied by type; damages: rolled; totalDamage; hpDamage)
  */
-export async function raiseDamaged(target: TokenDocument.Implementation | undefined, damage: Record<string, unknown>, workflow?: Workflow): Promise<void> {
+export async function raiseDamaged(target: TokenDocument.Implementation | undefined, entry: Record<string, unknown>, workflow?: Workflow): Promise<void> {
   const actorUuid = target?.actor?.uuid;
   if (!target?.actor || !actorUuid || workflow?.readOnly) return;
-  const context: EventContext | undefined = workflow ? targetContext(workflow, target, { damage }) : { actor: target.actor, target, event: { damage } };
+  const event = { total: entry.totalDamage, hpLost: entry.hpDamage,
+    damage: { rolled: byType(entry.damages ?? entry.calculatedDamages), applied: byType(entry.calculatedDamages) } };
+  const taken = takenByType(entry.calculatedDamages as { type?: string, value?: number }[] | undefined);
+  const context: EventContext | undefined = workflow ? targetContext(workflow, target, event) : { actor: target.actor, target, event };
+  if (context) context.taken = taken;
   // Damage its own damaged rules deal it doesn't raise them again (no loop)
   if (context && !raisingDamaged.has(actorUuid) && anyEntries("damaged", context)) {
     raisingDamaged.add(actorUuid);
@@ -196,15 +210,15 @@ export async function raiseDamaged(target: TokenDocument.Implementation | undefi
 const raisingDamaged = new Set<string>();
 
 /**
- * `damaging` / `healing` for damage applied outside a use (applyTokenDamage): the creature's own context, whoever deals
- * it as `event.actor`; `damage` (worked out only when it has rules for it) becomes `event.damage`. Returns the damage
- * changes its rules made. A creature already in `chain` (its rules dealt this damage, however indirectly) is not asked again
+ * `damaging` / `healing` for damage applied outside a use (applyTokenDamage): the creature's own context (the target),
+ * whoever deals it the source; `damage` (worked out only when it has rules for it) becomes `event.damage`. Returns the
+ * damage changes its rules made. A creature already in `chain` (its rules dealt this damage, however indirectly) is not asked again
  */
 export async function raiseDamaging(target: TokenDocument.Implementation, eventId: "damaging" | "healing", event: Record<string, unknown>,
-  damage: () => unknown, chain: readonly string[] = []): Promise<NonNullable<EventContext["damageChanges"]>> {
+  damage: () => unknown, chain: readonly string[] = [], source?: TokenDocument.Implementation | Actor.Implementation): Promise<NonNullable<EventContext["damageChanges"]>> {
   const actor = target.actor;
   if (!actor?.uuid || chain.includes(actor.uuid)) return [];
-  const context: EventContext = { actor, target, event, damageChanges: [], damageChain: [...chain, actor.uuid] };
+  const context: EventContext = { actor, target, ...(source ? { source } : {}), event, damageChanges: [], damageChain: [...chain, actor.uuid] };
   if (!anyEntries(eventId, context)) return [];
   event.damage = damage();
   await runEvent(eventId, context);
@@ -261,7 +275,8 @@ function warnOnce(entryId: string, problem: string): void {
 }
 
 /** Words a creature once had, each with the one that names it now */
-const OLDER_WORDS: Record<string, string> = { attacker: "source", "event.actor": "source", user: "source", bearer: "self", owner: "self", "event.creature": "creature" };
+const OLDER_WORDS: Record<string, string> = { attacker: "source", "event.actor": "source", user: "source", bearer: "self", owner: "self",
+  creature: "source or target (who does it, who it is done to)", "event.creature": "source or target", taker: "source" };
 /** The use's creatures a word names as a set */
 const USE_SETS: Record<string, TargetsOf> = { targets: allTargets, hitTargets, missedTargets, failedSaves: failedTargets, saveTargets: savedTargets };
 const CHOICE = "choices.";
@@ -277,32 +292,27 @@ export function olderWord(entryId: string, word: unknown): boolean {
 export const choiceOf = (word: unknown): string | undefined => typeof word === "string" && word.startsWith(CHOICE) ? word.slice(CHOICE.length) : undefined;
 
 /**
- * The creatures a word names, wherever an action names one (`to`, `by`): "self" the rule's holder; "source" the use's
- * user; "target" the one target the event is about (nobody, with a warning, at an event about no one target); "targets",
- * "hitTargets", "missedTargets", "failedSaves", "saveTargets" the use's; "origin" whoever applied the rule's effect;
- * "creature" the creature the event is about; "taker" who takes an action rule; "inside" the creatures inside the
- * holder; "choices.<id>" those a choice of targets picked.
+ * The creatures a word names, wherever an action names one (`to`, `by`), as conditions name them: "self" the rule's
+ * holder; "source" who does what the event is about (the use's user, the mover, the taker of an action rule...);
+ * "target" who it is done to or happens to (nobody, with a warning, at an event with none); "targets", "hitTargets",
+ * "missedTargets", "failedSaves", "saveTargets" the use's; "origin" whoever applied the rule's effect; "inside" the
+ * creatures inside the holder (a near rule's creature is the event's source or target); "choices.<id>" those a choice of targets picked.
  */
 export function actorsFor(spec: unknown, run: ActionRun, fallback: "self" | "target"): Actor.Implementation[] {
   const { context, found } = run;
   const which = typeof spec === "string" ? spec : fallback;
   switch (which) {
     case "self": return [found.actor ?? context.actor];
-    case "source": return context.workflow?.actor ? [context.workflow.actor] : [];
-    // Who takes an action entry (MidiQOL.entries.takeAction: pulling a creature out)
-    case "taker": {
-      const taker = (context.event as { taker?: Actor.Implementation } | undefined)?.taker;
-      return taker ? [taker] : [];
+    case "source": {
+      const source = eventSource(context);
+      const actor = source instanceof Actor ? source : source?.actor;
+      if (!actor) warnOnce(found.entry.id, `"source" at ${run.eventId}: the event has no source`);
+      return actor ? [actor as Actor.Implementation] : [];
     }
     // The creatures inside the entry's creature (swallowed, engulfed: interactions/carried.ts)
     case "inside": {
       const token = tokenFor(found.actor ?? context.actor);
       return token ? insideOf(token).map(t => t.actor).filter((a): a is Actor.Implementation => !!a) : [];
-    }
-    // The creature the event is about: a near entry's (the one beside its holder), else the event's
-    case "creature": {
-      const creature = found.near?.creature ?? (context.event as { creature?: Actor.Implementation } | undefined)?.creature;
-      return creature ? [creature] : [];
     }
     // Whoever applied the entry's effect
     case "origin": {
@@ -313,7 +323,7 @@ export function actorsFor(spec: unknown, run: ActionRun, fallback: "self" | "tar
       if (context.target?.actor) return [context.target.actor];
       // Never a silent nobody, and never quietly everyone
       warnOnce(found.entry.id, context.workflow ? `"target" at ${run.eventId}: the event is about no one target ("targets": all of the use's)`
-        : `"target" at ${run.eventId}: no use, so no target ("creature" is the creature the event is about; near for those around the holder)`);
+        : `"target" at ${run.eventId}: the event has no target`);
       return [];
     }
     default: {
@@ -751,11 +761,41 @@ export function takeSaveRoll(workflow: Workflow, target: TokenDocument.Implement
 
 /* midi's contributors over the use's contributions */
 
-/** A rule's save or check, or an over-time use's (an effect's turn save, old OverTime too): the effect it is for (`event.against`: its statuses, and the creature type of its maker) */
-function againstView(uuid: string | undefined): { effect: ActiveEffect.Implementation, name: string, statuses: string[], originType?: string } | undefined {
+/** A rule's save or check, or an over-time use's (an effect's turn save, old OverTime too): the effect it is for (`event.against`: its statuses, and `origin` the creature whose item, activity or enchantment made it) */
+function againstView(uuid: string | undefined): { effect: ActiveEffect.Implementation, name: string, statuses: string[], origin?: Actor.Implementation } | undefined {
   const effect = uuid ? fromUuidSync(uuid, { strict: false }) : undefined;
   if (!(effect instanceof ActiveEffect)) return undefined;
-  return { effect, name: effect.name, statuses: [...effect.statuses], originType: effectCreatorType(effect) };
+  return { effect, name: effect.name, statuses: [...effect.statuses], origin: effectCreator(effect) };
+}
+
+/** What a roll's rules are given (roll.preRoll, roll.preResult, roll.postResult: modifiers and bonuses alike) */
+export interface RollEventQuery {
+  actor: Actor.Implementation;
+  workflow?: Workflow;
+  activity?: Activity;
+  item?: Item.Implementation;
+  kind: string;
+  ability?: string;
+  skill?: string;
+  tool?: string;
+  /** The roll's single target (an attack's) */
+  target?: TokenDocument.Implementation;
+  /** The effect a save or check is against (a uuid) */
+  against?: string;
+}
+
+/**
+ * A roll's event contexts: `collect` to find its rules by (a near rule measures from the roller), `condition` to
+ * evaluate them with. The source is the use's user, else the roller; the target the roll's target, else the roller
+ * when the use is someone else's (a save against a spell: the caster does it to the saver)
+ */
+export function rollEventContexts(query: RollEventQuery): { collect: EventContext, condition: EventContext } {
+  const { actor, workflow } = query;
+  const event = { kind: query.kind, ability: query.ability, skill: query.skill, tool: query.tool,
+    against: againstView(query.against ?? (workflow?.workflowOptions as { overTimeEffectUuid?: string } | undefined)?.overTimeEffectUuid) };
+  const collect: EventContext = { actor, workflow, activity: query.activity, item: query.item, event, ...(workflow ? {} : { source: tokenFor(actor) ?? actor }) };
+  const target = query.target ?? (workflow && workflow.actor !== actor ? tokenFor(actor) ?? undefined : undefined);
+  return { collect, condition: target ? { ...collect, target } : collect };
 }
 
 /** rollModifiers: the use's modifiers for this roller, and the roller's `roll.preRoll` entries with a modifier action */
@@ -771,7 +811,7 @@ async function entryRollModifiers(query: RollQuery): Promise<RollModifier[]> {
       if (m.actorUuid === query.actor.uuid && (!m.rolls || m.rolls.includes(query.kind))) found.push(m.modifier);
     }
   }
-  const context: EventContext = { actor: query.actor, workflow: query.workflow, activity: query.activity, item: query.item, event: { kind: query.kind, ability: query.ability, skill: query.skill, tool: query.tool, use: query.workflow, against: againstView(query.against ?? query.workflow?.workflowOptions?.overTimeEffectUuid) } };
+  const { collect: context, condition } = rollEventContexts(query);
   for (const f of collectEntries("roll.preRoll", context)) {
     // ask: its owner is asked before the roll (the d20 not yet seen); toggle: while its toggle is on
     const offer = f.entry.offer ?? "always";
@@ -779,7 +819,7 @@ async function entryRollModifiers(query: RollQuery): Promise<RollModifier[]> {
     if (offer === "ask" && query.preview) continue;
     const actions = f.entry.do.filter(action => action.type === "modifier");
     if (!actions.length || !limitAllows(f, context)) continue;
-    const conditionData = conditionDataFor(f, context);
+    const conditionData = conditionDataFor(f, condition);
     if (!await entryHolds(f, conditionData)) continue;
     const modifiers: RollModifier[] = [];
     for (const action of actions) {

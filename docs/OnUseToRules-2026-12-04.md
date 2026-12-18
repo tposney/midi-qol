@@ -20,7 +20,7 @@ What replaces the table is a **rule**: data on the item or effect, which midi ru
 
 ## A rule
 
-Rules are an array in `flags.midi-qol.entries` (on an activity: its `midiEntries` field). One that runs a macro:
+Rules are an array in `flags.midi-qol.entries` (on an item, an effect or an activity). One that runs a macro:
 
 ```js
 {
@@ -63,15 +63,15 @@ macro: see the action list in the entry editor, or `MidiQOL.entries.actions()`.
   - a table line's (an on-use line still in a table): that pass's own data, as before;
   - a converted line at a use point (`tag` given, `on: "point:..."`): the point's data; for `tag: "TargetOnUse"`
     `{ actor, token, tokenDocument }` of the target, as target macros always had;
-  - any other rule: `{ entryId, entryEvent, target, event }`: the rule's id, the event's id, the event's target and
-    the event's own payload (a fact's payload, a point's context).
+  - any other rule: `{ entryId, entryEvent, target, event }`: the rule's id, the event's id, the event's target (the
+    rule's `target`, a TokenDocument) and the event's own payload (a fact's payload, a point's context).
 
 **Outside a use** (an effect's turn start or end, a region event, a fact with no workflow) the macro is run directly
 (`macro.execute`), with no `args` and no workflow. In scope:
 
 | Variable | What it is |
 |---|---|
-| `actor`, `token` | the creature whose rule it is (the event's creature) |
+| `actor`, `token` | the creature the event is raised for, whose rules answer (the bearer at its turn, the roller of a roll); not the rule's `source` |
 | `item` | the rule's item |
 | `activity` | the rule's activity, else the one in use |
 | `entry` | the rule itself |

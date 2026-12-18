@@ -5,6 +5,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import ts from "typescript";
+import esbuild from "esbuild";
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const surface = JSON.parse(fs.readFileSync(path.join(root, "docs", "surface.json"), "utf8"));
@@ -346,10 +347,24 @@ registry("facts.md", "Facts", "Facts", "defineFact", undefined, "Raised once aft
 registry("points.md", "Points", "Points", "definePoint", undefined, "Named places to step in before something happens. `MidiQOL.interception.register(id, handlerId, handler, { priority })`; `MidiQOL.interception.list()` at run time. A use's passes (`use.<pass>`, `target.<pass>`) are declared from a table and are not listed here.");
 registry("services.md", "Services", "Services", "defineService", surface.services, "Replaceable or extendable parts of midi. `MidiQOL.services.register(serviceId, providerId, provider)`, `wrap`, `list()`.");
 registry("rule-events.md", "Rule events", "Rule events", "registerEvent", surface.entryEvents, "What a rule's `on` may name, besides `point:<id>` and `fact:<id>`.");
+// What each event gives its rules (lib/entries/eventFields.ts, pure): bundled and read as it runs
+const fieldsModule = esbuild.buildSync({ entryPoints: [path.join(root, "src", "module", "lib", "entries", "eventFields.ts")], bundle: true, format: "esm", write: false, platform: "neutral" });
+const { MIDI_EVENT_FIELDS } = await import(`data:text/javascript;base64,${Buffer.from(fieldsModule.outputFiles[0].text).toString("base64")}`);
+/** The per-event table (also written into the wiki's Rules page between its event-fields markers: tools/wikiEventFields.mjs) */
+export const eventFieldLines = [
+  "## What each event gives its rules", "",
+  "`source` does what the event is about, `target` is who it is done to or happens to; either is absent where the event has none (never `self` by default). Everywhere: `self`, `origin`, `config`, `counts`, `entry`, `choices`, `takenSinceTurn`, `self.economy`. A use's `use`, `targets`, `outcomes`, `rolls`, `tags.use.*` and `tags.result.*` only where it says so; `tags.target.*` read the target, with or without a use.", "",
+  ...table(["Event", "source", "target", "event.*", "Use"], Object.entries(MIDI_EVENT_FIELDS).sort(([a], [b]) => a.localeCompare(b)).map(([id, f]) => [
+    code(id), f.source ?? "—", f.target ?? "—",
+    Object.entries(f.fields ?? {}).map(([name, what]) => `${code(name)}: ${what}`).join("; ") || "—",
+    f.use === true ? "yes" : f.use ?? "no"]))
+];
 registry("rule-actions.md", "Rule actions", "Rule actions", "registerAction", surface.entryActions, "What a rule's `do` may contain (`type`). The description is the handler's doc comment; an action's fields are in lib/entries/actionModels.ts.");
 registry("tags.md", "Tags", "Tags", "registerTag", surface.tags, "Named facts about a use or target that conditions read (`tags.<name>`).");
 
 // The step hooks (pre<Step> / post<Step>, their premades forms) and the three completion hooks are deprecated (steps/stepHooks.ts)
+pages.get("rule-events.md").push(...eventFieldLines);
+
 const stepNames = surface.steps.map(id => id.replace(/^midi-qol\./, ""));
 const deprecatedHooks = new Set([...stepNames.flatMap(name => [`midi-qol.pre${name}`, `midi-qol.post${name}`, `midi-qol.premades.pre${name}`, `midi-qol.premades.post${name}`]),
   "midi-qol.AttackRollComplete", "midi-qol.DamageRollComplete", "midi-qol.RollComplete"]);

@@ -2,7 +2,7 @@ import { i18n } from "../../midi-qol.js";
 import { tagDefinition, tagNames } from "../lib/tags.js";
 import { conditionProblem, unknownNames } from "../lib/entries/conditionPhrases.js";
 import { conditionText } from "../lib/entries/conditionVocabulary.js";
-import { conditionHelpers, createConditionData } from "../utils.js";
+import { conditionHelpers, createConditionData, DEPRECATED_CONDITION_NAMES } from "../utils.js";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -71,22 +71,6 @@ function buildConditionCompletions(api: any, parent?: Actor | Item | null): Reco
 
   completions.isAttuned = { type: "property", detail: "boolean", info: "Whether the triggering item is attuned" };
   completions.options = { type: "property", detail: "object", info: "Roll options passed to the evaluation" };
-  completions.isConcentrationCheck = { type: "property", detail: "boolean", info: "Whether this is a concentration check" };
-  completions.isDeathSave = { type: "property", detail: "boolean", info: "Whether this is a death saving throw" };
-
-  // A plain object, not the Actor: createConditionData sets only these three
-  completions.actor = {
-    type: "property",
-    detail: "object",
-    info: "Actor sub-object (raceOrType, typeOrRace, isCombatTurn only)",
-    children: {
-      raceOrType: { type: "property", detail: "string", info: "Race (PCs) or creature type (NPCs)" },
-      typeOrRace: { type: "property", detail: "string", info: "Creature type (NPCs) or race (PCs)" },
-      kinds: { type: "property", detail: "Set<string>", info: kindsInfo("it") },
-      isCombatTurn: { type: "property", detail: "boolean", info: "Whether it's this actor's combat turn" },
-    }
-  };
-
   completions.items = { type: "property", detail: "array", info: "All actor item roll data (array)" };
   completions.equippedItems = { type: "property", detail: "array", info: "Equipped item roll data (array)" };
   completions.worldTime = { type: "property", detail: "number", info: "Current world time (game.time.worldTime)" };
@@ -122,16 +106,8 @@ function buildConditionCompletions(api: any, parent?: Actor | Item | null): Reco
     }
   };
 
-  completions.targetUuid = { type: "property", detail: "string", info: "Target token document UUID" };
-  completions.targetId = { type: "property", detail: "string", info: "Target token ID" };
-  completions.targetActorUuid = { type: "property", detail: "string", info: "Target actor UUID" };
   completions.targetActorId = { type: "property", detail: "string", info: "Target actor ID" };
-  completions.raceOrType = { type: "property", detail: "string", info: "Target's race or creature type" };
-  completions.typeOrRace = { type: "property", detail: "string", info: "Target's creature type or race" };
-  completions.kinds = { type: "property", detail: "Set<string>", info: kindsInfo("the target") };
 
-  completions.canSense = { type: "property", detail: "boolean", info: "Whether actor can sense the target" };
-  completions.canSee = { type: "property", detail: "boolean", info: "Whether actor can see the target" };
 
   completions.humanoid = { type: "property", detail: "string[]", info: "Array of humanoid race/type strings" };
   completions.tokenUuid = { type: "property", detail: "string", info: "Actor's token document UUID" };
@@ -155,10 +131,6 @@ function buildConditionCompletions(api: any, parent?: Actor | Item | null): Reco
   );
 
   completions.riderStatuses = { type: "property", detail: "object", info: "Status effects from applied effect riders ({status: true})" };
-  completions.hasSave = { type: "property", detail: "boolean", info: "Whether the workflow includes a save" };
-  completions.shouldRollDamage = { type: "property", detail: "boolean", info: "Whether damage should be rolled" };
-  completions.hasAttack = { type: "property", detail: "boolean", info: "Whether the activity has an attack roll" };
-  completions.hasDamage = { type: "property", detail: "boolean", info: "Whether the activity deals damage" };
 
   // The item's getRollData().item, not the Item
   const itemSystemChildren = tree.item?.children?.system?.children ?? {};
@@ -175,10 +147,6 @@ function buildConditionCompletions(api: any, parent?: Actor | Item | null): Reco
   completions.damageTypes = { type: "property", detail: "object", info: "Damage types from the roll ({type: true})" };
   completions.defaultDamageType = { type: "property", detail: "object", info: "Default damage type from the roll" };
 
-  completions.combatRound = { type: "property", detail: "number", info: "Current combat round number" };
-  completions.combatTurn = { type: "property", detail: "number", info: "Current combat turn number" };
-  completions.combatTime = { type: "property", detail: "number", info: "Combat time (round + turn/100)" };
-  completions.isCombatTurn = { type: "property", detail: "boolean", info: "Whether it's the actor's combat turn" };
 
   if (tree.CONFIG) completions.CONFIG = cloneWithExtras(tree.CONFIG);
   if (tree.CONST) completions.CONST = cloneWithExtras(tree.CONST);
@@ -321,37 +289,44 @@ export function entryCompletions(): Record<string, Completion> {
   const creature = { token: prop("TokenDocument", "Its token"), actor: prop("Actor", "Its actor"), uuid: prop("string", "Its token's uuid") };
   const relations = (_it: string) => ({ ...creature, isSelf: prop("boolean", "It is the creature whose condition this is"), isAlly: prop("boolean", "Same disposition as you"),
     isSeen: prop("boolean", "You can see it"), seesYou: prop("boolean", "It can see you"), distance: prop("number", "Feet from you"),
-    raceOrType: prop("string", "Its race (a character) or creature type"), sizeRank: prop("number", "Its size, tiny 0 to gargantuan 5") });
+    raceOrType: prop("string", "Its race (a character) or creature type"), typeOrRace: prop("string", "Its creature type, else race"),
+    kinds: prop("Set", "Its type, subtypes and species (isA reads them)"), sizeRank: prop("number", "Its size, tiny 0 to gargantuan 5"),
+    isCombatTurn: prop("boolean", "It is the combatant whose turn it is") });
   return {
     tags: prop("object", "Named facts about the use, its target and its result", tags),
     // The creatures of a condition, by the same names everywhere (utils addConditionCreatures)
-    source: prop("object", "The creature using the activity now (the attacker, the caster): its roll data, and how it stands to you", relations("it")),
-    self: prop("object", "The creature whose condition this is: a reactor, an effect's bearer; the source itself in a use's own condition", relations("it")),
-    origin: prop("object", "The creature whose use applied the effect this condition is on", relations("it")),
-    reaction: prop("string", "The reaction trigger being asked about: isHit, isAttacked, preAttack, isDamaged, isSave, isCast, isOpportunity…"),
+    source: prop("object", "Who does what the event is about (the attacker, the caster, the mover): its roll data, and how it stands to you; absent where the event has none", relations("it")),
+    target: prop("object", "Who it is done to, or happens to (the attacked creature, the creature in an area, the bearer at its turn); absent where the event has none", relations("it")),
+    self: prop("object", "The creature whose condition this is: a reactor, an effect's bearer; the source itself in a use's own condition", { ...relations("it"),
+      economy: prop("object", "Its action, bonus action and reaction this turn (used, left) and movement (rules)") }),
+    origin: prop("object", "Whoever applied the effect this condition is on, and that use", { ...relations("it"), item: prop("Item", "The item used"),
+      activity: prop("Activity", "The activity used"), spellLevel: prop("number", "The level it was cast at"), dc: prop("number", "Its save DC") }),
+    reaction: prop("string", "An activity's reaction condition: the trigger being asked about (event.reaction in rules)"),
     use: prop("object", "The use the entry acts in", {
       workflow: prop("Workflow", "Its workflow"), activity: prop("Activity", "Its activity"), item: prop("Item", "Its item"), actor: prop("Actor", "Its user"),
       token: prop("TokenDocument", "Its user's token"), spellLevel: prop("number", "The level it is cast at"), targets: prop("TokenDocument[]", "Its targets"),
       choices: prop("object", "What was chosen before it, by choice id"), tags: prop("object", "Its tags (as tags.use)") }),
     event: prop("object", "What happened, for the entry's event", {
-      kind: prop("string", "A roll's kind: attack, save, check, skill, tool, damage, death, concentration"), actor: prop("Actor", "Who did it"),
-      creature: prop("Actor", "The creature it is about (near entries)"), creatureToken: prop("TokenDocument", "That creature's token"),
-      use: prop("object", "The use it came from"), damage: prop("object", "Damage being applied (applied.<type>, hp, temp)"), status: prop("string", "The condition gained") }),
-    entry: prop("object", "The entry itself", {
-      owner: prop("Actor", "The actor that has it"), counts: prop("object", "Its counters (the count action)"),
-      origin: prop("object", "The use that applied the effect it is on", { ...creature, item: prop("Item", "The item used"), activity: prop("Activity", "The activity used"),
-        spellLevel: prop("number", "The level it was cast at"), dc: prop("number", "Its save DC") }) }),
+      kind: prop("string", "A roll's kind: attack, save, check, skill, tool, damage, death, concentration"),
+      total: prop("number", "The attack, save or damage total"), dc: prop("number", "A save's DC"), ac: prop("number", "The target's AC (an attack)"),
+      critical: prop("boolean", "A critical"), fumble: prop("boolean", "A fumble"), roll: prop("Roll", "The roll"),
+      damage: prop("object", "{ rolled, applied }, each by damage type"), hp: prop("number | object", "Hit points: what the damage cost (damaged); { before, after, max } (droppedToZero, bloodied)"),
+      effect: prop("ActiveEffect", "The effect it is about"), status: prop("string", "The condition gained"), reaction: prop("string", "The reaction trigger (reactionOffers)"),
+      against: prop("object", "The effect a save or check is against: { effect, name, statuses, origin }"),
+      movementAction: prop("string", "How the creature moves (walk, fly...)"), distance: prop("number", "Feet moved"), within: prop("number", "A crossed distance's feet"),
+      region: prop("string", "An area's region (uuid)"), spellLevel: prop("number", "The level an area was cast at") }),
+    entry: prop("object", "The rule itself", { id: prop("string", "Its id"), counts: prop("object", "Its counters (the count action)") }),
+    effect: prop("ActiveEffect", "The effect the rule or condition is on (effect.origin: what applied it, by uuid)"),
     outcome: prop("object", "This target's outcome so far (attack, save, damage)"),
     outcomes: prop("object", "Every target's outcome, by token uuid"),
     choices: prop("object", "What was chosen before the use, by choice id"),
     takenSinceTurn: prop("object", "Damage the creature took since its last turn started, by type and total (in combat)"),
     counts: prop("object", "The counter action's counts by name (the rule's effect's, the event's area's, the creature's for the turn or round)"),
     config: prop("object", "The item's automation settings, by key"),
-    creature: prop("object", "The creature the rule's event is about (the mover, the creature in an area, a near rule's creature)", relations("it")),
-    near: prop("object", "The creature a near entry's event is about", { token: prop("TokenDocument", "Its token"), distance: prop("number", "Feet away"), ally: prop("boolean", "Same disposition as the holder") }),
+    near: prop("object", "A near rule's creature, the one beside its holder (as source and target are; distance from where the rule measures)", relations("it")),
     targets: prop("object[]", "The use's targets' roll data"),
     nearby: fn("({ within, of, filter }) => Actor[]", "Creatures within a distance"),
-    canSee: fn("(a, b) => boolean", "Whether one creature sees another"),
+    canSee: fn("(a, b) => boolean", "Whether one creature sees another (tokens, actors, source, target...)"),
     holding: fn("(creature, ...kinds) => boolean", "Whether a creature holds an equipped shield, weapon, simple or martial weapon (no kinds: a shield or a weapon)"),
     inside: fn("(token, holder?) => boolean", "Whether a creature is inside another (swallowed, engulfed)"),
     fitsInside: fn("(token, holder) => boolean", "Whether a creature fits inside another"),
@@ -466,11 +441,15 @@ export class ConditionEditor extends HandlebarsApplicationMixin(ApplicationV2) {
       last = value;
       const read = value.trim() ? conditionText(value) : undefined;
       const problem = conditionProblem(value);
-      const unknown = !problem && known ? unknownNames(value, known) : [];
+      const named = !problem && known ? unknownNames(value, known) : [];
+      // Names conditions read before 14.20: still read, with a warning, until they go
+      const deprecated = named.filter(name => name in DEPRECATED_CONDITION_NAMES);
+      const unknown = named.filter(name => !(name in DEPRECATED_CONDITION_NAMES));
       const line = (cls: string, text: string) => text ? `<div class="${cls}">${foundry.utils.escapeHTML(text)}</div>` : "";
       status.innerHTML = line("condition-editor-reads", read?.known ? game.i18n?.format("midi-qol.ConditionBuilder.FieldReads", { words: read.text }) ?? read.text : "")
         + line("condition-editor-problem", problem ? game.i18n?.format("midi-qol.ConditionBuilder.Problem", { problem }) ?? problem : "")
-        + line("condition-editor-unknown", unknown.length ? game.i18n?.format("midi-qol.ConditionEditor.Unknown", { names: unknown.join(", ") }) ?? unknown.join(", ") : "");
+        + line("condition-editor-unknown", unknown.length ? game.i18n?.format("midi-qol.ConditionEditor.Unknown", { names: unknown.join(", ") }) ?? unknown.join(", ") : "")
+        + line("condition-editor-unknown", deprecated.length ? game.i18n?.format("midi-qol.ConditionEditor.Deprecated", { names: deprecated.map(name => `${name} → ${DEPRECATED_CONDITION_NAMES[name]}`).join("; ") }) ?? deprecated.join(", ") : "");
     };
     update();
     this.#watch = setInterval(update, 400);

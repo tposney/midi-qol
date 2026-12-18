@@ -435,8 +435,9 @@ async function applyTargetDamages(
     if (document && damageDetail.some(d => d.value)) {
       const healing = damageDetail.every(d => d.type === "healing" || d.type === "temphp");
       const source = options.sourceActor ?? workflow?.actor ?? item?.actor;
-      const changes = await raiseDamaging(document, healing ? "healing" : "damaging", { total: entry.totalDamage, actor: source, token: source ? tokenFor(source) : undefined },
-        () => ({ rolled: damageByType(damageDetail), applied: damageByType(actor.calculateDamage(damageDetail, buildCalcDamageOptions()) || []) }), options.damageChain);
+      const changes = await raiseDamaging(document, healing ? "healing" : "damaging", { total: entry.totalDamage },
+        () => ({ rolled: damageByType(damageDetail), applied: damageByType(actor.calculateDamage(damageDetail, buildCalcDamageOptions()) || []) }), options.damageChain,
+        source ? tokenFor(source) ?? source : undefined);
       if (changes.length) calcDamageOptions.midi.damageChanges = changes;
     }
     const combinedDamage: DamageDescription[] = foundry.utils.deepClone(actor.calculateDamage(damageDetail, calcDamageOptions) || []);
@@ -2373,7 +2374,9 @@ export async function overTimeRemoveConditionMet(removeCondition: string, rollDa
 /** One effect's over-time entries at its turn start or end, or answering an action save's roll (doOverTimeEffect) */
 export async function gmOverTimeEffect(actor: Actor.Implementation, effect: ActiveEffect.Implementation, startTurn: boolean = true, options: any = {}) {
   const eventId = options?.isActionSave ? "overtime.actionRoll" : startTurn ? "turnStart" : "turnEnd";
-  await runEvent(eventId, { actor, only: effect.uuid ?? undefined, ...(options?.isActionSave ? { event: { roll: options.saveToUse, rollFlags: options.rollFlags } } : {}) });
+  // Its turn (or its action save): the bearer is the target
+  const target = tokenFor(actor) ?? undefined;
+  await runEvent(eventId, { actor, ...(target ? { target } : {}), only: effect.uuid ?? undefined, ...(options?.isActionSave ? { event: { roll: options.saveToUse, rollFlags: options.rollFlags } } : {}) });
   return effect.id;
 }
 
@@ -2388,7 +2391,9 @@ export async function processTurnOverTime(combat: Combat.Implementation, combata
   if (!actor) return;
   if (startTurn) removeActionUsed(actor);
   // The bearer's OverTime and ActivityOverTime entries
-  await runEvent(startTurn ? "turnStart" : "turnEnd", { actor, combat });
+  // Whose turn it is: the target
+  const target = combatant.token ?? tokenFor(actor) ?? undefined;
+  await runEvent(startTurn ? "turnStart" : "turnEnd", { actor, combat, ...(target ? { target: target as TokenDocument.Implementation } : {}) });
 }
 /**
  * Use an activity and wait for midi's workflow to finish (abort, clean-up, or a 90 s timeout). Runs on the client of
@@ -5363,7 +5368,18 @@ const CONDITION_HELPERS: Record<string, ConditionHelper> = {
   hasCondition: { detail: "(creature, statusId) => 0 | 1", info: "1 when a creature (actor, token or uuid) has the status and isn't immune to it", value: () => hasCondition },
   checkDefeated: { detail: "(creature) => 0 | 1", info: "1 when a creature (actor, token or uuid) is defeated (dead)", value: () => checkDefeated },
   checkIncapacitated: { detail: "(creature) => string | false", info: "The incapacitating condition a creature (actor, token or uuid) has, else false", value: () => checkIncapacitated },
-  canSee: { detail: "(a, b) => boolean", info: "Whether a token sees another (tokens or uuids)", value: () => canSee },
+  canSee: { detail: "(a, b) => boolean", info: "Whether a creature sees another (tokens, uuids, actors, or a condition's source, target, self...)", value: () => (a: unknown, b: unknown) => {
+    // A condition's creature is a view with its token; an actor is its token on the scene
+    const tokenOfCreature = (c: unknown): TokenOrDocument | undefined => {
+      if (typeof c === "string") return tokenFor(c) ?? undefined;
+      if (c instanceof Actor) return tokenFor(c as Actor.Implementation) ?? undefined;
+      if (c instanceof TokenDocument || c instanceof Token) return c as TokenOrDocument;
+      return (c as { token?: TokenOrDocument } | undefined)?.token;
+    };
+    const from = tokenOfCreature(a), to = tokenOfCreature(b);
+    if (!from || !to) return false;
+    try { return canSee(from, to); } catch { return false; }
+  } },
   canSense: { detail: "(a, b) => boolean", info: "Whether a token senses another (tokens or uuids)", value: () => canSense },
   seesPoint: { detail: "(creature, point) => boolean", info: "Whether a creature could see a point (its senses, walls, darkness): Hypnotic Pattern's seesPoint(target, w?.template?.object?.center)",
     value: () => (a: { token?: TokenOrDocument } | TokenOrDocument | undefined, p: { x: number, y: number } | undefined) => !!a && !!p && canSeePoints(((a as { token?: TokenOrDocument }).token ?? a) as TokenOrDocument, [p]) },
@@ -5376,10 +5392,10 @@ const CONDITION_HELPERS: Record<string, ConditionHelper> = {
   checkDistance: { detail: "(a, b, distance, options?) => boolean", info: "Whether two tokens (tokens or uuids) are within a distance", value: () => checkDistance },
   fromUuidSync: { detail: "(uuid) => Document | null", info: "A document by its uuid", value: () => fromUuidSync },
   nonWorkflowTargetedToken: { detail: "string", info: "The uuid of the user's first targeted token (outside a use)", value: () => game.user?.targets.first()?.document.uuid },
-  combat: { detail: "Combat", info: "The active combat (game.combat)", value: () => game.combat },
+  combat: { detail: "Combat | null", info: "The running combat (game.combat once started), null when none has started: `!combat` for out of combat", value: () => game.combat?.started ? game.combat : null },
   evalRaceOrType: { detail: "(actor) => string", info: "A character's race, else a creature's type", value: () => raceOrType },
   // The condition's own creature (the target: its kinds) unless one is named first: isA("elf", "fiend"), isA(source, "undead")
-  isA: { detail: "(creature?, ...types) => boolean", info: "Whether a creature (the condition's target when none is named) is any of these types, subtypes or species", value: sandbox => (...args: unknown[]) => isA(typeof args[0] === "string" || Array.isArray(args[0]) ? sandbox : args.shift(), ...args) },
+  isA: { detail: "(creature?, ...types) => boolean", info: "Whether a creature (the condition's target when none is named) is any of these types, subtypes or species", value: sandbox => (...args: unknown[]) => isA(typeof args[0] === "string" || Array.isArray(args[0]) ? (sandbox as { target?: unknown }).target : args.shift(), ...args) },
   evalTypeOrRace: { detail: "(actor) => string", info: "A creature's type, else a character's race", value: () => typeOrRace },
   evalTypeOrRaceEval: { detail: "(actor) => string", info: "As evalTypeOrRace (older name)", value: () => typeOrRace },
   sizeNumeric: { detail: "(size) => number", info: "A size as a number (tiny 0 ... gargantuan 5)", value: () => sizeNumeric },
@@ -5401,7 +5417,10 @@ function buildEvalSandbox(sandbox: AnyMutableObject, asyncEval: boolean): AnyMut
   for (const [name, helper] of Object.entries(CONDITION_HELPERS)) if (asyncEval || !helper.asyncOnly) extras[name] = helper.value(sandbox);
   // A new object over the caller's data, never merged into it: a second evaluation of merged data recurses into the
   // Combat left there and throws on its read-only properties. The helpers win over same-named data.
-  return Object.assign(Object.create(sandbox), extras);
+  // Defined, not assigned: assigning over an inherited getter with no setter (a deprecated name) throws
+  const evalSandbox = Object.create(sandbox);
+  for (const [name, value] of Object.entries(extras)) Object.defineProperty(evalSandbox, name, { value, writable: true, enumerable: true, configurable: true });
+  return evalSandbox;
 }
 
 /** Condition data whose functions are all midi's helpers, and read-only methods of midi's values a condition may call */
@@ -5413,7 +5432,7 @@ function mySafeEvalImpl(expression: string, sandbox: AnyMutableObject, onErrorRe
   const coerceNumeric = (result: any) => Number.isNumeric(result) ? Number(result) : result;
   const handleError = (err: any, refused = false) => {
     // @ts-expect-error sandbox confuses
-    const message = `midi-qol | ${label} | activation condition (${expression}) ${refused ? "refused (not approved)" : "error"}, actorUuid: ${sandbox.actorUuid} itemUuid: ${sandbox.item?.uuid} targetUuid: ${sandbox.targetUuid}`;
+    const message = `midi-qol | ${label} | activation condition (${expression}) ${refused ? "refused (not approved)" : "error"}, actorUuid: ${sandbox.actorUuid} itemUuid: ${sandbox.item?.uuid} targetUuid: ${(sandbox.target as { uuid?: string } | undefined)?.uuid}`;
     if (!refused) console.warn(message, err);
     TroubleShooter.recordError(err, message);
   };
@@ -5667,6 +5686,36 @@ function itemConditionData(item: Item.Implementation) {
   return itemData;
 }
 
+/**
+ * A name conditions read before 14.20, still read with a deprecation warning (other modules' items: CPR, MISC,
+ * Gambits). Not enumerable: copying or logging the data doesn't read it, so only a condition naming it warns.
+ */
+/** The names conditions read before 14.20 that still work with a warning, and what each is now (the condition editor flags them) */
+export const DEPRECATED_CONDITION_NAMES: Readonly<Record<string, string>> = Object.freeze({
+  raceOrType: "target.raceOrType", typeOrRace: "target.typeOrRace", kinds: "target.kinds (or isA)", targetUuid: "target.uuid", targetId: "target.token.id",
+  targetActorUuid: "target.actor.uuid", targetActorId: "target.actor.id", canSee: "tags.relation.canSee (canSee(a, b) is the helper)",
+  canSense: "tags.relation.canSense", isConcentrationCheck: "event.kind === 'concentration'", isDeathSave: "event.kind === 'death'",
+  combatRound: "combat.round", combatTurn: "combat.turn", combatTime: "combat.round + combat.turn / 100", isCombatTurn: "source.isCombatTurn",
+  actor: "source (actor.raceOrType, typeOrRace, kinds, sizeRank, isCombatTurn: source.*)",
+  hasAttack: "tags.use.attack", hasDamage: "tags.use.hasDamage", hasSave: "tags.use.hasSave", shouldRollDamage: "tags.use.rollsDamage"
+});
+
+function deprecatedConditionName(object: object, name: string, now: string, value: () => unknown): void {
+  Object.defineProperty(object, name, { enumerable: false, configurable: true, get: () => {
+    deprecation(`midi-qol | condition data \`${name}\` is deprecated: use ${now}`, { since: RELEASES.first, until: RELEASES.renames, once: true });
+    return value();
+  },
+  // Code that sets it (a module's midi-qol.conditionData hook) sets a plain value in its place
+  set: (given: unknown) => { Object.defineProperty(object, name, { value: given, writable: true, enumerable: true, configurable: true }); } });
+}
+
+/** The kind of roll a roll's message is, as rules name it (event.kind): attack, save, check, skill, tool, damage, death, concentration */
+function rollKindOf(messageData: unknown): string | undefined {
+  if (foundry.utils.getProperty(messageData as object, "flags.midi-qol.isConcentrationCheck")) return "concentration";
+  const rolled = dnd5eRollType(messageData);
+  return rolled === "ability" ? "check" : rolled;
+}
+
 /** A value of a condition's data worked out when first read, then kept (most conditions read few of them) */
 function lazyValue(object: object, key: string, make: () => unknown): void {
   let made: unknown, done = false;
@@ -5682,12 +5731,14 @@ function conditionCreature(view: Record<string, unknown>, doc: TokenDocument.Imp
   self: { doc?: TokenDocument.Implementation, actor?: Actor.Implementation }): Record<string, unknown> {
   const define = (key: string, get: () => unknown) => { if (!(key in view)) lazyValue(view, key, get); };
   const isSelf = (!!doc && doc === self.doc) || (!!creature && creature === self.actor);
+  define("actor", () => creature);
   define("token", () => doc);
   define("uuid", () => doc?.uuid);
   define("raceOrType", () => creature ? raceOrType(creature) : "");
   define("typeOrRace", () => creature ? typeOrRace(creature) : "");
   define("kinds", () => creatureKinds(creature));
   define("sizeRank", () => sizeRankOf(creature));
+  define("isCombatTurn", () => !!doc && !!game.combat?.started && game.combat.combatant?.tokenId === doc.id);
   define("isSelf", () => isSelf);
   define("isAlly", () => isSelf || (!!doc && !!self.doc && doc.disposition === self.doc.disposition));
   const sees = (viewer: TokenDocument.Implementation | undefined, seen: TokenDocument.Implementation | undefined) => {
@@ -5703,19 +5754,24 @@ function conditionCreature(view: Record<string, unknown>, doc: TokenDocument.Imp
 
 /**
  * The creatures of a condition, by the same names wherever one is evaluated:
- * - `source`: the creature using the activity now (the attacker, the caster); the top-level roll data is its own;
- * - `target`: the creature it is done to (the condition's target, with how it stands to `self`);
+ * - `source`: the creature doing what the condition is about (`data.source`; else the use's user, whose top-level
+ *   roll data it is); none without either: never `self` by default;
+ * - `target`: the creature it is done to, or happens to (the condition's target, with how it stands to `self`);
  * - `self`: the creature whose condition this is (`data.self`: a reactor, an effect's bearer), else the source;
  * - `origin`: the creature whose use applied the effect the condition is on (`data.effect`);
- * - `creature`: the creature a rule's event is about (`data.creature`).
+ * - `near`: a near rule's creature, the one beside its holder (`data.near`).
  */
 function addConditionCreatures(rollData: Record<string, unknown>, data: Parameters<typeof createConditionData>[0], actor: Actor.Implementation | undefined): void {
   const docOf = (ref: unknown): TokenDocument.Implementation | undefined => {
     if (!ref) return undefined;
     try { return tokenFor(ref as Parameters<typeof tokenFor>[0]); } catch { return undefined; }
   };
-  const sourceDoc = data.workflow?.token?.document ?? docOf(data.token) ?? docOf(actor);
-  const selfDoc = data.self ? docOf(data.self) : sourceDoc;
+  const userDoc = data.workflow?.token?.document ?? docOf(data.token) ?? docOf(actor);
+  // The source: as given, else the use's user (the top-level roll data's creature) when there is a use
+  const given = data.source;
+  const sourceDoc = given ? docOf(given) : data.workflow ? userDoc : undefined;
+  const sourceActor = given ? (given instanceof Actor ? given : sourceDoc?.actor ?? undefined) as Actor.Implementation | undefined : data.workflow ? actor : undefined;
+  const selfDoc = data.self ? docOf(data.self) : userDoc;
   const selfActor = (data.self instanceof Actor ? data.self : selfDoc?.actor) ?? (data.self ? undefined : actor);
   const self = { ...(selfDoc ? { doc: selfDoc } : {}), ...(selfActor ? { actor: selfActor as Actor.Implementation } : {}) };
   const creature = (doc: TokenDocument.Implementation | undefined, of: Actor.Implementation | undefined) =>
@@ -5723,8 +5779,8 @@ function addConditionCreatures(rollData: Record<string, unknown>, data: Paramete
   // Made when first read: most conditions read none of them
   const lazy = (key: string, make: () => unknown) => lazyValue(rollData, key, make);
   // An NPC's roll data has a `source` of its own (its book): the creature takes the name (nothing reads the book here)
-  lazy("source", () => creature(sourceDoc, actor));
-  lazy("self", () => self.doc === sourceDoc && self.actor === actor ? rollData.source : creature(selfDoc, selfActor as Actor.Implementation | undefined));
+  if (sourceDoc || sourceActor) lazy("source", () => creature(sourceDoc, sourceActor));
+  lazy("self", () => (sourceDoc || sourceActor) && self.doc === sourceDoc && self.actor === sourceActor ? rollData.source : creature(selfDoc, selfActor as Actor.Implementation | undefined));
   const target = rollData.target as Record<string, unknown> | undefined;
   if (target && data.target) {
     const targetDoc = tokenOf(docOf(data.target))?.document ?? docOf(data.target);
@@ -5732,8 +5788,16 @@ function addConditionCreatures(rollData: Record<string, unknown>, data: Paramete
   }
   const known = data.origin;
   if (known) lazy("origin", () => creature(docOf(known), known));
-  const about = data.creature;
-  if (about) lazy("creature", () => { const doc = docOf(about); return creature(doc, (about instanceof Actor ? about : doc?.actor ?? undefined) as Actor.Implementation | undefined); });
+  const near = data.near;
+  if (near) {
+    // How far from where the near rule measures (its holder, or its effect's origin): given in the extra data
+    const distance = (rollData.near as { distance?: number } | undefined)?.distance;
+    lazy("near", () => {
+      const view = creature(near, near.actor as Actor.Implementation | undefined);
+      if (distance !== undefined) view.distance = distance;
+      return view;
+    });
+  }
   const effectOrigin = known ? undefined : data.effect?.origin;
   if (effectOrigin) lazy("origin", () => {
     let found: unknown;
@@ -5766,8 +5830,10 @@ export function createConditionData(data: {
   self?: TokenOrDocument | Actor.Implementation,
   /** The creature whose use applied the effect the condition is on, when the caller knows it (else `effect`'s origin) */
   origin?: Actor.Implementation,
-  /** The creature a rule's event is about (the mover, the creature in an area, a near rule's creature): `creature` */
-  creature?: TokenOrDocument | Actor.Implementation,
+  /** Who does what the condition is about, when not the use's user (lib/entries/engine.ts eventSource) */
+  source?: TokenOrDocument | Actor.Implementation,
+  /** A near rule's creature (the one beside its holder): `near` */
+  near?: TokenDocument.Implementation,
 }) {
   const actor = data.workflow?.actor ?? data.actor;
   let item: Item.Implementation | undefined;
@@ -5786,14 +5852,19 @@ export function createConditionData(data: {
   rollData = foundry.utils.mergeObject(rollData, data.extraData ?? {});
   rollData.isAttuned = rollData.item?.attuned || rollData.item?.attunement === "";
   rollData.options = data?.options;
-  rollData.isConcentrationCheck = foundry.utils.getProperty(rollData, "options.messageData.flags.midi-qol.isConcentrationCheck");
-  rollData.isDeathSave = dnd5eRollType(foundry.utils.getProperty(rollData, "options.messageData")) === "death";
-  rollData.actor = {};
-  rollData.actor.raceOrType = actor ? raceOrType(actor) : "";
-  rollData.actor.typeOrRace = actor ? typeOrRace(actor) : "";
-  rollData.actor.kinds = creatureKinds(actor);
-  // Sizes compared as numbers (dnd5e's actorSizes numerical: tiny 0 ... gargantuan 5): `target.sizeRank <= actor.sizeRank`
-  rollData.actor.sizeRank = sizeRankOf(actor);
+  // The roll's kind as rules read it (event.kind), for a condition on a roll that no rule's event carries
+  const rollKind = rollKindOf(foundry.utils.getProperty(rollData, "options.messageData"));
+  if (rollKind && !rollData.event) rollData.event = { kind: rollKind };
+  deprecatedConditionName(rollData, "isConcentrationCheck", "event.kind === 'concentration'", () => rollKind === "concentration");
+  deprecatedConditionName(rollData, "isDeathSave", "event.kind === 'death'", () => rollKind === "death");
+  // The user's facts are its creature's (source): `actor` keeps only the deprecated names
+  const actorFacts = {};
+  deprecatedConditionName(actorFacts, "raceOrType", "source.raceOrType", () => actor ? raceOrType(actor) : "");
+  deprecatedConditionName(actorFacts, "typeOrRace", "source.typeOrRace", () => actor ? typeOrRace(actor) : "");
+  deprecatedConditionName(actorFacts, "kinds", "source.kinds", () => creatureKinds(actor));
+  deprecatedConditionName(actorFacts, "sizeRank", "source.sizeRank", () => sizeRankOf(actor));
+  deprecatedConditionName(actorFacts, "isCombatTurn", "source.isCombatTurn", () => !!game.combat?.combatant && game.combat.combatant.tokenId === data.workflow?.token?.id);
+  rollData.actor = actorFacts;
   // Every item's roll data: costly, and few conditions ask (read when first asked for)
   lazyValue(rollData, "items", () => actor?.items?.map(i => itemConditionData(i)) ?? []);
   lazyValue(rollData, "equippedItems", () => (rollData.items as { equipped?: boolean }[]).filter(i => i.equipped));
@@ -5809,16 +5880,17 @@ export function createConditionData(data: {
           get system() { return theTargetActor?.system },
           ...theTargetActor?.getRollData()
         };
-        rollData.targetUuid = data.targetUuid ?? theTarget.uuid
-        rollData.targetId = theTarget.id;
-        rollData.targetActorUuid = theTargetActor?.uuid;
-        rollData.targetActorId = theTargetActor?.id;
-        rollData.raceOrType = theTargetActor ? raceOrType(theTargetActor) : "";
-        rollData.typeOrRace = theTargetActor ? typeOrRace(theTargetActor) : "";
+        const targetUuid = data.targetUuid ?? theTarget.uuid;
+        deprecatedConditionName(rollData, "targetUuid", "target.uuid", () => targetUuid);
+        deprecatedConditionName(rollData, "targetId", "target.token.id", () => theTarget.id);
+        deprecatedConditionName(rollData, "targetActorUuid", "target.actor.uuid", () => theTargetActor?.uuid);
+        deprecatedConditionName(rollData, "targetActorId", "target.actor.id", () => theTargetActor?.id);
         rollData.target.raceOrType = theTarget.actor ? raceOrType(theTargetActor) : "";
         rollData.target.typeOrRace = theTarget.actor ? typeOrRace(theTargetActor) : "";
-        // The target's, as raceOrType is: the creature a condition is about
-        rollData.kinds = rollData.target.kinds = creatureKinds(theTargetActor);
+        rollData.target.kinds = creatureKinds(theTargetActor);
+        deprecatedConditionName(rollData, "raceOrType", "target.raceOrType", () => rollData.target.raceOrType);
+        deprecatedConditionName(rollData, "typeOrRace", "target.typeOrRace", () => rollData.target.typeOrRace);
+        deprecatedConditionName(rollData, "kinds", "target.kinds (or isA)", () => rollData.target.kinds);
         rollData.target.sizeRank = sizeRankOf(theTargetActor);
         rollData.target.name = theTarget.name ?? theTargetActor?.name;
         const conditionTarget = rollData.target;
@@ -5836,8 +5908,11 @@ export function createConditionData(data: {
         const drawnTarget = tokenOf(theTarget);
         rollData.target.canSense = !!drawnTarget && data.workflow?.targetsCanSense?.has(drawnTarget);
         rollData.target.canSee = !!drawnTarget && data.workflow?.targetsCanSee?.has(drawnTarget);
-        rollData.canSense = !!drawnTarget && data.workflow?.tokenCanSense?.has(drawnTarget);
-        rollData.canSee = !!drawnTarget && data.workflow?.tokenCanSee?.has(drawnTarget);
+        // The source's senses of the target (a condition's `canSee` is the helper: these were never reached by one)
+        const sourceSenses = !!drawnTarget && data.workflow?.tokenCanSense?.has(drawnTarget);
+        const sourceSees = !!drawnTarget && data.workflow?.tokenCanSee?.has(drawnTarget);
+        deprecatedConditionName(rollData, "canSense", "tags.relation.canSense", () => sourceSenses);
+        deprecatedConditionName(rollData, "canSee", "tags.relation.canSee", () => sourceSees);
         if (theTarget) rollData.target.isCombatTurn = game.combat?.combatant?.tokenId === theTarget.id;
       }
     }
@@ -5865,10 +5940,11 @@ export function createConditionData(data: {
         effect?.system?.rider?.statuses?.forEach((rider: string) => (rollData.riderStatuses[rider] = true));
       });
       rollData.otherDamageActivity = data.workflow?.otherActivity;
-      rollData.hasSave = data.workflow.hasSave;
-      rollData.shouldRollDamage = data.workflow.shouldRollDamage;
-      rollData.hasAttack = data.workflow.activity.attack;
-      rollData.hasDamage = data.workflow.activity.hasDamage;
+      const useOf = data.workflow;
+      deprecatedConditionName(rollData, "hasSave", "tags.use.hasSave", () => useOf.hasSave);
+      deprecatedConditionName(rollData, "shouldRollDamage", "tags.use.rollsDamage", () => useOf.shouldRollDamage);
+      deprecatedConditionName(rollData, "hasAttack", "tags.use.attack", () => useOf.activity.attack);
+      deprecatedConditionName(rollData, "hasDamage", "tags.use.hasDamage", () => useOf.activity.hasDamage);
       // Tags, worked out when read: about the target when there is one
       const workflow = data.workflow;
       const tagTarget = data.target ? tokenFor(data.target) : undefined;
@@ -5892,16 +5968,15 @@ export function createConditionData(data: {
     if (data.effect) {
       rollData.effect = data.effect;
       // DAE rewrites @stackCount on a deep clone that never reaches effect.system.changes, so supply it here.
-      rollData.stackCount = getEffectStackCount(data.effect, tokenOf(tokenFor(actor ?? undefined, { create: true })));
+      const effect = data.effect;
+      lazyValue(rollData, "stackCount", () => getEffectStackCount(effect, tokenOf(tokenFor(actor ?? undefined, { create: true }))));
     }
-    if (game.combat) {
-      const combat = game.combat;
-      rollData.combatRound = combat.round;
-      rollData.combatTurn = combat.turn;
-      rollData.combatTime = combat.round + (combat.turn ?? 0) / 100;
-      rollData.actor.isCombatTurn = combat.combatant?.tokenId === data.workflow?.token?.id;
-      rollData.isCombatTurn = rollData.actor.isCombatTurn;
-    } else rollData.combatTime = 0;
+    // The running combat is the `combat` helper's (combat.round, combat.turn)
+    const combat = game.combat;
+    deprecatedConditionName(rollData, "combatRound", "combat.round", () => combat?.round);
+    deprecatedConditionName(rollData, "combatTurn", "combat.turn", () => combat?.turn);
+    deprecatedConditionName(rollData, "combatTime", "combat.round + combat.turn / 100", () => combat ? combat.round + (combat.turn ?? 0) / 100 : 0);
+    deprecatedConditionName(rollData, "isCombatTurn", "source.isCombatTurn", () => !!combat?.combatant && combat.combatant.tokenId === data.workflow?.token?.id);
     rollData.CONFIG = CONFIG;
     rollData.CONST = {};
     let exclusions: string[] = ["DOCUMENT_TYPES"];
@@ -6096,7 +6171,7 @@ export function evalCondition(condition: string | number | boolean | undefined, 
 
   } catch (err) {
     returnValue = options?.errorReturn ?? false;
-    const message = `midi-qol | evalCondition | activation condition (${condition}) error, actorUuid: ${conditionData.actorUuid} itemUuid: ${conditionData.item?.uuid} targetUuid: ${conditionData.targetUuid}`;
+    const message = `midi-qol | evalCondition | activation condition (${condition}) error, actorUuid: ${conditionData.actorUuid} itemUuid: ${conditionData.item?.uuid} targetUuid: ${conditionData.target?.uuid}`;
     TroubleShooter.recordError(err, message);
     console.warn(message, err, conditionData);
   }

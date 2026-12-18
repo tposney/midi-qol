@@ -33,7 +33,7 @@ import { finishRollNote, rollNoteMessageData, rollNoteSaveDetails, startRollNote
  *   (directRoll), on its owner's client.
  * - `action`: an action a creature can take (Ensnaring Strike's "free", Web's "break"): the effect's `action` entries
  *   are listed on a card at the bearer's turn start; taking one (the card's button, or MidiQOL.entries.takeAction)
- *   spends the taker's action and runs the entry with the taker as the event's actor. `who` says who may take it:
+ *   spends the taker's action and runs the entry, the taker the source and the bearer the target. `who` says who may take it:
  *   the bearer, or a near spec (`{ within: "reach", of: "bearer" }`), or a list of both. `within: "reach"` is the taker's
  *   melee reach.
  */
@@ -137,7 +137,7 @@ export async function activityRollAction(run: ActionRun): Promise<ActionResult> 
     console.warn(`midi-qol | entry ${run.found.entry.id}: no activity ${ref}`);
     return;
   }
-  // `to`: whom (as `for` elsewhere: self, target, taker...), else the event's target, the use's targets or the bearer;
+  // `to`: whom (as `for` elsewhere: self, source, target...), else the event's target, the use's targets or the bearer;
   // "area": the creatures in the event's area, the use's cover measured from its centre and its counts as @trigger.area
   // `place: "area"`: an area activity's own template placed at the event's area's centre, its targets those inside it
   if (run.action.place === "area") {
@@ -194,7 +194,7 @@ async function useAtArea(activity: Activity, area: AreaSnapshot): Promise<{ succ
   return useResult(used);
 }
 
-/** A DC: a number, or a formula over the condition data (`@entry.origin.dc`) */
+/** A DC: a number, or a formula over the condition data (`@origin.dc`) */
 export function dcOf(value: unknown, conditionData: Record<string, unknown>): number | undefined {
   if (typeof value === "number") return value > 0 ? value : undefined;
   if (typeof value !== "string" || !value.trim()) return undefined;
@@ -370,7 +370,10 @@ export async function takeAction(effectRef: ActiveEffect.Implementation | string
     return false;
   }
   // `outcome`: its roll is already made (the feature's own check or save activity)
-  const context: EventContext = { actor: by, event: { bearer, effect, taker: by, ...(options.outcome === undefined ? {} : { outcome: options.outcome }) } };
+  // The taker does it (the source), to the bearer (the target)
+  const target = tokenFor(bearer) ?? undefined;
+  const context: EventContext = { actor: by, source: tokenFor(by) ?? by, ...(target ? { target } : {}),
+    event: { effect, ...(options.outcome === undefined ? {} : { outcome: options.outcome }) } };
   const conditionData = conditionDataFor(f, context);
   if (!await entryHolds(f, conditionData)) return false;
   // `spent`: the action is already charged (the bearer's feature, actionFeatures)

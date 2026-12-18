@@ -4,7 +4,7 @@
 
 Other identifiers of the same items: `register(source, { <other identifier>: <identifier> })`, `of(identifier)`, `registered()` by source
 
-Defined in `module/lib/entries/rules.ts:352`
+Defined in `module/lib/entries/rules.ts:354`
 
 ## Index
 
@@ -32,7 +32,7 @@ The identifier an identifier is an alias of, if any
 
 **Returns** `string | undefined`
 
-Defined in `module/lib/entries/rules.ts:87`
+Defined in `module/lib/entries/rules.ts:88`
 
 ### register
 
@@ -51,7 +51,7 @@ Registers a source's aliases, in place of those it registered before
 
 **Returns** `() => void`: a function that takes them away
 
-Defined in `module/lib/entries/rules.ts:73`
+Defined in `module/lib/entries/rules.ts:74`
 
 ### registered
 
@@ -63,4 +63,4 @@ registered(): { [k: string]: { [x: string]: string; }; }
 
 **Returns** `{ [k: string]: { [x: string]: string; }; }`
 
-Defined in `module/lib/entries/rules.ts:352`
+Defined in `module/lib/entries/rules.ts:354`

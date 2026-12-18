@@ -11,6 +11,12 @@ export declare function isActivityRef(action: Record<string, unknown>): boolean;
  * Ooze Cube's entry using its Engulf's save)
  */
 export declare function entryActivity(f: FoundEntry, ref: string, itemIdentifier?: unknown): Activity | undefined;
+/** A random unoccupied space within `within` feet (default 30) of the creature's token, for a summon's creatures */
+export declare function randomPlace(actor: Actor.Implementation | undefined | null, within: unknown): {
+    x: number;
+    y: number;
+    elevation: number;
+} | undefined;
 /**
  * `{ type: "use", activity: "<id>" }` at an event that isn't a use's or an area's: the activity used against the subjects,
  * nothing consumed (a swallowed creature's damage at its swallower's turn, an effect's own save each turn)

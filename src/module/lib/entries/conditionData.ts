@@ -4,7 +4,7 @@ import { insideWhom, fitsInside } from "../../services/interactions/carried.js";
 import { movementState } from "../../services/economy/movement.js";
 import { MODULE_ID } from "../../../midi-qol.js";
 import type { Workflow } from "../../Workflow.js";
-import { canSee as midiCanSee, checkWallCollision, tokenSourceCenter } from "../../utils.js";
+import { checkWallCollision, tokenSourceCenter } from "../../utils.js";
 import { getDistance } from "../../services/distance/service.js";
 import { ledger } from "../../services/economy/ledger.js";
 import { outcomes } from "../outcomes.js";
@@ -19,19 +19,22 @@ import { effectsMatching, type EffectRef } from "../effectSource.js";
  * - `use`: the current use (activity, item, actor, token, spellLevel, targets, choices, tags);
  * - `outcome`: this target's TargetOutcome, `outcomes` every target's (by token uuid); `taken`: what this target took
  *   from the use, by damage type and `total` (after resistances; 0 before its damage is applied);
- * - `entry.origin`: the use that applied the effect (actor, item, activity, spellLevel, dc), `entry.owner`;
- * - `actor.economy`: the actor's action, bonus action and reaction this turn (`used`, `left`);
- * - helpers `nearby({ within, of, filter, wallsBlock })`, `canSee(a, b)`, `bearing(a, b)` (`{ distance, units, heading, point }`), `holding(a, ...kinds)`, `hasEffect(a, ref)`, `dice.duplicates(roll, faces)`.
- * - `near` (a near entry): `{ token, distance, ally }`, the creature the event is about (ally: its disposition is the holder's).
+ * - `origin` (a rule on an applied effect): whoever applied it, with the use's `item`, `activity`, `spellLevel`, `dc`
+ *   (originFacts); the effect itself is `effect` (`effect.origin`: what applied it, by uuid);
+ * - `self.economy`: the rule's holder's action, bonus action and reaction this turn (`used`, `left`);
+ * - helpers `nearby({ within, of, filter, wallsBlock })`, `bearing(a, b)` (`{ distance, units, heading, point }`), `holding(a, ...kinds)`, `hasEffect(a, ref)`, `dice.duplicates(roll, faces)` (and utils' condition helpers: `canSee`, `combat`...).
+ * - `near` (a near entry): its creature, as `source` and `target` are (isAlly, isSeen, token...), `distance` from where the rule measures.
  */
 
 type TokenLike = TokenDocument.Implementation | Token.Implementation | Actor.Implementation | null | undefined;
 
-function tokenDocumentOf(ref: TokenLike): TokenDocument.Implementation | undefined {
+function tokenDocumentOf(ref: TokenLike | { token?: TokenDocument.Implementation }): TokenDocument.Implementation | undefined {
   if (!ref) return undefined;
   if (ref instanceof TokenDocument) return ref;
   if (ref instanceof Actor) return tokenFor(ref as Actor.Implementation) ?? undefined;
-  return (ref as Token.Implementation).document;
+  if (ref instanceof Token) return ref.document;
+  // A condition's creature (source, target, self...): its token
+  return (ref as { token?: TokenDocument.Implementation }).token;
 }
 
 /** A target's applied damage from the use's damage list: `{ total, <type>: amount }` (healing and temporary hit points left out) */
@@ -136,16 +139,6 @@ function bearingHelper(a: TokenLike, b: TokenLike): Bearing | undefined {
   return { distance, units, heading, point, toString: () => heading === null ? point : `${distance} ${units} ${point}` };
 }
 
-function canSeeHelper(a: TokenLike, b: TokenLike): boolean {
-  const from = tokenDocumentOf(a);
-  const to = tokenDocumentOf(b);
-  if (!from || !to) return false;
-  try {
-    return midiCanSee(from, to);
-  } catch {
-    return false;
-  }
-}
 
 /** The kinds `holding` knows: dnd5e's weapon types by category, a shield, any weapon */
 const HELD_KINDS: Record<string, (type: string, itemType: string) => boolean> = {
@@ -217,7 +210,6 @@ export function entryConditionExtras(f: FoundEntry, context: EventContext, apply
   const effect = f.document instanceof ActiveEffect ? f.document : undefined;
   const extra: Record<string, unknown> = {
     nearby: nearbyFor(f.near?.token ?? f.actor ?? context.actor),
-    canSee: canSeeHelper,
     bearing: bearingHelper,
     holding: holdingHelper,
     hasEffect: hasEffectHelper,
@@ -225,9 +217,7 @@ export function entryConditionExtras(f: FoundEntry, context: EventContext, apply
     inside: insideHelper,
     // fitsInside(a, b): a fits in the room left inside b
     fitsInside: (a: TokenLike, b: TokenLike) => { const inner = tokenDocumentOf(a), outer = tokenDocumentOf(b); return !!inner && !!outer && fitsInside(inner, outer); },
-    dice: { duplicates },
-    // The running combat (its round and turn), null when none has started: `!combat` for out of combat
-    combat: game.combat?.started ? { round: game.combat.round, turn: game.combat.turn } : null
+    dice: { duplicates }
   };
   if (workflow) {
     extra.use = useView(workflow);
@@ -239,26 +229,54 @@ export function entryConditionExtras(f: FoundEntry, context: EventContext, apply
     if (target) extra.outcome = byTarget.get(target) ?? {};
     // What this target took from the use once its damage is applied, by type and in all (after resistance and
     // vulnerability): @taken.necrotic in a heal formula (Sword of Life Stealing's temporary hit points)
-    if (target && !(context.event as { damage?: { calculatedDamages?: unknown } } | undefined)?.damage?.calculatedDamages)
+    if (target && !context.taken)
       Object.defineProperty(extra, "taken", { enumerable: true, get: () => takenBy(workflow, target, context.target?.actor?.uuid ?? undefined) });
   }
   // The damage the event is about (damaged, with or without a use): what it took
-  const eventDamage = (context.event as { damage?: { calculatedDamages?: { type?: string, value?: number }[] } } | undefined)?.damage;
-  if (eventDamage?.calculatedDamages) Object.defineProperty(extra, "taken", { enumerable: true, get: () => takenByType(eventDamage.calculatedDamages) });
-  // A near entry's creature: its token, how far, and whether it is the holder's ally (same disposition)
-  if (f.near) {
-    const own = tokenFor(f.actor);
-    extra.near = { token: f.near.token, distance: f.near.distance, ally: !!own && own.disposition === f.near.token.disposition };
-  }
-  const entry: Record<string, unknown> = { owner: f.actor };
-  if (effect) entry.origin = originView(effect, applyingActivity, originActor);
+  if (context.taken) extra.taken = context.taken;
+  // A near entry's creature (createConditionData's `near`, a creature as source and target are): how far it is from
+  // where the rule measures
+  if (f.near) extra.near = { distance: f.near.distance };
+  const entry: Record<string, unknown> = {};
   // The item's automation settings (lib/entries/config.ts)
   extra.config = configValues(entryItem(f), f.entry.settings);
   return { extra, entry };
 }
 
-/** After createConditionData (which rebuilds `actor`): the actor's economy */
+/** A creature of the condition data (made when first read) given more, when it is made */
+function extendCreature(conditionData: Record<string, unknown>, key: string, extend: (creature: Record<string, unknown>) => void): void {
+  const made = Object.getOwnPropertyDescriptor(conditionData, key)?.get;
+  if (!made) return;
+  let creature: unknown, done = false;
+  Object.defineProperty(conditionData, key, { enumerable: true, configurable: true, get: () => {
+    if (!done) {
+      creature = made();
+      done = true;
+      if (creature && typeof creature === "object") extend(creature as Record<string, unknown>);
+    }
+    return creature;
+  } });
+}
+
+/** After createConditionData: the rule's holder's economy, `self.economy` (made with `self`, when first read) */
 export function addEconomy(conditionData: Record<string, unknown>, actor: Actor.Implementation | undefined): void {
-  const view = conditionData.actor;
-  if (view && typeof view === "object") (view as Record<string, unknown>).economy = economyView(actor);
+  extendCreature(conditionData, "self", self => { if (!("economy" in self)) Object.defineProperty(self, "economy", { enumerable: true, get: () => economyView(actor) }); });
+}
+
+/** After createConditionData: a rule on an applied effect's `origin` is also the use that applied it (item, activity, spellLevel, dc) */
+export function addOriginFacts(conditionData: Record<string, unknown>, effect: ActiveEffect.Implementation, applyingActivity: unknown, originActor: Actor.Implementation | undefined): void {
+  const facts = () => { const { item, activity, spellLevel, dc } = originView(effect, applyingActivity, originActor); return { item, activity, spellLevel, dc }; };
+  // No creature applied it (a macro's effect with only castData): the use's facts alone
+  if (!Object.getOwnPropertyDescriptor(conditionData, "origin")?.get) {
+    lazyFacts(conditionData, facts);
+    return;
+  }
+  extendCreature(conditionData, "origin", origin => {
+    for (const [name, value] of Object.entries(facts())) Object.defineProperty(origin, name, { value, enumerable: true, configurable: true, writable: true });
+  });
+}
+
+function lazyFacts(conditionData: Record<string, unknown>, facts: () => Record<string, unknown>): void {
+  let made: Record<string, unknown> | undefined;
+  Object.defineProperty(conditionData, "origin", { enumerable: true, configurable: true, get: () => made ??= facts() });
 }

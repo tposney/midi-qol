@@ -96,8 +96,6 @@ function sharedFields(): Fields {
     midiSteps: new ArrayField(new ObjectField(), { required: false, initial: undefined }),
     // The activity's choices (lib/choices.ts), asked in the Choices step; left out unless set
     midiChoices: new ArrayField(new ObjectField(), { required: false, initial: undefined }),
-    // The activity's entries (lib/entries): what it does at events, as data; left out unless set
-    midiEntries: new ArrayField(new ObjectField(), { required: false, initial: undefined }),
     // The activity's random table (lib/tables.ts), rolled in the RollTable step; left out unless set
     midiTable: new ObjectField({ required: false, initial: undefined }),
     overTimeProperties: new SchemaField({

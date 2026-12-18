@@ -444,7 +444,7 @@ async function effectAction(run: ActionRun) {
       foundry.utils.setProperty(data, "flags.dnd5e.dependentOn", concentration.uuid);
     } else if (typeof run.action.dependsOnItem === "string" && run.action.dependsOnItem) {
       // An effect on the creature given the copy that one of the user's items applied, named by that item's identifier
-      // (Antimagic Shot lasts while your Gut Shot does: tags.target.fromUser's lookup); not applied without it
+      // (Antimagic Shot lasts while your Gut Shot does: tags.target.fromSource's lookup); not applied without it
       const user = (run.context.workflow?.actor ?? run.found.actor) as Actor.Implementation | undefined;
       const parent = effectsFromUserItems(actor, user).find(e => e.identifier === run.action.dependsOnItem)?.effect;
       if (!parent?.uuid) continue;
@@ -467,9 +467,11 @@ async function effectAction(run: ActionRun) {
 
 /** `{ type: "table", uuid?, find?, formula?, rows?, id? }`: drawn, and the drawn row's actions run as this entry's */
 async function tableAction(run: ActionRun) {
-  const { type: _type, uuid, if: _if, then: _then, else: _else, on: _on, label: _label, as: _as, ...fields } = run.action;
+  const { type: _type, uuid, if: _if, then: _then, else: _else, on: _on, label: _label, as: _as, speaker: _speaker, ...fields } = run.action;
+  // Whom its card speaks as: `speaker` (a creature word), else the rule's creature
+  const speaker = typeof run.action.speaker === "string" ? actorsFor(run.action.speaker, run, "self")[0] : undefined;
   const declaration = { id: run.found.entry.id, ...fields, ...(typeof uuid === "string" ? { table: uuid } : {}) } as TableDeclaration;
-  const drawn = await rollTable(declaration, { workflow: run.context.workflow, rollData: run.conditionData, name: (run.found.document as { name?: string }).name });
+  const drawn = await rollTable(declaration, { workflow: run.context.workflow, rollData: run.conditionData, name: (run.found.document as { name?: string }).name, actor: speaker ?? run.found.actor ?? run.context.actor ?? undefined });
   // Its total, for the later actions (rows of our own run by the roll of a book's table drawn for its text)
   if (drawn && typeof run.action.as === "string" && run.action.as) ((run.conditionData.rolls ??= {}) as Record<string, number>)[run.action.as] = drawn.total;
   if (!drawn?.do?.length) return;

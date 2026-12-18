@@ -6388,7 +6388,7 @@ export class Workflow {
         if (!target || !target?.actor) continue;
         // saveRequested, sharing the reaction prompt
         const provokes = !this.item.flags?.[MODULE_ID]?.noProvokeReaction && !this.workflowOptions.noProvokeReaction;
-        await targetEvent(this, tokenFor(target), "saveRequested", { dc: rollDC, rollType },
+        await targetEvent(this, tokenFor(target), "saveRequested", { dc: rollDC, kind: rollType },
           provokes ? () => this.askReactionsStep(target, this.tokenUuid, this.attackRoll ?? new Roll(""), "reactionsave", { workflow: this, activity: this.activity, item: this.item }) : undefined);
 
         const saveDetails = await this.buildSaveDetailsForTarget(target, {
@@ -7351,7 +7351,7 @@ export class Workflow {
         const provokes = !options.noProvokeReaction && !this.item.flags?.[MODULE_ID]?.noProvokeReaction && !this.workflowOptions.noProvokeReaction;
         const askAttacked = !challengeModeArmorSet && !!this.attackRoll && provokes;
         const attackedResult = this.attackRoll
-          ? await targetEvent(this, targetDocument, "attacked", { roll: this.attackRoll, attackTotal, ac: targetAC, critical: this.isCritical },
+          ? await targetEvent(this, targetDocument, "attacked", { roll: this.attackRoll, total: attackTotal, ac: targetAC, critical: this.isCritical, fumble: this.isFumble },
             askAttacked ? () => this.askReactionsStep(targetToken, this.tokenUuid, this.attackRoll, "reactionattacked", reactionOptionsOf(this)) : undefined)
           : undefined;
         // An entry at attacked redirected the attack: the new target is checked in this one's place
@@ -7375,7 +7375,7 @@ export class Workflow {
         }
         if ((isHit || isHitEC) && this.activity.attack && this.attackRoll) {
           // "reaction" is reactionhit; the hit event shares its prompt
-          const result = await targetEvent(this, targetDocument, "hit", { roll: this.attackRoll, attackTotal, ac: targetAC, critical: this.isCritical },
+          const result = await targetEvent(this, targetDocument, "hit", { roll: this.attackRoll, total: attackTotal, ac: targetAC, critical: this.isCritical, fumble: this.isFumble },
             provokes ? () => this.askReactionsStep(targetToken, this.tokenUuid, this.attackRoll, "reaction", reactionOptionsOf(this)) : undefined);
           if (!Workflow.findWorkflow(this.id)) // removed meanwhile
             return;
@@ -7395,7 +7395,7 @@ export class Workflow {
           isHit = beatsAC(this.attackTotal) && result?.name !== "missed";
           if (targetEC) isHitEC = beatsEC(this.attackTotal);
         } else if (this.activity.attack && this.attackRoll) {
-          await targetEvent(this, targetDocument, "missed", { roll: this.attackRoll, attackTotal, ac: targetAC, fumble: this.isFumble },
+          await targetEvent(this, targetDocument, "missed", { roll: this.attackRoll, total: attackTotal, ac: targetAC, critical: this.isCritical, fumble: this.isFumble },
             provokes ? () => this.askReactionsStep(targetToken, this.tokenUuid, this.attackRoll, "reactionmissed", reactionOptionsOf(this)) : undefined);
         }
         // A hit rule (a critical by a margin over the AC) decides the critical

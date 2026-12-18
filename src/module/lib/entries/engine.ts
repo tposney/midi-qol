@@ -23,15 +23,16 @@ import { modelFields } from "./modelFields.js";
 import { withNamedValues } from "./namedValues.js";
 import { loadedVocabularies, registerVocabulary } from "./vocabulary.js";
 import { editorSections, registerEditorSection, unregisterEditorSection } from "./editorSections.js";
-import { entriesOfDocument, entryHomeOf, registerEntryHome, restrictEntryEditing, setEntryHomesListener } from "./homes.js";
+import { activityEntries, entriesOfDocument, entryHomeOf, registerEntryHome, restrictEntryEditing, setEntryHomesListener } from "./homes.js";
 import { engineWho } from "./names.js";
 import { documentRulesInWords } from "./rulesSummary.js";
 import { registerTriggers, triggersFor } from "./triggerTypes.js";
-import { addEconomy, entryConditionExtras } from "./conditionData.js";
+import { addEconomy, addOriginFacts, entryConditionExtras } from "./conditionData.js";
+import { MIDI_EVENT_FIELDS, type EventFields } from "./eventFields.js";
 import { hasRules, itemOfEffect, matchesRole, ruleFor } from "./rules.js";
 import { askEntryChoice, askEntryChoicesTogether, emptyMulti, nothingToChoose as noChoices, targetShare, type ChoiceDeclaration, type ChoiceSubjects, type ChoiceValue } from "../choices.js";
 import { askOfferChoices, offerName, costAllows, editToggles, listToggles, offerOption, payEntryConsumption, payEntryPools, refundEntryPools, setToggle, spendEntryCost, toggleOn, type PoolReceipt } from "./offers.js";
-import { belongsToItem } from "../useCause.js";
+import { belongsToItem, useCause } from "../useCause.js";
 import { takenSinceTurn } from "../takenSinceTurn.js";
 import { isAreaEvent } from "./regionRuleEntries.js";
 
@@ -48,12 +49,20 @@ import { isAreaEvent } from "./regionRuleEntries.js";
  */
 
 export interface EventContext {
-  /** The creature the event is about: the bearer at its turn, the user of a use, the roller of a roll */
+  /** The creature the event is raised for: whose rules answer (the bearer at its turn, the user of a use, the roller of a roll) */
   actor: Actor.Implementation;
   workflow?: Workflow;
   activity?: Activity;
   item?: Item.Implementation;
+  /**
+   * Who does what the event is about (`source` in conditions and actions): the use's user when absent and there is
+   * a use; none without one (eventSource)
+   */
+  source?: TokenDocument.Implementation | Actor.Implementation;
+  /** Who it is done to, or who it happens to (`target`): the attacked or damaged creature, the anchor, the creature in an area */
   target?: TokenDocument.Implementation;
+  /** What the target took by type and in all, its damage applied (`damaged`): `taken` in conditions */
+  taken?: Record<string, number>;
   /** The event's own data, `event` in conditions */
   event?: Record<string, unknown>;
   combat?: Combat.Implementation | null;
@@ -134,6 +143,8 @@ export interface EventRecord { id: string, label: string, sentence?: string, ste
 export interface EventDefinition {
   label?: string;
   wording?: EventWording;
+  /** What it gives its rules (source, target, event fields), for the reference and the editor */
+  fields?: EventFields;
   /** Collects the entries for the event; the default collects by `who` (this, owner, bearer) */
   collect?: (context: EventContext, eventId: string) => FoundEntry[];
 }
@@ -182,6 +193,11 @@ const CONTROL_KEYS = new Set(["if", "then", "else"]);
 export function registerEvent(id: string, definition: EventDefinition = {}): () => void {
   events.set(id, definition);
   return () => { events.delete(id); };
+}
+
+/** What an event gives its rules: its registration's, else midi's own table (eventFields.ts) */
+export function eventFields(id: string): EventFields | undefined {
+  return events.get(id)?.value?.fields ?? MIDI_EVENT_FIELDS[id];
 }
 
 const eventWordings = new Map<string, EventWording>();
@@ -448,7 +464,7 @@ export function registerActivityEntryReader(id: string, reader: (activity: Activ
 
 /** An activity's own entries and those its other forms are read as */
 function activityEntryList(activity: Activity): Entry[] {
-  const list = entriesOf(activity.midiEntries);
+  const list = entriesOf(activityEntries(activity));
   for (const reader of activityReaders.entries()) {
     try {
       list.push(...reader.value(activity));
@@ -494,7 +510,9 @@ const listens = (entry: Entry, eventId: string) => [entry.on].flat().includes(ev
  * the effect as it was. Conditions, limits and offers as any event.
  */
 export async function runEffectEvent(eventId: string, effect: ActiveEffect.Implementation, actor: Actor.Implementation, event: Record<string, unknown> = {}): Promise<EntryRunResult[]> {
-  const context: EventContext = { actor, event: { ...event, effect } };
+  // What happens to the effect happens to its bearer: the target
+  const target = tokenFor(actor) ?? undefined;
+  const context: EventContext = { actor, ...(target ? { target } : {}), event: { ...event, effect } };
   const results: EntryRunResult[] = [];
   for (const f of effectEntries(effect, actor).filter(f => listens(f.entry, eventId))) {
     const conditionData = conditionDataFor(f, context);
@@ -833,6 +851,18 @@ function standInObjectEntries(context: EventContext): FoundEntry[] {
   return entriesOfDocument(object as never).map(entry => ({ entry, home: "object" as const, document: object, who: { is: "owner" as const }, actor: context.actor }));
 }
 
+/**
+ * Who does what the event is about: the raiser's `source`, else the use's user (its token when it has one); none
+ * without a use, so `source` is never the rule's own creature by default
+ */
+export function eventSource(context: EventContext): TokenDocument.Implementation | Actor.Implementation | undefined {
+  if (context.source) return context.source;
+  const workflow = context.workflow;
+  if (!workflow?.actor) return undefined;
+  const token = workflow.token as { document?: TokenDocument.Implementation } | TokenDocument.Implementation | undefined;
+  return (token instanceof TokenDocument ? token : token?.document) ?? workflow.actor;
+}
+
 /* Near: entries with `who: { within, of, filter }` on the creatures around the one the event is about */
 
 /** The token a event is about: its target, the use's token, else the actor's first on the viewed scene */
@@ -871,7 +901,7 @@ function nearEntries(context: EventContext, eventId: string): FoundEntry[] {
       const within = who.within === "reach" ? reachOf(holder) : Number(who.within);
       const distance = from === about ? 0 : getDistance(from, about, { wallsBlock: false });
       if (distance < 0 || distance > within) continue;
-      list.push({ ...f, near: { creature: context.actor, token: about, distance } });
+      list.push({ ...f, near: { creature: (about.actor ?? context.actor) as Actor.Implementation, token: about, distance } });
     }
   }
   return list;
@@ -1174,24 +1204,24 @@ export async function changeCreatureCount(actor: Actor.Implementation, context: 
 export function conditionDataFor(f: FoundEntry, context: EventContext): Record<string, unknown> {
   const effect = f.document instanceof ActiveEffect ? f.document : undefined;
   const { extra, entry } = entryConditionExtras(f, context, effect ? applyingActivity(effect) : undefined, effect ? originActor(effect) : undefined);
-  const event = context.event as { creature?: Actor.Implementation, creatureToken?: TokenDocument.Implementation } | undefined;
-  const about = f.near?.token ?? f.near?.creature ?? event?.creatureToken ?? event?.creature;
+  const source = eventSource(context);
   const data = createConditionData({
     workflow: context.workflow, actor: f.actor ?? context.actor, activity: context.activity, item: context.item,
     ...(context.target ? { target: context.target } : {}),
     // The creature that has the entry, and whose use applied its effect
-    ...(f.actor ? { self: f.actor } : {}), ...(effect ? { origin: originActor(effect) } : {}),
-    // The creature the event is about: a near rule's (the one beside its holder), else the event's
-    ...(about ? { creature: about } : {}),
+    ...(f.actor ? { self: f.actor } : {}), ...(effect ? { origin: originActor(effect), effect } : {}),
+    ...(source ? { source } : {}),
+    // A near rule's creature (the one beside its holder): `near`
+    ...(f.near ? { near: f.near.token } : {}),
     extraData: {
-      // Named even when the event is about no creature, so a condition can ask (`creature?.isAlly`)
-      ...(about ? {} : { creature: undefined }),
+      // Named even when the event has none, so a condition can ask (`source?.isAlly`)
+      ...(source ? {} : { source: undefined }), ...(context.target ? {} : { target: undefined }),
       ...extra,
       takenSinceTurn: takenSinceTurn(f.actor ?? context.actor),
       // The counter action's counts by name: the creature's for this turn or round, the event's area's, the rule's own on its effect
       counts: { ...tallyValues(storedTallies(f.actor ?? context.actor), Object.values(currentStamps(context))),
         ...((context.event?.area as { counts?: Record<string, number> } | undefined)?.counts ?? {}), ...(effect ? entryState(effect, f.entry.id) : {}) },
-      event: f.near ? { ...context.event, creature: f.near.creature, creatureToken: f.near.token, distance: f.near.distance } : context.event ?? {},
+      event: context.event ?? {},
       // The use's targets (a condition about any of them: "a target is missing hit points")
       ...(context.workflow ? { targets: targetsData(context.workflow) } : {}),
       entry: { ...entry, id: f.entry.id, self: documentUuid(f.document), home: f.home, counts: effect ? entryState(effect, f.entry.id) : {} },
@@ -1201,6 +1231,7 @@ export function conditionDataFor(f: FoundEntry, context: EventContext): Record<s
     }
   });
   addEconomy(data, f.actor ?? context.actor);
+  if (effect) addOriginFacts(data, effect, applyingActivity(effect), originActor(effect));
   // Someone else's entry at a use's event (a target's, a near creature's): its @abilities, @prof... are its own, not the user's
   if (f.actor && context.workflow && f.actor !== context.workflow.actor) {
     const own = f.actor.getRollData() as Record<string, unknown>;
@@ -1487,6 +1518,9 @@ export interface CastingOffer { key: string, found: FoundEntry, conditionData: R
 /** The casting offers this use has: the actor's entries with offer "casting" whose condition holds as the use starts */
 export async function castingOffers(context: EventContext): Promise<CastingOffer[]> {
   const { actor } = context;
+  // An effect's repeat (Slow's turn-end save) is no casting: nothing is chosen as it starts. An area's or a chain's use
+  // is part of its cast (Careful Spell at Spirit Guardians' first save), asked once there
+  if (context.workflow && useCause(context.workflow) === "overTime") return [];
   const own = context.activity?.item ?? context.item;
   const all: FoundEntry[] = [];
   if (own) all.push(...itemEntries(own, actor));
@@ -1542,8 +1576,8 @@ export async function acceptCasting(offers: readonly CastingOffer[], context: Ev
 function offerDetail(eventId: string, context: EventContext): string | undefined {
   const workflow = context.workflow;
   const say = (key: string, data: Record<string, string>) => game.i18n?.format(`midi-qol.Entries.Offer.${key}`, data) ?? "";
-  // An event about another creature (a movement event's): which one
-  const creature = (context.event as { creatureToken?: { name?: string | null } } | undefined)?.creatureToken;
+  // An event about another creature (a movement event's): which one, its source or else its target
+  const creature = [eventSource(context), context.target].find(c => !!c && (c instanceof Actor ? c : c.actor) !== context.actor);
   if (!workflow) return creature?.name ? say("Creature", { name: creature.name }) : undefined;
   const dice = (roll: Roll) => roll.dice.map(die => `${die.number}d${die.faces}: ${die.results.filter(r => r.active).map(r => r.result).join(", ")}`).join("; ");
   if (eventId === "use.damageRolled" || eventId === "use.damageRoll") {

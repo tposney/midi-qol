@@ -90,7 +90,7 @@ Laid out as Foundry's API reference is: namespaces, classes, functions and varia
 | [Services](services.md) | 46 |
 | [Rule events](rule-events.md) | 58 |
 | [Rule actions](rule-actions.md) | 41 |
-| [Tags](tags.md) | 50 |
+| [Tags](tags.md) | 54 |
 | [Hooks](hooks.md) | 63 |
 | [Deprecated](deprecated.md) | 106 names not described here |
 
@@ -106,7 +106,7 @@ How many names the source describes. The rest are listed in [Missing comments](m
 | Class members | 250 | 527 |
 | Points | 5 | 5 |
 | Services | 47 | 47 |
-| Rule events | 58 | 58 |
+| Rule events | 63 | 63 |
 | Rule actions | 39 | 41 |
-| Tags | 50 | 50 |
+| Tags | 53 | 54 |
 | Hooks | 12 | 63 |

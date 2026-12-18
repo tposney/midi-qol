@@ -136,7 +136,8 @@ services.register("responses", "my-module.onlyMagicWeapons", {
 ```
 
 Rules do the same at the `reactionOffers` event (raised for the reacting creature while its prompt is made;
-`event.reaction` the trigger, `creature` where it comes from, `event.cause` what asked for an opportunity
+`event.reaction` the trigger, `source` the creature it comes from (the attacker, the mover, the caster), `target`
+the creature it was done to (none for a cast), `event.cause` what asked for an opportunity
 attack: `leavesReach`, or a rule's event such as `entersReach`) with the `reactionOffers` action: `replace` drops the
 activities offered, `keep` / `remove` filter them, `add` offers the creature's own activities it can use now. Each
 condition reads `offered.activity`, `offered.item`, `offered.castingTime` and `offered.singleTarget`. War Caster's

@@ -1808,8 +1808,14 @@ export declare function getSaveRollModeFor(abilityId: string): "public" | "gm" |
  * @param abilityId the check's ability
  */
 export declare function getCheckRollModeFor(abilityId: string): "public" | "gm" | "blind";
-/** Whether `action`'s keybinding (midi-qol's by default, or another namespace's such as dnd5e's) is held for `event`. */
-export declare function areMidiKeysPressed(event: AugmentedEvent | undefined, action: string, namespace?: string): boolean;
+/**
+ * Whether `action`'s keybinding (midi-qol's by default, or another namespace's such as dnd5e's) is held for `event`.
+ * With no event, false, unless `held` asks for the keys held now (a use started where no click is passed: a hotbar
+ * macro, another module's HUD). Not for rolls an automation makes, where a key held by chance would change them.
+ */
+export declare function areMidiKeysPressed(event: AugmentedEvent | undefined, action: string, namespace?: string, { held }?: {
+    held?: boolean;
+}): boolean;
 /** `filter`: which of the creatures in range it may take (the activity's target condition) */
 export declare function setRangedTargets(tokenToUse: Token.Implementation, targetDetails: Activity["target"], filter?: (token: TokenOrDocument) => boolean): boolean;
 export declare function updateUserTargets(targetIds: (string | null | undefined)[]): void;

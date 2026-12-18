@@ -51,7 +51,7 @@ export function formatRuleText(value: unknown, options: RuleTextOptions = {}): s
 
 /**
  * Rule text read back: strict JSON, or with unquoted keys, single-quoted strings, trailing commas and comments
- * (`//`, `/* *\/`). Throws a SyntaxError naming the line and column.
+ * (`//`, `/* *\/`). Throws a SyntaxError naming the line and column, with the character `offset`.
  * @param text the text
  */
 export function parseRuleText(text: string): unknown {
@@ -62,7 +62,7 @@ export function parseRuleText(text: string): unknown {
     const before = text.slice(0, at);
     const line = before.split("\n").length;
     const column = at - before.lastIndexOf("\n");
-    throw new SyntaxError(`${what} at line ${line}, column ${column}`);
+    throw Object.assign(new SyntaxError(`${what} at line ${line}, column ${column}`), { offset: at });
   };
   const space = () => {
     for (;;) {

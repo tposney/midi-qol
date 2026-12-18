@@ -2,7 +2,7 @@ import { MODULE_ID } from "../../../midi-qol.js";
 import type { Entry } from "./types.js";
 import { isEntry } from "./types.js";
 
-/* Where entries are kept: an activity's `midiEntries`, an item's or effect's flags, a module's own documents */
+/* Where entries are kept: an activity's, an item's or an effect's flags (ENTRIES_PATH), a module's own documents */
 
 /** The item an entry document belongs to (itself, an activity's, an item effect's); none for an effect on an actor */
 export function entryRoot(document: EntryDocument): Item.Implementation | undefined {
@@ -43,9 +43,18 @@ export function canEditEntries(document: { isOwner?: boolean } | null | undefine
   return ![...editGuards.values()].some(guard => guard(document) === false);
 }
 
-/** Whether a document keeps its entries in `midiEntries` (an activity), else in its midi flags */
-export function isActivity(document: EntryDocument): document is EntryDocument & { midiEntries?: unknown[], item?: Item.Implementation } {
-  return "midiEntries" in document || (document as { documentName?: string }).documentName === "Activity";
+/** Where an activity, an item or an effect keeps its entries (written out: this module loads before MODULE_ID is set) */
+export const ENTRIES_PATH = "flags.midi-qol.entries";
+
+/** An activity's entries (its flags, as an item's and an effect's), from the activity or its data */
+export function activityEntries(activity: unknown): unknown[] | undefined {
+  const list: unknown = foundry.utils.getProperty(activity as object, ENTRIES_PATH);
+  return Array.isArray(list) ? list : undefined;
+}
+
+/** Whether a document is an activity (dnd5e's pseudo-document) */
+export function isActivity(document: EntryDocument): document is EntryDocument & { item?: Item.Implementation } {
+  return (document as { documentName?: string }).documentName === "Activity";
 }
 
 /**
@@ -81,6 +90,6 @@ export function entryHomeOf(document: unknown): EntryHomeProvider | undefined {
 
 export function entriesOfDocument(document: EntryDocument): Entry[] {
   const provider = entryHomeOf(document);
-  const list = provider ? foundry.utils.getProperty(document, provider.path) : isActivity(document) ? document.midiEntries : document.getFlag?.(MODULE_ID, "entries");
+  const list = foundry.utils.getProperty(document, provider?.path ?? ENTRIES_PATH);
   return Array.isArray(list) ? foundry.utils.deepClone(list).filter(isEntry) : [];
 }

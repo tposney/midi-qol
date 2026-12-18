@@ -1,5 +1,5 @@
 /*
- * The entry format. An entry is data on an activity (`midiEntries`), an item, an effect or an actor (`flags.midi-qol.entries`):
+ * The entry format. An entry is data on an activity, an item, an effect or an actor (`flags.midi-qol.entries`):
  * at an event, for whom, if a condition holds, within a limit, it runs its actions, each a contribution to a service
  * or a step change.
  */

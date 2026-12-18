@@ -2,6 +2,7 @@ import { effectSource } from "../effectSource.js";
 import type { Entry } from "./types.js";
 import type { ConfigField } from "./config.js";
 import { applyingActivity, invalidateEntryHomes } from "./engine.js";
+import { activityEntries } from "./homes.js";
 import { byPriority, sourceOn } from "./sources.js";
 export * from "./sources.js";
 
@@ -174,10 +175,10 @@ export function automatedBy(item: ItemLike): string | undefined {
   const midi = flags["midi-qol"] as { entries?: unknown[], onUseMacroName?: string } | undefined;
   if (midi?.onUseMacroName?.trim()) return "macro";
   if (midi?.entries?.length) return "entries";
-  const activities = (item.system as { activities?: Iterable<{ midiEntries?: unknown[] }> }).activities;
+  const activities = (item.system as { activities?: Iterable<{ flags?: unknown }> }).activities;
   // What an overlay added is the overlay's, not the item's own
   const own = (flags: unknown) => !(flags as Record<string, { overlayPart?: unknown } | undefined> | undefined)?.["midi-qol"]?.overlayPart;
-  for (const activity of activities ?? []) if (activity.midiEntries?.length && own((activity as { flags?: unknown }).flags)) return "entries";
+  for (const activity of activities ?? []) if (activityEntries(activity)?.length && own(activity.flags)) return "entries";
   // An enchantment on the item is something done to it, not its own automation: enchanting a weapon leaves its rule on
   const applied = (effect: ActiveEffect.Implementation) => !!(effect as { isAppliedEnchantment?: boolean }).isAppliedEnchantment;
   for (const effect of item.effects) if ((effect.flags as Record<string, { entries?: unknown[] } | undefined>)["midi-qol"]?.entries?.length && own(effect.flags) && !applied(effect)) return "entries";
@@ -234,9 +235,9 @@ export function itemOfEffect(effect: ActiveEffect.Implementation): ItemLike | un
   return origin instanceof Item ? origin as ItemLike : undefined;
 }
 
-/** The creature type of the creature whose item made the effect (a Vampire's charm: undead) */
-export function effectCreatorType(effect: ActiveEffect.Implementation): string | undefined {
-  return (itemOfEffect(effect)?.actor?.system as { details?: { type?: { value?: string } } } | undefined)?.details?.type?.value;
+/** The creature whose item made the effect (a Vampire's charm: the vampire) */
+export function effectCreator(effect: ActiveEffect.Implementation): Actor.Implementation | undefined {
+  return (itemOfEffect(effect)?.actor ?? undefined) as Actor.Implementation | undefined;
 }
 
 /** A midi flag of an effect: its own, else what its item's rule says of its role (an overlay's effect of that name) */
@@ -315,8 +316,9 @@ export function ruleFromOverlay(item: ItemLike): Rule | undefined {
   if (!overlay?.identifier) return undefined;
   const entriesOf = (value: unknown) => Array.isArray(value) ? value as Entry[] : [];
   const activities: Rule["activities"] = [];
-  for (const activity of (item.system as { activities?: Iterable<{ type?: string, name?: string, midiEntries?: unknown[] }> }).activities ?? []) {
-    if (activity.midiEntries?.length) activities.push({ match: { type: activity.type, name: activity.name }, entries: entriesOf(activity.midiEntries) });
+  for (const activity of (item.system as { activities?: Iterable<{ type?: string, name?: string }> }).activities ?? []) {
+    const entries = entriesOf(activityEntries(activity));
+    if (entries.length) activities.push({ match: { type: activity.type, name: activity.name }, entries });
   }
   const effects: Rule["effects"] = [];
   for (const effect of item.effects) {

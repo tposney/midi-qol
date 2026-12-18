@@ -7,6 +7,7 @@ import { consumeUsage, usageChoices, usageConfig } from "../usage.js";
 import { addedCastRefused } from "../addedCast.js";
 import { actionsLeft } from "../promptCosts.js";
 import { collectEntries, conditionDataFor, entryHolds, holds, limitAllows, spendEntryLimit, type EventContext } from "./engine.js";
+import { rollEventContexts } from "./useEvents.js";
 import type { FoundEntry } from "./types.js";
 import { activityOf } from "./config.js";
 import { askOffers, offerOption, toggleOn } from "./offers.js";
@@ -93,10 +94,9 @@ function slotUsage(actor: Actor.Implementation, activity: Activityish | undefine
 
 /** The roll bonuses the actor's entries offer for this roll */
 async function entryCandidates(query: RollBonusQuery): Promise<BonusCandidate[]> {
-  const context: EventContext = { actor: query.actor, workflow: query.workflow, activity: query.activity, item: query.item, event: { kind: query.kind, ability: query.ability, skill: query.skill, tool: query.tool } };
   // Conditions also see the roll's single target (an attack's, its damage's: `tags.result.hit`, `tags.target.type`);
   // not where entries are found from (a near entry measures from the roller)
-  const conditionContext: EventContext = query.target ? { ...context, target: query.target } : context;
+  const { collect: context, condition: conditionContext } = rollEventContexts(query);
   const byEntry = new Map<string, { found: FoundEntry, phases: BonusPhase[] }>();
   for (const eventId of ROLL_EVENTS) {
     for (const f of collectEntries(eventId, context)) {

@@ -47,9 +47,9 @@ const rows = (): Row[] => [
   ["ItemComponents", "use", "[...(item.properties ?? [])].some(p => [{components}].includes(p))", [{ name: "components", type: "multiselect", options: options("Component", ["vocal", "somatic", "material"]) }]],
   ["Activation", "use", "tags.use.activation === '{activation}'", [select("activation", "activationTypes")]],
   ["Magical", "use", "tags.use.magical"],
-  ["DealsDamage", "use", "event.use.activity.hasDamage"],
+  ["DealsDamage", "use", "tags.use.hasDamage"],
   ["DealsTypes", "use", "[{types}].some(t => tags.use.damageTypes.has(t))", [many("types", "damageTypes")]],
-  ["Applies", "use", "[{statuses}].some(s => tags.use.statuses.has(s))", [many("statuses", "statuses")], { also: ["tags.use.statuses.has('{statuses}')"] }],
+  ["Applies", "use", "[{statuses}].some(s => tags.use.statuses.has(s))", [many("statuses", "statuses")]],
   ["HalfOnSave", "use", "use.activity.damage.onSave === 'half'"],
   ["Touch", "use", "use.activity.range.units === 'touch'"],
   ["TargetsScale", "use", "tags.use.targetsScale"],
@@ -57,8 +57,9 @@ const rows = (): Row[] => [
   ["HealedOther", "use", "tags.use.healedOthers > 0"],
   ["UseReaction", "use", "tags.use.reaction === '{trigger}'", [{ name: "trigger", type: "select", options: triggers() }]],
 
-  ["Trigger", "reaction", "reaction === '{trigger}'", [{ name: "trigger", type: "select", options: triggers() }]],
-  // Who is who (the same names in every condition): the source uses the activity, the target is who it is done to
+  // An activity's reaction condition has long read the trigger as bare `reaction` (ours and other modules' items)
+  ["Trigger", "reaction", "event.reaction === '{trigger}'", [{ name: "trigger", type: "select", options: triggers() }], { also: ["reaction === '{trigger}'"] }],
+  // Who is who (the same names in every condition): the source does it, the target is who it is done to
   ["SourceSelf", "who", "source.isSelf"],
   ["SourceAlly", "who", "source.isAlly"],
   ["SourceSeen", "who", "source.isSeen"],
@@ -70,20 +71,18 @@ const rows = (): Row[] => [
   ["TargetSeesYou", "who", "target.seesYou"],
   ["TargetWithinYou", "who", "target.distance <= {feet}", [number("feet", 5)]],
 
-  // One type (the target's, either way it is written): read, but the list of types is what is offered
+  // One type (the target's race or type): read, but the list of types is what is offered
   ["TargetType", "target", "target.raceOrType.includes('{type}')", [select("type", "creatureTypes")], { not: "TargetNotType", unlisted: true }],
-  ["CreatureType", "target", "raceOrType.includes('{type}')", [select("type", "creatureTypes")], { unlisted: true }],
-  // Any of them among the creature's kinds (isA: its type, subtypes and species): a human fighter is humanoid. The spelling
-  // written before (the whole of raceOrType in a list) is still read in words; it evaluates as it always did
-  ["CreatureTypes", "target", "isA([{types}])", [many("types", "creatureKinds")], { also: ["[{types}].includes(raceOrType)"] }],
+  // Any of them among the creature's kinds (isA: its type, subtypes and species): a human fighter is humanoid
+  ["CreatureTypes", "target", "isA([{types}])", [many("types", "creatureKinds")]],
   ["TargetSize", "target", "tags.target.sizeRank >= {size}", [{ name: "size", type: "select", options: sizes(), default: "3" }]],
   ["TargetSizeMax", "target", "tags.target.sizeRank <= {size}", [{ name: "size", type: "select", options: sizes(), default: "3" }]],
-  ["TargetHas", "target", "tags.target.conditions.has('{status}')", [select("status", "statuses")]],
+  ["TargetHas", "target", "tags.target.statuses.has('{status}')", [select("status", "statuses")]],
   ["Bloodied", "target", "tags.target.bloodied"],
   ["Concentrating", "target", "tags.target.concentrating"],
   ["Flying", "target", "tags.target.flying"],
   ["TargetHurt", "target", "targets.some(t => t.attributes.hp.value < t.attributes.hp.max)"],
-  ["FromUser", "target", "tags.target.fromUser.has('{identifier}')", [{ name: "identifier", type: "text" }]],
+  ["FromSource", "target", "tags.target.fromSource.has('{identifier}')", [{ name: "identifier", type: "text" }]],
   ["Chosen", "target", "target.chosen", [], { not: "NotChosen" }],
   ["Charge", "target", "tags.target.charge >= {distance}", [number("distance", 20)]],
   // Between the source and its target: for the user's own use the same as target.distance / isSeen / seesYou, which are offered
@@ -98,17 +97,16 @@ const rows = (): Row[] => [
   ["Damaged", "result", "tags.result.damaged"],
   ["DroppedToZero", "result", "tags.result.droppedToZero"],
 
-  ["RollKinds", "event", "[{kinds}].includes(event.kind)", [{ name: "kinds", type: "multiselect", options: options("RollKind", ["attack", "save", "check", "skill", "tool", "damage", "death", "concentration"]) }], { also: ["event.kind === '{kinds}'"] }],
-  ["Hurt", "target", "attributes.hp.value < attributes.hp.effectiveMax"],
+  ["RollKinds", "event", "[{kinds}].includes(event.kind)", [{ name: "kinds", type: "multiselect", options: options("RollKind", ["attack", "save", "check", "skill", "tool", "damage", "death", "concentration"]) }]],
+  ["Hurt", "who", "attributes.hp.value < attributes.hp.effectiveMax"],
   ["TakenSinceTurn", "event", "(takenSinceTurn.{type} ?? 0) > 0", [select("type", "damageTypes")]],
   ["TakenAnySinceTurn", "event", "(takenSinceTurn.total ?? 0) > 0"],
   ["TakesType", "event", "(event.damage.applied.{type} ?? 0) > 0", [select("type", "damageTypes")]],
   // Bracketed: a rule id may have a hyphen (the choice of an entry's `choose` is kept under its id)
   // Lists midi leaves empty (typed in); an editing module fills them from the edited item's rules (entryOptions with its parent)
-  ["Picked", "event", "choices['{id}'] === '{value}'", [select("id", "ruleChoices"), select("value", "ruleChoiceValues")], { also: ["choices.{id} === '{value}'", "use.choices['{id}'] === '{value}'"] }],
-  ["Chose", "event", "choices['{id}']", [select("id", "ruleChoices")], { also: ["choices.{id}", "use.choices['{id}']"] }],
-  ["AttackerIsCaster", "event", "source.actor.uuid === origin.actor.uuid"],
-  ["IsBearer", "event", "creature.actor.uuid === self.actor.uuid", [], { also: ["creature.isSelf"] }]
+  ["Picked", "event", "choices['{id}'] === '{value}'", [select("id", "ruleChoices"), select("value", "ruleChoiceValues")]],
+  ["Chose", "event", "choices['{id}']", [select("id", "ruleChoices")]],
+  ["SourceIsOrigin", "who", "source.actor.uuid === origin.actor.uuid"]
 ];
 
 let midiDefs: ConditionPhraseDef[] | undefined;

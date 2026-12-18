@@ -28,10 +28,11 @@ export declare function tableDeclaration(activity: Activity | undefined | null):
 export interface TableDraw extends TableResultChoice {
     do?: unknown[];
 }
-export declare function rollTable(declaration: TableDeclaration, { workflow, rollData, name }: {
+export declare function rollTable(declaration: TableDeclaration, { workflow, rollData, name, actor }: {
     workflow?: Workflow;
     rollData?: Record<string, unknown>;
     name?: string;
+    actor?: Actor.Implementation;
 }): Promise<TableDraw | undefined>;
 /** The step's work: roll the activity's table, record the result as a choice */
 export declare function rollUseTable(workflow: Workflow): Promise<TableDraw | undefined>;

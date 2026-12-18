@@ -110,6 +110,7 @@ export declare function defineService<P>(id: string, options: {
     settings?: ServiceSettings;
     step?: ServiceStep;
     setBy?: readonly string[];
+    failed?: Readonly<Record<string, () => unknown>>;
 }): {
     register: (providerId: string, provider: P, providerOptions?: ProviderOptions) => void;
     get: () => P | undefined;
@@ -209,6 +210,7 @@ export declare function defineModuleService<P>(id: string, options: {
     settings?: ServiceSettings;
     step?: ServiceStep;
     setBy?: readonly string[];
+    failed?: Readonly<Record<string, () => unknown>>;
 }): {
     register: (providerId: string, provider: P, providerOptions?: ProviderOptions) => void;
     get: () => P | undefined;

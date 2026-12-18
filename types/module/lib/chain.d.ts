@@ -36,6 +36,12 @@ export interface TriggerSpec {
     targetUuids?: string[];
     /** Near: around this token instead of the use's first hit or target */
     anchor?: string;
+    /** A summon activity's creatures created at these places, not placed by the user */
+    placements?: {
+        x: number;
+        y: number;
+        elevation?: number;
+    }[];
 }
 /** The activity a trigger names: "this" (the triggering activity), on its item by id, then identifier, else by UUID */
 export declare function resolveTriggerActivity(from: Activity | undefined, ref: string): Promise<Activity | undefined>;

@@ -206,7 +206,7 @@ Whether the activity's area is midi's emanation without a template (`target.temp
 
 **Returns** `boolean`
 
-Defined in `module/utils.ts:7554`
+Defined in `module/utils.ts:7629`
 
 ### activityPolicy
 
@@ -242,7 +242,7 @@ The normal and long range of an activity, in its own units. An activity without 
 
 **Returns** `{ normal: number, long: number }`
 
-Defined in `module/utils.ts:3194`
+Defined in `module/utils.ts:3199`
 
 ### activityTypeSteps
 
@@ -314,7 +314,7 @@ The actor a uuid belongs to: the actor itself, a token's actor, an owned item's 
 
 **Returns** `any`
 
-Defined in `module/utils.ts:4085`
+Defined in `module/utils.ts:4090`
 
 ### addCardNote
 
@@ -354,7 +354,7 @@ Make a document depend on the actor's concentration effect, so it is removed whe
 
 **Returns** `Promise<any>`
 
-Defined in `module/utils.ts:8048`
+Defined in `module/utils.ts:8123`
 
 ### addDependent
 
@@ -373,7 +373,7 @@ Make one document depend on another (dnd5e's `flags.dnd5e.dependentOn`), so it i
 
 **Returns** `Promise<any>`
 
-Defined in `module/utils.ts:8020`
+Defined in `module/utils.ts:8095`
 
 ### addFollowUp
 
@@ -412,7 +412,7 @@ Add bonusRoll to roll. Dice-free rolls are evaluated here; rolls with dice must 
 
 **Returns** `Roll`
 
-Defined in `module/utils.ts:7575`
+Defined in `module/utils.ts:7650`
 
 ### addRollToAsync
 
@@ -431,7 +431,7 @@ Add bonusRoll to roll, rolling either one first if it has not been evaluated.
 
 **Returns** `Promise<Roll>`
 
-Defined in `module/utils.ts:7615`
+Defined in `module/utils.ts:7690`
 
 ### addUndoChatMessage
 
@@ -467,7 +467,7 @@ Who answers for an actor now (MidiQOL.answererFor): its player (playerForActor) 
 
 **Returns** `User.Implementation | undefined`
 
-Defined in `module/utils.ts:4858`
+Defined in `module/utils.ts:4863`
 
 ### applyCalculatedDamage
 
@@ -508,7 +508,7 @@ Apply a status to an actor as the condition itself (the document the token HUD c
 
 **Returns** `Promise<void>`
 
-Defined in `module/utils.ts:8656`
+Defined in `module/utils.ts:8731`
 
 ### applyTokenDamage
 
@@ -593,7 +593,7 @@ Whether a token sees another by a sight detection mode, as the perception servic
 
 **Returns** `boolean`
 
-Defined in `module/utils.ts:7693`
+Defined in `module/utils.ts:7768`
 
 ### canSense
 
@@ -614,7 +614,7 @@ Whether a token senses another by any of the given detection modes (`canSenseMod
 
 **Returns** `boolean`
 
-Defined in `module/utils.ts:6868`
+Defined in `module/utils.ts:6943`
 
 ### canSenseModes
 
@@ -635,7 +635,7 @@ The detection modes by which a token senses another, as the perception service f
 
 **Returns** `Array<string>`
 
-Defined in `module/utils.ts:6879`
+Defined in `module/utils.ts:6954`
 
 ### cardDamageRolls
 
@@ -695,7 +695,7 @@ Whether an activity's targets are in range: asks the range service's provider (m
 
 **Returns** `RangeCheckResult`
 
-Defined in `module/utils.ts:3212`
+Defined in `module/utils.ts:3217`
 
 ### checkDistance
 
@@ -716,7 +716,7 @@ Whether two tokens are within a distance of each other, as `getDistance` measure
 
 **Returns** `boolean`
 
-Defined in `module/utils.ts:2806`
+Defined in `module/utils.ts:2811`
 
 ### checkIncapacitated
 
@@ -736,7 +736,7 @@ Why the actor can't act: "dead" at 0 hit points (or vitality), else its unconsci
 
 **Returns** `string | false`
 
-Defined in `module/utils.ts:2769`
+Defined in `module/utils.ts:2774`
 
 ### checkNearby
 
@@ -757,7 +757,7 @@ Whether `findNearby` finds any token. Dispositions are absolute, not relative, a
 
 **Returns** `boolean`
 
-Defined in `module/utils.ts:3847`
+Defined in `module/utils.ts:3852`
 
 ### checkRule
 
@@ -793,7 +793,7 @@ Ask which of an item's non-transfer effects marked `flags.dae.dontApply` (all of
 
 **Returns** `Promise<false | (StoredForName<"ActiveEffect"> & ActiveEffect<any>) | undefined>`: the effect applied; false when there was none to offer or none was chosen; undefined with no targets
 
-Defined in `module/utils.ts:7627`
+Defined in `module/utils.ts:7702`
 
 ### chooseTokens
 
@@ -856,7 +856,7 @@ Use an activity and wait for midi's workflow to finish (abort, clean-up, or a 90
 
 **Returns** `Promise<Workflow | undefined>`: the finished workflow; undefined when the use was not made, failed, timed out or ran no midi workflow
 
-Defined in `module/utils.ts:2403`
+Defined in `module/utils.ts:2408`
 
 ### completeItemUse
 
@@ -877,7 +877,7 @@ Use an item as `completeActivityUse` does, choosing its activity: `midiOptions.a
 
 **Returns** `Promise<any>`: the finished workflow, the item card when it has no usable activity, or undefined
 
-Defined in `module/utils.ts:2638`
+Defined in `module/utils.ts:2643`
 
 ### computeAbilityAdvantage
 
@@ -900,7 +900,7 @@ Advantage and disadvantage for an ability save or check, from midi's flags (the 
 
 **Returns** `Promise<{ tracker: RollModifierTracker, magicResistance: boolean, magicVulnerability: boolean }>`: the tracker, and whether magic resistance or vulnerability applied
 
-Defined in `module/patching.ts:1621`
+Defined in `module/patching.ts:1623`
 
 ### computeCoverBonus
 
@@ -921,7 +921,7 @@ The raw cover bonus from the configured cover provider: no cover statuses, attac
 
 **Returns** `number`
 
-Defined in `module/utils.ts:3409`
+Defined in `module/utils.ts:3414`
 
 ### computeDistance
 
@@ -963,7 +963,7 @@ Advantage and disadvantage for a skill check, from midi's skill flags and those 
 
 **Returns** `Promise<RollModifierTracker>`
 
-Defined in `module/patching.ts:1893`
+Defined in `module/patching.ts:1895`
 
 ### computeTargetsFromTemplates
 
@@ -1007,7 +1007,7 @@ Advantage and disadvantage for a tool check, from midi's tool flags and those of
 
 **Returns** `Promise<RollModifierTracker>`
 
-Defined in `module/patching.ts:1967`
+Defined in `module/patching.ts:1969`
 
 ### configLabel
 
@@ -1026,7 +1026,7 @@ A dnd5e config entry's label, localized (MidiQOL.configLabel): a damage type (el
 
 **Returns** `string`
 
-Defined in `module/utils.ts:4402`
+Defined in `module/utils.ts:4407`
 
 ### configSettings
 
@@ -1093,7 +1093,7 @@ An activity/item duration as an effect duration: seconds for world time, rounds 
 
 **Returns** `ConvertedDuration`
 
-Defined in `module/utils.ts:8164`
+Defined in `module/utils.ts:8239`
 
 ### coverFor
 
@@ -1118,7 +1118,7 @@ Defined in `module/services/cover/service.ts:168`
 ### createConditionData
 
 ```ts
-createConditionData(data: { workflow?: Workflow, target?: TokenOrDocument | Actor | string, actor?: Actor.Implementation | null, item?: Item | string, extraData?: any, activity?: Activity, tokenUuid?: string, targetUuid?: string, options?: any | undefined, token?: TokenOrDocument, effect?: ActiveEffect.Implementation, /** The creature whose condition this is, when it isn't the one using the activity: a reactor, an effect's bearer */ self?: TokenOrDocument | Actor.Implementation, /** The creature whose use applied the effect the condition is on, when the caller knows it (else `effect`'s origin) */ origin?: Actor.Implementation, /** The creature a rule's event is about (the mover, the creature in an area, a near rule's creature): `creature` */ creature?: TokenOrDocument | Actor.Implementation, }): any
+createConditionData(data: { workflow?: Workflow, target?: TokenOrDocument | Actor | string, actor?: Actor.Implementation | null, item?: Item | string, extraData?: any, activity?: Activity, tokenUuid?: string, targetUuid?: string, options?: any | undefined, token?: TokenOrDocument, effect?: ActiveEffect.Implementation, /** The creature whose condition this is, when it isn't the one using the activity: a reactor, an effect's bearer */ self?: TokenOrDocument | Actor.Implementation, /** The creature whose use applied the effect the condition is on, when the caller knows it (else `effect`'s origin) */ origin?: Actor.Implementation, /** Who does what the condition is about, when not the use's user (lib/entries/engine.ts eventSource) */ source?: TokenOrDocument | Actor.Implementation, /** A near rule's creature (the one beside its holder): `near` */ near?: TokenDocument.Implementation, }): any
 ```
 
 The data a condition is evaluated against (`evalCondition`): roll data of the activity, item or actor, plus the target, workflow, effect, combat and creature details; other modules add theirs on `midi-qol.conditionData`. Stored as the workflow's `conditionData` when one is given.
@@ -1131,7 +1131,7 @@ The data a condition is evaluated against (`evalCondition`): roll data of the ac
 
 **Returns** `any`
 
-Defined in `module/utils.ts:5753`
+Defined in `module/utils.ts:5817`
 
 ### createDamageDetail
 
@@ -1244,7 +1244,7 @@ Show rolls with Dice So Nice, if enabled, then mark their dice as shown so the c
 
 **Returns** `Promise<void>`
 
-Defined in `module/utils.ts:7182`
+Defined in `module/utils.ts:7257`
 
 ### doConcentrationCheck
 
@@ -1263,7 +1263,7 @@ Make the actor roll a concentration saving throw, as a use of a temporary item; 
 
 **Returns** `Promise<any>`: the check's workflow, or undefined when the use failed
 
-Defined in `module/utils.ts:7085`
+Defined in `module/utils.ts:7160`
 
 ### doOverTimeEffect
 
@@ -1284,7 +1284,7 @@ Run an effect's over-time entries now (MidiQOL.doOverTimeEffect): its turn start
 
 **Returns** `Promise<any>`
 
-Defined in `module/utils.ts:1526`
+Defined in `module/utils.ts:1527`
 
 ### drawnMagicSight
 
@@ -1335,7 +1335,7 @@ Evaluate a flag's value from each of the actor's applied effects that set it (or
 
 **Returns** `any`
 
-Defined in `module/utils.ts:5971`
+Defined in `module/utils.ts:6046`
 
 ### evalCondition
 
@@ -1355,7 +1355,7 @@ Evaluate a condition expression against condition data, after replacing `@` refe
 
 **Returns** `any | Promise<any>`
 
-Defined in `module/utils.ts:6084`
+Defined in `module/utils.ts:6159`
 
 ### exportSettingsToJSON
 
@@ -1419,7 +1419,7 @@ Tokens within `distance` of a token.
 
 **Returns** `Token[]`
 
-Defined in `module/utils.ts:3785`
+Defined in `module/utils.ts:3790`
 
 ### findNearbyCount
 
@@ -1440,7 +1440,7 @@ How many tokens `findNearby` finds.
 
 **Returns** `number`
 
-Defined in `module/utils.ts:3761`
+Defined in `module/utils.ts:3766`
 
 ### fromUuidSync
 
@@ -1495,7 +1495,7 @@ A card as it will be once its changes are written: the stored card when nothing 
 
 **Returns** `ChatMessage<"base" | ModuleSubType | "midi-qol.damage" | "midi-qol.note"> | undefined`
 
-Defined in `module/utils.ts:7894`
+Defined in `module/utils.ts:7969`
 
 ### getChanges
 
@@ -1514,7 +1514,7 @@ Copies of the changes in a document's own effects whose key contains `key`, each
 
 **Returns** `any[]`
 
-Defined in `module/utils.ts:6845`
+Defined in `module/utils.ts:6920`
 
 ### getCheckRollModeFor
 
@@ -1532,7 +1532,7 @@ The message mode a check is rolled with: blind when the `rollChecksBlind` settin
 
 **Returns** `"gm" | "blind" | "public"`
 
-Defined in `module/utils.ts:8266`
+Defined in `module/utils.ts:8341`
 
 ### getConcentrationEffect
 
@@ -1551,7 +1551,7 @@ The actor's concentration effect, for `itemRef` (an item, its uuid or its name) 
 
 **Returns** `ActiveEffect.Implementation | undefined`
 
-Defined in `module/utils.ts:5325`
+Defined in `module/utils.ts:5330`
 
 ### getCoverBonus
 
@@ -1571,7 +1571,7 @@ A target's effective cover bonus: the higher of dnd5e's status cover and the cov
 
 **Returns** `number`
 
-Defined in `module/utils.ts:3309`
+Defined in `module/utils.ts:3314`
 
 ### getDistance
 
@@ -1611,7 +1611,7 @@ The item an effect's origin leads to. `bearer`: the actor with the effect, whose
 
 **Returns** `Item.Implementation | undefined`
 
-Defined in `module/utils.ts:8384`
+Defined in `module/utils.ts:8459`
 
 ### getSaveRollModeFor
 
@@ -1629,7 +1629,7 @@ The message mode a save is rolled with: blind when the `rollSavesBlind` setting 
 
 **Returns** `"gm" | "blind" | "public"`
 
-Defined in `module/utils.ts:8255`
+Defined in `module/utils.ts:8330`
 
 ### getTokenDocument
 
@@ -1647,7 +1647,7 @@ Legacy (MidiQOL.getTokenDocument): midi's code uses tokenFor
 
 **Returns** `TokenDocument.Implementation | undefined`
 
-Defined in `module/utils.ts:7396`
+Defined in `module/utils.ts:7471`
 
 ### getTokenForActor
 
@@ -1702,7 +1702,7 @@ The name the current user is shown for a token, as `getTokenPlayerNameForUser` g
 
 **Returns** `string | undefined`
 
-Defined in `module/utils.ts:3692`
+Defined in `module/utils.ts:3697`
 
 ### getTokenPlayerNameForUser
 
@@ -1722,7 +1722,7 @@ The name a user is shown for a token: hidden as the token names service hides it
 
 **Returns** `string | undefined`
 
-Defined in `module/utils.ts:3703`
+Defined in `module/utils.ts:3708`
 
 ### getTraitMult
 
@@ -1773,7 +1773,7 @@ getVitalityItem(actor: Actor.Implementation | null | undefined): Item.Implementa
 
 **Returns** `Item.Implementation | undefined`
 
-Defined in `module/utils.ts:2712`
+Defined in `module/utils.ts:2717`
 
 ### getVitalityMax
 
@@ -1791,7 +1791,7 @@ The actor's maximum vitality; undefined without a vitality item
 
 **Returns** `number | undefined`
 
-Defined in `module/utils.ts:2736`
+Defined in `module/utils.ts:2741`
 
 ### getVitalityValue
 
@@ -1809,7 +1809,7 @@ The actor's current vitality; undefined without a vitality item
 
 **Returns** `number | undefined`
 
-Defined in `module/utils.ts:2723`
+Defined in `module/utils.ts:2728`
 
 ### hasCondition
 
@@ -1828,7 +1828,7 @@ hasCondition(actorRef: Actor.Implementation | TokenOrDocument | string | undefin
 
 **Returns** `0 | 1`
 
-Defined in `module/utils.ts:3871`
+Defined in `module/utils.ts:3876`
 
 ### hasUsedAction
 
@@ -1846,7 +1846,7 @@ Whether the actor has no action left (the economy ledger's action budget is spen
 
 **Returns** `boolean`
 
-Defined in `module/utils.ts:6238`
+Defined in `module/utils.ts:6313`
 
 ### hasUsedBonusAction
 
@@ -1864,7 +1864,7 @@ Whether the actor has no bonus action left (the economy ledger's bonus action bu
 
 **Returns** `boolean`
 
-Defined in `module/utils.ts:6296`
+Defined in `module/utils.ts:6371`
 
 ### hasUsedReaction
 
@@ -1882,7 +1882,7 @@ Whether the actor has no reaction left (the economy ledger's reaction budget is 
 
 **Returns** `boolean`
 
-Defined in `module/utils.ts:6246`
+Defined in `module/utils.ts:6321`
 
 ### hasVitalitySystem
 
@@ -1900,7 +1900,7 @@ Whether the actor has a vitality item
 
 **Returns** `boolean`
 
-Defined in `module/utils.ts:2749`
+Defined in `module/utils.ts:2754`
 
 ### highlightTokens
 
@@ -1973,7 +1973,7 @@ Whether range rules apply to an attack: a ranged attack, or a thrown melee weapo
 
 **Returns** `boolean`
 
-Defined in `module/utils.ts:3180`
+Defined in `module/utils.ts:3185`
 
 ### isRunning
 
@@ -2004,7 +2004,7 @@ Whether a token can be a target. An object's stand-in (hidden, standing in for a
 
 **Returns** `boolean`
 
-Defined in `module/utils.ts:7338`
+Defined in `module/utils.ts:7413`
 
 ### log
 
@@ -2061,7 +2061,7 @@ An attack roll's HTML as midi's chat card shows it: total, breakdown tooltip and
 
 **Returns** `Promise<string>`
 
-Defined in `module/utils.ts:6589`
+Defined in `module/utils.ts:6664`
 
 ### midiRenderBonusDamageRoll
 
@@ -2080,7 +2080,7 @@ A bonus damage roll's HTML as midi's chat card shows it; resolves to the HTML.
 
 **Returns** `Promise<string>`
 
-Defined in `module/utils.ts:6620`
+Defined in `module/utils.ts:6695`
 
 ### midiRenderDamageRoll
 
@@ -2099,7 +2099,7 @@ A damage roll's HTML as midi's chat card shows it.
 
 **Returns** `Promise<string>`
 
-Defined in `module/utils.ts:6599`
+Defined in `module/utils.ts:6674`
 
 ### midiRenderOtherDamageRoll
 
@@ -2118,7 +2118,7 @@ An other damage roll's HTML as midi's chat card shows it; resolves to the HTML.
 
 **Returns** `Promise<string>`
 
-Defined in `module/utils.ts:6610`
+Defined in `module/utils.ts:6685`
 
 ### midiRenderRoll
 
@@ -2136,7 +2136,7 @@ A roll's HTML as core renders it.
 
 **Returns** `Promise<string>`
 
-Defined in `module/utils.ts:6581`
+Defined in `module/utils.ts:6656`
 
 ### modifyDamageBy
 
@@ -2213,7 +2213,7 @@ The actor an actor or token uuid names (a token's actor for a token); null for a
 
 **Returns** `Actor.Implementation | null`
 
-Defined in `module/utils.ts:4073`
+Defined in `module/utils.ts:4078`
 
 ### MQfromUuid
 
@@ -2270,7 +2270,7 @@ One of the effects, asked of the actor's player (else the GM) as image buttons w
 
 **Returns** `Promise<E | undefined>`
 
-Defined in `module/utils.ts:4840`
+Defined in `module/utils.ts:4845`
 
 ### planTeleport
 
@@ -2307,7 +2307,7 @@ playerFor(target?: TokenOrDocument | null): User | null | undefined
 
 **Returns** `User | null | undefined`
 
-Defined in `module/utils.ts:4849`
+Defined in `module/utils.ts:4854`
 
 ### playerForActor
 
@@ -2325,7 +2325,7 @@ The user who acts for an actor: a player whose character it is or who owns it, a
 
 **Returns** `User | undefined`
 
-Defined in `module/utils.ts:4868`
+Defined in `module/utils.ts:4873`
 
 ### preview
 
@@ -2363,7 +2363,7 @@ Wounded/dead status from the actor's current HP and vitality. The caller must ho
 
 **Returns** `Promise<void>`
 
-Defined in `module/patching.ts:473`
+Defined in `module/patching.ts:475`
 
 ### queueActorEffects
 
@@ -2382,7 +2382,7 @@ Runs `fn` after midi's earlier fixed-id effect changes for the actor (concurrent
 
 **Returns** `Promise<T>`
 
-Defined in `module/utils.ts:8586`
+Defined in `module/utils.ts:8661`
 
 ### raceOrType
 
@@ -2400,7 +2400,7 @@ A creature's race or species name in lower case, else its type (dnd5e's `details
 
 **Returns** `string`
 
-Defined in `module/utils.ts:5520`
+Defined in `module/utils.ts:5539`
 
 ### reactionDialog
 
@@ -2423,7 +2423,7 @@ Ask on this client which of an actor's reactions (and response offers) to take, 
 
 **Returns** `Promise<unknown>`: `{ name: "None" }` when nothing is taken; else the used activity's `name`, `uuid`, `itemName` and `itemUuid`, with `offerKey`/`offerKeys` for chosen offers
 
-Defined in `module/utils.ts:4984`
+Defined in `module/utils.ts:4989`
 
 ### refreshTokenVisuals
 
@@ -2559,7 +2559,7 @@ The action back: `force` closes the turn window now (a rest, a macro); otherwise
 
 **Returns** `Promise<any>`
 
-Defined in `module/utils.ts:6214`
+Defined in `module/utils.ts:6289`
 
 ### removeBonusActionUsed
 
@@ -2578,7 +2578,7 @@ The bonus action back: `force` resets it now and clears the stored bonus action 
 
 **Returns** `Promise<void>`
 
-Defined in `module/utils.ts:6305`
+Defined in `module/utils.ts:6380`
 
 ### removeCardNote
 
@@ -2633,7 +2633,7 @@ Remove hiding from a token's actor: the hidden and hiding statuses, midi's Hidde
 
 **Returns** `Promise<void>`
 
-Defined in `module/utils.ts:3948`
+Defined in `module/utils.ts:3953`
 
 ### removeInvisibleCondition
 
@@ -2651,7 +2651,7 @@ Remove invisibility from a token's actor: midi's Invisible effect and the invisi
 
 **Returns** `Promise<void>`
 
-Defined in `module/utils.ts:3931`
+Defined in `module/utils.ts:3936`
 
 ### removeMostRecentWorkflow
 
@@ -2682,7 +2682,7 @@ The reaction back: `force` resets it now; otherwise the reaction marker's own ex
 
 **Returns** `Promise<void>`
 
-Defined in `module/utils.ts:6227`
+Defined in `module/utils.ts:6302`
 
 ### renderLinkedMessage
 
@@ -2750,7 +2750,7 @@ Resolve an ActivityMacro specification to an activity and its macro. Supports: "
 
 **Returns** `Promise<ResolvedActivityMacro | undefined>`: The resolved item, activity and macro, or undefined if not found
 
-Defined in `module/utils.ts:1763`
+Defined in `module/utils.ts:1764`
 
 ### resolveItemMacro
 
@@ -2769,7 +2769,7 @@ Resolve an ItemMacro specification to an item and its macro data. Supports: "Ite
 
 **Returns** `Promise<ResolvedItemMacro | undefined>`: The resolved item and macro data, or undefined if not found
 
-Defined in `module/utils.ts:1715`
+Defined in `module/utils.ts:1716`
 
 ### resolveTargetConfirmation
 
@@ -2806,7 +2806,7 @@ Workflow macro data that crossed a socket carries its token sets as uuid arrays;
 
 **Returns** `T`
 
-Defined in `module/utils.ts:2517`
+Defined in `module/utils.ts:2522`
 
 ### reveals
 
@@ -2902,7 +2902,7 @@ Spend the action (a facade over the economy ledger's turn window)
 
 **Returns** `Promise<void>`
 
-Defined in `module/utils.ts:6184`
+Defined in `module/utils.ts:6259`
 
 ### setBonusActionUsed
 
@@ -2920,7 +2920,7 @@ Spend a bonus action (a facade over the economy ledger)
 
 **Returns** `Promise<void>`
 
-Defined in `module/utils.ts:6202`
+Defined in `module/utils.ts:6277`
 
 ### setReactionUsed
 
@@ -2939,7 +2939,7 @@ Spend a reaction (a facade over the economy ledger); `active` false closes the w
 
 **Returns** `Promise<void>`
 
-Defined in `module/utils.ts:6193`
+Defined in `module/utils.ts:6268`
 
 ### setTokenDocumentSets
 
@@ -3057,7 +3057,7 @@ A size's dnd5e `numerical` rank (tiny 0 ... gargantuan 5); undefined when the si
 
 **Returns** `number | undefined`
 
-Defined in `module/utils.ts:5503`
+Defined in `module/utils.ts:5522`
 
 ### socket
 
@@ -3087,7 +3087,7 @@ Split an OverTime spec into its raw fields. A field is `key=` at the start or st
 
 **Returns** `Record<string, string>`
 
-Defined in `module/utils.ts:2158`
+Defined in `module/utils.ts:2159`
 
 ### stanchDC
 
@@ -3125,7 +3125,7 @@ The total of damage rolls; rolls of type "midi-none" are left out.
 
 **Returns** `number`
 
-Defined in `module/utils.ts:7705`
+Defined in `module/utils.ts:7780`
 
 ### teleportToken
 
@@ -3182,7 +3182,7 @@ actor.toggleStatusEffect, queued; losing a race with another module counts as do
 
 **Returns** `Promise<ActiveEffect.Implementation | boolean | undefined>`
 
-Defined in `module/utils.ts:8642`
+Defined in `module/utils.ts:8717`
 
 ### tokenAtPosition
 
@@ -3201,7 +3201,7 @@ A view of a token as though it stood at `position`, to ask a cover backend about
 
 **Returns** `Token.Implementation`
 
-Defined in `module/utils.ts:3327`
+Defined in `module/utils.ts:3332`
 
 ### tokenDocumentSets
 
@@ -3250,7 +3250,7 @@ Legacy (MidiQOL.tokenForActor): the actor's drawn canvas Token. midi's code uses
 
 **Returns** `Token.Implementation | undefined`
 
-Defined in `module/utils.ts:7074`
+Defined in `module/utils.ts:7149`
 
 ### tokenName
 
@@ -3344,7 +3344,7 @@ The targets with total cover, which can't be targeted: with *Cover calculation* 
 
 **Returns** `TokenOrDocument[]`
 
-Defined in `module/utils.ts:3264`
+Defined in `module/utils.ts:3269`
 
 ### typeOrRace
 
@@ -3362,7 +3362,7 @@ A creature's type in lower case (dnd5e's `details.type.value`), else its race or
 
 **Returns** `string`
 
-Defined in `module/utils.ts:5481`
+Defined in `module/utils.ts:5500`
 
 ### undoMostRecentWorkflow
 
@@ -3412,7 +3412,7 @@ The targets an activity that needs targets it can see is used against that its t
 
 **Returns** `TokenOrDocument[]`
 
-Defined in `module/utils.ts:3239`
+Defined in `module/utils.ts:3244`
 
 ### updateEffects
 
@@ -3489,7 +3489,7 @@ The ability or skill key a name refers to, by key or localized label in any case
 
 **Returns** `string | undefined`
 
-Defined in `module/utils.ts:7360`
+Defined in `module/utils.ts:7435`
 
 ### visibleRollTotal
 

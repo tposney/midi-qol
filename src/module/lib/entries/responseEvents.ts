@@ -95,7 +95,7 @@ function entryCanMatter(entry: { do?: unknown[] }, event: Record<string, unknown
     sum += Number(bonus.formula);
   }
   const attack = "ac" in event;
-  const total = Number(attack ? event.attackTotal : event.total);
+  const total = Number(event.total);
   const against = Number(attack ? event.ac : event.dc);
   if (!Number.isFinite(total) || !Number.isFinite(against)) return undefined;
   if (attack && (event.critical || event.fumble)) return false;

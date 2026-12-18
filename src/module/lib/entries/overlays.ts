@@ -2,6 +2,7 @@ import { MODULE_ID } from "../../../midi-qol.js";
 import { automatedBy, byPriority, identifierMatchable, isNarrowed, onAliasesChanged, ruleIdentifiers, declareSourcePriority, defaultSourcePriority, registerRule, ruleFor, ruleFromOverlay, ruleSources, scopeFits, scopeMisfits, missingActivities, overlayScope, standing, RULE_SOURCES_SETTING, sourceOn, sourcePriority, storedSources, type OverlayChange, type OverlayFlag, type SourceChoice, type OverlayRemoval } from "./rules.js";
 import type { Entry } from "./types.js";
 import { invalidateEntryHomes } from "./engine.js";
+import { activityEntries, ENTRIES_PATH } from "./homes.js";
 import { mergeOverlay, removalMatches, removalsOf } from "./overlayMerge.js";
 import { registerCreatureSettings, type CreatureSettings } from "./config.js";
 
@@ -368,7 +369,7 @@ async function applyOverlayDataNow(item: Item.Implementation): Promise<boolean> 
     // Without its entries: the overlay's rule gives them to the activity (by type and name), or they would run twice
     for (const activity of activities) {
       const data = foundry.utils.mergeObject(activity.toObject(), foundry.utils.expandObject(part));
-      delete (data as { midiEntries?: unknown }).midiEntries;
+      delete ((data as { flags?: Record<string, Record<string, unknown> | undefined> }).flags?.[MODULE_ID] ?? {}).entries;
       update[`system.activities.${(activity as unknown as { id: string }).id}`] = data;
     }
     await item.update(update);
@@ -410,7 +411,7 @@ export async function adoptOverlay(item: Item.Implementation): Promise<boolean> 
   const mergedActivities = ((merged.system as Stored | undefined)?.activities ?? {}) as Record<string, Stored>;
   for (const activity of ((item.system as { activities?: Iterable<{ id: string, flags?: unknown }> }).activities ?? [])) {
     if (isPart(activity.flags)) for (const [key, value] of Object.entries(own())) update[`system.activities.${activity.id}.${key}`] = value;
-    if (marks.entries.some(key => key.startsWith(`activity:${activity.id}:`))) update[`system.activities.${activity.id}.midiEntries`] = mergedActivities[activity.id]?.midiEntries;
+    if (marks.entries.some(key => key.startsWith(`activity:${activity.id}:`))) update[`system.activities.${activity.id}.${ENTRIES_PATH}`] = activityEntries(mergedActivities[activity.id]);
   }
   for (const change of marks.changes) update[change.key] = change.value;
   if (marks.entries.some(key => key.startsWith("item:"))) update[`flags.${MODULE_ID}.entries`] = ((merged.flags as Stored | undefined)?.[MODULE_ID] as Stored | undefined)?.entries;
@@ -696,7 +697,7 @@ export function registerWorldOverlays(): number {
 
 /** Play state and what an overlay carries by other means: not compared */
 const ITEM_SKIP = ["identifier", "source", "activities", "description", "container", "quantity", "equipped", "attuned", "prepared", "identified", "uses.spent", "sourceItem", "sourceClass", "advancement"];
-const ACTIVITY_SKIP = ["_id", "sort", "uses.spent", "midiEntries", "effects", "flags"];
+const ACTIVITY_SKIP = ["_id", "sort", "uses.spent", "effects", "flags"];
 const skipped = (path: string, list: readonly string[]) => list.some(s => path === s || path.startsWith(`${s}.`));
 
 /**
@@ -761,7 +762,7 @@ function effectData(effect: ActiveEffect.Implementation): string {
  * @param base the item it was made from
  */
 export function overlayDiff(item: Item.Implementation, base: Item.Implementation): OverlayDiff {
-  type ActivityLike = { id: string, type?: string, name?: string, midiEntries?: unknown[], flags?: unknown, effects?: Iterable<{ _id?: string }>, toObject(): Record<string, unknown> };
+  type ActivityLike = { id: string, type?: string, name?: string, flags?: unknown, effects?: Iterable<{ _id?: string }>, toObject(): Record<string, unknown> };
   const activitiesOf = (doc: Item.Implementation) => [...((doc.system as { activities?: Iterable<ActivityLike> }).activities ?? [])];
   const baseActivities = activitiesOf(base);
   const activities: Record<string, unknown> = {};
@@ -807,8 +808,8 @@ export function overlayDiff(item: Item.Implementation, base: Item.Implementation
       continue;
     }
     changes.push(...activityChanges);
-    const beyond = entriesBeyond(activity.midiEntries, match.midiEntries);
-    if (beyond.length) activities[activity.id] = { _id: activity.id, type: activity.type, name: activity.name, midiEntries: beyond };
+    const beyond = entriesBeyond(activityEntries(activity), activityEntries(match));
+    if (beyond.length) activities[activity.id] = { _id: activity.id, type: activity.type, name: activity.name, flags: { [MODULE_ID]: { entries: beyond } } };
   }
   const beyond = entriesBeyond(item.getFlag(MODULE_ID, "entries"), base.getFlag(MODULE_ID, "entries"));
   const ownEntries = beyond.length ? beyond : undefined;
@@ -849,7 +850,7 @@ function replacementId(id: string): string {
 function withOwnIds(parts: { activities: Record<string, unknown>, effects: ActiveEffect.CreateData[] }, base: Item.Implementation, baseActivityIds: string[]) {
   const renamed = new Map<string, string>();
   // Not a stub giving entries to the base's activity
-  const whole = (data: unknown) => Object.keys(data as object).sort().join() !== "_id,midiEntries,name,type";
+  const whole = (data: unknown) => Object.keys(data as object).sort().join() !== "_id,flags,name,type";
   for (const effect of parts.effects) {
     const id = String(effect._id ?? "");
     if (id && base.effects.has(id) && !(effect.flags as Record<string, { overlayRole?: unknown }> | undefined)?.[MODULE_ID]?.overlayRole) renamed.set(id, replacementId(id));
@@ -1111,7 +1112,7 @@ export interface OverlaySummary {
 
 const CONDITION_PATH = /(ConditionText|[cC]ondition)$/;
 type SchemaLike = { getField?(path: string): { label?: string } | undefined };
-type ActivityRead = { id: string, type?: string, name?: string, midiEntries?: unknown[], schema?: SchemaLike };
+type ActivityRead = { id: string, type?: string, name?: string, flags?: unknown, schema?: SchemaLike };
 
 /** An item the overlay is for: the base it was saved against, else an item of its identifier in the world or dnd5e's packs */
 export async function overlayBase(overlay: Item.Implementation, flag: OverlayFlag): Promise<Item.Implementation | undefined> {
@@ -1161,7 +1162,7 @@ export async function overlaySummary(overlay: Item.Implementation): Promise<Over
   const parts: OverlaySummary["parts"] = [];
   for (const activity of own) {
     const whole = base ? !baseActivities.some(a => a.type === activity.type && a.name === activity.name) : undefined;
-    parts.push({ kind: "activity", name: activity.name || activity.type || activity.id, whole, entries: activity.midiEntries?.length ?? 0 });
+    parts.push({ kind: "activity", name: activity.name || activity.type || activity.id, whole, entries: activityEntries(activity)?.length ?? 0 });
   }
   for (const effect of overlay.effects) {
     const role = !!effect.getFlag(MODULE_ID, "overlayRole");

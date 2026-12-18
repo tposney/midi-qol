@@ -2,7 +2,7 @@ import { actionKeyOf, actionLabel, actionModel, actionSentence, eventRecord, typ
 import { modelFields, readsItself } from "./modelFields.js";
 import { actionTemplate, blank, readTemplate, templateFields, type TemplatePiece } from "./sentenceTemplates.js";
 import { extensionField, extensionPieces, templateOverride } from "./actionExtensions.js";
-import { creatureForm, creatureSentence, knownCreature } from "./creatureWords.js";
+import { creatureAt, creatureForm, creatureSentence, knownCreature } from "./creatureWords.js";
 import { engineWho } from "./names.js";
 import type { Entry, EntryAction, EntryHome, EntryWho } from "./types.js";
 import { branchesOf } from "./branches.js";
@@ -80,12 +80,12 @@ function condition(expression: string, focus: string, context?: SentenceContext)
   return [{ text: words, kind: "who", focus, ...(known ? {} : { code: true }) }];
 }
 
-/** A formula's midi references in words ("@entry.origin.dc" → "the caster's save DC") */
+/** A formula's midi references in words ("@origin.dc" → "the caster's save DC") */
 export function friendlyFormula(formula: unknown): string {
   return String(formula)
     .replace(/@abilities\.(\w+)\.dc\b/g, (_m, ability) => say("Ref.AbilityDc", { ability: labelOf("abilities", ability) }))
-    .replace(/@entry\.origin\.dc\b/g, say("Ref.OriginDc"))
-    .replace(/@entry\.origin\.spellLevel\b/g, say("Ref.OriginSpellLevel"))
+    .replace(/@origin\.dc\b/g, say("Ref.OriginDc"))
+    .replace(/@origin\.spellLevel\b/g, say("Ref.OriginSpellLevel"))
     .replace(/@entry\.counts\.(\w+)/g, (_m, name) => say("Ref.Count", { name }))
     .replace(/@choices\.(\w+)/g, (_m, name) => choiceNames.has(name) ? `(${choiceText(name)})` : say("Ref.Choice", { name }))
     .replace(/@item\.level\b/g, say("Ref.ItemLevel"))
@@ -128,6 +128,8 @@ let selfHome: EntryHome = "item";
 let atUse = false;
 /** The entry's own choice of targets by its key (the entry's id), named from its label ("Careful Spell: protected creatures") */
 let choiceNames = new Map<string, string>();
+/** The entry's events: the source and target are worded as each names them ("the mover") */
+let scopeEvents: string[] = [];
 
 /** A choice's name for the sentence: its label after any "<feature>: " prefix */
 export function choiceName(label: unknown): string | undefined {
@@ -139,6 +141,7 @@ const choiceText = (id: string) => choiceNames.has(id) ? creatureForm("choice", 
 const target = (to: unknown, fallback: string) => {
   const id = typeof to === "string" && to ? to : fallback;
   if (id === "self") return creatureSentence(selfHome === "effect" ? "bearer" : "owner");
+  if (id === "source" || id === "target") return creatureAt(id, scopeEvents);
   return knownCreature(id) ? creatureSentence(id) : choiceText(id.replace(/^choices\./, ""));
 };
 /** "DC 15", or a formula's words ("the caster's save DC") */
@@ -335,6 +338,7 @@ export function sentenceScope(entry: { id?: unknown, on?: unknown, choose?: unkn
   choiceNames = new Map(ownName && id ? [[id, ownName]] : []);
   const events = [entry.on ?? []].flat().filter((event): event is string => typeof event === "string" && !!event);
   atUse = events.length > 0 && events.every(event => USE_EVENT(event));
+  scopeEvents = events;
   return events;
 }
 

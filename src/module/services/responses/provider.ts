@@ -139,8 +139,9 @@ export const midiItemReactions: ResponseContributor = {
           // `self` the reacting creature, `target` the one the trigger is about; the event (attack total and AC, the
           // save, the damage worked out) as entries see it
           const returnvalue = await evalReactionActivationCondition(options.workflow, reactionCondition, other ?? target, { async: true, self: target,
+            // The trigger as rules read it (event.reaction); `reaction` is the reaction condition's own long-standing name
             extraData: { reaction: reactionTriggerLabelFor(triggerType), eventId,
-              event: eventDataFor(options.workflow, other ?? target, eventId) ?? options?.event ?? {} } });
+              event: { ...(eventDataFor(options.workflow, other ?? target, eventId) ?? options?.event ?? {}), reaction: reactionTriggerLabelFor(triggerType) } } });
           if (debugEnabled > 0) warn(`for ${target.actor.name} ${theItem.name} using condition ${reactionCondition} condition ${returnvalue}`, options.workflow?.conditionData);
           if (!returnvalue) continue;
           reactions.push(activity);

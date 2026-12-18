@@ -190,47 +190,60 @@ function rolledDamageTypes(workflow: Workflow): Set<string> {
   return types;
 }
 
+/** The actor of a condition's creature (`target`, `source`: a view with its token, or with its actor) */
+function viewActor(view: unknown): Actor.Implementation | undefined {
+  const v = view as { token?: TokenDocument.Implementation, actor?: unknown } | undefined;
+  const actor = v?.token?.actor ?? v?.actor;
+  return actor instanceof Actor ? actor as Actor.Implementation : undefined;
+}
+
 export function registerMidiTags(): void {
   const target = (label: string, compute: TagDefinition["compute"]): TagDefinition => ({ group: "target", label, kind: "snapshot", perTarget: true, compute });
+  // A tag about the target creature alone: also read where there is no use (the event's target: the creature in an
+  // area, the anchor, the bearer at its turn)
+  const ofTarget = (label: string, value: (actor: Actor.Implementation | undefined) => TagValue): TagDefinition =>
+    ({ ...target(label, context => value(actorOf(context))), fromData: data => value(viewActor(data.target)) });
   const use = (label: string, compute: TagDefinition["compute"]): TagDefinition => ({ group: "use", label, kind: "derived", compute });
   const result = (label: string, compute: TagDefinition["compute"]): TagDefinition => ({ group: "result", label, kind: "derived", perTarget: true, compute });
 
   // @ts-expect-error no dnd5e-types
-  const hp = (context: TagContext) => actorOf(context)?.system.attributes?.hp;
-  registerTag("target.type", target("Creature type", context => {
+  const hp = (actor: Actor.Implementation | undefined) => actor?.system.attributes?.hp;
+  registerTag("target.type", ofTarget("Creature type", actor => {
     // @ts-expect-error no dnd5e-types
-    const type = actorOf(context)?.system.details?.type?.value;
+    const type = actor?.system.details?.type?.value;
     return typeof type === "string" && type ? type : undefined;
   }));
   // @ts-expect-error no dnd5e-types
-  registerTag("target.size", target("Size", context => actorOf(context)?.system.traits?.size));
-  registerTag("target.sizeRank", target("Size rank (tiny 0 to gargantuan 5)", context => {
+  registerTag("target.size", ofTarget("Size", actor => actor?.system.traits?.size));
+  registerTag("target.sizeRank", ofTarget("Size rank (tiny 0 to gargantuan 5)", actor => {
     // @ts-expect-error no dnd5e-types
-    const rank = SIZE_ORDER.indexOf(actorOf(context)?.system.traits?.size ?? "");
+    const rank = SIZE_ORDER.indexOf(actor?.system.traits?.size ?? "");
     return rank < 0 ? undefined : rank;
   }));
   // Ram, Trampling Charge: the attacker's last straight run toward the target this turn (combat records the moves)
-  registerTag("target.charge", target("Feet the user moved straight toward it just before", context =>
+  registerTag("target.charge", target("Feet the source moved straight toward it just before", context =>
     chargeToward(context.workflow.token?.document as TokenDocument.Implementation | undefined, context.target)));
-  registerTag("target.conditions", target("Conditions", context => new Set(actorOf(context)?.statuses ?? [])));
-  // Superior Hunter's Prey: the target is marked by the user's Hunter's Mark (by the applying item's identifier)
-  registerTag("target.fromUser", target("Identifiers of the user's items whose effects are on it", context => effectsFromUser(context)));
-  registerTag("target.bloodied", target("Bloodied", context => {
-    const points = hp(context);
+  registerTag("target.statuses", ofTarget("Statuses (conditions)", actor => new Set(actor?.statuses ?? [])));
+  // Superior Hunter's Prey: the target is marked by the source's Hunter's Mark (by the applying item's identifier)
+  registerTag("target.fromSource", { ...target("Identifiers of the source's items whose effects are on it", context => effectsFromUser(context)),
+    fromData: data => new Set(effectsFromUserItems(viewActor(data.target), viewActor(data.source)).map(e => e.identifier)) });
+  registerTag("target.bloodied", ofTarget("Bloodied", actor => {
+    const points = hp(actor);
     return points ? points.value <= points.max / 2 : undefined;
   }));
-  registerTag("target.hpPercent", target("Hit points (percent)", context => {
-    const points = hp(context);
+  registerTag("target.hpPercent", ofTarget("Hit points (percent)", actor => {
+    const points = hp(actor);
     return points?.max ? Math.round(100 * points.value / points.max) : undefined;
   }));
-  registerTag("target.armor", target("Armour worn", context => {
+  registerTag("target.armor", ofTarget("Armour worn", actor => {
+    if (!actor) return undefined;
     // @ts-expect-error no dnd5e-types
-    const armor = actorOf(context)?.system.attributes?.ac?.equippedArmor;
+    const armor = actor.system.attributes?.ac?.equippedArmor;
     return armor?.system?.type?.value ?? "none";
   }));
   // @ts-expect-error no dnd5e-types
-  registerTag("target.shield", target("Shield", context => !!actorOf(context)?.system.attributes?.ac?.equippedShield));
-  registerTag("target.concentrating", target("Concentrating", context => !!actorOf(context)?.statuses.has("concentrating")));
+  registerTag("target.shield", ofTarget("Shield", actor => actor ? !!actor.system.attributes?.ac?.equippedShield : undefined));
+  registerTag("target.concentrating", ofTarget("Concentrating", actor => actor ? actor.statuses.has("concentrating") : undefined));
 
   registerTag("use.kind", use("Kind of use", context => {
     const type = itemType(context);
@@ -245,6 +258,9 @@ export function registerMidiTags(): void {
   // @ts-expect-error no dnd5e-types
   registerTag("use.mastery", use("Weapon mastery", context => itemOf(context)?.system.mastery || undefined));
   registerTag("use.damageTypes", use("Damage types", ({ workflow }) => rolledDamageTypes(workflow)));
+  registerTag("use.hasDamage", use("Has damage (the activity's own damage, rolled or not)", ({ workflow }) => !!workflow.activity?.hasDamage));
+  registerTag("use.hasSave", use("Has a save (its own, or its other activity's)", ({ workflow }) => !!workflow.hasSave));
+  registerTag("use.rollsDamage", use("Its damage will be rolled (an attack that hit, a save, or no attack)", ({ workflow }) => !!workflow.shouldRollDamage));
   // @ts-expect-error no dnd5e-types
   registerTag("use.school", use("Spell school", context => itemOf(context)?.system.school || undefined));
   registerTag("use.spellLevel", use("Spell level as cast", context => itemType(context) === "spell" ? context.workflow.spellLevel : undefined));
@@ -290,7 +306,7 @@ export function registerMidiTags(): void {
     const spendsSlot = context.workflow.activity?.consumption?.spellSlot !== false && ["spell", "pact"].includes(method);
     return level > 0 && spendsSlot ? context.workflow.spellLevel : 0;
   }));
-  registerTag("use.healedOthers", use("Creatures other than the user the use restored hit points to", ({ workflow }) => {
+  registerTag("use.healedOthers", use("Creatures other than the source the use restored hit points to", ({ workflow }) => {
     const own = workflow.tokenUuid;
     return [...outcomes(workflow).values()].filter(outcome => outcome.target !== own && (outcome.damage?.healed ?? 0) > 0).length;
   }));
@@ -298,7 +314,7 @@ export function registerMidiTags(): void {
   registerTag("use.projectile", use("An ordinary projectile: an Ammunition weapon's attack, or a Thrown weapon thrown (not natural, improvised or siege); the item's flags.midi-qol.projectile decides when set (Wind Wall)", ({ workflow }) => isProjectileUse(workflow.activity, workflow)));
   registerTag("use.cause", use("How it came about: direct, reaction, triggered (Then, an entry's use), chain (a leap), overTime, area (a creature in it)", ({ workflow }) => useCause(workflow)));
   // The casting of a spell, not another use of it (a leap, a lingering area's turn, Moonbeam's move): Counterspell
-  registerTag("use.quiet", use("A use automation launched, the user's other automation kept out of it: \"\" (not quiet), others (the used item's own still runs), all (its onUse macros too)", ({ workflow }) => useQuiet(workflow)));
+  registerTag("use.quiet", use("A use automation launched, the source's other automation kept out of it: \"\" (not quiet), others (the used item's own still runs), all (its onUse macros too)", ({ workflow }) => useQuiet(workflow)));
   registerTag("use.casts", use("The casting of a spell (not a leap, a tick, an area's turn or a slotless activity)", ({ workflow }) => isCasting(workflow)));
   // doReactions sets reactionTrigger
   registerTag("use.reaction", use("The reaction trigger it answers (isOpportunity, isCast, isHit...)", ({ workflow }) => (workflow.workflowOptions as { reactionTrigger?: string } | undefined)?.reactionTrigger ?? ""));
@@ -317,8 +333,7 @@ export function registerMidiTags(): void {
     new Set(workflow.addedActivities.map(added => (added.activity?.item?.system as { identifier?: string } | undefined)?.identifier).filter((id): id is string => !!id))));
   registerTag("target.cover", target("Cover from the use (none, half, threeQuarters, total)", ({ workflow, target: targetDocument }) =>
     targetDocument && workflow.token ? coverFor(workflow.token, targetDocument, { activity: workflow.activity }).level : undefined));
-  registerTag("target.flying", target("Flying (the fly status, or a hover/fly speed while not prone)", context => {
-    const actor = actorOf(context);
+  registerTag("target.flying", ofTarget("Flying (the fly status, or a hover/fly speed while not prone)", actor => {
     if (!actor) return undefined;
     if (actor.statuses.has("fly") || actor.statuses.has("flying")) return true;
     // @ts-expect-error no dnd5e-types
@@ -328,11 +343,13 @@ export function registerMidiTags(): void {
 
   registerTag("relation.distance", { group: "relation", label: "Distance to the target", kind: "derived", perTarget: true,
     compute: ({ workflow, target }) => workflow.token && target ? getDistance(workflow.token, target) : undefined });
-  registerTag("relation.canSee", { group: "relation", label: "The actor sees the target", kind: "derived", perTarget: true,
+  registerTag("relation.canSee", { group: "relation", label: "The source sees the target", kind: "derived", perTarget: true,
     compute: ({ workflow, target }) => !!target?.object && workflow.tokenCanSee.has(target.object) });
-  registerTag("relation.targetCanSee", { group: "relation", label: "The target sees the actor", kind: "derived", perTarget: true,
+  registerTag("relation.canSense", { group: "relation", label: "The source senses the target", kind: "derived", perTarget: true,
+    compute: ({ workflow, target }) => !!target?.object && workflow.tokenCanSense.has(target.object) });
+  registerTag("relation.targetCanSee", { group: "relation", label: "The target sees the source", kind: "derived", perTarget: true,
     compute: ({ workflow, target }) => !!target?.object && workflow.targetsCanSee.has(target.object) });
-  registerTag("relation.alliesAdjacent", { group: "relation", label: "The actor's allies within 5 ft of the target (the actor excepted)", kind: "snapshot", perTarget: true,
+  registerTag("relation.alliesAdjacent", { group: "relation", label: "The source's allies within 5 ft of the target (the source excepted)", kind: "snapshot", perTarget: true,
     compute: ({ workflow, target }) => {
       const drawn = target?.object;
       const disposition = workflow.token?.document?.disposition;
@@ -340,7 +357,7 @@ export function registerMidiTags(): void {
       return findNearby(disposition, drawn, 5, { relative: false, includeIncapacitated: false })
         .filter(token => token.document !== workflow.token?.document && token.document !== target).length;
     } });
-  registerTag("relation.sizeDifference", { group: "relation", label: "Target's size rank minus the actor's", kind: "snapshot", perTarget: true,
+  registerTag("relation.sizeDifference", { group: "relation", label: "Target's size rank minus the source's", kind: "snapshot", perTarget: true,
     compute: ({ workflow, target }) => {
       // @ts-expect-error no dnd5e-types
       const of = (actor: Actor.Implementation | null | undefined) => SIZE_ORDER.indexOf(actor?.system.traits?.size ?? "");

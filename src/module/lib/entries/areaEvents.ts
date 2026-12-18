@@ -1,5 +1,6 @@
 import type { Activity } from "../../../globals.js";
 import { MODULE_ID } from "../../../midi-qol.js";
+import { activityEntries, ENTRIES_PATH } from "./homes.js";
 import { fromActorUuid } from "../../utils.js";
 import { preferredActiveGM, updateDocument } from "../../GMAction.js";
 import { computeTargetsFromTemplates, regionShapeOrigin } from "../../activities/activityHelpers.js";
@@ -18,8 +19,8 @@ import type { Workflow } from "../../Workflow.js";
  * into or within it (`area.entered`, `area.left`, `area.turnStart`, `area.turnEnd`, `area.moved`: event.distance the
  * feet it travelled inside, not a teleport; event.forced for forced movement). Raised by the area's region behaviour
  * (regionBehaviors/MidiRegionActivityBehaviorType.ts) once its own filters pass (who it affects, reach, line of
- * effect), for the rules of the activity that placed the area and of its item: the event's actor is the caster, its
- * target and `event.creature` the creature in the area.
+ * effect), for the rules of the activity that placed the area and of its item: the caster is the source, the creature
+ * in the area the target; `event.spellLevel` the level the area was cast at.
  *
  * At these events `{ type: "use", activity }` is the area's use of that activity on the creature (once a turn when the
  * area says so, creatures arriving together one use, at the level the area was cast at), and `{ type: "effect" }` of
@@ -82,7 +83,7 @@ export function areaEntries(activity: Activity): FoundEntry[] {
   return areaActs(activity) ? areaRulesOf(activity) : [];
 }
 
-const toCreature = (action: EntryAction) => action.to === "target" || action.to === "creature";
+const toCreature = (action: EntryAction) => action.to === "target";
 
 /** An action that applies one of the item's effects to the creature in the area, under no condition */
 function plainApply(entry: Entry, action: EntryAction, item: Item.Implementation | undefined): ActiveEffect.Implementation | undefined {
@@ -184,10 +185,11 @@ export async function raiseAreaEvent(area: AreaBehaviour, token: TokenDocument.I
   if (!eventId || !activity || !actor || !token.actor) return false;
   if (trigger !== "exit" && outranked(area, activity, token)) return false;
   let stop = false;
-  const event = { ...data, creature: token.actor, creatureToken: token, region: area.region?.uuid, castLevel: area.castLevel ?? 0, choices: area.choices ?? {},
+  const event = { ...data, region: area.region?.uuid, spellLevel: area.castLevel ?? 0, choices: area.choices ?? {},
     ...(data?.moved ? { cancel: () => { stop = true; } } : {}) };
   running.set(event, { area, turn });
-  const context: EventContext = { actor, activity, item: itemOf(activity), target: token, event };
+  // The area's placer does it to the creature in it
+  const context: EventContext = { actor, activity, item: itemOf(activity), source: actor, target: token, event };
   if (collectEntries(eventId, context).length) await runEvent(eventId, context);
   // An effect given on entry to those the area's condition lets in goes as they leave, said or not
   if (trigger === "exit" && area.targetCondition) for (const effect of enteredEffects(activity)) if (effect.uuid) await area._removeEffect(token, effect.uuid);
@@ -251,7 +253,7 @@ function regionRuleEntries(activity: Activity): Entry[] {
   return settings?.enabled ? regionRulesAsEntries(settings.rules) : [];
 }
 
-type RuledActivity = Activity & { regionBehavior?: { enabled?: boolean, rules?: RegionRule[] }, midiEntries?: unknown, update(data: object): Promise<unknown> };
+type RuledActivity = Activity & { regionBehavior?: { enabled?: boolean, rules?: RegionRule[] }, update(data: object): Promise<unknown> };
 
 /** How many of the activity's area rules are still in their first form */
 export function regionRuleCount(activity: Activity): number {
@@ -263,7 +265,7 @@ export async function convertRegionRules(activity: Activity): Promise<number> {
   const ruled = activity as RuledActivity;
   const converted = regionRulesAsEntries(ruled.regionBehavior?.rules);
   if (!converted.length) return 0;
-  const stored: unknown = foundry.utils.getProperty(ruled, "_source.midiEntries") ?? ruled.midiEntries;
+  const stored: unknown = activityEntries(ruled);
   const own = (Array.isArray(stored) ? foundry.utils.deepClone(stored) : []) as { id?: string }[];
   const taken = new Set(own.map(entry => entry.id));
   let n = 0;
@@ -271,7 +273,7 @@ export async function convertRegionRules(activity: Activity): Promise<number> {
     do { n += 1; } while (taken.has(`area-${n}`));
     own.push({ ...entry, id: `area-${n}` });
   }
-  await ruled.update({ midiEntries: own, "regionBehavior.rules": [] });
+  await ruled.update({ [ENTRIES_PATH]: own, "regionBehavior.rules": [] });
   return converted.length;
 }
 
@@ -329,7 +331,7 @@ export async function raiseAreaCover(workflow: Workflow): Promise<void> {
     if (!coverEntries(base).length) continue;
     for (const target of targets) {
       if (target === from || !crossesArea(region, pointOf(from), pointOf(target))) continue;
-      await runEvent(AREA_COVER, { ...base, target, event: { region: region.uuid, use: workflow, target: target.actor, targetToken: target } });
+      await runEvent(AREA_COVER, { ...base, target, event: { region: region.uuid } });
     }
   }
 }
@@ -355,7 +357,7 @@ async function areaEnded(region: RegionDocument.Implementation, options: { undo?
   const activity = areaActivity({ region });
   const actor = (activity as { actor?: Actor.Implementation } | undefined)?.actor;
   if (!activity || !actor) return;
-  const context: EventContext = { actor, activity, item: itemOf(activity) };
+  const context: EventContext = { actor, activity, item: itemOf(activity), source: actor };
   if (!endedEntries(context).length) return;
   context.event = { region: region.uuid, area: areaSnapshot(region, actor), choices: region.getFlag(MODULE_ID, "choices") ?? {} };
   await runEvent(AREA_ENDED, context);
@@ -386,7 +388,11 @@ export async function setAreaCounts(region: RegionDocument.Implementation, count
 }
 
 export function registerAreaEvents() {
-  for (const eventId of Object.values(AREA_EVENTS)) registerEvent(eventId);
+  registerEvent(AREA_EVENTS.entry, { label: "A creature enters the area the activity placed (the caster the source, the creature the target)" });
+  registerEvent(AREA_EVENTS.exit, { label: "A creature leaves the area the activity placed" });
+  registerEvent(AREA_EVENTS.turnStart, { label: "A creature starts its turn in the area the activity placed" });
+  registerEvent(AREA_EVENTS.turnEnd, { label: "A creature ends its turn in the area the activity placed" });
+  registerEvent(AREA_EVENTS.moved, { label: "A creature moves into or within the area the activity placed (event.distance: feet inside)" });
   registerEvent(AREA_ENDED, { label: "The area the activity placed ends", collect: endedEntries });
   registerEvent(AREA_COVER, { label: "A use's line to a target crosses the area the activity placed: the target's cover from that use", collect: coverEntries });
   Hooks.on("deleteRegion", (region, options) => void areaEnded(region as RegionDocument.Implementation, options as { undo?: boolean }).catch(err => console.warn("midi-qol | area.ended", err)));

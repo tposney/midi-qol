@@ -2,7 +2,7 @@ import { i18n, MODULE_ID } from "../../midi-qol.js";
 import { CONFIG_PARTS, isOwnSheet, registerConfigPart, statusLine } from "../services/interactions/configSection.js";
 import { convertOvertime, overtimeChangeCount, overtimeConversion, overtimeProgress } from "../lib/entries/overtime.js";
 import { convertOnUse, onUseConversion, onUseLineCount } from "../lib/entries/onUseConvert.js";
-import { canEditEntries, entryHomeOf } from "../lib/entries/homes.js";
+import { canEditEntries, ENTRIES_PATH, entryHomeOf } from "../lib/entries/homes.js";
 import { configSchema, configSpec, configValues } from "../lib/entries/config.js";
 import { triggersFor, triggerTypeOf } from "../lib/entries/triggerTypes.js";
 import { mountEntries, type EntriesView } from "./entriesForm.js";
@@ -20,17 +20,17 @@ import type { Activity } from "../../globals.js";
 type RulesDocument = (Item.Implementation | ActiveEffect.Implementation) & { update(data: object): Promise<unknown> };
 /** A module's document that holds rules (registerHome: Midi QOL World's objects) */
 type HomeDocument = foundry.abstract.Document.Any & { update(data: object): Promise<unknown> };
-/** An activity: its rules are its `midiEntries` */
-type RuledActivity = Activity & { uuid: string, name?: string, item?: Item.Implementation, midiEntries?: unknown, regionBehavior?: { enabled?: boolean },
+/** An activity: its rules are in its flags, as an item's */
+type RuledActivity = Activity & { uuid: string, name?: string, item?: Item.Implementation, regionBehavior?: { enabled?: boolean },
   update(data: object, operation?: object): Promise<unknown> };
 type Ruled = RulesDocument | HomeDocument | RuledActivity;
 
 const rulesDocument = (doc: unknown): doc is RulesDocument => doc instanceof Item || doc instanceof ActiveEffect;
 const homeDocument = (doc: unknown): doc is HomeDocument => doc instanceof foundry.abstract.Document && !rulesDocument(doc) && !!entryHomeOf(doc);
 const activityDocument = (doc: unknown): doc is RuledActivity => !!doc && typeof doc === "object" && !(doc instanceof foundry.abstract.Document)
-  && "midiEntries" in doc && typeof (doc as { uuid?: unknown }).uuid === "string";
+  && (doc as { documentName?: unknown }).documentName === "Activity" && typeof (doc as { uuid?: unknown }).uuid === "string";
 /** Where a document's rules are kept */
-const rulesPath = (doc: unknown) => activityDocument(doc) ? "midiEntries" : entryHomeOf(doc)?.path ?? `flags.${MODULE_ID}.entries`;
+const rulesPath = (doc: unknown) => (activityDocument(doc) ? undefined : entryHomeOf(doc)?.path) ?? ENTRIES_PATH;
 
 const saved = (doc: RulesDocument): doc is RulesDocument & { uuid: string } => typeof doc.uuid === "string";
 

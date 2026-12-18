@@ -204,10 +204,12 @@ export function initPatching() {
   onTurnEvent("turnStart", "midi-qol.overTime", ({ combat, combatant }) => combatant ? processTurnOverTime(combat, combatant, true) : undefined, { priority: 100, uncapped: true });
   onTurnEvent("turnEnd", "midi-qol.overTime", ({ combat, combatant }) => combatant ? processTurnOverTime(combat, combatant, false) : undefined, { priority: 100, uncapped: true });
   // Entries on the effects a creature's uses applied, at its turn, and every combatant's at a round's start
-  onTurnEvent("turnStart", "midi-qol.entries.origin", ({ combat, combatant }) => combatant?.actor ? runEvent("originTurnStart", { actor: combatant.actor, combat }).then(() => undefined) : undefined, { priority: 90, uncapped: true });
-  onTurnEvent("turnEnd", "midi-qol.entries.origin", ({ combat, combatant }) => combatant?.actor ? runEvent("originTurnEnd", { actor: combatant.actor, combat }).then(() => undefined) : undefined, { priority: 90, uncapped: true });
+  // Whose turn it is (each combatant at a round's start): the event's target
+  const turnOf = (combatant: Combatant.Implementation) => combatant.token ? { target: combatant.token as TokenDocument.Implementation } : {};
+  onTurnEvent("turnStart", "midi-qol.entries.origin", ({ combat, combatant }) => combatant?.actor ? runEvent("originTurnStart", { actor: combatant.actor, combat, ...turnOf(combatant) }).then(() => undefined) : undefined, { priority: 90, uncapped: true });
+  onTurnEvent("turnEnd", "midi-qol.entries.origin", ({ combat, combatant }) => combatant?.actor ? runEvent("originTurnEnd", { actor: combatant.actor, combat, ...turnOf(combatant) }).then(() => undefined) : undefined, { priority: 90, uncapped: true });
   onTurnEvent("roundStart", "midi-qol.entries.round", async ({ combat }) => {
-    for (const combatant of combat.combatants) if (combatant.actor) await runEvent("roundStart", { actor: combatant.actor, combat });
+    for (const combatant of combat.combatants) if (combatant.actor) await runEvent("roundStart", { actor: combatant.actor, combat, ...turnOf(combatant) });
   }, { priority: 90, uncapped: true });
   libWrapper.register(MODULE_ID, "CONFIG.Item.documentClass.prototype.getRollData", itemGetRollData, "WRAPPER");
   libWrapper.register(MODULE_ID, "CONFIG.Item.documentClass.prototype.dependentOrigin", itemDependentOrigin, "MIXED");

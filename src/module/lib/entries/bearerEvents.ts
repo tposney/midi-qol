@@ -6,22 +6,25 @@ import { intercept, onFact } from "../../api/contracts.js";
 import type { ReactionSpendPoint } from "../creaturePoints.js";
 import { USE_ORDER } from "../../steps/usePoints.js";
 import type { HpChanged } from "../worldFacts.js";
-import { effectCreatorType } from "./rules.js";
+import { effectCreator } from "./rules.js";
 
 /*
  * The bearer's events. Raised for the creature itself, its items and
  * applied effects (`who: "bearer"` / `"owner"`), and for near entries about it.
  * - droppedToZero, bloodied: its hit points crossed 0 or half (any change, midi's or not: the creature.hp.changed
  *   fact); dies: it gained the dead status; gainsCondition: it gained a status (event.status, once per status an
- *   effect brings: Disengaged for Sentinel; event.effect, and event.originType the creature type of its maker). Raised on the active GM, once; droppedToZero and bloodied on every client,
- *   each rule run by the client responsible for its creature.
+ *   effect brings: Disengaged for Sentinel; event.effect; the source the creature whose item, activity or
+ *   enchantment made the effect). The bearer is the target of each. Raised on the active GM, once; droppedToZero and
+ *   bloodied on every client, each rule run by the client responsible for its creature.
  * - attacks, casts: it makes an attack, casts a spell (raised by its use's steps: useEvents); dealsDamage: its use
- *   damaged someone.
+ *   damaged someone (the target).
  */
 
-async function raise(eventId: string, actor: Actor.Implementation | null | undefined, event: Record<string, unknown>, workflow?: Workflow, mine = false): Promise<void> {
+/** The event for the actor; `about` its source and target (the bearer is the target of what happens to it) */
+async function raise(eventId: string, actor: Actor.Implementation | null | undefined, event: Record<string, unknown>, workflow?: Workflow, mine = false,
+  about: Pick<EventContext, "source" | "target"> = { target: tokenFor(actor) ?? undefined }): Promise<void> {
   if (!actor) return;
-  const context: EventContext = { actor, event, ...(workflow ? { workflow } : {}), ...(mine ? { mine } : {}) };
+  const context: EventContext = { actor, event, ...about, ...(workflow ? { workflow } : {}), ...(mine ? { mine } : {}) };
   if (!collectEntries(eventId, context).length) return;
   await runEvent(eventId, context);
 }
@@ -81,7 +84,9 @@ function onCreateEffect(effect: ActiveEffect.Implementation) {
   const actor = effect.parent;
   if (effect.statuses.has("dead") && brings(effect, "dead")) void raise("dies", actor, { effect });
   // Each status it brings that no other effect of the creature gave it already
-  for (const status of effect.statuses) if (brings(effect, status)) void raise("gainsCondition", actor, { effect, status, originType: effectCreatorType(effect) });
+  const source = effectCreator(effect);
+  for (const status of effect.statuses) if (brings(effect, status))
+    void raise("gainsCondition", actor, { effect, status }, undefined, false, { target: tokenFor(actor) ?? undefined, ...(source ? { source } : {}) });
 }
 
 const dealt = new WeakSet<Workflow>();
@@ -90,7 +95,7 @@ const dealt = new WeakSet<Workflow>();
 export async function raiseDealsDamage(workflow: Workflow, target: TokenDocument.Implementation | undefined): Promise<void> {
   if (dealt.has(workflow)) return;
   dealt.add(workflow);
-  await raise("dealsDamage", workflow.actor, { use: workflow, target }, workflow);
+  await raise("dealsDamage", workflow.actor, {}, workflow, false, target ? { target } : {});
 }
 
 export function registerBearerEvents() {
@@ -103,7 +108,7 @@ export function registerBearerEvents() {
   registerEvent("dealsDamage", { label: "The bearer's use deals damage" });
   registerEvent("spendingReaction", { label: "The bearer is about to spend its reaction, however (abort: it isn't spent)" });
   intercept<ReactionSpendPoint>("reaction.spend", "midi-qol.rules", async context => {
-    await runEvent("spendingReaction", { actor: context.actor, event: { cancel: () => context.cancel() } });
+    await runEvent("spendingReaction", { actor: context.actor, source: context.actor, event: { cancel: () => context.cancel() } });
   }, { priority: USE_ORDER.rules });
   onFact<HpChanged>("creature.hp.changed", "midi-qol.bearerEvents", onHpChanged, { on: "all" });
   Hooks.on("createActiveEffect", effect => { onCreateEffect(effect); onEffectStarted(effect); });

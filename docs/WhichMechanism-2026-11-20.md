@@ -6,7 +6,7 @@ midi has several ways to change what happens. They overlap; this is which one to
 whether the behaviour belongs to a **thing in the game** (an item, an effect, a creature, an object), or to **your
 module** as a whole.
 
-- **A thing in the game:** start with a **rule** (`flags.midi-qol.entries`, an activity's `midiEntries`): data that
+- **A thing in the game:** start with a **rule** (`flags.midi-qol.entries` on an item, effect or activity): data that
   midi runs, edited as sentences, a form or JSON. The guide with worked examples is the wiki's [Rules](https://github.com/tposney/midi-qol/wiki/midi-next-Rules) page.
   A rule can still run a macro for the part data can't say.
 - **Your module:** facts (react after), points (step in before), services (answer a question midi asks), steps

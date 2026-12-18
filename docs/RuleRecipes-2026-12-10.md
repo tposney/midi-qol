@@ -24,7 +24,7 @@ Rules name documents by **id**, never by a typed name, so a translated or rename
 - **A status**: its status id (`prone`, `grappled`, `concentrating`).
 - **An activity** (`activity`, `use.activity?.id`): the activity's `_id` on the same item, or its identifier (midi's
   identifier field, else the activity's name slugified: *Spirit Guardians Save* is `spirit-guardians-save`).
-- **An item** (conditions, `cost.from`, `fromUser`): its `system.identifier` (`monks-focus`, `hunters-mark`).
+- **An item** (conditions, `cost.from`, `tags.target.fromSource`): its `system.identifier` (`monks-focus`, `hunters-mark`).
 
 Each example says what its ids are.
 
@@ -43,7 +43,7 @@ Each example says what its ids are.
 
   Example (Protection overlay; `oSby0tJpvySxGrjY` is the overlay's *Protected* effect, put on the ally attacked):
   ```js
-  { type: "effect", mode: "apply", what: "oSby0tJpvySxGrjY", to: "creature", expiry: "sourceStart" }
+  { type: "effect", mode: "apply", what: "oSby0tJpvySxGrjY", to: "target", expiry: "sourceStart" }
   ```
 
 - **An effect that ends with another**: `dependsOn: "<own effect id>"`; the copy goes when that effect goes.
@@ -84,22 +84,22 @@ Each example says what its ids are.
 
 ## Naming things in conditions
 
-- An item: `use.item?.system?.identifier`; at per-target events `tags.target.fromUser.has('<identifier>')` (the target
-  has an effect from one of the user's items with that identifier).
-- An effect: `hasEffect(creature, '<identifier>')`, or `hasEffect(creature, { effect: '<id>', origin: '<uuid>', item:
+- An item: `use.item?.system?.identifier`; at events with a target `tags.target.fromSource.has('<identifier>')` (the
+  target has an effect from one of the source's items with that identifier).
+- An effect: `hasEffect(target, '<identifier>')`, or `hasEffect(target, { effect: '<id>', origin: '<uuid>', item:
   '<identifier>' })`.
-- **A copy of this item's effect, this casting only**: `hasEffect(t, { effect: '<id>', origin: entry.origin.item?.uuid })`
+- **A copy of this item's effect, this casting only**: `hasEffect(t, { effect: '<id>', origin: origin.item?.uuid })`
   (a rule's `effect apply` copies have the item as origin).
 
   Example (Vow of Enmity, on its *Vow of Enmity* effect: Advantage only against the creature this vow marked;
   `vowTargetMark000` is the item's *Marked by Vow of Enmity* effect):
   ```js
   { id: "advantage", on: "use.targeted", who: { is: "self" },
-    if: "!!tags.use.attack && use.targets.some(t => hasEffect(t, { effect: 'vowTargetMark000', origin: entry.origin.item?.uuid }))",
+    if: "!!tags.use.attack && use.targets.some(t => hasEffect(t, { effect: 'vowTargetMark000', origin: origin.item?.uuid }))",
     do: [{ type: "modifier", mode: "advantage", rolls: "attack" }] }
   ```
-  (`on: "use.targeted"` with `who: self`: the bearer's own uses; the condition reads `use.targets` because `tags.target`
-  is not set at that event.)
+  (`on: "use.targeted"` with `who: self`: the bearer's own uses; the condition reads `use.targets` because that event has no
+  `target`, so `tags.target` reads nothing.)
 
 - A base item's effect: its id in dnd5e's pack, the same in the PHB's for SRD content (spells, class features, feats).
   Different base items with one identifier (the Protection feat and the monster feature) have different ids: the overlay
@@ -149,34 +149,37 @@ Each example says what its ids are.
   ```
   Contrast, a bonus that depends on where the roller is (Pass without Trace, on *Concealed*: +10 Stealth only within
   30 feet of the caster, the caster included by targeting themselves):
-  `{ on: "roll.preResult", if: "event.kind === 'skill' && event.skill === 'ste' && (entry.owner?.uuid === entry.origin?.actor?.uuid || nearby({ within: 30 }).some(a => a.uuid === entry.origin?.actor?.uuid))", do: [{ type: "bonus", kind: "add", formula: "10", rolls: "skill" }] }`.
+  `{ on: "roll.preResult", if: "event.kind === 'skill' && event.skill === 'ste' && (self.actor?.uuid === origin?.actor?.uuid || nearby({ within: 30 }).some(a => a.uuid === origin?.actor?.uuid))", do: [{ type: "bonus", kind: "add", formula: "10", rolls: "skill" }] }`.
 
-- **Advantage on saves against a kind of effect**: `on: "roll.preRoll"` with `event.against`, the effect a save is for
-  (a rule's save, an effect's turn save, an old OverTime save): its `effect`, `name`, `statuses` and `originType` (the
-  creature type of whoever made it).
+- **Advantage on saves against a kind of effect**: `on: "roll.preRoll"` (or `roll.preResult`, `roll.postResult`) with
+  `event.against`, the effect a save or check is for (a rule's save, an effect's turn save, an old OverTime save): its
+  `effect`, `name`, `statuses` and `origin` (the actor whose item made it: its type is
+  `event.against.origin?.system.details.type.value`). `isA(event.against.origin, "fiend")` also matches subtypes and
+  species.
 
   Example (Protection from Evil and Good, on its *Protected* effect: saves against a charm or fright by those types):
   ```js
   { id: "save-advantage", on: "roll.preRoll",
-    if: "event.kind === 'save' && !!event.against && ['charmed', 'frightened'].some(s => event.against.statuses.includes(s)) && ['aberration', 'celestial', 'elemental', 'fey', 'fiend', 'undead'].includes(event.against.originType)",
+    if: "event.kind === 'save' && !!event.against && ['charmed', 'frightened'].some(s => event.against.statuses.includes(s)) && ['aberration', 'celestial', 'elemental', 'fey', 'fiend', 'undead'].includes(event.against.origin?.system.details.type.value)",
     do: [{ type: "modifier", mode: "advantage", rolls: "save" }] }
   ```
 
-- **Can't gain a condition from some creatures**: `on: "gainsCondition"` (`event.status`, `event.effect`, and
-  `event.originType`), then `effect` `remove` with `what: "event.effect"`: only the effect that brought it, removed as
+- **Can't gain a condition from some creatures**: `on: "gainsCondition"` (`event.status`, `event.effect`;
+  `source` is the creature whose item, activity or enchantment made the effect: `source.details.type.value` its type,
+  `isA(source, ...)` for subtypes and species), then `effect` `remove` with `what: "event.effect"`: only the effect that brought it, removed as
   it lands. Contrast `what: { statuses, fromTypes }` (Dispel Evil and Good), which ends every matching effect.
 
   Example (Protection from Evil and Good, on *Protected*):
   ```js
   { id: "no-charm", on: "gainsCondition",
-    if: "['charmed', 'frightened'].includes(event.status) && ['aberration', 'celestial', 'elemental', 'fey', 'fiend', 'undead'].includes(event.originType)",
+    if: "['charmed', 'frightened'].includes(event.status) && ['aberration', 'celestial', 'elemental', 'fey', 'fiend', 'undead'].includes(source.details.type.value)",
     do: [{ type: "effect", mode: "remove", what: "event.effect" }] }
   ```
 
 - **Cover from an area for some uses**: `on: "area.cover"` on the activity that places the area: raised for each of a
   use's targets whose line from the user crosses the area (one end inside, or straight through it), the use as the use
-  and the target as `target`; a `cover` action gives that target cover from the use. An attack against total cover
-  misses (the card shows the target's AC as ∞).
+  and the target as `target` (`source` the use's user); a `cover` action gives that target cover from the use. An
+  attack against total cover misses (the card shows the target's AC as ∞).
 
   Example (Wind Wall, on both its activities; `tags.use.projectile`: an Ammunition weapon's attack or a Thrown weapon
   thrown, not natural, improvised or siege, so a giant's boulder passes; an item's `flags.midi-qol.projectile` decides
@@ -205,7 +208,7 @@ Each example says what its ids are.
   types are the item's setting `types`, `flags.midi-qol.configSpec`: a multi-select of `creatureTypes`):
   ```js
   { id: "sense", on: "use.end", label: "Detect Evil and Good", do: [{ type: "tell", text: "You sense:\n{{value}}",
-    value: "nearby({ within: 30, wallsBlock: true, filter: a => [config.types ?? []].flat().includes(a.system.details?.type?.value) }).map(a => ({ a, b: bearing(entry.owner, a) })).map(x => (canSee(entry.owner, x.a) ? '' : 'unseen ') + x.a.system.details.type.value + ' ' + x.b.distance + ' ' + x.b.units + ' ' + x.b.point).join('\\n') || 'nothing'" }] }
+    value: "nearby({ within: 30, wallsBlock: true, filter: a => [config.types ?? []].flat().includes(a.system.details?.type?.value) }).map(a => ({ a, b: bearing(self.actor, a) })).map(x => (canSee(self.actor, x.a) ? '' : 'unseen ') + x.a.system.details.type.value + ' ' + x.b.distance + ' ' + x.b.units + ' ' + x.b.point).join('\\n') || 'nothing'" }] }
   ```
 
 - **Rules that don't know the item's ids**: a setting of type `activity` or `effect` (`configSpec`, optional `filter`
@@ -307,14 +310,14 @@ Each example says what its ids are.
 
 - **A later use at the level first cast**: the cast applies a self effect (`selfTarget`, `selfTargetAlways`; it ends with
   concentration and records the cast level); a rule on that effect at `use.configure`, `if` the later activity, `change`
-  `spellLevel: "@entry.origin.spellLevel"`. The later activity aborts without the effect. In a condition `self` is the
-  rule's owner (an Actor); `actor` is the actor's data, not the Actor.
+  `spellLevel: "@origin.spellLevel"`. The later activity aborts without the effect. In a condition `self` is the
+  rule's holder (a creature: `self.actor` is the Actor); `actor` is the actor's data, not the Actor.
 
   Example (Vampiric Touch; `mqsVampiricTouch` is the spell's self effect, `mqsVampTouchAgn0` its *Touch Again* activity).
   On the effect:
   ```js
   { id: "cast-level", on: "use.configure", if: "use.activity?.id === 'mqsVampTouchAgn0'",
-    do: [{ type: "change", spellLevel: "@entry.origin.spellLevel" }] }
+    do: [{ type: "change", spellLevel: "@origin.spellLevel" }] }
   ```
   On the Touch Again activity:
   ```js
@@ -394,8 +397,9 @@ Each example says what its ids are.
 
 - **Something happens on entering, starting or ending a turn in the area**: an activity rule `on: "area.entered"`,
   `"area.left"`, `"area.turnStart"` or `"area.turnEnd"`. The activity needs `regionBehavior.enabled` (its settings say
-  whom the area affects: `dispositionFilter`, `excludeSource`, `oncePerTurn`). The creature in the area is `creature`, in
-  an action's `to` and in a condition alike (`creature.actor`); `use` of an activity is the area's use on it, at the level cast.
+  whom the area affects: `dispositionFilter`, `excludeSource`, `oncePerTurn`). The creature in the area is `target`, in
+  an action's `to` and in a condition alike (`target.actor`), and `source` is the creature that placed the area; `use` of
+  an activity is the area's use on it, at the level cast.
 
   Example (Spirit Guardians' *Cast Spell* activity; `spirit-guardians-save` is the identifier of its *Spirit Guardians
   Save* activity, from the name):
@@ -408,7 +412,7 @@ Each example says what its ids are.
   Contrast, an effect while inside rather than a use (Silence; `mqsSilenceZone00` is the item's *Silenced* effect).
   Applied on entry with no condition, it is removed on leaving and when the area goes (dnd5e's apply-effect behaviour):
   ```js
-  { id: "silenced", on: "area.entered", do: [{ type: "effect", mode: "apply", what: "mqsSilenceZone00", to: "creature" }] }
+  { id: "silenced", on: "area.entered", do: [{ type: "effect", mode: "apply", what: "mqsSilenceZone00", to: "target" }] }
   ```
   Older items keep the first form, `regionBehavior.rules: [{ trigger: "entry" | "turnStart" | "turnEnd", action:
   "useActivity", targetId: "<activity id>" }]` (Stinking Cloud: `[{ trigger: "turnStart", action: "useActivity",
@@ -421,7 +425,7 @@ Each example says what its ids are.
   Example (Spike Growth's Cast activity):
   ```js
   { id: "spikes", on: "area.moved",
-    do: [{ type: "damage", formula: "(2 * floor(@event.distance / 5))d4", damageType: "piercing", to: "creature" }] }
+    do: [{ type: "damage", formula: "(2 * floor(@event.distance / 5))d4", damageType: "piercing", to: "target" }] }
   ```
 
 - **A creature can't enter (or leave) the area**: `abort` in an `area.entered` (or `area.left`) rule. Foundry stops the
@@ -433,7 +437,7 @@ Each example says what its ids are.
   Example (Magic Circle's cast; `types` its choice of creature types, `multi`; the reversed cast uses `area.left`):
   ```js
   { id: "barred", on: "area.entered",
-    if: "event.moved && !event.forced && choices.types?.includes(creature.actor.system.details?.type?.value)",
+    if: "event.moved && !event.forced && choices.types?.includes(target.actor.system.details?.type?.value)",
     do: [{ type: "abort" }] }
   ```
 
@@ -475,7 +479,7 @@ Each example says what its ids are.
   *Explosive Rune* save, a 20-foot-radius sphere; `creatures` its choice of creature types, `multi`):
   ```js
   { id: "explode", on: "area.entered",
-    if: "event.moved && (!choices.creatures?.length || choices.creatures.includes(creature.actor.system.details?.type?.value))",
+    if: "event.moved && (!choices.creatures?.length || choices.creatures.includes(target.actor.system.details?.type?.value))",
     do: [{ type: "use", activity: "dnd5eactivity100", place: "area" }, { type: "end" }] }
   ```
   From code: `completeActivityUse(activity, { midiOptions: { templateLocation: { x, y, removeDelay? } } })` is the same
@@ -514,7 +518,7 @@ Each example says what its ids are.
   Example (Flaming Sphere's sphere, the *Flames* overlay; `dnd5eactivity000` is the feature's save activity):
   ```js
   { id: "flames", on: "turnEnd", who: { is: "near", within: 5, of: "self" },
-    do: [{ type: "use", activity: "dnd5eactivity000", to: "creature" }] }
+    do: [{ type: "use", activity: "dnd5eactivity000", to: "target" }] }
   ```
 
 - **Seeing invisible creatures**: an effect turns on core's detection mode. The token shows the invisible creature and
@@ -563,13 +567,13 @@ Items change it with effect changes and rules, not code:
   each of its turns): `{ key: "flags.midi-qol.actions.reactionsReset", type: "override", value: "onTurnStart" }`.
 
 - **One kind or the other, not both**: a rule on the effect, `on: "use.configure"`, `who: { is: "self" }`, `if` the use's
-  activation is one kind while `actor.economy.used` shows the other spent → `abort`. `actor.economy` in conditions:
+  activation is one kind while `self.economy.used` shows the other spent → `abort`. `self.economy` in conditions:
   `used` and `left` (`action`, `bonus`, `reaction`), `movement` (spent, allowed, remaining, dashes).
 
   Example (Slow, on *Slowed*):
   ```js
   { id: "one-action", on: "use.configure", who: { is: "self" },
-    if: "(tags.use.activation === 'bonus' && !!actor.economy?.used?.action) || (tags.use.activation === 'action' && !!actor.economy?.used?.bonus)",
+    if: "(tags.use.activation === 'bonus' && !!self.economy?.used?.action) || (tags.use.activation === 'action' && !!self.economy?.used?.bonus)",
     do: [{ type: "abort", reason: "Slowed: an action or a Bonus Action this turn, not both" }] }
   ```
 
@@ -802,7 +806,7 @@ option shares this frame (Quickened Spell shown):
   Example (Regeneration, Troll: `set` marks the turn's healing stopped by acid or fire, and clears it at the turn start):
   `{ type: "counter", name: "stopped", set: 1, if: "!!event.damage && ((taken?.acid ?? 0) > 0 || (taken?.fire ?? 0) > 0)" }`.
   Example (the Swallow overlay: damage the swallower takes this turn, kept on the creature):
-  `{ type: "counter", name: "swallowedDamage", add: "@event.damage.totalDamage", where: "creature" }`, then a `save` with
+  `{ type: "counter", name: "swallowedDamage", add: "@event.total", where: "creature" }`, then a `save` with
   `if: "(counts.swallowedDamage ?? 0) >= config.regurgitate"`.
 - **Hide a token from players, or show it**: `show` (`to`, `hidden`: true by default, `false`, or `"toggle"`). With
   Midi QOL World an object's rule also hides or shows the scene's documents (`documents`, `hidden: "follow"`).
@@ -815,8 +819,8 @@ option shares this frame (Quickened Spell shown):
   Smite's *Seared*, at the start of each of the creature's turns):
   ```js
   { id: "burning", on: "turnStart", do: [
-    { type: "damage", formula: "(@entry.origin.spellLevel)d6", damageType: "fire" },
-    { type: "save", ability: ["con"], dc: "@entry.origin.dc", to: "self", ifSaved: [{ type: "end" }] }
+    { type: "damage", formula: "(@origin.spellLevel)d6", damageType: "fire" },
+    { type: "save", ability: ["con"], dc: "@origin.dc", to: "self", ifSaved: [{ type: "end" }] }
   ] }
   ```
   (Searing Smite's other recipe, Paid by a spell, is its item rule.)
@@ -824,5 +828,5 @@ option shares this frame (Quickened Spell shown):
   *Bravery*):
   ```js
   { id: "bravery", on: "turnStart",
-    do: [{ type: "heal", formula: "@entry.origin.actor.system.attributes.spell.mod", healingType: "temphp", to: "self" }] }
+    do: [{ type: "heal", formula: "@origin.actor.system.attributes.spell.mod", healingType: "temphp", to: "self" }] }
   ```
