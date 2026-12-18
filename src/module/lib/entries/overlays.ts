@@ -207,6 +207,20 @@ function touchesAutomation(change: unknown): boolean {
 }
 
 /**
+ * An item update that may change which overlay fits it: the item replaced whole (CAT's medkit applying or removing an
+ * automation sends `recursive: false`, with no automation flag to see in the change), its identifier or ruleset
+ * changed, or an activity added or removed
+ */
+function changesMatch(change: unknown, options: { recursive?: boolean } | undefined): boolean {
+  if (options?.recursive === false) return true;
+  const system = (change as { system?: { identifier?: unknown, source?: { rules?: unknown }, activities?: Record<string, unknown> } } | undefined)?.system;
+  if (!system) return false;
+  if (system.identifier !== undefined || system.source?.rules !== undefined) return true;
+  // An activity's own edits (uses spent) don't count: one deleted, or one created whole (it comes with its type)
+  return Object.entries(system.activities ?? {}).some(([key, value]) => key.startsWith("-=") || !!(value as { type?: unknown } | null)?.type);
+}
+
+/**
  * What the overlay has that the item lacks: effects (by name) and activities (by type and name). A base part the
  * overlay removes doesn't count, so the overlay's part of that name replaces it.
  */
@@ -451,7 +465,7 @@ export function watchOverlayData(): void {
   });
   Hooks.on("preDeleteItem", item => { deleting.add(item.uuid ?? ""); });
   Hooks.on("deleteItem", item => { deleting.delete(item.uuid ?? ""); });
-  Hooks.on("updateItem", (item, change) => {
+  Hooks.on("updateItem", (item, change, options) => {
     if (worldOverlayChanged(item as Item.Implementation)) return;
     // The user unticked CAT's Ignore item that midi ticked: their choice, kept
     const unticked = (foundry.utils.hasProperty(change, "flags.cat.ignoreItem") || foundry.utils.hasProperty(change, "flags.cat.-=ignoreItem")) && !item.getFlag("cat", "ignoreItem");
@@ -463,8 +477,8 @@ export function watchOverlayData(): void {
     if (foundry.utils.hasProperty(change, `flags.${MODULE_ID}.overlayMode`) || foundry.utils.hasProperty(change, `flags.${MODULE_ID}.-=overlayMode`)) {
       invalidateEntryHomes();
       if (game.user?.isActiveGM) void applyOverlayData(item as Item.Implementation).catch(err => console.warn("midi-qol | overlay data", err));
-    } else if (touchesAutomation(change) && game.user?.isActiveGM && overlaysByIdentifier.size) {
-      // Other automation came or went (CPR's medkit, a macro added): the overlay stands down, or is back
+    } else if ((touchesAutomation(change) || changesMatch(change, options)) && game.user?.isActiveGM && overlaysByIdentifier.size) {
+      // Other automation came or went (CPR's medkit, a macro added), or the item is another one now: the overlay stands down, is back, or another fits
       void applyOverlayData(item as Item.Implementation).catch(err => console.warn("midi-qol | overlay data", err));
     }
   });
