@@ -944,7 +944,8 @@ export async function processDamageRoll(workflow: Workflow, defaultDamageType: s
     const token = workflow.targets.placeableOf(tokenDocument);
     const actor = tokenDocument.actor;
     if (!actor?.uuid) continue;
-    if (totalDamage !== 0 && (workflow.hitTargets.has(tokenDocument) || workflow.hitTargetsEC.has(tokenDocument) || workflow.hasSave)) {
+    // Damaged: hit by an attack, or a target of a save use without one (an attack's save is only the hit targets', so a miss is never damaged)
+    if (totalDamage !== 0 && (workflow.hitTargets.has(tokenDocument) || workflow.hitTargetsEC.has(tokenDocument) || (workflow.hasSave && !workflow.activity?.attack))) {
       const isHealing = ("heal" === workflow.activity.actionType) || totalDamage < 0;
       const eventId = isHealing ? "healing" : "damaging";
       const provokes = !!token && !foundry.utils.getProperty(workflow.activity.item, `flags.${MODULE_ID}.noProvokeReaction`) && !workflow?.workflowOptions?.noProvokeReaction;
