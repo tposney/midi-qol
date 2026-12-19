@@ -917,6 +917,12 @@ export function targetDamageRecord(workflow: Workflow, tokenDocument: TokenDocum
   return Object.assign(record, { options: calcDamageOptions, calculatedDamages: calculated, damages: rawDamage });
 }
 
+/** Whether a target's worked-out damage takes any hit points (not healing, above 0) */
+function takesDamage(record: TargetDamageRecord | undefined): boolean {
+  const healing = CONFIG.DND5E.healingTypes as Record<string, unknown>;
+  return (record?.calculatedDamages ?? []).some(d => !(d.type in healing) && Number(d.value) > 0);
+}
+
 export async function processDamageRoll(workflow: Workflow, defaultDamageType: string) {
   if (debugEnabled > 0) warn("processDamageRoll |", workflow)
   // Every target, with a canvas token or not: damage goes by the token's document and actor
@@ -948,15 +954,18 @@ export async function processDamageRoll(workflow: Workflow, defaultDamageType: s
     if (totalDamage !== 0 && (workflow.hitTargets.has(tokenDocument) || workflow.hitTargetsEC.has(tokenDocument) || (workflow.hasSave && !workflow.activity?.attack))) {
       const isHealing = ("heal" === workflow.activity.actionType) || totalDamage < 0;
       const eventId = isHealing ? "healing" : "damaging";
-      const provokes = !!token && !foundry.utils.getProperty(workflow.activity.item, `flags.${MODULE_ID}.noProvokeReaction`) && !workflow?.workflowOptions?.noProvokeReaction;
-      // damaging / healing share the reaction prompt; event.damage is this target's damage worked out (not applied),
-      // only when it has entries for the event
-      const event: Record<string, unknown> = { total: totalDamage };
-      if (hasEventEntries(workflow, tokenDocument, eventId)) {
-        const preview = targetDamageRecord(workflow, tokenDocument, totalDamage, hitTargets, defaultSaveMultiplier);
-        event.damage = { rolled: damageByType(preview?.damages), applied: damageByType(preview?.calculatedDamages) };
+      // The damage it would take, worked out (not applied): none (saved against a save-for-none spell, Evasion, immune) is no damaging event and no damage reactions
+      const preview = isHealing && !hasEventEntries(workflow, tokenDocument, eventId) ? undefined : targetDamageRecord(workflow, tokenDocument, totalDamage, hitTargets, defaultSaveMultiplier);
+      if (isHealing || takesDamage(preview)) {
+        const provokes = !!token && !foundry.utils.getProperty(workflow.activity.item, `flags.${MODULE_ID}.noProvokeReaction`) && !workflow?.workflowOptions?.noProvokeReaction;
+        // damaging / healing share the reaction prompt; event.damage is this target's damage worked out (not applied),
+        // only when it has entries for the event
+        const event: Record<string, unknown> = { total: totalDamage };
+        if (hasEventEntries(workflow, tokenDocument, eventId)) {
+          event.damage = { rolled: damageByType(preview?.damages), applied: damageByType(preview?.calculatedDamages) };
+        }
+        await targetEvent(workflow, tokenDocument, eventId, event, provokes ? () => workflow.askReactionsStep(token!, workflow.tokenUuid, workflow.damageRoll ?? workflow.bonusDamageRoll ?? workflow.otherDamageRoll ?? new Roll("0"), !isHealing ? "reactiondamage" : "reactionheal", { activity: workflow.activity, item: workflow.item, workflow, workflowOptions: { damageDetail: workflow.rawDamageDetail, damageTotal: totalDamage, sourceActorUuid: workflow.actor.uuid, sourceItemUuid: workflow.item.uuid, sourceAmmoUuid: workflow.ammunition?.uuid } }) : undefined);
       }
-      await targetEvent(workflow, tokenDocument, eventId, event, provokes ? () => workflow.askReactionsStep(token!, workflow.tokenUuid, workflow.damageRoll ?? workflow.bonusDamageRoll ?? workflow.otherDamageRoll ?? new Roll("0"), !isHealing ? "reactiondamage" : "reactionheal", { activity: workflow.activity, item: workflow.item, workflow, workflowOptions: { damageDetail: workflow.rawDamageDetail, damageTotal: totalDamage, sourceActorUuid: workflow.actor.uuid, sourceItemUuid: workflow.item.uuid, sourceAmmoUuid: workflow.ammunition?.uuid } }) : undefined);
     }
     const record = targetDamageRecord(workflow, tokenDocument, totalDamage, hitTargets, defaultSaveMultiplier);
     if (!record) continue;
