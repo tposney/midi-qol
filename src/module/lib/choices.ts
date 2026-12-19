@@ -38,6 +38,8 @@ export interface ChoiceDeclaration {
   options?: (string | { value: string, label?: string, img?: string })[];
   /** Ticked boxes: the answer is a list of the ticked options' values */
   multi?: boolean;
+  /** One answer shown as radio buttons (every option in view), not a drop-down */
+  radio?: boolean;
   /** The source's options offered: a condition, the option in scope (`option`, its document under the source's name) */
   filter?: string;
   /** multi: those ticked to start with, and taken when nobody answers (a condition, as filter) */
@@ -250,10 +252,11 @@ registerChoiceSource("config", { options: ({ declaration }) => {
 } });
 registerChoiceSource("statuses", { options: ({ declaration, workflow, subjects }) => conditionChoices(declaration, workflow, subjects) });
 registerChoiceSource("targets", { as: "token", options: context => targetsOf(context).map(token => ({ value: token.uuid ?? "", label: token.name ?? "", doc: token })) });
-// The creatures the one choosing can see
+// The creatures the one choosing can see; picking one from a list, itself first ("you or one creature")
 registerChoiceSource("creatures", { as: "token", options: context => {
   const own = tokenOf(tokenFor(subjectOf(context)));
-  return (own ? findNearby(null, own, Infinity, { isSeen: true, includeIncapacitated: true }) : [])
+  const seen = own ? findNearby(null, own, Infinity, { isSeen: true, includeIncapacitated: true }) : [];
+  return [...(own && !context.declaration.multi ? [own] : []), ...seen]
     .map(token => ({ value: token.document.uuid ?? "", label: token.name ?? "", doc: token.document }));
 } });
 registerChoiceSource("partTypes", { options: ({ workflow }) => {
@@ -346,6 +349,16 @@ function choicesForm(declarations: ChoiceDeclaration[], workflow: Workflow, subj
       const each = options.map((option, c) => `<label class="checkbox"><input type="checkbox" name="${name}-${c}" value="${escape(option.value)}" ${ticked.has(option.value) ? "checked" : ""}> ${escape(option.label)}</label>`).join("");
       const kindClass = context.declaration.source === "statuses" ? ' class="midi-qol-choice-conditions"' : "";
       return `<fieldset${kindClass}><legend>${label}${max !== undefined ? ` (${max})` : ""}</legend>${each}</fieldset>`;
+    }
+    // Radio buttons: every option in view, with its image (a creature's: its token's)
+    if (context.declaration.radio) {
+      const start = startingChoice(declaration, workflow, subjects);
+      const checked = options.some(option => option.value === start) ? start : options[0]?.value;
+      const each = options.map(option => {
+        const img = option.img ?? (option.doc instanceof TokenDocument ? option.doc.texture?.src : undefined);
+        return `<label class="checkbox"><input type="radio" name="${name}" value="${escape(option.value)}" ${option.value === checked ? "checked" : ""}>${img ? ` <img src="${escape(img)}" width="32" height="32" alt="">` : ""} ${escape(option.label)}</label>`;
+      }).join("");
+      return `<fieldset><legend>${label}</legend>${each}</fieldset>`;
     }
     return `<div class="form-group stacked"><label>${label}</label>${iconSelect(name, options, startingChoice(declaration, workflow, subjects))}</div>${rememberable(declaration) ? rememberCheckbox(`${name}-remember`) : ""}`;
   });
@@ -442,8 +455,8 @@ function randomChoice(declaration: ChoiceDeclaration, workflow: Workflow, subjec
   return d.multi ? options.slice(0, count) : options[0] ?? "";
 }
 
-/** Creatures: chosen as the user's targets, in the target confirmation */
-const confirmsTargets = (declaration: ChoiceDeclaration) => resolvedDeclaration(declaration).source === "creatures";
+/** Creatures picked several at a time: chosen as the user's targets, in the target confirmation (one: a list in the choice form) */
+const confirmsTargets = (declaration: ChoiceDeclaration) => { const d = resolvedDeclaration(declaration); return d.source === "creatures" && !!d.multi; };
 
 /**
  * An entry's own choice (`choose`), asked when the entry is taken: its value, or undefined when the
@@ -465,7 +478,10 @@ export async function askEntryChoice(declaration: ChoiceDeclaration, workflow: W
     // Targeted to start with (`from: ["allies"]` or `["enemies"]`): those of its side, or of another; else all it can see
     const context = contextOf(declaration, workflow, subjects);
     const side = context.declaration.from?.[0], own = tokenFor(subjectOf(context))?.disposition;
-    const offered = choiceOptions(declaration, workflow, subjects).flatMap(({ doc }) => doc instanceof TokenDocument
+    const options = choiceOptions(declaration, workflow, subjects);
+    // Only the creatures its filter allows can be picked
+    const allowed = options.map(option => option.value).filter(Boolean);
+    const offered = options.flatMap(({ doc }) => doc instanceof TokenDocument
       && (side === "allies" ? doc.disposition === own : side === "enemies" ? doc.disposition !== own : true) ? [doc.id] : []);
     // At most `max` may be picked: more than that offered, none is targeted to start with (the user picks)
     const max = evaluateNumber(context.declaration.max, workflow);
@@ -473,8 +489,8 @@ export async function askEntryChoice(declaration: ChoiceDeclaration, workflow: W
     updateUserTargets([...[...game.user?.targets ?? []].map(token => token.id), ...start]);
     // A use that confirms no targets (a triggered one) is not asked
     const confirmed = ["none", "never"].includes(workflow.workflowOptions?.targetConfirmation ?? "")
-      || await confirmTargets(workflow.activity, "preTemplate", { title: title || declaration.label, anyCreature: true });
-    const picked = [...game.user?.targets ?? []].map(token => token.document.uuid ?? "");
+      || await confirmTargets(workflow.activity, "preTemplate", { title: title || declaration.label, anyCreature: true, workflowOptions: { includeTargets: allowed } });
+    const picked = [...game.user?.targets ?? []].map(token => token.document.uuid ?? "").filter(uuid => allowed.includes(uuid));
     return confirmed ? (max !== undefined ? picked.slice(0, max) : picked) : undefined;
   }
   const answers = await askChoices([declaration], workflow, subjects, title);

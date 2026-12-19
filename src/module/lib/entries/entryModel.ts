@@ -43,6 +43,7 @@ export function choiceFields(): Fields {
     source: new SelectField({ ...opt, label: "midi-qol.EntryEditor.Choice.source" }, { choices: () => words("ChoiceSource", choiceSources())() }),
     table: new f.StringField({ ...opt, label: "midi-qol.EntryEditor.Choice.table" }),
     multi: new f.BooleanField({ required: false, label: "midi-qol.EntryEditor.Choice.multi" }),
+    radio: new f.BooleanField({ required: false, label: "midi-qol.EntryEditor.Choice.radio" }),
     filter: new ConditionField({ ...opt, label: "midi-qol.EntryEditor.Choice.filter" }),
     selected: new ConditionField({ ...opt, label: "midi-qol.EntryEditor.Choice.selected" }),
     ask: new SelectField({ ...opt, label: "midi-qol.EntryEditor.Choice.ask" }, { choices: words("ChoiceAsk", ["subject"]) }),

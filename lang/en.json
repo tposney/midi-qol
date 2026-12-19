@@ -4218,6 +4218,7 @@
   "midi-qol.EntryEditor.Choice.source": "Options from",
   "midi-qol.EntryEditor.Choice.table": "Table (config: CONFIG.DND5E's, e.g. damageTypes)",
   "midi-qol.EntryEditor.Choice.multi": "Tick several",
+  "midi-qol.EntryEditor.Choice.radio": "Radio buttons (every option in view, not a drop-down)",
   "midi-qol.EntryEditor.Choice.filter": "Offer those where (option, item/token/effect, subject)",
   "midi-qol.EntryEditor.Choice.selected": "Ticked to start with (and when nobody answers)",
   "midi-qol.EntryEditor.Choice.ask": "Asked of",

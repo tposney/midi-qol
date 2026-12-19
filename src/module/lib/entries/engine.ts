@@ -1636,7 +1636,7 @@ async function chooseAsked<T extends { found: FoundEntry, conditionData?: Record
 /* midi's built-in actions */
 
 /** The fields of an `ask` action that make up its choice (as an entry's `choose` has them) */
-const ASK_FIELDS = ["kind", "label", "source", "table", "options", "multi", "filter", "selected", "ask", "default", "min", "max", "from", "total", "each", "upTo", "random"] as const;
+const ASK_FIELDS = ["kind", "label", "source", "table", "options", "multi", "radio", "filter", "selected", "ask", "default", "min", "max", "from", "total", "each", "upTo", "random"] as const;
 
 /**
  * `{ type: "ask", id, kind?, label?, options?, ... }`: the player picks when the action runs (an entry's own `choose`

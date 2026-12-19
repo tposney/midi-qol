@@ -187,9 +187,9 @@ export class TargetConfirmationDialog extends HandlebarsApplicationMixin(Applica
   }
 
   isTargetSelectable(token: Token.Implementation): boolean {
-      if (this.data.options?.anyCreature) return true;
       if (this.data.options?.workflowOptions?.includeTargets && !this.data.options.workflowOptions.includeTargets?.includes(token.document.uuid)) return false;
       if (this.data.options?.workflowOptions?.excludeTargets && this.data.options.workflowOptions.excludeTargets?.includes(token.document.uuid)) return false;
+      if (this.data.options?.anyCreature) return true;
 
       const actor = this.data.activity.actor;
       const attackerToken = tokenOf(tokenFor(actor));

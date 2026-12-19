@@ -335,7 +335,9 @@ export function actorsFor(spec: unknown, run: ActionRun, fallback: "self" | "tar
       // A choice of targets (Careful Spell's): those the player chose
       const choice = choiceOf(which);
       const chosen = choice ? (run.conditionData.choices as Record<string, unknown> | undefined)?.[choice] ?? context.workflow?.choices[choice] : undefined;
-      if (Array.isArray(chosen)) return chosen.map(uuid => (fromUuidSync(String(uuid)) as TokenDocument.Implementation | null)?.actor).filter((a): a is Actor.Implementation => !!a);
+      // Several picked (a list of uuids), or one from a list (its uuid)
+      const picked = Array.isArray(chosen) ? chosen : typeof chosen === "string" && chosen ? [chosen] : undefined;
+      if (picked) return picked.map(uuid => (fromUuidSync(String(uuid)) as TokenDocument.Implementation | null)?.actor).filter((a): a is Actor.Implementation => !!a);
       warnOnce(found.entry.id, OLDER_WORDS[which] ? `"${which}" is now "${OLDER_WORDS[which]}"`
         : choice ? `"${which}": no such choice of creatures` : `unknown creature "${which}" (a choice of creatures is "choices.<id>")`);
       return [];

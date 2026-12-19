@@ -125,7 +125,8 @@ function view(model: TurnModel): HubView {
   const items = new Map<string, Item.Implementation | null>();
   const item = (c: ActivityCell) => { if (!items.has(c.itemUuid)) items.set(c.itemUuid, itemOf(c)); return items.get(c.itemUuid)!; };
   // A cell whose item has since been deleted (the model is built before a delete lands) has nothing to offer
-  const offered = model.activities.filter(c => { const of = item(c); return !!of && !c.hidden && !c.unprepared && !c.afterCast && !isCastingOption(of) && !isMultiattackItem(of); });
+  // A casting option's own activities are taken in the cast dialog; a spell it casts (Steps of the Fey's Misty Step) is a use
+  const offered = model.activities.filter(c => { const of = item(c); return !!of && !c.hidden && !c.unprepared && !c.afterCast && !(isCastingOption(of) && c.type !== "cast") && !isMultiattackItem(of); });
   const available = [...offered, ...model.activities.filter(runningAfterCast)];
   const byItem = Map.groupBy(available, c => c.itemUuid);
   const made: HubView = {
