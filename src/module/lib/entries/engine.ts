@@ -32,7 +32,7 @@ import { MIDI_EVENT_FIELDS, type EventFields } from "./eventFields.js";
 import { hasRules, itemOfEffect, matchesRole, ruleFor } from "./rules.js";
 import { askEntryChoice, askEntryChoicesTogether, emptyMulti, nothingToChoose as noChoices, targetShare, type ChoiceDeclaration, type ChoiceSubjects, type ChoiceValue } from "../choices.js";
 import { askOfferChoices, offerName, costAllows, editToggles, listToggles, offerOption, payEntryConsumption, payEntryPools, refundEntryPools, setToggle, spendEntryCost, toggleOn, type PoolReceipt } from "./offers.js";
-import { belongsToItem, useCause } from "../useCause.js";
+import { belongsToItem, isSpellFollowUp, useCause } from "../useCause.js";
 import { takenSinceTurn } from "../takenSinceTurn.js";
 import { isAreaEvent } from "./regionRuleEntries.js";
 
@@ -1526,6 +1526,8 @@ export async function castingOffers(context: EventContext): Promise<CastingOffer
   // An effect's repeat (Slow's turn-end save) is no casting: nothing is chosen as it starts. An area's or a chain's use
   // is part of its cast (Careful Spell at Spirit Guardians' first save), asked once there
   if (context.workflow && useCause(context.workflow) === "overTime") return [];
+  // Nor is an action a spell gives once cast (Sense Magic): no Metamagic for it
+  if (context.workflow && isSpellFollowUp(context.workflow)) return [];
   const own = context.activity?.item ?? context.item;
   const all: FoundEntry[] = [];
   if (own) all.push(...itemEntries(own, actor));

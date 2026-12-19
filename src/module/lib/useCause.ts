@@ -33,6 +33,17 @@ export function isCasting(workflow: Workflow): boolean {
   return (workflow.activity as { consumption?: { spellSlot?: boolean } } | undefined)?.consumption?.spellSlot !== false;
 }
 
+/**
+ * Whether its user chose a spell's slotless activity: an action the spell gives once cast (Detect Magic's Sense Magic,
+ * Call Lightning's strike), not a casting. A slotless activity another use launched (an area's save, Ice Knife's
+ * explosion) is part of a cast and is not this.
+ */
+export function isSpellFollowUp(workflow: Workflow): boolean {
+  // @ts-expect-error item.type includes dnd5e subtypes
+  if (workflow.item?.type !== "spell" || !["direct", "reaction"].includes(useCause(workflow))) return false;
+  return (workflow.activity as { consumption?: { spellSlot?: boolean } } | undefined)?.consumption?.spellSlot === false;
+}
+
 /*
  * A quiet use (workflowOptions.quiet): automation launched it, so the user's other automation must not treat it as a
  * fresh use (no loops, no feature firing twice). What a quiet use leaves out is a profile, looked up in one table
