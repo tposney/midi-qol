@@ -65,7 +65,7 @@ function sectionRows(prepared: Prepared, index: number): PromptRow[] {
   };
   return [
     ...prepared.activities.map(activity => {
-      const cost = activityCostBadges(activity);
+      const cost = activityCostBadges(activity, { usedAs: "reaction" });
       return withStanding(activity.uuid, { id: `${index}|${activity.uuid}`, label: foundry.utils.escapeHTML(`${activity.item?.name ?? ""}: ${activity.name ?? ""}`),
         img: activity.item?.img ?? undefined, badges: cost.badges, pools: poolsAttr(cost.pools) });
     }),

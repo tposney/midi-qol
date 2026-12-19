@@ -3754,7 +3754,9 @@ type FindNearbyOptions = {
   canSee?: boolean,
   isSeen?: boolean,
   includeToken?: boolean,
-  relative?: boolean
+  relative?: boolean,
+  /** false: walls don't stop the search, only the distance counts (default true: a token beyond a wall blocking range isn't found) */
+  wallsBlock?: boolean
 }
 /**
  * How many tokens `findNearby` finds.
@@ -3785,7 +3787,7 @@ export function findNearbyCount(
  * @param distance In scene units
  * @param options maxSize (width * height); includeIncapacitated; canSee: the found token must sense this one; isSeen:
  *   this token must sense it; includeToken; relative (default true): the disposition is relative to the token's, so
- *   HOSTILE from a hostile token finds friendly ones
+ *   HOSTILE from a hostile token finds friendly ones; wallsBlock (default true): a token beyond a wall blocking range isn't found
  */
 export function findNearby(
   disposition: number | string | null | Array<string | number>,
@@ -3826,7 +3828,7 @@ export function findNearby(
       if (t.actor &&
         (t.id !== token.id || options?.includeToken) && // not the token
         (disposition === null || targetDisposition.includes(t.document.disposition))) {
-        const tokenDistance = getDistance(t, token, { wallsBlock: true });
+        const tokenDistance = getDistance(t, token, { wallsBlock: options.wallsBlock ?? true });
         inRange = 0 <= tokenDistance && tokenDistance <= distance
       } else return false; // wrong disposition
       if (inRange && options.canSee && !canSense(t, token)) return false; // Only do the canSee check if the token is inRange
@@ -5253,7 +5255,7 @@ export class ReactionDialog extends HandlebarsApplicationMixin(ApplicationV2) {
         value: activity.name ?? activity.actionName,
         key: activity.uuid,
         callback: this.data.callback,
-        cost: activityCostBadges(activity)
+        cost: activityCostBadges(activity, { usedAs: "reaction" })
       }
       return acc;
     }, {});

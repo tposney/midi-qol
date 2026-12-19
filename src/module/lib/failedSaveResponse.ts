@@ -49,7 +49,7 @@ export async function promptFailedSave(tokenUuid: string, refs: ReactionItemRefe
   const responses: PromptResponses = {
     rows: [
       ...shownActivities.map(activity => {
-        const cost = activityCostBadges(activity);
+        const cost = activityCostBadges(activity, { usedAs: "reaction" });
         return rowFor(standing.rows.get(activity.uuid), { id: activity.uuid, label: foundry.utils.escapeHTML(`${activity.item?.name ?? ""}: ${activity.name ?? ""}`), img: activity.item?.img ?? undefined,
           badges: cost.badges, pools: poolsAttr(cost.pools) });
       }),

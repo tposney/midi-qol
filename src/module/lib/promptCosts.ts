@@ -89,11 +89,15 @@ export function bonusCostBadges(cost: BonusCost | undefined, owner?: Owner): Pro
 
 type Uses = { max?: number | string | null, value?: number | null };
 
-/** A reaction activity's cost: its activation, its uses or its item's, a spell's slot level */
-export function activityCostBadges(activity: Activity): PromptCost {
+/**
+ * A reaction activity's cost: its activation, its uses or its item's, a spell's slot level
+ * @param usedAs the activation it is taken with, when not its own: a reaction prompt's rows are reactions (an
+ *   opportunity attack's Action attack, a readied action), so they draw on the reaction, not the Action
+ */
+export function activityCostBadges(activity: Activity, { usedAs }: { usedAs?: string } = {}): PromptCost {
   const badges: string[] = [];
   const { activation, uses: ownUses } = activity as { activation?: { type?: string }, uses?: Uses };
-  const type = activation?.type;
+  const type = usedAs ?? activation?.type;
   if (type && type !== "none" && type !== "special") badges.push(activationLabel(type));
   const item = activity.item;
   const system = item?.system as { uses?: Uses, level?: number } | undefined;
