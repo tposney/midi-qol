@@ -853,7 +853,22 @@ export function applyRollModifiers(
   return result;
 }
 
-/** Evaluates the actor's critical/noCritical/fumble/noFumble flags into the tracker. */
+/** Each kind's first flag whose conditions hold on `actor`, forced or suppressed on the tracker under `label(flag)` */
+async function applyCriticalFlags(actor: Actor.Implementation, flags: CriticalModifierFlags, tracker: RollModifierTracker, conditionData: ReturnType<typeof createConditionData>, label: (flag: string) => string): Promise<void> {
+  const kinds = [
+    [flags.criticalFlags, tracker.critical, "force"], [flags.noCriticalFlags, tracker.critical, "suppress"],
+    [flags.fumbleFlags, tracker.fumble, "force"], [flags.noFumbleFlags, tracker.fumble, "suppress"]
+  ] as const;
+  for (const [list, side, action] of kinds) {
+    for (const flag of list) {
+      if (!await evalAllConditionsAsync(actor, midiFlag(flag), conditionData, false)) continue;
+      side[action](flag, label(flag));
+      break;
+    }
+  }
+}
+
+/** The actor's critical/noCritical/fumble/noFumble flags on the tracker: each kind's first that holds */
 export async function computeCriticalModifiers(
   actor: Actor.Implementation,
   flags: CriticalModifierFlags,
@@ -861,34 +876,7 @@ export async function computeCriticalModifiers(
   options?: { workflow?: any, actionType?: string }
 ): Promise<void> {
   const conditionData = createConditionData({ workflow: options?.workflow, actor, target: tokenOf(tokenFor(actor)) });
-
-  for (const flag of flags.criticalFlags) {
-    if (await evalAllConditionsAsync(actor, midiFlag(flag), conditionData, false)) {
-      tracker.critical.force(flag, getFlagDisplayName(flag));
-      break;
-    }
-  }
-
-  for (const flag of flags.noCriticalFlags) {
-    if (await evalAllConditionsAsync(actor, midiFlag(flag), conditionData, false)) {
-      tracker.critical.suppress(flag, getFlagDisplayName(flag));
-      break;
-    }
-  }
-
-  for (const flag of flags.fumbleFlags) {
-    if (await evalAllConditionsAsync(actor, midiFlag(flag), conditionData, false)) {
-      tracker.fumble.force(flag, getFlagDisplayName(flag));
-      break;
-    }
-  }
-
-  for (const flag of flags.noFumbleFlags) {
-    if (await evalAllConditionsAsync(actor, midiFlag(flag), conditionData, false)) {
-      tracker.fumble.suppress(flag, getFlagDisplayName(flag));
-      break;
-    }
-  }
+  await applyCriticalFlags(actor, flags, tracker, conditionData, getFlagDisplayName);
 }
 
 /** Evaluates a target's grants.critical/noCritical/fumble/noFumble flags into the tracker, attributed to targetName. */
@@ -899,39 +887,8 @@ export async function computeTargetCriticalModifiers(
   tracker: RollModifierTracker,
   options?: { workflow?: any, grantsActor?: Actor.Implementation }
 ): Promise<void> {
-  const conditionData = createConditionData({
-    workflow: options?.workflow,
-    actor: options?.grantsActor,
-    target: tokenOf(tokenFor(targetActor))
-  });
-
-  for (const flag of flags.criticalFlags) {
-    if (await evalAllConditionsAsync(targetActor, midiFlag(flag), conditionData, false)) {
-      tracker.critical.force(flag, `${getFlagDisplayName(flag)} (${targetName})`);
-      break;
-    }
-  }
-
-  for (const flag of flags.noCriticalFlags) {
-    if (await evalAllConditionsAsync(targetActor, midiFlag(flag), conditionData, false)) {
-      tracker.critical.suppress(flag, `${getFlagDisplayName(flag)} (${targetName})`);
-      break;
-    }
-  }
-
-  for (const flag of flags.fumbleFlags) {
-    if (await evalAllConditionsAsync(targetActor, midiFlag(flag), conditionData, false)) {
-      tracker.fumble.force(flag, `${getFlagDisplayName(flag)} (${targetName})`);
-      break;
-    }
-  }
-
-  for (const flag of flags.noFumbleFlags) {
-    if (await evalAllConditionsAsync(targetActor, midiFlag(flag), conditionData, false)) {
-      tracker.fumble.suppress(flag, `${getFlagDisplayName(flag)} (${targetName})`);
-      break;
-    }
-  }
+  const conditionData = createConditionData({ workflow: options?.workflow, actor: options?.grantsActor, target: tokenOf(tokenFor(targetActor)) });
+  await applyCriticalFlags(targetActor, flags, tracker, conditionData, flag => `${getFlagDisplayName(flag)} (${targetName})`);
 }
 
 /**

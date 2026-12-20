@@ -87,29 +87,6 @@ export declare function cardStateSchema(): {
         }>>, {
             initial: undefined;
         }>>>;
-        readonly flow: import("fvtt-types/src/foundry/common/data/fields.mjs").StringField<{
-            readonly blank: true;
-            readonly required: boolean;
-            readonly initial: undefined;
-        }, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedAssignmentType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<{
-            readonly blank: true;
-            readonly required: boolean;
-            readonly initial: undefined;
-        }>>, {
-            initial: undefined;
-        }>>, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedInitializedType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<{
-            readonly blank: true;
-            readonly required: boolean;
-            readonly initial: undefined;
-        }>>, {
-            initial: undefined;
-        }>>, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedInitializedType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<{
-            readonly blank: true;
-            readonly required: boolean;
-            readonly initial: undefined;
-        }>>, {
-            initial: undefined;
-        }>>>;
         readonly step: import("fvtt-types/src/foundry/common/data/fields.mjs").StringField<{
             readonly blank: true;
             readonly required: boolean;
@@ -530,29 +507,6 @@ export declare function cardStateSchema(): {
         readonly required: false;
     }, import("fvtt-types/src/foundry/common/data/fields.mjs").SchemaField.Internal.AssignmentType<{
         readonly workflowClass: import("fvtt-types/src/foundry/common/data/fields.mjs").StringField<{
-            readonly blank: true;
-            readonly required: boolean;
-            readonly initial: undefined;
-        }, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedAssignmentType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<{
-            readonly blank: true;
-            readonly required: boolean;
-            readonly initial: undefined;
-        }>>, {
-            initial: undefined;
-        }>>, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedInitializedType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<{
-            readonly blank: true;
-            readonly required: boolean;
-            readonly initial: undefined;
-        }>>, {
-            initial: undefined;
-        }>>, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedInitializedType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<{
-            readonly blank: true;
-            readonly required: boolean;
-            readonly initial: undefined;
-        }>>, {
-            initial: undefined;
-        }>>>;
-        readonly flow: import("fvtt-types/src/foundry/common/data/fields.mjs").StringField<{
             readonly blank: true;
             readonly required: boolean;
             readonly initial: undefined;
@@ -1017,29 +971,6 @@ export declare function cardStateSchema(): {
         }>>, {
             initial: undefined;
         }>>>;
-        readonly flow: import("fvtt-types/src/foundry/common/data/fields.mjs").StringField<{
-            readonly blank: true;
-            readonly required: boolean;
-            readonly initial: undefined;
-        }, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedAssignmentType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<{
-            readonly blank: true;
-            readonly required: boolean;
-            readonly initial: undefined;
-        }>>, {
-            initial: undefined;
-        }>>, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedInitializedType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<{
-            readonly blank: true;
-            readonly required: boolean;
-            readonly initial: undefined;
-        }>>, {
-            initial: undefined;
-        }>>, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedInitializedType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<{
-            readonly blank: true;
-            readonly required: boolean;
-            readonly initial: undefined;
-        }>>, {
-            initial: undefined;
-        }>>>;
         readonly step: import("fvtt-types/src/foundry/common/data/fields.mjs").StringField<{
             readonly blank: true;
             readonly required: boolean;
@@ -1460,29 +1391,6 @@ export declare function cardStateSchema(): {
         readonly required: false;
     }>, import("fvtt-types/src/foundry/common/data/fields.mjs").SchemaField.Internal.PersistedType<{
         readonly workflowClass: import("fvtt-types/src/foundry/common/data/fields.mjs").StringField<{
-            readonly blank: true;
-            readonly required: boolean;
-            readonly initial: undefined;
-        }, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedAssignmentType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<{
-            readonly blank: true;
-            readonly required: boolean;
-            readonly initial: undefined;
-        }>>, {
-            initial: undefined;
-        }>>, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedInitializedType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<{
-            readonly blank: true;
-            readonly required: boolean;
-            readonly initial: undefined;
-        }>>, {
-            initial: undefined;
-        }>>, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedInitializedType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<{
-            readonly blank: true;
-            readonly required: boolean;
-            readonly initial: undefined;
-        }>>, {
-            initial: undefined;
-        }>>>;
-        readonly flow: import("fvtt-types/src/foundry/common/data/fields.mjs").StringField<{
             readonly blank: true;
             readonly required: boolean;
             readonly initial: undefined;
@@ -5485,8 +5393,7 @@ export declare function attackRollOf(message: {
 export interface CardState {
     /** The workflow's class; a card without one is never rebuilt */
     workflowClass?: string;
-    /** The flow and step the use is in */
-    flow?: string;
+    /** The step the use is in */
     step?: string;
     stepChanges?: object[];
     stepMove?: object | null;

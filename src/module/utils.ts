@@ -48,7 +48,7 @@ import { debug, i18n, error, warn, busyWait, allAttackTypes, debugEnabled, getSt
 import { configSettings, autoRemoveTargets, criticalDamage, criticalDamageGM, checkMechanic, safeGetGameSetting, autoRollDamageOptions, showReactionAttackRollOptions, shouldDisplaySaveDC, DOWNGRADE_IMMUNITY_KEY, ALL_DAMAGE_KEY } from "./settings.js";
 import { log } from "../midi-qol.js";
 import { AttributionEntry, AttributionMap, AttributionType, AugmentedEvent, DummyWorkflow, Workflow, WorkflowOptions, WorkflowRollOptions } from "./Workflow.js";
-import { ACTIVITY_OVERTIME_REQUEST, rollActionSave as rollActionSaveHere, preferredActiveGM, prepareDamageListToJSON, requestReverseDamageCard, rollAbility, timedAwaitExecuteAsGM, unTimedExecuteAsGM } from "./GMAction.js";
+import { ACTIVITY_OVERTIME_REQUEST, rollActionSave as rollActionSaveHere, preferredActiveGM, prepareDamageListToJSON, requestReverseDamageCard, rollAbility, unTimedExecuteAsGM } from "./GMAction.js";
 import { askUser, type IncomingRequest } from "./lib/requests.js";
 import { collectResponses, type ResponseOffer, type ResponseQuery } from "./services/responses/service.js";
 import { setStandingChoice, standingKey, reactionStanding, standingChoiceOptions, wireStandingSelects, ASK_ONLY_CHOICES, REACTION_CHOICES, type StandingChoice } from "./services/rollBonuses/standing.js";
@@ -2510,7 +2510,7 @@ export async function completeActivityUse(activityRef: Activity | string | undef
     if (asUser)
       return restoreWorkflowTokenSets(await queryUser(asUser, "completeActivityUse", data));
     else
-      return restoreWorkflowTokenSets(await timedAwaitExecuteAsGM("completeActivityUse", data));
+      return restoreWorkflowTokenSets(await unTimedExecuteAsGM("completeActivityUse", data));
   }
 }
 
@@ -3456,6 +3456,16 @@ export interface TargetACResult {
 }
 
 /**
+ * Whether the actor's Sharpshooter flag (dnd5e's or midi's) holds for an attack. The effects' expressions are read:
+ * dnd5e coerces its Boolean character flags to true
+ */
+export function sharpShooterHolds(actor: Actor.Implementation | null | undefined, data: Parameters<typeof createConditionData>[0]): boolean {
+  if (!actor || !(actor.flags?.dnd5e?.sharpShooter || actor.flags?.[MODULE_ID]?.sharpShooter)) return false;
+  const conditionData = createConditionData(data);
+  return !!(evalAllConditions(actor, "flags.dnd5e.sharpShooter", conditionData) || evalAllConditions(actor, `flags.${MODULE_ID}.sharpShooter`, conditionData));
+}
+
+/**
  * Compute the effective AC for a target, reconciling status-based cover with module-computed
  * cover (status acts as minimum), applying attack-specific reductions (ignoreFullCover,
  * sharpShooter, spellSniper, ignoreCover), and incorporating targetACMod and the targetAC service's contributions.
@@ -3513,14 +3523,7 @@ export function computeTargetAC(
   if ((activity?.actionType ?? item?.system?.actionType) === "rwak"
     && attacker.actor
     && effectiveCoverBonus !== TOTAL_COVER && effectiveCoverBonus !== 0
-    && (attacker.actor.flags?.[MODULE_ID]?.sharpShooter || attacker.actor.flags?.dnd5e?.sharpShooter)) {
-    const conditionData = createConditionData({ item, actor: attacker.actor, activity, target });
-    let enabled = evalAllConditions(attacker.actor, "flags.dnd5e.sharpShooter", conditionData);
-    enabled ||= evalAllConditions(attacker.actor, `flags.${MODULE_ID}.sharpShooter`, conditionData);
-    if (enabled) {
-      effectiveCoverBonus = 0;
-    }
-  }
+    && sharpShooterHolds(attacker.actor, { item, actor: attacker.actor, activity, target })) effectiveCoverBonus = 0;
 
   // Spell Sniper (rsak only, not total cover)
   //@ts-expect-error no dnd5e-types
@@ -4055,7 +4058,7 @@ export async function expireRollEffect(this: Actor.Implementation, rolltype: str
     return false;
   }).map(ef => ef.uuid);
   if (expiredEffects?.length > 0) {
-    await timedAwaitExecuteAsGM("removeEffectUuids", {
+    await unTimedExecuteAsGM("removeEffectUuids", {
       actorUuid: this.uuid,
       effects: expiredEffects,
       options: { "expiry-reason": `midi:special-duration:${rollType}:${abilityId}` }

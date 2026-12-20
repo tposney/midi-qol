@@ -246,7 +246,7 @@ export declare function applyRollModifiers(tracker: RollModifierTracker, config:
     failValue?: number;
     successValue?: number;
 }): RollModifierResult;
-/** Evaluates the actor's critical/noCritical/fumble/noFumble flags into the tracker. */
+/** The actor's critical/noCritical/fumble/noFumble flags on the tracker: each kind's first that holds */
 export declare function computeCriticalModifiers(actor: Actor.Implementation, flags: CriticalModifierFlags, tracker: RollModifierTracker, options?: {
     workflow?: any;
     actionType?: string;

@@ -25,11 +25,11 @@ export declare function cancelWorkflow(data: {
     workflowId: string;
     itemCardUuid: string;
 }): Promise<void>;
+/** A GM action (unTimedExecuteAsGM) told which user asked for it (`data.playerId`) */
 export declare function timedExecuteAsGM(toDo: string, data: any): Promise<any>;
 export declare function preferredActiveGM(): User | null;
 /** Run a GM action on a GM's client (a Foundry query): the preferred GM on the caller's scene, the caller if a GM there, a GM there, the preferred GM, else the active GM */
 export declare function unTimedExecuteAsGM(toDo: string, ...args: unknown[]): Promise<any>;
-export declare function timedAwaitExecuteAsGM(toDo: string, data: any): Promise<any>;
 /** A document to write: Foundry's own, seen as only what is used here */
 type Writable = {
     isOwner: boolean;

@@ -7,7 +7,7 @@ import type { RangeCheckResult } from "./service.js";
 import type { Activity, TokenOrDocument } from "../../../globals.js";
 import { allAttackTypes, debugEnabled, i18nFormat, log, MODULE_ID, warn } from "../../../midi-qol.js";
 import { checkMechanic, configSettings } from "../../settings.js";
-import { activityRanges, createConditionData, evalAllConditions, evalCondition, getToken, hasCondition, isRangeCheckable } from "../../utils.js";
+import { activityRanges, createConditionData, evalAllConditions, evalCondition, getToken, hasCondition, isRangeCheckable, sharpShooterHolds } from "../../utils.js";
 import { rangeBand, rangeInGridUnits } from "../../rules/range.js";
 import { measureTokens } from "../distance/service.js";
 export function midiActivityRange(activityIn: Activity, tokenRef: TokenOrDocument | string | undefined, targetsRef: Set<TokenOrDocument | string> | undefined, showWarning: boolean = true): RangeCheckResult {
@@ -70,14 +70,7 @@ export function midiActivityRange(activityIn: Activity, tokenRef: TokenOrDocumen
       range = rangeInGridUnits(range, activity.range.units, canvas.scene?.grid.units);
       longRange = rangeInGridUnits(longRange, activity.range.units, canvas.scene?.grid.units);
     }
-    if (range < longRange && activity.actionType === "rwak" &&
-      (actor?.flags?.dnd5e?.sharpShooter || actor?.flags?.[MODULE_ID]?.sharpShooter)) {
-      const conditionData = createConditionData({ item: activity.item, actor, activity, target: targets.first() });
-      // Read the effects' expressions: dnd5e coerces its Boolean character flags to true.
-      let sharpShooterEnabled = evalAllConditions(actor, "flags.dnd5e.sharpShooter", conditionData);
-      sharpShooterEnabled ||= evalAllConditions(actor, `flags.${MODULE_ID}.sharpShooter`, conditionData);
-      if (sharpShooterEnabled) range = longRange;
-    }
+    if (range < longRange && activity.actionType === "rwak" && sharpShooterHolds(actor, { item: activity.item, actor, activity, target: targets.first() })) range = longRange;
 
     if (activity.actionType === "rsak" && actor?.flags?.dnd5e?.spellSniper) {
       const conditionData = createConditionData({ item: activity.item, actor, activity, target: targets.first() });

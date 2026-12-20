@@ -337,13 +337,10 @@ async function _toggleStatusEffect(data: { actorUuid: string, statusId: string, 
   return toggleStatus(actor, data.statusId, data.options);
 }
 
+/** A GM action (unTimedExecuteAsGM) told which user asked for it (`data.playerId`) */
 export async function timedExecuteAsGM(toDo: string, data: any) {
-  if (false) return unTimedExecuteAsGM(toDo, data);
-  const start = Date.now();
   data.playerId = game.user?.id;
-  const returnValue = await unTimedExecuteAsGM(toDo, data);
-  log(`executeAsGM: ${toDo} elapsed: ${Date.now() - start}ms`)
-  return returnValue;
+  return unTimedExecuteAsGM(toDo, data);
 }
 
 export function preferredActiveGM() {
@@ -374,14 +371,6 @@ export async function unTimedExecuteAsGM(toDo: string, ...args: unknown[]) {
   const gm = game.users?.activeGM;
   if (!gm) throw new Error(`midi-qol | ${toDo}: no GM is connected`);
   return queryUser(gm, toDo, ...args);
-}
-
-export async function timedAwaitExecuteAsGM(toDo: string, data: any) {
-  if (false) return await unTimedExecuteAsGM(toDo, data);
-  const start = Date.now();
-  const returnValue = await unTimedExecuteAsGM(toDo, data);
-  log(`await executeAsGM: ${toDo} elapsed: ${Date.now() - start}ms`)
-  return returnValue;
 }
 
 async function _gmUnsetFlag(data: { base: string, key: string, actorUuid: string }) {
@@ -1156,7 +1145,7 @@ function reverseDamageCardActs(data: Pick<ReverseDamageCardData, "damageList" | 
  */
 export async function requestReverseDamageCard(data: ReverseDamageCardRequest, workflow?: Workflow): Promise<string[]> {
   if (!reverseDamageCardActs(data)) return [];
-  const reply = (await timedAwaitExecuteAsGM("createReverseDamageCard", data)) as ReverseDamageCardReply | undefined;
+  const reply = (await unTimedExecuteAsGM("createReverseDamageCard", data)) as ReverseDamageCardReply | undefined;
   // The damage the GM applied: its creatures' damaged rules, here, with the use (no lookup on the GM's side)
   if (reply?.applied?.length) {
     const entries = recoverDamageListFromJSON(data.damageList);

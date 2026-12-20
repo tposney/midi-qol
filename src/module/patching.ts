@@ -51,6 +51,7 @@ import { preferredActiveGM, unTimedExecuteAsGM } from "./GMAction.js";
 import { MidiDependentsRegistry, MidiDependentDocumentMixin, actorEmbeddedByPath } from "./lib/MidiDependentsRegistry.js";
 import { ADVANTAGE, DISADVANTAGE, NORMAL, decideRollDialog, heldKeys, keyMode } from "./lib/rollKeys.js";
 import { RollModifierTracker, computeAdvantageFlags, computeRollModifiers, applyRollModifiers, RollModifierFlags, AdvantageFlags, applyTrackerAdvantage } from "./lib/RollModifierTracker.js";
+import { advantageFlagNames, failSuccessFlags } from "./lib/rollFlagNames.js";
 
 let libWrapper;
 
@@ -102,7 +103,7 @@ function applyChosenAbilityModifiers(type: "skill" | "tool") {
     const abilityId = config.data?.abilityId;
     if (!(actor instanceof Actor) || typeof abilityId !== "string" || !abilityId || abilityId === process.ability) return;
     if (getAdvantageSourceInfo(process).isExternalModule) return;
-    const flags: RollModifierFlags = { failFlags: [], successFlags: [], maxFlags: [], minFlags: [], fieldPaths: [`abilities.${abilityId}.check.roll`] };
+    const flags = failSuccessFlags([], [`abilities.${abilityId}.check.roll`]);
     const tracker = new RollModifierTracker();
     computeRollModifiers(actor, flags, tracker, { workflow: process.midiOptions?.workflow });
     config.options ??= {};
@@ -1515,10 +1516,7 @@ async function rollDeathSave(this: Actor.Implementation, wrapped, config: RollPr
   const rollModifierTracker = new RollModifierTracker();
   if (!hasPreComputedAdvantage) {
     const advantageFlags: AdvantageFlags = {
-      advantageFlags: ["advantage.all", "advantage.deathSave"],
-      disadvantageFlags: ["disadvantage.all", "disadvantage.deathSave"],
-      noAdvantageFlags: ["noAdvantage.all", "noAdvantage.deathSave"],
-      noDisadvantageFlags: ["noDisadvantage.all", "noDisadvantage.deathSave"],
+      ...advantageFlagNames(["all", "deathSave"]),
       systemRollModeFields: ["attributes.death.roll.mode"],
       systemRules: { category: "save", rollData: { ...this.getRollData(), roll: { type: "death" } } }
     };
@@ -1550,13 +1548,7 @@ async function rollDeathSave(this: Actor.Implementation, wrapped, config: RollPr
     if (disadvantage !== undefined) configData.disadvantage = disadvantage;
 
     // Auto-fail/auto-success
-    const modifierFlags: RollModifierFlags = {
-      failFlags: ["fail.all"],
-      successFlags: ["success.all"],
-      maxFlags: [],
-      minFlags: [],
-      fieldPaths: ["attributes.death.roll"]
-    };
+    const modifierFlags = failSuccessFlags(["all"], ["attributes.death.roll"]);
     computeRollModifiers(actor, modifierFlags, rollModifierTracker);
     const modifiers = applyRollModifiers(rollModifierTracker, configData, dialogData, { failValue: 2, successValue: 19 });
     const { autoFail, autoSuccess } = modifiers;
@@ -1641,30 +1633,15 @@ export async function computeAbilityAdvantage(actor: Actor.Implementation, rollT
     magicVulnerability = magicCheck.magicVulnerability;
   }
 
+  // @ts-expect-error .system.school
+  const saveSchool: string | undefined = rollType === "save" ? options.workflow?.saveItem?.system?.school : undefined;
+  const concentration = rollKind === "concentration";
+  const scopes = ["all", "ability.all", `${rollType}.all`, `${rollType}.${abilityId}`, concentration && "concentration", saveSchool && `save.school.${saveSchool}`];
   const abilityFlags: AdvantageFlags = {
-    advantageFlags: [
-      "advantage.all",
-      "advantage.ability.all",
-      `advantage.${rollType}.all`,
-      `advantage.${rollType}.${abilityId}`,
-    ],
-    disadvantageFlags: [
-      "disadvantage.all",
-      "disadvantage.ability.all",
-      `disadvantage.${rollType}.all`,
-      `disadvantage.${rollType}.${abilityId}`,
-    ],
-    noAdvantageFlags: [
-      "noAdvantage.all",
-      `noAdvantage.${rollType}.all`,
-      `noAdvantage.${rollType}.${abilityId}`
-    ],
-    noDisadvantageFlags: [
-      "noDisadvantage.all",
-      `noDisadvantage.${rollType}.all`,
-      `noDisadvantage.${rollType}.${abilityId}`
-    ],
-    systemRollModeFields: [`abilities.${abilityId}.${rollType}.roll.mode`, `rolls.ability.${rollType}.mode`],
+    // The caster's grants: for saves and checks
+    ...advantageFlagNames(scopes, rollType === "save" || rollType === "check" ? ["all", `${rollType}.all`, `${rollType}.${abilityId}`, saveSchool && `save.school.${saveSchool}`] : undefined),
+    // A concentration save also takes the concentration roll mode
+    systemRollModeFields: [`abilities.${abilityId}.${rollType}.roll.mode`, `rolls.ability.${rollType}.mode`, ...(concentration ? ["attributes.concentration.roll.mode"] : [])],
     systemRules: {
       category: rollType as "save" | "check",
       rollData: { ...actor.getRollData(), roll: { ability: abilityId, type: rollKind,
@@ -1672,37 +1649,6 @@ export async function computeAbilityAdvantage(actor: Actor.Implementation, rollT
         proficient: actor.system.abilities?.[abilityId]?.[rollType]?.prof?.multiplier >= 1 } }
     }
   };
-
-  // A concentration save also takes the concentration flags and roll mode
-  if (rollKind === "concentration") {
-    abilityFlags.advantageFlags.push("advantage.concentration");
-    abilityFlags.disadvantageFlags.push("disadvantage.concentration");
-    abilityFlags.noAdvantageFlags?.push("noAdvantage.concentration");
-    abilityFlags.noDisadvantageFlags?.push("noDisadvantage.concentration");
-    abilityFlags.systemRollModeFields.push("attributes.concentration.roll.mode");
-  }
-
-  // @ts-expect-error .system.school
-  const saveSchool = options.workflow?.saveItem?.system?.school;
-  if (rollType === "save" && saveSchool) {
-    abilityFlags.advantageFlags.push(`advantage.save.school.${saveSchool}`);
-    abilityFlags.disadvantageFlags.push(`disadvantage.save.school.${saveSchool}`);
-    abilityFlags.noAdvantageFlags?.push(`noAdvantage.save.school.${saveSchool}`);
-    abilityFlags.noDisadvantageFlags?.push(`noDisadvantage.save.school.${saveSchool}`);
-  }
-
-  if (rollType === "save" || rollType === "check") {
-    abilityFlags.sourceAdvantageFlags = ["grants.advantage.all", `grants.advantage.${rollType}.all`, `grants.advantage.${rollType}.${abilityId}`];
-    abilityFlags.sourceDisadvantageFlags = ["grants.disadvantage.all", `grants.disadvantage.${rollType}.all`, `grants.disadvantage.${rollType}.${abilityId}`];
-    abilityFlags.sourceNoAdvantageFlags = ["grants.noAdvantage.all", `grants.noAdvantage.${rollType}.all`, `grants.noAdvantage.${rollType}.${abilityId}`];
-    abilityFlags.sourceNoDisadvantageFlags = ["grants.noDisadvantage.all", `grants.noDisadvantage.${rollType}.all`, `grants.noDisadvantage.${rollType}.${abilityId}`];
-    if (rollType === "save" && saveSchool) {
-      abilityFlags.sourceAdvantageFlags.push(`grants.advantage.save.school.${saveSchool}`);
-      abilityFlags.sourceDisadvantageFlags.push(`grants.disadvantage.save.school.${saveSchool}`);
-      abilityFlags.sourceNoAdvantageFlags.push(`grants.noAdvantage.save.school.${saveSchool}`);
-      abilityFlags.sourceNoDisadvantageFlags.push(`grants.noDisadvantage.save.school.${saveSchool}`);
-    }
-  }
 
   // The grants actor is the caster (workflow.actor)
   await computeAdvantageFlags(actor, abilityFlags, {
@@ -1757,20 +1703,9 @@ const rollTypeHandlers: Record<string, RollTypeHandler> = {
       return result.tracker;
     },
     getModifierFlags: (_actor, id, options) => {
-      const flags: RollModifierFlags = {
-        failFlags: ["fail.all", "fail.ability.all"],
-        successFlags: ["success.all", "success.ability.all"],
-        maxFlags: [],
-        minFlags: [],
-        fieldPaths: [`abilities.${id}.save.roll`, "rolls.ability.save"]
-      };
       // @ts-expect-error .system.school
-      const saveSchool = options?.workflow?.saveItem?.system?.school;
-      if (saveSchool) {
-        flags.failFlags.push(`fail.save.school.${saveSchool}`);
-        flags.successFlags.push(`success.save.school.${saveSchool}`);
-      }
-      return flags;
+      const saveSchool: string | undefined = options?.workflow?.saveItem?.system?.school;
+      return failSuccessFlags(["all", "ability.all", saveSchool && `save.school.${saveSchool}`], [`abilities.${id}.save.roll`, "rolls.ability.save"]);
     }
   },
   check: {
@@ -1778,13 +1713,7 @@ const rollTypeHandlers: Record<string, RollTypeHandler> = {
       const result = await computeAbilityAdvantage(actor, "check", id, options);
       return result.tracker;
     },
-    getModifierFlags: (_actor, id) => ({
-      failFlags: ["fail.all", "fail.ability.all"],
-      successFlags: ["success.all", "success.ability.all"],
-      maxFlags: [],
-      minFlags: [],
-      fieldPaths: [`abilities.${id}.check.roll`, "rolls.ability.check"]
-    })
+    getModifierFlags: (_actor, id) => failSuccessFlags(["all", "ability.all"], [`abilities.${id}.check.roll`, "rolls.ability.check"])
   },
   skill: {
     computeAdvantage: async (actor, id, options, ability) => {
@@ -1792,16 +1721,8 @@ const rollTypeHandlers: Record<string, RollTypeHandler> = {
     },
     getModifierFlags: (actor, id, _options, ability) => {
       const abilityId = skillToolAbility(actor, "skill", id, ability);
-      const flags: RollModifierFlags = {
-        failFlags: ["fail.all", "fail.ability.all"],
-        successFlags: ["success.all", "success.ability.all"],
-        maxFlags: [],
-        minFlags: [],
-        fieldPaths: ["rolls.ability.check", "rolls.ability.skill", `skills.${id}.roll`]
-      };
       // As dnd5e does, the ability's check settings apply to the skill
-      if (abilityId) flags.fieldPaths!.unshift(`abilities.${abilityId}.check.roll`);
-      return flags;
+      return failSuccessFlags(["all", "ability.all"], [...(abilityId ? [`abilities.${abilityId}.check.roll`] : []), "rolls.ability.check", "rolls.ability.skill", `skills.${id}.roll`]);
     }
   },
   tool: {
@@ -1810,16 +1731,8 @@ const rollTypeHandlers: Record<string, RollTypeHandler> = {
     },
     getModifierFlags: (actor, id, _options, ability) => {
       const abilityId = skillToolAbility(actor, "tool", id, ability);
-      const flags: RollModifierFlags = {
-        failFlags: ["fail.all", "fail.ability.all"],
-        successFlags: ["success.all", "success.ability.all"],
-        maxFlags: [],
-        minFlags: [],
-        fieldPaths: ["rolls.ability.check", "rolls.ability.tool", `tools.${id}.roll`]
-      };
       // As dnd5e does, the ability's check settings apply to the tool
-      if (abilityId) flags.fieldPaths!.unshift(`abilities.${abilityId}.check.roll`);
-      return flags;
+      return failSuccessFlags(["all", "ability.all"], [...(abilityId ? [`abilities.${abilityId}.check.roll`] : []), "rolls.ability.check", "rolls.ability.tool", `tools.${id}.roll`]);
     }
   },
   // Concentration saves are ability saves (the actor's concentration ability, default CON) with concentration flags
@@ -1834,13 +1747,7 @@ const rollTypeHandlers: Record<string, RollTypeHandler> = {
       // @ts-expect-error .attributes.concentration
       const abilityId = actor.system?.attributes?.concentration?.ability || id || GameSystemConfig.defaultAbilities?.concentration || "con";
       const saveModifiers = rollTypeHandlers.save.getModifierFlags(actor, abilityId);
-      return {
-        failFlags: saveModifiers.failFlags,
-        successFlags: saveModifiers.successFlags,
-        maxFlags: [],
-        minFlags: [],
-        fieldPaths: [...(saveModifiers.fieldPaths ?? []), "attributes.concentration.roll"]
-      };
+      return { ...saveModifiers, fieldPaths: [...(saveModifiers.fieldPaths ?? []), "attributes.concentration.roll"] };
     }
   }
 };
@@ -1897,27 +1804,11 @@ export async function buildPreComputedAdvantageMap(
 export async function computeSkillAdvantage(actor: Actor.Implementation, skillId: string, options: MidiOptions, tracker?: RollModifierTracker, ability?: string): Promise<RollModifierTracker> {
   const abilityId = skillToolAbility(actor, "skill", skillId, ability);
 
+  // advantage.skill.dex: every Dexterity skill. As dnd5e does, the ability's check advantage applies to the skill
+  const scopes = ["all", "skill.all", `skill.${skillId}`, ...(abilityId ? [`skill.${abilityId}`, "ability.all", "check.all", `check.${abilityId}`] : [])];
   const skillFlags: AdvantageFlags = {
-    advantageFlags: [
-      "advantage.all",
-      "advantage.skill.all",
-      `advantage.skill.${skillId}`
-    ],
-    disadvantageFlags: [
-      "disadvantage.all",
-      "disadvantage.skill.all",
-      `disadvantage.skill.${skillId}`
-    ],
-    noAdvantageFlags: [
-      "noAdvantage.all",
-      "noAdvantage.skill.all",
-      `noAdvantage.skill.${skillId}`
-    ],
-    noDisadvantageFlags: [
-      "noDisadvantage.all",
-      "noDisadvantage.skill.all",
-      `noDisadvantage.skill.${skillId}`
-    ],
+    // Grants are checked on workflow.actor (the caster)
+    ...advantageFlagNames(scopes, ["all", "skill.all", `skill.${skillId}`, abilityId && `skill.${abilityId}`]),
     systemRollModeFields: [`skills.${skillId}.roll.mode`, `abilities.${abilityId}.check.roll.mode`, "rolls.ability.check.mode", "rolls.ability.skill.mode"],
     systemRules: {
       category: "check",
@@ -1925,31 +1816,7 @@ export async function computeSkillAdvantage(actor: Actor.Implementation, skillId
         // @ts-expect-error no dnd5e-types
         proficient: !!actor.system.skills && dnd5e.dataModels.actor.CommonTemplate.calculateSkillToolProficiency(actor, abilityId, { skill: skillId }).multiplier >= 1 } }
     },
-    // Checked on workflow.actor (the caster)
-    sourceAdvantageFlags: ["grants.advantage.all", "grants.advantage.skill.all", `grants.advantage.skill.${skillId}`],
-    sourceDisadvantageFlags: ["grants.disadvantage.all", "grants.disadvantage.skill.all", `grants.disadvantage.skill.${skillId}`],
-    sourceNoAdvantageFlags: ["grants.noAdvantage.all", "grants.noAdvantage.skill.all", `grants.noAdvantage.skill.${skillId}`],
-    sourceNoDisadvantageFlags: ["grants.noDisadvantage.all", "grants.noDisadvantage.skill.all", `grants.noDisadvantage.skill.${skillId}`]
   };
-
-  if (abilityId) {
-    // advantage.skill.dex: every Dexterity skill
-    skillFlags.advantageFlags.push(`advantage.skill.${abilityId}`);
-    skillFlags.disadvantageFlags.push(`disadvantage.skill.${abilityId}`);
-    skillFlags.noAdvantageFlags?.push(`noAdvantage.skill.${abilityId}`);
-    skillFlags.noDisadvantageFlags?.push(`noDisadvantage.skill.${abilityId}`);
-    skillFlags.sourceAdvantageFlags?.push(`grants.advantage.skill.${abilityId}`);
-    skillFlags.sourceDisadvantageFlags?.push(`grants.disadvantage.skill.${abilityId}`);
-    skillFlags.sourceNoAdvantageFlags?.push(`grants.noAdvantage.skill.${abilityId}`);
-    skillFlags.sourceNoDisadvantageFlags?.push(`grants.noDisadvantage.skill.${abilityId}`);
-
-    // As dnd5e does, the ability's check advantage applies to the skill
-    skillFlags.advantageFlags.push("advantage.ability.all", "advantage.check.all", `advantage.check.${abilityId}`);
-    skillFlags.disadvantageFlags.push("disadvantage.ability.all", "disadvantage.check.all", `disadvantage.check.${abilityId}`);
-    skillFlags.noAdvantageFlags?.push("noAdvantage.check.all", `noAdvantage.check.${abilityId}`);
-    skillFlags.noDisadvantageFlags?.push("noDisadvantage.check.all", `noDisadvantage.check.${abilityId}`);
-  }
-
   tracker ??= new RollModifierTracker();
   await computeAdvantageFlags(actor, skillFlags, {
     ...options,
@@ -1969,27 +1836,11 @@ export async function computeSkillAdvantage(actor: Actor.Implementation, skillId
  * @param tracker added to; a new one when not given
  */
 export async function computeToolAdvantage(actor: Actor.Implementation, toolId: string, abilityId: string, options: MidiOptions, tracker?: RollModifierTracker): Promise<RollModifierTracker> {
+  // As dnd5e does, the ability's check advantage applies to the tool
+  const scopes = ["all", "tool.all", `tool.${toolId}`, ...(abilityId ? ["ability.all", "check.all", `check.${abilityId}`] : [])];
   const toolFlags: AdvantageFlags = {
-    advantageFlags: [
-      "advantage.all",
-      "advantage.tool.all",
-      `advantage.tool.${toolId}`
-    ],
-    disadvantageFlags: [
-      "disadvantage.all",
-      "disadvantage.tool.all",
-      `disadvantage.tool.${toolId}`
-    ],
-    noAdvantageFlags: [
-      "noAdvantage.all",
-      "noAdvantage.tool.all",
-      `noAdvantage.tool.${toolId}`
-    ],
-    noDisadvantageFlags: [
-      "noDisadvantage.all",
-      "noDisadvantage.tool.all",
-      `noDisadvantage.tool.${toolId}`
-    ],
+    // Grants are checked on workflow.actor (the caster)
+    ...advantageFlagNames(scopes, ["all", "tool.all", `tool.${toolId}`]),
     systemRollModeFields: [`tools.${toolId}.roll.mode`, `abilities.${abilityId}.check.roll.mode`, "rolls.ability.check.mode", "rolls.ability.tool.mode"],
     systemRules: {
       category: "check",
@@ -1997,21 +1848,7 @@ export async function computeToolAdvantage(actor: Actor.Implementation, toolId: 
         // @ts-expect-error no dnd5e-types
         proficient: !!actor.system.tools && dnd5e.dataModels.actor.CommonTemplate.calculateSkillToolProficiency(actor, abilityId, { tool: toolId }).multiplier >= 1 } }
     },
-    // Checked on workflow.actor (the caster)
-    sourceAdvantageFlags: ["grants.advantage.all", "grants.advantage.tool.all", `grants.advantage.tool.${toolId}`],
-    sourceDisadvantageFlags: ["grants.disadvantage.all", "grants.disadvantage.tool.all", `grants.disadvantage.tool.${toolId}`],
-    sourceNoAdvantageFlags: ["grants.noAdvantage.all", "grants.noAdvantage.tool.all", `grants.noAdvantage.tool.${toolId}`],
-    sourceNoDisadvantageFlags: ["grants.noDisadvantage.all", "grants.noDisadvantage.tool.all", `grants.noDisadvantage.tool.${toolId}`]
   };
-
-  // As dnd5e does, the ability's check advantage applies to the tool
-  if (abilityId) {
-    toolFlags.advantageFlags.push("advantage.ability.all", "advantage.check.all", `advantage.check.${abilityId}`);
-    toolFlags.disadvantageFlags.push("disadvantage.ability.all", "disadvantage.check.all", `disadvantage.check.${abilityId}`);
-    toolFlags.noAdvantageFlags?.push(`noAdvantage.check.all`, `noAdvantage.check.${abilityId}`);
-    toolFlags.noDisadvantageFlags?.push(`noDisadvantage.check.all`, `noDisadvantage.check.${abilityId}`);
-  }
-
   tracker ??= new RollModifierTracker();
   await computeAdvantageFlags(actor, toolFlags, {
     ...options,

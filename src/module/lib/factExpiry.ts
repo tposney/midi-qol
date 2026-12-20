@@ -1,6 +1,6 @@
 import { onFact } from "../api/contracts.js";
 import { trace } from "../api/trace.js";
-import { timedAwaitExecuteAsGM } from "../GMAction.js";
+import { unTimedExecuteAsGM } from "../GMAction.js";
 import { incapacitatedExpiry } from "../patching.js";
 import { expireEffects, getAppliedEffects } from "../utils.js";
 import type { DamageApplied, HpChanged } from "./worldFacts.js";
@@ -49,7 +49,7 @@ async function onDamageApplied(kind: "isDamaged" | "isHealed", { actorUuid, type
   const ends = new Set([kind, ...Object.keys(types).map(type => `isDamaged.${type}`)]);
   const effects = getAppliedEffects(actor, { includeEnchantments: true })
     .filter(effect => specialDurations(effect).some(duration => ends.has(duration))).map(effect => effect.uuid);
-  if (effects.length) await timedAwaitExecuteAsGM("removeEffectUuids", { actorUuid: actor.uuid, effects, options: { "expiry-reason": `midi-qol:${kind}` } });
+  if (effects.length) await unTimedExecuteAsGM("removeEffectUuids", { actorUuid: actor.uuid, effects, options: { "expiry-reason": `midi-qol:${kind}` } });
 }
 
 /**

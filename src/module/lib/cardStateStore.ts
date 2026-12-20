@@ -215,8 +215,8 @@ export class CardStateStore {
     }
   }
 
-  /** The workflow's class, flow or step (steps/flows.ts, steps/steps.ts): written with the card's next flush, when it changes */
-  setPlace(key: "workflowClass" | "flow" | "step", value: string | undefined): void {
+  /** The workflow's class or step (steps/steps.ts): written with the card's next flush, when it changes */
+  setPlace(key: "workflowClass" | "step", value: string | undefined): void {
     if (!value || this.#cache.get(key) === value) return;
     this.#cache.set(key, value);
     this.#write({ [`system.midi.state.${key}`]: value });

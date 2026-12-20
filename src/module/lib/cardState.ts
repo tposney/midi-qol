@@ -112,8 +112,8 @@ export function cardStateSchema() {
     state: new SchemaField({
       // Workflow class: a card with none recorded is never rebuilt. Where it waits is worked out (Workflow.cardResumePoint)
       workflowClass: str(),
-      // The flow and step the workflow is in (steps/flows.ts, steps/steps.ts); not yet read on rebuild
-      flow: str(), step: str(),
+      // The step the workflow is in (steps/steps.ts); its flow follows from its class (Workflow#flowId)
+      step: str(),
       stepChanges: new ArrayField(new ObjectField(), unset),
       stepMove: new ObjectField({ ...unset, nullable: true }),
       isCritical: bool(), isFumble: bool(),
@@ -255,8 +255,8 @@ export function attackRollOf(message: { rolls?: readonly Roll[] } | undefined): 
 export interface CardState {
   /** The workflow's class; a card without one is never rebuilt */
   workflowClass?: string;
-  /** The flow and step the use is in */
-  flow?: string; step?: string;
+  /** The step the use is in */
+  step?: string;
   stepChanges?: object[]; stepMove?: object | null;
   isCritical?: boolean; isFumble?: boolean;
   templateUuids?: string[];

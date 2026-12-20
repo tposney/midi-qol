@@ -1,3 +1,4 @@
+import { responsibleUser } from "../../lib/responsible.js";
 import type { BonusCandidate, BonusContext } from "./service.js";
 import { answerForm, askOwner, yesNo } from "../../lib/askOwner.js";
 import { configSettings } from "../../settings.js";
@@ -34,8 +35,9 @@ export async function approveBonus(bonus: BonusCandidate, ctx: BonusContext): Pr
     if (!bonus.approver) return true;
     const actor = fromUuidSync(bonus.approver);
     if (!(actor instanceof Actor)) return false;
-    const owner = game.users?.find(user => user.active && !user.isGM && actor.testUserPermission(user, "OWNER"));
-    if (!owner || owner.isSelf) return true;
+    // The approver's player (lib/responsible.ts); with none connected nobody is asked
+    const owner = responsibleUser(actor as Actor.Implementation);
+    if (!owner || owner.isGM || owner.isSelf) return true;
     const data: ApprovalData = { label: bonus.label, actorName: actor.name ?? "", requester: game.user?.name ?? "" };
     const answer = await askOwner<string>(actor as Actor.Implementation, { ...approvalForm(data), user: owner as User.Implementation, kind: "approval",
       inline: { hint: approvalText(data), choices: [{ value: "yes", label: game.i18n?.localize("Yes") ?? "Yes" }, { value: "no", label: game.i18n?.localize("No") ?? "No" }] },

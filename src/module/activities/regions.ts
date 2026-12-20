@@ -6,7 +6,7 @@ import { MidiActivity } from "./midiActivity.js";
 import { tokenSourceCenter } from "../utils.js";
 import { Activity, EmanationShapeData } from "../../globals.js";
 import { MODULE_ID, error, i18n, busyWait } from "../../midi-qol.js";
-import { timedAwaitExecuteAsGM } from "../GMAction.js";
+import { unTimedExecuteAsGM } from "../GMAction.js";
 import { Workflow } from "../Workflow.js";
 import { getToken, activityHasAutoPlaceTemplate, getActivityAutoTargetAction, isActivityType } from "../utils.js";
 import { createActivityTemplateRegions, selectTargetsFromTemplates } from "./activityHelpers.js";
@@ -38,7 +38,7 @@ export async function writeRegion(
     return undefined;
   }
 
-  return timedAwaitExecuteAsGM("setupRegion", {
+  return unTimedExecuteAsGM("setupRegion", {
     regionUuid: regionDoc.uuid,
     update: hasUpdate ? ops.update : undefined,
     behaviors: hasBehaviors ? ops.behaviors : undefined,

@@ -99,7 +99,10 @@ export class ActiveDefenceWorkflow extends Workflow {
 
     const criticalTarget = 20 - (roll.options.criticalFailure ?? 1) + 1;
     const fumbleTarget = 20 - (roll.options.criticalSuccess ?? 20) + 1;
-    let advantageMode = roll?.options?.advantageMode ?? D20Roll.NORMAL;
+    // The defence roll's mode is the attack's turned round, the same for every target
+    const attackMode = roll?.options?.advantageMode ?? D20Roll.ADV_MODE.NORMAL;
+    const advantageMode = attackMode === D20Roll.ADV_MODE.ADVANTAGE ? D20Roll.ADV_MODE.DISADVANTAGE
+      : attackMode === D20Roll.ADV_MODE.DISADVANTAGE ? D20Roll.ADV_MODE.ADVANTAGE : attackMode;
     let promises: Promise<any>[] = [];
     // Active defence rolls are for the targets with a canvas token; results are read back in the same order below
     for (let target of this.targets.tokens) {
@@ -130,11 +133,6 @@ export class ActiveDefenceWorkflow extends Workflow {
       if (coverBonus) modString += coverBonus < 0 ? ` - ${Math.abs(coverBonus)}` : ` + ${coverBonus}`;
       let formula = `1d20${modString}`;
 
-      if (advantageMode === D20Roll.ADV_MODE.ADVANTAGE) {
-        advantageMode = D20Roll.ADV_MODE.DISADVANTAGE
-      } else if (advantageMode === D20Roll.ADV_MODE.DISADVANTAGE) {
-        advantageMode = D20Roll.ADV_MODE.ADVANTAGE;
-      }
       const options = {
         criticalSuccess: criticalTarget,
         criticalFailure: fumbleTarget,

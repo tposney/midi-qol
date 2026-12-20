@@ -3,6 +3,7 @@ import { intercept, interceptOnce } from "../api/contracts.js";
 import { handsAttackMode } from "../services/hands.js";
 import { tokenFor, tokenOf } from "../lib/tokenResolver.js";
 import { AdvantageFlags, RollModifierTracker, computeAdvantageFlags } from "../lib/RollModifierTracker.js";
+import { advantageFlagNames, failSuccessFlags } from "../lib/rollFlagNames.js";
 import { attackBonusSources, labelD20Parts, setBonusSources } from "../lib/rollParts.js";
 import { GameSystemConfig } from "../../midi-qol.js";
 import { MidiOptions } from "../utils.js";
@@ -383,13 +384,7 @@ async function midiRollAttack(activity: AttackActivityLike, wrapped: RollAttack,
       } else if (!rollConfig.attackMode && dialogConfig.options?.attackModeOptions?.length) dialogConfig.configure = true;
 
       const actType = activity.actionType;
-      const attackModifierFlags: RollModifierFlags = {
-        failFlags: ["fail.all"],
-        successFlags: ["success.all"],
-        maxFlags: [],
-        minFlags: [],
-        fieldPaths: [`abilities.${activity.ability}.attack.roll`, "rolls.attack", `rolls.attack.${actType}`]
-      };
+      const attackModifierFlags = failSuccessFlags(["all"], [`abilities.${activity.ability}.attack.roll`, "rolls.attack", `rolls.attack.${actType}`]);
       if (workflow.attackRollModifierTracker) {
         // Again now dnd5e has built the rolls: a denial has to clear the advantage it put in their options.
         applyTrackerAdvantage(rollConfig, workflow.attackRollModifierTracker);
@@ -696,62 +691,14 @@ export async function computeAttackAdvantage(
   // @ts-expect-error no dnd5e-types
   const attackSchool: string | undefined = options.item?.system?.school;
 
+  const scopes = ["all", "attack.all", `attack.${actionType}`, abilityId && `attack.${abilityId}`, attackSchool && `attack.school.${attackSchool}`];
   const attackFlags: AdvantageFlags = {
-    advantageFlags: [
-      "advantage.all",
-      "advantage.attack.all",
-      `advantage.attack.${actionType}`,
-      ...(abilityId ? [`advantage.attack.${abilityId}`] : []),
-      ...(attackSchool ? [`advantage.attack.school.${attackSchool}`] : [])
-    ],
-    disadvantageFlags: [
-      "disadvantage.all",
-      "disadvantage.attack.all",
-      `disadvantage.attack.${actionType}`,
-      ...(abilityId ? [`disadvantage.attack.${abilityId}`] : []),
-      ...(attackSchool ? [`disadvantage.attack.school.${attackSchool}`] : [])
-    ],
-    noAdvantageFlags: [
-      "noAdvantage.all",
-      "noAdvantage.attack.all",
-      `noAdvantage.attack.${actionType}`,
-      ...(abilityId ? [`noAdvantage.attack.${abilityId}`] : []),
-      ...(attackSchool ? [`noAdvantage.attack.school.${attackSchool}`] : [])
-    ],
-    noDisadvantageFlags: [
-      "noDisadvantage.all",
-      "noDisadvantage.attack.all",
-      `noDisadvantage.attack.${actionType}`,
-      ...(abilityId ? [`noDisadvantage.attack.${abilityId}`] : []),
-      ...(attackSchool ? [`noDisadvantage.attack.school.${attackSchool}`] : [])
-    ],
+    // The target's grants are not by the attacker's ability
+    ...advantageFlagNames(scopes, ["all", "attack.all", `attack.${actionType}`, attackSchool && `attack.school.${attackSchool}`]),
     systemRollModeFields: [...(abilityId ? [`abilities.${abilityId}.attack.roll.mode`] : []), "rolls.attack.mode", `rolls.attack.${actionType}.mode`],
     ...(options.workflow?.activity ? { systemRules: { category: "attack" as const, item: options.workflow.activity.item,
       // @ts-expect-error no dnd5e-types
       rollData: options.workflow.activity.getRollData({ roll: { ability: abilityId, attackMode: options.workflow.attackMode } }) } } : {}),
-    // Checked on the target
-    sourceAdvantageFlags: [
-      "grants.advantage.all",
-      "grants.advantage.attack.all",
-      `grants.advantage.attack.${actionType}`,
-      ...(attackSchool ? [`grants.advantage.attack.school.${attackSchool}`] : [])
-    ],
-    sourceDisadvantageFlags: [
-      "grants.disadvantage.all",
-      "grants.disadvantage.attack.all",
-      `grants.disadvantage.attack.${actionType}`,
-      ...(attackSchool ? [`grants.disadvantage.attack.school.${attackSchool}`] : [])
-    ],
-    sourceNoAdvantageFlags: [
-      "grants.noAdvantage.attack.all",
-      `grants.noAdvantage.attack.${actionType}`,
-      ...(attackSchool ? [`grants.noAdvantage.attack.school.${attackSchool}`] : [])
-    ],
-    sourceNoDisadvantageFlags: [
-      "grants.noDisadvantage.attack.all",
-      `grants.noDisadvantage.attack.${actionType}`,
-      ...(attackSchool ? [`grants.noDisadvantage.attack.school.${attackSchool}`] : [])
-    ]
   };
 
   const targetToken = options.workflow?.targets?.documents[0];

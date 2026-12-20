@@ -1161,7 +1161,6 @@
     "system.midi.state.damageOnly",
     "system.midi.state.damageRules",
     "system.midi.state.deferredConcentration",
-    "system.midi.state.flow",
     "system.midi.state.gmEdits",
     "system.midi.state.hold",
     "system.midi.state.holdsReleased",

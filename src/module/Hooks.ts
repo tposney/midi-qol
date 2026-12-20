@@ -14,13 +14,14 @@ import { applyDamageModifierStage } from "./services/damageModifiers/service.js"
 import { warn, error, debug, i18n, debugEnabled, log, GameSystemConfig, MODULE_ID, getStaticID, MIDI_IMPLYING_STATUSES } from "../midi-qol.js";
 import { excludeRegionSourceEffect, moveRegionsOnTurnChange } from "./regionBehaviors/MidiRegionActivityBehaviorType.js";
 import { colorChatMessageHandler, nsaMessageHandler, hideStuffHandler, hideRollUpdate, hideRollRender, checkOverTimeSaves } from "./chatMessageHandling.js";
-import { preferredActiveGM, processUndoDamageCard, timedAwaitExecuteAsGM, whisperRollToPlayer } from "./GMAction.js";
+import { preferredActiveGM, processUndoDamageCard, unTimedExecuteAsGM, whisperRollToPlayer } from "./GMAction.js";
 import { registerOrphanAnimations } from "./lib/orphanAnimations.js";
 import { addViewAsPlayerOption } from "./ChatClasses/DamageCardMessage.js";
 import { damageActiveHas, untargetDeadTokens, untargetAllTokens, midiCustomEffect, removeReactionUsed, removeBonusActionUsed, expireRollEffect, removeActionUsed, setupOptionalBonusResets, dropCardChanges, expireEffects, processConcentrationRequestMessage, doConcentrationCheck, completeActivityUse, isAutoFastForward, areMidiKeysPressed, throttledScrollBottom, getVitalityItem, resolveItemMacro, resolveActivityMacro, doSyncRoll, getAppliedEffects, getTokenPerimeterPolygon, closestPointOnPerimeter, measurePointDistance, onUserManualTarget, toggleStatus, videoThumbnail, storedMacroMayRun, isFunctionMacroPath, vitalityUses, wholeHP } from "./utils.js";
 import { runConcentrationCheck } from "./lib/creaturePoints.js";
 import { releaseForcedNormalKeys } from "./lib/rollKeys.js";
 import { computeAdvantageFlagsSync } from "./lib/RollModifierTracker.js";
+import { advantageFlagNames } from "./lib/rollFlagNames.js";
 import { configSettings, dragDropTargeting } from "./settings.js";
 import { checkWounded, checkDeleteTemplate, incapacitatedExpiry, deathSaveHook } from "./patching.js";
 import { TroubleShooter } from "./apps/TroubleShooter.js";
@@ -1619,11 +1620,13 @@ Hooks.on("dnd5e.preConfigureInitiative", (actor, rollConfig) => {
   // dnd5e decides from midi's flags (dnd5e's own initiative flags too), any advantage the caller passed and the
   // initiative roll mode fields and advantage rules, so suppression and overrides apply across all of them.
   const system = game.system?.id;
+  // Initiative is a check of its ability; dnd5e's own initiative flags count with midi's
+  const names = advantageFlagNames(["all", "check.all", `check.${init}`, "initiative"]);
   const tracker = computeAdvantageFlagsSync(actor, {
-    advantageFlags: ["advantage.all", "advantage.check.all", `advantage.check.${init}`, `flags.${system}.initiativeAdv`],
-    disadvantageFlags: ["disadvantage.all", "disadvantage.check.all", `disadvantage.check.${init}`, `flags.${system}.initiativeDisadv`],
-    noAdvantageFlags: ["noAdvantage.all", "noAdvantage.initiative", `flags.${system}.initiativeNoAdv`],
-    noDisadvantageFlags: ["noDisadvantage.all", "noDisadvantage.initiative", `flags.${system}.initiativeNoDisadv`],
+    advantageFlags: [...names.advantageFlags, `flags.${system}.initiativeAdv`],
+    disadvantageFlags: [...names.disadvantageFlags, `flags.${system}.initiativeDisadv`],
+    noAdvantageFlags: [...(names.noAdvantageFlags ?? []), `flags.${system}.initiativeNoAdv`],
+    noDisadvantageFlags: [...(names.noDisadvantageFlags ?? []), `flags.${system}.initiativeNoDisadv`],
     systemRollModeFields: [`abilities.${init}.check.roll.mode`, "attributes.init.roll.mode", "rolls.ability.check.mode"],
     systemRules: { category: "check", rollData: { ...actor.getRollData(), roll: { ability: init, type: "initiative" } } }
   }, { advantage: !!options.advantage, disadvantage: !!options.disadvantage });

@@ -38,7 +38,7 @@ import type { TagSnapshot } from "./lib/tags.js";
 import { chosenEffectId, rolledDamageTypeChoice, type ChoiceValue, type StoredChoice } from "./lib/choices.js";
 import { RecordFacts, attributionMap, attributionTriples, cardDamageMessages, cardDamageRolls, cardMidi, rollTypeOf, cardOtherConsumption, messagesFrom, recordList, storedMidiFlag } from "./lib/cardState.js";
 import { CardStateStore, jsonSafe, type DamageContribution } from "./lib/cardStateStore.js";
-import { preferredActiveGM, rollAbility, useDamageList, SAVE_REQUEST, timedAwaitExecuteAsGM, unTimedExecuteAsGM } from "./GMAction.js";
+import { preferredActiveGM, rollAbility, useDamageList, SAVE_REQUEST, unTimedExecuteAsGM } from "./GMAction.js";
 import { askUser } from "./lib/requests.js";
 import { beginPlayerWait, endPlayerWaitsOwnedBy, gmRollChoices, rollDialogsFor, withdrawPlayerWaitsOwnedBy, type PlayerWait, type WaitChoiceSpec } from "./lib/playerWaits.js";
 import { installedModules } from "./setupModules.js";
@@ -1191,9 +1191,8 @@ export class Workflow {
       this.#usesSaveOf ??= this.saveActivity?.uuid ?? "";
     }
     this.#persisted.setPlace("workflowClass", this.constructor.name);
-    // Recorded for the flows; a rebuilt workflow still works out where it waits from its card (cardResumePoint)
+    // A rebuilt workflow still works out where it waits from its card (cardResumePoint)
     this.#persisted.setPlace("step", this.#currentStep);
-    this.#persisted.setPlace("flow", this.flowId);
   }
 
   /**
@@ -4526,7 +4525,7 @@ export class Workflow {
         return matched.length > 0;
       }).map(ef => ef.uuid);
       if (expiredEffects.length > 0) {
-        await timedAwaitExecuteAsGM("removeEffectUuids", {
+        await unTimedExecuteAsGM("removeEffectUuids", {
           actorUuid: target.actor?.uuid,
           effects: expiredEffects,
           options: { "expiry-reason": `midi-qol:${expiryReason}` }
@@ -5766,7 +5765,7 @@ export class Workflow {
             // roll would have been (its mode, its whispers); with no GM connected, here without prompts.
             const owned = !!target.actor?.isOwner;
             if (!game.user?.isGM && (saveDisplay === "allShow" || !owned) && preferredActiveGM()) {
-              resolve(await timedAwaitExecuteAsGM("rollAbility", {
+              resolve(await unTimedExecuteAsGM("rollAbility", {
                 saveDetails, displayOptions: { ...displayOptions, rollMode: this.playerSaveMessageMode(), forUserId: player.id }
               }));
             } else {

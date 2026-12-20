@@ -1,3 +1,4 @@
+import { responsibleUser } from "./responsible.js";
 import { answerForm } from "./askOwner.js";
 import { i18n } from "../../midi-qol.js";
 import type { Workflow } from "../Workflow.js";
@@ -101,12 +102,6 @@ function inReach(use: DeferredUse, trigger: DeferredTrigger, readier: TokenDocum
   return checkActivityRange(use.activity, from, new Set([to]), false).result !== "fail";
 }
 
-/** Who decides for a readier: an active player owner (its character's player first), else the active GM */
-function deciderFor(actor: Actor.Implementation | null | undefined): User.Implementation | undefined {
-  const players = (game.users?.filter(u => u.active && !u.isGM && !!actor?.testUserPermission(u, "OWNER")) ?? []) as User.Implementation[];
-  return players.find(u => u.character === actor) ?? players[0] ?? (game.users?.activeGM ?? undefined);
-}
-
 /** Readied uses being decided on this client (a use is asked about once at a time) */
 const asking = new Set<string>();
 
@@ -120,7 +115,7 @@ const asking = new Set<string>();
 export async function offerRelease(use: DeferredUse, subject: TokenDocument.Implementation | undefined, reason: string,
   { awaitUse = false, on, item, attacked }: { awaitUse?: boolean, on?: DeferredTriggerOn, item?: string, attacked?: string } = {}): Promise<boolean> {
   if (asking.has(use.id)) return false;
-  const user = deciderFor(use.actor);
+  const user = responsibleUser(use.actor);
   if (!user) return false;
   asking.add(use.id);
   try {
