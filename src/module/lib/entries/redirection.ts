@@ -6,9 +6,10 @@ import type { Workflow } from "../../Workflow.js";
 import { applyTokenDamage, checkActivityRange } from "../../utils.js";
 import { configSettings } from "../../settings.js";
 import { getDistance } from "../../services/distance/service.js";
-import { changeCreatureCount, chosenOr, entryState, originActor, registerAction, runEvent, setEntryState, type ActionRun } from "./engine.js";
+import { changeCreatureCount, chosenOr, entryState, registerAction, runEvent, setEntryState, type ActionRun } from "./engine.js";
 import { addTargetDamageChange, targetContext } from "./useEvents.js";
 import { areaCounts, setAreaCounts, stateAreas } from "./areaEvents.js";
+import { effectSourceActor } from "../effectSource.js";
 
 /*
  * Redirection: `{ retarget: { to, by?, orLose? } }` at a target event (the target the event is about):
@@ -239,7 +240,7 @@ async function transferAction(run: ActionRun) {
     await pool.spend(moved);
   } else {
     const holder = to === "self" ? run.found.actor
-      : to === "origin" && run.found.document instanceof ActiveEffect ? originActor(run.found.document) : undefined;
+      : to === "origin" && run.found.document instanceof ActiveEffect ? effectSourceActor(run.found.document) : undefined;
     const other = holder ? tokenOfActor(holder, target.parent) : to === "origin" || to === "self" ? undefined : fromUuidSync(to, { strict: false });
     if (!(other instanceof TokenDocument) || moved <= 0) return;
     // The other creature's share: one type, or the target's types in proportion

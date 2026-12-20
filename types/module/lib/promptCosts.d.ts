@@ -46,8 +46,14 @@ export interface PromptResponses {
  * @param owner whose resources pay for it
  */
 export declare function bonusCostBadges(cost: BonusCost | undefined, owner?: Owner): PromptCost;
-/** A reaction activity's cost: its activation, its uses or its item's, a spell's slot level */
-export declare function activityCostBadges(activity: Activity): PromptCost;
+/**
+ * A reaction activity's cost: its activation, its uses or its item's, a spell's slot level
+ * @param usedAs the activation it is taken with, when not its own: a reaction prompt's rows are reactions (an
+ *   opportunity attack's Action attack, a readied action), so they draw on the reaction, not the Action
+ */
+export declare function activityCostBadges(activity: Activity, { usedAs }?: {
+    usedAs?: string;
+}): PromptCost;
 /**
  * An offer's declared cost
  * @param cost the actions it takes

@@ -1,11 +1,12 @@
 import { reactionTrigger } from "../../steps/reactionTriggers.js";
-import { itemOfEffect } from "./rules.js";
+
 import { register } from "../../api/services.js";
 import { Workflow } from "../../Workflow.js";
 import type { ResponseAnswer, ResponseCandidate, ResponseQuery } from "../../services/responses/service.js";
 import { collectEntries, offerableEntries, runEvent, takeEntry } from "./engine.js";
 import { entryLabel, offerOption } from "./offers.js";
 import { takeACChange, takeSaveRoll, targetContext } from "./useEvents.js";
+import { effectSourceItem } from "../effectSource.js";
 
 /*
  * The target events raised where midi asks for reactions, so one prompt has everything that happens to the creature
@@ -105,7 +106,7 @@ function entryCanMatter(entry: { do?: unknown[] }, event: Record<string, unknown
 /** An entry's standing-choice key by its item (identifier, else name) and entry id, so it survives an effect applied again */
 function entryStandingKey(found: { document: unknown, entry: { id: string } }): { standingKey?: string } {
   const document = found.document;
-  const item = document instanceof Item ? document as Item.Implementation : document instanceof ActiveEffect ? itemOfEffect(document as ActiveEffect.Implementation) : undefined;
+  const item = document instanceof Item ? document as Item.Implementation : document instanceof ActiveEffect ? effectSourceItem(document as ActiveEffect.Implementation) : undefined;
   const identifier = (item?.system as { identifier?: string } | undefined)?.identifier || item?.name?.slugify();
   return identifier ? { standingKey: `entry:${identifier}#${found.entry.id}` } : {};
 }

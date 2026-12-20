@@ -71,6 +71,7 @@ import { tokenNameMarkup } from "./lib/tokenNames.js";
 import { intercept } from "./api/contracts.js";
 import type { UsePoint } from "./steps/usePoints.js";
 import { evaluateCondition } from "./services/conditions/service.js";
+import { effectSourceActor, effectSourceItem } from "./lib/effectSource.js";
 
 /** completeActivityUse waits in progress: each has its own handler ids */
 let useWaits = 0;
@@ -666,8 +667,7 @@ function uncannyDodgeSourceIcon(actor: Actor.Implementation): string | undefined
   // dnd5e yields only effects that apply to the actor, so unapplied enchantments are already excluded.
   for (const effect of actor.allApplicableEffects?.() ?? []) {
     if (!effect.changes?.some(c => c.key === `flags.${MODULE_ID}.uncanny-dodge`)) continue;
-    const origin = effect.origin ? fromUuidSync(effect.origin, { strict: false }) : undefined;
-    return (origin instanceof Item ? origin.img : undefined) ?? effect.img ?? undefined;
+    return effectSourceItem(effect as ActiveEffect.Implementation)?.img ?? effect.img ?? undefined;
   }
   return undefined;
 }
@@ -1572,16 +1572,13 @@ export async function doActivityOverTimeEffect(actor: Actor.Implementation, effe
 async function getOvertimeActivity(actor: Actor.Implementation, effect: ActiveEffect.Implementation, change: ActiveEffect.ChangeData, startTurn: boolean) {
   const changeValue = String(change.value ?? "");
   let activity /* MidiActivityMixin */ = await fromUuid(changeValue) as Activity | null;
-  if (!activity && effect.transfer) {
-    //@ts-expect-error no dnd5e-types
-    activity = effect.parent?.system.activities?.find(a => a.identifier === changeValue);
-  }
-  if (!activity && effect.origin) {
-    const originItem = getItemFromEffectOrigin(effect.origin, [], actor);
-    if (originItem) {
+  if (!activity) {
+    // The effect's source item: its own item (worn), else the item that applied it
+    const sourceItem = effectSourceItem(effect);
+    if (sourceItem) {
       // @ts-expect-error no dnd5e-types
-      activity = originItem.system.activities.find(a => a.identifier === changeValue);
-    } else if (effect.origin.startsWith("Compendium.")) {
+      activity = sourceItem.system.activities?.find(a => a.identifier === changeValue);
+    } else if (effect.origin?.startsWith("Compendium.")) {
       // No copy of the origin item on the actor: the compendium's
       const origin = await fromUuid(effect.origin) as Item.Implementation | ActiveEffect.Implementation | Activity | null;
       const item = origin instanceof Item ? origin : origin?.item ?? origin?.parent;
@@ -1615,8 +1612,7 @@ export async function localActivityOverTimeEffect(actor: Actor.Implementation, e
     const rollAsChoice = activity.overTimeProperties?.rollAs ?? "target";
     let rollActor = actor; // default: target actor (the actor bearing the effect)
     if (rollAsChoice === "source") {
-      const originItem = getItemFromEffectOrigin(effect.origin ?? "", [], actor);
-      if (originItem?.actor) rollActor = originItem.actor;
+      rollActor = effectSourceActor(effect) ?? actor;
     }
 
     // Create an item owned by the rolling actor which has all of the details
@@ -5811,12 +5807,9 @@ function addConditionCreatures(rollData: Record<string, unknown>, data: Paramete
       return view;
     });
   }
-  const effectOrigin = known ? undefined : data.effect?.origin;
-  if (effectOrigin) lazy("origin", () => {
-    let found: unknown;
-    try { found = fromUuidSync(effectOrigin, { strict: false }); } catch { found = undefined; }
-    while (found && !(found instanceof Actor) && (found as { parent?: unknown }).parent) found = (found as { parent?: unknown }).parent;
-    const originActor = found instanceof Actor ? found as Actor.Implementation : undefined;
+  const effect = known ? undefined : data.effect;
+  if (effect) lazy("origin", () => {
+    const originActor = effectSourceActor(effect as ActiveEffect.Implementation);
     return originActor ? creature(docOf(originActor), originActor) : undefined;
   });
 }
@@ -8453,39 +8446,7 @@ export function onUserManualTarget(user: User) {
   }
 }
 
-/**
- * The item an effect's origin leads to. `bearer`: the actor with the effect, whose own copy stands in for an origin left inside the compendium it was imported from.
- * @param origin the origin uuid: an item's, or an activity's or effect's, which is followed to its item
- * @param alreadyVisited origins already followed; one met again gives undefined, so a loop of origins ends
- * @param bearer the actor with the effect; its item with the same id answers for a compendium origin
- */
-export function getItemFromEffectOrigin(origin: string, alreadyVisited: string[] = [], bearer?: Actor.Implementation | null): Item.Implementation | undefined {
-  let originItem: Item.Implementation | undefined;
-  if (alreadyVisited.includes(origin)) return;
-  // Not strict: an origin inside a compendium (an imported creature's effect) can't be read synchronously
-  const originDoc = fromUuidSync(origin, { strict: false }) as ActiveEffect.Implementation | Item.Implementation | Activity | undefined;
-  if (originDoc instanceof Item) return originDoc;
-  if (originDoc?.item instanceof Item) return originDoc.item;
-  if (originDoc?.parent instanceof Item) {
-    originItem = originDoc.parent;
-  } else if (typeof originDoc?.origin === "string") {
-    originItem = getItemFromEffectOrigin(originDoc.origin, [...alreadyVisited, origin]);
-  }
-  // Unresolved (grandchild embedded documents on synthetic actors): strip the ActiveEffect or Activity segment
-  if (!originItem && (origin.includes(".ActiveEffect.") || origin.includes(".Activity."))) {
-    const itemUuid = origin.replace(/\.(?:ActiveEffect|Activity)\.[^.]+$/, "");
-    let item = fromUuidSync(itemUuid, { strict: false });
-    // If the UUID contains .Actor. segment (synthetic token), try without it
-    if (!(item instanceof Item) && itemUuid.includes(".Actor.")) {
-      const withoutActor = itemUuid.replace(/\.Actor\.[^.]+/, "");
-      item = fromUuidSync(withoutActor, { strict: false });
-    }
-    if (item instanceof Item) originItem = item;
-  }
-  // Item ids survive an import
-  if (!originItem && bearer && origin.startsWith("Compendium.")) originItem = bearer.items.get(/\.Item\.([^.]+)/.exec(origin)?.[1] ?? "");
-  return originItem;
-}
+export { getItemFromEffectOrigin } from "./lib/effectSource.js";
 
 export interface EqualOp { type: "equal"; text: string }
 export interface InsertOp { type: "insert"; text: string }

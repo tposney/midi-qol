@@ -1,9 +1,10 @@
 import { MODULE_ID } from "../../../midi-qol.js";
 import type { Activity } from "../../../globals.js";
-import { allItemEntries, applyingActivity, entriesOf } from "./engine.js";
+import { allItemEntries, entriesOf } from "./engine.js";
 import { entrySentence } from "./sentences.js";
 import type { Entry, EntryHome } from "./types.js";
 import { entriesOfDocument, entryHomeOf } from "./homes.js";
+import { applyingActivity } from "../effectSource.js";
 
 /* A document's entries in words, for the sheets that have no place for them (the system's item, activity and effect sheets) */
 

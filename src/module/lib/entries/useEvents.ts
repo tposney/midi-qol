@@ -27,8 +27,9 @@ import { entryActivity } from "./activityActions.js";
 import { endUseEffects } from "./useChanges.js";
 import { askOffers, entryLabel, offerOption, toggleOn } from "./offers.js";
 import { raiseAreaCover } from "./areaEvents.js";
-import { effectCreator } from "./rules.js";
-import { chosenOr, collectEntries, conditionDataFor, entryHolds, eventSource, holds, limitAllows, originActor, registerAction, registerEvent, runEvent, spendEntryLimit, type ActionRun, type EventContext } from "./engine.js";
+
+import { chosenOr, collectEntries, conditionDataFor, entryHolds, eventSource, holds, limitAllows, registerAction, registerEvent, runEvent, spendEntryLimit, type ActionRun, type EventContext } from "./engine.js";
+import { effectSourceActor } from "../effectSource.js";
 
 /*
  * The use events and the target events, and the actions that contribute to a use. A use event is
@@ -316,7 +317,7 @@ export function actorsFor(spec: unknown, run: ActionRun, fallback: "self" | "tar
     }
     // Whoever applied the entry's effect
     case "origin": {
-      const origin = found.document instanceof ActiveEffect ? originActor(found.document as ActiveEffect.Implementation) : undefined;
+      const origin = found.document instanceof ActiveEffect ? effectSourceActor(found.document as ActiveEffect.Implementation) : undefined;
       return origin ? [origin] : [];
     }
     case "target": {
@@ -767,7 +768,7 @@ export function takeSaveRoll(workflow: Workflow, target: TokenDocument.Implement
 function againstView(uuid: string | undefined): { effect: ActiveEffect.Implementation, name: string, statuses: string[], origin?: Actor.Implementation } | undefined {
   const effect = uuid ? fromUuidSync(uuid, { strict: false }) : undefined;
   if (!(effect instanceof ActiveEffect)) return undefined;
-  return { effect, name: effect.name, statuses: [...effect.statuses], origin: effectCreator(effect) };
+  return { effect, name: effect.name, statuses: [...effect.statuses], origin: effectSourceActor(effect) };
 }
 
 /** What a roll's rules are given (roll.preRoll, roll.preResult, roll.postResult: modifiers and bonuses alike) */

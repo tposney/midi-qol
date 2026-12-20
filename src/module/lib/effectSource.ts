@@ -1,19 +1,60 @@
 import { MODULE_ID } from "../../midi-qol.js";
+import type { Activity } from "../../globals.js";
+
+/** An effect on an item that is the item's own (worn, or a template it applies), not an applied enchantment */
+export function isOwnItemEffect(effect: ActiveEffect.Implementation): effect is ActiveEffect.Implementation & { parent: Item.Implementation } {
+  return effect.parent instanceof Item && !(effect as { isAppliedEnchantment?: boolean }).isAppliedEnchantment;
+}
+
+/** The activity that applied an effect (dnd5e's system.origin, DAE's flags.dae.activity), while it still exists */
+export function applyingActivity(effect: ActiveEffect.Implementation): Activity | undefined {
+  const uuid = (foundry.utils.getProperty(effect, "system.origin.activity") ?? effect.flags?.dae?.activity) as string | undefined;
+  const activity = uuid ? fromUuidSync(uuid, { strict: false }) : undefined;
+  return activity && typeof activity === "object" && "item" in activity ? activity as unknown as Activity : undefined;
+}
 
 /**
- * The item an effect came from and the item effect it copies, never by name: an item's own effect is its own source;
- * an applied copy has dnd5e's record (`system.origin`: its activity and the effect profile), else its `origin` (an
- * item, an activity, or a concentration effect whose origin is the spell); a rule's copy has midi's `fromEffect`
+ * An item's own effect linked on purpose to another creature's item (or another item of its own): its origin names one
+ * that exists (a weapon a spell creates, naming the spell). A copied item's leftover origin is removed as it is created
+ * (lib/originCleanup.ts); one naming a compendium or sidebar item, or nothing that exists, is no link.
  */
+function linkedItem(effect: ActiveEffect.Implementation & { parent: Item.Implementation }): Item.Implementation | undefined {
+  const origin = effect.origin;
+  const own = effect.parent.uuid ?? "";
+  if (typeof origin !== "string" || !origin || origin === own || origin.startsWith(`${own}.`) || !/(^|\.)Actor\./.test(origin)) return undefined;
+  const item = getItemFromEffectOrigin(origin);
+  return item?.actor && item !== effect.parent ? item : undefined;
+}
+
+/**
+ * The item an effect came from: an item's own effect, the item it is linked to, else its own item; else the activity that applied it; else the item its
+ * origin leads to (an item, an activity, or a concentration effect whose origin is the spell)
+ */
+export function effectSourceItem(effect: ActiveEffect.Implementation): Item.Implementation | undefined {
+  if (isOwnItemEffect(effect)) return linkedItem(effect) ?? effect.parent;
+  const applying = applyingActivity(effect) as { item?: Item.Implementation } | undefined;
+  if (applying?.item) return applying.item;
+  if (typeof effect.origin !== "string" || !effect.origin) return undefined;
+  const bearer = (effect.parent instanceof Actor ? effect.parent : effect.parent?.actor) as Actor.Implementation | null | undefined;
+  return getItemFromEffectOrigin(effect.origin, [], bearer);
+}
+
+/** The creature an effect came from: its source item's actor, else the actor (or token's actor) its origin names */
+export function effectSourceActor(effect: ActiveEffect.Implementation): Actor.Implementation | undefined {
+  const item = effectSourceItem(effect);
+  if (item?.actor) return item.actor as Actor.Implementation;
+  let origin: unknown = typeof effect.origin === "string" && effect.origin ? fromUuidSync(effect.origin, { strict: false }) : undefined;
+  if (origin instanceof TokenDocument) origin = origin.actor;
+  while (origin && !(origin instanceof Actor)) origin = (origin as { parent?: unknown }).parent;
+  return origin instanceof Actor ? origin as Actor.Implementation : undefined;
+}
+
+/** The item an effect came from and the item effect it copies (dnd5e's profile, or a rule's copy's midi `fromEffect`) */
 export function effectSource(effect: ActiveEffect.Implementation): { item?: Item.Implementation, effectId?: string } {
-  if (effect.parent instanceof Item) return { item: effect.parent as Item.Implementation, effectId: effect.id ?? undefined };
-  const lookup = (uuid: unknown) => typeof uuid === "string" && uuid ? fromUuidSync(uuid, { strict: false }) as { item?: unknown, origin?: unknown } | null : null;
-  const recorded = (effect.system as { origin?: { activity?: string, profile?: string } }).origin;
-  let found = lookup(recorded?.activity ?? effect.origin);
-  if (found instanceof ActiveEffect) found = lookup(found.origin);
-  const item = (found instanceof Item ? found : found?.item instanceof Item ? found.item : undefined) as Item.Implementation | undefined;
+  if (isOwnItemEffect(effect)) return { item: effectSourceItem(effect), effectId: effect.id ?? undefined };
+  const recorded = (effect.system as { origin?: { profile?: string } }).origin;
   const effectId = recorded?.profile ?? foundry.utils.getProperty(effect, `flags.${MODULE_ID}.fromEffect`) as string | undefined;
-  return { item, effectId };
+  return { item: effectSourceItem(effect), effectId };
 }
 
 /**
@@ -40,4 +81,38 @@ export function matchesEffect(effect: ActiveEffect.Implementation, ref: EffectRe
 /** The creature's applied effects matching `ref` */
 export function effectsMatching(actor: Actor.Implementation | null | undefined, ref: EffectRef): ActiveEffect.Implementation[] {
   return actor ? [...actor.appliedEffects].filter(effect => matchesEffect(effect as ActiveEffect.Implementation, ref)) as ActiveEffect.Implementation[] : [];
+}
+
+/**
+ * The item an effect's origin leads to. `bearer`: the actor with the effect, whose own copy stands in for an origin left inside the compendium it was imported from.
+ * @param origin the origin uuid: an item's, or an activity's or effect's, which is followed to its item
+ * @param alreadyVisited origins already followed; one met again gives undefined, so a loop of origins ends
+ * @param bearer the actor with the effect; its item with the same id answers for a compendium origin
+ */
+export function getItemFromEffectOrigin(origin: string, alreadyVisited: string[] = [], bearer?: Actor.Implementation | null): Item.Implementation | undefined {
+  let originItem: Item.Implementation | undefined;
+  if (alreadyVisited.includes(origin)) return;
+  // Not strict: an origin inside a compendium (an imported creature's effect) can't be read synchronously
+  const originDoc = fromUuidSync(origin, { strict: false }) as ActiveEffect.Implementation | Item.Implementation | Activity | undefined;
+  if (originDoc instanceof Item) return originDoc;
+  if (originDoc?.item instanceof Item) return originDoc.item;
+  if (originDoc?.parent instanceof Item) {
+    originItem = originDoc.parent;
+  } else if (typeof originDoc?.origin === "string") {
+    originItem = getItemFromEffectOrigin(originDoc.origin, [...alreadyVisited, origin]);
+  }
+  // Unresolved (grandchild embedded documents on synthetic actors): strip the ActiveEffect or Activity segment
+  if (!originItem && (origin.includes(".ActiveEffect.") || origin.includes(".Activity."))) {
+    const itemUuid = origin.replace(/\.(?:ActiveEffect|Activity)\.[^.]+$/, "");
+    let item = fromUuidSync(itemUuid, { strict: false });
+    // If the UUID contains .Actor. segment (synthetic token), try without it
+    if (!(item instanceof Item) && itemUuid.includes(".Actor.")) {
+      const withoutActor = itemUuid.replace(/\.Actor\.[^.]+/, "");
+      item = fromUuidSync(withoutActor, { strict: false });
+    }
+    if (item instanceof Item) originItem = item;
+  }
+  // Item ids survive an import
+  if (!originItem && bearer && origin.startsWith("Compendium.")) originItem = bearer.items.get(/\.Item\.([^.]+)/.exec(origin)?.[1] ?? "");
+  return originItem;
 }

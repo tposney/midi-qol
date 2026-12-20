@@ -20,6 +20,8 @@ export interface ChoiceDeclaration {
     })[];
     /** Ticked boxes: the answer is a list of the ticked options' values */
     multi?: boolean;
+    /** One answer shown as radio buttons (every option in view), not a drop-down */
+    radio?: boolean;
     /** The source's options offered: a condition, the option in scope (`option`, its document under the source's name) */
     filter?: string;
     /** multi: those ticked to start with, and taken when nobody answers (a condition, as filter) */

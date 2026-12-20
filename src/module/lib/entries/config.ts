@@ -1,13 +1,13 @@
 import { MODULE_ID } from "../../../midi-qol.js";
 import { optionList, type FieldOption } from "./editorServices.js";
-import { byPriority, itemOfEffect, ruleFor, ruleIdentifiers, sourceOn } from "./rules.js";
+import { byPriority, ruleFor, ruleIdentifiers, sourceOn } from "./rules.js";
 import { creatureKeys } from "../creatureKeys.js";
 import type { FoundEntry } from "./types.js";
 import type { Activity } from "../../../globals.js";
 import { entryGiver } from "./givenEntries.js";
 import { modelFields } from "./modelFields.js";
 import { evalCondition } from "../../utils.js";
-import { itemEffect } from "../effectSource.js";
+import { effectSourceItem, itemEffect } from "../effectSource.js";
 
 /*
  * An item's automation settings: what its automation lets the item's owner choose (Spirit Guardians' damage type), as
@@ -232,9 +232,9 @@ export function activityOf(item: Item.Implementation | undefined, ref: unknown, 
 export function entryItem(f: FoundEntry): Item.Implementation | undefined {
   const document = f.document as { item?: Item.Implementation, parent?: unknown };
   if (document instanceof Item) return document as Item.Implementation;
-  if (document instanceof ActiveEffect) return itemOfEffect(document as ActiveEffect.Implementation) as Item.Implementation | undefined;
+  if (document instanceof ActiveEffect) return effectSourceItem(document as ActiveEffect.Implementation) as Item.Implementation | undefined;
   // A creature's rule an effect gave it: the effect's item
   const giver = document instanceof Actor ? entryGiver(f.entry) : undefined;
-  if (giver) return itemOfEffect(giver) as Item.Implementation | undefined;
+  if (giver) return effectSourceItem(giver) as Item.Implementation | undefined;
   return document.item;
 }

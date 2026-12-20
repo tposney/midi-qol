@@ -29,12 +29,13 @@ import { documentRulesInWords } from "./rulesSummary.js";
 import { registerTriggers, triggersFor } from "./triggerTypes.js";
 import { addEconomy, addOriginFacts, entryConditionExtras } from "./conditionData.js";
 import { MIDI_EVENT_FIELDS, type EventFields } from "./eventFields.js";
-import { hasRules, itemOfEffect, matchesRole, ruleFor } from "./rules.js";
+import { hasRules, matchesRole, ruleFor } from "./rules.js";
 import { askEntryChoice, askEntryChoicesTogether, emptyMulti, nothingToChoose as noChoices, targetShare, type ChoiceDeclaration, type ChoiceSubjects, type ChoiceValue } from "../choices.js";
 import { askOfferChoices, offerName, costAllows, editToggles, listToggles, offerOption, payEntryConsumption, payEntryPools, refundEntryPools, setToggle, spendEntryCost, toggleOn, type PoolReceipt } from "./offers.js";
 import { belongsToItem, isSpellFollowUp, useCause } from "../useCause.js";
 import { takenSinceTurn } from "../takenSinceTurn.js";
 import { isAreaEvent } from "./regionRuleEntries.js";
+import { applyingActivity, effectSourceActor, effectSourceItem } from "../effectSource.js";
 
 /*
  * The entry engine. An event is raised with the actor it is about; the engine collects the entries for it by `who` from their homes (the use's activity and item, the
@@ -493,7 +494,7 @@ function effectEntries(effect: ActiveEffect.Implementation, actor: Actor.Impleme
   const own = entriesOf(effect.getFlag(MODULE_ID, "entries"));
   const list = own.map(entry => found(entry, "effect", effect, actor));
   // A registered rule's entries for this effect's role, through the item it belongs to or was applied by
-  const registered = hasRules() && !own.length ? ruleFor(itemOfEffect(effect)) : undefined;
+  const registered = hasRules() && !own.length ? ruleFor(effectSourceItem(effect)) : undefined;
   for (const role of registered?.rule.effects ?? []) {
     if (matchesRole(effect, role.match)) list.push(...entriesOf(role.entries).map(entry => ({ ...found(entry, "effect", effect, actor), source: registered!.source })));
   }
@@ -895,7 +896,7 @@ function nearEntries(context: EventContext, eventId: string): FoundEntry[] {
       if (who.is !== "near") continue;
       let from: TokenDocument.Implementation | undefined = holderToken;
       if (who.of === "origin") {
-        const origin = f.document instanceof ActiveEffect ? originActor(f.document) : undefined;
+        const origin = f.document instanceof ActiveEffect ? effectSourceActor(f.document) : undefined;
         from = tokenFor(origin, { scene, near: about });
       } else if (who.of !== "bearer" && who.of !== "self") {
         // "self" is the bearer (the entry's own creature), as `who: { is: "self" }` is
@@ -925,7 +926,7 @@ export function collectEntries(eventId: string, context: EventContext): FoundEnt
   // Higher priority first; equal ones keep the order found (the use's own, the actor's, its items, its effects)
   if (found.some(f => f.entry.priority)) found = found.map((f, at) => ({ f, at })).sort((a, b) => (b.f.entry.priority ?? 0) - (a.f.entry.priority ?? 0) || a.at - b.at).map(({ f }) => f);
   if (context.quiet) found = found.filter(f => !!f.near || (f.actor ?? context.actor) !== context.actor
-    || belongsToItem(context.quiet, f.document instanceof ActiveEffect ? itemOfEffect(f.document)?.uuid ?? documentUuid(f.document) : documentUuid(f.document)));
+    || belongsToItem(context.quiet, f.document instanceof ActiveEffect ? effectSourceItem(f.document)?.uuid ?? documentUuid(f.document) : documentUuid(f.document)));
   return context.mine ? found.filter(f => responsibleHere(f.actor ?? context.actor)) : found;
 }
 
@@ -966,21 +967,7 @@ export function watchEntryHomes() {
 
 }
 
-/** The activity that applied an effect (dnd5e's system.origin, DAE's flags.dae.activity), while it still exists */
-export function applyingActivity(effect: ActiveEffect.Implementation): Activity | undefined {
-  const uuid = (foundry.utils.getProperty(effect, "system.origin.activity") ?? effect.flags?.dae?.activity) as string | undefined;
-  const activity = uuid ? fromUuidSync(uuid, { strict: false }) : undefined;
-  return activity && typeof activity === "object" && "item" in activity ? activity as unknown as Activity : undefined;
-}
 
-/** The actor whose use applied an effect */
-export function originActor(effect: ActiveEffect.Implementation): Actor.Implementation | undefined {
-  const fromActivity = applyingActivity(effect)?.actor;
-  if (fromActivity) return fromActivity as Actor.Implementation;
-  let origin: unknown = effect.origin ? fromUuidSync(effect.origin, { strict: false }) : undefined;
-  while (origin && !(origin instanceof Actor)) origin = (origin as { parent?: unknown }).parent;
-  return origin instanceof Actor ? origin : undefined;
-}
 
 /**
  * Entries on the effects this actor's uses applied, on the combat's creatures (with no combat, the viewed scene's):
@@ -995,7 +982,7 @@ function appliedEffectEntries(context: EventContext, eventId: string, who: "bear
   for (const bearer of new Set(bearers)) {
     if (!bearer) continue;
     for (const f of linksFor(bearer, eventId).effects) {
-      if (f.who.is === who && originActor(f.document as ActiveEffect.Implementation) === context.actor) list.push(f);
+      if (f.who.is === who && effectSourceActor(f.document as ActiveEffect.Implementation) === context.actor) list.push(f);
     }
   }
   return list;
@@ -1208,13 +1195,13 @@ export async function changeCreatureCount(actor: Actor.Implementation, context: 
 
 export function conditionDataFor(f: FoundEntry, context: EventContext): Record<string, unknown> {
   const effect = f.document instanceof ActiveEffect ? f.document : undefined;
-  const { extra, entry } = entryConditionExtras(f, context, effect ? applyingActivity(effect) : undefined, effect ? originActor(effect) : undefined);
+  const { extra, entry } = entryConditionExtras(f, context, effect ? applyingActivity(effect) : undefined, effect ? effectSourceActor(effect) : undefined);
   const source = eventSource(context);
   const data = createConditionData({
     workflow: context.workflow, actor: f.actor ?? context.actor, activity: context.activity, item: context.item,
     ...(context.target ? { target: context.target } : {}),
     // The creature that has the entry, and whose use applied its effect
-    ...(f.actor ? { self: f.actor } : {}), ...(effect ? { origin: originActor(effect), effect } : {}),
+    ...(f.actor ? { self: f.actor } : {}), ...(effect ? { origin: effectSourceActor(effect), effect } : {}),
     ...(source ? { source } : {}),
     // A near rule's creature (the one beside its holder): `near`
     ...(f.near ? { near: f.near.token } : {}),
@@ -1236,7 +1223,7 @@ export function conditionDataFor(f: FoundEntry, context: EventContext): Record<s
     }
   });
   addEconomy(data, f.actor ?? context.actor);
-  if (effect) addOriginFacts(data, effect, applyingActivity(effect), originActor(effect));
+  if (effect) addOriginFacts(data, effect, applyingActivity(effect), effectSourceActor(effect));
   // Someone else's entry at a use's event (a target's, a near creature's): its @abilities, @prof... are its own, not the user's
   if (f.actor && context.workflow && f.actor !== context.workflow.actor) {
     const own = f.actor.getRollData() as Record<string, unknown>;

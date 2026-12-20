@@ -12,7 +12,7 @@ import { getDistance } from "../../services/distance/service.js";
 import { meleeReach } from "../../services/economy/reach.js";
 import { isTracked, spend } from "../../services/economy/ledger.js";
 import { onTurnEvent } from "../turnEvents.js";
-import { actorEffectEntries, applyingActivity, conditionDataFor, entryHolds, registerAction, registerEvent, takeEntry, type ActionResult, type ActionRun, type EventContext } from "./engine.js";
+import { actorEffectEntries, conditionDataFor, entryHolds, registerAction, registerEvent, takeEntry, type ActionResult, type ActionRun, type EventContext } from "./engine.js";
 import { areaSnapshot, type AreaSnapshot } from "./areaEvents.js";
 import { updateDocument } from "../../GMAction.js";
 import type { FoundEntry } from "./types.js";
@@ -22,6 +22,7 @@ import { randomFreeSpot } from "../../services/interactions/carried.js";
 import { evaluateChainLimit, nearCandidates, pickNearTargets } from "../chain.js";
 import { activityTargetFilter } from "../targetFilter.js";
 import { finishRollNote, rollNoteMessageData, rollNoteSaveDetails, startRollNote } from "./rollNotes.js";
+import { applyingActivity, effectSourceActor } from "../effectSource.js";
 
 /*
  * Actions that run an activity, and the `action` event.
@@ -50,12 +51,6 @@ export function isActivityRef(action: Record<string, unknown>): boolean {
 }
 
 /** The item an entry's activity refs are on: an effect's applying item, else the entry's own */
-/** The creature whose use applied an effect (its origin's actor) */
-function originActorOf(effect: ActiveEffect.Implementation): Actor.Implementation | undefined {
-  let origin: unknown = effect.origin ? fromUuidSync(effect.origin.replace(/\.Activity\.[^.]+$/, ""), { strict: false }) : undefined;
-  while (origin && !(origin instanceof Actor) && (origin as { parent?: unknown }).parent) origin = (origin as { parent?: unknown }).parent;
-  return origin instanceof Actor ? origin : undefined;
-}
 
 /**
  * An activity of the entry's item by id, identifier or name; `itemIdentifier`: of another item of that item's actor (the
@@ -332,7 +327,7 @@ function mayTake(f: FoundEntry, taker: Actor.Implementation): boolean {
     if (who.is === "near") {
       const spec = who;
       // Measured from the bearer, or from the creature whose use applied the effect (pulling a creature out of a Gelatinous Cube)
-      const origin = spec.of === "origin" && f.document instanceof ActiveEffect ? originActorOf(f.document) : undefined;
+      const origin = spec.of === "origin" && f.document instanceof ActiveEffect ? effectSourceActor(f.document) : undefined;
       const from = tokenFor(origin ?? bearer);
       const to = from ? tokenFor(taker, { scene: from.parent, near: from }) : undefined;
       if (!from || !to || to === from) continue;

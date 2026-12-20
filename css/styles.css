@@ -2349,6 +2349,13 @@ body.midi-qol-attack-primed #board { cursor: crosshair; }
 /* The hub's size (Hub size, per user): the docked hub zoomed (its width above is divided by it, so it still fits the
    screen), or the hub window's content */
 #midi-qol-hub:not(.midi-hub-is-docked) > .window-content { zoom: var(--midi-hub-zoom, 1); }
+/* A request waiting in the hub's inbox: its border pulses (Pulse the hub while asked) */
+#midi-qol-hub.midi-hub-asking { animation: midi-qol-hub-asking 1.2s ease-in-out infinite; }
+@keyframes midi-qol-hub-asking {
+  0%, 100% { box-shadow: 0 0 0 2px rgba(240, 165, 58, 0.6); }
+  50% { box-shadow: 0 0 0.8rem 4px rgba(240, 165, 58, 1); }
+}
+@media (prefers-reduced-motion: reduce) { #midi-qol-hub.midi-hub-asking { animation: none; box-shadow: 0 0 0 3px rgba(240, 165, 58, 1); } }
 .midi-qol-hub .midi-hub-body { display: flex; gap: 0.6rem; align-items: stretch; padding: 0.4rem 0.6rem; position: relative; }
 .midi-qol-hub .midi-hub-docked { background: rgba(15, 15, 20, 0.88); border: 1px solid var(--color-border-dark-5, #444); border-radius: 8px; color: var(--color-light-1, #eee); box-shadow: 0 0 12px rgba(0, 0, 0, 0.6); }
 .midi-qol-hub .midi-hub-area { display: flex; flex-direction: column; gap: 0.3rem; min-width: 0; }
@@ -2357,6 +2364,11 @@ body.midi-qol-attack-primed #board { cursor: crosshair; }
 .midi-qol-hub .midi-hub-right { flex: 0 0 11rem; }
 /* Room above the right column for the hub's pop-out and settings icons (they sit over its top right corner) */
 .midi-qol-hub .midi-hub-docked .midi-hub-right { padding-top: 0.9rem; }
+/* Hide / show, as the party HUD's toggle: hidden, only the button remains */
+.midi-qol-hub .midi-hub-toggle { width: auto; min-width: 24px; height: 20px; margin: 0; padding: 0 4px; border: 1px solid var(--midi-hub-gold); border-radius: 4px;
+  background: rgba(15, 15, 20, 0.88); color: var(--midi-hub-gold); font-size: 11px; line-height: 1; cursor: pointer; flex: none; white-space: nowrap; }
+.midi-qol-hub .midi-hub-toggle:hover { color: var(--midi-hub-ink); box-shadow: 0 0 6px var(--midi-hub-gold); }
+.midi-qol-hub .midi-hub-body.midi-hub-collapsed { padding: 0; }
 .midi-qol-hub .midi-hub-controls { position: absolute; top: 2px; right: 6px; z-index: 2; display: flex; gap: 0.4rem; font-size: 0.8rem; opacity: 0.7; }
 /* As a window too: room for the settings icon above the right column */
 .midi-qol-hub .midi-hub-windowed .midi-hub-right { padding-top: 0.9rem; }
@@ -2579,6 +2591,9 @@ fieldset.midi-qol-use-options .midi-qol-use-options-cost { opacity: 0.8; }
 /* The hub's tooltips at the hub's size (Hub size): Foundry draws them outside the hub, in #tooltip, which is
    positioned in pixels, so its contents are scaled, not #tooltip itself. Plain ones by their text; dnd5e's item card
    (Alt) by a zoomed wrapper, and its 300px width with it */
+/* The hub's tooltips fade quickly (core: 500ms) */
+#tooltip.midi-hub-tooltip { transition: visibility 0s 120ms, opacity 120ms; }
+#tooltip.midi-hub-tooltip.active { transition: opacity 120ms; }
 #tooltip.midi-hub-tooltip:not(.dnd5e-tooltip) { font-size: calc(var(--font-size-14, 14px) * var(--midi-hub-zoom, 1)); line-height: calc(var(--font-size-16, 16px) * var(--midi-hub-zoom, 1)); }
 #tooltip.midi-hub-tooltip .midi-hub-tooltip-zoom { zoom: var(--midi-hub-zoom, 1); }
 #tooltip.midi-hub-tooltip.document-tooltip { width: calc(300px * var(--midi-hub-zoom, 1)); }

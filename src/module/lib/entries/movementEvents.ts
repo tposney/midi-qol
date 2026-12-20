@@ -5,9 +5,10 @@ import { forcedMovement, type Point } from "../../services/forcedMovement/servic
 import { isForcedAction } from "../../services/economy/movement.js";
 import { insideOf, partlyInside, placeBeside, placeInside, placeOutside } from "../../services/interactions/carried.js";
 import { spacesEntered, type Rect } from "../spaceEntry.js";
-import { collectEntries, eventSource, originActor, registerAction, registerEvent, runEvent, type ActionRun, type EventContext } from "./engine.js";
+import { collectEntries, eventSource, registerAction, registerEvent, runEvent, type ActionRun, type EventContext } from "./engine.js";
 import type { FoundEntry } from "./types.js";
 import { actorsFor, olderWord } from "./useEvents.js";
+import { effectSourceActor } from "../effectSource.js";
 
 /*
  * Movement events and actions.
@@ -53,7 +54,7 @@ export interface DistanceWatch { anchor: TokenDocument.Implementation, within: n
 /** The creature a rule's distance is measured from: the effect's origin, or a creature by uuid */
 function anchorOf(f: FoundEntry, of: string | undefined, mover: TokenDocument.Implementation): TokenDocument.Implementation | undefined {
   if (!of || of === "origin") {
-    const origin = f.document instanceof ActiveEffect ? originActor(f.document as ActiveEffect.Implementation) : undefined;
+    const origin = f.document instanceof ActiveEffect ? effectSourceActor(f.document as ActiveEffect.Implementation) : undefined;
     return origin ? tokenFor(origin, { scene: mover.parent, near: mover }) ?? undefined : undefined;
   }
   const found = fromUuidSync(of, { strict: false });

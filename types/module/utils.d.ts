@@ -911,6 +911,8 @@ type FindNearbyOptions = {
     isSeen?: boolean;
     includeToken?: boolean;
     relative?: boolean;
+    /** false: walls don't stop the search, only the distance counts (default true: a token beyond a wall blocking range isn't found) */
+    wallsBlock?: boolean;
 };
 /**
  * How many tokens `findNearby` finds.
@@ -928,7 +930,7 @@ export declare function findNearbyCount(disposition: number | string | null | Ar
  * @param distance In scene units
  * @param options maxSize (width * height); includeIncapacitated; canSee: the found token must sense this one; isSeen:
  *   this token must sense it; includeToken; relative (default true): the disposition is relative to the token's, so
- *   HOSTILE from a hostile token finds friendly ones
+ *   HOSTILE from a hostile token finds friendly ones; wallsBlock (default true): a token beyond a wall blocking range isn't found
  */
 export declare function findNearby(disposition: number | string | null | Array<string | number>, tokenRef: Token.Implementation | string, distance: number, options?: FindNearbyOptions): Token[];
 /**
@@ -1833,13 +1835,7 @@ export declare function setUserInitiatedTarget(value: boolean): void;
 export declare function clearTargetSave(): void;
 /** From the targetToken hook: a hand retarget (click, right-click, box select) discards the saved targets */
 export declare function onUserManualTarget(user: User): void;
-/**
- * The item an effect's origin leads to. `bearer`: the actor with the effect, whose own copy stands in for an origin left inside the compendium it was imported from.
- * @param origin the origin uuid: an item's, or an activity's or effect's, which is followed to its item
- * @param alreadyVisited origins already followed; one met again gives undefined, so a loop of origins ends
- * @param bearer the actor with the effect; its item with the same id answers for a compendium origin
- */
-export declare function getItemFromEffectOrigin(origin: string, alreadyVisited?: string[], bearer?: Actor.Implementation | null): Item.Implementation | undefined;
+export { getItemFromEffectOrigin } from "./lib/effectSource.js";
 export interface EqualOp {
     type: "equal";
     text: string;
@@ -1908,4 +1904,3 @@ export declare function applyStatusCondition(actor: Actor.Implementation | null 
 export declare function setMessageTargets<M extends object>(message: M, workflow: {
     targets?: TokenDocumentSet;
 } | undefined): M;
-export {};

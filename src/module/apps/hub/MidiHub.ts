@@ -7,7 +7,8 @@ import { hudApi } from "../../services/turnModel/hud.js";
 import { useOrPrime } from "../../services/clickToAttack/service.js";
 import { averageBonus, clearHighlights, coordinationLines, hitChance, showHighlights, validTargets } from "./targetHighlight.js";
 import { reveals } from "../../services/revealPolicy/service.js";
-import { applyLayout, hubScale, keysOn, turnCardOn } from "./layout.js";
+import { applyLayout, collapsedOn, COLLAPSED_SETTING, hubScale, keysOn, turnCardOn } from "./layout.js";
+import { incomingRequests } from "../../lib/requests.js";
 import { skillTooltip } from "./outOfCombat.js";
 
 /*
@@ -36,6 +37,7 @@ export class MidiHub extends ApplicationV2 {
       drawerPin: MidiHub.#onDrawerPin,
       drawerClose: MidiHub.#onDrawerClose,
       toggleWindow: MidiHub.#onToggleWindow,
+      toggleCollapsed: MidiHub.#onToggleCollapsed,
       settings: MidiHub.#onSettings
     }
   };
@@ -130,9 +132,15 @@ export class MidiHub extends ApplicationV2 {
       } catch (err) { console.warn(`midi-qol | hub section ${section.id}`, err); }
     }
     const windowed = MidiHub.windowed;
+    // Hide / show, as the party HUD's toggle: hidden, only the button remains (with what this user is asked meanwhile)
+    const toggle = (hidden: boolean) => {
+      const asked = hidden ? incomingRequests().length : 0;
+      return `<button type="button" class="midi-hub-toggle" data-action="toggleCollapsed" data-tooltip="${escape(i18n(hidden ? "midi-qol.Hub.Expand" : "midi-qol.Hub.Collapse"))}"><i class="fa-solid ${hidden ? "fa-chess-knight" : "fa-chevron-down"}"></i>${asked ? ` <i class="fa-solid fa-inbox"></i> ${asked}` : ""}</button>`;
+    };
+    if (!windowed && collapsedOn()) return `<div class="midi-hub-body midi-hub-collapsed">${toggle(true)}</div>`;
     // A window docks from its header (_renderFrame): always in sight, never under the hub's content
     const controls = `<div class="midi-hub-controls">
-      ${windowed ? "" : iconLink("toggleWindow", "fa-up-right-from-square", "midi-qol.Hub.PopOut")}${iconLink("settings", "fa-gear", "midi-qol.Hud.Settings")}
+      ${windowed ? "" : toggle(false)}${windowed ? "" : iconLink("toggleWindow", "fa-up-right-from-square", "midi-qol.Hub.PopOut")}${iconLink("settings", "fa-gear", "midi-qol.Hud.Settings")}
     </div>`;
     return `<div class="midi-hub-body${windowed ? " midi-hub-windowed" : " midi-hub-docked"}">
       ${controls}
@@ -156,6 +164,25 @@ export class MidiHub extends ApplicationV2 {
     game.tooltip?.activate(chip, { html: chip.dataset.tooltipHtml ?? "", direction: "UP" } as never);
     // Unless the pointer has since moved it elsewhere
     window.setTimeout(() => { if (game.tooltip?.element === this.element?.querySelector(".midi-hub-since-chip") || game.tooltip?.element === chip) game.tooltip?.deactivate(); }, 5000);
+  }
+
+  /** Called when the hub is minimised or hidden to its tab (setup.ts: requests in its inbox go to their own dialogs) */
+  static onHidden: (() => void) | undefined;
+
+  /** Minimised (a window) or hidden to its tab: not where the user looks for requests */
+  get hidden(): boolean { return this.minimized || collapsedOn(); }
+
+  async minimize() {
+    await super.minimize();
+    MidiHub.onHidden?.();
+  }
+
+  /** Hidden to its tab or shown again (a window: minimised or restored) */
+  async toggleHidden() {
+    if (MidiHub.windowed) return this.minimized ? this.maximize() : this.minimize();
+    const hide = !collapsedOn();
+    await game.settings?.set("midi-qol", COLLAPSED_SETTING as never, hide as never);
+    if (hide) MidiHub.onHidden?.();
   }
 
   /** After a redraw: the layout and turn card applied; docked, fitted to its space; a window, the interface's colour
@@ -213,6 +240,13 @@ export class MidiHub extends ApplicationV2 {
     const { signal } = this.#listening;
     // The drawer closes on Escape or a click outside the hub
     document.addEventListener("pointerdown", this.#onOutside, { capture: true, signal });
+    // A button's tooltip ends as the pointer leaves it for no other tooltip (core waits 500ms first): an overshoot
+    // past the hub leaves nothing over the canvas
+    element.addEventListener("pointerout", event => {
+      const from = (event.target as HTMLElement | null)?.closest?.<HTMLElement>("[data-tooltip]");
+      const to = (event.relatedTarget as HTMLElement | null)?.closest?.("[data-tooltip]");
+      if (from && !to && game.tooltip?.element === from) game.tooltip.deactivate();
+    }, { signal });
     // Alt held over a button: its item's details (DAS HUD's)
     document.addEventListener("keydown", this.#onAlt, { signal });
     document.addEventListener("keyup", this.#onAlt, { signal });
@@ -297,6 +331,7 @@ export class MidiHub extends ApplicationV2 {
   static #onDrawerPin(this: MidiHub) { this.#pinned = !this.#pinned; void this.render(); }
   static #onDrawerClose(this: MidiHub) { this.closeDrawer(); }
   static async #onToggleWindow() { await MidiHub.switchMode(); }
+  static async #onToggleCollapsed(this: MidiHub) { await this.toggleHidden(); }
   static #onSettings() { hudApi.openSettings(); }
 
   /** The right-click menu's entries the target's section adds */
@@ -487,8 +522,25 @@ function refitDocked() {
   if (hub?.element && !MidiHub.windowed) fitDockedSpace(hub.element);
 }
 
+/**
+ * A bar button's tooltip opens above the whole hub (and its open drawer), not just above the button: over the tabs it
+ * hid them while the pointer came back up from the bar (a touchpad overshoot). Core's and dnd5e's anchoring alike.
+ */
+function hubTooltipAnchor(this: foundry.helpers.interaction.TooltipManager, wrapped: (direction: string) => unknown, direction: string) {
+  const result = wrapped(direction);
+  const element = this.element as HTMLElement | null;
+  const hub = element?.closest<HTMLElement>("#midi-qol-hub");
+  if (!hub || !element?.closest(".midi-hub-bar") || direction !== foundry.helpers.interaction.TooltipManager.TOOLTIP_DIRECTIONS.UP) return result;
+  const drawer = hub.querySelector<HTMLElement>(".midi-hub-drawer")?.getBoundingClientRect();
+  const top = Math.min(hub.getBoundingClientRect().top, drawer?.height ? drawer.top : Infinity);
+  this.tooltip.style.bottom = `${Math.round(window.innerHeight - top + foundry.helpers.interaction.TooltipManager.TOOLTIP_MARGIN_PX)}px`;
+  return result;
+}
+
 /** Re-render on a change to the shown creature's model */
 export function setupHubRefresh() {
+  (globalThis as { libWrapper?: { register(module: string, target: string, fn: Function, type: string): unknown } }).libWrapper
+    ?.register("midi-qol", "foundry.helpers.interaction.TooltipManager.prototype._setAnchor", hubTooltipAnchor, "WRAPPER");
   Hooks.on("renderPlayers", () => requestAnimationFrame(refitDocked));
   window.addEventListener("resize", () => refitDocked());
   // The right column once it has changed width (the sidebar collapsing or opening animates: its hook comes first)
@@ -526,6 +578,9 @@ export function registerHubKeys() {
     game.keybindings?.register("midi-qol", `hubTab${n}`, { name: i18nFormat("midi-qol.Hub.Keys.Tab", { n: String(n) }),
       editable: [{ key: `Digit${n}`, modifiers: [foundry.helpers.interaction.KeyboardManager.MODIFIER_KEYS.SHIFT] }], onDown: press(index, true), precedence: PRIORITY });
   }
+  // No key by default (as DAS's bar)
+  game.keybindings?.register("midi-qol", "hubToggle", { name: "midi-qol.Hub.Keys.Toggle", editable: [],
+    onDown: () => { const hub = MidiHub.shown; if (!hub) return false; void hub.toggleHidden(); return true; } });
   game.keybindings?.register("midi-qol", "hubCloseDrawer", { name: "midi-qol.Hub.Keys.CloseDrawer", editable: [{ key: "Escape" }],
     onDown: () => {
       const hub = MidiHub.shown;

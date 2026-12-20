@@ -7,7 +7,7 @@ import { conditionText } from "../lib/entries/conditionVocabulary.js";
 import { configOptions, configSchema } from "../lib/entries/config.js";
 import { editorSections, sectionValues } from "../lib/entries/editorSections.js";
 import { ask, contributedEventText, optionList, recognisedTrigger } from "../lib/entries/editorServices.js";
-import { actionLabel, actionModel, actionProblems, applyingActivity, eventRecord, isReactionRule, registeredActionKeys, registeredEvents } from "../lib/entries/engine.js";
+import { actionLabel, actionModel, actionProblems, eventRecord, isReactionRule, registeredActionKeys, registeredEvents } from "../lib/entries/engine.js";
 import { actionFields, entryFields } from "../lib/entries/entryModel.js";
 import { setSentenceDrawer } from "../apps/entriesOutline.js";
 import { convertOvertime, overtimeConversion } from "../lib/entries/overtime.js";
@@ -21,7 +21,7 @@ import { mergeOverlay } from "../lib/entries/overlayMerge.js";
 import { adoptOverlay, overlayBase, overlayModeOf, overlayNoteFor, overlayReach, overlayRemovedParts, overlaySummary, overlaysOn, setOverlayChange, setOverlayOpener, workingItem, writeOverlayFrom } from "../lib/entries/overlays.js";
 import { activityOvertimeEntries, overtimeEntries } from "../lib/entries/overtime.js";
 import { recipe, recipesFor } from "../lib/entries/recipes.js";
-import { describeRuleFor, itemOfEffect, matchesRole, ruleFor, unusedRuleFor } from "../lib/entries/rules.js";
+import { describeRuleFor, matchesRole, ruleFor, unusedRuleFor } from "../lib/entries/rules.js";
 import { rulesInWords } from "../lib/entries/rulesSummary.js";
 import { openRulesAt } from "../apps/entriesPart.js";
 import { formatRuleText, parseRuleText } from "../lib/entries/ruleText.js";
@@ -29,6 +29,7 @@ import { conditionInWords, entrySentence, triggerGroups } from "../lib/entries/s
 import { triggerTypeOf, triggersFor } from "../lib/entries/triggerTypes.js";
 import { addWorldTerm, askTermWords, termName } from "../lib/entries/vocabulary.js";
 import { registerConfigPart, isOwnSheet } from "../services/interactions/configSection.js";
+import { applyingActivity, effectSourceActor, effectSourceItem } from "../lib/effectSource.js";
 /** Raised when a name here is removed or changes what it means: a module built on another number says so and doesn't load */
 export declare const INTERNALS_VERSION = 1;
 export declare const internals: {
@@ -102,7 +103,8 @@ export declare const internals: {
     readonly i18n: (key: import("../../globals.js").SelectOptionValue) => string;
     readonly isActivity: typeof isActivity;
     readonly isReactionRule: typeof isReactionRule;
-    readonly itemOfEffect: typeof itemOfEffect;
+    readonly effectSourceItem: typeof effectSourceItem;
+    readonly effectSourceActor: typeof effectSourceActor;
     readonly matchesRole: typeof matchesRole;
     readonly mergeOverlay: typeof mergeOverlay;
     readonly mountConditionRows: typeof mountConditionRows;

@@ -1,7 +1,8 @@
 import { i18n } from "../../midi-qol.js";
 import { setUserSetting, userSettingValue } from "../lib/userSettings.js";
 import { KNOWN_HOVER_SETTING } from "./hub/knowledgeHover.js";
-import { AROUND_SETTING, KEYS_SETTING, LAYOUT_SETTING, SCALE_SETTING, TRACKER_POPOUT_SETTING, TURN_CARD_SETTING } from "./hub/layout.js";
+import { ARROW_KEYS_SETTING } from "../lib/arrowKeys.js";
+import { AROUND_SETTING, INBOX_PULSE_SETTING, INBOX_SETTING, KEYS_SETTING, LAYOUT_SETTING, SCALE_SETTING, TRACKER_POPOUT_SETTING, TURN_CARD_SETTING } from "./hub/layout.js";
 import { CLICK_TO_ATTACK_SETTING, clickToAttackAllowed } from "../services/clickToAttack/service.js";
 import { REMINDERS_SETTING } from "./hub/reminders.js";
 import {
@@ -79,8 +80,8 @@ const HUB = "midi-qol.hub";
 const GROUPS: readonly { id: string, keys: readonly string[], hub?: boolean }[] = [
   { id: "presentation", keys: ["PresentationVolume", "PresentationVisuals", "PresentationReducedMotion"] },
   { id: "targeting", keys: ["TargetConfirmation", "AutoRemoveTargets", CLICK_TO_ATTACK_SETTING, "DragDropTarget"] },
-  { id: "turn", keys: [TRACKER_POPOUT_SETTING] },
-  { id: "hub", keys: [LAYOUT_SETTING, SCALE_SETTING, KEYS_SETTING, TURN_CARD_SETTING, REMINDERS_SETTING, AROUND_SETTING, KNOWN_HOVER_SETTING], hub: true }
+  { id: "turn", keys: [TRACKER_POPOUT_SETTING, ARROW_KEYS_SETTING] },
+  { id: "hub", keys: [LAYOUT_SETTING, SCALE_SETTING, KEYS_SETTING, INBOX_SETTING, INBOX_PULSE_SETTING, TURN_CARD_SETTING, REMINDERS_SETTING, AROUND_SETTING, KNOWN_HOVER_SETTING], hub: true }
 ];
 const NOT_HUB = ["turnChecklist"];
 /** Set by its own control here (the combat HUD), or not a preference to show */

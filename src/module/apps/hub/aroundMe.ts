@@ -8,6 +8,7 @@ import { tokenFor } from "../../lib/tokenResolver.js";
 import { usableNow } from "../../lib/usableNow.js";
 import type { Activity } from "../../../globals.js";
 import { displayTokenName, getTokenPlayerName } from "../../utils.js";
+import { effectSourceActor } from "../../lib/effectSource.js";
 
 /*
  * The hub's Around me tab. Threats (who has me in reach and could take an opportunity attack as
@@ -51,14 +52,13 @@ function threats(token: Token.Implementation, actor: Actor.Implementation): stri
     if (getDistance(object, token, { wallsBlock: false }) > reach) continue;
     items.push(`<i class="fa-solid fa-person-running" data-tooltip="${escape(i18n("midi-qol.Around.LeaveProvokes"))}"></i> ${named(reactor)} (${reach} ${units()})`);
   }
-  // Effects on me from a hostile creature (Hunter's Mark, Hex): their origin's actor
+  // Effects on me from a hostile creature (Hunter's Mark, Hex): their source creature (my own items' effects are mine),
+  // only a hostile one seen on this scene (its token by the actor's own token list, no search)
   for (const effect of actor.appliedEffects) {
-    const origin = typeof effect.origin === "string" ? fromUuidSync(effect.origin, { strict: false }) as { actor?: Actor.Implementation, parent?: unknown } | null : null;
-    const source = origin instanceof Actor ? origin : origin?.actor;
+    const source = effectSourceActor(effect);
     if (!source || source === actor) continue;
-    const sourceToken = tokenFor(source)?.object as Token.Implementation | undefined;
-    if (sourceToken && sourceToken.document.disposition * token.document.disposition !== -1) continue;
-    if (sourceToken && !sourceToken.visible) continue;
+    const sourceToken = tokenFor(source, { scene: canvas?.scene ?? null })?.object as Token.Implementation | undefined;
+    if (!sourceToken?.visible || sourceToken.document.disposition * token.document.disposition !== -1) continue;
     items.push(`<i class="fa-solid fa-crosshairs"></i> ${escape(effect.name ?? "")} (${actorNamed(source)})`);
   }
   return row(i18n("midi-qol.Around.Threats"), items);
@@ -103,7 +103,7 @@ async function helping(token: Token.Implementation, actor: Actor.Implementation)
   for (const other of canvas?.tokens?.placeables ?? []) {
     if (other === token || !other.actor || !other.visible) continue;
     for (const effect of other.actor.appliedEffects) {
-      if (typeof effect.origin !== "string" || !effect.origin.startsWith(actor.uuid ?? "\u0000")) continue;
+      if (effectSourceActor(effect) !== actor) continue;
       const left = (effect.duration as { label?: string } | undefined)?.label;
       items.push(`<i class="fa-solid fa-wand-magic-sparkles"></i> ${escape(effect.name ?? "")} → ${named(other)}${left ? ` (${escape(left)})` : ""}`);
     }

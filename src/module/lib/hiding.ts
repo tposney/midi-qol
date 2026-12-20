@@ -7,6 +7,7 @@ import { addCardNote } from "./cardNotes.js";
 import { hidingSpot } from "./hidingSpot.js";
 import { tokenFor } from "./tokenResolver.js";
 import { Workflow } from "../Workflow.js";
+import { effectSourceItem } from "./effectSource.js";
 
 /**
  * dnd5e's Hiding status works as Invisible towards the creatures that don't perceive the hider. While Foundry (or
@@ -106,9 +107,8 @@ async function post(actor: Actor.Implementation, html: string, card: string | un
 
 /** The card of the use that is applying a hide made without one (CPR's): its item's running workflow here */
 function useCard(effect: ActiveEffect.Implementation): string | undefined {
-  let source: unknown = effect.origin ? fromUuidSync(effect.origin, { strict: false }) : undefined;
-  while (source && !(source instanceof Item) && (source as { parent?: unknown }).parent) source = (source as { parent?: unknown }).parent;
-  return source instanceof Item ? Workflow.runningFor(source as Item.Implementation)?.itemCardUuid : undefined;
+  const source = effectSourceItem(effect);
+  return source ? Workflow.runningFor(source)?.itemCardUuid : undefined;
 }
 
 /**

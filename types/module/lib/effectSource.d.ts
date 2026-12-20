@@ -1,8 +1,18 @@
+import type { Activity } from "../../globals.js";
+/** An effect on an item that is the item's own (worn, or a template it applies), not an applied enchantment */
+export declare function isOwnItemEffect(effect: ActiveEffect.Implementation): effect is ActiveEffect.Implementation & {
+    parent: Item.Implementation;
+};
+/** The activity that applied an effect (dnd5e's system.origin, DAE's flags.dae.activity), while it still exists */
+export declare function applyingActivity(effect: ActiveEffect.Implementation): Activity | undefined;
 /**
- * The item an effect came from and the item effect it copies, never by name: an item's own effect is its own source;
- * an applied copy has dnd5e's record (`system.origin`: its activity and the effect profile), else its `origin` (an
- * item, an activity, or a concentration effect whose origin is the spell); a rule's copy has midi's `fromEffect`
+ * The item an effect came from: an item's own effect, the item it is linked to, else its own item; else the activity that applied it; else the item its
+ * origin leads to (an item, an activity, or a concentration effect whose origin is the spell)
  */
+export declare function effectSourceItem(effect: ActiveEffect.Implementation): Item.Implementation | undefined;
+/** The creature an effect came from: its source item's actor, else the actor (or token's actor) its origin names */
+export declare function effectSourceActor(effect: ActiveEffect.Implementation): Actor.Implementation | undefined;
+/** The item an effect came from and the item effect it copies (dnd5e's profile, or a rule's copy's midi `fromEffect`) */
 export declare function effectSource(effect: ActiveEffect.Implementation): {
     item?: Item.Implementation;
     effectId?: string;
@@ -21,3 +31,10 @@ export type EffectRef = string | {
 export declare function matchesEffect(effect: ActiveEffect.Implementation, ref: EffectRef): boolean;
 /** The creature's applied effects matching `ref` */
 export declare function effectsMatching(actor: Actor.Implementation | null | undefined, ref: EffectRef): ActiveEffect.Implementation[];
+/**
+ * The item an effect's origin leads to. `bearer`: the actor with the effect, whose own copy stands in for an origin left inside the compendium it was imported from.
+ * @param origin the origin uuid: an item's, or an activity's or effect's, which is followed to its item
+ * @param alreadyVisited origins already followed; one met again gives undefined, so a loop of origins ends
+ * @param bearer the actor with the effect; its item with the same id answers for a compendium origin
+ */
+export declare function getItemFromEffectOrigin(origin: string, alreadyVisited?: string[], bearer?: Actor.Implementation | null): Item.Implementation | undefined;

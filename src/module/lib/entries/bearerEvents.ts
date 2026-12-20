@@ -6,7 +6,8 @@ import { intercept, onFact } from "../../api/contracts.js";
 import type { ReactionSpendPoint } from "../creaturePoints.js";
 import { USE_ORDER } from "../../steps/usePoints.js";
 import type { HpChanged } from "../worldFacts.js";
-import { effectCreator } from "./rules.js";
+import { effectSourceActor } from "../effectSource.js";
+
 
 /*
  * The bearer's events. Raised for the creature itself, its items and
@@ -84,7 +85,7 @@ function onCreateEffect(effect: ActiveEffect.Implementation) {
   const actor = effect.parent;
   if (effect.statuses.has("dead") && brings(effect, "dead")) void raise("dies", actor, { effect });
   // Each status it brings that no other effect of the creature gave it already
-  const source = effectCreator(effect);
+  const source = effectSourceActor(effect);
   for (const status of effect.statuses) if (brings(effect, status))
     void raise("gainsCondition", actor, { effect, status }, undefined, false, { target: tokenFor(actor) ?? undefined, ...(source ? { source } : {}) });
 }

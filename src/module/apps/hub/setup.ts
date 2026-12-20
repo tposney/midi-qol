@@ -6,6 +6,7 @@ import { hubOffers, inlineAsks, registerMidiHubSections } from "./midiSections.j
 import { incomingRequests, registerRequestPresenter } from "../../lib/requests.js";
 import { validTargets } from "./targetHighlight.js";
 import { hubSections, registerHubSection } from "./sections.js";
+import { inboxOn, inboxPulseOn } from "./layout.js";
 
 /*
  * midi's hub as a HUD provider (the combat role: docked, it replaces the hotbar), its sections, and the GM's
@@ -38,10 +39,20 @@ export function setupHub() {
     for (const ask of inlineAsks.splice(0)) ask.resolve(undefined);
     for (const offer of hubOffers.splice(0)) offer.resolve(OFFER_DIALOG);
   });
-  // The inbox: a request that takes a simple choice is answered in the hub while it runs (else its own dialog)
-  // CONFIG.debug.midiInbox = false: requests keep their own dialogs (tests that drive the dialogs)
+  // Minimised or hidden to its tab: the requests waiting in it go to their own dialogs
+  MidiHub.onHidden = () => {
+    for (const ask of inlineAsks.splice(0)) ask.resolve(undefined);
+  };
+  // A request waiting in the hub: its border pulses (Pulse the hub while asked)
+  Hooks.on("renderMidiHub", (_hub, element: HTMLElement) => {
+    element.classList.toggle("midi-hub-asking", inboxPulseOn() && inlineAsks.length > 0);
+  });
+  // The inbox: a request that takes a simple choice is answered in the hub while it runs, is not hidden and the
+  // user's Answer requests in the hub is on (else its own dialog)
+  // CONFIG.debug.midiInbox: true/false overrides that setting (tests)
   registerRequestPresenter((request, choice) => {
-    if (!hubRunning() || (CONFIG.debug as { midiInbox?: boolean }).midiInbox === false) return undefined;
+    const forced = (CONFIG.debug as { midiInbox?: boolean }).midiInbox;
+    if (!hubRunning() || MidiHub.shown?.hidden || forced === false || (forced !== true && !inboxOn())) return undefined;
     return new Promise(resolve => {
       const ask = { request, choice, resolve };
       inlineAsks.push(ask);

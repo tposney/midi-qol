@@ -13,6 +13,7 @@ import { meleeReach } from "../economy/reach.js";
 import { forcedMovement } from "../forcedMovement/service.js";
 import { withMonksMovementAllowed } from "../../../workarounds/monksTokenBar.js";
 import { interactionEvent, registerInteraction, type InteractionContext } from "./registry.js";
+import { effectSourceItem } from "../../lib/effectSource.js";
 
 /*
  * Grapple and Shove (2024: each replaces one attack). The target saves Str or Dex (its better) against
@@ -227,9 +228,7 @@ async function adoptItemGrapple(effect: ActiveEffect.Implementation) {
   const actor = effect.parent as Actor.Implementation;
   const flags = effect.flags as Record<string, Record<string, unknown> | undefined>;
   if (!effect.statuses.has("grappled") || flags[MODULE_ID]?.grapple || flags.cat || !effect.origin) return;
-  let origin: unknown = fromUuidSync(effect.origin, { strict: false });
-  while (origin && !(origin instanceof Item) && (origin as { parent?: unknown }).parent) origin = (origin as { parent?: unknown }).parent;
-  const item = origin instanceof Item ? origin as Item.Implementation : undefined;
+  const item = effectSourceItem(effect);
   const grappler = item?.actor as Actor.Implementation | null | undefined;
   if (!item || !grappler || grappler === actor) return;
   const target = actor.getDependentTokens({ concreteOnly: true })[0] as TokenDocument.Implementation | undefined;

@@ -36,6 +36,8 @@ import { registerCombatRecorder } from "./plugins/combatRecorder.js";
 import { registerCreatureKnowledge } from "./module/lib/creatureKnowledge.js";
 import { registerAutoAnimationsPresenter } from "./plugins/autoAnimations.js";
 import { registerLayoutSettings, setupTrackerPopout } from "./module/apps/hub/layout.js";
+import { registerArrowKeysSetting } from "./module/lib/arrowKeys.js";
+import { setupOriginCleanup } from "./module/lib/originCleanup.js";
 import { registerRemindersSetting } from "./module/apps/hub/reminders.js";
 import { useOptionsApi } from "./module/services/useOptions/registry.js";
 import { diceControlHTML, wireDicePickers } from "./module/lib/dicePicker.js";
@@ -966,6 +968,8 @@ Hooks.once('init', async function () {
   registerClickToAttackSetting();
   registerRemindersSetting();
   registerLayoutSettings();
+  registerArrowKeysSetting();
+  setupOriginCleanup();
   registerKnowledgeHover();
   setupTrackerPopout();
   registerOverlayPackSetting();

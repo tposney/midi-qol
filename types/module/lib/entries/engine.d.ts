@@ -318,10 +318,6 @@ export declare function entryHolds(f: FoundEntry, conditionData: Record<string, 
 export declare function invalidateEntryHomes(): void;
 /** An item or effect changed: its creature is registered again (its preparation says so too; a change that reaches none is caught here) */
 export declare function watchEntryHomes(): void;
-/** The activity that applied an effect (dnd5e's system.origin, DAE's flags.dae.activity), while it still exists */
-export declare function applyingActivity(effect: ActiveEffect.Implementation): Activity | undefined;
-/** The actor whose use applied an effect */
-export declare function originActor(effect: ActiveEffect.Implementation): Actor.Implementation | undefined;
 /**
  * An effect's state for an entry: its counts (saves, fails, stages) and uses
  * @param effect the effect holding the rule

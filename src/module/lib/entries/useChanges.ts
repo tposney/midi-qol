@@ -1,4 +1,4 @@
-import { effectSource, itemEffect, matchesEffect } from "../effectSource.js";
+import { applyingActivity, effectSource, effectSourceItem, itemEffect, matchesEffect } from "../effectSource.js";
 import { configSettings } from "../../settings.js";
 import { askOwner, yesNo, FIELDS_FORM, iconSelect } from "../askOwner.js";
 import { changeSpec } from "./actionFields.js";
@@ -9,12 +9,12 @@ import { effectOf, entryItem, settingRef } from "./config.js";
 import type { Activity } from "../../../globals.js";
 import { unTimedExecuteAsGM, preferredActiveGM } from "../../GMAction.js";
 import { rollTable, type TableDeclaration } from "../tables.js";
-import { applyingActivity, conditionDataFor, registerAction, runActions, type ActionRun } from "./engine.js";
+import { conditionDataFor, registerAction, runActions, type ActionRun } from "./engine.js";
 import type { Workflow } from "../../Workflow.js";
 import type { FoundEntry } from "./types.js";
 import type { EntryAction } from "./types.js";
 import { actorsFor, useContext } from "./useEvents.js";
-import { itemOfEffect } from "./rules.js";
+
 import { planConditionRemoval, type EffectFacts } from "./conditionRemoval.js";
 import { isEffectFilter, judgeEffect, type EffectFilter, type EffectFacts as FilterFacts } from "./effectFilter.js";
 import { directRoll } from "./activityActions.js";
@@ -241,9 +241,8 @@ function enchantersOf(item: Item.Implementation | undefined): Item.Implementatio
   const out: Item.Implementation[] = [];
   for (const effect of item?.effects ?? []) {
     if (!(effect as { isAppliedEnchantment?: boolean }).isAppliedEnchantment || !effect.origin) continue;
-    let origin: unknown = fromUuidSync(effect.origin, { strict: false });
-    while (origin && !(origin instanceof Item) && (origin as { parent?: unknown }).parent) origin = (origin as { parent?: unknown }).parent;
-    if (origin instanceof Item && origin !== item) out.push(origin as Item.Implementation);
+    const origin = effectSourceItem(effect as ActiveEffect.Implementation);
+    if (origin && origin !== item) out.push(origin);
   }
   return out;
 }
@@ -300,7 +299,7 @@ type SpellFlags = { castData?: { castLevel?: number, baseLevel?: number } };
 function filterFacts(effect: ActiveEffect.Implementation, actor: Actor.Implementation): FilterFacts {
   const midi = (effect.flags as Record<string, SpellFlags | undefined>)[MODULE_ID];
   const dnd5e = (effect.flags as Record<string, { spellLevel?: number | { value?: number }, item?: { type?: string } } | undefined>).dnd5e;
-  const item = itemOfEffect(effect) as (Item.Implementation & { system: { level?: number, duration?: { units?: string } } }) | undefined;
+  const item = effectSourceItem(effect) as (Item.Implementation & { system: { level?: number, duration?: { units?: string } } }) | undefined;
   // dnd5e's item types (spell) aren't in the core types
   const itemType: string | undefined = item?.type;
   const fromSpell = itemType === "spell" || dnd5e?.item?.type === "spell";

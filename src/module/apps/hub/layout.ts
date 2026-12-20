@@ -12,6 +12,9 @@ export const AROUND_SETTING = "hubAroundMe";
 export const TURN_CARD_SETTING = "hubTurnCard";
 export const TRACKER_POPOUT_SETTING = "combatTrackerPopout";
 export const SCALE_SETTING = "hubScale";
+export const INBOX_SETTING = "hubInbox";
+export const INBOX_PULSE_SETTING = "hubInboxPulse";
+export const COLLAPSED_SETTING = "hubCollapsed";
 const LAYOUTS = ["normal", "compact", "tablet"] as const;
 
 /** A hub setting (shown in midi's Turn HUD window, not Foundry's list): its name and hint `midi-qol.<label>.Name/Hint` */
@@ -29,6 +32,10 @@ export function registerLayoutSettings() {
   hubSetting(TRACKER_POPOUT_SETTING, "TrackerPopout", Boolean, false);
   hubSetting(TURN_CARD_SETTING, "HubTurnCard", Boolean, false);
   hubSetting(KEYS_SETTING, "HubKeys", Boolean, false, redraw);
+  hubSetting(INBOX_SETTING, "HubInbox", Boolean, false);
+  hubSetting(INBOX_PULSE_SETTING, "HubInboxPulse", Boolean, true, redraw);
+  // Hidden to a tab (its header's button, the tab or the keybinding)
+  hubSetting(COLLAPSED_SETTING, "HubCollapsed", Boolean, false, redraw);
 }
 
 const layout = () => String(game.settings?.get("midi-qol", LAYOUT_SETTING as never) ?? "normal");
@@ -57,6 +64,14 @@ export function applyLayout(element: HTMLElement) {
     else delete button.dataset.key;
   });
 }
+
+/** Saves and other roll requests are answered in the hub instead of their dialogs (a user setting, off by default) */
+export const inboxOn = () => game.settings?.get("midi-qol", INBOX_SETTING as never) === true;
+/** The hub's border pulses while a request waits in it (a user setting, on by default) */
+export const inboxPulseOn = () => game.settings?.get("midi-qol", INBOX_PULSE_SETTING as never) === true;
+
+/** The hub is hidden to a tab (a user setting) */
+export const collapsedOn = () => game.settings?.get("midi-qol", COLLAPSED_SETTING as never) === true;
 
 /** The turn card is shown (a user setting, off by default) */
 export const turnCardOn = () => game.settings?.get("midi-qol", TURN_CARD_SETTING as never) === true;

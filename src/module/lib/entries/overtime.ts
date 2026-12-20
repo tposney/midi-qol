@@ -10,9 +10,10 @@ import { dealNow, isUseEvent, useDamageAction } from "./useEvents.js";
 import { useActivityAction } from "./triggerEntries.js";
 import { actionRollAction, activityRollAction, byRollAction, isActivityRef, toRollAction } from "./activityActions.js";
 import { addOriginFacts } from "./conditionData.js";
-import { applyingActivity, originActor, registerAction, registerEffectEntryReader, registerEvent, type ActionRun } from "./engine.js";
+import { registerAction, registerEffectEntryReader, registerEvent, type ActionRun } from "./engine.js";
 import type { Entry, EntryAction } from "./types.js";
 import { onceAtUsePass } from "../../steps/usePoints.js";
+import { applyingActivity, effectSourceActor } from "../effectSource.js";
 
 /*
  * `flags.midi-qol.OverTime` read as entries (the OverTime editor still writes the key). Each change becomes an entry
@@ -30,7 +31,7 @@ function rollDataFor(actor: Actor.Implementation, effect: ActiveEffect.Implement
   if (!rollData.flags) rollData.flags = actor.flags;
   rollData.flags.midiqol = rollData.flags[MODULE_ID];
   // A native entry's formulas read the applying use (@origin.spellLevel, .dc)
-  addOriginFacts(rollData, effect, applyingActivity(effect), originActor(effect));
+  addOriginFacts(rollData, effect, applyingActivity(effect), effectSourceActor(effect));
   return rollData;
 }
 
@@ -218,8 +219,6 @@ async function runTickUse(actor: Actor.Implementation, effect: ActiveEffect.Impl
   foundry.utils.setProperty(itemData.flags ??= {}, "midi-qol.forceCEOff", true);
   if (tick.killAnim) foundry.utils.setProperty(itemData.flags, "autoanimations.killAnim", true);
   if (tick.macro) foundry.utils.setProperty(itemData, `flags.${MODULE_ID}.onUseMacroName`, tick.macro);
-  let origin: unknown = fromUuidSync(effect.origin ?? "", { strict: false });
-  while (origin && !(origin instanceof Actor)) origin = (origin as { parent?: unknown }).parent;
   // The applying item's card: its name and image, the entry's label on the activity
   const applyingItem = (applyingActivity(effect) as { item?: Item.Implementation } | undefined)?.item;
   if (applyingItem) {
@@ -229,7 +228,7 @@ async function runTickUse(actor: Actor.Implementation, effect: ActiveEffect.Impl
   }
   itemData.system.activities = { overtime: activityData };
   foundry.utils.setProperty(itemData, `flags.${MODULE_ID}.syntheticItem`, true);
-  const item = new CONFIG.Item.documentClass(itemData, { parent: origin instanceof Actor ? origin : actor });
+  const item = new CONFIG.Item.documentClass(itemData, { parent: effectSourceActor(effect) ?? actor });
   item.prepareData();
   // @ts-expect-error no dnd5e-types
   item.prepareFinalAttributes();

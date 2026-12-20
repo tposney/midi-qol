@@ -17,6 +17,7 @@ export declare class MidiHub extends ApplicationV2 {
             drawerPin: typeof MidiHub.__#409@#onDrawerPin;
             drawerClose: typeof MidiHub.__#409@#onDrawerClose;
             toggleWindow: typeof MidiHub.__#409@#onToggleWindow;
+            toggleCollapsed: typeof MidiHub.__#409@#onToggleCollapsed;
             settings: typeof MidiHub.__#409@#onSettings;
         };
     };
@@ -36,6 +37,13 @@ export declare class MidiHub extends ApplicationV2 {
     _prepareContext(): Promise<Record<string, unknown>>;
     _renderHTML(): Promise<string>;
     _replaceHTML(result: string, content: HTMLElement): void;
+    /** Called when the hub is minimised or hidden to its tab (setup.ts: requests in its inbox go to their own dialogs) */
+    static onHidden: (() => void) | undefined;
+    /** Minimised (a window) or hidden to its tab: not where the user looks for requests */
+    get hidden(): boolean;
+    minimize(): Promise<void>;
+    /** Hidden to its tab or shown again (a window: minimised or restored) */
+    toggleHidden(): Promise<void>;
     /** After a redraw: the layout and turn card applied; docked, fitted to its space; a window, the interface's colour
      * scheme (as core's pop-outs) */
     _onRender(context: object, options: object): Promise<void>;

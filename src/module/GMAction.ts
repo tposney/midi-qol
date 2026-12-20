@@ -27,6 +27,7 @@ import { queueUndoData, startUndoWorkflow, _removeMostRecentWorkflow, _undoMostR
 import { TroubleShooter } from "./apps/TroubleShooter.js";
 import { GM_DELETABLE, GM_UPDATABLE, gmMayUpdate } from "./lib/gmWriteFence.js";
 import { DamageApplicationOptions, DamageDescription, DamageListEntry, DamageModDisplay, MoveTokenOptions, RollDialogConfig, RollMessageConfig, RollProcessConfig, SaveDetails, TeleportTokenDestination } from "../globals.js";
+import { effectSourceItem, isOwnItemEffect } from "./lib/effectSource.js";
 
 export let socketlibSocket: any = undefined;
 let traitList = { di: "", dr: "", dv: "", dm: "", da: "" };
@@ -607,9 +608,11 @@ async function deleteItemEffects(data: { targets: { tokenUuid?: string; actorUui
           error("GMAction:deleteItemEffects | could not find origin for ", origin);
           continue;
         }
+        if (originEntity instanceof ActiveEffect) originEntity = originEntity.parent;
+        // An item's own effects: from their source item (their own, or the item they are linked to)
         effectsToDelete = Array.from(actor.allApplicableEffects()).filter(ef => {
-          if (originEntity instanceof ActiveEffect) originEntity = originEntity.parent;
-          return ef.origin === originEntity?.uuid && !ignore.includes(ef.uuid) && (!data.ignoreTransfer || !ef.transfer)
+          const from = isOwnItemEffect(ef) ? effectSourceItem(ef)?.uuid : ef.origin;
+          return from === originEntity?.uuid && !ignore.includes(ef.uuid) && (!data.ignoreTransfer || !ef.transfer)
         });
         // Already expired: DAE is removing it, and deleting it here too would race that.
         effectsToDelete = effectsToDelete.filter(ef => !isEffectExpired(ef));

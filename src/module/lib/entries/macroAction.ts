@@ -3,9 +3,10 @@ import type { Activity } from "../../../globals.js";
 import { resolveActivityMacro, resolveItemMacro, storedMacroMayRun } from "../../utils.js";
 import { entryItem } from "./config.js";
 import { entryGiver } from "./givenEntries.js";
-import { itemOfEffect } from "./rules.js";
-import { applyingActivity, registerAction, type ActionResult, type ActionRun } from "./engine.js";
+
+import { registerAction, type ActionResult, type ActionRun } from "./engine.js";
 import { ON_USE_EVENT } from "./onUseRules.js";
+import { applyingActivity, effectSourceItem } from "../effectSource.js";
 
 /*
  * { macro: "ItemMacro" | "ActivityMacro" | "<world macro name or uuid>" }: an entry runs a macro. During a use it is
@@ -42,7 +43,7 @@ function givenMacroName(giver: ActiveEffect.Implementation, name: string): strin
     const activity = applyingActivity(giver);
     if (activity?.uuid) return `ActivityMacro.${activity.uuid}`;
   }
-  const item = itemOfEffect(giver) as { uuid?: string } | undefined;
+  const item = effectSourceItem(giver) as { uuid?: string } | undefined;
   if (item?.uuid) return `ItemMacro.${item.uuid}`;
   // Its item is gone (a potion drunk): named by the effect's origin, the macro is the one in the item data kept for the effect
   return giver.origin ? `ItemMacro.${giver.origin}|${giver.origin}` : undefined;

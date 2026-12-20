@@ -5,7 +5,7 @@ import { fromActorUuid } from "../../utils.js";
 import { preferredActiveGM, updateDocument } from "../../GMAction.js";
 import { computeTargetsFromTemplates, regionShapeOrigin } from "../../activities/activityHelpers.js";
 import { tokenFor } from "../tokenResolver.js";
-import { allItemEntries, applyingActivity, collectEntries, registerActivityEntryReader, registerEvent, runEvent, type ActionRun, type EventContext } from "./engine.js";
+import { allItemEntries, collectEntries, registerActivityEntryReader, registerEvent, runEvent, type ActionRun, type EventContext } from "./engine.js";
 import { AREA_EVENTS, isAreaEvent, onArea, regionRulesAsEntries, type AreaTrigger, type RegionRule } from "./regionRuleEntries.js";
 import type { Entry, EntryAction, FoundEntry } from "./types.js";
 import { branchesOf } from "./branches.js";
@@ -13,6 +13,7 @@ import { activityOf, effectOf } from "./config.js";
 import { crossesArea, pointOf } from "../barrierUses.js";
 import { itemByUuid } from "./activityActions.js";
 import type { Workflow } from "../../Workflow.js";
+import { applyingActivity } from "../effectSource.js";
 
 /*
  * An area's events: a creature enters the area an activity placed, leaves it, starts or ends its turn in it, or moves

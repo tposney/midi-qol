@@ -30,6 +30,7 @@ import { Activity, DamageApplicationOptions, DamageDescription } from "../global
 import { registerStanchHooks } from "./lib/stanch.js";
 import { MidiDependentsRegistry, repointCopiedDependents, tokenHasDependents } from "./lib/MidiDependentsRegistry.js";
 import { atUsePass } from "./steps/usePoints.js";
+import { applyingActivity, effectSourceItem, isOwnItemEffect } from "./lib/effectSource.js";
 
 export var concentrationCheckItemDisplayName = "Concentration Check";
 
@@ -359,16 +360,16 @@ async function executeMacroSpec(macroSpec: string, actor: Actor.Implementation, 
 
   let originItem: Item.Implementation | undefined;
   let originActivity: Activity | undefined;
-  if (effect?.origin) {
-    const origin = await fromUuid(effect.origin);
-    if (origin instanceof Item) {
-      originItem = origin;
-      // @ts-expect-error no dnd5e-types
-      originActivity = origin.system.activities?.contents[0];
-    } else if ((origin as any)?.item) {
-      originActivity = origin as unknown as Activity;
-      originItem = (origin as any).item;
+  if (effect) {
+    // Its own item (worn), else the activity and item that applied it; an origin left in a compendium read async
+    originActivity = isOwnItemEffect(effect) ? undefined : applyingActivity(effect);
+    originItem = effectSourceItem(effect);
+    if (!originItem && effect.origin?.startsWith("Compendium.")) {
+      const origin = await fromUuid(effect.origin) as { item?: Item.Implementation } | Item.Implementation | null;
+      originItem = origin instanceof Item ? origin : origin?.item;
     }
+    // @ts-expect-error no dnd5e-types
+    originActivity ??= originItem?.system.activities?.contents[0];
   }
 
   let functionCall = false;

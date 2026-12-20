@@ -6,6 +6,7 @@ import type { FoundEntry } from "./types.js";
 export declare const itemByUuid: (item: unknown) => Item.Implementation | undefined;
 /** An action naming an activity (`activity`: its id, identifier or name, or "this"; or an item by uuid) */
 export declare function isActivityRef(action: Record<string, unknown>): boolean;
+/** The item an entry's activity refs are on: an effect's applying item, else the entry's own */
 /**
  * An activity of the entry's item by id, identifier or name; `itemIdentifier`: of another item of that item's actor (the
  * Ooze Cube's entry using its Engulf's save)

@@ -1,7 +1,7 @@
-import { effectSource } from "../effectSource.js";
+import { effectSource, effectSourceItem } from "../effectSource.js";
 import type { Entry } from "./types.js";
 import type { ConfigField } from "./config.js";
-import { applyingActivity, invalidateEntryHomes } from "./engine.js";
+import { invalidateEntryHomes } from "./engine.js";
 import { activityEntries } from "./homes.js";
 import { byPriority, sourceOn } from "./sources.js";
 export * from "./sources.js";
@@ -224,27 +224,11 @@ export function matchesRole(document: { type?: string, name?: string, statuses?:
   return true;
 }
 
-/** The item an effect belongs to: its parent (a transfer effect), else the item its origin names (an applied one) */
-export function itemOfEffect(effect: ActiveEffect.Implementation): ItemLike | undefined {
-  if (effect.parent instanceof Item) return effect.parent as ItemLike;
-  // The applying activity's (an applied effect's origin is often the caster's concentration effect)
-  const applying = applyingActivity(effect) as { item?: ItemLike } | undefined;
-  if (applying?.item) return applying.item;
-  let origin: unknown = effect.origin ? fromUuidSync(effect.origin, { strict: false }) : undefined;
-  while (origin && !(origin instanceof Item) && (origin as { parent?: unknown }).parent) origin = (origin as { parent?: unknown }).parent;
-  return origin instanceof Item ? origin as ItemLike : undefined;
-}
-
-/** The creature whose item made the effect (a Vampire's charm: the vampire) */
-export function effectCreator(effect: ActiveEffect.Implementation): Actor.Implementation | undefined {
-  return (itemOfEffect(effect)?.actor ?? undefined) as Actor.Implementation | undefined;
-}
-
 /** A midi flag of an effect: its own, else what its item's rule says of its role (an overlay's effect of that name) */
 export function effectFlag(effect: ActiveEffect.Implementation, key: string): unknown {
   const own = effect.getFlag("midi-qol", key as never) as unknown;
   if (own !== undefined || !hasRules()) return own;
-  const rule = ruleFor(itemOfEffect(effect))?.rule;
+  const rule = ruleFor(effectSourceItem(effect))?.rule;
   for (const role of rule?.effects ?? []) if (role.flags && key in role.flags && matchesRole(effect, role.match)) return role.flags[key];
   return undefined;
 }

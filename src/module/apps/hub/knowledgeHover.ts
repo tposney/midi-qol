@@ -13,13 +13,21 @@ import { escape } from "./sections.js";
 export const KNOWN_HOVER_SETTING = "knownOnHover";
 
 let card: HTMLElement | undefined;
-const remove = () => { card?.remove(); card = undefined; };
+let pending: number | undefined;
+const remove = () => { window.clearTimeout(pending); pending = undefined; card?.remove(); card = undefined; };
+/** Shown once the pointer rests on the token, so a pass over it on the way back to the hub shows nothing */
+const HOVER_INTENT_MS = 350;
+const overHub = () => !!document.querySelector("#midi-qol-hub:hover");
 
 export function registerKnowledgeHover() {
   hubSetting(KNOWN_HOVER_SETTING, "KnownOnHover", Boolean, true, { onChange: () => remove() });
   Hooks.on("hoverToken", (token: Token.Implementation, hovered: boolean) => {
-    if (hovered) show(token);
-    else remove();
+    remove();
+    if (hovered) pending = window.setTimeout(() => { pending = undefined; if (!overHub()) show(token); }, HOVER_INTENT_MS);
+  });
+  // The pointer on the hub: no card (the canvas may still count the token as hovered)
+  document.addEventListener("pointerover", event => {
+    if (card && (event.target as HTMLElement | null)?.closest?.("#midi-qol-hub")) remove();
   });
   // The token's HUD (a right click) takes its place: the chips would cover the HUD's bar inputs
   Hooks.on("renderTokenHUD", () => remove());
@@ -45,4 +53,11 @@ function show(token: Token.Implementation) {
   card.style.left = `${x}px`;
   card.style.top = `${y + 4}px`;
   document.body.append(card);
+  // Over the hub: above the token instead
+  const hub = document.getElementById("midi-qol-hub")?.getBoundingClientRect();
+  const r = card.getBoundingClientRect();
+  if (hub?.height && r.bottom > hub.top && r.top < hub.bottom && r.right > hub.left && r.left < hub.right) {
+    const top = canvas!.clientCoordinatesFromCanvas({ x: token.x, y: token.y }).y;
+    card.style.top = `${Math.max(0, top - r.height - 4)}px`;
+  }
 }

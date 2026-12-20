@@ -3,6 +3,12 @@ export type UseCause = "direct" | "reaction" | "triggered" | "chain" | "overTime
 export declare function useCause(workflow: Workflow): UseCause;
 /** Whether the use is the casting of a spell */
 export declare function isCasting(workflow: Workflow): boolean;
+/**
+ * Whether its user chose a spell's slotless activity: an action the spell gives once cast (Detect Magic's Sense Magic,
+ * Call Lightning's strike), not a casting. A slotless activity another use launched (an area's save, Ice Knife's
+ * explosion) is part of a cast and is not this.
+ */
+export declare function isSpellFollowUp(workflow: Workflow): boolean;
 export interface QuietProfile {
     /** The use's onUse passes (`use.<pass>`) whose macros are not called */
     blocked: readonly string[];

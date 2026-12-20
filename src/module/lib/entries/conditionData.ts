@@ -12,7 +12,7 @@ import { useView } from "../tags.js";
 import type { FoundEntry } from "./types.js";
 import type { EventContext } from "./engine.js";
 import { configValues, entryItem } from "./config.js";
-import { effectsMatching, type EffectRef } from "../effectSource.js";
+import { effectSourceItem, effectsMatching, type EffectRef } from "../effectSource.js";
 
 /*
  * What an entry's `if` and `@` values read beyond midi's condition data.
@@ -55,9 +55,7 @@ export function originView(effect: ActiveEffect.Implementation, activity: unknow
   const castData = effect.flags?.[MODULE_ID]?.castData as { castLevel?: number, baseLevel?: number, saveDC?: number } | undefined;
   const applying = activity as { item?: Item.Implementation, save?: { dc?: { value?: number } } } | undefined;
   // No applying activity (an effect a macro applied with only its origin): the item its origin names
-  let originItem: unknown = applying?.item ?? (effect.origin ? fromUuidSync(effect.origin, { strict: false }) : undefined);
-  while (originItem && !(originItem instanceof Item) && (originItem as { parent?: unknown }).parent) originItem = (originItem as { parent?: unknown }).parent;
-  const item = originItem instanceof Item ? originItem as Item.Implementation : undefined;
+  const item = applying?.item ?? effectSourceItem(effect);
   return {
     uuid: effect.origin,
     actor,

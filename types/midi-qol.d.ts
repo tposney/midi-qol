@@ -945,7 +945,7 @@ export declare const midiLoadApi: {
         readonly activityOvertimeEntries: typeof import("./module/lib/entries/overtime.js").activityOvertimeEntries;
         readonly addWorldTerm: typeof import("./module/lib/entries/vocabulary.js").addWorldTerm;
         readonly adoptOverlay: typeof import("./module/lib/entries/overlays.js").adoptOverlay;
-        readonly applyingActivity: typeof import("./module/lib/entries/engine.js").applyingActivity;
+        readonly applyingActivity: typeof import("./module/lib/effectSource.js").applyingActivity;
         readonly ask: typeof import("./module/api/public.js").ask;
         readonly askTermWords: typeof import("./module/lib/entries/vocabulary.js").askTermWords;
         readonly automationNotes: typeof import("./module/api/public.js").automationNotes;
@@ -978,7 +978,8 @@ export declare const midiLoadApi: {
         readonly i18n: (key: SelectOptionValue) => string;
         readonly isActivity: typeof import("./module/lib/entries/homes.js").isActivity;
         readonly isReactionRule: typeof import("./module/lib/entries/engine.js").isReactionRule;
-        readonly itemOfEffect: typeof import("./module/lib/entries/rules.js").itemOfEffect;
+        readonly effectSourceItem: typeof import("./module/lib/effectSource.js").effectSourceItem;
+        readonly effectSourceActor: typeof import("./module/lib/effectSource.js").effectSourceActor;
         readonly matchesRole: typeof import("./module/lib/entries/rules.js").matchesRole;
         readonly mergeOverlay: typeof import("./module/lib/entries/overlayMerge.js").mergeOverlay;
         readonly mountConditionRows: typeof import("./module/apps/ConditionBuilder.js").mountConditionRows;

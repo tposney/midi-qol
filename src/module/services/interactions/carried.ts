@@ -1,9 +1,10 @@
 import { MODULE_ID, moveToken } from "../../../midi-qol.js";
 import { tokenFor } from "../../lib/tokenResolver.js";
-import { effectFlag, itemOfEffect } from "../../lib/entries/rules.js";
+import { effectFlag } from "../../lib/entries/rules.js";
 import { toggleStatus } from "../../utils.js";
 import { redrawInside } from "../../lib/insideLook.js";
 import { besideSpots, freeSpot, insideSpot, ringSpots, spaceCentres, type Rect, type Spot } from "../../lib/carryGeometry.js";
+import { effectSourceItem } from "../../lib/effectSource.js";
 
 /*
  * A creature inside another (swallowed, engulfed). Being inside is an effect on the victim flagged
@@ -176,7 +177,7 @@ const victimToken = (effect: Effect): TokenDocument.Implementation | undefined =
 
 /** The status a creature inside has: Engulfed (an engulf item's), else Swallowed */
 export function insideStatus(effect: Effect): "swallowed" | "engulfed" {
-  const identifier = (itemOfEffect(effect)?.system as { identifier?: string } | undefined)?.identifier ?? "";
+  const identifier = (effectSourceItem(effect)?.system as { identifier?: string } | undefined)?.identifier ?? "";
   return identifier.includes("engulf") ? "engulfed" : "swallowed";
 }
 
