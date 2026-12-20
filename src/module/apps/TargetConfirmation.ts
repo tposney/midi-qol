@@ -110,7 +110,7 @@ export class TargetConfirmationDialog extends HandlebarsApplicationMixin(Applica
     },
     classes: ["midi-targeting"],
     position: {
-      width: 300,
+      width: 360,
       height: "auto" as "auto",
       left: 100,
       top: 100
@@ -211,6 +211,7 @@ export class TargetConfirmationDialog extends HandlebarsApplicationMixin(Applica
   async _prepareContext(options: ApplicationV2.RenderOptions) {
     let context: Omit<typeof this.data, 'targets'> & ApplicationV2.RenderContext & {
       blurb?: string;
+      reason?: string;
       buttons?: {
         type?: string;
         icon?: string;
@@ -309,10 +310,13 @@ export class TargetConfirmationDialog extends HandlebarsApplicationMixin(Applica
       });
     }
     if (this.data.activity.target) {
-      if (this.data.maxTargets)
+      // No count (unlimited): "any number", not "up to Infinity"
+      if (this.data.maxTargets && Number.isFinite(this.data.maxTargets))
         context.blurb = i18nFormat("midi-qol.TargetConfirmation.Blurb", { targetCount: this.data.maxTargets, targetType: this.data.activity.target.affects.type || "targets" })
       else context.blurb = i18n("midi-qol.TargetConfirmation.BlurbAny");
     }
+    // Why it was asked for, when the use says (most uses don't)
+    context.reason = this.data.options.targetConfirmationReason || undefined;
     context.buttons = [
       { type: "button", icon: "fa-solid fa-dice-d20", label: "DND5E.Roll", action: "roll", default: true },
       { type: "button", icon: "fa-solid fa-stop", label: "Cancel", action: "cancel" },
@@ -461,4 +465,6 @@ export type TargetConfirmationOptions = Partial<ApplicationV2.Configuration> & {
   title?: string;
   /** Any creature may be targeted, whatever the activity targets (a rule's choice of creatures) */
   anyCreature?: boolean;
+  /** Why the confirmation was asked for, shown above the instructions (most confirmations have none) */
+  targetConfirmationReason?: string;
 }

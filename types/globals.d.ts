@@ -339,6 +339,7 @@ declare module "fvtt-types/configuration" {
         "midi-qol.ConfigSettings": typeof configSettings;
         "midi-qol.showGM": boolean;
         "midi-qol.AutoRemoveTargets": string;
+        "midi-qol.ConfirmSelfAttack": boolean;
         "midi-qol.ForceHideRoll": boolean;
         "midi-qol.EnableWorkflow": boolean;
         "midi-qol.BonusPrompt": string;

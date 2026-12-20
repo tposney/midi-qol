@@ -47,6 +47,7 @@ export declare class TargetConfirmationDialog extends TargetConfirmationDialog_b
         maxTargets: number | null | undefined;
     }, "targets"> & ApplicationV2.RenderContext & {
         blurb?: string;
+        reason?: string;
         buttons?: {
             type?: string;
             icon?: string;
@@ -77,5 +78,7 @@ export type TargetConfirmationOptions = Partial<ApplicationV2.Configuration> & {
     title?: string;
     /** Any creature may be targeted, whatever the activity targets (a rule's choice of creatures) */
     anyCreature?: boolean;
+    /** Why the confirmation was asked for, shown above the instructions (most confirmations have none) */
+    targetConfirmationReason?: string;
 };
 export {};

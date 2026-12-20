@@ -21,6 +21,22 @@ import { useStandIns } from "../services/interactions/objectSurface.js";
  * @param dialog dnd5e's dialog configuration (not read)
  * @param message dnd5e's message configuration (not read)
  */
+/**
+ * A player's attack whose only target is the attacker (their own token targeted by mistake): true when Confirm attacks
+ * on yourself (user setting) is on and the use leaves target confirmation to the user. Its targets: those snapshot at
+ * the use's start, else the user's.
+ */
+function attacksOwnToken(activity: MidiActivity, config: ActivityUseConfiguration): boolean {
+  if (activity.type !== "attack" || !activity.actor) return false;
+  if (["none", "never"].includes(config.midiOptions?.workflowOptions?.targetConfirmation ?? "")) return false;
+  // CONFIG.debug.midiConfirmSelfAttack: true/false overrides the setting (tests)
+  const forced = (CONFIG.debug as { midiConfirmSelfAttack?: boolean }).midiConfirmSelfAttack;
+  if (forced === false || (forced !== true && game.settings?.get("midi-qol", "ConfirmSelfAttack") === false)) return false;
+  const snapshot = config.midiOptions?.workflowOptions?.preSelectedTargetUuids;
+  const targets = snapshot?.length ? snapshot.map(uuid => fromUuidSync(uuid) as TokenDocument.Implementation | null) : [...(game.user?.targets ?? [])].map(t => t.document);
+  return targets.length === 1 && targets[0]?.actor === activity.actor;
+}
+
 export async function setupTargets(activity: MidiActivity, config: ActivityUseConfiguration, dialog: RollDialogConfig, message: RollMessageConfig): Promise<boolean> {
   if (!config.workflow) {
     const errMessage = "MidiQOL | MidiActivity | setupTargets | No workflow found";
@@ -34,6 +50,13 @@ export async function setupTargets(activity: MidiActivity, config: ActivityUseCo
   const hasTargetsToUse = memberCount(config.midiOptions?.targetsToUse) > 0
     && (!activityHasAreaTarget(activity) || getActivityAutoTargetAction(activity) === "none");
   const isSelfTargetActivity = activityTargetsSelf(activity);
+  // Attacking its own token: warned, and the target confirmation shown so the right target can be picked
+  if (!hasTargetsToUse && attacksOwnToken(activity, config)) {
+    const why = i18nFormat("midi-qol.ConfirmSelfAttack.Warning", { actor: activity.actor?.name ?? "", item: activity.item?.name ?? activity.name ?? "" });
+    ui.notifications?.warn(why);
+    foundry.utils.setProperty(config, "midiOptions.workflowOptions.targetConfirmation", "always");
+    foundry.utils.setProperty(config, "midiOptions.targetConfirmationReason", why);
+  }
   // The player's targets are the use's targets only where the player decides (confirmation) or the use took the
   // player's targets: an automated use (given its targets) and self-targeting leave them alone
   let syncUserTargets = false;

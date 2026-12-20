@@ -79,7 +79,7 @@ const HUB = "midi-qol.hub";
 /** The groups' settings, in order; `hub`: only while midi's hub is the player's combat HUD, `notHub`: only while it is not */
 const GROUPS: readonly { id: string, keys: readonly string[], hub?: boolean }[] = [
   { id: "presentation", keys: ["PresentationVolume", "PresentationVisuals", "PresentationReducedMotion"] },
-  { id: "targeting", keys: ["TargetConfirmation", "AutoRemoveTargets", CLICK_TO_ATTACK_SETTING, "DragDropTarget"] },
+  { id: "targeting", keys: ["TargetConfirmation", "AutoRemoveTargets", "ConfirmSelfAttack", CLICK_TO_ATTACK_SETTING, "DragDropTarget"] },
   { id: "turn", keys: [TRACKER_POPOUT_SETTING, ARROW_KEYS_SETTING] },
   { id: "hub", keys: [LAYOUT_SETTING, SCALE_SETTING, KEYS_SETTING, INBOX_SETTING, INBOX_PULSE_SETTING, TURN_CARD_SETTING, REMINDERS_SETTING, AROUND_SETTING, KNOWN_HOVER_SETTING], hub: true }
 ];

@@ -1818,6 +1818,15 @@ export const registerSettings = function () {
     config: false
   });
 
+  // Asked before an attack whose only target is the attacker's own token (a player's own token targeted by mistake)
+  game.settings.register("midi-qol", "ConfirmSelfAttack", {
+    name: "midi-qol.ConfirmSelfAttack.Name",
+    hint: "midi-qol.ConfirmSelfAttack.Hint",
+    scope: "user",
+    default: true,
+    type: Boolean,
+    config: false
+  });
   game.settings.register("midi-qol", "AutoRemoveTargets", {
     name: "midi-qol.AutoRemoveTargets.Name",
     hint: "midi-qol.AutoRemoveTargets.Hint",

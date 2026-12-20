@@ -1073,6 +1073,14 @@ section.midi-qol.tab > .sheet-tabs [data-tab] label {
   min-height: 0;
 }
 
+/* Why the confirmation was asked for (when a use says) */
+.midi-qol-target-confirmation-reason {
+  margin: 0 0 0.5rem;
+  padding: 0.3rem 0.5rem;
+  border-left: 3px solid var(--color-level-warning, #ee9b3a);
+  background: rgba(238, 155, 58, 0.12);
+}
+
 .midi-targeting dl .midi-qol-box dd {
   margin: 1rem;
 }

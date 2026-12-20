@@ -479,6 +479,8 @@ export declare function completeActivityUse(activityRef: Activity | string | und
 export declare function restoreWorkflowTokenSets<T>(data: T): T;
 export type MidiOptions = {
     activityId?: string;
+    /** Why this use asks for target confirmation, shown in the dialog (TargetConfirmationOptions.targetConfirmationReason) */
+    targetConfirmationReason?: string;
     /** Rolled for a player by someone who can't act for them (a player, with no GM connected): no optional-bonus prompts */
     unattended?: boolean;
     /** A save asked through the request core: its roll is the one that claims the request */
