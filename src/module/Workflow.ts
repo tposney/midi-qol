@@ -36,7 +36,7 @@ import { TokenDocumentSet, hookTarget, tokenOf } from "./lib/tokenDocumentSet.js
 import { AddedActivity, addedIdOfDamage, addedIdOfRoll, isBaseDamageRoll, type AddedOptions, type StoredAdded } from "./lib/addedActivities.js";
 import type { TagSnapshot } from "./lib/tags.js";
 import { chosenEffectId, rolledDamageTypeChoice, type ChoiceValue, type StoredChoice } from "./lib/choices.js";
-import { RecordFacts, attributionMap, attributionTriples, cardDamageRolls, cardMidi, rollTypeOf, cardOtherConsumption, messagesFrom, recordList, storedMidiFlag } from "./lib/cardState.js";
+import { RecordFacts, attributionMap, attributionTriples, cardDamageMessages, cardDamageRolls, cardMidi, rollTypeOf, cardOtherConsumption, messagesFrom, recordList, storedMidiFlag } from "./lib/cardState.js";
 import { CardStateStore, jsonSafe, type DamageContribution } from "./lib/cardStateStore.js";
 import { preferredActiveGM, rollAbility, useDamageList, SAVE_REQUEST, timedAwaitExecuteAsGM, unTimedExecuteAsGM } from "./GMAction.js";
 import { askUser } from "./lib/requests.js";
@@ -1190,10 +1190,10 @@ export class Workflow {
       // Whose save the use rolled ("": none): another added activity's save is rolled apart (rollAddedSaves)
       this.#usesSaveOf ??= this.saveActivity?.uuid ?? "";
     }
-    this.#persisted.setClass(this.constructor.name);
+    this.#persisted.setPlace("workflowClass", this.constructor.name);
     // Recorded for the flows; a rebuilt workflow still works out where it waits from its card (cardResumePoint)
-    this.#persisted.setStep(this.#currentStep);
-    this.#persisted.setFlow(this.flowId);
+    this.#persisted.setPlace("step", this.#currentStep);
+    this.#persisted.setPlace("flow", this.flowId);
   }
 
   /**
@@ -6769,28 +6769,34 @@ export class Workflow {
     }
   }
 
-  /** This use's damage messages (createDamageMessages), by contribution key: on its card's state, so a rebuilt use finds them */
-  get #damageMessageIds(): Record<string, string> { return this.#persisted.scalar("damageMessages", {} as Record<string, string>); }
-  set #damageMessageIds(ids: Record<string, string>) {
-    this.#persisted.setScalar("damageMessages", ids, ids => Object.entries(ids).map(([key, id]) => ({ key, id })));
+  /**
+   * This use's damage messages (createDamageMessages), by contribution key: found by dnd5e's message registry (origin the
+   * card, flags.midi-qol.damage.key), so a rebuilt use finds them and the card keeps no list. A damage-only workflow adding
+   * to another use's card has the keys prefixed with its id; the newest of a key wins.
+   */
+  #damageMessageIds(): Record<string, string> {
+    const prefix = `workflow:${this.id}:`;
+    const owns = this.ownsCard;
+    const ids: Record<string, string> = {};
+    for (const message of cardDamageMessages(this.chatCard)) {
+      const key = String(foundry.utils.getProperty(message, `flags.${MODULE_ID}.damage.key`) ?? "");
+      if (!key || !message.id || (owns ? key.startsWith("workflow:") : !key.startsWith(prefix))) continue;
+      ids[key] = message.id;
+    }
+    return ids;
   }
-  /** A damage-only workflow's messages on another use's card: kept here, the card's state is that use's */
-  #foreignDamageMessageIds: Record<string, string> = {};
   #damageMessagesSync: Promise<void> | undefined;
 
   /** The contribution keys (activity, other, bonus, a contributor's) whose damage message exists */
   #damageKeysInMessages(): Set<string> {
-    const ids = this.ownsCard ? this.#damageMessageIds : this.#foreignDamageMessageIds;
     const prefix = `workflow:${this.id}:`;
-    return new Set(Object.entries(ids).filter(([, id]) => game.messages?.has(id))
-      .map(([key]) => key.startsWith(prefix) ? key.slice(prefix.length) : key));
+    return new Set(Object.keys(this.#damageMessageIds()).map(key => key.startsWith(prefix) ? key.slice(prefix.length) : key));
   }
 
   /** The damage rolls changed once their messages exist (a macro, a later bonus): the messages follow, once per change burst */
   syncDamageMessages(): void {
     if (this.readOnly || this.#damageMessagesSync) return;
-    const ids = this.ownsCard ? this.#damageMessageIds : this.#foreignDamageMessageIds;
-    if (foundry.utils.isEmpty(ids)) return;
+    if (foundry.utils.isEmpty(this.#damageMessageIds())) return;
     this.#damageMessagesSync = Promise.resolve().then(() => {
       this.#damageMessagesSync = undefined;
       return this.createDamageMessages();
@@ -6811,7 +6817,7 @@ export class Workflow {
     // A damage-only workflow adding to another use's card adds its own messages to it: keyed by the
     // workflow, role module, kept here (the card's state is the other use's)
     const owns = this.ownsCard;
-    const ids = owns ? { ...this.#damageMessageIds } : this.#foreignDamageMessageIds;
+    const ids = this.#damageMessageIds();
     const TargetsField = globalThis.dnd5e?.dataModels?.chatMessage?.fields?.TargetsField;
     const targets = TargetsField ? TargetsField.getDescriptors(this.hitTargets.documents) : [];
     const other = this.otherDamageRolls ?? [];
@@ -6852,14 +6858,8 @@ export class Workflow {
         flags: { [MODULE_ID]: { damage: { role, key } } }
       });
     }
-    if (creates.length) {
-      const created = await ChatMessage.implementation.createDocuments(creates as ChatMessage.CreateData[]);
-      for (const message of created ?? []) {
-        const key = foundry.utils.getProperty(message, `flags.${MODULE_ID}.damage.key`) as string | undefined;
-        if (key && message.id) ids[key] = message.id;
-      }
-      if (owns) this.#damageMessageIds = ids;
-    }
+    // dnd5e's registry tracks them as they are prepared: #damageMessageIds finds them from here on
+    if (creates.length) await ChatMessage.implementation.createDocuments(creates as ChatMessage.CreateData[]);
     // The card doesn't hold the damage its messages do
     if (owns) {
       this.#persistRolls();

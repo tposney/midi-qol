@@ -42,8 +42,6 @@ export const STATE_KEYS = [
   "stepChanges",
   // A move through inserted steps under way (steps/engine.ts StepMove): a use rebuilt while one of them waits resumes it
   "stepMove",
-  // The use's damage messages by contribution key: a rebuilt use loads its damage from them
-  "damageMessages",
   // Snapshot tags fixed at the use's resolution (lib/tags.ts): a list of { tag, target, value }
   "tagSnapshots",
   // The use's choices (lib/choices.ts): a list of { id, value }
@@ -133,9 +131,6 @@ export function cardStateSchema() {
       inCombat: bool(), isTurn: bool(),
       deferredConcentration: new ObjectField({ ...unset, nullable: true }),
       useChanges: new StringField({ ...unset, blank: true, nullable: true }),
-      // The use's damage messages by contribution key. A list, not an object keyed by contribution: an update
-      // reads dots in a key as a path, and module contribution keys have them
-      damageMessages: new ArrayField(new SchemaField({ key: new StringField({ blank: false }), id: new StringField({ blank: false }) }), unset),
       tagSnapshots: new ArrayField(new ObjectField(), unset),
       choices: new ArrayField(new ObjectField(), unset),
       redirections: new ArrayField(new ObjectField(), unset),
@@ -165,13 +160,7 @@ export function cardStateSchema() {
 /** A card's records: by scene id, then token id */
 export type CardRecords = Record<string, Record<string, CardRecord>>;
 
-/** Where a token's record is written: `system.midi.records.<sceneId>.<tokenId>` */
-export function recordPath(document: TokenDocument.Implementation): string | undefined {
-  const sceneId = document.parent?.id;
-  return sceneId && document.id ? `system.midi.records.${sceneId}.${document.id}` : undefined;
-}
-
-/** The record path of a token by its uuid (`Scene.<id>.Token.<id>`), for a token that may be gone */
+/** Where a token's record is written, by its uuid (`Scene.<id>.Token.<id>`): `system.midi.records.<sceneId>.<tokenId>`; the token may be gone */
 export function recordPathOfUuid(tokenUuid: string): string | undefined {
   const [type, sceneId, embedded, tokenId] = tokenUuid.split(".");
   return type === "Scene" && embedded === "Token" && sceneId && tokenId ? `system.midi.records.${sceneId}.${tokenId}` : undefined;
@@ -286,8 +275,6 @@ export interface CardState {
   inCombat?: boolean; isTurn?: boolean;
   deferredConcentration?: Record<string, unknown> | null;
   useChanges?: string | null;
-  /** The use's damage messages by contribution key */
-  damageMessages?: { key: string, id: string }[];
   tagSnapshots?: object[]; choices?: object[];
   /** The use's redirections (lib/entries/redirection.ts): { from, to?, label, at } */
   redirections?: object[];

@@ -1158,7 +1158,6 @@
     "system.midi.state.ammunitionData",
     "system.midi.state.baseReplaced",
     "system.midi.state.choices",
-    "system.midi.state.damageMessages",
     "system.midi.state.damageOnly",
     "system.midi.state.damageRules",
     "system.midi.state.deferredConcentration",

@@ -1,7 +1,7 @@
 import { MODULE_ID } from "../../midi-qol.js";
 import type { TokenOrDocument } from "../../globals.js";
 import type { WorkflowOptions } from "../Workflow.js";
-import { cardMidi, cardPreSelected, RECORD_SETS, recordList, recordPath, recordPathOfUuid, rollTypeOf, STATE_KEYS,
+import { cardDamageMessages, cardMidi, cardPreSelected, RECORD_SETS, recordList, recordPathOfUuid, rollTypeOf, STATE_KEYS,
   type RecordFacts, type RecordSet, type StateKey } from "./cardState.js";
 import { mergeDamageRules } from "./damageRules.js";
 import { eventModifiers } from "./rollKeys.js";
@@ -61,7 +61,6 @@ export class CardStateStore {
       if (value === undefined || value === null) continue;
       if (key === "workflowOptions") this.#cache.set(key, decodeWorkflowOptions(foundry.utils.deepClone(value)));
       else if (key === "damageRules") this.#cache.set(key, mergeDamageRules(value as Parameters<typeof mergeDamageRules>[0]));
-      else if (key === "damageMessages") this.#cache.set(key, Object.fromEntries((value as { key: string, id: string }[]).map(({ key, id }) => [key, id])));
       else this.#cache.set(key, foundry.utils.deepClone(value));
     }
     for (const key of ["attackRollCount", "damageRollCount"] as const) if (midi[key] != null) this.#cache.set(key, midi[key]);
@@ -91,32 +90,36 @@ export class CardStateStore {
       if (key === "attackRoll") { if (!this.#cache.has(key)) this.#cache.set(key, roll); }
       else this.#cache.set(key, [...((this.#cache.get(key) as Roll[] | undefined) ?? []), roll]);
     }
-    this.#loadDamageMessages(this.#cache.get("damageMessages") as Record<string, string> | undefined);
+    this.#loadDamageMessages(card);
   }
 
   /** The damage contributions read back from their messages (loadDamageMessages), for the workflow's ledger */
   loadedContributions: DamageContribution[] = [];
 
   /**
-   * The use's damage from its contributions' messages: the card holds none of the damage they do. A deleted message
-   * takes its damage with it; the card's rolls are left for damage never in a message. Copies: the messages' rolls are
-   * theirs. A contribution's untargeted rolls were also bonus damage.
+   * The use's damage from its contributions' messages, found by dnd5e's message registry (origin the card): the card
+   * holds none of the damage they do, only damage never in a message. Another workflow's (a damage-only one adding to
+   * this card, keyed workflow:) are its own; the newest of a key wins. Copies: the messages' rolls are theirs. A
+   * contribution's untargeted rolls were also bonus damage.
    */
-  #loadDamageMessages(ids: Record<string, string> | undefined): void {
-    const entries = Object.entries(ids ?? {});
-    if (!entries.length) return;
-    const messages = entries.map(([key, id]) => [key, game.messages?.get(id)] as const);
+  #loadDamageMessages(card: ChatMessage.Implementation): void {
+    const byKey = new Map<string, ChatMessage.Implementation>();
+    for (const message of cardDamageMessages(card)) {
+      const key = String(foundry.utils.getProperty(message, `flags.${MODULE_ID}.damage.key`) ?? "");
+      if (key && !key.startsWith("workflow:")) byKey.set(key, message);
+    }
+    if (!byKey.size) return;
     const copy = (rolls: Roll[]) => rolls.map(roll => Roll.fromJSON(JSON.stringify(roll)) as Roll);
-    const rollsOf = (key: string) => copy((messages.find(([k]) => k === key)?.[1]?.rolls ?? []) as Roll[]);
+    const rollsOf = (key: string) => copy((byKey.get(key)?.rolls ?? []) as Roll[]);
     const own: Record<string, string> = { activity: "damageRolls", other: "otherDamageRolls", bonus: "bonusDamageRolls" };
     for (const [key, field] of Object.entries(own)) {
-      if (!ids?.[key]) continue;
+      if (!byKey.has(key)) continue;
       const rolls = rollsOf(key);
       if (rolls.length) this.#cache.set(field, rolls);
       else this.#cache.delete(field);
     }
-    this.loadedContributions = messages.filter(([key, message]) => !own[key] && message).map(([key, message]) => ({
-      key, role: String(foundry.utils.getProperty(message!, `flags.${MODULE_ID}.damage.role`) ?? "module"), rolls: rollsOf(key)
+    this.loadedContributions = [...byKey].filter(([key]) => !own[key]).map(([key, message]) => ({
+      key, role: String(foundry.utils.getProperty(message, `flags.${MODULE_ID}.damage.role`) ?? "module"), rolls: rollsOf(key)
     }));
     const untargeted = this.loadedContributions.flatMap(c => c.rolls.filter(roll => !foundry.utils.getProperty(roll, `options.${MODULE_ID}.contribution.targeted`)));
     if (untargeted.length) this.#cache.set("bonusDamageRolls", [...((this.#cache.get("bonusDamageRolls") as Roll[] | undefined) ?? []), ...untargeted]);
@@ -165,26 +168,33 @@ export class CardStateStore {
       return;
     }
     this.#unstoredSets.delete(field);
-    const members = new Set(this.tokenSet(field).documents);
-    // Compared with what was last written, not the cached set: callers change that in place before assigning it
-    const written = `written.${field}`;
-    const before = (this.#cache.get(written) as Set<string> | undefined) ?? new Set<string>();
-    const leaves: Record<string, unknown> = {};
-    const mark = (document: TokenDocument.Implementation, value: boolean) => {
-      const at = recordPath(document);
-      if (!at) return;
-      // A record is created whole, so it always gets its uuid
-      Object.assign(leaves, { [`${at}.uuid`]: document.uuid, [`${at}.${field}`]: value });
-    };
-    for (const document of members) mark(document, true);
-    // By uuid: a token deleted since has no document, and its record must still lose the mark
-    const memberUuids = new Set([...members].map(document => document.uuid));
-    for (const uuid of before) {
-      const at = memberUuids.has(uuid) ? undefined : recordPathOfUuid(uuid);
-      if (at) leaves[`${at}.${field}`] = false;
-    }
-    // As syncTokenSets compares (the set's uuids): midi's stand-in for an actor with no token has none and no record
-    this.#cache.set(written, new Set(this.tokenSet(field).uuids));
+    // Compared with what was last written, not the cached set: callers change that in place before assigning it. As
+    // syncTokenSets compares (the set's uuids): midi's stand-in for an actor with no token has none and no record
+    this.#mark(`written.${field}`, new Map(this.tokenSet(field).uuids.map(uuid => [uuid, { [field]: true }])), { [field]: false });
+  }
+
+  /**
+   * Facts written to the records of the tokens given (by uuid), and `cleared` to the tokens that had them under `key`
+   * and aren't given now. By uuid: a token deleted since has no document, and its record must still be cleared
+   */
+  #mark(key: string, now: Map<string, RecordFacts>, cleared: RecordFacts): void {
+    for (const [uuid, facts] of now) this.#writeFacts(uuid, facts);
+    for (const uuid of this.#marked(key)) if (!now.has(uuid)) this.#writeFacts(uuid, cleared);
+    this.#cache.set(key, new Set(now.keys()));
+  }
+
+  /** The token uuids last written under `key` (mark) */
+  #marked(key: string): Set<string> {
+    return (this.#cache.get(key) as Set<string> | undefined) ?? new Set();
+  }
+
+  /** A record's facts by its token's uuid, with the uuid: a record is created whole */
+  #writeFacts(uuid: string, facts: RecordFacts): void {
+    const at = recordPathOfUuid(uuid);
+    if (!at) return;
+    this.#noteSave(uuid, facts);
+    const leaves: Record<string, unknown> = { [`${at}.uuid`]: uuid };
+    for (const [key, value] of Object.entries(facts)) if (value !== undefined) leaves[`${at}.${key}`] = value;
     this.#write(leaves);
   }
 
@@ -200,29 +210,16 @@ export class CardStateStore {
       if (this.#unstoredSets.has(field)) continue;
       const current = this.#cache.get(field) as TokenDocumentSet | undefined;
       const now = new Set(current?.uuids ?? []);
-      const written = (this.#cache.get(`written.${field}`) as Set<string> | undefined) ?? new Set<string>();
+      const written = this.#marked(`written.${field}`);
       if (now.size !== written.size || [...now].some(uuid => !written.has(uuid))) this.setTokenSet(field, current);
     }
   }
 
-  setClass(name: string): void {
-    if (this.#cache.get("workflowClass") === name) return;
-    this.#cache.set("workflowClass", name);
-    this.#write({ "system.midi.state.workflowClass": name });
-  }
-
-  /** The flow the workflow follows: written with the card's next flush */
-  setFlow(id: string | undefined): void {
-    if (!id || this.#cache.get("flow") === id) return;
-    this.#cache.set("flow", id);
-    this.#write({ "system.midi.state.flow": id });
-  }
-
-  /** The step the workflow is in: written with the card's next flush */
-  setStep(id: string | undefined): void {
-    if (!id || this.#cache.get("step") === id) return;
-    this.#cache.set("step", id);
-    this.#write({ "system.midi.state.step": id });
+  /** The workflow's class, flow or step (steps/flows.ts, steps/steps.ts): written with the card's next flush, when it changes */
+  setPlace(key: "workflowClass" | "flow" | "step", value: string | undefined): void {
+    if (!value || this.#cache.get(key) === value) return;
+    this.#cache.set(key, value);
+    this.#write({ [`system.midi.state.${key}`]: value });
   }
 
   /** Each token's save facts as last written to its record (its save row): the workflow's only copy of them */
@@ -241,41 +238,22 @@ export class CardStateStore {
 
   /** Every token's save facts forgotten and cleared from its record (the saves are asked again) */
   clearSaves(): void {
-    for (const uuid of this.#saves.keys()) {
-      const document = fromUuidSync(uuid);
-      if (document instanceof TokenDocument) this.setRecordFacts(document, { saveTotal: null, saveMode: null, saveAttribution: [] });
-    }
+    for (const uuid of this.#saves.keys()) this.#writeFacts(uuid, { saveTotal: null, saveMode: null, saveAttribution: [] });
     this.#saves.clear();
   }
 
   /** The hits rows: each token's row facts; a token whose row went (a re-rolled attack) has its row cleared */
   setHitRows(rows: [TokenDocument.Implementation, RecordFacts][]): void {
-    const shown = new Set(rows.map(([document]) => document.uuid));
-    const before = (this.#cache.get("hitRows") as Set<string> | undefined) ?? new Set();
-    for (const uuid of before) {
-      const document = fromUuidSync(uuid);
-      if (!shown.has(uuid) && document instanceof TokenDocument) this.setRecordFacts(document, { hitClass: null });
-    }
+    const before = this.#marked("hitRows");
     // A null clears a value a previous row had; a new row needs none
-    for (const [document, facts] of rows)
-      this.setRecordFacts(document, document.uuid && before.has(document.uuid) ? facts : Object.fromEntries(Object.entries(facts).filter(([, v]) => v !== null)));
-    this.#cache.set("hitRows", shown);
+    const facts = (uuid: string, row: RecordFacts) => before.has(uuid) ? row : Object.fromEntries(Object.entries(row).filter(([, v]) => v !== null));
+    this.#mark("hitRows", new Map(rows.flatMap(([{ id, uuid }, row]) => id && uuid ? [[uuid, facts(uuid, row)] as const] : [])), { hitClass: null });
   }
 
   /** A per-token value on the records for the tokens given, cleared from tokens that had one */
   setRecordValues(field: typeof RECORD_VALUES[number], values: Map<TokenDocument.Implementation, true | number>): void {
-    const key = `recordValues.${field}`;
-    const before = (this.#cache.get(key) as Set<string> | undefined) ?? new Set();
-    const now = new Set<string>();
-    for (const [document, value] of values) {
-      if (document.uuid) now.add(document.uuid);
-      this.setRecordFacts(document, { [field]: value });
-    }
-    for (const uuid of before) {
-      const document = fromUuidSync(uuid);
-      if (!now.has(uuid) && document instanceof TokenDocument) this.setRecordFacts(document, { [field]: field === "preSelected" ? null : false });
-    }
-    this.#cache.set(key, now);
+    const now = new Map([...values].flatMap(([{ id, uuid }, value]) => id && uuid ? [[uuid, { [field]: value } as RecordFacts] as const] : []));
+    this.#mark(`recordValues.${field}`, now, { [field]: field === "preSelected" ? null : false });
   }
 
   /** The damage tray's matches: the matched tokens flagged in the records, and the state marked as worked out */
@@ -297,13 +275,7 @@ export class CardStateStore {
 
   /** A token's facts on the card besides its sets: its save row (UsageCardMessage), the damage tray's detail */
   setRecordFacts(document: TokenDocument.Implementation, facts: RecordFacts): void {
-    if (!document.id) return;
-    if (document.uuid) this.#noteSave(document.uuid, facts);
-    const at = recordPath(document);
-    if (!at) return;
-    const leaves: Record<string, unknown> = { [`${at}.uuid`]: document.uuid };
-    for (const [key, value] of Object.entries(facts)) if (value !== undefined) leaves[`${at}.${key}`] = value;
-    this.#write(leaves);
+    if (document.id && document.uuid) this.#writeFacts(document.uuid, facts);
   }
 
   /** Rolls are written as the card's `message.rolls` */
