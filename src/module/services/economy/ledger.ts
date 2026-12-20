@@ -228,7 +228,9 @@ export function budget(ref: ActorRef, kindId: BudgetKindId): BudgetState {
   // window's changes may still apply until it is removed
   const used = window ? numberOf(flags[kind.flags.used], 0) : 0;
   const max = numberOf(flags[kind.flags.max], kind.defaultMax ?? 1);
-  return { used, max, exhausted: used >= max, window, counters: windowCounters(window, kind) };
+  // A Bonus Action is taken on your own turn (2024 Rules Glossary): a combatant has none on another's
+  const offTurn = kindId === "bonus" && !!game.combat?.started && game.combat.combatant?.actor !== actor && game.combat.combatants.some(c => c.actor === actor);
+  return { used, max, exhausted: used >= max || offTurn, window, counters: windowCounters(window, kind) };
 }
 
 /**

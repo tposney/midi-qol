@@ -27,7 +27,7 @@ export function actionsLeft(owner: Owner, kind: string): number {
   const id = ACTION_KINDS[kind];
   if (!owner || !id) return 1;
   const state = budget(owner, id);
-  return Math.max(0, state.max - state.used);
+  return state.exhausted ? 0 : Math.max(0, state.max - state.used);
 }
 
 /** The pool of an action kind for a creature: one of it taken */
