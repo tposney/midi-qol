@@ -25,7 +25,7 @@ export declare function cancelWorkflow(data: {
     workflowId: string;
     itemCardUuid: string;
 }): Promise<void>;
-/** A GM action (unTimedExecuteAsGM) told which user asked for it (`data.playerId`) */
+/** unTimedExecuteAsGM with the asking user's id (`data.playerId`) */
 export declare function timedExecuteAsGM(toDo: string, data: any): Promise<any>;
 export declare function preferredActiveGM(): User | null;
 /** Run a GM action on a GM's client (a Foundry query): the preferred GM on the caller's scene, the caller if a GM there, a GM there, the preferred GM, else the active GM */

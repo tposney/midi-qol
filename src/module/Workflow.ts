@@ -5752,12 +5752,12 @@ export class Workflow {
     rollAction: Function
   ): { promise: Promise<Roll[] | Roll | null>, requestCard: Promise<ChatMessage | undefined> | undefined } {
     const saveDisplay = saveDisplayMode();
-    const { key: requestId, promise } = this.pendingSaves.wait(target, { rollType, abilities: rollAbilities, skills: rollSkills, tools: rollTools });
+    const { key: requestId, promise, waiting } = this.pendingSaves.wait(target, { rollType, abilities: rollAbilities, skills: rollSkills, tools: rollTools });
     {
       if (configSettings.playerSaveTimeout > 0) {
-        this.pendingSaves.setTimeout(requestId, setTimeout(async () => {
+        setTimeout(async () => {
           // Taken: a late roll by the player doesn't answer it meanwhile
-          const resolve = this.pendingSaves.take(requestId);
+          const resolve = waiting() ? this.pendingSaves.take(requestId) : undefined;
           if (resolve) {
             // The DC goes on the roll so dnd5e can tell success from failure; who sees it is decided when the card is shown.
             const displayOptions = { fastForward: true, chatMessage: showRoll, showTargetDC: true };
@@ -5773,7 +5773,7 @@ export class Workflow {
               resolve(await rollAbility({ saveDetails: saveDetails as SaveDetails, displayOptions: { ...displayOptions, unattended: !owned } }) as Roll[] | Roll | null);
             }
           }
-        }, (configSettings.playerSaveTimeout || 1) * 1000));
+        }, (configSettings.playerSaveTimeout || 1) * 1000);
       }
     }
 
@@ -6769,9 +6769,8 @@ export class Workflow {
   }
 
   /**
-   * This use's damage messages (createDamageMessages), by contribution key: found by dnd5e's message registry (origin the
-   * card, flags.midi-qol.damage.key), so a rebuilt use finds them and the card keeps no list. A damage-only workflow adding
-   * to another use's card has the keys prefixed with its id; the newest of a key wins.
+   * By contribution key, from dnd5e's message registry: the card keeps no list. A damage-only workflow's keys on another
+   * use's card are prefixed with its id; the newest of a key wins.
    */
   #damageMessageIds(): Record<string, string> {
     const prefix = `workflow:${this.id}:`;
@@ -6857,7 +6856,6 @@ export class Workflow {
         flags: { [MODULE_ID]: { damage: { role, key } } }
       });
     }
-    // dnd5e's registry tracks them as they are prepared: #damageMessageIds finds them from here on
     if (creates.length) await ChatMessage.implementation.createDocuments(creates as ChatMessage.CreateData[]);
     // The card doesn't hold the damage its messages do
     if (owns) {

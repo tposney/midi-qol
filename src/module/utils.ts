@@ -951,23 +951,27 @@ export async function processDamageRoll(workflow: Workflow, defaultDamageType: s
     const actor = tokenDocument.actor;
     if (!actor?.uuid) continue;
     // Damaged: hit by an attack, or a target of a save use without one (an attack's save is only the hit targets', so a miss is never damaged)
+    let record: TargetDamageRecord | undefined;
     if (totalDamage !== 0 && (workflow.hitTargets.has(tokenDocument) || workflow.hitTargetsEC.has(tokenDocument) || (workflow.hasSave && !workflow.activity?.attack))) {
       const isHealing = ("heal" === workflow.activity.actionType) || totalDamage < 0;
       const eventId = isHealing ? "healing" : "damaging";
       // The damage it would take, worked out (not applied): none (saved against a save-for-none spell, Evasion, immune) is no damaging event and no damage reactions
-      const preview = isHealing && !hasEventEntries(workflow, tokenDocument, eventId) ? undefined : targetDamageRecord(workflow, tokenDocument, totalDamage, hitTargets, defaultSaveMultiplier);
+      const hasEntries = hasEventEntries(workflow, tokenDocument, eventId);
+      const preview = isHealing && !hasEntries ? undefined : targetDamageRecord(workflow, tokenDocument, totalDamage, hitTargets, defaultSaveMultiplier);
       if (isHealing || takesDamage(preview)) {
         const provokes = !!token && !foundry.utils.getProperty(workflow.activity.item, `flags.${MODULE_ID}.noProvokeReaction`) && !workflow?.workflowOptions?.noProvokeReaction;
         // damaging / healing share the reaction prompt; event.damage is this target's damage worked out (not applied),
         // only when it has entries for the event
         const event: Record<string, unknown> = { total: totalDamage };
-        if (hasEventEntries(workflow, tokenDocument, eventId)) {
+        if (hasEntries) {
           event.damage = { rolled: damageByType(preview?.damages), applied: damageByType(preview?.calculatedDamages) };
         }
-        await targetEvent(workflow, tokenDocument, eventId, event, provokes ? () => workflow.askReactionsStep(token!, workflow.tokenUuid, workflow.damageRoll ?? workflow.bonusDamageRoll ?? workflow.otherDamageRoll ?? new Roll("0"), !isHealing ? "reactiondamage" : "reactionheal", { activity: workflow.activity, item: workflow.item, workflow, workflowOptions: { damageDetail: workflow.rawDamageDetail, damageTotal: totalDamage, sourceActorUuid: workflow.actor.uuid, sourceItemUuid: workflow.item.uuid, sourceAmmoUuid: workflow.ammunition?.uuid } }) : undefined);
-      }
+        const answer = await targetEvent(workflow, tokenDocument, eventId, event, provokes ? () => workflow.askReactionsStep(token!, workflow.tokenUuid, workflow.damageRoll ?? workflow.bonusDamageRoll ?? workflow.otherDamageRoll ?? new Roll("0"), !isHealing ? "reactiondamage" : "reactionheal", { activity: workflow.activity, item: workflow.item, workflow, workflowOptions: { damageDetail: workflow.rawDamageDetail, damageTotal: totalDamage, sourceActorUuid: workflow.actor.uuid, sourceItemUuid: workflow.item.uuid, sourceAmmoUuid: workflow.ammunition?.uuid } }) : undefined);
+        // No entry ran and no reaction was taken: the preview stands, so dnd5e's calculation hooks fire once per target
+        if (!hasEntries && (answer?.name ?? "None") === "None") record = preview;
+      } else record = preview;
     }
-    const record = targetDamageRecord(workflow, tokenDocument, totalDamage, hitTargets, defaultSaveMultiplier);
+    record ??= targetDamageRecord(workflow, tokenDocument, totalDamage, hitTargets, defaultSaveMultiplier);
     if (!record) continue;
     damagePerActor[actor.uuid] = record;
     // Kept per target: the card cannot recompute it, as uncanny dodge's flag is a reaction's, gone before any re-render.
@@ -3455,10 +3459,7 @@ export interface TargetACResult {
   contributed: number;          // Their total
 }
 
-/**
- * Whether the actor's Sharpshooter flag (dnd5e's or midi's) holds for an attack. The effects' expressions are read:
- * dnd5e coerces its Boolean character flags to true
- */
+/** dnd5e's or midi's flag. The effects' expressions are read: dnd5e coerces its Boolean character flags to true */
 export function sharpShooterHolds(actor: Actor.Implementation | null | undefined, data: Parameters<typeof createConditionData>[0]): boolean {
   if (!actor || !(actor.flags?.dnd5e?.sharpShooter || actor.flags?.[MODULE_ID]?.sharpShooter)) return false;
   const conditionData = createConditionData(data);

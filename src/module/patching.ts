@@ -65,7 +65,7 @@ const actorWoundedSemaphores = new Map<string | null, foundry.utils.Semaphore>()
 
 /** A workflow is waiting on a save or check from this actor (by any of its tokens) */
 function awaitedByWorkflow(actor: Actor.Implementation): boolean {
-  for (const workflow of Workflow.workflows.values()) if (workflow.pendingSaves?.awaitsActor(actor)) return true;
+  for (const workflow of Workflow.workflows.values()) if (workflow.pendingSaves?.keysForActor(actor.uuid).length) return true;
   return false;
 }
 
@@ -1638,9 +1638,8 @@ export async function computeAbilityAdvantage(actor: Actor.Implementation, rollT
   const concentration = rollKind === "concentration";
   const scopes = ["all", "ability.all", `${rollType}.all`, `${rollType}.${abilityId}`, concentration && "concentration", saveSchool && `save.school.${saveSchool}`];
   const abilityFlags: AdvantageFlags = {
-    // The caster's grants: for saves and checks
+    // Grants: saves and checks only
     ...advantageFlagNames(scopes, rollType === "save" || rollType === "check" ? ["all", `${rollType}.all`, `${rollType}.${abilityId}`, saveSchool && `save.school.${saveSchool}`] : undefined),
-    // A concentration save also takes the concentration roll mode
     systemRollModeFields: [`abilities.${abilityId}.${rollType}.roll.mode`, `rolls.ability.${rollType}.mode`, ...(concentration ? ["attributes.concentration.roll.mode"] : [])],
     systemRules: {
       category: rollType as "save" | "check",
@@ -1807,7 +1806,7 @@ export async function computeSkillAdvantage(actor: Actor.Implementation, skillId
   // advantage.skill.dex: every Dexterity skill. As dnd5e does, the ability's check advantage applies to the skill
   const scopes = ["all", "skill.all", `skill.${skillId}`, ...(abilityId ? [`skill.${abilityId}`, "ability.all", "check.all", `check.${abilityId}`] : [])];
   const skillFlags: AdvantageFlags = {
-    // Grants are checked on workflow.actor (the caster)
+    // Grants: the caster's
     ...advantageFlagNames(scopes, ["all", "skill.all", `skill.${skillId}`, abilityId && `skill.${abilityId}`]),
     systemRollModeFields: [`skills.${skillId}.roll.mode`, `abilities.${abilityId}.check.roll.mode`, "rolls.ability.check.mode", "rolls.ability.skill.mode"],
     systemRules: {
@@ -1839,7 +1838,6 @@ export async function computeToolAdvantage(actor: Actor.Implementation, toolId: 
   // As dnd5e does, the ability's check advantage applies to the tool
   const scopes = ["all", "tool.all", `tool.${toolId}`, ...(abilityId ? ["ability.all", "check.all", `check.${abilityId}`] : [])];
   const toolFlags: AdvantageFlags = {
-    // Grants are checked on workflow.actor (the caster)
     ...advantageFlagNames(scopes, ["all", "tool.all", `tool.${toolId}`]),
     systemRollModeFields: [`tools.${toolId}.roll.mode`, `abilities.${abilityId}.check.roll.mode`, "rolls.ability.check.mode", "rolls.ability.tool.mode"],
     systemRules: {

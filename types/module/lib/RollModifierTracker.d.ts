@@ -246,12 +246,11 @@ export declare function applyRollModifiers(tracker: RollModifierTracker, config:
     failValue?: number;
     successValue?: number;
 }): RollModifierResult;
-/** The actor's critical/noCritical/fumble/noFumble flags on the tracker: each kind's first that holds */
 export declare function computeCriticalModifiers(actor: Actor.Implementation, flags: CriticalModifierFlags, tracker: RollModifierTracker, options?: {
     workflow?: any;
     actionType?: string;
 }): Promise<void>;
-/** Evaluates a target's grants.critical/noCritical/fumble/noFumble flags into the tracker, attributed to targetName. */
+/** Attributed to targetName */
 export declare function computeTargetCriticalModifiers(targetActor: Actor.Implementation, targetName: string, flags: CriticalModifierFlags, tracker: RollModifierTracker, options?: {
     workflow?: any;
     grantsActor?: Actor.Implementation;

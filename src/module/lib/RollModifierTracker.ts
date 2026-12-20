@@ -853,7 +853,7 @@ export function applyRollModifiers(
   return result;
 }
 
-/** Each kind's first flag whose conditions hold on `actor`, forced or suppressed on the tracker under `label(flag)` */
+/** Each kind's first flag that holds */
 async function applyCriticalFlags(actor: Actor.Implementation, flags: CriticalModifierFlags, tracker: RollModifierTracker, conditionData: ReturnType<typeof createConditionData>, label: (flag: string) => string): Promise<void> {
   const kinds = [
     [flags.criticalFlags, tracker.critical, "force"], [flags.noCriticalFlags, tracker.critical, "suppress"],
@@ -868,7 +868,6 @@ async function applyCriticalFlags(actor: Actor.Implementation, flags: CriticalMo
   }
 }
 
-/** The actor's critical/noCritical/fumble/noFumble flags on the tracker: each kind's first that holds */
 export async function computeCriticalModifiers(
   actor: Actor.Implementation,
   flags: CriticalModifierFlags,
@@ -879,7 +878,7 @@ export async function computeCriticalModifiers(
   await applyCriticalFlags(actor, flags, tracker, conditionData, getFlagDisplayName);
 }
 
-/** Evaluates a target's grants.critical/noCritical/fumble/noFumble flags into the tracker, attributed to targetName. */
+/** Attributed to targetName */
 export async function computeTargetCriticalModifiers(
   targetActor: Actor.Implementation,
   targetName: string,

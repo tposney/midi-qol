@@ -5342,7 +5342,7 @@ export declare function cardStateSchema(): {
 };
 /** A card's records: by scene id, then token id */
 export type CardRecords = Record<string, Record<string, CardRecord>>;
-/** Where a token's record is written, by its uuid (`Scene.<id>.Token.<id>`): `system.midi.records.<sceneId>.<tokenId>`; the token may be gone */
+/** `system.midi.records.<sceneId>.<tokenId>`; the token may be gone */
 export declare function recordPathOfUuid(tokenUuid: string): string | undefined;
 /** Every record on a card */
 export declare function recordList(records: CardRecords | undefined): CardRecord[];
@@ -5393,7 +5393,6 @@ export declare function attackRollOf(message: {
 export interface CardState {
     /** The workflow's class; a card without one is never rebuilt */
     workflowClass?: string;
-    /** The step the use is in */
     step?: string;
     stepChanges?: object[];
     stepMove?: object | null;

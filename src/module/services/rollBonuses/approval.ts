@@ -35,7 +35,7 @@ export async function approveBonus(bonus: BonusCandidate, ctx: BonusContext): Pr
     if (!bonus.approver) return true;
     const actor = fromUuidSync(bonus.approver);
     if (!(actor instanceof Actor)) return false;
-    // The approver's player (lib/responsible.ts); with none connected nobody is asked
+    // With no player connected nobody is asked
     const owner = responsibleUser(actor as Actor.Implementation);
     if (!owner || owner.isGM || owner.isSelf) return true;
     const data: ApprovalData = { label: bonus.label, actorName: actor.name ?? "", requester: game.user?.name ?? "" };

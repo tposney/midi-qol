@@ -337,7 +337,7 @@ async function _toggleStatusEffect(data: { actorUuid: string, statusId: string, 
   return toggleStatus(actor, data.statusId, data.options);
 }
 
-/** A GM action (unTimedExecuteAsGM) told which user asked for it (`data.playerId`) */
+/** unTimedExecuteAsGM with the asking user's id (`data.playerId`) */
 export async function timedExecuteAsGM(toDo: string, data: any) {
   data.playerId = game.user?.id;
   return unTimedExecuteAsGM(toDo, data);

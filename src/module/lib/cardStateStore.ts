@@ -97,9 +97,8 @@ export class CardStateStore {
   loadedContributions: DamageContribution[] = [];
 
   /**
-   * The use's damage from its contributions' messages, found by dnd5e's message registry (origin the card): the card
-   * holds none of the damage they do, only damage never in a message. Another workflow's (a damage-only one adding to
-   * this card, keyed workflow:) are its own; the newest of a key wins. Copies: the messages' rolls are theirs. A
+   * From the contributions' messages (dnd5e's registry): the card holds only damage never in a message. Another
+   * workflow's (keyed workflow:) are its own; the newest of a key wins. Copies: the rolls are the messages'. A
    * contribution's untargeted rolls were also bonus damage.
    */
   #loadDamageMessages(card: ChatMessage.Implementation): void {
@@ -173,22 +172,18 @@ export class CardStateStore {
     this.#mark(`written.${field}`, new Map(this.tokenSet(field).uuids.map(uuid => [uuid, { [field]: true }])), { [field]: false });
   }
 
-  /**
-   * Facts written to the records of the tokens given (by uuid), and `cleared` to the tokens that had them under `key`
-   * and aren't given now. By uuid: a token deleted since has no document, and its record must still be cleared
-   */
+  /** `cleared` goes to the tokens marked under `key` before and not now. By uuid: a deleted token has no document */
   #mark(key: string, now: Map<string, RecordFacts>, cleared: RecordFacts): void {
     for (const [uuid, facts] of now) this.#writeFacts(uuid, facts);
     for (const uuid of this.#marked(key)) if (!now.has(uuid)) this.#writeFacts(uuid, cleared);
     this.#cache.set(key, new Set(now.keys()));
   }
 
-  /** The token uuids last written under `key` (mark) */
   #marked(key: string): Set<string> {
     return (this.#cache.get(key) as Set<string> | undefined) ?? new Set();
   }
 
-  /** A record's facts by its token's uuid, with the uuid: a record is created whole */
+  /** With the uuid: a record is created whole */
   #writeFacts(uuid: string, facts: RecordFacts): void {
     const at = recordPathOfUuid(uuid);
     if (!at) return;
@@ -215,7 +210,7 @@ export class CardStateStore {
     }
   }
 
-  /** The workflow's class or step (steps/steps.ts): written with the card's next flush, when it changes */
+  /** Written when it changes */
   setPlace(key: "workflowClass" | "step", value: string | undefined): void {
     if (!value || this.#cache.get(key) === value) return;
     this.#cache.set(key, value);

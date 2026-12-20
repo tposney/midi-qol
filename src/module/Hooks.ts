@@ -1620,7 +1620,7 @@ Hooks.on("dnd5e.preConfigureInitiative", (actor, rollConfig) => {
   // dnd5e decides from midi's flags (dnd5e's own initiative flags too), any advantage the caller passed and the
   // initiative roll mode fields and advantage rules, so suppression and overrides apply across all of them.
   const system = game.system?.id;
-  // Initiative is a check of its ability; dnd5e's own initiative flags count with midi's
+  // dnd5e's own initiative flags count with midi's
   const names = advantageFlagNames(["all", "check.all", `check.${init}`, "initiative"]);
   const tracker = computeAdvantageFlagsSync(actor, {
     advantageFlags: [...names.advantageFlags, `flags.${system}.initiativeAdv`],

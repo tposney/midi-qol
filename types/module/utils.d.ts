@@ -839,10 +839,7 @@ export interface TargetACResult {
     contributions: TargetACContribution[];
     contributed: number;
 }
-/**
- * Whether the actor's Sharpshooter flag (dnd5e's or midi's) holds for an attack. The effects' expressions are read:
- * dnd5e coerces its Boolean character flags to true
- */
+/** dnd5e's or midi's flag. The effects' expressions are read: dnd5e coerces its Boolean character flags to true */
 export declare function sharpShooterHolds(actor: Actor.Implementation | null | undefined, data: Parameters<typeof createConditionData>[0]): boolean;
 /**
  * Compute the effective AC for a target, reconciling status-based cover with module-computed

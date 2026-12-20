@@ -112,7 +112,7 @@ export function cardStateSchema() {
     state: new SchemaField({
       // Workflow class: a card with none recorded is never rebuilt. Where it waits is worked out (Workflow.cardResumePoint)
       workflowClass: str(),
-      // The step the workflow is in (steps/steps.ts); its flow follows from its class (Workflow#flowId)
+      // Its flow follows from its class (Workflow#flowId)
       step: str(),
       stepChanges: new ArrayField(new ObjectField(), unset),
       stepMove: new ObjectField({ ...unset, nullable: true }),
@@ -160,7 +160,7 @@ export function cardStateSchema() {
 /** A card's records: by scene id, then token id */
 export type CardRecords = Record<string, Record<string, CardRecord>>;
 
-/** Where a token's record is written, by its uuid (`Scene.<id>.Token.<id>`): `system.midi.records.<sceneId>.<tokenId>`; the token may be gone */
+/** `system.midi.records.<sceneId>.<tokenId>`; the token may be gone */
 export function recordPathOfUuid(tokenUuid: string): string | undefined {
   const [type, sceneId, embedded, tokenId] = tokenUuid.split(".");
   return type === "Scene" && embedded === "Token" && sceneId && tokenId ? `system.midi.records.${sceneId}.${tokenId}` : undefined;
@@ -255,7 +255,6 @@ export function attackRollOf(message: { rolls?: readonly Roll[] } | undefined): 
 export interface CardState {
   /** The workflow's class; a card without one is never rebuilt */
   workflowClass?: string;
-  /** The step the use is in */
   step?: string;
   stepChanges?: object[]; stepMove?: object | null;
   isCritical?: boolean; isFumble?: boolean;

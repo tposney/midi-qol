@@ -39,7 +39,7 @@ export declare class CardStateStore {
      * (`workflow.saves.add(token)`), which no setter sees. Before each card write (Workflow#flushCardWrites).
      */
     syncTokenSets(): void;
-    /** The workflow's class or step (steps/steps.ts): written with the card's next flush, when it changes */
+    /** Written when it changes */
     setPlace(key: "workflowClass" | "step", value: string | undefined): void;
     /** The save facts by token uuid */
     saves(): ReadonlyMap<string, SaveFacts>;

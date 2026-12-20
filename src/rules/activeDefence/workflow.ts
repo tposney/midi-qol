@@ -99,7 +99,7 @@ export class ActiveDefenceWorkflow extends Workflow {
 
     const criticalTarget = 20 - (roll.options.criticalFailure ?? 1) + 1;
     const fumbleTarget = 20 - (roll.options.criticalSuccess ?? 20) + 1;
-    // The defence roll's mode is the attack's turned round, the same for every target
+    // The attack's mode turned round
     const attackMode = roll?.options?.advantageMode ?? D20Roll.ADV_MODE.NORMAL;
     const advantageMode = attackMode === D20Roll.ADV_MODE.ADVANTAGE ? D20Roll.ADV_MODE.DISADVANTAGE
       : attackMode === D20Roll.ADV_MODE.DISADVANTAGE ? D20Roll.ADV_MODE.ADVANTAGE : attackMode;
