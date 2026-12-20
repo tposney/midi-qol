@@ -4045,6 +4045,8 @@ export class Workflow {
     if (!triggeredActivity.hasAttack) foundry.utils.setProperty(usage, "midiOptions.isCritical", this.isCritical);
     foundry.utils.setProperty(usage, "midiOptions.workflowOptions.triggeringWorkflowId", this.id);
     foundry.utils.setProperty(usage, "midiOptions.workflowOptions.triggeringActivityUuid", this.activity.uuid);
+    const ability = spec.ability === "spellcasting" ? (this.item?.system as { availableAbilities?: Set<string> | null } | undefined)?.availableAbilities?.first() : spec.ability;
+    if (ability) foundry.utils.setProperty(usage, "midiOptions.workflowOptions.attackAbility", ability);
     if (spec.consume === false) foundry.utils.setProperty(usage, "consume", { resources: false, spellSlot: false, action: false });
     if (spec.placements?.length) Object.assign(usage, { create: { summons: true }, summons: { placements: spec.placements } });
     // The same spell's activity at the level it was cast at; the same activity with the damage type chosen (Chromatic Orb's leaps)
@@ -8028,6 +8030,8 @@ export type WorkflowOptions = InexactPartial<{
   rollAttackPerTarget: boolean;
   /** One target's use of an attack per target: its index among `count`, and the ammunition the first chose. */
   attackSplit: { index: number, count: number, ammunition?: string };
+  /** The attack and damage rolls' ability, in place of the activity's (the `use` action's `ability`: True Strike's) */
+  attackAbility: string;
   attackMode: string;
   attackRollDSN: boolean;
   autoConsumeResource: string;

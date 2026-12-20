@@ -210,6 +210,7 @@ export function registerMidiActionModels(): void {
     rollAs: select(F("useRollAs"), () => Object.fromEntries(["self", "firstTarget", "firstHitTarget", "firstMissedTarget", "firstSaveTarget", "firstFailedSaveTarget"].map(v => [v, say(`midi-qol.TriggeredActivityRollAsOptions.${v}`)]))),
     condition: new ConditionField({ ...opt, label: F("useCondition") }), consume: tri(F("useConsume")), configure: tri(F("useConfigure")), chain: formula(F("chain")),
     rollModifier: select(F("rollModifier"), words("use", "rollModifier", MODIFIERS)), rolls: rolls(), label: label(),
+    ability: select(F("useAbility"), () => ({ spellcasting: say("DND5E.Spellcasting"), ...configured("abilities")() })),
     // An ActivityOverTime change by name (an effect's turn), not an activity
     overtime: str(F("overtime")) }), { activity: "this" });
   model("cover", () => ({ level: select(F("cover"), words("cover", "level", ["none", "half", "threeQuarters", "total"])),

@@ -11,7 +11,7 @@ import type { Entry, EntryAction, FoundEntry } from "./types.js";
 import { branchesOf } from "./branches.js";
 import { activityOf, effectOf } from "./config.js";
 import { crossesArea, pointOf } from "../barrierUses.js";
-import { itemByUuid } from "./activityActions.js";
+import { itemActivity, itemByUuid } from "./activityActions.js";
 import type { Workflow } from "../../Workflow.js";
 import { applyingActivity } from "../effectSource.js";
 
@@ -210,10 +210,10 @@ export async function areaUseAction(run: ActionRun): Promise<boolean> {
   const state = areaOf(run);
   const token = run.context.target;
   if (!state || !token) return false;
-  // `item`: another item's (a cast choice's uuid: Glyph of Warding's stored spell), its activity named or its first
+  // `item`: another item's (a cast choice's uuid: Glyph of Warding's stored spell), its activity named, else the first of a type named, else its first
   const other = itemByUuid(run.action.item);
   const activity = other
-    ? activityOf(other, run.action.activity) ?? (other.system as { activities?: { contents: Activity[] } }).activities?.contents[0]
+    ? itemActivity(other, run.action.activity)
     : areaActivityOf(foundItem(run.found), run.action.activity, run.found.home === "activity" ? run.found.document as unknown as Activity : run.context.activity, run.found.entry.settings);
   const uuid = (activity as Named | undefined)?.uuid;
   if (!uuid) {

@@ -3714,6 +3714,7 @@
   "midi-qol.Entries.Field.nearWithTarget": "Near: the target too",
   "midi-qol.Entries.Field.nearDisposition": "Near: which creatures",
   "midi-qol.Entries.Field.useRollAs": "Rolled as",
+  "midi-qol.Entries.Field.useAbility": "Attack and damage ability",
   "midi-qol.Entries.Field.useCondition": "Only if (the first target as target)",
   "midi-qol.Entries.Field.chain": "Chain limit",
   "midi-qol.Entries.Field.useConsume": "Uses resources",

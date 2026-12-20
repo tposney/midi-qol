@@ -42,6 +42,8 @@ export interface TriggerSpec {
   anchor?: string;
   /** A summon activity's creatures created at these places, not placed by the user */
   placements?: { x: number, y: number, elevation?: number }[];
+  /** The attack and damage rolls' ability ("spellcasting": the triggering spell's): True Strike's weapon attack */
+  ability?: string;
 }
 
 /** The activity a trigger names: "this" (the triggering activity), on its item by id, then identifier, else by UUID */

@@ -282,7 +282,7 @@ registerChoiceKind("targets", { label: KIND_LABEL("targets"), preset: { source: 
 for (const [kind, from] of [["creatures", undefined], ["allies", ["allies"]], ["enemies", ["enemies"]]] as const)
   registerChoiceKind(kind, { label: KIND_LABEL(kind), preset: { source: "creatures", multi: true, ...(from ? { from: [...from] } : {}) } });
 // The creature's items: a rule's filter says which (Command's Drop: its equipped weapons, shields and focuses)
-registerChoiceKind("items", { label: KIND_LABEL("items"), preset: { source: "items", multi: true } });
+registerChoiceKind("items", { label: KIND_LABEL("items"), rememberable: true, preset: { source: "items", multi: true } });
 registerChoiceKind("number", {
   label: KIND_LABEL("number"),
   form: ({ declaration: d }, name, label) => `<div class="form-group"><label>${label}</label><input type="number" name="${name}" value="${Number(d.default ?? d.min ?? 0)}"

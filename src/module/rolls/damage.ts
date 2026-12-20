@@ -156,6 +156,8 @@ async function midiRollDamage(activity: Activity, wrapped: RollDamage, config: R
       setMessageTargets(message, workflow);
       // The workflow's attack mode as of the roll (hooks and macros above may change it); dnd5e builds the roll data from it
       config.attackMode = workflow.attackMode;
+      // An ability the caller named for the use (True Strike's): the damage's @mod follows it, as the attack's did
+      if (workflow.workflowOptions?.attackAbility) config.ability = workflow.workflowOptions.attackAbility;
       // The use's own damage roll only; bonuses that can be parts of the roll go in dnd5e's dialog when it shows
       if (config.midiOptions?.updateWorkflow !== false) await workflow.chooseDamageBonusesBeforeRoll({ inDialog: dialogShown(dialog.configure, config.event) });
       try {

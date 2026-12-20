@@ -374,6 +374,12 @@ async function midiRollAttack(activity: AttackActivityLike, wrapped: RollAttack,
     hookIds["dnd5e.preRollAttack"] = Hooks.on("dnd5e.preRollAttack", (rollConfig, dialogConfig) => {
       if (!isRollOf(rollConfig?.subject, activity)) return true;
       if (workflow.aborted) return false;
+      // An ability the caller named (True Strike's spellcasting ability): set after dnd5e kept only the activity's own
+      const suppliedAbility = workflow.workflowOptions?.attackAbility;
+      if (suppliedAbility) {
+        rollConfig.ability = suppliedAbility;
+        dialogConfig.options = { ...dialogConfig.options, abilityOptions: [{ value: suppliedAbility, label: CONFIG.DND5E.abilities[suppliedAbility]?.label ?? suppliedAbility }] };
+      }
       if (configSettings.checkTwoHanded && ["twoHanded", "offhand"].includes(rollConfig.attackMode)) {
         // @ts-expect-error no dnd5e-types
         if (activity.actor.system.attributes.ac?.shield > 0) {

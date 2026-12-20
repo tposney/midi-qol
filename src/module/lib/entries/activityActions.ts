@@ -45,6 +45,16 @@ export const itemByUuid = (item: unknown): Item.Implementation | undefined => {
   return found instanceof Item ? found as Item.Implementation : undefined;
 };
 
+/**
+ * A given item's activity (a cast choice's: Glyph of Warding's spell, True Strike's weapon): the one named (id,
+ * identifier or name), else the first of the type named ("attack"); none named ("this" or blank): its first
+ */
+export function itemActivity(item: Item.Implementation, ref: unknown): Activity | undefined {
+  const activities = (item.system as { activities?: { contents: Activity[], getByType(type: string): Activity[] } }).activities;
+  if (typeof ref !== "string" || !ref || ref === "this") return activities?.contents[0];
+  return activityOf(item, ref) ?? activities?.getByType(ref)[0];
+}
+
 /** An action naming an activity (`activity`: its id, identifier or name, or "this"; or an item by uuid) */
 export function isActivityRef(action: Record<string, unknown>): boolean {
   return (typeof action.activity === "string" && !!action.activity) || !!itemByUuid(action.item);

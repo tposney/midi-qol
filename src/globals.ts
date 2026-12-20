@@ -1750,6 +1750,7 @@ export type RollDialogConfig = {
       rendering?: unknown;
     };
     attackModeOptions?: string[];
+    abilityOptions?: { value: string, label: string }[];
     defaultButton?: string;
     advantageMode?: number;
     /** buildConfig callback for SkillTool/MidiRollChoiceDialog pattern */
