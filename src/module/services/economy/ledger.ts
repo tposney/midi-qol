@@ -189,7 +189,14 @@ function expiryDue(effect: ActiveEffect.Implementation): boolean {
   if (!combat?.started || !expiry || !expiry.endsWith("Start")) return false;
   const remaining = (effect.duration as { remaining?: number | null }).remaining;
   if (typeof remaining === "number" && Number.isFinite(remaining) && remaining > 0) return false;
-  return effect.isExpiryEvent("turnStart", { combat, round: combat.round, turn: combat.turn } as never);
+  if (effect.isExpiryEvent("turnStart", { combat, round: combat.round, turn: combat.turn } as never)) return true;
+  // The bearer's turn started since the window opened, and the combat has already moved on (turns advanced quickly)
+  if (expiry !== "turnStart" && expiry !== "targetStart") return false;
+  const start = (effect as unknown as { start?: { combat?: unknown, round?: number | null, turn?: number | null } | null }).start;
+  const bearer = combat.turns.findIndex(c => c.actor === effect.parent);
+  if (start?.combat !== combat || bearer < 0 || typeof start.round !== "number" || typeof start.turn !== "number") return false;
+  const [round, turn] = bearer > start.turn ? [start.round, bearer] : [start.round + 1, bearer];
+  return combat.round > round || (combat.round === round && (combat.turn ?? 0) >= turn);
 }
 
 /** Resolves once the effect is gone (or after `ms`): its expiry, already under way, removes it */
