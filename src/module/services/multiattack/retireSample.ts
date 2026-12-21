@@ -26,8 +26,19 @@ export function sampleCopies(): Holder[] {
     if ((items.length || effects.length) && !found.some(h => h.actor === actor)) found.push({ actor, items, effects });
   };
   for (const actor of game.actors ?? []) consider(actor);
-  for (const scene of game.scenes ?? []) for (const token of scene.tokens) if (!token.actorLink) consider(token.actor);
+  // An unlinked token is built (token.actor) only when its stored delta holds a copy: this runs at each load
+  for (const scene of game.scenes ?? []) for (const token of scene.tokens) if (!token.actorLink && deltaHoldsCopy(token)) consider(token.actor);
   return found;
+}
+
+type StoredItem = { system?: { identifier?: string }, effects?: WithChanges[] };
+/** Whether an unlinked token's stored delta adds or changes a copy (its actor's own copies are found on the actor) */
+function deltaHoldsCopy(token: TokenDocument.Implementation): boolean {
+  const delta: unknown = token._source.delta;
+  const stored: unknown = delta && typeof delta === "object" && "items" in delta ? delta.items : undefined;
+  if (!Array.isArray(stored)) return false;
+  const legRes = (effect: WithChanges) => (effect.changes ?? effect.system?.changes ?? []).some(change => change.key?.startsWith("flags.midi-qol.optional.LegRes"));
+  return (stored as StoredItem[]).some(item => item.system?.identifier === IDENTIFIER || (item.effects ?? []).some(legRes));
 }
 
 export async function removeSampleCopies(holders: Holder[] = sampleCopies()): Promise<number> {
