@@ -96,6 +96,10 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
         CoverCalculationOptions[module.id] = withOptionLabel(CoverCalculationOptions[module.id], `${i18n(CoverCalculationOptions[module.id])} - ${notInstalled}`);
       }
     });
+    if (!installedModules.get("roll-call")) {
+      const notInstalled = game.i18n?.format("MODMANAGE.DepNotInstalled", { missing: "" }) ?? "";
+      CoverCalculationOptions["roll-call"] = withOptionLabel(CoverCalculationOptions["roll-call"], `${i18n(CoverCalculationOptions["roll-call"])} - ${notInstalled}`);
+    }
     // Mark walledtemplates option as "not installed" when the module is not active
     const autoTargetOptionsLocalized: SelectOptions = foundry.utils.duplicate(autoTargetOptions);
     if (!installedModules.get("walledtemplates")) {
@@ -129,6 +133,9 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
           break;
         case "rer":
           if (!installedModules.get("epic-rolls-5e")) rollNPCSavesOptionsLocalized[key] = withOptionLabel(rollNPCSavesOptions[key], `${i18n(rollNPCSavesOptions[key])} - ${notInstalled}`);
+          break;
+        case "rc":
+          if (!installedModules.get("roll-call")) rollNPCSavesOptionsLocalized[key] = withOptionLabel(rollNPCSavesOptions[key], `${i18n(rollNPCSavesOptions[key])} - ${notInstalled}`);
       }
 
     }
@@ -144,6 +151,9 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
           break;
         case "rer":
           if (!installedModules.get("epic-rolls-5e")) playerRollSavesOptionsLocalized[key] = withOptionLabel(playerRollSavesOptionsLocalized[key], `${i18n(playerRollSavesOptionsLocalized[key])} - ${notInstalled}`);
+          break;
+        case "rc":
+          if (!installedModules.get("roll-call")) playerRollSavesOptionsLocalized[key] = withOptionLabel(playerRollSavesOptionsLocalized[key], `${i18n(playerRollSavesOptionsLocalized[key])} - ${notInstalled}`);
       }
     };
 

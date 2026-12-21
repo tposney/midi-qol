@@ -791,6 +791,17 @@ export class TroubleShooter extends HandlebarsApplicationMixin(ApplicationV2) {
           });
         }
         break;
+      case "roll-call":
+        if (!(installedModules.get("roll-call") && game.modules.get("roll-call")?.api?.cover?.enabled)) {
+          data.problems.push({
+            moduleId: "roll-call",
+            severity: installedModules.get("roll-call") ? "Warn" : "Error",
+            problemSummary: "You must enable the 'roll-call' module and its Cover to use the 'Roll Call' option for 'Calculate Cover'",
+            problemDetail: "With Roll Call's cover set to combat only, this also shows outside combat",
+            fixer: "Enable the 'roll-call' module and turn on Cover in its settings"
+          });
+        }
+        break;
     }
 
     switch (configSettings.autoTarget) {
@@ -827,6 +838,16 @@ export class TroubleShooter extends HandlebarsApplicationMixin(ApplicationV2) {
         problemSummary: "You must enable the 'flash-rolls-5e' module to use the 'Flash Token Bar' option for 'Roll NPC/Player Saves'",
         problemDetail: undefined,
         fixer: "Enable the 'flash-rolls-5e' module"
+      });
+    }
+    if (!(installedModules.get("roll-call") && game.modules.get("roll-call")?.api?.requestsEnabled)
+      && (configSettings.playerRollSaves === "rc" || configSettings.rollNPCSaves === "rc" || configSettings.rollNPCLinkedSaves === "rc")) {
+      data.problems.push({
+        moduleId: "roll-call",
+        severity: "Error",
+        problemSummary: "You must enable the 'roll-call' module and its Roll Bar to use the 'Roll Call' option for 'Roll NPC/Player Saves'",
+        problemDetail: undefined,
+        fixer: "Enable the 'roll-call' module and turn on Roll Bar in its settings"
       });
     }
   }

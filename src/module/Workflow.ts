@@ -133,7 +133,7 @@ import { restoredUse, useChangesJson } from "./lib/useChanges.js";
 import { SECTION_TEMPLATES, USAGE_MESSAGE_TYPE, cardSaveRoll, type MidiCardSection, type SectionName } from "./ChatClasses/UsageCardMessage.js";
 import { MidiSummonActivity } from "./activities/SummonActivity.js";
 import { activityHasScaledTargetCount, computeActivityTemplateTargets, computeOffLevelTemplateTargets, createActivityTemplateRegions, postTemplateConfirmTargets, regionShapeOrigin, setDamageRollMinTerms } from "./activities/activityHelpers.js";
-import { Activity, Dnd5eChatMessage, ActivitySave, ActivityCheck, ActivityUseConfiguration, DamageDescription, DamageListEntry, TokenOrDocument, DND5ETargetDescriptor, CombinedTargetDescriptor, ActivityEffectData, QueueSaveRollOptions, SaveDetails, ProcessTargetSaveContext, ModuleIntegrationFlags, ModuleIntegrationRequests, MonksTokenBarRequest, FlashRollsRequest, EpicRollsRequest, RollProcessConfig, RollDialogConfig } from "../globals.js";
+import { Activity, Dnd5eChatMessage, ActivitySave, ActivityCheck, ActivityUseConfiguration, DamageDescription, DamageListEntry, TokenOrDocument, DND5ETargetDescriptor, CombinedTargetDescriptor, ActivityEffectData, QueueSaveRollOptions, SaveDetails, ProcessTargetSaveContext, ModuleIntegrationFlags, ModuleIntegrationRequests, MonksTokenBarRequest, FlashRollsRequest, EpicRollsRequest, RollCallRequest, RollCallRow, RollProcessConfig, RollDialogConfig } from "../globals.js";
 import { AnyMutableObject, AnyObject, EmptyObject, InexactPartial } from "fvtt-types/utils";
 import Token = foundry.canvas.placeables.Token;
 import { MidiTransformActivity } from "./activities/TransformActivity.js";
@@ -3157,6 +3157,7 @@ export class Workflow {
       let monksId = Hooks.on("updateChatMessage", this.monksSavingCheck.bind(this));
       //@ts-expect-error flash-rolls-5e custom hook
       let flashId = Hooks.on("flash-rolls-5e.rollComplete", this.flashSavingCheck.bind(this));
+      let rollCallId = Hooks.on("rollCall.requestRolled", this.rollCallSavingCheck.bind(this));
       try {
         const saveDisplay = saveDisplayMode();
         await this.checkSaves(saveDisplay !== "allShow");
@@ -3169,6 +3170,7 @@ export class Workflow {
         Hooks.off("updateChatMessage", monksId);
         //@ts-expect-error flash-rolls-5e custom hook
         Hooks.off("flash-rolls-5e.rollComplete", flashId);
+        Hooks.off("rollCall.requestRolled", rollCallId);
         this.clearSaveCoverPending();
       }
       if (debugEnabled > 1) debug("Check Saves: ", this.saveRequests, this.saveTimeouts, this.saves);
@@ -6139,6 +6141,7 @@ export class Workflow {
     gmMonksTB: boolean | undefined;
     gmFlashTB: boolean | undefined;
     gmRER: boolean | undefined;
+    gmRollCall: boolean | undefined;
     playerChat: boolean;
   } {
     let player = playerFor(target);
@@ -6152,6 +6155,7 @@ export class Workflow {
     let gmMonksTB: boolean | undefined;
     let gmFlashTB: boolean | undefined;
     let gmRER: boolean | undefined;
+    let gmRollCall: boolean | undefined;
     const playerChat = !player?.isGM && ["chat"].includes(configSettings.playerRollSaves);
 
     if (player?.isGM) {
@@ -6162,6 +6166,8 @@ export class Workflow {
       gmMonksTB = flagRollType !== "tool" && installedModules.get("monks-tokenbar") && monksTBSetting;
       gmFlashTB = installedModules.get("flash-rolls-5e") && flashTBSetting;
       gmRER = installedModules.get("epic-rolls-5e") && epicRollsSetting;
+      const rollCallSetting = targetDocument?.isLinked ? configSettings.rollNPCLinkedSaves === "rc" : configSettings.rollNPCSaves === "rc";
+      gmRollCall = rollCallSetting && this.rollCallTakesRequests();
       GMprompt = targetDocument?.isLinked ? configSettings.rollNPCLinkedSaves : configSettings.rollNPCSaves;
 
       promptPlayer = !["auto", "autoDialog"].includes(GMprompt as string);
@@ -6172,12 +6178,18 @@ export class Workflow {
         gmFlashTB = false;
         GMprompt = false;
         gmRER = false;
+        gmRollCall = false;
         promptPlayer = false;
         showRollDialog = false;
       }
     }
 
-    return { player: player ?? undefined, promptPlayer, showRollDialog, GMprompt, gmMonksTB, gmFlashTB, gmRER, playerChat };
+    return { player: player ?? undefined, promptPlayer, showRollDialog, GMprompt, gmMonksTB, gmFlashTB, gmRER, gmRollCall, playerChat };
+  }
+
+  /** Whether Roll Call can post request cards: with its Roll Bar off, midi rolls the saves itself */
+  rollCallTakesRequests(): boolean {
+    return !!installedModules.get("roll-call") && !!game.modules.get("roll-call")?.api?.requestsEnabled;
   }
 
   /**
@@ -6231,10 +6243,10 @@ export class Workflow {
 
     if (position) {
       // Cover calculation from a point (coverOrigin, template center, etc.)
-      if (["levelsautocover", "tokencover"].includes(configSettings.optionalRules.coverCalculation)
+      if (["levelsautocover", "tokencover", "roll-call"].includes(configSettings.optionalRules.coverCalculation)
         && installedModules.get(configSettings.optionalRules.coverCalculation)) {
         // From the template's origin, the caster making it: AutoCover's point source, Alternative Token Cover's
-        // calculator for the caster standing there
+        // calculator for the caster standing there, Roll Call's lines from the point itself
         moduleCoverBonus = computeCoverBonus(this.token, target, this.activity,
           { origin: { x: position.x, y: position.y, elevation: originElevation } });
       } else if (configSettings.optionalRules.coverCalculation === "simplecover5e"
@@ -6467,6 +6479,19 @@ export class Workflow {
   }
 
   /**
+   * Build a Roll Call save request for a target. With several abilities, skills or tools to choose from, the
+   * advantage depends on the choice, so midi works it out when the token rolls.
+   */
+  buildRollCallRequest(target: TokenOrDocument, saveDetails: AnyMutableObject): RollCallRequest {
+    const byChoice = !!saveDetails.advantageByChoice;
+    return {
+      token: getTokenDocument(target)?.uuid ?? "",
+      advantage: byChoice ? undefined : saveDetails.advantage as boolean | undefined,
+      disadvantage: byChoice ? undefined : saveDetails.disadvantage as boolean | undefined,
+    };
+  }
+
+  /**
    * Dispatch save requests to Monks Token Bar
    */
   dispatchMonksTokenBarSaves(
@@ -6648,6 +6673,68 @@ export class Workflow {
         fn(failed());
       }
     });
+  }
+
+  /**
+   * Dispatch save requests to Roll Call: one card, or one each when the players' and the GM's rolls have different message
+   * modes. A card with only the GM's rolls, not public, is whispered to the GMs.
+   */
+  dispatchRollCallSaves(
+    requestsPlayer: RollCallRequest[],
+    requestsGM: RollCallRequest[],
+    rollType: string,
+    rollAbilities: string[],
+    rollSkills: string[],
+    rollTools: string[],
+    rollDC: number | undefined
+  ): void {
+    if (requestsPlayer.length + requestsGM.length === 0) return;
+    // A tool or skill check also lists the ability it is rolled with; its key is the tool or skill
+    const keys = rollType === "skill" ? rollSkills : rollType === "tool" ? rollTools : rollAbilities;
+    const types = keys.length > 0 ? keys.map(key => `${rollType}:${key}`) : ["dice:1d20"];
+    const challengeVisible = challengeVisibleToPlayers(this.actor);
+
+    // Roll Call has no in-character mode
+    const cardMode = (mode: string) => mode === "ic" ? "public" : mode;
+    const playerMode = cardMode(this.playerSaveMessageMode());
+    let gmMode = cardMode(this.defaultSaveMessageMode());
+    // As midi's own NPC save message, kept to the GM when players don't see this card's challenge
+    if ((this.activity.midiProperties?.rollMode ?? "default") === "default" && !challengeVisible && gmMode === "public") gmMode = "gm";
+    const byMode: Record<string, RollCallRequest[]> = {};
+    if (requestsPlayer.length > 0) byMode[playerMode] = [...requestsPlayer];
+    if (requestsGM.length > 0) byMode[gmMode] = [...(byMode[gmMode] ?? []), ...requestsGM];
+
+    const { isMagicSave, saveItemUuid, saveActivityUuid, itemCardUuid } = this.saveDetails ?? {};
+    for (const [rollMode, tokenData] of Object.entries(byMode)) {
+      const hideFromPlayers = rollMode !== "public" && tokenData.every(request => requestsGM.includes(request));
+      timedAwaitExecuteAsGM("rollCallSaves", {
+        tokenData,
+        whisper: hideFromPlayers ? ChatMessage.getWhisperRecipients("GM").map(u => u.id) : [],
+        types,
+        dc: rollDC,
+        showDC: challengeVisible && !["whisper", "gmOnly"].includes(saveDisplayMode()),
+        rollMode,
+        flavor: this.item?.name ?? "",
+        source: this.id,
+        rollConfig: { midiOptions: { workflowId: this.id, isMagicSave, saveItemUuid, saveActivityUuid, itemCardUuid } }
+      }).then((rows: RollCallRow[] | undefined) => {
+        // Rolls the hook hasn't delivered yet
+        for (const row of rows ?? []) this.rollCallSavingCheck(undefined, { ...row, source: this.id });
+      }).catch((err: unknown) => {
+        const message = "Roll Call save request failed";
+        error(message, err);
+        TroubleShooter.recordError(err, message);
+      }).finally(() => {
+        // A deleted card, or a token Roll Call can't roll for, counts as a failed save rather than leaving the save waiting
+        for (const { token } of tokenData) {
+          const requestId = token.split(".").pop() ?? "";
+          const fn = this.saveRequests[requestId];
+          if (!fn) continue;
+          delete this.saveRequests[requestId];
+          fn(new Roll("-1").evaluateSync({ strict: false }));
+        }
+      });
+    }
   }
 
   /**
@@ -6891,7 +6978,7 @@ export class Workflow {
     const { type: rollType, abilities: rollAbilities, skills: rollSkills, tools: rollTools, action: rollAction } = rollInfo;
     const { whisper, showRoll, showRollDialog, simulate } = displayOptions;
     const { player, GMprompt, playerChat } = playerInfo;
-    const { playerMonksTB, playerFlashTB, playerEpicRolls, gmMonksTB, gmFlashTB, gmRER } = moduleFlags;
+    const { playerMonksTB, playerFlashTB, playerEpicRolls, playerRollCall, gmMonksTB, gmFlashTB, gmRER, gmRollCall } = moduleFlags;
     // Check for friendly roll first
     const friendlyRoll = this.getFriendlyTargetRoll(saveDetails as { isFriendly: boolean });
     if (friendlyRoll) {
@@ -6931,6 +7018,18 @@ export class Workflow {
 
       const requests = player?.isGM ? moduleRequests.epic.gm : moduleRequests.epic.player;
       requests.push(this.buildEpicRollsRequest(target, saveDetails));
+      return { promise, requestCard: undefined };
+    }
+
+    // Roll Call
+    if ((!player?.isGM && playerRollCall) || (player?.isGM && gmRollCall)) {
+      const promise = new Promise<Roll[] | Roll | null>((resolve) => {
+        let requestId = target.id ?? foundry.utils.randomID();
+        this.saveRequests[requestId] = resolve;
+      });
+
+      const requests = player?.isGM ? moduleRequests.rollCall.gm : moduleRequests.rollCall.player;
+      requests.push(this.buildRollCallRequest(target, saveDetails));
       return { promise, requestCard: undefined };
     }
 
@@ -7172,7 +7271,7 @@ export class Workflow {
   }
 
   /**
-   * Compute module integration settings for save rolls (Monks TB, Flash Rolls, Epic Rolls)
+   * Compute module integration settings for save rolls (Monks TB, Flash Rolls, Epic Rolls, Roll Call)
    */
   computeModuleIntegrationSettings(simulate: boolean, flagRollType: string): {
     flags: ModuleIntegrationFlags;
@@ -7181,20 +7280,24 @@ export class Workflow {
     const playerMonksTB = !simulate && flagRollType !== "tool" && !!installedModules.get("monks-tokenbar") && configSettings.playerRollSaves === "mtb";
     const playerFlashTB = !simulate && !!installedModules.get("flash-rolls-5e") && configSettings.playerRollSaves === "ftb";
     const playerEpicRolls = !simulate && !!installedModules.get("epic-rolls-5e") && configSettings.playerRollSaves === "rer";
+    const playerRollCall = !simulate && configSettings.playerRollSaves === "rc" && this.rollCallTakesRequests();
 
     return {
       flags: {
         playerMonksTB,
         playerFlashTB,
         playerEpicRolls,
+        playerRollCall,
         gmMonksTB: false,  // Set per-target in determineTargetRollSettings
         gmFlashTB: false,
-        gmRER: false
+        gmRER: false,
+        gmRollCall: false
       },
       requests: {
         monks: { player: [], gm: [] },
         flash: { player: [], gm: [] },
-        epic: { player: [], gm: [] }
+        epic: { player: [], gm: [] },
+        rollCall: { player: [], gm: [] }
       }
     };
   }
@@ -7349,7 +7452,7 @@ export class Workflow {
     }
 
     const { flags: moduleFlags, requests: moduleRequests } = this.computeModuleIntegrationSettings(simulate, flagRollType ?? "");
-    const { playerMonksTB, playerFlashTB, playerEpicRolls } = moduleFlags;
+    const { playerMonksTB, playerFlashTB, playerEpicRolls, playerRollCall } = moduleFlags;
     // A magical effect (the 2024 rules): a spell's, a magic item's (dnd5e's Magical property), or one its activity marks magical
     const isMagicSave = !!((this.item.type as string) === "spell" || (this.item.system as { properties?: Set<string> }).properties?.has("mgc")
       || this.activity.midiProperties?.magicEffect);
@@ -7384,7 +7487,7 @@ export class Workflow {
         });
 
         // Determine roll settings for this target
-        const { player, showRollDialog, GMprompt, gmMonksTB, gmFlashTB, gmRER, playerChat } =
+        const { player, showRollDialog, GMprompt, gmMonksTB, gmFlashTB, gmRER, gmRollCall, playerChat } =
           this.determineTargetRollSettings(target, flagRollType, simulate);
 
         this.saveDetails = saveDetails;
@@ -7426,9 +7529,11 @@ export class Workflow {
             playerMonksTB,
             playerFlashTB,
             playerEpicRolls,
+            playerRollCall,
             gmMonksTB: gmMonksTB ?? false,
             gmFlashTB: gmFlashTB ?? false,
-            gmRER: gmRER ?? false
+            gmRER: gmRER ?? false,
+            gmRollCall: gmRollCall ?? false
           },
           moduleRequests
         });
@@ -7454,6 +7559,10 @@ export class Workflow {
     this.dispatchEpicRollsSaves(
       moduleRequests.epic.player, moduleRequests.epic.gm,
       rollType ?? "save", rollDC
+    );
+    this.dispatchRollCallSaves(
+      moduleRequests.rollCall.player, moduleRequests.rollCall.gm,
+      rollType ?? "save", rollAbilities, rollSkills, rollTools, rollDC
     );
 
     if (debugEnabled > 1) debug("check saves: requests are ", this.saveRequests)
@@ -7580,6 +7689,17 @@ export class Workflow {
     // Kept on the card: Flash Rolls may delete its save messages once rolled
     foundry.utils.setProperty(data.roll, `options.${MODULE_ID}.external`, "flash-rolls-5e");
     func(data.roll);
+  }
+
+  rollCallSavingCheck(_message: ChatMessage.Implementation | undefined, row: RollCallRow) {
+    const func = this.saveRequests[row.tokenId];
+    if (row.source !== this.id || !row.roll || !func) return;
+    delete this.saveRequests[row.tokenId];
+    const roll = Roll.fromJSON(JSON.stringify(row.roll));
+    if (this.saveDetails?.advantageByChoice) foundry.utils.setProperty(roll, "options.midiChosenId", row.type.split(":")[1]);
+    // Kept on the card: Roll Call posts no save messages
+    foundry.utils.setProperty(roll, `options.${MODULE_ID}.external`, "roll-call");
+    func(roll);
   }
 
   async callDamageHooksAndMacros(damages: DamageListEntry, token: TokenOrDocument) {
@@ -9389,6 +9509,7 @@ export class TrapWorkflow extends Workflow {
     let monksId = Hooks.on("updateChatMessage", this.monksSavingCheck.bind(this));
     //@ts-expect-error flash-rolls-5e custom hook
     let flashId = Hooks.on("flash-rolls-5e.rollComplete", this.flashSavingCheck.bind(this));
+    let rollCallId = Hooks.on("rollCall.requestRolled", this.rollCallSavingCheck.bind(this));
     try {
       const saveDisplay = saveDisplayMode();
       await this.checkSaves(saveDisplay !== "allShow");
@@ -9399,6 +9520,7 @@ export class TrapWorkflow extends Workflow {
       Hooks.off("updateChatMessage", monksId);
       //@ts-expect-error flash-rolls-5e custom hook
       Hooks.off("flash-rolls-5e.rollComplete", flashId);
+      Hooks.off("rollCall.requestRolled", rollCallId);
       this.clearSaveCoverPending();
     }
     if (debugEnabled > 1) debug("Check Saves: renderChat message hooks length ", Hooks.events["renderChatMessageHTML"]?.length);

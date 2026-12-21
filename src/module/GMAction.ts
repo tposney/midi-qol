@@ -14,7 +14,7 @@ import { actorEmbeddedByPath, repointCopiedDependentsSource } from "./lib/MidiDe
 import { queueUndoData, startUndoWorkflow, _removeMostRecentWorkflow, _undoMostRecentWorkflow, undoTillWorkflow, _queueUndoDataDirect, addUndoChatCards } from "./undo.js";
 import { TroubleShooter } from "./apps/TroubleShooter.js";
 import { StatUpdateMessage } from "./RollStats.js";
-import { DamageApplicationOptions, DamageDescription, DamageListEntry, DamageModDisplay, MonksTokenBarRequest, MoveTokenOptions, RollDialogConfig, RollMessageConfig, RollProcessConfig, SaveDetails, TeleportTokenDestination } from "../globals.js";
+import { DamageApplicationOptions, DamageDescription, DamageListEntry, DamageModDisplay, MonksTokenBarRequest, MoveTokenOptions, RollCallRequest, RollCallRow, RollDialogConfig, RollMessageConfig, RollProcessConfig, SaveDetails, TeleportTokenDestination } from "../globals.js";
 
 export let socketlibSocket: any = undefined;
 let traitList = { di: "", dr: "", dv: "", dm: "", da: "" };
@@ -55,6 +55,7 @@ export let setupSocket = () => {
   socketlibSocket.register("localActivityOverTimeEffect", _localActivityOverTimeEffect);
   socketlibSocket.register("monksTokenBarSaves", monksTokenBarSaves);
   socketlibSocket.register("flashTokenBarSaves", flashTokenBarSaves);
+  socketlibSocket.register("rollCallSaves", rollCallSaves);
   socketlibSocket.register("moveToken", _moveToken);
   socketlibSocket.register("moveTokenAwayFromPoint", _moveTokenAwayFromPoint);
   socketlibSocket.register("teleportToken", _teleportToken);
@@ -962,6 +963,23 @@ function monksTokenBarSaves(data: {
       rollmode: data.rollMode,
       dc: data.dc,
     });
+}
+
+/** Post a Roll Call request card, and once every token has rolled or the card is deleted return its rows */
+async function rollCallSaves(data: {
+  tokenData: RollCallRequest[];
+  whisper: string[];
+  types: string[];
+  dc?: number;
+  showDC: boolean;
+  rollMode: string;
+  flavor: string;
+  source: string;
+  rollConfig: RollProcessConfig;
+}): Promise<RollCallRow[] | undefined> {
+  const { tokenData, ...options } = data;
+  const result = await game.modules.get("roll-call")?.api?.requestRoll(tokenData, { ...options, silent: true });
+  return result?.results;
 }
 
 function flashTokenBarSaves(data: {

@@ -4323,6 +4323,21 @@ function autoCoverBonus(tier: AutoCoverTier): number {
   return { none: 0, half: HALF_COVER, threeQuarters: THREE_QUARTERS_COVER, total: TOTAL_COVER }[tier];
 }
 
+/** Roll Call's cover from the attacker, or from `origin` (a template's), to the target; 0 when Roll Call isn't giving cover or fails */
+function rollCallCoverBonus(attacker: TokenOrDocument | undefined, target: TokenOrDocument, origin?: CoverPosition): number {
+  const api = installedModules.get("roll-call") ? game.modules.get("roll-call")?.api?.cover : undefined;
+  const source = origin ?? attacker;
+  if (!api?.enabled || !source) return 0;
+  try {
+    return [0, HALF_COVER, THREE_QUARTERS_COVER, TOTAL_COVER][api.getCover(source, target, { attacker }).cover] ?? 0;
+  } catch (err) {
+    const message = "Roll Call cover check";
+    error(message, err);
+    TroubleShooter.recordError(err, message);
+    return 0;
+  }
+}
+
 export function computeCoverBonus(attackerIn: TokenOrDocument | undefined, targetIn: TokenOrDocument, activity?: Activity,
   options: { position?: CoverPosition, origin?: CoverPosition } = {}): number {
   let attacker = attackerIn instanceof TokenDocument ? attackerIn.object : attackerIn;
@@ -4332,6 +4347,8 @@ export function computeCoverBonus(attackerIn: TokenOrDocument | undefined, targe
     activity = undefined;
     foundry.utils.logCompatibilityWarning("computeCoverBonus(attacker, target, item) is deprecated in favor of computeCoverBonus(attacker, target, activity)");
   }
+  // Roll Call reads token documents, so either token can be on a level this client hasn't drawn
+  if (configSettings.optionalRules.coverCalculation === "roll-call") return rollCallCoverBonus(attacker ?? attackerIn, target ?? targetIn, options.origin);
   if (!target) return 0;
   // AutoCover can measure from an origin (a template's) without an attacker; Alternative Token Cover needs the attacker
   if (configSettings.optionalRules.coverCalculation === "levelsautocover") {
