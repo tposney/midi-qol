@@ -97,12 +97,34 @@ async function fillFrom(item: Item.Implementation, notify: boolean): Promise<Mat
   return match;
 }
 
-/** Every item in the world (actors, unlinked tokens, the Items directory) that lacks its rules text. */
+/** The ids of the items an unlinked token's stored delta adds or changes whose description says it has no rules text */
+function deltaItemsLackingRulesText(token: TokenDocument.Implementation): string[] {
+  const delta: unknown = token._source.delta;
+  const stored: unknown = delta && typeof delta === "object" && "items" in delta ? delta.items : undefined;
+  if (!Array.isArray(stored)) return [];
+  const lacking = (data: { system?: { description?: { value?: unknown } } }) => typeof data.system?.description?.value === "string" && PLACEHOLDER.test(data.system.description.value);
+  return (stored as { _id?: string, system?: { description?: { value?: unknown } } }[]).filter(lacking).flatMap(data => data._id ? [data._id] : []);
+}
+
+/**
+ * Every item in the world (actors, unlinked tokens, the Items directory) that lacks its rules text. An unlinked
+ * token's items are its actor's (found there) and those its delta adds or changes: read from the stored delta, since
+ * `token.actor` builds the token's actor, and the TroubleShooter asks this at each load for every token of every scene.
+ * Only a token whose delta holds such an item is built, for the item itself.
+ */
 export function itemsLackingRulesText(): Item.Implementation[] {
   const items = new Set<Item.Implementation>();
   const add = (actor: Actor.Implementation | null | undefined) => { for (const item of actor?.items ?? []) if (lacksRulesText(item)) items.add(item); };
   for (const actor of game.actors ?? []) add(actor);
-  for (const scene of game.scenes ?? []) for (const token of scene.tokens) if (!token.actorLink) add(token.actor);
+  for (const scene of game.scenes ?? []) {
+    for (const token of scene.tokens) {
+      if (token.actorLink) continue;
+      for (const id of deltaItemsLackingRulesText(token)) {
+        const item = token.actor?.items.get(id);
+        if (item && lacksRulesText(item)) items.add(item);
+      }
+    }
+  }
   for (const item of game.items ?? []) if (lacksRulesText(item)) items.add(item);
   return [...items];
 }
