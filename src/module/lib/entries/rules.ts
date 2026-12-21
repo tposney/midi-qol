@@ -95,12 +95,16 @@ export function aliasOf(identifier: string | undefined): string | undefined {
   return aliasIndex.get(identifier);
 }
 
-/** The identifiers an item's rules and overlays are looked up under: its own, then the one it is an alias of */
-export function ruleIdentifiers(item: ItemLike | undefined | null): string[] {
-  const identifier = item ? systemOf(item).identifier : undefined;
+/** The identifiers rules and overlays are looked up under for an item's identifier: it, then the one it is an alias of */
+export function identifierLookups(identifier: string | undefined): string[] {
   if (!identifier) return [];
   const alias = aliasOf(identifier);
   return alias ? [identifier, alias] : [identifier];
+}
+
+/** The identifiers an item's rules and overlays are looked up under: its own, then the one it is an alias of */
+export function ruleIdentifiers(item: ItemLike | undefined | null): string[] {
+  return identifierLookups(item ? systemOf(item).identifier : undefined);
 }
 
 export function registerRule(source: string, rule: Rule, { appliesTo }: { appliesTo?: (item: ItemLike) => boolean } = {}): () => void {

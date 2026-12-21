@@ -1,5 +1,5 @@
 import { MODULE_ID } from "../../../midi-qol.js";
-import { automatedBy, byPriority, identifierMatchable, isNarrowed, onAliasesChanged, ruleIdentifiers, declareSourcePriority, defaultSourcePriority, registerRule, ruleFor, ruleFromOverlay, ruleSources, scopeFits, scopeMisfits, missingActivities, overlayScope, standing, RULE_SOURCES_SETTING, sourceOn, sourcePriority, forgetStoredSources, storedSources, type OverlayChange, type OverlayFlag, type SourceChoice, type OverlayRemoval } from "./rules.js";
+import { automatedBy, byPriority, identifierLookups, identifierMatchable, isNarrowed, onAliasesChanged, ruleIdentifiers, declareSourcePriority, defaultSourcePriority, registerRule, ruleFor, ruleFromOverlay, ruleSources, scopeFits, scopeMisfits, missingActivities, overlayScope, standing, RULE_SOURCES_SETTING, sourceOn, sourcePriority, forgetStoredSources, storedSources, type OverlayChange, type OverlayFlag, type SourceChoice, type OverlayRemoval } from "./rules.js";
 import type { Entry } from "./types.js";
 import { invalidateEntryHomes } from "./engine.js";
 import { activityEntries, ENTRIES_PATH } from "./homes.js";
@@ -189,12 +189,42 @@ export function overlayMisfits(item: Item.Implementation): { overlay: Item.Imple
     .map(o => ({ overlay: o.item, source: o.source, missing: missingActivities(overlayScope(o.item), item) })));
 }
 
-/** How many items in the world the overlay acts on now (actors' items, and unlinked tokens' on any scene) */
+/** The items an unlinked token's stored delta adds, changes or deletes (a deleted one is only its id and a tombstone) */
+function deltaItems(token: TokenDocument.Implementation): { _id: string, system?: { identifier?: unknown } }[] {
+  const delta: unknown = token._source.delta;
+  const stored: unknown = delta && typeof delta === "object" && "items" in delta ? delta.items : undefined;
+  return Array.isArray(stored) ? (stored as { _id?: unknown, system?: { identifier?: unknown } }[]).filter((data): data is { _id: string, system?: { identifier?: unknown } } => typeof data._id === "string") : [];
+}
+
+/**
+ * How many items in the world the overlay acts on now (actors' items, and unlinked tokens' on any scene). A token's
+ * items are its actor's, less those its delta changes or deletes, plus those its delta holds. Only a token whose delta
+ * holds an item of an identifier the overlay is looked up under is built (token.actor), for that item: building one
+ * costs ~20 ms, and the stored identifier is the built item's.
+ */
 export function overlayReach(overlay: Item.Implementation): number {
-  const actors = new Set<Actor.Implementation>(game.actors ?? []);
-  for (const scene of game.scenes ?? []) for (const token of scene.tokens) if (!token.actorLink && token.actor) actors.add(token.actor);
+  const reached = (item: Item.Implementation | undefined) => !!item && overlayItemFor(item) === overlay && overlayStands(item);
+  const lookups = new Set([...overlaysByIdentifier].filter(([, list]) => list.some(o => o.item === overlay)).map(([identifier]) => identifier));
+  const mayReach = (data: { system?: { identifier?: unknown } }) => {
+    const identifier = data.system?.identifier;
+    return typeof identifier === "string" && identifierLookups(identifier).some(id => lookups.has(id));
+  };
+  const byActor = new Map<string, Set<string>>();
   let count = 0;
-  for (const actor of actors) for (const item of actor.items) if (overlayItemFor(item) === overlay && overlayStands(item)) count++;
+  for (const actor of game.actors ?? []) {
+    const ids = new Set(actor.items.filter(item => reached(item)).map(item => item.id ?? ""));
+    if (actor.id) byActor.set(actor.id, ids);
+    count += ids.size;
+  }
+  for (const scene of game.scenes ?? []) {
+    for (const token of scene.tokens) {
+      const base = !token.actorLink && token.actorId ? byActor.get(token.actorId) : undefined;
+      if (!base) continue;
+      const changed = deltaItems(token);
+      count += base.size - changed.filter(data => base.has(data._id)).length;
+      for (const data of changed) if (mayReach(data) && reached(token.actor?.items.get(data._id))) count++;
+    }
+  }
   return count;
 }
 

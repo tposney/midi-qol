@@ -855,6 +855,13 @@ shipped `cost` also has a `label`). Empowered and Seeking are offered after a ro
   Example (the Swallow overlay: damage the swallower takes this turn, kept on the creature):
   `{ type: "counter", name: "swallowedDamage", add: "@event.total", where: "creature" }`, then a `save` with
   `if: "(counts.swallowedDamage ?? 0) >= config.regurgitate"`.
+- **An amount from another item of the creature** (its uses, level, charges): `@identifiedItems.<identifier>.<field>` in a
+  formula, `identifiedItems['<identifier>']` in a condition (the first item of that identifier, its roll data; the
+  target's as `target.identifiedItems`). A missing item leaves the `@` path unreplaced and the roll fails, so give the
+  rule an `if` for it. Example (Regeneration, Vespian Hydral: 2d6 per active head, the Active Heads item's uses):
+  ```js
+  { type: "heal", formula: "(2 * @identifiedItems.active-heads.uses.value)d6", to: "self", if: "!!identifiedItems['active-heads']" }
+  ```
 - **Hide a token from players, or show it**: `show` (`to`, `hidden`: true by default, `false`, or `"toggle"`). With
   Midi QOL World an object's rule also hides or shows the scene's documents (`documents`, `hidden: "follow"`).
 

@@ -5733,6 +5733,16 @@ function rollKindOf(messageData: unknown): string | undefined {
 }
 
 /** A value of a condition's data worked out when first read, then kept (most conditions read few of them) */
+/**
+ * Items' condition data by identifier, the first item of each (as dnd5e's identifiedItems): another item's values in a
+ * rule's formula, `@identifiedItems.active-heads.uses.value`
+ */
+function byIdentifier(items: { identifier?: unknown }[]): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const item of items) if (typeof item.identifier === "string" && item.identifier && !(item.identifier in out)) out[item.identifier] = item;
+  return out;
+}
+
 function lazyValue(object: object, key: string, make: () => unknown): void {
   let made: unknown, done = false;
   Object.defineProperty(object, key, { get: () => { if (!done) { made = make(); done = true; } return made; },
@@ -5881,6 +5891,7 @@ export function createConditionData(data: {
   // Every item's roll data: costly, and few conditions ask (read when first asked for)
   lazyValue(rollData, "items", () => actor?.items?.map(i => itemConditionData(i)) ?? []);
   lazyValue(rollData, "equippedItems", () => (rollData.items as { equipped?: boolean }[]).filter(i => i.equipped));
+  lazyValue(rollData, "identifiedItems", () => byIdentifier(rollData.items as { identifier?: unknown }[]));
   rollData.worldTime = game.time?.worldTime;
   try {
     if (data.target) {
@@ -5911,6 +5922,7 @@ export function createConditionData(data: {
         lazyValue(conditionTarget, "effects", () => (theTargetActor?.appliedEffects ?? []).map(effect => ({ name: effect.name, origin: effect.origin ?? undefined, statuses: [...effect.statuses] })));
         lazyValue(conditionTarget, "items", () => theTargetActor?.items?.map(i => itemConditionData(i as Item.Implementation)) ?? []);
         lazyValue(conditionTarget, "equippedItems", () => (conditionTarget.items as { equipped?: boolean }[]).filter(i => i.equipped));
+        lazyValue(conditionTarget, "identifiedItems", () => byIdentifier(conditionTarget.items as { identifier?: unknown }[]));
         rollData.target.saved = data.workflow?.saves.has(theTarget);
         rollData.target.failedSave = data.workflow?.failedSaves.has(theTarget);
         rollData.target.superSaver = data.workflow?.superSavers.has(theTarget);

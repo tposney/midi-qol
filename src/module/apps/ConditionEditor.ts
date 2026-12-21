@@ -75,6 +75,7 @@ function buildConditionCompletions(api: any, parent?: Actor | Item | null): Reco
   completions.options = { type: "property", detail: "object", info: "Roll options passed to the evaluation" };
   completions.items = { type: "property", detail: "array", info: "All actor item roll data (array)" };
   completions.equippedItems = { type: "property", detail: "array", info: "Equipped item roll data (array)" };
+  completions.identifiedItems = { type: "property", detail: "object", info: "Item roll data by identifier (identifiedItems['active-heads'].uses.value; @identifiedItems.active-heads.uses.value in a formula)" };
   completions.worldTime = { type: "property", detail: "number", info: "Current world time (game.time.worldTime)" };
 
   // { get system(), ...target.getRollData() }: getRollData() puts abilities, attributes... at its root
@@ -93,6 +94,7 @@ function buildConditionCompletions(api: any, parent?: Actor | Item | null): Reco
       kinds: { type: "property", detail: "Set<string>", info: kindsInfo("the target") },
       items: { type: "property", detail: "array", info: "Target's item roll data" },
       equippedItems: { type: "property", detail: "array", info: "Target's equipped item roll data" },
+      identifiedItems: { type: "property", detail: "object", info: "Target's item roll data by identifier" },
       saved: { type: "property", detail: "boolean", info: "Whether target passed the save" },
       failedSave: { type: "property", detail: "boolean", info: "Whether target failed the save" },
       superSaver: { type: "property", detail: "boolean", info: "Whether target is a super saver" },
@@ -202,6 +204,7 @@ function buildBlocklyCategories(api: any): Record<string, Record<string, any>> {
     canSee: { type: "property", detail: "boolean", info: "Whether actor can see the target" },
     canSense: { type: "property", detail: "boolean", info: "Whether actor can sense the target" },
     equippedItems: { type: "property", detail: "object[]", info: "Actor's equipped items (item.getRollData() format)", children: buildArrayItemChildren() },
+    identifiedItems: { type: "property", detail: "object", info: "Actor's items by identifier (item.getRollData() format)" },
     isAttuned: { type: "property", detail: "boolean", info: "Whether the triggering item is attuned" },
     items: { type: "property", detail: "object[]", info: "Actor's items (item.getRollData() format)", children: buildArrayItemChildren() },
     tokenUuid: { type: "property", detail: "string", info: "Actor's token document UUID" },
@@ -218,6 +221,7 @@ function buildBlocklyCategories(api: any): Record<string, Record<string, any>> {
     "target.canSee": { type: "property", detail: "boolean", info: "Whether target can see the attacker" },
     "target.canSense": { type: "property", detail: "boolean", info: "Whether target can sense the attacker" },
     "target.equippedItems": { type: "property", detail: "object[]", info: "Target's equipped items (item.getRollData() format)", children: buildArrayItemChildren() },
+    "target.identifiedItems": { type: "property", detail: "object", info: "Target's items by identifier (item.getRollData() format)" },
     "target.failedSave": { type: "property", detail: "boolean", info: "Whether target failed the save" },
     "target.isCombatTurn": { type: "property", detail: "boolean", info: "Whether it's the target's combat turn" },
     "target.isHit": { type: "property", detail: "boolean", info: "Whether target was hit by the attack" },
