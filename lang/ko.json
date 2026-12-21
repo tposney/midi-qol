@@ -125,9 +125,7 @@
         "all": "All"
     },
     "midi-qol.autoCheckHitOptions": {
-        "none": "없음",
-        "all": "확인 - 모두가 결과 확인",
-        "whisper": "확인 - GM만이 봄"
+        "none": "없음"
     },
     "midi-qol.autoTargetOptions": {
         "none": "없음",
@@ -138,11 +136,13 @@
         "dfqol": "DF QOL 사용"
     },
     "midi-qol.autoCheckSavesOptions": {
-        "none": "비사용",
-        "allNoRoll": "내성 굴림 - 모두가 결과만을 확인",
-        "all": "내성 굴림 - 모두가 결과 + 내성 굴림 확인",
-        "whisper": "내성 굴림 - GM만이 확인",
-        "allShow": "내성 굴림 - 모두가 결과 + 굴림"
+        "none": "비사용"
+    },
+    "midi-qol.saveResultsOptions": {
+        "dice": "내성 굴림 - 모두가 결과 + 굴림",
+        "total": "내성 굴림 - 모두가 결과 + 내성 굴림 확인",
+        "outcome": "내성 굴림 - 모두가 결과만을 확인",
+        "gm": "내성 굴림 - GM만이 확인"
     },
     "midi-qol.rangeTargetOptions": {
         "none": "없음",

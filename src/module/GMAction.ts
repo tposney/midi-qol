@@ -1752,8 +1752,8 @@ async function createDamageCard(
       type: DAMAGE_MESSAGE_TYPE,
       system: {
         playerView, doHits, autoApplyDamage: data.autoApplyDamage, forceApply: data.forceApply,
-        showNPC: ["npcplayerresults", "npcplayerbuttons"].includes(configSettings.playerDamageCard),
-        playerButtons: ["playerbuttons", "npcplayerbuttons"].includes(configSettings.playerDamageCard),
+        showNPC: configSettings.playerDamageCard === "npcplayerresults",
+        playerButtons: !!configSettings.playerDamageButtons,
         origin: damageCardOrigin(data.chatCardUuid)
       } satisfies DamageCardOptions & { origin: string | null },
       flags: { [MODULE_ID]: { ...prepareDamageListForFlag(tokenDataList), damageRecord: DAMAGE_RECORD_VERSION, actorUuid: data.actorUuid } }

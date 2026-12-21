@@ -114,10 +114,7 @@
     "all": "Tutto"
 },
 "midi-qol.autoCheckHitOptions": {
-    "none": "Nessuno",
-    "all": "Check - tutti vedono il risultato",
-    "whisper": "Check - solo il DM vede risultati",
-    "gmOnly": "Check - solo il DM vede tutto"
+    "none": "Nessuno"
 },
 "midi-qol.autoTargetOptions": {
     "none": "Nessuno",
@@ -130,12 +127,13 @@
     "walledtemplates": "Usa Modelli con Muri"
 },
 "midi-qol.autoCheckSavesOptions": {
-    "none": "Spento",
-    "allNoRoll": "TS - Tutti vedono solo il risultato",
-    "all": "TS - Tutti vedono il risultato + il Tiro Salvezza",
-    "whisper": "TS - solo il DM vede",
-    "allShow": "TS - Tutti vedono il Risultato + i Tiri",
-    "gmOnly": "TS - solo il DM vede tutto"
+    "none": "Spento"
+},
+"midi-qol.saveResultsOptions": {
+    "dice": "TS - Tutti vedono il Risultato + i Tiri",
+    "total": "TS - Tutti vedono il risultato + il Tiro Salvezza",
+    "outcome": "TS - Tutti vedono solo il risultato",
+    "gm": "TS - solo il DM vede"
 },
 "midi-qol.rangeTargetOptions": {
     "none": "Nessuno",
@@ -164,9 +162,7 @@
 "midi-qol.playerDamageCardOptions": {
     "none": "Non mostrare",
     "playerresults": "Mostra risultati del giocatore",
-    "playerbuttons": "Mostra risultati del giocatore + pulsanti",
-    "npcplayerresults": "Mostra risultati del giocatore e del PNG",
-    "npcplayerbuttons": "Mostra risultati del giocatore e del PNG + pulsanti"
+    "npcplayerresults": "Mostra risultati del giocatore e del PNG"
 },
 "midi-qol.removeButtonsOptions": {
     "off": "Spento",
@@ -560,12 +556,9 @@
 "midi-qol.Flanked": "Fiancheggiato",
 "midi-qol.Flanking": "Fiancheggiamento",
 "midi-qol.RollAlternate.Name": "Sposta la formula del tiro al tooltip",
-"midi-qol.RollAlternate.Hint": "Usa una visualizzazione alternativa del tiro sulla scheda unificata, spostando la formula del tiro al tooltip e opzionalmente aggiungendo l'attribuzione del vantaggio",
 "midi-qol.RollAlternateOptions": {
   "off": "tooltip predefinito",
-  "formula": "Formula -> tooltip",
-  "adv": "Attribuzione del vantaggio",
-  "formulaadv": "Formula -> tooltip + attribuzione del vantaggio"
+  "formula": "Formula -> tooltip"
 },
 "midi-qol.OptionalCritRule.Name": "Margine di tiro critico",
 "midi-qol.OptionalCritRule.Hint": "(Regola della Casa) I Tiri di Attacco superiori a questa soglia sopra la CA sono critici. -1 disattiva",

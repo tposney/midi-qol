@@ -1,3 +1,4 @@
+import { MIDI_MESSAGE_TYPES } from "../lib/cardKind.js";
 import { entries, serviceProblems, type ServiceProblem } from "../api/services.js";
 import { automationReport } from "../lib/entries/overlays.js";
 import { removeWorldTerm, vocabularyReport, type VocabularyTermRow } from "../lib/entries/vocabulary.js";
@@ -15,8 +16,6 @@ const { ApplicationV2, DialogV2, HandlebarsApplicationMixin } = foundry.applicat
 
 const minimumMidiVersion = "11.0.7";
 
-/** midi's chat message types (dnd5e's usage card carries midi's data model) */
-const MIDI_MESSAGE_TYPES = ["usage", "midi-qol.damage", "midi-qol.note"];
 
 /** The world's chat messages of midi's types that fail their data model */
 function invalidMidiMessages(): ChatMessage.Implementation[] {

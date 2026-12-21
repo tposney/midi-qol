@@ -6,6 +6,10 @@ import { buildDamageCardContext, DamageListContextEntry, processUndoDamageCard }
 import { USAGE_MESSAGE_TYPE } from "./UsageCardMessage.js";
 import { NOTE_MESSAGE_TYPE } from "./CardNoteMessage.js";
 import { messagesFrom } from "../lib/cardState.js";
+import { settingsOf, viewerOf } from "../lib/viewer.js";
+import { PlayerView } from "../apps/PlayerView.js";
+import { midiCardKind } from "../lib/cardKind.js";
+import { playersSeeFor } from "../lib/playersSee.js";
 
 /** Registered at setup, once dnd5e's base class is on `game.dnd5e`. */
 export let MidiDamageMessageData: any;
@@ -56,9 +60,19 @@ export function setupDamageCardMessage() {
             template: "modules/midi-qol/templates/damage-results.html"
         }, { inplace: false }));
 
+        /**
+         * Shown to players, whose NPCs' damage, with buttons: as stored when the card was made; for a View as a player
+         * copy, as the settings panel's unsaved values have it
+         */
+        get shownToPlayers(): { playerView: boolean, showNPC: boolean, playerButtons: boolean } {
+            if (!settingsOf(this.parent)) return { playerView: this.playerView, showNPC: this.showNPC, playerButtons: this.playerButtons };
+            const see = playersSeeFor(this.parent);
+            return { playerView: see.playerDamageCard !== "none", showNPC: see.playerDamageCard === "npcplayerresults", playerButtons: see.playerDamageButtons };
+        }
+
         /** Players see the card through a narrower template; the GM always sees the full one. */
         get asPlayer(): boolean {
-            return this.playerView && !game.user?.isGM;
+            return this.shownToPlayers.playerView && !viewerOf(this.parent).isGM;
         }
 
         get template() {
@@ -77,8 +91,7 @@ export function setupDamageCardMessage() {
             playerButtons?: boolean;
         }> {
             return buildDamageCardContext(this.parent, {
-                playerView: this.playerView, doHits: this.doHits, autoApplyDamage: this.autoApplyDamage,
-                forceApply: this.forceApply, showNPC: this.showNPC, playerButtons: this.playerButtons
+                ...this.shownToPlayers, doHits: this.doHits, autoApplyDamage: this.autoApplyDamage, forceApply: this.forceApply
             }, this.asPlayer);
         }
 
@@ -117,33 +130,22 @@ function deleteLinkedDamageCards(message: ChatMessage.Implementation, options: o
     }, 0);
 }
 
-function isDamageCardData(system: unknown): system is { playerView: boolean } {
-    return !!MidiDamageMessageData && system instanceof MidiDamageMessageData;
-}
-
-/** Render a damage card as a player sees it, midi's per-viewer stripping included. */
-async function renderAsPlayer(message: ChatMessage.Implementation): Promise<HTMLElement> {
-    Object.defineProperty(game.user, "isGM", { get: () => false, configurable: true });
-    try { return await message.renderHTML(); } finally { Reflect.deleteProperty(game.user!, "isGM"); }
-}
-
-/** GM chat context-menu entry: show a damage card as players see it. */
+/** GM chat context-menu entry: a midi card or damage card in View as a player */
 export function addViewAsPlayerOption(_app: unknown, options: ContextMenuEntryV14[]) {
     const messageOf = (li: HTMLElement) => game.messages?.get(li.dataset.messageId ?? "");
     options.push({
-        label: "midi-qol.DamageCardViewAsPlayer",
-        icon: "fa-solid fa-user",
-        visible: li => !!game.user?.isGM && messageOf(li)?.type === DAMAGE_MESSAGE_TYPE,
-        onClick: async (_event, li) => {
-            const message = messageOf(li);
-            if (!message) return;
-            const html = await renderAsPlayer(message);
-            const shown = isDamageCardData(message.system) && message.system.playerView;
-            foundry.applications.api.DialogV2.prompt({
-                window: { title: shown ? "midi-qol.DamageCardPlayerView" : "midi-qol.DamageCardPlayerViewHidden" },
-                content: html.outerHTML,
-                rejectClose: false
-            });
+        label: "midi-qol.PlayerView.Menu.Name",
+        icon: "fa-solid fa-user-secret",
+        visible: li => !!game.user?.isGM && isPreviewed(messageOf(li)),
+        onClick: (_event, li) => {
+            const id = li.dataset.messageId;
+            if (id) void new PlayerView({ messageIds: [id] }).render({ force: true });
         }
     });
+}
+
+/** A card View as a player draws: midi's usage cards and its damage cards */
+export function isPreviewed(message: ChatMessage.Implementation | undefined): boolean {
+    const kind = midiCardKind(message);
+    return kind === "usage" || kind === "damage";
 }

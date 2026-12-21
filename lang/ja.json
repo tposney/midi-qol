@@ -114,10 +114,7 @@
     "all": "すべて"
   },
   "midi-qol.autoCheckHitOptions": {
-    "none": "オフ",
-    "all": "結果を全員に通知",
-    "whisper": "結果をGMのみに通知",
-    "gmOnly": "全情報をGMのみに通知"
+    "none": "オフ"
   },
   "midi-qol.autoTargetOptions": {
     "none": "オフ",
@@ -130,12 +127,13 @@
     "walledtemplates": "Walled Templatesを使用"
   },
   "midi-qol.autoCheckSavesOptions": {
-    "none": "オフ",
-    "allNoRoll": "成否を全員に通知",
-    "all": "成否を全員に通知＋達成値も表示",
-    "allShow": "成否を全員に通知＋出目も表示",
-    "whisper": "結果をGMのみに通知",
-    "gmOnly": "全情報をGMのみに通知"
+    "none": "オフ"
+  },
+  "midi-qol.saveResultsOptions": {
+    "dice": "成否を全員に通知＋出目も表示",
+    "total": "成否を全員に通知＋達成値も表示",
+    "outcome": "成否を全員に通知",
+    "gm": "結果をGMのみに通知"
   },
   "midi-qol.rangeTargetOptions": {
     "none": "オフ",
@@ -164,9 +162,7 @@
   "midi-qol.playerDamageCardOptions": {
     "none": "表示しない",
     "playerresults": "PCへのダメージを表示",
-    "playerbuttons": "PCへのダメージを表示＋ボタン",
-    "npcplayerresults": "PCとNPCのダメージを表示",
-    "npcplayerbuttons": "PCとNPCのダメージを表示＋ボタン"
+    "npcplayerresults": "PCとNPCのダメージを表示"
   },
   "midi-qol.removeButtonsOptions": {
     "off": "オフ",
@@ -563,12 +559,9 @@
   "midi-qol.Flanked": "被挟撃",
   "midi-qol.Flanking": "挟撃",
   "midi-qol.RollAlternate.Name": "ロール式をツールチップに移動する",
-  "midi-qol.RollAlternate.Hint": "代替ダメージのロール式をツールチップに表示します。またオプションで有利フラグ追加します。",
   "midi-qol.RollAlternateOptions": {
     "off": "標準のツールチップ",
-    "formula": "ロール式→ツールチップ",
-    "adv": "有利フラグ",
-    "formulaadv": "ロール式→ツールチップ＋有利フラグ"
+    "formula": "ロール式→ツールチップ"
   },
   "midi-qol.OptionalCritRule.Name": "AC差分によるクリティカル",
   "midi-qol.OptionalCritRule.Hint": "（ハウスルール）ACをこの値だけ上回った攻撃をクリティカルとして扱います。無効にする場合は“-1”を指定してください。",

@@ -1,5 +1,6 @@
 import { defineService, reportServiceProblem } from "../../api/services.js";
-import { configSettings, safeGetGameSetting } from "../../settings.js";
+import { countsAsPlayer, playersSee, playersSeeFor } from "../../lib/playersSee.js";
+import { playersSeeRule, saveDetailRule } from "../../lib/playersSeeRules.js";
 
 /*
  * revealPolicy (single): what a user may learn of a use. midi's display settings are the default provider (dnd5e's
@@ -14,11 +15,12 @@ import { configSettings, safeGetGameSetting } from "../../settings.js";
  * result), "attacker" (what acts on a creature, for its reaction prompt: by default, unless the creature can't see it),
  * "resistances" (a target's resistances, immunities and vulnerabilities as its damage shows them) and "hpState" (the
  * hit points a target lost or gained: by default its owners, and others as Player Damage Card shows them), and
- * "hiddenAttacker" (a hidden token acting: by default only its owners; asked per viewer by the cues).
+ * "hiddenAttacker" (a hidden token acting: by default only its owners; asked per viewer by the cues), "hitTargets" (who an
+ * attack was made at). "Player" in midi's rules is lib/playersSee.ts countsAsPlayer (a player owner, or the exceptions).
  * Names are the tokenNames service's. `saveDetail` says how much of a visible save is shown.
  */
 
-export type RevealSubject = "challenge" | "saveResult" | "hitResult" | "ac" | "tableResult" | "attacker" | "resistances" | "hpState" | "hiddenAttacker";
+export type RevealSubject = "challenge" | "saveResult" | "hitResult" | "ac" | "hitTargets" | "tableResult" | "attacker" | "resistances" | "hpState" | "hiddenAttacker";
 export type SaveDetail = "outcome" | "total" | "dice";
 
 export interface RevealQuery {
@@ -35,7 +37,7 @@ export interface RevealQuery {
   seen?: boolean;
 }
 
-export interface SaveDetailQuery { user?: User.Implementation, caster?: Actor.Implementation, playerOwned: boolean }
+export interface SaveDetailQuery { user?: User.Implementation, caster?: Actor.Implementation, playerOwned: boolean, card?: ChatMessage.Implementation }
 
 export interface RevealPolicyProvider {
   /** May `user` learn this? undefined: leave it to midi's settings */
@@ -50,54 +52,34 @@ declare module "../../api/services.js" {
 
 export let revealPolicyService: ReturnType<typeof defineService<RevealPolicyProvider>>;
 
-/* midi's settings: the default provider */
-
-/** How save results are shown (Auto Check Saves). */
-function saveMode(): string { return configSettings.autoCheckSaves; }
-
-function challengeToPlayers(caster: Actor.Implementation | undefined): boolean {
-  switch (safeGetGameSetting("dnd5e", "challengeVisibility")) {
-    case "all": return true;
-    case "player": return !!caster?.hasPlayerOwner;
-    default: return false;
-  }
-}
-
-/** Player Damage Card: a player character's damage is shown to players with any card, an NPC's with the NPC options */
-function damageCardShows(target: Actor.Implementation | undefined): boolean {
-  const card = configSettings.playerDamageCard ?? "none";
-  if (card === "none") return false;
-  return target?.hasPlayerOwner ? true : card.startsWith("npc");
-}
-
+/* midi's settings: the default provider (lib/playersSeeRules.ts on the effective settings, lib/playersSee.ts) */
 function owns(user: User.Implementation, actor: Actor.Implementation | undefined): boolean {
   return !!actor && actor.testUserPermission(user, "OWNER");
 }
+
+/** The settings that apply: the card's (its scene, a View as a player copy's unsaved values), else the viewed scene's */
+const settingsFor = (card: ChatMessage.Implementation | undefined) => card ? playersSeeFor(card) : playersSee();
 
 export function midiReveals(query: RevealQuery): boolean {
   const { subject, user, caster, target } = query;
   if (user.isGM) return true;
   switch (subject) {
-    case "challenge": return owns(user, caster) || challengeToPlayers(caster);
-    case "saveResult": {
-      if (["gmOnly", "whisper"].includes(saveMode())) return false;
-      if (query.playerOwned) return safeGetGameSetting("dnd5e", "challengeVisibility") !== "none";
-      return owns(user, caster) || challengeToPlayers(caster);
-    }
-    case "hitResult": return configSettings.autoCheckHit !== "whisper";
-    case "ac": return true;
     case "tableResult": return true;
     case "attacker": return query.seen !== false;
-    case "resistances": case "hpState": return owns(user, target) || damageCardShows(target);
     case "hiddenAttacker": return owns(user, caster);
+    case "challenge": case "saveResult": case "hitResult": case "ac": case "hitTargets": case "resistances": case "hpState": {
+      const see = settingsFor(query.card);
+      return playersSeeRule(see, subject, {
+        isGM: false, ownsCaster: owns(user, caster), ownsTarget: owns(user, target),
+        casterIsPlayer: countsAsPlayer(caster, see), targetIsPlayer: query.playerOwned ?? countsAsPlayer(target, see)
+      });
+    }
     default: return true;
   }
 }
 
 export function midiSaveDetail(query: SaveDetailQuery): SaveDetail {
-  const mode = saveMode();
-  if (query.playerOwned || mode === "allShow") return "dice";
-  return mode === "allNoRoll" ? "outcome" : "total";
+  return saveDetailRule(settingsFor(query.card), query.playerOwned);
 }
 
 export function defineRevealPolicyService() {

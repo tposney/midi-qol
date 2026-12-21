@@ -1,6 +1,7 @@
 import { cardSourceActor } from "./cardState.js";
 import { reveals, revealedSaveDetail } from "../services/revealPolicy/service.js";
-import { configSettings, safeGetGameSetting } from "../settings.js";
+import { safeGetGameSetting } from "../settings.js";
+import { playersSee, playersSeeFor } from "./playersSee.js";
 
 /**
  * Asked of the reveal policy (services/revealPolicy), whose default provider is the rule below.
@@ -11,9 +12,15 @@ import { configSettings, safeGetGameSetting } from "../settings.js";
  * "none". midi's save display then decides how much of a visible result is shown.
  */
 
-/** How save results are shown (Auto Check Saves). */
-export function saveDisplayMode(): string {
-  return configSettings.autoCheckSaves;
+export type SaveDisplayLevel = "none" | "dice" | "total" | "outcome" | "gm";
+/**
+ * How saves are shown: "none" when midi doesn't check them, else Save results (lib/playersSee.ts, a scene's level
+ * applied; for a card, its scene and a View as a player copy's unsaved values)
+ */
+export function saveDisplayLevel(scene?: Scene.Implementation | null, card?: ChatMessage.Implementation | null): SaveDisplayLevel {
+  const see = card ? playersSeeFor(card) : playersSee(scene);
+  if (see.autoCheckSaves === "none") return "none";
+  return (["dice", "total", "outcome", "gm"].includes(see.saveResults) ? see.saveResults : "total") as SaveDisplayLevel;
 }
 
 /** The actor whose challenge a card is: the one that used the activity. */
@@ -23,8 +30,8 @@ export function cardActor(card: ChatMessage.Implementation | null | undefined): 
 }
 
 /** Whether `user` sees the challenge of a card used by `caster`. */
-export function challengeVisible(caster: Actor.Implementation | null | undefined, user: User.Implementation | null | undefined = game.user): boolean {
-  return reveals({ subject: "challenge", user, caster: caster ?? undefined });
+export function challengeVisible(caster: Actor.Implementation | null | undefined, user: User.Implementation | null | undefined = game.user, card?: ChatMessage.Implementation): boolean {
+  return reveals({ subject: "challenge", user, caster: caster ?? undefined, card });
 }
 
 /** Whether players who don't own `caster` see the challenge of a card it used. */
@@ -37,17 +44,17 @@ export function challengeVisibleToPlayers(caster: Actor.Implementation | null | 
 }
 
 /** Whether `user` sees a target's save result on a card used by `caster`; `playerOwned`: the target has a player owner. */
-export function canSeeSaveResult(caster: Actor.Implementation | null | undefined, playerOwned: boolean, user: User.Implementation | null | undefined = game.user): boolean {
-  return reveals({ subject: "saveResult", user, caster: caster ?? undefined, playerOwned });
+export function canSeeSaveResult(caster: Actor.Implementation | null | undefined, playerOwned: boolean, user: User.Implementation | null | undefined = game.user, card?: ChatMessage.Implementation): boolean {
+  return reveals({ subject: "saveResult", user, caster: caster ?? undefined, playerOwned, card });
 }
 
 /** Whether `user` sees a player character's save outcome: as canSeeSaveResult, or its owner unless whisper/gmOnly (as dnd5e shows a roll's challenge to its roller). */
-export function canSeePlayerOutcome(caster: Actor.Implementation | null | undefined, target: Actor.Implementation | null | undefined, user: User.Implementation | null | undefined = game.user): boolean {
-  if (canSeeSaveResult(caster, true, user)) return true;
-  return !!(target && user && target.testUserPermission(user, "OWNER")) && !["gmOnly", "whisper"].includes(saveDisplayMode());
+export function canSeePlayerOutcome(caster: Actor.Implementation | null | undefined, target: Actor.Implementation | null | undefined, user: User.Implementation | null | undefined = game.user, card?: ChatMessage.Implementation): boolean {
+  if (canSeeSaveResult(caster, true, user, card)) return true;
+  return !!(target && user && target.testUserPermission(user, "OWNER")) && saveDisplayLevel(undefined, card) !== "gm";
 }
 
 /** How much of a visible save a player sees: the dice for player characters and allShow, else the total or just the outcome. */
-export function saveDetail(playerOwned: boolean): "outcome" | "total" | "dice" {
-  return revealedSaveDetail({ playerOwned });
+export function saveDetail(playerOwned: boolean, card?: ChatMessage.Implementation): "outcome" | "total" | "dice" {
+  return revealedSaveDetail({ playerOwned, card });
 }

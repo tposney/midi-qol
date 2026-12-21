@@ -164,14 +164,8 @@
   },
   "midi-qol.autoCheckHitOptions": {
     "none": "Nenhum",
-    "all": "Verificar (todos veem o resultado)",
-    "whisper": "Verificar (apenas Mestre vê o resultado)",
-    "gmOnly": "Verificar (apenas Mestre vê rolagem e resultado)",
     "expandedHints": {
-      "none": "Não há verificação automática de acertos. Os acertos devem ser julgados manualmente pelo Mestre.",
-      "all": "O Midi QOL verifica automaticamente as jogadas de ataque contra a CA do alvo. Todos os jogadores veem os resultados de acerto/erro.",
-      "whisper": "O Midi QOL verifica automaticamente as jogadas de ataque contra a CA do alvo. Apenas o Mestre vê os resultados de acerto/erro.",
-      "gmOnly": "O Midi QOL verifica automaticamente as jogadas de ataque contra a CA do alvo. Apenas o Mestre vê a jogada de ataque e os resultados."
+      "none": "Não há verificação automática de acertos. Os acertos devem ser julgados manualmente pelo Mestre."
     }
   },
   "midi-qol.fastForwardOptions.attack": "Jogadas de Ataque",
@@ -224,18 +218,20 @@
   },
   "midi-qol.autoCheckSavesOptions": {
     "none": "Desativado",
-    "allNoRoll": "Salvaguarda (todos veem resultado)",
-    "all": "Salvaguarda (todos veem resultado + total salvaguarda)",
-    "whisper": "Salvaguarda (apenas Mestre vê resultados e rolagens)",
-    "allShow": "Salvaguarda (todos veem resultado + rolagens)",
-    "gmOnly": "Salvaguarda (apenas Mestre vê qualquer resultado)",
     "expandedHints": {
-      "none": "Sem salvaguardas automáticas. As salvaguardas devem ser feitas manualmente.",
-      "allNoRoll": "O Midi QOL rola automaticamente as salvaguardas. Todos os jogadores veem os resultados de sucesso/falha, mas não o total da rolagem.",
-      "all": "O Midi QOL rola automaticamente as salvaguardas. Todos os jogadores veem os resultados de sucesso/falha e o total da rolagem.",
-      "allShow": "O Midi QOL rola automaticamente as salvaguardas. Todos os jogadores veem os resultados de sucesso/falha, o total da rolagem e o detalhamento completo da rolagem.",
-      "whisper": "O Midi QOL rola automaticamente as salvaguardas. Apenas o Mestre vê os resultados e os detalhes da rolagem.",
-      "gmOnly": "O Midi QOL rola automaticamente as salvaguardas. Apenas o Mestre vê qualquer coisa relacionada às salvaguardas."
+      "none": "Sem salvaguardas automáticas. As salvaguardas devem ser feitas manualmente."
+    }
+  },
+  "midi-qol.saveResultsOptions": {
+    "dice": "Salvaguarda (todos veem resultado + rolagens)",
+    "total": "Salvaguarda (todos veem resultado + total salvaguarda)",
+    "outcome": "Salvaguarda (todos veem resultado)",
+    "gm": "Salvaguarda (apenas Mestre vê resultados e rolagens)",
+    "expandedHints": {
+      "dice": "O Midi QOL rola automaticamente as salvaguardas. Todos os jogadores veem os resultados de sucesso/falha, o total da rolagem e o detalhamento completo da rolagem.",
+      "total": "O Midi QOL rola automaticamente as salvaguardas. Todos os jogadores veem os resultados de sucesso/falha e o total da rolagem.",
+      "outcome": "O Midi QOL rola automaticamente as salvaguardas. Todos os jogadores veem os resultados de sucesso/falha, mas não o total da rolagem.",
+      "gm": "O Midi QOL rola automaticamente as salvaguardas. Apenas o Mestre vê os resultados e os detalhes da rolagem."
     }
   },
   "midi-qol.rangeTargetOptions": {
@@ -265,9 +261,7 @@
   "midi-qol.playerDamageCardOptions": {
     "none": "Não Exibir",
     "playerresults": "Exibir Resultados de Jogador",
-    "playerbuttons": "Exibir Resultados de Jogador + Botões",
-    "npcplayerresults": "Exibir Resultados de Jogador e PNJ",
-    "npcplayerbuttons": "Exibir Resultados de Jogador e PNJ + Botões"
+    "npcplayerresults": "Exibir Resultados de Jogador e PNJ"
   },
   "midi-qol.removeButtonsOptions": {
     "off": "Desativado",
@@ -609,9 +603,6 @@
   "midi-qol.invisible": "Invisível",
   "midi-qol.hidden": "Escondido",
   "midi-qol.DamageCardUndoHeader": "Desfazer",
-  "midi-qol.DamageCardViewAsPlayer": "Visualizar como Jogador",
-  "midi-qol.DamageCardPlayerView": "Visão do Jogador",
-  "midi-qol.DamageCardPlayerViewHidden": "Visão do Jogador (Não Exibida aos Jogadores)",
   "midi-qol.DamageCardApplyHeader": "Aplicar",
   "midi-qol.DamageCardAll": "Todos",
   "midi-qol.RollStats": "Estatísticas",
@@ -840,12 +831,9 @@
   "midi-qol.FlankingBonusOptions.4": "+4 para atingir",
   "midi-qol.FlankingBonusOptions.5": "+5 para atingir",
   "midi-qol.RollAlternate.Name": "Mover Fórmula de Rolagem para Dica",
-  "midi-qol.RollAlternate.Hint": "Move a fórmula da rolagem para o detalhamento expandido da rolagem. As opções de identificação das fontes de vantagem também listam nesse detalhamento as origens da vantagem/desvantagem. Essas opções estão obsoletas, pois o ícone de informações ao lado do rótulo da rolagem já exibe essas informações.",
   "midi-qol.RollAlternateOptions": {
     "off": "Dica Padrão",
-    "formula": "Fórmula -> Dica",
-    "adv": "Atribuição de Vantagem (Obsoleto)",
-    "formulaadv": "Fórmula -> Dica + Atribuição de Vantagem (Obsoleto)"
+    "formula": "Fórmula -> Dica"
   },
   "midi-qol.OptionalCritRule.Name": "Margem de rolagem crítica",
   "midi-qol.OptionalCritRule.Hint": "(Regra da Casa) Rolagens de ataque na quantidade configurada acima da CA são críticos. Desabilitado em -1.",

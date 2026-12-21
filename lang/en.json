@@ -287,14 +287,10 @@
   },
   "midi-qol.autoCheckHitOptions": {
     "none": "None",
-    "all": "Check - all see result",
-    "whisper": "Check - only GM sees results",
-    "gmOnly": "Check - only GM sees anything",
+    "all": "On",
     "expandedHints": {
       "none": "No automatic hit checking. Hits must be adjudicated manually by the GM.",
-      "all": "Midi-qol automatically checks attack rolls against target AC. All players see hit/miss results.",
-      "whisper": "Midi-qol automatically checks attack rolls against target AC. Only the GM sees hit/miss results.",
-      "gmOnly": "Midi-qol automatically checks attack rolls against target AC. Only the GM sees the attack roll and results."
+      "all": "Midi-qol checks attack rolls against the targets' AC. What players see of the results: What players see → Hit results."
     }
   },
   "midi-qol.fastForwardOptions.attack": "Attack Rolls",
@@ -347,18 +343,22 @@
   },
   "midi-qol.autoCheckSavesOptions": {
     "none": "Off",
-    "allNoRoll": "Save - All see result only",
-    "all": "Save - All see result + save total",
-    "allShow": "Save - All see Result + Rolls",
-    "whisper": "Save - only GM sees results + rolls",
-    "gmOnly": "Save - only GM sees anything",
+    "all": "On",
     "expandedHints": {
       "none": "No automatic saving throws. Saves must be rolled manually.",
-      "allNoRoll": "Midi-qol auto-rolls saving throws. All players see pass/fail results but not the roll total.",
-      "all": "Midi-qol auto-rolls saving throws. All players see pass/fail results and the save total.",
-      "allShow": "Midi-qol auto-rolls saving throws. All players see pass/fail results, save total, and the full roll breakdown.",
-      "whisper": "Midi-qol auto-rolls saving throws. Only the GM sees the results and roll details.",
-      "gmOnly": "Midi-qol auto-rolls saving throws. Only the GM sees anything related to saving throws."
+      "all": "Midi-qol rolls and checks saving throws. What players see of them: What players see → Save results."
+    }
+  },
+  "midi-qol.saveResultsOptions": {
+    "dice": "Save - All see Result + Rolls",
+    "total": "Save - All see result + save total",
+    "outcome": "Save - All see result only",
+    "gm": "Save - only GM sees results + rolls",
+    "expandedHints": {
+      "dice": "Midi-qol auto-rolls saving throws. All players see pass/fail results, save total, and the full roll breakdown.",
+      "total": "Midi-qol auto-rolls saving throws. All players see pass/fail results and the save total.",
+      "outcome": "Midi-qol auto-rolls saving throws. All players see pass/fail results but not the roll total.",
+      "gm": "Midi-qol auto-rolls saving throws. Only the GM sees the results and roll details."
     }
   },
   "midi-qol.rangeTargetOptions": {
@@ -388,9 +388,7 @@
   "midi-qol.playerDamageCardOptions": {
     "none": "Don't show",
     "playerresults": "Show player results",
-    "playerbuttons": "Show player results + buttons",
-    "npcplayerresults": "Show player and npc results",
-    "npcplayerbuttons": "Show player and npc + buttons"
+    "npcplayerresults": "Show player and npc results"
   },
   "midi-qol.removeButtonsOptions": {
     "off": "Off",
@@ -622,7 +620,6 @@
   "midi-qol.Overview.Level.custom": "Custom",
   "midi-qol.Overview.Level.byHand": "By hand",
   "midi-qol.Overview.Level.automatic": "Automatic",
-  "midi-qol.Overview.Level.gmOnly": "GM only",
   "midi-qol.Overview.Level.all": "Shown to all",
   "midi-qol.Overview.Level.cardOnly": "Card only",
   "midi-qol.Overview.Level.applied": "Applied",
@@ -1010,9 +1007,6 @@
   "midi-qol.invisible": "Invisible",
   "midi-qol.hidden": "Hiding",
   "midi-qol.DamageCardUndoHeader": "Undo",
-  "midi-qol.DamageCardViewAsPlayer": "View as player",
-  "midi-qol.DamageCardPlayerView": "Player view",
-  "midi-qol.DamageCardPlayerViewHidden": "Player view (not shown to players)",
   "midi-qol.DamageCardApplyHeader": "Apply",
   "midi-qol.DamageCardAll": "All",
   "midi-qol.RollStats": "Statistics",
@@ -1740,12 +1734,10 @@
   "midi-qol.FlankingBonusOptions.4": "+4 to hit",
   "midi-qol.FlankingBonusOptions.5": "+5 to hit",
   "midi-qol.RollAlternate.Name": "Move roll formula to tooltip",
-  "midi-qol.RollAlternate.Hint": "Move the roll formula into the roll's expanded breakdown. The advantage attribution options also list the sources of advantage/disadvantage there; they are deprecated, as the info icon on the roll's label shows them.",
+  "midi-qol.RollAlternate.Hint": "Move the roll formula into the roll's expanded breakdown. The sources of advantage and disadvantage are shown by the info icon on the roll's label.",
   "midi-qol.RollAlternateOptions": {
     "off": "default tooltip",
-    "formula": "Formula -> tooltip",
-    "adv": "Advantage Attribution (deprecated)",
-    "formulaadv": "Formula -> tooltip + adv attribution (deprecated)"
+    "formula": "Formula -> tooltip"
   },
   "midi-qol.OptionalCritRule.Name": "Critical roll margin",
   "midi-qol.OptionalCritRule.Hint": "(House rule) An attack against one target is a critical only when its roll beats the AC by the margin.",
@@ -4718,5 +4710,36 @@
   "midi-qol.Entries.Field.offersAdd": "Add its activities where",
   "midi-qol.MoveArea.Preview": "{name} (moving)",
   "midi-qol.MoveArea.Pick": "Place {name} up to {within} {units} from where it is (right-click to leave it)",
-  "midi-qol.MoveArea.None": "{name} has no area on this scene to move"
+  "midi-qol.MoveArea.None": "{name} has no area on this scene to move",
+  "midi-qol.hitResultsOptions": {
+    "hideTargets": "Nothing, nor who was attacked"
+  },
+  "midi-qol.HitResults.Name": "Hit results",
+  "midi-qol.HitResults.Hint": "What players see of an attack: hits and the target's AC, hits only, neither, or not even who was attacked. dnd5e's Attack Roll Visibility applies too: the stricter of the two is used.",
+  "midi-qol.SaveResults.Name": "Save results",
+  "midi-qol.SaveResults.Hint": "How much of a save players see. dnd5e's Challenge Visibility decides whose results and DCs they see: the stricter of the two is used. A player always sees their own character's dice unless this is GM only.",
+  "midi-qol.PlayerDamageButtons.Name": "Player damage card has apply buttons",
+  "midi-qol.PlayerDamageButtons.Hint": "Players can apply or undo the damage from their damage card.",
+  "midi-qol.FriendlyAsPlayers.Name": "Friendly NPCs count as player characters",
+  "midi-qol.FriendlyAsPlayers.Hint": "A friendly NPC's (a companion's, a hireling's) results are shown to players as a player character's are. An actor's flags.midi-qol.playersSeeAsPlayer (true or false) decides for that actor instead.",
+  "midi-qol.Config.Tabs.playersSee": "What players see",
+  "midi-qol.Config.Section.gmOptions": "GM rolls",
+  "midi-qol.PlayersSee.Section.exceptions": "Exceptions and preview",
+  "midi-qol.PlayersSee.Stricter": "Where dnd5e has a setting for the same thing, midi uses the stricter of dnd5e's and midi's.",
+  "midi-qol.PlayerView.Menu.Name": "View as a player",
+  "midi-qol.PlayerView.Menu.Hint": "The latest cards as you see them and as a player sees them, redrawn as you change the settings.",
+  "midi-qol.Config.Apply": "Apply",
+  "midi-qol.Config.Applied": "Settings saved.",
+  "midi-qol.PlayerView.NotShown": "Not shown to this player.",
+  "midi-qol.PlayerView.Unsaved": "Shown with the settings panel's values, saved or not.",
+  "midi-qol.PlayerView.As": "Shown as",
+  "midi-qol.PlayerView.NoCards": "No midi cards in the chat log yet: make an attack or a save, then look again.",
+  "midi-qol.PlayerView.NoPlayers": "This world has no player users.",
+  "midi-qol.PlayerView.Failed": "This card could not be drawn as the player sees it.",
+  "midi-qol.PlayersSee.Migration.Title": "Midi-QOL: what players see",
+  "midi-qol.PlayersSee.Migration.Done": "Auto check hit, Auto check saves and Player damage card no longer decide what players see: that is now on the What players see tab. These settings were changed so players see what they did before:",
+  "midi-qol.PlayersSee.Migration.Where": "Settings panel → What players see.",
+  "midi-qol.Overview.Level.resultsOnly": "Results only",
+  "midi-qol.PlayersSee.Scene.Name": "What players see",
+  "midi-qol.PlayersSee.Scene.Hint": "On this scene, a level for every What players see setting instead of the world's."
 }

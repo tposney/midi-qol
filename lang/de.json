@@ -109,9 +109,7 @@
   "midi-qol.UseCustomSounds.Name": "Benutzerdefinierte Midi-Qol-Klänge aktivieren",
   "midi-qol.UseCustomSounds.Hint": "Falls eingestellt, werden die Systemgeräusche mit den unten aufgeführten Geräuschen überschrieben",
   "midi-qol.autoCheckHitOptions": {
-    "none": "None",
-    "all": "Check - all see result",
-    "whisper": "Check - only GM sees"
+    "none": "None"
   },
   "midi-qol.autoTargetOptions": {
     "none": "None",
@@ -119,10 +117,12 @@
     "wallsBlock": "Walls Block"
   },
   "midi-qol.autoCheckSavesOptions": {
-    "none": "Off",
-    "all": "Save - All see result",
-    "whisper": "Save - only GM sees",
-    "allShow": "Save - All see Result + Rolls"
+    "none": "Off"
+  },
+  "midi-qol.saveResultsOptions": {
+    "dice": "Save - All see Result + Rolls",
+    "total": "Save - All see result",
+    "gm": "Save - only GM sees"
   },
   "midi-qol.autoRollDamageOptions": {
     "none": "Never",

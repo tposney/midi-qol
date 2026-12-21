@@ -24,7 +24,7 @@ import { offerRollBonuses } from "./services/rollBonuses/offer.js";
 import { initHiding } from "./lib/hiding.js";
 import { initObscuringAreas } from "./lib/obscuringAreas.js";
 import { log, i18n, error, i18nFormat, warn, debugEnabled, GameSystemConfig, MODULE_ID, getStaticID, MIDI_IMPLYING_STATUSES } from "../midi-qol.js";
-import { saveDisplayMode } from "./lib/saveVisibility.js";
+import { saveDisplayLevel } from "./lib/saveVisibility.js";
 import { configSettings, checkMechanic, safeGetGameSetting, safeSetGameSetting, playerControlsInvisibleTokens } from "./settings.js";
 import { lifeDownMarker, lifeIsDown } from "./services/lifeState/service.js";
 import { checkIncapacitated, createConditionData, displayDSNForRoll, expireRollEffect, getCriticalDamage, getDeadStatus, getWoundedStatus, hasUsedAction, hasUsedBonusAction, hasUsedReaction, notificationNotify, removeActionUsed, removeBonusActionUsed, removeReactionUsed, expireEffects, DSNMarkDiceDisplayed, evalAllConditionsAsync, hasCondition, MidiOptions, checkMagicResistanceAndVulnerability, isAutoFastForward, FastForwardRollType, buildRollChoices, selectBestRollChoice, getTokenPerimeterPolygon, closestPointOnPerimeter, measurePointDistance, setUserInitiatedTarget, dnd5eRollType, updateUserTargets, processTurnOverTime, toggleStatus, isActivityType, speakerFor, isMessageMode, queueActorEffects } from "./utils.js";
@@ -1253,7 +1253,7 @@ function applyCardRollOptions(actor: Actor.Implementation, kind: D20RollKind, co
     if (!game.user?.isGM) {
       const playerModes: Record<string, string> = { noneDialogPublic: "public", noneDialogPrivate: "gm", noneDialogSelf: "self", noneDialogBlind: "blind" };
       messageConfig.rollMode = playerModes[configSettings.playerRollSaves] ?? safeGetGameSetting("core", "messageMode");
-    } else if (["none", "allShow"].includes(configSettings.autoCheckSaves) || actor.hasPlayerOwner) messageConfig.rollMode = safeGetGameSetting("core", "messageMode");
+    } else if (["none", "dice"].includes(saveDisplayLevel()) || actor.hasPlayerOwner) messageConfig.rollMode = safeGetGameSetting("core", "messageMode");
     else messageConfig.rollMode = "gm";
   }
   if (kind.rollType !== "save") return;
@@ -1265,7 +1265,7 @@ function applyCardRollOptions(actor: Actor.Implementation, kind: D20RollKind, co
   // Its row on the card, whoever the save message's speaker is (an actor with no token, another of its tokens)
   const targetUuid = speakerToken?.uuid ?? tokenFor(actor)?.uuid;
   if (targetUuid) foundry.utils.setProperty(message, "data.flags.midi-qol.targetUuid", targetUuid);
-  if (configSettings.autoCheckSaves === "whisper") config.target = undefined;
+  if (saveDisplayLevel() === "gm") config.target = undefined;
 }
 
 /**
@@ -1380,7 +1380,7 @@ async function doD20Roll(this: Actor.Implementation, wrapped, kind: D20RollKind,
     const showDice = async (rolls: Roll[]) => {
       const mode: string = message.rollMode ?? safeGetGameSetting("core", "messageMode");
       const dsnRollMode = foundry.utils.getProperty(message, "data.flags.midi-qol.obscureRoll") ? "blind" : mode;
-      await displayDSNForRoll(rolls, kind.dsnType, dsnRollMode, isAbility ? saveDisplayMode() : undefined, this);
+      await displayDSNForRoll(rolls, kind.dsnType, dsnRollMode, isAbility ? saveDisplayLevel() : undefined, this);
     };
     let dialogShown = false;
     postRollHookId = onceForSubject(`dnd5e.post${kind.hook}RollConfiguration`, this, 1, (rolls: Roll[], configData: RollProcessConfig, dialogData: RollDialogConfig, messageDetails: RollMessageConfig) => {

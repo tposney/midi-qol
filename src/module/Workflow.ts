@@ -43,7 +43,7 @@ import { askUser } from "./lib/requests.js";
 import { beginPlayerWait, endPlayerWaitsOwnedBy, gmRollChoices, rollDialogsFor, withdrawPlayerWaitsOwnedBy, type PlayerWait, type WaitChoiceSpec } from "./lib/playerWaits.js";
 import { installedModules } from "./setupModules.js";
 import { configSettings, autoRemoveTargets, useWeakReferences, onUseMacroOptions } from "./settings.js";
-import { challengeVisibleToPlayers, saveDisplayMode } from "./lib/saveVisibility.js";
+import { challengeVisibleToPlayers, saveDisplayLevel } from "./lib/saveVisibility.js";
 import { getTokenPlayerName, BONUS_REQUEST, healingAdjustedRollTotal, createDamageDetail, reconstructDamageLists, untargetDeadTokens, getAutoRollDamage, isAutoFastForward, getAutoRollAttack, HEALING_BUTTON_KEY, isActivityType, getOrCreateTokenForActorAsSet, doReactions, type ReactionResult, playerFor, evalActivationCondition, asyncHooksCallAll, asyncHooksCall, renderSaveRollHTML, getOrCreateTokenForActor, createConditionData, evalCondition, computeCoverBonus, computeTargetAC, TOTAL_COVER, THREE_QUARTERS_COVER, HALF_COVER, hasCoverTotal, isInCombat, displayDSNForRoll, addRollTo, sumRolls, getCachedDocument, changeCard, writeCardNow, dropCardChanges, getDamageType, getTokenName, tokenPortrait, setRollOperatorEvaluated, evalAllConditions, evalAllConditionsAsync, getAppliedEffects, CEAddEffectWith, getCEEffectByName, CEHasEffectApplied, CERemoveEffect, CEToggleEffect, getActivityDefaultDamageType, activityHasAreaTarget, DSNMarkDiceDisplayed, expectedTemplateCount, placedTemplateCount, getSaveMultiplierForActivity, getActivityAutoTargetAction, activityHasEmanationNoTemplate, completeActivityUse, getActor, getConcentrationEffect, convertDuration, getRemoveAllButtons, requestPCSave, pcSaveOptions, MidiOptions, getTargetDescriptor, addAttribution, renderAttributionTooltip, getAdvantageModeTitle, resolveItemMacro, resolveActivityMacro, midiFlag, updateUserTargets, getConsumptionData, toMessageMode, tokenSourceElevation, applyStatusCondition, type TriggerFacts } from "./utils.js";
 import { onUseTable, type OnUseTable } from "./lib/onUseTable.js";
 import { bonusCheck, defaultRollOptions, buildPreComputedAdvantageMap, checkActivityAbilities } from "./patching.js";
@@ -5753,7 +5753,7 @@ export class Workflow {
     isMagicSave: boolean,
     rollAction: Function
   ): { promise: Promise<Roll[] | Roll | null>, requestCard: Promise<ChatMessage | undefined> | undefined } {
-    const saveDisplay = saveDisplayMode();
+    const saveDisplay = saveDisplayLevel();
     const { key: requestId, promise, waiting } = this.pendingSaves.wait(target, { rollType, abilities: rollAbilities, skills: rollSkills, tools: rollTools });
     {
       if (configSettings.playerSaveTimeout > 0) {
@@ -5766,7 +5766,7 @@ export class Workflow {
             // A player's client rolls only its own creatures: another player's save is made by a GM, as the player's
             // roll would have been (its mode, its whispers); with no GM connected, here without prompts.
             const owned = !!target.actor?.isOwner;
-            if (!game.user?.isGM && (saveDisplay === "allShow" || !owned) && preferredActiveGM()) {
+            if (!game.user?.isGM && (saveDisplay === "dice" || !owned) && preferredActiveGM()) {
               resolve(await unTimedExecuteAsGM("rollAbility", {
                 saveDetails, displayOptions: { ...displayOptions, rollMode: this.playerSaveMessageMode(), forUserId: player.id }
               }));
@@ -5802,7 +5802,7 @@ export class Workflow {
   /** A save's message mode with no player rolling it: the activity's own, else by the save display */
   defaultSaveMessageMode(): string {
     if ((this.activity.midiProperties?.rollMode ?? "default") !== "default") return toMessageMode(this.activity.midiProperties!.rollMode);
-    return ["whisper", "gmOnly"].includes(saveDisplayMode()) ? "gm" : "public";
+    return saveDisplayLevel() === "gm" ? "gm" : "public";
   }
 
   /** The message mode of a player's own save roll: the activity's own, else by Player roll saves */

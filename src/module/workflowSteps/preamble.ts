@@ -197,7 +197,7 @@ export function registerPreambleSteps(): void {
     await workflow.beginDeferredConcentration();
     if ((!getAutoRollAttack(workflow) && workflow.activity.attack) || isActivityType(workflow.activity, "transform")) {
       const rollMode = safeGetGameSetting("core", "messageMode") as string;
-      workflow.whisperAttackCard = configSettings.autoCheckHit === "whisper" || rollMode === "blind" || rollMode === "gm";
+      workflow.whisperAttackCard = configSettings.hitResults === "none" || rollMode === "blind" || rollMode === "gm";
       if (workflow.activity.target?.affects?.type !== "self") {
         await workflow.displayHitTargets(workflow.whisperAttackCard);
       }

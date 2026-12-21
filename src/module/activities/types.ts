@@ -6,7 +6,7 @@ import { onActivityTypeAdopted } from "./activityPrototype.js";
 import { registerCardActions } from "./cardActions.js";
 import { warn, error, GameSystemConfig, i18n, MODULE_ID } from "../../midi-qol.js";
 import { Workflow, authorRolls } from "../Workflow.js";
-import { confirmTargetOptions, ammunitionPerTargetOptions, autoCheckSavesOptions } from "../settings.js";
+import { confirmTargetOptions, ammunitionPerTargetOptions } from "../settings.js";
 import { validTargetTokens, speakerFor, getTokenDocument } from "../utils.js";
 import { Activity, ActivityUseConfiguration, RollDialogConfig, RollMessageConfig } from "../../globals.js";
 import { isMidiActivityType, type MidiActivity } from "./midiActivity.js";
@@ -53,8 +53,6 @@ const TYPES: Record<string, TypeSetup> = {
           { value: "half", label: i18n("DND5E.SAVE.FIELDS.damage.onSave.Half") },
           { value: "full", label: i18n("DND5E.SAVE.FIELDS.damage.onSave.Full") }
         ];
-        context.SaveDisplayOptions = [{ value: "default", label: i18n("Default") },
-          ...Object.entries(autoCheckSavesOptions).filter(([value]) => value !== "none").map(([value, label]) => ({ value, label }))];
       }
     }
   },

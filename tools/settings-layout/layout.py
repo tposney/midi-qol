@@ -22,13 +22,21 @@ L="midi-qol.Config.Section."
 # (tab, id, label key or None, rows, options)
 layout=[
  ("rolls","rolling",L+"rolling",[{"setting":"ShowAllBonusOffers"}], {"pairs":[["gmAutoFastForward","autoFastForward"],["gmAutoAttack","autoRollAttack"],["gmAutoDamage","autoRollDamage"],["gmConsumeResource","consumeResource"],["gmConfirmAmmunition","confirmAmmunition"],["gmRequireAmmunition","playerRequireAmmunition"],["gmRemoveButtons","removeButtons"]]}),
- ("rolls","gmRolls","midi-qol.GMRollHiding",["averageDamage","gmAttackDisplay","gmDamageDisplay","chatCardSummaries","gmAttackDamageCards","addFakeDice"],{}),
- ("rolls","waits","midi-qol.PlayerWaits.Heading",["playerWaitGM","playerWaitShowPlayers","playerWaitGambit","preferredGM"],{}),
+ ("rolls","gmOptions",L+"gmOptions",["averageDamage","chatCardSummaries"],{}),
+ ("rolls","waits","midi-qol.PlayerWaits.Heading",["playerWaitGM","playerWaitGambit","preferredGM"],{}),
+ # What players see: one section per thing a player learns; where dnd5e has a setting for it, dnd5e's and midi's are side by side (the stricter applies)
+ ("playersSee","gmRolls","midi-qol.GMRollHiding",["gmAttackDisplay","gmDamageDisplay","addFakeDice","gmAttackDamageCards"],{}),
+ ("playersSee","attacks","midi-qol.Hits",[{"part":"dnd5eAttackRollVisibility"},"hitResults","showReactionAttackRoll"],{"note":"midi-qol.PlayersSee.Stricter"}),
+ ("playersSee","saves","midi-qol.Saves",[{"part":"dnd5eChallengeVisibility"},"saveResults"],{"note":"midi-qol.PlayersSee.Stricter"}),
+ ("playersSee","damage","midi-qol.Damage",["playerDamageCard",{"key":"playerDamageButtons","shownWhen":"playerDamageCard"},{"key":"playerCardDamageDifferent","shownWhen":"playerDamageCard"},{"part":"dnd5eBloodied"}],{}),
+ ("playersSee","names",L+"names",["hideNPCNames","useTokenNames","showItemDetails",{"part":"dnd5eConcealItemDescriptions"}],{}),
+ ("playersSee","hidden",L+"blind",["rollChecksBlind","rollSavesBlind","rollSkillsBlind","blindRollDisplay",{"setting":"ForceHideRoll"},{"setting":"showGM"},"playerWaitShowPlayers"],{}),
+ ("playersSee","exceptions","midi-qol.PlayersSee.Section.exceptions",["friendlyAsPlayers",{"open":"playerView"}],{}),
  ("workflow","targets","midi-qol.Targeting",["autoTarget","rangeTarget","requiresTargets","enforceSingleWeaponTarget","defaultOtherActivity"],{}),
  ("workflow","special","midi-qol.Special",["autoRemoveTemplate","autoRemoveInstantaneousTemplate","autoRemoveSummonedCreature","autoItemEffects","autoUndoTransformations",{"key":"autoCEEffects","when":"hasConvenientEffects"}],{}),
- ("workflow","hits","midi-qol.Hits",[{"part":"dnd5eAttackRollVisibility"},"highlightSuccess","highLightCriticalAttackOnly","showAttackRollDetails","autoCheckHit","attackPerTarget"],{}),
- ("workflow","saves","midi-qol.Saves",[{"part":"dnd5eChallengeVisibility"},"autoCheckSaves","saveSummaryStyle","defaultSaveMult","playerRollSaves","rollNPCSaves","rollNPCLinkedSaves","playerSaveTimeout","savesBeforeDamage"],{}),
- ("workflow","damage","midi-qol.Damage",["criticalDamage","criticalDamageGM","autoApplyDamage","playerDamageCard","playerCardDamageDifferent","damageImmunities","damageImmunityMultiplier","damageResistanceMultiplier","damageVulnerabilityMultiplier","singleDamageCalculation","saveDROrder","requireMagical","waitForDamageApplication"],{}),
+ ("workflow","hits","midi-qol.Hits",["highlightSuccess","highLightCriticalAttackOnly","showAttackRollDetails","autoCheckHit","attackPerTarget"],{}),
+ ("workflow","saves","midi-qol.Saves",["autoCheckSaves","saveSummaryStyle","defaultSaveMult","playerRollSaves","rollNPCSaves","rollNPCLinkedSaves","playerSaveTimeout","savesBeforeDamage"],{}),
+ ("workflow","damage","midi-qol.Damage",["criticalDamage","criticalDamageGM","autoApplyDamage","damageImmunities","damageImmunityMultiplier","damageResistanceMultiplier","damageVulnerabilityMultiplier","singleDamageCalculation","saveDROrder","requireMagical","waitForDamageApplication"],{}),
  ("workflow","completion",L+"completion",["confirmAttackDamage","autoCompleteWorkflow",O+"actionSpecialDurationImmediate","activationAutomation"],{}),
  ("measurement","distance",L+"distance",[O+"distanceMeasurement","griddedGridless","gridlessFudge",O+"distanceIncludesHeight",O+"mountedUseMountSpace",O+"checkRange"],{}),
  ("measurement","cover",L+"cover",[O+"wallsBlockRange",O+"coverCalculation"],{}),
@@ -47,7 +55,7 @@ layout=[
  ("rules","declared","midi-qol.Services.DeclaredRules",[{"part":"declaredRules"}],{"when":"hasDeclaredRules"}),
  ("concentration","off",None,[],{"when":"concentrationDisabled","note":"midi-qol.dnd5eConcentrationTrackingDisabled"}),
  ("concentration","concentration",None,["doConcentrationCheck","removeConcentration","concentrationIncapacitatedConditionCheck","singleConcentrationRoll","tempHPDamageConcentrationCheck","removeConcentrationEffects"],{"unless":"concentrationDisabled"}),
- ("reactions","reactions","midi-qol.Reactions",["doReactions","gmDoReactions",{"key":"reactionTimeout","shownWhen":"doReactions,gmDoReactions"},{"key":"showReactionChatMessage","shownWhen":"doReactions,gmDoReactions"},{"key":"showReactionAttackRoll","shownWhen":"doReactions,gmDoReactions"},{"key":"ignoreSpellReactionRestriction","shownWhen":"doReactions,gmDoReactions"}],{"note":"midi-qol.DoReactions.Hint"}),
+ ("reactions","reactions","midi-qol.Reactions",["doReactions","gmDoReactions",{"key":"reactionTimeout","shownWhen":"doReactions,gmDoReactions"},{"key":"showReactionChatMessage","shownWhen":"doReactions,gmDoReactions"},{"key":"ignoreSpellReactionRestriction","shownWhen":"doReactions,gmDoReactions"}],{"note":"midi-qol.DoReactions.Hint"}),
  ("combat","economy",L+"economy",["enforceActions","enforceBonusActions","enforceReactions"],{}),
  ("combat","multiattack","midi-qol.Config.Box.multiattack",["multiattack",{"key":"multiattackRunSheet","shownWhen":"multiattack"}],{}),
  ("combat","legendary","midi-qol.Config.Box.legendary",["legendaryActions","lairActions","legendaryResistance"],{}),
@@ -62,14 +70,12 @@ layout=[
  ("services","services",None,[{"part":"services"}],{"note":"midi-qol.Services.Blurb"}),
  ("interactions","objects","midi-qol.Config.Box.objects",["objectInteractions"],{}),
  ("interactions","overlap",L+"overlap",[{"setting":"stackPicker"},{"setting":"insideGhost"}],{}),
- ("chat","cards",L+"cards",["showItemDetails","displayProperties","mergeCardCondensed","mergeCardMulti","collapsibleTargets","coloredBorders","showFastForward","rollAlternate",O+"displayBonusRolls","addSheetButtons","chatScanLimit"],{}),
- ("chat","names",L+"names",["useTokenNames","hideNPCNames","usePlayerPortrait"],{}),
- ("chat","blind",L+"blind",["rollChecksBlind","rollSavesBlind","rollSkillsBlind","blindRollDisplay",{"setting":"ForceHideRoll"},{"setting":"showGM"}],{}),
+ ("chat","cards",L+"cards",["usePlayerPortrait","displayProperties","mergeCardCondensed","mergeCardMulti","collapsibleTargets","coloredBorders","showFastForward","rollAlternate",O+"displayBonusRolls","addSheetButtons","chatScanLimit"],{}),
  ("chat","extras",L+"extras",["useCustomSounds",{"open":"sounds","shownWhen":"useCustomSounds"},{"setting":"TokenVisualsOff"},{"setting":"PresentationWait"}],{}),
  ("chat","authoringWindow",None,[{"open":"authoring"}],{}),
  ("authoring","authoring",None,[{"setting":"OverlayItems"},{"setting":"OverlayCatGuard"},{"part":"overlaySources"},{"setting":"EntryEditorPlayers"},"conditionEditorEnabled","rulesTextFill","rulesTextCompendium","midiPropertiesTabRole"],{}),
 ]
-tabs=["overview","rolls","workflow","measurement","rules","concentration","reactions","combat","interactions","chat","services","modules"]
+tabs=["overview","rolls","playersSee","workflow","measurement","rules","concentration","reactions","combat","interactions","chat","services","modules"]
 table=json.load(open(S+"/table.json")); [table.pop(k,None) for k in ("optionalRulesEnabled","rollStatistics")]
 for k in ("midiUnconsciousCondition","midiDeadCondition","addDead","markPlayerDefeated","markNonPlayerDefeated"): table[k]["part"]="deadConditions"; placed_extra=True
 for k in ("autoFastForward","gmAutoFastForward"):

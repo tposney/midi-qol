@@ -403,6 +403,12 @@
   "hint": "midi-qol.HideNPCNames.Hint",
   "control": "text"
  },
+ "friendlyAsPlayers": {
+  "group": "playersSee",
+  "label": "midi-qol.FriendlyAsPlayers.Name",
+  "hint": "midi-qol.FriendlyAsPlayers.Hint",
+  "control": "checkbox"
+ },
  "itemTypeList": {
   "group": "misc",
   "editor": "item types picker"
@@ -899,12 +905,28 @@
   "choices": "autoCheckHitOptions",
   "midiSelect": true
  },
+ "hitResults": {
+  "group": "playersSee",
+  "label": "midi-qol.HitResults.Name",
+  "hint": "midi-qol.HitResults.Hint",
+  "control": "select",
+  "choices": "hitResultsOptions",
+  "midiSelect": true
+ },
  "autoCheckSaves": {
   "group": "workflow",
   "label": "midi-qol.AutoCheckSaves.Name",
   "hint": "midi-qol.AutoCheckSaves.Hint",
   "control": "select",
   "choices": "autoCheckSavesOptions",
+  "midiSelect": true
+ },
+ "saveResults": {
+  "group": "playersSee",
+  "label": "midi-qol.SaveResults.Name",
+  "hint": "midi-qol.SaveResults.Hint",
+  "control": "select",
+  "choices": "saveResultsOptions",
   "midiSelect": true
  },
  "autoItemEffects": {
@@ -1074,6 +1096,12 @@
   "hint": "midi-qol.PlayerDamageCard.Hint",
   "choices": "playerDamageCardOptions",
   "control": "select"
+ },
+ "playerDamageButtons": {
+  "group": "playersSee",
+  "label": "midi-qol.PlayerDamageButtons.Name",
+  "hint": "midi-qol.PlayerDamageButtons.Hint",
+  "control": "checkbox"
  },
  "playerRollSaves": {
   "group": "workflow",

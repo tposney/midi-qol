@@ -35,9 +35,9 @@ export function tokenNameMarkup(uuid: string, fallback?: string): string {
 }
 
 /** Rename marked names as this user may see them. */
-export function renameMarkedTokens(html: HTMLElement) {
+export function renameMarkedTokens(html: HTMLElement, viewer: User.Implementation | null | undefined = game.user) {
   html.querySelectorAll<HTMLElement>("[data-midi-token-uuid]").forEach(el => {
-    el.textContent = displayTokenName(el.dataset.midiTokenUuid, el.textContent?.trim() ?? "");
+    el.textContent = displayTokenName(el.dataset.midiTokenUuid, el.textContent?.trim() ?? "", viewer);
   });
 }
 

@@ -11,7 +11,8 @@ import { error } from "../../midi-qol.js";
 import { Activity, ChatMessageRenderOptions, DamageApplicationOptions, Dnd5eChatMessage } from "../../globals.js";
 import { checkRule, configSettings, safeGetGameSetting } from "../settings.js";
 import { getRemoveAllButtons, getRemoveAttackButtons, getRemoveDamageButtons, midiRenderAttackRoll, midiRenderDamageRolls, midiRenderOtherDamageRolls, midiRenderBonusDamageRolls, midiRenderFormulaRoll, renderRollAttributionIcon, renderSaveRollHTML, getAdvantageModeTitle, getTokenName, renderAttributionTooltip, rollTermChips, tokenPortrait, activityHasAreaTarget, isActivityType, placedTemplateCount } from "../utils.js";
-import { cardActor, saveDisplayMode } from "../lib/saveVisibility.js";
+import { cardActor, saveDisplayLevel } from "../lib/saveVisibility.js";
+import { viewerOf } from "../lib/viewer.js";
 import { MODULE_ID, MQDamageRollTypes } from "../../midi-qol.js";
 import { Workflow } from "../Workflow.js";
 import { followUpButtons } from "../followUps.js";
@@ -432,7 +433,7 @@ export function setupUsageCardMessage() {
       const dc: number | undefined = Number.isFinite(data.dc) ? data.dc : undefined;
       if (Array.isArray(data.saves)) return Promise.all(data.saves.map(async (save: any) =>
         ({ ...save, rollHTML: save.rollHTML || await renderSaveRollHTML(cardSaveRoll(parent, save?.target?.document?.uuid ?? "")) })));
-      const fromButtons = saveDisplayMode() === "none" && configSettings.saveSummaryStyle !== "dnd5e";
+      const fromButtons = saveDisplayLevel() === "none" && configSettings.saveSummaryStyle !== "dnd5e";
       // A save rolled from the card's button, judged against its own DC as dnd5e does
       const buttonRow = (uuid: string) => {
         const roll = cardSaveRoll(parent, uuid) as (Roll & { isCritical?: boolean, isFumble?: boolean, options: { target?: number } }) | undefined;
@@ -543,11 +544,13 @@ export function setupUsageCardMessage() {
         // The reveal policy: hit or miss, and the AC, for this user
         const caster = cardActor(this.parent as ChatMessage.Implementation);
         const target = document.actor ?? undefined;
-        const hitShown = reveals({ subject: "hitResult", caster, target });
+        const card = this.parent as ChatMessage.Implementation;
+        const user = viewerOf(card);
+        const hitShown = reveals({ subject: "hitResult", user, caster, target, card });
         rows.push({
           actorUuid: record.uuid, target: { id: document.id }, hitClass: hitShown ? record.hitClass : "", hitSymbol: hitShown ? record.hitSymbol ?? "" : "",
           img: await tokenPortrait(document), gmName: getTokenName(document), targetClass: npc ? "midi-qol-npc-target" : "midi-qol-player-target",
-          showAC: !!record.hitShowAC && reveals({ subject: "ac", caster, target }), acClass: npc ? "midi-qol-npc-ac" : "", acDisplay: record.acDisplay ?? "",
+          showAC: !!record.hitShowAC && reveals({ subject: "ac", user, caster, target, card }), acClass: npc ? "midi-qol-npc-ac" : "", acDisplay: record.acDisplay ?? "",
           acTooltip: record.acTooltip ?? undefined, acIcons: record.acIcons ?? []
         });
       }

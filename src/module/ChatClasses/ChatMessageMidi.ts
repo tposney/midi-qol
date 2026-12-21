@@ -10,7 +10,11 @@ import { damageDetailToObject, Workflow } from "../Workflow.js";
 import { renameMarkedTokens } from "../lib/tokenNames.js";
 import { attackRollOf, cardDamageRolls, cardHitResult, cardHitsPending, cardMidi, cardMidiState, cardSourceActor, recordList, storedMidiFlag } from "../lib/cardState.js";
 import { cardSaveRoll } from "./UsageCardMessage.js";
-import { canSeePlayerOutcome, canSeeSaveResult, cardActor, challengeVisible, saveDetail, saveDisplayMode } from "../lib/saveVisibility.js";
+import { canSeePlayerOutcome, canSeeSaveResult, cardActor, challengeVisible, saveDetail, saveDisplayLevel } from "../lib/saveVisibility.js";
+import { countsAsPlayer, playersSeeFor } from "../lib/playersSee.js";
+import { contentVisibleTo, isAuthorFor, viewerOf, visibleTo } from "../lib/viewer.js";
+import { reveals } from "../services/revealPolicy/service.js";
+import { midiCardKind } from "../lib/cardKind.js";
 
 const midiAutoAppliesDamage = () => !!configSettings.autoApplyDamage?.toLowerCase().includes("yes");
 
@@ -239,7 +243,7 @@ export function defineChatMessageMidiClass(baseClass: ChatMessage.Implementation
       return globalThis.dnd5e.documents.ChatMessage5e.TRAY_TYPES.concat(["midi-damage-application"]);
     }
     get isRoll() {
-      if (this.flags?.[MODULE_ID]?.messageType) return false // do this so that dsn won't trigger
+      if (midiCardKind(this) === "usage") return false // do this so that dsn won't trigger
       return super.isRoll;
     }
 
@@ -248,7 +252,7 @@ export function defineChatMessageMidiClass(baseClass: ChatMessage.Implementation
      * cards" is on, as core shows a private roll; midi's isRoll is false, so core would hide it entirely.
      */
     get visible() {
-      if (this.flags?.[MODULE_ID]?.messageType && configSettings.gmAttackDamageCards && this.author?.isGM && super.isRoll) return true;
+      if (midiCardKind(this) === "usage" && configSettings.gmAttackDamageCards && this.author?.isGM && super.isRoll) return true;
       return super.visible;
     }
     /** The weapon mastery line dnd5e 6 renders on its own attack cards, added to midi's card. */
@@ -278,7 +282,7 @@ export function defineChatMessageMidiClass(baseClass: ChatMessage.Implementation
     }
 
     get canSelectTargets() {
-      if (this.flags?.[MODULE_ID]?.messageType === "attack") return true;
+      if (midiCardKind(this) === "usage") return true;
       // @ts-expect-error no dnd5e-types
       return super.canSelectTargets;
     }
@@ -355,7 +359,7 @@ export function defineChatMessageMidiClass(baseClass: ChatMessage.Implementation
     _collapseTrays(html: HTMLElement) {
       // @ts-expect-error no dnd5e-types
       super._collapseTrays(html);
-      if (!this.flags?.[MODULE_ID]?.messageType) return;
+      if (midiCardKind(this) !== "usage") return;
       const open = !midiAutoAppliesDamage();
       html.querySelectorAll("midi-damage-application").forEach(el => {
         el.toggleAttribute("open", open);
@@ -433,8 +437,9 @@ export function defineChatMessageMidiClass(baseClass: ChatMessage.Implementation
 
     /** The highlight and visibility settings applied to the classes and icons. */
     private _applyMidiHighlightSettings(html: HTMLElement) {
-      const isMidiMessage = !!this.flags?.[MODULE_ID]?.messageType;
-      const hideResult = isMidiMessage && !game.user?.isGM && (["whisper", "gmOnly"].includes(configSettings.autoCheckHit) || safeGetGameSetting("dnd5e", "attackRollVisibility") === "none");
+      const isMidiMessage = midiCardKind(this) === "usage";
+      const viewer = viewerOf(this);
+      const hideResult = isMidiMessage && !viewer.isGM && !reveals({ subject: "hitResult", user: viewer, caster: cardActor(this), card: this });
       // dnd5e 6's compact roll markup carries the classes on the roll button and keeps an icons span there.
       const totals = html.querySelectorAll(".dice-total, button.dice-roll");
       for (const total of Array.from(totals)) {
@@ -490,7 +495,8 @@ export function defineChatMessageMidiClass(baseClass: ChatMessage.Implementation
      * `_enrichChatCard` runs on both render paths and after midi's highlighting.
      */
     private maskHiddenRolls(html: HTMLElement) {
-      if (game.user?.isGM) return;
+      const viewer = viewerOf(this);
+      if (viewer.isGM) return;
       if (this.blind) {
         html.querySelectorAll(".midi-attack-roll .dice-roll").forEach(el => el.replaceWith(rolledPlaceholder()));
         // monks-tokenbar renders its own rolls and does its own hiding.
@@ -502,14 +508,14 @@ export function defineChatMessageMidiClass(baseClass: ChatMessage.Implementation
       if (foundry.utils.getProperty(this, `flags.${MODULE_ID}.obscureRoll`)) obscureRolls(html);
       // A save on its own in the log, belonging to a midi card, shows what midi's save display allows.
       const card = midiCardOf(this);
-      if (card) maskSaveForPlayers(html, this, card);
+      if (card) maskSaveForPlayers(html, this, card, viewer);
       // dnd5e 6 draws a card's save and check messages inside it as summaries, whatever their own visibility; card notes
       // draw their own messages (renderLinkedMessage).
       html.querySelectorAll<HTMLElement>(".card-summary[data-message-id], .midi-qol-linked-message[data-message-id]").forEach(summary => {
         const source = game.messages?.get(summary.dataset.messageId ?? "");
         if (!source) return;
-        if (isMidiCard(this)) maskSaveForPlayers(summary, source, this);
-        const view = hiddenRollView(source);
+        if (isMidiCard(this)) maskSaveForPlayers(summary, source, this, viewer);
+        const view = hiddenRollView(source, viewer);
         if (view === "none") summary.remove();
         else if (view === "placeholder") summary.replaceChildren(rolledPlaceholder());
         else if (foundry.utils.getProperty(source, `flags.${MODULE_ID}.obscureRoll`)) obscureRolls(summary);
@@ -517,14 +523,16 @@ export function defineChatMessageMidiClass(baseClass: ChatMessage.Implementation
     }
 
     maskAttackRolls(html: HTMLElement) {
-      if (!this.author?.isGM || game.user?.isGM) return;
+      const viewer = viewerOf(this);
+      if (!this.author?.isGM || viewer.isGM) return;
+      const see = playersSeeFor(this);
       const hitFlag = cardHitResult(this);
       const hitString = hitFlag === undefined ? "" : hitFlag ? i18n("midi-qol.hits") : i18n("midi-qol.misses");
       const state = cardMidiState(this)?.state;
       const isCritical = state ? !!state.isCritical : storedMidiFlag(this, "isCritical");
       const isFumble = state ? !!state.isFumble : storedMidiFlag(this, "isFumble");
-      const attackDisplay = configSettings.gmAttackDisplay ?? "full";
-      const damageDisplay = configSettings.gmDamageDisplay ?? "full";
+      const attackDisplay = see.gmAttackDisplay;
+      const damageDisplay = see.gmDamageDisplay;
 
       let attackRollText: string | undefined;
       let hideCritFumble = false;
@@ -588,7 +596,8 @@ export function defineChatMessageMidiClass(baseClass: ChatMessage.Implementation
         html.querySelectorAll<HTMLButtonElement>('[data-action="rollCheck"]').forEach(el => el.disabled = false);
       }
 
-      if (!this.isAuthor) {
+      const viewer = viewerOf(this);
+      if (!isAuthorFor(this, viewer)) {
         hideAll(html, ".midi-qol-attack-buttons");
         hideAll(html, ".midi-qol-damage-buttons");
         hideAll(html, ".midi-qol-otherDamage-button");
@@ -603,7 +612,7 @@ export function defineChatMessageMidiClass(baseClass: ChatMessage.Implementation
 
       // Older cards carry a second, player copy of each name.
       removeAll(html, ".midi-qol-playerTokenName");
-      if (game.user?.isGM) {
+      if (viewer.isGM) {
         // Old separate player damage cards duplicate their GM card. Remove with dnd5e 6.2.
         if (foundry.utils.getProperty(this, "flags.midi-qol.playerDamageCard")) html.style.display = "none";
         html.querySelectorAll<HTMLDivElement>(".midi-qol-hits-display").forEach(el => el.style.display = "");
@@ -613,14 +622,11 @@ export function defineChatMessageMidiClass(baseClass: ChatMessage.Implementation
           stripHighlight(html, ".midi-qol-saves-display .midi-qol-save-class");
         }
       } else {
-        applyPlayerNames(html);
-        if (configSettings.autoCheckHit === "gmOnly") {
-          hideAll(html, ".midi-qol-hits-display");
-        }
-        this.applySaveVisibility(html);
-        this.applyAttackVisibility(html);
+        applyPlayerNames(html, viewer);
+        this.applySaveVisibility(html, viewer);
+        this.applyAttackVisibility(html, viewer);
 
-        if (!this.isAuthor || configSettings.confirmAttackDamage === "gmOnly") {
+        if (!isAuthorFor(this, viewer) || configSettings.confirmAttackDamage === "gmOnly") {
           hideAll(html, ".midi-qol-confirm-damage-roll-complete-hit");
           hideAll(html, ".midi-qol-confirm-damage-roll-complete-miss");
           hideAll(html, ".midi-qol-confirm-damage-roll-complete-critical");
@@ -628,8 +634,9 @@ export function defineChatMessageMidiClass(baseClass: ChatMessage.Implementation
         }
 
         // Dice tooltip/click blocking for GM rolls hidden from players
-        const attackHidden = (configSettings.gmAttackDisplay ?? "full") !== "full";
-        const damageHidden = (configSettings.gmDamageDisplay ?? "full") !== "full";
+        const see = playersSeeFor(this);
+        const attackHidden = see.gmAttackDisplay !== "full";
+        const damageHidden = see.gmDamageDisplay !== "full";
         if (this.author?.isGM && (attackHidden || damageHidden)) {
           const noDice = this.noDiceClicks.bind(this);
           if (attackHidden) {
@@ -644,21 +651,20 @@ export function defineChatMessageMidiClass(baseClass: ChatMessage.Implementation
       }
     }
 
-    private applySaveVisibility(html: HTMLElement) {
-      const mode = saveDisplayMode();
+    private applySaveVisibility(html: HTMLElement, viewer: User.Implementation) {
+      const see = playersSeeFor(this);
+      const level = saveDisplayLevel(undefined, this);
 
       // Strip save attribution tooltip and info icons when players can't see save details
-      if (!["all", "allShow"].includes(mode)) {
+      if (!["total", "dice"].includes(level)) {
         html.querySelectorAll(".midi-qol-target-name[data-tooltip-html]")?.forEach(el => el.removeAttribute("data-tooltip-html"));
         removeAll(html, ".midi-save-attribution-info");
       }
 
-      // Player characters' rows are .midi-qol-save-*, NPCs' .midi-qol-npc-save-* (from the target's hasPlayerOwner).
-      // A player character's roll shows as dnd5e's summaries show its save message (as its whispers and roll mode allow
-      // this viewer); its outcome as the message's challenge (the save display, and to the target's owners).
+      // A target counts as a player character's (its row shown as one) by lib/playersSee.ts countsAsPlayer: a player
+      // owner, or the exceptions. Its roll shows as dnd5e's summaries show its save message (as its whispers and roll
+      // mode allow this viewer); its outcome as the message's challenge (the save display, and to the target's owners).
       const caster = cardActor(this);
-      const showNPCRows = !this.blind && canSeeSaveResult(caster, false);
-      const npcDetail = saveDetail(false);
       const saveMessages = new Map<string, ChatMessage.Implementation>();
       // @ts-expect-error no dnd5e types
       for (const message of this.getAssociatedRolls?.() ?? []) {
@@ -666,42 +672,46 @@ export function defineChatMessageMidiClass(baseClass: ChatMessage.Implementation
         const { scene, token } = message.speaker ?? {};
         if (scene && token) saveMessages.set(`Scene.${scene}.Token.${token}`, message);
       }
-      html.querySelectorAll<HTMLElement>(".midi-qol-saves-display li.midi-qol-save-class:not(.midi-qol-npc-target)").forEach(row => {
+      const rowTarget = (row: HTMLElement) => (fromUuidSync(row.querySelector<HTMLElement>("[data-uuid]")?.dataset.uuid ?? "", { strict: false }) as TokenDocument.Implementation | null)?.actor;
+      const stripOutcome = (row: HTMLElement) => {
+        row.querySelectorAll(".midi-qol-save-symbol, .midi-qol-npc-save-symbol").forEach(el => el.remove());
+        row.classList.remove("success", "failure", "critical", "fumble");
+        // The roll's total, if shown, without the outcome's colour and icon
+        stripHighlight(row, ".dice-total");
+        row.querySelectorAll(".dice-total .icons").forEach(el => el.remove());
+      };
+      html.querySelectorAll<HTMLElement>(".midi-qol-saves-display li.midi-qol-save-class").forEach(row => {
         const uuid = row.querySelector<HTMLElement>("[data-uuid]")?.dataset.uuid ?? "";
         const message = saveMessages.get(uuid);
-        const target = (fromUuidSync(uuid, { strict: false }) as TokenDocument.Implementation | null)?.actor;
-        if (message && !this.blind && isObscured(message)) return obscureSaveRow(row);
-        const rollShown = !this.blind && (!message || (message.visible && message.isContentVisible));
-        if (!rollShown) row.querySelectorAll(".midi-qol-save-total, .midi-qol-save-tooltip").forEach(el => el.remove());
-        // @ts-expect-error no dnd5e types
-        const outcomeShown = message ? message.shouldDisplayChallenge : canSeePlayerOutcome(caster, target);
-        if (!rollShown || !outcomeShown) {
-          row.querySelectorAll(".midi-qol-save-symbol").forEach(el => el.remove());
-          row.classList.remove("success", "failure", "critical", "fumble");
-          // The roll's total, if shown, without the outcome's colour and icon
-          stripHighlight(row, ".dice-total");
-          row.querySelectorAll(".dice-total .icons").forEach(el => el.remove());
+        const target = rowTarget(row);
+        const asPlayer = !row.classList.contains("midi-qol-npc-target") || countsAsPlayer(target, see);
+        if (message && !this.blind && isObscured(message, viewer)) return obscureSaveRow(row);
+        if (asPlayer) {
+          const rollShown = !this.blind && (!message || (visibleTo(message, viewer) && contentVisibleTo(message, viewer)));
+          if (!rollShown) row.querySelectorAll(".midi-qol-save-total, .midi-qol-save-tooltip, .midi-qol-npc-save-total, .midi-qol-npc-save-tooltip").forEach(el => el.remove());
+          const outcomeShown = message && viewer === game.user
+            // @ts-expect-error no dnd5e types
+            ? message.shouldDisplayChallenge : canSeePlayerOutcome(caster, target, viewer, this);
+          if (!rollShown || !outcomeShown) stripOutcome(row);
+          return;
         }
+        if (this.blind || !canSeeSaveResult(caster, false, viewer, this)) {
+          row.querySelectorAll(".midi-qol-npc-save-symbol, .midi-qol-npc-save-tooltip, .midi-qol-npc-save-total").forEach(el => el.remove());
+          row.classList.remove("success", "failure", "critical", "fumble");
+          return;
+        }
+        const npcDetail = saveDetail(false, this);
+        if (npcDetail !== "dice") row.querySelectorAll(".midi-qol-npc-save-tooltip").forEach(el => el.remove());
+        if (npcDetail === "outcome") row.querySelectorAll(".midi-qol-npc-save-total").forEach(el => el.remove());
+        if (!configSettings.highlightSuccess) row.classList.remove("success", "failure", "critical", "fumble");
       });
-      if (!showNPCRows) {
-        removeAll(html, ".midi-qol-npc-save-symbol");
-        removeAll(html, ".midi-qol-npc-save-tooltip");
-        removeAll(html, ".midi-qol-npc-save-total");
-      } else {
-        if (npcDetail !== "dice") removeAll(html, ".midi-qol-npc-save-tooltip");
-        if (npcDetail === "outcome") removeAll(html, ".midi-qol-npc-save-total");
-        // A roll forced obscured (Which skill checks are rolled blind) shows its card's ?? here too.
-        html.querySelectorAll<HTMLElement>(".midi-qol-saves-display li.midi-qol-npc-target").forEach(row => {
-          const message = saveMessages.get(row.querySelector<HTMLElement>("[data-uuid]")?.dataset.uuid ?? "");
-          if (message && isObscured(message)) obscureSaveRow(row);
-        });
-      }
 
       // The single, activity-level DC follows the card's challenge visibility.
-      const dcRemoved = this.blind || ["whisper", "gmOnly"].includes(mode) || !challengeVisible(caster);
+      const dcRemoved = this.blind || level === "gm" || !challengeVisible(caster, viewer, this);
       if (dcRemoved) removeAll(html, ".midi-qol-saveDC");
 
       // The total's tooltip ("5 = 2 + 3 vs DC 11") carries the dice and the DC.
+      const npcDetail = saveDetail(false, this);
       html.querySelectorAll<HTMLElement>(".midi-qol-save-total[data-tooltip]").forEach(el => {
         const diceHidden = el.classList.contains("midi-qol-npc-save-total") && npcDetail !== "dice";
         if (diceHidden || dcRemoved) el.removeAttribute("data-tooltip");
@@ -711,38 +721,39 @@ export function defineChatMessageMidiClass(baseClass: ChatMessage.Implementation
       // bonus alone for the outcome, plain totals for the total, expandable rolls for the dice
       html.querySelectorAll<HTMLElement>(".midi-qol-saves-display [data-midi-save-target]").forEach(line => {
         const target = (fromUuidSync(line.dataset.midiSaveTarget ?? "", { strict: false }) as TokenDocument.Implementation | null)?.actor;
-        const playerOwned = !!target?.hasPlayerOwner;
-        const owner = !!target?.isOwner;
-        const visible = !this.blind && (owner ? canSeePlayerOutcome(caster, target, game.user) : canSeeSaveResult(caster, playerOwned));
+        const playerOwned = countsAsPlayer(target, see);
+        const owner = !!target?.testUserPermission(viewer, "OWNER");
+        const visible = !this.blind && (owner ? canSeePlayerOutcome(caster, target, viewer, this) : canSeeSaveResult(caster, playerOwned, viewer, this));
         if (!visible) return line.closest(".midi-qol-card-note")?.remove();
-        const detail = owner ? "dice" : saveDetail(playerOwned);
+        const detail = owner ? "dice" : saveDetail(playerOwned, this);
         if (detail === "outcome") line.replaceChildren(...Array.from(line.querySelectorAll("strong")));
         else if (detail === "total") line.querySelectorAll<HTMLElement>("a.inline-result").forEach(a => a.replaceWith(a.textContent?.trim() ?? ""));
       });
 
-      if (!configSettings.highlightSuccess) stripHighlight(html, ".midi-qol-saves-display .midi-qol-save-class:not(.midi-qol-npc-target)");
-      if (!configSettings.highlightSuccess || !showNPCRows) stripHighlight(html, ".midi-qol-save-class.midi-qol-npc-target");
+      if (!configSettings.highlightSuccess) stripHighlight(html, ".midi-qol-saves-display .midi-qol-save-class");
     }
 
-    private applyAttackVisibility(html: HTMLElement) {
+    /** Hit results, the targets' AC and who was attacked, as the reveal policy's rules give them for this viewer */
+    private applyAttackVisibility(html: HTMLElement, viewer: User.Implementation) {
       if (!configSettings.optionalRules.activeDefenceDC) {
         removeAll(html, ".midi-qol-active-defence-dc");
       }
-
-      const attackVisibility = safeGetGameSetting("dnd5e", "attackRollVisibility");
-      const midiAttackVisibility = configSettings.autoCheckHit;
-
-      if (!configSettings.highlightSuccess || attackVisibility === "none" || midiAttackVisibility === "whisper" || this.blind) {
-        stripHighlight(html, ".midi-qol-hits-display .midi-qol-hit-class");
-      }
-      if (attackVisibility === "none" || midiAttackVisibility !== "all" || this.blind) {
+      const caster = cardActor(this);
+      const shown = !this.blind && reveals({ subject: "hitResult", user: viewer, caster, card: this });
+      if (!reveals({ subject: "hitTargets", user: viewer, caster, card: this })) hideAll(html, ".midi-qol-hits-display");
+      if (!configSettings.highlightSuccess || !shown) stripHighlight(html, ".midi-qol-hits-display .midi-qol-hit-class");
+      if (!shown) {
         removeAll(html, ".midi-attack-roll .dice-total .icons");
         removeAll(html, ".midi-qol-hits-display .midi-qol-hit-symbol");
         removeAll(html, ".midi-qol-hit-symbol");
-        removeUnownedAC(html);
-      } else if (attackVisibility === "hideAC") {
-        removeUnownedAC(html);
       }
+      // A target's AC: to its owners, and to everyone when the attack visibility shows ACs
+      html.querySelectorAll<HTMLElement>(".midi-qol-hits-display li[data-uuid]").forEach(row => {
+        const target = fromUuidSync(row.dataset.uuid ?? "");
+        const actor = target instanceof TokenDocument ? target.actor : target instanceof Actor ? target : null;
+        if (!shown && !actor?.testUserPermission(viewer, "OWNER") || !reveals({ subject: "ac", user: viewer, caster, target: actor ?? undefined, card: this }))
+          row.querySelectorAll(".midi-qol-ac, .midi-qol-ac-icons").forEach(el => el.remove());
+      });
     }
 
     /*
@@ -750,7 +761,7 @@ export function defineChatMessageMidiClass(baseClass: ChatMessage.Implementation
      * which dnd5e draws a full-size speaker portrait on compact cards.
      */
     _enrichChatCard(html: HTMLElement, options: object = {}): Promise<void> | void {
-      if (!this.flags?.[MODULE_ID]?.messageType) {
+      if (midiCardKind(this) !== "usage") {
         this.applyChatVisibility(html);
         const enriched = this.#enrichSystemCard(html, options);
         this._applyMidiHighlightSettings(html);
@@ -759,14 +770,16 @@ export function defineChatMessageMidiClass(baseClass: ChatMessage.Implementation
         this.maskHiddenRolls(html);
         this.#dropDuplicateActivityIcon(html);
         // A card note shown on its own (its card can't draw it) names tokens as this user may see them.
-        if (!game.user?.isGM) renameMarkedTokens(html);
+        const viewer = viewerOf(this);
+        if (!viewer.isGM) renameMarkedTokens(html, viewer);
         html.classList.toggle("midi-qol-undone", !!this.getFlag(MODULE_ID, "undone"));
-        return applySpeakerNameAfter(enriched, html);
+        return applySpeakerNameAfter(enriched, html, viewer);
       }
       // Another player's view of a private card; the author of a blind roll still gets the card, its dice masked below.
-      if (!this.isContentVisible && !this.isAuthor) {
+      const viewer = viewerOf(this);
+      if (!contentVisibleTo(this, viewer) && !isAuthorFor(this, viewer)) {
         html.querySelector(".message-content")?.replaceChildren(rolledPlaceholder());
-        applySpeakerName(html);
+        applySpeakerName(html, viewer);
         return;
       }
       if (debugEnabled > 1) log("Enriching chat card", Date.now(), this.id);
@@ -775,7 +788,7 @@ export function defineChatMessageMidiClass(baseClass: ChatMessage.Implementation
       const enriched = this.#enrichSystemCard(html, options);
       // Foundry skips _highlightCriticalSuccessFailure for usage messages. Before the visibility pass, which removes
       // what this viewer may not see, highlighting included.
-      if (this.flags?.[MODULE_ID]?.messageType) {
+      if (midiCardKind(this) === "usage") {
         this._highlightMidiRolls(html);
       }
       this._applyMidiHighlightSettings(html);
@@ -788,7 +801,7 @@ export function defineChatMessageMidiClass(baseClass: ChatMessage.Implementation
       this.#dropDuplicateActivityIcon(html);
       html.classList.toggle("midi-qol-undone", !!this.getFlag(MODULE_ID, "undone"));
       if (debugEnabled > 1) log("Finished enriching chat card", Date.now(), this.id);
-      return applySpeakerNameAfter(enriched, html);
+      return applySpeakerNameAfter(enriched, html, viewer);
     }
 
     /**
@@ -851,15 +864,15 @@ function rolledPlaceholder(): HTMLElement {
  * What a non-GM sees of a roll message: all of it when they can read it; nothing when it was forced blind or
  * ForceHideRoll is on; otherwise a stand-in saying a roll was made.
  */
-export function hiddenRollView(message: ChatMessage.Implementation): "show" | "placeholder" | "none" {
-  if (game.user?.isGM || message.isContentVisible) return "show";
+export function hiddenRollView(message: ChatMessage.Implementation, viewer: User.Implementation = game.user!): "show" | "placeholder" | "none" {
+  if (viewer.isGM || contentVisibleTo(message, viewer)) return "show";
   if (foundry.utils.getProperty(message, `flags.${MODULE_ID}.forcedBlind`) || forceHideRoll) return "none";
   return "placeholder";
 }
 
 /** A roll midi forced obscured: players see its card with ?? for the result. */
-export function isObscured(message: ChatMessage.Implementation): boolean {
-  return !game.user?.isGM && !!foundry.utils.getProperty(message, `flags.${MODULE_ID}.obscureRoll`);
+export function isObscured(message: ChatMessage.Implementation, viewer: User.Implementation = game.user!): boolean {
+  return !viewer.isGM && !!foundry.utils.getProperty(message, `flags.${MODULE_ID}.obscureRoll`);
 }
 
 /** A save row whose roll is obscured: ?? for the total, no dice, DC or outcome. */
@@ -894,44 +907,37 @@ function obscureRolls(html: HTMLElement) {
  * As dnd5e hides target AC from players short of "all", except that a player sees the AC of a token they own. The AC's
  * modifier icons go with it: their tooltips carry the amounts (with several targets, a target's attack penalty too).
  */
-function removeUnownedAC(html: HTMLElement) {
-  html.querySelectorAll<HTMLElement>(".midi-qol-hits-display li[data-uuid]").forEach(row => {
-    const target = fromUuidSync(row.dataset.uuid ?? "");
-    const actor = target instanceof TokenDocument ? target.actor : target instanceof Actor ? target : null;
-    if (!actor?.isOwner) row.querySelectorAll(".midi-qol-ac, .midi-qol-ac-icons").forEach(el => el.remove());
-  });
-}
 
 /**
  * Names on a card as the viewing player is shown them: the speaker (header and card text), midi's hit and save rows
  * (also named per viewer by their templates; older cards stored theirs), dnd5e's summaries, a card note's messages and
  * names marked with `data-midi-token-uuid` (lib/tokenNames.ts).
  */
-function applyPlayerNames(html: HTMLElement) {
+function applyPlayerNames(html: HTMLElement, viewer: User.Implementation) {
   const rename = (el: Element | null, uuid: string | undefined) => {
-    if (el) el.textContent = displayTokenName(uuid, el.textContent?.trim() ?? "");
+    if (el) el.textContent = displayTokenName(uuid, el.textContent?.trim() ?? "", viewer);
   };
-  applySpeakerName(html);
+  applySpeakerName(html, viewer);
   html.querySelectorAll<HTMLElement>(".midi-qol-hits-display li[data-uuid], .midi-qol-save-name[data-uuid]")
     .forEach(el => rename(el.querySelector(".midi-qol-target-name"), el.dataset.uuid));
   html.querySelectorAll<HTMLElement>(".card-summary[data-target-uuid], .midi-qol-linked-message[data-target-uuid]")
     .forEach(el => rename(el.querySelector(".pill.target"), el.dataset.targetUuid));
-  renameMarkedTokens(html);
+  renameMarkedTokens(html, viewer);
 }
 
 /**
  * The speaker's name in the header and the card text, as the viewing player is shown it. dnd5e draws its avatar header
  * after an await, so this runs again once dnd5e's enrichment is done; it is a no-op on a name already shown.
  */
-function applySpeakerName(html: HTMLElement) {
-  if (game.user?.isGM) return;
+function applySpeakerName(html: HTMLElement, viewer: User.Implementation = game.user!) {
+  if (viewer.isGM) return;
   // The header is the plain sender (with data-token-uuid) or dnd5e's avatar and name stack.
   const sender = html.querySelector<HTMLElement>(".message-sender");
   const senderName = sender?.querySelector(".name-stacked .title") ?? sender;
   const speakerUuid = sender?.dataset.tokenUuid ?? sender?.querySelector<HTMLElement>(".avatar[data-uuid]")?.dataset.uuid;
   const speakerName = senderName?.textContent?.trim();
   if (!senderName || !speakerName) return;
-  const shown = displayTokenName(speakerUuid, speakerName);
+  const shown = displayTokenName(speakerUuid, speakerName, viewer);
   if (shown === speakerName) return;
   senderName.textContent = shown;
   sender?.querySelector("img[alt]")?.setAttribute("alt", shown);
@@ -939,8 +945,8 @@ function applySpeakerName(html: HTMLElement) {
 }
 
 /** Once dnd5e's (possibly async) enrichment of `html` is done, set the speaker's name again. */
-function applySpeakerNameAfter(enriched: unknown, html: HTMLElement): Promise<void> {
-  return Promise.resolve(enriched).then(() => applySpeakerName(html), err => {
+function applySpeakerNameAfter(enriched: unknown, html: HTMLElement, viewer: User.Implementation = game.user!): Promise<void> {
+  return Promise.resolve(enriched).then(() => applySpeakerName(html, viewer), err => {
     error(`${MODULE_ID} | dnd5e chat card enrichment failed`, err);
   });
 }
@@ -955,8 +961,8 @@ function replaceName(root: Element | null, name: string, replacement: string) {
   }
 }
 
-function isMidiCard(message: ChatMessage.Implementation | undefined): boolean {
-  return !!message?.flags?.[MODULE_ID]?.messageType;
+export function isMidiCard(message: ChatMessage.Implementation | undefined): boolean {
+  return midiCardKind(message) === "usage";
 }
 
 /** The midi card a save or check message was rolled for (dnd5e 6 links it through `system.origin`). */
@@ -971,15 +977,15 @@ function midiCardOf(message: ChatMessage.Implementation): ChatMessage.Implementa
  * shown, and a player character's roll; the outcome, and an NPC's total and dice, only as far as midi's save display
  * and dnd5e's challenge visibility both allow.
  */
-function maskSaveForPlayers(element: HTMLElement, save: ChatMessage.Implementation, card: ChatMessage.Implementation) {
-  const playerOwned = !!save.speakerActor?.hasPlayerOwner;
-  const visible = playerOwned ? canSeePlayerOutcome(cardActor(card), save.speakerActor) : canSeeSaveResult(cardActor(card), false);
+function maskSaveForPlayers(element: HTMLElement, save: ChatMessage.Implementation, card: ChatMessage.Implementation, viewer: User.Implementation) {
+  const playerOwned = countsAsPlayer(save.speakerActor, playersSeeFor(card));
+  const visible = playerOwned ? canSeePlayerOutcome(cardActor(card), save.speakerActor, viewer, card) : canSeeSaveResult(cardActor(card), false, viewer, card);
   if (!visible) {
     element.querySelectorAll<HTMLElement>(".success, .failure").forEach(el => el.classList.remove("success", "failure"));
     element.querySelectorAll(".dice-roll .icons").forEach(el => el.replaceChildren());
   }
   if (playerOwned) return;
-  const detail = visible ? saveDetail(false) : "none";
+  const detail = visible ? saveDetail(false, card) : "none";
   if (detail !== "dice") element.querySelectorAll(".roll-breakdown, .d20die, .dice-tooltip").forEach(el => el.remove());
   if (detail === "outcome" || detail === "none") element.querySelectorAll(".dice-roll .total, .dice-total").forEach(el => el.remove());
 }

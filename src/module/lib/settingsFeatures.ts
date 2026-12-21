@@ -30,22 +30,24 @@ export const SETTINGS_FEATURES: readonly SettingsFeature[] = [
   { id: "playerRolls", label: "midi-qol.Overview.Feature.playerRolls", section: "rolls:rolling", core: true, levels: [
     { id: "byHand", label: `${L}.byHand`, values: { autoRollAttack: false, autoRollDamage: "none", autoFastForward: [], removeButtons: "off" } },
     { id: "automatic", label: `${L}.automatic`, values: { autoRollAttack: true, autoRollDamage: "onHit", autoFastForward: ["attack", "damage"], removeButtons: "all" } }] },
-  { id: "hits", label: "midi-qol.Hits", section: "workflow:hits", core: true, levels: [
-    { id: "off", label: `${L}.off`, values: { autoCheckHit: "none" } },
-    { id: "gm", label: `${L}.gmOnly`, values: { autoCheckHit: "whisper" } },
-    { id: "all", label: `${L}.all`, values: { autoCheckHit: "all" } }] },
+  { id: "hits", label: "midi-qol.Hits", section: "workflow:hits", core: true, levels: onOff("autoCheckHit", "none", "all") },
   { id: "saves", label: "midi-qol.Saves", section: "workflow:saves", core: true, levels: [
     { id: "off", label: `${L}.off`, values: { autoCheckSaves: "none", rollNPCSaves: "none", rollNPCLinkedSaves: "none" } },
-    { id: "gm", label: `${L}.gmOnly`, values: { autoCheckSaves: "whisper", rollNPCSaves: "auto", rollNPCLinkedSaves: "auto" } },
-    { id: "all", label: `${L}.all`, values: { autoCheckSaves: "all", rollNPCSaves: "auto", rollNPCLinkedSaves: "auto" } }] },
+    { id: "on", label: `${L}.on`, values: { autoCheckSaves: "all", rollNPCSaves: "auto", rollNPCLinkedSaves: "auto" } }] },
   { id: "damage", label: "midi-qol.Damage", section: "workflow:damage", core: true, levels: [
     { id: "off", label: `${L}.off`, values: { autoApplyDamage: "none" } },
     { id: "card", label: `${L}.cardOnly`, values: { autoApplyDamage: "noCard" } },
     { id: "apply", label: `${L}.applied`, values: { autoApplyDamage: "yesCard" } }] },
   { id: "effects", label: "midi-qol.Overview.Feature.effects", section: "workflow:special", core: true, levels: onOff("autoItemEffects", "off", "applyRemove") },
-  { id: "secrecy", label: "midi-qol.GMRollHiding", section: "rolls:gmRolls", levels: [
-    { id: "hidden", label: `${L}.hidden`, values: { gmAttackDisplay: "hidden", gmDamageDisplay: "hidden", gmAttackDsn: "none", gmDamageDsn: "none" } },
-    { id: "full", label: `${L}.shown`, values: { gmAttackDisplay: "full", gmDamageDisplay: "full", gmAttackDsn: "show", gmDamageDsn: "show" } }] },
+  // What players see (not in a profile): midi's own settings only; dnd5e's apply too where stricter. A scene can set one
+  // of these levels for its cards (lib/playersSee.ts)
+  { id: "playersSee", label: "midi-qol.Config.Tabs.playersSee", section: "playersSee:gmRolls", levels: [
+    { id: "all", label: `${L}.all`, values: { gmAttackDisplay: "full", gmDamageDisplay: "full", gmAttackDsn: "show", gmDamageDsn: "show",
+      hitResults: "all", saveResults: "dice", playerDamageCard: "npcplayerresults", showReactionAttackRoll: "allCrit" } },
+    { id: "resultsOnly", label: `${L}.resultsOnly`, values: { gmAttackDisplay: "hitMissCrit", gmDamageDisplay: "totalOnly", gmAttackDsn: "ghost", gmDamageDsn: "ghost",
+      hitResults: "hideAC", saveResults: "outcome", playerDamageCard: "playerresults", showReactionAttackRoll: "none" } },
+    { id: "hidden", label: `${L}.hidden`, values: { gmAttackDisplay: "hidden", gmDamageDisplay: "hidden", gmAttackDsn: "none", gmDamageDsn: "none",
+      hitResults: "none", saveResults: "gm", playerDamageCard: "none", showReactionAttackRoll: "none" } }] },
   { id: "concentration", label: "midi-qol.Config.Tabs.concentration", section: "concentration:concentration", levels: [
     { id: "off", label: `${L}.off`, values: { removeConcentration: false, singleConcentrationRoll: false } },
     { id: "on", label: `${L}.on`, values: { removeConcentration: true, singleConcentrationRoll: true } }] },
@@ -75,10 +77,10 @@ export const SETTINGS_FEATURES: readonly SettingsFeature[] = [
 ];
 
 const P = "midi-qol.Overview.Profile";
-/** How automated the table is: a level for each core row. Nothing else is changed (table rules, secrecy) */
+/** How automated the table is: a level for each core row. Nothing else is changed (table rules, what players see) */
 export const SETTINGS_PROFILES: readonly SettingsProfile[] = [
-  { id: "fullAuto", label: `${P}.fullAuto`, levels: { gmRolls: "automatic", playerRolls: "automatic", hits: "all", saves: "all", damage: "apply", effects: "on" } },
-  { id: "playersRoll", label: `${P}.playersRoll`, levels: { gmRolls: "automatic", playerRolls: "byHand", hits: "all", saves: "all", damage: "apply", effects: "on" } },
+  { id: "fullAuto", label: `${P}.fullAuto`, levels: { gmRolls: "automatic", playerRolls: "automatic", hits: "on", saves: "on", damage: "apply", effects: "on" } },
+  { id: "playersRoll", label: `${P}.playersRoll`, levels: { gmRolls: "automatic", playerRolls: "byHand", hits: "on", saves: "on", damage: "apply", effects: "on" } },
   { id: "byHand", label: `${P}.byHand`, levels: { gmRolls: "byHand", playerRolls: "byHand", hits: "off", saves: "off", damage: "off", effects: "off" } }
 ];
 

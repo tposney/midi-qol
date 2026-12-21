@@ -45,6 +45,7 @@ import { jsonSafe } from "./lib/cardStateStore.js";
 import { TokenDocumentSet, hookTarget, memberCount, tokenOf } from "./lib/tokenDocumentSet.js";
 import { rollBonusLabel } from "./lib/rollParts.js";
 import { debug, i18n, error, warn, busyWait, allAttackTypes, debugEnabled, getStaticID, GameSystemConfig, systemConcentrationId, MQItemMacroLabel, MODULE_ID, midiReactionEffect, midiBonusActionEffect, MQActivityMacroLabel, ceInterface, i18nFormat } from "../midi-qol.js";
+import { saveDisplayLevel } from "./lib/saveVisibility.js";
 import { configSettings, autoRemoveTargets, criticalDamage, criticalDamageGM, checkMechanic, safeGetGameSetting, autoRollDamageOptions, showReactionAttackRollOptions, shouldDisplaySaveDC, DOWNGRADE_IMMUNITY_KEY, ALL_DAMAGE_KEY } from "./settings.js";
 import { log } from "../midi-qol.js";
 import { AttributionEntry, AttributionMap, AttributionType, AugmentedEvent, DummyWorkflow, Workflow, WorkflowOptions, WorkflowRollOptions } from "./Workflow.js";
@@ -3724,16 +3725,16 @@ export function getTokenPlayerNameForUser(user: User.Implementation, token: Toke
 }
 
 /**
- * The name the current user is shown for a token (or an actor's token) on a card: as stored for the GM and the
+ * The name the current user (or `viewer`) is shown for a token (or an actor's token) on a card: as stored for the GM and the
  * token's owners, otherwise as the name-hiding module (Anonymous, Hide NPC Names) or "Hide NPC names" has it.
  */
-export function displayTokenName(uuid: string | undefined, name: string): string {
-  if (game.user?.isGM || !uuid) return name;
+export function displayTokenName(uuid: string | undefined, name: string, viewer: User.Implementation | null | undefined = game.user): string {
+  if (viewer?.isGM || !uuid) return name;
   const document = fromUuidSync(uuid);
   const token = document instanceof TokenDocument ? document
     : document instanceof Actor ? (tokenFor(document as Actor.Implementation) ?? null) : null;
-  if (!token || token.actor?.isOwner) return name;
-  return hiddenTokenName(token) ?? name;
+  if (!token || (viewer && token.actor?.testUserPermission(viewer, "OWNER"))) return name;
+  return hiddenTokenName(token, viewer) ?? name;
 }
 
 /** The name the current user is shown for a token, or undefined if it is not hidden (the tokenNames service). */
@@ -6622,25 +6623,12 @@ export async function renderAttributionTooltip(attributions: AttributionMap, tit
   ));
 }
 
-/** Move roll formula to tooltip's (deprecated) advantage options: the sources of advantage in the roll's breakdown too */
-const showAdvantageAttribution = () => ["adv", "formulaadv"].includes(configSettings.rollAlternate);
-
-/** The sources of a roll's advantage/disadvantage for its breakdown, if Move roll formula to tooltip shows them there */
-function breakdownAttributions(roll: Roll | undefined) {
-  if (!showAdvantageAttribution()) return { attributions: [], advTooltip: undefined };
-  // @ts-expect-error options.attributions
-  const raw: AttributionEntry[] = roll?.options?.attributions ?? [];
-  return {
-    attributions: raw.map(attr => ({ ...attr, localizedType: i18n(attributionTypeLocalization[attr.type] ?? attr.type) })),
-    // @ts-expect-error advTooltip
-    advTooltip: roll?.options?.advTooltip
-  };
-}
-
-/** A roll's breakdown is dnd5e's (dice and labelled modifiers), with midi's lines at its top (tooltip-extras.html) */
+/**
+ * A roll's breakdown is dnd5e's (dice and labelled modifiers), with the formula at its top when Move roll formula to
+ * tooltip is on (tooltip-extras.html). The sources of advantage/disadvantage are the label's info icon's.
+ */
 async function getTooltip(roll: Roll, options: any = {}) {
   const extras = (await foundry.applications.handlebars.renderTemplate("modules/midi-qol/templates/tooltip-extras.html", {
-    ...breakdownAttributions(roll),
     tooltipFormula: options?.tooltipFormula ?? false,
     formula: roll.formula
   })).trim();
@@ -6664,7 +6652,7 @@ export async function midiRenderRoll(roll: Roll) {
  * @param options `flavor`: replaces the roll's flavour; the roll formula is shown in the tooltip when the setting says so
  */
 export async function midiRenderAttackRoll(roll: Roll, options?: any) {
-  options = foundry.utils.mergeObject(options ?? {}, { tooltipFormula: ["formula", "formulaadv"].includes(configSettings.rollAlternate) });
+  options = foundry.utils.mergeObject(options ?? {}, { tooltipFormula: configSettings.rollAlternate === "formula" });
   return midiRenderTemplateRoll(roll, "modules/midi-qol/templates/attack-roll.html", options)
 }
 
@@ -6674,7 +6662,7 @@ export async function midiRenderAttackRoll(roll: Roll, options?: any) {
  * @param options `flavor`: replaces the roll's flavour
  */
 export async function midiRenderDamageRoll(roll: Roll, options?: any) {
-  options = foundry.utils.mergeObject(options ?? {}, { tooltipFormula: ["formula", "formulaadv"].includes(configSettings.rollAlternate) });
+  options = foundry.utils.mergeObject(options ?? {}, { tooltipFormula: configSettings.rollAlternate === "formula" });
   let html = midiRenderTemplateRoll(roll, "modules/midi-qol/templates/damage-roll.html", options)
   return html;
 }
@@ -6685,7 +6673,7 @@ export async function midiRenderDamageRoll(roll: Roll, options?: any) {
  * @param options `flavor`: replaces the roll's flavour
  */
 export function midiRenderOtherDamageRoll(roll: Roll, options?: any) {
-  options = foundry.utils.mergeObject(options ?? {}, { tooltipFormula: ["formula", "formulaadv"].includes(configSettings.rollAlternate) });
+  options = foundry.utils.mergeObject(options ?? {}, { tooltipFormula: configSettings.rollAlternate === "formula" });
   let html = midiRenderTemplateRoll(roll, "modules/midi-qol/templates/other-damage-roll.html", options);
   return html;
 }
@@ -6695,13 +6683,13 @@ export function midiRenderOtherDamageRoll(roll: Roll, options?: any) {
  * @param options `flavor`: replaces the roll's flavour
  */
 export function midiRenderBonusDamageRoll(roll: Roll, options?: any) {
-  options = foundry.utils.mergeObject(options ?? {}, { tooltipFormula: ["formula", "formulaadv"].includes(configSettings.rollAlternate) });
+  options = foundry.utils.mergeObject(options ?? {}, { tooltipFormula: configSettings.rollAlternate === "formula" });
   let html = midiRenderTemplateRoll(roll, "modules/midi-qol/templates/bonus-damage-roll.html", options);
   return html;
 }
 
 export function midiRenderFormulaRoll(roll: Roll, options?: any) {
-  options = foundry.utils.mergeObject(options ?? {}, { tooltipFormula: ["formula", "formulaadv"].includes(configSettings.rollAlternate) });
+  options = foundry.utils.mergeObject(options ?? {}, { tooltipFormula: configSettings.rollAlternate === "formula" });
   return midiRenderTemplateRoll(roll, "modules/midi-qol/templates/roll.html", options);
 }
 
@@ -6727,10 +6715,9 @@ export async function midiRenderAggregatedDamageRolls(rolls: Roll[], template: s
   const formula = damageRolls.map(r => aggregate ? r.formula : ` + ${r.formula}`).join("").replace(/^ \+ /, "");
 
   const tooltipFormula = options.tooltipFormula
-    ?? ["formula", "formulaadv"].includes(configSettings.rollAlternate);
+    ?? configSettings.rollAlternate === "formula";
   const tooltip = await foundry.applications.handlebars.renderTemplate(
     "modules/midi-qol/templates/tooltip.html", {
-      ...breakdownAttributions(rolls[0]),
       tooltipFormula,
       formula,
       // One section per damage type, in the shape tooltip.html already renders.
@@ -7297,13 +7284,13 @@ export async function displayDSNForRoll(rolls?: Roll | Roll[], rollType?: string
             break;
           case "save":
           case "check": {
-            // Drive save/ability-check DSN visibility from Auto Check Saves, independent of the roll's message mode:
-            //   allShow          → full public dice
-            //   all / allNoRoll  → ghost (GM sees the real dice; players see ghost dice, not the values)
-            //   whisper / gmOnly → GM only (players see nothing)
-            const sd = saveDisplay ?? configSettings.autoCheckSaves;
-            if (["all", "allNoRoll"].includes(sd)) ghostRoll = true;
-            else if (["whisper", "gmOnly"].includes(sd)) whisperUsers = ChatMessage.getWhisperRecipients("GM") as unknown as User[];
+            // Save/ability-check DSN visibility from Save results, independent of the roll's message mode:
+            //   dice (or saves not checked) → full public dice
+            //   total / outcome             → ghost (GM sees the real dice; players see ghost dice, not the values)
+            //   gm                          → GM only (players see nothing)
+            const sd = saveDisplay ?? saveDisplayLevel();
+            if (["total", "outcome"].includes(sd)) ghostRoll = true;
+            else if (sd === "gm") whisperUsers = ChatMessage.getWhisperRecipients("GM") as unknown as User[];
             dsnSetting = "show";
             break;
           }
@@ -8326,24 +8313,24 @@ export function convertDuration(
 
 /**
  * The message mode a save is rolled with: blind when the `rollSavesBlind` setting lists the ability (or all), else gm,
- * or public when `autoCheckSaves` is allShow
+ * or public when players see saves' dice (Save results)
  * @param abilityId the save's ability
  */
 export function getSaveRollModeFor(abilityId: string) {
   if (configSettings.rollSavesBlind.includes("all") || configSettings.rollSavesBlind.includes(abilityId))
     return "blind";
-  return configSettings.autoCheckSaves !== "allShow" ? "gm" : "public";
+  return saveDisplayLevel() !== "dice" ? "gm" : "public";
 }
 
 /**
  * The message mode a check is rolled with: blind when the `rollChecksBlind` setting lists the ability (or all), else
- * gm, or public when `autoCheckSaves` is allShow
+ * gm, or public when players see saves' dice (Save results)
  * @param abilityId the check's ability
  */
 export function getCheckRollModeFor(abilityId: string) {
   if (configSettings.rollChecksBlind.includes("all") || configSettings.rollChecksBlind.includes(abilityId))
     return "blind";
-  return configSettings.autoCheckSaves !== "allShow" ? "gm" : "public";
+  return saveDisplayLevel() !== "dice" ? "gm" : "public";
 }
 
 /**

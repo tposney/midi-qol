@@ -114,9 +114,7 @@
     "all": "Povolit"
   },
   "midi-qol.autoCheckHitOptions": {
-    "none": "Neověřovat",
-    "all": "Ověřovat, výsledek vidí všichni",
-    "whisper": "Ověřovat, výsledek vidí pouze PJ"
+    "none": "Neověřovat"
   },
   "midi-qol.autoTargetOptions": {
     "none": "Nikdy",
@@ -129,11 +127,13 @@
     "walledtemplates": "Použít šablony se zdmi"
   },
   "midi-qol.autoCheckSavesOptions": {
-    "none": "Nepoužívat",
-    "allNoRoll": "Používat, všichni uvidí pouze výsledek",
-    "all": "Používat, všichni uvidí výsledek i celkovou hodnotu záchrany",
-    "whisper": "Používat, výsledek uvidí pouze PJ",
-    "allShow": "Používat, všichni uvidí výsledek i hody"
+    "none": "Nepoužívat"
+  },
+  "midi-qol.saveResultsOptions": {
+    "dice": "Používat, všichni uvidí výsledek i hody",
+    "total": "Používat, všichni uvidí výsledek i celkovou hodnotu záchrany",
+    "outcome": "Používat, všichni uvidí pouze výsledek",
+    "gm": "Používat, výsledek uvidí pouze PJ"
   },
   "midi-qol.rangeTargetOptions": {
     "none": "Nikdy",
@@ -162,9 +162,7 @@
   "midi-qol.playerDamageCardOptions": {
     "none": "Nezobrazovat",
     "playerresults": "Zobrazovat výsledky hráčů",
-    "playerbuttons": "Zobrazovat výsledky hráčů + tlačítka",
-    "npcplayerresults": "Zobrazovat výsledky hráčů a NP",
-    "npcplayerbuttons": "Zobrazovat výsledky hráčů a NP + tlačítka"
+    "npcplayerresults": "Zobrazovat výsledky hráčů a NP"
   },
   "midi-qol.removeButtonsOptions": {
     "off": "Neodstraňovat",
@@ -557,12 +555,9 @@
   "midi-qol.Flanked": "Obklíčený/á",
   "midi-qol.Flanking": "Obklíčující",
   "midi-qol.RollAlternate.Name": "Přesunutí vzorce hodu do popisku",
-  "midi-qol.RollAlternate.Hint": "Použije alternativní zobrazení hodu na sloučené kartě přesunutím vzorce hodu do popisku a volitelně přidá zvýraznění Výhody.",
   "midi-qol.RollAlternateOptions": {
     "off": "Výchozí popisky",
-    "formula": "Vzorec do popisku",
-    "adv": "Zvýrazňovat Výhodu",
-    "formulaadv": "Vzorec do popisku a zvýrazňovat Výhodu"
+    "formula": "Vzorec do popisku"
   },
   "midi-qol.OptionalCritRule.Name": "Práh automatického kritu",
   "midi-qol.OptionalCritRule.Hint": "(Domácí pravidlo) Útoky, které mají o ´práh´ více než OČ, budou vždy kritické. (-1 to deaktivuje.)",

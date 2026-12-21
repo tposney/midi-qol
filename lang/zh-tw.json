@@ -142,14 +142,8 @@
     },
     "midi-qol.autoCheckHitOptions": {
         "none": "無",
-        "all": "檢查 - 所有人看見結果",
-        "whisper": "檢查 - 僅 GM 看見結果",
-        "gmOnly": "檢查 - 僅 GM 看見內容",
         "expandedHints": {
-            "none": "不進行自動命中檢查。命中必須由 GM 手動裁定。",
-            "all": "Midi-qol 自動檢查攻擊擲骰是否命中目標 AC。所有玩家皆可看見命中/未命中結果。",
-            "whisper": "Midi-qol 自動檢查攻擊擲骰是否命中目標 AC。僅 GM 可看見命中/未命中結果。",
-            "gmOnly": "Midi-qol 自動檢查攻擊擲骰是否命中目標 AC。僅 GM 可看見攻擊擲骰與結果。"
+            "none": "不進行自動命中檢查。命中必須由 GM 手動裁定。"
         }
     },
     "midi-qol.fastForwardOptions.attack": "攻擊擲骰",
@@ -180,18 +174,20 @@
     },
     "midi-qol.autoCheckSavesOptions": {
         "none": "關閉",
-        "allNoRoll": "豁免 - 所有人僅見結果",
-        "all": "豁免 - 所有人看見結果 + 總值",
-        "allShow": "豁免 - 所有人看見結果 + 擲骰",
-        "whisper": "豁免 - 僅 GM 看見結果 + 擲骰",
-        "gmOnly": "豁免 - 僅 GM 看見內容",
         "expandedHints": {
-            "none": "不自動進行豁免檢定。豁免必須手動擲骰。",
-            "allNoRoll": "Midi-qol 自動擲出豁免。所有玩家看見通過/失敗，但不看見擲骰總值。",
-            "all": "Midi-qol 自動擲出豁免。所有玩家看見通過/失敗與擲骰總值。",
-            "allShow": "Midi-qol 自動擲出豁免。所有玩家看見通過/失敗、總值與完整細節。",
-            "whisper": "Midi-qol 自動擲出豁免。僅 GM 看見結果與擲骰細節。",
-            "gmOnly": "Midi-qol 自動擲出豁免。僅 GM 看見任何與豁免相關的內容。"
+            "none": "不自動進行豁免檢定。豁免必須手動擲骰。"
+        }
+    },
+    "midi-qol.saveResultsOptions": {
+        "dice": "豁免 - 所有人看見結果 + 擲骰",
+        "total": "豁免 - 所有人看見結果 + 總值",
+        "outcome": "豁免 - 所有人僅見結果",
+        "gm": "豁免 - 僅 GM 看見結果 + 擲骰",
+        "expandedHints": {
+            "dice": "Midi-qol 自動擲出豁免。所有玩家看見通過/失敗、總值與完整細節。",
+            "total": "Midi-qol 自動擲出豁免。所有玩家看見通過/失敗與擲骰總值。",
+            "outcome": "Midi-qol 自動擲出豁免。所有玩家看見通過/失敗，但不看見擲骰總值。",
+            "gm": "Midi-qol 自動擲出豁免。僅 GM 看見結果與擲骰細節。"
         }
     },
     "midi-qol.rangeTargetOptions": {
@@ -221,9 +217,7 @@
     "midi-qol.playerDamageCardOptions": {
         "none": "不顯示",
         "playerresults": "顯示玩家結果",
-        "playerbuttons": "顯示玩家結果 + 按鈕",
-        "npcplayerresults": "顯示玩家與 NPC 結果",
-        "npcplayerbuttons": "顯示玩家與 NPC + 按鈕"
+        "npcplayerresults": "顯示玩家與 NPC 結果"
     },
     "midi-qol.removeButtonsOptions": {
         "off": "關閉",
@@ -651,9 +645,7 @@
     "midi-qol.RollAlternate.Hint": "在合併卡片上使用備用顯示方式，將公式移入工具提示中。",
     "midi-qol.RollAlternateOptions": {
         "off": "預設工具提示",
-        "formula": "公式 -> 工具提示",
-        "adv": "優勢屬性歸因",
-        "formulaadv": "公式 -> 工具提示 + 優勢歸因"
+        "formula": "公式 -> 工具提示"
     },
     "midi-qol.OptionalCritRule.Name": "重擊擲骰差值",
     "midi-qol.OptionalCritRule.Hint": "（房規）攻擊擲骰高於 AC 此數值時視為重擊。-1 表示禁用。",

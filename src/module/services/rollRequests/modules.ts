@@ -3,7 +3,7 @@ import type { RollModuleRequest, RollProcessConfig, TokenOrDocument } from "../.
 import { debug, debugEnabled, error, MODULE_ID } from "../../../midi-qol.js";
 import { timedExecuteAsGM } from "../../GMAction.js";
 import { fixedD20Roll } from "../../lib/fixedDice.js";
-import { challengeVisibleToPlayers } from "../../lib/saveVisibility.js";
+import { challengeVisibleToPlayers, saveDisplayLevel } from "../../lib/saveVisibility.js";
 import { configSettings, safeGetGameSetting } from "../../settings.js";
 import { toLegacyRollMode } from "../../utils.js";
 import type { Workflow } from "../../Workflow.js";
@@ -126,7 +126,7 @@ export const monksTokenBar: RollModule & { answer(waits: PendingSaves, message: 
     // requestRoll reads only request, silent, rollmode, dc, showdc, callback
     const buildRequestData = (tokenData: ReturnType<typeof tokens>, rollMode: string): AnyMutableObject => {
       const requestData: AnyMutableObject = { tokenData, request, silent: true, showdc, rollMode };
-      if (showdc && "whisper" !== configSettings.autoCheckSaves) requestData.dc = rollDC;
+      if (showdc && saveDisplayLevel() !== "gm") requestData.dc = rollDC;
       return requestData;
     };
 
@@ -241,7 +241,7 @@ export const epicRolls: RollModule = {
       options: {
         DC: rollDC,
         showDC: use.showDC,
-        blindRoll: configSettings.autoCheckSaves === "whisper",
+        blindRoll: saveDisplayLevel() === "gm",
         showRollResults: false,
         hideNames: true,
         noMessage: true,

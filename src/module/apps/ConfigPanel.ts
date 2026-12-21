@@ -14,7 +14,8 @@ import { chooseJsonFile } from "../lib/fileDialogs.js";
 import { registeredSettings, settingValue } from "../lib/settingsRegistry.js";
 import { providers as servicesProviders } from "../api/services.js";
 import { rulesTextCompendiumChoices } from "../lib/rulesText.js";
-import { criticalDamage, criticalDamageChoices, coloredBorders, coloredBordersOptions, importSettingsFromJSON, exportSettingsToJSON, wallsBlockRangeOptionsNew, visionTestHeightOptions, templateOriginHeightOptions, templatePlacedOriginOptions, coverCalculationOptions, hiddenAdvantageOptions, addDeadOptions, rollNPCSavesOptions, playerRollSavesOptions, autoCheckHitOptions, autoTargetOptions, rangeTargetOptions, requiresTargetsOptions, autoCheckSavesOptions, saveSummaryStyleOptions, chatCardSummariesOptions, autoRollDamageOptions, removeButtonsOptions, autoApplyDamageOptions, playerDamageCardOptions, damageImmunitiesOptions, showItemDetailsOptions, doReactionsOptions, gmDoReactionsOptions, autoCEEffectsOptions, showReactionAttackRollOptions, recordAOOOptions, EnforceReactionsOptions, EnforceMovementOptions, OpportunityAttacksOptions, ForcedMovementProviderOptions, ProneStandingOptions, HideRequirementOptions, autoEffectsOptions, requireMagicalOptions, gmAttackDisplayOptions, gmDamageDisplayOptions, gmDsnDisplayOptions, blindRollDisplayOptions, checkFlankingOptions, flankingBonusOptions, rollAlternateOptions, consumeResourceOptions, averageDamageOptions, removeConcentrationEffectsOptions, incapacitatedOptions, checkRangeOptions, targetMustBeSeenOptions, invisAdvantageOptions, confirmAttackDamageOptions, legendaryResistanceOptions, challengeModeArmorOptions, saveDROrderOptions, defaultOtherActivityOptions, doConcentrationCheckOptions, activationAutomationOptions, safeGetGameSetting, distanceMeasurementOptions } from "../settings.js"
+import { PlayerView } from "./PlayerView.js";
+import { criticalDamage, criticalDamageChoices, coloredBorders, coloredBordersOptions, importSettingsFromJSON, exportSettingsToJSON, wallsBlockRangeOptionsNew, visionTestHeightOptions, templateOriginHeightOptions, templatePlacedOriginOptions, coverCalculationOptions, hiddenAdvantageOptions, addDeadOptions, rollNPCSavesOptions, playerRollSavesOptions, autoCheckHitOptions, autoTargetOptions, rangeTargetOptions, requiresTargetsOptions, autoCheckSavesOptions, saveSummaryStyleOptions, chatCardSummariesOptions, autoRollDamageOptions, removeButtonsOptions, autoApplyDamageOptions, playerDamageCardOptions, saveResultsOptions, hitResultsOptions, damageImmunitiesOptions, showItemDetailsOptions, doReactionsOptions, gmDoReactionsOptions, autoCEEffectsOptions, showReactionAttackRollOptions, recordAOOOptions, EnforceReactionsOptions, EnforceMovementOptions, OpportunityAttacksOptions, ForcedMovementProviderOptions, ProneStandingOptions, HideRequirementOptions, autoEffectsOptions, requireMagicalOptions, gmAttackDisplayOptions, gmDamageDisplayOptions, gmDsnDisplayOptions, blindRollDisplayOptions, checkFlankingOptions, flankingBonusOptions, rollAlternateOptions, consumeResourceOptions, averageDamageOptions, removeConcentrationEffectsOptions, incapacitatedOptions, checkRangeOptions, targetMustBeSeenOptions, invisAdvantageOptions, confirmAttackDamageOptions, legendaryResistanceOptions, challengeModeArmorOptions, saveDROrderOptions, defaultOtherActivityOptions, doConcentrationCheckOptions, activationAutomationOptions, safeGetGameSetting, distanceMeasurementOptions } from "../settings.js"
 import { configSettings, confirmResetSettings } from "../settings.js"
 import { warn, i18n, error, debugEnabled, GameSystemConfig, ceInterface, MODULE_ID } from "../../midi-qol.js";
 import { installedModules } from "../setupModules.js";
@@ -31,7 +32,13 @@ const ROW_TEMPLATES = "modules/midi-qol/templates/apps/ConfigPanel/rows";
 const LAYOUT_TABS = SETTINGS_TABS.filter(id => id !== "overview" && id !== "modules");
 
 /** Windows holding settings of their own, each opened by a button row of the layout (`open`) */
-const SETTINGS_OPENERS: Record<string, { label: string, hint: string, button: string, icon: string, open: () => void }> = {
+/** dnd5e's settings drawn in the panel (rows/<control>.hbs), by control name: saved to dnd5e, never to midi's config */
+const DND5E_ROWS: Record<string, string> = {
+  dnd5eAttackRollVisibility: "attackRollVisibility", dnd5eChallengeVisibility: "challengeVisibility",
+  dnd5eBloodied: "bloodied", dnd5eConcealItemDescriptions: "concealItemDescriptions"
+};
+
+const SETTINGS_OPENERS: Record<string, { label: string, hint: string, button: string, icon: string, open: (panel?: foundry.applications.api.ApplicationV2) => void }> = {
   hiddenGround: {
     label: "midi-qol.HiddenGroundCue.Menu.Name", hint: "midi-qol.HiddenGroundCue.Menu.Hint", button: "midi-qol.HiddenGroundCue.Menu.Label", icon: "fa-solid fa-layer-group",
     open: () => void new HiddenGroundCueConfig().render({ force: true })
@@ -39,6 +46,11 @@ const SETTINGS_OPENERS: Record<string, { label: string, hint: string, button: st
   sounds: {
     label: "midi-qol.SoundSettings.Name", hint: "midi-qol.SoundSettings.Hint", button: "midi-qol.HiddenGroundCue.Menu.Label", icon: "fa-solid fa-volume-high",
     open: () => void new SoundConfigPanel().render({ force: true })
+  },
+  playerView: {
+    label: "midi-qol.PlayerView.Menu.Name", hint: "midi-qol.PlayerView.Menu.Hint", button: "midi-qol.PlayerView.Menu.Name", icon: "fa-solid fa-user-secret",
+    // The panel's unsaved values are what it draws
+    open: panel => void new PlayerView({ panel }).render({ force: true })
   },
   authoring: {
     label: "midi-qol.Authoring.Menu.Name", hint: "midi-qol.Authoring.Menu.Hint", button: "midi-qol.HiddenGroundCue.Menu.Label", icon: "fa-solid fa-pen-ruler",
@@ -323,11 +335,15 @@ function reachSections() {
 export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
   configHookId: number | undefined;
   activeTab: string;
+  /** Its own Apply is saving */
+  applying = false;
 
   constructor(options?) {
     super(options);
+    // Changed elsewhere: closed, so it never shows stale values; changed by its own Apply: drawn again with them
     this.configHookId = Hooks.on("midi-qol.ConfigSettingsChanged", () => {
-      this.close();
+      if (this.applying) void this.render();
+      else void this.close();
     });
     this.activeTab = "overview";
     return this;
@@ -349,8 +365,14 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
       closeOnSubmit: true,
       handler: this.#onSubmit as any
     },
-    actions: { automationPreference: ConfigPanel.#onAutomationPreference }
+    actions: { automationPreference: ConfigPanel.#onAutomationPreference, apply: ConfigPanel.#onApply }
   };
+
+  /** Apply: saved, the panel kept open (a change that needs a reload asks for it, as Save does) */
+  static async #onApply(this: ConfigPanel) {
+    this.applying = true;
+    try { await this.submit({ apply: true }); } finally { this.applying = false; }
+  }
 
   /** Prefer midi's or CAT's automation where both do the same job: the settings changed at once, then drawn again */
   static async #onAutomationPreference(this: ConfigPanel, _event: Event, target: HTMLElement) {
@@ -453,6 +475,8 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
       rangeTargetOptions,
       requiresTargetsOptions,
       autoCheckSavesOptions,
+      saveResultsOptions,
+      hitResultsOptions,
       saveSummaryStyleOptions,
       chatCardSummariesOptions,
       autoRollDamageOptions,
@@ -569,17 +593,11 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
     context.ruleCopies = ["coverCalculation", "wallsBlockRange", "checkRange"].map(key => ({ label: key, mirrors: `optionalRules.${key}`, tab: "midi-qol.Config.Tabs.measurement" }));
     context = foundry.utils.mergeObject(await super._prepareContext(options), context, { inplace: false });
     context.concentrationDisabled =safeGetGameSetting("dnd5e", "disableConcentration");
-    const attackRollVisibility = safeGetGameSetting("dnd5e", "attackRollVisibility") as string;
-    if (attackRollVisibility !== undefined) {
-      const choices = game.settings.settings.get("dnd5e.attackRollVisibility")?.choices;
-      context.attackRollVisibilityOptions = choices;
-      context.attackRollVisibilityValue = attackRollVisibility;
-    }
-    const challengeVisibility = safeGetGameSetting("dnd5e", "challengeVisibility") as string;
-    if (challengeVisibility !== undefined) {
-      const choices = game.settings.settings.get("dnd5e.challengeVisibility")?.choices;
-      context.challengeVisibilityOptions = choices;
-      context.challengeVisibilityValue = challengeVisibility;
+    for (const key of Object.values(DND5E_ROWS)) {
+      const value = safeGetGameSetting("dnd5e", key);
+      if (value === undefined) continue;
+      context[`${key}Options`] = game.settings.settings.get(`dnd5e.${key}` as never)?.choices;
+      context[`${key}Value`] = value;
     }
     if (debugEnabled > 0) warn("Config Panel: getData ", context)
     return context;
@@ -628,7 +646,7 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
     super._onRender(context, options);
     this.element.querySelector("[data-midi-open-turnhud]")?.addEventListener("click", () => openTurnHudConfig());
     for (const button of Array.from(this.element.querySelectorAll<HTMLElement>("[data-midi-open]")))
-      button.addEventListener("click", () => SETTINGS_OPENERS[button.dataset.midiOpen ?? ""]?.open());
+      button.addEventListener("click", () => SETTINGS_OPENERS[button.dataset.midiOpen ?? ""]?.open(this));
     this.element.querySelector("#midi-qol-reset-config")?.addEventListener("click", () => void confirmResetSettings());
     // A feature's other settings shown only while its first setting is on (data-midi-reveal="<its name>", or several
     // names: any of them on). On: a ticked box, a choice other than none / off, a number above 0, some text.
@@ -724,7 +742,7 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
     if (this.configHookId) Hooks.off("midi-qol.ConfigSettingsChanged", this.configHookId);
   }
 
-  static async #onSubmit(event, form, formData) {
+  static async #onSubmit(event, form, formData, submitOptions: { apply?: boolean } = {}) {
     const realData = formData.object;
     let needReload = false;
     // The modules' registered settings: their own game settings, not midi's config
@@ -800,14 +818,10 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
     }
 
     // dnd5e's own settings, not midi's config
-    if (realData.dnd5eAttackRollVisibility !== undefined) {
-      await game.settings.set("dnd5e", "attackRollVisibility", realData.dnd5eAttackRollVisibility);
-      delete realData.dnd5eAttackRollVisibility;
-    }
-
-    if (realData.dnd5eChallengeVisibility !== undefined) {
-      await game.settings.set("dnd5e", "challengeVisibility", realData.dnd5eChallengeVisibility);
-      delete realData.dnd5eChallengeVisibility;
+    for (const [control, key] of Object.entries(DND5E_ROWS)) {
+      if (realData[control] === undefined) continue;
+      if (realData[control] !== safeGetGameSetting("dnd5e", key)) await game.settings.set("dnd5e", key as never, realData[control] as never);
+      delete realData[control];
     }
 
     let newSettings = foundry.utils.mergeObject(configSettings, realData, { overwrite: true, inplace: false });
@@ -816,6 +830,7 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
     if (game.user?.can("SETTINGS_MODIFY")) {
       await game.settings.set("midi-qol", "ConfigSettings", newSettings);
       if (needReload) foundry.applications.settings.SettingsConfig.reloadConfirm({world: true});
+      else if (submitOptions.apply) ui.notifications?.info(i18n("midi-qol.Config.Applied"));
     }
   }
 }

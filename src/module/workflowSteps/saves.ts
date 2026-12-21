@@ -1,7 +1,7 @@
 import { runUsePass } from "../steps/usePoints.js";
 import { debug, debugEnabled, error } from "../../midi-qol.js";
 import { TroubleShooter } from "../apps/TroubleShooter.js";
-import { saveDisplayMode } from "../lib/saveVisibility.js";
+import { saveDisplayLevel } from "../lib/saveVisibility.js";
 import { TokenDocumentSet } from "../lib/tokenDocumentSet.js";
 import { configSettings } from "../settings.js";
 import { expireMyEffects } from "../utils.js";
@@ -55,8 +55,7 @@ export function registerSavesSteps(): void {
       if (workflow.aborted) return "midi-qol.Abort";
       // The rollRequests adapters listen for their own answers while the saves are out
       try {
-        const saveDisplay = saveDisplayMode();
-        await workflow.checkSaves(saveDisplay !== "allShow");
+        await workflow.checkSaves(saveDisplayLevel() !== "dice");
       } catch (err) {
         const message = ("midi-qol | checkSaves error")
         TroubleShooter.recordError(err, message);
@@ -68,9 +67,8 @@ export function registerSavesSteps(): void {
       if (debugEnabled > 1) debug("Check Saves: renderChat message hooks length ", Hooks.events["renderChatMessageHTML"]?.length)
       await workflow.callMidiHooks("midi-qol.postCheckSaves");
       if (workflow.aborted) return "midi-qol.Abort";
-      const saveDisplay = saveDisplayMode();
       if (workflow.ownsCard) await Workflow.removeItemCardButtons(workflow.itemCardUuid, { removeDnd5eSaveButtons: configSettings.autoCheckSaves !== "none" });
-      await workflow.displaySaves(saveDisplay === "whisper");
+      await workflow.displaySaves(saveDisplayLevel() === "gm");
     } else {// Saves not checked: nothing done with the damage
       workflow.effectTargets = workflow.failedSaves;
       workflow.outcome = "manualSaves";

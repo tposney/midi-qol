@@ -3,7 +3,7 @@ import { debug, debugEnabled, MODULE_ID, warn } from "../../midi-qol.js";
 import { createActivityTemplateRegions } from "../activities/activityHelpers.js";
 import { TroubleShooter } from "../apps/TroubleShooter.js";
 import { collectDamageRules } from "../lib/damageRules.js";
-import { saveDisplayMode } from "../lib/saveVisibility.js";
+import { saveDisplayLevel } from "../lib/saveVisibility.js";
 import { TokenDocumentSet } from "../lib/tokenDocumentSet.js";
 import { configSettings, safeGetGameSetting } from "../settings.js";
 import { saveUndoData } from "../undo.js";
@@ -87,7 +87,7 @@ export function registerFlowVariants(): void {
         if (configSettings.undoWorkflow) await saveUndoData(workflow);
       }
     }
-    const whisperCard = configSettings.autoCheckHit === "whisper" || safeGetGameSetting("core", "messageMode") === "blind";
+    const whisperCard = configSettings.hitResults === "none" || safeGetGameSetting("core", "messageMode") === "blind";
     // No dnd5e damage roll: the attacker's rules as dnd5e would collect them for one (stored with the use). Not when
     // the only actor there is was a target's (the constructor's fallback): its rules aren't the damage's.
     const ruleSource = workflow.item?.actor ?? workflow.actor;
@@ -188,7 +188,7 @@ export function registerFlowVariants(): void {
     await workflow.displayAttackRoll();
     workflow.recordTargetACModifiers();
     await workflow.checkHits(workflow.workflowOptions);
-    const whisperCard = configSettings.autoCheckHit === "whisper" || safeGetGameSetting("core", "messageMode") === "blind";
+    const whisperCard = configSettings.hitResults === "none" || safeGetGameSetting("core", "messageMode") === "blind";
     await workflow.displayHits(whisperCard);
     return "midi-qol.WaitForSaves";
   });
@@ -201,14 +201,12 @@ export function registerFlowVariants(): void {
     }
     // The rollRequests adapters listen for their own answers (a trap's chat cards: created, not rendered)
     try {
-      const saveDisplay = saveDisplayMode();
-      await workflow.checkSaves(saveDisplay !== "allShow");
+      await workflow.checkSaves(saveDisplayLevel() !== "dice");
     } catch (err) {
       TroubleShooter.recordError(err, "checkSaves");
     }
     if (debugEnabled > 1) debug("Check Saves: renderChat message hooks length ", Hooks.events["renderChatMessageHTML"]?.length);
-    const saveDisplay = saveDisplayMode();
-    await workflow.displaySaves(saveDisplay === "whisper");
+    await workflow.displaySaves(saveDisplayLevel() === "gm");
     return "midi-qol.SavesComplete";
   });
 

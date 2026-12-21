@@ -139,9 +139,7 @@
   "midi-qol.Debug.Name": "Activar la depuración",
   "midi-qol.Debug.Hint": "Establecer a Ninguno a menos que quieras llenar el registro de la consola. Todas activa CONFIG.hooks.debug",
   "midi-qol.autoCheckHitOptions": {
-    "none": "Ninguno",
-    "all": "Comprobar - todos ven el resultado",
-    "whisper": "Comprobar - solo lo ve el GM"
+    "none": "Ninguno"
   },
   "midi-qol.autoTargetOptions": {
     "none": "Ninguno",
@@ -152,11 +150,13 @@
     "dfwalledTemplates": "Utilizar Walled Templates"
   },
   "midi-qol.autoCheckSavesOptions": {
-    "none": "Off",
-    "all": "TS - Todos ven el resultado + salvación",
-    "whisper": "TS - solo el GM lo ve",
-    "allShow": "TS - Todos ven resultado + tiradas",
-    "allNoRoll": "TS - Todos ven solo el resultado"
+    "none": "Off"
+  },
+  "midi-qol.saveResultsOptions": {
+    "dice": "TS - Todos ven resultado + tiradas",
+    "total": "TS - Todos ven el resultado + salvación",
+    "outcome": "TS - Todos ven solo el resultado",
+    "gm": "TS - solo el GM lo ve"
   },
   "midi-qol.rangeTargetOptions": {
     "none": "Nunca",
@@ -442,9 +442,7 @@
   "midi-qol.playerDamageCardOptions": {
     "playerresults": "Mostrar resultado de los jugadores",
     "none": "No mostrar",
-    "playerbuttons": "Mostrar resultados de los jugadores + botones",
-    "npcplayerresults": "Mostrar resultados de los jugadores y PNJ",
-    "npcplayerbuttons": "Mostrar de los jugadores y PNJ + botones"
+    "npcplayerresults": "Mostrar resultados de los jugadores y PNJ"
   },
   "midi-qol.HideRollDetails.HintLong": {
     "detailsDSN": "La fórmula de la tirada pero muestra DSN: Oculta las fórmulas de las tiradas pero sí se ven los dados de DSN",

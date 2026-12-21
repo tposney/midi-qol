@@ -18,7 +18,7 @@ export function registerAttackSteps(): void {
       if (workflow.chatCard) await workflow.performThrottledUpdate(workflow.chatCard, { "system.midi.progress.attacksSplit": true } as ChatMessage.UpdateData);
       // The targets, filled in with each one's hit or miss as its own use resolves (addSplitAttackResult)
       const rollMode = safeGetGameSetting("core", "messageMode") as string;
-      workflow.whisperAttackCard = configSettings.autoCheckHit === "whisper" || rollMode === "blind" || rollMode === "gm";
+      workflow.whisperAttackCard = configSettings.hitResults === "none" || rollMode === "blind" || rollMode === "gm";
       if (configSettings.autoCheckHit !== "none") await workflow.displayHitTargets(workflow.whisperAttackCard);
       workflow.needsHitTargetsDisplayed = false;
       await attackEachTarget(workflow.activity, workflow);
@@ -82,7 +82,7 @@ export function registerAttackSteps(): void {
       await workflow.checkHits();
       await workflow.displayAttackRoll();
       const rollMode = safeGetGameSetting("core", "messageMode") as string;
-      workflow.whisperAttackCard = configSettings.autoCheckHit === "whisper" || rollMode === "blind" || rollMode === "gm";
+      workflow.whisperAttackCard = configSettings.hitResults === "none" || rollMode === "blind" || rollMode === "gm";
       await workflow.callMidiHooks("midi-qol.hitsChecked");
       if (workflow.aborted) return "midi-qol.Abort";
       await workflow.displayHits(workflow.whisperAttackCard);

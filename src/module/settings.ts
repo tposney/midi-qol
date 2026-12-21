@@ -14,6 +14,7 @@ import { TroubleShooter } from "./apps/TroubleShooter.js";
 import { Workflow } from "./Workflow.js";
 import type { SelectOptions } from "../globals.js";
 import { deprecation } from "./lib/compatLine.js";
+import { migratePlayersSee, type PlayersSeeMigration } from "./lib/playersSeeMigration.js";
 
 const { ApplicationV2 } = foundry.applications.api;
 
@@ -87,10 +88,18 @@ export class ConfigSettings {
   attackPerTarget: boolean = false;
   autoApplyDamage: string = "none";
   playerDamageCard: string = "none";
+  /** The player damage card has the apply buttons */
+  playerDamageButtons: boolean = false;
   playerCardDamageDifferent: boolean = false;
   autoCEEffects: string = "none";
   autoCheckHit: string = "none";
+  /** What players see of hit results (lib/playersSeeRules.ts: the stricter of this and dnd5e's attack roll visibility) */
+  hitResults: string = "all";
   autoCheckSaves: string = "none";
+  /** How much of a visible save players see (lib/playersSeeRules.ts) */
+  saveResults: string = "total";
+  /** A friendly NPC's results are shown to players as a player character's */
+  friendlyAsPlayers: boolean = false;
   saveSummaryStyle: string = "midi";
   chatCardSummaries: string = "client";
   autoFastForward: string[] = [];
@@ -439,6 +448,75 @@ function removeOldValues(theObject: any) {
   return theObject;
 }
 
+/** What players see split from what midi does (lib/playersSeeMigration.ts): `values` migrated in place */
+function migratePlayersSeeSettings(values: Record<string, unknown>): PlayersSeeMigration {
+  const migration = migratePlayersSee(values);
+  Object.assign(values, migration.values);
+  return migration;
+}
+
+/** The GM's notice of a What players see migration: each setting changed */
+function postPlayersSeeNotice(migrations: { label: string, migration: PlayersSeeMigration }[]) {
+  const rows = migrations.flatMap(({ label, migration }) => migration.changes.map(([key, from, to]) =>
+    `<li>${label ? `${foundry.utils.escapeHTML(label)}: ` : ""}<code>${foundry.utils.escapeHTML(key)}</code> ${foundry.utils.escapeHTML(from || "—")} → <strong>${foundry.utils.escapeHTML(to)}</strong></li>`));
+  if (!rows.length) return;
+  void ChatMessage.create({
+    content: `<h3>${i18n("midi-qol.PlayersSee.Migration.Title")}</h3><p>${i18n("midi-qol.PlayersSee.Migration.Done")}</p><ul>${rows.join("")}</ul><p><em>${i18n("midi-qol.PlayersSee.Migration.Where")}</em></p>`,
+    whisper: ChatMessage.getWhisperRecipients("GM"),
+    speaker: { alias: "Midi-QOL" }
+  });
+}
+
+/** Saved Overview profiles: their values migrated, and their hit and save levels */
+async function migrateSavedProfiles(): Promise<{ label: string, migration: PlayersSeeMigration }[]> {
+  const saved = foundry.utils.deepClone((game.settings.get("midi-qol", "SettingsProfiles" as never) ?? {}) as Record<string, { label?: string, levels?: Record<string, string>, values?: Record<string, unknown> }>);
+  const done: { label: string, migration: PlayersSeeMigration }[] = [];
+  let changed = false;
+  for (const [id, profile] of Object.entries(saved)) {
+    for (const row of ["hits", "saves"]) if (profile.levels && ["gm", "all"].includes(profile.levels[row])) { profile.levels[row] = "on"; changed = true; }
+    if (!profile.values) continue;
+    // Move roll formula to tooltip's retired Advantage Attribution options
+    const rollAlternate = ({ adv: "off", formulaadv: "formula" } as Record<string, string>)[String(profile.values.rollAlternate)];
+    if (rollAlternate) { profile.values.rollAlternate = rollAlternate; changed = true; }
+    const migration = migratePlayersSeeSettings(profile.values);
+    if (migration.changes.length) { done.push({ label: profile.label ?? id, migration }); changed = true; }
+  }
+  if (changed) await game.settings.set("midi-qol", "SettingsProfiles" as never, saved as never);
+  return done;
+}
+
+let playersSeeWrite: PlayersSeeMigration | undefined;
+let profilesQueued = false;
+/**
+ * Startup (every client, in memory), and again whenever the settings change (another module writing an old value): the
+ * settings migrated. The active GM writes them once the world is ready (while the settings are first read the GM is not
+ * yet active) and is told what changed. Saved profiles are migrated once a load, at ready: they don't change with the
+ * settings, and a second read-and-write could overwrite a profile saved meanwhile.
+ */
+function migratePlayersSeeAtStartup() {
+  if (!profilesQueued) {
+    profilesQueued = true;
+    const profiles = async () => {
+      if (game.user !== game.users?.activeGM) return;
+      postPlayersSeeNotice(await migrateSavedProfiles());
+    };
+    if (game.ready) void profiles(); else Hooks.once("ready", () => void profiles());
+  }
+  const migration = migratePlayersSeeSettings(configSettings as unknown as Record<string, unknown>);
+  if (!migration.changes.length) return;
+  const queued = !!playersSeeWrite;
+  playersSeeWrite = migration;
+  if (queued) return;
+  const write = async () => {
+    const pending = playersSeeWrite!;
+    playersSeeWrite = undefined;
+    if (game.user !== game.users?.activeGM) return;
+    await game.settings.set("midi-qol", "ConfigSettings", configSettings);
+    postPlayersSeeNotice([{ label: "", migration: pending }]);
+  };
+  if (game.ready) void write(); else Hooks.once("ready", () => void write());
+}
+
 /**
  * Migrate hideRollDetails + ghostRolls + gmHide3dDice → granular GM display settings.
  * Modifies the configSettings object in place; with gmAttackDisplay already set, only the old keys are dropped.
@@ -542,6 +620,8 @@ export async function importSettingsFromJSON(json) {
   }
   // Migrate old hideRollDetails → granular GM display settings on import
   migrateGmRollHiding(importedConfigSettings);
+  const playersSeeMigration = migratePlayersSeeSettings(importedConfigSettings);
+  postPlayersSeeNotice([{ label: "", migration: playersSeeMigration }]);
 
   await game.settings.set("midi-qol", "ConfigSettings", importedConfigSettings);
   await game.settings.set("midi-qol", "MidiSoundSettings", removeOldValues(json.midiSoundSettings) ?? {});
@@ -624,7 +704,6 @@ export let fetchSoundSettings = () => {
 }
 
 // Settings load from several places; the deprecation is reported once per session
-let warnedRollAlternate = false;
 /** Re-read midi's settings from the game settings into `configSettings` and the other setting values, filling defaults and migrating old values. */
 export let fetchParams = () => {
   if (debugEnabled > 1) debug("Fetch Params Loading");
@@ -656,6 +735,7 @@ export let fetchParams = () => {
   if (!configSettings.rollSkillsBlind) configSettings.rollSkillsBlind = [];
   configSettings.rollSkillsBlind = configSettings.rollSkillsBlind.filter((item) => item !== "none");
   migrateGmRollHiding(configSettings);
+  migratePlayersSeeAtStartup();
   if (configSettings.addFakeDice === undefined) configSettings.addFakeDice = false;
   if (configSettings.rulesTextFill === undefined) configSettings.rulesTextFill = true;
   if (typeof configSettings.gmConsumeResource !== "string") configSettings.gmConsumeResource = "none";
@@ -705,11 +785,9 @@ export let fetchParams = () => {
   if (configSettings.rollAlternate === false) configSettings.rollAlternate = "off";
   //@ts-expect-error legacy boolean value
   if (configSettings.rollAlternate === true) configSettings.rollAlternate = "formula";
-  if (["adv", "formulaadv"].includes(configSettings.rollAlternate) && !warnedRollAlternate) {
-    warnedRollAlternate = true;
-    deprecation("midi-qol | Move roll formula to tooltip: the Advantage Attribution options are deprecated. The sources of advantage/disadvantage are shown by the info icon on the roll's label.",
-      { since: "14.6.5", until: "14.8.0" });
-  }
+  // The Advantage Attribution options (retired: the label's info icon shows the sources of advantage)
+  if (configSettings.rollAlternate === "adv") configSettings.rollAlternate = "off";
+  if (configSettings.rollAlternate === "formulaadv") configSettings.rollAlternate = "formula";
   configSettings.allowUseMacro = true;
 
   if (configSettings.addWounded === undefined) configSettings.addWounded = 0;
@@ -1052,12 +1130,7 @@ export const autoRollDamageOptions = keysToExtendedOptionsObj("autoRollDamageOpt
   "onHit"
 ]);
 
-export const autoCheckHitOptions = keysToExtendedOptionsObj("autoCheckHitOptions", [
-  "none",
-  "all",
-  "whisper",
-  "gmOnly"
-]);
+export const autoCheckHitOptions = keysToExtendedOptionsObj("autoCheckHitOptions", ["none", "all"]);
 
 
 export const autoTargetOptions = keysToExtendedOptionsObj("autoTargetOptions", [
@@ -1075,14 +1148,13 @@ export const autoTargetOptions = keysToExtendedOptionsObj("autoTargetOptions", [
 export const saveSummaryStyleOptions = keysToExtendedOptionsObj("saveSummaryStyleOptions", ["midi", "dnd5e"]);
 export const chatCardSummariesOptions = keysToExtendedOptionsObj("chatCardSummariesOptions", ["client", "always", "never"]);
 
-export const autoCheckSavesOptions = keysToExtendedOptionsObj("autoCheckSavesOptions", [
-  "none",
-  "allNoRoll",
-  "all",
-  "allShow",
-  "whisper",
-  "gmOnly",
-]);
+export const autoCheckSavesOptions = keysToExtendedOptionsObj("autoCheckSavesOptions", ["none", "all"]);
+export const saveResultsOptions = keysToExtendedOptionsObj("saveResultsOptions", ["dice", "total", "outcome", "gm"]);
+/** dnd5e's attack roll visibility labels, and midi's level beyond them */
+export const hitResultsOptions: SelectOptions = {
+  all: "SETTINGS.DND5E.VISIBILITY.Attack.All", hideAC: "SETTINGS.DND5E.VISIBILITY.Attack.HideAC",
+  none: "SETTINGS.DND5E.VISIBILITY.Attack.None", hideTargets: "midi-qol.hitResultsOptions.hideTargets"
+};
 
 
 export const rangeTargetOptions = keysToExtendedOptionsObj("rangeTargetOptions", [
@@ -1110,9 +1182,7 @@ export const autoApplyDamageOptions = keysToExtendedOptionsObj("autoApplyDamageO
 export const playerDamageCardOptions = keysToExtendedOptionsObj("playerDamageCardOptions", [
   "none",
   "playerresults",
-  "playerbuttons",
-  "npcplayerresults",
-  "npcplayerbuttons"
+  "npcplayerresults"
 ]);
 
 export const removeButtonsOptions = keysToOptionsObj("removeButtonsOptions", [
@@ -1471,12 +1541,7 @@ export const flankingBonusOptions = {
   "5": "midi-qol.FlankingBonusOptions.5",
 };
 
-export const rollAlternateOptions = keysToExtendedOptionsObj("RollAlternateOptions", [
-  "off",
-  "formula",
-  "adv",
-  "formulaadv"
-]);
+export const rollAlternateOptions = keysToExtendedOptionsObj("RollAlternateOptions", ["off", "formula"]);
 
 export const consumeResourceOptions = keysToExtendedOptionsObj("ConsumeResourceOptions", [
   "none",
@@ -1918,7 +1983,7 @@ export const registerSettings = function () {
 }
 
 /** Settings that were per device ("client") and are now the player's ("user") */
-const MOVED_TO_USER = ["TargetConfirmation", "AutoRemoveTargets", "ForceHideRoll"];
+const MOVED_TO_USER = ["TargetConfirmation", "AutoRemoveTargets"];
 
 /**
  * A player's value of a setting that moved from this device to the player: copied once, when the player has no value

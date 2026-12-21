@@ -138,9 +138,7 @@
     "all": "Tous"
   },
   "midi-qol.autoCheckHitOptions": {
-    "none": "Aucun",
-    "all": "Jets - tout le monde voit le résultat",
-    "whisper": "Jets - Seul le MJ voit"
+    "none": "Aucun"
   },
   "midi-qol.autoTargetOptions": {
     "none": "Aucun",
@@ -153,11 +151,13 @@
     "walledtemplates": "Utiliser Walled Templates"
   },
   "midi-qol.autoCheckSavesOptions": {
-    "none": "Désactivé",
-    "allNoRoll": "Sauvegarde - Tout le monde ne voit que le résultat",
-    "all": "Sauvegarde - Tout le monde voit le résultat + sauvegarde",
-    "whisper": "Sauvegarde - Seul le MJ voit",
-    "allShow": "Sauvegarde - Tout le monde voit le résultat + jets"
+    "none": "Désactivé"
+  },
+  "midi-qol.saveResultsOptions": {
+    "dice": "Sauvegarde - Tout le monde voit le résultat + jets",
+    "total": "Sauvegarde - Tout le monde voit le résultat + sauvegarde",
+    "outcome": "Sauvegarde - Tout le monde ne voit que le résultat",
+    "gm": "Sauvegarde - Seul le MJ voit"
   },
   "midi-qol.rangeTargetOptions": {
     "none": "Aucun",
@@ -184,9 +184,7 @@
   "midi-qol.playerDamageCardOptions": {
     "none": "Ne pas montrer",
     "playerresults": "Afficher les résultats des joueurs",
-    "playerbuttons": "Afficher les résultats des joueurs + boutons",
-    "npcplayerresults": "Afficher les résultats des joueurs et des PNJ",
-    "npcplayerbuttons": "Afficher les boutons + des joueurs et des PNJ"
+    "npcplayerresults": "Afficher les résultats des joueurs et des PNJ"
   },
   "midi-qol.removeButtonsOptions": {
     "off": "Désactivé",
@@ -467,9 +465,7 @@
   "midi-qol.RollAlternate.Hint": "Utiliser l'affichage alternatif du jet sur la carte fusionnée en déplaçant la formule du jet vers l'infobulle",
   "midi-qol.RollAlternateOptions": {
     "off": "infobulle par défaut",
-    "formula": "Formule -> infobulle",
-    "adv": "Attribution d'avantages",
-    "formulaadv": "Formule -> infobulle + attribution de l'avantage"
+    "formula": "Formule -> infobulle"
   },
   "midi-qol.OptionalCritRule.Name": "Marge de critique",
   "midi-qol.OptionalCritRule.Hint": "(Règle maison) Les jets d'attaques au dessus de CA + X sont critique (-1 désactive)",
@@ -1024,9 +1020,6 @@
   "midi-qol.DAMAGE.Title.one": "Dégâts Midi",
   "midi-qol.DAMAGE.Title.other": "Dégâts Midi",
   "midi-qol.DamageAbsorption": "Absorption des dégâts",
-  "midi-qol.DamageCardPlayerView": "Vue joueur",
-  "midi-qol.DamageCardPlayerViewHidden": "Vue joueur (non montrée aux joueurs)",
-  "midi-qol.DamageCardViewAsPlayer": "Voir en tant que joueur",
   "midi-qol.DamageDealt": "infligés",
   "midi-qol.DamageRollFailed": "{item} : le jet de dégâts a échoué et l'utilisation a été arrêtée ({error})",
   "midi-qol.DefaultOtherActivityOptions.auto": "Auto - lancer l'unique activité correspondante",

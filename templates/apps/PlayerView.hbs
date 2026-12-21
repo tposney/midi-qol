@@ -1,0 +1,24 @@
+<section class="midi-qol-player-view-body">
+  <div class="form-group">
+    <label>{{localize "midi-qol.PlayerView.As"}}</label>
+    <select name="viewer">
+      {{#each users}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}
+    </select>
+  </div>
+  <p class="notes">{{localize "midi-qol.PlayerView.Menu.Hint"}}</p>
+  <p class="notes midi-qol-player-view-unsaved" hidden>{{localize "midi-qol.PlayerView.Unsaved"}}</p>
+  {{#unless hasViewer}}<p class="notes">{{localize "midi-qol.PlayerView.NoPlayers"}}</p>{{/unless}}
+  <div class="midi-qol-player-view-cards scrollable">
+    <div class="midi-qol-player-view-row midi-qol-player-view-head">
+      <strong>{{localize "USER.RoleGamemaster"}}</strong><strong>{{viewerName}}</strong>
+    </div>
+    {{#each cards}}
+      <div class="midi-qol-player-view-row" data-card="{{id}}">
+        <ol class="chat-log midi-qol-player-view-gm"></ol>
+        <ol class="chat-log midi-qol-player-view-player"></ol>
+      </div>
+    {{else}}
+      <p class="notes">{{localize "midi-qol.PlayerView.NoCards"}}</p>
+    {{/each}}
+  </div>
+</section>

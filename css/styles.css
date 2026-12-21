@@ -93,7 +93,8 @@
 :is(#midi-qol-settings, #midi-qol-authoring) .form-group>input[type="number"] {
   margin-right: 5px;
   text-align: center;
-  width: 40px;
+  /* Room for a value such as 0.5 beside the spinner */
+  width: 4.5em;
 }
 
 :is(#midi-qol-settings, #midi-qol-authoring) .form-group>select {
@@ -2870,3 +2871,10 @@ select.midi-qol-icon-select img { width: 20px; height: 20px; border: none; flex:
 /* Its closed button: the chosen option's icon and label, not Foundry's button look */
 select.midi-qol-icon-select > button { all: unset; display: flex; flex: 1; min-width: 0; align-items: center; }
 select.midi-qol-icon-select selectedcontent { display: flex; align-items: center; gap: 6px; }
+
+/* View as a player (apps/PlayerView.ts): each card as the GM and as the chosen player see it, side by side */
+.midi-qol-player-view .window-content { display: flex; flex-direction: column; }
+.midi-qol-player-view-body { display: flex; flex-direction: column; flex: 1; min-height: 0; gap: 0.5rem; }
+.midi-qol-player-view-cards { flex: 1; min-height: 0; }
+.midi-qol-player-view-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-bottom: 0.5rem; }
+.midi-qol-player-view-row > ol { list-style: none; margin: 0; padding: 0; min-width: 0; }
