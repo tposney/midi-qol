@@ -147,6 +147,7 @@ declare module "fvtt-types/configuration" {
       "getHeaderControlsActivitySheet": (app: foundry.applications.api.Application /*dnd5e.applications.activity.activitySheet*/ , buttons: any[]) => void;
       "tidy5e-sheet.ready": (api: any) => void;
       "simplecover5eReady": () => void;
+      "rollCall.requestRolled": (message: ChatMessage.Implementation, row: RollCallRow) => void;
     }
   }
   interface ModuleConfig {
@@ -155,6 +156,17 @@ declare module "fvtt-types/configuration" {
       api?: {
         computeCover(attacker: TokenDocument.Implementation | object, target: TokenDocument.Implementation, options?: object): { percent: number, tier?: { id: string } };
         area: { POINT_HEIGHT?: number, pointSource(scene: Scene.Implementation, point: { x: number, y: number, elevation: number }, caster?: TokenDocument.Implementation | null): object };
+      };
+    };
+    /** Roll Call 2.0+ (the parts midi uses) */
+    "roll-call": {
+      api?: {
+        requestsEnabled?: boolean;
+        requestRoll(tokens: RollCallRequest[], options: object): Promise<{ results: RollCallRow[] } | null>;
+        cover?: {
+          enabled: boolean;
+          getCover(source: TokenOrDocument | object, target: TokenOrDocument, options?: { attacker?: TokenOrDocument }): { cover: number, bonus: number };
+        };
       };
     };
   }
@@ -1904,9 +1916,11 @@ export type ModuleIntegrationFlags = {
   playerMonksTB: boolean;
   playerFlashTB: boolean;
   playerEpicRolls: boolean;
+  playerRollCall: boolean;
   gmMonksTB: boolean;
   gmFlashTB: boolean;
   gmRER: boolean;
+  gmRollCall: boolean;
 };
 
 /** Per-token entry for Monks Token Bar requestRoll.
@@ -1939,10 +1953,29 @@ export type EpicRollsRequest = {
   disadvantage: boolean | undefined;
 };
 
+/** Per-token entry for Roll Call's requestRoll. `token` is a uuid: the GM may be viewing another scene.
+ *  Advantage and disadvantage left undefined are worked out by midi when the token rolls.
+ */
+export type RollCallRequest = {
+  token: string;
+  advantage: boolean | undefined;
+  disadvantage: boolean | undefined;
+};
+
+/** The rolled row "rollCall.requestRolled" passes: the parts midi reads */
+export type RollCallRow = {
+  tokenId: string;
+  /** The id the request was made with: the workflow's */
+  source?: string | null;
+  type: string;
+  roll?: object | null;
+};
+
 export type ModuleIntegrationRequests = {
   monks: { player: MonksTokenBarRequest[]; gm: MonksTokenBarRequest[] };
   flash: { player: FlashRollsRequest[]; gm: FlashRollsRequest[] };
   epic: { player: EpicRollsRequest[]; gm: EpicRollsRequest[] };
+  rollCall: { player: RollCallRequest[]; gm: RollCallRequest[] };
 };
 
 /** Pre-computed advantage data for a single choice (ability/skill/tool) */

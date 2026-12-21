@@ -1162,7 +1162,8 @@ export const rollNPCSavesOptions = keysToExtendedOptionsObj("rollNPCSavesOptions
   "autoDialog",
   "mtb",
   "ftb",
-  "rer"
+  "rer",
+  "rc"
 ]);
 
 export const playerRollSavesOptions = keysToExtendedOptionsObj("playerRollSavesOptions", [
@@ -1175,7 +1176,8 @@ export const playerRollSavesOptions = keysToExtendedOptionsObj("playerRollSavesO
   "chat",
   "mtb",
   "ftb",
-  "rer"
+  "rer",
+  "rc"
 ]);
 
 export const gmAttackDisplayOptions = keysToExtendedOptionsObj("gmAttackDisplayOptions", [
@@ -1409,7 +1411,8 @@ export const coverCalculationOptions = keysToExtendedOptionsObj("CoverCalculatio
   "dnd5eStatus",
   "simplecover5e",
   "levelsautocover",
-  "tokencover"
+  "tokencover",
+  "roll-call"
 ]);
 
 
