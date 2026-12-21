@@ -1771,6 +1771,7 @@
   "midi-qol.Overlay.NoDifference": "No difference from the base item to save.",
   "midi-qol.Overlay.Unsaid": "An overlay can't carry these changes (a list can't be one change)",
   "midi-qol.Overlay.SwitchedOff": "An automation registered for this item ({source}) is not used: the item is automated by {by}.",
+  "midi-qol.Overlay.Applied": "Overlays applied: {items} items on {actors} actors ({seconds} s).",
   "midi-qol.Overlay.InUse": "Automated by entries registered for items identified as {identifier} ({source}).",
   "midi-qol.Overlay.FieldSetBy": "Set by {name}, an enchantment on the item: this is the value in use. Disable that enchantment to edit the item's own.",
   "midi-qol.Overlay.Part.Show.result": "Result",

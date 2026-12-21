@@ -1,7 +1,7 @@
 import type { Activity } from "../../../globals.js";
 import type { Workflow } from "../../Workflow.js";
 import type { NearDisposition, TriggerSpec } from "../chain.js";
-import { isActivityRef, itemActivity, itemByUuid, randomPlace, useResult } from "./activityActions.js";
+import { actionItem, isActivityRef, itemActivity, randomPlace, useResult } from "./activityActions.js";
 import { collectEntries, registerActivityEntryReader, runActions, runEvent, type ActionResult, type ActionRun } from "./engine.js";
 import type { Entry } from "./types.js";
 import { branchFor } from "./branches.js";
@@ -75,8 +75,8 @@ export async function useActivityAction(run: ActionRun): Promise<ActionResult> {
   const ref = String(run.action.activity);
   // Through a setting ("@config.<key>"): the activity the item's owner chose
   const chosen = isSettingRef(ref) ? activityOf(home, ref, run.found.entry.settings) as { uuid?: string } | undefined : undefined;
-  // `item`: another item's (a cast choice's uuid: True Strike's weapon), its activity named or its first
-  const other = itemByUuid(run.action.item);
+  // `item`: another item's (a cast choice's uuid: True Strike's weapon; or an identifier: the creature's Engulf), its activity named or its first
+  const other = actionItem(run.found, run.action.item);
   const otherActivity = other ? itemActivity(other, run.action.activity) : undefined;
   if (other) {
     if (!otherActivity?.uuid) return;

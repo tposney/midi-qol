@@ -172,7 +172,8 @@ MidiQOL.entries.fromOnUse("ItemMacro, isHit", { id: "my-module.ward" });
 - `home`: `"item"` (a table's default) or `"actor"` (a change value's default). An enchantment's change: `"item"`.
 - `id`: the rules' ids (`<id>`, `<id>.1`, ...).
 - `problems`: the lines that have no rule, each with the reason.
-- `change`: `{ key: "flags.midi-qol.entries", type: "add", value: rules }`, ready to put in an effect's changes.
+- `change`: `{ key: "flags.midi-qol.entries", type: "add", value }`, ready to put in an effect's changes: `value` is the
+  rules as rule text (one rule alone, else the list), as the effect sheet's rules editor writes it.
 
 It converts text; it changes no document.
 

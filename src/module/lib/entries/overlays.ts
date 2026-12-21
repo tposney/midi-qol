@@ -224,23 +224,31 @@ function changesMatch(change: unknown, options: { recursive?: boolean } | undefi
  * What the overlay has that the item lacks: effects (by name) and activities (by type and name). A base part the
  * overlay removes doesn't count, so the overlay's part of that name replaces it.
  */
-function missingParts(overlay: Item.Implementation, item: Item.Implementation) {
+function missingParts(overlay: Item.Implementation, item: Item.Implementation, withoutParts = false) {
   const removes = removalsOf(overlay.getFlag(MODULE_ID, "overlay"));
+  // `withoutParts`: as the item would be without the parts an overlay added (a new version worked out over the old one's)
+  const counted = (part: { flags?: unknown }) => !withoutParts || !isAddedPart(part.flags);
   const kept = (kind: "activity" | "effect", part: { type?: string, name?: string | null, flags?: unknown }) =>
-    isOverlayPart(part.flags) || !removes.some(r => removalMatches(r, kind, part));
-  const itemActivities = [...((item.system as { activities?: Iterable<{ type?: string, name?: string, flags?: unknown }> }).activities ?? [])].filter(a => kept("activity", a));
+    counted(part) && (isOverlayPart(part.flags) || !removes.some(r => removalMatches(r, kind, part)));
+  const allActivities = [...((item.system as { activities?: Iterable<{ id: string, type?: string, name?: string, flags?: unknown }> }).activities ?? [])];
+  const itemActivities = allActivities.filter(a => kept("activity", a));
   const itemEffects = item.effects.contents.filter(e => kept("effect", e));
   const overlayActivities = [...((overlay.system as { activities?: Iterable<{ id: string, type?: string, name?: string, flags?: unknown, toObject(): Record<string, unknown> }> }).activities ?? [])];
   // A part carried in a base part's place (overlayReplaces): added unless the item has it already, never matched by name
   const replaces = (flags: unknown) => (flags as Record<string, { overlayReplaces?: unknown } | undefined> | undefined)?.[MODULE_ID]?.overlayReplaces;
+  const hasEffect = (id: string) => item.effects.contents.some(e => e.id === id && counted(e));
+  const hasActivity = (id: string) => allActivities.some(a => a.id === id && counted(a));
   // An effect flagged overlayRole only says what the base's effect with its id does: never added (Swallow's, named per creature)
   const effects = overlay.effects.contents.filter(e => !e.getFlag(MODULE_ID, "overlayRole")
-    && (replaces(e.flags) ? !item.effects.has(e.id ?? "") : !itemEffects.some(own => own.id === e.id)));
+    && (replaces(e.flags) ? !hasEffect(e.id ?? "") : !itemEffects.some(own => own.id === e.id)));
   const activities = overlayActivities.filter(a => replaces(a.flags)
-    ? !(item.system as { activities?: { has(id: string): boolean } }).activities?.has(a.id)
+    ? !hasActivity(a.id)
     : !itemActivities.some(own => own.type === a.type && own.name === a.name));
   return { effects, activities };
 }
+
+/** A part an overlay added to the item (an effect or activity flagged overlayPart: true, not its marker) */
+const isAddedPart = (flags: unknown) => (flags as Record<string, { overlayPart?: unknown } | undefined> | undefined)?.[MODULE_ID]?.overlayPart === true;
 
 /** Whether the item is still on its actor (a check queued behind another for an item deleted meanwhile has nothing to do) */
 /*
@@ -321,7 +329,110 @@ export function applyOverlayData(item: Item.Implementation, upkeep?: ItemUpkeep[
   return check;
 }
 
+/** A write in a batch of them (foundry.documents.modifyBatch) */
+type OverlayWrite = { action: "create" | "update" | "delete", documentName: "ActiveEffect" | "Item", parent: Item.Implementation | Actor.Implementation,
+  data?: object[], updates?: object[], ids?: string[], keepId?: boolean, recursive?: boolean };
+
+/** Writes made as one request: all applied, or none */
+const writeBatch = (writes: OverlayWrite[]) => foundry.documents.modifyBatch(writes as unknown as Parameters<typeof foundry.documents.modifyBatch>[0]);
+
+/** An effect's data as an update that replaces it whole: its objects not merged into what it had */
+const wholeUpdate = (data: Record<string, unknown>) => Object.fromEntries(Object.entries(data).map(([key, value]) =>
+  [key, key !== "_id" && value && typeof value === "object" && !Array.isArray(value) ? new foundry.data.operators.ForcedReplacement(value) : value]));
+
+/**
+ * An actor's items' writes with every update in one: each item's own update, its effects' updates nested in it. Each
+ * operation of a batch is applied (and the actor prepared again) on its own, so one update is one preparation, not one
+ * per item. Creations and deletions (a first application, a part dropped) stay their own operations, before it.
+ */
+function oneUpdatePerActor(actor: Actor.Implementation, writes: OverlayWrite[]): OverlayWrite[] {
+  const byItem = new Map<string, Record<string, unknown>>();
+  const entry = (id: string) => { let update = byItem.get(id); if (!update) byItem.set(id, update = { _id: id }); return update; };
+  const others: OverlayWrite[] = [];
+  for (const write of writes) {
+    if (write.action === "update" && write.documentName === "ActiveEffect") {
+      const update = entry((write.parent as Item.Implementation).id!);
+      const effects = (update.effects ??= []) as Record<string, unknown>[];
+      for (const effect of (write.updates ?? []) as Record<string, unknown>[])
+        effects.push(write.recursive === false ? wholeUpdate(effect) : foundry.utils.expandObject(effect) as Record<string, unknown>);
+    } else if (write.action === "update" && write.documentName === "Item") {
+      for (const update of (write.updates ?? []) as Record<string, unknown>[]) Object.assign(entry(String(update._id)), update);
+    } else others.push(write);
+  }
+  return byItem.size ? [...others, { action: "update", documentName: "Item", parent: actor, updates: [...byItem.values()] }] : others;
+}
+
+/**
+ * The item's overlay data part brought to its overlay's version, as writes for one batch: the marker updated in place
+ * (or created with an id chosen here), the parts it keeps replaced whole, new ones created, dropped ones deleted. The
+ * marker is never deleted, so dnd5e deletes none of its dependents and nothing waits for them. "unbatched": a stale
+ * marker (another overlay's) or no overlay any more, done by deleting markers (applyOverlayDataUnbatched)
+ */
+function overlayWrites(item: Item.Implementation): OverlayWrite[] | "unbatched" {
+  const actor = item.parent;
+  if (!(actor instanceof Actor)) return [];
+  const markers = item.effects.contents.filter(e => typeof e.getFlag(MODULE_ID, "overlayPart") === "object");
+  // Overlays off for the item, or it has since got other automation: its marker stays, suppressed (overlayMarkerOff)
+  if (!overlayStands(item)) return [];
+  const found = overlayFor(item);
+  if (!found) return markers.length ? "unbatched" : [];
+  const isFound = (e: ActiveEffect.Implementation) => (e.getFlag(MODULE_ID, "overlayPart") as OverlayMarker | undefined)?.overlay === found.item.uuid;
+  if (markers.some(e => !isFound(e))) return "unbatched";
+  const version = versionOf(found.item);
+  const current = markers.find(isFound);
+  if (current && (current.getFlag(MODULE_ID, "overlayPart") as OverlayMarker).version === version) return [];
+  // What the version adds, worked out as if the old version's parts were gone
+  const { effects, activities } = missingParts(found.item, item, true);
+  const changes = (found.item.getFlag(MODULE_ID, "overlay")?.changes ?? []).filter(c => typeof c?.key === "string");
+  // What it takes away: its activities hidden by the marker's changes, its effects suppressed while the marker names them
+  const removed = partsToRemove(item, removalsOf(found.item.getFlag(MODULE_ID, "overlay")));
+  if (!effects.length && !activities.length && !changes.length && !removed.activities.length && !removed.effects.length)
+    return current ? [{ action: "delete", documentName: "ActiveEffect", parent: item, ids: [current.id!] }] : [];
+  const hides = removed.activities.map(id => ({ key: `system.activities.${id}.visibility.level.min`, value: REMOVED_ACTIVITY_LEVEL, type: "override" }));
+  const markerChanges = [...changes, ...hides].map(c => ({ key: c.key, value: String(c.value), type: c.type ?? "override", priority: 50 }));
+  const marking: OverlayMarker = { overlay: found.item.uuid!, version, ...(removed.activities.length || removed.effects.length ? { removed } : {}) };
+  const markerId = current?.id ?? foundry.utils.randomID();
+  const writes: OverlayWrite[] = [current
+    ? { action: "update", documentName: "ActiveEffect", parent: item, updates: [{ _id: markerId, name: found.item.name ?? "midi overlay", img: found.item.img ?? "icons/svg/aura.svg",
+      "system.changes": markerChanges, [`flags.${MODULE_ID}.overlayPart`]: new foundry.data.operators.ForcedReplacement(marking) }] }
+    : { action: "create", documentName: "ActiveEffect", parent: item, keepId: true, data: [{ _id: markerId, name: found.item.name ?? "midi overlay",
+      img: found.item.img ?? "icons/svg/aura.svg", type: "enchantment", transfer: true, system: { changes: markerChanges }, flags: { [MODULE_ID]: { overlayPart: marking } } }] }];
+  // By id, as dnd5e's riders name their enchantment: dnd5e's dependentOrigin looks it up among the item's effects, so
+  // a marker that doesn't act (suppressed, disabled) suppresses what it added; deleting it deletes them (the dependents registry resolves the id)
+  const part = foundry.utils.expandObject({ [`flags.${MODULE_ID}.overlayPart`]: true, "flags.dnd5e.dependentOn": markerId });
+  // Parts keep their overlay's ids (keepId): the old version's part with an id is the new version's with it
+  const oldEffects = item.effects.contents.filter(e => isAddedPart(e.flags));
+  const effectData = effects.map(e => foundry.utils.mergeObject(e.toObject(), part) as Record<string, unknown> & { _id?: string });
+  const keptEffects = effectData.filter(d => oldEffects.some(o => o.id === d._id)).map(({ _stats, ...d }) => d);
+  const newEffects = effectData.filter(d => !oldEffects.some(o => o.id === d._id));
+  const droppedEffects = oldEffects.filter(o => !effectData.some(d => d._id === o.id)).map(o => o.id!);
+  if (keptEffects.length) writes.push({ action: "update", documentName: "ActiveEffect", parent: item, updates: keptEffects, recursive: false });
+  if (newEffects.length) writes.push({ action: "create", documentName: "ActiveEffect", parent: item, data: newEffects, keepId: true });
+  if (droppedEffects.length) writes.push({ action: "delete", documentName: "ActiveEffect", parent: item, ids: droppedEffects });
+  const oldActivities = [...((item.system as { activities?: Iterable<{ id: string, flags?: unknown }> }).activities ?? [])].filter(a => isAddedPart(a.flags)).map(a => a.id);
+  const update: Record<string, unknown> = {};
+  for (const activity of activities) {
+    const id = (activity as unknown as { id: string }).id;
+    const data = foundry.utils.mergeObject(activity.toObject(), part);
+    // Without its entries: the overlay's rule gives them to the activity (by type and name), or they would run twice
+    delete ((data as { flags?: Record<string, Record<string, unknown> | undefined> }).flags?.[MODULE_ID] ?? {}).entries;
+    update[`system.activities.${id}`] = oldActivities.includes(id) ? new foundry.data.operators.ForcedReplacement(data) : data;
+  }
+  for (const id of oldActivities) if (!activities.some(a => (a as unknown as { id: string }).id === id)) update[`system.activities.${id}`] = new foundry.data.operators.ForcedDeletion();
+  if (Object.keys(update).length) writes.push({ action: "update", documentName: "Item", parent: actor, updates: [{ _id: item.id, ...update }] });
+  return writes;
+}
+
 async function applyOverlayDataNow(item: Item.Implementation): Promise<boolean> {
+  const writes = overlayWrites(item);
+  if (writes === "unbatched") return applyOverlayDataUnbatched(item);
+  if (!writes.length) return false;
+  await writeBatch(writes);
+  return true;
+}
+
+/** The overlay applied write by write: markers deleted (their parts with them, by dnd5e) before a new one is made */
+async function applyOverlayDataUnbatched(item: Item.Implementation): Promise<boolean> {
   if (!(item.parent instanceof Actor)) return false;
   const markers = item.effects.contents.filter(e => typeof e.getFlag(MODULE_ID, "overlayPart") === "object");
   // Overlays off for the item, or it has since got other automation: its marker stays, suppressed (overlayMarkerOff)
@@ -538,14 +649,51 @@ const applyToWorldSoon = foundry.utils.debounce(() => { void applyOverlayDataToW
 
 export async function applyOverlayDataToWorld(): Promise<void> {
   if (!game.user?.isActiveGM) return;
-  for (const actor of game.actors ?? []) await applyOverlayDataToActor(actor).catch(err => console.warn("midi-qol | overlay data", err));
+  const started = performance.now();
+  let items = 0, actors = 0;
+  for (const actor of game.actors ?? []) {
+    const changed = await applyOverlayDataToActor(actor).catch(err => { console.warn("midi-qol | overlay data", err); return 0; });
+    if (changed) { items += changed; actors++; }
+  }
+  // Told only when something was written: a load with every item's data current is silent
+  if (items) ui.notifications?.info(game.i18n?.format("midi-qol.Overlay.Applied", { items: String(items), actors: String(actors), seconds: ((performance.now() - started) / 1000).toFixed(1) }) ?? "");
 }
 
-/** An actor's items checked, and what is to be kept on the items themselves written in one request */
-async function applyOverlayDataToActor(actor: Actor.Implementation): Promise<void> {
+/**
+ * An actor's items checked: every item's overlay writes as one batch (one request, not several per item), what is to
+ * be kept on the items themselves as another. A batch fails whole: then each item on its own, so one item's failure
+ * is that item's. Items needing the slower way (applyOverlayDataUnbatched) and items with a check queued go on their own.
+ */
+async function applyOverlayDataToActor(actor: Actor.Implementation): Promise<number> {
   const upkeep: ItemUpkeep[] = [];
-  for (const item of actor.items) await applyOverlayData(item, upkeep).catch(err => console.warn("midi-qol | overlay data", err));
+  const alone: Item.Implementation[] = [];
+  const batched: Item.Implementation[] = [];
+  const writes: OverlayWrite[] = [];
+  let changed = 0;
+  for (const item of actor.items) {
+    const planned = overlayChecks.has(item.uuid ?? "") ? "unbatched" : overlayWrites(item);
+    if (planned === "unbatched") alone.push(item);
+    else if (planned.length) { writes.push(...planned); batched.push(item); }
+  }
+  if (writes.length) {
+    // Each item's check waits for the batch, as for its own
+    const batch = writeBatch(oneUpdatePerActor(actor, writes)).then(() => true);
+    for (const item of batched) overlayChecks.set(item.uuid ?? "", batch);
+    try { await batch; changed += batched.length; }
+    catch (err) {
+      console.warn(`midi-qol | overlay data for ${actor.name}: written item by item`, err);
+      alone.push(...batched.filter(stillHeld));
+    }
+    finally { for (const item of batched) if (overlayChecks.get(item.uuid ?? "") === batch) overlayChecks.delete(item.uuid ?? ""); }
+  }
+  for (const item of alone) if (await applyOverlayData(item, upkeep).catch(err => { console.warn("midi-qol | overlay data", err); return false; })) changed++;
+  for (const item of actor.items) {
+    if (alone.includes(item)) continue;
+    const update = itemUpkeep(item);
+    if (update) upkeep.push(update);
+  }
   await writeUpkeep(actor, upkeep);
+  return changed;
 }
 
 /**
@@ -553,12 +701,14 @@ async function applyOverlayDataToActor(actor: Actor.Implementation): Promise<voi
  * data parts brought to the world's items (the active GM, once registrations settle)
  * @param packId the Item compendium's id
  * @param source who provides the overlays: a module's id
+ * @param options `quiet`: no world pass of its own (registerOverlayPacks: one after them all)
  */
-export async function registerOverlayPack(packId: string, source: string): Promise<number> {
+export async function registerOverlayPack(packId: string, source: string, options: { quiet?: boolean } = {}): Promise<number> {
   const pack = game.packs?.get(packId);
   if (!pack || pack.documentName !== "Item") return 0;
   const index = await pack.getIndex({ fields: ["flags.midi-qol.overlay", "flags.midi-qol.creatureSettings"] });
   let count = 0;
+  const overlayIds: string[] = [];
   for (const entry of index) {
     // Settings for another source's automation's creatures: registered as such, never an overlay
     const settings = foundry.utils.getProperty(entry, "flags.midi-qol.creatureSettings") as CreatureSettings | undefined;
@@ -569,11 +719,12 @@ export async function registerOverlayPack(packId: string, source: string): Promi
       count++;
       continue;
     }
-    if (!foundry.utils.getProperty(entry, "flags.midi-qol.overlay.identifier")) continue;
-    const item = await pack.getDocument(entry._id) as Item.Implementation | null;
-    if (item && registerOverlay(item, source)) count++;
+    if (foundry.utils.getProperty(entry, "flags.midi-qol.overlay.identifier")) overlayIds.push(entry._id);
   }
-  if (count) applyToWorldSoon();
+  // The pack's overlays in one request, not one each
+  const overlays = overlayIds.length ? await pack.getDocuments({ _id__in: overlayIds }) as Item.Implementation[] : [];
+  for (const item of overlays) if (registerOverlay(item, source)) count++;
+  if (count && !options.quiet) applyToWorldSoon();
   return count;
 }
 
@@ -616,7 +767,9 @@ export async function registerOverlayPacks(): Promise<number> {
     if (!manifestMarked(pack)) gmPacks.add(pack.collection);
     const priority = Number((manifestMark(pack) as { priority?: unknown } | undefined)?.priority);
     if (manifestMarked(pack) && Number.isFinite(priority)) declareSourcePriority(packSource(pack), priority);
-    count += await registerOverlayPack(pack.collection, packSource(pack)).catch(err => { console.warn(`midi-qol | overlays in ${pack.collection}`, err); return 0; });
+    // Each pack without its own world pass: the caller's one pass after them all (a pass between packs would find the
+    // later packs' overlays missing and take their data parts off the items)
+    count += await registerOverlayPack(pack.collection, packSource(pack), { quiet: true }).catch(err => { console.warn(`midi-qol | overlays in ${pack.collection}`, err); return 0; });
   }
   return count;
 }

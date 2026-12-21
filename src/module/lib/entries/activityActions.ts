@@ -60,12 +60,17 @@ export function isActivityRef(action: Record<string, unknown>): boolean {
   return (typeof action.activity === "string" && !!action.activity) || !!itemByUuid(action.item);
 }
 
-/** The item an entry's activity refs are on: an effect's applying item, else the entry's own */
-
 /**
- * An activity of the entry's item by id, identifier or name; `itemIdentifier`: of another item of that item's actor (the
- * Ooze Cube's entry using its Engulf's save)
+ * An action's `item`: by uuid, else by identifier, another item of the entry's creature (the Ooze Cube's entry using its
+ * Engulf's save); undefined when none is named or none is found
  */
+export function actionItem(f: FoundEntry, item: unknown): Item.Implementation | undefined {
+  const byUuid = itemByUuid(item);
+  if (byUuid || typeof item !== "string" || !item) return byUuid;
+  return entryItem(f)?.actor?.items.find(i => (i.system as { identifier?: string }).identifier === item) as Item.Implementation | undefined;
+}
+
+/** An activity of the entry's item by id, identifier or name; `itemIdentifier`: of another item (actionItem) */
 export function entryActivity(f: FoundEntry, ref: string, itemIdentifier?: unknown): Activity | undefined {
   const id = ref;
   // "this": the rule's own activity, or the one whose use applied its effect
@@ -73,12 +78,13 @@ export function entryActivity(f: FoundEntry, ref: string, itemIdentifier?: unkno
     if (f.home === "activity") return f.document as Activity;
     if (f.document instanceof ActiveEffect) return applyingActivity(f.document);
   }
-  const byUuid = itemByUuid(itemIdentifier);
-  if (byUuid) return activityOf(byUuid, id) ?? (byUuid.system as { activities?: { contents: Activity[] } }).activities?.contents[0];
-  let item = entryItem(f);
-  if (typeof itemIdentifier === "string" && itemIdentifier) item = item?.actor?.items.find(i => (i.system as { identifier?: string }).identifier === itemIdentifier);
-  // Another item's activity: that item's settings, not this entry's scope
-  return activityOf(item, id, itemIdentifier ? undefined : f.entry.settings);
+  if (typeof itemIdentifier === "string" && itemIdentifier) {
+    const other = actionItem(f, itemIdentifier);
+    if (!other) return undefined;
+    // Another item's activity: that item's settings, not this entry's scope; by uuid with none named, its first
+    return activityOf(other, id) ?? (itemByUuid(itemIdentifier) ? (other.system as { activities?: { contents: Activity[] } }).activities?.contents[0] : undefined);
+  }
+  return activityOf(entryItem(f), id, f.entry.settings);
 }
 
 function documents(set: { documents?: TokenDocument.Implementation[] } | undefined): TokenDocument.Implementation[] {

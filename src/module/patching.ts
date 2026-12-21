@@ -15,7 +15,7 @@ import { onTurnEvent, setupTurnEvents } from "./lib/turnEvents.js";
 import { registerTakenSinceTurn } from "./lib/takenSinceTurn.js";
 import { registerRollPartLabels } from "./lib/rollParts.js";
 import { activeEnchantment, entryHolderPrepared, entryObjectPrepared, OBJECT_DOCUMENT_NAMES, runEvent } from "./lib/entries/engine.js";
-import { prepareGivenEntries } from "./lib/entries/givenEntries.js";
+import { ENTRIES_KEY, prepareGivenEntries } from "./lib/entries/givenEntries.js";
 import type { IncomingRequest } from "./lib/requests.js";
 import { collectRollModifiers } from "./services/rollModifiers/service.js";
 import { collectBonusCandidates, type BonusRollKind, type RollBonusQuery } from "./services/rollBonuses/service.js";
@@ -328,8 +328,21 @@ export function initPatching() {
   CONFIG.Wall.documentClass = MidiWallDocument as unknown as typeof CONFIG.Wall.documentClass;
 
   // ActiveEffect, Item and Actor have dnd5e's mixin already
+  // Foundry 14's static applyChange (not in fvtt-types 13)
+  type ChangeApplier = { applyChange(this: unknown, targetDoc: unknown, change: unknown, options?: object): Record<string, unknown> };
+  const BaseActiveEffect = CONFIG.ActiveEffect.documentClass as unknown as ChangeApplier;
   //@ts-expect-error - Mixin pattern type inference
-  class MidiActiveEffect extends MidiDependentDocumentMixin(CONFIG.ActiveEffect.documentClass) { };
+  class MidiActiveEffect extends MidiDependentDocumentMixin(CONFIG.ActiveEffect.documentClass) {
+    /**
+     * The rules an effect gives are read from the effect itself (lib/entries/givenEntries.ts), whatever the change's type:
+     * applied as a flag, core would fill the rule text's @ references from the target's roll data (`@taken.necrotic`
+     * warns, one the target has is baked in as a number)
+     */
+    static applyChange(targetDoc: unknown, change: { key?: unknown }, options?: object) {
+      if (change?.key === ENTRIES_KEY) return {};
+      return BaseActiveEffect.applyChange.call(this, targetDoc, change, options);
+    }
+  };
   //@ts-expect-error
   CONFIG.ActiveEffect.documentClass = MidiActiveEffect;
 

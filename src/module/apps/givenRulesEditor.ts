@@ -1,7 +1,8 @@
 import { i18n } from "../../midi-qol.js";
 import { isEntry, type Entry } from "../lib/entries/types.js";
 import { mountEntries, type EntriesView } from "./entriesForm.js";
-import { formatRuleText, parseRuleText } from "../lib/entries/ruleText.js";
+import { parseRuleText } from "../lib/entries/ruleText.js";
+import { givenRulesValue } from "../lib/entries/givenEntries.js";
 
 /*
  * The rules an effect's change gives (`flags.midi-qol.entries`, the rules as rule text: lib/entries/ruleText.ts), edited in the same form as any
@@ -19,9 +20,6 @@ export function givenRulesOf(value: unknown): Entry[] | undefined {
   const list = Array.isArray(read) ? read : [read];
   return list.every(isEntry) ? list : undefined;
 }
-
-/** A change's value for the rules: one rule as itself, several as a list */
-export const givenRulesValue = (rules: Entry[]): string => formatRuleText(rules.length === 1 ? rules[0] : rules);
 
 export async function editGivenRules(currentValue: unknown, effect: ActiveEffect.Implementation): Promise<string | null> {
   let rules = givenRulesOf(currentValue);

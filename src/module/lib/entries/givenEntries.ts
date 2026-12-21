@@ -1,5 +1,5 @@
 import { isEntry, type Entry } from "./types.js";
-import { parseRuleText } from "./ruleText.js";
+import { formatRuleText, parseRuleText } from "./ruleText.js";
 
 /*
  * Rules an effect gives: a change with key `flags.midi-qol.entries` whose value is a rule (or a list of rules) as rule
@@ -9,6 +9,9 @@ import { parseRuleText } from "./ruleText.js";
  */
 
 export const ENTRIES_KEY = "flags.midi-qol.entries";
+
+/** A change's value for the rules, as rule text (what the effect sheet's editor shows and writes): one rule as itself, several as a list */
+export const givenRulesValue = (rules: readonly unknown[]): string => formatRuleText(rules.length === 1 ? rules[0] : rules);
 
 const givers = new WeakMap<Entry, ActiveEffect.Implementation>();
 /** The effect whose change gave the rule */

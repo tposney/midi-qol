@@ -1,6 +1,7 @@
 import { MODULE_ID } from "../../../midi-qol.js";
 import { TARGET_PASSES, USE_PASSES } from "../../steps/usePoints.js";
 import { onUseLines, onUseRules, onUseText, type OnUseLine, type OnUseRule } from "./onUseRules.js";
+import { givenRulesValue } from "./givenEntries.js";
 
 /*
  * An item's stored on-use macro table kept as rules: the lines that can be said as rules are added to the item's own
@@ -51,8 +52,8 @@ export interface FromOnUse {
   rules: OnUseRule[];
   /** The lines that can't be said as rules, and why */
   problems: string[];
-  /** An effect change that gives the rules: to the effect's creature, or an enchantment's item */
-  change: { key: string, type: "add", value: OnUseRule[] };
+  /** An effect change that gives the rules: to the effect's creature, or an enchantment's item; its value rule text, as the effect sheet writes it */
+  change: { key: string, type: "add", value: string };
 }
 
 /**
@@ -72,5 +73,5 @@ export function rulesFromOnUse(text: string, options: { home?: "item" | "actor",
   })();
   const { rules, problems } = onUseRules(lines, PASSES, options.home ?? (table ? "item" : "actor"));
   if (options.id) rules.forEach((rule, index) => { rule.id = index ? `${options.id}.${index}` : options.id!; });
-  return { rules, problems, change: { key: `flags.${MODULE_ID}.entries`, type: "add", value: rules } };
+  return { rules, problems, change: { key: `flags.${MODULE_ID}.entries`, type: "add", value: givenRulesValue(rules) } };
 }
