@@ -13,10 +13,18 @@ export function declareSourcePriority(source: string, priority: number): void {
 export function defaultSourcePriority(source: string): number {
   return declaredPriority.get(source) ?? (source === "world" ? 400 : source.startsWith("world:") ? 300 : 200);
 }
+let stored: Record<string, SourceChoice> | undefined;
+/**
+ * The setting, read once: Foundry cleans a setting's value on every read, and this is read for every effect's
+ * isSuppressed (thousands of times as one actor is prepared). forgetStoredSources: the setting changed.
+ */
 export function storedSources(): Record<string, SourceChoice> {
-  try { return (game.settings?.get("midi-qol", RULE_SOURCES_SETTING as never) as Record<string, SourceChoice> | undefined) ?? {}; }
+  if (stored) return stored;
+  if (!game.settings) return {};
+  try { return stored = (game.settings.get("midi-qol", RULE_SOURCES_SETTING as never) as Record<string, SourceChoice> | undefined) ?? {}; }
   catch { return {}; }
 }
+export function forgetStoredSources(): void { stored = undefined; }
 export function sourcePriority(source: string): number {
   const stored = storedSources()[source]?.priority;
   return typeof stored === "number" && Number.isFinite(stored) ? stored : defaultSourcePriority(source);

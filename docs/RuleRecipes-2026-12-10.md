@@ -201,12 +201,13 @@ Each example says what its ids are.
     do: [{ type: "effect", mode: "remove", what: "event.effect" }] }
   ```
 
-- **Cover from an area for some uses**: `on: "area.cover"` on the activity that places the area: raised for each of a
+- **Cover from an area for some uses**: `on: "area.cover"` on the activity that places the area, or on its item (one
+  rule for every activity of the item that places one): raised for each of a
   use's targets whose line from the user crosses the area (one end inside, or straight through it), the use as the use
   and the target as `target` (`source` the use's user); a `cover` action gives that target cover from the use. An
   attack against total cover misses (the card shows the target's AC as ∞).
 
-  Example (Wind Wall, on both its activities; `tags.use.projectile`: an Ammunition weapon's attack or a Thrown weapon
+  Example (Wind Wall, an item rule serving both its wall activities; `tags.use.projectile`: an Ammunition weapon's attack or a Thrown weapon
   thrown, not natural, improvised or siege, so a giant's boulder passes; an item's `flags.midi-qol.projectile` decides
   for it):
   ```js
@@ -607,7 +608,7 @@ Items change it with effect changes and rules, not code:
   Example (Slow, on *Slowed*):
   ```js
   { id: "one-action", on: "use.configure", who: { is: "self" },
-    if: "(tags.use.activation === 'bonus' && !!self.economy?.used?.action) || (tags.use.activation === 'action' && !!self.economy?.used?.bonus)",
+    if: "(tags.use.activation === 'bonus' && self.economy?.used?.action) || (tags.use.activation === 'action' && self.economy?.used?.bonus)",
     do: [{ type: "abort", reason: "Slowed: an action or a Bonus Action this turn, not both" }] }
   ```
 
@@ -776,7 +777,8 @@ shipped `cost` also has a `label`). Empowered and Seeking are offered after a ro
   (`(d => d <= 5)(getDistance(...))`) is refused, and a name not on the list (`Number(...)`) fails when called. Either
   way the condition is false, and in a choice filter no option passes; only an activity's target condition lets the
   creature in when it can't be evaluated (it is reported). Compare directly (`option <= castLevel` converts the text) and repeat
-  a value rather than binding it: `getDistance(a, b) >= 0 && getDistance(a, b) <= 5` (Ice Knife).
+  a value rather than binding it (`getDistance(a, b) >= 0 && getDistance(a, b) <= 5`), or use a helper that does both
+  (Ice Knife: `checkDistance(a, b, 5, { wallsBlock: true, includeCover: false })`).
 
 - Roll formulas can't use `??` or other JavaScript (the whole formula fails and the action does nothing). Conditions
   (`if`) are JavaScript and can. Example (Life Drain): the condition guards with `(taken?.necrotic ?? 0) > 0`, and the
@@ -830,8 +832,8 @@ shipped `cost` also has a `label`). Empowered and Seeking are offered after a ro
 - **A stored actor or token field set once**: `update`. Example (Spare the Dying: the target's death saves reset):
   ```js
   { id: "reset-death-saves", on: "use.target.each", do: [
-    { type: "update", to: "target", field: "system.attributes.death.success", value: "0" },
-    { type: "update", to: "target", field: "system.attributes.death.failure", value: "0" }
+    { type: "update", field: "system.attributes.death.success", value: "0" },
+    { type: "update", field: "system.attributes.death.failure", value: "0" }
   ] }
   ```
 - **Count something between events**: `counter` (`name`, `add` a formula, default 1, or `set`), read as `counts.<name>`
@@ -860,12 +862,14 @@ shipped `cost` also has a `label`). Empowered and Seeking are offered after a ro
   ```js
   { id: "rise", on: "originTurnStart", do: [{ type: "use", activity: "bfoGmw7iFaVObnn6", place: "target" }, { type: "show" }, { type: "end" }] }
   ```
-- **Damage or healing outside a use**: `damage` / `heal` with a formula, at an effect's own event. Example (Searing
-  Smite's *Seared*, at the start of each of the creature's turns):
+- **Damage and a save at an effect's own event**: one `save` with `damage` (a formula), `damageType`, `onSave` (`full`:
+  the damage whatever the save; `half`; none) and `damageFirst` (the damage before the save); `ifSaved` ends the effect.
+  Damage or healing alone: `damage` / `heal` with a formula. Example (Searing Smite's *Seared*, at the start of each of
+  the creature's turns: it burns, then saves to end it):
   ```js
   { id: "burning", on: "turnStart", do: [
-    { type: "damage", formula: "(@origin.spellLevel)d6", damageType: "fire" },
-    { type: "save", ability: ["con"], dc: "@origin.dc", to: "self", ifSaved: [{ type: "end" }] }
+    { type: "save", ability: ["con"], dc: "@origin.dc", damage: "(@origin.spellLevel)d6", damageType: "fire",
+      onSave: "full", damageFirst: true, ifSaved: [{ type: "end" }] }
   ] }
   ```
   (Searing Smite's other recipe, Paid by a spell, is its item rule.)
@@ -873,5 +877,5 @@ shipped `cost` also has a `label`). Empowered and Seeking are offered after a ro
   *Bravery*):
   ```js
   { id: "bravery", on: "turnStart",
-    do: [{ type: "heal", formula: "@origin.actor.system.attributes.spell.mod", healingType: "temphp", to: "self" }] }
+    do: [{ type: "heal", formula: "@origin.actor.system.attributes.spell.mod", healingType: "temphp" }] }
   ```

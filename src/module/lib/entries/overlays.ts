@@ -1,5 +1,5 @@
 import { MODULE_ID } from "../../../midi-qol.js";
-import { automatedBy, byPriority, identifierMatchable, isNarrowed, onAliasesChanged, ruleIdentifiers, declareSourcePriority, defaultSourcePriority, registerRule, ruleFor, ruleFromOverlay, ruleSources, scopeFits, scopeMisfits, missingActivities, overlayScope, standing, RULE_SOURCES_SETTING, sourceOn, sourcePriority, storedSources, type OverlayChange, type OverlayFlag, type SourceChoice, type OverlayRemoval } from "./rules.js";
+import { automatedBy, byPriority, identifierMatchable, isNarrowed, onAliasesChanged, ruleIdentifiers, declareSourcePriority, defaultSourcePriority, registerRule, ruleFor, ruleFromOverlay, ruleSources, scopeFits, scopeMisfits, missingActivities, overlayScope, standing, RULE_SOURCES_SETTING, sourceOn, sourcePriority, forgetStoredSources, storedSources, type OverlayChange, type OverlayFlag, type SourceChoice, type OverlayRemoval } from "./rules.js";
 import type { Entry } from "./types.js";
 import { invalidateEntryHomes } from "./engine.js";
 import { activityEntries, ENTRIES_PATH } from "./homes.js";
@@ -30,11 +30,15 @@ export function overlayModeOf(item: Item.Implementation): OverlayMode {
   return mode === "enable" || mode === "disable" ? mode : "default";
 }
 
-/** The world setting (on unless turned off) */
+let overlaysSetting: boolean | undefined;
+/** The world setting (on unless turned off), read once (as storedSources); forgetOverlaysOn: the setting changed */
 export function overlaysOn(): boolean {
-  try { return game.settings?.get(MODULE_ID, "OverlayItems") !== false; }
+  if (overlaysSetting !== undefined) return overlaysSetting;
+  if (!game.settings) return true;
+  try { return overlaysSetting = game.settings.get(MODULE_ID, "OverlayItems") !== false; }
   catch { return true; }
 }
+export function forgetOverlaysOn(): void { overlaysSetting = undefined; }
 
 /** Whether overlays (a source's, when given) apply to the item: its own mode, else the world setting and the source's switch */
 export function overlaysApply(item: Item.Implementation, source?: string): boolean {
@@ -776,6 +780,7 @@ export async function registerOverlayPacks(): Promise<number> {
 
 /** The sources' order or switches changed: overlays in their new order, rules registered again, the world's markers set */
 function sourcesChanged(): void {
+  forgetStoredSources();
   for (const [identifier, list] of overlaysByIdentifier) {
     overlaysByIdentifier.set(identifier, byPriority(list));
     syncRules(identifier);

@@ -1,4 +1,4 @@
-import { overlaySettingChanged } from "./lib/entries/overlays.js";
+import { forgetOverlaysOn, overlaySettingChanged } from "./lib/entries/overlays.js";
 import { MIDI_ROLL_ADAPTERS } from "./services/rollRequests/ids.js";
 import { providers as serviceProviders } from "./api/services.js";
 import { TurnHudConfig } from "./apps/TurnHudConfig.js";
@@ -1744,7 +1744,7 @@ export const registerSettings = function () {
     default: true,
     config: false,
     type: Boolean,
-    onChange: () => { void overlaySettingChanged(); }
+    onChange: () => { forgetOverlaysOn(); void overlaySettingChanged(); }
   });
   // CAT's Mass Apply leaves overlaid items alone (CAT's Ignore item, ticked by midi)
   game.settings.register("midi-qol", "OverlayCatGuard", {
