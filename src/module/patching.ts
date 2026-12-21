@@ -290,8 +290,25 @@ export function initPatching() {
 // tokens on a lower floor that aren't directly underneath the surface. We force-occlude
 // surfaces at or above the current level's top elevation when any vision source is below,
 // while preserving Foundry's geometric test for same-level features (balconies, overhangs).
+// Core re-initializes every light and vision source when the occluded surfaces differ from the previous call's, which
+// held the surfaces added here: so every refresh rebuilt every light. The comparison is made again on the final set.
+const SOURCE_FLAGS = ["initializeLightSources", "refreshLighting", "initializeVision", "refreshVision"];
+type SurfaceScene = { getSurfaces(options: { level: string, occlusion?: boolean, exposure?: boolean }): any[] };
+function levelSurfaces(options: { occlusion?: boolean, exposure?: boolean }): any[] {
+  const level = canvas?.level?.id;
+  return canvas?.scene && level ? (canvas.scene as unknown as SurfaceScene).getSurfaces({ level, ...options }) : [];
+}
 function _updateOccludedSurfacesWrapper(this: any, wrapped: Function, flags: any) {
+  const prior = new Set([...this.occludedSurfaces].map((s: any) => s.key));
+  const before = SOURCE_FLAGS.map(f => flags[f]);
   wrapped(flags);
+  addUpperFloorSurfaces(this.occludedSurfaces);
+  const occluded: Set<any> = this.occludedSurfaces;
+  if (occluded.size === prior.size && [...occluded].every(s => prior.has(s.key))) SOURCE_FLAGS.forEach((f, i) => flags[f] = before[i]);
+  else if (levelSurfaces({ exposure: true }).length) SOURCE_FLAGS.forEach(f => flags[f] = true);
+}
+
+function addUpperFloorSurfaces(occluded: Set<any>) {
   if (configSettings.optionalRules.surfaceOcclusion === false) return;
   if (!canvas?.scene || !canvas.level) return;
   if ((canvas.scene.levels?.size ?? 0) <= 1) return;
@@ -304,11 +321,8 @@ function _updateOccludedSurfacesWrapper(this: any, wrapped: Function, flags: any
   );
   if (!hasTokenBelow) return;
 
-  // @ts-expect-error v14 getSurfaces not in fvtt-types
-  for (const surface of canvas.scene.getSurfaces({ level: canvas.level.id, occlusion: true })) {
-    if (surface.elevation >= levelTop && !this.occludedSurfaces.has(surface)) {
-      this.occludedSurfaces.add(surface);
-    }
+  for (const surface of levelSurfaces({ occlusion: true })) {
+    if (surface.elevation >= levelTop) occluded.add(surface);
   }
 }
 
