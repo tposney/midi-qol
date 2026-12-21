@@ -309,11 +309,10 @@ export async function restManager(actor: Actor.Implementation, result: { longRes
   if (result.longRest && myExpiredEffects.shortRest.length) await expireEffects(actor, myExpiredEffects.shortRest, { "expiry-reason": "midi-qol:shortRest" });
   if (!result.longRest && myExpiredEffects.shortRest.length) await expireEffects(actor, myExpiredEffects.shortRest, { "expiry-reason": "midi-qol:shortRest" });
   if (result.newDay && myExpiredEffects.newDay.length) await expireEffects(actor, myExpiredEffects.newDay, { "expiry-reason": "midi-qol:newDay" });
-  if (foundry.utils.getProperty(actor, "flags.midi-qol.actions.reactionsReset") !== "never") await removeReactionUsed(actor, true);
-  if (foundry.utils.getProperty(actor, "flags.midi-qol.actions.bonusActionsReset") !== "never") {
-    await removeActionUsed(actor, true);
-    await removeBonusActionUsed(actor, true);
-  }
+  // A rest gives the action, Bonus Action and Reaction back, whatever their reset flags say
+  await removeReactionUsed(actor, true);
+  await removeActionUsed(actor, true);
+  await removeBonusActionUsed(actor, true);
 }
 
 /**

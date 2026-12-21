@@ -3,7 +3,7 @@ import { usesOf } from "../usableNow.js";
 import { bonusEffectOf } from "./actionFields.js";
 import { register } from "../../api/services.js";
 import { spendBonusCost, type BonusCandidate, type BonusCost, type BonusEffect, type BonusPhase, type BonusRollKind, type BonusSelection, type RollBonusQuery } from "../../services/rollBonuses/service.js";
-import { consumeUsage, usageChoices, usageConfig } from "../usage.js";
+import { consumeUsage, usageChoices, usageConfig, usageLevel } from "../usage.js";
 import { addedCastRefused } from "../addedCast.js";
 import { actionsLeft } from "../promptCosts.js";
 import { collectEntries, conditionDataFor, entryHolds, holds, limitAllows, spendEntryLimit, type EventContext } from "./engine.js";
@@ -65,7 +65,7 @@ function withBonusAction(cost: BonusCost | undefined, activity: Activityish | un
  * consumption targets, when it has them) by dnd5e, the rest (the action, uses) by midi. None left: not offered.
  */
 function slotUsage(actor: Actor.Implementation, activity: Activityish | undefined, cost: BonusCost | undefined, choose: boolean, label: string)
-  : Pick<BonusCandidate, "cost" | "usage" | "configure" | "spendsOwnCost" | "onChosen"> | false | undefined {
+  : Pick<BonusCandidate, "cost" | "usage" | "configure" | "spendsOwnCost" | "onChosen"> & { level: number } | false | undefined {
   const choices = usageChoices(activity as Parameters<typeof usageChoices>[0]);
   if (!choices) return undefined;
   if (!choices.selected) return false;
@@ -78,6 +78,8 @@ function slotUsage(actor: Actor.Implementation, activity: Activityish | undefine
   const ownTargets = !!(activity as { consumption?: { targets?: unknown[] } } | undefined)?.consumption?.targets?.length;
   const midiPart = ownTargets ? { ...(cost?.actions ? { actions: cost.actions } : {}) } : cost;
   return {
+    // The level of the slot spent when none is chosen (the lowest left)
+    level: usageLevel(choices),
     cost: withSlot(choices.selected),
     ...(choose ? { usage: choices, configure: (selection: BonusSelection) => {
       const option = choices.options.find(o => o.value === selection.usage);
@@ -145,19 +147,21 @@ async function entryCandidates(query: RollBonusQuery): Promise<BonusCandidate[]>
       const asks = offer === "ask" || offer === "reaction";
       const payer = holder ?? query.actor;
       const cost = withBonusAction(withReaction(costOf(activity, item), offer === "reaction", payer), activity, payer);
-      const slot = slotUsage(holder ?? query.actor, activity, cost, action.chooseSlot === true, label);
-      if (slot === false) continue;
+      const slotUse = slotUsage(holder ?? query.actor, activity, cost, action.chooseSlot === true, label);
+      if (slotUse === false) continue;
+      const { level: slotLevel, ...slot }: Partial<NonNullable<typeof slotUse>> = slotUse ?? {};
       candidates.push({
         id: `${key}#${index}`, label, phases, ...(item?.img ? { img: item.img } : {}), effect: bonus, cost, ...slot,
         optional: asks && !holder,
-        ...(spellLevel !== undefined ? { spell: { level: spellLevel } } : {}),
+        // A spell: its level, or its slot's when a higher one is all that is left
+        ...(spellLevel !== undefined ? { spell: { level: slotLevel ?? spellLevel } } : {}),
         // Offered only when the roll failed (or succeeded); the cost spent only if it then succeeds (Tactical Mind)
         ...(action.when === "failure" || action.when === "success" ? { when: action.when } : {}),
         ...(action.spendIf === "success" || action.spendIf === "failure" ? { spendIf: action.spendIf } : {}),
         ...(holder ? { spender: holder.uuid ?? undefined } : {}),
         ...(holder && asks ? { approve: async () => (await askOffers(holder, `${holder.name}: ${label} (${query.actor.name})`, [offerOption(f, "take")])).length > 0 } : {}),
         onChosen: async ctx => {
-          if (await slot?.onChosen?.(ctx) === false) return false;
+          if (await slot.onChosen?.(ctx) === false) return false;
           await spendEntryLimit(f, context);
         },
         // Countered: the action it took is wasted (Counterspell), so its limit for the turn is used as the action is

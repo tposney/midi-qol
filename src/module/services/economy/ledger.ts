@@ -5,14 +5,15 @@ import { runReactionSpend, type ReactionSpendPoint } from "../../lib/creaturePoi
 import { intercept } from "../../api/contracts.js";
 import { USE_ORDER } from "../../steps/usePoints.js";
 import { deprecation, RELEASES } from "../../lib/compatLine.js";
-import { asyncHooksCall, asyncHooksCallAll, createEffectWithId, deleteEffectIfPresent, getBonusActionEffect, getReactionEffect, isBeingDeleted, queueActorEffects } from "../../utils.js";
+import { asyncHooksCall, asyncHooksCallAll, createEffectWithId, deleteEffectIfPresent, getBonusActionEffect, getReactionEffect, isBeingDeleted, isInCombat, queueActorEffects } from "../../utils.js";
 
 /*
  * The action economy ledger: a budget kind's spends in a window are counted on one window effect on the actor, the
  * kind's marker (dnd5ereaction000, dnd5ebonusaction), made from its status effect. The window ends when the effect
  * expires, by whatever expiry it has, so resets are effect expiry, never the ledger's. A later spend updates the count
  * in place; the effect's changes put the count in `flags.midi-qol.actions.*`, which the ledger reads.
- * Budgets are actor flags set by effects (`reactionsMax`, `reactionsReset`: eachTurn / rest / never). Writes go through
+ * Budgets are actor flags set by effects (`reactionsMax`, `reactionsReset`: eachTurn / rest / never; a rest, and time
+ * passing out of combat, end every window whatever its reset). Writes go through
  * the actor's effect queue so spends on one actor never race; the fixed id keeps one window per kind.
  * Modules add kinds with MidiQOL.economy.registerKind (flags `<id>`/`<id>Used`/`<id>Max`/`<id>Reset`).
  */
@@ -387,6 +388,15 @@ export function setupLedgerEvents() {
     if (kind && userId === game.user?.id && !byLedger(options) && foundry.utils.hasProperty(changed, "system.changes")) warnDirectWrite(kind, "changed");
   });
   Hooks.on("deleteActiveEffect", (effect: ActiveEffect.Implementation) => { economyChanged(effect, "deleted"); });
+  // Time passing out of combat ends the windows core doesn't expire (reset "rest" / "never"), for the scene's creatures
+  Hooks.on("updateWorldTime", (_time: number, delta: number) => {
+    if (!(delta > 0) || !game.users?.activeGM?.isSelf) return;
+    for (const token of canvas?.scene?.tokens ?? []) {
+      const actor = token.actor;
+      if (!actor || isInCombat(actor)) continue;
+      for (const kind of Object.values(KINDS)) if (actor.effects.get(kind.windowId())?.isTemporary === false) void reset(actor, kind.id);
+    }
+  });
 }
 
 /**

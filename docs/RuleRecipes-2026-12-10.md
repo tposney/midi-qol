@@ -22,28 +22,47 @@ Rules name documents by **id**, never by a typed name, so a translated or rename
   - A rule you write for your own item may give the effect's name in `what` instead: midi tries it as an id, then as
     the name of one of the item's effects. Shipped content keeps ids (a translation renames effects).
 - **A status**: its status id (`prone`, `grappled`, `concentrating`).
-- **An activity** (`activity`, `use.activity?.id`): the activity's `_id` on the same item, or its identifier (midi's
-  identifier field, else the activity's name slugified: *Spirit Guardians Save* is `spirit-guardians-save`).
+- **An activity** (an action's or rule's `activity`): the activity's `_id` on the same item, or its identifier (midi's
+  identifier field, else the activity's name slugified: *Spirit Guardians Save* is `spirit-guardians-save`). In a
+  condition `use.activity?.id` is only the `_id`; the identifier is `use.activity?.identifier`.
 - **An item** (conditions, `cost.from`, `tags.target.fromSource`): its `system.identifier` (`monks-focus`, `hunters-mark`).
 
 Each example says what its ids are.
 
 ## Effects and durations
 
-- **End an effect at the start of the bearer's next turn**: a rule at `turnStart` removes it. Don't rely on `expiry`
-  alone: an `effect apply` copy keeps its source effect's own rounds.
+- **End an effect at the start of the bearer's next turn**: the effect's own duration, no count and dnd5e's
+  `expiry: "targetStart"` (the start of the affected creature's turn, skipping the turn it was applied on). Not core's
+  `turnStart`: that fires on the turn of whichever combatant was acting when the effect was applied, so an effect
+  applied on an attacker's turn ends at the attacker's next turn, a round late, whatever its count (1 round, 1 turn or
+  none; probed with dnd5e alone and with midi and DAE, 2026-12-21). "1 turn" with no expiry event ends at the very next
+  turn, anyone's. `targetStart` and `sourceStart` (below) with no count end on the right turn however the effect is
+  applied: on the user's own turn, on another creature's turn, as a reaction or an opportunity attack. As something to
+  attach: the recipe *An effect until the target's next turn, or the user's* (MidiQOL Recipes, Ending an effect; the
+  ending is its `ends` setting, written as `expiry: "@config.ends"`).
 
-  Example (Cloak of Displacement, item rule; `LeHRRFBeh8gH0Us8` is the item's *Displacement Suppressed* effect):
+  Example (Cloak of Displacement sample item; `LeHRRFBeh8gH0Us8` is its *Displacement Suppressed* effect, whose
+  duration is `{ value: null, units: "turns", expiry: "targetStart" }`):
+  ```js
+  { id: "suppress", on: "damaged", if: "!hasEffect(self.actor, { effect: 'LeHRRFBeh8gH0Us8' })",
+    do: [{ type: "effect", mode: "apply", what: "LeHRRFBeh8gH0Us8", to: "self" }] }
+  ```
+  Contrast, a base item's effect an overlay can't change (dnd5e ships the cloak's as 1 round + `turnStart`): a rule at
+  `turnStart` removes it (the Cloak of Displacement overlay):
   ```js
   { id: "restore", on: "turnStart", do: [{ type: "effect", mode: "remove", what: "LeHRRFBeh8gH0Us8", to: "self" }] }
   ```
 
 - **Until the start of the caster's next turn**: `effect apply` with `expiry: "sourceStart"`, for a source effect with
-  no duration of its own.
+  no count of its own. A count delays it: with "1 round" the effect skips the source's turn in the round it was applied
+  (a reaction or opportunity attack before the source's own turn) and ends a round late; the same for `sourceEnd` and
+  `targetStart` (probed 2026-12-21).
 
-  Example (Protection overlay; `oSby0tJpvySxGrjY` is the overlay's *Protected* effect, put on the ally attacked):
+  Example (Protection overlay; `mqeProtected0000` is the overlay's own *Protected* effect, put on the ally attacked.
+  The PHB feat's *Protected* is 1 round + `turnStart`, so the overlay takes it away, `removes: [{ kind: "effect", name:
+  "Protected", id: "oSby0tJpvySxGrjY" }]`, and carries its own under another id):
   ```js
-  { type: "effect", mode: "apply", what: "oSby0tJpvySxGrjY", to: "target", expiry: "sourceStart" }
+  { type: "effect", mode: "apply", what: "mqeProtected0000", to: "target", expiry: "sourceStart" }
   ```
 
 - **An effect that ends with another**: `dependsOn: "<own effect id>"`; the copy goes when that effect goes.
@@ -55,32 +74,31 @@ Each example says what its ids are.
   `dependsOn` stores the two ids below.
   ```js
   { id: "mark", on: "use.targeted", do: [
-    { type: "effect", mode: "remove", what: "slayersPreyRngr0", to: "self" },
     { type: "effect", mode: "apply", what: "slayersPreyRngr0", to: "self" },
     { type: "effect", mode: "apply", what: "4YzIMnzXG4F9fNLa", to: "targets", dependsOn: "slayersPreyRngr0" }
   ] }
   ```
-  Why remove the ranger's effect and apply it again: marking a new prey ends the old mark. Removing the ranger's
-  *Slayer's Prey* takes the old prey's *Marked* with it (it ends with that effect); the fresh copy then holds the new
-  mark. Without the remove, `effect apply` would add a second copy (it doesn't replace one) and the old mark would stay.
-  On the first mark there is nothing to remove, and that step does nothing.
+  Marking a new prey ends the old mark: the ranger's *Slayer's Prey* effect is set not to stack (DAE's *Stacking*: one
+  per origin and name, `flags.dae.stackable: "noneName"`), so applying it again replaces the old copy, and the old prey's
+  *Marked* goes with it (it ends with that effect). `effect apply` never replaces a copy itself: for an effect that
+  stacks, remove the old copy first (`{ type: "effect", mode: "remove", what: "<id>", to: "self" }`).
   Contrast, ending with the caster's concentration instead (Shadow Arts overlay; `mqeShadowSight00` is its *Shadow Arts:
   Darkness* effect):
   ```js
   { type: "effect", mode: "apply", what: "mqeShadowSight00", to: "self", dependsOn: "concentration" }
   ```
 
-- **Remove this item's effects wherever they are**: `effect remove` with `to: "anyone"`. `what: { origin: "this item" }`
-  takes every effect the item applied; an id takes only that effect's copies.
+- **Remove this item's effects from everyone on the scene**: `effect remove` with `to: "anyone"` (every creature on the
+  scene of the rule's creature; other scenes are not reached). `what: { origin: "this item" }` takes every effect the
+  item applied; an id takes only that effect's copies.
 
   Example (Emboldening Bond: bonding again ends the earlier bond on everyone):
   ```js
   { id: "rebond", on: "use.effects", do: [{ type: "effect", mode: "remove", what: { origin: "this item" }, to: "anyone" }] }
   ```
 
-- **Combat timing in tests**: an effect applied before a combat starts has no combat start, so dnd5e never ends it at a
-  turn event. Example: to test Cloak of Displacement's `turnStart` rule, start the combat before damaging the bearer,
-  or its *Displacement Suppressed* effect never sees a turn start.
+- **Combat timing in tests**: a `turnStart` rule runs at its creature's turn whether the effect it removes was applied
+  before the combat started or during it; a test need not start the combat first for the rule's sake.
 
 ## Naming things in conditions
 
@@ -88,24 +106,29 @@ Each example says what its ids are.
   target has an effect from one of the source's items with that identifier).
 - An effect: `hasEffect(target, '<identifier>')`, or `hasEffect(target, { effect: '<id>', origin: '<uuid>', item:
   '<identifier>' })`.
-- **A copy of this item's effect, this casting only**: `hasEffect(t, { effect: '<id>', origin: origin.item?.uuid })`
-  (a rule's `effect apply` copies have the item as origin).
+- **A copy of this item's effect, applied by this creature's item**: `hasEffect(t, { effect: '<id>', origin:
+  origin.item?.uuid })` (a rule's `effect apply` copies have the item as origin, whichever use applied them; an item
+  that should mark one creature at a time removes its earlier copies first, as Vow of Enmity's `mark` rule does).
 
   Example (Vow of Enmity, on its *Vow of Enmity* effect: Advantage only against the creature this vow marked;
   `vowTargetMark000` is the item's *Marked by Vow of Enmity* effect):
   ```js
-  { id: "advantage", on: "use.targeted", who: { is: "self" },
-    if: "!!tags.use.attack && use.targets.some(t => hasEffect(t, { effect: 'vowTargetMark000', origin: origin.item?.uuid }))",
+  { id: "advantage", on: "use.attack", who: { is: "self" },
+    if: "use.targets.some(t => hasEffect(t, { effect: 'vowTargetMark000', origin: origin.item?.uuid }))",
     do: [{ type: "modifier", mode: "advantage", rolls: "attack" }] }
   ```
-  (`on: "use.targeted"` with `who: self`: the bearer's own uses; the condition reads `use.targets` because that event has no
-  `target`, so `tags.target` reads nothing.)
+  (`on: "use.attack"` with `who: self`: the bearer's own attacks, before the roll; the condition reads `use.targets`
+  because that event has no `target`, so `tags.target` reads nothing.)
 
 - A base item's effect: its id in dnd5e's pack, the same in the PHB's for SRD content (spells, class features, feats).
-  Different base items with one identifier (the Protection feat and the monster feature) have different ids: the overlay
-  carries its own effect flagged `overlayReplaces`, always added with its own id.
+  An overlay's effect with a base effect's id is merged into that effect (the base's duration and changes stay; the
+  overlay's rules are added); on a base item without that id it is added. To replace a base effect (a duration that
+  doesn't suit: Protection, above), the overlay removes it (`removes`, by id) and carries its own effect under a new
+  id. An overlay effect flagged `flags.midi-qol.overlayReplaces` is always added with its own id, for different base
+  items sharing one identifier (no shipped overlay uses the flag yet).
 
-  Example (Sentinel overlay; `B0d2x2p98X9D3vRh` is the *Halted* effect's id on the Sentinel feat, in the SRD and the PHB):
+  Example (Sentinel overlay; `B0d2x2p98X9D3vRh` is the *Halted* effect's id on the PHB's Sentinel feat; dnd5e's SRD
+  pack has no Sentinel):
   ```js
   { type: "effect", mode: "apply", what: "B0d2x2p98X9D3vRh", to: "target" }
   ```
@@ -127,9 +150,11 @@ Each example says what its ids are.
   Example (Protection from Evil and Good, on its *Protected* effect):
   ```js
   { id: "warded", on: "targeted",
-    if: "!!tags.use.attack && ['aberration', 'celestial', 'elemental', 'fey', 'fiend', 'undead'].includes(source.raceOrType)",
+    if: "!!tags.use.attack && isA(source, ['aberration', 'celestial', 'elemental', 'fey', 'fiend', 'undead'])",
     do: [{ type: "modifier", mode: "disadvantage", rolls: "attack", to: "source" }] }
   ```
+  (`isA` tests a creature's type, subtypes and species. Not `source.raceOrType`: it gives a species name ahead of the
+  type, so a player character whose species is a Fey is not a "fey" to it.)
   Contrast, after the d20 is rolled: `attacked` takes `bonus` mode changes, offered to the bearer (Lucky; `luckyDisadvanta0`
   is its activity that spends a Luck Point):
   ```js
@@ -144,7 +169,7 @@ Each example says what its ids are.
   Example (Hunter's Mark, on the caster's *Hunting* effect, which ends with the spell):
   ```js
   { id: "find", on: "roll.preRoll", offer: "ask", label: "Hunter's Mark: Advantage (finding the marked creature)",
-    if: "event.kind === 'skill' && ['prc', 'sur'].includes(event.skill)",
+    if: "['prc', 'sur'].includes(event.skill)",
     do: [{ type: "modifier", mode: "advantage", rolls: "skill" }] }
   ```
   Contrast, a bonus that depends on where the roller is (Pass without Trace, on *Concealed*: +10 Stealth only within
@@ -160,7 +185,7 @@ Each example says what its ids are.
   Example (Protection from Evil and Good, on its *Protected* effect: saves against a charm or fright by those types):
   ```js
   { id: "save-advantage", on: "roll.preRoll",
-    if: "event.kind === 'save' && !!event.against && ['charmed', 'frightened'].some(s => event.against.statuses.includes(s)) && ['aberration', 'celestial', 'elemental', 'fey', 'fiend', 'undead'].includes(event.against.origin?.system.details.type.value)",
+    if: "!!event.against && ['charmed', 'frightened'].some(s => event.against.statuses.includes(s)) && isA(event.against.origin, ['aberration', 'celestial', 'elemental', 'fey', 'fiend', 'undead'])",
     do: [{ type: "modifier", mode: "advantage", rolls: "save" }] }
   ```
 
@@ -172,7 +197,7 @@ Each example says what its ids are.
   Example (Protection from Evil and Good, on *Protected*):
   ```js
   { id: "no-charm", on: "gainsCondition",
-    if: "['charmed', 'frightened'].includes(event.status) && ['aberration', 'celestial', 'elemental', 'fey', 'fiend', 'undead'].includes(source.details.type.value)",
+    if: "['charmed', 'frightened'].includes(event.status) && isA(source, ['aberration', 'celestial', 'elemental', 'fey', 'fiend', 'undead'])",
     do: [{ type: "effect", mode: "remove", what: "event.effect" }] }
   ```
 
@@ -190,8 +215,8 @@ Each example says what its ids are.
   The area is shown to everyone with the activity's region settings on and its visibility Always (no rules needed).
 
 - **Can't stand up from Prone**: an effect change `flags.midi-qol.movement.standCost` = `"none"` (override, a high
-  priority so it beats Athlete's 5). The creature's moves stay crawls and the Stand up button refuses, while
-  *Standing up from prone* is on. Example: Hideous Laughter's *Uncontrollable Laughter*.
+  priority so it beats Athlete's 5). The Stand up button refuses whatever *Standing up from prone* is set to, and the
+  creature's moves stay crawls. Example: Hideous Laughter's *Uncontrollable Laughter*.
 
 - **Tell a player something**: `{ type: "tell", text, to?, page? }` sends a chat message to the GMs and the owners of
   `to`'s creatures (default the rule's creature; on an object, the creature using it); `to: "gm"` only the GMs,
@@ -233,19 +258,21 @@ Each example says what its ids are.
   ```js
   { id: "stunning-strike", on: "use.target.each", who: { is: "self" }, offer: "ask", limit: { per: "turn" },
     cost: { amount: 1, from: ["monks-focus"] },
-    if: "!!outcome?.attack?.hit && workflow.item?.system?.identifier === 'unarmed-strike'",
+    if: "!!outcome?.attack?.hit && use.item?.system?.identifier === 'unarmed-strike'",
     do: [{ type: "use", activity: "Xto99a8Zt46VLwaR", to: "target", consume: false, configure: false }] }
   ```
   (The shipped condition also accepts monk weapons.) A spell taken on a hit, paying its slot, is the smites' recipe under
   Roll bonuses.
 
 - **Damage added at a use-wide event** (`use.damageRoll`): no `to`, or `to: "targets"` (`to: "target"` names nobody at
-  an event about no one target). Conditions read `use.targets`, and the dice land in `workflow.bonusDamageRolls`.
+  an event about no one target). Conditions read `use.targets`. The dice join the use's bonus damage
+  (`workflow.bonusDamageRolls`) when the rule's activity is the one used; when that activity was added to another use (a
+  smite's Cast on a weapon hit) they join the added activity's damage, the use's other damage.
 
   Example (Divine Smite's Cast activity: 1d8 more against a Fiend or Undead):
   ```js
   { id: "unholy", on: "use.damageRoll",
-    if: "use.targets.some(t => ['fiend', 'undead'].includes(t.actor?.system?.details?.type?.value))",
+    if: "use.targets.some(t => isA(t.actor, 'fiend', 'undead'))",
     do: [{ type: "damage", formula: "1d8", damageType: "radiant" }] }
   ```
 
@@ -270,11 +297,12 @@ Each example says what its ids are.
     do: [{ type: "damage", formula: "floor((@item.level + 2)d4 / 2)", damageType: "acid", to: "target" }] }
   ```
 
-- **Push on a failed save**: `use.target.saveFailed` → `move`.
+- **Push on a failed save**: `use.target.saveFailed` → `move` (away from the use's user, the creature that failed: the
+  defaults of `from` and `to`).
 
   Example (Thunderwave):
   ```js
-  { id: "push", on: "use.target.saveFailed", do: [{ type: "move", push: 10, from: "source", to: "target" }] }
+  { id: "push", on: "use.target.saveFailed", do: [{ type: "move", push: 10 }] }
   ```
 
 - **An activity's own save or check from a rule**: `use`, not `save` / `check` (those roll an ability against a DC of
@@ -286,13 +314,13 @@ Each example says what its ids are.
   Example (Menacing Attack, on the hit: its damage, then its Wisdom save activity on the creature hit):
   ```js
   { id: "menacing", on: "use.hit", who: { is: "self" }, offer: "ask", activity: "mqeMenaceDamage0", do: [
-    { type: "damage", formula: "activity", to: "targets" },
+    { type: "damage", formula: "activity" },
     { type: "use", activity: "mqeMenaceSave000", to: "hitTargets", consume: false, configure: false }
   ] }
   ```
   Example (Petrifying Bite, on the effect: the second save at the bearer's turn end, `F1PtXI8qWCDVPDGz` its activity):
   ```js
-  { id: "stage2", on: "turnEnd", limit: { per: "effect" }, do: [{ type: "use", activity: "F1PtXI8qWCDVPDGz", ifSaved: [{ type: "end" }], ifFailed: [{ type: "end" }] }] }
+  { id: "stage2", on: "turnEnd", limit: { per: "effect" }, do: [{ type: "use", activity: "F1PtXI8qWCDVPDGz" }, { type: "end" }] }
   ```
 
 - **A target drops what it holds**: at `use.target.saveFailed`, `choose` items (`ask: "subject"`: its owner ticks them,
@@ -335,7 +363,7 @@ Each example says what its ids are.
   Example (Searing Smite, item rule; `M4KS57lcf4K6fUMU` is the spell's *Damage* activity):
   ```js
   { id: "smite", on: "roll.postResult", who: { is: "self" }, offer: "ask", activity: "M4KS57lcf4K6fUMU",
-    if: "event.kind === 'damage' && tags.use.attack === 'mwak' && !!tags.result.hit",
+    if: "tags.use.attack === 'mwak' && !!tags.result.hit",
     do: [{ type: "bonus", kind: "activity", chooseSlot: true, rolls: "damage" }] }
   ```
 
@@ -347,10 +375,11 @@ Each example says what its ids are.
 
 - **A level chosen in the prompt, the cost following it**: a roll-bonus contribution's `scaling` and `configure`
   (rollBonuses service). *Illustrative* (from test 153.2): an attack bonus whose row picks 1 to 3, read as
-  `@bonus.scaling`:
+  `@bonus.scaling` (a module's or macro's contributor; a rule's `bonus` action has no `scaling`):
   ```js
-  MidiQOL.rollBonuses.contribute("attack", { id: "surge", label: "Surge", phases: ["preResult"], optional: true,
-    effect: { kind: "add", formula: "@bonus.scaling" }, scaling: { max: 3 } });
+  MidiQOL.services.register("rollBonuses", "my-module.surge", { kinds: ["attack"], for: () => [
+    { id: "surge", label: "Surge", phases: ["preResult"], optional: true,
+      effect: { kind: "add", formula: "@bonus.scaling" }, scaling: { max: 3 } }] });
   ```
 
 - **An activity added to its owner's hit** (its own damage, use condition, save and effects on the weapon's card): a rule
@@ -358,29 +387,28 @@ Each example says what its ids are.
   the spell's `activity`, a `bonus` action `kind: "activity", chooseSlot: true, rolls: "damage"`. Taken, the slot (and
   Bonus Action) is spent, the activity's damage is rolled at the slot's level as the use's other damage, its effects reach
   the target at that level and a concentration spell starts concentrating. The damage is doubled by a critical unless
-  `critical: "never"`, and only if dnd5e's data allows it: the activity's `damage.critical.allow: true` (dnd5e ships
-  Shining and Searing Smite with it off; midi's SRD Items turn it on). From a macro:
-  `workflow.addActivity(activity, { level, label })` (nothing is spent). `mode: "replace"` on the action: its damage in
+  `critical: "never"`, and only if dnd5e's data allows it: the activity's `damage.critical.allow: true` (dnd5e's SRD
+  pack ships Shining and Searing Smite with it off, the PHB's with it on; midi's SRD Items turn it on). From a macro:
+  `workflow.addActivity(activity, { level, label })` (nothing is spent; `cast: true` to start a concentration spell
+  concentrating). `mode: "replace"` on the action (typed in rule text; the form's select doesn't list it): its damage in
   place of the item's base damage part for the targets it applies to.
 
-  Example (Shining Smite, item rule; `dnd5eactivity000` is the spell's damage activity, with `critical.allow` on):
-  ```js
-  { id: "smite", on: "roll.postResult", who: { is: "self" }, offer: "ask", activity: "dnd5eactivity000",
-    if: "event.kind === 'damage' && tags.use.attack === 'mwak' && !!tags.result.hit",
-    do: [{ type: "bonus", kind: "activity", chooseSlot: true, rolls: "damage" }] }
-  ```
-  Contrast, an action's own `activity` and `if` picking between activities by target (Divine Smite: `dnd5eactivity200`
-  its Cast activity, `dnd5eactivity000` the one with the Fiend/Undead die):
+  Example: Searing Smite's rule under Paid by a spell is this recipe. Shining Smite and Divine Smite ship the same rule
+  with their own activity (`dnd5eactivity000`, `dnd5eactivity200`); Divine Smite's extra die against a Fiend or Undead
+  is the `unholy` rule on that activity (Damage added at a use-wide event).
+  An action may carry its own `activity` and `if`, to pick between activities by target. *Illustrative* (`plainDamage00000`
+  and `banefulDamage000` stand for two activity ids; the rule's `activity` is the first):
   ```js
   do: [
     { type: "bonus", kind: "activity", chooseSlot: true, rolls: "damage", if: "!['fiend', 'undead'].includes(tags.target.type)" },
-    { type: "bonus", kind: "activity", activity: "dnd5eactivity000", chooseSlot: true, rolls: "damage", if: "['fiend', 'undead'].includes(tags.target.type)" }
+    { type: "bonus", kind: "activity", activity: "banefulDamage000", chooseSlot: true, rolls: "damage", if: "['fiend', 'undead'].includes(tags.target.type)" }
   ]
   ```
 
 - **A formula as a bonus on its owner's damage roll**: `on: "roll.postResult"`, `offer: "ask"`, the spell's `activity`,
   a condition on the roll (a roll bonus's condition sees the roll's single target), a `bonus` action `kind: "add"` with a
-  `damageType`. A typed add is its own roll on the use's card (dnd5e's critical doubling applies). A bonus with a slot to
+  `damageType`. An add of another damage type than the roll's is its own roll on the use's card (dnd5e's critical
+  doubling applies); one of the roll's own type is merged into it. A bonus with a slot to
   choose is offered after the damage roll, never before it. *Illustrative* (a radiant smite whose dice grow with the slot;
   `spellDamage00000` stands for the spell's activity id):
   ```js
@@ -391,7 +419,7 @@ Each example says what its ids are.
 
 - **What a roll's bonuses added, on the card**: automatic, for every bonus a use's attack, damage or save roll takes: a
   note on that roll's section, a spell with the level cast at. Not for a roll with no use card. Example: a longsword hit
-  that takes Searing Smite at 2nd level shows "Searing Smite (2nd level)" under the damage roll.
+  that takes Searing Smite at 2nd level shows "Searing Smite (2nd Level)" after the use's damage sections.
 
 ## Areas
 
@@ -404,10 +432,7 @@ Each example says what its ids are.
   Example (Spirit Guardians' *Cast Spell* activity; `spirit-guardians-save` is the identifier of its *Spirit Guardians
   Save* activity, from the name):
   ```js
-  [
-    { id: "area-1", on: "area.entered", do: [{ type: "use", activity: "spirit-guardians-save" }] },
-    { id: "area-2", on: "area.turnEnd", do: [{ type: "use", activity: "spirit-guardians-save" }] }
-  ]
+  { id: "guardians", on: ["area.entered", "area.turnEnd"], do: [{ type: "use", activity: "spirit-guardians-save" }] }
   ```
   Contrast, an effect while inside rather than a use (Silence; `mqsSilenceZone00` is the item's *Silenced* effect).
   Applied on entry with no condition, it is removed on leaving and when the area goes (dnd5e's apply-effect behaviour):
@@ -415,8 +440,9 @@ Each example says what its ids are.
   { id: "silenced", on: "area.entered", do: [{ type: "effect", mode: "apply", what: "mqsSilenceZone00", to: "target" }] }
   ```
   Older items keep the first form, `regionBehavior.rules: [{ trigger: "entry" | "turnStart" | "turnEnd", action:
-  "useActivity", targetId: "<activity id>" }]` (Stinking Cloud: `[{ trigger: "turnStart", action: "useActivity",
-  targetId: "pyaS54TcG7kx15V2" }]`, its *Start of Turn Save*); it still runs, and the Rules tab offers to convert it.
+  "useActivity", targetId: "<activity id>" }]`; it still runs, and the Rules tab offers to convert it (Stinking Cloud,
+  converted: `{ id: "cloud", on: "area.turnStart", do: [{ type: "use", activity: "pyaS54TcG7kx15V2" }] }`, its *Start of
+  Turn Save*).
 
 - **Something happens per distance moved through the area**: `on: "area.moved"`, raised for each move into or within it
   with `event.travelled`, the feet travelled inside (teleports not counted; `event.forced` for forced movement). Make the
@@ -437,7 +463,7 @@ Each example says what its ids are.
   Example (Magic Circle's cast; `types` its choice of creature types, `multi`; the reversed cast uses `area.left`):
   ```js
   { id: "barred", on: "area.entered",
-    if: "event.moved && !event.forced && choices.types?.includes(target.actor.system.details?.type?.value)",
+    if: "event.moved && !event.forced && isA(target, choices.types ?? [])",
     do: [{ type: "abort" }] }
   ```
 
@@ -454,8 +480,9 @@ Each example says what its ids are.
   ```
 
 - **A count kept on the area**: `counter` with `where: "area"`, kept on the event's area (at an area event) or on the areas
-  the effect's applying activity placed. The area's rules read it as `counts.<name>` (or `event.area.counts.<name>`); a
-  use the area makes with `to: "area"` reads it as `@trigger.area.counts.<name>`.
+  the effect's applying activity placed. The area's rules read it at `area.ended` as `counts.<name>` (or
+  `event.area.counts.<name>`; the other area events don't carry the area's counts); a use the area makes with
+  `to: "area"` reads it as `@trigger.area.counts.<name>`.
 
   Example (Delayed Blast Fireball: the caster's effect charges the bead each turn; the explosion activity's damage is
   `(12 + @trigger.area.counts.charge)d6`):
@@ -467,6 +494,9 @@ Each example says what its ids are.
   Every other detection mode's line of sight into, out of or through the area fails (core's detection test, so the map
   and midi's unseen attacker/target rules agree); the ground inside stays visible. Example (Fog Cloud, Sleet Storm,
   Stinking Cloud): `regionObscures: { enabled: true, seeThrough: ["blindsight", "feelTremor"] }` (Blindsight and
+  Tremorsense see through). Contrast, magical Darkness is a darkness source instead (`regionLight.negative`, below),
+  which also darkens the map and which Devil's Sight and Truesight see through with CAT.
+
 - **A trap: the area goes off once, in a bigger area of its own** (Glyph of Warding's explosive rune): `use` with
   `place: "area"` uses an area activity with its own template placed at the event's area's centre, as a trap's use
   (nothing asked, nothing consumed, the stored damage type and level); its targets are those inside that template.
@@ -479,14 +509,11 @@ Each example says what its ids are.
   *Explosive Rune* save, a 20-foot-radius sphere; `creatures` its choice of creature types, `multi`):
   ```js
   { id: "explode", on: "area.entered",
-    if: "event.moved && (!choices.creatures?.length || choices.creatures.includes(target.actor.system.details?.type?.value))",
+    if: "event.moved && (!choices.creatures?.length || isA(target, choices.creatures))",
     do: [{ type: "use", activity: "dnd5eactivity100", place: "area" }, { type: "end" }] }
   ```
   From code: `completeActivityUse(activity, { midiOptions: { templateLocation: { x, y, removeDelay? } } })` is the same
   awaitable trap use (a TrapWorkflow run as any use is).
-
-  Tremorsense see through). Contrast, magical Darkness is a darkness source instead (`regionLight.negative`, below),
-  which also darkens the map and which Devil's Sight and Truesight see through with CAT.
 
 - **The caster isn't affected by its own area**: `"-self"` in the target's `affects.special`. Example (Entangle: "each
   creature other than you"): `system.target.affects.special: "-self"`.
@@ -522,8 +549,10 @@ Each example says what its ids are.
   ```
 
 - **Seeing invisible creatures**: an effect turns on core's detection mode. The token shows the invisible creature and
-  midi's visibility checks drop the invisibility Advantage/Disadvantage. Blindsight and Truesight also see them but give
-  more. Tests of invisibility need midi's `optionalRules.invisAdvantage` on (the test world has it off).
+  midi's visibility checks drop the invisibility Advantage/Disadvantage (under `RAW2014` an attack on an Invisible
+  creature keeps its Disadvantage whatever the attacker sees). Blindsight and Truesight also see them but give more.
+  Tests of invisibility need midi's `optionalRules.invisAdvantage` set to `RAW2024` or `RAW2014` (the test world has
+  `none`).
 
   Example (See Invisibility's effect changes):
   ```js
@@ -536,8 +565,9 @@ Each example says what its ids are.
 ## Action economy
 
 midi's economy service (`services/economy/`, `MidiQOL.economy`) counts each creature's action, Bonus Action and
-Reaction per turn on a window effect (the markers), and refuses or warns on a use that has none left. Reactions and
-Bonus Actions are counted only as the `enforceReactions` / `enforceBonusActions` settings say; the action always.
+Reaction per turn on a window effect (the Reaction's and Bonus Action's are the markers), and refuses or warns on a
+use that has none left. Reactions and Bonus Actions are counted only as the `enforceReactions` / `enforceBonusActions`
+settings say; the action is always counted, and refused or warned as `enforceActions` says.
 Items change it with effect changes and rules, not code:
 
 - **Budgets**: effect changes on `flags.midi-qol.actions.<budget>`, numbers starting at 1, 0 meaning none: `actionsMax`,
@@ -552,19 +582,23 @@ Items change it with effect changes and rules, not code:
   ```
 
 - **A limit against a feature that raises it**: the limit must apply after the raise. Example (Extra Attack) raises
-  `attacksMax` with an upgrade at priority 40:
+  `attacksMax` with an upgrade, in the initial phase (a change's default; 40 is an upgrade's default priority):
   ```js
   { key: "flags.midi-qol.actions.attacksMax", type: "upgrade", value: "2", priority: 40 }
   ```
-  Contrast (Slow's *Slowed*): an override of 1, at an override's default priority of 50, so it wins whatever else the
-  creature has:
+  Contrast (Slow's *Slowed*): an override of 1 in the final phase. Core applies every initial-phase change before any
+  final-phase one, so it wins whatever else the creature has (within one phase an override's default priority, 50,
+  also puts it after an upgrade):
   ```js
-  { key: "flags.midi-qol.actions.attacksMax", type: "override", value: "1" }
+  { key: "flags.midi-qol.actions.attacksMax", type: "override", value: "1", phase: "final" }
   ```
 
-- **When a budget resets**: `flags.midi-qol.actions.reactionsReset` (`eachTurn`, `onTurnStart`, `rest`, `never`);
-  `actionsReset` / `bonusActionsReset` likewise. *Illustrative* (a creature that gets its reaction back at the start of
-  each of its turns): `{ key: "flags.midi-qol.actions.reactionsReset", type: "override", value: "onTurnStart" }`.
+- **When a budget resets**: `flags.midi-qol.actions.reactionsReset` (`eachTurn`, `rest`, `never`; unset, or any other
+  value, is the default: at the start of the creature's turn); `actionsReset` / `bonusActionsReset` likewise. Whatever
+  the flag, a rest gives all three back, and so does time passing while the creature is out of combat (for `rest` and
+  `never`: the creatures on the GM's scene).
+  *Illustrative* (a creature that gets its reaction back every turn, anyone's):
+  `{ key: "flags.midi-qol.actions.reactionsReset", type: "override", value: "eachTurn" }`.
 
 - **One kind or the other, not both**: a rule on the effect, `on: "use.configure"`, `who: { is: "self" }`, `if` the use's
   activation is one kind while `self.economy.used` shows the other spent → `abort`. `self.economy` in conditions:
@@ -577,17 +611,25 @@ Items change it with effect changes and rules, not code:
     do: [{ type: "abort", reason: "Slowed: an action or a Bonus Action this turn, not both" }] }
   ```
 
-- **A use that costs something else** (Cunning Action, Quickened Spell): a cost contributor
-  (`MidiQOL.economy.costContributors`); a kind of its own (a module's): `MidiQOL.economy.registerKind`. Example: Quickened
-  Spell's rule changes the cast's activation to `bonus` (below), and the economy then charges the Bonus Action rather
-  than the action.
+- **A use that costs something else**: when only the kind changes, a rule's `change` of the use's `activation` is
+  enough, no code. Example: Quickened Spell's rule changes the cast's activation to `bonus` (below), and the economy
+  then charges the Bonus Action rather than the action. A cost worked out in code is a cost contributor
+  (`MidiQOL.economy.costContributors.register`; midi's multiattack is the one registered); a kind of its own (a
+  module's): `MidiQOL.economy.registerKind`.
 
-- **Attacks granted outside the Attack action** (Flurry of Blows, Two-Weapon Fighting): `MidiQOL.economy.grantAttacks`.
-  *Illustrative*: Flurry of Blows grants two Unarmed Strikes for the turn, apart from the Attack action's count.
+- **Attacks granted outside the Attack action** (Flurry of Blows, Two-Weapon Fighting): `{ type: "grantAttacks", count,
+  filter?, kind?, spends? }` (`filter`: weapon, unarmed or light; `kind`: the action, Bonus Action or Reaction they are
+  made in, default the use's). From code: `MidiQOL.economy.grantAttacks`.
+
+  Example (Monk's Focus, on its *Flurry of Blows* activity: two Unarmed Strikes, apart from the Attack action's count):
+  ```js
+  { id: "flurry-of-blows", on: "use.end", do: [{ type: "grantAttacks", count: 2, filter: "unarmed" }] }
+  ```
 
 - **A creature spends its action, Bonus Action or Reaction** (one an effect forces): `{ type: "spend", kind, to }`
   (`kind`: action, bonus, reaction; `to` default the bearer). It succeeds when each had it left, so what depends on it
-  goes in `then`. Counted only as the enforce settings say (untracked: always a success).
+  goes in `then`. Counted only as the enforce settings say (untracked: a success, unless the creature's budget for that
+  kind is 0).
 
   Example (Dissonant Whispers: a target that fails flees using its Reaction, and stays without one):
   ```js
@@ -598,8 +640,10 @@ Items change it with effect changes and rules, not code:
 ## Choices made as a spell is cast (Metamagic)
 
 The Sorcerer's Metamagic options are overlays (`overlays/Classes/Sorcerer/Metamagic Options`), one rule each, on the
-feature's identifier. The patterns carry over to any "pay something to change this use" feature (manoeuvres). Every
-option shares this frame (Quickened Spell shown):
+feature's identifier. The patterns carry over to any "pay something to change this use" feature (manoeuvres). The
+options chosen as the spell is cast share this frame (Quickened Spell shown; each has its own `cost.amount`, and the
+shipped `cost` also has a `label`). Empowered and Seeking are offered after a roll instead (`offer: "ask"`,
+`stacks: true`, no `groupLimit`):
 
 ```js
 { id: "quickened", who: { is: "self" }, offer: "casting", group: "metamagic",
@@ -613,12 +657,12 @@ option shares this frame (Quickened Spell shown):
   `group`; the small prompt when no dialog shows). Choosing it pays; a `use.configure` rule then runs on the use's copy
   before anything is consumed and before the Bonus Action / Reaction checks. Example: Quickened Spell, above.
 - **Offered after a roll**: `offer: "ask"` at the event; `stacks: true` lets it go with another Metamagic already chosen.
-  Example (Seeking Spell): `{ id: "seeking", offer: "ask", on: "use.missed", stacks: true, do: [{ type: "bonus", kind:
-  "reroll", keep: "new", rolls: "attack" }] }`.
+  Example (Seeking Spell; its `group`, `cost` and `if` not shown): `{ id: "seeking", offer: "ask", on: "use.missed",
+  stacks: true, do: [{ type: "bonus", kind: "reroll", keep: "new", rolls: "attack" }] }`.
 - **One per spell**: `group: "metamagic"` + `groupLimit` (a formula). Example: the frame's `groupLimit`, 2 with Sorcery
   Incarnate while Innate Sorcery is on, else 1.
-- **Paid from a pool**: `cost: { amount, from: [<identifiers>] }`, the items whose uses pay; the offer is shown only while
-  their uses left cover it. Example: the frame's `cost`, Metamagic Adept's uses, then Sorcery Points (`font-of-magic`).
+- **Paid from a pool**: `cost: { amount, from: [<identifiers>] }`, the items whose uses pay; an asked offer is shown only
+  while their uses left cover it, and a cast-dialog option is listed disabled. Example: the frame's `cost`, Metamagic Adept's uses, then Sorcery Points (`font-of-magic`).
 - **Changing the use**: a `change` action at `use.configure` alters the use's own copy of the spell (the item is
   untouched). In a formula `@value` is the current value of the thing changed. Each option below is the frame above
   with its own `if` (when it is offered) and `do`; the two are shown in full.
@@ -728,9 +772,10 @@ option shares this frame (Quickened Spell shown):
 
 ## Formulas
 
-- **What a condition may call**: the safe evaluator refuses calls to anything not in its list: `Number(...)` and an
-  inline arrow called on the spot (`(d => d <= 5)(getDistance(...))`) are refused, and a refused condition is false (or,
-  in a choice filter, lets every option through). Compare directly (`option <= castLevel` converts the text) and repeat
+- **What a condition may call**: the safe evaluator has a list of names: an inline arrow called on the spot
+  (`(d => d <= 5)(getDistance(...))`) is refused, and a name not on the list (`Number(...)`) fails when called. Either
+  way the condition is false, and in a choice filter no option passes; only an activity's target condition lets the
+  creature in when it can't be evaluated (it is reported). Compare directly (`option <= castLevel` converts the text) and repeat
   a value rather than binding it: `getDistance(a, b) >= 0 && getDistance(a, b) <= 5` (Ice Knife).
 
 - Roll formulas can't use `??` or other JavaScript (the whole formula fails and the action does nothing). Conditions
@@ -801,7 +846,7 @@ option shares this frame (Quickened Spell shown):
     { range: [3, 6], label: "A duplicate is hit and destroyed", do: [
       { type: "retarget", to: "none" },
       { type: "counter", name: "destroyed" },
-      { type: "end", if: "(counts.destroyed ?? 0) >= 3" }] }] }] }
+      { type: "end", if: "counts.destroyed >= 3" }] }] }] }
   ```
   Example (Regeneration, Troll: `set` marks the turn's healing stopped by acid or fire, and clears it at the turn start):
   `{ type: "counter", name: "stopped", set: 1, if: "!!event.damage && ((taken?.acid ?? 0) > 0 || (taken?.fire ?? 0) > 0)" }`.
