@@ -1,6 +1,6 @@
 import { debugEnabled, i18n, warn } from "../midi-qol.js";
 import { configSettings } from "../module/settings.js";
-import { checkDistance, checkNearby, createConditionData, evalAllConditionsAsync, midiFlag } from "../module/utils.js";
+import { checkNearby, createConditionData, evalAllConditionsAsync, midiFlag, rangeActionType } from "../module/utils.js";
 import { rollModifiersService, type RollModifierContributor } from "../module/services/rollModifiers/service.js";
 import { attackContext } from "../module/services/rollModifiers/attackRules.js";
 import { declareRule, ruleId, ruleOn } from "./registry.js";
@@ -12,21 +12,12 @@ const nearbyFoe: RollModifierContributor = {
     const context = attackContext(query);
     if (!context) return [];
     const { workflow, actor, targetDocument } = context;
-    const actType = workflow.activity.actionType || "none";
-    // @ts-expect-error no dnd5e-types
-    const thrown: boolean = !!workflow.item.system.properties?.has("thr");
-    if (!(["rwak", "rsak"].includes(actType) || (thrown && actType === "mwak")) || !workflow.token) return [];
+    // A melee weapon with a thrown or ranged mode counts when the target is beyond its reach
+    const actType = rangeActionType(workflow.activity, { attacker: workflow.token, target: targetDocument });
+    if (!["rwak", "rsak"].includes(actType) || !workflow.token) return [];
     const conditionData = createConditionData({ workflow, target: targetDocument, actor });
     if (await evalAllConditionsAsync(actor, midiFlag(`ignoreNearbyFoes`), conditionData)) return [];
-    let foe = false;
-    if (actType !== "mwak") foe = checkNearby(-1, workflow.token, configSettings.optionalRules.nearbyFoe, { includeIncapacitated: false, canSee: true });
-    else {
-      // @ts-expect-error no dnd5e-types
-      const meleeRange = workflow.item.system.range.reach ?? 5;
-      foe = checkDistance(workflow.token, targetDocument, meleeRange, { wallsBlock: false })
-        ? false
-        : checkNearby(-1, workflow.token, configSettings.optionalRules.nearbyFoe, { includeIncapacitated: false, canSee: true });
-    }
+    const foe = checkNearby(-1, workflow.token, configSettings.optionalRules.nearbyFoe, { includeIncapacitated: false, canSee: true });
     if (!foe) return [];
     if (debugEnabled > 0) warn(`checkAttackAdvantage | Ranged attack by ${actor.name} at disadvantage due to nearby foe`);
     foundry.utils.setProperty(actor, "flags.midi.evaluated.disadvantage.attack.nearbyFoe", { value: true, effects: ["Nearby Foe"] });

@@ -26,7 +26,7 @@ import { missingSteps, reportAssembly, useStepChanges } from "./steps/api.js";
 import { flowVariant, getFlow } from "./steps/flows.js";
 import { ABORT, runSteps, SUSPEND, type EngineHost, type StepMove } from "./steps/engine.js";
 import { getDistance } from "./services/distance/service.js";
-import { midiFlagOn, speakerFor, userTargetsKeepingUndrawn, storedMacroMayRun, isFunctionMacroPath, answererFor, pickEffect, configLabel } from "./utils.js";
+import { midiFlagOn, rangeActionType, speakerFor, userTargetsKeepingUndrawn, storedMacroMayRun, isFunctionMacroPath, answererFor, pickEffect, configLabel } from "./utils.js";
 import { addCardNote } from "./lib/cardNotes.js";
 import { warn, debug, log, i18n, i18nFormat, busyWait, error, debugEnabled, MQItemMacroLabel, GameSystemConfig, MODULE_ID, MQActivityMacroLabel, MQDamageRollTypes } from "../midi-qol.js";
 import { TeleportOption } from "./activities/teleport.js";
@@ -7284,7 +7284,7 @@ export class Workflow {
       // Status cover as the minimum of module cover, less the attack's reductions (ignoreFullCover, sharpShooter,
       // spellSniper, ignoreCover), plus targetACMod
       const computeAC = () => this.token && drawnToken
-        ? computeTargetAC(this.token, drawnToken, this.activity, { ignoreCover, targetACMod, entryCover: entryCoverFor(this, tokenFor(targetToken)), workflow: this })
+        ? computeTargetAC(this.token, drawnToken, this.activity, { ignoreCover, targetACMod, entryCover: entryCoverFor(this, tokenFor(targetToken)), workflow: this, attackMode: this.attackMode })
         : undefined;
       let acResult = computeAC();
 
@@ -7754,7 +7754,7 @@ export function reactionOptionsOf(workflow: Workflow) {
 /** Whether the attacker's flags have the attack ignore the target's cover: ignoreCover, Spell Sniper, Sharpshooter */
 export async function attackIgnoresCover(workflow: Workflow, target: TokenOrDocument): Promise<boolean> {
   const actor = workflow.actor;
-  const actionType = workflow.activity?.actionType;
+  const actionType = rangeActionType(workflow.activity, { attackMode: workflow.attackMode, attacker: workflow.token, target });
   const paths: string[] = [];
   if (actor.flags?.[MODULE_ID]?.ignoreCover) paths.push(midiFlag("ignoreCover"));
   if (actionType === "rsak" && actor.flags?.dnd5e?.spellSniper) paths.push("flags.dnd5e.spellSniper");

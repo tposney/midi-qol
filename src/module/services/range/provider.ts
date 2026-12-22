@@ -7,7 +7,7 @@ import type { RangeCheckResult } from "./service.js";
 import type { Activity, TokenOrDocument } from "../../../globals.js";
 import { allAttackTypes, debugEnabled, i18nFormat, log, MODULE_ID, warn } from "../../../midi-qol.js";
 import { checkMechanic, configSettings } from "../../settings.js";
-import { activityRanges, createConditionData, evalAllConditions, evalCondition, getToken, hasCondition, isRangeCheckable, sharpShooterHolds } from "../../utils.js";
+import { activityRanges, createConditionData, evalAllConditions, evalCondition, getToken, hasCondition, hasRangedMode, isRangeCheckable, rangeActionType, sharpShooterHolds, sharpShooterLongRange } from "../../utils.js";
 import { rangeBand, rangeInGridUnits } from "../../rules/range.js";
 import { measureTokens } from "../distance/service.js";
 export function midiActivityRange(activityIn: Activity, tokenRef: TokenOrDocument | string | undefined, targetsRef: Set<TokenOrDocument | string> | undefined, showWarning: boolean = true): RangeCheckResult {
@@ -45,7 +45,7 @@ export function midiActivityRange(activityIn: Activity, tokenRef: TokenOrDocumen
       reason: "not an attack"
     };
 
-    const attackType = activity.actionType;
+    const attackType = rangeActionType(activity, { attacker: token, target: targets.first() });
     let { normal: range, long: longRange } = activityRanges(activity);
     if (activity.actor?.system) {
       let conditionData;
@@ -70,7 +70,7 @@ export function midiActivityRange(activityIn: Activity, tokenRef: TokenOrDocumen
       range = rangeInGridUnits(range, activity.range.units, canvas.scene?.grid.units);
       longRange = rangeInGridUnits(longRange, activity.range.units, canvas.scene?.grid.units);
     }
-    if (range < longRange && activity.actionType === "rwak" && sharpShooterHolds(actor, { item: activity.item, actor, activity, target: targets.first() })) range = longRange;
+    if (range < longRange && sharpShooterLongRange(activity, attackType) && sharpShooterHolds(actor, { item: activity.item, actor, activity, target: targets.first() })) range = longRange;
 
     if (activity.actionType === "rsak" && actor?.flags?.dnd5e?.spellSniper) {
       const conditionData = createConditionData({ item: activity.item, actor, activity, target: targets.first() });
@@ -89,10 +89,7 @@ export function midiActivityRange(activityIn: Activity, tokenRef: TokenOrDocumen
 
     const meleeActions = new Set(["mwak", "msak"]);
     const isMeleeAttack = meleeActions.has(activity.actionType);
-    // @ts-expect-error no dnd5e-types
-    const hasThrownProperty = activity.item.labels.properties?.some(p => p.abbr === "thr");
-
-    if (isMeleeAttack && !hasThrownProperty) {
+    if (isMeleeAttack && !hasRangedMode(activity)) {
       longRange = 0;
     }
 

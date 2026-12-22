@@ -127,7 +127,7 @@ export class ActiveDefenceWorkflow extends Workflow {
       if (this.token) {
         // Cover as an attack roll's hit check reads it (entries' cover, ignoreFullCover, cover ignored): what it adds to the AC
         const ac = computeTargetAC(this.token, target, this.activity,
-          { ignoreCover, targetACMod: this.targetACModifiers.get(target.actor.uuid ?? "") ?? 0, entryCover: entryCoverFor(this, tokenFor(target)), workflow: this });
+          { ignoreCover, targetACMod: this.targetACModifiers.get(target.actor.uuid ?? "") ?? 0, entryCover: entryCoverFor(this, tokenFor(target)), workflow: this, attackMode: this.attackMode });
         coverBonus = isFinite(ac.effectiveAC) ? ac.effectiveAC - actorAC : TOTAL_COVER;
       }
       if (coverBonus) modString += coverBonus < 0 ? ` - ${Math.abs(coverBonus)}` : ` + ${coverBonus}`;

@@ -17,7 +17,7 @@ import { applyRollModifiers, applyTrackerAdvantage, computeRollModifiers, type R
 import { decideRollDialog, dialogShown, heldKeys } from "../lib/rollKeys.js";
 import { TokenDocumentSet } from "../lib/tokenDocumentSet.js";
 import { configSettings } from "../settings.js";
-import { addAttribution, areMidiKeysPressed, callActivityHooks, checkActivityRange, checkDefeated, displayDSNForRoll, findNearby, getSpeaker, getToken, hasCondition, isAutoFastForward, setMessageTargets, tokenSourceCenter, updateUserTargets } from "../utils.js";
+import { addAttribution, areMidiKeysPressed, callActivityHooks, checkActivityRange, checkDefeated, displayDSNForRoll, findNearby, getSpeaker, getToken, hasCondition, hasRangedMode, isAutoFastForward, setMessageTargets, tokenSourceCenter, updateUserTargets } from "../utils.js";
 import { Workflow } from "../Workflow.js";
 import { isRollOf } from "./common.js";
 import { throwDiceFor } from "../patching.js";
@@ -364,9 +364,9 @@ async function midiRollAttack(activity: AttackActivityLike, wrapped: RollAttack,
     const suppliedAttackMode = config.midiOptions?.workflowOptions?.attackMode;
     if (suppliedAttackMode) config.attackMode = suppliedAttackMode;
 
-    // Thrown weapons need the dialog to choose the attack mode, unless forceRollDialog is "never"
+    // A weapon with a thrown or ranged mode needs the dialog to choose the attack mode, unless forceRollDialog is "never"
     // @ts-expect-error no dnd5e-types
-    if (activity.item?.system.properties.has("thr") && forceRollDialog !== "never" && !suppliedAttackMode) dialog.configure = true;
+    if ((activity.item?.system.properties.has("thr") || hasRangedMode(activity)) && forceRollDialog !== "never" && !suppliedAttackMode) dialog.configure = true;
 
     dialog.options ??= {};
 
