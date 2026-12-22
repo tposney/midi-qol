@@ -4,7 +4,7 @@ import { unTimedExecuteAsGM } from "../GMAction.js";
 import { authorRolls, Workflow } from "../Workflow.js";
 import { decideRollDialog, dialogShown, heldKeys } from "../lib/rollKeys.js";
 import { RollModifierTracker, AdvantageFlags, computeAdvantageFlags, computeRollModifiers, applyRollModifiers, RollModifierFlags, applyTrackerAdvantage } from "../lib/RollModifierTracker.js";
-import { MidiOptions } from "../utils.js";
+import { MidiOptions, hasRangedMode } from "../utils.js";
 import { onceForSubject, throwDiceFor } from "../patching.js";
 import { configSettings, confirmTargetOptions, ammunitionPerTargetOptions } from "../settings.js";
 import { addAttribution, areMidiKeysPressed, callActivityHooks, addUpdatesCache, displayDSNForRoll, getSpeaker, isAutoFastForward, updateUserTargets, validTargetTokens, getToken, tokenSourceCenter } from "../utils.js";
@@ -522,9 +522,9 @@ let defineMidiAttackActivityClass = <T extends Activity>(ActivityClass: T) => {
         const suppliedAttackMode = config.midiOptions?.workflowOptions?.attackMode;
         if (suppliedAttackMode) config.attackMode = suppliedAttackMode;
 
-        // Thrown weapons normally require dialog to choose attack mode, but respect forceRollDialog="never"
+        // A weapon with a thrown or ranged mode needs the dialog to choose the attack mode, but respect forceRollDialog="never"
         //@ts-expect-error no dnd5e-types
-        if (this.item?.system.properties.has("thr") && effectiveForceRollDialog !== "never"
+        if ((this.item?.system.properties.has("thr") || hasRangedMode(this)) && effectiveForceRollDialog !== "never"
           && !suppliedAttackMode) {
           dialog.configure = true;
         }

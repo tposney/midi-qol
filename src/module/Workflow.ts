@@ -87,6 +87,8 @@ import {
   getSaveMultiplierForActivity,
   checkActivityRange,
   isRangeCheckable,
+  hasRangedMode,
+  rangeActionType,
   checkDistance,
   getDistance,
   getActivityAutoTargetAction,
@@ -4432,14 +4434,12 @@ export class Workflow {
     if (checkRule("nearbyFoe")) {
       conditionData ??= createConditionData({ workflow: this, target: firstTarget, actor: this.actor });
       const ignoreNearbyFoes = await evalAllConditionsAsync(this.actor, midiFlag(`ignoreNearbyFoes`), conditionData);
-      // @ts-expect-error no dnd5e-types
-      if (!ignoreNearbyFoes && (["rwak", "rsak"].includes(actType) || (this.item.system.properties?.has("thr") && actType == "mwak"))) {
+      if (!ignoreNearbyFoes && (["rwak", "rsak"].includes(actType) || hasRangedMode(this.activity))) {
         let nearbyFoe: boolean = false;
         if (this.token) {
           if (actType !== "mwak") { // one of rwak/rsak
             nearbyFoe = checkNearby(-1, getToken(this.token), configSettings.optionalRules.nearbyFoe, { includeIncapacitated: false, canSee: true });
-            // @ts-expect-error no dnd5e-types
-          } else if (this.item.system.properties?.has("thr")) {
+          } else {
             // @ts-expect-error no dnd5e-types
             const meleeRange = this.item.system.range.reach ?? 5;
             if (checkDistance(this.token, firstTarget, meleeRange, { wallsBlock: false })) nearbyFoe = false;
@@ -8094,7 +8094,7 @@ export class Workflow {
         ignoreCover ||= await evalAllConditionsAsync(this.actor, `flags.dnd5e.spellSniper`, conditionData);
       }
       const sharpShooterFlag = this.actor.flags?.[MODULE_ID]?.sharpShooter || this.actor.flags?.dnd5e?.sharpShooter;
-      if (this.activity.actionType === "rwak" && sharpShooterFlag) {
+      if (sharpShooterFlag && rangeActionType(this.activity, { attackMode: this.attackMode, attacker: this.token, target: targetToken }) === "rwak") {
         const conditionData = createConditionData({ workflow: this, target: targetToken, actor: this.actor });
         ignoreCover ||= await evalAllConditionsAsync(this.actor, midiFlag(`sharpShooter`), conditionData);
         ignoreCover ||= await evalAllConditionsAsync(this.actor, `flags.dnd5e.sharpShooter`, conditionData);
@@ -8104,7 +8104,7 @@ export class Workflow {
       // applies attack-specific reductions (ignoreFullCover, sharpShooter, spellSniper, ignoreCover),
       // and incorporates targetACMod.
       let acResult = this.token && drawnToken
-        ? computeTargetAC(this.token, drawnToken, this.activity, { ignoreCover, targetACMod })
+        ? computeTargetAC(this.token, drawnToken, this.activity, { ignoreCover, targetACMod, attackMode: this.attackMode })
         : undefined;
 
       let targetAC = vehicleACOverride ?? acResult?.effectiveAC
@@ -8184,7 +8184,7 @@ export class Workflow {
               // Spell reaction (e.g. Shield) was used but didn't return ac directly.
               // The actor's AC has been updated by the reaction workflow — recompute effective AC.
               const postReactionACResult = this.token && drawnToken
-                ? computeTargetAC(this.token, drawnToken, this.activity, { ignoreCover, targetACMod })
+                ? computeTargetAC(this.token, drawnToken, this.activity, { ignoreCover, targetACMod, attackMode: this.attackMode })
                 : undefined;
               if (postReactionACResult && postReactionACResult.effectiveAC !== targetAC) {
                 // Show the reaction's contribution separately: restore pre-reaction baseAC and track the delta
@@ -8229,7 +8229,7 @@ export class Workflow {
           } else if (result?.uuid) {
             // Spell reaction was used but didn't return ac directly — recompute effective AC.
             const postReactionACResult = this.token && drawnToken
-              ? computeTargetAC(this.token, drawnToken, this.activity, { ignoreCover, targetACMod })
+              ? computeTargetAC(this.token, drawnToken, this.activity, { ignoreCover, targetACMod, attackMode: this.attackMode })
               : undefined;
             if (postReactionACResult && postReactionACResult.effectiveAC !== targetAC) {
               const preReactionBaseAC = acResult?.baseAC ?? postReactionACResult.baseAC;
@@ -8905,7 +8905,7 @@ export class ActiveDefenceWorkflow extends Workflow {
         ignoreCover ||= await evalAllConditionsAsync(this.actor, `flags.dnd5e.spellSniper`, conditionData);
       }
       const sharpShooterFlag = this.actor.flags?.[MODULE_ID]?.sharpShooter || this.actor.flags?.dnd5e?.sharpShooter;
-      if (this.activity?.actionType === "rwak" && sharpShooterFlag) {
+      if (sharpShooterFlag && rangeActionType(this.activity, { attackMode: this.attackMode, attacker: this.token, target }) === "rwak") {
         const conditionData = createConditionData({ workflow: this, target, actor: this.actor });
         ignoreCover ||= await evalAllConditionsAsync(this.actor, midiFlag(`sharpShooter`), conditionData);
         ignoreCover ||= await evalAllConditionsAsync(this.actor, `flags.dnd5e.sharpShooter`, conditionData);

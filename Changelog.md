@@ -4,6 +4,8 @@
 * Fixed: with *Occlude upper floor surfaces* on, in a scene with several levels every token move rebuilt all of the scene's lights and vision (a stutter on each move in a scene with many lights); a move now rebuilds them only when the floors hidden change.
 * Fixed: shortly after the world loaded, the Gamemaster's client paused while midi prepared every unlinked token in every scene (about 12 seconds in a world with 400 unlinked tokens); it no longer does.
 * Fixed: a save or ability check that offers a choice of abilities, when the ability picked in the roll dialog was not the one first shown, was rolled with the first ability's modifier under the picked ability's name, and a Dexterity save picked that way had no cover; the roll now uses the picked ability's modifier, and a Dexterity save has its cover.
+* Fixed: a natural weapon with a short and long range but no Thrown property (the Merrow's Harpoon, the Ice Devil's Ice Spear) could not attack beyond its short range and was not asked for its attack mode; such a weapon now attacks at long range with disadvantage, offers its Ranged mode, and counts as a ranged attack for the nearby foe rule. Thanks @Elwin for the report.
+* Fixed: Sharpshooter did not ignore cover for a thrown melee weapon, and the `flags.midi-qol.range.rwak` / `long.rwak` bonuses did not apply to it; a thrown weapon or a natural weapon attacking a target beyond its reach now counts as a ranged weapon attack for both. With the legacy (2014) rules Sharpshooter also removes its long range disadvantage; with the modern (2024) rules only a Ranged weapon gets that, as before. Thanks @Elwin for the report.
 
 ### 14.7.4
 * midi now needs Foundry 14.371 (from 14.369).

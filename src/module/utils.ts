@@ -3884,12 +3884,35 @@ export function computeDistance(t1: any /*Token*/, t2: any /*Token*/, options: {
  * Shared so the caller deciding whether to check and the branch deciding what a failure means agree
  * about what counts. They did not, and a javelin fell through the gap in both.
  */
+/** Sharpshooter's long range benefit: any ranged weapon attack under the legacy rules, only a Ranged weapon under the modern ones. */
+export function sharpShooterLongRange(activity: Activity | undefined, attackType: string): boolean {
+  if (activity?.actionType === "rwak") return true;
+  return attackType === "rwak" && safeGetGameSetting("dnd5e", "rulesVersion") === "legacy";
+}
 export function isRangeCheckable(activity: Activity): boolean {
   const actionType = activity?.actionType ?? "";
   if (["rwak", "rsak"].includes(actionType)) return true;
-  if (!["mwak", "msak"].includes(actionType)) return false;
+  return hasRangedMode(activity);
+}
+
+/** A melee weapon that can also attack at range (dnd5e's attack modes): thrown, or a natural weapon with a range */
+export function hasRangedMode(activity: Activity | undefined): boolean {
+  if (activity?.actionType !== "mwak") return false;
   // @ts-expect-error no dnd5e-types
-  return !!activity?.item?.labels?.properties?.some((p: any) => p.abbr === "thr");
+  return !!activity.item?.system?.attackModes?.some((mode: { value?: string }) => mode.value === "ranged" || mode.value?.startsWith("thrown"));
+}
+
+/**
+ * The action type the rules for ranged attacks go by: "rwak" for a melee weapon attacking at range, by the attack mode
+ * chosen, else (before the roll) by a target beyond its reach.
+ */
+export function rangeActionType(activity: Activity | undefined, { attackMode, attacker, target }: { attackMode?: string, attacker?: TokenOrDocument | null, target?: TokenOrDocument | null } = {}): string {
+  const actionType = activity?.actionType ?? "";
+  if (!activity || !hasRangedMode(activity)) return actionType;
+  if (attackMode) return attackMode === "ranged" || attackMode.startsWith("thrown") ? "rwak" : actionType;
+  if (!attacker || !target) return actionType;
+  const reach = activity.range?.reach || (canvas?.dimensions?.distance ?? 5);
+  return checkDistance(attacker, target, reach, { wallsBlock: false }) ? actionType : "rwak";
 }
 
 /**
@@ -3953,7 +3976,7 @@ export function checkActivityRange(activityIn: Activity, tokenRef: TokenOrDocume
       reason: "not an attack"
     };
 
-    const attackType = activity.actionType;
+    const attackType = rangeActionType(activity, { attacker: token, target: targets.first() });
     let { normal: range, long: longRange } = activityRanges(activity);
     if (activity.actor?.system) { // TODO revisit when/if flags move to activities
       let conditionData;
@@ -3996,7 +4019,7 @@ export function checkActivityRange(activityIn: Activity, tokenRef: TokenOrDocume
           break;
       }
     }
-    if (range < longRange && activity.actionType === "rwak" &&
+    if (range < longRange && sharpShooterLongRange(activity, attackType) &&
       (actor?.flags?.dnd5e?.sharpShooter || actor?.flags?.[MODULE_ID]?.sharpShooter)) {
       const conditionData = createConditionData({ item: activity.item, actor, activity, target: targets.first() });
       // Read the effects' expressions: dnd5e coerces its Boolean character flags to true.
@@ -4022,10 +4045,7 @@ export function checkActivityRange(activityIn: Activity, tokenRef: TokenOrDocume
 
     const meleeActions = new Set(["mwak", "msak"]);
     const isMeleeAttack = meleeActions.has(activity.actionType);
-    // @ts-expect-error no dnd5e-types
-    const hasThrownProperty = activity.item.labels.properties?.some(p => p.abbr === "thr");
-
-    if (isMeleeAttack && !hasThrownProperty) {
+    if (isMeleeAttack && !hasRangedMode(activity)) {
       longRange = 0;
     }
 
@@ -4414,6 +4434,8 @@ export function computeTargetAC(
   options: {
     ignoreCover?: boolean;
     targetACMod?: number;
+    /** The attack mode rolled, when known */
+    attackMode?: string;
   } = {}
 ): TargetACResult {
   const targetActor = target.actor;
@@ -4453,9 +4475,8 @@ export function computeTargetAC(
     }
   }
 
-  // Sharpshooter (rwak only, not total cover)
-  //@ts-expect-error no dnd5e-types
-  if ((activity?.actionType ?? item?.system?.actionType) === "rwak"
+  // Sharpshooter (ranged weapon attacks, not total cover)
+  if (rangeActionType(activity, { attackMode: options.attackMode, attacker, target }) === "rwak"
     && attacker.actor
     && effectiveCoverBonus !== TOTAL_COVER && effectiveCoverBonus !== 0
     && (attacker.actor.flags?.[MODULE_ID]?.sharpShooter || attacker.actor.flags?.dnd5e?.sharpShooter)) {
