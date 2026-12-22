@@ -3011,13 +3011,12 @@ function checkSurfaceCollision(
 /** A token's level, for collision tests: core tests the viewed level unless given one. */
 export function collisionLevel(token: Token.Implementation | TokenDocument.Implementation | null | undefined) {
   const document = token instanceof TokenDocument ? token : token?.document;
-  // @ts-expect-error no dnd5e-types for document.level / scene.levels
-  return canvas?.scene?.levels?.get(document?._source.level) ?? canvas?.level;
+  const id = document?._source.level;
+  return (id ? canvas?.scene?.levels.get(id) : undefined) ?? canvas?.level ?? undefined;
 }
 
 /** Only walls that block movement give total cover: darkness and sight-only walls (curtains) leave a target attackable */
-function wallBlocksPath(origin: { x: number, y: number }, dest: { x: number, y: number }, source: WallCollisionOptions["source"], level: unknown): boolean {
-  // @ts-expect-error v14 collision level not in fvtt-types
+function wallBlocksPath(origin: { x: number, y: number }, dest: { x: number, y: number }, source: WallCollisionOptions["source"], level: ReturnType<typeof collisionLevel>): boolean {
   return !!CONFIG.Canvas.polygonBackends.move.testCollision(origin, dest, { source, mode: "any", type: "move", level });
 }
 
@@ -4694,7 +4693,9 @@ export function askReactionGroup(user: User.Implementation, sections: object[], 
   });
 }
 
-export type ReactionResult = { name?: string, uuid?: string, ac?: number, itemName?: string, itemUuid?: string, offerKey?: string, offerKeys?: string[], saveRoll?: string, saveSucceeded?: boolean };
+export type ReactionResult = { name?: string, uuid?: string, ac?: number, itemName?: string, itemUuid?: string, offerKey?: string, offerKeys?: string[], saveRoll?: string, saveSucceeded?: boolean,
+  /** The target's acOnAttack flag gives the attack Disadvantage: the attacker's use applies it */
+  imposeDisadvantage?: boolean };
 
 /** A response offer as the reacting client sees it: chosen, its key goes back to the asking client */
 export type ResponseOfferChoice = { key: string, label: string, img?: string, description?: string, badges?: string[], reaction?: boolean, standingKey?: string, canMatter?: boolean };
@@ -4833,6 +4834,7 @@ export async function promptReactions(
         title: `${actor.name} - ${i18n("DND5E.AC")} ${actor.system.attributes.ac.value}`, rollType: "roll", card: options.itemCardUuid, anchor: "hits", preChosen: chosenAC });
       if (debugEnabled > 0) warn("promptReactions | returned via bonus prompt ", Date.now() - startTime);
       // Only return the AC result if the user actually used an optional bonus (AC changed)
+      if (foundry.utils.getProperty(newAC, `options.${MODULE_ID}.imposeDisadvantage`)) return { name: actor.name, uuid: actor.uuid, ...(activityResult ?? {}), imposeDisadvantage: true, ...offersPart };
       if (newAC.total !== acNow.total) return { name: actor.name, uuid: actor.uuid, ...(activityResult ?? {}), ac: newAC.total, ...offersPart };
       return nothingElse();
     }
@@ -7083,7 +7085,6 @@ function senseModesAt(token: Token.Implementation, points: Array<{ x: number, y:
       const wallCollision = CONFIG.Canvas.polygonBackends.sight.testCollision(
         origin,
         test.point,
-        // @ts-expect-error v14 collision level not in fvtt-types
         { type: "sight", mode: "any", source: vision, useThreshold: true, priority: vision.priority, level: collisionLevel(token) }
       );
       let hasLOS = !wallCollision;

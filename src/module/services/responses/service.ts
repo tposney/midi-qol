@@ -48,7 +48,9 @@ export interface ResponseQuery {
 export type ResponseAnswer = {
   name?: string, uuid?: string, ac?: number, itemName?: string, itemUuid?: string,
   /** A failed save's roll after the bonuses taken in the same prompt (Roll JSON), and whether it now succeeds */
-  saveRoll?: string, saveSucceeded?: boolean
+  saveRoll?: string, saveSucceeded?: boolean,
+  /** The target's acOnAttack flag gives the attack Disadvantage: the attacker's use applies it */
+  imposeDisadvantage?: boolean
 };
 
 /**

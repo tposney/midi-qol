@@ -8,7 +8,7 @@ export type ParsedFlagValue = { effect: BonusEffect } | { macro: string };
 
 /**
  * The value of an optional bonus key (`flags.midi-qol.optional.NAME.attack.all` etc.), as the optionalFlags contributor reads it:
- * reroll forms, success/fail/critical, `replace <formula>`, `reroll-withBonus <bonus>`, a macro, else a formula to add.
+ * reroll forms, success/fail/critical, advantage/disadvantage, `replace <formula>`, `reroll-withBonus <bonus>`, a macro, else a formula to add.
  */
 export function parseFlagValue(value: unknown): ParsedFlagValue | undefined {
   if (typeof value === "number") return { effect: { kind: "add", formula: String(value) } };
@@ -26,6 +26,7 @@ export function parseFlagValue(value: unknown): ParsedFlagValue | undefined {
     case "success": return { effect: { kind: "outcome", success: true } };
     case "fail": return { effect: { kind: "outcome", success: false } };
     case "critical": return { effect: { kind: "critical" } };
+    case "advantage": case "disadvantage": return { effect: { kind: "mode", mode: text } };
   }
   if (text.startsWith("replace ")) return { effect: { kind: "replace", formula: text.slice("replace ".length).trim() } };
   if (text.startsWith("reroll-withBonus")) {

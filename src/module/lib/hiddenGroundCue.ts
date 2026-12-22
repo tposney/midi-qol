@@ -21,7 +21,7 @@ interface VisionSourceLike {
   isBlinded: boolean;
   los: PIXI.Polygon & { config: Record<string, unknown> & { hasLimitedAngle?: boolean }; toClipperPoints(options: { scalingFactor: number }): ClipperLib.Path };
   origin: { x: number; y: number; elevation: number };
-  level?: LevelLike;
+  level?: LevelLike | null;
   priority?: number;
   object: { document: ViewerDocument; animationContexts?: Map<string, unknown> };
 }
@@ -32,8 +32,8 @@ interface ViewerDocument {
 interface VisibilityTest { level: LevelLike; point: { x: number; y: number; elevation: number }; los: Map<VisionSourceLike, boolean> }
 interface VisibilityTestConfig { level: LevelLike; tests: VisibilityTest[] }
 interface DetectionModeLike { testVisibility(source: VisionSourceLike, mode: unknown, config: VisibilityTestConfig): boolean }
-interface PolygonBackendLike { testCollision(origin: object, destination: object, config: Record<string, unknown>): boolean }
 interface LightSourceLike { active: boolean; data: { vision: boolean }; testVisibility(config: VisibilityTestConfig): boolean }
+/** The parts of the canvas read here, as this file uses them: some are core internals (`_createVisibilityTestConfig`), so the canvas is cast to it once */
 interface LevelsCanvas {
   level?: LevelLike;
   scene?: { id: string; levels: Map<string, LevelLike> & { contents: LevelLike[] }; getSurfaces(options: { type: string }): SurfaceLike[];
@@ -308,7 +308,7 @@ interface SightContext {
 
 /** Per refresh: the sight modes, LOS configs and vision-providing lights that every square's test uses. */
 function sightContext(c: LevelsCanvas, sources: VisionSourceLike[]): SightContext {
-  const modes = CONFIG.Canvas.detectionModes as unknown as Record<string, DetectionModeLike>;
+  const modes = CONFIG.Canvas.detectionModes;
   return {
     sources: sources.map(source => {
       // Core's LOS polygon config without its scene-sized boundingBox, which makes every wall test consider every
@@ -364,9 +364,10 @@ function losClear(c: LevelsCanvas, source: VisionSourceLike, test: VisibilityTes
     if (scene.testSurfaceCollision(o, p, { type, mode: "any", tMin: 0, tMax: t, level })) return false;
     // core's DetectionMode.#testCollision for the target level's part of the ray
     if (scene.testSurfaceCollision(o, p, { type, mode: "any", tMin: t, tMax: 1, level: test.level })) return false;
-    const backend = (CONFIG.Canvas.polygonBackends as unknown as Record<string, PolygonBackendLike>)[type];
+    const backend = CONFIG.Canvas.polygonBackends[type];
     return !backend.testCollision(o, p, { priority: source.priority, ...losConfig, type, mode: "any", source, tMin: t, tMax: 1, level: test.level });
   }
+  // Core's own collision test, protected there: called for the same result core's sight test gives
   const DetectionMode = foundry.canvas.perception.DetectionMode as unknown as {
     _testCollision(source: VisionSourceLike, test: VisibilityTest, config: Record<string, unknown>): boolean
   };
@@ -409,11 +410,11 @@ function getHatchTexture(): PIXI.Texture {
 function drawShade(c: LevelsCanvas, elevation: number, polygons: number[][], look: CueAppearance) {
   let g = shades.get(elevation);
   if (!g || g.destroyed) {
-    const PrimaryGraphics = foundry.canvas.primary.PrimaryGraphics as unknown as new (options: { name: string }) => PIXI.Graphics & { elevation: number; sortLayer: number };
+    const PrimaryGraphics = foundry.canvas.primary.PrimaryGraphics;
     const pg = new PrimaryGraphics({ name: `midi-qol.hiddenGround.${elevation}` });
     // Above the lower floor's map, below everything of the levels above it
     pg.elevation = elevation;
-    pg.sortLayer = (foundry.canvas.groups.PrimaryCanvasGroup as unknown as { SORT_LAYERS: Record<string, number> }).SORT_LAYERS.DRAWINGS;
+    pg.sortLayer = foundry.canvas.groups.PrimaryCanvasGroup.SORT_LAYERS.DRAWINGS;
     c.primary.addChild(pg);
     g = pg;
     shades.set(elevation, g);

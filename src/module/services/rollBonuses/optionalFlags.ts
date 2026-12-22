@@ -8,7 +8,7 @@ import { addRollTo, createConditionData, displayDSNForRoll, evalCondition, getOp
 import { DummyWorkflow, type Workflow } from "../../Workflow.js";
 import { unTimedExecuteAsGM } from "../../GMAction.js";
 import { parseFlagValue } from "../../rules/optionalFlags.js";
-import type { BonusCandidate, BonusContext, BonusPhase, OfferedBonus, RollBonusQuery } from "./service.js";
+import { applyRollMode, type BonusCandidate, type BonusContext, type BonusPhase, type OfferedBonus, type RollBonusQuery } from "./service.js";
 
 /*
  * flags.midi-qol.optional.NAME.* as a rollBonuses contributor ("midi-qol.optionalFlags"). A flag offers its value for
@@ -226,6 +226,18 @@ async function applyFlagValue(button: FlagBonusButton, selector: string, owner: 
   }
 
   if (!resultApplied) switch (value) {
+    case "advantage":
+    case "disadvantage":
+      if (query.kind === "ac") {
+        // The target's prompt when attacked (acOnAttack): the attacker's use gives its attack the Disadvantage
+        if (value === "disadvantage") {
+          newRoll = RollClass.fromData(JSON.parse(JSON.stringify(roll))) as Roll;
+          foundry.utils.setProperty(newRoll, `options.${MODULE_ID}.imposeDisadvantage`, true);
+        }
+        break;
+      }
+      newRoll = await applyRollMode(roll, value);
+      break;
     case "reroll":
       newRoll = await roll.reroll();
       await throwDice(newRoll);

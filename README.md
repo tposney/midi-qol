@@ -1,8 +1,8 @@
 # Midi-QOL
 
-![](https://img.shields.io/badge/Foundry-v14.369+-informational)
+![](https://img.shields.io/badge/Foundry-v14.371+-informational)
 ![](https://img.shields.io/badge/Dnd5e-v6.1.x-informational)
-![](https://img.shields.io/badge/DAE-v14.6.10+-informational)
+![](https://img.shields.io/badge/DAE-v14.6.12+-informational)
 ![Latest release](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fgithub.com%2Ftposney%2Fmidi-qol%2Freleases%2Fdownload%2Flatest-next-beta%2Fmodule.json&query=%24.version&label=Latest%20beta&prefix=v&color=blue)
 ![Forge Installs](https://img.shields.io/badge/dynamic/json?label=Forge%20Installs&query=package.installs&suffix=%25&url=https%3A%2F%2Fforge-vtt.com%2Fapi%2Fbazaar%2Fpackage%2Fmidi-qol&colorB=4aa94a)
 
@@ -120,15 +120,15 @@ If you prefer to configure settings manually, here's the recommended full automa
 | v12.4.27+ | v12 | v4.2+ | [manifest](https://gitlab.com/tposney/midi-qol/raw/v12dnd4/package/module.json) |
 | v13.0.52+ | v13 | v5.2.4+ / v5.3 | [manifest](https://github.com/tposney/midi-qol/releases/download/latest-v13/module.json) |
 | v14.0.x | v14 (14.368+) | v5.3 | [manifest](https://github.com/tposney/midi-qol/releases/download/latest-v14/module.json) |
-| v14.6.x | v14 (14.369+) | v6.0.x | [manifest](https://github.com/tposney/midi-qol/releases/download/v14.6.13/module.json) (14.6.13 is the last 14.6 release) |
-| v14.7.x | v14 (14.369+) | v6.1.x | [manifest](https://github.com/tposney/midi-qol/releases/download/latest-dnd6/module.json) |
-| v14.20 beta | v14 (14.369+) | v6.1.x | [manifest](https://github.com/tposney/midi-qol/releases/download/latest-next-beta/module.json) (midi-next: 14.20.0 on is published here) |
+| v14.6.x | v14 (14.369+) | v6.0.x | [manifest](https://github.com/tposney/midi-qol/releases/download/v14.6.15/module.json) (14.6.15 is the last 14.6 release) |
+| v14.7.x | v14 (14.371+) | v6.1.x | [manifest](https://github.com/tposney/midi-qol/releases/download/latest-dnd6/module.json) |
+| v14.20 beta | v14 (14.371+) | v6.1.x | [manifest](https://github.com/tposney/midi-qol/releases/download/latest-next-beta/module.json) (midi-next: 14.20.0 on is published here) |
 
 ## Required Modules
 
 | Module | Notes |
 |--------|-------|
-| **DAE** | Dynamic Active Effects - required (14.6.10+) |
+| **DAE** | Dynamic Active Effects - required (14.6.12+) |
 | **libwrapper** | Required |
 | **socketlib** | Required |
 

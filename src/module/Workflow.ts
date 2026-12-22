@@ -63,7 +63,7 @@ import { COMPLETIONS, warnCompletionHook, warnStepHooks, type CompletionPass } f
 import { stopPresentations } from "./services/presenters/service.js";
 import { coverAnswer, coverLevelFor } from "./services/cover/service.js";
 import { targetEvent } from "./lib/entries/responseEvents.js";
-import { chooseDamageType, choosesInPrompt, collectBonusCandidates, spendBonusCost, type BonusCandidate, type BonusPhase, type OfferedBonus, type RollBonusQuery } from "./services/rollBonuses/service.js";
+import { applyRollMode, chooseDamageType, choosesInPrompt, collectBonusCandidates, spendBonusCost, type BonusCandidate, type BonusPhase, type OfferedBonus, type RollBonusQuery } from "./services/rollBonuses/service.js";
 import { bonusDamageTypeKey } from "./lib/rememberedChoices.js";
 import { approveBonus } from "./services/rollBonuses/approval.js";
 import { offerRollBonuses } from "./services/rollBonuses/offer.js";
@@ -7360,7 +7360,9 @@ export class Workflow {
           if (to) queue.unshift(to);
           continue;
         }
-        // An entry may have changed the roll (disadvantage after the roll)
+        // The target's acOnAttack flag imposed Disadvantage on the attack
+        if (attackedResult?.imposeDisadvantage && this.attackRoll) await this.setAttackRoll(await applyRollMode(this.attackRoll, "disadvantage"));
+        // An entry or that flag may have changed the roll (disadvantage after the roll)
         attackTotal = this.attackTotal;
         // Total cover (Infinity) stays whatever a reaction did
         if (!challengeModeArmorSet && isFinite(targetAC)) takeReactionAC(attackedResult);

@@ -54,6 +54,8 @@ describe("midi's optional flags", () => {
     expect(parseFlagValue("1d4")).toEqual({ effect: { kind: "add", formula: "1d4" } });
     expect(parseFlagValue(2)).toEqual({ effect: { kind: "add", formula: "2" } });
     expect(parseFlagValue("reroll")).toEqual({ effect: { kind: "reroll", keep: "new" } });
+    expect(parseFlagValue("advantage")).toEqual({ effect: { kind: "mode", mode: "advantage" } });
+    expect(parseFlagValue("disadvantage")).toEqual({ effect: { kind: "mode", mode: "disadvantage" } });
     expect(parseFlagValue("reroll-kh")).toEqual({ effect: { kind: "reroll", keep: "higher" } });
     expect(parseFlagValue("reroll-kl")).toEqual({ effect: { kind: "reroll", keep: "lower" } });
     expect(parseFlagValue("reroll-query")).toEqual({ effect: { kind: "reroll", keep: "ask" } });

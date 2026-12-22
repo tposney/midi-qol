@@ -307,6 +307,8 @@ export async function collectBonusCandidates(query: RollBonusQuery, phase: Bonus
       if (!canAfford(candidate.cost)) continue;
       // A reroll of 1s with none showing does nothing (and costs nothing)
       if (candidate.effect.kind === "reroll" && candidate.effect.dice === "ones" && !onesOf(roll).length) continue;
+      // Advantage or disadvantage the roll already has changes nothing
+      if (candidate.effect.kind === "mode" && rollModeOf(roll) === candidate.effect.mode) continue;
       // Skip an optional offer that can't change a result the roller can see (automatic bonuses still apply)
       if (candidate.optional && !await couldMatter(candidate, query, roll, outcome) && outcomeVisible(query)) continue;
       try {
@@ -323,6 +325,16 @@ export async function collectBonusCandidates(query: RollBonusQuery, phase: Bonus
 
 type D20Result = { result: number, active?: boolean, discarded?: boolean, rerolled?: boolean };
 
+/** A d20's modifiers that keep the higher or lower die: dnd5e's own (adv, dis) and the dice ones (kh, kl) */
+const KEEPS_HIGHER = /^(adv|kh)/i, KEEPS_LOWER = /^(dis|kl)/i;
+
+/** The advantage or disadvantage a rolled d20 roll has, from its d20's modifiers */
+function rollModeOf(roll: Roll): "advantage" | "disadvantage" | undefined {
+  const term = roll.terms[0];
+  if (!(term instanceof foundry.dice.terms.Die) || term.faces !== 20) return undefined;
+  return term.modifiers.some(m => KEEPS_HIGHER.test(m)) ? "advantage" : term.modifiers.some(m => KEEPS_LOWER.test(m)) ? "disadvantage" : undefined;
+}
+
 /**
  * A d20 roll given advantage or disadvantage after it was rolled: a copy whose d20 has a second die (rolled now if it
  * has one) and keeps the higher (advantage) or lower; the other mode already on it cancels to the first die.
@@ -331,8 +343,9 @@ export async function applyRollMode(roll: Roll, mode: "advantage" | "disadvantag
   const copy = (roll.constructor as typeof Roll).fromData(JSON.parse(JSON.stringify(roll))) as Roll;
   const term = copy.terms[0];
   if (!(term instanceof foundry.dice.terms.Die) || term.faces !== 20) return roll;
-  const modifiers = term.modifiers.filter(m => !/^k[hl]/.test(m));
-  const had = term.modifiers.some(m => m.startsWith("kh")) ? 1 : term.modifiers.some(m => m.startsWith("kl")) ? -1 : 0;
+  const modifiers = term.modifiers.filter(m => !KEEPS_HIGHER.test(m) && !KEEPS_LOWER.test(m));
+  const has = rollModeOf(copy);
+  const had = has === "advantage" ? 1 : has === "disadvantage" ? -1 : 0;
   const wanted = mode === "advantage" ? 1 : -1;
   const final = had === 0 ? wanted : had === wanted ? had : 0;
   const results = term.results as D20Result[];
