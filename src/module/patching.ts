@@ -1662,8 +1662,9 @@ export async function computeAbilityAdvantage(actor: Actor.Implementation, rollT
     magicVulnerability = magicCheck.magicVulnerability;
   }
 
+  const saveItem = rollType === "save" ? options.workflow?.saveItem : undefined;
   // @ts-expect-error .system.school
-  const saveSchool: string | undefined = rollType === "save" ? options.workflow?.saveItem?.system?.school : undefined;
+  const saveSchool: string | undefined = saveItem?.system?.school;
   const concentration = rollKind === "concentration";
   const scopes = ["all", "ability.all", `${rollType}.all`, `${rollType}.${abilityId}`, concentration && "concentration", saveSchool && `save.school.${saveSchool}`];
   const abilityFlags: AdvantageFlags = {
@@ -1672,7 +1673,8 @@ export async function computeAbilityAdvantage(actor: Actor.Implementation, rollT
     systemRollModeFields: [`abilities.${abilityId}.${rollType}.roll.mode`, `rolls.ability.${rollType}.mode`, ...(concentration ? ["attributes.concentration.roll.mode"] : [])],
     systemRules: {
       category: rollType as "save" | "check",
-      rollData: { ...actor.getRollData(), roll: { ability: abilityId, type: rollKind,
+      // roll.against: what a save is against, for rule conditions (dnd5e's own roll data has nothing for it)
+      rollData: { ...actor.getRollData(), roll: { ability: abilityId, type: rollKind, ...(saveItem ? { against: { type: saveItem.type, school: saveSchool } } : {}),
         // @ts-expect-error no dnd5e-types
         proficient: actor.system.abilities?.[abilityId]?.[rollType]?.prof?.multiplier >= 1 } }
     }

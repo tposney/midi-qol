@@ -356,6 +356,32 @@ Each example says what its ids are.
 
 ## Roll bonuses
 
+- **Standing Advantage or Disadvantage on a check that passive scores should follow** (2024: ±5 on the passive
+  score): not a rule and not midi's `flags.midi-qol.advantage/disadvantage.skill.*`, which apply only when the check is
+  rolled. Use dnd5e's own roll mode, an effect change `system.skills.<skill>.roll.mode` (or
+  `system.abilities.<ability>.check.roll.mode`; for every check `system.rolls.ability.check.mode`, every skill
+  `system.rolls.ability.skill.mode`), type `add`, value `1` or `-1`. dnd5e adds it to the passive score;
+  midi reads the same fields on every roll and names the effect as their source. Keep midi's flags for conditional
+  ones (a condition is evaluated per roll) and for one roll only (Help, GM Inspiration). Standing Advantage or
+  Disadvantage on saves (`system.abilities.<ability>.save.roll.mode`, `system.rolls.ability.save.mode`) and attacks
+  (`system.rolls.attack.mode`, `.mwak`/`.rwak`/`.msak`/`.rsak` under it, or by ability
+  `system.abilities.<ability>.attack.roll.mode`) take the same form (Heat Metal, Foresight, Ray of Enfeeblement, Otto's
+  Irresistible Dance); dnd5e's rule change (`attack`, type `dnd5e.advantage`, `+1`) also works and is what Ember's own
+  data uses. There is no dnd5e field for advantage granted to attackers, so `grants.*` stays midi's.
+  A rule change can carry a condition (a dnd5e filter on the roll's data). For a save in a workflow midi adds what it
+  is against, `roll.against.type` (the item's type) and `roll.against.school`, to the data of the save's advantage
+  rules only (dnd5e works out save bonus, minimum and maximum rules from its own roll data). Example (Ember's *Abyssal
+  Resistance*: Advantage on saves against Necromancy spells):
+  ```json
+  { "key": "save", "type": "dnd5e.advantage", "value": "+1", "phase": "initial", "conditions": "{\"k\": \"roll.against.school\", \"v\": \"nec\"}" }
+  ```
+  Conditions can't see the target, positions or the combat, so Pack Tactics, Grappler and the like stay midi's flags.
+
+  Example (Ember's *Cursed Vision*, Abyssal Remains: Disadvantage on Wisdom (Perception) checks):
+  ```json
+  { "key": "system.skills.prc.roll.mode", "type": "add", "value": -1, "phase": "initial" }
+  ```
+
 - **Paid by a spell**: the rule's `activity` is the spell's activity, so the lowest slot left is spent; with
   `chooseSlot: true` on the bonus action, the row's slot select picks it from dnd5e's options (`MidiQOL.usage`: the
   spell's level or higher, pact and method slots, empty ones disabled), `@bonus.scaling` its level. dnd5e spends the

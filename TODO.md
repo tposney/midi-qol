@@ -36,7 +36,7 @@ Marks: **Decision** needs the maintainer's call; *(partly done)* says what is le
 - [ ] Step 6: documentation and packages *(partly done: developer pages in the wiki, midi-next-Architecture and midi-next-Extending)*: publish `@midi-qol/types` and `@midi-qol/check` to npm (needs the `@midi-qol` npm organisation and a login); 14.20.0 release notes (Changelog.md has one line); README's release row says "beta", not alpha.
 - [ ] Step 7: translations (rough count, 2026-12-21): pt-BR lacks ~2,560 of en's ~4,190 keys (~920 rules, entries and sentences), fr ~1,180; pt-BR first.
 - [x] Step 7b: HUD packaging: midi ships the midi hub; midi-das-hud is its own module (repository, `latest-next-beta` manifest, release workflow, f81e996), nothing of it bundled in midi. Its first release is step 8.
-- [ ] **Decision**: step 7c, the Exploration Budget replacement (requirements to restate first).
+- [ ] Step 7c: the Exploration Budget replacement is a part of Midi QOL World, public (user, 2026-12-22); plan and its decisions in midi-qol-world `docs/ExplorationTurns-2026-12-22.md` (one is a midi change: an out-of-combat movement provider).
 - [ ] Step 8: companion releases (DAE first; Content, World, Editor, DAS HUD, statistics, Encounter Chronicle, setup wizard): all at 14.20.0 with release workflows, none tagged. The setup wizard's manifest is `latest-midi-next`, the others' `latest-next-beta`: confirm.
 - [x] Step 9: table trial: tp-game-v5 games on 2026-12-12 and 2026-12-19, no show-stoppers (user, 2026-12-21); the problems they found were several, not written down here.
 - [ ] Step 10: release mechanics (`npm run release` / `tag` exist; no v14.20.0 tag).
