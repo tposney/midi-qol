@@ -1,6 +1,7 @@
 import { RollModifierTracker } from "../lib/RollModifierTracker.js";
 import { AnyMutableObject } from "fvtt-types/utils";
-import { i18n, i18nFormat, GameSystemConfig } from "../../midi-qol.js";
+import { i18n, i18nFormat, GameSystemConfig, MODULE_ID } from "../../midi-qol.js";
+import { pendingSaveCover } from "../lib/saveCover.js";
 import { PreComputedAdvantageData } from "../../globals.js";
 import { getToolLabel, configLabel } from "../utils.js";
 
@@ -200,6 +201,9 @@ export class MidiRollChoiceDialog extends D20RollConfigurationDialog {
     rollType: "save" | "check" | "skill" | "tool",
     advantageByChoice?: Record<string, PreComputedAdvantage>
   ): (processConfig: any, rollConfig: any, formData: FormData | null, index: number) => void {
+    // The ability the dialog's roll configuration was built for. dnd5e builds the rolls again from a copy of that
+    // configuration at each change of the form and when a button is pressed
+    let builtFor: string | undefined;
     return (processConfig, rollConfig, formData, index) => {
       if (index !== 0) return;
 
@@ -222,12 +226,14 @@ export class MidiRollChoiceDialog extends D20RollConfigurationDialog {
         choiceId = newChoice;
 
       } else {
-        // Rebuilt only for an ability changed in the form: dnd5e builds the parts in #rollD20Test
+        // Rebuilt for an ability other than the one the configuration was built for (dnd5e builds those parts in #rollD20Test)
+        builtFor ??= processConfig.ability;
         const formAbility = formData?.get?.("ability") as string | null;
         choiceId = formAbility ?? processConfig.ability;
         if (!choiceId) return;
+        if (formAbility) processConfig.ability = formAbility;
 
-        if (formAbility && formAbility !== processConfig.ability) {
+        if (formAbility && formAbility !== builtFor) {
           //@ts-expect-error no dnd5e-types
           const abilityData = actor.system.abilities?.[formAbility];
           if (!abilityData) return;
@@ -241,20 +247,26 @@ export class MidiRollChoiceDialog extends D20RollConfigurationDialog {
             `abilities.${formAbility}.${rollType}.roll`, `rolls.ability.${rollType}`
           ], { rules: { category: rollType, actor, rollData } });
 
+          // A Dexterity save a use waits for has the use's cover (lib/saveCover.ts), else the cover status
+          const useCover = formAbility === "dex" && rollType === "save" ? pendingSaveCover(actor) : undefined;
+          //@ts-expect-error no dnd5e-types
+          const statusCover: number | null = actor.system.attributes?.ac?.cover ?? null;
           //@ts-expect-error no dnd5e-types
           const { parts, data } = CONFIG.Dice.D20Roll.constructParts({
             mod: abilityData.mod,
             prof: prof?.hasProficiency ? prof.term : null,
             ruleBonus: bonus,
-            //@ts-expect-error no dnd5e-types
-            cover: (formAbility === "dex" && rollType === "save") ? actor.system.attributes?.ac?.cover : null
+            cover: (formAbility === "dex" && rollType === "save") ? useCover ?? statusCover : null
           }, rollData);
+          const midiOptions = { ...(rollConfig.options?.[MODULE_ID] ?? {}) };
+          if (useCover === undefined) delete midiOptions.saveCover;
+          else midiOptions.saveCover = useCover;
+          rollConfig.options = { ...(rollConfig.options ?? {}), [MODULE_ID]: midiOptions };
 
           //@ts-expect-error no dnd5e-types
           actor.addConditionRollReduction(parts, data);
           rollConfig.parts = parts;
           rollConfig.data = data;
-          processConfig.ability = formAbility;
         }
       }
 
