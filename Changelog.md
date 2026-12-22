@@ -1,6 +1,9 @@
 ### 14.7.5
 * Fixed: cover on a save against an area is measured from the area's origin height: a sphere's centre, the middle of the caster's space for an area that starts from its caster (before: always the bottom of the area). A cube that starts from its caster is measured from the caster, not the cube's centre. Reported by Elwin.
 * Fixed: a tool check rolled from a tool item whose ability is left on the tool's default rolled nothing when midi skipped the roll dialog (the roll's chat message was invalid, `ability: may not be undefined`). The check now uses the ability set for the tool on the actor, else the tool's default.
+* Fixed: with *Occlude upper floor surfaces* on, in a scene with several levels every token move rebuilt all of the scene's lights and vision (a stutter on each move in a scene with many lights); a move now rebuilds them only when the floors hidden change.
+* Fixed: shortly after the world loaded, the Gamemaster's client paused while midi prepared every unlinked token in every scene (about 12 seconds in a world with 400 unlinked tokens); it no longer does.
+* Fixed: a save or ability check that offers a choice of abilities, when the ability picked in the roll dialog was not the one first shown, was rolled with the first ability's modifier under the picked ability's name, and a Dexterity save picked that way had no cover; the roll now uses the picked ability's modifier, and a Dexterity save has its cover.
 
 ### 14.7.4
 * midi now needs Foundry 14.371 (from 14.369).

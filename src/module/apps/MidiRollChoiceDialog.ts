@@ -246,6 +246,9 @@ export class MidiRollChoiceDialog extends D20RollConfigurationDialog {
     rollType: "save" | "check" | "skill" | "tool",
     advantageByChoice?: Record<string, PreComputedAdvantage>
   ): (processConfig: any, rollConfig: any, formData: FormData | null, index: number) => void {
+    // The ability the dialog's roll configuration was built for. dnd5e builds the rolls again from a copy of that
+    // configuration at each change of the form and when a button is pressed
+    let builtFor: string | undefined;
     return (processConfig, rollConfig, formData, index) => {
       if (index !== 0) return;
 
@@ -270,14 +273,15 @@ export class MidiRollChoiceDialog extends D20RollConfigurationDialog {
         choiceId = newChoice;
 
       } else {
-        // Ability save/check: only rebuild if ability CHANGED via form
-        // (dnd5e pre-constructs parts in #rollD20Test, so we don't rebuild on fast-forward or same ability)
+        // Ability save/check: rebuilt for an ability other than the one the configuration was built for
+        // (dnd5e builds those parts in #rollD20Test)
+        builtFor ??= processConfig.ability;
         const formAbility = formData?.get?.("ability") as string | null;
         choiceId = formAbility ?? processConfig.ability;
         if (!choiceId) return;
+        if (formAbility) processConfig.ability = formAbility;
 
-        // Only rebuild parts if user changed the ability in the dialog
-        if (formAbility && formAbility !== processConfig.ability) {
+        if (formAbility && formAbility !== builtFor) {
           //@ts-expect-error no dnd5e-types
           const abilityData = actor.system.abilities?.[formAbility];
           if (!abilityData) return;
@@ -291,20 +295,22 @@ export class MidiRollChoiceDialog extends D20RollConfigurationDialog {
             `abilities.${formAbility}.${rollType}.roll`, `rolls.ability.${rollType}`
           ], { rules: { category: rollType, actor, rollData } });
 
+          // A Dexterity save a use waits for has the use's cover, put in the configuration as the roll started; else the cover status
+          const useCover: number | undefined = rollConfig.data?.cover;
+          //@ts-expect-error no dnd5e-types
+          const statusCover: number | null = actor.system.attributes?.ac?.cover ?? null;
           //@ts-expect-error no dnd5e-types
           const { parts, data } = CONFIG.Dice.D20Roll.constructParts({
             mod: abilityData.mod,
             prof: prof?.hasProficiency ? prof.term : null,
             ruleBonus: bonus,
-            //@ts-expect-error no dnd5e-types
-            cover: (formAbility === "dex" && rollType === "save") ? actor.system.attributes?.ac?.cover : null
+            cover: (formAbility === "dex" && rollType === "save") ? useCover ?? statusCover : null
           }, rollData);
 
           //@ts-expect-error no dnd5e-types
           actor.addConditionRollReduction(parts, data);
           rollConfig.parts = parts;
           rollConfig.data = data;
-          processConfig.ability = formAbility;
         }
       }
 
