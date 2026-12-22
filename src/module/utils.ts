@@ -3194,8 +3194,8 @@ function checkSurfaceCollision(
 /** A token's level, for collision tests: core tests the viewed level unless given one. */
 export function collisionLevel(token: Token.Implementation | TokenDocument.Implementation | null | undefined) {
   const document = token instanceof TokenDocument ? token : token?.document;
-  // @ts-expect-error no dnd5e-types for document.level / scene.levels
-  return canvas?.scene?.levels?.get(document?._source.level) ?? canvas?.level;
+  const id = document?._source.level;
+  return (id ? canvas?.scene?.levels.get(id) : undefined) ?? canvas?.level ?? undefined;
 }
 
 /**
@@ -3208,8 +3208,7 @@ export function collisionLevel(token: Token.Implementation | TokenDocument.Imple
  * @returns true if collision detected (path blocked), false if clear
  */
 /** Only walls that block movement give total cover: darkness and sight-only walls (curtains) leave a target attackable */
-function wallBlocksPath(origin: { x: number, y: number }, dest: { x: number, y: number }, source: WallCollisionOptions["source"], level: unknown): boolean {
-  // @ts-expect-error v14 collision level not in fvtt-types
+function wallBlocksPath(origin: { x: number, y: number }, dest: { x: number, y: number }, source: WallCollisionOptions["source"], level: ReturnType<typeof collisionLevel>): boolean {
   return !!CONFIG.Canvas.polygonBackends.move.testCollision(origin, dest, { source, mode: "any", type: "move", level });
 }
 
@@ -9032,7 +9031,6 @@ export function _canSenseModes(token: Token.Implementation, target: Token.Implem
       const wallCollision = CONFIG.Canvas.polygonBackends.sight.testCollision(
         origin,
         test.point,
-        // @ts-expect-error v14 collision level not in fvtt-types
         { type: "sight", mode: "any", source: vision, useThreshold: true, priority: vision.priority, level: collisionLevel(token) }
       );
       let hasLOS = !wallCollision;

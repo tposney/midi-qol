@@ -477,7 +477,6 @@ let defineMidiTeleportActivityClass = <T extends Activity>(ActivityClass: T) => 
     /** A wall between two points on `levelId`'s level (default: the token's). */
     #collides(origin: { x: number, y: number }, destination: { x: number, y: number }, type: "move" | "sight", token: Token.Implementation, levelId?: string): boolean {
       const level = (levelId && canvas?.scene?.levels?.get(levelId)) || collisionLevel(token);
-      // @ts-expect-error v14 collision level not in fvtt-types
       return !!CONFIG.Canvas.polygonBackends[type].testCollision(origin, destination, { type, mode: "any", level });
     }
 

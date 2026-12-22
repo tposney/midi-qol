@@ -292,23 +292,25 @@ export function initPatching() {
 // while preserving Foundry's geometric test for same-level features (balconies, overhangs).
 // Core re-initializes every light and vision source when the occluded surfaces differ from the previous call's, which
 // held the surfaces added here: so every refresh rebuilt every light. The comparison is made again on the final set.
-const SOURCE_FLAGS = ["initializeLightSources", "refreshLighting", "initializeVision", "refreshVision"];
-type SurfaceScene = { getSurfaces(options: { level: string, occlusion?: boolean, exposure?: boolean }): any[] };
-function levelSurfaces(options: { occlusion?: boolean, exposure?: boolean }): any[] {
+const SOURCE_FLAGS = ["initializeLightSources", "refreshLighting", "initializeVision", "refreshVision"] as const;
+type PerceptionFlags = foundry.canvas.perception.PerceptionManager.RenderFlags;
+type OccludedSurface = ReturnType<Scene.Implementation["getSurfaces"]>[number];
+function levelSurfaces(options: { occlusion?: boolean, exposure?: boolean }) {
   const level = canvas?.level?.id;
-  return canvas?.scene && level ? (canvas.scene as unknown as SurfaceScene).getSurfaces({ level, ...options }) : [];
+  return canvas?.scene && level ? canvas.scene.getSurfaces({ level, ...options }) : [];
 }
-function _updateOccludedSurfacesWrapper(this: any, wrapped: Function, flags: any) {
-  const prior = new Set([...this.occludedSurfaces].map((s: any) => s.key));
+function _updateOccludedSurfacesWrapper(this: foundry.canvas.layers.CanvasOcclusionMask, wrapped: (flags: PerceptionFlags) => void, flags: PerceptionFlags) {
+  const prior = new Set([...this.occludedSurfaces].map(s => s.key));
   const before = SOURCE_FLAGS.map(f => flags[f]);
   wrapped(flags);
-  addUpperFloorSurfaces(this.occludedSurfaces);
-  const occluded: Set<any> = this.occludedSurfaces;
+  // Core's own set, typed read-only: the upper floors' surfaces are added to it
+  const occluded = this.occludedSurfaces as Set<OccludedSurface>;
+  addUpperFloorSurfaces(occluded);
   if (occluded.size === prior.size && [...occluded].every(s => prior.has(s.key))) SOURCE_FLAGS.forEach((f, i) => flags[f] = before[i]);
   else if (levelSurfaces({ exposure: true }).length) SOURCE_FLAGS.forEach(f => flags[f] = true);
 }
 
-function addUpperFloorSurfaces(occluded: Set<any>) {
+function addUpperFloorSurfaces(occluded: Set<OccludedSurface>) {
   if (configSettings.optionalRules.surfaceOcclusion === false) return;
   if (!canvas?.scene || !canvas.level) return;
   if ((canvas.scene.levels?.size ?? 0) <= 1) return;
@@ -317,7 +319,7 @@ function addUpperFloorSurfaces(occluded: Set<any>) {
   if (!Number.isFinite(levelTop)) return;
 
   const hasTokenBelow = canvas.effects!.visionSources.some(
-    (s: any) => s.active && s.origin?.elevation != null && s.origin.elevation < levelTop
+    s => s.active && s.origin?.elevation != null && s.origin.elevation < levelTop
   );
   if (!hasTokenBelow) return;
 

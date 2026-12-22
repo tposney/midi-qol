@@ -366,7 +366,6 @@ function isTokenInside(template: foundry.canvas.placeables.MeasuredTemplate.Impl
 
         // If volumetric templates installed always leave targeting to it.
         if (!installedModules.get("levelsvolumetrictemplates")) {
-          // @ts-expect-error v14 collision level not in fvtt-types
           contains = !CONFIG.Canvas.polygonBackends.sight.testCollision({ x: tx, y: ty }, { x: currGrid.x + templatePos.x, y: currGrid.y + templatePos.y }, { mode: "any", type: "move", level: collisionLevel(token) })
         }
       }
@@ -442,16 +441,9 @@ export function midiTemplateFlags(activity: any): Record<string, unknown> {
 
 type LevelElevation = { elevation: { bottom: number, top: number, base?: number } };
 type Band = { bottom: number, top: number | null, topInclusive: boolean };
-/** Foundry 14 fields fvtt-types (13.x) lacks: a region's attachment and levels, a scene's levels, a token's level. */
-type RegionV14 = { attachment?: { token?: TokenDocument.Implementation | null }, levels?: Set<string>, _source: { levels?: string[], elevation: Band } };
-type SceneV14 = {
-  levels?: Map<string, LevelElevation>,
-  getSurfaces?: (options: { type?: string, level?: string }) => readonly unknown[],
-  testSurfaceCollision?: (origin: ElevatedPoint, destination: ElevatedPoint, options: { type: string, mode: "any", level?: string }) => boolean,
-  grid: { size: number, distance: number }
-};
-type ElevatedPoint = { x: number, y: number, elevation: number };
-const tokenLevel = (token: TokenDocument.Implementation) => (token as unknown as { level?: string }).level;
+const tokenLevel = (token: TokenDocument.Implementation) => token.level ?? undefined;
+/** The token a region follows. Core's client document replaces the stored id with the token; fvtt-types has the id. */
+const attachedToken = (region: RegionDocument.Implementation) => (region.attachment as { token?: TokenDocument.Implementation | string | null }).token as TokenDocument.Implementation | null | undefined;
 /**
  * An area's band before it is kept within its level, and the height its lines of effect start from (flags.midi-qol.reach):
  * what a creature on another level, or behind a floor inside the level, is measured against.
@@ -513,8 +505,7 @@ function clampToLevel(band: Band, level: LevelElevation | undefined): Band {
 }
 
 function sceneLevel(levelId?: string | null): LevelElevation | undefined {
-  const scene = canvas?.scene as unknown as { levels?: Map<string, LevelElevation> } | undefined;
-  return (levelId ? scene?.levels?.get(levelId) : undefined) ?? (canvas as unknown as { level?: LevelElevation }).level;
+  return (levelId ? canvas?.scene?.levels.get(levelId) : undefined) ?? canvas?.level ?? undefined;
 }
 
 /**
@@ -579,13 +570,13 @@ export function clampTemplateElevation(elevation: Band, levelId?: string): Band 
 
 /** The band of a midi-banded region that follows a token, from the token as it is now, kept within its level. */
 export function attachedRegionBand(region: RegionDocument.Implementation): { elevation: Band, area?: AreaReach, reach: Reach } | undefined {
-  const token = (region as unknown as RegionV14).attachment?.token;
+  const token = attachedToken(region);
   if (!token || !foundry.utils.getProperty(region, `flags.${MODULE_ID}.band`)) return undefined;
   const activityUuid = foundry.utils.getProperty(region, "flags.dnd5e.activity") as string | undefined;
   const activity = activityUuid ? fromUuidSync(activityUuid) : undefined;
   if (!activity) return undefined;
-  const levelId = tokenLevel(token) ?? (region as unknown as RegionV14)._source.levels?.[0];
-  const level = levelId ? (region.parent as unknown as SceneV14 | null)?.levels?.get(levelId) : undefined;
+  const levelId = tokenLevel(token) ?? region._source.levels?.[0];
+  const level = levelId ? region.parent?.levels.get(levelId) : undefined;
   const result = templateBand(activity, region.shapes[0], { level, token, attached: true });
   return result && { elevation: clampToLevel(result.band, level), area: result.area, reach: result.reach };
 }
@@ -596,8 +587,8 @@ function regionReach(region: RegionDocument.Implementation): Reach | undefined {
 }
 
 /** Whether a scene has floors that stop movement (defineSurface regions); without any, each level's floor is solid. */
-function hasMoveSurfaces(scene: SceneV14 | null | undefined): boolean {
-  return !!scene?.getSurfaces?.({ type: "move" }).length;
+function hasMoveSurfaces(scene: Scene.Implementation | null | undefined): boolean {
+  return !!scene?.getSurfaces({ type: "move" }).length;
 }
 
 /**
@@ -606,8 +597,8 @@ function hasMoveSurfaces(scene: SceneV14 | null | undefined): boolean {
  * area's level or the token's. An opening in a floor lets it through. True when the scene has no such surfaces.
  */
 export function lineOfEffectClear(region: RegionDocument.Implementation, token: TokenDocument.Implementation): boolean {
-  const scene = region.parent as unknown as SceneV14 | null;
-  if (!scene?.testSurfaceCollision || !hasMoveSurfaces(scene)) return true;
+  const scene = region.parent;
+  if (!scene || !hasMoveSurfaces(scene)) return true;
   const reach = regionReach(region);
   const from = regionShapeOrigin(region);
   if (!reach || !from) return true;
@@ -615,7 +606,7 @@ export function lineOfEffectClear(region: RegionDocument.Implementation, token: 
   const size = scene.grid.size;
   const origin = { x: from.x, y: from.y, elevation: reach.from };
   const target = { x: token.x + token.width * size / 2, y: token.y + token.height * size / 2, elevation: (feet + head) / 2 };
-  const levels = new Set([(region as unknown as RegionV14)._source.levels?.[0], tokenLevel(token)].filter((id): id is string => !!id));
+  const levels = new Set([region._source.levels?.[0], tokenLevel(token)].filter((id): id is string => !!id));
   for (const level of levels) if (scene.testSurfaceCollision(origin, target, { type: "move", mode: "any", level })) return false;
   return true;
 }
@@ -632,7 +623,7 @@ export function areaReachesToken(region: RegionDocument.Implementation, token: T
   if (onRegionLevel(region, token)) band = regionElevationBand(region);
   else {
     const reach = regionReach(region);
-    if (!reach || !hasMoveSurfaces(region.parent as unknown as SceneV14)) return false;
+    if (!reach || !hasMoveSurfaces(region.parent)) return false;
     band = { bottom: reach.bottom, top: reach.top ?? Infinity, topInclusive: true };
   }
   return withinBand(band, token) && withinAreaReach(region, document) && lineOfEffectClear(region, document);
@@ -645,7 +636,7 @@ export function areaReachesToken(region: RegionDocument.Implementation, token: T
 export function computeOffLevelTemplateTargets(activity: Activity | undefined, templates: (RegionDocument.Implementation | string)[]): TokenDocument.Implementation[] {
   const autoTarget = getActivityAutoTargetAction(activity);
   const scene = canvas?.scene;
-  if (autoTarget === "none" || !scene || !hasMoveSurfaces(scene as unknown as SceneV14)) return [];
+  if (autoTarget === "none" || !scene || !hasMoveSurfaces(scene)) return [];
   const selfToken = getToken(activity?.actor);
   const ignoreSelf = (activity?.target?.affects.special ?? "").split(";").includes("-self");
   const AoETargetType = activity ? getAoETargetType(activity) : "any";
@@ -683,7 +674,7 @@ export function withinAreaReach(region: RegionDocument.Implementation, token: To
   const shape: any = region.shapes[0];
   let horizontal: number, vertical: number;
   if (area.kind === "emanation") {
-    const base = (region as unknown as RegionV14).attachment?.token ?? shape?.base;
+    const base = attachedToken(region) ?? shape?.base;
     if (!base) return true;
     const from = { x0: base.x, y0: base.y, x1: base.x + base.width * size, y1: base.y + base.height * size };
     horizontal = Math.hypot(gap(from.x0, from.x1, box.x0, box.x1), gap(from.y0, from.y1, box.y0, box.y1)) * perPixel;
@@ -761,7 +752,7 @@ export async function createActivityTemplateRegions(
   };
 
   const rollData = activity.getRollData?.() ?? {};
-  const levelId = (canvas as unknown as { level?: { id: string } }).level?.id;
+  const levelId = canvas?.level?.id ?? undefined;
   const regionData = placements.map(({ x, y, direction, token }) => {
     const shape = shapeFor(x, y, direction ?? 0, token);
     const placed = templateElevation(activity, shape, levelId, shapeType === "emanation" ? token?.id ?? undefined : undefined);
@@ -1003,9 +994,8 @@ function withinBand(band: { bottom: number, top: number, topInclusive?: boolean 
 
 /** As core: a region contains only tokens on its levels. */
 function onRegionLevel(regionDoc: RegionDocument.Implementation, token: TokenOrDocument): boolean {
-  const region = regionDoc as unknown as { includedInLevel?: (level: string | undefined) => boolean };
   const document = getTokenDocument(token);
-  return region.includedInLevel && document ? region.includedInLevel(tokenLevel(document)) : true;
+  return document ? regionDoc.includedInLevel(tokenLevel(document)) : true;
 }
 
 /** The Region backing a template - same id on v14. */
@@ -1082,7 +1072,6 @@ function regionWallBlocked(regionDoc: RegionDocument.Implementation, token: Toke
   return !!CONFIG.Canvas.polygonBackends.sight.testCollision(
     origin,
     tokenSourceCenter(token),
-    // @ts-expect-error v14 collision level not in fvtt-types
     { mode: "any", type: "move", level: collisionLevel(token) }
   );
 }
@@ -1159,7 +1148,6 @@ function isTokenInsideRegion(
         contains = !CONFIG.Canvas.polygonBackends.sight.testCollision(
           wallOrigin,
           { x: testX, y: testY },
-          // @ts-expect-error v14 collision level not in fvtt-types
           { mode: "any", type: "move", level: collisionLevel(token) }
         );
       }
