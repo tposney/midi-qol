@@ -289,6 +289,30 @@ Each example says what its ids are.
   Blast's attack activity (`bs1cjAs0zaHB959h`) has `strikes: true`; its beams (one per tier) are attacks on the targets
   chosen.
 
+- **A reaction that answers being hit, or gaining a condition from someone**: an item rule `on: "hit"` (or
+  `"gainsCondition"`) with `offer: "reaction"` and the rule's `activity` (its activation and uses are the cost: the
+  Reaction, one use). At `hit` the offer is in the reaction prompt; at `gainsCondition`, outside any use, it is asked in
+  its own prompt and still spends the Reaction. `source` and `self` are tokens there (`source.uuid !== self.uuid`: made
+  by another creature); `event.effect` is the effect that brought the condition. Damage dealt back may be a formula
+  or `formula: "activity"` (the rule's activity's own damage parts, dealt at once to `to: "source"` or `to: "self"`).
+  Conditions can't call `String()`.
+  A `move` with `from: "source"` pushes away from the attacker at `hit`, and outside a use from the event's source (the
+  grappler at `gainsCondition`); with no `from` and no use it is measured from the rule's holder.
+
+  *Illustrative* (Armor of the Reef Warden, a private item: 3d4 force to a melee attacker and 5 feet away; the same
+  against a grappler, ending the grapple; `gsbReefPuffer000` is its reaction activity with one use a day):
+  ```js
+  { id: "pufferfish-hit", on: "hit", offer: "reaction", activity: "gsbReefPuffer000",
+    if: "['mwak', 'msak'].includes(tags.use.attack)", do: [
+      { type: "damage", formula: "3d4", damageType: "force", to: "source" },
+      { type: "move", push: 5, from: "source", to: "self" }] }
+  { id: "pufferfish-grappled", on: "gainsCondition", offer: "reaction", activity: "gsbReefPuffer000",
+    if: "event.status === 'grappled' && !!source && source.uuid !== self.uuid", do: [
+      { type: "damage", formula: "3d4", damageType: "force", to: "source" },
+      { type: "effect", mode: "remove", what: "event.effect" },
+      { type: "move", push: 5, from: "source", to: "self" }] }
+  ```
+
 - **Damage on a miss**: `on: "use.target.each"`, `if` the attack missed, `damage` to the target. Not `use.target.missed`:
   damage there joins the use's damage, which a miss never rolls.
 
@@ -299,7 +323,8 @@ Each example says what its ids are.
   ```
 
 - **Push on a failed save**: `use.target.saveFailed` → `move` (away from the use's user, the creature that failed: the
-  defaults of `from` and `to`).
+  defaults of `from` and `to`). `from` names a creature as an action's `to` does (`source`, `self`, `target`, `origin`,
+  `choices.<id>`), or `area` (the area's centre).
 
   Example (Thunderwave):
   ```js

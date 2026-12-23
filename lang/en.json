@@ -4480,6 +4480,7 @@
   "midi-qol.Entries.Option.move.from.source": "from the user",
   "midi-qol.Entries.Option.move.from.self": "from the bearer",
   "midi-qol.Entries.Option.move.from.area": "from the area's centre",
+  "midi-qol.Entries.Option.move.from.creature": "from {creature}",
   "midi-qol.Entries.Option.per.turn": "turn",
   "midi-qol.Entries.Option.per.round": "round",
   "midi-qol.Entries.Option.grantAttacks.filter.weapon": "weapon attacks",

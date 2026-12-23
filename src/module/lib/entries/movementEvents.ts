@@ -148,12 +148,19 @@ function areaCentre(run: ActionRun): Point | undefined {
 
 function moveSource(run: ActionRun, from: unknown): TokenDocument.Implementation | Point | undefined {
   if (from === "area") return areaCentre(run);
-  // "source" (the use's user) is also what no `from` means
-  if (from !== undefined && from !== "source" && from !== "self" && !olderWord(run.found.entry.id, from)) console.warn(`midi-qol | entry ${run.found.entry.id}: move from "${String(from)}" (source, self or area)`);
-  if (from === "self") return tokenFor(run.found.actor ?? run.context.actor, { near: run.context.target ?? null });
-  const useToken = run.context.workflow?.token as { document?: TokenDocument.Implementation } | TokenDocument.Implementation | undefined;
-  if (useToken) return useToken instanceof TokenDocument ? useToken : useToken.document;
-  return tokenFor(run.found.actor ?? run.context.actor, { near: run.context.target ?? null });
+  const near = { near: run.context.target ?? null };
+  const holder = () => tokenFor(run.found.actor ?? run.context.actor, near) ?? undefined;
+  if (from === "self") return holder();
+  // No `from` (or a word of an older vocabulary): the use's user, else the rule's holder
+  if (typeof from !== "string" || olderWord(run.found.entry.id, from)) {
+    const useToken = run.context.workflow?.token as { document?: TokenDocument.Implementation } | TokenDocument.Implementation | undefined;
+    return useToken ? (useToken instanceof TokenDocument ? useToken : useToken.document) : holder();
+  }
+  // A creature by its word, as an action's `to` names one: the event's source or target by its own token
+  const named = from === "source" ? eventSource(run.context) : from === "target" ? run.context.target : undefined;
+  if (named instanceof TokenDocument) return named;
+  const [actor] = actorsFor(from, run, "self");
+  return actor ? tokenFor(actor, near) ?? undefined : undefined;
 }
 
 async function amount(value: unknown, run: ActionRun): Promise<number> {

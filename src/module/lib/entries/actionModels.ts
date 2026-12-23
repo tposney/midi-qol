@@ -1,4 +1,4 @@
-import { creatureLabel, knownCreature } from "./creatureWords.js";
+import { creatureLabel, creatureSentence, knownCreature } from "./creatureWords.js";
 import { optionList } from "./editorServices.js";
 import { setActionModel } from "./engine.js";
 import { modelFields } from "./modelFields.js";
@@ -97,7 +97,14 @@ export function registerMidiActionModels(): void {
   const whom = (label: string, choices: Choices) => new ComboField({ ...opt, label }, { choices, choiceKind: "targets" });
   const multi = (label: string, choices: Choices) => new f.SetField(new f.StringField({ blank: false, choices }), { required: false, label });
   const group = (label: string, fields: DataSchema) => new f.SchemaField(fields, { required: false, label });
-  const to = (action: string, values: readonly string[]) => whom(F("to"), words(action, "to", values, true));
+  // Every action that names creatures offers the same ones (the resolver takes them everywhere): its own first
+  const CREATURES = ["target", "targets", "self", "source", "origin"];
+  const to = (action: string, values: readonly string[], all = true) => whom(F("to"), words(action, "to", all ? [...values, ...CREATURES.filter(c => !values.includes(c))] : values, true));
+  /** Where a move is measured from: a creature word reads "from <the creature>" unless it has its own words */
+  const moveFrom: Choices = () => Object.fromEntries(["source", "self", "target", "origin", "area"].map(value => {
+    const own = `midi-qol.Entries.Option.move.from.${value}`;
+    return [value, has(own) ? say(own) : game.i18n?.format("midi-qol.Entries.Option.move.from.creature", { creature: creatureSentence(value) }) ?? value];
+  }));
   const label = () => str(F("label"));
   const rolls = () => many(F("rolls"), words("roll", "kind", ROLL_KINDS));
   /** `variants`: which of its sentence templates says it (sentenceTemplates.ts) */
@@ -127,7 +134,7 @@ export function registerMidiActionModels(): void {
   model("heal", () => ({ formula: formula(F("formula")), healingType: select(F("healingType"), listed("healingTypes")),
     to: to("heal", ["target", "targets", "self", "source"]), label: label() }), { formula: "1d6" });
   model("move", () => ({ push: formula(F("push"), true), pull: formula(F("pull"), true), slide: formula(F("slide"), true), angle: num(F("angle")),
-    from: select(F("from"), words("move", "from", ["source", "self", "area"])), to: to("move", ["target", "targets", "self", "source"]),
+    from: whom(F("from"), moveFrom), to: to("move", ["target", "targets", "self", "source"]),
     place: select(F("place"), words("move", "place", ["inside", "beside", "outside"])) }), { push: 10 }, "place,pull?,slide?");
   model("opportunityAttack", () => ({}));
   model("reactionOffers", () => ({ replace: bool(F("offersReplace")), keep: str(F("offersKeep")), remove: str(F("offersRemove")), add: str(F("offersAdd")) }), {}, "replace?,keep?,remove?");
@@ -162,7 +169,7 @@ export function registerMidiActionModels(): void {
     value: num(F("value")), rolls: rolls(), to: to("modifier", ["self", "target", "targets", "source"]), label: label() }), { mode: "advantage" }, "mode");
   model("damageChange", () => ({ stage: select(F("stage"), words("damageChange", "stage", ["bonus", "flatReduction", "percentReduction", "complete"])),
     amount: formula(F("amount")), multiplier: formula(F("multiplier"), true), damageTypes: multi(F("types"), listed("damageTypes")),
-    keepAt: formula(F("keepAt"), true), to: to("damageChange", ["target", "targets"]), label: label() }), { stage: "flatReduction" }, "keepAt?,multiplier?,stage");
+    keepAt: formula(F("keepAt"), true), to: to("damageChange", ["target", "targets"], false), label: label() }), { stage: "flatReduction" }, "keepAt?,multiplier?,stage");
   const filter = group(F("what"), { spell: bool(F("filterSpell")), maxLevel: formula(F("filterMaxLevel"), true), check: bool(F("filterCheck")),
     statuses: multi(F("filterStatuses"), listed("statuses")), fromTypes: multi(F("filterFromTypes"), listed("creatureTypes")), changes: list(F("filterChanges")) });
   model("effect", () => ({ mode: select(F("effectMode"), words("effect", "mode", ["apply", "remove"])),
@@ -185,7 +192,7 @@ export function registerMidiActionModels(): void {
   model("enchant", () => ({ item: itemRef(F("enchantItem")), profile: str(F("enchantEffect")), remove: bool(F("enchantRemove")) }), { item: "" }, "remove");
   model("abort", () => ({ reason: str(F("reason")), label: label() }));
   model("tell", () => ({ text: str(F("text")), value: new ConditionField({ ...opt, label: F("value") }), page: str(F("tellPage")), to: to("tell", ["self", "target", "targets", "source", "gm", "all"]), label: label() }), { text: "" });
-  model("designate", () => ({ to: to("designate", []), label: label() }));
+  model("designate", () => ({ to: to("designate", [], false), label: label() }));
   model("retarget", () => ({ to: whom(F("to"), words("retarget", "to", ["self", "choose", "none"], true)), orLose: bool(F("orLose")), label: label() }), { to: "choose" }, "to");
   model("transfer", () => ({ amount: formula(F("amount")), to: whom(F("to"), words("transfer", "to", ["origin", "self", "pool"], true)),
     damageType: select("DND5E.DamageType", listed("damageTypes", ["none"]), "damageType"), keep: bool(F("keep")), label: label() }), { to: "origin" }, "keep?");

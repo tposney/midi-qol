@@ -432,15 +432,27 @@ const AFTER_USE_DAMAGE = new Set(["use.target.each", "use.end", "use.completed"]
 async function damageNow(run: ActionRun, formula: string, actor: Actor.Implementation | undefined, scene: Scene.Implementation | null | undefined) {
   const token = actor ? tokenFor(actor, { scene: scene ?? undefined }) : undefined;
   if (!token) return;
-  const amount = Math.max(0, Math.floor(await rolled(formula, run.conditionData)));
-  if (!amount) return;
-  await applyNow(run, token, String(chosenOr(run, run.action.damageType) || "none"), amount);
+  // "activity": each damage part of the rule's activity, of its own type
+  const parts = formula === "activity" ? activityDamage(run) : [{ formula, damageType: String(chosenOr(run, run.action.damageType) || "none") }];
+  for (const part of parts) {
+    const amount = Math.max(0, Math.floor(await rolled(part.formula, run.conditionData)));
+    if (amount) await applyNow(run, token, part.damageType ?? "none", amount);
+  }
+}
+
+/** The damage parts of the rule's activity (Menacing Attack's superiority die), with its roll data filled in */
+function activityDamage(run: ActionRun): { formula: string, damageType?: string }[] {
+  const activity = run.found.entry.activity ? entryActivity(run.found, run.found.entry.activity) : undefined;
+  const parts = (activity as { damage?: { parts?: { formula?: string, types?: Set<string> }[] } } | undefined)?.damage?.parts ?? [];
+  if (!parts.length) console.warn(`midi-qol | entry ${run.found.entry.id}: damage "activity" but its activity ${run.found.entry.activity ?? "(none)"} has no damage`);
+  const rollData = activity?.getRollData() ?? {};
+  return parts.filter(part => part.formula).map(part => ({ formula: Roll.replaceFormulaData(part.formula!, rollData, { missing: "0" }), damageType: [...(part.types ?? [])][0] }));
 }
 
 /** Damage or healing dealt at once outside a use (a feature's turn start, a death): to `to`, else the bearer */
 export async function dealNow(run: ActionRun, healing: boolean): Promise<void> {
   const formula = run.action.formula;
-  if (typeof formula !== "string" || formula === "activity") {
+  if (typeof formula !== "string" || (healing && formula === "activity")) {
     console.warn(`midi-qol | entry ${run.found.entry.id}: ${healing ? "heal" : "damage"} at ${run.eventId} needs a formula`);
     return;
   }
@@ -460,14 +472,14 @@ export async function useDamageAction(run: ActionRun, healing: boolean) {
   // Healing the entry's bearer itself (Blessed Healer): at once, not part of the use's damage
   if (healing && run.action.to === "self") return healNow(run, formula, (run.found.actor ?? workflow.actor) as Actor.Implementation | undefined);
   const scene = workflow.token?.document?.parent as Scene.Implementation | null | undefined;
-  if (!healing && run.action.to === "self" && formula !== "activity")
+  if (!healing && run.action.to === "self")
     return damageNow(run, formula, (run.found.actor ?? workflow.actor) as Actor.Implementation | undefined, scene);
   // The use's actor, struck back at once (a burning door, a fire shield): not part of the use's damage
-  if (!healing && run.action.to === "source" && formula !== "activity" && run.found.actor !== workflow.actor)
+  if (!healing && run.action.to === "source" && run.found.actor !== workflow.actor)
     return damageNow(run, formula, workflow.actor as Actor.Implementation | undefined, scene);
   // Anyone else by name (the creature the event is about, the effect's origin, a choice of creatures): dealt at once
   const to = run.action.to;
-  if (typeof to === "string" && !["target", "targets", "self"].includes(to) && !USE_SETS[to] && (healing || to !== "source") && formula !== "activity") {
+  if (typeof to === "string" && !["target", "targets", "self"].includes(to) && !USE_SETS[to] && (healing || to !== "source") && !(healing && formula === "activity")) {
     for (const actor of actorsFor(to, run, "self")) await (healing ? healNow(run, formula, actor) : damageNow(run, formula, actor, scene));
     return;
   }
@@ -488,15 +500,8 @@ export async function useDamageAction(run: ActionRun, healing: boolean) {
   const targetUuids = targets?.map(t => t.uuid).filter((uuid): uuid is string => !!uuid);
   // "activity": the damage parts of the entry's activity (Menacing Attack's superiority die), with its roll data
   if (formula === "activity") {
-    const activity = run.found.entry.activity ? entryActivity(run.found, run.found.entry.activity) : undefined;
-    const parts = (activity as { damage?: { parts?: { formula?: string, types?: Set<string> }[] } } | undefined)?.damage?.parts ?? [];
-    if (!parts.length) console.warn(`midi-qol | entry ${run.found.entry.id}: damage "activity" but its activity ${run.found.entry.activity ?? "(none)"} has no damage`);
-    const rollData = activity?.getRollData() ?? {};
-    for (const part of parts) {
-      if (!part.formula) continue;
-      contributionsOf(workflow).damage.push({ role: "midi-qol.entries", formula: Roll.replaceFormulaData(part.formula, rollData, { missing: "0" }),
-        damageType: [...(part.types ?? [])][0], label: labelOf(run), targets: targetUuids, ...(run.action.critical === false ? { critical: false as const } : {}) });
-    }
+    for (const part of activityDamage(run))
+      contributionsOf(workflow).damage.push({ role: "midi-qol.entries", ...part, label: labelOf(run), targets: targetUuids, ...(run.action.critical === false ? { critical: false as const } : {}) });
     return;
   }
   const picked = chosenOr(run, healing ? run.action.healingType : run.action.damageType);
