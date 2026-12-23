@@ -11,15 +11,37 @@ export interface MovementState {
     remaining: number;
     action: string;
     units: string;
+    /** Spent is core's recorded movement history, so a planned move's own history cost counts (midi's provider) */
+    history?: boolean;
+}
+/** The extra movement the economy says was taken this turn */
+export interface MovementExtras {
+    /** Dashes taken (the turn window's counter; the Dashing status set by hand counts as one) */
+    dashes: number;
+}
+export interface MovementProvider {
+    /** The token's movement for a movement action with the extras taken, or undefined where nothing limits it */
+    state(token: TokenDocument.Implementation, action: string, extras: MovementExtras): MovementState | undefined;
+}
+declare module "../../api/services.js" {
+    interface MidiServices {
+        movement: MovementProvider;
+    }
 }
 type MovementRef = Actor.Implementation | TokenDocument.Implementation;
 /** dnd5e's speed for a movement action, after conditions, bonus and multiplier; walk where the creature has none */
 export declare function speedFor(actor: Actor.Implementation | null | undefined, action: string): number;
+/** The extra movement the actor took this turn: the Dashing status says whether, the turn window's counter how many */
+export declare function movementExtras(actor: Actor.Implementation): MovementExtras;
+/** midi's provider: the combat turn, from the token's recorded movement history (none outside its combat) */
+export declare const midiMovement: MovementProvider;
+export declare function defineMovementService(): void;
 /**
- * The token's movement this turn, while its combat is running (none outside combat: Foundry records no history)
+ * The token's movement this turn, from the movement service (midi's: while its combat is running)
  * @param ref the token, or an actor for its token
+ * @param action the movement action (default: the token's)
  */
-export declare function movementState(ref: MovementRef): MovementState | undefined;
+export declare function movementState(ref: MovementRef, action?: string): MovementState | undefined;
 export declare const DASHING = "dashing";
 export declare const DISENGAGED = "disengaged";
 /**

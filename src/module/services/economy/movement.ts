@@ -8,14 +8,18 @@ import { registerForcedAction } from "../forcedMovement/service.js";
 import { STAND_ACTION, standCost, standsUp } from "./prone.js";
 import { dragCostFor } from "../interactions/grapple.js";
 import { atUsePass } from "../../steps/usePoints.js";
+import { defineService } from "../../api/services.js";
 
 export { actionKindsOf, movementBudget };
 
 /*
- * The movement budget. Spent movement is the token's recorded movement history, which core keeps only while its combat
- * runs and clears each turn start; waypoints carry their cost (dnd5e terrain and missing speeds included). Ctrl+Z
- * truncates the history, so an undone move refunds itself. Allowed is the speed for the movement action, plus that
- * speed again per Dash this turn (a turn window counter; the Dashing status set by hand counts as one).
+ * The movement budget, a service (movement, single). The economy says what extra movement was taken (Dashes, counted
+ * on the turn window whatever paid for them: an action, Cunning Action's bonus action); the provider says what the
+ * token has spent and is allowed with them. midi's provider is the combat turn: spent is the token's recorded movement
+ * history, which core keeps only while its combat runs and clears each turn start; waypoints carry their cost (dnd5e
+ * terrain and missing speeds included), and Ctrl+Z truncates the history, so an undone move refunds itself. Allowed is
+ * the speed for the movement action, plus that speed again per Dash. Outside combat it has none; a module wraps it to
+ * give one (Midi QOL World's exploration turn).
  */
 
 export interface MovementState {
@@ -29,6 +33,23 @@ export interface MovementState {
   remaining: number;
   action: string;
   units: string;
+  /** Spent is core's recorded movement history, so a planned move's own history cost counts (midi's provider) */
+  history?: boolean;
+}
+
+/** The extra movement the economy says was taken this turn */
+export interface MovementExtras {
+  /** Dashes taken (the turn window's counter; the Dashing status set by hand counts as one) */
+  dashes: number;
+}
+
+export interface MovementProvider {
+  /** The token's movement for a movement action with the extras taken, or undefined where nothing limits it */
+  state(token: TokenDocument.Implementation, action: string, extras: MovementExtras): MovementState | undefined;
+}
+
+declare module "../../api/services.js" {
+  interface MidiServices { movement: MovementProvider }
 }
 
 type MovementRef = Actor.Implementation | TokenDocument.Implementation;
@@ -41,23 +62,44 @@ export function speedFor(actor: Actor.Implementation | null | undefined, action:
   return read(action) || read("walk");
 }
 
-/**
- * The token's movement this turn, while its combat is running (none outside combat: Foundry records no history)
- * @param ref the token, or an actor for its token
- */
-export function movementState(ref: MovementRef): MovementState | undefined {
-  const token = tokenFor(ref);
-  const actor = token?.actor;
-  if (!token || !actor || !combatOfToken(token)) return undefined;
-  const history = (token as unknown as { movementHistory?: { cost?: number | null }[] }).movementHistory ?? [];
-  const spent = history.reduce((sum, waypoint) => sum + (Number.isFinite(waypoint.cost) ? Number(waypoint.cost) : 0), 0);
-  const action = String((token as unknown as { movementAction?: string }).movementAction ?? "walk");
-  const speed = speedFor(actor, action);
-  // The Dashing status says whether; the counter, how many
+/** The extra movement the actor took this turn: the Dashing status says whether, the turn window's counter how many */
+export function movementExtras(actor: Actor.Implementation): MovementExtras {
   const counted = Number(budget(actor, "action").counters.dashes) || 0;
-  const dashes = actor.statuses.has(DASHING) ? Math.max(1, counted) : 0;
-  const units = String((actor.system as { attributes?: { movement?: { units?: string } } }).attributes?.movement?.units ?? "ft");
-  return { spent, speed, dashes, action, units, ...movementBudget(spent, speed, dashes) };
+  return { dashes: actor.statuses.has(DASHING) ? Math.max(1, counted) : 0 };
+}
+
+const movementActionOf = (token: TokenDocument.Implementation) => String((token as unknown as { movementAction?: string }).movementAction ?? "walk");
+
+/** midi's provider: the combat turn, from the token's recorded movement history (none outside its combat) */
+export const midiMovement: MovementProvider = {
+  state(token, action, extras) {
+    const actor = token.actor;
+    if (!actor || !combatOfToken(token)) return undefined;
+    const history = (token as unknown as { movementHistory?: { cost?: number | null }[] }).movementHistory ?? [];
+    const spent = history.reduce((sum, waypoint) => sum + (Number.isFinite(waypoint.cost) ? Number(waypoint.cost) : 0), 0);
+    const speed = speedFor(actor, action);
+    const units = String((actor.system as { attributes?: { movement?: { units?: string } } }).attributes?.movement?.units ?? "ft");
+    return { spent, speed, dashes: extras.dashes, action, units, history: true, ...movementBudget(spent, speed, extras.dashes) };
+  }
+};
+
+let movementService: ReturnType<typeof defineService<MovementProvider>> | undefined;
+
+export function defineMovementService() {
+  movementService = defineService<MovementProvider>("movement", { kind: "single",
+    label: "midi-qol.Services.Name.movement", description: "midi-qol.Services.About.movement" });
+  movementService.register("midi-qol", midiMovement, { label: "midi-qol.EntryEditor.Automation.Source.midi", priority: 0 });
+}
+
+/**
+ * The token's movement this turn, from the movement service (midi's: while its combat is running)
+ * @param ref the token, or an actor for its token
+ * @param action the movement action (default: the token's)
+ */
+export function movementState(ref: MovementRef, action?: string): MovementState | undefined {
+  const token = tokenFor(ref);
+  if (!token?.actor) return undefined;
+  return movementService?.get()?.state(token, action ?? movementActionOf(token), movementExtras(token.actor));
 }
 
 export const DASHING = "dashing";
@@ -145,20 +187,21 @@ export function checkMovement(token: TokenDocument.Implementation, move: Planned
   if (options.gm ?? game.user?.isGM) return { verdict: "free" };
   if (["undo", "paste", "config"].includes(move.method ?? "") || move.constrainOptions?.ignoreCost) return { verdict: "free" };
   if (waypoints.some(w => isForcedAction(w.action))) return { verdict: "free" };
-  const state = movementState(token);
-  if (!state || !["warn", "enforce"].includes(policy)) return { verdict: "free" };
+  if (!["warn", "enforce"].includes(policy)) return { verdict: "free" };
+  // The last waypoint's movement action decides the speed
+  const state = movementState(token, waypoints.at(-1)?.action);
+  if (!state) return { verdict: "free" };
   const cost = (n: number | undefined) => Number.isFinite(n) ? Number(n) : 0;
   // A prone creature stands first for half its speed (prone.ts)
   const standing = standsUp(token, waypoints) ? standCost(token, waypoints.find(w => w.action && w.action !== STAND_ACTION)?.action ?? "walk") ?? 0 : 0;
   // Dragging a grappled creature: each foot costs one more (interactions/grapple.ts)
   const moveCost = cost(move.passed?.cost) + cost(move.pending?.cost);
   const drag = moveCost * dragCostFor(token);
-  const total = cost(move.history?.cost ?? state.spent) + moveCost + standing + drag;
-  // The last waypoint's movement action decides the speed
-  const action = waypoints.at(-1)?.action ?? state.action;
-  const speed = speedFor(token.actor, action);
-  const { allowed } = movementBudget(0, speed, state.dashes);
-  const remaining = Math.max(0, allowed - cost(move.history?.cost ?? state.spent));
+  // A history-based provider: the planned move's own history cost is the spent so far
+  const spent = state.history ? cost(move.history?.cost ?? state.spent) : state.spent;
+  const total = spent + moveCost + standing + drag;
+  const allowed = state.allowed;
+  const remaining = Math.max(0, allowed - spent);
   if (total <= allowed + 1e-6) return { verdict: "ok", total, allowed, remaining, units: state.units };
   return { verdict: policy === "enforce" ? "refuse" : "warn", total, allowed, remaining, units: state.units };
 }

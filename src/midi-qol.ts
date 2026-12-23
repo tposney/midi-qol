@@ -70,7 +70,7 @@ import { setupUserSettings } from "./module/lib/userSettings.js";
 import { setupInteractionsHUD } from "./module/services/interactions/hud.js";
 import { registerDefaultInteractions } from "./module/services/interactions/defaults.js";
 import { registerGrappleInteractions } from "./module/services/interactions/grapple.js";
-import { setupMovementActions, setupMovementEnforcement } from "./module/services/economy/movement.js";
+import { defineMovementService, setupMovementActions, setupMovementEnforcement } from "./module/services/economy/movement.js";
 import { TurnHudConfig as PlayerSettingsView } from "./module/apps/TurnHudConfig.js";
 import { registerCardWaits } from "./module/lib/cardWaits.js";
 import { registerMidiActionModels } from "./module/lib/entries/actionModels.js";
@@ -732,6 +732,7 @@ Hooks.once('init', async function () {
   setupActivities();
   defineCoverService();
   defineForcedMovementService();
+  defineMovementService();
   defineDiceRerollService();
   definePromptControlsService();
   definePerceptionService();

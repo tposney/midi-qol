@@ -686,6 +686,8 @@
   "midi-qol.Services.About.distance": "The distance between two tokens, as midi's range, reach and nearby checks measure it",
   "midi-qol.Services.About.flanking": "Whether an attacker flanks a target, and whether a target is flanked",
   "midi-qol.Services.About.forcedMovement": "Moves a creature without its own movement: push, pull, slide (a movement action costing nothing; never provokes)",
+  "midi-qol.Services.Name.movement": "Movement budget",
+  "midi-qol.Services.About.movement": "How far a creature has moved and may move: midi's is the combat turn (speed, plus speed again per Dash taken); another module can give one outside combat",
   "midi-qol.Services.Name.interactionAccess": "Access to objects",
   "midi-qol.Services.About.interactionAccess": "An object's own access: GM only, its range",
   "midi-qol.Services.Name.interactionTarget": "Interaction targets",
