@@ -536,5 +536,5 @@ export const interactionsApi = {
   has: hasInteractions,
   registerTargetKind,
   targetKind: (subject: TargetRef, ref: TargetRef) => { const token = tokenFor(subject as TokenDocument.Implementation); return token ? targetOf(token, ref).kind : undefined; },
-  reach: { rule: reachRule, defaultRule: defaultReachRule, set: setReachRule, reason: reachReason }
+  reach: { rule: reachRule, defaultRule: defaultReachRule, set: setReachRule, reason: reachReason, rows: reachRows }
 };

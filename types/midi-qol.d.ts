@@ -685,6 +685,7 @@ export declare const midiLoadApi: {
             set: typeof import("./module/api/public.js").setReachRule;
             reason: typeof import("./module/api/public.js").reachReason;
         };
+            rows: typeof import("./module/api/public.js").reachRows;
     };
     /** `userInitiated()`: whether the targeting under way is the user's own (a click, right-click or box select), not code's */
     targets: {

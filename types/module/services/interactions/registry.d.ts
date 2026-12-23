@@ -206,6 +206,7 @@ export declare const interactionsApi: {
         defaultRule: typeof defaultReachRule;
         set: typeof setReachRule;
         reason: typeof reachReason;
+        rows: typeof reachRows;
     };
 };
 export {};
