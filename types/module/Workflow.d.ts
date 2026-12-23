@@ -1070,6 +1070,9 @@ export declare class Workflow {
     /** The ammunition as it was when its last piece was spent and deleted (on the card); older cards' flag is still read */
     get spentAmmunitionData(): Item.CreateData | undefined;
     set spentAmmunitionData(data: Item.CreateData | undefined);
+    /** The pieces of ammunition the use's attacks have spent (on the card) */
+    get ammunitionSpent(): number;
+    set ammunitionSpent(pieces: number);
     /** What the other activity's use consumed, false when declined or skipped, undefined until settled (on the card) */
     get otherConsumed(): object | false | undefined;
     /** The scaling the other activity was used at, when it was chosen */
@@ -1244,6 +1247,8 @@ export declare class Workflow {
                     count: number;
                     ammunition?: string;
                 };
+                /** The attack and damage rolls' ability, in place of the activity's (the `use` action's `ability`: True Strike's) */
+                attackAbility: string;
                 attackMode: string;
                 attackRollDSN: boolean;
                 autoConsumeResource: string;
@@ -1965,6 +1970,7 @@ export declare function reactionOptionsOf(workflow: Workflow): {
             count: number;
             ammunition?: string;
         } | undefined;
+        attackAbility?: string | undefined;
         attackMode?: string | undefined;
         attackRollDSN?: boolean | undefined;
         autoConsumeResource?: string | undefined;
@@ -2149,6 +2155,8 @@ export type WorkflowOptions = InexactPartial<{
         count: number;
         ammunition?: string;
     };
+    /** The attack and damage rolls' ability, in place of the activity's (the `use` action's `ability`: True Strike's) */
+    attackAbility: string;
     attackMode: string;
     attackRollDSN: boolean;
     autoConsumeResource: string;

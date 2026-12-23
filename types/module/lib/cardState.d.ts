@@ -9,7 +9,7 @@ import type { UseHold } from "../Workflow.js";
  * Workflow scalars stored in `system.midi.state`: only what a rebuilt workflow cannot work out from its card (rolls,
  * activity) and the canvas, or what other readers need (the damage tray's matches).
  */
-export declare const STATE_KEYS: readonly ["isCritical", "isFumble", "templateUuids", "workflowOptions", "saveMults", "damageOnly", "otherConsumed", "otherDeclined", "otherScaling", "addedActivities", "baseReplaced", "ammunitionData", "inCombat", "isTurn", "deferredConcentration", "useChanges", "damageRules", "stepChanges", "stepMove", "tagSnapshots", "choices", "redirections", "hold", "holdsReleased", "gmEdits"];
+export declare const STATE_KEYS: readonly ["isCritical", "isFumble", "templateUuids", "workflowOptions", "saveMults", "damageOnly", "otherConsumed", "otherDeclined", "otherScaling", "addedActivities", "baseReplaced", "ammunitionData", "ammunitionSpent", "inCombat", "isTurn", "deferredConcentration", "useChanges", "damageRules", "stepChanges", "stepMove", "tagSnapshots", "choices", "redirections", "hold", "holdsReleased", "gmEdits"];
 export type StateKey = typeof STATE_KEYS[number];
 /**
  * Workflow token sets: record field, and its old flag name (a uuid array; `targets` was `{uuid, name}`). Macros change them, so they are stored.
@@ -324,6 +324,23 @@ export declare function cardStateSchema(): {
             required: boolean;
             initial: undefined;
         }>, import("fvtt-types/src/utils/index.mjs").AnyMutableObject, import("fvtt-types/src/utils/index.mjs").AnyMutableObject>;
+        readonly ammunitionSpent: import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }, import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.AssignmentType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>, import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>, import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>>;
         readonly inCombat: import("fvtt-types/src/foundry/common/data/fields.mjs").BooleanField<{
             required: boolean;
             initial: undefined;
@@ -766,6 +783,23 @@ export declare function cardStateSchema(): {
             required: boolean;
             initial: undefined;
         }>, import("fvtt-types/src/utils/index.mjs").AnyMutableObject, import("fvtt-types/src/utils/index.mjs").AnyMutableObject>;
+        readonly ammunitionSpent: import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }, import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.AssignmentType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>, import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>, import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>>;
         readonly inCombat: import("fvtt-types/src/foundry/common/data/fields.mjs").BooleanField<{
             required: boolean;
             initial: undefined;
@@ -1208,6 +1242,23 @@ export declare function cardStateSchema(): {
             required: boolean;
             initial: undefined;
         }>, import("fvtt-types/src/utils/index.mjs").AnyMutableObject, import("fvtt-types/src/utils/index.mjs").AnyMutableObject>;
+        readonly ammunitionSpent: import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }, import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.AssignmentType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>, import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>, import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>>;
         readonly inCombat: import("fvtt-types/src/foundry/common/data/fields.mjs").BooleanField<{
             required: boolean;
             initial: undefined;
@@ -1650,6 +1701,23 @@ export declare function cardStateSchema(): {
             required: boolean;
             initial: undefined;
         }>, import("fvtt-types/src/utils/index.mjs").AnyMutableObject, import("fvtt-types/src/utils/index.mjs").AnyMutableObject>;
+        readonly ammunitionSpent: import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }, import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.AssignmentType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>, import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>, import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
+            readonly nullable: true;
+            readonly required: boolean;
+            readonly initial: undefined;
+        }>>;
         readonly inCombat: import("fvtt-types/src/foundry/common/data/fields.mjs").BooleanField<{
             required: boolean;
             initial: undefined;
@@ -5418,6 +5486,7 @@ export interface CardState {
     /** The targets for whom an added activity's damage takes the place of the base damage part */
     baseReplaced?: string[];
     ammunitionData?: Record<string, unknown>;
+    ammunitionSpent?: number | null;
     inCombat?: boolean;
     isTurn?: boolean;
     deferredConcentration?: Record<string, unknown> | null;

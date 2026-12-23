@@ -428,6 +428,7 @@ async function midiRollAttack(activity: AttackActivityLike, wrapped: RollAttack,
         // @ts-expect-error no dnd5e-types
         const quantity: number = ammo?.system.quantity ?? 0;
         ammoUpdate.quantity = Math.max(0, quantity - ammunitionToSpend(activity, workflow));
+        workflow.ammunitionSpent += quantity - ammoUpdate.quantity;
         // @ts-expect-error no dnd5e-types
         ammoUpdate.destroy = !!ammo?.system.uses?.autoDestroy && ammoUpdate.quantity === 0 && quantity > 0;
       }
@@ -641,6 +642,8 @@ const attackGetters: Record<string, PropertyDescriptor & ThisType<AttackActivity
       const ammunitionOptions: { disabled?: boolean, value?: string }[] = this.item.system.ammunitionOptions;
       let ammoAutoSelected = false;
       const ammoCount = (ammunitionOptions?.filter(ammo => !ammo.disabled) ?? []).length;
+      // The remembered stack is gone (used up and deleted, given away): nothing is selected
+      if (this.ammunition && !ammunitionOptions?.some(ammo => ammo.value === this.ammunition)) this.ammunition = "";
       if ((ammoCount ?? 0) > 0 && (this.ammunition ?? "") === "") {
         this.ammunition = ammunitionOptions?.find(ammo => !ammo.disabled)?.value ?? "";
         ammoAutoSelected = true;

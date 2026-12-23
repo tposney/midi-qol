@@ -3374,6 +3374,10 @@ export class Workflow {
     this.#persisted.setScalar("ammunitionData", data);
   }
 
+  /** The pieces of ammunition the use's attacks have spent (on the card) */
+  get ammunitionSpent(): number { return this.#persisted.scalar<number | undefined>("ammunitionSpent", undefined) ?? 0; }
+  set ammunitionSpent(pieces: number) { this.#persisted.setScalar("ammunitionSpent", pieces); }
+
   /** What the other activity's use consumed, false when declined or skipped, undefined until settled (on the card) */
   get otherConsumed(): object | false | undefined {
     // The use's own record first: a write to the card may still be on its way
