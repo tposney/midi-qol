@@ -110,6 +110,23 @@ function detach(actor: Actor.Implementation, doc: TokenDocument.Implementation):
   return doc;
 }
 
+/**
+ * Core registers every TokenDocument with its base actor as it is initialised, the document built while a token is
+ * being created (and any made with a scene for a parent) included, and never unregisters those. dnd5e's related-update
+ * handler then gives one a Token that is never drawn, and core's next special status on the actor (Invisible) reads
+ * that Token's missing mesh and throws inside the actor's data preparation. Before core applies statuses, the actor
+ * forgets its tokens on the viewed scene that are not the scene's own and are not drawn (a drawn preview has a mesh).
+ */
+export function forgetUndrawnTokens(actor: Actor.Implementation): void {
+  const scene = canvas?.scene;
+  if (!scene || actor.isToken) return;
+  for (const token of actor.getDependentTokens({ scenes: scene }) as TokenDocument.Implementation[]) {
+    // `rendered`: it has a Token (reading `object` without one would make one)
+    if (scene.tokens.get(token.id ?? "") === token || (token.rendered && token.object?.mesh)) continue;
+    detach(actor, token);
+  }
+}
+
 /** midi's stand-in for an actor with no usable token: a TokenDocument from its prototype on the viewed scene and its Token */
 function standInFor(actor: Actor.Implementation): TokenDocument.Implementation | undefined {
   const scene = canvas?.scene;

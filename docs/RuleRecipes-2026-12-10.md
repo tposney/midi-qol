@@ -603,8 +603,13 @@ activity conditions and target filters are not rules: bare names there are the u
 
   Example (Delayed Blast Fireball; `dbfTriggerExpl00` is its explosion activity):
   ```js
-  { id: "explode", on: "area.ended", do: [{ type: "use", activity: "dbfTriggerExpl00", to: "area" }] }
+  { id: "explode", on: "area.ended", do: [
+    { type: "effect", mode: "remove", what: { origin: "this item" }, to: "self" },
+    { type: "use", activity: "dbfTriggerExpl00", to: "area" }] }
   ```
+  The first action ends the spell with its area: what the item applied to its caster (the concentration on it, its
+  Charging effect) and no other concentration, before the explosion, so the caster's own blast asks for no
+  concentration save. Removing `concentrating` instead would end whatever the caster concentrates on by then.
 
 - **A count kept on the area**: `counter` with `where: "area"`, kept on the event's area (at an area event) or on the areas
   the effect's applying activity placed. The area's rules read it at `area.ended` as `counts.<name>` (or

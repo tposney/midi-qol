@@ -259,22 +259,22 @@ function statusConfig(id: string): StatusConfig | undefined {
 /**
  * The condition ends on the actor (lib/entries/conditionRemoval.ts): every effect of its own that carries the status,
  * not only dnd5e's bare status effect. An item's transfer effect is the item's and is left. `whole`: an effect that
- * carries more ends too, in place of losing just the status.
+ * carries more (another status, changes that are not the condition's own) ends too, in place of losing just the status.
  */
 export async function endCondition(actor: Actor.Implementation, statusId: string, { whole = false, reason }: { whole?: boolean, reason?: string } = {}): Promise<boolean> {
   if (!actor.uuid) return false;
+  // The condition's own effect: dnd5e's condition effect (its type names the status), or the status's fixed-id effect
+  const conditionOf = (effect: ActiveEffect.Implementation) => (effect.type as string) === "condition" ? (effect.system as { type?: string }).type
+    : [...effect.statuses].find(status => statusConfig(status)?._id === effect.id);
   const facts: EffectFacts[] = actor.effects.map(effect => ({
-    id: effect.id ?? "", uuid: effect.uuid ?? undefined, statuses: [...effect.statuses],
+    id: effect.id ?? "", uuid: effect.uuid ?? undefined, statuses: [...effect.statuses], condition: conditionOf(effect),
     hasChanges: ((effect.system as { changes?: unknown[] } | undefined)?.changes ?? []).length > 0,
     dependsOn: (effect.flags as Record<string, { dependentOn?: string } | undefined>).dnd5e?.dependentOn
   }));
   const plan = planConditionRemoval(facts, statusId, status => statusConfig(status)?.riders ?? [], whole);
   if (!plan.delete.length && !plan.strip.length) return false;
-  // dnd5e's own status effect has a fixed id: removed through the actor's effect queue (midi's toggle)
-  const bare = statusConfig(statusId)?._id;
-  const ids = plan.delete.filter(id => id !== bare);
-  if (bare && plan.delete.includes(bare)) await unTimedExecuteAsGM("toggleStatusEffect", { actorUuid: actor.uuid, statusId, options: { active: false } });
-  if (ids.length) await unTimedExecuteAsGM("removeEffects", { actorUuid: actor.uuid, effects: ids, options: reason ? { "expiry-reason": reason } : {} });
+  // One removal, through the actor's effect queue (dnd5e's own status effect, with its fixed id, among them)
+  if (plan.delete.length) await unTimedExecuteAsGM("removeEffects", { actorUuid: actor.uuid, effects: plan.delete, options: reason ? { "expiry-reason": reason } : {} });
   if (plan.strip.length) await unTimedExecuteAsGM("updateEffects", { actorUuid: actor.uuid, updates: plan.strip.map(({ id, statuses }) => ({ _id: id, statuses })) });
   return true;
 }

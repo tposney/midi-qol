@@ -4005,7 +4005,9 @@ export class Workflow {
       case "firstFailedSaveTarget": usage.midiOptions.rollAs = getActor(this.failedSaves.documents[0]); break;
       case "self":
       default:
-        usage.midiOptions.rollAs = this.actor;
+        // Another creature's activity (a target's rule using its own item) is used by its owner, from the item itself:
+        // rolled as this use's actor it would be an id-less copy, and what it applies would have no origin
+        usage.midiOptions.rollAs = triggeredActivity.actor ?? this.actor;
         break;
     }
     if (!usage.midiOptions.rollAs?.isOwner) usage.midiOptions.checkGMstatus = true;

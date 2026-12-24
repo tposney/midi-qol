@@ -8083,7 +8083,7 @@ export async function expireEffects(actor: Actor.Implementation, effects: Active
   const expired: string[] = [];
   for (const effect of effects) {
     // another expiry (e.g. a concurrent one for a different key) may have removed it
-    if (!effect.id || !effect.parent?.effects.has(effect.id)) continue;
+    if (!effect.id || !effect.parent?.effects.has(effect.id) || isBeingDeleted(effect)) continue;
     if (effect.uuid) endingEffects.add(effect.uuid);
     try {
       await globalThis.DAE.expireEffect(effect, options);
@@ -8099,29 +8099,54 @@ export async function expireEffects(actor: Actor.Implementation, effects: Active
 // Effects being expired: still in their collection until the server's reply, so a change made to them meanwhile fails
 const endingEffects = new Set<string>();
 
-/** Remove effects: applied effects and enchantments are deleted, an item's own (transfer) effects disabled. */
+const MIDI_REMOVAL = { midiRemoval: true };
+
+/** Still there to end: not deleted, and no delete of it from this client waiting for the server */
+const stillPresent = (effect: ActiveEffect.Implementation) => !!effect.id && !!effect.uuid && !!fromUuidSync(effect.uuid, { strict: false }) && !isBeingDeleted(effect);
+const alreadyGone = (err: unknown) => /does not exist/.test(String((err as Error)?.message ?? err));
+
+/**
+ * Remove effects: applied effects and enchantments are deleted, an item's own (transfer) effects disabled. Through the
+ * actor's effect queue; an effect another delete got to first is left to it (a second delete fails on the server).
+ */
 export async function deleteAppliedEffects(actor: Actor.Implementation, effects: ActiveEffect.Implementation[], options: Record<string, unknown> = {}): Promise<{ deleted: string[], disabled: ActiveEffect[], itemEffects: ActiveEffect[] }> {
   if (!effects) return { deleted: [], disabled: [], itemEffects: [] };
-  const actorEffectsToDelete: string[] = [];
-  const effectsToDelete: ActiveEffect[] = [];
-  const effectsToDisable: ActiveEffect[] = [];
-  for (let effect of effects) {
-    if (!effect.id) continue;
-    if (!effect.uuid || !fromUuidSync(effect.uuid)) continue;
-    // @ts-expect-error no dnd5e-types
-    if (effect.parent instanceof Item && effect.type === "enchantment") {
-      // an applied enchantment; never an enchantment's own definition
+  // Marked as midi's removal: dropped at its preDelete hook if another delete of the effect is ahead of it (trackPendingDeletes)
+  options = { ...options, ...MIDI_REMOVAL };
+  return queueActorEffects(actor, async () => {
+    const actorEffectsToDelete: string[] = [];
+    const effectsToDelete: ActiveEffect[] = [];
+    const effectsToDisable: ActiveEffect[] = [];
+    for (let effect of effects) {
+      if (!stillPresent(effect)) continue;
       // @ts-expect-error no dnd5e-types
-      if (effect.isAppliedEnchantment) effectsToDelete.push(effect);
-    } else if (effect.transfer)
-      effectsToDisable.push(effect);
-    else if (effect.parent instanceof Actor)
-      actorEffectsToDelete.push(effect.id);
-  }
-  if (actorEffectsToDelete.length > 0) await actor.deleteEmbeddedDocuments("ActiveEffect", actorEffectsToDelete, options);
-  for (let effect of effectsToDisable) await effect.update({ "disabled": true }, options);
-  for (let effect of effectsToDelete) await effect.delete(options);
-  return { deleted: actorEffectsToDelete, disabled: effectsToDisable, itemEffects: effectsToDelete };
+      if (effect.parent instanceof Item && effect.type === "enchantment") {
+        // an applied enchantment; never an enchantment's own definition
+        // @ts-expect-error no dnd5e-types
+        if (effect.isAppliedEnchantment) effectsToDelete.push(effect);
+      } else if (effect.transfer)
+        effectsToDisable.push(effect);
+      else if (effect.parent instanceof Actor)
+        actorEffectsToDelete.push(effect.id!);
+    }
+    // One missing id fails the whole batch: what is left of it is deleted
+    const deleteActorEffects = async (ids: string[], retry: boolean): Promise<void> => {
+      if (!ids.length) return;
+      try {
+        await actor.deleteEmbeddedDocuments("ActiveEffect", ids, options);
+      } catch (err) {
+        if (!alreadyGone(err)) throw err;
+        if (retry) await deleteActorEffects(ids.filter(id => actor.effects.has(id)), false);
+      }
+    };
+    await deleteActorEffects(actorEffectsToDelete, true);
+    for (let effect of effectsToDisable) if (stillPresent(effect)) await effect.update({ "disabled": true }, options);
+    for (let effect of effectsToDelete) {
+      if (!stillPresent(effect)) continue;
+      try { await effect.delete(options); } catch (err) { if (!alreadyGone(err)) throw err; }
+    }
+    return { deleted: actorEffectsToDelete, disabled: effectsToDisable, itemEffects: effectsToDelete };
+  });
 }
 
 /** Concentration requests already claimed by this client: a new message renders twice (log and notification). */
@@ -8725,9 +8750,11 @@ export async function queueActorEffects<T>(actor: Actor.Implementation, fn: () =
  * "does not exist" (DAE expiring a marker and midi's lingering-marker check, both on the active GM) */
 const deleting = new Set<string>();
 export function trackPendingDeletes() {
-  Hooks.on("preDeleteActiveEffect", (effect: ActiveEffect.Implementation, _options: unknown, userId: string) => {
+  Hooks.on("preDeleteActiveEffect", (effect: ActiveEffect.Implementation, options: object, userId: string) => {
     const uuid = effect.uuid;
     if (userId !== game.user?.id || !uuid) return;
+    // Both deletes reach this hook in the order they were asked: midi's removal behind another delete is not sent
+    if ("midiRemoval" in options && deleting.has(uuid)) return false;
     deleting.add(uuid);
     // A delete that fails never reaches deleteActiveEffect
     setTimeout(() => deleting.delete(uuid), 5000);
@@ -8799,6 +8826,10 @@ export async function applyStatusCondition(actor: Actor.Implementation | null | 
 
 async function applyStatus(actor: Actor.Implementation, statusId: string,
   options: Actor.ToggleStatusEffectOptions): Promise<ActiveEffect.Implementation | boolean | undefined> {
+  // Its fixed-id effect is already being deleted by this client: a second delete fails on the server
+  const fixedId = options.active === false ? CONFIG.statusEffects.find(se => se.id === statusId)?._id : undefined;
+  const ending = typeof fixedId === "string" ? actor.effects.get(fixedId) : undefined;
+  if (ending && isBeingDeleted(ending)) return false;
   try {
     return await actor.toggleStatusEffect(statusId, options);
   } catch (err) {

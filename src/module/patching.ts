@@ -6,7 +6,7 @@ import type { RollAdapter } from "./services/rollRequests/types.js";
 import { trace } from "./api/trace.js";
 import { prepareChallengeArmor } from "../rules/challengeModeArmor.js";
 import { saveCriticalsCount } from "./services/outcomeRules/service.js";
-import { tokenFor, tokenOf } from "./lib/tokenResolver.js";
+import { forgetUndrawnTokens, tokenFor, tokenOf } from "./lib/tokenResolver.js";
 import { raiseCreatureCue } from "./lib/cues.js";
 import type { PromptResponses } from "./lib/promptCosts.js";
 import { requestForRollClaim } from "./lib/bonusDecisions.js";
@@ -2099,6 +2099,7 @@ export function actorPrepareData(this: Actor.Implementation, wrapped) {
   try {
     forgetOnUseTable(this);
     processTraits(this);
+    forgetUndrawnTokens(this);
   } catch (err) {
     TroubleShooter.recordError(err, `actor prepare data ${this?.name}`);
   }
