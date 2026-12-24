@@ -397,8 +397,13 @@ no console errors. Unit tests 517 pass (midi), 18 (World).
   `search` rewritten; local checkout, uncommitted), `docs/surface.json` regenerated (entryActions +act -hide).
 - **Runs** (:30005, quench-test; midi built to dist and copied, never `tools/stage.sh` while tp-game-v5 runs from
   `stage`): unit tests 549 pass; batches 74, 167, 198 and World 6: 46 pass, 1 pending, 0 fail (74 alone 22 pass).
-- **Not done**: no sample item or overlay uses `act` yet (Cunning Action's overlay would be the first); the editor's
-  action list was not looked at in the page.
+- **Follow-ups done 2026-12-25** (midi-qol-content): the overlay *Cunning Action* (`overlays/Classes/Rogue`): its Hide
+  takes the Hide action (`act`), and dnd5e's own Hiding effect is taken off the activity by an overlay change
+  (`system.activities.<id>.effects` = `[]`; an overlay's `removes` only suppresses the effect on the item, which does
+  not stop an activity applying its copy). Content's batch 212 used the removed Dash and Disengage items by name:
+  212.1 and 212.2 now take the actions, 212.11 tests the overlay; 212: 11 pass. In the page the sentences read
+  "take the Hide action", "take the Help attack action on the target", "search, taking 20 on the die", "When the owner
+  takes an action…"; `act` is listed among the actions and `hide` is not.
 
 ### Stage 3 as planned
 
