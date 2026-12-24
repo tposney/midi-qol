@@ -1,16 +1,19 @@
-import { markHidden } from "../hiding.js";
 import { resolveSearch } from "../../services/interactions/search.js";
-import { searchSkills } from "../../services/interactions/registry.js";
+import { runInteraction, searchSkills } from "../../services/interactions/registry.js";
+import { actorsFor } from "./useEvents.js";
 import { tokenFor } from "../tokenResolver.js";
-import { registerAction, type ActionResult, type ActionRun } from "./engine.js";
+import { registerAction, registerEvent, type ActionResult, type ActionRun } from "./engine.js";
 
 /*
- * Hide and Search as rule actions, on the item whose check the use rolled (a self check activity: Stealth for Hide,
- * a Search skill for Search). Its total is the hide's DC to find, or what the search finds with; the check's own DC
- * decides success. The hub's Hide / Search interactions use the creature's item when it has one.
- *   { on: "use.end", do: [{ type: "hide" }] }    { on: "use.end", do: [{ type: "search" }] }
- * With no check of the use's, for an effect's rules (a search that takes time). `take`: that number on the die with each
- * skill searching allows (take 20). `rolls`: the best of that many checks made unseen, only what is found said.
+ * Generic actions in rules.
+ *   { type: "act", action: "midi-qol.hide" }    the rule's creature takes the action (Hide, Search, Dash, Help... the
+ *     catalogue: MidiQOL.interactions.list()), on `to` when the action acts on something. Nothing more is paid: the
+ *     feature's own activity cost what it costs (Cunning Action's bonus action). It is carried out the way the GM
+ *     chose for the action (its provider).
+ *   { on: "acts", if: "event.action === 'midi-qol.hide'", do: [...] }    after the creature (or, with `who`, one near
+ *     the bearer) has taken an action: `source` the creature, `target` what it acted on.
+ * A search that takes time, for an effect's rules. `take`: that number on the die with each skill searching allows
+ * (take 20). `rolls`: the best of that many checks made unseen, only what is found said.
  *   { on: "ended", if: "event.expired", do: [{ type: "search", take: 20 }] }
  *   { on: "timePassed", if: "event.minutes > 0", do: [{ type: "search", rolls: "@event.minutes" }] }
  */
@@ -27,49 +30,36 @@ async function bestChecks(actor: Actor.Implementation, count: number): Promise<R
   return scores;
 }
 
-/** The check the use's user rolled on itself: its total, whether it met the activity's DC, and its skill */
-function ownCheck(run: ActionRun): { token: TokenDocument.Implementation, total: number, success: boolean, skill?: string } | undefined {
-  const workflow = run.context.workflow;
-  const token = workflow ? (workflow.token?.document ?? tokenFor(workflow.actor)) : undefined;
-  const roll = token ? workflow!.saveRoll(token) : undefined;
-  if (!token || !roll) return undefined;
-  const skill = (workflow!.activity as { check?: { associated?: Iterable<string> } } | undefined)?.check?.associated;
-  return { token, total: roll.total ?? 0, success: !workflow!.failedSaves.has(token), skill: skill ? [...skill][0] : undefined };
+/** `{ type: "act", action, to? }`: the rule's creature takes a generic action, already paid for */
+async function actAction(run: ActionRun): Promise<ActionResult> {
+  const id = String(run.action.action ?? "");
+  // The use that carries this very action out (the creature's own item, used by the action's provider): the action is under way
+  if (!id || run.context.workflow?.workflowOptions.genericAction === id) return { success: !!id };
+  const subject = tokenFor(run.found.actor ?? run.context.actor, { near: run.context.target ?? undefined });
+  if (!subject) return { success: false };
+  const onto = typeof run.action.to === "string" ? actorsFor(run.action.to, run, "target").map(actor => tokenFor(actor, { near: subject })).find(token => !!token) : undefined;
+  if (typeof run.action.to === "string" && !onto) return { success: false };
+  const { done, reason } = await runInteraction(id, subject, onto, { paid: true });
+  if (!done && reason) ui.notifications?.warn(reason);
+  return { success: done };
 }
 
-/** `{ type: "hide", dc? }`: the user hides (Hiding) with its check's total (or `dc`) as the DC to find it, when the check succeeded and it can hide where it stands */
-async function hideAction(run: ActionRun): Promise<ActionResult> {
-  // A use made for the Hide action: the action hides
-  if (run.context.workflow?.workflowOptions.genericAction) return { success: true };
-  const check = ownCheck(run);
-  if (!check?.success || !check.token.actor) return { success: false };
-  const given = run.action.dc;
-  const dc = given !== undefined && given !== "" ? (await new Roll(String(given), run.conditionData).evaluate()).total ?? check.total : check.total;
-  return { success: await markHidden(check.token.actor, dc, { card: run.context.workflow?.itemCardUuid }) };
-}
-
-/** `{ type: "search" }`: the user's check searches with its skill (Perception by default): what its total finds within Search's reach is revealed */
+/** `{ type: "search", take | rolls }`: the creature searches with no check of a use's: what its scores find within Search's reach is revealed */
 async function searchAction(run: ActionRun): Promise<ActionResult> {
   const { take, rolls } = run.action;
   const given = [take, rolls].find(value => value !== undefined && value !== "");
-  if (given !== undefined) {
-    const token = tokenFor(run.context.actor);
-    if (!token?.actor) return { success: false };
-    const count = Math.floor((await new Roll(String(given), run.conditionData).evaluate()).total ?? 0);
-    const skills = (token.actor.system as { skills?: Record<string, { total?: number }> }).skills ?? {};
-    const scores = given === take ? Object.fromEntries(searchSkills().map(id => [id, count + (skills[id]?.total ?? 0)])) : await bestChecks(token.actor, count);
-    const { found } = await resolveSearch(token, scores, 0, given !== take);
-    return { success: found.length > 0 };
-  }
-  // A use made for the Search action: the action searches
-  if (run.context.workflow?.workflowOptions.genericAction) return { success: true };
-  const check = ownCheck(run);
-  if (!check) return { success: false };
-  const { found } = await resolveSearch(check.token, check.skill ?? "prc", check.total);
+  const token = given === undefined ? undefined : tokenFor(run.context.actor);
+  if (given === undefined || !token?.actor) return { success: false };
+  const count = Math.floor((await new Roll(String(given), run.conditionData).evaluate()).total ?? 0);
+  const skills = (token.actor.system as { skills?: Record<string, { total?: number }> }).skills ?? {};
+  const scores = given === take ? Object.fromEntries(searchSkills().map(id => [id, count + (skills[id]?.total ?? 0)])) : await bestChecks(token.actor, count);
+  const { found } = await resolveSearch(token, scores, 0, given !== take);
   return { success: found.length > 0 };
 }
 
 export function registerHideSearchActions() {
-  registerAction("hide", hideAction);
+  registerAction("act", actAction);
+  // Raised by the catalogue when an action has been carried out (services/interactions/registry.ts)
+  registerEvent("acts", { label: "The creature takes a generic action (event.action: its id; event.provider: what carried it out, none for the built in way)" });
   registerAction("search", searchAction);
 }

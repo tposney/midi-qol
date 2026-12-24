@@ -112,7 +112,7 @@ export const MIDI_OPTION_KEYS = new Set([
   "autoRollDamage", "cardNote", "castUsesBonusAction", "castUsesReaction", "chain", "chatMessage", "checkGMStatus", "checkGMstatus", "choices", "damageTypeChoice", "deferred",
   // A damage reaction's use is given the damage it answers (utils.ts, reactiondamage / reactionheal)
   "damageDetail", "damageTotal", "sourceAmmoUuid",
-  "configureDialog", "coverOrigin", "createWorkflow", "critical", "damageRollDSN", "disadvantage", "event", "excludeTargets",
+  "configureDialog", "costPaid", "coverOrigin", "createWorkflow", "critical", "damageRollDSN", "disadvantage", "event", "excludeTargets",
   "fastForward", "fastForwardAbility", "fastForwardAttack", "fastForwardDamage", "fastForwardSet", "fixedDice", "genericAction",
   "forceCompletion", "forceTemplateTargeting", "formulaDSN", "fumble", "grantsActor", "grantsToken", "ignoreUserTargets",
   "inboxMode", "includeTargets", "isConcentrationCheck", "isCritical", "isDummy", "isFumble", "isMagicSave", "isOverTime", "isReaction",

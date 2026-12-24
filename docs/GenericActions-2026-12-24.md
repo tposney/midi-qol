@@ -202,7 +202,7 @@ a rule reads*). No event, action type or action field was renamed. The two rule 
 // Cunning Action's Hide: the feature's bonus action pays, the catalogue cost is waived
 { on: "use.end", do: [{ type: "act", action: "midi-qol.hide" }] }
 // A sentry that notices: a nearby enemy takes the Hide action
-{ on: "acts", who: { is: "near", within: 60, filter: "!near.isAlly" }, if: "event.action === 'midi-qol.hide'", do: [...] }
+{ on: "acts", who: { is: "near", of: "self", within: 60, filter: "!near.isAlly" }, if: "event.action === 'midi-qol.hide'", do: [...] }
 ```
 
 The stored rules this work already wrote read only `event.…` (World's Searching status: `if: "event.expired"`), so
@@ -338,3 +338,137 @@ page.
 
 A page in the midi-next wiki (`midi-qol-wiki`) once the design is settled: what generic actions are, the list, how a
 GM chooses providers, how a module adds an action or a provider, how an item performs one.
+
+## Progress and how to continue (written 2026-12-24, after stage 2)
+
+Everything a later session needs to carry on, without the conversation that built it.
+
+### Done and committed (nothing pushed)
+
+| Stage | Repo | Commit | What |
+|---|---|---|---|
+| before | midi-qol-next | `f20c7451` | timePassed event, why an effect ended, search by take or unseen rolls, timed Search, skill chosen in the roll dialog |
+| before | midi-qol-world | `2240920` | timed search (ends on a move), found-item card, Loot in sight lists emptied bodies and is not offered in a started combat |
+| 1 | midi-qol-next | `82d562b6` | Dash, Disengage, Dodge are catalogue entries (`services/interactions/defaults.ts`, priorities 60, 59, 58, cost one action); the hub's special buttons removed |
+| 2 | midi-qol-next | `8501cd8d` | providers chosen per action; the item provider for Hide and Search; the settings box |
+| 2 | midi-qol-tests-next | `9b7e304` | 74.33 reworked, 74.35 and 167.8 new |
+| 2 | midi-qol-world | `2eb0d75` | 6.10 chooses the item provider |
+| doc | midi-qol-next | `24737591` | the rule pieces named by the rule naming (section above) |
+
+Last server runs: stage 1 batches 167, 160, 178: 71 pass; stage 2 batches 74, 167, 198 and World 6: 46 pass, 1 pending;
+no console errors. Unit tests 517 pass (midi), 18 (World).
+
+### What exists to build on (stage 2, `services/interactions/registry.ts`)
+
+- `MidiQOL.interactions.providers.register(actionId, providerId, { label, applies?, perform, chargesCost? })`,
+  `.list(actionId)`, `.set(actionId, providerId | null)`; world setting `interactionProviders` (action id to provider
+  id; the built in one is not stored).
+- `runInteraction`: a chosen provider that applies performs in place of the definition's `run`; one with `chargesCost`
+  pays its own cost (the item provider: the item's activity does).
+- `ITEM_PROVIDER = "midi-qol.item"`, `ownChecks(actor, identifier)`, `useForAction(context, activity)` (a use marked
+  `workflowOptions.genericAction = <action id>`; `hideAction` / `searchAction` in `lib/entries/hideSearchActions.ts`
+  return at once for such a use, so the action alone hides or searches).
+- Settings: `providerChoices()` feeds the Config panel's `actionProviders` box (generated layout:
+  `tools/settings-layout/layout.py`, never `settingsLayout.ts` by hand); form names `midiActionProvider.<index>` are
+  stripped before midi's own settings are stored.
+- Another module adds an action with `MidiQOL.interactions.register(id, definition)` and a provider for any action
+  with `providers.register`: the settings box lists every action that has a provider.
+
+### Stage 3, built 2026-12-25 (uncommitted: awaiting the user's review)
+
+- **`{ type: "act", action, to? }`** (`lib/entries/hideSearchActions.ts` `actAction`; model and sentence beside the
+  others; lang `Entries.Action.act`, `Sentence.Action.act` / `actOn`, the field label reuses `Entries.Form.ActionType`).
+  It calls `runInteraction(id, subject, onto, { paid: true })`: a paid run skips the budget check, the confirm and
+  the spend, and a use made to carry it out (an activity-defined action, the item provider) carries
+  `workflowOptions.costPaid`, which a cost contributor (`midi-qol.actionPaid`, registered in `registerInteractionBasics`)
+  turns into no cost. A use marked `genericAction` with the same id does nothing in `act` (no loop when the creature's
+  own item carries the action out and itself has an `act` rule).
+- **Retired**: `{ type: "hide" }` and the `{ type: "search" }` form reading a use's check. `search` needs `take` or
+  `rolls` now. Templates `Template.search.take` / `.rolls`; `Template.hide.*`, `Entries.Action.hide`, `Field.hideDC` gone.
+- **Content**: the six action items (Dash, Disengage, Hide, Search, Attack, Magic) and `scripts/cat/actions/attack.mjs`,
+  `magic.mjs` removed; packs compiled. Mount and Make Miss stay in the Actions folder.
+- **Tests**: batch 74 no longer needs Content: searches go through the Search action (`search(skill)`), the item
+  provider's tests build their own Hide / Search items (check activities, no rule, as CPR's), 74.31 is a feature with
+  an `act` rule in a combat (hides with the Stealth total, refused in the open, a failed check doesn't hide, the
+  action's own cost not charged). World 6.10 builds its own Search item.
+- **`ownChecks` stays exact**: the item provider matches `system.identifier` only, not the slugged name (a hand-made
+  "Hide" would start being used).
+- **Docs**: rule recipes (*A feature that grants an action*), the wiki's action reference (`act` added, `hide` removed,
+  `search` rewritten; local checkout, uncommitted), `docs/surface.json` regenerated (entryActions +act -hide).
+- **Runs** (:30005, quench-test; midi built to dist and copied, never `tools/stage.sh` while tp-game-v5 runs from
+  `stage`): unit tests 549 pass; batches 74, 167, 198 and World 6: 46 pass, 1 pending, 0 fail (74 alone 22 pass).
+- **Not done**: no sample item or overlay uses `act` yet (Cunning Action's overlay would be the first); the editor's
+  action list was not looked at in the page.
+
+### Stage 3 as planned
+
+1. **The `act` rule action**: `{ type: "act", action: "<action id>", to? }`. Register with `registerAction`, a model in
+   `lib/entries/actionModels.ts`, sentence wording beside the other actions (`actionSentences.ts`), language keys
+   (look for ones to reuse first). It runs the catalogue entry for the rule's creature (`run.found.actor`) with the
+   catalogue cost waived: the feature's own activity has paid. `runInteraction` needs a way to run with no cost
+   (an option, not a second code path); the provider chosen for the action still applies.
+2. **Drop the six content pack action items** (`midi-qol-content/pack-src/sampleitems/Actions/`: Dash, Disengage,
+   Hide, Search, Attack, Magic) and the two CAT macros Attack and Magic launch. The Search item is a registered CAT
+   automation (`flags.cat.automation`): dropping it removes that offer. Compile the packs with the world shut down.
+3. **Retire the from-a-check rule forms** in `hideSearchActions.ts`: `{ type: "hide" }` and the `{ type: "search" }`
+   branch that reads the use's check. Keep `search` with `take`, `rolls` and `passive` (World's Searching status uses
+   `{ on: "ended", if: "event.expired", do: [{ type: "search", passive: true }] }`). No aliases before release.
+   The item provider then needs its own way to hide or search from the item's roll (it already does: `hideWithItem`,
+   `searchWithItem`), so `workflowOptions.genericAction` and its codec key can go if nothing else reads them.
+4. **Tests**: 8 tests of batch 74 use the content items (74.31 uses the Hide item from the sheet): move them to the
+   action or to an item built in the test with an `act` rule. The user has agreed to reworking these tests.
+5. Estimate from the sizing table: about +90 / -150 lines in midi, 6 item files and 2 macros removed, 8 tests moved.
+
+### Stage 4, the `acts` event: built 2026-12-25 (uncommitted: awaiting the user's review)
+
+- Raised by `runInteraction` after an action is done, whichever way it was carried out (`raiseActs` in
+  `services/interactions/registry.ts`; the hook `midi-qol.interaction` is unchanged): `source` the acting creature,
+  `target` the creature it acted on when it acted on one, `event.action`, `event.provider` (absent for the built in
+  way), `event.variant`. Registered in `hideSearchActions.ts`, described in `eventFields.ts`, grouped with
+  `attacks` / `casts` (`eventVocabulary.ts`), lang `Event.acts.label` / `.sentence`. No new top-level name.
+- A creature's own rule needs no `who`; a watcher's is `who: { is: "near", of: "self", within: N }` (`of: "bearer"`
+  is refused with a warning). An `effect` action outside a use needs `mode: "apply"`.
+- Test 74.36: the hider's own rule and a watcher's rule run for Hide and not for Dodge.
+- Runs (:30005): unit tests 549 pass; batches 74, 167, 198 and World 6: 47 pass, 1 pending, 0 fail (74 rerun alone
+  after correcting the test's watcher rule: 23 pass).
+
+### Stage 4 as planned
+
+- **The `acts` event**: called from `runInteraction` after a run (where the hook `midi-qol.interaction` is called now),
+  with the acting creature as the event's `source`, what it acted on as `target`, `event.action` and
+  `event.provider`. Register with `registerEvent`, `eventFields.ts`, `eventVocabulary.ts`, and
+  `midi-qol.Event.acts.label` / `.sentence` (`test/eventVocabulary.test.ts` requires them).
+- **4b, Hide's base as the 2024 rules** (the Invisible condition, DC kept, hiding-spot rule) with today's per-observer
+  behaviour moved to Midi QOL World as a provider: size it properly first (sketch in *Hide: base and plugin*).
+
+### Stage 5
+
+The rename to Generic Actions across midi, World, DAS HUD and the tests in one pass, stored keys converted by an
+in-page script, when the shared tree has no uncommitted work of another session's. The user also wants the settings
+more prominent than today's Interactions tab (their own tab, or a place in Mechanics).
+
+### Constraints that apply to this work
+
+- Another session (midi-qol-14x-81) works in the same trees. On 2026-12-24 it had uncommitted work in `utils.ts`,
+  `lib/entries/engine.ts`, `bareNames.ts`, `config.ts`, `conditionPhrases.ts`, `entryModel.ts`,
+  `apps/ConditionEditor.ts` and tests 229: ask it before touching those, and commit only one's own files.
+- The user approves each stage and each commit. After a midi change: `npm test`, `npm run build`, `tools/stage.sh`,
+  `npm run surface`, then the narrow batches (74, 167, 198, the hub batches; World 1, 3, 6) on quench-test, never a
+  combat or time advance in tp-game-v5.
+- Open, offered and not asked for: a canvas control on lootable bodies; dropping midi's "found something" line when
+  every find has a card; folding World's `lootProvider` setting into the general provider choice; telling CPR's
+  author that its Search finds nothing.
+
+### From the other session, 2026-12-24 (its work committed, HEAD 7bbc08d4; the rules engine files are free)
+
+- **Rules fail noisily.** An unknown top-level name in a rule's condition or formula, a condition that throws, and a
+  formula reference to nothing under `self`/`source`/`target`/`origin`/`near`/`item`/`entry.item` are each reported
+  once per rule per session (console error, toast, `MidiQOL.entries.problems`). A new top-level name in a rule's data
+  (from the `acts` event or the `act` action) must be added to `RULE_NAMES` in `lib/entries/bareNames.ts`; names under
+  `event.*` need nothing. A select field named `filter` is fine unless the action model declares it a ConditionField.
+- **Stand-in tokens** (`tokenFor(actor, { create: true })`) are no longer among `actor.getDependentTokens()`: find one
+  with `tokenFor`. (Core applied special statuses to the stand-in and threw in `prepareData` when the actor became
+  invisible, which Hide does.)
+- **Identifier lookups** (`identifiedItems`, `effectSource.ts` `itemIdentifier`) fall back to the slugged name for an
+  item with no stored identifier. `services/interactions/registry.ts` `ownChecks` was left alone on purpose (a
+  hand-made "Hide" would start matching `hide`): to decide in stage 3.

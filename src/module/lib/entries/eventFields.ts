@@ -80,6 +80,7 @@ export const MIDI_EVENT_FIELDS: Readonly<Record<string, EventFields>> = {
   spendingReaction: { source: "the creature spending it", fields: { cancel: "a function: the reaction isn't spent" } },
   started: effectEvent, ended: effectEvent,
   turnStart: turn, turnEnd: turn, roundStart: eachCombatant, combatStart: eachCombatant, combatEnd: eachCombatant, originTurnStart: originTurn, originTurnEnd: originTurn,
+  acts: { source: "the creature taking the action", target: "the creature it acts on, when it acts on one", fields: { action: "the action's id (midi-qol.hide, midi-qol.search...)", provider: "what carried it out (absent: the built in way)", variant: "the action's variant, when it has them" } },
   moves: { source: "the mover", fields: { travelled: "feet moved", cost: "movement spent", ...MOVE, forced: "forced movement or a teleport", from: "where it started", to: "where it ended" } },
   reachEntered: { source: "the mover", target: "the bearer (whose reach it entered)", fields: { ...MOVE, reach: "the bearer's reach (feet)" } },
   reachLeft: { source: "the mover", target: "the bearer (whose reach it left)", fields: { ...MOVE, reach: "the bearer's reach (feet)" } },

@@ -10,6 +10,8 @@ import { seesPoints, type ScenePoint } from "../perception/service.js";
 import { defineService, reportServiceProblem } from "../../api/services.js";
 import { defineObjectSurface, objectAccess } from "./objectSurface.js";
 import { economyPolicy } from "../economy/issues.js";
+import { registerCostContributor } from "../economy/cost.js";
+import { collectEntries, runEvent, type EventContext } from "../../lib/entries/engine.js";
 import { confirmUse } from "../../activities/useChecks.js";
 import type { Workflow } from "../../Workflow.js";
 
@@ -183,6 +185,9 @@ function providerFor(context: InteractionContext): ActionProvider | undefined {
   catch (err) { console.warn(`midi-qol | interaction ${context.id}: its provider's applies failed`, err); return undefined; }
 }
 
+/** An action already paid for (a rule's `act`: the feature's own activity cost what it costs): nothing more is charged or asked */
+const paid = (context: InteractionContext) => context.options.paid === true;
+
 /** The provider that uses the creature's own item for an action (midi registers it for Hide and Search) */
 export const ITEM_PROVIDER = "midi-qol.item";
 
@@ -201,7 +206,7 @@ export async function useForAction(context: InteractionContext, activity: Activi
   const { target } = context;
   const targetUuids = target instanceof TokenDocument && target.uuid ? [target.uuid] : [];
   const event = interactionEvent(context);
-  const workflow = await completeActivityUse(activity, { ...(event ? { event } : {}), midiOptions: { targetUuids, workflowOptions: { targetConfirmation: "none", genericAction: context.id } } }, {}, {});
+  const workflow = await completeActivityUse(activity, { ...(event ? { event } : {}), midiOptions: { targetUuids, workflowOptions: { targetConfirmation: "none", genericAction: context.id, ...(paid(context) ? { costPaid: true } : {}) } } }, {}, {});
   return workflow && !workflow.aborted ? workflow : undefined;
 }
 
@@ -432,6 +437,8 @@ function ruleOn(id: string, target: InteractionTarget, kind: InteractionTargetKi
 const gmOnly = (target: InteractionTarget | undefined, kind: InteractionTargetKind) => !game.user?.isGM && !!objectAccess(target, kind)?.gmOnly;
 
 export function registerInteractionBasics() {
+  // A use made to carry out an action already paid for costs nothing
+  registerCostContributor("midi-qol.actionPaid", ({ workflow }) => workflow?.workflowOptions.costPaid ? { action: 0, bonus: 0, reaction: 0 } : undefined, { priority: -100 });
   reachService = defineService<InteractionReachProvider>("interactionReach", { kind: "single",
     label: "midi-qol.Services.Name.interactionReach", description: "midi-qol.Services.About.interactionReach" });
   reachService.register("midi-qol", midiReach, { label: "midi-qol.EntryEditor.Automation.Source.midi", priority: 0 });
@@ -491,7 +498,7 @@ function reasonFor(definition: InteractionDefinition, context: InteractionContex
     const reach = reachReason(context.id, subject, target, context.targetKind, ruleOn(context.id, target, context.targetKind));
     if (reach) return reach;
   }
-  const over = providerFor(context)?.chargesCost ? undefined : overBudget(definition, context);
+  const over = paid(context) || providerFor(context)?.chargesCost ? undefined : overBudget(definition, context);
   if (over && subject.actor && economyPolicy(subject.actor, over.kind) === "enforce") return over.reason;
   try {
     const own = definition.available?.(context);
@@ -565,12 +572,23 @@ export function availableInteractions(subjectRef: TargetRef, targetRef?: TargetR
 
 export interface InteractionResult { done: boolean, reason?: string, result?: unknown }
 
+/** The rule event `acts`: the creature took the action (its rules and those of creatures that watch it are asked) */
+async function raiseActs(context: InteractionContext, provider?: string): Promise<void> {
+  const { subject, target } = context;
+  if (!subject.actor) return;
+  const event: EventContext = { actor: subject.actor, source: subject, ...(target instanceof TokenDocument ? { target } : {}),
+    event: { action: context.id, ...(provider ? { provider } : {}), ...(typeof context.options.variant === "string" ? { variant: context.options.variant } : {}) } };
+  try { if (collectEntries("acts", event).length) await runEvent("acts", event); }
+  catch (err) { console.error(`midi-qol | acts rules of ${subject.name}`, err); }
+}
+
 /**
  * Do an interaction: refused with its reason when it can't be done now
  * @param id the interaction's id, or a variant's offer id (`<id>#<variant>`)
  * @param subjectRef the creature interacting: its token or token document
  * @param targetRef what it acts on: a document or its placeable; none: the subject itself
- * @param options passed to the interaction's definition in its context
+ * @param options passed to the interaction's definition in its context; `paid: true`: already paid for (a rule's
+ *   `act`), so it costs nothing more, whichever way it is carried out
  */
 export async function runInteraction(id: string, subjectRef: TargetRef, targetRef?: TargetRef, options: Record<string, unknown> = {}): Promise<InteractionResult> {
   if (!interactionsEnabled()) return { done: false, reason: label("midi-qol.Interactions.Reason.off") };
@@ -593,25 +611,29 @@ export async function runInteraction(id: string, subjectRef: TargetRef, targetRe
   if (activity) {
     const targetUuids = target instanceof TokenDocument && target.uuid ? [target.uuid] : [];
     const event = interactionEvent(context);
-    const workflow = await completeActivityUse(activity, { ...(event ? { event } : {}), midiOptions: { targetUuids, workflowOptions: { targetConfirmation: "none" } } }, {}, {});
-    return { done: !!workflow && !(workflow as { aborted?: boolean }).aborted, result: workflow };
+    const workflow = await completeActivityUse(activity, { ...(event ? { event } : {}), midiOptions: { targetUuids, workflowOptions: { targetConfirmation: "none", ...(paid(context) ? { costPaid: true } : {}) } } }, {}, {});
+    const done = !!workflow && !(workflow as { aborted?: boolean }).aborted;
+    if (done) await raiseActs(context);
+    return { done, result: workflow };
   }
   // The way the GM chose for it, else its own
   const provider = providerFor(context);
+  const providerId = provider ? storedProviders()[context.id] : undefined;
   if (provider?.chargesCost) {
     const result = await provider.perform(context);
     if (result === false) return { done: false };
     Hooks.callAll("midi-qol.interaction", { id, subject, target, result });
+    await raiseActs(context, providerId);
     return { done: true, result };
   }
   const perform = provider ? provider.perform.bind(provider) : definition.run;
   if (!perform) return { done: false, reason: label("midi-qol.Interactions.Reason.unknown") };
   // An activity's use asks for itself (useChecks)
-  const over = overBudget(definition, context);
+  const over = paid(context) ? undefined : overBudget(definition, context);
   const confirm = over && subject.actor && economyPolicy(subject.actor, over.kind) === "warn" ? CONFIRM[over.kind] : undefined;
   if (confirm && !(await confirmUse(subject.actor, ...confirm))) return { done: false };
   // Before it runs: what it changes may decide the cost
-  const cost = costOf(definition, context);
+  const cost = paid(context) ? {} : costOf(definition, context);
   await expireOnAction(subject.actor, cost);
   const result = await perform(context);
   if (result === false) return { done: false };
@@ -626,6 +648,7 @@ export async function runInteraction(id: string, subjectRef: TargetRef, targetRe
     if (isTracked(subject.actor, key)) await spend(subject.actor, key, { count });
   }
   Hooks.callAll("midi-qol.interaction", { id, subject, target, result });
+  await raiseActs(context, providerId);
   return { done: true, result };
 }
 

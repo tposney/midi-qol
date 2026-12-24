@@ -700,6 +700,7 @@
   ],
   "entryEvents": [
     "action",
+    "acts",
     "area.cover",
     "area.ended",
     "attacked",
@@ -763,6 +764,7 @@
   ],
   "entryActions": [
     "abort",
+    "act",
     "actionSave",
     "ask",
     "bonus",
@@ -781,7 +783,6 @@
     "fails",
     "grantAttacks",
     "heal",
-    "hide",
     "hitDice",
     "macro",
     "modifier",

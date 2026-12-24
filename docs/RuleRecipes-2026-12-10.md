@@ -773,6 +773,33 @@ Items change it with effect changes and rules, not code:
     then: [{ type: "move", push: "@target.attributes.movement.walk", from: "source", to: "target" }] }] }
   ```
 
+### A feature that grants an action (Cunning Action, a monster's bonus-action Hide)
+
+No copy of the action in the feature: its activity costs what the feature costs (a bonus action), and its rule takes
+the action from the catalogue (`MidiQOL.interactions.list()`), already paid for.
+```js
+{ id: "cunning-hide", on: "use.end", do: [{ type: "act", action: "midi-qol.hide" }] }
+{ id: "cunning-dash", on: "use.end", do: [{ type: "act", action: "midi-qol.dash" }] }
+```
+The action is carried out the way the GM chose for it (Config, the action providers box: built in, or the creature's
+own Hide / Search item), with its own refusals (nowhere to hide, out of reach) and nothing more spent: a use the
+provider makes for it costs no action either (`workflowOptions.costPaid`). `to` names what it acts on, for an action
+that acts on something (`{ type: "act", action: "midi-qol.helpAttack", to: "target" }`). `then` / `else`: done, or
+refused. There is no `{ type: "hide" }` and no `{ type: "search" }` reading a use's check any more: the Hide and
+Search actions roll their own checks.
+
+### Reacting to an action a creature takes (a sentry that notices a Hide)
+
+The event `acts` is raised after a generic action is done: `source` is the creature that acted, `target` the creature
+it acted on (when it acted on one), `event.action` the action's id, `event.provider` what carried it out (absent for
+the built in way).
+```js
+// The creature's own rule (an item's rule with no who is its owner's here)
+{ id: "after-hide", on: "acts", if: "event.action === 'midi-qol.hide'", do: [{ type: "effect", mode: "apply", what: "…", to: "self" }] }
+// A watcher: any creature within 60 ft of the rule's creature that takes the Hide action
+{ id: "sentry", on: "acts", who: { is: "near", of: "self", within: 60 }, if: "event.action === 'midi-qol.hide' && !near.isAlly", do: [...] }
+```
+
 ### An activity that takes time (it lasts until it is done or dropped)
 
 No engine concept: an effect on the creature, applied when the activity starts, that says everything.
