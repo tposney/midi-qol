@@ -1,6 +1,6 @@
 import type { Activity } from "../../../globals.js";
 import { Registry } from "../../api/registry.js";
-import { completeActivityUse, measurePointDistance } from "../../utils.js";
+import { completeActivityUse, expireEffects, getAppliedEffects, measurePointDistance } from "../../utils.js";
 import { configSettings } from "../../settings.js";
 import { getDistance } from "../distance/service.js";
 import { budget, isTracked, spend, type BudgetKindId } from "../economy/ledger.js";
@@ -373,6 +373,15 @@ function overBudget(definition: InteractionDefinition, context: InteractionConte
   return undefined;
 }
 
+/** The creature's effects that end when it takes an action (DAE's special durations), as a use ends them: an interaction has no use */
+async function expireOnAction(actor: Actor.Implementation | null | undefined, cost: InteractionCost): Promise<void> {
+  const ends = [cost.action || cost.object ? "Turn Action" : "", cost.bonus ? "Bonus Action" : "", cost.reaction ? "Reaction" : ""].filter(Boolean);
+  if (!actor || !ends.length) return;
+  const effects = getAppliedEffects(actor, { includeEnchantments: true })
+    .filter(effect => (effect.flags?.dae?.specialDuration as string[] | undefined)?.some(special => special === "1Action" || ends.includes(special)));
+  if (effects.length) await expireEffects(actor, effects, { "expiry-reason": `midi-qol:${ends}` });
+}
+
 const CONFIRM: Partial<Record<BudgetKindId, [string, string]>> = {
   action: ["midi-qol.EnforceActions.Name", "midi-qol.EnforceActions.Content"],
   bonus: ["midi-qol.EnforceBonusActions.Name", "midi-qol.EnforceBonusActions.Content"],
@@ -501,6 +510,7 @@ export async function runInteraction(id: string, subjectRef: TargetRef, targetRe
   if (confirm && !(await confirmUse(subject.actor, ...confirm))) return { done: false };
   // Before it runs: what it changes may decide the cost
   const cost = costOf(definition, context);
+  await expireOnAction(subject.actor, cost);
   const result = await definition.run(context);
   if (result === false) return { done: false };
   for (const [key, count] of Object.entries(cost) as [BudgetKindId | "object", number][]) {

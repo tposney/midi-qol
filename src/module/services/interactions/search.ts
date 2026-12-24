@@ -2,6 +2,7 @@ import { askOwner, yesNo } from "../../lib/askOwner.js";
 import type { Activity } from "../../../globals.js";
 import { defineService, entries, register, reportServiceProblem } from "../../api/services.js";
 import { getSpeaker, isAutoFastForward, configLabel } from "../../utils.js";
+import { combatOfToken } from "../../lib/tokenResolver.js";
 import { configSettings } from "../../settings.js";
 import { unTimedExecuteAsGM, preferredActiveGM } from "../../GMAction.js";
 import { endHide, hiddenDC, hidingCondition, DEFAULT_DC as HIDE_DC } from "../../lib/hiding.js";
@@ -18,6 +19,20 @@ import { interactionEvent, reachReason, searchSkills, type InteractionContext, t
  */
 
 export const SEARCH_ID = "midi-qol.search";
+/**
+ * A status a module may define (CONFIG.statusEffects): searching that takes time. While it is defined, Search out of
+ * combat gives the searcher this status and no check now. The status is the module's whole account of it (how long it
+ * lasts, what ends it early, and its own rules that search as its time passes or when it has run out).
+ */
+export const SEARCHING = "searching";
+const takesTime = (subject: TokenDocument.Implementation) => !combatOfToken(subject) && CONFIG.statusEffects.some(status => status.id === SEARCHING);
+
+/** The status as an ordinary effect, not the status toggled (dnd5e makes a toggled status a condition, which sheets list only for the conditions proper) */
+async function startSearching(subject: TokenDocument.Implementation): Promise<undefined> {
+  const { _id, ...data } = (await ActiveEffect.implementation.fromStatusEffect(SEARCHING)).toObject();
+  await subject.actor?.createEmbeddedDocuments("ActiveEffect", [{ ...data, type: "base" }]);
+  return undefined;
+}
 
 export interface SearchCandidate {
   /** Unique in one search (for the messages) */
@@ -66,12 +81,18 @@ export function searchCandidates(searcher: TokenDocument.Implementation): Search
 const say = (key: string, data?: Record<string, string>) => (data ? game.i18n?.format(`midi-qol.Interactions.${key}`, data) : game.i18n?.localize(`midi-qol.Interactions.${key}`)) ?? key;
 const skillLabel = (skill: string) => configLabel("skill", skill);
 
-/** The searcher's skill among `skills`: the caller's (options.skill); the first when this user's skill rolls are fast-forwarded or there is one; else asked */
-async function chooseSkill(context: InteractionContext, skills = searchSkills()): Promise<string | undefined> {
+/** The skill when there is nothing to ask: the caller's (options.skill); for a user whose skill rolls are fast-forwarded,
+ * or with one skill, Perception (the Search's own check) when allowed, else the first */
+function unasked(context: InteractionContext, skills: string[]): string | undefined {
   const given = context.options.skill;
   if (typeof given === "string" && skills.includes(given)) return given;
-  // Not asked: Perception, the Search's own check, when allowed (the setting's order is the form's, not a preference)
-  if (isAutoFastForward("skill") || skills.length === 1) return skills.includes("prc") ? "prc" : skills[0];
+  return isAutoFastForward("skill") || skills.length < 2 ? (skills.includes("prc") ? "prc" : skills[0]) : undefined;
+}
+
+/** Which of the Search item's activities, by skill: asked, unless there is nothing to ask */
+async function chooseSkill(context: InteractionContext, skills: string[]): Promise<string | undefined> {
+  const skill = unasked(context, skills);
+  if (skill || !skills.length) return skill;
   const choice = await askOwner<string>(context.subject.actor, { user: game.user, kind: "choice", title: say("Search.name"),
     content: `<p>${say("Search.chooseSkill")}</p>`,
     buttons: skills.map((skill, i) => ({ action: skill, label: skillLabel(skill), default: i === 0 })),
@@ -79,13 +100,14 @@ async function chooseSkill(context: InteractionContext, skills = searchSkills())
   return choice ?? undefined;
 }
 
-type SkillRoll = { total?: number } | undefined;
+type SkillRoll = { total?: number, options?: { midiChosenId?: string } } | undefined;
 
 /**
  * The searcher's own Search item (system.identifier `search`): the check activity for the skill it searches with, among
  * the item's allowed ones (searchSkills); none: the interaction's own roll; false: the choice was cancelled
  */
 export async function searchActivity(context: InteractionContext): Promise<Activity | null | false> {
+  if (takesTime(context.subject)) return null;
   // @ts-expect-error no dnd5e-types
   const item = context.subject.actor?.items.find(i => i.system.identifier === "search");
   const allowed = searchSkills();
@@ -102,12 +124,16 @@ export async function searchActivity(context: InteractionContext): Promise<Activ
 
 export async function runSearch(context: InteractionContext): Promise<false | undefined> {
   const { subject } = context;
-  const skill = await chooseSkill(context);
-  if (!skill) return false;
+  if (takesTime(subject)) return startSearching(subject);
+  // The skill is chosen in the roll's own dialog (midi's roll of several skills has a skill select), not asked first
+  const allowed = searchSkills(), one = unasked(context, allowed);
+  const skills = one ? [one] : allowed;
+  if (!skills.length) return false;
   const roller = subject.actor as unknown as { rollSkill(config: object, dialog?: object): Promise<SkillRoll[] | null> };
-  const roll = (await roller.rollSkill({ skill, event: interactionEvent(context) }))?.[0];
+  const roll = (await roller.rollSkill({ skill: skills[0], ...(skills.length > 1 ? { midiOptions: { rollSkills: skills } } : {}), event: interactionEvent(context) }))?.[0];
   if (!roll) return false;
-  await resolveSearch(subject, skill, roll.total ?? 0);
+  // Judged by the skill rolled, and only that one
+  await resolveSearch(subject, roll.options?.midiChosenId ?? skills[0], roll.total ?? 0);
   return undefined;
 }
 
@@ -127,17 +153,20 @@ async function gmConfirms(data: ConfirmData): Promise<boolean> {
  * @param subject the searching creature's token
  * @param skill the skill searched with (prc, inv)
  * @param total the check's total
+ * @param quiet only what is found is said (one of many checks)
  */
-export async function resolveSearch(subject: TokenDocument.Implementation, skill: string, total: number): Promise<{ found: SearchCandidate[], missed: SearchCandidate[] }> {
+export async function resolveSearch(subject: TokenDocument.Implementation, skill: string | Record<string, number>, total = 0, quiet = false): Promise<{ found: SearchCandidate[], missed: SearchCandidate[] }> {
   const actor = subject.actor!;
   const candidates = searchCandidates(subject);
-  // A skill the GM doesn't allow for searching finds nothing
-  const allowed = searchSkills().includes(skill);
-  const finds = (candidate: SearchCandidate) => allowed && (candidate.skills ?? ["prc"]).includes(skill) && total >= candidate.dc;
+  // One check's skill and total, or a score per skill. A skill the GM doesn't allow for searching finds nothing
+  const scores = Object.fromEntries(Object.entries(typeof skill === "string" ? { [skill]: total } : skill).filter(([id]) => searchSkills().includes(id)));
+  const usable = (candidate: SearchCandidate) => (candidate.skills ?? ["prc"]).filter(id => id in scores);
+  const finds = (candidate: SearchCandidate) => usable(candidate).some(id => scores[id] >= candidate.dc);
+  const searchedWith = { skill: Object.keys(scores).map(skillLabel).join(", "), total: Object.values(scores).join(", ") };
   let found = candidates.filter(finds);
   const missed = candidates.filter(candidate => !finds(candidate));
   const list = (from: SearchCandidate[]) => from.map(c => `${c.label} (DC ${c.dc})`).join(", ");
-  if (found.length && !(await gmConfirms({ text: say("Search.confirm", { name: actor.name ?? "", skill: skillLabel(skill), total: String(total), found: list(found) }) }))) {
+  if (found.length && !(await gmConfirms({ text: say("Search.confirm", { name: actor.name ?? "", ...searchedWith, found: list(found) }) }))) {
     missed.push(...found);
     found = [];
   }
@@ -146,12 +175,12 @@ export async function resolveSearch(subject: TokenDocument.Implementation, skill
     catch (err) { reportServiceProblem("searchables", candidate.id, "found() failed", err); }
   }
   const content = found.length ? say("Search.found", { name: actor.name ?? "", found: found.map(c => c.label).join(", ") }) : say("Search.none", { name: actor.name ?? "" });
-  await ChatMessage.create({ speaker: getSpeaker(actor), content: `<p>${content}</p>` });
-  if (missed.length) {
-    const misses = missed.map(c => `${c.label} (DC ${c.dc}${(c.skills ?? ["prc"]).includes(skill) ? "" : `, ${(c.skills ?? ["prc"]).map(skillLabel).join("/")}`})`).join(", ");
+  if (!quiet || found.length) await ChatMessage.create({ speaker: getSpeaker(actor), content: `<p>${content}</p>` });
+  if (missed.length && !quiet) {
+    const misses = missed.map(c => `${c.label} (DC ${c.dc}${usable(c).length ? "" : `, ${(c.skills ?? ["prc"]).map(skillLabel).join("/")}`})`).join(", ");
     // The GM's log only: made by the GM, so the searcher (a whisper's author sees it) never learns something was missed
     const chatData = { speaker: getSpeaker(actor), whisper: game.users!.filter(u => u.isGM).map(u => u.id!),
-      content: `<p>${say("Search.missed", { name: actor.name ?? "", skill: skillLabel(skill), total: String(total), missed: misses })}</p>` };
+      content: `<p>${say("Search.missed", { name: actor.name ?? "", ...searchedWith, missed: misses })}</p>` };
     if (game.user?.isGM) await ChatMessage.create(chatData);
     else await unTimedExecuteAsGM("createChatMessage", { chatData });
   }

@@ -233,7 +233,7 @@ export function registerMidiActionModels(): void {
     only: select(F("countOnly"), words("count", "only", ["reset"])) }), { counts: "saves" });
   // Hiding (with the user's check's total, or dc, as the DC to find it) and Search with the user's check
   model("hide", () => ({ dc: formula(F("hideDC"), true) }), {}, "dc?");
-  model("search", () => ({}));
+  model("search", () => ({ take: formula(F("searchTake"), true), rolls: formula(F("searchRolls"), true) }));
   model("update", () => ({ to: to("update", ["self", "target", "targets", "source", "origin"]),
     document: select(F("updateDocument"), words("update", "document", ["actor", "token", "item"])), field: str(F("updateField")), value: formula(F("value")),
     delete: bool("DND5E.ItemDelete") }),

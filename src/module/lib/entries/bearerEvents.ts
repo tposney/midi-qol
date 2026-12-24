@@ -1,6 +1,6 @@
 import { tokenFor } from "../tokenResolver.js";
 import type { Workflow } from "../../Workflow.js";
-import { collectEntries, registerEvent, runEffectEvent, runEvent, type EventContext } from "./engine.js";
+import { collectEntries, keyResponders, registerEvent, runEffectEvent, runEvent, type EventContext } from "./engine.js";
 import { raiseCreatureCue } from "../cues.js";
 import { intercept, onFact } from "../../api/contracts.js";
 import type { ReactionSpendPoint } from "../creaturePoints.js";
@@ -49,11 +49,36 @@ function effectBearer(effect: ActiveEffect.Implementation): Actor.Implementation
 }
 
 /** The effect ends (deleted, or disabled: DAE's Mark Expired): its own `ended` entries, on the active GM */
-function onEffectEnded(effect: ActiveEffect.Implementation) {
+function onEffectEnded(effect: ActiveEffect.Implementation, options?: { "expiry-reason"?: string }) {
   if (!game.user?.isActiveGM) return;
   const bearer = effectBearer(effect);
   if (!bearer) return;
-  void runEffectEvent("ended", effect, bearer).catch(err => console.warn(`midi-qol | ended entries of ${effect.name}`, err));
+  // Why (DAE's expiry reason on the delete), and whether its time ran out rather than something ending it early
+  const reason = options?.["expiry-reason"] ?? "";
+  // After what the time that ended it brought (its timePassed entries)
+  void (passing.get(effect) ?? Promise.resolve()).then(() => runEffectEvent("ended", effect, bearer, { reason, expired: reason.startsWith("duration-expired") }))
+    .catch(err => console.warn(`midi-qol | ended entries of ${effect.name}`, err));
+}
+
+const passing = new WeakMap<ActiveEffect.Implementation, Promise<unknown>>();
+
+/**
+ * World time passed: the `timePassed` entries of the effects that have one (the registry's, no search), on the active
+ * GM. event.minutes: the whole minutes of the effect's own time completed by it.
+ */
+function onTimePassed(time: number, delta: number) {
+  if (!(delta > 0) || !game.user?.isActiveGM) return;
+  for (const uuid of keyResponders("timePassed") ?? []) {
+    const effect = fromUuidSync(uuid, { strict: false });
+    const bearer = effect instanceof ActiveEffect && !effect.disabled ? effectBearer(effect) : undefined;
+    if (!bearer) continue;
+    const { start, duration } = effect as unknown as { start?: { time?: number }, duration: { seconds?: number | null } };
+    const from = start?.time ?? time - delta;
+    const at = (t: number) => Math.max(0, Math.min(t - from, duration.seconds ?? Infinity));
+    const event = { minutes: Math.floor(at(time) / 60) - Math.floor(at(time - delta) / 60) };
+    passing.set(effect as ActiveEffect.Implementation, runEffectEvent("timePassed", effect as ActiveEffect.Implementation, bearer, event)
+      .catch(err => console.warn(`midi-qol | timePassed entries of ${(effect as ActiveEffect.Implementation).name}`, err)));
+  }
 }
 
 /** The effect starts (created on a creature, or switched back on): its own `started` entries, on the active GM */
@@ -113,8 +138,10 @@ export function registerBearerEvents() {
   }, { priority: USE_ORDER.rules });
   onFact<HpChanged>("creature.hp.changed", "midi-qol.bearerEvents", onHpChanged, { on: "all" });
   Hooks.on("createActiveEffect", effect => { onCreateEffect(effect); onEffectStarted(effect); });
-  registerEvent("ended", { label: "The effect holding the entry ends (deleted or disabled)" });
-  Hooks.on("deleteActiveEffect", effect => onEffectEnded(effect));
+  registerEvent("ended", { label: "The effect holding the entry ends (deleted or disabled; event.reason: why, event.expired: its time ran out)" });
+  Hooks.on("deleteActiveEffect", (effect, options) => onEffectEnded(effect, options as { "expiry-reason"?: string }));
+  registerEvent("timePassed", { label: "World time passes while the effect holding the entry lasts (event.minutes: whole minutes of its time completed)" });
+  Hooks.on("updateWorldTime", onTimePassed);
   registerEvent("started", { label: "The effect holding the entry starts (applied, or switched back on)" });
   Hooks.on("updateActiveEffect", (effect, changes) => {
     const disabled = (changes as { disabled?: boolean }).disabled;

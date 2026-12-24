@@ -3797,6 +3797,8 @@
   "midi-qol.Entries.Option.update.document.actor": "actor",
   "midi-qol.Entries.Option.update.document.token": "token",
   "midi-qol.Entries.Field.hideDC": "DC to find (default: the check's total)",
+  "midi-qol.Entries.Field.searchTake": "Taking this on the die (no check: 20 is take 20)",
+  "midi-qol.Entries.Field.searchRolls": "Checks made unseen: the best counts, only a find is said",
   "midi-qol.Entries.Action.abort": "Abort the use",
   "midi-qol.Entries.Action.tell": "Tell (a chat message)",
   "midi-qol.Entries.Field.tellPage": "Journal page (uuid)",

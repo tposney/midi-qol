@@ -705,6 +705,45 @@ Items change it with effect changes and rules, not code:
     then: [{ type: "move", push: "@target.attributes.movement.walk", from: "source", to: "target" }] }] }
   ```
 
+### An activity that takes time (it lasts until it is done or dropped)
+
+No engine concept: an effect on the creature, applied when the activity starts, that says everything.
+
+- **How long**: the effect's duration. It ends as world time passes.
+- **Dropped**: DAE special durations. *Combat Starts* and *Joins Combat* (a fight), *Turn Action* and *Bonus Action*
+  (it takes an action: uses and interactions both end them), *Is Moved* (it walks off). Give it *Expiry Mode* Delete so it is deleted, not marked
+  expired, whatever the world's settings.
+- **The result, only when the time ran out**: the effect's own rule (the effect's `flags.midi-qol.entries`, not a
+  change, which would be its bearer's rule) on `ended`, with `if: "event.expired"`. `event.reason` is DAE's expiry
+  reason (`duration-expired:…` when time ran out; `combat-start`, `join-combat`, `midi-qol:Turn Action`… otherwise).
+- **Something as its time passes**: the effect's own rule on `timePassed`, raised each time the world's clock advances
+  while the effect lasts. `event.minutes` is the whole minutes of its time completed by the advance (30 seconds twice:
+  0, then 1; ten minutes at once: 10; never beyond its duration). The `ended` rule runs after the last `timePassed` one.
+
+Example (Midi QOL World's Searching: 10 minutes, a check each minute, a line at the end; its Searching thoroughly is 20
+minutes with the one rule `{ on: "ended", if: "event.expired", do: [{ type: "search", take: "20" }] }`):
+```js
+{
+  duration: { value: 10, units: "minutes" },
+  flags: {
+    dae: { specialDuration: ["combatStart", "joinCombat", "Turn Action", "Bonus Action", "isMoved"], expiryMode: "delete" },
+    "midi-qol": { entries: [
+      { id: "searching", on: "timePassed", if: "event.minutes > 0", do: [{ type: "search", rolls: "@event.minutes" }] },
+      { id: "searched", on: "ended", if: "event.expired", do: [{ type: "tell", to: "all", text: "Has finished searching." }] }
+    ] }
+  }
+}
+```
+`{ type: "search", rolls: N }` makes N checks with each skill allowed for searching, with no check message; the best
+counts and only a find is said. `{ type: "search", take: 20 }` makes no check: 20 plus each skill's bonus. Midi's
+Search, out of combat, gives the searcher the status with id `searching` when one is defined (`CONFIG.statusEffects`),
+as an ordinary effect, in place of a check. Add or remove a status by id (`CONFIG.statusEffects.searching = …`,
+`delete CONFIG.statusEffects.searching`), never with `splice`: Foundry 14's list drops the id of every status after
+one spliced out, and `ActiveEffect.fromStatusEffect` then fails for them.
+
+To stop the creature acting meanwhile instead of letting an action end the effect, there is no rules-only way out of
+combat: budgets (`flags.midi-qol.actions.actionsMax` override `0`) are only enforced in a fight.
+
 ## Choices made as a spell is cast (Metamagic)
 
 The Sorcerer's Metamagic options are overlays (`overlays/Classes/Sorcerer/Metamagic Options`), one rule each, on the
