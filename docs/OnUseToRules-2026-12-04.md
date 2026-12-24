@@ -101,7 +101,7 @@ the wiki's [Rules](https://github.com/tposney/midi-qol/wiki/midi-next-Rules) pag
 | at `postActiveEffects`, applied Prone to targets that failed the save | `{ id: "prone", on: "use.target.saveFailed", do: [{ type: "effect", mode: "apply", what: "prone", to: "target" }] }` |
 | at `isHit` on the target's effect, added the caster's 1d6 (Hex) | on the effect: `{ id: "hex", on: "hit", if: "source.actor?.uuid === origin.actor?.uuid", do: [{ type: "damage", formula: "1d6", damageType: "necrotic", to: "target" }] }` |
 | once a turn, extra damage on a hit (a flag tracked by hand) | add `limit: { per: "turn" }` to the rule |
-| at `preambleComplete`, swapped radiant for necrotic for an evil caster | `{ id: "evil", on: "use.configure", if: "/evil/i.test(details.alignment ?? '')", do: [{ type: "change", retype: { from: ["radiant"], to: "necrotic" } }] }` |
+| at `preambleComplete`, swapped radiant for necrotic for an evil caster | `{ id: "evil", on: "use.configure", if: "/evil/i.test(self.details.alignment ?? '')", do: [{ type: "change", retype: { from: ["radiant"], to: "necrotic" } }] }` |
 | an OverTime change: a save at turn end, ending the effect | on the effect: `{ id: "escape", on: "turnEnd", do: [{ type: "save", ability: ["con"], dc: "15", ifSaved: [{ type: "end" }] }] }` |
 | a reaction macro reducing damage taken by 5 | `{ id: "ward", on: "damaging", offer: "reaction", do: [{ type: "damageChange", stage: "flatReduction", amount: "-5" }] }` |
 | `isDamaged` on an actor's feature, healing at turn start unless fire hit it | on the effect: `{ id: "regen", on: "turnStart", if: "!((takenSinceTurn.fire ?? 0) > 0)", do: [{ type: "heal", formula: "10", to: "self" }] }` |

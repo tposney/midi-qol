@@ -1131,7 +1131,7 @@ turn started.
 {
   id: "regeneration",
   on: "turnStart",
-  if: "attributes.hp.value < attributes.hp.effectiveMax && !((takenSinceTurn.fire ?? 0) > 0 || (takenSinceTurn.acid ?? 0) > 0)",
+  if: "self.attributes.hp.value < self.attributes.hp.effectiveMax && !((takenSinceTurn.fire ?? 0) > 0 || (takenSinceTurn.acid ?? 0) > 0)",
   do: [{ type: "use", activity: "5cGvjZJIJVicjJ3d", to: "self" }]
 }
 ```
