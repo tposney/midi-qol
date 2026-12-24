@@ -19,6 +19,7 @@ import { planConditionRemoval, type EffectFacts } from "./conditionRemoval.js";
 import { isEffectFilter, judgeEffect, type EffectFilter, type EffectFacts as FilterFacts } from "./effectFilter.js";
 import { directRoll } from "./activityActions.js";
 import { MODULE_ID } from "../../../midi-qol.js";
+import { withRuleValues } from "./namedValues.js";
 import { effectsFromUserItems } from "../tags.js";
 
 /*
@@ -460,6 +461,13 @@ async function effectAction(run: ActionRun) {
       }
       foundry.utils.setProperty(data, "flags.dnd5e.dependentOn", parent.uuid);
     }
+    // The rule's numbers in the copy's changes (@rolls.<as>, @counts.<name>, @taken.<type>): what they are now
+    const changes: unknown = foundry.utils.getProperty(data, "system.changes");
+    for (const change of Array.isArray(changes) ? changes as { value?: unknown }[] : [])
+      if (typeof change.value === "string") change.value = withRuleValues(change.value, run.conditionData);
+    // And carried on the copy, for its own rules (rolls.<as>)
+    const carried = Object.entries((run.conditionData.rolls ?? {}) as Record<string, unknown>).filter(([, value]) => typeof value === "number");
+    if (carried.length) foundry.utils.setProperty(data, `flags.${MODULE_ID}.rolls`, Object.fromEntries(carried));
     await unTimedExecuteAsGM("createEffects", { actorUuid: actor.uuid, effects: [data] });
   }
 }

@@ -14,7 +14,8 @@ import { isTracked, spend } from "../../services/economy/ledger.js";
 import { onTurnEvent } from "../turnEvents.js";
 import { actorEffectEntries, conditionDataFor, entryHolds, registerAction, registerEvent, takeEntry, type ActionResult, type ActionRun, type EventContext } from "./engine.js";
 import { areaSnapshot, type AreaSnapshot } from "./areaEvents.js";
-import { updateDocument } from "../../GMAction.js";
+import { deleteDocuments, updateDocument } from "../../GMAction.js";
+import { withRuleValues } from "./namedValues.js";
 import type { FoundEntry } from "./types.js";
 import { activityOf, entryItem } from "./config.js";
 import { actorsFor, withActivityModifiers } from "./useEvents.js";
@@ -453,7 +454,7 @@ async function showAction(run: ActionRun): Promise<void> {
 const MOVED = new Set(["x", "y", "rotation"]);
 
 /** Why a document's field can't be set once: not stored (prepared only), calculated when unset, or a token's position */
-function unsettable(document: Actor.Implementation | TokenDocument.Implementation, path: string): string | undefined {
+function unsettable(document: Actor.Implementation | TokenDocument.Implementation | Item.Implementation, path: string): string | undefined {
   if (document instanceof TokenDocument && MOVED.has(path)) return "a token's position: the move action";
   const system = path.startsWith("system.") ? (document as { system?: { schema?: foundry.data.fields.SchemaField.Any } }).system?.schema : undefined;
   const field = system ? system.getField(path.slice("system.".length)) : document.schema.getField(path);
@@ -465,27 +466,35 @@ function unsettable(document: Actor.Implementation | TokenDocument.Implementatio
 
 /**
  * `{ type: "update", to?, document?, field, value }`: one stored field of the subjects' actors (their tokens with
- * `document: "token"`) set once to `value`, a formula on the subject's roll data (a true/false or text field: as written)
+ * `document: "token"`) set once to `value`, a formula on the subject's roll data (a true/false or text field: as
+ * written) with the rule's numbers in place (`@rolls.<as>`, `@counts.<name>`, `@taken.<type>`). `document: "item"`:
+ * the rule's own item, whoever the subjects are; with `delete: true` the item is deleted
  */
 async function updateAction(run: ActionRun): Promise<void> {
   const path = run.action.field;
-  if (typeof path !== "string" || !path) return;
+  const item = run.action.document === "item" ? entryItem(run.found) : undefined;
+  if (run.action.document === "item" && run.action.delete === true) {
+    if (item?.actor && item.id) await deleteDocuments(item.actor, "Item", [item.id]);
+    return;
+  }
+  if (typeof path !== "string" || !path || (run.action.document === "item" && !item)) return;
   const near = run.context.target ?? tokenFor(run.found.actor ?? run.context.actor) ?? null;
-  const actors = typeof run.action.to === "string" ? actorsFor(run.action.to, run, "target")
+  const actors = item ? [item.actor ?? run.found.actor ?? run.context.actor].filter((a): a is Actor.Implementation => !!a)
+    : typeof run.action.to === "string" ? actorsFor(run.action.to, run, "target")
     : subjectsOf(run).map(token => token.actor).filter((a): a is Actor.Implementation => !!a);
   for (const actor of actors) {
-    const document = run.action.document === "token" ? tokenFor(actor, { near }) : actor;
+    const document = item ?? (run.action.document === "token" ? tokenFor(actor, { near }) : actor);
     if (!document) continue;
     const refused = unsettable(document, path);
     if (refused) {
       console.warn(`midi-qol | entry ${run.found.entry.id}: update ${path} refused (${refused})`);
       return;
     }
-    const raw = run.action.value ?? "";
+    const raw = withRuleValues(String(run.action.value ?? ""), run.conditionData);
     const current = foundry.utils.getProperty(document, path);
-    const value = typeof current === "boolean" ? String(raw) === "true"
-      : typeof current === "string" ? String(raw)
-      : (await new Roll(String(raw), actor.getRollData()).evaluate()).total;
+    const value = typeof current === "boolean" ? raw === "true"
+      : typeof current === "string" ? raw
+      : (await new Roll(raw, actor.getRollData()).evaluate()).total;
     await updateDocument(document, { [path]: value });
   }
 }

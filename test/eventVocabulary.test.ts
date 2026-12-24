@@ -6,7 +6,8 @@ const lang = JSON.parse(readFileSync("lang/en.json", "utf8")) as Record<string, 
 
 describe("midi's event vocabulary", () => {
   it("every event has its list label and its sentence", () => {
-    const missing = Object.keys(MIDI_EVENTS).flatMap(id => ["label", "sentence"].filter(form => !lang[`midi-qol.Event.${id}.${form}`]).map(form => `${id}.${form}`));
+    // A wording may name another key for a word (core's own words for combatStart / combatEnd)
+    const missing = Object.entries(MIDI_EVENTS).flatMap(([id, w]) => (["label", "sentence"] as const).filter(form => !w[form] && !lang[`midi-qol.Event.${id}.${form}`]).map(form => `${id}.${form}`));
     expect(missing).toEqual([]);
   });
   it("every step of a use has its lead-in", () => {

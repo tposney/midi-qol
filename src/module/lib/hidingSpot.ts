@@ -33,6 +33,11 @@ export function lightLevelAt(point: ElevatedPoint): LightLevel {
   return level;
 }
 
+/** The light where a creature stands (its centre) */
+export function lightLevelOf(token: TokenDocument.Implementation): LightLevel {
+  return lightLevelAt(centre(token));
+}
+
 function centre(token: TokenDocument.Implementation): ElevatedPoint {
   const drawn = token.object?.center, size = canvas?.grid?.size ?? 100;
   return { x: drawn?.x ?? token.x + (token.width ?? 1) * size / 2, y: drawn?.y ?? token.y + (token.height ?? 1) * size / 2, elevation: token.elevation ?? 0 };

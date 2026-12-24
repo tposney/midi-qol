@@ -7,7 +7,7 @@ import type { DamageDescription } from "../../globals.js";
  * list, the effects that name the card), so it reads the same in flight and rebuilt from the card. Read-only.
  */
 
-export interface AttackOutcome { hit: boolean, critical: boolean, fumble: boolean, natural?: number, total?: number, ac?: number, by?: number }
+export interface AttackOutcome { hit: boolean, critical: boolean, fumble: boolean, mode: "advantage" | "disadvantage" | "normal", natural?: number, total?: number, ac?: number, by?: number }
 export interface SaveOutcome { ability?: string, success: boolean, critical: boolean, fumble: boolean, natural?: number, total?: number, dc?: number }
 export interface DamageOutcome {
   /** By type, as rolled */
@@ -109,6 +109,7 @@ export function outcomes(workflow: Workflow): Map<string, TargetOutcome> {
       outcome.attack = {
         hit: workflow.hitTargets.has(token) || workflow.hitTargetsEC.has(token),
         critical: !!workflow.isCritical, fumble: !!workflow.isFumble,
+        mode: workflow.advantage && !workflow.disadvantage ? "advantage" : workflow.disadvantage && !workflow.advantage ? "disadvantage" : "normal",
         natural: naturalOf(attackRoll), total, ac,
         by: total !== undefined && ac !== undefined ? total - ac : undefined
       };

@@ -6678,6 +6678,11 @@ export class Workflow {
     return totals;
   }
 
+  /** A named contribution's rolls (a rule's damage `as`): their dice, for dice.faces */
+  contributionRolls(name: string): Roll[] {
+    return this.#contributions.flatMap(c => c.rolls).filter(roll => foundry.utils.getProperty(roll, `options.${MODULE_ID}.contribution.name`) === name);
+  }
+
   /**
    * The damageContributions service's damage, each rolled (rollContribution), in the damage roll step.
    */

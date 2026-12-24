@@ -8,6 +8,7 @@ import { checkWallCollision, tokenSourceCenter } from "../../utils.js";
 import { getDistance } from "../../services/distance/service.js";
 import { ledger } from "../../services/economy/ledger.js";
 import { outcomes } from "../outcomes.js";
+import { lightLevelOf } from "../hidingSpot.js";
 import { useView } from "../tags.js";
 import type { FoundEntry } from "./types.js";
 import type { EventContext } from "./engine.js";
@@ -168,6 +169,12 @@ export function duplicates(roll: Roll | undefined | null, faces?: number): boole
   return false;
 }
 
+/** The numbers the dice of `size` faces show in a roll or rolls (every die when no size is given), those that count */
+export function faces(rolls: Roll | Roll[] | undefined | null, size?: number): number[] {
+  return [rolls ?? []].flat().flatMap(roll => roll.dice).filter(die => size === undefined || die.faces === size)
+    .flatMap(die => die.results.filter(result => result.active && !result.discarded).map(result => result.result));
+}
+
 function economyView(actor: Actor.Implementation | undefined): Record<string, unknown> {
   const view: Record<string, unknown> = {};
   Object.defineProperty(view, "used", { enumerable: true, get: () => {
@@ -198,7 +205,10 @@ export function entryConditionExtras(f: FoundEntry, context: EventContext, apply
     inside: insideHelper,
     // fitsInside(a, b): a fits in the room left inside b
     fitsInside: (a: TokenLike, b: TokenLike) => { const inner = tokenDocumentOf(a), outer = tokenDocumentOf(b); return !!inner && !!outer && fitsInside(inner, outer); },
-    dice: { duplicates }
+    // light(a): "bright", "dim" or "dark" where a stands, on the scene this client views
+    light: (a: TokenLike) => { const token = tokenDocumentOf(a); return token ? lightLevelOf(token) : undefined; },
+    // faces: also a named contribution's dice (a rule's damage `as`)
+    dice: { duplicates, faces: (roll: Roll | Roll[] | string | null | undefined, size?: number) => faces(typeof roll === "string" ? workflow?.contributionRolls(roll) : roll, size) }
   };
   if (workflow) {
     extra.use = useView(workflow);

@@ -135,7 +135,7 @@ export function registerMidiActionModels(): void {
     to: to("heal", ["target", "targets", "self", "source"]), label: label() }), { formula: "1d6" });
   model("move", () => ({ push: formula(F("push"), true), pull: formula(F("pull"), true), slide: formula(F("slide"), true), angle: num(F("angle")),
     from: whom(F("from"), moveFrom), to: to("move", ["target", "targets", "self", "source"]),
-    place: select(F("place"), words("move", "place", ["inside", "beside", "outside"])) }), { push: 10 }, "place,pull?,slide?");
+    place: select(F("place"), words("move", "place", ["inside", "beside", "outside"])), as: str(F("rollAs")) }), { push: 10 }, "place,pull?,slide?");
   model("opportunityAttack", () => ({}));
   model("reactionOffers", () => ({ replace: bool(F("offersReplace")), keep: str(F("offersKeep")), remove: str(F("offersRemove")), add: str(F("offersAdd")) }), {}, "replace?,keep?,remove?");
   model("end", () => ({}));
@@ -235,7 +235,8 @@ export function registerMidiActionModels(): void {
   model("hide", () => ({ dc: formula(F("hideDC"), true) }), {}, "dc?");
   model("search", () => ({}));
   model("update", () => ({ to: to("update", ["self", "target", "targets", "source", "origin"]),
-    document: select(F("updateDocument"), words("update", "document", ["actor", "token"])), field: str(F("updateField")), value: formula(F("value")) }),
+    document: select(F("updateDocument"), words("update", "document", ["actor", "token", "item"])), field: str(F("updateField")), value: formula(F("value")),
+    delete: bool("DND5E.ItemDelete") }),
     { field: "", value: "0" });
   // The items a choice picked ("@choices.<id>") or uuids, let go of by each creature (the itemDrop service)
   model("drop", () => ({ to: to("drop", ["self", "target", "targets", "source"]), what: str(F("dropWhat")) }), { what: "@choices." });

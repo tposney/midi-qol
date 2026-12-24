@@ -211,8 +211,8 @@ export function initPatching() {
   const turnOf = (combatant: Combatant.Implementation) => combatant.token ? { target: combatant.token as TokenDocument.Implementation } : {};
   onTurnEvent("turnStart", "midi-qol.entries.origin", ({ combat, combatant }) => combatant?.actor ? runEvent("originTurnStart", { actor: combatant.actor, combat }).then(() => undefined) : undefined, { priority: 90, uncapped: true });
   onTurnEvent("turnEnd", "midi-qol.entries.origin", ({ combat, combatant }) => combatant?.actor ? runEvent("originTurnEnd", { actor: combatant.actor, combat }).then(() => undefined) : undefined, { priority: 90, uncapped: true });
-  onTurnEvent("roundStart", "midi-qol.entries.round", async ({ combat }) => {
-    for (const combatant of combat.combatants) if (combatant.actor) await runEvent("roundStart", { actor: combatant.actor, combat, ...turnOf(combatant) });
+  for (const id of ["roundStart", "combatStart", "combatEnd"] as const) onTurnEvent(id, `midi-qol.entries.${id}`, async ({ combat }) => {
+    for (const combatant of combat.combatants) if (combatant.actor) await runEvent(id, { actor: combatant.actor, combat, ...turnOf(combatant) });
   }, { priority: 90, uncapped: true });
   libWrapper.register(MODULE_ID, "CONFIG.Item.documentClass.prototype.getRollData", itemGetRollData, "WRAPPER");
   libWrapper.register(MODULE_ID, "CONFIG.Item.documentClass.prototype.dependentOrigin", itemDependentOrigin, "MIXED");

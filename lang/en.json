@@ -4012,6 +4012,8 @@
   "midi-qol.Event.roundStart.sentence": "a round starts",
   "midi-qol.Event.ended.sentence": "this effect ends",
   "midi-qol.Event.started.sentence": "this effect starts",
+  "midi-qol.Event.combatStart.sentence": "the combat starts",
+  "midi-qol.Event.combatEnd.sentence": "the combat ends",
   "midi-qol.Event.roll.preRoll.sentence": "{s} is about to make a roll",
   "midi-qol.Event.roll.preResult.sentence": "{s} has rolled, before the result is known",
   "midi-qol.Event.roll.postResult.sentence": "{s} has rolled and the result is known",

@@ -188,15 +188,22 @@ async function placeOutsideAction(run: ActionRun) {
 
 /** `{ type: "move", push?, pull?, slide?, angle?, from?, place?, to? }`: forced movement of the subjects (`to`; default the event's target), away from or towards `from` (the user, the bearer, an area); `place`: inside, beside or outside a creature or area */
 async function moveAction(run: ActionRun) {
-  const spec = run.action as { push?: unknown, pull?: unknown, slide?: unknown, angle?: unknown, from?: unknown, place?: unknown };
+  const spec = run.action as { push?: unknown, pull?: unknown, slide?: unknown, angle?: unknown, from?: unknown, place?: unknown, as?: unknown };
   if (spec.place === "outside") return placeOutsideAction(run);
   const subjects = moveSubjects(run);
   if (!subjects.length) return { success: false };
   let moved = false;
+  // as: the feet moved (the least, of several creatures) kept as rolls.<as> for the entry's later actions
+  const keep = (feet: number) => {
+    if (typeof spec.as !== "string" || !spec.as) return;
+    const rolls = (run.conditionData.rolls ??= {}) as Record<string, number>;
+    rolls[spec.as] = Math.min(rolls[spec.as] ?? Infinity, feet);
+  };
   for (const token of subjects) {
     if (spec.slide !== undefined) {
       const distance = await amount(spec.slide, run);
       const slid = (await forcedMovement.slide(token, { angle: Number(spec.angle) || 0, distance })).moved;
+      keep(slid);
       if (slid > 0) await addRollNoteMove(run, token, "slide", slid);
       moved = slid > 0 || moved;
       continue;
@@ -212,6 +219,7 @@ async function moveAction(run: ActionRun) {
     const distance = await amount(pulling ? spec.pull : spec.push, run);
     const done = (pulling ? await forcedMovement.pull(token, { towards: source, distance }) : await forcedMovement.push(token, { from: source, distance })).moved;
     // The use's card says so, under the save that allowed it
+    keep(done);
     if (done > 0) await addRollNoteMove(run, token, pulling ? "pull" : "push", done);
     moved = done > 0 || moved;
   }

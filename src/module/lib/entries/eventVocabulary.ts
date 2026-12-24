@@ -30,6 +30,8 @@ export const MIDI_EVENTS: Readonly<Record<string, EventWording>> = {
   attacks: does, casts: does, dealsDamage: does,
   moves: movement, reachEntered: movement, reachLeft: movement, entersDistance: movement, leavesDistance: movement, entersSpace: movement, spaceEntered: movement,
   turnStart: time, turnEnd: time, originTurnStart: effectTime, originTurnEnd: effectTime, roundStart: time, ended: effectTime, started: effectTime,
+  // Core's words for its expiry events
+  combatStart: { ...time, label: "EFFECT.DURATION.EXPIRY_EVENTS.combatStart" }, combatEnd: { ...time, label: "EFFECT.DURATION.EXPIRY_EVENTS.combatEnd" },
   "area.entered": area, "area.left": area, "area.turnStart": area, "area.turnEnd": area, "area.moved": area, "area.ended": { group: "happens" },
   action: { group: "other" }, reactionOffers: { group: "other", reaction: true }, cover: { group: "other", about: "use" }, perception: { group: "other", about: "use" }
 };

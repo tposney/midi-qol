@@ -1197,6 +1197,7 @@ export function conditionDataFor(f: FoundEntry, context: EventContext): Record<s
   const effect = f.document instanceof ActiveEffect ? f.document : undefined;
   const { extra, entry } = entryConditionExtras(f, context, effect ? applyingActivity(effect) : undefined, effect ? effectSourceActor(effect) : undefined);
   const source = eventSource(context);
+  const carried: unknown = effect ? foundry.utils.getProperty(effect, `flags.${MODULE_ID}.rolls`) : undefined;
   const data = createConditionData({
     workflow: context.workflow, actor: f.actor ?? context.actor, activity: context.activity, item: context.item,
     ...(context.target ? { target: context.target } : {}),
@@ -1209,6 +1210,8 @@ export function conditionDataFor(f: FoundEntry, context: EventContext): Record<s
       // Named even when the event has none, so a condition can ask (`source?.isAlly`)
       ...(source ? {} : { source: undefined }), ...(context.target ? {} : { target: undefined }),
       ...extra,
+      // An applied effect's rules read the numbers the rule that applied it had (the effect action), under a use's own
+      ...(carried && typeof carried === "object" ? { rolls: { ...carried, ...((extra.rolls ?? {}) as Record<string, number>) } } : {}),
       takenSinceTurn: takenSinceTurn(f.actor ?? context.actor),
       // The counter action's counts by name: the creature's for this turn or round, the event's area's, the rule's own on its effect
       counts: { ...tallyValues(storedTallies(f.actor ?? context.actor), Object.values(currentStamps(context))),
@@ -1651,6 +1654,8 @@ export function registerMidiEntryActions() {
   registerEvent("turnStart", { label: "The bearer's turn starts" });
   registerEvent("turnEnd", { label: "The bearer's turn ends" });
   registerEvent("roundStart", { label: "A round starts (for each creature in the combat)" });
+  registerEvent("combatStart", { label: "The combat starts (for each creature in it)" });
+  registerEvent("combatEnd", { label: "The combat ends (for each creature in it)" });
   registerEvent("originTurnStart", { label: "The turn of the creature whose use applied the effect starts", collect: collectForOrigin });
   registerEvent("originTurnEnd", { label: "The turn of the creature whose use applied the effect ends", collect: collectForOrigin });
   /**
