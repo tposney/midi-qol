@@ -1023,8 +1023,9 @@ export function overlayDiff(item: Item.Implementation, base: Item.Implementation
   for (const effect of base.effects)
     if (!item.effects.has(effect.id ?? ""))
       removes.push({ kind: "effect", name: effect.name ?? "", id: effect.id ?? undefined, ...((effect.type as string) === "enchantment" ? { enchantment: true } : {}) });
-  const { renamed, ...parts } = withOwnIds({ activities, effects }, base, baseActivities.map(a => a.id));
-  return { ...parts, changes, ...(ownEntries ? { ownEntries } : {}), unsaid, removes, ...(Object.keys(renamed).length ? { replaces: renamed } : {}) };
+  // The item's own rules name its parts by id too: a part carried under a new id is named by that id
+  const { renamed, rename, ...parts } = withOwnIds({ activities, effects }, base, baseActivities.map(a => a.id));
+  return { ...parts, changes, ...(ownEntries ? { ownEntries: rename(ownEntries) as Entry[] } : {}), unsaid, removes, ...(Object.keys(renamed).length ? { replaces: renamed } : {}) };
 }
 
 /**
@@ -1058,8 +1059,9 @@ function withOwnIds(parts: { activities: Record<string, unknown>, effects: Activ
     if (id && base.effects.has(id) && !(effect.flags as Record<string, { overlayRole?: unknown }> | undefined)?.[MODULE_ID]?.overlayRole) renamed.set(id, replacementId(id));
   }
   for (const [id, data] of Object.entries(parts.activities)) if (baseActivityIds.includes(id) && whole(data)) renamed.set(id, replacementId(id));
-  if (!renamed.size) return { ...parts, renamed: {} };
-  const rename = (data: unknown) => JSON.parse(JSON.stringify(data).replace(/"([A-Za-z0-9]{16})"/g, (all, id: string) => renamed.has(id) ? `"${renamed.get(id)}"` : all)) as unknown;
+  if (!renamed.size) return { ...parts, renamed: {}, rename: (data: unknown) => data };
+  // An id wherever it stands: a value, or inside a condition's text ('<id>')
+  const rename = (data: unknown) => JSON.parse(JSON.stringify(data).replace(/(?<![A-Za-z0-9])[A-Za-z0-9]{16}(?![A-Za-z0-9])/g, id => renamed.get(id) ?? id)) as unknown;
   // A part carried in a base part's place says which (a name can't: two unnamed saves): applied in its place, never matched by name
   const replacing = (data: unknown, id: string) => {
     if (!renamed.has(id) || !data || typeof data !== "object") return data;
@@ -1067,9 +1069,10 @@ function withOwnIds(parts: { activities: Record<string, unknown>, effects: Activ
     flags[MODULE_ID] = { ...(flags[MODULE_ID] ?? {}), overlayReplaces: id };
     return data;
   };
-  const activities = Object.fromEntries(Object.entries(parts.activities).map(([id, data]) => [renamed.get(id) ?? id, renamed.has(id) || whole(data) ? replacing(rename(data), id) : data]));
+  // A stub's entries too: they may name a part carried under a new id
+  const activities = Object.fromEntries(Object.entries(parts.activities).map(([id, data]) => [renamed.get(id) ?? id, replacing(rename(data), id)]));
   const effects = parts.effects.map(effect => replacing(rename(effect), String(effect._id ?? "")) as ActiveEffect.CreateData);
-  return { activities, effects, renamed: Object.fromEntries(renamed) };
+  return { activities, effects, renamed: Object.fromEntries(renamed), rename };
 }
 
 /**
