@@ -28,7 +28,7 @@ import { endUseEffects } from "./useChanges.js";
 import { askOffers, entryLabel, offerOption, toggleOn } from "./offers.js";
 import { raiseAreaCover } from "./areaEvents.js";
 
-import { chosenOr, collectEntries, conditionDataFor, entryHolds, eventSource, holds, limitAllows, registerAction, registerEvent, runEvent, spendEntryLimit, type ActionRun, type EventContext } from "./engine.js";
+import { chosenOr, collectEntries, conditionDataFor, ruleFormula, entryHolds, eventSource, holds, limitAllows, registerAction, registerEvent, runEvent, spendEntryLimit, type ActionRun, type EventContext } from "./engine.js";
 import { effectSourceActor } from "../effectSource.js";
 
 /*
@@ -507,7 +507,8 @@ export async function useDamageAction(run: ActionRun, healing: boolean) {
   const picked = chosenOr(run, healing ? run.action.healingType : run.action.damageType);
   const type = typeof picked === "string" && picked ? picked : healing ? "healing" : undefined;
   // `critical: false`: never critical (default: as the use's damage roll); healing never is. `as`: its total kept as rolls.<as>
-  const contribution = { role: "midi-qol.entries", formula, damageType: type, label: labelOf(run), targets: targetUuids,
+  // Rolled with the use's damage, away from the rule: its references are filled from the rule's data here
+  const contribution = { role: "midi-qol.entries", formula: ruleFormula(formula, run.conditionData), damageType: type, label: labelOf(run), targets: targetUuids,
     ...(run.action.critical === false || healing ? { critical: false as const } : {}),
     ...(typeof run.action.as === "string" && run.action.as ? { name: run.action.as } : {}) };
   // An added activity's own rule: part of that activity's damage (its targets, its save, its section)

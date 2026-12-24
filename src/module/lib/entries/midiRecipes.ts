@@ -67,7 +67,7 @@ export const MIDI_RECIPES: readonly Recipe[] = [
   {
     // Regeneration: a turn-start rule that uses one of the item's activities on its bearer
     id: "useEachTurn", homes: ["item", "effect"],
-    entry: () => ({ on: "turnStart", do: [{ type: "use", activity: "", to: "self", if: "attributes.hp.value < attributes.hp.effectiveMax" }] })
+    entry: () => ({ on: "turnStart", do: [{ type: "use", activity: "", to: "self", if: "self.attributes.hp.value < self.attributes.hp.effectiveMax" }] })
   },
   {
     // A question as the rule is taken; its answer is choices['<this rule's id>'] in later conditions

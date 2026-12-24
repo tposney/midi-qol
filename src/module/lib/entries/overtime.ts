@@ -10,7 +10,7 @@ import { dealNow, isUseEvent, useDamageAction } from "./useEvents.js";
 import { useActivityAction } from "./triggerEntries.js";
 import { actionRollAction, activityRollAction, byRollAction, isActivityRef, toRollAction } from "./activityActions.js";
 import { addOriginFacts } from "./conditionData.js";
-import { registerAction, registerEffectEntryReader, registerEvent, type ActionRun } from "./engine.js";
+import { registerAction, registerEffectEntryReader, registerEvent, ruleFormula, type ActionRun } from "./engine.js";
 import type { Entry, EntryAction } from "./types.js";
 import { onceAtUsePass } from "../../steps/usePoints.js";
 import { applyingActivity, effectSourceActor } from "../effectSource.js";
@@ -26,11 +26,11 @@ import { applyingActivity, effectSourceActor } from "../effectSource.js";
 /** A converted change's tick: the parsed spec, less what the entry carries (the turn, the counts) */
 type Tick = Omit<OvertimeDetails, "turn" | "saveCount" | "failCount" | "actionSave"> & { multiplyByStacks: boolean };
 
+/** A converted OverTime spec's data, as the flag always had it: the bearer's roll data at the top level, the bearer its target */
 function rollDataFor(actor: Actor.Implementation, effect: ActiveEffect.Implementation): Record<string, any> {
   const rollData: Record<string, any> = createConditionData({ actor, workflow: undefined, target: actor, effect });
   if (!rollData.flags) rollData.flags = actor.flags;
   rollData.flags.midiqol = rollData.flags[MODULE_ID];
-  // A native entry's formulas read the applying use (@origin.spellLevel, .dc)
   addOriginFacts(rollData, effect, applyingActivity(effect), effectSourceActor(effect));
   return rollData;
 }
@@ -96,10 +96,12 @@ export function overtimeConversion(effect: ActiveEffect.Implementation): { entri
     const fields = splitOvertimeSpec(spec);
     let id = "overtime";
     for (let n = 2; taken.has(id) || taken.has(`${id}-action`); n++) id = `overtime-${n}`;
+    // An item's effect a use applies: DAE fills its `@name` from the caster as it is applied. Any other (a transfer
+    // effect, one already on a creature) reads what is left at each tick, from its bearer
     const result = overtimeAsEntries(fields, {
       save: fields.saveCount !== undefined ? parseCountAction(fields.saveCount, "remove") : undefined,
       fail: fields.failCount !== undefined ? parseCountAction(fields.failCount, "permanent") : undefined
-    }, id);
+    }, id, { caster: effect.parent instanceof Item && !effect.transfer ? "origin" : "self" });
     for (const entry of result.entries) { taken.add(entry.id); entries.push(entry); }
     problems.push(...result.problems);
   });
@@ -143,7 +145,7 @@ export const ACTION_ROLL = "overtime.actionRoll";
 
 type TickKind = "save" | "check" | "damage";
 
-/** A value or formula (`@origin.dc`, `8 + @prof`) against the tick's roll data */
+/** A value or formula (`@origin.dc`, `8 + @origin.prof`) against the rule's data */
 function numberFrom(value: unknown, rollData: Record<string, any>): number | undefined {
   if (typeof value === "number") return value;
   if (typeof value !== "string" || !value.trim()) return undefined;
@@ -156,7 +158,8 @@ function numberFrom(value: unknown, rollData: Record<string, any>): number | und
 }
 
 /**
- * The tick an action asks for. Converted OverTime carries its parsed spec (`tick`). A native action:
+ * The tick an action asks for. Converted OverTime carries its parsed spec (`tick`). A native action, its `dc` and its
+ * damage formula read from the rule's data (`rollData`):
  * - `{ type: "save", applying: true }`: the applying activity's save, with the DC recorded when the effect was applied
  *   (castData.saveDC; the activity's current DC only when none was recorded);
  * - `{ type: "save", ability, dc }`; `{ type: "check", ability, skill?: [...], dc }`;
@@ -190,11 +193,12 @@ function tickFor(kind: TickKind, action: Record<string, unknown>, effect: Active
   const spell = applying?.item?.type === "spell";
   const onSave = action.onSave === "half" ? "halfdamage" : action.onSave === "full" ? "fulldamage" : "nodamage";
   const text = (key: string) => typeof action[key] === "string" ? action[key] as string : undefined;
+  const formula = text(kind === "damage" ? "formula" : "damage");
   return {
     label: text("label") ?? effect.name, rollType, rollTypeString: rollType, saveAbility: abilities, saveAbilityString: abilities.join("|"),
     saveDC: dc, saveMagic: typeof action.magic === "boolean" ? action.magic : spell,
-    // Its @origin references resolved now: the tick's item has none of the effect's data
-    damageRoll: text(kind === "damage" ? "formula" : "damage")?.replace(/@origin\.(\w+)/g, (_, key: string) => String(rollData.origin?.[key] ?? 0)), damageType: text("damageType") ?? "", damageBeforeSave: !!action.damageFirst, saveDamage: onSave,
+    // Its references filled now: the tick's item has none of the rule's data
+    damageRoll: formula === undefined ? undefined : ruleFormula(formula, rollData), damageType: text("damageType") ?? "", damageBeforeSave: !!action.damageFirst, saveDamage: onSave,
     allowIncapacitated: !!action.incapacitated, killAnim: !!action.killAnim, macro: text("macro"), chatFlavor: text("flavor") ?? "", rollMode: text("rollMode"),
     fastForwardDamage: true, fastForwardAttack: true, autoRollAttack: true, autoRollDamage: true, multiplyByStacks: !!action.perStack
   };
@@ -266,11 +270,13 @@ async function runTickUse(actor: Actor.Implementation, effect: ActiveEffect.Impl
  * The tick: a use on the bearer, on the applying item's card (its name and image, the entry's label) when that item
  * still exists, else on a card built from the spec; a save or a fail picks then/else.
  */
-const tickAction = (kind: TickKind) => async ({ action, found, context }: ActionRun): Promise<{ success?: boolean } | void> => {
+const tickAction = (kind: TickKind) => async ({ action, found, context, conditionData }: ActionRun): Promise<{ success?: boolean } | void> => {
   const effect = found.document;
   if (!(effect instanceof ActiveEffect)) return;
   const actor = found.actor ?? context.actor;
-  const rollData = rollDataFor(actor, effect);
+  // A rule's tick reads the rule's data; a converted OverTime spec its own (its apply and remove conditions too)
+  const converted = kind === "save" && !!action.tick && typeof action.tick === "object";
+  const rollData = converted ? rollDataFor(actor, effect) : conditionData;
   const tick = tickFor(kind, action, effect, rollData);
   if (!tick) return;
   if (tick.applyCondition) {

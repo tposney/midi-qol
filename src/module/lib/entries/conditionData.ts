@@ -16,12 +16,14 @@ import { configValues, entryItem } from "./config.js";
 import { effectSourceItem, effectsMatching, type EffectRef } from "../effectSource.js";
 
 /*
- * What an entry's `if` and `@` values read beyond midi's condition data.
+ * What an entry's `if` and `@` values read beyond midi's condition data. A rule's data has no creature's data at its
+ * top level (createConditionData's `rule`): each creature is read by name (`self`, `source`, `target`, `origin`, `near`).
  * - `outcome`: this target's TargetOutcome, `outcomes` every target's (by token uuid); `taken`: what this target took
  *   from the use, by damage type and `total` (after resistances; 0 before its damage is applied);
  * - `origin` (a rule on an applied effect): whoever applied it, with the use's `item`, `activity`, `spellLevel`, `dc`
  *   (originFacts); the effect itself is `effect` (`effect.origin`: what applied it, by uuid);
  * - `self.economy`: the rule's holder's action, bonus action and reaction this turn (`used`, `left`);
+ * - `entry.item`: the rule's own item, as `item` is the use's (engine.ts conditionDataFor);
  * - helpers `nearby({ within, of, filter, wallsBlock })`, `bearing(a, b)` (`{ distance, units, heading, point }`), `holding(a, ...kinds)`, `hasEffect(a, ref)`, `dice.duplicates(roll, faces)` (and utils' condition helpers: `canSee`, `combat`...).
  * - `near` (a near entry): its creature, as `source` and `target` are (isAlly, isSeen, token...), `distance` from where the rule measures.
  */

@@ -2,9 +2,15 @@ import type { Workflow } from "../Workflow.js";
 import type { DamageDescription } from "../../globals.js";
 
 /*
- * A use's outcome per target: a view, worked out when
- * read, over what the use already keeps (hit and save sets, the attack and save rolls, the card's targets, the damage
- * list, the effects that name the card), so it reads the same in flight and rebuilt from the card. Read-only.
+ * A use's outcome per target: a view, worked out when read, over what the use keeps on its card (hit and save sets,
+ * the attack and save rolls, the card's targets, its redirections) and what it left elsewhere: the damage from its
+ * damage cards, the effects from the target as it is now. A workflow rebuilt from its card (after a reload too, while
+ * the item used still exists) reads the same as the one in flight, except that:
+ * - `effects` is the present: an effect since ended is no longer listed;
+ * - `damage` is there once the damage is applied, and while its damage cards exist;
+ * - `attack.critical` and `attack.fumble` are the use's, the same for every target (a critical against one target
+ *   only is `workflow.criticalAgainst(target)`).
+ * Read-only.
  */
 
 export interface AttackOutcome { hit: boolean, critical: boolean, fumble: boolean, mode: "advantage" | "disadvantage" | "normal", natural?: number, total?: number, ac?: number, by?: number }
@@ -85,6 +91,12 @@ function naturalOf(roll: Roll | undefined): number | undefined {
   return roll?.dice[0]?.results.find(result => result.active)?.result;
 }
 
+/** How the attack was rolled, from the roll itself (dnd5e's advantageMode: 1, 0, -1), not the use's memory of it */
+function modeOf(roll: Roll): AttackOutcome["mode"] {
+  const mode = Number((roll.options as { advantageMode?: unknown }).advantageMode);
+  return mode > 0 ? "advantage" : mode < 0 ? "disadvantage" : "normal";
+}
+
 /**
  * Each target's outcome, by TokenDocument uuid
  * @param workflow the use whose targets are reported
@@ -109,7 +121,7 @@ export function outcomes(workflow: Workflow): Map<string, TargetOutcome> {
       outcome.attack = {
         hit: workflow.hitTargets.has(token) || workflow.hitTargetsEC.has(token),
         critical: !!workflow.isCritical, fumble: !!workflow.isFumble,
-        mode: workflow.advantage && !workflow.disadvantage ? "advantage" : workflow.disadvantage && !workflow.advantage ? "disadvantage" : "normal",
+        mode: modeOf(attackRoll),
         natural: naturalOf(attackRoll), total, ac,
         by: total !== undefined && ac !== undefined ? total - ac : undefined
       };

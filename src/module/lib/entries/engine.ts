@@ -10,7 +10,9 @@ import { Registry } from "../../api/registry.js";
 import type { Workflow } from "../../Workflow.js";
 import type { DamageChange, DamageStage } from "../../services/damageModifiers/rules.js";
 import type { Activity } from "../../../globals.js";
-import { createConditionData, itemsConditionData, evalCondition, expireEffects, hasUsedReaction, setReactionUsed } from "../../utils.js";
+import { createConditionData, creatureRollDataKeys, itemConditionView, evalCondition, expireEffects, hasUsedReaction, setReactionUsed } from "../../utils.js";
+import { bareCreatureNames, type BareName } from "./bareNames.js";
+import { entryItem } from "./config.js";
 import { getDistance } from "../../services/distance/service.js";
 import { meleeReach } from "../../services/economy/reach.js";
 import { updateDocument } from "../../GMAction.js";
@@ -361,7 +363,11 @@ function found(entry: Entry, home: EntryHome, document: FoundEntry["document"], 
     console.warn(`midi-qol | entry ${entry.id}: who "owner" / "bearer" is now "self" (the rule doesn't run)`);
   }
   const own = engineWho(entry.who, home);
-  if (own !== entry.who) entry = sameGiver(entry, { ...entry, who: own });
+  if (own !== entry.who) {
+    const read = otherForms.has(entry);
+    entry = sameGiver(entry, { ...entry, who: own });
+    if (read) otherForms.add(entry);
+  }
   const who = Array.isArray(entry.who) ? defaultWho(home) : entry.who ?? defaultWho(home);
   return { entry, home, document, who, actor };
 }
@@ -475,12 +481,23 @@ export function registerActivityEntryReader(id: string, reader: (activity: Activ
   return () => { activityReaders.delete(id); invalidateEntryHomes(); };
 }
 
+/**
+ * Entries read from another form (Trigger Activity, OverTime): their texts are that form's, read with its data, bare
+ * names and all, never checked as a rule's
+ */
+const otherForms = new WeakSet<Entry>();
+export const readFromOtherForm = (entry: Entry): boolean => otherForms.has(entry);
+function asOtherForm(entries: Entry[]): Entry[] {
+  for (const entry of entries) otherForms.add(entry);
+  return entries;
+}
+
 /** An activity's own entries and those its other forms are read as */
 function activityEntryList(activity: Activity): Entry[] {
   const list = entriesOf(activityEntries(activity));
   for (const reader of activityReaders.entries()) {
     try {
-      list.push(...reader.value(activity));
+      list.push(...asOtherForm(reader.value(activity)));
     } catch (err) {
       console.warn(`midi-qol | entry reader ${reader.id} failed for ${activity.name}`, err);
     }
@@ -508,7 +525,7 @@ function effectEntries(effect: ActiveEffect.Implementation, actor: Actor.Impleme
   // Readers need the bearer (an item's effect not yet applied has none)
   if (actor) for (const reader of effectReaders.entries()) {
     try {
-      list.push(...reader.value(effect, actor).map(entry => found(entry, "effect", effect, actor)));
+      list.push(...asOtherForm(reader.value(effect, actor)).map(entry => found(entry, "effect", effect, actor)));
     } catch (err) {
       console.warn(`midi-qol | entry reader ${reader.id} failed for ${effect.name}`, err);
     }
@@ -1200,13 +1217,57 @@ export async function changeCreatureCount(actor: Actor.Implementation, context: 
   return value;
 }
 
+/** Whether an action's field holds a condition, by its model (a module's own action's too) */
+function conditionFieldOf(key: string, holder: Record<string, unknown>): boolean {
+  if (typeof holder.type !== "string") return false;
+  const fields = actions.get(holder.type)?.meta.model?.schema.fields as Record<string, unknown> | undefined;
+  return fields?.[key] instanceof modelFields().ConditionField;
+}
+
+/**
+ * The creature names a document's rules read bare (MidiQOL.entries.problems; the same a rule reports when it first
+ * runs): by the keys of every creature type's roll data in the world
+ */
+export function bareNameProblems(entries: unknown): string[] {
+  if (!Array.isArray(entries)) return [];
+  for (const actor of game.actors ?? []) creatureRollDataKeys(actor);
+  return entries.flatMap((entry, index) => bareCreatureNames(entry, creatureRollDataKeys(), conditionFieldOf)
+    .map(bare => `rule ${index + 1}.${bare.at}: ${bare.name} is a creature's: write ${bare.instead}`));
+}
+
+const reportedBare = new Set<string>();
+
+/** A rule that reads a creature's data bare is reported, once a session: the name resolves to nothing (bareNames.ts) */
+function reportBareNames(f: FoundEntry, bearer: Actor.Implementation | undefined): void {
+  const key = `${documentUuid(f.document)}#${f.entry.id}`;
+  if (reportedBare.has(key)) return;
+  reportedBare.add(key);
+  if (otherForms.has(f.entry)) return;
+  let bare: BareName[];
+  try { bare = bareCreatureNames(f.entry, creatureRollDataKeys(bearer), conditionFieldOf); } catch { return; }
+  if (!bare.length) return;
+  const name = (f.document as { name?: string | null }).name ?? documentUuid(f.document);
+  const references = [...new Set(bare.map(b => `${b.ref ? "@" : ""}${b.name} (${b.instead})`))].join(", ");
+  console.error(`midi-qol | ${name} (${documentUuid(f.document)}): rule "${f.entry.id}" reads a creature's data without naming the creature. In a rule `
+    + `every creature is named (self, source, target, origin, near); a bare name is nothing (undefined in a condition, 0 in a formula). Write: `
+    + bare.map(b => `${b.at}: ${b.ref ? "@" : ""}${b.name} -> ${b.instead}`).join("; "));
+  ui.notifications?.error(game.i18n?.format("DND5E.FormulaMissingReferenceWarn", { property: `"${f.entry.id}"`, name, references }) ?? `${name} ${f.entry.id}: ${references}`, { console: false });
+}
+
+/**
+ * A rule's data: what its conditions and its actions' formulas read (`x` in a condition is `@x` in a formula). The
+ * use's, the rule's and the event's by their bare names (bareNames.ts RULE_NAMES); every creature by its name only.
+ */
 export function conditionDataFor(f: FoundEntry, context: EventContext): Record<string, unknown> {
   const effect = f.document instanceof ActiveEffect ? f.document : undefined;
+  const bearer = f.actor ?? context.actor;
+  reportBareNames(f, bearer);
   const { extra, entry } = entryConditionExtras(f, context, effect ? applyingActivity(effect) : undefined, effect ? effectSourceActor(effect) : undefined);
   const source = eventSource(context);
   const carried: unknown = effect ? foundry.utils.getProperty(effect, `flags.${MODULE_ID}.rolls`) : undefined;
   const data = createConditionData({
-    workflow: context.workflow, actor: f.actor ?? context.actor, activity: context.activity, item: context.item,
+    rule: true,
+    workflow: context.workflow, actor: bearer, activity: context.activity, item: context.item,
     ...(context.target ? { target: context.target } : {}),
     // The creature that has the entry, and whose use applied its effect
     ...(f.actor ? { self: f.actor } : {}), ...(effect ? { origin: effectSourceActor(effect), effect } : {}),
@@ -1219,9 +1280,9 @@ export function conditionDataFor(f: FoundEntry, context: EventContext): Record<s
       ...extra,
       // An applied effect's rules read the numbers the rule that applied it had (the effect action), under a use's own
       ...(carried && typeof carried === "object" ? { rolls: { ...carried, ...((extra.rolls ?? {}) as Record<string, number>) } } : {}),
-      takenSinceTurn: takenSinceTurn(f.actor ?? context.actor),
+      takenSinceTurn: takenSinceTurn(bearer),
       // The counter action's counts by name: the creature's for this turn or round, the event's area's, the rule's own on its effect
-      counts: { ...tallyValues(storedTallies(f.actor ?? context.actor), Object.values(currentStamps(context))),
+      counts: { ...tallyValues(storedTallies(bearer), Object.values(currentStamps(context))),
         ...((context.event?.area as { counts?: Record<string, number> } | undefined)?.counts ?? {}), ...(effect ? entryState(effect, f.entry.id) : {}) },
       event: context.event ?? {},
       // The use's targets (a condition about any of them: "a target is missing hit points")
@@ -1232,15 +1293,34 @@ export function conditionDataFor(f: FoundEntry, context: EventContext): Record<s
         ?? (context.event?.choices as Record<string, unknown> | undefined) ?? {}, context.target?.uuid)
     }
   });
-  addEconomy(data, f.actor ?? context.actor);
+  // The rule's own item as it is now (`item` is the use's, its copy for the use: a charge spent shows here first):
+  // made when first read
+  const held = entryItem(f);
+  const own = held?.actor?.items.get(held.id ?? "") ?? held;
+  let ownView: Record<string, unknown> | undefined;
+  if (own && data.entry) Object.defineProperty(data.entry, "item", { enumerable: true, configurable: true,
+    get: () => ownView ??= itemConditionView(own, f.home === "activity" ? f.document as Activity : undefined) });
+  addEconomy(data, bearer);
   if (effect) addOriginFacts(data, effect, applyingActivity(effect), effectSourceActor(effect));
-  // Someone else's entry at a use's event (a target's, a near creature's): its @abilities, @prof... are its own, not the user's
-  if (f.actor && context.workflow && f.actor !== context.workflow.actor) {
-    const own = f.actor.getRollData() as Record<string, unknown>;
-    for (const key of ["abilities", "attributes", "skills", "prof", "bonuses", "details", "traits", "classes", "scale", "spells"]) if (key in own) data[key] = own[key];
-    // And its items (@identifiedItems.<identifier>): `item` stays the use's item
-    itemsConditionData(data, f.actor);
-  }
+  return data;
+}
+
+/**
+ * A formula with its references filled from a rule's data (`@self.prof`, `@rolls.<as>`, `@origin.dc`): for a formula
+ * rolled where the rule's data is not (the use's damage roll, a roll's bonus, an effect's tick). A name the data
+ * lacks is 0; `keep`: heads left as written (`bonus`: filled when the bonus is taken).
+ */
+export function ruleFormula(formula: string, data: Record<string, unknown>, keep: readonly string[] = []): string {
+  return formula.replace(/@([a-z.0-9_-]+)/gi, (written, path: string) => keep.includes(path.split(".")[0]) ? written : Roll.replaceFormulaData(written, data, { missing: "0" }));
+}
+
+/**
+ * The rule's data with one of the use's targets as `target` (an action run for each of them, at an event about none):
+ * what the rule's actions made so far (`rolls.<as>`, their dice) goes with it
+ */
+export function targetDataFor(run: Pick<ActionRun, "found" | "context" | "conditionData">, target: TokenDocument.Implementation): Record<string, unknown> {
+  const data = conditionDataFor(run.found, { ...run.context, target });
+  for (const key of ["rolls", "dice"]) if (run.conditionData[key]) data[key] = run.conditionData[key];
   return data;
 }
 
@@ -1289,7 +1369,7 @@ export async function runActions(list: readonly EntryAction[], run: Omit<ActionR
     if (targets) {
       for (const target of targets) {
         const context = { ...run.context, target };
-        const conditionData = conditionDataFor(run.found, context);
+        const conditionData = targetDataFor(run, target);
         if (await holds(action.if, conditionData)) await runAction({ ...action, to: "target" }, { ...run, context, conditionData }, ran);
       }
       continue;

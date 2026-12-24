@@ -2,7 +2,7 @@ import type { Activity } from "../../../globals.js";
 import type { Workflow } from "../../Workflow.js";
 import type { NearDisposition, TriggerSpec } from "../chain.js";
 import { actionItem, isActivityRef, itemActivity, randomPlace, useResult } from "./activityActions.js";
-import { collectEntries, registerActivityEntryReader, runActions, runEvent, type ActionResult, type ActionRun } from "./engine.js";
+import { collectEntries, readFromOtherForm, targetDataFor, registerActivityEntryReader, runActions, runEvent, type ActionResult, type ActionRun } from "./engine.js";
 import type { Entry } from "./types.js";
 import { branchFor } from "./branches.js";
 import { activityOf, entryItem, isSettingRef } from "./config.js";
@@ -50,7 +50,9 @@ function specOf(run: ActionRun): TriggerSpec {
     ...(typeof a.ability === "string" && a.ability ? { ability: a.ability } : {}),
     ...(near ? { near: { within: Number(near.within ?? 30), max: near.max === undefined ? "1" : String(near.max),
       disposition: (typeof near.disposition === "string" ? near.disposition : "any") as NearDisposition,
-      ...(near.of === "target" ? { of: "target" as const } : {}), ...(near.withTarget ? { withTarget: true } : {}) } } : {})
+      ...(near.of === "target" ? { of: "target" as const } : {}), ...(near.withTarget ? { withTarget: true } : {}) } } : {}),
+    // Trigger Activity's own settings keep the use's data
+    ...(readFromOtherForm(run.found.entry) ? {} : { data: (first?: TokenDocument.Implementation) => first && !target ? targetDataFor(run, first) : run.conditionData })
   };
   // "self" is the rule's holder, as everywhere: the use's own token when the user holds the rule
   const holder = run.found.actor ?? run.context.actor;

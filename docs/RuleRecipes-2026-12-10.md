@@ -29,6 +29,42 @@ Rules name documents by **id**, never by a typed name, so a translated or rename
 
 Each example says what its ids are.
 
+### The names a rule reads
+
+Inside a rule **no creature's data is at the top level: every creature is named.** A condition and every action's
+formula read the same data (`x` in a condition is `@x` in a formula), and that data has:
+
+- **the creatures**, each the same view: `self` (the rule's own creature, its bearer: always there), `source` (who does
+  what the event is about), `target`, `origin` (whoever applied the effect the rule is on), `near` (a near rule's
+  creature). A view has that creature's whole roll data (`self.attributes.hp.value`, `@self.prof`,
+  `@origin.abilities.cha.mod`) and `actor`, `token`, `uuid`, `name`, `system`, `items`, `equippedItems`,
+  `identifiedItems`, `effects` (each `{ name, origin, statuses }`), and how it stands to `self` (`isSelf`, `isAlly`,
+  `isSeen`, `seesYou`, `distance`, `sizeRank`, `kinds`, `raceOrType`, `typeOrRace`, `isCombatTurn`). `target` also has
+  the use's results for it (`saved`, `failedSave`, `isHit`...), `origin` the applying use (`dc`, `spellLevel`, `item`,
+  `activity`), `self` its `economy`;
+- **the use's**: `use`, `item` (the item used: absent with no use), `activity`, `a`, `mod`, `consumed`, `scaling`,
+  `labels`, `trigger`, `workflow`, `tags`, `outcome`, `outcomes`, `targets`, `mastery`, `damageTypes`,
+  `defaultDamageType`, `otherDamageActivity`, `isAttuned`, `options`;
+- **the rule's and the event's**: `event`, `rolls`, `taken`, `takenSinceTurn`, `counts`, `choices`, `config`, `entry`
+  (`entry.id`, `entry.self`: the document holding the rule, `entry.item`: the rule's own item, whatever is used),
+  `effect`, `stackCount` (on the bearer's token), `combat`, and where an action adds them `offered`, `offer`, `subject`,
+  `option`, `value`, `bonus`;
+- **globals and helpers**: `worldTime`, `CONFIG`, `CONST`, `humanoid`, `isProvider`, and the functions (`nearby`,
+  `bearing`, `holding`, `hasEffect`, `inside`, `fitsInside`, `light`, `dice`, `canSee`, `isA`, `getDistance`...).
+
+A creature's roll data key (`attributes`, `abilities`, `prof`, `details`, `flags`, `name`...), `items`,
+`equippedItems`, `identifiedItems`, `tokenUuid`, `tokenId`, `actorUuid` or `actor` written bare is an **error**: the
+name is nothing in a rule (undefined in a condition, 0 in a formula). The rule still runs, and midi reports it once a
+session when the rule first comes up (a console error and a notification naming the item or effect, the rule and what
+to write: `self.<name>`, `source.uuid` for `tokenUuid`, `source.actor.uuid` for `actorUuid`);
+`MidiQOL.entries.problems(rules)` lists the same without running anything.
+
+What does **not** read the rule's data: the formulas of an activity a rule uses (dnd5e's, the activity's own roll
+data), `formula: "activity"`, an applied effect's change values (DAE's; the rule fills only `@rolls.<as>`,
+`@counts.<name>`, `@taken.<type>`), a rule's `cost.amount` (the bearer's roll data: `@scale.…` bare), and an OverTime
+flag's spec, which keeps the bearer's roll data at the top level until it is converted to rules. Flag conditions,
+activity conditions and target filters are not rules: bare names there are the user's, as always.
+
 ## Effects and durations
 
 - **End an effect at the start of the bearer's next turn**: the effect's own duration, no count and dnd5e's
@@ -831,7 +867,7 @@ shipped `cost` also has a `label`). Empowered and Seeking are offered after a ro
   Example (Careful Spell: chosen creatures succeed, and take no damage where the save halves):
   ```js
   { id: "careful", on: "use.saves",
-    choose: { kind: "targets", max: "max(1, @abilities.cha.mod)", keep: { per: "turn" } },
+    choose: { kind: "targets", max: "max(1, @self.abilities.cha.mod)", keep: { per: "turn" } },
     do: [{ type: "modifier", mode: "success", rolls: "save", to: "choices.careful" },
          { type: "damageChange", stage: "complete", multiplier: 0, to: "choices.careful", if: "use.activity.damage?.onSave === 'half'" }] }
   ```
@@ -842,7 +878,7 @@ shipped `cost` also has a `label`). Empowered and Seeking are offered after a ro
   ["acid", "cold", "fire", "lightning", "poison", "thunder"] }`, `do: [{ type: "change", retype: { from: ["acid", "cold",
   "fire", "lightning", "poison", "thunder"], to: "@choices.transmuted" } }]`.
 - **Rerolling dice**: `bonus` `kind: "reroll"`. Example (Empowered Spell, at `use.damageRolled`): `{ type: "bonus", kind:
-  "reroll", dice: "choose", max: "max(1, @abilities.cha.mod)", keep: "new" }` (the caster picks the damage dice).
+  "reroll", dice: "choose", max: "max(1, @self.abilities.cha.mod)", keep: "new" }` (the caster picks the damage dice).
   Contrast, Seeking Spell above rerolls the attack (`rolls: "attack"`).
 
 - **Creatures set apart before a use has targets**: a rule at `use.configure` with `choose: { kind: "creatures" | "allies"
@@ -893,7 +929,32 @@ shipped `cost` also has a `label`). Empowered and Seeking are offered after a ro
   `dice.duplicates(roll, size?)` is whether two show the same. Example (a rule's `1d8` cold `as: "frost"` showing
   7 or 8): `if: "dice.faces('frost', 8).some(f => f >= 7)"`.
 - **Whether the attack had advantage**: `outcome.attack.mode` is `"advantage"`, `"disadvantage"` or `"normal"` (both
-  cancel to normal). Example: `if: "outcome?.attack?.hit && outcome.attack.mode === 'advantage'"`.
+  cancel to normal), read from the attack roll itself (dnd5e's `advantageMode`). Example:
+  `if: "outcome?.attack?.hit && outcome.attack.mode === 'advantage'"`.
+- **Where a target's outcome comes from** (`outcome` at an event about a target, `outcomes[<token uuid>]`,
+  `MidiQOL.outcomes(workflow)`). Each field is worked out when read. Checked by probe (2026-12-24: an attack with
+  Advantage redirected to another target, and a save for half damage; the values in flight, from a workflow rebuilt
+  from its card, and after a page reload were identical; midi tests 229.14 pins `mode`):
+
+  | Field | Read from | Survives a rebuild from the card | Survives a reload |
+  |---|---|---|---|
+  | `attack.hit` | the use's hit targets (kept on the card) | yes | yes |
+  | `attack.critical`, `attack.fumble` | the use's critical and fumble (its attack state on the card): the use's, the same for every target | yes | yes |
+  | `attack.mode` | the attack roll's `options.advantageMode` (the roll is on the card) | yes | yes |
+  | `attack.natural`, `attack.total` | the attack roll: its kept d20, its total | yes | yes |
+  | `attack.ac`, `attack.by` | the card's target entry (the AC the attack was checked against); `by` is total less AC | yes | yes |
+  | `save.success`, `save.critical`, `save.fumble` | the use's save sets (on the card) | yes | yes |
+  | `save.natural`, `save.total` | the target's save roll (on the card) | yes | yes |
+  | `save.dc` | the save roll's target, else the use's save DC | yes | yes |
+  | `save.ability` | the use's save details (the first ability) | yes | yes |
+  | `damage` (`rolled`, `applied`, `prevented`, `hp`, `temp`, `healed`, `droppedToZero`) | the use's damage list for the target; a rebuilt use reads it from its damage cards | yes, while the damage cards exist | yes, while they exist |
+  | `effects` | the target's effects **as they are now** whose origin names the use's card | not a record: an effect since ended is not listed | the same |
+  | `redirectedFrom` | the use's redirections (on the card) | yes | yes |
+
+  `attack` is absent without an attack roll, `save` without a save, `damage` until damage is applied to the target. A
+  use whose item has been deleted can't be rebuilt at all (`MidiQOL.Workflow.getWorkflow` gives nothing), so it has
+  no outcomes after a reload. A critical and a fumble (the attack's, and a save's natural 20 and 1) were checked in
+  flight against a rebuild in the same session, not after a reload.
 
 - **What a condition may call**: the safe evaluator has a list of names: an inline arrow called on the spot
   (`(d => d <= 5)(getDistance(...))`) is refused, and a name not on the list (`Number(...)`) fails when called. Either
@@ -959,18 +1020,20 @@ shipped `cost` also has a `label`). Empowered and Seeking are offered after a ro
   ] }
   ```
 - **The rule's own item changed or destroyed**: `update` with `document: "item"` sets a stored field of the item the
-  rule is on (whoever the action's creatures are); with `delete: true` the item is deleted. An `update` value takes the
-  rule's numbers (`@rolls.<as>`, `@counts.<name>`, `@taken.<type>`) as well as the creature's roll data. dnd5e's own
+  rule is on (whoever the action's creatures are); with `delete: true` the item is deleted. An `update` value is a
+  formula on the rule's data (`@self.…`, `@target.…`, `@entry.item.…`, `@rolls.<as>`, `@counts.<name>`); with
+  `to: "targets"` each target is `target` for its own value. dnd5e's own
   *Destroy on empty* covers the unconditional case. *Illustrative* (a wand that crumbles on a 1 once its last charge
   is spent; a blade that loses 1d3 charges at the end of a fight):
   ```js
-  { id: "crumble", on: "use.end", if: "identifiedItems['wand-of-ash']?.uses?.value === 0", do: [{ type: "roll", formula: "1d20", as: "fate" },
+  { id: "crumble", on: "use.end", if: "entry.item.uses?.value === 0", do: [{ type: "roll", formula: "1d20", as: "fate" },
     { type: "update", document: "item", delete: true, if: "rolls.fate === 1" }] }
   { id: "fade", on: "combatEnd", do: [{ type: "roll", formula: "1d3", as: "lost" },
-    { type: "update", document: "item", field: "system.uses.spent", value: "min(@item.uses.max, @item.uses.spent + @rolls.lost)" }] }
+    { type: "update", document: "item", field: "system.uses.spent", value: "min(@entry.item.uses.max, @entry.item.uses.spent + @rolls.lost)" }] }
   ```
-  The charges left are read through `identifiedItems['<the item's identifier>']` (in a condition `item` is roll data
-  with no `system`, and `use.item` still shows the charge unspent at `use.end`). A spell cast from the item is another
+  The charges left are read through `entry.item` (the rule's own item as it is now, with or without a use; `item` is
+  the use's item, its copy for the use: absent at an event with no use such as `combatEnd`, and like `use.item` it
+  still shows the charge unspent at `use.end`). A spell cast from the item is another
   item's use: its rule needs `who: self` and a condition on the cast spell's `flags.dnd5e.cachedFor`. Played in
   Griffon's Saddlebag batch 8 (Solar Staff, Wand of Steam, Robe of Cunning); the `combatEnd` form in Ramp-Up Ring.
 - **When a combat starts or ends**: `on: "combatStart"` / `on: "combatEnd"`, raised for each creature in the combat
@@ -980,9 +1043,11 @@ shipped `cost` also has a `label`). Empowered and Seeking are offered after a ro
   end of the creature's *next* turn, so on the creature that acts first (its turn has begun) it lasts a round too
   long. Give that effect a rule `{ on: "turnEnd", do: [{ type: "end" }] }` as well (Griffon's Saddlebag's King-Crab
   Claymore, batch 8.11).
-- **Whose items a rule reads**: `identifiedItems['<identifier>']`, `items` and `equippedItems` are the rule's own
-  creature's, also at another creature's use (a ward's rule at `damaging` reads the warded creature's items); `item`
-  is the use's item. An `update` value for the rule's own creature reads the same data (midi tests 215.21).
+- **Whose items a rule reads**: a creature's items are read under its name: `self.identifiedItems['<identifier>']`,
+  `self.items` and `self.equippedItems` are the rule's own creature's, at its own use and at another creature's (a
+  ward's rule at `damaging` reads the warded creature's items); `source.items`, `target.identifiedItems[...]` and
+  `origin.items` are the others'. `item` is the use's item; `entry.item` the rule's own. An `update` value reads the
+  same data (midi tests 215.21, 229.1-229.5).
 - **A bonus that is given once, then gone**: a roll rule's other actions run when its bonus is taken, so
   `do: [{ type: "bonus", ... }, { type: "end" }]` on an effect's rule ends the effect with its first use (215.22).
   A damage bonus may be written at `roll.preResult` or `roll.postResult`: both are taken once the damage is rolled.
@@ -1026,12 +1091,12 @@ shipped `cost` also has a `label`). Empowered and Seeking are offered after a ro
   Example (the Swallow overlay: damage the swallower takes this turn, kept on the creature):
   `{ type: "counter", name: "swallowedDamage", add: "@event.total", where: "creature" }`, then a `save` with
   `if: "(counts.swallowedDamage ?? 0) >= config.regurgitate"`.
-- **An amount from another item of the creature** (its uses, level, charges): `@identifiedItems.<identifier>.<field>` in a
-  formula, `identifiedItems['<identifier>']` in a condition (the first item of that identifier, its roll data; the
-  target's as `target.identifiedItems`). A missing item leaves the `@` path unreplaced and the roll fails, so give the
-  rule an `if` for it. Example (Regeneration, Vespian Hydral: 2d6 per active head, the Active Heads item's uses):
+- **An amount from another item of the creature** (its uses, level, charges): `@self.identifiedItems.<identifier>.<field>`
+  in a formula, `self.identifiedItems['<identifier>']` in a condition (the first item of that identifier, its roll data;
+  the target's as `target.identifiedItems`). A missing item leaves the `@` path unreplaced and the roll fails, so give
+  the rule an `if` for it. Example (Regeneration, Vespian Hydral: 2d6 per active head, the Active Heads item's uses):
   ```js
-  { type: "heal", formula: "(2 * @identifiedItems.active-heads.uses.value)d6", to: "self", if: "!!identifiedItems['active-heads']" }
+  { type: "heal", formula: "(2 * @self.identifiedItems.active-heads.uses.value)d6", to: "self", if: "!!self.identifiedItems['active-heads']" }
   ```
 - **Hide a token from players, or show it**: `show` (`to`, `hidden`: true by default, `false`, or `"toggle"`). With
   Midi QOL World an object's rule also hides or shows the scene's documents (`documents`, `hidden: "follow"`).

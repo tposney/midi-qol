@@ -5727,6 +5727,31 @@ function itemConditionData(item: Item.Implementation) {
   return itemData;
 }
 
+/** Conditions written for items (@item.actionType) get the action type of the activity being used, else of the item's first */
+function withActionType(itemData: object, item: Item.Implementation, activity?: Activity): void {
+  // @ts-expect-error no dnd5e-types
+  Object.defineProperty(itemData, "actionType", { configurable: true, get() { return (activity ?? item.system.activities?.contents[0])?.actionType } });
+}
+
+const rollDataKeys = new Map<string, string[]>();
+/**
+ * The keys of a creature's roll data, which are its type's (read once for each type): what a rule never has at its top
+ * level. No creature given: those of every type read so far
+ */
+export function creatureRollDataKeys(actor?: Actor.Implementation | null): string[] {
+  if (!actor) return actor === null ? [] : [...new Set([...rollDataKeys.values()].flat())];
+  let keys = rollDataKeys.get(actor.type);
+  if (!keys) rollDataKeys.set(actor.type, keys = Object.keys(actor.getRollData()));
+  return keys;
+}
+
+/** An item as a rule's `entry.item`: the shape of a condition's `item` */
+export function itemConditionView(item: Item.Implementation, activity?: Activity): Record<string, unknown> {
+  const view = itemConditionData(item);
+  withActionType(view, item, activity);
+  return view;
+}
+
 /**
  * A name conditions read before 14.20, still read with a deprecation warning (other modules' items: CPR, MISC,
  * Gambits). Not enumerable: copying or logging the data doesn't read it, so only a condition naming it warns.
@@ -5776,6 +5801,11 @@ export function itemsConditionData(rollData: Record<string, unknown>, actor: Act
   lazyValue(rollData, "identifiedItems", () => byIdentifier(rollData.items as { identifier?: unknown }[]));
 }
 
+/** A creature's active effects in condition data (name, origin, statuses): "immune to this creature's aura" */
+function effectsConditionData(creature: Actor.Implementation | null | undefined): { name: string, origin: string | undefined, statuses: string[] }[] {
+  return (creature?.appliedEffects ?? []).map(effect => ({ name: effect.name, origin: effect.origin ?? undefined, statuses: [...effect.statuses] }));
+}
+
 function lazyValue(object: object, key: string, make: () => unknown): void {
   let made: unknown, done = false;
   Object.defineProperty(object, key, { get: () => { if (!done) { made = make(); done = true; } return made; },
@@ -5787,12 +5817,17 @@ function lazyValue(object: object, key: string, make: () => unknown): void {
  * when read: isSelf, isAlly (the same disposition), isSeen (self sees it), seesYou (it sees self), distance (feet).
  */
 function conditionCreature(view: Record<string, unknown>, doc: TokenDocument.Implementation | undefined, creature: Actor.Implementation | undefined,
-  self: { doc?: TokenDocument.Implementation, actor?: Actor.Implementation }): Record<string, unknown> {
+  self: { doc?: TokenDocument.Implementation, actor?: Actor.Implementation }, rule = false): Record<string, unknown> {
   const define = (key: string, get: () => unknown) => { if (!(key in view)) lazyValue(view, key, get); };
   const isSelf = (!!doc && doc === self.doc) || (!!creature && creature === self.actor);
   define("actor", () => creature);
   define("token", () => doc);
   define("uuid", () => doc?.uuid);
+  define("system", () => creature?.system);
+  // In a rule every creature's effects are the same list (roll data may hold another: DAE's documents)
+  if (rule && !Object.getOwnPropertyDescriptor(view, "effects")?.get) delete view.effects;
+  define("effects", () => effectsConditionData(creature));
+  if (!("items" in view)) itemsConditionData(view, creature);
   define("raceOrType", () => creature ? raceOrType(creature) : "");
   define("typeOrRace", () => creature ? typeOrRace(creature) : "");
   define("kinds", () => creatureKinds(creature));
@@ -5813,8 +5848,8 @@ function conditionCreature(view: Record<string, unknown>, doc: TokenDocument.Imp
 
 /**
  * The creatures of a condition, by the same names wherever one is evaluated:
- * - `source`: the creature doing what the condition is about (`data.source`; else the use's user, whose top-level
- *   roll data it is); none without either: never `self` by default;
+ * - `source`: the creature doing what the condition is about (`data.source`; else the use's user, whose roll data is
+ *   also at the top level, except in a rule); none without either: never `self` by default;
  * - `target`: the creature it is done to, or happens to (the condition's target, with how it stands to `self`);
  * - `self`: the creature whose condition this is (`data.self`: a reactor, an effect's bearer), else the source;
  * - `origin`: the creature whose use applied the effect the condition is on (`data.effect`);
@@ -5834,7 +5869,7 @@ function addConditionCreatures(rollData: Record<string, unknown>, data: Paramete
   const selfActor = (data.self instanceof Actor ? data.self : selfDoc?.actor) ?? (data.self ? undefined : actor);
   const self = { ...(selfDoc ? { doc: selfDoc } : {}), ...(selfActor ? { actor: selfActor as Actor.Implementation } : {}) };
   const creature = (doc: TokenDocument.Implementation | undefined, of: Actor.Implementation | undefined) =>
-    conditionCreature({ actor: of, ...(of?.getRollData() ?? {}) }, doc, of, self);
+    conditionCreature({ actor: of, ...(of?.getRollData() ?? {}) }, doc, of, self, data.rule);
   // Made when first read: most conditions read none of them
   const lazy = (key: string, make: () => unknown) => lazyValue(rollData, key, make);
   // An NPC's roll data has a `source` of its own (its book): the creature takes the name (nothing reads the book here)
@@ -5843,7 +5878,7 @@ function addConditionCreatures(rollData: Record<string, unknown>, data: Paramete
   const target = rollData.target as Record<string, unknown> | undefined;
   if (target && data.target) {
     const targetDoc = tokenOf(docOf(data.target))?.document ?? docOf(data.target);
-    conditionCreature(target, targetDoc, (targetDoc?.actor ?? (data.target instanceof Actor ? data.target : undefined)) as Actor.Implementation | undefined, self);
+    conditionCreature(target, targetDoc, (targetDoc?.actor ?? (data.target instanceof Actor ? data.target : undefined)) as Actor.Implementation | undefined, self, data.rule);
   }
   const known = data.origin;
   if (known) lazy("origin", () => creature(docOf(known), known));
@@ -5867,6 +5902,7 @@ function addConditionCreatures(rollData: Record<string, unknown>, data: Paramete
 /**
  * The data a condition is evaluated against (`evalCondition`): roll data of the activity, item or actor, plus the
  * target, workflow, effect, combat and creature details; other modules add theirs on `midi-qol.conditionData`.
+ * A rule's data (`rule`) has the use's own roll data only: no creature's at the top level, each read by its name.
  * Stored as the workflow's `conditionData` when one is given.
  * @param data `workflow`: the use; `actor`, `item`, `activity`, `token`, `tokenUuid`: the user and what it uses (a workflow supplies them); `target`, `targetUuid`: the creature the condition is about; `effect`: the effect the condition is on; `self`: whose condition it is, when not the user's; `origin`: whose use applied `effect`; `extraData`: merged in; `options`: kept as `options`
  */
@@ -5890,6 +5926,11 @@ export function createConditionData(data: {
   source?: TokenOrDocument | Actor.Implementation,
   /** A near rule's creature (the one beside its holder): `near` */
   near?: TokenDocument.Implementation,
+  /**
+   * A rule's data (lib/entries/engine.ts conditionDataFor): no creature's data at the top level (roll data keys,
+   * items, the user's identifiers); every creature is read by name (`self`, `source`, `target`, `origin`, `near`)
+   */
+  rule?: boolean,
 }) {
   const actor = data.workflow?.actor ?? data.actor;
   let item: Item.Implementation | undefined;
@@ -5899,6 +5940,12 @@ export function createConditionData(data: {
   }
   if (!item) item = data.activity?.item ?? data.workflow?.activity?.item ?? data.workflow?.item;
   let rollData: any = data.activity?.getRollData() ?? item?.getRollData() ?? actor?.getRollData() ?? {};
+  if (data.rule) {
+    // The use's own (item, activity, mod, scaling...): its roll data less its creature's, which a rule reads by name.
+    // No use: nothing (a creature's own roll data has properties that can't be removed: DAE's token)
+    if (!data.activity && !item) rollData = {};
+    else for (const key of creatureRollDataKeys((data.activity?.item ?? item)?.actor)) delete rollData[key];
+  }
   // Use options.damageRolls as fallback when workflow.damageRolls is empty (not yet populated during bonus processing)
   const damageRolls = data.workflow?.damageRolls?.length ? data.workflow.damageRolls : data.options?.damageRolls;
   collectDamageTypes(damageRolls, data.workflow?.activity, rollData);
@@ -5920,8 +5967,10 @@ export function createConditionData(data: {
   deprecatedConditionName(actorFacts, "kinds", "source.kinds", () => creatureKinds(actor));
   deprecatedConditionName(actorFacts, "sizeRank", "source.sizeRank", () => sizeRankOf(actor));
   deprecatedConditionName(actorFacts, "isCombatTurn", "source.isCombatTurn", () => !!game.combat?.combatant && game.combat.combatant.tokenId === data.workflow?.token?.id);
-  rollData.actor = actorFacts;
-  itemsConditionData(rollData, actor);
+  if (!data.rule) {
+    rollData.actor = actorFacts;
+    itemsConditionData(rollData, actor);
+  }
   rollData.worldTime = game.time?.worldTime;
   try {
     if (data.target) {
@@ -5949,10 +5998,8 @@ export function createConditionData(data: {
         rollData.target.name = theTarget.name ?? theTargetActor?.name;
         const conditionTarget = rollData.target;
         // Its active effects (name, origin, statuses): "immune to this creature's aura" (read when first asked for)
-        lazyValue(conditionTarget, "effects", () => (theTargetActor?.appliedEffects ?? []).map(effect => ({ name: effect.name, origin: effect.origin ?? undefined, statuses: [...effect.statuses] })));
-        lazyValue(conditionTarget, "items", () => theTargetActor?.items?.map(i => itemConditionData(i as Item.Implementation)) ?? []);
-        lazyValue(conditionTarget, "equippedItems", () => (conditionTarget.items as { equipped?: boolean }[]).filter(i => i.equipped));
-        lazyValue(conditionTarget, "identifiedItems", () => byIdentifier(conditionTarget.items as { identifier?: unknown }[]));
+        lazyValue(conditionTarget, "effects", () => effectsConditionData(theTargetActor));
+        itemsConditionData(conditionTarget, theTargetActor);
         rollData.target.saved = data.workflow?.saves.has(theTarget);
         rollData.target.failedSave = data.workflow?.failedSaves.has(theTarget);
         rollData.target.superSaver = data.workflow?.superSavers.has(theTarget);
@@ -5974,8 +6021,10 @@ export function createConditionData(data: {
     rollData.humanoid = globalThis.MidiQOL.humanoid;
     // Whether a provider answers a single service: a rule that stands for one (`isProvider('weaponMastery', 'midi-qol')`)
     rollData.isProvider = isProvider;
-    rollData.tokenUuid = data.workflow?.tokenUuid ?? data.tokenUuid;
-    rollData.tokenId = (data.token as (TokenOrDocument))?.id ?? data.workflow?.token?.id; // deprecated
+    if (!data.rule) {
+      rollData.tokenUuid = data.workflow?.tokenUuid ?? data.tokenUuid;
+      rollData.tokenId = (data.token as (TokenOrDocument))?.id ?? data.workflow?.token?.id; // deprecated
+    }
     if (data.workflow) {
       const theUse = data.workflow;
       deprecatedConditionName(rollData, "w", "workflow", () => theUse);
@@ -5997,24 +6046,22 @@ export function createConditionData(data: {
       rollData.choices = targetShare(((data.extraData as { choices?: Record<string, unknown> } | undefined)?.choices ?? workflow.choices ?? {}) as Record<string, unknown>, tagTarget?.uuid);
       // The weapon mastery midi applies for the attack: dnd5e's choice for a mastered weapon, while midi provides masteries
       rollData.mastery = isProvider("weaponMastery", "midi-qol") ? (workflow.attackRoll?.options as { mastery?: string } | undefined)?.mastery : undefined;
-      Object.defineProperty(rollData, "tags", { get: () => tagsView(workflow, tagTarget, rollData), enumerable: false, configurable: true });
-    } else Object.defineProperty(rollData, "tags", { get: () => dataTagsView(rollData), enumerable: false, configurable: true });
+      // A rule's data is copied ({ ...data }) for its formulas: its tags go with the copy
+      Object.defineProperty(rollData, "tags", { get: () => tagsView(workflow, tagTarget, rollData), enumerable: !!data.rule, configurable: true });
+    } else Object.defineProperty(rollData, "tags", { get: () => dataTagsView(rollData), enumerable: !!data.rule, configurable: true });
     if (!data.activity && data.workflow) data.activity = data.workflow.activity;
     if (data.activity) {
       rollData.activity = data.activity;
       rollData.a = data.activity;
     }
-    if (item) {
-      // Conditions written for items (@item.actionType) get the action type of the activity being used.
-      const activity = data.activity;
-      // @ts-expect-error no dnd5e-types
-      Object.defineProperty(rollData.item, "actionType", { get() { return (activity ?? item.system.activities?.contents[0])?.actionType } });
-    }
+    if (item) withActionType(rollData.item, item, data.activity);
     if (data.effect) {
       rollData.effect = data.effect;
       // DAE rewrites @stackCount on a deep clone that never reaches effect.system.changes, so supply it here.
       const effect = data.effect;
-      lazyValue(rollData, "stackCount", () => getEffectStackCount(effect, tokenOf(tokenFor(actor ?? undefined, { create: true }))));
+      // A rule's effect is its bearer's (`self`), whoever's use the event is
+      const bearer = data.rule && data.self ? data.self : actor ?? undefined;
+      lazyValue(rollData, "stackCount", () => getEffectStackCount(effect, tokenOf(tokenFor(bearer, { create: true }))));
     }
     // The running combat is the `combat` helper's (combat.round, combat.turn)
     const combat = game.combat;

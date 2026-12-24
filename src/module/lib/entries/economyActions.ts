@@ -5,7 +5,7 @@ import { actorsFor } from "./useEvents.js";
 
 /*
  * `{ grantAttacks: { count, filter, kind?, spends? } }`: the entry's actor may make `count` more attacks this turn
- * (a formula in the entry's roll data: "@scale.monk.flurry-of-blows", "2 + (@classes.monk.levels >= 10 ? 1 : 0)"),
+ * (a formula in the rule's data: "@self.scale.monk.flurry-of-blows", "2 + (@self.classes.monk.levels >= 10 ? 1 : 0)"),
  * with attacks `filter` allows (unarmed, light, weapon, an item identifier), on `kind`'s window (default: the kind the
  * use spent: Flurry of Blows' bonus action), each spending `spends` (default nothing: the use paid; Two-Weapon
  * Fighting's off-hand attack: "bonus"). Granted attacks are used before the action (services/economy/cost.ts).

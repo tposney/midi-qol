@@ -83,7 +83,7 @@ function condition(expression: string, focus: string, context?: SentenceContext)
 /** A formula's midi references in words ("@origin.dc" → "the caster's save DC") */
 export function friendlyFormula(formula: unknown): string {
   return String(formula)
-    .replace(/@abilities\.(\w+)\.dc\b/g, (_m, ability) => say("Ref.AbilityDc", { ability: labelOf("abilities", ability) }))
+    .replace(/@(?:self|source)\.abilities\.(\w+)\.dc\b/g, (_m, ability) => say("Ref.AbilityDc", { ability: labelOf("abilities", ability) }))
     .replace(/@origin\.dc\b/g, say("Ref.OriginDc"))
     .replace(/@origin\.spellLevel\b/g, say("Ref.OriginSpellLevel"))
     .replace(/@entry\.counts\.(\w+)/g, (_m, name) => say("Ref.Count", { name }))

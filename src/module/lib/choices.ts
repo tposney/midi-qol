@@ -216,7 +216,7 @@ export function targetShare(choices: Record<string, unknown>, targetUuid: string
 /** An allocation's starting shares: `each` per target in order, none past the total; else the total on the first */
 function startingShares(declaration: ChoiceDeclaration, workflow: Workflow, targets: TokenDocument.Implementation[], total: number): number[] {
   if (!declaration.each) return targets.map((_, t) => t === 0 ? total : 0);
-  const rollData = (workflow.activity?.getRollData() ?? {}) as Record<string, unknown>;
+  const rollData = numberData(declaration, workflow);
   let left = total;
   return targets.map(token => {
     const wanted = Number(new Roll(declaration.each!, { ...rollData, target: token.actor?.getRollData() ?? {} }).evaluateSync({ strict: false }).total);
@@ -226,10 +226,14 @@ function startingShares(declaration: ChoiceDeclaration, workflow: Workflow, targ
   });
 }
 
-function evaluateNumber(formula: string | number | undefined, workflow: Workflow): number | undefined {
+/** What a choice's numbers (max, min, total, each) read: a rule's choice the rule's data, an activity's own its roll data */
+const numberData = (declaration: Pick<ChoiceDeclaration, "scope">, workflow: Workflow): Record<string, unknown> =>
+  declaration.scope ?? (workflow.activity?.getRollData() ?? {}) as Record<string, unknown>;
+
+function evaluateNumber(formula: string | number | undefined, workflow: Workflow, declaration: Pick<ChoiceDeclaration, "scope"> = {}): number | undefined {
   if (typeof formula === "number") return formula;
   if (!formula) return undefined;
-  const value = Number(new Roll(formula, workflow.activity?.getRollData() ?? {}).evaluateSync({ strict: false }).total);
+  const value = Number(new Roll(formula, numberData(declaration, workflow)).evaluateSync({ strict: false }).total);
   return Number.isFinite(value) ? value : undefined;
 }
 
@@ -297,7 +301,7 @@ registerChoiceKind("allocate", {
   form: (context, name, label) => {
     const { declaration: d, workflow, among } = context;
     const targets = targetsOf(context);
-    const total = evaluateNumber(d.total, workflow) ?? 0;
+    const total = evaluateNumber(d.total, workflow, d) ?? 0;
     const shares = among?.start ?? startingShares(d, workflow, targets, total);
     const each = targets.map((token, t) => `<div class="form-group"><label>${escape(token.name ?? "")}</label>
       <input type="number" name="${name}-${t}" min="0" step="1" value="${shares[t]}"></div>`).join("");
@@ -308,7 +312,7 @@ registerChoiceKind("allocate", {
     if (!value || typeof value !== "object" || Array.isArray(value)) return false;
     const counts = Object.values(value);
     if (!counts.every(count => Number.isInteger(count) && count >= 0)) return false;
-    const total = evaluateNumber(d.total, workflow);
+    const total = evaluateNumber(d.total, workflow, d);
     const sum = counts.reduce((a, b) => a + b, 0);
     return total === undefined || (d.upTo ? sum <= total : sum === total);
   },
@@ -324,7 +328,7 @@ export function validChoice(declaration: ChoiceDeclaration, value: unknown, work
   if (context.declaration.multi) {
     if (!Array.isArray(value) || !value.every(v => typeof v === "string")) return false;
     const offered = new Set(options.map(option => option.value));
-    const max = evaluateNumber(context.declaration.max, workflow);
+    const max = evaluateNumber(context.declaration.max, workflow, context.declaration);
     const min = context.declaration.min;
     return value.every(v => offered.has(v)) && (max === undefined || value.length <= max) && (min === undefined || value.length >= min);
   }
@@ -345,7 +349,7 @@ function choicesForm(declarations: ChoiceDeclaration[], workflow: Workflow, subj
     const options = choiceOptions(declaration, workflow, subjects, among);
     if (context.declaration.multi) {
       const ticked = new Set(selectedOptions(context, options));
-      const max = evaluateNumber(context.declaration.max, workflow);
+      const max = evaluateNumber(context.declaration.max, workflow, context.declaration);
       const each = options.map((option, c) => `<label class="checkbox"><input type="checkbox" name="${name}-${c}" value="${escape(option.value)}" ${ticked.has(option.value) ? "checked" : ""}> ${escape(option.label)}</label>`).join("");
       const kindClass = context.declaration.source === "statuses" ? ' class="midi-qol-choice-conditions"' : "";
       return `<fieldset${kindClass}><legend>${label}${max !== undefined ? ` (${max})` : ""}</legend>${each}</fieldset>`;
@@ -451,7 +455,7 @@ function randomChoice(declaration: ChoiceDeclaration, workflow: Workflow, subjec
     const j = Math.floor(Math.random() * (i + 1));
     [options[i], options[j]] = [options[j], options[i]];
   }
-  const count = Math.max(0, Math.floor(evaluateNumber(d.random, workflow) ?? 1));
+  const count = Math.max(0, Math.floor(evaluateNumber(d.random, workflow, d) ?? 1));
   return d.multi ? options.slice(0, count) : options[0] ?? "";
 }
 
@@ -484,7 +488,7 @@ export async function askEntryChoice(declaration: ChoiceDeclaration, workflow: W
     const offered = options.flatMap(({ doc }) => doc instanceof TokenDocument
       && (side === "allies" ? doc.disposition === own : side === "enemies" ? doc.disposition !== own : true) ? [doc.id] : []);
     // At most `max` may be picked: more than that offered, none is targeted to start with (the user picks)
-    const max = evaluateNumber(context.declaration.max, workflow);
+    const max = evaluateNumber(context.declaration.max, workflow, context.declaration);
     const start = max !== undefined && offered.length > max ? [] : offered;
     updateUserTargets([...[...game.user?.targets ?? []].map(token => token.id), ...start]);
     // A use that confirms no targets (a triggered one) is not asked

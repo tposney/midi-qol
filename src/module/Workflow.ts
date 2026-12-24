@@ -3981,10 +3981,12 @@ export class Workflow {
     usage.midiOptions.workflowOptions = inheritableWorkflowOptions(inheritedWorkflowOptions);
     // Launched by this use, not cast (lib/entries/useEvents.ts isCasting)
     usage.midiOptions.workflowOptions.isTriggered = true;
+    // A rule's formulas read the rule's data; Trigger Activity's own the activity's roll data
+    const limitData = spec.data?.() ?? (this.activity.getRollData?.() ?? {}) as Record<string, unknown>;
     // The chain so far: this use's targets taken, one more leap; the first use sets the limit
     let chain: ChainState | undefined;
     if (chained || spec.chain) {
-      const limit = chained?.limit ?? Math.max(0, Math.floor(evaluateChainLimit(spec.chain, this.activity)));
+      const limit = chained?.limit ?? Math.max(0, Math.floor(evaluateChainLimit(spec.chain, limitData)));
       chain = { taken: [...new Set([...(chained?.taken ?? []), ...this.targets.uuids])], leaps: (chained?.leaps ?? 0) + 1, limit };
       if (chain.leaps > chain.limit) return;
       usage.midiOptions.workflowOptions.chain = chain;
@@ -4030,7 +4032,7 @@ export class Workflow {
     if (!near && spec.to !== "retarget" && targetUuids?.length === 0) shouldTrigger = false;
     if (spec.condition && shouldTrigger) {
       const target = anchor ?? await fromUuid(targetUuids[0]) as TokenDocument.Implementation | undefined;
-      const conditionData = createConditionData({ workflow: this, activity: this.activity, item: this.item, target });
+      const conditionData = spec.data?.(target) ?? createConditionData({ workflow: this, activity: this.activity, item: this.item, target });
       shouldTrigger = await evalCondition(spec.condition, conditionData, { async: true, errorReturn: false });
     }
     if (shouldTrigger && near && anchor) {
@@ -4038,7 +4040,7 @@ export class Workflow {
         disposition: spec.near?.disposition ?? "any", source: this.token?.document,
         exclude: [...(chain?.taken ?? []), ...this.targets.uuids], filter: activityTargetFilter(triggeredActivity) });
       const every = spec.near?.max === "all";
-      const max = every ? candidates.length : Math.max(0, Math.floor(evaluateChainLimit(spec.near?.max || "1", this.activity)));
+      const max = every ? candidates.length : Math.max(0, Math.floor(evaluateChainLimit(spec.near?.max || "1", limitData)));
       const picked = every ? candidates : await pickNearTargets(candidates, max, { actor: this.actor, label: triggeredActivity.name ?? this.activity.name });
       targetUuids = [...(spec.near?.withTarget ? [anchor] : []), ...(picked ?? [])].flatMap(token => token.uuid ? [token.uuid] : []);
       usage.midiOptions.targetUuids = targetUuids;

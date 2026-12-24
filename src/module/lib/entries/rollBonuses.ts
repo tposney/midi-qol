@@ -6,7 +6,7 @@ import { spendBonusCost, type BonusCandidate, type BonusCost, type BonusEffect, 
 import { consumeUsage, usageChoices, usageConfig, usageLevel } from "../usage.js";
 import { addedCastRefused } from "../addedCast.js";
 import { actionsLeft } from "../promptCosts.js";
-import { collectEntries, conditionDataFor, entryHolds, holds, limitAllows, runActions, spendEntryLimit, type EventContext } from "./engine.js";
+import { collectEntries, conditionDataFor, entryHolds, holds, limitAllows, ruleFormula, runActions, spendEntryLimit, type EventContext } from "./engine.js";
 import { rollEventContexts } from "./useEvents.js";
 import type { FoundEntry } from "./types.js";
 import { activityOf } from "./config.js";
@@ -94,6 +94,14 @@ function slotUsage(actor: Actor.Implementation, activity: Activityish | undefine
   };
 }
 
+/** A bonus's formulas with the rule's data in place (`@self.prof`, `@rolls.<as>`); `@bonus.*` is filled when it is taken */
+function filledBonus(bonus: BonusEffect, data: Record<string, unknown>): BonusEffect {
+  const fill = (formula: string) => ruleFormula(formula, data, ["bonus"]);
+  if (bonus.kind === "add" || bonus.kind === "replace") return { ...bonus, formula: fill(bonus.formula) };
+  if (bonus.kind === "reroll") return { ...bonus, ...(typeof bonus.max === "string" ? { max: fill(bonus.max) } : {}), ...(bonus.addFormula ? { addFormula: fill(bonus.addFormula) } : {}) };
+  return bonus;
+}
+
 /** The roll bonuses the actor's entries offer for this roll */
 async function entryCandidates(query: RollBonusQuery): Promise<BonusCandidate[]> {
   // Conditions also see the roll's single target (an attack's, its damage's: `tags.result.hit`, `tags.target.type`);
@@ -132,6 +140,7 @@ async function entryCandidates(query: RollBonusQuery): Promise<BonusCandidate[]>
     for (const [index, action] of f.entry.do.entries()) {
       let bonus = bonusEffectOf(action);
       if (!bonus) continue;
+      bonus = filledBonus(bonus, conditionData);
       // The action's own activity (of the entry's item), else the entry's: what it costs, and for the kind `activity`
       // the activity added to the use
       const activity = (typeof action.activity === "string" && item ? activityOf(item, action.activity) as Activityish | undefined : undefined) ?? entryActivityOf;

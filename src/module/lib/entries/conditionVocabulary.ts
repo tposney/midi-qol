@@ -98,7 +98,7 @@ const rows = (): Row[] => [
   ["DroppedToZero", "result", "tags.result.droppedToZero"],
 
   ["RollKinds", "event", "[{kinds}].includes(event.kind)", [{ name: "kinds", type: "multiselect", options: options("RollKind", ["attack", "save", "check", "skill", "tool", "damage", "death", "concentration"]) }]],
-  ["Hurt", "who", "attributes.hp.value < attributes.hp.effectiveMax"],
+  ["Hurt", "who", "self.attributes.hp.value < self.attributes.hp.effectiveMax"],
   ["TakenSinceTurn", "event", "(takenSinceTurn.{type} ?? 0) > 0", [select("type", "damageTypes")]],
   ["TakenAnySinceTurn", "event", "(takenSinceTurn.total ?? 0) > 0"],
   ["TakesType", "event", "(event.damage.applied.{type} ?? 0) > 0", [select("type", "damageTypes")]],

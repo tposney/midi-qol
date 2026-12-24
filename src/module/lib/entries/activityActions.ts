@@ -12,7 +12,7 @@ import { getDistance } from "../../services/distance/service.js";
 import { meleeReach } from "../../services/economy/reach.js";
 import { isTracked, spend } from "../../services/economy/ledger.js";
 import { onTurnEvent } from "../turnEvents.js";
-import { actorEffectEntries, conditionDataFor, entryHolds, registerAction, registerEvent, takeEntry, type ActionResult, type ActionRun, type EventContext } from "./engine.js";
+import { actorEffectEntries, conditionDataFor, entryHolds, targetDataFor, registerAction, registerEvent, takeEntry, type ActionResult, type ActionRun, type EventContext } from "./engine.js";
 import { areaSnapshot, type AreaSnapshot } from "./areaEvents.js";
 import { deleteDocuments, updateDocument } from "../../GMAction.js";
 import { withRuleValues } from "./namedValues.js";
@@ -124,7 +124,7 @@ async function nearSubjects(run: ActionRun, activity: Activity): Promise<TokenDo
   const candidates = nearCandidates({ anchor, within: Number(spec.within ?? 30), disposition, source: bearer, filter: activityTargetFilter(activity) });
   const around = await (async () => {
     if (spec.max === undefined || spec.max === "" || spec.max === "all") return candidates;
-    const max = Math.max(0, Math.floor(evaluateChainLimit(String(spec.max), activity)));
+    const max = Math.max(0, Math.floor(evaluateChainLimit(String(spec.max), run.conditionData)));
     if (max >= candidates.length) return candidates;
     return await pickNearTargets(candidates, max, { actor: bearer?.actor, label: activity.name ?? run.found.entry.id }) ?? [];
   })();
@@ -466,9 +466,10 @@ function unsettable(document: Actor.Implementation | TokenDocument.Implementatio
 
 /**
  * `{ type: "update", to?, document?, field, value }`: one stored field of the subjects' actors (their tokens with
- * `document: "token"`) set once to `value`, a formula on the subject's roll data (a true/false or text field: as
- * written) with the rule's numbers in place (`@rolls.<as>`, `@counts.<name>`, `@taken.<type>`). `document: "item"`:
- * the rule's own item, whoever the subjects are; with `delete: true` the item is deleted
+ * `document: "token"`) set once to `value`, a formula on the rule's data (`@self.…`, `@target.…`, `@rolls.<as>`; a
+ * true/false field as written, a text field with the rule's numbers in place). Each of the use's targets is `target`
+ * for its own value. `document: "item"`: the rule's own item, whoever the subjects are; with `delete: true` the item
+ * is deleted
  */
 async function updateAction(run: ActionRun): Promise<void> {
   const path = run.action.field;
@@ -490,12 +491,15 @@ async function updateAction(run: ActionRun): Promise<void> {
       console.warn(`midi-qol | entry ${run.found.entry.id}: update ${path} refused (${refused})`);
       return;
     }
-    const raw = withRuleValues(String(run.action.value ?? ""), run.conditionData);
+    const raw = String(run.action.value ?? "");
     const current = foundry.utils.getProperty(document, path);
+    // One of the use's targets that the event is not about: the rule's data with it as `target`
+    const token = tokenFor(actor, { near });
+    const data = token && token !== run.context.target && run.context.workflow?.targets.has(token)
+      ? targetDataFor(run, token) : run.conditionData;
     const value = typeof current === "boolean" ? raw === "true"
-      : typeof current === "string" ? raw
-      // The rule's own creature: the rule's data (its items, the event's values); another creature: its roll data
-      : (await new Roll(raw, actor === run.found.actor ? run.conditionData : actor.getRollData()).evaluate()).total;
+      : typeof current === "string" ? withRuleValues(raw, data)
+      : (await new Roll(raw, data).evaluate()).total;
     await updateDocument(document, { [path]: value });
   }
 }

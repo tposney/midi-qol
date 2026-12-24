@@ -2,7 +2,38 @@
  * An OverTime change's spec (`turn=start, damageRoll=2d6, saveAbility=con, saveDC=15`) as the rules that say the same,
  * in the entries' own actions (save / check / damage, count, end) rather than the parsed spec midi runs an unconverted
  * change with (overtime.ts). Pure: the split fields in (utils splitOvertimeSpec), entries and what couldn't be said out.
+ *
+ * A spec reads the bearer's roll data bare; a rule names every creature. Its conditions (applyCondition, condition,
+ * removeCondition) and formulas (saveDC, damageRoll) are written in the rule's names:
+ * - `##name` (DAE: the bearer's, live) and a condition's bare name (`attributes.hp.value`): `self.name`;
+ * - `@name` of a creature's roll data: on an item's effect that a use applies, DAE fills it from the caster as it is
+ *   applied, so it is `@origin.name` (the caster's, read when the rule runs); on a transfer effect, or an effect
+ *   already on a creature (what DAE would fill is filled), it is read from the bearer at each tick: `@self.name`;
+ * - `@attributes.spell.dc` on an item's applied effect: `@origin.dc` (the DC recorded when it was applied);
+ *   `@spellLevel` and `@item.level`: `@origin.spellLevel`;
+ * - `target` (the bearer, in a spec): `self`; `flags.midiqol`: `midiFlags`.
+ * Left as written: `@stackCount`, `@item.*` other than its level, a macro's name, and whatever is not a creature's name.
  */
+
+import { CREATURE_ONLY_NAMES, DEFAULT_CREATURE_KEYS, renameHeads } from "./bareNames.js";
+
+export interface OvertimeNames {
+  /** Whose data a spec's `@name` is: "origin" (an item's effect a use applies, the default) or "self" (a transfer effect, an effect on a creature) */
+  caster?: "origin" | "self";
+  /** A creature's roll data keys (default: dnd5e's) */
+  creatureKeys?: Iterable<string>;
+}
+
+/** A spec's condition or formula in a rule's names */
+export function inRuleNames(text: string, condition: boolean, names: OvertimeNames = {}): string {
+  const caster = names.caster ?? "origin";
+  const keys = new Set([...(names.creatureKeys ?? DEFAULT_CREATURE_KEYS), ...CREATURE_ONLY_NAMES]);
+  keys.delete("source");
+  let out = text.replace(/flags\.midiqol\b/g, "midiFlags").replace(/##(?=[A-Za-z_])/g, condition ? "self." : "@self.");
+  if (caster === "origin") out = out.replace(/@attributes\.spell\.dc\b/g, "@origin.dc");
+  out = out.replace(/@(spellLevel|item\.level)\b/g, "@origin.spellLevel");
+  return renameHeads(out, condition, (name, ref) => name === "target" ? "self" : !keys.has(name) ? undefined : ref ? `${caster}.${name}` : `self.${name}`);
+}
 
 export interface OvertimeCount { count: number, mode: "remove" | "permanent", consecutive: boolean, effectSpec?: string }
 
@@ -28,10 +59,14 @@ function counted(kind: "saves" | "fails", count: OvertimeCount | undefined, othe
 
 /**
  * The entries for one spec. `counts`: its saveCount / failCount parsed (utils parseCountAction). `id`: the entries' id
- * stem. A spec the entries can't say in full is still converted, with what was left out in `problems`.
+ * stem. `names`: whose data its `@name` references were. A spec the entries can't say in full is still converted, with
+ * what was left out in `problems`.
  */
-export function overtimeAsEntries(fields: Record<string, string>, counts: { save?: OvertimeCount, fail?: OvertimeCount } = {}, id = "overtime"): OvertimeConversion {
+export function overtimeAsEntries(given: Record<string, string>, counts: { save?: OvertimeCount, fail?: OvertimeCount } = {}, id = "overtime", names: OvertimeNames = {}): OvertimeConversion {
   const problems: string[] = [];
+  const fields = { ...given };
+  for (const key of ["applyCondition", "condition", "removeCondition"]) if (fields[key]) fields[key] = inRuleNames(fields[key], true, names);
+  for (const key of ["saveDC", "damageRoll"]) if (fields[key]) fields[key] = inRuleNames(fields[key], false, names);
   const turn = fields.turn === "end" ? "turnEnd" : "turnStart";
   const abilities = list(fields.saveAbility);
   const kinds = list(fields.rollType);
