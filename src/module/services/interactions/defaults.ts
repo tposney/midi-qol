@@ -7,6 +7,8 @@ import { defineSearchablesService, registerSearchContributors, runSearch, search
 import { stanchDC } from "../../lib/stanch.js";
 import { applyStatusCondition, configLabel } from "../../utils.js";
 import { interactionEvent, registerInteraction, type InteractionContext } from "./registry.js";
+import { takeDash, takeDisengage } from "../economy/movement.js";
+import { combatOfToken } from "../../lib/tokenResolver.js";
 
 /*
  * midi's default interactions (2024 rules), using dnd5e's statuses and rolls: Hide is dnd5e's Hiding status (lib/hiding.ts), Stabilize dnd5e's Stable status with the death
@@ -102,7 +104,23 @@ async function helpAttack({ subject, target }: InteractionContext) {
 
 const disposition = (a: TokenDocument.Implementation, b: TokenDocument.Implementation) => a.disposition * b.disposition;
 
+/** A turn's actions are offered in a fight (a started combat) */
+const fighting = ({ subject }: InteractionContext) => !!combatOfToken(subject);
+
+/** Dodge: dnd5e's Dodging status until the start of the creature's next turn */
+async function dodge({ subject }: InteractionContext) {
+  await applyStatusCondition(subject.actor, "dodging", { specialDuration: ["combatEnd"],
+    prepare: data => { foundry.utils.setProperty(data, "duration.expiry", "turnStart"); } });
+}
+
 export function registerDefaultInteractions() {
+  // Dash and Disengage are the economy's (the Dashing and Disengaged statuses, which an item's Dash or Disengage sets too)
+  registerInteraction("midi-qol.dash", { label: "midi-qol.Interactions.Dash.name", hint: "midi-qol.Interactions.Dash.hint", icon: "fa-solid fa-forward-fast",
+    targets: "self", cost: { action: 1 }, relevant: fighting, run: ({ subject }) => takeDash(subject.actor!), priority: 60 });
+  registerInteraction("midi-qol.disengage", { label: "midi-qol.Interactions.Disengage.name", hint: "midi-qol.Interactions.Disengage.hint", icon: "fa-solid fa-door-open",
+    targets: "self", cost: { action: 1 }, relevant: fighting, run: ({ subject }) => takeDisengage(subject.actor!), priority: 59 });
+  registerInteraction("midi-qol.dodge", { label: "midi-qol.Interactions.Dodge.name", hint: "midi-qol.Interactions.Dodge.hint", icon: "fa-solid fa-shield",
+    targets: "self", cost: { action: 1 }, relevant: fighting, run: dodge, priority: 58 });
   registerInteraction("midi-qol.hide", { label: "midi-qol.Interactions.Hide.name", hint: "midi-qol.Interactions.Hide.hint", icon: "fa-solid fa-user-ninja",
     targets: "self", cost: { action: 1 }, activity: hideActivity, run: hide, priority: 50 });
   defineSearchablesService();
