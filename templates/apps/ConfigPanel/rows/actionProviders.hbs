@@ -1,0 +1,4 @@
+<p class="notes midi-qol-faint">{{localize "midi-qol.Interactions.Providers.hint"}}</p>
+{{#each ActionProviders}}
+{{formGroup field name=(concat "midiActionProvider." @index) value=value blank=(localize "midi-qol.Interactions.Providers.own")}}
+{{/each}}

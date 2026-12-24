@@ -8015,6 +8015,8 @@ type WorkflowConstructorOptions = InexactPartial<{
 // `workflowOptions`
 export type WorkflowOptions = InexactPartial<{
   advantage: boolean;
+  /** The generic action this use carries out (an interaction's id): its result is the action's to apply, not the item's rule's */
+  genericAction: string;
   /** A preview (MidiQOL.preview): the rules are asked as for a use that has not started; nothing rolls or writes */
   preview: boolean;
   /** Every die the use rolls shows this face (tests, examples): "min", "average", "max" or a position 0–1 in the die's range */

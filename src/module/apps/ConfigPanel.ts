@@ -3,7 +3,7 @@ import { declaredRuleRows, serviceBlocks, storedServiceChoices } from "../lib/se
 import { optionalRulesApi, ruleSchemaControl } from "../../rules/registry.js";
 import { applyAutomationPreference } from "../automationPreference.js";
 import { overlaySources, setOverlaySources } from "../lib/entries/overlays.js";
-import { reachRows, storedReach, type ReachRange } from "../services/interactions/registry.js";
+import { providerChoices, reachRows, storedReach, type ReachRange } from "../services/interactions/registry.js";
 import { SETTINGS_FEATURES, SETTINGS_PROFILES, levelOf, profileOf, sameValue, type SettingsFeature, type SettingsProfile } from "../lib/settingsFeatures.js";
 import { MIDI_SETTINGS } from "../lib/settingsTable.js";
 import { SETTINGS_SECTIONS, SETTINGS_TABS, type SettingRowLayout } from "../lib/settingsLayout.js";
@@ -510,6 +510,8 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
       }),
       // Each interaction's range and sight (the interactionReach setting), with what it defaults to
       InteractionReach: reachSections(),
+      // How each generic action with more than one way is carried out: a choice field each, drawn from the field
+      ActionProviders: providerChoices(),
       // Who overlays and rules come from: each source's switch and priority (the RuleSources setting)
       OverlaySources: overlaySources(),
       catActive: !!game.modules.get("cat")?.active,
@@ -589,6 +591,7 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
     // Rules other modules declared (MidiQOL.optionalRules.declare): drawn from what they declared
     context.declaredRules = declaredRuleRows(listedRules, isOwnRuleSetting);
     context.hasDeclaredRules = context.declaredRules.length > 0;
+    context.hasActionProviders = context.ActionProviders.length > 0;
     // Targeting rules people know from the Measurement tab: shown at their step, set where they are
     context.ruleCopies = ["coverCalculation", "wallsBlockRange", "checkRange"].map(key => ({ label: key, mirrors: `optionalRules.${key}`, tab: "midi-qol.Config.Tabs.measurement" }));
     context = foundry.utils.mergeObject(await super._prepareContext(options), context, { inplace: false });
@@ -803,12 +806,17 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
       }
       await game.settings?.set("midi-qol", "interactionReach" as never, stored as never);
     }
+    // How each action is carried out (the interactionProviders setting): the fields in the order they were drawn
+    const byForm = (foundry.utils.expandObject(realData) as { midiActionProvider?: Record<string, string> }).midiActionProvider;
+    if (byForm && game.user?.can("SETTINGS_MODIFY"))
+      await game.settings?.set("midi-qol", "interactionProviders" as never, Object.fromEntries(providerChoices().flatMap(({ id }, index) => byForm[index] ? [[id, byForm[index]]] : [])) as never);
     const sourceRows = (foundry.utils.expandObject(realData) as { midiOverlaySources?: Record<string, { id?: string, priority?: number | string, on?: boolean }> }).midiOverlaySources;
     if (sourceRows && game.user?.can("SETTINGS_MODIFY")) await setOverlaySources(Object.values(sourceRows));
     delete realData.midiOverlaySources;
     for (const path of Object.keys(realData)) if (path.startsWith("midiOverlaySources.")) delete realData[path];
     delete realData.midiInteractionReach;
     for (const path of Object.keys(realData)) if (path.startsWith("midiInteractionReach.")) delete realData[path];
+    for (const path of Object.keys(realData)) if (path === "midiActionProvider" || path.startsWith("midiActionProvider.")) delete realData[path];
     realData.itemTypeList = configSettings.itemTypeList;
     if (realData.enforceReactions !== "none" && configSettings.enforceReactions !== realData.enforceReactions) {
       needReload = true;

@@ -39,6 +39,8 @@ function ownCheck(run: ActionRun): { token: TokenDocument.Implementation, total:
 
 /** `{ type: "hide", dc? }`: the user hides (Hiding) with its check's total (or `dc`) as the DC to find it, when the check succeeded and it can hide where it stands */
 async function hideAction(run: ActionRun): Promise<ActionResult> {
+  // A use made for the Hide action: the action hides
+  if (run.context.workflow?.workflowOptions.genericAction) return { success: true };
   const check = ownCheck(run);
   if (!check?.success || !check.token.actor) return { success: false };
   const given = run.action.dc;
@@ -59,6 +61,8 @@ async function searchAction(run: ActionRun): Promise<ActionResult> {
     const { found } = await resolveSearch(token, scores, 0, given !== take);
     return { success: found.length > 0 };
   }
+  // A use made for the Search action: the action searches
+  if (run.context.workflow?.workflowOptions.genericAction) return { success: true };
   const check = ownCheck(run);
   if (!check) return { success: false };
   const { found } = await resolveSearch(check.token, check.skill ?? "prc", check.total);

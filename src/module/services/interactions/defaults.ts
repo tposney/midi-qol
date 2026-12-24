@@ -2,11 +2,11 @@ import type { Activity } from "../../../globals.js";
 import { askOwner, FIELDS_FORM } from "../../lib/askOwner.js";
 import { MODULE_ID } from "../../../midi-qol.js";
 import { unTimedExecuteAsGM } from "../../GMAction.js";
-import { markHidden, DEFAULT_DC as HIDE_DC } from "../../lib/hiding.js";
-import { defineSearchablesService, registerSearchContributors, runSearch, searchActivity, SEARCH_ID } from "./search.js";
+import { hiddenDC, markHidden, DEFAULT_DC as HIDE_DC } from "../../lib/hiding.js";
+import { defineSearchablesService, registerSearchContributors, runSearch, searchWithItem, SEARCH_ID } from "./search.js";
 import { stanchDC } from "../../lib/stanch.js";
 import { applyStatusCondition, configLabel } from "../../utils.js";
-import { interactionEvent, registerInteraction, type InteractionContext } from "./registry.js";
+import { interactionEvent, ITEM_PROVIDER, ownChecks, registerActionProvider, registerInteraction, useForAction, type ActionProvider, type InteractionContext } from "./registry.js";
 import { takeDash, takeDisengage } from "../economy/movement.js";
 import { combatOfToken } from "../../lib/tokenResolver.js";
 
@@ -39,13 +39,26 @@ async function hide(context: InteractionContext) {
   await markHidden(actor, roll.total!);
 }
 
-/** The creature's own Hide item (system.identifier `hide`): its check activity, used in its place (its rule hides, its activation is the cost) */
-function hideActivity({ subject }: InteractionContext): Activity | null {
-  // @ts-expect-error no dnd5e-types
-  const item = subject.actor?.items.find(i => i.system.identifier === "hide");
-  // @ts-expect-error no dnd5e-types
-  return (item?.system.activities?.find((a: Activity) => a.type === "check") ?? null) as Activity | null;
-}
+/** The creature's own Hide item's check (system.identifier `hide`) */
+const hideCheck = ({ subject }: InteractionContext) => ownChecks(subject.actor, "hide")[0];
+
+/**
+ * Hide with the creature's own Hide item (midi's, CPR's): its check is the roll and its use charges its cost. The hide
+ * is the action's: a success hides, unless the item's own automation has (CPR's applies Hiding with the total)
+ */
+const hideWithItem: ActionProvider = {
+  label: "midi-qol.Interactions.Provider.item",
+  chargesCost: true,
+  applies: context => !!hideCheck(context),
+  perform: async context => {
+    const { subject } = context, actor = subject.actor!;
+    const workflow = await useForAction(context, hideCheck(context)!);
+    const total = workflow?.saveRoll(subject)?.total;
+    if (!workflow || total === undefined) return false;
+    if (total >= HIDE_DC && !workflow.failedSaves.has(subject.object as Token.Implementation) && hiddenDC(actor) !== total) await markHidden(actor, total, { card: workflow.itemCardUuid });
+    return workflow;
+  }
+};
 
 const atZero = (actor: Actor.Implementation | null | undefined) => {
   const hp = (actor?.system as { attributes?: { hp?: { value?: number } } } | undefined)?.attributes?.hp?.value;
@@ -122,11 +135,13 @@ export function registerDefaultInteractions() {
   registerInteraction("midi-qol.dodge", { label: "midi-qol.Interactions.Dodge.name", hint: "midi-qol.Interactions.Dodge.hint", icon: "fa-solid fa-shield",
     targets: "self", cost: { action: 1 }, relevant: fighting, run: dodge, priority: 58 });
   registerInteraction("midi-qol.hide", { label: "midi-qol.Interactions.Hide.name", hint: "midi-qol.Interactions.Hide.hint", icon: "fa-solid fa-user-ninja",
-    targets: "self", cost: { action: 1 }, activity: hideActivity, run: hide, priority: 50 });
+    targets: "self", cost: { action: 1 }, run: hide, priority: 50 });
+  registerActionProvider("midi-qol.hide", ITEM_PROVIDER, hideWithItem);
   defineSearchablesService();
   registerSearchContributors();
   registerInteraction(SEARCH_ID, { label: "midi-qol.Interactions.Search.name", hint: "midi-qol.Interactions.Search.hint", icon: "fa-solid fa-magnifying-glass",
-    targets: "self", sight: true, reachSetting: true, cost: { action: 1 }, activity: searchActivity, run: runSearch, priority: 49 });
+    targets: "self", sight: true, reachSetting: true, cost: { action: 1 }, run: runSearch, priority: 49 });
+  registerActionProvider(SEARCH_ID, ITEM_PROVIDER, searchWithItem);
   registerInteraction("midi-qol.stabilize", { label: "midi-qol.Interactions.Stabilize.name", hint: "midi-qol.Interactions.Stabilize.hint", icon: "fa-solid fa-kit-medical",
     targets: "creature", range: 5, sight: false, cost: { action: 1 }, run: stabilize, priority: 40,
     available: ({ target }) => atZero((target as TokenDocument.Implementation).actor) || stanchDC((target as TokenDocument.Implementation).actor) !== undefined ? undefined : say("Stabilize.notDying") });

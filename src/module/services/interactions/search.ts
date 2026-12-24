@@ -6,7 +6,7 @@ import { combatOfToken } from "../../lib/tokenResolver.js";
 import { configSettings } from "../../settings.js";
 import { unTimedExecuteAsGM, preferredActiveGM } from "../../GMAction.js";
 import { endHide, hiddenDC, hidingCondition, DEFAULT_DC as HIDE_DC } from "../../lib/hiding.js";
-import { interactionEvent, reachReason, searchSkills, type InteractionContext, type InteractionTarget, type InteractionTargetKind } from "./registry.js";
+import { interactionEvent, ownChecks, reachReason, searchSkills, useForAction, type ActionProvider, type InteractionContext, type InteractionTarget, type InteractionTargetKind } from "./registry.js";
 
 /*
  * Search. One check finds what the searcher can reach under Search's rule (range and sight: darkness and walls hide a
@@ -102,25 +102,35 @@ async function chooseSkill(context: InteractionContext, skills: string[]): Promi
 
 type SkillRoll = { total?: number, options?: { midiChosenId?: string } } | undefined;
 
-/**
- * The searcher's own Search item (system.identifier `search`): the check activity for the skill it searches with, among
- * the item's allowed ones (searchSkills); none: the interaction's own roll; false: the choice was cancelled
- */
-export async function searchActivity(context: InteractionContext): Promise<Activity | null | false> {
-  if (takesTime(context.subject)) return null;
-  // @ts-expect-error no dnd5e-types
-  const item = context.subject.actor?.items.find(i => i.system.identifier === "search");
+/** The checks of the searcher's own Search item (system.identifier `search`) by skill, among the skills searching allows */
+function itemChecks({ subject }: InteractionContext): Map<string, Activity> {
   const allowed = searchSkills();
   const bySkill = new Map<string, Activity>();
-  // @ts-expect-error no dnd5e-types
-  for (const activity of item?.system.activities ?? []) {
+  for (const activity of ownChecks(subject.actor, "search")) {
     const skill = [...((activity as { check?: { associated?: Iterable<string> } }).check?.associated ?? [])][0];
-    if ((activity as Activity).type === "check" && skill && allowed.includes(skill) && !bySkill.has(skill)) bySkill.set(skill, activity as Activity);
+    if (skill && allowed.includes(skill) && !bySkill.has(skill)) bySkill.set(skill, activity);
   }
-  if (!bySkill.size) return null;
-  const skill = await chooseSkill(context, [...bySkill.keys()]);
-  return skill ? bySkill.get(skill) ?? null : false;
+  return bySkill;
 }
+
+/**
+ * Search with the creature's own Search item (midi's, CPR's): the check for the skill it searches with is the roll and
+ * its use charges its cost. What the total finds is the action's, whatever the item does. Not for a search that takes time.
+ */
+export const searchWithItem: ActionProvider = {
+  label: "midi-qol.Interactions.Provider.item",
+  chargesCost: true,
+  applies: context => !takesTime(context.subject) && itemChecks(context).size > 0,
+  perform: async context => {
+    const bySkill = itemChecks(context);
+    const skill = await chooseSkill(context, [...bySkill.keys()]);
+    const workflow = skill ? await useForAction(context, bySkill.get(skill)!) : undefined;
+    const total = workflow?.saveRoll(context.subject)?.total;
+    if (!skill || !workflow || total === undefined) return false;
+    await resolveSearch(context.subject, skill, total);
+    return workflow;
+  }
+};
 
 export async function runSearch(context: InteractionContext): Promise<false | undefined> {
   const { subject } = context;

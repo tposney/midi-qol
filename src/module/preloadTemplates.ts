@@ -62,6 +62,7 @@ export async function preloadTemplates() {
     "modules/midi-qol/templates/apps/ConfigPanel/rows/gmDamageDisplay.hbs",
     "modules/midi-qol/templates/apps/ConfigPanel/rows/hudRoles.hbs",
     "modules/midi-qol/templates/apps/ConfigPanel/rows/interactionReach.hbs",
+    "modules/midi-qol/templates/apps/ConfigPanel/rows/actionProviders.hbs",
     "modules/midi-qol/templates/apps/ConfigPanel/rows/overlaySources.hbs",
     "modules/midi-qol/templates/apps/ConfigPanel/rows/automationPreference.hbs",
     "modules/midi-qol/templates/apps/ConfigPanel/rows/importExport.hbs",

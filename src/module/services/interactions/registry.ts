@@ -11,6 +11,7 @@ import { defineService, reportServiceProblem } from "../../api/services.js";
 import { defineObjectSurface, objectAccess } from "./objectSurface.js";
 import { economyPolicy } from "../economy/issues.js";
 import { confirmUse } from "../../activities/useChecks.js";
+import type { Workflow } from "../../Workflow.js";
 
 /*
  * Interactions: Hide, Search, Help, Stabilize, Grapple / Shove, Escape, doors. midi's own are registered as a module's:
@@ -125,6 +126,83 @@ export function registerInteraction(id: string, definition: InteractionDefinitio
 
 export function unregisterInteraction(id: string): boolean {
   return interactions.delete(id);
+}
+
+/*
+ * Providers: another way of carrying an action out (the creature's own Hide item, another module's window). Any
+ * module may add one to any action, midi's or another module's; the GM chooses per action (the Interactions tab's
+ * table; the world setting interactionProviders, action id -> provider id). None chosen, or the chosen one not
+ * applying here: the action's own `run`.
+ *
+ *   MidiQOL.interactions.providers.register("midi-qol.hide", "my-module.hide", {
+ *     label: "My Module", applies: ({ subject }) => ..., perform: async ({ subject }) => { ... } });
+ */
+export interface ActionProvider {
+  /** Its name in the GM's choice (a lang key, or text) */
+  label: string;
+  /** Whether it can carry the action out here (its module active, the creature has what it needs); default: it can */
+  applies?(context: InteractionContext): boolean;
+  /** Carries the action out; false: nothing was done (cancelled) */
+  perform(context: InteractionContext): Promise<unknown> | unknown;
+  /** It charges what it costs itself (an item's use): the action's cost is neither checked nor spent */
+  chargesCost?: boolean;
+}
+
+const providers = new Map<string, Map<string, ActionProvider>>();
+const PROVIDER_SETTING = "interactionProviders";
+
+export function registerActionProvider(actionId: string, providerId: string, provider: ActionProvider): () => void {
+  if (!providers.has(actionId)) providers.set(actionId, new Map());
+  providers.get(actionId)!.set(providerId, provider);
+  return () => { providers.get(actionId)?.delete(providerId); };
+}
+
+/** The GM's choices: action id -> provider id */
+export function storedProviders(): Record<string, string> {
+  try { return (game.settings?.get("midi-qol", PROVIDER_SETTING as never) as unknown as Record<string, string>) ?? {}; }
+  catch { return {}; }
+}
+
+/** An action's providers, and the one the GM chose (none: its own way) */
+export function actionProviders(actionId: string): { id: string, label: string, chosen: boolean }[] {
+  const chosen = storedProviders()[actionId];
+  return [...providers.get(actionId) ?? []].map(([id, provider]) => ({ id, label: label(provider.label), chosen: id === chosen }));
+}
+
+export async function setActionProvider(actionId: string, providerId: string | null): Promise<void> {
+  const all = { ...storedProviders() };
+  if (providerId) all[actionId] = providerId;
+  else delete all[actionId];
+  await game.settings?.set("midi-qol", PROVIDER_SETTING as never, all as never);
+}
+
+/** The provider carrying the action out here: the GM's choice, when it is registered and applies */
+function providerFor(context: InteractionContext): ActionProvider | undefined {
+  const provider = providers.get(context.id)?.get(storedProviders()[context.id] ?? "");
+  try { return provider && (provider.applies?.(context) ?? true) ? provider : undefined; }
+  catch (err) { console.warn(`midi-qol | interaction ${context.id}: its provider's applies failed`, err); return undefined; }
+}
+
+/** The provider that uses the creature's own item for an action (midi registers it for Hide and Search) */
+export const ITEM_PROVIDER = "midi-qol.item";
+
+/** The check activities of the creature's item with this identifier (an action item: Hide, Search), in the item's order */
+export function ownChecks(actor: Actor.Implementation | null | undefined, identifier: string): Activity[] {
+  const item = actor?.items.find(i => (i.system as { identifier?: string }).identifier === identifier);
+  return [...((item?.system as { activities?: Iterable<Activity> } | undefined)?.activities ?? [])].filter(activity => activity.type === "check");
+}
+
+/**
+ * An activity used to carry an action out (a provider's: the creature's own item): the use is marked with the action,
+ * so the item's own hide or search rule leaves the result to the action
+ * @returns the use's workflow, or nothing when it was not completed
+ */
+export async function useForAction(context: InteractionContext, activity: Activity): Promise<Workflow | undefined> {
+  const { target } = context;
+  const targetUuids = target instanceof TokenDocument && target.uuid ? [target.uuid] : [];
+  const event = interactionEvent(context);
+  const workflow = await completeActivityUse(activity, { ...(event ? { event } : {}), midiOptions: { targetUuids, workflowOptions: { targetConfirmation: "none", genericAction: context.id } } }, {}, {});
+  return workflow && !workflow.aborted ? workflow : undefined;
 }
 
 type TargetRef = InteractionTarget | Token.Implementation | foundry.canvas.placeables.PlaceableObject.Any | null | undefined;
@@ -294,6 +372,20 @@ export function reachRows(): { id: string, label: string, targets: InteractionTa
   return [...rows.values()];
 }
 
+/**
+ * The settings panel's choices: a field for each action that can be carried out in more than its own way (whoever
+ * registered the action or the providers), blank for built in
+ */
+export function providerChoices(): { id: string, field: foundry.data.fields.DataField.Any, value: string }[] {
+  const stored = storedProviders();
+  return interactions.entries().flatMap(({ id, value }) => {
+    const list = actionProviders(id);
+    if (!list.length) return [];
+    return [{ id, value: stored[id] ?? "", field: new foundry.data.fields.StringField({ label: label(value.label), required: false, blank: true,
+      choices: Object.fromEntries(list.map(provider => [provider.id, provider.label])) }) }];
+  });
+}
+
 export async function setReachRule(id: string, rule: Partial<InteractionReachRule> | null): Promise<void> {
   const all = { ...storedReach() };
   const key = reachKey(id);
@@ -344,6 +436,7 @@ export function registerInteractionBasics() {
     label: "midi-qol.Services.Name.interactionReach", description: "midi-qol.Services.About.interactionReach" });
   reachService.register("midi-qol", midiReach, { label: "midi-qol.EntryEditor.Automation.Source.midi", priority: 0 });
   game.settings?.register("midi-qol", REACH_SETTING as never, { scope: "world", config: false, type: Object, default: {} } as never);
+  game.settings?.register("midi-qol", PROVIDER_SETTING as never, { scope: "world", config: false, type: Object, default: {} } as never);
   registerMidiTargetKinds();
   defineObjectSurface();
 }
@@ -398,7 +491,7 @@ function reasonFor(definition: InteractionDefinition, context: InteractionContex
     const reach = reachReason(context.id, subject, target, context.targetKind, ruleOn(context.id, target, context.targetKind));
     if (reach) return reach;
   }
-  const over = overBudget(definition, context);
+  const over = providerFor(context)?.chargesCost ? undefined : overBudget(definition, context);
   if (over && subject.actor && economyPolicy(subject.actor, over.kind) === "enforce") return over.reason;
   try {
     const own = definition.available?.(context);
@@ -503,7 +596,16 @@ export async function runInteraction(id: string, subjectRef: TargetRef, targetRe
     const workflow = await completeActivityUse(activity, { ...(event ? { event } : {}), midiOptions: { targetUuids, workflowOptions: { targetConfirmation: "none" } } }, {}, {});
     return { done: !!workflow && !(workflow as { aborted?: boolean }).aborted, result: workflow };
   }
-  if (!definition.run) return { done: false, reason: label("midi-qol.Interactions.Reason.unknown") };
+  // The way the GM chose for it, else its own
+  const provider = providerFor(context);
+  if (provider?.chargesCost) {
+    const result = await provider.perform(context);
+    if (result === false) return { done: false };
+    Hooks.callAll("midi-qol.interaction", { id, subject, target, result });
+    return { done: true, result };
+  }
+  const perform = provider ? provider.perform.bind(provider) : definition.run;
+  if (!perform) return { done: false, reason: label("midi-qol.Interactions.Reason.unknown") };
   // An activity's use asks for itself (useChecks)
   const over = overBudget(definition, context);
   const confirm = over && subject.actor && economyPolicy(subject.actor, over.kind) === "warn" ? CONFIRM[over.kind] : undefined;
@@ -511,7 +613,7 @@ export async function runInteraction(id: string, subjectRef: TargetRef, targetRe
   // Before it runs: what it changes may decide the cost
   const cost = costOf(definition, context);
   await expireOnAction(subject.actor, cost);
-  const result = await definition.run(context);
+  const result = await perform(context);
   if (result === false) return { done: false };
   for (const [key, count] of Object.entries(cost) as [BudgetKindId | "object", number][]) {
     if (!count || !subject.actor || !inCombat(subject)) continue;
@@ -546,5 +648,6 @@ export const interactionsApi = {
   has: hasInteractions,
   registerTargetKind,
   targetKind: (subject: TargetRef, ref: TargetRef) => { const token = tokenFor(subject as TokenDocument.Implementation); return token ? targetOf(token, ref).kind : undefined; },
-  reach: { rule: reachRule, defaultRule: defaultReachRule, set: setReachRule, reason: reachReason, rows: reachRows }
+  reach: { rule: reachRule, defaultRule: defaultReachRule, set: setReachRule, reason: reachReason, rows: reachRows },
+  providers: { register: registerActionProvider, list: actionProviders, set: setActionProvider }
 };

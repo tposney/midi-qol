@@ -122,21 +122,30 @@ Each action is carried out by a **provider**, as Loot already is:
 - Where a provider only supplies the roll (an item's check activity, with its card, cost and bonuses), the action's
   own resolution still runs on the result. So "use my Search item" still searches.
 
-Sketch (names open):
+As built (stage 2, 2026-12-24): a small provider registry beside the catalogue, not a service per action, so that any
+module can add a provider to any action, its own or another module's:
 
 ```ts
-interface ActionProvider {
-  /** The actions it can carry out for this creature now (ids from the catalogue) */
-  provides(subject: TokenDocument, actionId: string): boolean;
-  /** Carry it out; the result is what the action's resolution needs (a check total and skill, a status applied…) */
-  perform(context: ActionContext): Promise<ActionOutcome | false>;
-  /** Who charges the cost: the provider's own use (an item's activation), or the catalogue */
-  chargesCost?: boolean;
-}
+MidiQOL.interactions.register("my-module.wave", { label: "Wave", targets: "self", cost: { action: 1 }, run });   // a new action
+MidiQOL.interactions.providers.register("midi-qol.hide", "my-module.hide", {                                    // another way of doing one
+  label: "My Module",
+  applies: ({ subject }) => true,          // whether it can do it here; when it can't, the action's own way is used
+  perform: async context => { /* ... */ }, // false: nothing was done
+  chargesCost: false                       // true: it charges what it costs itself (an item's use)
+});
+MidiQOL.interactions.providers.list("midi-qol.hide");   // [{ id, label, chosen }]
+await MidiQOL.interactions.providers.set("midi-qol.hide", "my-module.hide");   // null: built in
 ```
 
-Whether this is one service keyed by action id or the existing per-action services (loot) generalised is an
-implementation choice; `MidiQOL.services` supports both (`single` and `contributors`).
+- **The GM's choice is per action**, in the box *Generic actions: carried out by* near the top of the settings'
+  Interactions tab: a choice field for each action that has more than its built-in way (whoever registered the action
+  or the providers), generated from the catalogue when the panel is drawn (no hand-written rows). Stored in the world
+  setting `interactionProviders` (action id -> provider id; "built in" is not stored).
+- **midi's item provider** (`midi-qol.item`, "The creature's own item") is registered for Hide and Search: the
+  creature's item with the identifier `hide` / `search` supplies the roll (its check activity, its card, its cost);
+  what the result does stays the action's. The use is marked (`workflowOptions.genericAction`), so the item's own
+  `hide` / `search` rule stands down; a hide the item's own automation already applied (CPR's) is left as it is.
+- The registry's `activity` hand-over remains for Attack only.
 
 ### 3. The outcome contract: what counts as having done it
 
