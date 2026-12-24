@@ -5946,6 +5946,8 @@ export function createConditionData(data: {
   }
   if (!item) item = data.activity?.item ?? data.workflow?.activity?.item ?? data.workflow?.item;
   let rollData: any = data.activity?.getRollData() ?? item?.getRollData() ?? actor?.getRollData() ?? {};
+  // The names conditions read before 14.20: a rule has none of them (it names every creature; a rule that reads one is reported)
+  const oldName: typeof deprecatedConditionName = data.rule ? () => undefined : deprecatedConditionName;
   if (data.rule) {
     // The use's own (item, activity, mod, scaling...): its roll data less its creature's, which a rule reads by name.
     // No use: nothing (a creature's own roll data has properties that can't be removed: DAE's token)
@@ -5964,15 +5966,15 @@ export function createConditionData(data: {
   // The roll's kind as rules read it (event.kind), for a condition on a roll that no rule's event carries
   const rollKind = rollKindOf(foundry.utils.getProperty(rollData, "options.messageData"));
   if (rollKind && !rollData.event) rollData.event = { kind: rollKind };
-  deprecatedConditionName(rollData, "isConcentrationCheck", "event.kind === 'concentration'", () => rollKind === "concentration");
-  deprecatedConditionName(rollData, "isDeathSave", "event.kind === 'death'", () => rollKind === "death");
+  oldName(rollData, "isConcentrationCheck", "event.kind === 'concentration'", () => rollKind === "concentration");
+  oldName(rollData, "isDeathSave", "event.kind === 'death'", () => rollKind === "death");
   // The user's facts are its creature's (source): `actor` keeps only the deprecated names
   const actorFacts = {};
-  deprecatedConditionName(actorFacts, "raceOrType", "source.raceOrType", () => actor ? raceOrType(actor) : "");
-  deprecatedConditionName(actorFacts, "typeOrRace", "source.typeOrRace", () => actor ? typeOrRace(actor) : "");
-  deprecatedConditionName(actorFacts, "kinds", "source.kinds", () => creatureKinds(actor));
-  deprecatedConditionName(actorFacts, "sizeRank", "source.sizeRank", () => sizeRankOf(actor));
-  deprecatedConditionName(actorFacts, "isCombatTurn", "source.isCombatTurn", () => !!game.combat?.combatant && game.combat.combatant.tokenId === data.workflow?.token?.id);
+  oldName(actorFacts, "raceOrType", "source.raceOrType", () => actor ? raceOrType(actor) : "");
+  oldName(actorFacts, "typeOrRace", "source.typeOrRace", () => actor ? typeOrRace(actor) : "");
+  oldName(actorFacts, "kinds", "source.kinds", () => creatureKinds(actor));
+  oldName(actorFacts, "sizeRank", "source.sizeRank", () => sizeRankOf(actor));
+  oldName(actorFacts, "isCombatTurn", "source.isCombatTurn", () => !!game.combat?.combatant && game.combat.combatant.tokenId === data.workflow?.token?.id);
   if (!data.rule) {
     rollData.actor = actorFacts;
     itemsConditionData(rollData, actor);
@@ -5990,16 +5992,16 @@ export function createConditionData(data: {
           ...theTargetActor?.getRollData()
         };
         const targetUuid = data.targetUuid ?? theTarget.uuid;
-        deprecatedConditionName(rollData, "targetUuid", "target.uuid", () => targetUuid);
-        deprecatedConditionName(rollData, "targetId", "target.token.id", () => theTarget.id);
-        deprecatedConditionName(rollData, "targetActorUuid", "target.actor.uuid", () => theTargetActor?.uuid);
-        deprecatedConditionName(rollData, "targetActorId", "target.actor.id", () => theTargetActor?.id);
+        oldName(rollData, "targetUuid", "target.uuid", () => targetUuid);
+        oldName(rollData, "targetId", "target.token.id", () => theTarget.id);
+        oldName(rollData, "targetActorUuid", "target.actor.uuid", () => theTargetActor?.uuid);
+        oldName(rollData, "targetActorId", "target.actor.id", () => theTargetActor?.id);
         rollData.target.raceOrType = theTarget.actor ? raceOrType(theTargetActor) : "";
         rollData.target.typeOrRace = theTarget.actor ? typeOrRace(theTargetActor) : "";
         rollData.target.kinds = creatureKinds(theTargetActor);
-        deprecatedConditionName(rollData, "raceOrType", "target.raceOrType", () => rollData.target.raceOrType);
-        deprecatedConditionName(rollData, "typeOrRace", "target.typeOrRace", () => rollData.target.typeOrRace);
-        deprecatedConditionName(rollData, "kinds", "target.kinds (or isA)", () => rollData.target.kinds);
+        oldName(rollData, "raceOrType", "target.raceOrType", () => rollData.target.raceOrType);
+        oldName(rollData, "typeOrRace", "target.typeOrRace", () => rollData.target.typeOrRace);
+        oldName(rollData, "kinds", "target.kinds (or isA)", () => rollData.target.kinds);
         rollData.target.sizeRank = sizeRankOf(theTargetActor);
         rollData.target.name = theTarget.name ?? theTargetActor?.name;
         const conditionTarget = rollData.target;
@@ -6019,8 +6021,8 @@ export function createConditionData(data: {
         // The source's senses of the target (a condition's `canSee` is the helper: these were never reached by one)
         const sourceSenses = !!drawnTarget && data.workflow?.tokenCanSense?.has(drawnTarget);
         const sourceSees = !!drawnTarget && data.workflow?.tokenCanSee?.has(drawnTarget);
-        deprecatedConditionName(rollData, "canSense", "tags.relation.canSense", () => sourceSenses);
-        deprecatedConditionName(rollData, "canSee", "tags.relation.canSee", () => sourceSees);
+        oldName(rollData, "canSense", "tags.relation.canSense", () => sourceSenses);
+        oldName(rollData, "canSee", "tags.relation.canSee", () => sourceSees);
         if (theTarget) rollData.target.isCombatTurn = game.combat?.combatant?.tokenId === theTarget.id;
       }
     }
@@ -6033,18 +6035,18 @@ export function createConditionData(data: {
     }
     if (data.workflow) {
       const theUse = data.workflow;
-      deprecatedConditionName(rollData, "w", "workflow", () => theUse);
+      oldName(rollData, "w", "workflow", () => theUse);
       rollData.workflow = data.workflow;
       lazyValue(rollData, "use", () => useView(theUse));
       rollData.activity = data.workflow.activity;
       const usedActivity = data.workflow.activity;
-      deprecatedConditionName(rollData, "riderStatuses", "tags.use.statuses", () => Object.fromEntries([...useStatuses(usedActivity)].map(status => [status, true])));
+      oldName(rollData, "riderStatuses", "tags.use.statuses", () => Object.fromEntries([...useStatuses(usedActivity)].map(status => [status, true])));
       rollData.otherDamageActivity = data.workflow?.otherActivity;
       const useOf = data.workflow;
-      deprecatedConditionName(rollData, "hasSave", "tags.use.hasSave", () => useOf.hasSave);
-      deprecatedConditionName(rollData, "shouldRollDamage", "tags.use.rollsDamage", () => useOf.shouldRollDamage);
-      deprecatedConditionName(rollData, "hasAttack", "tags.use.attack", () => useOf.activity.attack);
-      deprecatedConditionName(rollData, "hasDamage", "tags.use.hasDamage", () => useOf.activity.hasDamage);
+      oldName(rollData, "hasSave", "tags.use.hasSave", () => useOf.hasSave);
+      oldName(rollData, "shouldRollDamage", "tags.use.rollsDamage", () => useOf.shouldRollDamage);
+      oldName(rollData, "hasAttack", "tags.use.attack", () => useOf.activity.attack);
+      oldName(rollData, "hasDamage", "tags.use.hasDamage", () => useOf.activity.hasDamage);
       // Tags, worked out when read: about the target when there is one
       const workflow = data.workflow;
       const tagTarget = data.target ? tokenFor(data.target) : undefined;
@@ -6071,10 +6073,10 @@ export function createConditionData(data: {
     }
     // The running combat is the `combat` helper's (combat.round, combat.turn)
     const combat = game.combat;
-    deprecatedConditionName(rollData, "combatRound", "combat.round", () => combat?.round);
-    deprecatedConditionName(rollData, "combatTurn", "combat.turn", () => combat?.turn);
-    deprecatedConditionName(rollData, "combatTime", "combat.round + combat.turn / 100", () => combat ? combat.round + (combat.turn ?? 0) / 100 : 0);
-    deprecatedConditionName(rollData, "isCombatTurn", "source.isCombatTurn", () => !!combat?.combatant && combat.combatant.tokenId === data.workflow?.token?.id);
+    oldName(rollData, "combatRound", "combat.round", () => combat?.round);
+    oldName(rollData, "combatTurn", "combat.turn", () => combat?.turn);
+    oldName(rollData, "combatTime", "combat.round + combat.turn / 100", () => combat ? combat.round + (combat.turn ?? 0) / 100 : 0);
+    oldName(rollData, "isCombatTurn", "source.isCombatTurn", () => !!combat?.combatant && combat.combatant.tokenId === data.workflow?.token?.id);
     rollData.CONFIG = CONFIG;
     rollData.CONST = {};
     let exclusions: string[] = ["DOCUMENT_TYPES"];

@@ -12,7 +12,7 @@ import type { DamageChange, DamageStage } from "../../services/damageModifiers/r
 import type { Activity } from "../../../globals.js";
 import { conditionHelpers, createConditionData, creatureRollDataKeys, DEPRECATED_CONDITION_NAMES, itemConditionView, evalCondition, expireEffects, hasUsedReaction, setReactionUsed } from "../../utils.js";
 import { bareAmong, CREATURE_NAMES, CREATURE_ONLY_NAMES, DEFAULT_CREATURE_KEYS, formulaRefs, formulaTexts, missingAt, ruleReads, RULE_REPORT, ruleReportOf, settingUses, textReads, unknownAmong,
-  VIEW_NAMES, type RuleRead, type RuleReport } from "./bareNames.js";
+  RULE_NAMES, VIEW_NAMES, type RuleRead, type RuleReport } from "./bareNames.js";
 import { configSpec, entryItem, fieldPath, type ConfigField } from "./config.js";
 import { getDistance } from "../../services/distance/service.js";
 import { meleeReach } from "../../services/economy/reach.js";
@@ -1225,7 +1225,7 @@ function conditionFieldOf(key: string, holder: Record<string, unknown>): boolean
   return fields && key in fields ? fields[key] instanceof modelFields().ConditionField : undefined;
 }
 
-interface RuleProblem { at: string, /** As written: `@prof`, `sefl`, `entry.origin` */ reference: string, /** What to write in its place; none: the rule's data has no such name */ instead?: string }
+interface RuleProblem { at: string, /** As written: `@prof`, `sefl`, `entry.origin` */ reference: string, /** What to write in its place; none: the rule's data has no such name */ instead?: string, /** A name conditions read before 14.20 */ old?: boolean }
 
 /**
  * What a rule's texts read that its data does not have: a creature's name read bare, a name that is none of a rule's,
@@ -1238,11 +1238,13 @@ function ruleNameProblems(entry: unknown, creatureKeys: readonly string[], setti
   const helpers = conditionHelpers();
   const creature = new Set([...creatureKeys, ...DEFAULT_CREATURE_KEYS, ...CREATURE_ONLY_NAMES]);
   const sources = choiceSourceNames();
-  // Helpers, Math's (the evaluator's fallback), a choice's option document, the names conditions once read; a creature's is reported as bare
-  const known = (name: string) => name in helpers || name in Math || name in DEPRECATED_CONDITION_NAMES || sources.includes(name) || creature.has(name) || (!!data && name in data);
+  // Helpers, Math's (the evaluator's fallback), a choice's option document; a creature's is reported as bare, and a
+  // name conditions read before 14.20 with what it is now (a helper of the name stands: canSee(a, b))
+  const old = (name: string) => name in DEPRECATED_CONDITION_NAMES && !(name in helpers) && !RULE_NAMES.includes(name) && !CREATURE_NAMES.includes(name) && !creature.has(name);
+  const known = (name: string) => !old(name) && (name in helpers || name in Math || sources.includes(name) || creature.has(name) || (!!data && name in data));
   const problems = (reads: RuleRead[]): RuleProblem[] => [
     ...bareAmong(reads, creatureKeys).map(bare => ({ at: bare.at, reference: `${bare.ref ? "@" : ""}${bare.name}`, instead: bare.instead })),
-    ...unknownAmong(reads, known).map(read => ({ at: read.at, reference: `${read.ref ? "@" : ""}${read.name}` }))];
+    ...unknownAmong(reads, known).map(read => ({ at: read.at, reference: `${read.ref ? "@" : ""}${read.name}`, ...(old(read.name) ? { instead: DEPRECATED_CONDITION_NAMES[read.name], old: true } : {}) }))];
   const found = problems(ruleReads(entry, conditionFieldOf));
   const seen = new Set<string>();
   for (const use of settingUses(entry, conditionFieldOf)) for (const value of settingValues(use.key)) {
@@ -1269,7 +1271,7 @@ export function nameProblems(entries: unknown, settings?: unknown): string[] {
   const spec = (Array.isArray(settings) ? settings : settings instanceof Item ? configSpec(settings) : []) as ConfigField[];
   const declared = (key: string) => textSettings(spec, key).flatMap(field => [field.default, ...Object.values(field.byCreature ?? {})]);
   return entries.flatMap((entry, index) => ruleNameProblems(entry, creatureRollDataKeys(), declared)
-    .map(p => `rule ${index + 1}.${p.at}: ${p.reference} ${p.instead ? `is a creature's: write ${p.instead}` : "is not a name a rule's data has"}`));
+    .map(p => `rule ${index + 1}.${p.at}: ${p.reference} ${p.instead ? `${p.old ? "is an old name" : "is a creature's"}: write ${p.instead}` : "is not a name a rule's data has"}`));
 }
 
 const reportedRules = new Set<string>();

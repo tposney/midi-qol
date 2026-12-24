@@ -66,6 +66,10 @@ and the reference, once a session for each rule; the rule still runs):
   a name `entry` lacks (`entry.origin`): when the rule first comes up, and by `MidiQOL.entries.problems`. Known: the
   names above, the condition helpers, `Math`'s (`max`, `floor`), a choice's option document (`token`, `item`, `effect`
   in its `filter`), an arrow function's parameters, and whatever a module puts in the data as the rule runs;
+- **a name conditions read before 14.20** (`targetUuid`, `raceOrType`, `combatRound`, `hasAttack`, `isDeathSave`, `w`…):
+  a rule's data has none of them, and the report says what each is now (`target.uuid`, `target.raceOrType`,
+  `combat.round`, `tags.use.attack`, `event.kind === 'death'`, `workflow`). A flag's or an activity's condition still
+  reads them, with a deprecation warning; `canSee(a, b)` and `canSense(a, b)` are helpers and stay;
 - **the same in a setting's text** the rule's data evaluates: a field that is a setting whole (`formula:
   "@config.formula"`, whose default may be `@self.prof`) and a condition's `@config.<key>`. The report names the
   setting (`config.formula`); `MidiQOL.entries.problems(rules, settings)` (the item, or its `configSpec`) reads each
