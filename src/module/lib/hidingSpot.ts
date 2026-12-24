@@ -27,7 +27,7 @@ export function lightLevelAt(point: ElevatedPoint): LightLevel {
   for (const source of effects.lightSources ?? []) {
     if (source === global || !source.active || !source.testPoint(point)) continue;
     const { x = 0, y = 0, bright = 0 } = source.data;
-    if (Math.hypot(point.x - x, point.y - y) <= bright) return "bright";
+    if (bright > 0 && Math.hypot(point.x - x, point.y - y) <= bright) return "bright";
     level = "dim";
   }
   return level;

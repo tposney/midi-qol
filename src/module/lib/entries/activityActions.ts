@@ -494,7 +494,8 @@ async function updateAction(run: ActionRun): Promise<void> {
     const current = foundry.utils.getProperty(document, path);
     const value = typeof current === "boolean" ? raw === "true"
       : typeof current === "string" ? raw
-      : (await new Roll(raw, actor.getRollData()).evaluate()).total;
+      // The rule's own creature: the rule's data (its items, the event's values); another creature: its roll data
+      : (await new Roll(raw, actor === run.found.actor ? run.conditionData : actor.getRollData()).evaluate()).total;
     await updateDocument(document, { [path]: value });
   }
 }

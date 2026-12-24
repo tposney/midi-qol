@@ -5769,6 +5769,13 @@ function byIdentifier(items: { identifier?: unknown }[]): Record<string, unknown
   return out;
 }
 
+/** A creature's items in condition data (`items`, `equippedItems`, `identifiedItems`): costly, and few conditions ask (read when first asked for) */
+export function itemsConditionData(rollData: Record<string, unknown>, actor: Actor.Implementation | null | undefined): void {
+  lazyValue(rollData, "items", () => actor?.items?.map(i => itemConditionData(i)) ?? []);
+  lazyValue(rollData, "equippedItems", () => (rollData.items as { equipped?: boolean }[]).filter(i => i.equipped));
+  lazyValue(rollData, "identifiedItems", () => byIdentifier(rollData.items as { identifier?: unknown }[]));
+}
+
 function lazyValue(object: object, key: string, make: () => unknown): void {
   let made: unknown, done = false;
   Object.defineProperty(object, key, { get: () => { if (!done) { made = make(); done = true; } return made; },
@@ -5914,10 +5921,7 @@ export function createConditionData(data: {
   deprecatedConditionName(actorFacts, "sizeRank", "source.sizeRank", () => sizeRankOf(actor));
   deprecatedConditionName(actorFacts, "isCombatTurn", "source.isCombatTurn", () => !!game.combat?.combatant && game.combat.combatant.tokenId === data.workflow?.token?.id);
   rollData.actor = actorFacts;
-  // Every item's roll data: costly, and few conditions ask (read when first asked for)
-  lazyValue(rollData, "items", () => actor?.items?.map(i => itemConditionData(i)) ?? []);
-  lazyValue(rollData, "equippedItems", () => (rollData.items as { equipped?: boolean }[]).filter(i => i.equipped));
-  lazyValue(rollData, "identifiedItems", () => byIdentifier(rollData.items as { identifier?: unknown }[]));
+  itemsConditionData(rollData, actor);
   rollData.worldTime = game.time?.worldTime;
   try {
     if (data.target) {

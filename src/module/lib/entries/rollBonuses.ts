@@ -6,7 +6,7 @@ import { spendBonusCost, type BonusCandidate, type BonusCost, type BonusEffect, 
 import { consumeUsage, usageChoices, usageConfig, usageLevel } from "../usage.js";
 import { addedCastRefused } from "../addedCast.js";
 import { actionsLeft } from "../promptCosts.js";
-import { collectEntries, conditionDataFor, entryHolds, holds, limitAllows, spendEntryLimit, type EventContext } from "./engine.js";
+import { collectEntries, conditionDataFor, entryHolds, holds, limitAllows, runActions, spendEntryLimit, type EventContext } from "./engine.js";
 import { rollEventContexts } from "./useEvents.js";
 import type { FoundEntry } from "./types.js";
 import { activityOf } from "./config.js";
@@ -99,17 +99,22 @@ async function entryCandidates(query: RollBonusQuery): Promise<BonusCandidate[]>
   // Conditions also see the roll's single target (an attack's, its damage's: `tags.result.hit`, `tags.target.type`);
   // not where entries are found from (a near entry measures from the roller)
   const { collect: context, condition: conditionContext } = rollEventContexts(query);
-  const byEntry = new Map<string, { found: FoundEntry, phases: BonusPhase[] }>();
+  const byEntry = new Map<string, { found: FoundEntry, phases: BonusPhase[], eventId: string }>();
   for (const eventId of ROLL_EVENTS) {
+    // A damage roll has no result to change before it is known: its preResult rules are taken once it is rolled
+    const phase = query.kind === "damage" && eventId === "roll.preResult" ? "postResult" : PHASE_OF[eventId];
     for (const f of collectEntries(eventId, context)) {
       const key = `${(f.document as { uuid?: string }).uuid ?? ""}#${f.entry.id}`;
       const known = byEntry.get(key);
-      if (known) known.phases.push(PHASE_OF[eventId]);
-      else byEntry.set(key, { found: f, phases: [PHASE_OF[eventId]] });
+      if (!known) byEntry.set(key, { found: f, phases: [phase], eventId });
+      else if (!known.phases.includes(phase)) known.phases.push(phase);
     }
   }
   const candidates: BonusCandidate[] = [];
-  for (const [key, { found: f, phases }] of byEntry) {
+  for (const [key, { found: f, phases, eventId }] of byEntry) {
+    // The rule's other actions (the effect ended, a counter): run once, when one of its bonuses is taken
+    const others = f.entry.do.filter(action => !bonusEffectOf(action) && action.type !== "modifier");
+    let othersRan = false;
     const offer = f.entry.offer ?? "always";
     if (offer === "toggle" ? !toggleOn(f) : !["always", "ask", "reaction"].includes(offer)) continue;
     // Someone else's entry (a near one: an ally's, an enemy's): its holder decides (asked for ask/reaction) and pays
@@ -163,6 +168,10 @@ async function entryCandidates(query: RollBonusQuery): Promise<BonusCandidate[]>
         onChosen: async ctx => {
           if (await slot.onChosen?.(ctx) === false) return false;
           await spendEntryLimit(f, context);
+          if (others.length && !othersRan) {
+            othersRan = true;
+            await runActions(others, { eventId, found: f, context: conditionContext, conditionData }, []);
+          }
         },
         // Countered: the action it took is wasted (Counterspell), so its limit for the turn is used as the action is
         onWasted: () => spendEntryLimit(f, context)

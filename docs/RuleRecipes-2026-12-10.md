@@ -840,6 +840,22 @@ shipped `cost` also has a `label`). Empowered and Seeking are offered after a ro
 
 ## Formulas
 
+- **What `self`, `source` and `target` are in a condition**: a view of the creature's token with `uuid`, `name`, `actor`
+  and `token` (the token document), not the document itself: `target.disposition` and `target.document` are empty.
+  A hostile creature is `target.token?.disposition !== self.token?.disposition`; the distance helpers take the uuids
+  (`checkDistance(source.uuid, self.uuid, 5)`; given the views they answer false, so a reaction rule is never offered).
+  A list is ordered with `toSorted` (`sort` changes its list and is refused). Found by play tests of Griffon's Saddlebag
+  items (Midnight Smoke, Hrethi Cloak of Shielding, Great Owl's Crown).
+
+- **Light where a creature stands**: `light(self)`, `light(target)`: `"bright"`, `"dim"` or `"dark"` (inside darkness:
+  dark), on the scene the client running the rule is viewing. Example: `if: "light(target) !== 'bright'"`.
+- **The dice of a roll**: `dice.faces(roll, size?)` is the numbers showing on the dice that count (of `size` faces, or
+  all): of a roll or rolls (`workflow.damageRolls`), or of a rule's named damage by its `as` name.
+  `dice.duplicates(roll, size?)` is whether two show the same. Example (a rule's `1d8` cold `as: "frost"` showing
+  7 or 8): `if: "dice.faces('frost', 8).some(f => f >= 7)"`.
+- **Whether the attack had advantage**: `outcome.attack.mode` is `"advantage"`, `"disadvantage"` or `"normal"` (both
+  cancel to normal). Example: `if: "outcome?.attack?.hit && outcome.attack.mode === 'advantage'"`.
+
 - **What a condition may call**: the safe evaluator has a list of names: an inline arrow called on the spot
   (`(d => d <= 5)(getDistance(...))`) is refused, and a name not on the list (`Number(...)`) fails when called. Either
   way the condition is false, and in a choice filter no option passes; only an activity's target condition lets the
@@ -879,22 +895,6 @@ shipped `cost` also has a `label`). Empowered and Seeking are offered after a ro
 
 - **Order between rules of different items or effects**: `priority: 10` on an entry (higher runs first; default 0, equal
   ones in the order found). It never stops the others running. Rules on one item run in their stored order already.
-- **What `self`, `source` and `target` are in a condition**: a view of the creature's token with `uuid`, `name`, `actor`
-  and `token` (the token document), not the document itself: `target.disposition` and `target.document` are empty.
-  A hostile creature is `target.token?.disposition !== self.token?.disposition`; the distance helpers take the uuids
-  (`checkDistance(source.uuid, self.uuid, 5)`; given the views they answer false, so a reaction rule is never offered).
-  A list is ordered with `toSorted` (`sort` changes its list and is refused). Found by play tests of Griffon's Saddlebag
-  items (Midnight Smoke, Hrethi Cloak of Shielding, Great Owl's Crown).
-
-- **Light where a creature stands**: `light(self)`, `light(target)`: `"bright"`, `"dim"` or `"dark"` (inside darkness:
-  dark), on the scene the client running the rule is viewing. Example: `if: "light(target) !== 'bright'"`.
-- **The dice of a roll**: `dice.faces(roll, size?)` is the numbers showing on the dice that count (of `size` faces, or
-  all): of a roll or rolls (`workflow.damageRolls`), or of a rule's named damage by its `as` name.
-  `dice.duplicates(roll, size?)` is whether two show the same. Example (a rule's `1d8` cold `as: "frost"` showing
-  7 or 8): `if: "dice.faces('frost', 8).some(f => f >= 7)"`.
-- **Whether the attack had advantage**: `outcome.attack.mode` is `"advantage"`, `"disadvantage"` or `"normal"` (both
-  cancel to normal). Example: `if: "outcome?.attack?.hit && outcome.attack.mode === 'advantage'"`.
-
   *Illustrative*: a ward that must reduce damage before another effect's rule reads it gets `priority: 10`.
 - **When a creature rests, equips or attunes, or summons**: `on: "fact:creature.rested"` (`event.rest` short/long,
   `event.newDay`), `fact:item.equipped` / `item.unequipped` / `item.attuned` / `item.unattuned` (`event.itemUuid`),
@@ -919,6 +919,55 @@ shipped `cost` also has a `label`). Empowered and Seeking are offered after a ro
     { type: "update", field: "system.attributes.death.failure", value: "0" }
   ] }
   ```
+- **The rule's own item changed or destroyed**: `update` with `document: "item"` sets a stored field of the item the
+  rule is on (whoever the action's creatures are); with `delete: true` the item is deleted. An `update` value takes the
+  rule's numbers (`@rolls.<as>`, `@counts.<name>`, `@taken.<type>`) as well as the creature's roll data. dnd5e's own
+  *Destroy on empty* covers the unconditional case. *Illustrative* (a wand that crumbles on a 1 once its last charge
+  is spent; a blade that loses 1d3 charges at the end of a fight):
+  ```js
+  { id: "crumble", on: "use.end", if: "identifiedItems['wand-of-ash']?.uses?.value === 0", do: [{ type: "roll", formula: "1d20", as: "fate" },
+    { type: "update", document: "item", delete: true, if: "rolls.fate === 1" }] }
+  { id: "fade", on: "combatEnd", do: [{ type: "roll", formula: "1d3", as: "lost" },
+    { type: "update", document: "item", field: "system.uses.spent", value: "min(@item.uses.max, @item.uses.spent + @rolls.lost)" }] }
+  ```
+  The charges left are read through `identifiedItems['<the item's identifier>']` (in a condition `item` is roll data
+  with no `system`, and `use.item` still shows the charge unspent at `use.end`). A spell cast from the item is another
+  item's use: its rule needs `who: self` and a condition on the cast spell's `flags.dnd5e.cachedFor`. Played in
+  Griffon's Saddlebag batch 8 (Solar Staff, Wand of Steam, Robe of Cunning); the `combatEnd` form in Ramp-Up Ring.
+- **When a combat starts or ends**: `on: "combatStart"` / `on: "combatEnd"`, raised for each creature in the combat
+  (as `roundStart`; a standing rule of an item that needs attunement runs only while attuned). `combatStart` is raised
+  as round 1 starts, after initiative is rolled; advantage on initiative itself is a roll mode (Roll bonuses).
+  An effect applied at `combatStart` to last "until the end of your first turn": `expiry: "targetEnd"` is dnd5e's
+  end of the creature's *next* turn, so on the creature that acts first (its turn has begun) it lasts a round too
+  long. Give that effect a rule `{ on: "turnEnd", do: [{ type: "end" }] }` as well (Griffon's Saddlebag's King-Crab
+  Claymore, batch 8.11).
+- **Whose items a rule reads**: `identifiedItems['<identifier>']`, `items` and `equippedItems` are the rule's own
+  creature's, also at another creature's use (a ward's rule at `damaging` reads the warded creature's items); `item`
+  is the use's item. An `update` value for the rule's own creature reads the same data (midi tests 215.21).
+- **A bonus that is given once, then gone**: a roll rule's other actions run when its bonus is taken, so
+  `do: [{ type: "bonus", ... }, { type: "end" }]` on an effect's rule ends the effect with its first use (215.22).
+  A damage bonus may be written at `roll.preResult` or `roll.postResult`: both are taken once the damage is rolled.
+- **A number the rule rolled, in the effect it applies**: a change value of the item's effect may name `@rolls.<as>`,
+  `@counts.<name>` or `@taken.<type>`; the `effect` action fills it as the copy is applied (a name the rule has no
+  number for is left as written). The use's own totals are DAE's (`@damageApplied`, `@damageTotal`,
+  `@utilityRollTotal`). *Illustrative* (a bite that saps Strength by the d4 rolled):
+  ```js
+  { id: "sap", on: "use.target.each", if: "!!outcome?.attack?.hit", do: [{ type: "roll", formula: "1d4", as: "sap" },
+    { type: "effect", mode: "apply", what: "Sapped", to: "target" }] }
+  // the item's "Sapped" effect: { key: "system.abilities.str.value", type: "add", value: "-@rolls.sap" }
+  ```
+  The rule's `rolls` are also carried on the copy (`flags.midi-qol.rolls`): the applied effect's own rules read them as
+  `rolls.<as>` in conditions and `@rolls.<as>` in formulas (batch 215.20). *Illustrative* (the Sapped effect's rule
+  dealing the same number each turn): `{ id: "ache", on: "turnStart", do: [{ type: "damage", formula: "@rolls.sap", damageType: "necrotic" }] }`.
+  Only `rolls` are carried (a roll, Hit Dice, a rule's named damage, a push's feet); to carry another number, roll it
+  under a name first (`{ type: "roll", formula: "@taken.necrotic", as: "drained" }`, which also shows a roll card).
+- **How far a push moved the creature**: `as` on `move` keeps the feet moved as `rolls.<as>` (the least, of several
+  creatures), so a later action can tell a push that was stopped short. *Illustrative* (2d6 for hitting something):
+  ```js
+  { id: "slam", on: "use.target.each", do: [{ type: "move", push: 15, to: "target", as: "pushed" },
+    { type: "damage", formula: "2d6", damageType: "bludgeoning", to: "target", if: "rolls.pushed < 15" }] }
+  ```
+  What stopped it (a wall, another creature) is not known to the rule.
 - **Count something between events**: `counter` (`name`, `add` a formula, default 1, or `set`), read as `counts.<name>`
   in conditions and `@counts.<name>` in formulas. `where: "effect"` (the default on an effect's rule) keeps it on the
   effect for this rule; `where: "area"` on the use's area; `where: "creature"` (the default elsewhere) on the rule's creature
@@ -958,45 +1007,6 @@ shipped `cost` also has a `label`). Empowered and Seeking are offered after a ro
   the creature's turns: it burns, then saves to end it):
   ```js
   { id: "burning", on: "turnStart", do: [
-- **The rule's own item changed or destroyed**: `update` with `document: "item"` sets a stored field of the item the
-  rule is on (whoever the action's creatures are); with `delete: true` the item is deleted. An `update` value takes the
-  rule's numbers (`@rolls.<as>`, `@counts.<name>`, `@taken.<type>`) as well as the creature's roll data. dnd5e's own
-  *Destroy on empty* covers the unconditional case. *Illustrative* (a wand that crumbles on a 1 once its last charge
-  is spent; a blade that loses 1d3 charges at the end of a fight):
-  ```js
-  { id: "crumble", on: "use.end", if: "identifiedItems['wand-of-ash']?.uses?.value === 0", do: [{ type: "roll", formula: "1d20", as: "fate" },
-    { type: "update", document: "item", delete: true, if: "rolls.fate === 1" }] }
-  { id: "fade", on: "combatEnd", do: [{ type: "roll", formula: "1d3", as: "lost" },
-    { type: "update", document: "item", field: "system.uses.spent", value: "min(@item.uses.max, @item.uses.spent + @rolls.lost)" }] }
-  ```
-  The charges left are read through `identifiedItems['<the item's identifier>']` (in a condition `item` is roll data
-  with no `system`, and `use.item` still shows the charge unspent at `use.end`). A spell cast from the item is another
-  item's use: its rule needs `who: self` and a condition on the cast spell's `flags.dnd5e.cachedFor`. Played in
-  Griffon's Saddlebag batch 8 (Solar Staff, Wand of Steam, Robe of Cunning); the `combatEnd` form in Ramp-Up Ring.
-- **When a combat starts or ends**: `on: "combatStart"` / `on: "combatEnd"`, raised for each creature in the combat
-  (as `roundStart`; a standing rule of an item that needs attunement runs only while attuned). `combatStart` is raised
-  as round 1 starts, after initiative is rolled; advantage on initiative itself is a roll mode (Roll bonuses).
-- **A number the rule rolled, in the effect it applies**: a change value of the item's effect may name `@rolls.<as>`,
-  `@counts.<name>` or `@taken.<type>`; the `effect` action fills it as the copy is applied (a name the rule has no
-  number for is left as written). The use's own totals are DAE's (`@damageApplied`, `@damageTotal`,
-  `@utilityRollTotal`). *Illustrative* (a bite that saps Strength by the d4 rolled):
-  ```js
-  { id: "sap", on: "use.target.each", if: "!!outcome?.attack?.hit", do: [{ type: "roll", formula: "1d4", as: "sap" },
-    { type: "effect", mode: "apply", what: "Sapped", to: "target" }] }
-  // the item's "Sapped" effect: { key: "system.abilities.str.value", type: "add", value: "-@rolls.sap" }
-  ```
-  The rule's `rolls` are also carried on the copy (`flags.midi-qol.rolls`): the applied effect's own rules read them as
-  `rolls.<as>` in conditions and `@rolls.<as>` in formulas (batch 215.20). *Illustrative* (the Sapped effect's rule
-  dealing the same number each turn): `{ id: "ache", on: "turnStart", do: [{ type: "damage", formula: "@rolls.sap", damageType: "necrotic" }] }`.
-  Only `rolls` are carried (a roll, Hit Dice, a rule's named damage, a push's feet); to carry another number, roll it
-  under a name first (`{ type: "roll", formula: "@taken.necrotic", as: "drained" }`, which also shows a roll card).
-- **How far a push moved the creature**: `as` on `move` keeps the feet moved as `rolls.<as>` (the least, of several
-  creatures), so a later action can tell a push that was stopped short. *Illustrative* (2d6 for hitting something):
-  ```js
-  { id: "slam", on: "use.target.each", do: [{ type: "move", push: 15, to: "target", as: "pushed" },
-    { type: "damage", formula: "2d6", damageType: "bludgeoning", to: "target", if: "rolls.pushed < 15" }] }
-  ```
-  What stopped it (a wall, another creature) is not known to the rule.
     { type: "save", ability: ["con"], dc: "@origin.dc", damage: "(@origin.spellLevel)d6", damageType: "fire",
       onSave: "full", damageFirst: true, ifSaved: [{ type: "end" }] }
   ] }

@@ -10,7 +10,7 @@ import { Registry } from "../../api/registry.js";
 import type { Workflow } from "../../Workflow.js";
 import type { DamageChange, DamageStage } from "../../services/damageModifiers/rules.js";
 import type { Activity } from "../../../globals.js";
-import { createConditionData, evalCondition, expireEffects, hasUsedReaction, setReactionUsed } from "../../utils.js";
+import { createConditionData, itemsConditionData, evalCondition, expireEffects, hasUsedReaction, setReactionUsed } from "../../utils.js";
 import { getDistance } from "../../services/distance/service.js";
 import { meleeReach } from "../../services/economy/reach.js";
 import { updateDocument } from "../../GMAction.js";
@@ -1231,6 +1231,8 @@ export function conditionDataFor(f: FoundEntry, context: EventContext): Record<s
   if (f.actor && context.workflow && f.actor !== context.workflow.actor) {
     const own = f.actor.getRollData() as Record<string, unknown>;
     for (const key of ["abilities", "attributes", "skills", "prof", "bonuses", "details", "traits", "classes", "scale", "spells"]) if (key in own) data[key] = own[key];
+    // And its items (@identifiedItems.<identifier>): `item` stays the use's item
+    itemsConditionData(data, f.actor);
   }
   return data;
 }
