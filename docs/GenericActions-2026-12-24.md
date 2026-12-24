@@ -180,6 +180,34 @@ from an item's own check (the `take` / `rolls` forms of `search`, used by the ti
 Direction of delegation, as a rule: **an item may start an action; an action never reaches for an item except through
 a provider the GM chose.**
 
+### How the rule pieces are named (rule naming of 2026-12-24)
+
+Since `ed37c547` a rule's data holds no creature's values at the top level: a creature is read by name (`self`,
+`source`, `target`, `origin`, `near`, one shape for all), and a bare creature name is an error (rule recipes, *The names
+a rule reads*). No event, action type or action field was renamed. The two rule pieces of this design follow it:
+
+- **The action** is `{ type: "act", action: "<action id>" }`. Who acts is the rule's creature; `to` names what it acts
+  on with the creature words every other action uses (`target`, `targets`, `self`...). It has a model in
+  `actionModels.ts`; a field holding a condition is declared a ConditionField there, so the bare-name report and
+  `MidiQOL.entries.problems` read it. Any formula it takes is read from the rule's data only (`run.conditionData`).
+- **The event** is `acts` (a verb for what the creature does, as `attacks`, `casts`, `moves`). The acting creature is
+  the event's `source`, what it acts on is `target`, the rule's own creature is `self` (for a bearer's own rule
+  `source` is `self`; a nearby creature's rule reads the actor as `near`). They are passed as the event's creatures,
+  never as uuids. The event's own values are plain and under `event`: `event.action` (the action's id),
+  `event.provider` (the provider that carried it out, absent for the built in one). No new top-level name.
+  It is registered with its fields (`eventFields.ts`), its group (`eventVocabulary.ts`) and its label and sentence
+  (`midi-qol.Event.acts.label` / `.sentence`, unless an existing key says it).
+
+```js
+// Cunning Action's Hide: the feature's bonus action pays, the catalogue cost is waived
+{ on: "use.end", do: [{ type: "act", action: "midi-qol.hide" }] }
+// A sentry that notices: a nearby enemy takes the Hide action
+{ on: "acts", who: { is: "near", within: 60, filter: "!near.isAlly" }, if: "event.action === 'midi-qol.hide'", do: [...] }
+```
+
+The stored rules this work already wrote read only `event.…` (World's Searching status: `if: "event.expired"`), so
+nothing shipped needs converting.
+
 ## What changes, piece by piece
 
 - **Hide and Search.** The implicit item lookups go; "the creature's item" becomes a provider, off by default. One
@@ -262,9 +290,9 @@ page.
    the special buttons go. Small, self-contained.
 2. Providers, per action: the interface, midi's default, the item provider replacing `hideActivity` /
    `searchActivity`; the per-action setting. Removes the two-path code.
-3. The `act` rule action; Content's action items dropped; the old `hide` / `search` from-a-check forms retired (no
-   aliases before release).
-4. The rule event. 4b: Hide's base as the 2024 rules, the house rule a World provider. Later: Ready with
+3. The `act` rule action (named as above); Content's action items dropped; the old `hide` / `search` from-a-check
+   forms retired (no aliases before release).
+4. The rule event `acts` (named as above). 4b: Hide's base as the 2024 rules, the house rule a World provider. Later: Ready with
    readied-actions, the Argon feed.
 5. The rename to Generic Actions, in one pass across midi, World, DAS HUD and the tests.
 
