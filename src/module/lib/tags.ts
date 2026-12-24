@@ -1,4 +1,4 @@
-import { effectSource } from "./effectSource.js";
+import { effectSource, itemIdentifier } from "./effectSource.js";
 import type { Workflow } from "../Workflow.js";
 import { attackFlanked } from "../../rules/flanking/index.js";
 import { getDistance } from "../services/distance/service.js";
@@ -173,7 +173,7 @@ export function effectsFromUserItems(creature: Actor.Implementation | null | und
   for (const effect of creature.appliedEffects) {
     // Its source item, also through a concentration effect's origin (a concentration spell's copies)
     const { item } = effectSource(effect as ActiveEffect.Implementation);
-    const identifier = (item?.system as { identifier?: string } | undefined)?.identifier;
+    const identifier = itemIdentifier(item);
     if (!item || item.actor !== user || !identifier) continue;
     out.push({ effect, identifier });
   }
@@ -346,12 +346,10 @@ export function registerMidiTags(): void {
   }));
   registerTag("use.flanking", use("The attack is flanking (the flanking rule)", ({ workflow }) => attackFlanked(workflow)));
   registerTag("use.ammunition", use("The ammunition's identifier", ({ workflow }) => {
-    // @ts-expect-error no dnd5e-types
-    const identifier: unknown = workflow.ammunition?.system?.identifier;
-    return typeof identifier === "string" && identifier ? identifier : undefined;
+    return itemIdentifier(workflow.ammunition);
   }));
   registerTag("use.added", use("Items whose activities are added to the use (its other activity's, the ammunition's, a smite taken on the hit), by identifier: tags.use.added.has('searing-smite')", ({ workflow }) =>
-    new Set(workflow.addedActivities.map(added => (added.activity?.item?.system as { identifier?: string } | undefined)?.identifier).filter((id): id is string => !!id))));
+    new Set(workflow.addedActivities.map(added => itemIdentifier(added.activity?.item)).filter((id): id is string => !!id))));
   registerTag("target.cover", target("Cover from the use (none, half, threeQuarters, total)", ({ workflow, target: targetDocument }) =>
     targetDocument && workflow.token ? coverFor(workflow.token, targetDocument, { activity: workflow.activity }).level : undefined));
   registerTag("target.flying", ofTarget("Flying (the fly status, or a hover/fly speed while not prone)", actor => {

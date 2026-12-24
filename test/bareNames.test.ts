@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bareCreatureNames, conditionHeads, DEFAULT_CREATURE_KEYS, formulaHeads, insteadOf, renameHeads, ruleReads, RULE_NAMES } from "../src/module/lib/entries/bareNames.js";
+import { bareAmong, bareCreatureNames, conditionHeads, DEFAULT_CREATURE_KEYS, formulaHeads, formulaRefs, insteadOf, missingAt, renameHeads, ruleNameTree, ruleReads, RULE_NAMES, settingUses, textReads, unknownAmong } from "../src/module/lib/entries/bareNames.js";
 
 const bare = (rule: unknown) => bareCreatureNames(rule, DEFAULT_CREATURE_KEYS).map(b => `${b.at}: ${b.name} -> ${b.instead}`);
 
@@ -79,5 +79,82 @@ describe("renaming", () => {
     expect(renameHeads("attributes.hp.value < attributes.hp.max && 'attributes'", true, name => name === "attributes" ? "self.attributes" : undefined))
       .toBe("self.attributes.hp.value < self.attributes.hp.max && 'attributes'");
     expect(renameHeads("@prof + @rolls.x", false, name => name === "prof" ? "self.prof" : undefined)).toBe("@self.prof + @rolls.x");
+  });
+});
+
+describe("what a rule's data does not have", () => {
+  const known = (name: string) => ["canSee", "max", ...DEFAULT_CREATURE_KEYS].includes(name);
+  const unknown = (rule: unknown) => unknownAmong(ruleReads(rule), known).map(u => `${u.at}: ${u.ref ? "@" : ""}${u.name}`);
+  it("a name that is none of a rule's, in a condition and a formula", () => {
+    expect(unknown({ id: "r", on: "x", if: "sefl.prof > 2 && self.prof && canSee(source, target) && max(1, 2)", do: [{ type: "damage", formula: "@entry_item.uses.value + @self.prof" }] }))
+      .toEqual(["if: sefl", "do[0].formula: @entry_item"]);
+  });
+  it("a creature's name read bare is not one of them (it is reported as bare)", () => {
+    expect(unknown({ id: "r", on: "x", if: "attributes.hp.value > 0", do: [{ type: "damage", formula: "@prof" }] })).toEqual([]);
+  });
+  it("what entry lacks: entry.origin; entry.item and entry.id are its own", () => {
+    expect(unknown({ id: "r", on: "x", if: "entry.origin?.dc > 1 && entry.id && entry?.item.uses", do: [{ type: "save", dc: "@entry.origin.dc + @entry.item.uses.max" }] }))
+      .toEqual(["if: entry.origin", "do[0].dc: @entry.origin"]);
+  });
+  it("not an arrow function's parameters (destructured, defaulted), a regular expression, a string or an object's key", () => {
+    expect(unknown({ id: "r", on: "x", if: "targets.some(({ token }, i = 0) => token && i) && /evil/i.test(self.details.alignment ?? '') && event.total / mod / scaling > 1 && nearby({ within: 5 })", do: [] })).toEqual([]);
+  });
+  it("a field its action's model says is no condition is read as a formula (a grant's filter is a word)", () => {
+    const model = (key: string, holder: Record<string, unknown>) => holder.type === "grantAttacks" && key === "filter" ? false : undefined;
+    expect(unknownAmong(ruleReads({ id: "r", on: "x", who: { filter: "wepon" }, do: [{ type: "grantAttacks", filter: "weapon" }] }, model), known).map(u => `${u.at}: ${u.name}`)).toEqual(["who.filter: wepon"]);
+  });
+});
+
+describe("the settings a rule's data evaluates", () => {
+  it("a field that names one whole takes its text; a condition's @config text goes into the condition", () => {
+    const rule = { id: "r", on: "x", if: "config.when === 'end' && @config.test", do: [{ type: "damage", formula: "@config.formula", damageType: "@config.type" }, { type: "heal", formula: "1 + @config.bonus" }] };
+    expect(settingUses(rule)).toEqual([{ key: "test", at: "if", condition: true }, { key: "formula", at: "do[0].formula", condition: false }, { key: "type", at: "do[0].damageType", condition: false }]);
+  });
+  it("a setting's text is read as the kind it is used as", () => {
+    expect(bareAmong(textReads("-(1d10 + @prof)", false, "config.formula"), DEFAULT_CREATURE_KEYS).map(b => `${b.at}: ${b.name} -> ${b.instead}`)).toEqual(["config.formula: prof -> @self.prof"]);
+    expect(bareAmong(textReads("-(1d10 + @self.prof)", false, "config.formula"), DEFAULT_CREATURE_KEYS)).toEqual([]);
+    expect(unknownAmong(textReads("@entry.origin.dc", false, "config.dc"), () => false).map(u => u.name)).toEqual(["entry.origin"]);
+    // A word (a select's value) read as a formula names nothing
+    expect(bareAmong(textReads("skills", false, "config.kind"), DEFAULT_CREATURE_KEYS)).toEqual([]);
+    expect(bareAmong(textReads("prof > 2", true, "config.test"), DEFAULT_CREATURE_KEYS).map(b => b.instead)).toEqual(["self.prof"]);
+  });
+});
+
+describe("a formula's references to what a view lacks", () => {
+  const self = { attributes: { hp: { value: 3, temp: null } }, prof: 2, classes: new Map(), name: "A" };
+  it("each reference as its names", () => {
+    expect(formulaRefs("1d6 + @self.attributes.hp.value + @mod + max(@rolls.a-b, 1)")).toEqual([["self", "attributes", "hp", "value"], ["mod"], ["rolls", "a-b"]]);
+  });
+  it("the first name a value lacks; a name with no value, a Map's and a plain value's are not missing", () => {
+    expect(missingAt(self, ["attributes", "hp", "value"])).toBe(-1);
+    expect(missingAt(self, ["attributes", "hp", "vlaue"])).toBe(2);
+    expect(missingAt(self, ["atributes", "hp"])).toBe(0);
+    expect(missingAt(self, ["attributes", "hp", "temp", "x"])).toBe(-1);
+    expect(missingAt(self, ["classes", "wizard", "levels"])).toBe(-1);
+    expect(missingAt(self, ["name", "length"])).toBe(-1);
+    expect(missingAt(undefined, ["prof"])).toBe(-1);
+  });
+});
+
+describe("a rule's names in the condition editor", () => {
+  type Node = { info: string, children?: Record<string, Node> };
+  const n = (info: string, children?: Record<string, Node>): Node => ({ info, ...(children ? { children } : {}) });
+  const root = { attributes: n("a"), prof: n("p"), items: n("i"), tokenUuid: n("t"), reaction: n("r"), targetUuid: n("d"), rolls: n("rule's"), item: n("item", { uses: n("u") }),
+    self: n("self", { isAlly: n("ally") }), target: n("target"), entry: n("entry", { id: n("id") }), canSee: n("fn"), event: n("event") };
+  const tree = ruleNameTree(root, { attributes: n("a", { hp: n("hp") }), items: n("its items") }, ["reaction", "targetUuid"]);
+  it("no creature's name at the root, nor what a rule lacks; the rule's names and the helpers stay", () => {
+    expect(Object.keys(tree).sort()).toEqual(["canSee", "entry", "event", "item", "rolls", "self", "target"]);
+  });
+  it("the creature's tree under each creature, with what the creature already had; entry.item", () => {
+    expect(Object.keys(tree.self.children ?? {}).sort()).toEqual(["attributes", "isAlly", "items"]);
+    expect(tree.target.children?.attributes.children?.hp.info).toBe("hp");
+    expect(Object.keys(tree.entry.children ?? {}).sort()).toEqual(["id", "item"]);
+  });
+});
+
+describe("a template string in a condition", () => {
+  it("its ${ expressions } are read, its text is not", () => {
+    expect(conditionHeads("use.item?.system?.sourceItem === `subclass:${classes.monk?.subclass?.identifier} prof`")).toEqual(["use", "classes"]);
+    expect(renameHeads("x === `a ${prof} b`", true, name => name === "prof" ? "self.prof" : undefined)).toBe("x === `a ${self.prof} b`");
   });
 });

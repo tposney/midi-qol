@@ -10,9 +10,10 @@ import { Registry } from "../../api/registry.js";
 import type { Workflow } from "../../Workflow.js";
 import type { DamageChange, DamageStage } from "../../services/damageModifiers/rules.js";
 import type { Activity } from "../../../globals.js";
-import { createConditionData, creatureRollDataKeys, itemConditionView, evalCondition, expireEffects, hasUsedReaction, setReactionUsed } from "../../utils.js";
-import { bareCreatureNames, type BareName } from "./bareNames.js";
-import { entryItem } from "./config.js";
+import { conditionHelpers, createConditionData, creatureRollDataKeys, DEPRECATED_CONDITION_NAMES, itemConditionView, evalCondition, expireEffects, hasUsedReaction, setReactionUsed } from "../../utils.js";
+import { bareAmong, CREATURE_NAMES, CREATURE_ONLY_NAMES, DEFAULT_CREATURE_KEYS, formulaRefs, formulaTexts, missingAt, ruleReads, RULE_REPORT, ruleReportOf, settingUses, textReads, unknownAmong,
+  VIEW_NAMES, type RuleRead, type RuleReport } from "./bareNames.js";
+import { configSpec, entryItem, fieldPath, type ConfigField } from "./config.js";
 import { getDistance } from "../../services/distance/service.js";
 import { meleeReach } from "../../services/economy/reach.js";
 import { updateDocument } from "../../GMAction.js";
@@ -22,7 +23,7 @@ import type { Entry, EntryAction, EntryHome, EntryWho, FoundEntry } from "./type
 import { isEntry, isEntryAction } from "./types.js";
 import { BRANCH_KEYS, branchFor, branchKeys, branchesOf, type Rolled } from "./branches.js";
 import { modelFields } from "./modelFields.js";
-import { withNamedValues } from "./namedValues.js";
+import { namedValue, withNamedValues } from "./namedValues.js";
 import { loadedVocabularies, registerVocabulary } from "./vocabulary.js";
 import { editorSections, registerEditorSection, unregisterEditorSection } from "./editorSections.js";
 import { activityEntries, entriesOfDocument, entryHomeOf, registerEntryHome, restrictEntryEditing, setEntryHomesListener } from "./homes.js";
@@ -32,7 +33,7 @@ import { registerTriggers, triggersFor } from "./triggerTypes.js";
 import { addEconomy, addOriginFacts, entryConditionExtras } from "./conditionData.js";
 import { MIDI_EVENT_FIELDS, type EventFields } from "./eventFields.js";
 import { hasRules, matchesRole, ruleFor } from "./rules.js";
-import { askEntryChoice, askEntryChoicesTogether, emptyMulti, nothingToChoose as noChoices, targetShare, type ChoiceDeclaration, type ChoiceSubjects, type ChoiceValue } from "../choices.js";
+import { choiceSourceNames, askEntryChoice, askEntryChoicesTogether, emptyMulti, nothingToChoose as noChoices, targetShare, type ChoiceDeclaration, type ChoiceSubjects, type ChoiceValue } from "../choices.js";
 import { askOfferChoices, offerName, costAllows, editToggles, listToggles, offerOption, payEntryConsumption, payEntryPools, refundEntryPools, setToggle, spendEntryCost, toggleOn, type PoolReceipt } from "./offers.js";
 import { belongsToItem, isSpellFollowUp, useCause } from "../useCause.js";
 import { takenSinceTurn } from "../takenSinceTurn.js";
@@ -1217,41 +1218,168 @@ export async function changeCreatureCount(actor: Actor.Implementation, context: 
   return value;
 }
 
-/** Whether an action's field holds a condition, by its model (a module's own action's too) */
-function conditionFieldOf(key: string, holder: Record<string, unknown>): boolean {
-  if (typeof holder.type !== "string") return false;
+/** Whether an action's field holds a condition, by its model (a module's own action's too); undefined: not a field of its model */
+function conditionFieldOf(key: string, holder: Record<string, unknown>): boolean | undefined {
+  if (typeof holder.type !== "string") return undefined;
   const fields = actions.get(holder.type)?.meta.model?.schema.fields as Record<string, unknown> | undefined;
-  return fields?.[key] instanceof modelFields().ConditionField;
+  return fields && key in fields ? fields[key] instanceof modelFields().ConditionField : undefined;
+}
+
+interface RuleProblem { at: string, /** As written: `@prof`, `sefl`, `entry.origin` */ reference: string, /** What to write in its place; none: the rule's data has no such name */ instead?: string }
+
+/**
+ * What a rule's texts read that its data does not have: a creature's name read bare, a name that is none of a rule's,
+ * and the same in the text of a setting the rule's data evaluates (`config.<key>`: bareNames.ts settingUses)
+ * @param creatureKeys the keys of a creature's roll data
+ * @param settingValues a setting's texts: its value for the rule's creature, or every value it declares
+ * @param data the rule's data, when it runs: a name it has is known
+ */
+function ruleNameProblems(entry: unknown, creatureKeys: readonly string[], settingValues: (key: string) => unknown[], data?: Record<string, unknown>): RuleProblem[] {
+  const helpers = conditionHelpers();
+  const creature = new Set([...creatureKeys, ...DEFAULT_CREATURE_KEYS, ...CREATURE_ONLY_NAMES]);
+  const sources = choiceSourceNames();
+  // Helpers, Math's (the evaluator's fallback), a choice's option document, the names conditions once read; a creature's is reported as bare
+  const known = (name: string) => name in helpers || name in Math || name in DEPRECATED_CONDITION_NAMES || sources.includes(name) || creature.has(name) || (!!data && name in data);
+  const problems = (reads: RuleRead[]): RuleProblem[] => [
+    ...bareAmong(reads, creatureKeys).map(bare => ({ at: bare.at, reference: `${bare.ref ? "@" : ""}${bare.name}`, instead: bare.instead })),
+    ...unknownAmong(reads, known).map(read => ({ at: read.at, reference: `${read.ref ? "@" : ""}${read.name}` }))];
+  const found = problems(ruleReads(entry, conditionFieldOf));
+  const seen = new Set<string>();
+  for (const use of settingUses(entry, conditionFieldOf)) for (const value of settingValues(use.key)) {
+    if (typeof value !== "string" || seen.has(`${use.key}|${use.condition}|${value}`)) continue;
+    seen.add(`${use.key}|${use.condition}|${value}`);
+    found.push(...problems(textReads(value, use.condition, `config.${use.key}`)));
+  }
+  return found;
+}
+
+/** The settings of this key whose value may be a formula or a condition: not one of the item's parts (an id) nor a checkbox */
+function textSettings(spec: readonly ConfigField[], key: string): ConfigField[] {
+  return spec.filter(field => !!field && (field.key === key || fieldPath(field) === key) && !["activity", "effect", "checkbox"].includes(field.type));
 }
 
 /**
- * The creature names a document's rules read bare (MidiQOL.entries.problems; the same a rule reports when it first
- * runs): by the keys of every creature type's roll data in the world
+ * What a document's rules read that a rule's data does not have (MidiQOL.entries.problems; the same a rule reports when
+ * it first runs): by the keys of every creature type's roll data in the world
+ * @param settings the document's settings (its configSpec, or the item): their defaults and byCreature values are read
  */
-export function bareNameProblems(entries: unknown): string[] {
+export function nameProblems(entries: unknown, settings?: unknown): string[] {
   if (!Array.isArray(entries)) return [];
   for (const actor of game.actors ?? []) creatureRollDataKeys(actor);
-  return entries.flatMap((entry, index) => bareCreatureNames(entry, creatureRollDataKeys(), conditionFieldOf)
-    .map(bare => `rule ${index + 1}.${bare.at}: ${bare.name} is a creature's: write ${bare.instead}`));
+  const spec = (Array.isArray(settings) ? settings : settings instanceof Item ? configSpec(settings) : []) as ConfigField[];
+  const declared = (key: string) => textSettings(spec, key).flatMap(field => [field.default, ...Object.values(field.byCreature ?? {})]);
+  return entries.flatMap((entry, index) => ruleNameProblems(entry, creatureRollDataKeys(), declared)
+    .map(p => `rule ${index + 1}.${p.at}: ${p.reference} ${p.instead ? `is a creature's: write ${p.instead}` : "is not a name a rule's data has"}`));
 }
 
-const reportedBare = new Set<string>();
+const reportedRules = new Set<string>();
 
-/** A rule that reads a creature's data bare is reported, once a session: the name resolves to nothing (bareNames.ts) */
-function reportBareNames(f: FoundEntry, bearer: Actor.Implementation | undefined): void {
-  const key = `${documentUuid(f.document)}#${f.entry.id}`;
-  if (reportedBare.has(key)) return;
-  reportedBare.add(key);
-  if (otherForms.has(f.entry)) return;
-  let bare: BareName[];
-  try { bare = bareCreatureNames(f.entry, creatureRollDataKeys(bearer), conditionFieldOf); } catch { return; }
-  if (!bare.length) return;
+/** A rule's fault told once a session for each kind: a console error and an error notification naming its document, the rule and the references */
+function reportRule(f: FoundEntry, kind: string, lead: string, lines: string[], references: string[]): void {
+  const key = `${documentUuid(f.document)}#${f.entry.id}#${kind}`;
+  if (reportedRules.has(key)) return;
+  reportedRules.add(key);
   const name = (f.document as { name?: string | null }).name ?? documentUuid(f.document);
-  const references = [...new Set(bare.map(b => `${b.ref ? "@" : ""}${b.name} (${b.instead})`))].join(", ");
-  console.error(`midi-qol | ${name} (${documentUuid(f.document)}): rule "${f.entry.id}" reads a creature's data without naming the creature. In a rule `
-    + `every creature is named (self, source, target, origin, near); a bare name is nothing (undefined in a condition, 0 in a formula). Write: `
-    + bare.map(b => `${b.at}: ${b.ref ? "@" : ""}${b.name} -> ${b.instead}`).join("; "));
-  ui.notifications?.error(game.i18n?.format("DND5E.FormulaMissingReferenceWarn", { property: `"${f.entry.id}"`, name, references }) ?? `${name} ${f.entry.id}: ${references}`, { console: false });
+  console.error(`midi-qol | ${name} (${documentUuid(f.document)}): rule "${f.entry.id}" ${lead} ${lines.join("; ")}`);
+  ui.notifications?.error(game.i18n?.format("DND5E.FormulaMissingReferenceWarn", { property: `"${f.entry.id}"`, name, references: [...new Set(references)].join(", ") })
+    ?? `${name} ${f.entry.id}: ${references.join(", ")}`, { console: false });
+}
+
+/**
+ * A rule that reads what its data does not have is reported when it first comes up: a creature's data read bare, a
+ * name that is none of a rule's (bareNames.ts), in its own texts and in its settings'. Each resolves to nothing.
+ */
+function reportNames(f: FoundEntry, bearer: Actor.Implementation | undefined, data: Record<string, unknown>): void {
+  const key = `${documentUuid(f.document)}#${f.entry.id}`;
+  if (reportedRules.has(key)) return;
+  reportedRules.add(key);
+  if (otherForms.has(f.entry)) return;
+  let found: RuleProblem[];
+  try {
+    const spec = configSpec(entryItem(f));
+    // A setting its item declares as a part or a checkbox holds no text; one it does not declare is read as it is
+    const value = (setting: string) => spec.some(field => field.key === setting || fieldPath(field) === setting) && !textSettings(spec, setting).length ? [] : [namedValue(data, `@config.${setting}`)];
+    found = ruleNameProblems(f.entry, creatureRollDataKeys(bearer), value, data);
+  } catch { return; }
+  if (!found.length) return;
+  reportRule(f, "names", "reads what a rule's data does not have. In a rule every creature is named (self, source, target, origin, near); a bare or unknown name "
+    + "is nothing (undefined in a condition, 0 in a formula). Write:", found.map(p => `${p.at}: ${p.reference} -> ${p.instead ?? "(no such name in a rule)"}`),
+  found.map(p => `${p.at.startsWith("config.") ? `${p.at}: ` : ""}${p.reference} (${p.instead ?? "?"})`));
+}
+
+const judged = new Map<string, boolean>();
+/** Whether any document type's schema holds a path, or reaches a field that holds anything (not a plain schema) */
+function schemaHolds(models: Record<string, { schema?: foundry.data.fields.SchemaField.Any } | undefined>, path: readonly string[]): boolean {
+  return Object.values(models).some(model => {
+    let field: unknown = model?.schema;
+    for (const name of path) {
+      if (!(field instanceof foundry.data.fields.SchemaField)) return true;
+      field = (field.fields as Record<string, unknown>)[name];
+      if (!field) return false;
+    }
+    return true;
+  });
+}
+
+/**
+ * Whether a name a creature's or an item's view lacks is one no creature (item) has, so an author's slip: not a key of
+ * any type's data, by the types' schemas (a field that holds anything may hold it) and the world's documents
+ * (`details.level` on a monster, `attributes.ac.equippedArmor` with no armor are merely absent here)
+ */
+function noSuchName(kind: "Actor" | "Item", path: readonly string[], extras: readonly string[]): boolean {
+  const key = `${kind}|${path.join(".")}`;
+  let none = judged.get(key);
+  if (none === undefined) {
+    const documents: Iterable<{ system: object }> = (kind === "Actor" ? game.actors : game.items) ?? [];
+    const models = CONFIG[kind].dataModels as Record<string, { schema?: foundry.data.fields.SchemaField.Any }>;
+    // Under a name that is no type's stored field (classes, scale, flags: made as the data is prepared) anything may be
+    const stored = Object.values(models).some(model => path[0] in (model?.schema?.fields ?? {}));
+    none = (path.length === 1 ? !extras.includes(path[0]) : stored) && !schemaHolds(models, path) && ![...documents].some(doc => foundry.utils.hasProperty(doc.system, path.join(".")));
+    judged.set(key, none);
+  }
+  return none;
+}
+
+const ITEM_VIEW_NAMES = ["flags", "name", "magicAvailable", "actionType"];
+
+/**
+ * A formula's references to what a creature's or an item's view does not have (`@self.attributes.hp.vlaue`,
+ * `@item.uses.vlaue`, `@entry.item.uses.vlaue`): each still resolves to 0. Only under a view the data has at this event, and
+ * only a name no creature (item) has; what is merely absent here is not one
+ */
+export function missingReferences(formula: string, data: Record<string, unknown>): string[] {
+  const missing: string[] = [];
+  for (const [head, ...path] of formulaRefs(formula)) {
+    if (!path.length) continue;
+    const item = head === "item" || (head === "entry" && path[0] === "item");
+    if (!item && !CREATURE_NAMES.includes(head)) continue;
+    const under = head === "entry" ? path.slice(1) : path;
+    const view = head === "entry" ? (data.entry as { item?: unknown } | undefined)?.item : data[head];
+    const at = missingAt(view, under);
+    if (at < 0) continue;
+    const upTo = under.slice(0, at + 1);
+    if (noSuchName(item ? "Item" : "Actor", upTo, item ? ITEM_VIEW_NAMES : [...VIEW_NAMES, ...creatureRollDataKeys()]))
+      missing.push(`@${[head, ...(head === "entry" ? ["item"] : []), ...upTo].join(".")}`);
+  }
+  return missing;
+}
+
+/** A rule's data tells of what goes wrong as it is read: a condition that throws (utils evalCondition), a formula's reference to nothing */
+function reporterFor(f: FoundEntry): RuleReport {
+  return (kind, reference, detail) => {
+    // A name the rule's data lacks was told of already: what it throws is the same fault
+    if (kind === "throws" && reportedRules.has(`${documentUuid(f.document)}#${f.entry.id}#names`)) return;
+    if (kind === "throws") reportRule(f, kind, "has a condition that fails (it reads as false):", [`${reference}: ${detail ?? ""}`], [`${reference}: ${detail ?? ""}`]);
+    else reportRule(f, kind, "has a formula that refers to what its data does not have (it is 0):", [reference], [reference]);
+  };
+}
+
+/** The formulas of an action about to run (a setting's formula in place) and of a formula being filled: references to nothing are reported */
+function checkFormulas(texts: readonly string[], data: Record<string, unknown>): void {
+  const report = ruleReportOf(data);
+  if (!report) return;
+  const missing = [...new Set(texts.filter(text => text.includes("@")).flatMap(text => missingReferences(text, data)))];
+  if (missing.length) report("missing", missing.join(", "));
 }
 
 /**
@@ -1261,7 +1389,6 @@ function reportBareNames(f: FoundEntry, bearer: Actor.Implementation | undefined
 export function conditionDataFor(f: FoundEntry, context: EventContext): Record<string, unknown> {
   const effect = f.document instanceof ActiveEffect ? f.document : undefined;
   const bearer = f.actor ?? context.actor;
-  reportBareNames(f, bearer);
   const { extra, entry } = entryConditionExtras(f, context, effect ? applyingActivity(effect) : undefined, effect ? effectSourceActor(effect) : undefined);
   const source = eventSource(context);
   const carried: unknown = effect ? foundry.utils.getProperty(effect, `flags.${MODULE_ID}.rolls`) : undefined;
@@ -1302,6 +1429,8 @@ export function conditionDataFor(f: FoundEntry, context: EventContext): Record<s
     get: () => ownView ??= itemConditionView(own, f.home === "activity" ? f.document as Activity : undefined) });
   addEconomy(data, bearer);
   if (effect) addOriginFacts(data, effect, applyingActivity(effect), effectSourceActor(effect));
+  Object.defineProperty(data, RULE_REPORT, { value: reporterFor(f), enumerable: true, writable: true, configurable: true });
+  reportNames(f, bearer, data);
   return data;
 }
 
@@ -1311,6 +1440,7 @@ export function conditionDataFor(f: FoundEntry, context: EventContext): Record<s
  * lacks is 0; `keep`: heads left as written (`bonus`: filled when the bonus is taken).
  */
 export function ruleFormula(formula: string, data: Record<string, unknown>, keep: readonly string[] = []): string {
+  checkFormulas([formula], data);
   return formula.replace(/@([a-z.0-9_-]+)/gi, (written, path: string) => keep.includes(path.split(".")[0]) ? written : Roll.replaceFormulaData(written, data, { missing: "0" }));
 }
 
@@ -1437,6 +1567,7 @@ async function runAction(stored: EntryAction, run: Omit<ActionRun, "action">, ra
   // A field that names a setting or a choice ("@config.<key>", "@choices.<id>") runs with its value
   const fields = actions.get(key)?.meta.model?.schema.fields as Record<string, { extra?: { numeric?: boolean } }> | undefined;
   action = withNamedValues(action, run.conditionData, field => fields?.[field] instanceof modelFields().FormulaField ? (fields[field].extra?.numeric ? "numeric" : "text") : undefined);
+  checkFormulas(formulaTexts(action, conditionFieldOf).map(found => found.text), run.conditionData);
   let result: ActionResult;
   try {
     result = await handler({ ...run, action });

@@ -1,6 +1,6 @@
 import { i18n } from "../../../midi-qol.js";
 import { actorItemUsesChoices, itemActivityChoices } from "./actionModels.js";
-import { actionModel, bareNameProblems, registeredEvents } from "./engine.js";
+import { actionModel, nameProblems, registeredEvents } from "./engine.js";
 import { BRANCH_KEYS, branchKeys } from "./branches.js";
 import { fits, modelFields, shaped } from "./modelFields.js";
 import { creatureLabel } from "./creatureWords.js";
@@ -137,11 +137,13 @@ export function actionFields(type: unknown): Fields | undefined {
 
 /**
  * What in a document's rules its schema can't hold: a rule that is not one, an action of no registered type, a value
- * its field can't show, a creature's data read without naming the creature (MidiQOL.entries.problems). Keys a model
- * doesn't name are a module's own and are not reported.
+ * its field can't show, a creature's data read without naming the creature and a name a rule's data does not have
+ * (MidiQOL.entries.problems). Keys a model doesn't name are a module's own and are not reported.
  * @param entries the document's stored rules: a list; undefined or null has no problems
+ * @param settings the document's settings (its `flags.midi-qol.configSpec`, or the item): a setting text a rule's data
+ *   evaluates is read too, each default and byCreature value
  */
-export function ruleProblems(entries: unknown): string[] {
+export function ruleProblems(entries: unknown, settings?: unknown): string[] {
   if (!Array.isArray(entries)) return entries === undefined || entries === null ? [] : ["the rules must be a list"];
   const problems: string[] = [];
   const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
@@ -182,6 +184,6 @@ export function ruleProblems(entries: unknown): string[] {
     for (const who of [entry.who ?? []].flat()) if (isObj(who)) values(whoFields(), who, `${here}.who`); else problems.push(`${here}.who: not a who`);
     actions(entry.do, `${here}.do`);
   });
-  problems.push(...bareNameProblems(entries));
+  problems.push(...nameProblems(entries, settings));
   return problems;
 }

@@ -1,4 +1,5 @@
 import { spellSlots } from "../../utils.js";
+import { itemIdentifier } from "../effectSource.js";
 import { configSettings } from "../../settings.js";
 import { askOwner, FIELDS_FORM } from "../askOwner.js";
 import { i18n } from "../../../midi-qol.js";
@@ -78,7 +79,7 @@ async function restore(actor: Actor.Implementation, chosen: Record<number, numbe
 type UsesData = { spent?: number };
 /** The uses of the creature's item (by identifier, else name), or of one of its activities (by id, identifier, else name) */
 function usesHolder(actor: Actor.Implementation, item: string, activity: unknown): { spent: number, set(spent: number): Promise<unknown> } | undefined {
-  const owned = actor.items.find(i => (i.system as { identifier?: string }).identifier === item) ?? actor.items.getName(item);
+  const owned = actor.items.find(i => itemIdentifier(i) === item) ?? actor.items.getName(item);
   if (!owned) return undefined;
   if (typeof activity !== "string" || !activity) {
     const uses = (owned.system as { uses?: UsesData }).uses;

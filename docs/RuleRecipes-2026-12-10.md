@@ -59,6 +59,29 @@ session when the rule first comes up (a console error and a notification naming 
 to write: `self.<name>`, `source.uuid` for `tokenUuid`, `source.actor.uuid` for `actorUuid`);
 `MidiQOL.entries.problems(rules)` lists the same without running anything.
 
+**What else is reported, the same way** (a console error and an error notification naming the item or effect, the rule
+and the reference, once a session for each rule; the rule still runs):
+
+- **a name that is none of a rule's** at the top level of a condition or formula (`sefl.prof`, `@entry_item.uses`), and
+  a name `entry` lacks (`entry.origin`): when the rule first comes up, and by `MidiQOL.entries.problems`. Known: the
+  names above, the condition helpers, `Math`'s (`max`, `floor`), a choice's option document (`token`, `item`, `effect`
+  in its `filter`), an arrow function's parameters, and whatever a module puts in the data as the rule runs;
+- **the same in a setting's text** the rule's data evaluates: a field that is a setting whole (`formula:
+  "@config.formula"`, whose default may be `@self.prof`) and a condition's `@config.<key>`. The report names the
+  setting (`config.formula`); `MidiQOL.entries.problems(rules, settings)` (the item, or its `configSpec`) reads each
+  default and `byCreature` value. A part or checkbox setting holds no text; `config.<key>` read as a value is not text;
+- **a rule's condition that throws** (`event.nothing.deeper`): with the error, and the condition reads false. Probe
+  what may be absent with `?.`: a condition is never reported for a deep path that is merely undefined;
+- **a formula's reference to what no creature or item has**, under a creature (`@self.attributes.hp.vlaue`), the use's
+  item (`@item.uses.vlaue`) or the rule's (`@entry.item…`): when the action runs; it is still 0.
+
+Deliberately **not** reported: a reference under `rolls`, `taken`, `takenSinceTurn`, `counts`, `choices`, `config`,
+`event`, `outcome`, `outcomes`, `tags`, `use` or `workflow` (legitimately absent at times); a creature the event does
+not have (`@origin.dc` with no origin, `@target…` with no target: a rule may run at several events); a path that is
+there with no value; and a name that some creature or item could have though this one does not (`@self.details.cr` on
+a character, `@self.classes.wizard.levels`, `@self.identifiedItems.<an item it lacks>`, anything under `flags`), judged
+by the types' data models and the world's own actors and items.
+
 What does **not** read the rule's data: the formulas of an activity a rule uses (dnd5e's, the activity's own roll
 data), `formula: "activity"`, an applied effect's change values (DAE's; the rule fills only `@rolls.<as>`,
 `@counts.<name>`, `@taken.<type>`), a rule's `cost.amount` (the bearer's roll data: `@scale.…` bare), and an OverTime

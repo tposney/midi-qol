@@ -117,6 +117,8 @@ export function registerChoiceKind(id: string, definition: ChoiceKindDefinition)
 export const choiceKinds = (): { id: string, label: string }[] =>
   [...kinds.entries()].map(([id, kind]) => ({ id, label: kind.label ? game.i18n?.localize(kind.label) ?? kind.label : id }));
 export const choiceSources = (): string[] => [...sources.keys()];
+/** The names sources give an option's document in a filter or selected condition (`token`, `item`, `effect`) */
+export const choiceSourceNames = (): string[] => [...new Set([...sources.values()].map(source => source.as).filter((as): as is string => !!as))];
 
 const kindOf = (declaration: ChoiceDeclaration) => kinds.get(declaration.kind ?? "option");
 

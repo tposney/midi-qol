@@ -1,8 +1,9 @@
 import { i18n } from "../../midi-qol.js";
 import { tagDefinition, tagNames } from "../lib/tags.js";
 import { conditionProblem, unknownNames } from "../lib/entries/conditionPhrases.js";
+import { bareAmong, ruleNameTree, textReads } from "../lib/entries/bareNames.js";
 import { conditionText } from "../lib/entries/conditionVocabulary.js";
-import { conditionHelpers, createConditionData, DEPRECATED_CONDITION_NAMES } from "../utils.js";
+import { conditionHelpers, createConditionData, creatureRollDataKeys, DEPRECATED_CONDITION_NAMES } from "../utils.js";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -335,6 +336,35 @@ export function entryCompletions(): Record<string, Completion> {
   };
 }
 
+/** Whether the condition is a rule's: its scope is the rule's events (an activity's or item's own names "activity"; a flag's has none) */
+export const isRuleScope = (scope?: readonly string[]): boolean => !!scope && !scope.includes("activity");
+
+/** A creature's own tree in the completions: its roll data's fields and its items */
+function creatureCompletions(api: any): Record<string, Completion> {
+  return { ...(api.tree?.actor?.children?.system?.children ?? {}),
+    items: prop("array", "Its items' roll data"), equippedItems: prop("array", "Its equipped items' roll data"),
+    identifiedItems: prop("object", "Its items' roll data by identifier (self.identifiedItems['active-heads'].uses.value; @self.identifiedItems.active-heads.uses.value in a formula)"),
+    system: prop("object", "Its actor's system data"), name: prop("string", "Its name (its token's)"), effects: prop("array", "Its active effects: { name, origin, statuses }") };
+}
+
+/** What the editor offers: a condition's names; for a rule no creature's name at the root, each creature's tree under its name (bareNames.ts) */
+function editorCompletions(api: any, parent: Actor | Item | null | undefined, scope?: readonly string[]): Record<string, Completion> {
+  const all: Record<string, Completion> = { ...buildConditionCompletions(api, parent), ...entryCompletions() };
+  if (!isRuleScope(scope)) return all;
+  const actor = parent instanceof Actor ? parent : parent?.parent instanceof Actor ? parent.parent : undefined;
+  // The deprecated names go, but not a helper of the same name (canSee)
+  const helpers = conditionHelpers();
+  return ruleNameTree(all, creatureCompletions(api), [...creatureRollDataKeys(), ...(actor ? creatureRollDataKeys(actor) : []),
+    ...Object.keys(DEPRECATED_CONDITION_NAMES).filter(name => !(name in helpers)), "reaction", "targetActorId"]);
+}
+
+/** The Blockly categories for a rule: none of a creature's names bare, nor the deprecated ones */
+function ruleCategories(categories: Record<string, Record<string, any>>, offered: Record<string, Completion>): Record<string, Record<string, any>> {
+  return Object.fromEntries(Object.entries(categories).map(([name, entries]) =>
+    [name, Object.fromEntries(Object.entries(entries).filter(([path]) => path.split(".")[0] in offered))] as const)
+    .filter(([, entries]) => Object.keys(entries).length));
+}
+
 /** Names any expression may use besides what a condition is given */
 const JS_GLOBALS = ["Math", "Number", "String", "Array", "Object", "JSON", "Set", "Map", "Date", "RegExp", "parseInt", "parseFloat", "isNaN", "Roll", "game", "canvas",
   "CONFIG", "CONST", "foundry", "fromUuidSync", "fromUuid", "MidiQOL", "console"];
@@ -415,22 +445,20 @@ export class ConditionEditor extends HandlebarsApplicationMixin(ApplicationV2) {
     const macroAutoComplete = (game as any).modules?.get("macro-autocomplete");
     const api = macroAutoComplete?.api;
     // What entries, reactions and tags add comes from their registries, over the hand-kept base
-    const completions = api?.setContextCompletions ? { ...buildConditionCompletions(api, this.parentDoc), ...entryCompletions() } : undefined;
+    const completions = api?.setContextCompletions ? editorCompletions(api, this.parentDoc, this.scope) : undefined;
     this.#watchValue(ConditionEditor.knownNames(this.parentDoc, this.scope));
     if (!api?.setContextCompletions || !completions) return;
 
-    const blocklyCategories = buildBlocklyCategories(api);
-    api.setContextCompletions(codeMirrorEl, completions, blocklyCategories);
+    const categories = buildBlocklyCategories(api);
+    api.setContextCompletions(codeMirrorEl, completions, isRuleScope(this.scope) ? ruleCategories(categories, completions) : categories);
   }
 
   /** The names a condition may read: what the autocomplete offers, and JavaScript's own; undefined without the autocomplete module */
   static knownNames(parent?: Actor | Item | null, scope?: readonly string[]): Set<string> | undefined {
     const api = (game as any).modules?.get("macro-autocomplete")?.api;
     if (!api?.setContextCompletions) return undefined;
-    const known = new Set([...Object.keys(buildConditionCompletions(api, parent)), ...Object.keys(entryCompletions()), ...JS_GLOBALS]);
-    // A rule's trigger is event.reaction (at reactionOffers): bare `reaction` is an activity's reaction condition's
-    if (scope && !scope.includes("activity")) known.delete("reaction");
-    return known;
+    // A rule's: no creature's name bare, nor an activity's `reaction` (a rule's trigger is event.reaction)
+    return new Set([...Object.keys(editorCompletions(api, parent, scope)), ...JS_GLOBALS]);
   }
 
   /**
@@ -448,13 +476,17 @@ export class ConditionEditor extends HandlebarsApplicationMixin(ApplicationV2) {
       last = value;
       const read = value.trim() ? conditionText(value) : undefined;
       const problem = conditionProblem(value);
-      const named = !problem && known ? unknownNames(value, known) : [];
+      // A rule reads every creature by name: a creature's name bare is nothing there (as the engine reports it)
+      const bare = !problem && isRuleScope(this.scope) ? bareAmong(textReads(value, true, ""), creatureRollDataKeys()) : [];
+      const named = (!problem && known ? unknownNames(value, known) : []).filter(name => !bare.some(b => b.name === name));
       // Names conditions read before 14.20: still read, with a warning, until they go
       const deprecated = named.filter(name => name in DEPRECATED_CONDITION_NAMES);
       const unknown = named.filter(name => !(name in DEPRECATED_CONDITION_NAMES));
       const line = (cls: string, text: string) => text ? `<div class="${cls}">${foundry.utils.escapeHTML(text)}</div>` : "";
       status.innerHTML = line("condition-editor-reads", read?.known ? game.i18n?.format("midi-qol.ConditionBuilder.FieldReads", { words: read.text }) ?? read.text : "")
         + line("condition-editor-problem", problem ? game.i18n?.format("midi-qol.ConditionBuilder.Problem", { problem }) ?? problem : "")
+        + line("condition-editor-unknown", bare.length ? game.i18n?.format("DND5E.FormulaMissingReferenceWarn",
+          { property: this.label ?? "", name: this.parentDoc?.name ?? "", references: bare.map(b => `${b.name} (${b.instead})`).join(", ") }) ?? "" : "")
         + line("condition-editor-unknown", unknown.length ? game.i18n?.format("midi-qol.ConditionEditor.Unknown", { names: unknown.join(", ") }) ?? unknown.join(", ") : "")
         + line("condition-editor-unknown", deprecated.length ? game.i18n?.format("midi-qol.ConditionEditor.Deprecated", { names: deprecated.map(name => `${name} → ${DEPRECATED_CONDITION_NAMES[name]}`).join("; ") }) ?? deprecated.join(", ") : "");
     };

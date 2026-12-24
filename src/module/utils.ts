@@ -72,7 +72,8 @@ import { tokenNameMarkup } from "./lib/tokenNames.js";
 import { intercept } from "./api/contracts.js";
 import type { UsePoint } from "./steps/usePoints.js";
 import { evaluateCondition } from "./services/conditions/service.js";
-import { effectSourceActor, effectSourceItem } from "./lib/effectSource.js";
+import { effectSourceActor, effectSourceItem, itemIdentifier } from "./lib/effectSource.js";
+import { ruleReportOf } from "./lib/entries/bareNames.js";
 
 /** completeActivityUse waits in progress: each has its own handler ids */
 let useWaits = 0;
@@ -5475,6 +5476,8 @@ function mySafeEvalImpl(expression: string, sandbox: AnyMutableObject, onErrorRe
     // @ts-expect-error sandbox confuses
     const message = `midi-qol | ${label} | activation condition (${expression}) ${refused ? "refused (not approved)" : "error"}, actorUuid: ${sandbox.actorUuid} itemUuid: ${sandbox.item?.uuid} targetUuid: ${(sandbox.target as { uuid?: string } | undefined)?.uuid}`;
     if (!refused) console.warn(message, err);
+    // A rule's condition that throws is told loudly, once (lib/entries/engine.ts)
+    if (!refused) ruleReportOf(sandbox)?.("throws", expression, err instanceof Error ? err.message : String(err));
     TroubleShooter.recordError(err, message);
   };
   if (asyncEval) {
@@ -5721,7 +5724,9 @@ function collectActivityDamageTypes(
 
 /** An item's roll data for conditions, with the dnd5e getters conditions use (getters are not in getRollData). */
 function itemConditionData(item: Item.Implementation) {
-  const itemData: { magicAvailable?: boolean } = item.getRollData().item ?? {};
+  const itemData: { magicAvailable?: boolean, identifier?: string } = item.getRollData().item ?? {};
+  // As dnd5e's item.identifier: the stored one, else its name's (a hand-made item stores none)
+  itemData.identifier ||= itemIdentifier(item);
   // dnd5e 6.1: attuned if required, magical, and not under antimagic
   itemData.magicAvailable = dnd5eItem(item)?.system?.magicAvailable;
   return itemData;
@@ -5785,8 +5790,9 @@ function rollKindOf(messageData: unknown): string | undefined {
 
 /** A value of a condition's data worked out when first read, then kept (most conditions read few of them) */
 /**
- * Items' condition data by identifier, the first item of each (as dnd5e's identifiedItems): another item's values in a
- * rule's formula, `@identifiedItems.active-heads.uses.value`
+ * Items' condition data by identifier (dnd5e's `item.identifier`: the stored one, else the name's slug), the first of
+ * the creature's items with each, as `actor.identifiedItems.get(id).first()`: another item's values in a rule's
+ * formula, `@self.identifiedItems.active-heads.uses.value`
  */
 function byIdentifier(items: { identifier?: unknown }[]): Record<string, unknown> {
   const out: Record<string, unknown> = {};
@@ -6266,6 +6272,7 @@ export function evalCondition(condition: string | number | boolean | undefined, 
     const message = `midi-qol | evalCondition | activation condition (${condition}) error, actorUuid: ${conditionData.actorUuid} itemUuid: ${conditionData.item?.uuid} targetUuid: ${conditionData.target?.uuid}`;
     TroubleShooter.recordError(err, message);
     console.warn(message, err, conditionData);
+    ruleReportOf(conditionData)?.("throws", condition, err instanceof Error ? err.message : String(err));
   }
   return returnValue;
 }

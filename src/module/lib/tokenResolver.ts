@@ -100,15 +100,26 @@ export function tokenFor(ref: TokenRef, options: TokenForOptions = {}): TokenDoc
   return pickOne(drawn, options.near) ?? standInFor(actor);
 }
 
+/**
+ * A stand-in is not one of the actor's own tokens (a TokenDocument registers itself whenever it is initialised): core
+ * applies statuses to those, and the invisibility filter on a Token never drawn throws inside the actor's data
+ * preparation; tokenFor would also find the stand-in among them
+ */
+function detach(actor: Actor.Implementation, doc: TokenDocument.Implementation): TokenDocument.Implementation {
+  (actor as { _unregisterDependentToken?: (token: TokenDocument.Implementation) => void })._unregisterDependentToken?.(doc);
+  return doc;
+}
+
 /** midi's stand-in for an actor with no usable token: a TokenDocument from its prototype on the viewed scene and its Token */
 function standInFor(actor: Actor.Implementation): TokenDocument.Implementation | undefined {
   const scene = canvas?.scene;
   if (!scene) return undefined;
   const known = standIns.get(actor);
-  if (known && known.parent === scene && tokenOf(known)) return known;
+  if (known && known.parent === scene && tokenOf(known)) return detach(actor, known);
   const cls = getDocumentClass("Token") as unknown as new (data: object, context: { parent: Scene.Implementation }) => TokenDocument.Implementation;
   const doc = new cls({ ...actor.prototypeToken.toObject(), actorId: actor.id }, { parent: scene });
   rememberSyntheticToken(new CONFIG.Token.objectClass(doc) as Token.Implementation);
+  detach(actor, doc);
   standIns.set(actor, doc);
   standInDocs.add(doc);
   return doc;

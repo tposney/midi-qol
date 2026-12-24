@@ -1,6 +1,11 @@
 import { MODULE_ID } from "../../midi-qol.js";
 import type { Activity } from "../../globals.js";
 
+/** An item's identifier as dnd5e reads it (`item.identifier`): the stored one, else its name's slug (a hand-made item stores none) */
+export function itemIdentifier(item: Item.Implementation | null | undefined): string | undefined {
+  return (item as { identifier?: string } | null | undefined)?.identifier || undefined;
+}
+
 /** An effect on an item that is the item's own (worn, or a template it applies), not an applied enchantment */
 export function isOwnItemEffect(effect: ActiveEffect.Implementation): effect is ActiveEffect.Implementation & { parent: Item.Implementation } {
   return effect.parent instanceof Item && !(effect as { isAppliedEnchantment?: boolean }).isAppliedEnchantment;
@@ -74,7 +79,7 @@ export function matchesEffect(effect: ActiveEffect.Implementation, ref: EffectRe
   if (!want?.item && !want?.effect && !want?.origin) return false;
   if (want.origin && effect.origin !== want.origin) return false;
   const { item, effectId } = want.item || want.effect ? effectSource(effect) : {};
-  if (want.item && (item?.system as { identifier?: string } | undefined)?.identifier !== want.item) return false;
+  if (want.item && itemIdentifier(item) !== want.item) return false;
   return !want.effect || effectId === want.effect || effect.id === want.effect;
 }
 

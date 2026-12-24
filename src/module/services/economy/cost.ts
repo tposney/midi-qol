@@ -2,6 +2,7 @@ import { Registry } from "../../api/registry.js";
 import type { Workflow } from "../../Workflow.js";
 import type { Activity } from "../../../globals.js";
 import { tagValue } from "../../lib/tags.js";
+import { itemIdentifier } from "../../lib/effectSource.js";
 import { actionFlag, budget, spend, type BudgetKindId, budgetKinds } from "./ledger.js";
 
 /*
@@ -149,7 +150,7 @@ export function grantAllows(filter: string, item: Item.Implementation | undefine
     default:
       // The Light property's extra attack: a different Light weapon
       if (filter.startsWith(OTHER_LIGHT)) return grantAllows("light", item) && item.id !== filter.slice(OTHER_LIGHT.length);
-      return system.identifier === filter;
+      return itemIdentifier(item) === filter;
   }
 }
 
