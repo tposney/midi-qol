@@ -201,11 +201,19 @@ a provider the GM chose.**
 ## Decisions (user, 2026-12-24)
 
 1. **The name: Generic Actions.** The API, files, settings and strings are renamed (stage 5).
-2. **Hide's state: both.** A setting chooses between the Invisible condition (the 2024 rules, Argon) and the present
-   house rule (Hiding with a DC, Invisible per observer).
+2. **Hide: the base is the 2024 rules; the house rule is a Midi QOL World plugin** (revised 2026-12-24). midi's Hide:
+   a DC 15 Stealth check where the rules allow hiding (heavily obscured, or behind three-quarters or total cover, out
+   of every enemy's sight), then the **Invisible condition** while hidden, the check's total kept as the DC to find
+   the hider; ended by an attack roll, a spell with a Verbal component, or being found. The present behaviour
+   (dnd5e's Hiding status acting as Invisible per observer: allies see the hider, and optionally a passive Perception
+   at least the DC does) becomes an optional provider in Midi QOL World. It is also the first test of plugging an
+   alternate behaviour into a generic action.
 3. **Providers are chosen per action.**
-4. **Content's action items are dropped** (Dash, Disengage, Hide, Search). Attack and Magic are inert utility items of
-   the same kind: to confirm. Mount has effects and a save and stays.
+4. **Content's action items are dropped**: Dash, Disengage, Hide, Search, and Attack and Magic too (confirmed
+   2026-12-24). Attack and Magic are launchers through CAT macros (pick an equipped weapon / an action spell or a
+   magic item, and use it): what they launch is already on the sheet and in every HUD, and the catalogue has Attack.
+   Their CAT macros (`midi-qol-content/scripts/cat/actions/attack.mjs`, `magic.mjs`) go with them. Mount has effects
+   and a save and stays.
 5. **A rule event for an action taken, and a rule action that does a generic action** (`act`).
 6. **Tests are reworked as needed.**
 
@@ -217,12 +225,13 @@ Lines are source lines added / removed. Counts of what exists are measured; what
 |---|---|---|---|---|
 | 1. Dash, Disengage, Dodge in the catalogue | +30 / −8 (`defaults.ts`, `midiSections.ts`, lang) | none | none | +3 new (167) |
 | 2. Providers, per action | +110 / −40 (`registry.ts`, `defaults.ts`, `search.ts`, `configSection.ts`, settings, lang) | optional: Loot's own provider setting folded in, +10 / −30 | none | 74.33 and World 6.10 reworked; +3 new |
-| 3. `act`; items dropped; from-a-check forms retired | +35 / −30 (`hideSearchActions.ts`, `actionModels.ts`, `registry.ts`, lang, recipes doc) | none | −498 (4 items); −259 more with Attack and Magic | 8 tests of batch 74 move from the items to the action |
-| 4. Rule event; Hide's state setting | +80 / −0 (`registry.ts`, event vocabulary and fields, `hiding.ts`, settings, lang) | none | none | +5 new |
+| 3. `act`; items dropped; from-a-check forms retired | +35 / −30 (`hideSearchActions.ts`, `actionModels.ts`, `registry.ts`, lang, recipes doc) | none | −757 (6 items) and 2 CAT macros (about 40 lines) | 8 tests of batch 74 move from the items to the action |
+| 4. Rule event | +50 / −0 (`registry.ts`, event vocabulary and fields, lang) | none | none | +3 new |
+| 4b. Hide: 2024 base, house rule a World provider (rough, not measured) | +30 / −120 (`hiding.ts`, `hiddenAdvantage`, settings) | +130 | none | 6 tests move to World's module; +3 new |
 | 5. Rename to Generic Actions | about 150 lines changed in 45 files (79 API/key lines, 71 strings), 9 files moved | about 50 lines changed | none | about 125 lines changed in 2 test modules; DAS HUD 3 |
 
-Totals: about +255 / −80 in midi-next, +10 / −30 in World, −500 to −760 lines of content JSON, and a rename that
-changes about 330 lines without adding any. Net source: roughly +150 lines for the whole of it.
+Totals: about +255 / −200 in midi-next, +140 / −30 in World, about 760 lines of content JSON, and a rename that
+changes about 330 lines without adding any. Net source: roughly +165 lines across midi and World for the whole of it, midi itself about +55.
 
 What is removed, by name: `hideActivity` (7 lines), `searchActivity` (17), the item-activity skill question (8), the
 hub's Dash / Disengage buttons and handlers (6), `hideAction` and `ownCheck` (18), `search`'s from-a-check branch (4),
@@ -237,6 +246,33 @@ and 3; both suites' affected batches again after the rename.
 
 Not sized: Ready with readied-actions (that module is untested), the Argon feed (optional, about 30 lines), the wiki
 page.
+
+## Stages
+
+1. Dash, Disengage and Dodge into the catalogue (costing the action: a fix, confirmed 2026-12-24); the hub lists it;
+   the special buttons go. Small, self-contained.
+2. Providers, per action: the interface, midi's default, the item provider replacing `hideActivity` /
+   `searchActivity`; the per-action setting. Removes the two-path code.
+3. The `act` rule action; Content's action items dropped; the old `hide` / `search` from-a-check forms retired (no
+   aliases before release).
+4. The rule event. 4b: Hide's base as the 2024 rules, the house rule a World provider. Later: Ready with
+   readied-actions, the Argon feed.
+5. The rename to Generic Actions, in one pass across midi, World, DAS HUD and the tests.
+
+## Hide: base and plugin (sketch, to be sized properly before it starts)
+
+- **What moves to Midi QOL World**: the per-observer part of `M:lib/hiding.ts` (the two libWrapper patches that make a
+  hider report Invisible to an observer that doesn't perceive it; `hiddenFrom`), the `hiddenAdvantage` options
+  `perObserver` / `perObserverPassive` (13 references), the GM note's "perceived by" list, and the tests of them
+  (74.13 to 74.16, 74.21, 74.23). The perception service already lets a provider answer `hiddenFrom`
+  (`M:services/perception/service.ts:110`): that is the plug point.
+- **What stays in midi**: the hiding-spot rule (`M:lib/hidingSpot.ts`, the rules' own requirement), the DC kept on the
+  hide, its endings, Search finding a hider, the Hide Requirement setting.
+- **The outcome contract changes**: the base's hide is the Invisible condition carrying midi's hide data. A Hiding
+  status with a DC applied by something else (CPR's Hide, dnd5e's 2024 features: dnd5e #7397) is recognised and
+  treated as a hide by whichever provider is active.
+- **Known cost of the base**: Invisible is all or nothing, so on the map a hidden creature's allies don't see its
+  token either (the reason the house rule exists). Worth saying in the setting's hint.
 
 ## Other impacts
 
