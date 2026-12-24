@@ -993,6 +993,8 @@ export function overlayDiff(item: Item.Implementation, base: Item.Implementation
   const changes = fieldChanges(sourceOf(item).system, sourceOf(base).system, "system.", ITEM_SKIP, unsaid);
   if (sourceOf(item).name !== sourceOf(base).name && sourceOf(item).name) changes.push({ key: "name", value: String(sourceOf(item).name), type: "override" });
   // By the holding item's effect (dnd5e 6.1 deprecates an activity effect's `effect` for the async getEffect())
+  // The item's id for an activity the base has under another: what names it (a rule, a trigger) names the base's
+  const sameAs = new Map<string, string>();
   const effectNames = (activity: ActivityLike, doc: Item.Implementation) => [...(activity.effects ?? [])].map(e => doc.effects.get(e._id ?? "")?.name ?? "");
   for (const activity of activitiesOf(item)) {
     if (isOverlayPart(activity.flags)) continue;
@@ -1000,7 +1002,8 @@ export function overlayDiff(item: Item.Implementation, base: Item.Implementation
     const match = baseActivities.find(a => a.id === activity.id && a.type === activity.type) ?? baseActivities.find(a => a.type === activity.type && a.name === activity.name);
     if (!match) { activities[activity.id] = activity.toObject(); continue; }
     const lists: string[] = [];
-    const activityChanges = fieldChanges(sourceOf(item).system?.activities?.[activity.id], sourceOf(base).system?.activities?.[match.id], `system.activities.${activity.id}.`, ACTIVITY_SKIP, lists);
+    // Written for the base's activity: the item's may have another id (matched by type and name)
+    const activityChanges = fieldChanges(sourceOf(item).system?.activities?.[activity.id], sourceOf(base).system?.activities?.[match.id], `system.activities.${match.id}.`, ACTIVITY_SKIP, lists);
     // Its applied effects are named by id, which a change can't rewrite: other effects, a replaced one or a list
     // differing, the overlay carries the activity whole in place of the base's
     const applies = effectNames(activity, item);
@@ -1010,8 +1013,9 @@ export function overlayDiff(item: Item.Implementation, base: Item.Implementation
       continue;
     }
     changes.push(...activityChanges);
+    if (match.id !== activity.id) sameAs.set(activity.id, match.id);
     const beyond = entriesBeyond(activityEntries(activity), activityEntries(match));
-    if (beyond.length) activities[activity.id] = { _id: activity.id, type: activity.type, name: activity.name, flags: { [MODULE_ID]: { entries: beyond } } };
+    if (beyond.length) activities[match.id] = { _id: match.id, type: activity.type, name: activity.name, flags: { [MODULE_ID]: { entries: beyond } } };
   }
   const beyond = entriesBeyond(item.getFlag(MODULE_ID, "entries"), base.getFlag(MODULE_ID, "entries"));
   const ownEntries = beyond.length ? beyond : undefined;
@@ -1025,7 +1029,9 @@ export function overlayDiff(item: Item.Implementation, base: Item.Implementation
       removes.push({ kind: "effect", name: effect.name ?? "", id: effect.id ?? undefined, ...((effect.type as string) === "enchantment" ? { enchantment: true } : {}) });
   // The item's own rules name its parts by id too: a part carried under a new id is named by that id
   const { renamed, rename, ...parts } = withOwnIds({ activities, effects }, base, baseActivities.map(a => a.id));
-  return { ...parts, changes, ...(ownEntries ? { ownEntries: rename(ownEntries) as Entry[] } : {}), unsaid, removes, ...(Object.keys(renamed).length ? { replaces: renamed } : {}) };
+  const asBase = (data: unknown) => sameAs.size ? renameIds(data, sameAs) : data;
+  return { activities: asBase(parts.activities) as Record<string, unknown>, effects: asBase(parts.effects) as ActiveEffect.CreateData[], changes,
+    ...(ownEntries ? { ownEntries: asBase(rename(ownEntries)) as Entry[] } : {}), unsaid, removes, ...(Object.keys(renamed).length ? { replaces: renamed } : {}) };
 }
 
 /**
@@ -1050,6 +1056,11 @@ function replacementId(id: string): string {
   return out.slice(0, 16);
 }
 
+/** Ids replaced wherever they stand: a key, a value, or inside a condition's text ('<id>') */
+function renameIds(data: unknown, names: Map<string, string>): unknown {
+  return JSON.parse(JSON.stringify(data).replace(/(?<![A-Za-z0-9])[A-Za-z0-9]{16}(?![A-Za-z0-9])/g, id => names.get(id) ?? id)) as unknown;
+}
+
 function withOwnIds(parts: { activities: Record<string, unknown>, effects: ActiveEffect.CreateData[] }, base: Item.Implementation, baseActivityIds: string[]) {
   const renamed = new Map<string, string>();
   // Not a stub giving entries to the base's activity
@@ -1060,8 +1071,7 @@ function withOwnIds(parts: { activities: Record<string, unknown>, effects: Activ
   }
   for (const [id, data] of Object.entries(parts.activities)) if (baseActivityIds.includes(id) && whole(data)) renamed.set(id, replacementId(id));
   if (!renamed.size) return { ...parts, renamed: {}, rename: (data: unknown) => data };
-  // An id wherever it stands: a value, or inside a condition's text ('<id>')
-  const rename = (data: unknown) => JSON.parse(JSON.stringify(data).replace(/(?<![A-Za-z0-9])[A-Za-z0-9]{16}(?![A-Za-z0-9])/g, id => renamed.get(id) ?? id)) as unknown;
+  const rename = (data: unknown) => renameIds(data, renamed);
   // A part carried in a base part's place says which (a name can't: two unnamed saves): applied in its place, never matched by name
   const replacing = (data: unknown, id: string) => {
     if (!renamed.has(id) || !data || typeof data !== "object") return data;
