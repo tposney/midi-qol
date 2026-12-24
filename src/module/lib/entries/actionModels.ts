@@ -179,8 +179,8 @@ export function registerMidiActionModels(): void {
     to: to("effect", ["self", "target", "targets", "source", "origin", "anyone", "inside"]), whole: bool(F("whole")),
     // useEnd: removed when the use that applied it ends, finished or aborted (Abjuration-Breaker)
     expiry: select(F("expiry"), words("effect", "expiry", ["sourceStart", "sourceEnd", "targetStart", "targetEnd", "turnStart", "turnEnd", "useEnd"])),
-    // Ends with: concentration, or one of the item's effects (by id) as the owner has it
-    dependsOn: select(F("dependsOn"), () => ({ concentration: say("DND5E.Concentration"), ...Object.fromEntries(edited.effects.map(e => [e.id, e.name ?? e.id])) })),
+    // Ends with: concentration, one of the item's effects (by id) as the owner has it, or a condition the owner has
+    dependsOn: select(F("dependsOn"), () => ({ concentration: say("DND5E.Concentration"), ...Object.fromEntries(edited.effects.map(e => [e.id, e.name ?? e.id])), ...listed("statuses")() })),
     // Ends with the effect on the creature given the copy that one of the owner's items applied (by its identifier: Gut Shot)
     dependsOnItem: new ComboField({ ...opt, label: F("dependsOnItem") }, { choices: actorItemChoices }),
     label: label() }), { mode: "apply", what: "prone" }, "mode,dependsOnItem?,dependsOn?");

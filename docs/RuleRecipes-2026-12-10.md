@@ -150,6 +150,12 @@ activity conditions and target filters are not rules: bare names there are the u
   ```js
   { type: "effect", mode: "apply", what: "mqeShadowSight00", to: "self", dependsOn: "concentration" }
   ```
+  Contrast, ending with a condition the owner has, whatever gave it: `dependsOn: "<status id>"` (the copy is not
+  applied when the owner hasn't the condition).
+  *Illustrative* (blindness passed on for as long as the owner's own lasts):
+  ```js
+  { type: "effect", mode: "apply", what: "blinded", to: "target", dependsOn: "blinded" }
+  ```
 
 - **Remove this item's effects from everyone on the scene**: `effect remove` with `to: "anyone"` (every creature on the
   scene of the rule's creature; other scenes are not reached). `what: { origin: "this item" }` takes every effect the

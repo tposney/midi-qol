@@ -221,8 +221,8 @@ function sceneActors(run: ActionRun): Actor.Implementation[] {
 /**
  * `{ effect: "apply" | "remove", what, to? }`: `what` a status id, an effect on the entry's item (its id or name), or
  * for remove `{ origin: "this item" }` (the effects the entry's item applied). `to` as `for` (default "self"), or
- * "anyone" (every creature on the scene). The copy ends with `dependsOn` ("concentration", or one of the item's effects
- * the use's actor has from it) or `dependsOnItem` (the identifier of the user's item whose effect the creature given the
+ * "anyone" (every creature on the scene). The copy ends with `dependsOn` ("concentration", one of the item's effects
+ * the use's actor has from it, or a status the use's actor has) or `dependsOnItem` (the identifier of the user's item whose effect the creature given the
  * copy has); `expiry: "useEnd"` with the use. A copy records the item effect it was made from (`fromEffect`).
  */
 /** The use is over (its Cleanup step, finished or aborted): the effects it applied until it ends are removed */
@@ -451,10 +451,13 @@ async function effectAction(run: ActionRun) {
       foundry.utils.setProperty(data, "flags.dnd5e.dependentOn", parent.uuid);
     } else if (typeof run.action.dependsOn === "string" && run.action.dependsOn) {
       // One of the item's effects (id or name): lasts while the use's actor has the copy of it this item applied
-      // (Slayer's Prey's mark ends with the ranger's effect, which a rest ends); not applied without it
+      // (Slayer's Prey's mark ends with the ranger's effect, which a rest ends). Else a status (its id): lasts while
+      // the use's actor has that condition, whatever gave it. Not applied without it
       const named = effectOf(item, run.action.dependsOn, run.found.entry.settings);
       const user = (run.context.workflow?.actor ?? run.found.actor) as Actor.Implementation | undefined;
-      const parent = named && user?.effects.find(e => effectSource(e).item?.uuid === item?.uuid && matchesEffect(e, { effect: named.id! }));
+      const status = run.action.dependsOn;
+      const parent = named ? user?.effects.find(e => effectSource(e).item?.uuid === item?.uuid && matchesEffect(e, { effect: named.id! }))
+        : user?.effects.find(e => e.active && e.statuses.has(status));
       if (!parent?.uuid) {
         console.warn(`midi-qol | entry ${run.found.entry.id}: ${run.action.dependsOn} isn't on ${user?.name}: ${JSON.stringify(what)} not applied`);
         continue;
