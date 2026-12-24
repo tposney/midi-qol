@@ -5,7 +5,7 @@ import { forcedMovement, type Point } from "../../services/forcedMovement/servic
 import { isForcedAction } from "../../services/economy/movement.js";
 import { insideOf, partlyInside, placeBeside, placeInside, placeOutside } from "../../services/interactions/carried.js";
 import { spacesEntered, type Rect } from "../spaceEntry.js";
-import { collectEntries, eventSource, registerAction, registerEvent, runEvent, type ActionRun, type EventContext } from "./engine.js";
+import { collectEntries, eventSource, keepRoll, registerAction, registerEvent, runEvent, type ActionRun, type EventContext } from "./engine.js";
 import type { FoundEntry } from "./types.js";
 import { actorsFor, olderWord } from "./useEvents.js";
 import { effectSourceActor } from "../effectSource.js";
@@ -195,9 +195,7 @@ async function moveAction(run: ActionRun) {
   let moved = false;
   // as: the feet moved (the least, of several creatures) kept as rolls.<as> for the entry's later actions
   const keep = (feet: number) => {
-    if (typeof spec.as !== "string" || !spec.as) return;
-    const rolls = (run.conditionData.rolls ??= {}) as Record<string, number>;
-    rolls[spec.as] = Math.min(rolls[spec.as] ?? Infinity, feet);
+    if (typeof spec.as === "string" && spec.as) keepRoll(run, spec.as, Math.min((run.conditionData.rolls as Record<string, number> | undefined)?.[spec.as] ?? Infinity, feet));
   };
   for (const token of subjects) {
     if (spec.slide !== undefined) {

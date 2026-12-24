@@ -2,7 +2,7 @@ import { spellSlots } from "../../utils.js";
 import { configSettings } from "../../settings.js";
 import { askOwner, FIELDS_FORM } from "../askOwner.js";
 import { i18n } from "../../../midi-qol.js";
-import { registerAction, type ActionResult, type ActionRun } from "./engine.js";
+import { keepRoll, registerAction, type ActionResult, type ActionRun } from "./engine.js";
 import { actorsFor } from "./useEvents.js";
 
 /*
@@ -169,7 +169,7 @@ async function hitDiceAction(run: ActionRun): Promise<ActionResult> {
   const [actor] = actorsFor(run.action.to, run, "self");
   if (!actor || !(wanted >= 1)) return { success: false };
   const roller = actor as unknown as HitDiceActor;
-  const faces: number[] = [];
+  const faces: number[] = [], thrown: Roll.Any[] = [];
   for (let n = 0; n < wanted; n++) {
     const denomination = largestHitDie(roller);
     if (!denomination) break;
@@ -177,6 +177,7 @@ async function hitDiceAction(run: ActionRun): Promise<ActionResult> {
     const face = rolls?.[0]?.dice[0]?.total;
     if (face === undefined) break;
     faces.push(face);
+    if (rolls?.[0]) thrown.push(rolls[0]);
   }
   const label = typeof run.action.label === "string" ? run.action.label : (run.found.document as { name?: string }).name ?? run.found.entry.id;
   if (!faces.length) {
@@ -184,8 +185,7 @@ async function hitDiceAction(run: ActionRun): Promise<ActionResult> {
     return { success: false };
   }
   const name = typeof run.action.as === "string" && run.action.as ? run.action.as : "hitDice";
-  const rolls = (run.conditionData.rolls ??= {}) as Record<string, number>;
-  rolls[name] = faces.reduce((sum, face) => sum + face, 0);
+  keepRoll(run, name, faces.reduce((sum, face) => sum + face, 0), thrown);
   await new Roll(faces.join(" + ")).evaluate().then(roll => roll.toMessage({ flavor: `${label}: ${game.i18n?.localize("DND5E.HitDice") ?? ""}`, speaker: ChatMessage.getSpeaker({ actor: actor as never }) }));
   return { success: true };
 }
@@ -199,8 +199,7 @@ async function rollAction(run: ActionRun): Promise<void> {
   const label = typeof run.action.label === "string" ? run.action.label : (run.found.document as { name?: string }).name ?? run.found.entry.id;
   const actor = (run.found.actor ?? run.context.actor) as Actor.Implementation | undefined;
   await roll.toMessage({ flavor: label, speaker: ChatMessage.getSpeaker({ actor: actor as never }) });
-  const rolls = (run.conditionData.rolls ??= {}) as Record<string, number>;
-  rolls[name] = roll.total ?? 0;
+  keepRoll(run, name, roll.total ?? 0, [roll]);
 }
 
 export function registerSlotActions() {

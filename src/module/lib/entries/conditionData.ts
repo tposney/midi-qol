@@ -170,7 +170,7 @@ export function duplicates(roll: Roll | undefined | null, faces?: number): boole
 }
 
 /** The numbers the dice of `size` faces show in a roll or rolls (every die when no size is given), those that count */
-export function faces(rolls: Roll | Roll[] | undefined | null, size?: number): number[] {
+export function faces(rolls: Roll.Any | Roll.Any[] | undefined | null, size?: number): number[] {
   return [rolls ?? []].flat().flatMap(roll => roll.dice).filter(die => size === undefined || die.faces === size)
     .flatMap(die => die.results.filter(result => result.active && !result.discarded).map(result => result.result));
 }
@@ -196,6 +196,8 @@ export function entryConditionExtras(f: FoundEntry, context: EventContext, apply
 } {
   const workflow = context.workflow;
   const effect = f.document instanceof ActiveEffect ? f.document : undefined;
+  // The rolls the entry's own actions made under a name (keepRoll): their dice, for dice.faces(name)
+  const made: Record<string, Roll.Any[]> = {};
   const extra: Record<string, unknown> = {
     nearby: nearbyFor(f.near?.token ?? f.actor ?? context.actor),
     bearing: bearingHelper,
@@ -208,7 +210,7 @@ export function entryConditionExtras(f: FoundEntry, context: EventContext, apply
     // light(a): "bright", "dim" or "dark" where a stands, on the scene this client views
     light: (a: TokenLike) => { const token = tokenDocumentOf(a); return token ? lightLevelOf(token) : undefined; },
     // faces: also a named contribution's dice (a rule's damage `as`)
-    dice: { duplicates, faces: (roll: Roll | Roll[] | string | null | undefined, size?: number) => faces(typeof roll === "string" ? workflow?.contributionRolls(roll) : roll, size) }
+    dice: { duplicates, made, faces: (roll: Roll.Any | Roll.Any[] | string | null | undefined, size?: number) => faces(typeof roll === "string" ? made[roll] ?? workflow?.contributionRolls(roll) : roll, size) }
   };
   if (workflow) {
     extra.use = useView(workflow);

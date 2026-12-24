@@ -117,6 +117,13 @@ export interface ActionRun {
 export type ActionResult = { success?: boolean, rolled?: Rolled } | void;
 export type ActionHandler = (run: ActionRun) => ActionResult | Promise<ActionResult>;
 
+/** A number an action made, kept as `rolls.<name>` for the entry's later actions; its rolls' dice for `dice.faces(name)` */
+export function keepRoll(run: Pick<ActionRun, "conditionData">, name: string, total: number, rolls?: Roll.Any[]): void {
+  ((run.conditionData.rolls ??= {}) as Record<string, number>)[name] = total;
+  const made = (run.conditionData.dice as { made?: Record<string, Roll.Any[]> } | undefined)?.made;
+  if (rolls?.length && made) made[name] = rolls;
+}
+
 /**
  * An event's words, said once for every place it is shown. Each a lang key or text; one not given is read from
  * `midi-qol.Event.<id>.label` / `.sentence` / `.step`.

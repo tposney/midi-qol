@@ -43,6 +43,7 @@ const useStep = (about: string): EventFields => ({ source: USE_USER, use: true, 
 const atTarget: EventFields = { source: USE_USER, target: "the target this step is about", use: true, fields: {} };
 const bearerOfUse = (fields: Readonly<Record<string, string>> = {}): EventFields => ({ source: USE_USER, target: "the bearer (the creature it is done to)", use: true, fields });
 const turn: EventFields = { target: "the creature whose turn it is", fields: {} };
+const eachCombatant: EventFields = { target: "each combatant in turn", fields: {} };
 /** The creature whose turn it is is the rule's origin; an action with no `to` goes to the effect's bearer */
 const originTurn: EventFields = { fields: {} };
 const effectEvent: EventFields = { target: "the effect's bearer", fields: { effect: "the effect" } };
@@ -78,8 +79,7 @@ export const MIDI_EVENT_FIELDS: Readonly<Record<string, EventFields>> = {
   gainsCondition: { source: "the creature whose item, activity or enchantment made the effect", target: "the bearer", fields: { effect: "the effect", status: "the status it gained" } },
   spendingReaction: { source: "the creature spending it", fields: { cancel: "a function: the reaction isn't spent" } },
   started: effectEvent, ended: effectEvent,
-  turnStart: turn, turnEnd: turn, roundStart: { target: "each combatant in turn", fields: {} },
-  combatStart: { target: "each combatant in turn", fields: {} }, combatEnd: { target: "each combatant in turn", fields: {} }, originTurnStart: originTurn, originTurnEnd: originTurn,
+  turnStart: turn, turnEnd: turn, roundStart: eachCombatant, combatStart: eachCombatant, combatEnd: eachCombatant, originTurnStart: originTurn, originTurnEnd: originTurn,
   moves: { source: "the mover", fields: { travelled: "feet moved", cost: "movement spent", ...MOVE, forced: "forced movement or a teleport", from: "where it started", to: "where it ended" } },
   reachEntered: { source: "the mover", target: "the bearer (whose reach it entered)", fields: { ...MOVE, reach: "the bearer's reach (feet)" } },
   reachLeft: { source: "the mover", target: "the bearer (whose reach it left)", fields: { ...MOVE, reach: "the bearer's reach (feet)" } },

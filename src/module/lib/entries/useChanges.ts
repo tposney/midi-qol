@@ -9,7 +9,7 @@ import { effectOf, entryItem, settingRef } from "./config.js";
 import type { Activity } from "../../../globals.js";
 import { unTimedExecuteAsGM, preferredActiveGM } from "../../GMAction.js";
 import { rollTable, type TableDeclaration } from "../tables.js";
-import { conditionDataFor, registerAction, runActions, type ActionRun } from "./engine.js";
+import { conditionDataFor, keepRoll, registerAction, runActions, type ActionRun } from "./engine.js";
 import type { Workflow } from "../../Workflow.js";
 import type { FoundEntry } from "./types.js";
 import type { EntryAction } from "./types.js";
@@ -465,9 +465,12 @@ async function effectAction(run: ActionRun) {
     const changes: unknown = foundry.utils.getProperty(data, "system.changes");
     for (const change of Array.isArray(changes) ? changes as { value?: unknown }[] : [])
       if (typeof change.value === "string") change.value = withRuleValues(change.value, run.conditionData);
-    // And carried on the copy, for its own rules (rolls.<as>)
+    // And carried on the copy, for its own rules: the rule's numbers (rolls.<as>) and the use's choices, as an
+    // activity's applied effect has them
     const carried = Object.entries((run.conditionData.rolls ?? {}) as Record<string, unknown>).filter(([, value]) => typeof value === "number");
     if (carried.length) foundry.utils.setProperty(data, `flags.${MODULE_ID}.rolls`, Object.fromEntries(carried));
+    const choices = run.conditionData.choices;
+    if (choices && typeof choices === "object" && Object.keys(choices).length) foundry.utils.setProperty(data, `flags.${MODULE_ID}.choices`, { ...choices });
     await unTimedExecuteAsGM("createEffects", { actorUuid: actor.uuid, effects: [data] });
   }
 }
@@ -480,7 +483,7 @@ async function tableAction(run: ActionRun) {
   const declaration = { id: run.found.entry.id, ...fields, ...(typeof uuid === "string" ? { table: uuid } : {}) } as TableDeclaration;
   const drawn = await rollTable(declaration, { workflow: run.context.workflow, rollData: run.conditionData, name: (run.found.document as { name?: string }).name, actor: speaker ?? run.found.actor ?? run.context.actor ?? undefined });
   // Its total, for the later actions (rows of our own run by the roll of a book's table drawn for its text)
-  if (drawn && typeof run.action.as === "string" && run.action.as) ((run.conditionData.rolls ??= {}) as Record<string, number>)[run.action.as] = drawn.total;
+  if (drawn && typeof run.action.as === "string" && run.action.as) keepRoll(run, run.action.as, drawn.total);
   if (!drawn?.do?.length) return;
   const ran: string[] = [];
   const { action: _action, ...rest } = run;
