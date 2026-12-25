@@ -799,6 +799,13 @@ that acts on something (`{ type: "act", action: "midi-qol.helpAttack", to: "targ
 refused. There is no `{ type: "hide" }` and no `{ type: "search" }` reading a use's check any more: the Hide and
 Search actions roll their own checks.
 
+**Grapple and Shove** from an item (an Unarmed Strike's options, a weapon that shoves on a hit): `midi-qol.grapple` and
+`midi-qol.shove` with `to: "target"`, at an event that has a target (`use.target.each`, `use.target.hit`; not
+`use.end`). They spend one attack of the Attack action themselves, so the activity that offers them is free.
+```js
+{ id: "grapple", on: "use.target.each", if: "use.activity?.id === '<the Grapple activity>'", do: [{ type: "act", action: "midi-qol.grapple", to: "target" }] }
+```
+
 ### Reacting to an action a creature takes (a sentry that notices a Hide)
 
 The event `acts` is raised after a generic action is done: `source` is the creature that acted, `target` the creature
