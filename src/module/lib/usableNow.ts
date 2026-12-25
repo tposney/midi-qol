@@ -42,6 +42,12 @@ export async function usableNow(activity: UsableActivity, actor: Actor.Implement
   return !Array.isArray(await checked._prepareUsageUpdates(config, { returnErrors: true }));
 }
 
+/** dnd5e's check that the activity's consumption can be paid under `config` (its usage config); nothing is spent */
+export async function canConsume(activity: UsableActivity, config: object): Promise<boolean> {
+  if (!activity._prepareUsageConfig || !activity._prepareUsageUpdates) return true;
+  return !Array.isArray(await activity._prepareUsageUpdates(activity._prepareUsageConfig(config), { returnErrors: true }));
+}
+
 type UsesData = { value?: number, max?: number | string | null, spent?: number };
 type UsesHolder = { uuid?: string | null, update?(data: object): Promise<unknown>, uses?: UsesData, system?: { uses?: UsesData } };
 

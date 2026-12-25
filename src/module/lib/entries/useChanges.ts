@@ -365,7 +365,7 @@ async function removeByFilter(run: ActionRun, actor: Actor.Implementation, spec:
   }
 }
 
-/** `{ type: "effect", mode, what, to, expiry?, dependsOn?, dependsOnItem? }`: applies (`mode: "apply"`) or removes an effect or status (`what`: a status id, an effect of the item, or of an item that enchanted it, by id, else by name; a filter on removal, or "event.effect" for the effect the event is about) to or from `to`. `expiry`: when the applied copy ends; `dependsOn`: ends with concentration or another of the item's effects (id or name) */
+/** `{ type: "effect", mode, what, to, expiry?, dependsOn?, dependsOnItem? }`: applies (`mode: "apply"`) or removes an effect or status (`what`: a status id (with `expiry` or `dependsOn`, an effect of its own giving the status), an effect of the item, or of an item that enchanted it, by id, else by name; a filter on removal, or "event.effect" for the effect the event is about) to or from `to`. `expiry`: when the applied copy ends; `dependsOn`: ends with concentration or another of the item's effects (id or name) */
 async function effectAction(run: ActionRun) {
   const mode = run.action.mode;
   if (mode !== "apply" && mode !== "remove") return;
@@ -384,7 +384,9 @@ async function effectAction(run: ActionRun) {
   const status = typeof what === "string" ? statusConfig(what) : undefined;
   for (const actor of actors) {
     if (!actor.uuid) continue;
-    if (status) {
+    // A status given an end of its own (expiry, dependsOn) is applied as an effect, as one of the item's is
+    const lasting = mode === "apply" && !!(run.action.expiry || run.action.dependsOn || run.action.dependsOnItem);
+    if (status && !lasting) {
       // Removing a condition ends it wherever it comes from, not only dnd5e's bare status
       if (mode === "remove") await endCondition(actor, status.id, { whole: run.action.whole === true, reason: `midi-qol:entry:${run.found.entry.id}` });
       else if (!actor.statuses.has(status.id)) await unTimedExecuteAsGM("toggleStatusEffect", { actorUuid: actor.uuid, statusId: status.id, options: { active: true } });
@@ -414,7 +416,8 @@ async function effectAction(run: ActionRun) {
     }
     // The rule's item, else an item that enchanted it (Sword of Wounding's rule on the enchanted sword applies the
     // enchantment item's Wounded effect)
-    const source = typeof what === "string" ? [item, ...enchantersOf(item)].map(i => itemEffect(i, what)).find(e => !!e) : undefined;
+    const source = status ? await ActiveEffect.implementation.fromStatusEffect(status.id)
+      : typeof what === "string" ? [item, ...enchantersOf(item)].map(i => itemEffect(i, what)).find(e => !!e) : undefined;
     if (!source) {
       console.warn(`midi-qol | entry ${run.found.entry.id}: no effect or status ${JSON.stringify(what)} to apply`);
       continue;
@@ -423,7 +426,7 @@ async function effectAction(run: ActionRun) {
     delete data._id;
     Object.assign(data, { origin: item?.uuid, transfer: false, disabled: false });
     // Which of the item's effects it is a copy of (the copy's own id is new): removal and "Ends with" find it by this
-    if (source.id) foundry.utils.setProperty(data, `flags.${MODULE_ID}.fromEffect`, source.id);
+    if (source.id && !status) foundry.utils.setProperty(data, `flags.${MODULE_ID}.fromEffect`, source.id);
     // expiry: dnd5e's expiry event for the copy (Protection's "sourceStart": until the start of its origin's next turn)
     if (run.action.expiry === "useEnd") {
       // Removed when this use ends (endUseEffects, at its Cleanup step)

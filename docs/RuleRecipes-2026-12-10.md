@@ -151,7 +151,8 @@ activity conditions and target filters are not rules: bare names there are the u
   { type: "effect", mode: "apply", what: "mqeShadowSight00", to: "self", dependsOn: "concentration" }
   ```
   Contrast, ending with a condition the owner has, whatever gave it: `dependsOn: "<status id>"` (the copy is not
-  applied when the owner hasn't the condition).
+  applied when the owner hasn't the condition). A status as `what` with `expiry` or `dependsOn` is applied as an
+  effect of its own giving that status (origin the rule's item), not toggled.
   *Illustrative* (blindness passed on for as long as the owner's own lasts):
   ```js
   { type: "effect", mode: "apply", what: "blinded", to: "target", dependsOn: "blinded" }

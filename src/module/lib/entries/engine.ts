@@ -34,7 +34,7 @@ import { addEconomy, addOriginFacts, entryConditionExtras } from "./conditionDat
 import { MIDI_EVENT_FIELDS, type EventFields } from "./eventFields.js";
 import { hasRules, matchesRole, ruleFor } from "./rules.js";
 import { choiceSourceNames, askEntryChoice, askEntryChoicesTogether, emptyMulti, nothingToChoose as noChoices, targetShare, type ChoiceDeclaration, type ChoiceSubjects, type ChoiceValue } from "../choices.js";
-import { askOfferChoices, offerName, costAllows, editToggles, listToggles, offerOption, payEntryConsumption, payEntryPools, refundEntryPools, setToggle, spendEntryCost, toggleOn, type PoolReceipt } from "./offers.js";
+import { askOfferChoices, offerName, canPay, costAllows, editToggles, listToggles, offerOption, payEntryConsumption, payEntryPools, refundEntryPools, setToggle, spendEntryCost, toggleOn, type PoolReceipt } from "./offers.js";
 import { belongsToItem, isSpellFollowUp, useCause } from "../useCause.js";
 import { takenSinceTurn } from "../takenSinceTurn.js";
 import { isAreaEvent } from "./regionRuleEntries.js";
@@ -1630,7 +1630,7 @@ export async function runEvent(eventId: string, context: EventContext): Promise<
     const conditionData = conditionDataFor(f, context);
     if (!await entryHolds(f, conditionData) || nothingToChoose(f, context, conditionData)) { noteCheck(eventId, f, "condition", undefined, conditionData); continue; }
     if (!kept && !prepaid && !limitAllows(f, context)) { noteCheck(eventId, f, "limit"); continue; }
-    if (!kept && !prepaid && !costAllows(f)) { noteCheck(eventId, f, "cost"); continue; }
+    if (!kept && !prepaid && !await canPay(f)) { noteCheck(eventId, f, "cost"); continue; }
     candidates.push({ found: f, conditionData, entry: f.entry, ask, ...(kept ? { kept } : {}), ...(prepaid ? { prepaid } : {}) });
   }
   const results: EntryRunResult[] = [];
@@ -1719,7 +1719,7 @@ export async function offerableEntries(eventId: string, context: EventContext, r
     const conditionData = conditionDataFor(f, context);
     if (f.entry.group && !f.entry.stacks && groupRoom(await groupLimits([{ entry: f.entry, conditionData }]), context)(f.entry.group) <= 0) continue;
     if (!await entryHolds(f, conditionData) || nothingToChoose(f, context, conditionData)) continue;
-    if (!limitAllows(f, context) || !costAllows(f)) continue;
+    if (!limitAllows(f, context) || !await canPay(f)) continue;
     list.push({ found: f, conditionData });
   }
   return list;
@@ -1757,7 +1757,7 @@ export async function castingOffers(context: EventContext): Promise<CastingOffer
       if (!limitAllows(f, context)) continue;
       // A choice kept from earlier this turn runs by itself
       if (f.entry.choose && keptChoice(f, context)) continue;
-      list.push({ key: castingKey(f), found: f, conditionData, allowed: costAllows(f) });
+      list.push({ key: castingKey(f), found: f, conditionData, allowed: await canPay(f) });
     }
   }
   const limits = await groupLimits(list.map(o => ({ entry: o.found.entry, conditionData: o.conditionData })));

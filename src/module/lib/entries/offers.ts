@@ -2,7 +2,7 @@ import { consumeUsage } from "../usage.js";
 import { actionPool, poolsAttr, wirePools, type PromptPools } from "../promptCosts.js";
 import { registerRequestHandler, type IncomingRequest } from "../requests.js";
 import type { Activity } from "../../../globals.js";
-import { usesOf } from "../usableNow.js";
+import { canConsume, usesOf } from "../usableNow.js";
 import { i18n, MODULE_ID } from "../../../midi-qol.js";
 import { configSettings } from "../../settings.js";
 import { askOwner, registerOwnerForm, answerForm } from "../askOwner.js";
@@ -83,11 +83,14 @@ export function entryActivity(f: FoundEntry): Usable | undefined {
 }
 
 /** The entry's activity's own consumption (dnd5e's targets: Font of Magic's uses for a Metamagic option), if it has any */
-function consumingActivity(f: FoundEntry): { consume(config: object, message: object): Promise<unknown> } | undefined {
+type Consuming = Activity & { consume(config: object, message: object): Promise<unknown> };
+function consumingActivity(f: FoundEntry): Consuming | undefined {
   if (!f.entry.activity) return undefined;
   const activity = entryActivity(f) as (Usable & { consumption?: { targets?: unknown[] }, consume?(config: object, message: object): Promise<unknown> }) | undefined;
-  return activity?.consumption?.targets?.length && activity.consume ? activity as { consume(config: object, message: object): Promise<unknown> } : undefined;
+  return activity?.consumption?.targets?.length && activity.consume ? activity as unknown as Consuming : undefined;
 }
+
+const CONSUME_RESOURCES = { consume: { resources: true, action: false, spellSlot: false }, scaling: 0 };
 
 /**
  * An entry whose activity has consumption targets is paid through dnd5e before it runs (its resources only: no
@@ -96,7 +99,7 @@ function consumingActivity(f: FoundEntry): { consume(config: object, message: ob
 export async function payEntryConsumption(f: FoundEntry): Promise<boolean> {
   const activity = consumingActivity(f);
   if (!activity) return true;
-  return consumeUsage(activity, { consume: { resources: true, action: false, spellSlot: false }, scaling: 0 });
+  return consumeUsage(activity, CONSUME_RESOURCES);
 }
 
 /** What paying for the entry spends: one use of its activity, else of its item (none: free; an activity that consumes for itself pays that way) */
@@ -147,6 +150,13 @@ export function costAllows(f: FoundEntry): boolean {
   if (pool && !(pool.amount <= pool.left)) return false;
   const cost = costHolder(f);
   return !cost || cost.value > 0;
+}
+
+/** costAllows, and an activity that consumes for itself can pay (dnd5e's check) */
+export async function canPay(f: FoundEntry): Promise<boolean> {
+  if (!costAllows(f)) return false;
+  const activity = consumingActivity(f);
+  return !activity || canConsume(activity, CONSUME_RESOURCES);
 }
 
 export async function spendEntryCost(f: FoundEntry): Promise<void> {
