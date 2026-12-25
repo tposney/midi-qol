@@ -108,20 +108,20 @@ function subjectsOf(run: ActionRun): TokenDocument.Implementation[] {
 }
 
 /**
- * `to: "near"` with `near: { within, disposition, max, of, withTarget }`: the creatures around the entry's bearer (`of:
+ * `to: "near"` with `near: { within, disposition, max, of, withTarget, wallsBlock }`: the creatures around the entry's bearer (`of:
  * "target"`: around the event's target, Ice Knife's burst, Chromatic Orb's leap; `withTarget`: that target too), as a
  * triggered activity's near targets are chosen (lib/chain.ts: the activity's target condition applies; disposition is
- * relative to the bearer, who is never one of them). Without `max`, every one of them (an aura on its owner's turn, a
+ * relative to the bearer, who is never one of them; `wallsBlock: false`: those behind a wall too). Without `max`, every one of them (an aura on its owner's turn, a
  * burst when it dies); with one, the nearest, or the owner's player picks.
  */
 async function nearSubjects(run: ActionRun, activity: Activity): Promise<TokenDocument.Implementation[]> {
-  const spec = (run.action.near && typeof run.action.near === "object" ? run.action.near : {}) as { within?: unknown, max?: unknown, disposition?: unknown, of?: unknown, withTarget?: unknown };
+  const spec = (run.action.near && typeof run.action.near === "object" ? run.action.near : {}) as { within?: unknown, max?: unknown, disposition?: unknown, of?: unknown, withTarget?: unknown, wallsBlock?: unknown };
   const bearer = tokenFor(run.found.actor ?? run.context.actor);
   const target = spec.of === "target" ? run.context.target ?? run.context.workflow?.targets.documents[0] : undefined;
   const anchor = target ?? bearer;
   if (!anchor || (spec.of === "target" && !target)) return [];
   const disposition = spec.disposition === "enemy" || spec.disposition === "ally" ? spec.disposition : "any";
-  const candidates = nearCandidates({ anchor, within: Number(spec.within ?? 30), disposition, source: bearer, filter: activityTargetFilter(activity) });
+  const candidates = nearCandidates({ anchor, within: Number(spec.within ?? 30), disposition, source: bearer, filter: activityTargetFilter(activity), wallsBlock: spec.wallsBlock !== false });
   const around = await (async () => {
     if (spec.max === undefined || spec.max === "" || spec.max === "all") return candidates;
     const max = Math.max(0, Math.floor(evaluateChainLimit(String(spec.max), run.conditionData)));
@@ -183,18 +183,20 @@ export async function activityRollAction(run: ActionRun): Promise<ActionResult> 
 
 /**
  * A use's result for the action that ran it. With a save (or a check): failed when any of `subjects` failed it, a
- * success when all saved. An attack with no save: a success when it hit any of them, failed when it hit none. Neither:
+ * success when all saved. An attack with no save: a success when it hit any of them, failed when it hit none (an
+ * attack with a save: `hit` says so too, for an action that has only `ifHit` / `ifMissed`). Neither:
  * no result (a use without a save counts those it reached among its failed saves, which is no result of a roll).
  */
 export function useResult(used: Workflow | undefined, subjects: readonly TokenDocument.Implementation[] = used?.targets.documents ?? []): ActionResult {
   if (!used || !subjects.length) return;
+  const hit = used.activity?.hasAttack ? subjects.some(t => used.hitTargets.has(t) || used.hitTargetsEC.has(t)) : undefined;
   if (used.hasSave) {
     const rolled = used.activity?.type === "check" ? "check" : "save";
-    if (subjects.some(t => used.failedSaves.has(t))) return { success: false, rolled };
-    if (subjects.every(t => used.saves.has(t))) return { success: true, rolled };
-    return;
+    if (subjects.some(t => used.failedSaves.has(t))) return { success: false, rolled, hit };
+    if (subjects.every(t => used.saves.has(t))) return { success: true, rolled, hit };
+    return hit === undefined ? undefined : { hit };
   }
-  if (used.activity?.hasAttack) return { success: subjects.some(t => used.hitTargets.has(t) || used.hitTargetsEC.has(t)), rolled: "attack" };
+  if (hit !== undefined) return { success: hit, rolled: "attack", hit };
 }
 
 /** The activity used with its template placed at the area's centre (a trap's use); nothing consumed, nothing asked */

@@ -214,6 +214,7 @@ export function registerMidiActionModels(): void {
     place: select(F("usePlace"), words("use", "place", ["target", "area", "random"])), within: num(F("useWithin")),
     near: group(F("near"), { within: num(F("nearWithin")), max: formula(F("nearMax")),
       of: select(F("nearOf"), words("use", "nearOf", ["self", "target"])), withTarget: bool(F("nearWithTarget")),
+      wallsBlock: new f.BooleanField({ required: false, initial: true, label: "midi-qol.rangeTargetOptions.wallsBlock" }),
       disposition: select(F("nearDisposition"), () => Object.fromEntries(["any", "enemy", "ally"].map(v => [v, say(`midi-qol.Chain.Disposition.${v}`)]))) }),
     rollAs: select(F("useRollAs"), () => Object.fromEntries(["self", "firstTarget", "firstHitTarget", "firstMissedTarget", "firstSaveTarget", "firstFailedSaveTarget"].map(v => [v, say(`midi-qol.TriggeredActivityRollAsOptions.${v}`)]))),
     condition: new ConditionField({ ...opt, label: F("useCondition") }), consume: tri(F("useConsume")), configure: tri(F("useConfigure")), chain: formula(F("chain")),

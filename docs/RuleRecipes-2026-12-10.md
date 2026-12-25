@@ -364,6 +364,8 @@ activity conditions and target filters are not rules: bare names there are the u
   ```
 
 - **A triggered use on creatures around the target**: `to: "near"` with `near: { within, of: "target", withTarget, max }`.
+  Walls between leave a creature out; `wallsBlock: false` in `near` takes those behind walls too (every creature of a
+  kind on the map: a large `within`).
 
   Example (Ice Knife's attack activity; `dnd5eactivity100` is the spell's *Shard Explosion* save activity):
   ```js
@@ -421,7 +423,9 @@ activity conditions and target filters are not rules: bare names there are the u
   the rule's own, or the applying save). At a use event it is a triggered use run when the use completes: give
   `to` (`hitTargets`, `targets`; `target` only at an event about one target, such as `use.target.each`),
   `consume: false`, `configure: false`. Elsewhere it is used at once, nothing consumed. `ifSaved` when every
-  subject saved, `ifFailed` when any failed (a check activity: `ifPassed` / `ifFailed`).
+  subject saved, `ifFailed` when any failed (a check activity: `ifPassed` / `ifFailed`). An attack: `ifHit` /
+  `ifMissed`; an attack that also has a save is judged by its save, or by the hit when the action has only
+  `ifHit` / `ifMissed`.
 
   Example (Menacing Attack, on the hit: its damage, then its Wisdom save activity on the creature hit):
   ```js

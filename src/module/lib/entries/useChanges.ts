@@ -425,6 +425,8 @@ async function effectAction(run: ActionRun) {
     const data = source.toObject() as ActiveEffect.CreateData & Record<string, unknown>;
     delete data._id;
     Object.assign(data, { origin: item?.uuid, transfer: false, disabled: false });
+    // dnd5e derives the origin from system.origin, which the item's effect may hold from where it was made
+    if (foundry.utils.hasProperty(data, "system.origin")) foundry.utils.setProperty(data, "system.origin", { item: item?.uuid ?? null });
     // Which of the item's effects it is a copy of (the copy's own id is new): removal and "Ends with" find it by this
     if (source.id && !status) foundry.utils.setProperty(data, `flags.${MODULE_ID}.fromEffect`, source.id);
     // expiry: dnd5e's expiry event for the copy (Protection's "sourceStart": until the start of its origin's next turn)

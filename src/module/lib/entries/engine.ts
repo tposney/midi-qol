@@ -117,7 +117,7 @@ export interface ActionRun {
  * An action's result: `success` picks the branch. A roll names its own pair (`rolled`: a save `ifSaved` / `ifFailed`,
  * a check `ifPassed` / `ifFailed`, an attack `ifHit` / `ifMissed`); anything else picks `then` (true) or `else` (false)
  */
-export type ActionResult = { success?: boolean, rolled?: Rolled } | void;
+export type ActionResult = { success?: boolean, rolled?: Rolled, hit?: boolean } | void;
 export type ActionHandler = (run: ActionRun) => ActionResult | Promise<ActionResult>;
 
 /** A number an action made, kept as `rolls.<name>` for the entry's later actions; its rolls' dice for `dice.faces(name)` */

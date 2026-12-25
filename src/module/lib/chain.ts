@@ -75,6 +75,8 @@ export interface NearQuery {
   exclude?: Iterable<string>;
   /** Only these (the triggered activity's target condition) */
   filter?: (token: TokenDocument.Implementation) => boolean;
+  /** False: walls between don't leave a token out (default: they do) */
+  wallsBlock?: boolean;
 }
 
 /** A chain's limit or a near count: a formula over the data given (a rule's; Trigger Activity's: the activity's roll data); 0 when it can't be read */
@@ -99,7 +101,7 @@ export function nearCandidates(query: NearQuery): TokenDocument.Implementation[]
     if (!token.uuid || exclude.has(token.uuid) || !token.actor || token.hidden) continue;
     if (query.disposition === "ally" && token.disposition !== sourceDisposition) continue;
     if (query.disposition === "enemy" && (token.disposition === sourceDisposition || token.disposition === CONST.TOKEN_DISPOSITIONS.NEUTRAL)) continue;
-    const distance = getDistance(query.anchor, token, { wallsBlock: true });
+    const distance = getDistance(query.anchor, token, { wallsBlock: query.wallsBlock !== false });
     if (distance < 0 || !Number.isFinite(distance) || distance > query.within) continue;
     if (query.filter && !query.filter(token)) continue;
     out.push({ token, distance });

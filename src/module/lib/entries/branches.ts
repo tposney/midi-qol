@@ -29,10 +29,15 @@ export function branchesOf(action: unknown): [string, EntryAction[]][] {
 }
 
 /** The branch a result picks: of the pair its roll names (the action's own roll when the result names none) */
-export function branchFor(action: EntryAction, key: string | undefined, result: { success?: boolean, rolled?: Rolled } | void): EntryAction[] | undefined {
-  if (!result || result.success === undefined) return undefined;
+export function branchFor(action: EntryAction, key: string | undefined, result: { success?: boolean, rolled?: Rolled, hit?: boolean } | void): EntryAction[] | undefined {
+  if (!result) return undefined;
   const own = key ? ROLLS[key] : undefined;
-  const rolled = result.rolled ?? (own?.length === 1 ? own[0] : undefined);
-  const list = action[(rolled ? ROLLED[rolled] : PLAIN)[result.success ? 0 : 1]];
+  const named = result.rolled ?? (own?.length === 1 ? own[0] : undefined);
+  // An attack that also had a save: by the hit, when the action has no branch for the save
+  const byHit = result.hit !== undefined && named !== "attack" && !(named ? ROLLED[named] : PLAIN).some(k => Array.isArray(action[k]));
+  const rolled = byHit ? "attack" : named;
+  const success = byHit ? result.hit : result.success;
+  if (success === undefined) return undefined;
+  const list = action[(rolled ? ROLLED[rolled] : PLAIN)[success ? 0 : 1]];
   return Array.isArray(list) && list.length ? list as EntryAction[] : undefined;
 }
